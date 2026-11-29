@@ -118,7 +118,7 @@ passent sur la 0.33).
     d'influence (learning.range_profile), et une condition de lieu est
     remplie quand un voisin sait le savoir. Peuples fixes sans foret qui
     ont l'arc en 6 ans : 0 sur 34 -> 15 ; sans plaine qui ont l'epieu : 0
-    sur 15 -> 10. ET L'ARC S'APPREND AUSSI EN SAVANE (un choix, dit : 33 des
+    sur 15 -> 10. ET L'ARC S'APPREND AUSSI EN SAVANE (un choix, valide par lui le 2026-11-29 : 33 des
     34 peuples fixes sans foret vivent en savane ou a cote, LE SIEN compris,
     a 198 lieues du premier peuple qui sait l'arc).
   - LES CARTES DE BANDE (G10) : la savane, la toundra, la jungle, le marais,

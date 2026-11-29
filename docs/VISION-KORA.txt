@@ -1,7 +1,7 @@
 KORA - LA VISION DU JEU (document de reference)
 ===============================================
 Tenu a jour a chaque chantier. A LIRE EN ENTIER avant de toucher au jeu.
-Derniere mise a jour : 2026-11-27.
+Derniere mise a jour : 2026-11-29.
 
 Ce document dit CE QUE LE JOUEUR (l'auteur du jeu) VEUT. Les specs de
 docs/superpowers/specs/ disent comment chaque chantier a ete fait ; la
@@ -1037,9 +1037,25 @@ lente, bandes dessinees petites a taille fixe.
     l'an 48, 331 -> 90 semaines de faim de village, 1 608 -> 553 morts de
     faim ; plus de bande dans les deux camps, de village soumis libere, de
     guerre dans un pays ; une seule paix ; l'arc et l'epieu a portee des
-    peuples fixes (et l'arc en savane, un choix dit) ; les cartes de bande
+    peuples fixes (et l'arc en savane : il a dit oui le 2026-11-29) ; les cartes de bande
     sur tous les sols ; les conjonctures qui naissent ; une partie
     rechargee qui fait la meme suite ; la sauvegarde ecrite d'un coup.
+2026-11-29
+  - "Oui" : il garde l'arc qui s'apprend aussi en savane (le choix fait en
+    0.33).
+  - "Fais un brainstorming avec des sous-agents pour ajouter ou ameliorer
+    des fonctionnalites." FAIT (propose ; spec 2026-11-29-brainstorm-
+    fonctionnalites.txt, maquettes docs/maquettes/brainstorm/) : cinq
+    sous-agents (le debut, un monde qui monte et qui tombe, les personnages
+    et le recit, ce que le joueur decide, le plaisir de l'ecran), 57 idees
+    mesurees sur ses parties ; dix chantiers proposes dans l'ordre (des
+    bugs trouves en passant, le debut qui accroche, les personnages, la
+    vitesse, le monde qui respire, le prestige et l'argent qui servent, le
+    plaisir, la chronique, le climat et les lieux, la guerre et la
+    diplomatie plus riches). Trouves en passant : le motif "succession
+    disputee" ne nait jamais (un bug), les clans bloques quand le monde est
+    plein, une carte qui promet un depart qui ne vient pas, le dessin qui
+    ralentit la vitesse 5 (une annee en 40 s au lieu de 5).
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
@@ -1154,6 +1170,11 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
                 (les repetitions). Reste (section 7 de la spec) : un reglage
                 de la taille de l'interface ; la consequence au lieu des
                 multiplicateurs dans le village.
+  En attente de SON choix :
+  - BRAINSTORM  2026-11-29-brainstorm-fonctionnalites.txt : dix chantiers
+                dans l'ordre (section 3) et 57 idees (section 4) ; d'abord
+                les bugs trouves en passant (section 2).
+
   FAIT : BUGS (0.33.0 ; 2026-11-27-corrections-revue.txt) : la revue du
                 2026-11-27 corrigee. Reste (section 8) : une paix pendant
                 une bataille ne l'arrete pas ; les cercles en ellipses sur

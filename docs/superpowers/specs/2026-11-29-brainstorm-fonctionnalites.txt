@@ -1,0 +1,229 @@
+Kora - Brainstorming : ajouter ou ameliorer des fonctionnalites (0.33.0)
+======================================================================
+Date : 2026-11-29. Statut : PROPOSE (rien de code ; en attente de son
+choix).
+
+Sa demande : "fais un brainstorming avec des sous-agents pour ajouter ou
+ameliorer des fonctionnalites". Cinq sous-agents, chacun un angle : LE
+DEBUT ; UN MONDE QUI MONTE ET QUI TOMBE ; LES PERSONNAGES ET LE RECIT ; CE
+QUE LE JOUEUR DECIDE (le prestige, l'argent, la guerre, la diplomatie) ;
+LE PLAISIR DE L'ECRAN. Chacun a lu la VISION (ce qui est fait, refuse, en
+attente), les reviews, le code, et MESURE sur des copies de SES parties
+(l'an 48, Utopie et Ilsen ; l'an 3, sa bande en jungle) jouees de 6 a 15
+ans en 0.33. 57 idees ; ci-dessous les chantiers que j'en tire (section
+3), puis toutes les idees (section 4). Maquettes :
+docs/maquettes/brainstorm/ (grand_moment.png, carte_vivante.png).
+
+
+1. CE QUE LES MESURES DISENT (le point de depart)
+-------------------------------------------------
+  - LE DEBUT : sa seule carte des trois premieres annees s'est decidee
+    d'elle-meme en 1,6 seconde (vitesse 5 ; une carte n'arrete pas le
+    temps) ; ~1 carte par an, toujours les memes six ; AUCUN peuple du
+    monde n'en rencontre un autre avant l'an 17 (le plus proche de lui a
+    92 lieues) : "Le clan" et ses 8 savoirs restent fermes ~15 ans ; une
+    bande seule reste entre 39 et 73 personnes (il en faut 120 pour les
+    semailles) et rien ne dit que grandir, c'est se diviser ; 27 savoirs
+    tribaux sur 33 ne sont que des pourcentages ; ses deux dons de depart
+    ne servaient a rien la ou il est ne.
+  - LE MONDE : plein a cause du plafond (120 peuples), pas faute de place
+    (2,4 % des terres dans une zone ; 90 % des plaines et vallees a
+    personne) ; rien ne nait ni ne meurt en 15 ans ; 13 a 14 clans
+    attendent leur independance depuis 15 ans (l'impasse qu'il avait
+    refusee le 2026-09-25) ; 15 villages de plus de 1 000 habitants restent
+    "Gros village" ; l'age du bronze n'apporte que des pourcentages (13 de
+    ses savoirs connus de personne a l'an 63).
+  - LES PERSONNAGES : 25 successions de chef sur 28 n'ont qu'UN candidat ;
+    toutes les familles du monde (224) a 100 de faveur ; les chefs de
+    guerre crees et jetes a chaque levee ; 79 mariages en 6 ans qui ne
+    font ni epoux ni enfants ; 34 cartes sur 67 ne tombent nulle part ; le
+    journal ne garde que 120 lignes (44 ans de son histoire perdus).
+  - LE POUVOIR : 81 % du prestige gagne est perdu au plafond de 100 (99
+    peuples sur 120 y sont a l'an 58) ; son tresor passe de 121 a 771
+    sicles en 10 ans sans usage (la solde : 1 peuple sur 93 la paie) ; un
+    seul but de guerre (soumettre) pour 21 motifs ("le silex de leurs
+    terres" ne donne jamais le silex) ; rien entre le present et la guerre
+    en diplomatie ; apres le premier village, la colonne de gauche est vide.
+  - L'ECRAN : la vitesse 5 tient 1,3 semaine par seconde (une annee en
+    40 s au lieu de 5) dans sa partie de l'an 48, l'ecran prenant les deux
+    tiers (la carte repeinte 32 semaines sur 52 parce que la saison avance
+    QUELQUE PART sur la planete ; les zones recuites chaque semaine) ; une
+    decouverte passe en 4 s comme "Commerce du mois" ; un seul son (la
+    guerre) ; il connait 8 peuples sur 120 et ignore qu'il est 45e.
+
+
+2. DES BUGS TROUVES EN PASSANT (a corriger d'abord, petits)
+-----------------------------------------------------------
+  - LE MOTIF "SUCCESSION DISPUTEE" NE NAIT JAMAIS : casus._successions
+    range le numero du chef dans Tribe.flags, que events.weekly purge
+    comme des dates de fin (le numero, 31 a 480, est toujours sous la
+    semaine, 2 454). Verifie dans le code. ~1 heure.
+  - LES CLANS BLOQUES : un clan a 100 % d'independance n'a jamais de place
+    quand le monde est plein (chiefs.secede rend 0) : 117 a 130 refus par
+    an dans sa partie. Il l'avait refuse le 2026-09-25.
+  - UNE CARTE QUI MENT : "Le premier grand depart" (la voie de la steppe)
+    dit que le peuple part avec ses maisons ; rien ne bouge.
+  - LE DESSIN QUI RALENTIT LA VITESSE 5 (section 1, l'ecran) : la carte
+    repeinte pour une saison hors de la vue, les zones recuites quand
+    seul le brouillard change ; le mode Commerce a 16-35 ms par image a
+    l'arret.
+
+
+3. LES CHANTIERS QUE J'EN TIRE (dans l'ordre que je propose)
+-----------------------------------------------------------
+  Trois idees reviennent chez PLUSIEURS agents : la CHRONIQUE (recit,
+  monde, ecran), le CLIMAT ou les annees grasses et maigres (monde,
+  debut), les LIEUX NOMMES et les tombes (debut, recit) ; le chef qui mene
+  sa troupe (pouvoir, recit).
+
+  A. LES BUGS DE LA SECTION 2 (une demi-journee a un jour).
+
+  B. LE DEBUT QUI ACCROCHE (moyen) - debut 2, 3, 10 :
+     - LE CONTEUR DES SAISONS : au moins une carte par saison les dix
+       premieres annees, tiree de ce que vit la bande ; le temps s'arrete
+       quand une carte arrive (un reglage, oui par defaut au debut) et
+       quand rien n'est a l'etude ; dix cartes nomades nouvelles (la
+       premiere neige, des jumeaux, la viande qui pourrit, l'ours dans la
+       grotte d'hiver, l'enfant perdu, la crue du gue...).
+     - LIRE LA TERRE : "ici : 48 en ete, 39 en hiver ; vous etes 42 ; sans
+       reserve l'hiver tuera" ; "la vallee a 10 lieues : l'ete la-bas,
+       l'hiver ici" ; "trop nombreux : scindez au printemps" ; un mode de
+       carte "Garde-manger" ; le chemin du premier village dit qu'une terre
+       porte ~40 personnes, donc qu'il faut 3 clans pour 120.
+     - LES PREMIERES FOIS : un bandeau ("Le premier hiver : nous l'avons
+       traverse, 41 vivants") et la saga du peuple.
+
+  C. LES PERSONNAGES (sa demande ; moyen a gros) - recit 1, 2, 3, 5, 7 :
+     - LE FOYER DU CHEF : son conjoint, ses enfants qui grandissent, a
+       confier aux familles qui comptent (le trait de l'enfant en vient).
+     - LES FAMILLES ONT UN VISAGE : un chef de famille nomme, une ambition,
+       une demande par an.
+     - QUI MENERA ILSEN ? : trois vrais candidats a la mort du chef (sa
+       fille, un chef de famille renomme, l'epoux), designer l'heritier, la
+       regence ; puis la SUCCESSION DISPUTEE (une crise du village).
+     - LES UNIONS QUI FONT DES GENS : un mariage unit deux personnes ; qui
+       part ; les enfants ont votre sang : une pretention sur leur peuple.
+     - LE CHEF DE GUERRE QUI REVIENT (et le chef qui mene sa troupe : la
+       gloire contre le risque pour la lignee).
+
+  D. LA VITESSE (moyen) - ecran 1, 2 :
+     - LE GALOP : la carte repeinte seulement pour la vue, les zones
+       gardees quand seul le brouillard change, moins d'images aux vitesses
+       4-5 ; la vitesse tenue dite dans la barre. Vise ~3,5 semaines/s a
+       l'an 48 (une annee en 15 s au lieu de 40) ; la vraie vitesse 5
+       demandera aussi la simulation plus rapide.
+     - LA VEILLEE [Q] : avancer jusqu'au printemps, a la recolte, a la
+       prochaine alerte ; elle se reveille d'elle-meme et dit pourquoi.
+
+  E. LE MONDE QUI RESPIRE (moyen) - monde 1, 3, 4, 5 :
+     - LA RELEVE DES PEUPLES : un peuple tres petit ou tributaire depuis 30
+       ans se fond dans un autre ; les clans qui attendent prennent la
+       place liberee (le plafond de 120 reste, pour le calcul).
+     - LE VILLAGE-FILLE : un gros village plein essaime ; des colons
+       marchent et fondent un village (un peuple frere, ou tributaire).
+     - LES RANGS BOURG ET VILLE (une demi-journee) et LES RUINES QUI
+       RESTENT (un jour) : un village qui tombe laisse une trace, qu'on peut
+       relever.
+
+  F. LE PRESTIGE ET L'ARGENT QUI SERVENT (moyen) - pouvoir 1, 3, 5 :
+     - LE SERMENT DU CHEF : une ambition publique (soumettre un voisin,
+       nourrir 400 bouches, tenir trois routes, elever le monument) payee
+       en prestige, rendue double si elle reussit ; elle remplit la colonne
+       de gauche apres le premier village ; les serments de l'IA se lisent.
+     - LES GUERRIERS LOUES : l'argent devient de la force ; les petits
+       peuples et les nomades y trouvent un role.
+     - LE TRESOR QUI BATIT ET QUI PEUPLE : finir un chantier, faire venir
+       des betes, une famille de potiers.
+
+  G. LE PLAISIR (petit a moyen chacun) - ecran 4, 5, 6, 10 :
+     - LE GRAND MOMENT : la dalle d'un savoir trouve (la main negative a
+       l'age tribal, la terre cuite au neolithique, le bronze ensuite) avec
+       "Et ensuite ?" (les savoirs suivants en boutons) ; la fondation, un
+       grand tournant, une guerre gagnee (maquette grand_moment.png).
+     - LES FEUX DU MONDE : la fumee des foyers, la colonne d'un village
+       assiege, les porteurs sur vos routes, les champs qui suivent les
+       saisons, le printemps qui remonte vers le nord en fondu.
+     - CHAQUE ORDRE REPOND : une onde au point vise et "4 sem., arrivee au
+       debut de l'hiver" ; un refus dit pres de la souris.
+     - LES SONS DE LA TRIBU : une dizaine de sons courts (un toc de bois,
+       le tambour de guerre, le grain qui coule, le feu d'une decouverte),
+       une ambiance tres basse par saison.
+
+  H. LA CHRONIQUE (moyen ; trois agents l'ont proposee) - recit 11,
+     ecran 7, monde 12 : un livre par regnes et par annees, des
+     pictogrammes, les courbes du peuple, les records ; ecrite avec ce que
+     sait le peuple (des encoches avant le comptage, les chiffres dans SA
+     base ensuite, des phrases avec l'ecriture) ; plus tard, l'atlas des
+     siecles.
+
+  I. LE CLIMAT ET LES LIEUX (moyen) - monde 6, debut 4, 7, recit 10 :
+     - LE CLIMAT QUI TOURNE : des decennies seches ou humides tirees de la
+       graine (chaque partie differente), annoncees par les anciens ; un
+       mode de carte ; il pousse les grands departs et fait naitre les
+       villes au bord des fleuves.
+     - LES LIEUX NOMMES : "le gue aux aurochs", "l'abri sous roche", "les
+       ruches de la falaise", nes des ressources de la planete ; les TOMBES
+       des chefs.
+
+  J. LA GUERRE ET LA DIPLOMATIE PLUS RICHES (moyen a gros) - pouvoir 2, 4,
+     6, 7, 9, 10, 12 : des buts de guerre nes des motifs (prendre le
+     gisement) et la paix en articles ; une diplomatie qui parle
+     (demandes, menaces, l'appel de l'allie) ; les ligues contre le plus
+     fort ; le grain prete a la soudure (la dette) ; les captifs et la
+     rancon ; des lois qui changent la facon de jouer.
+
+
+4. TOUTES LES IDEES, PAR ANGLE (effort : P petit, M moyen, G gros)
+-----------------------------------------------------------------
+  LE DEBUT : 1 naitre quelque part (trois berceaux a choisir, les dons qui
+  servent la marques) M ; 2 lire la terre P-M ; 3 le conteur des saisons
+  P-M ; 4 les lieux nommes M ; 5 les traces des autres et le troc muet
+  (un contact sans se voir : ouvre "Le clan" plus tot) M ; 6 les gestes du
+  clan (fumer la viande, barrer la riviere, coudre pour l'hiver, enterrer
+  nos morts, le brulis, peindre la grotte : un savoir ouvre un geste) M ;
+  7 les annees grasses et maigres M ; 8 le rassemblement d'ete des clans
+  M ; 9 le mythe d'origine et la premiere quete M ; 10 les premieres fois
+  P-M.
+  UN MONDE QUI MONTE ET QUI TOMBE : 1 la releve des peuples P-M ; 2 des
+  peuples qui deviennent autres (une civilisation nait de la derive) M ;
+  3 le village-fille M ; 4 les ruines qui restent P-M ; 5 la ville et sa
+  campagne (les rangs, les points de controle qu'il a demandes) G (le
+  premier pas P) ; 6 le climat qui tourne M ; 7 les grands departs M-G ;
+  8 les foires et les carrefours M ; 9 le bronze en gestes (chaque savoir
+  du bronze ouvre un batiment, une unite, un geste) M ; 10 les
+  catastrophes qui marquent un siecle M ; 11 les sentiers qui se creusent
+  M ; 12 l'atlas des siecles M.
+  LES PERSONNAGES ET LE RECIT : 1 le foyer du chef M ; 2 les familles ont
+  un visage P-M ; 3 qui menera Ilsen ? M ; 4 la succession disputee G ;
+  5 les unions qui font des gens M ; 6 l'otage M ; 7 le chef de guerre qui
+  revient P-M ; 8 les cartes nees de sa partie (la faim de l'an 51, les
+  funerailles d'un chef voisin, le tribut paye) M ; 9 les rancunes et le
+  prix du sang M ; 10 les tombes des ancetres M ; 11 la chronique du
+  peuple M.
+  CE QUE LE JOUEUR DECIDE : 1 le serment du chef M ; 2 la parole du chef
+  (revendiquer, arbitrer, imposer la paix, payes en prestige) M ; 3 les
+  guerriers loues M-G ; 4 le grain prete a la soudure M ; 5 le tresor qui
+  batit et qui peuple M ; 6 les captifs et la rancon M ; 7 ce qu'on se
+  dispute (les buts de guerre, la paix en articles) G ; 8 le chef mene
+  l'armee P-M ; 9 les ligues M ; 10 une diplomatie qui parle M ; 11 les
+  habitudes (un bien devient un besoin) M ; 12 des lois qui changent la
+  facon de jouer M.
+  LE PLAISIR DE L'ECRAN : 1 le galop M ; 2 la veillee P-M ; 3 la carte
+  peinte (des signes au charbon et a l'ocre, la peau nue ou l'on n'est
+  pas alle) M ; 4 les feux du monde P chacun ; 5 chaque ordre repond P ;
+  6 le grand moment P-M ; 7 la chronique peinte M ; 8 le cercle des
+  connus et les echos du lointain (son rang parmi les peuples connus,
+  des rumeurs) P-M ; 9 des cartes qui repondent a une question ("Qui nous
+  aime ?", "Ou vivre ?", "Ou a-t-on faim ?") P-M ; 10 les sons de la tribu
+  P-M ; 11 la taille de l'interface (200 % et Auto d'abord) P puis G ;
+  12 suivre, chercher, revenir (Origine, la recherche d'un peuple, le
+  suivi d'une unite) P-M.
+
+
+5. CE QUE JE PROPOSE
+--------------------
+  Commencer par A (les bugs), puis B (le debut : ses parties neuves
+  s'arretent a l'an 1-3) et C (les personnages : sa demande la plus
+  ancienne encore ouverte), en glissant les petits gestes de G (le grand
+  moment, chaque ordre repond) qui rendent B plus fort. D (la vitesse) des
+  qu'il rejoue sa partie avancee. Le reste a son choix.
