@@ -6,7 +6,8 @@ passer l'hiver, se diviser en clans, rencontrer les autres peuples, apprendre de
 cultiver, commercer, lever des troupes… et voir vos clans partir fonder leurs propres pays. Seul, ou **à plusieurs**
 (jusqu'à 4 joueurs sur la même planète, choisie parmi cinq).
 
-> Version de test. Merci de jouer, et de dire ce qui cloche !
+> Version de test. Merci de jouer, et de dire ce qui cloche : **le Discord du jeu**, https://discord.gg/bjxfYBGFA
+> (bugs, idées, récits de parties). La page du jeu : https://luluddof.itch.io/kora
 
 ---
 

@@ -1,3 +1,5 @@
+Des retours, un bug, une idée ? **Le Discord du jeu** : https://discord.gg/bjxfYBGFA
+
 ## Nouveau dans la 0.33 : une revue du code, et ses corrections
 
 Six relecteurs ont passé le jeu au crible ; voici ce qui est corrigé.
