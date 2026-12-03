@@ -264,6 +264,24 @@ def a_lieues(d: int, zero: str = "sur place") -> str:
     return zero if d == 0 else "à " + nombre(d, "lieue")
 
 
+# Les huit caps (points.heading8 : 0 l'est, 2 le nord...), en mots.
+CAPS = ("à l'est", "au nord-est", "au nord", "au nord-ouest", "à l'ouest", "au sud-ouest", "au sud", "au sud-est")
+
+
+def au_cap(k: int | None) -> str:
+    """ "au nord-est", "à l'ouest" ; rien (None) : ""."""
+    return "" if k is None else CAPS[k % 8]
+
+
+def environ(n, mot: str | None = None, plur: str | None = None) -> str:
+    """UNE ESTIMATION EN MOTS : "environ 3", "environ 4 semaines" (2026-12-03,
+    le testeur : "~3" se lisait "-3" a la taille des fiches ; le tilde
+    ressemble a un signe moins). Jamais "~" devant un nombre affiche."""
+    if mot is None:
+        return f"environ {decimal(n) if isinstance(n, float) else n}"
+    return f"environ {nombre(n, mot, plur)}"
+
+
 def decimal(x: float, chiffres: int = 1) -> str:
     """Un nombre a virgule a la francaise : 0.5 -> "0,5" ; 2.0 -> "2"."""
     text = f"{x:.{chiffres}f}"
@@ -289,6 +307,12 @@ def signe(x: float, chiffres: int = 1) -> str:
 #   - un nom de la liste PLURIELS juste apres 0 ou 1 (un nombre seul, pas
 #     "2,1" ni "10") : "1 morts" -> "1 mort", "0 lieues" -> "0 lieue".
 _ELIDE = re.compile(r"\b([DdQq]u?)e ([AEIOUYÂÀÉÈÊÎÏÔÛH][^\W\d_]*)")
+#   - "de le clan" -> "du clan", "a le clan" -> "au clan" : un nom fait (events.names :
+#     "le clan d'Urraur") pose apres "de" ou "a" (2026-12-03, le testeur : "Les chasseurs
+#     de le clan d'Urraur"). Seulement devant les noms que le jeu fabrique : "de le
+#     faire" reste juste.
+_CONTRACT = re.compile(r"\b([Dd]e|[Àà]) le (clan|chef|village|grenier|peuple)\b")
+_CONTRACTED = {"de": "du", "De": "Du", "à": "au", "À": "Au"}
 
 PLURIELS = {
     "morts": "mort", "personnes": "personne", "lieues": "lieue", "lieux": "lieu",
@@ -330,6 +354,7 @@ def relire(texte: str) -> str:
     if not texte:
         return texte
     out = _ELIDE.sub(lambda m: f"{m.group(1)[0]}{'u' if m.group(1)[0] in 'Qq' else ''}'{m.group(2)}", texte)
+    out = _CONTRACT.sub(lambda m: f"{_CONTRACTED[m.group(1)]} {m.group(2)}", out)
     for pat, good in _ONE_VERB:
         out = pat.sub(lambda m, g=good: g[:1].upper() + g[1:] if m.start() == 0 or out[max(0, m.start() - 2):m.start()] in (". ", "! ", "? ") else g, out)
     return _ONE_PLURAL.sub(lambda m: f"{m.group(1)} {PLURIELS[m.group(2)]}", out)

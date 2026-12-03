@@ -225,6 +225,17 @@ def around(world, x, radius: int) -> list:
     return cells_near(world, where(world, x), radius)[0]
 
 
+def heading8(world, a, b) -> int | None:
+    """LE CAP DE a VERS b en huit directions (0 l'est, 1 le nord-est, 2 le
+    nord, ... 7 le sud-est ; francais.au_cap le dit en mots), le plus court
+    autour du monde ; None : au meme point. La rangee 0 est au nord."""
+    du, dv = delta(world, where(world, a), where(world, b))
+    if du == 0 and dv == 0:
+        return None
+    angle = math.atan2(-dv * math.sqrt(3.0), du)
+    return int(round(angle / (math.pi / 4))) % 8
+
+
 def apart(world, a, b) -> int:
     """La vraie distance entre deux unites, en FINE."""
     return length(world, point_of(world, a), point_of(world, b))

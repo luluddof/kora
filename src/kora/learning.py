@@ -327,12 +327,15 @@ def choose(state, tribe_id: int, tech_id: str) -> bool:
     return True
 
 
-def shown(state, tribe_id: int, pick: str | None) -> str | None:
+def shown(state, tribe_id: int, pick: str | None, goal: str | None = None) -> str | None:
     """LE SAVOIR DE LA FICHE (l'ecran des Savoirs, 2026-12-02) : celui qu'on
-    a clique, sinon celui a l'etude, sinon le premier qu'on peut apprendre.
-    Le dessin de la fiche ET son bouton Apprendre lisent cette regle : la
-    fiche montrait Cueillette, Apprendre allume, et le clic ne faisait rien
-    tant qu'on n'avait pas clique la carte dans l'arbre (le testeur)."""
+    a clique, sinon celui a l'etude, sinon celui que l'objectif demande
+    (goal : objectifs.goal_tech ; 2026-12-03, la fiche s'ouvrait sur Chasse
+    a l'epieu quand l'objectif demandait Huttes et campements), sinon le
+    premier qu'on peut apprendre. Le dessin de la fiche ET son bouton
+    Apprendre lisent cette regle : la fiche montrait Cueillette, Apprendre
+    allume, et le clic ne faisait rien tant qu'on n'avait pas clique la
+    carte dans l'arbre (le testeur)."""
     if pick in TECHS:
         return pick
     tribe = state.tribes.get(tribe_id)
@@ -340,6 +343,8 @@ def shown(state, tribe_id: int, pick: str | None) -> str | None:
         return None
     if tribe.learning in TECHS:
         return tribe.learning
+    if goal in TECHS and goal not in tribe.knowledge:
+        return goal
     return next(iter(available(state, tribe_id)), None)
 
 
@@ -747,7 +752,7 @@ def detail_lines(state, tribe_id: int, tech_id: str) -> list[tuple[str, str]]:
         done = tribe.progress.get(tech_id, 0.0)
         out.append(
             (
-                f"Apprentissage : {int(100 * done / tech.cost)} %  -  encore ~{weeks_left(state, tribe_id, tech_id)} sem.",
+                f"Apprentissage : {int(100 * done / tech.cost)} %  -  encore environ {weeks_left(state, tribe_id, tech_id)} sem.",
                 "note",
             )
         )

@@ -171,6 +171,13 @@ def _draw_goal(r, state, ui, top: int) -> None:
             pygame.draw.circle(r.screen, C.eteint, (cx, cy), 7, 1)
             col, role = C.lin, "mini"
         label = f"{i + 1}. {s['title']}"
+        if s.get("tech") and not s["done"]:
+            # Une etape qui est un savoir : son clic ouvre l'arbre sur lui
+            # (2026-12-03 : le savoir de l'objectif etait hors de l'ecran).
+            row = (COL_X + 8, y - 1, COL_W - 16, 21)
+            r.goal_hits[f"tech:{s['tech']}"] = row
+            if _hover(row):
+                col = C.braise
         theme.text(r.screen, label, role, col, (COL_X + 32, y + 1), COL_W - 44)
         y += 22
         if i == cur and not folded:
@@ -191,7 +198,9 @@ def alert_hit(r, mx: int, my: int):
 
 
 def goal_hit(r, mx: int, my: int):
-    rect = (getattr(r, "goal_hits", None) or {}).get("toggle")
-    if rect and rect[0] <= mx <= rect[0] + rect[2] and rect[1] <= my <= rect[1] + rect[3]:
-        return "toggle"
+    """ "toggle" (le titre : plier, deplier), "tech:<id>" (une etape qui est
+    un savoir : l'arbre s'ouvre dessus), ou None."""
+    for key, rect in (getattr(r, "goal_hits", None) or {}).items():
+        if rect and rect[0] <= mx <= rect[0] + rect[2] and rect[1] <= my <= rect[1] + rect[3]:
+            return key
     return None

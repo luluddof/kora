@@ -30,7 +30,7 @@ import math
 import pygame
 import pygame.gfxdraw
 
-from src.kora import draws, layout, learning, render_numbers, tech, theme, tree_graph, turning
+from src.kora import draws, layout, learning, objectifs, render_numbers, tech, theme, tree_graph, turning
 from src.kora.layout import TREE_GUTTER, TREE_PAD, TREE_ROW, TREE_TURN_ROW, cam_on, clamp_cam, set_tree_hidden, tech_panel_layout, to_screen  # noqa: F401
 from src.kora.theme import C
 from src.kora.theme import (  # noqa: F401
@@ -163,14 +163,57 @@ def SMALL_FONTS() -> list:
     return [theme.font_file("sans", size) for size in (13, 12, 11, 10, 9)]
 
 
+# Un mot trop long d'un nom de carte se resserre jusqu'a tant (85 %) plutot
+# que de faire descendre tout le nom d'une taille (2026-12-03, le testeur :
+# "Huttes et campements" ecrit plus petit que ses voisins, pour quelques
+# pixels de "campements").
+NAME_SQUEEZE = 0.85
+
+
+# LA TAILLE DES NOMS A UN ZOOM : la plus grande police ou tiennent au moins
+# tant (90 %) des noms de l'arbre ; tous les noms partent de celle-la, un nom
+# qui n'y tient pas descend seul. De loin, sinon, un nom sur trois etait plus
+# petit que ses voisins (2026-12-03, mesure : 57 cas sur 86 noms et 22 zooms).
+ZOOM_FONT_SHARE = 0.9
+_ZOOM_FONTS: dict = {}
+
+
+def _zoom_fonts(fonts: list, width: int, height: int) -> list:
+    """Les polices a essayer pour un nom de carte a ce zoom (largeur et
+    hauteur du nom) : a partir de la plus grande ou tiennent ZOOM_FONT_SHARE
+    des noms des savoirs (gardee par taille)."""
+    # La cle : ce que sont les polices (jamais leur adresse en memoire).
+    key = (tuple((f.get_height(), f.size("Mm")[0]) for f in fonts), width, height)
+    start = _ZOOM_FONTS.get(key)
+    if start is None:
+        names = [t.name for t in tech.TECHS.values() if not t.turning]
+        start = len(fonts) - 1
+        for i, font in enumerate(fonts):
+            fit = sum(1 for n in names if _fits(font, n, width, height))
+            if fit >= ZOOM_FONT_SHARE * len(names):
+                start = i
+                break
+        if len(_ZOOM_FONTS) > 256:
+            _ZOOM_FONTS.clear()
+        _ZOOM_FONTS[key] = start
+    return fonts[start:]
+
+
+def _fits(font, name: str, width: int, height: int) -> bool:
+    parts = _wrap(font, name, width)
+    return len(parts) <= 3 and len(parts) * _line_h(font) <= height and all(font.size(p)[0] * NAME_SQUEEZE <= width for p in parts)
+
+
 def _name_block(fonts, name: str, width: int, height: int):
     """(police, lignes) du nom d'une carte : la plus grande police ou il
-    tient en deux lignes au plus, dans la largeur et la hauteur donnees ;
-    sinon la plus petite (les lignes seront resserrees ou coupees)."""
+    tient en trois lignes au plus (deux d'abord), dans la hauteur donnee et
+    dans la largeur (un mot long resserre jusqu'a NAME_SQUEEZE : _blit_fit) ;
+    sinon la plus petite (les lignes seront resserrees ou coupees). Une
+    troisieme ligne plutot qu'une police plus petite : le nom reste a la
+    taille de ses voisins (2026-12-03)."""
     for font in fonts:
-        parts = _wrap(font, name, width)
-        if len(parts) <= 2 and len(parts) * _line_h(font) <= height and all(font.size(p)[0] <= width for p in parts):
-            return font, parts
+        if _fits(font, name, width, height):
+            return font, _wrap(font, name, width)
     font = fonts[-1]
     lines = max(1, min(2, height // max(1, _line_h(font))))
     parts = _wrap(font, name, width)
@@ -326,14 +369,15 @@ def _button(screen, font, rect, label: str, on: bool, hover: bool) -> None:
 # --- l'ecran --------------------------------------------------------------------------
 
 
-def focus_cam(state, width: int, height: int) -> tuple:
-    """La vue posee sur la recherche en cours (sinon un savoir disponible)."""
-    tribe = state.tribes.get(state.viewer)
+def focus_cam(state, width: int, height: int, focus: str | None = None) -> tuple:
+    """La vue posee sur `focus`, sinon sur le savoir que la fiche montre
+    (learning.shown : la recherche en cours, sinon celui que l'objectif
+    demande - 2026-12-03, le testeur : "Huttes et campements" hors de
+    l'ecran a l'ouverture -, sinon un savoir disponible)."""
     set_tree_hidden(draws.hidden(state))
     lay = tech_panel_layout(width, height)
-    focus = tribe.learning if tribe is not None else None
     if focus is None:
-        focus = next(iter(learning.available(state, state.viewer)), None)
+        focus = learning.shown(state, state.viewer, None, objectifs.goal_tech(state))
     return framed(cam_on(lay["view"], lay["world"], focus, 1.0), lay["view"], lay["world"], focus)
 
 
@@ -409,9 +453,9 @@ def _status_line(state, tribe, tid: str, st: str) -> tuple[str, tuple]:
         return "Connu", STYLE["connu"]["edge"]
     if st == "en_cours":
         done = int(100 * tribe.progress.get(tid, 0.0) / t.cost) if t.cost else 100
-        return f"En cours · {done} % · ~{learning.weeks_left(state, state.viewer, tid)} sem.", STYLE["en_cours"]["edge"]
+        return f"{done} % · environ {learning.weeks_left(state, state.viewer, tid)} sem.", STYLE["en_cours"]["edge"]
     if st == "disponible":
-        return f"{t.cost} pts · ~{learning.weeks_left(state, state.viewer, tid)} sem.", STYLE["disponible"]["edge"]
+        return f"{t.cost} pts · environ {learning.weeks_left(state, state.viewer, tid)} sem.", STYLE["disponible"]["edge"]
     if st == "verrouille":
         missing = tech.missing_prereqs(tribe, t)
         text = ("Il faut : " + ", ".join(m.name for m in missing[:2])) if missing else "Verrouillé"
@@ -586,7 +630,9 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
         # La plus grande police ou le nom tient (deux lignes au plus) : celle
         # qui convient a la taille de la carte a ce zoom.
         fonts = [f for f in (head_font, r.small, r.tiny) if _line_h(f) * 2 <= max(h - 4, 1) * 1.15 or f is r.tiny] + SMALL_FONTS()
-        font, parts = _name_block(fonts, t.name, text_w, room)
+        font, parts = _name_block(_zoom_fonts(fonts, text_w, room), t.name, text_w, room)
+        # Ce que la carte a ecrit, et sa taille (les tests lisent l'ecran).
+        lay.setdefault("names", {})[tid] = (font.get_height(), parts, (x, y, w, h))
         lines = [(p_, font, style["text"], _line_h(font)) for p_ in parts] + [(t_, f_, c_, f_.get_height()) for t_, f_, c_ in extra]
         if extra and parts:
             # Sous le nom, une ligne : un peu d'air pour ses jambages (2026-12-02,
@@ -832,7 +878,7 @@ def _header(r, state, tribe, lay, states, title_font, head_font) -> None:
         done = tribe.progress.get(cur.id, 0.0) / cur.cost
         weeks = learning.weeks_left(state, state.viewer, cur.id)
         screen.blit(head_font.render(_fit(head_font, cur.name, cw - 170), True, INK), (cx + 48, cy + 4))
-        info = f"{int(100 * done)} %  ·  encore ~{weeks} sem."
+        info = f"{int(100 * done)} %  ·  encore environ {weeks} sem."
         surf = r.tiny.render(info, True, STYLE["en_cours"]["edge"])
         screen.blit(surf, (cx + cw - surf.get_width() - 10, cy + 8))
         bar = (cx + 48, cy + ch - 14, cw - 58, 6)
@@ -840,13 +886,14 @@ def _header(r, state, tribe, lay, states, title_font, head_font) -> None:
         pygame.draw.rect(screen, STYLE["en_cours"]["edge"], (bar[0], bar[1], int(bar[2] * min(1.0, done)), 6), border_radius=3)
     else:
         screen.blit(head_font.render("Aucun savoir en cours", True, (226, 196, 128)), (cx + 14, cy + 4))
-        screen.blit(r.tiny.render("Choisissez un savoir disponible (en vert) puis Apprendre.", True, NOTE), (cx + 14, cy + 26))
+        # Ses cartes sont bleu-vert (STYLE["disponible"]), pas vertes (le testeur, 2026-12-03).
+        screen.blit(r.tiny.render("Choisissez un savoir disponible (bord bleu-vert) puis Apprendre.", True, NOTE), (cx + 14, cy + 26))
 
 
 def _detail(r, state, tribe, lay, pick, states, head_font) -> None:
     screen = r.screen
     dx, dy, dw, dh = lay["detail"]
-    shown = pick or tribe.learning or next(iter(learning.available(state, state.viewer)), None)
+    shown = learning.shown(state, state.viewer, pick, objectifs.goal_tech(state))
     card = _gradient_card(dw, dh, (42, 32, 25), (26, 20, 15), 8)
     screen.blit(card, (dx, dy))
     pygame.draw.rect(screen, GOLD_DEEP, (dx, dy, dw, dh), 1, border_radius=8)
@@ -854,6 +901,7 @@ def _detail(r, state, tribe, lay, pick, states, head_font) -> None:
         screen.blit(r.small.render("Cliquez sur un savoir pour voir ce qu'il fait.", True, SOFT), (dx + 14, dy + 14))
         return
     t = tech.TECHS[shown]
+    lay["detail_shown"] = shown
     st = states.get(shown) or learning.status(state, state.viewer, shown)
     style = STYLE[st]
     screen.blit(medallion(tech.era_of(t), t.branch, st, 17), (dx + 10, dy + 6))
@@ -872,7 +920,7 @@ def _detail(r, state, tribe, lay, pick, states, head_font) -> None:
     if t.cost:
         sub += f"  ·  {t.cost} pts"
         if st in ("disponible", "en_cours"):
-            sub += f" (~{learning.weeks_left(state, state.viewer, shown)} sem.)"
+            sub += f" (environ {learning.weeks_left(state, state.viewer, shown)} sem.)"
     screen.blit(r.tiny.render(_fit(r.tiny, sub, px - 12 - dx - 52), True, NOTE), (dx + 52, dy + 25))
     screen.blit(_gradient_card(pw, 20, style["top"], style["bot"], 10), (px, dy + 10))
     pygame.draw.rect(screen, style["edge"], (px, dy + 10, pw, 20), 1, border_radius=10)
@@ -909,7 +957,10 @@ def _detail(r, state, tribe, lay, pick, states, head_font) -> None:
         rect = lay["learn"]
         on = st == "disponible"
         hover = on and rect[0] <= mx <= rect[0] + rect[2] and rect[1] <= my <= rect[1] + rect[3]
-        label = {"disponible": "Adopter" if t.turning else "Apprendre", "en_cours": "En cours", "ferme": "Autre voie"}.get(st, "Jamais" if st == "absent" else "Pas encore")
+        # Le bouton dit l'etat de la carte (STATE_LABEL) : "Verrouille" sous
+        # le badge "Verrouille", pas "Pas encore" (le testeur, 2026-12-03).
+        label = {"disponible": "Adopter" if t.turning else "Apprendre", "en_cours": "En cours", "ferme": "Autre voie", "verrouille": "Verrouillé"}.get(st, "Jamais" if st == "absent" else "Pas encore")
+        lay["learn_label"] = label
         _button(screen, head_font, rect, label, on, hover)
 
 

@@ -37,7 +37,7 @@ from src.kora.layout import (  # noqa: F401
 from src.kora.layout import HUD_HEIGHT
 from src.kora import batiments
 from src.kora import guerre
-from src.kora.objectifs import WAR_NEWS, treasury_alert, wars_alert  # noqa: F401
+from src.kora.objectifs import WAR_NEWS, treasury_alert, village_tips, wars_alert  # noqa: F401
 
 # L'icone d'un evenement : un mot de son nom, sinon son humeur.
 EVENT_WORDS = (
@@ -525,7 +525,10 @@ def draw_villages(r, state, layout, ui) -> None:
             # pas le chiffre seul).
             when = "dès maintenant" if left <= 0 else f"dans {left} sem."
             if margin < 0:
-                fut = f"Au plus bas ({when}), le grain manquera {max(1, round(-margin))} sem. : rationnez, achetez, ou des gens mourront de faim."
+                # Les seuls gestes possibles (objectifs.village_tips).
+                tips = [tip.split(" (")[0] for tip in village_tips(state, band.tribe_id)]
+                act = (" ou ".join(tips) + ", sinon ") if tips else ""
+                fut = f"Au plus bas ({when}), le grain manquera {max(1, round(-margin))} sem. : {act}des gens mourront de faim."
                 col = BAD
             elif margin < 4:
                 fut = f"Au plus bas ({when}), il restera {round(margin)} sem. de grain : c'est juste."
@@ -676,7 +679,12 @@ def draw_event_modal(r, state, ui) -> None:
         yy += 22
     yy += 8
     left = max(0, inst.deadline - state.tick_count)
-    theme.text(r.screen, f"Sans réponse {deadline_text(left)}, le choix par défaut sera fait.", "mini", C.ocre_jaune if left <= 0 else C.cendre, (bx + 134, yy))
+    # Lequel (events.default_index), pas "le choix par defaut" (2026-12-03,
+    # le testeur : il ne savait pas ce qui serait fait).
+    k = events.default_index(state, inst)
+    said = f"le choix {k + 1} ({opts[k]['label']})" if k < len(opts) else "un choix"
+    lay["deadline"] = f"Sans réponse {deadline_text(left)}, {said} sera fait d'office."
+    theme.text(r.screen, lay["deadline"], "mini", C.ocre_jaune if left <= 0 else C.cendre, (bx + 134, yy), bw - 160)
     tips = []
     for i, opt in enumerate(opts):
         rect = lay["options"][i]

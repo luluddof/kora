@@ -325,7 +325,7 @@ def draw_found(r, state, ui) -> None:
         (f"Champs : {info['fields']} sur les {info['fields_max']} voulus  ·  fertilité {100 * info['fertility']:.0f} %", SOFT),
         (
             ("Première récolte : l'an prochain" if info["next_year"] else "Première récolte : cette année")
-            + f", dans ~{info['harvest_in']} sem. : ~{info['harvest']:.0f} vivres"
+            + f", dans environ {info['harvest_in']} sem. : environ {info['harvest']:.0f} vivres"
             + (" (semailles d'été, tardives : moitié moins)" if info["late_sow"] else "" if info["sow_now"] else " (rien n'est semé avant le printemps)")
             + f"  ·  semences {100 * info['seed_ratio']:.0f} %",
             SOFT,
@@ -661,8 +661,8 @@ def draw_village(r, state, ui) -> None:
     tiles = (
         ("HABITANTS", f"{band.population}", f"logés {batiments.housing(site)} · terrain {batiments.used_space(site)}/{batiments.space(state, site)}", BAD if batiments.crowding(state, site, band) else INK),
         ("GRENIER", f"{band.stock:.0f} / {cap:.0f}", store_sub, GOOD if weeks >= 8 else WARN),
-        ("SEMENCES", f"{site.data.seed:.0f}", f"{step} (~{left} sem.)", INK),
-        ("RÉCOLTE ATTENDUE", f"~{crop:.0f}" if site.data.fields else "-", f"{len(site.data.fields)} champs · sol {100 * villages.soil_avg(site):.0f} %", INK),
+        ("SEMENCES", f"{site.data.seed:.0f}", f"{step} (dans environ {left} sem.)", INK),
+        ("RÉCOLTE ATTENDUE", f"{crop:.0f}" if site.data.fields else "-", f"{len(site.data.fields)} champs · sol {100 * villages.soil_avg(site):.0f} %", INK),
         ("DÉFENSE", f"x{defense:.2f}".replace(".", ","), f"force {band_force(state, band):.0f} · {len(villages.defense_parts(state, band))} abri(s)", INK),
         ("GUERRIERS", f"{warriors}", f"troupes {troupes.companies_of(state, site)}/{troupes.army_cap(state, site)}", INK),
     )
@@ -991,7 +991,7 @@ def _draw_lands(r, state, site, band, lay) -> None:
         (f"{len(fields)} champ{'s' if len(fields) > 1 else ''} semé{'s' if len(fields) > 1 else ''} · {good} bonnes terres autour du village", INK),
         (f"Sol des champs : {100 * soil:.0f} % (la jachère le refait)", GOOD if soil >= 0.7 else WARN if soil < 0.45 else SOFT),
         (f"Semences au grenier : {site.data.seed:.0f}", SOFT),
-        (f"Prochaine étape : {step} (~{left} sem.)", SOFT),
+        (f"Prochaine étape : {step} (dans environ {left} sem.)", SOFT),
     ]
     yy = my_
     for text, col in rows:
@@ -1083,7 +1083,7 @@ def _today(r, state, site, band, rect) -> None:
         (f"Stabilité : {stab:.0f} ({villages.stability_word(stab)}), croissance x{villages.stability_growth(state, band):.2f}".replace(".", ","), GOOD if stab >= 50 else WARN),
         (f"Grenier : {francais.nombre(round(know.stock_weeks + villages.store_weeks(state, band)), 'semaine')} de réserve", SOFT),
         (f"Grain gâte : {100 * villages.GRAIN_ROT * villages.rot_mult(state, site):.2f} % par semaine".replace(".", ","), SOFT),
-        (f"Croissance : ~{growth:.0f} % par an sans famine", SOFT),
+        (f"Croissance : environ {growth:.0f} % par an sans famine", SOFT),
         (f"Récolte : x{villages.yield_mult(state, site):.2f}".replace(".", ",") + f"  ·  vivres x{villages.food_mult(state, band):.2f}".replace(".", ","), SOFT),
         ("Défense : " + (", ".join(f"{lab} x{m:.2f}".replace(".", ",") for lab, m in parts) if parts else "aucune"), SOFT),
         (f"Troupes : {troupes.army_cap(state, site)} au plus", SOFT),

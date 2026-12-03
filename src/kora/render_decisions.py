@@ -183,8 +183,12 @@ def _mark(surf, x, y, ok: bool) -> None:
         pygame.draw.line(surf, C.mauvais, (x + 4, y - 4), (x - 4, y + 4), 2)
 
 
-def _shown(rows: dict, flt: str) -> list:
-    return [did for did in decisions.DECISIONS if flt == "toutes" or rows[did]["status"] == flt]
+def _shown(rows: dict, flt: str, keep: str | None = None) -> list:
+    """Les decisions du filtre ; celle qu'on vient de prendre (keep) reste
+    la, choisie, meme si elle sort du filtre : sinon la suivante se
+    choisissait seule, son bouton Decider sous la souris, et un double-clic
+    prenait deux decisions (2026-12-03, le testeur)."""
+    return [did for did in decisions.DECISIONS if flt == "toutes" or rows[did]["status"] == flt or did == keep]
 
 
 def draw_decisions(r, state, ui) -> None:
@@ -226,7 +230,7 @@ def draw_decisions(r, state, ui) -> None:
         theme.button(screen, rect, text, "principal" if key == flt else "second", True, _hover(rect, mx, my), role="mini_gras")
         fx += fw + 8
     # --- a gauche : la liste par familles ------------------------------------------------
-    shown = _shown(rows, flt)
+    shown = _shown(rows, flt, ui.get("dec_keep"))
     pick = ui.get("dec_pick")
     if pick not in shown:
         pick = next((d for d in shown if rows[d]["status"] == "possible"), shown[0] if shown else None)
@@ -261,11 +265,17 @@ def draw_decisions(r, state, ui) -> None:
             pill_w = theme.font("mini_gras").size(row["label"])[0] + 14
             name_w = LIST_W - 74 - pill_w - 20
             theme.text(screen, d.name, "petit_gras", C.os if on else C.lin, (lx + 58, y + (4 if sub_line else (row_h - 26) // 2)), name_w)
+            line = ""
             if sub_line:
+                # Les conditions qui manquent, separees par un point median
+                # (elles ont leurs propres virgules : "Du gibier dans 3
+                # lieux au moins, a moins de 6 lieues").
                 missing = [c for c, ok in row["needs"] if not ok]
-                line = ", ".join(missing) if missing else (row["target_name"] or (row["effects"][0] if row["effects"] else ""))
+                line = " · ".join(missing) if missing else (row["target_name"] or (row["effects"][0] if row["effects"] else ""))
                 theme.text(screen, line, "mini", C.cendre, (lx + 58, y + 24), LIST_W - 90)
             _pill(screen, lx + LIST_W - 20, y + (4 if sub_line else (row_h - 24) // 2), row["label"], COLORS[row["status"]], right=True)
+            # Ce que la rangee a dessine (les tests lisent l'ecran, pas l'etat).
+            lay.setdefault("list", {})[did] = (row["label"], line)
             y += row_h
     # --- a droite : la fiche ---------------------------------------------------------------
     dx = lx + LIST_W + 18
@@ -293,12 +303,14 @@ def _detail(r, state, ui, did, row, rect, lay, mx, my, tips) -> None:
     bottom = y + h - 64
     theme.section(screen, "CE QU'IL FAUT", x + 22, yy, w - 44)
     yy += 24
+    drawn = lay.setdefault("drawn", [])
     for cond, ok in row["needs"]:
         if yy > bottom - 60:
             break
         _mark(screen, x + 32, yy + 9, ok)
         for i, line in enumerate(theme.wrap(theme.font("petit"), cond, w - 70)[:2]):
             theme.text(screen, line, "petit", C.lin if ok else C.cendre, (x + 48, yy))
+            drawn.append((line, ok))
             yy += 22
         yy += 4
     # La cible : un village, une route, un peuple.
@@ -326,7 +338,9 @@ def _detail(r, state, ui, did, row, rect, lay, mx, my, tips) -> None:
     # Ce que ca coute : une pointe rouge (2026-11-19 : le meme sens que les
     # pastilles des evenements ; "rien" reste neutre).
     free = not row["cost"] or row["cost"].lower().startswith(("rien", "aucun", "gratuit"))
+    lay["cost_drawn"] = []
     for k, line in enumerate(theme.wrap(theme.font("petit"), row["cost"], w - 56)[:3]):
+        lay["cost_drawn"].append(line)
         if k == 0 and not free:
             theme._arrow(screen, x + 24, yy + 7, False, C.mauvais)
         theme.text(screen, line, "petit", C.lin, (x + 36, yy))
@@ -337,8 +351,10 @@ def _detail(r, state, ui, did, row, rect, lay, mx, my, tips) -> None:
     for e in row["effects"]:
         if yy > bottom - 24:
             break
-        # Un gain : pointe verte ; une perte ("Relation -10...") : pointe rouge.
-        tone = theme.tone_of(e, "gain")
+        # Un gain : pointe verte ; une perte ("Relation -10...") ou un
+        # risque (decisions.RISK) : pointe rouge.
+        tone = "perte" if e.startswith(decisions.RISK) else theme.tone_of(e, "gain")
+        lay.setdefault("effects_drawn", []).append((e, tone))
         theme._arrow(screen, x + 24, yy + 7, tone == "gain", theme.TONES[tone])
         theme.text(screen, e, "petit", C.os if tone == "gain" else C.lin, (x + 36, yy), w - 58)
         yy += 24

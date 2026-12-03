@@ -356,7 +356,7 @@ def _draw_card(r, state, lay, items, pick: int, known: set, tips: list) -> None:
     pop = diplo.pop_of(state, pick)
     approx = max(10, int(round(pop / 10.0)) * 10)
     bands = sum(1 for b in state.bands.values() if b.tribe_id == pick and b.population > 0)
-    bits = [label_of(t), f"~{approx} personnes"]
+    bits = [label_of(t), f"environ {approx} personnes"]
     if homes:
         names = ", ".join(x.name for x in homes[:3] if x.name) + ("..." if len(homes) > 3 else "")
         bits.append(f"{len(homes)} village{'s' if len(homes) > 1 else ''}" + (f" : {names}" if names else ""))
@@ -569,7 +569,7 @@ def _draw_actions(r, state, lay, items, pick: int, tips: list) -> None:
                 rect = (x + 12, yy, w - 24, 28)
                 items[f"invite:{band.id}"] = rect
                 _button(r, rect, f"Inviter le clan {francais.de(who)}", on=state.tribes[me].prestige >= diplo.INVITE_COST)
-                theme.text(s, f"{diplo.INVITE_COST} prestige · ~{chance} % · attachement {band.loyalty:.0f}", "mini", C.alerte, (x + 14, yy + 31), w - 28)
+                theme.text(s, f"{diplo.INVITE_COST} prestige · environ {chance} % · attachement {band.loyalty:.0f}", "mini", C.alerte, (x + 14, yy + 31), w - 28)
                 yy += 54
         if locks and yy + 30 < bottom:
             _section(s, x + 12, yy + 2, w - 24, "Pas encore", C.cendre)

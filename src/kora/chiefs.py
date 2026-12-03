@@ -537,7 +537,7 @@ def autonomy_text(state, band) -> str:
     months = autonomy_months(state, band)
     if months <= 0:
         return f"indépendance {band.autonomy:.0f} % (elle ne grandit plus)"
-    return f"indépendance {band.autonomy:.0f} % (départ dans ~{months} mois)"
+    return f"indépendance {band.autonomy:.0f} % (départ dans environ {months} mois)"
 
 
 def _waits(state, band) -> None:

@@ -28,6 +28,7 @@ from src.kora import (
     grain,
     learning,
     money,
+    objectifs,
     orders,
     partie_carte,
     places,
@@ -169,6 +170,16 @@ class ScreenClicks:
         self.ui["village_pick"] = None
         self.side_panel = None
 
+    def open_tree(self, tid: str) -> None:
+        """L'arbre des savoirs ouvert SUR ce savoir (la vue posee dessus, sa
+        fiche en bas) : une etape du chemin du premier village qui est un
+        savoir (2026-12-03 : il etait hors de l'ecran a l'ouverture)."""
+        screens.close_all(self.ui)
+        self.side_panel = "savoirs"
+        self.ui["tech_tab"] = "arbre"
+        self.tech_pick = tid
+        self.ui["tech_cam"] = render_tech.focus_cam(self.state, *self.screen.get_size(), focus=tid)
+
     def open_screen(self, name: str, toggle: bool = False) -> None:
         """Un grand ecran (screens.py) : les autres et les panneaux se ferment."""
         if toggle:
@@ -232,8 +243,10 @@ class ScreenClicks:
         kind, _sep, rest = choice.partition(":")
         if kind == "dpick":
             self.ui["dec_pick"] = rest
+            self.ui.pop("dec_keep", None)
         elif kind == "dfilt":
             self.ui["dec_filter"] = rest
+            self.ui.pop("dec_keep", None)
         elif kind == "dtarget":
             did, step = rest.rsplit(":", 1)
             render_decisions.cycle_target(self.state, self.ui, did, int(step))
@@ -243,6 +256,10 @@ class ScreenClicks:
                 self.toast(why)
                 return
             self.issue(commands.make(self.me(), "decide", rest, render_decisions.target_of(self.state, self.ui, rest)))
+            # Elle reste choisie (render_decisions._shown) : son bouton
+            # s'eteint ("En repos"), un second clic ne prend rien.
+            self.ui["dec_pick"] = rest
+            self.ui["dec_keep"] = rest
 
     def wars_click(self, choice) -> None:
         """Clic dans l'ecran de l'armee et des guerres : l'armee (lever,
@@ -632,7 +649,9 @@ class ScreenClicks:
                 self.tech_drag = 1
                 self.last_mouse = (mx, my)
             elif choice == "tcenter":
-                self.ui["tech_cam"] = render_tech.focus_cam(self.state, *self.screen.get_size())
+                # Recentrer : sur le savoir que la fiche montre.
+                focus = learning.shown(self.state, self.me(), self.tech_pick, objectifs.goal_tech(self.state))
+                self.ui["tech_cam"] = render_tech.focus_cam(self.state, *self.screen.get_size(), focus=focus)
             else:
                 factor = TREE_ZOOM_STEP if choice == "tzoom_in" else 1.0 / TREE_ZOOM_STEP
                 self.ui["tech_cam"] = zoom_at(cam, view, world, view[0] + view[2] / 2, view[1] + view[3] / 2, factor)
@@ -684,7 +703,7 @@ class ScreenClicks:
             # Le savoir que la FICHE montre (learning.shown : le clique, sinon
             # celui a l'etude, sinon le premier possible), pas seulement celui
             # qu'on a clique dans l'arbre ; s'il ne s'apprend pas, l'ordre le dit.
-            shown = learning.shown(self.state, self.me(), self.tech_pick)
+            shown = learning.shown(self.state, self.me(), self.tech_pick, objectifs.goal_tech(self.state))
             if shown is not None:
                 self.issue(commands.make(self.me(), "learn", shown))
             return True

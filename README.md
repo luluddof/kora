@@ -66,10 +66,12 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   rouge : grave, orange : à surveiller), et un clic mène où agir ; dessous, les cartes d'événements ; puis, tant que
   votre peuple n'a pas de village, **le chemin du premier village** : ses quatre étapes (savoir camper, *Premières
   semailles*, un campement sur une terre à cultiver, fonder), cochées au fil de la partie, et ce qui manque à
-  l'étape en cours, avec vos chiffres. Un clic sur son titre le replie.
+  l'étape en cours, avec vos chiffres. Un clic sur son titre le replie ; un clic sur une étape qui est un savoir
+  ouvre l'arbre des savoirs dessus (l'arbre s'ouvre d'ailleurs toujours sur le savoir que le chemin demande).
 - **La barre du haut** nomme vos comptes (vivres, gens, sicles, prestige) ; une petite pointe dit s'ils montent ou
-  baissent depuis un mois, ils rougissent quand ça va mal (les vivres sous deux semaines), et leur survol les
-  explique. **Choisir un savoir** y est un bouton.
+  baissent depuis un mois, ils rougissent quand ça va mal (les vivres : quand une bande a faim ou va manquer), et
+  leur survol les explique (pour les vivres : laquelle, quand, et seulement les gestes possibles). **Choisir un
+  savoir** y est un bouton.
 - **Partout, le même code** : un gain en vert avec une pointe vers le haut, une perte en rouge avec une pointe vers le
   bas (les effets des cartes d'événements, les décisions, la stabilité d'un village). La **fiche d'une bande** a des
   **jauges** : ses vivres (en semaines) et sa collecte (le trait blanc : ce qu'il lui faut), rouges quand la faim
@@ -132,7 +134,9 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   ou un tribut, proposer une trêve.
 - L'onglet **Décisions** (touche **D**, dès le premier village) : ce que votre peuple peut décider quand il le
   veut, par familles (les vivres, le peuple et ses chefs, le sacré, les voisins, les grands desseins). Chaque
-  décision dit ce qu'il faut (coché ou non, avec vos chiffres), ce qu'elle coûte, ce qu'elle fait, et attend
+  décision dit ce qu'il faut (coché ou non : le seuil et ce que vous avez, et ce qu'elle coûte en fait partie : pas
+  de conseil des clans sans les vivres à leur donner ; une grande chasse sans gibier dit où est le plus proche), ce
+  qu'elle coûte, ce qu'elle fait (un risque est marqué d'une pointe rouge), et attend
   quelques années avant de pouvoir être reprise. **La soudure** (les semaines avant la moisson, quand le grenier
   ne tiendra pas) : rationner jusqu'à la récolte, acheter du grain, manger les semences, lancer une **razzia** sur
   un village voisin, **piller les routes de commerce** des autres (une troupe postée sur leur chemin prend la
@@ -157,9 +161,14 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
 - **Espace** : pause. **1 à 5** : vitesse du temps. L'écran ne se fige plus pendant les semaines lourdes d'une partie
   avancée : la semaine se calcule par petits morceaux, entre deux images (F3 montre la vitesse vraiment tenue).
 - Survolez une case pour voir ce qu'elle produit et ce qu'y coûte la marche (chaque case varie un peu, doucement
-  d'une case à sa voisine : les chemins suivent le pays) ; un clic l'épingle.
+  d'une case à sa voisine : les chemins suivent le pays). La fiche se pose à côté de la souris, jamais sur vos
+  bandes, le but de leur marche ou les panneaux ouverts. Sans bande choisie, un clic l'épingle en bas à gauche ; un
+  clic sur elle, ou Échap, l'ôte (avec une bande choisie, le clic l'envoie là, et rien ne s'épingle). Une valeur
+  estimée s'écrit « environ 3 » (hors de vue, on ne sait pas qui y a cueilli depuis). Survoler le jeton d'une bande
+  décrit le lieu où elle est.
 - Le **journal** (à droite) raconte ce qui arrive ; il défile à la molette ; un clic sur une ligne y emmène la caméra.
-- Les **cartes d'événements** apparaissent à gauche de l'écran : cliquez pour lire et choisir (ou **E**).
+- Les **cartes d'événements** apparaissent à gauche de l'écran : cliquez pour lire et choisir (ou **E**). Sans
+  réponse avant l'échéance, la carte dit quel choix sera fait d'office.
 - Les **situations** s'affichent sous la barre du haut : des **crises** (disette, épidémie, gibier épuisé, grand hiver,
   rouille des blés, mal des bêtes, crue) et des **conjonctures** où plusieurs peuples se disputent la première place
   (grand passage des troupeaux, rassemblement des clans, grands travaux, route du sel, essor des chefferies). Elles

@@ -1,0 +1,256 @@
+Kora - Les textes et les bulles qui trompaient le joueur
+=======================================================
+Date : 2026-12-03. Statut : FAIT sur la branche (pas de version publiee) ;
+joue dans le jeu entier (partie pilotee, sa partie copiee), et par un
+testeur qui ne connait pas le code ; l'exe construit a part, voir 6.
+
+La demande (relevee par les testeurs de la 0.34 le 2026-12-03, transmise
+par la session principale ; spec 2026-12-03-fluide-et-net.txt, section 6 d) :
+  1. Decisions : "Reunir le conseil des clans" marque "Possible" avec 0
+     vivre alors qu'il coute "2 semaines de vivres pour chaque clan" ;
+     "Organiser une grande chasse" : "Du gibier a moins de 6 lieues (0
+     lieu)" barre de rouge.
+  2. La fiche d'un lieu : "Nourriture : ~3 (hors de vue)" se lit "-3".
+  3. Les fiches qui cachent ce qu'on regarde : la fiche d'un lieu passait
+     sur le panneau de la bande (la colonne Attachement) ; apres un glisser,
+     la fiche "Eau" s'ouvrait sur la bande ; un encadre "Vallee" restait en
+     bas a gauche, au-dessus du bouton Carte.
+  4. Le savoir que l'objectif demande ("Savoir camper (Huttes et
+     campements)") : hors de l'ecran a l'ouverture de l'arbre, son nom plus
+     petit que ses voisins, la fiche ouverte sur "Chasse a l'epieu".
+  Et chercher la meme famille ailleurs dans le jeu.
+
+POURQUOI LA METHODE NE L'AVAIT PAS VU : les tests verifiaient l'etat (une
+decision "possible" selon ses conditions ; un texte present), jamais ce que
+le joueur LIT : une condition oubliee (le cout) laisse "Possible" vrai pour
+le code et faux pour lui ; "(0 lieu)" et "~3" sont justes pour celui qui
+les a ecrits. Et la place des fiches ne se mesurait pas : rien ne disait ce
+qu'elles cachent. Les nouveaux tests lisent ce qui est DESSINE (la liste et
+la fiche des decisions, la fiche du lieu et sa place, l'arbre et ses noms).
+
+
+1. LES DECISIONS
+----------------
+  - Le conseil des clans : la condition MANQUAIT (pas seulement le texte) :
+    decisions._feed s'arrete a 0, le conseil etait gratuit sans vivres.
+    Maintenant "2 semaines de vivres dans chaque clan (le plus pauvre :
+    aucun vivre)" (decisions._food_need), et "Il manque 1".
+  - LA MEME FAMILLE (un cout qui n'etait pas une condition) : la fete des
+    morts (1 semaine de vivres au village) et la dot du mariage (2
+    semaines). La razzia dit "sans vivres : le grenier est vide" quand la
+    troupe partirait sans rien (au lieu de "avec des vivres").
+  - L'IA ne change pas : sa prudence (decisions._spare, deux semaines de
+    plus) impliquait deja ces vivres. Empreinte : voir 5.
+  - La grande chasse : ce qui manque vraiment, c'est du gibier dans 3 lieux
+    au moins dans les 6 lieues. Le texte : "Du gibier dans 3 lieux au
+    moins, a moins de 6 lieues (ici : aucun) ; le plus proche : a 18 lieues
+    au sud-est" (decisions._nearest_game, points.heading8,
+    francais.au_cap ; "aucun a 24 lieues" s'il n'y en a pas). "1 seul",
+    jamais "1 lieux". "5 chasseurs au moins (5 hommes valides)".
+  - Les seuils dits comme des seuils : "relation 20 au moins (le meilleur :
+    les X, 12)" ou "(aucun peuple connu)" (avant : "(relation 20)", lu
+    comme la relation qu'on a) ; "au moins" pour les tributaires, le
+    prestige, les vivres des eclaireurs, les hivers des recits.
+  - Une condition qui est un savoir le dit : "Mariages entre clans
+    (savoir)", "Culte des ancetres (savoir)", "Recits autour du feu
+    (savoir)" (comme "Chef des chefs (savoir)").
+  - Le rationnement ne dit plus "au plus bas (au plus bas, des
+    maintenant...)".
+  - La liste separe les conditions qui manquent par " · " (elles ont leurs
+    propres virgules).
+
+
+2. "ENVIRON", JAMAIS "~"
+-----------------------
+  - Partout ou un "~" precedait un nombre (la fiche du lieu, les alertes de
+    vivres, les clans qui partent, les savoirs en cours, le village, les
+    situations, le commerce, les peuples, les grands tournants, le
+    journal) : "environ" (francais.environ). Sur les cartes de l'arbre,
+    "En cours 40 % · ~3 sem." devient "40 % · environ 3 sem.".
+  - Un test cherche "~" devant un nombre dans tout le code du jeu (les
+    chaines, pas les commentaires) : tests/test_textes_et_bulles.py.
+
+
+3. LES FICHES QUI CACHAIENT
+---------------------------
+  - La fiche d'un lieu se place par theme.place_near : quatre places autour
+    de la souris (a droite et dessous d'abord), jamais sur la souris, puis
+    celle qui cache le moins vos bandes (Renderer.keep_rects : les jetons,
+    la couronne, le nombre ; le but de la marche et sa duree), puis le
+    moins des panneaux (Renderer.cover_rects, le panneau lateral, les
+    onglets). Joue : au-dessus de la fiche de la bande, la colonne
+    Attachement reste visible ; pres de la bande, apres un glisser, a la
+    vitesse 3 : la fiche se pose a cote ; pres du panneau Tribu, elle va a
+    gauche.
+  - Le rapport de force (survol d'un etranger) suit la meme regle ; les
+    fiches des crises (medaillon, bouton d'une action) passent avoid.
+  - "Vallee" en bas a gauche : c'etait la fiche EPINGLEE ; chaque clic sur
+    la carte l'epinglait, ordre de marche compris. Maintenant un ordre de
+    marche n'epingle rien ; sans bande choisie, le clic examine le lieu (la
+    fiche s'epingle) ; la fiche epinglee a une croix et dit "Epinglee · un
+    clic ou Echap l'ote" ; un clic sur elle l'ote.
+
+
+4. L'ARBRE ET L'OBJECTIF
+------------------------
+  - objectifs.goal_tech : le savoir de l'etape en cours du chemin du
+    premier village (Huttes et campements, puis Premieres semailles), tant
+    qu'il n'est pas su.
+  - L'arbre s'ouvre dessus (render_tech.focus_cam) ; la fiche le montre
+    (learning.shown : le savoir clique, sinon celui a l'etude, sinon celui
+    de l'objectif, sinon un disponible) ; Apprendre apprend celui-la.
+  - Un clic sur l'etape "1. Savoir camper (Huttes et campements)" ouvre
+    l'arbre dessus (Play.open_tree) ; l'etape s'eclaire au survol.
+  - La taille des noms : un nom trop long d'un mot ("campements", quelques
+    pixels) faisait descendre tout le nom d'une taille. Maintenant UNE
+    taille par zoom (render_tech._zoom_fonts : la plus grande ou tiennent
+    90 % des noms), un mot long se resserre jusqu'a 15 % (NAME_SQUEEZE), un
+    nom va sur trois lignes plutot que de descendre. Mesure sur les 86 noms
+    et 25 zooms (40 % a 160 %) : 107 noms plus petits que leurs voisins
+    avant, 27 apres (aux zooms 40 a 65 % : "Grandes chasses collectives",
+    "Transhumance"...), aucun nom coupe ; "Huttes et campements" a la taille
+    commune a tous les zooms (un test).
+
+
+5. L'EMPREINTE
+--------------
+  Le jeu est le meme : l'empreinte (tools/empreinte.py) lit les textes du
+  journal, qui disent maintenant "environ" ; les textes ramenes a "~", les
+  empreintes de l'ancien et du nouveau code sont IDENTIQUES (le robot, 417
+  semaines ; la partie au repos, 313). L'empreinte est re-enregistree.
+
+
+6. COMMENT CHAQUE POINT A ETE VERIFIE
+-------------------------------------
+  - Tests sur ce qui est dessine (tests/test_textes_et_bulles.py, 26 tests
+    avec ceux de la section 7) :
+    la liste et la fiche des decisions (le conseil sans vivres : "Il
+    manque 1", la condition rouge, Decider ne fait rien ; la chasse : le
+    seuil, "ici : aucun", le plus proche et son cap) ; "~" nulle part ; la
+    fiche du lieu ni sur la fiche de la bande, ni sur la bande, ni sur le
+    but de la marche, ni sur le panneau ; l'ordre de marche n'epingle rien,
+    la fiche epinglee dit comment l'oter et s'ote d'un clic ; l'arbre ouvre
+    sur le savoir de l'objectif, entier a l'ecran, la fiche le montre,
+    Apprendre l'apprend ; son nom a la taille commune a tous les zooms ;
+    le clic sur l'etape ouvre l'arbre. Toute la suite : verte.
+  - Joue (tools/partie_pilotee.py : le jeu entier, de l'ecran titre a la
+    partie, sur une copie de sa partie, 1536 x 864, a la souris) : chaque
+    point ci-dessus, aux vitesses 0 et 3 ; les images regardees.
+  - tools/accents.py --dry : 0.
+  - L'exe construit a part (dans le dossier temporaire, son exe a lui
+    n'etait pas lance), avec un APPDATA isole et la copie de sa partie :
+    lance ; le JOUER A LA SOURIS (computer-use) n'a pas ete fait : la
+    demande d'acces a sa fenetre est restee sans reponse. Le jeu entier
+    pilote (meme code, meme partie, meme ecran) en tient lieu ; c'est une
+    limite, dite.
+  - Le testeur qui ne connait pas le code : section 7.
+
+
+7. LE TESTEUR
+-------------
+  Un agent qui ne connait pas le code a joue environ 150 ordres sur la
+  copie de sa partie (tools/partie_pilotee.py, 1536 x 864), en cherchant ce
+  dont un joueur se plaindrait. Ce qu'il a confirme : les etapes 1 et 2 de
+  l'objectif ouvrent l'arbre sur le bon savoir ; une decision "Possible"
+  l'est (le conseil pris, 608 vivres -> 430, "En repos") ; les noms de
+  l'arbre ont une taille egale aux zooms 59, 95, 100 et 160 %.
+  Ce qu'il a trouve, de la meme famille, CORRIGE ensuite (et rejoue) :
+  a. Une fiche cachait encore : la souris SUR le jeton (toutes les places
+     autour de la souris touchaient le jeton, la fiche tombait sur la fiche
+     de la bande ou sur la colonne de l'objectif). theme.place_near cherche
+     maintenant a cote de ce qu'elle garde (le jeton sous la souris), en
+     dessous ou au-dessus s'il le faut. Joue : la fiche se pose au-dessus et
+     a gauche des deux jetons, hors de la fiche de la bande.
+  b. Survoler un jeton decrivait la case voisine (sans "Vous") : un jeton se
+     dessine a son point, parfois pres du bord de sa case, deux jetons
+     serres s'ecartent. La fiche dit la case de la bande sous la souris, et
+     le sol sous son jeton (partie_carte.token_at_pixel). Le test echoue
+     sans la correction (mesure : de loin, la moitie des points du jeton
+     d'un clan sont sur la case voisine).
+  c. Ma regression : la razzia disait "le grenier est vide" sans village.
+     Sans village : "Une troupe part du village (le quart de ses hommes)".
+  d. "Il manque 1" pour la razzia et le pillage des routes, alors que la
+     cible manquait aussi : toutes les conditions se disent, "Il manque 2".
+  e. Les eclaireurs : "30 personnes (47)" quand la barre disait 89 : ils
+     comptent la bande du chef et le disent ("Dans la bande du chef : 30
+     personnes au moins (23)") ; le cout "80 vivres de la bande du chef".
+  f. "Acheter du grain" coutait "—", la grande fete "0 vivres", les recits
+     "—" : "Des sicles d'argent : le prix se dira quand un village pourra
+     acheter", "2 semaines de vivres pour chaque villageois, du grenier du
+     chef", "Rien".
+  g. "Ils peuvent sortir la combattre" portait la fleche verte d'un gain :
+     "Risque : ..." et une pointe rouge (decisions.RISK).
+  h. Apres "Decider", la suivante se choisissait seule (filtre
+     "Possibles"), son bouton sous la souris : un double-clic prenait DEUX
+     decisions. La decision prise reste choisie ("En repos", bouton eteint)
+     jusqu'a un autre choix (ui["dec_keep"]). Joue : double-clic, un seul
+     conseil (454 -> 362 vivres). Le test echoue sans la correction.
+  i. Des textes d'ambiance decrivaient ce qui n'existe pas ("Le grenier ne
+     tiendra pas jusqu'a la moisson" sans village ; "Les porteurs des autres
+     passent pres de chez vous" sans route) : ils disent "quand".
+  j. La fiche des vivres de la barre du haut : "La faim est la ... rationnez,
+     achetez du grain" a un peuple sans village dont la collecte nourrissait
+     tout le monde. objectifs.food_state (ecrit en 0.34 pour CA, jamais
+     branche : le test lisait food_state, pas la fiche dessinee) dit
+     maintenant la fiche ; "rationnez" seulement si la decision se prend
+     (objectifs.village_tips, aussi dans le panneau Tribu).
+  k. "Les chasseurs de le clan d'Urraur" (un evenement) : francais.relire
+     contracte "de le clan" en "du clan", "a le clan" en "au clan" (les
+     noms que le jeu fabrique ; "de le faire" reste). VU EN JOUANT ensuite,
+     la meme faute ailleurs : "Les vivres de le clan d'Urraur ... si elle
+     reste ou elle est" (la fiche des vivres, la crise de la disette) :
+     "du clan", "s'il reste ou il est".
+  l. "Zone des Utopie" dans le brouillard (son propre peuple) : "Influence :
+     Vous (a votre derniere visite)", les memes mots que sous les yeux ;
+     "Votre campement" pour un lieu a soi vu la derniere fois.
+  m. L'arbre : le badge "Verrouille" et le bouton "Pas encore" sur la meme
+     carte : le bouton dit "Verrouille" ; "disponible (en vert)" quand ses
+     cartes sont bleu-vert : "(bord bleu-vert)".
+  n. La carte d'un evenement : "le choix par defaut sera fait" sans dire
+     lequel : "Sans reponse dans N semaines, le choix 2 (...) sera fait
+     d'office" (events.default_index).
+  Comment c'est verifie : un test sur ce qui est dessine pour chacun (la
+  fiche et la liste des decisions, la fiche des vivres, la fiche d'un lieu,
+  le bouton de l'arbre, la carte d'un evenement) ; joue dans le jeu entier
+  pilote sur la copie de sa partie (a, b, c, d, e, f, g, h, j, k, m :
+  images regardees) ; l'evenement (n) par le test seulement (aucun n'est
+  venu pendant l'essai).
+
+
+8. CE QUI RESTE, VU EN PASSANT (pas corrige ici)
+------------------------------------------------
+  - Deux saisons a la fois : "Hiver" dans la barre du haut, "Saison :
+    Automne" dans la fiche du lieu et celle de la bande (le testeur l'a vu
+    trois fois : Hiver/Automne, Printemps/Hiver, Ete/Printemps) ; survoler
+    la saison du haut n'explique rien.
+  - Des nombres qui se contredisent : l'alerte d'une bande "environ 9 sem."
+    et "l'hiver durera encore environ 22 semaines", son panneau "7 sem." et
+    "hiver ici : 12 sem./an" ; l'objectif "Peuple 120 : 56 sur 120" quand la
+    barre dit 54 gens (il compte aussi les peuples nes du votre, et ne se
+    refait qu'apres une action).
+  - Des textes coupes qu'on ne peut lire en entier : "il manque 2 par
+    semaine :..." dans le panneau de la bande (sans bulle) ; "et 1 autre,
+    deja la (une fenetre plus grande les montre)" dans la fiche d'un savoir ;
+    les sous-titres de la liste des decisions.
+  - Le temps file sans prevenir : au premier lancer, la vitesse enregistree
+    (5) reprend ; les cinq pastilles s'allument, on ne voit pas laquelle est
+    active ; un evenement a decider et un savoir acheve ne mettent pas en
+    pause.
+  - L'objectif : les etapes 3 et 4 ne reagissent ni au clic ni au survol ;
+    rien ne montre ou est "une terre a cultiver" ; la carte des ressources
+    a des jaunes presque identiques (cereales, miel, ambre, racines).
+  - L'arbre a 22-27 % : les etiquettes des paliers se chevauchent, les noms
+    se collent ; la legende "verrouille", "ne viendra pas", "autre voie"
+    presque invisible.
+  - Les mots "Stabilite" et "renommee du chef" ne s'expliquent nulle part ;
+    la fiche d'un lieu : "Marche : 10 (ordinaire pour ce terrain, +4 %)",
+    "aval x0,7, amont x1,3, gue x1,25" obscurs.
+  - Echap ouvre le menu au lieu de deselectionner la bande ; le clic droit
+    dans le vide ne fait rien ; "(2/8 bandes)" ambigu ; le "23" d'une bande
+    sous une fleche ; le panneau de la bande grandit pendant la faim.
+  - Le panneau Tribu cache la bande (deja propose a part).
+  - Un test fragile sous charge (pas de ce chantier) :
+    test_vitesse_dessin.py, test_the_sharp_image_in_pieces_is_the_whole_image
+    a echoue une fois (un octet de difference) pendant que l'exe se
+    construisait et qu'une partie pilotee tournait ; seul, trois fois sur
+    trois il passe.

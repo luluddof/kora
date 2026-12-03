@@ -723,6 +723,70 @@ La carte du depot (section 4) donne cet ordre en detail.
     (precise_y : un pave tactile), jamais "y > 0 sinon en arriere". Une
     molette de liste ou d'arbre va aussi vite que celle de la carte : une
     dizaine de crans de bout en bout (layout.TREE_ZOOM_STEP).
+  - UN TEXTE NE SE LIT PAS DE TRAVERS (2026-12-03, les testeurs de la
+    0.34) :
+      . une condition dit LE SEUIL et CE QU'ON A, en mots : "Du gibier dans 3
+        lieux au moins, a moins de 6 lieues (ici : aucun)", "relation 20 au
+        moins (le meilleur : les X, 12)" ; jamais un nombre seul entre
+        parentheses a cote d'un autre ("a moins de 6 lieues (0 lieu)" se
+        lisait "le gibier est a 0 lieue") ; et, quand elle manque, ou aller
+        (decisions._nearest_game, points.heading8, francais.au_cap) ;
+      . jamais "~" devant un nombre ("~3" se lisait "-3") :
+        francais.environ ("environ 3", "environ 4 semaines") ; un test le
+        cherche dans tout le code (tests/test_textes_et_bulles.py) ;
+      . une condition qui est un savoir le dit ("Mariages entre clans
+        (savoir)" : decisions._tech_need) ;
+      . une condition, un cout, un texte d'ambiance ne parlent pas de ce qui
+        n'existe pas : sans village, pas de "grenier vide" ni de "le grenier
+        ne tiendra pas" (dire "quand") ; un cout n'est jamais "—" ni "0
+        vivres" (dire ce qu'il coutera, ou "Rien") ; un compte dit sur quoi
+        il porte ("Dans la bande du chef : 30 personnes au moins (23)") ;
+        toutes les conditions se disent, meme quand la premiere manque ("Il
+        manque 2", pas 1) ;
+      . un effet qui est un risque commence par decisions.RISK ("Risque :
+        ...") : pointe rouge, jamais la fleche verte d'un gain ;
+      . un nom fabrique ("le clan d'Urraur") pose apres "de" ou "a" passe par
+        francais.relire ("du clan", "au clan") et garde son genre ("le
+        clan... s'il reste", "la bande... si elle reste") ;
+      . un conseil ne propose que les gestes possibles
+        (objectifs.village_tips, decisions.food_advice) ; une carte qui
+        decidera d'office dit LEQUEL (events.default_index).
+  - LE COUT D'UNE DECISION EST UNE CONDITION (2026-12-03 : le conseil des
+    clans etait "Possible" avec 0 vivre, son cout "2 semaines de vivres pour
+    chaque clan" paye par rien, decisions._feed s'arretant a 0) : ce que
+    "Ce que ca coute" prend (des vivres, une dot, des personnes, du prestige)
+    est dans les conditions (decisions._food_need), avec ce qu'on a. L'IA
+    garde sa prudence (decisions._spare, qui l'implique deja : l'empreinte
+    ne change pas).
+  - UNE FICHE DE LA CARTE NE CACHE PAS CE QU'ON REGARDE (2026-12-03 : la
+    fiche d'un lieu cachait la colonne Attachement de la fiche de la bande ;
+    apres un glisser, la fiche "Eau" s'ouvrait sur la bande) : elle se place
+    par theme.place_near (quatre places autour de la souris : jamais sur la
+    souris, puis le moins de Renderer.keep_rects - vos bandes, le but de la
+    marche et sa duree -, puis le moins des panneaux poses sur la carte,
+    Renderer.cover_rects et le panneau lateral), et elle se dessine en
+    dernier (Renderer.draw_hover). Une fiche d'un bouton ou d'un medaillon
+    passe avoid=rect. Un ordre de marche n'epingle jamais la fiche du lieu ;
+    la fiche epinglee dit comment l'oter et s'ote d'un clic (Renderer.pin_rect).
+    La souris SUR un jeton : la fiche se pose a cote du jeton (place_near
+    s'ecarte de ce qu'elle garde sous la souris), et decrit la case de sa
+    bande, le sol sous son jeton (partie_carte.token_at_pixel).
+  - UN BOUTON NE SE PREND PAS DEUX FOIS SOUS LA SOURIS (2026-12-03 : apres
+    "Decider", la suivante se choisissait seule, son bouton sous la souris ;
+    un double-clic prenait deux decisions) : ce qu'on vient de faire reste
+    choisi (ui["dec_keep"]), son bouton s'eteint.
+  - UNE FONCTION ECRITE POUR UN ECRAN Y EST BRANCHEE (2026-12-03 :
+    objectifs.food_state, ecrit en 0.34 pour la fiche des vivres de la barre
+    du haut, n'y etait pas ; son test lisait la fonction) : le test lit la
+    fiche dessinee (render.hud_accounts), pas la fonction.
+  - CE QUE L'OBJECTIF DEMANDE SE TROUVE (2026-12-03) : l'arbre s'ouvre sur le
+    savoir de l'etape en cours (objectifs.goal_tech ; render_tech.focus_cam),
+    la fiche le montre (learning.shown), un clic sur l'etape ouvre l'arbre
+    dessus (Play.open_tree). Les noms des cartes ont UNE taille par zoom
+    (render_tech._zoom_fonts : la plus grande ou tiennent 90 % des noms ; un
+    mot long se resserre de 15 %, un nom va sur trois lignes plutot que de
+    descendre d'une taille) ; l'arbre note ce qu'il a ecrit (side_hits
+    ["tech"]["names"], "detail_shown") pour les tests.
 4.11 Les notes
   - Une date se LIT (la machine, git), jamais ne s'invente ; une regle
     nouvelle va ICI, a son theme ; une note vivante ne cite que des
@@ -772,13 +836,13 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   villages.py            ~1400 lignes
   goods.py               ~1300 lignes
   world.py               ~1300 lignes
+  decisions.py           ~1300 lignes
   theme.py               ~1200 lignes
-  decisions.py           ~1100 lignes
   layout.py              ~1100 lignes
+  render_tech.py         ~1100 lignes
   ai.py                  ~1100 lignes
   chiefs.py              ~1100 lignes
   render_menu.py         ~1000 lignes
-  render_tech.py         ~1000 lignes
   partie_carte.py        ~1000 lignes
 <<< fin auto >>>
 

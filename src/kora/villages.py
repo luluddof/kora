@@ -1286,7 +1286,7 @@ def lines(state, band) -> list[str]:
     season = state.world.hex_season(site.hex)
     crop = expected_harvest(state, site, band)
     if fields:
-        out.append(f"Récolte attendue à l'automne : ~{crop:.0f}  ·  sol {100 * soil_avg(site):.0f} %")
+        out.append(f"Récolte attendue à l'automne : environ {crop:.0f}  ·  sol {100 * soil_avg(site):.0f} %")
     elif season in (Season.ETE, Season.AUTOMNE, Season.HIVER):
         last = site.data.last_harvest
         out.append(f"Dernière récolte : {last}  ·  semailles au printemps" if last is not None else "Semailles au printemps")

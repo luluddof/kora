@@ -113,9 +113,9 @@ ETAGE 0  les briques
   francais.py
     Le francais avec ses accents (charte graphique, section 3).
     fonctions : case_like, convert, needs, pluriel, nombre, accorde, elide,
-      de, que, le, lieues, a_lieues, decimal, signe, relire
+      de, que, le, lieues, a_lieues, au_cap, environ, decimal, signe, relire
     constantes : MOTS, PHRASES, A_AVANT, A_APRES, A_VERBE, APRES, NOT_INF,
-      WORD, VOYELLES, PLURIELS
+      WORD, VOYELLES, CAPS, PLURIELS
 
   net.py
     Le reseau du multijoueur : des connexions TCP qui s'echangent des
@@ -200,7 +200,7 @@ ETAGE 3  ce qui s'y pose
     le terrain, et meme sur un meme terrain, la proximite et donc l'influence
     peuvent varier").
     fonctions : center, cell_of, delta, length, point_of, site_point, where,
-      lieux, cells_near, around, apart, before, crossed, to_colrow,
+      lieux, cells_near, around, heading8, apart, before, crossed, to_colrow,
       from_colrow, aim_of, route, march, weeks_along
     constantes : FINE, STEP, MEET, NEAR, LOOK, NEAR_CACHE_CELLS
 
@@ -681,7 +681,7 @@ ETAGE 5  LES SYSTEMES
       DEAD_AI_STABILITY, MARRIAGE_FOOD_WEEKS, MARRIAGE_RELATION,
       MARRIAGE_EVERY, MARRIAGE_AI, FRIEND, HIGH_CHIEF_VASSALS,
       HIGH_CHIEF_PRESTIGE, HIGH_CHIEF_COST, TALES_WINTERS, FOREVER, FAMILIES,
-      EFFECTS, DECISIONS, REPLACED
+      EFFECTS, RISK, HUNT_MIN_GAME, HUNT_LOOK, DECISIONS, REPLACED
 
   releve.py
     LA RELEVE DES PEUPLES : un monde plein qui respire (2026-12-02).
@@ -893,7 +893,8 @@ ETAGE -  l'interface (pygame)
   objectifs.py
     CE QUI ATTEND LE JOUEUR (2026-11-19, la critique des interfaces : "le
     debut ne dit pas quoi faire", "l'essentiel se noie").
-    fonctions : chemin, treasury_alert, wars_alert, alertes, food_state
+    fonctions : chemin, goal_tech, treasury_alert, wars_alert, alertes,
+      village_tips, food_state
     constantes : CAMP_TECH, VILLAGE_TECH, MAX_ALERTS, GRAVITY, WAR_NEWS
 
   partie.py
@@ -907,9 +908,10 @@ ETAGE -  l'interface (pygame)
     LA PARTIE A L'ECRAN, COTE CARTE : la souris sur la planete, le clavier,
     les ordres aux bandes (MapInput, une des bases de partie.Play).
     classes : MapInput
-    fonctions : look_hex, look_band, band_at_pixel, seen_village_at_pixel,
-      fight_at_pixel, player_band_ids, first_player_band, refresh_selection,
-      next_player_band, nearest_band_of, in_rect
+    fonctions : look_hex, look_band, token_at_pixel, band_at_pixel,
+      seen_village_at_pixel, fight_at_pixel, player_band_ids,
+      first_player_band, refresh_selection, next_player_band, nearest_band_of,
+      in_rect
     constantes : CONFIRM_SECONDS, PANEL_KEYS, ACTION_KEYS, CLICK_SLOP,
       DRAG_SWING, ZOOM_EASE, LOOK_EASE, SPIN_EASE, SPIN_WINDOW, SPIN_MAX,
       SPIN_MIN, KEY_SPEED, LAND_SAMPLES, PAN_KEYS, ZOOM_KEYS
@@ -1045,7 +1047,7 @@ ETAGE -  l'interface (pygame)
       missing_first
     constantes : GOLD, GOLD_DIM, GOLD_DEEP, INK, SOFT, NOTE, GOOD, BAD, STYLE,
       STATE_LABEL, VOIE_COLORS, ERA_STYLE, BRANCH_ICONS, MEDAL_STATE,
-      TURN_GOLD, ROMAN, FRAME_ZOOMS
+      TURN_GOLD, ROMAN, NAME_SQUEEZE, ZOOM_FONT_SHARE, FRAME_ZOOMS
 
   render_trade.py
     L'ecran Commerce (dans le style de l'ecran du village) :
@@ -1137,7 +1139,7 @@ ETAGE -  l'interface (pygame)
       medallion, vgradient, grain, chamfer, panel_surface, panel, glow, pulse,
       dotted, stroke, fit, glue, wrap, text, title, button, icon_button, bar,
       chip, section, tone_of, effect_chip, effect_row, gauge, tooltip,
-      backdrop, flat_veil, veil, prepare_step
+      overlap, place_near, backdrop, flat_veil, veil, prepare_step
     constantes : FONT_FILES, ROLES, TEXT_PIXELS, TEXT_CHECK, ICON_FILES,
       PANEL_CACHE, PANEL_STYLE, STROKE_CACHE, GLUE_BEFORE, UNITS,
       BUTTON_PIXELS, TONES, PREPARE_FONTS, LETTERS, PREPARERS
@@ -1293,7 +1295,30 @@ ETAGE -  l'interface (pygame)
   La couleur d'un pays                look.country_color
   Le brouillard et sa memoire         vision.py, memory.py
   La fiche d'une case                 sim.hex_inspect, sim.inspect_lines,
-                                      Renderer.draw_inspect
+                                      Renderer.draw_inspect ; sa place :
+                                      Renderer.hover_place, theme.place_near
+                                      (ni la souris, ni vos bandes et le but
+                                      de leur marche, ni les panneaux ; la
+                                      souris sur un jeton : a cote de lui) ;
+                                      sur un jeton, la case de sa bande :
+                                      partie_carte.token_at_pixel
+  Le savoir que l'objectif demande    objectifs.goal_tech ; l'arbre s'ouvre
+                                      dessus : render_tech.focus_cam ; la fiche :
+                                      learning.shown ; le clic sur l'etape :
+                                      render_objectifs.goal_hit, Play.open_tree
+  Une estimation, un cap en mots      francais.environ ("environ 3", jamais
+                                      "~3"), francais.au_cap, points.heading8
+  Les conditions d'une decision       decisions.py (chaque *_needs) : le seuil
+                                      et ce qu'on a ; un cout en vivres :
+                                      decisions._food_need ; un effet qui est
+                                      un risque : decisions.RISK ; la decision
+                                      prise reste choisie : ui["dec_keep"]
+                                      (render_decisions._shown)
+  Les conseils contre la faim         objectifs.food_state (la fiche des
+                                      vivres de la barre du haut, l'alerte),
+                                      objectifs.village_tips (rationner,
+                                      acheter : seulement si possible)
+  "de le clan", "a le clan"           francais.relire (du clan, au clan)
   Le journal, les nouvelles           gamestate.note, log.py, Renderer.draw_toasts ;
                                       les lignes repetees : log.group_repeats ;
                                       le panneau : render.draw_journal (il lit
@@ -1572,6 +1597,8 @@ ETAGE -  l'interface (pygame)
                               d'abord, les metiers rendent
   test_tech.py                Savoirs : l'arbre tient debout, chaque effet
                               affiche agit vraiment.
+  test_textes_et_bulles.py    Les textes et les bulles qui trompaient le
+                              joueur (les testeurs de la 0.34,
   test_tick.py                Le pas du monde (sim.tick) : une partie neuve,
                               quatre semaines sans planter,
   test_troupeau.py            Le troupeau de la steppe : ses conditions, l'IA,
@@ -1850,6 +1877,9 @@ ETAGE -  l'interface (pygame)
   specs/2026-12-03-fluide-et-net.txt
     Un jeu fluide et net : 60 images par seconde regulieres, la planete
     Statut : FAIT pour le dessin et la cadence (mesure dans
+  specs/2026-12-03-textes-et-bulles.txt
+    Les textes et les bulles qui trompaient le joueur
+    Statut : FAIT sur la branche (pas de version publiee) ;
   plans/2026-08-14-proto-tribal-kora.txt
     PROTO TRIBAL KORA — PLAN D'IMPLEMENTATION
   plans/2026-08-15-cabotage.txt

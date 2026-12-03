@@ -119,6 +119,12 @@ EFFECTS = {
 }
 
 
+# Une ligne d'effet qui est un risque, pas un gain : l'ecran la marque d'une
+# pointe rouge (2026-12-03, le testeur : "Ils peuvent sortir la combattre"
+# portait la fleche verte d'un gain).
+RISK = "Risque : "
+
+
 @dataclass(frozen=True)
 class Decision:
     id: str
@@ -280,6 +286,40 @@ def _feed(band, weeks: float) -> None:
     band.stock = max(0.0, band.stock - weeks * band.population)
 
 
+def _tech_need(tid: str) -> str:
+    """Une condition qui est un savoir le dit (2026-12-03 : "Mariages entre
+    clans", seul et barre de rouge, ne disait pas que c'est un savoir a
+    apprendre)."""
+    return f"{tech.TECHS[tid].name} (savoir)"
+
+
+def _food_need(bands, weeks: float) -> tuple[str, bool]:
+    """LA CONDITION D'UN COUT EN VIVRES (2026-12-03, le testeur : "Reunir le
+    conseil des clans" marque Possible avec 0 vivre, alors qu'il coute 2
+    semaines de vivres a chaque clan ; _feed s'arretait a 0 et le conseil
+    etait gratuit). Chaque bande qui paie doit avoir `weeks` semaines de
+    vivres ; la condition dit ce qu'a la plus juste. L'IA ne s'en apercoit
+    pas : elle garde deja LEAN_MARGIN de plus (_spare)."""
+    bands = [b for b in bands if b is not None]
+    need = f"{francais.nombre(weeks, 'semaine')} de vivres"
+    if not bands:
+        return need, False
+    if len(bands) == 1:
+        have = _weeks(bands[0])
+        return f"{need} ({_weeks_text(have)})", have >= weeks
+    poor = min(bands, key=lambda b: (_weeks(b), b.id))
+    have = _weeks(poor)
+    who = "le plus juste" if have >= weeks else "le plus pauvre"
+    return f"{need} dans chaque clan ({who} : {_weeks_text(have)})", have >= weeks
+
+
+def _weeks_text(weeks: float) -> str:
+    """Des semaines de vivres qu'on a : "aucun vivre", "2,5 semaines"."""
+    if weeks < 0.05:
+        return "aucun vivre"
+    return francais.nombre(round(weeks, 1), "semaine")
+
+
 def _log(state, tid: int, text: str, where=None, kind=LogKind.POLITIQUE) -> None:
     if is_human(state, tid):
         note(state, kind, text, where=where, to=tid)
@@ -298,7 +338,7 @@ def _ration_needs(state, tid, _t):
     # qui savait manquer de 22 semaines a l'automne attendait l'hiver).
     return [
         (f"Avant la récolte (dans {left} sem.)", 0 < left),
-        (f"Un grenier trop juste avant la récolte, moins de {LEAN_MARGIN:.0f} sem. de vivres au plus bas ({_low_text(state, site, band)})", _low(state, site, band) < LEAN_MARGIN),
+        (f"Un grenier trop juste avant la récolte, moins de {LEAN_MARGIN:.0f} sem. de vivres au plus bas ({_low_text(state, site, band).removeprefix('au plus bas, ')})", _low(state, site, band) < LEAN_MARGIN),
         ("Pas déjà en rationnement", not rationing(state, tid)),
     ]
 
@@ -351,7 +391,8 @@ def _grain_needs(state, tid, _t):
 def _grain_cost(state, tid, _t):
     site, _band = _village(state, tid)
     if site is None:
-        return "—"
+        # Pas "—" (gratuit ?) : le prix se dit au village (le testeur).
+        return "Des sicles d'argent : le prix se dira quand un village pourra acheter"
     q = grain.quote(state, tid, site.id)
     if q["why"]:
         return q["why"]
@@ -418,18 +459,31 @@ def _raid_name(state, tid, sid):
 
 def _raid_needs(state, tid, sid):
     site, band = _village(state, tid)
+    target = (f"Un village à prendre à moins de {RAID_RANGE} lieues", sid is not None and sid in _raid_targets(state, tid))
     if band is None:
-        return [("Un village", False)]
+        # Toutes les conditions, meme sans village : "Il manque 1" quand la
+        # cible manquait aussi (2026-12-03, le testeur).
+        return [("Un village (la troupe s'y lève)", False), target]
     why = troupes.army_block(state, band.id)
     return [
         ("Une troupe à lever au village" + (f" ({why})" if why else ""), not why),
-        (f"Un village à prendre à moins de {RAID_RANGE} lieues", sid is not None and sid in _raid_targets(state, tid)),
+        target,
     ]
 
 
 def _raid_cost(state, tid, sid):
     other = state.sites.get(sid) if sid is not None else None
-    text = "Une troupe part (le quart des hommes du village), avec des vivres"
+    # Ses vivres : le grenier du chef, puis le village (troupes.raise_army).
+    # Rien dans l'un ni l'autre : elle part sans, et le texte le dit
+    # (2026-12-03 : "avec des vivres" se lisait aussi au grenier vide).
+    # Sans village, rien a dire des vivres (le grenier "vide" n'existait pas).
+    _site, band = _village(state, tid)
+    tribe = state.tribes.get(tid)
+    fed = (band is not None and band.stock >= 1.0) or (tribe is not None and tribe.granary >= 1.0)
+    if band is None:
+        text = "Une troupe part du village (le quart de ses hommes)"
+    else:
+        text = "Une troupe part (le quart des hommes du village), " + ("avec des vivres" if fed else "sans vivres : le grenier est vide")
     if other is not None and guerre.needs_declaration(state, tid, other.tribe_id) and not guerre.at_war(state, tid, other.tribe_id):
         text += f" ; la guerre est déclarée aux {state.tribes[other.tribe_id].name} et à leur pays"
     return text
@@ -530,12 +584,13 @@ def _route_name(state, tid, key):
 
 def _route_needs(state, tid, key):
     _site, band = _village(state, tid)
+    target = (f"Une route d'autres peuples à moins de {ROUTE_REACH} lieues (ni alliés ni tributaires)", key is not None and key in _route_targets(state, tid))
     if band is None:
-        return [("Un village", False)]
+        return [("Un village (la troupe s'y lève)", False), target]
     why = troupes.army_block(state, band.id)
     return [
         ("Une troupe à lever au village" + (f" ({why})" if why else ""), not why),
-        (f"Une route d'autres peuples à moins de {ROUTE_REACH} lieues (ni alliés ni tributaires)", key is not None and key in _route_targets(state, tid)),
+        target,
     ]
 
 
@@ -618,15 +673,57 @@ def _hunt_game(state, where) -> int:
     return sum(1 for h in points.around(world, where, HUNT_RADIUS) if any(world.resource(h, g) >= PRESENT for g in GAME))
 
 
+# La grande chasse : il faut du gibier dans tant de lieux a portee ; quand il
+# en manque, la condition dit ou est le gibier le plus proche, jusqu'a
+# HUNT_LOOK lieues.
+HUNT_MIN_GAME = 3
+HUNT_LOOK = 24
+
+
+def _game_text(n: int) -> str:
+    """ "aucun", "1 seul", "2" : les lieux a gibier trouves (jamais "0 lieu"
+    a cote de "6 lieues" : on lisait "le gibier est a 0 lieue")."""
+    return "aucun" if n == 0 else ("1 seul" if n == 1 else str(n))
+
+
+def _nearest_game(state, where):
+    """(distance en lieues, cap en mots) du lieu a gibier le plus proche,
+    jusqu'a HUNT_LOOK lieues, ou None."""
+    world = state.world
+    best = None
+    for h in points.around(world, where, HUNT_LOOK):
+        if not any(world.resource(h, g) >= PRESENT for g in GAME):
+            continue
+        d = points.lieux(world, where, h)
+        if best is None or (d, h.q, h.r) < best[:3]:
+            best = (d, h.q, h.r, h)
+    if best is None:
+        return None
+    return best[0], francais.au_cap(points.heading8(world, where, best[3]))
+
+
 def _hunt_needs(state, tid, _t):
     site, band = _seat(state, tid)
     if band is None:
         return [("Un village, ou la bande du chef", False)]
-    game = _hunt_game(state, site or band)
+    where = site or band
+    game = _hunt_game(state, where)
     men = HUNT_MIN_MEN if site is not None else HUNT_BAND_MEN
+    # LE GIBIER (2026-12-03, le testeur : "Du gibier a moins de 6 lieues (0
+    # lieu)" se lisait "le gibier est a 0 lieue, donc c'est bon") : le seuil
+    # (3 lieux), ce qu'on a, et, pour le joueur, ou est le gibier quand il
+    # en manque (l'IA n'a pas besoin de le lire : rien a chercher pour elle).
+    text = f"Du gibier dans {HUNT_MIN_GAME} lieux au moins, à moins de {HUNT_RADIUS} lieues (ici : {_game_text(game)})"
+    if game < HUNT_MIN_GAME and is_human(state, tid):
+        key = ("gibier_loin", tid, type(where).__name__, where.id)
+        near = _memo(state, key, lambda: _nearest_game(state, where))
+        if near is None:
+            text += f" ; aucun à {HUNT_LOOK} lieues"
+        elif near[0] > HUNT_RADIUS:
+            text += f" ; le plus proche : {francais.a_lieues(near[0])}" + (f" {near[1]}" if near[1] else "")
     return [
-        (f"Du gibier à moins de {HUNT_RADIUS} lieues ({francais.nombre(game, 'lieu')})", game >= 3),
-        (f"{francais.nombre(men, 'chasseur')} ({francais.nombre(_men(band), 'homme')} valides)", _men(band) >= men),
+        (text, game >= HUNT_MIN_GAME),
+        (f"{francais.nombre(men, 'chasseur')} au moins ({francais.nombre(_men(band), 'homme')} valides)", _men(band) >= men),
     ]
 
 
@@ -652,7 +749,12 @@ def _feast_needs(state, tid, _t):
 
 
 def _feast_cost(state, tid, _t):
-    return f"{chiefdom.feast_cost(state, tid):.0f} vivres du grenier du chef"
+    cost = chiefdom.feast_cost(state, tid)
+    if cost < 1:
+        # Sans village, personne a nourrir : pas "0 vivres" (le testeur,
+        # 2026-12-03), ce qu'elle coutera.
+        return f"{francais.nombre(chiefdom.FEAST_WEEKS, 'semaine')} de vivres pour chaque villageois, du grenier du chef"
+    return f"{cost:.0f} vivres du grenier du chef"
 
 
 def _feast_ai(state, tid):
@@ -664,8 +766,11 @@ def _clans(state, tid) -> list:
 
 
 def _council_needs(state, tid, _t):
-    n = len(_clans(state, tid))
-    return [(f"Au moins 2 clans ({n})", n >= 2)]
+    clans = _clans(state, tid)
+    n = len(clans)
+    # Le cout (COUNCIL_FOOD_WEEKS de vivres a chaque clan) est une condition :
+    # sans vivres, pas de conseil (2026-12-03 : "Possible" avec 0 vivre).
+    return [(f"Au moins 2 clans ({n})", n >= 2), _food_need(clans, COUNCIL_FOOD_WEEKS)]
 
 
 def _council_take(state, tid, _t):
@@ -694,7 +799,27 @@ def _scouts_needs(state, tid, _t):
     if band is None:
         return [("Un village, ou la bande du chef", False)]
     need = SCOUTS_POP if site is not None else SCOUTS_BAND_POP
-    return [(f"{francais.nombre(need, 'personne')} au moins ({band.population})", band.population >= need), (f"{SCOUTS_FOOD:.0f} vivres ({band.stock:.0f})", band.stock >= SCOUTS_FOOD)]
+    # D'ou ils partent, le dire : la bande du chef seule, pas tout le peuple
+    # (2026-12-03, le testeur : "30 personnes (47)" quand la barre disait 89).
+    where = _scouts_from(site)
+    return [
+        (f"{_cap(where)} : {francais.nombre(need, 'personne')} au moins ({band.population})", band.population >= need),
+        (f"{_cap(where)} : {SCOUTS_FOOD:.0f} vivres au moins ({band.stock:.0f})", band.stock >= SCOUTS_FOOD),
+    ]
+
+
+def _scouts_from(site) -> str:
+    return "au village" if site is not None else "dans la bande du chef"
+
+
+def _cap(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def _scouts_cost(state, tid, _t):
+    site, band = _seat(state, tid)
+    where = "du village" if site is not None else ("de la bande du chef" if band is not None else "du village, ou de la bande du chef")
+    return f"{SCOUTS_FOOD:.0f} vivres {where} ; parfois un ou deux ne reviennent pas"
 
 
 def _scouts_take(state, tid, _t):
@@ -730,10 +855,10 @@ def _scouts_take(state, tid, _t):
 def _dead_needs(state, tid, _t):
     known = state.tribes[tid].knowledge
     _site, band = _village(state, tid)
-    return [
-        ("Culte des ancêtres", "ancetres" in known),
-        ("Un village", band is not None),
-    ]
+    out = [(_tech_need("ancetres"), "ancetres" in known), ("Un village", band is not None)]
+    if band is not None:
+        out.append(_food_need([band], DEAD_FEAST_FOOD_WEEKS))
+    return out
 
 
 def _dead_take(state, tid, _t):
@@ -758,8 +883,8 @@ def _tales_needs(state, tid, _t):
     tribe = state.tribes[tid]
     winters = tribe.practice.get("hivers", 0)
     return [
-        ("Récits autour du feu", "conte" in tribe.knowledge),
-        (f"Un peuple qui a traversé {TALES_WINTERS} hivers ({winters})", winters >= TALES_WINTERS),
+        (_tech_need("conte"), "conte" in tribe.knowledge),
+        (f"Un peuple qui a traversé {TALES_WINTERS} hivers au moins ({winters})", winters >= TALES_WINTERS),
     ]
 
 
@@ -789,11 +914,34 @@ def _marriage_name(state, tid, o):
 
 def _marriage_needs(state, tid, o):
     _site, band = _seat(state, tid)
-    return [
-        ("Mariages entre clans", "mariages" in state.tribes[tid].knowledge),
-        ("Un peuple cordial (relation 20)", o is not None and o in _marriage_targets(state, tid)),
-        ("Un village ou la bande du chef (la dot)", band is not None),
+    out = [
+        (_tech_need("mariages"), "mariages" in state.tribes[tid].knowledge),
+        (_cordial_text(state, tid), o is not None and o in _marriage_targets(state, tid)),
     ]
+    if band is None:
+        out.append(("Un village ou la bande du chef (la dot)", False))
+    else:
+        need, ok = _food_need([band], MARRIAGE_FOOD_WEEKS)
+        out.append((f"La dot : {need}", ok))
+    return out
+
+
+def _cordial_text(state, tid) -> str:
+    """Un peuple ami : le seuil (relation FRIEND), et, s'il n'y en a pas, le
+    plus proche de l'etre (2026-12-03 : "Un peuple cordial (relation 20)"
+    se lisait comme la relation qu'on a)."""
+    text = f"Un peuple cordial : relation {FRIEND:.0f} au moins"
+    if _marriage_targets(state, tid):
+        return text
+    best = None
+    for o in sorted(diplo.contacts_of(state, tid)):
+        if o in state.tribes and not guerre.at_war(state, tid, o):
+            rel = diplo.relation(state, tid, o)
+            if best is None or rel > best[0]:
+                best = (rel, o)
+    if best is None:
+        return text + " (aucun peuple connu)"
+    return text + f" (le meilleur : les {state.tribes[best[1]].name}, {best[0]:.0f})"
 
 
 def _marriage_take(state, tid, o):
@@ -826,9 +974,9 @@ def _chief_needs(state, tid, _t):
     tribe = state.tribes[tid]
     n = len(chiefdom.vassals_of(state, tid))
     return [
-        ("Chef des chefs (savoir)", "grand_chef" in tribe.knowledge),
-        (f"{HIGH_CHIEF_VASSALS} tributaires ({n})", n >= HIGH_CHIEF_VASSALS),
-        (f"Prestige {HIGH_CHIEF_PRESTIGE} ({tribe.prestige})", tribe.prestige >= HIGH_CHIEF_PRESTIGE),
+        (_tech_need("grand_chef"), "grand_chef" in tribe.knowledge),
+        (f"{HIGH_CHIEF_VASSALS} tributaires au moins ({n})", n >= HIGH_CHIEF_VASSALS),
+        (f"Prestige {HIGH_CHIEF_PRESTIGE} au moins ({tribe.prestige})", tribe.prestige >= HIGH_CHIEF_PRESTIGE),
         ("Pas déjà chef des chefs", "chef_des_chefs" not in tribe.decision_effects),
     ]
 
@@ -860,19 +1008,19 @@ def _build() -> dict:
     out = (
         Decision(
             "rationner", "Les vivres", "grenier", "Rationner jusqu'à la récolte",
-            "Le grenier ne tiendra pas jusqu'à la moisson. Chacun mangera moins, mais tout le monde verra l'été.",
+            "Quand le grenier ne tiendra pas jusqu'à la moisson : chacun mange moins, mais tout le monde voit l'été.",
             _ration_needs, _const(f"Naissances −{100 - round(100 * RATION_GROWTH)} % et stabilité −{-RATION_STABILITY}, jusqu'à la récolte"),
             _lines("Chacun mange les trois quarts de sa part : le grenier dure un tiers de plus", "Moins de morts de faim avant la récolte"),
             _ration_take, ai=_ration_ai,
         ),
         Decision(
             "acheter_grain", "Les vivres", "pieces", "Acheter du grain",
-            "Un voisin a du grain de trop : il le vend, plus cher quand on en manque, moins cher si l'on s'y prend d'avance.",
+            "Un voisin qui a du grain de trop le vend : plus cher quand on en manque, moins cher si l'on s'y prend d'avance.",
             _grain_needs, _grain_cost, _lines("Le grain arrive au grenier tout de suite"), _grain_take,
         ),
         Decision(
             "semences", "Les vivres", "ble", "Manger les semences",
-            "Il reste les semences de l'an prochain, dans les jarres du fond du grenier.",
+            "Au fond du grenier, dans les jarres, on garde les semences de l'an prochain : en dernier recours, on les mange.",
             _seed_needs, _const("Moins de champs aux prochaines semailles (sauf à trouver d'autres graines)"),
             _lines("Les semences vont au grenier : pas de faim tout de suite"), _seed_take,
         ),
@@ -883,13 +1031,13 @@ def _build() -> dict:
             _lines(
                 "Le village peut être pris : la troupe l'attaque (butin, puis piller ou soumettre)",
                 "Ses murs sont trop forts : elle ravage ses champs (la récolte brûle, le troupeau est emmené, la troupe vit sur le pays)",
-                "Ils peuvent sortir la combattre",
+                RISK + "ils peuvent sortir la combattre",
             ),
             _raid_take, targets=_raid_targets, target_name=_raid_name,
         ),
         Decision(
             "piller_routes", "Les vivres", "commerce", "Piller les routes de commerce",
-            "Les porteurs des autres passent près de chez vous, chargés. Une troupe postée sur leur chemin prend sa part.",
+            "Quand les porteurs des autres passent près de chez vous, chargés, une troupe postée sur leur chemin prend sa part.",
             _route_needs, _const("Une troupe part (le quart des hommes) ; les deux peuples de la route vous en voudront, et auront un motif de guerre"),
             _lines("Chaque mois, la moitié de ce qui passe sur la route", f"Relation {ROUTE_RELATION} avec les deux peuples, à chaque pillage"),
             # Un an de repos : l'IA en reprenait une chaque mois de faim (37
@@ -920,7 +1068,7 @@ def _build() -> dict:
         Decision(
             "eclaireurs", "Le peuple et ses chefs", "boussole", "Envoyer des éclaireurs",
             "Dix jeunes partent vers l'horizon ; ils reviendront avec des nouvelles, ou ne reviendront pas.",
-            _scouts_needs, _const(f"{SCOUTS_FOOD:.0f} vivres ; parfois un ou deux ne reviennent pas"),
+            _scouts_needs, _scouts_cost,
             _lines(f"La carte se découvre à {SCOUTS_RADIUS} lieues", f"Les peuples à {SCOUTS_CONTACT} lieues sont rencontrés"),
             _scouts_take, repose_years=2,
         ),
@@ -934,7 +1082,7 @@ def _build() -> dict:
         Decision(
             "recits", "Le sacré", "honorer", "Recueillir les récits des anciens",
             "Les plus vieux racontent ; les enfants retiennent. Un peuple qui se souvient apprend plus vite.",
-            _tales_needs, _const("—"), _lines("Recherche +10 % pendant un an"),
+            _tales_needs, _const("Rien"), _lines("Recherche +10 % pendant un an"),
             _tales_take, repose_years=5, ai=_always, replaces="ancien",
         ),
         Decision(

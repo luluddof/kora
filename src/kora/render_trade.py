@@ -388,7 +388,7 @@ def _draw_new(r, state, lay, ui, partners, cands, head_font, tips, mx, my) -> No
         ]
         if pv["units"] > 0:
             verb = "rapporterait" if sell else "couterait"
-            rows.append((f"Le mois prochain : {pv['units']:.1f} charges, {verb} ~{pv['vivres']:.0f} vivres".replace(".", ",", 1), GOOD if sell else WARN))
+            rows.append((f"Le mois prochain : {pv['units']:.1f} charges, {verb} environ {pv['vivres']:.0f} vivres".replace(".", ",", 1), GOOD if sell else WARN))
         else:
             rows.append((f"Le mois prochain : rien ({pv['why']})", NOTE))
         yy = py

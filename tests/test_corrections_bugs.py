@@ -88,7 +88,9 @@ def test_the_clan_sheets_never_promise_a_departure_in_zero_months(monkeypatch):
     st = _tribe()
     far = st.bands[3]
     far.autonomy = 40.0
-    assert "départ dans ~" in chiefs.autonomy_text(st, far) and "~0 mois" not in chiefs.autonomy_text(st, far)
+    # "environ", jamais "~" (on lisait "-20 mois" : 2026-12-03).
+    assert "départ dans environ" in chiefs.autonomy_text(st, far) and "environ 0 mois" not in chiefs.autonomy_text(st, far)
+    assert "~" not in chiefs.autonomy_text(st, far)
     monkeypatch.setattr(chiefs, "autonomy_rate", lambda state, band: 0.0)
     assert chiefs.autonomy_text(st, far) == "indépendance 40 % (elle ne grandit plus)"
     monkeypatch.undo()

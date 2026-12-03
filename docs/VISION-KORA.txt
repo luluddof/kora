@@ -1136,6 +1136,38 @@ lente, bandes dessinees petites a taille fixe.
     phrases trompeuses ("Possible" avec 0 vivre, "(0 lieu)" refuse, "~3"
     qui se lit "-3") ; la carte en aplats au plus pres (c'etait deja le
     dessin du processeur). Spec 2026-12-03, section 6 d.
+  - LES TEXTES ET LES BULLES QUI TROMPENT (les testeurs, transmis par la
+    session principale) : "Possible" avec 0 vivre, "(0 lieu)", "~3" qui se
+    lit "-3", les fiches qui cachent la bande et sa fiche, "Vallee" qui
+    reste en bas a gauche, le savoir de l'objectif hors de l'ecran. FAIT
+    sur une branche, pas publie (spec 2026-12-03-textes-et-bulles.txt).
+    POURQUOI LA METHODE NE L'AVAIT PAS VU : les tests lisaient l'etat
+    (une decision "possible" selon ses conditions), pas ce que le joueur
+    lit ; le cout du conseil n'etait PAS une condition (un vrai defaut,
+    pas qu'un texte). La meme famille cherchee et corrigee : la fete des
+    morts et la dot du mariage (leur cout), "environ" partout ou "~"
+    precedait un nombre, les seuils dits comme des seuils ("relation 20 au
+    moins"), les conditions qui sont des savoirs, le rapport de force et
+    les fiches des crises (elles ne cachent plus ce qu'on survole), le but
+    de la marche garde visible. La chasse dit ou est le gibier le plus
+    proche. L'arbre s'ouvre sur le savoir de l'objectif, un clic sur
+    l'etape y mene, les noms ont une taille par zoom. Le jeu est le meme
+    (l'empreinte, textes ramenes : identique).
+    Puis le testeur qui ne connait pas le code (150 ordres sur la copie de
+    sa partie) : la fiche tombait encore sur la fiche de la bande quand la
+    souris etait SUR le jeton, et decrivait la case voisine ; une razzia
+    "le grenier est vide" sans village (une regression), "Il manque 1" quand
+    la cible manquait aussi ; les eclaireurs comptaient la bande du chef
+    sans le dire ; des couts "—" et "0 vivres" ; un risque en fleche verte ;
+    un double-clic sur Decider prenait deux decisions ; la fiche des vivres
+    conseillait "rationnez, achetez du grain" sans village (food_state,
+    ecrit pour elle en 0.34, n'y etait pas branche) ; "de le clan",
+    "Zone des Utopie" ; le bouton "Pas encore" sous le badge "Verrouille" ;
+    une carte d'evenement qui ne dit pas quel choix sera fait d'office.
+    Tout corrige, chaque point garde par un test sur ce qui est dessine et
+    rejoue (spec, section 7) ; le reste de ce qu'il a vu (les saisons qui se
+    contredisent, des nombres qui se contredisent, des textes coupes, le
+    temps sans pause, l'objectif 3 et 4) : spec, section 8.
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
@@ -1257,6 +1289,13 @@ regulieres (au repos, en glissant, a la molette, aux vitesses 3 et 5, sur
 sa partie, dans une vraie fenetre) ; la planete par la carte graphique
 (globe_gpu.py), nette a chaque image, le brouillard net ; la cadence, la
 simulation apres le dessin ; la molette en 13 crans.
+Fait le 2026-12-03 (branche, pas de version) : les textes et les bulles qui
+trompaient (les conditions des decisions disent le seuil et ce qu'on a, un
+cout est une condition ; "environ", jamais "~" ; les fiches de la carte ne
+cachent ni la souris, ni les bandes, ni les panneaux ; l'arbre s'ouvre sur
+le savoir de l'objectif) ; puis ce que le testeur a trouve de la meme
+famille (la fiche sur un jeton, les couts et les comptes des decisions, le
+double-clic sur Decider, la fiche des vivres, "du clan", le choix d'office).
 
 LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
 

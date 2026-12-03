@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from src.kora import francais, learning, points, sites, tech, villages
 from src.kora import chiefs, diplo, guerre, money, siege, situations, systems
-from src.kora import grain
+from src.kora import decisions, grain
 from src.kora.bands import can_split, food_warning, forage_now, short_now
 from src.kora.sim import band_hunger, famine_recent
 
@@ -119,9 +119,10 @@ def _chemin(state, tribe) -> dict | None:
     # 1. Camper : le savoir des campements.
     camp_ok = know.camps > 0
     steps.append({
-        "title": "Savoir camper (Huttes et campements)",
+        "title": f"Savoir camper ({tech.TECHS[CAMP_TECH].name})",
         "done": camp_ok,
         "lines": [] if camp_ok else _tech_detail(state, tribe, CAMP_TECH),
+        "tech": CAMP_TECH,
     })
     # 2. Premieres semailles.
     sow_ok = know.villages > 0
@@ -129,6 +130,7 @@ def _chemin(state, tribe) -> dict | None:
         "title": f"Apprendre {tech.TECHS[VILLAGE_TECH].name}",
         "done": sow_ok,
         "lines": [] if sow_ok else _tech_detail(state, tribe, VILLAGE_TECH),
+        "tech": VILLAGE_TECH,
     })
     # 3. Un campement sur une terre a cultiver.
     camp = _good_camp(state, tid)
@@ -158,6 +160,26 @@ def _chemin(state, tribe) -> dict | None:
     steps.append({"title": "Fonder le village [V]", "done": False, "lines": lines})
     current = next((i for i, s in enumerate(steps) if not s["done"]), len(steps) - 1)
     return {"title": "Le chemin du premier village", "steps": steps, "current": current}
+
+
+def goal_tech(state) -> str | None:
+    """LE SAVOIR QUE L'OBJECTIF DEMANDE (2026-12-03, le testeur : "Savoir
+    camper (Huttes et campements)" etait hors de l'ecran a l'ouverture de
+    l'arbre, la fiche montrait Chasse a l'epieu) : celui de l'etape en cours
+    du chemin du premier village, s'il n'est pas encore su ; sinon None.
+    L'arbre s'ouvre dessus (render_tech.focus_cam) et la fiche le montre
+    (learning.shown), quand aucun savoir n'est a l'etude."""
+    goal = chemin(state)
+    if goal is None:
+        return None
+    step = goal["steps"][goal["current"]]
+    tid = step.get("tech")
+    if step["done"] or tid not in tech.TECHS:
+        return None
+    tribe = state.tribes.get(state.viewer)
+    if tribe is None or tid in tribe.knowledge:
+        return None
+    return tid
 
 
 # --- les alertes -------------------------------------------------------------------------
@@ -209,6 +231,19 @@ def _cap(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
+def village_tips(state, tid: int) -> list[str]:
+    """Les gestes POSSIBLES contre la faim d'un village : rationner si la
+    decision se prend (pas deja en rationnement), acheter du grain s'il y a
+    un tresor et un vendeur (2026-12-03 : "rationnez" se disait meme en
+    plein rationnement ; le panneau Tribu disait "rationnez, achetez")."""
+    tips = []
+    if decisions.status(state, tid, "rationner")[0] == "possible":
+        tips.append("rationnez (Décisions)")
+    if money.has_money(state, tid) and grain.sellers(state, tid):
+        tips.append("achetez du grain (fiche du village)")
+    return tips
+
+
 def food_state(state, tid: int) -> dict:
     """{"tone": "mauvais" | "alerte" | "bon", "text": la phrase}."""
     return _memo(state, f"vivres:{tid}", (state.tick_count, tid), lambda: _food_state(state, tid))
@@ -238,6 +273,11 @@ def _food_state(state, tid: int) -> dict:
         what = "la bande" if chiefs.is_chief_band(state, band) else "le clan"
         return f"{what} {francais.de(lead)}" if lead else what
 
+    def she(band) -> str:
+        # "la bande... si elle reste", "le clan... s'il reste" (2026-12-03 :
+        # "Les vivres de le clan d'Urraur... si elle reste", vu en jouant).
+        return "elle" if chiefs.is_chief_band(state, band) else "il"
+
     def nomad_advice(band) -> str:
         tips = ["changez de terre pour une plus riche"]
         tips.extend(systems.parts(systems.FOOD_ADVICE, state, band))
@@ -246,23 +286,24 @@ def _food_state(state, tid: int) -> dict:
         return ", ".join(tips[:-1]) + " ou " + tips[-1] if len(tips) > 1 else tips[0]
 
     def village_advice() -> str:
-        tips = ["rationnez (Décisions)"]
-        if money.has_money(state, tid) and grain.sellers(state, tid):
-            tips.append("achetez du grain (fiche du village)")
-        return " ou ".join(tips)
+        tips = village_tips(state, tid)
+        return " ou ".join(tips) if tips else "tenez jusqu'à la récolte"
 
     if starving:
         band = starving[0]
-        text = f"La faim tue chez {who(band)} : la collecte ne la nourrit pas. " + _cap(nomad_advice(band)) + "."
-        return {"tone": "mauvais", "text": text}
+        it = "la" if she(band) == "elle" else "le"
+        text = f"La faim tue chez {who(band)} : la collecte ne {it} nourrit pas. " + _cap(nomad_advice(band)) + "."
+        return {"tone": "mauvais", "text": francais.relire(text)}
     if any(famine for _n, famine in dearth):
         name = next(n for n, famine in dearth if famine)
         return {"tone": "mauvais", "text": f"{name} a faim : des gens meurent. " + _cap(village_advice()) + "."}
     if soon:
         band, warn = min(soon, key=lambda bw: bw[1]["out"])
         when = "" if short_now(band, warn) else " (l'hiver)"
-        text = f"Les vivres de {who(band)} seront épuisés dans ~{francais.nombre(warn['out'], 'semaine')}{when} si elle reste où elle est. " + _cap(nomad_advice(band)) + "."
-        return {"tone": "alerte", "text": text}
+        it = she(band)
+        stay = "si elle reste où elle est" if it == "elle" else "s'il reste où il est"
+        text = f"Les vivres de {who(band)} seront épuisés dans {francais.environ(warn['out'], 'semaine')}{when} {stay}. " + _cap(nomad_advice(band)) + "."
+        return {"tone": "alerte", "text": francais.relire(text)}
     if dearth:
         return {"tone": "alerte", "text": f"Disette en vue à {dearth[0][0]} : le grenier ne tiendra pas jusqu'à la récolte. " + _cap(village_advice()) + "."}
     return {"tone": "bon", "text": "Aucune bande ne manquera de vivres d'ici l'hiver, là où elles sont."}
@@ -308,7 +349,7 @@ def _alertes(state, tribe) -> list[dict]:
             out.append({"key": f"faim:{band.id}", "text": f"{what} {francais.de(who)} meurt de faim", "tone": "danger", "icon": "famine", "action": f"tribe_see:{band.id}"})
         elif warn is not None:
             out.append({
-                "key": f"faim:{band.id}", "text": f"{what} {francais.de(who)} : vivres pour ~{francais.nombre(warn['out'], 'sem.', 'sem.')}",
+                "key": f"faim:{band.id}", "text": f"{what} {francais.de(who)} : vivres pour {francais.environ(warn['out'], 'sem.', 'sem.')}",
                 "tone": "danger" if warn["out"] <= 4 else "alerte", "icon": "famine", "action": f"tribe_see:{band.id}",
                 "tip": situations.food_warning_text(state, band, warn),
             })

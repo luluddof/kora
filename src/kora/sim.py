@@ -196,7 +196,7 @@ def hex_inspect(state: GameState, h: Hex) -> dict | None:
     visible = is_visible(state, placed, me)
     band_info = None
     # Hors de vue : ce que la terre donne sans avoir ete cueillie (on ne sait
-    # pas qui y a cueilli depuis) ; l'inspect le dit "~X (hors de vue)".
+    # pas qui y a cueilli depuis) ; l'inspect le dit "environ X (hors de vue)".
     food = food_production(
         state.world,
         placed,
@@ -246,10 +246,18 @@ def hex_inspect(state: GameState, h: Hex) -> dict | None:
             _sid, (_q, _r, kind, tid, _w, _lord) = seen
             word = {"village": "Village", "camp": "Campement", "cache": "Cache"}.get(kind, "Lieu")
             who = state.tribes[tid].name if tid in state.tribes else "?"
-            site_info = [f"{word} des {who}", "Vu la dernière fois : il a pu changer depuis."]
+            # Le sien se dit "Votre ..." (2026-12-03, le testeur : "Zone des
+            # Utopie", son propre peuple, comme un etranger).
+            head = f"Votre {word.lower()}" if tid == me else f"{word} des {who}"
+            site_info = [head, "Vu la dernière fois : il a pu changer depuis."]
         vis = vision_of(state, me)
         mem = vis.zones.get(state.world._index(placed)) if vis is not None else None
-        zone = [f"Zone des {state.tribes[mem[0]].name} (votre dernière visite)"] if mem and mem[0] in state.tribes else []
+        # Les memes mots que sous les yeux (influence.zone_lines).
+        if mem and mem[0] in state.tribes:
+            owner = "Vous" if mem[0] == me else state.tribes[mem[0]].name
+            zone = [f"Influence : {owner} (à votre dernière visite)"]
+        else:
+            zone = []
     return {
         "hex": placed,
         "terrain": terrain,
@@ -461,7 +469,7 @@ def band_lines(info: dict) -> list[str]:
         lines.append("Ici : " + "  ·  ".join(info["site"]))
     if info.get("retreating"):
         lines.append(
-            f"En repli : pas d'ordre avant l'arrivée (~{info['retreat_weeks']} sem.)."
+            f"En repli : pas d'ordre avant l'arrivée (environ {info['retreat_weeks']} sem.)."
         )
     elif not info.get("obeys", True):
         lines.append("Indocile : ce clan n'obéit plus. Rapprochez le chef ou honorez-le.")
@@ -520,7 +528,7 @@ def inspect_lines(info: dict) -> list[str]:
         if info.get("visible"):
             lines.append(f"Nourriture : {francais.decimal(food)}")
         else:
-            lines.append(f"Nourriture : ~{francais.decimal(food)} (hors de vue)")
+            lines.append(f"Nourriture : {francais.environ(float(food))} (hors de vue)")
     if info.get("visible"):
         band = info.get("band")
         if band:

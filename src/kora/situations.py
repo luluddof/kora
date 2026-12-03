@@ -1513,24 +1513,25 @@ def food_warning_text(state, band, prov: dict) -> str:
         # trop de bouches) : ce n'est pas l'hiver qui manque.
         head = (
             f"La collecte ne nourrit pas {who} là où {il} est : {prov['now']:.0f} vivres par semaine pour "
-            f"{prov['need']:.0f} bouches ; sa réserve sera épuisée dans ~{francais.nombre(out, 'semaine')}."
+            f"{prov['need']:.0f} bouches ; sa réserve sera épuisée dans environ {francais.nombre(out, 'semaine')}."
         )
         tips = ["partez vers une terre plus riche"]
     elif winter:
-        rest = f" ; l'hiver durera encore ~{francais.nombre(prov['spring'], 'semaine')} ici" if prov["spring"] else ""
-        head = f"Les vivres de {who} seront épuisés dans ~{francais.nombre(out, 'semaine')}{rest} : il manquera ~{short} vivres."
+        rest = f" ; l'hiver durera encore environ {francais.nombre(prov['spring'], 'semaine')} ici" if prov["spring"] else ""
+        head = f"Les vivres de {who} seront épuisés dans environ {francais.nombre(out, 'semaine')}{rest} : il manquera environ {short} vivres."
         tips = ["partez vers une terre plus riche"]
     else:
         head = (
-            f"Si {who} hiverne où {il} est, ses vivres seront épuisés dans ~{francais.nombre(out, 'semaine')} : l'hiver n'y donne que "
-            f"{prov['winter']:.0f} vivres par semaine pour {prov['need']:.0f} bouches, il manquera ~{short} vivres."
+            f"Si {who} hiverne où {il} est, ses vivres seront épuisés dans environ {francais.nombre(out, 'semaine')} : l'hiver n'y donne que "
+            f"{prov['winter']:.0f} vivres par semaine pour {prov['need']:.0f} bouches, il manquera environ {short} vivres."
         )
         tips = ["remplissez la réserve avant l'hiver", "hivernez sur une terre plus riche ou plus douce"]
     tips.extend(systems.parts(systems.FOOD_ADVICE, state, band))
     if can_split(state, band.id):
         tips.append("scindez la bande (moins de bouches au même endroit)")
     advice = ", ".join(tips[:-1]) + ", ou " + tips[-1]
-    return head + " " + advice[:1].upper() + advice[1:] + "."
+    # francais.relire : "Les vivres de le clan d'Urraur" -> "du clan" (2026-12-03).
+    return francais.relire(head + " " + advice[:1].upper() + advice[1:] + ".")
 
 
 def _risk_mal(self, state, tid):

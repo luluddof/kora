@@ -137,10 +137,14 @@ def test_learn_button_learns_the_tech_the_card_shows():
             break
         sim.tick(st)
     tribe.learning = None
+    # La fiche montre le savoir que l'objectif demande s'il y en a un
+    # (2026-12-03) : il faut qu'on puisse l'apprendre (un hiver traverse).
+    tribe.practice["hivers"] = max(1, tribe.practice.get("hivers", 0))
     play.side_panel = "savoirs"
     play.tech_pick = None
     _frames(play, 3)
-    shown = learning.shown(st, me, None)
+    shown = learning.shown(st, me, None, objectifs.goal_tech(st))
+    assert shown == play.renderer.side_hits["tech"]["detail_shown"], "la fiche dessinee"
     assert shown is not None and learning.status(st, me, shown) == "disponible"
     _click(play, _center(play.renderer.side_hits["items"]["learn"]))
     _frames(play, 3)

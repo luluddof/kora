@@ -97,6 +97,7 @@ from src.kora.theme import C
 from src.kora import resources
 from src.kora import render_decisions
 from src.kora import render_objectifs
+from src.kora import objectifs as _objectifs
 from src.kora.resources import COLORS, LABELS, NAMES
 from src.kora.batiments import palisade_state
 from src.kora.layout import panel_box
@@ -1154,12 +1155,18 @@ class Renderer:
         hunger, hostile = self._band_marks(state)
         hungry = []
         fires = []
+        # Vos unites a l'ecran (le jeton, la couronne, le nombre) : la fiche
+        # d'une case ne s'y pose pas (draw_hover, theme.place_near).
+        self.keep_rects = []
         for band_id, (bx, by, radius) in spots.items():
             band = state.bands[band_id]
             if bx < -40 or by < -40 or bx > w + 40 or by > h + 40:
                 continue
             colr = self._people_color(state, band.tribe_id)
             ix, iy = int(bx), int(by)
+            if band.tribe_id == state.viewer or band.id == selected_id:
+                pad = radius + 8
+                self.keep_rects.append((ix - pad, iy - pad - 8, 2 * pad + 28, 2 * pad + 8))
             if band.village:
                 # Une bande installee se dessine en maisons : c'est un village.
                 site = state.sites.get(band.village)
@@ -1237,10 +1244,9 @@ class Renderer:
         self.draw_toasts(toasts or [], extra_y)
         self.draw_inspect(hover_info, pin_info)
         self.draw_band_card(state, selected_id)
-        # Avant l'attaque : la fiche du rapport de force, par-dessus la carte
-        # de la bande choisie (la souris est sur la carte du monde).
-        if ui is not None and ui.get("attack_preview"):
-            self.draw_attack_preview(ui["attack_preview"])
+        # Avant l'attaque : la fiche du rapport de force, par-dessus tout ce
+        # qui est pose sur la carte (draw_hover, la souris est sur la carte).
+        self._attack_preview = ui.get("attack_preview") if ui is not None else None
         # La colonne de gauche (2026-11-19) : les alertes, les cartes
         # d'evenement, le chemin du premier village ; sous les panneaux ouverts.
         self.column_top = extra_y
@@ -1292,6 +1298,12 @@ class Renderer:
         def inside(rect) -> bool:
             return bool(rect) and rect[2] > 0 and rect[0] <= mx <= rect[0] + rect[2] and rect[1] <= my <= rect[1] + rect[3]
 
+        return any(inside(r) for r in self.cover_rects())
+
+    def cover_rects(self) -> list:
+        """Les rectangles de l'interface posee sur la carte (covered) : la
+        barre du haut mise a part, tout ce qui est dessine par-dessus la
+        carte. La fiche d'une case les evite (draw_hover)."""
         rects = list(getattr(self, "cover", ()))
         rects.append((getattr(self, "band_hits", None) or {}).get("box"))
         rects.extend(rect for rect, _act in getattr(self, "alert_hits", ()) or ())
@@ -1304,7 +1316,7 @@ class Renderer:
         modes = getattr(self, "mode_hits", None) or {}
         rects.append(modes.get("button"))
         rects.extend((modes.get("items") or {}).values())
-        return any(inside(r) for r in rects)
+        return [r for r in rects if r and len(r) == 4 and r[2] > 0]
 
     def draw_band_card(self, state: GameState, selected_id: int | None) -> None:
         """La fiche de l'unite choisie (2026-11-19, la maquette "a jauges") :
@@ -2038,7 +2050,13 @@ class Renderer:
                 point=points.point_of(state.world, band), aim=points.aim_of(state.world, band),
             )
             unit = "semaine" if weeks <= 1 else "semaines"
-            self._outlined_text(theme.font("petit_gras"), f"{weeks} {unit}", C.os, ex + 10 + theme.font("petit_gras").size(f"{weeks} {unit}")[0] / 2, ey - 12)
+            label_w = theme.font("petit_gras").size(f"{weeks} {unit}")[0]
+            self._outlined_text(theme.font("petit_gras"), f"{weeks} {unit}", C.os, ex + 10 + label_w / 2, ey - 12)
+            # Le but et sa duree : la fiche d'un lieu ne s'y pose pas (2026-12-03 :
+            # pres de la bande, elle cachait "2 semaines", ce qu'on venait d'ordonner).
+            keep = getattr(self, "keep_rects", None)
+            if keep is not None:
+                keep.append((ex - 9, ey - 26, label_w + 24, 35))
 
     def draw_menu(self) -> None:
         w, h = self.screen.get_size()
@@ -2298,7 +2316,13 @@ class Renderer:
             lines.append((preview["blocked"], C.mauvais, "petit_gras"))
         for i, (text, tone) in enumerate(preview["rows"]):
             lines.append((text, tones.get(tone, C.lin), "petit_gras" if i == 0 else "petit"))
-        theme.tooltip(self.screen, lines, mx + 18, my + 18, 430)
+        # Jamais sur l'etranger vise (la souris), ni sur vos bandes, ni sur
+        # les panneaux s'il y a mieux (la meme regle que la fiche d'une case).
+        shun = self.cover_rects()
+        self.hover_rect = theme.tooltip(
+            self.screen, lines, mx + 18, my + 18, 430, near=(mx, my), shun=shun,
+            keep=getattr(self, "keep_rects", ()), top=HUD_HEIGHT + 8,
+        )
 
     def draw_engine(self, rows: list) -> None:
         """La fiche du moteur (F3, partie.Play.engine_lines) : en haut, au
@@ -2313,11 +2337,17 @@ class Renderer:
         w, h = self.screen.get_size()
         # Le bas de la colonne de gauche (render_objectifs) : la fiche epinglee.
         self.left_floor = h - MAP_BUTTON_H - 22
+        self.pin_rect = None
         if pin_info:
             pin_lines = self._wrapped(inspect_lines(pin_info), 270)
-            ph = 18 + 24 + 18 * max(0, len(pin_lines) - 1)
-            self._draw_inspect_card(pin_info, 12, h - ph - 12 - MAP_BUTTON_H - 10, 270, ph, pinned=True)
-            self.cover.append((12, h - ph - 12 - MAP_BUTTON_H - 10, 270, ph))
+            # Une ligne de plus : comment l'oter (2026-12-03, deux testeurs :
+            # l'encadre restait en bas a gauche sans dire pourquoi).
+            ph = 18 + 24 + 18 * max(0, len(pin_lines) - 1) + 20
+            rect = (12, h - ph - 12 - MAP_BUTTON_H - 10, 270, ph)
+            self._draw_inspect_card(pin_info, *rect, pinned=True)
+            self._draw_pin_close(rect)
+            self.cover.append(rect)
+            self.pin_rect = rect
             self.left_floor = h - ph - 12 - MAP_BUTTON_H - 18
         # La fiche de survol se dessine plus tard (draw_hover), par-dessus
         # les fiches de la carte.
@@ -2347,21 +2377,47 @@ class Renderer:
                 tw = min(INSPECT_MAX_W, max([f0.size(lines[0])[0]] + [f1.size(line)[0] for line in lines[1:]]) + 30)
                 self._memo(key, tw)
             th = 18 + 24 + 18 * max(0, len(self._wrapped(lines, tw)) - 1)
-            tx = mx + 18
-            ty = max(HUD_HEIGHT + 8, my + 20)
-            if tx + tw > w - 8:
-                tx = max(8, mx - tw - 12)
-            if ty + th > h - 8:
-                ty = max(HUD_HEIGHT + 8, my - th - 12)
-            self._hover_card = (hover_info, tx, ty, tw, th)
+            self._hover_card = (hover_info, mx, my, tw, th)
+
+    def _draw_pin_close(self, rect) -> None:
+        """La croix de la fiche epinglee, et ce qui l'ote (un clic, Echap)."""
+        x, y, w, h = rect
+        cx, cy = x + w - 16, y + 15
+        pygame.draw.line(self.screen, C.cendre, (cx - 5, cy - 5), (cx + 5, cy + 5), 2)
+        pygame.draw.line(self.screen, C.cendre, (cx + 5, cy - 5), (cx - 5, cy + 5), 2)
+        theme.text(self.screen, "Épinglée · un clic ou Échap l'ôte", "mini", C.cendre, (x + 14, y + h - 22), w - 26)
+
+    def hover_place(self, mx: int, my: int, tw: int, th: int) -> tuple[int, int]:
+        """La place de la fiche d'une case pres de la souris : jamais sur
+        elle, ni sur vos bandes (keep_rects), ni sur les panneaux poses sur
+        la carte s'il y a mieux (cover_rects, le panneau lateral ouvert)
+        (theme.place_near ; 2026-12-03)."""
+        w, h = self.screen.get_size()
+        shun = self.cover_rects()
+        side = getattr(self, "side_hits", None) or {}
+        if side.get("panel") and side.get("box"):
+            shun.append(side["box"])
+        shun.extend((side.get("tabs") or {}).values())
+        shun.extend(r for r in (side.get("tab_savoirs"), side.get("tab_journal")) if r)
+        return theme.place_near(tw, th, mx, my, w, h, shun, getattr(self, "keep_rects", ()), HUD_HEIGHT + 8)
 
     def draw_hover(self) -> None:
-        """La fiche de survol d'une case (draw_inspect l'a placee), par-dessus
-        la fiche de la bande, la colonne de gauche et les bandeaux : jamais
-        dessous, illisible (2026-12-02, le testeur)."""
+        """La fiche de survol d'une case, par-dessus la fiche de la bande, la
+        colonne de gauche et les bandeaux : jamais dessous, illisible
+        (2026-12-02, le testeur) ; placee ICI, quand tout ce qu'elle doit
+        eviter est pose (hover_place : 2026-12-03, elle cachait la colonne
+        Attachement de la bande, puis la bande apres un glisser). Puis la
+        fiche du rapport de force, au survol d'un etranger."""
+        self.hover_rect = None
         card = self._hover_card
         if card is not None:
-            self._draw_inspect_card(card[0], *card[1:], pinned=False)
+            info, mx, my, tw, th = card
+            tx, ty = self.hover_place(mx, my, tw, th)
+            self.hover_rect = (tx, ty, tw, th)
+            self._draw_inspect_card(info, tx, ty, tw, th, pinned=False)
+        preview = getattr(self, "_attack_preview", None)
+        if preview:
+            self.draw_attack_preview(preview)
 
     def _inspect_lines(self, info: dict) -> list[str]:
         return inspect_lines(info)
@@ -2634,12 +2690,14 @@ def hud_accounts(state) -> list[dict]:
                 (f"Sur un mois : {word(t, 'plus nombreux', 'moins nombreux')}.", C.cendre, "mini")],
     })
     t = _trend(hist, tick, "vivres", stock, max(1.0, stock * 0.03))
-    if weeks_food < 2:
-        col, say = C.mauvais, "La faim est là, ou tout près : bougez vos bandes, rationnez, achetez du grain."
-    elif weeks_food < 4:
-        col, say = C.alerte, "C'est peu : un mauvais hiver, et la faim viendra."
-    else:
-        col, say = C.lin, "De quoi voir venir."
+    # Ce qui est vrai pour CE peuple, MAINTENANT (objectifs.food_state : qui
+    # a faim, qui va manquer, et les seuls gestes possibles). Avant, sous 2
+    # semaines de reserve, "La faim est la ... rationnez, achetez du grain"
+    # a un peuple sans village dont la collecte nourrissait tout le monde
+    # (2026-12-03, le testeur ; food_state etait ecrit, pas branche ici).
+    food = _objectifs.food_state(state, me)
+    col = {"mauvais": C.mauvais, "alerte": C.alerte}.get(food["tone"], C.lin)
+    say = food["text"]
     out.append({
         "key": "vivres", "name": "vivres", "icon": "vivres", "value": f"{stock:.0f}", "color": col,
         "trend": t, "good_up": True,

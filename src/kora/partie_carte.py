@@ -170,7 +170,11 @@ def look_band(state, band):
     return look_at_offset(col, row, state.world.width, state.world.height)
 
 
-def band_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, sw, sh):
+def token_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, sw, sh):
+    """Le jeton sous la souris (a 16 pixels au plus) : (la bande, le centre
+    du jeton a l'ecran), ou None. Le centre est le point de la bande : la
+    fiche du lieu y lit le sol (2026-12-03 : un jeton pres du bord de sa
+    case, ou deux jetons serres, mettaient la souris sur la case voisine)."""
     hit = None
     best = 16.0
     gcx, gcy, focal, dist = view_params(zoom, sw, sh, HUD_HEIGHT)
@@ -179,8 +183,13 @@ def band_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, sw, sh):
         d = ((bx - x) ** 2 + (by - y) ** 2) ** 0.5
         if d < best:
             best = d
-            hit = state.bands[band_id]
+            hit = (state.bands[band_id], (bx, by))
     return hit
+
+
+def band_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, sw, sh):
+    hit = token_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, sw, sh)
+    return hit[0] if hit is not None else None
 
 
 def seen_village_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, sw, sh):
@@ -881,7 +890,12 @@ class MapInput:
             if act is not None:
                 self.alert_click(act)
                 return None
-            if render_objectifs.goal_hit(self.renderer, mx, my) is not None:
+            goal = render_objectifs.goal_hit(self.renderer, mx, my)
+            if goal is not None and goal.startswith("tech:"):
+                # Une etape qui est un savoir : l'arbre s'ouvre sur lui.
+                self.open_tree(goal[5:])
+                return None
+            if goal is not None:
                 self.ui["goal_folded"] = not self.ui.get("goal_folded")
                 return None
             card_uid = next(
@@ -912,6 +926,12 @@ class MapInput:
                 self.band_action(card)
                 return None
             if card == "card":
+                return None
+            pin = getattr(self.renderer, "pin_rect", None)
+            if pin and in_rect(pin, mx, my):
+                # La fiche epinglee d'un lieu : un clic sur elle la ferme (sa
+                # croix le montre).
+                self.pinned_hex = None
                 return None
             if self.renderer.covered(mx, my):
                 # Dessine par-dessus la carte sans etre un bouton (une nouvelle
@@ -987,11 +1007,16 @@ class MapInput:
                             # le but (avant : le point se perdait une fois sur quatre).
                             hx, aim = under, (u, v)
                     self.order_move(hx, aim)
-                else:
-                    other = self._country_at(hx)
-                    if other:
-                        self.open_diplomacy(other)
-                        return None
+                    # Un ordre de marche n'epingle pas la fiche du lieu
+                    # (2026-12-03, deux testeurs : un encadre "Vallee" restait
+                    # en bas a gauche apres chaque ordre, sans dire pourquoi).
+                    return None
+                other = self._country_at(hx)
+                if other:
+                    self.open_diplomacy(other)
+                    return None
+                # Aucune bande choisie : le clic EXAMINE le lieu (sa fiche
+                # s'epingle en bas a gauche ; un clic sur elle, ou Echap, l'ote).
                 info = hex_inspect(self.state, hx)
                 if info is None:
                     self.pinned_hex = None

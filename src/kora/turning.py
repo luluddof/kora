@@ -335,7 +335,7 @@ def lines(state, tribe_id: int, tid: str) -> list[tuple[str, str]]:
             out.append((f"{label} : +{value:g} par mois", "ok"))
         if gain > 0:
             months = int(-(-(100.0 - pres) // gain))
-            out.append((f"Au total +{gain:g} par mois : arrivé dans ~{months} mois.", "note"))
+            out.append((f"Au total +{gain:g} par mois : arrivé dans environ {months} mois.", "note"))
     return out
 
 

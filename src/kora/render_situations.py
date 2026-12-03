@@ -200,7 +200,9 @@ def draw_banner(r, state) -> None:
     else:
         spec, text = obj
         lines = [(f"Risque de crise : {spec.name}", C.alerte, "petit_gras"), (text, C.lin), (spec.about, C.cendre, "mini")]
-    theme.tooltip(r.screen, lines, x, y + ch + 8, 360)
+    # Jamais sur le medaillon survole (pres du bas de l'ecran, la fiche
+    # remontait dessus : 2026-12-03, la meme famille que la fiche d'un lieu).
+    theme.tooltip(r.screen, lines, x, y + ch + 8, 360, avoid=(x, y, cw, ch))
 
 
 # --- la fenetre ------------------------------------------------------------------------
@@ -393,7 +395,7 @@ def draw_window(r, state, ui) -> None:
         rows = [(action.label, C.os, "petit_gras"), (action.about, C.lin)]
         if why:
             rows.append((why, C.alerte))
-        theme.tooltip(r.screen, rows, ax + aw // 2, ay + ah + 4, 360)
+        theme.tooltip(r.screen, rows, ax + aw // 2, ay + ah + 4, 360, avoid=(ax, ay, aw, ah))
 
 
 def window_hit(lay: dict, mx: int, my: int):

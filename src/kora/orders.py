@@ -319,11 +319,11 @@ def attack_preview(state, band_id: int, prey_id: int) -> dict | None:
         rows.append(("Pas de chemin connu jusqu'à eux", "alerte"))
     else:
         weeks = travel_weeks(state.world, band.position, path, water_ok=water, costs=ai_war.costs_of(state, me))
-        text = f"Trajet : ~{weeks} sem."
+        text = f"Trajet : environ {weeks} sem."
         if band.kind == "armee":
             back = troupes.weeks_home(state, band, prey.position)
             stock = f"{food:.0f} sem." if food >= 1 else "moins d'une semaine"
-            text += f" ; vivres : {stock} ; retour au village : ~{back} sem."
+            text += f" ; vivres : {stock} ; retour au village : environ {back} sem."
             rows.append((text, "alerte" if food < weeks + back else "note"))
             if food < weeks + back:
                 rows.append(("Vos vivres ne tiendront pas l'aller et le retour : la troupe aura faim", "mauvais"))
