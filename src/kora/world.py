@@ -866,27 +866,59 @@ def landmass_grid(world: World) -> list[list[int]]:
     cached = getattr(world, "_landmass", None)
     if cached is not None:
         return cached
-    ids = [[0] * world.width for _ in range(world.height)]
+    width, height = world.width, world.height
+    # Les numeros vont aux continents dans l'ordre de leur premiere case
+    # (rangee par rangee) : le parcours de chacun ne change pas le resultat.
+    # En entiers, sur une grille a plat (2026-12-02 : 2,5 s par partie neuve
+    # avec des Hex ; quelques dixiemes ainsi, le meme resultat :
+    # tests/test_retour_et_chargement.py).
+    # La terre : ni l'eau, ni la calotte (_polar_ice, rangee par rangee).
+    land = bytearray(width * height)
+    ice = height > 1
+    water, glace, sommet = Terrain.EAU, Terrain.GLACE, Terrain.SOMMET
+    for row in range(height):
+        base = row * width
+        polar = ice and abs((row / (height - 1)) * 2.0 - 1.0) > 0.80
+        for col, t in enumerate(world._terrains[row]):
+            if t is water or (ice and (t is glace or (polar and t is sommet))):
+                continue
+            land[base + col] = 1
+    # Les six voisines d'une case, en (colonne, rangee), selon la parite de
+    # sa rangee : les memes que world.neighbors.
+    steps = []
+    for parity in (0, 1):
+        here = offset_to_axial(2, 2 + parity)
+        steps.append(tuple(
+            (c - 2, r - 2 - parity)
+            for c, r in (axial_to_offset(Hex(here.q + dq, here.r + dr)) for dq, dr in NEIGHBOR_DELTAS)
+        ))
+    wrap = world.wrap_x
+    flat = [0] * (width * height)
     next_id = 1
-    for row in range(world.height):
-        for col in range(world.width):
-            if ids[row][col] or world._terrains[row][col] is Terrain.EAU:
-                continue
-            if _polar_ice(world, col, row):
-                continue
-            stack = [(col, row)]
-            ids[row][col] = next_id
-            while stack:
-                c, r = stack.pop()
-                for nb in world.neighbors(offset_to_axial(c, r)):
-                    nc, nr = axial_to_offset(nb)
-                    if ids[nr][nc] or world._terrains[nr][nc] is Terrain.EAU:
-                        continue
-                    if _polar_ice(world, nc, nr):
-                        continue
-                    ids[nr][nc] = next_id
-                    stack.append((nc, nr))
-            next_id += 1
+    for start in range(width * height):
+        if flat[start] or not land[start]:
+            continue
+        flat[start] = next_id
+        stack = [start]
+        while stack:
+            at = stack.pop()
+            r, c = divmod(at, width)
+            for dc, dr in steps[r & 1]:
+                nr = r + dr
+                if nr < 0 or nr >= height:
+                    continue
+                nc = c + dc
+                if wrap:
+                    nc %= width
+                elif nc < 0 or nc >= width:
+                    continue
+                nb = nr * width + nc
+                if flat[nb] or not land[nb]:
+                    continue
+                flat[nb] = next_id
+                stack.append(nb)
+        next_id += 1
+    ids = [flat[row * width:(row + 1) * width] for row in range(height)]
     world._landmass = ids
     return ids
 

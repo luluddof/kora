@@ -1,6 +1,37 @@
-Des retours, un bug, une idée ? **Le Discord du jeu** : https://discord.gg/bjxfYBGFA
+Des retours, un bug, une idée ? **Le Discord du jeu** : https://discord.gg/94E9w2aest
 
-## Nouveau dans la 0.33 : une revue du code, et ses corrections
+## Nouveau dans la 0.34 : un jeu fluide et net, des contrôles qui suivent la main
+
+- **60 images par seconde, régulières** : au repos, en glissant la planète, à la molette, aux vitesses 3 et 5.
+  La planète est dessinée par la carte graphique (OpenGL 3.3) : elle reste **nette** pendant les gestes (plus
+  d'image floue ou pixelisée le temps d'un glisser), et le bord du brouillard est net lui aussi. Un ordinateur sans
+  OpenGL 3.3 garde l'ancien dessin.
+- **La planète reste sous la souris.** Avant, glisser la planète la faisait tourner jusqu'à 20 fois trop vite :
+  un petit geste envoyait votre bande hors de l'écran. Maintenant le sol saisi suit exactement la souris, à tous
+  les zooms, près des pôles compris. Lâchée en mouvement, la planète file un peu (un clic l'arrête).
+- **Glisser avec n'importe quel bouton**, le clic gauche aussi : un clic sans glisser reste un ordre, donné au
+  relâchement (un glisser ne fait plus marcher votre bande par erreur).
+- **La molette zoome vers la souris**, en douceur, en 13 crans égaux de tout près à tout loin (avant : 45 crans
+  inégaux, dont 7 qui ne faisaient rien). **+** et **−** zooment aussi.
+- **Les flèches déplacent la vue.**
+- **La caméra ne saute plus** : *Tab*, une nouvelle, une alerte, les boutons *Voir* la font glisser jusqu'à votre
+  unité. De loin, votre bande choisie porte un cercle de braise qui respire : on la retrouve d'un coup d'œil.
+- **Le temps file plus vite** : la carte ne se redessine plus pour rien (une saison qui avance à l'autre bout de
+  la planète, le brouillard qui bouge). À la vitesse 5, dans une partie avancée, une année passe en 20 secondes au
+  lieu de 40, et l'image est exactement la même.
+- **Le monde plein ne bloque plus vos clans** : quand les 120 peuples du monde sont là, un clan prêt à partir attend
+  son tour (sa fiche dit son rang dans la file), de vieux tributaires finissent par se fondre dans leur suzerain
+  pour laisser la place, et après 5 ans un clan sans place rejoint un village frère.
+- **Les successions disputées** naissent enfin (un bug les empêchait) : à la mort d'un chef, un rival uni à son
+  peuple par une alliance ou un mariage peut réclamer sa succession (un motif de guerre pendant 2 ans).
+- **Le journal défile à la molette**, jusqu'à sa première ligne, avec une barre qui dit où l'on est (avant, la
+  molette ne faisait rien : on ne voyait que les dernières lignes).
+- **La molette de l'arbre des savoirs** va deux fois plus vite (10 crans de tout l'arbre au plus près).
+- Corrigé : la carte « Le premier grand départ » promettait un départ qui ne venait pas (elle devient « Les
+  premiers chariots ») ; l'alerte de vivres d'une troupe revenait chaque semaine ; *Échap* sur la liste des cartes
+  ouvrait le menu du jeu au lieu de la refermer ; « si le clan hiverne où elle est ».
+
+## Dans la 0.33 : une revue du code, et ses corrections
 
 Six relecteurs ont passé le jeu au crible ; voici ce qui est corrigé.
 

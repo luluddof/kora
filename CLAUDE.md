@@ -22,6 +22,32 @@ livrée dans toute sa dimension (simulation + interface + IA + carte + événeme
 pour l'instant ; il garde Python.
 
 ## Règles dures
+- **LA MÉTHODE (2026-12-02) : « fini » veut dire JOUÉ, comme lui, en cherchant ce qui cloche.**
+  Ses remarques reviennent sur des sujets sans rapport (les combats qui sautaient la caméra, les
+  clans bloqués par le monde plein et le commerce invisible, un réglage lu à l'envers, les
+  contrôles où il a perdu sa bande, la carte qui se figeait au glisser), avec une même cause : on
+  vérifiait ce qu'on avait construit (des tests, des mesures choisies par celui qui construit, des
+  rapports d'agents), jamais ce qu'il vit en jouant ; et chaque remarque donnait une correction
+  locale et une règle de plus, pas une autre méthode. Donc, pour TOUT chantier :
+  1. Les tests, les mesures et les rapports d'agents sont des indices, jamais la preuve. La preuve :
+     avoir JOUÉ sa partie (la plus récente, copiée, APPDATA isolé) dans l'EXE construit, à la
+     souris, comme lui : le début, retrouver sa bande, la carte (glisser, zoomer), les écrans
+     touchés, la fonctionnalité elle-même, aux vitesses qu'il utilise ; et avoir REGARDÉ l'écran.
+  2. Celui qui vérifie n'est pas celui qui a construit : un agent qui ne connaît pas le code joue et
+     cherche ce dont un joueur se plaindrait dans ses dix premières minutes ; puis moi. On cherche
+     ce qui ne va pas, pas la confirmation que ça va.
+  3. Ne dire « fait » qu'en disant, pour chaque point, COMMENT il a été vérifié (joué, mesuré, pas
+     vérifié) et ce qui reste imparfait.
+  4. Quand il signale un problème : chercher d'abord pourquoi la méthode ne l'a pas vu, puis la même
+     famille de défaut AILLEURS dans le jeu, avant de corriger le cas signalé.
+  5. Peu de choses à la fois : on ne publie pas ensemble des chantiers qui n'ont pas été joués
+     ensemble.
+  Aides (elles ne remplacent pas le jeu) : `tools/essai_joueur.py` (une main qui hésite par la vraie
+  boucle, en pause et aux vitesses, à la taille de son écran : 1536x864, son 1920 x 1080 à 125 % ;
+  il mesure les images figées et le détail de la carte pendant un geste, et sort des images à
+  regarder) ; `tools/partie_pilotee.py` (le jeu entier, de l'écran titre à la partie, piloté ordre
+  par ordre avec une image après chaque ordre : c'est la souris du testeur qui ne connaît pas le
+  code). L'exe, lui, se joue à la souris (computer-use).
 - Ne JAMAIS modifier ses parties (`%APPDATA%\Kora\saves\` : `partie-*.json`, `kora.json`) :
   les copier dans le scratchpad. Les essais de l'exe se font avec un APPDATA isolé.
 - Ne pas reconstruire `dist/Kora` si `Kora.exe` tourne (vérifier le processus) :
@@ -48,7 +74,8 @@ pour l'instant ; il garde Python.
 - Le passage en « mode cloud » viendra plus tard, à sa demande.
 
 ## En fin de chantier
-Mettre à jour docs/VISION-KORA.txt (sections 3 et 5), la spec du chantier (datée du jour),
+D'abord JOUER, selon LA MÉTHODE (règles dures) : l'exe, sa partie, à la souris, un joueur qui ne
+connaît pas le code puis moi, en cherchant ce qui cloche. Puis mettre à jour docs/VISION-KORA.txt (sections 3 et 5), la spec du chantier (datée du jour),
 docs/code/ajouter-un-systeme.txt (une règle nouvelle : section 4, à son thème),
 docs/code/carte-du-depot.txt (ses parties écrites à la main ; les docstrings des modules
 touchés pour le reste), le README si le joueur voit un changement, et la mémoire ; puis

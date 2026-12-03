@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import pygame
 
+from src.kora import francais
 from src.kora import chiefdom, confed, laws, numbers, tech, theme
-from src.kora.layout import HUD_HEIGHT
+from src.kora.layout import HUD_HEIGHT, backdrop_rect
 from src.kora.look import country_color
 from src.kora.render_tech import GOLD, INK, NOTE, SOFT
 from src.kora.render_village import _fonts, _frame, _hover, _section, _tip
@@ -95,6 +96,7 @@ def draw_country(r, state, ui) -> None:
     w, h = screen.get_size()
     lay = country_layout(w, h)
     r.country_hits = lay
+    theme.backdrop(r.screen, backdrop_rect(*r.screen.get_size()))
     _frame(r, lay["box"])
     bx, by, bw, _bh = lay["box"]
     pygame.draw.rect(screen, country_color(state, tid), (bx + 22, by + 18, 6, 34), border_radius=2)
@@ -118,7 +120,7 @@ def draw_country(r, state, ui) -> None:
             if not cur:
                 head += " Pas encore choisie."
             elif reform:
-                head += f" Réforme en cours : encore {reform} semaines sans l'avantage de la base."
+                head += f" Réforme en cours : encore {francais.nombre(reform, 'semaine')} sans l'avantage de la base."
             else:
                 head += f" Changer : {numbers.REFORM_PRESTIGE} de prestige, trois ans sans l'avantage, une fois tous les 30 ans."
         screen.blit(r.tiny.render(theme.fit(r.tiny, head, rw), True, SOFT if ok else NOTE), (x, yy))

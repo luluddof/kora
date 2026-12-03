@@ -1,7 +1,7 @@
 KORA - LA VISION DU JEU (document de reference)
 ===============================================
 Tenu a jour a chaque chantier. A LIRE EN ENTIER avant de toucher au jeu.
-Derniere mise a jour : 2026-11-29.
+Derniere mise a jour : 2026-12-03.
 
 Ce document dit CE QUE LE JOUEUR (l'auteur du jeu) VEUT. Les specs de
 docs/superpowers/specs/ disent comment chaque chantier a ete fait ; la
@@ -1056,6 +1056,86 @@ lente, bandes dessinees petites a taille fixe.
     disputee" ne nait jamais (un bug), les clans bloques quand le monde est
     plein, une carte qui promet un depart qui ne vient pas, le dessin qui
     ralentit la vitesse 5 (une annee en 40 s au lieu de 5).
+2026-12-02
+  - "Resous les bugs (avec des sous-agents, car tu es desormais un
+    orchestrateur), et j'aimerais que deja le jeu soit plus jouable (...)
+    rends les controles bien plus fluides." Il avait perdu sa bande des le
+    debut ; pas de "bouton pour retrouver la bande" (un pansement). FAIT
+    (0.34.0 ; spec 2026-12-02-controles-fluides-et-bugs.txt) : trois agents
+    en parallele (les controles, les bugs, le dessin), verifies et
+    integres ici. LA CAUSE : glisser la planete tournait d'un angle fixe
+    par pixel, 20 fois trop vite au zoom du depart. Maintenant le sol reste
+    sous la souris a tous les zooms (le clic gauche aussi glisse ; l'ordre
+    part au relachement), la molette zoome vers la souris en crans egaux
+    (22, puis 13 le 2026-12-03), les fleches et + / - deplacent et zooment, la camera glisse au
+    lieu de sauter (Tab, une nouvelle, les boutons "Voir") jusqu'au jeton,
+    un cercle de braise montre la bande de loin. LES BUGS : le motif de
+    succession nait (0 -> 16 en 10 ans), le monde plein a une file et une
+    releve des peuples (1 277 refus de secession -> 0), la carte de la
+    steppe ne ment plus, l'alerte de vivres d'une troupe ne revient plus
+    chaque semaine. LE DESSIN : la carte ne se redessine plus pour rien
+    (une saison au bout du monde, le brouillard seul) ; a la vitesse 5, sa
+    partie de l'an 48 fait une annee en 20 s au lieu de 40, l'image au
+    pixel pres la meme. La vraie vitesse 5 attend une simulation 3 fois
+    plus rapide.
+  - "Complete la page itch.io (...) les notes de mise a jour, pas a chaque
+    version mais a chaque gros pas, et un lien vers le Discord", "en
+    anglais et en francais", "Oui, ajoute-les". FAIT (docs/itch/page-
+    itch.md) : la page en deux langues, les grandes etapes, une couverture
+    et cinq captures.
+  - "Le serveur Discord Kora : une image, les salons et les permissions
+    pour accueillir du monde (un ami et moi en admin)." FAIT (spec,
+    section 5) : l'image, les roles Admin et Moderateur, les salons par
+    categorie, les forums des bugs et des idees, un lien d'invitation
+    permanent (https://discord.gg/94E9w2aest). Le message d'accueil attend
+    son accord.
+2026-12-03
+  - "Quand je fais glisser avec ma souris, le jeu (le visuel) freeze toutes
+    les secondes et l'affichage de la map alterne entre pixelise et
+    l'affichage net" (2026-12-02, au soir) ; "tu comprends ce qu'est un jeu
+    fluide ? bouger la souris ou zoomer, dezoomer, c'est si lent et peu
+    fluide" ; "par contre le flou du visuel, pas ouf non plus" ; "Oui,
+    carte graphique". FAIT (0.34.0 ; spec 2026-12-03-fluide-et-net.txt).
+    POURQUOI JE NE L'AVAIS PAS VU : je jugeais "fluide" par un seuil choisi
+    par moi (une image sous 33 ms) sur des images fixes ; et "la map se
+    pixelise et se depixelise" etait DEJA sa remarque du 2026-11-13 (la
+    meme famille : je l'avais corrigee pour la carte a l'arret, pas pendant
+    le geste). FLUIDE = 60 images par seconde regulieres, mesurees dans
+    une vraie fenetre. Le dessin de la planete passe a la carte graphique
+    (moderngl) : nette a chaque image, brouillard compris ; la cadence par
+    time.sleep ; la simulation apres le dessin ; seules les rangees qui
+    changent renvoyees a la carte graphique ; la molette en 13 crans. Sur
+    sa partie, a 1536 x 864 : 60 images/s au repos, en glissant et a la
+    molette, aux vitesses 0, 3 et 5 (le processeur seul : 26 images/s en
+    glissant). Reste : Windows etire l'image x1,25 (le jeu ne se dit pas
+    "conscient de la mise a l'echelle"), ce qui adoucit tout : une
+    question pour lui.
+  - LA METHODE appliquee : un testeur qui ne connait pas le code a joue
+    l'exe 12 minutes sur une copie de sa partie (15 remarques). Corrige :
+    le journal ne defilait pas a la molette (le test verifiait un nombre
+    que le dessin ne lisait pas : regle nouvelle, ajouter-un-systeme 4.10)
+    ; la molette de l'arbre des savoirs (18 crans de bout en bout : 10) ;
+    "si le clan d'Urraur hiverne ou elle est" ; Echap sur la liste des
+    cartes ouvrait le menu. Pas des defauts (verifie dans ses images et a la
+    souris) : "Suzerains dezoome la camera" et "le temps s'arrete pendant un
+    glisser" venaient de son outil (une image prise a 70 %, des gestes
+    lents). Trouve, PAS corrige, propose a part : le zoom vers une region a
+    plus de 72 degres de latitude (la camera ne peut pas la garder sous la
+    souris) ; la ligne droite des saisons (la saison avance par rangees
+    entieres) ; le panneau de la bande qui cache la bande ; les decisions
+    "decidees d'office" en 2 secondes a la vitesse 3 ; deux saisons
+    affichees a la fois ; les couleurs des ressources ; les icones de
+    bandes qui se chevauchent ; le voile de l'ecran titre en petite
+    fenetre ; la fiche du terrain qui reste en bas a gauche.
+  - Un second testeur, sur l'exe corrige (7 minutes, interrompu : quelqu'un
+    se servait de l'ordinateur) : le glisser, la molette sous la souris et
+    l'image nette tiennent. Ce qu'il a vu d'autre est le jeu, pas la
+    fluidite, et part en chantier a part : la famine tombe sans que le jeu
+    s'arrete et le panneau de la bande rassure en automne ("10 semaines"
+    pour un hiver de 12) ; rien ne montre ou mener une bande affamee ; des
+    phrases trompeuses ("Possible" avec 0 vivre, "(0 lieu)" refuse, "~3"
+    qui se lit "-3") ; la carte en aplats au plus pres (c'etait deja le
+    dessin du processeur). Spec 2026-12-03, section 6 d.
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
@@ -1101,14 +1181,33 @@ lente, bandes dessinees petites a taille fixe.
       code. Au debut de chaque session, le crochet SessionStart
       (.claude/settings.json) affiche `notes.py status --court` : s'il
       signale un probleme, le corriger AVANT le reste.
-
+  R12 LA METHODE : "FINI" VEUT DIRE JOUE, COMME LUI, EN CHERCHANT CE QUI
+      CLOCHE (2026-12-02, sa colere : "j'ai du jouer ET te le dire pour
+      que tu le detectes", puis : "c'est un probleme de methode, quand je
+      te fais plusieurs fois des remarques similaires pour des sujets
+      totalement differents"). Ses remarques sur les combats (la camera,
+      la pause), les clans bloques et le commerce invisible, le brouillard
+      lu a l'envers, les controles ou il a perdu sa bande, la carte qui se
+      figeait au glisser ont une meme cause : on verifiait ce qu'on avait
+      construit (tests, mesures choisies par celui qui construit, rapports
+      d'agents), jamais ce qu'il vit en jouant ; et chaque remarque donnait
+      une correction locale et une regle de plus. Donc : les tests et les
+      rapports sont des indices, la preuve est d'avoir JOUE sa partie dans
+      l'exe, a la souris, et regarde l'ecran ; celui qui verifie n'est pas
+      celui qui a construit (un agent qui ne connait pas le code joue et
+      cherche ce dont un joueur se plaindrait, puis moi) ; "fait" se dit
+      avec, pour chaque point, comment il a ete verifie (joue, mesure, pas
+      verifie) ; une remarque de lui fait d'abord chercher pourquoi la
+      methode ne l'a pas vue, et la meme famille de defaut ailleurs ; peu
+      de choses a la fois. Aides : tools/essai_joueur.py et
+      tools/partie_pilotee.py (CLAUDE.md, regles dures).
 
 5. OU EN EST LE JEU, ET CE QUI ATTEND
 -------------------------------------
 (Tenu a jour a la fin de chaque chantier. Les REGLES DU CODE nees des
 chantiers sont dans docs/code/ajouter-un-systeme.txt, section 4.)
 
-Version du jeu : 0.33.0
+Version du jeu : 0.34.0
 
 Fait le 2026-10-16 (0.21.0) : notes justes et tenues (tools/notes.py),
 decoupage (troupes, batiments, guerre, partie*), moteur du temps (semaine en
@@ -1148,6 +1247,16 @@ alertes et le chemin du premier village, les contrastes, la lieue.
 Fait le 2026-11-27 (0.33.0) : la revue de code (six relecteurs) et ses
 corrections (quatre agents) : la marche, les clics, la faim, la guerre, le
 contenu, la sauvegarde.
+Fait le 2026-12-02 (0.34.0) : des controles fluides (le sol sous la
+souris, la molette vers la souris, les fleches, la camera qui glisse), les
+bugs trouves par le brainstorming (la succession disputee, le monde plein :
+la file et la releve des peuples), le dessin deux fois plus rapide ; la
+page itch.io en deux langues et le Discord du jeu.
+Fait le 2026-12-03 (0.34.0) : un jeu FLUIDE et NET : 60 images par seconde
+regulieres (au repos, en glissant, a la molette, aux vitesses 3 et 5, sur
+sa partie, dans une vraie fenetre) ; la planete par la carte graphique
+(globe_gpu.py), nette a chaque image, le brouillard net ; la cadence, la
+simulation apres le dessin ; la molette en 13 crans.
 
 LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
 
@@ -1172,8 +1281,10 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
                 multiplicateurs dans le village.
   En attente de SON choix :
   - BRAINSTORM  2026-11-29-brainstorm-fonctionnalites.txt : dix chantiers
-                dans l'ordre (section 3) et 57 idees (section 4) ; d'abord
-                les bugs trouves en passant (section 2).
+                dans l'ordre (section 3) et 57 idees (section 4). Les bugs
+                trouves en passant (section 2) : FAITS en 0.34.0
+                (2026-12-02-controles-fluides-et-bugs.txt), avec la vitesse
+                du dessin (le chantier 4, en partie : reste la simulation).
 
   FAIT : BUGS (0.33.0 ; 2026-11-27-corrections-revue.txt) : la revue du
                 2026-11-27 corrigee. Reste (section 8) : une paix pendant

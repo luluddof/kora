@@ -14,6 +14,7 @@ import math
 import pygame
 import pygame.gfxdraw
 
+from src.kora import francais
 from src.kora import (
     points,
     render_batiments,
@@ -34,7 +35,7 @@ from src.kora import (
     villages,
 )
 from src.kora.peoples import color_of
-from src.kora.layout import HUD_HEIGHT
+from src.kora.layout import HUD_HEIGHT, backdrop_rect
 from src.kora.render_tech import (
     BAD,
     GOLD,
@@ -630,6 +631,7 @@ def draw_village(r, state, ui) -> None:
     title_font, head_font = _fonts(r)
     screen = r.screen
     mx, my = pygame.mouse.get_pos()
+    theme.backdrop(r.screen, backdrop_rect(*r.screen.get_size()))
     _frame(r, lay["box"])
     bx, by, bw, bh = lay["box"]
     tribe = state.tribes[band.tribe_id]
@@ -654,7 +656,7 @@ def draw_village(r, state, ui) -> None:
     store_sub = (
         "Disette : clic, acheter du grain" if dearth
         else "Disette en vue : clic, acheter d'avance" if ahead
-        else f"{weeks:.0f} semaines de vivres"
+        else f"{francais.nombre(round(weeks), 'semaine')} de vivres"
     )
     tiles = (
         ("HABITANTS", f"{band.population}", f"logés {batiments.housing(site)} · terrain {batiments.used_space(site)}/{batiments.space(state, site)}", BAD if batiments.crowding(state, site, band) else INK),
@@ -1079,7 +1081,7 @@ def _today(r, state, site, band, rect) -> None:
     rows = [(line, WARN) for line in siege.lines(state, site) + ravage.lines(state, site)]
     rows += [
         (f"Stabilité : {stab:.0f} ({villages.stability_word(stab)}), croissance x{villages.stability_growth(state, band):.2f}".replace(".", ","), GOOD if stab >= 50 else WARN),
-        (f"Grenier : {know.stock_weeks + villages.store_weeks(state, band):.0f} semaines de réserve", SOFT),
+        (f"Grenier : {francais.nombre(round(know.stock_weeks + villages.store_weeks(state, band)), 'semaine')} de réserve", SOFT),
         (f"Grain gâte : {100 * villages.GRAIN_ROT * villages.rot_mult(state, site):.2f} % par semaine".replace(".", ","), SOFT),
         (f"Croissance : ~{growth:.0f} % par an sans famine", SOFT),
         (f"Récolte : x{villages.yield_mult(state, site):.2f}".replace(".", ",") + f"  ·  vivres x{villages.food_mult(state, band):.2f}".replace(".", ","), SOFT),
@@ -1173,7 +1175,7 @@ def _draw_warriors(r, state, site, band, armies, lay, ui, mx, my) -> None:
         pygame.draw.rect(screen, GOLD_DEEP, row["row"], 1, border_radius=6)
         lead = army.leader.name if army.leader else "?"
         d = points.lieux(state.world, site, army)
-        where = "au village" if d <= troupes.ARMY_HOME else f"à {d} lieues"
+        where = "au village" if d <= troupes.ARMY_HOME else francais.a_lieues(d)
         if army.homebound:
             where = f"rentre ({d} c.)"
         head = f"{army.population} guerriers · {lead} · {where}"

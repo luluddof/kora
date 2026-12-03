@@ -26,7 +26,7 @@ EVENTS: dict[str, Event] = {
         Event(
             "loups",
             "Les loups rodent",
-            "Chaque nuit, les loups tournent plus près du camp de {band}. Ce matin, on a trouve "
+            "Chaque nuit, les loups tournent plus près du camp de {band}. Ce matin, on a trouvé "
             "leurs traces à quelques pas des enfants.",
             conds=(("not_village",), ("season", "automne", "hiver"), ("terrain", *HUNT_LAND), ("stock_lt", 8)),
             weight=0.04,
@@ -56,7 +56,7 @@ EVENTS: dict[str, Event] = {
                     "Entretenir de grands feux toute la nuit",
                     effects=(("stock", -1),),
                     follow=(Follow("loups_reviennent", 0.3, (4, 10)),),
-                    text="Les feux tiennent les loups a distance, mais la veille et le bois coûtent cher.",
+                    text="Les feux tiennent les loups à distance, mais la veille et le bois coûtent cher.",
                     ai=1.4,
                 ),
                 Option(
@@ -127,7 +127,7 @@ EVENTS: dict[str, Event] = {
                             0.45,
                             (("prestige", 5), ("trait", "tueur_loups"), ("renown", 15)),
                             (Follow("loups_peau", 0.7, (1, 4)),),
-                            "{leader} a tue la grande louve.",
+                            "{leader} a tué la grande louve.",
                             mods=((("knows", "arc"), 0.15), (("leader_trait", "chasseur"), 0.1), (("leader_trait", "guerrier"), 0.1)),
                         ),
                         Outcome(
@@ -215,7 +215,7 @@ EVENTS: dict[str, Event] = {
                             0.3,
                             (("pop", -2, -1), ("stock", 2)),
                             (),
-                            "Un taureau furieux a charge : il y a des blessés et des morts.",
+                            "Un taureau furieux a chargé : il y a des blessés et des morts.",
                         ),
                     ),
                     ai=1.5,
@@ -232,18 +232,18 @@ EVENTS: dict[str, Event] = {
         Event(
             "troupeau_familier",
             "Des bêtes qui ne fuient plus",
-            "À force de les suivre, les bêtes ne fuient plus {band}. Certains jeunes arrivent a les approcher.",
+            "À force de les suivre, les bêtes ne fuient plus {band}. Certains jeunes arrivent à les approcher.",
             trigger="follow",
             conds=(("not_knows", "troupeau"),),
             mood="chance",
             options=(
                 Option(
-                    "Apprendre a les garder",
+                    "Apprendre à les garder",
                     effects=(("tech_progress_id", "troupeau", 0.4),),
                     text="Garder les bêtes plutôt que les chasser : la Garde des troupeaux avance.",
                     ai=1.5,
                 ),
-                Option("Continuer a les chasser", effects=(("stock", 2),), text="La chasse est bonne."),
+                Option("Continuer à les chasser", effects=(("stock", 2),), text="La chasse est bonne."),
             ),
         ),
         Event(
@@ -344,7 +344,7 @@ EVENTS: dict[str, Event] = {
                             "{chief} a su trouver les mots : le clan de {leader} reste.",
                             mods=((("chief_trait", "rassembleur"), 0.2), (("near_chief", 6), 0.15), (("chief_trait", "genereux"), 0.1)),
                         ),
-                        Outcome(0.55, (("secede", True),), (), "Les palabres ont tourne court : le clan part, fâché."),
+                        Outcome(0.55, (("secede", True),), (), "Les palabres ont tourné court : le clan part, fâché."),
                     ),
                     ai=1.0,
                 ),
@@ -355,7 +355,7 @@ EVENTS: dict[str, Event] = {
                             0.5,
                             (("loyalty_set", 45), ("pop_pct", -0.1), ("prestige", 2)),
                             (),
-                            "Il y a eu des coups et des morts, mais le clan de {leader} est reste.",
+                            "Il y a eu des coups et des morts, mais le clan de {leader} est resté.",
                             mods=((("chief_stronger",), 0.2), (("chief_trait", "guerrier"), 0.1)),
                         ),
                         Outcome(0.5, (("secede", True), ("prestige", -5)), (), "Le clan s'est battu et s'est enfui : ils ne vous pardonneront pas."),
@@ -409,7 +409,7 @@ EVENTS: dict[str, Event] = {
                 Option(
                     "Accepter et apprendre",
                     effects=(("stock", 2), ("relation", 5), ("tech_progress", 0.25)),
-                    text="Les {other} vous ont montre leur savoir-faire.",
+                    text="Les {other} vous ont montré leur savoir-faire.",
                     ai=1.3,
                 ),
                 Option(
@@ -650,15 +650,20 @@ EVENTS: dict[str, Event] = {
         ),
         Event(
             "voie_steppe",
-            "Le premier grand départ",
-            "Les chariots sont chargés, les troupeaux rassemblés : pour la première fois, tout le peuple part avec ses "
-            "maisons. Derrière, l'herbe repoussera ; devant, la steppe n'a pas de fin.",
+            # Le texte disait que tout le peuple partait avec ses maisons : rien
+            # ne bougeait (2026-12-02). Il dit ce que fait la voie : les
+            # troupeaux vont loin, le village reste, la steppe nourrit et se
+            # marche mieux (le camp qui suit les saisons, c'est B6, a venir).
+            "Les premiers chariots",
+            "Des roues sous les chariots, des chevaux dressés : pour la première fois, les bergers mènent les troupeaux "
+            "à plusieurs jours de marche, bien au-delà de la vue des maisons, et les ramènent gras. Le village, lui, reste "
+            "où il est ; mais la steppe n'est plus un pays qu'on traverse : on y marche plus vite et on y vit mieux.",
             scope="tribe",
             trigger="voie_prise",
             conds=(("knows", "steppe"),),
             mood="chance",
             options=(
-                Option("Une course de chevaux pour le départ", effects=(("prestige", 5), ("loyalty_all", 3)),
+                Option("Une course de chevaux pour les bergers", effects=(("prestige", 5), ("loyalty_all", 3)),
                        text="Les jeunes cavaliers volent sur l'herbe : on en parlera dans tous les camps.", ai=1.2),
                 Option("Remplir les chariots", effects=(("stock_all", 1),),
                        text="Lait caillé, viande séchée, grain : les chariots plient sous les vivres."),
@@ -749,7 +754,7 @@ EVENTS: dict[str, Event] = {
         Event(
             "fievre_gagne",
             "La fièvre gagne",
-            "La fièvre a gagne {band}.",
+            "La fièvre a gagné {band}.",
             trigger="follow",
             mood="danger",
             options=(
@@ -758,7 +763,7 @@ EVENTS: dict[str, Event] = {
                     "Prier les esprits",
                     outcomes=(
                         Outcome(0.5, (("pop_pct", -0.02),), (), "Les esprits ont écoute."),
-                        Outcome(0.5, (("pop_pct", -0.08),), (), "La fièvre a emporte beaucoup de monde."),
+                        Outcome(0.5, (("pop_pct", -0.08),), (), "La fièvre a emporté beaucoup de monde."),
                     ),
                 ),
             ),
@@ -846,7 +851,7 @@ EVENTS: dict[str, Event] = {
         Event(
             "blesse",
             "L'étranger blessé",
-            "Un homme d'un peuple inconnu a été trouvé près de {band}, blessé, a moitié mort de froid.",
+            "Un homme d'un peuple inconnu a été trouvé près de {band}, blessé, à moitié mort de froid.",
             weight=0.01,
             cooldown=156,
             mood="peuple",
@@ -899,7 +904,7 @@ EVENTS: dict[str, Event] = {
             trigger="follow",
             mood="esprit",
             options=(
-                Option("Chercher un coupable", effects=(("loyalty_all", -5), ("prestige", 1)), text="On a chasse un coupable. Le calme revient, mal."),
+                Option("Chercher un coupable", effects=(("loyalty_all", -5), ("prestige", 1)), text="On a chassé un coupable. Le calme revient, mal."),
                 Option("Faire de nouvelles offrandes", effects=(("stock_all", -1), ("loyalty_all", 3)), text="Les offrandes apaisent les esprits.", ai=1.3),
             ),
         ),
@@ -965,7 +970,7 @@ EVENTS: dict[str, Event] = {
             cooldown=104,
             mood="peuple",
             options=(
-                Option("Les laisser partir", effects=(("split",),), text="Un nouveau clan est ne.", ai=1.2),
+                Option("Les laisser partir", effects=(("split",),), text="Un nouveau clan est né.", ai=1.2),
                 Option("Les retenir", effects=(("loyalty", -5),), text="Les jeunes restent, a contrecœur."),
                 Option(
                     "Les envoyer explorer au loin",
@@ -1009,7 +1014,7 @@ EVENTS: dict[str, Event] = {
                 Option(
                     "Le chef tranche",
                     effects=(("chief_renown", 3), ("loyalty", -5)),
-                    text="{chief} a tranche. Le clan de {leader} obéit, sans joie.",
+                    text="{chief} a tranché. Le clan de {leader} obéit, sans joie.",
                 ),
                 Option(
                     "Partager les terres de chasse",
@@ -1086,7 +1091,7 @@ EVENTS: dict[str, Event] = {
         Event(
             "orage",
             "L'orage",
-            "Un orage terrible a frappe {band} : la foudre a mis le feu aux herbes sèches, le vent pousse les flammes vers le camp.",
+            "Un orage terrible a frappé {band} : la foudre a mis le feu aux herbes sèches, le vent pousse les flammes vers le camp.",
             conds=(("not_village",), ("season", "ete"), ("terrain", "plaine", "steppe", "foret", "savane")),
             weight=0.03,
             cooldown=104,
@@ -1096,7 +1101,7 @@ EVENTS: dict[str, Event] = {
                 Option(
                     "Sauver les réserves",
                     outcomes=(
-                        Outcome(0.6, (("stock", -1),), (), "On a sauve l'essentiel."),
+                        Outcome(0.6, (("stock", -1),), (), "On a sauvé l'essentiel."),
                         Outcome(0.4, (("stock", -3), ("pop", -2, -1)), (), "Le feu a tout pris, et des gens avec."),
                     ),
                 ),
@@ -1136,13 +1141,13 @@ EVENTS: dict[str, Event] = {
             mood="danger",
             deadline=6,
             options=(
-                Option("Sauver le grenier", effects=(("seed_pct", -0.5), ("burn",)), text="Le grain est sauve, mais la moitié des semences est perdue.", ai=1.0),
+                Option("Sauver le grenier", effects=(("seed_pct", -0.5), ("burn",)), text="Le grain est sauvé, mais la moitié des semences est perdue.", ai=1.0),
                 Option("Sauver les semences", effects=(("stock_pct", -0.3), ("burn",)), text="Les semences sont à l'abri ; le grenier a souffert.", ai=1.2),
                 Option(
                     "Monter sur les hauteurs et attendre",
                     outcomes=(
                         Outcome(0.5, (("stock_pct", -0.1),), (), "L'eau est redescendue vite : peu de dégâts."),
-                        Outcome(0.5, (("stock_pct", -0.3), ("seed_pct", -0.5), ("burn",)), (), "La crue a tout emporte."),
+                        Outcome(0.5, (("stock_pct", -0.3), ("seed_pct", -0.5), ("burn",)), (), "La crue a tout emporté."),
                     ),
                     ai=0.6,
                 ),
@@ -1174,7 +1179,7 @@ EVENTS: dict[str, Event] = {
                     "Rites de guérison",
                     outcomes=(
                         Outcome(0.5, (("pop_pct", -0.03), ("prestige", 1)), (), "Les rites ont apaisé la fièvre.", mods=((("knows", "ancetres"), 0.15), (("knows", "rites"), 0.1))),
-                        Outcome(0.5, (("pop_pct", -0.10),), (), "La fièvre a emporte beaucoup de monde."),
+                        Outcome(0.5, (("pop_pct", -0.10),), (), "La fièvre a emporté beaucoup de monde."),
                     ),
                 ),
                 Option(
@@ -1206,7 +1211,7 @@ EVENTS: dict[str, Event] = {
             mood="chance",
             options=(
                 Option("Grande fête des moissons", effects=(("stock", -1), ("loyalty_all", 6), ("prestige", 2)), text="La fête des moissons unit toute la tribu.", ai=1.2),
-                Option("Tout garder au grenier", text="Le grain est serre dans les greniers."),
+                Option("Tout garder au grenier", text="Le grain est serré dans les greniers."),
             ),
         ),
         Event(
@@ -1263,7 +1268,7 @@ EVENTS: dict[str, Event] = {
         Event(
             "belle_veine",
             "Une belle veine",
-            "Les gens de métier de {band} ont trouve une veine d'une qualité rare. On en parle jusque chez les voisins.",
+            "Les gens de métier de {band} ont trouvé une veine d'une qualité rare. On en parle jusque chez les voisins.",
             conds=(("village",), ("crafts",)),
             weight=0.03,
             cooldown=104,
@@ -1422,7 +1427,7 @@ EVENTS: dict[str, Event] = {
                 Option(
                     "Le défier",
                     outcomes=(
-                        Outcome(0.5, (("loyalty", 10), ("chief_renown", 10)), (), "{chief} l'a emporte : {leader} se soumet.", mods=((("chief_stronger",), 0.2),)),
+                        Outcome(0.5, (("loyalty", 10), ("chief_renown", 10)), (), "{chief} l'a emporté : {leader} se soumet.", mods=((("chief_stronger",), 0.2),)),
                         Outcome(0.5, (("loyalty", -30),), (Follow("clan_part", 0.6, (2, 8)),), "{leader} a tenu tête : son clan veut partir."),
                     ),
                 ),

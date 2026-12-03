@@ -27,7 +27,8 @@ N'importe pas pygame.
 """
 
 from __future__ import annotations
-from src.kora import units
+from src.kora import francais
+from src.kora import systems, units
 
 CLASSES = ("enfants", "hommes", "femmes", "anciens")
 NAMES = {"enfants": "Enfants", "hommes": "Hommes", "femmes": "Femmes", "anciens": "Anciens", "blesses": "Blessés"}
@@ -181,6 +182,42 @@ def kill(band, n: int, weights: dict | None = None) -> int:
     return n
 
 
+# Les morts de faim d'une bande, gardes un an (Band.famine_dead) : la fiche
+# de la bande les dit (chiefs.band_lines_extra), le journal aussi.
+FAMINE_MEMORY = 52
+
+
+def record_famine(band, tick: int, n: int) -> None:
+    """n morts de faim cette semaine (sim.collect_food_steps)."""
+    if n <= 0:
+        return
+    rows = [r for r in band.famine_dead if tick - r[0] < FAMINE_MEMORY]
+    if rows and rows[-1][0] == tick:
+        rows[-1][1] += n
+    else:
+        rows.append([tick, n])
+    band.famine_dead = rows
+
+
+def famine_dead(band, tick: int) -> tuple[int, int]:
+    """(morts de faim depuis un an, semaines depuis la derniere famine)."""
+    rows = [r for r in band.famine_dead if tick - r[0] < FAMINE_MEMORY]
+    if not rows:
+        return 0, 0
+    return sum(r[1] for r in rows), tick - rows[-1][0]
+
+
+def famine_line(band, tick: int) -> str:
+    """ "Faim : 24 morts depuis un an (les derniers il y a 3 semaines)" ; ""
+    s'il n'y en a pas eu."""
+    dead, ago = famine_dead(band, tick)
+    if dead <= 0:
+        return ""
+    when = "cette semaine" if ago == 0 else ("la semaine dernière" if ago == 1 else f"il y a {ago} semaines")
+    last = "le dernier" if dead == 1 else "les derniers"
+    return f"Faim : {francais.nombre(dead, 'mort')} depuis un an ({last} {when})"
+
+
 def kill_fighters(band, n: int) -> int:
     """Morts au combat : des hommes valides (une troupe : ses guerriers)."""
     if band.kind == "armee":
@@ -249,7 +286,13 @@ def split_wounded(band, new, moved: int, before: int) -> None:
 def monthly(state) -> None:
     """Les enfants grandissent, les adultes vieillissent (retour lent a la
     structure ordinaire) ; les blesses guerissent ou meurent."""
+    systems.drive(monthly_steps(state))
+
+
+def monthly_steps(state):
+    """monthly en morceaux (sim._week_steps) : une bande a la fois."""
     for band in sorted(state.bands.values(), key=lambda b: b.id):
+        yield
         if band.population <= 0:
             continue
         hurt = min(getattr(band, "wounded", 0), band.population)
@@ -273,9 +316,9 @@ def lines(band) -> list[str]:
     out = [" · ".join(parts)]
     extra = []
     if c["blesses"]:
-        extra.append(f"{c['blesses']} blessés")
+        extra.append(f"{francais.nombre(c['blesses'], 'blessé')}")
     if band.kind != "armee" and band.village:
-        extra.append(f"{levable(band)} hommes levables")
+        extra.append(f"{francais.nombre(levable(band), 'homme')} levables")
     if extra:
         out.append(" · ".join(extra))
     return out

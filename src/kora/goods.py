@@ -1003,6 +1003,13 @@ def _run_pair(state, routes: list) -> None:
 def monthly(state) -> None:
     """Un mois de commerce : routes sans accord fermees, l'IA gere ses
     routes, chaque route porte ses biens, on tient les comptes."""
+    systems.drive(monthly_steps(state))
+
+
+def monthly_steps(state):
+    """monthly en morceaux (sim._week_steps) : les routes d'un peuple de
+    l'IA, puis chaque paire de peuples qui commercent (25 ms d'une traite
+    sur une partie de l'an 48)."""
     d = getattr(state, "diplo", None)
     if d is None:
         return
@@ -1015,7 +1022,9 @@ def monthly(state) -> None:
     for tid in sorted(alive):
         tribe = state.tribes.get(tid)
         if tribe is not None and not tribe.is_player and (state.tick_count // 4 + tid) % 2 == 0:
+            yield
             ai_routes(state, tid)
+    yield
     for tribe in state.tribes.values():
         trade = getattr(tribe, "trade", None)
         if trade is not None:
@@ -1035,6 +1044,7 @@ def monthly(state) -> None:
     for r in sorted(d.routes, key=lambda r: (r.exporter, r.importer, r.good)):
         by_pair.setdefault(diplo.pair(r.exporter, r.importer), []).append(r)
     for key in sorted(by_pair):
+        yield
         _run_pair(state, by_pair[key])
         for r in by_pair[key]:
             # Les pillards postes sur la route (systems.ROUTE_RAIDS).

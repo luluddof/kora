@@ -1,6 +1,16 @@
 """LA PARTIE A L'ECRAN, COTE CARTE : la souris sur la planete, le clavier,
 les ordres aux bandes (MapInput, une des bases de partie.Play).
 
+LA CAMERA (2026-12-02, sa demande : "rendre les controles bien plus
+fluides") : glisser la planete (n'importe quel bouton ; le gauche au-dela
+de CLICK_SLOP pixels) garde le point saisi SOUS la souris (start_drag,
+drag_to : globe.camera_holding), avec un leger elan au relachement
+(end_drag, SPIN_*) qu'un clic arrete ; la molette zoome VERS la souris, en
+douceur, chaque cran du meme effet (wheel_zoom : globe.zoom_step) ; les
+fleches deplacent la vue (PAN_KEYS), + et - zooment (ZOOM_KEYS) ; un lieu
+demande (Tab, une nouvelle) : la camera y glisse (look_at). Tout s'anime
+dans camera_step, une fois par image ; la camera ne bouge jamais seule.
+
 Un clic gauche choisit une de vos bandes, ou la fait marcher (order_move),
 ou ouvre la diplomatie d'un etranger (et de son suzerain : _country_at) ;
 un clic droit sur un etranger l'ATTAQUE avec la bande choisie (order_raid ;
@@ -14,6 +24,8 @@ in_rect. Tout ordre au jeu passe par Play.issue (commands.py).
 """
 
 from __future__ import annotations
+
+import math
 
 import pygame
 
@@ -38,7 +50,26 @@ from src.kora import (
     tutoriel,
     points,
 )
-from src.kora.globe import colrow_of_lonlat, hex_to_globe_screen, hit_globe, look_at_hex, pixel_to_hex_globe, point_to_globe_screen, view_params
+from src.kora.globe import (
+    camera_holding,
+    clamp_pitch,
+    colrow_of_lonlat,
+    dist_from_zoom,
+    ground_scale,
+    hex_to_globe_screen,
+    hit_globe,
+    lonlat_under,
+    look_at_hex,
+    look_at_offset,
+    pixel_to_hex_globe,
+    point_to_globe_screen,
+    ray_point,
+    rotate_xyz,
+    view_params,
+    xyz_from_lonlat,
+    zoom_from_dist,
+    zoom_step,
+)
 from src.kora.layout import (
     band_card_hit,
     band_screen_positions,
@@ -47,6 +78,8 @@ from src.kora.layout import (
     HUD_HEIGHT,
     hud_hit,
     map_mode_hit,
+    max_zoom_for,
+    min_zoom_for,
     pan,
     side_hit,
     toast_hit,
@@ -82,9 +115,59 @@ ACTION_KEYS = {
     pygame.K_l: "army",
 }
 
+# LA CAMERA (2026-12-02 ; sa demande : "rendre les controles bien plus
+# fluides", il perdait sa bande des le debut). Le monde reste COLLE a la
+# souris quand on le glisse (globe.camera_holding), avec un leger ELAN au
+# relachement qu'un clic arrete ; la molette zoome VERS la souris, en douceur
+# (le zoom rejoint son but en quelques images) ; les fleches deplacent la vue
+# (ZQSD / WASD sont deja des ordres : S scinder, Z la carte, D les
+# decisions...) ; + et - zooment. Un clic gauche sur la carte qui bouge de
+# plus de CLICK_SLOP pixels devient un glisser : l'ordre se donne au
+# relachement, s'il n'a pas glisse. La camera ne bouge jamais d'elle-meme :
+# seulement quand le joueur glisse, zoome, appuie sur une fleche ou demande
+# un lieu (Tab, une nouvelle, "Voir") ; elle y GLISSE (LOOK_EASE), sans saut.
+CLICK_SLOP = 6
+# Au plus, la vue tourne de tant de fois ce qu'a bouge la souris (drag_to).
+DRAG_SWING = 3.0
+# Les durees d'amorti, en secondes (exponentielles : l'essentiel est fait en
+# deux ou trois fois ce temps).
+ZOOM_EASE = 0.06
+LOOK_EASE = 0.09
+SPIN_EASE = 0.16
+# L'elan se lit sur les derniers instants du glisser ; en pixels par seconde
+# a l'ecran : au plus SPIN_MAX (il porte alors la vue d'environ
+# SPIN_MAX * SPIN_EASE pixels), il s'arrete sous SPIN_MIN.
+SPIN_WINDOW = 0.08
+SPIN_MAX = 2000.0
+SPIN_MIN = 25.0
+# Les fleches : tant de pixels par seconde a l'ecran, a tous les zooms ; leur
+# butee lit les terres connues en tant de points de l'ecran (MapInput._land_in_view).
+KEY_SPEED = 650.0
+LAND_SAMPLES = (9, 5)
+PAN_KEYS = {
+    pygame.K_LEFT: (1, 0),
+    pygame.K_RIGHT: (-1, 0),
+    pygame.K_UP: (0, 1),
+    pygame.K_DOWN: (0, -1),
+}
+ZOOM_KEYS = {
+    pygame.K_PLUS: 1,
+    pygame.K_KP_PLUS: 1,
+    pygame.K_EQUALS: 1,
+    pygame.K_MINUS: -1,
+    pygame.K_KP_MINUS: -1,
+}
+
 
 def look_hex(state, h):
     return look_at_hex(h, state.world.width, state.world.height)
+
+
+def look_band(state, band):
+    """La camera sur le point de l'unite (la ou son jeton est dessine), pas
+    sur le centre de son lieu (le monde sans grille : points.py)."""
+    col, row = points.to_colrow(*points.point_of(state.world, band))
+    return look_at_offset(col, row, state.world.width, state.world.height)
 
 
 def band_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, sw, sh):
@@ -186,12 +269,282 @@ def in_rect(rect, mx, my) -> bool:
 
 
 class MapInput:
+    # --- la camera -------------------------------------------------------
+
+    def cam_init(self) -> None:
+        """L'etat des gestes de la camera (Play.__init__)."""
+        self.zoom_goal = self.zoom
+        # Le zoom tel que camera_step l'a laisse (un zoom change ailleurs
+        # devient le but).
+        self.zoom_left = self.zoom
+        # (x, y de la souris, longitude, latitude du point vise) : le zoom
+        # garde ce point sous la souris ; None : vers le centre de l'ecran.
+        self.zoom_anchor = None
+        # La camera qui rejoint un lieu demande (Tab, une nouvelle) : (yaw, pitch).
+        self.cam_goal = None
+        # Le point du monde saisi par le glisser (longitude, latitude).
+        self.grab = None
+        # Le clic gauche sur la carte, en attendant de savoir s'il glisse.
+        self.left_press = None
+        # L'elan (yaw, pitch par seconde) et les derniers instants du glisser.
+        self.spin = None
+        self.trail: list = []
+        # Les fleches tenues.
+        self.held: set = set()
+
+    def _view(self):
+        return view_params(self.zoom, self.sw, self.sh, HUD_HEIGHT)
+
+    def _cam_stop(self) -> None:
+        """Le joueur reprend la main : plus d'elan, plus de camera en route."""
+        self.spin = None
+        self.cam_goal = None
+
+    def camera_busy(self) -> bool:
+        """La camera bouge ou va bouger a l'image suivante : la planete tenue
+        (meme immobile un instant), l'elan, le zoom doux en route, la camera
+        qui rejoint un lieu, les fleches tenues. Le dessin reste alors en
+        image rapide (Renderer.camera_busy) : jamais de repeinture nette au
+        milieu d'un geste."""
+        if self.dragging or self.spin is not None or self.cam_goal is not None:
+            return True
+        if self.zoom_goal is not None and self.zoom_goal != self.zoom:
+            return True
+        return bool(self.held) and any(k in PAN_KEYS for k in self.held) and self._keys_pan()
+
+    def start_drag(self, button: int, at) -> None:
+        """Saisir la planete sous la souris (le bord du disque si a cote)."""
+        self._cam_stop()
+        self.zoom_anchor = None
+        cx, cy, focal, dist = self._view()
+        self.grab = lonlat_under((at[0] - cx) / focal, (cy - at[1]) / focal, self.globe_yaw, self.globe_pitch, dist)
+        self.dragging = True
+        self.drag_button = button
+        self.last_mouse = at
+        self.trail = [(self.now, self.globe_yaw, self.globe_pitch)]
+
+    def drag_to(self, at, free: bool = False) -> None:
+        """Le point saisi revient sous la souris (1 pour 1, a tous les zooms).
+        free : sans borne (le zoom qui change pendant qu'on tient la planete)."""
+        prev, self.last_mouse = self.last_mouse, at
+        if self.grab is None:
+            return
+        cx, cy, focal, dist = self._view()
+        point = ray_point((at[0] - cx) / focal, (cy - at[1]) / focal, dist)
+        yaw, pitch = camera_holding(*self.grab, point, self.globe_yaw, self.globe_pitch)
+        # Pres d'un pole (la camera garde le nord en haut) ou tout au bord du
+        # disque, le point saisi ne peut pas toujours suivre : la vue ne
+        # tourne jamais plus de DRAG_SWING fois ce qu'a bouge la souris (pas
+        # d'a-coup) ; le point saisi glisse un peu, on reprend celui du dessous.
+        dyaw, dpitch = yaw - self.globe_yaw, pitch - self.globe_pitch
+        swing = ground_scale(dist, focal) * math.hypot(dyaw * math.cos(self.globe_pitch), dpitch)
+        limit = DRAG_SWING * math.hypot(at[0] - prev[0], at[1] - prev[1]) + 2.0
+        if swing > limit and not free:
+            k = limit / swing
+            yaw, pitch = self.globe_yaw + dyaw * k, clamp_pitch(self.globe_pitch + dpitch * k)
+            self.grab = lonlat_under((at[0] - cx) / focal, (cy - at[1]) / focal, yaw, pitch, dist)
+        self.globe_yaw, self.globe_pitch = yaw, pitch
+        if self.trail and self.trail[-1][0] == self.now:
+            self.trail[-1] = (self.now, self.globe_yaw, self.globe_pitch)
+        else:
+            self.trail = (self.trail + [(self.now, self.globe_yaw, self.globe_pitch)])[-12:]
+
+    def end_drag(self, fling: bool = True) -> None:
+        """Lacher la planete : elle garde un peu de son elan (pas si la souris
+        etait immobile au relachement)."""
+        if self.dragging and fling and self.trail:
+            then = self.now - SPIN_WINDOW
+            # La camera il y a SPIN_WINDOW secondes (elle ne change qu'aux
+            # mouvements notes), et maintenant.
+            old = next((t for t in reversed(self.trail) if t[0] <= then), self.trail[0])
+            new = self.trail[-1]
+            span = max(1.0 / 120.0, self.now - max(old[0], then))
+            vy, vp = (new[1] - old[1]) / span, (new[2] - old[2]) / span
+            cx, cy, focal, dist = self._view()
+            speed = ground_scale(dist, focal) * math.hypot(vy * math.cos(self.globe_pitch), vp)
+            if speed > SPIN_MAX:
+                vy, vp = vy * SPIN_MAX / speed, vp * SPIN_MAX / speed
+            self.spin = (vy, vp) if speed > SPIN_MIN * 4 else None
+        self.dragging = False
+        self.drag_button = 0
+        self.grab = None
+        self.trail = []
+
+    def press_moved(self, at) -> None:
+        """La souris bouge, le bouton gauche tenu sur la carte : au-dela de
+        CLICK_SLOP pixels, le clic devient un glisser (depuis le point presse :
+        le monde rattrape la souris, sans saut)."""
+        press = self.left_press
+        if press is None or self.dragging:
+            return
+        if math.hypot(at[0] - press["at"][0], at[1] - press["at"][1]) > CLICK_SLOP:
+            press["dragged"] = True
+            self.start_drag(1, press["at"])
+            self.drag_to(at)
+
+    def release_left(self) -> None:
+        """Le bouton gauche relache : un clic sur la carte qui n'a pas glisse
+        donne son ordre maintenant, la ou il a ete presse."""
+        press, self.left_press = self.left_press, None
+        if press is not None and not press.get("dragged"):
+            self.click_map(*press["at"], press["shift"])
+
+    def wheel_zoom(self, notches: float, at=None) -> None:
+        """Zoomer de `notches` crans (positif : plus pres), vers le point sous
+        `at` (la souris) s'il est sur la planete, sinon vers le centre."""
+        world = self.state.world
+        goal = self.zoom_goal if self.zoom_goal is not None else self.zoom
+        self.zoom_goal = zoom_step(goal, notches, min_zoom_for(world, self.sw, self.sh), max_zoom_for(world))
+        self.spin = None
+        self.zoom_anchor = None
+        if at is not None:
+            cx, cy, focal, dist = self._view()
+            hit = hit_globe((at[0] - cx) / focal, (cy - at[1]) / focal, self.globe_yaw, self.globe_pitch, dist)
+            if hit is not None:
+                self.cam_goal = None
+                self.zoom_anchor = (at[0], at[1], hit[0], hit[1])
+
+    def look_at(self, yaw: float, pitch: float) -> None:
+        """La camera rejoint (yaw, pitch) en glissant (quelques images)."""
+        self.spin = None
+        self.zoom_anchor = None
+        self.cam_goal = (yaw, clamp_pitch(pitch))
+
+    def camera_step(self, dt: float) -> None:
+        """Une image de la camera : le zoom qui rejoint son but (le point vise
+        reste sous la souris), la camera en route vers un lieu, l'elan, les
+        fleches. Rien ne bouge si le joueur ne fait rien (le dessin net de la
+        planete revient des que la vue s'arrete)."""
+        if self.zoom != self.zoom_left:
+            # Un zoom pose d'ailleurs (une partie chargee, un essai) : c'est
+            # le nouveau but, la camera ne revient pas a l'ancien.
+            self.zoom_goal, self.zoom_anchor = self.zoom, None
+        self._camera_step(dt)
+        self.zoom_left = self.zoom
+
+    def _camera_step(self, dt: float) -> None:
+        if dt <= 0:
+            return
+        cx, cy, focal, dist = self._view()
+        goal = self.zoom_goal
+        if goal is not None and goal != self.zoom:
+            h, hg = dist_from_zoom(self.zoom) - 1.0, dist_from_zoom(goal) - 1.0
+            step = (math.log(hg) - math.log(h)) * (1.0 - math.exp(-dt / ZOOM_EASE))
+            if abs(math.log(hg) - math.log(h) - step) < 0.004:
+                self.zoom = goal
+            else:
+                self.zoom = zoom_from_dist(1.0 + h * math.exp(step))
+            cx, cy, focal, dist = self._view()
+            if self.dragging:
+                self.drag_to(self.last_mouse, free=True)
+            elif self.zoom_anchor is not None:
+                ax, ay, lon, lat = self.zoom_anchor
+                # Le point vise reste sous la souris tant que la planete est
+                # assez grande ; de tres loin il glisse vers son centre.
+                point = ray_point((ax - cx) / focal, (cy - ay) / focal, dist, 0.9)
+                yaw, pitch = camera_holding(lon, lat, point, self.globe_yaw, self.globe_pitch)
+                held = rotate_xyz(*xyz_from_lonlat(lon, lat), yaw, pitch)
+                if math.dist(held, point) * ground_scale(dist, focal) < 3.0:
+                    self.globe_yaw, self.globe_pitch = yaw, pitch
+                else:
+                    # Pres d'un pole, la camera (le nord en haut) ne peut pas
+                    # garder ce point : le zoom finit vers le centre, sans a-coup.
+                    # (2026-12-03 : le point vise s'en va alors, jusqu'a 1000
+                    # pixels au-dela de 72 degres de latitude ; le garder "au
+                    # plus pres" fait basculer la vue par-dessus le pole. Le
+                    # corriger demande une camera qui regarde les poles.)
+                    self.zoom_anchor = None
+            if self.zoom == goal:
+                self.zoom_anchor = None
+        scale = ground_scale(dist, focal)
+        if self.cam_goal is not None and not self.dragging:
+            gy, gp = self.cam_goal
+            dy = (gy - self.globe_yaw + math.pi) % (2.0 * math.pi) - math.pi
+            dp = gp - self.globe_pitch
+            if scale * math.hypot(dy * math.cos(gp), dp) < 0.5:
+                self.globe_yaw, self.globe_pitch = self.globe_yaw + dy, gp
+                self.cam_goal = None
+            else:
+                k = 1.0 - math.exp(-dt / LOOK_EASE)
+                self.globe_yaw += dy * k
+                self.globe_pitch = clamp_pitch(self.globe_pitch + dp * k)
+        if self.spin is not None and not self.dragging:
+            vy, vp = self.spin
+            self.globe_yaw += vy * dt
+            pitch = self.globe_pitch + vp * dt
+            if clamp_pitch(pitch) != pitch:
+                vp = 0.0
+            self.globe_pitch = clamp_pitch(pitch)
+            fade = math.exp(-dt / SPIN_EASE)
+            vy, vp = vy * fade, vp * fade
+            self.spin = (vy, vp) if scale * math.hypot(vy * math.cos(self.globe_pitch), vp) > SPIN_MIN else None
+        if self.held and self._keys_pan():
+            sx = sum(PAN_KEYS[k][0] for k in self.held if k in PAN_KEYS)
+            sy = sum(PAN_KEYS[k][1] for k in self.held if k in PAN_KEYS)
+            if sx or sy:
+                self._cam_stop()
+                angle = KEY_SPEED / scale * dt
+                yaw = self.globe_yaw + sx * angle / max(0.3, math.cos(self.globe_pitch))
+                pitch = clamp_pitch(self.globe_pitch + sy * angle)
+                # LA BUTEE (2026-12-02, le testeur : la fleche tenue partait
+                # loin dans le noir) : les fleches ne quittent pas tout a fait
+                # les terres connues ; la vue s'arrete quand la derniere
+                # sortirait de l'ecran (un glisser va au-dela, la main sur la
+                # planete). Une diagonale garde l'axe qui reste possible.
+                if self._land_in_view(self.globe_yaw, self.globe_pitch):
+                    for y, p in ((yaw, pitch), (yaw, self.globe_pitch), (self.globe_yaw, pitch)):
+                        if self._land_in_view(y, p):
+                            yaw, pitch = y, p
+                            break
+                    else:
+                        yaw, pitch = self.globe_yaw, self.globe_pitch
+                self.globe_yaw, self.globe_pitch = yaw, pitch
+
+    def _land_in_view(self, yaw: float, pitch: float) -> bool:
+        """Une terre connue (exploree) se voit-elle a l'ecran pour cette vue ?
+        Lu en LAND_SAMPLES points de la carte ; la derniere reponse gardee
+        (les fleches tenues la redemandent a chaque image)."""
+        cx, cy, focal, dist = self._view()
+        key = (yaw, pitch, cx, cy, focal, dist, self.state.tick_count, self.state.viewer)
+        memo = getattr(self, "_land_memo", None)
+        if memo is not None and memo[0] == key:
+            return memo[1]
+        nx, ny = LAND_SAMPLES
+        seen = False
+        for i in range(nx):
+            for j in range(ny):
+                mx = self.sw * (i + 0.5) / nx
+                my = HUD_HEIGHT + (self.sh - HUD_HEIGHT) * (j + 0.5) / ny
+                h = pixel_to_hex_globe(mx, my, self.state.world, yaw, pitch, cx, cy, focal, dist)
+                if h is not None and is_explored(self.state, h, self.state.viewer):
+                    seen = True
+                    break
+            if seen:
+                break
+        self._land_memo = (key, seen)
+        return seen
+
+    def _keys_pan(self) -> bool:
+        """Les fleches deplacent la vue (pas dans l'arbre des savoirs, ni
+        sous une fenetre ou un grand ecran)."""
+        return not (
+            self.menu_open
+            or self.side_panel == "savoirs"
+            or self.ui["event_open"] is not None
+            or self.ui["found"] is not None
+            or self.ui["situation_open"] is not None
+            or screens.opened(self.ui) is not None
+            or self.chat_text is not None
+        )
+
+    # --- les ordres --------------------------------------------------------
+
     def band_action(self, action: str, band_id=None) -> None:
         target = self.selected if band_id is None else band_id
         if action == "next":
             self.selected = next_player_band(self.state, self.selected)
             if self.selected is not None:
-                self.globe_yaw, self.globe_pitch = look_hex(self.state, self.state.bands[self.selected].position)
+                self.look_at(*look_band(self.state, self.state.bands[self.selected]))
             return
         if target is None or target not in self.state.bands:
             return
@@ -302,6 +655,10 @@ class MapInput:
                 self.close_situation()
             elif self.ui["found"] is not None:
                 self.close_found()
+            elif getattr(self.renderer, "mode_menu_open", False):
+                # La liste des cartes ouverte : Echap la referme (2026-12-03 ;
+                # avant, il ouvrait le menu du jeu par-dessus).
+                self.renderer.mode_menu_open = False
             elif screens.opened(self.ui) is not None:
                 screens.close_all(self.ui)
             elif self.open_fight is not None:
@@ -328,6 +685,12 @@ class MapInput:
                 else:
                     zin = event.key in (pygame.K_PLUS, pygame.K_KP_PLUS, pygame.K_EQUALS)
                     self.ui["tech_cam"] = zoom_at(tlay["cam"], view, tlay["world"], view[0] + view[2] / 2, view[1] + view[3] / 2, TREE_ZOOM_STEP if zin else 1.0 / TREE_ZOOM_STEP)
+        elif event.key in PAN_KEYS:
+            # Les fleches : la vue se deplace tant qu'on les tient (camera_step).
+            self.held.add(event.key)
+        elif event.key in ZOOM_KEYS:
+            # + et - : un cran de zoom, vers le centre de l'ecran.
+            self.wheel_zoom(ZOOM_KEYS[event.key])
         elif event.key == pygame.K_SPACE:
             self.toggle_pause()
         elif event.key == pygame.K_F1:
@@ -405,9 +768,15 @@ class MapInput:
         ):
             self.set_speed(event.key - pygame.K_0)
 
-    def _on_click(self, event):
-        """Un bouton de souris : glisser la carte (droit), viser un ecran, une bande, une case (gauche)."""
+    def _on_click(self, event, defer: bool = False):
+        """Un bouton de souris : glisser la carte (droit, milieu ; gauche sur
+        la carte), viser un ecran, une bande, une case (gauche). defer (la
+        vraie boucle, Play._on_event) : sur la carte, le clic gauche attend le
+        relachement (un clic, ou un glisser : release) ; sans defer (un appel
+        direct), c'est un clic entier."""
         self.selected = refresh_selection(self.state, self.selected)
+        # Un clic arrete l'elan et la camera en route.
+        self._cam_stop()
         tlay = self.renderer.side_hits.get("tech") if self.side_panel == "savoirs" else None
         if event.button in (2, 3) and tlay and in_rect(tlay["view"], *event.pos):
             self.tech_drag = event.button
@@ -416,19 +785,19 @@ class MapInput:
         if event.button in (2, 3):
             mx, my = event.pos
             on_card = render_tutoriel.tuto_hit(self.renderer.tuto_hits, mx, my) is not None
-            # Rien sous l'interface (2026-11-27) : un clic droit sur la barre, une
-            # fiche, la colonne de gauche n'attaque pas l'etranger dessine dessous.
             if (
                 side_hit(self.renderer.side_hits, mx, my) is None
                 and not screens.under_mouse(self.renderer, self.ui, mx, my)
                 and not on_card
-                and not self.renderer.covered(mx, my)
             ):
-                self.dragging = True
-                self.drag_button = event.button
-                self.last_mouse = event.pos
+                # Glisser la planete, meme depuis une fiche posee sur la carte
+                # (la fiche de l'unite, la colonne de gauche : 2026-12-02) ; mais
+                # rien sous l'interface (2026-11-27) : un clic droit sur la barre,
+                # une fiche, la colonne de gauche n'attaque pas l'etranger dessous.
+                self.start_drag(event.button, event.pos)
                 if event.button == 3:
-                    self.right_press = {"at": event.pos, "target": self._foe_under(mx, my)}
+                    foe = None if self.renderer.covered(mx, my) else self._foe_under(mx, my)
+                    self.right_press = {"at": event.pos, "target": foe}
         elif event.button == 1:
             mx, my = event.pos
             ui_hit = hud_hit(self.renderer.hud_hits, mx, my)
@@ -549,72 +918,84 @@ class MapInput:
                 # sans lieu, une fiche, une legende, le corps du chemin) : le
                 # clic s'arrete la, il ne donne pas d'ordre sur la carte.
                 return None
-            sword = fight_at_pixel(self.state, mx, my, self.zoom, self.globe_yaw, self.globe_pitch, self.sw, self.sh)
-            if sword is not None:
-                self.open_fight = sword
+            shift = bool(pygame.key.get_mods() & pygame.KMOD_SHIFT)
+            if defer:
+                # Sur la carte : un clic ou un glisser ? Le relachement le dira
+                # (release : l'ordre part si la souris n'a pas glisse).
+                self.left_press = {"at": (mx, my), "shift": shift}
                 return None
-            if self.open_fight is not None:
-                self.open_fight = None
-                return None
-            hit = band_at_pixel(self.state, mx, my, self.zoom, self.globe_yaw, self.globe_pitch, self.sw, self.sh)
-            shift = pygame.key.get_mods() & pygame.KMOD_SHIFT
-            if hit is not None and hit.tribe_id == self.state.viewer and hit.village and not shift:
-                # Un clic sur un de vos villages ouvre son ecran.
-                self.selected = hit.id
-                self.open_village(hit.village)
-                return None
-            if hit is not None and hit.tribe_id == self.state.viewer:
-                if shift and self.selected not in (None, hit.id):
-                    # Rejoindre : les deux bandes se reunissent.
-                    band = self.state.bands.get(self.selected)
-                    if band is not None and chiefs.obeys(self.state, band):
-                        self.issue(commands.make(self.me(), "march", self.selected, hit.id))
-                    else:
-                        self.toast(orders.INDOCILE + ".")
-                elif self.selected == hit.id:
-                    self.selected = None
+            return self.click_map(mx, my, shift)
+
+    def click_map(self, mx: int, my: int, shift: bool = False):
+        """Un clic gauche sur la carte (pas sur l'interface) : une epee (le
+        combat), une de vos bandes (la choisir ; Maj : la rejoindre), un
+        village a vous (son ecran), un etranger (sa diplomatie), sinon le
+        lieu : la bande choisie y marche (au point exact du clic)."""
+        sword = fight_at_pixel(self.state, mx, my, self.zoom, self.globe_yaw, self.globe_pitch, self.sw, self.sh)
+        if sword is not None:
+            self.open_fight = sword
+            return None
+        if self.open_fight is not None:
+            self.open_fight = None
+            return None
+        hit = band_at_pixel(self.state, mx, my, self.zoom, self.globe_yaw, self.globe_pitch, self.sw, self.sh)
+        if hit is not None and hit.tribe_id == self.state.viewer and hit.village and not shift:
+            # Un clic sur un de vos villages ouvre son ecran.
+            self.selected = hit.id
+            self.open_village(hit.village)
+            return None
+        if hit is not None and hit.tribe_id == self.state.viewer:
+            if shift and self.selected not in (None, hit.id):
+                # Rejoindre : les deux bandes se reunissent.
+                band = self.state.bands.get(self.selected)
+                if band is not None and chiefs.obeys(self.state, band):
+                    self.issue(commands.make(self.me(), "march", self.selected, hit.id))
                 else:
-                    self.selected = hit.id
-            elif hit is not None:
-                # Un clic gauche sur un autre peuple : sa diplomatie (on
-                # l'attaque au clic droit).
-                self.open_diplomacy(hit.tribe_id)
-            elif (
-                seen := seen_village_at_pixel(self.state, mx, my, self.zoom, self.globe_yaw, self.globe_pitch, self.sw, self.sh)
-            ) and seen in diplo.contacts_of(self.state, self.state.viewer):
-                # Une ville connue, meme dans le brouillard : sa diplomatie.
-                self.open_diplomacy(seen)
+                    self.toast(orders.INDOCILE + ".")
+            elif self.selected == hit.id:
+                self.selected = None
             else:
-                gcx, gcy, focal, dist = view_params(self.zoom, self.sw, self.sh, HUD_HEIGHT)
-                hx = pixel_to_hex_globe(
-                    mx, my, self.state.world, self.globe_yaw, self.globe_pitch, gcx, gcy, focal, dist
-                )
-                if hx is not None:
-                    if self.selected is not None:
-                        # Le point exact du clic (le monde sans grille).
-                        aim = None
-                        hit = hit_globe((mx - gcx) / focal, (gcy - my) / focal, self.globe_yaw, self.globe_pitch, dist)
-                        if hit is not None:
-                            col, row = colrow_of_lonlat(hit[0], hit[1], self.state.world)
-                            u, v = points.from_colrow(col, row)
-                            under = points.cell_of(self.state.world, u, v)
-                            if under == self.state.world.canonicalize(hx):
-                                aim = (u, v)
-                            elif under is not None and enter_cost_for(self.state.world, under, False) is not None:
-                                # La forme dessinee deborde un peu sur le lieu voisin
-                                # (globe.warp) : le point clique gagne, son lieu devient
-                                # le but (avant : le point se perdait une fois sur quatre).
-                                hx, aim = under, (u, v)
-                        self.order_move(hx, aim)
-                    else:
-                        other = self._country_at(hx)
-                        if other:
-                            self.open_diplomacy(other)
-                            return None
-                    info = hex_inspect(self.state, hx)
-                    if info is None:
-                        self.pinned_hex = None
-                    elif self.pinned_hex == info["hex"]:
-                        self.pinned_hex = None
-                    else:
-                        self.pinned_hex = info["hex"]
+                self.selected = hit.id
+        elif hit is not None:
+            # Un clic gauche sur un autre peuple : sa diplomatie (on
+            # l'attaque au clic droit).
+            self.open_diplomacy(hit.tribe_id)
+        elif (
+            seen := seen_village_at_pixel(self.state, mx, my, self.zoom, self.globe_yaw, self.globe_pitch, self.sw, self.sh)
+        ) and seen in diplo.contacts_of(self.state, self.state.viewer):
+            # Une ville connue, meme dans le brouillard : sa diplomatie.
+            self.open_diplomacy(seen)
+        else:
+            gcx, gcy, focal, dist = view_params(self.zoom, self.sw, self.sh, HUD_HEIGHT)
+            hx = pixel_to_hex_globe(
+                mx, my, self.state.world, self.globe_yaw, self.globe_pitch, gcx, gcy, focal, dist
+            )
+            if hx is not None:
+                if self.selected is not None:
+                    # Le point exact du clic (le monde sans grille).
+                    aim = None
+                    hit = hit_globe((mx - gcx) / focal, (gcy - my) / focal, self.globe_yaw, self.globe_pitch, dist)
+                    if hit is not None:
+                        col, row = colrow_of_lonlat(hit[0], hit[1], self.state.world)
+                        u, v = points.from_colrow(col, row)
+                        under = points.cell_of(self.state.world, u, v)
+                        if under == self.state.world.canonicalize(hx):
+                            aim = (u, v)
+                        elif under is not None and enter_cost_for(self.state.world, under, False) is not None:
+                            # La forme dessinee deborde un peu sur le lieu voisin
+                            # (globe.warp) : le point clique gagne, son lieu devient
+                            # le but (avant : le point se perdait une fois sur quatre).
+                            hx, aim = under, (u, v)
+                    self.order_move(hx, aim)
+                else:
+                    other = self._country_at(hx)
+                    if other:
+                        self.open_diplomacy(other)
+                        return None
+                info = hex_inspect(self.state, hx)
+                if info is None:
+                    self.pinned_hex = None
+                elif self.pinned_hex == info["hex"]:
+                    self.pinned_hex = None
+                else:
+                    self.pinned_hex = info["hex"]

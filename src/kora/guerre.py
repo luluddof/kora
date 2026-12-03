@@ -31,6 +31,7 @@ attaque sera une bataille (battle._will_fight). Les pactes eux-memes
 
 from __future__ import annotations
 
+from src.kora import francais
 from src.kora import approach, battle, chiefdom, diplo, ost, tech, troupes, units
 from src.kora.bands import gain_prestige
 from src.kora.gamestate import note
@@ -638,7 +639,7 @@ def revolt_verdict(state, vassal: int, lord: int) -> diplo.Verdict:
     if left > 0:
         hostages = tech.bonuses(state.tribes[lord]).vassal_oath > 1.0
         more = " (ils gardent vos otages)" if hostages else ""
-        return diplo.Verdict(blocked=f"Votre serment est trop récent{more} : encore {left} semaines")
+        return diplo.Verdict(blocked=f"Votre serment est trop récent{more} : encore {francais.nombre(left, 'semaine')}")
     mine = {vassal} | set(chiefdom.descendants(state, vassal))
     n, ratio = revolt_odds(state, vassal, lord)
     out = [

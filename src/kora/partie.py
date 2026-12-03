@@ -7,7 +7,9 @@ endroits, selon ce qu'elles touchent :
   partie.py         le coeur : Play.issue (TOUT ordre au jeu passe par la :
                     commands.py ; en reseau il part a l'hote), persist (la
                     sauvegarde : Play.save_path, toutes les 8 semaines ; en
-                    reseau, l'hote seul), toast, show_place, la boucle
+                    reseau, l'hote seul ; en morceaux entre deux semaines,
+                    ecrite par un fil a part : l'image ne se fige pas),
+                    toast, show_place, la boucle
                     (Play.run, 60 images par seconde), _on_event (un
                     evenement), _frame (une image : le temps ou l'hote, les
                     nouvelles, le survol, le dessin) ;
@@ -20,30 +22,33 @@ au menu de demarrage et a la partie (reglages.json).
 
 from __future__ import annotations
 
+import gc
 import time
 
 import pygame
+
+from src.kora.cadence import Cadence
 
 from src.kora import (
     tutoriel,
     commands,
     events,
+    globe_gpu,
     music,
     partie_carte,
     partie_ecrans,
+    render_decisions,
     render_menu,
     render_treasury,
     screens,
     situations,
 )
 from src.kora.gamestate import human_dead, log_of
-from src.kora.globe import clamp_pitch, hit_globe, orbit_sensitivity, pixel_to_hex_globe, view_params
+from src.kora.globe import hit_globe, pixel_to_hex_globe, view_params
 from src.kora.layout import (
     band_card_hit,
     HUD_HEIGHT,
-    max_zoom_for,
     menu_hit,
-    min_zoom_for,
     pan,
     people_top_at,
     side_hit,
@@ -52,12 +57,15 @@ from src.kora.layout import (
 )
 from src.kora.log import FILTER_ALL, LogKind, merged_text, repeat_key, terrain_fr
 from src.kora.persist import (
+    SaveWriter,
     default_save_path,
     load_prefs,
     multi_save_path,
     new_save_path,
     save_game,
     save_prefs,
+    save_text,
+    save_text_steps,
     write_error,
 )
 from src.kora.render_situations import window_hit
@@ -69,6 +77,12 @@ TOAST_LIFE = 4.0
 MAX_TOASTS = 4
 # Au plus une sauvegarde automatique toutes ces secondes reelles.
 AUTOSAVE_SECONDS = 30.0
+# Le ramasse-miettes : toutes ces secondes, les objets qui ont dure sont mis
+# a part (gc.freeze), apres un petit passage (gc.collect(1)). Sans cela, la
+# partie qui grandit (les memoires bornees des cases, le monde) faisait des
+# passages complets de 100 a 170 ms (sa partie, an 48, 2026-12-02) ; ainsi
+# chaque passage ne voit que ce qui est ne depuis.
+GC_SETTLE_SECONDS = 1.0
 
 
 def view_dict(camera_x, camera_y, zoom, selected, globe_yaw=0.0, globe_pitch=0.0):
@@ -195,16 +209,26 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
 
     def __init__(self, renderer, clock, boot, mp=None, save_path=None, director=None, tuto: bool = False) -> None:
         self.renderer, self.clock, self.boot, self.mp = renderer, clock, boot, mp
+        # 60 images par seconde pour de vrai (cadence.py : pas SDL_Delay).
+        self.cadence = Cadence()
+        self.frame_t0 = None
         # La musique de guerre (music.py) et la fenetre des reglages.
         self.director = director or music.Director(load_prefs())
         self.settings = Settings(self.director)
         self.screen = self.renderer.screen
+        # La taille de l'ecran, relue a chaque image par run() (une fenetre
+        # redimensionnee) ; connue des la creation : la camera la lit des la
+        # premiere image (camera_step), meme quand un essai appelle _frame.
+        self.sw, self.sh = self.screen.get_size()
         self.state, self.selected, self.camera_x, self.camera_y, self.zoom, self.globe_yaw, self.globe_pitch = self.boot
         self.renderer.map_mode = "zones"
         self.renderer._layer_key = None
         self.dragging = False
         self.drag_button = 0
         self.last_mouse = (0, 0)
+        # Les gestes de la camera (partie_carte.MapInput.cam_init : le glisser
+        # colle a la souris, le zoom doux vers elle, l'elan, les fleches).
+        self.cam_init()
         # La toile des savoirs se deplace a la souris (layout.tech_panel_layout) :
         # on glisse depuis n'importe ou ; sans bouger, un clic choisit le savoir.
         self.tech_drag = 0
@@ -212,7 +236,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # Le curseur du budget qu'on glisse (render_treasury), le dernier ordre.
         self.slider_drag = None
         self.slider_sent = None
-        # Le clic droit : glisser fait tourner la planete ; un clic sans
+        # Le clic droit : glisser fait tourner la planete (le gauche aussi,
+        # sur la carte, au-dela de partie_carte.CLICK_SLOP pixels) ; un clic sans
         # bouger sur une bande etrangere, avec une de vos bandes choisie,
         # l'attaque (au relachement).
         self.right_press = None
@@ -223,8 +248,15 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.runner = TickRunner(self.state)
         self.show_engine = False
         self.frame_ms = 0.0
-        # les dernieres images (une seconde) : la moyenne et la pire, pour F3
+        # les dernieres images (une seconde) : la moyenne et la pire, pour F3 ;
+        # frame_gaps : le temps ENTRE deux images (ce que vit le joueur :
+        # le calcul, le dessin, l'affichage, l'attente), frame_times : le
+        # calcul et le dessin seuls.
         self.frame_times: list[float] = []
+        self.frame_gaps: list[float] = []
+        self.gc_settled = 0.0
+        # La fiche de la case epinglee lue avant un geste de la camera (_frame).
+        self._pin_seen = None
         # En multijoueur, seul l'hote sauvegarde (a part : la partie solo reste).
         self.save_path = multi_save_path() if self.mp is not None else (save_path or default_save_path())
         self.last_auto = -1
@@ -232,6 +264,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # plus d'une fois toutes les AUTOSAVE_SECONDS reelles (2026-11-27 : a la
         # vitesse 5, 80 a 95 ms figees plus d'une fois par seconde).
         self.last_auto_time = time.perf_counter()
+        # La sauvegarde en cours (Play.persist : en morceaux, puis un fil a
+        # part l'ecrit ; saving : un texte se prepare).
+        self.saver = SaveWriter()
+        self.saving = False
         # Multijoueur : le message qu'on ecrit (Entree), None sinon.
         self.chat_text = None
         self.menu_open = False
@@ -264,25 +300,86 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         tick = self.state.tick_count
         return tick > 0 and tick >= self.last_auto + 8 and time.perf_counter() - self.last_auto_time >= AUTOSAVE_SECONDS
 
-    def persist(self) -> None:
+    def persist(self, now: bool = False, also=None, ok: str = "") -> None:
+        """Sauvegarde la partie (Play.save_path ; also : un fichier de plus, la
+        copie du menu ; ok : le mot a dire quand c'est ecrit). En jeu, sans
+        figer l'image (2026-12-02 : 66 a 89 ms d'un bloc, plus la fin de la
+        semaine en cours) : le texte se fait en morceaux ENTRE DEUX SEMAINES
+        (sim.TickRunner.job : la partie ne bouge pas pendant ce temps, les
+        ordres attendent), puis un fil a part l'ecrit (persist.SaveWriter :
+        un .tmp renomme, jamais un fichier a moitie). now (quitter) : d'une
+        traite. En reseau, l'hote seul : le texte d'un coup (la partie de
+        l'hote avance entre deux images), ecrit a part."""
         if self.mp is not None and self.mp.role != "host":
             return
-        # jamais une partie a moitie de sa semaine
-        self.runner.finish()
         self.last_auto_time = time.perf_counter()
+        view = view_dict(self.camera_x, self.camera_y, self.zoom, self.selected, self.globe_yaw, self.globe_pitch)
+        paths = [self.save_path] + ([also] if also is not None else [])
+        if now:
+            # jamais une partie a moitie de sa semaine
+            self.runner.finish()
+            self.saver.wait()
+            try:
+                for path in paths:
+                    save_game(self.state, path, view)
+            except OSError as err:
+                self._save_failed(err)
+            return
+        if self.mp is not None:
+            self.saver.start(paths, save_text(self.state, view), ok)
+            return
+        if self.saving:
+            # Une sauvegarde se prepare deja : elle lira la partie telle
+            # qu'elle est (rien ne bouge avant sa fin).
+            if ok:
+                self.toast(ok)
+            return
+        self.saving = True
+
+        def done(text) -> None:
+            self.saving = False
+            if text is not None:
+                self.saver.start(paths, text, ok)
+
+        self.runner.job(self._save_steps(view), done)
+
+    def _save_steps(self, view):
+        """Le texte de la sauvegarde, en morceaux (TickRunner.job) ; None si
+        le calcul casse (le jeu continue, on le dit)."""
         try:
-            save_game(
-                self.state,
-                self.save_path,
-                view_dict(self.camera_x, self.camera_y, self.zoom, self.selected, self.globe_yaw, self.globe_pitch),
-            )
-        except OSError as err:
-            # Disque plein, fichier tenu par un antivirus... : le jeu continue,
-            # l'ancienne sauvegarde reste entiere (save_game), on le dit.
-            self.toast(f"La partie n'a pas pu être sauvegardée ({err.strerror or err}). Réessayez avec F5.")
+            return (yield from save_text_steps(self.state, view))
+        except Exception as err:  # noqa: BLE001
+            write_error(f"sauvegarde : {type(err).__name__} : {err}")
+            self.toast("La partie n'a pas pu être sauvegardée. Réessayez avec F5.")
+            return None
+
+    def _save_failed(self, err) -> None:
+        # Disque plein, fichier tenu par un antivirus... : le jeu continue,
+        # l'ancienne sauvegarde reste entiere (write_save_text), on le dit.
+        self.toast(f"La partie n'a pas pu être sauvegardée ({err.strerror or err}). Réessayez avec F5.")
+
+    def _saved(self) -> None:
+        """Ce que le fil de la sauvegarde a fini (SaveWriter.take)."""
+        for ok, err in self.saver.take():
+            if err is not None:
+                self._save_failed(err)
+            elif ok:
+                self.toast(ok)
+
+    def _settle_gc(self) -> None:
+        """Le ramasse-miettes (GC_SETTLE_SECONDS) : un petit passage, puis ce
+        qui a dure est mis a part. Un passage complet ne relit plus toute la
+        partie (des millions d'objets) : 1 a 2 ms au lieu de 100 a 170."""
+        if self.now - self.gc_settled < GC_SETTLE_SECONDS:
+            return
+        self.gc_settled = self.now
+        gc.collect(1)
+        gc.freeze()
 
     def leave(self) -> None:
-        self.persist()
+        # (Le monde de cette partie reste mis a part par le ramasse-miettes
+        # jusqu'a la partie suivante : app._settle_memory le libere.)
+        self.persist(now=True)
         self.settings.close()
         self.director.stop(1.5)
         if self.mp is not None:
@@ -293,18 +390,30 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self.toast(res["msg"])
 
     def issue(self, cmd, then=None) -> None:
-        """Un ordre du joueur (commands.py) : tout de suite en solo ; par
-        l'hote en multijoueur. then recoit la reponse quand il s'applique."""
+        """Un ordre du joueur (commands.py) : en solo, entre deux semaines
+        (TickRunner.after : tout de suite si aucune ne se calcule, sinon a la
+        fin de celle en cours, qui se finit alors au plus vite sans figer
+        l'image ; 2026-12-02 : avant, la fin de la semaine d'un bloc, jusqu'a
+        400 ms figees) ; par l'hote en multijoueur. then recoit la reponse
+        quand il s'applique."""
         then = then or self.say
+        decided = cmd[2] if len(cmd) > 2 and cmd[1] == "decide" else None
+
+        def answer(res) -> None:
+            # Les alertes et le chemin du premier village (objectifs.py), les
+            # fiches des decisions (render_decisions) se gardent une semaine :
+            # un ordre (honorer un clan, une decision prise en pause) les fait
+            # relire, tout de suite.
+            self.state.__dict__.pop("_objectifs", None)
+            render_decisions.forget_rows(self.state, decided)
+            then(res)
+
         if self.mp is None:
-            # un ordre s'applique entre deux pas, jamais au milieu (TickRunner)
-            self.runner.finish()
-            then(commands.apply(self.state, cmd))
+            state = self.state
+            self.runner.after(lambda: answer(commands.apply(state, cmd)))
         else:
-            self.mp.issue(cmd, then)
-        # Les alertes et le chemin du premier village (objectifs.py) se gardent
-        # une semaine : un ordre (honorer un clan, en pause) les fait relire.
-        self.state.__dict__.pop("_objectifs", None)
+            self.mp.issue(cmd, answer)
+            self.state.__dict__.pop("_objectifs", None)
 
     def engine_lines(self) -> list:
         """La fiche du moteur (F3) : ce que coutent l'image et la semaine, et
@@ -314,7 +423,17 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         num = lambda v: f"{v:.1f}".replace(".", ",")  # noqa: E731
         seen = self.frame_times or [self.frame_ms]
         mean, worst = sum(seen) / len(seen), max(seen)
-        out = [("Le moteur (F3)", "titre"), (f"Image : {mean:.0f} ms en moyenne, {worst:.0f} ms au pire", "alerte" if worst > 50 else "")]
+        # Ce que vit le joueur : le temps entre deux images (2026-12-02 : la
+        # fiche ne montrait que le calcul et le dessin, 14 ms, quand l'ecran
+        # changeait toutes les 30 ms).
+        gaps = self.frame_gaps or [0.0]
+        gap_mean, gap_worst = sum(gaps) / len(gaps), max(gaps)
+        fps = 1000.0 / gap_mean if gap_mean > 0 else 0.0
+        out = [
+            ("Le moteur (F3)", "titre"),
+            (f"Entre deux images : {gap_mean:.0f} ms ({fps:.0f} par seconde), {gap_worst:.0f} ms au pire", "alerte" if gap_worst > 50 else ""),
+            (f"dont calcul et dessin : {mean:.0f} ms en moyenne, {worst:.0f} ms au pire", "note"),
+        ]
         if self.mp is None:
             out.append((f"Dernière semaine : {r.step_ms:.0f} ms de calcul", ""))
             want = 0 if clock.paused else clock.ticks_per_second()
@@ -325,6 +444,13 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             out.append(("En réseau : l'hôte tient le temps", "note"))
         villages_n = sum(1 for s in self.state.sites.values() if s.kind == "village")
         out.append((f"{len(self.state.tribes)} peuples, {len(self.state.bands)} bandes, {villages_n} villages", "note"))
+        # Qui dessine la planete (2026-12-03) : un testeur doit pouvoir le
+        # voir a l'ecran, et pourquoi le processeur a pris le relais.
+        gpu = getattr(self.renderer, "_gpu", None)
+        if gpu is not None:
+            why = (globe_gpu.REASON or "").strip()[:60]
+            who = "la carte graphique" if gpu else "le processeur"
+            out.append((f"La planète : {who}" + (f" ({why})" if why else ""), "note" if gpu else "alerte"))
         return out
 
     def me(self) -> int:
@@ -347,9 +473,12 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.toasts = self.toasts[-MAX_TOASTS:]
 
     def show_place(self, where) -> None:
+        """Montrer un lieu (une nouvelle, une alerte, une bataille) : la camera
+        y glisse, sans saut, et le pose dans la carte libre, jamais sous un
+        panneau (partie_ecrans.ScreenClicks.look_hex_free)."""
         if where is None:
             return
-        self.globe_yaw, self.globe_pitch = partie_carte.look_hex(self.state, where)
+        self.look_hex_free(where)
         mark = fight_at(self.state, where)
         if mark is not None:
             self.open_fight = mark
@@ -358,7 +487,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
 
     def run(self) -> tuple[str, str]:
         while True:
-            dt = self.clock.tick(60) / 1000.0
+            dt = self.cadence.tick(self.clock) / 1000.0
+            # Le debut du travail de l'image (les evenements compris) : la
+            # simulation prend ce qui reste apres le dessin (_frame).
+            self.frame_t0 = time.perf_counter()
             self.now += dt
             self.sw, self.sh = self.screen.get_size()
             for event in pygame.event.get():
@@ -377,16 +509,29 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         if event.type == pygame.QUIT:
             self.leave()
             return "quit", ""
+        if event.type == pygame.KEYUP:
+            # Une fleche relachee : la vue s'arrete (partie_carte.PAN_KEYS).
+            self.held.discard(event.key)
+            return None
+        if event.type == pygame.WINDOWFOCUSLOST:
+            # La fenetre perd la main (Alt+Tab) : on ne recoit plus les
+            # relachements ; rien ne reste tenu.
+            self.held.clear()
+            self.end_drag(fling=False)
+            self.left_press = None
+            self.right_press = None
+            return None
         if event.type == pygame.MOUSEBUTTONUP and (self.menu_open or self.ui["event_open"] is not None or self.ui["found"] is not None):
             # Une fenetre s'est ouverte pendant un glissement (Echap, E, V) :
             # elle avale le relachement ; la carte ne doit pas rester collee a
             # la souris (2026-11-27).
             if event.button == self.drag_button:
-                self.dragging = False
+                self.end_drag(fling=False)
             if event.button == 3:
                 self.right_press = None
             if event.button == 1:
                 self.slider_drag = None
+                self.left_press = None
             if event.button == self.tech_drag:
                 self.tech_drag = 0
         if self.settings.handle(self.renderer, event):
@@ -421,18 +566,15 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                     if self.mp is not None and self.mp.role != "host":
                         self.toast("C'est l'hôte qui sauvegarde la partie.")
                     else:
-                        self.persist()
-                        self.toast("Partie sauvegardée.")
+                        self.persist(ok="Partie sauvegardée.")
                 elif choice == "copie":
                     if self.mp is not None:
                         self.toast("À plusieurs, c'est l'hôte qui garde la partie : pas de copie.")
                     else:
                         # Une copie a cote (Charger une partie) ; on continue
-                        # de jouer dans la sauvegarde de cette partie.
-                        self.persist()
-                        copy = new_save_path()
-                        save_game(self.state, copy, view_dict(self.camera_x, self.camera_y, self.zoom, self.selected, self.globe_yaw, self.globe_pitch))
-                        self.toast(f"Copie enregistrée (an {self.state.clock.year}) : menu principal, Charger une partie.")
+                        # de jouer dans la sauvegarde de cette partie (le
+                        # meme texte, ecrit dans les deux fichiers).
+                        self.persist(also=new_save_path(), ok=f"Copie enregistrée (an {self.state.clock.year}) : menu principal, Charger une partie.")
                 elif choice == "reglages":
                     self.settings.show()
                 elif choice == "principal":
@@ -482,19 +624,23 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             tlay = self.renderer.side_hits.get("tech") if self.side_panel == "savoirs" else None
             wx_, wy_ = pygame.mouse.get_pos()
             if tlay and tlay.get("numbers") is None and partie_carte.in_rect(tlay["view"], wx_, wy_):
-                # La molette zoome l'arbre des savoirs, autour du curseur.
-                factor = TREE_ZOOM_STEP if event.y > 0 else 1.0 / TREE_ZOOM_STEP
+                # La molette zoome l'arbre des savoirs, autour du curseur ; un
+                # pave tactile donne des fractions de cran (precise_y).
+                notches = getattr(event, "precise_y", 0.0) or event.y
+                factor = TREE_ZOOM_STEP ** notches
                 self.ui["tech_cam"] = zoom_at(tlay["cam"], tlay["view"], tlay["world"], wx_, wy_, factor)
                 return None
-            plist = getattr(self.renderer, "people_list", None)
-            if self.side_panel == "peuples" and plist and partie_carte.in_rect(plist, wx_, wy_):
-                # La molette fait defiler la liste des peuples.
-                self.ui["people_scroll"] = max(0, int(self.ui.get("people_scroll", 0)) - (1 if event.y > 0 else -1))
+            # Un pave tactile donne des fractions de cran (precise_y). Sur un
+            # panneau, un ecran, une fiche : la molette fait defiler ce qui
+            # defile (le journal, la liste des peuples) et ne touche JAMAIS la
+            # carte (partie_ecrans.ScreenClicks.wheel_ui). Sinon elle zoome
+            # VERS la souris, en douceur (partie_carte.MapInput.wheel_zoom).
+            notches = getattr(event, "precise_y", 0.0) or event.y
+            if self.wheel_ui(notches, wx_, wy_):
                 return None
-            zmin = min_zoom_for(self.state.world, self.sw, self.sh)
-            self.zoom = min(max_zoom_for(self.state.world), max(zmin, self.zoom * (1.1 if event.y > 0 else 0.9)))
+            self.wheel_zoom(notches, (wx_, wy_))
         elif event.type == pygame.MOUSEBUTTONDOWN:
-            return self._on_click(event)
+            return self._on_click(event, defer=True)
         elif event.type == pygame.MOUSEBUTTONUP:
             if event.button == 1:
                 self.slider_drag = None
@@ -505,10 +651,13 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 ax, ay = press["at"]
                 moved = abs(event.pos[0] - ax) + abs(event.pos[1] - ay)
                 target = self.state.bands.get(press["target"]) if press["target"] else None
-                if target is not None and moved <= 6 and target.population > 0:
+                if target is not None and moved <= partie_carte.CLICK_SLOP and target.population > 0:
                     self.order_raid(target)
             if event.button == self.drag_button:
-                self.dragging = False
+                self.end_drag()
+            if event.button == 1:
+                # Un clic gauche sur la carte qui n'a pas glisse : son ordre.
+                self.release_left()
             if event.button == self.tech_drag:
                 if self.tech_drag == 1 and not self.tech_press["moved"] and self.tech_press["pick"]:
                     self.side_click(self.tech_press["pick"])
@@ -539,18 +688,19 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             else:
                 self.tech_drag = 0
         elif event.type == pygame.MOUSEMOTION and self.dragging:
-            mx, my = event.pos
-            _cx, _cy, _focal, dist = view_params(self.zoom, self.sw, self.sh, HUD_HEIGHT)
-            sens = orbit_sensitivity(dist)
-            self.globe_yaw += (mx - self.last_mouse[0]) * sens
-            self.globe_pitch = clamp_pitch(self.globe_pitch + (my - self.last_mouse[1]) * sens)
-            self.last_mouse = (mx, my)
+            # Le point saisi reste sous la souris (globe.camera_holding).
+            self.drag_to(event.pos)
+        elif event.type == pygame.MOUSEMOTION and self.left_press is not None:
+            # Le bouton gauche tenu sur la carte : un clic, ou un glisser ?
+            self.press_moved(event.pos)
 
     def _frame(self, dt: float):
         """Une image : le temps (solo) ou l'hote (multijoueur), les nouvelles,
         ce que survole la souris, le dessin ; rend ("menu", message) pour
         quitter la partie, sinon None."""
         frame_start = time.perf_counter()
+        # La camera : le zoom doux, l'elan, les fleches, le lieu demande.
+        self.camera_step(dt)
         if self.state.last_trace:
             # Une erreur de la simulation (sim.tick_steps) : sa trace va dans
             # kora_erreur.txt, pour qu'on sache ou elle est nee.
@@ -578,14 +728,15 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 self.persist()
                 self.last_auto = self.state.tick_count
         else:
-            # Le temps (sim.TickRunner) : un peu de calcul a chaque image, la
-            # partie avance sans figer l'ecran. Un combat ne deplace pas la
-            # camera et n'arrete pas le temps : toast + journal + epee.
-            self.runner.frame(dt, hold=self.menu_open or human_dead(self.state, self.state.viewer))
-            self.selected = partie_carte.refresh_selection(self.state, self.selected)
-            if not self.runner.busy and self._autosave_due():
+            # Le temps (sim.TickRunner) avance a la FIN de l'image, apres le
+            # dessin (_advance_time). La sauvegarde automatique passe entre
+            # deux semaines (persist).
+            if self._autosave_due():
                 self.persist()
                 self.last_auto = self.state.tick_count
+            self.selected = partie_carte.refresh_selection(self.state, self.selected)
+        self._saved()
+        self._settle_gc()
         if self.ui["event_open"] is not None and events.find(self.state, self.ui["event_open"]) is None:
             self.close_event()
         self.selected = partie_carte.refresh_selection(self.state, self.selected)
@@ -620,7 +771,17 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self.toasts = self.toasts[-MAX_TOASTS:]
         mx, my = pygame.mouse.get_pos()
         hover_info = None
-        pin_info = hex_inspect(self.state, self.pinned_hex) if self.pinned_hex is not None else None
+        # Pendant un geste de la camera (glisser, zoom, elan), la case sous la
+        # souris change a chaque image : on ne la lit pas (hex_inspect, plusieurs
+        # ms), et la fiche epinglee garde sa lecture d'avant le geste.
+        gesture = self.camera_busy()
+        if self.pinned_hex is None:
+            pin_info = None
+        elif gesture and self._pin_seen is not None and self._pin_seen[0] == self.pinned_hex:
+            pin_info = self._pin_seen[1]
+        else:
+            pin_info = hex_inspect(self.state, self.pinned_hex)
+            self._pin_seen = (self.pinned_hex, pin_info)
         if self.ui["village_open"] is not None:
             vsite = self.state.sites.get(self.ui["village_open"])
             if vsite is None or vsite.kind != "village":
@@ -635,7 +796,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             or band_card_hit(self.renderer.band_hits, mx, my) is not None
             or self.renderer.covered(mx, my)
         )
-        if not blocked and side_hit(self.renderer.side_hits, mx, my) is None:
+        if not blocked and not gesture and side_hit(self.renderer.side_hits, mx, my) is None:
             gcx, gcy, focal, dist = view_params(self.zoom, self.sw, self.sh, HUD_HEIGHT)
             hx = pixel_to_hex_globe(
                 mx, my, self.state.world, self.globe_yaw, self.globe_pitch, gcx, gcy, focal, dist
@@ -660,6 +821,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self.close_situation()
         # Le tutoriel : le geste de l'etape est-il fait ?
         tutoriel.guide_update(self, dt)
+        # La camera tenue ou en route : la carte reste en image rapide (pas de
+        # repeinture nette au milieu d'un geste ; Renderer._draw_sphere).
+        self.renderer.camera_busy = gesture
         self.renderer.draw(
             self.state,
             self.camera_x,
@@ -686,4 +850,24 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self.renderer.draw_engine(self.engine_lines())
         self.frame_ms = (time.perf_counter() - frame_start) * 1000.0
         self.frame_times = (self.frame_times + [self.frame_ms])[-60:]
+        self.frame_gaps = (self.frame_gaps + [dt * 1000.0])[-60:]
         pygame.display.flip()
+        if self.mp is None:
+            self._advance_time(dt, frame_start)
+
+    def _advance_time(self, dt: float, frame_start: float) -> None:
+        """LE TEMPS, en solo (sim.TickRunner) : un peu de calcul a chaque
+        image, la partie avance sans figer l'ecran. LA CADENCE (2026-12-03) :
+        il passe APRES le dessin et prend le temps qui reste dans l'image
+        (spent : ce que l'image a deja coute) ; avant, il passait avant et
+        devinait le dessin d'apres l'image d'avant : une semaine qui finit
+        (le brouillard et les zones a redessiner) faisait des images de 30 ms.
+        L'ecran montre la partie de l'image d'avant : 16 ms, invisible. Un
+        combat ne deplace pas la camera et n'arrete pas le temps : toast +
+        journal + epee."""
+        start = self.frame_t0 if self.frame_t0 is not None else frame_start
+        self.runner.frame(
+            dt,
+            hold=self.menu_open or human_dead(self.state, self.state.viewer),
+            spent=time.perf_counter() - start,
+        )

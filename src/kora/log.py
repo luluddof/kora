@@ -12,6 +12,7 @@ N'importe pas pygame.
 import re
 from dataclasses import dataclass, field
 from enum import Enum
+from src.kora import francais
 from src.kora.types import Season, Terrain
 
 
@@ -55,8 +56,10 @@ class GameLog:
         self, kind: LogKind, text: str, year: int, week: int, where=None
     ) -> LogEntry:
         self.seq += 1
+        # La relecture (2026-12-02) : "Famine : 1 morts", "Le clan de Urraur"
+        # ne s'ecrivent plus, d'ou que vienne la phrase (francais.relire).
         entry = LogEntry(
-            year=year, week=week, kind=kind, text=text, seq=self.seq, hex=where
+            year=year, week=week, kind=kind, text=francais.relire(text), seq=self.seq, hex=where
         )
         self.entries.append(entry)
         if len(self.entries) > LOG_CAP:
@@ -77,24 +80,42 @@ class GameLog:
 # morts", une par semaine. A l'ecran (le journal, les nouvelles), les
 # lignes qui se suivent et ne different que par leurs nombres n'en font
 # qu'une : "Famine : 12 morts", de telle semaine a telle autre, 9 fois.
+# L'ACCORD (2026-12-02, le testeur : "Famine : 1 morts") : "1 mort" et "3
+# morts" se repetent (le nom qui suit le nombre compte sans son s), et la
+# somme accorde ce nom (francais.accorde).
 _DIGITS = re.compile(r"\d+")
+_COUNTED = re.compile(r"(\d+)( )([^\W\d_]+)")
+
+
+def _no_plural(match) -> str:
+    word = match.group(3)
+    return "# " + (word[:-1] if len(word) > 2 and word[-1] in "sx" else word)
 
 
 def repeat_key(entry) -> tuple:
     """Ce qui fait que deux lignes se repetent : le genre, le lieu de
-    l'histoire, le texte sans ses nombres."""
-    return (getattr(entry.kind, "value", entry.kind), _DIGITS.sub("#", entry.text))
+    l'histoire, le texte sans ses nombres (ni l'accord du nom qui suit)."""
+    text = _COUNTED.sub(_no_plural, entry.text)
+    return (getattr(entry.kind, "value", entry.kind), _DIGITS.sub("#", text))
 
 
 def merged_text(texts: list[str]) -> str:
-    """Le texte d'un groupe : s'il porte UN nombre, la somme ; sinon le
-    premier de la liste."""
+    """Le texte d'un groupe : s'il porte UN nombre, la somme, et le nom qui
+    le suit accorde ("Famine : 1 mort" x 3 -> "Famine : 3 morts") ; sinon
+    le premier de la liste."""
     first = texts[0]
     nums = [_DIGITS.findall(t) for t in texts]
-    if all(len(n) == 1 for n in nums):
-        total = sum(int(n[0]) for n in nums)
-        return _DIGITS.sub(str(total), first, count=1)
-    return first
+    if not all(len(n) == 1 for n in nums):
+        return first
+    total = sum(int(n[0]) for n in nums)
+    # Un texte qui avait deja la bonne forme (singulier ou pluriel) la donne.
+    for text, n in zip(texts, nums):
+        if (int(n[0]) >= 2) == (total >= 2):
+            return _DIGITS.sub(str(total), text, count=1)
+    merged = _DIGITS.sub(str(total), first, count=1)
+    if total < 2:
+        return merged
+    return _COUNTED.sub(lambda m: f"{m.group(1)} {francais.accorde(total, m.group(3))}", merged, count=1)
 
 
 def group_repeats(rows: list) -> list[dict]:
@@ -114,7 +135,7 @@ def group_repeats(rows: list) -> list[dict]:
             continue
         out.append({"entry": e, "first": e, "count": 1, "texts": [e.text]})
     for g in out:
-        g["text"] = merged_text(g["texts"]) if g["count"] > 1 else g["entry"].text
+        g["text"] = francais.relire(merged_text(g["texts"]) if g["count"] > 1 else g["entry"].text)
         del g["texts"]
     return out
 

@@ -7,6 +7,9 @@ chaque mois l'attachement va vers une cible (distance au chef, zone
 d'influence, prestige, traits, famine, savoirs...). Trop bas, le clan
 n'obeit plus (indocile), puis il part : il fonde son peuple, ou rejoint
 le peuple dans la zone duquel il vit.
+Le monde plein (peoples.MAX_LIVING_TRIBES), un clan pret a fonder son
+peuple ATTEND une place (Band.waits_since, waiting_clans, has_room) : le
+plus ancien part le premier quand une place se libere (releve.py).
 Les chefs vieillissent et meurent ; l'heritier (ou le plus renomme)
 succede. N'importe ni pygame ni render.
 """
@@ -15,8 +18,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from src.kora import francais
 from src.kora import points
-from src.kora import chiefdom, diplo, events, influence, peoples, places, sites, systems, tech, villages
+from src.kora import chiefdom, diplo, events, influence, peoples, places, population, sites, systems, tech, villages
 from src.kora.log import LogKind
 from src.kora.types import Person, Tribe, stay_order
 from src.kora.gamestate import PLAYER_TRIBE_ID, note
@@ -283,7 +287,7 @@ def loyalty_parts(state, band) -> list[tuple[str, float]]:
         reach = bonus.chief_reach
         d = points.lieux(state.world, band, heart)
         if d > reach:
-            parts.append((f"Loin du chef ({d} lieues, emprise {reach})", -min(40.0, 0.8 * (d - reach))))
+            parts.append((f"Loin du chef ({francais.lieues(d)}, emprise {reach})", -min(40.0, 0.8 * (d - reach))))
         if band.population > heart.population:
             parts.append(("Plus nombreux que le clan du chef", -10.0))
     world = state.world
@@ -310,7 +314,7 @@ def loyalty_parts(state, band) -> list[tuple[str, float]]:
         if tribe.settled_at >= 0 and not band.village and band.kind != "armee":
             near = villages.nearest_village(state, band, villages.NEAR)
             if near is not None:
-                parts.append((f"Près de {places.name(near)}", NEAR_VILLAGE))
+                parts.append((f"Près {francais.de(places.name(near))}", NEAR_VILLAGE))
     for notable in band.notables:
         if "ambitieux" in notable.traits:
             parts.append((f"Un ancien ambitieux ({notable.name})", AMBITIOUS_NOTABLE))
@@ -339,7 +343,15 @@ def loyalty_target(state, band) -> float:
 
 def monthly(state) -> None:
     """Attachement des clans, visites du chef, departs ; morts des chefs."""
+    systems.drive(monthly_steps(state))
+
+
+def monthly_steps(state):
+    """monthly en morceaux (sim._week_steps, systems.run_steps) : un peuple
+    a la fois, et le depart d'un clan emancipe (sa recherche d'une terre :
+    ai.head_for_new_land_steps ; 2026-12-02, l'an 48 : 330 ms d'une traite)."""
     for tid in sorted(state.tribes):
+        yield
         tribe = state.tribes[tid]
         bands = [b for b in state.bands.values() if b.tribe_id == tid and b.population > 0]
         if not bands:
@@ -373,7 +385,8 @@ def monthly(state) -> None:
             if band.loyalty < LEAVE and state.story_rng.random() < (LEAVE - band.loyalty) / 40.0:
                 _wants_to_leave(state, band)
         if tribe.settled_at >= 0:
-            _grow_autonomy(state, tribe)
+            yield from _grow_autonomy_steps(state, tribe)
+    yield
     _deaths(state)
 
 
@@ -398,22 +411,22 @@ def autonomy_parts(state, band) -> list[tuple[str, str]]:
 def _autonomy(state, band) -> tuple[float, list]:
     if not gains_autonomy(state, band):
         return 0.0, []
-    parts = [("Le chef gouverne le village", f"+{AUTONOMY_MONTH:.1f}")]
+    parts = [("Le chef gouverne le village", francais.signe(AUTONOMY_MONTH))]
     rate = AUTONOMY_MONTH
     if villages.nearest_village(state, band, villages.NEAR) is None:
         rate += AUTONOMY_FAR
-        parts.append((f"Loin de vos villages (plus de {villages.NEAR} lieues)", f"+{AUTONOMY_FAR:.1f}"))
+        parts.append((f"Loin de vos villages (plus de {villages.NEAR} lieues)", francais.signe(AUTONOMY_FAR)))
     heart = chief_band(state, band.tribe_id)
     reach = tech.bonuses(state.tribes[band.tribe_id]).chief_reach
     if heart is not None and points.lieux(state.world, band, heart) > reach:
         rate += AUTONOMY_REACH
-        parts.append((f"Hors de l'emprise du chef ({reach} lieues)", f"+{AUTONOMY_REACH:.1f}"))
+        parts.append((f"Hors de l'emprise du chef ({francais.lieues(reach)})", francais.signe(AUTONOMY_REACH)))
     if band.loyalty < OBEY:
         rate += AUTONOMY_INDOCILE
-        parts.append(("Indocile : il n'obéit plus", f"+{AUTONOMY_INDOCILE:.1f}"))
+        parts.append(("Indocile : il n'obéit plus", francais.signe(AUTONOMY_INDOCILE)))
     if villages.nearest_village(state, band, villages.NEAR) is not None:
         rate *= AUTONOMY_NEAR
-        parts.append(("Près d'un de vos villages", f"x{AUTONOMY_NEAR:.1f}"))
+        parts.append(("Près d'un de vos villages", "x" + francais.decimal(AUTONOMY_NEAR)))
     # Plus la civilisation a de villages (le sien, ses freres, ses
     # tributaires), plus les clans veulent le leur.
     own = len(sites.of_tribe(state, band.tribe_id, "village"))
@@ -424,7 +437,7 @@ def _autonomy(state, band) -> tuple[float, list]:
     if count > 1:
         pull = 1.0 + AUTONOMY_VILLAGE_PULL * (count - 1)
         rate *= pull
-        parts.append((f"{count} villages dans votre civilisation : chacun veut le sien", f"x{pull:.1f}"))
+        parts.append((f"{count} villages dans votre civilisation : chacun veut le sien", "x" + francais.decimal(pull)))
     return rate, [(label, v.replace(".", ",")) for label, v in parts]
 
 
@@ -441,6 +454,10 @@ def autonomy_months(state, band) -> int:
 
 
 def _grow_autonomy(state, tribe) -> None:
+    systems.drive(_grow_autonomy_steps(state, tribe))
+
+
+def _grow_autonomy_steps(state, tribe):
     ready = []
     for band in sorted((b for b in state.bands.values() if b.tribe_id == tribe.id), key=lambda b: b.id):
         if not gains_autonomy(state, band):
@@ -451,7 +468,7 @@ def _grow_autonomy(state, tribe) -> None:
             _note(
                 state,
                 LogKind.POLITIQUE,
-                f"Le clan de {_name(band)} n'écoute plus guère le village : il parle de partir fonder le sien.",
+                f"Le clan {francais.de(_name(band))} n'écoute plus guère le village : il parle de partir fonder le sien.",
                 band.position,
                 to=tribe.id,
             )
@@ -459,9 +476,87 @@ def _grow_autonomy(state, tribe) -> None:
             ready.append(band)
     if ready:
         # Un depart par peuple et par mois : les clans s'en vont l'un apres
-        # l'autre, pas tous le meme jour.
-        first = min(ready, key=lambda b: (-b.autonomy, b.id))
-        emancipate(state, first.id)
+        # l'autre, pas tous le meme jour. Le monde plein, ils attendent une
+        # place (le plus ancien part le premier : has_room ; la releve des
+        # peuples en libere, releve.py) ; on ne les fait plus rebondir sur
+        # secede chaque mois (117 a 130 refus par an dans sa partie).
+        first = min(ready, key=lambda b: (b.waits_since < 0, b.waits_since, -b.autonomy, b.id))
+        if has_room(state, first):
+            yield
+            yield from emancipate_steps(state, first.id)
+        for band in ready:
+            # Seuls ceux qui n'auraient pas de place attendent (les autres
+            # partiront le mois prochain, comme avant).
+            if band.tribe_id == tribe.id and band.id in state.bands and not has_room(state, band):
+                _waits(state, band)
+
+
+def waiting_clans(state) -> list:
+    """Les clans a 100 % d'independance qui attendent une place dans un monde
+    plein, du plus ancien au plus recent."""
+    out = [
+        b
+        for b in state.bands.values()
+        if b.waits_since >= 0 and b.autonomy >= 100.0 and gains_autonomy(state, b)
+    ]
+    return sorted(out, key=lambda b: (b.waits_since, b.id))
+
+
+def has_room(state, band) -> bool:
+    """Un peuple de plus peut naitre de ce clan : le monde n'est pas plein
+    (peoples.MAX_LIVING_TRIBES), et il reste une place apres les clans qui
+    attendent depuis plus longtemps que lui. Sans personne qui attend : la
+    regle d'avant (des places libres)."""
+    free = peoples.MAX_LIVING_TRIBES - len(living_tribe_ids(state))
+    if free <= 0:
+        return False
+    mine = (band.waits_since if band.waits_since >= 0 else state.tick_count + 1, band.id)
+    ahead = sum(1 for b in waiting_clans(state) if b.id != band.id and (b.waits_since, b.id) < mine)
+    return ahead < free
+
+
+def queue_rank(state, band) -> int:
+    """Sa place dans la file des clans qui attendent (1 : le prochain)."""
+    return 1 + sum(1 for b in waiting_clans(state) if b.id != band.id and (b.waits_since, b.id) < (band.waits_since, band.id))
+
+
+def rank_text(n: int) -> str:
+    return f"{n}{'er' if n == 1 else 'e'}"
+
+
+def autonomy_text(state, band) -> str:
+    """Ou en est l'independance d'un clan, pour SES DEUX FICHES (la fiche de
+    l'unite, le panneau des clans) : le temps qu'il lui faut ; ou, a 100 %,
+    sa place dans la file des clans qui attendent une place (jamais "depart
+    dans ~0 mois")."""
+    if band.autonomy >= 100.0:
+        if band.waits_since >= 0:
+            months = max(0, (state.tick_count - band.waits_since) // 4)
+            return f"indépendance 100 % : attend une place ({rank_text(queue_rank(state, band))} de la file, depuis {months} mois)"
+        return "indépendance 100 % : prêt à partir"
+    months = autonomy_months(state, band)
+    if months <= 0:
+        return f"indépendance {band.autonomy:.0f} % (elle ne grandit plus)"
+    return f"indépendance {band.autonomy:.0f} % (départ dans ~{months} mois)"
+
+
+def _waits(state, band) -> None:
+    """Le clan pret a partir n'a pas de place : il attend son tour (il
+    n'obeit plus guere) ; le joueur l'apprend une fois."""
+    band.loyalty = min(band.loyalty, 30.0)
+    if band.waits_since >= 0:
+        return
+    band.waits_since = state.tick_count
+    tribe = state.tribes.get(band.tribe_id)
+    if tribe is not None and tribe.is_player:
+        _note(
+            state,
+            LogKind.POLITIQUE,
+            f"Le clan {francais.de(_name(band))} veut fonder son village, mais le monde est plein : il attend qu'une place se libère "
+            f"({rank_text(queue_rank(state, band))} de la file ; le plus ancien part le premier).",
+            band.position,
+            to=tribe.id,
+        )
 
 
 def emancipate(state, band_id: int) -> int:
@@ -469,11 +564,17 @@ def emancipate(state, band_id: int) -> int:
     sous son propre chef (secede sans rancune). Il s'en va chercher sa terre,
     loin des villages (ai.find_new_land, par systems.EMANCIPATED) : il ne s'installe pas au pied du
     village qu'il quitte."""
+    return systems.drive(emancipate_steps(state, band_id))
+
+
+def emancipate_steps(state, band_id: int):
+    """emancipate en morceaux (la recherche de sa terre) ; sa valeur est
+    celle d'emancipate."""
     new = secede(state, band_id, independence=True)
     if new:
         # Ou il part (systems.EMANCIPATED : l'IA lui cherche une terre).
         for path in systems.EMANCIPATED:
-            systems.fn(path)(state, state.bands[band_id])
+            yield from systems.run_steps(path, state, state.bands[band_id])
     return new
 
 
@@ -599,7 +700,8 @@ def secede(state, band_id: int, hostile: bool = False, independence: bool = Fals
     """Le clan quitte sa tribu. Rend le peuple qu'il rejoint ou fonde (0 :
     il reste, faute de place). Independance (apres les villages) : il ne
     rejoint pas un peuple etranger, il fonde le sien, de la meme
-    civilisation (le monde plein : il attend)."""
+    civilisation (le monde plein : il attend, sans perdre sa marche, et le
+    plus ancien des clans qui attendent part le premier : has_room)."""
     band = state.bands.get(band_id)
     if band is None or is_chief_band(state, band):
         # Le chef ne quitte pas son peuple (une carte "le clan veut partir"
@@ -610,25 +712,34 @@ def secede(state, band_id: int, hostile: bool = False, independence: bool = Fals
         # Un peuple fixe : le clan qui part fonde le sien, de la meme
         # civilisation ; il ne passe pas chez un voisin.
         independence = True
-    band.order = stay_order()
-    band.path = []
-    band.intent_prey = 0
-    band.retreating = False
     host = 0 if independence else influence.foreign_zone(state.world, band.position, band.tribe_id)
     joined = 0
     civ = civ_of(state, parent)
-    if (
+    joins = bool(
         host
         and host in state.tribes
         and state.tribes[host].prestige >= parent.prestige - 10
         and not diplo.relation(state, host, parent.id) <= -50
-    ):
+    )
+    if not joins and not has_room(state, band):
+        # Le monde est plein (ou d'autres clans attendent depuis plus
+        # longtemps) : le clan attend d'avoir la place de partir (son
+        # independance reste a 100, il n'obeit plus guere). Il garde sa
+        # marche : on ne l'arrete plus chaque mois (2026-12-02).
+        band.loyalty = min(band.loyalty, 30.0)
+        return 0
+    band.order = stay_order()
+    band.path = []
+    band.intent_prey = 0
+    band.retreating = False
+    band.waits_since = -1
+    if joins:
         joined = host
         band.tribe_id = host
         band.loyalty = 60.0
         diplo.add_mod(state, host, parent.id, "debauchage", -20, actor=host)
-        text = f"Le clan de {_name(band)} a rejoint les {state.tribes[host].name} !"
-    elif len(living_tribe_ids(state)) < peoples.MAX_LIVING_TRIBES:
+        text = f"Le clan {francais.de(_name(band))} a rejoint les {state.tribes[host].name} !"
+    else:
         tid = max(state.next_tribe_id, max(state.tribes) + 1)
         state.next_tribe_id = tid + 1
         if parent.culture == "joueur":
@@ -665,19 +776,14 @@ def secede(state, band_id: int, hostile: bool = False, independence: bool = Fals
         joined = tid
         if parent.settled_at >= 0:
             text = (
-                f"Le clan de {_name(band)} ({band.population} personnes) prend son indépendance : "
+                f"Le clan {francais.de(_name(band))} ({band.population} personnes) prend son indépendance : "
                 f"les {name}, de votre civilisation, fonderont leurs propres villages sous leur propre chef."
             )
         else:
             text = (
-                f"Le clan de {_name(band)} ({band.population} personnes) s'en va "
+                f"Le clan {francais.de(_name(band))} ({band.population} personnes) s'en va "
                 f"et fonde son propre peuple : les {name}."
             )
-    else:
-        # Le monde est plein : le clan attend d'avoir la place de partir
-        # (son independance reste a 100, il n'obeit plus guere).
-        band.loyalty = min(band.loyalty, 30.0)
-        return 0
     if parent.heir and band.leader is not None and parent.heir == band.leader.pid:
         parent.heir = 0
     if parent.is_player:
@@ -921,20 +1027,24 @@ def battle_death(state, band) -> bool:
 
 
 def band_lines_extra(state, band) -> list[str]:
-    """Lignes de la fiche de bande : chef, attachement."""
+    """Lignes de la fiche de bande : chef, attachement ; ses morts de faim
+    de l'annee (population.famine_line)."""
+    hunger = population.famine_line(band, state.tick_count)
     if band.leader is None:
-        return []
+        return [hunger] if hunger else []
     lead = describe(state, band.leader)
     if is_chief_band(state, band):
-        return [f"Chef de la tribu : {lead}"]
+        return [f"Chef de la tribu : {lead}"] + ([hunger] if hunger else [])
     if band.kind == "armee":
         return [f"Chef de guerre : {lead}"]
-    out = [f"Clan de {lead}", f"Attachement : {band.loyalty:.0f} ({mood(state, band)})"]
+    out = [f"Clan {francais.de(lead)}", f"Attachement : {band.loyalty:.0f} ({mood(state, band)})"]
     if gains_autonomy(state, band):
-        months = autonomy_months(state, band)
-        out[1] += f"  ·  indépendance {band.autonomy:.0f} % (~{months} mois)"
+        # Un monde plein : il attend son tour (releve.py libere des places).
+        out[1] += "  ·  " + autonomy_text(state, band)
     if band.notables:
         out[1] += "  ·  anciens : " + ", ".join(p.name for p in band.notables)
+    if hunger:
+        out.append(hunger)
     return out
 
 

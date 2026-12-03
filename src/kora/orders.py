@@ -134,7 +134,7 @@ def band_actions(state, band_id: int) -> dict[str, str]:
     if not listens:
         out["camp"] = out["deposit"] = out["withdraw"] = INDOCILE
     elif band.village:
-        out["camp"] = "Le village est fixe"
+        out["camp"] = "Le village est fixé"
         out["deposit"] = out["withdraw"] = GRANARY
     else:
         if here is not None and here.kind == "camp":
@@ -152,7 +152,8 @@ def camp_label(state, band_id: int) -> str:
     if band is not None:
         here = sites.own_site_at(state, band)
         if here is not None and here.kind == "camp":
-            return "Lever le camp"
+            # La touche C leve aussi le camp (partie_carte : K_c -> "camp").
+            return "Lever le camp [C]"
     return "Camper [C]"
 
 

@@ -10,7 +10,7 @@ clan indocile qui vit sa vie (sans raider).
 
 Une bande nomade : fonder un village la ou c'est fertile (et pres des
 rivieres), partir chercher une terre (un clan emancipe : find_new_land,
-_settler, _go_settle ; VILLAGE_SPACING), camper si elle est bien nourrie,
+_settler, _go_settle_steps ; VILLAGE_SPACING), camper si elle est bien nourrie,
 vider les caches, se regrouper, se scinder (AI_SPLIT_POP), chercher la
 meilleure collecte (_pick_hex), raider (ai_war.py : jamais un combat perdu
 d'avance). Un village (_village_ai) : batir au printemps sur le surplus
@@ -41,7 +41,7 @@ from src.kora.ai_war import (
     unsafe_spots,
     wins,
 )
-from src.kora import approach, chiefdom, chiefs, diplo, goods, ost, places, ravage, siege, sites, villages
+from src.kora import approach, chiefdom, chiefs, diplo, goods, ost, places, ravage, siege, sites, systems, villages
 from src.kora.peoples import culture_of
 from src.kora.battle import band_force, band_quality, defense_force
 from src.kora.bands import (
@@ -52,6 +52,7 @@ from src.kora.bands import (
     forage_hexes,
     is_shielded,
     set_goto,
+    set_goto_steps,
     set_march_to_band,
     split_band,
 )
@@ -108,6 +109,26 @@ def _pick_hex(
     avoid=None,
     min_dist: int = 0,
 ):
+    return systems.drive(_pick_hex_steps(state, band, radius, prefer, avoid, min_dist))
+
+
+# Les cases regardees par morceau (_pick_hex_steps), les candidats affines.
+PICK_PER_PIECE = 96
+REFINE_PER_PIECE = 4
+
+
+def _pick_hex_steps(
+    state: GameState,
+    band: Band,
+    radius: int,
+    prefer=None,
+    avoid=None,
+    min_dist: int = 0,
+):
+    """_pick_hex en morceaux (ai._decide_steps) : PICK_PER_PIECE cases
+    regardees, puis REFINE_PER_PIECE candidats affines par morceau (jusqu'a
+    24 ms d'une traite sur une partie de l'an 48) ; sa valeur est la case
+    choisie. Le hasard est tire a la fin, comme d'une traite."""
     avoid = avoid or set()
     tribe = state.tribes.get(band.tribe_id)
     water_ok = bool(tribe and tribe.cabotage)
@@ -130,6 +151,8 @@ def _pick_hex(
     # l'affinage regarde les voisins.
     stride = 3 if radius > 15 else 2 if radius > 12 else 1
     for i in range(0, len(around), stride):
+        if i and i % (PICK_PER_PIECE * stride) == 0:
+            yield
         h = around[i]
         if h in avoid or h == band.position:
             continue
@@ -161,7 +184,9 @@ def _pick_hex(
     # Affiner les meilleurs candidats avec la vraie collecte (rayon 2),
     # moins la part prise par les bandes deja proches.
     refined: list[tuple[float, object]] = []
-    for val, h in scored[:AI_REFINE]:
+    for n, (val, h) in enumerate(scored[:AI_REFINE]):
+        if n % REFINE_PER_PIECE == 0:
+            yield
         liking = val - food_production(
             state.world, h, state.world.hex_season(h), herd=herd, bonus=know
         )
@@ -307,6 +332,12 @@ def find_new_land(state: GameState, band: Band):
     # un village nait ou disparait). Revue du 2026-11-27 : la cle n'avait
     # ni le point ni l'irrigation, la reponse dependait de qui demandait le
     # premier.
+    return systems.drive(find_new_land_steps(state, band))
+
+
+def find_new_land_steps(state: GameState, band: Band):
+    """find_new_land en morceaux (l'IA : head_for_new_land_steps) : un
+    morceau par paquet de cases examinees (_new_land_steps)."""
     world = state.world
     memo = getattr(world, "_lands", None)
     if memo is None:
@@ -329,7 +360,7 @@ def find_new_land(state: GameState, band: Band):
         (NEW_LAND_FAR, 6, VILLAGE_SPACING),
         (NEW_LAND_RADIUS, 3, CROWDED_SPACING),
     ):
-        spot = _new_land(state, band, radius, spacing, step)
+        spot = yield from _new_land_steps(state, band, radius, spacing, step)
         if spot is not None:
             found = spot
             break
@@ -385,13 +416,23 @@ def good_land(state: GameState, tribe_id: int, h, spacing: int, homes: list | No
     return good
 
 
+# Les cases examinees par morceau (_new_land_steps).
+LAND_PER_PIECE = 8
+
+
 def _new_land(state: GameState, band: Band, radius: int, spacing: int, step: int = 3):
+    return systems.drive(_new_land_steps(state, band, radius, spacing, step))
+
+
+def _new_land_steps(state: GameState, band: Band, radius: int, spacing: int, step: int = 3):
     world = state.world
     # Un village plus loin que radius + spacing ne gene aucune case du disque.
     reach = radius + spacing
     homes = [v for v in _village_hexes(state) if points.lieux(world, v, band) < reach]
     best, best_v = None, -1.0
-    for h in world.hexes_in_radius(band.position, radius)[::step]:
+    for n, h in enumerate(world.hexes_in_radius(band.position, radius)[::step]):
+        if n % LAND_PER_PIECE == LAND_PER_PIECE - 1:
+            yield
         good = good_land(state, band.tribe_id, h, spacing, homes)
         if not good:
             continue
@@ -418,10 +459,11 @@ def settle_spacing(state: GameState, tribe) -> int:
     return VILLAGE_SPACING if state.clock.year - tribe.founded < SETTLE_PATIENCE_YEARS else CROWDED_SPACING
 
 
-def _go_settle(state: GameState, band: Band, weeks: float) -> bool:
+def _go_settle_steps(state: GameState, band: Band, weeks: float):
     """Le clan parti va a sa terre, y campe et y attend la belle saison
     pour fonder son village (_try_found_village). Affame, il va d'abord
-    manger. Rend True s'il suit ce plan."""
+    manger. Rend True s'il suit ce plan. En morceaux (la recherche du
+    chemin : head_for_new_land_steps)."""
     if not _settler(state, band) or weeks < 1.5:
         return False
     if band.path:
@@ -431,17 +473,24 @@ def _go_settle(state: GameState, band: Band, weeks: float) -> bool:
         if sites.own_site_at(state, band) is None and not sites.camp_block(state, band.id):
             sites.make_camp(state, band.id)
         return True
-    head_for_new_land(state, band)
+    yield from head_for_new_land_steps(state, band)
     return bool(band.path)
 
 
 def head_for_new_land(state: GameState, band: Band) -> None:
-    spot = find_new_land(state, band)
+    systems.drive(head_for_new_land_steps(state, band))
+
+
+def head_for_new_land_steps(state: GameState, band: Band):
+    """head_for_new_land en morceaux : la terre (une recherche courte), puis
+    le chemin (jusqu'a 6 000 lieux : path.astar_steps)."""
+    spot = yield from find_new_land_steps(state, band)
     if spot is not None:
+        yield
         # Une terre a 20-40 cases demande plus de 1 200 noeuds de recherche :
         # avec ce plafond le chemin echouait toujours et le clan errait des
         # annees sans jamais fonder (sa partie, an 48 : 6 clans bloques).
-        set_goto(state, band.id, spot, max_nodes=6000, max_cost=3000)
+        yield from set_goto_steps(state, band.id, spot, max_nodes=6000, max_cost=3000)
 
 
 def _settle_ai(state: GameState, band: Band) -> bool:
@@ -866,6 +915,11 @@ def _seek_cache(state: GameState, band: Band, weeks: float) -> bool:
 
 def _regroup(state: GameState, band: Band, weeks: float) -> bool:
     """Un clan qui se detache (mais obeit encore) revient vers le chef."""
+    return systems.drive(_regroup_steps(state, band, weeks))
+
+
+def _regroup_steps(state: GameState, band: Band, weeks: float):
+    """_regroup en morceaux (le chemin : bands.set_goto_steps)."""
     if weeks < 3 or chiefs.is_chief_band(state, band) or not chiefs.obeys(state, band):
         return False
     if band.loyalty >= 55:
@@ -873,28 +927,37 @@ def _regroup(state: GameState, band: Band, weeks: float) -> bool:
     heart = chiefs.chief_band(state, band.tribe_id)
     if heart is None or points.lieux(state.world, heart, band) <= 6:
         return False
-    set_goto(state, band.id, heart.position, max_nodes=500, max_cost=900)
+    yield from set_goto_steps(state, band.id, heart.position, max_nodes=500, max_cost=900)
     return bool(band.path)
 
 
 def decide_ai(state: GameState) -> None:
+    systems.drive(decide_ai_steps(state))
+
+
+def decide_ai_steps(state: GameState):
+    """decide_ai en morceaux : une bande a la fois (sim.TickRunner dessine
+    entre deux). Les caches de la phase (band_grid, force_memo, rel_memo)
+    vivent sur la partie jusqu'a la fin ; TickRunner les cache a l'ecran
+    entre deux morceaux (sim.PHASE_MEMOS)."""
     # Pendant les decisions, les bandes ne bougent pas : grille de voisinage
     # et forces calculees une fois (voir bands.bands_near, battle.side_force).
     state.band_grid = build_band_grid(state)
     state.force_memo = {}
     try:
         with diplo.frozen_relations(state):
-            _decide(state)
+            yield from _decide_steps(state)
     finally:
         state.band_grid = None
         state.force_memo = None
 
 
-def _decide(state: GameState) -> None:
+def _decide_steps(state: GameState):
     # Chaque semaine, pour toutes les bandes : raids en cours et ralliements.
     recheck_hunts(state)
     advance_plans(state)
     for band in list(state.bands.values()):
+        yield
         tribe = state.tribes.get(band.tribe_id)
         if tribe is None or band.population <= 0:
             continue
@@ -924,21 +987,22 @@ def _decide(state: GameState) -> None:
                 continue
             if _settle_ai(state, band):
                 continue
-            if _go_settle(state, band, weeks):
+            if (yield from _go_settle_steps(state, band, weeks)):
                 continue
             if _camp_care(state, band, weeks):
                 continue
             if _seek_cache(state, band, weeks):
                 continue
-            if _regroup(state, band, weeks):
+            if (yield from _regroup_steps(state, band, weeks)):
                 continue
         if not tribe.is_player and _should_split(state, band, weeks):
             nid = split_band(state, band.id)
             if nid is not None:
                 child = state.bands[nid]
-                spot = _pick_hex(state, child, 16, prefer, min_dist=AI_SPLIT_AWAY)
+                spot = yield from _pick_hex_steps(state, child, 16, prefer, min_dist=AI_SPLIT_AWAY)
                 if spot is not None:
-                    set_goto(state, nid, spot, max_nodes=400, max_cost=800)
+                    yield
+                    yield from set_goto_steps(state, nid, spot, max_nodes=400, max_cost=800)
                 weeks = _stock_weeks(band)
         if band.path and weeks >= 2:
             continue
@@ -951,19 +1015,21 @@ def _decide(state: GameState) -> None:
                 band.path = []
                 band.order = stay_order()
                 continue
-            target = _pick_hex(state, band, 24, prefer)
+            target = yield from _pick_hex_steps(state, band, 24, prefer)
             if target is not None:
-                set_goto(state, band.id, target, max_nodes=400, max_cost=800)
+                yield
+                yield from set_goto_steps(state, band.id, target, max_nodes=400, max_cost=800)
                 if band.order.target_hex is not None:
                     band.recent_goals.append(band.order.target_hex)
                     band.recent_goals = band.recent_goals[-10:]
                 continue
         if state.clock.weeks_until_winter() <= 4 and weeks < 6:
-            valley = _pick_hex(
+            valley = yield from _pick_hex_steps(
                 state, band, 24, {Terrain.VALLEE}, avoid=recent, min_dist=2
             )
             if valley is not None:
-                set_goto(state, band.id, valley, max_nodes=400, max_cost=800)
+                yield
+                yield from set_goto_steps(state, band.id, valley, max_nodes=400, max_cost=800)
                 if band.order.target_hex is not None:
                     band.recent_goals.append(band.order.target_hex)
                     band.recent_goals = band.recent_goals[-10:]
@@ -988,11 +1054,12 @@ def _decide(state: GameState) -> None:
                 band.order = stay_order()
             continue
         roam_pref = culture.roam if culture.roam is not None else prefer
-        roam = _pick_hex(
+        roam = yield from _pick_hex_steps(
             state, band, 14, roam_pref, avoid=recent, min_dist=4
         )
         if roam is not None:
-            set_goto(state, band.id, roam, max_nodes=400, max_cost=800)
+            yield
+            yield from set_goto_steps(state, band.id, roam, max_nodes=400, max_cost=800)
             if band.order.target_hex is not None:
                 band.recent_goals.append(band.order.target_hex)
                 band.recent_goals = band.recent_goals[-10:]

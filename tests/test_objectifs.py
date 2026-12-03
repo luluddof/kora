@@ -49,27 +49,49 @@ def test_no_path_once_the_people_has_a_village():
 
 
 def test_a_starving_band_raises_a_red_alert_that_leads_to_it():
-    st = _game()
+    # Au desert, la collecte ne nourrit pas la bande : elle meurt de faim.
+    st = _game(Terrain.DESERT)
     b = st.bands[1]
-    assert not [a for a in objectifs.alertes(st) if a["key"] == f"faim:{b.id}"]
+    # Avant : l'alerte des vivres (ils s'epuisent), pas encore la faim.
+    assert not [a for a in objectifs.alertes(st) if "meurt de faim" in a["text"]]
     b.famine_tick = st.tick_count
     st.tick_count += 1
     b.famine_tick = st.tick_count
     alerts = objectifs.alertes(st)
     mine = [a for a in alerts if a["key"] == f"faim:{b.id}"]
-    assert mine and mine[0]["tone"] == "danger"
+    assert mine and mine[0]["tone"] == "danger" and "meurt de faim" in mine[0]["text"]
     assert mine[0]["action"] == f"tribe_see:{b.id}"
+
+
+def test_a_band_that_eats_again_is_not_said_to_starve():
+    # Le testeur (2026-12-02) : "meurt de faim" alors que la collecte
+    # suffisait. La faim de la semaine passee, la collecte d'ici nourrit tout
+    # le monde : elle se remet, l'alerte n'est plus rouge.
+    st = _game()
+    b = st.bands[1]
+    st.tick_count += 1
+    b.famine_tick = st.tick_count
+    mine = [a for a in objectifs.alertes(st) if a["key"] == f"faim:{b.id}"]
+    assert mine and mine[0]["tone"] == "alerte" and "se remet" in mine[0]["text"]
 
 
 def test_alerts_put_the_gravest_first():
     st = _game(Terrain.DESERT)
     b = st.bands[1]
-    b.stock = 2.0 * b.population  # disette (la collecte du desert ne suffit pas)
+    # La collecte du desert ne suffit pas : des vivres pour une dizaine de
+    # semaines, l'alerte (ocre) ; pour deux ou trois, le danger (rouge).
+    b.stock = 10.0 * b.population
     st.tick_count += 1
     alerts = objectifs.alertes(st)
     tones = [a["tone"] for a in alerts]
     assert tones == sorted(tones, key=lambda t: objectifs.GRAVITY[t])
     assert any(a["tone"] == "alerte" for a in alerts)
+    b.stock = 2.0 * b.population
+    st.tick_count += 1
+    alerts = objectifs.alertes(st)
+    tones = [a["tone"] for a in alerts]
+    assert tones == sorted(tones, key=lambda t: objectifs.GRAVITY[t])
+    assert tones[0] == "danger"
 
 
 def test_event_effects_have_a_meaning_not_a_colour():

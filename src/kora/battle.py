@@ -55,7 +55,7 @@ from src.kora.bands import (
     fighters,
     gain_prestige,
     is_shielded,
-    set_goto,
+    set_goto_steps,
     stock_max,
 )
 from src.kora.gamestate import GameState, PLAYER_TRIBE_ID, humans, is_human, note
@@ -558,11 +558,17 @@ def _hits(state, bt, side: Side, hit: float, prudent: bool) -> tuple[int, int]:
 
 def day(state, bt) -> bool:
     """Un jour de bataille. Rend True si elle est finie."""
+    return systems.drive(day_steps(state, bt))
+
+
+def day_steps(state, bt):
+    """day en morceaux (advance_steps) : la fin de la bataille (le repli
+    des vaincus, ses chemins) rend la main entre deux recherches."""
     if bt.outcome:
         return True
     a, d = _now(state, bt, True), _now(state, bt, False)
     if not a.bands or not d.bands or a.total() <= 0 or d.total() <= 0:
-        _end(state, bt, a, d, a if (not a.bands or a.total() <= 0) else d, "deroute")
+        yield from _end_steps(state, bt, a, d, a if (not a.bands or a.total() <= 0) else d, "deroute")
         return True
     rng = random.Random(_seed_day(state, bt))
     volley = units.VOLLEY if bt.day == 0 else units.VOLLEY_LATER
@@ -588,14 +594,14 @@ def day(state, bt) -> bool:
     _ai_retreat(state, bt, a, d)
     if bt.morale_a < ROUT or bt.morale_d < ROUT or a.total() <= 0 or d.total() <= 0:
         broken = a if (a.total() <= 0 or (d.total() > 0 and bt.morale_a <= bt.morale_d)) else d
-        _end(state, bt, a, d, broken, "deroute")
+        yield from _end_steps(state, bt, a, d, broken, "deroute")
         return True
     if bt.retreat:
-        _end(state, bt, a, d, a if bt.retreat == "a" else d, "retraite")
+        yield from _end_steps(state, bt, a, d, a if bt.retreat == "a" else d, "retraite")
         return True
     if bt.day >= MAX_DAYS:
         broken = a if a.power() * max(1.0, bt.morale_a) <= d.power() * max(1.0, bt.morale_d) else d
-        _end(state, bt, a, d, broken, "retraite")
+        yield from _end_steps(state, bt, a, d, broken, "retraite")
         return True
     return False
 
@@ -665,11 +671,17 @@ def _ai_retreat(state, bt, a: Side, d: Side) -> None:
 def advance(state, days: int, humans: bool) -> None:
     """Faire avancer les batailles de `days` jours (humans : aussi celles
     d'un joueur)."""
+    systems.drive(advance_steps(state, days, humans))
+
+
+def advance_steps(state, days: int, humans: bool):
+    """advance en morceaux (sim._week_steps) : un jour de bataille a la fois."""
     for bt in sorted(battles(state), key=lambda b: b.uid):
         if bt.outcome or (not humans and involves_human(state, bt)):
             continue
         for _ in range(days):
-            if day(state, bt):
+            yield
+            if (yield from day_steps(state, bt)):
                 break
     state.battles = [bt for bt in battles(state) if not bt.outcome]
 
@@ -690,6 +702,11 @@ def ask_retreat(state, tid: int, band_id: int) -> str:
 
 def _end(state, bt, a: Side, d: Side, broken: Side, outcome: str) -> None:
     """La fin de la bataille : poursuite, repli, butin, village pris."""
+    systems.drive(_end_steps(state, bt, a, d, broken, outcome))
+
+
+def _end_steps(state, bt, a: Side, d: Side, broken: Side, outcome: str):
+    """_end en morceaux : le repli de chaque bande vaincue (_retreat_steps)."""
     h = bt.hex
     lose, win = (a, d) if broken is a else (d, a)
     winner = win.main or _alive(state, bt.defenders if broken is a else bt.attackers)[:1] or None
@@ -707,7 +724,7 @@ def _end(state, bt, a: Side, d: Side, broken: Side, outcome: str) -> None:
     for b in on_hex:
         if b.village:
             continue
-        fled = _retreat(state, b, winner)
+        fled = yield from _retreat_steps(state, b, winner)
         if b is loser:
             encircled = not fled
     if not village and lose.bands:
@@ -924,7 +941,7 @@ def log_suffix(state, res: Result, me: int | None = None) -> str:
         mine = res.loser.tribe_id == (PLAYER_TRIBE_ID if me is None else me)
         left = res.report.get("scattered", 0)
         if left:
-            return f" La bande est dispersée ; {left} survivants rejoignent les leurs."
+            return " La bande est dispersée ; " + ("un survivant rejoint les siens." if left == 1 else f"{left} survivants rejoignent les leurs.")
         what = "troupe" if res.loser.kind == "armee" else "bande"
         return f" Votre {what} est anéantie." if mine else " Ils sont anéantis !"
     if res.outcome == "rase":
@@ -1118,7 +1135,15 @@ def defense_force(state: GameState, band: Band, by: int = 0) -> float:
     return force * cover * morale / (MORALE_BASE + KIN_MORALE)
 
 
+# Les cases de repli examinees par morceau (_retreat_sites_steps).
+RETREAT_PER_PIECE = 16
+
+
 def _retreat_sites(state: GameState, band: Band, winner: Band) -> list[Hex]:
+    return systems.drive(_retreat_sites_steps(state, band, winner))
+
+
+def _retreat_sites_steps(state: GameState, band: Band, winner: Band):
     # Cases candidates, meilleures d'abord : loin des autres tribus ET
     # nourricieres. Le joueur ne se replie que sur des cases explorees.
     world = state.world
@@ -1137,7 +1162,9 @@ def _retreat_sites(state: GameState, band: Band, winner: Band) -> list[Hex]:
         and points.lieux(world, b, band) <= span
     ]
     scored: list[tuple[float, Hex]] = []
-    for h in points.around(world, band, RETREAT_SEARCH_RADIUS)[::2]:
+    for n, h in enumerate(points.around(world, band, RETREAT_SEARCH_RADIUS)[::2]):
+        if n % RETREAT_PER_PIECE == RETREAT_PER_PIECE - 1:
+            yield
         if h == band.position or enter_cost_for(world, h, water_ok) is None:
             continue
         if player and not is_explored(state, h, band.tribe_id):
@@ -1158,6 +1185,11 @@ def _retreat_sites(state: GameState, band: Band, winner: Band) -> list[Hex]:
 def _retreat(state: GameState, loser: Band, winner: Band) -> bool:
     """Le vaincu part a pied vers ses soeurs, un de ses lieux, sinon une case
     sure. Rend False s'il n'a nulle part ou aller (encercle)."""
+    return systems.drive(_retreat_steps(state, loser, winner))
+
+
+def _retreat_steps(state: GameState, loser: Band, winner: Band):
+    """_retreat en morceaux : les cases sures, puis un chemin par but."""
     loser.order = stay_order()
     loser.path = []
     loser.shield_until = state.tick_count + RETREAT_MIN_SHIELD
@@ -1184,8 +1216,10 @@ def _retreat(state: GameState, loser: Band, winner: Band) -> bool:
         ),
         key=lambda h: points.lieux(state.world, h, loser),
     )
-    for goal in [a.position for a in allies] + camps + _retreat_sites(state, loser, winner):
-        set_goto(state, loser.id, goal)
+    safe = yield from _retreat_sites_steps(state, loser, winner)
+    for goal in [a.position for a in allies] + camps + safe:
+        yield
+        yield from set_goto_steps(state, loser.id, goal)
         if loser.path:
             loser.retreating = True
             return True

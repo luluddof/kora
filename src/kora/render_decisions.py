@@ -10,12 +10,16 @@ contenu.
     route, un peuple : les fleches pour changer), CE QUE CA COUTE, CE QUE CA
     FAIT, le bouton Decider.
 La mise en page est faite au dessin (r.decisions_hits) ; decisions_hit la
-lit. Le contenu est calcule une fois par semaine de jeu (et quand la cible
-change), pas a chaque image. Tout changement passe par commands.py
-("decide").
+lit. Le contenu (_rows) se garde sur la partie et se refait chaque semaine
+de jeu, quelques decisions par image (ROWS_BUDGET : 20 ms d'un bloc a l'an
+48, a chaque semaine, a la vitesse 5, 2026-12-02) ; tout de suite quand la
+cible change ou qu'un ordre s'applique (Play.issue l'oublie : forget_rows).
+Tout changement passe par commands.py ("decide").
 """
 
 from __future__ import annotations
+
+import time
 
 import pygame
 
@@ -67,40 +71,83 @@ def cycle_target(state, ui, did: str, step: int) -> None:
     ui.setdefault("dec_target", {})[did] = options[(i + step) % len(options)]
 
 
+# Le calcul des fiches permis par image, quand une semaine les a vieillies
+# (les fiches d'avant restent a l'ecran le temps de les refaire).
+ROWS_BUDGET = 0.003
+
+
+def _row(state, ui, me: int, did: str) -> dict:
+    """La fiche d'une decision : etat, conditions, cout, effets, cible."""
+    d = decisions.DECISIONS[did]
+    target = target_of(state, ui, did)
+    status, label = decisions.status(state, me, did, target)
+    targets = decisions.targets_of(state, me, did) if d.targets is not None else []
+    return {
+        "status": status,
+        "label": label,
+        "needs": decisions.needs(state, me, did, target),
+        "cost": d.cost(state, me, target),
+        "effects": d.effects(state, me, target),
+        "target": target,
+        "targets": len(targets),
+        "index": targets.index(target) + 1 if target in targets else 0,
+        "target_name": d.target_name(state, me, target) if d.target_name is not None and target is not None else "",
+    }
+
+
+def forget_rows(state, did: str | None = None) -> None:
+    """Un ordre vient de s'appliquer (Play.issue) : les fiches se refont,
+    celle de la decision prise (did) tout de suite (prise en pause, elle
+    passe "En repos" a l'image suivante, son bouton s'eteint), les autres
+    dans les images qui suivent (ROWS_BUDGET)."""
+    box = state.__dict__.get("_decisions_rows")
+    if box is None:
+        return
+    box["todo"] = list(decisions.DECISIONS)
+    if did is not None:
+        box["rows"].pop(did, None)
+
+
 def _rows(r, state, ui) -> dict:
-    """did -> la fiche (etat, conditions, cout, effets, cible...), calculee
-    une fois par semaine et par choix de cibles."""
+    """did -> la fiche (_row). Elles se gardent SUR LA PARTIE (une memoire
+    partagee se range sur son objet) ; la semaine suivante, elles se refont
+    quelques-unes par image (ROWS_BUDGET) ; une fiche qui manque (le peuple
+    vu qui change, une cible changee) se fait tout de suite."""
     me = state.viewer
-    chosen = tuple(sorted((ui.get("dec_target") or {}).items(), key=lambda kv: kv[0]))
-    key = (state.tick_count, me, chosen, id(state))
-    cache = getattr(r, "_decisions_cache", None)
-    if cache is not None and cache[0] == key:
-        return cache[1]
-    out = {}
-    for did, d in decisions.DECISIONS.items():
-        target = target_of(state, ui, did)
-        status, label = decisions.status(state, me, did, target)
-        targets = decisions.targets_of(state, me, did) if d.targets is not None else []
-        out[did] = {
-            "status": status,
-            "label": label,
-            "needs": decisions.needs(state, me, did, target),
-            "cost": d.cost(state, me, target),
-            "effects": d.effects(state, me, target),
-            "target": target,
-            "targets": len(targets),
-            "index": targets.index(target) + 1 if target in targets else 0,
-            "target_name": d.target_name(state, me, target) if d.target_name is not None and target is not None else "",
-        }
-    r._decisions_cache = (key, out)
-    return out
+    chosen = dict(ui.get("dec_target") or {})
+    box = state.__dict__.get("_decisions_rows")
+    if box is None or box["me"] != me:
+        box = {"me": me, "chosen": chosen, "week": state.tick_count, "rows": {}, "todo": list(decisions.DECISIONS)}
+        state.__dict__["_decisions_rows"] = box
+    if box["chosen"] != chosen:
+        # Une cible changee (les fleches) : sa fiche, tout de suite.
+        for did in set(box["chosen"]) | set(chosen):
+            if box["chosen"].get(did) != chosen.get(did):
+                box["rows"].pop(did, None)
+        box["chosen"] = chosen
+    if box["week"] != state.tick_count:
+        box["week"] = state.tick_count
+        box["todo"] = list(decisions.DECISIONS)
+    rows, todo = box["rows"], box["todo"]
+    start = time.perf_counter()
+    for did in decisions.DECISIONS:
+        if did not in rows:
+            rows[did] = _row(state, ui, me, did)
+            if did in todo:
+                todo.remove(did)
+    while todo and time.perf_counter() - start < ROWS_BUDGET:
+        did = todo.pop(0)
+        rows[did] = _row(state, ui, me, did)
+    return rows
 
 
 def decisions_ready(r, state, ui) -> bool:
-    """L'onglet vient avec le premier village, ou une decision possible."""
-    if sites.of_tribe(state, state.viewer, "village"):
+    """L'onglet vient avec le premier village, ou une decision possible ou
+    deja prise (en repos) ; ouvert, il reste (2026-12-02 : le bouton
+    disparaissait sous l'ecran ouvert quand plus rien n'etait possible)."""
+    if ui.get("decisions_open") or sites.of_tribe(state, state.viewer, "village"):
         return True
-    return possible_count(r, state, ui) > 0
+    return any(row["status"] in ("possible", "repos") for row in _rows(r, state, ui).values())
 
 
 def decisions_alert(r, state, ui) -> bool:

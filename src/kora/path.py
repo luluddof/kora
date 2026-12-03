@@ -28,7 +28,7 @@ import math
 
 # path et points s'appellent l'un l'autre (la duree d'un trajet rejoue la
 # marche ; la marche coupee cherche un detour) : modules entiers.
-from src.kora import points
+from src.kora import points, systems
 from src.kora.types import Hex
 from src.kora.world import (
     COST_VAR_MIN,
@@ -116,6 +116,28 @@ def astar(
     water_ok: bool = False,
     costs: dict | None = None,
 ) -> list[Hex] | None:
+    """Le chemin le moins cher de start a goal (None : pas de chemin sous
+    les plafonds), d'une traite : astar_steps mene jusqu'au bout."""
+    return systems.drive(astar_steps(world, start, goal, max_cost, max_nodes, water_ok, costs))
+
+
+# Une grande recherche (6 000 a 8 000 lieux : une terre lointaine, une troupe
+# qui rentre) coute 40 a 80 ms : astar_steps rend la main tous les
+# ASTAR_SLICE lieux explores (sim.TickRunner dessine entre deux).
+ASTAR_SLICE = 120
+
+
+def astar_steps(
+    world: World,
+    start: Hex,
+    goal: Hex,
+    max_cost: int | None = None,
+    max_nodes: int | None = None,
+    water_ok: bool = False,
+    costs: dict | None = None,
+):
+    """astar en morceaux (systems.drive) : rend la main (`yield`) tous les
+    ASTAR_SLICE lieux explores ; sa valeur (le `return`) est le chemin."""
     # A* sur des cases entieres (col, row), sans objets Hex pendant la
     # recherche ; les memes voisins dans le meme ordre et le meme departage
     # (compteur seq) : les memes chemins sur chaque machine.
@@ -219,6 +241,8 @@ def astar(
         expanded += 1
         if max_nodes is not None and expanded > max_nodes:
             return None
+        if expanded % ASTAR_SLICE == 0:
+            yield
         cr, cc = divmod(current, width)
         cq = cc - (cr - (cr & 1)) // 2
         g_cur = g[current]

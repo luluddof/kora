@@ -19,6 +19,7 @@ N'importe pas pygame.
 
 from __future__ import annotations
 
+from src.kora import francais
 from src.kora import points
 from src.kora import battle, chiefdom, siege, units, villages
 from src.kora.bands import _absorb, merge_text, set_goto
@@ -93,7 +94,7 @@ def call(state, army_id: int) -> int:
             note(state, LogKind.COMBAT, f"Votre suzerain, les {lord.name}, appelle l'ost : votre troupe le rejoint (un ordre de marche l'en retient).", b.position, to=b.tribe_id)
     if is_human(state, army.tribe_id):
         men = sum(b.population for b in come)
-        note(state, LogKind.COMBAT, f"L'ost : {len(come)} troupe{'s' if len(come) > 1 else ''} de vos tributaires ({men} guerriers) vien{'nent' if len(come) > 1 else 't'} rejoindre la vôtre.", army.position, to=army.tribe_id)
+        note(state, LogKind.COMBAT, f"L'ost : {len(come)} troupe{'s' if len(come) > 1 else ''} de vos tributaires ({francais.nombre(men, 'guerrier')}) vien{'nent' if len(come) > 1 else 't'} rejoindre la vôtre.", army.position, to=army.tribe_id)
     return len(come)
 
 

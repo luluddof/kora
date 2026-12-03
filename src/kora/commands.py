@@ -367,8 +367,11 @@ def _heir(state, tid, band_id):
 
 
 def _learn(state, tid, tech_id):
-    learning.choose(state, tid, str(tech_id))
-    return _out()
+    # Un savoir qui ne s'apprend pas le DIT (le bouton Apprendre eteint).
+    tech_id = str(tech_id)
+    if learning.choose(state, tid, tech_id):
+        return _out()
+    return _out(learning.why_not(state, tid, tech_id))
 
 
 def _event(state, tid, uid, index):

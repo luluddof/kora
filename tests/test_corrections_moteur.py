@@ -58,7 +58,7 @@ def test_a_simulation_error_keeps_its_trace(monkeypatch, tmp_path):
     def boom(state):
         raise RuntimeError("panne")
 
-    monkeypatch.setattr(sim, "collect_food", boom)
+    monkeypatch.setattr(sim, "collect_food_steps", boom)
     tick(st)
     assert st.clock.paused and "panne" in st.last_error and "RuntimeError" in st.last_error
     assert "kora_erreur.txt" in st.last_error
@@ -116,8 +116,8 @@ def test_the_search_for_new_land_remembers_and_forgets(monkeypatch):
     tech.grant(st.tribes[2], "champs")
     tech.invalidate()
     calls = []
-    real = ai._new_land
-    monkeypatch.setattr(ai, "_new_land", lambda *a, **k: calls.append(1) or real(*a, **k))
+    real = ai._new_land_steps
+    monkeypatch.setattr(ai, "_new_land_steps", lambda *a, **k: calls.append(1) or real(*a, **k))
     first = ai.find_new_land(st, band)
     n = len(calls)
     assert n >= 1

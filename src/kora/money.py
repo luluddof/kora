@@ -41,7 +41,7 @@ from __future__ import annotations
 
 from src.kora.log import LogKind
 from src.kora.gamestate import is_human, note
-from src.kora import chiefdom, chiefs, goods, influence, laws, tech
+from src.kora import chiefdom, chiefs, goods, influence, laws, systems, tech
 
 # Vivres pour un sicle (payer une route en argent, convertir un peage).
 VPS = 20.0
@@ -356,7 +356,14 @@ def collect_tolls(state) -> None:
 def monthly(state) -> None:
     """Le budget de chaque peuple qui a l'argent : l'impot, le tribut, la
     solde, les gages ; l'histoire du tresor."""
+    systems.drive(monthly_steps(state))
+
+
+def monthly_steps(state):
+    """monthly en morceaux (systems.run_steps) : un peuple a la fois
+    (2026-12-02, l'an 48 : 20 ms d'une traite)."""
     for tid in sorted(state.tribes):
+        yield
         tribe = state.tribes[tid]
         if not has_money(state, tid):
             continue

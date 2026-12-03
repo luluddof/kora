@@ -124,6 +124,11 @@ class Band:
     loyalty: float = 80.0
     honored: int = -1000
     famine_tick: int = -1000
+    # Les morts de faim de la derniere annee, [[semaine, morts]]
+    # (population.record_famine ; la fiche : "Faim : 24 morts depuis un an").
+    # 2026-12-02, le testeur : 19 personnes disparues de la bande du chef, le
+    # journal ne disait que "Famine : 1 morts".
+    famine_dead: list[list] = field(default_factory=list)
     # Bande installee dans un village (id du lieu, voir villages.py) : elle
     # ne marche plus.
     village: int = 0
@@ -141,8 +146,11 @@ class Band:
     # Clan : les chefs des clans reunis (anciens) ; groupe pas encore soude.
     notables: list["Person"] = field(default_factory=list, metadata={"decode": _people})
     welded_until: int = 0
-    # Clan nomade d'un peuple fixe : son independance (0 a 100, chiefs.py).
+    # Clan nomade d'un peuple fixe : son independance (0 a 100, chiefs.py) ;
+    # a 100 dans un monde plein, la semaine depuis laquelle il attend une
+    # place (-1 : il n'attend pas ; le plus ancien part le premier, releve.py).
     autonomy: float = 0.0
+    waits_since: int = -1
     # Qui sont ses gens (population.py) : la part de chaque classe (vide :
     # la structure ordinaire), et ses blesses.
     demo: dict[str, float] = field(default_factory=dict)
@@ -219,11 +227,18 @@ class Tribe:
     minor: bool = False
     origin: int = 0
     founded: int = 1
+    # Tres petit (releve.SMALL_POP) depuis cette semaine (-1 : non) : la
+    # releve des peuples (releve.py).
+    small_since: int = -1
     # Memoire des evenements : drapeau -> semaine d'expiration (-1 = toujours).
     flags: dict[str, int] = field(default_factory=dict)
-    # Chef de la tribu : la bande qu'il mene ; heritier designe (pid).
+    # Chef de la tribu : la bande qu'il mene ; heritier designe (pid) ; le
+    # chef que le monde a vu le mois dernier (pid, 0 : pas encore vu ;
+    # casus._successions : un autre, c'est une succession). Il etait range
+    # dans flags, que events.weekly purge comme des dates (2026-12-02).
     chief_band: int = 0
     heir: int = 0
+    chief_seen: int = 0
     # Semaine du premier village (-1 : nomades) : l'age des villages.
     settled_at: int = -1
     # Civilisation (peuples.civ_of) : le peuple d'origine de la lignee ; 0 :

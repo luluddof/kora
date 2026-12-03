@@ -25,9 +25,11 @@ sur la partie elle-meme, jamais selon une adresse).
 
 from __future__ import annotations
 
-from src.kora import learning, points, sites, tech, villages
-from src.kora import chiefs, diplo, guerre, money, siege
-from src.kora.sim import band_hunger
+from src.kora import francais, learning, points, sites, tech, villages
+from src.kora import chiefs, diplo, guerre, money, siege, situations, systems
+from src.kora import grain
+from src.kora.bands import can_split, food_warning, forage_now, short_now
+from src.kora.sim import band_hunger, famine_recent
 
 # Les savoirs du chemin (tech.py) : les campements, les semailles.
 CAMP_TECH = "huttes"
@@ -193,6 +195,79 @@ def alertes(state) -> list[dict]:
     return _memo(state, "alertes", _stamp(state, tribe), lambda: _alertes(state, tribe))
 
 
+# --- les vivres : ce qui est vrai pour CE joueur, MAINTENANT (2026-12-02) ---------------
+# Le testeur : la fiche des vivres de la barre conseillait "achetez du grain"
+# a un peuple sans village ni commerce, et disait "la faim est la" quand la
+# collecte nourrissait tout le monde. food_state dit la vraie situation
+# (qui a faim, qui va manquer et quand) et ne conseille que les gestes
+# possibles : acheter du grain seulement s'il a un village, un tresor et un
+# vendeur ; rationner seulement s'il a un village ; scinder seulement une
+# bande qui le peut.
+
+
+def _cap(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def food_state(state, tid: int) -> dict:
+    """{"tone": "mauvais" | "alerte" | "bon", "text": la phrase}."""
+    return _memo(state, f"vivres:{tid}", (state.tick_count, tid), lambda: _food_state(state, tid))
+
+
+def _food_state(state, tid: int) -> dict:
+    starving, soon, dearth = [], [], []
+    for band in sorted(state.bands.values(), key=lambda b: b.id):
+        if band.tribe_id != tid or band.population <= 0 or band.kind == "armee":
+            continue
+        hunger = band_hunger(state, band)
+        if band.village:
+            if hunger:
+                site = villages.site_of(state, band)
+                dearth.append((villages.name(site) if site is not None else "un village", hunger == "famine"))
+            continue
+        if hunger == "famine":
+            # band_hunger : des morts recents ET la collecte d'ici ne suffit pas.
+            starving.append(band)
+            continue
+        warn = food_warning(state, band)
+        if warn is not None:
+            soon.append((band, warn))
+
+    def who(band) -> str:
+        lead = band.leader.name if band.leader is not None else ""
+        what = "la bande" if chiefs.is_chief_band(state, band) else "le clan"
+        return f"{what} {francais.de(lead)}" if lead else what
+
+    def nomad_advice(band) -> str:
+        tips = ["changez de terre pour une plus riche"]
+        tips.extend(systems.parts(systems.FOOD_ADVICE, state, band))
+        if can_split(state, band.id):
+            tips.append("scindez la bande")
+        return ", ".join(tips[:-1]) + " ou " + tips[-1] if len(tips) > 1 else tips[0]
+
+    def village_advice() -> str:
+        tips = ["rationnez (Décisions)"]
+        if money.has_money(state, tid) and grain.sellers(state, tid):
+            tips.append("achetez du grain (fiche du village)")
+        return " ou ".join(tips)
+
+    if starving:
+        band = starving[0]
+        text = f"La faim tue chez {who(band)} : la collecte ne la nourrit pas. " + _cap(nomad_advice(band)) + "."
+        return {"tone": "mauvais", "text": text}
+    if any(famine for _n, famine in dearth):
+        name = next(n for n, famine in dearth if famine)
+        return {"tone": "mauvais", "text": f"{name} a faim : des gens meurent. " + _cap(village_advice()) + "."}
+    if soon:
+        band, warn = min(soon, key=lambda bw: bw[1]["out"])
+        when = "" if short_now(band, warn) else " (l'hiver)"
+        text = f"Les vivres de {who(band)} seront épuisés dans ~{francais.nombre(warn['out'], 'semaine')}{when} si elle reste où elle est. " + _cap(nomad_advice(band)) + "."
+        return {"tone": "alerte", "text": text}
+    if dearth:
+        return {"tone": "alerte", "text": f"Disette en vue à {dearth[0][0]} : le grenier ne tiendra pas jusqu'à la récolte. " + _cap(village_advice()) + "."}
+    return {"tone": "bon", "text": "Aucune bande ne manquera de vivres d'ici l'hiver, là où elles sont."}
+
+
 def _alertes(state, tribe) -> list[dict]:
     tid = tribe.id
     out = []
@@ -217,13 +292,31 @@ def _alertes(state, tribe) -> list[dict]:
         who = band.leader.name if band.leader is not None else f"bande {band.id}"
         what = "La troupe" if band.kind == "armee" else ("La bande" if chiefs.is_chief_band(state, band) else "Le clan")
         hunger = band_hunger(state, band)
-        if hunger == "famine":
-            out.append({"key": f"faim:{band.id}", "text": f"{what} de {who} meurt de faim", "tone": "danger", "icon": "famine", "action": f"tribe_see:{band.id}"})
+        # La disette PREVUE (2026-12-02) : la reserve ne passera pas l'hiver
+        # (bands.food_warning) ; des semaines avant les premiers morts.
+        warn = food_warning(state, band) if hunger != "famine" else None
+        if hunger != "famine" and band.kind != "armee" and famine_recent(state, band):
+            # La faim a tue ces derniers jours, mais la collecte suffit de
+            # nouveau (2026-12-02, le testeur : "Elle meurt de faim" et
+            # "Collecte 43/42").
+            out.append({
+                "key": f"faim:{band.id}", "text": f"{what} {francais.de(who)} se remet de la faim", "tone": "alerte", "icon": "famine",
+                "action": f"tribe_see:{band.id}",
+                "tip": "La faim a tué ces dernières semaines. La collecte nourrit de nouveau tout le monde, mais il n'y a aucune réserve : restez sur une terre qui nourrit.",
+            })
+        elif hunger == "famine":
+            out.append({"key": f"faim:{band.id}", "text": f"{what} {francais.de(who)} meurt de faim", "tone": "danger", "icon": "famine", "action": f"tribe_see:{band.id}"})
+        elif warn is not None:
+            out.append({
+                "key": f"faim:{band.id}", "text": f"{what} {francais.de(who)} : vivres pour ~{francais.nombre(warn['out'], 'sem.', 'sem.')}",
+                "tone": "danger" if warn["out"] <= 4 else "alerte", "icon": "famine", "action": f"tribe_see:{band.id}",
+                "tip": situations.food_warning_text(state, band, warn),
+            })
         elif hunger == "disette":
             weeks = band.stock / max(1, band.population)
-            out.append({"key": f"faim:{band.id}", "text": f"{what} de {who} : {weeks:.0f} sem. de vivres", "tone": "alerte", "icon": "famine", "action": f"tribe_see:{band.id}"})
+            out.append({"key": f"faim:{band.id}", "text": f"{what} {francais.de(who)} : {weeks:.0f} sem. de vivres", "tone": "alerte", "icon": "famine", "action": f"tribe_see:{band.id}"})
         if not chiefs.is_chief_band(state, band) and band.kind != "armee" and band.loyalty < chiefs.LEAVE:
-            out.append({"key": f"part:{band.id}", "text": f"Le clan de {who} veut partir", "tone": "danger", "icon": "tribu", "action": "tab_tribu"})
+            out.append({"key": f"part:{band.id}", "text": f"Le clan {francais.de(who)} veut partir", "tone": "danger", "icon": "tribu", "action": "tab_tribu"})
     if treasury_alert(state):
         out.append({"key": "solde", "text": "La solde n'est pas payée", "tone": "danger", "icon": "pieces", "action": "tab_tresor"})
     if wars_alert(state):

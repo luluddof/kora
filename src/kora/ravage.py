@@ -44,6 +44,7 @@ Band.ravage. N'importe pas pygame.
 
 from __future__ import annotations
 
+from src.kora import francais
 from src.kora import points
 from src.kora import batiments, battle, chiefdom, diplo, events, guerre, places, siege, tech, troupes
 from src.kora.bands import is_shielded, set_goto, set_march_to_band, stock_max
@@ -157,7 +158,7 @@ def toggle(state, band) -> str:
         stop(band)
         return "La troupe cesse de ravager."
     name = start(state, band)
-    return f"La troupe ravage les champs de {name}." if name else block(state, band)
+    return f"La troupe ravage les champs {francais.de(name)}." if name else block(state, band)
 
 
 def _posted(state, band, site) -> bool:
@@ -277,7 +278,7 @@ def _ravage_week(state, site, band, here) -> None:
     elif data.ravage % TELL_EVERY == 0:
         lost = f" : {round(100 * data.ravaged)} % de la récolte perdue" if data.ravaged > 0 else ""
         _tell(state, [victim], f"Les {who} ravagent toujours les champs de {name}{lost}.", site.hex)
-        _tell(state, [by], f"Les champs de {name} sont ravagés depuis {data.ravage} semaines{lost}.", site.hex)
+        _tell(state, [by], f"Les champs de {name} sont ravagés depuis {francais.nombre(data.ravage, 'semaine')}{lost}.", site.hex)
 
 
 def _surrender(state, site, band) -> None:
@@ -438,14 +439,14 @@ def band_lines(state, band) -> list[str]:
     if site is None:
         return []
     lost = f" ({round(100 * site.data.ravaged)} % de la récolte perdue)" if site.data.ravaged > 0 else ""
-    return [f"Ravage les champs de {places.name(site)}{lost} : votre avantage monte chaque semaine"]
+    return [f"Ravage les champs {francais.de(places.name(site))}{lost} : votre avantage monte chaque semaine"]
 
 
 def hint(state, band) -> str:
     """Ce que fait le bouton Ravager (au survol)."""
     site = target_of(state, band)
     where = places.name(site) if site is not None else "un village ennemi"
-    return f"Ravager les champs de {where} : sa récolte brûle, votre avantage dans la guerre monte ; ils peuvent sortir vous combattre"
+    return f"Ravager les champs {francais.de(where)} : sa récolte brûle, votre avantage dans la guerre monte ; ils peuvent sortir vous combattre"
 
 
 # --- les evenements (events.vocabulary) --------------------------------------------------

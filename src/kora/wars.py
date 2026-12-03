@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from src.kora import francais
 from src.kora import points
 from src.kora import chiefdom, diplo, places, ravage, villages
 from src.kora.vision import is_visible
@@ -114,7 +115,7 @@ def _doing(state, band) -> str:
             return f"assiège {places.name(site)}"
     ravaged = state.sites.get(band.ravage) if band.ravage else None
     if ravaged is not None:
-        return f"ravage les champs de {places.name(ravaged)}" if not band.path else f"marche sur les champs de {places.name(ravaged)}"
+        return f"ravage les champs {francais.de(places.name(ravaged))}" if not band.path else f"marche sur les champs {francais.de(places.name(ravaged))}"
     home = troupes.home_of(state, band)
     if home is not None and points.lieux(state.world, home, band) <= troupes.ARMY_HOME:
         return "au village"

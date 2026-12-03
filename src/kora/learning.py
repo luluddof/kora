@@ -13,6 +13,7 @@ Etage des systemes (tools/dependances.py). N'importe pas pygame.
 """
 
 from __future__ import annotations
+from src.kora import francais
 from src.kora.gamestate import note
 from src.kora.log import LogKind
 from src.kora.peoples import children_alive, culture_of, living_tribe_ids
@@ -41,7 +42,7 @@ from src.kora.tech import (
 )
 from src.kora.types import Season, Terrain
 from src.kora.world import is_inshore
-from src.kora import chiefdom, chiefs, diplo, draws, sites, turning
+from src.kora import chiefdom, chiefs, diplo, draws, sites, systems, turning
 from src.kora import points
 from src.kora.influence import VILLAGE_RADIUS, projection
 from src.kora.places import influence_radius, site_of
@@ -179,7 +180,7 @@ def _cond_progress(state, tribe, cond: Cond, eased: bool = False) -> tuple[int, 
         have = 1 if cond.label in flags else 0
         return have, 1, _FLAG_LABELS.get(cond.label, cond.label)
     if kind == "camp_years":
-        return sites.oldest_camp_years(state, tribe.id), cond.need, f"Un campement tenu {cond.need} ans"
+        return sites.oldest_camp_years(state, tribe.id), cond.need, f"Un campement tenu {francais.nombre(cond.need, 'an')}"
     if kind in ("contacts", "friends", "allies"):
         have = {
             "contacts": diplo.contact_count,
@@ -208,7 +209,7 @@ def _cond_progress(state, tribe, cond: Cond, eased: bool = False) -> tuple[int, 
     if kind in ("villages", "village_years"):
         if kind == "villages":
             return sites.village_count(state, tribe.id), cond.need, _plural(cond.need, "village")
-        return sites.oldest_village_years(state, tribe.id), cond.need, f"Un village tenu {cond.need} ans"
+        return sites.oldest_village_years(state, tribe.id), cond.need, f"Un village tenu {francais.nombre(cond.need, 'an')}"
     return 0, 1, "?"
 
 
@@ -326,6 +327,52 @@ def choose(state, tribe_id: int, tech_id: str) -> bool:
     return True
 
 
+def shown(state, tribe_id: int, pick: str | None) -> str | None:
+    """LE SAVOIR DE LA FICHE (l'ecran des Savoirs, 2026-12-02) : celui qu'on
+    a clique, sinon celui a l'etude, sinon le premier qu'on peut apprendre.
+    Le dessin de la fiche ET son bouton Apprendre lisent cette regle : la
+    fiche montrait Cueillette, Apprendre allume, et le clic ne faisait rien
+    tant qu'on n'avait pas clique la carte dans l'arbre (le testeur)."""
+    if pick in TECHS:
+        return pick
+    tribe = state.tribes.get(tribe_id)
+    if tribe is None:
+        return None
+    if tribe.learning in TECHS:
+        return tribe.learning
+    return next(iter(available(state, tribe_id)), None)
+
+
+def why_not(state, tribe_id: int, tech_id: str) -> str:
+    """Pourquoi ce savoir ne s'apprend pas maintenant ("" : il le peut) : le
+    bouton Apprendre eteint le dit au clic (commands._learn)."""
+    if tech_id not in TECHS or tribe_id not in state.tribes:
+        return "Ce savoir n'existe pas."
+    t = TECHS[tech_id]
+    st = status(state, tribe_id, tech_id)
+    if st == "disponible":
+        return ""
+    if st == "connu":
+        return f"Votre peuple sait déjà {t.name}."
+    if st == "en_cours":
+        weeks = weeks_left(state, tribe_id, tech_id)
+        return f"{t.name} est déjà à l'étude : encore {_plural(weeks, 'semaine')}."
+    if st == "ferme":
+        return f"{t.name} est fermé : votre peuple a pris une autre voie."
+    if st == "absent":
+        return f"{t.name} ne viendra pas : {draws.why_absent(state, tribe_id, tech_id)}"
+    if st == "verrouille":
+        names = ", ".join(p.name for p in missing_prereqs(state.tribes[tribe_id], t))
+        return f"Pas encore : il faut d'abord {names}."
+    if t.turning:
+        return f"Pas encore : {t.name} n'est pas arrivé chez vous (un grand tournant vient de ceux qui l'ont adopté)."
+    missing = missing_lines(state, tribe_id, tech_id)
+    if missing:
+        more = f" (et {_plural(len(missing) - 2, 'autre chose')})" if len(missing) > 2 else ""
+        return "Pas encore : il manque " + " ; ".join(missing[:2]) + more + "."
+    return "Pas encore : ses conditions ne sont pas remplies."
+
+
 def auto_choose(state, tribe_id: int) -> str | None:
     """Choix de l'IA (et du robot des tests) : son gout, sinon le moins cher."""
     tribe = state.tribes[tribe_id]
@@ -402,6 +449,13 @@ def range_profile(world, site) -> tuple:
 def update_practice(state, count: bool = True) -> None:
     """Ce que chaque tribu a vecu cette semaine : terrains sous ses bandes,
     hiver local, rivage et steppe en vue, ressources du pays."""
+    systems.drive(update_practice_steps(state, count))
+
+
+def update_practice_steps(state, count: bool = True):
+    """update_practice en morceaux (sim._week_steps) : un peuple, un regard
+    a la fois (la premiere semaine apres le chargement, les zones des
+    villages se calculent : 280 ms d'une traite sur une partie de l'an 48)."""
     world = state.world
     by_tribe: dict[int, list] = {}
     for b in state.bands.values():
@@ -409,9 +463,11 @@ def update_practice(state, count: bool = True) -> None:
             by_tribe.setdefault(b.tribe_id, []).append(b)
     has_res = bool(getattr(world, "resources", None))
     for tribe in state.tribes.values():
+        yield
         bands = by_tribe.get(tribe.id, [])
         if not tribe.shore_seen or not tribe.steppe_seen:
             for band in bands:
+                yield
                 # La carte ne change pas : d'un POINT deja examine (le regard
                 # part du point : points.around), avec ce que le peuple a
                 # deja vu, rien de neuf a montrer. Ce qu'il a vu est dans la
@@ -448,6 +504,7 @@ def update_practice(state, count: bool = True) -> None:
         near: set = set()
         for band in bands:
             if band.village:
+                yield
                 # Un village vit de ses terres : chasse, peche, cueillette et
                 # glaise de tout son pays, ses champs (villages.FIELD_RADIUS)
                 # et toute sa zone (range_profile : la ou vont ses chasseurs).
@@ -529,15 +586,21 @@ def update_learning(state) -> None:
     """Chaque semaine : l'apprentissage avance ; l'IA choisit le suivant (une
     semaine sur quatre, decalee selon le peuple ; un peuple eteint ne
     cherche plus)."""
+    systems.drive(update_learning_steps(state))
+
+
+def update_learning_steps(state):
+    """update_learning en morceaux (sim._week_steps) : un peuple a la fois."""
     with diplo.frozen_relations(state):
-        _update_learning(state)
+        yield from _update_learning_steps(state)
 
 
-def _update_learning(state) -> None:
+def _update_learning_steps(state):
     living = {b.tribe_id for b in state.bands.values() if b.population > 0}
     for tribe in state.tribes.values():
         if tribe.id not in living:
             continue
+        yield
         if not tribe.is_player and not tribe.learning and (state.tick_count + tribe.id) % 4 == 0:
             auto_choose(state, tribe.id)
         tid = tribe.learning

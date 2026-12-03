@@ -6,7 +6,7 @@ passer l'hiver, se diviser en clans, rencontrer les autres peuples, apprendre de
 cultiver, commercer, lever des troupes… et voir vos clans partir fonder leurs propres pays. Seul, ou **à plusieurs**
 (jusqu'à 4 joueurs sur la même planète, choisie parmi cinq).
 
-> Version de test. Merci de jouer, et de dire ce qui cloche : **le Discord du jeu**, https://discord.gg/bjxfYBGFA
+> Version de test. Merci de jouer, et de dire ce qui cloche : **le Discord du jeu**, https://discord.gg/94E9w2aest
 > (bugs, idées, récits de parties). La page du jeu : https://luluddof.itch.io/kora
 
 ---
@@ -23,6 +23,10 @@ Autre possibilité, qui démarre un peu plus vite :
 cet exe-là a besoin du dossier `_internal` posé à côté de lui.
 
 Toutes les versions : **[Releases](https://github.com/luluddof/kora/releases)**.
+
+La planète est dessinée par la **carte graphique** (OpenGL 3.3, ce qu'a presque tout ordinateur depuis 2010) :
+60 images par seconde, une image nette pendant les gestes. Sans OpenGL 3.3, le jeu dessine la planète par le
+processeur, plus lentement.
 
 ### Sans l'alerte « Windows a protégé votre ordinateur »
 
@@ -114,7 +118,10 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   ocre en disette (la collecte ne suffit plus, ou le grenier d'un village ne tiendra pas jusqu'à la récolte) ;
   un **liseré rouge** autour des unités des peuples en guerre avec vous (guerre déclarée, ou un raid depuis moins
   d'un an), rien autour des neutres. Le survol de la case le dit en mots.
-- **Clic droit maintenu** (ou molette maintenue) et glisser : tourner la planète. **Molette** : zoomer.
+- **Glisser la planète** avec un bouton de la souris maintenu (le clic gauche aussi : un clic sans glisser reste un
+  ordre, donné au relâchement) : le sol reste sous la souris ; lâchée en mouvement, elle file un peu (un clic
+  l'arrête). **Molette** : zoomer vers la souris (**+** / **−** : vers le centre). **Flèches** : déplacer la vue. La
+  caméra ne bouge jamais seule : un lieu demandé (Tab, une nouvelle, un bouton *Voir*), elle y glisse.
 - Le bouton **Carte** (en bas à gauche) déroule les modes de carte : relief, influence, suzerains, tournants,
   ressources, commerce.
 - Une de vos bandes choisie, **survolez une bande étrangère** : le **rapport de force** de l'attaque (vos combattants
@@ -151,7 +158,7 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   avancée : la semaine se calcule par petits morceaux, entre deux images (F3 montre la vitesse vraiment tenue).
 - Survolez une case pour voir ce qu'elle produit et ce qu'y coûte la marche (chaque case varie un peu, doucement
   d'une case à sa voisine : les chemins suivent le pays) ; un clic l'épingle.
-- Le **journal** (à droite) raconte ce qui arrive ; un clic sur une ligne y emmène la caméra.
+- Le **journal** (à droite) raconte ce qui arrive ; il défile à la molette ; un clic sur une ligne y emmène la caméra.
 - Les **cartes d'événements** apparaissent à gauche de l'écran : cliquez pour lire et choisir (ou **E**).
 - Les **situations** s'affichent sous la barre du haut : des **crises** (disette, épidémie, gibier épuisé, grand hiver,
   rouille des blés, mal des bêtes, crue) et des **conjonctures** où plusieurs peuples se disputent la première place
@@ -275,7 +282,9 @@ tournant, vos clans nomades prendront peu à peu leur indépendance.
 | **E** | Ouvrir l'événement en attente |
 | **S** | Scinder la bande choisie (former un clan) |
 | **F** | Réunir les bandes proches |
-| **Tab** | Bande suivante |
+| **Tab** | Bande suivante (la caméra y glisse) |
+| **Flèches** | Déplacer la vue |
+| **+** / **−** | Zoomer, dézoomer |
 | **C** | Poser un campement · **K** : y déposer des vivres ; une troupe : **ravager** les champs d'un village ennemi |
 | **H** | Honorer un clan (il reste fidèle) · une troupe de suzerain : appeler l'ost |
 | **W** | Vos guerres (le même écran, onglet *Guerre*) |

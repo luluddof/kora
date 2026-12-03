@@ -85,7 +85,9 @@ def main(argv) -> None:
         files = sorted((ROOT / "src" / "kora").glob("*.py")) + sorted((ROOT / "tests").glob("*.py"))
     total = 0
     for p in files:
-        if p.name in ("accents.py", "francais.py"):
+        # globe_gpu.py : ses chaines sont le programme de la carte graphique
+        # (GLSL, des lettres sans accents), pas des textes affiches.
+        if p.name in ("accents.py", "francais.py", "globe_gpu.py"):
             continue
         edits = process(p, dry)
         total += len(edits)

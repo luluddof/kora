@@ -27,13 +27,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from src.kora import francais
 from src.kora import points
-from src.kora import chiefdom, chiefs, diplo, goods, places, population, production, tech, villages
+from src.kora import chiefdom, chiefs, diplo, goods, places, population, production, systems, tech, villages
 from src.kora.log import LogKind
 from src.kora.types import Hex, Season, Terrain
 from src.kora.gamestate import humans, is_human, note
 from src.kora.world import axial_to_offset, enter_cost_for
-from src.kora.bands import gain_prestige, set_goto
+from src.kora.bands import can_split, food_warning, short_now, gain_prestige, set_goto
 from src.kora import batiments
 from src.kora import guerre
 
@@ -96,6 +97,7 @@ class Spec:
     months = 12
     cooldown = 4 * YEAR
     natural = 0.0  # jauge gagnee chaque mois sans rien faire (une crise s'use)
+    risk_every = 2 * YEAR  # le risque au journal : pas plus souvent (_risks)
 
     # --- a definir -------------------------------------------------------------
     def candidates(self, state) -> list:
@@ -222,7 +224,10 @@ class Disette(Spec):
     name = "La disette"
     kind = CRISE
     icon = "famine"
-    about = "Les réserves sont vides avant le retour des beaux jours. Il faut tenir jusqu'au printemps."
+    # Vrai en toute saison (2026-12-02, le testeur la lisait au printemps :
+    # "Il faut tenir jusqu'au printemps").
+    about = "La collecte ne nourrit plus les bandes et les réserves fondent : il faut des vivres, ou moins de bouches au même endroit."
+    risk_every = YEAR
     stages = (
         ("Les ventres creux", "On mange moins, on fait moins d'enfants ; les clans grondent.", {"growth": 0.6, "loyalty": -3}),
         ("La faim", "Les plus faibles meurent. Les clans regardent vers ceux qui ont encore de quoi.", {"growth": 0.3, "loyalty": -6}),
@@ -270,7 +275,7 @@ class Disette(Spec):
         if inst.stage >= 1:
             lost = _deaths(state, bands, 0.02)
             if lost:
-                _note(state, tid, LogKind.SURVIE, f"La faim : {lost} morts ce mois-ci.")
+                _note(state, tid, LogKind.SURVIE, f"La faim : {francais.nombre(lost, 'mort')} ce mois-ci.")
 
     def act(self, state, inst, tid, action):
         if action == "rationner":
@@ -293,7 +298,7 @@ class Disette(Spec):
             tribe = state.tribes.get(tid)
             if tribe is not None:
                 tribe.prestige = max(0, tribe.prestige - 10)
-            _note(state, tid, LogKind.SURVIE, f"La disette laisse des traces : {lost} morts de plus, prestige -10.")
+            _note(state, tid, LogKind.SURVIE, f"La disette laisse des traces : {francais.nombre(lost, 'mort')} de plus, prestige -10.")
 
 
 class MalQuiCourt(Spec):
@@ -319,11 +324,18 @@ class MalQuiCourt(Spec):
     natural = 4.0
 
     def candidates(self, state):
+        return systems.drive(self.candidates_steps(state))
+
+    def candidates_steps(self, state):
+        """candidates en morceaux (monthly_steps) : chaque grosse bande et
+        ses voisines (toutes les bandes du monde : 20 ms d'une traite sur
+        une partie de l'an 48)."""
         if _season(state) not in (Season.ETE, Season.AUTOMNE):
             return []
         out = []
         bands = [b for b in state.bands.values() if b.population >= 90 and b.kind != "armee"]
         for b in sorted(bands, key=lambda b: b.id):
+            yield
             near = [o for o in state.bands.values() if o.id != b.id and o.population > 0 and points.lieux(state.world, o, b) <= 3]
             if near:
                 tids = sorted({b.tribe_id} | {o.tribe_id for o in near})
@@ -350,7 +362,7 @@ class MalQuiCourt(Spec):
         for t in sorted(inst.participants):
             lost = _deaths(state, zone_bands(state, inst, t), share)
             if lost:
-                _note(state, t, LogKind.SURVIE, f"Le mal qui court : {lost} morts.")
+                _note(state, t, LogKind.SURVIE, f"Le mal qui court : {francais.nombre(lost, 'mort')}.")
         months = (state.tick_count - inst.started) // MONTH
         if inst.stage == 0 and months >= 2:
             inst.stage = 1
@@ -373,7 +385,7 @@ class MalQuiCourt(Spec):
         if inst.outcome == "ratee":
             for tid in sorted(inst.participants):
                 lost = _deaths(state, _bands(state, tid), 0.04)
-                _note(state, tid, LogKind.SURVIE, f"Le mal n'a pas été arrêté à temps : {lost} morts de plus.")
+                _note(state, tid, LogKind.SURVIE, f"Le mal n'a pas été arrêté à temps : {francais.nombre(lost, 'mort')} de plus.")
 
 
 def _away(state, h, center, dist):
@@ -801,7 +813,7 @@ class MalDesBetes(Spec):
         for tid in sorted(inst.participants):
             lost = _deaths(state, _bands(state, tid, village=True), 0.02 if inst.stage == 0 else 0.035)
             if lost:
-                _note(state, tid, LogKind.SURVIE, f"Le mal des bêtes : {lost} morts dans vos villages.")
+                _note(state, tid, LogKind.SURVIE, f"Le mal des bêtes : {francais.nombre(lost, 'mort')} dans vos villages.")
         months = (state.tick_count - inst.started) // MONTH
         if inst.stage == 0 and months >= 3 and inst.progress < 35:
             inst.stage = 1
@@ -881,6 +893,10 @@ class GrandsTravaux(Spec):
     cooldown = 15 * YEAR
 
     def candidates(self, state):
+        return systems.drive(self.candidates_steps(state))
+
+    def candidates_steps(self, state):
+        """candidates en morceaux (monthly_steps) : un peuple a la fois."""
         if not 17 <= state.clock.week <= 20:
             return []
         peoples = sorted({
@@ -890,6 +906,7 @@ class GrandsTravaux(Spec):
         out = []
         by = _villages_by_people(state)
         for tid in peoples:
+            yield
             others = _villages_near(state, by, tid, peoples, 40)
             if others:
                 out.append((by[tid][0].hex, 40, sorted([tid] + others), {}))
@@ -1010,12 +1027,18 @@ class Chefferies(Spec):
     cooldown = 12 * YEAR
 
     def candidates(self, state):
+        return systems.drive(self.candidates_steps(state))
+
+    def candidates_steps(self, state):
+        """candidates en morceaux (monthly_steps) : un peuple a la fois
+        (2026-12-02, l'an 48 : 40 ms d'une traite)."""
         if not 25 <= state.clock.week <= 28:
             return []
         peoples = sorted({s.tribe_id for s in _villages(state)})
         out = []
         by = _villages_by_people(state)
         for tid in peoples:
+            yield
             # Trois peuples a villages ou plus dans la meme vallee (30 cases).
             rivals = _villages_near(state, by, tid, peoples, 30)
             if len(rivals) >= 2:
@@ -1360,8 +1383,14 @@ class RevolteTributaires(Spec):
     FREE_ODDS = 1.0
 
     def candidates(self, state):
+        return systems.drive(self.candidates_steps(state))
+
+    def candidates_steps(self, state):
+        """candidates en morceaux (monthly_steps) : un seigneur a la fois
+        (7 ms d'une traite a l'an 48)."""
         out = []
         for lord in sorted(state.tribes):
+            yield
             for vassal in chiefdom.vassals_of(state, lord):
                 # Un serment encore frais tient (guerre.oath_left).
                 if (
@@ -1444,15 +1473,64 @@ def route_mult(state, route) -> float:
 
 
 def _risk_disette(self, state, tid):
+    """LA DISETTE PREVUE (2026-12-02, le testeur : vivres 413 -> 0, la famine
+    tue des la semaine 2 de l'hiver et "Risque : la disette" ne vient qu'a
+    la semaine 5, apres les morts). Avant : une reserve de moins de deux
+    semaines, a l'automne ou l'hiver du calendrier, regardee une fois par
+    mois. Maintenant : bands.food_warning rejoue les semaines a venir de
+    chaque bande, saison locale par saison locale, et le risque le dit des
+    que la reserve ne passera pas l'hiver (au plus WARN_WEEKS semaines
+    avant), chaque semaine (weekly). Le texte nomme la bande, dit quand et
+    combien, et ne conseille que ce qu'elle peut faire."""
     bands = _bands(state, tid, village=False)
+    worst = None
+    for b in bands:
+        prov = food_warning(state, b)
+        if prov is not None and (worst is None or prov["out"] < worst[1]["out"]):
+            worst = (b, prov)
+    if worst is not None:
+        return food_warning_text(state, *worst)
     pop = sum(b.population for b in bands)
-    if pop < 30:
-        return ""
     hungry = sum(b.population for b in bands if state.tick_count - b.famine_tick <= 2 * MONTH)
-    lean = _season(state) in (Season.AUTOMNE, Season.HIVER) and _mean_weeks(bands) < 2.0
-    if hungry * 4 >= pop or lean:
-        return "Les réserves sont trop maigres pour la saison. Chassez, faites des caches, descendez vers les vallées."
+    if pop and hungry * 4 >= pop:
+        return "La faim a déjà tué ces dernières semaines : les réserves sont vides. Changez de terre, ou scindez les bandes les plus grosses."
     return ""
+
+
+def food_warning_text(state, band, prov: dict) -> str:
+    """Le risque d'une bande (bands.food_warning) : qui, quand, combien, et
+    ce qu'elle peut y faire (la scinder seulement si elle le peut)."""
+    lead = band.leader.name if band.leader is not None else ""
+    clan = bool(lead) and not chiefs.is_chief_band(state, band)
+    who = ("le clan " if clan else "la bande ") + francais.de(lead) if lead else "une de vos bandes"
+    # Le clan : "il" (2026-12-03, le testeur : "Si le clan d'Urraur hiverne
+    # ou elle est").
+    il = "il" if clan else "elle"
+    out, short = prov["out"], max(1, prov["short"])
+    winter = state.world.hex_season(band.position) is Season.HIVER
+    if not winter and short_now(band, prov):
+        # La reserve fond DES MAINTENANT (un desert, un lieu trop cueilli,
+        # trop de bouches) : ce n'est pas l'hiver qui manque.
+        head = (
+            f"La collecte ne nourrit pas {who} là où {il} est : {prov['now']:.0f} vivres par semaine pour "
+            f"{prov['need']:.0f} bouches ; sa réserve sera épuisée dans ~{francais.nombre(out, 'semaine')}."
+        )
+        tips = ["partez vers une terre plus riche"]
+    elif winter:
+        rest = f" ; l'hiver durera encore ~{francais.nombre(prov['spring'], 'semaine')} ici" if prov["spring"] else ""
+        head = f"Les vivres de {who} seront épuisés dans ~{francais.nombre(out, 'semaine')}{rest} : il manquera ~{short} vivres."
+        tips = ["partez vers une terre plus riche"]
+    else:
+        head = (
+            f"Si {who} hiverne où {il} est, ses vivres seront épuisés dans ~{francais.nombre(out, 'semaine')} : l'hiver n'y donne que "
+            f"{prov['winter']:.0f} vivres par semaine pour {prov['need']:.0f} bouches, il manquera ~{short} vivres."
+        )
+        tips = ["remplissez la réserve avant l'hiver", "hivernez sur une terre plus riche ou plus douce"]
+    tips.extend(systems.parts(systems.FOOD_ADVICE, state, band))
+    if can_split(state, band.id):
+        tips.append("scindez la bande (moins de bouches au même endroit)")
+    advice = ", ".join(tips[:-1]) + ", ou " + tips[-1]
+    return head + " " + advice[:1].upper() + advice[1:] + "."
 
 
 def _risk_mal(self, state, tid):
@@ -1610,17 +1688,27 @@ def monthly(state) -> None:
     """Chaque mois : de nouvelles situations naissent de leur contexte, celles
     en cours avancent (jauge, score, etapes, effets), certaines finissent ;
     l'IA agit dans les siennes."""
+    systems.drive(monthly_steps(state))
+
+
+def monthly_steps(state):
+    """monthly en morceaux (sim._week_steps) : chaque sorte de situation,
+    chaque situation en cours (candidates_steps quand une sorte en a)."""
     if not getattr(state, "story", False):
         return
     for sid in sorted(SPECS):
         spec = SPECS[sid]
-        for center, radius, tids, data in spec.candidates(state):
+        yield
+        many = getattr(spec, "candidates_steps", None)
+        found = (yield from many(state)) if many is not None else spec.candidates(state)
+        for center, radius, tids, data in found:
             if _busy(state, sid, tids):
                 continue
             if _rand(state, sid, "debut") < spec.chance(state):
                 _start(state, spec, center, radius, tids, data)
                 break
     for inst in sorted(active(state), key=lambda s: s.uid):
+        yield
         spec = SPECS[inst.sid]
         for tid in [t for t in inst.participants if not _alive(state, t)]:
             del inst.participants[tid]
@@ -1643,31 +1731,44 @@ def monthly(state) -> None:
     _risks(state)
 
 
-def _risks(state) -> None:
+# Les risques qui se regardent chaque semaine (weekly) : ceux qui viennent
+# vite (la disette : quelques semaines d'hiver suffisent a vider une reserve).
+WEEKLY_RISKS = ("disette",)
+
+
+def weekly(state) -> None:
+    """Chaque semaine (systems.WEEKLY) : les risques de WEEKLY_RISKS."""
+    if getattr(state, "story", False):
+        _risks(state, only=WEEKLY_RISKS)
+
+
+def _risks(state, only: tuple | None = None) -> None:
     """Les crises qui menacent chaque joueur (Spec.risk) : au bandeau
     (state.situation_risks), et une fois au journal (pas plus d'une fois
-    tous les deux ans pour la meme). Les conjonctures ne previennent pas."""
+    par Spec.risk_every pour la meme). Les conjonctures ne previennent pas.
+    only : ces risques-la seulement (les autres gardent leur texte)."""
+    old = getattr(state, "situation_risks", {}) or {}
     out = {}
     last = state.situation_last
     for tid in humans(state):
         if tid not in state.tribes or not _alive(state, tid):
             continue
         living = {s.sid for s in of_tribe(state, tid)}
-        found = []
+        found = [r for r in old.get(tid, []) if only is not None and r[0] not in only]
         for sid in sorted(SPECS):
             spec = SPECS[sid]
-            if spec.kind != CRISE or sid in living:
+            if spec.kind != CRISE or sid in living or (only is not None and sid not in only):
                 continue
             text = spec.risk(state, tid)
             if not text:
                 continue
             found.append([sid, text])
             key = f"risque:{sid}:{tid}"
-            if state.tick_count - last.get(key, -10 ** 6) >= 2 * YEAR:
+            if state.tick_count - last.get(key, -10 ** 6) >= getattr(spec, "risk_every", 2 * YEAR):
                 last[key] = state.tick_count
                 _note(state, tid, LogKind.SURVIE, f"Risque : {spec.name.lower()}. {text}")
         if found:
-            out[tid] = found
+            out[tid] = sorted(found)
     state.situation_risks = out
 
 

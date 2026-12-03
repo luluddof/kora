@@ -22,7 +22,7 @@ from __future__ import annotations
 import heapq
 import math
 
-from src.kora import tech
+from src.kora import systems, tech
 from src.kora.types import Hex, Terrain
 from src.kora.world import NEIGHBOR_DELTAS, cost_pct, river_pct
 from src.kora.places import influence_radius
@@ -193,34 +193,65 @@ def update(state) -> None:
     La carte est reconstruite (nouveaux dictionnaires) au lieu d'etre
     modifiee sur place : la copie de secours du tick (sim.snapshot) peut
     garder l'ancienne sans la recopier."""
+    systems.drive(update_steps(state))
+
+
+# Les cases usees ou comptees par morceau (update_steps).
+CELLS_PER_PIECE = 2000
+
+
+def update_steps(state):
+    """update en morceaux (sim._week_steps) : l'usure par paquets de cases,
+    chaque lieu projete a part (70 a 130 ms d'une traite sur une partie de
+    l'an 48). La nouvelle carte se construit a cote et ne remplace
+    l'ancienne qu'a la fin, d'un coup : l'ecran ne voit jamais une carte a
+    moitie faite."""
     world = state.world
     cells: dict = {}
+    n = 0
     for key, old in world._influence.items():
+        n += 1
+        if n % CELLS_PER_PIECE == 0:
+            yield
         cell = {t: v * MONTH_DECAY for t, v in old.items() if v * MONTH_DECAY >= FORGET}
         if cell:
             cells[key] = cell
     for tid in sorted(state.presence):
         radius = radius_of(state, tid)
         for h, weight in state.presence[tid].items():
+            yield
             _spread(cells, world, h, tid, radius, GAIN * weight)
     state.presence = {}
     for site in sorted(getattr(state, "sites", {}).values(), key=lambda s: s.id):
         if site.tribe_id not in state.tribes:
             continue
+        yield
         if site.kind == "camp":
             _spread(cells, world, site.hex, site.tribe_id, radius_of(state, site.tribe_id) + 1, CAMP_GAIN)
         elif site.kind == "village":
             _spread(cells, world, site.hex, site.tribe_id, influence_radius(site, VILLAGE_RADIUS), VILLAGE_GAIN)
+    yield
+    shared = yield from _overlaps_steps(cells)
     world._influence = cells
     world._influence_cells = set(cells)
-    state.overlap = overlaps(world)
+    state.overlap = shared
     world._influence_gen = getattr(world, "_influence_gen", 0) + 1
 
 
 def overlaps(world) -> dict[tuple[int, int], int]:
     """Cases ou deux peuples sont chacun dans leur zone : (a, b) -> nombre."""
+    return systems.drive(_overlaps_steps(world._influence))
+
+
+def _overlaps_steps(influence: dict):
+    """overlaps sur cette carte d'influence, en morceaux (CELLS_PER_PIECE
+    cases) ; sa valeur est le compte."""
     out: dict[tuple[int, int], int] = {}
-    for cell in world._influence.values():
+    n = 0
+    for cell in influence.values():
+        n += 1
+        if n % CELLS_PER_PIECE == 0:
+            yield
         if len(cell) < 2:
             continue
         here = sorted(t for t, v in cell.items() if v >= ZONE_MIN)

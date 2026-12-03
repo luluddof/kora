@@ -27,7 +27,7 @@ N'importe pas pygame.
 """
 
 from __future__ import annotations
-from src.kora import goods, places, tech, villages
+from src.kora import goods, places, systems, tech, villages
 
 KINDS = (
     "collecte", "agriculture", "peche", "potiers", "sauniers", "tisserands", "pelletiers", "tailleurs",
@@ -173,7 +173,13 @@ def active_kinds(state, tid: int) -> list[str]:
 def monthly(state) -> None:
     """Chaque mois : le savoir-faire monte la ou il le faut ; on compte les
     mois de surproduction de chaque bien."""
+    systems.drive(monthly_steps(state))
+
+
+def monthly_steps(state):
+    """monthly en morceaux (sim._week_steps) : un peuple a la fois."""
     for tid in sorted(state.tribes):
+        yield
         tribe = state.tribes[tid]
         if not _villages(state, tid):
             continue

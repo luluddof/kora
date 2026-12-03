@@ -30,8 +30,8 @@ import math
 import pygame
 import pygame.gfxdraw
 
-from src.kora import draws, layout, learning, render_numbers, tech, theme, turning
-from src.kora.layout import TREE_GUTTER, TREE_PAD, TREE_ROW, TREE_TURN_ROW, cam_on, set_tree_hidden, tech_panel_layout, to_screen  # noqa: F401
+from src.kora import draws, layout, learning, render_numbers, tech, theme, tree_graph, turning
+from src.kora.layout import TREE_GUTTER, TREE_PAD, TREE_ROW, TREE_TURN_ROW, cam_on, clamp_cam, set_tree_hidden, tech_panel_layout, to_screen  # noqa: F401
 from src.kora.theme import C
 from src.kora.theme import (  # noqa: F401
     _CACHE,
@@ -119,7 +119,9 @@ def _aacircle(screen, cx, cy, r, color, fill=None) -> None:
 
 
 def _wrap(font, text: str, width: int) -> list[str]:
-    words = text.split(" ")
+    """Les lignes d'un texte dans `width` pixels (jamais coupe a une espace
+    insecable, avant un % ou une unite : theme.glue)."""
+    words = theme.glue(text.split(" "))
     lines: list[str] = []
     cur = ""
     for word in words:
@@ -258,6 +260,35 @@ def medallion(era: int, col: int, state: str, radius: int) -> pygame.Surface:
     return theme.medallion(icons[col % len(icons)], radius, MEDAL_STATE.get(state, "normal"), ring)
 
 
+def prepare(width: int, height: int):
+    """La premiere ouverture des Savoirs, faite d'avance (theme.prepare_step,
+    pendant l'ecran titre) : le fond de l'ecran, la recherche en cours, la
+    fiche du bas, les cartes et les medaillons a l'echelle 1 (la vue s'ouvre
+    a cette echelle : focus_cam). Un `yield` entre deux surfaces."""
+    frame = layout.tech_panel_frame(width, height, layout.TAB_W + 4)
+    _bx, _by, bw, bh = frame["box"]
+    for (w, h), top, bot, radius in (
+        ((bw, bh), (41, 31, 24), (20, 15, 12), 8),
+        (frame["current"][2:], (58, 44, 33), (37, 28, 22), 6),
+        (frame["detail"][2:], (42, 32, 25), (26, 20, 15), 8),
+    ):
+        _gradient_card(w, h, top, bot, radius)
+        yield
+    for st in STYLE.values():
+        _gradient_card(14, 12, st["top"], st["bot"], 3)
+        for w, h in ((tree_graph.CARD_W, tree_graph.CARD_H), (tree_graph.TURN_W, tree_graph.TURN_H)):
+            _gradient_card(w, h, st["top"], st["bot"], 6)
+            yield
+    for era in range(len(BRANCH_ICONS)):
+        for col in range(len(BRANCH_ICONS[era])):
+            for state in STYLE:
+                medallion(era, col, state, 17)
+            yield
+
+
+theme.PREPARERS.append(prepare)
+
+
 def _check(screen, cx, cy, color, r=6) -> None:
     _aacircle(screen, cx, cy, r, GOLD_DEEP, fill=GOLD)
     pygame.draw.lines(screen, (40, 30, 14), False, [(cx - 3, cy), (cx - 1, cy + 3), (cx + 3, cy - 3)], 2)
@@ -303,7 +334,56 @@ def focus_cam(state, width: int, height: int) -> tuple:
     focus = tribe.learning if tribe is not None else None
     if focus is None:
         focus = next(iter(learning.available(state, state.viewer)), None)
-    return cam_on(lay["view"], lay["world"], focus, 1.0)
+    return framed(cam_on(lay["view"], lay["world"], focus, 1.0), lay["view"], lay["world"], focus)
+
+
+FRAME_ZOOMS = (1.0, 0.95, 0.9)
+
+
+def framed(cam, view, world, focus: str | None, margin: float = 8.0) -> tuple:
+    """La vue d'ouverture qui coupe le moins de cartes au bord (2026-12-02,
+    un testeur : « Chasse à l'épieu » a moitie hors du cadre a l'ouverture).
+    La camera glisse de cote (les deux tiers d'une carte au plus) et, s'il
+    le faut, recule un peu (FRAME_ZOOMS : 95 %, 90 %) ; le savoir vise reste
+    entier. On garde la vue ou les bords gauche et droit coupent le moins de
+    cartes des rangees entieres a l'ecran ; a egalite, la plus proche de
+    100 %, celle qui montre le plus de cartes entieres, puis le plus petit
+    deplacement."""
+    x0, _y0, z0 = cam
+    nodes = list(world["nodes"].values())
+    fx = world["nodes"].get(focus) if focus else None
+    limit = tree_graph.CARD_W * 0.65
+    best = None
+    last_z = None
+    for k, factor in enumerate(FRAME_ZOOMS):
+        base = cam if k == 0 else clamp_cam(cam_on(view, world, focus, z0 * factor), view, world)
+        x, y, z = base
+        if last_z is not None and z >= last_z - 1e-9:
+            break  # le zoom ne recule plus (le plus petit permis)
+        last_z = z
+        vw, vh = view[2] / z, view[3] / z
+        rows = [n for n in nodes if n[1] >= y and n[1] + n[3] <= y + vh] or [n for n in nodes if n[1] < y + vh and n[1] + n[3] > y]
+        right = world["size"][0] - vw
+        cands = [x]
+        for nx, _ny, nw, _nh in rows:
+            cands += [nx - margin, nx + nw + margin, nx + nw + margin - vw, nx - margin - vw]
+        for cand in cands:
+            if cand != x and (abs(cand - x) > limit or cand < 0 or cand > right):
+                continue
+            if fx is not None and cand != x and (fx[0] < cand or fx[0] + fx[2] > cand + vw):
+                continue
+            cut = full = 0
+            for nx, _ny, nw, _nh in rows:
+                if nx >= cand and nx + nw <= cand + vw:
+                    full += 1
+                elif nx < cand + vw and nx + nw > cand:
+                    cut += 1
+            score = (cut, k, -full, abs(cand - x), z, cand, y)
+            if best is None or score < best:
+                best = score
+        if best[0] == 0:
+            break
+    return clamp_cam((best[5], best[6], best[4]), view, world)
 
 
 def _status_line(state, tribe, tid: str, st: str) -> tuple[str, tuple]:
@@ -365,6 +445,7 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
     screen = r.screen
     title_font, head_font, era_font, num_font = _fonts(r)
     bx, by, bw, bh = lay["box"]
+    theme.backdrop(screen, layout.backdrop_rect(*screen.get_size()))
     back = _gradient_card(bw, bh, (41, 31, 24), (20, 15, 12), 8)
     screen.blit(back, (bx, by))
     _ornate_frame(screen, (bx, by, bw, bh))
@@ -507,12 +588,19 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
         fonts = [f for f in (head_font, r.small, r.tiny) if _line_h(f) * 2 <= max(h - 4, 1) * 1.15 or f is r.tiny] + SMALL_FONTS()
         font, parts = _name_block(fonts, t.name, text_w, room)
         lines = [(p_, font, style["text"], _line_h(font)) for p_ in parts] + [(t_, f_, c_, f_.get_height()) for t_, f_, c_ in extra]
+        if extra and parts:
+            # Sous le nom, une ligne : un peu d'air pour ses jambages (2026-12-02,
+            # un testeur : le « p » et le « g » de « portage » touchaient
+            # « Il faut : ... » ; le nom est serre a 88 % de sa hauteur).
+            squeeze = font.get_height() - _line_h(font)
+            lines.insert(len(parts), ("", None, None, squeeze - squeeze // 2 + 1))
         total = sum(lh for *_rest, lh in lines)
         ty = y + max(1, (h - total) // 2)
         for text, font_, color, lh in lines:
             if ty + lh > y + h:
                 break
-            _blit_fit(screen, font_, text, color, tx, ty - (font_.get_height() - lh) // 2, text_w)
+            if font_ is not None:
+                _blit_fit(screen, font_, text, color, tx, ty - (font_.get_height() - lh) // 2, text_w)
             ty += lh
         done = tribe.progress.get(tid, 0.0) / t.cost if t.cost else 0.0
         if st != "connu" and done > 0:
@@ -667,7 +755,7 @@ def _turning_card(r, state, tribe, t, st, rect, z, pick, hover, head_font) -> No
         tail.append((text, r.tiny, color, r.tiny.get_height()))
     if z >= 0.95:
         if turning.born(state, t.id):
-            line = f"{turning.born_text(state, state.viewer, t.id)} · {len(turning.adopted_by(state, t.id))} peuples l'ont adopté"
+            line = f"{turning.born_text(state, state.viewer, t.id)} · {turning.adopted_text(state, t.id)}"
         else:
             line = "Ouvre : " + ", ".join(p.name for p in tech.pan_of(t.id))
         tail.append((line, r.tiny, NOTE, r.tiny.get_height()))
@@ -676,11 +764,16 @@ def _turning_card(r, state, tribe, t, st, rect, z, pick, hover, head_font) -> No
     big, parts = _name_block(big_fonts, t.name, tw, max(_line_h(big_fonts[-1]), room))
     name_color = INK if st not in ("verrouille", "ferme") else STYLE[st]["text"]
     rows = head + [(p_, big, name_color, _line_h(big)) for p_ in parts] + tail
+    if tail and parts:
+        # De l'air sous le nom serre (ses jambages touchaient la ligne suivante).
+        squeeze = big.get_height() - _line_h(big)
+        rows.insert(len(head) + len(parts), ("", None, None, squeeze - squeeze // 2 + 1))
     yy = y + max(2, (h - bar_h - sum(row[3] for row in rows)) // 2)
     for text, font, color, lh in rows:
         if yy + lh > y + h - bar_h + 2:
             break
-        _blit_fit(screen, font, text, color, tx, yy - (font.get_height() - lh) // 2, tw)
+        if font is not None:
+            _blit_fit(screen, font, text, color, tx, yy - (font.get_height() - lh) // 2, tw)
         yy += lh
     # La presence chez vous (avant l'adoption), ou l'adoption en cours.
     if st in ("attente", "disponible", "en_cours", "verrouille"):
@@ -764,7 +857,12 @@ def _detail(r, state, tribe, lay, pick, states, head_font) -> None:
     st = states.get(shown) or learning.status(state, state.viewer, shown)
     style = STYLE[st]
     screen.blit(medallion(tech.era_of(t), t.branch, st, 17), (dx + 10, dy + 6))
-    screen.blit(head_font.render(t.name, True, INK), (dx + 52, dy + 6))
+    # Le titre, le sous-titre, puis le trait (2026-12-02, un testeur : le
+    # trait a dy + 40 barrait le sous-titre, pose a dy + 28 sur 15 pixels).
+    pill = r.tiny.render(STATE_LABEL[st], True, style["text"])
+    pw = pill.get_width() + 18
+    px = (lay["learn"][0] - pw - 12) if st != "connu" else dx + dw - pw - 12
+    screen.blit(head_font.render(_fit(head_font, t.name, px - 12 - dx - 52), True, INK), (dx + 52, dy + 4))
     branch = tech.branches_of(t)[t.branch]
     sub = f"{tech.ERAS[tech.era_of(t)][0]}  ·  {tech.TIER_NAMES[t.tier]}  ·  {branch}"
     if t.turning:
@@ -775,14 +873,11 @@ def _detail(r, state, tribe, lay, pick, states, head_font) -> None:
         sub += f"  ·  {t.cost} pts"
         if st in ("disponible", "en_cours"):
             sub += f" (~{learning.weeks_left(state, state.viewer, shown)} sem.)"
-    screen.blit(r.tiny.render(sub, True, NOTE), (dx + 52, dy + 28))
-    pill = r.tiny.render(STATE_LABEL[st], True, style["text"])
-    pw = pill.get_width() + 18
-    px = (lay["learn"][0] - pw - 12) if st != "connu" else dx + dw - pw - 12
+    screen.blit(r.tiny.render(_fit(r.tiny, sub, px - 12 - dx - 52), True, NOTE), (dx + 52, dy + 25))
     screen.blit(_gradient_card(pw, 20, style["top"], style["bot"], 10), (px, dy + 10))
     pygame.draw.rect(screen, style["edge"], (px, dy + 10, pw, 20), 1, border_radius=10)
     screen.blit(pill, (px + 9, dy + 13))
-    pygame.draw.line(screen, GOLD_DEEP, (dx + 12, dy + 40), (dx + dw - 12, dy + 40))
+    pygame.draw.line(screen, GOLD_DEEP, (dx + 12, dy + 42), (dx + dw - 12, dy + 42))
     left, right = lay["detail_cols"]
     lines = learning.detail_lines(state, state.viewer, shown)
     what = [ln for ln in lines if ln[1] in ("texte", "effet")]

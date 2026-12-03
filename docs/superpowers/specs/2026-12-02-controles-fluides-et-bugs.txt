@@ -1,0 +1,280 @@
+Kora - Des controles fluides, les bugs du brainstorming, le dessin plus
+rapide ; la page itch.io et le Discord du jeu (0.34.0)
+=========================================================================
+Date : 2026-12-02. Statut : FAIT (0.34.0).
+
+Ses demandes du 2026-12-02 :
+  - "Resous les bugs (avec des sous-agents, car tu es desormais un
+    orchestrateur), et j'aimerais que deja le jeu soit plus jouable (...)
+    je te demande de rendre les controles bien plus fluides." Il avait
+    perdu sa bande des le debut sans savoir la retrouver, et refuse "un
+    bouton pour retrouver la bande" (un pansement) : la cause d'abord.
+  - "Complete la page itch.io avec les infos, les notes de mise a jour (pas
+    a chaque version, a chaque gros pas), et un lien vers le Discord du jeu
+    pour avoir des retours", "avec une version en anglais et en francais",
+    puis "Oui, ajoute-les" (une couverture et des captures).
+  - "Le serveur Discord Kora : mets-lui une image, configure les salons et
+    les permissions pour qu'il puisse accueillir du monde si besoin (avec
+    un ami et moi en admin)."
+
+Le travail : trois agents en parallele, chacun ses fichiers (les controles ;
+les bugs de la simulation ; la vitesse du dessin), puis ici : verifier
+chaque rapport (les mesures relancees), integrer, finir ce qu'ils ont
+laisse, l'interface, les notes, l'exe.
+
+
+1. LES CONTROLES : LA CAUSE
+---------------------------
+  Mesure sans fenetre, image par image, dans un vrai Play, sur sa partie de
+  l'an 3 (copie ; sa bande de 42 en jungle) :
+  - GLISSER LA PLANETE ETAIT 20 FOIS TROP RAPIDE. Le geste tournait la
+    planete d'un angle fixe par pixel (globe.orbit_sensitivity, plus ancien
+    que la 0.26), quel que soit le zoom : au zoom du depart, 72 pixels de
+    souris deplacaient le sol de 1 483 pixels (x20,6) ; tout pres x26 ; de
+    loin x2,1 ; pres d'un pole x7 a x10. Un glisser de 100 pixels envoyait
+    sa bande hors de l'ecran, sur une jungle d'un vert uni ou rien ne
+    montre que le sol file, puis sur le brouillard noir. C'est ainsi qu'il
+    l'a perdue. Devenu intenable avec les grandes planetes (0.20), dont le
+    zoom va bien plus pres.
+  - La molette zoomait vers le centre de l'ecran (le point sous la souris
+    derivait de 25 a 29 pixels par cran) ; 45 crans du plus loin au plus
+    pres, d'effets inegaux, dont 7 qui ne faisaient rien.
+  - Aucune touche ne deplacait la vue ; le clic gauche agissait des
+    l'appui (un glisser au clic gauche faisait marcher la bande) ; la
+    camera du depart visait le centre du lieu, pas le jeton (17 pixels) ;
+    un glisser commence sur la fiche de l'unite ou la colonne de gauche
+    etait refuse (0.33 : Renderer.covered).
+
+
+2. LES CONTROLES : CE QUI CHANGE
+-------------------------------
+  - LE SOL RESTE SOUS LA SOURIS (globe.camera_holding, ray_point,
+    lonlat_under ; MapInput.start_drag, drag_to) : a tous les zooms, pres
+    des poles compris (DRAG_SWING borne la vue a 3 fois le geste ; le nord
+    reste en haut). Glisser avec n'importe quel bouton ; le clic gauche
+    aussi : un clic sans glisser reste un ordre, donne AU RELACHEMENT
+    (CLICK_SLOP = 6 pixels ; release_left, click_map). Lachee en mouvement,
+    la planete file un peu (end_drag : au plus ~300 pixels, moins d'une
+    seconde) ; un clic l'arrete. Le glisser au clic droit peut partir de la
+    fiche de l'unite ou de la colonne : il n'attaque jamais ce qui est
+    dessous.
+  - LA MOLETTE ZOOME VERS LA SOURIS, en douceur (wheel_zoom, camera_step) ;
+    chaque cran multiplie la hauteur de la camera par le meme facteur
+    (globe.zoom_step, ZOOM_NOTCH = 1,2) : 22 crans egaux du plus loin au
+    plus pres (layout.min_zoom_for = zoom_from_dist(3,20) : la meme image
+    au plus loin, sans les crans morts).
+  - LES FLECHES deplacent la vue (PAN_KEYS, 650 pixels par seconde a tous
+    les zooms ; rendues a l'arbre des savoirs quand il est ouvert) ; + et -
+    zooment vers le centre (ZOOM_KEYS). ZQSD et WASD sont impossibles : S,
+    Z, D, W, A sont deja des ordres. Rien ne reste tenu apres Alt+Tab.
+  - LA CAMERA NE SAUTE PLUS : Tab, une nouvelle, une alerte, un bouton
+    "Voir" (les ecrans de l'armee, des guerres, de la tribu, des peuples,
+    du village) la font GLISSER (MapInput.look_at) jusqu'au JETON de
+    l'unite (partie_carte.look_band), pas jusqu'au centre de son lieu. Elle
+    ne bouge jamais seule.
+  - De loin, la bande choisie porte un cercle de braise qui respire
+    (render._draw_beacon) : un jeton de 6 pixels ou moins se voit.
+  - Pas fait, dit : le defilement au bord de l'ecran (les onglets du rail,
+    la barre, la fiche sont au bord : la vue partirait des qu'on va cliquer
+    dessus).
+
+  MESURES (sa partie de l'an 3 ; les memes a 1280 x 720 et 1600 x 900) :
+    ecart jeton / centre au depart       17 px            -> 0 px
+    point sous la souris apres un cran   25 a 29 px       -> 0 px
+    crans du plus loin au plus pres      45 (dont 7 morts) -> 22, chacun x1,2
+    glisser : sol / souris               x2 a x26         -> x1,00 (sous 1 px)
+  Sur 54 000 pas de souris au hasard, le point saisi reste a moins d'un
+  pixel de la souris. Un glisser de 80 pixels au clic gauche : aucun ordre ;
+  un clic gauche : la bande part, la camera ne bouge pas.
+  Tests : tests/test_controles.py (11).
+
+
+3. LES BUGS TROUVES EN PASSANT PAR LE BRAINSTORMING
+---------------------------------------------------
+  (2026-11-29-brainstorm-fonctionnalites.txt, section 2.) Mesure : sa partie
+  de l'an 48 (copie), 10 ans, avant / apres ; relancee ici sur le code
+  integre : les memes chiffres.
+  - LE MOTIF "SUCCESSION DISPUTEE" NE NAISSAIT JAMAIS : le chef vu le mois
+    d'avant etait range dans Tribe.flags, que events.weekly purge chaque
+    semaine comme une date de fin. Il a son champ (Tribe.chief_seen) ; le
+    tirage est a part (situations._rand). 0 motif en 10 ans -> 16 ; les
+    guerres declarees : 18 -> 18 (une seule suit un tel motif).
+  - LES CLANS BLOQUES POUR TOUJOURS (le monde plein a 120 peuples) : 130
+    refus de secession par an, chaque mois la marche du clan coupee.
+    * Une file : un clan pret a partir ATTEND son tour, le plus ancien
+      d'abord (Band.waits_since ; chiefs.waiting_clans, has_room,
+      queue_rank) ; il garde sa marche ; le joueur l'apprend une fois, avec
+      son rang ; ses deux fiches le disent (chiefs.autonomy_text : "attend
+      une place (1er de la file, depuis 3 mois)", jamais "depart dans ~0
+      mois").
+    * LA RELEVE DES PEUPLES (releve.py, du mois, avant les clans) : seulement
+      si le monde est plein ET que quelqu'un attend, un vieux tributaire de
+      sa civilisation (15 ans, au plus 250 habitants et 40 % de son
+      suzerain) ou un tres petit peuple (moins de 60 depuis 5 ans) se fond
+      dans son hote : ses familles s'installent au village de l'hote, la
+      moitie du progres des savoirs, le grenier et l'argent passent. Jamais
+      le joueur ni ses tributaires, un peuple en guerre, en confederation,
+      qui a des vassaux, une armee ou une bataille. 3 % par mois (jusqu'a
+      x3), au plus une releve par mois dans le monde.
+    * Apres 5 ans sans place (releve.WAIT_JOIN_YEARS), le clan rejoint un
+      VILLAGE FRERE (releve.join_kin : un autre peuple de sa civilisation,
+      a 40 lieues au plus, en paix avec le sien).
+    En 10 ans : refus de secession 1 277 -> 0 ; peuples nes 0 -> 9 (des
+    clans qui attendaient), eteints 0 -> 9 (de vieux tributaires fondus :
+    Natao, Relin, Elnari, Salin, Nilu, Kurtum, Kesemu, Wenlu, Risil) ;
+    clans en attente 14 -> 0 (l'an 54 ; 5 ont rejoint un village frere) ;
+    le monde reste a 120 peuples, 114 a 118 villages.
+  - LA CARTE QUI MENTAIT ("Le premier grand depart", la voie de la steppe :
+    elle promettait un depart du peuple qui ne venait pas ; ces peuples ont
+    toujours un village, la voie exige le lait) : elle devient "Les premiers
+    chariots" (les bergers menent les troupeaux a plusieurs jours de
+    marche, le village reste) ; la description du tournant de la steppe ne
+    dit plus "emportent tout le peuple". Le vrai camp mobile (B6) attend son
+    choix.
+  - TROUVE EN ROUTE, la meme cause que le premier : l'alerte "la troupe n'a
+    plus que N semaines de vivres" revenait chaque semaine (troupes.
+    warn_supply : sa semaine rangee dans flags, purgee aussitot).
+  Tests : tests/test_corrections_bugs.py (13).
+  Regle nouvelle (ajouter-un-systeme 4.3) : un drapeau garde une semaine de
+  fin ; toute autre valeur a son champ type.
+
+
+4. LE DESSIN PLUS RAPIDE
+------------------------
+  (Trouve par le brainstorming : a la vitesse 5, sa partie de l'an 48
+  faisait une annee en 40 s au lieu de 5 ; le dessin en prenait plus de la
+  moitie.) LA CAUSE : des calques de la carte refaits pour rien. Une saison
+  qui avance au bout de la planete repeignait tout le sol de la vue ; le
+  brouillard qui bouge recuisait les zones d'influence ; le mode Commerce
+  recalculait chaque image ses points, ses portees et ses routes.
+  - LE SOL (globe_draw : Planet.seasons, view_season_gen, base_key,
+    texture) : il ne se repeint que si la saison change DANS LA VUE, et
+    seulement les points dont la saison change (de loin aussi, qui n'etait
+    pas garde).
+  - LE BROUILLARD ET LES ZONES, deux calques (fog_overlay, zone_overlay ;
+    zone_key ne depend jamais du brouillard seul ; sync_zones compare ce
+    qu'elle montrerait a la fois d'avant, et ne range plus rien selon
+    id()). Le brouillard se refait par rangees (_soft_rows, _fog_points) ;
+    une tuile de zones par coins (_zone_tile, _bake_zones, _compact) ;
+    dans le meme ordre de calcul qu'en entier (_seq_sum) : l'image est la
+    meme au pixel pres.
+  - LE DESSIN DE LA SPHERE (render.Renderer._draw_sphere) : le fond n'est
+    repeint que si la vue ou la saison dans la vue change ; le sol et les
+    zones gardes ensemble, le brouillard par-dessus. LE MODE COMMERCE
+    (_trade_view et les siens) : ce qui ne bouge pas se garde par vue ; les
+    porteurs restent animes.
+  - LE BUDGET DE CALCUL PAR IMAGE quand le jeu est en retard
+    (sim.RUNNER_LATE_FACTOR : x1,5 a la vitesse 4, x2 a la 5) : environ 10 %
+    de semaines en plus pour 3 a 4 images par seconde de moins ; {} revient
+    exactement a avant. Le resultat d'une semaine ne change pas.
+  MESURES (les memes 52 semaines, avant et apres alternes deux fois) :
+    an 48, vitesse 5, de pres        1,3 -> 2,6 semaines/s (9 -> 13 images/s) :
+                                     une annee en 40 s -> 20 s
+    an 48, vitesse 5, de loin        2,0 -> 3,1 semaines/s
+    an 3, vitesse 5, de pres         4,5 -> 9,6 semaines/s (9 -> 29 images/s)
+    le mode Commerce, a l'arret      13-15 ms -> 7-8 ms par image
+    la premiere image d'un mode      influence de pres 330 -> 210 ms ;
+                                     suzerains de pres 250 -> 133 ms
+  LA PREUVE que l'image ne change pas : les memes films avant / apres
+  (horloge et souris figees, une semaine par capture) : an 48, 37 images
+  (influence de pres et de loin sur 8 semaines, passage de mois et de
+  saison compris ; relief ; suzerains ; commerce) : 0 pixel different ; an
+  3, une bande qui marche : 0 pixel sur la carte. Seul ecart possible, rare
+  : l'influence vivante arrondie a 2 decimales comme la memoire (une
+  teinte de zone d'un niveau sur 255).
+  Tests : tests/test_vitesse_dessin.py (4).
+  RESTE : la vraie vitesse 5 (10 semaines/s) est hors d'atteinte par le
+  dessin seul : sans aucun dessin, sa partie de l'an 48 fait 4 semaines/s.
+  Il faudra une simulation environ 3 fois plus rapide, et des morceaux de
+  semaine plus petits (certains pas du mois depassent 100 ms d'un bloc).
+  Les zones se recuisent encore une fois par mois (100 a 160 ms) ; pas de
+  "rectangles sales" (risque de scintillement).
+
+
+5. LA PAGE ITCH.IO ET LE DISCORD
+--------------------------------
+  - LA PAGE (luluddof.itch.io/kora ; sa source : docs/itch/page-itch.md) :
+    en anglais puis en francais (le jeu est en francais, la page le dit) ;
+    l'accroche, les mots-cles, l'installation, ce qui fait Kora, les GRANDES
+    ETAPES (completees a chaque grand pas, pas a chaque version) ; une
+    couverture (la planete qui se leve, "Kora", "Du premier feu aux
+    premieres cites") et cinq captures dans l'ordre (la planete, un
+    village, le village, les peuples, un evenement) : docs/itch/images/.
+  - LE DISCORD : son image (un medaillon de feu, docs/itch/images/
+    icone-discord.png) ; deux roles (Admin : lui et un ami ; Moderateur,
+    vide) ; @everyone sans mentions de masse ; verification "Faible", le
+    filtre des images pour tous, les notifications aux seules mentions ;
+    des categories : Accueil (#bienvenue, #annonces, en lecture seule),
+    Discussion (#general, #recits-de-parties, #english), Retours (les
+    forums #bugs et #idees avec leurs etiquettes et leur guide, #aide),
+    Multijoueur (#chercher-une-partie et deux salons vocaux), Equipe
+    (privee). LE LIEN D'INVITATION est PERMANENT :
+    https://discord.gg/94E9w2aest (le premier, bjxfYBGFA, expirait dans
+    une dizaine de jours) : sur la page itch.io, le README, les notes de
+    version.
+  - Pas fait, dit : l'etiquette "Corrige" du forum #bugs (Discord refuse de
+    l'enregistrer) ; le message d'accueil de #bienvenue attend son accord
+    (un message en son nom).
+
+
+6. VERIFIE
+----------
+  - Les mesures des agents relancees ici (la partie de l'an 48 : les memes
+    chiffres) ; les tests nouveaux, puis toute la suite.
+  - TROUVE A L'INTEGRATION : la camera lisait la taille de l'ecran
+    (Play.sw, Play.sh) des la premiere image, mais elle n'etait posee
+    que par Play.run : le jeu ne plantait pas, mais tout essai qui fait
+    une image sans run (tools/moteur.py, les mesures de vitesse) si.
+    Posee des la creation de la partie ; le test des controles ne la
+    pose plus a la main (il cachait le defaut).
+  - Les trois agents ensemble, ici : un fichier chacun (aucun n'a
+    ecrit dans les fichiers d'un autre, sauf l'outil des accents lance
+    par erreur, qui n'a touche que des messages de tests) ; les restes
+    faits ici (les boutons "Voir" qui sautaient, la fiche du clan qui
+    disait "depart dans ~0 mois").
+  - L'empreinte re-enregistree (le jeu change, voulu : la releve, la file,
+    les motifs de succession) ; l'essai en reseau avec l'exe.
+
+
+7. LE GLISSER QUI FIGEAIT, ET JOUER AVANT DE LIVRER
+---------------------------------------------------
+  Avant la publication, il a joue (la 0.33) et l'a dit, en colere : "quand
+  je fais glisser, le visuel freeze toutes les secondes et la map alterne
+  entre pixelisee et nette" ; puis : "j'ai du jouer ET te le dire pour
+  que tu le detectes (...) ce n'est pas la premiere fois". C'est un
+  echec : l'agent des controles avait ecrit que ses mesures etaient faites
+  sans fenetre, avec des gestes reguliers, "a faire confirmer par lui" ;
+  personne n'avait joue comme lui.
+  LA CAUSE (render.Renderer._draw_sphere) : la vue qui bouge se peint en
+  image rapide (des blocs de 4-5 pixels a 1920 x 1080) ; la PREMIERE image
+  ou la vue ne bouge pas, toute la planete se repeint nette d'un bloc. Une
+  vraie main s'arrete une image de temps en temps : la repeinture part
+  (892 ms a 1920 x 1080 sur sa partie de l'an 3 ; Planet.texture en
+  prend ~450 ms une fois les tuiles cuites), fige l'ecran, et le geste
+  reprend pixelise. Un glisser qui hesite : jusqu'a 574 ms, 14 images
+  figees sur 64.
+  L'ESSAI DU JOUEUR (tools/essai_joueur.py) : la vraie boucle du jeu
+  (Play.run), une main qui hesite (glissers, molette, fleches, Tab, un
+  clic d'ordre, puis chaque ecran ouvert et ferme), en pause et a chaque
+  vitesse, sur une copie de sa partie la plus recente, a la taille de son
+  ecran ; il dit les images figees et les alternances de nettete, et
+  sort des images a regarder. Sur la 0.33 et sa partie du jour, il
+  retrouve seul ce qu'il a vu : glisser au clic droit, 81 images figees
+  sur 152, la nettete qui alterne 6 fois ; au milieu du glisser, la vue
+  est partie dans le noir (le glisser 20 fois trop rapide).
+  JOUER AVANT DE LIVRER devient une regle dure (CLAUDE.md ; VISION R12 ;
+  ajouter-un-systeme 4.11 ; la memoire) : l'essai du joueur REUSSI, ses
+  images regardees, l'exe joue a la souris quand les controles, le dessin
+  ou un ecran changent.
+  LA CORRECTION : voir plus bas (le rapport de l'agent du dessin, mesure
+  par l'essai du joueur).
+
+
+8. CE QUI RESTE
+---------------
+  - Pas de releve pour les tributaires du joueur (voulu : on ne touche pas
+    a ses affaires) ; cela pourrait devenir une decision qu'on lui propose.
+  - La voie "tres petit peuple" de la releve ne joue presque jamais dans sa
+    partie (Nimoma, 17 personnes, est a 156 lieues de tout village).
+  - Une vieille partie : les clans deja a 100 % commencent a attendre au
+    chargement ; leurs 5 ans comptent de la.

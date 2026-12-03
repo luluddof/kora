@@ -26,6 +26,7 @@ from src.kora import (
     events,
     goods,
     grain,
+    learning,
     money,
     orders,
     partie_carte,
@@ -41,8 +42,11 @@ from src.kora import (
     villages,
     wars,
 )
+from src.kora import points
 from src.kora.gamestate import log_of
-from src.kora.layout import FILTER_BY_HIT, TREE_ZOOM_STEP, clamp_people_top, people_thumb, zoom_at
+from src.kora.globe import HEX_ROW_SHIFT, camera_holding, lonlat_from_offset, ray_point, view_params
+from src.kora.layout import FILTER_BY_HIT, HUD_HEIGHT, TREE_ZOOM_STEP, clamp_people_top, people_thumb, side_hit, side_layout, zoom_at
+from src.kora.world import axial_to_offset
 from src.kora.sim import player_home_hex
 from src.kora.situations import SPECS
 from src.kora.types import Hex
@@ -56,6 +60,94 @@ CONFIRM_TWICE = {
 
 
 class ScreenClicks:
+    # --- montrer une chose : au milieu de la carte LIBRE (2026-12-02) ----------------------
+    # Le testeur : "Voir" (Tribu) laissait la bande a moitie sous le panneau :
+    # la camera centrait le point a l'ecran, et le panneau couvre la moitie
+    # droite. free_spot : le milieu de la carte que rien ne cache (a gauche du
+    # panneau ouvert, a droite de la colonne de gauche, au-dessus de la fiche
+    # de l'unite) ; look_free y pose le point (globe.camera_holding, comme le
+    # glisser). Tout ce qui MONTRE une chose (un bouton Voir, une ligne du
+    # journal, une alerte, un village) passe par look_free / look_band_free /
+    # show_place_free.
+
+    def free_spot(self) -> tuple[float, float]:
+        sw, sh = self.screen.get_size()
+        left, right, top, bottom = 0.0, float(sw), float(HUD_HEIGHT), float(sh)
+        r = self.renderer
+        panel = side_layout(sw, sh, panel=self.side_panel)["box"] if self.side_panel else None
+        if panel and panel[2] > 0 and panel[0] > sw * 0.3:
+            right = float(panel[0])
+        column = [rect for rect, _a in (getattr(r, "alert_hits", None) or ())]
+        column.append(getattr(r, "goal_box", None))
+        column.extend(rect for key, rect in (getattr(r, "event_hits", None) or {}).items() if isinstance(key, int))
+        column.append((getattr(r, "tuto_hits", None) or {}).get("box"))
+        column = [c for c in column if c and c[2] > 0 and c[0] < sw * 0.3]
+        if column:
+            left = float(max(c[0] + c[2] for c in column)) + 8.0
+        card = (getattr(r, "band_hits", None) or {}).get("box")
+        if self.selected is not None and self.selected in self.state.bands and card and card[2] > 0:
+            if card[0] < right and card[0] + card[2] > left:
+                bottom = min(bottom, float(card[1]) - 8.0)
+        if right - left < 220 or bottom - top < 160:
+            return sw / 2.0, (HUD_HEIGHT + sh) / 2.0
+        return (left + right) / 2.0, (top + bottom) / 2.0
+
+    def look_free(self, col: float, row: float) -> None:
+        """La camera glisse jusqu'a poser ce point du monde (colonne, rangee)
+        au milieu de la carte libre (free_spot)."""
+        sw, sh = self.screen.get_size()
+        world = self.state.world
+        lon, lat = lonlat_from_offset(col, row, world.width, world.height)
+        sx, sy = self.free_spot()
+        zoom = getattr(self, "zoom_goal", None) or self.zoom
+        cx, cy, focal, dist = view_params(zoom, sw, sh, HUD_HEIGHT)
+        point = ray_point((sx - cx) / focal, (cy - sy) / focal, dist, 0.9)
+        self.look_at(*camera_holding(lon, lat, point, self.globe_yaw, self.globe_pitch))
+
+    def look_band_free(self, band) -> None:
+        """Le jeton de l'unite (son point, points.py) au milieu de la carte libre."""
+        self.look_free(*points.to_colrow(*points.point_of(self.state.world, band)))
+
+    def look_hex_free(self, h) -> None:
+        col, row = axial_to_offset(h)
+        self.look_free(col + (HEX_ROW_SHIFT if row & 1 else -HEX_ROW_SHIFT), row)
+
+    def show_place_free(self, where) -> None:
+        """show_place (la fiche du lieu, la bataille), la camera posant le
+        lieu dans la carte libre."""
+        if where is None:
+            return
+        self.show_place(where)
+        self.look_hex_free(where)
+
+    # --- la molette sur l'interface (2026-12-02) --------------------------------------------
+    # Le testeur : la molette sur le journal dezoomait la carte, et le journal
+    # ne defilait pas. wheel_ui : sur un panneau, un grand ecran, une fiche,
+    # la colonne de gauche, la molette ne touche JAMAIS la carte ; elle fait
+    # defiler ce qui defile (le journal : ui["log_scroll"], en lignes du
+    # journal ; la liste des peuples : ui["people_scroll"]). Rend True si
+    # l'interface la prend (Play._on_event ne zoome alors pas).
+    LOG_WHEEL_ROWS = 2
+
+    def wheel_ui(self, notches: float, mx: int, my: int) -> bool:
+        r = self.renderer
+        hits = getattr(r, "side_hits", None) or {}
+        box = hits.get("box")
+        over_panel = bool(box) and box[2] > 0 and box[0] <= mx <= box[0] + box[2] and box[1] <= my <= box[1] + box[3]
+        if self.side_panel == "journal" and over_panel:
+            step = -1 if notches > 0 else 1
+            self.ui["log_scroll"] = max(0, int(self.ui.get("log_scroll", 0)) + step * self.LOG_WHEEL_ROWS)
+            return True
+        plist = getattr(r, "people_list", None)
+        if self.side_panel == "peuples" and plist and partie_carte.in_rect(plist, mx, my):
+            self.ui["people_scroll"] = max(0, int(self.ui.get("people_scroll", 0)) - (1 if notches > 0 else -1))
+            return True
+        if over_panel or (hits and side_hit(hits, mx, my) is not None):
+            return True
+        if screens.under_mouse(r, self.ui, mx, my):
+            return True
+        return bool(r.covered(mx, my))
+
     def open_found(self, band_id) -> None:
         """Fonder un village : un choix qui arrete le temps (en solo)."""
         if self.ui["found"] is None and self.mp is None:
@@ -177,16 +269,16 @@ class ScreenClicks:
                 screens.close_all(self.ui)
                 if band.tribe_id == self.state.viewer:
                     self.selected = band.id
-                self.globe_yaw, self.globe_pitch = partie_carte.look_hex(self.state, band.position)
+                self.look_band_free(band)
         elif kind == "wsite":
             site = self.state.sites.get(int(rest))
             if site is not None:
                 screens.close_all(self.ui)
-                self.show_place(site.hex)
+                self.show_place_free(site.hex)
         elif kind == "whex":
             q, r = rest.split(":")
             screens.close_all(self.ui)
-            self.show_place(Hex(int(q), int(r)))
+            self.show_place_free(Hex(int(q), int(r)))
         elif kind == "wact":
             action, tid = rest.split(":")
             tid = int(tid)
@@ -336,7 +428,7 @@ class ScreenClicks:
             if choice.startswith("vsee:"):
                 self.selected = bid
                 self.ui["village_open"] = None
-                self.globe_yaw, self.globe_pitch = partie_carte.look_hex(self.state, army.position)
+                self.look_band_free(army)
             elif choice.startswith("vreequip:"):
                 why = troupes.reequip_block(self.state, bid)
                 if why:
@@ -411,7 +503,7 @@ class ScreenClicks:
             return
         if kind == "asee":
             self.selected = bid
-            self.globe_yaw, self.globe_pitch = partie_carte.look_hex(self.state, army.position)
+            self.look_band_free(army)
             return
         why = troupes.dissolve_block(self.state, bid)
         if why:
@@ -489,7 +581,7 @@ class ScreenClicks:
             self.close_situation()
         elif hit == "place" and inst.center is not None:
             self.close_situation()
-            self.show_place(inst.center)
+            self.show_place_free(inst.center)
         elif isinstance(hit, tuple) and hit[0] == "action":
             actions = SPECS[inst.sid].actions
             if hit[1] < len(actions):
@@ -549,7 +641,7 @@ class ScreenClicks:
             seq = int(choice[4:])
             entry = next((e for e in log_of(self.state, self.state.viewer).entries if e.seq == seq), None)
             if entry is not None:
-                self.show_place(entry.hex)
+                self.show_place_free(entry.hex)
             return True
         if choice.startswith("tab_"):
             key = choice[4:]
@@ -569,7 +661,7 @@ class ScreenClicks:
             site = self.state.sites.get(sid)
             if site is not None and site.kind == "village":
                 if choice.startswith("vil_see:"):
-                    self.show_place(site.hex)
+                    self.show_place_free(site.hex)
                 else:
                     self.open_village(sid)
             return True
@@ -589,17 +681,24 @@ class ScreenClicks:
             self.tech_pick = None
             return True
         if choice == "learn":
-            if self.tech_pick is not None:
-                self.issue(commands.make(self.me(), "learn", self.tech_pick))
+            # Le savoir que la FICHE montre (learning.shown : le clique, sinon
+            # celui a l'etude, sinon le premier possible), pas seulement celui
+            # qu'on a clique dans l'arbre ; s'il ne s'apprend pas, l'ordre le dit.
+            shown = learning.shown(self.state, self.me(), self.tech_pick)
+            if shown is not None:
+                self.issue(commands.make(self.me(), "learn", shown))
             return True
         if choice in FILTER_BY_HIT:
             self.log_filter = FILTER_BY_HIT[choice]
+            self.ui["log_scroll"] = 0
             return True
         if choice == "sort_recent":
             self.log_newest = True
+            self.ui["log_scroll"] = 0
             return True
         if choice == "sort_ancien":
             self.log_newest = False
+            self.ui["log_scroll"] = 0
             return True
         if choice.startswith("tribe_row:"):
             bid = int(choice.split(":")[1])
@@ -610,7 +709,7 @@ class ScreenClicks:
             if bid in self.state.bands:
                 self.selected = bid
                 self.ui["tribe_pick"] = bid
-                self.globe_yaw, self.globe_pitch = partie_carte.look_hex(self.state, self.state.bands[bid].position)
+                self.look_band_free(self.state.bands[bid])
             return True
         if choice.startswith("tribe_honor:"):
             bid = int(choice.split(":")[1])
@@ -643,7 +742,7 @@ class ScreenClicks:
             home = self.state.bands[self.selected].position if self.selected in self.state.bands else player_home_hex(self.state)
             band = partie_carte.nearest_band_of(self.state, tid, home) if tid is not None else None
             if band is not None:
-                self.globe_yaw, self.globe_pitch = partie_carte.look_hex(self.state, band.position)
+                self.look_band_free(band)
                 # Le conseil prend tout l'ecran : il se ferme pour montrer la carte.
                 self.side_panel = None
             return True

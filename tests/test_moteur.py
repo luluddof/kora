@@ -1,16 +1,20 @@
 """Le moteur du temps (sim.tick_steps, sim.TickRunner) : la semaine calculee
 en morceaux, l'ecran dessinant entre deux, donne EXACTEMENT la meme partie que
-la semaine d'une traite ; un ordre attend la fin de la semaine ; la pause
-termine la semaine en cours sans en commencer d'autre ; une erreur ramene la
-partie a la semaine d'avant."""
+la semaine d'une traite ; un ordre attend la fin de la semaine (et donne la
+meme partie que l'ordre donne entre deux semaines d'une traite) ; la
+sauvegarde se fait entre deux semaines, en morceaux, avec le texte de
+save_game ; la pause termine la semaine en cours sans en commencer d'autre ;
+une erreur ramene la partie a la semaine d'avant ; aucun morceau n'est gros
+(2026-12-02)."""
 
 import json
+import time
 
 import pytest
 
-from src.kora import diplo, persist, sim, tech
+from src.kora import commands, diplo, persist, sim, tech
 from src.kora.sim import TickRunner, hex_inspect, new_game, tick, tick_steps
-from src.kora.types import Terrain
+from src.kora.types import Hex, Terrain
 from src.kora.world import make_filled_world
 
 
@@ -25,6 +29,8 @@ def _game(seed: int = 3):
 def _fingerprint(st) -> str:
     out = persist.game_to_json(st, None)
     out.pop("game_version", None)
+    out["clock"].pop("paused", None)
+    out["clock"].pop("speed", None)
     return json.dumps(out, sort_keys=True, default=str)
 
 
@@ -41,10 +47,16 @@ def _read_like_the_screen(st) -> None:
                 diplo.relation(st, a, b)
 
 
-def test_a_week_in_pieces_is_the_same_week(monkeypatch):
+def _one_piece_per_frame(monkeypatch) -> None:
     # Le budget a zero : chaque image ne fait qu'un morceau de la semaine.
     monkeypatch.setattr(sim, "RUNNER_BUDGET", 0.0)
-    monkeypatch.setattr(sim, "RUNNER_BUDGET_LATE", 0.0)
+    monkeypatch.setattr(sim, "RUNNER_BUDGET_MIN", 0.0)
+    monkeypatch.setattr(sim, "RUNNER_BUDGET_FLOOR", 0.0)
+    monkeypatch.setattr(sim, "RUNNER_SHARE_MAX", 0.0)
+
+
+def test_a_week_in_pieces_is_the_same_week(monkeypatch):
+    _one_piece_per_frame(monkeypatch)
     whole, pieces = _game(), _game()
     for _ in range(40):
         tick(whole)
@@ -53,12 +65,12 @@ def test_a_week_in_pieces_is_the_same_week(monkeypatch):
     pieces.clock.speed = 5
     frames = 0
     while pieces.tick_count < 40 or runner.busy:
+        if pieces.tick_count >= 40:
+            pieces.clock.paused = True
         runner.frame(1.0)
         _read_like_the_screen(pieces)
         frames += 1
-        assert frames < 10_000
-    pieces.clock.paused = whole.clock.paused
-    pieces.clock.speed = whole.clock.speed
+        assert frames < 100_000
     assert frames > 40 * 8, "la semaine se fait bien en plusieurs morceaux"
     assert _fingerprint(pieces) == _fingerprint(whole)
 
@@ -72,26 +84,73 @@ def test_a_month_is_cut_in_many_pieces():
     assert pieces >= 20, f"une semaine de mois en {pieces} morceaux seulement"
 
 
+def _goto_order(st):
+    band = next(b for b in sorted(st.bands.values(), key=lambda b: b.id) if b.tribe_id == 1 and not b.village)
+    goal = Hex(band.position.q + 4, band.position.r)
+    return commands.make(1, "goto", band.id, goal.q, goal.r)
+
+
 def test_an_order_waits_for_the_end_of_the_week(monkeypatch):
-    monkeypatch.setattr(sim, "RUNNER_BUDGET", 0.0)
+    _one_piece_per_frame(monkeypatch)
     st = _game()
     st.clock.paused = False
     runner = TickRunner(st)
     runner.frame(1.0)
     assert runner.busy and st.tick_count == 0
-    runner.finish()
-    assert not runner.busy and st.tick_count == 1
+    seen = []
+    runner.after(lambda: seen.append(st.tick_count))
+    assert not seen, "un ordre ne s'applique jamais au milieu d'une semaine"
+    for _ in range(100_000):
+        runner.frame(1.0)
+        if seen:
+            break
+    assert seen == [1], "il s'applique à la fin de la semaine en cours"
+    runner2 = TickRunner(_game())
+    now = []
+    runner2.after(lambda: now.append(1))
+    assert now == [1], "aucune semaine en cours : tout de suite"
+
+
+def test_an_order_given_mid_week_gives_the_order_between_two_weeks(monkeypatch):
+    _one_piece_per_frame(monkeypatch)
+    # Le meme ordre des deux cotes (une bande, un lieu) : il s'applique
+    # entre la troisieme et la quatrieme semaine.
+    order = _goto_order(_game())
+    whole = _game()
+    for _ in range(3):
+        tick(whole)
+    assert commands.apply(whole, order)["msg"] == ""
+    for _ in range(5):
+        tick(whole)
+    pieces = _game()
+    pieces.clock.paused = False
+    pieces.clock.speed = 5
+    runner = TickRunner(pieces)
+    given = False
+    frames = 0
+    while pieces.tick_count < 8 or runner.busy:
+        if pieces.tick_count >= 8:
+            pieces.clock.paused = True
+        runner.frame(1.0)
+        frames += 1
+        if not given and pieces.step == 2 and runner.in_step:
+            # au milieu de la troisieme semaine : l'ordre attend sa fin
+            runner.after(lambda: commands.apply(pieces, order))
+            given = True
+        assert frames < 200_000
+    assert given
+    assert _fingerprint(pieces) == _fingerprint(whole)
 
 
 def test_the_pause_ends_the_week_in_progress_and_starts_no_other(monkeypatch):
-    monkeypatch.setattr(sim, "RUNNER_BUDGET", 0.0)
+    _one_piece_per_frame(monkeypatch)
     st = _game()
     st.clock.paused = False
     runner = TickRunner(st)
     runner.frame(1.0)
     assert runner.busy
     st.clock.paused = True
-    for _ in range(200):
+    for _ in range(2000):
         runner.frame(1.0)
     assert not runner.busy and st.tick_count == 1, "la semaine commencee s'acheve, aucune autre"
     runner.frame(1.0, hold=True)
@@ -99,7 +158,7 @@ def test_the_pause_ends_the_week_in_progress_and_starts_no_other(monkeypatch):
 
 
 def test_an_error_mid_week_brings_back_the_week_before(monkeypatch):
-    monkeypatch.setattr(sim, "RUNNER_BUDGET", 0.0)
+    _one_piece_per_frame(monkeypatch)
     st = _game()
     tick(st)
     before = _fingerprint(st)
@@ -107,10 +166,10 @@ def test_an_error_mid_week_brings_back_the_week_before(monkeypatch):
     def boom(state):
         raise RuntimeError("panne")
 
-    monkeypatch.setattr(sim, "collect_food", boom)
+    monkeypatch.setattr(sim, "collect_food_steps", boom)
     st.clock.paused = False
     runner = TickRunner(st)
-    for _ in range(200):
+    for _ in range(5000):
         runner.frame(1.0)
         if not runner.busy and st.clock.paused:
             break
@@ -131,3 +190,93 @@ def test_the_runner_keeps_the_speed_when_weeks_are_cheap(speed):
     runner.finish()
     want = {1: 2, 5: 10}[speed]
     assert want - 1 <= st.tick_count <= want + 1
+
+
+def test_the_budget_keeps_frames_short_and_the_game_moving():
+    """LA CADENCE (2026-12-03) : le calcul complete l'image jusqu'a ~15,5 ms
+    (60 images par seconde ; avant, 28 ms : 30 images, pas fluide) ; quand le
+    dessin seul est lourd, il garde une part (la partie ne s'arrete pas :
+    2026-12-02, 4 ms par image laissaient l'an 48 a 0,3 semaine par
+    seconde), jamais plus de 16 ms. Le reste de l'image se compte sans le
+    temps passe a dessiner cette image (spent : le temps vient apres le
+    dessin)."""
+    runner = TickRunner(_game())
+    runner.steps = iter(())
+    runner.due = 1.5
+    ms = lambda rest: 1000 * runner.budget(rest)  # noqa: E731
+    assert 5 <= ms(0.010) <= 6, "un dessin leger : l'image reste sous 15,5 ms"
+    assert 4 <= ms(0.014) <= 5, "un dessin qui remplit presque l'image : le calcul garde sa part"
+    assert 12 <= ms(0.040) <= 16, "un dessin lourd : le calcul garde sa part"
+    assert ms(0.200) == 16, "jamais plus de 16 ms de calcul dans une image lourde"
+    assert ms(0.0) <= 16
+    assert 1000 * runner.budget(0.0167, spent=0.009) == pytest.approx(6.5), "apres le dessin : ce qui reste dans l'image"
+    runner.due = 0.5
+    assert runner.budget(0.004) == sim.RUNNER_BUDGET, "à l'heure, un dessin leger : le budget entier"
+    assert 1000 * runner.budget(0.010) == pytest.approx(5.5), "à l'heure : ce qui reste sous la cible"
+    assert runner.budget(0.040) == sim.RUNNER_BUDGET_FLOOR, "à l'heure, un dessin lourd : le plancher"
+
+
+def test_the_save_is_made_between_two_weeks_in_pieces(monkeypatch):
+    """Play.persist : la sauvegarde attend la fin de la semaine en cours, se
+    fait en morceaux sans qu'aucune semaine ne commence ni qu'aucun ordre ne
+    s'applique, et son texte est celui de save_game."""
+    _one_piece_per_frame(monkeypatch)
+    st = _game()
+    st.clock.paused = False
+    st.clock.speed = 5
+    runner = TickRunner(st)
+    runner.frame(1.0)
+    assert runner.in_step
+    texts, orders = [], []
+    view = {"camera_x": 1.5}
+    runner.job(persist.save_text_steps(st, view), texts.append)
+    runner.after(lambda: orders.append(st.tick_count))
+    frames = 0
+    while not texts:
+        runner.frame(1.0)
+        frames += 1
+        assert st.tick_count <= 1, "aucune semaine ne commence avant la fin de la sauvegarde"
+        assert not orders or texts, "l'ordre attend la fin de la sauvegarde"
+        assert frames < 100_000
+    assert frames > 5, "la sauvegarde se fait en plusieurs morceaux"
+    assert st.tick_count == 1
+    assert texts[0] == json.dumps(persist.game_to_json(st, view))
+    assert orders == [1]
+    for _ in range(50):
+        runner.frame(1.0)
+    assert st.tick_count > 1, "le temps reprend"
+
+
+def test_finish_ends_the_week_and_the_waiting_save():
+    st = _game()
+    st.clock.paused = False
+    runner = TickRunner(st)
+    runner.frame(1e-9)
+    texts = []
+    runner.job(persist.save_text_steps(st, None), texts.append)
+    runner.finish()
+    assert not runner.busy and texts and texts[0] == persist.dumps_game(st, None)
+
+
+def test_no_piece_of_a_month_is_big():
+    """Le decoupage tient : le plus gros morceau d'une semaine de mois reste
+    petit devant la semaine entiere (2026-12-02, sa partie a l'an 48 : 19 ms
+    au pire pour une semaine de 430 ms, au lieu de 150 a 450 ms d'un bloc)."""
+    st = _game(seed=5)
+    for _ in range(30):
+        tick(st)
+    while (st.tick_count + 1) % 4:
+        tick(st)
+    sizes = []
+    gen = tick_steps(st)
+    while True:
+        t = time.perf_counter()
+        try:
+            next(gen)
+        except StopIteration:
+            sizes.append(time.perf_counter() - t)
+            break
+        sizes.append(time.perf_counter() - t)
+    total = sum(sizes)
+    assert len(sizes) >= 100
+    assert max(sizes) <= max(0.004, 0.25 * total), f"un morceau de {1000 * max(sizes):.1f} ms sur {1000 * total:.0f}"

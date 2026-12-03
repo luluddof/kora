@@ -8,7 +8,9 @@ apres warp). warp : LE TERRAIN DEFORME (un bruit doux a deux echelles,
 WARP_SCALES, periodique autour du monde, borne a WARP_MAX case) ; le MEME
 pour le dessin (globe_draw) et pour le clic, toujours les deux ensemble.
 La camera : yaw / pitch (clamp_pitch, PITCH_LIMIT), le zoom (dist_from_zoom,
-FOCUS_ZOOM), look_at_hex. Le monde de la simulation reste un cylindre :
+FOCUS_ZOOM), look_at_hex ; ses gestes (2026-12-02) : le point saisi tenu
+sous la souris (ray_point, lonlat_under, camera_holding), le zoom par crans
+egaux (zoom_step, zoom_from_dist, ZOOM_NOTCH). Le monde de la simulation reste un cylindre :
 les deux se parlent ici, pas dans sim. N'importe pas pygame.
 """
 
@@ -360,5 +362,93 @@ def clamp_pitch(pitch: float) -> float:
     return max(-PITCH_LIMIT, min(PITCH_LIMIT, pitch))
 
 
-def orbit_sensitivity(dist: float) -> float:
-    return 0.0024 + 0.0062 * min(1.0, max(0.0, (dist - 1.03) / 1.7))
+# LES GESTES DE LA CAMERA (2026-12-02 ; sa demande : "rendre les controles bien
+# plus fluides", il perdait sa bande des le debut). Avant, glisser faisait
+# tourner la planete d'un angle fixe par pixel (orbit_sensitivity) : de pres,
+# le sol filait 20 fois plus vite que la souris ; la molette zoomait vers le
+# centre de l'ecran, par crans inegaux (sept crans morts au plus loin).
+# Maintenant : le point saisi reste SOUS la souris (camera_holding), la molette
+# zoome VERS la souris, chaque cran change la hauteur au-dessus du sol du meme
+# facteur (zoom_step, ZOOM_NOTCH) ; partie_carte.MapInput les anime.
+
+# Les bornes de dist_from_zoom : la camera ne s'approche ni ne s'eloigne plus.
+DIST_NEAR = 1.028
+DIST_FAR = 3.20
+# Un cran de molette : la hauteur de la camera au-dessus du sol (dist - 1)
+# divisee (en avant) ou multipliee (en arriere) par tant. 1,4 (2026-12-03 ;
+# sa remarque : "zoomer, dezoomer, c'est si lent") : 13 crans de tout pres
+# a tout loin, au lieu de 24 a 1,2.
+ZOOM_NOTCH = 1.4
+
+
+def zoom_from_dist(dist: float) -> float:
+    """Le zoom qui met la camera a cette distance (l'inverse de
+    dist_from_zoom, entre DIST_NEAR et DIST_FAR)."""
+    d = max(DIST_NEAR, min(DIST_FAR, dist))
+    base = (2.15 / max(1e-9, d - 1.022) - 0.40) / 5.4
+    return max(0.08, base) ** (1.0 / 1.45)
+
+
+def zoom_step(zoom: float, notches: float, zmin: float, zmax: float) -> float:
+    """Le zoom apres `notches` crans de molette (positif : plus pres). Chaque
+    cran fait le meme effet a l'ecran, de tout pres comme de tres loin."""
+    height = (dist_from_zoom(zoom) - 1.0) * ZOOM_NOTCH ** (-notches)
+    return max(zmin, min(zmax, zoom_from_dist(1.0 + height)))
+
+
+def limb_radius(dist: float) -> float:
+    """Le rayon du disque de la planete a l'ecran, divise par la focale."""
+    return 1.0 / math.sqrt(max(1e-9, dist * dist - 1.0))
+
+
+def ray_point(dx: float, dy: float, dist: float, inside: float = 0.995) -> tuple[float, float, float]:
+    """Le point de la planete (dans le repere de la camera) sous le decalage
+    (dx, dy) de l'ecran (en focales) ; hors du disque, le point du bord le
+    plus proche (on peut saisir la planete par son bord, ou au-dela)."""
+    lim = limb_radius(dist) * inside
+    n = math.hypot(dx, dy)
+    if n > lim:
+        dx, dy = dx * lim / n, dy * lim / n
+    inv = 1.0 / math.sqrt(dx * dx + dy * dy + 1.0)
+    lx, ly, lz = dx * inv, dy * inv, -inv
+    b = 2.0 * dist * lz
+    c = dist * dist - 1.0
+    disc = max(0.0, b * b - 4.0 * c)
+    t = (-b - math.sqrt(disc)) / 2.0
+    return lx * t, ly * t, dist + lz * t
+
+
+def lonlat_under(dx: float, dy: float, yaw: float, pitch: float, dist: float, inside: float = 0.995) -> tuple[float, float]:
+    """La longitude et la latitude du point saisi sous (dx, dy) (ray_point :
+    le bord du disque si la souris est a cote)."""
+    x, y, z = inverse_rotate(*ray_point(dx, dy, dist, inside), yaw, pitch)
+    return math.atan2(x, z), math.asin(max(-1.0, min(1.0, y)))
+
+
+def _wrap_angle(a: float) -> float:
+    return (a + math.pi) % (2.0 * math.pi) - math.pi
+
+
+def camera_holding(lon: float, lat: float, point, yaw_now: float, pitch_now: float) -> tuple[float, float]:
+    """La camera (yaw, pitch) qui pose le point (lon, lat) du monde sur
+    `point` (un point de la planete dans le repere de la camera : ray_point
+    sous la souris). Le pitch reste dans ses bornes (jamais de retournement
+    aux poles) et le plus pres de pitch_now ; le yaw suit sans saut de tour."""
+    qx, qy, qz = point
+    y = math.sin(lat)
+    z1 = math.sqrt(max(0.0, qy * qy + qz * qz - y * y))
+    aim = math.atan2(qy, qz)
+    pitch = min(
+        (_wrap_angle(math.atan2(y, side) - aim) for side in (z1, -z1)),
+        key=lambda p: abs(_wrap_angle(p - pitch_now)),
+    )
+    pitch = clamp_pitch(pitch)
+    # Le pitch borne : le point revient au moins sous la souris de cote.
+    zz = -qy * math.sin(pitch) + qz * math.cos(pitch)
+    yaw = math.atan2(qx, zz) - lon
+    return yaw_now + _wrap_angle(yaw - yaw_now), pitch
+
+
+def ground_scale(dist: float, focal: float) -> float:
+    """Pixels a l'ecran par radian de sol, au centre de la vue."""
+    return focal / max(1e-6, dist - 1.0)

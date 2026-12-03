@@ -18,7 +18,9 @@ a = Analysis(
     pathex=[],
     binaries=[],
     datas=[('data/kora_map.json', 'data'), ('data/planetes', 'data/planetes'), ('data/fonts', 'data/fonts'), ('data/icons', 'data/icons'), ('data/music', 'data/music')],
-    hiddenimports=KORA_MODULES,
+    # La planete par la carte graphique (globe_gpu) : moderngl ouvre son
+    # contexte par glcontext, choisi a l'execution (wgl sous Windows).
+    hiddenimports=KORA_MODULES + ['moderngl', 'glcontext', 'glcontext.wgl', 'glcontext.empty'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

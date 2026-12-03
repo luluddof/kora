@@ -37,6 +37,7 @@ import math
 import random
 from dataclasses import dataclass
 
+from src.kora import francais
 from src.kora import chiefdom, chiefs, events, goods, population, production, sites, systems, tech
 from src.kora import points
 from src.kora.log import LogKind
@@ -608,9 +609,9 @@ def _unrest(state, site, band) -> None:
             where = name(site_of(state, target))
             for me in sorted({band.tribe_id, target.tribe_id}):
                 if state.tribes[me].is_player:
-                    _note(state, LogKind.POLITIQUE, f"{name(site)} est agité : {moved} personnes partent vivre à {where}.", site.hex, to=me)
+                    _note(state, LogKind.POLITIQUE, f"{name(site)} est agité : " + ("une famille part" if moved == 1 else f"{moved} personnes partent") + f" vivre à {where}.", site.hex, to=me)
         elif state.tribes[band.tribe_id].is_player:
-            _note(state, LogKind.POLITIQUE, f"{name(site)} est agité : {moved} personnes s'en vont et se dispersent.", site.hex, to=band.tribe_id)
+            _note(state, LogKind.POLITIQUE, f"{name(site)} est agité : " + ("une personne s'en va" if moved == 1 else f"{moved} personnes s'en vont") + " et se disperse" + ("" if moved == 1 else "nt") + ".", site.hex, to=band.tribe_id)
         return
     band.population -= moved
     band.stock -= stock
@@ -621,7 +622,7 @@ def _unrest(state, site, band) -> None:
     clan.loyalty = min(clan.loyalty, 50.0)
     _ai_caches_changed(state)
     if state.tribes[band.tribe_id].is_player:
-        _note(state, LogKind.POLITIQUE, f"{name(site)} est agité : {moved} personnes s'en vont, lasses du désordre.", site.hex, to=band.tribe_id)
+        _note(state, LogKind.POLITIQUE, f"{name(site)} est agité : " + ("une personne s'en va, lasse" if moved == 1 else f"{moved} personnes s'en vont, lasses") + " du désordre.", site.hex, to=band.tribe_id)
     # Elles ne deviennent pas une tribu errante : elles partent fonder leur
     # propre village, sous leur propre chef (un proto-pays de la meme
     # civilisation).
@@ -937,7 +938,7 @@ def found(state, band_id: int, oath: str = "", name_: str | None = None):
     if first:
         _chief_takes_the_village(state, tribe, band)
     if tribe.is_player:
-        _note(state, LogKind.SURVIE, f"Le village de {camp.name} est fonde.", camp.hex, to=tribe.id)
+        _note(state, LogKind.SURVIE, f"Le village de {camp.name} est fondé.", camp.hex, to=tribe.id)
         if first:
             _note(
                 state,
@@ -1029,7 +1030,7 @@ def found_preview(state, band_id: int) -> dict:
     if world.terrain(center) is _T.VALLEE:
         risks.append("Vallée : les crues du printemps peuvent noyer les champs")
     if forest and not _bonus(state, band.tribe_id).clearing:
-        risks.append(f"{forest} lieux de forêt à défricher (il faut Haches polies)")
+        risks.append(f"{francais.nombre(forest, 'lieu')} de forêt à défricher (il faut Haches polies)")
     foes = {
         b.tribe_id
         for b in state.bands.values()
@@ -1128,7 +1129,13 @@ def turn_seasons(state) -> None:
     locale qui change seme (printemps) ou recolte (automne). On mangeait
     d'abord : un village au grenier vide mourait de faim la semaine meme de
     sa moisson (351 morts en deux ans dans sa partie de l'an 48)."""
+    systems.drive(turn_seasons_steps(state))
+
+
+def turn_seasons_steps(state):
+    """turn_seasons en morceaux (sim._week_steps) : un village a la fois."""
     for site in sorted(state.sites.values(), key=lambda s: s.id):
+        yield
         if site.kind != "village":
             continue
         band = band_of(state, site)
@@ -1157,7 +1164,13 @@ def update(state) -> None:
     crues, troupes, tours de guet. Les saisons des champs (semailles,
     recolte) se font avant, dans turn_seasons ; un village qui ne les a pas
     eues (une partie relue, un essai qui n'appelle que update) les a ici."""
+    systems.drive(update_steps(state))
+
+
+def update_steps(state):
+    """update en morceaux (sites.update_steps) : un village a la fois."""
     for site in sorted(state.sites.values(), key=lambda s: s.id):
+        yield
         if site.kind != "village":
             continue
         band = band_of(state, site)

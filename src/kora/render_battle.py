@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import pygame
 
+from src.kora import francais
 from src.kora import battle, points, theme
 from src.kora.peoples import color_of
 from src.kora.theme import C
@@ -97,7 +98,7 @@ def _column(r, state, bt, x, y, w, bands, attacker, mine_side) -> None:
     theme.text(r.screen, f"{round(fighters)} combattants sur {round(start)}", "petit", C.lin, (x, yy), w)
     theme.bar(r.screen, (x, yy + 20, w, 8), fighters / max(1.0, start), col)
     yy += 32
-    theme.text(r.screen, f"{killed} morts  ·  {hurt} blessés" + (f"  ·  {fled} ont fui" if fled else ""), "petit", C.alerte if killed else C.lin, (x, yy), w)
+    theme.text(r.screen, f"{francais.nombre(killed, 'mort')}  ·  {francais.nombre(hurt, 'blessé')}" + (f"  ·  {fled} ont fui" if fled else ""), "petit", C.alerte if killed else C.lin, (x, yy), w)
     yy += 20
     theme.text(r.screen, f"Général : {general[0]} ({general[1]})" if general and general[0] else "Sans général", "mini", C.cendre, (x, yy), w)
     yy += 18
@@ -136,8 +137,8 @@ def draw(r, state) -> None:
     if bt.days:
         d = bt.days[-1]
         me_key, them_key = ("a", "d") if mine_att else ("d", "a")
-        line = (f"Jour {bt.day} : vous {d['k' + me_key]} morts, {d['w' + me_key]} blessés · eux {d['k' + them_key]} morts, "
-                f"{d['w' + them_key]} blessés · fortune {d['f' + me_key]:.2f} / {d['f' + them_key]:.2f}").replace(".", ",")
+        line = (f"Jour {bt.day} : vous {francais.nombre(d['k' + me_key], 'mort')}, {francais.nombre(d['w' + me_key], 'blessé')} · eux {francais.nombre(d['k' + them_key], 'mort')}, "
+                f"{francais.nombre(d['w' + them_key], 'blessé')} · fortune {d['f' + me_key]:.2f} / {d['f' + them_key]:.2f}").replace(".", ",")
         theme.text(r.screen, line, "mini", C.lin, (bx + 24, by + bh - 70), bw - 48)
     mine_tid = state.viewer
     side_key = "a" if mine_att else "d"

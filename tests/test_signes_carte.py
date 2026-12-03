@@ -5,7 +5,7 @@ declaree, ou un raid de moins d'un an sans paix depuis ; un motif n'en est
 pas une)."""
 
 from src.kora import chiefdom, diplo, guerre
-from src.kora.sim import band_hunger, band_lines, band_summary, hex_inspect, hunger_text, inspect_lines, new_game
+from src.kora.sim import FAMINE_RECENT_WEEKS, band_hunger, band_lines, band_summary, hex_inspect, hunger_text, inspect_lines, new_game
 from src.kora.types import Terrain
 from src.kora.world import make_filled_world
 from test_war_goals import _three
@@ -31,16 +31,25 @@ def test_dearth_when_the_forage_falls_short_and_the_store_runs_low():
 
 
 def test_famine_this_week_or_the_last():
-    st, b = _band(Terrain.VALLEE)
+    """Des morts de faim ces derniers jours ET une collecte qui ne la nourrit
+    pas (2026-12-02 : plus de "Elle meurt de faim" quand la collecte d'ici
+    suffit de nouveau)."""
+    st, b = _band(Terrain.DESERT)
     b.famine_tick = st.tick_count
     assert band_hunger(st, b) == "famine"
     assert band_lines(band_summary(st, b.id))[-1] == hunger_text("famine", False)
-    st.tick_count += 3
+    st.tick_count += FAMINE_RECENT_WEEKS + 1
     assert band_hunger(st, b) != "famine"
 
 
-def test_the_hover_says_it_too():
+def test_no_famine_where_the_forage_feeds_again():
     st, b = _band(Terrain.VALLEE)
+    b.famine_tick = st.tick_count
+    assert band_hunger(st, b) == "", "la collecte d'ici la nourrit : plus de famine affichée"
+
+
+def test_the_hover_says_it_too():
+    st, b = _band(Terrain.DESERT)
     b.famine_tick = st.tick_count
     lines = inspect_lines(hex_inspect(st, b.position))
     assert hunger_text("famine", False) in lines

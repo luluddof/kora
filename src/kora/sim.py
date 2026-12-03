@@ -17,7 +17,16 @@ morts, les lieux (sites.update : villages, chantiers, troupes) ; puis
 chaque mois (tick_count % 4) la population et systems.MONTHLY ;
 l'influence, les evenements, le prestige, l'apprentissage, la vue et sa
 memoire, et enfin l'IA (ai.decide_ai : ses ordres pour la semaine
-suivante). Les ordres du joueur s'appliquent tout de suite, meme en pause.
+suivante). Les ordres du joueur s'appliquent entre deux semaines : tout de
+suite en pause, sinon a la fin de celle qui se calcule (TickRunner.after).
+
+LA SEMAINE EN MORCEAUX (tick_steps, _week_steps ; 2026-12-02) : chaque
+phase lourde a sa version generateur (f_steps : le meme code, un `yield`
+entre deux bandes, deux peuples, deux paquets de cases, deux tranches d'une
+recherche de chemin) ; f(state) la mene d'une traite (systems.drive).
+TickRunner fait quelques morceaux par image (le plus gros : ~15 ms a l'an
+48, une semaine de mois en fait ~1 000) ; rien ne change la partie entre
+deux morceaux, le resultat est celui de tick, au nombre pres.
 
 L'economie des bandes : FAMINE_RATE, GROWTH_RATE ; collect_food,
 update_exhaustion, update_population, update_prestige. La lecture :
@@ -44,14 +53,17 @@ from src.kora import (
     battle,
     chiefdom,
     chiefs,
+    decisions,
     diplo,
     draws,
     events,
+    francais,
     grain,
     guerre,
     influence,
     learning,
     memory,
+    money,
     ost,
     places,
     points,
@@ -143,6 +155,7 @@ from src.kora.bands import (  # noqa: F401
     costs_of,
     fighters,
     forage_hexes,
+    forage_now,
     gain_prestige,
     is_shielded,
     max_bands_of,
@@ -161,7 +174,7 @@ from src.kora.battle import (  # noqa: F401
 from src.kora.world import (  # noqa: F401
     local_winter_weeks,
 )
-from src.kora.ai import decide_ai
+from src.kora.ai import decide_ai, decide_ai_steps
 
 # Famine progressive : part de la bande qui meurt par semaine
 # = part de nourriture manquante x FAMINE_RATE (minimum 1 mort).
@@ -182,15 +195,17 @@ def hex_inspect(state: GameState, h: Hex) -> dict | None:
     season = state.world.hex_season(placed)
     visible = is_visible(state, placed, me)
     band_info = None
-    food = None
+    # Hors de vue : ce que la terre donne sans avoir ete cueillie (on ne sait
+    # pas qui y a cueilli depuis) ; l'inspect le dit "~X (hors de vue)".
+    food = food_production(
+        state.world,
+        placed,
+        season,
+        herd=_herd_ok(state, me),
+        exhaustion=None if visible else 1.0,
+        bonus=bonus_of(state, me),
+    )
     if visible:
-        food = food_production(
-            state.world,
-            placed,
-            season,
-            herd=_herd_ok(state, me),
-            bonus=bonus_of(state, me),
-        )
         for band in state.bands.values():
             if band.population <= 0:
                 continue
@@ -199,6 +214,7 @@ def hex_inspect(state: GameState, h: Hex) -> dict | None:
             if band.tribe_id != me and not enemy_band_visible(state, band, me):
                 continue
             tribe = state.tribes.get(band.tribe_id)
+            hunger = band_hunger(state, band) if band.tribe_id == me else ""
             band_info = {
                 "id": band.id,
                 "tribe_id": band.tribe_id,
@@ -206,7 +222,8 @@ def hex_inspect(state: GameState, h: Hex) -> dict | None:
                 "population": band.population,
                 "stock": band.stock,
                 "ally": band.tribe_id == me,
-                "hunger": band_hunger(state, band) if band.tribe_id == me else "",
+                "hunger": hunger,
+                "hunger_text": hunger_line(state, band, hunger),
                 "village": bool(band.village),
                 "hostile": guerre.hostile(state, me, band.tribe_id),
                 # Un village assiege, des champs ravages (siege.py, ravage.py).
@@ -256,48 +273,81 @@ def hex_inspect(state: GameState, h: Hex) -> dict | None:
 # regle que l'alerte de la fiche).
 HUNGER_STOCK_WEEKS = 4
 HUNGER_TEXT = {
-    "famine": "Elle meurt de faim : des gens meurent chaque semaine. Bougez, scindez, ou nourrissez-la.",
+    "famine": "Elle meurt de faim : la collecte d'ici ne la nourrit pas, des gens meurent chaque semaine. Menez-la vers une terre plus riche.",
     "disette": "Disette : la collecte ne suffit plus et la réserve baisse.",
-    "village_famine": "Le village a faim : des gens meurent. Achetez du grain (fiche du village).",
+    "village_famine": "Le village a faim : des gens meurent chaque semaine.",
     "village_disette": "Disette en vue : le grenier ne tiendra pas jusqu'à la récolte.",
 }
+# Des morts de faim cette semaine ou l'une des deux d'avant : la faim est
+# "recente" (band_hunger, objectifs.alertes).
+FAMINE_RECENT_WEEKS = 2
 
 
 def hunger_text(kind: str, village: bool) -> str:
     return HUNGER_TEXT[("village_" if village else "") + kind] if kind else ""
 
 
+def hunger_line(state: GameState, band: Band, kind: str) -> str:
+    """La phrase de la faim pour CETTE bande (la fiche, le survol) : un
+    village qui meurt de faim n'apprend a acheter du grain que s'il a de
+    l'argent et un vendeur, a rationner que si la decision se prend
+    (2026-12-02 : "Achetez du grain" a un peuple sans argent)."""
+    if not kind:
+        return ""
+    text = hunger_text(kind, bool(band.village))
+    if kind != "famine" or not band.village:
+        return text
+    tid = band.tribe_id
+    tips = []
+    if decisions.status(state, tid, "rationner")[0] == "possible":
+        tips.append("rationnez (Décisions)")
+    if money.has_money(state, tid) and grain.sellers(state, tid):
+        tips.append("achetez du grain (fiche du village)")
+    if not tips:
+        return text + " Tenez jusqu'à la récolte."
+    advice = " ou ".join(tips)
+    return f"{text} {advice[0].upper()}{advice[1:]}."
+
+
+def famine_recent(state: GameState, band: Band) -> bool:
+    """Des morts de faim cette semaine ou l'une des deux d'avant."""
+    return band.famine_tick >= state.tick_count - FAMINE_RECENT_WEEKS
+
+
 def band_hunger(state: GameState, band: Band) -> str:
-    """"famine" (elle meurt de faim : cette semaine ou la precedente),
-    "disette" (la collecte ne suffit pas et la reserve baisse ; un village :
-    sa disette en vue, grain.shortfall), ou "" (elle mange)."""
+    """"famine" (elle meurt de faim : des morts ces derniers jours, et la
+    collecte d'ici ne la nourrit pas ; un village : des morts ces derniers
+    jours), "disette" (la collecte ne suffit pas et la reserve baisse ; un
+    village : sa disette en vue, grain.shortfall), ou "" (elle mange).
+    La collecte est celle de bands.forage_now, sa part de chaque lieu (un
+    voisin qui cueille au meme endroit la reduit). Ce que l'ecran dit
+    seulement : la simulation ne le lit pas (2026-12-02 : "Elle meurt de
+    faim" quand la collecte suffisait de nouveau)."""
     if band.population <= 0:
         return ""
-    if band.famine_tick >= state.tick_count - 2:
-        return "famine"
     if band.village:
+        if famine_recent(state, band):
+            return "famine"
         return "disette" if grain.in_dearth(state, band) or grain.shortfall(state, band) > 0 else ""
-    if band.stock / band.population >= HUNGER_STOCK_WEEKS:
+    recent = famine_recent(state, band)
+    if not recent and band.stock / band.population >= HUNGER_STOCK_WEEKS:
         return ""
-    herd = _herd_ok(state, band.tribe_id)
-    bonus = bonus_of(state, band.tribe_id)
-    forage = sum(
-        food_production(state.world, h, state.world.hex_season(h), herd=herd, bonus=bonus)
-        for h in forage_hexes(state, band)
-    )
-    return "disette" if forage < band.population else ""
+    if forage_now(state, band) >= band.population:
+        return ""
+    if recent:
+        return "famine"
+    return "disette"
 
 
 def band_summary(state: GameState, band_id: int) -> dict | None:
     band = state.bands.get(band_id)
     if band is None:
         return None
-    herd = _herd_ok(state, band.tribe_id)
-    bonus = bonus_of(state, band.tribe_id)
-    forage = sum(
-        food_production(state.world, h, state.world.hex_season(h), herd=herd, bonus=bonus)
-        for h in forage_hexes(state, band)
-    )
+    # Sa part de chaque lieu (bands.forage_now), comme la collecte de la
+    # semaine et comme band_hunger : la fiche ne dit pas "Collecte 43/42"
+    # quand un voisin cueille au meme endroit.
+    forage = forage_now(state, band)
+    hunger = band_hunger(state, band)
     mates = sum(
         1
         for b in state.bands.values()
@@ -331,7 +381,8 @@ def band_summary(state: GameState, band_id: int) -> dict | None:
         "army": band.kind == "armee",
         "force": band_force(state, band),
         "obeys": chiefs.obeys(state, band),
-        "hunger": band_hunger(state, band),
+        "hunger": hunger,
+        "hunger_text": hunger_line(state, band, hunger),
         "site": sites.site_lines(state, sites.own_site_at(state, band))
         if sites.own_site_at(state, band) and not band.village
         else [],
@@ -378,10 +429,11 @@ def _people_lines(band: Band) -> list[str]:
     """Qui sont les gens de la bande (population.py)."""
     c = population.counts(band)
     if band.kind == "armee":
-        return [f"{c['blesses']} blessés parmi les guerriers"] if c["blesses"] else []
-    line = f"{c['enfants']} enfants · {c['hommes']} hommes · {c['femmes']} femmes · {c['anciens']} anciens"
+        return [francais.nombre(c["blesses"], "blessé") + " parmi les guerriers"] if c["blesses"] else []
+    words = (("enfants", "enfant"), ("hommes", "homme"), ("femmes", "femme"), ("anciens", "ancien"))
+    line = " · ".join(francais.nombre(c[k], w) for k, w in words)
     if c["blesses"]:
-        line += f" · {c['blesses']} blessés"
+        line += " · " + francais.nombre(c["blesses"], "blessé")
     return [line]
 
 
@@ -414,7 +466,7 @@ def band_lines(info: dict) -> list[str]:
     elif not info.get("obeys", True):
         lines.append("Indocile : ce clan n'obéit plus. Rapprochez le chef ou honorez-le.")
     elif info.get("hunger") == "famine":
-        lines.append(hunger_text("famine", False))
+        lines.append(info.get("hunger_text") or hunger_text("famine", False))
     elif info["forage"] < info["need"] and stock < HUNGER_STOCK_WEEKS:
         lines.append("La collecte ne suffit pas : bougez ou scindez.")
     return lines
@@ -463,16 +515,19 @@ def inspect_lines(info: dict) -> list[str]:
         lines.append(info["walk"])
     if info.get("winter_weeks") is not None:
         lines.append(f"Durée de l'hiver : {info['winter_weeks']} sem./an")
+    food = info.get("food")
+    if food is not None:
+        if info.get("visible"):
+            lines.append(f"Nourriture : {francais.decimal(food)}")
+        else:
+            lines.append(f"Nourriture : ~{francais.decimal(food)} (hors de vue)")
     if info.get("visible"):
-        food = info.get("food")
-        if food is not None:
-            lines.append(f"Nourriture : {food:.1f}")
         band = info.get("band")
         if band:
             who = "Vous" if band.get("ally") else band.get("name", "?")
             lines.append(f"{who}  ·  {band['population']}" + ("  ·  en guerre avec vous" if band.get("hostile") else ""))
             if band.get("hunger"):
-                lines.append(hunger_text(band["hunger"], band.get("village", False)))
+                lines.append(band.get("hunger_text") or hunger_text(band["hunger"], band.get("village", False)))
             lines.extend(band.get("trouble") or [])
     lines.extend(info.get("resources") or [])
     lines.extend(info.get("zone") or [])
@@ -503,10 +558,23 @@ def famine_loss(population: int, missing_share: float) -> int:
 
 
 def collect_food(state: GameState) -> None:
+    systems.drive(collect_food_steps(state))
+
+
+# Les lieux de collecte comptes par morceau (collect_food_steps,
+# update_exhaustion_steps).
+HEXES_PER_PIECE = 400
+
+
+def collect_food_steps(state: GameState):
+    """collect_food en morceaux (sim._week_steps) : les bandes, puis les
+    lieux de collecte par paquets (HEXES_PER_PIECE), puis les villages (10
+    a 70 ms d'une traite sur une partie de l'an 48)."""
     claimants: dict[Hex, list[Band]] = {}
     for band in state.bands.values():
         if band.population <= 0:
             continue
+        yield
         for h in forage_hexes(state, band):
             claimants.setdefault(h, []).append(band)
     gained: dict[int, float] = {bid: 0.0 for bid in state.bands}
@@ -515,7 +583,11 @@ def collect_food(state: GameState) -> None:
     # Les savoirs et le troupeau de chaque peuple : une fois (ils ne changent
     # pas pendant la collecte), pas une fois par case et par bande.
     info: dict[int, tuple] = {}
+    n = 0
     for h, bands in claimants.items():
+        n += 1
+        if n % HEXES_PER_PIECE == 0:
+            yield
         season = world.hex_season(h)
         total_pop = sum(b.population for b in bands)
         pressure[h] = sum(b.population / 19.0 for b in bands)
@@ -543,12 +615,15 @@ def collect_food(state: GameState) -> None:
         if band.leader is not None and band.id in gained:
             gained[band.id] *= chiefs.band_food(band)
         if band.village and band.id in gained:
+            yield
             # Chevres, boeufs, enclos : les troupeaux du village nourrissent aussi.
             gained[band.id] *= food_mult(state, band)
             site = site_of(state, band)
             if site is not None:
                 note_forage(state, site, gained[band.id])
-    losses: dict[int, int] = {}
+    # Les morts de faim du joueur, bande par bande (la bande nommee, sa case :
+    # le journal dit OU l'on meurt, pas la somme du peuple).
+    deaths: list[tuple] = []
     # Le rationnement (decisions.py, la soudure) : chacun mange moins jusqu'a
     # la recolte.
     now = state.tick_count
@@ -575,20 +650,45 @@ def collect_food(state: GameState) -> None:
             cut *= chiefs.band_famine(band)
             if cut != 1.0:
                 loss = max(1, round(loss * cut))
-            population.kill(band, loss, population.FAMINE_WEIGHTS)
+            loss = population.kill(band, loss, population.FAMINE_WEIGHTS)
+            population.record_famine(band, state.tick_count, loss)
             band.famine_in_period = True
             band.famine_tick = state.tick_count
             tribe = state.tribes.get(band.tribe_id)
             if tribe is not None and state.clock.week >= WINTER_TAIL_WEEK:
                 tribe.famine_during_winter = True
-            if tribe is not None and (tribe.is_player or band.tribe_id == PLAYER_TRIBE_ID):
-                losses[band.tribe_id] = losses.get(band.tribe_id, 0) + loss
-    for tid in sorted(losses):
-        note(state, LogKind.SURVIE, f"Famine : {losses[tid]} morts.", to=tid)
+            if loss > 0 and tribe is not None and (tribe.is_player or band.tribe_id == PLAYER_TRIBE_ID):
+                deaths.append((band, loss))
+    for band, loss in deaths:
+        note(
+            state,
+            LogKind.SURVIE,
+            f"Famine : {francais.nombre(loss, 'mort')} {famine_place(state, band)}.",
+            where=band.position,
+            to=band.tribe_id,
+        )
     state.last_pressure = pressure
 
 
+def famine_place(state: GameState, band) -> str:
+    """Ou l'on meurt de faim, dans le journal : "dans la bande d'Ilta" (la
+    bande du chef), "dans le clan d'Urraur", "au village de Kora"."""
+    if band.village:
+        site = site_of(state, band)
+        return f"au village {francais.de(site.name)}" if site is not None and site.name else "au village"
+    lead = band.leader.name if band.leader is not None else ""
+    if not lead:
+        return "dans une de vos bandes"
+    return ("dans la bande " if chiefs.is_chief_band(state, band) else "dans le clan ") + francais.de(lead)
+
+
 def update_exhaustion(state: GameState) -> None:
+    systems.drive(update_exhaustion_steps(state))
+
+
+def update_exhaustion_steps(state: GameState):
+    """update_exhaustion en morceaux (sim._week_steps) : les bandes, puis
+    les lieux par paquets (HEXES_PER_PIECE)."""
     cells: set[Hex] = set(state.last_pressure.keys())
     for col, row in list(state.world._recovering):
         cells.add(offset_to_axial(col, row))
@@ -599,12 +699,17 @@ def update_exhaustion(state: GameState) -> None:
     for band in state.bands.values():
         if band.population <= 0:
             continue
+        yield
         for h in forage_hexes(state, band):
             foragers.setdefault(h, set()).add(band.tribe_id)
     world = state.world
     info = {tid: (bonus_of(state, tid), _herd_ok(state, tid)) for tid in state.tribes}
     pressure = state.last_pressure
+    n = 0
     for h in cells:
+        n += 1
+        if n % HEXES_PER_PIECE == 0:
+            yield
         tribes_here = foragers.get(h, ())
         p = pressure.get(h, 0.0)
         if not tribes_here and p <= 0.0:
@@ -675,9 +780,15 @@ def resolve_joins(state: GameState) -> None:
 
 
 def apply_movement(state: GameState) -> None:
+    systems.drive(apply_movement_steps(state))
+
+
+def apply_movement_steps(state: GameState):
+    """apply_movement en morceaux (sim._week_steps) : une bande a la fois."""
     # Une bande engagee dans une bataille ne marche pas (sauf le repli, a la fin).
     fighting = {b for bt in battle.battles(state) if not bt.outcome for b in bt.attackers + bt.defenders}
     for band in state.bands.values():
+        yield
         # Son point au debut de la marche (points.crossed : deux unites qui se
         # croisent dans la semaine se rencontrent) ; -1 : elle n'a pas marche.
         band.pu = band.pv = -1
@@ -738,9 +849,15 @@ def apply_movement(state: GameState) -> None:
 
 
 def update_population(state: GameState) -> None:
+    systems.drive(update_population_steps(state))
+
+
+def update_population_steps(state: GameState):
+    """update_population en morceaux (sim._week_steps) : une bande a la fois."""
     # Croissance proportionnelle, avec report des fractions : scinder une
     # bande ne multiplie pas les naissances.
     for band in list(state.bands.values()):
+        yield
         if band.famine_in_period:
             band.famine_in_period = False
             continue
@@ -765,9 +882,14 @@ def update_population(state: GameState) -> None:
 def update_influence(state: GameState) -> None:
     """Presence de la semaine ; toutes les 4 semaines, la zone d'influence
     s'use puis s'etend (influence.py)."""
+    systems.drive(update_influence_steps(state))
+
+
+def update_influence_steps(state: GameState):
+    """update_influence en morceaux (influence.update_steps)."""
     influence.note_presence(state)
     if state.tick_count % 4 == 0:
-        influence.update(state)
+        yield from influence.update_steps(state)
 
 
 def player_home_hex(state: GameState) -> Hex | None:
@@ -879,11 +1001,41 @@ class _Snap:
 
 
 def snapshot(state: GameState) -> _Snap:
+    return systems.drive(snapshot_steps(state))
+
+
+# Les fiches copiees par morceau (snapshot_steps).
+COPIES_PER_PIECE = 40
+
+
+def snapshot_steps(state: GameState):
+    """snapshot en morceaux (tick_steps) : les peuples, les bandes et les
+    lieux par paquets de COPIES_PER_PIECE (5 ms d'une traite sur une partie
+    de l'an 48). Rien ne change la partie entre deux morceaux (TickRunner) :
+    la copie est bien celle d'un instant."""
+    # Copies d'apres leurs champs (records.py) : rien de modifiable partage.
+    tribes, bands, places_ = {}, {}, {}
+    n = 0
+    for tid, t in state.tribes.items():
+        tribes[tid] = records.copy(t)
+        n += 1
+        if n % COPIES_PER_PIECE == 0:
+            yield
+    for bid, b in state.bands.items():
+        bands[bid] = records.copy(b)
+        n += 1
+        if n % COPIES_PER_PIECE == 0:
+            yield
+    for k, site in state.sites.items():
+        places_[k] = sites.copy_site(site)
+        n += 1
+        if n % COPIES_PER_PIECE == 0:
+            yield
+    yield
     return _Snap(
         clock=copy.copy(state.clock),
-        # Copies d'apres leurs champs (records.py) : rien de modifiable partage.
-        tribes={tid: records.copy(t) for tid, t in state.tribes.items()},
-        bands={bid: records.copy(b) for bid, b in state.bands.items()},
+        tribes=tribes,
+        bands=bands,
         tick_count=state.tick_count,
         rng=copy.deepcopy(state.rng),
         player_dead=state.player_dead,
@@ -906,7 +1058,7 @@ def snapshot(state: GameState) -> _Snap:
         next_tribe_id=state.next_tribe_id,
         presence={k: dict(v) for k, v in state.presence.items()},
         overlap=dict(state.overlap),
-        sites={k: sites.copy_site(s) for k, s in state.sites.items()},
+        sites=places_,
         next_site_id=state.next_site_id,
         diplo=diplo.copy_diplo(state.diplo),
         next_person_id=state.next_person_id,
@@ -1134,13 +1286,13 @@ def tick_steps(state: GameState):
     dessine entre deux morceaux (il ne se fige plus pendant les semaines
     lourdes) ; le resultat est exactement celui de tick, a condition que rien
     ne change la partie entre deux morceaux (un ordre attend la fin du pas :
-    TickRunner.finish). Une erreur : la partie revient a l'etat d'avant le
+    TickRunner.after). Une erreur : la partie revient a l'etat d'avant le
     pas (snapshot), en pause, l'erreur dans state.last_error."""
-    saved = snapshot(state)
+    saved = yield from snapshot_steps(state)
     tech.begin_tick()
     try:
         if battle.slow(state):
-            battle.advance(state, 1, humans=True)
+            yield from battle.advance_steps(state, 1, humans=True)
             remove_dead_bands(state)
             state.day += 1
             if state.day >= 7:
@@ -1183,141 +1335,298 @@ def _week_steps(state: GameState, battle_days: int):
     yield
     # Les saisons des champs (semailles, recolte) AVANT les repas : la
     # semaine de la moisson, on recolte puis on mange.
-    villages.turn_seasons(state)
+    yield from villages.turn_seasons_steps(state)
     yield
-    apply_movement(state)
+    yield from apply_movement_steps(state)
     yield
     resolve_joins(state)
     for path in systems.WEEKLY:
-        systems.fn(path)(state)
+        yield from systems.run_steps(path, state)
         yield
-    learning.update_practice(state)
+    yield from learning.update_practice_steps(state)
     yield
     prune_fight_marks(state)
     resolve_raids(state)
     yield
     if battle_days:
-        battle.advance(state, battle_days, humans=False)
+        yield from battle.advance_steps(state, battle_days, humans=False)
         yield
-    update_exhaustion(state)
+    yield from update_exhaustion_steps(state)
     yield
-    collect_food(state)
+    yield from collect_food_steps(state)
     yield
     remove_dead_bands(state)
-    sites.update(state)
+    yield from sites.update_steps(state)
     yield
     state.tick_count += 1
     monthly = state.tick_count % 4 == 0
     if monthly:
-        update_population(state)
-        population.monthly(state)
+        yield from update_population_steps(state)
+        yield from population.monthly_steps(state)
         yield
-    update_influence(state)
+    yield from update_influence_steps(state)
     yield
     if monthly:
         # Le mois de chaque systeme, dans l'ordre du tableau (systems.py).
         for path in systems.MONTHLY:
-            systems.fn(path)(state)
+            yield from systems.run_steps(path, state)
             yield
     events.weekly(state)
     tech.invalidate()
     update_prestige(state)
-    learning.update_learning(state)
+    yield from learning.update_learning_steps(state)
     yield
     tech.invalidate()
     recompute_vision(state)
     memory.update(state)
     _note_spotted_enemies(state)
     yield
-    decide_ai(state)
+    yield from decide_ai_steps(state)
 
 
 # Le temps a l'ecran (TickRunner) : combien de pas dus au plus (la vitesse
 # ne s'accumule pas sans fin quand le calcul est en retard), et le temps de
-# calcul permis par image (plus quand le jeu est en retard sur sa vitesse).
+# calcul permis par image.
 RUNNER_MAX_DUE = 2.0
+# LA CADENCE (2026-12-03, "tu comprends ce qu'est un jeu fluide ?") : 60
+# images par seconde, aux vitesses aussi. L'image ne passe pas
+# RUNNER_FRAME_TARGET : le calcul vient apres le dessin et prend ce qui reste
+# dessous (spent : ce que l'image a deja coute ; Play._advance_time).
+# A l'heure (la vitesse tenue) : entre RUNNER_BUDGET_FLOOR et RUNNER_BUDGET.
 RUNNER_BUDGET = 0.008
-RUNNER_BUDGET_LATE = 0.016
+RUNNER_BUDGET_FLOOR = 0.003
+# En retard sur la vitesse (ou un ordre qui attend la fin de la semaine) :
+# ce qui reste sous RUNNER_FRAME_TARGET (RUNNER_BUDGET_MAX au plus), jamais
+# moins que RUNNER_BUDGET_MIN. Quand le dessin seul depasse deja la cible, le
+# calcul garde sa part : RUNNER_SHARE du temps du dessin, RUNNER_SHARE_MAX au
+# plus (2026-12-02, l'an 48 : 4 ms par image laissaient la partie a 0,3
+# semaine par seconde au lieu de 2). Une machine qui ne suit pas la vitesse
+# ralentit la partie doucement, sans jamais la figer. Avant le 2026-12-03, la
+# cible etait 28 ms (30 images par seconde) : il l'a dit, ce n'est pas fluide.
+RUNNER_FRAME_TARGET = 0.0155
+RUNNER_BUDGET_MIN = 0.004
+RUNNER_BUDGET_MAX = 0.024
+RUNNER_SHARE = 0.35
+RUNNER_SHARE_MAX = 0.016
+
+# Les caches d'une phase, poses sur la partie le temps de la phase (l'IA :
+# ai.decide_ai_steps ; les relations figees : diplo.frozen_relations). Entre
+# deux images d'une semaine, TickRunner les met de cote (avec le memo des
+# savoirs, tech.swap_tick_memo, et la memoire des recherches des decisions,
+# decisions.swap_memo) : l'ecran calcule sans eux et ne les remplit pas ;
+# sinon ce qu'il lit a mi-semaine servirait au reste de la semaine, et la
+# semaine en morceaux ne serait plus celle d'une traite.
+PHASE_MEMOS = ("band_grid", "force_memo", "rel_memo")
 
 
 class TickRunner:
     """LE TEMPS A L'ECRAN, en solo : chaque image, il avance la partie par
-    morceaux de pas (tick_steps) sans depasser un budget de calcul, pour que
-    l'ecran ne se fige jamais, meme quand une semaine de mois coute plusieurs
-    centaines de millisecondes. Le resultat est celui de tick : memes phases,
-    meme ordre, et rien ne change la partie entre deux morceaux (finish avant
-    un ordre, une sauvegarde, un depart). En pause, il termine le pas en
-    cours mais n'en commence pas d'autre. Il mesure aussi : la duree de
-    calcul du dernier pas (step_ms) et les semaines vraiment faites par
-    seconde (weeks_per_s), pour la fiche du moteur (F3)."""
+    morceaux de pas (tick_steps) sans depasser un budget de calcul (budget),
+    pour que l'image ne se fige jamais, meme quand une semaine de mois coute
+    plusieurs centaines de millisecondes. Le resultat est celui de tick :
+    memes phases, meme ordre, et rien ne change la partie entre deux
+    morceaux : un ordre du joueur attend la fin du pas (after) ; les caches
+    de la phase sont mis de cote pendant que l'ecran dessine (PHASE_MEMOS).
+    Entre deux pas, il fait aussi les travaux qu'on lui confie (job : la
+    sauvegarde, en morceaux, sur une partie qui ne bouge pas). En pause, il
+    termine le pas en cours mais n'en commence pas d'autre. Il mesure aussi :
+    la duree de calcul du dernier pas (step_ms) et les semaines vraiment
+    faites par seconde (weeks_per_s), pour la fiche du moteur (F3)."""
 
     def __init__(self, state: GameState) -> None:
         self.state = state
+        # Le generateur en cours : un pas (tick_steps) ou un travail (job).
         self.steps = None
+        self._job_done = None
         self.due = 0.0
         self.step_ms = 0.0
         self.weeks_per_s = 0.0
         self._work = 0.0
         self._clock = 0.0
         self._done_in_window = 0
+        # Le calcul de la derniere image (le reste de l'image : le dessin).
+        self._frame_work = 0.0
+        # Ce qui attend la fin du pas en cours (les ordres du joueur : after).
+        self.waiting: list = []
+        # Les travaux qui attendent la fin du pas (job), dans l'ordre.
+        self.jobs: list = []
+        # Les caches de la phase en cours, mis de cote entre deux images, et
+        # la memoire des recherches des decisions propre a l'ecran.
+        self._aside = None
+        self._screen_memo: dict = {}
 
     @property
     def busy(self) -> bool:
+        """Un pas ou un travail est en cours ou attend (la partie n'est pas
+        entre deux pas tranquilles)."""
+        return self.steps is not None or bool(self.jobs)
+
+    @property
+    def in_step(self) -> bool:
         """Un pas est en cours (la partie est entre deux phases)."""
-        return self.steps is not None
+        return self.steps is not None and self._job_done is None
+
+    def after(self, action) -> None:
+        """Fait action() entre deux pas : tout de suite si rien n'est en
+        cours, sinon a la fin du pas (un ordre du joueur ne s'applique jamais
+        au milieu d'une semaine) et des travaux qui attendent. Le pas en cours
+        se finit alors au budget du retard (budget), sans figer l'image."""
+        if not self.busy:
+            action()
+        else:
+            self.waiting.append(action)
+
+    def job(self, steps, done=None) -> None:
+        """Un travail entre deux pas, en morceaux comme un pas (steps : un
+        generateur ; done(resultat) a la fin) : la sauvegarde (Play.persist).
+        Aucun pas ne commence et aucun ordre ne s'applique avant sa fin : il
+        lit une partie immobile. Le temps du jeu, lui, continue de compter
+        (les pas dus attendent, RUNNER_MAX_DUE au plus)."""
+        self.jobs.append((steps, done or (lambda _result: None)))
+
+    def _set_aside(self) -> None:
+        state = self.state
+        self._aside = (
+            tech.swap_tick_memo(None),
+            decisions.swap_memo(self._screen_memo),
+            tuple(getattr(state, name, None) for name in PHASE_MEMOS),
+        )
+        for name in PHASE_MEMOS:
+            setattr(state, name, None)
+
+    def _bring_back(self) -> None:
+        if self._aside is None:
+            return
+        tick_memo, memo, phase = self._aside
+        self._aside = None
+        tech.swap_tick_memo(tick_memo)
+        self._screen_memo = decisions.swap_memo(memo)
+        for name, value in zip(PHASE_MEMOS, phase):
+            setattr(self.state, name, value)
+
+    def _next(self):
+        """Un morceau du generateur en cours : (encore ?, resultat)."""
+        try:
+            next(self.steps)
+        except StopIteration as stop:
+            return False, stop.value
+        except BaseException:
+            # Un travail qui casse (un pas, lui, se defait seul : tick_steps).
+            self.steps, self._job_done = None, None
+            raise
+        return True, None
+
+    def _start(self, started: bool, running: bool) -> bool:
+        """Le prochain generateur : un travail, sinon un pas du ; False s'il
+        n'y a rien a commencer a cette image."""
+        if self.jobs:
+            self.steps, self._job_done = self.jobs.pop(0)
+            return True
+        if started or not running or self.due < 1.0:
+            return False
+        self.due -= 1.0
+        self.steps, self._job_done = tick_steps(self.state), None
+        return True
+
+    def _end_piece(self, result) -> None:
+        """Le generateur en cours est fini : un pas compte, un travail rend
+        son resultat ; puis, si plus rien n'attend, les ordres (after)."""
+        done = self._job_done
+        self.steps, self._job_done = None, None
+        if done is None:
+            self.step_ms = self._work * 1000.0
+            self._work = 0.0
+            self._done_in_window += 1
+        else:
+            done(result)
+        self._run_waiting()
 
     def finish(self) -> None:
-        """Termine d'une traite le pas en cours (avant un ordre, une
-        sauvegarde, un depart : la partie n'est jamais lue a moitie faite)."""
-        if self.steps is None:
-            return
-        t = time.perf_counter()
-        for _ in self.steps:
-            pass
-        self._work += time.perf_counter() - t
-        self._finished()
+        """Termine d'une traite le pas en cours et les travaux qui attendent
+        (quitter la partie : elle n'est jamais lue a moitie faite), puis ce
+        qui attendait (after). L'image se fige le temps du reste du pas :
+        seulement au depart (Play.leave)."""
+        self._bring_back()
+        while self.busy:
+            if self.steps is None:
+                self._start(True, False)
+                continue
+            t = time.perf_counter()
+            more, result = self._next()
+            if self._job_done is None:
+                self._work += time.perf_counter() - t
+            if not more:
+                self._end_piece(result)
+        self._run_waiting()
 
-    def _finished(self) -> None:
-        self.steps = None
-        self.step_ms = self._work * 1000.0
-        self._work = 0.0
-        self._done_in_window += 1
+    def _run_waiting(self) -> None:
+        while self.waiting and not self.busy:
+            action = self.waiting.pop(0)
+            action()
 
-    def frame(self, dt: float, hold: bool = False) -> int:
+    def budget(self, dt: float, spent: float | None = None) -> float:
+        """Le calcul permis a cette image (secondes). Le reste de l'image (le
+        dessin) : spent, ce que l'image a deja coute (le temps passe apres
+        lui, Play._advance_time) ; sinon la derniere image, dt moins son
+        calcul. A l'heure, ce qu'il laisse sous RUNNER_FRAME_TARGET,
+        entre RUNNER_BUDGET_FLOOR et RUNNER_BUDGET ; en retard (ou un ordre,
+        un travail qui attend), ce qu'il laisse sous RUNNER_FRAME_TARGET
+        (RUNNER_BUDGET_MAX au plus), mais jamais moins que RUNNER_SHARE de ce
+        reste (RUNNER_SHARE_MAX au plus) ni que RUNNER_BUDGET_MIN : un dessin
+        lourd n'arrete pas la partie."""
+        rest = max(0.0, dt - self._frame_work) if spent is None else max(0.0, spent)
+        if not self.busy or (self.due < 1.0 and not self.waiting and not self.jobs):
+            return max(RUNNER_BUDGET_FLOOR, min(RUNNER_BUDGET, RUNNER_FRAME_TARGET - rest))
+        return max(
+            RUNNER_BUDGET_MIN,
+            min(RUNNER_BUDGET_MAX, RUNNER_FRAME_TARGET - rest),
+            min(RUNNER_SHARE_MAX, RUNNER_SHARE * rest),
+        )
+
+    def frame(self, dt: float, hold: bool = False, spent: float | None = None) -> int:
         """Une image : la vitesse ajoute des pas dus ; on calcule jusqu'au
-        budget (un pas commence au plus par image). hold (le menu Echap
-        ouvert, le peuple du joueur disparu) : le pas en cours se termine,
-        aucun autre ne commence. Rend les pas finis."""
+        budget (un pas commence au plus par image ; les travaux, eux, passent
+        avant). hold (le menu Echap ouvert, le peuple du joueur disparu) : le
+        pas en cours se termine, aucun autre ne commence. Rend les pas
+        finis."""
         state = self.state
         running = not hold and not state.clock.paused and not state.player_dead
         if running:
             self.due = min(RUNNER_MAX_DUE, self.due + dt * state.clock.ticks_per_second())
-        elif self.steps is None:
+        elif self.steps is None and not self.jobs:
             self.due = 0.0
         self._clock += dt
         if self._clock >= 1.0:
             self.weeks_per_s = self._done_in_window / self._clock
             self._clock, self._done_in_window = 0.0, 0
-        budget = RUNNER_BUDGET_LATE if self.due >= 1.0 and self.steps is not None else RUNNER_BUDGET
+        budget = self.budget(dt, spent)
         start = time.perf_counter()
         finished = 0
         started = False
-        while True:
-            if self.steps is None:
-                if started or not running or self.due < 1.0:
+        # Les caches de la phase reviennent pour toute l'image (un seul
+        # echange par image, pas un par morceau) et repartent a la fin.
+        self._bring_back()
+        try:
+            while True:
+                if self.steps is None:
+                    if not self._start(started, running):
+                        break
+                    started = started or self._job_done is None
+                t = time.perf_counter()
+                more, result = self._next()
+                if self._job_done is None:
+                    self._work += time.perf_counter() - t
+                if not more:
+                    if self._job_done is None:
+                        finished += 1
+                    self._end_piece(result)
+                    running = not hold and not state.clock.paused and not state.player_dead
+                if time.perf_counter() - start >= budget:
                     break
-                self.due -= 1.0
-                self.steps = tick_steps(state)
-                started = True
-            t = time.perf_counter()
-            more = next(self.steps, StopIteration) is not StopIteration
-            self._work += time.perf_counter() - t
-            if not more:
-                self._finished()
-                finished += 1
-                running = not hold and not state.clock.paused and not state.player_dead
-            if time.perf_counter() - start >= budget:
-                break
+        finally:
+            if self.in_step:
+                self._set_aside()
+        self._frame_work = time.perf_counter() - start
         return finished
 
 

@@ -16,7 +16,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-from src.kora import diplo, events, places, points, records, tech, villages
+from src.kora import francais
+from src.kora import diplo, events, places, points, records, systems, tech, villages
 from src.kora.log import LogKind
 from src.kora.types import Hex, Terrain
 from src.kora.gamestate import PLAYER_TRIBE_ID, note
@@ -232,15 +233,22 @@ def withdraw(state, band_id: int) -> float:
 def update(state) -> None:
     """Visites, vivres qui se gatent, caches trouvees, campements oublies ;
     puis la vie des villages (villages.update)."""
+    systems.drive(update_steps(state))
+
+
+def update_steps(state):
+    """update en morceaux (sim._week_steps) : les villages
+    (villages.update_steps), puis un lieu a la fois."""
     if not state.sites:
         return
-    villages.update(state)
+    yield from villages.update_steps(state)
     world = state.world
     here: dict = {}
     for b in state.bands.values():
         if b.population > 0:
             here.setdefault(b.position, []).append(b)
     for site in sorted(state.sites.values(), key=lambda s: s.id):
+        yield
         if site.id not in state.sites:
             continue
         if site.tribe_id not in state.tribes:
@@ -367,7 +375,7 @@ def site_lines(state, site: Site) -> list[str]:
 
     band = places.band_of(state, site)
     people = band.population if band is not None else 0
-    return [f"Village de {places.name(site)} ({who})", f"Habitants : {people}  ·  champs {len(site.data.fields)}"]
+    return [f"Village {francais.de(places.name(site))} ({who})", f"Habitants : {people}  ·  champs {len(site.data.fields)}"]
 
 
 # --- sauvegarde ----------------------------------------------------------------------

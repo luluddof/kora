@@ -103,11 +103,38 @@ def title_hit(lay: dict, mx: int, my: int, can_continue: bool = True, can_load: 
     return None
 
 
+# LA PLANETE DU MENU ATTEND SOUS UNE FENETRE (2026-12-02, un testeur : la
+# creation du peuple a 40 ms par image, immobile). Sous la fenetre de
+# creation du peuple ou du salon (un voile sombre, une grande fenetre), la
+# planete ne tourne plus : son image est reprise telle quelle (4 ms au lieu
+# de 37). Fenetre fermee, elle repart d'ou elle etait (pas de saut).
+_SPIN = {"last": None, "paused": 0.0, "covered": None}
+
+
+def _title_yaw(t: float) -> float:
+    last, covered = _SPIN["last"], _SPIN["covered"]
+    if last is not None and covered is not None and covered >= last and t > last:
+        _SPIN["paused"] += t - last
+    if last is not None and t < last:
+        _SPIN["paused"] = 0.0  # un autre menu, une autre horloge : on repart
+    _SPIN["last"] = t
+    return 0.8 + (t - _SPIN["paused"]) * 0.03
+
+
+def cover_title(t: float) -> None:
+    """Une fenetre couvre le menu a l'image `t` : la planete attend."""
+    _SPIN["covered"] = t
+
+
 def draw_title_backdrop(r, scene, t: float) -> None:
-    """Le fond du menu : la planete qui tourne, la nuit a gauche."""
+    """Le fond du menu : la planete qui tourne, la nuit a gauche. Pendant que
+    le menu attend le joueur, la partie se prepare un peu a chaque image
+    (theme.prepare_step : polices, grains, grandes surfaces des ecrans ;
+    3 ms au plus) : leur premiere ouverture ne la paie plus."""
     screen = r.screen
     w, h = screen.get_size()
-    yaw = 0.8 + t * 0.03
+    theme.prepare_step((w, h))
+    yaw = _title_yaw(t)
     # La planete du menu a son propre calque, tout eclaire : celui de la
     # partie (et son brouillard) n'est pas touche.
     mode, planet = r.map_mode, r._planet
@@ -420,9 +447,8 @@ def draw_setup(r, setup: dict, t: float, save_info: dict | None, hint: str = "")
     lay = setup_layout(w, h)
     r.setup_hits = lay
     mx, my = pygame.mouse.get_pos()
-    veil = pygame.Surface((w, h), pygame.SRCALPHA)
-    veil.fill((6, 8, 12, 170))
-    screen.blit(veil, (0, 0))
+    theme.flat_veil(screen, (6, 8, 12, 170))
+    cover_title(t)
     _frame(r, lay["box"])
     bx, by, bw, bh = lay["box"]
     theme.title(screen, "Votre peuple", bx + 30, by + 18, "titre")
@@ -498,8 +524,26 @@ def draw_setup(r, setup: dict, t: float, save_info: dict | None, hint: str = "")
         if hint:
             screen.blit(r.tiny.render(_fit(r.tiny, hint, lay["back"][0] - ax - aw - 30), True, (236, 170, 90)), (ax + aw + 14, ay + 9))
     else:
-        names = ", ".join(tech.START_BONUSES[b].name for b in picks) or "aucun bonus choisi"
-        screen.blit(r.small.render(_fit(r.small, f"{text or '?'}  ·  {names}", lay["back"][0] - sx - 20), True, INK), (sx, sy))
+        # Le resume (le nom, les bonus) : sur deux ou trois lignes s'il le faut,
+        # coupe entre deux bonus, jamais au milieu d'un nom (« Prévo… » sinon).
+        width = lay["back"][0] - sx - 20
+        names = [tech.START_BONUSES[b].name for b in picks] or ["aucun bonus choisi"]
+        lines = [f"{text or '?'}  ·  {names[0]}"]
+        if r.small.size(lines[0])[0] > width:
+            lines = [text or "?", names[0]]
+        for name in names[1:]:
+            if r.small.size(f"{lines[-1]}, {name}")[0] <= width:
+                lines[-1] += ", " + name
+            else:
+                lines[-1] += ","
+                lines.append(name)
+        mid = lay["back"][1] + lay["back"][3] // 2
+        ly = mid - (len(lines) * 18 - 2) // 2
+        for line in lines:
+            screen.blit(r.small.render(_fit(r.small, line, width), True, INK), (sx, ly))
+            ly += 18
+        # La note (la partie mise de cote, un refus) : au-dessus des boutons, a
+        # droite, ou elle a la place de tenir en entier.
         note = hint
         if not note and mode == "host":
             note = "Vos amis choisiront leur peuple de leur côté, dans le salon."
@@ -507,7 +551,9 @@ def draw_setup(r, setup: dict, t: float, save_info: dict | None, hint: str = "")
             note = f"Votre partie en cours ({save_info['name']}, an {save_info['year']}) sera mise de côté, pas effacée."
         if note:
             color = (236, 170, 90) if hint else NOTE
-            screen.blit(r.tiny.render(_fit(r.tiny, note, lay["back"][0] - sx - 20), True, color), (sx, sy + 22))
+            right = lay["start"][0] + lay["start"][2]
+            img = r.tiny.render(_fit(r.tiny, note, right - sx), True, color)
+            screen.blit(img, (right - img.get_width(), lay["planet"][1] - 18))
     ready = setup_ready(setup)
     _plain_button(r, lay["back"], "Retour", _hover(lay["back"], mx, my))
     _button(screen, head_font, lay["start"], START_LABEL.get(mode, "Commencer la partie"), ready, ready and _hover(lay["start"], mx, my))
@@ -808,9 +854,8 @@ def draw_lobby(r, mp, t: float, chat_text, hint: str = "", status: str = "") -> 
     lay = lobby_layout(w, h)
     r.lobby_hits = lay
     mx, my = pygame.mouse.get_pos()
-    veil = pygame.Surface((w, h), pygame.SRCALPHA)
-    veil.fill((6, 8, 12, 175))
-    screen.blit(veil, (0, 0))
+    theme.flat_veil(screen, (6, 8, 12, 175))
+    cover_title(t)
     _frame(r, lay["box"])
     bx, by, bw, bh = lay["box"]
     host = mp.role == "host"

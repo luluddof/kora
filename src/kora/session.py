@@ -261,7 +261,7 @@ class HostSession(_Base):
         seat = self.seats.get(tid)
         if seat is None:
             return
-        self.notes.append(f"{seat.name} a quitte la partie.")
+        self.notes.append(f"{seat.name} a quitté la partie.")
         if self.started or self.resume is not None:
             seat.present = False
             seat.ready = False
@@ -465,7 +465,7 @@ class HostSession(_Base):
             self.notes.append(f"La partie de {self.name_of(tid)} s'était écartée : elle est recopiée.")
             self._want_share = True
 
-    def close(self, why: str = "L'hôte a quitte la partie.") -> None:
+    def close(self, why: str = "L'hôte a quitté la partie.") -> None:
         self.broadcast({"t": "bye", "why": why})
         for conn in list(self.conns):
             conn.close("fin")
@@ -526,7 +526,7 @@ class ClientSession(_Base):
         elif kind == "chat":
             self._chat(str(msg.get("from", "?")), str(msg.get("text", "")))
         elif kind in ("bye", "_closed"):
-            self.ended = self.ended or str(msg.get("why", "La connexion est coupee."))
+            self.ended = self.ended or str(msg.get("why", "La connexion est coupée."))
         else:
             return False
         return True

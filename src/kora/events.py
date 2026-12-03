@@ -25,6 +25,7 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass, field
 
+from src.kora import francais
 from src.kora import points
 from src.kora.log import LogKind
 from src.kora.world import (
@@ -207,13 +208,13 @@ def names(state, inst) -> dict:
     if band is None:
         band_txt = "la tribu"
     elif band.kind == "armee":
-        band_txt = f"la troupe de {leader}"
+        band_txt = f"la troupe {francais.de(leader)}"
     elif count <= 1:
         band_txt = "votre bande"
     elif chiefs.is_chief_band(state, band):
         band_txt = "la bande du chef"
     else:
-        band_txt = f"le clan de {leader}"
+        band_txt = f"le clan {francais.de(leader)}"
     if rival is not None and rival.leader is not None:
         leader_rival = rival.leader.name
     else:
@@ -235,8 +236,10 @@ def names(state, inst) -> dict:
 
 
 def _fmt(state, inst, text: str) -> str:
+    # francais.relire : "le clan de {leader}" devant Urraur devient "le clan
+    # d'Urraur" (2026-12-02).
     try:
-        return text.format(**names(state, inst))
+        return francais.relire(text.format(**names(state, inst)))
     except (KeyError, IndexError, ValueError):
         return text
 
@@ -1055,7 +1058,7 @@ def _require_text(cond) -> str:
         "prestige_ge": f"Il faut {args[0] if args else ''} de prestige",
         "not_chief_band": "Pas pour la bande du chef",
         "chief_band": "Seulement pour la bande du chef",
-        "stock_ge": f"Il faut {args[0] if args else ''} semaines de vivres",
+        "stock_ge": f"Il faut {francais.nombre(args[0], 'semaine') if args else 'des semaines'} de vivres",
         "can_split": "Trop de bandes déjà",
         "knows": "Il faut un savoir",
         "can_sortie": "Il faut des hommes à lever",
@@ -1064,10 +1067,11 @@ def _require_text(cond) -> str:
 
 EFFECT_TEXT = {
     "prestige": lambda a: f"{'+' if a[0] >= 0 else ''}{a[0]} prestige",
-    "stock": lambda a: f"{'+' if a[0] >= 0 else ''}{a[0]:g} sem. de vivres",
-    "stock_all": lambda a: f"{'+' if a[0] >= 0 else ''}{a[0]:g} sem. de vivres pour toute la tribu",
-    "stock_near": lambda a: f"{'+' if a[0] >= 0 else ''}{a[0]:g} sem. de vivres pour les clans présents",
-    "pop": lambda a: (f"{-a[1]} à {-a[0]} morts" if a[0] < 0 else f"+{a[0]} à {a[1]} personnes"),
+    # La virgule francaise (2026-12-02, le testeur : "-0.5 sem.") : francais.signe.
+    "stock": lambda a: f"{francais.signe(a[0], 2)} sem. de vivres",
+    "stock_all": lambda a: f"{francais.signe(a[0], 2)} sem. de vivres pour toute la tribu",
+    "stock_near": lambda a: f"{francais.signe(a[0], 2)} sem. de vivres pour les clans présents",
+    "pop": lambda a: (f"{-a[1]} à {francais.nombre(-a[0], 'mort')}" if a[0] < 0 else f"+{a[0]} à {francais.nombre(a[1], 'personne')}"),
     "pop_pct": lambda a: f"{round(-a[0] * 100)} % de la bande meurt" if a[0] < 0 else f"+{round(a[0] * 100)} % de monde",
     "loyalty": lambda a: f"attachement {'+' if a[0] >= 0 else ''}{a[0]}",
     "loyalty_set": lambda a: f"attachement ramené à {a[0]}",
@@ -1091,7 +1095,7 @@ EFFECT_TEXT = {
     "tech_progress": lambda a: f"un de leurs savoirs avance de {round(a[0] * 100)} %",
     "tech_progress_id": lambda a: f"{_tech_name(a[0])} avance de {round(a[1] * 100)} %",
     "learn_boost": lambda a: f"le savoir en cours avance de {round(a[0] * 100)} %",
-    "reveal": lambda a: "une contree lointaine apparaît sur la carte",
+    "reveal": lambda a: "une contrée lointaine apparaît sur la carte",
     "pact": lambda a: {"treve": "trêve de 2 ans", "alliance": "alliance", "tribut_paye": "vous payez un tribut (2 ans)", "commerce": "accord commercial : échanges chaque mois", "protection": "vous devenez leurs tributaires (une part de vos réserves chaque mois ; vous les suivez à la guerre)", "confederation": "confédération : un seul pays au dehors (paix et guerre partagées), chacun maître chez soi", "soumission": "vous devenez leurs tributaires (et quittez votre suzerain) ; la guerre finit"}.get(a[0], a[0]),
     "conquest": lambda a: {"soumettre": "ils deviennent vos tributaires : une part de leurs réserves chaque mois, ils vous suivent à la guerre", "piller": "champs brûlés, grain pris, un bâtiment peut-être perdu"}.get(a[0], a[0]),
     "casus": lambda a: "ils pourront vous raider sans trahir",
@@ -1101,7 +1105,7 @@ EFFECT_TEXT = {
     "burn": lambda a: "la prochaine récolte sera maigre",
     "good": lambda a: f"+{a[1]} {_good_name(a[0])} à la réserve du peuple",
     "craft_bonus": lambda a: f"+{a[0]} de chaque bien que fait le village",
-    "lose_goods": lambda a: f"-{a[0]} charges de votre réserve",
+    "lose_goods": lambda a: f"-{francais.nombre(a[0], 'charge')} de votre réserve",
 }
 
 _VOCAB: list = []
@@ -1602,6 +1606,18 @@ def _band_scopes(state, tid: int) -> list:
 def monthly(state) -> None:
     """Tirage au hasard : au plus un evenement par peuple et par mois, avec
     un delai minimum entre deux."""
+    systems.drive(monthly_steps(state))
+
+
+# Les histoires regardees par morceau (monthly_steps), et les bandes d'un
+# peuple pour une histoire (l'an 48 : 6 histoires d'un coup, 134 ms).
+PULSES_PER_PIECE = 6
+BANDS_PER_PIECE = 4
+
+
+def monthly_steps(state):
+    """monthly en morceaux (sim._week_steps) : un peuple a la fois, et ses
+    histoires par paquets de PULSES_PER_PIECE."""
     if not getattr(state, "story", False):
         return
     book = _book(state)
@@ -1616,22 +1632,33 @@ def monthly(state) -> None:
             continue
         if not tribe.is_player and (state.tick_count // 4 + tid) % 2:
             continue  # l'IA tire un mois sur deux : moins de calcul
+        yield
         found = []
         bands = _band_scopes(state, tid)
+        # Le rival du chef : le meme pour toutes les histoires du peuple ce
+        # mois-ci (rien ne change pendant le tirage) ; une fois, pas une fois
+        # par histoire et par bande (il parcourt toutes les bandes du monde).
+        rival = _rival_id(state, tid)
         # Les troupes en marche : seulement pour les histoires qui les visent.
         marching = sorted(
             (b for b in state.bands.values() if b.tribe_id == tid and b.population > 0 and b.kind == "armee" and b.path),
             key=lambda b: b.id,
         )
-        for ev in pulses:
+        for n, ev in enumerate(pulses):
+            if n and n % PULSES_PER_PIECE == 0:
+                # Quelques histoires a la fois (2026-12-02, sa partie : un
+                # peuple, toutes ses histoires, jusqu'a 70 ms d'une traite).
+                yield
             if ev.scope == "tribe":
-                inst = _new_instance(state, ev, tid, bands[0].id if bands else 0, {"rival": _rival_id(state, tid)})
+                inst = _new_instance(state, ev, tid, bands[0].id if bands else 0, {"rival": rival})
                 if _eligible(state, ev, inst):
                     found.append((ev, inst))
                 continue
             pool = marching if ("army_moving",) in ev.conds else bands
-            for band in pool:
-                inst = _new_instance(state, ev, tid, band.id, {"rival": _rival_id(state, tid)})
+            for k, band in enumerate(pool):
+                if k and k % BANDS_PER_PIECE == 0:
+                    yield
+                inst = _new_instance(state, ev, tid, band.id, {"rival": rival})
                 if _eligible(state, ev, inst):
                     found.append((ev, inst))
                     break

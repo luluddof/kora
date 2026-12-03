@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import pygame
 
+from src.kora import francais
 from src.kora import batiments, places, tech, theme, villages
 from src.kora.theme import C
 
@@ -250,7 +251,7 @@ def _gauges(r, state, site, band, lay, tips) -> None:
     _gauge(s, lay["gauges"][1], "Logés", f"{pop} / {cap}", min(1.0, pop / max(1, cap)), color, sub, color if crowd else C.cendre, tips)
     weeks = band.stock / max(1, band.population)
     _gauge(s, lay["gauges"][2], "Vivres au grenier", f"{band.stock:.0f}", min(1.0, weeks / 26.0), C.ocre_jaune,
-           f"{weeks:.0f} semaines · les chantiers se paient en vivres", C.cendre, tips)
+           f"{francais.nombre(round(weeks), 'semaine')} · les chantiers se paient en vivres", C.cendre, tips)
 
 
 def _card(r, state, site, bid, rects, chosen, job, ui, tips) -> None:
@@ -321,7 +322,7 @@ def _card(r, state, site, bid, rects, chosen, job, ui, tips) -> None:
             why = batiments.build_block_site(state, site, bid)
             if why:
                 rows.append((why, C.alerte))
-            rows.append((f"Prix : {batiments.build_cost(state, site, bid):.0f} vivres · {batiments.build_weeks(site, bid)} semaines", C.lin))
+            rows.append((f"Prix : {batiments.build_cost(state, site, bid):.0f} vivres · {francais.nombre(batiments.build_weeks(site, bid), 'semaine')}", C.lin))
         if queued:
             rows.append((f"{queued} niveau{'x' if queued > 1 else ''} de plus en file", C.braise))
         rows.append((f"{batiments.TIER_NAMES[b.tier]} · terrain {b.size} · au plus {b.top} niveau{'x' if b.top > 1 else ''}", C.cendre))

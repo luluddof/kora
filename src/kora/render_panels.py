@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pygame
 
+from src.kora import francais
 from src.kora import (
     points,
     chiefs,
@@ -31,6 +32,7 @@ from src.kora.bands import civ_band_cap, civ_band_count, max_bands_of, tribe_ban
 from src.kora.theme import C
 from src.kora.layout import (  # noqa: F401
     panel_box,
+    side_layout,
 )
 from src.kora.layout import HUD_HEIGHT
 from src.kora import batiments
@@ -202,6 +204,20 @@ def _start_bonus_chip(r, state, tribe, right: int, y: int, ui) -> None:
         ui.setdefault("_tips", []).append((lines, rect[0] - 120, y + 18))
 
 
+def prepare(width: int, height: int):
+    """Les fenetres de cote (Tribu, Peuples, Journal), faites d'avance
+    (theme.prepare_step, pendant l'ecran titre) : la plus grande, 1 450 x
+    786, coutait 7 a 14 ms a sa premiere ouverture. Un `yield` par fenetre."""
+    for panel in ("tribu", "peuples", "journal"):
+        _x, _y, bw, bh = side_layout(width, height, panel=panel)["box"]
+        if bw > 2 and bh > 2:
+            theme.panel_surface(bw, bh, "peau")
+        yield
+
+
+theme.PREPARERS.append(prepare)
+
+
 def draw_tribe(r, state, layout, ui) -> None:
     title_font, head_font = _fonts(r)
     items = layout["items"]
@@ -262,7 +278,7 @@ def draw_tribe(r, state, layout, ui) -> None:
     hw = r.tiny.size(heir)[0]
     _text(r, r.tiny, heir, NOTE, bx + bw - 24 - hw, y + 8)
     reach = know.chief_reach
-    reach_line = f"Emprise du chef : {reach} lieues"
+    reach_line = f"Emprise du chef : {francais.lieues(reach)}"
     _text(r, r.tiny, reach_line, NOTE, bx + bw - 24 - r.tiny.size(reach_line)[0], y + 24)
     if tribe.settled_at >= 0:
         years = max(0, state.tick_count - tribe.settled_at) // 52
@@ -295,11 +311,11 @@ def draw_tribe(r, state, layout, ui) -> None:
         if band.village:
             site = _v.site_of(state, band)
             place = _v.name(site) if site is not None else "village"
-            label = f"{place} ({name}, chef)" if is_heart else f"Village de {place}"
+            label = f"{place} ({name}, chef)" if is_heart else f"Village {francais.de(place)}"
         elif band.kind == "armee":
-            label = f"Troupe de {name}"
+            label = f"Troupe {francais.de(name)}"
         else:
-            label = f"{name} (chef)" if is_heart else f"Clan de {name}"
+            label = f"{name} (chef)" if is_heart else f"Clan {francais.de(name)}"
         _text(r, r.small, r._fit(r.small, label, 176), TEXT, cols["clan"] + 16, y + 4)
         _text(r, r.small, str(band.population), SOFT, cols["gens"], y + 4)
         if is_heart:
@@ -314,7 +330,7 @@ def draw_tribe(r, state, layout, ui) -> None:
             _text(r, r.tiny, f"{band.loyalty:.0f} {chiefs.mood(state, band)}", tint, cols["att"] + 86, y + 5)
             if heart is not None:
                 d = points.lieux(state.world, band, heart)
-                _text(r, r.tiny, f"{d} lieues", WARN if d > reach else SOFT, cols["dist"], y + 5)
+                _text(r, r.tiny, francais.lieues(d, "ici"), WARN if d > reach else SOFT, cols["dist"], y + 5)
         ax = cols["act"]
         see = (ax, y + 2, 44, 20)
         items[f"tribe_see:{band.id}"] = see
@@ -343,9 +359,9 @@ def draw_tribe(r, state, layout, ui) -> None:
         return
     who = band.leader.name if band.leader is not None else f"bande {band.id}"
     target = chiefs.loyalty_target(state, band)
-    head = f"Clan de {who} : attachement {band.loyalty:.0f}, tend vers {target:.0f}"
+    head = f"Clan {francais.de(who)} : attachement {band.loyalty:.0f}, tend vers {target:.0f}"
     if chiefs.gains_autonomy(state, band):
-        head = f"Clan de {who} : indépendance {band.autonomy:.0f} % (départ dans ~{chiefs.autonomy_months(state, band)} mois)"
+        head = f"Clan {francais.de(who)} : {chiefs.autonomy_text(state, band)}"
     _text(r, r.small, r._fit(r.small, head, bw - 130), WARN if band.autonomy >= chiefs.AUTONOMY_WARN else TEXT, bx + 18, dy + 8)
     if band.leader is not None and band.leader.traits:
         tr = " · ".join(chiefs.TRAITS[t].name for t in band.leader.traits if t in chiefs.TRAITS)
@@ -447,7 +463,7 @@ def draw_villages(r, state, layout, ui) -> None:
     pop = sum(b.population for b in state.bands.values() if b.tribe_id == state.viewer and b.population > 0)
     troops = sum(b.population for b in state.bands.values() if b.tribe_id == state.viewer and b.kind == "armee")
     know = tech.bonuses(tribe)
-    stats = f"Prestige {tribe.prestige}  ·  {pop} personnes  ·  villages {len(homes)}/{know.villages}  ·  {troops} sous les armes"
+    stats = f"Prestige {tribe.prestige}  ·  {francais.nombre(pop, 'personne')}  ·  villages {len(homes)}/{know.villages}  ·  {troops} sous les armes"
     _text(r, r.tiny, stats, NOTE, bx + 18, by + 40)
     _start_bonus_chip(r, state, tribe, bx + bw - 24, by + 16, ui)
     y = by + 60

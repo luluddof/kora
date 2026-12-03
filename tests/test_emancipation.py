@@ -411,3 +411,29 @@ def test_nobody_waits_forever_when_many_peoples_live():
     from src.kora import peoples
 
     assert peoples.MAX_LIVING_TRIBES >= 100
+
+
+def test_an_emancipation_in_pieces_is_the_same_as_in_one_go():
+    """chiefs.monthly_steps (2026-12-02 : un clan qui part chercher sa terre
+    coutait 330 ms d'une traite sur une partie de l'an 48) : en morceaux,
+    le clan part au meme endroit, par le meme chemin."""
+    from src.kora import systems
+
+    def gone(steps):
+        st = _tribe()
+        far = st.bands[3]
+        far.autonomy = 99.5
+        st.tick_count = 4
+        gen = chiefs.monthly_steps(st)
+        pieces = 0
+        if steps:
+            for _ in gen:
+                pieces += 1
+        else:
+            systems.drive(gen)
+        return far.tribe_id, far.order.target_hex, [(h.q, h.r) for h in far.path], pieces
+
+    whole, split = gone(False), gone(True)
+    assert whole[:3] == split[:3]
+    assert whole[0] != 1, "le clan est parti"
+    assert split[3] > 3, "la recherche de sa terre se fait en plusieurs morceaux"

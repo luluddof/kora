@@ -32,7 +32,7 @@ N'importe pas pygame.
 
 from __future__ import annotations
 
-from src.kora import battle, chiefdom, chiefs, diplo, peoples, tech
+from src.kora import battle, chiefdom, chiefs, diplo, peoples, systems, tech
 from src.kora.gamestate import humans, is_human, note
 from src.kora.log import LogKind
 
@@ -251,9 +251,15 @@ def reasons(state, tid: int) -> list:
 
 
 def monthly(state) -> None:
+    systems.drive(monthly_steps(state))
+
+
+def monthly_steps(state):
+    """monthly en morceaux (sim._week_steps) : un peuple a la fois."""
     powers = _powers(state)
     living = {b.tribe_id for b in state.bands.values() if b.population > 0}
     for tid in sorted(living):
+        yield
         tribe = state.tribes.get(tid)
         if tribe is None or is_human(state, tid):
             continue

@@ -7,6 +7,11 @@ path.search_limits ; ils rendent False quand l'ordre n'est pas donne),
 combien de bandes un peuple peut
 avoir (max_bands_of), se scinder (split_band), se reunir (merge_bands), les
 combattants d'une bande (fighters).
+LES VIVRES JUSQU'AU PRINTEMPS (provisions, 2026-12-02) : les semaines a
+venir d'une bande nomade rejouees avec la collecte de chaque saison LOCALE
+(local_season : World.season_lag), jusqu'a la fin de son hiver ; le risque
+de disette (situations) et les alertes (objectifs) la lisent : le joueur est
+prevenu des l'automne, pas apres les premiers morts.
 Etage 5 (tools/dependances.py) : il n'importe que plus bas ; ce que les
 systemes y ajoutent passe par systems.py (systems.STOCK_WEEKS).
 N'importe pas pygame.
@@ -18,10 +23,10 @@ from src.kora import population, systems, tech, units
 from src.kora import points
 from src.kora.gamestate import GameState, is_human, note
 from src.kora.log import LogKind
-from src.kora.path import MOVE_POINTS_PER_WEEK, astar, search_limits
+from src.kora.path import MOVE_POINTS_PER_WEEK, astar, astar_steps, search_limits
 from src.kora.peoples import MINOR_BAND_CUT, civ_of, civ_villages
-from src.kora.types import Band, Hex, Order, OrderKind, stay_order
-from src.kora.world import enter_cost_for, food_production
+from src.kora.types import Band, Hex, Order, OrderKind, Season, stay_order
+from src.kora.world import enter_cost_for, food_production, hex_distance_wrapped
 
 
 FORAGE_RADIUS = 2
@@ -185,6 +190,168 @@ def forage_hexes(state: GameState, band: Band) -> list[Hex]:
     return points.around(state.world, band, FORAGE_RADIUS)
 
 
+# --- les vivres jusqu'au printemps (2026-12-02) ----------------------------------
+# Le testeur, partie neuve : 413 vivres a l'automne, la famine des la semaine 2
+# du printemps, et "Risque : la disette" a la semaine 5, APRES les morts. Le
+# risque ne regardait que la reserve du jour (moins de 2 semaines, a
+# l'automne ou l'hiver du calendrier) une fois par mois ; la collecte d'hiver
+# (le quart de celle de l'automne) ne se voyait qu'une fois l'hiver arrive sur
+# la bande. La prevision rejoue les semaines a venir, saison locale par saison
+# locale, jusqu'au printemps de la bande : au plus LEAN_HORIZON semaines.
+LEAN_HORIZON = 30
+# La pression d'une personne sur un lieu de collecte (sim.collect_food_steps :
+# population / 19).
+PRESSURE_PER = 19.0
+
+
+def local_season(world, h: Hex, week: int) -> Season:
+    """La saison de ce lieu a cette semaine du calendrier (1 a 52) : l'automne
+    et l'hiver partent des poles, le printemps et l'ete de l'equateur
+    (World.season_lag : le meme retard que la saison qui avance sur la carte)."""
+    cold = world.season_lag(h, True)
+    warm = world.season_lag(h, False)
+    if week >= 40 + cold or week < 1 + warm:
+        return Season.HIVER
+    if week >= 27 + cold:
+        return Season.AUTOMNE
+    if week >= 14 + warm:
+        return Season.ETE
+    return Season.PRINTEMPS
+
+
+def provisions(state: GameState, band: Band) -> dict | None:
+    """Les vivres d'une bande nomade jusqu'a la fin de son hiver, si elle
+    reste ou elle est (None : un village, une troupe, une bande vide).
+    {"out": dans combien de semaines la reserve s'epuise (None : elle
+    tient), "short": les vivres qui manqueront, "spring": dans combien de
+    semaines l'hiver finit ici (None : au-dela de LEAN_HORIZON), "winter":
+    la collecte d'une semaine d'hiver ici, "now": celle d'aujourd'hui,
+    "need": ce que la bande mange par semaine}. La collecte est celle de la fiche (sim.band_summary : chaque
+    lieu de collecte, a la saison donnee)."""
+    if band.population <= 0 or band.village or band.kind == "armee":
+        return None
+    world = state.world
+    need = float(band.population)
+    herd = _herd_ok(state, band.tribe_id)
+    know = bonus_of(state, band.tribe_id)
+    hexes = forage_hexes(state, band)
+    crowd = foragers(state, band, hexes)
+    today = world.hex_season(band.position)
+    found: dict = {}
+
+    def forage(season: Season) -> float:
+        # Un lieu trop cueilli s'epuise (sim.update_exhaustion : la pression
+        # de la bande au-dela de deux fois ce qu'il donne, il ne donne plus
+        # que la moitie) : l'hiver, presque tous ; sans cela, la prevision
+        # voyait une collecte d'hiver double de la vraie.
+        if season not in found:
+            total = 0.0
+            for h in hexes:
+                press = crowd[h] / PRESSURE_PER
+                full = food_production(world, h, season, herd=herd, exhaustion=1.0, bonus=know)
+                # La saison d'aujourd'hui : le lieu tel qu'il est ; une autre :
+                # il s'est refait, sauf s'il est trop cueilli.
+                rest = world.exhaustion(h) if season is today else 1.0
+                worn = 0.5 if full > 0 and press > 2.0 * full else rest
+                total += food_production(world, h, season, herd=herd, exhaustion=worn, bonus=know) * need / crowd[h]
+            found[season] = total
+        return found[season]
+
+    cap = stock_max(band, state)
+    stock = band.stock
+    week = state.clock.week
+    out, short, spring, wintered = None, 0.0, None, False
+    for k in range(1, LEAN_HORIZON + 1):
+        season = local_season(world, band.position, (week - 1 + k) % 52 + 1)
+        if k == 1 and world.hex_season(band.position) is Season.HIVER:
+            # La carte fait foi pour la semaine qui vient.
+            season = Season.HIVER
+        if season is Season.HIVER:
+            wintered = True
+        elif wintered and forage(season) >= need:
+            spring = k - 1
+            break
+        stock += forage(season) - need
+        if stock < 0:
+            out = k if out is None else out
+            short -= stock
+            stock = 0.0
+        else:
+            stock = min(cap, stock)
+    # "now" : la collecte d'une semaine d'ici, aujourd'hui (moins que "need" :
+    # la reserve fond des maintenant, l'hiver n'y est pour rien).
+    return {"out": out, "short": round(short), "spring": spring, "winter": forage(Season.HIVER), "need": need, "now": forage(today)}
+
+
+# L'alerte (situations : le risque de disette ; objectifs : la colonne de
+# gauche) : la reserve d'une bande qui reste ou elle est s'epuise dans
+# WARN_WEEKS semaines au plus (six mois : le temps de remplir la reserve, de
+# changer de pays ou de scinder la bande ; a la vitesse 3, six semaines par
+# seconde, l'alerte reste quatre secondes au moins avant les premiers morts,
+# et elle compte les semaines a gauche), et il manquera au moins le quart
+# d'une semaine de vivres (un manque plus petit ne tue personne).
+WARN_WEEKS = 26
+
+
+def short_now(band: Band, prov: dict) -> bool:
+    """La reserve s'epuise par la collecte d'AUJOURD'HUI (un desert, un lieu
+    trop cueilli, trop de bouches), pas par l'hiver qui vient : au manque
+    d'aujourd'hui, elle serait vide avant la date annoncee (a deux semaines
+    pres). Sinon, c'est l'hiver (le texte ne dit pas "la collecte ne nourrit
+    pas" a une bande qui perd 6 vivres sur 46 a l'automne)."""
+    gap = prov["need"] - prov.get("now", prov["need"])
+    return gap > 0 and prov["out"] is not None and band.stock / gap <= prov["out"] + 2
+
+
+def foragers(state: GameState, band: Band, hexes=None) -> dict:
+    """{lieu de collecte de la bande : les gens qui y cueillent, elle
+    comprise}. sim.collect_food_steps partage chaque lieu entre les bandes
+    qui y cueillent, au prorata des bouches : une bande serree contre une
+    autre recolte moins que ce que donne le lieu (2026-12-02 : la prevision
+    et "se remet de la faim" ne voyaient pas le voisin)."""
+    world = state.world
+    hexes = forage_hexes(state, band) if hexes is None else hexes
+    crowd = {h: float(band.population) for h in hexes}
+    reach = 2 * FORAGE_RADIUS + 2
+    for other in state.bands.values():
+        if other.id == band.id or other.population <= 0:
+            continue
+        if hex_distance_wrapped(other.position, band.position, world.width, world.wrap_x) > reach:
+            continue
+        for h in set(forage_hexes(state, other)):
+            if h in crowd:
+                crowd[h] += other.population
+    return crowd
+
+
+def forage_now(state: GameState, band: Band) -> float:
+    """La collecte d'une semaine, la ou elle est, aujourd'hui : sa part de
+    chaque lieu (foragers), comme sim.collect_food_steps (sans le trait du
+    chef ni les pistes du pays, de petits facteurs)."""
+    if band.population <= 0:
+        return 0.0
+    herd = _herd_ok(state, band.tribe_id)
+    know = bonus_of(state, band.tribe_id)
+    world = state.world
+    hexes = forage_hexes(state, band)
+    crowd = foragers(state, band, hexes)
+    return sum(
+        food_production(world, h, world.hex_season(h), herd=herd, bonus=know) * band.population / crowd[h]
+        for h in hexes
+    )
+
+
+def food_warning(state: GameState, band: Band) -> dict | None:
+    """provisions(), si la bande va manquer de vivres (voir WARN_WEEKS) ;
+    sinon None."""
+    prov = provisions(state, band)
+    if prov is None or prov["out"] is None or prov["out"] > WARN_WEEKS:
+        return None
+    if prov["short"] < 0.25 * prov["need"]:
+        return None
+    return prov
+
+
 def set_goto(
     state: GameState,
     band_id: int,
@@ -201,6 +368,20 @@ def set_goto(
     donne, ceux de path.search_limits (l'aire du disque explore : un ordre
     lointain se perdait sans un mot, revue du 2026-11-27) ; wide : ceux,
     plus larges, de l'ordre du joueur."""
+    return systems.drive(set_goto_steps(state, band_id, goal, max_nodes, max_cost, aim, wide))
+
+
+def set_goto_steps(
+    state: GameState,
+    band_id: int,
+    goal: Hex,
+    max_nodes: int | None = None,
+    max_cost: int | None = None,
+    aim: tuple[int, int] | None = None,
+    wide: bool = False,
+):
+    """set_goto en morceaux (la recherche du chemin : path.astar_steps) ;
+    sa valeur est celle de set_goto."""
     band = state.bands.get(band_id)
     if band is None or band.retreating or band.village or band.homebound:
         return False
@@ -222,7 +403,7 @@ def set_goto(
         max_nodes = limit_nodes
     if max_cost is None:
         max_cost = limit_cost
-    path = astar(
+    path = yield from astar_steps(
         state.world,
         band.position,
         goal_c,

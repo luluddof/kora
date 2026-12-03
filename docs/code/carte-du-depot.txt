@@ -1,7 +1,7 @@
 CARTE DU DEPOT - KORA
 (doc de code, pas de design de jeu)
 
-A jour pour la version : 0.33.0
+A jour pour la version : 0.34.0
 Mise a jour : 2026-10-16 (refaite : elle avait derive depuis 0.10 ; ses
 sections 4, 8, 9 et 11 sont maintenant TIREES DU CODE).
 
@@ -57,14 +57,17 @@ par theme).
 
 3. UNE IMAGE, UN PAS, UNE SEMAINE
 ---------------------------------
-  Une IMAGE (Play._frame, ~60 par seconde) : en solo, sim.TickRunner
-  avance la partie par MORCEAUX de semaine (sim.tick_steps) sans depasser
-  un budget de calcul par image : l'ecran ne se fige jamais, meme pendant
-  une semaine de mois lourde ; en reseau, l'hote annonce les pas
-  (session.py) et chacun les calcule d'une traite (sim.tick) ; puis les
-  nouvelles (le journal du joueur), le survol, le dessin (Renderer.draw),
-  et la fiche du moteur (F3 : Play.engine_lines). Sauvegarde automatique
-  toutes les 8 semaines, jamais au milieu d'une semaine.
+  Une IMAGE (Play._frame, 60 par seconde : cadence.Cadence attend l'heure
+  de l'image) : les evenements, les nouvelles (le journal du joueur), le
+  survol, le dessin (Renderer.draw ; la planete par la carte graphique,
+  globe_gpu.GpuGlobe, le processeur en secours), l'affichage ; PUIS, en
+  solo, sim.TickRunner avance la partie par MORCEAUX de semaine
+  (sim.tick_steps) avec le temps qui reste dans l'image
+  (Play._advance_time) : l'ecran ne se fige jamais, meme pendant une
+  semaine de mois lourde ; en reseau, l'hote annonce les pas (session.py)
+  et chacun les calcule d'une traite (sim.tick). La fiche du moteur : F3
+  (Play.engine_lines). Sauvegarde automatique toutes les 8 semaines,
+  jamais au milieu d'une semaine.
   Un PAS (sim.tick, ou sim.tick_steps en morceaux) : une semaine, ou un
   jour quand une bataille touche un joueur (battle.slow). Une exception : l'etat d'avant revient
   (sim.snapshot), pause, state.last_error.
@@ -109,9 +112,10 @@ ETAGE 0  les briques
 
   francais.py
     Le francais avec ses accents (charte graphique, section 3).
-    fonctions : case_like, convert, needs
+    fonctions : case_like, convert, needs, pluriel, nombre, accorde, elide,
+      de, que, le, lieues, a_lieues, decimal, signe, relire
     constantes : MOTS, PHRASES, A_AVANT, A_APRES, A_VERBE, APRES, NOT_INF,
-      WORD
+      WORD, VOYELLES, PLURIELS
 
   net.py
     Le reseau du multijoueur : des connexions TCP qui s'echangent des
@@ -122,11 +126,11 @@ ETAGE 0  les briques
 
   systems.py
     LE TABLEAU DES SYSTEMES : qui intervient, quand, et sur quoi.
-    fonctions : fn, run, parts, total, apply_mult
+    fonctions : fn, run, drive, steps_of, run_steps, parts, total, apply_mult
     constantes : MONTHLY, STABILITY, ARMY_MORALE, FLEE, WEEKLY, ROUTE_RAIDS,
       VILLAGE_DEFENSE, VILLAGE_FOOD, VILLAGE_FORAGE, STOCK_WEEKS, BUILD_SPEED,
       CRAFT_OUTPUT, EFFECT_FIELDS, EFFECT_SPECS, TECH_LINES, EVENT_VOCABULARY,
-      BAND_SPLIT, BAND_MERGE, MERGE_ALLOWED, SIGHT, EMANCIPATED
+      FOOD_ADVICE, BAND_SPLIT, BAND_MERGE, MERGE_ALLOWED, SIGHT, EMANCIPATED
 
 
 ETAGE 1  le temps, les fiches
@@ -182,12 +186,13 @@ ETAGE 3  ce qui s'y pose
   path.py
     LES CHEMINS : A* sur le sol releve par lieux (astar) et la duree d'un
     trajet en semaines (travel_weeks).
-    fonctions : search_limits, heuristic_rate, astar, travel_weeks
+    fonctions : search_limits, heuristic_rate, astar, astar_steps,
+      travel_weeks
     constantes : MOVE_POINTS_PER_WEEK, DIAGONAL_PER_MILLE,
       SEARCH_NODES_PER_D2, SEARCH_NODES_BASE, SEARCH_NODES_MAX,
       SEARCH_COST_PER_LIEU, SEARCH_COST_BASE, WIDE_NODES_PER_D2,
       WIDE_NODES_BASE, WIDE_NODES_MAX, WIDE_COST_PER_LIEU, WIDE_COST_BASE,
-      WEEKS_MEMO
+      ASTAR_SLICE, WEEKS_MEMO
 
   points.py
     LES POINTS ET LA MARCHE (le monde sans grille, 0.28.0 ; sa demande du
@@ -261,9 +266,9 @@ ETAGE 4  les savoirs, les gens
     fonctions : era_of, age_of, voie_of, closed, branches_of, pan_of,
       descendants, turnings, spec_effect, start_bonus_ids, start_bonus_lines,
       start_bonus_lines_for, set_start_bonuses, update_start_bonuses,
-      bonuses_of, begin_tick, invalidate, tick_memo, end_tick, bonuses,
-      bonuses_without, has_effect, lines_for, move_costs, effect_lines,
-      missing_prereqs, grant, start_knowledge, summary
+      bonuses_of, begin_tick, invalidate, tick_memo, end_tick, swap_tick_memo,
+      bonuses, bonuses_without, has_effect, lines_for, move_costs,
+      effect_lines, missing_prereqs, grant, start_knowledge, summary
     constantes : BASE_STOCK_WEEKS, BASE_MAX_BANDS, BASE_VISION,
       BASE_REINFORCE, BASE_WINTER_PRESTIGE, BASE_FAMINE_PRESTIGE,
       BASE_MOVE_COST, BASE_CHIEF_REACH, BASE_INFLUENCE_RADIUS,
@@ -292,11 +297,12 @@ ETAGE 4  les savoirs, les gens
   population.py
     Qui sont les gens d'une bande : enfants, hommes, femmes, anciens, blesses.
     fonctions : shares, counts, fit_men, men_force, women_force, fit_women,
-      workers, labor_pop, levable, grow, add, take_men, kill, kill_fighters,
-      wound, lose_wounded, mix, split_wounded, monthly, lines
+      workers, labor_pop, levable, grow, add, take_men, kill, record_famine,
+      famine_dead, famine_line, kill_fighters, wound, lose_wounded, mix,
+      split_wounded, monthly, monthly_steps, lines
     constantes : CLASSES, NAMES, STRUCTURE, ARMY, LEVY_MAX, ACTIVE_NORM,
-      DRIFT, HEAL, WOUND_DEATH, FAMINE_WEIGHTS, CRAFT_SEX, CRAFT_WORKERS,
-      SEX_WORD
+      DRIFT, HEAL, WOUND_DEATH, FAMINE_WEIGHTS, FAMINE_MEMORY, CRAFT_SEX,
+      CRAFT_WORKERS, SEX_WORD
 
 
 ETAGE 5  LES SYSTEMES
@@ -305,22 +311,25 @@ ETAGE 5  LES SYSTEMES
     COMMENT UN PEUPLE APPREND : les conditions d'un savoir, son etat, le rythme.
     fonctions : missing_lines, settled, cond_progress, conditions_met, status,
       kept_points, available, base_rate, diffusion_bonus, learn_rate,
-      weeks_left, choose, auto_choose, town_pop, preferred_voie,
-      range_profile, update_practice, trade_goods_for, count_winter,
-      update_learning, voie_lines, world_ages, age_lines, detail_lines
+      weeks_left, choose, shown, why_not, auto_choose, town_pop,
+      preferred_voie, range_profile, update_practice, update_practice_steps,
+      trade_goods_for, count_winter, update_learning, update_learning_steps,
+      voie_lines, world_ages, age_lines, detail_lines
     constantes : PLACE_KINDS, SCAN_MEMO_MAX
 
   bands.py
     LES BANDES ET LEURS PEUPLES : les outils que tous les systemes partagent.
     fonctions : build_band_grid, bands_near, new_band_id, is_shielded,
       gain_prestige, bonus_of, costs_of, weeks_between, food_weeks,
-      campaign_weeks, stock_max, forage_hexes, set_goto, pursuit_path,
-      set_march_to_band, tribe_band_count, can_split, civ_band_cap,
-      civ_band_count, max_bands_of, settler_people, split_band, welded_left,
-      merge_mates, merge_bands, merge_text, is_army, fighters
+      campaign_weeks, stock_max, forage_hexes, local_season, provisions,
+      short_now, foragers, forage_now, food_warning, set_goto, set_goto_steps,
+      pursuit_path, set_march_to_band, tribe_band_count, can_split,
+      civ_band_cap, civ_band_count, max_bands_of, settler_people, split_band,
+      welded_left, merge_mates, merge_bands, merge_text, is_army, fighters
     constantes : FORAGE_RADIUS, STOCK_MAX_FACTOR, SPLIT_MIN_POP,
-      MAX_BANDS_PER_TRIBE, GRID, WALK_COST, CAMPAIGN_EAT, WELD_WEEKS,
-      WELD_MIN, MERGE_NEAR, MERGE_CALL, CLAN_SHARE
+      MAX_BANDS_PER_TRIBE, GRID, WALK_COST, CAMPAIGN_EAT, LEAN_HORIZON,
+      PRESSURE_PER, WARN_WEEKS, WELD_WEEKS, WELD_MIN, MERGE_NEAR, MERGE_CALL,
+      CLAN_SHARE
 
   chiefs.py
     Chefs, clans et emprise.
@@ -328,11 +337,13 @@ ETAGE 5  LES SYSTEMES
     fonctions : trait_lines, new_person, age, describe, chief_band, chief_of,
       is_chief_band, obeys, helps, mood, band_food, band_combat, band_famine,
       learn_mult, gifts_mult, winter_prestige, loyalty_parts, loyalty_target,
-      monthly, gains_autonomy, autonomy_parts, autonomy_rate, autonomy_months,
-      emancipate, can_honor, honor, can_move_chief, move_chief, can_promote,
-      promote, set_heir, secede, leader_dies, candidates, crown, ensure,
-      add_notable, on_split, on_merge, on_band_lost, after_absorb,
-      marriage_note, battle_death, band_lines_extra
+      monthly, monthly_steps, gains_autonomy, autonomy_parts, autonomy_rate,
+      autonomy_months, waiting_clans, has_room, queue_rank, rank_text,
+      autonomy_text, emancipate, emancipate_steps, can_honor, honor,
+      can_move_chief, move_chief, can_promote, promote, set_heir, secede,
+      leader_dies, candidates, crown, ensure, add_notable, on_split, on_merge,
+      on_band_lost, after_absorb, marriage_note, battle_death,
+      band_lines_extra
     constantes : OBEY, LEAVE, VISIT_RANGE, VISIT_GAIN, HONOR_COST, HONOR_GAIN,
       HONOR_EVERY, DRIFT, AUTONOMY_MONTH, AUTONOMY_FAR, AUTONOMY_REACH,
       AUTONOMY_NEAR, AUTONOMY_WARN, AUTONOMY_VILLAGE_PULL, AUTONOMY_INDOCILE,
@@ -343,24 +354,26 @@ ETAGE 5  LES SYSTEMES
     Lieux fixes d'un peuple : caches de vivres, campements (puis villages).
     fonctions : copy_site, of_tribe, capacity, own_site_at, camp_at,
       site_on_hex, camp_block, make_camp, abandon, deposit_block, deposit,
-      withdraw_block, withdraw, update, sheltered, oldest_camp_years,
-      village_count, oldest_village_years, site_lines, to_json, from_json
+      withdraw_block, withdraw, update, update_steps, sheltered,
+      oldest_camp_years, village_count, oldest_village_years, site_lines,
+      to_json, from_json
     constantes : CAMP_STORE, CACHE_ROT, CAMP_ROT, KEEP_WEEKS, CAMP_FORGOTTEN,
       CAMP_SPACING, FOREIGN_SPACING, FIND_CHANCE, AT
 
   influence.py
     Zone d'influence : la ou chaque peuple vit, chasse et se souvient.
-    fonctions : note_presence, projection, radius_of, update, overlaps,
-      dominant, in_zone, in_core, is_home, foreign_zone, zone_size,
+    fonctions : note_presence, projection, radius_of, update, update_steps,
+      overlaps, dominant, in_zone, in_core, is_home, foreign_zone, zone_size,
       zone_lines, projection_word
     constantes : DIAGONAL, ZONE_MIN, CORE_MIN, MONTH_DECAY, GAIN, MAX_WEIGHT,
-      CAMP_GAIN, VILLAGE_GAIN, VILLAGE_RADIUS, PROJECTION, FORGET
+      CAMP_GAIN, VILLAGE_GAIN, VILLAGE_RADIUS, PROJECTION, FORGET,
+      CELLS_PER_PIECE
 
   production.py
     Le SAVOIR-FAIRE des villages : l'efficacite de la production.
     fonctions : efficiency, of, craft_kind, craft_mult, adjust, demand,
-      food_pressure, craft_pressure, glutted, active_kinds, monthly, lines,
-      tribe_glut
+      food_pressure, craft_pressure, glutted, active_kinds, monthly,
+      monthly_steps, lines, tribe_glut
     constantes : KINDS, KIND_NAMES, EFF_MAX, EFF_STEP, FOOD_STEP,
       FOOD_TIGHT_WEEKS, EFF_MIN, GLUT_FULL, GLUT_RATIO, GLUT_EFF, GLUT_RISK,
       GLUT_CRISIS
@@ -369,14 +382,15 @@ ETAGE 5  LES SYSTEMES
     Diplomatie : contacts, relations, pactes, propositions, diffusion.
     classes : frozen_relations, Verdict
     fonctions : pair, of, copy_diplo, in_contact, contacts_of, contact_count,
-      friend_count, ally_count, make_contact, update_contacts, add_mod,
-      pacts_between, has_pact, allied, peace_pact, base_relation, reasons,
-      relation, level_of, level, status_line, on_fight, betray,
-      hostile_intent, alliance_bound, alliance_left, add_pact, drop_for_war,
-      break_pact, monthly, teachers, diffusion_bonus, power, gap, pop_of,
-      evaluate, peace_partner, gift_carrier, gift_sizes, present_sizes,
-      present_value, gift_value, perform, invitable, invite_chance, invite,
-      on_cooldown, absorb, forget, ai_monthly, to_json, from_json
+      friend_count, ally_count, make_contact, update_contacts,
+      update_contacts_steps, add_mod, pacts_between, has_pact, allied,
+      peace_pact, base_relation, reasons, relation, level_of, level,
+      status_line, on_fight, betray, hostile_intent, alliance_bound,
+      alliance_left, add_pact, drop_for_war, break_pact, monthly,
+      monthly_steps, teachers, diffusion_bonus, power, gap, pop_of, evaluate,
+      peace_partner, gift_carrier, gift_sizes, present_sizes, present_value,
+      gift_value, perform, invitable, invite_chance, invite, on_cooldown,
+      absorb, forget, ai_monthly, ai_monthly_steps, to_json, from_json
     constantes : CONTACT_RANGE, NEIGHBOR_RANGE, TRUCE_WEEKS, TRIBUTE_WEEKS,
       TRIBUTE_EVERY, GIFT_RANGE, GIFT_SIZES, PRESENT_SIZES, PRESENT_NO_MONEY,
       AI_PRESENT, INVITE_COST, BETRAYAL_PRESTIGE, DIFFUSE_NEIGHBOR,
@@ -414,8 +428,8 @@ ETAGE 5  LES SYSTEMES
       trade_distance, trade_ends, route_line, trade_range, trade_load,
       trading_places, convoys, convoys_used, open_block, open_route,
       level_block, set_level, close_route, route_price, preview, monthly,
-      history, last_month, summary, route_text, ai_crafts, ai_routes, lines,
-      tech_lines
+      monthly_steps, history, last_month, summary, route_text, ai_crafts,
+      ai_routes, lines, tech_lines
     constantes : TEAM, TEAM_POP, MAX_TEAMS, OUTPUT, WORKSHOP, NEED, CAP,
       RESERVE_WEEKS, BUY_UP_TO, TRADE_RANGE, LOAD, MAX_LEVEL, CONVOYS_BASE,
       CONVOYS_ROUTES, PRICE_HIGH, PRICE_LOW, PRICE_NONE, IDLE_CLOSE, HISTORY,
@@ -430,8 +444,8 @@ ETAGE 5  LES SYSTEMES
       soldiers, specialists, tax_income, tax_at, solde_cost, gage_cost,
       don_cost, chantiers, chantier_cost, stability_parts, wage_mult,
       craft_output, solde_morale, flee_mult, build_speed, book, earn,
-      pays_in_money, pay_route, toll_owner, collect_tolls, monthly, reserve,
-      last_month
+      pays_in_money, pay_route, toll_owner, collect_tolls, monthly,
+      monthly_steps, reserve, last_month
     constantes : VPS, TAX_MAX, TAX_STAB, OLD_TAX, SILVER_TAX, PAY_MAX,
       PAY_STEP, CHANTIER, CHANTIER_SPEED, SOLDE, GAGE, TOLL, TOLL_FLAT,
       SILVER_OUT, VASSAL_SHARE, DON_SHARE, DON_MIN, DON_FAVOUR, DON_STABILITY,
@@ -441,7 +455,8 @@ ETAGE 5  LES SYSTEMES
   approach.py
     L'APPROCHE d'un dirigeant : comment le chef d'un peuple de l'IA voit ses
     voisins, selon SA PERSONNALITE (ses traits) et la SITUATION de son pays.
-    fonctions : of, factor, accept, name, scores, choose, reasons, monthly
+    fonctions : of, factor, accept, name, scores, choose, reasons, monthly,
+      monthly_steps
     constantes : APPROACHES, ORDER, BEHAVIOR, FREE, PEACE, PROFILES, ACCEPT,
       TRAIT_WEIGHTS, NEIGHBOR_GAP, STRONG_NEIGHBOR, WEAK_NEIGHBOR,
       HUNGRY_WEEKS, HYSTERESIS, MIN_WEEKS, RETIF_UNREST, TELL_GAP
@@ -469,7 +484,8 @@ ETAGE 5  LES SYSTEMES
       stability_parts, army_morale, overlord_of, top_lord, lords_of,
       descendants, followers, country, sight_partners, vassals_of, vassal_cap,
       protect_ratio, feasted, make_vassal, village_taken, ai_choice, conquer,
-      protection_power, unrest, monthly, overthrow, village_secedes, lines
+      protection_power, unrest, monthly, monthly_steps, overthrow,
+      village_secedes, lines
     constantes : RATES, DEFAULT_RATE, RATE_STABILITY, GRANARY_ROT,
       FEAST_WEEKS, FEAST_STABILITY, FEAST_TERM, FEAST_PRESTIGE, RELIEF_WEEKS,
       RELIEF_GIVE, VASSAL_SHARE, REVOLT_UNREST, TRAITS, CHARGES, CHARGE_TRAIT,
@@ -499,8 +515,9 @@ ETAGE 5  LES SYSTEMES
   turning.py
     LES GRANDS TOURNANTS (a la maniere des institutions d'Europa Universalis V).
     fonctions : presence, births, born, birthplace, own_conditions, sources,
-      monthly_gain, monthly, cradle_text, on_adopted, effect_ids,
-      effect_specs, born_text, adopted_by, lines, migrate
+      monthly_gain, monthly, monthly_steps, cradle_text, on_adopted,
+      effect_ids, effect_specs, born_text, adopted_by, adopted_text, lines,
+      migrate
     constantes : BIRTH, SPREAD_CONTACT, SPREAD_NEIGHBOR, SPREAD_TRADE,
       SPREAD_ALLY, SPREAD_COUNTRY, SPREAD_KIN, ADOPTED, SPREAD_CAP,
       BIRTH_PRESTIGE, CRADLE, VISIT_RANGE, EVENT_EFFECTS, EVENT_TEXTS
@@ -516,9 +533,9 @@ ETAGE 5  LES SYSTEMES
       stability, stability_word, stability_growth, fertility, land_profile,
       choose_fields, hands_mult, field_hands_mult, expected_harvest, sow,
       harvest, found_block, propose_name, found, seat_chiefs, ai_oath,
-      found_preview, leave_block, leave, turn_seasons, update, eat_seed,
-      pillaged, lost, field_site, soil_avg, next_step, lines, occupations,
-      free_for_craft, occupation_lines
+      found_preview, leave_block, leave, turn_seasons, turn_seasons_steps,
+      update, update_steps, eat_seed, pillaged, lost, field_site, soil_avg,
+      next_step, lines, occupations, free_for_craft, occupation_lines
     constantes : FIELD_WORKERS, MAX_FIELDS, FIELD_RADIUS, FIELD_FOOD, SEED,
       LATE_SOW, STORE_WEEKS, GROWTH, SOIL_LOSS, SOIL_REST, GRAIN_ROT, BURNED,
       DISEASE_POP, FLOOD_CHANCE, MIN_FOUND_POP, FIELD_HANDS, HISTORY,
@@ -564,10 +581,10 @@ ETAGE 5  LES SYSTEMES
     classes : Side, Result, Battle
     fonctions : cover_parts, start_morale, fighters_in, pursuit_rate, battles,
       battle_of, in_battle, involves_human, slow, general, fighters_now,
-      start, join, day, advance, ask_retreat, fight, place_of, headline,
-      log_suffix, to_json, from_json, band_quality, band_force, friends_of,
-      may_help, helpers_of, side_force, defense_force, prune_fight_marks,
-      add_fight_mark, resolve_raids, after_battle
+      start, join, day, day_steps, advance, advance_steps, ask_retreat, fight,
+      place_of, headline, log_suffix, to_json, from_json, band_quality,
+      band_force, friends_of, may_help, helpers_of, side_force, defense_force,
+      prune_fight_marks, add_fight_mark, resolve_raids, after_battle
     constantes : ROUNDS, KILL, ROUT, SHOCK, PRESSURE, MAX_RATIO, MORALE_BASE,
       ARMY_MORALE, KIN_MORALE, VILLAGE_MORALE, HOME_MORALE, HUNGER_MORALE,
       GUARD_MORALE, MARCH_MORALE, LEADER_MORALE, WELD_MORALE, COVER, ESCAPE,
@@ -577,7 +594,7 @@ ETAGE 5  LES SYSTEMES
       WALL_WOMEN, GENERAL_STEP, FLEE_MORALE, FLEE_RATE, AI_LOSING, AI_FAR,
       COMBAT_MARK_WEEKS, COMBAT_MARK_MAX, REINFORCE_RADIUS,
       RETREAT_ALLY_RANGE, RETREAT_SEARCH_RADIUS, RETREAT_SAFE_DIST,
-      RETREAT_MIN_SHIELD, CROSS_REACH
+      RETREAT_MIN_SHIELD, RETREAT_PER_PIECE, CROSS_REACH
 
   siege.py
     LE SIEGE : la guerre contre les villages, telle que le neolithique la
@@ -607,14 +624,14 @@ ETAGE 5  LES SYSTEMES
   grain.py
     LE GRAIN DES DISETTES : l'argent sauve des vies.
     fonctions : shortfall, in_dearth, sellers, spare, quote, buy, ai_weekly,
-      tip_lines
+      ai_weekly_steps, tip_lines
     constantes : DEARTH_WEEKS, AI_DEARTH_WEEKS, PLANNED_MARKUP, PLAN_MARGIN,
       PLAN_EVERY, GRAIN_WEEKS, KEEP_WEEKS, MARKUP, SCARCITY, WINTER,
       SELL_RELATION, GRATITUDE, MIN_BUY, REACH
 
   casus.py
     LES CAUSES DE GUERRE et les guerres de soumission.
-    fonctions : monthly, country_power
+    fonctions : monthly, monthly_steps, country_power
     constantes : CASUS_WEEKS, SUCCESSION_WEEKS, LAND_CELLS, RES_RADIUS,
       CLAIM_RES, SUCCESSION_CLAIM, WEAK_RATIO, AI_CONQUEST_GAP,
       CONQUER_CHANCE, MOTIVE_CHANCE, AI_MAX_WARS, TRIBUTE_SCORE
@@ -627,12 +644,13 @@ ETAGE 5  LES SYSTEMES
       GrandHiver, GrandPassage, Rassemblement, Rouille, MalDesBetes, Crue,
       GrandsTravaux, RouteDuSel, Chefferies, Surproduction, Effondrement,
       Revolte, RevolteTributaires
-    fonctions : in_zone, zone_bands, price_mult, route_mult, effect_ids,
-      effect_specs, active, of_tribe, find, grant_effect, join, monthly,
-      risks_of, action_block, act, ranking, months_left, effect_lines,
-      to_json, from_json, copy_all
+    fonctions : in_zone, zone_bands, price_mult, route_mult,
+      food_warning_text, effect_ids, effect_specs, active, of_tribe, find,
+      grant_effect, join, monthly, monthly_steps, weekly, risks_of,
+      action_block, act, ranking, months_left, effect_lines, to_json,
+      from_json, copy_all
     constantes : MONTH, YEAR, CRISE, CONJONCTURE, KEEP_ENDED, ALL_TERRAINS,
-      PASSAGE_MEAT, EFFONDREMENT_DEPTH, SPECS, EXTRA_EFFECTS
+      PASSAGE_MEAT, EFFONDREMENT_DEPTH, SPECS, EXTRA_EFFECTS, WEEKLY_RISKS
 
   events.py
     Evenements en chaines (voir la spec 2026-09-24, section 8).
@@ -641,17 +659,19 @@ ETAGE 5  LES SYSTEMES
       options_for, vocabulary, effect_kinds, condition_kinds, effect_text,
       effect_tone, summary_chips, summarize, details, fire, resolve, choose,
       default_index, decide_default, find, pending, text_for, hook, monthly,
-      weekly, copy_book, to_json, from_json
+      monthly_steps, weekly, copy_book, to_json, from_json
     constantes : PLAYER_GAP, AI_GAP, PULSE_CAP, MAX_PENDING, MOOD_COLORS,
-      EVENTS, RELATION_KEYS, RELATION_BOUNDS, EFFECT_TEXT, FLAG_TEXT, OFFERS
+      EVENTS, RELATION_KEYS, RELATION_BOUNDS, EFFECT_TEXT, FLAG_TEXT, OFFERS,
+      PULSES_PER_PIECE, BANDS_PER_PIECE
 
   decisions.py
     LES DECISIONS (l'onglet Decisions, a la Crusader Kings 3, Europa
     Universalis 5, Victoria 3 ; sa demande du 2026-11-10).
     classes : Decision
-    fonctions : forget, resting, rationing, seize, targets_of, pick_target,
-      needs, status, block, take, possible_count, soudure_alert, monthly,
-      ai_monthly, effect_ids, effect_specs
+    fonctions : forget, swap_memo, resting, rationing, seize, targets_of,
+      pick_target, needs, status, block, take, hunt_feeds, food_advice,
+      possible_count, soudure_alert, monthly, monthly_steps, ai_monthly,
+      ai_monthly_steps, effect_ids, effect_specs
     constantes : WEEKS_PER_YEAR, RATION, LEAN_MARGIN, RATION_GROWTH,
       RATION_STABILITY, RAID_RANGE, ROUTE_REACH, ROUTE_POST, ROUTE_SEIZE,
       ROUTE_RELATION, ROUTE_CASUS_WEEKS, HUNT_RADIUS, HUNT_MIN_MEN,
@@ -662,6 +682,13 @@ ETAGE 5  LES SYSTEMES
       MARRIAGE_EVERY, MARRIAGE_AI, FRIEND, HIGH_CHIEF_VASSALS,
       HIGH_CHIEF_PRESTIGE, HIGH_CHIEF_COST, TALES_WINTERS, FOREVER, FAMILIES,
       EFFECTS, DECISIONS, REPLACED
+
+  releve.py
+    LA RELEVE DES PEUPLES : un monde plein qui respire (2026-12-02).
+    fonctions : chance, monthly, vassal_years, candidates, fuse, join_kin
+    constantes : SMALL_POP, SMALL_YEARS, VASSAL_YEARS, VASSAL_SHARE,
+      VASSAL_MAX_POP, HOST_RATIO, HOST_RANGE, CHANCE, PRESSURE_PER_CLAN,
+      PRESSURE_MAX, WAIT_JOIN_YEARS, KIN_RANGE
 
   events_data.py
     Les evenements de l'age tribal (donnees). Moteur : events.py.
@@ -696,17 +723,17 @@ ETAGE 7  l'IA
   ai.py
     L'IA DES PEUPLES : ce que chaque bande, village et troupe d'un peuple
     de l'IA decide (decide_ai, appele a la fin de chaque semaine par sim).
-    fonctions : find_new_land, good_land, settle_spacing, head_for_new_land,
-      decide_ai
+    fonctions : find_new_land, find_new_land_steps, good_land, settle_spacing,
+      head_for_new_land, head_for_new_land_steps, decide_ai, decide_ai_steps
     constantes : AI_SPLIT_POP, AI_REFINE, AI_SPLIT_AWAY, AI_RAID_WHIM,
-      AI_CONTENT, AI_ARMY_WHIM, AI_ARMY_POP, AI_THREAT, AI_THREAT_RANGE,
-      AI_ARMY_REACH, AI_WAR_REACH, AI_WAR_RAID_WEEKS, AI_BUILD_RESERVE,
-      AI_HOUSE_RESERVE, AI_FOOD_MARGIN, AI_SETTLE_POP, VILLAGE_SPACING,
-      FOREIGN_VILLAGE_ROOM, NEW_LAND_RADIUS, NEW_LAND_FAR, COLONY_RADIUS,
-      CROWDED_SPACING, SETTLE_PATIENCE_YEARS, FOUND_GOOD, FOUND_GOOD_HEXES,
-      AI_SIEGE_REACH, AI_SIEGE_FOOD_WEEKS, AI_SIEGE_EDGE, AI_RAVAGE_EDGE,
-      AI_RAVAGE_REACH, AI_RAVAGE_HOLD, AI_SORTIE_EDGE, AI_RAVAGE_WATCH,
-      AI_CACHE_SEEK
+      AI_CONTENT, PICK_PER_PIECE, REFINE_PER_PIECE, AI_ARMY_WHIM, AI_ARMY_POP,
+      AI_THREAT, AI_THREAT_RANGE, AI_ARMY_REACH, AI_WAR_REACH,
+      AI_WAR_RAID_WEEKS, AI_BUILD_RESERVE, AI_HOUSE_RESERVE, AI_FOOD_MARGIN,
+      AI_SETTLE_POP, VILLAGE_SPACING, FOREIGN_VILLAGE_ROOM, NEW_LAND_RADIUS,
+      NEW_LAND_FAR, COLONY_RADIUS, CROWDED_SPACING, SETTLE_PATIENCE_YEARS,
+      FOUND_GOOD, FOUND_GOOD_HEXES, LAND_PER_PIECE, AI_SIEGE_REACH,
+      AI_SIEGE_FOOD_WEEKS, AI_SIEGE_EDGE, AI_RAVAGE_EDGE, AI_RAVAGE_REACH,
+      AI_RAVAGE_HOLD, AI_SORTIE_EDGE, AI_RAVAGE_WATCH, AI_CACHE_SEEK
 
 
 ETAGE 8  la semaine du monde
@@ -715,16 +742,21 @@ ETAGE 8  la semaine du monde
     LA SEMAINE DU MONDE : une partie neuve (new_game), un pas (tick), la
     semaine (_week), et ce que le joueur lit d'une case ou d'une bande.
     classes : TickRunner
-    fonctions : hex_inspect, hunger_text, band_hunger, band_summary,
-      band_lines, band_warn_from, walk_line, river_line, inspect_lines,
-      famine_loss, collect_food, update_exhaustion, remove_dead_bands,
-      resolve_joins, apply_movement, update_population, update_influence,
+    fonctions : hex_inspect, hunger_text, hunger_line, famine_recent,
+      band_hunger, band_summary, band_lines, band_warn_from, walk_line,
+      river_line, inspect_lines, famine_loss, collect_food,
+      collect_food_steps, famine_place, update_exhaustion,
+      update_exhaustion_steps, remove_dead_bands, resolve_joins,
+      apply_movement, apply_movement_steps, update_population,
+      update_population_steps, update_influence, update_influence_steps,
       player_home_hex, fight_at, fight_lines, fight_out, update_prestige,
-      snapshot, new_game, add_minor_peoples, apply_season_spread, tick,
-      tick_steps, consume_ticks
+      snapshot, snapshot_steps, new_game, add_minor_peoples,
+      apply_season_spread, tick, tick_steps, consume_ticks
     constantes : RIVER_NAME_FR, FAMINE_RATE, WINTER_TAIL_WEEK, GROWTH_RATE,
-      HUNGER_STOCK_WEEKS, HUNGER_TEXT, RUNNER_MAX_DUE, RUNNER_BUDGET,
-      RUNNER_BUDGET_LATE
+      HUNGER_STOCK_WEEKS, HUNGER_TEXT, FAMINE_RECENT_WEEKS, HEXES_PER_PIECE,
+      COPIES_PER_PIECE, RUNNER_MAX_DUE, RUNNER_BUDGET, RUNNER_BUDGET_FLOOR,
+      RUNNER_FRAME_TARGET, RUNNER_BUDGET_MIN, RUNNER_BUDGET_MAX, RUNNER_SHARE,
+      RUNNER_SHARE_MAX, PHASE_MEMOS
 
 
 ETAGE 9  les ordres des joueurs
@@ -739,13 +771,16 @@ ETAGE 10  la sauvegarde, le reseau, les essais
 
   persist.py
     LA SAUVEGARDE : une partie en JSON, et le dossier des sauvegardes.
+    classes : SaveWriter
     fonctions : default_save_path, error_path, write_error, multi_save_path,
       prefs_path, load_prefs, save_prefs, saves_dir, new_save_path,
       list_saves, latest_save, trash_save, set_aside_save, save_game,
-      dumps_game, loads_game, game_to_json, load_game, map_id, game_from_json,
+      write_save_text, save_text_steps, save_text, dumps_game, loads_game,
+      game_to_json, game_to_json_steps, load_game, map_id, game_from_json,
       peek_save
     constantes : SAVE_VERSION, KEEP_ASIDE, NOT_SAVES, CORBEILLE,
-      CORBEILLE_KEEP, LEVELS_VERSION
+      CORBEILLE_KEEP, DUMP_MIN_ITEMS, DUMP_CHARS, ROWS_PER_PIECE,
+      CELLS_PER_PIECE, LEVELS_VERSION
 
   session.py
     Une partie a plusieurs (lockstep).
@@ -768,6 +803,11 @@ ETAGE -  l'interface (pygame)
     multijoueur, puis la partie a l'ecran (la classe Play).
     fonctions : run, title_screen, play
 
+  cadence.py
+    LA CADENCE (2026-12-03) : 60 images par seconde, pour de vrai.
+    classes : Cadence
+    constantes : FPS
+
   glisse.py
     LE GLISSEMENT (le monde sans grille, 0.27.0 ; sa demande du 2026-11-09 :
     "le mouvement glisserait au lieu d'aller de case en case", et "pas forcement
@@ -784,19 +824,30 @@ ETAGE -  l'interface (pygame)
       point_to_globe_screen, hex_corner_xyz, hit_globe, warp,
       lonlat_to_colrow, pixel_to_hex_globe, look_at_offset, look_at_hex,
       look_center, visible_hex_radius, globe_uses_texture, clamp_pitch,
-      orbit_sensitivity
+      zoom_from_dist, zoom_step, limb_radius, ray_point, lonlat_under,
+      camera_holding, ground_scale
     constantes : HEX_SIZE, PITCH_LIMIT, NEAR_DIST, FOCUS_ZOOM, HEX_ROW_SHIFT,
-      HEX_ROW_SQUASH, WARP_SCALES, WARP_WAVES, WARP_MAX
+      HEX_ROW_SQUASH, WARP_SCALES, WARP_WAVES, WARP_MAX, DIST_NEAR, DIST_FAR,
+      ZOOM_NOTCH
 
   globe_draw.py
     Dessin de la planete avec numpy.
     classes : Planet
-    fonctions : hex_screen_px
+    fonctions : hex_screen_px, finish, band_order, reproject_plan
     constantes : FOG_UNEXPLORED, TERRAINS, TERRAIN_CODE, SEASONS, SHAPE_SIGMA,
       SHAPE_CHUNK, TILE_SUB, TILE_GRAINS, TILE_PX, TILE_PX_FAST, TILE_CACHE,
-      SHAPE_MIN_PX, BEACH_WATER, BEACH_COAST, RIVER_LINE_PX, FAST_SAMPLES,
-      FIELD_COLOR, FIELD_ALPHA, OVERLAY_SAMPLES, OVERLAY_SAMPLES_FAST,
-      FINE_SAMPLES, RIVER_COLOR, RIVER_TINT
+      TILE_SLICE, QUICK_BAKE, PREFETCH_MARGIN, PREFETCH_GRID, SHAPE_MIN_PX,
+      BEACH_WATER, BEACH_COAST, RIVER_LINE_PX, QUICK_SAMPLES, QUICK_ZONE_TOL,
+      FIELD_COLOR, FIELD_ALPHA, OVERLAY_SAMPLES, FINE_SAMPLES, RIVER_COLOR,
+      RIVER_TINT, REPRO_STEP, REPRO_BLOCKS, REPRO_EDGE, REPRO_SCALE,
+      REPRO_LIGHT, REPRO_SMOOTH, REPRO_BLOCK_EDGE, REPRO_HOLE_CUTS
+
+  globe_gpu.py
+    LA PLANETE PAR LA CARTE GRAPHIQUE (2026-12-03).
+    classes : GpuGlobe
+    fonctions : shared
+    constantes : SS_BUDGET, EDGE_SLOPE, LONE_PX, STENCIL_JUMP, FIELD_EDGE,
+      SPACE, OCEAN_RING, REASON
 
   layout.py
     LES MISES EN PAGE de l'interface : ou est chaque chose a l'ecran.
@@ -806,21 +857,23 @@ ETAGE -  l'interface (pygame)
       fight_panel_layout, fight_panel_hit, band_card_layout, map_mode_layout,
       map_mode_hit, toast_box, toast_hit, band_card_hit, set_tree_hidden,
       tech_world, tree_zoom_min, clamp_cam, cam_on, zoom_at, pan, to_screen,
-      tech_panel_layout, side_tabs, side_layout, side_hit, col_pixel_width,
-      row_pixel_height, world_pixel_size, min_zoom_for, zoom_scale,
-      max_zoom_for, focus_zoom_for, terrain_draw_mode, wrap_camera,
-      offset_to_pixel, hex_to_pixel, band_radius, band_screen_positions,
+      backdrop_rect, tech_panel_frame, tech_panel_layout, side_tabs,
+      side_layout, side_hit, col_pixel_width, row_pixel_height,
+      world_pixel_size, min_zoom_for, zoom_scale, max_zoom_for,
+      focus_zoom_for, terrain_draw_mode, wrap_camera, offset_to_pixel,
+      hex_to_pixel, band_radius, band_screen_positions, spread_tokens,
       band_heading, fight_mark_screen_pos, hex_screen_positions, pixel_to_hex
     constantes : PEOPLE_FILTERS, PEOPLE_ROW, TAB_W, TAB_H, HEX_SIZE, MIN_ZOOM,
       MAX_ZOOM, OVERVIEW_HEX_PX, HUD_HEIGHT, LABEL_DIST, JOURNAL_COLS,
-      MENU_ITEMS, BAND_CARD_W, BAND_BUTTONS, BAND_ROW, BAND_HINT, MAP_MODES,
-      MAP_BUTTON_W, MAP_BUTTON_H, MAP_ITEM_H, MAP_LEGEND_W, TOAST_W,
-      FILTER_CHIPS, SORT_CHIPS, FILTER_BY_HIT, TECH_HEADER_H, TECH_DETAIL_H,
-      TREE_PAD, TREE_GUTTER, TREE_COL, TREE_ROW, TREE_NODE_W, TREE_NODE_H,
-      TREE_COLHEAD, TREE_BAND, TREE_TURN_ROW, TREE_TURN_H, TREE_ZOOM_MAX,
-      TREE_ZOOM_STEP, TECH_ROW_H, TECH_GUTTER, SIDE_TABS, COMMERCE_TAB,
-      TREASURY_TAB, COUNTRY_TAB, WARS_TAB, DECISIONS_TAB, SWORD_LIFT,
-      STACK_SHIFT, HEADING_LOOKAHEAD
+      MENU_ITEMS, BAND_CARD_W, BAND_BUTTONS, BAND_ROW, BAND_COLUMNS,
+      BAND_HINT, MAP_MODES, MAP_BUTTON_W, MAP_BUTTON_H, MAP_ITEM_H,
+      MAP_LEGEND_W, TOAST_W, FILTER_CHIPS, SORT_CHIPS, FILTER_BY_HIT,
+      TECH_HEADER_H, TECH_DETAIL_H, TREE_PAD, TREE_GUTTER, TREE_COL, TREE_ROW,
+      TREE_NODE_W, TREE_NODE_H, TREE_COLHEAD, TREE_BAND, TREE_TURN_ROW,
+      TREE_TURN_H, TREE_ZOOM_MAX, TREE_ZOOM_STEP, TECH_ROW_H, TECH_GUTTER,
+      SIDE_TABS, COMMERCE_TAB, TREASURY_TAB, COUNTRY_TAB, WARS_TAB,
+      DECISIONS_TAB, SWORD_LIFT, STACK_SHIFT, TOKEN_LABEL_W, TOKEN_LABEL_H,
+      HEADING_LOOKAHEAD
 
   look.py
     LES COULEURS DE LA CARTE (presentation, sans pygame) : un sol selon sa
@@ -840,7 +893,7 @@ ETAGE -  l'interface (pygame)
   objectifs.py
     CE QUI ATTEND LE JOUEUR (2026-11-19, la critique des interfaces : "le
     debut ne dit pas quoi faire", "l'essentiel se noie").
-    fonctions : chemin, treasury_alert, wars_alert, alertes
+    fonctions : chemin, treasury_alert, wars_alert, alertes, food_state
     constantes : CAMP_TECH, VILLAGE_TECH, MAX_ALERTS, GRAVITY, WAR_NEWS
 
   partie.py
@@ -848,16 +901,18 @@ ETAGE -  l'interface (pygame)
     plusieurs) et la fenetre des reglages.
     classes : Settings, Play
     fonctions : view_dict, fresh_ui
-    constantes : TOAST_LIFE, MAX_TOASTS, AUTOSAVE_SECONDS
+    constantes : TOAST_LIFE, MAX_TOASTS, AUTOSAVE_SECONDS, GC_SETTLE_SECONDS
 
   partie_carte.py
     LA PARTIE A L'ECRAN, COTE CARTE : la souris sur la planete, le clavier,
     les ordres aux bandes (MapInput, une des bases de partie.Play).
     classes : MapInput
-    fonctions : look_hex, band_at_pixel, seen_village_at_pixel,
+    fonctions : look_hex, look_band, band_at_pixel, seen_village_at_pixel,
       fight_at_pixel, player_band_ids, first_player_band, refresh_selection,
       next_player_band, nearest_band_of, in_rect
-    constantes : CONFIRM_SECONDS, PANEL_KEYS, ACTION_KEYS
+    constantes : CONFIRM_SECONDS, PANEL_KEYS, ACTION_KEYS, CLICK_SLOP,
+      DRAG_SWING, ZOOM_EASE, LOOK_EASE, SPIN_EASE, SPIN_WINDOW, SPIN_MAX,
+      SPIN_MIN, KEY_SPEED, LAND_SAMPLES, PAN_KEYS, ZOOM_KEYS
 
   partie_ecrans.py
     LA PARTIE A L'ECRAN, COTE ECRANS : les grands ecrans, les fenetres et
@@ -872,8 +927,10 @@ ETAGE -  l'interface (pygame)
     fonctions : band_gauges, learnable_now, hud_accounts, draw_age_tip,
       draw_journal
     constantes : TAB_ICONS, SEASON_ICONS, KIND_ICONS, BAND_ICONS,
-      MAP_MODE_ICONS, SEASON_FR, INSPECT_MAX_W, GAUGE_H, GAUGE_FOOD_WEEKS,
-      HUD_TREND_WEEKS
+      MAP_MODE_ICONS, SEASON_FR, INSPECT_MAX_W, REFINE_BUDGET, REFINE_SHARE,
+      REFINE_CHUNK, REF_BUDGET, REF_CHUNK, REF_SLOW, QUICK_HOLE_DENSITY,
+      HOLE_BUDGET, FADE_FRAMES, PREFETCH_BUDGET, PREFETCH_SLOW, HOVER_REST,
+      QUICK_HOLE_MIN, GAUGE_H, GAUGE_FOOD_WEEKS, HUD_TREND_WEEKS
 
   render_batiments.py
     LA PAGE "LES BATIMENTS" de la fenetre du village (2026-10-18 : la
@@ -913,12 +970,14 @@ ETAGE -  l'interface (pygame)
         route, un peuple : les fleches pour changer), CE QUE CA COUTE, CE QUE CA
         FAIT, le bouton Decider.
     La mise en page est faite au dessin (r.decisions_hits) ; decisions_hit la
-    lit. Le contenu est calcule une fois par semaine de jeu (et quand la cible
-    change), pas a chaque image. Tout changement passe par commands.py
-    ("decide").
-    fonctions : decisions_hit, target_of, cycle_target, decisions_ready,
-      decisions_alert, possible_count, draw_decisions
-    constantes : LIST_W, FILTERS, COLORS
+    lit. Le contenu (_rows) se garde sur la partie et se refait chaque semaine
+    de jeu, quelques decisions par image (ROWS_BUDGET : 20 ms d'un bloc a l'an
+    48, a chaque semaine, a la vitesse 5, 2026-12-02) ; tout de suite quand la
+    cible change ou qu'un ordre s'applique (Play.issue l'oublie : forget_rows).
+    Tout changement passe par commands.py ("decide").
+    fonctions : decisions_hit, target_of, cycle_target, forget_rows,
+      decisions_ready, decisions_alert, possible_count, draw_decisions
+    constantes : LIST_W, FILTERS, COLORS, ROWS_BUDGET
 
   render_menu.py
     Les ecrans d'avant la partie (dans le style des autres fenetres : cadre
@@ -934,13 +993,14 @@ ETAGE -  l'interface (pygame)
         joueurs et la discussion (draw_mp_overlay).
     Les *_layout et *_hit sont purs (tests) ; draw_* dessinent.
     classes : TitleScene
-    fonctions : title_layout, title_hit, draw_title_backdrop, draw_title,
-      settings_layout, settings_hit, settings_value, draw_settings,
-      saved_when, load_layout, load_hit, draw_load, setup_layout, setup_hit,
-      draw_setup, planet_lines, random_name, tuto_setup, new_setup,
-      planet_choices, setup_click, setup_key, setup_missing, setup_for_game,
-      setup_ready, title_planet, mp_menu_layout, mp_menu_hit, draw_mp_menu,
-      lobby_layout, lobby_hit, draw_lobby, draw_mp_overlay
+    fonctions : title_layout, title_hit, cover_title, draw_title_backdrop,
+      draw_title, settings_layout, settings_hit, settings_value,
+      draw_settings, saved_when, load_layout, load_hit, draw_load,
+      setup_layout, setup_hit, draw_setup, planet_lines, random_name,
+      tuto_setup, new_setup, planet_choices, setup_click, setup_key,
+      setup_missing, setup_for_game, setup_ready, title_planet,
+      mp_menu_layout, mp_menu_hit, draw_mp_menu, lobby_layout, lobby_hit,
+      draw_lobby, draw_mp_overlay
     constantes : PALETTE, NAME_MAX, TITLE_ZOOM, TITLE_SHIFT, BONUS_ICONS,
       TITLE_ITEMS, VOLUME_STEP, LOAD_ROW, LOAD_W, START_LABEL, TUTO_PLANET,
       TUTO_SEED, ADDRESS_MAX, MP_ITEMS, MP_HELP, CHAT_SHOWN
@@ -952,14 +1012,15 @@ ETAGE -  l'interface (pygame)
 
   render_objectifs.py
     LA COLONNE DE GAUCHE : ce qui attend le joueur (2026-11-19).
-    fonctions : column_top, draw_alerts, draw_goal, alert_hit, goal_hit
+    fonctions : column_top, draw_alerts, draw_alert_tip, draw_goal, alert_hit,
+      goal_hit
     constantes : COL_X, COL_W, ALERT_H, TONE_COLOR
 
   render_panels.py
     Panneaux Tribu (chef, clans, attachement) et Peuples (diplomatie),
     cartes d'evenements.
     fonctions : event_icon, tribe_alert, has_nomads, tribe_tab_label,
-      start_bonus_text, draw_tribe, draw_villages, draw_event_cards,
+      start_bonus_text, prepare, draw_tribe, draw_villages, draw_event_cards,
       deadline_text, event_modal_layout, draw_event_modal, commerce_ready,
       commerce_alert, wars_ready, army_ready
     constantes : EVENT_WORDS, MOOD_ICONS, MOOD_STATE, BG, EDGE, TEXT, SOFT,
@@ -980,10 +1041,11 @@ ETAGE -  l'interface (pygame)
 
   render_tech.py
     Ecran des savoirs, dans l'esprit de Victoria 3.
-    fonctions : SMALL_FONTS, medallion, focus_cam, draw, missing_first
+    fonctions : SMALL_FONTS, medallion, prepare, focus_cam, framed, draw,
+      missing_first
     constantes : GOLD, GOLD_DIM, GOLD_DEEP, INK, SOFT, NOTE, GOOD, BAD, STYLE,
       STATE_LABEL, VOIE_COLORS, ERA_STYLE, BRANCH_ICONS, MEDAL_STATE,
-      TURN_GOLD, ROMAN
+      TURN_GOLD, ROMAN, FRAME_ZOOMS
 
   render_trade.py
     L'ecran Commerce (dans le style de l'ecran du village) :
@@ -1070,13 +1132,15 @@ ETAGE -  l'interface (pygame)
 
   theme.py
     La charte graphique « Feu et ocre » (docs/charte-graphique.txt), en code.
-    classes : C
-    fonctions : data_dir, font_file, font, reset, icon, medallion, grain,
-      chamfer, panel_surface, panel, glow, pulse, dotted, stroke, fit, wrap,
-      text, title, button, icon_button, bar, chip, section, tone_of,
-      effect_chip, effect_row, gauge, tooltip, veil
-    constantes : FONT_FILES, ROLES, ICON_FILES, PANEL_CACHE, PANEL_STYLE,
-      TONES
+    classes : C, Police
+    fonctions : changed_texts, data_dir, font_file, font, reset, icon,
+      medallion, vgradient, grain, chamfer, panel_surface, panel, glow, pulse,
+      dotted, stroke, fit, glue, wrap, text, title, button, icon_button, bar,
+      chip, section, tone_of, effect_chip, effect_row, gauge, tooltip,
+      backdrop, flat_veil, veil, prepare_step
+    constantes : FONT_FILES, ROLES, TEXT_PIXELS, TEXT_CHECK, ICON_FILES,
+      PANEL_CACHE, PANEL_STYLE, STROKE_CACHE, GLUE_BEFORE, UNITS,
+      BUTTON_PIXELS, TONES, PREPARE_FONTS, LETTERS, PREPARERS
 
   tree_graph.py
     LE PLACEMENT DE L'ARBRE DES SAVOIRS, comme un graphe (a la Victoria 3).
@@ -1087,9 +1151,9 @@ ETAGE -  l'interface (pygame)
   tutoriel.py
     LE TUTORIEL : les premieres minutes guidees, une fiche a la fois.
     classes : Step
-    fonctions : mark, is_open, current, guide_open, guide_close, guide_toggle,
-      go, guide_update, doing
-    constantes : DONE_PAUSE, STEPS, BY_KEY
+    fonctions : mark, moved_pixels, zoom_ratio, is_open, current, guide_open,
+      guide_close, guide_toggle, go, guide_update, doing
+    constantes : DONE_PAUSE, TURN_PIXELS, ZOOM_RATIO, STEPS, BY_KEY
 <<< fin auto >>>
 
 
@@ -1119,6 +1183,8 @@ ETAGE -  l'interface (pygame)
                                       sim.resolve_joins ; les chefs y reagissent
                                       par systems.BAND_SPLIT / BAND_MERGE
   Chefs, attachement, emancipation    chiefs.py (AUTONOMY_*, emancipate)
+  Le monde plein : les clans qui     chiefs.waiting_clans, chiefs.has_room ;
+  attendent, la releve des peuples   releve.py (releve.monthly, releve.join_kin)
   Plafond de bandes d'une culture     bands.civ_band_cap, bands.max_bands_of
   Peuples, cultures, petits peuples   peoples.CULTURES, peoples.MAX_LIVING_TRIBES
   Zone d'influence                    influence.projection, influence.PROJECTION
@@ -1203,6 +1269,9 @@ ETAGE -  l'interface (pygame)
   Un ordre nouveau du joueur          commands.py (KINDS), puis Play.issue
   Une touche, un clic sur la carte    Play._on_key, Play._on_click
                                       (partie_carte.py)
+  La camera (glisser, molette,        partie_carte.MapInput (start_drag,
+  fleches, aller a un lieu)           wheel_zoom, camera_step, look_at) ;
+                                      globe.camera_holding, globe.zoom_step
   Un clic dans un panneau, un ecran   Play.side_click, Play.village_click...
                                       (partie_ecrans.py)
   La boucle, les ordres, le temps     partie.py (Play.run, Play._frame,
@@ -1212,6 +1281,11 @@ ETAGE -  l'interface (pygame)
   Un onglet, un panneau               layout.py (mise en page pure) +
                                       Renderer.draw_side / render_panels.py
   Un mode de carte                    layout.MAP_MODES, Renderer.draw_map_modes
+  Le dessin de la planete             globe_gpu.py (la carte graphique : son
+                                      programme, ses textures) ; en secours
+                                      globe_draw.Planet + render.Renderer
+                                      ._draw_sphere ; la mesurer :
+                                      tools/essai_joueur.py (vraie fenetre)
   Une couleur, une police, un bouton  theme.py (docs/charte-graphique.txt)
   Une maquette d'ecran (avant de      docs/maquettes/<sujet>/ (images, sur sa
   coder)                              partie) ; docs/maquettes/source_ecrans
@@ -1221,7 +1295,10 @@ ETAGE -  l'interface (pygame)
   La fiche d'une case                 sim.hex_inspect, sim.inspect_lines,
                                       Renderer.draw_inspect
   Le journal, les nouvelles           gamestate.note, log.py, Renderer.draw_toasts ;
-                                      les lignes repetees : log.group_repeats
+                                      les lignes repetees : log.group_repeats ;
+                                      le panneau : render.draw_journal (il lit
+                                      ui["log_scroll"], que la molette change :
+                                      partie_ecrans.ScreenClicks.wheel_ui)
   Le menu, la creation du peuple,     render_menu.py ; app.title_screen ;
   le salon                            session.py
   Le multijoueur                      session.py, net.py ; verifier :
@@ -1285,6 +1362,8 @@ ETAGE -  l'interface (pygame)
     Empreinte exacte d'une partie : prouve qu'un refactoring ne change pas le jeu.
   tools/essai_graines.py
     Une partie avancee se calcule-t-elle pareil sur deux machines ?
+  tools/essai_joueur.py
+    L'ESSAI DU JOUEUR : jouer sa partie comme lui AVANT de livrer (2026-12-02).
   tools/essai_reseau.py
     Essai du multijoueur en vrai : deux processus (comme deux PC : graines de
     hachage Python differentes), la vraie carte, un robot par joueur qui ne
@@ -1297,6 +1376,8 @@ ETAGE -  l'interface (pygame)
     LES NOTES DU DEPOT : ce que les IA lisent avant de travailler. Elles
     doivent rester VRAIES : leurs dates, la version, les fichiers et les
     fonctions qu'elles citent, et leurs parties tirees du code.
+  tools/partie_pilotee.py
+    LA PARTIE PILOTEE : un testeur joue a Kora, ordre par ordre, et VOIT l'ecran (2026-12-02).
   tools/planche_charte.py
     La planche de la charte graphique, dessinee par le jeu (src/kora/theme.py) :
         .venv/Scripts/python.exe tools/planche_charte.py [sortie.png]
@@ -1345,6 +1426,8 @@ ETAGE -  l'interface (pygame)
                               (peche, population, semaines sur
   test_camps_caches.py        Campements leves au depart, caches prises par
                               l'IA, onglet Armee, monde
+  test_carte_graphique.py     LA PLANETE PAR LA CARTE GRAPHIQUE (2026-12-03 ;
+                              sa demande : « tu comprends
   test_chiefs.py              Chefs, clans, emprise : un clan loin du chef se
                               detache, puis part.
   test_clock.py               L'horloge (clock.py) : les saisons, le passage
@@ -1353,6 +1436,10 @@ ETAGE -  l'interface (pygame)
                               d'ordre fait ce que
   test_confed.py              La confederation (confed.py) : deux peuples, un
                               seul pays au dehors.
+  test_controles.py           Les controles de la carte (2026-12-02 ; sa
+                              demande : "rendre les controles
+  test_corrections_bugs.py    Les bugs trouves en passant par le brainstorming
+                              du 2026-11-29 (corriges le
   test_corrections_contenu.py Les corrections du debut et du contenu (revue du
                               2026-11-27,
   test_corrections_faim.py    Les corrections de la faim et de l'economie
@@ -1365,6 +1452,8 @@ ETAGE -  l'interface (pygame)
                               du 2026-11-27) : l'ordre
   test_corrections_moteur.py  Les corrections du moteur (0.25.2) : le memo de
                               la semaine partage entre
+  test_corrections_testeur.py Les defauts trouves par le testeur qui ne
+                              connait pas le code (2026-12-02),
   test_decisions.py           Les decisions (decisions.py, l'onglet Decisions)
                               : la soudure (rationner,
   test_diplo.py               Diplomatie : relations lisibles, pactes,
@@ -1389,6 +1478,8 @@ ETAGE -  l'interface (pygame)
                               retour offset / axial,
   test_hud.py                 La barre du haut et les panneaux (layout.py) :
                               vitesses, onglets, l'arbre en
+  test_image_du_geste.py      L'IMAGE QUI SUIT LA MAIN (2026-12-02 ; sa
+                              demande : « l'image qui bouge est
   test_influence.py           Zone d'influence : ou l'on vit, pas ce que l'on
                               possede.
   test_inshore.py             Les eaux du rivage : seules les cases d'eau qui
@@ -1451,6 +1542,8 @@ ETAGE -  l'interface (pygame)
                               (turning.py, a la maniere des
   test_resources.py           Ressources du pays : plusieurs par case, cuites
                               avec la carte.
+  test_retour_et_chargement.pyCe que le joueur voit tout de suite, et ce qui
+                              ne fige plus l'ecran
   test_retreat.py             Le repli du vaincu : il perd des vivres et
                               rentre A PIED vers son groupe ou
   test_revolte.py             Se liberer d'un suzerain n'est plus un simple
@@ -1485,6 +1578,8 @@ ETAGE -  l'interface (pygame)
                               les semaines de steppe, la
   test_tutoriel.py            Le tutoriel (tutoriel.py, render_tutoriel.py) :
                               des etapes bien formees ;
+  test_tutoriel_gestes.py     Le tutoriel passe par LE GESTE QU'IL DEMANDE
+                              (2026-12-02, le testeur :
   test_ui_hover.py            La souris partout : chaque ecran se dessine sans
                               erreur quel que soit ce
   test_ui_pure.py             Dessiner ne change pas la partie. En
@@ -1497,6 +1592,10 @@ ETAGE -  l'interface (pygame)
                               sur plusieurs cases.
   test_vision.py              Le brouillard (vision.py) : une bande ennemie
                               hors de vue ne se voit pas.
+  test_vitesse_dessin.py      LE GALOP DE LA CARTE (2026-12-02) : la carte ne
+                              se repeint que pour ce
+  test_vitesse_interface.py   L'INTERFACE AUTOUR DE LA CARTE, VITE ET PAREILLE
+                              (2026-12-02).
   test_voies.py               L'age du bronze et les VOIES (2026-10-23) : un
                               troisieme age dans l'arbre,
   test_war.py                 La guerre declaree (diplo.py) : entre peuples
@@ -1745,6 +1844,12 @@ ETAGE -  l'interface (pygame)
   specs/2026-11-29-brainstorm-fonctionnalites.txt
     Brainstorming : ajouter ou ameliorer des fonctionnalites (0.33.0)
     Statut : PROPOSE (rien de code ; en attente de son
+  specs/2026-12-02-controles-fluides-et-bugs.txt
+    Des controles fluides, les bugs du brainstorming, le dessin plus
+    Statut : FAIT (0.34.0).
+  specs/2026-12-03-fluide-et-net.txt
+    Un jeu fluide et net : 60 images par seconde regulieres, la planete
+    Statut : FAIT pour le dessin et la cadence (mesure dans
   plans/2026-08-14-proto-tribal-kora.txt
     PROTO TRIBAL KORA — PLAN D'IMPLEMENTATION
   plans/2026-08-15-cabotage.txt
@@ -1758,6 +1863,21 @@ ETAGE -  l'interface (pygame)
 
 12. PIEGES CONNUS
 -----------------
+  - La carte graphique dessine la planete dans un contexte OpenGL a part
+    (globe_gpu.shared) ; les tests tournent sans elle (conftest :
+    KORA_GPU=0), sauf tests/test_carte_graphique.py. Une carte nouvelle
+    de la partie qui ne change pas son numero (fog_gen, zone_gen...) n'est
+    jamais renvoyee : l'ecran garde l'ancienne.
+  - world._hex_season : une rangee se REMPLACE (une liste neuve), elle ne
+    se modifie jamais sur place (la carte graphique ne renvoie que les
+    rangees dont la liste a change).
+  - La camera garde le nord en haut, son inclinaison s'arrete a 72 degres
+    (globe.PITCH_LIMIT) : en zoomant vers une region plus pres d'un pole
+    que cela, le point vise ne peut pas rester sous la souris
+    (partie_carte.MapInput._camera_step abandonne et zoome vers le centre ;
+    le garder "au plus pres" fait basculer la vue par-dessus le pole).
+    Mesure le 2026-12-03 : jusqu'a 1000 pixels d'ecart. Le corriger demande
+    une camera qui peut regarder les poles.
   - Un import de pygame "pour deboguer" dans la simulation casse les tests
     sans fenetre (test_architecture).
   - L'IA n'a pas de brouillard, le joueur si : dessiner une bande etrangere

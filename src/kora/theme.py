@@ -4,7 +4,15 @@ Tous les ecrans dessinent avec ces outils : couleurs (C), polices
 embarquees (font), icones teintees (icon, medallion), fenetres en pierre
 taillee (panel), boutons a trois rangs (button), barres (bar), pointilles
 (dotted), titres soulignes au charbon (title), infobulles (tooltip).
-Les surfaces sont gardees en cache (le jeu redessine 60 fois par seconde).
+Les surfaces sont gardees en cache (le jeu redessine 60 fois par seconde) :
+les textes rendus (Police, _TEXTS : une surface PARTAGEE, a poser, jamais a
+changer), les fonds des boutons et les lueurs (_BUTTONS), les panneaux et
+cartes (_PANELS, _CACHE), les icones (_ICONS) ; toutes bornees. Ce qui coute
+a la premiere fois (grains, lettres des polices, grandes surfaces des
+ecrans : PREPARERS) se fait d'avance, par morceaux, pendant l'ecran titre
+(prepare_step, appele par render_menu) (2026-12-02 : une image au repos
+coutait 9 ms d'interface, 2,7 apres ; la premiere ouverture des Savoirs
+100 ms).
 """
 
 from __future__ import annotations
@@ -12,6 +20,7 @@ from __future__ import annotations
 import math
 import random
 import sys
+import time
 from pathlib import Path
 
 import pygame
@@ -89,15 +98,101 @@ ROLES = {
 }
 _FONTS: dict = {}
 
+# LA MEMOIRE DES TEXTES (2026-12-02 : 66 textes, toujours les memes, etaient
+# recomposes lettre par lettre a chaque image, 4,4 ms sur 12). Une police du
+# jeu (Police) garde ce qu'elle a deja ecrit : (police, texte, lissage,
+# couleur, fond, largeur de coupe) -> la surface. Bornee par sa TAILLE (les
+# pixels gardes) : au-dela, les plus anciennes s'en vont.
+# UNE SURFACE DE TEXTE EST PARTAGEE : on la pose (blit), on ne la change
+# jamais (ni set_alpha, ni fill, ni blit dessus, ni convert). Qui veut la
+# changer en fait une copie (.copy()). tests/test_vitesse_interface.py le
+# verifie sur tous les ecrans (TEXT_CHECK : l'empreinte de chaque surface).
+_TEXTS: dict = {}
+TEXT_PIXELS = 6_000_000
+_text_area = [0]
+TEXT_CHECK = False
+_TEXT_SUMS: dict = {}
+_font_tokens = [0]
+
+
+def _surface_sum(surf) -> tuple:
+    """L'empreinte d'une surface : ses pixels, sa transparence, sa cle."""
+    return (hash(pygame.image.tobytes(surf, "RGBA")), surf.get_alpha(), surf.get_colorkey(), surf.get_size())
+
+
+def _color_key(color):
+    return color if type(color) is tuple or color is None or isinstance(color, str) else tuple(color)
+
+
+class Police(pygame.font.Font):
+    """Une police du jeu : la meme que pygame, qui garde ses textes rendus
+    (render) et leurs mesures (size). Rend la MEME surface pour le meme
+    texte : la poser, jamais la changer (voir _TEXTS)."""
+
+    def __init__(self, *args) -> None:
+        super().__init__(*args)
+        _font_tokens[0] += 1
+        self.token = _font_tokens[0]
+        self.sizes: dict = {}
+
+    def render(self, text, antialias, color, bgcolor=None, wraplength=0):
+        key = (self.token, text, antialias, _color_key(color), _color_key(bgcolor), wraplength)
+        hit = _TEXTS.get(key)
+        if hit is not None:
+            return hit
+        surf = super().render(text, antialias, color, bgcolor, wraplength)
+        w, h = surf.get_size()
+        _text_area[0] += w * h
+        if _text_area[0] > TEXT_PIXELS:
+            _forget_texts()
+        _TEXTS[key] = surf
+        if TEXT_CHECK:
+            _TEXT_SUMS[key] = _surface_sum(surf)
+        return surf
+
+    def size(self, text):
+        hit = self.sizes.get(text)
+        if hit is None:
+            hit = super().size(text)
+            if len(self.sizes) > 4000:
+                self.sizes.clear()
+            self.sizes[text] = hit
+        return hit
+
+
+def _forget_texts() -> None:
+    """Les plus anciens textes s'en vont, jusqu'aux deux tiers de la borne."""
+    for key in list(_TEXTS):
+        if _text_area[0] <= TEXT_PIXELS * 2 // 3:
+            break
+        w, h = _TEXTS.pop(key).get_size()
+        _TEXT_SUMS.pop(key, None)
+        _text_area[0] -= w * h
+
+
+def changed_texts() -> list:
+    """Les textes gardes qu'un appelant a changes depuis leur rendu (TEXT_CHECK)."""
+    return [key for key, surf in _TEXTS.items() if key in _TEXT_SUMS and _surface_sum(surf) != _TEXT_SUMS[key]]
+
+
+_DATA_DIR: list = []
+
 
 def data_dir() -> Path:
-    """data/ a cote du code, ou dans l'exe (PyInstaller)."""
+    """data/ a cote du code, ou dans l'exe (PyInstaller). Cherche une fois
+    (2026-12-02 : chaque police ou icone neuve refaisait le chemin, 0,4 ms)."""
+    if _DATA_DIR:
+        return _DATA_DIR[0]
     if getattr(sys, "frozen", False):
         base = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
         if (base / "data").exists():
-            return base / "data"
-        return Path(sys.executable).resolve().parent / "_internal" / "data"
-    return Path(__file__).resolve().parents[2] / "data"
+            found = base / "data"
+        else:
+            found = Path(sys.executable).resolve().parent / "_internal" / "data"
+    else:
+        found = Path(__file__).resolve().parents[2] / "data"
+    _DATA_DIR.append(found)
+    return found
 
 
 def font_file(name: str, size: int):
@@ -107,7 +202,7 @@ def font_file(name: str, size: int):
         return hit
     path = data_dir() / "fonts" / FONT_FILES.get(name, "AlegreyaSans-Regular.ttf")
     try:
-        f = pygame.font.Font(str(path), size)
+        f = Police(str(path), size)
     except (OSError, FileNotFoundError, pygame.error):
         f = pygame.font.SysFont("georgia", size, bold="bold" in name or "black" in name, italic="italic" in name)
     _FONTS[key] = f
@@ -126,6 +221,14 @@ def reset() -> None:
     _PANELS.clear()
     _GRAIN.clear()
     _FIT.clear()
+    _TEXTS.clear()
+    _TEXT_SUMS.clear()
+    _text_area[0] = 0
+    _BUTTONS.clear()
+    _STROKES.clear()
+    _CACHE.clear()
+    _PREP.clear()
+    _WARM.clear()
 
 
 # --- les icones -----------------------------------------------------------------------
@@ -302,6 +405,16 @@ def _mix(a, b, t: float):
     return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
 
 
+def vgradient(w: int, h: int, top, bot):
+    """Un degrade vertical opaque w x h, de top (en haut) a bot : une colonne
+    d'un pixel, etiree (2026-12-02 : les memes pixels que h traits de
+    pygame.draw.line, cinq a dix fois plus vite pour un grand panneau)."""
+    col = pygame.Surface((1, h), pygame.SRCALPHA)
+    for yy in range(h):
+        col.set_at((0, yy), _mix(top, bot, yy / max(1, h - 1)))
+    return pygame.transform.scale(col, (w, h))
+
+
 def grain(strength: int = 18, size: int = 192):
     """Un carreau de grain (peau, pierre) : points clairs et sombres."""
     key = (strength, size)
@@ -359,14 +472,11 @@ def panel_surface(w: int, h: int, kind: str = "peau"):
     body = (pad, pad, w, h)
     poly = chamfer(body, cut)
     if shadow:
-        sh = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
-        pygame.draw.polygon(sh, (0, 0, 0, 90), [(px, py + 4) for px, py in chamfer((pad - 2, pad, w + 4, h + 2), cut + 2)])
-        surf.blit(sh, (0, 0))
+        # L'ombre, tracee droit sur la surface encore vide (la poser par une
+        # surface a part donnait les memes pixels, en deux fois plus de temps).
+        pygame.draw.polygon(surf, (0, 0, 0, 90), [(px, py + 4) for px, py in chamfer((pad - 2, pad, w + 4, h + 2), cut + 2)])
     # Le fond : un degrade vertical, puis le grain, decoupes au contour.
-    fill = pygame.Surface((w, h), pygame.SRCALPHA)
-    for yy in range(h):
-        t = yy / max(1, h - 1)
-        pygame.draw.line(fill, _mix(top, bot, t), (0, yy), (w, yy))
+    fill = vgradient(w, h, top, bot)
     g = grain(gstrength)
     gw, gh = g.get_size()
     for gx in range(0, w, gw):
@@ -405,13 +515,18 @@ def panel(surf, rect, kind: str = "peau") -> None:
 
 
 def glow(surf, rect, color=None, strength: float = 1.0) -> None:
-    """La lueur du feu autour d'un rectangle (ce qui est actif, urgent)."""
+    """La lueur du feu autour d'un rectangle (ce qui est actif, urgent).
+    Gardee par taille, couleur et force (_BUTTONS)."""
     color = color or C.braise
     x, y, w, h = (int(v) for v in rect)
-    g = pygame.Surface((w + 24, h + 24), pygame.SRCALPHA)
-    for i in range(6, 0, -1):
-        a = int(18 * strength * (7 - i) / 6)
-        pygame.draw.rect(g, (*color, a), (12 - i * 2, 12 - i * 2, w + i * 4, h + i * 4), border_radius=6 + i)
+    alphas = tuple(int(18 * strength * (7 - i) / 6) for i in range(6, 0, -1))
+    key = ("lueur", w, h, tuple(color), alphas)
+    g = _BUTTONS.get(key)
+    if g is None:
+        g = pygame.Surface((w + 24, h + 24), pygame.SRCALPHA)
+        for i, a in zip(range(6, 0, -1), alphas):
+            pygame.draw.rect(g, (*color, a), (12 - i * 2, 12 - i * 2, w + i * 4, h + i * 4), border_radius=6 + i)
+        _keep_button(key, g)
     surf.blit(g, (x - 12, y - 12))
 
 
@@ -433,17 +548,48 @@ def dotted(surf, a, b, color=None, gap: int = 6, r: int = 1) -> None:
         pygame.draw.circle(surf, color, (int(x0 + (x1 - x0) * t), int(y0 + (y1 - y0) * t)), r)
 
 
-def stroke(surf, x: int, y: int, w: int, color=None, thick: int = 3) -> None:
-    """Un trait de charbon (ou d'ocre) qui s'effile aux deux bouts."""
-    color = color or C.ocre
+_STROKES: dict = {}
+STROKE_CACHE = 200
+
+
+def _stroke_columns(w: int, thick: int):
+    """Les colonnes du trait : (x, decalage du haut, hauteur, opacite)."""
     for i in range(w):
         t = i / max(1, w - 1)
         k = math.sin(math.pi * t) ** 0.6
         hh = max(1, int(thick * k + 0.3))
-        a = int(80 + 175 * k)
-        s = pygame.Surface((1, hh), pygame.SRCALPHA)
-        s.fill((*color, a))
-        surf.blit(s, (x + i, y - hh // 2 + int(math.sin(i * 0.07) * 0.8)))
+        yield i, -(hh // 2) + int(math.sin(i * 0.07) * 0.8), hh, int(80 + 175 * k)
+
+
+def stroke(surf, x: int, y: int, w: int, color=None, thick: int = 3) -> None:
+    """Un trait de charbon (ou d'ocre) qui s'effile aux deux bouts.
+
+    Sur un fond opaque (l'ecran), le trait est fait une fois et garde
+    (2026-12-02 : 340 petites surfaces par titre, 3 ms ; le titre de la
+    creation du peuple en payait deux a chaque image) : les memes pixels,
+    colonne par colonne. Sur une surface transparente, pose colonne par
+    colonne comme avant (un pixel transparent du trait garde y changerait
+    la couleur d'un pixel transparent du fond)."""
+    color = tuple(color or C.ocre)
+    if w <= 0:
+        return
+    if surf.get_flags() & pygame.SRCALPHA:
+        for i, dy, hh, a in _stroke_columns(w, thick):
+            s = pygame.Surface((1, hh), pygame.SRCALPHA)
+            s.fill((*color, a))
+            surf.blit(s, (x + i, y + dy))
+        return
+    key = (w, color, thick)
+    img = _STROKES.get(key)
+    if img is None:
+        img = pygame.Surface((w, thick + 2), pygame.SRCALPHA)
+        img.fill((0, 0, 0, 0))
+        for i, dy, hh, a in _stroke_columns(w, thick):
+            img.fill((*color, a), (i, thick // 2 + 1 + dy, 1, hh))
+        if len(_STROKES) >= STROKE_CACHE:
+            _STROKES.clear()
+        _STROKES[key] = img
+    surf.blit(img, (x, y - thick // 2 - 1))
 
 
 # --- les textes -------------------------------------------------------------------------------
@@ -456,8 +602,10 @@ def fit(f, text: str, width: int) -> str:
     """Le texte coupe pour tenir dans width (avec "…"). Par moitie, et garde
     (2026-11-27 : l'arbre des savoirs tournait a 8 images/s, une ligne de 188
     lettres mesuree lettre par lettre a chaque image). Meme resultat
-    qu'avant : la plus longue tete qui tient."""
-    key = (id(f), text, width)
+    qu'avant : la plus longue tete qui tient. Gardee par police (son numero,
+    Police.token ; la police elle-meme sinon), jamais par id() : un id se
+    reutilise apres la mort de l'objet (ajouter-un-systeme, section 4)."""
+    key = (getattr(f, "token", None) or f, text, width)
     hit = _FIT.get(key)
     if hit is not None:
         return hit
@@ -479,11 +627,37 @@ def fit(f, text: str, width: int) -> str:
     return out
 
 
+# Les espaces qu'on ne coupe pas (la typographie francaise : l'espace insecable) :
+# avant % : ; ! ? » et une parenthese fermante, apres « ; entre un nombre et son unite.
+# Sans elles, « +10 % » finissait avec son % seul sur la ligne suivante.
+GLUE_BEFORE = ("%", "‰", ":", ";", "!", "?", "»", ")")
+UNITS = frozenset((
+    "an", "ans", "mois", "jour", "jours", "semaine", "semaines", "sem.", "lieue", "lieues",
+    "sicle", "sicles", "pt", "pts", "km", "%)", "%,", "%.",
+))
+
+
+def glue(words: list[str]) -> list[str]:
+    """Les mots a couper, les espaces insecables recollees : « +10 », « % »
+    donnent « +10 % » (une seule piece, jamais coupee). Le texte ne change pas,
+    seuls les endroits ou l'on peut couper."""
+    out: list[str] = []
+    for word in words:
+        if out and word and (word.startswith(GLUE_BEFORE) or out[-1].endswith("«")
+                             or (word in UNITS and out[-1][-1:].isdigit())):
+            out[-1] += " " + word
+        else:
+            out.append(word)
+    return out
+
+
 def wrap(f, text: str, width: int) -> list[str]:
+    """Coupe un texte en lignes de `width` pixels au plus (aux espaces, jamais
+    a une espace insecable : voir glue)."""
     out: list[str] = []
     for para in str(text).split("\n"):
         line = ""
-        for word in para.split(" "):
+        for word in glue(para.split(" ")):
             test = (line + " " + word).strip()
             if f.size(test)[0] <= width or not line:
                 line = test
@@ -534,45 +708,65 @@ def button(surf, rect, label: str, rank: str = "second", on: bool = True, hover:
             pygame.draw.line(surf, C.braise, (x + (w - tw) // 2, y + h - 3), (x + (w + tw) // 2, y + h - 3))
         return
     cut = 5 if h >= 26 else 4
-    poly = chamfer((x, y, w, h), cut)
+    # Le fond se garde (_button_back) : degrade, bord et reflet tout faits.
     if not on:
         # Eteint (2026-11-19) : un creux sans relief, l'ecriture sombre ; on ne
-        # le confond plus avec un ordre possible.
+        # le confond plus avec un ordre possible. Deux polygones, traces
+        # droit (poses par une surface, les pixels transparents du dessous
+        # changeraient de couleur).
+        poly = chamfer((x, y, w, h), cut)
         pygame.draw.polygon(surf, (19, 15, 12), poly)
         pygame.draw.polygon(surf, (44, 36, 29), poly, 1)
         fg = C.eteint
-    elif rank == "principal":
-        if hover:
-            glow(surf, rect, C.braise, 0.9)
-        top, bot = (_mix(C.ocre, C.braise, 0.55), C.ocre) if hover else (_mix(C.ocre, C.braise, 0.2), C.ocre_sombre)
-        _vgrad_poly(surf, (x, y, w, h), poly, top, bot)
-        pygame.draw.polygon(surf, C.braise if hover else _mix(C.ocre, C.os, 0.25), poly, 1)
-        pygame.draw.line(surf, (*_mix(C.braise, C.os, 0.4),), (x + cut + 1, y + 1), (x + w - cut - 2, y + 1))
-        fg = C.nuit
     else:
-        top, bot = ((C.cuir_clair, C.cuir) if hover or active else ((44, 34, 26), (30, 23, 18)))
-        if active:
-            top, bot = (78, 52, 30), (52, 35, 21)
-        _vgrad_poly(surf, (x, y, w, h), poly, top, bot)
-        pygame.draw.polygon(surf, C.braise if hover else (C.ocre if active else C.bois), poly, 1)
-        pygame.draw.line(surf, _mix(top, C.os, 0.12), (x + cut + 1, y + 1), (x + w - cut - 2, y + 1))
-        fg = C.os
+        if rank == "principal":
+            if hover:
+                glow(surf, rect, C.braise, 0.9)
+            kind, fg = "principal", C.nuit
+        else:
+            kind, fg = "second", C.os
+        if w > 0 and h > 0:
+            surf.blit(_button_back(w, h, cut, kind, hover, active), (x, y))
     cx = x + w // 2
     content = f.size(label)[0]
     isz = max(12, h - 10)
-    if icon_key:
-        content += isz + (6 if label else 0)
     hint_w = 0
     if key_hint:
         hf = font("mini")
         hint_w = hf.size(key_hint)[0] + 8
+    # Ce qui ne tient pas dans le bouton (« Lever le camp », 2026-12-02 : l'icone
+    # sortait du cadre) : le texte se resserre d'abord (15 % au plus) et
+    # l'icone garde sa place (une rangee de boutons garde une meme allure) ;
+    # sinon l'icone s'efface ; sinon le texte se coupe. La touche reste
+    # toujours dedans. Un texte coupe se lit entier au survol (cut_tip).
+    room = w - 2
+    squeeze = 0
+    if icon_key and label and content + isz + 6 + hint_w > room:
+        with_icon = room - isz - 6 - hint_w
+        if content * 0.85 <= with_icon:
+            squeeze = content = with_icon
+        else:
+            icon_key = None
+    if not squeeze and content + hint_w > room and label:
+        avail = room - 6 - hint_w
+        if content * 0.85 <= avail:
+            # Un peu trop long : le texte se resserre (15 % au plus).
+            squeeze = content = avail
+        else:
+            label = fit(f, label, max(0, avail))
+            content = f.size(label)[0]
+    if icon_key:
+        content += isz + (6 if label else 0)
     left = cx - (content + hint_w) // 2
     if icon_key:
         surf.blit(icon(icon_key, isz, fg), (left, y + (h - isz) // 2))
         left += isz + (6 if label else 0)
     if label:
-        surf.blit(f.render(label, True, fg), (left, y + (h - f.get_height()) // 2 - 1))
-        left += f.size(label)[0]
+        img = f.render(label, True, fg)
+        if squeeze:
+            img = pygame.transform.smoothscale(img, (squeeze, img.get_height()))
+        surf.blit(img, (left, y + (h - f.get_height()) // 2 - 1))
+        left += squeeze or f.size(label)[0]
     if key_hint:
         hf = font("mini")
         surf.blit(hf.render(key_hint, True, C.nuit if rank == "principal" and on else (C.cendre if on else C.eteint)), (left + 6, y + (h - hf.get_height()) // 2))
@@ -580,13 +774,66 @@ def button(surf, rect, label: str, rank: str = "second", on: bool = True, hover:
 
 def _vgrad_poly(surf, rect, poly, top, bot) -> None:
     x, y, w, h = rect
-    tmp = pygame.Surface((w, h), pygame.SRCALPHA)
-    for yy in range(h):
-        pygame.draw.line(tmp, _mix(top, bot, yy / max(1, h - 1)), (0, yy), (w, yy))
+    surf.blit(_vgrad_surface(w, h, [(px - x, py - y) for px, py in poly], top, bot), (x, y))
+
+
+def _vgrad_surface(w: int, h: int, poly, top, bot):
+    """Le degrade vertical decoupe au contour poly (en coordonnees de la
+    surface) : opaque dedans, transparent dehors."""
+    tmp = vgradient(w, h, top, bot)
     mask = pygame.Surface((w, h), pygame.SRCALPHA)
-    pygame.draw.polygon(mask, (255, 255, 255, 255), [(px - x, py - y) for px, py in poly])
+    pygame.draw.polygon(mask, (255, 255, 255, 255), poly)
     tmp.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
-    surf.blit(tmp, (x, y))
+    return tmp
+
+
+# LA MEMOIRE DES BOUTONS (2026-12-02 : 18 boutons, 3 ms par image, leurs
+# degrades traces ligne par ligne a chaque image). Le fond d'un bouton
+# (degrade, bord, reflet) et les lueurs se gardent, a cle de tout ce qui
+# change leur aspect (taille, rang, survol, choisi). Le fond n'a que des
+# pixels opaques (pose tel quel) ou transparents (rien) : l'image est la
+# meme au pixel pres qu'en dessinant chaque fois (la surface du dessous
+# recoit deja un degrade pose ainsi). Le bouton eteint, lui, se trace
+# toujours (ses deux polygones : poses par une surface, les pixels
+# transparents du dessous changeraient de couleur). L'icone et le texte se
+# posent par-dessus, comme avant. Bornee par sa taille (les pixels gardes).
+_BUTTONS: dict = {}
+BUTTON_PIXELS = 3_000_000
+_button_area = [0]
+
+
+def _keep_button(key, surf) -> None:
+    w, h = surf.get_size()
+    _button_area[0] += w * h
+    if _button_area[0] > BUTTON_PIXELS:
+        _BUTTONS.clear()
+        _button_area[0] = w * h
+    _BUTTONS[key] = surf
+
+
+def _button_back(w: int, h: int, cut: int, kind: str, hover: bool, active: bool):
+    """Le fond d'un bouton de theme.button (sans icone ni texte), garde."""
+    if kind == "principal":
+        active = False
+    key = (w, h, cut, kind, hover, active)
+    hit = _BUTTONS.get(key)
+    if hit is not None:
+        return hit
+    poly = chamfer((0, 0, w, h), cut)
+    if kind == "principal":
+        top, bot = (_mix(C.ocre, C.braise, 0.55), C.ocre) if hover else (_mix(C.ocre, C.braise, 0.2), C.ocre_sombre)
+        back = _vgrad_surface(w, h, poly, top, bot)
+        pygame.draw.polygon(back, C.braise if hover else _mix(C.ocre, C.os, 0.25), poly, 1)
+        pygame.draw.line(back, (*_mix(C.braise, C.os, 0.4),), (cut + 1, 1), (w - cut - 2, 1))
+    else:
+        top, bot = ((C.cuir_clair, C.cuir) if hover or active else ((44, 34, 26), (30, 23, 18)))
+        if active:
+            top, bot = (78, 52, 30), (52, 35, 21)
+        back = _vgrad_surface(w, h, poly, top, bot)
+        pygame.draw.polygon(back, C.braise if hover else (C.ocre if active else C.bois), poly, 1)
+        pygame.draw.line(back, _mix(top, C.os, 0.12), (cut + 1, 1), (w - cut - 2, 1))
+    _keep_button(key, back)
+    return back
 
 
 def icon_button(surf, rect, icon_key: str, on: bool = True, hover: bool = False, active: bool = False) -> None:
@@ -784,6 +1031,27 @@ def _beside(rect, w: int, h: int, sw: int, sh: int, x: int, y: int) -> tuple[int
     return x, y
 
 
+def backdrop(surf, rect) -> None:
+    """Le fond de nuit sous un grand ecran (layout.backdrop_rect ; 2026-12-02,
+    un testeur : une bande de carte restait visible entre la barre du haut et
+    la fenetre des savoirs, et dans ses marges)."""
+    surf.fill(C.nuit, rect)
+
+
+def flat_veil(surf, rgba: tuple) -> None:
+    """Un voile uni sur tout l'ecran (la fenetre de creation du peuple, le
+    salon) : fait une fois par taille d'ecran, pas a chaque image (1536 x 864
+    pixels a allouer et remplir coutaient chaque fois)."""
+    w, h = surf.get_size()
+    key = ("voile uni", w, h, tuple(rgba))
+    v = _PANELS.get(key)
+    if v is None:
+        v = pygame.Surface((w, h), pygame.SRCALPHA)
+        v.fill(rgba)
+        _PANELS[key] = v
+    surf.blit(v, (0, 0))
+
+
 def veil(surf, alpha: int = 150) -> None:
     """La penombre derriere une fenetre solennelle : un voile uni, plus
     sombre vers les bords (vignettage doux, sans cadre visible)."""
@@ -815,9 +1083,7 @@ def _gradient_card(w: int, h: int, top, bot, radius: int) -> pygame.Surface:
     hit = _CACHE.get(key)
     if hit is not None:
         return hit
-    surf = pygame.Surface((w, h), pygame.SRCALPHA)
-    for y in range(h):
-        pygame.draw.line(surf, _lerp(top, bot, y / max(1, h - 1)) + (255,), (0, y), (w, y))
+    surf = vgradient(w, h, top, bot)
     g = theme.grain(12)
     for gx in range(0, w, g.get_width()):
         for gy in range(0, h, g.get_height()):
@@ -829,3 +1095,71 @@ def _gradient_card(w: int, h: int, top, bot, radius: int) -> pygame.Surface:
         _CACHE.clear()
     _CACHE[key] = surf
     return surf
+
+
+# --- la preparation (2026-12-02) -------------------------------------------------------------
+# La premiere ouverture d'un ecran payait tout ce qui se fait une fois : les
+# grains (5 ms chacun), les lettres d'une police neuve (une police froide met
+# 1,5 ms a ecrire un nom, une police chaude 0,3), les grandes surfaces (le
+# fond des Savoirs, 8 ms). Pendant l'ecran titre, qui attend le joueur,
+# prepare_step en fait un peu a chaque image (3 ms au plus) ; ce qui n'est
+# pas pret a temps se fait comme avant, a la premiere fois.
+
+# Les polices des ecrans en plus des roles (render_tech, render, render_menu).
+PREPARE_FONTS = (
+    ("sans", 13), ("sans", 12), ("sans", 11), ("sans", 10), ("sans", 9),
+    ("sc-bold", 22), ("sc-bold", 19), ("sc-bold", 18), ("sc-bold", 17), ("sc-bold", 15), ("sc-bold", 13),
+    ("sans-bold", 15), ("sans-italic", 17),
+)
+# Les lettres du jeu (le francais accentue, les chiffres, la ponctuation).
+LETTERS = (
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    " .,;:!?'’\"«»()[]/+-–—−·…%×÷=<>~&*#½→‹›"
+    "àâäçèéêëîïôöùûüÿœæÀÂÄÇÈÉÊËÎÏÔÖÙÛÜŒÆ"
+)
+# Les grandes surfaces des ecrans : des fonctions (largeur, hauteur) -> un
+# generateur (un `yield` entre deux surfaces), inscrites par leur module
+# (render_tech.prepare, render_panels.prepare).
+PREPARERS: list = []
+_PREP: dict = {}
+_WARM: set = set()
+
+
+def _prepare_tasks(size):
+    # Les grains des panneaux, et celui des cartes (_gradient_card).
+    for strength in sorted({style[5] for style in PANEL_STYLE.values()} | {12}):
+        grain(strength)
+        yield
+    fonts = sorted({ROLES[role] for role in ROLES if role != "logo"} | set(PREPARE_FONTS))
+    for name, pt in fonts:
+        if (name, pt) in _WARM:
+            continue
+        f = font_file(name, pt)
+        yield
+        for i in range(0, len(LETTERS), 24):
+            # Hors de la memoire des textes : on ne garde que les lettres.
+            pygame.font.Font.render(f, LETTERS[i:i + 24], True, C.os)
+            yield
+        _WARM.add((name, pt))
+    for prepare in PREPARERS:
+        yield from prepare(*size)
+
+
+def prepare_step(size, budget: float = 0.003) -> bool:
+    """Un peu de la preparation (budget secondes au plus) pour un ecran de
+    taille size ; True quand tout est pret."""
+    size = tuple(size)
+    if _PREP.get("done") == size:
+        return True
+    if _PREP.get("size") != size:
+        _PREP.update(size=size, steps=_prepare_tasks(size), done=None)
+    steps = _PREP["steps"]
+    end = time.perf_counter() + budget
+    while True:
+        try:
+            next(steps)
+        except StopIteration:
+            _PREP.update(done=size, steps=None)
+            return True
+        if time.perf_counter() >= end:
+            return False

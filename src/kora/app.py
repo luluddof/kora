@@ -13,13 +13,20 @@ Sauvegarde automatique toutes les 8 semaines (Play.save_path : la partie a
 SA sauvegarde ; en reseau, l'hote seul). En reseau : mp.pump (le temps de
 l'hote), les ordres, la partie recopiee si elle s'ecarte. gc.freeze apres
 chargement (_settle_memory) : plus de saccade du ramasse-miettes.
+Le chargement se montre AVANT le calcul, etape par etape, avec une barre
+(_loading ; 2026-12-02 : des ecrans figes de 1 a 4 s sans rien a l'ecran) ;
+les planetes de l'ecran de creation se lisent dans un fil a part
+(_Worlds.warm : changer de planete ne fige plus l'ecran).
 """
 
 from __future__ import annotations
 
 import random
+import threading
 
 import pygame
+
+from src.kora.cadence import Cadence
 
 from src.kora import music, net, partie, partie_carte, planets, render_menu, session, tech
 from src.kora.globe import look_at_hex
@@ -37,11 +44,14 @@ from src.kora.persist import (
 )
 from src.kora.render import Renderer
 from src.kora.sim import _default_world, new_game, player_home_hex
+from src.kora.world import local_winter_weeks, offset_to_axial
 
 
 def _look_band(state, selected):
+    """La camera de depart : sur le jeton de la bande choisie (son point,
+    pas le centre de son lieu), sinon sur le foyer du peuple."""
     if selected is not None and selected in state.bands:
-        return partie_carte.look_hex(state, state.bands[selected].position)
+        return partie_carte.look_band(state, state.bands[selected])
     home = player_home_hex(state)
     if home is None:
         return 0.0, 0.0
@@ -62,6 +72,7 @@ class _Worlds:
         self.shown = _default_world()
         self._fresh = self.shown
         self._previews: dict = {}
+        self._warming = None
 
     def fresh(self, pid: str | None = None):
         if pid is None or pid == getattr(self._fresh, "planet", None):
@@ -70,14 +81,34 @@ class _Worlds:
             return world
         return _default_world(pid)
 
+    def warm(self) -> None:
+        """Lit les planetes de l'ecran de creation dans un fil a part (une
+        lecture : 0,2 s ; l'ecran continue de tourner pendant ce temps) ;
+        preview les rend quand elles sont pretes."""
+        if self._warming is not None:
+            return
+
+        def work() -> None:
+            for pid in planets.ids():
+                if pid != getattr(self.shown, "planet", None) and pid not in self._previews:
+                    self._previews[pid] = _default_world(pid)
+
+        self._warming = threading.Thread(target=work, name="kora-planetes", daemon=True)
+        self._warming.start()
+
     def preview(self, pid: str):
-        """La planete montree au menu (sans la toucher ; gardee en memoire)."""
+        """La planete montree au menu (sans la toucher ; gardee en memoire) ;
+        None tant qu'elle se lit (warm : le globe change quand elle est
+        prete, l'ecran ne se fige pas)."""
         if pid in (None, planets.RANDOM):
             return self.shown
         if pid == getattr(self.shown, "planet", None):
             return self.shown
-        if pid not in self._previews:
-            self._previews[pid] = _default_world(pid)
+        if pid in self._previews:
+            return self._previews[pid]
+        if self._warming is not None and self._warming.is_alive():
+            return None
+        self._previews[pid] = _default_world(pid)
         return self._previews[pid]
 
 
@@ -88,14 +119,19 @@ def _start_view(state, selected, sw: int, sh: int):
     return state, selected, 0.0, 0.0, zoom, yaw, pitch
 
 
-def _continue_boot(worlds, sw: int, sh: int, path=None):
+def _continue_boot(worlds, sw: int, sh: int, path=None, say=None):
     """Une partie sauvegardee (par defaut la plus recente qui se lit :
     persist.latest_save) ; None si elle ne se lit pas (elle reste ou elle
-    est : le menu Charger la montre)."""
+    est : le menu Charger la montre). say(texte, part) : ou en est le
+    chargement (_loading)."""
+    say = say or (lambda _text, _part: None)
     path = path or latest_save()
     if path is None:
         return None
-    loaded = load_game(path, worlds.fresh())
+    say("La planète se prépare...", 0.1)
+    world = worlds.fresh()
+    say("La partie se lit...", 0.45)
+    loaded = load_game(path, world)
     if loaded is None:
         return None
     state, view = loaded
@@ -108,16 +144,29 @@ def _fresh_seed() -> int:
     return random.SystemRandom().randrange(1, 2 ** 30)
 
 
-def _new_boot(worlds, setup: dict | None, sw: int, sh: int):
+def _new_boot(worlds, setup: dict | None, sw: int, sh: int, say=None):
     """Une partie neuve (menu de demarrage) : elle aura sa propre
-    sauvegarde (persist.new_save_path) ; les autres restent."""
+    sauvegarde (persist.new_save_path) ; les autres restent. say(texte,
+    part) : ou en est le chargement (_loading)."""
+    say = say or (lambda _text, _part: None)
     # Chaque partie tire son monde (les savoirs tires, draws.py).
     setup = dict(setup or {})
     setup.setdefault("seed", _fresh_seed())
     # La planete choisie au menu, ou une au hasard (planets.py).
     pid = planets.choose(setup.get("planet"), random.Random(setup["seed"]))
-    state = new_game(worlds.fresh(pid), setup=setup)
+    say("La planète se prépare...", 0.1)
+    world = worlds.fresh(pid)
+    say("Les peuples s'installent...", 0.4)
+    state = new_game(world, setup=setup)
     return _start_view(state, partie_carte.first_player_band(state), sw, sh)
+
+
+def _warm_tables(state) -> None:
+    """Les tables du monde qui se calculent une fois, au premier besoin :
+    ici, sous l'ecran de chargement, plutot qu'au milieu d'une semaine (la
+    duree de l'hiver de chaque rangee : 75 ms au premier mois de la partie,
+    2026-12-02). Elles ne dependent que de la carte : rien ne change."""
+    local_winter_weeks(state.world, offset_to_axial(0, 0))
 
 
 def _settle_memory() -> None:
@@ -131,12 +180,24 @@ def _settle_memory() -> None:
     gc.freeze()
 
 
-def _loading(renderer, text: str) -> None:
+def _loading(renderer, text: str, part: float | None = None) -> None:
+    """L'ecran de chargement, montre AVANT le calcul qui suit : le texte de
+    l'etape et, si part (0 a 1), une barre qui avance. Les evenements de la
+    fenetre sont lus (sinon Windows la dit "ne repond pas")."""
+    pygame.event.pump()
     screen = renderer.screen
     screen.fill((6, 8, 14))
     surf = renderer.font.render(text, True, (214, 180, 104))
     w, h = screen.get_size()
-    screen.blit(surf, ((w - surf.get_width()) // 2, (h - surf.get_height()) // 2))
+    y = (h - surf.get_height()) // 2
+    screen.blit(surf, ((w - surf.get_width()) // 2, y))
+    if part is not None:
+        bw, bh = min(420, w - 80), 8
+        bx, by = (w - bw) // 2, y + surf.get_height() + 18
+        pygame.draw.rect(screen, (40, 36, 30), (bx, by, bw, bh), border_radius=4)
+        fill = int(bw * max(0.0, min(1.0, part)))
+        if fill > 0:
+            pygame.draw.rect(screen, (214, 180, 104), (bx, by, fill, bh), border_radius=4)
     pygame.display.flip()
 
 
@@ -169,17 +230,24 @@ def run() -> None:
             mp, state = out[1], out[2]
             boot = _start_view(state, partie_carte.first_player_band(state), sw, sh)
         else:
-            _loading(renderer, "La partie se prépare...")
+            def say(text: str, part: float) -> None:
+                _loading(renderer, text, part)
+
+            say("La partie se prépare...", 0.0)
             if choice[0] in ("continue", "load"):
                 save_path = latest_save() if choice[0] == "continue" else choice[1]
-                boot = _continue_boot(worlds, sw, sh, save_path)
+                boot = _continue_boot(worlds, sw, sh, save_path, say)
                 if boot is None:
                     message = "Cette sauvegarde ne se lit pas (autre version du jeu ?)."
                     continue
             else:
                 save_path = new_save_path()
-                boot = _new_boot(worlds, choice[1], sw, sh)
+                boot = _new_boot(worlds, choice[1], sw, sh, say)
+        _loading(renderer, "Le monde se range...", 0.8)
+        _warm_tables(boot[0])
         _settle_memory()
+        # La premiere image de la carte se peint sous cet ecran.
+        _loading(renderer, "La carte se dessine...", 0.9)
         outcome, message = play(renderer, clock, boot, mp, save_path, director, tuto=choice[0] == "tuto")
         if outcome == "quit":
             break
@@ -219,6 +287,9 @@ def title_screen(renderer, clock, worlds, message: str = "", director=None):
     ("host", setup), ("join", setup), ("resume_mp",) ou ("quit",)."""
 
     scene = render_menu.TitleScene(worlds.shown)
+    # La planete voulue a l'ecran de creation ; le globe la montre quand elle
+    # est lue (_Worlds.warm, un fil a part).
+    wanted = None
     saves = list_saves()
     latest = next((s for s in saves if s["info"] is not None), None)
     info = latest["info"] if latest is not None else None
@@ -231,10 +302,15 @@ def title_screen(renderer, clock, worlds, message: str = "", director=None):
     t = 0.0
     director = director or music.Director(load_prefs())
     settings = partie.Settings(director)
+    cadence = Cadence()
     while True:
-        dt = clock.tick(60) / 1000.0
+        dt = cadence.tick(clock) / 1000.0
         t += dt
         director.update(None, dt)
+        if wanted is not None:
+            world = worlds.preview(wanted)
+            if world is not None:
+                scene.world, wanted = world, None
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 return ("quit",)
@@ -272,7 +348,7 @@ def title_screen(renderer, clock, worlds, message: str = "", director=None):
                         hint = render_menu.setup_click(setup, hit, rng)
                         if hit in ("planet_prev", "planet_next"):
                             # Le globe du menu montre la planete choisie.
-                            scene.world = worlds.preview(setup.get("planet"))
+                            wanted = setup.get("planet")
                 continue
             if page == "mp":
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
@@ -284,7 +360,8 @@ def title_screen(renderer, clock, worlds, message: str = "", director=None):
                         page = "title"
                     elif hit in ("heberger", "rejoindre"):
                         setup = _prefilled(render_menu.new_setup(rng))
-                        scene.world = worlds.preview(setup.get("planet"))
+                        worlds.warm()
+                        wanted = setup.get("planet")
                         setup["mode"] = "host" if hit == "heberger" else "join"
                         if setup["mode"] == "join" and not setup.get("address"):
                             setup["typing"] = "address"
@@ -340,7 +417,8 @@ def title_screen(renderer, clock, worlds, message: str = "", director=None):
                     return ("tuto", render_menu.tuto_setup(rng))
                 if hit == "nouvelle":
                     setup = _prefilled(render_menu.new_setup(rng))
-                    scene.world = worlds.preview(setup.get("planet"))
+                    worlds.warm()
+                    wanted = setup.get("planet")
                     hint = ""
                 elif hit == "multijoueur":
                     page = "mp"
@@ -397,8 +475,9 @@ def _multiplayer(renderer, clock, worlds, choice):
     chat_text = None
     hint = ""
     t = 0.0
+    cadence = Cadence()
     while True:
-        t += clock.tick(60) / 1000.0
+        t += cadence.tick(clock) / 1000.0
         if connecting is not None:
             _thread, box, setup = connecting
             if "err" in box:

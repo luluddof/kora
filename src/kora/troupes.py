@@ -23,6 +23,7 @@ N'importe pas pygame.
 
 from __future__ import annotations
 
+from src.kora import francais
 from src.kora import points
 from src.kora import batiments, chiefdom, chiefs, goods, population, systems, units, villages
 from src.kora.bands import (
@@ -132,11 +133,14 @@ def warn_supply(state) -> None:
         left = campaign_weeks(state, army)
         if home is None or back <= 0 or left >= back + SUPPLY_WARN_MARGIN:
             continue
+        # Un drapeau garde sa semaine de FIN (events.weekly purge ceux qui sont
+        # passes) : y ranger la semaine de l'alerte la faisait purger la
+        # semaine suivante, et l'alerte revenait chaque semaine (2026-12-02).
         flags = tribe.flags if tribe.flags is not None else {}
         key = f"vivres_troupe:{army.id}"
-        if state.tick_count - flags.get(key, -10**6) < SUPPLY_WARN_EVERY:
+        if flags.get(key, -1) > state.tick_count:
             continue
-        flags[key] = state.tick_count
+        flags[key] = state.tick_count + SUPPLY_WARN_EVERY
         tribe.flags = flags
         who = army.leader.name if army.leader is not None else "la troupe"
         villages._note(state, LogKind.COMBAT, f"La troupe de {who} n'a plus que {left:.0f} semaine{'s' if left >= 2 else ''} de vivres, et {name(home)} est à {back} semaine{'s' if back > 1 else ''} : rentrez, ou elle aura faim.", army.position, to=tribe.id)
@@ -294,7 +298,7 @@ def army_block(state, band_id: int, share: float = LEVY_SHARE["troupe"], type_id
         return "Le village se viderait"
     count, cap = companies_of(state, site), army_cap(state, site)
     if count >= cap and _home_army(state, band, site) is None:
-        return f"Déjà {count}/{cap} troupes levées (Maison des guerriers : une de plus)"
+        return f"Déjà {count}/{francais.nombre(cap, 'troupe')} levées (Maison des guerriers : une de plus)"
     return ""
 
 
@@ -444,7 +448,7 @@ def _join_village(state, army, site) -> None:
     if not chiefs.is_chief_band(state, home):
         home.loyalty = keep
     if state.tribes[home.tribe_id].is_player:
-        villages._note(state, LogKind.COMBAT, f"La troupe rentre à {name(site)} : {n} guerriers retrouvent leurs champs.", site.hex, to=home.tribe_id)
+        villages._note(state, LogKind.COMBAT, f"La troupe rentre à {name(site)} : {francais.nombre(n, 'guerrier')} retrouvent leurs champs.", site.hex, to=home.tribe_id)
 
 
 def _to_clan(state, band) -> None:

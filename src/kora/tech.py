@@ -35,6 +35,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from src.kora import francais
 from src.kora.log import LogKind
 from src.kora.peoples import children_alive, culture_of
 from src.kora.types import Season, Terrain
@@ -768,7 +769,7 @@ TECHS: dict[str, Tech] = {
         ),
         Tech(
             "steppe", "La steppe", 6.5, 3,
-            "Les bêtes, les chariots et les chevaux emportent tout le peuple d'un pâturage à l'autre : la steppe devient un pays. "
+            "Les bêtes, les chariots et les chevaux mènent les troupeaux d'un pâturage à l'autre : la steppe devient un pays. "
             "Choisir cette voie ferme celle des cités pour tout l'âge du bronze.",
             prereqs=("lait", "bovins"),
             conds=(
@@ -1397,6 +1398,16 @@ def end_tick() -> None:
     _TICK_MEMO = None
 
 
+def swap_tick_memo(memo: dict | None) -> dict | None:
+    """Pose ce memo de la semaine, rend celui d'avant. sim.TickRunner le
+    met de cote entre deux morceaux d'une semaine : l'ecran calcule sans lui
+    et ne le remplit pas (sinon un bonus lu a l'ecran a mi-semaine servait
+    au reste de la semaine)."""
+    global _TICK_MEMO
+    old, _TICK_MEMO = _TICK_MEMO, memo
+    return old
+
+
 def bonuses(tribe) -> Bonuses:
     memo = _TICK_MEMO
     if memo is not None:
@@ -1503,7 +1514,7 @@ def effect_lines(tech: Tech, base: "Bonuses | None" = None, known: bool = False)
     if e.get("winter_famine"):
         out.append(f"Famine pendant l'hiver local : {_pct(e['winter_famine'])} de morts")
     if e.get("stock_weeks"):
-        out.append(f"Réserves : {b.stock_weeks + e['stock_weeks']} semaines de stock par personne" + was(b.stock_weeks))
+        out.append(f"Réserves : {francais.nombre(b.stock_weeks + e['stock_weeks'], 'semaine')} de stock par personne" + was(b.stock_weeks))
     if e.get("caches"):
         out.append(f"Caches de vivres : jusqu'à {b.caches + e['caches']} (bouton Déposer de la bande)" + was(b.caches))
     if e.get("cache_cap"):
@@ -1520,13 +1531,13 @@ def effect_lines(tech: Tech, base: "Bonuses | None" = None, known: bool = False)
         now_cost = (b.move or BASE_MOVE_COST).get(terrain, BASE_MOVE_COST[terrain])
         before = 60 / now_cost
         after = 60 / min(cost, now_cost)
-        out.append(f"Marche en {_TERRAIN_FR[terrain]} : {_num(after)} lieues/semaine" + was(_num(before)))
+        out.append(f"Marche en {_TERRAIN_FR[terrain]} : {francais.nombre(_num(after), 'lieue')}/semaine" + was(_num(before)))
     if e.get("vision"):
-        out.append(f"Vue : {b.vision + e['vision']} lieues autour de vos bandes" + was(b.vision))
+        out.append(f"Vue : {francais.nombre(b.vision + e['vision'], 'lieue')} autour de vos bandes" + was(b.vision))
     if e.get("reinforce"):
-        out.append(f"Renforts : vos bandes s'entraident jusqu'à {b.reinforce + e['reinforce']} lieues" + was(b.reinforce))
+        out.append(f"Renforts : vos bandes s'entraident jusqu'à {francais.nombre(b.reinforce + e['reinforce'], 'lieue')}" + was(b.reinforce))
     if e.get("influence_radius"):
-        out.append(f"Zone d'influence : {b.influence_radius + e['influence_radius']} lieues autour de vos bandes et camps" + was(b.influence_radius))
+        out.append(f"Zone d'influence : {francais.nombre(b.influence_radius + e['influence_radius'], 'lieue')} autour de vos bandes et camps" + was(b.influence_radius))
     if e.get("home_food"):
         out.append(f"Dans votre zone d'influence : {_pct(e['home_food'])} de nourriture")
     if e.get("recovery"):
@@ -1540,7 +1551,7 @@ def effect_lines(tech: Tech, base: "Bonuses | None" = None, known: bool = False)
     if e.get("stability"):
         out.append(f"Stabilité de vos villages : {b.stability + e['stability']:+d}" + was(f"{b.stability:+d}"))
     if e.get("chief_reach"):
-        out.append(f"Emprise du chef : {b.chief_reach + e['chief_reach']} lieues" + was(b.chief_reach))
+        out.append(f"Emprise du chef : {francais.nombre(b.chief_reach + e['chief_reach'], 'lieue')}" + was(b.chief_reach))
     if e.get("winter_prestige") or e.get("famine_prestige"):
         good = b.winter_prestige + e.get("winter_prestige", 0)
         bad = b.famine_prestige + e.get("famine_prestige", 0)
@@ -1573,7 +1584,7 @@ def effect_lines(tech: Tech, base: "Bonuses | None" = None, known: bool = False)
     if e.get("soil_loss"):
         out.append(f"Épuisement des champs : {_pct(e['soil_loss'])}")
     if e.get("granary"):
-        out.append(f"Greniers des villages : {b.granary + e['granary']} semaines de réserve en plus" + was(b.granary))
+        out.append(f"Greniers des villages : {francais.nombre(b.granary + e['granary'], 'semaine')} de réserve en plus" + was(b.granary))
     if e.get("grain_rot"):
         out.append(f"Grain perdu au grenier (rats, humidité) : {_pct(e['grain_rot'])}")
     if e.get("disease"):
@@ -1632,7 +1643,7 @@ def effect_lines(tech: Tech, base: "Bonuses | None" = None, known: bool = False)
         out.append(f"Agitation de vos tributaires : {_pct(e['vassal_unrest'])}")
     if e.get("vassal_oath"):
         years = round(VASSAL_OATH_WEEKS * b.vassal_oath * e["vassal_oath"] / 52)
-        out.append(f"Le serment de vos tributaires : ils ne peuvent se révolter avant {years} ans")
+        out.append(f"Le serment de vos tributaires : ils ne peuvent se révolter avant {francais.nombre(years, 'an')}")
     if e.get("feasts"):
         out.append("Vos voisins sont invités à la grande fête : relation +8 ; pendant un an, ils se mettent plus volontiers sous votre protection (+10)")
     if e.get("feast_cost"):

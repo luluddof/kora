@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 
 from src.kora import glisse, numbers, points, tech, tree_graph
-from src.kora.globe import FOCUS_ZOOM, hex_to_globe_screen, point_to_globe_screen
+from src.kora.globe import DIST_FAR, FOCUS_ZOOM, hex_to_globe_screen, point_to_globe_screen, zoom_from_dist
 from src.kora.log import FILTER_ALL, LogKind
 from src.kora.types import Hex, OrderKind
 from src.kora.vision import enemy_band_visible
@@ -272,7 +272,7 @@ def fight_panel_hit(layout: dict, mx: int, my: int):
     return None
 
 
-BAND_CARD_W = 530
+BAND_CARD_W = 570
 
 
 BAND_BUTTONS = (
@@ -290,6 +290,15 @@ BAND_BUTTONS = (
 
 
 BAND_ROW = 5
+
+
+# Les colonnes des boutons de la fiche : la place que demande, dans chaque
+# colonne, son plus long libelle (icone et touche comprises), quelle que soit
+# la bande : « Lever le camp [C] », « Détacher [S] », « Dissoudre [L] »...
+# (2026-12-02 : a 95 pixels chacun, une icone s'effacait ici et pas a cote ;
+# une rangee garde une meme allure). tests/test_vitesse_interface.py verifie
+# que chaque libelle tient, icone comprise.
+BAND_COLUMNS = (123, 94, 91, 94, 104)
 
 
 BAND_HINT = "Clic : aller · clic droit sur un étranger : attaquer · Maj+clic allié : rejoindre"
@@ -322,11 +331,13 @@ def band_card_layout(width: int, height: int, n_lines: int, avoid=None, extra: i
             hidden = True
     buttons = {}
     gap = 6
-    bwidth = (bw - 28 - gap * (BAND_ROW - 1)) // BAND_ROW
+    inner = bw - 28 - gap * (BAND_ROW - 1)
+    total = sum(BAND_COLUMNS)
+    edges = [inner * sum(BAND_COLUMNS[:c]) // total for c in range(BAND_ROW + 1)]
     top = by + bh - 10 - 18 - 4 - rows * 36
     for i, (key, _label) in enumerate(BAND_BUTTONS):
         col, row = i % BAND_ROW, i // BAND_ROW
-        buttons[key] = (bx + 14 + col * (bwidth + gap), top + row * 36, bwidth, 30)
+        buttons[key] = (bx + 14 + edges[col] + col * gap, top + row * 36, edges[col + 1] - edges[col], 30)
     if hidden:
         return {"box": (0, 0, 0, 0), "buttons": {}, "hidden": True}
     return {"box": (bx, by, bw, bh), "buttons": buttons}
@@ -349,10 +360,13 @@ MAP_ITEM_H = 32
 MAP_LEGEND_W = 620
 
 
-def map_mode_layout(width: int, height: int, open_: bool = False) -> dict:
+def map_mode_layout(width: int, height: int, open_: bool = False, panel=None) -> dict:
     """Le bouton des modes de carte, en bas a gauche de l'ecran ; ouvert, la
     liste des modes se deroule au-dessus de lui. "legend" : la place des
-    legendes (en haut a droite, a gauche des onglets)."""
+    legendes (en haut a droite, a gauche des onglets ; et a gauche du panneau
+    ouvert `panel`, le journal par exemple : 2026-12-02, un testeur, la
+    colonne de droite de la legende des ressources passait dessous). Sa
+    largeur peut tomber a 0 : pas de place, pas de legende."""
     button = (12, height - MAP_BUTTON_H - 12, MAP_BUTTON_W, MAP_BUTTON_H)
     items = {}
     if open_:
@@ -361,7 +375,9 @@ def map_mode_layout(width: int, height: int, open_: bool = False) -> dict:
             items[key] = (12, y, MAP_BUTTON_W, MAP_ITEM_H - 2)
             y += MAP_ITEM_H
     right = width - TAB_W - 14
-    lw = min(MAP_LEGEND_W, right - 12)
+    if panel is not None and panel[2] > 0:
+        right = min(right, panel[0] - 12)
+    lw = max(0, min(MAP_LEGEND_W, right - 12))
     return {"button": button, "items": items, "legend": (right - lw, HUD_HEIGHT + 8, lw)}
 
 
@@ -485,7 +501,10 @@ TREE_TURN_H = 108
 TREE_ZOOM_MAX = 1.6
 
 
-TREE_ZOOM_STEP = 1.15
+# Un cran de molette dans l'arbre des savoirs (2026-12-03, le testeur : "tres
+# lent") : 1,3, dix crans de tout l'arbre (12 %) au plus pres (160 %) ;
+# 18 a 1,15. La meme regle que la carte (globe.ZOOM_NOTCH).
+TREE_ZOOM_STEP = 1.3
 
 
 # Anciens noms (d'autres modules les lisent encore).
@@ -503,9 +522,16 @@ _HIDDEN: frozenset = frozenset()
 
 
 def set_tree_hidden(hidden: frozenset) -> None:
-    """Les savoirs que l'arbre ne montre pas dans la partie en cours."""
+    """Les savoirs que l'arbre ne montre pas dans la partie en cours (le
+    dessin le dit a chaque image). Un ensemble encore jamais vu (une partie
+    qui commence, un sort qui tombe) : son arbre se place AUSSITOT, avec la
+    premiere image de la partie (2026-12-02 : la premiere ouverture des
+    Savoirs le placait, 20 ms de plus sur cette image) ; ensuite, plus jamais
+    (tech_world le garde)."""
     global _HIDDEN
     _HIDDEN = frozenset(hidden)
+    if _HIDDEN not in _TREES:
+        tech_world()
 
 
 def tech_world() -> dict:
@@ -593,12 +619,18 @@ def _clip(a, b):
     return (int(x0), int(y0), int(x1 - x0), int(y1 - y0))
 
 
-def tech_panel_layout(width: int, height: int, tab_w: int = 66, era: int = 0, cam=None, tab: str = "arbre") -> dict:
-    """Ecran des savoirs (a la Victoria 3) : en tete la recherche en cours,
-    au milieu la VUE sur la toile de l'arbre (camera `cam` : glisser pour se
-    deplacer, molette pour zoomer ; boutons dans la barre du haut), en
-    bas la fiche du savoir choisi et le bouton Apprendre.
-    `era` ne sert plus (ancien decoupage en pages)."""
+def backdrop_rect(width: int, height: int) -> tuple:
+    """Sous un grand ecran (savoirs, peuples, village, commerce, tresor, pays,
+    guerres, decisions) : de la barre du haut au bas de l'ecran, du bord
+    gauche a la colonne des onglets. Rempli de nuit (theme.backdrop) : la
+    carte ne se voit plus en bande entre la barre et la fenetre."""
+    return (0, HUD_HEIGHT, max(0, width - TAB_W - 4), max(0, height - HUD_HEIGHT))
+
+
+def tech_panel_frame(width: int, height: int, tab_w: int = 66) -> dict:
+    """Le cadre de l'ecran des savoirs, sans l'arbre : la boite, la barre, la
+    vue, la fiche du bas, la recherche en cours (tech_panel_layout ; et la
+    preparation de ses grandes surfaces, render_tech.prepare)."""
     bw = max(640, width - tab_w - 16)
     bh = max(440, height - HUD_HEIGHT - 14)
     bx = width - tab_w - bw - 8
@@ -608,7 +640,27 @@ def tech_panel_layout(width: int, height: int, tab_w: int = 66, era: int = 0, ca
     # Une barre au-dessus de la toile : l'aide a gauche, zoom et Recentrer a droite.
     strip = (bx + 10, by + TECH_HEADER_H - 4, bw - 20, 28)
     top = strip[1] + strip[3] + 2
-    view = (bx + 10, top, bw - 20, detail_top - 8 - top)
+    return {
+        "box": (bx, by, bw, bh),
+        "strip": strip,
+        "top": top,
+        "view": (bx + 10, top, bw - 20, detail_top - 8 - top),
+        "detail_top": detail_top,
+        "detail": (bx + 14, detail_top, bw - 28, detail_h),
+        "current": (bx + bw - 14 - 460, by + 10, 460, 46),
+    }
+
+
+def tech_panel_layout(width: int, height: int, tab_w: int = 66, era: int = 0, cam=None, tab: str = "arbre") -> dict:
+    """Ecran des savoirs (a la Victoria 3) : en tete la recherche en cours,
+    au milieu la VUE sur la toile de l'arbre (camera `cam` : glisser pour se
+    deplacer, molette pour zoomer ; boutons dans la barre du haut), en
+    bas la fiche du savoir choisi et le bouton Apprendre.
+    `era` ne sert plus (ancien decoupage en pages)."""
+    frame = tech_panel_frame(width, height, tab_w)
+    bx, by, bw, bh = frame["box"]
+    detail_top, detail_h = frame["detail_top"], frame["detail"][3]
+    strip, top, view = frame["strip"], frame["top"], frame["view"]
     world = tech_world()
     cam = clamp_cam(cam, view, world) if cam is not None else cam_on(view, world, None)
     nodes = {tid: to_screen(cam, view, rect) for tid, rect in world["nodes"].items()}
@@ -622,9 +674,8 @@ def tech_panel_layout(width: int, height: int, tab_w: int = 66, era: int = 0, ca
     zoom_in = (center[0] - 6 - 28, strip[1] + 2, 28, 24)
     zoom_out = (zoom_in[0] - 4 - 28, strip[1] + 2, 28, 24)
     half = (bw - 40) // 2
-    detail = (bx + 14, detail_top, bw - 28, detail_h)
+    detail, current = frame["detail"], frame["current"]
     learn = (bx + bw - 14 - 12 - 170, detail_top + 7, 170, 28)
-    current = (bx + bw - 14 - 460, by + 10, 460, 46)
     # Deux onglets dans la barre : l'arbre, les nombres (render_numbers.py).
     tabs = {
         "arbre": (strip[0] + 2, strip[1] + 2, 96, 24),
@@ -649,8 +700,8 @@ def tech_panel_layout(width: int, height: int, tab_w: int = 66, era: int = 0, ca
         "center": center,
         "detail": detail,
         "detail_cols": (
-            (bx + 24, detail_top + 44, half - 10, detail_h - 50),
-            (bx + 26 + half, detail_top + 44, half - 20, detail_h - 50),
+            (bx + 24, detail_top + 46, half - 10, detail_h - 52),
+            (bx + 26 + half, detail_top + 46, half - 20, detail_h - 52),
         ),
         "learn": learn,
         "current": current,
@@ -811,7 +862,9 @@ def world_pixel_size(world, zoom: float) -> tuple[float, float]:
 
 
 def min_zoom_for(world, screen_w: int, screen_h: int) -> float:
-    return 0.11
+    """Le zoom le plus loin : la ou la camera cesse de reculer (avant,
+    0,11 : sept crans de molette ne faisaient plus rien au plus loin)."""
+    return zoom_from_dist(DIST_FAR)
 
 
 def zoom_scale(world) -> float:
@@ -904,7 +957,49 @@ def band_screen_positions(state, yaw, pitch, gcx, gcy, focal, dist) -> dict:
         radius = band_radius(band.population, dist)
         shift = max(STACK_SHIFT, radius * 1.3)
         out[band.id] = (pos[0] + k * shift, pos[1] + k * shift * 0.45, radius)
-    return out
+    return spread_tokens(out, dist <= LABEL_DIST)
+
+
+# Deux jetons voisins (et leurs nombres, ecrits a droite) ne se chevauchent pas
+# (2026-12-02, le testeur) : un nombre fait au plus TOKEN_LABEL_W pixels de
+# large, TOKEN_LABEL_H de haut.
+TOKEN_LABEL_W = 30
+TOKEN_LABEL_H = 14
+
+
+def spread_tokens(spots: dict, labels: bool = True) -> dict:
+    """Ecarte en hauteur les jetons trop proches (et leurs nombres, s'ils
+    s'ecrivent : labels) : celui du dessous descend, celui du dessus monte,
+    de la moitie de ce qui manque chacun ; quelques passes. Le dessin et les
+    clics lisent les memes places (band_screen_positions)."""
+    if len(spots) < 2 or len(spots) > 300:
+        return spots
+    lw, lh = (TOKEN_LABEL_W, TOKEN_LABEL_H) if labels else (0, 0)
+    pos = {k: [v[0], v[1], v[2]] for k, v in spots.items()}
+    keys = sorted(pos, key=lambda k: (pos[k][1], k))
+    for _ in range(3):
+        moved = False
+        for i, a in enumerate(keys):
+            ax, ay, ar = pos[a]
+            for b in keys[i + 1:]:
+                bx, by, br = pos[b]
+                if by - ay > ar + br + lh + 4:
+                    break
+                if abs(bx - ax) >= ar + br + lw:
+                    continue
+                need = max(ar + br + 2, lh)
+                gap = abs(by - ay)
+                if gap < need:
+                    half = (need - gap) / 2.0
+                    up, down = (a, b) if (ay, a) <= (by, b) else (b, a)
+                    pos[up][1] -= half
+                    pos[down][1] += half
+                    ay = pos[a][1]
+                    moved = True
+        if not moved:
+            break
+        keys.sort(key=lambda k: (pos[k][1], k))
+    return {k: (v[0], v[1], v[2]) for k, v in pos.items()}
 
 
 # Le signe de la marche : il vise une case un peu plus loin sur le chemin

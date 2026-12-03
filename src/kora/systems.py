@@ -28,6 +28,8 @@ part ailleurs, on dit ou il se branche sur le reste du jeu :
   SIGHT          la vue partagee : (state, peuple) -> peuples
   VILLAGE_FORAGE ce qu'un village trouve dehors (pas sa recolte) ;
                  (state, site) -> multiplicateur
+  FOOD_ADVICE    les conseils possibles a une bande qui va manquer de
+                 vivres ; (state, band) -> [conseils]
 
 Un systeme nouveau : son module, puis UNE ligne dans chaque tableau ou il
 intervient ; le reste du jeu n'a pas a l'importer. L'ordre des tableaux
@@ -48,6 +50,9 @@ MONTHLY = (
     "chiefdom.monthly",
     "numbers.monthly",
     "money.monthly",
+    # La releve des peuples : un monde plein libere des places, juste avant
+    # que les clans qui attendent ne partent (le plus ancien d'abord).
+    "releve.monthly",
     "chiefs.monthly",
     # L'approche de chaque chef (apres les successions, avant ses decisions).
     "approach.monthly",
@@ -83,7 +88,8 @@ FLEE = ("money.flee_mult",)
 # l'ost rejoint son suzerain, les sieges durent ou sont leves, les champs
 # sont ravages et les villages affames se rendent, les villages IA en
 # disette achetent du grain.
-WEEKLY = ("ost.weekly", "siege.weekly", "ravage.weekly", "grain.ai_weekly", "troupes.warn_supply")
+# Les risques qui viennent vite (situations.weekly : la disette prevue).
+WEEKLY = ("ost.weekly", "siege.weekly", "ravage.weekly", "grain.ai_weekly", "troupes.warn_supply", "situations.weekly")
 
 # Chaque mois, apres le passage des porteurs d'une route (goods.monthly) :
 # les troupes postees dessus prennent leur part ; (state, route).
@@ -144,6 +150,13 @@ TECH_LINES = ("goods.tech_lines",)
 # evenements (EVENT_CONDITIONS, EVENT_EFFECTS, EVENT_TEXTS ; events.vocabulary).
 EVENT_VOCABULARY = ("goods", "money", "numbers", "ai_war", "turning", "ravage")
 
+# Les gestes qui peuvent sauver une bande qui va manquer de vivres, en plus
+# de partir ou de se scinder (situations.food_warning_text, objectifs : les
+# conseils des vivres) ; (state, band) -> [conseils], seulement ceux qui sont
+# possibles MAINTENANT pour cette bande (2026-12-02, le testeur : "achetez du
+# grain" sans village ni commerce).
+FOOD_ADVICE = ("decisions.food_advice",)
+
 # Une bande se scinde (bands.split_band) ; (state, ancienne, nouvelle).
 BAND_SPLIT = ("chiefs.on_split",)
 # Deux bandes se reunissent (bands._absorb) ; (state, celle qui reste, celle qui part).
@@ -173,6 +186,44 @@ def fn(path: str):
 def run(table, state) -> None:
     for path in table:
         fn(path)(state)
+
+
+# LES MORCEAUX (2026-12-02) : une phase lourde de la semaine s'ecrit en
+# generateur ("fonction_steps") qui rend la main (`yield`) entre deux
+# morceaux de son calcul (un peuple, une bande, un paquet de cases) ; la
+# fonction d'un bloc ("fonction") la mene jusqu'au bout (drive). Meme calcul,
+# meme ordre : sim.TickRunner dessine l'ecran entre deux morceaux, rien ne
+# change la partie entre eux.
+_STEPS: dict = {}
+
+
+def drive(gen):
+    """Mene un generateur de morceaux jusqu'au bout ; rend sa valeur (le
+    `return` du generateur)."""
+    while True:
+        try:
+            next(gen)
+        except StopIteration as stop:
+            return stop.value
+
+
+def steps_of(path: str):
+    """'module.fonction' -> 'module.fonction_steps' (ses morceaux) s'il
+    existe, sinon None."""
+    if path not in _STEPS:
+        mod, name = path.rsplit(".", 1)
+        _STEPS[path] = getattr(importlib.import_module(f"src.kora.{mod}"), name + "_steps", None)
+    return _STEPS[path]
+
+
+def run_steps(path: str, *args):
+    """Un systeme du tableau, en morceaux s'il en a (steps_of), sinon d'un
+    bloc : un generateur (sim._week_steps : `yield from`)."""
+    many = steps_of(path)
+    if many is None:
+        fn(path)(*args)
+    else:
+        yield from many(*args)
 
 
 def parts(table, *args) -> list:

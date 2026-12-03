@@ -28,7 +28,8 @@ N'importe pas pygame.
 
 from __future__ import annotations
 
-from src.kora import chiefdom, chiefs, diplo, events, learning, tech
+from src.kora import francais
+from src.kora import chiefdom, chiefs, diplo, events, learning, systems, tech
 from src.kora.bands import gain_prestige
 from src.kora.gamestate import humans, is_human, note
 from src.kora.log import LogKind
@@ -153,10 +154,18 @@ def monthly_gain(state, tribe_id: int, tid: str) -> float:
 def monthly(state) -> None:
     """La presence de chaque tournant chez chaque peuple vivant
     (systems.MONTHLY) ; les naissances ; les cartes des voyageurs."""
+    systems.drive(monthly_steps(state))
+
+
+def monthly_steps(state):
+    """monthly en morceaux (systems.run_steps) : un peuple a la fois
+    (2026-12-02, l'an 48 : 15 ms d'une traite). Les gains se comptent tous
+    avant d'etre donnes, comme d'une traite."""
     alive = _living(state)
     turns = tech.turnings()
     gains: list = []
     for tribe_id in sorted(alive):
+        yield
         tribe = state.tribes.get(tribe_id)
         if tribe is None:
             continue
@@ -291,6 +300,15 @@ def adopted_by(state, tid: str) -> list[int]:
     return sorted(t for t in _living(state) if tid in state.tribes[t].knowledge)
 
 
+def adopted_text(state, tid: str) -> str:
+    """ "aucun peuple ne l'a adopté", "1 peuple l'a adopté", "11 peuples
+    l'ont adopté" (2026-12-02, le testeur : "1 peuples l'ont adopté")."""
+    n = len(adopted_by(state, tid))
+    if n == 0:
+        return "aucun peuple ne l'a adopté"
+    return f"{francais.nombre(n, 'peuple')} " + ("l'a adopté" if n == 1 else "l'ont adopté")
+
+
 def lines(state, tribe_id: int, tid: str) -> list[tuple[str, str]]:
     """Pour la fiche d'un tournant : (texte, style) ; style "ok", "manque",
     "note", "section"."""
@@ -298,12 +316,12 @@ def lines(state, tribe_id: int, tid: str) -> list[tuple[str, str]]:
     out: list = []
     pan = tech.pan_of(tid)
     more = len(tech.descendants(tid)) - len(pan)
-    out.append((f"Il ouvre : {', '.join(p.name for p in pan)}" + (f", et {more} autres savoirs après eux" if more > 0 else ""), "note"))
+    out.append((f"Il ouvre : {', '.join(p.name for p in pan)}" + (f", et {francais.nombre(more, 'autre savoir')} après eux" if more > 0 else ""), "note"))
     place = birthplace(state, tid)
     if place is None:
         out.append((f"Encore jamais découvert : le premier peuple à l'adopter en sera le berceau ({cradle_text(tid)}).", "note"))
     else:
-        out.append((f"{born_text(state, tribe_id, tid)} ; adopté par {len(adopted_by(state, tid))} peuples.", "note"))
+        out.append((f"{born_text(state, tribe_id, tid)} ; {adopted_text(state, tid)}.", "note"))
     if tid in tribe.knowledge:
         return out
     pres = presence(tribe, tid)

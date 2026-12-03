@@ -21,7 +21,7 @@ SRC = ROOT / "src" / "kora"
 # La presentation (pygame) ; le reste est la simulation et ses outils.
 PRESENTATION = {
     "app", "partie", "partie_carte", "partie_ecrans", "tutoriel", "render", "theme", "look", "globe", "globe_draw", "screens",
-    "layout", "tree_graph", "music", "glisse", "objectifs",
+    "layout", "tree_graph", "music", "glisse", "objectifs", "cadence", "globe_gpu",
 }
 
 # LES ETAGES, du plus bas au plus haut. Un module n'importe en tete que des
@@ -44,7 +44,7 @@ LAYERS = (
     (
         "learning", "bands", "chiefs", "sites", "influence", "production", "diplo", "guerre", "goods", "money", "approach",
         "numbers", "laws", "chiefdom", "confed", "memory", "draws", "turning", "villages", "batiments", "troupes", "battle", "siege", "ravage", "ost", "grain", "casus", "situations", "events", "decisions",
-        "events_data",
+        "releve", "events_data",
     ),
     # 6. l'IA et les ordres des bandes
     ("ai_war", "orders", "wars"),

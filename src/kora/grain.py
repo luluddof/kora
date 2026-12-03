@@ -28,7 +28,7 @@ from __future__ import annotations
 import math
 
 from src.kora import points
-from src.kora import chiefdom, diplo, goods, money, places, siege, villages
+from src.kora import chiefdom, diplo, goods, money, places, siege, systems, villages
 from src.kora.bands import stock_max
 from src.kora.gamestate import is_human, note
 from src.kora.log import LogKind
@@ -232,7 +232,13 @@ def buy(state, tid: int, site_id: int) -> str:
 
 def ai_weekly(state) -> None:
     """Les villages IA en disette achetent du grain s'ils le peuvent."""
+    systems.drive(ai_weekly_steps(state))
+
+
+def ai_weekly_steps(state):
+    """ai_weekly en morceaux (sim._week_steps) : un village a la fois."""
     for site in sorted(state.sites.values(), key=lambda s: s.id):
+        yield
         if site.kind != "village":
             continue
         tribe = state.tribes.get(site.tribe_id)

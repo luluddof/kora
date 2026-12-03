@@ -25,8 +25,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from src.kora import francais
 from src.kora import points
-from src.kora import approach, battle, chiefdom, chiefs, confed, events, goods, influence, money, tech
+from src.kora import approach, battle, chiefdom, chiefs, confed, events, goods, influence, money, systems, tech
 from src.kora.log import LogKind
 # Les donnees (contacts, relations, pactes, routes) : types.py.
 from src.kora.types import Diplomacy, Mod, Pact, TradeRoute  # noqa: F401
@@ -199,6 +200,12 @@ def make_contact(state, a: int, b: int, quiet: bool = False) -> bool:
 def update_contacts(state) -> None:
     """Deux peuples dont des bandes se sont approchees (16 cases), ou dont
     les zones se touchent, se connaissent desormais."""
+    systems.drive(update_contacts_steps(state))
+
+
+def update_contacts_steps(state):
+    """update_contacts en morceaux : un peuple (et tous ceux d'apres) a la
+    fois."""
     alive = _living(state)
     bands = [b for b in sorted(state.bands.values(), key=lambda b: b.id) if b.population > 0]
     by_tribe: dict[int, list] = {}
@@ -208,6 +215,7 @@ def update_contacts(state) -> None:
     d = of(state)
     world = state.world
     for i, a in enumerate(tids):
+        yield
         for b in tids[i + 1 :]:
             if (a, b) in d.contacts:
                 continue
@@ -677,6 +685,12 @@ def _pay_tribute(state, pact: Pact, a: int, b: int) -> None:
 
 def monthly(state) -> None:
     """Usure des raisons, fin des pactes, tributs, voisins, contacts, IA."""
+    systems.drive(monthly_steps(state))
+
+
+def monthly_steps(state):
+    """monthly en morceaux (sim._week_steps) : les contacts et les voisins
+    peuple par peuple (25 ms d'une traite sur une partie de l'an 48)."""
     d = of(state)
     alive = _living(state)
     for k in list(d.mods):
@@ -717,11 +731,15 @@ def monthly(state) -> None:
     d.casus_why = {k: v for k, v in d.casus_why.items() if k in d.casus}
     d.goals = {k: v for k, v in d.goals.items() if guerre.declared_war(state, *k)}
     d.scores = {k: v for k, v in d.scores.items() if guerre.declared_war(state, *k)}
+    yield
     with frozen_relations(state):
         _wear_alliances(state)
     guerre.fade_wars(state)
-    update_contacts(state)
-    _update_neighbors(state)
+    yield
+    yield from update_contacts_steps(state)
+    with frozen_relations(state):
+        yield from _update_neighbors_steps(state)
+    yield
     # Routes du sel et du silex : on commerce avec ses voisins.
     for tid, near in d.neighbors.items():
         tribe = state.tribes.get(tid)
@@ -740,6 +758,12 @@ def _update_neighbors(state) -> None:
 
 
 def _update_neighbors_now(state) -> None:
+    systems.drive(_update_neighbors_steps(state))
+
+
+def _update_neighbors_steps(state):
+    """_update_neighbors_now en morceaux : un peuple a la fois ; la liste des
+    voisins ne remplace l'ancienne qu'a la fin."""
     d = of(state)
     alive = _living(state)
     bands: dict[int, list] = {}
@@ -756,6 +780,7 @@ def _update_neighbors_now(state) -> None:
             traders.add((r.importer, r.exporter))
     out: dict[int, list] = {}
     for tid in sorted(alive):
+        yield
         near = []
         for other in contacts_of(state, tid):
             if other not in alive:
@@ -1318,9 +1343,9 @@ def invite(state, actor: int, band_id: int) -> str:
             state.tribes[target].heir = 0
         add_mod(state, actor, target, "debauchage", -25, actor=actor)
         chiefs.ensure(state)
-        return f"Le clan de {who} rejoint votre peuple !"
+        return f"Le clan {francais.de(who)} rejoint votre peuple !"
     add_mod(state, actor, target, "debauchage", -10, actor=actor)
-    return f"Le clan de {who} refuse, et les {state.tribes[target].name} l'ont appris."
+    return f"Le clan {francais.de(who)} refuse, et les {state.tribes[target].name} l'ont appris."
 
 
 def on_cooldown(state, actor: int, target: int, action: str) -> int:
@@ -1367,6 +1392,12 @@ def ai_monthly(state) -> None:
     """Chaque mois, un peuple IA sur quatre regarde ses voisins (IA) :
     treve quand les raids coutent, alliance entre amis, tribut du fort au
     faible. Les propositions au joueur passent par les evenements."""
+    systems.drive(ai_monthly_steps(state))
+
+
+def ai_monthly_steps(state):
+    """ai_monthly en morceaux (sim._week_steps) : un peuple et un voisin a
+    la fois."""
     alive = _living(state)
     for tid in sorted(alive):
         tribe = state.tribes.get(tid)
@@ -1375,6 +1406,7 @@ def ai_monthly(state) -> None:
         for other in contacts_of(state, tid):
             if other not in alive:
                 continue
+            yield
             if state.tribes[other].is_player:
                 _propose_to_player(state, tid, other)
                 continue

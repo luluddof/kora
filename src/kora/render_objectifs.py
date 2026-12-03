@@ -7,6 +7,12 @@ VILLAGE (objectifs.chemin), qui se replie d'un clic sur son titre.
 
 Les rectangles cliquables : r.alert_hits [(rect, action)] (l'action est un
 choix de panneau : Play.side_click, partie_ecrans.py) et r.goal_hits {"toggle": rect}.
+
+RIEN DE COUPE SANS RECOURS (2026-12-02, le testeur : "20 sem. près de
+céréales ou de racines…", une alerte coupee) : les details du chemin vont a
+la ligne (deux lignes au plus, la fiche grandit d'autant) ; une alerte
+survolee montre son texte entier et son detail ("tip" : la prevision des
+vivres, ce qu'on peut y faire), a cote de la colonne.
 """
 
 from __future__ import annotations
@@ -60,9 +66,16 @@ def draw_alerts(r, state) -> int:
         # Le bord gauche a la couleur de la gravite ; une icone ; le texte.
         pygame.draw.rect(r.screen, col, (COL_X + 1, y + 3, 4, ALERT_H - 6), border_radius=2)
         r.screen.blit(theme.icon(a["icon"], 18, col), (COL_X + 12, y + (ALERT_H - 18) // 2))
-        theme.text(r.screen, a["text"], "petit_gras" if a["tone"] == "danger" else "petit", C.os if over else theme._mix(col, C.os, 0.55), (COL_X + 38, y + 5), COL_W - 60)
+        role = "petit_gras" if a["tone"] == "danger" else "petit"
+        theme.text(r.screen, a["text"], role, C.os if over else theme._mix(col, C.os, 0.55), (COL_X + 38, y + 5), COL_W - 60)
         r.screen.blit(theme.icon("voir", 14, C.cendre if not over else C.braise), (COL_X + COL_W - 22, y + 8))
         r.alert_hits.append((rect, a["action"]))
+        if over:
+            cut = theme.font(role).size(a["text"])[0] > COL_W - 60
+            rows = ([(a["text"], col, "petit_gras")] if cut or a.get("tip") else []) + ([(a["tip"], C.lin)] if a.get("tip") else [])
+            if rows:
+                tips = r.__dict__.setdefault("_alert_tip", [])
+                tips[:] = [(rows, rect)]
         y += ALERT_H + 4
     if len(items) > len(shown):
         more = len(items) - len(shown)
@@ -71,8 +84,40 @@ def draw_alerts(r, state) -> int:
     return y + 4
 
 
+def draw_alert_tip(r) -> None:
+    """La fiche de l'alerte survolee, a droite de la colonne (apres le reste
+    de la colonne : rien ne la recouvre)."""
+    tips = r.__dict__.get("_alert_tip") or []
+    if not tips:
+        return
+    rows, rect = tips.pop()
+    if not _hover(rect):
+        return
+    theme.tooltip(r.screen, rows, rect[0] + rect[2] + 8, rect[1], width=380, avoid=rect)
+
+
+def _detail_rows(f, details, width: int) -> list[tuple[str, bool, bool]]:
+    """Les details de l'etape en cours, a la ligne : [(texte, ok, premiere
+    ligne du detail)] ; deux lignes au plus par detail (la seconde finit
+    par "…" si elle ne tient pas)."""
+    out = []
+    for text, ok in details:
+        lines = theme.wrap(f, text, width)
+        if len(lines) > 2:
+            lines = [lines[0], theme.fit(f, " ".join(lines[1:]), width)]
+        for k, line in enumerate(lines):
+            out.append((line, ok, k == 0))
+    return out
+
+
 def draw_goal(r, state, ui, top: int) -> None:
-    """Le chemin du premier village, sous les cartes d'evenement."""
+    """Le chemin du premier village, sous les cartes d'evenement ; puis la
+    fiche de l'alerte survolee (par-dessus la colonne)."""
+    _draw_goal(r, state, ui, top)
+    draw_alert_tip(r)
+
+
+def _draw_goal(r, state, ui, top: int) -> None:
     r.goal_hits = {}
     r.goal_box = None
     goal = objectifs.chemin(state)
@@ -82,9 +127,11 @@ def draw_goal(r, state, ui, top: int) -> None:
     steps = goal["steps"]
     cur = goal["current"]
     f_line = theme.font("mini")
-    # La hauteur : le titre, une ligne par etape, les details de l'etape en cours.
+    # La hauteur : le titre, une ligne par etape, les details de l'etape en
+    # cours (a la ligne : _detail_rows).
     details = steps[cur]["lines"][:4]
-    h = 82 if folded else 34 + 22 * len(steps) + 17 * len(details) + 10
+    detail_rows = _detail_rows(f_line, details, COL_W - 58)
+    h = 82 if folded else 34 + 22 * len(steps) + 17 * len(detail_rows) + 10
     # Le bas de la colonne : la fiche epinglee d'un lieu, sinon le bouton des cartes.
     floor = getattr(r, "left_floor", r.screen.get_height() - 60)
     if top + h > floor:
@@ -127,10 +174,10 @@ def draw_goal(r, state, ui, top: int) -> None:
         theme.text(r.screen, label, role, col, (COL_X + 32, y + 1), COL_W - 44)
         y += 22
         if i == cur and not folded:
-            for text, ok in details:
-                mark = C.bon if ok else C.alerte
-                pygame.draw.circle(r.screen, mark, (COL_X + 38, y + 8), 2)
-                r.screen.blit(f_line.render(theme.fit(f_line, text, COL_W - 58), True, C.lin if ok else C.os), (COL_X + 46, y))
+            for text, ok, first in detail_rows:
+                if first:
+                    pygame.draw.circle(r.screen, C.bon if ok else C.alerte, (COL_X + 38, y + 8), 2)
+                r.screen.blit(f_line.render(text, True, C.lin if ok else C.os), (COL_X + 46, y))
                 y += 17
     if folded:
         theme.text(r.screen, f"{done} étape{'s' if done > 1 else ''} sur {len(steps)} · clic : le détail", "mini", C.cendre, (COL_X + 32, y + 1), COL_W - 44)

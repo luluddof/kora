@@ -30,7 +30,7 @@ N'importe pas pygame.
 
 from __future__ import annotations
 
-from src.kora import approach, chiefdom, chiefs, diplo, goods, influence
+from src.kora import approach, chiefdom, chiefs, diplo, goods, influence, situations, systems
 from src.kora.gamestate import is_human
 from src.kora.log import LogKind
 from src.kora.resources import PRESENT
@@ -58,12 +58,19 @@ TRIBUTE_SCORE = 15
 
 
 def monthly(state) -> None:
+    systems.drive(monthly_steps(state))
+
+
+def monthly_steps(state):
+    """monthly en morceaux (sim._week_steps) : un village, un peuple a la
+    fois (20 a 40 ms d'une traite sur une partie de l'an 48)."""
     _land_claims(state)
-    _resource_claims(state)
+    yield
+    yield from _resource_claims_steps(state)
     _successions(state)
     with diplo.frozen_relations(state):
-        _ai_wars(state)
-    _ai_submissions(state)
+        yield from _ai_wars_steps(state)
+    yield from _ai_submissions_steps(state)
 
 
 # --- les motifs ----------------------------------------------------------------------
@@ -100,11 +107,16 @@ def _deposits_near(world, h, res: str) -> list:
 
 
 def _resource_claims(state) -> None:
+    systems.drive(_resource_claims_steps(state))
+
+
+def _resource_claims_steps(state):
     world = state.world
     owners = _villagers(state)
     for site in sorted(state.sites.values(), key=lambda s: s.id):
         if site.kind != "village" or site.tribe_id not in state.tribes:
             continue
+        yield
         tribe = state.tribes[site.tribe_id]
         found = goods.riches(world, site.hex)
         for craft in goods.CRAFTS.values():
@@ -120,23 +132,26 @@ def _resource_claims(state) -> None:
 
 
 def _successions(state) -> None:
-    """Un chef mort : les mariages donnent un droit sur sa succession."""
+    """Un chef mort : les mariages donnent un droit sur sa succession.
+
+    Le chef vu le mois d'avant est dans Tribe.chief_seen (un champ a lui :
+    range dans flags, il etait purge chaque semaine comme une date de fin,
+    et le motif ne naissait jamais). Le tirage (un sur deux) est a part
+    (situations._rand) : il ne deplace pas le hasard du recit."""
     for tid in sorted(state.tribes):
         tribe = state.tribes[tid]
         chief = chiefs.chief_of(state, tid)
         if chief is None:
             continue
-        flags = tribe.flags if tribe.flags is not None else {}
-        before = flags.get("chef_pid")
-        flags["chef_pid"] = chief.pid
-        tribe.flags = flags
-        if before is None or before == chief.pid:
+        before = tribe.chief_seen
+        tribe.chief_seen = chief.pid
+        if not before or before == chief.pid:
             continue
         for other in diplo.contacts_of(state, tid):
             if other not in state.tribes or not _rivals(state, other, tid):
                 continue
             married = diplo.allied(state, tid, other) or any(m.key == "mariage" for m in diplo.of(state).mods.get(diplo.pair(tid, other), []))
-            if not married or state.story_rng.random() >= SUCCESSION_CLAIM:
+            if not married or situations._rand(state, "succession", tid, other, chief.pid) >= SUCCESSION_CLAIM:
                 continue
             _claim(state, other, tid, SUCCESSION_WEEKS, "Succession disputée : le sang de vos chefs")
             if is_human(state, other):
@@ -158,11 +173,16 @@ def country_power(state, tid: int) -> float:
 
 
 def _ai_wars(state) -> None:
+    systems.drive(_ai_wars_steps(state))
+
+
+def _ai_wars_steps(state):
     owners = _villagers(state)
     for tid in sorted(owners):
         tribe = state.tribes[tid]
         if tribe.is_player or (state.tick_count // 4 + tid) % 4:
             continue
+        yield
         if chiefdom.lords_of(state, tid) or not guerre.diplomatic(state, tid):
             continue
         if len(guerre.wars_of(state, tid)) >= AI_MAX_WARS:
@@ -216,11 +236,16 @@ def _bound(state, tid: int, other: int) -> bool:
 
 
 def _ai_submissions(state) -> None:
+    systems.drive(_ai_submissions_steps(state))
+
+
+def _ai_submissions_steps(state):
     """L'IA qui a l'avantage exige la soumission de ceux qu'elle combat."""
     for tid in sorted(state.tribes):
         tribe = state.tribes[tid]
         if tribe.is_player or (state.tick_count // 4 + tid) % 2:
             continue
+        yield
         for other in guerre.wars_of(state, tid):
             lead = guerre.score(state, tid, other)
             if lead <= 0:

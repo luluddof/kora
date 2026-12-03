@@ -12,6 +12,11 @@ jamais ecrasee : chaque partie a son fichier (set_aside_save, qui la met de
 cote, n'est plus appele par le jeu) ; une sauvegarde s'ecrit d'un coup (un
 fichier .tmp renomme : save_game).
 
+En jeu, la sauvegarde ne fige pas l'image (Play.persist, 2026-12-02) : le
+texte se fait en morceaux entre deux semaines (save_text_steps, que
+sim.TickRunner.job mene), puis un fil a part l'ecrit (SaveWriter : le
+meme .tmp renomme). Le texte est exactement celui de save_game.
+
 game_to_json / game_from_json : l'etat entier ; Tribe, Band, Site et la
 fiche du village passent par records.py (d'apres leurs types) ; une partie
 note sa planete ("map" -> "id" : map_id ; une ancienne partie est sur
@@ -28,11 +33,12 @@ import json
 import os
 import random
 import sys
+import threading
 import time
 from pathlib import Path
 
 from src.kora import __version__
-from src.kora import batiments, battle, chiefs, diplo, draws, events, memory, planets, records, sites, situations, tech, turning, villages
+from src.kora import batiments, battle, chiefs, diplo, draws, events, memory, planets, records, sites, situations, systems, tech, turning, villages
 from src.kora.clock import Clock
 from src.kora.log import GameLog, LOG_CAP, LogEntry, LogKind
 from src.kora.gamestate import GameState, Pov
@@ -325,12 +331,102 @@ def save_game(state: GameState, path: Path, view: dict | None = None) -> None:
     renomme par-dessus l'ancien ; une coupure ou un disque plein pendant
     l'ecriture laisse l'ancienne sauvegarde entiere, jamais un fichier
     tronque. Leve OSError si le disque refuse (Play.persist le dit)."""
-    payload = game_to_json(state, view)
+    write_save_text(path, json.dumps(game_to_json(state, view)))
+
+
+def write_save_text(path: Path, text: str) -> None:
+    """Le texte d'une partie dans son fichier, d'un coup : un .tmp a cote,
+    renomme par-dessus l'ancien (save_game, SaveWriter). Leve OSError."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(payload), encoding="utf-8")
+    tmp.write_text(text, encoding="utf-8")
     os.replace(tmp, path)
+
+
+def save_text_steps(state: GameState, view: dict | None = None):
+    """Le texte de save_game, en morceaux (un generateur ; le texte a la
+    fin) : la partie en dict (game_to_json_steps), puis chaque cle en JSON.
+    Le texte est exactement json.dumps(game_to_json(...)) : memes cles, meme
+    ordre, memes separateurs. La partie ne doit pas changer entre deux
+    morceaux (sim.TickRunner.job : entre deux semaines, ordres en attente)."""
+    payload = yield from game_to_json_steps(state, view)
+    parts = []
+    for key, value in payload.items():
+        yield
+        parts.append(json.dumps(key) + ": " + (yield from _dumps_steps(value)))
+    return "{" + ", ".join(parts) + "}"
+
+
+# Une grande liste en JSON par tranches d'environ DUMP_CHARS caracteres
+# (_dumps_steps ; 2026-12-02, l'an 48 : les zones d'influence, 8 ms d'un
+# bloc, le triple dans la vraie boucle).
+DUMP_MIN_ITEMS = 64
+DUMP_CHARS = 40_000
+
+
+def _dumps_steps(value):
+    """json.dumps(value), une grande liste en morceaux : chaque tranche en
+    JSON sans ses crochets, jointes par ", " (le separateur de json.dumps) :
+    exactement le meme texte."""
+    if not isinstance(value, list) or len(value) < DUMP_MIN_ITEMS:
+        return json.dumps(value)
+    parts = []
+    i, k = 0, 32
+    while i < len(value):
+        text = json.dumps(value[i : i + k])
+        parts.append(text[1:-1])
+        i += k
+        k = max(1, int(k * DUMP_CHARS / max(1, len(text))))
+        yield
+    return "[" + ", ".join(parts) + "]"
+
+
+def save_text(state: GameState, view: dict | None = None) -> str:
+    """save_text_steps d'une traite (l'hote en multijoueur)."""
+    return systems.drive(save_text_steps(state, view))
+
+
+class SaveWriter:
+    """Ecrit une partie dans un fil a part (Play.persist) : l'image ne
+    s'arrete pas le temps du disque. Une ecriture a la fois (la suivante
+    attend la fin de la precedente : wait) ; chaque fichier s'ecrit d'un
+    coup (write_save_text). take() rend, une fois, ce qui s'est passe :
+    (message si tout va bien, erreur OSError ou None)."""
+
+    def __init__(self) -> None:
+        self._thread: threading.Thread | None = None
+        self._outcome: list = []
+
+    def busy(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
+
+    def wait(self) -> None:
+        """Attend la fin de l'ecriture en cours (quitter la partie)."""
+        if self._thread is not None:
+            self._thread.join()
+            self._thread = None
+
+    def start(self, paths, text: str, ok: str = "") -> None:
+        self.wait()
+
+        def work() -> None:
+            try:
+                for path in paths:
+                    write_save_text(path, text)
+            except OSError as err:
+                self._outcome.append(("", err))
+            else:
+                self._outcome.append((ok, None))
+
+        # Pas un fil "daemon" : le programme attend la fin de l'ecriture
+        # avant de se fermer (jamais une sauvegarde laissee a moitie).
+        self._thread = threading.Thread(target=work, name="kora-sauvegarde")
+        self._thread.start()
+
+    def take(self) -> list:
+        out, self._outcome = self._outcome, []
+        return out
 
 
 def dumps_game(state: GameState, view: dict | None = None) -> str:
@@ -381,17 +477,55 @@ def _pov_to_json(pov) -> dict:
     }
 
 
+# Les saisons des cases : un chiffre par case (0 a 3), une ligne par rangee.
+_DIGITS = bytes.maketrans(bytes(range(10)), b"0123456789")
+
+
+def _season_line(row) -> str:
+    """Une rangee des saisons en texte : "".join(str(v) for v in row), mais
+    d'un trait (2026-12-02 : 55 ms par sauvegarde pour 1,2 million de cases ;
+    4 ms ainsi). Un code hors de 0..9 reprend l'ancienne ecriture."""
+    try:
+        raw = bytes(row)
+    except (TypeError, ValueError):
+        return "".join(str(v) for v in row)
+    if raw and max(raw) > 9:
+        return "".join(str(v) for v in row)
+    return raw.translate(_DIGITS).decode("ascii")
+
+
+# Les rangees, les cellules ecrites par morceau (game_to_json_steps).
+ROWS_PER_PIECE = 120
+CELLS_PER_PIECE = 4000
+
+
 def game_to_json(state: GameState, view: dict | None = None) -> dict:
+    return systems.drive(game_to_json_steps(state, view))
+
+
+def game_to_json_steps(state: GameState, view: dict | None = None):
+    """game_to_json en morceaux (save_text_steps) : le meme dict, les memes
+    cles dans le meme ordre ; un morceau par paquet de cases."""
     vis = state.vision if isinstance(state.vision, PlayerVision) else None
     explored = []
     if vis is not None:
         explored = [_hex_to_list(h) for h in vis.explored]
+    yield
     exhaustion = []
     for col, row in state.world._recovering:
         exhaustion.append([col, row, state.world._exhaustion[row][col]])
+    yield
     influence = []
-    for (col, row), cell in state.world._influence.items():
+    for n, ((col, row), cell) in enumerate(state.world._influence.items()):
+        if n % CELLS_PER_PIECE == CELLS_PER_PIECE - 1:
+            yield
         influence.append([col, row, {str(tid): val for tid, val in cell.items()}])
+    hex_season = []
+    for n, row in enumerate(state.world._hex_season):
+        if n % ROWS_PER_PIECE == ROWS_PER_PIECE - 1:
+            yield
+        hex_season.append(_season_line(row))
+    yield
     payload = {
         "version": SAVE_VERSION,
         "game_version": __version__,
@@ -436,7 +570,7 @@ def game_to_json(state: GameState, view: dict | None = None) -> dict:
         "memory": _memory_to_json(vis),
         "exhaustion": exhaustion,
         "influence": influence,
-        "hex_season": ["".join(str(v) for v in row) for row in state.world._hex_season],
+        "hex_season": hex_season,
         "aimed_season": state.world._aimed_season.value,
         "log": _log_to_json(state.log),
         "seen_enemy_tribes": sorted(state.seen_enemy_tribes),

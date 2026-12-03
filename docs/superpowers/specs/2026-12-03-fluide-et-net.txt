@@ -1,0 +1,207 @@
+Kora - Un jeu fluide et net : 60 images par seconde regulieres, la planete
+par la carte graphique (0.34.0)
+=========================================================================
+Date : 2026-12-03. Statut : FAIT pour le dessin et la cadence (mesure dans
+une vraie fenetre sur sa partie) ; la partie jouee dans l'exe, voir 6.
+
+Ses remarques du 2026-12-02 et du 2026-12-03 :
+  - "Quand je fais glisser avec ma souris, le jeu (le visuel) freeze toutes
+    les secondes et l'affichage de la map alterne entre pixelise et net."
+  - "Tu comprends ce qu'est un jeu fluide ? bouger la souris ou zoomer,
+    dezoomer, c'est si lent et peu fluide..."
+  - "Par contre le flou du visuel, pas ouf non plus."
+  - "Oui, carte graphique" (son accord pour moderngl et le dessin de la
+    planete par la carte graphique).
+
+POURQUOI LA METHODE NE L'AVAIT PAS VU : je jugeais "fluide" par un seuil que
+j'avais choisi (une image sous 33 ms, soit 30 images/s), sur des images
+fixes et des mesures sans fenetre. Lui voit une vraie fenetre : 20 images/s
+en glissant, une image floue puis nette, un brouillard adouci. FLUIDE = 60
+images par seconde REGULIERES (chaque image en 16,7 ms), la carte collee a
+la main, un zoom qui va vite, une image NETTE tout le temps. Cela se mesure
+dans une vraie fenetre (images par seconde), pas sur une image.
+
+
+1. CE QUI CLOCHAIT (mesure, sa partie de l'an 3, 1536 x 864, son ecran)
+-----------------------------------------------------------------------
+  - Le processeur dessinait chaque pixel de la planete en Python/numpy :
+    20 images/s en glissant, des images de 50 a 100 ms ; pendant le geste,
+    une image rapide (grossie, floue) remplacee par la nette a l'arret :
+    d'ou "pixelise puis net".
+  - pygame.time.Clock.tick(60) attend par SDL_Delay : Windows 11 retombe a
+    un minuteur de 15,6 ms des que le jeu calcule fort ; le jeu plafonnait
+    a 30-48 images/s AU REPOS (cadence.py).
+  - La simulation passait AVANT le dessin, avec une part fixe de l'image :
+    une fin de semaine (8 ms) s'ajoutait a un dessin lourd.
+  - Le brouillard etait adouci (flou) expres : il ne le veut pas.
+
+
+2. CE QUI CHANGE
+----------------
+  - LA PLANETE PAR LA CARTE GRAPHIQUE (globe_gpu.py, moderngl, OpenGL 3.3) :
+    un programme calcule chaque pixel (le rayon, la case, le pochoir des
+    neuf centres, les votes des sols, de l'eau, de la plage, des zones, des
+    champs, des ressources, du brouillard), les memes couleurs que le
+    processeur (moins de 1,5 % de pixels differents, des bords de forme).
+    Une image en 4 a 5 ms dont 3,5 pour la relire dans pygame. NETTE a
+    chaque image, geste compris (plus d'image rapide floue).
+  - LE BROUILLARD NET : il vote comme les sols ; son bord est une courbe
+    adoucie sur un pixel (90 % des bords en 2 pixels au plus).
+  - Les cartes de la partie (saisons, brouillard, zones, champs,
+    ressources) sont des textures renvoyees seulement par les rangees qui
+    changent : un pas du brouillard, une rangee ; les saisons par la liste
+    de chaque rangee ; les zones par leurs rangees (Planet.zone_rows) et
+    leurs cases trouvees sans parcourir la planete (Planet._zone_cells) :
+    2,6 ms -> 0,3 ms par fin de semaine.
+  - Les bords lisses (2 x 2 points par pixel) seulement pres d'un bord :
+    0,5 ms au lieu de 1,0 par image, l'image la meme (1 sur 255 d'ecart au
+    plus ; tests/test_carte_graphique.py). Une carte graphique au repos
+    ralentit (7 ms au lieu de 1,4 apres 300 ms sans dessin) : son travail
+    devait rester petit.
+  - LA CADENCE (cadence.py) : time.sleep jusqu'a l'image suivante.
+  - LA SIMULATION APRES LE DESSIN (partie.Play._advance_time,
+    sim.TickRunner.budget(spent)) : elle prend ce qui reste de l'image.
+  - LA MOLETTE : un cran = 1,4 (13 crans de tout pres a tout loin, 24
+    avant).
+  - Sans carte graphique (KORA_GPU=0, pas d'OpenGL 3.3, une erreur), le
+    processeur prend le relais, comme avant. Les tests tournent sans elle,
+    sauf tests/test_carte_graphique.py.
+
+
+3. MESURES (vraie fenetre, Play.run, sa partie de l'an 3, gestes injectes ;
+   les images apres les 20 premieres)
+-----------------------------------------------------------------------
+                       repos           glisser          molette
+  avant (0.33, pause)  48 ; pire 33    ~20              ~20
+  sans carte graphique 52,8            25,6             36,5
+   (vitesse 3)
+  1536x864 pause       60,0 ; pire 17  60,0 ; pire 17   60,0 ; pire 17
+  1536x864 vitesse 3   60,0 ; pire 18  60,0 ; pire 18   60,0 ; pire 17
+  1536x864 vitesse 5   60,0 ; pire 19  60,0 ; pire 18   60,0 ; pire 17
+  1920x1080 vitesse 5  60,0 ; pire 18  60,0 ; pire 21   59,4 ; pire 26
+  Images de plus de 20 ms a la vitesse 5, sans geste, 840 images : 43 au
+  debut de la journee, 15 apres les textures par rangees, 4 apres les bords
+  lisses seulement pres des bords. La vitesse 5 fait 9,7 semaines par
+  seconde (10 voulues).
+
+
+4. CE QUI RESTE IMPARFAIT
+-------------------------
+  - Le jeu ne dit pas a Windows qu'il connait la mise a l'echelle (125 %
+    sur son ecran) : Windows etire l'image x1,25, ce qui adoucit tout
+    (textes compris). Le rendre net demande de grandir l'interface :
+    une question pour lui.
+  - La relecture de l'image (3,5 ms par image a 1536 x 864) reste le plus
+    gros poste ; la supprimer demande de dessiner tout le jeu par OpenGL.
+  - Un ordinateur sans OpenGL 3.3 garde l'ancien dessin (plus lent, net a
+    l'arret).
+
+
+5. LES TESTS
+------------
+  tests/test_carte_graphique.py (sautes sans carte graphique) : les memes
+  sols que le processeur ; le brouillard net ; chaque image du geste nette ;
+  assez rapide pour 60 images ; la carte graphique qui echoue laisse la
+  place ; les textures ne renvoient que ce qui change ; les envois partiels
+  donnent la meme carte apres 60 semaines ; les points par pixel seulement
+  pres des bords. tests/test_moteur.py : le budget de la simulation a 60
+  images/s.
+
+
+6. LA PARTIE JOUEE
+------------------
+  L'exe construit a part (PyInstaller, Kora.spec), sa partie du jour copiee
+  (partie-20261202-130449.json), un APPDATA isole, la fenetre agrandie
+  (1536 x 864 sur son ecran a 125 %).
+
+  a) UN TESTEUR QUI NE CONNAIT PAS LE CODE (12 minutes a la souris, 15
+     remarques). Ce qu'il a aime : le chargement rapide et centre sur la
+     bande, le glisser lent qui suit la souris exactement, sans gel, sans
+     flou, sans trou ; l'image nette au plus pres ; la camera qui glisse
+     vers une alerte. Ses remarques, une par une :
+     - Le journal ne defilait pas a la molette : VRAI. La molette changeait
+       un nombre que le dessin ne lisait pas ; le test verifiait ce nombre.
+       CORRIGE (render.draw_journal : le defilement, la derniere page
+       pleine, une barre) ; le test verifie maintenant les lignes
+       DESSINEES ; joue dans l'exe (de l'an 3 a l'an 2) et dans le jeu
+       pilote sur sa partie de l'an 9 (jusqu'a l'an 1).
+     - La molette de l'arbre des savoirs "tres lente" : de tout l'arbre au
+       plus pres, 18 crans. Passee a 10 (layout.TREE_ZOOM_STEP 1,3) ; une
+       fraction de cran (pave tactile) zoome dans son sens (avant : en
+       arriere). Joue : 95 % -> 160 % en 2 crans.
+     - "Si le clan d'Urraur hiverne ou elle est" : CORRIGE ("il") ; teste.
+     - "Choisir Suzerains dezoome la camera" : PAS UN DEFAUT. Son image de
+       ce moment etait prise a 70 % de la taille (tout parait 1,43 fois
+       plus petit : exactement l'ecart mesure). Joue a la souris : la vue
+       est la meme avant, pendant et apres.
+     - "En vitesse 5 le temps s'arrete pendant un glisser" : PAS UN DEFAUT.
+       Mesure dans le jeu pilote : 53 semaines en 5,4 s pendant trois
+       glisser lents, 56 en 5,5 s sans geste.
+     - "Le zoom depuis la planete derape de 600 pixels" : pas reproduit a
+       la souris dans l'exe (le point vise reste sous la souris), ni en
+       mesure a sa taille de fenetre. Une cause reelle trouvee en cherchant
+       : tout pres d'un pole (au-dela de 72 degres), la camera nord en haut
+       ne peut pas garder le point vise (jusqu'a 1000 pixels d'ecart). Le
+       garder "au plus pres" fait basculer la vue par-dessus le pole :
+       essaye, mesure, retire. A corriger par une camera qui regarde les
+       poles (propose a part).
+     - Trouve en jouant moi-meme : Echap sur la liste des cartes ouvrait
+       le menu du jeu. CORRIGE, joue.
+     - Pas de ce chantier, proposes a part : les decisions "decidees
+       d'office" en 2 secondes a la vitesse 3 (une question pour lui : une
+       pause a l'arrivee ?), deux saisons affichees a la fois, la ligne
+       droite des saisons (la saison avance par rangees entieres : la
+       simulation elle-meme), le panneau de la bande qui cache la bande,
+       les couleurs des ressources trop proches et les legendes qui
+       couvrent la carte, les jetons de deux bandes qui se chevauchent, le
+       voile de l'ecran titre en petite fenetre, la fiche du terrain qui
+       reste en bas a gauche, l'arbre qui s'ouvre loin du savoir du
+       tutoriel.
+
+  b) MOI, A LA SOURIS DANS L'EXE : Continuer ; la bande ; la molette
+     jusqu'a la planete entiere puis 8 crans vers un point hors du centre
+     (le bord du lac reste sous la souris) ; Echap sur la liste des cartes
+     ; Suzerains et retour (la meme vue) ; l'arbre a la molette ; la
+     vitesse 3 pendant 12 s (an 1 -> an 3 ; une decision "decidee
+     d'office" vue) ; le journal a la molette.
+
+  c) LA FICHE DU MOTEUR (F3) dit qui dessine la planete (la carte
+     graphique et son nom, ou le processeur et pourquoi).
+
+  d) UN SECOND TESTEUR, SUR L'EXE CORRIGE (7 minutes, une quarantaine de
+     gestes, de l'an 3 a l'an 5 ; interrompu : quelqu'un se servait de
+     l'ordinateur, il a laisse la place). Ce chantier tient : le glisser
+     suit la main sans saut (150 x 112 pixels pour 150 x 100, dans sa marge
+     a l'oeil) et ne donne pas d'ordre par erreur ; la molette reste centree
+     sous la souris, de la planete entiere jusqu'a l'ile loin du centre ;
+     l'image reste nette ; la camera ne bouge pas quand on change de carte,
+     ni pendant que le temps passe. Ses autres remarques, verifiees :
+     - "La carte est plate au plus pres (des aplats)" : PAS DE CE CHANTIER.
+       La carte graphique refait le dessin du processeur pixel par pixel
+       (0,2 a 0,6 % des pixels differents) : les aplats etaient la avant.
+       Dessiner le relief et les forets de pres : propose a part.
+     - "La vitesse 1 est rapide (2 semaines par seconde)" : PAS UNE
+       REGRESSION : clock.ticks_per_second n'a pas change depuis octobre.
+     - Proposes a part (le jeu, pas la fluidite) : la famine tombe sans
+       que le jeu s'arrete (a la vitesse 3, de l'automne a deux morts en 3
+       secondes) ; le panneau de la bande dit "de quoi tenir 10 semaines" en
+       automne quand l'hiver en dure 12 et que la collecte y tombe a 13 sur
+       37 ; une decision qui arrive et part sans qu'on la voie (la meme
+       question : une pause ?) ; rien ne montre ou mener une bande affamee
+       (la carte des ressources donne des sortes, pas des quantites) ;
+       "Reunir le conseil des clans" marque Possible avec 0 vivre ; "Du
+       gibier a moins de 6 lieues (0 lieu)" avec une croix rouge ; "~3" qui
+       se lit "-3" ; les bulles qui cachent la bande ; la planete entiere
+       presque noire hors de ce qui est explore ; le savoir de l'objectif
+       hors de l'ecran a l'ouverture de l'arbre.
+
+  e) L'EXE "UN SEUL FICHIER" (celui des Releases, Kora-unfichier.spec),
+     lance a part : il charge moderngl, glcontext et le pilote OpenGL de la
+     carte NVIDIA (mesure : les bibliotheques du processus). Pas joue a la
+     souris : l'ordinateur etait occupe ; le meme code que l'exe en dossier
+     joue en a), b) et d).
+
+  Pas verifie : la fluidite a l'oeil sur SON ecran (mesuree : 60 images/s
+  dans une vraie fenetre, section 3) ; un ordinateur sans OpenGL 3.3 (les
+  tests du dessin par le processeur le couvrent). Les 1029 tests passent ;
+  l'empreinte est IDENTIQUE.

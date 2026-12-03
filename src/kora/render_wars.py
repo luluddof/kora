@@ -19,9 +19,10 @@ from __future__ import annotations
 
 import pygame
 
+from src.kora import francais
 from src.kora import points
 from src.kora import chiefs, diplo, places, siege, sites, theme, units, villages, wars
-from src.kora.layout import HUD_HEIGHT
+from src.kora.layout import HUD_HEIGHT, backdrop_rect
 from src.kora.look import country_color
 from src.kora.render_tech import GOLD, INK, NOTE, SOFT
 from src.kora.render_village import _fonts, _frame, _hover, _section, _tip
@@ -96,6 +97,7 @@ def draw_wars(r, state, ui) -> None:
     r.wars_hits = lay
     mx, my = pygame.mouse.get_pos()
     title_font, _head = _fonts(r)
+    theme.backdrop(r.screen, backdrop_rect(*r.screen.get_size()))
     _frame(r, box)
     fronts = wars.fronts(state, me)
     others = wars.others(state, me)
@@ -198,7 +200,7 @@ def _army_card(r, state, me, pos, on: bool, lay, mx, my) -> int:
     comps = sum(len(units.normalize(b)) for b in troops)
     homes = sites.of_tribe(state, me, "village")
     theme.text(screen, "Votre armée", "petit_gras", INK, (x + 20, y + 6))
-    chip = f"{comps} compagnie{'s' if comps > 1 else ''} · {men} guerriers"
+    chip = f"{comps} compagnie{'s' if comps > 1 else ''} · {francais.nombre(men, 'guerrier')}"
     theme.text(screen, chip, "mini_gras", SOFT, (x + LIST_W - 14 - theme.font("mini_gras").size(chip)[0], y + 28))
     theme.text(screen, f"{len(troops)} troupe{'s' if len(troops) > 1 else ''}", "mini", NOTE, (x + 20, y + 28))
     hint = "Lever dans vos villages, voir et dissoudre vos troupes" if homes else "Il faut un village pour lever des troupes"
@@ -213,7 +215,7 @@ def _where(state, army) -> str:
     if home is None:
         return "sans village"
     d = points.lieux(state.world, home, army)
-    return "au village" if d <= troupes.ARMY_HOME else f"à {d} lieues de {places.name(home)}"
+    return "au village" if d <= troupes.ARMY_HOME else f"{francais.a_lieues(d)} {francais.de(places.name(home))}"
 
 
 def _draw_army(r, state, me, area, lay, ui, mx, my, tips) -> None:
@@ -226,7 +228,7 @@ def _draw_army(r, state, me, area, lay, ui, mx, my, tips) -> None:
     theme.text(screen, "Votre armée", "h3", INK, (x, y - 4))
     men = sum(b.population for b in troops)
     comps = sum(len(units.normalize(b)) for b in troops)
-    info = f"{comps} compagnie{'s' if comps > 1 else ''} sous les armes  ·  {men} guerriers  ·  {len(homes)} village{'s' if len(homes) > 1 else ''}"
+    info = f"{comps} compagnie{'s' if comps > 1 else ''} sous les armes  ·  {francais.nombre(men, 'guerrier')}  ·  {len(homes)} village{'s' if len(homes) > 1 else ''}"
     theme.text(screen, info, "mini", NOTE, (x, y + 24))
     y += 48
     # --- lever : une carte par village, sur deux colonnes si la place le permet ---
@@ -268,7 +270,7 @@ def _draw_army(r, state, me, area, lay, ui, mx, my, tips) -> None:
             lay["buttons"][f"asize:{site.id}:{k}"] = rect
             theme.button(screen, rect, f"{LEVY_SHORT[k]} {n}", "second", True, _hover(rect, mx, my), role="bouton_petit", active=k == key)
             if _hover(rect, mx, my):
-                tips.append(([(f"{label} : {n} guerriers", INK), ("La même part de chaque catégorie de la milice", SOFT)], mx, my, rect))
+                tips.append(([(f"{label} : {francais.nombre(n, 'guerrier')}", INK), ("La même part de chaque catégorie de la milice", SOFT)], mx, my, rect))
             sx += bw3 + 6
         share = troupes.LEVY_SHARE.get(key, troupes.LEVY_SHARE["troupe"])
         why = troupes.army_block(state, home.id, share) or ("" if chiefs.obeys(state, home) else "Ce clan n'obéit plus")
@@ -321,7 +323,7 @@ def _draw_front(r, state, me, front, area, lay, mx, my, tips) -> None:
     bottom = y + h
     head = f"Contre le pays des {_name(state, front.key)}"
     theme.text(screen, head, "h3", INK, (x, y - 4))
-    info = f"depuis {state.tick_count - front.since} semaines"
+    info = f"depuis {francais.nombre(state.tick_count - front.since, 'semaine')}"
     told = _declared(state, me, front)
     if told:
         info += f"  ·  {told}"

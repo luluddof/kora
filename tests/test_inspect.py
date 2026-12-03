@@ -31,7 +31,10 @@ def test_inspect_unexplored_is_none():
     assert hex_inspect(st, far) is None
 
 
-def test_inspect_explored_out_of_sight_has_biome_not_food():
+def test_inspect_explored_out_of_sight_has_biome_and_untouched_food():
+    """Hors de vue (2026-12-02) : ce que la terre donne sans avoir ete
+    cueillie (on ne sait pas qui y a cueilli depuis), dit "~X (hors de vue)" ;
+    aucune bande."""
     st, _pos, far = _state()
     st.vision.explored.add(far)
     st.vision.visible.discard(far)
@@ -40,7 +43,8 @@ def test_inspect_explored_out_of_sight_has_biome_not_food():
     assert info["terrain_fr"] == "Plaine"
     assert info["season_fr"] == "Printemps"
     assert info["visible"] is False
-    assert info["food"] is None
+    assert info["food"] is not None and info["food"] > 0
+    assert any(line.endswith("(hors de vue)") for line in inspect_lines(info))
     assert info["band"] is None
 
 

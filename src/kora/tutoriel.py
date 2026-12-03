@@ -9,20 +9,35 @@ son bouton Suivant. Ce qui est concerne s'eclaire (Step.target : un onglet,
 le bouton du temps, celui des cartes).
 
 On l'ouvre par le menu (Tutoriel : une partie neuve, guidee), ou dans toute
-partie par le bouton Tuto (a cote du bouton Carte) ou F1 ; il reprend ou on
-l'avait laisse. Son etat est celui de l'ECRAN (Play.ui["tuto"]), pas de la
-partie : il ne se sauve pas, ne passe pas par commands.py et ne change
-rien au jeu (il lit la partie et ce que montre l'ecran). Le dessin :
-render_tutoriel.py. N'importe pas pygame.
+partie par F1 ; il reprend ou on l'avait laisse. Son etat est celui de
+l'ECRAN (Play.ui["tuto"]), pas de la partie : il ne se sauve pas, ne passe
+pas par commands.py et ne change rien au jeu (il lit la partie et ce que
+montre l'ecran). Le dessin : render_tutoriel.py. N'importe pas pygame.
+
+Un geste de la camera se mesure A L'ECRAN, en pixels (_turned : TURN_PIXELS,
+ZOOM_RATIO ; 2026-12-02) : depuis la 0.34, le sol reste sous la souris ; de
+pres, un glisser de 300 pixels ne tourne la planete que de quelques
+centiemes de radian, et l'etape attendait 0,05 radian : seule la molette la
+faisait passer. Chaque geste demande a une etape a son test, joue par de
+vrais evenements dans la vraie boucle (tests/test_tutoriel_gestes.py).
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Callable
 
+from src.kora.globe import dist_from_zoom, ground_scale, view_params
+from src.kora.layout import HUD_HEIGHT
+
 # Le temps du "C'est fait !" avant l'etape suivante (secondes d'ecran).
 DONE_PAUSE = 1.2
+# La planete a bouge (l'etape "Bienvenue") : le sol du centre de l'ecran a
+# glisse de tant de pixels, ou la hauteur de la camera a change de tant
+# (un cran de molette : globe.ZOOM_NOTCH, 1,4).
+TURN_PIXELS = 40
+ZOOM_RATIO = 1.1
 
 
 @dataclass(frozen=True)
@@ -60,8 +75,24 @@ def mark(play) -> dict:
     }
 
 
+def moved_pixels(play, m) -> float:
+    """De combien de pixels le sol du centre de l'ecran a glisse depuis la
+    marque (la camera de maintenant ; le lacet replie sur un tour)."""
+    sw, sh = getattr(play, "sw", 1280), getattr(play, "sh", 720)
+    _cx, _cy, focal, dist = view_params(play.zoom, sw, sh, HUD_HEIGHT)
+    dyaw = (play.globe_yaw - m["yaw"] + math.pi) % (2.0 * math.pi) - math.pi
+    dpitch = play.globe_pitch - m["pitch"]
+    return ground_scale(dist, focal) * math.hypot(dyaw * math.cos(play.globe_pitch), dpitch)
+
+
+def zoom_ratio(play, m) -> float:
+    """Le rapport des hauteurs de la camera (1 : le meme zoom)."""
+    h0, h1 = dist_from_zoom(m["zoom"]) - 1.0, dist_from_zoom(play.zoom) - 1.0
+    return max(h0, h1) / max(1e-9, min(h0, h1))
+
+
 def _turned(play, m) -> bool:
-    return abs(play.globe_yaw - m["yaw"]) + abs(play.globe_pitch - m["pitch"]) > 0.05 or abs(play.zoom - m["zoom"]) > 0.15
+    return moved_pixels(play, m) >= TURN_PIXELS or zoom_ratio(play, m) >= ZOOM_RATIO
 
 
 def _unselect(play) -> None:
@@ -69,9 +100,10 @@ def _unselect(play) -> None:
     et la camera revient sur elle (il a pu tourner la planete loin d'elle)."""
     play.selected = None
     mine = _nomads(play)
-    if mine and hasattr(play, "show_place"):
-        play.show_place(mine[0].position)
-        play.pinned_hex = None
+    if mine and hasattr(play, "look_band_free"):
+        # Sur son JETON (pas le centre de son lieu), dans la carte que la
+        # fiche du tutoriel et la colonne ne cachent pas (2026-12-02).
+        play.look_band_free(mine[0])
 
 
 def _picked(play, m) -> bool:
@@ -114,7 +146,8 @@ STEPS = (
         "bienvenue", "Bienvenue",
         "Vous guidez un peuple qui vient de maîtriser le feu et la pierre taillée. Le monde est grand et "
         "vous en voyez peu : le reste dort dans le brouillard.",
-        "Tournez la planète (clic droit maintenu, puis glisser) ou zoomez (molette).",
+        "Faites glisser la planète (un bouton de la souris maintenu, ou les flèches) "
+        "ou zoomez vers la souris (molette).",
         _turned,
     ),
     Step(
@@ -130,7 +163,7 @@ STEPS = (
         "marcher", "Marcher",
         "Une bande choisie, un clic sur la carte l'y envoie. La marche est lente : quatre lieues de plaine "
         "par semaine, moins en forêt et en montagne ; le long d'une rivière, le courant aide.",
-        "Envoyez votre bande quelque part (clic gauche sur la carte).",
+        "Envoyez votre bande quelque part (un clic gauche sur la carte, sans glisser).",
         _walking,
     ),
     Step(

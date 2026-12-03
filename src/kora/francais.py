@@ -5,6 +5,17 @@ mots sans ambiguite (MOTS), des tournures pour les mots a double sens
 (PHRASES : cote/côté, ou/où...), la regle du « à », puis des corrections
 (APRES). tools/accents.py s'en est servi pour les textes du code ; la
 sauvegarde s'en sert pour les journaux des anciennes parties.
+
+L'ACCORD ET L'ELISION (2026-12-02, le testeur : « Famine : 1 morts », « 1
+peuples l'ont adopté », « Clan de Urraur », « -0.5 sem. ») : un texte qui
+porte un nombre ou un nom les fabrique ici, jamais a la main.
+  nombre(n, "mort") : "1 mort", "3 morts", "0 mort" (zero et un : au
+    singulier) ; pluriel(mot) : la regle (-s, -x, -aux), le premier groupe
+    d'un nom compose seulement ("lieu de collecte" -> "lieux de collecte").
+  de(nom), le(nom) : "d'Urraur", "de Kora", "l'Ilta" : l'elision devant
+    une voyelle ou un h (muet : les noms du jeu).
+  lieues(d), a_lieues(d) : "3 lieues", "à 1 lieue", "ici" / "sur place" (0).
+  decimal(x) : "0,5" (la virgule francaise), signe(x) : "+0,5", "-0,5".
 """
 
 import re
@@ -161,3 +172,164 @@ def convert(text: str, after: str = "") -> str:
 def needs(text: str) -> bool:
     """Un texte d'avant les accents (que de l'ASCII)."""
     return text.isascii()
+
+
+# --- l'accord, l'elision, les nombres (2026-12-02) -------------------------------------
+
+VOYELLES = set("aeiouyàâäéèêëîïôöùûüÿœæh")
+# Les mots qui arretent l'accord d'un nom compose : "lieu de collecte".
+_LIENS = {"de", "d'", "du", "des", "à", "au", "aux", "en", "par", "pour", "sur", "sans", "contre", "sous"}
+_AL_S = {"bal", "carnaval", "chacal", "festival", "récital", "régal", "val"}
+_X_S = {"landau", "sarrau", "bleu", "pneu", "émeu"}
+_OU_X = {"bijou", "caillou", "chou", "genou", "hibou", "joujou", "pou"}
+_IRREG = {"œil": "yeux", "ciel": "cieux", "travail": "travaux", "bail": "baux", "corail": "coraux", "émail": "émaux", "vitrail": "vitraux"}
+
+
+def _pluriel_mot(mot: str) -> str:
+    low = mot.lower()
+    if not low or not low[-1].isalpha():
+        return mot
+    if low in _IRREG:
+        return case_like(mot, _IRREG[low])
+    if low.endswith(("s", "x", "z")):
+        return mot
+    if low.endswith("al") and low not in _AL_S:
+        return mot[:-2] + "aux"
+    if low.endswith(("eau", "au", "eu")) and low not in _X_S:
+        return mot + "x"
+    if low in _OU_X:
+        return mot + "x"
+    return mot + "s"
+
+
+def pluriel(mot: str) -> str:
+    """Le pluriel d'un nom (et de ses adjectifs) : "village frère" ->
+    "villages frères", "lieu de collecte" -> "lieux de collecte",
+    "sem." -> "sem." (une abreviation ne change pas)."""
+    if mot.endswith("."):
+        return mot
+    out, accorde = [], True
+    for w in mot.split(" "):
+        if w.lower() in _LIENS or "'" in w:
+            accorde = False
+        out.append(_pluriel_mot(w) if accorde else w)
+    return " ".join(out)
+
+
+def nombre(n, mot: str, plur: str | None = None) -> str:
+    """ "1 mort", "3 morts", "0 mort" : un nombre et son nom accorde (zero et
+    un au singulier, comme le veut l'usage). plur : un pluriel irregulier."""
+    shown = decimal(n) if isinstance(n, float) else n
+    return f"{shown} {accorde(n, mot, plur)}"
+
+
+def accorde(n, mot: str, plur: str | None = None) -> str:
+    """Le nom seul, accorde a n : accorde(3, "mort") -> "morts". n peut etre
+    un texte deja ecrit ("1,5")."""
+    if isinstance(n, str):
+        try:
+            n = float(n.replace(",", ".").replace(" ", "").replace(" ", "").lstrip("+~≈"))
+        except ValueError:
+            return plur or pluriel(mot)
+    return (plur or pluriel(mot)) if abs(n) >= 2 else mot
+
+
+def elide(mot: str) -> bool:
+    """Le mot commence par une voyelle ou un h (muet : les noms du jeu)."""
+    return bool(mot) and mot[0].lower() in VOYELLES
+
+
+def de(nom: str) -> str:
+    """ "de Kora", "d'Urraur", "d'Ilta" """
+    return f"d'{nom}" if elide(nom) else f"de {nom}"
+
+
+def que(mot: str) -> str:
+    """ "que Kora", "qu'Ilta" """
+    return f"qu'{mot}" if elide(mot) else f"que {mot}"
+
+
+def le(nom: str, feminin: bool = False) -> str:
+    """ "le clan", "la bande", "l'ost" """
+    return f"l'{nom}" if elide(nom) else f"{'la' if feminin else 'le'} {nom}"
+
+
+def lieues(d: int, zero: str = "ici") -> str:
+    """Une distance : "1 lieue", "3 lieues" ; 0 : `zero` ("ici")."""
+    return zero if d == 0 else nombre(d, "lieue")
+
+
+def a_lieues(d: int, zero: str = "sur place") -> str:
+    """ "à 1 lieue", "à 3 lieues" ; 0 : `zero` ("sur place")."""
+    return zero if d == 0 else "à " + nombre(d, "lieue")
+
+
+def decimal(x: float, chiffres: int = 1) -> str:
+    """Un nombre a virgule a la francaise : 0.5 -> "0,5" ; 2.0 -> "2"."""
+    text = f"{x:.{chiffres}f}"
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    if text in ("-0", ""):
+        text = "0"
+    return text.replace(".", ",")
+
+
+def signe(x: float, chiffres: int = 1) -> str:
+    """Avec son signe : "+0,5", "-1,2", "0"."""
+    text = decimal(x, chiffres)
+    return text if text.startswith("-") or text == "0" else "+" + text
+
+
+# --- la relecture d'une phrase faite (le journal, les fiches) ------------------------------
+# Les phrases du jeu se fabriquent avec des noms et des nombres ("Le clan de
+# {nom}", "{n} morts") : relire() repasse derriere, pour les cas que la
+# phrase n'a pas prevus. Elle ne touche qu'a deux choses sures :
+#   - "de"/"que" devant un NOM PROPRE (majuscule) qui commence par une voyelle
+#     ou un h : "de Urraur" -> "d'Urraur", "que Ilta" -> "qu'Ilta" ;
+#   - un nom de la liste PLURIELS juste apres 0 ou 1 (un nombre seul, pas
+#     "2,1" ni "10") : "1 morts" -> "1 mort", "0 lieues" -> "0 lieue".
+_ELIDE = re.compile(r"\b([DdQq]u?)e ([AEIOUYÂÀÉÈÊÎÏÔÛH][^\W\d_]*)")
+
+PLURIELS = {
+    "morts": "mort", "personnes": "personne", "lieues": "lieue", "lieux": "lieu",
+    "semaines": "semaine", "peuples": "peuple", "anciens": "ancien", "guerriers": "guerrier",
+    "hommes": "homme", "blessés": "blessé", "bandes": "bande", "villages": "village",
+    "clans": "clan", "troupes": "troupe", "enfants": "enfant", "femmes": "femme",
+    "chasseurs": "chasseur", "ans": "an", "années": "année", "jours": "jour",
+    "naissances": "naissance", "captifs": "captif", "prisonniers": "prisonnier",
+    "bêtes": "bête", "têtes": "tête", "porteurs": "porteur", "familles": "famille",
+    "âmes": "âme", "bouches": "bouche", "savoirs": "savoir",
+    "déserteurs": "déserteur", "fuyards": "fuyard",
+    "nouveau-nés": "nouveau-né", "lieux de collecte": "lieu de collecte",
+    "chevaux": "cheval", "bœufs": "bœuf", "moutons": "mouton", "chèvres": "chèvre",
+    "pièces": "pièce", "sacs": "sac", "charges": "charge", "voyages": "voyage",
+    "routes": "route", "chemins": "chemin", "sites": "site", "fiefs": "fief",
+    "tributaires": "tributaire", "alliés": "allié", "ennemis": "ennemi",
+    "soldats": "soldat", "cavaliers": "cavalier", "archers": "archer",
+    "victimes": "victime", "disparus": "disparu", "réfugiés": "réfugié",
+    "hivers": "hiver", "étés": "été", "saisons": "saison", "récoltes": "récolte",
+}
+_PLUR_WORDS = "|".join(sorted((re.escape(w) for w in PLURIELS), key=len, reverse=True))
+_ONE_PLURAL = re.compile(r"(?<![\d,.])([-+]?[01]) (" + _PLUR_WORDS + r")\b")
+
+
+# Les phrases au verbe accorde, telles que les anciennes versions les
+# ecrivaient (les journaux des parties sauvees les gardent).
+_ONE_VERB = (
+    (re.compile(r"(?<![\d,.])1 ne sont pas revenus"), "un ne revient pas"),
+    (re.compile(r"(?<![\d,.])1 chasseurs ne reviennent pas"), "un chasseur ne revient pas"),
+    (re.compile(r"(?<![\d,.])1 peuples l'ont adopté"), "1 peuple l'a adopté"),
+    (re.compile(r"(?<![\d,.])1 personnes partent"), "1 personne part"),
+    (re.compile(r"(?<![\d,.])1 personnes s'en vont"), "1 personne s'en va"),
+)
+
+
+def relire(texte: str) -> str:
+    """Repasse sur une phrase faite : l'elision devant un nom propre et
+    l'accord apres 0 ou 1 (voir plus haut). Une phrase juste ne change pas."""
+    if not texte:
+        return texte
+    out = _ELIDE.sub(lambda m: f"{m.group(1)[0]}{'u' if m.group(1)[0] in 'Qq' else ''}'{m.group(2)}", texte)
+    for pat, good in _ONE_VERB:
+        out = pat.sub(lambda m, g=good: g[:1].upper() + g[1:] if m.start() == 0 or out[max(0, m.start() - 2):m.start()] in (". ", "! ", "? ") else g, out)
+    return _ONE_PLURAL.sub(lambda m: f"{m.group(1)} {PLURIELS[m.group(2)]}", out)

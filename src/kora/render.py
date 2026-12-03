@@ -1,9 +1,11 @@
 """LE DESSIN DE LA PARTIE (pygame) : Renderer, la planete et tout ce qui
 se pose dessus, la barre du haut, les onglets lateraux, les fiches.
 
-Renderer.draw dessine une image : la sphere (globe_draw.Planet, peinte dans
-un calque repeint seulement quand la vue, le brouillard ou les saisons
-changent), les modes de carte (relief, influence, suzerains, tournants,
+Renderer.draw dessine une image : la sphere (globe_draw.Planet, _draw_sphere :
+un fond repeint seulement quand la vue ou la saison DANS LA VUE change, et
+deux calques gardes chacun a part, le brouillard et les zones ; le mode
+Commerce garde ses points, portees et routes par vue, _trade_view), les
+modes de carte (relief, influence, suzerains, tournants,
 ressources, commerce : draw_map_modes, le bouton "Carte" : draw_map_menu),
 les lieux (draw_sites : campements, caches, villages en carres, champs ;
 le brouillard montre la MEMOIRE du joueur), les bandes et leurs jetons, les
@@ -20,20 +22,34 @@ look.country_color ; ce qui se voit d'un joueur par state.viewer.
 from __future__ import annotations
 
 import math
+import time
 
+import numpy as np
 import pygame
 
 from src.kora.atlas import build_atlas_labels
-from src.kora.globe import hex_to_globe_screen, offset_to_xyz, point_to_globe_screen, project_xyz, rotate_xyz, view_params
+from src.kora.globe import (
+    clamp_pitch,
+    hex_to_globe_screen,
+    lonlat_under,
+    offset_to_xyz,
+    point_to_globe_screen,
+    project_xyz,
+    rotate_xyz,
+    view_params,
+    xyz_from_lonlat,
+)
 from src.kora.globe_draw import (
-    FAST_SAMPLES,
     FINE_SAMPLES,
     OVERLAY_SAMPLES,
-    OVERLAY_SAMPLES_FAST,
     FOG_UNEXPLORED,
+    QUICK_BAKE,
+    QUICK_SAMPLES,
     Planet,
     hex_screen_px,
+    reproject_plan,
 )
+from src.kora import globe_gpu
 from src.kora.log import FILTER_ALL, GameLog, LogKind, group_repeats
 from src.kora.path import travel_weeks
 from src.kora.peoples import color_of
@@ -267,6 +283,38 @@ def _darken(color: tuple[int, int, int], factor: float) -> tuple[int, int, int]:
 # La fiche de survol d'une case : jamais plus large (les lignes longues vont
 # a la ligne).
 INSPECT_MAX_W = 360
+# L'IMAGE QUI S'AFFINE (2026-12-02) : la camera au repos, l'image nette se
+# fait par morceaux ; tant de secondes de calcul par image au plus (un
+# morceau commence tant qu'on est en dessous), tant de points par morceau.
+# Quand les images sont longues (la partie tourne vite : la simulation prend
+# sa part de chaque image), l'affinage prend la meme part de l'image
+# (REFINE_SHARE de sa duree) : il finit en un temps semblable, sans figer.
+REFINE_BUDGET = 0.010
+REFINE_SHARE = 0.25
+REFINE_CHUNK = 60_000
+# L'image nette en arriere-plan pendant un geste (Renderer._advance_ref) :
+# peu de temps par image, de petits morceaux (l'image du geste reste fluide).
+REF_BUDGET = 0.008
+REF_CHUNK = 20_000
+# Des images deja longues (la partie tourne vite) : la moitie.
+REF_SLOW = 0.030
+# Les trous de l'image qui suit la main (le neuf) prennent l'image rapide,
+# a tant de points par pixel (au moins tant de points par trou).
+QUICK_HOLE_DENSITY = 0.05
+# ... et pas plus de tant de secondes pour tous les trous d'une image (un
+# grand saut, Tab, les fleches : moins de points, l'image reste fluide).
+HOLE_BUDGET = 0.006
+# Le fondu de l'image du geste vers l'image nette : tant d'images.
+FADE_FRAMES = 6
+# Au repos, l'image nette faite, les tuiles autour de la vue se cuisent
+# d'avance (Planet.prefetch_steps) : tant de secondes par image, pas quand
+# l'image dure deja plus que PREFETCH_SLOW (la partie tourne vite).
+PREFETCH_BUDGET = 0.004
+PREFETCH_SLOW = 0.030
+# La fiche de survol revient apres un geste quand la souris s'est arretee
+# tant de secondes.
+HOVER_REST = 0.25
+QUICK_HOLE_MIN = 600
 
 
 class Renderer:
@@ -294,11 +342,87 @@ class Renderer:
         self._atlas_key = None
         self._planet: Planet | None = None
         self._layer: pygame.Surface | None = None
+        # LA PLANETE PAR LA CARTE GRAPHIQUE (2026-12-03, globe_gpu) : nette a
+        # chaque image, refaite quand la vue ou ce qu'elle montre change
+        # (_gpu_key). None : pas encore essayee ; False : indisponible (le
+        # dessin par le processeur, plus bas, prend le relais).
+        self._gpu = None
+        self._gpu_key = None
+        # La cle du fond net (_base) : (vue, planet.base_key()) ; None : a refaire.
         self._layer_key = None
-        self._layer_fine = False
         self._dyn_key = None
-        self._over = None
         self._base = None
+        self._base_tex = None
+        # Les calques de la carte, chacun avec sa cle (Renderer._draw_sphere).
+        self._fog_over = None
+        self._fog_key = None
+        self._zone_over = None
+        self._zone_over_key = None
+        self._under = None
+        self._under_key = None
+        # L'IMAGE QUI S'AFFINE (2026-12-02). camera_busy : le joueur tient ou
+        # fait bouger la camera (Play le dit a chaque image) : l'image reste
+        # rapide (douce, jamais en gros pixels). Au repos, l'image nette se
+        # fait par morceaux (_job), au plus refine_budget secondes par image
+        # (None : d'une traite). _shown : ce que montre le calque ("quick",
+        # "fine", None : rien encore) ; _view_last : la planete et la vue
+        # de la derniere image.
+        self.camera_busy = False
+        self.refine_budget = REFINE_BUDGET
+        self._shown = None
+        self._view_last = None
+        self._quick_key = None
+        self._job = None
+        self._job_key = None
+        self._sphere_at = None
+        self._frame_period = 0.0
+        # L'IMAGE QUI SUIT LA MAIN : la derniere image nette (sans rivieres
+        # ni noms) et sa vue, reprojetees pendant un geste (_paint_moving) ;
+        # les surfaces gardees de l'eclairage et du cadre de la planete.
+        self._ref = None
+        self._ref_job = None
+        self._ref_job_key = None
+        # La reference se fait pour la vue OU SERA la camera quand elle sera
+        # finie (sa vitesse, la duree des references d'avant) : la camera qui
+        # glisse la trouve devant elle, pas derriere.
+        self._cam_track = None
+        self._cam_vel = (0.0, 0.0)
+        self._ref_dur = 0.8
+        self._ref_started = 0.0
+        # Le calque montre-t-il l'image reprojetee (alors l'image nette, au
+        # lacher, se compose hors de l'ecran et la remplace d'un fondu) ?
+        self._repro = False
+        # Le fondu de l'image d'avant vers l'image nette : (surface, images
+        # restantes), ou None.
+        self._fade = None
+        # Le temps d'un point de l'image rapide des trous (mesure, lisse).
+        self._hole_rate = 6e-7
+        # Les tuiles cuites d'avance au repos : le calcul et sa vue.
+        self._prefetch = None
+        self._prefetch_key = None
+        self._kept: dict = {}
+        self._frame_key = None
+        # Le bord de la planete repris de l'image nette (_ring_from) : ses
+        # pixels, pour une vue.
+        self._ring = None
+        self._ring_key = None
+        # La fiche de survol : placee (draw_inspect), dessinee par-dessus
+        # (draw_hover) ; retenue pendant un geste, jusqu'a un repos de la souris.
+        self._hover_card = None
+        self._hover_held = False
+        self._hover_mouse = None
+        self._hover_since = 0.0
+        # Le mode Commerce : sa geometrie par vue (_trade_view), les deux
+        # villages de chaque route, les lignes de sa legende deja ecrites.
+        self._trade_geo_key = None
+        self._trade_geo: dict = {}
+        self._trade_pairs: dict = {}
+        self._legend_texts: dict = {}
+        # La fiche de survol se redessine a chaque image, son texte change
+        # rarement : ses lignes coupees et sa largeur, gardees (_wrapped).
+        self._wrap_memo: dict = {}
+        # Les dalles des nouvelles deja faites (draw_toasts), bornees.
+        self._toast_memo: dict = {}
         self.band_hits: dict = {}
         self.toast_hits: list = []
         # "zones" (teinte des zones d'influence) ou "relief".
@@ -357,8 +481,23 @@ class Renderer:
         return self._planet
 
     def _draw_sphere(self, state: GameState, yaw: float, pitch: float, zoom: float) -> None:
-        # La planete est peinte dans un calque, repeint seulement si la vue,
-        # le brouillard ou les saisons changent ; sinon on le recopie.
+        # La planete est peinte dans un calque (_layer), recopie a chaque image.
+        # LA CAMERA QUI BOUGE (ou que le joueur tient) : L'IMAGE QUI SUIT LA
+        # MAIN (_paint_moving) - la derniere image nette reprojetee sur la vue
+        # du moment, l'image rapide (Planet.quick_view) dans ses seuls trous ;
+        # sans image nette de reference, l'image rapide partout. AU REPOS :
+        # l'image nette se fait PAR MORCEAUX (_refine), quelques millisecondes
+        # par image : hors de l'ecran apres l'image reprojetee (puis un fondu,
+        # FADE_FRAMES images), bande par bande a l'ecran apres l'image rapide ;
+        # jamais un bloc d'une demi-seconde (L'IMAGE QUI S'AFFINE, 2026-12-02).
+        # La premiere image d'un monde, elle, est nette d'un coup.
+        # L'image nette, elle, ne se refait que pour ce qui change sous les
+        # yeux (LE GALOP) : le fond avec la vue, la saison DES RANGEES QU'IL
+        # MONTRE, le mode de carte ; le brouillard et les zones chacun a part.
+        now = time.perf_counter()
+        last, self._sphere_at = self._sphere_at, now
+        # La duree de l'image d'avant (bornee) : l'affinage en prend sa part.
+        self._frame_period = 0.0 if last is None else min(0.2, now - last)
         planet = self._planet_for(state.world)
         sw, sh = self.screen.get_size()
         cx, cy, focal, dist = view_params(zoom, sw, sh, HUD_HEIGHT)
@@ -368,55 +507,527 @@ class Renderer:
         planet.res_on = self.map_mode == "ressources"
         planet.res_hidden = resources.hidden_for(state.tribes.get(getattr(state, "viewer", None))) if getattr(state, "tribes", None) else frozenset()
         planet.trade_on = self.map_mode == "commerce"
+        fog_gen = planet.sync_fog(state)
         if planet.zones_on:
             planet.sync_zones(state)
-        # LE FOND (les sols) ne change qu'avec la vue, la saison, le mode de
-        # carte ; LES CALQUES (brouillard, zones) avec la partie. La partie
-        # qui avance ne refait que les calques : la carte ne se pixelise plus
-        # a chaque semaine.
         view_key = (sw, sh, yaw, pitch, dist)
-        base_key = (view_key, planet.base_key())
-        dyn_key = (planet.sync_fog(state), planet.zone_key(), planet.sync_fields(self._seen_fields(state)))
+        fields_gen = planet.sync_fields(self._seen_fields(state))
         layer = self._layer
         if layer is None or layer.get_size() != (sw, sh):
             layer = self._layer = pygame.Surface((sw, sh))
             self._base = pygame.Surface((sw, sh))
             self._layer_key = None
+            self._shown = None
         clip = pygame.Rect(0, HUD_HEIGHT, sw, sh - HUD_HEIGHT)
-        redo = False
-        if self._layer_key is not None and self._layer_key[0] == view_key and self._layer_key != base_key:
-            # La meme vue, une saison qui avance ou un autre mode de carte :
-            # le fond net d'un coup (ses sols sont gardes), sans passer par
-            # l'image rapide.
-            self._paint_base(self._base, state, planet, yaw, pitch, cx, cy, focal, dist, max(FINE_SAMPLES, clip.width * clip.height))
-            self._layer_key = base_key
-            self._layer_fine = True
-            redo = True
-        elif self._layer_key != base_key:
-            # La vue change (glisser, zoom) : un fond rapide...
-            self._paint_base(self._base, state, planet, yaw, pitch, cx, cy, focal, dist, FAST_SAMPLES)
-            self._layer_key = base_key
-            self._layer_fine = False
-            redo = True
-        elif not self._layer_fine:
-            # ...puis net des que la vue s'arrete.
-            self._paint_base(self._base, state, planet, yaw, pitch, cx, cy, focal, dist, max(FINE_SAMPLES, clip.width * clip.height))
-            self._layer_fine = True
-            redo = True
-        if redo or self._dyn_key != dyn_key:
-            samples = OVERLAY_SAMPLES if self._layer_fine else OVERLAY_SAMPLES_FAST
-            self._over = planet.overlays(state, yaw, pitch, cx, cy, focal, dist, clip, samples)
-            self._dyn_key = dyn_key
-            layer.blit(self._base, (0, 0))
-            if self._over is not None:
-                zone_surf, fog_surf, pos = self._over
-                if zone_surf is not None:
-                    layer.blit(zone_surf, pos)
-                layer.blit(fog_surf, pos, special_flags=pygame.BLEND_MULT)
+        here = (planet, view_key)
+        gpu = self._gpu_globe()
+        if gpu is not None and self._paint_gpu(gpu, layer, state, planet, yaw, pitch, cx, cy, focal, dist, here, fog_gen, fields_gen):
+            self._view_last = here
+            self.screen.blit(layer, (0, 0))
+            return
+        moving = self._shown is None or self._view_last != here
+        # Le calque montre-t-il un autre monde (le titre, avant la partie) ?
+        other = self._view_last is None or self._view_last[0] is not planet
+        self._view_last = here
+        ref = self._ref
+        if (self._shown != "fine" or other) and (ref is None or ref[0][0] is not planet or ref[0][2] != (sw, sh)):
+            # LA PREMIERE IMAGE D'UN MONDE (le chargement, le titre, une autre
+            # taille d'ecran) : nette d'un coup (quelques centaines de
+            # millisecondes, une fois), jamais des pavés puis une coupure
+            # nette / floue qui descend.
+            self._job = None
+            self._ref_job = None
+            self._repro = True
+            beat = time.perf_counter()
+            for _ in self._refine(state, planet, yaw, pitch, cx, cy, focal, dist, clip, view_key, fog_gen, fields_gen):
+                if time.perf_counter() - beat > 0.2:
+                    # La fenetre repond pendant ce temps (Windows ne la dit
+                    # pas « figee ») ; les evenements attendent leur tour.
+                    pygame.event.pump()
+                    beat = time.perf_counter()
+            self._fade = None
+            self.screen.blit(layer, (0, 0))
+            return
+        if moving or (self.camera_busy and self._shown != "fine"):
+            # La vue bouge, ou la main tient la camera : l'image qui suit la
+            # main (la derniere image nette reprojetee ; l'image rapide dans
+            # ses trous), refaite si la vue ou la partie a change ; jamais
+            # l'affinage visible. En arriere-plan, l'image nette d'une vue
+            # recente se prepare (_ref_job) : la reference se rapproche.
+            self._job = None
+            quick = (here, fog_gen, planet.zone_key(), fields_gen, planet.mode_key(), planet.season_gen())
+            if moving or self._shown != "quick" or self._quick_key != quick:
+                self._paint_moving(layer, state, planet, yaw, pitch, cx, cy, focal, dist, clip)
+                self._quick_key = quick
+            self._shown = "quick"
+            self._track_camera(now, yaw, pitch)
+            self._advance_ref(state, planet, yaw, pitch, cx, cy, focal, dist, clip)
+            self.screen.blit(layer, (0, 0))
+            return
+        self._ref_job = None
+        if self._job is not None and self._job_key != (here, planet.mode_key()):
+            # Le mode de carte a change en route : l'affinage repart.
+            self._job = None
+        fresh = (
+            self._shown == "fine"
+            and self._layer_key == (view_key, planet.base_key())
+            and self._fog_key == (here, fog_gen)
+            and self._zone_over_key == (here, planet.zone_key(), fields_gen)
+        )
+        if not fresh and self._job is None:
+            self._job = self._refine(state, planet, yaw, pitch, cx, cy, focal, dist, clip, view_key, fog_gen, fields_gen)
+            self._job_key = (here, planet.mode_key())
+        if self._job is not None:
+            self._advance(state, planet, yaw, pitch, cx, cy, focal, dist)
+        elif fresh:
+            self._advance_prefetch(planet, yaw, pitch, cx, cy, focal, dist, clip, here)
+        self.screen.blit(layer, (0, 0))
+        if self._fade is not None:
+            # L'image nette vient de remplacer celle du geste : celle-ci
+            # s'efface en quelques images (pas de saut).
+            surf, left = self._fade
+            surf.set_alpha(int(255 * left / (FADE_FRAMES + 1)))
+            self.screen.blit(surf, (0, 0))
+            self._fade = (surf, left - 1) if left > 1 else None
+
+    def _gpu_globe(self):
+        """La planete par la carte graphique (globe_gpu.shared), ou None."""
+        if self._gpu is None:
+            self._gpu = globe_gpu.shared() or False
+        return self._gpu or None
+
+    def _paint_gpu(self, gpu, layer, state, planet, yaw, pitch, cx, cy, focal, dist, here, fog_gen, fields_gen) -> bool:
+        """LA PLANETE PAR LA CARTE GRAPHIQUE : toute l'image nette d'un coup
+        (quelques millisecondes), refaite seulement si la vue, le brouillard,
+        les zones, les champs, le mode de carte ou la saison ont change ;
+        puis le lisere, les rivieres et l'atlas par-dessus. False : la carte
+        graphique a echoue (le processeur reprend, pour toute la partie)."""
+        key = (here, cx, cy, focal, fog_gen, planet.zone_key(), fields_gen, planet.mode_key(), planet.season_gen())
+        if key != self._gpu_key:
+            try:
+                gpu.draw(layer, planet, yaw, pitch, cx, cy, focal, dist, HUD_HEIGHT)
+            except Exception as exc:
+                globe_gpu.REASON = f"{type(exc).__name__}: {exc}"
+                self._gpu = False
+                self._gpu_key = None
+                self._shown = None
+                return False
+            self._limb_line(layer, cx, cy, focal, dist)
             planet.draw_rivers(layer, state, yaw, pitch, cx, cy, focal, dist)
             if dist >= 1.72:
                 self._draw_atlas_globe(layer, state, planet, yaw, pitch, cx, cy, focal, dist)
-        self.screen.blit(layer, (0, 0))
+            self._gpu_key = key
+        self._job = None
+        self._ref_job = None
+        self._fade = None
+        self._shown = "fine"
+        return True
+
+    def _advance(self, state, planet, yaw, pitch, cx, cy, focal, dist) -> None:
+        """Quelques morceaux de l'image nette, tant qu'on reste sous le budget
+        de l'image ; les rivieres (et les noms de l'atlas) sur les bandes
+        nettes qu'elle montre deja."""
+        start = time.perf_counter()
+        budget = self.refine_budget
+        if budget is not None:
+            budget = max(budget, REFINE_SHARE * self._frame_period)
+        rects = []
+        while self._job is not None:
+            try:
+                out = next(self._job)
+            except StopIteration:
+                self._job = None
+                break
+            if out is not None:
+                rects.append(out)
+            if budget is not None and time.perf_counter() - start >= budget:
+                break
+        if rects and self._job is not None:
+            layer = self._layer
+            layer.set_clip(rects[0].unionall(rects[1:]))
+            planet.draw_rivers(layer, state, yaw, pitch, cx, cy, focal, dist)
+            if dist >= 1.72:
+                self._draw_atlas_globe(layer, state, planet, yaw, pitch, cx, cy, focal, dist)
+            layer.set_clip(None)
+
+    def _refine(self, state, planet, yaw, pitch, cx, cy, focal, dist, clip, view_key, fog_gen, fields_gen):
+        """L'IMAGE NETTE PAR MORCEAUX (un generateur : un yield entre deux
+        morceaux) : ce qui est perime seulement - le brouillard de la vue, les
+        zones, puis le fond, bande par bande, de la souris vers les bords
+        (chaque bande nette se montre aussitot a la place de l'image rapide,
+        avec ses calques). A la fin, l'image entiere se compose d'un coup, par
+        les memes operations que toujours : la meme au pixel pres."""
+        here = (planet, view_key)
+        fog_key = (here, fog_gen)
+        fog_over = self._fog_over
+        if self._fog_key != fog_key:
+            fog_over = yield from planet.fog_steps(state, yaw, pitch, cx, cy, focal, dist, clip, OVERLAY_SAMPLES, REFINE_CHUNK)
+            yield None
+        zone_key = (here, planet.zone_key(), fields_gen)
+        zone_over = self._zone_over
+        if self._zone_over_key != zone_key:
+            zone_over = yield from planet.zone_steps(state, yaw, pitch, cx, cy, focal, dist, clip, OVERLAY_SAMPLES, REFINE_CHUNK)
+            yield None
+        seasons = planet.season_gen()
+        painted = False
+        if self._shown != "fine" or self._layer_key != (view_key, planet.base_key()):
+            # Par bandes a l'ecran seulement apres l'image rapide seule ;
+            # apres l'image reprojetee (deja nette, presque partout), hors de
+            # l'ecran, puis d'un fondu.
+            show = self._shown != "fine" and not self._repro
+            my = pygame.mouse.get_pos()[1]
+            first = my if clip.top <= my < clip.bottom else int(cy)
+            fine = max(FINE_SAMPLES, clip.width * clip.height)
+            steps = planet.texture_steps(state, yaw, pitch, cx, cy, focal, dist, clip, fine, REFINE_CHUNK, first, show)
+            while True:
+                try:
+                    band = next(steps)
+                except StopIteration as done:
+                    tex = done.value
+                    break
+                if band is not None:
+                    self._show_band(band, fog_over, zone_over, cx, cy, focal, dist)
+                    yield band[2]
+                else:
+                    yield None
+            surf = tex[0] if tex is not None else None
+            if surf is None or surf is not self._base_tex:
+                yield None
+                self._paint_base(self._base, tex, cx, cy, focal, dist)
+                self._base_tex = surf
+                painted = True
+                yield None
+            # La cle du fond peint : la saison des rangees qu'il montre (une
+            # saison qui a change pendant l'affinage : il se recolore ensuite).
+            self._layer_key = (view_key, planet.base_key() if planet.season_gen() == seasons else None)
+        self._fog_over, self._fog_key = fog_over, fog_key
+        self._zone_over, self._zone_over_key = zone_over, zone_key
+        layer = self._layer
+        sw, sh = layer.get_size()
+        under = self._under
+        if under is None or under.get_size() != (sw, sh):
+            under = self._under = pygame.Surface((sw, sh))
+            painted = True
+        if painted or self._under_key != zone_key:
+            # Le sol et les zones, gardes ensemble : le brouillard qui bouge
+            # ne refait que sa multiplication par-dessus.
+            under.blit(self._base, (0, 0))
+            if zone_over is not None and zone_over[0] is not None:
+                under.blit(zone_over[0], zone_over[1])
+            self._under_key = zone_key
+            # Hors de l'ecran jusqu'ici : la suite (ce qui se voit) d'un coup.
+            yield None
+        if self._shown != "fine" and self._repro:
+            # L'image du geste, gardee pour le fondu vers l'image nette.
+            old = self._kept_surface("fade", layer.get_size(), layer)
+            old.blit(layer, (0, 0))
+            self._fade = (old, FADE_FRAMES)
+        layer.blit(under, (0, 0))
+        if fog_over is not None:
+            layer.blit(fog_over[0], fog_over[1], special_flags=pygame.BLEND_MULT)
+        # La reference du prochain geste : cette image, sans rivieres ni noms
+        # (eux se redessinent a chaque image du geste).
+        ref = self._kept_surface("ref", layer.get_size(), layer)
+        ref.blit(layer, (0, 0))
+        self._keep_ref(planet, ref, (yaw, pitch, cx, cy, focal, dist), clip)
+        planet.draw_rivers(layer, state, yaw, pitch, cx, cy, focal, dist)
+        if dist >= 1.72:
+            self._draw_atlas_globe(layer, state, planet, yaw, pitch, cx, cy, focal, dist)
+        self._shown = "fine"
+
+    def _show_band(self, band, fog_over, zone_over, cx, cy, focal, dist) -> None:
+        """Une bande nette du fond, avec ses calques nets, a la place de
+        l'image rapide (le reste de l'image ne bouge pas)."""
+        surf, pos, rect = band
+        layer = self._layer
+        layer.set_clip(rect)
+        self._paint_background(layer, cx, cy, focal, dist)
+        layer.blit(surf, pos)
+        self._limb_line(layer, cx, cy, focal, dist)
+        if zone_over is not None and zone_over[0] is not None:
+            layer.blit(zone_over[0], zone_over[1])
+        if fog_over is not None:
+            layer.blit(fog_over[0], fog_over[1], special_flags=pygame.BLEND_MULT)
+        layer.set_clip(None)
+
+    def _paint_quick(self, layer, state, planet, yaw, pitch, cx, cy, focal, dist, clip) -> None:
+        """L'image de la camera qui bouge : le fond, la planete rapide et
+        douce (sol, zones, brouillard melanges), les rivieres, l'atlas."""
+        self._paint_background(layer, cx, cy, focal, dist)
+        quick = planet.quick_view(state, yaw, pitch, cx, cy, focal, dist, clip)
+        if quick is not None:
+            layer.blit(quick[0], quick[1])
+        self._limb_line(layer, cx, cy, focal, dist)
+        planet.draw_rivers(layer, state, yaw, pitch, cx, cy, focal, dist)
+        if dist >= 1.72:
+            self._draw_atlas_globe(layer, state, planet, yaw, pitch, cx, cy, focal, dist)
+
+    def _kept_surface(self, name: str, size, like) -> pygame.Surface:
+        """Une surface gardee (au format de `like`), refaite si sa taille
+        change : pas d'allocation de la taille de l'ecran a chaque image."""
+        surf = self._kept.get(name)
+        if surf is None or surf.get_size() != tuple(size):
+            surf = self._kept[name] = pygame.Surface(size, 0, like)
+        return surf
+
+    def _keep_ref(self, planet, surf, view, clip) -> None:
+        """La reference des gestes : une image nette de la planete (sans
+        rivieres ni noms), sa vue, son cadre ; valable pour cette planete, ce
+        mode de carte et cette taille d'ecran."""
+        self._ref = ((planet, planet.mode_key(), surf.get_size()), surf, view, clip.copy())
+
+    def _paint_moving(self, layer, state, planet, yaw, pitch, cx, cy, focal, dist, clip) -> None:
+        """L'IMAGE QUI SUIT LA MAIN (2026-12-02) : la derniere image nette,
+        reprojetee sur la vue du moment (globe_draw.reproject_plan : des blocs
+        de pixels nets, decales comme la sphere le veut ; un zoom la remet
+        d'abord a l'echelle ; la ou aucun bloc ne tient, pixel par pixel ;
+        l'eclairage se corrige a part). Seuls les trous
+        (ce que l'image nette n'avait pas : un bord neuf) prennent l'image
+        rapide, calculee sur eux seuls. Sans reference (le premier geste, un
+        autre mode de carte) : l'image rapide partout."""
+        ref = self._ref
+        self._fade = None
+        if ref is None or ref[0] != (planet, planet.mode_key(), layer.get_size()):
+            self._repro = False
+            self._paint_quick(layer, state, planet, yaw, pitch, cx, cy, focal, dist, clip)
+            return
+        self._repro = True
+        _key, surf, old, old_clip = ref
+        plan = reproject_plan(old, (yaw, pitch, cx, cy, focal, dist), old_clip, clip)
+        self._paint_background(layer, cx, cy, focal, dist)
+        holes = plan["holes"] or ()
+        # Les trous a l'image rapide, plus fine que celle de l'ecran entier
+        # (QUICK_HOLE_DENSITY points par pixel), mais pas plus de points en
+        # tout qu'elle (de grands trous : un geste rapide) ; les tuiles qui
+        # leur manquent se cuisent QUICK_BAKE secondes pour toute l'image.
+        # Et en HOLE_BUDGET secondes (le temps d'un point mesure aux images
+        # d'avant) : un grand saut a moins de points.
+        area = sum(h.width * h.height for h in holes)
+        total = min(QUICK_SAMPLES, area * QUICK_HOLE_DENSITY, HOLE_BUDGET / self._hole_rate)
+        share = total / max(1.0, area * QUICK_HOLE_DENSITY)
+        start = time.perf_counter()
+        planet.bake_deadline = start + QUICK_BAKE
+        used = 0
+        for hole in holes:
+            samples = int(min(QUICK_SAMPLES, max(QUICK_HOLE_MIN, hole.width * hole.height * QUICK_HOLE_DENSITY * share)))
+            used += samples
+            quick = planet.quick_view(state, yaw, pitch, cx, cy, focal, dist, hole, samples, hole=True)
+            if quick is not None:
+                layer.blit(quick[0], quick[1])
+        planet.bake_deadline = None
+        if used:
+            rate = (time.perf_counter() - start) / used
+            self._hole_rate = min(1e-4, max(1e-8, 0.7 * self._hole_rate + 0.3 * rate))
+        src = surf
+        if plan["scale"] is not None:
+            rect, size = plan["scale"]
+            src = self._kept_surface("ref_scaled", size, surf)
+            pygame.transform.smoothscale(surf.subsurface(rect), size, src)
+        seq = []
+        for xs, ys, us, vs, ws, size in plan["blits"]:
+            seq.extend(
+                (src, (x, y), (u, v, w, size))
+                for x, y, u, v, w in zip(xs.tolist(), ys.tolist(), us.tolist(), vs.tolist(), ws.tolist())
+            )
+        layer.blits(seq, doreturn=False)
+        if plan["gather"]:
+            # La ou aucun bloc ne tient : chaque pixel prend le sien.
+            dst = pygame.surfarray.pixels2d(layer)
+            pix = pygame.surfarray.pixels2d(surf)
+            for x, y, u, v in plan["gather"]:
+                dst[x, y] = pix[u, v]
+            del dst, pix
+        if plan["light"] is not None:
+            self._relight(layer, plan["light"], plan["origin"], plan["step"])
+        self._planet_frame(layer, cx, cy, focal, dist)
+        self._limb_line(layer, cx, cy, focal, dist)
+        if tuple(old[2:]) == (cx, cy, focal, dist):
+            self._ring_from(layer, surf, cx, cy, focal, dist)
+        planet.draw_rivers(layer, state, yaw, pitch, cx, cy, focal, dist)
+        if dist >= 1.72:
+            self._draw_atlas_globe(layer, state, planet, yaw, pitch, cx, cy, focal, dist)
+
+    def _ring_from(self, layer, surf, cx, cy, focal, dist) -> None:
+        """Le bord de la planete (quelques pixels de part et d'autre, avec son
+        lisere) tel que l'image nette le montre : au meme zoom, il n'a pas
+        bouge ; le brouillard l'y assombrit (le lisere vif de l'image rapide
+        s'eteindrait au lacher)."""
+        sw, sh = layer.get_size()
+        key = (sw, sh, cx, cy, focal, dist)
+        if self._ring_key != key:
+            limb = focal / math.sqrt(max(1e-4, dist * dist - 1.0))
+            xs, ys = [], []
+            lo, hi = limb - 2.5, limb + 3.5
+            for y in range(max(HUD_HEIGHT, int(cy - hi) - 1), min(sh, int(cy + hi) + 2)):
+                d = y + 0.5 - cy
+                if abs(d) > hi:
+                    continue
+                wo = math.sqrt(hi * hi - d * d)
+                wi = math.sqrt(max(0.0, lo * lo - d * d))
+                for a, b in ((cx - wo, cx - wi), (cx + wi, cx + wo)):
+                    x0, x1 = max(0, math.ceil(a - 0.5)), min(sw - 1, math.floor(b - 0.5))
+                    if x1 >= x0:
+                        xs.append(np.arange(x0, x1 + 1, dtype=np.int32))
+                        ys.append(np.full(x1 - x0 + 1, y, dtype=np.int32))
+            self._ring = (np.concatenate(xs), np.concatenate(ys)) if xs else None
+            self._ring_key = key
+        if self._ring is not None:
+            dst = pygame.surfarray.pixels2d(layer)
+            dst[self._ring] = pygame.surfarray.pixels2d(surf)[self._ring]
+            del dst
+
+    def _relight(self, layer, ratio, origin, step) -> None:
+        """L'eclairage de la vue du moment sur des pixels eclaires pour une
+        autre : chaque pixel fois `ratio` (le rapport au point de la grille le
+        plus proche). Une multiplication de pygame n'assombrit que : la
+        part au-dela de 1 s'ajoute (le pixel fois ratio - 1), a part."""
+        gh, gw = ratio.shape
+        size = (gw * step, gh * step)
+        neg = np.clip(np.rint(np.minimum(ratio, 1.0) * 256.0), 0, 255).astype(np.uint8)
+        pos = np.clip(np.rint((np.maximum(ratio, 1.0) - 1.0) * 256.0), 0, 255).astype(np.uint8)
+        area = pygame.Rect(origin, size)
+        dark = self._gray("light_dark", neg, size, layer)
+        if pos.any():
+            more = self._gray("light_more", pos, size, layer)
+            extra = self._kept_surface("light_extra", size, layer)
+            extra.blit(layer, (0, 0), area)
+            extra.blit(more, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+            layer.blit(dark, area.topleft, special_flags=pygame.BLEND_RGB_MULT)
+            layer.blit(extra, area.topleft, special_flags=pygame.BLEND_RGB_ADD)
+        else:
+            layer.blit(dark, area.topleft, special_flags=pygame.BLEND_RGB_MULT)
+
+    def _gray(self, name: str, values, size, like) -> pygame.Surface:
+        """Une image grise (values : rangees x colonnes, 0..255) agrandie a
+        `size` (chaque point sur son carre), dans des surfaces gardees."""
+        gh, gw = values.shape
+        small = self._kept_surface(name + "_small", (gw, gh), like)
+        view = pygame.surfarray.pixels3d(small)
+        view[...] = values.T[:, :, None]
+        del view
+        big = self._kept_surface(name, size, like)
+        # Au plus proche (pas en douceur : quatre fois plus vite) : d'un point
+        # de la grille au suivant, l'eclairage change de moins d'un pour cent.
+        pygame.transform.scale(small, size, big)
+        return big
+
+    def _planet_frame(self, layer, cx, cy, focal, dist) -> None:
+        """Hors de la planete (et sur son dernier pixel) : le fond, par-dessus
+        les blocs de l'image qui suit la main (un bloc au bord deborde)."""
+        sw, sh = layer.get_size()
+        limb = focal / math.sqrt(max(1e-4, dist * dist - 1.0))
+        corner = max(math.hypot(cx - x, cy - y) for x in (0, sw) for y in (HUD_HEIGHT, sh))
+        if limb - 1.0 >= corner:
+            return
+        key = (sw, sh, cx, cy, focal, dist)
+        frame = self._kept_surface("frame", (sw, sh), layer)
+        if self._frame_key != key:
+            self._paint_background(frame, cx, cy, focal, dist)
+            pygame.draw.circle(frame, (255, 0, 255), (int(cx), int(cy)), max(0, int(limb - 1.0)))
+            frame.set_colorkey((255, 0, 255))
+            self._frame_key = key
+        layer.blit(frame, (0, 0))
+
+    def _advance_ref(self, state, planet, yaw, pitch, cx, cy, focal, dist, clip) -> None:
+        """Pendant que la camera bouge : l'image nette d'une vue recente se
+        fait en arriere-plan, quelques millisecondes par image, sans rien
+        changer a l'ecran ; finie, elle devient la reference des gestes (la
+        planete du titre qui tourne sans fin, un long glisser, les fleches
+        tenues : l'image reste nette)."""
+        if self.refine_budget is None:
+            return
+        if self._ref_job is None or self._ref_job_key != (planet, planet.mode_key(), self.screen.get_size()):
+            yaw, pitch = self._ahead(yaw, pitch, cx, cy, focal, dist)
+            self._ref_job = self._ref_steps(state, planet, yaw, pitch, cx, cy, focal, dist, clip)
+            self._ref_job_key = (planet, planet.mode_key(), self.screen.get_size())
+            self._ref_started = time.perf_counter()
+        start = time.perf_counter()
+        budget = REF_BUDGET if self._frame_period <= REF_SLOW else REF_BUDGET * 0.5
+        while self._ref_job is not None:
+            try:
+                next(self._ref_job)
+            except StopIteration:
+                self._ref_job = None
+                # La nouvelle reference se montre a l'image suivante.
+                self._quick_key = None
+                took = time.perf_counter() - self._ref_started
+                self._ref_dur = min(3.0, max(0.1, 0.5 * self._ref_dur + 0.5 * took))
+                break
+            if time.perf_counter() - start >= budget:
+                break
+
+    def _ahead(self, yaw, pitch, cx, cy, focal, dist) -> tuple[float, float]:
+        """La vue ou sera la camera quand la reference commencee maintenant
+        sera finie (sa vitesse fois la duree des references d'avant) ; le sol
+        du centre de l'ecran n'y avance pas de plus d'une demi-largeur
+        d'ecran (un elan qui ralentit, une main qui hesite)."""
+        vy, vp = self._cam_vel
+        if not (vy or vp):
+            return yaw, pitch
+        t = self._ref_dur
+        ground = lonlat_under(0.0, 0.0, yaw, pitch, dist)
+        if ground is not None:
+            at = project_xyz(*rotate_xyz(*xyz_from_lonlat(*ground), yaw + vy * t, clamp_pitch(pitch + vp * t)), cx, cy, focal, dist)
+            shift = math.inf if at is None else math.hypot(at[0] - cx, at[1] - cy)
+            limit = 0.5 * self.screen.get_width()
+            if shift > limit:
+                t *= limit / shift
+        return yaw + vy * t, clamp_pitch(pitch + vp * t)
+
+    def _track_camera(self, now: float, yaw: float, pitch: float) -> None:
+        """La vitesse de la camera (radians par seconde, lissee) ; nulle
+        apres un arret."""
+        last, self._cam_track = self._cam_track, (now, yaw, pitch)
+        if last is None or not 0.0 < now - last[0] < 0.25:
+            self._cam_vel = (0.0, 0.0)
+            return
+        dt = now - last[0]
+        vy = ((yaw - last[1] + math.pi) % (2.0 * math.pi) - math.pi) / dt
+        vp = (pitch - last[2]) / dt
+        ovy, ovp = self._cam_vel
+        self._cam_vel = (0.6 * ovy + 0.4 * vy, 0.6 * ovp + 0.4 * vp)
+
+    def _advance_prefetch(self, planet, yaw, pitch, cx, cy, focal, dist, clip, here) -> None:
+        """Au repos, l'image nette finie : quelques millisecondes de tuiles
+        cuites d'avance autour de la vue (Planet.prefetch_steps) ; rien a
+        l'ecran ne change."""
+        if self.refine_budget is None or self._frame_period > PREFETCH_SLOW:
+            return
+        key = (here, planet.mode_key())
+        if self._prefetch_key != key:
+            # Le pas des trous de l'image qui suit la main.
+            step = max(1, math.ceil(math.sqrt(1.0 / QUICK_HOLE_DENSITY)))
+            self._prefetch = planet.prefetch_steps(yaw, pitch, cx, cy, focal, dist, clip, step)
+            self._prefetch_key = key
+        start = time.perf_counter()
+        while self._prefetch is not None and time.perf_counter() - start < PREFETCH_BUDGET:
+            try:
+                next(self._prefetch)
+            except StopIteration:
+                self._prefetch = None
+
+    def _ref_steps(self, state, planet, yaw, pitch, cx, cy, focal, dist, clip):
+        """L'image nette de la vue (yaw, pitch, zoom) par petits morceaux,
+        composee hors de l'ecran comme _refine la compose (le fond, les
+        zones, le brouillard), puis gardee comme reference."""
+        fog_over = yield from planet.fog_steps(state, yaw, pitch, cx, cy, focal, dist, clip, OVERLAY_SAMPLES, REF_CHUNK)
+        yield
+        zone_over = yield from planet.zone_steps(state, yaw, pitch, cx, cy, focal, dist, clip, OVERLAY_SAMPLES, REF_CHUNK)
+        yield
+        fine = max(FINE_SAMPLES, clip.width * clip.height)
+        tex = yield from planet.texture_steps(state, yaw, pitch, cx, cy, focal, dist, clip, fine, REF_CHUNK)
+        yield
+        size = self.screen.get_size()
+        used = self._ref[1] if self._ref is not None else None
+        name = "ref_b" if used is self._kept.get("ref") else "ref"
+        out = self._kept_surface(name, size, self._layer)
+        self._paint_base(out, tex, cx, cy, focal, dist)
+        yield
+        if zone_over is not None and zone_over[0] is not None:
+            out.blit(zone_over[0], zone_over[1])
+        if fog_over is not None:
+            out.blit(fog_over[0], fog_over[1], special_flags=pygame.BLEND_MULT)
+        self._keep_ref(planet, out, (yaw, pitch, cx, cy, focal, dist), clip)
 
     def _seen_fields(self, state) -> list:
         """Les champs des villages que le joueur voit (les siens, ou il est
@@ -435,19 +1046,28 @@ class Renderer:
                 out.extend((f[0], f[1], left) for f in site.data.fields)
         return out
 
-    def _paint_base(self, target, state, planet, yaw, pitch, cx, cy, focal, dist, samples) -> None:
-        """Le fond : l'espace, l'ocean deviné au bord, les sols eclaires."""
+    def _paint_base(self, target, tex, cx, cy, focal, dist) -> None:
+        """Le fond : l'espace, l'ocean deviné au bord, les sols eclaires (tex :
+        Planet.texture_steps, la surface et sa position, ou None)."""
+        self._paint_background(target, cx, cy, focal, dist)
+        if tex is not None:
+            surf, pos = tex
+            target.blit(surf, pos)
+        self._limb_line(target, cx, cy, focal, dist)
+
+    def _paint_background(self, target, cx, cy, focal, dist) -> None:
+        """L'espace et, si la planete y tient, l'ocean deviné a son bord."""
         sw, sh = target.get_size()
         target.fill((14, 11, 9))
         limb = focal / math.sqrt(max(1e-4, dist * dist - 1.0))
         if limb < max(sw, sh) * 2.4:
             pygame.draw.circle(target, (70, 110, 150), (int(cx), int(cy)), int(limb + 6))
             pygame.draw.circle(target, FOG_UNEXPLORED, (int(cx), int(cy)), max(1, int(limb + 1)))
-        clip = pygame.Rect(0, HUD_HEIGHT, sw, sh - HUD_HEIGHT)
-        painted = planet.texture(state, yaw, pitch, cx, cy, focal, dist, clip, samples)
-        if painted is not None:
-            surf, pos = painted
-            target.blit(surf, pos)
+
+    def _limb_line(self, target, cx, cy, focal, dist) -> None:
+        """Le fin liseré du bord de la planete, vue de loin."""
+        sw, sh = target.get_size()
+        limb = focal / math.sqrt(max(1e-4, dist * dist - 1.0))
         if limb < min(sw, sh) * 0.9:
             pygame.draw.circle(target, (170, 200, 230), (int(cx), int(cy)), int(limb + 1), 1)
 
@@ -575,6 +1195,10 @@ class Renderer:
             if chiefs.is_chief_band(state, band):
                 _draw_crown(self.screen, ix, iy - radius - (8 if band.village else 5))
             if selected_id == band.id:
+                if radius <= 6:
+                    # De loin, un jeton de quelques pixels se perd sur la
+                    # planete : la bande choisie porte un cercle qui respire.
+                    _draw_beacon(self.screen, ix, iy, radius)
                 _ring(self.screen, (255, 255, 255), ix, iy, radius + (5 if band.village else 3), band.village)
             if dist <= LABEL_DIST:
                 tags.append((str(band.population), bx + radius + 4, by))
@@ -636,6 +1260,7 @@ class Renderer:
         screens.draw(self, state, ui)
         # Le tutoriel : le bouton Tuto (a cote du bouton Carte), puis sa fiche.
         render_tutoriel.draw(self, state, ui)
+        self.draw_hover()
         if ui.get("found") is not None:
             render_village.draw_found(self, state, ui)
         else:
@@ -695,10 +1320,21 @@ class Renderer:
         info = band_summary(state, band.id)
         lines = band_lines(info)
         gauges = band_gauges(state, band, info)
-        rest = lines[3:]
         w, h = self.screen.get_size()
+        # Tout se lit (2026-12-02, le testeur : « (1/8 ban… », « Bougez,
+        # scindez, ou n… ») : le lieu passe sous le titre s'ils ne tiennent
+        # pas ensemble ; une ligne trop longue passe a la ligne (la fiche
+        # grandit) au lieu d'etre coupee.
+        bw = band_card_layout(w, h, 1)["box"][2] or 520
+        place = lines[2]
+        head_two = theme.font("h3").size(lines[0])[0] + 12 + theme.font("mini").size(place)[0] > bw - 48
+        key = ("fiche de bande", tuple(lines[3:]), bw, theme.font("petit"))
+        rest = self._wrap_memo.get(key)
+        if rest is None:
+            rest = [(i, row) for i, line in enumerate(lines[3:], start=3) for row in theme.wrap(theme.font("petit"), line, bw - 40)]
+            self._memo(key, rest)
         avoid = (self.side_hits or {}).get("box")
-        layout = band_card_layout(w, h, 1 + len(rest), avoid, extra=GAUGE_H)
+        layout = band_card_layout(w, h, 1 + len(rest), avoid, extra=GAUGE_H + (16 if head_two else 0))
         if layout.get("hidden"):
             # Le panneau ouvert prend la place : la fiche revient quand il se ferme.
             self.band_hits = {}
@@ -713,13 +1349,18 @@ class Renderer:
         color = country_color(state, band.tribe_id)
         pygame.draw.polygon(self.screen, color, theme.chamfer((bx + 10, by + 14, 5, 26), 1))
         warn_from = band_warn_from(info)
-        # Le titre, et le lieu a droite (le sol, la saison, l'hiver d'ici).
-        place = lines[2]
-        pw = min(bw // 2 - 20, theme.font("mini").size(place)[0])
-        theme.text(self.screen, lines[0], "h3", C.os, (bx + 24, by + 12), bw - 48 - pw - 12)
-        theme.text(self.screen, place, "mini", C.cendre, (bx + bw - 18 - pw, by + 15), pw)
+        # Le titre, et le lieu a droite (le sol, la saison, l'hiver d'ici) ;
+        # dessous s'ils ne tiennent pas sur une ligne.
+        if head_two:
+            theme.text(self.screen, lines[0], "h3", C.os, (bx + 24, by + 12), bw - 48)
+            theme.text(self.screen, place, "mini", C.cendre, (bx + 24, by + 36), bw - 48)
+            gy = by + 58
+        else:
+            pw = theme.font("mini").size(place)[0]
+            theme.text(self.screen, lines[0], "h3", C.os, (bx + 24, by + 12), bw - 48 - pw - 12)
+            theme.text(self.screen, place, "mini", C.cendre, (bx + bw - 18 - pw, by + 15), pw)
+            gy = by + 42
         # Les jauges.
-        gy = by + 42
         gap = 16
         gw = (bw - 48 - gap * (len(gauges) - 1)) // max(1, len(gauges))
         for i, g in enumerate(gauges):
@@ -729,7 +1370,7 @@ class Renderer:
                 mx_ = gx + int(gw * m)
                 pygame.draw.line(self.screen, C.os, (mx_, gy + 17), (mx_, gy + 29), 1)
         yy = gy + GAUGE_H
-        for i, line in enumerate(rest, start=3):
+        for i, line in rest:
             col = C.alerte if i >= warn_from else (C.lin if i < 5 else C.ocre_jaune)
             if i >= warn_from and info.get("hunger") == "famine":
                 col = C.mauvais
@@ -755,7 +1396,24 @@ class Renderer:
             rank = "principal" if key == "village" and on and band.kind != "armee" else "second"
             theme.button(self.screen, rect, head, rank, on, hover, icon_key=icon, key_hint=key_hint, role="bouton_petit")
         warn = hint != BAND_HINT and hint not in hints.values()
-        theme.text(self.screen, hint, "mini", C.alerte if warn else C.cendre, (bx + 16, by + bh - 10 - 18), bw - 32)
+        col = C.alerte if warn else C.cendre
+        mini = theme.font("mini")
+        if mini.size(hint)[0] <= bw - 32:
+            theme.text(self.screen, hint, "mini", col, (bx + 16, by + bh - 10 - 18), bw - 32)
+            return
+        # L'aide d'un bouton trop longue pour sa ligne (« Ses murs sont trop
+        # forts ? Postez la troupe... ») : entiere, dans une bulle posee sur
+        # le haut de la fiche (la fiche ne change pas de taille au survol).
+        key = ("aide de la fiche", hint, bw, mini)
+        rows = self._wrap_memo.get(key)
+        if rows is None:
+            rows = theme.wrap(mini, hint, bw - 32)
+            self._memo(key, rows)
+        th = 12 + 18 * len(rows)
+        top = max(HUD_HEIGHT + 4, by - th - 6)
+        theme.panel(self.screen, (bx, top, bw, th), "peau")
+        for k, row in enumerate(rows):
+            theme.text(self.screen, row, "mini", col, (bx + 16, top + 6 + 18 * k), bw - 32)
 
     def draw_trade_marks(self, state: GameState, yaw, pitch, gcx, gcy, focal, dist) -> None:
         """Mode Commerce : sur chaque village connu, les biens que son peuple
@@ -775,7 +1433,7 @@ class Renderer:
             own = site.tribe_id == state.viewer
             if not own and not is_explored(state, site.hex, state.viewer):
                 continue
-            pos = _site_pos(site, world, yaw, pitch, gcx, gcy, focal, dist)
+            pos = self._trade_site_pos(site, world, yaw, pitch, gcx, gcy, focal, dist)
             if pos is None:
                 continue
             x, y = int(pos[0]), int(pos[1])
@@ -797,10 +1455,40 @@ class Renderer:
         if heart_hex is not None:
             self._draw_reach(heart_hex, reach, yaw, pitch, gcx, gcy, focal, dist)
 
+    def _trade_view(self, world, yaw, pitch, gcx, gcy, focal, dist) -> dict:
+        """LE MODE COMMERCE GARDE SA GEOMETRIE (le galop, 2026-12-02) : ce qui
+        ne depend que de la vue (la place des villages, l'anneau de portee,
+        le trace des routes) se calcule une fois par vue ; chaque image ne
+        fait que dessiner (les porteurs marchent toujours). Une memoire par
+        vue, vide quand la vue change (bornee par ce qu'elle montre)."""
+        key = (world, world.width, world.height, yaw, pitch, gcx, gcy, focal, dist)
+        if self._trade_geo_key != key:
+            self._trade_geo_key = key
+            self._trade_geo = {"sites": {}, "reach": {}, "routes": {}}
+        return self._trade_geo
+
+    def _trade_site_pos(self, site, world, yaw, pitch, gcx, gcy, focal, dist):
+        """_site_pos, gardee pour la vue (un lieu ne bouge pas)."""
+        memo = self._trade_view(world, yaw, pitch, gcx, gcy, focal, dist)["sites"]
+        key = (site.id, site.hex)
+        if key not in memo:
+            memo[key] = _site_pos(site, world, yaw, pitch, gcx, gcy, focal, dist)
+        return memo[key]
+
     def _draw_reach(self, center, reach, yaw, pitch, gcx, gcy, focal, dist) -> None:
         """La portee des porteurs autour du village du chef : un anneau fin
-        de points sur le globe."""
+        de points sur le globe (ses points gardes pour la vue)."""
         world = self._legend_world
+        memo = self._trade_view(world, yaw, pitch, gcx, gcy, focal, dist)["reach"]
+        dots = memo.get((center, reach))
+        if dots is None:
+            dots = memo[(center, reach)] = self._reach_dots(world, center, reach, yaw, pitch, gcx, gcy, focal, dist)
+        for p in dots:
+            pygame.draw.circle(self.screen, (95, 176, 166), p, 1)
+
+    @staticmethod
+    def _reach_dots(world, center, reach, yaw, pitch, gcx, gcy, focal, dist) -> list:
+        out = []
         c, r_ = axial_to_offset(center)
         cx0, cy0, cz0 = offset_to_xyz(c, r_, world.width, world.height)
         ang = 2.0 * math.pi * reach / max(1, world.width)
@@ -817,7 +1505,8 @@ class Renderer:
             rx, ry, rz = rotate_xyz(px, py, pz, yaw, pitch)
             pos = project_xyz(rx, ry, rz, gcx, gcy, focal, dist)
             if pos is not None:
-                pygame.draw.circle(self.screen, (95, 176, 166), (int(pos[0]), int(pos[1])), 1)
+                out.append((int(pos[0]), int(pos[1])))
+        return out
 
     def draw_polity_labels(self, state: GameState, yaw, pitch, gcx, gcy, focal, dist) -> None:
         """Les proto-pays : le nom de chaque peuple fixe, au-dessus de ses
@@ -891,13 +1580,23 @@ class Renderer:
                 homes.setdefault(site.tribe_id, []).append(site.hex)
         t_now = pygame.time.get_ticks() / 1000.0
         drawn = set()
+        # Le trace de chaque route (ses deux villages les plus proches, ses
+        # points a l'ecran) se garde : la vue (_trade_view) et les villages.
+        traced = self._trade_view(world, yaw, pitch, gcx, gcy, focal, dist)["routes"]
+        pairs = self._trade_pairs
+        if len(pairs) > 512:
+            pairs.clear()
         for i, route in enumerate(d.routes):
             if not goods._pact(state, route.exporter, route.importer):
                 continue
             xs, ys = homes.get(route.exporter, []), homes.get(route.importer, [])
             if not xs or not ys:
                 continue
-            a, b = min(((x, y) for x in xs for y in ys), key=lambda p: world.distance(p[0], p[1]))
+            ends = (world, tuple(xs), tuple(ys))
+            ab = pairs.get(ends)
+            if ab is None:
+                ab = pairs[ends] = min(((x, y) for x in xs for y in ys), key=lambda p: world.distance(p[0], p[1]))
+            a, b = ab
             mine = state.viewer in (route.exporter, route.importer)
             if not mine and not (is_explored(state, a, state.viewer) and is_explored(state, b, state.viewer)):
                 continue
@@ -905,20 +1604,9 @@ class Renderer:
             if key in drawn:
                 continue
             drawn.add(key)
-            ca, ra = axial_to_offset(a)
-            cb, rb = axial_to_offset(b)
-            pa = offset_to_xyz(ca, ra, world.width, world.height)
-            pb = offset_to_xyz(cb, rb, world.width, world.height)
-            steps = max(6, min(40, world.distance(a, b)))
-            pts = []
-            for k in range(steps + 1):
-                t = k / steps
-                x = pa[0] * (1 - t) + pb[0] * t
-                y = pa[1] * (1 - t) + pb[1] * t
-                z = pa[2] * (1 - t) + pb[2] * t
-                n = math.sqrt(x * x + y * y + z * z) or 1.0
-                x, y, z = rotate_xyz(x / n, y / n, z / n, yaw, pitch)
-                pts.append(project_xyz(x, y, z, gcx, gcy, focal, dist))
+            pts = traced.get((a, b))
+            if pts is None:
+                pts = traced[(a, b)] = self._route_points(world, a, b, yaw, pitch, gcx, gcy, focal, dist)
             color = goods.GOOD_COLORS.get(route.good, (220, 210, 170))
             if route.units <= 0:
                 color = _darken(color, 0.55)
@@ -942,6 +1630,26 @@ class Renderer:
                 for k in range(0, len(pts) - 1, 2):
                     if pts[k] is not None and pts[k + 1] is not None:
                         pygame.draw.line(self.screen, color, pts[k], pts[k + 1], 1)
+
+    @staticmethod
+    def _route_points(world, a, b, yaw, pitch, gcx, gcy, focal, dist) -> list:
+        """Les points a l'ecran d'une route de a a b (un arc de grand cercle,
+        None derriere la planete)."""
+        ca, ra = axial_to_offset(a)
+        cb, rb = axial_to_offset(b)
+        pa = offset_to_xyz(ca, ra, world.width, world.height)
+        pb = offset_to_xyz(cb, rb, world.width, world.height)
+        steps = max(6, min(40, world.distance(a, b)))
+        pts = []
+        for k in range(steps + 1):
+            t = k / steps
+            x = pa[0] * (1 - t) + pb[0] * t
+            y = pa[1] * (1 - t) + pb[1] * t
+            z = pa[2] * (1 - t) + pb[2] * t
+            n = math.sqrt(x * x + y * y + z * z) or 1.0
+            x, y, z = rotate_xyz(x / n, y / n, z / n, yaw, pitch)
+            pts.append(project_xyz(x, y, z, gcx, gcy, focal, dist))
+        return pts
 
     def draw_sites(self, state: GameState, yaw, pitch, gcx, gcy, focal, dist) -> None:
         """Campements et caches : les siens partout ou l'on est alle, ceux des
@@ -1201,15 +1909,29 @@ class Renderer:
             cx = x0 + 12 + (i % 2) * (bw // 2)
             cy = y + 8 + (i // 2) * 18
             pygame.draw.circle(self.screen, color, (cx + 5, cy + 9), 5)
-            theme.text(self.screen, label, "mini", C.lin, (cx + 16, cy), bw // 2 - 26)
+            self._legend_text(label, C.lin, (cx + 16, cy), bw // 2 - 26)
         yy = y + 12 + 18 * ((len(rows) + 1) // 2)
         for t in notes:
-            theme.text(self.screen, t, "mini", C.cendre, (x0 + 12, yy), bw - 24)
+            self._legend_text(t, C.cendre, (x0 + 12, yy), bw - 24)
             yy += 16
         yy += 4
         for t in extra:
-            theme.text(self.screen, t, "mini", C.ocre_jaune, (x0 + 12, yy), bw - 24)
+            self._legend_text(t, C.ocre_jaune, (x0 + 12, yy), bw - 24)
             yy += 16
+
+    def _legend_text(self, s: str, color, pos, width: int) -> None:
+        """theme.text en police "mini", la ligne deja ecrite gardee (une
+        legende redessinee a chaque image ne recompose plus ses lettres ;
+        une memoire bornee)."""
+        f = theme.font("mini")
+        key = (f, s, tuple(color), width)
+        img = self._legend_texts.get(key)
+        if img is None:
+            img = f.render(theme.fit(f, s, width), True, color)
+            if len(self._legend_texts) > 128:
+                self._legend_texts.clear()
+            self._legend_texts[key] = img
+        self.screen.blit(img, pos)
 
     def draw_fight_marks(
         self, state: GameState, globe_yaw, globe_pitch, zoom, open_fight
@@ -1398,7 +2120,7 @@ class Renderer:
         elif panel == "peuples":
             render_peuples.draw_peoples(self, state, layout, ui)
         if panel == "journal":
-            draw_journal(self, state, layout, log_filter, log_newest)
+            draw_journal(self, state, layout, log_filter, log_newest, ui)
         player = state.tribes.get(state.viewer)
         idle = player is not None and not player.learning
         ready = idle and learnable_now(state)
@@ -1511,9 +2233,17 @@ class Renderer:
                 continue
             placed = toast.get("hex") is not None
             text_w = bw - 52 - (22 if placed else 0)
-            lines = theme.wrap(f, str(toast.get("text", "")), text_w)
-            if len(lines) > 6:
-                lines = lines[:5] + [theme.fit(f, lines[5] + " " + " ".join(lines[6:]), text_w)]
+            text = str(toast.get("text", ""))
+            # Les lignes d'une nouvelle, gardees (une memoire bornee) : la
+            # couper a chaque image coutait, le jeu tournant, plus que tout
+            # le reste de ce qu'elle dessine.
+            wrap_key = ("nouvelle", text, text_w, f)
+            lines = self._wrap_memo.get(wrap_key)
+            if lines is None:
+                lines = theme.wrap(f, text, text_w)
+                if len(lines) > 6:
+                    lines = lines[:5] + [theme.fit(f, lines[5] + " " + " ".join(lines[6:]), text_w)]
+                self._memo(wrap_key, lines)
             th = 12 + line_h * len(lines)
             shown.append((toast, age, fade, placed, lines, th))
         y = by + bh
@@ -1523,23 +2253,40 @@ class Renderer:
             y -= th
             slide = int(max(0.0, 0.25 - age) / 0.25 * 30)
             kind = toast.get("kind") or ("combat" if toast.get("combat") else "survie")
-            tw = max(f.size(line)[0] for line in lines)
-            cw = min(bw, tw + 52 + (22 if placed else 0))
+            layer = self._toast_card(f, lines, kind, placed, bw, th)
+            cw = layer.get_width() - 12
             x = bx + bw - cw + slide
-            layer = pygame.Surface((cw + 12, th + 6), pygame.SRCALPHA)
-            theme.panel(layer, (6, 3, cw, th), "toast")
-            col = C.mauvais if kind == "combat" else C.ocre_jaune
-            layer.blit(theme.icon(KIND_ICONS.get(kind, "feu"), 18, col), (16, 9))
-            for k, line in enumerate(lines):
-                layer.blit(f.render(line, True, C.os), (42, 8 + k * line_h))
-            if placed:
-                layer.blit(theme.icon("voir", 16, C.lin), (cw - 18, 9))
             layer.set_alpha(int(255 * fade))
             self.screen.blit(layer, (x - 6, y - 3))
             self.cover.append((x, y, cw, th))
             if placed:
                 self.toast_hits.append(((x, y, cw, th), toast))
             y -= 6
+
+    def _toast_card(self, f, lines, kind, placed, bw, th) -> pygame.Surface:
+        """La dalle d'une nouvelle (son fond, son icone, ses lignes), faite une
+        fois et gardee (une memoire bornee) : chaque image ne fait que la
+        poser, avec son opacite."""
+        key = (tuple(lines), kind, placed, bw, th, f)
+        memo = self._toast_memo
+        layer = memo.get(key)
+        if layer is not None:
+            return layer
+        line_h = f.get_linesize()
+        tw = max(f.size(line)[0] for line in lines)
+        cw = min(bw, tw + 52 + (22 if placed else 0))
+        layer = pygame.Surface((cw + 12, th + 6), pygame.SRCALPHA)
+        theme.panel(layer, (6, 3, cw, th), "toast")
+        col = C.mauvais if kind == "combat" else C.ocre_jaune
+        layer.blit(theme.icon(KIND_ICONS.get(kind, "feu"), 18, col), (16, 9))
+        for k, line in enumerate(lines):
+            layer.blit(f.render(line, True, C.os), (42, 8 + k * line_h))
+        if placed:
+            layer.blit(theme.icon("voir", 16, C.lin), (cw - 18, 9))
+        while len(memo) >= 16:
+            memo.pop(next(iter(memo)))
+        memo[key] = layer
+        return layer
 
     def draw_attack_preview(self, preview: dict) -> None:
         """Avant l'attaque (orders.attack_preview) : une fiche a cote de la
@@ -1572,13 +2319,33 @@ class Renderer:
             self._draw_inspect_card(pin_info, 12, h - ph - 12 - MAP_BUTTON_H - 10, 270, ph, pinned=True)
             self.cover.append((12, h - ph - 12 - MAP_BUTTON_H - 10, 270, ph))
             self.left_floor = h - ph - 12 - MAP_BUTTON_H - 18
+        # La fiche de survol se dessine plus tard (draw_hover), par-dessus
+        # les fiches de la carte.
+        self._hover_card = None
+        mouse = pygame.mouse.get_pos()
+        now = time.perf_counter()
+        if mouse != self._hover_mouse:
+            self._hover_mouse, self._hover_since = mouse, now
+        if self.camera_busy:
+            # La main tient la carte (ou la camera glisse) : pas de fiche qui
+            # suit la souris et cache ce qu'on deplace ; elle revient apres un
+            # court repos de la souris (HOVER_REST).
+            self._hover_held = True
+        elif self._hover_held and now - self._hover_since >= HOVER_REST:
+            self._hover_held = False
+        if self._hover_held:
+            return
         if hover_info and (pin_info is None or hover_info.get("hex") != pin_info.get("hex")):
-            mx, my = pygame.mouse.get_pos()
+            mx, my = mouse
             lines = self._inspect_lines(hover_info)
             f0, f1 = theme.font("h3"), theme.font("petit")
             # Une fiche de survol ne s'elargit pas au-dela d'INSPECT_MAX_W :
             # une ligne trop longue passe a la ligne.
-            tw = min(INSPECT_MAX_W, max([f0.size(lines[0])[0]] + [f1.size(line)[0] for line in lines[1:]]) + 30)
+            key = ("largeur", tuple(lines), f0, f1)
+            tw = self._wrap_memo.get(key)
+            if tw is None:
+                tw = min(INSPECT_MAX_W, max([f0.size(lines[0])[0]] + [f1.size(line)[0] for line in lines[1:]]) + 30)
+                self._memo(key, tw)
             th = 18 + 24 + 18 * max(0, len(self._wrapped(lines, tw)) - 1)
             tx = mx + 18
             ty = max(HUD_HEIGHT + 8, my + 20)
@@ -1586,17 +2353,38 @@ class Renderer:
                 tx = max(8, mx - tw - 12)
             if ty + th > h - 8:
                 ty = max(HUD_HEIGHT + 8, my - th - 12)
-            self._draw_inspect_card(hover_info, tx, ty, tw, th, pinned=False)
+            self._hover_card = (hover_info, tx, ty, tw, th)
+
+    def draw_hover(self) -> None:
+        """La fiche de survol d'une case (draw_inspect l'a placee), par-dessus
+        la fiche de la bande, la colonne de gauche et les bandeaux : jamais
+        dessous, illisible (2026-12-02, le testeur)."""
+        card = self._hover_card
+        if card is not None:
+            self._draw_inspect_card(card[0], *card[1:], pinned=False)
 
     def _inspect_lines(self, info: dict) -> list[str]:
         return inspect_lines(info)
 
     def _wrapped(self, lines: list[str], width: int) -> list[str]:
-        """Le titre, puis chaque ligne coupee a la largeur de la fiche."""
-        out = lines[:1]
-        for line in lines[1:]:
-            out += theme.wrap(theme.font("petit"), line, width - 26)
+        """Le titre, puis chaque ligne coupee a la largeur de la fiche
+        (garde : les memes lignes se coupent pareil ; ne pas modifier)."""
+        font = theme.font("petit")
+        key = (tuple(lines), width, font)
+        out = self._wrap_memo.get(key)
+        if out is None:
+            out = lines[:1]
+            for line in lines[1:]:
+                out += theme.wrap(font, line, width - 26)
+            self._memo(key, out)
         return out
+
+    def _memo(self, key, value) -> None:
+        """Une memoire bornee par sa taille (la plus ancienne s'en va)."""
+        memo = self._wrap_memo
+        while len(memo) >= 64:
+            memo.pop(next(iter(memo)))
+        memo[key] = value
 
     def _draw_inspect_card(self, info: dict, x: int, y: int, bw: int, bh: int, pinned: bool) -> None:
         theme.panel(self.screen, (x, y, bw, bh), "peau" if pinned else "infobulle")
@@ -1899,9 +2687,13 @@ def draw_age_tip(self, state) -> None:
     theme.tooltip(self.screen, rows, rect[0], HUD_HEIGHT + 6, 380, avoid=rect)
 
 
-def draw_journal(self, state, layout, log_filter, log_newest) -> None:
+def draw_journal(self, state, layout, log_filter, log_newest, ui=None) -> None:
     """Le journal : une icone par genre, la date en petit, le texte ;
-    une ligne situee (un oeil) emmene la camera."""
+    une ligne situee (un oeil) emmene la camera. La molette le fait defiler
+    (ui["log_scroll"] : les lignes sautees en haut, partie_ecrans.wheel_ui ;
+    2026-12-03, le testeur : la molette etait prise et rien ne bougeait,
+    le dessin ne lisait pas ce nombre) ; une barre a droite dit ou l'on est."""
+    ui = ui if ui is not None else {}
     bx, by, bw, bh = layout["box"]
     theme.panel(self.screen, layout["box"], "peau")
     theme.title(self.screen, "Journal", bx + 18, by + 12, "h1")
@@ -1931,9 +2723,31 @@ def draw_journal(self, state, layout, log_filter, log_newest) -> None:
     f, fm = theme.font("petit"), theme.font("mini")
     text_w = bw - 64
     mx, my = pygame.mouse.get_pos()
-    for group in rows:
+    top_y = list_y
+    # Les lignes coupees et leur hauteur, gardees avec le journal (refaites
+    # seulement quand il change) : la derniere page se calcule par le bas.
+    cut = log.__dict__.get("_ui_cut")
+    if cut is None or cut[0] != (jkey, text_w):
+        cut = log.__dict__["_ui_cut"] = ((jkey, text_w), {})
+    parts_of = cut[1]
+
+    def wrapped(i):
+        if i not in parts_of:
+            parts_of[i] = theme.wrap(f, rows[i]["text"], text_w)
+        return parts_of[i]
+
+    # Jusqu'ou descendre : la derniere ligne tout en bas, pas plus loin.
+    room, last = bottom - top_y, len(rows)
+    while last > 0 and room - (18 + 18 * len(wrapped(last - 1)) + 6) >= 0:
+        room -= 18 + 18 * len(wrapped(last - 1)) + 6
+        last -= 1
+    max_start = last
+    start = max(0, min(int(ui.get("log_scroll", 0) or 0), max_start))
+    ui["log_scroll"] = start
+    for i in range(start, len(rows)):
+        group = rows[i]
         entry, first, count = group["entry"], group["first"], group["count"]
-        parts = theme.wrap(f, group["text"], text_w)
+        parts = wrapped(i)
         row_h = 18 + 18 * len(parts) + 6
         if list_y + row_h > bottom:
             break
@@ -1962,6 +2776,13 @@ def draw_journal(self, state, layout, log_filter, log_newest) -> None:
             # Clic sur la ligne : la camera va sur place.
             layout["items"][f"log_{entry.seq}"] = rect
         list_y += row_h
+    if max_start > 0:
+        # La barre de defilement : sa poignee est la part visible du journal.
+        track = (bx + bw - 9, top_y, 4, bottom - top_y)
+        pygame.draw.rect(self.screen, C.cuir_clair, track, border_radius=2)
+        th = max(24, int(track[3] * (len(rows) - max_start) / len(rows)))
+        ty = track[1] + int((track[3] - th) * start / max_start)
+        pygame.draw.rect(self.screen, C.ocre_jaune, (track[0], ty, track[2], th), border_radius=2)
 
 
 def _draw_heading(surf: pygame.Surface, cx: int, cy: int, radius: int, dx: float, dy: float, color) -> None:
@@ -2025,6 +2846,20 @@ def _draw_hunger(surf: pygame.Surface, cx: int, cy: int, radius: int, kind: str)
     bowl = [(x - 5, y - 2), (x + 5, y - 2)] + [(x + round(5 * math.cos(a / 6 * math.pi)), y - 2 + round(5 * math.sin(a / 6 * math.pi))) for a in range(1, 6)]
     pygame.draw.polygon(surf, C.nuit, bowl)
     pygame.draw.line(surf, C.nuit, (x - 2, y + 4), (x + 2, y + 4), 2)
+
+
+def _draw_beacon(surf: pygame.Surface, cx: int, cy: int, radius: int) -> None:
+    """La bande choisie, vue de loin (2026-12-02 : il perdait sa bande) : un
+    cercle de braise cerne de nuit, a une dizaine de pixels autour du jeton,
+    qui respire (une seconde et demie) ; on le trouve d'un coup d'oeil, meme
+    sur le brouillard noir."""
+    beat = 0.5 + 0.5 * math.sin(pygame.time.get_ticks() / 240.0)
+    r = int(radius + 11 + 5 * beat)
+    size = 2 * r + 8
+    g = pygame.Surface((size, size), pygame.SRCALPHA)
+    pygame.draw.circle(g, (*C.nuit, 150), (size // 2, size // 2), r + 1, 4)
+    pygame.draw.circle(g, (*C.braise, int(130 + 110 * (1 - beat))), (size // 2, size // 2), r, 2)
+    surf.blit(g, (cx - size // 2, cy - size // 2))
 
 
 def _draw_token(surf: pygame.Surface, cx: int, cy: int, color, radius: int) -> None:

@@ -16,9 +16,10 @@ from __future__ import annotations
 
 import pygame
 
+from src.kora import francais
 from src.kora import laws, money, tech, theme
 from src.kora.peoples import color_of
-from src.kora.layout import HUD_HEIGHT
+from src.kora.layout import HUD_HEIGHT, backdrop_rect
 from src.kora.render_tech import BAD, GOLD, GOOD, INK, NOTE, SOFT
 from src.kora.theme import C, _gradient_card
 from src.kora.render_village import WARN, _fonts, _frame, _hover, _section, _tile, _tip
@@ -138,6 +139,7 @@ def draw_treasury(r, state, ui) -> None:
     w, h = screen.get_size()
     lay = treasury_layout(w, h)
     r.treasury_hits = lay
+    theme.backdrop(r.screen, backdrop_rect(*r.screen.get_size()))
     _frame(r, lay["box"])
     bx, by, bw, bh = lay["box"]
     b = tech.bonuses(tribe)
@@ -166,7 +168,7 @@ def draw_treasury(r, state, ui) -> None:
         (
             "SOLDE",
             {"payee": f"Payée ({round(100 * bud['solde'])} %)", "impayee": "Impayée"}.get(solde_state, ("Promise" if bud["solde"] else "Aucune")),
-            f"{money.soldiers(state, tid)} hommes sous les armes",
+            f"{francais.nombre(money.soldiers(state, tid), 'homme')} sous les armes",
             GOOD if solde_state == "payee" else BAD if solde_state == "impayee" else INK,
         ),
     )

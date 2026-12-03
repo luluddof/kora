@@ -30,11 +30,12 @@ N'importe pas pygame.
 
 from __future__ import annotations
 
+from src.kora import francais
 from src.kora import points
 from src.kora.log import LogKind
 from src.kora.gamestate import is_human, note
 from src.kora.peoples import civ_of, culture_of, make_name
-from src.kora import approach, chiefs, confed, diplo, events, places, population, situations, tech, villages
+from src.kora import approach, chiefs, confed, diplo, events, places, population, situations, systems, tech, villages
 from src.kora.bands import gain_prestige, stock_max
 from src.kora import guerre
 
@@ -651,8 +652,15 @@ def _pay_vassal(state, vassal: int, lord: int) -> float:
 
 
 def monthly(state) -> None:
+    systems.drive(monthly_steps(state))
+
+
+def monthly_steps(state):
+    """monthly en morceaux (systems.run_steps) : un peuple a la fois
+    (2026-12-02, l'an 48 : 22 ms d'une traite)."""
     split_extra_villages(state)
     for tid in sorted(state.tribes):
+        yield
         tribe = state.tribes[tid]
         if not has_chiefdom(state, tid):
             continue
@@ -763,7 +771,7 @@ def _family_leaves(state, tribe, fam) -> None:
         return
     gone = max(1, round(band.population * 0.08))
     population.kill(band, gone)
-    _note(state, tribe.id, LogKind.POLITIQUE, f"La famille {fam['name']}, furieuse, quitte {places.name(site)} avec les siens ({gone} personnes).", site.hex)
+    _note(state, tribe.id, LogKind.POLITIQUE, f"La famille {fam['name']}, furieuse, quitte {places.name(site)} avec les siens ({francais.nombre(gone, 'personne')}).", site.hex)
 
 
 def _ai(state, tribe) -> None:

@@ -26,6 +26,8 @@ Pur : ni pygame ni partie.
 
 from __future__ import annotations
 
+from bisect import bisect_right
+
 from src.kora import tech
 
 CARD_W = 214
@@ -117,6 +119,11 @@ def _sort_by(layer: list, ref: list, links: dict, keep_ties: bool = False) -> No
 
 
 def crossings(order: list, down: dict) -> int:
+    """Le nombre de croisements entre rangees voisines : les paires de liens
+    (i -> j), (i' -> j') avec i < i' et j > j'. Les paires triees par (i, j),
+    ce sont les INVERSIONS de la suite des j (a meme i, les j montent) :
+    comptees par recherche dichotomique (2026-12-02 : le meme compte, sans
+    comparer chaque paire a chaque autre)."""
     total = 0
     for k in range(len(order) - 1):
         pos = {n: i for i, n in enumerate(order[k + 1])}
@@ -126,10 +133,12 @@ def crossings(order: list, down: dict) -> int:
                 if m in pos:
                     pairs.append((i, pos[m]))
         pairs.sort()
-        for a in range(len(pairs)):
-            for b in range(a + 1, len(pairs)):
-                if pairs[a][0] < pairs[b][0] and pairs[a][1] > pairs[b][1]:
-                    total += 1
+        seen: list = []
+        for _i, j in pairs:
+            # Les j deja vus (venus d'un i plus petit ou egal) plus grands que j.
+            at = bisect_right(seen, j)
+            total += len(seen) - at
+            seen.insert(at, j)
     return total
 
 
@@ -174,51 +183,54 @@ def _sep(a, b) -> float:
     return (_width(a) + _width(b)) / 2 + gap
 
 
-def _place(layer: list, want: dict) -> dict:
+def _place(layer: list, want: list, seps: list) -> list:
     """Chacun au plus pres de sa place voulue, l'ordre garde, sans
     chevauchement : deux passes (vers la droite, vers la gauche), et leur
-    moyenne, puis on repousse ce qui se touche encore."""
-    if not layer:
-        return {}
-    right = {}
-    prev = None
-    for n in layer:
-        right[n] = want[n] if prev is None else max(want[n], right[prev] + _sep(prev, n))
-        prev = n
-    left = {}
-    nxt = None
-    for n in reversed(layer):
-        left[n] = want[n] if nxt is None else min(want[n], left[nxt] - _sep(n, nxt))
-        nxt = n
-    out = {n: (right[n] + left[n]) / 2 for n in layer}
-    prev = None
-    for n in layer:
-        if prev is not None and out[n] < out[prev] + _sep(prev, n):
-            out[n] = out[prev] + _sep(prev, n)
-        prev = n
+    moyenne, puis on repousse ce qui se touche encore. want : la place
+    voulue de chacun (dans l'ordre de la rangee) ; seps[i] : l'ecart
+    minimal entre layer[i] et layer[i + 1] (_sep, calcule une fois)."""
+    n = len(layer)
+    if not n:
+        return []
+    right = [0.0] * n
+    right[0] = want[0]
+    for i in range(1, n):
+        right[i] = max(want[i], right[i - 1] + seps[i - 1])
+    left = [0.0] * n
+    left[n - 1] = want[n - 1]
+    for i in range(n - 2, -1, -1):
+        left[i] = min(want[i], left[i + 1] - seps[i])
+    out = [(right[i] + left[i]) / 2 for i in range(n)]
+    for i in range(1, n):
+        if out[i] < out[i - 1] + seps[i - 1]:
+            out[i] = out[i - 1] + seps[i - 1]
     return out
 
 
 def _positions(order: list, up: dict, down: dict) -> dict:
+    # Ce qui ne change pas d'une passe a l'autre se calcule une fois (2026-12-02 :
+    # l'arbre se placait en 20 ms, dont les trois quarts a redemander les
+    # ecarts et les voisins ; les memes nombres, dans le meme ordre).
+    seps = [[_sep(layer[i], layer[i + 1]) for i in range(len(layer) - 1)] for layer in order]
+    near_of = {n: (up.get(n, ()), down.get(n, ())) for layer in order for n in layer}
     x: dict = {}
-    for layer in order:
+    for layer, sp in zip(order, seps):
         pos = 0.0
-        prev = None
-        for n in layer:
-            pos = 0.0 if prev is None else pos + _sep(prev, n)
+        for i, n in enumerate(layer):
+            pos = 0.0 if i == 0 else pos + sp[i - 1]
             x[n] = pos
-            prev = n
     for p in range(POS_PASSES):
         layers = range(1, len(order)) if p % 2 == 0 else range(len(order) - 2, -1, -1)
         for k in layers:
             layer = order[k]
-            want = {}
+            want = []
             for n in layer:
-                near = [x[m] for m in up.get(n, ())] + [x[m] for m in down.get(n, ())]
+                ups, downs = near_of[n]
+                near = [x[m] for m in ups] + [x[m] for m in downs]
                 # Un savoir se place surtout sous ses prerequis ; un point de
                 # passage, sur la droite qui joint ses deux bouts.
-                want[n] = sum(near) / len(near) if near else x[n]
-            x.update(_place(layer, want))
+                want.append(sum(near) / len(near) if near else x[n])
+            x.update(zip(layer, _place(layer, want, seps[k])))
     lo = min(x[n] - _width(n) / 2 for n in x)
     return {n: v - lo for n, v in x.items()}
 

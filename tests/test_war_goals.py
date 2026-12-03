@@ -99,7 +99,7 @@ def test_a_dead_chief_opens_a_disputed_succession(monkeypatch):
     st = _three()
     diplo.add_pact(st, 1, 2, "alliance")
     casus._successions(st)
-    st.tribes[2].flags["chef_pid"] = -5
+    st.tribes[2].chief_seen = -5
     monkeypatch.setattr(casus, "SUCCESSION_CLAIM", 1.1)
     casus._successions(st)
     assert guerre.casus_of(st, 1, 2).startswith("Succession disputée")

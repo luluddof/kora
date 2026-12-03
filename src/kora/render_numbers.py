@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import pygame
 
+from src.kora import francais
 from src.kora import money, numbers, tech, theme
 from src.kora.theme import C, _gradient_card
 # La mise en page de l'onglet (pure) : layout.py.
@@ -51,7 +52,7 @@ def draw(r, state, lay: dict, ui: dict | None) -> None:
     elif not data["base"]:
         sub = "Choisissez-la une fois pour toutes : la changer plus tard est une lourde réforme."
     elif data["reform_weeks"]:
-        sub = f"Réforme en cours : encore {data['reform_weeks']} semaines sans l'avantage de la base."
+        sub = f"Réforme en cours : encore {francais.nombre(data['reform_weeks'], 'semaine')} sans l'avantage de la base."
     else:
         sub = f"Changer : une réforme ({numbers.REFORM_PRESTIGE} de prestige, trois ans sans l'avantage, une fois tous les 30 ans)."
     theme.text(screen, sub, "mini", C.cendre, (lx, ly + 30), lw)

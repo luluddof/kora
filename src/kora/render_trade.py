@@ -15,9 +15,10 @@ from __future__ import annotations
 
 import pygame
 
+from src.kora import francais
 from src.kora import diplo, goods, tech, theme
 from src.kora.peoples import color_of
-from src.kora.layout import HUD_HEIGHT
+from src.kora.layout import HUD_HEIGHT, backdrop_rect
 from src.kora.render_tech import BAD, GOLD, GOLD_DEEP, GOLD_DIM, GOOD, INK, NOTE, SOFT, _button, _fit, _wrap
 from src.kora.theme import _gradient_card
 from src.kora.render_village import WARN, _fonts, _frame, _hover, _section, _tile, _tip
@@ -199,6 +200,7 @@ def draw_trade(r, state, ui) -> None:
     r.trade_partners = partners[:MAX_PARTNERS_SHOWN]
     r.trade_routes = routes[:MAX_ROUTES_SHOWN]
     r.trade_candidates = cands[:MAX_CANDIDATES]
+    theme.backdrop(r.screen, backdrop_rect(*r.screen.get_size()))
     _frame(r, lay["box"])
     bx, by, bw, bh = lay["box"]
     pygame.draw.rect(screen, color_of(tribe), (bx + 22, by + 18, 6, 34), border_radius=2)
@@ -216,7 +218,7 @@ def draw_trade(r, state, ui) -> None:
         ("BIENS POURVUS", f"{ok}/{len(goods.GOODS)}", "leurs effets jouent", GOOD if ok else INK),
         ("CONVOIS", f"{used}/{cap}", f"{len(routes)} route{'s' if len(routes) > 1 else ''}", INK),
         ("VENTES DU MOIS", f"+{month['sold']:.0f}", "vivres reçus", GOOD if month["sold"] else INK),
-        ("ACHATS DU MOIS", f"-{month['bought']:.0f}", "vivres payes", WARN if month["bought"] else INK),
+        ("ACHATS DU MOIS", f"-{month['bought']:.0f}", "vivres payés", WARN if month["bought"] else INK),
         ("BALANCE", f"{'+' if balance >= 0 else ''}{balance:.0f}", "vivres, dernier mois", GOOD if balance > 0 else BAD if balance < 0 else INK),
         ("PARTENAIRES", f"{len(partners)}", "accords commerciaux", INK),
     )
@@ -333,7 +335,7 @@ def _draw_routes(r, state, lay, routes, ui, tips, mx, my) -> None:
             if _hover(rect, mx, my):
                 why = goods.level_block(state, state.viewer, route, k + 1)
                 load = goods.trade_load(state, route.exporter, route.importer)
-                tips.append(([(f"{k + 1} convoi{'s' if k else ''} : {load * (k + 1):.0f} charges par mois au plus", SOFT)] + ([(why, WARN)] if why and route.level != k + 1 else []), mx, my, rect))
+                tips.append(([(f"{k + 1} convoi{'s' if k else ''} : {francais.nombre(round(load * (k + 1)), 'charge')} par mois au plus", SOFT)] + ([(why, WARN)] if why and route.level != k + 1 else []), mx, my, rect))
         _chip(r, row["close"], "Fermer", False, on=True, mx=mx, my=my)
         if _hover(row["close"], mx, my) and not mine:
             tips.append(([("C'est leur route : la fermer les froissera (relation -3).", WARN)], mx, my, row["close"]))
@@ -431,7 +433,7 @@ def _draw_new(r, state, lay, ui, partners, cands, head_font, tips, mx, my) -> No
             _dot(r, color_of(t), rx + 6, ry + 11, 5)
             dist = goods.trade_distance(state, state.viewer, tid)
             rel = diplo.relation(state, state.viewer, tid)
-            screen.blit(r.tiny.render(_fit(r.tiny, f"{t.name} · {dist} lieues · relation {rel:+.0f}", rw_ - 110), True, SOFT), (rx + 16, ry + 5))
+            screen.blit(r.tiny.render(_fit(r.tiny, f"{t.name} · {francais.lieues(dist)} · relation {rel:+.0f}", rw_ - 110), True, SOFT), (rx + 16, ry + 5))
             v = diplo.evaluate(state, state.viewer, tid, "commerce")
             wait = diplo.on_cooldown(state, state.viewer, tid, "commerce")
             ok = not v.blocked and not wait

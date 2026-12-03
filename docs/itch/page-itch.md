@@ -22,6 +22,22 @@ Grand strategy, from the first fire to the first cities · Grande stratégie, du
 
 grand-strategy, historical, simulation, multiplayer, singleplayer (genre : Strategy)
 
+## Les images (docs/itch/images/)
+
+- `couverture.png` (630 x 500) : l'image de couverture (la planète qui se lève, « Kora », « Du premier feu aux
+  premières cités »).
+- Les captures, dans l'ordre de la page (1600 x 900, sur une partie, le brouillard levé) : `1-la-planete.png`,
+  `2-un-village.png`, `3-le-village.png`, `4-les-peuples.png`, `5-un-evenement.png`. L'ordre se règle sur la page
+  d'édition (les captures se glissent).
+- `icone-discord.png` (512 x 512) : l'image du serveur Discord (le médaillon de feu).
+
+## Le Discord
+
+Lien d'invitation PERMANENT (2026-12-02) : https://discord.gg/94E9w2aest (le premier, bjxfYBGFA, expirait).
+Salons : Accueil (#bienvenue, #annonces, en lecture seule), Discussion (#général, #récits-de-parties, #english),
+Retours (les forums #bugs et #idées, #aide), Multijoueur (#chercher-une-partie, deux salons vocaux), Équipe (privée).
+Rôles : Admin (luluddof et un ami), Modérateur.
+
 ## Instructions d'installation (anglais, puis français)
 
 **Windows 10 or 11 (64-bit).** Simplest: download `Kora.exe` and run it (a single file, nothing to install; it takes
@@ -67,12 +83,16 @@ In **active development**: new versions come out often. There is no end of game 
 
 ### Feedback
 
-Join the **game's Discord**: https://discord.gg/bjxfYBGFA. Bugs, ideas, stories of your games: everything helps. If
+Join the **game's Discord**: https://discord.gg/94E9w2aest. Bugs, ideas, stories of your games: everything helps. If
 the game crashes, please send the file `%APPDATA%\Kora\kora_erreur.txt` (and the save, in `%APPDATA%\Kora\saves`).
 
 ### Milestones
 
-(Les mêmes grandes étapes que la version française ci-dessous, traduites : « a big review (0.33) », « interfaces you
+(Les mêmes grandes étapes que la version française ci-dessous, traduites : « smooth controls (0.34) » : « The planet
+stays under your mouse when you drag it (a small gesture used to send it spinning up to 20 times too fast); the
+wheel zooms toward the mouse, the arrow keys move the view, the camera glides to your units instead of jumping, and
+your band can be seen from afar. Time runs twice as fast at speed 5 (the map no longer redraws for nothing); a full
+world no longer blocks your clans; disputed successions finally happen. », puis « a big review (0.33) », « interfaces you
 can read (0.32) », « a world without tiles (0.27 to 0.31) », « wars that end, and decisions (0.26, 0.29) », « the
 Bronze Age and the council of peoples (0.21 to 0.25) », « the foundations (0.1 to 0.20) ».)
 
@@ -121,11 +141,17 @@ aussi longtemps qu'on veut. Le jeu est en français.
 
 ### Vos retours
 
-Rejoignez le **Discord du jeu** : https://discord.gg/bjxfYBGFA
+Rejoignez le **Discord du jeu** : https://discord.gg/94E9w2aest
 Bugs, idées, récits de vos parties : tout aide. Si le jeu plante, envoyez le fichier `%APPDATA%\Kora\kora_erreur.txt`
 (et la sauvegarde de la partie, dans `%APPDATA%\Kora\saves`).
 
 ### Les grandes étapes
+
+**Décembre 2026 : des contrôles fluides (0.34)**
+La planète reste sous la souris quand on la fait glisser (avant, un petit geste la faisait filer jusqu'à 20 fois
+trop vite) ; la molette zoome vers la souris, les flèches déplacent la vue, la caméra glisse jusqu'à vos unités au
+lieu de sauter, et votre bande se voit de loin. Le temps file deux fois plus vite à la vitesse 5 (la carte ne se
+redessine plus pour rien) ; le monde plein ne bloque plus vos clans ; les successions disputées naissent enfin.
 
 **Novembre 2026 : une grande revue (0.33)**
 Six relecteurs ont passé le jeu au crible. Les ordres de marche ne se perdent plus, les clics ne traversent plus

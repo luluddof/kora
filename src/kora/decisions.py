@@ -42,8 +42,9 @@ import math
 from dataclasses import dataclass, field
 from typing import Callable
 
+from src.kora import francais
 from src.kora import points
-from src.kora import battle, chiefdom, chiefs, diplo, goods, grain, guerre, places, population, ravage, sites, tech, troupes, villages
+from src.kora import battle, chiefdom, chiefs, diplo, goods, grain, guerre, places, population, ravage, sites, systems, tech, troupes, villages
 from src.kora.bands import gain_prestige, set_goto, set_march_to_band, stock_max
 from src.kora.gamestate import is_human, note
 from src.kora.log import LogKind
@@ -154,6 +155,16 @@ _MEMO: dict = {}
 
 def forget() -> None:
     _MEMO.clear()
+
+
+def swap_memo(memo: dict) -> dict:
+    """Pose cette memoire des recherches, rend celle d'avant : sim.TickRunner
+    donne a l'ecran la sienne entre deux morceaux d'une semaine (une
+    recherche faite a l'ecran a mi-semaine ne doit pas servir au reste de la
+    semaine)."""
+    global _MEMO
+    old, _MEMO = _MEMO, memo
+    return old
 
 
 _TOKENS = itertools.count(1)
@@ -307,7 +318,7 @@ def _low_text(state, site, band) -> str:
         return f"au plus bas, {when}, il manquera {-m:.0f} sem. de vivres"
     if m < 0:
         return f"au plus bas, {when}, il manquera quelques jours de vivres"
-    return f"au plus bas, {when}, il restera {m:.1f} sem. de vivres"
+    return f"au plus bas, {when}, il restera {francais.decimal(m)} sem. de vivres"
 
 
 def _ration_take(state, tid, _t):
@@ -317,7 +328,7 @@ def _ration_take(state, tid, _t):
     tribe.ration_until = _now(state) + weeks
     tribe.decision_effects["ration"] = tribe.ration_until
     tech.invalidate()
-    _log(state, tid, f"Rationnement : chacun mange les trois quarts de sa part jusqu'à la récolte ({weeks} semaines).", site.hex, LogKind.SURVIE)
+    _log(state, tid, f"Rationnement : chacun mange les trois quarts de sa part jusqu'à la récolte ({francais.nombre(weeks, 'semaine')}).", site.hex, LogKind.SURVIE)
     return "Le rationnement commence."
 
 
@@ -402,7 +413,7 @@ def _raid_name(state, tid, sid):
     people = state.tribes[other.tribe_id].name
     site, _b = _village(state, tid)
     d = points.lieux(state.world, site, other) if site is not None else 0
-    return f"{other.name or 'un village'} (les {people}, à {d} lieues)"
+    return f"{other.name or 'un village'} (les {people}, {francais.a_lieues(d)})"
 
 
 def _raid_needs(state, tid, sid):
@@ -514,7 +525,7 @@ def _route_name(state, tid, key):
     post = _route_post(state, tid, r)
     site, _b = _village(state, tid)
     d = points.lieux(state.world, site, post) if post is not None and site is not None else 0
-    return f"{good}, des {a.name if a else '?'} aux {b.name if b else '?'} (à {d} lieues)"
+    return f"{good}, des {a.name if a else '?'} aux {b.name if b else '?'} ({francais.a_lieues(d)})"
 
 
 def _route_needs(state, tid, key):
@@ -574,8 +585,8 @@ def seize(state, route) -> float:
         diplo.add_mod(state, victim, thief, "routes_pillees", ROUTE_RELATION, actor=thief)
         guerre.set_casus(state, victim, thief, ROUTE_CASUS_WEEKS, "pillage")
         if is_human(state, victim):
-            note(state, LogKind.COMBAT, f"Les {tribe.name} pillent la route : {taken:.0f} charges de {goods.GOOD_NAMES.get(route.good, route.good).lower()} perdues.", where=raiders[0].position, to=victim)
-    _log(state, thief, f"La troupe a pillé la route : {taken:.0f} charges de {goods.GOOD_NAMES.get(route.good, route.good).lower()}.", raiders[0].position, LogKind.COMBAT)
+            note(state, LogKind.COMBAT, f"Les {tribe.name} pillent la route : {francais.nombre(round(taken), 'charge')} de {goods.GOOD_NAMES.get(route.good, route.good).lower()} perdues.", where=raiders[0].position, to=victim)
+    _log(state, thief, f"La troupe a pillé la route : {francais.nombre(round(taken), 'charge')} de {goods.GOOD_NAMES.get(route.good, route.good).lower()}.", raiders[0].position, LogKind.COMBAT)
     return taken
 
 
@@ -614,8 +625,8 @@ def _hunt_needs(state, tid, _t):
     game = _hunt_game(state, site or band)
     men = HUNT_MIN_MEN if site is not None else HUNT_BAND_MEN
     return [
-        (f"Du gibier à moins de {HUNT_RADIUS} lieues ({game} lieux)", game >= 3),
-        (f"{men} chasseurs ({_men(band)} hommes valides)", _men(band) >= men),
+        (f"Du gibier à moins de {HUNT_RADIUS} lieues ({francais.nombre(game, 'lieu')})", game >= 3),
+        (f"{francais.nombre(men, 'chasseur')} ({francais.nombre(_men(band), 'homme')} valides)", _men(band) >= men),
     ]
 
 
@@ -628,7 +639,7 @@ def _hunt_take(state, tid, _t):
     band.stock = min(stock_max(band, state), band.stock + got)
     hurt = population.kill(band, max(0, int(state.rng.random() * 3)))
     where = site.hex if site is not None else band.position
-    _log(state, tid, f"La grande chasse rapporte {got:.0f} vivres" + (f" ; {hurt} chasseurs ne reviennent pas." if hurt else "."), where, LogKind.SURVIE)
+    _log(state, tid, f"La grande chasse rapporte {got:.0f} vivres" + ((" ; un chasseur ne revient pas." if hurt == 1 else f" ; {hurt} chasseurs ne reviennent pas.") if hurt else "."), where, LogKind.SURVIE)
     return "Les chasseurs reviennent."
 
 
@@ -683,7 +694,7 @@ def _scouts_needs(state, tid, _t):
     if band is None:
         return [("Un village, ou la bande du chef", False)]
     need = SCOUTS_POP if site is not None else SCOUTS_BAND_POP
-    return [(f"{need} personnes au moins ({band.population})", band.population >= need), (f"{SCOUTS_FOOD:.0f} vivres ({band.stock:.0f})", band.stock >= SCOUTS_FOOD)]
+    return [(f"{francais.nombre(need, 'personne')} au moins ({band.population})", band.population >= need), (f"{SCOUTS_FOOD:.0f} vivres ({band.stock:.0f})", band.stock >= SCOUTS_FOOD)]
 
 
 def _scouts_take(state, tid, _t):
@@ -708,7 +719,7 @@ def _scouts_take(state, tid, _t):
     if met:
         text += " Ils ont rencontré les " + ", ".join(met) + "."
     if lost:
-        text += f" {lost} ne sont pas revenus."
+        text += " Un ne revient pas." if lost == 1 else f" {lost} ne sont pas revenus."
     _log(state, tid, text, site.hex if site is not None else band.position, LogKind.DECOUVERTE)
     return "Les éclaireurs sont revenus."
 
@@ -1011,6 +1022,21 @@ def take(state, tid: int, did: str, target=None) -> str:
     return msg
 
 
+def hunt_feeds(state, tid: int, band) -> bool:
+    """La grande chasse se prend maintenant ET nourrit cette bande (celle
+    d'ou elle part : _seat). Les conseils de vivres (situations,
+    objectifs) ne disent "organisez une grande chasse" qu'alors (2026-12-02,
+    le testeur : des conseils impossibles, "achetez du grain" sans
+    village ni commerce)."""
+    _site, seat = _seat(state, tid)
+    return seat is not None and seat.id == band.id and status(state, tid, "grande_chasse")[0] == "possible"
+
+
+def food_advice(state, band) -> list[str]:
+    """systems.FOOD_ADVICE : la grande chasse, si elle nourrit cette bande."""
+    return ["organisez une grande chasse (Décisions)"] if hunt_feeds(state, band.tribe_id, band) else []
+
+
 def possible_count(state, tid: int) -> int:
     """Combien de decisions sont possibles maintenant (l'onglet)."""
     n = 0
@@ -1031,6 +1057,12 @@ def soudure_alert(state, tid: int) -> bool:
 
 def monthly(state) -> None:
     """Les effets finis s'en vont ; l'IA prend ses decisions (systems.MONTHLY)."""
+    systems.drive(monthly_steps(state))
+
+
+def monthly_steps(state):
+    """monthly en morceaux (sim._week_steps) : un peuple de l'IA a la fois
+    (40 a 90 ms d'une traite sur une partie de l'an 48)."""
     forget()
     now = _now(state)
     changed = False
@@ -1042,7 +1074,7 @@ def monthly(state) -> None:
     if changed:
         tech.invalidate()
     _route_raiders(state)
-    ai_monthly(state)
+    yield from ai_monthly_steps(state)
 
 
 def _route_raiders(state) -> None:
@@ -1063,6 +1095,11 @@ def _route_raiders(state) -> None:
 def ai_monthly(state) -> None:
     """Chaque peuple de l'IA prend au plus une decision par mois : celle qui
     lui va le mieux, si elle est possible (les memes regles que le joueur)."""
+    systems.drive(ai_monthly_steps(state))
+
+
+def ai_monthly_steps(state):
+    """ai_monthly en morceaux : un peuple, une decision examinee a la fois."""
     alive = sorted({b.tribe_id for b in state.bands.values() if b.population > 0})
     for tid in alive:
         tribe = state.tribes.get(tid)
@@ -1073,15 +1110,18 @@ def ai_monthly(state) -> None:
             d = DECISIONS[did]
             if d.ai is None or resting(state, tid, did):
                 continue
+            yield
             want = d.ai(state, tid)
             if want <= 0:
                 continue
+            yield
             target = pick_target(state, tid, did)
             if block(state, tid, did, target):
                 continue
             if best is None or want > best[0]:
                 best = (want, did, target)
         if best is not None and state.rng.random() < best[0]:
+            yield
             take(state, tid, best[1], best[2])
 
 
