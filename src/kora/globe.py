@@ -7,10 +7,16 @@ Les cases (col, row) -> longitude / latitude -> xyz -> l'ecran
 apres warp). warp : LE TERRAIN DEFORME (un bruit doux a deux echelles,
 WARP_SCALES, periodique autour du monde, borne a WARP_MAX case) ; le MEME
 pour le dessin (globe_draw) et pour le clic, toujours les deux ensemble.
-La camera : yaw / pitch (clamp_pitch, PITCH_LIMIT), le zoom (dist_from_zoom,
-FOCUS_ZOOM), look_at_hex ; ses gestes (2026-12-02) : le point saisi tenu
-sous la souris (ray_point, lonlat_under, camera_holding), le zoom par crans
-egaux (zoom_step, zoom_from_dist, ZOOM_NOTCH). Le monde de la simulation reste un cylindre :
+La camera : yaw / pitch / roll (rotate_xyz : le lacet, l'inclinaison, puis le
+ROULIS, l'image tournee sur elle-meme ; 2026-12-03 : elle regarde les poles,
+PITCH_LIMIT a pi / 2), le zoom (dist_from_zoom, FOCUS_ZOOM), look_at_hex ;
+ses gestes (2026-12-02) : le point saisi tenu sous la souris (ray_point,
+lonlat_under, camera_holding : exact a toutes les latitudes, le nord ramene
+vers le haut en douceur), le zoom par crans egaux (zoom_step, zoom_from_dist,
+ZOOM_NOTCH) ; l'elan et les fleches (camera_spin, camera_spun,
+camera_rotated, camera_level), les reperes d'un geste (camera_turned,
+camera_moved, holding_pull, camera_toward). Toute projection prend le roulis
+juste apres l'inclinaison. Le monde de la simulation reste un cylindre :
 les deux se parlent ici, pas dans sim. N'importe pas pygame.
 """
 
@@ -22,7 +28,9 @@ from src.kora.types import Hex
 from src.kora.world import NEIGHBOR_DELTAS, axial_to_offset, offset_to_axial
 
 HEX_SIZE = 8
-PITCH_LIMIT = 1.25
+# La latitude du centre de la vue, entre les deux poles (2026-12-03 : 1,25 avant,
+# 72 degres ; la camera regarde maintenant les poles : camera_holding).
+PITCH_LIMIT = math.pi / 2.0
 NEAR_DIST = 1.32
 FOCUS_ZOOM = 3.2
 
@@ -56,20 +64,29 @@ def offset_to_xyz(col: float, row: float, width: int, height: int) -> tuple[floa
 
 
 def rotate_xyz(
-    x: float, y: float, z: float, yaw: float, pitch: float
+    x: float, y: float, z: float, yaw: float, pitch: float, roll: float
 ) -> tuple[float, float, float]:
+    """Un point du monde dans le repere de la camera : le lacet (yaw, autour
+    de l'axe des poles), l'inclinaison (pitch, la latitude du centre de la
+    vue), le roulis (roll, l'image tournee autour de son centre)."""
     cy, sy = math.cos(yaw), math.sin(yaw)
     x1 = x * cy + z * sy
     z1 = -x * sy + z * cy
     cp, sp = math.cos(pitch), math.sin(pitch)
     y2 = y * cp - z1 * sp
     z2 = y * sp + z1 * cp
+    if roll:
+        cr, sr = math.cos(roll), math.sin(roll)
+        x1, y2 = x1 * cr - y2 * sr, x1 * sr + y2 * cr
     return x1, y2, z2
 
 
 def inverse_rotate(
-    x: float, y: float, z: float, yaw: float, pitch: float
+    x: float, y: float, z: float, yaw: float, pitch: float, roll: float
 ) -> tuple[float, float, float]:
+    if roll:
+        cr, sr = math.cos(roll), math.sin(roll)
+        x, y = x * cr + y * sr, -x * sr + y * cr
     cp, sp = math.cos(pitch), math.sin(pitch)
     y1 = y * cp + z * sp
     z1 = -y * sp + z * cp
@@ -118,6 +135,7 @@ def hex_to_globe_screen(
     world,
     yaw: float,
     pitch: float,
+    roll: float,
     cx: float,
     cy: float,
     focal: float,
@@ -125,7 +143,7 @@ def hex_to_globe_screen(
 ) -> tuple[float, float] | None:
     col, row = axial_to_offset(h)
     x, y, z = offset_to_xyz(col + (HEX_ROW_SHIFT if row & 1 else -HEX_ROW_SHIFT), row, world.width, world.height)
-    x, y, z = rotate_xyz(x, y, z, yaw, pitch)
+    x, y, z = rotate_xyz(x, y, z, yaw, pitch, roll)
     return project_xyz(x, y, z, cx, cy, focal, dist)
 
 
@@ -138,11 +156,11 @@ def colrow_of_lonlat(lon: float, lat: float, world) -> tuple[float, float]:
 
 
 def point_to_globe_screen(
-    col: float, row: float, world, yaw: float, pitch: float, cx: float, cy: float, focal: float, dist: float
+    col: float, row: float, world, yaw: float, pitch: float, roll: float, cx: float, cy: float, focal: float, dist: float
 ) -> tuple[float, float] | None:
     """Un point a virgule (colonne, rangee) a l'ecran (le glissement)."""
     x, y, z = offset_to_xyz(col, row, world.width, world.height)
-    x, y, z = rotate_xyz(x, y, z, yaw, pitch)
+    x, y, z = rotate_xyz(x, y, z, yaw, pitch, roll)
     return project_xyz(x, y, z, cx, cy, focal, dist)
 
 
@@ -173,7 +191,7 @@ def hex_corner_xyz(col: int, row: int, width: int, height: int, inflate: float =
 
 
 def hit_globe(
-    dx: float, dy: float, yaw: float, pitch: float, dist: float
+    dx: float, dy: float, yaw: float, pitch: float, roll: float, dist: float
 ) -> tuple[float, float, float] | None:
     lx, ly, lz = dx, dy, -1.0
     inv = 1.0 / math.sqrt(lx * lx + ly * ly + lz * lz)
@@ -194,7 +212,7 @@ def hit_globe(
     if t is None:
         return None
     hx, hy, hz = lx * t, ly * t, dist + lz * t
-    x, y, z = inverse_rotate(hx, hy, hz, yaw, pitch)
+    x, y, z = inverse_rotate(hx, hy, hz, yaw, pitch, roll)
     lon = math.atan2(x, z)
     lat = math.asin(max(-1.0, min(1.0, y)))
     return lon, lat, hz
@@ -298,6 +316,7 @@ def pixel_to_hex_globe(
     world,
     yaw: float,
     pitch: float,
+    roll: float,
     cx: float,
     cy: float,
     focal: float,
@@ -305,7 +324,7 @@ def pixel_to_hex_globe(
 ) -> Hex | None:
     if focal <= 1e-6:
         return None
-    hit = hit_globe((mx - cx) / focal, (cy - my) / focal, yaw, pitch, dist)
+    hit = hit_globe((mx - cx) / focal, (cy - my) / focal, yaw, pitch, roll, dist)
     if hit is None:
         return None
     lon, lat, _z = hit
@@ -326,7 +345,9 @@ def look_at_hex(h: Hex, width: int, height: int) -> tuple[float, float]:
 
 
 def look_center(world, yaw: float, pitch: float):
-    x, y, z = inverse_rotate(0.0, 0.0, 1.0, yaw, pitch)
+    """Le lieu au centre de la vue (le roulis ne le change pas : l'image
+    tourne autour de lui)."""
+    x, y, z = inverse_rotate(0.0, 0.0, 1.0, yaw, pitch, 0.0)
     lon = math.atan2(x, z)
     lat = math.asin(max(-1.0, min(1.0, y)))
     col = ((lon + math.pi) / (2.0 * math.pi)) * world.width - 0.5
@@ -418,10 +439,12 @@ def ray_point(dx: float, dy: float, dist: float, inside: float = 0.995) -> tuple
     return lx * t, ly * t, dist + lz * t
 
 
-def lonlat_under(dx: float, dy: float, yaw: float, pitch: float, dist: float, inside: float = 0.995) -> tuple[float, float]:
+def lonlat_under(
+    dx: float, dy: float, yaw: float, pitch: float, roll: float, dist: float, inside: float = 0.995
+) -> tuple[float, float]:
     """La longitude et la latitude du point saisi sous (dx, dy) (ray_point :
     le bord du disque si la souris est a cote)."""
-    x, y, z = inverse_rotate(*ray_point(dx, dy, dist, inside), yaw, pitch)
+    x, y, z = inverse_rotate(*ray_point(dx, dy, dist, inside), yaw, pitch, roll)
     return math.atan2(x, z), math.asin(max(-1.0, min(1.0, y)))
 
 
@@ -429,11 +452,13 @@ def _wrap_angle(a: float) -> float:
     return (a + math.pi) % (2.0 * math.pi) - math.pi
 
 
-def camera_holding(lon: float, lat: float, point, yaw_now: float, pitch_now: float) -> tuple[float, float]:
-    """La camera (yaw, pitch) qui pose le point (lon, lat) du monde sur
-    `point` (un point de la planete dans le repere de la camera : ray_point
-    sous la souris). Le pitch reste dans ses bornes (jamais de retournement
-    aux poles) et le plus pres de pitch_now ; le yaw suit sans saut de tour."""
+def north_up_holding(lon: float, lat: float, point, yaw_now: float, pitch_now: float) -> tuple[float, float]:
+    """La camera NORD EN HAUT (yaw, pitch ; roulis nul) qui pose le point (lon,
+    lat) du monde sur `point` (un point de la planete dans le repere de la
+    camera). Le pitch le plus pres de pitch_now ; le yaw suit sans saut de
+    tour. Pres d'un pole, une camera nord en haut ne le peut pas toujours :
+    le point vient alors au plus pres (le but d'une camera qui GLISSE vers un
+    lieu : partie_ecrans.look_free ; les gestes, eux : camera_holding)."""
     qx, qy, qz = point
     y = math.sin(lat)
     z1 = math.sqrt(max(0.0, qy * qy + qz * qz - y * y))
@@ -443,10 +468,321 @@ def camera_holding(lon: float, lat: float, point, yaw_now: float, pitch_now: flo
         key=lambda p: abs(_wrap_angle(p - pitch_now)),
     )
     pitch = clamp_pitch(pitch)
-    # Le pitch borne : le point revient au moins sous la souris de cote.
     zz = -qy * math.sin(pitch) + qz * math.cos(pitch)
     yaw = math.atan2(qx, zz) - lon
     return yaw_now + _wrap_angle(yaw - yaw_now), pitch
+
+
+# LA CAMERA QUI REGARDE LES POLES (2026-12-03 ; le zoom "derapait" pres des
+# poles). Une camera NORD EN HAUT (yaw, pitch) a toujours le pole nord sur la
+# ligne verticale du milieu de l'ecran : un point a la latitude lat ne peut
+# venir sous une souris decalee de cote que si le cote du point sous la
+# souris (qx, dans le repere de la camera) reste sous cos(lat). Pres d'un
+# pole (cos(lat) presque nul), la souris un peu a droite suffit a l'empecher,
+# quelle que soit la limite de l'inclinaison ; et quand le centre de la vue
+# passe par-dessus le pole, garder le nord en haut demande un demi-tour d'un
+# coup (la bascule). Il faut un TROISIEME angle : le ROULIS (roll), l'image
+# tournee autour de son centre.
+# camera_holding pose le point tenu EXACTEMENT sous la souris (la plus petite
+# rotation de la planete qui l'y amene), puis tourne autour de ce point pour
+# remettre l'AXE de la planete droit (la seule liberte qui reste : le point
+# ne bouge pas) : le pole sur la verticale du milieu, au-dessus (le nord en
+# haut) OU au-dessous, LE PLUS PROCHE ; si la souris est trop de cote pour
+# qu'il y soit, le plus pres possible. Jamais de demi-tour : passe un pole
+# (la main qui glisse par-dessus, un zoom de cote tout pres), la planete
+# reste a l'envers. Remettre le nord en haut a ce moment, c'etait tourner
+# l'image de 30 a 45 degres par cran de molette, ou, sous la main, renverser
+# son sens (le glisser suivant ramenait la vue au pole : un mur). Deux
+# testeurs qui ne connaissaient pas le code l'ont vu, 2026-12-03. Le nord
+# revient en haut en repassant le pole, ou par la camera qui va a un lieu
+# (Tab, "Voir" : partie_carte.MapInput.look_at).
+# Ce tour est BORNE a chaque pas (NORTH_TURN_MAX), et d'autant plus que le
+# pole est pres du point tenu (le sinus de leur ecart : autour du point, le
+# pole ne bouge presque pas, l'axe n'y a guere de sens ; sans ce frein, la
+# main pres d'un pole faisait tourner la planete comme une toupie, 1 degre
+# par pixel). La molette : TURN_PER_MOVE fois ce qu'a tourne la planete, plus
+# NORTH_SPEED par seconde. La main (le glisser) et les fleches : HAND_TURN
+# fois ce qu'elles font tourner, jamais avec le temps (une main lente voyait
+# l'image pivoter seule, de 70 a 110 degres d'un glisser a l'autre ; la
+# planete lachee tournait seule : camera_level). L'elan ne redresse rien.
+# Seule la molette garde le temps, loin des poles : le point reste sous la
+# souris pendant qu'elle remet le nord en haut.
+NORTH_SPEED = math.radians(150.0)
+TURN_PER_MOVE = 2.0
+NORTH_TURN_MAX = math.radians(8.0)
+# Pres d'un pole (a moins de tant du centre de la vue), les fleches gauche et
+# droite deplacent l'image selon l'ecran (partie_carte.MapInput._key_turn), et
+# l'axe ne se redresse ni par la molette, ni par l'elan, ni par les fleches
+# (camera_holding, camera_level) : seulement avec ce que la main fait tourner.
+POLAR_VIEW = math.radians(25.0)
+# Sous la main (et pour les fleches) : assez pour garder le nord en haut loin
+# des poles, le frein du pole en plus.
+HAND_TURN = 4.0
+
+_Mat = tuple
+
+
+def _mul(a: _Mat, b: _Mat) -> _Mat:
+    return tuple(
+        tuple(a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j] for j in range(3)) for i in range(3)
+    )
+
+
+def _apply(m: _Mat, v) -> tuple[float, float, float]:
+    return (
+        m[0][0] * v[0] + m[0][1] * v[1] + m[0][2] * v[2],
+        m[1][0] * v[0] + m[1][1] * v[1] + m[1][2] * v[2],
+        m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2],
+    )
+
+
+def _cross(a, b) -> tuple[float, float, float]:
+    return a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]
+
+
+def _dot(a, b) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def camera_matrix(yaw: float, pitch: float, roll: float) -> _Mat:
+    """La rotation du monde vers la camera (celle de rotate_xyz)."""
+    cy, sy = math.cos(yaw), math.sin(yaw)
+    cp, sp = math.cos(pitch), math.sin(pitch)
+    cr, sr = math.cos(roll), math.sin(roll)
+    m = ((cy, 0.0, sy), (sp * sy, cp, -sp * cy), (-cp * sy, sp, cp * cy))
+    return (
+        tuple(cr * m[0][j] - sr * m[1][j] for j in range(3)),
+        tuple(sr * m[0][j] + cr * m[1][j] for j in range(3)),
+        m[2],
+    )
+
+
+def camera_angles(m: _Mat, yaw_now: float, roll_now: float) -> tuple[float, float, float]:
+    """(yaw, pitch, roll) d'une rotation (l'inverse de camera_matrix) ; le
+    yaw et le roulis suivent ceux d'avant sans saut de tour. Le regard pile
+    sur un pole (pitch = +-pi/2) : yaw et roulis y font la meme chose, le
+    roulis d'avant est garde."""
+    v = m[2]
+    pitch = math.asin(max(-1.0, min(1.0, v[1])))
+    if math.cos(pitch) > 1e-9:
+        yaw = math.atan2(-v[0], v[2])
+        roll = math.atan2(-m[0][1], m[1][1])
+    else:
+        roll = roll_now
+        turn = math.atan2(m[0][2], m[0][0])
+        yaw = turn - roll if v[1] > 0 else turn + roll
+    return yaw_now + _wrap_angle(yaw - yaw_now), pitch, roll_now + _wrap_angle(roll - roll_now)
+
+
+def _axis_rotation(u, angle: float) -> _Mat:
+    """La rotation d'angle `angle` autour de l'axe unitaire u."""
+    c, s = math.cos(angle), math.sin(angle)
+    x, y, z = u
+    k = 1.0 - c
+    return (
+        (c + x * x * k, x * y * k - z * s, x * z * k + y * s),
+        (y * x * k + z * s, c + y * y * k, y * z * k - x * s),
+        (z * x * k - y * s, z * y * k + x * s, c + z * z * k),
+    )
+
+
+def _turn_between(a, b) -> tuple[_Mat, float]:
+    """La plus petite rotation qui amene le point a sur le point b (de la
+    sphere), et son angle."""
+    axis = _cross(a, b)
+    s = math.sqrt(_dot(axis, axis))
+    angle = math.atan2(s, _dot(a, b))
+    if s < 1e-15:
+        return ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), angle
+    return _axis_rotation((axis[0] / s, axis[1] / s, axis[2] / s), angle), angle
+
+
+def _north_turn(m: _Mat, q) -> float:
+    """L'angle dont tourner la camera m autour du point q (repere de la camera)
+    pour remettre l'axe de la planete droit (voir plus haut : le pole sur la
+    verticale du milieu, au-dessus ou au-dessous, le plus proche ; sinon au
+    plus pres). Le pole dans la camera, tourne de t autour de q :
+    n(t) = q k + a cos t + b sin t."""
+    north = (m[0][1], m[1][1], m[2][1])
+    k = _dot(q, north)
+    a = (north[0] - k * q[0], north[1] - k * q[1], north[2] - k * q[2])
+    b = _cross(q, north)
+    c1, a1, b1 = q[0] * k, a[0], b[0]
+    c2, a2, b2 = q[1] * k, a[1], b[1]
+    # Le pole sur la verticale du milieu : n_x(t) = 0 (le tour le plus court).
+    rho = math.hypot(a1, b1)
+    if rho > 1e-12 and abs(c1) <= rho:
+        phi = math.atan2(b1, a1)
+        d = math.acos(max(-1.0, min(1.0, -c1 / rho)))
+        return min((_wrap_angle(phi + d), _wrap_angle(phi - d)), key=abs)
+    # Sinon, ou le roulis est le plus petit (ses deux extremes, la ou
+    # A sin t + B cos t + C = 0).
+    big_a = a2 * c1 - a1 * c2
+    big_b = b1 * c2 - b2 * c1
+    big_c = b1 * a2 - a1 * b2
+    h = math.hypot(big_a, big_b)
+    if h < 1e-15 or abs(big_c) > h:
+        return 0.0
+    phi = math.atan2(big_a, big_b)
+    d = math.acos(max(-1.0, min(1.0, -big_c / h)))
+
+    def tilt(t: float) -> float:
+        roll = math.atan2(-(c1 + a1 * math.cos(t) + b1 * math.sin(t)), c2 + a2 * math.cos(t) + b2 * math.sin(t))
+        return abs(math.sin(roll))
+
+    return min((_wrap_angle(phi + d), _wrap_angle(phi - d)), key=lambda t: (round(tilt(t), 9), abs(t)))
+
+
+def camera_holding(
+    lon: float, lat: float, point, yaw: float, pitch: float, roll: float, dt: float = 0.0, hand: bool = False
+) -> tuple[float, float, float]:
+    """La camera (yaw, pitch, roll) qui pose EXACTEMENT le point (lon, lat) du
+    monde sur `point` (un point de la planete dans le repere de la camera :
+    ray_point sous la souris), l'axe de la planete redresse (le nord en haut,
+    ou en bas passe un pole : jamais de demi-tour) d'au plus ce que permet ce
+    pas (dt : son temps, en secondes). hand : la MAIN tient la planete (le
+    glisser) : l'axe ne se redresse qu'avec ce qu'elle fait tourner, jamais
+    avec le temps (voir plus haut)."""
+    m = camera_matrix(yaw, pitch, roll)
+    held = _apply(m, xyz_from_lonlat(lon, lat))
+    turn, moved = _turn_between(held, point)
+    m = _mul(turn, m)
+    t = _north_turn(m, point)
+    # Le tour est borne, d'autant plus que le pole est pres du point tenu (le
+    # sinus de leur ecart : voir plus haut). La molette ne redresse l'axe que
+    # loin des poles : un pole a moins de POLAR_VIEW du centre de la vue, la
+    # direction de l'axe n'y a guere de sens, et la redresser faisait tourner
+    # l'image autour de la souris pendant le zoom, sans que le zoom arriere
+    # le defasse (une vue du pole penchee, six crans en avant puis en
+    # arriere : la bande deplacee de 150 a 200 pixels). Sans, la molette ne
+    # fait que tenir le point, et revient exactement : a souris fixe, les
+    # points tenus sont sur un meme grand cercle (les rotations commutent).
+    north = (m[0][1], m[1][1], m[2][1])
+    near = math.sqrt(_dot(_cross(point, north), _cross(point, north)))
+    if hand:
+        pull = HAND_TURN * moved
+    elif abs(north[2]) > math.cos(POLAR_VIEW):
+        pull = 0.0
+    else:
+        pull = TURN_PER_MOVE * moved + NORTH_SPEED * dt
+    cap = min(NORTH_TURN_MAX, pull) * near
+    t = max(-cap, min(cap, t))
+    if t:
+        m = _mul(_axis_rotation(point, t), m)
+    return camera_angles(m, yaw, roll)
+
+
+def camera_level(pitch: float, roll: float, turn: float) -> float:
+    """Le roulis apres un pas des fleches (un geste sans point tenu) qui a fait
+    tourner la planete de `turn` radians : l'axe de la planete se redresse
+    comme sous la main, d'au plus HAND_TURN fois ce pas (et NORTH_TURN_MAX),
+    freine par l'ecart du centre de la vue au pole (cos(pitch)), en tournant
+    l'image autour du centre de l'ecran, vers 0 (le nord en haut) ou un
+    demi-tour (passe un pole), le plus proche ; jamais de demi-tour (voir
+    camera_holding). Pas a moins de POLAR_VIEW d'un pole (le pole presque au
+    centre, la direction de l'axe y change beaucoup pour un rien). JAMAIS avec
+    le temps seul : la planete lachee, redressee a NORTH_SPEED par seconde,
+    tournait seule ; l'elan qui sortait la vue de POLAR_VIEW (un glisser lent
+    de 60 pixels pres du pole sud) la faisait tourner de 75 degres autour du
+    centre, sa bande deplacee de 250 pixels (vu en rejouant les gestes du
+    second testeur, 2026-12-03 ; l'elan ne redresse plus rien :
+    partie_carte.MapInput._camera_step). Le roulis peut avoir fait des tours
+    (camera_angles le suit sans saut) : seul compte l'angle de l'image,
+    jamais un tour entier a defaire."""
+    if abs(math.sin(pitch)) > math.cos(POLAR_VIEW):
+        return roll
+    r = _wrap_angle(roll)
+    goal = 0.0
+    if abs(r) > math.pi / 2:
+        goal = math.copysign(math.pi, r)
+    step = min(NORTH_TURN_MAX, HAND_TURN * abs(turn)) * math.cos(pitch)
+    return roll + max(-step, min(step, goal - r))
+
+
+def _axis_angle(d: _Mat):
+    """L'axe (unitaire) et l'angle (0 a pi) d'une rotation, par son
+    quaternion (methode de Shepperd : juste aussi pres d'un demi-tour, ou la
+    partie antisymetrique s'annule)."""
+    tr = d[0][0] + d[1][1] + d[2][2]
+    if tr > 0.0:
+        s = math.sqrt(tr + 1.0) * 2.0
+        w, x, y, z = s / 4.0, (d[2][1] - d[1][2]) / s, (d[0][2] - d[2][0]) / s, (d[1][0] - d[0][1]) / s
+    elif d[0][0] > d[1][1] and d[0][0] > d[2][2]:
+        s = math.sqrt(max(1e-30, 1.0 + d[0][0] - d[1][1] - d[2][2])) * 2.0
+        w, x, y, z = (d[2][1] - d[1][2]) / s, s / 4.0, (d[0][1] + d[1][0]) / s, (d[0][2] + d[2][0]) / s
+    elif d[1][1] > d[2][2]:
+        s = math.sqrt(max(1e-30, 1.0 + d[1][1] - d[0][0] - d[2][2])) * 2.0
+        w, x, y, z = (d[0][2] - d[2][0]) / s, (d[0][1] + d[1][0]) / s, s / 4.0, (d[1][2] + d[2][1]) / s
+    else:
+        s = math.sqrt(max(1e-30, 1.0 + d[2][2] - d[0][0] - d[1][1])) * 2.0
+        w, x, y, z = (d[1][0] - d[0][1]) / s, (d[0][2] + d[2][0]) / s, (d[1][2] + d[2][1]) / s, s / 4.0
+    if w < 0.0:
+        w, x, y, z = -w, -x, -y, -z
+    n = math.sqrt(x * x + y * y + z * z)
+    if n < 1e-15:
+        return (0.0, 0.0, 1.0), 0.0
+    return (x / n, y / n, z / n), 2.0 * math.atan2(n, w)
+
+
+def _between(cam0, cam1):
+    """La rotation qui mene de la camera cam0 a cam1 (repere de la camera) :
+    son axe et son angle."""
+    m0, m1 = camera_matrix(*cam0), camera_matrix(*cam1)
+    return _axis_angle(_mul(m1, tuple(zip(*m0))))
+
+
+def camera_toward(cam0, cam1, k: float) -> tuple[float, float, float]:
+    """La camera a la fraction k du chemin le plus court de cam0 a cam1
+    (chacune : yaw, pitch, roll)."""
+    axis, angle = _between(cam0, cam1)
+    if angle == 0.0:
+        return cam1 if k >= 1.0 else cam0
+    m = _mul(_axis_rotation(axis, angle * k), camera_matrix(*cam0))
+    return camera_angles(m, cam0[0], cam0[2])
+
+
+def camera_turned(cam0, cam1) -> float:
+    """L'angle (radians) de la rotation qui mene de la camera cam0 a cam1."""
+    return _between(cam0, cam1)[1]
+
+
+def holding_pull(lon: float, lat: float, point, cam) -> float:
+    """De combien (radians) la planete doit tourner pour amener le point
+    (lon, lat) du monde sur `point` (repere de la camera) : ce que la main
+    demande (camera_holding y ajoute le nord qui revient)."""
+    return _turn_between(_apply(camera_matrix(*cam), xyz_from_lonlat(lon, lat)), point)[1]
+
+
+def camera_moved(cam0, cam1) -> float:
+    """De combien (radians de sol) le centre de la vue s'est deplace d'une
+    camera a l'autre : l'angle entre les deux axes de visee (le roulis seul
+    ne le deplace pas)."""
+    a, b = camera_matrix(*cam0)[2], camera_matrix(*cam1)[2]
+    return math.atan2(math.sqrt(_dot(_cross(a, b), _cross(a, b))), _dot(a, b))
+
+
+def camera_rotated(cam, axis, angle: float) -> tuple[float, float, float]:
+    """La camera dont l'image a tourne de `angle` autour d'un axe de la camera
+    (x : vers la droite de l'ecran, y : vers le haut, z : vers l'oeil)."""
+    m = _mul(_axis_rotation(axis, angle), camera_matrix(*cam))
+    return camera_angles(m, cam[0], cam[2])
+
+
+def camera_spin(cam0, cam1, seconds: float):
+    """La vitesse de rotation (un vecteur du repere de la camera, en radians
+    par seconde) qui mene de cam0 a cam1 en `seconds` (l'elan du glisser)."""
+    axis, angle = _between(cam0, cam1)
+    w = angle / max(1e-9, seconds)
+    return axis[0] * w, axis[1] * w, axis[2] * w
+
+
+def camera_spun(cam, spin, dt: float) -> tuple[float, float, float]:
+    """La camera apres dt secondes de la vitesse de rotation `spin`."""
+    w = math.sqrt(_dot(spin, spin))
+    if w < 1e-15:
+        return cam
+    m = _mul(_axis_rotation((spin[0] / w, spin[1] / w, spin[2] / w), w * dt), camera_matrix(*cam))
+    return camera_angles(m, cam[0], cam[2])
 
 
 def ground_scale(dist: float, focal: float) -> float:

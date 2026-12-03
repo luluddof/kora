@@ -825,10 +825,13 @@ ETAGE -  l'interface (pygame)
       lonlat_to_colrow, pixel_to_hex_globe, look_at_offset, look_at_hex,
       look_center, visible_hex_radius, globe_uses_texture, clamp_pitch,
       zoom_from_dist, zoom_step, limb_radius, ray_point, lonlat_under,
-      camera_holding, ground_scale
+      north_up_holding, camera_matrix, camera_angles, camera_holding,
+      camera_level, camera_toward, camera_turned, holding_pull, camera_moved,
+      camera_rotated, camera_spin, camera_spun, ground_scale
     constantes : HEX_SIZE, PITCH_LIMIT, NEAR_DIST, FOCUS_ZOOM, HEX_ROW_SHIFT,
       HEX_ROW_SQUASH, WARP_SCALES, WARP_WAVES, WARP_MAX, DIST_NEAR, DIST_FAR,
-      ZOOM_NOTCH
+      ZOOM_NOTCH, NORTH_SPEED, TURN_PER_MOVE, NORTH_TURN_MAX, POLAR_VIEW,
+      HAND_TURN
 
   globe_draw.py
     Dessin de la planete avec numpy.
@@ -1536,6 +1539,8 @@ ETAGE -  l'interface (pygame)
                               champs d'un village ennemi
   test_realm.py               Le pays (chiefdom.country) : les tributaires
                               suivent leur suzerain a la
+  test_regarder_les_poles.py  LA CAMERA QUI REGARDE LES POLES (2026-12-03 ; le
+                              zoom « derapait » pres des
   test_render_math.py         La projection a l'ecran sans fenetre : pixel et
                               case aller-retour, colonnes
   test_research.py            La recherche refaite : les grands tournants
@@ -1847,6 +1852,9 @@ ETAGE -  l'interface (pygame)
   specs/2026-12-02-controles-fluides-et-bugs.txt
     Des controles fluides, les bugs du brainstorming, le dessin plus
     Statut : FAIT (0.34.0).
+  specs/2026-12-03-camera-des-poles.txt
+    La camera qui regarde les poles : le point vise reste sous la souris
+    Statut : code, teste et mesure ; sur une branche, pas
   specs/2026-12-03-fluide-et-net.txt
     Un jeu fluide et net : 60 images par seconde regulieres, la planete
     Statut : FAIT pour le dessin et la cadence (mesure dans
@@ -1871,13 +1879,27 @@ ETAGE -  l'interface (pygame)
   - world._hex_season : une rangee se REMPLACE (une liste neuve), elle ne
     se modifie jamais sur place (la carte graphique ne renvoie que les
     rangees dont la liste a change).
-  - La camera garde le nord en haut, son inclinaison s'arrete a 72 degres
-    (globe.PITCH_LIMIT) : en zoomant vers une region plus pres d'un pole
-    que cela, le point vise ne peut pas rester sous la souris
-    (partie_carte.MapInput._camera_step abandonne et zoome vers le centre ;
-    le garder "au plus pres" fait basculer la vue par-dessus le pole).
-    Mesure le 2026-12-03 : jusqu'a 1000 pixels d'ecart. Le corriger demande
-    une camera qui peut regarder les poles.
+  - La camera a TROIS angles (yaw, pitch, roll : globe.rotate_xyz) depuis
+    le 2026-12-03 (elle regarde les poles : 2026-12-03-camera-des-poles.txt).
+    Une projection qui oublie le roulis dessine juste tant que la vue est
+    nord en haut, et faux pres d'un pole (ou apres un zoom de cote) : toute
+    projection prend le roulis juste apres l'inclinaison, toute vue gardee
+    (une cle de calque, une image de reference) le compte, et la camera se
+    lit et s'ecrit entiere (MapInput.cam / set_cam), jamais yaw et pitch
+    seuls. Une camera "nord en haut" exacte ne peut pas tenir un point sous
+    la souris pres d'un pole (le pole reste sur la verticale du milieu) :
+    globe.camera_holding le tient exactement et redresse l'AXE en douceur,
+    vers le plus proche (le pole en haut OU en bas : jamais un demi-tour ;
+    sinon, passe un pole, la main qui continue ramene la vue au pole : un
+    mur). Sous la main (hand), jamais avec le temps (l'image pivote sous une
+    main lente). Le tour est freine par l'ecart du point tenu au pole (le
+    pole sous la main, un petit tour fait tourner toute la calotte : une
+    toupie) ; pres d'un pole, ni la molette ni les fleches (camera_level) ne
+    redressent l'axe ; l'elan ne le redresse jamais, et rien ne le redresse
+    avec le temps seul (la planete lachee tournait seule autour du centre).
+    Trouve par deux testeurs le 2026-12-03 et par le rejeu de leurs gestes
+    (des glissers lents repetes ; un test d'un seul glisser rapide ne le
+    montrait pas).
   - Un import de pygame "pour deboguer" dans la simulation casse les tests
     sans fenetre (test_architecture).
   - L'IA n'a pas de brouillard, le joueur si : dessiner une bande etrangere

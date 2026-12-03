@@ -117,7 +117,7 @@ uniform sampler2D zcolors;  // rgb : la couleur de chaque peuple
 uniform vec3 palette[{4 * nt}];
 uniform vec4 warpx[{nw}];
 uniform vec4 warpy[{nw}];
-uniform float yaw, pitch, cx, cy, focal, dist, hud, gain, zone_edge;
+uniform float yaw, pitch, roll, cx, cy, focal, dist, hud, gain, zone_edge;
 uniform float icx, icy, r_fog, r_ring, limb;
 uniform int W, H, ss, far, trade, resm, grey, plain, has_fields, swap;
 out vec4 color;
@@ -185,6 +185,11 @@ bool lonlat(vec2 sp, out float xf, out float yf, out float hz) {{
     if (t <= 1e-4) return false;
     float hx = lx * t, hy = ly * t;
     hz = dist + lz * t;
+    // Le roulis de la camera defait d'abord (globe.inverse_rotate).
+    float cr = cos(roll), sr = sin(roll);
+    float hx0 = hx * cr + hy * sr;
+    hy = -hx * sr + hy * cr;
+    hx = hx0;
     float cp = cos(pitch), sp_ = sin(pitch);
     float y1 = hy * cp + hz * sp_;
     float z1 = -hy * sp_ + hz * cp;
@@ -757,22 +762,23 @@ class GpuGlobe:
         out[..., 1] = np.where(best >= 0.15, 0.25 + 0.55 * best, 0.0)
         return out
 
-    def draw(self, layer: pygame.Surface, planet, yaw, pitch, cx, cy, focal, dist, hud: int) -> None:
+    def draw(self, layer: pygame.Surface, planet, yaw, pitch, roll, cx, cy, focal, dist, hud: int) -> None:
         """La planete et le fond de l'espace dans `layer` (toute la surface) :
         les memes couleurs que globe_draw et Renderer._paint_background, le
         brouillard net. Les rivieres, le lisere et l'atlas se posent apres.
         Son contexte est rendu courant le temps du dessin (deux cartes
         graphiques ouvertes, les tests : chacune dessine dans le sien)."""
         with self.ctx:
-            self._draw(layer, planet, yaw, pitch, cx, cy, focal, dist, hud)
+            self._draw(layer, planet, yaw, pitch, roll, cx, cy, focal, dist, hud)
 
-    def _draw(self, layer: pygame.Surface, planet, yaw, pitch, cx, cy, focal, dist, hud: int) -> None:
+    def _draw(self, layer: pygame.Surface, planet, yaw, pitch, roll, cx, cy, focal, dist, hud: int) -> None:
         w, h = layer.get_size()
         self._bind(planet)
         px = hex_screen_px(planet.world, focal, dist)
         limb = focal / max(1e-2, (dist * dist - 1.0)) ** 0.5
         self._set("yaw", float(yaw))
         self._set("pitch", float(pitch))
+        self._set("roll", float(roll))
         self._set("cx", float(cx))
         self._set("cy", float(cy))
         self._set("focal", float(focal))

@@ -51,12 +51,19 @@ from src.kora import (
     points,
 )
 from src.kora.globe import (
+    POLAR_VIEW,
     camera_holding,
+    camera_level,
+    camera_moved,
+    camera_rotated,
+    camera_spin,
+    camera_spun,
+    camera_toward,
+    holding_pull,
     clamp_pitch,
     colrow_of_lonlat,
     dist_from_zoom,
     ground_scale,
-    hex_to_globe_screen,
     hit_globe,
     lonlat_under,
     look_at_hex,
@@ -64,9 +71,7 @@ from src.kora.globe import (
     pixel_to_hex_globe,
     point_to_globe_screen,
     ray_point,
-    rotate_xyz,
     view_params,
-    xyz_from_lonlat,
     zoom_from_dist,
     zoom_step,
 )
@@ -142,6 +147,9 @@ SPIN_MAX = 2000.0
 SPIN_MIN = 25.0
 # Les fleches : tant de pixels par seconde a l'ecran, a tous les zooms ; leur
 # butee lit les terres connues en tant de points de l'ecran (MapInput._land_in_view).
+# Gauche et droite font tourner la planete sur son axe ; pres d'un pole
+# (globe.POLAR_VIEW), ou ce serait faire tourner l'image, elles la deplacent
+# comme haut et bas : selon l'ecran.
 KEY_SPEED = 650.0
 LAND_SAMPLES = (9, 5)
 PAN_KEYS = {
@@ -170,11 +178,11 @@ def look_band(state, band):
     return look_at_offset(col, row, state.world.width, state.world.height)
 
 
-def band_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, sw, sh):
+def band_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, globe_roll, sw, sh):
     hit = None
     best = 16.0
     gcx, gcy, focal, dist = view_params(zoom, sw, sh, HUD_HEIGHT)
-    spots = band_screen_positions(state, globe_yaw, globe_pitch, gcx, gcy, focal, dist)
+    spots = band_screen_positions(state, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
     for band_id, (bx, by, _radius) in spots.items():
         d = ((bx - x) ** 2 + (by - y) ** 2) ** 0.5
         if d < best:
@@ -183,7 +191,7 @@ def band_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, sw, sh):
     return hit
 
 
-def seen_village_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, sw, sh):
+def seen_village_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, globe_roll, sw, sh):
     """Le peuple d'un village etranger qu'on connait sous la souris : dans le
     brouillard, d'apres la memoire du joueur (memory.py) ; 0 sinon."""
     vis = vision_of(state, state.viewer)
@@ -200,7 +208,7 @@ def seen_village_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, sw, sh):
             continue
         # La ou il est dessine : a son point (memory.point).
         col, row = points.to_colrow(*memory.point(entry))
-        pos = point_to_globe_screen(col, row, state.world, globe_yaw, globe_pitch, gcx, gcy, focal, dist)
+        pos = point_to_globe_screen(col, row, state.world, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
         if pos is None:
             continue
         d = ((pos[0] - x) ** 2 + (pos[1] - y) ** 2) ** 0.5
@@ -209,13 +217,13 @@ def seen_village_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, sw, sh):
     return hit
 
 
-def fight_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, sw, sh):
+def fight_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, globe_roll, sw, sh):
     hit = None
     best = 16.0
     gcx, gcy, focal, dist = view_params(zoom, sw, sh, HUD_HEIGHT)
     for mark in state.fights:
         pos = fight_mark_screen_pos(
-            mark, state.world, globe_yaw, globe_pitch, gcx, gcy, focal, dist
+            mark, state.world, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist
         )
         if pos is None:
             continue
@@ -272,7 +280,9 @@ class MapInput:
     # --- la camera -------------------------------------------------------
 
     def cam_init(self) -> None:
-        """L'etat des gestes de la camera (Play.__init__)."""
+        """L'etat des gestes de la camera (Play.__init__). La camera part nord
+        en haut (roulis nul : globe.camera_holding)."""
+        self.globe_roll = 0.0
         self.zoom_goal = self.zoom
         # Le zoom tel que camera_step l'a laisse (un zoom change ailleurs
         # devient le but).
@@ -286,11 +296,19 @@ class MapInput:
         self.grab = None
         # Le clic gauche sur la carte, en attendant de savoir s'il glisse.
         self.left_press = None
-        # L'elan (yaw, pitch par seconde) et les derniers instants du glisser.
+        # L'elan (une vitesse de rotation, repere de la camera : globe.camera_spin)
+        # et les derniers instants du glisser (instant, camera).
         self.spin = None
         self.trail: list = []
         # Les fleches tenues.
         self.held: set = set()
+
+    def cam(self) -> tuple[float, float, float]:
+        """La camera : (yaw, pitch, roll)."""
+        return self.globe_yaw, self.globe_pitch, self.globe_roll
+
+    def set_cam(self, cam) -> None:
+        self.globe_yaw, self.globe_pitch, self.globe_roll = cam
 
     def _view(self):
         return view_params(self.zoom, self.sw, self.sh, HUD_HEIGHT)
@@ -317,41 +335,45 @@ class MapInput:
         self._cam_stop()
         self.zoom_anchor = None
         cx, cy, focal, dist = self._view()
-        self.grab = lonlat_under((at[0] - cx) / focal, (cy - at[1]) / focal, self.globe_yaw, self.globe_pitch, dist)
+        self.grab = lonlat_under((at[0] - cx) / focal, (cy - at[1]) / focal, *self.cam(), dist)
         self.dragging = True
         self.drag_button = button
         self.last_mouse = at
-        self.trail = [(self.now, self.globe_yaw, self.globe_pitch)]
+        self.trail = [(self.now, self.cam())]
 
     def drag_to(self, at, free: bool = False) -> None:
-        """Le point saisi revient sous la souris (1 pour 1, a tous les zooms).
-        free : sans borne (le zoom qui change pendant qu'on tient la planete)."""
+        """Le point saisi revient sous la souris (1 pour 1, a tous les zooms,
+        poles compris : globe.camera_holding). free : sans borne (le zoom qui
+        change pendant qu'on tient la planete). La main ne retourne jamais
+        l'image : par-dessus un pole, la planete suit la main (elle reste a
+        l'envers de l'autre cote, jusqu'a ce qu'on repasse le pole ou Tab)."""
         prev, self.last_mouse = self.last_mouse, at
         if self.grab is None:
             return
         cx, cy, focal, dist = self._view()
         point = ray_point((at[0] - cx) / focal, (cy - at[1]) / focal, dist)
-        yaw, pitch = camera_holding(*self.grab, point, self.globe_yaw, self.globe_pitch)
-        # Pres d'un pole (la camera garde le nord en haut) ou tout au bord du
-        # disque, le point saisi ne peut pas toujours suivre : la vue ne
-        # tourne jamais plus de DRAG_SWING fois ce qu'a bouge la souris (pas
-        # d'a-coup) ; le point saisi glisse un peu, on reprend celui du dessous.
-        dyaw, dpitch = yaw - self.globe_yaw, pitch - self.globe_pitch
-        swing = ground_scale(dist, focal) * math.hypot(dyaw * math.cos(self.globe_pitch), dpitch)
+        cam = camera_holding(*self.grab, point, *self.cam(), hand=True)
+        # Tout au bord du disque, un pixel de souris fait tourner beaucoup la
+        # planete : elle ne tourne jamais plus de DRAG_SWING fois ce qu'a
+        # bouge la souris (pas d'a-coup) ; le point saisi glisse un peu, on
+        # reprend celui du dessous. (Ce que la main demande : globe.
+        # holding_pull ; le nord qui revient, un petit tour autour du point
+        # tenu, a sa propre borne.)
+        swing = ground_scale(dist, focal) * holding_pull(*self.grab, point, self.cam())
         limit = DRAG_SWING * math.hypot(at[0] - prev[0], at[1] - prev[1]) + 2.0
         if swing > limit and not free:
-            k = limit / swing
-            yaw, pitch = self.globe_yaw + dyaw * k, clamp_pitch(self.globe_pitch + dpitch * k)
-            self.grab = lonlat_under((at[0] - cx) / focal, (cy - at[1]) / focal, yaw, pitch, dist)
-        self.globe_yaw, self.globe_pitch = yaw, pitch
+            cam = camera_toward(self.cam(), cam, limit / swing)
+            self.grab = lonlat_under((at[0] - cx) / focal, (cy - at[1]) / focal, *cam, dist)
+        self.set_cam(cam)
         if self.trail and self.trail[-1][0] == self.now:
-            self.trail[-1] = (self.now, self.globe_yaw, self.globe_pitch)
+            self.trail[-1] = (self.now, self.cam())
         else:
-            self.trail = (self.trail + [(self.now, self.globe_yaw, self.globe_pitch)])[-12:]
+            self.trail = (self.trail + [(self.now, self.cam())])[-12:]
 
     def end_drag(self, fling: bool = True) -> None:
         """Lacher la planete : elle garde un peu de son elan (pas si la souris
-        etait immobile au relachement)."""
+        etait immobile au relachement), sans toucher a son axe ; elle ne
+        tourne jamais seule (voir _camera_step)."""
         if self.dragging and fling and self.trail:
             then = self.now - SPIN_WINDOW
             # La camera il y a SPIN_WINDOW secondes (elle ne change qu'aux
@@ -359,12 +381,12 @@ class MapInput:
             old = next((t for t in reversed(self.trail) if t[0] <= then), self.trail[0])
             new = self.trail[-1]
             span = max(1.0 / 120.0, self.now - max(old[0], then))
-            vy, vp = (new[1] - old[1]) / span, (new[2] - old[2]) / span
+            spin = camera_spin(old[1], new[1], span)
             cx, cy, focal, dist = self._view()
-            speed = ground_scale(dist, focal) * math.hypot(vy * math.cos(self.globe_pitch), vp)
+            speed = ground_scale(dist, focal) * math.sqrt(sum(w * w for w in spin))
             if speed > SPIN_MAX:
-                vy, vp = vy * SPIN_MAX / speed, vp * SPIN_MAX / speed
-            self.spin = (vy, vp) if speed > SPIN_MIN * 4 else None
+                spin = tuple(w * SPIN_MAX / speed for w in spin)
+            self.spin = spin if speed > SPIN_MIN * 4 else None
         self.dragging = False
         self.drag_button = 0
         self.grab = None
@@ -399,13 +421,14 @@ class MapInput:
         self.zoom_anchor = None
         if at is not None:
             cx, cy, focal, dist = self._view()
-            hit = hit_globe((at[0] - cx) / focal, (cy - at[1]) / focal, self.globe_yaw, self.globe_pitch, dist)
+            hit = hit_globe((at[0] - cx) / focal, (cy - at[1]) / focal, *self.cam(), dist)
             if hit is not None:
                 self.cam_goal = None
                 self.zoom_anchor = (at[0], at[1], hit[0], hit[1])
 
     def look_at(self, yaw: float, pitch: float) -> None:
-        """La camera rejoint (yaw, pitch) en glissant (quelques images)."""
+        """La camera rejoint (yaw, pitch), le nord en haut, en glissant
+        (quelques images)."""
         self.spin = None
         self.zoom_anchor = None
         self.cam_goal = (yaw, clamp_pitch(pitch))
@@ -439,21 +462,12 @@ class MapInput:
                 self.drag_to(self.last_mouse, free=True)
             elif self.zoom_anchor is not None:
                 ax, ay, lon, lat = self.zoom_anchor
-                # Le point vise reste sous la souris tant que la planete est
-                # assez grande ; de tres loin il glisse vers son centre.
+                # Le point vise reste sous la souris, a toutes les latitudes
+                # (globe.camera_holding : la camera qui regarde les poles ; le
+                # nord revient en haut en douceur) ; de tres loin, la souris
+                # hors de la planete, il glisse vers son centre.
                 point = ray_point((ax - cx) / focal, (cy - ay) / focal, dist, 0.9)
-                yaw, pitch = camera_holding(lon, lat, point, self.globe_yaw, self.globe_pitch)
-                held = rotate_xyz(*xyz_from_lonlat(lon, lat), yaw, pitch)
-                if math.dist(held, point) * ground_scale(dist, focal) < 3.0:
-                    self.globe_yaw, self.globe_pitch = yaw, pitch
-                else:
-                    # Pres d'un pole, la camera (le nord en haut) ne peut pas
-                    # garder ce point : le zoom finit vers le centre, sans a-coup.
-                    # (2026-12-03 : le point vise s'en va alors, jusqu'a 1000
-                    # pixels au-dela de 72 degres de latitude ; le garder "au
-                    # plus pres" fait basculer la vue par-dessus le pole. Le
-                    # corriger demande une camera qui regarde les poles.)
-                    self.zoom_anchor = None
+                self.set_cam(camera_holding(lon, lat, point, *self.cam(), dt))
             if self.zoom == goal:
                 self.zoom_anchor = None
         scale = ground_scale(dist, focal)
@@ -461,51 +475,85 @@ class MapInput:
             gy, gp = self.cam_goal
             dy = (gy - self.globe_yaw + math.pi) % (2.0 * math.pi) - math.pi
             dp = gp - self.globe_pitch
-            if scale * math.hypot(dy * math.cos(gp), dp) < 0.5:
-                self.globe_yaw, self.globe_pitch = self.globe_yaw + dy, gp
+            # Le roulis a defaire : l'angle de l'image, pas les tours qu'il a faits.
+            dr = -((self.globe_roll + math.pi) % (2.0 * math.pi) - math.pi)
+            # Le roulis compte au bord de l'image (la moitie de sa hauteur).
+            if scale * math.hypot(dy * math.cos(gp), dp) < 0.5 and abs(dr) * self.sh < 1.0:
+                self.set_cam((self.globe_yaw + dy, gp, 0.0))
                 self.cam_goal = None
             else:
                 k = 1.0 - math.exp(-dt / LOOK_EASE)
-                self.globe_yaw += dy * k
-                self.globe_pitch = clamp_pitch(self.globe_pitch + dp * k)
+                self.set_cam((self.globe_yaw + dy * k, clamp_pitch(self.globe_pitch + dp * k), self.globe_roll + dr * k))
         if self.spin is not None and not self.dragging:
-            vy, vp = self.spin
-            self.globe_yaw += vy * dt
-            pitch = self.globe_pitch + vp * dt
-            if clamp_pitch(pitch) != pitch:
-                vp = 0.0
-            self.globe_pitch = clamp_pitch(pitch)
+            # L'elan prolonge la main sans toucher a l'axe : loin des poles,
+            # l'image garde son inclinaison (nord en haut, elle le reste ;
+            # penchee, elle le reste : la main, la molette ou Tab la
+            # redressent). Il ne redresse rien : la planete lachee qui se
+            # redressait seule tournait autour du centre de l'ecran (75 degres,
+            # la bande deplacee de 250 pixels : le rejeu des gestes du second
+            # testeur, 2026-12-03). Pres d'un pole, la rotation telle quelle
+            # (l'inclinaison n'y a guere de sens).
+            before = self.cam()
+            yaw, pitch, roll = camera_spun(before, self.spin, dt)
+            if abs(math.sin(pitch)) <= math.cos(POLAR_VIEW):
+                roll = before[2]
+            self.set_cam((yaw, pitch, roll))
             fade = math.exp(-dt / SPIN_EASE)
-            vy, vp = vy * fade, vp * fade
-            self.spin = (vy, vp) if scale * math.hypot(vy * math.cos(self.globe_pitch), vp) > SPIN_MIN else None
+            self.spin = tuple(w * fade for w in self.spin)
+            if scale * math.sqrt(sum(w * w for w in self.spin)) <= SPIN_MIN:
+                self.spin = None
         if self.held and self._keys_pan():
             sx = sum(PAN_KEYS[k][0] for k in self.held if k in PAN_KEYS)
             sy = sum(PAN_KEYS[k][1] for k in self.held if k in PAN_KEYS)
             if sx or sy:
                 self._cam_stop()
                 angle = KEY_SPEED / scale * dt
-                yaw = self.globe_yaw + sx * angle / max(0.3, math.cos(self.globe_pitch))
-                pitch = clamp_pitch(self.globe_pitch + sy * angle)
+                now = self.cam()
+                across = self._key_turn(now, sx * angle, 0.0)
+                both = self._key_turn(across, 0.0, sy * angle)
                 # LA BUTEE (2026-12-02, le testeur : la fleche tenue partait
                 # loin dans le noir) : les fleches ne quittent pas tout a fait
                 # les terres connues ; la vue s'arrete quand la derniere
                 # sortirait de l'ecran (un glisser va au-dela, la main sur la
                 # planete). Une diagonale garde l'axe qui reste possible.
-                if self._land_in_view(self.globe_yaw, self.globe_pitch):
-                    for y, p in ((yaw, pitch), (yaw, self.globe_pitch), (self.globe_yaw, pitch)):
-                        if self._land_in_view(y, p):
-                            yaw, pitch = y, p
+                cam = both
+                if self._land_in_view(*now):
+                    for c in (both, across, self._key_turn(now, 0.0, sy * angle)):
+                        if self._land_in_view(*c):
+                            cam = c
                             break
                     else:
-                        yaw, pitch = self.globe_yaw, self.globe_pitch
-                self.globe_yaw, self.globe_pitch = yaw, pitch
+                        cam = now
+                if cam != now:
+                    cam = (cam[0], cam[1], camera_level(cam[1], cam[2], camera_moved(now, cam)))
+                self.set_cam(cam)
 
-    def _land_in_view(self, yaw: float, pitch: float) -> bool:
+    @staticmethod
+    def _key_turn(cam, across: float, up: float):
+        """La camera apres un pas des fleches : `across` (radians de sol au
+        centre, positif : on voit plus a gauche), `up` (positif : plus haut).
+        Haut et bas, et pres d'un pole gauche et droite, deplacent l'image
+        selon l'ecran (une rotation autour d'un axe de la camera) ; loin des
+        poles, gauche et droite font tourner la planete sur son axe (le
+        centre de la vue suit sa latitude ; dans le sens de l'ecran, meme
+        l'image retournee)."""
+        yaw, pitch, roll = cam
+        if across:
+            if abs(math.sin(pitch)) > math.cos(POLAR_VIEW):
+                cam = camera_rotated(cam, (0.0, 1.0, 0.0), across)
+            else:
+                side = 1.0 if math.cos(roll) >= 0.0 else -1.0
+                cam = (yaw + side * across / max(0.3, math.cos(pitch)), pitch, roll)
+        if up:
+            cam = camera_rotated(cam, (1.0, 0.0, 0.0), up)
+        return cam
+
+    def _land_in_view(self, yaw: float, pitch: float, roll: float) -> bool:
         """Une terre connue (exploree) se voit-elle a l'ecran pour cette vue ?
         Lu en LAND_SAMPLES points de la carte ; la derniere reponse gardee
         (les fleches tenues la redemandent a chaque image)."""
         cx, cy, focal, dist = self._view()
-        key = (yaw, pitch, cx, cy, focal, dist, self.state.tick_count, self.state.viewer)
+        key = (yaw, pitch, roll, cx, cy, focal, dist, self.state.tick_count, self.state.viewer)
         memo = getattr(self, "_land_memo", None)
         if memo is not None and memo[0] == key:
             return memo[1]
@@ -515,7 +563,7 @@ class MapInput:
             for j in range(ny):
                 mx = self.sw * (i + 0.5) / nx
                 my = HUD_HEIGHT + (self.sh - HUD_HEIGHT) * (j + 0.5) / ny
-                h = pixel_to_hex_globe(mx, my, self.state.world, yaw, pitch, cx, cy, focal, dist)
+                h = pixel_to_hex_globe(mx, my, self.state.world, yaw, pitch, roll, cx, cy, focal, dist)
                 if h is not None and is_explored(self.state, h, self.state.viewer):
                     seen = True
                     break
@@ -602,7 +650,7 @@ class MapInput:
         mine = self.state.bands.get(self.selected) if self.selected is not None else None
         if mine is None or mine.tribe_id != self.state.viewer:
             return None
-        hit = band_at_pixel(self.state, mx, my, self.zoom, self.globe_yaw, self.globe_pitch, self.sw, self.sh)
+        hit = band_at_pixel(self.state, mx, my, self.zoom, *self.cam(), self.sw, self.sh)
         return hit.id if hit is not None and hit.tribe_id != self.state.viewer else None
 
     def _country_at(self, h) -> int:
@@ -931,14 +979,14 @@ class MapInput:
         combat), une de vos bandes (la choisir ; Maj : la rejoindre), un
         village a vous (son ecran), un etranger (sa diplomatie), sinon le
         lieu : la bande choisie y marche (au point exact du clic)."""
-        sword = fight_at_pixel(self.state, mx, my, self.zoom, self.globe_yaw, self.globe_pitch, self.sw, self.sh)
+        sword = fight_at_pixel(self.state, mx, my, self.zoom, *self.cam(), self.sw, self.sh)
         if sword is not None:
             self.open_fight = sword
             return None
         if self.open_fight is not None:
             self.open_fight = None
             return None
-        hit = band_at_pixel(self.state, mx, my, self.zoom, self.globe_yaw, self.globe_pitch, self.sw, self.sh)
+        hit = band_at_pixel(self.state, mx, my, self.zoom, *self.cam(), self.sw, self.sh)
         if hit is not None and hit.tribe_id == self.state.viewer and hit.village and not shift:
             # Un clic sur un de vos villages ouvre son ecran.
             self.selected = hit.id
@@ -961,20 +1009,18 @@ class MapInput:
             # l'attaque au clic droit).
             self.open_diplomacy(hit.tribe_id)
         elif (
-            seen := seen_village_at_pixel(self.state, mx, my, self.zoom, self.globe_yaw, self.globe_pitch, self.sw, self.sh)
+            seen := seen_village_at_pixel(self.state, mx, my, self.zoom, *self.cam(), self.sw, self.sh)
         ) and seen in diplo.contacts_of(self.state, self.state.viewer):
             # Une ville connue, meme dans le brouillard : sa diplomatie.
             self.open_diplomacy(seen)
         else:
             gcx, gcy, focal, dist = view_params(self.zoom, self.sw, self.sh, HUD_HEIGHT)
-            hx = pixel_to_hex_globe(
-                mx, my, self.state.world, self.globe_yaw, self.globe_pitch, gcx, gcy, focal, dist
-            )
+            hx = pixel_to_hex_globe(mx, my, self.state.world, *self.cam(), gcx, gcy, focal, dist)
             if hx is not None:
                 if self.selected is not None:
                     # Le point exact du clic (le monde sans grille).
                     aim = None
-                    hit = hit_globe((mx - gcx) / focal, (gcy - my) / focal, self.globe_yaw, self.globe_pitch, dist)
+                    hit = hit_globe((mx - gcx) / focal, (gcy - my) / focal, *self.cam(), dist)
                     if hit is not None:
                         col, row = colrow_of_lonlat(hit[0], hit[1], self.state.world)
                         u, v = points.from_colrow(col, row)

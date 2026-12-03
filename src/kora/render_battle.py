@@ -157,7 +157,7 @@ def draw(r, state) -> None:
                       lay["retreat"][0], lay["retreat"][1] + 36, 340, avoid=lay["retreat"])
 
 
-def draw_on_map(r, state, yaw, pitch, zoom) -> None:
+def draw_on_map(r, state, yaw, pitch, zoom, roll: float = 0.0) -> None:
     """Des epees qui battent sur chaque bataille en cours que l'on voit."""
     w, h = r.screen.get_size()
     gcx, gcy, focal, dist = view_params(zoom, w, h, HUD_HEIGHT)
@@ -171,7 +171,7 @@ def draw_on_map(r, state, yaw, pitch, zoom) -> None:
             continue
         # La bataille a son point (points.where), plus au centre de son lieu.
         col, row = points.to_colrow(*points.where(state.world, bt))
-        pos = point_to_globe_screen(col, row, state.world, yaw, pitch, gcx, gcy, focal, dist)
+        pos = point_to_globe_screen(col, row, state.world, yaw, pitch, roll, gcx, gcy, focal, dist)
         if pos is None:
             continue
         x, y = int(pos[0]), int(pos[1]) - 22

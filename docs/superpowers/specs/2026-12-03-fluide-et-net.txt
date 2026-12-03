@@ -144,7 +144,8 @@ dans une vraie fenetre (images par seconde), pas sur une image.
        ne peut pas garder le point vise (jusqu'a 1000 pixels d'ecart). Le
        garder "au plus pres" fait basculer la vue par-dessus le pole :
        essaye, mesure, retire. A corriger par une camera qui regarde les
-       poles (propose a part).
+       poles (propose a part ; fait le meme jour sur une branche :
+       2026-12-03-camera-des-poles.txt).
      - Trouve en jouant moi-meme : Echap sur la liste des cartes ouvrait
        le menu du jeu. CORRIGE, joue.
      - Pas de ce chantier, proposes a part : les decisions "decidees

@@ -37,7 +37,7 @@ def test_new_game_player_tribe_is_centered_on_screen():
     assert home is not None
     yaw, pitch = look_at_hex(home, st.world.width, st.world.height)
     cx, cy, focal, dist = view_params(FOCUS_ZOOM, 1280, 720, 48)
-    pos = hex_to_globe_screen(home, st.world, yaw, pitch, cx, cy, focal, dist)
+    pos = hex_to_globe_screen(home, st.world, yaw, pitch, 0.0, cx, cy, focal, dist)
     assert pos is not None
     assert abs(pos[0] - cx) < 80
     assert abs(pos[1] - cy) < 80

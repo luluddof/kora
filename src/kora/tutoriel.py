@@ -28,7 +28,7 @@ import math
 from dataclasses import dataclass
 from typing import Callable
 
-from src.kora.globe import dist_from_zoom, ground_scale, view_params
+from src.kora.globe import camera_moved, dist_from_zoom, ground_scale, view_params
 from src.kora.layout import HUD_HEIGHT
 
 # Le temps du "C'est fait !" avant l'etape suivante (secondes d'ecran).
@@ -67,6 +67,7 @@ def mark(play) -> dict:
     return {
         "yaw": play.globe_yaw,
         "pitch": play.globe_pitch,
+        "roll": getattr(play, "globe_roll", 0.0),
         "zoom": play.zoom,
         "tick": play.state.tick_count,
         "bands": len(_nomads(play)),
@@ -77,12 +78,12 @@ def mark(play) -> dict:
 
 def moved_pixels(play, m) -> float:
     """De combien de pixels le sol du centre de l'ecran a glisse depuis la
-    marque (la camera de maintenant ; le lacet replie sur un tour)."""
+    marque (la camera de maintenant) : l'angle entre les deux axes de visee
+    (globe.camera_moved ; le roulis ne deplace pas le centre)."""
     sw, sh = getattr(play, "sw", 1280), getattr(play, "sh", 720)
     _cx, _cy, focal, dist = view_params(play.zoom, sw, sh, HUD_HEIGHT)
-    dyaw = (play.globe_yaw - m["yaw"] + math.pi) % (2.0 * math.pi) - math.pi
-    dpitch = play.globe_pitch - m["pitch"]
-    return ground_scale(dist, focal) * math.hypot(dyaw * math.cos(play.globe_pitch), dpitch)
+    now = (play.globe_yaw, play.globe_pitch, getattr(play, "globe_roll", 0.0))
+    return ground_scale(dist, focal) * camera_moved((m["yaw"], m["pitch"], m.get("roll", 0.0)), now)
 
 
 def zoom_ratio(play, m) -> float:

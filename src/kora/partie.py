@@ -798,14 +798,12 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         )
         if not blocked and not gesture and side_hit(self.renderer.side_hits, mx, my) is None:
             gcx, gcy, focal, dist = view_params(self.zoom, self.sw, self.sh, HUD_HEIGHT)
-            hx = pixel_to_hex_globe(
-                mx, my, self.state.world, self.globe_yaw, self.globe_pitch, gcx, gcy, focal, dist
-            )
+            hx = pixel_to_hex_globe(mx, my, self.state.world, *self.cam(), gcx, gcy, focal, dist)
             if hx is not None:
                 hover_info = hex_inspect(self.state, hx)
             if hover_info is not None:
                 # Le sol de la forme sous la souris (le monde sans grille).
-                hit = hit_globe((mx - gcx) / focal, (gcy - my) / focal, self.globe_yaw, self.globe_pitch, dist)
+                hit = hit_globe((mx - gcx) / focal, (gcy - my) / focal, *self.cam(), dist)
                 if hit is not None:
                     shape = self.renderer._planet_for(self.state.world).terrain_at(hit[0], hit[1])
                     hover_info["terrain_fr"] = terrain_fr(shape)
@@ -842,6 +840,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self.tech_pick,
             self.open_fight,
             self.ui,
+            globe_roll=self.globe_roll,
         )
         if self.mp is not None:
             render_menu.draw_mp_overlay(self.renderer, self.mp, self.state, self.chat_text)

@@ -67,8 +67,8 @@ def test_a_right_click_attacks_a_left_click_talks():
     foe = st.bands[3]
     play.globe_yaw, play.globe_pitch = look_at_hex(foe.position, st.world.width, st.world.height)
     gcx, gcy, focal, dist = view_params(play.zoom, play.sw, play.sh, HUD_HEIGHT)
-    x, y = (int(v) for v in hex_to_globe_screen(foe.position, st.world, play.globe_yaw, play.globe_pitch, gcx, gcy, focal, dist))
-    hit = partie_carte.band_at_pixel(st, x, y, play.zoom, play.globe_yaw, play.globe_pitch, play.sw, play.sh)
+    x, y = (int(v) for v in hex_to_globe_screen(foe.position, st.world, *play.cam(), gcx, gcy, focal, dist))
+    hit = partie_carte.band_at_pixel(st, x, y, play.zoom, *play.cam(), play.sw, play.sh)
     assert hit is not None and hit.tribe_id == 3
     # Clic droit glisse : rien.
     play._on_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(x, y), button=3))

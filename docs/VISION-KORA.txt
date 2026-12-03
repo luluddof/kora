@@ -1121,7 +1121,7 @@ lente, bandes dessinees petites a taille fixe.
     glisser" venaient de son outil (une image prise a 70 %, des gestes
     lents). Trouve, PAS corrige, propose a part : le zoom vers une region a
     plus de 72 degres de latitude (la camera ne peut pas la garder sous la
-    souris) ; la ligne droite des saisons (la saison avance par rangees
+    souris ; fait ensuite sur une branche, ci-dessous) ; la ligne droite des saisons (la saison avance par rangees
     entieres) ; le panneau de la bande qui cache la bande ; les decisions
     "decidees d'office" en 2 secondes a la vitesse 3 ; deux saisons
     affichees a la fois ; les couleurs des ressources ; les icones de
@@ -1136,6 +1136,61 @@ lente, bandes dessinees petites a taille fixe.
     phrases trompeuses ("Possible" avec 0 vivre, "(0 lieu)" refuse, "~3"
     qui se lit "-3") ; la carte en aplats au plus pres (c'etait deja le
     dessin du processeur). Spec 2026-12-03, section 6 d.
+  - "Fais en sorte que le zoom a la molette garde le point vise sous la
+    souris PARTOUT sur la planete, poles compris, sans bascule de la vue"
+    (la suite de ce que le premier testeur avait trouve, ci-dessus). FAIT
+    sur une branche, PAS publie (il choisit quand l'assembler) ; spec
+    2026-12-03-camera-des-poles.txt. POURQUOI LA METHODE NE L'AVAIT PAS
+    VU : les gestes se mesuraient la ou est sa bande (latitudes moyennes) ;
+    personne n'avait zoome vers un pole. La cause n'etait pas la limite
+    d'inclinaison (72 degres) : une camera "nord en haut" garde le pole sur
+    la verticale du milieu, et pres d'un pole un point ne peut plus venir
+    sous une souris de cote. La camera a donc un TROISIEME angle (le
+    roulis : l'image tournee sur elle-meme) ; le point tenu reste
+    exactement sous la souris et l'axe de la planete se redresse en douceur
+    (8 degres au plus par image), vers le plus proche (le pole en haut ou en
+    bas : jamais un demi-tour). La meme famille cherchee ailleurs (le glisser, l'elan,
+    les fleches, Tab, l'image preparee d'avance, le tutoriel) : tout passe
+    par la meme camera. Mesure dans la vraie camera, a 1536 x 864, de -90 a
+    +90 degres : 0 pixel d'ecart (584 476 images), l'image jamais tournee de
+    plus de 6,2 degres d'une image a l'autre ; des tests sur ce qui est
+    DESSINE (le processeur et la carte graphique) ; l'empreinte identique.
+    Un testeur qui ne connait pas le code (sa partie, le jeu entier pilote)
+    : le zoom tient ; mais le glisser vers un pole "pivote d'un coup" (70 a
+    110 degres) et "se bloque" (un mur). POURQUOI JE NE L'AVAIS PAS VU : un
+    seul long glisser dans mes tests, lui des glissers lents repetes. Cause
+    : sous la main, le nord revenait avec le temps, et passe le pole par un
+    demi-tour qui retournait le sens de la main. CORRIGE : sous la main, le
+    nord ne revient qu'avec le geste, l'image ne se retourne jamais ; la
+    planete suit la main par-dessus les poles et tout autour (rejoue par
+    moi sur sa partie : un tour complet nord puis sud, Tab, l'ordre de
+    marche). Un SECOND testeur (194 ordres sur sa partie) : la main de cote
+    pres du pole faisait tourner la planete "comme une toupie" (la bande
+    parcourait 220 pixels pour 60 de main) ; la molette remettait a
+    l'endroit une planete a l'envers par a-coups (30 a 45 degres par cran) ;
+    un zoom aller-retour pres du pole ne revenait pas (jusqu'a 200 pixels).
+    Cause commune : pres du pole, un tour autour du point tenu (ou du
+    centre de l'ecran) fait tourner toute la calotte. CORRIGE : ce tour est
+    freine par l'ecart au pole ; l'axe se redresse vers le plus proche,
+    jamais par un demi-tour ; pres d'un pole, la molette ne le redresse pas
+    (le zoom aller-retour y revient au pixel). Mesure : la toupie 378 -> 81
+    pixels, la molette 39 -> 0 degre par cran, l'aller-retour 200 -> 0
+    pixel. Puis ses 194 gestes REJOUES par moi : un glisser lent de 60
+    pixels a cote du pole sud faisait encore sauter la bande de 280 pixels
+    APRES le lacher (l'elan sortait la vue de la zone du pole, la planete
+    lachee se redressait alors seule, avec le temps : 75 degres autour du
+    centre). CORRIGE a la cause : rien ne redresse l'axe avec le temps seul
+    (l'elan garde l'inclinaison, les fleches redressent avec leur
+    mouvement) ; 299 -> 130 pixels au pire, dont 60 d'elan. Rejoue encore
+    (ses 194 ordres) : ce glisser 276 -> 88 pixels, son glisser rapide pres
+    du pole 214 -> 38, le passage du pole sans saut, la molette apres le
+    pole sans pivot et au pixel a l'aller-retour, ses allers-retours
+    par-dessus le pole a 5 et 1 pixel (lui : 91 et 185). Reste :
+    pres d'un pole, garder le point sous la souris peut finir la vue nord en
+    bas ou penchee (c'est force ; sans a-coup ; Tab remet le nord en haut) ;
+    passe un pole a la main, elle reste a l'envers jusqu'a ce qu'on le
+    repasse ou Tab ; l'exe n'a pas ete joue a la souris (l'acces a l'ecran
+    n'a pas ete accorde pendant la session).
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
@@ -1257,6 +1312,9 @@ regulieres (au repos, en glissant, a la molette, aux vitesses 3 et 5, sur
 sa partie, dans une vraie fenetre) ; la planete par la carte graphique
 (globe_gpu.py), nette a chaque image, le brouillard net ; la cadence, la
 simulation apres le dessin ; la molette en 13 crans.
+Fait le 2026-12-03 (sur une branche, pas publie) : la camera qui regarde
+les poles (un roulis) : la molette et le glisser gardent le point vise sous
+la souris a toutes les latitudes, sans bascule.
 
 LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
 

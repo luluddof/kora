@@ -73,7 +73,7 @@ def _gesture(st, view, steps, d_yaw, d_zoom=1.0):
 def test_a_view_reprojected_onto_itself_moves_nothing():
     clip = pygame.Rect(0, HUD_HEIGHT, W, H - HUD_HEIGHT)
     cx, cy, f, d = view_params(3.0, W, H, HUD_HEIGHT)
-    view = (0.4, -0.2, cx, cy, f, d)
+    view = (0.4, -0.2, 0.0, cx, cy, f, d)
     plan = reproject_plan(view, view, clip, clip)
     assert plan["blits"], "des blocs"
     for x, y, u, v, _w, _h in plan["blits"]:
@@ -226,7 +226,7 @@ def test_the_zones_of_one_view_in_pieces_of_two_sizes_are_the_same(varied, monke
     clip = pygame.Rect(0, HUD_HEIGHT, W, H - HUD_HEIGHT)
     images = []
     for chunk in (render.REFINE_CHUNK, render.REF_CHUNK, None, render.REF_CHUNK):
-        surf, _at = finish(planet.zone_steps(st, yaw, pitch, cx, cy, f, d, clip, render.OVERLAY_SAMPLES, chunk))
+        surf, _at = finish(planet.zone_steps(st, yaw, pitch, 0.0, cx, cy, f, d, clip, render.OVERLAY_SAMPLES, chunk))
         images.append(pygame.surfarray.array_alpha(surf).copy())
     assert images[0].any(), "des zones dans la vue"
     for other_image in images[1:]:

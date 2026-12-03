@@ -122,6 +122,8 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   ordre, donné au relâchement) : le sol reste sous la souris ; lâchée en mouvement, elle file un peu (un clic
   l'arrête). **Molette** : zoomer vers la souris (**+** / **−** : vers le centre). **Flèches** : déplacer la vue. La
   caméra ne bouge jamais seule : un lieu demandé (Tab, une nouvelle, un bouton *Voir*), elle y glisse.
+  Partout, pôles compris, le point visé reste sous la souris : on peut regarder un pôle et passer par-dessus ; de
+  l'autre côté, la planète peut se retrouver le nord en bas. **Tab** (ou *Voir*) remet le nord en haut.
 - Le bouton **Carte** (en bas à gauche) déroule les modes de carte : relief, influence, suzerains, tournants,
   ressources, commerce.
 - Une de vos bandes choisie, **survolez une bande étrangère** : le **rapport de force** de l'attaque (vos combattants

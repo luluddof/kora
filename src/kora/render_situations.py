@@ -440,7 +440,7 @@ def _ring_hexes(world, center, radius: int) -> list:
     return hit
 
 
-def draw_on_map(r, state, yaw, pitch, zoom) -> None:
+def draw_on_map(r, state, yaw, pitch, zoom, roll: float = 0.0) -> None:
     """Le lieu d'une situation du joueur, seulement quand on la regarde (son
     medaillon survole, ou sa fenetre ouverte) : un cercle de pointilles a son
     rayon et le medaillon au centre. Le reste du temps, la carte est libre."""
@@ -458,7 +458,7 @@ def draw_on_map(r, state, yaw, pitch, zoom) -> None:
         step = 1 if len(ring) < 90 else 2
         a = int(150 + 90 * theme.pulse(t))
         for k, hx in enumerate(ring[::step]):
-            pos = hex_to_globe_screen(hx, state.world, yaw, pitch, gcx, gcy, focal, dist)
+            pos = hex_to_globe_screen(hx, state.world, yaw, pitch, roll, gcx, gcy, focal, dist)
             if pos is None:
                 continue
             x, y = int(pos[0]), int(pos[1])
@@ -466,7 +466,7 @@ def draw_on_map(r, state, yaw, pitch, zoom) -> None:
                 continue
             pygame.draw.circle(r.screen, C.nuit, (x, y), 4)
             pygame.draw.circle(r.screen, col if k % 2 == 0 else theme._mix(col, C.os, 0.35), (x, y), 3)
-        pos = hex_to_globe_screen(inst.center, state.world, yaw, pitch, gcx, gcy, focal, dist)
+        pos = hex_to_globe_screen(inst.center, state.world, yaw, pitch, roll, gcx, gcy, focal, dist)
         if pos is not None:
             x, y = int(pos[0]), int(pos[1])
             if 0 <= x <= w and HUD_HEIGHT <= y <= h:

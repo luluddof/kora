@@ -129,12 +129,17 @@ def hex_screen_px(world, focal: float, dist: float) -> float:
     return focal * (2.0 * math.pi / max(1, world.width)) / max(1e-3, dist - 1.0)
 
 
-def _rotate(x, y, z, yaw: float, pitch: float):
+def _rotate(x, y, z, yaw: float, pitch: float, roll: float):
+    """globe.rotate_xyz sur des tableaux."""
     cyw, syw = math.cos(yaw), math.sin(yaw)
     cp, sp = math.cos(pitch), math.sin(pitch)
     x1 = x * cyw + z * syw
     z1 = -x * syw + z * cyw
-    return x1, y * cp - z1 * sp, y * sp + z1 * cp
+    y2, z2 = y * cp - z1 * sp, y * sp + z1 * cp
+    if roll:
+        cr, sr = math.cos(roll), math.sin(roll)
+        x1, y2 = x1 * cr - y2 * sr, x1 * sr + y2 * cr
+    return x1, y2, z2
 
 
 def _normalize(v):
@@ -224,10 +229,10 @@ REPRO_HOLE_CUTS = 3
 
 def _world_under(px, py, view):
     """Les points de la planete sous les pixels (px, py) d'une vue (yaw,
-    pitch, cx, cy, focal, dist) : touche, x, y, z dans le repere du monde, et
-    hz (l'eclairage : la hauteur du point vers la camera). Les memes formules
-    que Planet._ray_rows et _view_steps."""
-    yaw, pitch, cx, cy, focal, dist = view
+    pitch, roll, cx, cy, focal, dist) : touche, x, y, z dans le repere du
+    monde, et hz (l'eclairage : la hauteur du point vers la camera). Les
+    memes formules que Planet._ray_rows et _view_steps."""
+    yaw, pitch, roll, cx, cy, focal, dist = view
     lx = (px - cx) / focal
     ly = (cy - py) / focal
     inv = 1.0 / np.sqrt(lx * lx + ly * ly + 1.0)
@@ -238,6 +243,9 @@ def _world_under(px, py, view):
     t = (-b - np.sqrt(np.where(hit, disc, 0.0))) / 2.0
     hit &= t > 1e-4
     x, y, z = lx * t, ly * t, dist + lz * t
+    if roll:
+        cr, sr = math.cos(roll), math.sin(roll)
+        x, y = x * cr + y * sr, -x * sr + y * cr
     cp, sp = math.cos(pitch), math.sin(pitch)
     wy = y * cp + z * sp
     z1 = -y * sp + z * cp
@@ -249,13 +257,16 @@ def _screen_of(wx, wy, wz, view):
     """Ou les points (wx, wy, wz) du monde tombent a l'ecran d'une vue
     (globe.rotate_xyz puis globe.project_xyz) ; et leur hauteur vers la
     camera (z : visible au-dela de 1 / dist)."""
-    yaw, pitch, cx, cy, focal, dist = view
+    yaw, pitch, roll, cx, cy, focal, dist = view
     cw, sw = math.cos(yaw), math.sin(yaw)
     x1 = wx * cw + wz * sw
     z1 = -wx * sw + wz * cw
     cp, sp = math.cos(pitch), math.sin(pitch)
     y2 = wy * cp - z1 * sp
     z2 = wy * sp + z1 * cp
+    if roll:
+        cr, sr = math.cos(roll), math.sin(roll)
+        x1, y2 = x1 * cr - y2 * sr, x1 * sr + y2 * cr
     depth = np.maximum(dist - z2, 1e-6)
     return cx + focal * x1 / depth, cy - focal * y2 / depth, z2
 
@@ -296,8 +307,8 @@ def reproject_plan(old, new, old_clip: pygame.Rect, clip: pygame.Rect) -> dict:
     X, Y = np.meshgrid(gx, gy)
     hit, wx, wy, wz, hz = _world_under(X, Y, new)
     qx, qy, z0 = _screen_of(wx, wy, wz, old)
-    cx, cy, focal, dist = new[2:]
-    ocx, ocy, ofocal, odist = old[2:]
+    cx, cy, focal, dist = new[3:]
+    ocx, ocy, ofocal, odist = old[3:]
     rim = focal / math.sqrt(max(1e-9, dist * dist - 1.0))
     orim = ofocal / math.sqrt(max(1e-9, odist * odist - 1.0)) - REPRO_EDGE
     # Les points qui comptent : sur la planete, hors de son dernier pixel
@@ -1579,7 +1590,7 @@ class Planet:
             (dist + lz.ravel()[flat] * t).astype(np.float32),
         )
 
-    def _view_steps(self, yaw, pitch, cx, cy, focal, dist, clip: pygame.Rect, samples, chunk=None, keep=True, rays_kept=True):
+    def _view_steps(self, yaw, pitch, roll, cx, cy, focal, dist, clip: pygame.Rect, samples, chunk=None, keep=True, rays_kept=True):
         """Les points de la vue (ou la sphere est vue a l'ecran, leurs
         longitude, latitude et eclairage), par morceaux de `chunk` points (un
         yield entre deux ; None : d'une traite) : les memes nombres en morceaux
@@ -1599,7 +1610,7 @@ class Planet:
         step = max(1, math.ceil(math.sqrt(area / samples)))
         nx = -(-(x1 - x0) // step)
         ny = -(-(y1 - y0) // step)
-        vkey = (x0, y0, nx, ny, step, cx, cy, focal, dist, yaw, pitch)
+        vkey = (x0, y0, nx, ny, step, cx, cy, focal, dist, yaw, pitch, roll)
         hit = self._views.get(vkey)
         if hit is not None:
             return hit
@@ -1629,6 +1640,7 @@ class Planet:
                 _remember(self._rays, rkey, rays, 4)
         flat, hx, hy, hz = rays
         cp, sp = np.float32(math.cos(pitch)), np.float32(math.sin(pitch))
+        cr, sr = np.float32(math.cos(roll)), np.float32(math.sin(roll))
         cyw, syw = np.float32(math.cos(yaw)), np.float32(math.sin(yaw))
         n = len(flat)
         size = max(1, n if chunk is None else chunk)
@@ -1637,6 +1649,9 @@ class Planet:
         for a in range(0, max(1, n), size):
             b = a + size
             hy_, hz_, hx_ = hy[a:b], hz[a:b], hx[a:b]
+            if roll:
+                # Le roulis de la camera defait d'abord (globe.inverse_rotate).
+                hx_, hy_ = hx_ * cr + hy_ * sr, -hx_ * sr + hy_ * cr
             y1r = hy_ * cp + hz_ * sp
             z1 = -hy_ * sp + hz_ * cp
             x2 = hx_ * cyw - z1 * syw
@@ -1704,7 +1719,7 @@ class Planet:
         return base.astype(np.uint8)
 
     def texture_steps(
-        self, state, yaw, pitch, cx, cy, focal, dist, clip: pygame.Rect, samples=FINE_SAMPLES,
+        self, state, yaw, pitch, roll, cx, cy, focal, dist, clip: pygame.Rect, samples=FINE_SAMPLES,
         chunk=None, first=None, show=False,
     ):
         """Le fond net (les sols eclaires) PAR MORCEAUX (L'IMAGE QUI S'AFFINE,
@@ -1716,7 +1731,7 @@ class Planet:
         la vue, l'image, ses saisons) ne changent qu'a la fin : un calcul
         abandonne en route ne laisse rien a moitie fait. Les memes nombres,
         point par point, qu'en une fois."""
-        view = yield from self._view_steps(yaw, pitch, cx, cy, focal, dist, clip, samples, chunk)
+        view = yield from self._view_steps(yaw, pitch, roll, cx, cy, focal, dist, clip, samples, chunk)
         if view is None:
             return None
         x0, y0, nx, ny, step, flat, lon, lat, hz = view
@@ -1732,7 +1747,7 @@ class Planet:
             level = next((k for k in TILE_GRAINS if px / k <= TILE_PX), TILE_GRAINS[-1])
         # Les sols de cette vue, gardes (de pres comme de loin) : une
         # saison qui avance, un mode de carte ne refont que les couleurs.
-        vkey = (x0, y0, nx, ny, step, yaw, pitch, cx, cy, focal, dist, level)
+        vkey = (x0, y0, nx, ny, step, yaw, pitch, roll, cx, cy, focal, dist, level)
         gkey = (vkey, self.trade_on, self.res_on, self.res_hidden, self.realm_on, bool(self.turn_pick), self.zones_on)
         known = self._codes_key == vkey
         if known:
@@ -1844,17 +1859,17 @@ class Planet:
         known = np.clip((fog - 0.35) / 0.3, 0.0, 1.0)
         return known * (np.float32(0.55) + np.float32(0.45) * seen)
 
-    def fog_steps(self, state, yaw, pitch, cx, cy, focal, dist, clip: pygame.Rect, samples=OVERLAY_SAMPLES, chunk=None):
+    def fog_steps(self, state, yaw, pitch, roll, cx, cy, focal, dist, clip: pygame.Rect, samples=OVERLAY_SAMPLES, chunk=None):
         """Le calque du brouillard, par morceaux de `chunk` points (None :
         d'une traite).
         Le flou du brouillard est fige au debut (un brouillard qui change en
         route se rattrape a l'image suivante, par ses seules rangees)."""
         self.sync_fog(state)
-        view = yield from self._view_steps(yaw, pitch, cx, cy, focal, dist, clip, samples, chunk)
+        view = yield from self._view_steps(yaw, pitch, roll, cx, cy, focal, dist, clip, samples, chunk)
         if view is None:
             return None
         x0, y0, nx, ny, step, flat, lon, lat, hz = view
-        vkey = (x0, y0, nx, ny, step, yaw, pitch, cx, cy, focal, dist)
+        vkey = (x0, y0, nx, ny, step, yaw, pitch, roll, cx, cy, focal, dist)
         soft = self._soft_fog()
         version = self._soft_version
         cache = self._fog_cache
@@ -1943,7 +1958,7 @@ class Planet:
                 zone_img[sel, 3] = np.clip(a[:, 0] * 255.0, 0, 255).astype(np.uint8)
         return zone_img
 
-    def prefetch_steps(self, yaw, pitch, cx, cy, focal, dist, clip: pygame.Rect, quick_step: int):
+    def prefetch_steps(self, yaw, pitch, roll, cx, cy, focal, dist, clip: pygame.Rect, quick_step: int):
         """LES TUILES AUTOUR DE LA VUE (2026-12-02), cuites d'avance au repos
         (un generateur : un yield entre deux tranches) : celles de l'ecran
         agrandi de PREFETCH_MARGIN de chaque cote, les plus proches d'abord -
@@ -1960,7 +1975,7 @@ class Planet:
         gx = np.arange(clip.left - mx, clip.right + mx, PREFETCH_GRID, dtype=np.float64)
         gy = np.arange(clip.top - my, clip.bottom + my, PREFETCH_GRID, dtype=np.float64)
         X, Y = np.meshgrid(gx, gy)
-        hit, wx, wy, wz, _hz = _world_under(X, Y, (yaw, pitch, cx, cy, focal, dist))
+        hit, wx, wy, wz, _hz = _world_under(X, Y, (yaw, pitch, roll, cx, cy, focal, dist))
         if not hit.any():
             return
         lon = np.arctan2(wx[hit], wz[hit]).astype(np.float32)
@@ -2016,11 +2031,11 @@ class Planet:
         calque, ou un peu moins)."""
         return next((k for k in TILE_GRAINS if px / k <= step * 0.8), TILE_GRAINS[-1])
 
-    def zone_steps(self, state, yaw, pitch, cx, cy, focal, dist, clip: pygame.Rect, samples=OVERLAY_SAMPLES, chunk=None):
+    def zone_steps(self, state, yaw, pitch, roll, cx, cy, focal, dist, clip: pygame.Rect, samples=OVERLAY_SAMPLES, chunk=None):
         """Le calque des zones d'influence et des champs, par morceaux de
         `chunk` points (None : d'une traite) ;
         les memes nombres, point par point."""
-        view = yield from self._view_steps(yaw, pitch, cx, cy, focal, dist, clip, samples, chunk)
+        view = yield from self._view_steps(yaw, pitch, roll, cx, cy, focal, dist, clip, samples, chunk)
         if view is None:
             return None
         x0, y0, nx, ny, step, flat, lon, lat, hz = view
@@ -2028,7 +2043,7 @@ class Planet:
         n = len(flat)
         if n:
             xf, yf = self._xy(lon, lat)
-            vkey = (x0, y0, nx, ny, step, yaw, pitch, cx, cy, focal, dist)
+            vkey = (x0, y0, nx, ny, step, yaw, pitch, roll, cx, cy, focal, dist)
             lit = np.float32(0.34) + np.float32(0.66) * np.clip(hz, 0.0, 1.0)
             size = max(1, n if chunk is None else chunk)
             fa = None
@@ -2105,7 +2120,7 @@ class Planet:
             self._view_cells[key] = hit
         return hit
 
-    def quick_view(self, state, yaw, pitch, cx, cy, focal, dist, clip: pygame.Rect, samples=QUICK_SAMPLES, hole=False):
+    def quick_view(self, state, yaw, pitch, roll, cx, cy, focal, dist, clip: pygame.Rect, samples=QUICK_SAMPLES, hole=False):
         """L'IMAGE DE LA CAMERA QUI BOUGE (2026-12-02) : le sol, les terres
         des villages, les zones et le brouillard calcules sur peu de points
         (QUICK_SAMPLES : environ 15 ms a 1920 x 1080), melanges ici, adoucis
@@ -2117,7 +2132,7 @@ class Planet:
         hole : un trou de l'image qui suit la main (ses rayons ne sont pas
         gardes, son image agrandie non plus)."""
         self.sync_fog(state)
-        view = finish(self._view_steps(yaw, pitch, cx, cy, focal, dist, clip, samples, keep=False, rays_kept=not hole))
+        view = finish(self._view_steps(yaw, pitch, roll, cx, cy, focal, dist, clip, samples, keep=False, rays_kept=not hole))
         if view is None:
             return None
         x0, y0, nx, ny, step, flat, lon, lat, hz = view
@@ -2222,7 +2237,7 @@ class Planet:
         half = lambda x: (x - (x & 1)) // 2  # noqa: E731
         return np.clip(raw, 0, self.height - 1), (cc + dq + half(raw) - half(rr)) % self.width
 
-    def draw_rivers(self, screen, state, yaw, pitch, cx, cy, focal, dist) -> None:
+    def draw_rivers(self, screen, state, yaw, pitch, roll, cx, cy, focal, dist) -> None:
         """Les rivieres en traits par-dessus les formes (de pres) : les cases
         a l'ecran, leur cours."""
         if hex_screen_px(self.world, focal, dist) < SHAPE_MIN_PX or not self.world.rivers:
@@ -2244,9 +2259,9 @@ class Planet:
         seen = (fog != 0) & (self.river_size[rr, cc] > 0)
         rr, cc, fog = rr[seen], cc[seen], fog[seen]
         if len(rr):
-            self._draw_rivers(screen, rr, cc, fog, yaw, pitch, cx, cy, focal, dist)
+            self._draw_rivers(screen, rr, cc, fog, yaw, pitch, roll, cx, cy, focal, dist)
 
-    def _draw_rivers(self, screen, rr, cc, fog, yaw, pitch, cx, cy, focal, dist) -> None:
+    def _draw_rivers(self, screen, rr, cc, fog, yaw, pitch, roll, cx, cy, focal, dist) -> None:
         """Les rivieres des cases dessinees : un trait du centre de la case au
         centre de la case en aval (le terrain deforme, comme les cases)."""
         rivers = self.world.rivers
@@ -2279,7 +2294,7 @@ class Planet:
         ends = []
         for r_, c_ in ((rr, cc), (nr, nc), (nr2, nc2)):
             p_ = self._warp_points(self._centers_of(r_, c_))
-            x, y, z = _rotate(p_[:, 0], p_[:, 1], p_[:, 2], yaw, pitch)
+            x, y, z = _rotate(p_[:, 0], p_[:, 1], p_[:, 2], yaw, pitch, roll)
             depth = dist - z
             ok = (z * dist >= 0.98) & (depth > 0.04)
             depth = np.where(ok, depth, 1.0)
