@@ -4,7 +4,7 @@ un lieu sur, ordres bloques, pas d'attaque en chaine, pas de pause."""
 from src.kora.ai import decide_ai
 from src.kora.clock import Clock
 from src.kora.persist import load_game, save_game
-from src.kora.sim import apply_movement, band_lines, band_summary, new_game, fight_out, tick
+from src.kora.sim import apply_movement, band_slot_order, band_summary, new_game, fight_out, tick
 from src.kora.bands import can_split, is_shielded, set_goto, set_march_to_band
 from src.kora.gamestate import GameState
 from src.kora.types import Band, Order, OrderKind, Terrain, Tribe
@@ -66,7 +66,8 @@ def test_orders_are_locked_until_the_retreat_is_over():
     set_march_to_band(st, me.id, foe.id)
     assert me.path == path
     assert not can_split(st, me.id)
-    assert "En repli" in band_lines(band_summary(st, me.id))[-1]
+    # La place fixe de la fiche (render.band_slot) le dit, avant les vivres.
+    assert "En repli" in band_slot_order(band_summary(st, me.id))
     for _ in range(4):
         apply_movement(st)
     assert not me.retreating

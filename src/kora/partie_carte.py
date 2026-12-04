@@ -1088,6 +1088,11 @@ class MapInput:
                 self.alert_click(act)
                 return None
             goal = render_objectifs.goal_hit(self.renderer, mx, my)
+            if goal is not None and goal.startswith("act:"):
+                # Une etape qui montre quelque chose (la terre a cultiver, la
+                # bande qui fondera) : comme une alerte.
+                self.alert_click(goal[4:])
+                return None
             if goal is not None and goal.startswith("tech:"):
                 # Une etape qui est un savoir : l'arbre s'ouvre sur lui.
                 self.open_tree(goal[5:])

@@ -290,6 +290,16 @@ def is_home(world, h, tribe_id: int) -> bool:
     return tid == tribe_id and value >= ZONE_MIN
 
 
+def forage_mult(state, band, h) -> float:
+    """systems.FORAGE_MULT : les pistes et les reperes (home_food) chez soi,
+    comme sim.collect_food_steps."""
+    tribe = state.tribes.get(band.tribe_id)
+    food = tech.bonuses(tribe).home_food if tribe is not None else 1.0
+    if food != 1.0 and is_home(state.world, h, band.tribe_id):
+        return food
+    return 1.0
+
+
 def foreign_zone(world, h, tribe_id: int) -> int:
     """Peuple dominant sur la case si ce n'est pas le sien (0 sinon)."""
     tid, value = dominant(world, h)

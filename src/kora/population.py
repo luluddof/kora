@@ -30,6 +30,11 @@ from __future__ import annotations
 from src.kora import francais
 from src.kora import systems, units
 
+# Les naissances d'une bande, par mois ; une partie longue : les peuples
+# grandissent lentement (sim.update_population_steps ; bands.provisions les
+# prevoit).
+GROWTH_RATE = 0.018
+
 CLASSES = ("enfants", "hommes", "femmes", "anciens")
 NAMES = {"enfants": "Enfants", "hommes": "Hommes", "femmes": "Femmes", "anciens": "Anciens", "blesses": "Blessés"}
 # La structure d'un peuple du temps : beaucoup d'enfants, peu d'anciens.

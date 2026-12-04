@@ -869,9 +869,22 @@ def found_block(state, band_id: int) -> str:
         return "Votre peuple a son village : un chef n'en tient qu'un (les autres lui sont tributaires, ou frères)"
     if band.population < MIN_FOUND_POP:
         return f"Il faut {MIN_FOUND_POP} personnes"
-    if not any(fertility(state, band.tribe_id, h) > 0.35 for h in points.around(state.world, camp, FIELD_RADIUS)):
+    if not farmland_near(state, band.tribe_id, camp):
         return "Aucune terre à cultiver autour"
     return ""
+
+
+# UNE TERRE A CULTIVER : une fertilite au-dessus de GOOD_FIELD (fertility), a
+# FIELD_RADIUS lieues au plus du campement. La regle de la fondation
+# (found_block), et ce que l'objectif et la fiche d'un lieu montrent
+# (objectifs.farmland_spot, sim.inspect_lines).
+GOOD_FIELD = 0.35
+
+
+def farmland_near(state, tid: int, where) -> bool:
+    """Une terre a cultiver a FIELD_RADIUS lieues au plus de ce point (un
+    campement, une bande)."""
+    return any(fertility(state, tid, h) > GOOD_FIELD for h in points.around(state.world, where, FIELD_RADIUS))
 
 
 def propose_name(state, band_id: int) -> str:

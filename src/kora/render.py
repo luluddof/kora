@@ -57,6 +57,7 @@ from src.kora.path import travel_weeks
 from src.kora.peoples import color_of
 from src.kora.look import country_color
 from src.kora import (
+    francais,
     glisse,
     points,
     render_tutoriel,
@@ -88,7 +89,7 @@ from src.kora import (
     turning,
     theme,
 )
-from src.kora.sim import band_hunger, band_lines, band_summary, band_warn_from, fight_lines, inspect_lines
+from src.kora.sim import band_count_line, band_hunger, band_lines, band_slot_order, band_summary, fight_lines, inspect_lines
 from src.kora.bands import costs_of
 from src.kora import memory
 from src.kora.gamestate import GameState, human_dead, log_of
@@ -1270,6 +1271,7 @@ class Renderer:
         # Le tutoriel : le bouton Tuto (a cote du bouton Carte), puis sa fiche.
         render_tutoriel.draw(self, state, ui)
         self.draw_hover()
+        self.draw_card_tip()
         if ui.get("found") is not None:
             render_village.draw_found(self, state, ui)
         else:
@@ -1325,8 +1327,12 @@ class Renderer:
         """La fiche de l'unite choisie (2026-11-19, la maquette "a jauges") :
         le nom, le lieu et la saison ; des JAUGES pour ce qui fait vivre ou
         mourir (les vivres, la collecte, l'attachement d'un clan), rouges
-        quand ca menace ; les gens et ce qu'ils font ; les alertes ; les
+        quand ca menace, chacune avec sa bulle au survol ; les gens et ce
+        qu'ils font ; LA PLACE FIXE (SLOT_ROWS lignes, band_slot : l'ordre
+        bloque, sinon la prevision des vivres), toujours la, pour que la
+        fiche ne grandisse pas quand la faim arrive (2026-12-04) ; les
         ordres (l'eteint s'efface, le village possible s'allume)."""
+        self.card_tip = None
         band = state.bands.get(selected_id) if selected_id is not None else None
         if band is None or band.tribe_id != state.viewer or band.village:
             # Un village se gere dans son ecran (render_village.py).
@@ -1335,21 +1341,28 @@ class Renderer:
         info = band_summary(state, band.id)
         lines = band_lines(info)
         gauges = band_gauges(state, band, info)
+        slot_text, slot_col, slot_tip = band_slot(state, band, info)
         w, h = self.screen.get_size()
         # Tout se lit (2026-12-02, le testeur : « (1/8 ban… », « Bougez,
         # scindez, ou n… ») : le lieu passe sous le titre s'ils ne tiennent
-        # pas ensemble ; une ligne trop longue passe a la ligne (la fiche
-        # grandit) au lieu d'etre coupee.
+        # pas ensemble ; une ligne trop longue passe a la ligne au lieu
+        # d'etre coupee ; la place fixe coupee se lit dans sa bulle.
         bw = band_card_layout(w, h, 1)["box"][2] or 520
         place = lines[2]
         head_two = theme.font("h3").size(lines[0])[0] + 12 + theme.font("mini").size(place)[0] > bw - 48
-        key = ("fiche de bande", tuple(lines[3:]), bw, theme.font("petit"))
+        small = theme.font("petit")
+        key = ("fiche de bande", tuple(lines[3:]), bw, small)
         rest = self._wrap_memo.get(key)
         if rest is None:
-            rest = [(i, row) for i, line in enumerate(lines[3:], start=3) for row in theme.wrap(theme.font("petit"), line, bw - 40)]
+            rest = [(i, row) for i, line in enumerate(lines[3:], start=3) for row in theme.wrap(small, line, bw - 40)]
             self._memo(key, rest)
+        key = ("place de la fiche", slot_text, bw, small)
+        slot = self._wrap_memo.get(key)
+        if slot is None:
+            slot = theme.wrap(small, slot_text, bw - 40) if slot_text else []
+            self._memo(key, slot)
         avoid = (self.side_hits or {}).get("box")
-        layout = band_card_layout(w, h, 1 + len(rest), avoid, extra=GAUGE_H + (16 if head_two else 0))
+        layout = band_card_layout(w, h, 1 + len(rest) + SLOT_ROWS, avoid, extra=GAUGE_H + (16 if head_two else 0))
         if layout.get("hidden"):
             # Le panneau ouvert prend la place : la fiche revient quand il se ferme.
             self.band_hits = {}
@@ -1363,7 +1376,6 @@ class Renderer:
         theme.panel(self.screen, layout["box"], "peau")
         color = country_color(state, band.tribe_id)
         pygame.draw.polygon(self.screen, color, theme.chamfer((bx + 10, by + 14, 5, 26), 1))
-        warn_from = band_warn_from(info)
         # Le titre, et le lieu a droite (le sol, la saison, l'hiver d'ici) ;
         # dessous s'ils ne tiennent pas sur une ligne.
         if head_two:
@@ -1375,7 +1387,9 @@ class Renderer:
             theme.text(self.screen, lines[0], "h3", C.os, (bx + 24, by + 12), bw - 48 - pw - 12)
             theme.text(self.screen, place, "mini", C.cendre, (bx + bw - 18 - pw, by + 15), pw)
             gy = by + 42
-        # Les jauges.
+        mx, my = pygame.mouse.get_pos()
+        tips = []
+        # Les jauges, et leur bulle au survol (la note en entier, le calcul).
         gap = 16
         gw = (bw - 48 - gap * (len(gauges) - 1)) // max(1, len(gauges))
         for i, g in enumerate(gauges):
@@ -1384,15 +1398,32 @@ class Renderer:
             for m in g.get("marks", ()):
                 mx_ = gx + int(gw * m)
                 pygame.draw.line(self.screen, C.os, (mx_, gy + 17), (mx_, gy + 29), 1)
+            if g.get("tip"):
+                tips.append(((gx - 4, gy - 4, gw + 8, GAUGE_H), [(g["label"], C.os, "petit_gras"), (g["tip"], C.lin, "mini")]))
         yy = gy + GAUGE_H
+        # Les lignes : le compte des bandes en gris, les gens et ce qu'ils
+        # font en clair, le reste (le chef, le village, la troupe) en ocre.
+        count_at = 3 if band_count_line(info) else -1
+        plain_end = 3 + (count_at == 3) + int(info.get("extra_plain", 0))
         for i, line in rest:
-            col = C.alerte if i >= warn_from else (C.lin if i < 5 else C.ocre_jaune)
-            if i >= warn_from and info.get("hunger") == "famine":
-                col = C.mauvais
+            col = C.cendre if i == count_at else (C.lin if i < plain_end else C.ocre_jaune)
             theme.text(self.screen, line, "petit", col, (bx + 24, yy), bw - 40)
             yy += 18
+        # La place fixe : SLOT_ROWS lignes, toujours (vide si rien ne menace) ;
+        # plus longue, elle se coupe et se lit en entier dans sa bulle.
+        for k, row in enumerate(slot[:SLOT_ROWS]):
+            if k == SLOT_ROWS - 1 and len(slot) > SLOT_ROWS:
+                row = row.rstrip(" .,;:") + " …"
+            theme.text(self.screen, row, "petit", slot_col, (bx + 24, yy + 18 * k), bw - 40)
+        if slot_tip:
+            tips.append(((bx + 16, yy - 2, bw - 32, 18 * SLOT_ROWS + 4), slot_tip))
+        self.band_hits["slot"] = (bx + 16, yy - 2, bw - 32, 18 * SLOT_ROWS + 4)
+        self.band_hits["gauges"] = [rect for rect, _rows in tips if rect[1] < yy - 2]
+        for rect, rows in tips:
+            if _contains(rect, mx, my):
+                self.card_tip = (rows, rect)
+                break
         actions = orders.band_actions(state, band.id)
-        mx, my = pygame.mouse.get_pos()
         labels = dict(BAND_BUTTONS)
         labels.update(orders.labels(state, band.id))
         hint = BAND_HINT
@@ -1429,6 +1460,16 @@ class Renderer:
         theme.panel(self.screen, (bx, top, bw, th), "peau")
         for k, row in enumerate(rows):
             theme.text(self.screen, row, "mini", col, (bx + 16, top + 6 + 18 * k), bw - 32)
+
+    def draw_card_tip(self) -> None:
+        """La bulle d'une jauge ou de la place fixe de la fiche de l'unite,
+        au survol (draw_band_card la prepare) : par-dessus la carte et ses
+        fiches, a cote de ce qu'elle explique (jamais dessus)."""
+        tip = getattr(self, "card_tip", None)
+        if not tip:
+            return
+        rows, rect = tip
+        theme.tooltip(self.screen, rows, rect[0], rect[1] - 140, 380, avoid=rect)
 
     def draw_trade_marks(self, state: GameState, yaw, pitch, roll, gcx, gcy, focal, dist) -> None:
         """Mode Commerce : sur chaque village connu, les biens que son peuple
@@ -2623,43 +2664,72 @@ class Renderer:
 
 # La hauteur des jauges de la fiche d'une unite (render.draw_band_card).
 GAUGE_H = 54
-# Les vivres pleins : douze semaines (au-dela, la jauge est pleine).
-GAUGE_FOOD_WEEKS = 12.0
+# La place fixe de la fiche (band_slot) : deux lignes, toujours (2026-12-04, le
+# testeur : la fiche grandissait d'une ligne quand la faim arrivait, et
+# bougeait sous la souris).
+SLOT_ROWS = 2
+TONE_COLORS = {"mauvais": C.mauvais, "alerte": C.alerte, "bon": C.bon}
 
 
 def band_gauges(state, band, info) -> list[dict]:
-    """Les jauges de la fiche d'une unite : les vivres (en semaines), la
-    collecte (contre le besoin : le trait blanc), l'attachement d'un clan
-    qui n'est pas celui du chef (les traits : partir, obeir)."""
+    """Les jauges de la fiche d'une unite, chacune avec sa bulle ("tip" : ce
+    que la note dit en quelques mots, en entier) :
+      - LES VIVRES : la reserve, en vivres (le nombre de la barre du haut), et
+        ce que la PREVISION en dit (objectifs.band_food, bands.provisions :
+        "passe l'hiver", "epuises dans 9 sem.", "tout juste") ; la meme que
+        l'alerte et la bulle des vivres. Avant (2026-12-04, les testeurs) :
+        "de quoi tenir 10 semaines", la reserve divisee par le besoin, a
+        l'automne, pour un hiver de 12 semaines ou la collecte tombait a 13
+        sur 37 ;
+      - LA COLLECTE : aujourd'hui contre le besoin (le trait blanc) ; sa note
+        dit l'hiver d'ici quand il sera plus maigre ("l'hiver : 13 / sem.",
+        jamais "14 de plus que le besoin" a l'automne seul) ;
+      - l'attachement d'un clan qui n'est pas celui du chef (les traits :
+        partir, obeir)."""
     out = []
-    weeks = info["stock_weeks"]
-    forage, need = info["forage"], max(1, info["need"])
-    short = forage < need
-    shown = round(weeks)
-    if weeks < 1:
-        col = C.mauvais if short else C.alerte
-        note = "plus rien en réserve : la faim" if short else "rien en réserve ; la collecte nourrit"
-    elif weeks < 4:
-        # Rouge sous deux semaines si la collecte ne suffit pas (la faim vient).
-        col = C.mauvais if short and weeks < 2 else C.alerte
-        note = f"de quoi tenir {shown} semaine{'s' if shown >= 2 else ''}"
-    else:
-        col = C.bon
-        note = f"de quoi tenir {weeks:.0f} semaines"
-    out.append({"label": "Vivres", "value": f"{weeks:.0f} sem.", "frac": weeks / GAUGE_FOOD_WEEKS, "color": col, "note": note, "note_color": col if col is not C.bon else None})
+    view = _objectifs.band_food(state, band)
+    stock, cap = band.stock, max(1.0, float(view["prov"]["cap"])) if view is not None else 1.0
+    if view is not None:
+        col = TONE_COLORS[view["tone"]]
+        out.append({
+            "label": "Vivres", "value": f"{stock:.0f}", "frac": stock / cap, "color": col, "note": view["note"],
+            "note_color": col if col is not C.bon else None, "tip": view["tip"],
+        })
     if band.kind == "armee":
-        out.append({"label": "Force", "value": f"{info.get('force', 0):.0f}", "frac": min(1.0, band.population / 200.0), "color": C.ocre_jaune, "note": f"{band.population} guerriers"})
-    else:
-        if short:
-            note, col = f"il manque {need - forage:.0f} par semaine : bougez", C.mauvais
-        else:
-            note, col = f"{forage - need:.0f} de plus que le besoin", C.bon
-        out.append({"label": "Collecte", "value": f"{forage:.0f} / {need}", "frac": forage / (2.0 * need), "color": col, "note": note, "note_color": col if short else None, "marks": (0.5,)})
+        out.append({"label": "Force", "value": f"{info.get('force', 0):.0f}", "frac": min(1.0, band.population / 200.0), "color": C.ocre_jaune, "note": f"{band.population} guerriers",
+                    "tip": f"Sa force au combat : {info.get('force', 0):.0f}, pour {francais.nombre(band.population, 'guerrier')} (le nombre, les armes, le moral)."})
+    elif view is not None:
+        forage, need = info["forage"], max(1, info["need"])
+        col = TONE_COLORS[view["collect_tone"]]
+        out.append({
+            "label": "Collecte", "value": f"{forage:.0f} / {need}", "frac": forage / (2.0 * need), "color": col, "note": view["collect_note"],
+            "note_color": col if col is not C.bon else None, "marks": (0.5,), "tip": view["collect_tip"],
+        })
     if band.tribe_id == state.viewer and not chiefs.is_chief_band(state, band):
         loy = band.loyalty
         col = C.mauvais if loy < chiefs.LEAVE else C.alerte if loy < chiefs.OBEY else C.bon
-        out.append({"label": "Attachement", "value": f"{loy:.0f}", "frac": loy / 100.0, "color": col, "note": chiefs.mood(state, band), "note_color": col if col is not C.bon else None, "marks": (chiefs.LEAVE / 100.0, chiefs.OBEY / 100.0)})
+        mood = chiefs.mood(state, band)
+        out.append({
+            "label": "Attachement", "value": f"{loy:.0f}", "frac": loy / 100.0, "color": col, "note": mood, "note_color": col if col is not C.bon else None,
+            "marks": (chiefs.LEAVE / 100.0, chiefs.OBEY / 100.0),
+            "tip": f"Attachement {loy:.0f} ({mood}) : le clan obéit à {chiefs.OBEY} et plus, devient indocile au-dessous, et peut partir sous {chiefs.LEAVE}. Le chef proche, les honneurs le font monter (le panneau Tribu dit pourquoi).",
+        })
     return out
+
+
+def band_slot(state, band, info) -> tuple[str, tuple, list]:
+    """La place fixe de la fiche d'une unite (SLOT_ROWS lignes) : ce qui
+    empeche d'ordonner (le repli, un clan indocile), sinon la prevision des
+    vivres en une phrase (objectifs.band_food : la faim, "epuises dans",
+    "passe l'hiver"). (texte, couleur, bulle : [(texte, couleur, role)])."""
+    order = band_slot_order(info)
+    if order:
+        return order, C.alerte, [(order, C.alerte, "mini")]
+    view = _objectifs.band_food(state, band)
+    if view is None:
+        return "", C.lin, []
+    col = {"mauvais": C.mauvais, "alerte": C.alerte}.get(view["tone"], C.lin)
+    return view["line"], col, [("Les vivres", C.os, "petit_gras"), (view["tip"], C.lin, "mini")]
 
 
 def learnable_now(state) -> bool:
@@ -2719,7 +2789,6 @@ def hud_accounts(state) -> list[dict]:
     mine = [b for b in state.bands.values() if b.tribe_id == me]
     pop = sum(b.population for b in mine)
     stock = sum(b.stock for b in mine)
-    weeks_food = stock / max(1, pop)
     has_money = _money.has_money(state, me)
     now = {"vivres": stock, "gens": pop, "argent": tribe.money if has_money else 0.0, "prestige": tribe.prestige}
     hist = _hud_history(state, now)
@@ -2761,6 +2830,9 @@ def hud_accounts(state) -> list[dict]:
     # semaines de reserve, "La faim est la ... rationnez, achetez du grain"
     # a un peuple sans village dont la collecte nourrissait tout le monde
     # (2026-12-03, le testeur ; food_state etait ecrit, pas branche ici).
+    # Plus de "N semaines pour vos P personnes" (la reserve divisee par le
+    # besoin, sans l'hiver) : la phrase de food_state est LA prevision, la
+    # meme que la fiche de chaque bande et la colonne de gauche (2026-12-04).
     food = _objectifs.food_state(state, me)
     col = {"mauvais": C.mauvais, "alerte": C.alerte}.get(food["tone"], C.lin)
     say = food["text"]
@@ -2768,7 +2840,7 @@ def hud_accounts(state) -> list[dict]:
         "key": "vivres", "name": "vivres", "icon": "vivres", "value": f"{stock:.0f}", "color": col,
         "trend": t, "good_up": True,
         "tip": [("Les vivres", C.os, "petit_gras"),
-                (f"{stock:.0f} en réserve : {round(weeks_food)} semaine{'s' if round(weeks_food) >= 2 else ''} pour vos {pop} personnes. {say}", col, "mini"),
+                (f"{stock:.0f} en réserve pour vos {pop} personnes. {say}", col, "mini"),
                 (f"Sur un mois : {word(t, 'en hausse', 'en baisse')}.", C.cendre, "mini")],
     })
     return out

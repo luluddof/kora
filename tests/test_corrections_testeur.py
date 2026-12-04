@@ -241,10 +241,16 @@ def test_famine_deaths_show_on_the_band_card():
     population.record_famine(band, st.tick_count, 5)
     population.record_famine(band, st.tick_count, 3)
     st.tick_count += 2
-    lines = chiefs.band_lines_extra(st, band)
-    assert any(line.startswith("Faim : 8 morts depuis un an") for line in lines), lines
+    # La bulle des vivres de la fiche (sa jauge, sa place fixe) les dit ; la
+    # place fixe aussi pendant la faim (2026-12-04 : plus une ligne de la
+    # fiche, qui la faisait grandir au premier mort ; test_nombres).
+    tip = objectifs.band_food(st, band)["tip"]
+    assert "Faim : 8 morts depuis un an" in tip, tip
+    band.famine_tick = st.tick_count
+    if sim.band_hunger(st, band) == "famine":
+        assert "8 morts depuis un an" in objectifs.band_food(st, band)["line"]
     st.tick_count += population.FAMINE_MEMORY
-    assert not any(line.startswith("Faim") for line in chiefs.band_lines_extra(st, band))
+    assert "Faim :" not in objectifs.band_food(st, band)["tip"]
 
 
 # --- la molette et les boutons Voir ---------------------------------------------------------
@@ -319,7 +325,8 @@ def test_goal_details_wrap_instead_of_being_cut():
     f = theme.font("mini")
     long = "20 semaines près de céréales ou de racines sauvages, sur une terre qu'on peut cultiver"
     rows = render_objectifs._detail_rows(f, [(long, False)], render_objectifs.COL_W - 58)
-    assert len(rows) == 2 and not rows[0][0].endswith("…")
+    # DETAIL_ROWS lignes au plus (2026-12-04 : trois, la bulle de l'etape dit le reste).
+    assert 2 <= len(rows) <= render_objectifs.DETAIL_ROWS and not rows[0][0].endswith("…")
     assert " ".join(r[0] for r in rows).replace("…", "") .startswith("20 semaines près de céréales")
 
 

@@ -723,6 +723,12 @@ class ScreenClicks:
             bid = int(choice.split(":")[1])
             self.ui["tribe_pick"] = bid
             return True
+        if choice.startswith("place:"):
+            # Un lieu nomme par un texte (l'objectif : "une terre a cultiver",
+            # 2026-12-04) : la camera y glisse et sa fiche s'epingle.
+            _k, q, r = choice.split(":")
+            self.show_place_free(Hex(int(q), int(r)))
+            return True
         if choice.startswith("tribe_see:"):
             bid = int(choice.split(":")[1])
             if bid in self.state.bands:

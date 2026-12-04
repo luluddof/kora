@@ -1497,6 +1497,22 @@ def _risk_disette(self, state, tid):
     return ""
 
 
+def _lean_words(prov: dict, clan: bool) -> str:
+    """En plein hiver : quand il finit ici, et quand la collecte nourrira de
+    nouveau la bande, si c'est plus tard (bands.provisions : winter_end,
+    lean_end). Les nombres sont ceux de la fiche (l'hiver d'ici)."""
+    end, lean = prov.get("winter_end"), prov.get("lean_end")
+    it = "le" if clan else "la"
+    if end is None:
+        return ""
+    words = f" ; l'hiver finit ici dans environ {francais.nombre(max(1, end), 'semaine')}"
+    if lean is None:
+        return words + f", et même après, la collecte d'ici ne {it} nourrit pas"
+    if lean > end + 1:
+        return words + f", et la collecte ne {it} nourrira de nouveau que dans environ {francais.nombre(lean, 'semaine')} (un printemps maigre)"
+    return words
+
+
 def food_warning_text(state, band, prov: dict) -> str:
     """Le risque d'une bande (bands.food_warning) : qui, quand, combien, et
     ce qu'elle peut y faire (la scinder seulement si elle le peut)."""
@@ -1517,13 +1533,20 @@ def food_warning_text(state, band, prov: dict) -> str:
         )
         tips = ["partez vers une terre plus riche"]
     elif winter:
-        rest = f" ; l'hiver durera encore environ {francais.nombre(prov['spring'], 'semaine')} ici" if prov["spring"] else ""
-        head = f"Les vivres de {who} seront épuisés dans environ {francais.nombre(out, 'semaine')}{rest} : il manquera environ {short} vivres."
+        # L'HIVER ET LA SAISON MAIGRE, DITS A PART (2026-12-04, le testeur :
+        # "l'hiver durera encore environ 22 semaines" quand la fiche disait
+        # "hiver ici : 12 sem./an" ; les 22 semaines etaient l'hiver PLUS un
+        # printemps qui ne nourrissait pas encore la bande).
+        head = f"Les vivres de {who} seront épuisés dans environ {francais.nombre(out, 'semaine')}{_lean_words(prov, clan)} : il manquera environ {short} vivres."
         tips = ["partez vers une terre plus riche"]
     else:
+        soon = prov.get("winter_in")
+        when = "dès la semaine prochaine" if not soon or soon <= 1 else f"dans environ {francais.nombre(soon, 'semaine')}"
+        length = prov.get("winter_weeks")
+        lasts = f", pour {francais.nombre(length, 'semaine')}" if length else ""
         head = (
-            f"Si {who} hiverne où {il} est, ses vivres seront épuisés dans environ {francais.nombre(out, 'semaine')} : l'hiver n'y donne que "
-            f"{prov['winter']:.0f} vivres par semaine pour {prov['need']:.0f} bouches, il manquera environ {short} vivres."
+            f"Si {who} hiverne où {il} est, ses vivres seront épuisés dans environ {francais.nombre(out, 'semaine')} : l'hiver d'ici "
+            f"(il vient {when}{lasts}) n'y donne que {prov['winter']:.0f} vivres par semaine pour {prov['need']:.0f} bouches ; il manquera environ {short} vivres."
         )
         tips = ["remplissez la réserve avant l'hiver", "hivernez sur une terre plus riche ou plus douce"]
     tips.extend(systems.parts(systems.FOOD_ADVICE, state, band))
