@@ -160,7 +160,8 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
 - La **musique de guerre** (*Casus bellis*) part de son début quand vous entrez dans une **guerre déclarée** (pas
   pour un accrochage entre bandes), boucle sans couture et s'éteint à la paix ; son volume se
   règle dans *Réglages* (menu de démarrage et *Échap*).
-- **Espace** : pause. **1 à 5** : vitesse du temps. L'écran ne se fige plus pendant les semaines lourdes d'une partie
+- **Espace** : pause. **1 à 5** : vitesse du temps (seule la vitesse qui tourne s'allume ; en pause, un bandeau le dit).
+  Une partie qu'on ouvre attend en pause : le temps ne part qu'avec **Espace** ou un clic. L'écran ne se fige plus pendant les semaines lourdes d'une partie
   avancée : la semaine se calcule par petits morceaux, entre deux images (F3 montre la vitesse vraiment tenue).
 - Survolez une case pour voir ce qu'elle produit et ce qu'y coûte la marche (chaque case varie un peu, doucement
   d'une case à sa voisine : les chemins suivent le pays). La fiche se pose à côté de la souris, jamais sur vos
@@ -280,7 +281,7 @@ tournant, vos clans nomades prendront peu à peu leur indépendance.
 
 | Touche | Action |
 |---|---|
-| **Espace** | Pause / reprendre |
+| **Espace** / **Pause** | Pause / reprendre (une partie chargée démarre en pause) |
 | **1** à **5** | Vitesse du temps |
 | **T** | Savoirs (l'arbre : glisser pour se déplacer, molette pour zoomer) |
 | **B** | Votre tribu (ou vos villages) |
@@ -307,7 +308,7 @@ tournant, vos clans nomades prendront peu à peu leur indépendance.
 | **F3** | La fiche du moteur : ce que coûtent l'image et la semaine, la vitesse vraiment tenue |
 | **F5** | Sauvegarder (le jeu sauvegarde aussi tout seul) |
 | **Entrée** | À plusieurs : écrire aux autres joueurs |
-| **Échap** | Fermer une fenêtre · menu (Reprendre, Sauvegarder, Menu principal, Quitter) |
+| **Échap** | Fermer ce qui est ouvert · désélectionner la bande · menu (Reprendre, Sauvegarder, Menu principal, Quitter) |
 
 ---
 

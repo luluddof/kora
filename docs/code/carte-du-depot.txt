@@ -1283,6 +1283,12 @@ ETAGE -  l'interface (pygame)
                                       events.effect_tone, events.summary_chips
   Les comptes de la barre du haut     render.hud_accounts, Renderer.draw_hud
   La fiche d'une unite (jauges)       Renderer.draw_band_card, render.band_gauges
+                                      (sa place fixe : render.band_slot,
+                                      SLOT_ROWS)
+  Les vivres d'une bande (une seule   bands.provisions (rejoue les semaines
+  prevision, la meme partout)         comme sim, systems.FORAGE_MULT),
+                                      bands.food_verdict ; en mots :
+                                      objectifs.band_food
   Un titre de section                 theme.section
   L'approche des chefs de l'IA        approach.PROFILES, approach.ACCEPT
   L'IA (bandes, villages, troupes)    ai.py ; quand elle attaque : ai_war.py
@@ -1326,7 +1332,21 @@ ETAGE -  l'interface (pygame)
                                       de leur marche, ni les panneaux ; la
                                       souris sur un jeton : a cote de lui) ;
                                       sur un jeton, la case de sa bande :
-                                      partie_carte.token_at_pixel
+                                      partie_carte.token_at_pixel ; jamais
+                                      sur un panneau : Renderer.panel_rects
+  Le temps qui passe (pause,          app._continue_boot (une partie ouverte
+  vitesse, ce qui le montre)          attend en pause), clock.WEEKS_PER_SECOND,
+                                      Renderer._draw_time (la vitesse qui
+                                      tourne, le bandeau "En pause")
+  Echap (son ordre)                   partie_carte.MapInput._on_key
+  La butee des fleches                partie_carte.known_places,
+                                      MapInput._land_in_view (KEY_MARGIN,
+                                      LIMB_MARGIN)
+  Le mode de carte garde avec la      partie.DEFAULT_MAP_MODE, partie.view_dict,
+  partie                              persist._view_to_json
+  Un texte coupe, un mot du jeu       theme.text / text_at / lines / rest /
+  (sa bulle)                          cut_at, theme.end_frame (avant flip) ;
+                                      les definitions : lexique.py
   Le savoir que l'objectif demande    objectifs.goal_tech ; l'arbre s'ouvre
                                       dessus : render_tech.focus_cam ; la fiche :
                                       learning.shown ; le clic sur l'etape :

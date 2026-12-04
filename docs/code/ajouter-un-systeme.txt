@@ -311,6 +311,15 @@ La carte du depot (section 4) donne cet ordre en detail.
   - tools/empreinte.py hache la sauvegarde entiere (session.sync_digest) :
     l'enregistrer AVANT un chantier qui ne doit rien changer au jeu
     (0.33.0).
+  - LE TEMPS NE PART JAMAIS SANS UN GESTE DU JOUEUR (2026-12-04) : toute
+    partie qu'on ouvre (nouvelle, tutoriel, chargee, multijoueur) demarre
+    en pause, sa vitesse gardee. Cela se decide a l'ouverture
+    (app._continue_boot), jamais dans persist ni dans la simulation (une
+    partie sauvee en marche reprenait a la vitesse 5 avant qu'on regarde).
+  - Un cachet de memo d'affichage inclut ce que l'ecran dit (les gens, les
+    vivres) : la semaine seule ne suffit pas (la semaine se joue par
+    morceaux, l'ecran dessine entre deux, la pause fige) (2026-12-04 :
+    l'objectif disait 56 gens quand la barre en disait 54).
 4.2 Les ordres, les joueurs, le multijoueur
   - Tout changement de la partie par l'interface passe par commands.py (un
     ordre) ; l'interface lit state.viewer, jamais PLAYER_TRIBE_ID ; un
@@ -351,6 +360,10 @@ La carte du depot (section 4) donne cet ordre en detail.
     purgee la semaine suivante (le motif "succession disputee" ne naissait
     jamais, l'alerte de vivres d'une troupe revenait chaque semaine ;
     0.34.0).
+  - Ce que le joueur choisit pour SON ECRAN et qui doit revenir avec sa
+    partie (le mode de carte) va dans la vue de la sauvegarde
+    (partie.view_dict, persist._view_to_json) : elle n'entre pas dans
+    l'empreinte (2026-12-04).
 4.4 Les savoirs
   - Un savoir qui ne vient que d'un evenement ne vient a personne : lui
     donner aussi un chemin par la vie du peuple (la condition "tame" : le
@@ -452,6 +465,11 @@ La carte du depot (section 4) donne cet ordre en detail.
     grenier), jamais la seule marge du jour de la recolte (food_outlook,
     gardee pour l'ecran) : 68 % des semaines de faim n'etaient pas
     annoncees (0.33.0).
+  - systems.FORAGE_MULT : ce qui multiplie la collecte d'une bande sur un
+    lieu (le trait du chef, les pistes du pays) ; sim l'applique, et ce qui
+    PREVOIT (bands.provisions) le lit : une prevision qui oublie un facteur
+    de sim se trompe (2026-12-04 : "il manque 2" a un clan de grand
+    chasseur qui en gagnait 1).
 4.6 La diplomatie et la guerre
   - Un tributaire ne rompt pas son serment : il se revolte (guerre.rebel ;
     l'action "revolte", guerre.revolt_verdict), pas avant guerre.oath_left,
@@ -576,6 +594,11 @@ La carte du depot (section 4) donne cet ordre en detail.
   - Les plafonds d'une recherche de chemin viennent de path.search_limits
     (jamais un "18 d" ecrit a la main) ; la duree d'un trajet se lit par
     path.travel_weeks, qui rejoue la marche (0.33.0).
+  - UNE BUTEE SUR CE QUI EST CONNU lit TOUS les lieux connus projetes par
+    la vraie camera (partie_carte.known_places), avec ses marges (les bords
+    de l'ecran, le disque de la planete), jamais un echantillon de points
+    de l'ecran : une petite tache passe entre eux (2026-12-04 : de tout
+    loin, les fleches ne bougeaient presque plus).
 4.10 L'interface, le dessin, les textes, le son
   - Tout dessin passe par theme.py (couleurs C, theme.font(role),
     theme.panel / button / medallion) : jamais de couleur ni de police en
@@ -815,6 +838,45 @@ La carte du depot (section 4) donne cet ordre en detail.
     mot long se resserre de 15 %, un nom va sur trois lignes plutot que de
     descendre d'une taille) ; l'arbre note ce qu'il a ecrit (side_hits
     ["tech"]["names"], "detail_shown") pour les tests.
+  - (2026-12-04) UN CHOIX, UNE MARQUE : une rangee de boutons de choix (la
+    vitesse) allume LE choix en cours, pas une jauge ; un etat qui arrete
+    le jeu (la pause) se dit en mots a l'ecran, pas seulement par une icone.
+  - ECHAP, DANS CET ORDRE : le menu ouvert, les fenetres, les listes, les
+    ecrans, le combat, le panneau de cote, la case epinglee, la selection,
+    puis le menu. Une chose nouvelle qui s'ouvre entre dans cette chaine
+    AVANT la selection (MapInput._on_key).
+  - UN NOMBRE, UN CALCUL : deux ecrans qui disent la meme chose (les vivres
+    d'une bande : la fiche, l'alerte, la barre du haut) lisent la MEME
+    fonction (bands.provisions, objectifs.band_food) ; un test les met cote
+    a cote sur ce qui est dessine. UNE PREVISION SE COMPARE A CE QUI
+    ARRIVE : un test joue les semaines et verifie la semaine annoncee (a
+    une pres) ; une reserve divisee par le besoin (qui oublie l'hiver) ne
+    s'affiche plus.
+  - UNE FICHE A UNE PLACE FIXE POUR CE QUI MENACE : la fiche d'une unite ne
+    grandit pas quand la faim arrive (render.SLOT_ROWS).
+  - UNE ETAPE QUI NOMME UN LIEU OU UNE BANDE Y MENE (son action place:q:r,
+    tribe_see:id, avec sa bulle), et le lieu nomme le dit dans sa fiche
+    ("Terre a cultiver").
+  - CHAQUE TEXTE SE LIT EN ENTIER, OU UNE BULLE LE DONNE : un texte qui
+    peut ne pas tenir se pose par theme.text(width), text_at, lines(most)
+    ou rest ; jamais wrap(...)[:N], ni un "break" qui perd des lignes, ni
+    [:N] + "..." sans bulle ; un texte coupe a la main se signale par
+    theme.cut_at. Chaque ecran finit son image par theme.end_frame juste
+    avant pygame.display.flip (garde : tests/test_arbre_et_textes_coupes.py).
+  - UN MOT DU JEU SE COMPREND : un nombre que le joueur ne devine pas
+    (stabilite, renommee, attachement, emprise) a sa definition dans
+    lexique.py, faite des constantes du jeu ; tout texte qui le contient se
+    survole. DES MOTS, PAS DES MULTIPLICATEURS : "4 lieues par semaine",
+    "43 % plus vite", jamais "x0,7".
+  - UN TEXTE SE LIT : 4,5 de contraste sur son fond (theme.readable), meme
+    dans la couleur d'un etat. UN VOILE, UN DEGRADE : un seul calque
+    melange (pygame.draw ne melange pas l'alpha), large comme la mise en
+    page, en pente douce jusqu'a 0. L'ARBRE : une taille par zoom, chaque
+    nom mesure dans sa case, pose mot a mot (3 pixels au moins entre deux).
+  - UNE FICHE DE LA CARTE NE SE POSE JAMAIS SUR UN PANNEAU OUVERT
+    (Renderer.panel_rects : le panneau de cote, le grand ecran) : sans
+    place libre, pas de fiche (2026-12-04 : la souris dans la marge de
+    l'arbre ouvrait "Vallee" sur la fiche du savoir).
 4.11 Les notes
   - Une date se LIT (la machine, git), jamais ne s'invente ; une regle
     nouvelle va ICI, a son theme ; une note vivante ne cite que des

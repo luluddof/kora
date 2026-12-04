@@ -1,7 +1,7 @@
 KORA - LA VISION DU JEU (document de reference)
 ===============================================
 Tenu a jour a chaque chantier. A LIRE EN ENTIER avant de toucher au jeu.
-Derniere mise a jour : 2026-12-03.
+Derniere mise a jour : 2026-12-04.
 
 Ce document dit CE QUE LE JOUEUR (l'auteur du jeu) VEUT. Les specs de
 docs/superpowers/specs/ disent comment chaque chantier a ete fait ; la
@@ -1223,6 +1223,43 @@ lente, bandes dessinees petites a taille fixe.
     passe un pole a la main, elle reste a l'envers jusqu'a ce qu'on le
     repasse ou Tab ; l'exe n'a pas ete joue a la souris (l'acces a l'ecran
     n'a pas ete accorde pendant la session).
+2026-12-04
+  - "N'oublie pas de fermer les sous-agents une fois leur tache finie pour
+    eviter la surcharge, et regarde s'il y a d'autres fix a faire." Les
+    deux sessions finies (les textes et les bulles, la camera des poles)
+    fermees, leurs branches gardees (sauve/...) ; assemblees a part
+    (essai/assemblage : deux conflits de code, la camera a un troisieme
+    angle ; 1067 tests). Puis ce qui restait de leurs listes et de celle de
+    la 0.34, reparti entre trois sous-agents (fichiers separes, chacun
+    ferme a la fin) :
+    - LE TEMPS ET LES GESTES (spec 2026-12-04-le-temps-et-les-gestes.txt) :
+      une partie chargee attend en pause (elle repartait a la vitesse 5) ;
+      seule la vitesse qui tourne s'allume, la pause se dit en mots ; Echap
+      ferme, puis deselectionne, puis ouvre le menu ; les fleches de tout
+      loin (25 -> 200 pixels en 2 s : la butee lisait 9 x 5 points de
+      l'ecran) ; la carte choisie revient avec la partie.
+    - LES NOMBRES QUI SE CONTREDISENT (2026-12-04-les-nombres-qui-se-
+      contredisent.txt) : la fiche de la bande disait "10 semaines" en
+      automne, l'alerte 9, et la bande mourait au printemps ; une seule
+      prevision (bands.provisions, qui rejoue les semaines comme la
+      simulation), la meme partout ("epuises dans 13 sem." ; verifie : la
+      faim arrive a une semaine pres) ; l'objectif compte comme la barre et
+      ses etapes 3 et 4 menent quelque part ; la fiche ne grandit plus.
+      L'empreinte re-enregistree : seules les lignes "Risque : la disette"
+      du journal changent (prouve en remettant l'ancien texte : identique).
+    - L'ARBRE ET LES TEXTES COUPES (2026-12-04-l-arbre-et-les-textes-
+      coupes.txt) : l'arbre dezoome se lit (une taille par zoom, la legende
+      a 4,5 de contraste) ; aucun texte coupe sans bulle (un registre dans
+      theme, une garde de test) ; le voile de l'ecran titre sans bord ; les
+      mots du jeu expliques (lexique.py) et la fiche d'un lieu en mots.
+    - Vu en regardant leurs images (moi) : la fiche "Vallee" de la carte
+      s'ouvrait PAR-DESSUS l'arbre des savoirs (la souris dans sa marge).
+      CORRIGE (Renderer.panel_rects) ; un clic dans cette marge ne donnait
+      pas d'ordre (sonde).
+    Tous les tests (1117) verts, l'empreinte identique apres l'assemblage.
+    Pas des choix a faire sans lui : la pause a l'arrivee d'une decision
+    ou de la famine, les deux saisons affichees, l'etirement x1,25 de
+    Windows.
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
@@ -1354,6 +1391,12 @@ double-clic sur Decider, la fiche des vivres, "du clan", le choix d'office).
 Fait le 2026-12-03 (sur une branche, pas publie) : la camera qui regarde
 les poles (un roulis) : la molette et le glisser gardent le point vise sous
 la souris a toutes les latitudes, sans bascule.
+Fait le 2026-12-04 (branche essai/assemblage, pas publie) : les deux
+branches du 2026-12-03 assemblees ; le temps et les gestes (pause au
+chargement, la vitesse qui se voit, Echap, les fleches de loin, la carte
+gardee) ; une seule prevision des vivres ; l'arbre de loin, aucun texte
+coupe sans bulle, le voile du titre, les mots du jeu ; la fiche de la
+carte jamais sur un panneau.
 
 LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
 
