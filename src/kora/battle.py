@@ -66,6 +66,13 @@ from src.kora import guerre
 from src.kora import points
 
 ROUNDS = 6
+# La renommee d'un meneur : +RENOWN_WIN a une victoire (+RENOWN_WIPE si
+# l'ennemi est aneanti) ; +1 au combat tous les RENOWN_STEP points,
+# +RENOWN_SKILL_MAX au plus (le lexique le dit au joueur).
+RENOWN_WIN = 5
+RENOWN_WIPE = 10
+RENOWN_STEP = 40
+RENOWN_SKILL_MAX = 2
 KILL = 0.12
 ROUT = 25.0
 SHOCK = 150.0
@@ -424,7 +431,7 @@ def general(state, bands) -> tuple[str, int]:
     name = ""
     if lead is not None:
         name = lead.name
-        skill = 1 + (2 if "guerrier" in lead.traits else 0) + min(2, lead.renown // 40)
+        skill = 1 + (2 if "guerrier" in lead.traits else 0) + min(RENOWN_SKILL_MAX, lead.renown // RENOWN_STEP)
 
     skill += chiefdom.war_chief_bonus(state, main.tribe_id)
     return name, min(6, skill)
@@ -1439,7 +1446,7 @@ def after_battle(state: GameState, attacker: Band, defender: Band, h: Hex, res, 
     loser.last_raid_tick = state.tick_count
     diplo.on_fight(state, a_t, d_t, winner is attacker, hunted, since)
     if winner.leader is not None:
-        winner.leader.renown += 10 if res.wiped else 5
+        winner.leader.renown += RENOWN_WIPE if res.wiped else RENOWN_WIN
     if winner.order.kind is OrderKind.MARCH_TO_BAND:
         winner.order = stay_order()
         winner.path = []

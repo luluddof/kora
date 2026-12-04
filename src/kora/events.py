@@ -45,6 +45,9 @@ from src.kora import battle as _battle
 
 # Semaines minimum entre deux evenements "au hasard" pour un peuple.
 PLAYER_GAP = 16
+# Un meneur qui a RIVAL_RENOWN de renommee de plus que le chef peut lui
+# disputer sa place (le lexique le dit au joueur).
+RIVAL_RENOWN = 10
 AI_GAP = 30
 # Au plus cette chance par mois de tirer un evenement au hasard.
 PULSE_CAP = 0.45
@@ -530,7 +533,7 @@ def _rival_band(state, tid: int):
     for b in sorted(mine, key=lambda b: b.id):
         if chiefs.is_chief_band(state, b):
             continue
-        if b.leader.renown >= chief.renown + 10 and "fidele" not in b.leader.traits:
+        if b.leader.renown >= chief.renown + RIVAL_RENOWN and "fidele" not in b.leader.traits:
             return b
     return None
 

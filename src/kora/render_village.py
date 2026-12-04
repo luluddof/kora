@@ -386,18 +386,13 @@ def draw_found(r, state, ui) -> None:
         screen.blit(_gradient_card(cw, ch, top, bot, 6), (cx, cy))
         pygame.draw.rect(screen, (239, 228, 204) if on else edge, rect, 2 if on or hover else 1, border_radius=6)
         screen.blit(medal(oid, edge, top, 15), (cx + 8, cy + 8))
-        screen.blit(r.small.render(_fit(r.small, oath.name, cw - 56), True, text_c), (cx + 46, cy + 14))
+        theme.text(screen, oath.name, r.small, text_c, (cx + 46, cy + 14), cw - 56)
         yy = cy + 40
-        for part in _wrap(r.tiny, oath.text, cw - 18)[:3]:
-            screen.blit(r.tiny.render(part, True, SOFT), (cx + 10, yy))
-            yy += 16
+        yy += 16 * len(theme.lines(screen, oath.text, r.tiny, SOFT, (cx + 10, yy), cw - 18, 3, 16))
         yy += 4
         for eff in oath.lines:
-            for k, part in enumerate(_wrap(r.tiny, eff, cw - 32)[:2]):
-                if k == 0:
-                    pygame.draw.polygon(screen, (178, 205, 140), [(cx + 12, yy + 3), (cx + 18, yy + 7), (cx + 12, yy + 11)])
-                screen.blit(r.tiny.render(part, True, (178, 205, 140)), (cx + 22, yy))
-                yy += 16
+            pygame.draw.polygon(screen, (178, 205, 140), [(cx + 12, yy + 3), (cx + 18, yy + 7), (cx + 12, yy + 11)])
+            yy += 16 * len(theme.lines(screen, eff, r.tiny, (178, 205, 140), (cx + 22, yy), cw - 32, 2, 16))
         if on:
             _check(screen, cx + cw - 10, cy + 10, GOLD)
     # Le premier village : un age commence.
@@ -611,9 +606,9 @@ def _tile(r, rect, label, value, sub, color=INK) -> None:
     r.screen.blit(_gradient_card(w, h, (56, 43, 32), (35, 26, 20), 6), (x, y))
     pygame.draw.rect(r.screen, GOLD_DEEP, rect, 1, border_radius=6)
     r.screen.blit(r.tiny.render(label, True, GOLD_DIM), (x + 10, y + 5))
-    r.screen.blit(r.font.render(_fit(r.font, value, w - 18), True, color), (x + 10, y + 19))
+    theme.text(r.screen, value, r.font, color, (x + 10, y + 19), w - 18)
     if sub:
-        r.screen.blit(r.tiny.render(_fit(r.tiny, sub, w - 18), True, NOTE), (x + 10, y + 39))
+        theme.text(r.screen, sub, r.tiny, NOTE, (x + 10, y + 39), w - 18)
 
 
 def draw_village(r, state, ui) -> None:
@@ -755,9 +750,7 @@ def _draw_chef(r, state, site, band, lay, ui, mx, my) -> None:
         theme.text(r.screen, line, "petit", C.lin, (lx, yy), lw)
         yy += 19
     for line in villages.occupation_lines(state, band):
-        for part in _wrap(r.tiny, "Qui fait quoi : " + line, lw)[:3]:
-            theme.text(r.screen, part, "mini", C.ocre_jaune, (lx, yy), lw)
-            yy += 16
+        yy += 16 * len(theme.lines(r.screen, "Qui fait quoi : " + line, "mini", C.ocre_jaune, (lx, yy), lw, 3, 16))
     theme.text(r.screen, "Seule une part des hommes valides part en guerre.", "mini", C.cendre, (lx, yy), lw)
     yy += 26
     yy = _section(r, lx, yy, lw, "TRIBUTAIRES")
@@ -776,9 +769,7 @@ def _draw_chef(r, state, site, band, lay, ui, mx, my) -> None:
         yy += 19
     if not lord and not vs:
         hint = "Aucun. Prenez un village ennemi (il est à vous : soumettez-le) ou proposez votre protection à un voisin faible (Peuples)."
-        for part in _wrap(r.tiny, hint, lw)[:3]:
-            theme.text(r.screen, part, "mini", C.cendre, (lx, yy), lw)
-            yy += 16
+        yy += 16 * len(theme.lines(r.screen, hint, "mini", C.cendre, (lx, yy), lw, 3, 16))
     rx, ry, rw, rh = lay["chef_right"]
     _section(r, rx, ry, rw, "LES FAMILLES QUI COMPTENT")
     fams = list(tribe.families or [])
@@ -818,8 +809,7 @@ def _page_tab(r, rect, label: str, active: bool, hover: bool) -> None:
     pygame.draw.rect(r.screen, GOLD if active else GOLD_DEEP, rect, 1, border_radius=6)
     if active:
         pygame.draw.line(r.screen, GOLD, (x + 8, y + h - 2), (x + w - 8, y + h - 2), 2)
-    surf = r.small.render(_fit(r.small, label, w - 12), True, INK if active else SOFT)
-    r.screen.blit(surf, (x + (w - surf.get_width()) // 2, y + (h - surf.get_height()) // 2))
+    theme.text_at(r.screen, label, r.small, INK if active else SOFT, x + w // 2, y + (h - r.small.get_height()) // 2, w - 12, "center")
 
 
 CRAFT_CARD = {
@@ -870,10 +860,9 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
                 what += f"  (savoir-faire +{round(100 * (skill - 1))} %)"
         name_w = right - cx - 52
         if compact and what:
-            ws = r.tiny.render(_fit(r.tiny, what, max(60, name_w // 2)), True, GOLD)
-            screen.blit(ws, (right - ws.get_width(), cy + 4))
-            name_w -= ws.get_width() + 8
-        screen.blit(head_font.render(_fit(head_font, craft.name, name_w), True, text_c), (cx + 50, cy + (6 if ch >= 74 else 2)))
+            ws = theme.text_at(screen, what, r.tiny, GOLD, right, cy + 4, max(60, name_w // 2), "right")
+            name_w -= ws[2] + 8
+        theme.text(screen, craft.name, head_font, text_c, (cx + 50, cy + (6 if ch >= 74 else 2)), name_w)
         count, best = goods.deposits(state, site, cid)
         if st == "verrouille":
             info, tint = f"Il faut connaître {tech.TECHS[craft.needs].name}", BAD
@@ -886,15 +875,15 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
             word = "riche" if best >= 0.7 else "correct" if best >= 0.55 else "maigre"
             info = f"{src.capitalize()} : {count} gisement{'s' if count > 1 else ''}, {word} · {_pop.SEX_WORD[_pop.CRAFT_SEX.get(cid, '')]}"
             tint = SOFT
-        screen.blit(r.tiny.render(_fit(r.tiny, info, right - cx - 52), True, tint), (cx + 50, cy + (28 if ch >= 74 else 20)))
+        theme.text(screen, info, r.tiny, tint, (cx + 50, cy + (28 if ch >= 74 else 20)), right - cx - 52)
         eff = " · ".join(craft.lines)
         green = (178, 205, 140) if st != "verrouille" else (130, 113, 96)
         if ch >= 74:
-            screen.blit(r.tiny.render(_fit(r.tiny, craft.text, cw_ - 62), True, NOTE), (cx + 50, cy + 44))
-            screen.blit(r.tiny.render(_fit(r.tiny, eff, cw_ - 62), True, green), (cx + 50, cy + min(ch - 16, 60)))
+            theme.text(screen, craft.text, r.tiny, NOTE, (cx + 50, cy + 44), cw_ - 62)
+            theme.text(screen, eff, r.tiny, green, (cx + 50, cy + min(ch - 16, 60)), cw_ - 62)
         elif not compact:
             # Petite fenetre : les effets seulement.
-            screen.blit(r.tiny.render(_fit(r.tiny, eff, cw_ - 62), True, green), (cx + 50, cy + ch - 16))
+            theme.text(screen, eff, r.tiny, green, (cx + 50, cy + ch - 16), cw_ - 62)
         top_n = goods.max_teams(state, site, cid)
         why = goods.add_block(state, site, cid)
         _button(screen, r.small, rects["minus"], "-", n > 0, n > 0 and _hover(rects["minus"], mx, my))
@@ -923,7 +912,7 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
         pygame.draw.rect(screen, (20, 16, 12), bar, border_radius=3)
         pygame.draw.rect(screen, GOLD if ok else (90, 80, 60), (bar[0], bar[1], int(bar[2] * min(1.0, have / goods.CAP)), bar[3]), border_radius=3)
         text = f"fait {_num(made)} · mange {_num(need)} par semaine · " + ("pourvu : l'effet joue" if ok else "en manque")
-        screen.blit(r.tiny.render(_fit(r.tiny, text, sw), True, GOOD if ok else NOTE), (sx, yy + 20))
+        theme.text(screen, text, r.tiny, GOOD if ok else NOTE, (sx, yy + 20), sw)
         yy += 40
     yy = _section(r, sx, yy + 4, sw, "BRAS")
     hands = villages.field_hands_mult(site, band)
@@ -934,7 +923,7 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
         (f"Collecte du village : x{goods.forage_mult(site, band):.2f} (les gens de métier chassent moins)".replace(".", ","), SOFT),
     ]
     for text, color in rows:
-        screen.blit(r.tiny.render(_fit(r.tiny, text, sw), True, color), (sx, yy))
+        theme.text(screen, text, r.tiny, color, (sx, yy), sw)
         yy += 16
     # Le savoir-faire (production.py) : il monte quand il faut produire plus.
     yy = _section(r, sx, yy + 8, sw, "SAVOIR-FAIRE  ·  il grandit quand il faut produire plus")
@@ -943,10 +932,10 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
         col = GOLD if pct > 0 else SOFT
         label = f"{name_} : +{pct} %" if pct > 0 else f"{name_} : débutants"
         lw_ = r.tiny.size(label)[0]
-        screen.blit(r.tiny.render(_fit(r.tiny, label, sw), True, col), (sx, yy))
+        theme.text(screen, label, r.tiny, col, (sx, yy), sw)
         if why:
             warn = "déborde" in why
-            screen.blit(r.tiny.render(_fit(r.tiny, "  ·  " + why, sw - lw_), True, WARN if warn else GOOD), (sx + lw_, yy))
+            theme.text(screen, "  ·  " + why, r.tiny, WARN if warn else GOOD, (sx + lw_, yy), sw - lw_)
         yy += 16
     yy = _section(r, sx, yy + 8, sw, "ÉCHANGES")
     _button(screen, r.small, lay["trade_btn"], "Routes commerciales [M]", True, _hover(lay["trade_btn"], mx, my))
@@ -958,9 +947,7 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
         )
         if not tech.bonuses(state.tribes[tid]).commerce:
             hint = "Il faut connaître Échanges lointains pour conclure des accords commerciaux (Peuples [P])."
-        for part in _wrap(r.tiny, hint, sw)[:4]:
-            screen.blit(r.tiny.render(part, True, NOTE), (sx, yy))
-            yy += 16
+        theme.lines(screen, hint, r.tiny, NOTE, (sx, yy), sw, 4, 16)
         return
     for other in partners:
         if yy + 30 > sy + sh - 34:
@@ -968,10 +955,10 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
         o = state.tribes[other]
         pygame.draw.circle(screen, color_of(o), (sx + 6, yy + 8), 5)
         far = goods.trade_distance(state, tid, other) > goods.trade_range(state, tid, other)
-        screen.blit(r.small.render(_fit(r.small, o.name, sw - 20), True, INK), (sx + 18, yy))
+        theme.text(screen, o.name, r.small, INK, (sx + 18, yy), sw - 20)
         done = goods.summary(state, tid, other)
         text = "trop loin de vos villages" if far else (done or "rien ce mois-ci")
-        screen.blit(r.tiny.render(_fit(r.tiny, text, sw - 18), True, GOLD if done and not far else NOTE), (sx + 18, yy + 17))
+        theme.text(screen, text, r.tiny, GOLD if done and not far else NOTE, (sx + 18, yy + 17), sw - 18)
         yy += 36
 
 
@@ -995,7 +982,7 @@ def _draw_lands(r, state, site, band, lay) -> None:
     ]
     yy = my_
     for text, col in rows:
-        screen.blit(r.small.render(_fit(r.small, text, mw), True, col), (mx_, yy))
+        theme.text(screen, text, r.small, col, (mx_, yy), mw)
         yy += 24
     # Recoltes : barres des dernieres annees.
     gx, gy, gw, gh = lay["graph"]
@@ -1060,7 +1047,7 @@ def _draw_buildings(r, state, site, band, lay, ui, head_font, mx, my) -> None:
     if job:
         name_ = batiments.title_of(job[0], places.level(site, job[0]) + 1)
         more = f" · {len(site.data.queue)} en file" if site.data.queue else ""
-        screen.blit(r.tiny.render(_fit(r.tiny, f"Chantier : {name_} (encore {job[1]} sem.){more}", tw), True, C.braise), (tx, jy))
+        theme.text(screen, f"Chantier : {name_} (encore {job[1]} sem.){more}", r.tiny, C.braise, (tx, jy), tw)
     else:
         screen.blit(r.tiny.render("Aucun chantier en cours", True, NOTE), (tx, jy))
     _today(r, state, site, band, (tx, jy + 26, tw, ty + th - jy - 26))
@@ -1092,13 +1079,13 @@ def _today(r, state, site, band, rect) -> None:
     if oath is not None:
         rows.append((f"Serment : {oath.name}", GOLD_DIM))
     yy = y + 20
-    for text, color in rows:
-        for part in _wrap(r.tiny, text, w)[:2]:
-            if yy + 16 > y + h:
-                return
-            screen.blit(r.tiny.render(part, True, color), (x, yy))
-            yy += 16
-        yy += 2
+    for k, (text, color) in enumerate(rows):
+        room = (y + h - yy) // 16
+        if room < 1:
+            # Ce qui n'a pas la place se lit au survol de la derniere ligne.
+            theme.cut_at(screen, (x, yy - 18, w, 18), "\n".join(t for t, _c in rows[k:]))
+            return
+        yy += 16 * len(theme.lines(screen, text, r.tiny, color, (x, yy), w, min(2, room), 16)) + 2
 
 
 def _draw_warriors(r, state, site, band, armies, lay, ui, mx, my) -> None:
@@ -1108,9 +1095,7 @@ def _draw_warriors(r, state, site, band, armies, lay, ui, mx, my) -> None:
     _section(r, x, y, w, f"GUERRIERS  ·  troupes {troupes.companies_of(state, site)}/{troupes.army_cap(state, site)}")
     text = "La milice : chacun se bat comme il vit (on ne choisit pas). Une levée prend la même part de chacun."
     yy = y + 22
-    for part in _wrap(r.tiny, text, w)[:2]:
-        screen.blit(r.tiny.render(part, True, SOFT), (x, yy))
-        yy += 15
+    yy += 15 * len(theme.lines(screen, text, r.tiny, SOFT, (x, yy), w, 2, 15))
     # La milice du village : les levables de chaque categorie.
     pool = dict((u.role, n) for u, n in troupes.split_by(troupes.militia(state, band), troupes.levy_size(band, 1.0, state)))
     away = troupes.men_away(state, site)
@@ -1132,9 +1117,7 @@ def _draw_warriors(r, state, site, band, armies, lay, ui, mx, my) -> None:
         n_r = pool.get(rl, 0)
         pygame.draw.rect(screen, (40, 32, 25), rect, border_radius=3)
         pygame.draw.rect(screen, GOLD_DEEP if n_r else (80, 60, 42), rect, 1, border_radius=3)
-        label = _fit(r.tiny, f"{n_r} {u.short or u.name}", rect[2] - 8)
-        surf = r.tiny.render(label, True, INK if n_r else NOTE)
-        screen.blit(surf, (rect[0] + (rect[2] - surf.get_width()) // 2, rect[1] + (rect[3] - surf.get_height()) // 2))
+        theme.text_at(screen, f"{n_r} {u.short or u.name}", r.tiny, INK if n_r else NOTE, rect[0] + rect[2] // 2, rect[1] + (rect[3] - r.tiny.get_height()) // 2, rect[2] - 8, "center")
         if _hover(rect, mx, my):
             tip = [(u.name, INK), (origin[rl], SOFT), (u.text, SOFT), (_stats(u), (178, 205, 140))]
             if away.get(rl):
@@ -1157,14 +1140,13 @@ def _draw_warriors(r, state, site, band, armies, lay, ui, mx, my) -> None:
         (f"{min(band.stock, troupes.ARMY_SUPPLY_WEEKS * n):.0f} vivres emportés · {band.population - n} restent", NOTE),
     ]
     for t, c in info:
-        screen.blit(r.tiny.render(_fit(r.tiny, t, w), True, c), (x, ly))
+        theme.text(screen, t, r.tiny, c, (x, ly), w)
         ly += 15
     why = troupes.army_block(state, band.id, share)
     on = not why
     _button(screen, r.small, lay["raise"], "Lever la compagnie [L]", on, on and _hover(lay["raise"], mx, my))
     if why:
-        for k, part in enumerate(_wrap(r.tiny, why, w)[:2]):
-            screen.blit(r.tiny.render(part, True, WARN), (x, lay["raise"][1] + 33 + 15 * k))
+        theme.lines(screen, why, r.tiny, WARN, (x, lay["raise"][1] + 33), w, 2, 15)
     top = lay["raise"][1] + 70
     _section(r, x, top - 10, w, "Troupes du village")
     if not armies:
@@ -1179,9 +1161,9 @@ def _draw_warriors(r, state, site, band, armies, lay, ui, mx, my) -> None:
         if army.homebound:
             where = f"rentre ({d} c.)"
         head = f"{army.population} guerriers · {lead} · {where}"
-        screen.blit(r.tiny.render(_fit(r.tiny, head, rw - 14), True, INK), (rx + 8, ry + 4))
+        theme.text(screen, head, r.tiny, INK, (rx + 8, ry + 4), rw - 14)
         comp = " · ".join(f"{men} {units.UNITS[t].short if t in units.UNITS else t}" for t, men, _h in units.normalize(army))
-        screen.blit(r.tiny.render(_fit(r.tiny, comp, rw - 14), True, SOFT), (rx + 8, ry + 20))
+        theme.text(screen, comp, r.tiny, SOFT, (rx + 8, ry + 20), rw - 14)
         _button(screen, r.tiny, row["see"], "Voir", True, _hover(row["see"], mx, my))
         re_on = not troupes.reequip_block(state, army.id)
         _button(screen, r.tiny, row["reequip"], "Rééquiper", re_on, re_on and _hover(row["reequip"], mx, my))
@@ -1217,8 +1199,7 @@ def _chip_off(r, rect, label: str) -> None:
     x, y, w, h = rect
     pygame.draw.rect(r.screen, (36, 27, 21), rect, border_radius=3)
     pygame.draw.rect(r.screen, (80, 60, 42), rect, 1, border_radius=3)
-    surf = r.tiny.render(_fit(r.tiny, label, w - 6), True, (130, 113, 96))
-    r.screen.blit(surf, (x + (w - surf.get_width()) // 2, y + (h - surf.get_height()) // 2))
+    theme.text_at(r.screen, label, r.tiny, (130, 113, 96), x + w // 2, y + (h - r.tiny.get_height()) // 2, w - 6, "center")
 
 
 def _tip(r, lines, mx, my, avoid=None) -> None:
@@ -1257,10 +1238,10 @@ def _side(r, state, rect, side: dict, won: bool, attacker: bool) -> None:
     screen.blit(r.tiny.render(role, True, GOLD_DIM), (x + 10, y + 12))
     tag = r.tiny.render("VAINQUEUR" if won else "VAINCU", True, GOOD if won else BAD)
     screen.blit(tag, (x + w - 10 - tag.get_width(), y + 12))
-    screen.blit(r.font.render(_fit(r.font, who, w - 20), True, INK), (x + 10, y + 28))
+    theme.text(screen, who, r.font, INK, (x + 10, y + 28), w - 20)
     kind = {"troupe": "Troupe", "village": "Village", "clan": "Clan"}.get(side["kind"], "Bande")
     lead = f" · {side['leader']}" if side.get("leader") else ""
-    screen.blit(r.tiny.render(_fit(r.tiny, kind + lead, w - 20), True, NOTE), (x + 10, y + 48))
+    theme.text(screen, kind + lead, r.tiny, NOTE, (x + 10, y + 48), w - 20)
     yy = y + 68
     general = side.get("general") or ["", 0]
     rows = [
@@ -1273,17 +1254,17 @@ def _side(r, state, rect, side: dict, won: bool, attacker: bool) -> None:
         (f"Puissance : {side['power']:.0f}".replace(".", ","), SOFT),
     ]
     for text, color_ in rows:
-        screen.blit(r.tiny.render(_fit(r.tiny, text, w - 20), True, color_), (x + 10, yy))
+        theme.text(screen, text, r.tiny, color_, (x + 10, yy), w - 20)
         yy += 16
     for name, men, left in side.get("units", [])[:4]:
-        screen.blit(r.tiny.render(_fit(r.tiny, f"  {name} : {men} -> {left}", w - 20), True, (200, 190, 160)), (x + 10, yy))
+        theme.text(screen, f"  {name} : {men} -> {left}", r.tiny, (200, 190, 160), (x + 10, yy), w - 20)
         yy += 16
     yy += 4
     for text, sign in side.get("mods", [])[:8]:
         if yy + 14 > y + h - 4:
             break
         c = (178, 205, 140) if sign == "+" else (226, 160, 140)
-        screen.blit(r.tiny.render(_fit(r.tiny, text, w - 20), True, c), (x + 10, yy))
+        theme.text(screen, text, r.tiny, c, (x + 10, yy), w - 20)
         yy += 16
 
 
@@ -1321,8 +1302,7 @@ def draw_battle(r, state, mark) -> None:
     head = rep.get("headline", "")
     if rep.get("wiped"):
         head = head.upper()
-    hs = head_font.render(_fit(head_font, head, bar[2] - 20), True, INK)
-    screen.blit(hs, (bar[0] + (bar[2] - hs.get_width()) // 2, bar[1] + (bar[3] - hs.get_height()) // 2))
+    theme.text_at(screen, head, head_font, INK, bar[0] + bar[2] // 2, bar[1] + (bar[3] - head_font.get_height()) // 2, bar[2] - 20, "center")
     _side(r, state, lay["left"], att, att_won, True)
     _side(r, state, lay["right"], dfd, not att_won, False)
     _graph(r, state, lay["graph"], rep)

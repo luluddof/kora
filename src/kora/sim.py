@@ -99,6 +99,7 @@ from src.kora.world import (
     DIRECTION_FR,
     FORD_BIG_PCT,
     FORD_PCT,
+    RIVER_PCT,
     RIVER_SIZE_FR,
 )
 from src.kora import troupes
@@ -486,16 +487,20 @@ def band_warn_from(info: dict) -> int:
 
 
 def walk_line(state: GameState, h: Hex) -> str:
-    """La marche sur cette case : son cout et ce qui le rend plus ou moins
-    facile que le terrain d'ordinaire (world.cost_pct)."""
+    """La marche sur cette case, en mots (2026-12-04, le joueur : « Marche :
+    10 (ordinaire pour ce terrain, +4 %) » ne disait rien) : les lieues
+    qu'une bande y fait en une semaine (MOVE_POINTS_PER_WEEK sur son cout),
+    et si ce lieu est plus facile ou plus penible que ce terrain d'ordinaire
+    (world.cost_pct)."""
     idx = state.world._index(h)
     base = costs_of(state, state.viewer).get(state.world.terrain(h))
     if idx is None or base is None:
         return ""
     col, row = idx
     pct = cost_pct(state.world)[row][col]
-    word = "facile" if pct <= 96 else "difficile" if pct >= 106 else "ordinaire"
-    return f"Marche : {base * pct // 100} ({word} pour ce terrain, {pct - 100:+d} %)"
+    word = "plus facile que d'ordinaire" if pct <= 96 else "plus pénible que d'ordinaire" if pct >= 106 else "comme d'ordinaire"
+    per_week = round(2 * MOVE_POINTS_PER_WEEK / max(1, base * pct // 100)) / 2
+    return f"Marche : environ {francais.decimal(per_week)} lieue{'s' if per_week >= 2 else ''} par semaine ({word} sur ce terrain)"
 
 
 def river_line(world, h: Hex) -> str:
@@ -503,15 +508,23 @@ def river_line(world, h: Hex) -> str:
     ou elle coule, ce que le courant fait a la marche et a l'influence
     (world.RIVER_PCT : aval, amont, gue). Courte : la fiche du survol ne
     doit pas s'elargir."""
+    # En mots (2026-12-04, le joueur : « aval x0,7, amont x1,3, gué x1,25 »
+    # ne disait rien) : combien plus vite on la descend, moins vite on la
+    # remonte, ce que coute de la passer a gue.
+    down = round(100 * 100 / RIVER_PCT[0] - 100)
+    up = round(100 - 100 * 100 / RIVER_PCT[3])
     river = world.river(h)
     if river is not None:
         k, size = river
-        ford = (FORD_BIG_PCT if size >= 3 else FORD_PCT) / 100
-        return f"{RIVER_NAME_FR[size]} vers {DIRECTION_FR[k]} : aval x0,7, amont x1,3, gué x{ford:.2f}".replace(".", ",")
+        ford = (FORD_BIG_PCT if size >= 3 else FORD_PCT) - 100
+        return (
+            f"{RIVER_NAME_FR[size]} vers {DIRECTION_FR[k]} : en la descendant, on marche {down} % plus vite ; "
+            f"en la remontant, {up} % moins vite ; la passer à gué coûte {ford} % de marche en plus"
+        )
     idx = world._index(h)
     if idx is not None and world.flow_at(*idx):
         k = world.flow_at(*idx) - 1
-        return f"Rive : l'eau coule vers {DIRECTION_FR[k]} (aval x0,7, amont x1,3)"
+        return f"Rive : l'eau coule vers {DIRECTION_FR[k]} (en la descendant, on marche {down} % plus vite ; en la remontant, {up} % moins vite)"
     return ""
 
 

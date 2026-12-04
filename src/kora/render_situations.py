@@ -300,11 +300,12 @@ def draw_window(r, state, ui) -> None:
         for e in eff[:4] or ["Plus rien : la crise est derrière vous." if inst.outcome == "resolue" else "Rien de plus que ses morts."]:
             theme.text(r.screen, e, "petit", C.alerte if eff else C.lin, (lx, ly), half)
             ly += 20
+        if len(eff) > 4:
+            theme.rest(r.screen, eff[4:], lx, ly, half)
+            ly += 18
         if spec.fail and not inst.outcome:
             ly += 4
-            for part in theme.wrap(theme.font("mini"), spec.fail, half)[:2]:
-                theme.text(r.screen, part, "mini", C.cendre, (lx, ly))
-                ly += 17
+            ly += 17 * len(theme.lines(r.screen, spec.fail, "mini", C.cendre, (lx, ly), half, 2, 17))
         if not inst.outcome:
             theme.text(r.screen, "Surmontée : tout redevient comme avant.", "mini", C.bon, (lx, ly + 2), half)
     else:
@@ -314,6 +315,9 @@ def draw_window(r, state, ui) -> None:
         for e in eff[:3]:
             theme.text(r.screen, e, "petit", C.bon, (lx, ly), half)
             ly += 20
+        if len(eff) > 3:
+            theme.rest(r.screen, eff[3:], lx, ly, half)
+            ly += 18
         theme.text(r.screen, "Seulement si plusieurs peuples y prennent part.", "mini", C.cendre, (lx, ly + 2), half)
     theme.section(r.screen, "RÉSOLUTION" if crisis else "LE CLASSEMENT", rx, my_, half)
     ry = my_ + 30
@@ -321,11 +325,9 @@ def draw_window(r, state, ui) -> None:
         theme.bar(r.screen, (rx, ry, half, 14), inst.progress / 100.0, C.bon)
         theme.text(r.screen, f"{int(inst.progress)} / 100", "chiffre", C.os, (rx, ry + 20))
         gy = ry + 46
-        for part in theme.wrap(theme.font("mini"), spec.goal, half)[:4]:
-            theme.text(r.screen, part, "mini", C.lin, (rx, gy))
-            gy += 17
+        gy += 17 * len(theme.lines(r.screen, spec.goal, "mini", C.lin, (rx, gy), half, 4, 17))
         if len(inst.participants) > 1:
-            names = ", ".join(people_name(state, t) for t in sorted(inst.participants)[:6])
+            names = ", ".join(people_name(state, t) for t in sorted(inst.participants))
             theme.text(r.screen, f"Touchés : {names}", "mini", C.cendre, (rx, gy + 4), half)
     else:
         ranked = situations.ranking(inst)
@@ -340,11 +342,9 @@ def draw_window(r, state, ui) -> None:
             theme.text(r.screen, str(int(p["score"])), "mini", C.lin, (rx + half - 40, ry + 1))
             ry += 22
         if len(ranked) > 5:
-            theme.text(r.screen, f"… et {len(ranked) - 5} autres peuples", "mini", C.cendre, (rx + 12, ry))
+            theme.rest(r.screen, [f"{k + 6}. {people_name(state, tid)} : {int(p['score'])}" for k, (tid, p) in enumerate(ranked[5:])], rx + 12, ry, half - 12)
             ry += 18
-        for part in theme.wrap(theme.font("mini"), spec.goal, half)[:2]:
-            theme.text(r.screen, part, "mini", C.cendre, (rx, ry + 4))
-            ry += 17
+        ry += 17 * len(theme.lines(r.screen, spec.goal, "mini", C.cendre, (rx, ry + 4), half, 2, 17))
     # --- les actions
     qx, qy = (bx + 32, lay["actions"][0][1] - 26) if lay["actions"] else (bx + 32, by + bh - 80)
     theme.section(r.screen, "QUE FAIRE", qx, qy, bw - 64)

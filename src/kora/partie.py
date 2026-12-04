@@ -42,6 +42,7 @@ from src.kora import (
     render_treasury,
     screens,
     situations,
+    theme,
 )
 from src.kora.gamestate import human_dead, log_of
 from src.kora.globe import hit_globe, pixel_to_hex_globe, view_params
@@ -861,6 +862,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.frame_ms = (time.perf_counter() - frame_start) * 1000.0
         self.frame_times = (self.frame_times + [self.frame_ms])[-60:]
         self.frame_gaps = (self.frame_gaps + [dt * 1000.0])[-60:]
+        # Un texte coupe sous la souris : sa bulle, par-dessus tout (theme.end_frame).
+        theme.end_frame(self.renderer.screen)
         pygame.display.flip()
         if self.mp is None:
             self._advance_time(dt, frame_start)

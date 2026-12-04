@@ -513,6 +513,8 @@ def nearest_village(state, band, radius: int):
 # Stable, il grandit mieux et se bat mieux ; sous 30, des familles s'en vont
 # (un clan nomade de plus, qui s'emancipera a son tour).
 STABILITY_BASE = 50.0
+# La croissance d'un village selon sa stabilite : x0,85 a 0, x1,15 a 100.
+STABILITY_GROWTH = (0.85, 1.15)
 UNREST = 30.0
 UNREST_SHARE = 0.15
 UNREST_MIN_POP = 40
@@ -577,7 +579,8 @@ def stability_growth(state, band) -> float:
     site = site_of(state, band)
     if site is None:
         return 1.0
-    return 0.85 + 0.3 * stability(state, site, band) / 100.0
+    low, high = STABILITY_GROWTH
+    return low + (high - low) * stability(state, site, band) / 100.0
 
 
 def _unrest(state, site, band) -> None:

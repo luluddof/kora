@@ -150,7 +150,7 @@ def draw_treasury(r, state, ui) -> None:
         if b.silver
         else "Valeurs d'échange : perles, coquillages, haches polies, comptés en sicles. Argent pesé : le métal."
     )
-    screen.blit(r.tiny.render(theme.fit(r.tiny, sub, bw - 240), True, NOTE), (bx + 38, by + 42))
+    theme.text(screen, sub, r.tiny, NOTE, (bx + 38, by + 42), bw - 240)
     theme.button(screen, lay["close"], "Fermer [Échap]", "second", True, _hover(lay["close"], mx, my))
     tips: list = []
     bud = money.budget(tribe)
@@ -193,7 +193,7 @@ def _draw_account(r, state, tribe, lay, month) -> None:
         v = month[key]
         name = money.KEY_NAMES.get(key, key)
         col = GOOD if v > 0 else WARN
-        screen.blit(r.small.render(theme.fit(r.small, name, w - 90), True, SOFT), (x, yy))
+        theme.text(screen, name, r.small, SOFT, (x, yy), w - 90)
         t = r.small.render(_sicles(v, True), True, col)
         screen.blit(t, (x + w - t.get_width(), yy))
         yy += 22
@@ -281,7 +281,7 @@ def _draw_budget(r, state, tribe, lay, bud, tips, mx, my) -> None:
         name, value, cost, what = texts[key]
         st = bud.get("etat_" + key, "") if key != "impot" else ""
         word = {"payee": " · donnés" if key == "dons" else " · payée", "impayee": " · IMPAYÉE"}.get(st, "")
-        screen.blit(r.small.render(theme.fit(r.small, name + word, rw - 130), True, BAD if "IMPAY" in word else INK), (rx + 10, ry + 5))
+        theme.text(screen, name + word, r.small, BAD if "IMPAY" in word else INK, (rx + 10, ry + 5), rw - 130)
         vt = r.small.render(value, True, GOLD if (bud[key] if key != "impot" else bud["impot"]) else NOTE)
         screen.blit(vt, (rx + rw - vt.get_width() - 10, ry + 5))
         # Le curseur : la piste, la part remplie, la poignee.
@@ -307,7 +307,7 @@ def _draw_budget(r, state, tribe, lay, bud, tips, mx, my) -> None:
         flow = money.tax_income(state, tribe.id) if key == "impot" else -money.COSTS[key](state, tribe.id)
         ft = r.tiny.render(f"{_sicles(flow, True)} / mois" if flow else "rien", True, GOOD if flow > 0 else WARN if flow < 0 else NOTE)
         screen.blit(ft, (rx + rw - ft.get_width() - 10, ty))
-        screen.blit(r.tiny.render(theme.fit(r.tiny, what, rw - 20), True, NOTE), (rx + 10, ry + rh - 18))
+        theme.text(screen, what, r.tiny, NOTE, (rx + 10, ry + rh - 18), rw - 20)
         if hover or _hover(rects["row"], mx, my) and not (_hover(rects["minus"], mx, my) or _hover(rects["plus"], mx, my)):
             tips.append(([(name, C.os, "petit_gras"), (cost, SOFT), (what, NOTE)], rects["row"]))
     tx, ty, tw, th = lay["tolls"]

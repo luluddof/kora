@@ -28,7 +28,7 @@ import pygame
 
 from src.kora.cadence import Cadence
 
-from src.kora import music, net, partie, partie_carte, planets, render_menu, session, tech
+from src.kora import music, net, partie, partie_carte, planets, render_menu, session, tech, theme
 from src.kora.globe import look_at_hex
 from src.kora.layout import focus_zoom_for, max_zoom_for, min_zoom_for
 from src.kora.persist import (
@@ -434,6 +434,7 @@ def title_screen(renderer, clock, worlds, message: str = "", director=None):
         if setup is not None:
             render_menu.draw_setup(renderer, setup, t, info if setup.get("mode", "solo") == "solo" else None, hint)
         settings.draw(renderer)
+        theme.end_frame(renderer.screen)
         pygame.display.flip()
 
 
@@ -559,6 +560,7 @@ def _multiplayer(renderer, clock, worlds, choice):
         else:
             render_menu.draw_title(renderer, scene, None, t, "")
             render_menu.draw_lobby(renderer, mp, t, chat_text, hint, status)
+        theme.end_frame(renderer.screen)
         pygame.display.flip()
 
 

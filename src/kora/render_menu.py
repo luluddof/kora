@@ -14,9 +14,12 @@ Les *_layout et *_hit sont purs (tests) ; draw_* dessinent.
 
 from __future__ import annotations
 
+import math
+
+import numpy as np
 import pygame
 
-from src.kora import __version__, net, planets, session, tech, theme
+from src.kora import __version__, globe, net, planets, session, tech, theme
 from src.kora.render_tech import (
     GOLD,
     GOLD_DEEP,
@@ -27,7 +30,6 @@ from src.kora.render_tech import (
     _button,
     _fit,
     _fonts,
-    _wrap,
     medallion,
 )
 from src.kora.theme import C, _gradient_card
@@ -145,22 +147,70 @@ def draw_title_backdrop(r, scene, t: float) -> None:
     r._title_key = r._layer_key
     r.map_mode, r._planet = mode, planet
     r._layer_key = None
-    shift = int(w * TITLE_SHIFT)
+    shift = title_shift(w, h)
     screen.scroll(shift, 0)
     screen.fill(C.nuit, (0, 0, shift, h))
     # La nuit a gauche, sous le menu ; une chaleur de feu en bas.
     key = ("title_veil", w, h)
     veil = theme._PANELS.get(key)
     if veil is None:
-        veil = pygame.Surface((w, h), pygame.SRCALPHA)
-        for x in range(0, min(w, 780), 4):
-            a = int(225 * max(0.0, 1.0 - x / 780.0) ** 1.1)
-            pygame.draw.rect(veil, (*C.nuit, a), (x, 0, 4, h))
-        for y in range(h - 260, h, 4):
-            a = int(60 * (y - (h - 260)) / 260)
-            pygame.draw.rect(veil, (*C.ocre_sombre, a), (0, y, min(w, 700), 4))
+        veil = title_veil(w, h)
         theme._PANELS[key] = veil
     screen.blit(veil, (0, 0))
+
+
+def title_shift(w: int, h: int) -> int:
+    """Le decalage de la planete du menu vers la droite : au milieu de la place
+    laissee a droite de la colonne du menu (jamais moins qu'avant sur un grand
+    ecran), mais entiere dans la fenetre (une petite fenetre la coupait)."""
+    col = title_layout(w, h)["panel"][2]
+    _cx, _cy, focal, dist = globe.view_params(TITLE_ZOOM, w, h, HUD_HEIGHT)
+    radius = focal / math.sqrt(max(1e-6, dist * dist - 1.0))
+    room = int(w / 2 - radius - 12)
+    return max(0, min(max(int(w * TITLE_SHIFT), col // 2), room))
+
+
+def _fade(n: int, solid: float, end: float):
+    """1 jusqu'a `solid`, 0 a partir de `end`, une pente douce entre les deux
+    (smoothstep : ni marche ni angle) ; un tableau de n valeurs."""
+    x = np.arange(n, dtype=np.float64)
+    s = np.clip((end - x) / max(1.0, end - solid), 0.0, 1.0)
+    return s * s * (3.0 - 2.0 * s)
+
+
+def title_veil(w: int, h: int) -> pygame.Surface:
+    """LE VOILE DU MENU SANS BORD NET (2026-12-04, le joueur : un bord
+    vertical franc dans une petite fenetre). Avant : une nuit sur 780 px et une
+    chaleur sur 700 px, en pixels fixes, et la chaleur dessinee PAR-DESSUS la
+    nuit la remplacait (pygame.draw ne melange pas) : un rectangle clair a
+    bord droit sur la planete des que la fenetre est petite. Maintenant les
+    deux se melangent (la chaleur sur la nuit), et leur largeur suit la
+    colonne du menu : pleines sous le menu, elles s'eteignent en pente douce
+    sur un quart d'ecran au-dela. Pas de bord ni en largeur ni en hauteur."""
+    col = title_layout(w, h)["panel"][2]
+    solid = col * 0.55
+    end = float(min(w, col + max(220, int(w * 0.2))))
+    width = max(1, int(end))
+    gx = _fade(width, solid, end)                       # la largeur
+    band = min(260, h // 2)
+    y = np.arange(h, dtype=np.float64)
+    gy = np.clip((y - (h - band)) / band, 0.0, 1.0)
+    gy = gy * gy * (3.0 - 2.0 * gy)                     # la hauteur (chaleur)
+    a_night = (225.0 * gx)[:, None] * np.ones((1, h))
+    a_warm = 60.0 * gx[:, None] * gy[None, :]
+    # La chaleur SUR la nuit (melange « par-dessus », comme un blit).
+    keep = a_night * (1.0 - a_warm / 255.0)
+    alpha = a_warm + keep
+    safe = np.where(alpha > 0, alpha, 1.0)
+    veil = pygame.Surface((width, h), pygame.SRCALPHA)
+    rgb = pygame.surfarray.pixels3d(veil)
+    for i, (night, warm) in enumerate(zip(C.nuit, C.ocre_sombre)):
+        rgb[:, :, i] = np.clip((warm * a_warm + night * keep) / safe, 0, 255).astype(np.uint8)
+    del rgb
+    al = pygame.surfarray.pixels_alpha(veil)
+    al[:, :] = np.clip(np.rint(alpha), 0, 255).astype(np.uint8)
+    del al
+    return veil
 
 
 def draw_title(r, scene, save_info: dict | None, t: float, message: str = "", saves: int = 0) -> None:
@@ -488,20 +538,19 @@ def draw_setup(r, setup: dict, t: float, save_info: dict | None, hint: str = "")
         pygame.draw.rect(screen, GOLD if chosen else (GOLD_DEEP if hover else (95, 72, 51)), rect, 2 if chosen else 1, border_radius=7)
         med = theme.medallion(BONUS_ICONS.get(bid, "feu"), 16, "connu" if chosen else "normal")
         screen.blit(med, (x + 6, y + 6))
-        screen.blit(r.small.render(_fit(r.small, bonus.name, cw - 52), True, INK), (x + 46, y + 9))
+        theme.text(screen, bonus.name, r.small, INK, (x + 46, y + 9), cw - 52)
         yy = y + 30
-        for part in _wrap(r.tiny, bonus.about, cw - 54)[:2]:
-            screen.blit(r.tiny.render(part, True, SOFT), (x + 46, yy))
-            yy += 15
+        yy += 15 * len(theme.lines(screen, bonus.about, r.tiny, SOFT, (x + 46, yy), cw - 54, 2, 15))
         yy += 3
-        for line in tech.start_bonus_lines(bonus):
-            for k, part in enumerate(_wrap(r.tiny, line, cw - 30)[:3]):
-                if yy + 15 > y + ch - 4:
-                    break
-                if k == 0:
-                    pygame.draw.polygon(screen, (178, 205, 140), [(x + 12, yy + 3), (x + 18, yy + 7), (x + 12, yy + 11)])
-                screen.blit(r.tiny.render(part, True, (178, 205, 140)), (x + 24, yy))
-                yy += 15
+        effects = tech.start_bonus_lines(bonus)
+        for k_line, line in enumerate(effects):
+            room = (y + ch - 4 - yy) // 15
+            if room < 1:
+                # Ce qui n'a pas la place se lit au survol de la carte.
+                theme.cut_at(screen, rect, "\n".join(effects))
+                break
+            pygame.draw.polygon(screen, (178, 205, 140), [(x + 12, yy + 3), (x + 18, yy + 7), (x + 12, yy + 11)])
+            yy += 15 * len(theme.lines(screen, line, r.tiny, (178, 205, 140), (x + 24, yy), cw - 30, min(3, room), 15))
         if chosen:
             pygame.draw.circle(screen, GOLD, (x + cw - 14, y + 14), 8)
             pygame.draw.lines(screen, (40, 30, 14), False, [(x + cw - 18, y + 14), (x + cw - 15, y + 17), (x + cw - 10, y + 11)], 2)
@@ -520,9 +569,9 @@ def draw_setup(r, setup: dict, t: float, save_info: dict | None, hint: str = "")
         if not addr and not on:
             screen.blit(r.small.render("ex. 192.168.1.20", True, (130, 113, 96)), (ax + 10, ay + 8))
         else:
-            screen.blit(r.small.render(_fit(r.small, shown, aw - 16), True, INK), (ax + 10, ay + 8))
+            theme.text(screen, shown, r.small, INK, (ax + 10, ay + 8), aw - 16)
         if hint:
-            screen.blit(r.tiny.render(_fit(r.tiny, hint, lay["back"][0] - ax - aw - 30), True, (236, 170, 90)), (ax + aw + 14, ay + 9))
+            theme.text(screen, hint, r.tiny, (236, 170, 90), (ax + aw + 14, ay + 9), lay["back"][0] - ax - aw - 30)
     else:
         # Le resume (le nom, les bonus) : sur deux ou trois lignes s'il le faut,
         # coupe entre deux bonus, jamais au milieu d'un nom (« Prévo… » sinon).
@@ -540,7 +589,7 @@ def draw_setup(r, setup: dict, t: float, save_info: dict | None, hint: str = "")
         mid = lay["back"][1] + lay["back"][3] // 2
         ly = mid - (len(lines) * 18 - 2) // 2
         for line in lines:
-            screen.blit(r.small.render(_fit(r.small, line, width), True, INK), (sx, ly))
+            theme.text(screen, line, r.small, INK, (sx, ly), width)
             ly += 18
         # La note (la partie mise de cote, un refus) : au-dessus des boutons, a
         # droite, ou elle a la place de tenir en entier.
@@ -552,8 +601,7 @@ def draw_setup(r, setup: dict, t: float, save_info: dict | None, hint: str = "")
         if note:
             color = (236, 170, 90) if hint else NOTE
             right = lay["start"][0] + lay["start"][2]
-            img = r.tiny.render(_fit(r.tiny, note, right - sx), True, color)
-            screen.blit(img, (right - img.get_width(), lay["planet"][1] - 18))
+            theme.text_at(screen, note, r.tiny, color, right, lay["planet"][1] - 18, right - sx, "right")
     ready = setup_ready(setup)
     _plain_button(r, lay["back"], "Retour", _hover(lay["back"], mx, my))
     _button(screen, head_font, lay["start"], START_LABEL.get(mode, "Commencer la partie"), ready, ready and _hover(lay["start"], mx, my))
@@ -602,8 +650,8 @@ def _draw_planet_pick(r, lay, pid: str, mx: int, my: int) -> None:
     pygame.draw.rect(screen, (95, 72, 51), (tx, ty, tw, th), 1, border_radius=4)
     name, more = planet_lines(pid)
     room = pw - (tx + tw + 12 - px) - 40
-    screen.blit(r.small.render(_fit(r.small, name, room), True, INK), (tx + tw + 12, py + 7))
-    screen.blit(r.tiny.render(_fit(r.tiny, more, room), True, SOFT), (tx + tw + 12, py + 29))
+    theme.text(screen, name, r.small, INK, (tx + tw + 12, py + 7), room)
+    theme.text(screen, more, r.tiny, SOFT, (tx + tw + 12, py + 29), room)
 
 
 def random_name(rng, taken=()) -> str:
@@ -795,13 +843,12 @@ def draw_mp_menu(r, scene, resume_info: dict | None, t: float, message: str = ""
         sub = about
         if key == "reprendre":
             sub = f"{resume_info['name']}  ·  an {resume_info['year']}" if resume_info else "Aucune partie à plusieurs sauvegardée"
-        s_ = r.tiny.render(_fit(r.tiny, sub, bw - 16), True, (40, 30, 14) if hover else NOTE)
-        screen.blit(s_, (x + (bw - s_.get_width()) // 2, y + bh - 17))
+        theme.text_at(screen, sub, r.tiny, (40, 30, 14) if hover else NOTE, x + bw // 2, y + bh - 17, bw - 16, "center")
     hx, hy = lay["help"]
     for i, line in enumerate(MP_HELP):
         screen.blit(r.tiny.render(line, True, SOFT if i else (200, 196, 180)), (hx, hy + i * 16))
     if message:
-        screen.blit(r.small.render(_fit(r.small, message, 520), True, (236, 170, 90)), (hx, hy + len(MP_HELP) * 16 + 10))
+        theme.text(screen, message, r.small, (236, 170, 90), (hx, hy + len(MP_HELP) * 16 + 10), 520)
 
 
 # --- le salon ------------------------------------------------------------------------------------
@@ -870,8 +917,8 @@ def draw_lobby(r, mp, t: float, chat_text, hint: str = "", status: str = "") -> 
     else:
         line1 = status or "Vous êtes dans le salon. L'hôte lancera la partie quand tout le monde sera prêt."
         line2 = "Cliquez sur une place libre pour changer de pays de départ." if not resume else "Vous retrouvez votre peuple ; l'hôte lance quand tout le monde est la."
-    screen.blit(r.small.render(_fit(r.small, line1, bw - 60), True, INK), (bx + 32, by + 58))
-    screen.blit(r.tiny.render(_fit(r.tiny, line2, bw - 60), True, NOTE), (bx + 32, by + 80))
+    theme.text(screen, line1, r.small, INK, (bx + 32, by + 58), bw - 60)
+    theme.text(screen, line2, r.tiny, NOTE, (bx + 32, by + 80), bw - 60)
     me = mp.me
     for tid, rect in lay["seats"].items():
         seat = mp.seats.get(tid)
@@ -884,9 +931,7 @@ def draw_lobby(r, mp, t: float, chat_text, hint: str = "", status: str = "") -> 
         pygame.draw.rect(screen, GOLD if mine else (GOLD_DEEP if hover else (95, 72, 51)), rect, 2 if mine else 1, border_radius=8)
         screen.blit(head_font.render(session.SLOTS[tid], True, GOLD if mine else INK), (x + 12, y + 10))
         yy = y + 36
-        for part in _wrap(r.tiny, session.SLOT_NOTE[tid], cw - 24)[:2]:
-            screen.blit(r.tiny.render(part, True, NOTE), (x + 12, yy))
-            yy += 15
+        yy += 15 * len(theme.lines(screen, session.SLOT_NOTE[tid], r.tiny, NOTE, (x + 12, yy), cw - 24, 2, 15))
         yy += 8
         pygame.draw.line(screen, (70, 64, 50), (x + 12, yy), (x + cw - 12, yy))
         yy += 10
@@ -899,7 +944,7 @@ def draw_lobby(r, mp, t: float, chat_text, hint: str = "", status: str = "") -> 
         pygame.draw.circle(screen, tuple(seat.color), (x + 20, yy + 9), 7)
         pygame.draw.circle(screen, (20, 20, 20), (x + 20, yy + 9), 7, 1)
         label = seat.name + ("  (vous)" if mine else "")
-        screen.blit(r.small.render(_fit(r.small, label, cw - 44), True, INK), (x + 34, yy + 1))
+        theme.text(screen, label, r.small, INK, (x + 34, yy + 1), cw - 44)
         yy += 24
         role = "L'hôte" if seat.host else ("Absent" if not seat.present else ("Prêt" if seat.ready else "Se prépare..."))
         tint = GOLD if seat.host else ((167, 152, 130) if not seat.present else ((157, 191, 110) if seat.ready else (236, 170, 90)))
@@ -909,7 +954,7 @@ def draw_lobby(r, mp, t: float, chat_text, hint: str = "", status: str = "") -> 
             bonus = tech.START_BONUSES.get(bid)
             if bonus is None:
                 continue
-            screen.blit(r.tiny.render(_fit(r.tiny, "+ " + bonus.name, cw - 24), True, (178, 205, 140)), (x + 12, yy))
+            theme.text(screen, "+ " + bonus.name, r.tiny, (178, 205, 140), (x + 12, yy), cw - 24)
             yy += 16
     # La discussion.
     cx, cy, cw, chh = lay["chat"]
@@ -920,22 +965,22 @@ def draw_lobby(r, mp, t: float, chat_text, hint: str = "", status: str = "") -> 
     for i, msg in enumerate(mp.chat[-rows:]):
         who = r.tiny.render(msg["from"] + " :", True, GOLD)
         screen.blit(who, (cx + 10, cy + 8 + i * 16))
-        screen.blit(r.tiny.render(_fit(r.tiny, msg["text"], cw - who.get_width() - 30), True, INK), (cx + 16 + who.get_width(), cy + 8 + i * 16))
+        theme.text(screen, msg["text"], r.tiny, INK, (cx + 16 + who.get_width(), cy + 8 + i * 16), cw - who.get_width() - 30)
     ix, iy, iw, ih = lay["chat_input"]
     on = chat_text is not None
     pygame.draw.rect(screen, (37, 28, 22), lay["chat_input"], border_radius=5)
     pygame.draw.rect(screen, GOLD if on else (95, 72, 51), lay["chat_input"], 1, border_radius=5)
     shown = (chat_text + ("|" if int(t * 2) % 2 == 0 else "")) if on else "Écrire un message..."
-    screen.blit(r.small.render(_fit(r.small, shown, iw - 16), True, INK if on else (130, 113, 96)), (ix + 8, iy + 7))
+    theme.text(screen, shown, r.small, INK if on else (130, 113, 96), (ix + 8, iy + 7), iw - 16)
     # En bas.
     if hint:
-        screen.blit(r.tiny.render(_fit(r.tiny, hint, lay["ready"][0] - bx - 60), True, (236, 170, 90)), (bx + 30, lay["go"][1] + 14))
+        theme.text(screen, hint, r.tiny, (236, 170, 90), (bx + 30, lay["go"][1] + 14), lay["ready"][0] - bx - 60)
     _plain_button(r, lay["back"], "Quitter le salon" if not host else "Fermer le salon", _hover(lay["back"], mx, my))
     if host:
         why = mp.can_start()
         _button(screen, head_font, lay["go"], "Lancer la partie", not why, not why and _hover(lay["go"], mx, my))
         if why and not hint:
-            screen.blit(r.tiny.render(_fit(r.tiny, why, lay["back"][0] - bx - 60), True, NOTE), (bx + 30, lay["go"][1] + 14))
+            theme.text(screen, why, r.tiny, NOTE, (bx + 30, lay["go"][1] + 14), lay["back"][0] - bx - 60)
     else:
         mine = mp.seats.get(me) if me is not None else None
         ready = bool(mine and mine.ready)
@@ -990,12 +1035,14 @@ def draw_mp_overlay(r, mp, state, chat_text) -> None:
         screen.blit(back, (bx, by + i * 16))
         screen.blit(who, (bx + 6, by + i * 16 + 1))
         screen.blit(text, (tx, by + i * 16 + 1))
+        if text.get_width() < r.tiny.size(msg["text"])[0]:
+            theme.cut_at(screen, (tx, by + i * 16 + 1, text.get_width(), 16), msg["text"])
     if chat_text is not None:
         rect = (bx, h - 32, bw, 24)
         pygame.draw.rect(screen, (29, 22, 17), rect, border_radius=5)
         pygame.draw.rect(screen, GOLD, rect, 1, border_radius=5)
         caret = "|" if int(now * 2) % 2 == 0 else ""
-        screen.blit(r.small.render(_fit(r.small, "> " + chat_text + caret, bw - 16), True, INK), (bx + 8, h - 28))
+        theme.text(screen, "> " + chat_text + caret, r.small, INK, (bx + 8, h - 28), bw - 16)
         hint = r.tiny.render("Entrée : envoyer  ·  Échap : annuler", True, NOTE)
         screen.blit(hint, (bx + 2, by - 16))
     elif not lines:

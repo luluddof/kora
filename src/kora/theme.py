@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 
 import pygame
-from src.kora import theme
+from src.kora import lexique, theme
 
 
 class C:
@@ -509,6 +509,10 @@ def panel(surf, rect, kind: str = "peau") -> None:
     x, y, w, h = (int(v) for v in rect)
     if w <= 2 or h <= 2:
         return
+    if _CUTS:
+        at = _screen_rect(surf, (x, y, w, h))
+        if at is not None:
+            occlude(at)
     s = panel_surface(w, h, kind)
     pad = (s.get_width() - w) // 2
     surf.blit(s, (x - pad, y - pad))
@@ -598,6 +602,166 @@ def stroke(surf, x: int, y: int, w: int, color=None, thick: int = 3) -> None:
 _FIT: dict = {}
 
 
+# --- UN TEXTE COUPE SE LIT EN ENTIER DANS UNE BULLE (2026-12-04) ----------------------------
+# Les testeurs : "et 1 autre, deja la (une fenetre plus grande les montre)",
+# les sous-titres des decisions, des noms en "…" : coupes, et rien pour les
+# lire. Tout texte coupe par fit (et pose par text, button, effect_chip, ou
+# signale par cut_at) se note avec sa place a l'ecran ; a la fin de l'image
+# (end_frame, juste avant l'affichage), la souris dessus ouvre une bulle qui
+# le dit en entier. Ce qu'un panneau pose ensuite recouvre s'oublie
+# (occlude : panel, backdrop, les voiles, les bulles).
+# UN MOT DU JEU SE COMPREND (2026-12-04, le joueur : « Stabilité »,
+# « renommée du chef ») : un texte pose qui contient un mot du lexique
+# (lexique.WORDS) se note de meme ; la souris dessus donne sa definition. Une
+# bulle qui contient le mot l'explique a sa fin (tooltip).
+_FULL: dict = {}  # texte coupe (avec "…") -> le texte entier
+_CUTS: list = []  # [(rect a l'ecran, texte entier ou "", mots du lexique)] de l'image en cours
+_TERMS: dict = {}  # texte -> les mots du lexique qu'il contient (garde)
+_FRAME = {"tip": None}  # la bulle deja dessinee dans l'image (une seule)
+CUTS_MAX = 600
+
+
+def _screen_rect(surf, rect):
+    """rect sur `surf`, a l'ecran : surf est l'ecran ou un morceau de lui
+    (subsurface) ; sinon None (une surface a part : on ne sait pas ou elle
+    sera posee)."""
+    screen = pygame.display.get_surface()
+    if screen is None:
+        return None
+    if surf is screen:
+        return tuple(int(v) for v in rect)
+    try:
+        parent = surf.get_abs_parent()
+    except (AttributeError, pygame.error):
+        return None
+    if parent is not screen:
+        return None
+    ox, oy = surf.get_abs_offset()
+    return (int(rect[0] + ox), int(rect[1] + oy), int(rect[2]), int(rect[3]))
+
+
+def terms_in(s) -> tuple:
+    """Les mots du lexique d'un texte (lexique.find, garde par texte)."""
+    hit = _TERMS.get(s)
+    if hit is None:
+        hit = lexique.find(s)
+        if len(_TERMS) > 4096:
+            _TERMS.clear()
+        _TERMS[s] = hit
+    return hit
+
+
+def term_at(surf, rect, s: str) -> None:
+    """Un texte pose la (entier) : s'il contient un mot du lexique, la
+    souris dessus le definit (end_frame)."""
+    found = terms_in(s)
+    if found:
+        cut_at(surf, rect, "", found)
+
+
+def define_rows(keys, role: str = "petit") -> list:
+    """Les lignes d'une bulle qui definissent ces mots du lexique."""
+    return [(lexique.define(k), C.lin, role) for k in keys]
+
+
+def cut_at(surf, rect, full: str, terms: tuple | None = None) -> None:
+    """Ce texte est coupe la ou il est pose (rect, sur surf) : la souris
+    dessus le dira en entier (end_frame), avec la definition des mots du
+    lexique qu'il contient (terms : ceux-la seulement, full peut etre vide)."""
+    terms = terms_in(full) if terms is None else tuple(terms)
+    if not full and not terms:
+        return
+    # Ce qui deborde de la zone de dessin (surf.set_clip : la vue de l'arbre)
+    # ne se voit pas : seule la part visible se survole.
+    seen = pygame.Rect(*(int(v) for v in rect)).clip(surf.get_clip())
+    if seen.w <= 0 or seen.h <= 0:
+        return
+    at = _screen_rect(surf, tuple(seen))
+    if at is None:
+        return
+    if len(_CUTS) >= CUTS_MAX:
+        del _CUTS[: CUTS_MAX // 2]
+    _CUTS.append((at, str(full or ""), terms))
+
+
+def full_text(shown: str) -> str | None:
+    """Le texte entier d'un texte coupe par fit (sinon None)."""
+    return _FULL.get(shown) if shown.endswith("…") else None
+
+
+def occlude(rect) -> None:
+    """Ce qui est pose ici recouvre les textes coupes de dessous (plus de
+    la moitie de leur aire) : ils ne s'expliquent plus."""
+    if not _CUTS:
+        return
+    _CUTS[:] = [c for c in _CUTS if 2 * overlap(c[0], rect) < max(1, c[0][2] * c[0][3])]
+
+
+def note_tip(rect) -> None:
+    """Une bulle est dessinee dans cette image (une seule bulle a la fois :
+    end_frame n'en ajoute pas)."""
+    occlude(rect)
+    _FRAME["tip"] = rect
+
+
+def cuts() -> list:
+    """Les textes coupes de l'image en cours (les tests lisent l'ecran)."""
+    return list(_CUTS)
+
+
+def end_frame(surf, mouse=None) -> tuple | None:
+    """La fin d'une image, juste avant l'affichage : la souris sur un texte
+    coupe (le dernier pose, celui du dessus), et pas d'autre bulle dans
+    l'image -> la bulle du texte entier. Rend son rectangle ; puis l'image
+    suivante repart de rien."""
+    shown = None
+    try:
+        if _FRAME["tip"] is None and _CUTS:
+            mx, my = mouse if mouse is not None else pygame.mouse.get_pos()
+            for rect, full, terms in reversed(_CUTS):
+                x, y, w, h = rect
+                if x <= mx < x + w and y <= my < y + h:
+                    rows = [(full, C.os)] if full else []
+                    rows += define_rows(terms, "mini" if full else "petit")
+                    shown = tooltip(surf, rows, x, y + h + 4, width=420, avoid=rect, terms=False)
+                    break
+    finally:
+        _CUTS.clear()
+        _FRAME["tip"] = None
+    _FRAME["last"] = shown
+    return shown
+
+
+def luminance(color) -> float:
+    """La luminance relative d'une couleur (WCAG)."""
+    out = []
+    for v in color[:3]:
+        c = v / 255.0
+        out.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * out[0] + 0.7152 * out[1] + 0.0722 * out[2]
+
+
+def contrast(a, b) -> float:
+    """Le contraste de deux couleurs (1 a 21) : un petit texte en veut 4,5."""
+    la, lb = luminance(a), luminance(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def readable(color, bg, ratio: float = 4.5):
+    """La couleur, eclaircie vers l'os juste assez pour se lire sur bg
+    (le contraste `ratio`) : elle garde sa teinte (2026-12-04 : la legende
+    de l'arbre ecrivait "verrouille" dans la couleur du bord de sa carte,
+    1,3 de contraste)."""
+    color = tuple(int(v) for v in color[:3])
+    if contrast(color, bg) >= ratio:
+        return color
+    for k in range(1, 21):
+        c = _mix(color, C.os, k / 20.0)
+        if contrast(c, bg) >= ratio:
+            return c
+    return C.os
+
+
 def fit(f, text: str, width: int) -> str:
     """Le texte coupe pour tenir dans width (avec "…"). Par moitie, et garde
     (2026-11-27 : l'arbre des savoirs tournait a 8 images/s, une ligne de 188
@@ -608,6 +772,8 @@ def fit(f, text: str, width: int) -> str:
     key = (getattr(f, "token", None) or f, text, width)
     hit = _FIT.get(key)
     if hit is not None:
+        if hit is not text and hit != text:
+            _FULL[hit] = text
         return hit
     if f.size(text)[0] <= width:
         out = text
@@ -624,6 +790,10 @@ def fit(f, text: str, width: int) -> str:
     if len(_FIT) > 4000:
         _FIT.clear()
     _FIT[key] = out
+    if out != text:
+        if len(_FULL) > 4000:
+            _FULL.clear()
+        _FULL[out] = text
     return out
 
 
@@ -669,14 +839,79 @@ def wrap(f, text: str, width: int) -> list[str]:
 
 
 def text(surf, s: str, role: str, color, pos, width: int | None = None, shadow: bool = False):
+    """Un texte pose a pos ; width : coupe pour y tenir ("…"), et alors la
+    souris dessus le dit en entier (cut_at). Un texte deja coupe par fit
+    se reconnait de meme. Rend sa largeur."""
     f = font(role) if isinstance(role, str) else role
+    full = None
     if width is not None:
-        s = fit(f, s, width)
+        shown = fit(f, s, width)
+        if shown != s:
+            full = s
+        s = shown
+    elif s.endswith("…"):
+        full = _FULL.get(s)
     img = f.render(s, True, color)
     if shadow:
         surf.blit(f.render(s, True, C.nuit), (pos[0] + 1, pos[1] + 2))
     surf.blit(img, pos)
+    if full is not None:
+        cut_at(surf, (pos[0], pos[1], img.get_width(), img.get_height()), full)
+    elif terms_in(s):
+        term_at(surf, (pos[0], pos[1], img.get_width(), img.get_height()), s)
     return img.get_width()
+
+
+def text_at(surf, s: str, role, color, x: int, y: int, width: int, anchor: str = "left") -> tuple:
+    """Un texte coupe a `width` ("…", lisible entier au survol : cut_at),
+    pose a gauche de x, centre sur x ou fini a x (anchor : left, center,
+    right). Rend son rectangle."""
+    f = font(role) if isinstance(role, str) else role
+    shown = fit(f, s, width)
+    img = f.render(shown, True, color)
+    w, h = img.get_size()
+    left = x if anchor == "left" else (x - w // 2 if anchor == "center" else x - w)
+    surf.blit(img, (left, y))
+    if shown != s:
+        cut_at(surf, (left, y, w, h), s)
+    else:
+        term_at(surf, (left, y, w, h), s)
+    return (left, y, w, h)
+
+
+def lines(surf, s: str, role, color, pos, width: int, most: int, step: int | None = None) -> list[str]:
+    """Un texte en lignes de `width` pixels, `most` lignes au plus : s'il en
+    faut plus, la derniere finit par "…" et la souris dessus dit tout (jamais
+    des lignes perdues en silence). Rend les lignes posees."""
+    f = font(role) if isinstance(role, str) else role
+    step = step or f.get_height() + 6
+    parts = wrap(f, s, width)
+    if len(parts) > most:
+        parts = parts[: most - 1] + [fit(f, " ".join(parts[most - 1:]), width)]
+        if not parts[-1].endswith("…"):
+            parts[-1] = fit(f, parts[-1] + " …", width)
+    x, y = pos
+    for k, part in enumerate(parts):
+        img = f.render(part, True, color)
+        surf.blit(img, (x, y + k * step))
+    if parts and parts[-1].endswith("…"):
+        cut_at(surf, (x, y, width, step * len(parts)), s)
+    elif parts:
+        term_at(surf, (x, y, max(f.size(p)[0] for p in parts), step * len(parts)), s)
+    return parts
+
+
+def rest(surf, items, x: int, y: int, width: int, role="mini", color=None) -> tuple:
+    """Les lignes d'une liste qui n'ont pas la place : « … et N autres :
+    survolez pour les lire », et la souris dessus les donne toutes
+    (cut_at). Jamais une liste coupee en silence ([:3], un break). Rend le
+    rectangle pose."""
+    items = [str(t) for t in items]
+    n = len(items)
+    note = f"… et {n} autre{'s' if n > 1 else ''} : survolez pour {'les' if n > 1 else 'la'} lire"
+    rect = text_at(surf, note, role, color or C.cendre, x, y, width)
+    cut_at(surf, rect, "\n".join(items))
+    return rect
 
 
 def title(surf, s: str, x: int, y: int, role: str = "titre", color=None, underline: int | None = None) -> int:
@@ -738,9 +973,10 @@ def button(surf, rect, label: str, rank: str = "second", on: bool = True, hover:
     # sortait du cadre) : le texte se resserre d'abord (15 % au plus) et
     # l'icone garde sa place (une rangee de boutons garde une meme allure) ;
     # sinon l'icone s'efface ; sinon le texte se coupe. La touche reste
-    # toujours dedans. Un texte coupe se lit entier au survol (cut_tip).
+    # toujours dedans. Un texte coupe se lit entier au survol (cut_at, end_frame).
     room = w - 2
     squeeze = 0
+    whole = full_text(label) if label else None
     if icon_key and label and content + isz + 6 + hint_w > room:
         with_icon = room - isz - 6 - hint_w
         if content * 0.85 <= with_icon:
@@ -753,8 +989,11 @@ def button(surf, rect, label: str, rank: str = "second", on: bool = True, hover:
             # Un peu trop long : le texte se resserre (15 % au plus).
             squeeze = content = avail
         else:
+            whole = whole or label
             label = fit(f, label, max(0, avail))
             content = f.size(label)[0]
+    if whole is not None and label != whole:
+        cut_at(surf, (x, y, w, h), whole)
     if icon_key:
         content += isz + (6 if label else 0)
     left = cx - (content + hint_w) // 2
@@ -873,6 +1112,7 @@ def chip(surf, x: int, y: int, label: str, color=None, icon_key: str | None = No
         surf.blit(icon(icon_key, 13, color), (tx - 1, y + (h - 13) // 2))
         tx += 16
     surf.blit(f.render(label, True, _mix(color, C.os, 0.45)), (tx, y + 2))
+    term_at(surf, (x, y, w, h), label)
     return w
 
 
@@ -930,6 +1170,7 @@ def effect_chip(surf, x: int, y: int, label: str, tone: str = "neutre", role: st
     f = font(role)
     color = TONES.get(tone, C.lin)
     mark = 11 if tone in ("gain", "perte") else 0
+    whole = label
     if max_w is not None:
         label = fit(f, label, max(20, max_w - 14 - mark))
     w = f.size(label)[0] + 14 + mark
@@ -942,6 +1183,10 @@ def effect_chip(surf, x: int, y: int, label: str, tone: str = "neutre", role: st
         _arrow(surf, tx, y + (h - 6) // 2, tone == "gain", color)
         tx += mark
     surf.blit(f.render(label, True, _mix(color, C.os, 0.30 if tone != "neutre" else 0.0)), (tx, y + 2))
+    if label != whole:
+        cut_at(surf, (x, y, w, h), whole)
+    else:
+        term_at(surf, (x, y, w, h), label)
     return w
 
 
@@ -960,7 +1205,10 @@ def effect_row(surf, chips, x: int, y: int, width: int, role: str = "mini_gras",
         if cx > x and cx + need > x + width:
             if line >= rows:
                 left = len(chips) - i
-                effect_chip(surf, cx, cy, f"+{left}…" if left > 1 else "…", "neutre", role)
+                more = f"+{left}…" if left > 1 else "…"
+                mw = effect_chip(surf, cx, cy, more, "neutre", role)
+                # Ce qui ne tient pas se lit au survol de la pastille "+N…".
+                cut_at(surf, (cx, cy, mw, h), " · ".join(lab for lab, _t in chips[i:] if lab))
                 return line * (h + 4)
             cx, cy, line = x, cy + h + 4, line + 1
         cx += effect_chip(surf, cx, cy, label, tone, role, max_w=x + width - cx) + 5
@@ -980,12 +1228,18 @@ def gauge(surf, rect, frac: float, label: str, value: str, color, note: str = ""
         text(surf, note, "mini", note_color or C.cendre, (x, y + 31), w)
 
 
-def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None, shun=(), keep=(), top: int = 4) -> tuple | None:
+def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None, shun=(), keep=(), top: int = 4, terms: bool | None = None) -> tuple | None:
     """lines : [(texte, couleur)] ou [(texte, couleur, role)]. avoid : un
     rectangle (le bouton survole) que la fiche ne doit jamais cacher.
     near : la souris (mx, my) d'une fiche de la carte : elle se place par
     place_near (jamais sur la souris ; ni sur keep, ni sur shun s'il y a
-    mieux), x et y ne comptent plus. Rend le rectangle dessine."""
+    mieux), x et y ne comptent plus. terms : la bulle finit par la
+    definition des mots du lexique qu'elle contient (par defaut : oui, sauf
+    pour une fiche de la carte, qui reste courte). Rend le rectangle dessine."""
+    if terms is None:
+        terms = near is None
+    if terms:
+        lines = with_terms(lines)
     rows = []
     for item in lines:
         txt, col = item[0], item[1]
@@ -1011,7 +1265,24 @@ def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None
     for t, c, f in rows:
         surf.blit(f.render(t, True, c), (x + 13, yy))
         yy += f.get_height() + 1
+    note_tip((x, y, w, h))
     return (x, y, w, h)
+
+
+def with_terms(lines) -> list:
+    """Les lignes d'une bulle, suivies de la definition des mots du lexique
+    qu'elles contiennent (deux au plus ; pas une definition deja la)."""
+    lines = list(lines)
+    found: list = []
+    for item in lines:
+        for k in terms_in(item[0]):
+            if k not in found:
+                found.append(k)
+    if not found:
+        return lines
+    have = " ".join(str(item[0]) for item in lines)
+    extra = [row for row in define_rows(found[:2], "mini") if row[0] not in have]
+    return lines + extra if extra else lines
 
 
 def overlap(a, b) -> int:
@@ -1090,6 +1361,7 @@ def backdrop(surf, rect) -> None:
     un testeur : une bande de carte restait visible entre la barre du haut et
     la fenetre des savoirs, et dans ses marges)."""
     surf.fill(C.nuit, rect)
+    occlude(rect)
 
 
 def flat_veil(surf, rgba: tuple) -> None:
@@ -1097,6 +1369,7 @@ def flat_veil(surf, rgba: tuple) -> None:
     salon) : fait une fois par taille d'ecran, pas a chaque image (1536 x 864
     pixels a allouer et remplir coutaient chaque fois)."""
     w, h = surf.get_size()
+    _CUTS.clear()  # ce qui est dessous ne se lit plus
     key = ("voile uni", w, h, tuple(rgba))
     v = _PANELS.get(key)
     if v is None:
@@ -1110,6 +1383,7 @@ def veil(surf, alpha: int = 150) -> None:
     """La penombre derriere une fenetre solennelle : un voile uni, plus
     sombre vers les bords (vignettage doux, sans cadre visible)."""
     w, h = surf.get_size()
+    _CUTS.clear()  # ce qui est dessous ne se lit plus
     key = ("voile", w, h, alpha)
     v = _PANELS.get(key)
     if v is None:

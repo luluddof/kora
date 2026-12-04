@@ -387,9 +387,7 @@ def _detail(r, state, site, band, lay, pick: str, ui) -> None:
         theme.chip(s, cx, y + 36, tech_name(b.needs), C.savoir, icon_key="savoir")
     yy = y + 64
     if not lay["compact"]:
-        for part in theme.wrap(theme.font("recit_petit"), b.text, w - 28)[:2]:
-            theme.text(s, part, "recit_petit", C.lin, (x + 14, yy))
-            yy += 18
+        yy += 18 * len(theme.lines(s, b.text, "recit_petit", C.lin, (x + 14, yy), w - 28, 2, 18))
         yy += 4
     theme.text(s, "Les niveaux", "etiquette", C.ocre_jaune, (x + 14, yy))
     yy += 20

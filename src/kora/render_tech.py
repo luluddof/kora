@@ -118,15 +118,16 @@ def _aacircle(screen, cx, cy, r, color, fill=None) -> None:
     pygame.gfxdraw.aacircle(screen, cx, cy, r, color)
 
 
-def _wrap(font, text: str, width: int) -> list[str]:
+def _wrap(font, text: str, width: int, named: bool = False) -> list[str]:
     """Les lignes d'un texte dans `width` pixels (jamais coupe a une espace
-    insecable, avant un % ou une unite : theme.glue)."""
+    insecable, avant un % ou une unite : theme.glue). named : mesure d'un
+    nom de l'arbre, ses espaces elargies (_name_w)."""
     words = theme.glue(text.split(" "))
     lines: list[str] = []
     cur = ""
     for word in words:
         trial = f"{cur} {word}" if cur else word
-        if cur and font.size(trial)[0] > width:
+        if cur and (_name_w(font, trial) if named else font.size(trial)[0]) > width:
             lines.append(cur)
             cur = word
         else:
@@ -140,16 +141,87 @@ def _fit(font, text: str, width: int) -> str:
     return theme.fit(font, text, width)
 
 
-def _blit_fit(screen, font, text: str, color, x: int, y: int, width: int) -> int:
+# L'ESPACE ENTRE DEUX MOTS D'UN NOM (2026-12-04, les testeurs : de loin, "les
+# noms se collent") : l'espace de la police fait 1 pixel en 9, 2 en 13, et le
+# nom resserre la reduisait encore ("Outilsde pierre", "Chasseà l'épieu"). Un
+# nom de l'arbre (une carte, un palier, un age) se pose mot a mot, au moins
+# NAME_GAP pixels entre deux mots (un quart de la hauteur des lettres) ; s'il
+# faut le resserrer, seules les lettres se resserrent.
+NAME_GAP = 3
+
+
+def _gap(font) -> int:
+    return max(NAME_GAP, font.size(" ")[0], round(font.get_height() * 0.25))
+
+
+def _name_w(font, text: str) -> int:
+    """La largeur d'un nom pose mot a mot (_gap entre deux mots)."""
+    words = [w for w in text.split(" ") if w]
+    return sum(font.size(w)[0] for w in words) + _gap(font) * max(0, len(words) - 1)
+
+
+_NAMES: dict = {}
+
+
+def _name_surface(font, text: str, color, width: int):
+    """(surface, texte montre) d'une ligne de nom : mot a mot, l'espace
+    elargie ; resserree (les lettres seules, jusqu'a 75 %) si elle depasse
+    `width` ; sinon coupee ("…"). Gardee (bornee)."""
+    key = (getattr(font, "token", None) or (font.get_height(), font.size("Mm")[0]), text, tuple(color), int(width))
+    hit = _NAMES.get(key)
+    if hit is not None:
+        return hit
+    words = [w for w in text.split(" ") if w]
+    gap = _gap(font)
+    imgs = [font.render(w, True, color) for w in words]
+    letters = sum(i.get_width() for i in imgs)
+    gaps = gap * max(0, len(imgs) - 1)
+    shown = text
+    scale = 1.0
+    if width > 0 and letters + gaps > width:
+        scale = (width - gaps) / max(1, letters)
+        if scale < 0.75:
+            # Trop long meme resserre : coupe, mot a mot, avec "…".
+            shown = _fit(font, text, width)
+            words = [w for w in shown.split(" ") if w]
+            imgs = [font.render(w, True, color) for w in words]
+            gaps = gap * max(0, len(imgs) - 1)
+            letters = sum(i.get_width() for i in imgs)
+            scale = min(1.0, max(0.75, (width - gaps) / max(1, letters)))
+    h = font.get_height()
+    out = pygame.Surface((max(1, int(sum(round(i.get_width() * scale) for i in imgs) + gaps)), h), pygame.SRCALPHA)
+    x = 0
+    for i in imgs:
+        w = max(1, round(i.get_width() * scale))
+        piece = i if w == i.get_width() else pygame.transform.smoothscale(i, (w, i.get_height()))
+        out.blit(piece, (x, 0))
+        x += w + gap
+    if len(_NAMES) > 1500:
+        _NAMES.clear()
+    _NAMES[key] = (out, shown)
+    return out, shown
+
+
+def _blit_fit(screen, font, text: str, color, x: int, y: int, width: int, named: bool = False) -> int:
     """Une ligne qui tient dans `width` : un peu resserree s'il le faut (au
-    plus 25 %), sinon coupee avec "…". Rend sa hauteur."""
-    surf = font.render(text, True, color)
-    if surf.get_width() > width > 0:
-        if surf.get_width() * 0.75 <= width:
-            surf = pygame.transform.smoothscale(surf, (int(width), surf.get_height()))
-        else:
-            surf = font.render(_fit(font, text, width), True, color)
+    plus 25 %), sinon coupee avec "…" (la souris dessus la dit entiere :
+    theme.cut_at). named : un nom, pose mot a mot (_name_surface). Rend sa
+    hauteur."""
+    if named:
+        surf, shown = _name_surface(font, text, color, width)
+    else:
+        surf, shown = font.render(text, True, color), text
+        if surf.get_width() > width > 0:
+            if surf.get_width() * 0.75 <= width:
+                surf = pygame.transform.smoothscale(surf, (int(width), surf.get_height()))
+            else:
+                shown = _fit(font, text, width)
+                surf = font.render(shown, True, color)
     screen.blit(surf, (x, y))
+    if shown != text:
+        theme.cut_at(screen, (x, y, surf.get_width(), surf.get_height()), text)
+    else:
+        theme.term_at(screen, (x, y, surf.get_width(), surf.get_height()), text)
     return surf.get_height()
 
 
@@ -200,8 +272,8 @@ def _zoom_fonts(fonts: list, width: int, height: int) -> list:
 
 
 def _fits(font, name: str, width: int, height: int) -> bool:
-    parts = _wrap(font, name, width)
-    return len(parts) <= 3 and len(parts) * _line_h(font) <= height and all(font.size(p)[0] * NAME_SQUEEZE <= width for p in parts)
+    parts = _wrap(font, name, width, True)
+    return len(parts) <= 3 and len(parts) * _line_h(font) <= height and all(_name_w(font, p) * NAME_SQUEEZE <= width for p in parts)
 
 
 def _name_block(fonts, name: str, width: int, height: int):
@@ -213,10 +285,10 @@ def _name_block(fonts, name: str, width: int, height: int):
     taille de ses voisins (2026-12-03)."""
     for font in fonts:
         if _fits(font, name, width, height):
-            return font, _wrap(font, name, width)
+            return font, _wrap(font, name, width, True)
     font = fonts[-1]
     lines = max(1, min(2, height // max(1, _line_h(font))))
-    parts = _wrap(font, name, width)
+    parts = _wrap(font, name, width, True)
     if len(parts) > lines:
         parts = parts[: lines - 1] + [" ".join(parts[lines - 1:])]
     return font, parts
@@ -458,7 +530,8 @@ def _status_line(state, tribe, tid: str, st: str) -> tuple[str, tuple]:
         return f"{t.cost} pts · environ {learning.weeks_left(state, state.viewer, tid)} sem.", STYLE["disponible"]["edge"]
     if st == "verrouille":
         missing = tech.missing_prereqs(tribe, t)
-        text = ("Il faut : " + ", ".join(m.name for m in missing[:2])) if missing else "Verrouillé"
+        more = len(missing) - 2
+        text = ("Il faut : " + ", ".join(m.name for m in missing[:2]) + (f" et {more} autre{'s' if more > 1 else ''}" if more > 0 else "")) if missing else "Verrouillé"
         kept = learning.kept_points(state, state.viewer, tid)
         if kept:
             text += f" · {kept} pts gardés"
@@ -473,6 +546,172 @@ def _status_line(state, tribe, tid: str, st: str) -> tuple[str, tuple]:
             shown = f"{label} ({min(have, need)}/{need})" if cond.kind not in ("seen", "flag") else label
             return shown, STYLE["attente"]["text"]
     return "Pas encore", STYLE["attente"]["text"]
+
+
+# LA MARGE DES PALIERS (2026-12-04, les testeurs, l'arbre de 22 a 27 % : "les
+# etiquettes des paliers se chevauchent", des noms coupes en silence - "Aube
+# du" pour "Aube du neolithique"). Le nom d'un palier et son cout se posaient
+# dans une police fixe, deux lignes au plus, alors que la rangee et la marge
+# rapetissent avec le zoom. Maintenant l'etiquette se mesure dans SA case (la
+# marge, la hauteur de SA rangee) : la plus grande police ou tout tient, puis
+# sans le cout, puis coupee ("…") ; jamais hors de sa rangee. De loin, la marge
+# prend aussi le vide a gauche de l'arbre. Au survol : ce qu'est le palier.
+GUTTER_FONTS = (16, 15, 13, 12, 11, 10)
+ERA_FONTS = (19, 17, 15, 13, 12, 11)
+
+
+def _fit_label(fonts, name: str, extra: str, width: int, height: int):
+    """(police, lignes du nom, lignes du cout) d'une etiquette dans width x
+    height : la plus grande police ou le nom et le cout tiennent, sinon le
+    nom seul ; sinon la plus petite, le nom coupe (sa derniere ligne finira
+    par "…" : _blit_fit). Un mot se resserre au plus de 15 %."""
+    for font in fonts:
+        got = _label_at(font, name, extra, width, height)
+        if got is not None:
+            return (font,) + got
+    font = fonts[-1]
+    most = max(1, height // font.get_height())
+    parts = _wrap(font, name, width, True)
+    if len(parts) > most:
+        parts = parts[: most - 1] + [" ".join(parts[most - 1:])]
+    return font, parts, []
+
+
+def _label_at(font, name: str, extra: str, width: int, height: int, need_extra: bool = False):
+    """(lignes du nom, lignes du cout) a cette police, le cout s'il tient
+    (need_extra : seulement avec lui), ou None."""
+    parts = _wrap(font, name, width, True)
+    if not all(_name_w(font, p) * NAME_SQUEEZE <= width for p in parts):
+        return None
+    lh = font.get_height()
+    if extra:
+        more = _wrap(font, extra, width, True)
+        if lh * (len(parts) + len(more)) <= height and all(_name_w(font, p) * NAME_SQUEEZE <= width for p in more):
+            return parts, more
+    if need_extra and extra:
+        return None
+    return (parts, []) if lh * len(parts) <= height else None
+
+
+_GUTTER_START: dict = {}
+
+
+def _gutter_start(state, fonts, width: int, z: float, heights: dict) -> int:
+    """UNE TAILLE PAR ZOOM pour les paliers (comme les noms des cartes) : la
+    plus grande police ou tous les paliers tiennent avec leur cout, sinon
+    ou tous les noms tiennent ; gardee par largeur et zoom."""
+    key = (width, round(z, 4), tech.voie_of(state.tribes[state.viewer]) if state.viewer in state.tribes else "")
+    hit = _GUTTER_START.get(key)
+    if hit is not None:
+        return hit
+    labels = [(tech.TIER_NAMES[t], _tier_words(state, t)[0], int(heights[t] * z) - 4) for t in heights]
+    start = None
+    for need in (True, False):
+        for i, font in enumerate(fonts):
+            if all(_label_at(font, n, c, width, h, need) is not None for n, c, h in labels):
+                start = i
+                break
+        if start is not None:
+            break
+    start = len(fonts) - 1 if start is None else start
+    if len(_GUTTER_START) > 256:
+        _GUTTER_START.clear()
+    _GUTTER_START[key] = start
+    return start
+
+
+def _tier_words(state, tier) -> tuple[str, list]:
+    """Le cout d'un palier en quelques mots (sous son nom), et sa bulle."""
+    name = tech.TIER_NAMES[tier]
+    era = next((e for e in tech.ERAS if tier in e[1]), tech.ERAS[0])[0]
+    tip = [(name, INK, "petit_gras")]
+    if tier in tech.TURNING_TIERS and any(t.voie for t in tech.TECHS.values() if t.tier == tier):
+        mine = tech.voie_of(state.tribes[state.viewer]) if state.viewer in state.tribes else ""
+        cost = f"vous : {tech.VOIES[mine].short.lower()}" if mine else "une voie à choisir"
+        others = " ou ".join(v.name.lower() for v in tech.VOIES.values())
+        tip.append((f"Le choix de l'{era.lower()} : {others}. En adopter une ferme l'autre pour tout l'âge.", C.lin, "mini"))
+        if mine:
+            tip.append((f"Vous avez pris {tech.VOIES[mine].name.lower()}.", C.cendre, "mini"))
+    elif tier in tech.TURNING_TIERS:
+        cost = "se répandent, s'adoptent"
+        tip.append(("Les grands tournants ne s'apprennent pas : ils naissent chez un peuple et se répandent chez ses voisins. Quand l'un est arrivé chez vous, vous pouvez l'adopter.", C.lin, "mini"))
+    elif tech.TIER_COST[tier]:
+        cost = f"{tech.TIER_COST[tier]} pts"
+        tip.append((f"Un palier de l'{era.lower()} : chaque savoir y coûte {tech.TIER_COST[tier]} points de recherche.", C.lin, "mini"))
+    else:
+        cost = "au départ"
+        tip.append(("Ce que votre peuple sait dès le départ.", C.lin, "mini"))
+    return cost, tip
+
+
+def _gutter(r, state, lay, sx, sy, num_font) -> list:
+    """Les noms des ages (dans leur banniere) et des paliers (dans la marge
+    de gauche), chacun mesure dans sa case (_fit_label). Note ce qu'il a
+    ecrit (lay["tiers"], lay["eras"] : les tests lisent l'ecran) ; rend les
+    bulles [(rect, lignes)]."""
+    screen = r.screen
+    world, cam = lay["world"], lay["cam"]
+    view = lay["view"]
+    vx, vy, vw, vh = view
+    z = cam[2]
+    rows, heights = world["rows"], world["heights"]
+    first = min(n[0] for n in world["nodes"].values()) if world["nodes"] else TREE_PAD + TREE_GUTTER
+    # La marge glisse avec l'arbre ; a moitie sortie de la vue, ses noms se
+    # serrent dans ce qu'il en reste (jamais un bout de mot coupe au bord).
+    left = vx + 6 if sx(0) >= vx else max(vx + 6, sx(TREE_PAD) + 6)
+    right = sx(first) - 6
+    width = int(right - left)
+    fonts = [theme.font_file("sans", s) for s in GUTTER_FONTS]
+    if width > 16:
+        fonts = fonts[_gutter_start(state, fonts, width, z, heights):]
+    tips: list = []
+    lay["tiers"], lay["eras"] = {}, {}
+    for sec in world["sections"]:
+        era = sec["era"]
+        era_name, tiers, _branches = tech.ERAS[era]
+        accent = ERA_STYLE[era % len(ERA_STYLE)][3]
+        _hx, hy, _hw, hh = to_screen(cam, view, sec["head"])
+        # Le medaillon de l'age tient dans sa banniere.
+        rad = max(5, min(int(14 * min(1.2, z)), int(hh / 2) - 1))
+        mcx, mcy = int(left + rad), int(hy + hh / 2)
+        _aacircle(screen, mcx, mcy, rad, accent, fill=_lerp(accent, (0, 0, 0), 0.7))
+        _aacircle(screen, mcx, mcy, max(3, rad - 3), _lerp(accent, (0, 0, 0), 0.4))
+        nf = num_font if rad >= 12 else theme.font_file("sans-bold", max(9, 2 * rad - 3))
+        num = nf.render(ROMAN[era], True, accent)
+        screen.blit(num, (mcx - num.get_width() // 2, mcy - num.get_height() // 2))
+        ex = int(left + 2 * rad + 8)
+        room = int(right - ex)
+        if room > 24 and hh > 9:
+            efonts = [theme.font_file("sc-bold", s) for s in ERA_FONTS]
+            font, parts, _ = _fit_label(efonts, era_name, "", room, int(hh) - 2)
+            lh = font.get_height()
+            ty = int(hy + (hh - lh * len(parts)) / 2)
+            for part in parts:
+                _blit_fit(screen, font, part, accent, ex, ty, room, True)
+                ty += lh
+            lay["eras"][era] = (font.get_height(), parts, (ex, int(hy), room, int(hh)))
+        for tier in tiers:
+            top = sy(rows[tier])
+            tall = heights[tier] * z
+            if top > vy + vh or top + tall < vy or width < 16:
+                continue
+            cost, tip = _tier_words(state, tier)
+            box = (int(left), int(top) + 2, width, int(tall) - 4)
+            font, parts, more = _fit_label(fonts, tech.TIER_NAMES[tier], cost, box[2], box[3])
+            lh = font.get_height()
+            ty = int(box[1] + (box[3] - lh * (len(parts) + len(more))) / 2)
+            drawn = []
+            for part in parts:
+                _blit_fit(screen, font, part, (176, 172, 160), box[0], ty, box[2], True)
+                drawn.append((box[0], ty, min(box[2], _name_w(font, part)), lh))
+                ty += lh
+            for part in more:
+                _blit_fit(screen, font, part, _lerp(accent, (0, 0, 0), 0.25), box[0], ty, box[2], True)
+                drawn.append((box[0], ty, min(box[2], _name_w(font, part)), lh))
+                ty += lh
+            lay["tiers"][tier] = {"font": lh, "name": parts, "cost": more, "box": box, "lines": drawn}
+            tips.append((box, tip))
+    return tips
 
 
 def _tabs(r, lay, mx, my) -> None:
@@ -515,13 +754,17 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
     def sy(y):
         return vy + (y - cam[1]) * z
 
-    # Ages : fond des rangees, bannieres, colonnes.
+    # Ages : fond des rangees, bannieres, colonnes. Les bandes couvrent toute
+    # la largeur de la vue (de loin, l'arbre est plus etroit qu'elle : ses
+    # marges prennent la couleur de l'age, et les noms des paliers s'y posent).
     for sec in world["sections"]:
         era = sec["era"]
         tint, top, bot, accent = ERA_STYLE[era % len(ERA_STYLE)]
         body = [int(v) for v in to_screen(cam, view, sec["body"])]
+        body[0], body[2] = vx, vw
         pygame.draw.rect(screen, tint, body)
         head = [int(v) for v in to_screen(cam, view, sec["head"])]
+        head[0], head[2] = vx, vw
         if head[3] > 1:
             _band(screen, head, top, bot)
         pygame.draw.line(screen, _lerp(accent, (0, 0, 0), 0.25), (head[0], head[1]), (head[0] + head[2] - 1, head[1]), 2 if era else 1)
@@ -529,6 +772,7 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
             if tier in tech.TURNING_TIERS:
                 # La rangee des grands tournants : un bandeau plus chaud.
                 band = [int(v) for v in to_screen(cam, view, (0, rows[tier], sec["body"][2], world["heights"][tier]))]
+                band[0], band[2] = vx, vw
                 pygame.draw.rect(screen, _lerp(tint, (90, 62, 30), 0.35), band)
             ry = int(sy(rows[tier] + world["heights"][tier])) - 1
             pygame.draw.line(screen, _lerp(tint, (255, 255, 255), 0.06), (body[0] + 6, ry), (body[0] + body[2] - 6, ry))
@@ -539,47 +783,8 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
     # Le savoir montre : celui sous la souris, sinon celui qu'on a choisi ;
     # sa chaine (ce qu'il faut avant, ce qu'il ouvre) s'eclaire.
     _links(screen, world, states, cam, view, z)
-    # Noms des ages, des colonnes, des paliers (par-dessus les liens).
-    gutter = TREE_GUTTER * z
-    small = z < 0.62
-    for sec in world["sections"]:
-        era = sec["era"]
-        era_name, tiers, _branches = tech.ERAS[era]
-        _tint, _top, _bot, accent = ERA_STYLE[era % len(ERA_STYLE)]
-        hx, hy, hw, hh = to_screen(cam, view, sec["head"])
-        left = sx(TREE_PAD)
-        rad = max(8, int(14 * min(1.2, z)))
-        mcx, mcy = int(left + rad + 4), int(hy + hh / 2)
-        _aacircle(screen, mcx, mcy, rad, accent, fill=_lerp(accent, (0, 0, 0), 0.7))
-        _aacircle(screen, mcx, mcy, max(4, rad - 3), _lerp(accent, (0, 0, 0), 0.4))
-        num = (num_font if not small else r.tiny).render(ROMAN[era], True, accent)
-        screen.blit(num, (mcx - num.get_width() // 2, mcy - num.get_height() // 2))
-        room = int(gutter - 2 * rad - 16)
-        if room > 30:
-            font = _era_font(r, era_name, room) if not small else r.tiny
-            parts = _wrap(font, era_name, room)[:2]
-            line_h = font.get_height()
-            for k, part in enumerate(parts):
-                screen.blit(font.render(part, True, accent), (int(left + 2 * rad + 12), int(hy + (hh - line_h * len(parts)) / 2 + line_h * k)))
-        for tier in tiers:
-            ry = sy(rows[tier])
-            if ry > vy + vh or ry + world["heights"][tier] * z < vy:
-                continue
-            font = r.small if z >= 1.0 else r.tiny
-            label = _wrap(font, tech.TIER_NAMES[tier], int(gutter) - 18)[:2]
-            if tier in tech.TURNING_TIERS and any(t.voie for t in tech.TECHS.values() if t.tier == tier):
-                mine = tech.voie_of(state.tribes[state.viewer]) if state.viewer in state.tribes else ""
-                cost = f"vous : {tech.VOIES[mine].short.lower()}" if mine else "une voie à choisir"
-            elif tier in tech.TURNING_TIERS:
-                cost = "se répandent, s'adoptent"
-            else:
-                cost = f"{tech.TIER_COST[tier]} pts" if tech.TIER_COST[tier] else "au départ"
-            lh = font.get_height()
-            ty = int(ry + (min(world["heights"][tier], TREE_TURN_ROW) * z - lh * (len(label) + 1)) / 2)
-            for part in label:
-                screen.blit(font.render(part, True, (176, 172, 160)), (int(left) + 6, ty))
-                ty += lh
-            screen.blit(r.tiny.render(cost, True, _lerp(accent, (0, 0, 0), 0.25)), (int(left) + 6, ty))
+    # Noms des ages et des paliers (par-dessus les liens).
+    gutter_tips = _gutter(r, state, lay, sx, sy, num_font)
     # Cartes : le detail suit le zoom.
     hovered = None
     pulse = 0.5 + 0.5 * math.sin(pygame.time.get_ticks() / 380.0)
@@ -633,20 +838,20 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
         font, parts = _name_block(_zoom_fonts(fonts, text_w, room), t.name, text_w, room)
         # Ce que la carte a ecrit, et sa taille (les tests lisent l'ecran).
         lay.setdefault("names", {})[tid] = (font.get_height(), parts, (x, y, w, h))
-        lines = [(p_, font, style["text"], _line_h(font)) for p_ in parts] + [(t_, f_, c_, f_.get_height()) for t_, f_, c_ in extra]
+        lines = [(p_, font, style["text"], _line_h(font), True) for p_ in parts] + [(t_, f_, c_, f_.get_height(), False) for t_, f_, c_ in extra]
         if extra and parts:
             # Sous le nom, une ligne : un peu d'air pour ses jambages (2026-12-02,
             # un testeur : le « p » et le « g » de « portage » touchaient
             # « Il faut : ... » ; le nom est serre a 88 % de sa hauteur).
             squeeze = font.get_height() - _line_h(font)
-            lines.insert(len(parts), ("", None, None, squeeze - squeeze // 2 + 1))
-        total = sum(lh for *_rest, lh in lines)
+            lines.insert(len(parts), ("", None, None, squeeze - squeeze // 2 + 1, False))
+        total = sum(row[3] for row in lines)
         ty = y + max(1, (h - total) // 2)
-        for text, font_, color, lh in lines:
+        for text, font_, color, lh, named in lines:
             if ty + lh > y + h:
                 break
             if font_ is not None:
-                _blit_fit(screen, font_, text, color, tx, ty - (font_.get_height() - lh) // 2, text_w)
+                _blit_fit(screen, font_, text, color, tx, ty - (font_.get_height() - lh) // 2, text_w, named)
             ty += lh
         done = tribe.progress.get(tid, 0.0) / t.cost if t.cost else 0.0
         if st != "connu" and done > 0:
@@ -675,11 +880,18 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
         hx = t[0] + t[2] + 14
     room = lay["zoom_out"][0] - 10 - hx
     if hint.get_width() > room:
-        hint = r.tiny.render(_fit(r.tiny, f"Glisser : se déplacer  ·  molette : zoomer  ·  {zoom}", room), True, NOTE)
-    screen.blit(hint, (hx, sy0 + (sh0 - hint.get_height()) // 2))
+        theme.text_at(screen, f"Glisser : se déplacer  ·  molette : zoomer  ·  {zoom}", r.tiny, NOTE, hx, sy0 + (sh0 - hint.get_height()) // 2, room)
+    else:
+        screen.blit(hint, (hx, sy0 + (sh0 - hint.get_height()) // 2))
     _detail(r, state, tribe, lay, pick, states, head_font)
     if hovered is not None and hovered != pick:
         _hover_tip(r, state, hovered, states[hovered], mx, my)
+    elif hovered is None and vx <= mx < vx + vw and vy <= my < vy + vh:
+        # La marge : ce qu'est le palier (ou l'age) sous la souris.
+        for box, tip in gutter_tips:
+            if box[0] <= mx < box[0] + box[2] and box[1] <= my < box[1] + box[3]:
+                theme.tooltip(screen, tip, mx + 16, my + 18, avoid=box)
+                break
 
 
 def _links(screen, world, states, cam, view, z) -> None:
@@ -789,7 +1001,8 @@ def _turning_card(r, state, tribe, t, st, rect, z, pick, hover, head_font) -> No
         screen.blit(med, (x + 10, y + h // 2 - med.get_height() // 2))
         tx = x + 2 * rad + 22
     else:
-        tx = x + 8
+        # Apres les clous du cadre (de loin, ils mordaient la premiere lettre).
+        tx = x + 7 + 2 * max(2, int(3 * min(1.2, z)))
     tw = w - (tx - x) - icon - 10
     bar_h = max(9, int(12 * z))
     head = []
@@ -809,17 +1022,17 @@ def _turning_card(r, state, tribe, t, st, rect, z, pick, hover, head_font) -> No
     room = h - bar_h - 4 - sum(row[3] for row in head + tail)
     big, parts = _name_block(big_fonts, t.name, tw, max(_line_h(big_fonts[-1]), room))
     name_color = INK if st not in ("verrouille", "ferme") else STYLE[st]["text"]
-    rows = head + [(p_, big, name_color, _line_h(big)) for p_ in parts] + tail
+    rows = [row + (False,) for row in head] + [(p_, big, name_color, _line_h(big), True) for p_ in parts] + [row + (False,) for row in tail]
     if tail and parts:
         # De l'air sous le nom serre (ses jambages touchaient la ligne suivante).
         squeeze = big.get_height() - _line_h(big)
-        rows.insert(len(head) + len(parts), ("", None, None, squeeze - squeeze // 2 + 1))
+        rows.insert(len(head) + len(parts), ("", None, None, squeeze - squeeze // 2 + 1, False))
     yy = y + max(2, (h - bar_h - sum(row[3] for row in rows)) // 2)
-    for text, font, color, lh in rows:
+    for text, font, color, lh, named in rows:
         if yy + lh > y + h - bar_h + 2:
             break
         if font is not None:
-            _blit_fit(screen, font, text, color, tx, yy - (font.get_height() - lh) // 2, tw)
+            _blit_fit(screen, font, text, color, tx, yy - (font.get_height() - lh) // 2, tw, named)
         yy += lh
     # La presence chez vous (avant l'adoption), ou l'adoption en cours.
     if st in ("attente", "disponible", "en_cours", "verrouille"):
@@ -844,6 +1057,53 @@ def _controls(r, lay, mx, my) -> None:
         _button(r.screen, r.small, rect, label, True, hover)
 
 
+# LA LEGENDE DES CARTES (2026-12-04, les testeurs : "verrouille", "ne viendra
+# pas", "autre voie" presque invisibles : chaque mot etait ecrit dans la
+# couleur du BORD de sa carte, qui est sombre expres - 1,3 de contraste).
+# Le mot se lit (theme.readable : sa teinte, eclaircie jusqu'a 4,5 de
+# contraste sur l'en-tete) ; la pastille montre la carte, son bord et sa
+# marque (le cadenas, le trait des absents) ; sur deux rangees si la place
+# manque (une petite fenetre), jamais sous la recherche en cours.
+LEGEND = ("connu", "en_cours", "disponible", "attente", "verrouille", "absent", "ferme")
+LEGEND_BG = (41, 31, 24)
+
+
+def _legend(r, lay, x0: int, x1: int, by: int) -> None:
+    screen = r.screen
+    font = r.tiny
+    entries = []
+    for key in LEGEND:
+        label = STATE_LABEL[key].lower()
+        entries.append((key, label, 22 + font.size(label)[0]))
+    rows: list = [[]]
+    used = 0
+    for entry in entries:
+        if rows[-1] and used + entry[2] > x1 - x0:
+            rows.append([])
+            used = 0
+        rows[-1].append(entry)
+        used += entry[2] + 12
+    top = by + (17 if len(rows) == 1 else 8)
+    drawn = []
+    for k, row in enumerate(rows):
+        lx, ly = x0, top + 16 * k
+        for key, label, w in row:
+            st = STYLE[key]
+            screen.blit(_gradient_card(16, 12, st["top"], st["bot"], 3), (lx, ly + 2))
+            edge = theme.readable(st["edge"], LEGEND_BG, 2.2)
+            pygame.draw.rect(screen, edge, (lx, ly + 2, 16, 12), 1, border_radius=3)
+            if key == "verrouille":
+                pygame.draw.rect(screen, edge, (lx + 5, ly + 8, 6, 5))
+                pygame.draw.arc(screen, edge, (lx + 6, ly + 4, 4, 8), 0, math.pi, 1)
+            elif key == "absent":
+                pygame.draw.line(screen, edge, (lx + 3, ly + 11), (lx + 13, ly + 4), 1)
+            color = theme.readable(st["edge"], LEGEND_BG)
+            theme.text(screen, label, font, color, (lx + 22, ly))
+            drawn.append((key, label, (lx, ly, w, font.get_height()), color))
+            lx += w + 12
+    lay["legend"] = drawn
+
+
 def _header(r, state, tribe, lay, states, title_font, head_font) -> None:
     screen = r.screen
     bx, by, bw, bh = lay["box"]
@@ -856,16 +1116,9 @@ def _header(r, state, tribe, lay, states, title_font, head_font) -> None:
     voie = tech.voie_of(tribe)
     if voie:
         pace += f"  ·  {tech.VOIES[voie].name}"
-    screen.blit(r.tiny.render(pace, True, NOTE), (bx + 22, by + 42))
-    # Legende.
-    lx = bx + 140
-    for key in ("connu", "en_cours", "disponible", "attente", "verrouille", "absent", "ferme"):
-        st = STYLE[key]
-        screen.blit(_gradient_card(14, 12, st["top"], st["bot"], 3), (lx, by + 18))
-        pygame.draw.rect(screen, st["edge"], (lx, by + 18, 14, 12), 1, border_radius=3)
-        label = r.tiny.render(STATE_LABEL[key].lower(), True, st["edge"])
-        screen.blit(label, (lx + 18, by + 17))
-        lx += 26 + label.get_width()
+    room = lay["current"][0] - 12 - (bx + 22)
+    theme.text(screen, pace, r.tiny, NOTE, (bx + 22, by + 42), room)
+    _legend(r, lay, bx + 140, lay["current"][0] - 12, by)
     # Recherche en cours.
     cx, cy, cw, ch = lay["current"]
     card = _gradient_card(cw, ch, (58, 44, 33), (37, 28, 22), 6)
@@ -877,17 +1130,18 @@ def _header(r, state, tribe, lay, states, title_font, head_font) -> None:
         screen.blit(med, (cx + 8, cy + ch // 2 - 17))
         done = tribe.progress.get(cur.id, 0.0) / cur.cost
         weeks = learning.weeks_left(state, state.viewer, cur.id)
-        screen.blit(head_font.render(_fit(head_font, cur.name, cw - 170), True, INK), (cx + 48, cy + 4))
+        theme.text(screen, cur.name, head_font, INK, (cx + 48, cy + 4), cw - 170)
         info = f"{int(100 * done)} %  ·  encore environ {weeks} sem."
-        surf = r.tiny.render(info, True, STYLE["en_cours"]["edge"])
-        screen.blit(surf, (cx + cw - surf.get_width() - 10, cy + 8))
+        theme.text_at(screen, info, r.tiny, STYLE["en_cours"]["edge"], cx + cw - 10, cy + 8, 150, "right")
         bar = (cx + 48, cy + ch - 14, cw - 58, 6)
         pygame.draw.rect(screen, (18, 14, 11), bar, border_radius=3)
         pygame.draw.rect(screen, STYLE["en_cours"]["edge"], (bar[0], bar[1], int(bar[2] * min(1.0, done)), 6), border_radius=3)
     else:
-        screen.blit(head_font.render("Aucun savoir en cours", True, (226, 196, 128)), (cx + 14, cy + 4))
+        # Rien ne deborde de la carte (2026-12-04 : a 1024 de large, la
+        # phrase passait son bord) : coupe, et la souris dessus la dit.
+        theme.text(screen, "Aucun savoir en cours", head_font, (226, 196, 128), (cx + 14, cy + 4), cw - 24)
         # Ses cartes sont bleu-vert (STYLE["disponible"]), pas vertes (le testeur, 2026-12-03).
-        screen.blit(r.tiny.render("Choisissez un savoir disponible (bord bleu-vert) puis Apprendre.", True, NOTE), (cx + 14, cy + 26))
+        theme.text(screen, "Choisissez un savoir disponible (bord bleu-vert) puis Apprendre.", r.tiny, NOTE, (cx + 14, cy + 26), cw - 24)
 
 
 def _detail(r, state, tribe, lay, pick, states, head_font) -> None:
@@ -910,7 +1164,7 @@ def _detail(r, state, tribe, lay, pick, states, head_font) -> None:
     pill = r.tiny.render(STATE_LABEL[st], True, style["text"])
     pw = pill.get_width() + 18
     px = (lay["learn"][0] - pw - 12) if st != "connu" else dx + dw - pw - 12
-    screen.blit(head_font.render(_fit(head_font, t.name, px - 12 - dx - 52), True, INK), (dx + 52, dy + 4))
+    theme.text(screen, t.name, head_font, INK, (dx + 52, dy + 4), px - 12 - dx - 52)
     branch = tech.branches_of(t)[t.branch]
     sub = f"{tech.ERAS[tech.era_of(t)][0]}  ·  {tech.TIER_NAMES[t.tier]}  ·  {branch}"
     if t.turning:
@@ -921,7 +1175,7 @@ def _detail(r, state, tribe, lay, pick, states, head_font) -> None:
         sub += f"  ·  {t.cost} pts"
         if st in ("disponible", "en_cours"):
             sub += f" (environ {learning.weeks_left(state, state.viewer, shown)} sem.)"
-    screen.blit(r.tiny.render(_fit(r.tiny, sub, px - 12 - dx - 52), True, NOTE), (dx + 52, dy + 25))
+    theme.text(screen, sub, r.tiny, NOTE, (dx + 52, dy + 25), px - 12 - dx - 52)
     screen.blit(_gradient_card(pw, 20, style["top"], style["bot"], 10), (px, dy + 10))
     pygame.draw.rect(screen, style["edge"], (px, dy + 10, pw, 20), 1, border_radius=10)
     screen.blit(pill, (px + 9, dy + 13))
@@ -942,16 +1196,16 @@ def _detail(r, state, tribe, lay, pick, states, head_font) -> None:
         if mode == "need" or (style_key == "ok" and text.startswith("Connu de")):
             if style_key in ("ok", "manque", "info"):
                 need.append((text.strip(), style_key))
-    _column(r, left, "CE QU'IL FAIT", what)
+    _column(r, left, "CE QU'IL FAIT", what, lay)
     if st == "connu":
         done = "Votre peuple l'a adopté : son pan est ouvert." if t.turning else "Votre peuple sait déjà faire cela."
-        _column(r, right, "SAVOIR ACQUIS", [(done, "ok")])
+        _column(r, right, "SAVOIR ACQUIS", [(done, "ok")], lay)
     elif st == "absent":
-        _column(r, right, "IL NE VIENDRA PAS", need)
+        _column(r, right, "IL NE VIENDRA PAS", need, lay)
     elif st == "ferme":
-        _column(r, right, "UNE AUTRE VOIE", need)
+        _column(r, right, "UNE AUTRE VOIE", need, lay)
     else:
-        _column(r, right, "CE QU'IL DEMANDE", missing_first(need))
+        _column(r, right, "CE QU'IL DEMANDE", missing_first(need), lay)
     if st != "connu":
         mx, my = pygame.mouse.get_pos()
         rect = lay["learn"]
@@ -984,50 +1238,98 @@ def missing_first(need: list) -> list:
     return [("Il manque :", "section")] + missing + ([("Déjà là :", "section")] + rest if rest else [])
 
 
-def _column(r, rect, title: str, rows: list) -> None:
-    """Une colonne de la fiche ; ce qui ne tient pas est annonce (jamais
-    coupe en silence)."""
+FICHE_BG = (34, 26, 20)  # le fond de la fiche d'un savoir
+
+
+def _column(r, rect, title: str, rows: list, lay: dict | None = None) -> None:
+    """Une colonne de la fiche. Ce qui ne tient pas se lit quand meme : la
+    derniere ligne dit combien il en reste ("… et 2 autres lignes :
+    survolez pour les lire") et la souris dessus les donne toutes
+    (theme.cut_at). Avant (2026-12-04, les testeurs) : "... et 1 autre,
+    deja la (une fenetre plus grande les montre)" - rien pour les lire, et
+    "deja la" meme quand c'etaient des effets."""
     screen = r.screen
     x, y, w, h = rect
     screen.blit(r.tiny.render(title, True, GOLD), (x, y))
+    colors = {"texte": SOFT, "effet": (178, 205, 140), "ok": GOOD, "manque": BAD, "info": SOFT}
+    # Le plan : chaque ligne, sa place.
+    plan = []
     yy = y + 18
     for i, (text, kind) in enumerate(rows):
-        left = sum(1 for _t, k in rows[i:] if k != "section")
         if kind == "section":
-            if yy + 32 > y + h:
-                _more(r, x, yy, left)
-                return
-            screen.blit(r.tiny.render(text.rstrip(" :"), True, GOLD_DIM), (x, yy))
+            plan.append((i, kind, text.rstrip(" :"), True, yy))
             yy += 16
             continue
-        color = {"texte": SOFT, "effet": (178, 205, 140), "ok": GOOD, "manque": BAD, "info": SOFT}.get(kind, SOFT)
         indent = 18 if kind in ("effet", "ok", "manque", "info") else 0
         for k, part in enumerate(_wrap(r.tiny, text.strip(), w - indent - 4)):
-            if yy + 30 > y + h and left > 1 and k == 0:
-                _more(r, x, yy, left)
-                return
-            if yy + 15 > y + h:
-                return
-            if k == 0 and kind == "effet":
-                pygame.draw.polygon(screen, (178, 205, 140), [(x + 4, yy + 3), (x + 10, yy + 7), (x + 4, yy + 11)])
-            elif k == 0 and kind == "ok":
-                _tick(screen, x + 7, yy + 7)
-            elif k == 0 and kind == "manque":
-                _cross(screen, x + 7, yy + 7, 4)
-            screen.blit(r.tiny.render(part, True, color), (x + indent, yy))
+            plan.append((i, kind, part, k == 0, yy))
             yy += 16
         yy += 2
+    bottom = y + h
+    shown = plan
+    if plan and plan[-1][4] + 15 > bottom:
+        # Une ligne de moins, pour dire ce qui reste ; jamais un titre de
+        # section seul en bas.
+        shown = [row for row in plan if row[4] + 16 + 15 <= bottom]
+        while shown and shown[-1][1] == "section":
+            shown.pop()
+    # Une rangee commencee mais pas finie compte dans ce qui reste.
+    cut_rows = {row[0] for row in plan if row not in shown}
+    for i, kind, part, first, ly in shown:
+        if kind == "section":
+            # « Il manque », « Déjà là » : lisibles sur la fiche (4,5).
+            screen.blit(r.tiny.render(part, True, theme.readable(GOLD_DIM, FICHE_BG)), (x, ly))
+            continue
+        indent = 18 if kind in ("effet", "ok", "manque", "info") else 0
+        if first and kind == "effet":
+            pygame.draw.polygon(screen, (178, 205, 140), [(x + 4, ly + 3), (x + 10, ly + 7), (x + 4, ly + 11)])
+        elif first and kind == "ok":
+            _tick(screen, x + 7, ly + 7)
+        elif first and kind == "manque":
+            _cross(screen, x + 7, ly + 7, 4)
+        img = r.tiny.render(part, True, colors.get(kind, SOFT))
+        screen.blit(img, (x + indent, ly))
+        # Un mot du jeu (« Stabilité de vos villages : +3 ») : sa definition
+        # au survol (lexique).
+        theme.term_at(screen, (x + indent, ly, img.get_width(), 16), rows[i][0])
+    record = {"drawn": [row[2] for row in shown], "more": None, "rest": ""}
+    if cut_rows:
+        rest = [i for i in sorted(cut_rows) if rows[i][1] != "section"]
+        # Le reste, avec ses titres de section (ce qui manque, ce qui est la).
+        words = []
+        section = None
+        for i, (text, kind) in enumerate(rows):
+            if kind == "section":
+                section = text.rstrip(" :")
+                continue
+            if i in cut_rows:
+                if section is not None:
+                    words.append(section + " :")
+                    section = None
+                words.append(("  " if any(k == "section" for _t, k in rows) else "") + text.strip())
+        n = len(rest)
+        more = f"… et {n} autre{'s' if n > 1 else ''} ligne{'s' if n > 1 else ''} : survolez pour {'les' if n > 1 else 'la'} lire"
+        ly = shown[-1][4] + 18 if shown else y + 18
+        img = r.tiny.render(more, True, NOTE)
+        screen.blit(img, (x, ly))
+        rest_text = "\n".join(words)
+        theme.cut_at(screen, (x, ly, max(img.get_width(), w), 16), rest_text)
+        record.update(more=more, rest=rest_text, at=(x, ly, max(img.get_width(), w), 16))
+    if lay is not None:
+        lay.setdefault("columns", {})[title] = record
 
 
-def _more(r, x: int, yy: int, left: int) -> None:
-    r.screen.blit(r.tiny.render(f"... et {left} autre{'s' if left > 1 else ''}, déjà là (une fenêtre plus grande les montre)", True, NOTE), (x, yy))
+TIP_BG = (53, 41, 31)  # le haut de la bulle d'une carte de l'arbre
 
 
 def _hover_tip(r, state, tid: str, st: str, mx: int, my: int) -> None:
     t = tech.TECHS[tid]
     tribe = state.tribes.get(state.viewer)
     lines = [(t.name, INK), (STATE_LABEL[st], STYLE[st]["edge"])]
-    lines += [("+ " + line, (178, 205, 140)) for line in tech.lines_for(tribe, t)[:3]]
+    effects = tech.lines_for(tribe, t)
+    lines += [("+ " + line, (178, 205, 140)) for line in effects[:3]]
+    if len(effects) > 3:
+        lines.append((f"... et {len(effects) - 3} autre{'s' if len(effects) > 4 else ''} : cliquez pour la fiche", NOTE))
     if t.prereqs:
         lines.append(("Il faut : " + ", ".join(tech.TECHS[p].name for p in t.prereqs), SOFT))
     gone = draws.hidden(state)
@@ -1056,15 +1358,29 @@ def _hover_tip(r, state, tid: str, st: str, mx: int, my: int) -> None:
             lines.append((f"... et {len(missing) - 4} autres : cliquez pour la fiche", NOTE))
         elif not missing:
             lines.append(("Cliquez pour voir ce qu'il demande", NOTE))
-    w = max(r.tiny.size(text)[0] for text, _c in lines) + 20
-    h = 10 + 16 * len(lines)
+    # Les mots du jeu qu'on ne devine pas (stabilité, renommée...) : leur
+    # definition a la fin (lexique).
+    lines += [(row[0], NOTE) for row in theme.with_terms(lines)[len(lines):]]
+    # Une ligne trop longue revient a la ligne (jamais hors de l'ecran).
     sw, sh = r.screen.get_size()
-    x = min(mx + 16, sw - w - 8)
-    y = min(my + 18, sh - h - 8)
-    card = _gradient_card(w, h, (53, 41, 31), (34, 25, 20), 6)
+    most = min(520, sw - 40)
+    rows = [(part, color) for text, color in lines for part in _wrap(r.tiny, text, most - 20)]
+    w = max(r.tiny.size(text)[0] for text, _c in rows) + 20
+    h = 10 + 16 * len(rows)
+    x = max(4, min(mx + 16, sw - w - 8))
+    y = max(4, min(my + 18, sh - h - 8))
+    card = _gradient_card(w, h, TIP_BG, (34, 25, 20), 6)
     r.screen.blit(card, (x, y))
     pygame.draw.rect(r.screen, GOLD_DIM, (x, y, w, h), 1, border_radius=6)
     yy = y + 6
-    for text, color in lines:
+    shown = []
+    for text, color in rows:
+        # Chaque ligne se lit (2026-12-04 : « Verrouillé » dans la couleur du
+        # bord de sa carte, brun sur brun, ne se voyait pas) : 4,5 de contraste.
+        color = theme.readable(color, TIP_BG)
         r.screen.blit(r.tiny.render(text, True, color), (x + 10, yy))
+        shown.append((text, color))
         yy += 16
+    r.tip_drawn = shown
+    # Une bulle a la fois (theme.end_frame n'en pose pas une autre).
+    theme.note_tip((x, y, w, h))

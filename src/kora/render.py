@@ -1939,13 +1939,18 @@ class Renderer:
         une memoire bornee)."""
         f = theme.font("mini")
         key = (f, s, tuple(color), width)
-        img = self._legend_texts.get(key)
-        if img is None:
-            img = f.render(theme.fit(f, s, width), True, color)
+        hit = self._legend_texts.get(key)
+        if hit is None:
+            shown = theme.fit(f, s, width)
+            hit = (f.render(shown, True, color), shown != s)
             if len(self._legend_texts) > 128:
                 self._legend_texts.clear()
-            self._legend_texts[key] = img
+            self._legend_texts[key] = hit
+        img, was_cut = hit
         self.screen.blit(img, pos)
+        if was_cut:
+            # Coupee : elle se lit entiere au survol (theme.end_frame).
+            theme.cut_at(self.screen, (pos[0], pos[1], img.get_width(), img.get_height()), s)
 
     def draw_fight_marks(
         self, state: GameState, globe_yaw, globe_pitch, zoom, open_fight, globe_roll: float = 0.0
@@ -2097,6 +2102,8 @@ class Renderer:
         name = theme.fit(f, label, tw - 4)
         img = f.render(name, True, col)
         self.screen.blit(img, (tx + (tw - img.get_width()) // 2, ty + th - img.get_height() - 7))
+        if name != label:
+            theme.cut_at(self.screen, rect, label)
         if opened:
             # La pastille ouverte touche sa fenetre : un trait d'ocre a gauche.
             pygame.draw.line(self.screen, C.ocre, (tx, ty + 6), (tx, ty + th - 7), 3)
@@ -2279,6 +2286,8 @@ class Renderer:
             x = bx + bw - cw + slide
             layer.set_alpha(int(255 * fade))
             self.screen.blit(layer, (x - 6, y - 3))
+            if lines and lines[-1].endswith("…"):
+                theme.cut_at(self.screen, (x, y, cw, th), str(toast.get("text", "")))
             self.cover.append((x, y, cw, th))
             if placed:
                 self.toast_hits.append(((x, y, cw, th), toast))
@@ -2826,7 +2835,7 @@ def draw_journal(self, state, layout, log_filter, log_newest, ui=None) -> None:
             when += f"  ·  {count} fois"
         else:
             when = f"an {entry.year}, semaine {entry.week}"
-        self.screen.blit(fm.render(theme.fit(fm, when, text_w - (22 if placed else 0)), True, C.cendre), (bx + 42, list_y))
+        theme.text(self.screen, when, fm, C.cendre, (bx + 42, list_y), text_w - (22 if placed else 0))
         if placed:
             self.screen.blit(theme.icon("voir", 15, C.lin), (bx + bw - 34, list_y))
         yy = list_y + 18
