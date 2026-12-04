@@ -189,7 +189,8 @@ _GAP = 5
 
 def hud_layout(width: int) -> dict:
     """Le bandeau du haut : la saison a gauche, le temps au centre, le peuple
-    a droite. Rectangles cliquables : pause, vitesses, bandeau."""
+    a droite. Rectangles cliquables : pause, vitesses, bandeau (le dessin y
+    ajoute l'etiquette "En pause", pause_tag, et ce qu'il a montre, shown)."""
     cy = (HUD_HEIGHT - 34) // 2
     pause_x = max(300, width // 2 - 110)
     pause = (pause_x, cy, 34, 34)
@@ -207,7 +208,9 @@ def _contains(rect: tuple[int, int, int, int], mx: int, my: int) -> bool:
 
 
 def hud_hit(layout: dict, mx: int, my: int):
-    if _contains(layout["pause"], mx, my):
+    # L'etiquette "En pause" pendue sous la barre (render.Renderer._draw_time)
+    # : un clic relance le temps, comme le bouton.
+    if _contains(layout["pause"], mx, my) or ("pause_tag" in layout and _contains(layout["pause_tag"], mx, my)):
         return "pause"
     if "age" in layout and _contains(layout["age"], mx, my):
         return "age"

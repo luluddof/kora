@@ -48,6 +48,7 @@ from src.kora.globe import hit_globe, pixel_to_hex_globe, view_params
 from src.kora.layout import (
     band_card_hit,
     HUD_HEIGHT,
+    MAP_MODES,
     menu_hit,
     pan,
     people_top_at,
@@ -85,7 +86,14 @@ AUTOSAVE_SECONDS = 30.0
 GC_SETTLE_SECONDS = 1.0
 
 
-def view_dict(camera_x, camera_y, zoom, selected, globe_yaw=0.0, globe_pitch=0.0):
+# La carte d'une partie neuve (layout.MAP_MODES) : Influence.
+DEFAULT_MAP_MODE = "zones"
+
+
+def view_dict(camera_x, camera_y, zoom, selected, globe_yaw=0.0, globe_pitch=0.0, map_mode=DEFAULT_MAP_MODE):
+    """La vue gardee dans la sauvegarde (persist : "view") : la camera, la
+    bande choisie, la carte choisie (2026-12-04 : revenue du menu titre, la
+    partie repassait en Influence)."""
     return {
         "camera_x": camera_x,
         "camera_y": camera_y,
@@ -93,6 +101,7 @@ def view_dict(camera_x, camera_y, zoom, selected, globe_yaw=0.0, globe_pitch=0.0
         "selected": selected,
         "globe_yaw": globe_yaw,
         "globe_pitch": globe_pitch,
+        "map_mode": map_mode,
     }
 
 
@@ -207,7 +216,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
     ecran, les ordres) ; run() : la boucle, _on_event : un evenement,
     _frame : une image."""
 
-    def __init__(self, renderer, clock, boot, mp=None, save_path=None, director=None, tuto: bool = False) -> None:
+    def __init__(self, renderer, clock, boot, mp=None, save_path=None, director=None, tuto: bool = False, map_mode: str | None = None) -> None:
         self.renderer, self.clock, self.boot, self.mp = renderer, clock, boot, mp
         # 60 images par seconde pour de vrai (cadence.py : pas SDL_Delay).
         self.cadence = Cadence()
@@ -221,7 +230,11 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # premiere image (camera_step), meme quand un essai appelle _frame.
         self.sw, self.sh = self.screen.get_size()
         self.state, self.selected, self.camera_x, self.camera_y, self.zoom, self.globe_yaw, self.globe_pitch = self.boot
-        self.renderer.map_mode = "zones"
+        # La carte choisie : celle que la partie gardait (sa sauvegarde, app.
+        # _continue_boot), sinon Influence ; la liste des cartes fermee.
+        modes = {key for key, _label in MAP_MODES}
+        self.renderer.map_mode = map_mode if map_mode in modes else DEFAULT_MAP_MODE
+        self.renderer.mode_menu_open = False
         self.renderer._layer_key = None
         self.dragging = False
         self.drag_button = 0
@@ -313,7 +326,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         if self.mp is not None and self.mp.role != "host":
             return
         self.last_auto_time = time.perf_counter()
-        view = view_dict(self.camera_x, self.camera_y, self.zoom, self.selected, self.globe_yaw, self.globe_pitch)
+        view = view_dict(self.camera_x, self.camera_y, self.zoom, self.selected, self.globe_yaw, self.globe_pitch, self.renderer.map_mode)
         paths = [self.save_path] + ([also] if also is not None else [])
         if now:
             # jamais une partie a moitie de sa semaine

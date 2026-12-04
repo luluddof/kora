@@ -28,6 +28,7 @@ import numpy as np
 import pygame
 
 from src.kora.atlas import build_atlas_labels
+from src.kora.clock import WEEKS_PER_SECOND
 from src.kora.globe import (
     camera_spin,
     camera_spun,
@@ -2457,8 +2458,75 @@ class Renderer:
                 theme.text(self.screen, line, "petit", C.lin, (x + 14, yy), bw - 26)
                 yy += 18
 
+    def _draw_time(self, clock, layout: dict, mx: int, my: int):
+        """LE TEMPS (2026-12-04, les testeurs : "en vitesse 5, les cinq
+        pastilles s'allument, on ne voit pas laquelle est active" ; "on ne
+        voit pas que c'est en pause"). La vitesse choisie se distingue seule :
+        en marche, son bouton est plein (orange), les autres eteints ; en
+        pause, elle reste marquee (cuir chaud, bord ocre : celle qui
+        reprendra) et une etiquette pend sous la barre, "En pause", qu'un clic
+        (ou Espace) relance. Ce qui est dessine est note dans layout (shown :
+        la vitesse et son rang ; pause_tag : l'etiquette), pour les essais.
+        Rend la fiche du bouton survole (comme celle d'un compte)."""
+        paused = clock.paused
+        pause = layout["pause"]
+        over_pause = _contains(pause, mx, my)
+        theme.icon_button(self.screen, pause, "jouer" if paused else "pause", True, over_pause, active=paused)
+        shown = {}
+        tips = None
+        per_s = WEEKS_PER_SECOND
+        for n, rect in layout["speeds"].items():
+            chosen = n == clock.speed
+            over = _contains(rect, mx, my)
+            rank = "principal" if chosen and not paused else "second"
+            theme.button(self.screen, rect, str(n), rank, True, over, role="petit_gras", active=chosen and paused)
+            shown[n] = "active" if chosen and not paused else ("choisie" if chosen else "")
+            if chosen:
+                # Un trait sous la vitesse choisie, en marche comme en pause.
+                x, y, w, h = rect
+                pygame.draw.line(self.screen, C.braise if not paused else C.ocre_jaune, (x + 5, y + h + 2), (x + w - 6, y + h + 2), 2)
+            if over:
+                weeks = per_s.get(n, 0)
+                state_line = ("La vitesse en cours." if not paused else "Le temps reprendra à cette vitesse.") if chosen else (
+                    "Clic : le temps passe à cette vitesse." if not paused else "Clic : le temps reprend, à cette vitesse.")
+                tips = ([(f"Vitesse {n}", C.os, "petit_gras"), (f"{weeks} semaines par seconde", C.lin, "mini"),
+                         (state_line, C.cendre, "mini"), (f"Touche {n}", C.cendre, "mini")], rect)
+        layout["shown"] = {"paused": paused, "speeds": shown}
+        if over_pause:
+            if paused:
+                tips = ([("Le temps est arrêté", C.os, "petit_gras"),
+                         (f"Clic ou Espace : il reprend à la vitesse {clock.speed} ({per_s.get(clock.speed, 0)} semaines par seconde).", C.lin, "mini")], pause)
+            else:
+                tips = ([(f"Le temps passe : vitesse {clock.speed}", C.os, "petit_gras"),
+                         ("Clic ou Espace : pause. Les touches 1 à 5 règlent la vitesse.", C.lin, "mini")], pause)
+        layout.pop("pause_tag", None)
+        if paused:
+            # L'etiquette sous les boutons du temps, comme pendue a la barre.
+            bold, small = theme.font("petit_gras"), theme.font("mini")
+            head, rest = "En pause", "  ·  Espace pour reprendre"
+            w = bold.size(head)[0] + small.size(rest)[0] + 28
+            left = pause[0]
+            right = max(rx + rw for rx, _ry, rw, _rh in layout["speeds"].values())
+            x = max(left - 6, (left + right) // 2 - w // 2)
+            tag = (x, HUD_HEIGHT - 3, w, 26)
+            over_tag = _contains(tag, mx, my)
+            theme.panel(self.screen, tag, "bandeau")
+            pygame.draw.line(self.screen, C.ocre_jaune if not over_tag else C.braise, (x + 4, HUD_HEIGHT + 21), (x + w - 5, HUD_HEIGHT + 21), 2)
+            tx = x + 14
+            self.screen.blit(bold.render(head, True, C.braise if over_tag else C.os), (tx, HUD_HEIGHT + 1))
+            self.screen.blit(small.render(rest, True, C.lin), (tx + bold.size(head)[0], HUD_HEIGHT + 2))
+            layout["pause_tag"] = tag
+            # Un clic sur elle relance le temps (layout.hud_hit) ; il ne
+            # traverse pas vers la carte.
+            self.cover.append(tag)
+            if over_tag and tips is None:
+                tips = ([("Le temps est arrêté", C.os, "petit_gras"),
+                         (f"Clic ou Espace : il reprend à la vitesse {clock.speed}.", C.lin, "mini")], tag)
+        return tips
+
     def draw_hud(self, state: GameState) -> None:
-        """Le bandeau : la saison et la date ; le temps ; le peuple en icones."""
+        """Le bandeau : la saison et la date ; le temps (_draw_time) ; le
+        peuple en icones."""
         clock = state.clock
         width = self.screen.get_width()
         layout = hud_layout(width)
@@ -2477,18 +2545,13 @@ class Renderer:
         else:
             theme.text(self.screen, f"an {clock.year}  ·  semaine {clock.week}", "petit", C.lin, (57, 28))
         mx, my = pygame.mouse.get_pos()
-        pause = layout["pause"]
-        theme.icon_button(self.screen, pause, "jouer" if clock.paused else "pause", True, _contains(pause, mx, my), active=clock.paused)
-        for n, rect in layout["speeds"].items():
-            lit = (not clock.paused) and n <= clock.speed
-            theme.button(self.screen, rect, str(n), "principal" if lit else "second", True, _contains(rect, mx, my), role="petit_gras")
+        tips = self._draw_time(clock, layout, mx, my)
         tribe = state.tribes[state.viewer]
         # LES COMPTES DU PEUPLE (2026-11-19) : chacun son nom, sa tendance sur
         # un mois (une pointe), sa couleur quand ca va mal ; le detail au survol.
         x = width - 16
         num = theme.font("chiffre")
         lab = theme.font("etiquette")
-        tips = None
         layout["accounts"] = {}
         for acc in hud_accounts(state):
             value = acc["value"]

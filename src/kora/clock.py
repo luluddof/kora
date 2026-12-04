@@ -10,6 +10,10 @@ dure un jour (state.step : voir gamestate.py). N'importe pas pygame.
 
 from src.kora.types import Season
 
+# Les semaines de jeu par seconde a chaque vitesse (l'interface les dit aussi :
+# la fiche des boutons du temps, render.Renderer._draw_time).
+WEEKS_PER_SECOND = {1: 2, 2: 4, 3: 6, 4: 8, 5: 10}
+
 
 class Clock:
     def __init__(self) -> None:
@@ -43,7 +47,7 @@ class Clock:
     def ticks_per_second(self) -> int:
         if self.paused:
             return 0
-        return {1: 2, 2: 4, 3: 6, 4: 8, 5: 10}[self.speed]
+        return WEEKS_PER_SECOND[self.speed]
 
     def set_speed(self, value: int) -> None:
         if value in (1, 2, 3, 4, 5):

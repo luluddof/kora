@@ -178,7 +178,12 @@ def test_keys_and_clicks_of_the_whole_game(monkeypatch, tmp_path):
         lambda r: need(r.side_hits.get("panel") == "peuples", r.side_hits.get("panel")) or _key(pygame.K_j),
         lambda r: need(r.side_hits.get("panel") == "journal", r.side_hits.get("panel")) or _key(pygame.K_ESCAPE),
         lambda r: need(r.side_hits.get("panel") is None, "Échap ferme le panneau") or wheel,
-        # Echap : le menu ; ses touches n'agissent plus sur la carte.
+        # Echap, rien d'ouvert, une bande choisie : il la deselectionne
+        # (2026-12-04) ; le menu ne s'ouvre pas encore (R agit sur la carte).
+        lambda r: need(r.map_mode == "zones", r.map_mode) or _key(pygame.K_ESCAPE),
+        lambda r: _key(pygame.K_r),
+        lambda r: need(r.map_mode == "ressources", "Échap a désélectionné, sans ouvrir le menu") or _key(pygame.K_z),
+        # Echap encore : le menu ; ses touches n'agissent plus sur la carte.
         lambda r: need(r.map_mode == "zones", r.map_mode) or _key(pygame.K_ESCAPE),
         lambda r: _key(pygame.K_r),
         lambda r: need(r.map_mode == "zones", "menu ouvert : R ne fait rien") or _click(_center(r.menu_hits["items"]["reprendre"])),

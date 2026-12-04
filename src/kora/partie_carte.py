@@ -51,8 +51,10 @@ from src.kora import (
     points,
 )
 from src.kora.globe import (
+    HEX_ROW_SHIFT,
     POLAR_VIEW,
     camera_holding,
+    camera_matrix,
     camera_level,
     camera_moved,
     camera_rotated,
@@ -60,6 +62,7 @@ from src.kora.globe import (
     camera_spun,
     camera_toward,
     holding_pull,
+    limb_radius,
     clamp_pitch,
     colrow_of_lonlat,
     dist_from_zoom,
@@ -68,6 +71,7 @@ from src.kora.globe import (
     lonlat_under,
     look_at_hex,
     look_at_offset,
+    offset_to_xyz,
     pixel_to_hex_globe,
     point_to_globe_screen,
     ray_point,
@@ -145,13 +149,26 @@ SPIN_EASE = 0.16
 SPIN_WINDOW = 0.08
 SPIN_MAX = 2000.0
 SPIN_MIN = 25.0
-# Les fleches : tant de pixels par seconde a l'ecran, a tous les zooms ; leur
-# butee lit les terres connues en tant de points de l'ecran (MapInput._land_in_view).
+# Les fleches : tant de pixels par seconde a l'ecran, a tous les zooms.
 # Gauche et droite font tourner la planete sur son axe ; pres d'un pole
 # (globe.POLAR_VIEW), ou ce serait faire tourner l'image, elles la deplacent
 # comme haut et bas : selon l'ecran.
 KEY_SPEED = 650.0
-LAND_SAMPLES = (9, 5)
+# LEUR BUTEE (MapInput._land_in_view) : un lieu connu reste au moins a tant de
+# pixels a l'interieur de la carte (sous la barre du haut). Elle lit TOUS les
+# lieux connus, projetes a l'ecran (known_places : par blocs de KNOWN_BLOCK x
+# KNOWN_BLOCK lieux, puis lieu par lieu au bord de l'ecran). 2026-12-04, le
+# testeur : "en vue lointaine, les fleches ne bougent presque pas" ; elle
+# lisait 9 x 5 points de l'ecran, et une petite tache exploree qui quittait le
+# point du milieu comptait comme "plus de terre" (sur sa partie, de tout loin :
+# la vue s'arretait apres 2 images sur 120, ses 1 839 lieux connus encore a
+# l'ecran).
+KEY_MARGIN = 80
+# ... et a tant de pixels du bord du disque de la planete (de tout loin, pres
+# du bord, le sol s'ecrase en un fil noir : la vue s'arretait sur une planete
+# qui semblait vide).
+LIMB_MARGIN = 60
+KNOWN_BLOCK = 8
 PAN_KEYS = {
     pygame.K_LEFT: (1, 0),
     pygame.K_RIGHT: (-1, 0),
@@ -283,6 +300,61 @@ def nearest_band_of(state, tid: int, near):
 def in_rect(rect, mx, my) -> bool:
     x, y, w, h = rect
     return x <= mx <= x + w and y <= my <= y + h
+
+
+def _angle(a, b) -> float:
+    dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    return math.acos(max(-1.0, min(1.0, dot)))
+
+
+def known_places(state, viewer) -> list:
+    """Les lieux connus (explores) d'un joueur, pour la butee des fleches :
+    des blocs de KNOWN_BLOCK x KNOWN_BLOCK lieux, chacun [son centre sur la
+    sphere, son rayon en radians (le coin le plus loin de sa boite : il
+    contient tous ses lieux), ses lieux (colonne, rangee)]. Garde sur la
+    partie et complete quand l'exploration grandit : seuls les blocs qui ont
+    un lieu de plus se refont (sa partie : 1 839 lieux, quelques ms ; une
+    fin de partie a 32 000 lieux : app._warm_tables, sous l'ecran de
+    chargement)."""
+    vis = vision_of(state, viewer)
+    explored = vis.explored if vis is not None else set()
+    memo = state.__dict__.get("_known_places")
+    if memo is None or memo["viewer"] != viewer or len(explored) < len(memo["seen"]):
+        memo = state.__dict__["_known_places"] = {"viewer": viewer, "seen": set(), "groups": {}, "blocks": {}, "list": []}
+    if len(explored) == len(memo["seen"]):
+        return memo["list"]
+    fresh = explored - memo["seen"]
+    memo["seen"] |= fresh
+    groups = memo["groups"]
+    size = KNOWN_BLOCK
+    dirty = set()
+    for h in fresh:
+        row = h.r
+        col = h.q + (row - (row & 1)) // 2  # world.axial_to_offset
+        key = (col // size, row // size)
+        cells = groups.get(key)
+        if cells is None:
+            cells = groups[key] = []
+        cells.append((col, row))
+        dirty.add(key)
+    width, height = state.world.width, state.world.height
+    for key in dirty:
+        cells = groups[key]
+        c0 = min(c for c, _r in cells) - HEX_ROW_SHIFT
+        c1 = max(c for c, _r in cells) + HEX_ROW_SHIFT
+        r0, r1 = min(r for _c, r in cells), max(r for _c, r in cells)
+        center = offset_to_xyz((c0 + c1) / 2.0, (r0 + r1) / 2.0, width, height)
+        # Le point d'une boite (longitudes, latitudes) le plus loin de son
+        # centre est un de ses coins.
+        radius = max(_angle(center, offset_to_xyz(c, r, width, height)) for c in (c0, c1) for r in (r0, r1))
+        memo["blocks"][key] = [center, radius, cells]
+    memo["list"] = list(memo["blocks"].values())
+    return memo["list"]
+
+
+def _place_xyz(col: int, row: int, world):
+    """Le point d'un lieu, ou il est dessine (globe.hex_to_globe_screen)."""
+    return offset_to_xyz(col + (HEX_ROW_SHIFT if row & 1 else -HEX_ROW_SHIFT), row, world.width, world.height)
 
 
 class MapInput:
@@ -558,27 +630,89 @@ class MapInput:
         return cam
 
     def _land_in_view(self, yaw: float, pitch: float, roll: float) -> bool:
-        """Une terre connue (exploree) se voit-elle a l'ecran pour cette vue ?
-        Lu en LAND_SAMPLES points de la carte ; la derniere reponse gardee
-        (les fleches tenues la redemandent a chaque image)."""
+        """Un lieu connu (explore) est-il dessine a l'ecran pour cette vue, a
+        KEY_MARGIN pixels au moins des bords de la carte, et a LIMB_MARGIN
+        pixels au moins du bord du disque de la planete (pres du bord, le sol
+        s'ecrase en un fil : de tout loin, la vue s'arretait sur une planete
+        toute noire) ? TOUS les lieux connus comptent (known_places), ou
+        qu'ils soient : un bloc entier dedans ou dehors se juge d'un coup (son
+        rayon borne ce qu'il couvre a l'ecran), un bloc a cheval sur un bord
+        lieu par lieu. La derniere reponse est gardee, et le bloc vu la
+        derniere fois passe d'abord (les fleches tenues la redemandent a
+        chaque image)."""
         cx, cy, focal, dist = self._view()
-        key = (yaw, pitch, roll, cx, cy, focal, dist, self.state.tick_count, self.state.viewer)
+        blocks = known_places(self.state, self.state.viewer)
+        vis = vision_of(self.state, self.state.viewer)
+        known = len(vis.explored) if vis is not None else 0
+        key = (yaw, pitch, roll, cx, cy, focal, dist, self.sw, self.sh, self.state.viewer, known)
+        # Les dernieres reponses (a la butee, les memes vues se redemandent a
+        # chaque image : la vue d'avant et les trois pas essayes).
         memo = getattr(self, "_land_memo", None)
-        if memo is not None and memo[0] == key:
-            return memo[1]
-        nx, ny = LAND_SAMPLES
+        if not isinstance(memo, dict):
+            memo = self._land_memo = {}
+        if key in memo:
+            return memo[key]
+        m = camera_matrix(yaw, pitch, roll)
+        left, right = KEY_MARGIN, self.sw - KEY_MARGIN
+        top, bottom = HUD_HEIGHT + KEY_MARGIN, self.sh - KEY_MARGIN
+        # Ce qui se dessine (globe.project_xyz) : devant le bord du disque ;
+        # et assez loin de ce bord, a l'ecran.
+        front = 0.98 / dist
+        disk = focal * limb_radius(dist) - LIMB_MARGIN
+        # Au plus tant de pixels par radian de sol (au centre de la vue ;
+        # moins ailleurs) : un bloc de rayon r tient dans r * scale pixels.
+        scale = focal / max(1e-6, dist - 1.0)
+
+        def seen_at(p) -> bool:
+            x = m[0][0] * p[0] + m[0][1] * p[1] + m[0][2] * p[2]
+            y = m[1][0] * p[0] + m[1][1] * p[1] + m[1][2] * p[2]
+            z = m[2][0] * p[0] + m[2][1] * p[1] + m[2][2] * p[2]
+            if z < front or dist - z <= 0.04:
+                return False
+            sx, sy = cx + focal * x / (dist - z), cy - focal * y / (dist - z)
+            return left <= sx <= right and top <= sy <= bottom and math.hypot(sx - cx, sy - cy) <= disk
+
+        world = self.state.world
+
+        def block_seen(block) -> bool:
+            c, r, cells = block[0], block[1], block[2]
+            x = m[0][0] * c[0] + m[0][1] * c[1] + m[0][2] * c[2]
+            y = m[1][0] * c[0] + m[1][1] * c[1] + m[1][2] * c[2]
+            z = m[2][0] * c[0] + m[2][1] * c[1] + m[2][2] * c[2]
+            side = math.sqrt(max(0.0, 1.0 - z * z))
+            cr, sr = math.cos(r), math.sin(r)
+            if z * cr + side * sr < front:
+                return False  # tout le bloc est derriere la planete
+            if z >= front and dist - z > 0.04:
+                sx, sy = cx + focal * x / (dist - z), cy - focal * y / (dist - z)
+                reach = r * scale + 1.0
+                off = math.hypot(sx - cx, sy - cy)
+                if sx + reach < left or sx - reach > right or sy + reach < top or sy - reach > bottom or off - reach > disk:
+                    return False  # tout le bloc est hors de la carte (ou sur le bord du disque)
+                if (
+                    z * cr - side * sr >= front
+                    and left + reach <= sx <= right - reach
+                    and top + reach <= sy <= bottom - reach
+                    and off + reach <= disk
+                ):
+                    return True  # tout le bloc est dedans
+            # A cheval sur le bord de la carte (ou de la planete) : lieu par
+            # lieu (leurs points se calculent une fois, gardes dans le bloc).
+            if len(block) < 4:
+                block.append([_place_xyz(col, row, world) for col, row in cells])
+            return any(seen_at(p) for p in block[3])
+
+        hint = getattr(self, "_land_hint", 0)
+        first = [hint] if 0 <= hint < len(blocks) else []
         seen = False
-        for i in range(nx):
-            for j in range(ny):
-                mx = self.sw * (i + 0.5) / nx
-                my = HUD_HEIGHT + (self.sh - HUD_HEIGHT) * (j + 0.5) / ny
-                h = pixel_to_hex_globe(mx, my, self.state.world, yaw, pitch, roll, cx, cy, focal, dist)
-                if h is not None and is_explored(self.state, h, self.state.viewer):
-                    seen = True
-                    break
-            if seen:
+        for i in first + [i for i in range(len(blocks)) if i != hint]:
+            if block_seen(blocks[i]):
+                seen = True
+                self._land_hint = i
                 break
-        self._land_memo = (key, seen)
+        if len(memo) >= 8:
+            memo.pop(next(iter(memo)))
+        memo[key] = seen
         return seen
 
     def _keys_pan(self) -> bool:
@@ -704,9 +838,19 @@ class MapInput:
         self.issue(commands.make(self.me(), "march", self.selected, target.id))
 
     def _on_key(self, event):
-        """Une touche (hors discussion) : Echap, panneaux, temps, modes de carte."""
+        """Une touche (hors discussion) : Echap, panneaux, temps, modes de carte.
+
+        ECHAP (2026-12-04, le testeur : "Echap ouvre le menu au lieu de
+        deselectionner la bande") fait ce qu'attend un joueur de jeux de
+        strategie, une chose par appui : il ferme d'abord ce qui est ouvert,
+        du dessus vers le dessous (le menu, une fenetre, la liste des cartes,
+        un grand ecran, un combat, un panneau, la fiche epinglee), puis il
+        DESELECTIONNE la bande choisie, et seulement alors il ouvre le menu."""
         if event.key == pygame.K_ESCAPE:
-            if self.ui["event_open"] is not None:
+            if self.menu_open:
+                # Le menu est par-dessus tout : il se ferme le premier.
+                self.menu_open = False
+            elif self.ui["event_open"] is not None:
                 self.close_event()
             elif self.ui["situation_open"] is not None:
                 self.close_situation()
@@ -724,8 +868,12 @@ class MapInput:
                 self.side_panel = None
             elif self.pinned_hex is not None:
                 self.pinned_hex = None
+            elif self.selected is not None:
+                # Rien d'ouvert : la bande choisie ne l'est plus (sa fiche
+                # s'en va ; refresh_selection garde ce choix).
+                self.selected = None
             else:
-                self.menu_open = not self.menu_open
+                self.menu_open = True
         elif self.menu_open or self.ui["event_open"] is not None or self.ui["found"] is not None or self.ui["situation_open"] is not None:
             pass
         elif self.side_panel == "savoirs" and event.key in (
@@ -748,7 +896,8 @@ class MapInput:
         elif event.key in ZOOM_KEYS:
             # + et - : un cran de zoom, vers le centre de l'ecran.
             self.wheel_zoom(ZOOM_KEYS[event.key])
-        elif event.key == pygame.K_SPACE:
+        elif event.key in (pygame.K_SPACE, pygame.K_PAUSE):
+            # Espace, ou la touche Pause des claviers (celle des jeux de strategie).
             self.toggle_pause()
         elif event.key == pygame.K_F1:
             # le tutoriel : l'ouvrir (la ou on l'avait laisse) ou le fermer

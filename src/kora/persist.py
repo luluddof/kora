@@ -281,6 +281,9 @@ def _view_to_json(view: dict | None) -> dict:
         "selected": view.get("selected"),
         "globe_yaw": float(view.get("globe_yaw", 0.0)),
         "globe_pitch": float(view.get("globe_pitch", 0.0)),
+        # La carte choisie (partie.view_dict ; 2026-12-04) : de l'ecran, pas
+        # du jeu (session.sync_digest ignore la vue).
+        "map_mode": str(view.get("map_mode") or "zones"),
     }
 
 

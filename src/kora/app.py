@@ -17,6 +17,10 @@ Le chargement se montre AVANT le calcul, etape par etape, avec une barre
 (_loading ; 2026-12-02 : des ecrans figes de 1 a 4 s sans rien a l'ecran) ;
 les planetes de l'ecran de creation se lisent dans un fil a part
 (_Worlds.warm : changer de planete ne fige plus l'ecran).
+Une partie chargee (Continuer, Charger) demarre EN PAUSE, sa vitesse
+gardee, et retrouve sa carte (_continue_boot ; 2026-12-04 : le temps
+repartait tout seul, la carte revenait a l'Influence) ; une nouvelle partie
+et le tutoriel aussi (clock.Clock nait en pause).
 """
 
 from __future__ import annotations
@@ -121,9 +125,18 @@ def _start_view(state, selected, sw: int, sh: int):
 
 def _continue_boot(worlds, sw: int, sh: int, path=None, say=None):
     """Une partie sauvegardee (par defaut la plus recente qui se lit :
-    persist.latest_save) ; None si elle ne se lit pas (elle reste ou elle
-    est : le menu Charger la montre). say(texte, part) : ou en est le
-    chargement (_loading)."""
+    persist.latest_save) : (le depart de Play, la carte choisie), ou None si
+    elle ne se lit pas (elle reste ou elle est : le menu Charger la montre).
+    say(texte, part) : ou en est le chargement (_loading).
+
+    UNE PARTIE CHARGEE DEMARRE EN PAUSE (2026-12-04, les testeurs : au
+    lancement, le temps repartait a la vitesse 5 avant qu'on ait regarde
+    quoi que ce soit ; la sauvegarde garde la pause et la vitesse du moment,
+    et la sauvegarde automatique se fait le temps en marche). La vitesse
+    choisie reste : Espace (ou le bouton) relance a cette vitesse. Comme une
+    partie neuve et le tutoriel (clock.Clock nait en pause). Decide ici, a
+    l'ecran : la sauvegarde et le jeu ne changent pas (l'empreinte ignore la
+    pause et la vitesse, session.sync_digest)."""
     say = say or (lambda _text, _part: None)
     path = path or latest_save()
     if path is None:
@@ -135,7 +148,9 @@ def _continue_boot(worlds, sw: int, sh: int, path=None, say=None):
     if loaded is None:
         return None
     state, view = loaded
-    return _start_view(state, partie_carte.refresh_selection(state, view.get("selected")), sw, sh)
+    state.clock.paused = True
+    boot = _start_view(state, partie_carte.refresh_selection(state, view.get("selected")), sw, sh)
+    return boot, view.get("map_mode") or partie.DEFAULT_MAP_MODE
 
 
 def _fresh_seed() -> int:
@@ -165,8 +180,12 @@ def _warm_tables(state) -> None:
     """Les tables du monde qui se calculent une fois, au premier besoin :
     ici, sous l'ecran de chargement, plutot qu'au milieu d'une semaine (la
     duree de l'hiver de chaque rangee : 75 ms au premier mois de la partie,
-    2026-12-02). Elles ne dependent que de la carte : rien ne change."""
+    2026-12-02). Elles ne dependent que de la carte : rien ne change. Et les
+    lieux connus du joueur, que lit la butee des fleches
+    (partie_carte.known_places : une exploration de fin de partie, plus de
+    100 ms la premiere fois)."""
     local_winter_weeks(state.world, offset_to_axial(0, 0))
+    partie_carte.known_places(state, state.viewer)
 
 
 def _settle_memory() -> None:
@@ -220,6 +239,9 @@ def run() -> None:
             break
         mp = None
         save_path = None
+        # La carte choisie (Relief, Ressources...) : celle de la partie
+        # chargee (sa vue), Influence pour une partie neuve.
+        map_mode = partie.DEFAULT_MAP_MODE
         if choice[0] in ("host", "join", "resume_mp"):
             out = _multiplayer(renderer, clock, worlds, choice)
             if out[0] == "quit":
@@ -236,10 +258,11 @@ def run() -> None:
             say("La partie se prépare...", 0.0)
             if choice[0] in ("continue", "load"):
                 save_path = latest_save() if choice[0] == "continue" else choice[1]
-                boot = _continue_boot(worlds, sw, sh, save_path, say)
-                if boot is None:
+                loaded = _continue_boot(worlds, sw, sh, save_path, say)
+                if loaded is None:
                     message = "Cette sauvegarde ne se lit pas (autre version du jeu ?)."
                     continue
+                boot, map_mode = loaded
             else:
                 save_path = new_save_path()
                 boot = _new_boot(worlds, choice[1], sw, sh, say)
@@ -248,7 +271,7 @@ def run() -> None:
         _settle_memory()
         # La premiere image de la carte se peint sous cet ecran.
         _loading(renderer, "La carte se dessine...", 0.9)
-        outcome, message = play(renderer, clock, boot, mp, save_path, director, tuto=choice[0] == "tuto")
+        outcome, message = play(renderer, clock, boot, mp, save_path, director, tuto=choice[0] == "tuto", map_mode=map_mode)
         if outcome == "quit":
             break
     pygame.quit()
@@ -562,8 +585,9 @@ def _multiplayer(renderer, clock, worlds, choice):
         pygame.display.flip()
 
 
-def play(renderer, clock, boot, mp=None, save_path=None, director=None, tuto: bool = False) -> tuple[str, str]:
+def play(renderer, clock, boot, mp=None, save_path=None, director=None, tuto: bool = False, map_mode: str | None = None) -> tuple[str, str]:
     """Une partie, jusqu'au retour au menu ("menu", message) ou au depart
     ("quit", ""). mp : la session multijoueur (session.py), sinon solo ;
-    save_path : sa sauvegarde (par defaut kora.json) ; director : la musique."""
-    return partie.Play(renderer, clock, boot, mp, save_path, director, tuto=tuto).run()
+    save_path : sa sauvegarde (par defaut kora.json) ; director : la musique ;
+    map_mode : la carte choisie (celle de la partie chargee)."""
+    return partie.Play(renderer, clock, boot, mp, save_path, director, tuto=tuto, map_mode=map_mode).run()

@@ -1,0 +1,255 @@
+Kora - Le temps et les gestes : une partie chargee attend le joueur, la
+vitesse qui tourne se voit, Echap dans l'ordre, les fleches de tout loin,
+la carte choisie qui revient
+=========================================================================
+Date : 2026-12-04. Statut : code, teste, joue dans le jeu entier pilote sur
+sa partie (copiee) ; sur la branche essai/temps (avec "textes et bulles" et
+"la camera des poles"), pas publie, pas d'exe construit (quelqu'un se
+servait de l'ordinateur : ni fenetre visible, ni souris).
+
+Les cinq defauts (sa partie, 1536 x 864, son ecran) :
+  1. Le temps repart tout seul au chargement d'une partie.
+  2. La vitesse active ne se voit pas (a la vitesse 5, les cinq boutons
+     allumes) ; la pause non plus.
+  3. Echap ouvre le menu alors qu'une bande est choisie ou qu'une chose
+     est ouverte.
+  4. De tout loin, les fleches bougent a peine la vue.
+  5. La carte choisie (Relief...) redevient "Influence" quand on revient a
+     la meme partie par le menu principal.
+
+POURQUOI LA METHODE NE L'AVAIT PAS VU : les tests regardaient des nombres
+internes (clock.paused apres load_game, renderer.map_mode, la camera qui
+change d'un epsilon), pas ce qu'il voit : la date qui avance sans lui, des
+boutons qui ont tous la meme couleur, un menu qui s'ouvre, un jeton qui
+bouge de 25 pixels en 2 secondes. Les cinq ont ete REPRODUITS d'abord dans
+le jeu entier pilote sur sa partie, avant toute correction (section 5 a).
+
+
+1. CE QUI CLOCHAIT (les causes)
+-------------------------------
+  1) LE TEMPS : persist garde l'etat de l'horloge (paused, speed) ; une
+     partie sauvee en marche (la sauvegarde automatique, ou "Menu
+     principal" pendant que le temps passe) se rechargeait EN MARCHE. Rien
+     ne decidait qu'une partie qu'on ouvre attend le joueur. Une nouvelle
+     partie et le tutoriel, eux, partaient en pause (clock.Clock nait en
+     pause) : les trois entrees ne se comportaient pas pareil.
+  2) LA VITESSE : draw_hud dessinait chaque bouton de vitesse "actif" si
+     sa vitesse <= la vitesse choisie (une jauge, 1 a n allumes) : a 5,
+     tout est allume. La pause n'etait qu'une icone (le bouton deux barres
+     / triangle), rien ne disait "en pause" en mots.
+  3) ECHAP : la chaine fermait les fenetres puis ouvrait le menu ; la
+     bande choisie (sa fiche en bas de l'ecran) ne comptait pas. Un joueur
+     de jeu de strategie attend : fermer ce qui est ouvert, puis
+     deselectionner, puis seulement le menu. Et Echap, menu ouvert, devait
+     d'abord fermer le menu.
+  4) LES FLECHES : leur butee (2026-12-02 : "la fleche tenue partait loin
+     dans le noir") demandait "une terre connue a l'ecran" en lisant 9 x 5
+     points de l'ecran. De tout loin, sa terre connue est une tache de
+     quelques pixels : elle tombe ENTRE les 45 points des le premier pas,
+     la butee croit qu'il n'y a plus de terre et arrete la vue. MESURE sur
+     sa partie : a l'arret, ses 1839 lieux connus etaient TOUS encore a
+     l'ecran ; la vue bougeait de 22 a 32 pixels (2 ou 3 images) en 2
+     secondes de fleche tenue.
+  5) LA CARTE : le mode de carte vivait seulement dans le Renderer ; le
+     menu principal recharge la partie depuis sa sauvegarde (une nouvelle
+     Play), qui repartait sur "zones" (Influence).
+
+
+2. CE QUI CHANGE (fichiers et fonctions)
+----------------------------------------
+  1) app._continue_boot met l'horloge en pause (state.clock.paused = True)
+     et garde la vitesse : "Continuer" et "Charger" ouvrent une partie qui
+     attend. Decide dans app (l'ecran), pas dans persist (la sauvegarde
+     rend ce qu'elle lit) ni dans la simulation (qui n'importe jamais
+     pygame) ; l'empreinte ne change pas. Nouvelle partie, tutoriel : en
+     pause (deja : clock.Clock) ; le multijoueur : en pause (deja :
+     session, au depart et a la reprise). CHOIX : les quatre entrees
+     demarrent en pause ; Espace (ou le bouton, ou la touche d'une
+     vitesse) lance le temps.
+  2) render.Renderer._draw_time (nouveau ; draw_hud l'appelle) : UNE
+     vitesse allumee, celle qui tourne (couleur pleine, "principal") ; les
+     autres eteintes. En pause, la vitesse choisie garde un contour et un
+     trait dessous (ocre), aucune en couleur pleine. Sous la pause, un
+     bandeau "En pause - Espace pour reprendre" (layout["pause_tag"],
+     cliquable : il relance le temps, layout.hud_hit -> "pause"). Bulles :
+     "Vitesse n - x semaines par seconde - Touche n", et pour la pause
+     "Le temps passe : vitesse n" / "Le temps est arrete - il reprend a la
+     vitesse n". Ce qui est dessine est ecrit dans layout["shown"]
+     ({"paused", "speeds": {n: "active" | "choisie" | ""}}) pour les tests.
+     clock.WEEKS_PER_SECOND (nouveau, les memes valeurs) : la bulle et
+     l'horloge lisent la meme table.
+  3) partie_carte.MapInput._on_key, Echap dans cet ordre : le menu ouvert
+     (il se ferme) ; l'evenement, la situation, la fondation (comme
+     avant) ; la liste des cartes ; les ecrans (savoirs, tribu...) ; le
+     combat ouvert ; le panneau de cote ; la case epinglee ; LA BANDE
+     CHOISIE (deselectionnee) ; et seulement alors le menu. La touche
+     Pause du clavier fait comme Espace. Le tutoriel (derniere fiche) le
+     dit.
+  4) partie_carte.known_places (nouveau) : tous les lieux connus du
+     joueur, ranges par blocs de 8 x 8 (KNOWN_BLOCK) ; chaque bloc a son
+     centre sur la planete et son rayon (l'angle qui couvre le bloc) ; tenu
+     a jour par morceaux (les lieux nouvellement explores seuls ; memo sur
+     l'etat, jamais par id()). MapInput._land_in_view les PROJETTE avec la
+     vraie camera (lacet, tangage, ROULIS) : un bloc tout dedans ou tout
+     dehors se juge d'un coup, un bloc a cheval point par point. Une terre
+     compte si elle est a KEY_MARGIN (80) pixels des bords de la carte ET a
+     LIMB_MARGIN (60) pixels dedans du disque de la planete (au bord, le
+     sol s'ecrase en un fil : la vue s'arretait sur une planete noire, un
+     fil de terre au bord). Les 8 dernieres reponses sont gardees (une
+     fleche tenue contre la butee ne refait pas le calcul). app._warm_tables
+     prepare known_places sous l'ecran de chargement. LAND_SAMPLES (les 9 x
+     5 points) disparait.
+  5) partie.DEFAULT_MAP_MODE ; Play(map_mode=...) ; partie.view_dict et
+     persist._view_to_json gardent "map_mode" dans la vue de la sauvegarde
+     (la vue n'entre ni dans l'empreinte ni dans sync_digest) ;
+     app._continue_boot la rend, app.run la passe a Play. Une sauvegarde
+     d'avant (sans map_mode), ou un mode inconnu : Influence.
+
+  Fichiers touches hors de ma liste (par necessite) : persist.py (une
+  ligne : la vue garde map_mode), clock.py (la table WEEKS_PER_SECOND, les
+  memes valeurs), tutoriel.py (la derniere fiche dit ce que fait Echap),
+  tests/test_app_clicks.py (sa sequence : Echap deselectionne avant
+  d'ouvrir le menu). Rien des deux autres chantiers (jauges, bandes,
+  situations, objectifs, panneaux ; savoirs, decisions, menu, bulles).
+
+
+3. MESURES (les indices ; la preuve est en 5)
+---------------------------------------------
+  Les fleches, sa partie copiee (an 2, 1839 lieux connus), 1536 x 864,
+  chaque fleche tenue 2 s (120 images), le deplacement du jeton de sa
+  bande a l'ecran (scratchpad : mesure_fleches.py) :
+                         avant                  apres
+  zoom 0,22 (tout loin)  22 a 32 px, 2-3 images  196 a 204 px, 22-23
+                                                  images, puis la butee,
+                                                  la terre a l'ecran
+  zoom 0,32              32 a 43 px              279 a 286 px, 33-34 images
+  zoom 0,60              65 px, 6 images         486 px, 64 images (de
+                                                  cote) ; 387 px, 42 images
+                                                  (haut, bas)
+  zoom 5,16 (de pres)    1192 px                 1192 px (inchange)
+  A la butee (0,22 et 0,60) : les 1839 lieux connus encore a l'ecran,
+  comme avant, mais la vue a fait 8 a 10 fois plus de chemin.
+  Le cout de la butee (zoom 0,6, sa partie) : 0,03 ms en moyenne par
+  image, 0,85 ms au pire (une premiere version a 2 ms, 19,5 ms au pire :
+  la trigonometrie de chaque lieu a chaque image ; d'ou les blocs, les
+  points gardes par bloc et les 8 reponses gardees). known_places la
+  premiere fois : 0,9 a 1,7 ms sur sa partie ; 120 a 157 ms pour 32 000
+  lieux connus eparpilles (le pire cas, sous l'ecran de chargement).
+
+
+4. CE QUI RESTE IMPARFAIT
+-------------------------
+  - CONTRE LA BUTEE, LA FLECHE DE COTE NE GLISSE PAS : de tout loin, la
+    terre connue arretee au bord gauche du disque, la fleche haut ne la
+    deplace que de 8 pixels (la vue ne glisse pas le long du bord : un pas
+    vers le haut l'eloignerait du centre). La fleche opposee repart bien
+    (gauche : 400 px). Le faire glisser le long du bord : propose a part.
+  - La butee demande UNE terre connue a 60 pixels dans le disque : une
+    autre tache peut tenir la vue pendant que sa bande est deja un fil au
+    bord (vu dans le jeu pilote, image 0023).
+  - La bulle du bouton pause couvre le debut du bandeau "En pause" pendant
+    qu'on le survole (le bandeau est sous le bouton).
+  - Questions pour lui, PAS faites (la consigne) : une pause a l'arrivee
+    d'une decision ou de la famine (dans le jeu pilote, a la vitesse 3, "Le
+    grand troupeau" a ete "decide d'office" sans qu'on le voie) ; le temps
+    qui continue quand la fenetre perd la main (Alt-Tab) ou est reduite ;
+    les touches 1 a 5 qui relancent le temps (comme RimWorld ; dans les
+    jeux Paradox elles changent la vitesse sans quitter la pause).
+  - La molette vers le noir (l'inexplore) donne un ecran tout noir ; Tab
+    ramene la bande, mais rien ne le dit (deja note le 2026-12-03).
+  - Le roulis de la camera n'est toujours pas sauvegarde (une partie
+    rechargee repart nord en haut sur sa bande) ; la carte choisie, elle,
+    revient.
+  - En multijoueur, le mode de carte n'est pas garde (la partie a
+    plusieurs se reprend depuis sa propre sauvegarde, sur Influence).
+
+
+5. JOUE (LA METHODE)
+--------------------
+  Le jeu entier pilote (tools/partie_pilotee.py, sans fenetre visible :
+  le joueur se servait de l'ordinateur), sa partie copiee
+  (partie_du_joueur.json), 1536 x 864, un APPDATA isole ; les images
+  regardees une par une.
+  a) AVANT (le code de la branche, sans ce chantier) : les cinq defauts
+     reproduits : Continuer -> la date avance seule ; a la vitesse 5 les
+     cinq boutons allumes ; Echap, bande choisie -> le menu ; de tout
+     loin, la fleche droite tenue -> 25 px ; Relief -> Menu principal ->
+     Continuer -> "Carte : Influence".
+  b) APRES :
+     - Continuer : "En pause - Espace pour reprendre" sous le bouton, la
+       vitesse 5 marquee (contour, trait), aucune en couleur pleine ; la
+       date ne bouge pas. Espace : seule la 5 s'allume, la date avance.
+       Les bulles de la vitesse 4 et de la pause, lues. Touche 3 : seule la
+       3 allumee.
+     - Echap, la bande choisie : sa fiche se ferme, pas de menu ; Echap :
+       le menu ; Echap : le menu se ferme.
+     - Molette jusqu'a la planete entiere ; fleche droite tenue 2,4 s : la
+       tache connue passe du centre au bord gauche (~190 px) et s'arrete,
+       visible ; fleche gauche : ~400 px jusqu'au bord droit ; bas : ~150
+       px. Haut, contre la butee : 8 px (section 4).
+     - Carte : Relief (la liste en bas a gauche) ; Tab (la bande) ;
+       vitesse 5 ; Echap, Echap (le menu) ; Menu principal ; Continuer :
+       "Carte : Relief", "En pause", la vitesse 5 marquee, la date fixe
+       pendant 5 secondes.
+     Vu en passant : entre deux ordres le jeu pilote tourne vraiment (12
+     ans a la vitesse 3 pendant une longue attente) : famine, decisions
+     decidees d'office ; c'est le jeu laisse seul, pas ce chantier.
+
+
+6. LES TESTS (ce qui est DESSINE, regle 4.10)
+---------------------------------------------
+  tests/test_le_temps_et_les_gestes.py :
+    - une partie sauvee en marche a la vitesse 5, rechargee par
+      app._continue_boot : le bandeau "En pause" dessine, la date fixe
+      pendant 90 images, aucun bouton de vitesse orange (pixels), la 5
+      "choisie" ; Espace : la date avance, seule la 5 est orange ;
+    - une nouvelle partie et le tutoriel demarrent en pause, le bandeau
+      dessine ;
+    - une seule vitesse allumee en marche (pixels de chaque bouton) ;
+    - un clic sur le bandeau relance le temps et ne donne aucun ordre ;
+    - Echap : la fiche de la bande disparait (sans menu), puis le menu
+      (ses pixels), puis il se ferme ;
+    - de tout loin (la vraie planete), chaque fleche deplace le jeton de
+      plus de 100 pixels en 20 images ;
+    - de tout loin, la fleche tenue 600 images s'arrete, et des lieux
+      connus restent DESSINES (leurs pixels ne sont pas noirs) ;
+    - Relief, puis la partie quittee et reprise : la legende du relief
+      dessinee ; une nouvelle partie : Influence.
+  Ces tests echouent sur le code d'avant (6 sur 8 ; les 2 autres, la
+  nouvelle partie et le tutoriel, passaient deja). tests/test_app_clicks.py
+  suit le nouvel ordre d'Echap.
+  Tous les tests : 1074 verts ; test_notes se plaint seulement des parties
+  automatiques des notes (notes.py write, a la fin de l'assemblage).
+  tools/empreinte.py check empreinte.json : IDENTIQUE (robot 417 et idle
+  313 semaines). tools/accents.py --dry : 0.
+
+
+7. REGLES NOUVELLES (a reporter dans docs/code/ajouter-un-systeme.txt,
+   section 4, a leur theme)
+---------------------------------------------------------------------
+  - LE TEMPS NE PART JAMAIS SANS UN GESTE DU JOUEUR : toute partie qu'on
+    ouvre (nouvelle, tutoriel, chargee, multijoueur) demarre en pause, sa
+    vitesse gardee. Cela se decide a l'ouverture (app), jamais dans persist
+    ni dans la simulation.
+  - UN CHOIX, UNE MARQUE : une rangee de boutons de choix (la vitesse...)
+    allume LE choix en cours, pas une jauge ; un etat qui arrete le jeu
+    (la pause) se dit en mots a l'ecran, pas seulement par une icone.
+  - ECHAP, DANS CET ORDRE : le menu ouvert, les fenetres, les listes, les
+    ecrans, le combat, le panneau de cote, la case epinglee, la selection,
+    puis le menu. Une chose nouvelle qui s'ouvre entre dans cette chaine
+    AVANT la selection (MapInput._on_key).
+  - UNE BUTEE SUR CE QUI EST CONNU lit TOUS les lieux connus projetes par
+    la vraie camera (known_places), avec ses marges (bords de l'ecran,
+    disque de la planete), jamais un echantillon de points de l'ecran (une
+    petite tache passe entre eux).
+  - CE QUE LE JOUEUR CHOISIT POUR SON ECRAN et qui doit revenir avec sa
+    partie (le mode de carte) va dans la vue de la sauvegarde
+    (partie.view_dict, persist._view_to_json) : elle n'entre pas dans
+    l'empreinte.
+
+  A reporter aussi : README (la ligne "Echap | Fermer une fenetre - menu"
+  devient "Fermer ce qui est ouvert - deselectionner - menu" ; une partie
+  chargee demarre en pause ; la touche Pause) ; carte-du-depot
+  (partie_carte : LAND_SAMPLES remplace par KEY_MARGIN, LIMB_MARGIN,
+  KNOWN_BLOCK et known_places ; partie.DEFAULT_MAP_MODE ;
+  Renderer._draw_time ; clock.WEEKS_PER_SECOND ; layout "pause_tag").
