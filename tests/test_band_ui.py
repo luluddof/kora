@@ -48,7 +48,7 @@ def test_stacked_bands_get_distinct_screen_spots():
     nid = split_band(st, 1)
     yaw, pitch = look_at_hex(st.bands[1].position, st.world.width, st.world.height)
     gcx, gcy, focal, dist = view_params(FOCUS_ZOOM, 1280, 720, 48)
-    spots = band_screen_positions(st, yaw, pitch, gcx, gcy, focal, dist)
+    spots = band_screen_positions(st, yaw, pitch, 0.0, gcx, gcy, focal, dist)
     assert spots[1][:2] != spots[nid][:2]
 
 

@@ -410,7 +410,7 @@ def main(argv) -> int:
         state.clock.paused = True
         hand.pressed = [False, False, False]
         for j, item in enumerate(refs):
-            play.globe_yaw, play.globe_pitch, play.zoom = item["cam"]
+            play.globe_yaw, play.globe_pitch, play.globe_roll, play.zoom = item["cam"]
             for attr in ("zoom_goal", "cam_goal", "spin", "zoom_anchor"):
                 if hasattr(play, attr):
                     setattr(play, attr, None)
@@ -484,7 +484,7 @@ def main(argv) -> int:
                 shot = pygame.Surface.copy(renderer.screen)
                 shots.setdefault(name, []).append(shot)
                 if "ecran" not in name:
-                    refs.append({"name": name, "shot": shot, "cam": (play.globe_yaw, play.globe_pitch, play.zoom)})
+                    refs.append({"name": name, "shot": shot, "cam": (play.globe_yaw, play.globe_pitch, play.globe_roll, play.zoom)})
         return res
 
     clock.tick = tick

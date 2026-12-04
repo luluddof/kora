@@ -118,8 +118,8 @@ def test_a_known_town_in_the_fog_opens_its_diplomacy_even_with_a_clan_chosen():
     play.sw, play.sh = 1280, 720
     play.globe_yaw, play.globe_pitch = app.look_at_hex(village.hex, st.world.width, st.world.height)
     gcx, gcy, focal, dist = view_params(play.zoom, play.sw, play.sh, HUD_HEIGHT)
-    x, y = hex_to_globe_screen(village.hex, st.world, play.globe_yaw, play.globe_pitch, gcx, gcy, focal, dist)
-    assert partie_carte.seen_village_at_pixel(st, x + 3, y, play.zoom, play.globe_yaw, play.globe_pitch, play.sw, play.sh) == 3
+    x, y = hex_to_globe_screen(village.hex, st.world, *play.cam(), gcx, gcy, focal, dist)
+    assert partie_carte.seen_village_at_pixel(st, x + 3, y, play.zoom, *play.cam(), play.sw, play.sh) == 3
     play._on_click(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(int(x), int(y)), button=1))
     assert play.side_panel == "peuples" and play.ui["people_pick"] == 3
     assert st.bands[1].order.kind.name == "STAY", "le clan ne part pas vers la ville"

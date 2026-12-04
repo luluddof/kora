@@ -302,7 +302,7 @@ def test_see_puts_the_band_in_the_free_map_not_under_the_panel():
     _frames(play, 90)
     panel = play.renderer.side_hits["box"]
     cx, cy, f, d = view_params(play.zoom, W, H, HUD_HEIGHT)
-    x, y = band_screen_positions(st, play.globe_yaw, play.globe_pitch, cx, cy, f, d)[band.id][:2]
+    x, y = band_screen_positions(st, *play.cam(), cx, cy, f, d)[band.id][:2]
     assert x < panel[0] - 30, (x, panel)
     card = (play.renderer.band_hits or {}).get("box")
     if card and card[0] < x < card[0] + card[2]:

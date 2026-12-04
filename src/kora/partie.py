@@ -798,15 +798,13 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         )
         if not blocked and not gesture and side_hit(self.renderer.side_hits, mx, my) is None:
             gcx, gcy, focal, dist = view_params(self.zoom, self.sw, self.sh, HUD_HEIGHT)
-            hx = pixel_to_hex_globe(
-                mx, my, self.state.world, self.globe_yaw, self.globe_pitch, gcx, gcy, focal, dist
-            )
+            hx = pixel_to_hex_globe(mx, my, self.state.world, *self.cam(), gcx, gcy, focal, dist)
             # La souris sur le jeton d'une bande : la fiche dit SA case, et
             # le sol sous son point (2026-12-03, le testeur : un jeton se
             # dessine a son point, parfois pres du bord de sa case, et deux
             # jetons serres s'ecartent ; la fiche du chef decrivait la case
             # voisine, sans "Vous").
-            token = partie_carte.token_at_pixel(self.state, mx, my, self.zoom, self.globe_yaw, self.globe_pitch, self.sw, self.sh)
+            token = partie_carte.token_at_pixel(self.state, mx, my, self.zoom, *self.cam(), self.sw, self.sh)
             sx, sy = mx, my
             if token is not None:
                 hx = token[0].position
@@ -816,7 +814,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             if hover_info is not None:
                 # Le sol de la forme sous la souris, ou sous le jeton (le
                 # monde sans grille).
-                hit = hit_globe((sx - gcx) / focal, (gcy - sy) / focal, self.globe_yaw, self.globe_pitch, dist)
+                hit = hit_globe((sx - gcx) / focal, (gcy - sy) / focal, *self.cam(), dist)
                 if hit is not None:
                     shape = self.renderer._planet_for(self.state.world).terrain_at(hit[0], hit[1])
                     hover_info["terrain_fr"] = terrain_fr(shape)
@@ -853,6 +851,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self.tech_pick,
             self.open_fight,
             self.ui,
+            globe_roll=self.globe_roll,
         )
         if self.mp is not None:
             render_menu.draw_mp_overlay(self.renderer, self.mp, self.state, self.chat_text)

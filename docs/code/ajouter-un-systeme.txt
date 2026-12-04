@@ -678,6 +678,34 @@ La carte du depot (section 4) donne cet ordre en detail.
     le clic gauche sur la carte agit au RELACHEMENT (au-dela de CLICK_SLOP
     pixels, c'est un glisser). Une touche nouvelle ne prend ni les fleches
     ni + et - (tests/test_controles.py ; 0.34.0).
+  - LA CAMERA A TROIS ANGLES (2026-12-03 ; le zoom "derapait" pres des
+    poles) : yaw, pitch ET roll (l'image tournee sur elle-meme). Toute
+    projection du globe prend le roulis juste apres l'inclinaison
+    (hex_to_globe_screen, point_to_globe_screen, hit_globe,
+    pixel_to_hex_globe, lonlat_under, rotate_xyz ; globe_draw, globe_gpu) ;
+    toute vue gardee le compte dans sa cle ; on lit et pose la camera
+    entiere (MapInput.cam(), set_cam). Un geste qui tient un point le tient
+    par globe.camera_holding (exact a toutes les latitudes ; l'axe de la
+    planete se redresse d'au plus NORTH_TURN_MAX par pas, jamais d'un coup) ;
+    les fleches le redressent par globe.camera_level, avec ce qu'elles font
+    tourner ; l'elan ne le redresse pas (il garde l'inclinaison de l'image).
+    JAMAIS un redressement avec le temps seul, sans geste (la planete lachee
+    tournait seule autour du centre de l'ecran : 250 pixels). L'axe se
+    redresse vers le PLUS PROCHE (le pole en haut ou en bas) : jamais un
+    demi-tour (passe un pole, un demi-tour renverse le sens de la main : la
+    vue revient au pole, un mur). Le tour est freine par l'ecart du point
+    tenu au pole (sinon, le pole sous la main, la calotte tourne comme une
+    toupie). SOUS LA MAIN (le glisser : camera_holding hand=True), il ne
+    vient qu'avec ce que la main fait tourner, jamais avec le temps (une
+    main lente verrait l'image pivoter seule). Pres d'un pole (POLAR_VIEW),
+    ni la molette ni les fleches ne le redressent : la molette ne fait que
+    tenir le point (un zoom avant puis arriere revient alors au pixel).
+    Seuls Tab et "Voir" remettent le nord en haut. Ce qui se mesure : le
+    point sous la souris a -90, 0 et +90 degres, la rotation de l'image
+    d'une image a l'autre, et des glissers LENTS REPETES, la main lachee
+    entre deux (le geste des testeurs ; un seul long glisser rapide ne le
+    montrait pas) (tests/test_regarder_les_poles.py, sur ce qui est
+    DESSINE).
   - UN CALQUE DE LA CARTE SE GARDE PAR CE QU'IL MONTRE : sa cle est ce qui
     change a l'ecran (la saison des rangees vues : Planet.view_season_gen
     ; les zones vues comparees a la fois d'avant : Planet.sync_zones),
@@ -842,8 +870,8 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   render_tech.py         ~1100 lignes
   ai.py                  ~1100 lignes
   chiefs.py              ~1100 lignes
-  render_menu.py         ~1000 lignes
   partie_carte.py        ~1000 lignes
+  render_menu.py         ~1000 lignes
 <<< fin auto >>>
 
   - Les systemes de l'etage 5 forment encore un cercle (ils s'importent en

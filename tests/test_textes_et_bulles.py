@@ -232,7 +232,7 @@ def test_the_tile_card_hides_neither_the_band_card_nor_the_band():
     # la fiche ne s'ouvre pas sur elle.
     band = st.bands[play.selected] if play.selected in st.bands else st.bands[partie_carte.first_player_band(st)]
     cx, cy, f, d = view_params(play.zoom, W, H, HUD_HEIGHT)
-    bx, by = band_screen_positions(st, play.globe_yaw, play.globe_pitch, cx, cy, f, d)[band.id][:2]
+    bx, by = band_screen_positions(st, *play.cam(), cx, cy, f, d)[band.id][:2]
     at = (int(bx) - 30, int(by) - 30)
     rect = _real_hover(play, at)
     assert rect is not None, "la fiche du lieu se montre"
@@ -257,7 +257,7 @@ def _map_point(play, st):
     cx, cy, f, d = view_params(play.zoom, W, H, HUD_HEIGHT)
     for dx, dy in ((220, -120), (-220, -120), (260, 40), (-260, 40), (160, 160)):
         at = (W // 2 + dx, H // 2 + dy)
-        if not play.renderer.covered(*at) and partie_carte.band_at_pixel(st, at[0], at[1], play.zoom, play.globe_yaw, play.globe_pitch, W, H) is None:
+        if not play.renderer.covered(*at) and partie_carte.band_at_pixel(st, at[0], at[1], play.zoom, *play.cam(), W, H) is None:
             return at
     raise AssertionError("pas de point libre sur la carte")
 
@@ -430,17 +430,17 @@ def test_hovering_your_band_token_describes_its_own_place():
     play.zoom = 0.35
     _frames(play, 2)
     cx, cy, f, d = view_params(play.zoom, W, H, HUD_HEIGHT)
-    spots = band_screen_positions(st, play.globe_yaw, play.globe_pitch, cx, cy, f, d)
+    spots = band_screen_positions(st, *play.cam(), cx, cy, f, d)
     neighbour = 0
     for band in clans:
         bx, by = spots[band.id][:2]
         for dx in range(-12, 13, 3):
             for dy in range(-12, 13, 3):
                 at = (int(bx) + dx, int(by) + dy)
-                hit = partie_carte.band_at_pixel(st, at[0], at[1], play.zoom, play.globe_yaw, play.globe_pitch, W, H)
+                hit = partie_carte.band_at_pixel(st, at[0], at[1], play.zoom, *play.cam(), W, H)
                 if hit is None or hit.id != band.id:
                     continue
-                under = pixel_to_hex_globe(at[0], at[1], st.world, play.globe_yaw, play.globe_pitch, cx, cy, f, d)
+                under = pixel_to_hex_globe(at[0], at[1], st.world, *play.cam(), cx, cy, f, d)
                 if under is not None and st.world.canonicalize(under) == st.world.canonicalize(band.position):
                     continue
                 neighbour += 1

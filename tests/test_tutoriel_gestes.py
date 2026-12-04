@@ -133,7 +133,7 @@ def _band_spot(st, play):
     band = st.bands[partie_carte.first_player_band(st)]
     _frames(play, 40)  # la camera a fini de glisser vers la bande
     cx, cy, f, d = view_params(play.zoom, W, H, HUD_HEIGHT)
-    x, y = band_screen_positions(st, play.globe_yaw, play.globe_pitch, cx, cy, f, d)[band.id][:2]
+    x, y = band_screen_positions(st, *play.cam(), cx, cy, f, d)[band.id][:2]
     return band, (round(x), round(y))
 
 

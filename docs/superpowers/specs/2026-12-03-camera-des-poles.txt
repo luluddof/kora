@@ -1,0 +1,342 @@
+Kora - La camera qui regarde les poles : le point vise reste sous la souris
+a toutes les latitudes, sans bascule
+=========================================================================
+Date : 2026-12-03. Statut : code, teste et mesure ; sur une branche, pas
+publie (il choisit quand l'assembler avec le reste) ; la partie jouee :
+voir 5.
+
+La demande (la session du chantier "fluide et net", 2026-12-03, a partir de
+ce que son testeur avait trouve : 2026-12-03-fluide-et-net.txt, section 6) :
+"Fais en sorte que le zoom a la molette garde le point vise sous la souris
+PARTOUT sur la planete, poles compris, sans bascule de la vue."
+
+POURQUOI LA METHODE NE L'AVAIT PAS VU : les gestes de la camera (0.34.0) se
+mesuraient a des latitudes moyennes (la ou est sa bande, et les tests :
+pitch 0,2) ; personne n'avait zoome vers un pole. Le testeur l'a vu en
+jouant (un zoom qui "derape"), la mesure l'a confirme ensuite. La meme
+famille de defaut (une camera qui ne peut pas faire ce que la main demande
+pres d'un point singulier) a ete cherchee AILLEURS : le glisser, l'elan, les
+fleches, la camera qui va a un lieu (Tab), l'image nette preparee d'avance
+pendant un geste (Renderer._ahead), le tutoriel qui mesure si la carte a
+bouge, la borne du glisser au bord du disque. Tous passent par la meme
+camera, tous sont repris (section 2).
+
+
+1. CE QUI CLOCHAIT (mesure a 1536 x 864, son ecran)
+---------------------------------------------------
+  - La camera gardait le nord en haut et son inclinaison s'arretait a 72
+    degres (globe.PITCH_LIMIT). Le pole nord est alors toujours sur la
+    verticale du milieu de l'ecran : un point de latitude L ne peut venir
+    sous une souris decalee de cote que si ce decalage (rapporte au rayon
+    de la planete) reste sous cos(L). Pres d'un pole, cos(L) est presque
+    nul : la souris un peu de cote suffit a l'empecher, QUELLE QUE SOIT la
+    limite d'inclinaison. Relever la limite ne suffit donc pas.
+  - Mesure : le point vise jusqu'a 272 pixels de la souris pendant un cran
+    (la camera d'avant, la ou elle essayait), jusqu'a 1000 pixels quand
+    elle lachait le point (partie_carte.MapInput._camera_step abandonnait).
+  - Le garder "au plus pres" avait ete essaye : la vue basculait d'un
+    demi-tour en une image (yaw -0,29 -> -2,05) en passant par-dessus le
+    pole. Mesure : des demi-tours d'une image a l'autre des 60 degres de
+    latitude.
+
+
+2. CE QUI A ETE FAIT (la cause : une camera a trois angles)
+------------------------------------------------------------
+  a. LE ROULIS (globe.py). La camera a trois angles : le lacet (yaw),
+     l'inclinaison (pitch, jusqu'a pi / 2 : PITCH_LIMIT) et le roulis (roll :
+     l'image tournee sur elle-meme). rotate_xyz et inverse_rotate le
+     prennent ; toute projection (hex_to_globe_screen, point_to_globe_screen,
+     hit_globe, pixel_to_hex_globe, lonlat_under) le prend juste apres
+     l'inclinaison. camera_matrix / camera_angles passent des angles a la
+     rotation et retour (le regard pile sur un pole garde le roulis d'avant).
+  b. TENIR LE POINT (globe.camera_holding). La plus petite rotation de la
+     planete qui amene le point tenu EXACTEMENT sous la souris ; puis un tour
+     autour de ce point (la seule liberte qui reste : le point ne bouge pas)
+     qui redresse l'AXE de la planete : le pole sur la verticale du milieu
+     de l'ecran, au-dessus OU au-dessous, celui des deux qui est le plus
+     PRES (globe._north_turn) : jamais de demi-tour. Loin des poles, c'est
+     le nord en haut : la camera d'avant, a l'identique quand elle le
+     pouvait (mesure : les memes vues a 0 et 30 degres). Si la souris est
+     trop de cote pour que ce soit possible : le plus pres possible (le
+     roulis le plus petit). Ce tour est BORNE a chaque pas : au plus
+     NORTH_TURN_MAX (8 degres), fois le sinus de l'ecart entre le point tenu
+     et le pole (le frein : le pole tout pres du point tenu, un petit tour
+     autour du point fait tourner toute la calotte ; sans ce frein, la
+     "toupie" du second testeur, 5). Ce que le tour peut prendre depend du
+     geste :
+       - la molette, loin des poles : TURN_PER_MOVE fois ce qu'a tourne la
+         planete, plus NORTH_SPEED (150 degres par seconde) fois le temps du
+         pas ;
+       - la molette, un pole a moins de POLAR_VIEW (25 degres) du centre de
+         la vue : RIEN. Elle ne fait que tenir le point. La souris immobile,
+         les points tenus sont sur un meme grand cercle et les rotations se
+         defont l'une l'autre : un zoom avant puis arriere revient
+         EXACTEMENT a la vue du depart (mesure : 0 pixel) ;
+       - la main (le glisser : hand) : HAND_TURN (4) fois ce qu'a tourne la
+         planete, JAMAIS avec le temps (une main lente voyait l'image pivoter
+         seule : le premier testeur, 5).
+     Le nord en haut ne revient que par Tab ou "Voir" (la camera glisse vers
+     le lieu, nord en haut : look_at, north_up_holding), ou en repassant le
+     pole a la main. L'axe ne se redresse JAMAIS avec le temps seul, sauf a
+     la molette loin des poles, et alors autour du point tenu sous la
+     souris.
+  c. LES GESTES (partie_carte.MapInput). La molette : le point vise sous la
+     souris a chaque image (plus de point lache, plus de repli vers le
+     centre ; de tres loin, la souris hors du disque, il va vers le bord de
+     la planete comme avant). Le glisser : camera_holding sous la main
+     (hand) : la planete suit la main par-dessus les poles et tout autour ;
+     passe un pole, elle reste a l'envers (le nord en bas) jusqu'a ce qu'on
+     le repasse ou qu'on appuie sur Tab. Lachee, elle ne tourne JAMAIS
+     seule (rien ne la redresse avec le temps : voir 5, le rejeu). Sa borne
+     au bord du disque (DRAG_SWING) se mesure a ce que la main demande
+     (globe.holding_pull), pas a l'axe qui se redresse. L'elan : une vitesse
+     de rotation (camera_spin, camera_spun) qui prolonge la main sans
+     toucher a l'axe : loin des poles l'image garde son inclinaison (nord en
+     haut, elle le reste ; penchee, elle le reste) ; pres d'un pole, la
+     rotation telle quelle. Les fleches : pres d'un pole, gauche et droite
+     font tourner l'image selon l'ecran (camera_rotated) ; ailleurs, la
+     planete sur son axe comme avant ; leur butee (les terres connues) lit
+     le roulis ; elles redressent l'axe avec ce qu'elles font tourner, comme
+     la main (globe.camera_level : HAND_TURN fois le pas, freine par l'ecart
+     du centre au pole, vers le plus proche ; rien a moins de POLAR_VIEW).
+     Tab et "Voir" : la camera glisse vers le lieu, nord en haut.
+  d. LE DESSIN. Le roulis passe partout : render.py (les vues gardees,
+     leurs cles, l'image reprojetee pendant un geste, l'image nette preparee
+     d'avance par la vitesse de rotation de la camera), globe_draw.py (les
+     rayons, _world_under, _screen_of, les rivieres), globe_gpu.py (le
+     programme de la carte graphique defait le roulis avant l'inclinaison,
+     comme inverse_rotate), les jetons, les combats, les situations, les
+     noms (qui restent droits, lisibles : ils ne tournent pas avec la
+     planete), le survol et les clics.
+  e. Le tutoriel mesure le deplacement de la carte par l'ecart des centres
+     de la vue (globe.camera_moved) ; l'extraction de l'axe d'une rotation
+     (camera_toward, camera_spin) reste juste pres d'un demi-tour.
+
+
+3. CE QUI A ETE MESURE (les indices ; la preuve est en 5)
+---------------------------------------------------------
+  Dans la vraie camera (MapInput), a 1536 x 864, latitudes -90 a +90 (23),
+  zooms de depart le plus loin, 1 et 3, 25 places de la souris, douze crans
+  en avant puis douze en arriere (refait avec la camera finale, apres le
+  second testeur) :
+  - l'ecart du point vise : 0,000 pixel (584 476 images, pire 6e-8) ;
+  - l'image ne tourne jamais de plus de 6,2 degres d'une image a l'autre
+    (la camera d'avant : des demi-tours d'un coup) ; pres des poles (75 a
+    90 degres), au plus 1,8 a 5,1 ;
+  - sur un cran entier, au plus 28 degres pres des poles (la camera
+    d'avant : 34 a 180 degres, en lachant le point de 272 pixels) ;
+    identique a l'equateur (3 degres) et a 30 degres (10 degres). Pres d'un
+    pole, cette rotation est celle de la planete qui garde le point sous la
+    souris (la molette n'y ajoute rien) ;
+  - pres d'un pole, la souris immobile, un zoom avant puis arriere revient
+    a la vue du depart : 0 pixel (avant le second testeur : 149 a 200) ;
+  - la vue finit nord EN BAS dans 2 essais sur 150 a 60 degres, 22 sur 150
+    au pole (voir 4 : c'est force).
+  Tests (tests/test_regarder_les_poles.py ; ils regardent ce qui est
+  DESSINE) :
+  - le point vise sous la souris a moins de 3 pixels, -90 a +90 degres,
+    l'image jamais tournee de plus de NORTH_TURN_MAX par image ;
+  - le glisser par-dessus le pole nord et le pole sud : le sol saisi sous
+    la souris a moins d'un pixel, sans bascule ;
+  - la planete peinte avec un roulis = l'image sans roulis tournee (moins
+    de 0,5 % des pixels a cote) ; les jetons tournent avec elle ;
+  - la carte graphique peint la meme planete que le processeur avec un
+    roulis (rien de plus que sans roulis) ;
+  - dans la vraie boucle du jeu, a son ecran : une tache de mer pres du
+    pole nord, la souris dessus et DE COTE, six crans en avant et neuf en
+    arriere : la mer est peinte sous le point vise a chaque image, son
+    centre peint a moins de 4 pixels (ou 15 % de son rayon) ; la vue a du
+    tourner (le roulis) pour la garder.
+  - (apres le premier testeur, 5) les glissers de main lente repetes vers
+    chaque pole, le monde entier a l'ecran : la vue passe le pole et
+    redescend dans l'autre hemisphere ; l'image tourne au plus de 20 degres
+    en un glisser de 50 pixels (mesure : 13 ; avant : 83 a 111) ; lachee,
+    la planete redresse son axe sans demi-tour, vers le plus proche ;
+  - (apres le second testeur, 5) la main de cote pres du pole ne fait plus
+    tourner la planete comme une toupie (la bande bouge de moins de 130
+    pixels pour ses glissers ; mesure : 81 ; avant : 248 a 378) ; la
+    molette sur une planete a l'envers ne la retourne pas par a-coups (moins
+    de 5 degres par cran ; avant : 39) ; pres du pole, un zoom avant puis
+    arriere revient a moins d'un pixel (penchee de 0, 40 et -70 degres ;
+    avant : 149 a 200) ; loin des poles, le nord reste en haut a la molette
+    et au glisser de cote ;
+  - (apres mon rejeu de ses gestes, 5) la vue pres du pole penchee de 60 a
+    120 degres, un glisser lent de 60 pixels a cote du pole, puis lachee :
+    sa bande bouge de moins de 150 pixels en tout (mesure : 130, dont 60 de
+    l'elan seul ; avant : 299, dont 250 APRES le lacher) ; les fleches ne
+    redressent l'axe qu'en bougeant (rien sans mouvement).
+  L'empreinte du jeu (tools/empreinte.py check empreinte.json) : IDENTIQUE
+  (la camera n'est pas la simulation). Tous les tests passent.
+
+
+4. CE QUI RESTE IMPARFAIT
+-------------------------
+  - Pres d'un pole, garder le point sous la souris peut finir la vue
+    par-dessus le pole, le nord EN BAS, ou penchee : par exemple un zoom
+    arriere, la souris sous le centre, a 60 degres de latitude et plus (le
+    centre de la vue doit passer le pole pour que le point reste sous la
+    souris : mesure, la vue finit a 86 degres de l'autre cote). C'est force
+    par la demande (nord en haut, le point quitterait la souris), et ca se
+    fait sans a-coup (6,2 degres par image au plus). Tab ou "Voir" remet le
+    nord en haut. A voir avec lui en jouant.
+  - Pres d'un pole (moins de 25 degres du centre de la vue), rien ne
+    redresse l'axe de lui-meme : une vue polaire penchee le reste.
+    Redresser autour du centre de l'ecran y fait tourner la calotte sous la
+    souris (la toupie du second testeur). Le nord revient par Tab, "Voir",
+    ou en s'eloignant du pole a la main. Ailleurs aussi, une planete lachee
+    penchee le reste (l'elan ne redresse rien) : la main, la molette ou Tab
+    la redressent ; une vue penchee de 90 degres a 55 de latitude, la main
+    qui glisse de 60 pixels la redresse en tournant autour d'elle (la bande
+    a 250 pixels en fait 110).
+  - Passe un pole a la main, la planete reste a l'envers de l'autre cote :
+    c'est voulu (la remettre a l'endroit sous la main, ou au relachement,
+    fait que le glisser suivant ramene la vue au pole : le mur du premier
+    testeur). Le nord revient en repassant le pole, par Tab ou "Voir".
+  - Glisser de cote, la main pres d'un pole, fait tourner la calotte autour
+    du pole (comme un globe de bureau) et deplace un peu la vue en latitude
+    (60 degres -> 42 a 44 apres un long glisser de cote) : la geometrie
+    d'une planete tenue sous la main.
+  - Un glisser qui part tout pres du bord de la planete peut faire glisser
+    le point saisi (la borne du glisser au bord du disque, DRAG_SWING,
+    comme avant ce chantier) : un aller-retour n'y revient pas toujours au
+    meme pixel. Ses allers-retours par-dessus le pole, rejoues dans le jeu,
+    reviennent a 5 et 1 pixel.
+  - Ses poles sont inexplores (noirs) dans sa partie : il les verra peu ;
+    la meme camera sert partout.
+  - Le roulis n'est pas sauvegarde : une partie rechargee repart nord en
+    haut sur la bande (comme avant).
+
+
+5. JOUE (LA METHODE)
+--------------------
+  - L'exe construit a part (dans un dossier d'essai, pas dist/Kora),
+    copie de sa derniere partie, APPDATA isole.
+  - Un testeur qui ne connait pas le code (33 minutes, trois essais dans
+    le jeu entier pilote, tools/partie_pilotee.py, sa partie copiee, 1536 x
+    864). Ce qui marche (vu dans ses images) : le zoom autour de sa bande
+    garde la bande sous la souris, en avant et en arriere, l'aller-retour
+    revient au meme pixel ; pas de bascule au zoom vers le pole nord ;
+    aucune planete penchee ou a l'envers apres ; aucune image figee pendant
+    les gestes (17 ms en moyenne). Ce qui n'allait pas, VRAI, CORRIGE :
+    - "Pres du pole sud, le glisser fait pivoter la planete d'un coup" (de
+      70 a 110 degres d'un glisser de 50 pixels a l'autre, la bande qui
+      saute de gauche a droite) ; "vers le pole nord, la planete se bloque,
+      on sent un mur". POURQUOI JE NE L'AVAIS PAS VU : mes tests du glisser
+      faisaient UN long glisser rapide (une image par pas, peu de temps) ;
+      lui, des glissers LENTS repetes, la main lachee entre deux. Deux
+      causes : sous la main, le nord revenait AVEC LE TEMPS (150 degres par
+      seconde : une main lente voit l'image pivoter seule) ; et passe le
+      pole, le but "nord en haut" demandait un demi-tour qui retournait le
+      sens de la main (le glisser suivant ramenait la vue au pole). La
+      meme famille cherchee ailleurs : l'elan et le relachement (un
+      demi-tour y faisait le meme mur : essaye, mesure, retire), les
+      fleches (leur butee les arrete avant les poles), la molette (elle
+      ramene le nord, mais tient le point sous la souris : mesuree en 3).
+      Corrige : camera_holding sous la main (2 c) ; rejoue (les memes
+      glissers, mesures en 3 ; tests/test_regarder_les_poles.py).
+    Pas de ce chantier (rien change), deja connus ou proposes a part :
+    les poles noirs (inexplores) ou il n'avait rien a suivre ; le panneau
+    de la bande qui cache le bas de la planete ; la bande difficile a
+    retrouver (Tab ne se dit nulle part, "Suivante" ne dit pas qu'elle
+    recentre) ; la bande blanche droite sur l'ecran titre (la neige de
+    l'hiver par rangees entieres : "la ligne droite des saisons") ; deux
+    saisons affichees ; la carte "Relief" qui redevient "Influence" apres le
+    menu ; la bulle d'aide qui reste pendant le zoom. Trouve, PAS corrige
+    (meme famille que les controles, propose a part) : les fleches, le
+    monde entier a l'ecran, bougent peu ou pas (la cause probable, lue
+    dans le code et pas encore mesuree : leur butee lit les terres connues
+    en 9 x 5 points de l'ecran ; une petite tache exploree qui quitte un de
+    ces points compte comme "plus de terre a l'ecran").
+  - Un SECOND testeur qui ne connait pas le code, sur la camera corrigee
+    apres le premier (194 ordres dans le jeu entier pilote, sa partie
+    copiee, 1536 x 864 ; il a trouve le pole sud en mesurant autour de quel
+    point la bande tourne). Ce qui marche (vu dans ses images) : le zoom
+    sur la bande et sur le pole revient au pixel ; hors des poles la
+    planete suit la main 1 pour 1 et le geste se defait au pixel ; sept
+    glissers dans le meme sens font un tour complet, a l'endroit ; aucune
+    image figee (29 ms au pire) ; Tab recentre en moins de 0,4 s, a
+    l'endroit ; le clic d'ordre tombe sous la souris. Ce qui n'allait pas :
+    - VRAI, CORRIGE : "pres du pole, un glisser de cote fait tourner la
+      planete comme une toupie" (60 pixels de main, la bande en fait 220 :
+      1 degre par pixel). Cause : pres du pole, un tour autour du point
+      tenu, ou du centre de l'ecran au relachement, fait tourner toute la
+      calotte. Corrige : le tour freine par l'ecart du point tenu au pole,
+      rien au relachement pres d'un pole (mesure : 378 -> 81 pixels).
+    - VRAI, CORRIGE : "apres le pole, la molette remet la planete a
+      l'endroit par a-coups" (30 a 45 degres par cran). Cause : le but
+      "nord en haut" pour la molette aussi. Corrige : l'axe se redresse vers
+      le plus proche partout, jamais par un demi-tour (39 -> 0 degre par
+      cran).
+    - VRAI, CORRIGE : "la souris au-dela du pole, chaque aller-retour de
+      zoom fait tourner la planete autour du pole" (la bande deplacee de 77
+      a 146 pixels). Cause : la molette redressait l'axe pres du pole, et le
+      zoom arriere ne le defaisait pas. Corrige : pres d'un pole la molette
+      ne fait que tenir le point ; l'aller-retour revient au pixel (mesure :
+      200 -> 0, a 0, 40 et -70 degres de penche).
+    - "Au moment de franchir le pole sud, la planete fait un saut" (20, 20,
+      puis 60 pixels d'un pas de 30) : rejoue par moi avec la camera
+      corrigee, la bande avance reguliere (voir ci-dessous).
+    - VRAI, CORRIGE (par la correction du lacher, ci-dessous) : "par-dessus
+      le pole et retour, la planete ne revient pas au meme endroit" (88 a
+      185 pixels). Je l'avais d'abord mis sur la borne du glisser au bord
+      du disque (DRAG_SWING ; ses glissers partaient a 216 pixels du
+      centre) ; ses ordres rejoues apres la correction du lacher reviennent
+      a 5 et 1 pixel : c'etait la planete lachee qui se redressait seule.
+    - Pas de ce chantier, deja connus ou proposes a part : le pole noir
+      (inexplore : rien ne dit ou est le nord) ; le panneau de la bande qui
+      cache le bas du disque et ne se ferme pas ; le marqueur de la bande
+      dessine a cheval sur le bord quand elle passe derriere l'horizon ; Tab
+      qui change de bande a chaque appui (peut-etre voulu).
+  - Moi, APRES la correction du second testeur : ses 194 ordres EXACTS
+    rejoues dans le jeu entier pilote (sa partie recopiee, 1536 x 864), la
+    bande suivie image par image (le point cyan de son jeton) et les
+    planches regardees. Il restait un defaut de la meme famille, VRAI,
+    CORRIGE : un glisser lent de 60 pixels a cote du pole sud (son ordre
+    53) faisait sauter la bande de 276 pixels, APRES le lacher. Cause :
+    l'elan sortait la vue de la zone du pole (de -71 a -65 degres) et la
+    planete lachee se redressait alors seule, avec le temps, de 75 degres
+    autour du centre de l'ecran. Corrige a la cause : rien ne redresse
+    l'axe avec le temps seul (l'elan garde l'inclinaison ; les fleches
+    redressent avec leur mouvement ; 2 c). Rejoue encore (ses 194 ordres) :
+    - son ordre 53 : 276 -> 88 pixels ; son glisser rapide pres du pole
+      (173) : 214 chez lui -> 38 ;
+    - le passage du pole sud par pas de 30 pixels (94 a 99) : la bande
+      avance de 22, 20, 16, 15, 10, 7 pixels, sans saut (lui : un saut de
+      66) ;
+    - la molette apres le pole (104 a 112) : l'image grandit autour de la
+      souris sans tourner (0,5 degre) et l'aller-retour revient au pixel
+      (lui : 30 a 45 degres par cran) ; la souris sur le pole et au-dela,
+      cinq crans en avant puis en arriere (175 a 180) : au pixel (lui : 77 a
+      146 pixels) ;
+    - par-dessus le pole nord et retour, quatre glissers aller et quatre
+      retour, vite puis lent (116 a 135) : la bande revient a 5 et 1 pixel
+      de son depart (lui : 91 et 185) ;
+    - Tab apres le pole (181, 192) : la bande au centre, a l'endroit ;
+    - aucune image figee hors du chargement de la partie (deux images de
+      58 et 60 ms, prises pendant que tous les tests tournaient en meme
+      temps sur la machine : ces gestes rejoues a vide, 34 ms au pire).
+  - Moi, APRES la correction du premier testeur, dans le jeu entier pilote
+    (sa partie, 1536 x 864, images regardees une a une) : ses glissers
+    exacts. Vers le pole
+    nord, au milieu, 36 glissers lents de 50 pixels : la bande descend sous
+    le panneau, la planete tourne par l'arriere et la bande revient par le
+    haut (image 39) puis redescend, a l'endroit comme au depart : un tour
+    complet, plus de mur. Vers le pole sud, de cote, 30 glissers : la bande
+    monte par la gauche, passe par-dessus, revient par le bas (image 68) et
+    remonte, sans saut de gauche a droite ni pivot (le testeur : 284 -> 285).
+    Puis Tab (la camera glisse sur la bande, nord en haut), la molette sur
+    la bande (elle reste sous la souris), trois grands glissers qui la font
+    sortir de l'ecran, Tab (retour, nord en haut), un clic : la bande y va,
+    vitesse 1, le temps avance. 60 images/s, pire image 29 ms.
+  - L'exe reconstruit a part avec la correction : lance comme un joueur le
+    lance, il tourne (15 s, 292 Mo, OpenGL et le pilote NVIDIA charges).
+    PAS joue a la souris dans l'exe : l'acces a l'ecran (computer-use) n'a
+    pas ete accorde pendant la session (la demande a expire sans reponse).
+  - Moi, AVANT la correction, dans le jeu entier pilote (sa partie,
+    1536 x 864) : Continuer, sa bande ; dezoom (sa terre exploree reste
+    sous la souris) ; la vue par-dessus le pole sud, la molette au milieu
+    puis sur sa bande au bord haut de la planete (elle reste sous la souris
+    en avant comme en arriere, 60 images/s, pire image 35 ms) ; le glisser
+    par-dessus le pole, lent puis vite (la bande suit la souris ; trop vite
+    hors de la planete, le point saisi va au bord, comme avant) ; Tab (la
+    camera glisse sur la bande, nord en haut).

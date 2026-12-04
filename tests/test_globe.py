@@ -43,15 +43,15 @@ def test_back_of_the_planet_is_hidden():
     world = make_filled_world(40, 20, Terrain.PLAINE)
     front = offset_to_axial(20, 10)
     back = offset_to_axial(0, 10)
-    shown = hex_to_globe_screen(front, world, 0.0, 0.0, 200, 200, 180, 2.4)
-    hidden = hex_to_globe_screen(back, world, 0.0, 0.0, 200, 200, 180, 2.4)
+    shown = hex_to_globe_screen(front, world, 0.0, 0.0, 0.0, 200, 200, 180, 2.4)
+    hidden = hex_to_globe_screen(back, world, 0.0, 0.0, 0.0, 200, 200, 180, 2.4)
     assert shown is not None
     assert hidden is None
 
 
 def test_click_on_globe_center_hits_the_facing_hex():
     world = make_filled_world(40, 20, Terrain.PLAINE, wrap_x=True)
-    hx = pixel_to_hex_globe(200, 200, world, 0.0, 0.0, 200, 200, 180, 2.4)
+    hx = pixel_to_hex_globe(200, 200, world, 0.0, 0.0, 0.0, 200, 200, 180, 2.4)
     assert hx is not None
     col, row = axial_to_offset(hx)
     assert 16 <= col <= 24
@@ -60,10 +60,10 @@ def test_click_on_globe_center_hits_the_facing_hex():
 
 def test_close_zoom_stays_on_the_sphere():
     world = make_filled_world(40, 20, Terrain.PLAINE, wrap_x=True)
-    hx = pixel_to_hex_globe(200, 200, world, 0.0, 0.0, 200, 200, 400, 1.12)
+    hx = pixel_to_hex_globe(200, 200, world, 0.0, 0.0, 0.0, 200, 200, 400, 1.12)
     assert hx is not None
     hidden = hex_to_globe_screen(
-        offset_to_axial(0, 10), world, 0.0, 0.0, 200, 200, 400, 1.12
+        offset_to_axial(0, 10), world, 0.0, 0.0, 0.0, 200, 200, 400, 1.12
     )
     assert hidden is None
 
@@ -101,13 +101,13 @@ def test_mid_zoom_keeps_sharp_hexes_not_a_tiny_texture():
 
 
 def test_globe_center_ray_hits_facing_lonlat():
-    hit = hit_globe(0.0, 0.0, 0.0, 0.0, 2.4)
+    hit = hit_globe(0.0, 0.0, 0.0, 0.0, 0.0, 2.4)
     assert hit is not None
     lon, lat, z = hit
     assert abs(lon) < 0.12
     assert abs(lat) < 0.12
     assert z > 0.8
-    assert hit_globe(4.0, 4.0, 0.0, 0.0, 2.4) is None
+    assert hit_globe(4.0, 4.0, 0.0, 0.0, 0.0, 2.4) is None
 
 
 def test_look_at_offset_puts_hex_near_screen_center():
@@ -117,7 +117,7 @@ def test_look_at_offset_puts_hex_near_screen_center():
     # Le centre d'un lieu : un quart de case de cote selon la rangee.
     yaw, pitch = look_at_offset(col + (0.25 if row & 1 else -0.25), row, 40, 20)
     cx, cy, focal, dist = view_params(FOCUS_ZOOM, 400, 400, 48)
-    pos = hex_to_globe_screen(h, world, yaw, pitch, cx, cy, focal, dist)
+    pos = hex_to_globe_screen(h, world, yaw, pitch, 0.0, cx, cy, focal, dist)
     assert pos is not None
     assert abs(pos[0] - cx) < 25
     assert abs(pos[1] - cy) < 25

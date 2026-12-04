@@ -294,7 +294,12 @@ def test_the_soft_fog_redone_by_rows_is_the_whole_blur():
 def test_the_camera_is_busy_while_the_hand_holds_or_it_glides():
     calm = dict(dragging=False, spin=None, cam_goal=None, zoom_goal=None, zoom=1.0, held=set())
     assert not MapInput.camera_busy(SimpleNamespace(**calm))
-    for key, value in (("dragging", True), ("spin", (0.02, 0.0)), ("cam_goal", (0.1, 0.2)), ("zoom_goal", 1.4)):
+    for key, value in (
+        ("dragging", True),
+        ("spin", (0.02, 0.0)),
+        ("cam_goal", (0.1, 0.2)),
+        ("zoom_goal", 1.4),
+    ):
         assert MapInput.camera_busy(SimpleNamespace(**{**calm, key: value})), key
     # Le zoom doux est arrive : plus rien ne bouge.
     assert not MapInput.camera_busy(SimpleNamespace(**{**calm, "zoom_goal": 1.0}))

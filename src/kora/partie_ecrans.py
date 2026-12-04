@@ -45,7 +45,7 @@ from src.kora import (
 )
 from src.kora import points
 from src.kora.gamestate import log_of
-from src.kora.globe import HEX_ROW_SHIFT, camera_holding, lonlat_from_offset, ray_point, view_params
+from src.kora.globe import HEX_ROW_SHIFT, lonlat_from_offset, north_up_holding, ray_point, view_params
 from src.kora.layout import FILTER_BY_HIT, HUD_HEIGHT, TREE_ZOOM_STEP, clamp_people_top, people_thumb, side_hit, side_layout, zoom_at
 from src.kora.world import axial_to_offset
 from src.kora.sim import player_home_hex
@@ -66,8 +66,8 @@ class ScreenClicks:
     # la camera centrait le point a l'ecran, et le panneau couvre la moitie
     # droite. free_spot : le milieu de la carte que rien ne cache (a gauche du
     # panneau ouvert, a droite de la colonne de gauche, au-dessus de la fiche
-    # de l'unite) ; look_free y pose le point (globe.camera_holding, comme le
-    # glisser). Tout ce qui MONTRE une chose (un bouton Voir, une ligne du
+    # de l'unite) ; look_free y pose le point (globe.north_up_holding : la
+    # camera y glisse, le nord en haut). Tout ce qui MONTRE une chose (un bouton Voir, une ligne du
     # journal, une alerte, un village) passe par look_free / look_band_free /
     # show_place_free.
 
@@ -103,7 +103,7 @@ class ScreenClicks:
         zoom = getattr(self, "zoom_goal", None) or self.zoom
         cx, cy, focal, dist = view_params(zoom, sw, sh, HUD_HEIGHT)
         point = ray_point((sx - cx) / focal, (cy - sy) / focal, dist, 0.9)
-        self.look_at(*camera_holding(lon, lat, point, self.globe_yaw, self.globe_pitch))
+        self.look_at(*north_up_holding(lon, lat, point, self.globe_yaw, self.globe_pitch))
 
     def look_band_free(self, band) -> None:
         """Le jeton de l'unite (son point, points.py) au milieu de la carte libre."""

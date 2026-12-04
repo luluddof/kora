@@ -41,7 +41,7 @@ class _Cam(partie_carte.MapInput):
         self.ui = {"event_open": None, "found": None, "situation_open": None}
         self.cam_init()
 
-    def _land_in_view(self, yaw, pitch):
+    def _land_in_view(self, yaw, pitch, roll):
         """Cette planete n'a pas de carte : toute est connue (la butee des
         fleches se juge sur une vraie partie, plus bas)."""
         return True
@@ -54,12 +54,12 @@ class _Cam(partie_carte.MapInput):
     def under(self, at):
         """(longitude, latitude) du sol sous ce pixel."""
         cx, cy, f, d = view_params(self.zoom, W, H, HUD_HEIGHT)
-        return globe.lonlat_under((at[0] - cx) / f, (cy - at[1]) / f, self.globe_yaw, self.globe_pitch, d)
+        return globe.lonlat_under((at[0] - cx) / f, (cy - at[1]) / f, *self.cam(), d)
 
     def where(self, lonlat):
         """Ce point du sol a l'ecran (None : derriere la planete)."""
         cx, cy, f, d = view_params(self.zoom, W, H, HUD_HEIGHT)
-        x, y, z = globe.rotate_xyz(*globe.xyz_from_lonlat(*lonlat), self.globe_yaw, self.globe_pitch)
+        x, y, z = globe.rotate_xyz(*globe.xyz_from_lonlat(*lonlat), *self.cam())
         return globe.project_xyz(x, y, z, cx, cy, f, d)
 
 
@@ -83,21 +83,29 @@ def test_the_grabbed_ground_stays_under_the_mouse_at_every_zoom():
 
 
 def test_the_view_never_jumps_near_a_pole():
-    """Pres d'un pole (la camera garde le nord en haut), un petit geste ne
-    fait jamais tourner la vue d'un coup : au plus DRAG_SWING fois la souris."""
-    cam = _Cam(zoom=1.0, pitch=PITCH_LIMIT)
-    cx, cy, f, d = view_params(cam.zoom, W, H, HUD_HEIGHT)
-    at = (W // 2 - 560, HUD_HEIGHT + 60)
-    cam.start_drag(3, at)
-    scale = globe.ground_scale(d, f)
-    for i in range(60):
-        nxt = (at[0] + (3 if i % 2 else -2), at[1] + 3)
-        y0, p0 = cam.globe_yaw, cam.globe_pitch
-        cam.drag_to(nxt)
-        swing = scale * math.hypot((cam.globe_yaw - y0) * math.cos(p0), cam.globe_pitch - p0)
-        assert swing <= partie_carte.DRAG_SWING * math.hypot(nxt[0] - at[0], nxt[1] - at[1]) + 2.01
-        assert abs(cam.globe_pitch) <= PITCH_LIMIT + 1e-9
-        at = nxt
+    """Pres d'un pole, un petit geste ne fait jamais bouger la vue d'un
+    coup : son centre au plus DRAG_SWING fois la souris (globe.camera_moved),
+    plus le nord qui revient (NORTH_SPEED par seconde) ; l'image tourne sur
+    elle-meme d'au plus NORTH_TURN_MAX par pas."""
+    for pitch in (1.25, 1.45, PITCH_LIMIT, -1.45):
+        cam = _Cam(zoom=1.0, pitch=pitch)
+        cx, cy, f, d = view_params(cam.zoom, W, H, HUD_HEIGHT)
+        at = (W // 2 - 560, HUD_HEIGHT + 60)
+        cam.start_drag(3, at)
+        scale = globe.ground_scale(d, f)
+        for i in range(60):
+            nxt = (at[0] + (3 if i % 2 else -2), at[1] + 3)
+            before = cam.cam()
+            cam.now += 1 / 60
+            cam.drag_to(nxt)
+            swing = scale * globe.camera_moved(before, cam.cam())
+            north = scale * (globe.NORTH_SPEED / 60 + globe.TURN_PER_MOVE * swing / scale)
+            assert swing <= partie_carte.DRAG_SWING * math.hypot(nxt[0] - at[0], nxt[1] - at[1]) + 2.01 + north, (pitch, i, swing)
+            m0, m1 = globe.camera_matrix(*before), globe.camera_matrix(*cam.cam())
+            d_ = globe._mul(m1, tuple(zip(*m0)))
+            assert abs(math.atan2(d_[1][0] - d_[0][1], d_[0][0] + d_[1][1])) <= globe.NORTH_TURN_MAX + 1e-6
+            assert abs(cam.globe_pitch) <= PITCH_LIMIT + 1e-9
+            at = nxt
 
 
 def test_the_wheel_zooms_toward_the_mouse_smoothly():
@@ -158,7 +166,7 @@ def test_a_fling_glides_a_little_and_a_click_stops_it():
     cam.end_drag()
     assert cam.spin is None
     # Un clic arrete l'elan.
-    cam.spin = (2.0, 0.0)
+    cam.spin = (0.0, 2.0, 0.0)
     cam._cam_stop()
     yaw = cam.globe_yaw
     cam.frames(10)
@@ -226,7 +234,7 @@ def _move(at):
 def test_the_game_starts_on_the_band_token(monkeypatch):
     st, play = _real_play()
     cx, cy, f, d = view_params(play.zoom, W, H, HUD_HEIGHT)
-    spot = partie_carte.band_screen_positions(st, play.globe_yaw, play.globe_pitch, cx, cy, f, d)[play.selected]
+    spot = partie_carte.band_screen_positions(st, *play.cam(), cx, cy, f, d)[play.selected]
     assert _gap(spot, (cx, cy)) < 1.0, "la camera de départ est sur le jeton, pas sur le centre du lieu"
 
 
@@ -262,13 +270,13 @@ def test_a_wheel_notch_in_the_real_loop_keeps_the_ground_under_the_mouse(monkeyp
     st, play = _real_play()
     at = (W // 2 + 200, H // 2 - 100)
     cx, cy, f, d = view_params(play.zoom, W, H, HUD_HEIGHT)
-    ground = globe.lonlat_under((at[0] - cx) / f, (cy - at[1]) / f, play.globe_yaw, play.globe_pitch, d)
+    ground = globe.lonlat_under((at[0] - cx) / f, (cy - at[1]) / f, *play.cam(), d)
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: at)
     _send(play, pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=-1, flipped=False, precise_x=0.0, precise_y=-1.0))
     for _ in range(30):
         _send(play)
     cx, cy, f, d = view_params(play.zoom, W, H, HUD_HEIGHT)
-    x, y, z = globe.rotate_xyz(*globe.xyz_from_lonlat(*ground), play.globe_yaw, play.globe_pitch)
+    x, y, z = globe.rotate_xyz(*globe.xyz_from_lonlat(*ground), *play.cam())
     assert _gap(globe.project_xyz(x, y, z, cx, cy, f, d), at) < 2.0
 
 
@@ -292,12 +300,12 @@ def test_an_arrow_held_stops_before_the_known_lands_leave_the_screen():
     puis s'arrete ; la fleche opposee repart aussitot."""
     st, play = _real_play()
     yaw = play.globe_yaw
-    assert play._land_in_view(play.globe_yaw, play.globe_pitch)
+    assert play._land_in_view(*play.cam())
     play.held.add(pygame.K_RIGHT)
     for _ in range(900):
         play.camera_step(1 / 60)
     assert play.globe_yaw != yaw, "la fleche a fait avancer la vue"
-    assert play._land_in_view(play.globe_yaw, play.globe_pitch), "une terre connue reste à l'écran"
+    assert play._land_in_view(*play.cam()), "une terre connue reste à l'écran"
     stopped = play.globe_yaw
     for _ in range(30):
         play.camera_step(1 / 60)
