@@ -48,8 +48,8 @@ bas au plus haut :
   10  la sauvegarde, le reseau, les essais
        persist, session, essai
   -  l'interface (pygame)
-       app, cadence, glisse, globe, globe_draw, globe_gpu, layout, look,
-       music, objectifs, partie, partie_carte, partie_ecrans, render,
+       app, cadence, glisse, globe, globe_draw, globe_gpu, layout, lexique,
+       look, music, objectifs, partie, partie_carte, partie_ecrans, render,
        render_batiments, render_battle, render_country, render_decisions,
        render_menu, render_numbers, render_objectifs, render_panels,
        render_peuples, render_situations, render_tech, render_trade,
@@ -851,27 +851,27 @@ Les plus gros modules (a decouper quand un chantier y touche, et
 seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
-  render.py              ~2900 lignes
+  render.py              ~3100 lignes
   globe_draw.py          ~2300 lignes
   situations.py          ~2000 lignes
   events.py              ~1800 lignes
   tech.py                ~1700 lignes
   sim.py                 ~1700 lignes
   diplo.py               ~1600 lignes
+  theme.py               ~1500 lignes
   battle.py              ~1500 lignes
   events_data.py         ~1400 lignes
-  render_village.py      ~1400 lignes
   villages.py            ~1400 lignes
+  render_tech.py         ~1400 lignes
+  render_village.py      ~1400 lignes
   goods.py               ~1300 lignes
   world.py               ~1300 lignes
   decisions.py           ~1300 lignes
-  theme.py               ~1200 lignes
+  partie_carte.py        ~1200 lignes
   layout.py              ~1100 lignes
-  partie_carte.py        ~1100 lignes
-  render_tech.py         ~1100 lignes
+  render_menu.py         ~1100 lignes
   ai.py                  ~1100 lignes
   chiefs.py              ~1100 lignes
-  render_menu.py         ~1000 lignes
 <<< fin auto >>>
 
   - Les systemes de l'etage 5 forment encore un cercle (ils s'importent en
