@@ -2447,13 +2447,29 @@ class Renderer:
         la carte s'il y a mieux (cover_rects, le panneau lateral ouvert)
         (theme.place_near ; 2026-12-03)."""
         w, h = self.screen.get_size()
-        shun = self.cover_rects()
+        shun = self.cover_rects() + self.panel_rects()
         side = getattr(self, "side_hits", None) or {}
-        if side.get("panel") and side.get("box"):
-            shun.append(side["box"])
         shun.extend((side.get("tabs") or {}).values())
         shun.extend(r for r in (side.get("tab_savoirs"), side.get("tab_journal")) if r)
         return theme.place_near(tw, th, mx, my, w, h, shun, getattr(self, "keep_rects", ()), HUD_HEIGHT + 8)
+
+    def panel_rects(self) -> list:
+        """Les panneaux ouverts qui cachent la carte : le panneau lateral
+        (l'arbre des savoirs, la tribu, les peuples, le journal) et le grand
+        ecran ouvert. La fiche d'un lieu ne se pose JAMAIS dessus (draw_hover ;
+        2026-12-04 : la souris dans la mince marge de l'arbre ouvrait la fiche
+        "Vallee" par-dessus la fiche du savoir)."""
+        from src.kora import screens
+
+        out = []
+        side = getattr(self, "side_hits", None) or {}
+        if side.get("panel") and side.get("box"):
+            out.append(side["box"])
+        for s in screens.SCREENS:
+            box = (getattr(self, s.hits, None) or {}).get("box")
+            if box:
+                out.append(box)
+        return [r for r in out if r and len(r) == 4 and r[2] > 0]
 
     def draw_hover(self) -> None:
         """La fiche de survol d'une case, par-dessus la fiche de la bande, la
@@ -2467,8 +2483,11 @@ class Renderer:
         if card is not None:
             info, mx, my, tw, th = card
             tx, ty = self.hover_place(mx, my, tw, th)
-            self.hover_rect = (tx, ty, tw, th)
-            self._draw_inspect_card(info, tx, ty, tw, th, pinned=False)
+            # Un panneau ouvert ne laisse pas de place (l'arbre des savoirs
+            # couvre l'ecran) : pas de fiche, plutot qu'une fiche sur lui.
+            if not any(theme.overlap((tx, ty, tw, th), r) for r in self.panel_rects()):
+                self.hover_rect = (tx, ty, tw, th)
+                self._draw_inspect_card(info, tx, ty, tw, th, pinned=False)
         preview = getattr(self, "_attack_preview", None)
         if preview:
             self.draw_attack_preview(preview)

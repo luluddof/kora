@@ -252,6 +252,29 @@ def test_the_tile_card_leaves_the_side_panel_alone_when_it_can():
     assert theme.overlap(rect, panel) == 0, (rect, panel)
 
 
+
+def test_the_tile_card_never_lands_on_an_open_panel():
+    """2026-12-04 : la souris dans la mince marge de l'arbre des savoirs (la
+    carte s'y voit sur quelques pixels) ouvrait la fiche "Vallee" PAR-DESSUS
+    la fiche du savoir. Un panneau qui couvre l'ecran ne laisse pas de place :
+    pas de fiche. Un panneau etroit (la tribu) en laisse : la fiche se pose a
+    cote, jamais dessus."""
+    st, play = _play()
+    play.side_panel = "savoirs"
+    _frames(play, 3)
+    panel = play.renderer.side_hits["box"]
+    for at in ((panel[0] - 4, H - 140), (panel[0] + panel[2] + 4, H // 2), (panel[0] - 4, H // 2)):
+        if at[0] < 0 or at[0] >= W:
+            continue
+        rect = _real_hover(play, at)
+        assert rect is None or theme.overlap(rect, panel) == 0, (at, rect, panel)
+    play.side_panel = "tribu"
+    _frames(play, 3)
+    panel = play.renderer.side_hits["box"]
+    rect = _real_hover(play, (panel[0] - 40, H // 2))
+    assert rect is not None, "a cote d'un panneau etroit, la fiche se montre"
+    assert theme.overlap(rect, panel) == 0, (rect, panel)
+
 def _map_point(play, st):
     """Un point de la carte libre (sur le globe, sous aucune fiche), loin de la bande."""
     cx, cy, f, d = view_params(play.zoom, W, H, HUD_HEIGHT)
