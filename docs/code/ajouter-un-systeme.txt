@@ -867,10 +867,10 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   decisions.py           ~1300 lignes
   theme.py               ~1200 lignes
   layout.py              ~1100 lignes
+  partie_carte.py        ~1100 lignes
   render_tech.py         ~1100 lignes
   ai.py                  ~1100 lignes
   chiefs.py              ~1100 lignes
-  partie_carte.py        ~1000 lignes
   render_menu.py         ~1000 lignes
 <<< fin auto >>>
 
