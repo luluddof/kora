@@ -669,3 +669,34 @@ def test_a_clan_short_of_food_is_said_du_clan_and_il(monkeypatch):
     assert "s'il reste où il est" in text, text
     tip = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")["tip"]
     assert "de le " not in " ".join(line for line, _c, _r in tip)
+
+
+
+def test_the_decisions_tab_stays_once_it_came():
+    """2026-12-04, le testeur : avant le premier village, l'onglet Decisions
+    ne venait qu'avec une decision possible ; apres une famine a 0 vivre
+    (le cout est une condition), plus rien ne l'etait et le bouton
+    DISPARAISSAIT de la colonne. Venu, il reste : on le voit dessine."""
+    from src.kora import render_decisions
+
+    st, play = _play()
+    real_rows = render_decisions._rows
+
+    def rows_all(status):
+        def fake(r, state, ui):
+            out = real_rows(r, state, ui)
+            return {did: dict(row, status=status) for did, row in out.items()}
+        return fake
+
+    _frames(play, 3)
+    tabs = lambda: set((play.renderer.side_hits.get("tabs") or {}).keys())
+    real = render_decisions._rows
+    try:
+        render_decisions._rows = rows_all("possible")
+        _frames(play, 2)
+        assert "decisions" in tabs(), "une decision possible : l'onglet vient"
+        render_decisions._rows = rows_all("manque")
+        _frames(play, 2)
+        assert "decisions" in tabs(), "plus rien de possible : l'onglet reste"
+    finally:
+        render_decisions._rows = real

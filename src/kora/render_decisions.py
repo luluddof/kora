@@ -144,10 +144,21 @@ def _rows(r, state, ui) -> dict:
 def decisions_ready(r, state, ui) -> bool:
     """L'onglet vient avec le premier village, ou une decision possible ou
     deja prise (en repos) ; ouvert, il reste (2026-12-02 : le bouton
-    disparaissait sous l'ecran ouvert quand plus rien n'etait possible)."""
+    disparaissait sous l'ecran ouvert quand plus rien n'etait possible).
+    VENU, IL RESTE (2026-12-04, le testeur : apres une famine a 0 vivre,
+    plus rien n'etait possible, le cout etant une condition, et le bouton
+    disparaissait au moment ou l'on cherchait la grande chasse) : l'ecran
+    dit alors ce qui manque. Le souvenir se garde sur la partie (une memoire
+    d'affichage, hors de la sauvegarde)."""
     if ui.get("decisions_open") or sites.of_tribe(state, state.viewer, "village"):
         return True
-    return any(row["status"] in ("possible", "repos") for row in _rows(r, state, ui).values())
+    seen = state.__dict__.setdefault("_decisions_tab_seen", set())
+    if state.viewer in seen:
+        return True
+    if any(row["status"] in ("possible", "repos") for row in _rows(r, state, ui).values()):
+        seen.add(state.viewer)
+        return True
+    return False
 
 
 def decisions_alert(r, state, ui) -> bool:
