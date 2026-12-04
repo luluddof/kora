@@ -241,12 +241,14 @@ def draw_tribe(r, state, layout, ui) -> None:
     camps = len(sites.of_tribe(state, state.viewer, "camp"))
     caches = len(sites.of_tribe(state, state.viewer, "cache"))
     civ = civ_of(state, tribe)
+    # Le compte des bandes en mots (2026-12-04, le testeur : "2/8 bandes" se
+    # lisait "la bande 2 sur 8") ; la ligne ne deborde jamais du panneau.
     stats = (
-        f"Prestige {tribe.prestige}  ·  {pop} personnes  ·  {tribe_band_count(state, state.viewer)}/{max_bands_of(state, state.viewer)} bandes"
-        + f" (civilisation {civ_band_count(state, civ)}/{civ_band_cap(state, civ)})"
+        f"Prestige {tribe.prestige}  ·  {pop} personnes  ·  {francais.nombre(tribe_band_count(state, state.viewer), 'bande')}, {max_bands_of(state, state.viewer)} au plus"
+        + f" (civilisation : {civ_band_count(state, civ)} sur {civ_band_cap(state, civ)})"
         + f"  ·  campements {camps}/{know.camps}  ·  caches {caches}/{know.caches}"
     )
-    _text(r, r.tiny, stats, NOTE, bx + 18, by + 40)
+    _text(r, r.tiny, r._fit(r.tiny, stats, bw - 36), NOTE, bx + 18, by + 40)
     # Le chef.
     y = by + 64
     heart = chiefs.chief_band(state, state.viewer)

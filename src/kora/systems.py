@@ -30,6 +30,11 @@ part ailleurs, on dit ou il se branche sur le reste du jeu :
                  (state, site) -> multiplicateur
   FOOD_ADVICE    les conseils possibles a une bande qui va manquer de
                  vivres ; (state, band) -> [conseils]
+  FORAGE_MULT    ce qui multiplie la collecte d'une bande sur un lieu, en
+                 plus des savoirs (le trait de son chef, les pistes de son
+                 pays) ; (state, band, lieu) -> multiplicateur. Lu par ce qui
+                 PREVOIT (bands.forage_now, bands.provisions) ;
+                 sim.collect_food_steps applique ces memes facteurs.
 
 Un systeme nouveau : son module, puis UNE ligne dans chaque tableau ou il
 intervient ; le reste du jeu n'a pas a l'importer. L'ordre des tableaux
@@ -156,6 +161,14 @@ EVENT_VOCABULARY = ("goods", "money", "numbers", "ai_war", "turning", "ravage")
 # possibles MAINTENANT pour cette bande (2026-12-02, le testeur : "achetez du
 # grain" sans village ni commerce).
 FOOD_ADVICE = ("decisions.food_advice",)
+
+# Ce que la collecte d'une bande gagne sur un lieu, en plus des savoirs (le
+# trait de son chef : chiefs.band_food ; les pistes de son pays :
+# influence.is_home et home_food) ; (state, band, lieu) -> multiplicateur.
+# sim.collect_food_steps applique ces facteurs ; ce qui PREVOIT la collecte
+# (bands.forage_now, bands.provisions) les lit ici (2026-12-04 : la fiche
+# disait "il manque 2" a un clan de grand chasseur qui en gagnait 1).
+FORAGE_MULT = ("chiefs.forage_mult", "influence.forage_mult")
 
 # Une bande se scinde (bands.split_band) ; (state, ancienne, nouvelle).
 BAND_SPLIT = ("chiefs.on_split",)

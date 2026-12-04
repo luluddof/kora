@@ -493,7 +493,7 @@ def test_peoples_born_of_yours_count_for_knowledge():
     st.tribes[3] = kin
     st.bands[9] = Band(9, 3, offset_to_axial(5, 5), 90, 100.0)
     have, need, label = learning.cond_progress(st, tribe, cond)
-    assert have == 190 and have >= need and "nés du votre" in label
+    assert have == 190 and have >= need and "nés du vôtre" in label
 
 
 def test_imported_salt_teaches_what_salt_is():

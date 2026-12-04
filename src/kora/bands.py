@@ -7,13 +7,19 @@ path.search_limits ; ils rendent False quand l'ordre n'est pas donne),
 combien de bandes un peuple peut
 avoir (max_bands_of), se scinder (split_band), se reunir (merge_bands), les
 combattants d'une bande (fighters).
-LES VIVRES JUSQU'AU PRINTEMPS (provisions, 2026-12-02) : les semaines a
-venir d'une bande nomade rejouees avec la collecte de chaque saison LOCALE
-(local_season : World.season_lag), jusqu'a la fin de son hiver ; le risque
-de disette (situations) et les alertes (objectifs) la lisent : le joueur est
-prevenu des l'automne, pas apres les premiers morts.
+LES VIVRES JUSQU'AU PRINTEMPS (provisions, 2026-12-02 ; 2026-12-04) : les
+semaines a venir d'une bande nomade (ou d'une troupe, pour sa fiche)
+rejouees comme sim les jouera : la collecte de chaque saison LOCALE
+(local_season : World.season_lag), l'epuisement des lieux trop cueillis, la
+croissance du mois, le trait du chef et les pistes du pays
+(systems.FORAGE_MULT), le plafond de la reserve ; jusqu'a ce que, l'hiver
+passe, la collecte nourrisse de nouveau la bande. UNE prevision, UN mot
+(food_verdict : "vide", "loin", "juste", "tient") : la fiche de la bande,
+l'alerte, la bulle des vivres de la barre et le risque de disette la lisent
+(objectifs.band_food, situations) ; jamais l'IA, ni la simulation.
 Etage 5 (tools/dependances.py) : il n'importe que plus bas ; ce que les
-systemes y ajoutent passe par systems.py (systems.STOCK_WEEKS).
+systemes y ajoutent passe par systems.py (systems.STOCK_WEEKS,
+systems.FORAGE_MULT).
 N'importe pas pygame.
 """
 
@@ -26,7 +32,7 @@ from src.kora.log import LogKind
 from src.kora.path import MOVE_POINTS_PER_WEEK, astar, astar_steps, search_limits
 from src.kora.peoples import MINOR_BAND_CUT, civ_of, civ_villages
 from src.kora.types import Band, Hex, Order, OrderKind, Season, stay_order
-from src.kora.world import enter_cost_for, food_production, hex_distance_wrapped
+from src.kora.world import enter_cost_for, food_production, hex_distance_wrapped, local_winter_weeks
 
 
 FORAGE_RADIUS = 2
@@ -190,24 +196,41 @@ def forage_hexes(state: GameState, band: Band) -> list[Hex]:
     return points.around(state.world, band, FORAGE_RADIUS)
 
 
-# --- les vivres jusqu'au printemps (2026-12-02) ----------------------------------
+# --- les vivres jusqu'au printemps (2026-12-02 ; 2026-12-04) ---------------------
 # Le testeur, partie neuve : 413 vivres a l'automne, la famine des la semaine 2
 # du printemps, et "Risque : la disette" a la semaine 5, APRES les morts. Le
 # risque ne regardait que la reserve du jour (moins de 2 semaines, a
 # l'automne ou l'hiver du calendrier) une fois par mois ; la collecte d'hiver
 # (le quart de celle de l'automne) ne se voyait qu'une fois l'hiver arrive sur
 # la bande. La prevision rejoue les semaines a venir, saison locale par saison
-# locale, jusqu'au printemps de la bande : au plus LEAN_HORIZON semaines.
-LEAN_HORIZON = 30
+# locale, jusqu'a ce que la collecte d'ici nourrisse de nouveau la bande, l'hiver
+# passe : au plus LEAN_HORIZON semaines (une annee).
+# LA MEME PARTOUT (2026-12-04, les testeurs : la fiche disait "de quoi tenir
+# 10 semaines" a l'automne pour un hiver de 12, la reserve divisee par le
+# besoin, quand l'alerte rejouait les saisons ; une bande de 46 que la
+# prevision disait passer l'hiver avait faim au printemps) : la fiche, l'alerte,
+# le risque et la bulle des vivres lisent TOUS cette prevision, et elle rejoue
+# ce que fait la semaine du monde : les lieux trop cueillis qui tombent a la
+# moitie puis se refont de 0,1 par semaine (sim.update_exhaustion_steps : au
+# sortir de l'hiver, le printemps ne nourrit pas tout de suite), les naissances
+# de chaque mois (population.GROWTH_RATE : des bouches de plus en plein hiver),
+# le trait du chef et les pistes du pays (systems.FORAGE_MULT).
+LEAN_HORIZON = 52
 # La pression d'une personne sur un lieu de collecte (sim.collect_food_steps :
 # population / 19).
 PRESSURE_PER = 19.0
+# Un lieu trop cueilli (sim.update_exhaustion_steps) : au-dela de deux fois ce
+# qu'il donne, il tombe a WORN ; sinon il se refait de RECOVERY par semaine
+# (plus le savoir qui l'accelere).
+WORN = 0.5
+RECOVERY = 0.1
 
 
 def local_season(world, h: Hex, week: int) -> Season:
     """La saison de ce lieu a cette semaine du calendrier (1 a 52) : l'automne
     et l'hiver partent des poles, le printemps et l'ete de l'equateur
-    (World.season_lag : le meme retard que la saison qui avance sur la carte)."""
+    (World.season_lag : le meme retard que la saison qui avance sur la carte ;
+    l'hiver y dure world.local_winter_weeks, la duree que la fiche affiche)."""
     cold = world.season_lag(h, True)
     warm = world.season_lag(h, False)
     if week >= 40 + cold or week < 1 + warm:
@@ -219,78 +242,174 @@ def local_season(world, h: Hex, week: int) -> Season:
     return Season.PRINTEMPS
 
 
-def provisions(state: GameState, band: Band) -> dict | None:
-    """Les vivres d'une bande nomade jusqu'a la fin de son hiver, si elle
-    reste ou elle est (None : un village, une troupe, une bande vide).
-    {"out": dans combien de semaines la reserve s'epuise (None : elle
-    tient), "short": les vivres qui manqueront, "spring": dans combien de
-    semaines l'hiver finit ici (None : au-dela de LEAN_HORIZON), "winter":
-    la collecte d'une semaine d'hiver ici, "now": celle d'aujourd'hui,
-    "need": ce que la bande mange par semaine}. La collecte est celle de la fiche (sim.band_summary : chaque
-    lieu de collecte, a la saison donnee)."""
-    if band.population <= 0 or band.village or band.kind == "armee":
+def _forage_mult(state: GameState, band: Band, h: Hex) -> float:
+    """Ce que la collecte gagne sur ce lieu, en plus des savoirs
+    (systems.FORAGE_MULT : le trait du chef, les pistes du pays)."""
+    mult = 1.0
+    for path in systems.FORAGE_MULT:
+        mult *= systems.fn(path)(state, band, h)
+    return mult
+
+
+def provisions(state: GameState, band: Band, troops: bool = False) -> dict | None:
+    """LA PREVISION DES VIVRES d'une bande, si elle reste ou elle est (None :
+    un village, une bande vide ; une troupe seulement si troops : sa fiche).
+    Les semaines a venir sont rejouees jusqu'a la fin de sa saison maigre
+    (l'hiver, puis le printemps qui ne nourrit pas encore). Rend :
+      "out"       dans combien de semaines la reserve s'epuise (None : elle
+                  tient) ;
+      "short"     les vivres qui manqueront (chaque vivre qui manque tue) ;
+      "low"       la reserve au plus bas, et "low_at" dans combien de
+                  semaines ;
+      "winter_in" dans combien de semaines l'hiver arrive ici (0 : il y est ;
+                  None : pas d'hiver d'ici un an) ; "winter_end" dans combien
+                  il finit (None : pas d'hiver, ou au-dela) ; "winter_weeks" :
+                  sa duree ici (world.local_winter_weeks, celle de la fiche) ;
+      "lean_end"  dans combien de semaines la collecte d'ici la nourrit de
+                  nouveau, l'hiver passe ("spring" : le meme, l'ancien nom) ;
+      "winter"    la collecte d'une semaine d'hiver ici ; "now" : celle
+                  d'aujourd'hui (forage_now, celle de la fiche) ;
+      "need"      ce que la bande mange par semaine aujourd'hui ; "cap" : ce
+                  que sa reserve peut garder.
+    Lue par l'ecran (la fiche, la colonne de gauche, la bulle des vivres) et
+    par le risque de disette (situations) ; l'IA ne la lit pas. Gardee tant
+    que la bande et la semaine ne changent pas (l'ecran la lit a chaque
+    image)."""
+    if band.population <= 0 or band.village or (band.kind == "armee" and not troops):
         return None
+    key = (
+        state.tick_count, band.position, band.fu, band.fv, band.population, band.stock,
+        band.leader.pid if band.leader is not None else None, troops,
+    )
+    memo = state.__dict__.setdefault("_provisions", {})
+    hit = memo.get(band.id)
+    if hit is not None and hit[0] == key:
+        return hit[1]
+    if len(memo) > 256:
+        memo.clear()
+    value = _provisions(state, band)
+    memo[band.id] = (key, value)
+    return value
+
+
+def _provisions(state: GameState, band: Band) -> dict:
     world = state.world
-    need = float(band.population)
-    herd = _herd_ok(state, band.tribe_id)
-    know = bonus_of(state, band.tribe_id)
+    tid = band.tribe_id
+    herd = _herd_ok(state, tid)
+    know = bonus_of(state, tid)
     hexes = forage_hexes(state, band)
     crowd = foragers(state, band, hexes)
-    today = world.hex_season(band.position)
-    found: dict = {}
+    pop0 = float(band.population)
+    # Les autres bouches sur chaque lieu (des voisins) ; les siennes grandissent.
+    others = {h: crowd[h] - pop0 for h in hexes}
+    mult = {h: _forage_mult(state, band, h) for h in hexes}
+    worn = {h: world.exhaustion(h) for h in hexes}
+    recovery = RECOVERY + max(0.0, know.recovery)
+    full: dict = {}
 
-    def forage(season: Season) -> float:
-        # Un lieu trop cueilli s'epuise (sim.update_exhaustion : la pression
-        # de la bande au-dela de deux fois ce qu'il donne, il ne donne plus
-        # que la moitie) : l'hiver, presque tous ; sans cela, la prevision
-        # voyait une collecte d'hiver double de la vraie.
-        if season not in found:
-            total = 0.0
-            for h in hexes:
-                press = crowd[h] / PRESSURE_PER
-                full = food_production(world, h, season, herd=herd, exhaustion=1.0, bonus=know)
-                # La saison d'aujourd'hui : le lieu tel qu'il est ; une autre :
-                # il s'est refait, sauf s'il est trop cueilli.
-                rest = world.exhaustion(h) if season is today else 1.0
-                worn = 0.5 if full > 0 and press > 2.0 * full else rest
-                total += food_production(world, h, season, herd=herd, exhaustion=worn, bonus=know) * need / crowd[h]
-            found[season] = total
-        return found[season]
+    def produce(h: Hex, season: Season) -> tuple[float, float]:
+        # (ce que le lieu donne a ce peuple, plein ; le seuil de l'epuisement :
+        # sim.update_exhaustion_steps compare la pression au meilleur des deux).
+        got = full.get((h, season))
+        if got is None:
+            mine = food_production(world, h, season, herd=herd, exhaustion=1.0, bonus=know)
+            base = food_production(world, h, season, exhaustion=1.0)
+            got = full[(h, season)] = (mine, max(base, mine))
+        return got
 
-    cap = stock_max(band, state)
+    cap_weeks = stock_max(band, state) / pop0
+    rate = population.GROWTH_RATE * know.growth
     stock = band.stock
+    pop = pop0
     week = state.clock.week
-    out, short, spring, wintered = None, 0.0, None, False
+    out, short, low, low_at = None, 0.0, stock, 0
+    winter_in = winter_end = lean_end = None
+    winter_gain = None
+    hungry = False
     for k in range(1, LEAN_HORIZON + 1):
         season = local_season(world, band.position, (week - 1 + k) % 52 + 1)
         if k == 1 and world.hex_season(band.position) is Season.HIVER:
             # La carte fait foi pour la semaine qui vient.
             season = Season.HIVER
         if season is Season.HIVER:
-            wintered = True
-        elif wintered and forage(season) >= need:
-            spring = k - 1
+            if winter_in is None:
+                winter_in = k - 1
+        elif winter_in is not None and winter_end is None:
+            winter_end = k - 1
+        gain = 0.0
+        for h in hexes:
+            mine, top = produce(h, season)
+            # L'epuisement de la semaine (avant la collecte, comme la semaine
+            # du monde) : la pression de toutes les bouches du lieu.
+            if top > 0 and (others[h] + pop) / PRESSURE_PER > 2.0 * top:
+                worn[h] = WORN
+            else:
+                worn[h] = min(1.0, worn[h] + recovery)
+            if mine > 0:
+                gain += mine * worn[h] * mult[h] * pop / (others[h] + pop)
+        if season is Season.HIVER and winter_gain is None:
+            winter_gain = gain
+        if winter_end is not None and gain >= pop:
+            # L'hiver est passe et la collecte nourrit de nouveau : la reserve
+            # ne fait plus que remonter.
+            lean_end = k - 1
             break
-        stock += forage(season) - need
+        stock += gain - pop
         if stock < 0:
-            out = k if out is None else out
+            if out is None:
+                out = k
             short -= stock
             stock = 0.0
+            hungry = True
         else:
-            stock = min(cap, stock)
-    # "now" : la collecte d'une semaine d'ici, aujourd'hui (moins que "need" :
-    # la reserve fond des maintenant, l'hiver n'y est pour rien).
-    return {"out": out, "short": round(short), "spring": spring, "winter": forage(Season.HIVER), "need": need, "now": forage(today)}
+            stock = min(cap_weeks * pop, stock)
+        if stock < low:
+            low, low_at = stock, k
+        if (state.tick_count + k) % 4 == 0:
+            # Le mois : les naissances, sauf apres une famine (sim).
+            if not hungry:
+                pop += pop * rate
+            hungry = False
+    now = forage_now(state, band)
+    if winter_gain is None:
+        # Pas d'hiver d'ici un an (pres de l'equateur) : sa collecte, pour
+        # le dire quand meme.
+        winter_gain = sum(
+            produce(h, Season.HIVER)[0] * min(1.0, worn[h]) * mult[h] * pop0 / crowd[h] for h in hexes
+        )
+    return {
+        "out": out, "short": round(short), "low": round(low), "low_at": low_at,
+        "winter_in": winter_in, "winter_end": winter_end, "winter_weeks": local_winter_weeks(world, band.position),
+        "lean_end": lean_end, "spring": lean_end,
+        "winter": winter_gain, "now": now, "need": pop0, "cap": round(cap_weeks * pop0),
+    }
 
 
 # L'alerte (situations : le risque de disette ; objectifs : la colonne de
-# gauche) : la reserve d'une bande qui reste ou elle est s'epuise dans
-# WARN_WEEKS semaines au plus (six mois : le temps de remplir la reserve, de
-# changer de pays ou de scinder la bande ; a la vitesse 3, six semaines par
+# gauche ; la fiche) : la reserve d'une bande qui reste ou elle est s'epuise
+# dans WARN_WEEKS semaines au plus (six mois : le temps de remplir la reserve,
+# de changer de pays ou de scinder la bande ; a la vitesse 3, six semaines par
 # seconde, l'alerte reste quatre secondes au moins avant les premiers morts,
-# et elle compte les semaines a gauche), et il manquera au moins le quart
-# d'une semaine de vivres (un manque plus petit ne tue personne).
+# et elle compte les semaines a gauche). Chaque vivre qui manque tue
+# (sim.famine_loss : un mort au moins) : un manque, si petit soit-il, est dit.
 WARN_WEEKS = 26
+# "Tout juste" : la reserve passe, mais au plus bas il ne restera pas une
+# semaine de vivres (une bouche de plus, un hiver plus dur...).
+TIGHT_WEEKS = 1.0
+
+
+def food_verdict(prov: dict | None) -> str:
+    """Ce que la prevision dit, en un mot (le meme pour la fiche, l'alerte, la
+    bulle des vivres) : "vide" (la reserve s'epuise d'ici WARN_WEEKS semaines),
+    "loin" (elle s'epuise, mais plus tard), "juste" (elle passe, a moins d'une
+    semaine pres), "tient" (elle passe l'hiver ici), "" (pas de prevision)."""
+    if prov is None:
+        return ""
+    if prov["out"] is not None and prov["short"] >= 1:
+        return "vide" if prov["out"] <= WARN_WEEKS else "loin"
+    if prov["low"] < TIGHT_WEEKS * prov["need"]:
+        return "juste"
+    return "tient"
 
 
 def short_now(band: Band, prov: dict) -> bool:
@@ -326,8 +445,8 @@ def foragers(state: GameState, band: Band, hexes=None) -> dict:
 
 def forage_now(state: GameState, band: Band) -> float:
     """La collecte d'une semaine, la ou elle est, aujourd'hui : sa part de
-    chaque lieu (foragers), comme sim.collect_food_steps (sans le trait du
-    chef ni les pistes du pays, de petits facteurs)."""
+    chaque lieu (foragers), comme sim.collect_food_steps, le trait du chef et
+    les pistes du pays compris (systems.FORAGE_MULT)."""
     if band.population <= 0:
         return 0.0
     herd = _herd_ok(state, band.tribe_id)
@@ -336,20 +455,16 @@ def forage_now(state: GameState, band: Band) -> float:
     hexes = forage_hexes(state, band)
     crowd = foragers(state, band, hexes)
     return sum(
-        food_production(world, h, world.hex_season(h), herd=herd, bonus=know) * band.population / crowd[h]
+        food_production(world, h, world.hex_season(h), herd=herd, bonus=know) * _forage_mult(state, band, h) * band.population / crowd[h]
         for h in hexes
     )
 
 
 def food_warning(state: GameState, band: Band) -> dict | None:
-    """provisions(), si la bande va manquer de vivres (voir WARN_WEEKS) ;
-    sinon None."""
+    """provisions(), si la reserve de la bande va s'epuiser d'ici WARN_WEEKS
+    semaines la ou elle est (food_verdict : "vide") ; sinon None."""
     prov = provisions(state, band)
-    if prov is None or prov["out"] is None or prov["out"] > WARN_WEEKS:
-        return None
-    if prov["short"] < 0.25 * prov["need"]:
-        return None
-    return prov
+    return prov if food_verdict(prov) == "vide" else None
 
 
 def set_goto(

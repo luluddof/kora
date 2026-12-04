@@ -4,8 +4,8 @@ lisere rouge des peuples EN GUERRE avec vous (guerre.hostiles : une guerre
 declaree, ou un raid de moins d'un an sans paix depuis ; un motif n'en est
 pas une)."""
 
-from src.kora import chiefdom, diplo, guerre
-from src.kora.sim import FAMINE_RECENT_WEEKS, band_hunger, band_lines, band_summary, hex_inspect, hunger_text, inspect_lines, new_game
+from src.kora import chiefdom, diplo, guerre, objectifs
+from src.kora.sim import FAMINE_RECENT_WEEKS, band_hunger, hex_inspect, hunger_text, inspect_lines, new_game
 from src.kora.types import Terrain
 from src.kora.world import make_filled_world
 from test_war_goals import _three
@@ -27,7 +27,10 @@ def test_dearth_when_the_forage_falls_short_and_the_store_runs_low():
     assert band_hunger(st, b) == "", "quatre semaines de réserve : pas encore"
     b.stock = 2.0 * b.population
     assert band_hunger(st, b) == "disette"
-    assert "La collecte ne suffit pas" in band_lines(band_summary(st, b.id))[-1]
+    # La place fixe de la fiche (render.band_slot : objectifs.band_food) dit
+    # pourquoi, et quand la reserve sera vide (2026-12-04).
+    view = objectifs.band_food(st, b)
+    assert "La collecte d'ici ne la nourrit pas" in view["line"] and "épuisés dans" in view["line"], view["line"]
 
 
 def test_famine_this_week_or_the_last():
@@ -37,7 +40,7 @@ def test_famine_this_week_or_the_last():
     st, b = _band(Terrain.DESERT)
     b.famine_tick = st.tick_count
     assert band_hunger(st, b) == "famine"
-    assert band_lines(band_summary(st, b.id))[-1] == hunger_text("famine", False)
+    assert objectifs.band_food(st, b)["line"] == hunger_text("famine", False)
     st.tick_count += FAMINE_RECENT_WEEKS + 1
     assert band_hunger(st, b) != "famine"
 

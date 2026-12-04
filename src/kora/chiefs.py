@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 
 from src.kora import francais
 from src.kora import points
-from src.kora import chiefdom, diplo, events, influence, peoples, places, population, sites, systems, tech, villages
+from src.kora import chiefdom, diplo, events, influence, peoples, places, sites, systems, tech, villages
 from src.kora.log import LogKind
 from src.kora.types import Person, Tribe, stay_order
 from src.kora.gamestate import PLAYER_TRIBE_ID, note
@@ -247,6 +247,12 @@ def mood(state, band) -> str:
 
 def band_food(band) -> float:
     return _trait(band.leader, "food", 1.0)
+
+
+def forage_mult(state, band, h) -> float:
+    """systems.FORAGE_MULT : le trait du chef de la bande (Grand chasseur),
+    comme sim.collect_food_steps."""
+    return band_food(band)
 
 
 def band_combat(band) -> float:
@@ -1027,14 +1033,15 @@ def battle_death(state, band) -> bool:
 
 
 def band_lines_extra(state, band) -> list[str]:
-    """Lignes de la fiche de bande : chef, attachement ; ses morts de faim
-    de l'annee (population.famine_line)."""
-    hunger = population.famine_line(band, state.tick_count)
+    """Lignes de la fiche de bande : chef, attachement. Ses morts de faim de
+    l'annee (population.famine_line) n'y sont plus : la place fixe de la
+    fiche les dit pendant la faim, la bulle des vivres ensuite
+    (objectifs.band_food ; 2026-12-04, la fiche grandissait au premier mort)."""
     if band.leader is None:
-        return [hunger] if hunger else []
+        return []
     lead = describe(state, band.leader)
     if is_chief_band(state, band):
-        return [f"Chef de la tribu : {lead}"] + ([hunger] if hunger else [])
+        return [f"Chef de la tribu : {lead}"]
     if band.kind == "armee":
         return [f"Chef de guerre : {lead}"]
     out = [f"Clan {francais.de(lead)}", f"Attachement : {band.loyalty:.0f} ({mood(state, band)})"]
@@ -1043,8 +1050,6 @@ def band_lines_extra(state, band) -> list[str]:
         out[1] += "  ·  " + autonomy_text(state, band)
     if band.notables:
         out[1] += "  ·  anciens : " + ", ".join(p.name for p in band.notables)
-    if hunger:
-        out.append(hunger)
     return out
 
 

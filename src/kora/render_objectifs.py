@@ -6,11 +6,15 @@ clan qui part... chacune un clic vers ou agir), les cartes d'evenement
 VILLAGE (objectifs.chemin), qui se replie d'un clic sur son titre.
 
 Les rectangles cliquables : r.alert_hits [(rect, action)] (l'action est un
-choix de panneau : Play.side_click, partie_ecrans.py) et r.goal_hits {"toggle": rect}.
+choix de panneau : Play.side_click, partie_ecrans.py) et r.goal_hits
+{"toggle": rect, "tech:<id>": rect, "act:<action>": rect} (une etape qui
+est un savoir ouvre l'arbre ; une etape qui montre quelque chose, la terre a
+cultiver ou la bande qui fondera, mene la camera : 2026-12-04). Toute etape
+survolee a sa bulle (_step_tip : ses details en entier, ce que fait le clic).
 
 RIEN DE COUPE SANS RECOURS (2026-12-02, le testeur : "20 sem. près de
 céréales ou de racines…", une alerte coupee) : les details du chemin vont a
-la ligne (deux lignes au plus, la fiche grandit d'autant) ; une alerte
+la ligne (DETAIL_ROWS lignes au plus, la fiche grandit d'autant) ; une alerte
 survolee montre son texte entier et son detail ("tip" : la prevision des
 vivres, ce qu'on peut y faire), a cote de la colonne.
 """
@@ -96,15 +100,18 @@ def draw_alert_tip(r) -> None:
     theme.tooltip(r.screen, rows, rect[0] + rect[2] + 8, rect[1], width=380, avoid=rect)
 
 
+DETAIL_ROWS = 3
+
+
 def _detail_rows(f, details, width: int) -> list[tuple[str, bool, bool]]:
     """Les details de l'etape en cours, a la ligne : [(texte, ok, premiere
-    ligne du detail)] ; deux lignes au plus par detail (la seconde finit
-    par "…" si elle ne tient pas)."""
+    ligne du detail)] ; DETAIL_ROWS lignes au plus par detail (la derniere
+    finit par "…" si elle ne tient pas ; la bulle de l'etape dit tout)."""
     out = []
     for text, ok in details:
         lines = theme.wrap(f, text, width)
-        if len(lines) > 2:
-            lines = [lines[0], theme.fit(f, " ".join(lines[1:]), width)]
+        if len(lines) > DETAIL_ROWS:
+            lines = lines[: DETAIL_ROWS - 1] + [theme.fit(f, " ".join(lines[DETAIL_ROWS - 1:]), width)]
         for k, line in enumerate(lines):
             out.append((line, ok, k == 0))
     return out
@@ -157,6 +164,7 @@ def _draw_goal(r, state, ui, top: int) -> None:
     theme.dotted(r.screen, (COL_X + 10, top + 30), (COL_X + COL_W - 10, top + 30), C.ocre_sombre, 5)
     y = top + 36
     rows = [(i, s) for i, s in enumerate(steps)] if not folded else [(cur, steps[cur])]
+    detail_h = 17 * len(detail_rows)
     for i, s in rows:
         cx, cy = COL_X + 18, y + 9
         if s["done"]:
@@ -171,13 +179,24 @@ def _draw_goal(r, state, ui, top: int) -> None:
             pygame.draw.circle(r.screen, C.eteint, (cx, cy), 7, 1)
             col, role = C.lin, "mini"
         label = f"{i + 1}. {s['title']}"
+        # L'etape en cours prend le clic sur son titre ET ses details.
+        row = (COL_X + 8, y - 1, COL_W - 16, 21 + (detail_h if i == cur and not folded else 0))
+        key = None
         if s.get("tech") and not s["done"]:
             # Une etape qui est un savoir : son clic ouvre l'arbre sur lui
             # (2026-12-03 : le savoir de l'objectif etait hors de l'ecran).
-            row = (COL_X + 8, y - 1, COL_W - 16, 21)
-            r.goal_hits[f"tech:{s['tech']}"] = row
-            if _hover(row):
+            key = f"tech:{s['tech']}"
+        elif s.get("action") and not s["done"]:
+            # Une etape qui montre quelque chose (2026-12-04, le testeur : les
+            # etapes 3 et 4 ne reagissaient ni au clic ni au survol) : la
+            # terre a cultiver, la bande qui fondera (objectifs.chemin).
+            key = f"act:{s['action']}"
+        if key is not None:
+            r.goal_hits[key] = row
+        if _hover(row) and not s["done"]:
+            if key is not None:
                 col = C.braise
+            _step_tip(r, s, key, row)
         theme.text(r.screen, label, role, col, (COL_X + 32, y + 1), COL_W - 44)
         y += 22
         if i == cur and not folded:
@@ -190,6 +209,24 @@ def _draw_goal(r, state, ui, top: int) -> None:
         theme.text(r.screen, f"{done} étape{'s' if done > 1 else ''} sur {len(steps)} · clic : le détail", "mini", C.cendre, (COL_X + 32, y + 1), COL_W - 44)
 
 
+def _step_tip(r, step, key, rect) -> None:
+    """La bulle d'une etape survolee (dessinee par draw_alert_tip, a droite
+    de la colonne) : son titre, ses details en entier, ce qu'elle demande,
+    ce que fait le clic."""
+    rows = [(step["title"], C.os, "petit_gras")]
+    rows += [(text, C.lin if ok else C.os, "mini") for text, ok in step["lines"]]
+    if step.get("tip"):
+        rows.append((step["tip"], C.cendre, "mini"))
+    if key is not None and key.startswith("tech:"):
+        rows.append(("Clic : l'arbre des savoirs, sur ce savoir", C.braise, "mini"))
+    elif key is not None and key.startswith("act:place:"):
+        rows.append(("Clic : la carte y va, et la fiche du lieu s'épingle", C.braise, "mini"))
+    elif key is not None:
+        rows.append(("Clic : la carte va sur la bande, et la choisit", C.braise, "mini"))
+    tips = r.__dict__.setdefault("_alert_tip", [])
+    tips[:] = [(rows, rect)]
+
+
 def alert_hit(r, mx: int, my: int):
     for (x, y, w, h), action in getattr(r, "alert_hits", None) or ():
         if x <= mx <= x + w and y <= my <= y + h:
@@ -199,7 +236,9 @@ def alert_hit(r, mx: int, my: int):
 
 def goal_hit(r, mx: int, my: int):
     """ "toggle" (le titre : plier, deplier), "tech:<id>" (une etape qui est
-    un savoir : l'arbre s'ouvre dessus), ou None."""
+    un savoir : l'arbre s'ouvre dessus), "act:<action>" (une etape qui
+    montre un lieu ou une bande : partie_carte la passe a alert_click), ou
+    None."""
     for key, rect in (getattr(r, "goal_hits", None) or {}).items():
         if rect and rect[0] <= mx <= rect[0] + rect[2] and rect[1] <= my <= rect[1] + rect[3]:
             return key

@@ -58,7 +58,7 @@ def test_a_right_click_on_the_interface_never_attacks(monkeypatch, tmp_path):
     sent = _record(monkeypatch)
     # Un etranger "sous la souris" ou que l'on clique : le test ne depend
     # pas de la place des jetons a l'ecran.
-    monkeypatch.setattr(partie_carte.MapInput, "_foe_under", lambda self, mx, my: 1 if (mx, my) != (W // 2, H // 2 + 40) else 1)
+    monkeypatch.setattr(partie_carte.MapInput, "_foe_under", lambda self, mx, my: 1)
 
     def right(at):
         return [
@@ -78,7 +78,9 @@ def test_a_right_click_on_the_interface_never_attacks(monkeypatch, tmp_path):
         lambda r: [],
         lambda r: right((30, 20)),  # la barre du haut
         on_card,
-        lambda r: seen.update(after=len(sent)) or right((W // 2, H // 2 + 40)),  # la carte
+        # La carte, au-dessus de la fiche (2026-12-04 : la fiche a sa place
+        # fixe pour la prevision des vivres, elle monte plus haut a 1280 x 720).
+        lambda r: seen.update(after=len(sent)) or right((W // 2, H // 2 - 60)),
         lambda r: [],
     ]
     _play(monkeypatch, tmp_path, st, steps)

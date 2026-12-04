@@ -148,7 +148,10 @@ def _cond_progress(state, tribe, cond: Cond, eased: bool = False) -> tuple[int, 
         # un peuple fixe, reduit a ses villages, n'est pas sans savoirs.
         own = _pop(state, tribe.id)
         have = max(own, _lineage_pop(state, tribe.id))
-        label = f"Peuple {cond.need}" + (" (avec les peuples nés du votre)" if have > own else "")
+        # Ce qu'il compte, en mots (2026-12-04, le testeur : "Peuple 120 : 56
+        # sur 120" quand la barre du haut disait 54 gens) : vos gens (le
+        # nombre de la barre) et ceux des peuples nes du votre.
+        label = f"Un peuple de {cond.need}" + (f" (vos {own} gens et {have - own} des peuples nés du vôtre)" if have > own else "")
         return have, cond.need, label
     if kind in ("weeks", "res"):
         need = -(-cond.need // 2) if eased else cond.need

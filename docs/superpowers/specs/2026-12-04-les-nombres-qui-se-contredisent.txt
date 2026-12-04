@@ -1,0 +1,217 @@
+Kora - Les nombres qui se contredisent : une prevision des vivres, la meme
+partout ; l'objectif qui mene quelque part ; la fiche qui ne bouge plus
+=========================================================================
+Date : 2026-12-04. Branche essai/nombres (un sous-agent ; pas publie, pas
+pousse). Statut : FAIT et JOUE dans le jeu pilote (tools/partie_pilotee.py,
+sans fenetre, 1536 x 864, sur une copie de sa partie). PAS joue dans l'exe a
+la souris (consigne : le joueur se sert de l'ordinateur) : a faire par
+l'orchestrateur avant de publier.
+
+Ce que les testeurs ont dit (rapportes par l'orchestrateur) :
+  - la fiche de la bande rassure a tort : "de quoi tenir 10 semaines" et
+    "14 de plus que le besoin" a l'automne, pour un hiver de 12 semaines ;
+    la bande est morte de faim au printemps ;
+  - des nombres qui se contredisent : "environ 9 sem." et "l'hiver durera
+    encore environ 22 semaines" contre "7 sem." et "hiver ici : 12 sem./an" ;
+    l'objectif "Peuple 120 : 56 sur 120" contre 54 gens dans la barre ;
+  - les etapes 3 et 4 de l'objectif ne reagissent ni au clic ni au survol,
+    rien ne montre ou est "une terre a cultiver" ;
+  - "il manque 2 par semaine :..." coupe, sans bulle ; la fiche grandit
+    pendant la famine (elle bouge) ; "(2/8 bandes)" ambigu.
+
+POURQUOI LA METHODE NE L'AVAIT PAS VU : chaque ecran avait son propre
+calcul, et chaque test verifiait SON calcul (la fiche divisait la reserve
+par le besoin, l'alerte rejouait les saisons, la barre divisait encore
+autrement) ; aucun test ne mettait deux ecrans cote a cote, et aucun ne
+comparait une prevision a ce qui arrive ensuite. Les tests de la fiche
+lisaient band_lines (ce qu'on construit), pas la fiche dessinee a la
+taille de son ecran (la ligne coupee, la fiche qui grandit).
+
+
+1. CE QUI CLOCHAIT (mesure sur sa partie, an 1 semaine 42 : la sauvegarde
+   est de l'an 1, pas de l'an 3 comme annonce)
+----------------------------------------------------------------------------
+  - La fiche : "Stock : 10 sem." = la reserve / le besoin, sans l'hiver.
+    La collecte : "14 de plus" = aujourd'hui seulement (l'automne).
+  - L'alerte (bands.food_warning) rejouait les saisons, mais sans
+    l'epuisement des lieux, ni la croissance, ni le trait du chef, ni les
+    pistes du pays : les deux bandes reunies (46) etaient "passe l'hiver"
+    alors que la reserve etait vide a la semaine 14.
+  - "L'hiver durera encore environ 22 semaines" : c'etait l'hiver PLUS un
+    printemps ou la collecte ne nourrissait pas encore la bande.
+  - L'objectif et les alertes se gardaient sous un cachet (la semaine, le
+    nombre de bandes) : la semaine se joue par morceaux et l'ecran dessine
+    entre deux ; un etat de mi-semaine (avant les morts ou les naissances)
+    restait affiche, et pour toujours en pause. "Peuple 120" comptait aussi
+    les peuples nes du sien, sans le dire.
+  - L'etape 3 disait "survolez la carte", mais la fiche d'un lieu ne disait
+    jamais "terre a cultiver" ; les etapes 3 et 4 n'avaient pas de clic.
+  - La ligne de la faim s'ajoutait EN BAS de la fiche (et "Faim : N morts
+    depuis un an" en plus) : la fiche grandissait d'une ou deux lignes et
+    bougeait sous la souris.
+
+
+2. CE QUI CHANGE
+----------------
+  UNE PREVISION (bands.provisions) : les semaines a venir rejouees comme
+  sim les jouera : la collecte de chaque saison locale, l'epuisement de
+  chaque lieu (le seuil de sim), la part des bandes voisines, la croissance
+  du mois, le plafond de la reserve, et les facteurs du nouveau tableau
+  systems.FORAGE_MULT (chiefs.forage_mult : le trait du chef ;
+  influence.forage_mult : les pistes du pays) ; elle s'arrete quand, l'hiver
+  passe, la collecte nourrit de nouveau la bande. Elle rend la semaine du
+  vide (out), le manque, le plus bas et sa semaine, l'hiver (debut, fin,
+  duree), la fin de la saison maigre. Mesure : la semaine du vide tombe a
+  une pres dans les 16 cas des sondes (terres, semaines, reserves, bandes
+  reunies) ; joue : prevu 13 semaines a la semaine 42, la faim a la semaine
+  3 de l'an 2 (42 + 13 = 55).
+
+  UN MOT (bands.food_verdict) : "vide" (d'ici 26 semaines), "loin", "juste"
+  (passe a moins d'une semaine de vivres pres), "tient".
+
+  UNE FACON DE LA DIRE (objectifs.band_food, food_state) :
+    - la jauge Vivres : la reserve en vivres (le nombre de la barre) et
+      "epuises dans 13 sem." / "tout juste" / "passe l'hiver" / "la faim
+      tue" ; sa bulle dit tout (la reserve, le plafond, l'hiver, le manque,
+      les gestes possibles) ;
+    - la jauge Collecte : "il manque 4 / sem." ou "l'hiver : 4 / sem.",
+      jamais "N de plus" quand l'hiver sera maigre ; sa bulle ;
+    - LA PLACE FIXE de la fiche (render.band_slot, SLOT_ROWS = 2 lignes,
+      toujours la) : l'ordre bloque (repli, indocile), sinon la prevision en
+      une phrase ("Si elle hiverne ici, vivres epuises dans environ 13
+      semaines : l'hiver n'y donne que 4 vivres par semaine pour 23
+      bouches"), pendant la faim "La faim tue : 3 morts depuis un an (...)" ;
+      plus longue, elle se coupe et sa bulle la dit en entier ;
+    - l'alerte de la colonne de gauche et la bulle des vivres de la barre
+      ("454 en reserve pour vos 46 personnes. Les vivres du clan d'Urraur
+      seront epuises dans environ 13 semaines (l'hiver) s'il reste ou il
+      est...") : le meme nombre.
+  En hiver, le risque dit a part l'hiver d'ici et le printemps maigre
+  ("l'hiver finit ici dans environ 6 semaines, et la collecte ne la
+  nourrira de nouveau que dans environ 9 semaines (un printemps maigre)").
+
+  LE CACHET de l'objectif et des alertes (objectifs._stamp) : la semaine,
+  les bandes, les gens et les vivres du peuple, les gens du monde. Le
+  libelle : "Un peuple de 120 : 56 sur 120 (vos 54 gens et 2 des peuples
+  nes du votre)".
+
+  L'OBJECTIF MENE QUELQUE PART : l'etape 3 trouve la terre a cultiver la
+  plus proche que le peuple connait (objectifs.farmland_spot, la regle de
+  la fondation : villages.farmland_near, GOOD_FIELD) et le dit ("La plus
+  proche que vous connaissez : a 5 lieues au nord (clic : la voir)") ; son
+  clic mene la camera et epingle la fiche du lieu, qui dit maintenant
+  "Terre a cultiver (un village a 3 lieues ou moins)" (sim.hex_inspect,
+  inspect_lines). L'etape 4 choisit la bande qui fondera. Toute etape
+  survolee a sa bulle (ses details en entier, ce que fait le clic) ; les
+  details vont jusqu'a 3 lignes.
+
+  LES BANDES EN MOTS : "Votre peuple : 2 bandes, 8 au plus" (une ligne de
+  la fiche, plus "(2/8 bandes)" dans le titre) ; le panneau Tribu :
+  "2 bandes, 8 au plus (civilisation : 2 sur 8)".
+
+  LA FICHE NE GRANDIT PLUS : les alertes sont sorties de band_lines (la
+  place fixe les dit) ; "Faim : N morts depuis un an" n'est plus une ligne
+  de chiefs.band_lines_extra (la place fixe pendant la faim, la bulle des
+  vivres ensuite).
+
+
+3. LES FICHIERS (dont ceux des autres sous-agents, touches au minimum)
+---------------------------------------------------------------------
+  bands.py (provisions, food_verdict, short_now), objectifs.py (band_food,
+  food_state, _stamp, farmland_spot, le chemin), situations.py (le texte du
+  risque, _lean_words), render.py (band_gauges, band_slot, draw_band_card,
+  draw_card_tip ; ET hud_accounts, la bulle des vivres de la barre du haut :
+  domaine du premier sous-agent, une ligne), render_objectifs.py (clics et
+  bulles des etapes), render_panels.py (la ligne du panneau Tribu),
+  partie_carte.py (le clic "act:" d'une etape : domaine du premier
+  sous-agent, quatre lignes), partie_ecrans.py ("place:q:r"), sim.py
+  (band_lines, band_count_line, band_slot_order, la terre a cultiver),
+  chiefs.py, influence.py, systems.py (FORAGE_MULT), population.py
+  (GROWTH_RATE), villages.py (GOOD_FIELD, farmland_near), learning.py (le
+  libelle de la condition de population).
+
+
+4. LES REGLES NOUVELLES (a reporter dans docs/code/ajouter-un-systeme.txt,
+   section 4, au theme dit)
+-------------------------------------------------------------------------
+  4.10 (l'interface) UN NOMBRE, UN CALCUL : deux ecrans qui disent la meme
+    chose (les vivres d'une bande : la fiche, l'alerte, la barre) lisent la
+    MEME fonction (bands.provisions, objectifs.band_food) ; un test les met
+    cote a cote sur ce qui est dessine (test_nombres.test_the_same_number_
+    everywhere).
+  4.10 UNE PREVISION SE COMPARE A CE QUI ARRIVE : un test joue les semaines
+    et verifie la semaine annoncee (a une pres), sans les evenements
+    (test_nombres.test_the_forecast_comes_true...). Une prevision qui
+    "oublie l'hiver" (une reserve divisee par le besoin) ne s'affiche plus.
+  4.10 UNE FICHE A UNE PLACE FIXE POUR CE QUI MENACE : la fiche d'une unite
+    ne grandit pas quand la faim arrive (render.SLOT_ROWS) ; un test mesure
+    sa hauteur avant et pendant la famine.
+  4.10 UNE ETAPE QUI NOMME UN LIEU OU UNE BANDE Y MENE : son "action"
+    (place:q:r, tribe_see:id) est cliquable, avec sa bulle ; et le lieu
+    nomme le dit dans sa fiche ("Terre a cultiver").
+  4.10 LE FRANCAIS DES PRONOMS : "S'il", jamais "Si il" ; "autour de lui"
+    pour un clan (objectifs._she).
+  4.5 (les gens) systems.FORAGE_MULT : ce qui multiplie la collecte d'une
+    bande sur un lieu ; sim l'applique, ce qui PREVOIT le lit (une
+    prevision qui oublie un facteur de sim se trompe : "il manque 2" a un
+    clan de grand chasseur qui en gagnait 1).
+  4.1 (le temps) un cachet de memo d'affichage inclut ce que l'ecran dit
+    (les gens, les vivres) : la semaine seule ne suffit pas (la semaine se
+    joue par morceaux, l'ecran dessine entre deux, la pause fige).
+
+
+5. COMMENT C'EST VERIFIE
+------------------------
+  - tests/test_nombres.py (11 tests, sur ce qui est dessine) : l'automne
+    qui ne rassure pas ; le meme nombre dans la jauge, la fiche, l'alerte,
+    la barre ; la prevision qui se realise (a une pres) et la fiche qui
+    garde sa hauteur pendant la famine ; l'hiver et le printemps maigre a
+    part ; la bulle de chaque jauge et de la place fixe au survol ; les
+    bandes en mots ; le cachet qui se refait en pause ; le libelle de la
+    population ; les etapes 3 et 4 (survol, clic, "Terre a cultiver") ;
+    "S'il" et "autour de lui". Tests mis a jour : test_retreat,
+    test_signes_carte, test_textes_et_bulles, test_corrections_testeur
+    (ils lisaient la derniere ligne de band_lines, ou les morts dans
+    chiefs.band_lines_extra), test_goods (le libelle "nes du votre"),
+    test_corrections_interface (son point "sur la carte" etait sous la
+    fiche, plus haute a 1280 x 720). Toute la suite : 1078 tests, seul
+    test_notes se plaint des parties automatiques des notes (notes.py write
+    pas lance, consigne).
+  - JOUE (partie pilotee, sa partie copiee, an 1 semaine 42 -> an 2) :
+    la fiche du clan a l'automne ("epuises dans 13 sem.", "l'hiver : 4 /
+    sem."), les bulles des deux jauges, la bulle de la barre (13 semaines
+    aussi), l'etape 3 survolee puis cliquee (la camera, la fiche "Terre a
+    cultiver"), la fiche de la bande du chef ("passe l'hiver, au plus bas
+    32 vivres") ; les deux bandes reunies (46) : "epuises dans 13 sem.", la
+    faim a la semaine 3 de l'an 2, la fiche a la meme place avant et
+    pendant la faim ("La faim tue : 1 mort depuis un an..."). Vu en jouant
+    et corrige : "Si il hiverne", "autour d'elle" pour un clan.
+  - L'empreinte : robot IDENTIQUE ; idle DIFFERENTE a partir du tick 26, par
+    le journal seul (le texte et la semaine des lignes "Risque : la disette",
+    qui lit la nouvelle prevision). Preuve : le nouveau code avec l'ANCIEN
+    risque remis par-dessus (ancienne prevision, ancien texte) donne une
+    empreinte IDENTIQUE sur les deux parties. L'IA ne lit ni provisions, ni
+    food_warning, ni forage_now. Re-enregistree.
+
+
+6. CE QUI RESTE
+---------------
+  - Pas joue dans l'exe a la souris (consigne de cette session).
+  - LA FICHE EST PLUS HAUTE : la place fixe (2 lignes, toujours) et le
+    compte des bandes en mots (une ligne) : 314 px au lieu de 278 (296 avec
+    une alerte) ; a 1280 x 720 elle monte a y = 394. Sur son ecran (1536 x
+    864) elle laisse la carte libre au-dessus de la bande (vu). Pour gagner
+    une ligne : la ligne "Attachement : 80 (fidele)" d'un clan redit la
+    jauge (elle porte aussi l'attente d'une place et les anciens).
+  - LES TROUPES : le journal ("La troupe de X n'a plus que N semaines de
+    vivres", troupes.warn_supply) lit bands.campaign_weeks (la saison du
+    jour seulement), que l'IA lit aussi ; la fiche de la troupe lit la
+    nouvelle prevision. Deux nombres possibles pour la meme troupe : les
+    unir changerait l'IA (et l'empreinte) ; laisse, a decider.
+  - LES VILLAGES : la colonne "grenier" du panneau Tribu, la tuile GRENIER
+    et la jauge des batiments disent "N semaines" (la reserve / les gens) ;
+    la couleur et "Disette en vue" suivent deja villages.food_low (le creux
+    avant la recolte). Pas de contradiction trouvee, mais le nombre reste
+    une division ; a revoir avec l'ecran du village.
+  - Le calendrier en haut a gauche dit la saison du monde ("Hiver") quand
+    la fiche dit la saison d'ici ("Automne") : domaine de la barre du haut.

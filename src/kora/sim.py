@@ -31,7 +31,7 @@ deux morceaux, le resultat est celui de tick, au nombre pres.
 L'economie des bandes : FAMINE_RATE, GROWTH_RATE ; collect_food,
 update_exhaustion, update_population, update_prestige. La lecture :
 hex_inspect / inspect_lines (une case selon le brouillard), band_summary /
-band_lines (la fiche d'une bande), walk_line, river_line. N'importe pas
+band_lines (la fiche d'une bande), band_slot_order, walk_line, river_line. N'importe pas
 pygame.
 """
 
@@ -181,8 +181,9 @@ from src.kora.ai import decide_ai, decide_ai_steps
 FAMINE_RATE = 0.15
 # Le prestige d'hiver ne regarde que les 4 dernieres semaines de l'hiver.
 WINTER_TAIL_WEEK = 49
-# Par mois ; une partie longue : les peuples grandissent lentement.
-GROWTH_RATE = 0.018
+# Par mois ; une partie longue : les peuples grandissent lentement
+# (population.GROWTH_RATE : la prevision des vivres le lit aussi).
+GROWTH_RATE = population.GROWTH_RATE
 
 
 def hex_inspect(state: GameState, h: Hex) -> dict | None:
@@ -273,6 +274,10 @@ def hex_inspect(state: GameState, h: Hex) -> dict | None:
         "resources": state.world.resource_lines(placed, hidden_for(state.tribes.get(me))) if getattr(state.world, "resources", None) else [],
         "walk": walk_line(state, placed),
         "river": river_line(state.world, placed),
+        # Une terre a cultiver (villages.GOOD_FIELD : la regle de la
+        # fondation) ; l'objectif y mene (2026-12-04, le testeur : rien ne
+        # disait ou elle etait).
+        "farm": me in state.tribes and villages.fertility(state, me, placed) > villages.GOOD_FIELD,
     }
 
 
@@ -361,9 +366,11 @@ def band_summary(state: GameState, band_id: int) -> dict | None:
         for b in state.bands.values()
         if b.id != band.id and b.tribe_id == band.tribe_id and b.position == band.position
     )
+    plain = _people_lines(band) + _work_lines(state, band)
     return {
         "id": band.id,
         "population": band.population,
+        "stock": band.stock,
         "stock_weeks": band.stock / max(1, band.population),
         "forage": forage,
         "need": band.population,
@@ -385,7 +392,10 @@ def band_summary(state: GameState, band_id: int) -> dict | None:
         )
         if band.retreating
         else 0,
-        "extra": _people_lines(band) + _work_lines(state, band) + chiefs.band_lines_extra(state, band) + _village_lines(state, band) + _army_lines(state, band) + _raid_lines(state, band),
+        "extra": plain + chiefs.band_lines_extra(state, band) + _village_lines(state, band) + _army_lines(state, band) + _raid_lines(state, band),
+        # Les premieres lignes de "extra" : les gens et ce qu'ils font (la
+        # fiche les ecrit en clair, le reste en ocre).
+        "extra_plain": len(plain),
         "army": band.kind == "armee",
         "force": band_force(state, band),
         "obeys": chiefs.obeys(state, band),
@@ -453,36 +463,48 @@ def _work_lines(state: GameState, band: Band) -> list[str]:
     return villages.occupation_lines(state, band)
 
 
+def band_count_line(info: dict) -> str:
+    """Les bandes du peuple, en mots (2026-12-04, le testeur : "(2/8 bandes)"
+    dans le titre se lisait "la bande 2 sur 8") : "Votre peuple : 2 bandes, 8
+    au plus" (bands.max_bands_of : les places de sa civilisation comprises)."""
+    if info.get("army"):
+        return ""
+    return f"Votre peuple : {francais.nombre(info['bands'], 'bande')}, {info['max_bands']} au plus"
+
+
 def band_lines(info: dict) -> list[str]:
-    stock = info["stock_weeks"]
+    """La fiche d'une unite : le titre, ses vivres et sa collecte, le lieu
+    (le sol, la saison, l'hiver d'ici), puis les gens, ce qu'ils font, son
+    chef... ; le compte des bandes du peuple d'abord. CE QUI MENACE (la faim,
+    la prevision des vivres, le repli, un clan indocile) n'y est plus : la
+    fiche lui garde une place fixe (render.draw_band_card, band_slot), pour
+    ne pas grandir et bouger quand la faim arrive (2026-12-04)."""
     if info.get("army"):
         head = f"Troupe  ·  {info['population']} guerriers  ·  force {info.get('force', 0):.0f}"
     else:
-        head = f"Bande  ·  {info['population']} personnes  ({info['bands']}/{info['max_bands']} bandes)"
+        head = f"Bande  ·  {info['population']} personnes"
     lines = [
         head,
-        f"Stock : {stock:.0f} sem.   Collecte : {info['forage']:.0f} / besoin {info['need']}",
+        f"Vivres : {info.get('stock', 0.0):.0f}   Collecte : {info['forage']:.0f} / besoin {info['need']}",
         f"{info['terrain_fr']}  ·  {info['season_fr']}  ·  hiver ici : {info['winter_weeks']} sem./an",
     ]
+    count = band_count_line(info)
+    if count:
+        lines.append(count)
     lines.extend(info.get("extra") or [])
     if info.get("site"):
         lines.append("Ici : " + "  ·  ".join(info["site"]))
-    if info.get("retreating"):
-        lines.append(
-            f"En repli : pas d'ordre avant l'arrivée (environ {info['retreat_weeks']} sem.)."
-        )
-    elif not info.get("obeys", True):
-        lines.append("Indocile : ce clan n'obéit plus. Rapprochez le chef ou honorez-le.")
-    elif info.get("hunger") == "famine":
-        lines.append(info.get("hunger_text") or hunger_text("famine", False))
-    elif info["forage"] < info["need"] and stock < HUNGER_STOCK_WEEKS:
-        lines.append("La collecte ne suffit pas : bougez ou scindez.")
     return lines
 
 
-def band_warn_from(info: dict) -> int:
-    """Indice de la premiere ligne d'alerte dans band_lines."""
-    return 3 + len(info.get("extra") or []) + (1 if info.get("site") else 0)
+def band_slot_order(info: dict) -> str:
+    """Ce qui empeche d'ordonner, s'il y en a (la place fixe de la fiche le dit
+    avant la prevision des vivres) : le repli, un clan indocile."""
+    if info.get("retreating"):
+        return f"En repli : pas d'ordre avant l'arrivée (environ {info['retreat_weeks']} sem.)."
+    if not info.get("obeys", True):
+        return "Indocile : ce clan n'obéit plus. Rapprochez le chef ou honorez-le."
+    return ""
 
 
 def walk_line(state: GameState, h: Hex) -> str:
@@ -529,6 +551,8 @@ def inspect_lines(info: dict) -> list[str]:
             lines.append(f"Nourriture : {francais.decimal(food)}")
         else:
             lines.append(f"Nourriture : {francais.environ(float(food))} (hors de vue)")
+    if info.get("farm"):
+        lines.append(f"Terre à cultiver (un village à {villages.FIELD_RADIUS} lieues ou moins)")
     if info.get("visible"):
         band = info.get("band")
         if band:
