@@ -1,0 +1,273 @@
+Kora - L'arbre de loin, les textes coupes, le voile du titre, les mots du jeu
+=============================================================================
+Date : 2026-12-04. Branche : essai/arbre (pas publie). Statut : FAIT et joue
+dans la partie pilotee (sans fenetre, sa partie copiee, 1536x864, 1280x720,
+1024x768) ; l'exe n'a pas ete construit ni joue a la souris (consigne : le
+joueur se servait de l'ordinateur). Voir 5.
+
+Ses remarques (les testeurs de la 0.34) :
+  1. L'arbre a 22-27 % : les noms des paliers se chevauchent, les noms des
+     savoirs se collent ; la legende ("verrouille", "ne viendra pas", "autre
+     voie") ne se voit presque pas.
+  2. Des textes coupes qu'on ne peut pas lire : "et 1 autre, deja la (une
+     fenetre plus grande les montre)" ; les sous-titres de la liste des
+     decisions.
+  3. Le voile de l'ecran titre : un bord vertical net dans une petite fenetre.
+  4. Des mots qu'on ne comprend pas : "Stabilite", "renommee du chef" ; dans
+     la fiche d'un lieu "Marche : 10 (ordinaire pour ce terrain, +4 %)" et
+     "aval x0,7, amont x1,3, gue x1,25".
+
+POURQUOI LA METHODE NE L'AVAIT PAS VU : les tests de l'arbre mesuraient les
+noms des CARTES (une taille par zoom), jamais la marge des paliers ni la
+legende ; les images regardees etaient a 100 %, la ou tout tient. Une ligne
+coupee par "[:2]" ou un "break" ne laisse aucune trace : aucun test ne
+comparait ce qui est pose a ce qui devait l'etre. Le voile n'a ete regarde
+qu'a 1536 x 864, ou son bord tombe sur le ciel noir. Et un mot du jeu n'est
+"clair" que pour celui qui a ecrit le systeme.
+
+
+1. L'ARBRE DE LOIN
+------------------
+Cause :
+  - la marge des paliers avait une largeur fixe (TREE_GUTTER) mise a
+    l'echelle du zoom, et le nom du palier etait pose a une taille fixe : a
+    22 % il debordait sur la rangee suivante et sur les cartes ;
+  - les noms des cartes etaient poses d'un bloc : a petite taille l'espace
+    de la police fait 1 a 2 pixels, et le resserrage ("smoothscale") le
+    mangeait ("Ritesset..", "Arcetfl..") ;
+  - la legende ecrivait chaque mot dans la couleur du bord de sa carte :
+    1,3 de contraste pour "verrouille" (brun sur brun) ;
+  - meme famille trouvee AILLEURS : la bulle d'une carte ecrivait
+    "Verrouille", "Ne viendra pas" dans cette meme couleur (invisible), les
+    titres "Il manque" / "Deja la" de la fiche a 2,3 de contraste ; la
+    phrase "Choisissez un savoir disponible..." debordait la carte du savoir
+    en cours a 1024 de large ; les clous du cadre d'un grand tournant
+    mordaient sa premiere lettre de loin.
+Ce qui change (render_tech.py, layout.py pour la carte en cours) :
+  - chaque palier est mesure dans SA case (la marge x la hauteur de sa
+    rangee) : la plus grande police ou le nom et son cout tiennent, puis le
+    nom seul ; UNE taille par zoom pour tous les paliers (_gutter_start) ;
+    la marge glisse avec l'arbre et, a moitie sortie de la vue, ses noms se
+    serrent dans ce qui reste ; la bulle du palier dit ce qu'il est (son
+    cout, ce qu'est un grand tournant, le choix des deux voies) ;
+  - le nom d'un age tient dans sa banniere, son medaillon aussi ;
+  - les noms des cartes sont poses mot a mot (_name_surface) : au moins
+    3 pixels entre deux mots (_gap), les lettres seules resserrees (75 %
+    au plus), sinon coupe avec "..." et la souris dessus le dit ;
+  - la legende : une pastille avec un bord lisible, un cadenas pour
+    verrouille, une barre pour "ne viendra pas", le mot eclairci jusqu'a
+    4,5 de contraste (theme.readable) ; elle passe a la ligne (deux rangees
+    a 1024) et ne va jamais sous la carte du savoir en cours (plus etroite :
+    320 a 460 pixels) ;
+  - la bulle d'une carte : chaque ligne a 4,5 de contraste ; les effets au
+    dela de trois disent "... et N autres : cliquez pour la fiche" ;
+  - la colonne de la fiche qui n'a pas la place : "... et 2 autres lignes :
+    survolez pour les lire", et la bulle les donne (avec leurs titres).
+Verifie :
+  - mesure : tests/test_arbre_et_textes_coupes.py, a 4 tailles d'ecran et a
+    tous les crans du zoom (x1,12 du plus loin a 160 %) : chaque ligne d'un
+    palier dans sa rangee, aucun chevauchement, une seule taille ; 3 colonnes
+    vides entre les mots d'un nom de 8 a 16 points, resserre ou non ;
+    legende >= 4,5 et hors de la carte en cours ; bulle d'une carte >= 4,5 ;
+  - joue : sa partie (an 1, semaine 42) dans la partie pilotee, 1536x864
+    (22 %, 29 %, 46 %), 1024x768 (18 %), 1280x720 (16 %) ; images regardees :
+    les paliers se lisent, la legende aussi, la bulle "Grand tournant"
+    explique, la fiche "Chefferie" dit "... et 2 autres lignes" et la bulle
+    les donne.
+Ce qui reste :
+  - de 16 a 22 %, une carte fait 40 pixels : son nom tient en un mot et
+    "..." ("Outils.."), la bulle de la carte donne le nom ; a 27 % et plus
+    les noms tiennent en deux lignes ;
+  - la fiche du lieu de la carte s'ouvre quand la souris est dans la
+    mince marge hors de l'arbre (la logique "blocked" de partie.py, a un
+    autre agent : non touche).
+
+
+2. CHAQUE TEXTE SE LIT EN ENTIER, OU UNE BULLE LE DONNE
+-------------------------------------------------------
+Cause : theme.fit coupait avec "..." et rien ne gardait le texte entier ;
+des ecrans coupaient en silence (wrap(...)[:2], [:3], un "break" sur la
+hauteur, une liste [:4] suivie de "...").
+Ce qui change :
+  - theme.py : un registre des textes coupes. Tout texte coupe par fit et
+    pose par theme.text, text_at, lines, button, effect_chip (et "+N..." de
+    effect_row), ou signale par theme.cut_at, se note avec sa place a
+    l'ecran (une sous-surface est ramenee a l'ecran, la zone de dessin
+    "clip" respectee) ; ce qu'un panneau, un voile ou une bulle pose
+    ensuite le recouvre (occlude) ; theme.end_frame, juste avant
+    display.flip, ouvre la bulle du texte entier sous la souris si aucune
+    autre bulle n'est dessinee. Nouveaux : theme.text_at (un texte coupe a
+    gauche, au centre ou a droite d'un point), theme.lines (N lignes au
+    plus, la derniere en "...", la bulle dit tout), theme.rest ("... et N
+    autres : survolez pour les lire"), theme.readable / contrast ;
+  - end_frame est appele par partie.py (_frame) et app.py (ecran titre,
+    multijoueur) : FICHIERS D'UN AUTRE AGENT, touches par necessite (deux
+    lignes chacun) ; render_panels._text passe par theme.text (une ligne,
+    fichier d'un autre agent) ; render.py : la legende de la carte, le nom
+    d'un onglet de cote, le "quand" du journal et une nouvelle de plus de
+    six lignes se lisent au survol ;
+  - plus aucune ligne perdue en silence : decisions (le texte, les
+    conditions, le cout, les effets : deux lignes s'il y a la place, sinon
+    "... et N autres"), creation du peuple (bonus de depart), salon
+    multijoueur, batiments, crises et grands desseins (render_situations),
+    liens d'un peuple (render_peuples), serments, chef, guerriers et
+    commerce du village (render_village), commerce (render_trade), les
+    cartes des lois du pays (render_country), la bulle d'une carte de
+    l'arbre ; les listes [:3] / [:4] de noms (villages
+    d'un peuple, tributaires, touches d'une crise, raisons d'une approche)
+    donnent tout, le texte coupe se lisant au survol ; "Il faut : A, B"
+    dit "et N autres".
+Verifie :
+  - mesure : le registre (theme.lines, theme.rest, end_frame) ; la liste des
+    decisions a 1536x864 (chaque sous-titre trop long a sa bulle) ; la
+    colonne de la fiche de l'arbre ; une garde : plus de "wrap(...)[:N]"
+    dans src/kora ;
+  - joue : sa partie, 1536x864 : le sous-titre coupe "Une razzia sur un
+    village" donne sa bulle, le "il manque 2 par semaine : ..." de la bande
+    aussi ; 1280x720 : l'effet long de la razzia passe sur deux lignes
+    (avant : coupe), "Devenir le chef des chefs" montre ses quatre
+    conditions.
+Ce qui reste (fichiers d'autres agents, non touches) :
+  - render_panels.py : les pastilles d'une ligne de village [:6], les
+    partenaires [:4] + "...", les instances [:5] ; render_objectifs.py : les
+    etapes [:4] ;
+  - une bulle d'option d'evenement posee AU-DESSUS de l'option (quand il
+    n'y a de place ni a droite ni a gauche de la fenetre) se place selon
+    son nombre de lignes : avec une definition ajoutee (voir 4), elle peut
+    mordre sur l'option (render_panels) ;
+  - l'autre famille, le texte pose sans largeur qui DEBORDE sa case
+    (font.render + blit) : corrigee la ou elle a ete vue (la carte du savoir
+    en cours), pas balayee partout ;
+  - a 1024 de large, le bouton "Choisir un savoir" de la barre du haut n'est
+    plus qu'une icone (la barre, a un autre agent) : pas verifie s'il a sa
+    bulle.
+
+
+3. LE VOILE DU TITRE
+--------------------
+Cause : render_menu.draw_title_backdrop faisait une nuit de 780 pixels et
+une chaleur de 700 pixels, en pixels fixes ; et la chaleur dessinee PAR-
+DESSUS la nuit la REMPLACAIT (pygame.draw ne melange pas l'alpha) : un
+rectangle clair a bord droit (x = 700) et a bord haut (h - 260) sur la
+planete des que la fenetre est petite (1024x768 : en plein sur elle), une
+marche sur le ciel a 1280x720.
+Ce qui change :
+  - render_menu.title_veil : un seul calque (numpy), la chaleur melangee
+    "par-dessus" la nuit ; leur largeur suit la colonne du menu
+    (title_layout) : pleines sous le menu, elles s'eteignent en pente douce
+    (smoothstep) sur un cinquieme d'ecran au-dela ; finit a 0 ;
+  - render_menu.title_shift : la planete au milieu de la place a droite du
+    menu, jamais moins a droite qu'avant, mais entiere dans la fenetre (a
+    1024 elle sortait a droite une fois decalee).
+Verifie :
+  - mesure : a 900x600, 1024x768, 1280x720, 1536x864, 1920x1080 : pas plus
+    de 3 d'alpha d'une colonne (ou ligne) a l'autre, la lumiere a l'ecran
+    pas plus de 12 sur un fond clair, le voile finit a 0, plein sous le
+    menu ; la planete entiere ;
+  - joue/regarde : les cinq tailles rendues par le vrai dessin du titre, et
+    l'ecran titre de la partie pilotee a 1024x768, 1280x720 et 1536x864 :
+    plus de bord, ni vertical ni horizontal.
+
+
+4. LES MOTS DU JEU, ET LA FICHE D'UN LIEU
+-----------------------------------------
+Cause : "stabilite", "renommee", "attachement", "emprise du chef" sont des
+nombres du jeu qu'aucun ecran n'expliquait la ou ils apparaissent (une
+fiche de savoir, une decision, une pastille d'evenement) ; la fiche d'un
+lieu montrait le cout brut de la marche et les multiplicateurs du courant.
+Ce qui change :
+  - src/kora/lexique.py (nouveau, interface, sans pygame ; ajoute a
+    tools/dependances.PRESENTATION) : chaque mot a une definition en phrases
+    simples, faite des vrais nombres : villages.STABILITY_BASE, UNREST,
+    STABILITY_GROWTH (nouveau : 0,85 a 1,15, la meme formule), chiefs.OBEY,
+    LEAVE, HONOR_GAIN, HONOR_COST, battle.RENOWN_WIN / RENOWN_WIPE /
+    RENOWN_STEP / RENOWN_SKILL_MAX (nouveaux, les memes nombres),
+    events.RIVAL_RENOWN (nouveau, le meme 10) ;
+  - theme : un texte pose qui contient un de ces mots (text, text_at,
+    lines, chip, effect_chip, et les lignes de la fiche de l'arbre) se
+    survole : la bulle donne sa definition ; une bulle (theme.tooltip,
+    la bulle d'une carte de l'arbre) qui contient le mot la donne a sa fin
+    (theme.with_terms) ; pas les fiches de la carte (near=...), qui restent
+    courtes ;
+  - sim.walk_line : "Marche : environ 4 lieues par semaine (comme
+    d'ordinaire sur ce terrain)" (MOVE_POINTS_PER_WEEK sur le cout, a la
+    demi-lieue ; "plus facile" / "plus penible que d'ordinaire") ;
+  - sim.river_line : "Riviere vers le nord : en la descendant, on marche
+    43 % plus vite ; en la remontant, 23 % moins vite ; la passer a gue
+    coute 25 % de marche en plus" (tires de RIVER_PCT, FORD_PCT,
+    FORD_BIG_PCT) ; la rive de meme.
+Verifie :
+  - mesure : les definitions contiennent les vrais nombres ; un texte
+    "Stabilite +6" et une pastille "renommee du chef +5" ouvrent leur
+    definition ; une bulle qui contient le mot l'explique ; une fiche de la
+    carte non ; la fiche d'un lieu (marche, riviere, rive sur Velmire) ;
+    empreinte IDENTIQUE (les constantes ont les memes valeurs) ;
+  - joue : sa partie : "Attachement : 80 (fidele)" de la bande, "Attachement
+    de chaque clan +10" d'une decision, "Attachement des clans a la tribu"
+    de la fiche Chefferie donnent la definition ; la fiche d'un lieu au bord
+    de la riviere dit la marche et le courant en mots.
+Ce qui reste : d'autres mots attendent peut-etre (prestige, faveur des
+familles, independance d'un clan) ; seuls ces quatre sont definis.
+
+
+5. CE QUI A ETE FAIT POUR VERIFIER, EN TOUT
+-------------------------------------------
+  - tests : .venv python -m pytest -q -p no:cacheprovider : tout vert sauf
+    test_notes (les parties automatiques des notes : tools/notes.py write,
+    a faire au moment de fusionner ; consigne : ne pas le lancer ici) ;
+    nouveau : tests/test_arbre_et_textes_coupes.py (31 tests) ;
+  - tools/empreinte.py check empreinte.json : IDENTIQUE (robot 417 ticks,
+    idle 313 ticks) ;
+  - tools/accents.py --dry : 0 ;
+  - la partie pilotee (tools/partie_pilotee.py, sans fenetre) sur la copie
+    de sa partie, a 1536x864, 1024x768 et 1280x720 : l'ecran titre,
+    Continuer, la bande, la fiche d'un lieu, l'arbre de 16 % a 46 %, les
+    bulles des paliers et des cartes, deux fiches de savoir, les decisions ;
+    chaque image regardee. Le temps des images : 17 ms en moyenne (la
+    cadence), rien de fige hors du chargement de la partie ;
+  - PAS fait : l'exe, la souris sur l'ecran (consigne), un testeur qui ne
+    connait pas le code.
+
+
+6. LES REGLES NOUVELLES (pour docs/code/ajouter-un-systeme.txt, section 4)
+--------------------------------------------------------------------------
+Theme "les textes" :
+  - CHAQUE TEXTE SE LIT EN ENTIER, OU UNE BULLE LE DONNE. Un texte qui peut
+    ne pas tenir se pose par theme.text(width), text_at, lines(most) ou
+    rest ; jamais wrap(...)[:N], ni un "break" qui perd des lignes, ni une
+    liste [:N] + "..." sans bulle ; un texte coupe a la main se signale par
+    theme.cut_at(surf, rect, texte entier). Chaque ecran finit son image par
+    theme.end_frame(ecran) juste avant pygame.display.flip. Garde :
+    tests/test_arbre_et_textes_coupes.py (plus de "wrap(...)[:N]").
+  - UN MOT DU JEU SE COMPREND : un nombre du jeu qu'un joueur ne devine pas
+    (stabilite, renommee, attachement, emprise) a sa definition dans
+    lexique.py, faite des constantes du jeu (jamais un nombre recopie) ;
+    theme rend tout texte qui le contient survolable et une bulle qui le
+    contient l'explique. Une fiche de la carte reste courte.
+  - DES MOTS, PAS DES MULTIPLICATEURS : une fiche dit "4 lieues par
+    semaine", "43 % plus vite", jamais "x0,7" ni un cout brut sans unite.
+Theme "les couleurs" :
+  - UN TEXTE SE LIT : 4,5 de contraste sur son fond (theme.readable), meme
+    quand il reprend la couleur d'un etat (le bord d'une carte).
+  - UN VOILE, UN DEGRADE : un seul calque melange (pygame.draw ne melange
+    pas l'alpha : dessiner un degrade sur un autre le remplace) ; sa largeur
+    suit la mise en page (la colonne du menu), jamais des pixels fixes ;
+    une pente douce (smoothstep), jamais une marche ; il finit a 0.
+Theme "l'arbre" :
+  - UNE TAILLE PAR ZOOM, aussi pour les paliers ; chaque nom mesure dans sa
+    case ; un nom pose mot a mot (>= 3 pixels entre deux mots).
+
+
+7. LES FICHIERS
+---------------
+Les miens : render_tech.py, layout.py (la carte en cours), render_decisions.py,
+render_menu.py, theme.py, lexique.py (nouveau), render_batiments.py,
+render_country.py, render_peuples.py, render_situations.py, render_trade.py,
+render_treasury.py, render_village.py, sim.py (walk_line, river_line),
+villages.py / battle.py / events.py (des constantes nommees, memes valeurs),
+tools/dependances.py (lexique dans PRESENTATION),
+tests/test_arbre_et_textes_coupes.py.
+D'autres agents, touches par necessite : partie.py (theme.end_frame avant
+flip, l'import de theme), app.py (de meme, ecran titre et multijoueur),
+render_panels.py (_text par theme.text), render.py (la legende de la carte,
+le nom d'un onglet, le journal, une longue nouvelle : leur bulle).

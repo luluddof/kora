@@ -73,7 +73,7 @@ def _ties(state, tid) -> str:
         parts.append(f"tributaires des {state.tribes[lord].name}")
     vass = chiefdom.vassals_of(state, tid)
     if vass:
-        parts.append(f"{len(vass)} tributaire{'s' if len(vass) > 1 else ''} : " + ", ".join(state.tribes[v].name for v in vass[:4]))
+        parts.append(f"{len(vass)} tributaire{'s' if len(vass) > 1 else ''} : " + ", ".join(state.tribes[v].name for v in vass))
     group = confed.members(state, tid)
     if len(group) > 1:
         parts.append(confed.name(state, tid) + " (avec les " + ", ".join(state.tribes[t].name for t in group if t != tid) + ")")
@@ -101,7 +101,7 @@ def draw_country(r, state, ui) -> None:
     bx, by, bw, _bh = lay["box"]
     pygame.draw.rect(screen, country_color(state, tid), (bx + 22, by + 18, 6, 34), border_radius=2)
     screen.blit(title_font.render(f"Le pays des {tribe.name}", True, GOLD), (bx + 36, by + 12))
-    screen.blit(r.tiny.render(theme.fit(r.tiny, _ties(state, tid), bw - 240), True, NOTE), (bx + 38, by + 42))
+    theme.text(screen, _ties(state, tid), r.tiny, NOTE, (bx + 38, by + 42), bw - 240)
     theme.button(screen, lay["close"], "Fermer [Échap]", "second", True, _hover(lay["close"], mx, my))
     for key, label in TABS:
         rect = lay["tabs"][key]
@@ -123,7 +123,7 @@ def draw_country(r, state, ui) -> None:
                 head += f" Réforme en cours : encore {francais.nombre(reform, 'semaine')} sans l'avantage de la base."
             else:
                 head += f" Changer : {numbers.REFORM_PRESTIGE} de prestige, trois ans sans l'avantage, une fois tous les 30 ans."
-        screen.blit(r.tiny.render(theme.fit(r.tiny, head, rw), True, SOFT if ok else NOTE), (x, yy))
+        theme.text(screen, head, r.tiny, SOFT if ok else NOTE, (x, yy), rw)
         for opt in law.options:
             rects = row["cards"][opt.id]
             cx, cy, cw, ch = rects["card"]
@@ -149,16 +149,22 @@ def draw_country(r, state, ui) -> None:
             else:
                 eff = []
             ly = cy + 28
+            dropped = False
             for part in lines:
                 if ly + 16 > rects["btn"][1] - 2:
+                    dropped = True
                     break
                 screen.blit(r.tiny.render(part, True, INK if ok else NOTE), (tx, ly))
                 ly += 16
-            for e in eff[:2]:
-                if ly + 16 > rects["btn"][1]:
+            for k, e in enumerate(eff):
+                if k >= 2 or ly + 16 > rects["btn"][1]:
+                    dropped = True
                     break
-                screen.blit(r.tiny.render(theme.fit(r.tiny, e, cx + cw - tx - 10), True, GREEN), (tx, ly))
+                theme.text(screen, e, r.tiny, GREEN, (tx, ly), cx + cw - tx - 10)
                 ly += 16
+            if dropped:
+                # Ce qui n'a pas la place se lit au survol du texte de la carte.
+                theme.cut_at(screen, (tx, cy + 28, cx + cw - tx - 10, max(16, ly - cy - 28)), "\n".join([opt.text] + eff))
             btn = rects["btn"]
             hover = _hover(btn, mx, my)
             if mine:

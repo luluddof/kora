@@ -90,9 +90,8 @@ def _box(r, rect, fill=None, edge=None, radius=8, width=1):
 
 
 def _text(r, font, text, color, x, y):
-    surf = font.render(text, True, color)
-    r.screen.blit(surf, (x, y))
-    return surf.get_width()
+    # Par theme.text : un texte coupe (r._fit) se lit entier au survol.
+    return theme.text(r.screen, text, font, color, (x, y))
 
 
 def _button(r, rect, label, on=True, active=False, font=None):

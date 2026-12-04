@@ -286,6 +286,14 @@ def draw_decisions(r, state, ui) -> None:
         _tip(r, *tip)
 
 
+def _rest(screen, items, x, y, width, lay, key) -> None:
+    """Les lignes qui n'ont pas la place : « … et N autres : survolez », et la
+    souris dessus les donne toutes (theme.cut_at). Jamais perdues en silence."""
+    full = [("✓ " if ok else "✗ ") + t if key == "needs_more" else t for t, ok in items]
+    rect = theme.rest(screen, full, x, y + 2, width)
+    lay[key] = {"rest": [t for t, _ok in items], "rect": rect}
+
+
 def _detail(r, state, ui, did, row, rect, lay, mx, my, tips) -> None:
     screen = r.screen
     d = decisions.DECISIONS[did]
@@ -293,23 +301,29 @@ def _detail(r, state, ui, did, row, rect, lay, mx, my, tips) -> None:
     theme.panel(screen, rect, "carte")
     on = row["status"] == "possible"
     screen.blit(theme.medallion(d.icon, 26, "actif" if on else "normal"), (x + 18, y + 16))
-    theme.title(screen, theme.fit(theme.font("h2"), d.name, w - 110), x + 84, y + 18, "h2")
+    shown = theme.fit(theme.font("h2"), d.name, w - 110)
+    theme.title(screen, shown, x + 84, y + 18, "h2")
+    if shown != d.name:
+        theme.cut_at(screen, (x + 84, y + 18, w - 110, theme.font("h2").get_height()), d.name)
     _pill(screen, x + 86, y + 54, row["label"], COLORS[row["status"]])
     yy = y + 88
-    for line in theme.wrap(theme.font("petit"), d.text, w - 44):
-        theme.text(screen, line, "petit", C.lin, (x + 22, yy))
-        yy += 22
-    yy += 12
     bottom = y + h - 64
+    # CHAQUE TEXTE SE LIT EN ENTIER, OU UNE BULLE LE DONNE (2026-12-04) : plus
+    # de lignes perdues en silence ([:2], [:3], un break) ; ce qui ne tient
+    # pas finit par "…" et la souris dessus le dit (theme.lines, theme.cut_at).
+    room = max(1, (bottom - 160 - yy) // 22)
+    yy += 22 * len(theme.lines(screen, d.text, "petit", C.lin, (x + 22, yy), w - 44, max(2, room), 22))
+    yy += 12
     theme.section(screen, "CE QU'IL FAUT", x + 22, yy, w - 44)
     yy += 24
     drawn = lay.setdefault("drawn", [])
-    for cond, ok in row["needs"]:
+    for k, (cond, ok) in enumerate(row["needs"]):
         if yy > bottom - 60:
+            _rest(screen, row["needs"][k:], x + 48, yy, w - 70, lay, "needs_more")
+            yy += 22
             break
         _mark(screen, x + 32, yy + 9, ok)
-        for i, line in enumerate(theme.wrap(theme.font("petit"), cond, w - 70)[:2]):
-            theme.text(screen, line, "petit", C.lin if ok else C.cendre, (x + 48, yy))
+        for line in theme.lines(screen, cond, "petit", C.lin if ok else C.cendre, (x + 48, yy), w - 70, 2, 22):
             drawn.append((line, ok))
             yy += 22
         yy += 4
@@ -338,26 +352,26 @@ def _detail(r, state, ui, did, row, rect, lay, mx, my, tips) -> None:
     # Ce que ca coute : une pointe rouge (2026-11-19 : le meme sens que les
     # pastilles des evenements ; "rien" reste neutre).
     free = not row["cost"] or row["cost"].lower().startswith(("rien", "aucun", "gratuit"))
-    lay["cost_drawn"] = []
-    for k, line in enumerate(theme.wrap(theme.font("petit"), row["cost"], w - 56)[:3]):
-        lay["cost_drawn"].append(line)
-        if k == 0 and not free:
-            theme._arrow(screen, x + 24, yy + 7, False, C.mauvais)
-        theme.text(screen, line, "petit", C.lin, (x + 36, yy))
-        yy += 22
+    if not free:
+        theme._arrow(screen, x + 24, yy + 7, False, C.mauvais)
+    lay["cost_drawn"] = theme.lines(screen, row["cost"], "petit", C.lin, (x + 36, yy), w - 56, 3, 22)
+    yy += 22 * len(lay["cost_drawn"])
     yy += 12
     theme.section(screen, "CE QUE ÇA FAIT", x + 22, yy, w - 44)
     yy += 24
-    for e in row["effects"]:
+    for k, e in enumerate(row["effects"]):
         if yy > bottom - 24:
+            _rest(screen, [(t, True) for t in row["effects"][k:]], x + 36, yy - 2, w - 58, lay, "effects_more")
             break
         # Un gain : pointe verte ; une perte ("Relation -10...") ou un
         # risque (decisions.RISK) : pointe rouge.
         tone = "perte" if e.startswith(decisions.RISK) else theme.tone_of(e, "gain")
         lay.setdefault("effects_drawn", []).append((e, tone))
         theme._arrow(screen, x + 24, yy + 7, tone == "gain", theme.TONES[tone])
-        theme.text(screen, e, "petit", C.os if tone == "gain" else C.lin, (x + 36, yy), w - 58)
-        yy += 24
+        # Deux lignes s'il y a la place (une phrase longue se lit sans
+        # survol) ; sinon coupee, et la souris dessus la dit.
+        room = 2 if yy + 22 * 2 <= bottom - 24 else 1
+        yy += 22 * len(theme.lines(screen, e, "petit", C.os if tone == "gain" else C.lin, (x + 36, yy), w - 58, room, 22)) + 2
     if d.repose_years and yy < bottom - 20:
         yy += 6
         theme.text(screen, f"Ensuite, on ne la reprend pas avant {d.repose_years} an{'s' if d.repose_years > 1 else ''}.", "mini", NOTE, (x + 22, yy), w - 44)

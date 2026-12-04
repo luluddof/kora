@@ -643,6 +643,9 @@ def tech_panel_frame(width: int, height: int, tab_w: int = 66) -> dict:
     # Une barre au-dessus de la toile : l'aide a gauche, zoom et Recentrer a droite.
     strip = (bx + 10, by + TECH_HEADER_H - 4, bw - 20, 28)
     top = strip[1] + strip[3] + 2
+    # La recherche en cours, en haut a droite : plus etroite dans une petite
+    # fenetre (2026-12-04 : a 1024 de large, la legende passait dessous).
+    cur_w = max(320, min(460, int(bw * 0.4)))
     return {
         "box": (bx, by, bw, bh),
         "strip": strip,
@@ -650,7 +653,7 @@ def tech_panel_frame(width: int, height: int, tab_w: int = 66) -> dict:
         "view": (bx + 10, top, bw - 20, detail_top - 8 - top),
         "detail_top": detail_top,
         "detail": (bx + 14, detail_top, bw - 28, detail_h),
-        "current": (bx + bw - 14 - 460, by + 10, 460, 46),
+        "current": (bx + bw - 14 - cur_w, by + 10, cur_w, 46),
     }
 
 

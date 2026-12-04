@@ -358,7 +358,7 @@ def _draw_card(r, state, lay, items, pick: int, known: set, tips: list) -> None:
     bands = sum(1 for b in state.bands.values() if b.tribe_id == pick and b.population > 0)
     bits = [label_of(t), f"environ {approx} personnes"]
     if homes:
-        names = ", ".join(x.name for x in homes[:3] if x.name) + ("..." if len(homes) > 3 else "")
+        names = ", ".join(x.name for x in homes if x.name)
         bits.append(f"{len(homes)} village{'s' if len(homes) > 1 else ''}" + (f" : {names}" if names else ""))
     else:
         bits.append(f"{bands} bande{'s' if bands > 1 else ''}")
@@ -387,7 +387,7 @@ def _draw_card(r, state, lay, items, pick: int, known: set, tips: list) -> None:
             why = approach.reasons(state, pick)
             if why:
                 rows.append(("Pourquoi :", C.cendre))
-                rows += [(f"  {text}", C.lin) for text, _v in why[:5]]
+                rows += [(f"  {text}", C.lin) for text, _v in why]
             rows.append(("Ce que cela change :", C.cendre))
             rows += [(f"  {line}", tint) for line in approach.BEHAVIOR.get(way, ())]
             rows.append(("Elle change avec sa situation, et avec un nouveau chef.", C.cendre))
@@ -464,15 +464,13 @@ def _draw_card(r, state, lay, items, pick: int, known: set, tips: list) -> None:
     yy = y + 34
     if not rows:
         theme.text(s, "Aucun accord, aucune guerre connus.", "mini", C.cendre, (x + 16, yy))
-    for icon, text, col in rows:
+    for k_row, (icon, text, col) in enumerate(rows):
         parts = theme.wrap(theme.font("mini"), text, w - 56)
-        if yy + 16 * len(parts[:2]) > y + h - 6:
-            theme.text(s, "...", "mini", C.cendre, (x + 42, yy - 4))
+        if yy + 16 * min(2, len(parts)) > y + h - 6:
+            theme.rest(s, [t for _i, t, _c in rows[k_row:]], x + 42, yy - 4, w - 56)
             break
         s.blit(theme.icon(icon, 16, col), (x + 16, yy))
-        for k, part in enumerate(parts[:2]):
-            theme.text(s, part, "mini", col, (x + 40, yy + 16 * k))
-        yy += 16 * len(parts[:2]) + 8
+        yy += 16 * len(theme.lines(s, text, "mini", col, (x + 40, yy), w - 56, 2, 16)) + 8
     # Leurs grands tournants, leurs savoirs.
     kx, ky, kw, _kh = lay["know"]
     mine = state.tribes[me].knowledge
