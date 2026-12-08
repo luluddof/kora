@@ -6,6 +6,8 @@ Date : 2026-12-04. Statut : code, teste, joue dans le jeu entier pilote sur
 sa partie (copiee) ; sur la branche essai/temps (avec "textes et bulles" et
 "la camera des poles"), pas publie, pas d'exe construit (quelqu'un se
 servait de l'ordinateur : ni fenetre visible, ni souris).
+Deuxieme tour : 2026-12-08 (section 8 : ce qu'un testeur qui ne connait pas
+le code a vu en jouant l'ensemble assemble).
 
 Les cinq defauts (sa partie, 1536 x 864, son ecran) :
   1. Le temps repart tout seul au chargement d'une partie.
@@ -253,3 +255,201 @@ le jeu entier pilote sur sa partie, avant toute correction (section 5 a).
   (partie_carte : LAND_SAMPLES remplace par KEY_MARGIN, LIMB_MARGIN,
   KNOWN_BLOCK et known_places ; partie.DEFAULT_MAP_MODE ;
   Renderer._draw_time ; clock.WEEKS_PER_SECOND ; layout "pause_tag").
+
+
+8. DEUXIEME TOUR (2026-12-08) : ce qu'un testeur qui ne connait pas le code a vu
+-------------------------------------------------------------------------------
+Un testeur a joue l'ensemble assemble (essai/assemblage), dans le jeu entier
+pilote, 1536 x 864. Trois choses de ce chantier clochaient encore :
+  1. L'etiquette "En pause" se faisait couvrir : le panneau Decisions
+     (image 57), la legende de la carte des Ressources (image 80).
+  2. Un savoir fini, la recherche s'arretait sans rien dire (images 90,
+     153, 191) : il a joue des dizaines de semaines sans rien a l'etude.
+  3. De tout loin, sa bande passee derriere la planete, rien ne disait ou
+     elle etait (images 16 a 22, 180 a 182) ; Tab la retrouvait mais rien
+     ne le disait, et Tab recentrait sans zoomer (la bande restait un point).
+     Et (image 23) : les jetons et "2 semaines" flottaient sur le bord du
+     disque, a moitie dans le vide.
+  Pas de ce chantier : la pause automatique, les deux saisons, le bouton
+  Decisions.
+
+POURQUOI LE PREMIER TOUR NE L'AVAIT PAS VU : l'etiquette a ete regardee la
+partie en pause et rien d'ouvert, jamais avec un panneau, un ecran, une
+legende ; on a regarde l'ecran au repos, pas en jouant (des panneaux
+ouverts, un savoir qui finit en marche, la vue tournee de tout loin). La
+meme famille, cherchee ailleurs (regle 4 de la methode), a donne trois
+defauts de plus, trouves en jouant sa partie et celle du testeur :
+  - la bande passee SOUS sa propre fiche (la vue glissee vers le haut) :
+    rien ne la montrait non plus ;
+  - le bouton "Choisir un savoir" de la barre (et T, et l'onglet) ouvrait
+    la fiche sur le savoir du chemin, pas encore possible (Premieres
+    semailles verrouillee chez le testeur ; Huttes, "il faut un hiver",
+    chez lui) : Apprendre eteint, le joueur doit chercher dans l'arbre ;
+  - une rafale de nouvelles (un evenement en amene quatre d'un coup)
+    chassait la nouvelle du savoir en deux secondes.
+
+8.1 LES CAUSES
+  1) L'etiquette pendait SOUS la barre, dans la couche de la carte :
+     dessinee avant les panneaux, les ecrans, les legendes, le tutoriel,
+     les fiches. Tout ce qui s'ouvre sur la carte passait dessus. Rien
+     d'autre ne pend sous la barre ; la barre elle-meme n'est couverte par
+     rien (aucun panneau ne commence au-dessus de HUD_HEIGHT ; seul le menu
+     d'Echap voile tout l'ecran).
+  2) La fin d'un savoir n'etait dite que par le bouton de la barre (il
+     luit) et la nouvelle "Nouveau savoir : X" (4 secondes, sans dire que
+     la recherche s'arretait). Aucune alerte dans la colonne de gauche, ou
+     vont pourtant les choses qui attendent le joueur. MAX_TOASTS gardait
+     les quatre dernieres nouvelles, sans egard pour celle qui demande un
+     geste. Et l'arbre s'ouvrait sur learning.shown (le savoir du chemin),
+     possible ou non.
+  3) Rien ne dessinait une bande qu'on ne voit pas. Les jetons se
+     dessinaient tant que leur point etait devant, meme si le jeton (rayon,
+     couronne, nombre, ecart de spread_tokens) debordait du disque ; le
+     bout d'un chemin derriere la planete se posait au dernier point
+     visible (le bord), avec "N semaines". Tab (band_action "next")
+     tournait la camera vers la bande suivante sans toucher au zoom.
+
+8.2 CE QUI CHANGE
+  1) L'ETIQUETTE DANS LA BARRE (render.Renderer._draw_pause_tag) : a droite
+     des vitesses, avant le savoir. _draw_time reserve sa place la plus
+     courte (layout "time_end") ; le savoir (sa barre ou son bouton) se
+     place avant time_end ; puis l'etiquette prend la plus longue forme qui
+     tient ("En pause" / "Espace : reprendre" ; "En pause" ; "Pause", a
+     1024 pixels). Un clic (ou Espace) relance le temps, comme avant ; sa
+     bulle au survol. Rien ne s'ouvre sur la barre : elle se lit toujours.
+  2) LA RECHERCHE QUI ATTEND SE DIT, sans arreter le temps :
+     - objectifs : research_idle ; next_techs (le savoir du chemin, puis
+       ceux qui y menent, puis les moins chers) ; next_line ("Possibles
+       maintenant : A, B ou C (et n autres).") ; une alerte "Aucun savoir a
+       l'etude" dans la colonne de gauche tant que rien n'est choisi (sa
+       bulle : les points perdus par semaine, ce qu'on peut apprendre,
+       "Clic ou T"). Elle est la aussi au debut d'une partie, quand rien
+       n'a encore ete choisi : c'est vrai, et c'est le meme geste.
+     - partie.Play._research_news : le savoir a l'etude vient de finir et
+       rien d'autre n'est choisi : sa nouvelle ("Nouveau savoir : X...")
+       ajoute "Rien n'est a l'etude : choisissez le suivant (T, ou clic
+       ici)." et les savoirs possibles ; elle reste 12 secondes
+       (RESEARCH_TOAST_LIFE), garde sa place dans une rafale (keep_toasts)
+       et se clique. Un savoir choisi : elle s'en va, l'alerte aussi.
+     - partie_ecrans.open_savoirs : T, l'onglet Savoirs, le bouton "Choisir
+       un savoir", l'alerte et la nouvelle ouvrent l'arbre SUR un savoir
+       qu'on peut apprendre (next_techs), Apprendre allume. Un savoir a
+       l'etude : la fiche le montre, comme avant.
+     - Le bouton de la barre luit toujours (inchange).
+  3) LE REPERE DE LA BANDE (render.Renderer._draw_finder) : la bande a
+     retrouver (la choisie, sinon celle du chef) n'est pas VUE : un jeton a
+     sa couleur, un anneau blanc, une pointe vers elle et "Tab". Derriere
+     la planete, au bord ou hors de l'ecran : au bord du disque (22 pixels
+     dehors) ou de l'ecran, dans sa direction (la vraie camera : lacet,
+     inclinaison, roulis). Sous sa fiche, la colonne de gauche, une legende
+     : a cote de ce qui la cache, la pointe vers elle. Il glisse le long du
+     bord pour eviter ce qui couvre la carte, les onglets de droite, vos
+     jetons et la duree du chemin (finder_covers, keep_rects) ; un grand
+     panneau ouvert (l'arbre, un ecran) : pas de repere. Sa bulle : "Votre
+     bande est derriere la planete / au bord / hors de l'ecran / sous sa
+     fiche - Clic ou Tab : y aller". Un clic ou Tab : partie_carte
+     .find_band (la choisir, la camera y glisse et, plus loin que
+     LABEL_DIST, le zoom de jeu revient). Tab sans repere : la bande
+     suivante, par find_band aussi.
+     SUR LE DISQUE OU PAS DU TOUT : layout.band_screen_positions ne garde
+     que les jetons entierement sur le disque (ni dessines ni cliquables a
+     cheval sur le bord) ; draw_path ne pose le repere du but et "N
+     semaines" qu'au VRAI bout du chemin, s'il est sur le disque (la piste,
+     elle, s'arrete au bord).
+  En passant (l'assemblage, pas ce chantier, mais la suite devait etre
+  verte) : render.panel_rects importait screens dans la fonction alors
+  qu'il l'est en tete (test_architecture) ; un texte sans accents dans
+  tests/test_textes_et_bulles.py (accents --dry : 1).
+
+8.3 COMMENT C'EST VERIFIE
+  Les tests (tests/test_le_temps_et_les_gestes.py, sur ce qui est DESSINE) :
+    - l'etiquette, pixel pour pixel la meme, avec chaque panneau de droite
+      (savoirs, tribu, peuples, journal), chaque ecran (decisions, tresor,
+      pays, guerres, commerce), chaque carte et sa legende ;
+    - a 1024, 1280, 1536 et 1920 pixels, savoir a choisir ou a l'etude :
+      l'etiquette dans la barre, sans toucher le savoir, les vitesses, les
+      comptes ;
+    - un savoir qui finit, le temps en marche : l'alerte dessinee, la
+      nouvelle dessinee et cliquable (le savoir, "Rien n'est a l'etude", le
+      suivant possible), encore la huit secondes apres (une rafale passee),
+      le temps continue ; son clic ouvre l'arbre sur un savoir possible ;
+      Apprendre : l'alerte et la nouvelle s'en vont ;
+    - T, le bouton de la barre, l'onglet, l'alerte : l'arbre s'ouvre sur
+      un savoir possible ; a l'etude, sur lui ;
+    - la vraie planete de tout loin, la bande derriere : le repere hors du
+      disque, a la couleur du peuple (pixels) ; un clic : la bande choisie,
+      le zoom de jeu, le repere s'en va ; Tab de meme ;
+    - un tour complet par pas de 0,1 : a chaque image la bande est dessinee
+      sur le disque ou son repere est la, aucun jeton a cheval sur le bord ;
+    - le roulis : le repere tourne avec la vue ;
+    - la bande sous sa fiche : le repere au-dessus, un clic la ramene ;
+    - l'arbre ouvert : aucun repere sur lui ni sur les onglets ;
+    - un chemin dont le but est derriere la planete : ni repere ni duree au
+      bord ; le but sur le disque : la duree.
+  Tous les tests : 1128 verts sur 1129 ; test_notes se plaint seulement des
+  parties automatiques des notes (notes.py write, a la fin de
+  l'assemblage). tests/test_app_clicks.py : son faux focus_cam prend
+  focus= comme le vrai (T ouvre maintenant l'arbre par open_tree).
+  tools/empreinte.py check empreinte.json : IDENTIQUE (robot 417 et idle
+  313 semaines). tools/accents.py --dry : 0.
+  JOUE dans le jeu entier pilote (headless, 1536 x 864), images regardees :
+    - SA partie (copiee ; Utopie, an 1) : Continuer : "En pause / Espace :
+      reprendre" dans la barre, l'alerte "Aucun savoir a l'etude" (sa
+      bulle : 1,4 points par semaine perdus, "Possibles maintenant : Chasse
+      a l'epieu ou Peche au harpon") ; les glisser du testeur (images 16 a
+      23) rejoues : le repere en bas de l'ecran, a cote de la fiche, "Votre
+      bande est hors de l'ecran" ; clic : la bande revient au centre ; de
+      tout loin, la planete tournee : le repere au bord, "derriere la
+      planete" ; clic : le zoom de jeu, la bande au centre ; le bouton
+      "Choisir un savoir" : l'arbre sur Chasse a l'epieu, Apprendre allume ;
+      l'arbre ouvert, la bande derriere : rien sur les onglets ; Chasse a
+      l'epieu appris a la vitesse 5 : la nouvelle "Nouveau savoir : Chasse a
+      l'epieu... Rien n'est a l'etude : choisissez le suivant (T, ou clic
+      ici). Possibles maintenant : Huttes et campements, Fumage et sechage
+      ou Peche au harpon (et 2 autres)." et l'alerte, le temps continue ;
+      deux secondes et une rafale plus tard, elle est encore la ; l'alerte
+      cliquee : l'arbre sur Huttes et campements, Apprendre allume.
+    - La partie du TESTEUR (copiee ; an 6) : Decisions ouvert, la legende
+      des Ressources, l'arbre : l'etiquette lisible dans la barre ; le
+      bouton "Choisir un savoir" : Peche au harpon (Premieres semailles est
+      verrouillee) ; appris a la vitesse 5 : la nouvelle et l'alerte ; de
+      tout loin, la planete tournee : le repere au bord gauche, puis au-
+      dessus de la fiche quand la bande passe dessous ; Tab : le zoom de
+      jeu, la bande au centre ; aucun jeton a cheval sur le bord.
+
+8.4 CE QUI RESTE IMPARFAIT
+  - Tab ne zoome que de plus loin que LABEL_DIST (la planete entiere ou
+    presque) : a mi-distance (la planete plus grande que l'ecran), il
+    recentre seulement, la bande y est deja lisible ; c'est voulu (Tab qui
+    passe d'une bande a l'autre ne change pas le zoom qu'on a choisi).
+  - La nouvelle du savoir vieillit aussi en pause (comme toutes les
+    nouvelles) : 12 secondes, puis seule l'alerte reste.
+  - "4 semaines" (le texte) peut deborder du disque quand le but est tout
+    pres du bord : le repere du but, lui, est sur le disque.
+  - Le repere est petit (un jeton de 7 pixels, son anneau, "Tab") : visible
+    sur le noir de l'espace, moins sur une legende ou une fiche voisine.
+  - Pas joue par un autre testeur que moi depuis ces corrections ; pas
+    d'exe construit (consigne).
+
+8.5 REGLES NOUVELLES (a reporter dans docs/code/ajouter-un-systeme.txt,
+    section 4, a leur theme)
+  - UN ETAT QUI ARRETE LE JEU SE DIT DANS LA BARRE DU HAUT : rien ne s'ouvre
+    sur elle ; jamais pendu dessous (tout ce qui s'ouvre sur la carte le
+    couvre).
+  - SUR LE DISQUE OU PAS DU TOUT : une marque posee sur la planete (jeton,
+    repere, duree) est entierement sur le disque, ou n'est pas dessinee ;
+    jamais au dernier point visible a la place du vrai.
+  - CE QU'ON NE VOIT PAS A UN REPERE : la bande du joueur hors de vue
+    (derriere, hors de l'ecran, sous une fiche) a un repere cliquable dans
+    sa direction ; un raccourci qui y va le dit (le repere porte "Tab").
+  - CE QUI ATTEND LE JOUEUR VA DANS LA COLONNE DE GAUCHE (une alerte qui
+    reste), et sa nouvelle le dit ; sans arreter le temps. Le geste qu'on
+    demande mene a un choix possible (l'arbre ouvert sur un savoir
+    qu'Apprendre apprend).
+  - UNE NOUVELLE QUI DEMANDE UN GESTE garde sa place dans une rafale
+    (partie.keep_toasts).
+  A reporter aussi : carte-du-depot (render : _draw_pause_tag,
+  _draw_finder, finder_covers, finder_band ; objectifs : research_idle,
+  next_techs, next_line ; partie : keep_toasts, RESEARCH_TOAST_LIFE,
+  _research_news ; partie_carte.find_band ; partie_ecrans.open_savoirs) ;
+  README : "Tab : aller a votre bande (son repere au bord de la planete)".

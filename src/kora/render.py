@@ -33,6 +33,7 @@ from src.kora.globe import (
     camera_spin,
     camera_spun,
     hex_to_globe_screen,
+    limb_radius,
     lonlat_under,
     offset_to_xyz,
     point_to_globe_screen,
@@ -287,6 +288,13 @@ def _darken(color: tuple[int, int, int], factor: float) -> tuple[int, int, int]:
 # La fiche de survol d'une case : jamais plus large (les lignes longues vont
 # a la ligne).
 INSPECT_MAX_W = 360
+# L'etiquette de la pause, dans la barre (Renderer._draw_pause_tag) : son
+# ecart aux boutons de vitesse.
+PAUSE_GAP = 10
+# Le repere de la bande cachee (Renderer._draw_finder) : a tant de pixels
+# hors du disque de la planete, a tant au moins des bords de la carte.
+FINDER_OUT = 22
+FINDER_MARGIN = 30
 # L'IMAGE QUI S'AFFINE (2026-12-02) : la camera au repos, l'image nette se
 # fait par morceaux ; tant de secondes de calcul par image au plus (un
 # morceau commence tant qu'on est en dessous), tant de points par morceau.
@@ -331,6 +339,9 @@ class Renderer:
         self.atlas_font = theme.font_file("sc-bold", 22)
         self.atlas_small = theme.font_file("sans-italic", 17)
         self.hud_hits = hud_layout(screen.get_width())
+        # Le repere de la bande cachee (_draw_finder) et sa fiche.
+        self.finder = None
+        self.finder_tip = None
         # La colonne de gauche (render_objectifs) : ses rectangles, son haut, son bas.
         self.alert_hits: list = []
         self.goal_hits: dict = {}
@@ -1138,7 +1149,9 @@ class Renderer:
     ) -> None:
         self.screen.fill((14, 11, 9))
         w, h = self.screen.get_size()
-        # Ce que l'interface couvre de la carte cette image (covered).
+        # Ce que l'interface couvre de la carte cette image (covered) ; celle
+        # d'avant, pour le repere de la bande (finder_covers).
+        self._cover_before = getattr(self, "cover", [])
         self.cover = []
         # L'arbre de cette partie : sans les savoirs que le sort a ecartes.
         set_tree_hidden(draws.hidden(state))
@@ -1236,6 +1249,7 @@ class Renderer:
             _draw_hunger(self.screen, *mark)
         for mark in fires:
             _draw_fire(self.screen, *mark)
+        self._draw_finder(state, selected_id, spots, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
         self.draw_hud(state)
         self._legend_state = state
         extra_y = HUD_HEIGHT + 8
@@ -1285,6 +1299,8 @@ class Renderer:
             render_panels.draw_event_modal(self, state, ui)
         # La liste des modes de carte, ouverte : par-dessus la carte et ses fiches.
         self.draw_map_menu()
+        if self.finder_tip is not None:
+            theme.tooltip(self.screen, self.finder_tip[0], self.finder_tip[1][0] + 30, self.finder_tip[1][1], 300, avoid=self.finder_tip[1])
         draw_age_tip(self, state)
         if menu_open:
             self.draw_menu()
@@ -1322,6 +1338,147 @@ class Renderer:
         rects.append(modes.get("button"))
         rects.extend((modes.get("items") or {}).values())
         return [r for r in rects if r and len(r) == 4 and r[2] > 0]
+
+    def finder_band(self, state, selected_id):
+        """La bande que le repere montre : la bande choisie (du joueur), sinon
+        celle du chef, sinon la premiere."""
+        band = state.bands.get(selected_id) if selected_id is not None else None
+        if band is not None and band.tribe_id == state.viewer and band.population > 0:
+            return band
+        mine = sorted((b for b in state.bands.values() if b.tribe_id == state.viewer and b.population > 0), key=lambda b: b.id)
+        return next((b for b in mine if chiefs.is_chief_band(state, b)), mine[0] if mine else None)
+
+    def _draw_finder(self, state, selected_id, spots, yaw, pitch, roll, gcx, gcy, focal, dist) -> None:
+        """LE REPERE DE LA BANDE (2026-12-08, deuxieme tour : de tout loin, la
+        bande passee derriere la planete, plus rien ne disait ou elle etait ;
+        Tab la retrouvait sans que rien le dise). Quand la bande a retrouver
+        (finder_band) n'est pas VUE (derriere la planete, au bord, hors de
+        l'ecran, ou sous la fiche de la bande, la colonne, un panneau), un
+        jeton a sa couleur se pose : au bord du disque (FINDER_OUT pixels
+        dehors) ou de l'ecran, dans sa direction ; a cote de ce qui la cache,
+        s'il y a la place. Une pointe montre ou elle est, "Tab" a l'oppose.
+        Il evite ce qui couvre la carte (finder_covers) en glissant le long du
+        bord. Un clic (ou Tab) y va : partie_carte.find_band.
+        self.finder : (son rectangle, la bande) ou None."""
+        covers = self.finder_covers()
+        self.finder, self.finder_tip = None, None
+        band = self.finder_band(state, selected_id)
+        if band is None:
+            return
+        w, h = self.screen.get_size()
+        spot = spots.get(band.id)
+        under = None
+        if spot is not None and 0 <= spot[0] <= w and HUD_HEIGHT <= spot[1] <= h:
+            under = next((c for c in covers if _contains(c, spot[0], spot[1])), None)
+            if under is None:
+                return
+            if any(_contains(c, spot[0], spot[1]) for c in self.panel_rects()):
+                # Sous l'arbre, un ecran : on regarde le panneau, pas la carte.
+                return
+        place = glisse.place(state, band) or points.to_colrow(*points.point_of(state.world, band))
+        x, y, z = rotate_xyz(*offset_to_xyz(place[0], place[1], state.world.width, state.world.height), yaw, pitch, roll)
+        m = FINDER_MARGIN
+        box = (m, HUD_HEIGHT + m, w - m, h - m)
+        # Il evite aussi les jetons de vos bandes et la duree du chemin
+        # (keep_rects, deja poses), sans les compter comme une cachette.
+        avoid = covers + list(getattr(self, "keep_rects", ()) or ())
+
+        def shape(px, py, uy):
+            # La pointe vers le bas : "Tab" au-dessus ; sinon dessous.
+            ix, iy = int(px), int(py)
+            return (ix - 16, iy - 40, 32, 63) if uy > 0.5 else (ix - 16, iy - 16, 32, 46)
+
+        def free(px, py, uy) -> bool:
+            r = shape(px, py, uy)
+            return not any(r[0] < c[0] + c[2] and c[0] < r[0] + r[2] and r[1] < c[1] + c[3] and c[1] < r[1] + r[3] for c in avoid)
+
+        found = None
+        if under is not None:
+            # Sous une fiche ou un panneau : a cote, du cote le plus proche,
+            # la pointe vers elle.
+            sx, sy = spot[0], spot[1]
+            cx_ = min(max(sx, under[0] + 16), under[0] + under[2] - 16)
+            cy_ = min(max(sy, under[1] + 16), under[1] + under[3] - 16)
+            sides = [
+                (sy - under[1], cx_, under[1] - 26, 0.0, 1.0),
+                (under[1] + under[3] - sy, cx_, under[1] + under[3] + 18, 0.0, -1.0),
+                (sx - under[0], under[0] - 24, cy_, 1.0, 0.0),
+                (under[0] + under[2] - sx, under[0] + under[2] + 24, cy_, -1.0, 0.0),
+            ]
+            for _d, px, py, ux, uy in sorted(sides):
+                if box[0] <= px <= box[2] and box[1] <= py <= box[3] and free(px, py, uy):
+                    found = (px, py, ux, uy)
+                    break
+        if found is None:
+            base = math.atan2(-y, x) if math.hypot(x, y) > 1e-6 else math.pi / 2
+            rim = focal * limb_radius(dist) + FINDER_OUT
+
+            def at(angle):
+                ux, uy = math.cos(angle), math.sin(angle)
+                t = rim
+                for d, lo, hi, c in ((ux, box[0], box[2], gcx), (uy, box[1], box[3], gcy)):
+                    if d > 1e-9:
+                        t = min(t, (hi - c) / d)
+                    elif d < -1e-9:
+                        t = min(t, (lo - c) / d)
+                return gcx + ux * t, gcy + uy * t, ux, uy
+
+            found = at(base)
+            for k in range(1, 16):
+                if free(found[0], found[1], found[3]):
+                    break
+                for sign in (1, -1):
+                    cand = at(base + sign * k * math.radians(6))
+                    if free(cand[0], cand[1], cand[3]):
+                        found = cand
+                        break
+                else:
+                    continue
+                break
+        px, py, ux, uy = found
+        if not free(px, py, uy):
+            # Nulle part ou le poser (un grand panneau ouvert) : rien.
+            return
+        ix, iy = int(px), int(py)
+        colr = self._people_color(state, band.tribe_id)
+        pygame.draw.circle(self.screen, C.nuit, (ix, iy), 13)
+        _draw_token(self.screen, ix, iy, colr, 7)
+        _ring(self.screen, (255, 255, 255), ix, iy, 10, False)
+        # La pointe : vers ou est la bande.
+        tip = (px + ux * 21, py + uy * 21)
+        side = (-uy * 6, ux * 6)
+        pygame.draw.polygon(self.screen, C.os, [tip, (px + ux * 13 + side[0], py + uy * 13 + side[1]), (px + ux * 13 - side[0], py + uy * 13 - side[1])])
+        if chiefs.is_chief_band(state, band):
+            _draw_crown(self.screen, ix, iy - 15)
+        self._outlined_text(theme.font("mini_gras"), "Tab", C.os, px, py - 31 if uy > 0.5 else py + 21)
+        rect = shape(px, py, uy)
+        self.finder = (rect, band.id)
+        self.cover.append(rect)
+        mx, my = pygame.mouse.get_pos()
+        if _contains(rect, mx, my):
+            seen = project_xyz(x, y, z, gcx, gcy, focal, dist)
+            if under is not None:
+                where = "sous " + ("sa fiche" if under == (getattr(self, "band_hits", None) or {}).get("box") else "un panneau")
+            elif seen is None:
+                where = "derrière la planète"
+            elif 0 <= seen[0] <= w and HUD_HEIGHT <= seen[1] <= h:
+                where = "au bord de la planète"
+            else:
+                where = "hors de l'écran"
+            who = "La bande du chef" if chiefs.is_chief_band(state, band) else "Votre bande"
+            self.finder_tip = ([(f"{who} est {where}", C.os, "petit_gras"), ("Clic ou Tab : y aller.", C.lin, "mini")], rect)
+
+    def finder_covers(self) -> list:
+        """Ce que le repere de la bande evite (et ce sous quoi la bande n'est
+        pas vue) : l'interface posee sur la carte (cover_rects : la fiche de la
+        bande, la colonne de gauche...), les panneaux et les ecrans ouverts, et
+        les onglets de droite, les legendes et nouvelles de l'image d'avant
+        (elles se dessinent apres la carte), sans le repere lui-meme."""
+        mine = self.finder[0] if getattr(self, "finder", None) else None
+        side = getattr(self, "side_hits", None) or {}
+        tabs = list((side.get("tabs") or {}).values()) + [r for r in (side.get("tab_savoirs"), side.get("tab_journal")) if r]
+        before = list(getattr(self, "_cover_before", ()))
+        return [r for r in self.cover_rects() + self.panel_rects() + tabs + before if r and len(r) == 4 and r != mine]
 
     def draw_band_card(self, state: GameState, selected_id: int | None) -> None:
         """La fiche de l'unite choisie (2026-11-19, la maquette "a jauges") :
@@ -2074,10 +2231,18 @@ class Renderer:
         if start is not None:
             line[0] = start
         pts = []
-        for col, row in glisse.smooth(line):
+        curve = glisse.smooth(line)
+        for col, row in curve:
             pos = point_to_globe_screen(col, row, world, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
             if pos is not None:
                 pts.append(pos)
+        # Le repere du but et sa duree : au VRAI bout du chemin, s'il est sur
+        # le disque (2026-12-08, deuxieme tour : le but derriere la planete, le
+        # repere et "2 semaines" se posaient au dernier point visible, au bord,
+        # a moitie dans le vide).
+        end = point_to_globe_screen(*curve[-1], world, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist) if curve else None
+        if end is not None and math.hypot(end[0] - gcx, end[1] - gcy) + 8 > focal * limb_radius(dist):
+            end = None
         walked = 0.0
         for a, b in zip(pts, pts[1:]):
             seg = math.dist(a, b)
@@ -2089,8 +2254,8 @@ class Renderer:
                 pygame.draw.circle(self.screen, C.nuit, (int(x), int(y)), 3)
                 pygame.draw.circle(self.screen, C.os, (int(x), int(y)), 2)
             walked += seg
-        if pts:
-            ex, ey = int(pts[-1][0]), int(pts[-1][1])
+        if pts and end is not None:
+            ex, ey = int(end[0]), int(end[1])
             pygame.draw.circle(self.screen, C.nuit, (ex, ey), 7)
             pygame.draw.circle(self.screen, C.braise, (ex, ey), 6, 2)
             tribe = state.tribes.get(band.tribe_id)
@@ -2287,7 +2452,9 @@ class Renderer:
         (toast_box) ; chacune une petite dalle qui glisse et s'eclaire, une
         icone par genre ; un texte long revient a la ligne et reste dans le
         bloc. La plus recente en bas. Un clic sur une nouvelle situee y
-        emmene."""
+        emmene ; sur une nouvelle qui porte une action (la recherche qui
+        attend : partie.Play._research_news), il la fait. Chacune s'efface a
+        la fin de sa vie ("life", 4 secondes sinon)."""
         self.toast_hits = []
         w, h = self.screen.get_size()
         side = getattr(self, "side_hits", {}) or {}
@@ -2298,10 +2465,11 @@ class Renderer:
         shown = []
         for toast in toasts:
             age = float(toast.get("age", 0.0))
-            fade = 1.0 if age < 3.0 else max(0.0, 1.0 - (age - 3.0) / 1.0)
+            life = float(toast.get("life", 4.0))
+            fade = 1.0 if age < life - 1.0 else max(0.0, life - age)
             if fade <= 0:
                 continue
-            placed = toast.get("hex") is not None
+            placed = toast.get("hex") is not None or bool(toast.get("action"))
             text_w = bw - 52 - (22 if placed else 0)
             text = str(toast.get("text", ""))
             # Les lignes d'une nouvelle, gardees (une memoire bornee) : la
@@ -2459,8 +2627,6 @@ class Renderer:
         ecran ouvert. La fiche d'un lieu ne se pose JAMAIS dessus (draw_hover ;
         2026-12-04 : la souris dans la mince marge de l'arbre ouvrait la fiche
         "Vallee" par-dessus la fiche du savoir)."""
-        from src.kora import screens
-
         out = []
         side = getattr(self, "side_hits", None) or {}
         if side.get("panel") and side.get("box"):
@@ -2533,9 +2699,10 @@ class Renderer:
         voit pas que c'est en pause"). La vitesse choisie se distingue seule :
         en marche, son bouton est plein (orange), les autres eteints ; en
         pause, elle reste marquee (cuir chaud, bord ocre : celle qui
-        reprendra) et une etiquette pend sous la barre, "En pause", qu'un clic
-        (ou Espace) relance. Ce qui est dessine est note dans layout (shown :
-        la vitesse et son rang ; pause_tag : l'etiquette), pour les essais.
+        reprendra) et une etiquette "En pause", DANS la barre a droite des
+        vitesses, qu'un clic (ou Espace) relance. Ce qui est dessine est note
+        dans layout (shown : la vitesse et son rang ; pause_tag : l'etiquette ;
+        time_end : le bord droit du temps), pour les essais.
         Rend la fiche du bouton survole (comme celle d'un compte)."""
         paused = clock.paused
         pause = layout["pause"]
@@ -2569,29 +2736,54 @@ class Renderer:
                 tips = ([(f"Le temps passe : vitesse {clock.speed}", C.os, "petit_gras"),
                          ("Clic ou Espace : pause. Les touches 1 à 5 règlent la vitesse.", C.lin, "mini")], pause)
         layout.pop("pause_tag", None)
-        if paused:
-            # L'etiquette sous les boutons du temps, comme pendue a la barre.
-            bold, small = theme.font("petit_gras"), theme.font("mini")
-            head, rest = "En pause", "  ·  Espace pour reprendre"
-            w = bold.size(head)[0] + small.size(rest)[0] + 28
-            left = pause[0]
-            right = max(rx + rw for rx, _ry, rw, _rh in layout["speeds"].values())
-            x = max(left - 6, (left + right) // 2 - w // 2)
-            tag = (x, HUD_HEIGHT - 3, w, 26)
-            over_tag = _contains(tag, mx, my)
-            theme.panel(self.screen, tag, "bandeau")
-            pygame.draw.line(self.screen, C.ocre_jaune if not over_tag else C.braise, (x + 4, HUD_HEIGHT + 21), (x + w - 5, HUD_HEIGHT + 21), 2)
-            tx = x + 14
-            self.screen.blit(bold.render(head, True, C.braise if over_tag else C.os), (tx, HUD_HEIGHT + 1))
-            self.screen.blit(small.render(rest, True, C.lin), (tx + bold.size(head)[0], HUD_HEIGHT + 2))
-            layout["pause_tag"] = tag
-            # Un clic sur elle relance le temps (layout.hud_hit) ; il ne
-            # traverse pas vers la carte.
-            self.cover.append(tag)
-            if over_tag and tips is None:
-                tips = ([("Le temps est arrêté", C.os, "petit_gras"),
-                         (f"Clic ou Espace : il reprend à la vitesse {clock.speed}.", C.lin, "mini")], tag)
+        speeds_end = max(rx + rw for rx, _ry, rw, _rh in layout["speeds"].values())
+        # Le bord droit du temps : le savoir en cours (ou a choisir) se range
+        # a sa droite, jamais dessus (draw_hud) ; en pause, avec la place de
+        # l'etiquette "Pause" la plus courte (_draw_pause_tag).
+        layout["time_end"] = speeds_end + (PAUSE_GAP + self._pause_tag_widths()[-1][0] if paused else 0)
         return tips
+
+    def _pause_tag_widths(self) -> list:
+        """Les formes de l'etiquette de la pause, de la plus longue a la plus
+        courte : [(largeur, titre, ligne du dessous ou "")]."""
+        bold, small = theme.font("petit_gras"), theme.font("mini")
+        return [
+            (max(bold.size("En pause")[0], small.size("Espace : reprendre")[0]) + 26, "En pause", "Espace : reprendre"),
+            (bold.size("En pause")[0] + 26, "En pause", ""),
+            (bold.size("Pause")[0] + 22, "Pause", ""),
+        ]
+
+    def _draw_pause_tag(self, clock, layout: dict, right: int, mx: int, my: int):
+        """L'ETIQUETTE DE LA PAUSE, DANS LA BARRE, entre les vitesses et le
+        savoir (2026-12-08, deuxieme tour : pendue sous la barre, le panneau
+        Decisions, l'arbre, la Tribu, la legende des ressources la
+        couvraient ; rien ne s'ouvre sur la barre du haut, elle se lit
+        toujours). La plus longue forme qui tient avant `right` ("En pause",
+        "Espace : reprendre" ; sinon le mot seul) ; un clic (ou Espace)
+        relance le temps. Rend sa fiche au survol, ou None."""
+        if not clock.paused:
+            return None
+        speeds_end = max(rx + rw for rx, _ry, rw, _rh in layout["speeds"].values())
+        x = speeds_end + PAUSE_GAP
+        forms = self._pause_tag_widths()
+        w, head, rest = next((f for f in forms if x + f[0] <= right), forms[-1])
+        y, h = layout["pause"][1], layout["pause"][3]
+        tag = (x, y, w, h)
+        over = _contains(tag, mx, my)
+        bold, small = theme.font("petit_gras"), theme.font("mini")
+        theme.panel(self.screen, tag, "carte_survol" if over else "carte")
+        pygame.draw.rect(self.screen, C.ocre_jaune if not over else C.braise, (x + 1, y + 4, 4, h - 8), border_radius=2)
+        tone = C.braise if over else C.ocre_jaune
+        if rest:
+            self.screen.blit(bold.render(head, True, tone), (x + 14, y + 2))
+            self.screen.blit(small.render(rest, True, C.lin), (x + 14, y + 18))
+        else:
+            self.screen.blit(bold.render(head, True, tone), (x + 12, y + (h - bold.get_height()) // 2))
+        layout["pause_tag"] = tag
+        if not over:
+            return None
+        return ([("Le temps est arrêté", C.os, "petit_gras"),
+                 (f"Clic ou Espace : il reprend à la vitesse {clock.speed}.", C.lin, "mini")], tag)
 
     def draw_hud(self, state: GameState) -> None:
         """Le bandeau : la saison et la date ; le temps (_draw_time) ; le
@@ -2651,9 +2843,9 @@ class Renderer:
         if tribe.learning and tribe.learning in tech.TECHS:
             t = tech.TECHS[tribe.learning]
             done = tribe.progress.get(tribe.learning, 0.0) / max(1.0, t.cost)
-            # Jamais sur les boutons du temps (petites fenetres).
-            speeds_end = max(rx + rw for rx, _ry, rw, _rh in layout["speeds"].values())
-            room = x - speeds_end - 16
+            # Jamais sur les boutons du temps ni sur "En pause" (petites
+            # fenetres) : time_end (_draw_time).
+            room = x - layout["time_end"] - 16
             # Peu de place (1024 x 640) : l'icone et la barre seules, jamais sur
             # les boutons du temps (2026-11-27 : il couvrait les vitesses 4 et 5).
             box_w = min(190, room) if room >= 110 else max(28, room)
@@ -2670,8 +2862,7 @@ class Renderer:
         elif learnable_now(state):
             # Un savoir a choisir : un vrai bouton (un clic ouvre l'arbre) ;
             # plus court si la barre est etroite (jamais sur les boutons du temps).
-            speeds_end = max(rx + rw for rx, _ry, rw, _rh in layout["speeds"].values())
-            room = x - speeds_end - 20
+            room = x - layout["time_end"] - 20
             label = "Choisir un savoir" if room >= 200 else ("Un savoir" if room >= 130 else "")
             bw_ = 192 if label == "Choisir un savoir" else (min(room, 140) if label else 44)
             x -= bw_ + 8
@@ -2679,6 +2870,11 @@ class Renderer:
             over = _contains(layout["savoir"], mx, my)
             theme.glow(self.screen, layout["savoir"], C.braise, 0.3 + 0.5 * theme.pulse(pygame.time.get_ticks() / 1000.0))
             theme.button(self.screen, layout["savoir"], label, "principal", True, over, icon_key="savoir", key_hint="T" if label else "")
+        # La pause, dans la place qui reste entre les vitesses et le savoir.
+        right = (layout["savoir"][0] if "savoir" in layout else x) - 8
+        pause_tip = self._draw_pause_tag(clock, layout, right, mx, my)
+        if pause_tip is not None:
+            tips = pause_tip
         # La fiche d'un compte se dessine a la fin de l'image (draw_age_tip) :
         # sinon les legendes et les onglets passaient dessus.
         self.account_tip = tips

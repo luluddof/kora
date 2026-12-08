@@ -35,6 +35,7 @@ from src.kora import (
     events,
     globe_gpu,
     music,
+    objectifs,
     partie_carte,
     partie_ecrans,
     render_decisions,
@@ -42,6 +43,7 @@ from src.kora import (
     render_treasury,
     screens,
     situations,
+    tech,
     theme,
 )
 from src.kora.gamestate import human_dead, log_of
@@ -76,9 +78,27 @@ from src.kora.sim import TickRunner, fight_at, hex_inspect
 
 
 TOAST_LIFE = 4.0
+# La nouvelle d'un savoir fini quand rien d'autre n'est a l'etude
+# (Play._research_news) : elle reste plus longtemps, et se clique (l'arbre).
+RESEARCH_TOAST_LIFE = 12.0
 MAX_TOASTS = 4
 # Au plus une sauvegarde automatique toutes ces secondes reelles.
 AUTOSAVE_SECONDS = 30.0
+
+
+def keep_toasts(toasts: list) -> list:
+    """Les MAX_TOASTS dernieres nouvelles ; celle qui appelle a choisir un
+    savoir (elle a une action : Play._research_news) reste, meme quand
+    d'autres arrivent en rafale (2026-12-08 : le tour d'un evenement en
+    amene quatre d'un coup, elle s'en allait apres deux secondes)."""
+    if len(toasts) <= MAX_TOASTS:
+        return toasts
+    held = [t for t in toasts if t.get("action")][-1:]
+    rest = [t for t in toasts if not any(t is h for h in held)][len(held) - MAX_TOASTS:]
+    kept = held + rest
+    return [t for t in toasts if any(t is k for k in kept)]
+
+
 # Le ramasse-miettes : toutes ces secondes, les objets qui ont dure sont mis
 # a part (gc.freeze), apres un petit passage (gc.collect(1)). Sans cela, la
 # partie qui grandit (les memoires bornees des cases, le monde) faisait des
@@ -293,6 +313,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.open_fight = None
         self.toasts: list[dict] = []
         self.last_log_seq = log_of(self.state, self.state.viewer).seq
+        # Le savoir a l'etude a l'image d'avant (_research_news).
+        self.learning_seen = self._learning_now()
         self.ui: dict = fresh_ui()
         self.resume_after_event = False
         self.resume_after_found = False
@@ -484,7 +506,44 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
 
     def toast(self, text: str, combat: bool = False) -> None:
         self.toasts.append({"text": text, "age": 0.0, "seq": -1, "hex": None, "combat": combat})
-        self.toasts = self.toasts[-MAX_TOASTS:]
+        self.toasts = keep_toasts(self.toasts)
+
+    def _learning_now(self):
+        tribe = self.state.tribes.get(self.state.viewer)
+        return tribe.learning if tribe is not None else None
+
+    def _research_news(self) -> None:
+        """LA RECHERCHE QUI S'ARRETE SE DIT (2026-12-08, deuxieme tour : un
+        savoir fini, seul le bouton de la barre s'allumait ; le peuple perdait
+        des dizaines de semaines de points). Le savoir a l'etude vient de
+        finir (ou de s'arreter) et rien d'autre n'est choisi : sa nouvelle
+        (celle du journal) dit que la recherche attend et ce qu'on peut
+        apprendre, reste RESEARCH_TOAST_LIFE secondes et ouvre l'arbre d'un
+        clic ; la colonne de gauche le garde tant que rien n'est choisi
+        (objectifs : "Aucun savoir a l'etude"). Le temps ne s'arrete pas
+        (une question posee au joueur). Un savoir choisi : la nouvelle qui
+        appelait a choisir s'en va (elle a fait son oeuvre)."""
+        before, now = self.learning_seen, self._learning_now()
+        self.learning_seen = now
+        if now and now != before:
+            self.toasts = [t for t in self.toasts if t.get("action") != "tab_savoirs"]
+            return
+        if not before or now == before or not objectifs.research_idle(self.state, self.state.viewer):
+            return
+        tribe = self.state.tribes[self.state.viewer]
+        name = tech.TECHS[before].name if before in tech.TECHS else ""
+        head = f"Savoir appris : {name}." if before in tribe.knowledge else f"{name} n'est plus à l'étude."
+        call = "Rien n'est à l'étude : choisissez le suivant (T, ou clic ici). " + objectifs.next_line(self.state, self.state.viewer)
+        # La nouvelle du journal qui nomme ce savoir (learning : "Nouveau
+        # savoir : ..."), sinon une nouvelle a elle.
+        toast = next((t for t in reversed(self.toasts) if t.get("kind") == LogKind.DECOUVERTE.value and name and name in t["text"]), None)
+        if toast is None:
+            toast = {"text": head, "age": 0.0, "seq": -1, "hex": None, "combat": False, "kind": LogKind.DECOUVERTE.value, "key": None, "texts": [head]}
+            self.toasts.append(toast)
+            self.toasts = keep_toasts(self.toasts)
+        said = toast["text"].rstrip()
+        said += "" if said.endswith((".", "!", "?", ")")) else "."
+        toast.update(text=f"{said} {call}", age=0.0, life=RESEARCH_TOAST_LIFE, action="tab_savoirs", key=None)
 
     def show_place(self, where) -> None:
         """Montrer un lieu (une nouvelle, une alerte, une bataille) : la camera
@@ -727,6 +786,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 # Partie recopiee depuis l'hote (un ecart, un retour).
                 self.state = self.mp.state
                 self.last_log_seq = log_of(self.state, self.state.viewer).seq
+                self.learning_seen = self._learning_now()
                 self.renderer._layer_key = None
                 if self.selected not in self.state.bands:
                     self.selected = None
@@ -756,7 +816,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.selected = partie_carte.refresh_selection(self.state, self.selected)
         for t in self.toasts:
             t["age"] += dt
-        self.toasts = [t for t in self.toasts if t["age"] < TOAST_LIFE]
+        self.toasts = [t for t in self.toasts if t["age"] < t.get("life", TOAST_LIFE)]
         if log_of(self.state, self.state.viewer).seq > self.last_log_seq:
             fresh = [e for e in log_of(self.state, self.state.viewer).entries if e.seq > self.last_log_seq]
             for entry in fresh:
@@ -782,7 +842,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                     }
                 )
             self.last_log_seq = log_of(self.state, self.state.viewer).seq
-            self.toasts = self.toasts[-MAX_TOASTS:]
+            self.toasts = keep_toasts(self.toasts)
+        self._research_news()
         mx, my = pygame.mouse.get_pos()
         hover_info = None
         # Pendant un geste de la camera (glisser, zoom, elan), la case sous la

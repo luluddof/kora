@@ -170,6 +170,21 @@ class ScreenClicks:
         self.ui["village_pick"] = None
         self.side_panel = None
 
+    def open_savoirs(self) -> None:
+        """Ouvrir l'arbre des savoirs (T, l'onglet, le bouton de la barre,
+        l'alerte, la nouvelle d'un savoir fini). La recherche qui attend : sur
+        un savoir qu'on peut apprendre (objectifs.next_techs : celui du
+        chemin, ou ce qui y mene), Apprendre allume (2026-12-08, deuxieme
+        tour : le bouton "Choisir un savoir" ouvrait la fiche sur Premieres
+        semailles, verrouillee, Apprendre eteint). Sinon comme avant (la
+        fiche : learning.shown)."""
+        ready = objectifs.next_techs(self.state) if objectifs.research_idle(self.state) else []
+        if ready:
+            self.open_tree(ready[0])
+            return
+        self.side_panel = "savoirs"
+        screens.close_all(self.ui)
+
     def open_tree(self, tid: str) -> None:
         """L'arbre des savoirs ouvert SUR ce savoir (la vue posee dessus, sa
         fiche en bas) : une etape du chemin du premier village qui est un
@@ -623,7 +638,11 @@ class ScreenClicks:
     def alert_click(self, action: str) -> None:
         """Une alerte de la colonne de gauche (render_objectifs) : elle OUVRE
         ce qu'elle nomme (un panneau, un ecran), sans le refermer s'il l'est
-        deja (side_click bascule les onglets) ; le reste comme un panneau."""
+        deja (side_click bascule les onglets) ; le reste comme un panneau.
+        L'arbre des savoirs : open_savoirs."""
+        if action == "tab_savoirs":
+            self.open_savoirs()
+            return
         if action.startswith("tab_"):
             key = action[4:]
             if key in screens.BY_NAME:
@@ -667,6 +686,9 @@ class ScreenClicks:
             if key in screens.BY_NAME:
                 # Commerce, Tresor : des onglets qui ouvrent un grand ecran.
                 self.open_screen(key, toggle=True)
+                return True
+            if key == "savoirs" and self.side_panel != key:
+                self.open_savoirs()
                 return True
             self.side_panel = None if self.side_panel == key else key
             screens.close_all(self.ui)

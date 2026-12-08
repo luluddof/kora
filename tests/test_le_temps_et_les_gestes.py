@@ -3,15 +3,30 @@ verifies sur ce qui est DESSINE (ajouter-un-systeme 4.10) :
   - une partie chargee demarre en pause, a la vitesse qu'elle avait (avant :
     le temps repartait a la vitesse 5 avant qu'on ait regarde) ;
   - la vitesse en cours se distingue seule (avant : en vitesse 5, les cinq
-    boutons s'allumaient) et la pause se voit (une etiquette sous la barre,
-    qu'un clic relance) ;
+    boutons s'allumaient) et la pause se voit (une etiquette DANS la barre,
+    qu'un clic relance ; 2026-12-08 : pendue dessous, les panneaux la
+    couvraient) ;
   - Echap ferme ce qui est ouvert, puis deselectionne la bande, puis ouvre
     le menu (avant : il ouvrait le menu, la bande choisie) ;
   - les fleches deplacent la vue de tout loin (avant : leur butee lisait 9 x
     5 points de l'ecran ; la petite tache exploree quittait celui du milieu
     et la vue s'arretait apres deux images) ;
   - la carte choisie (Relief, Ressources...) reste celle de la partie quand
-    on y revient du menu titre (avant : Influence a chaque fois)."""
+    on y revient du menu titre (avant : Influence a chaque fois).
+Le deuxieme tour (2026-12-08, un testeur qui ne connait pas le code a joue
+l'ensemble) :
+  - l'etiquette "En pause" n'est jamais couverte (aucun panneau, ecran ni
+    legende ne s'ouvre sur la barre du haut) et ne touche jamais le savoir,
+    de 1024 a 1920 pixels ;
+  - un savoir fini, rien d'autre a l'etude : une nouvelle qui le dit, reste
+    et ouvre l'arbre d'un clic, et une alerte dans la colonne de gauche ; le
+    temps ne s'arrete pas ; l'arbre s'ouvre (T, le bouton, l'onglet,
+    l'alerte) sur un savoir qu'Apprendre apprend ;
+  - la bande derriere la planete, hors de l'ecran ou sous sa fiche : un
+    repere au bord du disque ou a cote de la fiche, dans sa direction
+    (roulis compris) ; un clic ou Tab y va et zoome ; jamais sur l'arbre ni
+    les onglets ; jamais un jeton ni le bout d'un chemin a cheval sur le
+    bord."""
 
 import math
 import os
@@ -22,13 +37,14 @@ from types import SimpleNamespace
 
 import pygame
 
-from src.kora import app, partie, partie_carte, persist
-from src.kora.globe import hex_to_globe_screen, view_params
-from src.kora.layout import HUD_HEIGHT, map_mode_layout, menu_layout, min_zoom_for
+from src.kora import app, learning, objectifs, partie, partie_carte, persist, screens
+from src.kora.bands import set_goto
+from src.kora.globe import hex_to_globe_screen, limb_radius, view_params
+from src.kora.layout import HUD_HEIGHT, MAP_MODES, focus_zoom_for, map_mode_layout, menu_layout, min_zoom_for
 from src.kora.render import Renderer
-from src.kora.sim import _default_world, new_game
+from src.kora.sim import _default_world, new_game, tick
 from src.kora.types import Terrain
-from src.kora.world import make_filled_world
+from src.kora.world import axial_to_offset, make_filled_world, offset_to_axial
 
 W, H = 1536, 864
 FAR = (5, 5)  # la souris loin des boutons (pas de survol)
@@ -91,7 +107,7 @@ def test_a_loaded_game_starts_paused_and_keeps_its_speed(monkeypatch, tmp_path):
     week = play.state.tick_count
     _frames(play, 90)
     hud = renderer.hud_hits
-    assert "pause_tag" in hud, "la pause se voit (l'étiquette sous la barre)"
+    assert "pause_tag" in hud, "la pause se voit (l'étiquette dans la barre)"
     assert play.state.tick_count == week, "le temps ne passe pas tout seul"
     colors = _speed_colors(play)
     assert not any(_orange(c) for c in colors.values()), "en pause, aucune vitesse n'est pleine"
@@ -138,7 +154,7 @@ def test_a_click_on_the_pause_tag_resumes_and_gives_no_order(monkeypatch):
     _frames(play)
     tag = play.renderer.hud_hits["pause_tag"]
     at = (tag[0] + tag[2] // 2, tag[1] + tag[3] - 4)
-    assert at[1] > HUD_HEIGHT, "l'étiquette pend sous la barre"
+    assert at[1] < HUD_HEIGHT, "l'étiquette est dans la barre (rien ne s'ouvre dessus)"
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: at)
     band = play.state.bands[play.selected]
     play._on_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=at, button=1))
@@ -270,3 +286,390 @@ def test_the_chosen_map_comes_back_with_the_game(monkeypatch, tmp_path):
     assert again.renderer.map_mode == "ressources" and legend_drawn(again), "la carte choisie revient"
     fresh = _play(new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True)))
     assert fresh.renderer.map_mode == "zones" and not legend_drawn(fresh)
+
+
+# --- le deuxieme tour (2026-12-08) -------------------------------------------------------
+
+
+def _tag_pixels(play):
+    """L'interieur de l'etiquette "En pause" tel qu'il est a l'ecran (sans
+    ses coins arrondis, ou passe la lueur du bouton du savoir)."""
+    x, y, w, h = play.renderer.hud_hits["pause_tag"]
+    return pygame.image.tobytes(play.renderer.screen.subsurface((x + 3, y + 3, w - 6, h - 6)), "RGB")
+
+
+def test_nothing_covers_the_pause_tag(monkeypatch):
+    """Le testeur : le panneau Decisions, puis la legende des Ressources,
+    passaient sur "En pause" (pendue sous la barre). Dans la barre, elle est
+    dessinee pixel pour pixel pareil, quoi qu'on ouvre : chaque panneau de
+    droite, chaque grand ecran, chaque carte et sa legende."""
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    play = _play(new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True)))
+    play.state.clock.paused = True
+    _frames(play, 2)
+    bare = _tag_pixels(play)
+    tag = play.renderer.hud_hits["pause_tag"]
+    assert tag[1] >= 0 and tag[1] + tag[3] <= HUD_HEIGHT, "dans la barre"
+    seen = []
+    for panel in ("savoirs", "tribu", "peuples", "journal"):
+        play.side_panel = panel
+        _frames(play, 2)
+        assert play.renderer.side_hits.get("panel") == panel
+        seen.append((panel, _tag_pixels(play) == bare))
+    play.side_panel = None
+    for name in ("decisions", "tresor", "pays", "guerres", "commerce"):
+        play.open_screen(name)
+        _frames(play, 2)
+        seen.append((name, _tag_pixels(play) == bare))
+        screens.close_all(play.ui)
+    for mode, _label in MAP_MODES:
+        play.renderer.map_mode = mode
+        _frames(play, 2)
+        seen.append((mode, _tag_pixels(play) == bare))
+    assert all(same for _what, same in seen), [what for what, same in seen if not same]
+
+
+def _ready(st):
+    """Quelques semaines : des savoirs deviennent possibles (une partie
+    neuve n'en a aucun)."""
+    for _ in range(40):
+        if learning.available(st, st.viewer):
+            return st
+        tick(st)
+    raise AssertionError("aucun savoir possible")
+
+
+def _overlap(a, b) -> bool:
+    return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+
+
+def test_the_pause_tag_never_meets_the_savoir_on_any_screen(monkeypatch):
+    """De 1024 a 1920 pixels de large, le savoir a choisir (le bouton) ou a
+    l'etude (sa barre) : l'etiquette tient entre les vitesses et lui, sans le
+    toucher (plus courte s'il le faut : "Pause")."""
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    for width, height in ((1024, 640), (1280, 720), (1536, 864), (1920, 1080)):
+        st = _ready(new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True)))
+        pygame.init()
+        renderer = Renderer(pygame.display.set_mode((width, height)))
+        play = partie.Play(renderer, None, app._start_view(st, partie_carte.first_player_band(st), width, height))
+        st.clock.paused = True
+        for learning_now in (None, objectifs.next_techs(st)[0]):
+            st.tribes[st.viewer].learning = learning_now
+            _frames(play, 2)
+            hud = renderer.hud_hits
+            tag = hud["pause_tag"]
+            assert tag[1] >= 0 and tag[1] + tag[3] <= HUD_HEIGHT and tag[0] + tag[2] <= width
+            others = [hud["savoir"], hud["pause"], *hud["speeds"].values(), *hud["accounts"].values()]
+            assert not any(_overlap(tag, r) for r in others), (width, learning_now, tag, others)
+
+
+def test_the_end_of_a_research_is_told_and_time_goes_on(monkeypatch):
+    """Le testeur : un savoir fini, la recherche s'arretait sans rien dire.
+    Maintenant : la nouvelle du savoir dit que rien n'est a l'etude et ce
+    qu'on peut apprendre, reste (plus de huit secondes) et ouvre l'arbre
+    d'un clic ; la colonne de gauche le dit aussi ; le temps continue ;
+    un savoir choisi, la nouvelle et l'alerte s'en vont."""
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _ready(new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True)))
+    play = _play(st)
+    me = st.tribes[st.viewer]
+    pick = objectifs.next_techs(st)[0]
+    me.learning = pick
+    me.progress[pick] = learning.TECHS[pick].cost - 0.5
+    _frames(play, 2)
+
+    def alert_drawn() -> bool:
+        return any(act == "tab_savoirs" for _rect, act in play.renderer.alert_hits)
+
+    def news():
+        return [(rect, t) for rect, t in play.renderer.toast_hits if t.get("action") == "tab_savoirs"]
+
+    assert not alert_drawn(), "un savoir à l'étude : pas d'alerte"
+    st.clock.paused, st.clock.speed = False, 1
+    for _ in range(600):
+        _frames(play)
+        if me.learning != pick:
+            break
+    _frames(play, 2)
+    assert pick in me.knowledge
+    assert not st.clock.paused, "la fin d'un savoir n'arrête pas le temps"
+    assert alert_drawn(), "la colonne de gauche le dit"
+    drawn = news()
+    assert drawn, "la nouvelle est dessinée, et se clique"
+    text = drawn[0][1]["text"]
+    assert learning.TECHS[pick].name in text and "Rien n'est à l'étude" in text
+    assert learning.TECHS[objectifs.next_techs(st)[0]].name in text, "ce qu'on peut apprendre ensuite"
+    assert "savoir" in play.renderer.hud_hits, "le bouton du savoir est là"
+    _frames(play, 60 * 8)
+    drawn = news()
+    assert drawn, "huit secondes après, elle est encore là"
+    rect = drawn[0][0]
+    at = (rect[0] + rect[2] // 2, rect[1] + rect[3] // 2)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: at)
+    play._on_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=at, button=1))
+    play._on_event(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=at, button=1))
+    _frames(play, 2)
+    assert play.renderer.side_hits.get("panel") == "savoirs", "un clic sur la nouvelle ouvre l'arbre"
+    ready = objectifs.next_techs(st)[0]
+    assert play.renderer.side_hits["tech"]["detail_shown"] == ready, "sur un savoir qu'on peut apprendre"
+    learn = play.renderer.side_hits["items"]["learn"]
+    at = (learn[0] + learn[2] // 2, learn[1] + learn[3] // 2)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: at)
+    play._on_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=at, button=1))
+    play._on_event(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=at, button=1))
+    for _ in range(120):
+        _frames(play)
+        if me.learning:
+            break
+    _frames(play, 2)
+    assert me.learning == ready, "Apprendre : il est à l'étude"
+    assert not alert_drawn() and not news(), "l'alerte et la nouvelle s'en vont"
+
+
+def test_choosing_a_savoir_opens_on_one_that_can_be_learnt(monkeypatch):
+    """Rien a l'etude : T, le bouton "Choisir un savoir" de la barre,
+    l'onglet Savoirs, l'alerte : l'arbre s'ouvre sur un savoir qu'on peut
+    apprendre, Apprendre allume (vu en jouant la partie du testeur : le
+    bouton ouvrait la fiche sur Premieres semailles, verrouillee). Un savoir
+    a l'etude : la fiche le montre, comme avant."""
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _ready(new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True)))
+    play = _play(st)
+    me = st.viewer
+
+    def click(rect):
+        at = (rect[0] + rect[2] // 2, rect[1] + rect[3] // 2)
+        monkeypatch.setattr(pygame.mouse, "get_pos", lambda: at)
+        play._on_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=at, button=1))
+        play._on_event(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=at, button=1))
+        monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+
+    ways = {
+        "T": lambda: _key(play, pygame.K_t),
+        "le bouton de la barre": lambda: click(play.renderer.hud_hits["savoir"]),
+        "l'onglet": lambda: click(play.renderer.side_hits["tabs"]["savoirs"]),
+        "l'alerte": lambda: click(next(r for r, act in play.renderer.alert_hits if act == "tab_savoirs")),
+    }
+    for how, do in ways.items():
+        play.side_panel, play.tech_pick = None, None
+        _frames(play, 2)
+        do()
+        _frames(play, 2)
+        assert play.renderer.side_hits.get("panel") == "savoirs", how
+        shown = play.renderer.side_hits["tech"]["detail_shown"]
+        assert shown == objectifs.next_techs(st)[0] and learning.status(st, me, shown) == "disponible", (how, shown)
+    st.tribes[me].learning = shown
+    play.side_panel, play.tech_pick = None, None
+    _frames(play, 2)
+    _key(play, pygame.K_t)
+    assert play.renderer.side_hits["tech"]["detail_shown"] == shown, "à l'étude : la fiche le montre"
+
+
+def _far_planet(selected=True):
+    """La vraie planete, une partie neuve, de tout loin (la planete
+    entiere) ; la bande choisie, ou aucune."""
+    st = new_game(_default_world())
+    play = _play(st)
+    if not selected:
+        play.selected = None
+    play.zoom = play.zoom_goal = min_zoom_for(st.world, W, H)
+    _frames(play, 3)
+    return st, play
+
+
+def _disk(play):
+    cx, cy, f, d = view_params(play.zoom, W, H, HUD_HEIGHT)
+    return cx, cy, f * limb_radius(d)
+
+
+def _finder_center(play):
+    x, y, _w, _h = play.renderer.finder[0]
+    return x + 16, y + 16
+
+
+def test_a_band_behind_the_planet_has_a_marker_that_takes_you_there(monkeypatch):
+    """Le testeur, de tout loin : la bande passee derriere la planete, plus
+    rien ne la montrait. Un repere a sa couleur se pose hors du disque ; un
+    clic dessus la choisit, la camera y va et le zoom de jeu revient : le
+    repere s'en va, la bande est dessinee."""
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st, play = _far_planet()
+    assert play.renderer.finder is None, "la bande est à l'écran : pas de repère"
+    yaw, pitch, roll = play.cam()
+    play.set_cam((yaw + math.pi, pitch, roll))
+    _frames(play, 2)
+    finder = play.renderer.finder
+    assert finder is not None, "derrière la planète : le repère"
+    band = st.bands[finder[1]]
+    assert band.tribe_id == st.viewer
+    cx, cy, rim = _disk(play)
+    fx, fy = _finder_center(play)
+    assert math.hypot(fx - cx, fy - cy) > rim, "hors du disque"
+    color = play.renderer._people_color(st, band.tribe_id)
+    assert tuple(play.renderer.screen.get_at((fx + 2, fy + 2))[:3]) == tuple(color[:3]), "à la couleur du peuple"
+    play.selected = None
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (fx, fy))
+    play._on_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(fx, fy), button=1))
+    play._on_event(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=(fx, fy), button=1))
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    _frames(play, 120)
+    assert play.selected == band.id
+    assert abs(play.zoom - focus_zoom_for(st.world)) < 0.05, "le zoom de jeu revient"
+    assert play.renderer.finder is None and play.renderer.keep_rects, "la bande est dessinée"
+    assert not band.path, "le clic sur le repère n'envoie pas la bande"
+
+
+def test_a_band_under_its_card_has_its_marker_beside_the_card(monkeypatch):
+    """La meme famille, vue en jouant sa partie (2026-12-08) : la vue
+    glissee, la bande passe sous sa propre fiche ; rien ne la montrait.
+    Le repere se pose au-dessus de la fiche, la pointe vers elle ; un clic
+    la ramene sur la carte libre."""
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = new_game(_default_world())
+    play = _play(st)
+    _frames(play, 3)
+    card = play.renderer.band_hits["box"]
+    band = st.bands[play.selected]
+    yaw, pitch, roll = play.cam()
+    cx, cy, f, d = view_params(play.zoom, W, H, HUD_HEIGHT)
+    under = None
+    for j in range(1, 200):
+        for sign in (1, -1):
+            cam = (yaw, pitch + sign * j * 0.002, roll)
+            at = hex_to_globe_screen(band.position, st.world, *cam, cx, cy, f, d)
+            if at is not None and card[0] + 60 < at[0] < card[0] + card[2] - 60 and card[1] + 60 < at[1] < card[1] + card[3] - 60:
+                under = cam
+                break
+        if under is not None:
+            break
+    assert under is not None
+    play.set_cam(under)
+    _frames(play, 3)
+    finder = play.renderer.finder
+    assert finder is not None, "sous sa fiche : le repère"
+    rect = finder[0]
+    assert rect[1] + rect[3] <= card[1] + 2, "au-dessus de la fiche, pas dessous"
+    assert card[0] <= rect[0] + rect[2] / 2 <= card[0] + card[2]
+    fx, fy = rect[0] + 16, rect[1] + 40
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (fx, fy))
+    play._on_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(fx, fy), button=1))
+    play._on_event(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=(fx, fy), button=1))
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    _frames(play, 90)
+    assert play.renderer.finder is None, "la bande est revenue sur la carte libre"
+    assert not band.path, "le clic sur le repère n'envoie pas la bande"
+
+
+def test_no_marker_on_an_open_panel_or_the_tabs(monkeypatch):
+    """L'arbre des savoirs ouvert (il couvre la carte) : le repere ne se
+    pose ni sur lui ni sur les onglets de droite (vu en jouant sa partie :
+    "Tab" sur les onglets, sous Decisions), que la bande soit sous l'arbre
+    ou derriere la planete."""
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st, play = _far_planet()
+    play.side_panel = "savoirs"
+    for turn in (0.0, math.pi):
+        yaw, pitch, roll = play.cam()
+        play.set_cam((yaw + turn, pitch, roll))
+        _frames(play, 3)
+        side = play.renderer.side_hits
+        shun = [side["box"], *(side.get("tabs") or {}).values()]
+        finder = play.renderer.finder
+        assert finder is None or not any(_overlap(finder[0], r) for r in shun), (turn, finder, shun)
+
+
+def test_tab_goes_to_the_hidden_band_and_zooms_in(monkeypatch):
+    """Tab, la bande derriere la planete : celle du repere, et le zoom de
+    jeu (avant : la camera tournait, la bande restait un point)."""
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st, play = _far_planet()
+    yaw, pitch, roll = play.cam()
+    play.set_cam((yaw + math.pi, pitch, roll))
+    _frames(play, 2)
+    hidden = play.renderer.finder[1]
+    _key(play, pygame.K_TAB)
+    _frames(play, 120)
+    assert play.selected == hidden
+    assert abs(play.zoom - focus_zoom_for(st.world)) < 0.05
+    assert play.renderer.finder is None and play.renderer.keep_rects
+
+
+def test_the_band_is_always_shown_and_never_astride_the_rim(monkeypatch):
+    """Un tour complet de la planete, de tout loin, par pas de 0,1 : a
+    chaque image, la bande est dessinee SUR le disque ou son repere est la ;
+    aucun jeton n'est a cheval sur le bord (le testeur : des marques qui
+    flottaient au bord, a moitie dans le vide)."""
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    _st, play = _far_planet(selected=False)
+    yaw, pitch, roll = play.cam()
+    cx, cy, rim = _disk(play)
+    for k in range(63):
+        play.set_cam((yaw + 0.1 * k, pitch, roll))
+        _frames(play)
+        tokens = play.renderer.keep_rects
+        assert tokens or play.renderer.finder is not None, k
+        for x, y, w, h in tokens:
+            pad = (h - 8) / 2
+            bx, by, radius = x + pad, y + pad + 8, pad - 8
+            assert math.hypot(bx - cx, by - cy) + radius <= rim + 1, (k, (bx, by, radius), rim)
+
+
+def test_the_marker_follows_the_roll(monkeypatch):
+    """La vue tournee sur elle-meme (le roulis) : le repere tourne avec,
+    il montre toujours ou est la bande."""
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    _st, play = _far_planet(selected=False)
+    yaw, pitch, _roll = play.cam()
+    cx, cy, _rim = _disk(play)
+    angles = []
+    for roll in (0.0, 0.8):
+        play.set_cam((yaw + math.pi * 0.9, pitch, roll))
+        _frames(play, 2)
+        assert play.renderer.finder is not None
+        fx, fy = _finder_center(play)
+        angles.append(math.atan2(fy - cy, fx - cx))
+    turned = (angles[1] - angles[0] + math.pi) % (2 * math.pi) - math.pi
+    assert abs(abs(turned) - 0.8) < 0.15, turned
+
+
+def test_the_end_of_a_path_behind_the_planet_is_not_drawn_on_the_rim(monkeypatch):
+    """Le testeur (de loin) : le but derriere la planete, son repere et
+    "2 semaines" se posaient au bord du disque, a moitie dans le vide. Le
+    but sur le disque : son repere et sa duree ; derriere : ni l'un ni
+    l'autre (la piste s'arrete au bord)."""
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    world = make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True)
+    st = new_game(world)
+    play = _play(st)
+    band = st.bands[play.selected]
+    col, row = axial_to_offset(band.position)
+    goal = offset_to_axial((col + 8) % 40, row)
+    assert set_goto(st, band.id, goal) and band.path
+    play.zoom = play.zoom_goal = min_zoom_for(world, W, H)
+    _frames(play, 2)
+    cx, cy, f, d = view_params(play.zoom, W, H, HUD_HEIGHT)
+
+    def label_drawn() -> bool:
+        return any(h == 35 for _x, _y, _w, h in play.renderer.keep_rects)
+
+    yaw, pitch, roll = play.cam()
+    found = {}
+    for k in range(64):
+        cam = (yaw + k * math.tau / 64, pitch, roll)
+        here = hex_to_globe_screen(band.position, world, *cam, cx, cy, f, d)
+        there = hex_to_globe_screen(goal, world, *cam, cx, cy, f, d)
+        rim = f * limb_radius(d)
+        if here is None or math.hypot(here[0] - cx, here[1] - cy) > 0.7 * rim:
+            continue
+        if there is None:
+            found.setdefault("behind", cam)
+        elif math.hypot(there[0] - cx, there[1] - cy) < 0.8 * rim:
+            found.setdefault("shown", cam)
+    assert {"behind", "shown"} <= set(found), found
+    play.set_cam(found["shown"])
+    _frames(play, 2)
+    assert label_drawn(), "le but sur le disque : sa durée"
+    play.set_cam(found["behind"])
+    _frames(play, 2)
+    assert not label_drawn(), "le but derrière la planète : rien au bord"

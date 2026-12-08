@@ -84,8 +84,10 @@ from src.kora.layout import (
     band_screen_positions,
     fight_mark_screen_pos,
     fight_panel_hit,
+    focus_zoom_for,
     HUD_HEIGHT,
     hud_hit,
+    LABEL_DIST,
     map_mode_hit,
     max_zoom_for,
     min_zoom_for,
@@ -733,9 +735,10 @@ class MapInput:
     def band_action(self, action: str, band_id=None) -> None:
         target = self.selected if band_id is None else band_id
         if action == "next":
-            self.selected = next_player_band(self.state, self.selected)
-            if self.selected is not None:
-                self.look_at(*look_band(self.state, self.state.bands[self.selected]))
+            # La bande cachee (son repere au bord de la planete dit "Tab") :
+            # Tab y va ; sinon, la bande suivante.
+            hidden = getattr(self.renderer, "finder", None)
+            self.find_band(hidden[1] if hidden is not None else next_player_band(self.state, self.selected))
             return
         if target is None or target not in self.state.bands:
             return
@@ -756,6 +759,21 @@ class MapInput:
                 self.selected = res["sel"]
 
         self.issue(commands.make(self.me(), "band", target, action), done)
+
+    def find_band(self, band_id) -> None:
+        """Aller a une bande (Tab, le repere au bord de la planete) : elle
+        est choisie, la camera glisse dessus ; de loin (plus loin que
+        LABEL_DIST, ou les jetons sont des points), le zoom de jeu revient
+        aussi (2026-12-08, deuxieme tour : Tab recentrait sans zoomer, la bande
+        restait un point sur la planete entiere)."""
+        if band_id is None or band_id not in self.state.bands:
+            return
+        self.selected = band_id
+        self.look_at(*look_band(self.state, self.state.bands[band_id]))
+        goal = self.zoom_goal if self.zoom_goal is not None else self.zoom
+        if dist_from_zoom(goal) > LABEL_DIST:
+            self.zoom_goal = focus_zoom_for(self.state.world)
+            self.zoom_anchor = None
 
     def order_move(self, hx, aim=None) -> bool:
         band = self.state.bands.get(self.selected) if self.selected is not None else None
@@ -919,8 +937,11 @@ class MapInput:
             self.band_action(ACTION_KEYS[event.key])
         elif event.key in PANEL_KEYS:
             key = PANEL_KEYS[event.key]
-            self.side_panel = None if self.side_panel == key else key
-            screens.close_all(self.ui)
+            if key == "savoirs" and self.side_panel != key:
+                self.open_savoirs()
+            else:
+                self.side_panel = None if self.side_panel == key else key
+                screens.close_all(self.ui)
         elif event.key == pygame.K_m:
             if not commerce_ready(self.state):
                 self.toast("Le commerce vient avec le premier village.")
@@ -1021,8 +1042,7 @@ class MapInput:
                 return None
             if ui_hit in ("age", "savoir"):
                 # Le marqueur d'age, le savoir en cours ou a choisir : l'arbre.
-                self.side_panel = "savoirs"
-                screens.close_all(self.ui)
+                self.open_savoirs()
                 return None
             if isinstance(ui_hit, tuple) and ui_hit[0] == "account":
                 # Les sicles : l'ecran du tresor.
@@ -1118,10 +1138,19 @@ class MapInput:
                 elif bt is not None and bhit == "see":
                     self.show_place(bt.hex)
                 return None
+            finder = getattr(self.renderer, "finder", None)
+            if finder is not None and in_rect(finder[0], mx, my):
+                # Le repere de la bande cachee : y aller.
+                self.find_band(finder[1])
+                return None
             if self.open_fight is None:
                 hit_toast = toast_hit(self.renderer.toast_hits, mx, my)
                 if hit_toast is not None:
-                    self.show_place(hit_toast.get("hex"))
+                    if hit_toast.get("action"):
+                        # La nouvelle de la recherche qui attend : l'arbre.
+                        self.alert_click(hit_toast["action"])
+                    else:
+                        self.show_place(hit_toast.get("hex"))
                     return None
             card = band_card_hit(self.renderer.band_hits, mx, my)
             if card in orders.ACTIONS:
