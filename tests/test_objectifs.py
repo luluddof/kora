@@ -57,6 +57,9 @@ def test_a_starving_band_raises_a_red_alert_that_leads_to_it():
     b.famine_tick = st.tick_count
     st.tick_count += 1
     b.famine_tick = st.tick_count
+    # La famine vide la reserve (sim.collect_food_steps) ; une bande qui a de
+    # quoi manger cette semaine n'a plus faim (sim.band_hunger, 2026-12-08).
+    b.stock = 0.0
     alerts = objectifs.alertes(st)
     mine = [a for a in alerts if a["key"] == f"faim:{b.id}"]
     assert mine and mine[0]["tone"] == "danger" and "meurt de faim" in mine[0]["text"]
@@ -71,6 +74,9 @@ def test_a_band_that_eats_again_is_not_said_to_starve():
     b = st.bands[1]
     st.tick_count += 1
     b.famine_tick = st.tick_count
+    # La reserve que la famine a videe ("se remet" : pas une bande pleine,
+    # 2026-12-08).
+    b.stock = 0.0
     mine = [a for a in objectifs.alertes(st) if a["key"] == f"faim:{b.id}"]
     assert mine and mine[0]["tone"] == "alerte" and "se remet" in mine[0]["text"]
 

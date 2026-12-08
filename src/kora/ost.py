@@ -22,7 +22,7 @@ from __future__ import annotations
 from src.kora import francais
 from src.kora import points
 from src.kora import battle, chiefdom, siege, units, villages
-from src.kora.bands import _absorb, merge_text, set_goto
+from src.kora.bands import _absorb, merge_parts, merge_text, set_goto
 from src.kora.gamestate import is_human, note
 from src.kora.log import LogKind
 from src.kora.types import stay_order
@@ -137,11 +137,11 @@ def weekly(state) -> None:
 def join(state, army, band) -> None:
     """La troupe du tributaire se fond dans celle du suzerain."""
     band.ost = 0
-    names = [band.leader.name] if band.leader is not None else []
+    parts = merge_parts(state, [army, band])
     vassal = band.tribe_id
     _absorb(state, army, band)
     if is_human(state, army.tribe_id):
-        note(state, LogKind.COMBAT, "L'ost arrive. " + merge_text(army, names), army.position, to=army.tribe_id)
+        note(state, LogKind.COMBAT, "L'ost arrive. " + merge_text(state, army, parts), army.position, to=army.tribe_id)
     if is_human(state, vassal):
         note(state, LogKind.COMBAT, f"Votre troupe a rejoint l'ost des {state.tribes[army.tribe_id].name}.", army.position, to=vassal)
 

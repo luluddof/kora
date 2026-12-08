@@ -34,7 +34,9 @@ from src.kora.log import LogKind
 from src.kora.types import Hex, Season, Terrain
 from src.kora.gamestate import humans, is_human, note
 from src.kora.world import axial_to_offset, enter_cost_for
-from src.kora.bands import FULL_SHARE, can_split, emptied, food_verdict, gain_prestige, margin_weeks, provisions, risk_forecast, set_goto, short_now
+from src.kora.bands import (
+    FULL_SHARE, can_split, emptied, food_verdict, gain_prestige, margin_weeks, provisions, rich_mate, risk_forecast, set_goto, short_now,
+)
 from src.kora import batiments
 from src.kora import guerre
 
@@ -1518,7 +1520,10 @@ def disette_text(state, tid: int, forecast_of) -> str:
     if worst is not None:
         return food_warning_text(state, worst[1], worst[2])
     pop = sum(b.population for b in bands)
-    hungry = sum(b.population for b in bands if state.tick_count - b.famine_tick <= 2 * MONTH)
+    # Des morts recents ET une reserve vide (2026-12-08, troisieme tour : une
+    # bande reunie a une autre, ou qui a refait sa reserve, n'a plus "les
+    # reserves vides").
+    hungry = sum(b.population for b in bands if state.tick_count - b.famine_tick <= 2 * MONTH and b.stock < b.population)
     if pop and hungry * 4 >= pop:
         return "La faim a déjà tué ces dernières semaines : les réserves sont vides. Changez de terre, ou scindez les bandes les plus grosses."
     return ""
@@ -1581,6 +1586,10 @@ def food_warning_text(state, band, prov: dict) -> str:
     # avant l'hiver" a 440 vivres sur 450) : ce conseil-la ne se donne pas.
     full = prov.get("cap") is not None and stock >= FULL_SHARE * prov["cap"]
     when = when_empty(prov, clan)
+    # UNE BANDE EN MARCHE (bands.provisions, "walk" ; 2026-12-08, troisieme
+    # tour) : la prevision est celle de la ou elle va, et le texte le dit.
+    walk = prov.get("walk") or 0
+    arrive = f" (arrivée dans {francais.nombre(walk, 'semaine')})" if walk else ""
     if food_verdict(prov) == "juste":
         # A LA LIMITE (2026-12-08, le testeur : "passe l'hiver tout juste, au
         # plus bas environ 31 vivres", puis 2 morts) : un risque, dit comme tel.
@@ -1588,15 +1597,30 @@ def food_warning_text(state, band, prov: dict) -> str:
             low = f"au plus bas, il restera environ {prov['low']} vivres dans {francais.nombre(max(1, prov['low_at']), 'semaine')}, moins d'une semaine de vivres"
         else:
             low = f"sa réserve tomberait à zéro dans environ {francais.nombre(out, 'semaine')}{when} (il manquerait environ {short} vivres)"
+        where = f"Même là où {who} va{arrive}" if walk else f"Si {who} reste où {il} est"
         head = (
-            f"Si {who} reste où {il} est, sa réserve passera l'hiver à la limite : {low}. "
+            f"{where}, sa réserve passera l'hiver à la limite : {low}. "
             f"Un imprévu (une naissance, un lieu plus cueilli, un voisin qui cueille au même endroit) et la faim viendra."
         )
         tips = ["hivernez sur une terre plus riche ou plus douce"] if full else ["remplissez la réserve", "hivernez sur une terre plus riche ou plus douce"]
     elif emptied(prov):
         # Deja 0 vivres (bands.emptied) : pas "epuises dans environ 1 semaine".
-        head = f"Les vivres de {who} sont épuisés : si {il} reste où {il} est, la faim vient cette semaine ; il manquera environ {short} vivres{when}."
+        where = "en chemin" if walk else ("s'il reste où il est" if clan else "si elle reste où elle est")
+        head = f"Les vivres de {who} sont épuisés : {where}, la faim vient cette semaine ; il manquera environ {short} vivres{when}."
         tips = ["partez vers une terre plus riche"]
+    elif walk and out <= walk:
+        head = f"Les vivres de {who} seront épuisés en chemin, dans environ {francais.nombre(out, 'semaine')}{arrive} : il manquera environ {short} vivres."
+        tips = ["choisissez une terre plus proche ou plus riche"]
+    elif walk:
+        length = prov.get("winter_weeks")
+        lasts = f" ({francais.nombre(length, 'semaine')} d'hiver par an)" if length else ""
+        head = (
+            f"{who[:1].upper()}{who[1:]} marche vers une terre{lasts} où ses vivres seront épuisés dans environ {francais.nombre(out, 'semaine')}{when}{arrive} : "
+            f"l'hiver n'y donne que {prov['winter']:.0f} vivres par semaine pour {prov['need']:.0f} bouches ; il manquera environ {short} vivres."
+        )
+        tips = ["choisissez une terre plus riche ou plus douce pour l'hiver"]
+        if not full:
+            tips.append("remplissez la réserve avant l'hiver")
     elif not winter and short_now(band, prov):
         # La reserve fond DES MAINTENANT (un desert, un lieu trop cueilli,
         # trop de bouches) : ce n'est pas l'hiver qui manque.
@@ -1628,7 +1652,16 @@ def food_warning_text(state, band, prov: dict) -> str:
             tips = ["remplissez la réserve avant l'hiver", "hivernez sur une terre plus riche ou plus douce"]
     tips.extend(systems.parts(systems.FOOD_ADVICE, state, band))
     if can_split(state, band.id):
-        tips.append("scindez la bande (moins de bouches au même endroit)")
+        # Les deux moities au meme endroit cueillent les memes lieux : scinder
+        # n'aide que si l'une part (2026-12-08, troisieme tour).
+        tips.append("scindez la bande et menez une moitié ailleurs (moins de bouches au même endroit)")
+    mate = rich_mate(state, band)
+    if mate is not None:
+        # Une bande de son peuple, tout pres, qui a de quoi la nourrir
+        # (bands.rich_mate) : Reunir d'abord.
+        lead_m = mate.leader.name if mate.leader is not None else ""
+        what = ("la bande " if chiefs.is_chief_band(state, mate) else "le clan ") + francais.de(lead_m) if lead_m else "une bande de votre peuple"
+        tips.insert(0, f"réunissez-{'le' if clan else 'la'} à {what}, tout près ({mate.stock:.0f} vivres)")
     advice = ", ".join(tips[:-1]) + ", ou " + tips[-1] if len(tips) > 1 else tips[0]
     # francais.relire : "Les vivres de le clan d'Urraur" -> "du clan" (2026-12-03).
     return francais.relire(head + " " + advice[:1].upper() + advice[1:] + ".")

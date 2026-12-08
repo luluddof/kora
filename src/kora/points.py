@@ -502,15 +502,25 @@ def weeks_along(world, start, path, budget: int, water_ok, costs, point=None, ai
     partie de `point` (le centre de `start` sinon) : le trajet redresse,
     l'elan garde, un pas plus cher qu'une semaine fait en plusieurs. Un
     chemin coupe : les semaines faites jusque-la."""
+    return len(walk_along(world, start, path, budget, water_ok, costs, point, aim))
+
+
+def walk_along(world, start, path, budget: int, water_ok, costs, point=None, aim=None, most: int | None = None) -> list:
+    """LA MEME MARCHE (weeks_along), semaine par semaine : [(lieu, point)],
+    ou l'unite est a la fin de chacune (bands.provisions : une bande en
+    marche cueille la ou elle passe, puis la ou elle va). most : au plus
+    tant de semaines."""
     walker = _Walker(world.canonicalize(start) or start, path, point, aim)
-    weeks = 0
+    out = []
     # Au pire (une montagne a contre-courant) : moins de 3 semaines par lieu.
     limit = 4 * len(path) + 8
-    while walker.path and weeks < limit:
+    if most is not None:
+        limit = min(limit, most)
+    while walker.path and len(out) < limit:
         before = point_of(world, walker)
         cut = march(world, walker, budget, water_ok, costs)
         if not cut or point_of(world, walker) != before:
-            weeks += 1
+            out.append((walker.position, (walker.fu, walker.fv)))
         if cut:
             break
-    return weeks
+    return out

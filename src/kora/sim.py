@@ -161,6 +161,7 @@ from src.kora.bands import (  # noqa: F401
     gain_prestige,
     is_shielded,
     max_bands_of,
+    merge_parts,
     merge_text,
     new_band_id,
     pursuit_path,
@@ -347,10 +348,18 @@ def band_hunger(state: GameState, band: Band) -> str:
     recent = famine_recent(state, band)
     if not recent and band.stock / band.population >= HUNGER_STOCK_WEEKS:
         return ""
-    if forage_now(state, band) >= band.population:
+    found = forage_now(state, band)
+    if found >= band.population:
         return ""
-    if recent:
+    # ELLE MANGE CETTE SEMAINE (2026-12-08, troisieme tour, le testeur : un
+    # clan affame reuni a la bande du chef, 47 personnes et 198 vivres, et la
+    # fiche, l'alerte, la bulle et le jeton disaient "meurt de faim" jusqu'a
+    # la semaine suivante) : des morts recents, mais une reserve qui couvre
+    # le manque de la semaine, ce n'est plus la famine.
+    if recent and band.stock + found < band.population:
         return "famine"
+    if band.stock / band.population >= HUNGER_STOCK_WEEKS:
+        return ""
     return "disette"
 
 
@@ -823,10 +832,10 @@ def resolve_joins(state: GameState) -> None:
         if band.kind == "armee" and target.village:
             if troupes.disband(state, band.id):
                 continue
-        names = [band.leader.name] if band.leader is not None and band.kind == target.kind else []
+        parts = merge_parts(state, [target, band]) if band.kind == target.kind else []
         _absorb(state, target, band)
         if is_human(state, target.tribe_id):
-            note(state, LogKind.SURVIE, merge_text(target, names), to=target.tribe_id)
+            note(state, LogKind.SURVIE, merge_text(state, target, parts), to=target.tribe_id)
 
 
 def apply_movement(state: GameState) -> None:

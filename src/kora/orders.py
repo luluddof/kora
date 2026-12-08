@@ -12,7 +12,7 @@ N'importe ni pygame ni render.
 
 from __future__ import annotations
 
-from src.kora import ai_war, battle, chiefs, diplo, ost, places, ravage, sites, villages
+from src.kora import ai_war, battle, chiefs, diplo, francais, ost, places, ravage, sites, villages
 from src.kora.path import astar, travel_weeks
 from src.kora.bands import (
     campaign_weeks,
@@ -23,6 +23,9 @@ from src.kora.bands import (
     max_bands_of,
     merge_bands,
     merge_mates,
+    merge_parts,
+    merge_plan,
+    merge_words,
     split_band,
     stock_max,
     tribe_band_count,
@@ -159,14 +162,72 @@ def camp_label(state, band_id: int) -> str:
 
 def hints(state, band_id: int) -> dict:
     """Ce que fait une action possible (au survol du bouton), quand son nom
-    ne suffit pas."""
+    ne suffit pas. LES BOUTONS D'UN CLAN AUSSI (2026-12-08, troisieme tour, le
+    testeur : "Reunir" survole ne disait rien, et la reunion d'un clan
+    affame a la bande du chef l'a surpris) : Reunir dit QUI vient, et ce que
+    deviennent les vivres et les chefs."""
     band = state.bands.get(band_id)
-    if band is not None and band.kind == "armee":
+    if band is None:
+        return {}
+    if band.kind == "armee":
         return {
             "honor": f"Appeler l'ost : les troupes de vos tributaires à {ost.OST_RANGE} lieues viennent se fondre dans celle-ci (vous les menez, vous payez leur solde)",
             "camp": "La troupe cesse de ravager : elle reste sur place" if band.ravage else ravage.hint(state, band),
         }
-    return {}
+    out = {"merge": merge_hint(state, band)}
+    if band.village:
+        return out
+    out.update({
+        "split": "Scinder : la bande se partage en deux, ses vivres aussi. Au même endroit, les deux moitiés cueillent les mêmes lieux : menez-en une ailleurs.",
+        "next": "Choisir la bande suivante de votre peuple.",
+        "chief": "Le chef de la tribu vient mener ce clan (les deux chefs échangent leur place).",
+        "honor": f"Honorer ce clan : {chiefs.HONOR_COST} de prestige, et son attachement monte de {chiefs.HONOR_GAIN:.0f}.",
+        "deposit": f"Laisser au campement tout sauf {sites.KEEP_WEEKS} semaines de vivres.",
+        "withdraw": "Reprendre les vivres du campement, autant que la réserve de la bande peut en garder.",
+    })
+    here = sites.own_site_at(state, band)
+    if here is not None and here.kind == "camp":
+        out["camp"] = "Lever le camp : la bande reprend les vivres du campement, autant qu'elle peut en garder."
+    else:
+        out["camp"] = "Camper ici : un campement garde des vivres (Déposer, Reprendre) quand la bande part."
+    return out
+
+
+def merge_hint(state, band) -> str:
+    """Reunir [F], au survol : QUI REJOINT QUI, avec les memes mots que la
+    nouvelle qui suivra (bands.merge_words ; vu en jouant le 2026-12-08 :
+    "la bande d'Ilta rejoint celle-ci" au survol, puis "Le clan de Diar
+    rejoint la bande d'Ilta" au journal), les vivres ensemble, et qui vient
+    a pied (bands.merge_plan : les memes bandes que merge_bands)."""
+    if not merge_mates(state, band):
+        return ""
+    keep, near, far = merge_plan(state, band)
+
+    def who(b) -> str:
+        lead = b.leader.name if b.leader is not None else ""
+        what = "la bande" if chiefs.is_chief_band(state, b) else "le clan"
+        return f"{what} {francais.de(lead)}" if lead else what
+
+    parts = []
+    if near:
+        group = [keep, *near]
+        people = sum(b.population for b in group)
+        food = sum(b.stock for b in group)
+        tribe = state.tribes.get(keep.tribe_id)
+        chief = next((b for b in group if tribe is not None and b.id == tribe.chief_band), None)
+        lead = chief.leader if chief is not None else keep.leader
+        words = merge_words(keep, merge_parts(state, group), lead, chief is not None)
+        if words is not None:
+            joiners, verb, head, elders, become = words
+            parts.append(f"{joiners} {verb} {head} tout de suite ({people} personnes, {food:.0f} vivres ensemble) ; {elders} {become}")
+        else:
+            n = len(near)
+            parts.append(f"{n} bande{'s' if n > 1 else ''} rejoi{'gnent' if n > 1 else 'nt'} celle-ci tout de suite ({people} personnes, {food:.0f} vivres ensemble)")
+    if far:
+        parts.append(f"{', '.join(who(m) for m in far)} vien{'nent' if len(far) > 1 else 't'} à pied")
+    if not parts:
+        return ""
+    return "Réunir : " + " ; ".join(parts) + "."
 
 
 def labels(state, band_id: int) -> dict:
