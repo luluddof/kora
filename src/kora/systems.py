@@ -29,12 +29,18 @@ part ailleurs, on dit ou il se branche sur le reste du jeu :
   VILLAGE_FORAGE ce qu'un village trouve dehors (pas sa recolte) ;
                  (state, site) -> multiplicateur
   FOOD_ADVICE    les conseils possibles a une bande qui va manquer de
-                 vivres ; (state, band) -> [conseils]
+                 vivres ; (state, band, prevision) -> [(conseil, suffit
+                 seul a combler le manque)]
   FORAGE_MULT    ce qui multiplie la collecte d'une bande sur un lieu, en
                  plus des savoirs (le trait de son chef, les pistes de son
                  pays) ; (state, band, lieu) -> multiplicateur. Lu par ce qui
                  PREVOIT (bands.forage_now, bands.provisions) ;
                  sim.collect_food_steps applique ces memes facteurs.
+  LARDER         la reserve du lieu ou est une bande (un campement, une
+                 cache de son peuple), qu'elle mange quand la sienne est
+                 vide ; (state, band) -> [(lieu, genre, vivres, reste par
+                 semaine, les autres bandes de son peuple qui s'y tiennent)].
+                 Lu par bands.provisions (sa part : bands.larder_share).
 
 Un systeme nouveau : son module, puis UNE ligne dans chaque tableau ou il
 intervient ; le reste du jeu n'a pas a l'importer. L'ordre des tableaux
@@ -156,11 +162,15 @@ TECH_LINES = ("goods.tech_lines",)
 EVENT_VOCABULARY = ("goods", "money", "numbers", "ai_war", "turning", "ravage")
 
 # Les gestes qui peuvent sauver une bande qui va manquer de vivres, en plus
-# de partir ou de se scinder (situations.food_warning_text, objectifs : les
-# conseils des vivres) ; (state, band) -> [conseils], seulement ceux qui sont
-# possibles MAINTENANT pour cette bande (2026-12-02, le testeur : "achetez du
-# grain" sans village ni commerce).
-FOOD_ADVICE = ("decisions.food_advice",)
+# de partir ou de se scinder (situations.winter_tips : la fiche, l'alerte, la
+# barre) ; (state, band, prevision) -> [(conseil, suffit-il seul a combler
+# le manque ?)], seulement ceux qui sont possibles MAINTENANT pour cette
+# bande et qui servent a CETTE prevision (2026-12-02, le testeur : "achetez
+# du grain" sans village ni commerce ; 2026-12-08, tour 5 : apprendre Fumage
+# et sechage ou Huttes et campements s'ils peuvent s'etudier et se finir
+# avant le manque, learning ; le campement quand la reserve deborde, sites).
+# Ce qui suffit seul se dit d'abord (situations.winter_tips).
+FOOD_ADVICE = ("learning.food_advice", "sites.food_advice", "decisions.food_advice")
 
 # Ce que la collecte d'une bande gagne sur un lieu, en plus des savoirs (le
 # trait de son chef : chiefs.band_food ; les pistes de son pays :
@@ -169,6 +179,16 @@ FOOD_ADVICE = ("decisions.food_advice",)
 # (bands.forage_now, bands.provisions) les lit ici (2026-12-04 : la fiche
 # disait "il manque 2" a un clan de grand chasseur qui en gagnait 1).
 FORAGE_MULT = ("chiefs.forage_mult", "influence.forage_mult")
+
+# LA RESERVE DU LIEU OU EST UNE BANDE (2026-12-08, tour 5) : un campement ou
+# une cache de son peuple, dont elle mange les vivres quand les siens sont
+# finis (sites.eat_larder, dans sim.collect_food_steps). Ce qui PREVOIT ses
+# vivres (bands.provisions) la compte, SA PART quand d'autres bandes de son
+# peuple s'y tiennent (bands.larder_share : ce que les autres n'y prendront
+# pas) ; (state, bande) -> [(lieu, genre, vivres, ce qui en reste d'une
+# semaine a l'autre, les ids des autres bandes de son peuple qui s'y
+# tiennent)].
+LARDER = ("sites.larder_food",)
 
 # Une bande se scinde (bands.split_band) ; (state, ancienne, nouvelle).
 BAND_SPLIT = ("chiefs.on_split",)

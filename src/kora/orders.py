@@ -26,6 +26,7 @@ from src.kora.bands import (
     merge_parts,
     merge_plan,
     merge_words,
+    route_of,
     split_band,
     stock_max,
     tribe_band_count,
@@ -46,8 +47,30 @@ def obeys(state, band) -> bool:
 
 
 def _mates(state, band) -> int:
-    """Bandes a regrouper avec celle-ci (proches, meme genre ; merge_bands)."""
-    return len(merge_mates(state, band))
+    """Bandes que Reunir prendrait (proches, meme genre ; bands.merge_plan :
+    pas celles qui marchent sur leur propre ordre)."""
+    if not merge_mates(state, band):
+        return 0
+    _keep, near, far, _away = merge_plan(state, band)
+    return len(near) + len(far)
+
+
+# Toutes les bandes proches marchent sur leur ordre (bands.on_its_way).
+MATES_AWAY = "Les bandes proches sont en marche : elles gardent leur ordre"
+
+
+def _away_reason(state, band) -> str:
+    """Pourquoi Reunir ne fait rien quand les bandes proches sont toutes en
+    marche sur leur ordre : la seule, nommee ("Le clan de Diar est en marche :
+    il garde son ordre"), sinon MATES_AWAY."""
+    away = merge_plan(state, band)[3]
+    if len(away) != 1:
+        return MATES_AWAY
+    m = away[0]
+    lead = m.leader.name if m.leader is not None else ""
+    chief = chiefs.is_chief_band(state, m)
+    who = (("La bande " if chief else "Le clan ") + francais.de(lead)) if lead else "La bande proche"
+    return f"{who} est en marche : {'elle' if chief or not lead else 'il'} garde son ordre"
 
 
 HOMEBOUND = "Dissoute, la troupe rentre au village"
@@ -114,7 +137,10 @@ def band_actions(state, band_id: int) -> dict[str, str]:
                 f"Votre civilisation est au complet : {civ_band_count(state, civ)}/{civ_band_cap(state, civ)} "
                 "bandes et villages (tous ses peuples)"
             )
-    out["merge"] = INDOCILE if not listens else retreat or ("" if _mates(state, band) else "Aucune bande de votre peuple à 5 lieues")
+    alone = "Aucune bande de votre peuple à 5 lieues"
+    if merge_mates(state, band) and not _mates(state, band):
+        alone = _away_reason(state, band)
+    out["merge"] = INDOCILE if not listens else retreat or ("" if _mates(state, band) else alone)
     tribe = state.tribes.get(band.tribe_id)
     if tribe is not None and tribe.flags.get("isoles", -1) > state.tick_count and not out["merge"]:
         # Le mal qui court (situations.py) : les malades vivent a part.
@@ -201,7 +227,7 @@ def merge_hint(state, band) -> str:
     a pied (bands.merge_plan : les memes bandes que merge_bands)."""
     if not merge_mates(state, band):
         return ""
-    keep, near, far = merge_plan(state, band)
+    keep, near, far, away = merge_plan(state, band)
 
     def who(b) -> str:
         lead = b.leader.name if b.leader is not None else ""
@@ -225,6 +251,13 @@ def merge_hint(state, band) -> str:
             parts.append(f"{n} bande{'s' if n > 1 else ''} rejoi{'gnent' if n > 1 else 'nt'} celle-ci tout de suite ({people} personnes, {food:.0f} vivres ensemble)")
     if far:
         parts.append(f"{', '.join(who(m) for m in far)} vien{'nent' if len(far) > 1 else 't'} à pied")
+    for m in away:
+        # QUI RESTE A PART, ET POURQUOI (2026-12-08, tour 5, le testeur : un
+        # clan parti pour 5 semaines avale par Reunir, son ordre perdu).
+        weeks = len(route_of(state, m))
+        when = f", arrivée dans {francais.nombre(weeks, 'semaine')}" if weeks else ""
+        il = "elle" if chiefs.is_chief_band(state, m) else "il"
+        parts.append(f"{who(m)} reste à part : en marche, {il} garde son ordre{when}")
     if not parts:
         return ""
     return "Réunir : " + " ; ".join(parts) + "."

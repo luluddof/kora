@@ -91,7 +91,7 @@ from src.kora import (
     turning,
     theme,
 )
-from src.kora.sim import band_count_line, band_hunger, band_lines, band_slot_order, band_summary, fight_lines, inspect_lines
+from src.kora.sim import band_count_line, band_hunger, band_lines, band_slot_order, band_summary, fight_lines, hex_inspect, inspect_lines
 from src.kora.bands import costs_of
 from src.kora import memory
 from src.kora.gamestate import GameState, between, held_hit, human_dead, log_of, screen_held
@@ -1094,13 +1094,24 @@ class Renderer:
         if limb < min(sw, sh) * 0.9:
             pygame.draw.circle(target, (170, 200, 230), (int(cx), int(cy)), int(limb + 1), 1)
 
+    def shown_count(self, state: GameState, band) -> int:
+        """Les gens d'une bande a l'ecran, entre deux semaines (shown_count :
+        pour les panneaux qui n'importent pas ce module)."""
+        return shown_count(state, band)
+
     def _band_marks(self, state: GameState) -> tuple[dict, set]:
         """Ce que disent les jetons au-dela de la marche : la FAIM de vos bandes
         (sim.band_hunger, une fois par semaine de jeu) et les peuples EN GUERRE
         avec vous (guerre.hostiles, deux fois par seconde : une guerre declaree
         en pause se voit aussitot)."""
-        key = (id(state), state.tick_count, state.viewer)
-        if getattr(self, "_hunger_key", None) != key:
+        # Refaite quand la semaine change ou qu'un ordre change vos bandes (un
+        # Reunir en pause : 2026-12-08, tour 5) ; au milieu d'une semaine,
+        # celle d'entre deux semaines, comme la fiche et le nombre du jeton
+        # (shown_people).
+        mine = tuple((b.id, b.population, int(b.stock)) for b in state.bands.values() if b.tribe_id == state.viewer)
+        key = (id(state), state.tick_count, state.viewer, mine)
+        mid = state.__dict__.get("_mid_step") and getattr(self, "_hunger_key", None) is not None and self._hunger_key[0] == id(state)
+        if not mid and getattr(self, "_hunger_key", None) != key:
             self._hunger_key = key
             self._hunger = {}
             for b in state.bands.values():
@@ -1114,7 +1125,7 @@ class Renderer:
                 s.data.band for s in state.sites.values()
                 if s.kind == "village" and (s.data.ravage > 0 or s.data.siege > 0)
             }
-        key2 = (*key, pygame.time.get_ticks() // 500)
+        key2 = (id(state), state.tick_count, state.viewer, pygame.time.get_ticks() // 500)
         if getattr(self, "_hostile_key", None) != key2:
             self._hostile_key = key2
             self._hostile = guerre.hostiles(state, state.viewer)
@@ -1236,7 +1247,10 @@ class Renderer:
                     _draw_beacon(self.screen, ix, iy, radius)
                 _ring(self.screen, (255, 255, 255), ix, iy, radius + (5 if band.village else 3), band.village)
             if dist <= LABEL_DIST:
-                tags.append((str(band.population), bx + radius + 4, by))
+                # Le nombre d'entre deux semaines, comme la fiche et la barre
+                # (shown_people ; 2026-12-08, tour 5 : 65 sur le jeton, 75
+                # sur la fiche, au milieu d'une semaine de famine).
+                tags.append((str(shown_count(state, band)), bx + radius + 4, by))
         self.draw_fight_marks(state, globe_yaw, globe_pitch, zoom, open_fight, globe_roll)
         render_situations.draw_on_map(self, state, globe_yaw, globe_pitch, zoom, globe_roll)
         render_battle.draw_on_map(self, state, globe_yaw, globe_pitch, zoom, globe_roll)
@@ -3371,6 +3385,43 @@ def shown_between_weeks(state, key: str, make):
     return value
 
 
+def shown_people(state) -> dict:
+    """LES GENS DE CHAQUE BANDE, PRIS ENTRE DEUX SEMAINES (2026-12-08, tour 5,
+    le testeur, image 0106 : le jeton disait 65 et la fiche 75 ; au milieu
+    d'une semaine de famine, les 10 morts de la semaine etaient deja sur le
+    jeton, pas encore sur la fiche ni dans la barre) : {bande : gens}. Le
+    jeton, la liste de Tribu et la fiche d'une case lisent ce nombre, comme la
+    fiche de l'unite et la barre (shown_between_weeks)."""
+    return shown_between_weeks(state, "gens", lambda: {b.id: b.population for b in state.bands.values()})
+
+
+def shown_count(state, band) -> int:
+    """Les gens d'une bande a l'ecran (shown_people ; une bande nee au milieu
+    d'une semaine : son nombre)."""
+    return shown_people(state).get(band.id, band.population)
+
+
+def shown_inspect(state, h):
+    """La fiche d'une case (sim.hex_inspect : "Vous · 58"), prise entre deux
+    semaines comme le jeton et la fiche de l'unite (shown_people)."""
+    if h is None:
+        return None
+    # A part de shown_between_weeks : une case survolee de plus ne doit pas
+    # vider la memoire de la fiche, de la barre et des jetons.
+    box = state.__dict__.setdefault("_screen_cases", {})
+    key = (h.q, h.r)
+    now = between(state)
+    if state.__dict__.get("_mid_step"):
+        hit = box.get(key)
+        return hit[1] if hit is not None and hit[0] == now else hex_inspect(state, h)
+    value = hex_inspect(state, h)
+    if len(box) > 16:
+        for old in [k for k, (seen, _v) in box.items() if seen != now]:
+            del box[old]
+    box[key] = (now, value)
+    return value
+
+
 def hud_date(state) -> tuple:
     """La date de la barre : (annee, semaine, saison du calendrier), prise
     entre deux semaines (shown_between_weeks)."""
@@ -3457,7 +3508,12 @@ def _hud_accounts(state) -> list[dict]:
             tip.append((text, TONE_COLORS.get(tone, C.lin) if tone != "bon" else C.lin, "mini"))
         if len(rows) > HUD_FOOD_ROWS:
             tip.append((f"et {len(rows) - HUD_FOOD_ROWS} autres", C.cendre, "mini"))
-    tip.append((f"En tout : {stock:.0f} vivres pour vos {pop} personnes. Sur un mois : {word(t, 'en hausse', 'en baisse')}.", C.cendre, "mini"))
+    # Les reserves de vos campements et caches : pas dans le total (ce que vos
+    # bandes portent), mangees quand une bande y a fini les siens (2026-12-08,
+    # tour 5 : 230 vivres deposes disparaissaient du compte sans un mot).
+    kept = sum(s.store for s in state.sites.values() if s.tribe_id == me and s.kind in ("camp", "cache") and s.store >= 1)
+    there = f", et {kept:.0f} dans vos campements et caches" if kept >= 1 else ""
+    tip.append((f"En tout : {stock:.0f} vivres pour vos {pop} personnes{there}. Sur un mois : {word(t, 'en hausse', 'en baisse')}.", C.cendre, "mini"))
     out.append({
         "key": "vivres", "name": "vivres", "icon": "vivres", "value": f"{stock:.0f}", "color": col,
         "trend": t, "good_up": True, "badge": food.get("danger", 0), "badge_bad": food["tone"] == "mauvais",

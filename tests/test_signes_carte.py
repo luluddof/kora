@@ -5,7 +5,7 @@ declaree, ou un raid de moins d'un an sans paix depuis ; un motif n'en est
 pas une)."""
 
 from src.kora import chiefdom, diplo, guerre, objectifs
-from src.kora.sim import FAMINE_RECENT_WEEKS, band_hunger, hex_inspect, hunger_text, inspect_lines, new_game
+from src.kora.sim import FAMINE_RECENT_WEEKS, band_hunger, hex_inspect, hunger_line, hunger_text, inspect_lines, new_game
 from src.kora.types import Terrain
 from src.kora.world import make_filled_world
 from test_war_goals import _three
@@ -43,7 +43,10 @@ def test_famine_this_week_or_the_last():
     # semaine n'a plus faim (sim.band_hunger, 2026-12-08).
     b.stock = 0.0
     assert band_hunger(st, b) == "famine"
-    assert objectifs.band_food(st, b)["line"] == hunger_text("famine", False)
+    # La fiche et le survol disent la meme phrase (sim.hunger_line : la faim
+    # et le premier geste qui sert ici, 2026-12-08, tour 5).
+    assert objectifs.band_food(st, b)["line"] == hunger_line(st, b, "famine")
+    assert hunger_line(st, b, "famine").startswith("Elle meurt de faim")
     st.tick_count += FAMINE_RECENT_WEEKS + 1
     assert band_hunger(st, b) != "famine"
 
@@ -59,7 +62,7 @@ def test_the_hover_says_it_too():
     b.famine_tick = st.tick_count
     b.stock = 0.0
     lines = inspect_lines(hex_inspect(st, b.position))
-    assert hunger_text("famine", False) in lines
+    assert hunger_line(st, b, "famine") in lines
     assert "Disette en vue" in hunger_text("disette", True)
 
 

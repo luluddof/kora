@@ -305,7 +305,19 @@ def forecast(state: GameState, band: Band, pending: bool = False) -> dict:
                   DESTINATION ("winter_weeks" : l'hiver de la-bas) ;
       "dip"       le plus bas avant que la reserve ne revienne a son niveau
                   d'aujourd'hui, "dip_at" quand, "back_at" quand elle y
-                  revient (None : pas avant le vide ou la fin).
+                  revient (None : pas avant le vide ou la fin) ;
+      "larder"    les vivres du campement ou de la cache de son peuple ou
+                  elle sera (systems.LARDER : elle les mange quand les siens
+                  sont finis), "larder_kind" son genre, "larder_used" ce que
+                  la prevision y mange ; "low", "dip" comptent sa reserve ET
+                  celle-la ("stock" : la sienne seule) ;
+      "spill"     ce que le plafond de sa reserve ("cap", "cap_weeks"
+                  semaines par personne) a fait perdre avant le premier
+                  manque : une reserve PLEINE AU MAXIMUM qui ne suffit pas ;
+                  "spill_weeks" : quand ((semaine, vivres perdus), ...) ;
+      "crowded"   l'hiver, ses bouches trop cueillent ses lieux (ils
+                  donnent moitie moins : PRESSURE_PER, WORN) ;
+      "shared"    d'autres bandes y cueillent aussi (s'en eloigner sert).
     LA SAISON D'UN LIEU NE RECULE JAMAIS (season_line : la carte d'abord).
     ENTRE DEUX SEMAINES, la premiere semaine rejouee est la prochaine.
     pending : AU MILIEU de la semaine du monde, l'horloge a deja avance mais
@@ -316,6 +328,29 @@ def forecast(state: GameState, band: Band, pending: bool = False) -> dict:
     une prevision faite a mi-semaine sautait une semaine de manque (38 vivres
     pour 48 bouches en hiver)."""
     return _provisions(state, band, pending)
+
+
+def larder_share(state: GameState, band: Band, store: float, mates: tuple, pending: bool = False) -> float:
+    """SA PART DE LA RESERVE D'UN LIEU que d'autres bandes de son peuple
+    mangent aussi (2026-12-08, tour 5, en jouant : la bande d'Ilta et le clan
+    de Diar sur le meme campement disaient chacun "et 230 au campement" ;
+    compter au prorata des bouches disait ensuite "il manquera 20" au clan,
+    alors que la bande, qui avait de quoi, n'y toucherait pas). Ce que chacune
+    y prendrait : ce qui lui manquerait sans le lieu (la prevision sans lui,
+    dry). Assez pour toutes : sa part est ce que les autres laissent ; pas
+    assez : le manque se partage au prorata de ce qui manque a chacune."""
+    if not mates:
+        return store
+
+    def need(b: Band) -> float:
+        dry = _provisions(state, b, pending, dry=True)
+        return float(dry["short"]) if dry["out"] is not None else 0.0
+
+    others = sum(need(state.bands[i]) for i in mates if i in state.bands)
+    own = need(band)
+    if others + own <= store:
+        return store - others
+    return store * own / (others + own)
 
 
 def provisions(state: GameState, band: Band, troops: bool = False) -> dict | None:
@@ -352,6 +387,9 @@ def provisions(state: GameState, band: Band, troops: bool = False) -> dict | Non
         band.stock, band.leader.pid if band.leader is not None else None,
         # Sa marche : un ordre donne en pause change la prevision.
         len(band.path), band.path[-1] if band.path else None, band.aim_u, band.aim_v,
+        # Le campement ou la cache ou elle est (sites.larder_food) : deposer,
+        # reprendre en pause change la prevision (2026-12-08, tour 5).
+        tuple(systems.parts(systems.LARDER, state, band)),
     )
     if hit is not None and hit[0] == key:
         value = hit[1]
@@ -385,7 +423,9 @@ def _at(band: Band, where) -> Band:
     return spot
 
 
-def _provisions(state: GameState, band: Band, pending: bool = False) -> dict:
+def _provisions(state: GameState, band: Band, pending: bool = False, dry: bool = False) -> dict:
+    """La prevision (forecast) ; dry : sans la reserve du lieu (ce qu'une
+    bande y prendrait : larder_share)."""
     world = state.world
     tid = band.tribe_id
     herd = _herd_ok(state, tid)
@@ -408,7 +448,8 @@ def _provisions(state: GameState, band: Band, pending: bool = False) -> dict:
     def place(k: int) -> tuple:
         # Ou la bande cueille la semaine k (1 : la prochaine ; 0 : celle en
         # cours, sa marche faite) : (lieux, bouches voisines, ce que la
-        # collecte y gagne, saisons, toutes les bouches).
+        # collecte y gagne, saisons, toutes les bouches, la reserve du lieu :
+        # systems.LARDER).
         where = here if not route or k <= 0 else route[min(k, len(route)) - 1]
         got = places.get(where)
         if got is None:
@@ -420,6 +461,7 @@ def _provisions(state: GameState, band: Band, pending: bool = False) -> dict:
                 line = seasons[where[0]] = season_line(world, where[0], week, LEAN_HORIZON)
             got = places[where] = (
                 hexes, {h: crowd[h] - pop0 for h in hexes}, {h: _forage_mult(state, spot, h) for h in hexes}, line, crowd,
+                () if dry else systems.parts(systems.LARDER, state, spot),
             )
         return got
 
@@ -437,7 +479,7 @@ def _provisions(state: GameState, band: Band, pending: bool = False) -> dict:
         # Une semaine : l'epuisement (avant la collecte, comme la semaine du
         # monde : la pression de toutes les bouches du lieu), puis la collecte.
         # Un lieu rejoint en marche s'est refait les semaines d'avant.
-        hexes, others, mult, _line, _crowd = place(k)
+        hexes, others, mult, _line, _crowd, _larder = place(k)
         gain = 0.0
         for h in hexes:
             w = worn.get(h)
@@ -446,6 +488,14 @@ def _provisions(state: GameState, band: Band, pending: bool = False) -> dict:
             mine, top = produce(h, season)
             if top > 0 and (others[h] + pop) / PRESSURE_PER > 2.0 * top:
                 w = WORN
+                if season is Season.HIVER and mine > 0 and others[h] / PRESSURE_PER <= 2.0 * top:
+                    # Ses bouches a elle trop cueillent ce lieu l'hiver : une
+                    # moitie partie ailleurs, il donnerait plus ("crowded") ;
+                    # avec d'autres qui y cueillent ("shared") : qu'elle s'en
+                    # eloigne (scinder ne servirait a rien).
+                    crowded[0] = True
+                    if others[h] > 0:
+                        crowded[1] = True
             else:
                 w = min(1.0, w + recovery)
             worn[h] = w
@@ -453,10 +503,56 @@ def _provisions(state: GameState, band: Band, pending: bool = False) -> dict:
                 gain += mine * w * mult[h] * pop / (others[h] + pop)
         return gain
 
+    # LA RESERVE DU LIEU (systems.LARDER ; 2026-12-08, tour 5, le testeur :
+    # "il en manquera environ 63", 183 vivres au campement) : quand ses vivres
+    # sont finis, la bande mange ceux du campement ou de la cache ou elle est
+    # (sim.collect_food_steps), qui se gatent chaque semaine (sites.update) ;
+    # [vivres, reste par semaine, genre] par lieu.
+    pools: dict = {}
+    used = [0.0]
+    crowded = [False, False]
+    shares: dict = {}
+
+    def mine(spot: tuple) -> float:
+        # SA PART du lieu (larder_share), une fois par lieu.
+        got = shares.get(spot[0])
+        if got is None:
+            got = shares[spot[0]] = larder_share(state, band, spot[2], spot[4], pending)
+        return got
+
+    def eat(k: int, stock: float) -> float:
+        # Le manque de la semaine k, pris a la reserve du lieu ou elle est.
+        if stock >= 0:
+            return stock
+        for spot in place(k)[5]:
+            sid, kind, keep = spot[0], spot[1], spot[3]
+            pool = pools.get(sid)
+            if pool is None:
+                # Vue pour la premiere fois : gatee depuis aujourd'hui.
+                pool = pools[sid] = [mine(spot) * keep ** max(0, k - (0 if pending else 1)), keep, kind]
+            took = min(pool[0], -stock)
+            pool[0] -= took
+            used[0] += took
+            stock += took
+        return stock
+
+    def rot(k: int) -> float:
+        # La fin de la semaine k (sites.update) : les reserves se gatent ; ce
+        # que la bande a sous la main (la sienne et celle du lieu).
+        for pool in pools.values():
+            pool[0] *= pool[1]
+        return sum(pools[spot[0]][0] if spot[0] in pools else mine(spot) for spot in place(k)[5])
+
     cap_weeks = stock_max(band, state) / pop0
     rate = population.GROWTH_RATE * know.growth
     stock = band.stock
     pop = pop0
+    # Ce que le plafond de la reserve a fait perdre avant le premier manque
+    # (une reserve PLEINE AU MAXIMUM qui ne suffit pas : "spill") ; et QUAND
+    # ("spill_weeks" : la semaine, ce qu'elle perd ; un savoir qui garderait
+    # le reste n'en garde que ce qui deborde apres la fin de son etude).
+    spill = 0.0
+    spills: list[tuple[int, float]] = []
     # Le mois (sim : les naissances apres tick_count += 1) : au milieu d'une
     # semaine, le compte n'a pas encore avance.
     tick = state.tick_count + (1 if pending else 0)
@@ -465,25 +561,34 @@ def _provisions(state: GameState, band: Band, pending: bool = False) -> dict:
     if pending:
         # La semaine en cours, pas encore collectee (la marche de la semaine
         # est faite) : la saison de la carte, la ou la bande est.
-        stock += gather(0, world.hex_season(band.position), pop) - pop
+        stock = eat(0, stock + gather(0, world.hex_season(band.position), pop) - pop)
         if stock < 0:
             short, stock, hungry = -stock, 0.0, True
         else:
+            lost = max(0.0, stock - cap_weeks * pop)
+            spill += lost
+            if lost > 0:
+                spills.append((0, lost))
             stock = min(cap_weeks * pop, stock)
+        rot(0)
         if tick % 4 == 0:
             if not hungry:
                 pop += pop * rate
             hungry = False
     out = 1 if short > 0 else None
-    low, low_at = stock, 0
-    start = stock
+    own = stock
+    # CE QU'ELLE A SOUS LA MAIN : sa reserve, et celle du lieu ou elle sera la
+    # semaine prochaine (le plus bas, le creux se comptent ainsi).
+    stock_at = stock + sum(pools[spot[0]][0] if spot[0] in pools else mine(spot) for spot in place(1)[5])
+    low, low_at = stock_at, 0
+    start = stock_at
     # LE CREUX D'ABORD (2026-12-08, troisieme tour, le testeur : 27 vivres, "il
     # manque 6 / sem." et "epuises dans 52 sem." sur la meme fiche ; le pays
     # trop cueilli se refaisait, la reserve remontait a 173) : le plus bas
     # avant que la reserve ne revienne a son niveau d'aujourd'hui ("dip",
     # "dip_at"), et quand elle y revient ("back_at" ; None : jamais avant le
     # vide ou la fin de la prevision).
-    dip, dip_at, back_at = stock, 0, None
+    dip, dip_at, back_at = stock_at, 0, None
     winter_in = winter_end = lean_end = None
     winter_gain = None
     for k in range(1, LEAN_HORIZON + 1):
@@ -501,7 +606,7 @@ def _provisions(state: GameState, band: Band, pending: bool = False) -> dict:
             # ne fait plus que remonter.
             lean_end = k - 1
             break
-        stock += gain - pop
+        stock = eat(k, stock + gain - pop)
         if stock < 0:
             if out is None:
                 out = k
@@ -509,13 +614,19 @@ def _provisions(state: GameState, band: Band, pending: bool = False) -> dict:
             stock = 0.0
             hungry = True
         else:
+            if out is None:
+                lost = max(0.0, stock - cap_weeks * pop)
+                spill += lost
+                if lost > 0:
+                    spills.append((k, lost))
             stock = min(cap_weeks * pop, stock)
-        if stock < low:
-            low, low_at = stock, k
+        stock_at = stock + rot(k)
+        if stock_at < low:
+            low, low_at = stock_at, k
         if back_at is None:
-            if stock < dip:
-                dip, dip_at = stock, k
-            elif stock >= start:
+            if stock_at < dip:
+                dip, dip_at = stock_at, k
+            elif stock_at >= start:
                 # Revenue a son niveau (ou jamais descendue : dip_at 0).
                 back_at = k
         if (tick + k) % 4 == 0:
@@ -527,19 +638,34 @@ def _provisions(state: GameState, band: Band, pending: bool = False) -> dict:
     if winter_gain is None:
         # Pas d'hiver d'ici un an (pres de l'equateur) : sa collecte la ou
         # elle sera, pour le dire quand meme.
-        hexes, _others, mult, _line, crowd = place(len(route) or 1)
+        hexes, _others, mult, _line, crowd, _larder = place(len(route) or 1)
         winter_gain = sum(
             produce(h, Season.HIVER)[0] * min(1.0, worn.get(h, world.exhaustion(h))) * mult[h] * pop0 / crowd[h] for h in hexes
         )
     goal = route[-1][0] if route else band.position
+    there = place(len(route) or 1)[5]
     return {
         "out": out, "short": round(short), "low": round(low), "low_at": low_at,
         "winter_in": winter_in, "winter_end": winter_end, "winter_weeks": local_winter_weeks(world, goal),
         "lean_end": lean_end, "spring": lean_end,
-        "winter": winter_gain, "now": now, "need": pop0, "cap": round(cap_weeks * pop0), "stock": round(start),
+        "winter": winter_gain, "now": now, "need": pop0, "cap": round(cap_weeks * pop0), "stock": round(own),
         "walk": len(route), "dip": round(dip), "dip_at": dip_at, "back_at": back_at,
         # Des lieux trop cueillis la ou elle est (le creux : le pays se refait).
         "worn": any(world.exhaustion(h) < 1.0 for h in place(0)[0]),
+        # La reserve du lieu ou elle sera (un campement, une cache : "larder",
+        # ses vivres aujourd'hui ; "larder_kind" ; "larder_used" : ce que la
+        # prevision y mange).
+        "larder": round(sum(mine(spot) for spot in there)),
+        # Tout le lieu, et les autres bandes de son peuple qui s'y tiennent
+        # (sa part : larder_share).
+        "larder_all": round(sum(spot[2] for spot in there)), "larder_mates": sum(len(spot[4]) for spot in there),
+        "larder_kind": there[0][1] if there else None, "larder_used": round(used[0]),
+        # LA RESERVE PLEINE AU MAXIMUM (2026-12-08, tour 5) : "spill", ce que
+        # le plafond (cap : stock_max, des semaines par personne) a fait perdre
+        # avant le premier manque ; "crowded" : l'hiver, ses bouches trop
+        # cueillent ses lieux (ils donnent moitie moins).
+        "spill": round(spill), "cap_weeks": round(cap_weeks), "crowded": crowded[0], "shared": crowded[1],
+        "spill_weeks": tuple(spills),
     }
 
 
@@ -643,7 +769,9 @@ def short_now(band: Band, prov: dict) -> bool:
     gap = prov["need"] - prov.get("now", prov["need"])
     if gap <= 0 or prov["out"] is None or prov.get("walk"):
         return False
-    return prov["out"] - 2 <= prov.get("stock", band.stock) / gap <= prov["out"] + 2
+    # Sa reserve et celle du lieu ou elle est (elle la mange ensuite).
+    food = prov.get("stock", band.stock) + prov.get("larder", 0)
+    return prov["out"] - 2 <= food / gap <= prov["out"] + 2
 
 
 def foragers(state: GameState, band: Band, hexes=None) -> dict:
@@ -1042,6 +1170,9 @@ def rich_mate(state: GameState, band: Band) -> Band | None:
     for mate in merge_mates(state, band, MERGE_NEAR):
         if mate.village or mate.stock < 2 * band.population:
             continue
+        if on_its_way(mate, {band.id}):
+            # En marche sur son ordre : Reunir ne la prendrait pas (merge_plan).
+            continue
         together = (band.stock + mate.stock) / (band.population + mate.population)
         if together <= band.stock / band.population:
             continue
@@ -1057,7 +1188,7 @@ def merge_bands(state: GameState, band_id: int) -> int:
     band = state.bands.get(band_id)
     if band is None or band.retreating or band.homebound:
         return 0
-    keep, near, far = merge_plan(state, band)
+    keep, near, far, _away = merge_plan(state, band)
     parts = merge_parts(state, [keep, *near])
     for mate in near:
         _absorb(state, keep, mate)
@@ -1076,11 +1207,26 @@ def merge_bands(state: GameState, band_id: int) -> int:
     return len(near) + len(walking)
 
 
+def on_its_way(band: Band, group: set) -> bool:
+    """UNE BANDE EN ROUTE SUR SON PROPRE ORDRE (2026-12-08, tour 5, le
+    testeur : Reunir avalait un clan qui venait de recevoir un ordre de
+    marche de 5 semaines, et l'ordre etait perdu sans un mot) : elle marche,
+    et pas pour rejoindre l'une des bandes de `group` (ses ids)."""
+    if not band.path:
+        return False
+    return not (band.order.kind is OrderKind.MARCH_TO_BAND and band.order.target_band_id in group)
+
+
 def merge_plan(state: GameState, band: Band) -> tuple:
     """CE QUE REUNIR FERA (merge_bands, et son aide au survol, orders.
     merge_hint : les memes bandes) : (celle qui reste, celles qui la
-    rejoignent tout de suite, celles qui viendront a pied)."""
+    rejoignent tout de suite, celles qui viendront a pied, celles qui
+    restent a part parce qu'elles marchent sur leur propre ordre :
+    on_its_way ; elles le gardent)."""
     mates = merge_mates(state, band)
+    group = {band.id} | {m.id for m in mates}
+    away = [m for m in mates if on_its_way(m, group)]
+    mates = [m for m in mates if m not in away]
     keep = band
     # Sur son village (ou juste a cote), c'est le village qui accueille.
     home = next((b for b in mates if b.village and points.lieux(state.world, b, band) <= 1), None)
@@ -1094,7 +1240,7 @@ def merge_plan(state: GameState, band: Band) -> tuple:
     if keep is not band and band not in near:
         near.append(band)
     far = [m for m in mates if m not in near and not m.village]
-    return keep, near, far
+    return keep, near, far, away
 
 
 def merge_parts(state: GameState, group: list) -> list:

@@ -164,6 +164,7 @@ from src.kora.bands import (  # noqa: F401
     merge_parts,
     merge_text,
     new_band_id,
+    provisions,
     pursuit_path,
     set_goto,
     stock_max,
@@ -199,6 +200,10 @@ def hex_inspect(state: GameState, h: Hex) -> dict | None:
     season = state.world.hex_season(placed)
     visible = is_visible(state, placed, me)
     band_info = None
+    # TOUTES les bandes de la case (2026-12-08, tour 5, en jouant : deux de vos
+    # bandes sur la meme case, la souris sur le jeton du clan de Diar, 14, et
+    # la fiche disait "Vous . 30", la bande d'Ilta) : une ligne chacune.
+    bands_info = []
     # Hors de vue : ce que la terre donne sans avoir ete cueillie (on ne sait
     # pas qui y a cueilli depuis) ; l'inspect le dit "environ X (hors de vue)".
     food = food_production(
@@ -232,8 +237,10 @@ def hex_inspect(state: GameState, h: Hex) -> dict | None:
                 "hostile": guerre.hostile(state, me, band.tribe_id),
                 # Un village assiege, des champs ravages (siege.py, ravage.py).
                 "trouble": _trouble_lines(state, band),
+                "who": _band_who(state, band),
             }
-            break
+            bands_info.append(band_info)
+        band_info = bands_info[0] if bands_info else None
     site = sites.site_on_hex(state, placed)
     site_info = None
     if site is not None and (visible or site.tribe_id == me):
@@ -271,6 +278,7 @@ def hex_inspect(state: GameState, h: Hex) -> dict | None:
         "visible": visible,
         "food": food,
         "band": band_info,
+        "bands": bands_info,
         "winter_weeks": local_winter_weeks(state.world, placed),
         "zone": zone,
         "site": site_info,
@@ -289,7 +297,7 @@ def hex_inspect(state: GameState, h: Hex) -> dict | None:
 # regle que l'alerte de la fiche).
 HUNGER_STOCK_WEEKS = 4
 HUNGER_TEXT = {
-    "famine": "Elle meurt de faim : la collecte d'ici ne la nourrit pas, des gens meurent chaque semaine. Menez-la vers une terre plus riche.",
+    "famine": "Elle meurt de faim : la collecte d'ici ne la nourrit pas, des gens meurent chaque semaine.",
     "disette": "Disette : la collecte ne suffit plus et la réserve baisse.",
     "village_famine": "Le village a faim : des gens meurent chaque semaine.",
     "village_disette": "Disette en vue : le grenier ne tiendra pas jusqu'à la récolte.",
@@ -297,6 +305,17 @@ HUNGER_TEXT = {
 # Des morts de faim cette semaine ou l'une des deux d'avant : la faim est
 # "recente" (band_hunger, objectifs.alertes).
 FAMINE_RECENT_WEEKS = 2
+
+
+def _band_who(state: GameState, band: Band) -> str:
+    """Qui est cette bande, en peu de mots (la fiche d'une case ou il y en a
+    plusieurs) : "bande d'Ilta" (celle du chef), "clan de Diar", "troupe de
+    Mael", ou ""."""
+    lead = band.leader.name if band.leader is not None else ""
+    if band.village or not lead:
+        return ""
+    what = "troupe " if band.kind == "armee" else ("bande " if chiefs.is_chief_band(state, band) else "clan ")
+    return what + francais.de(lead)
 
 
 def hunger_text(kind: str, village: bool) -> str:
@@ -311,8 +330,20 @@ def hunger_line(state: GameState, band: Band, kind: str) -> str:
     if not kind:
         return ""
     text = hunger_text(kind, bool(band.village))
-    if kind != "famine" or not band.village:
+    if kind != "famine":
         return text
+    if not band.village:
+        # Ce qui sert a CETTE bande, ici (situations.winter_tips ; 2026-12-08,
+        # tour 5, le testeur : "Menez-la vers une terre plus riche", aucune a
+        # portee) : le premier geste, en peu de mots ; la meme phrase sur la
+        # fiche (objectifs.band_food) et au survol. Un clan : "il".
+        clan = band.kind != "armee" and band.leader is not None and not chiefs.is_chief_band(state, band)
+        she, it = ("Il", "le") if clan else ("Elle", "la")
+        tips = situations.winter_tips(state, band, provisions(state, band)) if band.kind != "armee" else []
+        if not tips:
+            return f"{she} meurt de faim : la collecte d'ici ne {it} nourrit pas, des gens meurent chaque semaine."
+        head = situations.tip_head(tips[0])
+        return f"{she} meurt de faim : des gens meurent chaque semaine. {head[:1].upper()}{head[1:]}."
     tid = band.tribe_id
     tips = []
     if decisions.status(state, tid, "rationner")[0] == "possible":
@@ -346,7 +377,11 @@ def band_hunger(state: GameState, band: Band) -> str:
             return "famine"
         return "disette" if grain.in_dearth(state, band) or grain.shortfall(state, band) > 0 else ""
     recent = famine_recent(state, band)
-    if not recent and band.stock / band.population >= HUNGER_STOCK_WEEKS:
+    # Ses vivres, et ceux du lieu ou elle est (sites.larder : elle les mange
+    # quand les siens sont finis ; 2026-12-08, tour 5).
+    here = sites.larder(state, band)
+    food = band.stock + (here.store if here is not None else 0.0)
+    if not recent and food / band.population >= HUNGER_STOCK_WEEKS:
         return ""
     found = forage_now(state, band)
     if found >= band.population:
@@ -356,9 +391,9 @@ def band_hunger(state: GameState, band: Band) -> str:
     # fiche, l'alerte, la bulle et le jeton disaient "meurt de faim" jusqu'a
     # la semaine suivante) : des morts recents, mais une reserve qui couvre
     # le manque de la semaine, ce n'est plus la famine.
-    if recent and band.stock + found < band.population:
+    if recent and food + found < band.population:
         return "famine"
-    if band.stock / band.population >= HUNGER_STOCK_WEEKS:
+    if food / band.population >= HUNGER_STOCK_WEEKS:
         return ""
     return "disette"
 
@@ -581,10 +616,13 @@ def inspect_lines(info: dict) -> list[str]:
     if info.get("farm"):
         lines.append(f"Terre à cultiver (un village à {villages.FIELD_RADIUS} lieues ou moins)")
     if info.get("visible"):
-        band = info.get("band")
-        if band:
+        group = info.get("bands") or ([info["band"]] if info.get("band") else [])
+        for band in group:
             who = "Vous" if band.get("ally") else band.get("name", "?")
-            lines.append(f"{who}  ·  {band['population']}" + ("  ·  en guerre avec vous" if band.get("hostile") else ""))
+            # Plusieurs sur la case : laquelle est laquelle (le nombre de
+            # chacune est celui de son jeton).
+            name = f" ({band['who']})" if len(group) > 1 and band.get("who") else ""
+            lines.append(f"{who}  ·  {band['population']}{name}" + ("  ·  en guerre avec vous" if band.get("hostile") else ""))
             if band.get("hunger"):
                 lines.append(band.get("hunger_text") or hunger_text(band["hunger"], band.get("village", False)))
             lines.extend(band.get("trouble") or [])
@@ -696,6 +734,13 @@ def collect_food_steps(state: GameState):
         else:
             deficit = need - available
             band.stock = 0.0
+            # LA RESERVE DU LIEU OU ELLE EST (2026-12-08, tour 5 : une bande
+            # morte de faim sur son campement, 172 vivres dedans) : un
+            # campement ou une cache de son peuple la nourrit avant la faim
+            # (sites.larder ; tous les peuples, la meme regle).
+            deficit -= sites.eat_larder(state, band, deficit)
+            if deficit <= 0:
+                continue
             loss = famine_loss(band.population, deficit / need)
             know = bonus_of(state, band.tribe_id)
             cut = know.winter_famine

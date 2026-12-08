@@ -573,3 +573,319 @@ plus ce que disait la jauge.
     dalle du risque), render.py (la couleur "info"), orders.py (les bulles
     des boutons), ost.py (la nouvelle des troupes), points.py
     (walk_along), situations.py (les risques).
+
+
+9. TOUR 5 (2026-12-08) : le testeur aveugle sur l'ensemble assemble
+   (essai/assemblage, e22df23, fusionne dans essai/nombres)
+----------------------------------------------------------------------------
+Ses quatre reproches de ce domaine : E (la bande meurt de faim a cote de son
+campement), F (chaque hiver tue 20 a 30 %), H (Reunir avale un clan qui
+vient de recevoir un ordre de marche), et le jeton qui dit 65 quand la fiche
+dit 75. Pour chacun : pourquoi la methode ne l'a pas vu, la meme famille
+ailleurs, la cause corrigee, un test qui echoue avant.
+
+9.1 E : LA BANDE MEURT DE FAIM SUR SON PROPRE CAMPEMENT
+    Il a fait Camper, Deposer 185 vivres avant l'hiver, puis l'hiver : 4
+    morts, 172 vivres au campement. Seul Reprendre l'aurait nourrie ; l'IA,
+    elle, reprenait d'elle-meme. La prevision ne comptait pas le campement
+    ("il en manquera environ 63") et la fiche disait "menez-la vers une terre
+    plus riche".
+    POURQUOI LA METHODE NE L'A PAS VU : aucun test ni aucune mesure n'avait
+    un campement plein pendant une famine ; la prevision et la simulation
+    ignoraient TOUTES LES DEUX le campement, donc "la prevision se realise"
+    passait (deux erreurs d'accord) ; et l'IA, qui reprend seule, ne montrait
+    jamais le cas dans les parties de l'empreinte.
+    LA CAUSE, CORRIGEE DANS LA SIMULATION (la meme regle pour tous les
+    peuples) : sites.larder / sites.eat_larder. Quand ses vivres sont finis,
+    une bande mange ceux du campement ou de la cache de son peuple OU ELLE
+    EST (sim.collect_food_steps, avant la faim) ; ailleurs, non. La
+    prevision les compte (systems.LARDER, lu par bands.provisions : "larder",
+    "larder_kind", "larder_used" ; le plus bas et le creux comptent sa
+    reserve ET celle du lieu, la pourriture du lieu comprise, CAMP_ROT et
+    CACHE_ROT) ; la memoire de la prevision se refait quand le lieu change
+    (Deposer, Reprendre en pause).
+    LA MEME FAMILLE AILLEURS (des vivres que le joueur voit et que la bande
+    ne mange pas, ou qu'un nombre cache) :
+    - la barre du haut : le total ne disait pas les vivres des campements ;
+      la bulle dit "En tout : 354 vivres pour vos 93 personnes, et 230 dans
+      vos campements et caches" (render, le compte des vivres) ;
+    - Tribu : "(et 230 au campement)" sous la bande qui y est ;
+    - le plus bas qui comptait le campement sans le dire : "environ 331
+      vivres, campement compris" (situations.low_words, partout ou ce nombre
+      s'ecrit : la fiche, l'alerte, la barre, le risque) ;
+    - une cache (un campement leve, une reserve laissee) : la meme regle ;
+      elle est conseillee si elle est a portee (9.2) ;
+    - DEUX BANDES SUR UN MEME CAMPEMENT (vu en jouant, l'an 6 de sa partie :
+      la bande d'Ilta et le clan de Diar disaient chacun "(et 230 au
+      campement)", deux previsions comptaient les memes vivres ; puis, au
+      prorata des bouches, le clan disait "il manquera 20" alors que la
+      bande, qui avait de quoi, n'y toucherait pas) : chacune compte SA PART,
+      ce que les autres n'y prendront pas selon leur propre manque (bands.
+      larder_share ; systems.LARDER rend aussi les autres bandes du peuple
+      qui s'y tiennent) ; la fiche le dit ("sa part du campement comprise",
+      "Au campement : 230 vivres, partages avec 1 autre bande de votre
+      peuple ; sa part, 200, ...").
+    TESTS (tests/test_hivers.py ; les quatre echouent sur l'ancien code) :
+    elle mange le campement avant d'avoir faim ; elle n'a faim qu'une fois
+    le campement vide ; hors du campement elle ne le mange pas ; la prevision
+    compte le campement, le dit, et se realise (le plus bas annonce est le
+    plus bas vecu) ; deux bandes sur un campement : chacune sa part, jamais
+    plus que le campement a elles deux.
+
+9.2 F : CHAQUE HIVER TUE 20 A 30 %
+    LES CHIFFRES PAR HIVER, ET POURQUOI (sa partie de l'an 1, 470 semaines,
+    sondes5/hivers.py ; morts de faim dans l'annee / gens au debut ; les
+    ans 1 a 4 : 0 mort partout) :
+                          an 5    an 6    an 7    an 8    an 9    an 10
+      sans rien faire    21/93   25/90    2/82   21/100  15/100  13/96
+        (avant ce tour : exactement les memes nombres)
+      Fumage seul        16/101  27/105  61/98    8/57    0/61    0/78
+        (avant : les memes ; il deplace les morts, il ne les evite pas)
+      camper, deposer     4/93   51/111   7/78    9/88    0/85   11/107
+        (avant : 23/93 14/88 0/74 18/94 16/96 10/98 ; le campement est
+        mange maintenant, mais la bande trop nombreuse meurt quand meme)
+      le robot            0/91    0/115   0/148   0/187   0/237   0/304
+        (il scinde a 30, ecarte ses bandes, apprend ; avant : les memes)
+    Sa partie de l'an 9 (an 9 a 18, sans rien faire) : 20/65 7/55 0/59 0/74
+    30/94 20/81 4/76 27/90 29/84 4/68, avant et apres (le robot : 0 mort
+    jusqu'a l'an 14, puis 24/260 et 34/299 : lui aussi deborde quand ses
+    bandes depassent les lieux).
+    Par bande et par hiver, la cause est la meme : la bande GRANDIT (les
+    naissances) sur les memes lieux ; vers 45 a 57 bouches, l'hiver n'y donne
+    plus que 9 a 10 vivres par semaine (les lieux trop cueillis donnent
+    moitie moins : WORN) et l'automne devient maigre plus tot (12 semaines
+    maigres a 23 bouches, 23 a 28 a 51-56) ; le manque d'un hiver (450 a 740
+    vivres) depasse toute reserve (10 semaines par personne, 460 a 570 ; 14
+    avec Fumage). La famine coupe la bande, qui regrandit : un hiver sur
+    deux ou trois. Le robot de test_balance (il scinde a 30 et ecarte ses
+    bandes, apprend les savoirs, hiverne vers l'equateur) : 0 mort en 10 ans
+    sur sa partie (363 gens).
+    AUCUN NOMBRE D'EQUILIBRAGE CHANGE (sans rien faire : les memes morts, la
+    meme partie, avant et apres). Ce qui manquait : que le joueur sache
+    POURQUOI et QUOI FAIRE, et que ce soit vrai.
+    POURQUOI LA METHODE NE L'A PAS VU : les mesures portaient sur un ou deux
+    hivers et des bandes posees a la main ; on verifiait que la phrase
+    s'accordait a la prevision, jamais que le conseil, suivi, sauvait la
+    bande ; personne n'avait laisse filer cinq hivers.
+    CE QUI CHANGE (situations.winter_tips, la seule source des conseils : la
+    fiche, l'alerte, la barre, le risque, la faim) :
+    - la cause en mots (situations.food_cause) : "sa reserve est pleine au
+      maximum (10 semaines de vivres par personne) ; l'hiver ici en dure
+      12" ; "trop de bouches pour ces lieux l'hiver (ils donnent moitie
+      moins)" ; "avec les bandes qui y cueillent aussi" quand d'autres y
+      cueillent ("shared") ; la forme courte dans la place fixe ;
+    - des conseils VRAIS seulement, chacun s'il sert a CETTE bande :
+      Reunir (une bande riche tout pres) ; apprendre Fumage et sechage ou
+      Huttes et campements SEULEMENT s'ils peuvent s'etudier maintenant
+      (learning.status), avec ce qu'ils garderaient VRAIMENT : ce que la
+      reserve perd a son plafond APRES la fin de leur etude (bands.
+      provisions "spill_weeks" : quand elle deborde, et combien ;
+      learning.weeks_left). Vu en jouant sa partie (an 4, semaine 25) :
+      "apprenez Fumage et sechage : environ 145 vivres de plus pour
+      l'hiver", 24 semaines d'etude, l'hiver dans 18 : tout le debordement
+      tombait avant la fin de l'etude, le conseil mentait (les tests ne
+      regardaient que "l'etude finit-elle avant le manque ?"). Fini trop
+      tard, il est dit pour les suivants : "apprenez Fumage et sechage
+      (Savoirs) pour les hivers suivants : 14 semaines de reserve par
+      personne, mais 23 semaines d'etude, trop tard pour celui-ci" (un
+      seul, apres les autres) ; les conseils du savoir viennent de learning
+      (systems.FOOD_ADVICE : situations n'importe pas learning) ; camper ici
+      et deposer le reste (sites, s'il deborde) ; scinder (seulement si les
+      lieux sont trop cueillis par ses
+      propres bouches) ou s'eloigner des bandes qui cueillent les memes
+      lieux ; une terre nommee ("menez-la a 7 lieues a l'est (environ 3
+      semaines de marche) : elle y passerait l'hiver") SEULEMENT si la
+      prevision, rejouee avec le vrai chemin, l'y fait passer l'hiver
+      (situations.better_land) ; d'abord le campement ou la cache de son
+      peuple a portee ("ramenez-la a la cache de votre peuple, a 6 lieues au
+      sud (329 vivres ; environ 2 semaines de marche)") ; jamais "une terre
+      plus riche" sans en trouver une ;
+    - L'ORDRE : d'abord ce qui suffit seul a combler le manque, puis
+      scinder ou s'eloigner (le seul remede qui dure, mesure), puis ce qui
+      aide sans suffire (systems.FOOD_ADVICE rend (conseil, suffit seul)) ;
+    - la faim : "Elle meurt de faim : des gens meurent chaque semaine.
+      Scindez la bande et menez une moitie ailleurs." (sim.hunger_line, le
+      premier conseil) ; le risque du monde : la plus grosse bande affamee et
+      ses conseils.
+    - Le monde ne lit jamais ce que l'ecran a cherche : better_land rend
+      None pendant la semaine du monde (_risk_pending).
+    - Des conseils qui ont eux-memes des virgules se separent par " ; "
+      (situations.advice_line ; en jouant, "..., environ 145 vivres de plus
+      pour l'hiver, apprenez Huttes et campements..." ne se lisait plus).
+    LA MEME FAMILLE AILLEURS (un conseil faux) : "Changez de terre, ou
+    scindez les bandes les plus grosses" (le risque du monde) ; "menez-la
+    vers une terre plus riche" (la faim, l'alerte, Reunir) ; scinder conseille
+    sans lieux trop cueillis (chaque moitie aurait autant par bouche) ;
+    "Apprenez Fumage et sechage" quand il ne s'etudie pas encore (un hiver a
+    traverser), quand son etude finirait apres le manque, quand elle finit
+    apres le debordement (vu en jouant, corrige), ou quand la reserve deja
+    pleine ne gagnerait que 13 vivres (vu en mesurant, corrige).
+    TESTS (tests/test_hivers.py, echouent sur l'ancien code) : la reserve
+    pleine dit pourquoi (et Fumage : pas conseille en attente ; s'il finit
+    apres le manque OU apres le debordement, dit "pour les hivers suivants"
+    sans promettre de vivres, et le jeu le confirme : deux copies de la
+    partie, l'une l'etudie, l'autre non, les memes morts ; presque appris,
+    conseille avec ce qui deborde apres son etude, et le jeu le confirme :
+    la reserve de la copie qui l'apprend a ce nombre de vivres de plus a
+    l'entree de l'hiver ; apres scinder) ; aucune terre conseillee quand
+    aucune n'est a
+    portee ; une terre a portee nommee, et suivie elle passe l'hiver ; la
+    cache de son peuple a portee nommee, et suivie elle passe l'hiver.
+
+9.3 H : REUNIR AVALE UN CLAN QUI VIENT DE RECEVOIR UN ORDRE DE MARCHE
+    Il envoie un clan a 5 semaines, puis Reunir sur la bande du chef : le
+    clan est avale, son ordre perdu sans un mot.
+    POURQUOI LA METHODE NE L'A PAS VU : les essais de Reunir prenaient des
+    bandes immobiles ; jamais une bande qui venait de recevoir un ordre.
+    LA CAUSE : bands.merge_plan prenait toutes les bandes proches. Une bande
+    en route sur son propre ordre (bands.on_its_way : un chemin, et pas pour
+    rejoindre l'une des bandes du groupe) reste a part et garde son ordre ;
+    la bulle de Reunir le dit ("le clan de Diar reste a part : en marche, il
+    garde son ordre, arrivee dans 4 semaines"), et sans autre bande, le
+    bouton dit pourquoi ("Le clan d'Urraur est en marche : il garde son
+    ordre" ; orders._away_reason).
+    LA MEME FAMILLE AILLEURS : le conseil "reunissez-la a ..." (bands.
+    rich_mate) ne propose plus une bande en route.
+    TEST : test_reunir_leaves_a_band_on_its_way_and_says_why (echoue avant).
+
+9.4 PION 65 / FICHE 75 : LA MEME BANDE, DEUX NOMBRES
+    Image 0106 du testeur : au milieu d'une semaine de famine, les 10 morts
+    de la semaine etaient deja sur le jeton, pas encore sur la fiche ni dans
+    la barre.
+    POURQUOI LA METHODE NE L'A PAS VU : nos images se prenaient en pause,
+    entre deux semaines, ou tout s'accorde ; la fiche et la barre lisaient
+    deja la valeur d'entre deux semaines (shown_between_weeks), le jeton
+    lisait la bande a l'instant.
+    LA CAUSE : render.shown_people / shown_count / shown_inspect : le jeton,
+    la liste de Tribu, la liste des villages et la fiche d'une case (survol
+    et case epinglee) lisent les gens d'entre deux semaines, comme la fiche
+    de l'unite et la barre ; les marques de faim se refont quand un ordre
+    change vos bandes, pas au milieu d'une semaine.
+    LA MEME FAMILLE AILLEURS : la fiche d'une case ne listait qu'une des
+    bandes empilees ("Vous - 23" pour deux bandes de 23) : elle les liste
+    toutes, avec qui ("Vous - 23 (bande d'Ilta)", "Vous - 23 (clan
+    d'Urraur)") ; la barre des vivres qui taisait les campements, le plus
+    bas qui les comptait sans le dire (9.1).
+    TEST : test_mid_week_the_token_the_card_the_hover_and_the_tribe_say_the_
+    same_people : a chaque image d'une semaine qui se joue (vitesse 5), le
+    jeton, Tribu et la fiche de la case disent le nombre de la fiche (sur
+    l'ancien code : la case dit 40 et la fiche 46 ; sans la case, le jeton
+    40 et la fiche 46).
+
+9.5 LES REGLES A RETENIR (pour ajouter-un-systeme.txt, section 4 ; c'est
+    l'orchestrateur qui tient ce fichier)
+  - Une reserve que le joueur voit, la bande la mange (la meme regle pour
+    tous les peuples ; la prevision la compte ; un nombre qui comprend
+    autre chose le dit : "campement compris").
+  - Un conseil n'est donne que s'il est faisable MAINTENANT et s'il sert a
+    cette prevision : un savoir s'il s'etudie, avec ce qu'il garde APRES la
+    fin de son etude (un delai avant qu'un remede agisse se compte) ;
+    une terre si la prevision, rejouee avec le vrai chemin, y passe
+    l'hiver ; scinder si les lieux sont trop cueillis par ses bouches. Avec
+    ce qu'il rapporte, dans l'unite du manque (des vivres). Ce qui suffit
+    seul se dit d'abord. Jamais "une terre plus riche" sans la nommer.
+  - Les conseils d'une bande ont UNE source (situations.winter_tips) : la
+    fiche, l'alerte, la barre, le risque et la faim disent la meme chose.
+  - Le monde ne lit jamais ce que l'ecran a calcule (les memoires de
+    l'ecran : _better_land, _screen_view... ; better_land rend None pendant
+    la semaine du monde).
+  - Tout ce qui ecrit les gens d'une bande (jeton, fiches, listes) lit le
+    meme nombre, celui d'entre deux semaines (render.shown_people).
+  - Plusieurs bandes sur une case : toutes listees, avec qui.
+  - Un ordre en cours n'est jamais perdu sans un mot : une action qui
+    prendrait une bande en marche la laisse a part et le dit.
+  - Mesurer un equilibre sur cinq a dix hivers, sans rien faire ET en
+    suivant les conseils (sondes5/hivers.py) : un conseil qui ne sauve
+    pas, suivi, n'est pas vrai. Un test de conseil joue le conseil (deux
+    copies de la partie, l'une le suit) et compare a ce qu'il promet.
+  - Une reserve partagee (un campement de plusieurs bandes) : chaque
+    prevision compte sa part, jamais le tout (bands.larder_share).
+
+9.6 COMMENT C'EST VERIFIE
+  - JOUE (tools/partie_pilotee.py, 1536x864, une COPIE de sa partie de l'an
+    1, APPDATA isole ; pas l'exe ni la souris : interdits a ce tour), de
+    l'an 1 semaine 42 a l'an 8 semaine 11, aux vitesses 3 et 5 : SEPT
+    hivers, les images regardees une a une (scratchpad pilote6/sa, sb).
+    * Sans rien faire jusqu'a l'an 6 : les hivers des ans 1 a 4 sans mort ;
+      l'an 4-5, 3 morts (la bande d'Ilta) ; l'an 5-6, 9 (Ilta) et 10 (le
+      clan d'Urraur) : ce que mesure la table (9.2). Les alertes disaient la
+      cause ("sa reserve est pleine au maximum (10 semaines de vivres par
+      personne) ; l'hiver ici en dure 12" ; "trop de bouches pour ces lieux
+      l'hiver : trop cueillis, ils donnent moitie moins (10 vivres par
+      semaine pour 49 bouches)") et les conseils.
+    * EN JOUANT J'AI VU UN CONSEIL FAUX (sa, image 0021, an 4 semaine 25) :
+      "Apprenez Fumage et sechage (Savoirs) : ..., environ 145 vivres de
+      plus pour l'hiver", 24 semaines d'etude, l'hiver dans 18 ; la sonde
+      (sondes5/debord.py) l'a confirme : tout le debordement tombait avant.
+      Corrige (9.2), puis rejoue (sb, image 0027) : "Scindez la bande et
+      menez une moitie ailleurs : ... ; ou apprenez Fumage et sechage
+      (Savoirs) pour les hivers suivants : 14 semaines de reserve par
+      personne, mais 23 semaines d'etude, trop tard pour celui-ci." Et les
+      conseils separes par " ; " se lisent.
+    * PUIS J'AI SUIVI LES CONSEILS (sb) : l'an 7 semaine 1, le clan
+      d'Urraur (48, 10 morts, 0 vivre) scinde en deux ; l'alerte du nouveau
+      clan de Nesen : "Menez-le a 10 lieues au sud-ouest (environ 3
+      semaines de marche) : il y passerait l'hiver (12 semaines d'hiver) ;
+      ou eloignez-le des bandes qui cueillent les memes lieux". Mene la-bas
+      (un clic au sud-ouest ; la fiche : "Il marche vers une terre ou il
+      passera l'hiver (arrivee dans 2 semaines) : au plus bas, environ 52
+      vivres") : plus aucun mort cet hiver-la (82 gens, puis 84 au
+      printemps). Fumage appris (24 semaines, fini l'an 7 semaine 27), puis
+      Huttes et campements : l'hiver de l'an 7-8, AUCUN MORT (91 gens a
+      l'automne, 107 a l'an 8 semaine 11) ; sans rien faire, cette annee-la
+      en tuait 21.
+    * Plus tot dans ce tour (une copie de sa partie de l'an 6) : E, le clan
+      de Diar a mange son campement (230 vivres, puis 61) tout l'hiver sans
+      un mort ; deux bandes sur un campement : chacune sa part (corrige
+      apres l'avoir vu).
+  - MESURE : la table de 9.2 (sondes5/hivers.py, ses deux parties, l'ancien
+    code et le nouveau, sans rien faire, Fumage seul, camper et deposer,
+    le robot).
+  - LE MONDE NE CHANGE QUE LA OU UNE BANDE MANGE SON CAMPEMENT
+    (sondes5/preuve_tour5.py) : les deux parties de l'empreinte (le robot 8
+    ans graine 1, le joueur immobile 6 ans graine 2), jouees par l'ancien
+    code, par le nouveau sans manger les campements, et par le nouveau
+    entier : l'empreinte de la sauvegarde sans journal ni risques est la
+    MEME chaque semaine pour les trois (aucune bande n'y a faim sur un
+    campement). L'empreinte change donc par les textes seuls (le risque de
+    disette, le journal) : tools/empreinte.py check, "robot DIFFERENT a
+    partir du tick 32, idle DIFFERENT a partir du tick 14" (les textes du
+    risque) ; re-enregistree (record : 417 et 313 semaines en 185,6 s),
+    puis check : IDENTIQUE sur 417 et 313 semaines (178,7 s ; la machine
+    faisait tourner en meme temps la suite d'un autre sous-agent).
+  - TESTS : tests/test_hivers.py (11 ; chacun echoue sur l'ancien code ;
+    celui de la reserve pleine joue le conseil sur deux copies de la
+    partie) ; les tests touches de test_nombres et test_signes_carte ;
+    la suite entiere : 1208 passent, 2 echouent : test_notes (les parties
+    automatiques des notes : notes.py write, fait a l'assemblage) et
+    test_moteur::test_no_piece_of_a_month_is_big (un morceau de mois de
+    7,6 ms pour 7,2 permis, la suite d'un autre sous-agent tournait en
+    meme temps ; seul, 3 fois sur 3 il passe).
+  - tools/accents.py --dry : 0 texte a changer.
+
+9.7 CE QUI RESTE
+  - Suivre les conseils ne vaut pas pour toujours : la bande regrandit (la
+    bande d'Ilta, 52 a l'an 8 : "vide en hiver (36 sem.)") ; il faut
+    scinder de nouveau tous les deux ou trois ans. C'est le jeu (aucun
+    nombre d'equilibrage change) ; un rappel plus tot (l'automne d'avant)
+    serait a voir avec lui.
+  - "Menez-le a 10 lieues au sud-ouest" : la carte ne montre pas ou tombent
+    10 lieues ; le joueur clique, puis la fiche lui dit s'il y passera
+    l'hiver. Une marque sur la carte aiderait (pas fait).
+  - La nouvelle du risque (en bas a droite) a 10 lignes au plus : avec la
+    cause et deux conseils, la fin est coupee ("ce..."), la souris dessus
+    dit tout ; l'alerte de gauche dit tout. Pas raccourcie (render.py est
+    aussi aux autres sous-agents).
+  - Ce qu'un savoir garde est "environ" : ce qui deborde apres son etude,
+    au plus 4 semaines par personne (Fumage) ou un campement (Huttes, qui
+    demande aussi Camper et Deposer).
+  - Dans Tribu, deux bandes sur un meme campement disent chacune sa part
+    ("(et 230 au campement)", "(et 144)") : chacune compte ce que l'autre
+    n'y prendra pas, et les deux ensemble disent plus que le campement
+    tant que leurs manques tiennent dedans ; la fiche le dit en entier
+    ("partages avec 1 autre bande de votre peuple").
+  - L'outil de partie pilotee : le jeu tourne entre deux ordres ; "espace"
+    pendant une pause automatique (decision, famine) relance le temps ;
+    pour l'arreter surement : "touche 1" puis "touche espace".
+  - Pas joue dans l'exe a la souris (interdit a ce tour) : a faire a
+    l'assemblage.

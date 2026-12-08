@@ -64,7 +64,9 @@ def _no_events(monkeypatch, st):
 
 
 def _weeks_in(text: str) -> list[int]:
-    return [int(n) for n in re.findall(r"(\d+) sem", text)]
+    """Les delais en semaines d'un texte ; pas "10 semaines de vivres par
+    personne" (la taille de la reserve : situations.food_cause, tour 5)."""
+    return [int(n) for n in re.findall(r"(\d+) sem(?!aines? de vivres)", text)]
 
 
 def test_the_card_does_not_reassure_in_autumn():
@@ -459,10 +461,13 @@ def test_the_bubble_says_where_the_reserve_runs_out():
             "lean_end": 26, "winter": 10.0, "now": 53.0, "need": 45.0, "cap": 450, "stock": 440}
     text = situations.food_warning_text(st, band, prov)
     assert "24 semaines, au printemps, avant que la collecte ne la nourrisse de nouveau" in text, text
-    assert "emplissez" not in text and "Même pleine, sa réserve (450 vivres) ne suffit pas" in text, text
-    # A moitie pleine : le conseil revient.
+    # La VRAIE cause (tour 5, le testeur : elle n'etait ecrite que dans
+    # l'arbre, sur Fumage et sechage).
+    assert "emplissez" not in text and "sa réserve est pleine au maximum (10 semaines de vivres par personne) ; l'hiver ici en dure 12" in text, text
+    # A moitie pleine : jamais "remplissez la reserve" (elle se remplit seule,
+    # la prevision le compte), jamais "une terre plus riche" sans en nommer une.
     text = situations.food_warning_text(st, band, {**prov, "stock": 200})
-    assert "emplissez la réserve avant l'hiver" in text, text
+    assert "emplissez" not in text and "plus riche" not in text and "pleine au maximum" not in text, text
     # Un vide en plein hiver le dit aussi.
     text = situations.food_warning_text(st, band, {**prov, "out": 15, "stock": 200})
     assert "15 semaines, en plein hiver" in text, text

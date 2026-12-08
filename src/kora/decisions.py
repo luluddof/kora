@@ -1262,9 +1262,10 @@ def hunt_feeds(state, tid: int, band) -> bool:
     return seat is not None and seat.id == band.id and status(state, tid, "grande_chasse")[0] == "possible"
 
 
-def food_advice(state, band) -> list[str]:
-    """systems.FOOD_ADVICE : la grande chasse, si elle nourrit cette bande."""
-    return ["organisez une grande chasse (Décisions)"] if hunt_feeds(state, band.tribe_id, band) else []
+def food_advice(state, band, prov=None) -> list[tuple[str, bool]]:
+    """systems.FOOD_ADVICE : la grande chasse, si elle nourrit cette bande
+    (sans dire si elle suffit seule)."""
+    return [("organisez une grande chasse (Décisions)", False)] if hunt_feeds(state, band.tribe_id, band) else []
 
 
 def possible_count(state, tid: int) -> int:
