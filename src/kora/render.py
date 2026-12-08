@@ -52,7 +52,7 @@ from src.kora.globe_draw import (
     reproject_plan,
 )
 from src.kora import globe_gpu
-from src.kora.log import FILTER_ALL, GameLog, LogKind, group_repeats
+from src.kora.log import FILTER_ALL, KIND_RULE, GameLog, LogKind, group_repeats
 from src.kora.path import travel_weeks
 from src.kora.peoples import color_of
 from src.kora.look import country_color
@@ -2289,12 +2289,17 @@ class Renderer:
         bloc. La plus recente en bas. Un clic sur une nouvelle situee y
         emmene."""
         self.toast_hits = []
+        self.toast_rects = []
         w, h = self.screen.get_size()
         side = getattr(self, "side_hits", {}) or {}
         card = (getattr(self, "band_hits", {}) or {}).get("box")
         bx, by, bw, bh = toast_box(w, h, side.get("box") if side.get("box", (0, 0, 0, 0))[2] else None, card)
         f = theme.font("petit")
         line_h = f.get_linesize()
+        # Une nouvelle longue prend la place du bloc (2026-12-08, le testeur :
+        # « Remplissez la réserve avant l'hiv… » coupee a 6 lignes, le bloc
+        # vide au-dessus) : TOAST_LINES lignes au plus.
+        most = max(3, min(TOAST_LINES, (bh - 12) // max(1, line_h)))
         shown = []
         for toast in toasts:
             age = float(toast.get("age", 0.0))
@@ -2307,12 +2312,12 @@ class Renderer:
             # Les lignes d'une nouvelle, gardees (une memoire bornee) : la
             # couper a chaque image coutait, le jeu tournant, plus que tout
             # le reste de ce qu'elle dessine.
-            wrap_key = ("nouvelle", text, text_w, f)
+            wrap_key = ("nouvelle", text, text_w, f, most)
             lines = self._wrap_memo.get(wrap_key)
             if lines is None:
                 lines = theme.wrap(f, text, text_w)
-                if len(lines) > 6:
-                    lines = lines[:5] + [theme.fit(f, lines[5] + " " + " ".join(lines[6:]), text_w)]
+                if len(lines) > most:
+                    lines = lines[: most - 1] + [theme.fit(f, lines[most - 1] + " " + " ".join(lines[most:]), text_w)]
                 self._memo(wrap_key, lines)
             th = 12 + line_h * len(lines)
             shown.append((toast, age, fade, placed, lines, th))
@@ -2331,6 +2336,7 @@ class Renderer:
             if lines and lines[-1].endswith("…"):
                 theme.cut_at(self.screen, (x, y, cw, th), str(toast.get("text", "")))
             self.cover.append((x, y, cw, th))
+            self.toast_rects.append(((x, y, cw, th), toast, lines))
             if placed:
                 self.toast_hits.append(((x, y, cw, th), toast))
             y -= 6
@@ -2459,8 +2465,6 @@ class Renderer:
         ecran ouvert. La fiche d'un lieu ne se pose JAMAIS dessus (draw_hover ;
         2026-12-04 : la souris dans la mince marge de l'arbre ouvrait la fiche
         "Vallee" par-dessus la fiche du savoir)."""
-        from src.kora import screens
-
         out = []
         side = getattr(self, "side_hits", None) or {}
         if side.get("panel") and side.get("box"):
@@ -2679,6 +2683,10 @@ class Renderer:
             over = _contains(layout["savoir"], mx, my)
             theme.glow(self.screen, layout["savoir"], C.braise, 0.3 + 0.5 * theme.pulse(pygame.time.get_ticks() / 1000.0))
             theme.button(self.screen, layout["savoir"], label, "principal", True, over, icon_key="savoir", key_hint="T" if label else "")
+        # La recherche dit ce qu'elle est au survol (2026-12-08, le testeur :
+        # la barre du savoir en cours ne disait rien) : learning.research_lines.
+        if "savoir" in layout and _contains(layout["savoir"], mx, my):
+            tips = (render_tech.research_tip(state, True), layout["savoir"])
         # La fiche d'un compte se dessine a la fin de l'image (draw_age_tip) :
         # sinon les legendes et les onglets passaient dessus.
         self.account_tip = tips
@@ -2690,6 +2698,9 @@ class Renderer:
             theme.text(self.screen, state.last_error, "petit", C.alerte, (16, extra_y))
 
 
+# Les lignes d'une nouvelle (draw_toasts), au plus : au-dela, la derniere
+# finit par "…" et la souris dessus dit tout (la nouvelle survolee reste).
+TOAST_LINES = 10
 # La hauteur des jauges de la fiche d'une unite (render.draw_band_card).
 GAUGE_H = 54
 # La place fixe de la fiche (band_slot) : deux lignes, toujours (2026-12-04, le
@@ -2899,6 +2910,11 @@ def draw_age_tip(self, state) -> None:
     if tips is not None:
         theme.tooltip(self.screen, tips[0], tips[1][0] + tips[1][2] - 340, HUD_HEIGHT + 6, 340, avoid=tips[1])
         self.account_tip = None
+    jtip = getattr(self, "journal_tip", None)
+    if jtip is not None:
+        box = (self.side_hits or {}).get("box") or jtip[1]
+        theme.tooltip(self.screen, jtip[0], box[0] - 348, jtip[1][1], 340)
+        self.journal_tip = None
     rect = (self.hud_hits or {}).get("age")
     if not rect or state.viewer not in state.tribes:
         return
@@ -3007,6 +3023,16 @@ def draw_journal(self, state, layout, log_filter, log_newest, ui=None) -> None:
         th = max(24, int(track[3] * (len(rows) - max_start) / len(rows)))
         ty = track[1] + int((track[3] - th) * start / max_start)
         pygame.draw.rect(self.screen, C.ocre_jaune, (track[0], ty, track[2], th), border_radius=2)
+    # Ce que range chaque filtre, au survol (log.KIND_RULE ; 2026-12-08, le
+    # testeur ne savait pas ou chercher une ligne) : a gauche du journal, a
+    # la fin de l'image (draw_age_tip : les onglets passaient dessus).
+    self.journal_tip = None
+    for key, rect in layout["items"].items():
+        if key.startswith("filter_") and _contains(rect, mx, my):
+            rule = KIND_RULE.get(FILTER_BY_HIT[key])
+            if rule:
+                self.journal_tip = ([(labels[key], C.os, "petit_gras"), (f"Ses lignes : {rule}.", C.lin, "mini")], rect)
+            break
 
 
 def _draw_heading(surf: pygame.Surface, cx: int, cy: int, radius: int, dx: float, dy: float, color) -> None:

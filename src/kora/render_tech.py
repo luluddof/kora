@@ -89,6 +89,74 @@ MEDAL_STATE = {"connu": "connu", "en_cours": "actif", "disponible": "normal", "a
 TURN_GOLD = (236, 196, 110)
 
 ROMAN = ("I", "II", "III", "IV", "V", "VI")
+# CE QU'EST UN AGE, au survol de sa banniere (2026-12-08, le testeur : « Age du
+# bronze » ne disait rien) : une phrase par age (tech.ERAS), puis ou en est
+# votre peuple (_era_words).
+ERA_WORDS = (
+    "Des bandes qui marchent avec les saisons : la chasse, la cueillette, le feu, les premiers campements.",
+    "Les premiers villages : on sème, on garde le grain, on élève des bêtes ; les chefferies naissent.",
+    "Le métal et la roue : deux voies, la cité ou la steppe, et une seule se prend.",
+)
+# La bulle de la recherche (la barre du haut, et dans l'arbre la carte du
+# savoir en cours et la ligne « Recherche : ») : learning.research_lines.
+RESEARCH_STYLE = {"titre": (C.os, "petit_gras"), "texte": (C.lin, "petit"), "note": (C.cendre, "mini"), "ok": (C.bon, "mini")}
+
+
+def research_tip(state, click: bool = False) -> list:
+    """Les lignes de la bulle de la recherche ; click : la barre du haut, ou
+    un clic ouvre l'arbre."""
+    rows = [(text, *RESEARCH_STYLE.get(kind, RESEARCH_STYLE["texte"])) for text, kind in learning.research_lines(state, state.viewer)]
+    if click:
+        rows.append(("Clic : l'arbre des savoirs (touche T)", C.braise, "mini"))
+    return rows
+
+
+def _era_words(state, era: int) -> list:
+    """La bulle d'un age : ce qu'il est, ou en est votre peuple (ses savoirs
+    connus de cet age, sans ceux d'une autre voie ni ceux qui ne viendront
+    pas), combien de peuples y sont dans le monde."""
+    name = tech.ERAS[era][0]
+    tip = [(name, INK, "petit_gras")]
+    if era < len(ERA_WORDS):
+        tip.append((ERA_WORDS[era], C.lin, "mini"))
+    tribe = state.tribes.get(state.viewer)
+    if tribe is not None:
+        age = tech.age_of(tribe)
+        mine = [
+            t for t in tech.TECHS.values()
+            if tech.era_of(t) == era and not tech.closed(tribe, t) and not draws.absent(state, tribe.id, t.id)
+        ]
+        known = sum(1 for t in mine if t.id in tribe.knowledge)
+        if age == era:
+            where = "Votre peuple y est."
+        elif age > era:
+            where = "Votre peuple l'a dépassé."
+        else:
+            where = "Votre peuple n'y est pas encore : il y entre avec son premier savoir de cet âge."
+        tip.append((f"{where} Savoirs connus : {known} sur {len(mine)}.", C.cendre, "mini"))
+    n = learning.world_ages(state)[0][era]
+    if n:
+        tip.append((f"Dans le monde : {n} peuple{'s' if n > 1 else ''} à cet âge.", C.cendre, "mini"))
+    return tip
+
+
+def _fork_words(state) -> list:
+    """La bulle du « ou » de la fourche de l'age du bronze (2026-12-08, le
+    testeur : le « ou » ne disait rien) : les deux voies, ce que le choix
+    ferme, celle que vous avez prise ou celle qui vous va."""
+    tip = [("Ou : une seule des deux voies", INK, "petit_gras")]
+    for v in tech.VOIES.values():
+        tip.append((f"{v.name} : {v.about}", C.lin, "mini"))
+    tip.append(("Adopter le grand tournant de l'une ferme l'autre pour tout l'âge du bronze.", C.lin, "mini"))
+    tribe = state.tribes.get(state.viewer)
+    if tribe is not None:
+        mine = tech.voie_of(tribe)
+        if mine:
+            tip.append((f"Vous avez pris {tech.VOIES[mine].name.lower()}.", C.cendre, "mini"))
+        else:
+            pref = learning.preferred_voie(state, tribe)
+            tip.append((f"Vos anciens penchent pour {tech.VOIES[pref].name.lower()} : elle va à votre façon de vivre.", C.bon, "mini"))
+    return tip
 
 
 
@@ -690,6 +758,8 @@ def _gutter(r, state, lay, sx, sy, num_font) -> list:
                 _blit_fit(screen, font, part, accent, ex, ty, room, True)
                 ty += lh
             lay["eras"][era] = (font.get_height(), parts, (ex, int(hy), room, int(hh)))
+        # Sa banniere, toute la largeur de la vue : la bulle de l'age.
+        tips.append(((int(vx), int(hy), int(vw), int(hh)), lambda era=era: _era_words(state, era)))
         for tier in tiers:
             top = sy(rows[tier])
             tall = heights[tier] * z
@@ -740,6 +810,7 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
         _tabs(r, lay, mx, my)
     if lay.get("numbers") is not None:
         render_numbers.draw(r, state, lay, ui)
+        _research_hover(r, state, lay, mx, my)
         return
     view, cam = lay["view"], lay["cam"]
     z = cam[2]
@@ -867,7 +938,7 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
         if t.drawn and st != "connu":
             # En bas a droite : le nom reste lisible.
             _chance_pill(r, state, tribe, t, st, x + w, y + h - 20, z)
-    _fork(r, nodes, lay["visible"], z)
+    gutter_tips = _fork(r, state, lay, nodes, lay["visible"], z) + gutter_tips
     screen.set_clip(None)
     pygame.draw.rect(screen, GOLD_DEEP, view, 1)
     _controls(r, lay, mx, my)
@@ -890,8 +961,19 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
         # La marge : ce qu'est le palier (ou l'age) sous la souris.
         for box, tip in gutter_tips:
             if box[0] <= mx < box[0] + box[2] and box[1] <= my < box[1] + box[3]:
-                theme.tooltip(screen, tip, mx + 16, my + 18, avoid=box)
+                theme.tooltip(screen, tip() if callable(tip) else tip, mx + 16, my + 18, avoid=box)
                 break
+    _research_hover(r, state, lay, mx, my)
+
+
+def _research_hover(r, state, lay, mx, my) -> None:
+    """La carte du savoir en cours et la ligne « Recherche : » : la bulle de
+    la recherche au survol (les deux onglets)."""
+    for key in ("current", "pace"):
+        rect = lay.get(key)
+        if rect and rect[0] <= mx < rect[0] + rect[2] and rect[1] <= my < rect[1] + rect[3]:
+            theme.tooltip(r.screen, research_tip(state), rect[0], rect[1] + rect[3] + 6, 400, avoid=rect)
+            return
 
 
 def _links(screen, world, states, cam, view, z) -> None:
@@ -969,12 +1051,15 @@ def _voie_mark(r, t, st, rect, z) -> None:
     r.screen.blit(surf, (px + 6, py))
 
 
-def _fork(r, nodes, visible, z) -> None:
-    """La fourche de l'age du bronze : un "ou" entre les tournants des voies."""
+def _fork(r, state, lay, nodes, visible, z) -> list:
+    """La fourche de l'age du bronze : un "ou" entre les tournants des voies ;
+    rend sa bulle [(rect, lignes)] (lay["fork"] : les tests lisent l'ecran)."""
+    lay["fork"] = []
     entries = [v.tournant for v in tech.VOIES.values() if v.tournant in nodes and v.tournant in visible]
     if len(entries) < 2:
-        return
+        return []
     rects = sorted((nodes[e] for e in entries), key=lambda rc: rc[0])
+    tips = []
     for a, b in zip(rects, rects[1:]):
         cx = int((a[0] + a[2] + b[0]) / 2)
         cy = int(a[1] + a[3] / 2)
@@ -983,6 +1068,10 @@ def _fork(r, nodes, visible, z) -> None:
         font = r.small if z >= 0.8 else r.tiny
         surf = font.render("ou", True, TURN_GOLD)
         r.screen.blit(surf, (cx - surf.get_width() // 2, cy - surf.get_height() // 2 - 1))
+        rect = (cx - rad, cy - rad, 2 * rad, 2 * rad)
+        lay["fork"].append(rect)
+        tips.append((rect, lambda: _fork_words(state)))
+    return tips
 
 
 def _turning_card(r, state, tribe, t, st, rect, z, pick, hover, head_font) -> None:
@@ -1117,7 +1206,8 @@ def _header(r, state, tribe, lay, states, title_font, head_font) -> None:
     if voie:
         pace += f"  ·  {tech.VOIES[voie].name}"
     room = lay["current"][0] - 12 - (bx + 22)
-    theme.text(screen, pace, r.tiny, NOTE, (bx + 22, by + 42), room)
+    pace_w = theme.text(screen, pace, r.tiny, NOTE, (bx + 22, by + 42), room)
+    lay["pace"] = (bx + 22, by + 42, pace_w, r.tiny.get_height())
     _legend(r, lay, bx + 140, lay["current"][0] - 12, by)
     # Recherche en cours.
     cx, cy, cw, ch = lay["current"]
@@ -1130,9 +1220,20 @@ def _header(r, state, tribe, lay, states, title_font, head_font) -> None:
         screen.blit(med, (cx + 8, cy + ch // 2 - 17))
         done = tribe.progress.get(cur.id, 0.0) / cur.cost
         weeks = learning.weeks_left(state, state.viewer, cur.id)
-        theme.text(screen, cur.name, head_font, INK, (cx + 48, cy + 4), cw - 170)
         info = f"{int(100 * done)} %  ·  encore environ {weeks} sem."
-        theme.text_at(screen, info, r.tiny, STYLE["en_cours"]["edge"], cx + cw - 10, cy + 8, 150, "right")
+        # Le nom a gauche, l'avancement a droite : chacun entier s'ils
+        # tiennent ensemble (2026-12-08, le testeur : « encore environ 29… »
+        # coupe a 150 pixels, la carte a moitie vide) ; sinon, partages.
+        avail = cw - 48 - 10 - 14
+        name_w, info_w = head_font.size(cur.name)[0], r.tiny.size(info)[0]
+        if name_w + info_w <= avail:
+            name_room, info_room = name_w, info_w
+        else:
+            name_room = min(name_w, max(avail // 2, avail - info_w))
+            info_room = avail - name_room
+        shown_w = theme.text(screen, cur.name, head_font, INK, (cx + 48, cy + 4), name_room)
+        lay["current_name"] = (cx + 48, cy + 4, shown_w, head_font.get_height())
+        lay["current_info"] = theme.text_at(screen, info, r.tiny, STYLE["en_cours"]["edge"], cx + cw - 10, cy + 8, info_room, "right")
         bar = (cx + 48, cy + ch - 14, cw - 58, 6)
         pygame.draw.rect(screen, (18, 14, 11), bar, border_radius=3)
         pygame.draw.rect(screen, STYLE["en_cours"]["edge"], (bar[0], bar[1], int(bar[2] * min(1.0, done)), 6), border_radius=3)

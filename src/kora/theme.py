@@ -728,6 +728,7 @@ def end_frame(surf, mouse=None) -> tuple | None:
     finally:
         _CUTS.clear()
         _FRAME["tip"] = None
+        _FRAME["seen"] = _FRAME.pop("tips", [])
     _FRAME["last"] = shown
     return shown
 
@@ -1266,7 +1267,17 @@ def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None
         surf.blit(f.render(t, True, c), (x + 13, yy))
         yy += f.get_height() + 1
     note_tip((x, y, w, h))
+    drawn = _FRAME.setdefault("tips", [])
+    if len(drawn) >= 32:
+        del drawn[:16]
+    drawn.append(((x, y, w, h), [t for t, _c, _f in rows]))
     return (x, y, w, h)
+
+
+def tips_seen() -> list:
+    """Les bulles de la derniere image affichee : [(rectangle, lignes)]
+    (les tests lisent ce que la souris a fait ouvrir)."""
+    return list(_FRAME.get("seen", []))
 
 
 def with_terms(lines) -> list:

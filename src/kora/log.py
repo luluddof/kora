@@ -16,6 +16,25 @@ from src.kora import francais
 from src.kora.types import Season, Terrain
 
 
+# LE GENRE D'UNE LIGNE (2026-12-08, le testeur : « La bande se scinde » sous
+# le filtre Survie ; aucune regle n'etait ecrite). Le filtre que le joueur
+# choisirait pour la retrouver :
+#   COMBAT     : les combats, les raids, les sieges, les troupes et l'ost ;
+#   SURVIE     : manger et tenir : vivres, faim, maladies, chasse, champs,
+#                greniers, campements et caches, les lieux ou l'on vit ;
+#   SAISON     : le temps qui passe (les saisons, l'hiver qui vient) ;
+#   DECOUVERTE : les savoirs, les cartes a decider, le monde decouvert ;
+#   POLITIQUE  : « Peuples » a l'ecran : qui l'on est et avec qui : vos clans
+#                (se scinder, se reunir, chefs, attachement), les autres peuples.
+KIND_RULE = {
+    "combat": "les combats, les raids, les sièges, les troupes et l'ost",
+    "survie": "manger et tenir : vivres, faim, maladies, chasse, champs, greniers, campements",
+    "saison": "le temps qui passe : les saisons, l'hiver qui vient",
+    "decouverte": "les savoirs, les cartes à décider, le monde découvert",
+    "politique": "vos clans (se scinder, se réunir, chefs, attachement) et les autres peuples",
+}
+
+
 class LogKind(Enum):
     COMBAT = "combat"
     SURVIE = "survie"
