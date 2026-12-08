@@ -1883,6 +1883,16 @@ class Renderer:
         w, h = self.screen.get_size()
         size = 7 if dist <= LABEL_DIST else 4
         vis = vision_of(state, state.viewer)
+        # LE CAMPEMENT SOUS SA BANDE (2026-12-08, troisieme tour, le testeur :
+        # « S'y installer pour l'hiver », et le campement etait introuvable) :
+        # il nait au point de la bande, et son jeton le couvrait. Une bande du
+        # meme peuple sur le lieu : le campement (la cache) se pose a gauche
+        # du jeton.
+        on_site: dict = {}
+        for b in state.bands.values():
+            if b.population > 0:
+                key = (b.tribe_id, b.position)
+                on_site[key] = max(on_site.get(key, 0), band_radius(b.population, dist))
         for site in sorted(state.sites.values(), key=lambda s: s.id):
             mine = site.tribe_id == state.viewer
             seen = is_explored(state, site.hex, state.viewer) if mine else is_visible(state, site.hex, state.viewer)
@@ -1895,6 +1905,9 @@ class Renderer:
             x, y = int(pos[0]), int(pos[1])
             if x < -20 or y < HUD_HEIGHT or x > w + 20 or y > h + 20:
                 continue
+            covered = on_site.get((site.tribe_id, site.hex), 0)
+            if covered and site.kind in ("camp", "cache"):
+                x -= covered + size + 3
             color = self._people_color(state, site.tribe_id)
             if site.kind == "cache":
                 _draw_cache(self.screen, x, y + size, color, max(3, size - 2))
@@ -2594,7 +2607,7 @@ class Renderer:
         shun = self.cover_rects()
         self.hover_rect = theme.tooltip(
             self.screen, lines, mx + 18, my + 18, 430, near=(mx, my), shun=shun,
-            keep=getattr(self, "keep_rects", ()), top=HUD_HEIGHT + 8,
+            keep=getattr(self, "keep_rects", ()), top=HUD_HEIGHT + 8, hard=self.hard_rects(),
         )
 
     def draw_engine(self, rows: list) -> None:
@@ -2670,7 +2683,15 @@ class Renderer:
         side = getattr(self, "side_hits", None) or {}
         shun.extend((side.get("tabs") or {}).values())
         shun.extend(r for r in (side.get("tab_savoirs"), side.get("tab_journal")) if r)
-        return theme.place_near(tw, th, mx, my, w, h, shun, getattr(self, "keep_rects", ()), HUD_HEIGHT + 8)
+        return theme.place_near(tw, th, mx, my, w, h, shun, getattr(self, "keep_rects", ()), HUD_HEIGHT + 8, self.hard_rects(), theme.MAP_CARD_BOTTOM)
+
+    def hard_rects(self) -> list:
+        """Ce qu'une fiche de la carte ne couvre JAMAIS s'il y a une place
+        libre (theme.place_near, hard ; 2026-12-08, troisieme tour : la fiche
+        d'un lieu recouvrait la fiche de la bande et celle du tutoriel) : la
+        fiche de la bande, la fiche du tutoriel, les panneaux ouverts."""
+        rects = [(getattr(self, "band_hits", None) or {}).get("box"), (getattr(self, "tuto_hits", None) or {}).get("box")]
+        return [r for r in rects if r and len(r) == 4 and r[2] > 0] + self.panel_rects()
 
     def panel_rects(self) -> list:
         """Les panneaux ouverts qui cachent la carte : le panneau lateral

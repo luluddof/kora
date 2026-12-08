@@ -20,6 +20,14 @@ nombres, une longue nouvelle, qui reste sous la souris) ; une bulle sur la
 banniere d'un age, le « ou » des voies, la recherche, les filtres du
 journal ; « Une idee neuve » et tout effet sans objet au moment ou l'on
 repond ; « La bande se scinde » rangee sous Peuples.
+
+Le troisieme tour (2026-12-08, le meme testeur) : le tutoriel laisse
+regarder ce qu'il fait ouvrir (Suivant vient du joueur) et ne le cache pas ;
+sa croix a une bulle et demande avant de fermer ; une carte qui parle d'une
+bande la nomme et a un « Voir » ; un effet sans objet (le campement) ou
+borne (une reserve pleine) le dit ; la fiche d'un lieu ne couvre jamais la
+fiche de la bande ni le bas de l'ecran ; Tribu ne cache pas la bande
+choisie ; la toile de l'arbre gardee d'une image a l'autre.
 """
 
 import os
@@ -566,3 +574,381 @@ def test_a_band_that_splits_is_filed_under_peoples():
     rect = play.renderer.side_hits["items"]["filter_politique"]
     seen = _hover(play, (rect[0] + rect[2] // 2, rect[1] + rect[3] // 2))
     assert any("se scinder" in s for s in seen), seen
+
+
+# --- le troisieme tour (2026-12-08, le meme testeur) --------------------------------------
+
+
+def _guided(step, size=(1536, 864)):
+    """Une partie guidee (le tutoriel ouvert), arrivee a l'etape `step`."""
+    from src.kora import app, partie, partie_carte, tutoriel
+    from src.kora.render import Renderer
+    from src.kora.types import Terrain
+    from src.kora.world import make_filled_world
+    pygame.init()
+    renderer = Renderer(pygame.display.set_mode(size))
+    st = sim.new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True))
+    st.clock.paused = True
+    boot = app._start_view(st, partie_carte.first_player_band(st), *size)
+    play = partie.Play(renderer, None, boot, tuto=True)
+    tutoriel.guide_open(play, next(i for i, s in enumerate(tutoriel.STEPS) if s.key == step))
+    _frames(play, 2)
+    return st, play
+
+
+def _press(play, key):
+    for kind in (pygame.KEYDOWN, pygame.KEYUP):
+        play._on_event(pygame.event.Event(kind, key=key, mod=0, unicode="", scancode=0))
+        _frames(play)
+
+
+def _click_at(play, rect):
+    from test_corrections_testeur import _click
+    _click(play, (rect[0] + rect[2] // 2, rect[1] + rect[3] // 2))
+
+
+@pytest.mark.parametrize("size", ((1280, 720), (1536, 864), (1920, 1080)))
+def test_the_tutorial_card_never_hides_what_it_made_you_open(size):
+    """Le testeur : « ouvrez les Savoirs » passait aussitot a l'etape
+    suivante, et sa fiche cachait le titre, la legende et les onglets de
+    l'arbre ; a Peuples, elle cachait le seul texte du panneau. Une etape qui
+    fait ouvrir laisse regarder (Step.look : Suivant vient du joueur), et la
+    fiche se pose la ou elle ne cache pas ce qu'elle montre."""
+    from src.kora import tutoriel
+    st, play = _guided("savoirs", size)
+    _press(play, pygame.K_t)
+    _frames(play, 8, dt=0.5)
+    assert tutoriel.STEPS[play.ui["tuto"]["step"]].key == "savoirs", "l'etape n'attend pas le joueur"
+    assert tutoriel.doing(play.ui) == "vu"
+    card = play.renderer.tuto_hits["box"]
+    tech = play.renderer.side_hits["tech"]
+    bx, by, bw, _bh = tech["box"]
+    seen = {
+        "le titre": (bx, by, 260, 46), "les onglets": tech["strip"], "la recherche": tech["current"],
+        "Apprendre": tech["learn"], "la fiche du savoir": tech["detail"],
+    }
+    seen.update({f"l'onglet {k}": r for k, r in tech["tabs"].items()})
+    seen.update({f"la legende ({k})": r for k, _label, r, _c in tech["legend"]})
+    for what, rect in seen.items():
+        assert theme.overlap(card, rect) == 0, (size, what, card, rect)
+    assert card[0] >= 0 and card[1] >= HUD_HEIGHT and card[0] + card[2] <= size[0] and card[1] + card[3] <= size[1]
+    # Peuples : son texte (« Vous ne connaissez encore aucun autre peuple. »).
+    st, play = _guided("peuples", size)
+    _press(play, pygame.K_p)
+    _frames(play, 8, dt=0.5)
+    assert tutoriel.STEPS[play.ui["tuto"]["step"]].key == "peuples" and tutoriel.doing(play.ui) == "vu"
+    box = play.renderer.side_hits["box"]
+    text = (box[0] + 30, box[1] + 80, box[2] - 60, 56)
+    assert theme.overlap(play.renderer.tuto_hits["box"], text) == 0, (size, play.renderer.tuto_hits["box"], text)
+    # Suivant, clique, fait passer ; l'etape d'apres (les combats) se lit sur
+    # la carte : le panneau se ferme.
+    _click_at(play, play.renderer.tuto_hits["next"])
+    assert tutoriel.STEPS[play.ui["tuto"]["step"]].key == "combats" and play.side_panel is None
+
+
+def test_the_tutorial_cross_says_what_it_does_and_asks_before_closing():
+    """Le testeur : la croix n'avait pas de bulle, un clic fermait tout sans
+    rien demander ; « comment le rouvrir ? »."""
+    from src.kora import tutoriel
+    st, play = _guided("manger")
+    close = play.renderer.tuto_hits["close"]
+    seen = _hover(play, (close[0] + close[2] // 2, close[1] + close[3] // 2))
+    assert any(s.startswith("Fermer le tutoriel") and "F1" in s for s in seen), seen
+    _click_at(play, close)
+    assert tutoriel.is_open(play.ui) and tutoriel.closing(play.ui), "un seul clic ferme"
+    # Un clic ailleurs sur la fiche : on ne ferme pas.
+    box = play.renderer.tuto_hits["box"]
+    _click_at(play, (box[0] + 20, box[1] + 60, 4, 4))
+    assert tutoriel.is_open(play.ui) and not tutoriel.closing(play.ui)
+    _click_at(play, close)
+    _click_at(play, close)
+    assert not tutoriel.is_open(play.ui)
+    _press(play, pygame.K_F1)
+    assert tutoriel.is_open(play.ui) and tutoriel.STEPS[play.ui["tuto"]["step"]].key == "manger"
+
+
+def _far_band(st, play):
+    """Sa bande, la camera tournee loin d'elle (la carte arrive d'ailleurs)."""
+    from src.kora import partie_carte
+    band = st.bands[partie_carte.first_player_band(st)]
+    play.selected = None
+    play.globe_yaw += 2.4
+    _frames(play, 2)
+    return band
+
+
+def _band_on_screen(st, play, band):
+    from src.kora.globe import view_params
+    sw, sh = play.screen.get_size()
+    cx, cy, f, d = view_params(play.zoom, sw, sh, HUD_HEIGHT)
+    spot = layout.band_screen_positions(st, *play.cam(), cx, cy, f, d).get(band.id)
+    return None if spot is None else (round(spot[0]), round(spot[1]))
+
+
+def test_a_card_about_a_band_names_it_and_its_see_button_goes_there():
+    """« La source chaude » : « un campement ici », pres d'un clan loin de
+    l'ecran ; apres le choix, le campement etait introuvable. La pastille
+    nomme la bande ; « Voir » range la carte (le temps reste arrete) et pose
+    la camera sur elle ; la nouvelle du choix mene au lieu."""
+    from src.kora import francais
+    st, play = _play(size=(1536, 864))
+    st.tribes[st.viewer].knowledge.add("huttes")
+    band = _far_band(st, play)
+    inst = _event(st, "source", band.id)
+    # La nouvelle « A decider » mene a la bande (un clic au journal).
+    news = [e for e in st.log.entries if e.text == "À décider : La source chaude."]
+    assert news and news[-1].hex == band.position, [(e.text, e.hex) for e in news]
+    opts = events.options_for(st, inst)
+    who = events.names(st, inst)["band"]
+    assert opts[1]["chips"][0][0] == francais.relire(f"un campement là où est {who}"), opts[1]["chips"]
+    assert "ici" not in opts[1]["chips"][0][0]
+    play.ui["event_open"] = inst.uid
+    _frames(play, 2)
+    see = play.renderer.event_hits["modal"]["see"]
+    assert see is not None
+    tip = _hover(play, (see[0] + see[2] // 2, see[1] + see[3] // 2))
+    assert any(s.startswith(f"Voir où : la caméra va sur {who}") for s in tip), tip
+    _click_at(play, see)
+    assert play.ui.get("event_open") is None and events.find(st, inst.uid) is not None
+    assert st.clock.paused and play.selected == band.id
+    _frames(play, 90)
+    spot = _band_on_screen(st, play, band)
+    sw, sh = play.screen.get_size()
+    assert spot is not None and 0 < spot[0] < sw and HUD_HEIGHT < spot[1] < sh, spot
+    for rect in play.renderer.hard_rects():
+        assert not (rect[0] <= spot[0] <= rect[0] + rect[2] and rect[1] <= spot[1] <= rect[1] + rect[3]), (spot, rect)
+    # Le choix : le campement est la ou est la bande, et la nouvelle y mene.
+    events.choose(st, inst.uid, 1)
+    camp = [s for s in st.sites.values() if s.kind == "camp" and s.tribe_id == st.viewer]
+    assert camp and camp[0].hex == band.position
+    news = [e for e in st.log.entries if "campement" in e.text.lower()]
+    assert news and all(e.hex == band.position for e in news), [(e.text, e.hex) for e in news]
+
+
+def test_a_camp_that_cannot_be_made_says_so_and_is_never_chosen():
+    """La meme famille : « S'y installer pour l'hiver » ne faisait rien quand
+    la bande ne pouvait pas camper (sans Huttes et campements), en silence."""
+    st, _p = _play(size=(1280, 720))
+    tribe = st.tribes[st.viewer]
+    tribe.knowledge.discard("huttes")
+    inst = _event(st, "source")
+    opts = events.options_for(st, inst)
+    assert opts[1]["blocked"] == "Sans effet aujourd'hui : il faut connaître Huttes et campements.", opts[1]
+    assert events.default_index(st, inst) == 0
+    # « En faire un abri » (la grotte) : le campement ne se fera pas, le
+    # prestige si ; l'option reste, sa pastille le dit.
+    chip = events._chip_text(st, inst, ("camp",))
+    assert chip == "sans effet : il faut connaître Huttes et campements", chip
+    tribe.knowledge.add("huttes")
+    assert not events.options_for(st, inst)[1]["blocked"]
+
+
+def test_a_gain_the_reserve_cannot_hold_says_so():
+    """« +6 sem. de vivres », et la reserve passait de 237 a 240 : elle etait
+    presque pleine. La pastille et le detail le disent, en nombre ; une
+    reserve pleine : « rien de plus », et la pastille devient neutre."""
+    from src.kora.bands import stock_max
+    st, _p = _play(size=(1280, 720))
+    inst = _event(st, "source")
+    band = st.bands[inst.band_id]
+    full = stock_max(band, st)
+    opt = events.Option("Partager", effects=(("stock", 6),))
+    band.stock = full - 3.2
+    chips = events.summary_chips(st, inst, opt)
+    assert chips[0][0].endswith("(sa réserve est presque pleine : +3 vivres seulement)"), chips
+    assert chips[0][1] == "gain", chips
+    assert any(d.startswith("Moins que promis aujourd'hui :") for d in events.details(st, inst, opt)), events.details(st, inst, opt)
+    band.stock = full
+    chips = events.summary_chips(st, inst, opt)
+    assert chips[0][0].endswith("(sa réserve est pleine : rien de plus)") and chips[0][1] == "neutre", chips
+    # De la place, ou presque tout arrive (9 sur 10) : rien a dire.
+    band.stock = 0.0
+    assert "(" not in events.summary_chips(st, inst, opt)[0][0]
+    band.stock = full - 0.95 * 6 * band.population
+    assert "(" not in events.summary_chips(st, inst, opt)[0][0], events.summary_chips(st, inst, opt)
+    # Le jeu ne change pas : la reserve prend ce qu'elle peut.
+    band.stock = full - 3.2
+    events.apply(st, inst, ("stock", 6))
+    assert band.stock == pytest.approx(full)
+
+
+def test_the_great_hunt_says_what_the_reserve_will_take():
+    """La grande chasse (une decision) : « Vivres : 4 a 8 semaines », et la
+    reserve presque pleine n'en prenait que quelques-uns."""
+    from src.kora import decisions
+    from src.kora.bands import stock_max
+    st, _p = _play(size=(1280, 720))
+    site, band = decisions._seat(st, st.viewer)
+    band.stock = stock_max(band, st)
+    lines = " ".join(decisions._hunt_gain(st, st.viewer, None))
+    assert "est pleine : rien n'y entrera" in lines, lines
+    band.stock = stock_max(band, st) - 12
+    lines = " ".join(decisions._hunt_gain(st, st.viewer, None))
+    assert "presque pleine : 12 vivres au plus y entreront" in lines, lines
+
+
+def test_the_place_card_never_covers_the_band_card_nor_the_bottom():
+    """La fiche du lieu au survol recouvrait la fiche de la bande (quatre fois
+    en dix minutes) et touchait le bas de l'ecran."""
+    W_, H_ = 1536, 864
+    band = (480, 540, 570, 310)
+    for mx in range(300, 1300, 60):
+        for my in range(360, 540, 30):
+            # Le cas du testeur : une de vos bandes (keep) la ou la fiche se
+            # serait posee au-dessus ; avant, « garder la bande » passait
+            # avant « eviter la fiche de la bande ».
+            keep = [(mx + 20, my - 120, 62, 42), (mx - 300, my - 120, 62, 42)]
+            x, y = theme.place_near(380, 170, mx, my, W_, H_, (), keep, HUD_HEIGHT + 8, [band], theme.MAP_CARD_BOTTOM)
+            assert theme.overlap((x, y, 380, 170), band) == 0, (mx, my, x, y)
+            assert y + 170 <= H_ - theme.MAP_CARD_BOTTOM
+            assert not (x <= mx < x + 380 and y <= my < y + 170), "la fiche couvre la souris"
+    # Dans le jeu : la fiche d'une case tient la fiche de la bande (et celle
+    # du tutoriel, les panneaux) pour ce qu'elle ne couvre jamais.
+    from src.kora import partie_carte
+    st, play = _play(size=(W_, H_))
+    play.selected = partie_carte.first_player_band(st)
+    _frames(play, 3)
+    card = play.renderer.band_hits["box"]
+    calls = []
+    real = theme.place_near
+
+    def spy(*a, **k):
+        calls.append((a, k))
+        return real(*a, **k)
+
+    theme.place_near = spy
+    try:
+        _hover(play, (card[0] + card[2] // 2, card[1] - 24), n=40)
+    finally:
+        theme.place_near = real
+    assert calls, "aucune fiche de case au survol"
+    for a, k in calls:
+        hard = k.get("hard", a[9] if len(a) > 9 else ())
+        bottom = k.get("bottom", a[10] if len(a) > 10 else 4)
+        assert tuple(card) in [tuple(r) for r in hard] and bottom >= theme.MAP_CARD_BOTTOM, (hard, bottom)
+
+
+def test_opening_tribu_never_hides_the_chosen_band():
+    """Le panneau Tribu s'ouvrait par-dessus la bande choisie : la camera la
+    ramene dans la carte libre, une fois, a l'ouverture."""
+    from src.kora import partie_carte
+    st, play = _play(size=(1536, 864))
+    band = st.bands[partie_carte.first_player_band(st)]
+    play.selected = band.id
+    _frames(play, 60)
+    box = layout.side_layout(1536, 864, panel="tribu")["box"]
+    # La camera pose la bande sous l'endroit du panneau.
+    base = play.globe_yaw
+    for k in sorted(range(-150, 151), key=abs):
+        play.globe_yaw = base + 0.01 * k
+        spot = _band_on_screen(st, play, band)
+        if spot is not None and box[0] + 80 < spot[0] < box[0] + box[2] - 80:
+            break
+    _frames(play, 2)
+    spot = _band_on_screen(st, play, band)
+    assert spot is not None and box[0] < spot[0] < box[0] + box[2], (spot, box)
+    play.side_panel = "tribu"
+    _frames(play, 90)
+    spot = _band_on_screen(st, play, band)
+    assert spot is not None and spot[0] < box[0] - 20, (spot, box)
+
+
+def test_the_tree_keeps_its_canvas_and_stays_quick():
+    """L'arbre apres « Apprendre » : 50 ms par image chez le testeur. La
+    toile (noms, liens, cartes) est gardee tant que rien ne change ; elle est
+    refaite quand un savoir change d'etat. Ce qui est dessine ne change pas :
+    les noms, la carte choisie, les textes coupes."""
+    import statistics
+    import time
+    st, play = _tree((1536, 864))
+    painted = []
+    real_paint, real_draw = render_tech._paint, render_tech.draw
+    lay = play.renderer.side_hits["tech"]
+    names = dict(lay["names"])
+    assert names
+    render_tech.forget()
+    _frames(play, 1)
+    assert play.renderer.side_hits["tech"]["names"] == names, "la toile refaite ne dit pas la même chose"
+    tid = _first_tech(st)
+    tribe = st.tribes[st.viewer]
+    before = render_tech._fingerprint(st, tribe)
+    tribe.learning = tid
+    assert render_tech._fingerprint(st, tribe) != before, "un savoir mis à l'étude ne refait pas la toile"
+    times = []
+
+    def paint(*a, **k):
+        painted.append(1)
+        return real_paint(*a, **k)
+
+    def draw(*a, **k):
+        t0 = time.perf_counter()
+        try:
+            return real_draw(*a, **k)
+        finally:
+            times.append(1000 * (time.perf_counter() - t0))
+
+    render_tech._paint, render_tech.draw = paint, draw
+    try:
+        _frames(play, render_tech.CANVAS_FRAMES - 2)
+    finally:
+        render_tech._paint, render_tech.draw = real_paint, real_draw
+    # Une fois refaite (le savoir a l'etude), la toile sert aux images d'apres.
+    assert len(painted) == 1, len(painted)
+    assert play.renderer.side_hits["tech"]["names"] == names
+    # L'arbre seul (sans la carte ni la barre) : bien moins qu'une image a 60
+    # par seconde (3 a 4 ms ici, 9,5 avant la toile).
+    assert statistics.median(times) < 17, times
+
+
+def test_the_time_step_stops_the_time_at_its_end_and_closing_says_so():
+    """Joue (2026-12-08) : apres « Le temps » (deux semaines), l'etape a lire
+    « Manger » laissait le temps courir ; puis, corrige, deux semaines de
+    plus passaient pendant le « C'est fait ». Le temps s'arrete DES le
+    « C'est fait », la barre dit « Pause : le tutoriel » ; le tutoriel
+    ferme, elle ne le dit plus."""
+    from src.kora import tutoriel
+    st, play = _guided("temps", (1280, 720))
+    week = st.tick_count
+    _press(play, pygame.K_SPACE)
+    assert not st.clock.paused
+    for _ in range(600):
+        _frames(play, 1, dt=0.05)
+        if tutoriel.doing(play.ui) == "fait":
+            break
+    assert tutoriel.doing(play.ui) == "fait"
+    assert st.clock.paused and play.pause_why == ("tutoriel", None)
+    assert st.tick_count - week <= 3, st.tick_count - week
+    _frames(play, 40, dt=0.05)
+    assert tutoriel.current(play.ui).key == "manger" and st.clock.paused
+    close = play.renderer.tuto_hits["close"]
+    _click_at(play, close)
+    _click_at(play, close)
+    assert not tutoriel.is_open(play.ui) and play.pause_why is None and st.clock.paused
+
+
+def test_the_camp_under_its_band_is_drawn_beside_the_token():
+    """« Le campement est introuvable » : il nait au point de la bande, et son
+    jeton le couvrait. Il se dessine a gauche du jeton."""
+    from src.kora import partie_carte, render, sites
+    st, play = _play(size=(1536, 864))
+    st.tribes[st.viewer].knowledge.add("huttes")
+    band = st.bands[partie_carte.first_player_band(st)]
+    assert sites.make_camp(st, band.id) is not None
+    drawn = []
+    real = render._draw_camp
+
+    def spy(surf, cx, cy, color, size):
+        drawn.append((cx, cy, size))
+        return real(surf, cx, cy, color, size)
+
+    render._draw_camp = spy
+    try:
+        _frames(play, 2)
+    finally:
+        render._draw_camp = real
+    spot = _band_on_screen(st, play, band)
+    from src.kora.globe import view_params
+    radius = layout.band_radius(band.population, view_params(play.zoom, 1536, 864, HUD_HEIGHT)[3])
+    assert drawn and spot is not None
+    x, _y, size = drawn[-1]
+    assert x + size <= spot[0] - radius + 1, (drawn[-1], spot, radius)

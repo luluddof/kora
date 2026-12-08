@@ -118,16 +118,20 @@ def test_the_hunt_says_what_game_is_missing_and_where_it_is(monkeypatch):
     st, play = _play()
     monkeypatch.setattr(decisions, "_hunt_game", lambda state, where: 0)
     monkeypatch.setattr(decisions, "_nearest_game", lambda state, where: (9, "au nord-est"))
+    # Le plus proche est garde d'un ordre a l'autre (decisions._NEAR) : les
+    # images d'avant l'ont deja cherche sans le faux gibier.
+    monkeypatch.setattr(decisions, "_NEAR", {})
     label, line, drawn = _open_decision(play, "grande_chasse")
     text = " ".join(t for t, _ok in drawn)
     assert label.startswith("Il manque"), label
-    assert "Du gibier dans 3 lieux au moins" in text and "ici : aucun" in text, text
+    # « ici » ne disait pas ou (2026-12-08, troisieme tour) : la bande, nommee.
+    assert "Du gibier dans 3 lieux au moins" in text and "(autour de la bande d" in text and ": aucun)" in text, text
     assert "le plus proche : à 9 lieues au nord-est" in text, text
     assert "0 lieu)" not in text and "(0 lieu" not in text
     # Un seul lieu a gibier : "1 seul", jamais "1 lieux".
     monkeypatch.setattr(decisions, "_hunt_game", lambda state, where: 1)
     _label, _line, drawn = _open_decision(play, "grande_chasse")
-    assert "ici : 1 seul" in " ".join(t for t, _ok in drawn)
+    assert ": 1 seul)" in " ".join(t for t, _ok in drawn)
 
 
 def test_the_nearest_game_is_found_with_its_heading():
