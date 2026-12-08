@@ -29,7 +29,7 @@ import copy
 
 from src.kora import francais, population, systems, tech, units
 from src.kora import points
-from src.kora.gamestate import GameState, between, is_human, note
+from src.kora.gamestate import GameState, between, held_hit, is_human, note, screen_held
 from src.kora.log import LogKind
 from src.kora.path import MOVE_POINTS_PER_WEEK, astar, astar_steps, search_limits
 from src.kora.peoples import MINOR_BAND_CUT, civ_of, civ_villages
@@ -341,6 +341,12 @@ def provisions(state: GameState, band: Band, troops: bool = False) -> dict | Non
         # Pas vue juste avant ce pas (une bande qu'on survole pour la
         # premiere fois au milieu d'une semaine) : faite, sans la garder.
         return _provisions(state, band)
+    if screen_held(state):
+        # L'image de la semaine se prend en morceaux : la prevision d'avant,
+        # jusqu'a la fin (gamestate.hold_screen).
+        frozen = held_hit(state, "_forecast_shown", band.id)
+        if frozen is not None:
+            return frozen[1]
     key = (
         state.step, state.tick_count, state.clock.week, band.position, band.fu, band.fv, band.population,
         band.stock, band.leader.pid if band.leader is not None else None,
@@ -734,12 +740,22 @@ def set_goto_steps(
     costs = costs_of(state, band.tribe_id)
     if goal_c is None or enter_cost_for(state.world, goal_c, water_ok, costs) is None:
         return False
+    # Le point ou elle se tient deja : "va ou tu es", l'ordre qui ARRETE une
+    # marche (partie_carte.halt_band, 2026-12-08) ; aucun pas a faire, la
+    # marche finit tout de suite (sans point vise : l'IA, inchangee).
+    here = (
+        aim is not None
+        and goal_c == band.position
+        and tuple(aim) == points.point_of(state.world, band)
+    )
     if (
         band.order.kind is OrderKind.GOTO
         and band.order.target_hex == goal_c
         and band.path
     ):
         band.aim_u, band.aim_v = aim if aim is not None else (-1, -1)
+        if here:
+            band.path = []
         return True
     dist = points.lieux(state.world, band, goal_c)
     limit_cost, limit_nodes = search_limits(dist, wide)
@@ -758,7 +774,7 @@ def set_goto_steps(
     )
     if path is None:
         return False
-    if not path and aim is not None:
+    if not path and aim is not None and not here:
         # Deja dans ce lieu : quelques pas vers le point vise.
         path = [goal_c]
     band.order = Order(kind=OrderKind.GOTO, target_hex=goal_c)

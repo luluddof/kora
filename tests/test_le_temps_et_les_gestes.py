@@ -391,7 +391,13 @@ def test_the_end_of_a_research_is_told_and_time_goes_on(monkeypatch):
         _frames(play)
         if me.learning != pick:
             break
-    _frames(play, 2)
+    # La colonne et les nouvelles viennent avec l'image de la semaine finie,
+    # prise en morceaux dans le calcul des images qui suivent (2026-12-08,
+    # cinquieme tour) : une seconde au plus, meme la machine chargee.
+    for _ in range(60):
+        _frames(play)
+        if alert_drawn() and news():
+            break
     assert pick in me.knowledge
     assert not st.clock.paused, "la fin d'un savoir n'arrête pas le temps"
     assert alert_drawn(), "la colonne de gauche le dit"
@@ -484,8 +490,29 @@ def _disk(play):
 
 
 def _finder_center(play):
-    x, y, _w, _h = play.renderer.finder[0]
-    return x + 16, y + 16
+    x, y, w, _h = play.renderer.finder[0]
+    return x + w // 2, y + 16
+
+
+def test_the_marker_reads_as_a_key_and_says_what_it_finds(monkeypatch):
+    """2026-12-08, cinquieme tour (le testeur, image 0073 : "Tab" sous le
+    jeton se lisait comme le nom de la bande). Le repere dit "votre bande" a
+    cote de la touche Tab, dessinee comme une touche du clavier ; jamais
+    "Tab" seul. Le mot tient dans le rectangle du repere (il evite ce qui
+    couvre la carte avec lui, et le clic y va)."""
+    from src.kora import render as render_mod
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st, play = _far_planet()
+    yaw, pitch, roll = play.cam()
+    play.set_cam((yaw + math.pi, pitch, roll))
+    _frames(play, 2)
+    assert play.renderer.finder is not None
+    seen, real = [], play.renderer._outlined_text
+    monkeypatch.setattr(play.renderer, "_outlined_text", lambda font, text, *a, **k: seen.append(text) or real(font, text, *a, **k))
+    _frames(play)
+    assert render_mod.FINDER_LABEL in seen and render_mod.FINDER_KEY not in seen, seen
+    rect = play.renderer.finder[0]
+    assert rect[2] >= play.renderer.finder_label_width(), (rect, play.renderer.finder_label_width())
 
 
 def test_a_band_behind_the_planet_has_a_marker_that_takes_you_there(monkeypatch):

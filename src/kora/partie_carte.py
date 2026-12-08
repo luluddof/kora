@@ -82,6 +82,7 @@ from src.kora.globe import (
 from src.kora.layout import (
     band_card_hit,
     band_screen_positions,
+    can_halt,
     fight_mark_screen_pos,
     fight_panel_hit,
     focus_zoom_for,
@@ -171,6 +172,10 @@ KEY_MARGIN = 80
 # qui semblait vide).
 LIMB_MARGIN = 60
 KNOWN_BLOCK = 8
+# Le second clic d'un double clic sur une bande qu'il vient de choisir : il ne
+# l'arrete pas (click_map, halt_band).
+PICK_DOUBLE = 0.5
+
 PAN_KEYS = {
     pygame.K_LEFT: (1, 0),
     pygame.K_RIGHT: (-1, 0),
@@ -775,6 +780,27 @@ class MapInput:
             self.zoom_goal = focus_zoom_for(self.state.world)
             self.zoom_anchor = None
 
+    def halt_band(self, band_id=None) -> None:
+        """ARRETER UNE MARCHE (2026-12-08, cinquieme tour : rien ne l'arretait,
+        une marche de 4 semaines partie par erreur a mene la bande en savane
+        en plein hiver). L'ordre "va ou tu es" : une marche vers son propre
+        point (commands "goto", comme tout ordre de marche : le multijoueur et
+        la sauvegarde le voient ; la marche de l'IA ne change pas). Le bouton
+        "Arrêter [Q]" de la fiche, la touche Q, un clic sur la bande choisie.
+        Une marche vers un allie (le rejoindre) ou vers un etranger
+        (l'attaquer) s'arrete de meme."""
+        bid = self.selected if band_id is None else band_id
+        band = self.state.bands.get(bid) if bid is not None else None
+        if not can_halt(self.state, band):
+            return
+        pos = band.position
+        args = (pos.q, pos.r, *points.point_of(self.state.world, band))
+
+        def done(res):
+            self.toast(res["msg"] or "La bande s'arrête là où elle est.")
+
+        self.issue(commands.make(self.me(), "goto", bid, *args), done)
+
     def order_move(self, hx, aim=None) -> bool:
         band = self.state.bands.get(self.selected) if self.selected is not None else None
         if band is None:
@@ -952,6 +978,9 @@ class MapInput:
                 self.toast("Le trésor vient avec Valeurs d'échange.")
                 return None
             self.open_screen("tresor", toggle=True)
+        elif event.key == pygame.K_q:
+            # Arreter la marche de la bande choisie (halt_band).
+            self.halt_band()
         elif event.key == pygame.K_z:
             self.renderer.map_mode = "relief" if self.renderer.map_mode == "zones" else "zones"
         elif event.key == pygame.K_a:
@@ -1162,6 +1191,9 @@ class MapInput:
                         self.show_place(hit_toast.get("hex"))
                     return None
             card = band_card_hit(self.renderer.band_hits, mx, my)
+            if card == "halt":
+                self.halt_band()
+                return None
             if card in orders.ACTIONS:
                 self.band_action(card)
                 return None
@@ -1217,9 +1249,20 @@ class MapInput:
                 else:
                     self.toast(orders.INDOCILE + ".")
             elif self.selected == hit.id:
-                self.selected = None
+                # LA BANDE CHOISIE ELLE-MEME (2026-12-08, cinquieme tour) : en
+                # marche, le clic l'arrete la ou elle est (halt_band) ; sinon il
+                # la dechoisit. Le second clic d'un double clic qui vient de la
+                # choisir ne fait rien (il ne l'arrete pas).
+                picked = getattr(self, "_picked", None)
+                if picked is not None and picked[0] == hit.id and self.now - picked[1] < PICK_DOUBLE:
+                    pass
+                elif can_halt(self.state, hit):
+                    self.halt_band(hit.id)
+                else:
+                    self.selected = None
             else:
                 self.selected = hit.id
+                self._picked = (hit.id, self.now)
         elif hit is not None:
             # Un clic gauche sur un autre peuple : sa diplomatie (on
             # l'attaque au clic droit).

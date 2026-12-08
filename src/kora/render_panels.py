@@ -589,33 +589,49 @@ def draw_villages(r, state, layout, ui) -> None:
 # --- evenements -------------------------------------------------------------------------
 
 
-def draw_event_cards(r, state, ui, top: int | None = None) -> int:
+def column_cards(state, ui) -> list:
+    """Les cartes "A decider" de la colonne (5 au plus) ; en multijoueur, une
+    carte repondue attend que l'hote applique la reponse : elle n'y est plus."""
+    answered = ui.get("answered", ()) if isinstance(ui, dict) else ()
+    return [p for p in events.pending(state, state.viewer) if p.uid not in answered][:5]
+
+
+def draw_event_cards(r, state, ui, top: int | None = None, at: dict | None = None) -> int:
     """Cartes "A decider" a gauche (voir events.py) ; rien s'il n'y en a pas.
     Elles respirent : elles attendent une decision. top : sous les alertes
-    (render_objectifs) ; rend le y sous la derniere carte."""
+    (render_objectifs) ; rend le y sous la derniere carte. at : la place de
+    chacune (render_objectifs.draw_column : la colonne tenue sous la souris)."""
     r.event_hits = {}
     x, y = 10, top if top is not None else HUD_HEIGHT + 8
     # La fiche du tutoriel, ouverte, est en haut a gauche : les cartes passent dessous.
     box = (getattr(r, "tuto_hits", None) or {}).get("box")
     if box is not None:
         y = max(y, box[1] + box[3] + 10)
-    # Multijoueur : une carte repondue attend que l'hote applique la reponse.
-    answered = ui.get("answered", ()) if isinstance(ui, dict) else ()
-    pending = [p for p in events.pending(state, state.viewer) if p.uid not in answered]
+    pending = column_cards(state, ui)
     if not pending:
         return y
     t = pygame.time.get_ticks() / 1000.0
     # Le bas de la colonne (la fiche epinglee, la fiche d'unite rangee a gauche).
     floor = getattr(r, "left_floor", r.screen.get_height() - 60)
-    for k, inst in enumerate(pending[:5]):
+    for k, inst in enumerate(pending):
         ev = events.EVENTS.get(inst.event_id)
         if ev is None:
             continue
+        key = ("carte", inst.uid)
+        if at is not None:
+            if key not in at:
+                continue
+            y = at[key]
         if y + 48 > floor:
-            break
+            if at is None:
+                break
+            continue
         left = max(0, inst.deadline - state.tick_count)
         rect = (x, y, 286, 48)
         r.event_hits[inst.uid] = rect
+        shown = r.__dict__.get("_column_shown")
+        if shown is not None:
+            shown[key] = rect
         theme.glow(r.screen, rect, C.mauvais if ev.mood == "danger" else C.braise, 0.25 + 0.5 * theme.pulse(t + k * 0.4))
         theme.panel(r.screen, rect, "carte_survol" if _hover(rect) else "carte")
         r.screen.blit(theme.medallion(event_icon(ev), 17, MOOD_STATE.get(ev.mood, "normal")), (x + 6, y + 5))

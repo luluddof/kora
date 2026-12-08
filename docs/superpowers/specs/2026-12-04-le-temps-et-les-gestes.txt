@@ -975,3 +975,390 @@ Ses defauts dans ce chantier :
   sim.new_game(progress) ; partie_pilotee : Pilot.shown, flipped) ;
   README : "un clic sur l'étiquette de la pause mène à sa cause",
   "répondre à la carte relance le temps", "Retour à la partie".
+
+11. CINQUIEME TOUR (2026-12-08) : les saccades du temps qui tourne, la
+    famine sans pause, arreter une marche, ce qui bouge sous la souris
+
+Le testeur qui ne connait pas le code a joue l'assemblage du quatrieme tour
+(sa partie, la partie de l'an 6, une partie neuve). Ses defauts dans ce
+chantier :
+  O. Le temps qui tourne a des a-coups : a la vitesse 3, 35 a 37 ms par
+     image en moyenne, 215 ms au pire, une image sur cinq au-dessus de
+     50 ms.
+  B. Des famines commencent sans pause (vu trois fois : juste apres
+     Reunir ; a l'an 9, 51 semaines apres la pause d'avant ; dans la partie
+     de l'an 6, une pause pour le clan de Nearsen, puis la bande du chef
+     meurt de faim, 11 morts, sans pause).
+  C. Rien n'arrete une marche : un clic sur la bande, ou Echap, la
+     dechoisit, la marche continue ; une marche de 4 semaines partie par
+     erreur a mene la bande en savane en plein hiver.
+  D. La colonne de gauche remonte de 47 px quand une alerte s'en va ; le
+     clic vise sur la carte d'evenement tombe sur la carte du monde (une
+     marche de 4 semaines). De meme dans les nouvelles en bas a droite.
+  J. Le repere "Tab" se lit comme le nom de la bande.
+  M. "À décider : Le grand troupeau" reste apres la decision ; "Risque : la
+     disette" a cote de "La crise est surmontée ... Tout redevient comme
+     avant".
+  11. Une carte devenue la cause de la pause moins de 0,6 s apres sa
+     reponse a la precedente ; un Espace 0,7 s plus tard relance le temps ;
+     seize semaines apres, "Décidé d'office".
+  I. En pause, une touche de vitesse relance le temps (a dire, pas a
+     changer).
+  En jouant ce tour (deux parties pilotees, sa partie et celle de l'an 6),
+  quatre de plus, de la meme famille :
+  11b. L'arbre des savoirs ouvert, une carte arrive : "Pause : une
+     décision" en haut, la carte sous l'arbre, jamais montree. Espace (bien
+     plus de 2 s apres) : elle comptait pour vue ; seize semaines plus tard
+     (cinq secondes a la vitesse 3) : "Décidé d'office (L'étoile chevelue)".
+  11c. Une carte vue 2,5 s, Espace a la vitesse 3 : deux secondes plus tard,
+     dix-sept semaines etaient passees et "Décidé d'office (Une querelle de
+     chasseurs)". A la vitesse 3, l'echeance de seize semaines dure deux a
+     six secondes selon la machine.
+  D2. La souris posee sur la nouvelle du BAS ; elle part, sa place reste
+     vide (bien) ; mais la souris sur cette place vide n'etait plus "sur la
+     pile" : 1,5 s plus tard la pile se resserrait et "Risque : la
+     disette" descendait sous elle.
+  M2. La nouvelle venue avec la pause ("À décider : ...") restait a
+     mi-glissement, decalee de 30 pixels des autres, toute la pause (mon
+     quatrieme tour : en pause, les nouvelles ne vieillissent plus).
+
+11.1 LES CAUSES
+  - POURQUOI LA METHODE NE LES AVAIT PAS VUS :
+      * O : j'avais mesure les images en pause et pendant les gestes
+        (tools/essai_joueur.py), et le temps qui tourne sur une partie
+        neuve ; jamais sa partie, le temps tournant a la vitesse 3 ou 5,
+        pendant des dizaines de secondes, image par image. La saccade venait
+        de mon propre troisieme tour (l'image de la semaine prise d'un coup,
+        Renderer.remember_week, a CHAQUE fin de semaine) : je l'avais
+        mesuree par morceau (quelques ms chacun sur une partie neuve), pas
+        sur sa partie ou les bandes sont nombreuses et les previsions
+        cheres.
+      * B : la regle "une pause par episode du peuple" a ete ecrite et
+        testee sur un episode ; jamais sur un an de jeu ou la faim revient
+        un peu chaque saison (l'episode ne finissait jamais), ni sur la
+        bande du chef au milieu de la famine d'un clan.
+      * C, D : je cliquais la ou les choses SONT a l'image que je venais de
+        lire ; le testeur clique la ou il les a VUES, une ou deux images
+        plus tot, et il se trompe de bande ou d'endroit comme un joueur.
+        Je n'avais jamais essaye d'annuler un ordre donne par erreur.
+      * M, 11 : je regardais la nouvelle quand elle arrive, pas ce qu'elle
+        devient quand on agit (une carte decidee en pause, une crise qui
+        finit) ; je n'avais pas enchaine deux cartes la meme semaine en
+        repondant vite.
+      * J : le mot avait ete choisi par celui qui savait ce qu'il voulait
+        dire.
+      * 11b, 11c, D2, M2 (vus en jouant ce tour, pas par les tests) : les
+        tests de la garde comptaient le temps depuis l'arrivee de la carte,
+        sans jamais ouvrir un panneau par-dessus ; ils couraient 3 semaines,
+        jamais jusqu'a l'echeance, et a la vitesse du test (une image, une
+        semaine), pas en secondes ; le test de la pile mettait la souris sur
+        la nouvelle du HAUT ; aucun test ne regardait le bord droit des
+        nouvelles en pause.
+  O. Deux causes, mesurees (cProfile des seules images lentes, sa partie
+     et la partie de l'an 6) :
+      1. Renderer.remember_week (mon troisieme tour) : a chaque fin de
+         semaine, dans _week_done, la barre, la fiche, la colonne de
+         gauche et les previsions de chaque bande prises d'un coup : 25 a
+         50 ms dans une seule image, une fois par semaine (a la vitesse 5,
+         plusieurs fois par seconde).
+      2. decisions._nearest_game (un autre agent, l'assemblage) : chaque
+         semaine, la recherche du gibier le plus proche relisait les
+         couches de ressources case par case autour de chaque bande.
+     Le reste des images lentes : les morceaux de la semaine du monde
+     (situations : la prevision de la disette, environ 30 ms dans une
+     image) et le dessin (la planete, les panneaux, les nouvelles).
+  B. Trois trous dans la regle de la pause de famine :
+      1. la bande du chef qui commence a mourir de faim au milieu de la
+         famine d'un clan : meme episode, pas de pause ;
+      2. un nouvel hiver qui affame, quand le peuple n'a jamais passe
+         8 semaines sans un mort de faim entre les deux : meme episode ;
+      3. une famine qui commence la semaine ou une carte arrive : la pause
+         etait celle de la carte, la famine n'en avait plus.
+     Le cas "juste apres Reunir" (image 0106) est le meme episode : la
+     pause d'avant (image 0084, an 5 semaine 44) etait pour la bande du
+     chef ; Reunir n'est pas une nouvelle famine (voulu).
+  C. Aucun ordre ne disait "reste la" ; le clic sur la bande choisie la
+     dechoisissait, Echap aussi.
+  D. La colonne de gauche et les nouvelles se refaisaient a chaque image,
+     l'une sous l'autre : une chose partie, tout ce qui est dessous
+     remonte (ou descend), meme sous la souris. GHOST_CLICK (0,5 s) ne
+     protegeait que l'endroit de ce qui avait DISPARU, pas de ce qui avait
+     BOUGE, ni plus d'une demi-seconde. Dans le cas du testeur, l'alerte
+     est partie pendant que l'arbre des savoirs couvrait la colonne : il ne
+     l'a pas vue changer.
+  J. "Tab", seul, sous le jeton.
+  M. En pause, les nouvelles ne vieillissent plus (quatrieme tour) : une
+     nouvelle qui dit un etat ("À décider", "Risque", "Vos nombres
+     attendent leur base") restait apres que l'etat avait change. Seule la
+     disette se tenait a jour (une fois par semaine). La fin d'une crise
+     disait "Tout redevient comme avant" quand son risque revenait deja.
+  11. "Décidé d'office" (events.decide_default) : une carte sans reponse a
+     son echeance (deadline, 16 semaines d'ordinaire) prend sa reponse par
+     defaut ; et quand une cinquieme carte arrive (MAX_PENDING = 4), la
+     plus ancienne aussi. La carte repondue, la pause passait a l'autre
+     carte venue la meme semaine, mais la garde d'Espace (RESUME_GUARD)
+     comptait depuis la premiere pause : l'Espace du testeur relancait le
+     temps, et la carte, devenue "vue", n'arretait plus le temps.
+  11b. "Vue" comptait le temps depuis la pause, que la carte soit montree ou
+     cachee (sous un panneau, un grand ecran, une autre carte ouverte).
+  11c. Une carte vue ne rearretait plus jamais le temps (pas de boucle,
+     voulu) ; son echeance (16 semaines de jeu) ne dure que quelques
+     secondes aux vitesses 3 a 5 ; rien ne prevenait avant "d'office".
+  D2. La boite de la pile (layout.StackHold.box) etait celle des choses
+     qui restent : une place laissee vide entre elles et le bord d'ou la
+     pile part (le bas, pour les nouvelles) n'en etait plus.
+  M2. Le glissement d'arrivee d'une nouvelle (0,25 s) suit son age ; en
+     pause l'age ne bougeait plus, le glissement non plus.
+
+11.2 CE QUI CHANGE
+  - O (render.py, partie.py, gamestate.py, objectifs.py, bands.py,
+    decisions.py) :
+      * L'image de la semaine finie se prend EN MORCEAUX : un travail de
+        sim.TickRunner (Renderer.remember_week_steps : la prevision de
+        chaque bande, les comptes, la saison et le chemin, les alertes, la
+        fiche, la date), dans le budget de calcul des images qui suivent ;
+        aucune semaine ne commence et aucun ordre ne s'applique avant la
+        fin. Pendant ce temps, l'ecran est FIGE (gamestate.hold_screen :
+        une copie des memoires de l'ecran ; objectifs._memo,
+        bands.provisions, render.shown_between_weeks lisent la copie) ;
+        Play._week_taken le libere : tout change dans la meme image, et
+        les nouvelles de la semaine viennent avec elle (week_seq).
+      * decisions.game_map : la carte du gibier (une case : un octet),
+        faite une fois par monde ; _nearest_game la lit au lieu des
+        couches.
+  - B (partie.py, Play._famine_starts) : une pause de famine quand
+      * la bande du chef commence a mourir de faim (pas de mort de faim
+        chez elle les FAMINE_PAUSE_GAP semaines d'avant), meme au milieu
+        de la famine d'un clan ;
+      * le peuple meurt de faim apres FAMINE_PAUSE_GAP semaines sans ;
+      * une bande meurt de faim a l'automne ou l'hiver de son lieu apres
+        avoir vu un ete depuis la derniere pause (un nouvel hiver qui
+        affame), meme sans avoir remange a sa faim ;
+      * une famine qui commence la semaine d'une carte attend sa reponse
+        (famine_pending) : la pause passe a la famine.
+     Jamais en rafale : la meme famine qui continue, un clan reuni a une
+     bande affamee, pas de pause de plus. Les morts de chaque bande :
+     Band.famine_dead (les siens, pas ceux d'une bande reunie).
+  - C (layout.py, render.py, partie_carte.py, bands.py) : "Arrêter [Q]",
+    dans la fiche, pendant la marche (layout.can_halt : une bande du
+    joueur qui marche, ni en repli, ni rentrant, ni un village) ; sa bulle
+    : "Arrêter la marche : la bande reste là où elle est (un clic sur la
+    bande fait pareil)." ; si la ligne d'aide n'a plus la place, elle dit
+    "En marche · clic sur la bande : arrêter". La touche Q ; un clic sur la bande choisie en marche
+    (le second clic d'un double clic qui vient de la choisir ne l'arrete
+    pas, PICK_DOUBLE). Partie_carte.halt_band : l'ordre de marche
+    ordinaire (commands "goto") vers son propre point : le multijoueur et
+    la sauvegarde le voient ; une marche pour rejoindre un allie ou
+    attaquer s'arrete de meme. bands.set_goto_steps : un point vise qui
+    est deja celui de la bande, dans son lieu, n'a aucun pas a faire (la
+    marche finit tout de suite) ; l'IA ne vise jamais de point : sa marche
+    ne change pas.
+  - D (layout.StackHold, render_objectifs.draw_column, render.draw_toasts,
+    render.vacated, partie.ghost_click) : la colonne de gauche (le chemin,
+    les alertes, les cartes) et les nouvelles NE SE RESSERRENT PAS tant
+    que la souris est dessus, ou y etait il y a moins de STACK_HOLD = 1,5 s,
+    ou qu'elles sont cachees (un panneau, un grand ecran, une carte, une
+    crise ou la fondation ouverte par-dessus la colonne) : ce qui part
+    laisse sa place vide, ce qui arrive va au bout. Ensuite la pile se
+    resserre ; un clic sur la carte du monde la ou une de ses choses se
+    tenait il y a moins de STACK_MOVED = 1,5 s (partie, ou deplacee) ne
+    donne pas d'ordre. Renderer.ui_now : l'heure du joueur (Play.now).
+  - J (render.py) : le repere dit "Tab" dans un cadre de touche de clavier,
+    puis "votre bande" (Renderer.finder_label ; FINDER_KEY,
+    FINDER_LABEL) ; son rectangle (ce qu'il evite, ce qui prend le clic)
+    le contient.
+  - M (partie.py, Play._news_truth, news_live) : a chaque image, en pause
+    aussi : la carte decidee (ou decidee d'office), "À décider : ..."
+    s'en va ; le risque passe (situations.risks_of), "Risque : ..." s'en
+    va ; la base des nombres choisie, son rappel s'en va ; la crise
+    surmontee dont le risque revient deja dit "... est derrière vous pour
+    un temps ; son risque revient déjà." Un ordre applique refait la
+    nouvelle de la disette (_live_news).
+  - 11 (partie.py, partie_ecrans.py) : la carte suivante qui devient la
+    cause de la pause remet la garde a zero (auto_paused_at : son ARRIVEE
+    pour le joueur). Le temps relance (Espace, le bouton, une vitesse)
+    moins de CARD_SEEN = 2 s apres qu'une carte l'a arrete, et la carte
+    jamais ouverte (cards_opened) : elle n'est pas vue (Play._resuming),
+    elle l'arrete encore a la fin de la semaine. Ce qui compte, c'est le
+    temps ou elle a ete MONTREE, le temps arrete (Play._cards_watch,
+    cards_shown ; Renderer.column_cards_seen : dessinee dans la colonne, la
+    colonne a decouvert, ni panneau, ni grand ecran, ni carte ouverte, ni le
+    menu). La carte qui devient la cause apres une autre repart de zero.
+  - 11c (partie.py, Play._week_done, _last_week_news) : LA DERNIERE
+    SEMAINE D'UNE CARTE arrete le temps, une fois (cards_called) : avant la
+    semaine ou elle se deciderait d'office, "Pause : une décision" et une
+    nouvelle "Dernière semaine pour décider : <la carte>. Sinon, d'office :
+    <le choix par defaut>." (LAST_WEEK_NEWS ; elle s'en va des que la carte
+    est decidee). Relance, la carte se decide d'office comme avant. Rien ne
+    change dans la simulation (l'empreinte non plus).
+  - D2 (layout.StackHold(anchor)) : la boite d'une pile va jusqu'a son bord
+    ("top" : la colonne ; "bottom" : les nouvelles) : la souris sur une place
+    laissee vide tient la pile.
+  - M2 (partie.py, TOAST_SETTLE = 0,3 s) : en pause, une nouvelle finit
+    d'arriver, puis ne vieillit plus.
+  - I (rien ne change) : en pause, un chiffre de 1 a 5 (ou un clic sur une
+    vitesse) choisit la vitesse ET relance le temps (Clock.set_speed) ;
+    moins de 0,5 s apres une pause venue seule, la vitesse change et le
+    temps reste arrete. Une carte coupee court (11) n'est pas vue.
+
+11.3 COMMENT C'EST VERIFIE
+  Joue (tools/partie_pilotee.py, 1536x864, sur des COPIES : sa partie,
+  an 1 a an 5 ; la partie de l'an 6, an 6 a an 7 ; les images regardees,
+  une par ordre, scratchpad essais_temps/t5/jeux/sa, jeux/an6 et
+  jeux/an6b, ce dernier avec le code final) :
+  - C : la bande en marche, Q en pause : la marche finit, la bande reste,
+    la nouvelle "La bande s'arrête là où elle est." (sa, 0008 a 0010) ; un
+    clic sur la bande en marche, en pause : de meme, elle reste choisie
+    (0014 a 0016) ; la bulle du bouton au survol (0007) ; une marche de 8
+    semaines a la vitesse 5, Q 0,4 s apres : arretee apres 2 semaines (0065
+    a 0070). PAS JOUE : un clic sur la bande qui bouge, le temps tournant
+    (la main du pilote clique une image trop tard : a la vitesse 3 la bande
+    a deja bouge) ; c'est le test qui le fait (le jeton lu a l'image).
+  - J : le repere, bande hors de l'ecran apres "Fuir devant le feu" : un
+    cadre de touche "Tab" puis "votre bande" (sa, 0046, agrandi) ; Tab y
+    mene (0049).
+  - M : "À décider : Le grand troupeau" part a la reponse (sa, 0024 a
+    0027). La nouvelle venue avec la pause ne finissait pas d'arriver
+    (M2, sa 0021) : corrige, revu (an6, 0017 : au bord des autres).
+  - D : la souris sur une nouvelle, le temps tournant : sa place reste,
+    les autres partent en laissant leur place vide, les nouvelles venues
+    vont au bout (sa 0088 a 0090 ; an6 0025 a 0032) ; la souris sur la place
+    vide, la pile se resserrait sous elle (D2, sa 0092) : corrige, revu (an6
+    0028 a 0035 : la pile tient tant que la souris y est). La colonne de
+    gauche : cachee sous l'arbre des savoirs, elle a garde ses places, puis
+    s'est resserree, la souris ailleurs (sa 0039, 0040). PAS JOUE : le cas
+    exact du testeur (une alerte qui part juste avant le clic sur la carte
+    d'evenement) ; le test le fait.
+  - 11 : l'arbre ouvert, une carte arrive, "Pause : une décision" ; Espace
+    bien apres : une semaine plus tard le temps s'arrete encore pour elle
+    (an6, 0008 a 0012) ; l'arbre ferme, la carte vue 2,5 s, Espace : le temps
+    court (0017 a 0019). Trouve en jouant : 11b (sa, 0033 a 0039, "Décidé
+    d'office (L'étoile chevelue)"), 11c (an6, 0017 a 0022, "Décidé d'office
+    (Une querelle de chasseurs)" deux secondes apres Espace). 11b corrige et
+    revu ; 11c corrige et rejoue (jeux/an6b, 0009 a 0018 : an 6 semaine 36,
+    "Pause : une décision", la nouvelle "Dernière semaine pour décider : Une
+    querelle de chasseurs. Sinon, d'office : Partager les terres de
+    chasse.", la carte "encore 1 sem." ; relance, elle se decide d'office
+    la semaine d'apres, et la nouvelle de la derniere semaine s'en va).
+  - B : deux pauses "Pause : famine" en jouant (sa, an 5 semaine 4 ; an6,
+    an 6 semaine 48), une par famine ; PAS RENCONTRE en jouant : la bande du
+    chef qui commence a mourir de faim au milieu d'une autre famine, ni la
+    famine venue avec une carte (les tests le font).
+  - I : en pause, la touche 3 puis la touche 5 ont relance le temps a leur
+    vitesse (sa, 0018, 0053).
+  Mesure (O) : 20 s de temps qui tourne, sans geste, 1536x864, sur des
+  copies, en alternant main (61670b2) et ce tour (essais_temps/t5/
+  mesure_marche.py). Images au-dessus de 50 ms par 20 s :
+    sa partie, vitesse 3 : main 2 et 1 (pire 56 et 68 ms) ; ce tour 0 (pire
+      35 ms ; une seconde mesure, troublee par les essais d'un autre agent,
+      ecartee) ;
+    sa partie, vitesse 5 : main 2 et 1 (pire 78 et 54) ; ce tour 1 et 0
+      (pire 64 et 47) ;
+    l'an 6, vitesse 3 : main 1 et 0 (pire 52 et 47) ; ce tour 1 et 0 (pire
+      55 et 43) ;
+    l'an 6, vitesse 5, machine au calme : main 0, 0 et 1 (pire 58) ; ce tour
+      1, 0 et 0 (pire 57).
+  L'assemblage d'avant ce tour (e22df23) : 20 a 74 images au-dessus de
+  50 ms par 20 s sur sa partie (machine chargee). Dans les parties
+  pilotees : 17 ms par image en moyenne au calme, jusqu'a 40 ms quand
+  d'autres essais tournaient.
+  Teste : chaque defaut a son test, qui echoue sans sa correction (verifie
+  en remettant l'ancien comportement : la tenue des piles, la nouvelle qui
+  finit d'arriver, la carte cachee, la derniere semaine, la pile qui monte
+  hors de son bloc) : tests/test_pause_et_saison.py (la marche arretee, la
+  colonne et les nouvelles sous la souris, la place vide, les nouvelles
+  d'etat, la garde depuis l'arrivee, la carte cachee, la derniere semaine,
+  les trois famines), tests/test_le_temps_et_les_gestes.py (le repere),
+  tests/test_nombres.py (l'ecran fige le temps de l'image de la semaine).
+  Trois tests d'avant changes, parce que le jeu a change : la carte
+  ouverte puis laissee arrete le temps a sa derniere semaine (11c) ; un
+  test qui appelle la fin de semaine a la main prend ensuite l'image de la
+  semaine (TickRunner.finish), comme les images qui suivent dans le jeu ;
+  la colonne et la nouvelle d'un savoir fini viennent avec cette image,
+  quelques images plus tard (une seconde au plus, la machine chargee ; le
+  test attendait deux images, et a echoue une fois sous la charge).
+
+11.4 CE QUI RESTE IMPARFAIT
+  - O : le but (aucune image au-dessus de 50 ms) n'est pas tout a fait
+    atteint : au calme, 0 a 1 image par 20 s, comme main ; quand d'autres
+    essais chargent la machine, toutes les versions en ont beaucoup. Ce qui
+    reste : la prevision de la disette dans les situations (environ 30 ms
+    dans une image, une fois par semaine) et des pointes du dessin. A la
+    vitesse 5, ce tour fait environ 9 % de semaines de moins que main (143
+    contre 158 en 20 s, l'an 6) : l'image de la semaine se fait en
+    morceaux, et la semaine suivante attend qu'elle soit finie.
+  - A la vitesse 5, une semaine dure environ 0,15 s : arreter une marche a
+    temps demande la touche Q ; un clic sur une bande qui court est
+    difficile (c'est la vitesse, pas le bouton).
+  - Une carte vue puis laissee se decide d'office apres sa derniere semaine
+    (la pause de la derniere semaine previent une fois). Quand une
+    cinquieme carte arrive (events.MAX_PENDING = 4), la plus ancienne se
+    decide d'office SANS cette pause (la simulation le fait au moment ou la
+    carte arrive) : rare, quatre cartes laissees en attente.
+  - L'arbre des savoirs ouvert, une carte non vue arrete le temps a chaque
+    semaine tant qu'il ne la regarde pas (voulu : la pause dit pourquoi,
+    et un clic sur l'etiquette ouvre la carte) ; un joueur pourrait trouver
+    cela insistant.
+  - Une pile tient tant que la souris est dans sa zone, meme sur ses
+    places vides ; si, tenue, elle cachait ce qui se verrait resserree (des
+    nouvelles hors de leur bloc, des cartes sous le plancher de la
+    colonne), elle se resserre quand meme, sous la souris (plutot que d'en
+    perdre). Teste pour les nouvelles ; pour la colonne, pas de test (a
+    1536x864 elle n'y arrive pas).
+  - De la meme famille, pas a moi : le tutoriel, "Passer" vient la ou etait
+    "Suivant" (le testeur, G) ; la liste des Decisions bouge sous le filtre
+    "Possibles", mais un clic n'y fait que choisir la fiche a montrer.
+  - Les touches de vitesse sont 1 a 5 de la rangee du haut (pygame.K_1 a
+    K_5 ; le pave numerique n'est pas lu) ; pas verifie sur un clavier
+    AZERTY, ou cette rangee porte & é " ' ( sans Maj.
+
+11.5 REGLES NOUVELLES (a reporter dans docs/code/ajouter-un-systeme.txt,
+     section 4, a leur theme)
+  - CE QUI SE FAIT UNE FOIS PAR SEMAINE POUR L'ECRAN SE FAIT EN MORCEAUX
+    (un travail de sim.TickRunner), jamais d'un bloc dans l'image de fin de
+    semaine ; pendant qu'il se fait, l'ecran est fige (hold_screen) et
+    change en une fois. Le mesurer sur SA partie, le temps tournant a la
+    vitesse 3 et 5, en alternant avec la version d'avant.
+  - UNE PILE (la colonne de gauche, les nouvelles, toute liste qui se
+    refait) NE BOUGE PAS SOUS LA SOURIS (layout.StackHold) ni cachee ;
+    une pile nouvelle s'en sert. Ce qu'elle quitte ne prend pas de clic
+    sur la carte du monde pendant STACK_MOVED.
+  - TOUT ORDRE A SON CONTRAIRE : une marche s'arrete ("Arrêter [Q]", un
+    clic sur la bande), par le meme chemin que les ordres (commands).
+  - UNE NOUVELLE QUI DIT UN ETAT S'EN VA OU SE MET A JOUR DES QUE L'ETAT
+    CHANGE, en pause aussi (Play._news_truth : une nouvelle de ce genre
+    s'y ajoute, news_live).
+  - LA PAUSE DE FAMINE : une par famine, jamais en rafale ; toujours
+    quand la bande du chef commence a mourir de faim ; un nouvel hiver qui
+    affame est une nouvelle famine ; une famine venue avec une carte
+    attend sa reponse.
+  - LA GARDE CONTRE LA REPRISE COMPTE DEPUIS QUE LA CAUSE ARRIVE POUR LE
+    JOUEUR ; une carte coupee court (moins de CARD_SEEN, jamais ouverte)
+    n'est pas vue. VUE VEUT DIRE MONTREE : le temps ou elle etait dessinee
+    a decouvert, pas le temps depuis la pause (Play._cards_watch).
+  - RIEN NE SE DECIDE D'OFFICE SANS PREVENIR : avant la semaine ou une carte
+    se deciderait seule, le temps s'arrete une fois et dit ce qui sera
+    fait. Le juger en SECONDES a la vitesse 3 et 5, pas en semaines.
+  - LA BOITE D'UNE PILE VA JUSQU'A SON BORD (StackHold(anchor)) : une place
+    laissee vide est encore la pile.
+  - EN PAUSE, CE QUI ARRIVE FINIT D'ARRIVER (un glissement, un fondu), puis
+    se fige.
+  - UN REPERE DIT CE QU'IL EST : une touche se dessine comme une touche,
+    et dit ce qu'elle fait ("Tab" + "votre bande").
+  - UN TEST QUI LIT L'ECRAN APRES UNE FIN DE SEMAINE ATTEND QUE SON IMAGE
+    SOIT PRISE (TickRunner.finish, ou les images jusqu'a ce qu'elle le
+    soit, avec une borne en secondes), jamais un nombre fixe d'images : les
+    morceaux suivent le temps de la machine.
+  A reporter aussi : carte-du-depot (partie : CARD_SEEN, _resuming,
+  cards_opened, _news_truth, news_live, DECIDE_NEWS, RISK_NEWS,
+  CRISIS_OVER, BASE_NEWS, LAST_WEEK_NEWS, TOAST_SETTLE, cards_shown,
+  _cards_watch, cards_called, _last_week_news, famine_summer, famine_pending, _famine_starts,
+  _week_taken ; partie_carte : halt_band, PICK_DOUBLE ; layout :
+  StackHold (anchor), STACK_HOLD, STACK_MOVED, can_halt, HALT_LABEL, HALT_HINT,
+  HALT_SHORT_HINT ; render : remember_week_steps, vacated, ui_now,
+  finder_label, FINDER_KEY, FINDER_LABEL ; render_objectifs :
+  draw_column, column_cards_seen ; render_panels : column_cards ; gamestate : screen_held,
+  hold_screen, held_hit, SCREEN_MEMOS ; decisions : game_map) ; README :
+  "Arrêter [Q]", "un clic sur la bande en marche l'arrête", "la colonne
+  ne bouge pas sous la souris", "la dernière semaine d'une carte arrête
+  le temps".

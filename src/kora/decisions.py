@@ -686,13 +686,40 @@ def _game_text(n: int) -> str:
     return "aucun" if n == 0 else ("1 seul" if n == 1 else str(n))
 
 
+def game_map(world) -> bytes:
+    """LA CARTE DU GIBIER : un octet par lieu (1 : un gibier y est, PRESENT
+    au moins), faite une fois par monde (ses ressources ne changent jamais :
+    World.resources, des octets). Le meme test que world.resource(h, g) >=
+    PRESENT, lu d'un coup (2026-12-08, cinquieme tour : chercher le gibier le
+    plus proche lisait 300 000 ressources, 30 ms, chaque semaine : une
+    saccade du temps qui tourne)."""
+    hit = world.__dict__.get("_game_map")
+    if hit is not None:
+        return hit
+    n = world.width * world.height
+    # La plus petite valeur d'octet v telle que v / 255.0 >= PRESENT.
+    cut = next((v for v in range(256) if v / 255.0 >= PRESENT), 256)
+    table = bytes(1 if v >= cut else 0 for v in range(256))
+    found = 0
+    for g in GAME:
+        layer = world.resources.get(g)
+        if layer is not None and len(layer) == n:
+            found |= int.from_bytes(bytes(layer).translate(table), "big")
+    mask = found.to_bytes(n, "big")
+    world.__dict__["_game_map"] = mask
+    return mask
+
+
 def _nearest_game(state, where):
     """(distance en lieues, cap en mots) du lieu a gibier le plus proche,
     jusqu'a HUNT_LOOK lieues, ou None."""
     world = state.world
     best = None
+    mask = game_map(world)
+    width = world.width
     for h in points.around(world, where, HUNT_LOOK):
-        if not any(world.resource(h, g) >= PRESENT for g in GAME):
+        idx = world._index(h)
+        if idx is None or not mask[idx[1] * width + idx[0]]:
             continue
         d = points.lieux(world, where, h)
         if best is None or (d, h.q, h.r) < best[:3]:
