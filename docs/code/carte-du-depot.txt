@@ -148,8 +148,9 @@ ETAGE 1  le temps, les fiches
     l'ecran), avec la case ou elles se passent (un clic y emmene la camera).
     classes : LogKind, LogEntry, GameLog
     fonctions : repeat_key, merged_text, repeat_text, group_repeats,
-      season_fr, terrain_fr
-    constantes : KIND_RULE, LOG_CAP, FILTER_ALL, FILTERS
+      season_fr, shown_text, terrain_fr
+    constantes : KIND_RULE, LOG_CAP, FILTER_ALL, FILTERS, SEASON_THE,
+      SEASON_FROM, SEASON_TOWARD
 
   resources.py
     Ressources du pays : des couches continues sur toute la planete.
@@ -927,9 +928,10 @@ ETAGE -  l'interface (pygame)
     LA PARTIE A L'ECRAN : la classe Play (une partie qu'on joue, seul ou a
     plusieurs) et la fenetre des reglages.
     classes : Settings, Play
-    fonctions : keep_toasts, view_dict, fresh_ui
+    fonctions : keep_toasts, view_dict, fresh_ui, pause_prefs
     constantes : TOAST_LIFE, RESEARCH_TOAST_LIFE, MAX_TOASTS,
-      AUTOSAVE_SECONDS, GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
+      AUTOSAVE_SECONDS, PAUSE_PREFS, PAUSE_WHY, FAMINE_PAUSE_GAP,
+      GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
 
   partie_carte.py
     LA PARTIE A L'ECRAN, COTE CARTE : la souris sur la planete, le clavier,
@@ -955,7 +957,8 @@ ETAGE -  l'interface (pygame)
     se pose dessus, la barre du haut, les onglets lateraux, les fiches.
     classes : Renderer
     fonctions : band_gauges, attachment_tip, band_slot, learnable_now,
-      shown_between_weeks, card_view, hud_accounts, draw_age_tip, draw_journal
+      shown_between_weeks, hud_date, card_view, hud_accounts, band_who_fr,
+      band_place_fr, season_tip, draw_age_tip, draw_journal
     constantes : TAB_ICONS, SEASON_ICONS, KIND_ICONS, BAND_ICONS,
       MAP_MODE_ICONS, SEASON_FR, INSPECT_MAX_W, PAUSE_GAP, FINDER_OUT,
       FINDER_MARGIN, REFINE_BUDGET, REFINE_SHARE, REFINE_CHUNK, REF_BUDGET,
@@ -1033,8 +1036,8 @@ ETAGE -  l'interface (pygame)
       mp_menu_layout, mp_menu_hit, draw_mp_menu, lobby_layout, lobby_hit,
       draw_lobby, draw_mp_overlay
     constantes : PALETTE, NAME_MAX, TITLE_ZOOM, TITLE_SHIFT, BONUS_ICONS,
-      TITLE_ITEMS, VOLUME_STEP, LOAD_ROW, LOAD_W, START_LABEL, TUTO_PLANET,
-      TUTO_SEED, ADDRESS_MAX, MP_ITEMS, MP_HELP, CHAT_SHOWN
+      TITLE_ITEMS, VOLUME_STEP, PAUSE_ROWS, LOAD_ROW, LOAD_W, START_LABEL,
+      TUTO_PLANET, TUTO_SEED, ADDRESS_MAX, MP_ITEMS, MP_HELP, CHAT_SHOWN
 
   render_numbers.py
     L'onglet LES NOMBRES de l'ecran des savoirs (numbers.py).
@@ -1364,7 +1367,20 @@ ETAGE -  l'interface (pygame)
                                       sur un savoir possible :
                                       ScreenClicks.open_savoirs,
                                       objectifs.next_techs
-  Le genre d'une ligne du journal     log.KIND_RULE
+  Le genre d'une ligne du journal     log.KIND_RULE ; la ligne dite au
+                                      joueur : log.shown_text (SEASON_THE,
+                                      SEASON_FROM)
+  La pause automatique (une carte,    partie.PAUSE_PREFS, PAUSE_WHY,
+  une famine ; en solo)               FAMINE_PAUSE_GAP, pause_prefs,
+                                      Settings.toggle_pause, Play._week_done,
+                                      Play._pause_reason, Play._pause_who ;
+                                      ses oui/non : render_menu.PAUSE_ROWS
+  Ce qui se prend entre deux          sim.TickRunner.on_week -> Play._week_done
+  semaines                            (Renderer.remember_week, week_seq)
+  La saison de sa bande (la barre)    Renderer.hud_season, render.season_tip,
+                                      band_place_fr ; la nouvelle :
+                                      Play._season_news ; le clic : layout
+                                      .hud_hit "season" -> MapInput.find_band
   Un effet sans objet (quand on       events.VOID, events.MISSING_WORDS
   repond a une carte)
   L'alerte de vivres (d'ici quand)    bands.near, bands.tight_later,
@@ -1625,6 +1641,8 @@ ETAGE -  l'interface (pygame)
                               fenetre).
   test_path.py                Les chemins (path.py) : A* en ligne droite,
                               trois semaines pour douze
+  test_pause_et_saison.py     La pause qui vient seule et la saison de la
+                              bande (2026-12-08, troisieme
   test_peoples.py             Peuples en donnees : cultures, noms, couleurs,
                               petits peuples.
   test_persist.py             La sauvegarde (persist.py) : aller-retour

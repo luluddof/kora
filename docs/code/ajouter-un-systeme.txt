@@ -331,6 +331,19 @@ La carte du depot (section 4) donne cet ordre en detail.
     risque de disette fait sa propre prevision et rejoue d'abord la semaine
     en cours) : une partie avec fenetre et la meme sans fenetre donnaient
     deux risques differents (2026-12-08).
+  - LE TEMPS NE S'ARRETE SEUL QUE POUR CE QUI ATTEND LE JOUEUR, EN SOLO
+    (2026-12-08, son choix) : une carte a decider, une famine qui commence ;
+    jamais un combat, jamais en reseau. Chaque sorte a son reglage
+    (reglages.json, la fenetre des Reglages : partie.PAUSE_PREFS) ;
+    l'etiquette dit pourquoi, sa bulle dit qui et comment l'enlever ; une
+    meme cause ne l'arrete qu'une fois.
+  - CE QUI SE PREND ENTRE DEUX SEMAINES SE PREND DANS TickRunner.on_week
+    (Play._week_done), jamais en attendant une image : aux vitesses 3 a 5,
+    les images ne tombent presque jamais entre deux semaines (6 a 43 %
+    mesures ; "C'est l'hiver" ne venait jamais a la vitesse 5).
+  - LES TESTS NE LISENT JAMAIS LES REGLAGES DU JOUEUR (tests/conftest.py :
+    un reglages.json a eux, les pauses enlevees ; un test qui veut une
+    pause la remet).
 4.2 Les ordres, les joueurs, le multijoueur
   - Tout changement de la partie par l'interface passe par commands.py (un
     ordre) ; l'interface lit state.viewer, jamais PLAYER_TRIBE_ID ; un
@@ -623,7 +636,11 @@ La carte du depot (section 4) donne cet ordre en detail.
     la vraie camera (partie_carte.known_places), avec ses marges (les bords
     de l'ecran, le disque de la planete), jamais un echantillon de points
     de l'ecran : une petite tache passe entre eux (2026-12-04 : de tout
-    loin, les fleches ne bougeaient presque plus).
+    loin, les fleches ne bougeaient presque plus).  - LA SAISON MONTREE EST CELLE DU LIEU (World.hex_season) : la barre dit
+    celle de sa bande, comme la fiche ; une nouvelle dit quand elle la
+    gagne ; le calendrier n'est dit que dans la bulle. Dans Kora l'hiver
+    part des DEUX poles (World.seed_season) : le sud a les memes saisons
+    que le nord (2026-12-08).
 4.10 L'interface, le dessin, les textes, le son
   - Tout dessin passe par theme.py (couleurs C, theme.font(role),
     theme.panel / button / medallion) : jamais de couleur ni de police en
@@ -961,7 +978,7 @@ Les plus gros modules (a decouper quand un chantier y touche, et
 seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
-  render.py              ~3400 lignes
+  render.py              ~3500 lignes
   globe_draw.py          ~2300 lignes
   situations.py          ~2100 lignes
   events.py              ~1900 lignes
@@ -978,6 +995,7 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   world.py               ~1300 lignes
   decisions.py           ~1300 lignes
   partie_carte.py        ~1300 lignes
+  partie.py              ~1100 lignes
   layout.py              ~1100 lignes
   render_menu.py         ~1100 lignes
   ai.py                  ~1100 lignes

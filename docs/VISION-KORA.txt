@@ -1290,6 +1290,19 @@ lente, bandes dessinees petites a taille fixe.
     l'echelle de Windows, un reglage "Taille de l'interface". (1) et (2)
     avec le troisieme tour du temps ; (3) etudiee a part (spec 2026-12-08-
     l-image-nette.txt), un chantier a elle, publie apres.
+  - Le troisieme tour (spec du temps, section 9) : en solo, le temps
+    s'arrete a la fin de la semaine ou arrive une carte a decider ("Pause :
+    une decision") ou une famine qui commence ("Pause : famine", la bulle
+    nomme le clan) ; jamais un combat, jamais en reseau ; deux oui/non dans
+    les Reglages. La barre dit la saison la ou est sa bande (sa bulle, son
+    clic qui y mene ; "C'est l'hiver la ou est la bande d'Ilta"). Trouve en
+    jouant a la vitesse 5 : les images ne tombent presque jamais entre deux
+    semaines ("C'est l'hiver" ne venait jamais, des nouvelles en retard de
+    10 semaines) : l'instantane se prend a la fin de chaque semaine
+    (TickRunner.on_week). A savoir : dans Kora l'hiver part des deux poles,
+    le sud a donc les memes saisons que le nord.
+    Restent a lui : deux pauses si deux clans ont faim a des semaines
+    d'ecart (voulu) ; deux nouvelles par saison (le calendrier et sa bande).
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
@@ -1432,6 +1445,9 @@ tour apres un testeur aveugle (la pause dans la barre, la recherche qui
 s'arrete se dit, le repere de la bande derriere la planete ; la prevision
 juste a la vitesse 5, les nombres d'entre deux semaines ; la place aux
 textes, des bulles, "Une idee neuve" jamais d'office, le journal range).
+Et (son choix du 2026-12-08) : la pause automatique a l'arrivee d'une carte
+a decider ou d'une famine (en solo, reglable) ; la saison de sa bande dans
+la barre du haut.
 
 LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
 
