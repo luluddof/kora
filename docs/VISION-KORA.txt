@@ -1303,6 +1303,39 @@ lente, bandes dessinees petites a taille fixe.
     le sud a donc les memes saisons que le nord.
     Restent a lui : deux pauses si deux clans ont faim a des semaines
     d'ecart (voulu) ; deux nouvelles par saison (le calendrier et sa bande).
+  - Un testeur qui ne connait pas le code a rejoue l'ensemble (sa partie
+    de l'an 1 a l'an 9, une partie a l'an 6, une partie neuve et le
+    tutoriel) : 20 defauts. Les plus graves, vus aussi sur ses images :
+    l'alerte grondait un clan DEJA en marche vers une terre riche ; apres
+    "Reunir" avec un clan affame, la bande du chef (198 vivres) etait dite
+    "la faim tue" et le temps s'arretait. Corriges en un tour de plus :
+    - les nombres : la prevision d'une bande en marche se fait la ou elle
+      sera ("il marche vers une terre ou il passera l'hiver, arrivee dans 2
+      sem.") ; les deux moities d'une bande scindee au meme point ; "la faim
+      tue" seulement si elle ne peut pas manger ; Reunir dit qui rejoint qui
+      et se propose a un clan affame pres d'une bande riche ; une partie
+      neuve ne rejoue plus un hiver au printemps ; la jauge et la phrase
+      disent la meme chose ;
+    - le temps : une pause de famine par episode du peuple (il en avait eu
+      4 en un an) ; repondre a la carte relance le temps ; Espace attend
+      0,5 s apres une pause venue seule ; en pause les nouvelles restent ;
+      un clic sur l'etiquette mene a la cause ; un clic sur ce qui vient de
+      disparaitre ne donne jamais d'ordre (sa bande partait seule) ; la
+      saison du panneau Decisions ; "un savoir a votre portee" ; le
+      chargement dit ce qu'il fait ; "Retour a la partie" ;
+    - l'arbre : le tutoriel attend le Suivant du joueur et ne cache plus ce
+      qu'il montre ; une carte nomme son lieu et a un "Voir" ; un gain borne
+      par une reserve pleine le dit ; la fiche d'un lieu ne couvre plus la
+      fiche de la bande ; l'arbre ne se repeint plus a chaque image.
+    Empreinte : deux changements voulus du jeu (la "source chaude" ne se
+    choisit plus sans savoir camper ; la moitie scindee au meme point),
+    chacun prouve seul.
+  - L'IMAGE NETTE (spec 2026-12-08-l-image-nette.txt, branche essai/dpi) :
+    une facade de pygame dessine en coordonnees logiques sur des pixels
+    vrais ; a 100 % l'image est identique au pixel pres (72 vues sur 80 ;
+    les 8 autres : la nouvelle ligne des Reglages) ; le reglage "Taille de
+    l'interface" (Automatique, 100, 125, 150 %) ; l'exe n'est plus etire.
+    Reste : la vitesse mesuree au repos, et la jouer dans une vraie fenetre.
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)

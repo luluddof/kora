@@ -163,6 +163,8 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
 - **Espace** : pause. **1 à 5** : vitesse du temps (seule la vitesse qui tourne s'allume ; en pause, la barre du haut le dit en mots).
   Le temps s'arrête seul quand une carte à décider arrive ou qu'une famine commence (en solo ; les Réglages
   permettent de l'enlever, pour l'une ou l'autre). La saison de la barre du haut est celle de votre bande.
+  Un clic sur l'étiquette de la pause mène à sa cause (la carte, la bande affamée) ; répondre à la carte relance
+  le temps. Dans le menu (**Échap**), *Retour à la partie* ferme le menu sans toucher au temps.
   Une partie qu'on ouvre attend en pause : le temps ne part qu'avec **Espace** ou un clic. L'écran ne se fige plus pendant les semaines lourdes d'une partie
   avancée : la semaine se calcule par petits morceaux, entre deux images (F3 montre la vitesse vraiment tenue).
 - Survolez une case pour voir ce qu'elle produit et ce qu'y coûte la marche (chaque case varie un peu, doucement

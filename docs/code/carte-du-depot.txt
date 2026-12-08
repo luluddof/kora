@@ -205,7 +205,7 @@ ETAGE 3  ce qui s'y pose
     peuvent varier").
     fonctions : center, cell_of, delta, length, point_of, site_point, where,
       lieux, cells_near, around, heading8, apart, before, crossed, to_colrow,
-      from_colrow, aim_of, route, march, weeks_along
+      from_colrow, aim_of, route, march, weeks_along, walk_along
     constantes : FINE, STEP, MEET, NEAR, LOOK, NEAR_CACHE_CELLS
 
   atlas.py
@@ -326,17 +326,19 @@ ETAGE 5  LES SYSTEMES
     LES BANDES ET LEURS PEUPLES : les outils que tous les systemes partagent.
     fonctions : build_band_grid, bands_near, new_band_id, is_shielded,
       gain_prestige, bonus_of, costs_of, weeks_between, food_weeks,
-      campaign_weeks, stock_max, forage_hexes, local_season, forecast,
-      provisions, margin_weeks, food_verdict, tight_later, near, emptied,
-      short_now, foragers, forage_now, food_warning, risk_forecast, set_goto,
-      set_goto_steps, pursuit_path, set_march_to_band, tribe_band_count,
-      can_split, civ_band_cap, civ_band_count, max_bands_of, settler_people,
-      split_band, welded_left, merge_mates, merge_bands, merge_text, is_army,
-      fighters
+      campaign_weeks, stock_max, forage_hexes, local_season, season_line,
+      forecast, provisions, route_of, margin_weeks, food_verdict, tight_later,
+      near, emptied, short_now, foragers, forage_now, food_warning,
+      risk_forecast, set_goto, set_goto_steps, pursuit_path,
+      set_march_to_band, tribe_band_count, can_split, civ_band_cap,
+      civ_band_count, max_bands_of, settler_people, split_band, welded_left,
+      merge_mates, rich_mate, merge_bands, merge_plan, merge_parts,
+      merge_text, merge_words, is_army, fighters
     constantes : FORAGE_RADIUS, STOCK_MAX_FACTOR, SPLIT_MIN_POP,
       MAX_BANDS_PER_TRIBE, GRID, WALK_COST, CAMPAIGN_EAT, LEAN_HORIZON,
-      PRESSURE_PER, WORN, RECOVERY, WARN_WEEKS, TIGHT_WEEKS, SHORT_TIGHT,
-      FULL_SHARE, WELD_WEEKS, WELD_MIN, MERGE_NEAR, MERGE_CALL, CLAN_SHARE
+      PRESSURE_PER, WORN, RECOVERY, SEASON_ORDER, WARN_WEEKS, TIGHT_WEEKS,
+      SHORT_TIGHT, FULL_SHARE, WELD_WEEKS, WELD_MIN, MERGE_NEAR, MERGE_CALL,
+      CLAN_SHARE
 
   chiefs.py
     Chefs, clans et emprise.
@@ -665,16 +667,16 @@ ETAGE 5  LES SYSTEMES
   events.py
     Evenements en chaines (voir la spec 2026-09-24, section 8).
     classes : Follow, Outcome, Option, Event, Instance, Book
-    fonctions : names, check, conds_ok, relation_key, camp_out_count,
-      void_reason, apply, options_for, vocabulary, effect_kinds,
-      condition_kinds, effect_text, effect_tone, summary_chips, summarize,
-      details, fire, resolve, choose, default_index, decide_default, find,
-      pending, text_for, hook, monthly, monthly_steps, weekly, copy_book,
-      to_json, from_json
+    fonctions : place_of, names, check, conds_ok, relation_key,
+      camp_out_count, void_reason, short_reason, apply, options_for,
+      vocabulary, effect_kinds, condition_kinds, effect_text, effect_tone,
+      summary_chips, summarize, details, fire, resolve, choose, default_index,
+      decide_default, find, pending, text_for, hook, monthly, monthly_steps,
+      weekly, copy_book, to_json, from_json
     constantes : PLAYER_GAP, RIVAL_RENOWN, AI_GAP, PULSE_CAP, MAX_PENDING,
       MOOD_COLORS, EVENTS, MISSING_WORDS, RELATION_KEYS, RELATION_BOUNDS,
-      VOID, VOID_HINT, EFFECT_TEXT, FLAG_TEXT, OFFERS, PULSES_PER_PIECE,
-      BANDS_PER_PIECE
+      VOID, VOID_HINT, NOTHING, FOOD_ENOUGH, SHORT, EFFECT_TEXT, FLAG_TEXT,
+      OFFERS, PULSES_PER_PIECE, BANDS_PER_PIECE
 
   decisions.py
     LES DECISIONS (l'onglet Decisions, a la Crusader Kings 3, Europa
@@ -720,8 +722,8 @@ ETAGE 6  l'IA des bandes, les ordres
 
   orders.py
     Ordres du joueur a une bande : ce qu'elle peut faire, et sinon pourquoi.
-    fonctions : obeys, band_actions, camp_label, hints, labels, perform,
-      attack_preview
+    fonctions : obeys, band_actions, camp_label, hints, merge_hint, labels,
+      perform, attack_preview
     constantes : ACTIONS, INDOCILE, GRANARY, TROOP_CAMP, HOMEBOUND
 
   wars.py
@@ -920,7 +922,7 @@ ETAGE -  l'interface (pygame)
     debut ne dit pas quoi faire", "l'essentiel se noie").
     fonctions : farmland_spot, chemin, goal_tech, research_idle, next_techs,
       next_line, treasury_alert, wars_alert, alertes, village_tips,
-      food_state, band_food
+      food_state, band_food, empty_note, dip_words, dip_parts, merge_help
     constantes : CAMP_TECH, VILLAGE_TECH, MAX_ALERTS, GRAVITY, LAND_LOOK,
       NEXT_TECHS, WAR_NEWS, FOOD_TONES
 
@@ -929,9 +931,9 @@ ETAGE -  l'interface (pygame)
     plusieurs) et la fenetre des reglages.
     classes : Settings, Play
     fonctions : keep_toasts, view_dict, fresh_ui, pause_prefs
-    constantes : TOAST_LIFE, RESEARCH_TOAST_LIFE, MAX_TOASTS,
+    constantes : TOAST_LIFE, RESEARCH_TOAST_LIFE, MAX_TOASTS, DISETTE_NEWS,
       AUTOSAVE_SECONDS, PAUSE_PREFS, PAUSE_WHY, FAMINE_PAUSE_GAP,
-      GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
+      RESUME_GUARD, GHOST_CLICK, GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
 
   partie_carte.py
     LA PARTIE A L'ECRAN, COTE CARTE : la souris sur la planete, le clavier,
@@ -1077,12 +1079,12 @@ ETAGE -  l'interface (pygame)
   render_tech.py
     Ecran des savoirs, dans l'esprit de Victoria 3.
     fonctions : research_tip, SMALL_FONTS, medallion, prepare, focus_cam,
-      framed, draw, missing_first
+      framed, draw, forget, missing_first
     constantes : GOLD, GOLD_DIM, GOLD_DEEP, INK, SOFT, NOTE, GOOD, BAD, STYLE,
       STATE_LABEL, VOIE_COLORS, ERA_STYLE, BRANCH_ICONS, MEDAL_STATE,
       TURN_GOLD, ROMAN, ERA_WORDS, RESEARCH_STYLE, NAME_GAP, NAME_SQUEEZE,
-      ZOOM_FONT_SHARE, FRAME_ZOOMS, GUTTER_FONTS, ERA_FONTS, LEGEND,
-      LEGEND_BG, FICHE_BG, TIP_BG
+      ZOOM_FONT_SHARE, FRAME_ZOOMS, GUTTER_FONTS, ERA_FONTS, CANVAS_FRAMES,
+      LEGEND, LEGEND_BG, FICHE_BG, TIP_BG
 
   render_trade.py
     L'ecran Commerce (dans le style de l'ecran du village) :
@@ -1123,8 +1125,8 @@ ETAGE -  l'interface (pygame)
     tutoriel se lance de l'ecran titre (render_menu : Tutoriel) ; dans la
     partie, plus de bouton (2026-10-23 : "il doit etre dans l'ecran titre et
     pas dans le jeu", il cachait le bas des ecrans) : F1 rouvre la fiche.
-    fonctions : tuto_layout, tuto_hit, draw
-    constantes : CARD_W, PAD, HEAD, FOOT
+    fonctions : tuto_layout, tuto_hit, card_spot, draw
+    constantes : CARD_W, PAD, HEAD, FOOT, CLOSE_TIP
 
   render_village.py
     Fenetres du village et des batailles, dans le style de l'ecran des
@@ -1180,7 +1182,7 @@ ETAGE -  l'interface (pygame)
       prepare_step
     constantes : FONT_FILES, ROLES, TEXT_PIXELS, TEXT_CHECK, ICON_FILES,
       PANEL_CACHE, PANEL_STYLE, STROKE_CACHE, CUTS_MAX, GLUE_BEFORE, UNITS,
-      BUTTON_PIXELS, TONES, PREPARE_FONTS, LETTERS, PREPARERS
+      BUTTON_PIXELS, TONES, MAP_CARD_BOTTOM, PREPARE_FONTS, LETTERS, PREPARERS
 
   tree_graph.py
     LE PLACEMENT DE L'ARBRE DES SAVOIRS, comme un graphe (a la Victoria 3).
@@ -1192,7 +1194,7 @@ ETAGE -  l'interface (pygame)
     LE TUTORIEL : les premieres minutes guidees, une fiche a la fois.
     classes : Step
     fonctions : mark, moved_pixels, zoom_ratio, is_open, current, guide_open,
-      guide_close, guide_toggle, go, guide_update, doing
+      guide_close, ask_close, closing, guide_toggle, go, guide_update, doing
     constantes : DONE_PAUSE, TURN_PIXELS, ZOOM_RATIO, STEPS, BY_KEY
 <<< fin auto >>>
 
@@ -1385,6 +1387,20 @@ ETAGE -  l'interface (pygame)
   repond a une carte)
   L'alerte de vivres (d'ici quand)    bands.near, bands.tight_later,
                                       bands.emptied, situations.when_empty
+  La prevision d'une bande en marche  bands.route_of, points.walk_along,
+                                      bands.season_line
+  Reunir : qui rejoint qui            bands.merge_plan, bands.merge_words ;
+                                      le conseil : bands.rich_mate
+  Un clic sur ce qui vient de         partie.GHOST_CLICK, Play.ghost_click,
+  disparaitre (jamais un ordre)       Play._shields_now
+  Apres une pause venue seule         partie.RESUME_GUARD, Play._resume_held,
+                                      Play.pause_tag_click, Play._auto_pause
+  La nouvelle d'un savoir a portee    Play._learnable_news ; la dalle du
+                                      risque tenue a jour : Play._live_news
+  Une carte qui nomme son lieu        events.place_of ; un effet borne :
+                                      events.SHORT
+  Le tutoriel (etapes, sa boite)      tutoriel.py (Step.look, Step.runs_time),
+                                      render_tutoriel.py
   Echap (son ordre)                   partie_carte.MapInput._on_key
   La butee des fleches                partie_carte.known_places,
                                       MapInput._land_in_view (KEY_MARGIN,

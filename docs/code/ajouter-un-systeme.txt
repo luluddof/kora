@@ -344,6 +344,13 @@ La carte du depot (section 4) donne cet ordre en detail.
   - LES TESTS NE LISENT JAMAIS LES REGLAGES DU JOUEUR (tests/conftest.py :
     un reglages.json a eux, les pauses enlevees ; un test qui veut une
     pause la remet).
+  - APRES UNE PAUSE VENUE SEULE (2026-12-08, le testeur) : la famine
+    n'arrete le temps qu'une fois par EPISODE du peuple (8 semaines sans
+    aucune bande affamee entre deux : partie.FAMINE_PAUSE_GAP, famine_last) ;
+    repondre a ce qui a arrete le temps le relance (sauf une autre cause
+    venue avec ; une pause du joueur reste) ; Espace attend 0,5 s
+    (partie.RESUME_GUARD) et l'etiquette le montre ; en pause, les
+    nouvelles ne vieillissent pas.
 4.2 Les ordres, les joueurs, le multijoueur
   - Tout changement de la partie par l'interface passe par commands.py (un
     ordre) ; l'interface lit state.viewer, jamais PLAYER_TRIBE_ID ; un
@@ -494,6 +501,14 @@ La carte du depot (section 4) donne cet ordre en detail.
     PREVOIT (bands.provisions) le lit : une prevision qui oublie un facteur
     de sim se trompe (2026-12-04 : "il manque 2" a un clan de grand
     chasseur qui en gagnait 1).
+  - UNE UNITE EN MARCHE SE PREVOIT LA OU ELLE SERA (2026-12-08) : semaine
+    par semaine, le pas de la carte (points.walk_along, bands.route_of),
+    la saison de ce lieu ; la fiche dit "la ou il va (arrivee dans N
+    semaines)". La saison d'une prevision suit la carte d'abord et ne
+    recule jamais (bands.season_line).
+  - DEUX MOITIES D'UNE BANDE SCINDEE SUR PLACE SONT AU MEME POINT
+    (bands.split_band) : memes lieux, chacune sa part. "La faim tue" = la
+    bande ne peut pas manger cette semaine (sim.band_hunger, l'ecran).
 4.6 La diplomatie et la guerre
   - Un tributaire ne rompt pas son serment : il se revolte (guerre.rebel ;
     l'action "revolte", guerre.revolt_verdict), pas avant guerre.oath_left,
@@ -586,6 +601,11 @@ La carte du depot (section 4) donne cet ordre en detail.
     dans events.VOID ; un texte d'evenement n'a jamais d'accolade nue
     (events.MISSING_WORDS) (2026-12-08 : "Une idee neuve" sans savoir en
     cours se faisait d'office).
+  - UN EFFET BORNE LE DIT QUAND ON REPOND (events.SHORT : "+3 seulement"),
+    comme un effet sans objet (VOID) : un effet nouveau qui remplit une
+    reserve, un attachement, un prestige, un savoir a sa ligne dans SHORT.
+    UNE CARTE QUI PARLE D'UNE BANDE OU D'UN LIEU le nomme (jamais "ici") et
+    a un "Voir" (events.place_of) ; sa nouvelle porte le lieu (2026-12-08).
 
 4.8 Les situations
   - Une situation nouvelle = une classe Spec dans situations.py (contexte,
@@ -640,7 +660,13 @@ La carte du depot (section 4) donne cet ordre en detail.
     celle de sa bande, comme la fiche ; une nouvelle dit quand elle la
     gagne ; le calendrier n'est dit que dans la bulle. Dans Kora l'hiver
     part des DEUX poles (World.seed_season) : le sud a les memes saisons
-    que le nord (2026-12-08).
+    que le nord (2026-12-08).  - UNE MARQUE SUR LA CARTE EVITE TOUTE L'INTERFACE (la barre, les onglets,
+    la colonne de gauche, la fiche, les nouvelles : Renderer.
+    _route_label_place) : elle change de cote, ou ne se dessine pas. Un
+    lieu sous une bande se dessine a cote d'elle (draw_sites). Un panneau
+    qui s'ouvre sur la bande choisie la laisse voir (la camera glisse une
+    fois : panel_follow) (2026-12-08).
+
 4.10 L'interface, le dessin, les textes, le son
   - Tout dessin passe par theme.py (couleurs C, theme.font(role),
     theme.panel / button / medallion) : jamais de couleur ni de police en
@@ -942,6 +968,35 @@ La carte du depot (section 4) donne cet ordre en detail.
     (l'arbre s'ouvre sur un savoir qu'Apprendre apprend : objectifs.
     next_techs). UNE NOUVELLE QUI DEMANDE UN GESTE garde sa place dans une
     rafale (partie.keep_toasts).
+  - (2026-12-08, apres le testeur) UN CLIC LA OU UNE CHOSE CLIQUABLE A
+    DISPARU IL Y A MOINS DE 0,5 S NE DONNE JAMAIS D'ORDRE (partie.
+    GHOST_CLICK, Play.ghost_click) : tout ce qui prend les clics par-dessus
+    la carte est dans Play._shields_now ; une chose nouvelle qui en prend
+    s'y ajoute (pas les bulles).
+  - UNE BULLE NE RENVOIE JAMAIS A CE QUI PEUT DISPARAITRE : la chose
+    elle-meme mene a sa cause (un clic sur l'etiquette de la pause ouvre la
+    carte, va a la bande). UN BOUTON DIT CE QU'IL FAIT ("Retour à la
+    partie" ferme le menu, le temps garde son etat). Une fenetre ouverte
+    voile les bulles de la barre.
+  - LES MOTS D'UNE ACTION (la bulle du bouton) ET CEUX DE LA NOUVELLE QUI LA
+    SUIT viennent de la meme fonction (bands.merge_words). Une nouvelle qui
+    dit un delai se refait chaque semaine ou s'en va (Play._live_news).
+  - LA NOTE D'UNE JAUGE ET SA PHRASE DISENT LA MEME CHOSE (ce qui vide, et
+    quand), en deux lignes au plus (le reste dans la bulle, jamais la
+    moitie de l'idee). LOIN (plus de 26 semaines) est une information, pas
+    une alerte : pas d'orange.
+  - UNE FICHE DE LA CARTE ne couvre jamais la fiche de la bande ni la boite
+    du tutoriel (theme.place_near, hard ; Renderer.hard_rects), et garde
+    de l'air au bas de l'ecran.
+  - LE TUTORIEL : ce qu'une etape fait ouvrir se regarde (le Suivant vient
+    du joueur : Step.look ; la boite ne cache pas ce qu'elle montre :
+    card_spot) ; une etape a lire apres celle qui a lance le temps
+    l'arrete (Step.runs_time), la barre dit pourquoi. UN BOUTON QUI FERME
+    TOUT a sa bulle, demande une fois, et dit comment rouvrir.
+  - UN ECRAN QUI NE CHANGE PAS NE SE REPEINT PAS (l'arbre garde sa toile),
+    et se mesure a la premiere image apres un ordre, pas seulement au
+    repos. UN LANCEMENT LONG DIT CE QU'IL FAIT (app._loading ;
+    sim.new_game(progress)).
 4.11 Les notes
   - Une date se LIT (la machine, git), jamais ne s'invente ; une regle
     nouvelle va ICI, a son theme ; une note vivante ne cite que des
@@ -978,24 +1033,25 @@ Les plus gros modules (a decouper quand un chantier y touche, et
 seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
-  render.py              ~3500 lignes
+  render.py              ~3600 lignes
   globe_draw.py          ~2300 lignes
+  events.py              ~2200 lignes
   situations.py          ~2100 lignes
-  events.py              ~1900 lignes
   sim.py                 ~1700 lignes
   tech.py                ~1700 lignes
   diplo.py               ~1600 lignes
+  render_tech.py         ~1600 lignes
   theme.py               ~1500 lignes
   battle.py              ~1500 lignes
-  render_tech.py         ~1500 lignes
   events_data.py         ~1400 lignes
   villages.py            ~1400 lignes
   render_village.py      ~1400 lignes
-  goods.py               ~1300 lignes
-  world.py               ~1300 lignes
   decisions.py           ~1300 lignes
+  goods.py               ~1300 lignes
+  partie.py              ~1300 lignes
+  world.py               ~1300 lignes
   partie_carte.py        ~1300 lignes
-  partie.py              ~1100 lignes
+  bands.py               ~1100 lignes
   layout.py              ~1100 lignes
   render_menu.py         ~1100 lignes
   ai.py                  ~1100 lignes
