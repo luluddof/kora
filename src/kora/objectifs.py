@@ -276,6 +276,60 @@ def goal_tech(state) -> str | None:
     return tid
 
 
+# --- la recherche qui attend (2026-12-08, deuxieme tour) -----------------------------------
+# Le testeur : un savoir fini, la recherche s'arretait sans rien dire (seul le
+# bouton "Choisir un savoir" de la barre s'allumait) et le peuple perdait des
+# dizaines de semaines de points. Elle se dit dans la colonne de gauche (une
+# alerte qui reste tant que rien n'est choisi) et dans la nouvelle du savoir
+# (partie.Play._research_news).
+
+# Les savoirs possibles nommes dans l'alerte et la nouvelle.
+NEXT_TECHS = 3
+
+
+def research_idle(state, tid: int | None = None) -> bool:
+    """Le peuple n'etudie rien alors qu'un savoir peut l'etre."""
+    tid = state.viewer if tid is None else tid
+    tribe = state.tribes.get(tid)
+    if tribe is None:
+        return False
+    if tribe.learning and tribe.learning in tech.TECHS and tribe.learning not in tribe.knowledge:
+        return False
+    return bool(learning.available(state, tid))
+
+
+def next_techs(state, tid: int | None = None, n: int = NEXT_TECHS) -> list[str]:
+    """Les savoirs qu'on peut apprendre maintenant, les n premiers : celui
+    du chemin du premier village d'abord, puis ceux qui y menent (Cueillette
+    avant Premieres semailles), puis les moins chers."""
+    tid = state.viewer if tid is None else tid
+    if tid not in state.tribes:
+        return []
+    goal = goal_tech(state) if tid == state.viewer else None
+    leads: set = set()
+    todo = list(tech.TECHS[goal].prereqs) if goal in tech.TECHS else []
+    while todo:
+        t = todo.pop()
+        if t in tech.TECHS and t not in leads:
+            leads.add(t)
+            todo.extend(tech.TECHS[t].prereqs)
+    ids = learning.available(state, tid)
+    ids.sort(key=lambda t: (0 if t == goal else 1 if t in leads else 2, tech.TECHS[t].cost, tech.TECHS[t].name))
+    return ids[:n]
+
+
+def next_line(state, tid: int | None = None) -> str:
+    """"Possibles maintenant : A, B ou C (et 4 autres)." ; "" s'il n'y en a pas."""
+    tid = state.viewer if tid is None else tid
+    shown = next_techs(state, tid)
+    if not shown:
+        return ""
+    names = [tech.TECHS[t].name for t in shown]
+    text = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " ou " + names[-1]
+    more = len(learning.available(state, tid)) - len(shown)
+    return f"Possibles maintenant : {text}" + (f" (et {more} autre{'s' if more > 1 else ''})." if more > 0 else ".")
+
+
 # --- les alertes -------------------------------------------------------------------------
 
 
@@ -584,6 +638,14 @@ def _alertes(state, tribe) -> list[dict]:
             })
         if not chiefs.is_chief_band(state, band) and band.kind != "armee" and band.loyalty < chiefs.LEAVE:
             out.append({"key": f"part:{band.id}", "text": f"Le clan {francais.de(who)} veut partir", "tone": "danger", "icon": "tribu", "action": "tab_tribu"})
+    if research_idle(state, tid):
+        # La recherche attend : chaque semaine sans savoir choisi est perdue.
+        rate = f"{learning.learn_rate(state, tid):.1f}".replace(".", ",")
+        out.append({
+            "key": "savoir", "text": "Aucun savoir à l'étude", "tone": "alerte", "icon": "savoir", "action": "tab_savoirs",
+            "tip": f"La recherche de votre peuple ({rate} points par semaine) se perd tant qu'aucun savoir n'est choisi. "
+                   f"{next_line(state, tid)} Clic ou T : l'arbre des savoirs.",
+        })
     if treasury_alert(state):
         out.append({"key": "solde", "text": "La solde n'est pas payée", "tone": "danger", "icon": "pieces", "action": "tab_tresor"})
     if wars_alert(state):

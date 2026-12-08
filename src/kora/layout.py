@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 
 from src.kora import glisse, numbers, points, tech, tree_graph
-from src.kora.globe import DIST_FAR, FOCUS_ZOOM, hex_to_globe_screen, point_to_globe_screen, zoom_from_dist
+from src.kora.globe import DIST_FAR, FOCUS_ZOOM, hex_to_globe_screen, limb_radius, point_to_globe_screen, zoom_from_dist
 from src.kora.log import FILTER_ALL, LogKind
 from src.kora.types import Hex, OrderKind
 from src.kora.vision import enemy_band_visible
@@ -190,7 +190,8 @@ _GAP = 5
 def hud_layout(width: int) -> dict:
     """Le bandeau du haut : la saison a gauche, le temps au centre, le peuple
     a droite. Rectangles cliquables : pause, vitesses, bandeau (le dessin y
-    ajoute l'etiquette "En pause", pause_tag, et ce qu'il a montre, shown)."""
+    ajoute l'etiquette "En pause", pause_tag, DANS la barre a droite des
+    vitesses, le bord droit du temps, time_end, et ce qu'il a montre, shown)."""
     cy = (HUD_HEIGHT - 34) // 2
     pause_x = max(300, width // 2 - 110)
     pause = (pause_x, cy, 34, 34)
@@ -208,8 +209,8 @@ def _contains(rect: tuple[int, int, int, int], mx: int, my: int) -> bool:
 
 
 def hud_hit(layout: dict, mx: int, my: int):
-    # L'etiquette "En pause" pendue sous la barre (render.Renderer._draw_time)
-    # : un clic relance le temps, comme le bouton.
+    # L'etiquette "En pause" de la barre (render.Renderer._draw_time) : un
+    # clic relance le temps, comme le bouton.
     if _contains(layout["pause"], mx, my) or ("pause_tag" in layout and _contains(layout["pause_tag"], mx, my)):
         return "pause"
     if "age" in layout and _contains(layout["age"], mx, my):
@@ -963,7 +964,14 @@ def band_screen_positions(state, yaw, pitch, roll, gcx, gcy, focal, dist) -> dic
         radius = band_radius(band.population, dist)
         shift = max(STACK_SHIFT, radius * 1.3)
         out[band.id] = (pos[0] + k * shift, pos[1] + k * shift * 0.45, radius)
-    return spread_tokens(out, dist <= LABEL_DIST)
+    spread = spread_tokens(out, dist <= LABEL_DIST)
+    # SUR LE DISQUE, OU PAS DU TOUT (2026-12-08, deuxieme tour : au bord de la
+    # planete, le jeton, sa couronne et son nombre flottaient a moitie dans
+    # le vide) : un jeton qui deborde du disque (son point a l'horizon, ou
+    # ecarte par spread_tokens) n'est ni dessine ni cliquable ; la bande a
+    # retrouver a son repere au bord (render.Renderer._draw_finder).
+    rim = focal * limb_radius(dist) - 1.0
+    return {k: v for k, v in spread.items() if math.hypot(v[0] - gcx, v[1] - gcy) + v[2] <= rim}
 
 
 # Deux jetons voisins (et leurs nombres, ecrits a droite) ne se chevauchent pas
