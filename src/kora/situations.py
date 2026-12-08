@@ -378,10 +378,13 @@ class MalQuiCourt(Spec):
         elif action == "rites" and _rand(state, inst.uid, "rites", tid) < 0.5:
             inst.progress += 10
         elif action == "fuir":
+            # « Les bandes saines s'éloignent » : le lieu le plus loin du mal ou
+            # un chemin mene (2026-12-08, cinquieme tour : le plus loin seul
+            # etait parfois sans chemin, et la bande restait en silence).
             for b in zone_bands(state, inst, tid, village=False):
-                spot = _away(state, b.position, inst.center, 8)
-                if spot is not None:
-                    set_goto(state, b.id, spot, max_nodes=300, max_cost=600)
+                for spot in _away_all(state, b.position, inst.center, 8)[:4]:
+                    if set_goto(state, b.id, spot, max_nodes=300, max_cost=600):
+                        break
 
     def end(self, state, inst):
         if inst.outcome == "ratee":
@@ -392,15 +395,22 @@ class MalQuiCourt(Spec):
 
 def _away(state, h, center, dist):
     """Une case praticable a `dist` cases, a l'oppose de `center`."""
+    spots = _away_all(state, h, center, dist)
+    return spots[0] if spots else None
+
+
+def _away_all(state, h, center, dist) -> list:
+    """Les cases praticables a `dist` cases, de la plus loin de `center` a la
+    plus proche (a egalite, dans l'ordre du disque)."""
     world = state.world
-    best = None
+    out = []
     for c in world.hexes_in_radius(h, dist)[::3]:
         if enter_cost_for(world, c, False) is None:
             continue
         d = world.distance(c, center) if center is not None else 0
-        if best is None or d > best[0]:
-            best = (d, c)
-    return best[1] if best else None
+        out.append((-d, len(out), c))
+    out.sort(key=lambda x: x[:2])
+    return [x[2] for x in out]
 
 
 class GibierEpuise(Spec):

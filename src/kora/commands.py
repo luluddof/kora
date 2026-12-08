@@ -94,7 +94,7 @@ def apply(state, cmd) -> dict:
         return handler(state, tid, *args)
     except (TypeError, ValueError, KeyError, IndexError):
         # Un ordre mal forme (autre version ?) ne casse pas la partie.
-        return _out("Ordre refuse")
+        return _out("Ordre refusé")
 
 
 # --- les bandes ------------------------------------------------------------------------

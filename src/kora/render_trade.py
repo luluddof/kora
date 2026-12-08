@@ -434,7 +434,7 @@ def _draw_new(r, state, lay, ui, partners, cands, head_font, tips, mx, my) -> No
                 if v.blocked:
                     rows = [(v.blocked, WARN)]
                 elif wait:
-                    rows = [(f"Déjà propose : attendez {wait} sem.", NOTE)]
+                    rows = [(f"Déjà proposé : attendez {wait} sem.", NOTE)]
                 else:
                     rows = [(f"{'+' if val >= 0 else ''}{val}  {label}", GOOD if val > 0 else BAD if val < 0 else SOFT) for label, val in v.reasons]
                     rows.append((("Ils accepteraient" if v.accepted else "Ils refuseraient") + f" ({v.score:+d})", GOOD if v.accepted else BAD))

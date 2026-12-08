@@ -132,7 +132,7 @@ def band_actions(state, band_id: int) -> dict[str, str]:
     elif band.village:
         out["army"] = troupes.army_block(state, band_id)
     else:
-        out["army"] = "Seul un village leve des guerriers"
+        out["army"] = "Seul un village lève des guerriers"
     here = sites.own_site_at(state, band)
     if not listens:
         out["camp"] = out["deposit"] = out["withdraw"] = INDOCILE

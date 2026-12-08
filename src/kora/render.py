@@ -2395,13 +2395,16 @@ class Renderer:
         country = bool(laws.available(state, state.viewer))
         at_war = render_panels.wars_ready(state)
         decide = render_decisions.decisions_ready(self, state, ui)
+        # La fiche du tutoriel ouverte sur l'arbre : sa colonne, a part de la
+        # toile (render_tutoriel.aside_width).
+        aside = render_tutoriel.aside_width(ui, w) if panel == "savoirs" else 0
         if panel == "savoirs" and ui.get("tech_cam") is None:
             # Premiere ouverture : la vue se pose sur la recherche en cours.
-            ui["tech_cam"] = render_tech.focus_cam(state, w, h)
+            ui["tech_cam"] = render_tech.focus_cam(state, w, h, aside=aside)
         layout = side_layout(
             w, h, panel=panel, era=ui.get("era", 0), army=army, commerce=commerce,
             tech_cam=ui.get("tech_cam"), tech_tab=ui.get("tech_tab", "arbre"), treasury=treasury, country=country,
-            wars=at_war, decide=decide,
+            wars=at_war, decide=decide, tech_aside=aside,
         )
         if layout.get("tech") is not None:
             ui["tech_cam"] = layout["tech"]["cam"]
@@ -2548,11 +2551,32 @@ class Renderer:
             th = 12 + line_h * len(lines)
             shown.append((toast, age, fade, placed, lines, th))
         y = by + bh
+        # LA DALLE QUI ARRIVE NE SORT JAMAIS DU BLOC (2026-12-08, cinquieme
+        # tour, le testeur : Tribu ou le journal ouvert, une nouvelle coupee
+        # sous le bord du panneau) : elle glisse depuis le bord droit du bloc,
+        # coupee a ce bord ; et son glissement a sa propre horloge ("seen",
+        # partie.Play : elle avance en pause, quand l'age des nouvelles
+        # s'arrete), sinon une nouvelle venue juste avant une pause restait a
+        # mi-chemin, debordant du bloc.
+        # NI PLACE NI REGARD (2026-12-08, cinquieme tour) : un panneau qui
+        # prend l'ecran (Savoirs, Peuples) ne laisse pas de bloc (toast_box :
+        # largeur nulle ; avant, les nouvelles passaient hors de l'ecran, a
+        # gauche), un grand ecran ouvert (screens.py) le couvre, un bloc
+        # petit (sous un panneau) n'en tient qu'une ou deux : celles qui ne
+        # se dessinent pas ATTENDENT ("toast_waiting" : partie.Play ne les
+        # vieillit pas) et viennent quand la place se libere.
+        boxr = pygame.Rect(bx, by, bw, bh)
+        big = [(getattr(self, s.hits, None) or {}).get("box") for s in screens.SCREENS]
+        self.toast_waiting = [s[0] for s in shown]
+        if bw <= 0 or bh <= 0 or any(b and b[2] and boxr.colliderect(b) for b in big):
+            return
+        clip = self.screen.get_clip()
+        self.screen.set_clip(pygame.Rect(bx - 6, by - 6, bw + 12, bh + 12).clip(clip))
         for toast, age, fade, placed, lines, th in reversed(shown):
             if y - th < by:
                 break
             y -= th
-            slide = int(max(0.0, 0.25 - age) / 0.25 * 30)
+            slide = int(max(0.0, 0.25 - float(toast.get("seen", age))) / 0.25 * 30)
             kind = toast.get("kind") or ("combat" if toast.get("combat") else "survie")
             layer = self._toast_card(f, lines, kind, placed, bw, th)
             cw = layer.get_width() - 12
@@ -2561,11 +2585,17 @@ class Renderer:
             self.screen.blit(layer, (x - 6, y - 3))
             if lines and lines[-1].endswith("…"):
                 theme.cut_at(self.screen, (x, y, cw, th), str(toast.get("text", "")))
-            self.cover.append((x, y, cw, th))
-            self.toast_rects.append(((x, y, cw, th), toast, lines))
+            # Ce qui se voit (coupe au bord du bloc pendant qu'elle glisse) :
+            # c'est la que la souris la trouve.
+            seen = (x, y, max(0, min(cw, bx + bw - x)), th)
+            self.cover.append(seen)
+            self.toast_rects.append((seen, toast, lines))
             if placed:
-                self.toast_hits.append(((x, y, cw, th), toast))
+                self.toast_hits.append((seen, toast))
             y -= 6
+        self.screen.set_clip(clip)
+        drawn = {id(t) for _r, t, _l in self.toast_rects}
+        self.toast_waiting = [t for t in self.toast_waiting if id(t) not in drawn]
 
     def _toast_card(self, f, lines, kind, placed, bw, th) -> pygame.Surface:
         """La dalle d'une nouvelle (son fond, son icone, ses lignes), faite une

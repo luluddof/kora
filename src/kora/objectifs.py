@@ -39,7 +39,7 @@ from src.kora.bands import (
     tight_later,
 )
 from src.kora.world import hex_distance_wrapped
-from src.kora.gamestate import between
+from src.kora.gamestate import between, log_of
 from src.kora.sim import band_hunger, famine_recent, hunger_line
 from src.kora.log import season_fr
 from src.kora.types import Season
@@ -187,7 +187,86 @@ def chemin(state) -> dict | None:
     tribe = state.tribes.get(state.viewer)
     if tribe is None:
         return None
-    return _memo(state, "chemin", _stamp(state, tribe), lambda: _chemin(state, tribe))
+    return _memo(state, "chemin", _stamp(state, tribe), lambda: _remember(state, tribe, _chemin(state, tribe)))
+
+
+# UNE ETAPE QUI SE DECOCHE LE DIT (2026-12-08, cinquieme tour, un testeur :
+# la fuite devant l'orage decochait l'etape 3, « Un campement sur une terre a
+# cultiver », sans un mot ; un campement se leve quand sa bande le quitte).
+# Le chemin se souvient de ses etapes faites (sur la partie, pas sauve, hors
+# de la memoire des alertes que chaque ordre efface) ; une etape faite qui ne
+# l'est plus porte "lost" (ce qui l'a defaite, quand, que faire), dit sous
+# son titre, et une nouvelle (take_news, partie.Play) le dit une fois.
+PATH_SEEN = "_chemin_vu"
+
+
+def _remember(state, tribe, path):
+    if path is None:
+        return path
+    box = state.__dict__.setdefault(PATH_SEEN, {}).setdefault(tribe.id, {"done": {}, "lost": {}, "news": []})
+    for i, step in enumerate(path["steps"]):
+        if step["done"]:
+            box["done"][i] = step.get("keep")
+            box["lost"].pop(i, None)
+            continue
+        if i in box["done"]:
+            short, why, where = _why_lost(state, tribe, i, step, box["done"].pop(i))
+            box["lost"][i] = (short, why)
+            box["news"].append((f"Le chemin du premier village : l'étape {i + 1} est à refaire. {why}", where))
+        if i in box["lost"]:
+            step["lost"] = box["lost"][i]
+    return path
+
+
+def _why_lost(state, tribe, i: int, step: dict, keep) -> tuple[str, str, object]:
+    """Ce qui a defait l'etape (ses donnees d'alors, keep) : (en bref, pour
+    la colonne ; en entier, pour la nouvelle et la bulle ; le lieu)."""
+    when = f"an {state.clock.year}, semaine {state.clock.week}"
+    if i == 2 and keep:
+        site = state.sites.get(keep["id"])
+        hex_ = keep["hex"]
+        # Ce que le journal dit de CE campement, la derniere fois (2026-12-08,
+        # joue : « Lever le camp » ecrit « Campement abandonné », et l'etape
+        # disait « tombé en ruine »). Chaque fin de campement a sa ligne
+        # (sites.py) ; sans ligne, on ne devine pas.
+        said = next((e.text for e in reversed(tribe_log_tail(state, tribe.id))
+                     if e.hex == hex_ and e.text.startswith(CAMP_ENDS)), "")
+        if site is not None and site.kind == "camp":
+            short, why = "la terre ne se cultive plus", "La terre autour du campement ne se cultive plus"
+        elif said.startswith("Campement abandonné"):
+            short, why = "vous avez levé le campement", "Vous avez levé vous-même le campement près de la terre à cultiver"
+        elif said.startswith("Campement levé"):
+            short = "le campement a été levé"
+            why = ("Le campement près de la terre à cultiver a été levé : un campement se lève quand sa bande le quitte"
+                   + (" (sa réserve y reste en cache)" if site is not None and site.kind == "cache" else ""))
+        elif said.startswith("Un campement oublié"):
+            short, why = "le campement est tombé en ruine", "Le campement près de la terre à cultiver est tombé en ruine (personne n'y revenait)"
+        else:
+            short, why = "le campement n'est plus là", "Le campement près de la terre à cultiver n'est plus là"
+        return (f"À refaire : {short} ({when})", f"{why} ({when}). Posez-en un autre : Camper [C] sur une terre à cultiver.", hex_)
+    return (f"À refaire ({when})", f"{step['title']} : elle était faite, elle ne l'est plus ({when}).", None)
+
+
+# Les lignes du journal qui finissent un campement (sites.py : abandon, la
+# bande partie, l'oubli).
+CAMP_ENDS = ("Campement abandonné", "Campement levé", "Un campement oublié")
+
+
+def tribe_log_tail(state, tid: int, n: int = 40) -> list:
+    """Les dernieres lignes du journal du peuple (pour dire ce qui vient
+    d'arriver)."""
+    return list(log_of(state, tid).entries[-n:])
+
+
+def take_news(state) -> list:
+    """Les nouvelles du chemin pas encore dites (une etape defaite) : [(texte,
+    lieu)] ; une fois prises, elles ne reviennent pas."""
+    tribe = state.tribes.get(state.viewer)
+    box = (state.__dict__.get(PATH_SEEN) or {}).get(tribe.id) if tribe is not None else None
+    if not box or not box["news"]:
+        return []
+    out, box["news"] = box["news"], []
+    return out
 
 
 def _chemin(state, tribe) -> dict | None:
@@ -242,6 +321,7 @@ def _chemin(state, tribe) -> dict | None:
                      else ("Posez-y un campement : Camper [C] sur la fiche de la bande", False))
     steps.append({
         "title": "Un campement sur une terre à cultiver", "done": camp is not None, "lines": lines, "action": action,
+        "keep": {"id": camp.id, "hex": camp.hex} if camp is not None else None,
         "tip": "Une terre à cultiver : une vallée, une plaine, une côte, une savane... à 3 lieues au plus du campement (la fiche d'un lieu le dit au survol). Les forêts se cultivent une fois défrichées.",
     })
     # 4. Fonder. Un clic montre la bande qui fondera (ou le campement).

@@ -640,3 +640,232 @@ tests/test_tutoriel.py, tests/test_tutoriel_gestes.py,
 tests/test_pause_et_saison.py (le tutoriel qui attend le joueur et arrete
 le temps), tests/test_textes_et_bulles.py ("ici" devenu le nom de la bande ;
 le gibier le plus proche garde d'un ordre a l'autre).
+
+
+10. CINQUIEME TOUR (2026-12-08)
+===============================
+Le meme testeur (qui ne connait pas le code) a joue l'ensemble assemble
+(sa partie, la partie an 6, une partie neuve et le tutoriel ; rapport du
+quatrieme tour). Ce chantier prend sept de ses remarques : A (le soleil),
+18 (quelle bande ?), K (la vue apres Tribu), L (les nouvelles sous un
+panneau), G (le tutoriel), N (les accents, l'etape du chemin perdue en
+silence) et 20 (l'arbre qui accroche quand on le glisse).
+
+POURQUOI LA METHODE NE L'AVAIT PAS VU
+  - A : on verifiait le texte de l'option ("la bande part vers un hiver plus
+    court"), jamais ou elle menait : aucun essai n'a suivi la bande jusqu'au
+    bout de sa marche pour comparer l'hiver la-bas a celui d'ici. Le lieu
+    etait choisi par une regle de geographie (vers l'equateur, de N rangs),
+    pas par ce que la bande y trouverait.
+  - 18 : les cartes etaient lues avec une bande ; le testeur en avait deux.
+  - K : panel_follow (troisieme tour) etait teste a l'ouverture du panneau,
+    jamais a sa fermeture.
+  - L : les nouvelles etaient jugees sur la carte nue, jamais panneau ouvert.
+  - G : les tests du tutoriel voulaient "l'etape passe seule" (c'etait la
+    regle) ; personne n'a double-clique ; la place de la fiche etait jugee
+    sur l'en-tete et les boutons de l'arbre, pas sur sa toile ; la question
+    de la croix n'avait pas de fin.
+  - N : tools/accents.py disait "0 a changer" ; personne ne cherchait ce
+    qu'il ne savait pas trancher ("leve" : leve ou leve accentue ?). La
+    colonne du chemin montrait l'etat du moment, sans memoire de ce qui avait
+    ete fait.
+  - 20 : on mesurait l'arbre au repos et la premiere image apres
+    "Apprendre", jamais pendant un glisser lent.
+
+10.1 A. "Partir vers le soleil" et toutes les marches promises
+  - Le lieu se CHERCHE avant d'etre promis (events.warm_target) : les terres
+    a moins de 8 semaines de marche ou l'hiver est plus court ET donne plus a
+    la bande (bands.forecast, la bande posee la-bas), un chemin y mene (les
+    memes plafonds que set_goto), et le voyage ne coute pas plus de vivres que
+    rester. La pastille le dit : "part au nord, 7 sem. de marche : un hiver
+    de 10 sem. (12 ici), 24 vivres par sem. (8 ici)". Sans une telle terre,
+    l'option le dit et ne se fait jamais d'office (events.VOID : "aucune
+    terre a l'hiver plus court et plus nourricier a moins de 8 semaines de
+    marche"). La nouvelle dit ou, et un clic y mene.
+  - La meme famille (une marche promise) : "la bande part (6 a 12 lieues)"
+    (les loups, la fievre, l'orage) et le clan qui part fonder ailleurs
+    (split) : le lieu tire a un chemin, sinon un autre ; sans aucun, l'option
+    le dit (VOID, SHORT : "le clan restera pres"). La fuite devant le mal
+    (situations, "fuir") essaie quatre lieux, du plus loin au plus pres, au
+    lieu d'un seul (sans chemin, la bande restait en silence).
+  Verifie : JOUE (une copie de la partie an 6 menee a la semaine 37, la
+  carte "Un hiver terrible s'annonce" posee sur la bande du chef : la
+  pastille, le choix, la marche a la vitesse 5 ; a l'arrivee la fiche dit
+  "Savane, hiver ici : 10 sem./an" et la collecte d'hiver 24, comme
+  promis) ; tests (le soleil mene a un hiver
+  plus court qui nourrit mieux ; sans terre, l'option le dit ; quatre
+  marches promises vont aussi loin que dit ou le disent ; la fuite trouve un
+  chemin).
+  Reste : la camera ne suit pas la bande qui part (la nouvelle y mene, d'un
+  clic). Ouvrir la carte coute une image de 95 ms (60 a 70 avant), choisir
+  le soleil 55 a 80 ms (10 a 20 avant) : la recherche du lieu.
+
+10.2 18. Quelle bande ?
+  Une carte qui touche une de vos bandes, quand vous en avez plusieurs, la
+  nomme : "Cela concerne la bande du chef Ilta (33 personnes)."
+  (events.who_line ; les clans portent deja le nom de leur chef).
+  Verifie : JOUE (la carte du soleil, deux bandes) ; la tournure "du chef,
+  d'Ilta", vue en jouant, est devenue "du chef Ilta" (teste, pas rejoue).
+
+10.3 K. La vue rendue apres Tribu
+  La moitie noire de l'ecran : des terres jamais vues, que la vue d'avant ne
+  montrait pas. Le panneau ferme, la camera revient ou elle etait, si le
+  joueur ne l'a pas bougee depuis (sinon elle reste ou il l'a mise)
+  (partie_ecrans.panel_follow, _panel_back).
+  Verifie : JOUE (Tribu ouvert, la bande glisse a gauche ; ferme, la vue
+  d'avant, au pixel) ; tests (rendue ; gardee si le joueur a bouge).
+
+10.4 L. Les nouvelles jamais sous un panneau
+  Tribu ou le journal ouvert, les nouvelles vont sous le panneau, dans le
+  coin en bas a droite, s'il y reste 60 pixels (layout.toast_box) ; un
+  grand panneau (Savoirs, Peuples) ou un grand ecran dessus : elles
+  attendent, et leur temps ne court pas (render.toast_waiting).
+  Verifie : JOUE (Tribu, le journal : la nouvelle sous le panneau ; Savoirs,
+  Peuples : elle attend et revient) ; tests.
+
+10.5 G. Le tutoriel
+  - Le geste fait, la fiche dit "C'est fait ! Puis Suivant." et ATTEND le
+    clic (plus de passage seul apres 1,2 s).
+  - "Passer" (sauter un geste) est au milieu du pied de la fiche, "Suivant"
+    a droite : un double clic sur Suivant n'avance que d'une etape.
+  - Dans les Savoirs, la fiche a sa colonne a gauche de la toile
+    (layout.tech_panel_frame, aside) : la toile commence a sa droite, rien de
+    l'arbre n'est dessous.
+  - La question de la croix tombe au premier autre geste (clic, touche,
+    molette) ou apres 6 secondes ; un clic plus tard sur la croix la
+    redemande.
+  Verifie : JOUE en entier sur une partie neuve (ecran titre -> Tutoriel ->
+  les 14 etapes -> Terminer, puis le temps aux vitesses 3 et 5) : "C'est
+  fait" attend 4 s puis 11 s sans passer ; double clic sur Suivant : etape 2
+  ; la colonne dans l'arbre ; la croix (question, molette, question, 6 s) ;
+  tests (quatre, dont la colonne a trois tailles d'ecran).
+  Reste : sous la fiche, la colonne de l'arbre est vide ; le cadrage de
+  l'arbre peut couper une carte au bord gauche de la toile (on la glisse).
+
+10.6 N. Les accents, et l'etape du chemin perdue en silence
+  - POURQUOI accents.py ne l'a pas vu : il ne change que ce qu'il sait
+    trancher (francais.MOTS, PHRASES) ; "leve" a deux sens, il se taisait.
+    Maintenant --dry liste aussi les SUSPECTS : un mot sans accent que le jeu
+    ecrit ailleurs avec un accent, ou dont la racine porte ailleurs un accent
+    qui tient dans toute la conjugaison (a e i o u circonflexes, e aigu) ;
+    un vrai mot francais va dans francais.HOMOGRAPHES. Corriges :
+    "Campement leve" (trois), "leve des guerriers / une troupe", "levent"
+    (deux), "ramenent", "rodent" (trois, vu en jouant : "Les loups rodent"),
+    "Ordre refuse", "Refuse par l'hote", "Deja propose", "fonde en l'an",
+    "a coups" (deux). tools/accents.py --dry : 0 a changer, 0 suspect.
+    Reste : un participe faux qui est lui-meme un mot ("refuse") ne se voit
+    pas ; les vieilles lignes du journal qui ont deja un accent ailleurs ne
+    sont pas reprises au chargement.
+  - L'ETAPE DEFAITE LE DIT : la colonne se souvient des etapes faites
+    (objectifs._remember) ; une etape qui se decoche a, sous son titre, en
+    couleur d'alerte, "A refaire : le campement a ete leve (an 6, semaine
+    22)", sa bulle dit pourquoi et quoi faire, et une nouvelle le dit une
+    fois. La raison vient de la ligne du journal de CE campement (sites.py :
+    "Campement abandonne" = vous l'avez leve, "Campement leve" = sa bande l'a
+    quitte, "Un campement oublie" = la ruine), jamais devinee (joue : "Lever
+    le camp" faisait dire "tombe en ruine").
+  Verifie : JOUE (partie an 6 : Camper -> l'etape cochee ; les bandes
+  partent -> "A refaire : le campement a ete leve (an 6, semaine 22)" et sa
+  bulle ; Camper de nouveau -> la ligne s'en va ; "Lever le camp" -> le
+  defaut ci-dessus, corrige, teste, puis rejoue : "A refaire : vous avez
+  leve le campement (an 6, semaine 20)" et la nouvelle) ; tests.
+  Reste : la memoire n'est pas sauvee (une partie rechargee montre l'etape
+  decochee, sans la ligne) ; a la vitesse 3, la nouvelle peut etre chassee
+  par une rafale (la ligne de la colonne reste).
+
+10.7 20. L'arbre qui accroche quand on le glisse
+  La cause : la camera etait dans la cle de la toile ; chaque image d'un
+  glisser repeignait toute la toile. Maintenant la toile deborde de la vue
+  de 40 % de chaque cote (render_tech.CANVAS_MARGIN), sa cle est le zoom ; un
+  glisser pose la meme toile decalee, et elle ne se repeint que quand la vue
+  en sort (11 ms).
+  Mesure, l'avant (le code d'avant, un autre depot) et l'apres A TOUR DE
+  ROLE, trois fois :
+  - sans fenetre (sa partie, glisser lent de 5 pixels par image) : moyenne
+    13,1-13,5 ms avant, 8,1-9,5 apres ; pire 26-32 avant, 16-20 apres ;
+  - dans la vraie boucle (partie pilotee, la partie an 6, "Apprendre" puis
+    trois glisser lents, 556 images) : avant 56, 5 et 1 images figees
+    (moyenne 32-36, 18-20, 17 ms), apres 0, 0 et 0 (17 ms, pire 21-34) ;
+    sur sa partie (an 1, petit arbre) : 17 ms et 0 image figee des deux
+    cotes.
+  Verifie : mesure (ci-dessus) ; JOUE (l'arbre glisse et zoome, les noms sur
+  leurs cartes) ; tests (au plus deux peintures pendant un glisser ; les
+  noms a moins d'un pixel de leurs cartes ; l'image egale a une peinture
+  neuve).
+
+10.8 L'empreinte
+  IDENTIQUE (417 et 313 semaines), sans la re-enregistrer : dans ses deux
+  parties (le robot 8 ans, le joueur immobile 6 ans), aucune semaine ne
+  differe ; rien de ce qui a change n'y agit (le soleil, les marches
+  promises, la fuite devant le mal, les lignes corrigees). Ces changements
+  du jeu sont voulus et l'empreinte ne les voit pas : ce sont les tests de
+  10.1 qui les tiennent. (Une preuve de plus, tournee en meme temps :
+  l'empreinte, accents mis a part, du code d'avant et du code nouveau sans
+  ces changements : IDENTIQUES, 417 et 313 semaines ;
+  essai_arbre/tour5/outils/empreinte_norm.py.)
+
+10.9 Les regles nouvelles (a porter dans ajouter-un-systeme, section 4, par
+celui qui tient les notes)
+  Theme "les evenements" :
+  - UNE MARCHE PROMISE EST TROUVEE AVANT D'ETRE PROMISE : une option qui
+    envoie une bande quelque part cherche le lieu (avec son chemin, aux
+    plafonds de set_goto) quand on lit la carte ; la pastille dit ou, a
+    combien, et ce qu'il y a la-bas ; sans lieu, l'option le dit (VOID) et
+    ne se fait jamais d'office.
+  - UNE CARTE QUI TOUCHE UNE DE VOS BANDES LA NOMME, quand vous en avez
+    plusieurs.
+  Theme "l'ecran" :
+  - UNE NOUVELLE N'EST JAMAIS SOUS UN PANNEAU : dessous s'il y a la place,
+    sinon elle attend, et son temps ne court pas.
+  - UNE VUE BOUGEE POUR UN PANNEAU EST RENDUE a sa fermeture, si le joueur ne
+    l'a pas bougee.
+  Theme "le tutoriel" :
+  - LE SUIVANT VIENT D'UN CLIC ; un autre bouton n'est jamais a la place de
+    Suivant ; une question tombe (un autre geste, ou quelques secondes).
+  - LA FICHE NE CACHE JAMAIS CE QU'ELLE MONTRE : a cote (la colonne de
+    l'arbre), pas dessus.
+  Theme "les textes" :
+  - tools/accents.py --dry : 0 a changer ET 0 suspect ; un vrai mot francais
+    sans accent va dans francais.HOMOGRAPHES.
+  Theme "les objectifs" :
+  - UNE ETAPE QUI SE DEFAIT DIT POURQUOI ET QUAND, d'apres la ligne du
+    journal de la chose (jamais devinee).
+  Theme "la vitesse" :
+  - UNE TOILE PLUS GRANDE QUE LA VUE : un glisser ne repeint pas ; la mesure
+    se fait pendant un glisser lent, dans la vraie boucle, l'avant et l'apres
+    a tour de role.
+
+10.10 Les fichiers du cinquieme tour
+Les miens : events.py (warm_target, warm_words, _far_spot avec chemin,
+_far_sure, _void_warm, _void_far, _short_split, who_line, la nouvelle et son
+lieu), events_data.py (le soleil : 8 semaines, "{soleil}" ; les accents),
+render_tutoriel.py (Passer au milieu, aside_width, card_spot dans la
+colonne), tutoriel.py (le Suivant du joueur, CLOSE_ASK, forget_close),
+render_tech.py (la toile plus grande que la vue, _placed, _repaint),
+objectifs.py (_remember, _why_lost, CAMP_ENDS, take_news),
+render_objectifs.py (la ligne "A refaire"), tools/accents.py (suspects,
+racines), tests/test_promesses_et_bords.py (nouveau : 22 tests).
+D'autres agents, touches par necessite : partie.py (tuto_other, l'age des
+nouvelles qui attendent, les nouvelles du chemin), partie_ecrans.py (la vue
+rendue, tuto_other), render.py (draw_toasts : attendre, couper au bord ;
+draw_side : la colonne du tutoriel), layout.py (toast_box sous le panneau,
+tech_panel_frame aside), render_panels.py (la ligne "Cela concerne"),
+situations.py (fuir), francais.py (MOTS, HOMOGRAPHES, PHRASES), les textes
+de sites.py, orders.py, troupes.py, villages.py, commands.py, session.py,
+render_trade.py, render_village.py ; tests/test_tutoriel.py,
+tests/test_tutoriel_gestes.py, tests/test_arbre_et_textes_coupes.py,
+tests/test_pause_et_saison.py (le Suivant du joueur),
+tests/test_camps_caches.py, tests/test_commands.py (les accents).
+empreinte.json n'a pas change (10.8).
+
+10.11 Les tests
+  La suite entiere (26 minutes) : 1218 passes, 3 echecs, chacun regarde :
+  - test_pause_et_saison (le tutoriel apres une pause) attendait que l'etape
+    passe seule : il clique maintenant Suivant, comme le joueur (22 passes) ;
+  - test_moteur, le plus gros morceau d'un mois (7,6 ms pour 6,3 permis,
+    la machine chargee) : seul, il passe ; mesure a tour de role, l'avant
+    1,4 a 2,9 ms et l'apres 1,4 a 3,2 ms : le meme ;
+  - test_notes : les parties automatiques de carte-du-depot (deja en retard
+    avant ce tour) et d'ajouter-un-systeme : notes.py write, a faire par
+    celui qui tient les notes.
+  tools/accents.py --dry : 0 a changer, 0 suspect.

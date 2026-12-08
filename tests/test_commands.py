@@ -130,6 +130,6 @@ def test_malformed_orders_are_refused_quietly():
     assert apply(st, ["x"])["msg"] == "Ordre illisible"
     assert apply(st, [1, "pas-un-ordre"])["msg"] == "Ordre inconnu"
     assert apply(st, [3, "learn", "feu"])["msg"].startswith("Ce peuple")
-    assert apply(st, [1, "goto", "a", "b"])["msg"] == "Ordre refuse"
-    assert apply(st, [1, "goto"])["msg"] == "Ordre refuse"
+    assert apply(st, [1, "goto", "a", "b"])["msg"] == "Ordre refusé"
+    assert apply(st, [1, "goto"])["msg"] == "Ordre refusé"
     assert chiefs.obeys(st, _band(st, 1))

@@ -288,12 +288,12 @@ def _strike_camp(state, site: Site) -> None:
         site.kind = "cache"
         site.founded = state.tick_count
         if player:
-            _note(state, LogKind.SURVIE, f"Campement leve : sa réserve reste en cache ({site.store:.0f} vivres).", site.hex, to=site.tribe_id)
+            _note(state, LogKind.SURVIE, f"Campement levé : sa réserve reste en cache ({site.store:.0f} vivres).", site.hex, to=site.tribe_id)
     else:
         lost = site.store
         del state.sites[site.id]
         if player:
-            text = "Campement leve." if lost < 1 else f"Campement leve : plus de place pour une cache, {lost:.0f} vivres perdus."
+            text = "Campement levé." if lost < 1 else f"Campement levé : plus de place pour une cache, {lost:.0f} vivres perdus."
             _note(state, LogKind.SURVIE, text, site.hex, to=site.tribe_id)
 
 

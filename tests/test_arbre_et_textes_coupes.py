@@ -918,7 +918,11 @@ def test_the_time_step_stops_the_time_at_its_end_and_closing_says_so():
     assert tutoriel.doing(play.ui) == "fait"
     assert st.clock.paused and play.pause_why == ("tutoriel", None)
     assert st.tick_count - week <= 3, st.tick_count - week
+    # La fiche attend Suivant (2026-12-08, cinquieme tour : elle passait
+    # seule a « Manger » deux secondes plus tard).
     _frames(play, 40, dt=0.05)
+    assert tutoriel.current(play.ui).key == "temps" and tutoriel.doing(play.ui) == "fait" and st.clock.paused
+    _click_at(play, play.renderer.tuto_hits["next"])
     assert tutoriel.current(play.ui).key == "manger" and st.clock.paused
     close = play.renderer.tuto_hits["close"]
     _click_at(play, close)

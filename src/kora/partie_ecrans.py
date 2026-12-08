@@ -14,6 +14,8 @@ ouvrir et fermer, par screens.py.
 
 from __future__ import annotations
 
+import math
+
 import pygame
 
 from src.kora import (
@@ -34,6 +36,7 @@ from src.kora import (
     places,
     render_tech,
     render_treasury,
+    render_tutoriel,
     render_decisions,
     render_wars,
     screens,
@@ -116,9 +119,19 @@ class ScreenClicks:
         gauche) et le jeton de la bande choisie est dessous ou a son bord : la
         camera glisse jusqu'a le poser dans la carte libre (look_band_free).
         Une fois, a l'ouverture ; ensuite le joueur deplace la carte comme il
-        veut. L'arbre et Peuples couvrent toute la carte : rien a faire."""
+        veut. L'arbre et Peuples couvrent toute la carte : rien a faire.
+        LA VUE RENDUE (2026-12-08, cinquieme tour, le testeur : Tribu ferme, la
+        vue restait decalee, et la moitie droite de l'ecran etait noire : des
+        terres jamais vues, que la vue d'avant ne montrait pas) : le panneau
+        ferme, la camera revient ou elle etait, si le joueur ne l'a pas bougee
+        depuis (sinon elle reste ou il l'a mise)."""
         now, was = self.side_panel, getattr(self, "_panel_seen", None)
         self._panel_seen = now
+        back = getattr(self, "_panel_back", None)
+        if now is None and back is not None:
+            self._panel_back = None
+            if self._view_untouched(back):
+                self.look_at(*back["cam"])
         if now is None or now == was or self.selected is None:
             return
         band = self.state.bands.get(self.selected)
@@ -134,7 +147,29 @@ class ScreenClicks:
             return
         x, y, rad = spot
         if box[0] - rad - 40 <= x <= box[0] + box[2] + rad and box[1] - rad <= y <= box[1] + box[3] + rad:
+            # La vue d'avant (celle d'avant le premier panneau, s'il en passe
+            # plusieurs), pour la rendre a la fermeture.
+            first = back["cam"] if back is not None and self._view_untouched(back) else (self.globe_yaw, self.globe_pitch)
             self.look_band_free(band)
+            self._panel_back = {"cam": first, "goal": self.cam_goal, "zoom": self._zoom_aim()}
+
+    def _zoom_aim(self) -> float:
+        goal = getattr(self, "zoom_goal", None)
+        return goal if goal is not None else self.zoom
+
+    def _view_untouched(self, back) -> bool:
+        """La camera est-elle encore celle que panel_follow a posee (en route
+        vers elle, ou arrivee), au meme zoom ?"""
+        if abs(self._zoom_aim() - back["zoom"]) > 1e-9:
+            return False
+        goal = getattr(self, "cam_goal", None)
+        if goal is not None:
+            return goal == back["goal"]
+        if back["goal"] is None:
+            return False
+        gy, gp = back["goal"]
+        dy = (gy - self.globe_yaw + math.pi) % (2.0 * math.pi) - math.pi
+        return abs(dy) < 1e-6 and abs(gp - self.globe_pitch) < 1e-6
 
     def look_hex_free(self, h) -> None:
         col, row = axial_to_offset(h)
@@ -884,6 +919,18 @@ class ScreenClicks:
                     self.issue(commands.make(self.me(), "diplo", tid, action))
             return True
         return choice == "panel"
+
+    def tuto_other(self, event) -> None:
+        """Un geste du joueur (clic, touche, molette) qui n'est pas la croix
+        du tutoriel : sa question (« Fermer le tutoriel ? ») tombe (2026-12-08,
+        cinquieme tour, le testeur : elle restait affichee apres d'autres
+        actions, et un clic bien plus tard sur la croix fermait tout)."""
+        if not tutoriel.closing(self.ui):
+            return
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if render_tutoriel.tuto_hit(getattr(self.renderer, "tuto_hits", None) or {}, *event.pos) == "close":
+                return
+        tutoriel.forget_close(self.ui)
 
     def tuto_click(self, choice) -> None:
         """Un clic dans la fiche du tutoriel (render_tutoriel.tuto_hit)."""

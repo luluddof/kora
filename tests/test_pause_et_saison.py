@@ -472,7 +472,8 @@ def test_a_card_that_comes_while_paused_does_not_stop_time_later(monkeypatch):
 def test_the_tutorial_is_not_blocked_by_a_pause_that_comes_alone(monkeypatch):
     """Le tutoriel, l'etape "Le temps" (lancer le temps, deux semaines) : une
     carte arrive pendant ces deux semaines, le temps s'arrete et le dit ;
-    Espace relance, l'etape passe."""
+    Espace relance, l'etape se fait, et Suivant la passe (2026-12-08,
+    cinquieme tour : la fiche attend le clic du joueur)."""
     from src.kora import tutoriel
     _prefs(monkeypatch)
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
@@ -502,6 +503,8 @@ def test_the_tutorial_is_not_blocked_by_a_pause_that_comes_alone(monkeypatch):
             _space(play)
     assert fired and stops == 1, (fired, stops)
     _frames(play, 120)
+    assert tutoriel.current(play.ui).key == "temps" and tutoriel.doing(play.ui) == "fait"
+    _click(monkeypatch, play, _center(play.renderer.tuto_hits["next"]))
     assert tutoriel.current(play.ui).key == "manger"
     # L'etape a lire qui suit arrete le temps, et la barre le dit
     # (tutoriel._hold_time, 2026-12-08, troisieme tour).

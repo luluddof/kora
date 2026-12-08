@@ -286,7 +286,7 @@ def army_block(state, band_id: int, share: float = LEVY_SHARE["troupe"], type_id
     band = state.bands.get(band_id)
     site = site_of(state, band)
     if site is None:
-        return "Seul un village leve des guerriers"
+        return "Seul un village lève des guerriers"
     if band.population < ARMY_MIN_VILLAGE:
         return f"Il faut {ARMY_MIN_VILLAGE} habitants"
     n = levy_size(band, share, state)
@@ -341,7 +341,7 @@ def raise_army(state, band_id: int, share: float = LEVY_SHARE["troupe"], type_id
     state.bands[nid] = army
     _ai_caches_changed(state)
     if tribe.is_player:
-        villages._note(state, LogKind.COMBAT, f"{name(site)} leve une troupe : {plan_text(plan)}, menés par {army.leader.name}.", site.hex, to=tribe.id)
+        villages._note(state, LogKind.COMBAT, f"{name(site)} lève une troupe : {plan_text(plan)}, menés par {army.leader.name}.", site.hex, to=tribe.id)
     return army
 
 

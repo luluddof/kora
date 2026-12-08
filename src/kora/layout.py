@@ -409,12 +409,27 @@ def map_mode_hit(layout: dict, mx: int, my: int):
 TOAST_W = 360
 
 
+# Sous un panneau de cote ouvert (Tribu, le journal), la place des nouvelles
+# s'il en reste au moins tant (une nouvelle de deux lignes).
+TOAST_UNDER_MIN = 60
+
+
 def toast_box(width: int, height: int, panel=None, card=None) -> tuple[int, int, int, int]:
     """Le bloc des nouvelles, en bas a droite : a gauche des onglets (et du
     panneau ouvert), a droite de la carte de bande (au-dessus d'elle si la
     place manque), sous le bandeau des situations. Les nouvelles s'y
-    empilent depuis le bas."""
+    empilent depuis le bas.
+    UN PANNEAU DE COTE OUVERT (2026-12-08, cinquieme tour, le testeur : Tribu
+    ou le journal ouvert, les nouvelles passaient sur la carte, pres de la
+    bande, et sous le bord du panneau) : elles vont SOUS le panneau, dans le
+    coin en bas a droite, s'il y reste TOAST_UNDER_MIN pixels ; sinon a sa
+    gauche, comme avant."""
     right = width - TAB_W - 14
+    if panel is not None and panel[2] > 0 and panel[0] > width * 0.3:
+        top = panel[1] + panel[3] + 10
+        if height - 14 - top >= TOAST_UNDER_MIN:
+            bw = min(TOAST_W, panel[2])
+            return (panel[0] + panel[2] - bw, top, bw, height - 14 - top)
     if panel is not None:
         right = min(right, panel[0] - 12)
     card_right = max(276, (width - BAND_CARD_W) // 2) + BAND_CARD_W
@@ -422,6 +437,10 @@ def toast_box(width: int, height: int, panel=None, card=None) -> tuple[int, int,
     top = HUD_HEIGHT + 104
     bottom = height - 14
     x = right - bw
+    if x < 0:
+        # Un panneau qui prend l'ecran : pas de place (render.draw_toasts :
+        # les nouvelles attendent qu'il se ferme).
+        return (0, 0, 0, 0)
     if card is not None and card[2] and x < card[0] + card[2] and x + bw > card[0]:
         bottom = min(bottom, card[1] - 10)
     return (x, top, bw, max(0, bottom - top))
@@ -640,10 +659,14 @@ def backdrop_rect(width: int, height: int) -> tuple:
     return (0, HUD_HEIGHT, max(0, width - TAB_W - 4), max(0, height - HUD_HEIGHT))
 
 
-def tech_panel_frame(width: int, height: int, tab_w: int = 66) -> dict:
+def tech_panel_frame(width: int, height: int, tab_w: int = 66, aside: int = 0) -> dict:
     """Le cadre de l'ecran des savoirs, sans l'arbre : la boite, la barre, la
     vue, la fiche du bas, la recherche en cours (tech_panel_layout ; et la
-    preparation de ses grandes surfaces, render_tech.prepare)."""
+    preparation de ses grandes surfaces, render_tech.prepare).
+    aside : une colonne a gauche de la toile, a part (la fiche du tutoriel,
+    2026-12-08, cinquieme tour : posee sur la toile, elle en cachait le bas a
+    gauche, que la toile bornee ne pouvait pas sortir de dessous) ; la vue
+    commence a sa droite."""
     bw = max(640, width - tab_w - 16)
     bh = max(440, height - HUD_HEIGHT - 14)
     bx = width - tab_w - bw - 8
@@ -660,20 +683,22 @@ def tech_panel_frame(width: int, height: int, tab_w: int = 66) -> dict:
         "box": (bx, by, bw, bh),
         "strip": strip,
         "top": top,
-        "view": (bx + 10, top, bw - 20, detail_top - 8 - top),
+        "view": (bx + 10 + aside, top, bw - 20 - aside, detail_top - 8 - top),
+        "aside": (bx + 10, top, aside - 10, detail_top - 8 - top) if aside > 0 else None,
         "detail_top": detail_top,
         "detail": (bx + 14, detail_top, bw - 28, detail_h),
         "current": (bx + bw - 14 - cur_w, by + 10, cur_w, 46),
     }
 
 
-def tech_panel_layout(width: int, height: int, tab_w: int = 66, era: int = 0, cam=None, tab: str = "arbre") -> dict:
+def tech_panel_layout(width: int, height: int, tab_w: int = 66, era: int = 0, cam=None, tab: str = "arbre", aside: int = 0) -> dict:
     """Ecran des savoirs (a la Victoria 3) : en tete la recherche en cours,
     au milieu la VUE sur la toile de l'arbre (camera `cam` : glisser pour se
     deplacer, molette pour zoomer ; boutons dans la barre du haut), en
     bas la fiche du savoir choisi et le bouton Apprendre.
-    `era` ne sert plus (ancien decoupage en pages)."""
-    frame = tech_panel_frame(width, height, tab_w)
+    `era` ne sert plus (ancien decoupage en pages). aside : la colonne de la
+    fiche du tutoriel (tech_panel_frame), l'arbre seulement."""
+    frame = tech_panel_frame(width, height, tab_w, aside if tab != "nombres" else 0)
     bx, by, bw, bh = frame["box"]
     detail_top, detail_h = frame["detail_top"], frame["detail"][3]
     strip, top, view = frame["strip"], frame["top"], frame["view"]
@@ -706,6 +731,7 @@ def tech_panel_layout(width: int, height: int, tab_w: int = 66, era: int = 0, ca
         "numbers": numbers,
         "box": (bx, by, bw, bh),
         "view": view,
+        "aside": frame["aside"],
         "cam": cam,
         "world": world,
         "nodes": nodes,
@@ -768,7 +794,7 @@ def side_tabs(army: bool = False, commerce: bool = False, treasury: bool = False
     )
 
 
-def side_layout(width: int, height: int, panel: str | None = None, era: int = 0, army: bool = False, commerce: bool = False, tech_cam=None, tech_tab: str = "arbre", treasury: bool = False, country: bool = False, wars: bool = False, decide: bool = False) -> dict:
+def side_layout(width: int, height: int, panel: str | None = None, era: int = 0, army: bool = False, commerce: bool = False, tech_cam=None, tech_tab: str = "arbre", treasury: bool = False, country: bool = False, wars: bool = False, decide: bool = False, tech_aside: int = 0) -> dict:
     tab_w, gap = TAB_W, 6
     tab_x = width - tab_w - 4
     top = HUD_HEIGHT + 44
@@ -784,7 +810,7 @@ def side_layout(width: int, height: int, panel: str | None = None, era: int = 0,
     priority: tuple = ()
     rail = tab_w + 4
     if panel == "savoirs":
-        tech_panel = tech_panel_layout(width, height, rail, era, tech_cam, tech_tab)
+        tech_panel = tech_panel_layout(width, height, rail, era, tech_cam, tech_tab, tech_aside)
         box = tech_panel["box"]
         for key, rect in tech_panel["tabs"].items():
             items["ttab:" + key] = rect

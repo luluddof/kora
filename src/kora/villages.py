@@ -959,7 +959,7 @@ def found(state, band_id: int, oath: str = "", name_: str | None = None):
             _note(
                 state,
                 LogKind.POLITIQUE,
-                f"L'âge des villages commence (+{FIRST_VILLAGE_PRESTIGE} prestige) : vos villages levent des troupes, vos clans nomades s'émanciperont.",
+                f"L'âge des villages commence (+{FIRST_VILLAGE_PRESTIGE} prestige) : vos villages lèvent des troupes, vos clans nomades s'émanciperont.",
                 camp.hex,
                 to=tribe.id,
             )

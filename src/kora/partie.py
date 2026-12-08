@@ -865,6 +865,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         if event.type == pygame.QUIT:
             self.leave()
             return "quit", ""
+        if event.type in (pygame.MOUSEBUTTONDOWN, pygame.KEYDOWN, pygame.MOUSEWHEEL):
+            self.tuto_other(event)
         if event.type == pygame.KEYUP:
             # Une fleche relachee : la vue s'arrete (partie_carte.PAN_KEYS).
             self.held.discard(event.key)
@@ -1111,7 +1113,14 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # et la bulle de "Pause : famine" y renvoyait). Les reponses a un
         # geste du joueur (Play.toast : "Partie sauvegardée.") vieillissent.
         frozen = self.state.clock.paused or self.menu_open
+        # Sans place pour elles (un panneau qui prend l'ecran, un grand ecran
+        # dessus, le bloc plein : render.draw_toasts), elles attendent.
+        waiting = getattr(self.renderer, "toast_waiting", ())
         for t in self.toasts:
+            if any(t is w for w in waiting):
+                continue
+            # Le glissement de son arrivee (render.draw_toasts) : toujours.
+            t["seen"] = t.get("seen", 0.0) + dt
             if any(t is k for k in held):
                 t["age"] = min(t["age"], 3.0)
             elif not (frozen and t.get("kind")):
@@ -1158,6 +1167,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self.toasts = keep_toasts(self.toasts)
         self._research_news()
         self._season_news()
+        # Une etape du chemin du premier village defaite (objectifs.take_news).
+        for text, where in objectifs.take_news(self.state):
+            self.toasts.append({"text": text, "age": 0.0, "seq": -1, "hex": where, "combat": False, "kind": LogKind.SURVIE.value, "key": None, "texts": [text], "life": 9.0})
+            self.toasts = keep_toasts(self.toasts)
         mx, my = pygame.mouse.get_pos()
         hover_info = None
         # Pendant un geste de la camera (glisser, zoom, elan), la case sous la

@@ -651,6 +651,23 @@ def event_modal_layout(width: int, height: int, n_options: int, text_lines: int 
     return {"box": (bx, by, bw, bh), "options": options, "close": close, "see": see_rect}
 
 
+def _event_reading(r, state, inst) -> tuple[list, int]:
+    """Les options d'une carte et le choix fait d'office, lus une fois tant
+    que rien ne change (le lieu du soleil, events.warm_target, coute : 30 a
+    300 ms) : le pas de la partie, ce que la bande et le peuple sont."""
+    tribe = state.tribes.get(state.viewer)
+    key = (
+        inst.uid, state.step, state.tick_count, state.day, len(state.bands), len(state.sites),
+        tuple((b.id, b.position, b.fu, b.fv, b.population, b.stock, len(b.path)) for b in state.bands.values() if b.tribe_id == state.viewer),
+        (len(tribe.knowledge), tribe.learning, tribe.prestige) if tribe is not None else None,
+    )
+    memo = getattr(r, "_event_reading", None)
+    if memo is None or memo[0] != key:
+        opts = events.options_for(state, inst)
+        memo = r._event_reading = (key, opts, events.default_index(state, inst, opts))
+    return memo[1], memo[2]
+
+
 def draw_event_modal(r, state, ui) -> None:
     """La dalle d'un evenement : son illustration dans un grand medaillon,
     le recit en italique, les choix en larges cartes (detail au survol)."""
@@ -663,13 +680,17 @@ def draw_event_modal(r, state, ui) -> None:
         return
     w, h = r.screen.get_size()
     theme.veil(r.screen, 150)
-    opts = events.options_for(state, inst)
+    opts, k = _event_reading(r, state, inst)
     text = events.text_for(state, inst)
     bw = min(760, w - 80)
     f = theme.font("recit")
     lines = theme.wrap(f, text, bw - 170)
+    # La bande dont parle la carte, nommee (events.who_line : il y en a
+    # plusieurs, et le recit ne dit pas laquelle).
+    named = events.who_line(state, inst)
+    who = theme.wrap(f, named, bw - 170) if named else []
     band, where = events.place_of(state, inst)
-    lay = event_modal_layout(w, h, len(opts), len(lines), see=where is not None)
+    lay = event_modal_layout(w, h, len(opts), len(lines) + len(who), see=where is not None)
     r.event_hits = {"modal": lay}
     bx, by, bw, bh = lay["box"]
     theme.panel(r.screen, lay["box"], "pierre")
@@ -690,11 +711,13 @@ def draw_event_modal(r, state, ui) -> None:
     for line in lines:
         r.screen.blit(f.render(line, True, C.os), (bx + 134, yy))
         yy += 22
+    for line in who:
+        r.screen.blit(f.render(line, True, C.ocre_jaune), (bx + 134, yy))
+        yy += 22
     yy += 8
     left = max(0, inst.deadline - state.tick_count)
     # Lequel (events.default_index), pas "le choix par defaut" (2026-12-03,
     # le testeur : il ne savait pas ce qui serait fait).
-    k = events.default_index(state, inst)
     said = f"le choix {k + 1} ({opts[k]['label']})" if k < len(opts) else "un choix"
     lay["deadline"] = f"Sans réponse {deadline_text(left)}, {said} sera fait d'office."
     theme.text(r.screen, lay["deadline"], "mini", C.ocre_jaune if left <= 0 else C.cendre, (bx + 134, yy), bw - 160)

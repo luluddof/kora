@@ -76,8 +76,19 @@ voila=voilà portee=portée accepte=accepté hiver=hiver epineux=épineux oeuvre
 arrivee=arrivée deposer=déposer decouvert=découvert eleves=élevés eleveurs=éleveurs ecoutent=écoutent
 evenements=événements etat=état etats=états equilibre=équilibre periode=période region=région
 regions=régions numero=numéro general=général generale=générale precedent=précédent prochaines=prochaines
+levent=lèvent ramenent=ramènent rodent=rôdent
 """.split()
 MOTS = dict(item.split("=", 1) for item in MOTS)
+# Des mots francais aussi SANS accent (« chasse » et « chassé », « reste »
+# et « resté ») : tools/accents.py ne les tient pas pour suspects quand le
+# jeu ecrit ailleurs leur forme accentuee (« leve », lui, n'est pas un mot :
+# un suspect). Un mot ajoute ici doit etre juste dans les deux formes.
+HOMOGRAPHES = set("""
+des votre chasse chasses garde gardes reste marche arrive cache porte portes donne parle mange monte touche touches
+ravage commence ferme gagne charge charges tombe attaque change montre tue quitte laisse traverse refuse emporte
+fonde trouve cesse propose tourne comptes use fosses double tranche chauffe serre creuse plantes vise adopte taches
+tire oblige fume vole voile sur mur cote bat train
+""".split())
 # Tournures : (motif sur mots ASCII, remplacement), avant le dictionnaire.
 PHRASES = [
     (r"\bmise de cote\b", "mise de côté"), (r"\bmises de cote\b", "mises de côté"), (r"\bde leur cote\b", "de leur côté"),
@@ -93,12 +104,18 @@ PHRASES = [
     (r"\bdecide d'office\b", "décidé d'office"), (r"\bDecide d'office\b", "Décidé d'office"),
     (r"\b(avez|ai|a|ont|avons) (deja|déjà) propose\b", r"\1 déjà proposé"), (r"\bramene a\b", "ramené à"),
     (r"\by a \{", "y a {"),
+    # Les mots a double sens que le dictionnaire ne pouvait pas trancher
+    # (2026-12-08, cinquieme tour, le testeur : « Campement leve ») : leur
+    # tournure (tools/accents.py --dry montre les autres : suspects).
+    (r"\b([Cc])ampement leve\b", r"\1ampement levé"), (r"\bleve (des|une|un|ses) (guerriers|troupes?|hommes)\b", r"lève \1 \2"),
+    (r"\bOrdre refuse\b", "Ordre refusé"), (r"\bRefuse par\b", "Refusé par"), (r"\b([Dd])(eja|éjà) propose\b", r"\1éjà proposé"),
+    (r"\bfonde en l'an\b", "fondé en l'an"),
 ]
 # « a » devient « à » devant ces mots (article, nombre, possessif...) ou
 # apres ces mots (jusqu', grace, face...) ; devant un infinitif aussi.
 A_AVANT = set("""la l' l un une deux trois quatre cinq six sept huit neuf dix chaque son sa ses leur leurs vos votre nos notre
 ce cet cette ces moins peu pied portee portée cote côté mi chacun chacune quelques plusieurs eux elle lui toi moi nous vous
-tous toutes droite gauche l'est l'ouest l'abri l'aube terre bord peine part vie jamais nouveau temps
+tous toutes droite gauche l'est l'ouest l'abri l'aube terre bord peine part vie jamais nouveau temps coups
 """.split())
 A_APRES = set("jusqu grace grâce face quant pret prêt prets prêts prete prête apte".split())
 A_VERBE = set("y il elle on qui ce cela ça ca chacun personne rien".split())

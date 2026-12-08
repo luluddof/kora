@@ -1,5 +1,6 @@
 """Le tutoriel (tutoriel.py, render_tutoriel.py) : des etapes bien formees ;
-la fiche avance d'elle-meme quand le geste demande est fait ; une etape a
+la fiche dit « C'est fait ! » quand le geste demande est fait, et attend
+Suivant (2026-12-08 : jamais d'elle-meme) ; une etape a
 lire attend Suivant ; dans la vraie boucle (sans fenetre) : la partie guidee
 ouvre la fiche, ses boutons repondent, le bouton Tuto et F1 la ferment et la
 rouvrent ou on l'avait laissee (le bouton est a l'ecran titre, 2026-10-23). Le tutoriel ne change pas la partie."""
@@ -40,8 +41,11 @@ def _fake_play():
 
 
 def _settle(play):
+    """Le geste fait : « C'est fait ! », la fiche attend ; Suivant."""
     for _ in range(3):
-        tutoriel.guide_update(play, tutoriel.DONE_PAUSE)
+        tutoriel.guide_update(play, 1.0)
+    if tutoriel.doing(play.ui) == "fait":
+        tutoriel.go(play, 1)
 
 
 def test_the_card_follows_the_gestures():

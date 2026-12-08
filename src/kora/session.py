@@ -521,7 +521,7 @@ class ClientSession(_Base):
             self.resume = bool(msg.get("resume"))
             self.planet = str(msg.get("planet", ""))
         elif kind == "refuse":
-            self.refused = str(msg.get("why", "Refuse par l'hôte"))
+            self.refused = str(msg.get("why", "Refusé par l'hôte"))
             self.ended = self.refused
         elif kind == "chat":
             self._chat(str(msg.get("from", "?")), str(msg.get("text", "")))

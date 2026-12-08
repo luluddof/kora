@@ -514,13 +514,13 @@ def _button(screen, font, rect, label: str, on: bool, hover: bool) -> None:
 # --- l'ecran --------------------------------------------------------------------------
 
 
-def focus_cam(state, width: int, height: int, focus: str | None = None) -> tuple:
+def focus_cam(state, width: int, height: int, focus: str | None = None, aside: int = 0) -> tuple:
     """La vue posee sur `focus`, sinon sur le savoir que la fiche montre
     (learning.shown : la recherche en cours, sinon celui que l'objectif
     demande - 2026-12-03, le testeur : "Huttes et campements" hors de
     l'ecran a l'ouverture -, sinon un savoir disponible)."""
     set_tree_hidden(draws.hidden(state))
-    lay = tech_panel_layout(width, height)
+    lay = tech_panel_layout(width, height, aside=aside)
     if focus is None:
         focus = learning.shown(state, state.viewer, None, objectifs.goal_tech(state))
     return framed(cam_on(lay["view"], lay["world"], focus, 1.0), lay["view"], lay["world"], focus)
@@ -822,10 +822,15 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
     z = cam[2]
     vx, vy, vw, vh = view
     canvas = _canvas(r, state, tribe, lay, states, pick, fp, head_font, num_font)
-    screen.blit(canvas["surf"], (vx, vy), area=pygame.Rect(view))
-    lay["names"], lay["tiers"], lay["eras"], lay["fork"] = canvas["names"], canvas["tiers"], canvas["eras"], canvas["fork"]
-    gutter_tips = canvas["tips"]
+    ox, oy = canvas["at"]
+    screen.blit(canvas["surf"], (vx, vy), area=pygame.Rect(vx - ox, vy - oy, vw, vh))
+    lay["names"], lay["fork"] = canvas["names"], canvas["fork"]
     screen.set_clip(view)
+    # La marge (les noms des ages et des paliers) suit le bord de la vue :
+    # a chaque image, par-dessus la toile (0,1 ms).
+    gutter_tips = canvas["tips"] + _gutter(
+        r, state, lay, lambda x: vx + (x - cam[0]) * z, lambda y: vy + (y - cam[1]) * z, num_font,
+    )
     # Les textes coupes de la toile (et les mots du lexique) : la souris
     # dessus les dit (theme.cut_at), comme s'ils venaient d'etre poses.
     for cut, rect, text in canvas["cuts"]:
@@ -858,7 +863,7 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
         screen.blit(glow, (x - pad, y - pad))
         # La carte par-dessus sa lueur (et l'onglet de sa voie, qui deborde).
         for area in [(x, y, w, h)] + canvas["over"].get(tid, []):
-            screen.blit(canvas["surf"], area[:2], area=pygame.Rect(area))
+            screen.blit(canvas["surf"], area[:2], area=pygame.Rect(area[0] - ox, area[1] - oy, area[2], area[3]))
         if hover and tid != pick:
             pygame.draw.rect(screen, style["edge"], (x, y, w, h), 2, border_radius=6)
     screen.set_clip(None)
@@ -902,7 +907,17 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
 # l'empreinte ne dure pas). Ce que la toile a ecrit pour les tests et les
 # bulles (lay["names"], ["tiers"], ["eras"], ["fork"], les textes coupes) est
 # garde avec elle et rendu a chaque image.
+# GLISSER L'ARBRE SANS LE REPEINDRE (2026-12-08, cinquieme tour, un testeur :
+# en glissant lentement, 31 images sur 175 au-dela de 50 ms, jusqu'a 179 ms ;
+# la camera etait dans la cle de la toile : chaque image d'un glisser la
+# repeignait, 5 ms ici, le double sur une machine chargee). La toile deborde
+# de la vue de CANVAS_MARGIN (une part de la vue, de chaque cote), peinte a
+# un zoom donne ; tant que la vue reste dedans, chaque image la pose decalee
+# (ce qu'elle a ecrit, decale de meme). Elle se repeint quand la vue en sort,
+# quand le zoom ou ce qu'elle montre change. La marge des noms (_gutter) suit
+# le bord de la vue : elle se dessine a chaque image.
 CANVAS_FRAMES = 30
+CANVAS_MARGIN = 0.4
 _CANVAS: dict = {}
 # Pendant qu'on peint la toile : les textes coupes qu'elle pose (theme.cut_at
 # ne sait pas ou une surface a part sera posee).
@@ -940,37 +955,97 @@ def _states(state, world, fp) -> dict:
 
 
 def _canvas(r, state, tribe, lay, states, pick, fp, head_font, num_font) -> dict:
+    """La toile de cette image : {"surf", "at" (ou se pose son coin, a
+    l'ecran), et ce qu'elle a ecrit, a l'ecran : "names", "fork", "cuts",
+    "over", "tips"}."""
     screen = r.screen
-    key = (fp, screen.get_size(), tuple(lay["view"]), tuple(lay["cam"]), pick, tuple(states.values()), id(head_font), id(r.tiny), id(r.small))
+    view, cam = lay["view"], lay["cam"]
+    z = cam[2]
+    key = (fp, screen.get_size(), tuple(view), z, pick, tuple(states.values()), id(head_font), id(r.tiny), id(r.small))
     old = _CANVAS.get("toile")
-    age = _CANVAS.get("age", 0) + 1
+    # Le filet (CANVAS_FRAMES) compte les images ou la vue est immobile :
+    # pendant un glisser, on ne lit pas les cartes, et il repeignait la
+    # toile entiere toutes les demi-secondes.
+    still = _CANVAS.get("seen_cam") == tuple(cam)
+    _CANVAS["seen_cam"] = tuple(cam)
+    age = _CANVAS.get("age", 0) + (1 if still else 0)
     if old is not None and old["state"] is state and old["key"] == key and age < CANVAS_FRAMES:
-        _CANVAS["age"] = age
-        return old
-    surf = old["surf"] if old is not None and old["surf"].get_size() == screen.get_size() else pygame.Surface(screen.get_size(), 0, screen)
+        at = (round(old["cam"][0] - (cam[0] - old["wcam"][0]) * z), round(old["cam"][1] - (cam[1] - old["wcam"][1]) * z))
+        sw, sh = old["surf"].get_size()
+        if at[0] <= view[0] and at[1] <= view[1] and at[0] + sw >= view[0] + view[2] and at[1] + sh >= view[1] + view[3]:
+            _CANVAS["age"] = age
+            return _placed(old, at, lay)
+    canvas = _repaint(r, state, tribe, lay, states, pick, head_font, num_font, key, old)
+    _CANVAS["toile"] = canvas
+    _CANVAS["age"] = 0
+    return _placed(canvas, canvas["cam"], lay)
+
+
+def _repaint(r, state, tribe, lay, states, pick, head_font, num_font, key, old) -> dict:
+    """Peint la toile : la vue et sa marge (CANVAS_MARGIN), sur sa propre
+    surface (son coin : la vue elargie, a l'ecran, "cam" ; la camera de la
+    vue d'alors : "wcam")."""
+    screen = r.screen
+    view, cam = lay["view"], lay["cam"]
+    z = cam[2]
+    mx, my = int(view[2] * CANVAS_MARGIN), int(view[3] * CANVAS_MARGIN)
+    size = (view[2] + 2 * mx, view[3] + 2 * my)
+    big = (0, 0, size[0], size[1])
+    bcam = (cam[0] - mx / z, cam[1] - my / z, z)
+    world = lay["world"]
+    nodes = {tid: to_screen(bcam, big, rect) for tid, rect in world["nodes"].items()}
+    bounds = pygame.Rect(big)
+    visible = {}
+    for tid, rect in nodes.items():
+        c = pygame.Rect(*(int(v) for v in rect)).clip(bounds)
+        if c.w > 0 and c.h > 0:
+            visible[tid] = tuple(c)
+    paint_lay = dict(lay, view=big, cam=bcam, nodes=nodes, visible=visible)
+    surf = old["surf"] if old is not None and old["surf"].get_size() == size else pygame.Surface(size, 0, screen)
     global _RECORD
     cuts: list = []
     over: dict = {}
     _RECORD = cuts
     r.screen = surf
     try:
-        tips = _paint(r, state, tribe, lay, states, pick, head_font, num_font, over)
+        tips = _paint(r, state, tribe, paint_lay, states, pick, head_font, num_font, over, gutter=False)
     finally:
         r.screen = screen
         _RECORD = None
-    canvas = {
+    return {
         "state": state, "key": key, "surf": surf, "cuts": cuts, "over": over, "tips": tips,
-        "names": lay.get("names", {}), "tiers": lay.get("tiers", {}), "eras": lay.get("eras", {}), "fork": lay.get("fork", []),
+        "names": paint_lay.get("names", {}), "fork": paint_lay.get("fork", []),
+        "cam": (view[0] - mx, view[1] - my), "wcam": cam,
     }
-    _CANVAS["toile"] = canvas
-    _CANVAS["age"] = 0
-    return canvas
 
 
-def _paint(r, state, tribe, lay, states, pick, head_font, num_font, over) -> list:
-    """La toile : le fond des ages, les liens, la marge, les cartes (sans
-    leur lueur), la fourche ; sur r.screen (la surface de la toile, le temps
-    de la peindre). Rend les bulles de la marge."""
+def _shift(rect, dx: int, dy: int) -> tuple:
+    return (rect[0] + dx, rect[1] + dy, rect[2], rect[3])
+
+
+def _meets(a, b) -> bool:
+    return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+
+
+def _placed(canvas, at, lay) -> dict:
+    """La toile posee son coin en `at` (a l'ecran) : ce qu'elle a ecrit,
+    decale d'autant, ce qui touche la vue seulement (les noms : les savoirs
+    que la vue montre, lay["visible"])."""
+    dx, dy = at
+    view = lay["view"]
+    names = {tid: (fh, parts, _shift(rect, dx, dy)) for tid, (fh, parts, rect) in canvas["names"].items() if tid in lay["visible"]}
+    fork = [_shift(rc, dx, dy) for rc in canvas["fork"] if _meets(_shift(rc, dx, dy), view)]
+    cuts = [(cut, _shift(rc, dx, dy), text) for cut, rc, text in canvas["cuts"] if _meets(_shift(rc, dx, dy), view)]
+    over = {tid: [_shift(a, dx, dy) for a in areas] for tid, areas in canvas["over"].items()}
+    tips = [(_shift(box, dx, dy), tip) for box, tip in canvas["tips"] if _meets(_shift(box, dx, dy), view)]
+    return {"surf": canvas["surf"], "at": at, "names": names, "fork": fork, "cuts": cuts, "over": over, "tips": tips}
+
+
+def _paint(r, state, tribe, lay, states, pick, head_font, num_font, over, gutter: bool = True) -> list:
+    """La toile : le fond des ages, les liens, la marge (gutter : la toile,
+    elle, la laisse a draw), les cartes (sans leur lueur), la fourche ; sur
+    r.screen (la surface de la toile, le temps de la peindre). Rend les
+    bulles de la marge et de la fourche."""
     screen = r.screen
     world = lay["world"]
     view, cam = lay["view"], lay["cam"]
@@ -1016,7 +1091,7 @@ def _paint(r, state, tribe, lay, states, pick, head_font, num_font, over) -> lis
     # sa chaine (ce qu'il faut avant, ce qu'il ouvre) s'eclaire.
     _links(screen, world, states, cam, view, z)
     # Noms des ages et des paliers (par-dessus les liens).
-    gutter_tips = _gutter(r, state, lay, sx, sy, num_font)
+    gutter_tips = _gutter(r, state, lay, sx, sy, num_font) if gutter else []
     # Cartes : le detail suit le zoom (leur lueur et le survol : draw, a
     # chaque image).
     lay["names"] = {}

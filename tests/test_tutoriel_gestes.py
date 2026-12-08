@@ -96,9 +96,15 @@ def _passes(play, key: str) -> bool:
         x, y, w, h = play.renderer.tuto_hits["next"]
         _click(play, (x + w // 2, y + h // 2))
         return play.ui["tuto"]["step"] == before + 1
-    if play.ui["tuto"].get("wait") is None:
+    # Le geste fait : « C'est fait ! », et la fiche attend Suivant (2026-12-08,
+    # cinquieme tour : elle passait seule deux secondes plus tard).
+    if tutoriel.doing(play.ui) != "fait":
         return False
-    _frames(play, 3, dt=0.5)
+    _frames(play, 6, dt=0.5)
+    if play.ui["tuto"]["step"] != before:
+        return False
+    x, y, w, h = play.renderer.tuto_hits["next"]
+    _click(play, (x + w // 2, y + h // 2))
     return play.ui["tuto"]["step"] == before + 1
 
 
@@ -137,7 +143,7 @@ def test_welcome_does_not_pass_by_a_tremble():
     st, play = _play("bienvenue")
     _drag(play, FREE, (FREE[0] + 3, FREE[1]), 3, steps=2)
     _frames(play, 5)
-    assert play.ui["tuto"].get("wait") is None
+    assert tutoriel.doing(play.ui) != "fait"
 
 
 def _band_spot(st, play):
@@ -172,8 +178,9 @@ def test_time_by_space_then_two_weeks():
     assert not st.clock.paused
     for _ in range(200):
         _frames(play, 1, dt=0.05)
-        if play.ui["tuto"]["step"] > 3:
+        if tutoriel.doing(play.ui) == "fait":
             break
+    assert _passes(play, "temps")
     assert tutoriel.STEPS[play.ui["tuto"]["step"]].key == "manger"
 
 

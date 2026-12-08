@@ -44,7 +44,7 @@ def test_a_camp_is_struck_when_the_band_leaves_and_its_store_stays_hidden():
     sites.update(st)
     site = st.sites[camp.id]
     assert site.kind == "cache" and site.store > 0
-    assert any("Campement leve" in e.text for e in st.log.entries)
+    assert any("Campement levé" in e.text for e in st.log.entries)
 
 
 def test_an_empty_camp_simply_disappears():

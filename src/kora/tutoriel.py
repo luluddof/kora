@@ -2,11 +2,21 @@
 
 Quatorze etapes (STEPS) : chacune dit une chose du jeu, et la plupart
 demandent un geste (tourner la planete, choisir sa bande, la faire marcher,
-lancer le temps, ouvrir les savoirs, scinder un clan...). La fiche passe
-d'elle-meme a la suivante quand le geste est fait (Step.done, lu a chaque
-image : guide_update), apres un court "C'est fait" ; une etape sans geste a
-son bouton Suivant. Ce qui est concerne s'eclaire (Step.target : un onglet,
-le bouton du temps, celui des cartes).
+lancer le temps, ouvrir les savoirs, scinder un clan...). Le geste fait
+(Step.done, lu a chaque image : guide_update), la fiche dit "C'est fait !"
+et attend Suivant ; une etape sans geste a son bouton Suivant. Ce qui est
+concerne s'eclaire (Step.target : un onglet, le bouton du temps, celui des
+cartes).
+
+LE SUIVANT VIENT DU JOUEUR (2026-12-08, cinquieme tour, un testeur : « Le
+temps » disait « C'est fait ! » avec un bouton Suivant, puis passait seule a
+« Manger » deux secondes plus tard, sans clic ; et « Passer », a la place
+exacte du « Suivant » de l'etape d'avant, faisait d'un double clic un saut
+d'etape). Le geste fait, la fiche attend son clic ; « Passer » (sauter un
+geste) n'est jamais a la place de Suivant (render_tutoriel.tuto_layout).
+La question de la croix (« Fermer le tutoriel ? ») tombe au premier autre
+geste du joueur (forget_close) ou apres CLOSE_ASK secondes : un clic bien
+plus tard sur la croix la redemande, il ne ferme pas d'un coup.
 
 On l'ouvre par le menu (Tutoriel : une partie neuve, guidee), ou dans toute
 partie par F1 ; il reprend ou on l'avait laisse. Son etat est celui de
@@ -48,8 +58,9 @@ from typing import Callable
 from src.kora.globe import camera_moved, dist_from_zoom, ground_scale, view_params
 from src.kora.layout import HUD_HEIGHT
 
-# Le temps du "C'est fait !" avant l'etape suivante (secondes d'ecran).
-DONE_PAUSE = 1.2
+# La question de la croix (« Fermer le tutoriel ? ») tombe apres tant de
+# secondes d'ecran sans second clic.
+CLOSE_ASK = 6.0
 # La planete a bouge (l'etape "Bienvenue") : le sol du centre de l'ecran a
 # glisse de tant de pixels, ou la hauteur de la camera a change de tant
 # (un cran de molette : globe.ZOOM_NOTCH, 1,4).
@@ -319,7 +330,7 @@ def _arrive(play, g) -> None:
     if step.enter is not None:
         step.enter(play)
     g["mark"] = mark(play)
-    g["wait"] = None
+    g["done"] = False
     g["seen"] = False
     g["closing"] = False
 
@@ -345,12 +356,20 @@ def ask_close(play) -> bool:
     if g.get("closing"):
         guide_close(play)
         return True
-    g["closing"] = True
+    g["closing"] = CLOSE_ASK
     return False
 
 
 def closing(ui) -> bool:
     return bool((ui.get("tuto") or {}).get("closing"))
+
+
+def forget_close(ui) -> None:
+    """Le joueur fait autre chose (un clic ailleurs que sur la croix, une
+    touche, la molette) : la question de la croix tombe."""
+    g = ui.get("tuto")
+    if g and g.get("closing"):
+        g["closing"] = False
 
 
 def guide_toggle(play) -> None:
@@ -389,25 +408,24 @@ def _hold_time(play) -> None:
 
 
 def guide_update(play, dt: float) -> None:
-    """Chaque image : le geste de l'etape est-il fait ? Alors "C'est fait"
-    un instant, puis l'etape suivante."""
+    """Chaque image : le geste de l'etape est-il fait ? Alors "C'est fait !",
+    et la fiche attend Suivant (le joueur ; jamais d'elle-meme). La question
+    de la croix tombe apres CLOSE_ASK secondes."""
     g = play.ui.get("tuto")
     if not g or not g.get("open"):
         return
+    if g.get("closing"):
+        left = (CLOSE_ASK if g["closing"] is True else float(g["closing"])) - dt
+        g["closing"] = left if left > 0 else False
     step = current(play.ui)
-    if g.get("wait") is not None:
-        g["wait"] -= dt
-        if g["wait"] <= 0:
-            go(play, 1)
-        return
-    if g.get("seen"):
+    if g.get("done") or g.get("seen"):
         return
     if step.done is not None and step.done(play, g["mark"]):
         if step.look:
             # Ouvert : le joueur regarde, le Suivant viendra de lui.
             g["seen"] = True
         else:
-            g["wait"] = DONE_PAUSE
+            g["done"] = True
             # Les deux semaines sont passees : le temps s'arrete DES « C'est
             # fait » (joue le 2026-12-08 : pendant l'instant du « C'est
             # fait », deux semaines de plus passaient).
@@ -424,7 +442,7 @@ def doing(ui) -> str:
     step = current(ui)
     if step is None:
         return ""
-    if g.get("wait") is not None:
+    if g.get("done"):
         return "fait"
     if g.get("seen"):
         return "vu"

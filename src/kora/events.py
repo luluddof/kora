@@ -36,10 +36,12 @@ from src.kora.world import (
     offset_to_axial,
 )
 from src.kora.gamestate import PLAYER_TRIBE_ID, note
-from src.kora.types import stay_order
+from src.kora.types import Hex, Season, stay_order
 from src.kora.vision import vision_of
+from src.kora import bands as _bands
 from src.kora import chiefdom, chiefs, confed, diplo, draws, goods, places, sites, systems, tech, villages
 from src.kora.bands import gain_prestige, max_bands_of, set_goto, split_band, stock_max, tribe_band_count
+from src.kora.path import MOVE_POINTS_PER_WEEK, astar, search_limits
 from src.kora import guerre
 from src.kora import battle as _battle
 
@@ -256,7 +258,7 @@ def names(state, inst) -> dict:
 # Le mot d'un texte que l'effet devait remplir, quand il n'a rien fait
 # (2026-12-08 : « Son idee fait son chemin : {savoir} avance. », l'accolade nue
 # dans le journal ; une cache videe avant la reponse : « ({butin}) »).
-MISSING_WORDS = {"savoir": "un savoir", "butin": "rien"}
+MISSING_WORDS = {"savoir": "un savoir", "butin": "rien", "soleil": "vers des terres à l'hiver plus court"}
 
 
 class _Words(dict):
@@ -833,24 +835,34 @@ def _eff_stop(state, inst, tribe, band, *args) -> None:
 
 
 def _eff_goto_far(state, inst, tribe, band, *args) -> None:
+    # Un lieu a args[0]..args[1] lieues ou un chemin mene (_far_spot) ; la
+    # nouvelle dit ou, et y mene (resolve : "vers", "ou").
     spot = _far_spot(state, band, args[0], args[1])
-    if spot is not None:
-        set_goto(state, band.id, spot, max_nodes=600, max_cost=1200)
+    if spot is not None and set_goto(state, band.id, spot, max_nodes=FAR_LIMITS[0], max_cost=FAR_LIMITS[1]):
+        inst.data["vers"] = f"{spot.q},{spot.r}"
+        inst.data["ou"] = _far_words(state, band, spot)
 
 
 def _eff_goto_warm(state, inst, tribe, band, *args) -> None:
-    spot = _warm_spot(state, band, args[0])
-    if spot is not None:
-        set_goto(state, band.id, spot, max_nodes=800, max_cost=1500)
+    # Le lieu que la carte promettait (warm_target : un hiver plus court qui
+    # nourrit mieux) ; la nouvelle dit ou, et mene au lieu (resolve : "vers").
+    target = _warm_of(state, band, args[0])
+    if target is None:
+        return
+    h = target["hex"]
+    if set_goto(state, band.id, h, max_nodes=target["max_nodes"], max_cost=target["max_cost"]):
+        inst.data["soleil"] = warm_words(target)
+        inst.data["vers"] = f"{h.q},{h.r}"
 
 
 def _eff_split(state, inst, tribe, band, *args) -> None:
     nid = split_band(state, band.id)
     if nid is not None and len(args) >= 2:
         child = state.bands[nid]
-        spot = _far_spot(state, child, args[0], args[1])
-        if spot is not None:
-            set_goto(state, nid, spot, max_nodes=800, max_cost=1500)
+        spot = _far_spot(state, child, args[0], args[1], SPLIT_LIMITS)
+        if spot is not None and set_goto(state, nid, spot, max_nodes=SPLIT_LIMITS[0], max_cost=SPLIT_LIMITS[1]):
+            inst.data["vers"] = f"{spot.q},{spot.r}"
+            inst.data["ou"] = _far_words(state, child, spot)
 
 
 def camp_out_count(band, share: float) -> int:
@@ -1043,6 +1055,52 @@ def _void_camp(state, inst, tribe, band, *args) -> str:
     return why[:1].lower() + why[1:] if why else ""
 
 
+def _warm_of(state, band, walk: int):
+    """warm_target, une fois par lecture de carte (options_for : la partie ne
+    change pas pendant qu'on la lit) ; ailleurs, calcule a chaque appel. Pour
+    un peuple de l'IA, WARM_LOOK_AI essais."""
+    tribe = state.tribes.get(band.tribe_id)
+    tries = WARM_LOOK if tribe is not None and tribe.is_player else WARM_LOOK_AI
+    if not _SCOPE:
+        return warm_target(state, band, walk, tries)
+    memo = _SCOPE[-1]
+    # La bande telle qu'elle est (un effet d'avant, dans le meme choix, a pu
+    # la changer).
+    key = ("warm", band.id, walk, band.position, band.fu, band.fv, band.population, band.stock)
+    if key not in memo:
+        memo[key] = warm_target(state, band, walk, tries)
+    return memo[key]
+
+
+def _void_warm(state, inst, tribe, band, *args) -> str:
+    # 2026-12-08, cinquieme tour : jamais une promesse fausse ; sans lieu qui
+    # la tienne, le choix le dit (et ne se fait pas d'office). Un peuple de
+    # l'IA ne lit pas la carte : il ne cherche le lieu que s'il part (le
+    # calcul, la semaine du monde) ; sans lieu, il reste.
+    if not tribe.is_player or _warm_of(state, band, args[0]) is not None:
+        return ""
+    return f"aucune terre à l'hiver plus court et plus nourricier à moins de {francais.nombre(args[0], 'semaine')} de marche"
+
+
+def _void_far(state, inst, tribe, band, *args) -> str:
+    # La marche promise (« la bande part (6 à 12 lieues) ») : un lieu a cette
+    # distance ou un chemin mene. Un peuple de l'IA ne lit pas la carte.
+    if not tribe.is_player or band is None or _far_read(state, band, args[0], args[1], FAR_LIMITS) is not None:
+        return ""
+    return f"aucun lieu praticable à {args[0]} à {args[1]} lieues"
+
+
+def _far_read(state, band, lo: int, hi: int, limits):
+    """_far_sure, une fois par lecture de carte (_SCOPE)."""
+    if not _SCOPE:
+        return _far_sure(state, band, lo, hi, limits)
+    memo = _SCOPE[-1]
+    key = ("far", band.id, band.position, band.fu, band.fv, lo, hi, limits)
+    if key not in memo:
+        memo[key] = _far_sure(state, band, lo, hi, limits)
+    return memo[key]
+
+
 VOID = {
     "learn_boost": lambda state, inst, tribe, band, *a: "" if tribe.learning in tech.TECHS else "aucun savoir en cours",
     "tech_progress": _void_teach,
@@ -1056,6 +1114,8 @@ VOID = {
     "rival_loyalty": _void_rival,
     "lose_goods": _void_goods,
     "camp": _void_camp,
+    "goto_warm": _void_warm,
+    "goto_far": _void_far,
 }
 # Ce que dit une option dont l'effet est sans objet : quoi faire pour qu'il en
 # ait un (sinon : "Sans effet aujourd'hui : <raison>.").
@@ -1253,6 +1313,16 @@ def _tech_words(tribe, tid: str, share: float) -> str:
     return f"{t.name} est presque appris : +{round(100 * got / t.cost)} % seulement"
 
 
+def _short_split(state, inst, tribe, band, *args) -> str:
+    # Le nouveau clan qui doit partir au loin (split, lo, hi) : sans lieu
+    # praticable a cette distance, il reste pres (la scission se fait).
+    if band is None or len(args) < 2 or not tribe.is_player:
+        return ""
+    if _far_read(state, band, args[0], args[1], SPLIT_LIMITS) is not None:
+        return ""
+    return f"aucun lieu praticable à {args[0]} à {args[1]} lieues : le clan restera près"
+
+
 SHORT = {
     "stock": _short_stock,
     "stock_all": _short_stock_all,
@@ -1267,6 +1337,7 @@ SHORT = {
     "prestige": _short_prestige,
     "learn_boost": lambda state, inst, tribe, band, *a: _tech_words(tribe, tribe.learning, a[0]) if tribe.learning else "",
     "tech_progress_id": lambda state, inst, tribe, band, *a: _tech_words(tribe, a[0], a[1]),
+    "split": _short_split,
 }
 
 
@@ -1299,32 +1370,202 @@ def apply(state, inst, effect) -> None:
         fn(state, inst, tribe, band, *args)
 
 
-def _far_spot(state, band, lo: int, hi: int):
+# LA MARCHE PROMISE (2026-12-08, cinquieme tour ; la meme famille que le
+# soleil) : « la bande part (6 à 12 lieues) ». Le lieu tire n'etait pas
+# toujours a 6 a 12 lieues (la distance des cases, pas celle de la fiche), ni
+# toujours atteignable (une eau, une montagne : set_goto refusait, la bande
+# restait, et la nouvelle disait « s'en va ») ; mesure sur la partie de l'an
+# 6 : 41 promesses sur 350 non tenues. Le lieu tire (le meme tirage) n'est
+# garde que s'il est a lo a hi lieues (points.lieux, la distance de la
+# fiche) et qu'un chemin y mene ; sinon le suivant (FAR_TRIES), puis le plus
+# nourricier qui tient la promesse, sans tirage (_far_sure, celui que la
+# carte a verifie) ; sans aucun, l'effet est sans objet et le dit.
+FAR_TRIES = 4
+FAR_LIMITS = (600, 1200)
+SPLIT_LIMITS = (800, 1500)
+
+
+def _far_ranked(state, band, lo: int, hi: int, draw: bool) -> list:
+    # Les lieux a lo..hi cases, du plus nourricier au moins (un tirage par
+    # lieu si draw : celui d'avant, dans le meme ordre).
     world = state.world
     around, dists = world.hexes_and_distances(band.position, hi)
-    best = None
     tribe = state.tribes.get(band.tribe_id)
     water = bool(tribe and tribe.cabotage)
+    out = []
     for h, d in zip(around[::3], dists[::3]):
         if d < lo or enter_cost_for(world, h, water) is None:
             continue
-        v = food_production(world, h, world.hex_season(h)) + state.story_rng.random() * 0.3
-        if best is None or v > best[0]:
-            best = (v, h)
-    return None if best is None else best[1]
+        v = food_production(world, h, world.hex_season(h))
+        if draw:
+            v += state.story_rng.random() * 0.3
+        out.append((-v, len(out), h))
+    out.sort(key=lambda x: x[:2])
+    return [x[2] for x in out]
 
 
-def _warm_spot(state, band, reach: int):
+def _far_ok(state, band, h, lo: int, hi: int, limits) -> bool:
+    """Ce lieu tient-il la promesse : a lo..hi lieues, un chemin y mene (celui
+    que set_goto trouvera, aux memes plafonds) ?"""
     world = state.world
-    col, row = axial_to_offset(world.canonicalize(band.position))
-    mid = world.height // 2
-    step = reach if row < mid else -reach
-    target_row = row + step if abs(row - mid) > reach else mid
-    for dc in (0, 3, -3, 6, -6, 9, -9):
-        h = offset_to_axial((col + dc) % world.width, max(0, min(world.height - 1, target_row)))
-        if enter_cost_for(world, h, False) is not None:
+    if not lo <= points.lieux(world, band, h) <= hi:
+        return False
+    water = _bands._water_ok(state, band.tribe_id)
+    path = astar(world, band.position, h, max_cost=limits[1], max_nodes=limits[0], water_ok=water, costs=_bands.costs_of(state, band.tribe_id))
+    return bool(path)
+
+
+def _far_sure(state, band, lo: int, hi: int, limits=FAR_LIMITS):
+    """Le lieu le plus nourricier qui tient la promesse, sans tirage (la carte
+    le verifie : _void_far)."""
+    for h in _far_ranked(state, band, lo, hi, False)[: 2 * FAR_TRIES]:
+        if _far_ok(state, band, h, lo, hi, limits):
             return h
     return None
+
+
+def _far_spot(state, band, lo: int, hi: int, limits=FAR_LIMITS):
+    # Le tirage d'abord (le meme qu'avant), puis la reponse de la carte :
+    # sans lieu sur (_far_sure : la carte a dit « aucun lieu praticable »),
+    # la bande reste ; sinon le premier lieu tire qui tient la promesse, ou
+    # le lieu sur.
+    ranked = _far_ranked(state, band, lo, hi, True)
+    sure = _far_sure(state, band, lo, hi, limits)
+    if sure is None:
+        return None
+    for h in ranked[:FAR_TRIES]:
+        if _far_ok(state, band, h, lo, hi, limits):
+            return h
+    return sure
+
+
+def _far_words(state, band, h) -> str:
+    """ « au nord-est, à 9 lieues » : ou part la bande."""
+    world = state.world
+    return f"{francais.au_cap(points.heading8(world, band, h))}, {francais.a_lieues(points.lieux(world, band, h))}".strip(" ,")
+
+
+# --- partir vers le soleil (2026-12-08, cinquieme tour) ------------------------------
+# Le testeur, une partie de l'an 7 : « Partir vers le soleil (la bande part vers
+# un hiver plus court) » ; la bande du chef marchait 5 semaines, et la-bas
+# l'hiver durait 12 semaines comme au depart, et donnait 8 vivres par semaine
+# au lieu de 9 : 18 morts. L'ancien but : 20 rangees vers l'equateur, sans
+# regarder l'hiver de la-bas ; sur un monde de 768 rangees, l'hiver ne
+# raccourcit que d'une semaine toutes les 25 a 50 rangees, par paliers (le
+# palier etait a 24 rangees). LE BUT TIENT LA PROMESSE : a WARM_WALK semaines
+# de marche au plus, un lieu ou l'hiver est PLUS COURT et NOURRIT MIEUX la
+# bande (au moins WARM_BETTER fois, et un vivre de plus par semaine), lus dans
+# la prevision des vivres (bands.forecast : ce que la fiche dira a
+# l'arrivee), et ou le voyage ne fait pas manquer plus de vivres que de rester.
+# Sinon rien : le choix est sans objet et le dit (VOID).
+WARM_WALK = 8
+# Les lieux examines de pres (un chemin et deux previsions chacun : 30 a 100
+# ms) : les meilleurs a l'oeil (la nourriture d'hiver du lieu), a WARM_SPREAD
+# lieux l'un de l'autre au moins ; un peuple de l'IA n'en essaie que
+# WARM_LOOK_AI (la semaine du monde ne doit pas se figer).
+WARM_LOOK = 5
+WARM_LOOK_AI = 2
+WARM_SPREAD = 4
+WARM_BETTER = 1.1
+
+
+def _placed(band, where, path=()):
+    """Une copie de la bande posee en `where` (lieu, point), avec cette marche."""
+    spot = copy.copy(band)
+    spot.position = where[0]
+    spot.fu, spot.fv = where[1]
+    spot.path = list(path)
+    spot.aim_u, spot.aim_v = -1, -1
+    return spot
+
+
+def warm_target(state, band, walk_max: int = WARM_WALK, tries: int = WARM_LOOK) -> dict | None:
+    """OU MENE « PARTIR VERS LE SOLEIL » : {"hex", "walk" (semaines de
+    marche), "weeks" et "food" (l'hiver la-bas : sa duree, ce qu'il donne a
+    la bande par semaine), "here_weeks", "here_food", "need" (ses bouches),
+    "cap" (le cap en huit directions, points.heading8)} ; None : aucun lieu ne
+    tient la promesse. Calcule a chaque appel (la simulation n'en garde rien)."""
+    if band is None or band.population <= 0 or band.village:
+        return None
+    world = state.world
+    tid = band.tribe_id
+    water = _bands._water_ok(state, tid)
+    costs = _bands.costs_of(state, tid)
+    know = _bands.bonus_of(state, tid)
+    herd = _bands._herd_ok(state, tid)
+    start = (band.position, (band.fu, band.fv))
+    here = _bands.forecast(state, _placed(band, start))
+    here_weeks = local_winter_weeks(world, band.position)
+    here_food = float(here["winter"] or 0.0)
+    if here_weeks <= 0:
+        return None
+    # Au plus loin, a vol d'oiseau : la marche la moins chere de ce peuple
+    # (la plaine : 10 points par lieu, MOVE_POINTS_PER_WEEK par semaine) ; la
+    # marche vraie (points.walk_along) juge ensuite.
+    cheapest = max(1, min((c for c in costs.values() if c), default=10)) if costs else 10
+    reach = max(2, walk_max * MOVE_POINTS_PER_WEEK // cheapest)
+    around, dists = world.hexes_and_distances(band.position, reach)
+    seen = []
+    for h, d in zip(around[::3], dists[::3]):
+        weeks = local_winter_weeks(world, h)
+        if d < 2 or weeks >= here_weeks:
+            continue
+        if enter_cost_for(world, h, water, costs) is None:
+            continue
+        food = food_production(world, h, Season.HIVER, herd=herd, bonus=know)
+        if food > 0:
+            # A l'oeil : les semaines d'hiver par vivre de la case (le plus
+            # court et le plus nourricier d'abord), puis le plus pres.
+            seen.append((weeks / food, d, h.q, h.r, h))
+    # Les meilleurs a l'oeil d'abord, a WARM_SPREAD
+    # lieux l'un de l'autre ; le premier qui tient la promesse est le but
+    # (au plus WARM_LOOK essais : un chemin chacun, borne a la marche permise
+    # plus un quart, la marche vraie redressant le chemin).
+    seen.sort(key=lambda s: s[:4])
+    budget = walk_max * MOVE_POINTS_PER_WEEK * 5 // 4
+    tried: list = []
+    for _v, _d, _q, _r, h in seen:
+        if len(tried) >= tries:
+            break
+        if any(world.distance(h, p) < WARM_SPREAD for p in tried):
+            continue
+        tried.append(h)
+        max_cost, max_nodes = search_limits(points.lieux(world, band, h))
+        max_cost = min(max_cost, budget)
+        path = astar(world, band.position, h, max_cost=max_cost, max_nodes=max_nodes, water_ok=water, costs=costs)
+        if not path:
+            continue
+        route = points.walk_along(world, band.position, path, MOVE_POINTS_PER_WEEK, water, costs, points.point_of(world, band), None, most=walk_max + 1)
+        if not route or len(route) > walk_max:
+            continue
+        there = _bands.forecast(state, _placed(band, route[-1]))
+        food = float(there["winter"] or 0.0)
+        if there["winter_weeks"] >= here_weeks or food < max(here_food * WARM_BETTER, here_food + 1.0):
+            continue
+        # Le voyage compris (on cueille en marchant, l'hiver peut tomber en
+        # route) : jamais plus de vivres manquants qu'en restant.
+        go = _bands.forecast(state, _placed(band, start, path))
+        if go["short"] > here["short"]:
+            continue
+        return {
+            "hex": h, "walk": len(route), "weeks": there["winter_weeks"], "food": food,
+            "here_weeks": here_weeks, "here_food": here_food, "need": band.population,
+            "cap": points.heading8(world, band, h), "max_cost": max_cost, "max_nodes": max_nodes,
+        }
+    return None
+
+
+def warm_words(target: dict) -> str:
+    """Ou va la bande, en mots : « au nord, à environ 6 semaines de marche :
+    l'hiver y dure 10 semaines (12 ici) et y donne environ 14 vivres par
+    semaine (9 ici) »."""
+    cap = francais.au_cap(target["cap"])
+    walk = francais.environ(target["walk"], "semaine")
+    return (
+        f"{cap}, à {walk} de marche : l'hiver y dure {francais.nombre(target['weeks'], 'semaine')} "
+        f"({target['here_weeks']} ici) et y donne environ {target['food']:.0f} vivres par semaine "
+        f"({target['here_food']:.0f} ici)"
+    ).strip(" ,")
 
 
 def _reveal(state, inst, radius: int) -> None:
@@ -1372,9 +1613,34 @@ def _roll(state, inst, outcomes: tuple) -> Outcome:
     return outcomes[-1]
 
 
+# UNE LECTURE DE CARTE (options_for ; le choix, d'office ou de l'IA, qui la
+# relit puis l'applique, sans que la partie change entre-temps) : les calculs
+# lourds d'un effet (le lieu du soleil, warm_target) ne s'y font qu'une fois
+# pour toutes ses pastilles. Rien n'est garde d'une lecture a l'autre : la
+# simulation ne lit jamais ce que l'ecran a calcule.
+_SCOPE: list = []
+
+
+class _Reading:
+    def __enter__(self):
+        self.own = not _SCOPE
+        if self.own:
+            _SCOPE.append({})
+
+    def __exit__(self, *exc):
+        if self.own:
+            _SCOPE.pop()
+        return False
+
+
 def options_for(state, inst) -> list[dict]:
     """Options pour l'affichage : libelle, raison si bloquee, resume des
     effets, details (issues et chances)."""
+    with _Reading():
+        return _options_for(state, inst)
+
+
+def _options_for(state, inst) -> list[dict]:
     ev = EVENTS.get(inst.event_id)
     if ev is None:
         return []
@@ -1598,8 +1864,17 @@ def _chip_text(state, inst, effect) -> str:
 def _said(state, inst, effect) -> str:
     """Le texte d'un effet pour CETTE carte : le savoir en cours par son nom,
     la bande par son nom (un campement « là où est le clan de Maesen »),
-    combien partent camper, combien reviennent."""
+    combien partent camper, combien reviennent, ou va la bande qui part vers
+    le soleil (le cap, la marche, l'hiver de la-bas)."""
     kind = effect[0]
+    if kind == "goto_warm" and _band(state, inst) is not None:
+        target = _warm_of(state, _band(state, inst), effect[1])
+        if target is not None:
+            cap = francais.au_cap(target["cap"])
+            return (
+                f"part {cap}, {target['walk']} sem. de marche : un hiver de {target['weeks']} sem. "
+                f"({target['here_weeks']} ici), {target['food']:.0f} vivres par sem. ({target['here_food']:.0f} ici)"
+            )
     if kind == "camp" and _band(state, inst) is not None:
         return francais.relire(f"un campement là où est {names(state, inst)['band']}")
     if kind == "learn_boost":
@@ -1778,6 +2053,13 @@ def fire(state, inst: Instance) -> bool:
         # clic sur elle, au journal, pose la camera sur la bande.
         _log(state, tribe.id, LogKind.DECOUVERTE, f"À décider : {ev.title}.", place_of(state, inst)[1])
         return True
+    with _Reading():
+        return _ai_answers(state, ev, inst)
+
+
+def _ai_answers(state, ev, inst) -> bool:
+    """Un peuple de l'IA repond tout de suite (une lecture : options_for,
+    puis resolve)."""
     opts = options_for(state, inst)
     choices = [i for i, o in enumerate(opts) if not o["blocked"]]
     if not choices:
@@ -1839,15 +2121,25 @@ def resolve(state, inst: Instance, index: int) -> str:
             apply(state, inst, effect)
         follow.extend(outcome.follow)
         text = outcome.text or text
+    # Une bande envoyee quelque part (le soleil : _eff_goto_warm) : la
+    # nouvelle mene au lieu ou elle va, celui dont elle parle (pas aux suites).
+    aim = str(inst.data.pop("vers", ""))
+    where_words = str(inst.data.pop("ou", ""))
     for f in follow:
         if state.story_rng.random() < f.prob:
             _schedule(state, f, inst)
     shown = _fmt(state, inst, text) if text else ""
+    if shown and where_words and where_words not in shown:
+        # Ou part la bande (goto_far, split) : la nouvelle le dit.
+        shown = f"{shown.rstrip('.')}, {where_words}."
     if tribe.is_player and shown:
         where = None
         band = state.bands.get(inst.band_id)
         if band is not None:
             where = band.position
+        if aim.count(",") == 1:
+            q, r = aim.split(",")
+            where = Hex(int(q), int(r))
         _log(state, tribe.id, LogKind.DECOUVERTE, shown, where)
     other = state.tribes.get(inst.other)
     if ev.trigger in OFFERS and other is not None and other.is_player and other.id != tribe.id:
@@ -1886,16 +2178,19 @@ def choose(state, uid: int, index: int) -> str:
     inst = find(state, uid)
     if inst is None:
         return ""
-    opts = options_for(state, inst)
-    if 0 <= index < len(opts) and opts[index]["blocked"]:
-        return opts[index]["blocked"]
-    book.pending = [p for p in book.pending if p.uid != uid]
-    return resolve(state, inst, index)
+    with _Reading():
+        opts = options_for(state, inst)
+        if 0 <= index < len(opts) and opts[index]["blocked"]:
+            return opts[index]["blocked"]
+        book.pending = [p for p in book.pending if p.uid != uid]
+        return resolve(state, inst, index)
 
 
-def default_index(state, inst) -> int:
+def default_index(state, inst, opts: list | None = None) -> int:
+    """Le choix fait d'office ; opts : les options deja lues (options_for)."""
     ev = EVENTS.get(inst.event_id)
-    opts = options_for(state, inst)
+    if opts is None:
+        opts = options_for(state, inst)
     choices = [i for i, o in enumerate(opts) if not o["blocked"]]
     if not choices:
         return 0
@@ -1905,6 +2200,11 @@ def default_index(state, inst) -> int:
 
 
 def decide_default(state, uid: int) -> None:
+    with _Reading():
+        _decide_default(state, uid)
+
+
+def _decide_default(state, uid: int) -> None:
     inst = find(state, uid)
     if inst is None:
         return
@@ -1944,6 +2244,29 @@ def pending(state, tid: int | None = None) -> list:
 def text_for(state, inst) -> str:
     ev = EVENTS.get(inst.event_id)
     return _fmt(state, inst, ev.text) if ev is not None else ""
+
+
+def who_line(state, inst) -> str:
+    """QUELLE BANDE (2026-12-08, cinquieme tour, le testeur : « Un hiver
+    terrible s'annonce » ne disait pas quelle bande partirait ou
+    s'arreterait ; il y en avait deux, et seul « Voir » le montrait) : une
+    carte qui touche une de vos bandes la nomme, par son chef, quand vous en
+    avez plusieurs et que son recit ne le dit pas : « Cela concerne la bande
+    du chef Ilta (47 personnes). » ("" sinon ; les autres bandes portent deja
+    le nom de leur chef : « le clan de Diar »)."""
+    band = _band(state, inst)
+    if band is None or band.tribe_id != inst.tribe_id or band.population <= 0:
+        return ""
+    if sum(1 for b in state.bands.values() if b.tribe_id == inst.tribe_id and b.population > 0) <= 1:
+        return ""
+    who = names(state, inst)["band"]
+    leader = band.leader.name if band.leader is not None else ""
+    told = text_for(state, inst)
+    if who.lower() in told.lower() and (not leader or leader in told):
+        return ""
+    if leader and leader not in who:
+        who = f"{who} {leader}"
+    return francais.relire(f"Cela concerne {who} ({francais.nombre(band.population, 'personne')}).")
 
 
 # --- declencheurs -----------------------------------------------------------------

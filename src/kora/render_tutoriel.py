@@ -16,6 +16,13 @@ grand panneau ouvert a son en-tete en haut a gauche ; la fiche descend en
 bas de la toile de l'arbre (la toile se deplace, l'en-tete non) ou en bas a
 gauche de Peuples. Sa croix a sa bulle ; un premier clic demande, un second
 ferme (tutoriel.ask_close).
+
+UN DOUBLE CLIC NE SAUTE PAS D'ETAPE (2026-12-08, cinquieme tour, le
+testeur : « Passer » venait a la place exacte du « Suivant » de l'etape
+d'avant). Le bouton qui avance a deux places : Suivant (le geste fait, ou
+une etape a lire) a droite ; Passer (sauter un geste pas fait), plus discret,
+au milieu du pied de la fiche. Quelle que soit la hauteur de la fiche, l'un
+n'est jamais sous l'autre.
 """
 
 from __future__ import annotations
@@ -32,9 +39,11 @@ HEAD = 46
 FOOT = 48
 
 
-def tuto_layout(width: int, height: int, body_h: int, first: bool, at=None) -> dict:
+def tuto_layout(width: int, height: int, body_h: int, first: bool, at=None, gesture: bool = False) -> dict:
     """La fiche : sa boite, son texte (body), ses boutons. at : sa place
-    (card_spot), sinon en haut a gauche sous la barre."""
+    (card_spot), sinon en haut a gauche sous la barre. gesture : un geste
+    est attendu, le bouton qui avance est « Passer », au milieu (jamais a la
+    place de Suivant, a droite)."""
     h = HEAD + body_h + FOOT
     w = min(CARD_W, width - 24)
     x, y = 12, HUD_HEIGHT + 8
@@ -42,11 +51,14 @@ def tuto_layout(width: int, height: int, body_h: int, first: bool, at=None) -> d
         x = max(4, min(int(at[0]), width - w - 4))
         y = max(HUD_HEIGHT + 4, min(int(at[1]), height - h - 4))
     by = y + h - FOOT + 6
+    nxt = (x + w - PAD - 136, by, 136, 32)
+    if gesture:
+        nxt = (x + PAD + 112 + 12, by, max(60, min(110, nxt[0] - 12 - (x + PAD + 124))), 32)
     return {
         "box": (x, y, w, h),
         "body": (x + PAD, y + HEAD, w - 2 * PAD, body_h),
         "close": (x + w - 36, y + 10, 26, 26),
-        "next": (x + w - PAD - 136, by, 136, 32),
+        "next": nxt,
         "prev": None if first else (x + PAD, by, 112, 32),
     }
 
@@ -65,18 +77,28 @@ def tuto_hit(lay: dict, mx: int, my: int):
     return "card" if _inside(lay.get("box"), mx, my) else None
 
 
+def aside_width(ui, width: int) -> int:
+    """La colonne que l'arbre laisse a la fiche du tutoriel ouverte, a gauche
+    de sa toile (layout.tech_panel_frame) ; 0 sans tutoriel."""
+    if not tutoriel.is_open(ui) or ui.get("tech_tab", "arbre") == "nombres":
+        return 0
+    return min(CARD_W, width - 24) + 12
+
+
 def card_spot(r, width: int, height: int, card_w: int, card_h: int):
     """La place de la fiche quand un grand panneau ouvert a son en-tete en
-    haut a gauche : l'arbre (en bas a gauche de la toile, au-dessus de la
-    fiche du savoir ; la page des nombres : en bas a droite), Peuples (en bas
-    a gauche). None : en haut a gauche, comme d'habitude."""
+    haut a gauche : l'arbre (dans sa colonne a gauche de la toile, aside :
+    la toile n'est jamais dessous ; la page des nombres : en bas a droite),
+    Peuples (en bas a gauche). None : en haut a gauche, comme d'habitude."""
     side = getattr(r, "side_hits", None) or {}
     panel, box = side.get("panel"), side.get("box")
     if not panel or not box or box[2] <= 0:
         return None
     if panel == "savoirs":
         tech = side.get("tech") or {}
-        view = tech.get("view")
+        view, aside = tech.get("view"), tech.get("aside")
+        if tech.get("numbers") is None and aside:
+            return (aside[0], aside[1])
         if tech.get("numbers") is None and view:
             return (view[0] + 10, view[1] + view[3] - card_h - 10)
         return (box[0] + box[2] - card_w - 16, box[1] + box[3] - card_h - 14)
@@ -131,13 +153,13 @@ def draw(r, state, ui) -> None:
     elif mode == "geste":
         todo = f"À faire : {step.todo}"
     elif mode == "fait":
-        todo = "C'est fait !"
+        todo = "C'est fait ! Puis Suivant."
     elif mode == "vu":
         todo = step.look
     todo_lines = theme.wrap(f_todo, todo, inner) if todo else []
     body_h = len(lines) * (f_text.get_height() + 1) + (10 + len(todo_lines) * (f_todo.get_height() + 1) if todo_lines else 0)
     card_h = HEAD + body_h + FOOT
-    lay = tuto_layout(w, h, body_h, idx == 0, card_spot(r, w, h, min(CARD_W, w - 24), card_h))
+    lay = tuto_layout(w, h, body_h, idx == 0, card_spot(r, w, h, min(CARD_W, w - 24), card_h), gesture=mode == "geste" and not last)
     r.tuto_hits = lay
     t = pygame.time.get_ticks() / 1000.0
     target = _target_rect(r, step.target)

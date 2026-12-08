@@ -634,7 +634,7 @@ def draw_village(r, state, ui) -> None:
     pygame.draw.rect(screen, color, (bx + 22, by + 18, 6, 34), border_radius=2)
     screen.blit(title_font.render(places.name(site), True, GOLD), (bx + 36, by + 12))
     oath = villages.OATHS.get(places.oath_of(site))
-    sub = f"{places.rank_name(band.population)} des {tribe.name}  ·  fonde en l'an {site.founded or '?'}"
+    sub = f"{places.rank_name(band.population)} des {tribe.name}  ·  fondé en l'an {site.founded or '?'}"
     sub += f"  ·  serment : {oath.name}" if oath else "  ·  sans serment"
     screen.blit(r.tiny.render(sub, True, NOTE), (bx + 38, by + 42))
     _plain_button(r, lay["close"], "Fermer [Échap]", _hover(lay["close"], mx, my))

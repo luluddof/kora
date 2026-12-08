@@ -143,7 +143,10 @@ def _draw_goal(r, state, ui, top: int):
     # cours (a la ligne : _detail_rows).
     details = steps[cur]["lines"][:4]
     detail_rows = _detail_rows(f_line, details, COL_W - 58)
-    h = 82 if folded else 34 + 22 * len(steps) + 17 * len(detail_rows) + 10
+    # Une etape defaite (objectifs._remember, 2026-12-08) dit sous son titre
+    # ce qui l'a defaite ; sa bulle, le detail.
+    lost_rows = {i: _detail_rows(f_line, [(s["lost"][0], False)], COL_W - 58) for i, s in enumerate(steps) if s.get("lost") and not s["done"]}
+    h = 82 if folded else 34 + 22 * len(steps) + 17 * (len(detail_rows) + sum(len(v) for v in lost_rows.values())) + 10
     # Le bas de la colonne : la fiche epinglee d'un lieu, sinon le bouton des cartes.
     floor = getattr(r, "left_floor", r.screen.get_height() - 60)
     if top + h > floor:
@@ -176,6 +179,9 @@ def _draw_goal(r, state, ui, top: int):
             pygame.draw.circle(r.screen, C.bon, (cx, cy), 7)
             pygame.draw.lines(r.screen, C.nuit, False, [(cx - 4, cy), (cx - 1, cy + 3), (cx + 4, cy - 3)], 2)
             col, role = C.cendre, "mini"
+        elif i in lost_rows:
+            pygame.draw.circle(r.screen, C.alerte, (cx, cy), 7, 2)
+            col, role = C.alerte, "mini_gras"
         elif i == cur:
             pygame.draw.circle(r.screen, C.braise, (cx, cy), 7, 2)
             pygame.draw.circle(r.screen, C.braise, (cx, cy), 3)
@@ -185,7 +191,7 @@ def _draw_goal(r, state, ui, top: int):
             col, role = C.lin, "mini"
         label = f"{i + 1}. {s['title']}"
         # L'etape en cours prend le clic sur son titre ET ses details.
-        row = (COL_X + 8, y - 1, COL_W - 16, 21 + (detail_h if i == cur and not folded else 0))
+        row = (COL_X + 8, y - 1, COL_W - 16, 21 + (detail_h if i == cur and not folded else 0) + (17 * len(lost_rows.get(i, ())) if not folded else 0))
         key = None
         if s.get("tech") and not s["done"]:
             # Une etape qui est un savoir : son clic ouvre l'arbre sur lui
@@ -204,6 +210,10 @@ def _draw_goal(r, state, ui, top: int):
             _step_tip(r, s, key, row)
         theme.text(r.screen, label, role, col, (COL_X + 32, y + 1), COL_W - 44)
         y += 22
+        if i in lost_rows and not folded:
+            for text, _ok, _first in lost_rows[i]:
+                r.screen.blit(f_line.render(text, True, C.alerte), (COL_X + 46, y))
+                y += 17
         if i == cur and not folded:
             for text, ok, first in detail_rows:
                 if first:
@@ -220,6 +230,8 @@ def _step_tip(r, step, key, rect) -> None:
     de la colonne) : son titre, ses details en entier, ce qu'elle demande,
     ce que fait le clic."""
     rows = [(step["title"], C.os, "petit_gras")]
+    if step.get("lost"):
+        rows.append((step["lost"][1], C.alerte, "mini"))
     rows += [(text, C.lin if ok else C.os, "mini") for text, ok in step["lines"]]
     if step.get("tip"):
         rows.append((step["tip"], C.cendre, "mini"))

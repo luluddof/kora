@@ -25,7 +25,7 @@ EVENTS: dict[str, Event] = {
         # --- les loups -> les chiens -------------------------------------
         Event(
             "loups",
-            "Les loups rodent",
+            "Les loups rôdent",
             "Chaque nuit, les loups tournent plus près du camp de {band}. Ce matin, on a trouvé "
             "leurs traces à quelques pas des enfants.",
             conds=(("not_village",), ("season", "automne", "hiver"), ("terrain", *HUNT_LAND), ("stock_lt", 8)),
@@ -163,7 +163,7 @@ EVENTS: dict[str, Event] = {
                     text="Les jeunes loups grandissent parmi vous. Un savoir devient possible : Chiens de chasse.",
                     ai=1.5,
                 ),
-                Option("Les chasser", text="On chasse les louveteaux a coups de pierres."),
+                Option("Les chasser", text="On chasse les louveteaux à coups de pierres."),
             ),
         ),
         Event(
@@ -723,7 +723,7 @@ EVENTS: dict[str, Event] = {
         Event(
             "fievre",
             "La fièvre",
-            "Une fièvre court dans le camp de {band}. Les enfants toussent, les anciens ne se levent plus.",
+            "Une fièvre court dans le camp de {band}. Les enfants toussent, les anciens ne se lèvent plus.",
             conds=(("not_village",), ("season", "ete", "automne"), ("pop_ge", 60)),
             weight=0.03,
             cooldown=78,
@@ -784,7 +784,7 @@ EVENTS: dict[str, Event] = {
                     text="Chasse, séchage, cueillette : {band} remplit ses réserves.",
                     ai=1.4,
                 ),
-                Option("Partir vers le soleil", effects=(("goto_warm", 20),), text="{Band} part vers des terres à l'hiver plus court."),
+                Option("Partir vers le soleil", effects=(("goto_warm", 8),), text="{Band} part {soleil}."),
                 Option(
                     "Faire confiance aux esprits",
                     follow=(Follow("hiver_frappe", 0.5, (6, 12)),),
@@ -1380,8 +1380,8 @@ EVENTS: dict[str, Event] = {
         ),
         Event(
             "nomades",
-            "Des nomades rodent",
-            "Des bandes des {other} rodent autour des champs de {band}. Ils regardent les greniers.",
+            "Des nomades rôdent",
+            "Des bandes des {other} rôdent autour des champs de {band}. Ils regardent les greniers.",
             conds=(("village",), ("foreign_near", 12)),
             weight=0.05,
             cooldown=52,
@@ -1394,7 +1394,7 @@ EVENTS: dict[str, Event] = {
                     ai=1.1,
                 ),
                 Option("Monter la garde", effects=(("flag", "sur_gardes", 8),), text="On veille jour et nuit sur les greniers.", ai=1.2),
-                Option("Les chasser", effects=(("relation", -15), ("provoke",)), text="On chasse les {other} a coups de pierres.", ai=0.4),
+                Option("Les chasser", effects=(("relation", -15), ("provoke",)), text="On chasse les {other} à coups de pierres.", ai=0.4),
             ),
         ),
         # --- succession ------------------------------------------------------------------
@@ -1421,7 +1421,7 @@ EVENTS: dict[str, Event] = {
                     "Faire des concessions",
                     effects=(("prestige", -5), ("loyalty", 20)),
                     requires=(("prestige_ge", 5),),
-                    text="Des concessions ramenent {leader} dans le rang.",
+                    text="Des concessions ramènent {leader} dans le rang.",
                     ai=1.2,
                 ),
                 Option(
