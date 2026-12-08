@@ -59,7 +59,8 @@ from src.kora.layout import (
     TREE_ZOOM_STEP,
     zoom_at,
 )
-from src.kora.log import FILTER_ALL, LogKind, repeat_key, repeat_text, terrain_fr
+from src.kora.log import FILTER_ALL, SEASON_THE, LogKind, repeat_key, repeat_text, shown_text, terrain_fr
+from src.kora.render import band_place_fr, band_who_fr
 from src.kora.persist import (
     SaveWriter,
     default_save_path,
@@ -84,6 +85,20 @@ RESEARCH_TOAST_LIFE = 12.0
 MAX_TOASTS = 4
 # Au plus une sauvegarde automatique toutes ces secondes reelles.
 AUTOSAVE_SECONDS = 30.0
+# LA PAUSE QUI VIENT SEULE (2026-12-08, troisieme tour ; comme les jeux
+# Paradox) : en solo, le temps s'arrete a la fin de la semaine ou arrive une
+# carte a decider (sinon decidee d'office a son echeance) ou ou COMMENCE une
+# famine (Play._week_done). Chaque sorte a son reglage (Settings, la fenetre
+# des Reglages ; reglages.json : PAUSE_PREFS), oui par defaut. Jamais pour un
+# combat (2026-11 : ni pause ni saut de camera aux combats). En multijoueur,
+# jamais : la pause y arrete tout le monde (l'hote tient le temps).
+PAUSE_PREFS = {"decision": "pause_decision", "famine": "pause_famine"}
+# Ce que dit l'etiquette de la pause, dans la barre (Renderer._draw_pause_tag).
+PAUSE_WHY = {"decision": "une décision", "famine": "famine"}
+# Une famine COMMENCE quand une bande meurt de faim apres au moins tant de
+# semaines sans (une famine qui dure, semaine apres semaine, n'arrete le
+# temps qu'une fois ; Band.famine_tick).
+FAMINE_PAUSE_GAP = 8
 
 
 def keep_toasts(toasts: list) -> list:
@@ -169,19 +184,34 @@ def fresh_ui() -> dict:
     }
 
 
+def pause_prefs(prefs: dict | None = None) -> dict:
+    """Les pauses qui viennent seules, voulues ou non : {"decision": bool,
+    "famine": bool} (reglages.json, PAUSE_PREFS ; oui par defaut)."""
+    prefs = load_prefs() if prefs is None else prefs
+    return {kind: bool(prefs.get(key, True)) for kind, key in PAUSE_PREFS.items()}
+
+
 class Settings:
     """La fenetre des Reglages (render_menu.draw_settings) : le volume de la
-    musique (curseur, - et +), la couper, l'ecouter ; enregistres dans
+    musique (curseur, - et +), la couper, l'ecouter ; les pauses qui viennent
+    seules (une carte a decider, une famine : pauses) ; enregistres dans
     reglages.json a chaque changement. Commune au menu de demarrage et au
-    menu de la partie."""
+    menu de la partie (chacune relit le fichier en s'ouvrant)."""
 
     def __init__(self, director) -> None:
         self.director = director
         self.open = False
         self.drag = False
+        self.pauses = pause_prefs()
 
     def show(self) -> None:
         self.open = True
+        self.pauses = pause_prefs()
+
+    def toggle_pause(self, kind: str) -> None:
+        """Une pause qui vient seule, mise ou enlevee (et enregistree)."""
+        self.pauses[kind] = not self.pauses[kind]
+        save_prefs(load_prefs() | {PAUSE_PREFS[kind]: self.pauses[kind]})
 
     def close(self) -> None:
         self.open = False
@@ -212,6 +242,8 @@ class Settings:
                 self._set(d.volume, not d.on)
             elif hit == "listen" and d.on:
                 d.listening = not d.listening
+            elif hit in ("pause_decision", "pause_famine"):
+                self.toggle_pause(hit.split("_", 1)[1])
             elif hit == "track":
                 self.drag = True
                 self._set(render_menu.settings_value(lay, event.pos[0]))
@@ -225,7 +257,7 @@ class Settings:
     def draw(self, renderer) -> None:
         if self.open:
             d = self.director
-            render_menu.draw_settings(renderer, d.volume, d.on, d.listening)
+            render_menu.draw_settings(renderer, d.volume, d.on, d.listening, self.pauses)
 
 
 class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
@@ -319,6 +351,18 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.resume_after_event = False
         self.resume_after_found = False
         self.resume_after_situation = False
+        # La pause venue seule (_week_done) : (sorte, de quoi) ; les cartes et
+        # les famines deja vues (une partie chargee ne s'arrete pas d'emblee ;
+        # une carte qui attend n'arrete le temps qu'une fois).
+        self.pause_why = None
+        # La saison de la bande de la barre a l'image d'avant (_season_news).
+        self.season_seen = None
+        self.cards_seen = self._cards_now()
+        self.famine_seen = self._famine_ticks()
+        # Le journal a la fin de la derniere semaine finie (_week_done).
+        self.week_seq = self.last_log_seq
+        if self.mp is None:
+            self.runner.on_week = self._week_done
         self.confirm = {"band": None, "until": 0.0}
         self.now = 0.0
 
@@ -503,6 +547,99 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self.state.clock.set_speed(n)
         else:
             self.mp.set_speed(n)
+
+    def _cards_now(self) -> set:
+        return {inst.uid for inst in events.pending(self.state, self.state.viewer)}
+
+    def _famine_ticks(self) -> dict:
+        """La derniere semaine de faim de chacune de vos bandes (Band.famine_tick)."""
+        me = self.state.viewer
+        return {b.id: b.famine_tick for b in self.state.bands.values() if b.tribe_id == me and b.population > 0}
+
+    def _week_done(self) -> None:
+        """LA FIN D'UNE SEMAINE, en solo (sim.TickRunner.on_week : entre deux
+        semaines, avant la suivante). Une carte a decider vient d'arriver, une
+        famine commence (une bande meurt de faim apres FAMINE_PAUSE_GAP
+        semaines sans) : le temps s'arrete, si son reglage le veut
+        (Settings.pauses), et la barre dit pourquoi (pause_why). Deja en pause
+        (une carte ouverte, le joueur) : rien. Une carte deja vue n'arrete
+        plus le temps (le joueur relance, la carte encore la : pas de boucle)."""
+        cards = self._cards_now()
+        new_cards = sorted(u for u in cards if u not in self.cards_seen)
+        self.cards_seen = cards
+        ticks = self._famine_ticks()
+        started = []
+        for bid, t in ticks.items():
+            before = self.famine_seen.get(bid)
+            if before is not None and t > before and t - before > FAMINE_PAUSE_GAP:
+                started.append(bid)
+        self.famine_seen = ticks
+        # La barre, la fiche, la colonne de gauche et les nouvelles de la
+        # semaine finie, et la saison qui gagne la bande : ici, entre deux
+        # semaines a coup sur (Renderer.remember_week).
+        self.week_seq = log_of(self.state, self.state.viewer).seq
+        self.renderer.remember_week(self.state, self.selected)
+        self._season_news()
+        clock = self.state.clock
+        if clock.paused or self.mp is not None:
+            return
+        want = self.settings.pauses
+        if new_cards and want["decision"]:
+            clock.paused = True
+            self.pause_why = ("decision", new_cards[-1])
+        elif started and want["famine"]:
+            clock.paused = True
+            self.pause_why = ("famine", started[0])
+
+    def _season_news(self) -> None:
+        """LA SAISON QUI ARRIVE LA OU EST LA BANDE (2026-12-08, troisieme
+        tour). La barre dit la saison de la bande (render.Renderer.hud_season :
+        la bande choisie, sinon celle du chef) ; quand elle change pour la
+        MEME bande (la saison l'a gagnee, ou elle a marche jusqu'a elle), une
+        nouvelle le dit, et un clic y mene. Choisir une autre bande ne dit
+        rien. Entre deux semaines seulement, comme la barre et le journal."""
+        if "_mid_step" in self.state.__dict__:
+            return
+        band = self.renderer.finder_band(self.state, self.selected)
+        if band is None:
+            self.season_seen = None
+            return
+        here = self.state.world.hex_season(band.position)
+        seen = self.season_seen
+        self.season_seen = (band.id, here)
+        if seen is None or seen[0] != band.id or seen[1] is here:
+            return
+        # "C'est l'hiver la ou est la bande d'Ilta" : vrai quand la saison
+        # arrive comme quand la bande marche jusqu'a elle (ou en revient).
+        text = f"C'est {SEASON_THE[here]} {band_place_fr(self.state, band)}."
+        self.toasts.append({"text": text, "age": 0.0, "seq": -1, "hex": band.position, "combat": False, "kind": "saison", "key": None, "texts": [text]})
+        self.toasts = keep_toasts(self.toasts)
+
+    def _pause_reason(self) -> str:
+        """Ce que dit l'etiquette de la pause : pourquoi le temps s'est
+        arrete seul ("une décision", "famine"), sinon "" (le joueur l'a
+        arrete ; ou la carte qui l'avait arrete est decidee)."""
+        if self.state.clock.paused and self.mp is None:
+            # Une carte venue le temps arrete (un ordre, une decision du
+            # joueur) : il l'a vue venir, elle n'arretera pas le temps.
+            self.cards_seen = self._cards_now()
+        why = self.pause_why
+        if why is None or not self.state.clock.paused:
+            self.pause_why = None
+            return ""
+        if why[0] == "decision" and events.find(self.state, why[1]) is None:
+            self.pause_why = None
+            return ""
+        return PAUSE_WHY[why[0]]
+
+    def _pause_who(self) -> str:
+        """La bande dont la famine a arrete le temps, en mots ("Le clan de
+        Nearsen"), pour la bulle de l'etiquette ; "" sinon."""
+        why = self.pause_why
+        if why is None or why[0] != "famine":
+            return ""
+        band = self.state.bands.get(why[1])
+        return band_who_fr(self.state, band) if band is not None else ""
 
     def toast(self, text: str, combat: bool = False) -> None:
         self.toasts.append({"text": text, "age": 0.0, "seq": -1, "hex": None, "combat": combat})
@@ -825,35 +962,44 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             else:
                 t["age"] += dt
         self.toasts = [t for t in self.toasts if t["age"] < t.get("life", TOAST_LIFE)]
-        # Les nouvelles du journal entre deux semaines seulement (2026-12-08) :
+        # Les nouvelles du journal des semaines FINIES seulement (2026-12-08) :
         # au milieu d'une semaine, la dalle "Famine : 1 mort" venait avant
-        # que la fiche et la barre ne disent la semaine qui l'a amenee.
-        if "_mid_step" not in self.state.__dict__ and log_of(self.state, self.state.viewer).seq > self.last_log_seq:
-            fresh = [e for e in log_of(self.state, self.state.viewer).entries if e.seq > self.last_log_seq]
+        # que la fiche et la barre ne disent la semaine qui l'a amenee. Au
+        # milieu d'une semaine, celles des semaines finies (week_seq, pris a
+        # la fin de chaque semaine : _week_done) : a la vitesse 5, l'ecran ne
+        # dessine presque jamais entre deux semaines, et les nouvelles
+        # arrivaient dix semaines en retard (sa partie : "L'automne commence"
+        # a la semaine 37 ; la barre et la fiche montrent alors la semaine
+        # finie : Renderer.remember_week).
+        news_log = log_of(self.state, self.state.viewer)
+        upto = min(news_log.seq, self.week_seq) if "_mid_step" in self.state.__dict__ else news_log.seq
+        if upto > self.last_log_seq:
+            fresh = [e for e in news_log.entries if self.last_log_seq < e.seq <= upto]
             for entry in fresh:
                 # Une nouvelle qui se repete (la famine de chaque semaine) :
                 # la meme dalle se met a jour, elle ne s'empile pas.
                 key = repeat_key(entry)
                 same = next((t for t in self.toasts if t.get("key") == key), None)
                 if same is not None:
-                    same["texts"].append(entry.text)
+                    same["texts"].append(shown_text(entry))
                     same.update(text=repeat_text(same["texts"]), age=0.0, seq=entry.seq, hex=entry.hex)
                     continue
                 self.toasts.append(
                     {
-                        "text": entry.text,
+                        "text": shown_text(entry),
                         "age": 0.0,
                         "seq": entry.seq,
                         "hex": entry.hex,
                         "combat": entry.kind is LogKind.COMBAT,
                         "kind": entry.kind.value,
                         "key": key,
-                        "texts": [entry.text],
+                        "texts": [shown_text(entry)],
                     }
                 )
-            self.last_log_seq = log_of(self.state, self.state.viewer).seq
+            self.last_log_seq = upto
             self.toasts = keep_toasts(self.toasts)
         self._research_news()
+        self._season_news()
         mx, my = pygame.mouse.get_pos()
         hover_info = None
         # Pendant un geste de la camera (glisser, zoom, elan), la case sous la
@@ -918,6 +1064,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # La camera tenue ou en route : la carte reste en image rapide (pas de
         # repeinture nette au milieu d'un geste ; Renderer._draw_sphere).
         self.renderer.camera_busy = gesture
+        # Pourquoi le temps s'est arrete seul (l'etiquette de la pause), et
+        # quelle bande a faim (sa bulle).
+        self.renderer.pause_why = self._pause_reason()
+        self.renderer.pause_who = self._pause_who()
         self.renderer.draw(
             self.state,
             self.camera_x,

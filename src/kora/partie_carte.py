@@ -1044,6 +1044,11 @@ class MapInput:
                 # Le marqueur d'age, le savoir en cours ou a choisir : l'arbre.
                 self.open_savoirs()
                 return None
+            if ui_hit == "season":
+                # La saison de la barre est celle d'une bande : on y va.
+                shown = self.renderer.hud_hits.get("season_shown") or (None, None, None)
+                self.find_band(shown[2])
+                return None
             if isinstance(ui_hit, tuple) and ui_hit[0] == "account":
                 # Les sicles : l'ecran du tresor.
                 if ui_hit[1] == "argent":
