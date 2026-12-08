@@ -238,11 +238,24 @@ def names(state, inst) -> dict:
     }
 
 
+# Le mot d'un texte que l'effet devait remplir, quand il n'a rien fait
+# (2026-12-08 : « Son idee fait son chemin : {savoir} avance. », l'accolade nue
+# dans le journal ; une cache videe avant la reponse : « ({butin}) »).
+MISSING_WORDS = {"savoir": "un savoir", "butin": "rien"}
+
+
+class _Words(dict):
+    def __missing__(self, key):
+        if key in MISSING_WORDS:
+            return MISSING_WORDS[key]
+        raise KeyError(key)
+
+
 def _fmt(state, inst, text: str) -> str:
     # francais.relire : "le clan de {leader}" devant Urraur devient "le clan
     # d'Urraur" (2026-12-02).
     try:
-        return francais.relire(text.format(**names(state, inst)))
+        return francais.relire(text.format_map(_Words(names(state, inst))))
     except (KeyError, IndexError, ValueError):
         return text
 
@@ -686,17 +699,22 @@ def _eff_casus(state, inst, tribe, band, *args) -> None:
         diplo.add_mod(state, inst.other, tribe.id, "tribut_refuse", -10, actor=tribe.id)
 
 
-def _eff_tech_progress(state, inst, tribe, band, *args) -> None:
-    other = state.tribes.get(inst.other)
+def _teach_pool(state, tribe, other) -> list:
+    """Les savoirs qu'un autre peuple peut vous faire avancer (tech_progress) :
+    ceux qu'il connait et pas vous ; jamais un savoir que le sort a ecarte
+    (draws), un grand tournant (il arrive par sa presence : turning) ni un
+    savoir d'une voie fermee : des points n'y servent a rien (learning.status ;
+    revue du 2026-11-27). Ceux dont vous avez les prerequis d'abord."""
     pool = sorted(other.knowledge - tribe.knowledge) if other is not None else []
-    # Jamais un savoir que le sort a ecarte (draws), un grand tournant (il
-    # arrive par sa presence : turning) ni un savoir d'une voie fermee : des
-    # points n'y servent a rien (learning.status ; revue du 2026-11-27).
     pool = [
         t for t in pool
         if t in tech.TECHS and not tech.TECHS[t].turning and not tech.closed(tribe, tech.TECHS[t]) and not draws.absent(state, tribe.id, t)
     ]
-    pool = [t for t in pool if not [p for p in tech.TECHS[t].prereqs if p not in tribe.knowledge]] or pool
+    return [t for t in pool if not [p for p in tech.TECHS[t].prereqs if p not in tribe.knowledge]] or pool
+
+
+def _eff_tech_progress(state, inst, tribe, band, *args) -> None:
+    pool = _teach_pool(state, tribe, state.tribes.get(inst.other))
     if pool:
         tid = state.story_rng.choice(pool)
         cost = tech.TECHS[tid].cost
@@ -937,6 +955,117 @@ _BAND_EFFECTS = {
 }
 
 
+# UN EFFET SANS OBJET (2026-12-08, le testeur : « Une idee neuve » promettait
+# « le savoir en cours avance de 30 % », et ce choix se faisait d'office, alors
+# qu'aucun savoir n'etait plus en cours : les 30 % se perdaient). Une carte
+# attend la reponse du joueur des semaines ; ce sur quoi porte un effet peut
+# manquer quand il choisit (le savoir appris, la bande partie, la cache vide).
+# void_reason le dit ; la pastille le montre (summary_chips) ; une option dont
+# TOUS les effets sont sans objet ne se choisit pas (options_for : bloquee, et
+# jamais faite d'office) ; elle redevient possible quand l'objet revient.
+def _void_teach(state, inst, tribe, band, *args) -> str:
+    # Chaque raison suit le garde de son effet, ni plus ni moins.
+    other = state.tribes.get(inst.other)
+    if other is None:
+        return "ce peuple n'est plus"
+    return "" if _teach_pool(state, tribe, other) else "ils n'ont plus rien à vous apprendre"
+
+
+def _void_tech_id(state, inst, tribe, band, *args) -> str:
+    t = tech.TECHS.get(args[0])
+    if t is None:
+        return "ce savoir n'existe pas"
+    return f"{t.name} : déjà connu" if t.id in tribe.knowledge else ""
+
+
+def _void_crafts(state, inst, tribe, band, *args) -> str:
+    site = places.site_of(state, band)
+    made = [cid for cid, n in sorted(goods.teams(site).items()) if n and goods.CRAFTS.get(cid) is not None and goods.CRAFTS[cid].good]
+    return "" if made else "aucun métier du village ne fait de biens"
+
+
+def _void_cache(state, inst, tribe, band, *args) -> str:
+    site = state.sites.get(inst.site_id)
+    return "" if site is not None and site.store >= 1 else "la cache est vide"
+
+
+def _void_chief(state, inst, tribe, band, *args) -> str:
+    return "" if chiefs.chief_of(state, tribe.id) is not None else "vous n'avez pas de chef"
+
+
+def _void_chief_trait(state, inst, tribe, band, *args) -> str:
+    chief = chiefs.chief_of(state, tribe.id)
+    if chief is None:
+        return "vous n'avez pas de chef"
+    return f"le chef est déjà {_trait_name(args[0]).lower()}" if args[0] in chief.traits else ""
+
+
+def _void_leader(state, inst, tribe, band, *args) -> str:
+    return "" if band.leader is not None else "la bande n'a pas de chef"
+
+
+def _void_trait(state, inst, tribe, band, *args) -> str:
+    if band.leader is None:
+        return "la bande n'a pas de chef"
+    return f"son chef est déjà {_trait_name(args[0]).lower()}" if args[0] in band.leader.traits else ""
+
+
+def _void_rival(state, inst, tribe, band, *args) -> str:
+    rival = state.bands.get(inst.rival)
+    return "" if rival is not None and rival.tribe_id == tribe.id else "son clan n'est plus là"
+
+
+def _void_goods(state, inst, tribe, band, *args) -> str:
+    return "" if tribe.goods else "vous n'avez pas de charge à perdre"
+
+
+VOID = {
+    "learn_boost": lambda state, inst, tribe, band, *a: "" if tribe.learning in tech.TECHS else "aucun savoir en cours",
+    "tech_progress": _void_teach,
+    "tech_progress_id": _void_tech_id,
+    "craft_bonus": _void_crafts,
+    "steal_cache": _void_cache,
+    "chief_renown": _void_chief,
+    "chief_trait": _void_chief_trait,
+    "renown": _void_leader,
+    "trait": _void_trait,
+    "rival_loyalty": _void_rival,
+    "lose_goods": _void_goods,
+}
+# Ce que dit une option dont l'effet est sans objet : quoi faire pour qu'il en
+# ait un (sinon : "Sans effet aujourd'hui : <raison>.").
+VOID_HINT = {
+    "learn_boost": lambda a: f"Aucun savoir en cours : choisissez-en un dans l'arbre (touche T), et son idée le fera avancer de {round(a[0] * 100)} %.",
+}
+
+
+def void_reason(state, inst, effect) -> str:
+    """Pourquoi cet effet ne ferait rien aujourd'hui ("" : il porte). Un
+    effet de bande sans sa bande (partie, reunie, morte) n'a pas d'objet :
+    apply l'ignore."""
+    kind, *args = effect
+    tribe = state.tribes.get(inst.tribe_id)
+    if tribe is None:
+        return ""
+    band = _band(state, inst)
+    if kind not in _TRIBE_EFFECTS and band is None and (kind in _BAND_EFFECTS or kind in vocabulary()[1]):
+        return "la bande n'est plus là"
+    fn = VOID.get(kind)
+    return fn(state, inst, tribe, band, *args) if fn is not None else ""
+
+
+def _void_option(state, inst, opt) -> str:
+    """Le texte d'une option dont TOUS les effets sont sans objet (et rien
+    d'autre : ni issues, ni suites) ; "" sinon."""
+    if not opt.effects or opt.outcomes or opt.follow:
+        return ""
+    reasons = [void_reason(state, inst, e) for e in opt.effects]
+    if not all(reasons):
+        return ""
+    hint = VOID_HINT.get(opt.effects[0][0])
+    return hint(opt.effects[0][1:]) if hint is not None else f"Sans effet aujourd'hui : {reasons[0]}."
+
+
 def apply(state, inst, effect) -> None:
     """Un effet (nom, arguments...) sur la portee de l'evenement : ceux du
     moteur (_TRIBE_EFFECTS, puis, s'il y a une bande, _BAND_EFFECTS) et ceux
@@ -1043,6 +1172,8 @@ def options_for(state, inst) -> list[dict]:
             if not check(state, inst, cond):
                 blocked = _require_text(cond)
                 break
+        if not blocked:
+            blocked = _void_option(state, inst, opt)
         out.append(
             {
                 "label": _fmt(state, inst, opt.label),
@@ -1240,6 +1371,13 @@ def _chip_text(state, inst, effect) -> str:
     """Le texte d'une pastille : celui de l'effet, avec le chiffre de la
     bande quand il en depend (combien partent camper, combien reviennent)."""
     kind = effect[0]
+    void = void_reason(state, inst, effect)
+    if void and effect_text(effect):
+        return f"sans effet : {void}"
+    if kind == "learn_boost":
+        tribe = state.tribes.get(inst.tribe_id)
+        if tribe is not None and tribe.learning in tech.TECHS:
+            return f"{tech.TECHS[tribe.learning].name} avance de {round(effect[1] * 100)} %"
     if kind in ("camp_out", "camp_back"):
         if kind == "camp_out":
             n = camp_out_count(_band(state, inst), effect[1])
@@ -1261,7 +1399,7 @@ def summary_chips(state, inst, opt: Option) -> list[tuple[str, str]]:
         for e in effects:
             text = _chip_text(state, inst, e)
             if text:
-                out.append((text, effect_tone(e)))
+                out.append((text, "neutre" if void_reason(state, inst, e) else effect_tone(e)))
         return out
 
     if opt.outcomes:
@@ -1306,6 +1444,10 @@ def details(state, inst, opt: Option) -> list[str]:
                     out.append(f"    {_mod_text(cond)} : {'+' if delta >= 0 else ''}{round(delta * 100)} %")
     elif opt.effects:
         out.append(_effects_text(opt.effects))
+    for e in list(opt.effects) + [e for o in opt.outcomes for e in o.effects]:
+        void = void_reason(state, inst, e)
+        if void and effect_text(e):
+            out.append(f"Sans effet aujourd'hui ({void}) : {effect_text(e)}.")
     if opt.follow or any(o.follow for o in opt.outcomes):
         out.append("Cela pourrait avoir des suites.")
     return out
@@ -1531,6 +1673,14 @@ def decide_default(state, uid: int) -> None:
     ev = EVENTS.get(inst.event_id)
     index = default_index(state, inst)
     opts = options_for(state, inst)
+    if opts and all(o["blocked"] for o in opts):
+        # Plus rien a choisir (ce sur quoi elle portait a disparu) : la carte
+        # s'en va, et le journal le dit (jamais une carte qui ne part plus).
+        book = _book(state)
+        book.pending = [p for p in book.pending if p.uid != uid]
+        if ev is not None:
+            _log(state, inst.tribe_id, LogKind.DECOUVERTE, f"{ev.title} : plus rien à décider ({opts[0]['blocked'].rstrip('.')}).")
+        return
     label = opts[index]["label"] if index < len(opts) else "?"
     if ev is not None:
         _log(state, inst.tribe_id, LogKind.DECOUVERTE, f"Décidé d'office ({ev.title}) : {label}.")

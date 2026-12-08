@@ -272,7 +272,7 @@ def test_the_tile_card_never_lands_on_an_open_panel():
     _frames(play, 3)
     panel = play.renderer.side_hits["box"]
     rect = _real_hover(play, (panel[0] - 40, H // 2))
-    assert rect is not None, "a cote d'un panneau etroit, la fiche se montre"
+    assert rect is not None, "a côte d'un panneau etroit, la fiche se montre"
     assert theme.overlap(rect, panel) == 0, (rect, panel)
 
 def _map_point(play, st):

@@ -695,6 +695,45 @@ def age_lines(state, tribe_id: int) -> list[tuple[str, str]]:
     return out
 
 
+def research_lines(state, tribe_id: int) -> list[tuple[str, str]]:
+    """LA BULLE DE LA RECHERCHE (2026-12-08, le testeur : la barre du savoir
+    en cours, en haut, ne disait rien au survol) : le savoir en cours (ou
+    rien, et quoi faire), ce qu'il en reste, et ce qui fait la vitesse, avec
+    les vrais nombres de base_rate. (texte, style) : "titre", "texte",
+    "note", "ok"."""
+    tribe = state.tribes[tribe_id]
+    tid = tribe.learning if tribe.learning in TECHS else None
+    rate = learn_rate(state, tribe_id, tid)
+    out: list[tuple[str, str]] = []
+    if tid:
+        t = TECHS[tid]
+        done = tribe.progress.get(tid, 0.0)
+        out.append((f"En cours : {t.name}", "titre"))
+        left = weeks_left(state, tribe_id, tid)
+        out.append((f"{int(100 * done / t.cost)} % appris ({int(done)} points sur {t.cost}) : encore environ {francais.nombre(left, 'semaine')}.", "texte"))
+    else:
+        n = len(available(state, tribe_id))
+        out.append(("Aucun savoir en cours", "titre"))
+        if n:
+            out.append((f"{francais.nombre(n, 'savoir disponible', 'savoirs disponibles')} : choisissez-en un dans l'arbre (touche T), puis Apprendre.", "texte"))
+        else:
+            out.append(("Aucun savoir disponible : l'arbre (touche T) dit ce qu'il manque à chacun.", "texte"))
+    out.append((f"Recherche : {francais.decimal(rate)} points par semaine.", "texte"))
+    pop = _learning_pop(state, tribe_id)
+    out.append((f"1 point, plus 1 par {LEARN_POP} personnes à l'écoute des anciens (les gens des clans qui vous obéissent) : vous en avez {pop}.", "note"))
+    mult = chiefs.learn_mult(state, tribe_id)
+    if abs(mult - 1.0) > 1e-9:
+        out.append((f"Votre chef : x{francais.decimal(mult, 2)}", "ok" if mult > 1.0 else "note"))
+    learn = bonuses(tribe).learn
+    if abs(learn - 1.0) > 1e-9:
+        out.append((f"Vos savoirs, vos lois et les situations du pays : x{francais.decimal(learn, 2)}", "ok" if learn > 1.0 else "note"))
+    if tid:
+        bonus = diffusion_bonus(state, tribe_id, tid)
+        if bonus > 0:
+            out.append((f"Des voisins le connaissent : +{round(100 * bonus)} %.", "ok"))
+    return out
+
+
 def detail_lines(state, tribe_id: int, tech_id: str) -> list[tuple[str, str]]:
     """Fiche d'un savoir pour le panneau : (texte, style) ; style parmi
     "titre", "texte", "effet", "ok", "manque", "note"."""

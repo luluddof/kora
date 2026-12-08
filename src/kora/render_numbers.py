@@ -82,11 +82,17 @@ def draw(r, state, lay: dict, ui: dict | None) -> None:
         tx = x0 + 14
         theme.text(screen, "Pas encore de base", "petit_gras", C.os, (tx, y0 + 10), btn[0] - tx - 10)
         yy = y0 + 32
+        # Chaque base entiere, a la ligne s'il le faut (2026-12-08, le
+        # testeur : « Grain perdu au grenier (rats… » coupe, la carte vide
+        # dessous) ; a cote du bouton, la place jusqu'a lui.
+        page["base_lines"] = []
         for b in numbers.BASE_ORDER:
             name, _about, _eff = numbers.BASES[b]
             eff = " · ".join(tech.lines_for(state.tribes.get(state.viewer), tech.math_effect(f"base:{b}")))
-            theme.text(screen, f"{name} : {eff}", "mini", C.lin, (tx, yy), card[2] - 28)
-            yy += 17
+            room = (btn[0] - tx - 10) if yy < btn[1] + btn[3] else card[2] - 28
+            parts = theme.lines(screen, f"{name} : {eff}", "mini", C.lin, (tx, yy), room, 3, 17)
+            page["base_lines"].append((b, parts, (tx, yy, room, 17 * len(parts))))
+            yy += 17 * len(parts) + 2
     theme.text(screen, "La base des nombres est une loi du pays : elle se choisit, ou se réforme, dans l'écran Pays, onglet Lois [N].", "mini", C.cendre, (x0 + 14, y1 - 22), card[2] - 28)
     hover = _hover(btn, mx, my)
     on = bool(data["numbers"])

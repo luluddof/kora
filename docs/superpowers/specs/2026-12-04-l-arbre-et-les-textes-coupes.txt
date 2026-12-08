@@ -271,3 +271,177 @@ D'autres agents, touches par necessite : partie.py (theme.end_frame avant
 flip, l'import de theme), app.py (de meme, ecran titre et multijoueur),
 render_panels.py (_text par theme.text), render.py (la legende de la carte,
 le nom d'un onglet, le journal, une longue nouvelle : leur bulle).
+
+
+8. DEUXIEME TOUR (2026-12-08)
+-----------------------------
+Un testeur qui ne connait pas le code a joue l'ensemble assemble
+(essai/assemblage, sa partie copiee, partie pilotee, 1536x864). Ce qu'il a vu
+dans ce chantier :
+  1. des textes coupes : "0 %  -  encore environ 29..." (la carte du savoir en
+     cours), "Base soixante : ... Grain perdu au grenier (rats..." (l'onglet
+     Les nombres), l'alerte "Le clan d'Urraur : vivres epuises dan..." (la
+     colonne de gauche), une nouvelle "... Remplissez la reserve avant
+     l'hiv..." ;
+  2. pas de bulle sur la banniere "Age du bronze", sur le "ou" entre les deux
+     voies, sur la barre du savoir en cours (en haut) ;
+  3. "Une idee neuve" propose "le savoir en cours avance de 30 %", et ce choix
+     se fait d'office alors qu'aucun savoir n'est plus en cours : les 30 % se
+     perdent ;
+  4. "La bande se scinde" est rangee sous le filtre "Survie" du journal.
+
+POURQUOI LA METHODE NE L'AVAIT PAS VU : le premier tour verifiait qu'un
+texte coupe ait sa bulle (le registre), pas qu'on lui ait donne la place
+quand la place etait la (la carte du savoir en cours a moitie vide, la carte
+des bases vide sous la ligne coupee) ; ni qu'une bulle existe pour ce qui
+n'est pas un texte pose par theme (une banniere, un symbole, une barre) ; ni
+qu'une nouvelle coupee reste assez longtemps pour qu'on lise sa bulle (4
+secondes). Les options d'une carte d'evenement etaient verifiees au moment ou
+elle arrive, jamais au moment ou le joueur repond (des semaines apres). Le
+genre d'une ligne du journal n'avait pas de regle ecrite.
+
+8.1 Les textes coupes
+  - "encore environ 29..." : coupe a 150 pixels, une largeur fixe, la carte
+    en ayant 460. Le nom et l'avancement se partagent la carte : chacun
+    entier s'ils tiennent ensemble, sinon partages (jamais l'un sur l'autre).
+    Joue (partie pilotee, sa partie copiee, 1536x864) : "0 %  -  encore
+    environ 51 sem." entier ; test aux trois tailles (1024, 1280, 1536).
+  - "Grain perdu au grenier (rats..." : une ligne par base, coupee. Chaque base
+    entiere, a la ligne s'il le faut (trois lignes au plus, la bulle au-dela),
+    a cote du bouton "Pays : les lois" sans passer dessous. Joue (image de
+    l'onglet) ; test (1024 et 1536 : aucune ligne coupee, aucune sous le
+    bouton).
+  - l'alerte "vivres epuises dan..." : elle a sa bulle (l'image 0123 du
+    testeur la montre : le texte entier et le conseil) ; la colonne a sa
+    largeur fixe (285 pixels), la phrase ne tient pas. Laissee coupee, avec
+    sa bulle (le fichier d'un autre agent, render_objectifs.py).
+  - la nouvelle longue : coupee a 6 lignes, le bloc des nouvelles vide
+    au-dessus, et partie en 4 secondes (sa bulle aussi). Elle prend la place
+    du bloc (render.TOAST_LINES = 10 lignes au plus, selon sa hauteur) ; et
+    une nouvelle sous la souris ne s'efface pas (partie.py, l'age des
+    nouvelles : elle reste entiere tant qu'on la lit). Mesure (test : le texte
+    du testeur se dit en entier, sur plus de 6 lignes ; sous la souris 13
+    secondes, elle reste ; la souris partie, elle s'en va) ; pas vu en jeu
+    (une telle nouvelle ne se provoque pas a la commande).
+
+8.2 Les bulles manquantes
+  - la banniere d'un age (toute sa largeur) : ce qu'est l'age (une phrase,
+    render_tech.ERA_WORDS), ou en est votre peuple (y est, l'a depasse, pas
+    encore : il y entre avec son premier savoir de cet age), ses savoirs
+    connus de cet age (sans ceux d'une autre voie ni ceux qui ne viendront
+    pas), combien de peuples y sont. Joue (les trois bannieres a 22 %) ;
+    test.
+  - le "ou" de la fourche : les deux voies (leur texte, tech.VOIES), "adopter
+    le grand tournant de l'une ferme l'autre pour tout l'age du bronze", et
+    la voie prise ou celle vers laquelle penchent vos anciens
+    (learning.preferred_voie). Joue ; test.
+  - la recherche : learning.research_lines, une bulle pour la barre du haut
+    (le savoir en cours, ou le bouton "Choisir un savoir") et, dans l'arbre,
+    pour la carte du savoir en cours et la ligne "Recherche :" (les deux
+    onglets) : le savoir, ce qui est appris (points), les semaines qui
+    restent ; la vitesse et ce qui la fait, avec les vrais nombres de
+    learning.base_rate (1 point, plus 1 par 120 personnes a l'ecoute des
+    anciens, le chef, les savoirs et les lois, les voisins qui le
+    connaissent). Joue (barre du haut, sans savoir puis avec Propulseur ;
+    la carte de l'arbre) ; test (les deux onglets, la barre du haut).
+  - de meme famille, trouve en cherchant : les filtres du journal ne disaient
+    pas ce qu'ils rangent ; la souris sur un filtre le dit (log.KIND_RULE),
+    a gauche du journal. Joue.
+  - theme.tips_seen() : les bulles de la derniere image affichee (les tests
+    lisent ce que la souris a fait ouvrir).
+
+8.3 "Une idee neuve" et les effets sans objet
+  Le plus juste : LE CHOIX DIT CE QU'IL FERA, et jamais d'office pour rien.
+  Garder le bonus pour le prochain savoir aurait demande un etat cache (une
+  idee qui attend, a sauver, a montrer quelque part) ; la carte attend la
+  reponse des semaines, et le joueur peut choisir un savoir pendant ce
+  temps. Donc :
+  - sans savoir en cours, le choix 1 ne se choisit pas et dit pourquoi :
+    "Aucun savoir en cours : choisissez-en un dans l'arbre (touche T), et son
+    idee le fera avancer de 30 %." ; la carte annonce "le choix 2 (Qu'elle
+    garde les recits de la tribu) sera fait d'office" ; un savoir choisi, le
+    choix 1 revient et sa pastille le nomme ("Propulseur avance de 30 %").
+    Joue (sa partie copiee, la carte en attente, sans savoir puis avec :
+    choisie, "30 % appris (27 points sur 90)") ; test.
+  - la meme famille, cherchee dans tous les evenements (events.VOID) : un
+    savoir deja appris (tech_progress_id : le troupeau, la fonte, le conte),
+    un peuple qui n'a plus rien a vous apprendre (tech_progress), une cache
+    vide (steal_cache), aucun metier qui fasse des biens (craft_bonus), pas
+    de chef (chief_renown, chief_trait), une bande sans chef (renown,
+    trait), un clan rival parti (rival_loyalty), rien a perdre
+    (lose_goods), et tout effet de bande quand la bande n'est plus la
+    (reunie, morte : apply l'ignorait en silence). Un tel effet : sa
+    pastille dit "sans effet : <pourquoi>" ; une option dont TOUS les effets
+    sont sans objet ne se choisit pas (ni par vous, ni d'office, ni par
+    l'IA) et dit quoi faire ; une carte dont plus aucun choix n'est possible
+    s'en va a son terme et le journal le dit ("plus rien a decider"), au lieu
+    de rester. Test (le troupeau deja connu, la bande partie, la carte qui
+    s'en va).
+  - trouve par l'empreinte : le robot avait eu le cas du testeur (semaine
+    220 : "Decide d'office (Une idee neuve) : Qu'elle enseigne a tous"), et
+    son journal disait "Son idee fait son chemin : {savoir} avance.",
+    l'accolade nue (l'effet n'avait rien fait, rien n'avait rempli le mot).
+    Un mot qu'un effet devait remplir a un mot de secours
+    (events.MISSING_WORDS : "un savoir", "rien" pour un butin) ; jamais une
+    accolade a l'ecran. Test.
+  - l'empreinte : voir 8.5.
+
+8.4 Le journal
+  Il n'y avait pas de regle. Elle est ecrite (log.py, KIND_RULE) : le filtre
+  ou le joueur chercherait la ligne. Combats : les combats, les raids, les
+  sieges, les troupes et l'ost ; Survie : manger et tenir (vivres, faim,
+  maladies, chasse, champs, greniers, campements) ; Saisons : le temps qui
+  passe ; Decouverte : les savoirs, les cartes a decider, le monde decouvert ;
+  Peuples : vos clans (se scinder, se reunir, chefs, attachement) et les
+  autres peuples. "La bande se scinde", "Bandes reunies" et "N bandes
+  viennent vous rejoindre" passent de Survie a Peuples ("Troupes reunies" :
+  Combats). Joue (scinder, puis les filtres Survie et Peuples, et la bulle
+  du filtre) ; test.
+  Reste : les autres lignes de Survie n'ont pas ete toutes relues a cette
+  regle (les chantiers et le monument, "le village est fonde" y sont).
+
+8.5 L'empreinte
+  Le joueur immobile : IDENTIQUE. Le robot : DIFFERENT des la semaine 1 (il
+  scinde sa bande : le genre de la ligne), puis a la semaine 220 (la carte
+  "Une idee neuve" sans savoir en cours : le choix 2 fait d'office, +2
+  prestige et +2 d'attachement, au lieu de rien). PREUVE que rien d'autre n'a
+  change : l'empreinte du code nouveau, (1) ces lignes du journal ramenees a
+  "survie", (2) la regle du savoir en cours retiree (events.VOID sans
+  learn_boost), (3) l'ancien remplissage des textes, est IDENTIQUE a
+  l'ancienne sur les deux parties (417 et 313 semaines ; le script :
+  scratchpad essai_arbre/tour2/outils/preuve_empreinte.py) : les autres
+  effets sans objet ne changent rien a ces huit ans. Puis empreinte.json
+  re-enregistree, et verifiee IDENTIQUE.
+
+8.6 Les regles nouvelles (a porter dans ajouter-un-systeme, section 4, par
+celui qui tient les notes)
+  Theme "les textes" :
+  - LA PLACE D'ABORD, LA BULLE ENSUITE : un texte coupe alors que la place
+    est la (une carte a moitie vide, une carte vide dessous) est un defaut,
+    meme avec sa bulle ; jamais une largeur fixe a cote d'un autre texte : le
+    partage se calcule. Une nouvelle sous la souris ne s'efface pas.
+  - CE QUI N'EST PAS UN TEXTE A AUSSI SA BULLE : une banniere, un symbole
+    (le "ou"), une barre, un filtre.
+  Theme "les evenements" :
+  - UN EFFET SE JUGE QUAND ON REPOND : ce sur quoi il porte peut avoir
+    disparu ; events.VOID dit pourquoi il ne ferait rien, la pastille le
+    dit, une option toute sans objet ne se choisit pas et n'est jamais faite
+    d'office. Un effet nouveau qui porte sur une chose qui peut manquer a sa
+    ligne dans events.VOID.
+  Theme "le journal" :
+  - LE GENRE D'UNE LIGNE suit log.KIND_RULE (le filtre ou on la chercherait).
+
+8.7 Les fichiers du deuxieme tour
+Les miens : render_tech.py (la carte en cours, les bulles des ages, du "ou",
+de la recherche), render_numbers.py (les bases a la ligne), learning.py
+(research_lines), events.py (VOID, void_reason, les pastilles, les options
+sans objet, la carte qui ne part plus, MISSING_WORDS), theme.py (tips_seen),
+log.py (KIND_RULE), tests/test_arbre_et_textes_coupes.py (12 tests de plus),
+empreinte.json (re-enregistree, 8.5).
+D'autres agents, touches par necessite : render.py (la bulle de la barre de
+recherche dans draw_hud ; les nouvelles : TOAST_LINES et leurs rectangles ;
+la bulle des filtres du journal ; un import en double dans panel_rects, que
+test_architecture refusait), partie.py (une nouvelle sous la souris ne
+vieillit pas), bands.py (le genre des lignes scinder / reunir),
+tests/test_textes_et_bulles.py (un accent dans un texte de test : accents
+--dry a 0).

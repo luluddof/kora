@@ -13,6 +13,13 @@
   - le voile du titre n'a plus de bord net, a aucune taille ;
   - les mots du jeu se comprennent (stabilite, renommee, attachement : une
     bulle), et la fiche d'un lieu dit la marche et le courant en mots.
+
+Le deuxieme tour (2026-12-08, un testeur qui ne connait pas le code) : la
+place donnee quand elle est la (la carte du savoir en cours, les bases des
+nombres, une longue nouvelle, qui reste sous la souris) ; une bulle sur la
+banniere d'un age, le « ou » des voies, la recherche, les filtres du
+journal ; « Une idee neuve » et tout effet sans objet au moment ou l'on
+repond ; « La bande se scinde » rangee sous Peuples.
 """
 
 import os
@@ -314,3 +321,248 @@ def test_every_line_of_a_tree_card_bubble_reads():
         render_tech._hover_tip(play.renderer, st, tid, state_key, 300, 300)
         for text, color in play.renderer.tip_drawn:
             assert theme.contrast(color, render_tech.TIP_BG) >= 4.5, (state_key, text, color)
+
+
+# --- le deuxieme tour (2026-12-08, un testeur qui ne connait pas le code) ------------------
+
+
+def _hover(play, at, n=2):
+    pygame.mouse.set_pos(at)
+    _frames(play, n)
+    return [" ".join(lines) for _rect, lines in theme.tips_seen()]
+
+
+def _first_tech(st):
+    """Un savoir du premier palier, pas encore connu (au depart, aucun n'est
+    disponible : ses conditions de vie manquent ; la recherche se pose a la
+    main)."""
+    from src.kora import tech
+    tribe = st.tribes[st.viewer]
+    return next(t.id for t in tech.TECHS.values() if t.tier == 1 and t.id not in tribe.knowledge)
+
+
+def _learning(st, play):
+    tid = _first_tech(st)
+    st.tribes[st.viewer].learning = tid
+    _frames(play, 2)
+    return tid
+
+
+@pytest.mark.parametrize("size", ((1024, 768), (1280, 720), (1536, 864)))
+def test_the_current_card_says_its_progress_whole(size):
+    """« 0 %  ·  encore environ 29… » : l'avancement coupe a 150 pixels, la
+    carte du savoir en cours a moitie vide. Le nom et l'avancement entiers
+    quand ils tiennent ensemble, jamais l'un sur l'autre."""
+    from src.kora import tech
+    st, play = _tree(size)
+    tid = _learning(st, play)
+    lay = play.renderer.side_hits["tech"]
+    name, info = lay["current_name"], lay["current_info"]
+    assert name[0] + name[2] + 10 <= info[0], (size, name, info, "le nom touche l'avancement")
+    cx, _cy, cw, _ch = lay["current"]
+    assert info[0] + info[2] <= cx + cw, (size, info, lay["current"])
+    from src.kora import learning
+    full = render_tech._fonts(play.renderer)[1].size(tech.TECHS[tid].name)[0]
+    said = f"0 %  ·  encore environ {learning.weeks_left(st, st.viewer, tid)} sem."
+    if size[0] >= 1280:
+        assert name[2] == full, (size, "le nom est coupe")
+        assert info[2] == play.renderer.tiny.size(said)[0], (size, info, "l'avancement est coupe")
+
+
+@pytest.mark.parametrize("size", ((1024, 768), (1536, 864)))
+def test_the_numbers_page_gives_each_base_its_room(size):
+    """« Base soixante : ... Grain perdu au grenier (rats… » : coupee, la
+    carte vide dessous. Chaque base entiere, a la ligne s'il le faut, a cote
+    du bouton sans passer dessous."""
+    st, play = _tree(size)
+    play.ui["tech_tab"] = "nombres"
+    _frames(play, 2)
+    page = play.renderer.side_hits["tech"]["numbers"]
+    rows = page["base_lines"]
+    assert len(rows) == 4, rows
+    btn = page["bases"][next(iter(page["bases"]))]["btn"]
+    for base, parts, rect in rows:
+        assert parts and not any(p.endswith("…") for p in parts), (size, base, parts)
+        assert theme.overlap(rect, btn) == 0, (size, base, rect, btn, "sous le bouton")
+    assert any("Grain perdu au grenier (rats, humidité)" in " ".join(parts) for _b, parts, _r in rows)
+
+
+def test_a_long_news_shows_whole_and_stays_under_the_mouse():
+    """« ... Remplissez la réserve avant l'hiv… » : une nouvelle coupee a 6
+    lignes, le bloc vide au-dessus, et partie en 4 secondes. Elle prend la
+    place du bloc ; sous la souris, elle reste."""
+    st, play = _play(size=(1536, 864))
+    text = (
+        "Risque : la disette. Si la bande d'Ilta hiverne où elle est, ses vivres seront épuisés dans environ "
+        "26 semaines : l'hiver d'ici (il vient dans environ 12 semaines, pour 12 semaines) n'y donne que 10 "
+        "vivres par semaine pour 44 bouches ; il manquera environ 5 vivres. Remplissez la réserve avant l'hiver, "
+        "hivernez sur une terre plus riche ou plus douce, ou scindez la bande (moins de bouches au même endroit)."
+    )
+    play.toasts.append({"text": text, "age": 0.0, "seq": -1, "hex": None, "combat": False})
+    pygame.mouse.set_pos((5, 860))
+    _frames(play, 2)
+    rects = play.renderer.toast_rects
+    assert rects, "pas de nouvelle dessinee"
+    rect, toast, shown = rects[-1]
+    assert len(shown) > 6 and not shown[-1].endswith("…"), shown
+    assert " ".join(shown) == text, "la nouvelle n'est pas dite en entier"
+    # Sous la souris : elle reste, entiere.
+    pygame.mouse.set_pos((rect[0] + rect[2] // 2, rect[1] + rect[3] // 2))
+    _frames(play, 400, dt=1 / 30)
+    assert any(t is toast for t in play.toasts) and toast["age"] <= 3.0, toast["age"]
+    # La souris partie : elle s'en va.
+    pygame.mouse.set_pos((5, 860))
+    _frames(play, 120, dt=1 / 30)
+    assert not any(t is toast for t in play.toasts)
+
+
+def test_an_era_banner_and_the_fork_open_their_bubble():
+    """« Âge du bronze » et le « ou » entre les deux voies : la souris dessus
+    ne disait rien."""
+    from src.kora import tech
+    st, play = _tree((1536, 864))
+    lay = play.renderer.side_hits["tech"]
+    play.ui["tech_cam"] = layout.clamp_cam((0, 0, layout.tree_zoom_min(lay["view"], lay["world"])), lay["view"], lay["world"])
+    _frames(play, 2)
+    lay = play.renderer.side_hits["tech"]
+    assert set(lay["eras"]) == {0, 1, 2}, lay["eras"].keys()
+    for era, (_fh, _parts, rect) in lay["eras"].items():
+        seen = _hover(play, (rect[0] + 4, rect[1] + rect[3] // 2))
+        name = tech.ERAS[era][0]
+        assert any(s.startswith(name) and render_tech.ERA_WORDS[era].split(" :")[0] in s for s in seen), (era, seen)
+        assert any("Savoirs connus" in s for s in seen), (era, seen)
+    assert lay["fork"], "pas de « ou » à ce zoom"
+    x, y, w, h = play.renderer.side_hits["tech"]["fork"][0]
+    seen = _hover(play, (x + w // 2, y + h // 2))
+    assert any(s.startswith("Ou : une seule des deux voies") and "ferme l'autre" in s for s in seen), seen
+    for v in tech.VOIES.values():
+        assert any(v.name in s for s in seen), (v.name, seen)
+
+
+@pytest.mark.parametrize("tab", ("arbre", "nombres"))
+def test_the_research_says_what_it_is_under_the_mouse(tab):
+    """La barre du savoir en cours (en haut) et, dans l'arbre, la carte du
+    savoir en cours et la ligne « Recherche : » : une bulle, avec les vrais
+    nombres de la vitesse."""
+    from src.kora import learning, tech
+    st, play = _tree((1536, 864))
+    play.ui["tech_tab"] = tab
+    _frames(play, 2)
+    lay = play.renderer.side_hits["tech"]
+    for key in ("current", "pace"):
+        x, y, w, h = lay[key]
+        seen = _hover(play, (x + min(w // 2, 40), y + h // 2))
+        assert any(s.startswith("Aucun savoir en cours") and "points par semaine" in s for s in seen), (key, seen)
+    tid = _learning(st, play)
+    rate = learning.learn_rate(st, st.viewer, tid)
+    x, y, w, h = play.renderer.side_hits["tech"]["current"]
+    seen = _hover(play, (x + w // 2, y + h // 2))
+    want = f"En cours : {tech.TECHS[tid].name}"
+    assert any(s.startswith(want) and f"{rate:.1f}".replace(".", ",") in s for s in seen), (want, seen)
+    # La barre du haut, panneau ferme.
+    play.side_panel = None
+    _frames(play, 2)
+    x, y, w, h = play.renderer.hud_hits["savoir"]
+    seen = _hover(play, (x + w // 2, y + h // 2))
+    assert any(s.startswith(want) and "Clic : l'arbre des savoirs" in s for s in seen), seen
+
+
+def _event(st, event_id, band=None):
+    from src.kora import partie_carte
+    ev = events.EVENTS[event_id]
+    bid = band if band is not None else partie_carte.first_player_band(st)
+    inst = events._new_instance(st, ev, st.viewer, bid)
+    assert events.fire(st, inst)
+    return inst
+
+
+def test_une_idee_neuve_never_wastes_its_idea():
+    """« Une idée neuve » promettait « le savoir en cours avance de 30 % » et
+    ce choix se faisait d'office, alors qu'aucun savoir n'etait plus en
+    cours. Sans savoir en cours : le choix dit quoi faire et ne se fait pas
+    d'office ; avec un savoir : la pastille le nomme, et il avance."""
+    from src.kora import learning, tech
+    st, play = _play(size=(1536, 864))
+    me = st.viewer
+    tribe = st.tribes[me]
+    tid = _first_tech(st)
+    tribe.learning = tid
+    inst = _event(st, "enfant_prodige")
+    opts = events.options_for(st, inst)
+    assert not opts[0]["blocked"]
+    assert opts[0]["chips"][0][0] == f"{tech.TECHS[tid].name} avance de 30 %", opts[0]["chips"]
+    # Le savoir s'apprend avant la reponse.
+    tribe.learning = None
+    opts = events.options_for(st, inst)
+    assert opts[0]["blocked"].startswith("Aucun savoir en cours : choisissez-en un dans l'arbre"), opts[0]
+    assert events.default_index(st, inst) == 1
+    # Ce que la carte dit (dessine) : le choix 2 sera fait d'office.
+    play.ui["event_open"] = inst.uid
+    _frames(play, 2)
+    modal = play.renderer.event_hits["modal"]
+    assert "le choix 2 (Qu'elle garde les récits de la tribu)" in modal["deadline"], modal["deadline"]
+    before = tribe.prestige
+    events.decide_default(st, inst.uid)
+    assert tribe.prestige == before + 2 and events.find(st, inst.uid) is None
+    # Avec un savoir en cours, l'idee le fait avancer.
+    inst = _event(st, "enfant_prodige")
+    tribe.learning = tid
+    had = tribe.progress.get(tid, 0.0)
+    events.choose(st, inst.uid, 0)
+    assert tribe.progress[tid] == pytest.approx(min(tech.TECHS[tid].cost - 1.0, had + 0.3 * tech.TECHS[tid].cost))
+
+
+def test_an_effect_on_something_gone_says_so_and_is_never_chosen_for_you():
+    """La meme famille : un savoir deja appris (tech_progress_id), une bande
+    partie (ses effets ne font rien), un peuple sans rien a apprendre."""
+    from src.kora import tech
+    st, _play_ = _play(size=(1280, 720))
+    me = st.viewer
+    tribe = st.tribes[me]
+    inst = _event(st, "troupeau_familier")
+    assert not any(o["blocked"] for o in events.options_for(st, inst))
+    tribe.knowledge.add("troupeau")
+    opts = events.options_for(st, inst)
+    assert opts[0]["blocked"] == f"Sans effet aujourd'hui : {tech.TECHS['troupeau'].name} : déjà connu.", opts[0]
+    assert events.default_index(st, inst) == 1
+    # La bande est partie : l'autre choix (des vivres pour elle) n'a plus d'objet.
+    inst.band_id = 999_999
+    opts = events.options_for(st, inst)
+    assert opts[1]["blocked"] == "Sans effet aujourd'hui : la bande n'est plus là.", opts[1]
+    events.decide_default(st, inst.uid)
+    assert events.find(st, inst.uid) is None, "une carte sans choix possible ne part jamais"
+    assert any("plus rien à décider" in e.text for e in st.log.entries)
+    # Un effet parmi d'autres : sa pastille dit qu'il ne fera rien.
+    chip = events._chip_text(st, inst, ("tech_progress_id", "troupeau", 0.4))
+    assert chip == f"sans effet : {tech.TECHS['troupeau'].name} : déjà connu", chip
+    for kind in ("learn_boost", "tech_progress", "tech_progress_id", "steal_cache", "craft_bonus"):
+        assert kind in events.VOID, kind
+    # Le texte qu'un effet devait remplir, quand il n'a rien fait : jamais une
+    # accolade nue (le robot de l'empreinte ecrivait « {savoir} avance »).
+    for text, want in (
+        ("Son idée fait son chemin : {savoir} avance.", "Son idée fait son chemin : un savoir avance."),
+        ("Vous prenez les vivres ({butin}). Personne n'a rien vu.", "Vous prenez les vivres (rien). Personne n'a rien vu."),
+    ):
+        assert events._fmt(st, inst, text) == want, events._fmt(st, inst, text)
+
+
+def test_a_band_that_splits_is_filed_under_peoples():
+    """« La bande se scinde » etait rangee sous « Survie ». La regle
+    (log.KIND_RULE) : vos clans, les autres peuples -> « Peuples » ; et la
+    souris sur un filtre dit ce qu'il range."""
+    from src.kora import bands, log, partie_carte
+    st, play = _play(size=(1536, 864))
+    band = st.bands[partie_carte.first_player_band(st)]
+    assert bands.split_band(st, band.id) is not None
+    play.side_panel = "journal"
+    for filt, has in (("survie", False), ("politique", True)):
+        play.log_filter = filt
+        _frames(play, 2)
+        shown = [row["entry"].text for row in log.log_of(st, st.viewer).__dict__["_ui_rows"][1]] if hasattr(log, "log_of") else None
+        if shown is None:
+            from src.kora.render import log_of
+            shown = [row["entry"].text for row in log_of(st, st.viewer).__dict__["_ui_rows"][1]]
+        assert any("La bande se scinde" in t for t in shown) is has, (filt, shown)
+    rect = play.renderer.side_hits["items"]["filter_politique"]
+    seen = _hover(play, (rect[0] + rect[2] // 2, rect[1] + rect[3] // 2))
+    assert any("se scinder" in s for s in seen), seen

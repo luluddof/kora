@@ -688,9 +688,11 @@ def split_band(state: GameState, band_id: int) -> int | None:
         systems.fn(path)(state, band, state.bands[nid])
     _ai_caches_changed(state)
     if is_human(state, band.tribe_id):
+        # Un clan nait : la vie du peuple (log.KIND_RULE), pas la survie
+        # (2026-12-08, le testeur : rangee sous « Survie »).
         note(
             state,
-            LogKind.SURVIE,
+            LogKind.POLITIQUE,
             f"La bande se scinde : {band.population} et {moved}.",
             to=band.tribe_id,
         )
@@ -800,11 +802,14 @@ def merge_bands(state: GameState, band_id: int) -> int:
         set_march_to_band(state, mate.id, keep.id)
     walking = [m for m in far if m.order.kind is OrderKind.MARCH_TO_BAND]
     if is_human(state, keep.tribe_id):
+        # Des clans qui se reunissent : la vie du peuple ; des troupes : la
+        # guerre (log.KIND_RULE).
+        kind = LogKind.COMBAT if keep.kind == "armee" else LogKind.POLITIQUE
         if near:
-            note(state, LogKind.SURVIE, merge_text(keep, names), to=keep.tribe_id)
+            note(state, kind, merge_text(keep, names), to=keep.tribe_id)
         if walking:
             n = len(walking)
-            note(state, LogKind.SURVIE, f"{n} bande{'s' if n > 1 else ''} proche{'s' if n > 1 else ''} vien{'nent' if n > 1 else 't'} vous rejoindre.", keep.position, to=keep.tribe_id)
+            note(state, kind, f"{n} bande{'s' if n > 1 else ''} proche{'s' if n > 1 else ''} vien{'nent' if n > 1 else 't'} vous rejoindre.", keep.position, to=keep.tribe_id)
     return len(near) + len(walking)
 
 

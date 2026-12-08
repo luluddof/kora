@@ -754,8 +754,16 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         if self.ui["event_open"] is not None and events.find(self.state, self.ui["event_open"]) is None:
             self.close_event()
         self.selected = partie_carte.refresh_selection(self.state, self.selected)
+        # Une nouvelle sous la souris ne s'efface pas (2026-12-08, le testeur :
+        # une nouvelle longue, ou coupee avec sa bulle, partait avant d'etre
+        # lue) : elle reste entiere tant qu'on la lit.
+        mx, my = pygame.mouse.get_pos()
+        held = [t for (x, y, w, h), t, _lines in getattr(self.renderer, "toast_rects", []) if x <= mx < x + w and y <= my < y + h]
         for t in self.toasts:
-            t["age"] += dt
+            if any(t is k for k in held):
+                t["age"] = min(t["age"], 3.0)
+            else:
+                t["age"] += dt
         self.toasts = [t for t in self.toasts if t["age"] < TOAST_LIFE]
         if log_of(self.state, self.state.viewer).seq > self.last_log_seq:
             fresh = [e for e in log_of(self.state, self.state.viewer).entries if e.seq > self.last_log_seq]
