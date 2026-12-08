@@ -1229,7 +1229,7 @@ def gauge(surf, rect, frac: float, label: str, value: str, color, note: str = ""
         text(surf, note, "mini", note_color or C.cendre, (x, y + 31), w)
 
 
-def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None, shun=(), keep=(), top: int = 4, terms: bool | None = None) -> tuple | None:
+def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None, shun=(), keep=(), top: int = 4, terms: bool | None = None, hard=()) -> tuple | None:
     """lines : [(texte, couleur)] ou [(texte, couleur, role)]. avoid : un
     rectangle (le bouton survole) que la fiche ne doit jamais cacher.
     near : la souris (mx, my) d'une fiche de la carte : elle se place par
@@ -1254,7 +1254,7 @@ def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None
     w = min(width, max(f.size(t)[0] for t, _c, f in rows) + 26)
     sw, sh = surf.get_size()
     if near is not None:
-        x, y = place_near(w, h, near[0], near[1], sw, sh, shun, keep, top)
+        x, y = place_near(w, h, near[0], near[1], sw, sh, shun, keep, top, hard, MAP_CARD_BOTTOM)
     else:
         x = max(4, min(x, sw - w - 4))
         y = max(4, min(y, sh - h - 4))
@@ -1305,7 +1305,7 @@ def overlap(a, b) -> int:
     return w * h if w > 0 and h > 0 else 0
 
 
-def place_near(w: int, h: int, mx: int, my: int, sw: int, sh: int, shun=(), keep=(), top: int = 4) -> tuple[int, int]:
+def place_near(w: int, h: int, mx: int, my: int, sw: int, sh: int, shun=(), keep=(), top: int = 4, hard=(), bottom: int = 4) -> tuple[int, int]:
     """LA PLACE D'UNE FICHE PRES DE LA SOURIS (2026-12-03, les testeurs : la
     fiche d'une case passait par-dessus le panneau de la bande et cachait sa
     colonne Attachement ; apres un glisser, la fiche "Eau" s'ouvrait juste
@@ -1313,7 +1313,16 @@ def place_near(w: int, h: int, mx: int, my: int, sw: int, sh: int, shun=(), keep
     a gauche et dessous, a droite et dessus, a gauche et dessus), chacune
     gardee dans l'ecran ; la fiche ne couvre JAMAIS la souris ; puis celle
     qui cache le moins ce qu'on regarde (keep : vos bandes), puis le moins
-    des panneaux (shun), puis la premiere."""
+    des panneaux (shun), puis la premiere.
+
+    hard (2026-12-08, troisieme tour, un testeur : la fiche d'un lieu
+    recouvrait la fiche de la bande, quatre fois en dix minutes, et la fiche
+    du tutoriel) : ce qu'elle ne couvre JAMAIS s'il existe une place libre,
+    avant meme vos bandes (une bande cachee un instant se voit encore ; la
+    fiche de la bande cachee ne se lit plus). Pour en trouver une, des places
+    de plus : au-dessus, a gauche et a droite de chacun de ces rectangles,
+    pres de la souris. bottom : l'air garde au bas de l'ecran (elle le
+    touchait)."""
     gx, gy = 18, 20
     # La souris SUR une bande (un rectangle de keep la contient) : toutes les
     # places pres de la souris la touchaient, et "garder la bande" passait
@@ -1331,16 +1340,28 @@ def place_near(w: int, h: int, mx: int, my: int, sw: int, sh: int, shun=(), keep
     spots = [(right, my + gy), (left, my + gy), (right, my - h - gy), (left, my - h - gy)]
     if (x0, y0, x1, y1) != (mx, my, mx, my):
         spots += [(mx - w // 2, below), (mx - w // 2, above)]
+    hard = [r for r in hard if r and len(r) == 4 and r[2] > 0]
+    for r in hard:
+        spots += [
+            (right, r[1] - h - 8), (left, r[1] - h - 8),
+            (r[0] + r[2] + 8, my + gy), (r[0] + r[2] + 8, my - h - gy),
+            (r[0] - w - 8, my + gy), (r[0] - w - 8, my - h - gy),
+        ]
     best = None
     for i, (x, y) in enumerate(spots):
         x = max(4, min(x, sw - w - 4))
-        y = max(top, min(y, sh - h - 4))
+        y = max(top, min(y, sh - h - bottom))
         box = (x, y, w, h)
         on_mouse = x <= mx < x + w and y <= my < y + h
-        score = (on_mouse, sum(overlap(box, r) for r in keep), sum(overlap(box, r) for r in shun), i)
+        score = (on_mouse, sum(overlap(box, r) for r in hard), sum(overlap(box, r) for r in keep), sum(overlap(box, r) for r in shun), i)
         if best is None or score < best[0]:
             best = (score, x, y)
     return best[1], best[2]
+
+
+# L'air garde sous une fiche de la carte, au bas de l'ecran (2026-12-08 : elle
+# touchait le bord).
+MAP_CARD_BOTTOM = 12
 
 
 def _beside(rect, w: int, h: int, sw: int, sh: int, x: int, y: int) -> tuple[int, int]:

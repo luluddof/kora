@@ -445,3 +445,198 @@ test_architecture refusait), partie.py (une nouvelle sous la souris ne
 vieillit pas), bands.py (le genre des lignes scinder / reunir),
 tests/test_textes_et_bulles.py (un accent dans un texte de test : accents
 --dry a 0).
+
+
+9. TROISIEME TOUR (2026-12-08)
+==============================
+Le meme testeur (qui ne connait pas le code), trois parties : sa partie, la
+partie an 6, une partie neuve et le tutoriel. Cinq remarques.
+
+POURQUOI LA METHODE NE L'AVAIT PAS VU : les tests du tutoriel jouaient chaque
+geste (tests/test_tutoriel_gestes.py) mais ne regardaient jamais ou se posait
+la fiche une fois le panneau ouvert, ni ce qui suivait le geste : on testait
+"l'etape passe", jamais "le joueur a eu le temps de regarder". Les cartes
+d'evenement etaient jugees sur leur texte, jamais sur la question du joueur
+("ou ?"). Les pastilles disaient l'effet ecrit, pas ce qu'il donnerait ce
+jour-la. La fiche d'un lieu evitait la fiche de la bande "s'il y avait
+mieux", et "mieux" comptait d'abord vos bandes. Les temps de l'arbre etaient
+mesures panneau ouvert, au repos, jamais la premiere image apres un ordre.
+
+9.1 Le tutoriel
+  - Une etape qui fait OUVRIR (Savoirs, Peuples, le journal : Step.look)
+    ne passe plus seule : "C'est ouvert : ..." (en vert), et le Suivant
+    vient du joueur. La fiche se pose la ou elle ne cache pas ce qu'elle
+    montre (render_tutoriel.card_spot) : dans l'arbre, en bas a gauche de la
+    toile (le titre, la legende, les onglets, la recherche, Apprendre et la
+    fiche du savoir restent libres, a 1280, 1536 et 1920) ; dans Peuples, en
+    bas a gauche (son texte reste lu). L'etape d'apres qui se lit sur la
+    carte (les clans, les combats, les cartes) ferme le panneau
+    (tutoriel._to_map) et choisit une bande s'il le faut.
+  - Une etape a lire apres celle qui a lance le temps (Step.runs_time :
+    "Le temps") l'arrete, DES le "C'est fait" (joue : sinon deux semaines de
+    plus passaient pendant l'instant du "C'est fait") ; la barre dit
+    "Pause : le tutoriel" (partie.PAUSE_WHY). Le tutoriel ferme, elle ne le
+    dit plus ("En pause").
+  - La croix : une bulle ("Fermer le tutoriel. Un second clic le ferme. F1
+    le rouvre a cette etape ; l'ecran titre le relance"), posee a cote de la
+    fiche (pas sur son texte) ; le premier clic demande (la ligne "Fermer le
+    tutoriel ? Cliquez encore sur la croix ; F1 le rouvrira a cette etape",
+    le bouton s'allume), le second ferme, avec la nouvelle "Tutoriel ferme :
+    F1 le rouvre a cette etape". Un clic ailleurs sur la fiche annule.
+  Verifie : JOUE en entier deux fois (partie pilotee, ecran titre ->
+  Tutoriel -> les 14 etapes -> Terminer ; puis la croix, F1, la pause), les
+  images regardees a chaque etape ; tests (la place de la fiche a trois
+  tailles, la croix, le temps arrete au "C'est fait", la barre).
+  Reste : la fiche, dans l'arbre, couvre le coin bas gauche de la toile
+  (des liens, parfois le bas d'une carte du deuxieme palier) ; on peut
+  glisser la toile.
+
+9.2 Une carte qui dit "ici"
+  - La pastille du campement nomme la bande : "un campement la ou est le
+    clan de Maesen" (events._said) ; la grande chasse (une decision) dit
+    "(autour de la bande d'Ilta : 1 seul)" et non "(ici : 1 seul)".
+  - La dalle d'une carte qui porte sur une bande ou un lieu a un bouton
+    "Voir" (events.place_of ; render_panels.draw_event_modal, sa bulle) : la
+    carte se range a gauche (E la rouvre), le temps reste arrete, la camera
+    pose la bande dans la carte libre et la choisit (Play.see_event).
+  - La nouvelle "A decider : ..." porte le lieu de la carte : un clic au
+    journal y mene (comme deja "Un campement pres de la source").
+  - LE CAMPEMENT INTROUVABLE : il nait au point de la bande, et son jeton le
+    couvrait entierement (une image agrandie le montrait). Un campement (ou
+    une cache) sous une bande du meme peuple se dessine a gauche du jeton
+    (render.draw_sites).
+  - La meme famille (VOID) : "S'y installer pour l'hiver" ne faisait RIEN
+    quand la bande ne pouvait pas camper (sans Huttes et campements, trop de
+    campements, un des siens tout pres), en silence. L'effet a sa raison
+    (events._void_camp, celle du bouton Camper) : l'option toute sans objet
+    se bloque ("Sans effet aujourd'hui : il faut connaitre Huttes et
+    campements.") et n'est jamais faite d'office ; dans "En faire un abri"
+    (la grotte), sa pastille le dit et le prestige reste.
+  Cherche ailleurs : "ici", "la", "ce clan", "cette bande" dans les textes des
+  cartes et des decisions (events_data, decisions, events) : il ne restait
+  que les deux ci-dessus ; "au village" est sans ambiguite (un village par
+  peuple a l'age tribal).
+  Verifie : JOUE (une copie de la partie an 6 ou "La source chaude" attend
+  sur le clan le plus loin, la camera tournee ailleurs : la pastille, "Voir"
+  et sa bulle, la camera sur le clan, le choix, le campement a gauche du
+  jeton, la nouvelle du journal qui y mene) ; tests.
+
+9.3 Un gain promis qui n'arrive pas (la famille de VOID : SHORT)
+  - Un effet que ce sur quoi il porte BORNE quand on repond le dit, en mots
+    et en nombre (events.SHORT, short_reason) : une reserve presque pleine
+    ("+6 sem. de vivres (sa reserve est presque pleine : +3 vivres
+    seulement)"), pleine ("rien de plus" : la pastille devient neutre), des
+    clans ou un prestige au plus haut, un savoir presque appris, la reserve
+    du peuple pour les biens, la cache volee. Le detail de l'option ajoute
+    "Moins que promis aujourd'hui : ...". Presque tout arrive (9 sur 10) :
+    rien a dire (joue : "+114 vivres seulement" pour 120 chargeait la
+    pastille pour rien).
+  - La grande chasse (une decision) : "La reserve de la bande d'Ilta est
+    presque pleine : N vivres au plus y entreront" (ou "est pleine : rien
+    n'y entrera").
+  Le jeu ne change pas : ce n'est que du texte (l'option reste possible).
+  Verifie : JOUE (la carte du grand troupeau, la reserve a 3 vivres du
+  plein : la pastille et la bulle du detail) ; tests.
+
+9.4 La fiche du lieu au survol
+  - Elle recouvrait la fiche de la bande : "eviter les panneaux" venait
+    APRES "garder vos bandes" ; la souris juste au-dessus de la fiche, avec
+    un chemin ou une bande en haut, la fiche se posait dessous. Maintenant
+    (theme.place_near, hard) la fiche de la bande, celle du tutoriel et les
+    panneaux ouverts ne sont JAMAIS couverts s'il existe une place libre,
+    avant meme vos bandes, et des places de plus se cherchent a cote de ces
+    rectangles. Elle garde 12 pixels au bas de l'ecran
+    (theme.MAP_CARD_BOTTOM).
+  - Le panneau Tribu (et le journal) qui s'ouvre sur la bande choisie : la
+    camera la ramene dans la carte libre, une fois, a l'ouverture
+    (Play.panel_follow). JUGEMENT : oui, on peut l'eviter sans gener ; le
+    panneau reste a droite (le deplacer cacherait la fiche de la bande ou la
+    colonne de gauche), c'est la carte qui glisse, comme pour "Voir". Ensuite
+    le joueur deplace la carte comme il veut.
+  Verifie : JOUE (sa partie copiee, la souris a l'endroit exact du testeur :
+  la fiche se pose a droite de la fiche de la bande ; Tribu ouvert : la
+  bande glisse a gauche du panneau) ; mesure (60 places au-dessus de la
+  fiche de la bande, deux parties : 0 couverte, 1 avant) ; tests.
+
+9.5 L'arbre apres "Apprendre"
+  Mesure (sans fenetre, 1536x864, la partie an 6 du testeur) :
+  - la premiere image apres Apprendre : 69 ms avant, 18-20 ms apres (dont
+    l'arbre 9-11 ms) ; ensuite 6-7 ms l'image, l'arbre 3-4 ms (9,5 avant).
+  - le temps qui tourne, l'arbre ouvert : vitesse 1, l'arbre 3,3 ms (pire
+    9,8) ; vitesse 5, 4,0 ms (pire 13,5) : le reste de l'image est la
+    simulation.
+  Les causes : (1) l'arbre redessinait toute sa toile (les liens, les
+  cartes, les noms) a chaque image ; elle est gardee (render_tech._canvas)
+  tant que rien de ce qu'elle montre ne change (_fingerprint : la semaine,
+  le savoir a l'etude, les savoirs, les points, le prestige, le vecu, les
+  bandes, les lieux, les tirages, les tournants) et refaite au moins toutes
+  les 30 images ; les lueurs (survol, choix, en cours) et les textes coupes
+  sont rejoues par-dessus. (2) La barre redemandait le gibier le plus
+  proche (une recherche sur 24 lieues, 30 ms) apres chaque ordre :
+  decisions._NEAR le garde par semaine et par lieu.
+  Les 50 ms en moyenne du testeur ne se reproduisent pas ici (meme l'arbre
+  au repos donnait 43 ms chez lui) : la machine etait chargee.
+  Verifie : mesure (ci-dessus) ; JOUE (Apprendre dans la partie pilotee :
+  la carte passe "en cours", le lien orange ; les pointes de 40-58 ms y
+  viennent avant le clic comme apres : la machine) ; tests (la toile
+  refaite une fois apres le savoir mis a l'etude, puis gardee ; ce qu'elle
+  dit ne change pas ; l'arbre seul sous 17 ms).
+
+9.6 L'empreinte
+  DIFFERENT (le robot a la semaine 84, le joueur immobile a la semaine 24).
+  PREUVE que seuls ces deux changements la changent : l'empreinte du code
+  nouveau, sans eux (events.VOID sans "camp", la nouvelle "A decider" sans
+  son lieu), est IDENTIQUE a l'ancienne (417 et 313 semaines ;
+  scratchpad essai_arbre/tour3/outils/empreinte_sans_camp.py).
+  Le premier choix qui change (empreinte_pourquoi.py) : "La source chaude"
+  chez un peuple de l'IA (le 10 a la semaine 24, le 3 a la semaine 84), qui
+  choisissait "S'y installer pour l'hiver" sans savoir camper (rien), et
+  choisit maintenant "En faire un lieu sacre". La nouvelle "A decider"
+  porte aussi son lieu (la sauvegarde change, pas le jeu). Puis
+  empreinte.json re-enregistree, et verifiee IDENTIQUE.
+
+9.7 Les regles nouvelles (a porter dans ajouter-un-systeme, section 4, par
+celui qui tient les notes)
+  Theme "le tutoriel" :
+  - CE QU'UNE ETAPE FAIT OUVRIR SE REGARDE : le Suivant vient du joueur
+    (Step.look), et la fiche se pose la ou elle ne cache pas ce qu'elle
+    montre (card_spot) ; une etape a lire apres celle qui a lance le temps
+    l'arrete (Step.runs_time), et la barre dit pourquoi.
+  - UN BOUTON QUI FERME TOUT a sa bulle, demande une fois, et dit comment
+    rouvrir.
+  Theme "les evenements" :
+  - UNE CARTE QUI PARLE D'UNE BANDE OU D'UN LIEU le nomme (jamais "ici") et a
+    un "Voir" (events.place_of) ; sa nouvelle porte le lieu.
+  - UN EFFET BORNE LE DIT quand on repond (events.SHORT : "+3 seulement",
+    "rien de plus"), comme un effet sans objet (VOID). Un effet nouveau qui
+    remplit une reserve, un attachement, un prestige, un savoir a sa ligne
+    dans SHORT ; un effet qui peut ne rien faire, dans VOID.
+  Theme "la carte" :
+  - UNE FICHE DE LA CARTE ne couvre jamais la fiche de la bande, celle du
+    tutoriel ni un panneau s'il existe une place libre (place_near, hard),
+    et garde de l'air au bas de l'ecran. Un lieu sous une bande se dessine a
+    cote d'elle.
+  - UN PANNEAU QUI S'OUVRE SUR LA BANDE CHOISIE la laisse voir (la camera
+    glisse, une fois).
+  Theme "la vitesse" :
+  - UN ECRAN QUI NE CHANGE PAS NE SE REPEINT PAS : ce qui coute (l'arbre, une
+    recherche sur la carte) se garde tant que ce qu'il montre ne change pas,
+    et se mesure a la premiere image apres un ordre, pas seulement au repos.
+
+9.8 Les fichiers du troisieme tour
+Les miens : tutoriel.py (Step.look, runs_time, _to_map, _hold_time, la
+croix en deux clics, la barre au tutoriel ferme), render_tutoriel.py
+(card_spot, la bulle de la croix, "vu"), events.py (place_of, SHORT, _said,
+_void_camp, la nouvelle "A decider" et son lieu), render_panels.py ("Voir"),
+render_tech.py (la toile gardee), theme.py (place_near hard,
+MAP_CARD_BOTTOM), tests/test_arbre_et_textes_coupes.py (11 tests de plus, 13 cas),
+empreinte.json (re-enregistree, 9.6).
+D'autres agents, touches par necessite : partie.py (PAUSE_WHY "tutoriel",
+le clic sur "Voir", panel_follow appele a chaque image), partie_ecrans.py
+(la croix du tutoriel, see_event, panel_follow), render.py (hover_place et
+le survol d'attaque passent hard_rects ; draw_sites : le campement a cote
+du jeton), decisions.py (_seat_words, _hunt_gain, _NEAR),
+tests/test_tutoriel.py, tests/test_tutoriel_gestes.py,
+tests/test_pause_et_saison.py (le tutoriel qui attend le joueur et arrete
+le temps), tests/test_textes_et_bulles.py ("ici" devenu le nom de la bande ;
+le gibier le plus proche garde d'un ordre a l'autre).

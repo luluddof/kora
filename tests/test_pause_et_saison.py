@@ -326,13 +326,19 @@ def test_the_tutorial_is_not_blocked_by_a_pause_that_comes_alone(monkeypatch):
     stops = 0
     for _ in range(400):
         _frames(play)
+        # Les deux semaines passees, le tutoriel arrete lui-meme le temps
+        # des le « C'est fait » (tutoriel._hold_time) : ce n'est pas la carte.
+        if tutoriel.current(play.ui).key != "temps" or tutoriel.doing(play.ui) == "fait":
+            break
         if st.clock.paused and play.pause_why is not None:
             stops += 1
             _space(play)
-        if tutoriel.current(play.ui).key != "temps":
-            break
     assert fired and stops == 1, (fired, stops)
+    _frames(play, 120)
     assert tutoriel.current(play.ui).key == "manger"
+    # L'etape a lire qui suit arrete le temps, et la barre le dit
+    # (tutoriel._hold_time, 2026-12-08, troisieme tour).
+    assert st.clock.paused and play.pause_why == ("tutoriel", None)
 
 
 def test_at_speed_5_the_news_of_a_finished_week_come_at_once(monkeypatch):

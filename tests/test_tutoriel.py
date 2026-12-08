@@ -139,6 +139,8 @@ def test_the_guided_game_opens_the_card_and_its_buttons_answer(monkeypatch, tmp_
         lambda r: need(not hasattr(r, "tuto_button"), "plus de bouton Tuto dans la partie") or _key(pygame.K_F1),
         lambda r: need(not r.tuto_hits, "F1 ferme la fiche") or _key(pygame.K_F1),
         lambda r: need(r.tuto_hits.get("box"), "F1 la rouvre") or _click(_center(r.tuto_hits["close"])),
+        # La croix : le premier clic demande (2026-12-08), le second ferme.
+        lambda r: need(r.tuto_hits.get("box"), "un clic ne ferme pas tout") or _click(_center(r.tuto_hits["close"])),
         lambda r: need(not r.tuto_hits, "Fermer") or [],
     ]
     pygame.init()

@@ -635,7 +635,7 @@ def deadline_text(left: int, short: bool = False) -> str:
     return f"dans {left} semaine{'s' if left > 1 else ''}"
 
 
-def event_modal_layout(width: int, height: int, n_options: int, text_lines: int = 4) -> dict:
+def event_modal_layout(width: int, height: int, n_options: int, text_lines: int = 4, see: bool = False) -> dict:
     bw = min(760, width - 80)
     body = max(2, text_lines)
     bh = min(height - 70, max(140, 70 + 22 * body + 32) + 64 * n_options + 18)
@@ -646,7 +646,9 @@ def event_modal_layout(width: int, height: int, n_options: int, text_lines: int 
     for i in range(n_options):
         options[i] = (bx + 28, oy + i * 64, bw - 56, 56)
     close = (bx + bw - 124, by + 18, 100, 26)
-    return {"box": (bx, by, bw, bh), "options": options, "close": close}
+    # « Voir » : ou se passe la carte (events.place_of), a cote de Plus tard.
+    see_rect = (close[0] - 8 - 88, by + 18, 88, 26) if see else None
+    return {"box": (bx, by, bw, bh), "options": options, "close": close, "see": see_rect}
 
 
 def draw_event_modal(r, state, ui) -> None:
@@ -666,7 +668,8 @@ def draw_event_modal(r, state, ui) -> None:
     bw = min(760, w - 80)
     f = theme.font("recit")
     lines = theme.wrap(f, text, bw - 170)
-    lay = event_modal_layout(w, h, len(opts), len(lines))
+    band, where = events.place_of(state, inst)
+    lay = event_modal_layout(w, h, len(opts), len(lines), see=where is not None)
     r.event_hits = {"modal": lay}
     bx, by, bw, bh = lay["box"]
     theme.panel(r.screen, lay["box"], "pierre")
@@ -674,6 +677,15 @@ def draw_event_modal(r, state, ui) -> None:
     theme.title(r.screen, ev.title, bx + 134, by + 20, "h1")
     mx, my = pygame.mouse.get_pos()
     theme.button(r.screen, lay["close"], "Plus tard", "second", True, _hover(lay["close"]))
+    see_tip = None
+    if lay["see"] is not None:
+        theme.button(r.screen, lay["see"], "Voir", "second", True, _hover(lay["see"]), "voir")
+        if _hover(lay["see"]):
+            who = events.names(state, inst)["band"] if band is not None else "le lieu"
+            see_tip = [
+                (f"Voir où : la caméra va sur {who}.", C.os, "petit_gras"),
+                ("La carte attend à gauche ; E ou un clic la rouvre. Le temps reste arrêté.", C.lin),
+            ]
     yy = by + 66
     for line in lines:
         r.screen.blit(f.render(line, True, C.os), (bx + 134, yy))
@@ -714,6 +726,8 @@ def draw_event_modal(r, state, ui) -> None:
                 tips.append((rows, rect[0] + 20, rect[1] - 12 - 18 * len(rows)))
     for tip in tips:
         _tooltip(r, *tip)
+    if see_tip is not None:
+        theme.tooltip(r.screen, see_tip, lay["see"][0], lay["see"][1] + lay["see"][3] + 6, 340, avoid=lay["see"])
 
 
 # --- Armee ------------------------------------------------------------------------------

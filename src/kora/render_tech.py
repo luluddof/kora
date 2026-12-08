@@ -286,10 +286,15 @@ def _blit_fit(screen, font, text: str, color, x: int, y: int, width: int, named:
                 shown = _fit(font, text, width)
                 surf = font.render(shown, True, color)
     screen.blit(surf, (x, y))
-    if shown != text:
-        theme.cut_at(screen, (x, y, surf.get_width(), surf.get_height()), text)
+    rect = (x, y, surf.get_width(), surf.get_height())
+    if _RECORD is not None:
+        # La toile se peint a part : ses textes coupes se rejouent a chaque
+        # image (draw).
+        _RECORD.append((shown != text, rect, text))
+    elif shown != text:
+        theme.cut_at(screen, rect, text)
     else:
-        theme.term_at(screen, (x, y, surf.get_width(), surf.get_height()), text)
+        theme.term_at(screen, rect, text)
     return surf.get_height()
 
 
@@ -804,7 +809,8 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
     _ornate_frame(screen, (bx, by, bw, bh))
     mx, my = pygame.mouse.get_pos()
     world = lay["world"]
-    states = {tid: learning.status(state, state.viewer, tid) for tid in world["nodes"]}
+    fp = _fingerprint(state, tribe)
+    states = _states(state, world, fp)
     _header(r, state, tribe, lay, states, title_font, head_font)
     if lay.get("tabs"):
         _tabs(r, lay, mx, my)
@@ -812,6 +818,161 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
         render_numbers.draw(r, state, lay, ui)
         _research_hover(r, state, lay, mx, my)
         return
+    view, cam = lay["view"], lay["cam"]
+    z = cam[2]
+    vx, vy, vw, vh = view
+    canvas = _canvas(r, state, tribe, lay, states, pick, fp, head_font, num_font)
+    screen.blit(canvas["surf"], (vx, vy), area=pygame.Rect(view))
+    lay["names"], lay["tiers"], lay["eras"], lay["fork"] = canvas["names"], canvas["tiers"], canvas["eras"], canvas["fork"]
+    gutter_tips = canvas["tips"]
+    screen.set_clip(view)
+    # Les textes coupes de la toile (et les mots du lexique) : la souris
+    # dessus les dit (theme.cut_at), comme s'ils venaient d'etre poses.
+    for cut, rect, text in canvas["cuts"]:
+        if cut:
+            theme.cut_at(screen, rect, text)
+        else:
+            theme.term_at(screen, rect, text)
+    # Ce qui bouge : la lueur des savoirs disponibles et en cours (elle
+    # respire), celle du savoir survole ou choisi, son bord.
+    hovered = None
+    if vx <= mx <= vx + vw and vy <= my <= vy + vh:
+        for tid, rect in lay["nodes"].items():
+            x, y, w, h = (int(v) for v in rect)
+            if tid in lay["visible"] and x <= mx <= x + w and y <= my <= y + h:
+                hovered = tid
+    pulse = 0.5 + 0.5 * math.sin(pygame.time.get_ticks() / 380.0)
+    for tid, rect in lay["nodes"].items():
+        if tid not in lay["visible"]:
+            continue
+        st = states[tid]
+        hover = tid == hovered
+        if not (st in ("disponible", "en_cours") or hover or tid == pick):
+            continue
+        style = STYLE[st]
+        x, y, w, h = (int(v) for v in rect)
+        pad = max(3, int(6 * z))
+        glow = pygame.Surface((w + 2 * pad, h + 2 * pad), pygame.SRCALPHA)
+        alpha = int(40 + 50 * pulse) if st in ("disponible", "en_cours") else 70
+        pygame.draw.rect(glow, style["edge"] + (alpha,), (0, 0, w + 2 * pad, h + 2 * pad), border_radius=10)
+        screen.blit(glow, (x - pad, y - pad))
+        # La carte par-dessus sa lueur (et l'onglet de sa voie, qui deborde).
+        for area in [(x, y, w, h)] + canvas["over"].get(tid, []):
+            screen.blit(canvas["surf"], area[:2], area=pygame.Rect(area))
+        if hover and tid != pick:
+            pygame.draw.rect(screen, style["edge"], (x, y, w, h), 2, border_radius=6)
+    screen.set_clip(None)
+    pygame.draw.rect(screen, GOLD_DEEP, view, 1)
+    _controls(r, lay, mx, my)
+    sx0, sy0, _sw, sh0 = lay["strip"]
+    zoom = f"zoom {int(round(100 * z))} %"
+    hint = r.tiny.render(f"Glisser (n'importe quel bouton) : se déplacer  ·  molette : zoomer  ·  flèches, + et -  ·  {zoom}", True, NOTE)
+    hx = sx0 + 4
+    if lay.get("tabs"):
+        t = lay["tabs"]["nombres"]
+        hx = t[0] + t[2] + 14
+    room = lay["zoom_out"][0] - 10 - hx
+    if hint.get_width() > room:
+        theme.text_at(screen, f"Glisser : se déplacer  ·  molette : zoomer  ·  {zoom}", r.tiny, NOTE, hx, sy0 + (sh0 - hint.get_height()) // 2, room)
+    else:
+        screen.blit(hint, (hx, sy0 + (sh0 - hint.get_height()) // 2))
+    _detail(r, state, tribe, lay, pick, states, head_font)
+    if hovered is not None and hovered != pick:
+        _hover_tip(r, state, hovered, states[hovered], mx, my)
+    elif hovered is None and vx <= mx < vx + vw and vy <= my < vy + vh:
+        # La marge : ce qu'est le palier (ou l'age) sous la souris.
+        for box, tip in gutter_tips:
+            if box[0] <= mx < box[0] + box[2] and box[1] <= my < box[1] + box[3]:
+                theme.tooltip(screen, tip() if callable(tip) else tip, mx + 16, my + 18, avoid=box)
+                break
+    _research_hover(r, state, lay, mx, my)
+
+
+# LA TOILE EN MEMOIRE (2026-12-08, troisieme tour, un testeur : l'arbre
+# ouvert, 43 a 50 ms par image, des pointes a 142 ms, sur une machine
+# chargee ; seul, 12 ms, dont 9 pour l'arbre). Tout ce qui ne bouge pas d'une
+# image a l'autre (le fond des ages, les liens, les noms des ages et des
+# paliers, les cartes et leurs textes, la fourche) se dessine UNE fois sur une
+# surface (_canvas) ; chaque image la pose, puis ce qui bouge (les lueurs
+# qui respirent, la carte survolee). Elle se refait quand la vue bouge (la
+# camera, le zoom, la taille), quand le savoir choisi change, et quand ce que
+# montrent les cartes change (_fingerprint : la semaine, le savoir a
+# l'etude, les savoirs connus et leurs points, le vecu, le prestige, les
+# bandes...) ; et au plus tard toutes les CANVAS_FRAMES images (un oubli de
+# l'empreinte ne dure pas). Ce que la toile a ecrit pour les tests et les
+# bulles (lay["names"], ["tiers"], ["eras"], ["fork"], les textes coupes) est
+# garde avec elle et rendu a chaque image.
+CANVAS_FRAMES = 30
+_CANVAS: dict = {}
+# Pendant qu'on peint la toile : les textes coupes qu'elle pose (theme.cut_at
+# ne sait pas ou une surface a part sera posee).
+_RECORD: list | None = None
+
+
+def forget() -> None:
+    """Oublie la toile et les etats (une partie chargee, un test)."""
+    _CANVAS.clear()
+
+
+def _fingerprint(state, tribe) -> tuple:
+    """Ce que montrent les cartes de l'arbre, en bref : quand rien de cela
+    ne change, la toile d'avant est la bonne."""
+    me = state.viewer
+    mine = [b for b in state.bands.values() if b.tribe_id == me and b.population > 0]
+    practice = getattr(tribe, "practice", None) or {}
+    return (
+        state.tick_count, tribe.learning, len(tribe.knowledge), hash(frozenset(tribe.knowledge)),
+        round(sum(tribe.progress.values()), 4), len(tribe.progress), tribe.prestige,
+        len(practice), sum(practice.values()), len(getattr(tribe, "flags", None) or {}),
+        len(mine), sum(b.population for b in mine), len(state.sites),
+        len(getattr(tribe, "revealed", None) or ()), round(sum((getattr(tribe, "tournants", None) or {}).values()), 3),
+        len(turning.births(state)), round(learning.learn_rate(state, me), 4),
+    )
+
+
+def _states(state, world, fp) -> dict:
+    memo = _CANVAS.get("states")
+    if memo is not None and memo[0] is state and memo[1] == fp:
+        return memo[2]
+    states = {tid: learning.status(state, state.viewer, tid) for tid in world["nodes"]}
+    _CANVAS["states"] = (state, fp, states)
+    return states
+
+
+def _canvas(r, state, tribe, lay, states, pick, fp, head_font, num_font) -> dict:
+    screen = r.screen
+    key = (fp, screen.get_size(), tuple(lay["view"]), tuple(lay["cam"]), pick, tuple(states.values()), id(head_font), id(r.tiny), id(r.small))
+    old = _CANVAS.get("toile")
+    age = _CANVAS.get("age", 0) + 1
+    if old is not None and old["state"] is state and old["key"] == key and age < CANVAS_FRAMES:
+        _CANVAS["age"] = age
+        return old
+    surf = old["surf"] if old is not None and old["surf"].get_size() == screen.get_size() else pygame.Surface(screen.get_size(), 0, screen)
+    global _RECORD
+    cuts: list = []
+    over: dict = {}
+    _RECORD = cuts
+    r.screen = surf
+    try:
+        tips = _paint(r, state, tribe, lay, states, pick, head_font, num_font, over)
+    finally:
+        r.screen = screen
+        _RECORD = None
+    canvas = {
+        "state": state, "key": key, "surf": surf, "cuts": cuts, "over": over, "tips": tips,
+        "names": lay.get("names", {}), "tiers": lay.get("tiers", {}), "eras": lay.get("eras", {}), "fork": lay.get("fork", []),
+    }
+    _CANVAS["toile"] = canvas
+    _CANVAS["age"] = 0
+    return canvas
+
+
+def _paint(r, state, tribe, lay, states, pick, head_font, num_font, over) -> list:
+    """La toile : le fond des ages, les liens, la marge, les cartes (sans
+    leur lueur), la fourche ; sur r.screen (la surface de la toile, le temps
+    de la peindre). Rend les bulles de la marge."""
+    screen = r.screen
+    world = lay["world"]
     view, cam = lay["view"], lay["cam"]
     z = cam[2]
     vx, vy, vw, vh = view
@@ -856,9 +1017,9 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
     _links(screen, world, states, cam, view, z)
     # Noms des ages et des paliers (par-dessus les liens).
     gutter_tips = _gutter(r, state, lay, sx, sy, num_font)
-    # Cartes : le detail suit le zoom.
-    hovered = None
-    pulse = 0.5 + 0.5 * math.sin(pygame.time.get_ticks() / 380.0)
+    # Cartes : le detail suit le zoom (leur lueur et le survol : draw, a
+    # chaque image).
+    lay["names"] = {}
     for tid, rect in nodes.items():
         if tid not in lay["visible"]:
             continue
@@ -866,23 +1027,18 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
         st = states[tid]
         style = STYLE[st]
         x, y, w, h = (int(v) for v in rect)
-        hover = x <= mx <= x + w and y <= my <= y + h and vx <= mx <= vx + vw and vy <= my <= vy + vh
-        if hover:
-            hovered = tid
-        if st in ("disponible", "en_cours") or hover or tid == pick:
-            pad = max(3, int(6 * z))
-            glow = pygame.Surface((w + 2 * pad, h + 2 * pad), pygame.SRCALPHA)
-            alpha = int(40 + 50 * pulse) if st in ("disponible", "en_cours") else 70
-            pygame.draw.rect(glow, style["edge"] + (alpha,), (0, 0, w + 2 * pad, h + 2 * pad), border_radius=10)
-            screen.blit(glow, (x - pad, y - pad))
         screen.blit(_gradient_card(w, h, style["top"], style["bot"], 6), (x, y))
         edge = (239, 228, 204) if tid == pick else style["edge"]
-        pygame.draw.rect(screen, edge, (x, y, w, h), 2 if (tid == pick or hover) else 1, border_radius=6)
+        pygame.draw.rect(screen, edge, (x, y, w, h), 2 if tid == pick else 1, border_radius=6)
         if t.turning:
-            _turning_card(r, state, tribe, t, st, (x, y, w, h), z, pick, hover, head_font)
-            _voie_mark(r, t, st, (x, y, w, h), z)
+            _turning_card(r, state, tribe, t, st, (x, y, w, h), z, pick, False, head_font)
+            mark = _voie_mark(r, t, st, (x, y, w, h), z)
+            if mark is not None:
+                over[tid] = [mark]
             continue
-        _voie_mark(r, t, st, (x, y, w, h), z)
+        mark = _voie_mark(r, t, st, (x, y, w, h), z)
+        if mark is not None:
+            over[tid] = [mark]
         # Le medaillon a la taille de la carte (rien de loin : la place au nom) ;
         # a droite, la place de la coche ou du cadenas.
         icon = max(6, int(13 * min(1.2, z)))
@@ -940,30 +1096,7 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
             _chance_pill(r, state, tribe, t, st, x + w, y + h - 20, z)
     gutter_tips = _fork(r, state, lay, nodes, lay["visible"], z) + gutter_tips
     screen.set_clip(None)
-    pygame.draw.rect(screen, GOLD_DEEP, view, 1)
-    _controls(r, lay, mx, my)
-    sx0, sy0, _sw, sh0 = lay["strip"]
-    zoom = f"zoom {int(round(100 * z))} %"
-    hint = r.tiny.render(f"Glisser (n'importe quel bouton) : se déplacer  ·  molette : zoomer  ·  flèches, + et -  ·  {zoom}", True, NOTE)
-    hx = sx0 + 4
-    if lay.get("tabs"):
-        t = lay["tabs"]["nombres"]
-        hx = t[0] + t[2] + 14
-    room = lay["zoom_out"][0] - 10 - hx
-    if hint.get_width() > room:
-        theme.text_at(screen, f"Glisser : se déplacer  ·  molette : zoomer  ·  {zoom}", r.tiny, NOTE, hx, sy0 + (sh0 - hint.get_height()) // 2, room)
-    else:
-        screen.blit(hint, (hx, sy0 + (sh0 - hint.get_height()) // 2))
-    _detail(r, state, tribe, lay, pick, states, head_font)
-    if hovered is not None and hovered != pick:
-        _hover_tip(r, state, hovered, states[hovered], mx, my)
-    elif hovered is None and vx <= mx < vx + vw and vy <= my < vy + vh:
-        # La marge : ce qu'est le palier (ou l'age) sous la souris.
-        for box, tip in gutter_tips:
-            if box[0] <= mx < box[0] + box[2] and box[1] <= my < box[1] + box[3]:
-                theme.tooltip(screen, tip() if callable(tip) else tip, mx + 16, my + 18, avoid=box)
-                break
-    _research_hover(r, state, lay, mx, my)
+    return gutter_tips
 
 
 def _research_hover(r, state, lay, mx, my) -> None:
@@ -1033,11 +1166,12 @@ def _chance_pill(r, state, tribe, t, st, right: int, top: int, z: float) -> None
     r.screen.blit(surf, (px + 5, top + 3))
 
 
-def _voie_mark(r, t, st, rect, z) -> None:
+def _voie_mark(r, t, st, rect, z):
     """La voie d'un savoir de l'age du bronze : un onglet a sa couleur, sur
-    le bord haut de la carte (a gauche du cadenas : il ne cache aucun texte)."""
+    le bord haut de la carte (a gauche du cadenas : il ne cache aucun texte).
+    Rend son rectangle (il deborde de la carte : la lueur ne le couvre pas)."""
     if not t.voie or z < 0.7:
-        return
+        return None
     x, y, w, h = rect
     col = VOIE_COLORS.get(t.voie, C.lin)
     if st == "ferme":
@@ -1049,6 +1183,7 @@ def _voie_mark(r, t, st, rect, z) -> None:
     pygame.draw.rect(r.screen, (22, 18, 14), (px, py, pw, 15), border_radius=7)
     pygame.draw.rect(r.screen, col, (px, py, pw, 15), 1, border_radius=7)
     r.screen.blit(surf, (px + 6, py))
+    return (px, py, pw, 15)
 
 
 def _fork(r, state, lay, nodes, visible, z) -> list:

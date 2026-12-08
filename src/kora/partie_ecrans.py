@@ -46,7 +46,7 @@ from src.kora import (
 from src.kora import points
 from src.kora.gamestate import log_of
 from src.kora.globe import HEX_ROW_SHIFT, lonlat_from_offset, north_up_holding, ray_point, view_params
-from src.kora.layout import FILTER_BY_HIT, HUD_HEIGHT, TREE_ZOOM_STEP, clamp_people_top, people_thumb, side_hit, side_layout, zoom_at
+from src.kora.layout import FILTER_BY_HIT, HUD_HEIGHT, TREE_ZOOM_STEP, band_screen_positions, clamp_people_top, people_thumb, side_hit, side_layout, zoom_at
 from src.kora.world import axial_to_offset
 from src.kora.sim import player_home_hex
 from src.kora.situations import SPECS
@@ -108,6 +108,33 @@ class ScreenClicks:
     def look_band_free(self, band) -> None:
         """Le jeton de l'unite (son point, points.py) au milieu de la carte libre."""
         self.look_free(*points.to_colrow(*points.point_of(self.state.world, band)))
+
+    def panel_follow(self) -> None:
+        """LE PANNEAU NE CACHE PAS LA BANDE CHOISIE (2026-12-08, troisieme
+        tour, le testeur : Tribu s'ouvrait sur sa bande). Un panneau de cote
+        vient de s'ouvrir (Tribu, le journal : ceux qui laissent la carte a
+        gauche) et le jeton de la bande choisie est dessous ou a son bord : la
+        camera glisse jusqu'a le poser dans la carte libre (look_band_free).
+        Une fois, a l'ouverture ; ensuite le joueur deplace la carte comme il
+        veut. L'arbre et Peuples couvrent toute la carte : rien a faire."""
+        now, was = self.side_panel, getattr(self, "_panel_seen", None)
+        self._panel_seen = now
+        if now is None or now == was or self.selected is None:
+            return
+        band = self.state.bands.get(self.selected)
+        if band is None or band.tribe_id != self.state.viewer or band.population <= 0:
+            return
+        sw, sh = self.screen.get_size()
+        box = side_layout(sw, sh, panel=now)["box"]
+        if not box or box[2] <= 0 or box[0] < sw * 0.3:
+            return
+        gcx, gcy, focal, dist = view_params(self.zoom, sw, sh, HUD_HEIGHT)
+        spot = band_screen_positions(self.state, self.globe_yaw, self.globe_pitch, getattr(self, "globe_roll", 0.0), gcx, gcy, focal, dist).get(band.id)
+        if spot is None:
+            return
+        x, y, rad = spot
+        if box[0] - rad - 40 <= x <= box[0] + box[2] + rad and box[1] - rad <= y <= box[1] + box[3] + rad:
+            self.look_band_free(band)
 
     def look_hex_free(self, h) -> None:
         col, row = axial_to_offset(h)
@@ -581,6 +608,22 @@ class ScreenClicks:
             self.state.clock.paused = True
         self.ui["event_open"] = uid
 
+    def see_event(self, uid) -> None:
+        """« Voir » sur la dalle d'une carte (events.place_of, 2026-12-08) :
+        la carte se range a gauche (E la rouvre), le temps reste arrete, la
+        camera va au lieu ; la bande dont elle parle est choisie."""
+        inst = events.find(self.state, uid)
+        if inst is None:
+            return
+        band, where = events.place_of(self.state, inst)
+        self.resume_after_event = False
+        self.close_event()
+        if band is not None:
+            self.selected = band.id
+            self.look_band_free(band)
+        elif where is not None:
+            self.look_hex_free(where)
+
     def close_event(self) -> None:
         self.ui["event_open"] = None
         if self.resume_after_event and not events.pending(self.state, self.state.viewer):
@@ -845,8 +888,14 @@ class ScreenClicks:
     def tuto_click(self, choice) -> None:
         """Un clic dans la fiche du tutoriel (render_tutoriel.tuto_hit)."""
         if choice == "close":
-            tutoriel.guide_close(self)
+            # Le premier clic demande, le second ferme (2026-12-08, le
+            # testeur : un clic fermait tout, sans dire comment rouvrir).
+            if tutoriel.ask_close(self):
+                self.toast("Tutoriel fermé : F1 le rouvre à cette étape (l'écran titre le relance).")
         elif choice == "next":
             tutoriel.go(self, 1)
         elif choice == "prev":
             tutoriel.go(self, -1)
+        elif choice == "card" and tutoriel.closing(self.ui):
+            # Un clic ailleurs sur la fiche : on ne ferme pas.
+            self.ui["tuto"]["closing"] = False

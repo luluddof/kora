@@ -94,7 +94,9 @@ AUTOSAVE_SECONDS = 30.0
 # jamais : la pause y arrete tout le monde (l'hote tient le temps).
 PAUSE_PREFS = {"decision": "pause_decision", "famine": "pause_famine"}
 # Ce que dit l'etiquette de la pause, dans la barre (Renderer._draw_pause_tag).
-PAUSE_WHY = {"decision": "une décision", "famine": "famine"}
+# "le tutoriel" : une etape a lire apres celle qui a lance le temps
+# (tutoriel._hold_time, 2026-12-08, troisieme tour).
+PAUSE_WHY = {"decision": "une décision", "famine": "famine", "tutoriel": "le tutoriel"}
 # Une famine COMMENCE quand une bande meurt de faim apres au moins tant de
 # semaines sans (une famine qui dure, semaine apres semaine, n'arrete le
 # temps qu'une fois ; Band.famine_tick).
@@ -804,6 +806,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 if cx <= mx <= cx + cw and cy <= my <= cy + ch:
                     self.close_event()
                     return None
+                see = lay.get("see")
+                if see and see[0] <= mx <= see[0] + see[2] and see[1] <= my <= see[1] + see[3]:
+                    self.see_event(self.ui["event_open"])
+                    return None
                 for i, (ox, oy, ow, oh) in lay["options"].items():
                     if ox <= mx <= ox + ow and oy <= my <= oy + oh:
                         uid = self.ui["event_open"]
@@ -1059,6 +1065,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 hover_info = None
         if self.ui["situation_open"] is not None and situations.find(self.state, self.ui["situation_open"]) is None:
             self.close_situation()
+        # Un panneau qui s'ouvre sur la bande choisie : la camera la ramene.
+        self.panel_follow()
         # Le tutoriel : le geste de l'etape est-il fait ?
         tutoriel.guide_update(self, dt)
         # La camera tenue ou en route : la carte reste en image rapide (pas de

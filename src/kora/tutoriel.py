@@ -14,6 +14,23 @@ l'ECRAN (Play.ui["tuto"]), pas de la partie : il ne se sauve pas, ne passe
 pas par commands.py et ne change rien au jeu (il lit la partie et ce que
 montre l'ecran). Le dessin : render_tutoriel.py. N'importe pas pygame.
 
+CE QUE LA FICHE FAIT OUVRIR SE REGARDE (2026-12-08, troisieme tour, un
+testeur qui ne connait pas le code : "ouvrez les Savoirs" sautait aussitot a
+"Scindez votre bande", impossible depuis l'arbre ; "ouvrez Peuples" sautait
+de meme, et la fiche cachait le seul texte du panneau ; apres "laissez passer
+deux semaines", le temps courait pendant l'etape a lire). Trois regles :
+- une etape qui fait OUVRIR quelque chose (Step.look) ne passe pas seule :
+  la chose ouverte, la fiche dit "C'est ouvert..." et le Suivant vient du
+  joueur ; l'etape d'apres, qui se joue sur la carte, la referme
+  (Step.enter : _to_map) ;
+- la fiche se pose la ou elle ne cache pas ce qu'elle montre
+  (render_tutoriel.card_spot : dans l'arbre, en bas de la toile ; dans
+  Peuples, en bas a gauche) ;
+- une etape a lire arrete le temps si celle d'avant l'a lance
+  (Step.runs_time : "Pause : le tutoriel" dans la barre).
+La croix ne ferme pas tout d'un clic : le premier le demande (F1 la
+rouvrira a cette etape), le second ferme (ask_close).
+
 Un geste de la camera se mesure A L'ECRAN, en pixels (_turned : TURN_PIXELS,
 ZOOM_RATIO ; 2026-12-02) : depuis la 0.34, le sol reste sous la souris ; de
 pres, un glisser de 300 pixels ne tourne la planete que de quelques
@@ -51,6 +68,12 @@ class Step:
     # ce que l'ecran fait en arrivant a l'etape (choisir sa bande : on la
     # deselectionne, pour que le joueur la choisisse lui-meme)
     enter: Callable | None = None
+    # Une etape qui fait OUVRIR quelque chose : le geste fait, la fiche dit
+    # ce texte et attend Suivant (le joueur regarde ce qu'il a ouvert).
+    look: str = ""
+    # L'etape qui fait lancer le temps : une etape a lire juste apres
+    # l'arrete (on ne lit pas pendant que les semaines passent).
+    runs_time: bool = False
 
 
 def _mine(play) -> list:
@@ -94,6 +117,16 @@ def zoom_ratio(play, m) -> float:
 
 def _turned(play, m) -> bool:
     return moved_pixels(play, m) >= TURN_PIXELS or zoom_ratio(play, m) >= ZOOM_RATIO
+
+
+def _to_map(play) -> None:
+    """Une etape qui se joue sur la carte, apres une etape qui a fait ouvrir
+    un panneau : le panneau se ferme (le joueur l'a regarde, il a dit
+    Suivant), et une bande est choisie (sa fiche, ses boutons)."""
+    play.side_panel = None
+    mine = _nomads(play)
+    if mine and getattr(play, "selected", None) not in {b.id for b in _mine(play)}:
+        play.selected = mine[0].id
 
 
 def _unselect(play) -> None:
@@ -174,6 +207,7 @@ STEPS = (
         "Lancez le temps et laissez passer deux semaines.",
         _two_weeks,
         "hud:pause",
+        runs_time=True,
     ),
     Step(
         "manger", "Manger",
@@ -194,6 +228,7 @@ STEPS = (
         "Ouvrez les Savoirs (T, ou l'onglet à droite).",
         _tree_open,
         "tab:savoirs",
+        look="C'est ouvert : survolez un savoir pour lire ce qu'il demande, puis Suivant.",
     ),
     Step(
         "clans", "Les clans",
@@ -201,6 +236,7 @@ STEPS = (
         "moins de faim. Réunir (F) rassemble les bandes proches. Trop loin du chef, un clan vous échappe.",
         "Scindez votre bande (touche S, ou Scinder sur sa fiche).",
         _split,
+        enter=_to_map,
     ),
     Step(
         "peuples", "Les autres peuples",
@@ -209,11 +245,13 @@ STEPS = (
         "Ouvrez l'onglet Peuples (P).",
         _peoples,
         "tab:peuples",
+        look="C'est ouvert : ceux que vous rencontrerez s'y inscriront. Puis Suivant.",
     ),
     Step(
         "combats", "Les combats",
         "Une de vos bandes choisie, un clic droit sur une bande étrangère l'attaque ; au survol, le "
         "rapport de force. Les combats sont durs : le vaincu perd ses vivres et se replie à pied.",
+        enter=_to_map,
     ),
     Step(
         "journal", "Le journal",
@@ -222,6 +260,7 @@ STEPS = (
         "Ouvrez le Journal (J).",
         _journal,
         "tab:journal",
+        look="C'est ouvert : un clic sur une ligne y emmène la caméra. Puis Suivant.",
     ),
     Step(
         "cartes", "Les cartes",
@@ -230,6 +269,7 @@ STEPS = (
         "Choisissez une autre carte (bouton Carte, ou les touches Z et R).",
         _other_map,
         "carte",
+        enter=_to_map,
     ),
     Step(
         "village", "Vers le village",
@@ -280,12 +320,37 @@ def _arrive(play, g) -> None:
         step.enter(play)
     g["mark"] = mark(play)
     g["wait"] = None
+    g["seen"] = False
+    g["closing"] = False
 
 
 def guide_close(play) -> None:
     g = play.ui.get("tuto")
     if g:
         g["open"] = False
+        g["closing"] = False
+    # Le tutoriel ferme, la barre ne dit plus « Pause : le tutoriel » (joue
+    # le 2026-12-08 : apres Terminer, elle le disait encore) ; le temps reste
+    # arrete, « En pause ».
+    if getattr(play, "pause_why", None) == ("tutoriel", None):
+        play.pause_why = None
+
+
+def ask_close(play) -> bool:
+    """La croix de la fiche : le premier clic demande (la fiche dit que F1 la
+    rouvrira a cette etape), le second ferme. Rend True s'il a ferme."""
+    g = play.ui.get("tuto")
+    if not g:
+        return False
+    if g.get("closing"):
+        guide_close(play)
+        return True
+    g["closing"] = True
+    return False
+
+
+def closing(ui) -> bool:
+    return bool((ui.get("tuto") or {}).get("closing"))
 
 
 def guide_toggle(play) -> None:
@@ -299,6 +364,7 @@ def go(play, delta: int) -> None:
     """L'etape suivante (+1) ou precedente (-1) ; apres la derniere, fermer
     (et repartir du debut la prochaine fois)."""
     g = play.ui.setdefault("tuto", {"step": 0})
+    before = STEPS[min(g.get("step", 0), len(STEPS) - 1)]
     nxt = g.get("step", 0) + delta
     if nxt >= len(STEPS):
         g["step"] = 0
@@ -306,6 +372,20 @@ def go(play, delta: int) -> None:
         return
     g["step"] = max(0, nxt)
     _arrive(play, g)
+    step = STEPS[g["step"]]
+    if delta > 0 and before.runs_time and step.done is None:
+        _hold_time(play)
+
+
+def _hold_time(play) -> None:
+    """Une etape a lire apres celle qui a lance le temps : il s'arrete (en
+    solo), et la barre dit pourquoi (partie.PAUSE_WHY["tutoriel"])."""
+    clock = play.state.clock
+    if clock.paused or getattr(play, "mp", None) is not None:
+        return
+    clock.paused = True
+    if hasattr(play, "pause_why"):
+        play.pause_why = ("tutoriel", None)
 
 
 def guide_update(play, dt: float) -> None:
@@ -320,17 +400,32 @@ def guide_update(play, dt: float) -> None:
         if g["wait"] <= 0:
             go(play, 1)
         return
+    if g.get("seen"):
+        return
     if step.done is not None and step.done(play, g["mark"]):
-        g["wait"] = DONE_PAUSE
+        if step.look:
+            # Ouvert : le joueur regarde, le Suivant viendra de lui.
+            g["seen"] = True
+        else:
+            g["wait"] = DONE_PAUSE
+            # Les deux semaines sont passees : le temps s'arrete DES « C'est
+            # fait » (joue le 2026-12-08 : pendant l'instant du « C'est
+            # fait », deux semaines de plus passaient).
+            nxt = g.get("step", 0) + 1
+            if step.runs_time and nxt < len(STEPS) and STEPS[nxt].done is None:
+                _hold_time(play)
 
 
 def doing(ui) -> str:
     """Ce que la fiche montre sous le texte : "fait" (le geste est fait),
-    "geste" (un geste attendu), "lire" (le bouton Suivant)."""
+    "vu" (ce qu'elle a fait ouvrir est ouvert : Suivant), "geste" (un geste
+    attendu), "lire" (le bouton Suivant)."""
     g = ui.get("tuto") or {}
     step = current(ui)
     if step is None:
         return ""
     if g.get("wait") is not None:
         return "fait"
+    if g.get("seen"):
+        return "vu"
     return "geste" if step.done is not None else "lire"

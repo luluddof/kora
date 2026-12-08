@@ -196,6 +196,21 @@ def _band(state, inst):
     return band
 
 
+def place_of(state, inst):
+    """OU SE PASSE UNE CARTE (2026-12-08, troisieme tour, le testeur : « La
+    source chaude » disait « un campement ici », pres du clan de Maesen, loin
+    de l'ecran ; et apres le choix, le campement etait introuvable) : (la
+    bande, sa case) quand elle porte sur une de vos bandes, (None, la case) sur
+    un lieu, sinon (None, None). La dalle a alors un bouton « Voir »."""
+    band = _band(state, inst)
+    if band is not None:
+        return band, band.position
+    site = state.sites.get(inst.site_id) if inst.site_id else None
+    if site is not None:
+        return None, site.hex
+    return None, None
+
+
 def _alive(state, tid: int) -> bool:
     return any(b.tribe_id == tid and b.population > 0 for b in state.bands.values())
 
@@ -1019,6 +1034,15 @@ def _void_goods(state, inst, tribe, band, *args) -> str:
     return "" if tribe.goods else "vous n'avez pas de charge à perdre"
 
 
+def _void_camp(state, inst, tribe, band, *args) -> str:
+    # 2026-12-08, troisieme tour (la meme famille que « la source chaude ») :
+    # « S'y installer pour l'hiver » ne faisait RIEN quand la bande ne pouvait
+    # pas camper (sans Huttes et campements, trop de campements, un des siens
+    # tout pres), et rien ne le disait. La raison est celle du bouton Camper.
+    why = sites.camp_block(state, band.id)
+    return why[:1].lower() + why[1:] if why else ""
+
+
 VOID = {
     "learn_boost": lambda state, inst, tribe, band, *a: "" if tribe.learning in tech.TECHS else "aucun savoir en cours",
     "tech_progress": _void_teach,
@@ -1031,6 +1055,7 @@ VOID = {
     "trait": _void_trait,
     "rival_loyalty": _void_rival,
     "lose_goods": _void_goods,
+    "camp": _void_camp,
 }
 # Ce que dit une option dont l'effet est sans objet : quoi faire pour qu'il en
 # ait un (sinon : "Sans effet aujourd'hui : <raison>.").
@@ -1064,6 +1089,196 @@ def _void_option(state, inst, opt) -> str:
         return ""
     hint = VOID_HINT.get(opt.effects[0][0])
     return hint(opt.effects[0][1:]) if hint is not None else f"Sans effet aujourd'hui : {reasons[0]}."
+
+
+# UN GAIN BORNE (2026-12-08, troisieme tour, le testeur : « Grande chasse :
+# +6 sem. de vivres », et la reserve du clan d'Urraur passait de 237 a 240 :
+# elle etait presque pleine, et la carte ne le disait pas ; « +2 sem. » ne
+# donnait rien a une reserve pleine). La meme famille que VOID : ce sur quoi
+# porte l'effet le BORNE quand on repond (une reserve pleine, un attachement
+# ou un prestige au plus haut, un savoir presque fini). short_reason le dit,
+# en mots et en nombre ; la pastille et le detail le montrent. Le jeu ne
+# change pas : une option bornee reste possible (elle porte souvent d'autres
+# effets) ; chaque raison refait le calcul de son effet, ni plus ni moins.
+# La fin d'une raison quand l'effet ne donnera RIEN (sa pastille devient
+# neutre, comme celle d'un effet sans objet).
+NOTHING = "rien de plus"
+
+
+# Presque tout arrive (9 vivres sur 10 au moins) : rien a dire (joue le
+# 2026-12-08 : « +6 sem. de vivres (sa reserve est presque pleine : +114
+# vivres seulement) » pour 120 promis chargeait la pastille pour rien).
+FOOD_ENOUGH = 0.9
+
+
+def _food_short(state, bands, weeks: float) -> str:
+    gain = sum(weeks * b.population for b in bands)
+    got = sum(max(0.0, min(stock_max(b, state), b.stock + weeks * b.population) - b.stock) for b in bands)
+    if weeks <= 0 or got >= min(gain - 0.5, FOOD_ENOUGH * gain):
+        return ""
+    one = len(bands) == 1
+    if got < 0.5:
+        return "sa réserve est pleine : rien de plus" if one else "les réserves sont pleines : rien de plus"
+    if one:
+        return f"sa réserve est presque pleine : +{got:.0f} vivres seulement"
+    return f"des réserves presque pleines : +{got:.0f} vivres en tout seulement"
+
+
+def _short_stock(state, inst, tribe, band, *args) -> str:
+    return _food_short(state, [band], args[0]) if band is not None else ""
+
+
+def _short_stock_all(state, inst, tribe, band, *args) -> str:
+    return _food_short(state, [b for b in state.bands.values() if b.tribe_id == tribe.id], args[0])
+
+
+def _short_stock_near(state, inst, tribe, band, *args) -> str:
+    if band is None:
+        return ""
+    return _food_short(state, [b for b in state.bands.values() if b.tribe_id == tribe.id and points.lieux(state.world, b, band) <= 3], args[0])
+
+
+def _short_cache(state, inst, tribe, band, *args) -> str:
+    site = state.sites.get(inst.site_id)
+    if band is None or site is None or site.store < 1:
+        return ""
+    take = min(site.store, max(0.0, stock_max(band, state) - band.stock))
+    if take >= site.store - 0.5:
+        return ""
+    if take < 0.5:
+        return f"sa réserve est pleine : {NOTHING}"
+    return f"sa réserve est presque pleine : +{take:.0f} vivres seulement"
+
+
+def _goods_words(got: float, gain: float) -> str:
+    if gain <= 0 or got >= gain - 0.05:
+        return ""
+    if got < 0.05:
+        return "la réserve du peuple est pleine : rien de plus"
+    return f"la réserve du peuple est presque pleine : +{francais.decimal(got)} seulement"
+
+
+def _short_good(state, inst, tribe, band, *args) -> str:
+    have = tribe.goods.get(args[0], 0.0)
+    return _goods_words(max(0.0, min(goods.CAP, have + args[1]) - have), args[1])
+
+
+def _short_crafts(state, inst, tribe, band, *args) -> str:
+    if band is None:
+        return ""
+    site = places.site_of(state, band)
+    made = [goods.CRAFTS[cid].good for cid, n in sorted(goods.teams(site).items()) if n and goods.CRAFTS.get(cid) is not None and goods.CRAFTS[cid].good]
+    have = {g: tribe.goods.get(g, 0.0) for g in made}
+    got = 0.0
+    for g in made:
+        new = min(goods.CAP, have[g] + args[0])
+        got += max(0.0, new - have[g])
+        have[g] = new
+    return _goods_words(got, args[0] * len(made))
+
+
+def _loyalty_words(have: float, n: float, who: str) -> str:
+    got = min(100.0, have + n) - have
+    if n <= 0 or got >= n - 0.5:
+        return ""
+    if got < 0.5:
+        return f"{who} est au plus haut : rien de plus"
+    return f"{who} est à {have:.0f} : +{got:.0f} seulement"
+
+
+def _short_loyalty(state, inst, tribe, band, *args) -> str:
+    if band is None or args[0] <= 0:
+        return ""
+    if chiefs.is_chief_band(state, band):
+        return f"la bande du chef n'a pas d'attachement : {NOTHING}"
+    return _loyalty_words(band.loyalty, args[0], "son attachement")
+
+
+def _short_rival(state, inst, tribe, band, *args) -> str:
+    rival = state.bands.get(inst.rival)
+    if rival is None or rival.tribe_id != tribe.id or args[0] <= 0:
+        return ""
+    return _loyalty_words(rival.loyalty, args[0], "l'attachement de son clan")
+
+
+def _clans_short(state, clans, n: float) -> str:
+    if n <= 0:
+        return ""
+    if not clans:
+        return f"aucun clan hors de la bande du chef : {NOTHING}"
+    got = sum(min(100.0, b.loyalty + n) - b.loyalty for b in clans)
+    if got >= n * len(clans) - 0.5:
+        return ""
+    if got < 0.5:
+        return "les clans sont au plus haut : rien de plus"
+    return f"des clans déjà au plus haut : +{got:.0f} en tout seulement"
+
+
+def _short_loyalty_all(state, inst, tribe, band, *args) -> str:
+    return _clans_short(state, [b for b in state.bands.values() if b.tribe_id == tribe.id and not chiefs.is_chief_band(state, b)], args[0])
+
+
+def _short_loyalty_near(state, inst, tribe, band, *args) -> str:
+    if band is None:
+        return ""
+    near = [b for b in state.bands.values() if b.tribe_id == tribe.id and points.lieux(state.world, b, band) <= 3 and not chiefs.is_chief_band(state, b)]
+    return _clans_short(state, near, args[0])
+
+
+def _short_prestige(state, inst, tribe, band, *args) -> str:
+    amount = args[0]
+    if amount <= 0:
+        return ""
+    mult = tech.bonuses(tribe).prestige_gain
+    if mult != 1.0:
+        amount = max(1, round(amount * mult))
+    got = min(100, tribe.prestige + amount) - tribe.prestige
+    if got >= amount:
+        return ""
+    if got <= 0:
+        return "votre prestige est au plus haut : rien de plus"
+    return f"votre prestige est à {tribe.prestige} : +{got} seulement"
+
+
+def _tech_words(tribe, tid: str, share: float) -> str:
+    t = tech.TECHS.get(tid)
+    if t is None or tid in tribe.knowledge or not t.cost:
+        return ""
+    have = tribe.progress.get(tid, 0.0)
+    got = max(0.0, min(t.cost - 1.0, have + t.cost * share) - have)
+    if got >= t.cost * share - 0.5:
+        return ""
+    if got < 0.5:
+        return f"{t.name} est presque appris : rien de plus"
+    return f"{t.name} est presque appris : +{round(100 * got / t.cost)} % seulement"
+
+
+SHORT = {
+    "stock": _short_stock,
+    "stock_all": _short_stock_all,
+    "stock_near": _short_stock_near,
+    "steal_cache": _short_cache,
+    "good": _short_good,
+    "craft_bonus": _short_crafts,
+    "loyalty": _short_loyalty,
+    "rival_loyalty": _short_rival,
+    "loyalty_all": _short_loyalty_all,
+    "loyalty_near": _short_loyalty_near,
+    "prestige": _short_prestige,
+    "learn_boost": lambda state, inst, tribe, band, *a: _tech_words(tribe, tribe.learning, a[0]) if tribe.learning else "",
+    "tech_progress_id": lambda state, inst, tribe, band, *a: _tech_words(tribe, a[0], a[1]),
+}
+
+
+def short_reason(state, inst, effect) -> str:
+    """Ce que cet effet ne donnera pas, aujourd'hui ("" : il donne tout) ;
+    un effet sans objet (void_reason) n'est pas borne : il ne fait rien."""
+    kind, *args = effect
+    tribe = state.tribes.get(inst.tribe_id)
+    fn = SHORT.get(kind)
+    if tribe is None or fn is None or void_reason(state, inst, effect):
+        return ""
+    return fn(state, inst, tribe, _band(state, inst), *args)
 
 
 def apply(state, inst, effect) -> None:
@@ -1224,7 +1439,9 @@ EFFECT_TEXT = {
     "secede": lambda a: "le clan quitte la tribu",
     "heir": lambda a: "il devient l'héritier",
     "crown": lambda a: "il devient chef",
-    "camp": lambda a: "un campement ici",
+    # La ou est la bande de la carte (_chip_text la nomme : « ici » ne
+    # disait pas ou, 2026-12-08).
+    "camp": lambda a: "un campement là où est la bande",
     "steal_cache": lambda a: "les vivres de la cache",
     "tech_progress": lambda a: f"un de leurs savoirs avance de {round(a[0] * 100)} %",
     "tech_progress_id": lambda a: f"{_tech_name(a[0])} avance de {round(a[1] * 100)} %",
@@ -1368,12 +1585,23 @@ def effect_tone(effect) -> str:
 
 
 def _chip_text(state, inst, effect) -> str:
-    """Le texte d'une pastille : celui de l'effet, avec le chiffre de la
-    bande quand il en depend (combien partent camper, combien reviennent)."""
-    kind = effect[0]
+    """Le texte d'une pastille : celui de l'effet (_said), et ce qu'il ne
+    donnera pas aujourd'hui (short_reason) ; sans objet, il le dit."""
     void = void_reason(state, inst, effect)
     if void and effect_text(effect):
         return f"sans effet : {void}"
+    said = _said(state, inst, effect)
+    short = short_reason(state, inst, effect) if said else ""
+    return f"{said} ({short})" if short else said
+
+
+def _said(state, inst, effect) -> str:
+    """Le texte d'un effet pour CETTE carte : le savoir en cours par son nom,
+    la bande par son nom (un campement « là où est le clan de Maesen »),
+    combien partent camper, combien reviennent."""
+    kind = effect[0]
+    if kind == "camp" and _band(state, inst) is not None:
+        return francais.relire(f"un campement là où est {names(state, inst)['band']}")
     if kind == "learn_boost":
         tribe = state.tribes.get(inst.tribe_id)
         if tribe is not None and tribe.learning in tech.TECHS:
@@ -1391,6 +1619,10 @@ def _chip_text(state, inst, effect) -> str:
     return effect_text(effect)
 
 
+def _said_all(state, inst, effects) -> str:
+    return ", ".join(p for p in (_said(state, inst, e) for e in effects) if p)
+
+
 def summary_chips(state, inst, opt: Option) -> list[tuple[str, str]]:
     """Le resume d'une option en pastilles : (texte, sens). Une option a
     issues : "60 %" (le sens "chance") puis ses effets, issue par issue."""
@@ -1399,7 +1631,8 @@ def summary_chips(state, inst, opt: Option) -> list[tuple[str, str]]:
         for e in effects:
             text = _chip_text(state, inst, e)
             if text:
-                out.append((text, "neutre" if void_reason(state, inst, e) else effect_tone(e)))
+                none = void_reason(state, inst, e) or short_reason(state, inst, e).endswith(NOTHING)
+                out.append((text, "neutre" if none else effect_tone(e)))
         return out
 
     if opt.outcomes:
@@ -1438,16 +1671,19 @@ def details(state, inst, opt: Option) -> list[str]:
         weights = [_chance(state, inst, o) for o in opt.outcomes]
         total = sum(weights) or 1.0
         for o, w in zip(opt.outcomes, weights):
-            out.append(f"{round(100 * w / total)} % : {_effects_text(o.effects) or 'rien de plus'}")
+            out.append(f"{round(100 * w / total)} % : {_said_all(state, inst, o.effects) or 'rien de plus'}")
             for cond, delta in o.mods:
                 if check(state, inst, cond):
                     out.append(f"    {_mod_text(cond)} : {'+' if delta >= 0 else ''}{round(delta * 100)} %")
     elif opt.effects:
-        out.append(_effects_text(opt.effects))
+        out.append(_said_all(state, inst, opt.effects))
     for e in list(opt.effects) + [e for o in opt.outcomes for e in o.effects]:
         void = void_reason(state, inst, e)
         if void and effect_text(e):
             out.append(f"Sans effet aujourd'hui ({void}) : {effect_text(e)}.")
+        short = short_reason(state, inst, e)
+        if short:
+            out.append(f"Moins que promis aujourd'hui : {_said(state, inst, e)} ({short}).")
     if opt.follow or any(o.follow for o in opt.outcomes):
         out.append("Cela pourrait avoir des suites.")
     return out
@@ -1538,7 +1774,9 @@ def fire(state, inst: Instance) -> bool:
             decide_default(state, mine[0].uid)
         inst.deadline = state.tick_count + ev.deadline
         book.pending.append(inst)
-        _log(state, tribe.id, LogKind.DECOUVERTE, f"À décider : {ev.title}.")
+        # La nouvelle mene ou se passe la carte (place_of, 2026-12-08) : un
+        # clic sur elle, au journal, pose la camera sur la bande.
+        _log(state, tribe.id, LogKind.DECOUVERTE, f"À décider : {ev.title}.", place_of(state, inst)[1])
         return True
     opts = options_for(state, inst)
     choices = [i for i, o in enumerate(opts) if not o["blocked"]]

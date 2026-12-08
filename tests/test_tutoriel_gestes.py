@@ -80,10 +80,22 @@ def _drag(play, a, b, button, steps=12):
 
 
 def _passes(play, key: str) -> bool:
-    """Le geste est reconnu ("C'est fait"), puis l'etape suivante vient."""
+    """Le geste est reconnu ("C'est fait"), puis l'etape suivante vient.
+    Une etape qui fait OUVRIR quelque chose (Step.look, 2026-12-08) : "C'est
+    ouvert", elle attend (le joueur regarde) ; Suivant, cliquee, la fait
+    passer."""
     before = play.ui["tuto"]["step"]
     assert tutoriel.STEPS[before].key == key
     _frames(play, 3)
+    if tutoriel.STEPS[before].look:
+        if tutoriel.doing(play.ui) != "vu":
+            return False
+        _frames(play, 6, dt=0.5)
+        if play.ui["tuto"]["step"] != before:
+            return False
+        x, y, w, h = play.renderer.tuto_hits["next"]
+        _click(play, (x + w // 2, y + h // 2))
+        return play.ui["tuto"]["step"] == before + 1
     if play.ui["tuto"].get("wait") is None:
         return False
     _frames(play, 3, dt=0.5)

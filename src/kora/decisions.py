@@ -702,6 +702,28 @@ def _nearest_game(state, where):
     return best[0], francais.au_cap(points.heading8(world, where, best[3]))
 
 
+# Le gibier le plus proche (une recherche sur HUNT_LOOK lieues : 30 ms) ne
+# depend que du monde, du lieu et de la semaine, jamais d'un ordre : il est
+# garde a part de _MEMO, que tout ordre du joueur oublie (2026-12-08,
+# troisieme tour : apres Apprendre, la premiere image prenait 70 ms, dont 30
+# pour lui ; l'ecran le redemandait a chaque ordre). Un texte pour le joueur :
+# rien ne change au jeu.
+_NEAR: dict = {}
+
+
+def _nearest_game_kept(state, where):
+    token = state.__dict__.get("_dec_token")
+    if token is None:
+        token = state.__dict__["_dec_token"] = next(_TOKENS)
+    spot = (getattr(where, "position", None) or getattr(where, "hex", None), getattr(where, "u", None), getattr(where, "v", None))
+    key = (token, state.tick_count, type(where).__name__, where.id, spot)
+    if key not in _NEAR:
+        if len(_NEAR) >= 64:
+            _NEAR.clear()
+        _NEAR[key] = _nearest_game(state, where)
+    return _NEAR[key]
+
+
 def _hunt_needs(state, tid, _t):
     site, band = _seat(state, tid)
     if band is None:
@@ -713,10 +735,9 @@ def _hunt_needs(state, tid, _t):
     # lieu)" se lisait "le gibier est a 0 lieue, donc c'est bon") : le seuil
     # (3 lieux), ce qu'on a, et, pour le joueur, ou est le gibier quand il
     # en manque (l'IA n'a pas besoin de le lire : rien a chercher pour elle).
-    text = f"Du gibier dans {HUNT_MIN_GAME} lieux au moins, à moins de {HUNT_RADIUS} lieues (ici : {_game_text(game)})"
+    text = f"Du gibier dans {HUNT_MIN_GAME} lieux au moins, à moins de {HUNT_RADIUS} lieues ({_seat_words(site, band)} : {_game_text(game)})"
     if game < HUNT_MIN_GAME and is_human(state, tid):
-        key = ("gibier_loin", tid, type(where).__name__, where.id)
-        near = _memo(state, key, lambda: _nearest_game(state, where))
+        near = _nearest_game_kept(state, where)
         if near is None:
             text += f" ; aucun à {HUNT_LOOK} lieues"
         elif near[0] > HUNT_RADIUS:
@@ -725,6 +746,40 @@ def _hunt_needs(state, tid, _t):
         (text, game >= HUNT_MIN_GAME),
         (f"{francais.nombre(men, 'chasseur')} au moins ({francais.nombre(_men(band), 'homme')} valides)", _men(band) >= men),
     ]
+
+
+def _seat_words(site, band) -> str:
+    """Ou part la decision, en mots (2026-12-08, troisieme tour : « ici »
+    ne disait pas ou) : "autour du village de Kora", "autour de la bande
+    d'Ilta"."""
+    if site is not None:
+        return f"autour du village {francais.de(site.name)}" if site.name else "autour du village"
+    if band is not None and band.leader is not None:
+        return f"autour de la bande {francais.de(band.leader.name)}"
+    return "autour de votre bande"
+
+
+def _hunt_gain(state, tid, _t):
+    """Ce que rapporte la grande chasse, et ce que la reserve de la bande en
+    gardera (2026-12-08 : une reserve presque pleine ne prend pas tout ; la
+    carte le dit, comme events.SHORT)."""
+    lo, hi = HUNT_WEEKS
+    line = f"Vivres : {lo:.0f} à {hi:.0f} semaines (plus il y a de gibier, plus on en rapporte)"
+    site, band = _seat(state, tid)
+    if band is None:
+        return [line]
+    room = max(0.0, stock_max(band, state) - band.stock)
+    if room >= min(hi * band.population - 0.5, 0.9 * hi * band.population):
+        return [line]
+    if site is not None:
+        whose = f"La réserve du village {francais.de(site.name)}" if site.name else "La réserve du village"
+    elif band.leader is not None:
+        whose = f"La réserve de la bande {francais.de(band.leader.name)}"
+    else:
+        whose = "La réserve de votre bande"
+    if room < 0.5:
+        return [line, f"{whose} est pleine : rien n'y entrera"]
+    return [line, f"{whose} est presque pleine : {room:.0f} vivres au plus y entreront"]
 
 
 def _hunt_take(state, tid, _t):
@@ -1048,7 +1103,7 @@ def _build() -> dict:
             "grande_chasse", "Les vivres", "chasse", "Organiser une grande chasse",
             "Tous les chasseurs ensemble, une semaine durant : la viande de toute une saison, si les bêtes sont là.",
             _hunt_needs, _const("Quelques chasseurs ne reviennent pas"),
-            _lines(f"Vivres : {HUNT_WEEKS[0]:.0f} à {HUNT_WEEKS[1]:.0f} semaines (plus il y a de gibier, plus on en rapporte)"),
+            _hunt_gain,
             _hunt_take, repose_years=1, ai=_hunt_ai,
         ),
         Decision(
