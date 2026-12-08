@@ -160,7 +160,7 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
 - La **musique de guerre** (*Casus bellis*) part de son début quand vous entrez dans une **guerre déclarée** (pas
   pour un accrochage entre bandes), boucle sans couture et s'éteint à la paix ; son volume se
   règle dans *Réglages* (menu de démarrage et *Échap*).
-- **Espace** : pause. **1 à 5** : vitesse du temps (seule la vitesse qui tourne s'allume ; en pause, un bandeau le dit).
+- **Espace** : pause. **1 à 5** : vitesse du temps (seule la vitesse qui tourne s'allume ; en pause, la barre du haut le dit en mots).
   Une partie qu'on ouvre attend en pause : le temps ne part qu'avec **Espace** ou un clic. L'écran ne se fige plus pendant les semaines lourdes d'une partie
   avancée : la semaine se calcule par petits morceaux, entre deux images (F3 montre la vitesse vraiment tenue).
 - Survolez une case pour voir ce qu'elle produit et ce qu'y coûte la marche (chaque case varie un peu, doucement
@@ -294,7 +294,7 @@ tournant, vos clans nomades prendront peu à peu leur indépendance.
 | **E** | Ouvrir l'événement en attente |
 | **S** | Scinder la bande choisie (former un clan) |
 | **F** | Réunir les bandes proches |
-| **Tab** | Bande suivante (la caméra y glisse) |
+| **Tab** | Bande suivante (la caméra y glisse ; de très loin, elle se rapproche). Une bande hors de vue a son repère au bord de la planète |
 | **Flèches** | Déplacer la vue |
 | **+** / **−** | Zoomer, dézoomer |
 | **C** | Poser un campement · **K** : y déposer des vivres ; une troupe : **ravager** les champs d'un village ennemi |

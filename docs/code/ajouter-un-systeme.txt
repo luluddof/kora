@@ -320,6 +320,17 @@ La carte du depot (section 4) donne cet ordre en detail.
     vivres) : la semaine seule ne suffit pas (la semaine se joue par
     morceaux, l'ecran dessine entre deux, la pause fige) (2026-12-04 :
     l'objectif disait 56 gens quand la barre en disait 54).
+  - AU MILIEU D'UNE SEMAINE, L'ECRAN DIT LA SEMAINE FINIE (2026-12-08) : a
+    la vitesse 5 une semaine se joue en morceaux et l'image se dessine entre
+    deux ; la barre et sa bulle, la fiche, la date, le journal et les
+    nouvelles montrent l'etat d'entre deux semaines (render.
+    shown_between_weeks, gamestate.between ; les nouvelles du journal
+    attendent la fin du pas : partie, "_mid_step"). La barre disait 515
+    vivres et sa bulle 593.
+  - CE QUE LA SIMULATION PREVOIT se calcule sans la memoire de l'ecran (le
+    risque de disette fait sa propre prevision et rejoue d'abord la semaine
+    en cours) : une partie avec fenetre et la meme sans fenetre donnaient
+    deux risques differents (2026-12-08).
 4.2 Les ordres, les joueurs, le multijoueur
   - Tout changement de la partie par l'interface passe par commands.py (un
     ordre) ; l'interface lit state.viewer, jamais PLAYER_TRIBE_ID ; un
@@ -554,6 +565,14 @@ La carte du depot (section 4) donne cet ordre en detail.
     situation, un berceau) passe par un champ d'effets de Tribe
     (math_effects, situation_effects...) lu par systems.EFFECT_FIELDS
     (0.3.0, 0.7.0).
+  - UN EFFET SE JUGE QUAND ON REPOND, pas quand la carte arrive : ce sur
+    quoi il porte peut avoir disparu (events.VOID dit pourquoi il ne ferait
+    rien, la pastille le dit) ; une option toute sans objet ne se choisit
+    pas et n'est jamais faite d'office ; une carte sans choix possible s'en
+    va. Un effet nouveau qui porte sur une chose qui peut manquer a sa ligne
+    dans events.VOID ; un texte d'evenement n'a jamais d'accolade nue
+    (events.MISSING_WORDS) (2026-12-08 : "Une idee neuve" sans savoir en
+    cours se faisait d'office).
 
 4.8 Les situations
   - Une situation nouvelle = une classe Spec dans situations.py (contexte,
@@ -562,6 +581,12 @@ La carte du depot (section 4) donne cet ordre en detail.
     commands.py (0.3.0).
   - Une crise qu'on peut voir venir dit son risque (Spec.risk ; pas les
     conjonctures ; 0.4.0).
+  - UNE ALERTE POUR CE QUI VIENT, LA MEME REGLE POUR TOUT : on previent si
+    la chose arrive d'ici 26 semaines OU si l'hiver qui l'amene commence
+    d'ici la (bands.near) ; une limite pour un hiver encore loin se dit en
+    orange, sans alerte (bands.tight_later) (2026-12-08 : un vide dans 30
+    semaines dit "loin" a l'ete, quand l'hiver venait dans 22 ; les deux
+    clans en sont morts).
 
 4.9 La carte, les planetes, l'influence
   - Une planete se CUIT (tools/cuire_planetes.py, numpy) et se livre
@@ -877,6 +902,29 @@ La carte du depot (section 4) donne cet ordre en detail.
     (Renderer.panel_rects : le panneau de cote, le grand ecran) : sans
     place libre, pas de fiche (2026-12-04 : la souris dans la marge de
     l'arbre ouvrait "Vallee" sur la fiche du savoir).
+  - (2026-12-08) LA PLACE D'ABORD, LA BULLE ENSUITE : un texte coupe alors
+    que la place est la (une carte a moitie vide) est un defaut, meme avec
+    sa bulle ; jamais une largeur fixe a cote d'un autre texte : le partage
+    se calcule. Une nouvelle sous la souris ne s'efface pas. CE QUI N'EST
+    PAS UN TEXTE A AUSSI SA BULLE : une banniere, un symbole (le "ou" des
+    voies), une barre, un filtre.
+  - LE GENRE D'UNE LIGNE DU JOURNAL suit log.KIND_RULE : le filtre ou le
+    joueur la chercherait ("La bande se scinde" va sous Peuples).
+  - UN ETAT QUI ARRETE LE JEU SE DIT DANS LA BARRE DU HAUT (la pause :
+    Renderer._draw_pause_tag) : rien ne s'ouvre sur elle ; jamais pendu
+    dessous, ou tout ce qui s'ouvre sur la carte le couvre.
+  - SUR LE DISQUE OU PAS DU TOUT : une marque posee sur la planete (jeton,
+    repere, duree d'un chemin) est entierement sur le disque, ou n'est pas
+    dessinee ; jamais au dernier point visible a la place du vrai.
+  - CE QU'ON NE VOIT PAS A UN REPERE : la bande du joueur hors de vue
+    (derriere la planete, hors de l'ecran, sous une fiche) a un repere
+    cliquable dans sa direction (Renderer._draw_finder) ; le raccourci qui y
+    va (Tab) est ecrit dessus.
+  - CE QUI ATTEND LE JOUEUR VA DANS LA COLONNE DE GAUCHE (une alerte qui
+    reste) et sa nouvelle le dit ; le geste demande mene a un choix possible
+    (l'arbre s'ouvre sur un savoir qu'Apprendre apprend : objectifs.
+    next_techs). UNE NOUVELLE QUI DEMANDE UN GESTE garde sa place dans une
+    rafale (partie.keep_toasts).
 4.11 Les notes
   - Une date se LIT (la machine, git), jamais ne s'invente ; une regle
     nouvelle va ICI, a son theme ; une note vivante ne cite que des
@@ -913,23 +961,23 @@ Les plus gros modules (a decouper quand un chantier y touche, et
 seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
-  render.py              ~3100 lignes
+  render.py              ~3400 lignes
   globe_draw.py          ~2300 lignes
-  situations.py          ~2000 lignes
-  events.py              ~1800 lignes
-  tech.py                ~1700 lignes
+  situations.py          ~2100 lignes
+  events.py              ~1900 lignes
   sim.py                 ~1700 lignes
+  tech.py                ~1700 lignes
   diplo.py               ~1600 lignes
   theme.py               ~1500 lignes
   battle.py              ~1500 lignes
+  render_tech.py         ~1500 lignes
   events_data.py         ~1400 lignes
   villages.py            ~1400 lignes
-  render_tech.py         ~1400 lignes
   render_village.py      ~1400 lignes
   goods.py               ~1300 lignes
   world.py               ~1300 lignes
   decisions.py           ~1300 lignes
-  partie_carte.py        ~1200 lignes
+  partie_carte.py        ~1300 lignes
   layout.py              ~1100 lignes
   render_menu.py         ~1100 lignes
   ai.py                  ~1100 lignes

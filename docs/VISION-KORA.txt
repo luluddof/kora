@@ -1,7 +1,7 @@
 KORA - LA VISION DU JEU (document de reference)
 ===============================================
 Tenu a jour a chaque chantier. A LIRE EN ENTIER avant de toucher au jeu.
-Derniere mise a jour : 2026-12-04.
+Derniere mise a jour : 2026-12-08.
 
 Ce document dit CE QUE LE JOUEUR (l'auteur du jeu) VEUT. Les specs de
 docs/superpowers/specs/ disent comment chaque chantier a ete fait ; la
@@ -1260,6 +1260,36 @@ lente, bandes dessinees petites a taille fixe.
     Pas des choix a faire sans lui : la pause a l'arrivee d'une decision
     ou de la famine, les deux saisons affichees, l'etirement x1,25 de
     Windows.
+2026-12-08
+  - "Et donc ?", "En sont ou ?" : un testeur qui ne connait pas le code a
+    joue l'assemblage (sa partie et une sauvegarde a l'an 6) ; un deuxieme
+    tour pour chacun des trois sous-agents, sur ce qu'il a trouve :
+    - LE TEMPS : "En pause" se faisait couvrir (panneaux, legendes) : il
+      est DANS la barre du haut ; un savoir fini, la recherche s'arretait
+      sans rien dire : une alerte qui reste et une nouvelle qui le disent,
+      l'arbre s'ouvre sur un savoir qu'on peut apprendre ; la bande passee
+      derriere la planete : un repere au bord, avec "Tab", qui y ramene et
+      rezoome ; plus de jeton a cheval sur le bord du disque.
+    - LES NOMBRES : la prevision sautait une semaine de manque a la vitesse
+      5 (l'ecran dessine au milieu d'une semaine) : l'ecran dit toujours la
+      semaine finie ; "a la limite" dit comme un risque ; la bulle dit ou
+      tombe le vide par rapport a l'hiver ; le message des morts compte
+      comme le journal ; le total des vivres a la couleur de la bande la
+      plus menacee ; l'objectif ne saute plus.
+    - L'ARBRE ET LES TEXTES : la place d'abord (aucun texte coupe quand la
+      place est la), des bulles sur les bannieres, le "ou", la recherche,
+      les filtres ; "Une idee neuve" n'est plus faite d'office ; le journal
+      range par une regle (log.KIND_RULE).
+    Assemble ; l'empreinte re-enregistree avec sa preuve (les deux parties
+    rejouees avant et apres : identiques hors journal et risque de
+    disette) ; 1155 tests verts.
+  - Ses trois reponses : (1) OUI a la pause automatique quand arrive une
+    carte a decider ou une famine (avec un reglage ; jamais aux combats) ;
+    (2) OUI a la saison de SA BANDE dans la barre du haut ; (3) "fait"
+    (Windows toujours a 125 %) : l'image nette, l'interface dessinee a
+    l'echelle de Windows, un reglage "Taille de l'interface". (1) et (2)
+    avec le troisieme tour du temps ; (3) etudiee a part (spec 2026-12-08-
+    l-image-nette.txt), un chantier a elle, publie apres.
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
@@ -1397,6 +1427,11 @@ chargement, la vitesse qui se voit, Echap, les fleches de loin, la carte
 gardee) ; une seule prevision des vivres ; l'arbre de loin, aucun texte
 coupe sans bulle, le voile du titre, les mots du jeu ; la fiche de la
 carte jamais sur un panneau.
+Fait le 2026-12-08 (branche essai/assemblage, pas publie) : le deuxieme
+tour apres un testeur aveugle (la pause dans la barre, la recherche qui
+s'arrete se dit, le repere de la bande derriere la planete ; la prevision
+juste a la vitesse 5, les nombres d'entre deux semaines ; la place aux
+textes, des bulles, "Une idee neuve" jamais d'office, le journal range).
 
 LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
 

@@ -147,8 +147,9 @@ ETAGE 1  le temps, les fiches
     (LogKind : combat, survie, saison, decouverte, politique - "Peuples" a
     l'ecran), avec la case ou elles se passent (un clic y emmene la camera).
     classes : LogKind, LogEntry, GameLog
-    fonctions : repeat_key, merged_text, group_repeats, season_fr, terrain_fr
-    constantes : LOG_CAP, FILTER_ALL, FILTERS
+    fonctions : repeat_key, merged_text, repeat_text, group_repeats,
+      season_fr, terrain_fr
+    constantes : KIND_RULE, LOG_CAP, FILTER_ALL, FILTERS
 
   resources.py
     Ressources du pays : des couches continues sur toute la planete.
@@ -238,8 +239,8 @@ ETAGE 3  ce qui s'y pose
   gamestate.py
     L'ETAT DE LA PARTIE (GameState) et ses joueurs.
     classes : GameState, Pov
-    fonctions : humans, is_human, pov_of, log_of, seen_of, human_dead, note,
-      note_all
+    fonctions : humans, is_human, pov_of, log_of, seen_of, human_dead,
+      between, note, note_all
     constantes : PLAYER_TRIBE_ID, AI_STEPPE_ID, AI_FOREST_ID, AI_COAST_ID
 
   peoples.py
@@ -311,28 +312,30 @@ ETAGE 5  LES SYSTEMES
 
   learning.py
     COMMENT UN PEUPLE APPREND : les conditions d'un savoir, son etat, le rythme.
-    fonctions : missing_lines, settled, cond_progress, conditions_met, status,
-      kept_points, available, base_rate, diffusion_bonus, learn_rate,
-      weeks_left, choose, shown, why_not, auto_choose, town_pop,
-      preferred_voie, range_profile, update_practice, update_practice_steps,
-      trade_goods_for, count_winter, update_learning, update_learning_steps,
-      voie_lines, world_ages, age_lines, detail_lines
+    fonctions : missing_lines, settled, cond_progress, shown_progress,
+      conditions_met, status, kept_points, available, base_rate,
+      diffusion_bonus, learn_rate, weeks_left, choose, shown, why_not,
+      auto_choose, town_pop, preferred_voie, range_profile, update_practice,
+      update_practice_steps, trade_goods_for, count_winter, update_learning,
+      update_learning_steps, voie_lines, world_ages, age_lines,
+      research_lines, detail_lines
     constantes : PLACE_KINDS, SCAN_MEMO_MAX
 
   bands.py
     LES BANDES ET LEURS PEUPLES : les outils que tous les systemes partagent.
     fonctions : build_band_grid, bands_near, new_band_id, is_shielded,
       gain_prestige, bonus_of, costs_of, weeks_between, food_weeks,
-      campaign_weeks, stock_max, forage_hexes, local_season, provisions,
-      food_verdict, short_now, foragers, forage_now, food_warning, set_goto,
+      campaign_weeks, stock_max, forage_hexes, local_season, forecast,
+      provisions, margin_weeks, food_verdict, tight_later, near, emptied,
+      short_now, foragers, forage_now, food_warning, risk_forecast, set_goto,
       set_goto_steps, pursuit_path, set_march_to_band, tribe_band_count,
       can_split, civ_band_cap, civ_band_count, max_bands_of, settler_people,
       split_band, welded_left, merge_mates, merge_bands, merge_text, is_army,
       fighters
     constantes : FORAGE_RADIUS, STOCK_MAX_FACTOR, SPLIT_MIN_POP,
       MAX_BANDS_PER_TRIBE, GRID, WALK_COST, CAMPAIGN_EAT, LEAN_HORIZON,
-      PRESSURE_PER, WORN, RECOVERY, WARN_WEEKS, TIGHT_WEEKS, WELD_WEEKS,
-      WELD_MIN, MERGE_NEAR, MERGE_CALL, CLAN_SHARE
+      PRESSURE_PER, WORN, RECOVERY, WARN_WEEKS, TIGHT_WEEKS, SHORT_TIGHT,
+      FULL_SHARE, WELD_WEEKS, WELD_MIN, MERGE_NEAR, MERGE_CALL, CLAN_SHARE
 
   chiefs.py
     Chefs, clans et emprise.
@@ -650,25 +653,27 @@ ETAGE 5  LES SYSTEMES
       GrandHiver, GrandPassage, Rassemblement, Rouille, MalDesBetes, Crue,
       GrandsTravaux, RouteDuSel, Chefferies, Surproduction, Effondrement,
       Revolte, RevolteTributaires
-    fonctions : in_zone, zone_bands, price_mult, route_mult,
-      food_warning_text, effect_ids, effect_specs, active, of_tribe, find,
-      grant_effect, join, monthly, monthly_steps, weekly, risks_of,
-      action_block, act, ranking, months_left, effect_lines, to_json,
-      from_json, copy_all
+    fonctions : in_zone, zone_bands, price_mult, route_mult, disette_shown,
+      disette_text, when_empty, food_warning_text, effect_ids, effect_specs,
+      active, of_tribe, find, grant_effect, join, monthly, monthly_steps,
+      weekly, risks_of, action_block, act, ranking, months_left, effect_lines,
+      to_json, from_json, copy_all
     constantes : MONTH, YEAR, CRISE, CONJONCTURE, KEEP_ENDED, ALL_TERRAINS,
       PASSAGE_MEAT, EFFONDREMENT_DEPTH, SPECS, EXTRA_EFFECTS, WEEKLY_RISKS
 
   events.py
     Evenements en chaines (voir la spec 2026-09-24, section 8).
     classes : Follow, Outcome, Option, Event, Instance, Book
-    fonctions : names, check, conds_ok, relation_key, camp_out_count, apply,
-      options_for, vocabulary, effect_kinds, condition_kinds, effect_text,
-      effect_tone, summary_chips, summarize, details, fire, resolve, choose,
-      default_index, decide_default, find, pending, text_for, hook, monthly,
-      monthly_steps, weekly, copy_book, to_json, from_json
+    fonctions : names, check, conds_ok, relation_key, camp_out_count,
+      void_reason, apply, options_for, vocabulary, effect_kinds,
+      condition_kinds, effect_text, effect_tone, summary_chips, summarize,
+      details, fire, resolve, choose, default_index, decide_default, find,
+      pending, text_for, hook, monthly, monthly_steps, weekly, copy_book,
+      to_json, from_json
     constantes : PLAYER_GAP, RIVAL_RENOWN, AI_GAP, PULSE_CAP, MAX_PENDING,
-      MOOD_COLORS, EVENTS, RELATION_KEYS, RELATION_BOUNDS, EFFECT_TEXT,
-      FLAG_TEXT, OFFERS, PULSES_PER_PIECE, BANDS_PER_PIECE
+      MOOD_COLORS, EVENTS, MISSING_WORDS, RELATION_KEYS, RELATION_BOUNDS,
+      VOID, VOID_HINT, EFFECT_TEXT, FLAG_TEXT, OFFERS, PULSES_PER_PIECE,
+      BANDS_PER_PIECE
 
   decisions.py
     LES DECISIONS (l'onglet Decisions, a la Crusader Kings 3, Europa
@@ -912,18 +917,19 @@ ETAGE -  l'interface (pygame)
   objectifs.py
     CE QUI ATTEND LE JOUEUR (2026-11-19, la critique des interfaces : "le
     debut ne dit pas quoi faire", "l'essentiel se noie").
-    fonctions : farmland_spot, chemin, goal_tech, treasury_alert, wars_alert,
-      alertes, village_tips, food_state, band_food
+    fonctions : farmland_spot, chemin, goal_tech, research_idle, next_techs,
+      next_line, treasury_alert, wars_alert, alertes, village_tips,
+      food_state, band_food
     constantes : CAMP_TECH, VILLAGE_TECH, MAX_ALERTS, GRAVITY, LAND_LOOK,
-      WAR_NEWS, FOOD_TONES
+      NEXT_TECHS, WAR_NEWS, FOOD_TONES
 
   partie.py
     LA PARTIE A L'ECRAN : la classe Play (une partie qu'on joue, seul ou a
     plusieurs) et la fenetre des reglages.
     classes : Settings, Play
-    fonctions : view_dict, fresh_ui
-    constantes : TOAST_LIFE, MAX_TOASTS, AUTOSAVE_SECONDS, GC_SETTLE_SECONDS,
-      DEFAULT_MAP_MODE
+    fonctions : keep_toasts, view_dict, fresh_ui
+    constantes : TOAST_LIFE, RESEARCH_TOAST_LIFE, MAX_TOASTS,
+      AUTOSAVE_SECONDS, GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
 
   partie_carte.py
     LA PARTIE A L'ECRAN, COTE CARTE : la souris sur la planete, le clavier,
@@ -948,13 +954,14 @@ ETAGE -  l'interface (pygame)
     LE DESSIN DE LA PARTIE (pygame) : Renderer, la planete et tout ce qui
     se pose dessus, la barre du haut, les onglets lateraux, les fiches.
     classes : Renderer
-    fonctions : band_gauges, band_slot, learnable_now, hud_accounts,
-      draw_age_tip, draw_journal
+    fonctions : band_gauges, attachment_tip, band_slot, learnable_now,
+      shown_between_weeks, card_view, hud_accounts, draw_age_tip, draw_journal
     constantes : TAB_ICONS, SEASON_ICONS, KIND_ICONS, BAND_ICONS,
-      MAP_MODE_ICONS, SEASON_FR, INSPECT_MAX_W, REFINE_BUDGET, REFINE_SHARE,
-      REFINE_CHUNK, REF_BUDGET, REF_CHUNK, REF_SLOW, QUICK_HOLE_DENSITY,
-      HOLE_BUDGET, FADE_FRAMES, PREFETCH_BUDGET, PREFETCH_SLOW, HOVER_REST,
-      QUICK_HOLE_MIN, GAUGE_H, SLOT_ROWS, TONE_COLORS, HUD_TREND_WEEKS
+      MAP_MODE_ICONS, SEASON_FR, INSPECT_MAX_W, PAUSE_GAP, FINDER_OUT,
+      FINDER_MARGIN, REFINE_BUDGET, REFINE_SHARE, REFINE_CHUNK, REF_BUDGET,
+      REF_CHUNK, REF_SLOW, QUICK_HOLE_DENSITY, HOLE_BUDGET, FADE_FRAMES,
+      PREFETCH_BUDGET, PREFETCH_SLOW, HOVER_REST, QUICK_HOLE_MIN, TOAST_LINES,
+      GAUGE_H, SLOT_ROWS, TONE_COLORS, HUD_TREND_WEEKS, HUD_FOOD_ROWS
 
   render_batiments.py
     LA PAGE "LES BATIMENTS" de la fenetre du village (2026-10-18 : la
@@ -1059,18 +1066,20 @@ ETAGE -  l'interface (pygame)
 
   render_situations.py
     Les situations a l'ecran (situations.py), dans la charte « Feu et ocre ».
-    fonctions : banner_items, banner_layout, people_name, draw_banner,
-      window_layout, draw_window, window_hit, banner_hit, draw_on_map
+    fonctions : banner_items, banner_layout, people_name, shown_risks,
+      draw_banner, window_layout, draw_window, window_hit, banner_hit,
+      draw_on_map
     constantes : RECENT, NEW, OUTCOME
 
   render_tech.py
     Ecran des savoirs, dans l'esprit de Victoria 3.
-    fonctions : SMALL_FONTS, medallion, prepare, focus_cam, framed, draw,
-      missing_first
+    fonctions : research_tip, SMALL_FONTS, medallion, prepare, focus_cam,
+      framed, draw, missing_first
     constantes : GOLD, GOLD_DIM, GOLD_DEEP, INK, SOFT, NOTE, GOOD, BAD, STYLE,
       STATE_LABEL, VOIE_COLORS, ERA_STYLE, BRANCH_ICONS, MEDAL_STATE,
-      TURN_GOLD, ROMAN, NAME_GAP, NAME_SQUEEZE, ZOOM_FONT_SHARE, FRAME_ZOOMS,
-      GUTTER_FONTS, ERA_FONTS, LEGEND, LEGEND_BG, FICHE_BG, TIP_BG
+      TURN_GOLD, ROMAN, ERA_WORDS, RESEARCH_STYLE, NAME_GAP, NAME_SQUEEZE,
+      ZOOM_FONT_SHARE, FRAME_ZOOMS, GUTTER_FONTS, ERA_FONTS, LEGEND,
+      LEGEND_BG, FICHE_BG, TIP_BG
 
   render_trade.py
     L'ecran Commerce (dans le style de l'ecran du village) :
@@ -1164,7 +1173,8 @@ ETAGE -  l'interface (pygame)
       occlude, note_tip, cuts, end_frame, luminance, contrast, readable, fit,
       glue, wrap, text, text_at, lines, rest, title, button, icon_button, bar,
       chip, section, tone_of, effect_chip, effect_row, gauge, tooltip,
-      with_terms, overlap, place_near, backdrop, flat_veil, veil, prepare_step
+      tips_seen, with_terms, overlap, place_near, backdrop, flat_veil, veil,
+      prepare_step
     constantes : FONT_FILES, ROLES, TEXT_PIXELS, TEXT_CHECK, ICON_FILES,
       PANEL_CACHE, PANEL_STYLE, STROKE_CACHE, CUTS_MAX, GLUE_BEFORE, UNITS,
       BUTTON_PIXELS, TONES, PREPARE_FONTS, LETTERS, PREPARERS
@@ -1337,7 +1347,28 @@ ETAGE -  l'interface (pygame)
   Le temps qui passe (pause,          app._continue_boot (une partie ouverte
   vitesse, ce qui le montre)          attend en pause), clock.WEEKS_PER_SECOND,
                                       Renderer._draw_time (la vitesse qui
-                                      tourne, le bandeau "En pause")
+                                      tourne), Renderer._draw_pause_tag ("En
+                                      pause" DANS la barre : layout
+                                      ["time_end"])
+  Ce que l'ecran montre au milieu     render.shown_between_weeks,
+  d'une semaine (la semaine finie)    gamestate.between ; les nouvelles du
+                                      journal attendent la fin du pas
+                                      (partie, "_mid_step")
+  La bande hors de vue (son repere)   Renderer._draw_finder, finder_covers,
+                                      finder_band ; y aller (Tab, un clic) :
+                                      MapInput.find_band
+  La recherche a l'arret              objectifs.research_idle (l'alerte),
+                                      Play._research_news (la nouvelle,
+                                      RESEARCH_TOAST_LIFE), partie.keep_toasts
+                                      (elle garde sa place) ; l'arbre ouvert
+                                      sur un savoir possible :
+                                      ScreenClicks.open_savoirs,
+                                      objectifs.next_techs
+  Le genre d'une ligne du journal     log.KIND_RULE
+  Un effet sans objet (quand on       events.VOID, events.MISSING_WORDS
+  repond a une carte)
+  L'alerte de vivres (d'ici quand)    bands.near, bands.tight_later,
+                                      bands.emptied, situations.when_empty
   Echap (son ordre)                   partie_carte.MapInput._on_key
   La butee des fleches                partie_carte.known_places,
                                       MapInput._land_in_view (KEY_MARGIN,
