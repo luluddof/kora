@@ -217,6 +217,9 @@ def hud_hit(layout: dict, mx: int, my: int):
         return "age"
     if "savoir" in layout and _contains(layout["savoir"], mx, my):
         return "savoir"
+    # La saison de la bande (render.Renderer.hud_season) : la camera y va.
+    if "season" in layout and _contains(layout["season"], mx, my):
+        return "season"
     for key, rect in layout.get("accounts", {}).items():
         if _contains(rect, mx, my):
             return ("account", key)

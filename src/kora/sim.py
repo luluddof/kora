@@ -1483,7 +1483,11 @@ class TickRunner:
     sauvegarde, en morceaux, sur une partie qui ne bouge pas). En pause, il
     termine le pas en cours mais n'en commence pas d'autre. Il mesure aussi :
     la duree de calcul du dernier pas (step_ms) et les semaines vraiment
-    faites par seconde (weeks_per_s), pour la fiche du moteur (F3)."""
+    faites par seconde (weeks_per_s), pour la fiche du moteur (F3).
+    on_week : ce que l'ecran fait a la fin de chaque pas, ENTRE DEUX
+    SEMAINES, avant qu'un autre ne commence (Play._week_done : la pause qui
+    vient seule, a l'arrivee d'une carte ou d'une famine ; 2026-12-08). Il
+    peut arreter le temps (clock.paused) : aucun pas ne commence alors."""
 
     def __init__(self, state: GameState) -> None:
         self.state = state
@@ -1506,6 +1510,8 @@ class TickRunner:
         # la memoire des recherches des decisions propre a l'ecran.
         self._aside = None
         self._screen_memo: dict = {}
+        # L'ecran, a la fin de chaque pas (None : rien ; Play._week_done).
+        self.on_week = None
 
     @property
     def busy(self) -> bool:
@@ -1601,6 +1607,10 @@ class TickRunner:
         else:
             done(result)
         self._run_waiting()
+        if done is None and self.on_week is not None:
+            # Entre deux semaines, les ordres passes : l'ecran peut arreter
+            # le temps avant le pas suivant (frame relit clock.paused).
+            self.on_week()
 
     def finish(self) -> None:
         """Termine d'une traite le pas en cours et les travaux qui attendent

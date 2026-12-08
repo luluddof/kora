@@ -171,7 +171,7 @@ def group_repeats(rows: list) -> list[dict]:
             continue
         out.append({"entry": e, "first": e, "count": 1, "texts": [e.text]})
     for g in out:
-        g["text"] = francais.relire(merged_text(g["texts"]) if g["count"] > 1 else g["entry"].text)
+        g["text"] = francais.relire(merged_text(g["texts"]) if g["count"] > 1 else shown_text(g["entry"]))
         del g["texts"]
     return out
 
@@ -184,6 +184,32 @@ def season_fr(season) -> str:
         Season.HIVER: "Hiver",
     }
     return names.get(season, getattr(season, "value", str(season)))
+
+
+# LA SAISON, A L'ECRAN (2026-12-08, troisieme tour). La saison avance sur la
+# planete (World.seed_season, spread_season) : l'automne et l'hiver partent
+# des poles, le printemps et l'ete de l'equateur, et gagnent le reste semaine
+# apres semaine ; les deux moities de la planete ont la meme saison (pas
+# d'inversion au sud). La barre du haut dit la saison LA OU EST la bande ;
+# la ligne du calendrier ("Hiver commence.", sim._week_steps) dit donc, a
+# l'ecran, d'ou la saison part (shown_text). Le texte de la simulation ne
+# change pas (l'empreinte).
+SEASON_THE = {Season.PRINTEMPS: "le printemps", Season.ETE: "l'été", Season.AUTOMNE: "l'automne", Season.HIVER: "l'hiver"}
+SEASON_FROM = {Season.PRINTEMPS: "à l'équateur", Season.ETE: "à l'équateur", Season.AUTOMNE: "aux pôles", Season.HIVER: "aux pôles"}
+SEASON_TOWARD = {Season.PRINTEMPS: "les pôles", Season.ETE: "les pôles", Season.AUTOMNE: "l'équateur", Season.HIVER: "l'équateur"}
+_SEASON_STARTS = {
+    f"{season_fr(s)} commence.": f"{SEASON_THE[s][0].upper()}{SEASON_THE[s][1:]} commence {SEASON_FROM[s]} ; il gagne {SEASON_TOWARD[s]} semaine après semaine."
+    for s in Season
+}
+
+
+def shown_text(entry) -> str:
+    """Le texte d'une ligne du journal tel que l'ecran le dit (le journal,
+    les nouvelles) : celui de la simulation, sauf le debut d'une saison au
+    calendrier, qui dit d'ou elle part (SEASON_FROM)."""
+    if getattr(entry.kind, "value", entry.kind) == "saison":
+        return _SEASON_STARTS.get(entry.text, entry.text)
+    return entry.text
 
 
 def terrain_fr(terrain) -> str:

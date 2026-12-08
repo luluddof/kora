@@ -264,26 +264,33 @@ def draw_title(r, scene, save_info: dict | None, t: float, message: str = "", sa
 # --- les reglages ----------------------------------------------------------------
 # Une fenetre (menu de demarrage et menu de la partie) : le volume de la
 # musique (curseur, - et +), la musique coupee ou non, "Ecouter" pour
-# l'essayer. Les reglages vont dans reglages.json (persist.save_prefs).
+# l'essayer ; les pauses qui viennent seules (une carte a decider, une
+# famine qui commence : oui ou non ; partie.Settings.pauses). Les reglages
+# vont dans reglages.json (persist.save_prefs).
 VOLUME_STEP = 0.1
+# Les pauses qui viennent seules : (le clic, ce qui arrete le temps).
+PAUSE_ROWS = (("pause_decision", "decision", "Une carte à décider arrive"), ("pause_famine", "famine", "Une famine commence"))
 
 
 def settings_layout(width: int, height: int) -> dict:
-    bw, bh = 520, 300
-    bx, by = (width - bw) // 2, (height - bh) // 2
+    bw, bh = 520, 440
+    bx, by = (width - bw) // 2, max(8, (height - bh) // 2)
     track = (bx + 40, by + 128, bw - 80 - 120, 14)
     minus = (track[0] + track[2] + 16, by + 118, 44, 34)
     plus = (minus[0] + 52, by + 118, 44, 34)
     toggle = (bx + 40, by + 176, 210, 36)
     listen = (bx + bw - 40 - 210, by + 176, 210, 36)
+    pause_decision = (bx + bw - 40 - 130, by + 268, 130, 34)
+    pause_famine = (bx + bw - 40 - 130, by + 310, 130, 34)
     close = (bx + (bw - 180) // 2, by + bh - 56, 180, 38)
-    return {"box": (bx, by, bw, bh), "track": track, "minus": minus, "plus": plus, "toggle": toggle, "listen": listen, "close": close}
+    return {"box": (bx, by, bw, bh), "track": track, "minus": minus, "plus": plus, "toggle": toggle, "listen": listen,
+            "pause_decision": pause_decision, "pause_famine": pause_famine, "close": close}
 
 
 def settings_hit(lay: dict, mx: int, my: int):
     if not lay:
         return None
-    for key in ("minus", "plus", "toggle", "listen", "close"):
+    for key in ("minus", "plus", "toggle", "listen", "pause_decision", "pause_famine", "close"):
         if _hover(lay[key], mx, my):
             return key
     x, y, w, h = lay["track"]
@@ -301,7 +308,7 @@ def settings_value(lay: dict, mx: int) -> float:
     return round(v * 20) / 20
 
 
-def draw_settings(r, volume: float, on: bool, listening: bool) -> None:
+def draw_settings(r, volume: float, on: bool, listening: bool, pauses: dict | None = None) -> None:
     screen = r.screen
     w, h = screen.get_size()
     lay = settings_layout(w, h)
@@ -322,6 +329,16 @@ def draw_settings(r, volume: float, on: bool, listening: bool) -> None:
     theme.button(screen, lay["plus"], "+", "second", True, _hover(lay["plus"], mx, my))
     theme.button(screen, lay["toggle"], "Couper la musique" if on else "Remettre la musique", "second", True, _hover(lay["toggle"], mx, my))
     theme.button(screen, lay["listen"], "Arrêter l'écoute" if listening else "Écouter", "second", on, on and _hover(lay["listen"], mx, my))
+    # Les pauses qui viennent seules (partie.Play._week_done) : une ligne
+    # chacune, son bouton dit ce qui est choisi ; un clic change.
+    pauses = pauses if pauses is not None else {"decision": True, "famine": True}
+    theme.text(screen, "Le temps s'arrête de lui-même quand :", "petit_gras", C.os, (bx + 30, by + 232))
+    for key, kind, label in PAUSE_ROWS:
+        rect = lay[key]
+        yes = pauses.get(kind, True)
+        theme.text(screen, label, "petit", C.lin if yes else C.cendre, (bx + 40, rect[1] + 8), rect[0] - bx - 52)
+        theme.button(screen, rect, "Pause : oui" if yes else "Pause : non", "principal" if yes else "second", True, _hover(rect, mx, my))
+    theme.text(screen, "En solo seulement : à plusieurs, le temps ne s'arrête jamais de lui-même.", "mini", C.cendre, (bx + 30, by + 352), bw - 60)
     theme.button(screen, lay["close"], "Fermer [Échap]", "second", True, _hover(lay["close"], mx, my))
 
 

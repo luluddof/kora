@@ -453,3 +453,226 @@ defauts de plus, trouves en jouant sa partie et celle du testeur :
   next_techs, next_line ; partie : keep_toasts, RESEARCH_TOAST_LIFE,
   _research_news ; partie_carte.find_band ; partie_ecrans.open_savoirs) ;
   README : "Tab : aller a votre bande (son repere au bord de la planete)".
+
+9. TROISIEME TOUR (2026-12-08) : le temps qui s'arrete seul, la saison de
+   sa bande
+
+Le joueur a repondu oui a deux questions :
+  a) le temps s'arrete de lui-meme quand une carte a decider arrive ou
+     qu'une famine commence (comme les jeux Paradox), un reglage pour
+     l'enlever ; JAMAIS aux combats (il ne les aime pas) ;
+  b) la barre du haut dit la saison la ou est sa bande.
+
+9.1 LES CAUSES
+  - La carte a decider arrivait et le temps continuait : a la vitesse 5,
+    son echeance (16 semaines pour "Une querelle de chasseurs") passait en
+    quelques secondes et le choix se faisait d'office. La famine venait
+    par une nouvelle parmi d'autres.
+  - La barre disait la saison du CALENDRIER (clock.season) ; la fiche de la
+    bande, celle de SON LIEU (World.hex_season : l'automne et l'hiver
+    partent des deux poles, le printemps et l'ete de l'equateur, quelques
+    rangees par semaine). Pendant des semaines, la barre disait "Hiver" et
+    la fiche "Automne" : deux saisons a la fois.
+  - TROUVE EN JOUANT (sa partie, vitesse 5) : la nouvelle "C'est l'hiver"
+    ne venait jamais. Cause : aux vitesses 3 a 5, sur une grande partie,
+    les images ne tombent presque jamais ENTRE deux semaines (une semaine
+    commence dans l'image meme ou la precedente finit). Mesure sans
+    fenetre (essais_temps/t3/mesure_entre.py, sa partie et celle du
+    testeur, vitesses 3 et 5) : de 6 a 43 % des images entre deux semaines
+    selon la partie, la vitesse et la charge de la machine ; un essai sur
+    sa partie : aucune de la semaine 42 a l'an 2 semaine 5. Tout ce qui
+    attendait une image
+    d'entre deux semaines attendait des semaines : les nouvelles du
+    journal (le deuxieme tour des nombres les y avait mises) venaient
+    jusqu'a 10 semaines en retard ("L'automne commence" a la semaine 37
+    au lieu de 27), et render.shown_between_weeks retombait sur les
+    valeurs du morceau de semaine.
+
+9.2 CE QUI CHANGE
+  - sim.TickRunner.on_week : appele quand une semaine finit (fin de
+    _end_piece, apres les ordres en attente), avant que la suivante
+    commence ; s'il arrete l'horloge, aucune autre semaine ne commence.
+    None par defaut, jamais pose en reseau : la simulation ne change pas
+    (empreinte IDENTIQUE).
+  - partie.Play._week_done (en solo seulement) :
+      * une carte nouvelle (uid jamais vu) : "Pause : une décision" ;
+      * une famine qui COMMENCE (Band.famine_tick avance apres plus de
+        FAMINE_PAUSE_GAP = 8 semaines sans faim) : "Pause : famine" ; la
+        famine qui dure n'arrete plus le temps ;
+      * deja en pause (le joueur, une carte ouverte) : rien ; une carte
+        venue le temps arrete n'arrete jamais le temps plus tard
+        (_pause_reason rafraichit cards_seen) ; relancer avec la carte
+        encore la : pas de boucle ; la carte decidee : l'etiquette redit
+        "En pause".
+  - L'etiquette (render._draw_pause_tag) : "Pause : une décision" ou
+    "Pause : famine", "Espace : reprendre" ; formes courtes "Une
+    décision", "Famine", "Pause". Sa bulle : la carte attend a gauche (E),
+    sinon elle se decide d'office a son echeance ; pour la famine, QUI a
+    faim ("Le clan de Nearsen meurt de faim", Play._pause_who,
+    render.band_who_fr) ; "Clic ou Espace : il reprend a la vitesse 5" ;
+    "Le menu (Échap), Réglages : ne plus s'arrêter pour ...".
+  - Les Reglages (la meme fenetre au menu d'accueil et en partie) : "Le
+    temps s'arrête de lui-même quand :", "Une carte à décider arrive :
+    Pause : oui/non", "Une famine commence : Pause : oui/non", "En solo
+    seulement : à plusieurs, le temps ne s'arrête jamais de lui-même." ;
+    enregistre dans reglages.json (pause_decision, pause_famine ; oui par
+    defaut).
+  - La saison de la barre (Renderer.hud_season) : celle du lieu de la
+    bande de la barre (la bande choisie, sinon celle du chef : finder_band,
+    celle ou va Tab), de la semaine finie ; sans bande, le calendrier. Sa
+    bulle : "Automne, là où est le clan d'Urraur", comment la saison avance
+    (des poles, de l'equateur ; "le sud a les mêmes saisons que le nord"),
+    le calendrier s'il n'est pas encore arrive la ; clic : la camera sur la
+    bande.
+  - Les nouvelles : "C'est l'hiver là où est la bande d'Ilta." quand la
+    saison change pour la MEME bande (elle arrive, ou la bande marche
+    jusqu'a elle) ; choisir une autre bande ne dit rien. La ligne du
+    journal "Hiver commence." se montre "L'hiver commence aux pôles ; il
+    gagne l'équateur semaine après semaine." (log.shown_text : le texte du
+    journal lui-meme ne change pas, il est dans l'empreinte).
+  - Entre deux semaines POUR DE VRAI : Play._week_done prend aussi
+    l'instantane de l'ecran (Renderer.remember_week : la date, les
+    comptes, la saison, la colonne de gauche, la fiche de la bande
+    choisie) et week_seq (la derniere ligne du journal de la semaine
+    finie) ; au milieu d'une semaine, les nouvelles ne vont que jusqu'a
+    week_seq. Le journal et la barre suivent la semaine finie a toutes les
+    vitesses (cela touche le travail des nombres : partie._frame et
+    remember_week).
+  - tests/conftest.py : chaque test a son reglages.json (dans tmp, les
+    pauses enlevees) : la suite ne lit jamais les reglages du joueur, et le
+    temps ne s'arrete pas seul dans les autres tests.
+  - LE TEXTE PROPOSE "(au sud, les saisons sont inversées)" EST FAUX DANS
+    KORA : World.seed_season met l'hiver aux DEUX poles ; a meme latitude,
+    le nord et le sud ont la meme saison. La bulle dit donc "le sud a les
+    mêmes saisons que le nord". Des saisons inversees au sud seraient un
+    changement de la simulation (seed_season), l'empreinte changerait.
+
+9.3 COMMENT C'EST VERIFIE
+  - Tests : tests/test_pause_et_saison.py (13) : la carte arrete le temps a
+    la fin de SA semaine (pas une de plus), l'etiquette et sa bulle ; la
+    carte ouverte puis fermee, Espace : plus de pause pour elle, decidee
+    d'office a son echeance ; la famine a son debut, pas chaque semaine,
+    de nouveau apres 8 semaines nourrie, la bulle nomme la bande ; le
+    reglage enleve la pause et se relit ; ni en reseau ni deja en pause ;
+    la carte decidee : "En pause" ; une partie chargee ne s'arrete pas
+    d'emblee ; une carte venue en pause n'arrete rien plus tard ; le
+    tutoriel ("temps") n'est pas bloque ; vitesse 5 au budget minuscule :
+    "L'été commence" a la semaine 14 au plus tard, la date du morceau de
+    semaine = la semaine finie ; la barre au pole nord, a l'equateur, au
+    pole sud (Hiver / Automne / Hiver), sa bulle, son clic ; sans bande, le
+    calendrier ; les nouvelles de saison ; la fenetre des Reglages tient
+    a trois tailles d'ecran.
+  - Mesure : "C'est l'hiver là où est le clan d'Urraur" a la semaine 44
+    de sa partie a la vitesse 5 (avant : jamais).
+  - JOUE (le jeu pilote, 1536x864, des copies) :
+      * SA partie (an 1 semaine 42) : la barre "Automne" = la fiche
+        "Automne", sa bulle ; vitesse 5 : "C'est l'hiver là où est le clan
+        d'Urraur." ; an 2 semaine 5 : "Pause : une décision", la carte "Le
+        grand troupeau", la bulle ; les Reglages a 1536 et 1024 de large ;
+        le clic : reglages.json {"pause_decision": false} ; puis 67
+        semaines a la vitesse 5 sans arret pour une carte.
+      * La partie du TESTEUR (an 6 semaine 20) : la barre "Été" = la
+        fiche ; vitesse 3 : semaine 21, "Une querelle de chasseurs" :
+        "Pause : une décision" ; la carte ouverte, choix 2 : l'etiquette
+        redit "En pause", la nouvelle "Chacun aura ses vallées : la paix
+        revient" ; vitesse 5 : semaine 48, "Pause : famine" (le clan de
+        Diar), les nouvelles "L'hiver commence aux pôles ; il gagne
+        l'équateur semaine après semaine.", "C'est l'hiver là où est la
+        bande d'Ilta.", "Famine : 1 mort dans le clan de Diar." ; la barre
+        "Hiver" = la fiche ; relance : la famine de Diar dure (6 morts en 4
+        fois) sans arreter le temps ; semaine 52 : "Pause : famine" encore,
+        pour un AUTRE clan (Nearsen), avec la meme bulle que la premiere.
+        CORRIGE : la bulle nomme le clan ; rejoue : "Le clan de Diar meurt
+        de faim", puis "Le clan de Nearsen meurt de faim".
+      * PARTIE NEUVE (ecran titre, sans sauvegarde) : les Reglages du
+        menu d'accueil montrent les deux pauses, "oui" ; Nouvelle partie,
+        deux bonus, Commencer : "Printemps" dans la barre = la fiche ;
+        vitesse 3 jusqu'a l'an 1 semaine 50 : "L'automne commence aux
+        pôles...", "C'est l'automne là où est la bande d'Ilta.", "L'hiver
+        commence aux pôles...", "C'est l'hiver là où est la bande d'Ilta.",
+        la barre "Hiver" = la fiche ; vitesse 5 : an 2 semaine 25, "Pause :
+        une décision" ("Une famille errante"). Rien de bloque.
+      * TUTORIEL : glisser, Tab (la bande choisie), un clic (la marche),
+        l'etape "Le temps" : Espace, le temps court, l'etape passe a
+        "Manger" (semaine 10). Rien de bloque.
+      * Vu en jouant : "5" puis Espace tout de suite : le joueur arrete le
+        temps pendant la semaine 21, la carte arrive dans cette semaine :
+        "En pause" (sa pause a lui), la carte attend a gauche et
+        n'arretera pas le temps plus tard. Juste.
+  - Compte sans fenetre, un an de jeu a la vitesse 5, chaque pause relancee
+    aussitot (essais_temps/t3/compte_pauses.py) : SA partie (an 1 semaine
+    42 -> an 2 semaine 42) : 2 arrets, deux cartes (an 2 semaines 5 et 37) ;
+    la partie du TESTEUR (an 6 semaine 20 -> an 7) : 4 arrets, deux cartes
+    (semaine 21, an 7 semaine 1) et deux famines (semaine 48 le clan de
+    Diar, semaine 52 le clan de Nearsen).
+  - La suite entiere (sur le code final, 29 min, des parties pilotees
+    tournant en meme temps) : 1166 passent, 3 echouent :
+      * test_carte_graphique.test_assez_rapide_pour_60_images (20 ms par
+        image au lieu de 10 : la machine chargee) ; seul, il passe ;
+      * test_notes : les parties automatiques de carte-du-depot et
+        d'ajouter-un-systeme retardent (les fonctions nouvelles, les
+        tailles des fichiers ; aussi celles des nombres, deja a 5403b56) :
+        c'est `notes.py write`, laisse a l'assemblage (consigne) ;
+      * le mien, test_at_speed_5_the_news_of_a_finished_week_come_at_once :
+        machine chargee, une image tombe au milieu d'une semaine AVANT que
+        l'horloge n'avance ; la barre y disait la bonne date (la semaine
+        finie), mais le test croyait "semaine de l'horloge - 1". Le test
+        compare maintenant a la date de chaque semaine finie (prise par
+        on_week) et exige des images ou l'horloge a deja avance ; il passe
+        (avec test_carte_graphique : 21 passent). l'empreinte (tools/empreinte.py
+    check empreinte.json, sur le code final) : IDENTIQUE (robot 417
+    semaines, idle 313) ; accents --dry : 0 texte a changer.
+  - En reseau, l'horloge ne passe pas par TickRunner.frame : jamais de
+    "_mid_step", les nouvelles n'y attendent pas week_seq (on_week n'y est
+    pas pose).
+
+9.4 CE QUI RESTE IMPARFAIT
+  - La famine arrete le temps PAR BANDE : deux clans affames a 4 semaines
+    d'ecart, deux pauses. Voulu (chacun est un probleme nouveau, la bulle
+    dit lequel), mais cela peut lasser ; une famine "du peuple" (pas
+    d'arret si une autre bande a eu faim ces 8 semaines) est une ligne a
+    changer s'il le prefere.
+  - Deux nouvelles par saison : celle du calendrier ("L'hiver commence aux
+    pôles...") et celle de sa bande ("C'est l'hiver là où est...") ; huit
+    par an, souvent a quelques semaines l'une de l'autre. Garder la seule
+    nouvelle de sa bande (le calendrier au journal seulement) serait plus
+    sobre : a lui de dire.
+  - La nouvelle de saison se repete si une bande va et vient sur le front
+    d'une saison (chaque passage le dit).
+  - Seule la bande de la barre a sa nouvelle de saison (pas les clans de
+    la colonne de gauche).
+  - L'instantane d'entre deux semaines couvre la barre, la colonne de
+    gauche et la fiche de la bande choisie ; les autres panneaux (Tribu,
+    Peuples, journal ouvert) lisent encore le morceau de semaine.
+  - La bulle de la famine dit "sa nouvelle, en bas à droite" : une rafale
+    peut la pousser ; l'alerte de la colonne de gauche, elle, reste.
+  - Les temps d'image mesures pendant que d'autres essais tournaient
+    (processeur partage) ; pas joue par un testeur qui ne connait pas le
+    code ; pas d'exe construit (consigne).
+
+9.5 REGLES NOUVELLES (a reporter dans docs/code/ajouter-un-systeme.txt,
+    section 4, a leur theme)
+  - LE TEMPS NE S'ARRETE SEUL QUE POUR CE QUI ATTEND LE JOUEUR, EN SOLO :
+    une carte a decider, une famine qui commence ; jamais un combat.
+    Chaque sorte a son reglage (reglages.json, la fenetre des Reglages) ;
+    l'etiquette dit pourquoi, sa bulle dit qui et comment l'enlever ; une
+    meme cause ne l'arrete qu'une fois.
+  - CE QUI SE PREND ENTRE DEUX SEMAINES SE PREND DANS TickRunner.on_week
+    (Play._week_done), jamais en attendant une image : aux vitesses 3 a 5,
+    les images ne tombent presque jamais entre deux semaines.
+  - LA SAISON MONTREE EST CELLE DU LIEU (World.hex_season) : la barre dit
+    celle de sa bande, comme la fiche ; une nouvelle dit quand elle la
+    gagne ; le calendrier n'est dit que dans la bulle.
+  - LES TESTS NE LISENT JAMAIS LES REGLAGES DU JOUEUR (tests/conftest.py :
+    un reglages.json a eux, les pauses enlevees ; un test qui veut une
+    pause la remet).
+  A reporter aussi : carte-du-depot (sim.TickRunner.on_week ; partie :
+  PAUSE_PREFS, PAUSE_WHY, FAMINE_PAUSE_GAP, pause_prefs,
+  Settings.toggle_pause, Play._week_done, _season_news, _pause_reason,
+  _pause_who, week_seq ; render : hud_season, remember_week, hud_date,
+  season_tip, band_place_fr, band_who_fr, _pause_tag_widths ; log :
+  SEASON_THE, SEASON_FROM, shown_text ; render_menu : PAUSE_ROWS,
+  draw_settings(pauses) ; layout.hud_hit "season" ; partie_carte : le clic
+  sur la saison -> find_band) ; README : "Le temps s'arrête seul quand une
+  carte à décider arrive ou qu'une famine commence (en solo ; Réglages pour
+  l'enlever)" et "la saison de la barre est celle de votre bande".

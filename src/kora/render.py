@@ -53,7 +53,8 @@ from src.kora.globe_draw import (
     reproject_plan,
 )
 from src.kora import globe_gpu
-from src.kora.log import FILTER_ALL, KIND_RULE, GameLog, LogKind, group_repeats
+from src.kora.log import FILTER_ALL, KIND_RULE, SEASON_FROM, SEASON_THE, GameLog, LogKind, group_repeats
+from src.kora.places import site_of
 from src.kora.path import travel_weeks
 from src.kora.peoples import color_of
 from src.kora.look import country_color
@@ -1250,7 +1251,7 @@ class Renderer:
         for mark in fires:
             _draw_fire(self.screen, *mark)
         self._draw_finder(state, selected_id, spots, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
-        self.draw_hud(state)
+        self.draw_hud(state, selected_id)
         self._legend_state = state
         extra_y = HUD_HEIGHT + 8
         if human_dead(state, state.viewer):
@@ -2749,15 +2750,23 @@ class Renderer:
         layout["time_end"] = speeds_end + (PAUSE_GAP + self._pause_tag_widths()[-1][0] if paused else 0)
         return tips
 
-    def _pause_tag_widths(self) -> list:
+    def _pause_tag_widths(self, why: str = "") -> list:
         """Les formes de l'etiquette de la pause, de la plus longue a la plus
-        courte : [(largeur, titre, ligne du dessous ou "")]."""
+        courte : [(largeur, titre, ligne du dessous ou "")]. why : pourquoi
+        le temps s'est arrete seul ("une décision", "famine" ; Play.
+        _pause_reason) : "Pause : une décision". La plus courte est toujours
+        "Pause" (la place que la barre lui garde : time_end)."""
         bold, small = theme.font("petit_gras"), theme.font("mini")
-        return [
-            (max(bold.size("En pause")[0], small.size("Espace : reprendre")[0]) + 26, "En pause", "Espace : reprendre"),
-            (bold.size("En pause")[0] + 26, "En pause", ""),
-            (bold.size("Pause")[0] + 22, "Pause", ""),
+        head = f"Pause : {why}" if why else "En pause"
+        forms = [
+            (max(bold.size(head)[0], small.size("Espace : reprendre")[0]) + 26, head, "Espace : reprendre"),
+            (bold.size(head)[0] + 26, head, ""),
         ]
+        if why:
+            # Peu de place : la raison seule ("Une décision", "Famine").
+            short = why[0].upper() + why[1:]
+            forms.append((bold.size(short)[0] + 22, short, ""))
+        return forms + [(bold.size("Pause")[0] + 22, "Pause", "")]
 
     def _draw_pause_tag(self, clock, layout: dict, right: int, mx: int, my: int):
         """L'ETIQUETTE DE LA PAUSE, DANS LA BARRE, entre les vitesses et le
@@ -2771,7 +2780,8 @@ class Renderer:
             return None
         speeds_end = max(rx + rw for rx, _ry, rw, _rh in layout["speeds"].values())
         x = speeds_end + PAUSE_GAP
-        forms = self._pause_tag_widths()
+        why = getattr(self, "pause_why", "") or ""
+        forms = self._pause_tag_widths(why)
         w, head, rest = next((f for f in forms if x + f[0] <= right), forms[-1])
         y, h = layout["pause"][1], layout["pause"][3]
         tag = (x, y, w, h)
@@ -2786,14 +2796,65 @@ class Renderer:
         else:
             self.screen.blit(bold.render(head, True, tone), (x + 12, y + (h - bold.get_height()) // 2))
         layout["pause_tag"] = tag
+        layout["pause_why"] = why
         if not over:
             return None
-        return ([("Le temps est arrêté", C.os, "petit_gras"),
-                 (f"Clic ou Espace : il reprend à la vitesse {clock.speed}.", C.lin, "mini")], tag)
+        again = (f"Clic ou Espace : il reprend à la vitesse {clock.speed}.", C.lin, "mini")
+        if why == "une décision":
+            return ([("Le temps s'est arrêté : une carte à décider", C.os, "petit_gras"),
+                     ("Elle attend à gauche (E pour la liste). Sans réponse, elle se décide d'office à son échéance.", C.lin, "mini"),
+                     again, ("Le menu (Échap), Réglages : ne plus s'arrêter pour une décision.", C.cendre, "mini")], tag)
+        if why == "famine":
+            # Laquelle (2026-12-08, joue sur la partie du testeur : deux
+            # clans affames a quatre semaines d'ecart, deux pauses "famine"
+            # pareilles) : Play.pause_who.
+            who = getattr(self, "pause_who", "") or "Une de vos bandes"
+            return ([("Le temps s'est arrêté : une famine commence", C.os, "petit_gras"),
+                     (f"{who} meurt de faim : sa nouvelle, en bas à droite, y mène la caméra.", C.lin, "mini"),
+                     again, ("Le menu (Échap), Réglages : ne plus s'arrêter pour une famine.", C.cendre, "mini")], tag)
+        return ([("Le temps est arrêté", C.os, "petit_gras"), again], tag)
 
-    def draw_hud(self, state: GameState) -> None:
-        """Le bandeau : la saison et la date ; le temps (_draw_time) ; le
-        peuple en icones."""
+    def hud_season(self, state, selected_id=None) -> tuple:
+        """LA SAISON DE LA BARRE (2026-12-08, troisieme tour ; il voyait deux
+        saisons a la fois : la barre celle du calendrier, la fiche celle du
+        lieu). La saison LA OU EST la bande (finder_band : la bande choisie,
+        sinon celle du chef, sinon la premiere ; World.hex_season, celle de
+        la fiche), prise entre deux semaines (shown_between_weeks) ; sans
+        bande, celle du calendrier. Rend (saison, saison du calendrier,
+        bande ou None)."""
+        band = self.finder_band(state, selected_id)
+        clock = state.clock
+        if band is None:
+            return clock.season(), clock.season(), None
+        here, calendar = shown_between_weeks(state, f"saison:{band.id}", lambda: (state.world.hex_season(band.position), clock.season()))
+        return here, calendar, band
+
+    def remember_week(self, state, selected_id=None) -> None:
+        """ENTRE DEUX SEMAINES, TOUT DE SUITE (sim.TickRunner.on_week, appele
+        par Play._week_done). Ce que l'ecran garde d'entre deux semaines
+        (shown_between_weeks) ne se prenait que dans une image dessinee entre
+        deux semaines ; or a la vitesse 3 ou 5, sur une grande partie, la
+        semaine suivante commence le plus souvent dans l'image ou la
+        precedente finit (2026-12-08, ses parties aux vitesses 3 et 5 : de 6
+        a 43 % des images entre deux semaines selon la charge de la machine,
+        et des semaines de suite sans une seule) : la barre, la date et la
+        fiche montraient alors un morceau de semaine. La
+        date, les comptes, la saison de la bande, la colonne de gauche (le
+        chemin, les alertes) et la fiche de l'unite choisie se prennent donc
+        ici, a la fin de chaque semaine."""
+        hud_date(state)
+        hud_accounts(state)
+        self.hud_season(state, selected_id)
+        # La colonne de gauche : le chemin et les alertes (objectifs._memo).
+        _objectifs.chemin(state)
+        _objectifs.alertes(state)
+        band = state.bands.get(selected_id) if selected_id is not None else None
+        if band is not None and band.tribe_id == state.viewer and not band.village and band.population > 0:
+            card_view(state, band)
+
+    def draw_hud(self, state: GameState, selected_id=None) -> None:
+        """Le bandeau : la saison la ou est la bande (hud_season) et la
+        date ; le temps (_draw_time) ; le peuple en icones."""
         clock = state.clock
         width = self.screen.get_width()
         layout = hud_layout(width)
@@ -2806,18 +2867,28 @@ class Renderer:
         # la fiche et la barre disent encore la fin de la precedente ; "semaine
         # 51 : epuises dans 2 sem." se lisait une semaine trop tard (2026-12-08,
         # joue sur la sauvegarde du testeur).
-        year, week, season = shown_between_weeks(state, "date", lambda: (clock.year, clock.week, clock.season()))
+        year, week, _calendar = hud_date(state)
+        season, calendar, band = self.hud_season(state, selected_id)
         self.screen.blit(theme.medallion(SEASON_ICONS.get(season, "printemps"), 18, "normal", C.froid if season is Season.HIVER else None), (8, (HUD_HEIGHT - 40) // 2))
         theme.text(self.screen, SEASON_FR[season], "h2", C.os, (56, 4), shadow=True)
-        _draw_age(self, state, layout, 56 + theme.font("h2").size(SEASON_FR[season])[0] + 10)
+        season_w = theme.font("h2").size(SEASON_FR[season])[0]
+        _draw_age(self, state, layout, 56 + season_w + 10)
         day = getattr(state, "day", 0)
         if _battle.slow(state):
             # Une bataille : le temps passe en jours.
-            theme.text(self.screen, f"an {year}  ·  semaine {week}  ·  jour {day + 1}", "petit", C.braise, (57, 28))
+            date = f"an {year}  ·  semaine {week}  ·  jour {day + 1}"
+            theme.text(self.screen, date, "petit", C.braise, (57, 28))
         else:
-            theme.text(self.screen, f"an {year}  ·  semaine {week}", "petit", C.lin, (57, 28))
+            date = f"an {year}  ·  semaine {week}"
+            theme.text(self.screen, date, "petit", C.lin, (57, 28))
+        # La saison et la date se survolent (le medaillon, le nom, la date ;
+        # pas le marqueur d'age, qui a sa bulle).
+        layout["season"] = (4, 2, max(56 + season_w, 57 + theme.font("petit").size(date)[0]) + 4, HUD_HEIGHT - 4)
+        layout["season_shown"] = (season, calendar, band.id if band is not None else None)
         mx, my = pygame.mouse.get_pos()
         tips = self._draw_time(clock, layout, mx, my)
+        if _contains(layout["season"], mx, my) and not ("age" in layout and _contains(layout["age"], mx, my)):
+            tips = (season_tip(state, season, calendar, band), layout["season"])
         tribe = state.tribes[state.viewer]
         # LES COMPTES DU PEUPLE (2026-11-19) : chacun son nom, sa tendance sur
         # un mois (une pointe), sa couleur quand ca va mal ; le detail au survol.
@@ -3064,6 +3135,13 @@ def shown_between_weeks(state, key: str, make):
     return value
 
 
+def hud_date(state) -> tuple:
+    """La date de la barre : (annee, semaine, saison du calendrier), prise
+    entre deux semaines (shown_between_weeks)."""
+    clock = state.clock
+    return shown_between_weeks(state, "date", lambda: (clock.year, clock.week, clock.season()))
+
+
 def card_view(state, band) -> tuple:
     """La fiche de l'unite : (info, lignes, jauges, place fixe), prise entre
     deux semaines (shown_between_weeks)."""
@@ -3167,6 +3245,51 @@ def _hud_badge(surf, x: int, y: int, n: int, color, bad: bool) -> None:
     pygame.draw.rect(surf, color, rect, border_radius=7)
     pygame.draw.rect(surf, C.nuit, rect, 1, border_radius=7)
     surf.blit(f.render(text, True, C.nuit), (rect[0] + (w - f.size(text)[0]) // 2, y))
+
+
+def band_who_fr(state, band) -> str:
+    """Qui est cette bande, en mots, pour commencer une phrase : "La bande
+    d'Ilta" (celle du chef), "Le clan d'Urraur", "La troupe de Mael", "Le
+    village de Kora", "Une de vos bandes" (sans chef)."""
+    if band.village:
+        site = site_of(state, band)
+        return f"Le village {francais.de(site.name)}" if site is not None and site.name else "Votre village"
+    lead = band.leader.name if band.leader is not None else ""
+    if not lead:
+        return "Une de vos bandes"
+    what = "La troupe " if band.kind == "armee" else ("La bande " if chiefs.is_chief_band(state, band) else "Le clan ")
+    return what + francais.de(lead)
+
+
+def band_place_fr(state, band) -> str:
+    """Ou est cette bande, en mots : "là où est la bande d'Ilta" (la bande
+    du chef), "là où est le clan d'Urraur", "au village de Kora", "là où est
+    votre bande"."""
+    if band.village:
+        site = site_of(state, band)
+        return f"au village {francais.de(site.name)}" if site is not None and site.name else "au village"
+    lead = band.leader.name if band.leader is not None else ""
+    if not lead:
+        return "là où est votre bande"
+    return ("là où est la bande " if chiefs.is_chief_band(state, band) else "là où est le clan ") + francais.de(lead)
+
+
+def season_tip(state, season, calendar, band) -> list:
+    """La bulle de la saison de la barre (Renderer.hud_season) : de quelle
+    bande, comment la saison avance, celle du calendrier si elle n'est pas
+    encore arrivee la."""
+    if band is None:
+        return [(SEASON_FR[season], C.os, "petit_gras"),
+                ("Vous n'avez plus de bande : la saison du calendrier.", C.lin, "mini")]
+    rows = [(f"{SEASON_FR[season]}, {band_place_fr(state, band)}", C.os, "petit_gras"),
+            ("La saison là où est votre bande : celle que vous choisissez, sinon celle du chef.", C.lin, "mini"),
+            ("Elle avance sur la planète : l'automne et l'hiver partent des pôles, le printemps et l'été "
+             "de l'équateur ; elle n'arrive pas partout la même semaine (le sud a les mêmes saisons que le nord).", C.lin, "mini")]
+    if calendar is not season:
+        the = SEASON_THE[calendar]
+        rows.append((f"Au calendrier, {the} a commencé {SEASON_FROM[calendar]} ; il n'est pas encore arrivé ici.", C.cendre, "mini"))
+    rows.append(("Clic : la caméra va sur cette bande.", C.braise, "mini"))
+    return rows
 
 
 def _draw_age(self, state, layout, x: int) -> None:

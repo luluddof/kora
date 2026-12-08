@@ -38,3 +38,20 @@ def _whole_tree():
 
     layout.set_tree_hidden(frozenset())
     yield
+
+
+@pytest.fixture(autouse=True)
+def _own_settings(tmp_path, monkeypatch):
+    """Les reglages (reglages.json) : jamais ceux du joueur (persist.prefs_path
+    lisait son dossier) ; et le temps ne s'arrete pas de lui-meme (la pause a
+    l'arrivee d'une carte ou d'une famine, 2026-12-08) : les essais qui font
+    passer des semaines les attendent toutes. tests/test_pause_et_saison.py
+    remet les pauses (oui par defaut, comme dans le jeu)."""
+    from src.kora import persist
+
+    # A part (un sous-dossier) : jamais parmi les sauvegardes d'un essai.
+    path = tmp_path / "reglages_essai" / "reglages.json"
+    path.parent.mkdir()
+    path.write_text('{"pause_decision": false, "pause_famine": false}', encoding="utf-8")
+    monkeypatch.setattr(persist, "prefs_path", lambda: path)
+    yield
