@@ -611,7 +611,7 @@ def _status_line(state, tribe, tid: str, st: str) -> tuple[str, tuple]:
     for cond in t.conds:
         have, need, label = learning.cond_progress(state, tribe, cond, eased)
         if have < need:
-            shown = f"{label} ({min(have, need)}/{need})" if cond.kind not in ("seen", "flag") else label
+            shown = learning.shown_progress(cond, have, need, label)
             return shown, STYLE["attente"]["text"]
     return "Pas encore", STYLE["attente"]["text"]
 

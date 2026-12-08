@@ -93,7 +93,7 @@ from src.kora import (
 from src.kora.sim import band_count_line, band_hunger, band_lines, band_slot_order, band_summary, fight_lines, inspect_lines
 from src.kora.bands import costs_of
 from src.kora import memory
-from src.kora.gamestate import GameState, human_dead, log_of
+from src.kora.gamestate import GameState, between, human_dead, log_of
 from src.kora.types import Hex, Season
 from src.kora.vision import enemy_band_visible, is_explored, is_visible, vision_of
 from src.kora.world import axial_to_offset, offset_to_axial
@@ -1265,12 +1265,15 @@ class Renderer:
         # Avant l'attaque : la fiche du rapport de force, par-dessus tout ce
         # qui est pose sur la carte (draw_hover, la souris est sur la carte).
         self._attack_preview = ui.get("attack_preview") if ui is not None else None
-        # La colonne de gauche (2026-11-19) : les alertes, les cartes
-        # d'evenement, le chemin du premier village ; sous les panneaux ouverts.
+        # La colonne de gauche (2026-11-19) : le chemin du premier village EN
+        # HAUT (2026-12-08 : sous les alertes, il sautait a chaque alerte qui
+        # venait ou partait), puis les alertes, les cartes d'evenement ; sous
+        # les panneaux ouverts.
         self.column_top = extra_y
-        col_y = render_objectifs.draw_alerts(self, state)
-        ev_bottom = render_panels.draw_event_cards(self, state, ui, col_y)
-        render_objectifs.draw_goal(self, state, ui, ev_bottom + 4)
+        col_y = render_objectifs.draw_goal(self, state, ui, render_objectifs.column_top(self))
+        col_y = render_objectifs.draw_alerts(self, state, col_y)
+        render_panels.draw_event_cards(self, state, ui, col_y)
+        render_objectifs.draw_alert_tip(self)
         if open_fight is None:
             # La dalle de bataille d'abord : les fiches du bandeau passent dessus.
             render_battle.draw(self, state)
@@ -1495,10 +1498,7 @@ class Renderer:
             # Un village se gere dans son ecran (render_village.py).
             self.band_hits = {}
             return
-        info = band_summary(state, band.id)
-        lines = band_lines(info)
-        gauges = band_gauges(state, band, info)
-        slot_text, slot_col, slot_tip = band_slot(state, band, info)
+        info, lines, gauges, (slot_text, slot_col, slot_tip) = card_view(state, band)
         w, h = self.screen.get_size()
         # Tout se lit (2026-12-02, le testeur : « (1/8 ban… », « Bougez,
         # scindez, ou n… ») : le lieu passe sous le titre s'ils ne tiennent
@@ -2801,16 +2801,21 @@ class Renderer:
         theme.panel(self.screen, (0, 0, width, HUD_HEIGHT), "bandeau")
         pygame.draw.line(self.screen, C.ocre_sombre, (0, HUD_HEIGHT - 2), (width, HUD_HEIGHT - 2))
         pygame.draw.line(self.screen, C.nuit, (0, HUD_HEIGHT - 1), (width, HUD_HEIGHT - 1))
-        season = clock.season()
+        # La date d'entre deux semaines, comme les nombres (shown_between_weeks) :
+        # au milieu d'une semaine, l'horloge a deja avance d'une semaine quand
+        # la fiche et la barre disent encore la fin de la precedente ; "semaine
+        # 51 : epuises dans 2 sem." se lisait une semaine trop tard (2026-12-08,
+        # joue sur la sauvegarde du testeur).
+        year, week, season = shown_between_weeks(state, "date", lambda: (clock.year, clock.week, clock.season()))
         self.screen.blit(theme.medallion(SEASON_ICONS.get(season, "printemps"), 18, "normal", C.froid if season is Season.HIVER else None), (8, (HUD_HEIGHT - 40) // 2))
         theme.text(self.screen, SEASON_FR[season], "h2", C.os, (56, 4), shadow=True)
         _draw_age(self, state, layout, 56 + theme.font("h2").size(SEASON_FR[season])[0] + 10)
         day = getattr(state, "day", 0)
         if _battle.slow(state):
             # Une bataille : le temps passe en jours.
-            theme.text(self.screen, f"an {clock.year}  ·  semaine {clock.week}  ·  jour {day + 1}", "petit", C.braise, (57, 28))
+            theme.text(self.screen, f"an {year}  ·  semaine {week}  ·  jour {day + 1}", "petit", C.braise, (57, 28))
         else:
-            theme.text(self.screen, f"an {clock.year}  ·  semaine {clock.week}", "petit", C.lin, (57, 28))
+            theme.text(self.screen, f"an {year}  ·  semaine {week}", "petit", C.lin, (57, 28))
         mx, my = pygame.mouse.get_pos()
         tips = self._draw_time(clock, layout, mx, my)
         tribe = state.tribes[state.viewer]
@@ -2842,6 +2847,10 @@ class Renderer:
             self.screen.blit(lab.render(acc["name"], True, C.cendre if not over else C.lin), (x + (cw - name_w) // 2, 28))
             x -= 28
             self.screen.blit(theme.icon(acc["icon"], 24, acc["color"]), (x, 8))
+            if acc.get("badge"):
+                # Les bandes menacees (hud_accounts : les vivres) : une
+                # pastille sur l'icone, qui bat si la faim tue deja.
+                _hud_badge(self.screen, x + 20, 4, acc["badge"], acc["color"], acc.get("badge_bad", False))
             x -= 24
             if over:
                 tips = (acc["tip"], rect)
@@ -2949,9 +2958,24 @@ def band_gauges(state, band, info) -> list[dict]:
         out.append({
             "label": "Attachement", "value": f"{loy:.0f}", "frac": loy / 100.0, "color": col, "note": mood, "note_color": col if col is not C.bon else None,
             "marks": (chiefs.LEAVE / 100.0, chiefs.OBEY / 100.0),
-            "tip": f"Attachement {loy:.0f} ({mood}) : le clan obéit à {chiefs.OBEY} et plus, devient indocile au-dessous, et peut partir sous {chiefs.LEAVE}. Le chef proche, les honneurs le font monter (le panneau Tribu dit pourquoi).",
+            "tip": attachment_tip(loy, mood),
         })
     return out
+
+
+def attachment_tip(loy: float, mood: str) -> str:
+    """La bulle de la jauge d'attachement : ce que CE clan fait a cette
+    valeur. La regle (obeir a 40, partir sous 20, ce qui le fait monter) est
+    celle du lexique, que la bulle ajoute (theme.with_terms) : elle ne la
+    redit pas (2026-12-08, le testeur : la bulle disait deux fois la meme
+    chose, avec "40.0" et "20.0")."""
+    if loy < chiefs.LEAVE:
+        now = f"sous {chiefs.LEAVE:.0f}, le clan peut quitter la tribu"
+    elif loy < chiefs.OBEY:
+        now = f"sous {chiefs.OBEY:.0f}, le clan n'obéit plus à vos ordres"
+    else:
+        now = "le clan obéit à vos ordres"
+    return f"Attachement {loy:.0f} ({mood}) : {now}. Le panneau Tribu dit ce qui le fait monter ou baisser."
 
 
 def band_slot(state, band, info) -> tuple[str, tuple, list]:
@@ -3018,9 +3042,45 @@ def _trend(weeks: dict, tick: int, key: str, now: float, eps: float) -> int:
     return 0
 
 
+def shown_between_weeks(state, key: str, make):
+    """CE QUE L'ECRAN LIT, PRIS ENTRE DEUX SEMAINES (2026-12-08). La semaine
+    se fait par morceaux et l'ecran dessine entre deux (sim.TickRunner, state
+    "_mid_step") : au milieu, une reserve deja mangee cote a cote avec une
+    prevision d'avant la collecte faisait dire a la barre 515 vivres et a sa
+    bulle 593. Au milieu d'une semaine, la valeur d'entre deux semaines
+    reste (la barre, la fiche de l'unite) ; entre deux semaines, elle se
+    refait a chaque image."""
+    box = state.__dict__.setdefault("_screen_view", {})
+    now = between(state)
+    if state.__dict__.get("_mid_step"):
+        # Seulement ce qui a ete pris juste avant ce pas (gamestate.between) :
+        # une fiche qu'on ouvre au milieu d'une semaine se fait sans etre gardee.
+        hit = box.get(key)
+        return hit[1] if hit is not None and hit[0] == now else make()
+    value = make()
+    if len(box) > 64:
+        box.clear()
+    box[key] = (now, value)
+    return value
+
+
+def card_view(state, band) -> tuple:
+    """La fiche de l'unite : (info, lignes, jauges, place fixe), prise entre
+    deux semaines (shown_between_weeks)."""
+    def make():
+        info = band_summary(state, band.id)
+        return info, band_lines(info), band_gauges(state, band, info), band_slot(state, band, info)
+    return shown_between_weeks(state, f"fiche:{band.id}", make)
+
+
 def hud_accounts(state) -> list[dict]:
     """Les comptes du peuple dans la barre du haut, de droite a gauche :
-    {key, name, icon, value, color, trend, good_up, tip}."""
+    {key, name, icon, value, color, trend, good_up, tip, badge} ; pris entre
+    deux semaines (shown_between_weeks : le total et sa bulle, ensemble)."""
+    return shown_between_weeks(state, f"comptes:{state.viewer}", lambda: _hud_accounts(state))
+
+
+def _hud_accounts(state) -> list[dict]:
     me = state.viewer
     tribe = state.tribes[me]
     mine = [b for b in state.bands.values() if b.tribe_id == me]
@@ -3070,17 +3130,43 @@ def hud_accounts(state) -> list[dict]:
     # Plus de "N semaines pour vos P personnes" (la reserve divisee par le
     # besoin, sans l'hiver) : la phrase de food_state est LA prevision, la
     # meme que la fiche de chaque bande et la colonne de gauche (2026-12-04).
+    # LE TOTAL TROMPE (2026-12-08, le testeur : 923 vivres, en clair, pendant
+    # qu'un clan mourait de faim) : la couleur est celle de la bande la plus
+    # menacee, une pastille compte les bandes menacees, la bulle dit d'abord
+    # la plus menacee, puis chaque bande et sa prevision, et le total a la fin.
     food = _objectifs.food_state(state, me)
     col = {"mauvais": C.mauvais, "alerte": C.alerte}.get(food["tone"], C.lin)
-    say = food["text"]
+    tip = [("Les vivres", C.os, "petit_gras"), (food["text"], col, "mini")]
+    rows = food.get("rows") or []
+    if len(rows) > 1 or food.get("danger"):
+        for text, tone in rows[:HUD_FOOD_ROWS]:
+            tip.append((text, TONE_COLORS.get(tone, C.lin) if tone != "bon" else C.lin, "mini"))
+        if len(rows) > HUD_FOOD_ROWS:
+            tip.append((f"et {len(rows) - HUD_FOOD_ROWS} autres", C.cendre, "mini"))
+    tip.append((f"En tout : {stock:.0f} vivres pour vos {pop} personnes. Sur un mois : {word(t, 'en hausse', 'en baisse')}.", C.cendre, "mini"))
     out.append({
         "key": "vivres", "name": "vivres", "icon": "vivres", "value": f"{stock:.0f}", "color": col,
-        "trend": t, "good_up": True,
-        "tip": [("Les vivres", C.os, "petit_gras"),
-                (f"{stock:.0f} en réserve pour vos {pop} personnes. {say}", col, "mini"),
-                (f"Sur un mois : {word(t, 'en hausse', 'en baisse')}.", C.cendre, "mini")],
+        "trend": t, "good_up": True, "badge": food.get("danger", 0), "badge_bad": food["tone"] == "mauvais",
+        "tip": tip,
     })
     return out
+
+
+# Les bandes et villages que la bulle des vivres de la barre detaille.
+HUD_FOOD_ROWS = 6
+
+
+def _hud_badge(surf, x: int, y: int, n: int, color, bad: bool) -> None:
+    """La pastille d'un compte de la barre (le nombre de bandes menacees)."""
+    f = theme.font("mini_gras")
+    text = str(n)
+    w = max(15, f.size(text)[0] + 7)
+    rect = (x - w // 2, y, w, 15)
+    if bad:
+        theme.glow(surf, rect, color, 0.3 + 0.5 * theme.pulse(pygame.time.get_ticks() / 1000.0))
+    pygame.draw.rect(surf, color, rect, border_radius=7)
+    pygame.draw.rect(surf, C.nuit, rect, 1, border_radius=7)
+    surf.blit(f.render(text, True, C.nuit), (rect[0] + (w - f.size(text)[0]) // 2, y))
 
 
 def _draw_age(self, state, layout, x: int) -> None:
@@ -3152,8 +3238,16 @@ def draw_journal(self, state, layout, log_filter, log_newest, ui=None) -> None:
     # image avant) ; jamais selon une adresse.
     jkey = (log.seq, len(log.entries), log_filter, log_newest)
     jmemo = log.__dict__.get("_ui_rows")
+    # Au milieu d'une semaine, le journal d'entre deux semaines (comme la
+    # fiche, la barre et la prevision : shown_between_weeks).
+    now = between(state)
+    if state.__dict__.get("_mid_step") and jmemo is not None and jmemo[2] == now and jmemo[0][2:] == jkey[2:]:
+        jkey = jmemo[0]
     if jmemo is None or jmemo[0] != jkey:
-        jmemo = log.__dict__["_ui_rows"] = (jkey, group_repeats(log.filtered(log_filter, newest_first=log_newest)))
+        jmemo = (jkey, group_repeats(log.filtered(log_filter, newest_first=log_newest)), now)
+    if not state.__dict__.get("_mid_step"):
+        jmemo = (jmemo[0], jmemo[1], now)
+    log.__dict__["_ui_rows"] = jmemo
     rows = jmemo[1]
     list_y = layout["items"]["sort_recent"][1] + 36
     theme.dotted(self.screen, (bx + 16, list_y - 8), (bx + bw - 16, list_y - 8), C.ocre_sombre, 5)

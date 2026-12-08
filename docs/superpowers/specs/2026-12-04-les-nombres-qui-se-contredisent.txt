@@ -1,7 +1,8 @@
 Kora - Les nombres qui se contredisent : une prevision des vivres, la meme
 partout ; l'objectif qui mene quelque part ; la fiche qui ne bouge plus
 =========================================================================
-Date : 2026-12-04. Branche essai/nombres (un sous-agent ; pas publie, pas
+Date : 2026-12-04 ; deuxieme tour le 2026-12-08 (section 7). Branche
+essai/nombres (un sous-agent ; pas publie, pas
 pousse). Statut : FAIT et JOUE dans le jeu pilote (tools/partie_pilotee.py,
 sans fenetre, 1536 x 864, sur une copie de sa partie). PAS joue dans l'exe a
 la souris (consigne : le joueur se sert de l'ordinateur) : a faire par
@@ -215,3 +216,138 @@ taille de son ecran (la ligne coupee, la fiche qui grandit).
     une division ; a revoir avec l'ecran du village.
   - Le calendrier en haut a gauche dit la saison du monde ("Hiver") quand
     la fiche dit la saison d'ici ("Automne") : domaine de la barre du haut.
+
+
+7. DEUXIEME TOUR (2026-12-08)
+=============================
+Les testeurs (images 0084 a 0191, une sauvegarde de l'an 4 a 6) : la
+prevision se trompe ou se contredit (0153 : "passe l'hiver tout juste, au
+plus bas 31 vivres" et, dans la meme image, l'alerte "vivres epuises dans..." ;
+deux semaines plus tard, 2 morts ; 0151) ; la meme bulle se contredit (0122 :
+"epuises dans 24 semaines" contre "l'hiver vient dans 10 semaines, pour 12" ;
+"remplissez la reserve" a 440 vivres sur 450) ; la dalle "Famine : 2 morts
+(2 fois)" contre deux fois "1 mort" au journal ; le total des vivres en haut
+trompe (0187 : 923 vivres, en clair, pendant qu'un clan mourait de faim,
+17 morts) ; l'objectif "Un peuple de 30 (30/30)" quand on est 46 ;
+l'attachement "40.0/20.0", dit deux fois ; le panneau de l'objectif qui
+saute quand une alerte vient ou s'en va (0084 -> 0087, 0143).
+
+POURQUOI LA METHODE NE L'AVAIT PAS VU : les tests du premier tour faisaient
+la prevision ENTRE deux semaines, en pause ; le joueur joue a la vitesse 5,
+ou la semaine se fait par morceaux (sim.TickRunner) et ou l'ecran dessine
+ENTRE les morceaux : l'horloge a deja avance, la collecte pas encore. Aucun
+test ne dessinait une image au milieu d'une semaine, et le jeu pilote du
+premier tour etait regarde en pause. Meme famille ailleurs (cherchee, puis
+corrigee) : la barre, la fiche, la date, le journal et les dalles, tous lus
+au milieu d'une semaine.
+
+7.1 La prevision qui se trompe (0153, 0151) -- CAUSE ET CHANGEMENT
+  - Cause, trouvee sur une copie de la sauvegarde : une prevision faite au
+    milieu d'une semaine (apres l'horloge, avant la collecte) sautait une
+    semaine de manque (38 vivres pour 48 bouches en hiver) ; et la memoire
+    de la prevision etait partagee entre l'ecran et le risque de disette
+    (situations) : une partie avec fenetre et la meme sans fenetre ne
+    donnaient pas le meme risque.
+  - bands.forecast(pending) : sans memoire ; pending (le risque, dans la
+    semaine du monde) rejoue d'abord la semaine en cours. bands.provisions :
+    la prevision de l'ECRAN, toujours celle d'entre deux semaines (state
+    "_mid_step", pose par TickRunner._set_aside ; gamestate.between : le
+    numero du moment d'entre deux semaines, pour ne jamais servir une valeur
+    gardee il y a des semaines). La simulation ne lit jamais cette memoire.
+  - "Tout juste" etait dit comme une reussite. Mesure (les deux sauvegardes,
+    320 bandes rejouees jusqu'au bout de leur saison maigre, naissances et
+    evenements compris ; sondes dans le scratchpad) : marge prevue < -0.5
+    semaine de vivres : 192 famines sur 199 ; -0.5 a -0.25 : 12 sur 14 ;
+    -0.25 a 0 : 2 sur 12 ; 0 a 0.5 : 4 sur 24 ; 0.5 a 1 : 0 sur 17 ; 1 et
+    plus : 0 sur 45. Et, semaine apres semaine sur 220 semaines (12 189
+    previsions), aucune famine sous une marge prevue de 1 semaine ou plus.
+    Donc bands.TIGHT_WEEKS = 1.0 et SHORT_TIGHT = 0.25 : "A LA LIMITE" (un
+    RISQUE, en orange, une alerte, la pastille de la barre, le bandeau des
+    risques), jamais "passe l'hiver tout juste".
+  - VU EN JOUANT ET CORRIGE : (a) au printemps, "reserve a la limite : au
+    plus bas 33 vivres dans 52 semaines" (l'hiver d'APRES) ; et l'inverse,
+    un vide dans 30 semaines dit "loin" (sans alerte) a l'ete, quand l'hiver
+    qui l'amenait venait dans 22 : les deux clans en sont morts. Une meme
+    regle pour le vide et la limite (bands.near : d'ici 26 semaines, ou
+    l'hiver qui l'amene commence d'ici la). (b) Une limite pour un hiver
+    encore loin (bands.tight_later) : en orange, "juste l'hiver prochain",
+    sans alerte ; plus jamais "passe l'hiver" en vert a cote de "au plus bas
+    18 vivres" pour 46 bouches. (c) "0" et "epuises dans 1 sem." cote a
+    cote : deja vide, "epuises : la faim vient cette semaine"
+    (bands.emptied), dans la jauge, la colonne, la barre et les bulles.
+7.2 La meme bulle (0122) : situations.when_empty dit OU tombe le vide par
+    rapport a l'hiver ("avant meme l'hiver", "en plein hiver", "a la fin de
+    l'hiver", "au printemps maigre") ; "remplissez la reserve" seulement si
+    elle n'est pas deja pleine (bands.FULL_SHARE : 90 %), sinon "Meme pleine,
+    sa reserve (N vivres) ne suffit pas pour cet hiver ici".
+7.3 Les morts de la dalle : log.repeat_text fait la somme EN COMBIEN DE FOIS
+    ("Famine : 21 morts dans le clan de Nearsen, en 5 fois."), comme le
+    journal ; et la dalle attend la fin du pas (partie.py : plus de "1 mort"
+    avant que la fiche n'ait dit la semaine qui l'amene).
+7.4 Le total des vivres de la barre : sa couleur et une pastille (le nombre
+    de bandes en danger) ; sa bulle nomme d'abord la bande la plus menacee,
+    puis chaque bande et sa prevision (la meme que la fiche), le total a la
+    fin. La colonne de gauche nomme les bandes dans le MEME ordre (vu en
+    jouant : la bulle disait Nearsen puis Diar, sa phrase Diar, la colonne
+    Nearsen d'abord).
+7.5 L'objectif : "Un peuple de 30 : atteint, vous etes 46"
+    (learning.shown_progress, aussi dans le panneau Savoirs).
+7.6 L'attachement : des entiers, l'etat du jour une fois (render.
+    attachment_tip) ; la ligne "Attachement :" de la fiche d'un clan a votre
+    tribu n'est plus (la jauge le dit).
+7.7 Le panneau de l'objectif est EN HAUT de la colonne de gauche, les
+    alertes et les cartes d'evenement en dessous : il ne saute plus.
+7.8 AU MILIEU D'UNE SEMAINE (vu en jouant la sauvegarde du testeur : la
+    barre 515 vivres, sa bulle 593) : la barre et sa bulle, la fiche, la
+    date ("semaine 51" quand les nombres etaient ceux de la fin de la 50),
+    le journal et les dalles restent ceux d'entre deux semaines
+    (render.shown_between_weeks, gamestate.between).
+
+7.9 COMMENT C'EST VERIFIE
+  - tests/test_nombres.py (25 tests, sur ce qui est dessine), dont : la
+    vraie boucle du jeu a la vitesse 5, un morceau de semaine par image (la
+    jauge, la fiche, l'alerte, la barre, sa bulle, la date et les dalles
+    disent la meme semaine ; prouve qu'il echoue sans le correctif) ; la
+    simulation ne lit pas la memoire de l'ecran ; "a la limite" partout ; la
+    limite d'un hiver lointain sans alerte ; la reserve vide ; la colonne et
+    la barre dans le meme ordre ; la dalle comme le journal ; l'objectif ;
+    la bulle d'attachement ; l'objectif qui ne saute pas.
+  - JOUE (partie pilotee, 1536 x 864, sans fenetre) : la sauvegarde du
+    testeur (an 6 s20 -> an 8 s7, trois fois, a la vitesse 5, images en
+    marche et en pause) : les deux clans en alerte des l'ete ("epuises dans
+    environ 30 semaines, en plein hiver") ; la prevision suivie semaine par
+    semaine (Nearsen : 10, 9, 5, 3, 2 semaines -> la faim a la semaine
+    annoncee, a une pres) ; a chaque image, le total = la somme des lignes
+    de la bulle = les fiches ; "Famine : 21 morts ..., en 5 fois" et le
+    journal (7 + 6 + 5 + 1 + 2) ; "0 vivres, epuises" ; au printemps de l'an
+    8, "juste l'hiver prochain" au lieu de l'alerte. Sa partie (an 1 s42 ->
+    an 2 s17) : "Un peuple de 30 : atteint, vous etes 46", la bulle
+    d'attachement, "Meme pleine, sa reserve (230 vivres) ne suffit pas", le
+    clan qui part vers une terre riche et passe l'hiver.
+  - L'empreinte : changee par le seul risque de disette (son texte, ses
+    semaines, ses lignes au journal). Preuves : le code nouveau avec
+    l'ANCIEN risque remis par-dessus donne l'empreinte d'avant IDENTIQUE ; et
+    les deux parties de l'empreinte, rejouees avec le nouveau et l'ancien
+    risque, sont identiques semaine par semaine hors journal et risques
+    (toute la sauvegarde comparee). L'IA ne lit ni provisions, ni la
+    memoire de l'ecran (campaign_weeks seulement). Re-enregistree.
+
+7.10 CE QUI RESTE
+  - Pas joue dans l'exe a la souris (consigne : le joueur se sert de
+    l'ordinateur) : a faire avant de publier.
+  - La prevision a un horizon d'un an (LEAN_HORIZON) : "au plus bas 18
+    vivres (dans 52 semaines)" est le bout de l'horizon, la vraie reserve
+    peut baisser encore apres.
+  - Les evenements (un cadeau, un repas offert, un clan qui partage) ne sont
+    pas dans la prevision : a une semaine pres en jouant, pas mieux.
+  - "1 vivres par semaine" (le pluriel de "vivres" avec 1) : inchange.
+  - Le calendrier dit la saison du monde ("Printemps") quand la fiche dit
+    celle d'ici ("Hiver") : inchange (premier tour, 6).
+  - test_vitesse_dessin::test_the_sharp_image_in_pieces_is_the_whole_image
+    echoue parfois (aussi sur 24c01b9, seul) : pas de ce chantier.
+  - Fichiers touches hors de mon domaine, parce qu'il le fallait : render.py
+    (la colonne de gauche, la date, le journal, un import cache qui cassait
+    test_architecture), partie.py (les dalles), chiefs.py (la ligne
+    d'attachement), learning.py et render_tech.py (l'objectif), sim.py
+    (TickRunner : "_mid_step", between), gamestate.py (between),
+    tests/test_textes_et_bulles.py (un accent, le test du clan).

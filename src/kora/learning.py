@@ -141,6 +141,26 @@ def cond_progress(state, tribe, cond: Cond, eased: bool = False) -> tuple[int, i
     return have, need, label
 
 
+def shown_progress(cond: Cond, have: int, need: int, label: str, sep: str = "") -> str:
+    """Une condition et son compte, en mots. Remplie, LE VRAI COMPTE pour le
+    peuple (2026-12-08, le testeur : "Un peuple de 30 (30/30)" quand il
+    etait 46, et "Un peuple de 30" sans dire qu'il etait atteint) : "Un
+    peuple de 30 : atteint, vous êtes 46" ; une autre condition remplie :
+    "(1/1)" ; sinon "(have/need)", ou ": have sur need" (sep " : ", la
+    colonne de l'objectif). Le rivage en vue, un fait : son nom seul."""
+    if cond.kind in ("seen", "flag"):
+        return label
+    if have >= need:
+        if cond.kind == "pop":
+            base, _, why = label.partition(" (")
+            return f"{base} : atteint, vous êtes {have}" + (f" ({why}" if why else "")
+        return f"{label} : fait" if sep else f"{label} ({need}/{need})"
+    if sep:
+        base, _, why = label.partition(" (") if cond.kind == "pop" else (label, "", "")
+        return f"{base}{sep}{have} sur {need}" + (f" ({why}" if why else "")
+    return f"{label} ({have}/{need})"
+
+
 def _cond_progress(state, tribe, cond: Cond, eased: bool = False) -> tuple[int, int, str]:
     kind = cond.kind
     if kind == "pop":
@@ -779,7 +799,7 @@ def detail_lines(state, tribe_id: int, tech_id: str) -> list[tuple[str, str]]:
         out.append(("Pour qu'il naisse chez vous :" if tech.turning else "Il faut avoir vécu :", "note"))
         for cond in tech.conds:
             have, need, label = cond_progress(state, tribe, cond, bool(teachers))
-            shown = f"  {label}  ({min(have, need)}/{need})" if cond.kind not in ("seen", "flag") else f"  {label}"
+            shown = "  " + shown_progress(cond, have, need, label)
             out.append((shown, "ok" if have >= need else "manque"))
             if cond.kind == "res" and have < need:
                 out.append(("  Où les trouver : la carte des Ressources (touche R)", "info"))

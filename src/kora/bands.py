@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from src.kora import population, systems, tech, units
 from src.kora import points
-from src.kora.gamestate import GameState, is_human, note
+from src.kora.gamestate import GameState, between, is_human, note
 from src.kora.log import LogKind
 from src.kora.path import MOVE_POINTS_PER_WEEK, astar, astar_steps, search_limits
 from src.kora.peoples import MINOR_BAND_CUT, civ_of, civ_villages
@@ -251,11 +251,11 @@ def _forage_mult(state: GameState, band: Band, h: Hex) -> float:
     return mult
 
 
-def provisions(state: GameState, band: Band, troops: bool = False) -> dict | None:
-    """LA PREVISION DES VIVRES d'une bande, si elle reste ou elle est (None :
-    un village, une bande vide ; une troupe seulement si troops : sa fiche).
-    Les semaines a venir sont rejouees jusqu'a la fin de sa saison maigre
-    (l'hiver, puis le printemps qui ne nourrit pas encore). Rend :
+def forecast(state: GameState, band: Band, pending: bool = False) -> dict:
+    """LA PREVISION DES VIVRES d'une bande, si elle reste ou elle est,
+    calculee (sans memoire ; provisions la garde pour l'ecran). Les semaines a
+    venir sont rejouees jusqu'a la fin de sa saison maigre (l'hiver, puis le
+    printemps qui ne nourrit pas encore). Rend :
       "out"       dans combien de semaines la reserve s'epuise (None : elle
                   tient) ;
       "short"     les vivres qui manqueront (chaque vivre qui manque tue) ;
@@ -270,29 +270,57 @@ def provisions(state: GameState, band: Band, troops: bool = False) -> dict | Non
       "winter"    la collecte d'une semaine d'hiver ici ; "now" : celle
                   d'aujourd'hui (forage_now, celle de la fiche) ;
       "need"      ce que la bande mange par semaine aujourd'hui ; "cap" : ce
-                  que sa reserve peut garder.
-    Lue par l'ecran (la fiche, la colonne de gauche, la bulle des vivres) et
-    par le risque de disette (situations) ; l'IA ne la lit pas. Gardee tant
-    que la bande et la semaine ne changent pas (l'ecran la lit a chaque
-    image)."""
+                  que sa reserve peut garder ; "stock" : la reserve d'ou elle
+                  part.
+    ENTRE DEUX SEMAINES, la premiere semaine rejouee est la prochaine.
+    pending : AU MILIEU de la semaine du monde, l'horloge a deja avance mais
+    la collecte n'est pas faite (situations.weekly, le risque de disette) :
+    cette semaine-la est rejouee d'abord, et la prevision est celle que
+    l'ecran montrera a la fin de la semaine. Avant (2026-12-08, un testeur :
+    "passe l'hiver tout juste, au plus bas 31 vivres", puis 2 morts de faim),
+    une prevision faite a mi-semaine sautait une semaine de manque (38 vivres
+    pour 48 bouches en hiver)."""
+    return _provisions(state, band, pending)
+
+
+def provisions(state: GameState, band: Band, troops: bool = False) -> dict | None:
+    """LA PREVISION QUE L'ECRAN MONTRE (forecast ; None : un village, une
+    bande vide ; une troupe seulement si troops : sa fiche). La fiche, la
+    colonne de gauche, la barre du haut et le risque de disette la lisent.
+    TOUJOURS CELLE D'ENTRE DEUX SEMAINES (2026-12-08) : la semaine du monde se
+    fait par morceaux et l'ecran dessine entre deux (sim.TickRunner) ; au
+    milieu d'une semaine (state "_mid_step", pose par TickRunner._set_aside),
+    l'horloge a avance mais la collecte n'est pas faite : une prevision faite
+    la sautait une semaine de manque, et la fiche, l'alerte et la barre, faites
+    a des moments differents, se contredisaient dans la meme image. Au milieu
+    d'une semaine, l'ecran montre donc la derniere prevision d'entre deux
+    semaines. Sa memoire n'est qu'a l'ecran : la simulation ne la lit jamais
+    (situations : forecast(pending=True))."""
     if band.population <= 0 or band.village or (band.kind == "armee" and not troops):
         return None
-    key = (
-        state.tick_count, band.position, band.fu, band.fv, band.population, band.stock,
-        band.leader.pid if band.leader is not None else None, troops,
-    )
-    memo = state.__dict__.setdefault("_provisions", {})
+    memo = state.__dict__.setdefault("_forecast_shown", {})
     hit = memo.get(band.id)
+    if state.__dict__.get("_mid_step"):
+        if hit is not None and hit[2] == between(state):
+            return hit[1]
+        # Pas vue juste avant ce pas (une bande qu'on survole pour la
+        # premiere fois au milieu d'une semaine) : faite, sans la garder.
+        return _provisions(state, band)
+    key = (
+        state.step, state.tick_count, state.clock.week, band.position, band.fu, band.fv, band.population,
+        band.stock, band.leader.pid if band.leader is not None else None,
+    )
     if hit is not None and hit[0] == key:
-        return hit[1]
-    if len(memo) > 256:
-        memo.clear()
-    value = _provisions(state, band)
-    memo[band.id] = (key, value)
+        value = hit[1]
+    else:
+        if len(memo) > 256:
+            memo.clear()
+        value = _provisions(state, band)
+    memo[band.id] = (key, value, between(state))
     return value
 
 
-def _provisions(state: GameState, band: Band) -> dict:
+def _provisions(state: GameState, band: Band, pending: bool = False) -> dict:
     world = state.world
     tid = band.tribe_id
     herd = _herd_ok(state, tid)
@@ -317,15 +345,46 @@ def _provisions(state: GameState, band: Band) -> dict:
             got = full[(h, season)] = (mine, max(base, mine))
         return got
 
+    def gather(season: Season, pop: float) -> float:
+        # Une semaine : l'epuisement (avant la collecte, comme la semaine du
+        # monde : la pression de toutes les bouches du lieu), puis la collecte.
+        gain = 0.0
+        for h in hexes:
+            mine, top = produce(h, season)
+            if top > 0 and (others[h] + pop) / PRESSURE_PER > 2.0 * top:
+                worn[h] = WORN
+            else:
+                worn[h] = min(1.0, worn[h] + recovery)
+            if mine > 0:
+                gain += mine * worn[h] * mult[h] * pop / (others[h] + pop)
+        return gain
+
     cap_weeks = stock_max(band, state) / pop0
     rate = population.GROWTH_RATE * know.growth
     stock = band.stock
     pop = pop0
     week = state.clock.week
-    out, short, low, low_at = None, 0.0, stock, 0
+    # Le mois (sim : les naissances apres tick_count += 1) : au milieu d'une
+    # semaine, le compte n'a pas encore avance.
+    tick = state.tick_count + (1 if pending else 0)
+    short = 0.0
+    hungry = False
+    if pending:
+        # La semaine en cours, pas encore collectee : la saison de la carte.
+        stock += gather(world.hex_season(band.position), pop) - pop
+        if stock < 0:
+            short, stock, hungry = -stock, 0.0, True
+        else:
+            stock = min(cap_weeks * pop, stock)
+        if tick % 4 == 0:
+            if not hungry:
+                pop += pop * rate
+            hungry = False
+    out = 1 if short > 0 else None
+    low, low_at = stock, 0
+    start = stock
     winter_in = winter_end = lean_end = None
     winter_gain = None
-    hungry = False
     for k in range(1, LEAN_HORIZON + 1):
         season = local_season(world, band.position, (week - 1 + k) % 52 + 1)
         if k == 1 and world.hex_season(band.position) is Season.HIVER:
@@ -336,17 +395,7 @@ def _provisions(state: GameState, band: Band) -> dict:
                 winter_in = k - 1
         elif winter_in is not None and winter_end is None:
             winter_end = k - 1
-        gain = 0.0
-        for h in hexes:
-            mine, top = produce(h, season)
-            # L'epuisement de la semaine (avant la collecte, comme la semaine
-            # du monde) : la pression de toutes les bouches du lieu.
-            if top > 0 and (others[h] + pop) / PRESSURE_PER > 2.0 * top:
-                worn[h] = WORN
-            else:
-                worn[h] = min(1.0, worn[h] + recovery)
-            if mine > 0:
-                gain += mine * worn[h] * mult[h] * pop / (others[h] + pop)
+        gain = gather(season, pop)
         if season is Season.HIVER and winter_gain is None:
             winter_gain = gain
         if winter_end is not None and gain >= pop:
@@ -365,7 +414,7 @@ def _provisions(state: GameState, band: Band) -> dict:
             stock = min(cap_weeks * pop, stock)
         if stock < low:
             low, low_at = stock, k
-        if (state.tick_count + k) % 4 == 0:
+        if (tick + k) % 4 == 0:
             # Le mois : les naissances, sauf apres une famine (sim).
             if not hungry:
                 pop += pop * rate
@@ -381,7 +430,7 @@ def _provisions(state: GameState, band: Band) -> dict:
         "out": out, "short": round(short), "low": round(low), "low_at": low_at,
         "winter_in": winter_in, "winter_end": winter_end, "winter_weeks": local_winter_weeks(world, band.position),
         "lean_end": lean_end, "spring": lean_end,
-        "winter": winter_gain, "now": now, "need": pop0, "cap": round(cap_weeks * pop0),
+        "winter": winter_gain, "now": now, "need": pop0, "cap": round(cap_weeks * pop0), "stock": round(start),
     }
 
 
@@ -391,25 +440,85 @@ def _provisions(state: GameState, band: Band) -> dict:
 # de changer de pays ou de scinder la bande ; a la vitesse 3, six semaines par
 # seconde, l'alerte reste quatre secondes au moins avant les premiers morts,
 # et elle compte les semaines a gauche). Chaque vivre qui manque tue
-# (sim.famine_loss : un mort au moins) : un manque, si petit soit-il, est dit.
+# (sim.famine_loss : un mort au moins) : un manque, si petit soit-il, est dit
+# (a la limite, s'il est tout petit : SHORT_TIGHT).
 WARN_WEEKS = 26
-# "Tout juste" : la reserve passe, mais au plus bas il ne restera pas une
-# semaine de vivres (une bouche de plus, un hiver plus dur...).
+# A LA LIMITE (food_verdict "juste" ; 2026-12-08, mesure : bandes posees sur
+# des terres variees a l'automne ou en hiver, evenements et naissances
+# compris, la prevision faite entre deux semaines) : une marge prevue de
+# moins d'une semaine de vivres a faim parfois (un lieu plus cueilli, un
+# evenement), un petit manque prevu (moins d'un quart de semaine) souvent
+# pas (un voisin qui part) ; au-dela, la prevision ne s'est presque jamais
+# trompee. Sur 320 bandes posees (deux parties, l'an 1 et l'an 6), la marge
+# prevue contre les famines vraies : sous -0.5 semaine, 192 sur 199 ; de
+# -0.5 a -0.25, 12 sur 14 ; de -0.25 a 0, 2 sur 12 ; de 0 a 0.5, 4 sur 24 ;
+# de 0.5 a 1, 0 sur 17 ; au-dela d'une semaine, 0 sur 45. Ces
+# previsions-la se disent comme un RISQUE (une marge ou un manque
+# trop petits pour etre surs), jamais comme une reussite ("passe l'hiver tout
+# juste", en 2026-12-04, puis 2 morts) ni comme une famine certaine.
 TIGHT_WEEKS = 1.0
+SHORT_TIGHT = 0.25
+# Une reserve presque pleine : "remplissez la reserve" ne se conseille pas
+# (situations.food_warning_text ; 2026-12-08, 440 vivres sur 450).
+FULL_SHARE = 0.9
+
+
+def margin_weeks(prov: dict) -> float:
+    """La marge de la prevision, en semaines de vivres : la reserve au plus
+    bas (elle passe), ou moins le manque (elle s'epuise)."""
+    need = max(1.0, prov["need"])
+    if prov["out"] is not None and prov["short"] >= 1:
+        return -prov["short"] / need
+    return prov["low"] / need
 
 
 def food_verdict(prov: dict | None) -> str:
     """Ce que la prevision dit, en un mot (le meme pour la fiche, l'alerte, la
-    bulle des vivres) : "vide" (la reserve s'epuise d'ici WARN_WEEKS semaines),
-    "loin" (elle s'epuise, mais plus tard), "juste" (elle passe, a moins d'une
-    semaine pres), "tient" (elle passe l'hiver ici), "" (pas de prevision)."""
+    barre, le risque) : "vide" (la reserve s'epuise), "juste" (A LA LIMITE :
+    une marge de moins de TIGHT_WEEKS semaine, ou un manque de moins de
+    SHORT_TIGHT semaine : un risque), l'un et l'autre BIENTOT (near : d'ici
+    WARN_WEEKS semaines, ou l'hiver qui l'amene commence d'ici la) ; "loin"
+    (elle s'epuise, mais plus tard), "tient" (elle passe l'hiver ici, ou la
+    limite est pour un hiver encore loin), "" (pas de prevision)."""
     if prov is None:
         return ""
+    margin = margin_weeks(prov)
     if prov["out"] is not None and prov["short"] >= 1:
-        return "vide" if prov["out"] <= WARN_WEEKS else "loin"
-    if prov["low"] < TIGHT_WEEKS * prov["need"]:
+        if not near(prov, prov["out"]):
+            return "loin"
+        return "juste" if margin > -SHORT_TIGHT else "vide"
+    if margin < TIGHT_WEEKS and near(prov, prov.get("low_at") or 0):
         return "juste"
     return "tient"
+
+
+def tight_later(prov: dict | None) -> bool:
+    """A LA LIMITE, MAIS PAS BIENTOT (food_verdict "tient", near faux) : un
+    hiver encore loin passera a moins d'une semaine de vivres. Pas une alerte
+    (l'ete est la pour remplir la reserve), mais jamais "passe l'hiver" en
+    vert a cote de "au plus bas 18 vivres" pour 46 bouches (2026-12-08, joue
+    sur la sauvegarde du testeur, au printemps)."""
+    return prov is not None and food_verdict(prov) == "tient" and margin_weeks(prov) < TIGHT_WEEKS
+
+
+def near(prov: dict, weeks: int) -> bool:
+    """Ce que la prevision voit dans `weeks` semaines (le vide, le plus bas)
+    est-il pour BIENTOT : d'ici WARN_WEEKS semaines, ou l'hiver qui l'amene
+    commence d'ici la ? (2026-12-08, joue sur la sauvegarde du testeur : au
+    printemps, "reserve a la limite : au plus bas 33 vivres dans 52
+    semaines", pour l'hiver d'apres, avec tout l'ete pour remplir la reserve ;
+    et l'inverse, un vide en 30 semaines dit "loin" a l'ete quand l'hiver qui
+    l'amenait venait dans 22 : les deux clans en sont morts. Le vide et la
+    limite suivent la meme regle : la plus grave n'avertit jamais plus tard.)"""
+    soon = prov.get("winter_in")
+    return weeks <= WARN_WEEKS or (soon is not None and soon <= WARN_WEEKS)
+
+
+def emptied(prov: dict | None) -> bool:
+    """La reserve est DEJA vide (0 vivres a l'ecran) et le manque tombe cette
+    semaine : l'ecran dit "epuises", jamais "epuises dans 1 semaine" a cote
+    d'un 0 (2026-12-08, joue sur la sauvegarde du testeur)."""
+    return prov is not None and prov.get("out") is not None and prov["out"] <= 1 and prov.get("stock", 1) <= 0
 
 
 def short_now(band: Band, prov: dict) -> bool:
@@ -419,7 +528,7 @@ def short_now(band: Band, prov: dict) -> bool:
     pres). Sinon, c'est l'hiver (le texte ne dit pas "la collecte ne nourrit
     pas" a une bande qui perd 6 vivres sur 46 a l'automne)."""
     gap = prov["need"] - prov.get("now", prov["need"])
-    return gap > 0 and prov["out"] is not None and band.stock / gap <= prov["out"] + 2
+    return gap > 0 and prov["out"] is not None and prov.get("stock", band.stock) / gap <= prov["out"] + 2
 
 
 def foragers(state: GameState, band: Band, hexes=None) -> dict:
@@ -461,10 +570,21 @@ def forage_now(state: GameState, band: Band) -> float:
 
 
 def food_warning(state: GameState, band: Band) -> dict | None:
-    """provisions(), si la reserve de la bande va s'epuiser d'ici WARN_WEEKS
-    semaines la ou elle est (food_verdict : "vide") ; sinon None."""
+    """La prevision de l'ecran (provisions), si la reserve de la bande va
+    s'epuiser d'ici WARN_WEEKS semaines la ou elle est (food_verdict :
+    "vide") ; sinon None."""
     prov = provisions(state, band)
     return prov if food_verdict(prov) == "vide" else None
+
+
+def risk_forecast(state: GameState, band: Band, pending: bool) -> dict | None:
+    """La prevision du risque de disette (situations), dans la semaine du
+    monde : calculee (forecast, jamais la memoire de l'ecran), pending au
+    milieu de la semaine (avant la collecte : situations.weekly). None : un
+    village, une troupe, une bande vide."""
+    if band.population <= 0 or band.village or band.kind == "armee":
+        return None
+    return forecast(state, band, pending)
 
 
 def set_goto(

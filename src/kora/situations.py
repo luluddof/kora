@@ -34,7 +34,7 @@ from src.kora.log import LogKind
 from src.kora.types import Hex, Season, Terrain
 from src.kora.gamestate import humans, is_human, note
 from src.kora.world import axial_to_offset, enter_cost_for
-from src.kora.bands import can_split, food_warning, short_now, gain_prestige, set_goto
+from src.kora.bands import FULL_SHARE, can_split, emptied, food_verdict, gain_prestige, margin_weeks, provisions, risk_forecast, set_goto, short_now
 from src.kora import batiments
 from src.kora import guerre
 
@@ -1477,19 +1477,46 @@ def _risk_disette(self, state, tid):
     tue des la semaine 2 de l'hiver et "Risque : la disette" ne vient qu'a
     la semaine 5, apres les morts). Avant : une reserve de moins de deux
     semaines, a l'automne ou l'hiver du calendrier, regardee une fois par
-    mois. Maintenant : bands.food_warning rejoue les semaines a venir de
-    chaque bande, saison locale par saison locale, et le risque le dit des
-    que la reserve ne passera pas l'hiver (au plus WARN_WEEKS semaines
-    avant), chaque semaine (weekly). Le texte nomme la bande, dit quand et
+    mois. Maintenant : la prevision (bands.risk_forecast) rejoue les semaines
+    a venir de chaque bande, saison locale par saison locale, et le risque le
+    dit des que la reserve ne passera pas l'hiver (au plus WARN_WEEKS
+    semaines avant) ou le passera A LA LIMITE (food_verdict "juste"), chaque
+    semaine (weekly). Dans la semaine du monde (weekly : la collecte pas
+    encore faite, "_risk_pending"), la semaine en cours est rejouee d'abord :
+    le risque dit ce que la fiche dira a la fin de la semaine (2026-12-08 :
+    il sautait une semaine de manque). Le texte nomme la bande, dit quand et
     combien, et ne conseille que ce qu'elle peut faire."""
+    pending = bool(state.__dict__.get("_risk_pending"))
+    return disette_text(state, tid, lambda b: risk_forecast(state, b, pending))
+
+
+def disette_shown(state, tid: int) -> str:
+    """Le risque de disette tel que l'ecran le montre (le medaillon du
+    bandeau : render_situations) : la prevision de l'ecran (bands.provisions),
+    la MEME que la fiche, la colonne de gauche et la barre ; "" s'il n'y a
+    plus de risque (une bande partie vers une terre plus riche)."""
+    return disette_text(state, tid, lambda b: provisions(state, b))
+
+
+def disette_text(state, tid: int, forecast_of) -> str:
+    """Le risque de disette d'un peuple : la bande la plus menacee (la
+    reserve vide le plus tot, sinon la plus juste), d'apres forecast_of(bande)
+    (la prevision du monde ou celle de l'ecran) ; sinon la faim deja la."""
     bands = _bands(state, tid, village=False)
     worst = None
     for b in bands:
-        prov = food_warning(state, b)
-        if prov is not None and (worst is None or prov["out"] < worst[1]["out"]):
-            worst = (b, prov)
+        prov = forecast_of(b)
+        verdict = food_verdict(prov)
+        if verdict == "vide":
+            rank = (0, prov["out"])
+        elif verdict == "juste":
+            rank = (1, margin_weeks(prov))
+        else:
+            continue
+        if worst is None or rank < worst[0]:
+            worst = (rank, b, prov)
     if worst is not None:
-        return food_warning_text(state, *worst)
+        return food_warning_text(state, worst[1], worst[2])
     pop = sum(b.population for b in bands)
     hungry = sum(b.population for b in bands if state.tick_count - b.famine_tick <= 2 * MONTH)
     if pop and hungry * 4 >= pop:
@@ -1513,9 +1540,34 @@ def _lean_words(prov: dict, clan: bool) -> str:
     return words
 
 
+def when_empty(prov: dict, clan: bool, short: bool = False) -> str:
+    """OU TOMBE LE VIDE, par rapport a l'hiver d'ici (2026-12-08, le testeur :
+    "epuises dans environ 24 semaines" et "l'hiver vient dans environ 10
+    semaines, pour 12 semaines", dans la meme bulle : le vide tombait APRES
+    l'hiver, au printemps qui ne nourrit pas encore, et rien ne le disait) :
+    ", en plein hiver", ", à la fin de l'hiver", ", au printemps, avant que la
+    collecte ne la nourrisse de nouveau", ou "" (pas d'hiver prevu) ; short :
+    ", au printemps maigre" (la fiche : deux lignes)."""
+    out, start, end = prov.get("out"), prov.get("winter_in"), prov.get("winter_end")
+    if out is None or start is None:
+        return ""
+    it = "le" if clan else "la"
+    if out <= start:
+        return ", avant même l'hiver"
+    if end is None or out <= end - 2:
+        return ", en plein hiver"
+    if out <= end:
+        return ", à la fin de l'hiver"
+    if short:
+        return ", au printemps maigre"
+    return f", au printemps, avant que la collecte ne {it} nourrisse de nouveau"
+
+
 def food_warning_text(state, band, prov: dict) -> str:
-    """Le risque d'une bande (bands.food_warning) : qui, quand, combien, et
-    ce qu'elle peut y faire (la scinder seulement si elle le peut)."""
+    """Le risque d'une bande (la prevision : "vide" ou "juste") : qui, quand,
+    combien, ou tombe le vide par rapport a l'hiver (when_empty), et ce
+    qu'elle peut y faire (remplir sa reserve seulement si elle n'est pas
+    deja pleine ; la scinder seulement si elle le peut)."""
     lead = band.leader.name if band.leader is not None else ""
     clan = bool(lead) and not chiefs.is_chief_band(state, band)
     who = ("le clan " if clan else "la bande ") + francais.de(lead) if lead else "une de vos bandes"
@@ -1524,7 +1576,28 @@ def food_warning_text(state, band, prov: dict) -> str:
     il = "il" if clan else "elle"
     out, short = prov["out"], max(1, prov["short"])
     winter = state.world.hex_season(band.position) is Season.HIVER
-    if not winter and short_now(band, prov):
+    stock = prov.get("stock", band.stock)
+    # Une reserve deja pleine (2026-12-08, le testeur : "Remplissez la reserve
+    # avant l'hiver" a 440 vivres sur 450) : ce conseil-la ne se donne pas.
+    full = prov.get("cap") is not None and stock >= FULL_SHARE * prov["cap"]
+    when = when_empty(prov, clan)
+    if food_verdict(prov) == "juste":
+        # A LA LIMITE (2026-12-08, le testeur : "passe l'hiver tout juste, au
+        # plus bas environ 31 vivres", puis 2 morts) : un risque, dit comme tel.
+        if out is None:
+            low = f"au plus bas, il restera environ {prov['low']} vivres dans {francais.nombre(max(1, prov['low_at']), 'semaine')}, moins d'une semaine de vivres"
+        else:
+            low = f"sa réserve tomberait à zéro dans environ {francais.nombre(out, 'semaine')}{when} (il manquerait environ {short} vivres)"
+        head = (
+            f"Si {who} reste où {il} est, sa réserve passera l'hiver à la limite : {low}. "
+            f"Un imprévu (une naissance, un lieu plus cueilli, un voisin qui cueille au même endroit) et la faim viendra."
+        )
+        tips = ["hivernez sur une terre plus riche ou plus douce"] if full else ["remplissez la réserve", "hivernez sur une terre plus riche ou plus douce"]
+    elif emptied(prov):
+        # Deja 0 vivres (bands.emptied) : pas "epuises dans environ 1 semaine".
+        head = f"Les vivres de {who} sont épuisés : si {il} reste où {il} est, la faim vient cette semaine ; il manquera environ {short} vivres{when}."
+        tips = ["partez vers une terre plus riche"]
+    elif not winter and short_now(band, prov):
         # La reserve fond DES MAINTENANT (un desert, un lieu trop cueilli,
         # trop de bouches) : ce n'est pas l'hiver qui manque.
         head = (
@@ -1537,22 +1610,26 @@ def food_warning_text(state, band, prov: dict) -> str:
         # "l'hiver durera encore environ 22 semaines" quand la fiche disait
         # "hiver ici : 12 sem./an" ; les 22 semaines etaient l'hiver PLUS un
         # printemps qui ne nourrissait pas encore la bande).
-        head = f"Les vivres de {who} seront épuisés dans environ {francais.nombre(out, 'semaine')}{_lean_words(prov, clan)} : il manquera environ {short} vivres."
+        head = f"Les vivres de {who} seront épuisés dans environ {francais.nombre(out, 'semaine')}{when}{_lean_words(prov, clan)} : il manquera environ {short} vivres."
         tips = ["partez vers une terre plus riche"]
     else:
         soon = prov.get("winter_in")
-        when = "dès la semaine prochaine" if not soon or soon <= 1 else f"dans environ {francais.nombre(soon, 'semaine')}"
+        coming = "dès la semaine prochaine" if not soon or soon <= 1 else f"dans environ {francais.nombre(soon, 'semaine')}"
         length = prov.get("winter_weeks")
         lasts = f", pour {francais.nombre(length, 'semaine')}" if length else ""
         head = (
-            f"Si {who} hiverne où {il} est, ses vivres seront épuisés dans environ {francais.nombre(out, 'semaine')} : l'hiver d'ici "
-            f"(il vient {when}{lasts}) n'y donne que {prov['winter']:.0f} vivres par semaine pour {prov['need']:.0f} bouches ; il manquera environ {short} vivres."
+            f"Si {who} hiverne où {il} est, ses vivres seront épuisés dans environ {francais.nombre(out, 'semaine')}{when} : l'hiver d'ici "
+            f"(il vient {coming}{lasts}) n'y donne que {prov['winter']:.0f} vivres par semaine pour {prov['need']:.0f} bouches ; il manquera environ {short} vivres."
         )
-        tips = ["remplissez la réserve avant l'hiver", "hivernez sur une terre plus riche ou plus douce"]
+        if full:
+            head += f" Même pleine, sa réserve ({prov['cap']} vivres) ne suffit pas pour cet hiver ici."
+            tips = ["hivernez sur une terre plus riche ou plus douce"]
+        else:
+            tips = ["remplissez la réserve avant l'hiver", "hivernez sur une terre plus riche ou plus douce"]
     tips.extend(systems.parts(systems.FOOD_ADVICE, state, band))
     if can_split(state, band.id):
         tips.append("scindez la bande (moins de bouches au même endroit)")
-    advice = ", ".join(tips[:-1]) + ", ou " + tips[-1]
+    advice = ", ".join(tips[:-1]) + ", ou " + tips[-1] if len(tips) > 1 else tips[0]
     # francais.relire : "Les vivres de le clan d'Urraur" -> "du clan" (2026-12-03).
     return francais.relire(head + " " + advice[:1].upper() + advice[1:] + ".")
 
@@ -1761,9 +1838,15 @@ WEEKLY_RISKS = ("disette",)
 
 
 def weekly(state) -> None:
-    """Chaque semaine (systems.WEEKLY) : les risques de WEEKLY_RISKS."""
+    """Chaque semaine (systems.WEEKLY) : les risques de WEEKLY_RISKS. Au
+    milieu de la semaine du monde : l'horloge a avance, la collecte n'est pas
+    faite ("_risk_pending" : la prevision rejoue d'abord cette semaine-la)."""
     if getattr(state, "story", False):
-        _risks(state, only=WEEKLY_RISKS)
+        state.__dict__["_risk_pending"] = True
+        try:
+            _risks(state, only=WEEKLY_RISKS)
+        finally:
+            state.__dict__.pop("_risk_pending", None)
 
 
 def _risks(state, only: tuple | None = None) -> None:

@@ -135,6 +135,22 @@ def _badge(r, x: int, y: int, text: str, color) -> None:
     r.screen.blit(f.render(text, True, C.os), (rect[0] + (w - f.size(text)[0]) // 2, rect[1] - 1))
 
 
+def shown_risks(state) -> list:
+    """Les risques du joueur, tels que l'ecran les dit : la disette d'apres la
+    prevision de l'ecran (situations.disette_shown : la meme que la fiche, la
+    colonne de gauche et la barre ; 2026-12-08, le medaillon gardait le texte
+    de la semaine, fait a mi-semaine), et plus de medaillon si elle ne menace
+    plus."""
+    out = []
+    for sid, text in situations.risks_of(state, state.viewer):
+        if sid == "disette":
+            text = situations.disette_shown(state, state.viewer)
+            if not text:
+                continue
+        out.append((sid, text))
+    return out
+
+
 def draw_banner(r, state) -> None:
     """Les medaillons : les situations du joueur, puis les crises qui le
     menacent (RISQUES, en ambre : on les voit venir) ; tout le detail au
@@ -142,7 +158,7 @@ def draw_banner(r, state) -> None:
     r.situation_hits = {}
     r.situation_hover = None
     items = banner_items(state)
-    risks = situations.risks_of(state, state.viewer)[: max(0, 8 - len(items))]
+    risks = shown_risks(state)[: max(0, 8 - len(items))]
     n = len(items) + len(risks)
     if not n:
         return
