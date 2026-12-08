@@ -247,3 +247,404 @@ def test_a_clan_is_said_s_il_and_lui():
     drawn = " ".join((view["line"], view["tip"], view["collect_tip"]))
     assert "Si il " not in drawn and "si il " not in drawn, drawn
     assert "autour d'elle" not in view["collect_tip"], view["collect_tip"]
+
+
+# --- deuxieme tour (2026-12-08) : un testeur qui ne connait pas le code a joue
+# l'ensemble assemble ; chacun de ses reproches garde par ce qui est DESSINE. --
+
+
+def _shown(st, band) -> dict:
+    """Ce que l'ecran dit des vivres de la bande, partout, tel que la
+    prochaine image le dessine : la jauge, la place fixe de la fiche,
+    l'alerte de la colonne de gauche, la barre du haut."""
+    info = band_summary(st, band.id)
+    gauge = next(g for g in render.band_gauges(st, band, info) if g["label"] == "Vivres")
+    alert = next((a["text"] for a in objectifs.alertes(st) if a["key"] == f"faim:{band.id}"), "")
+    return {
+        "jauge": gauge["note"], "fiche": render.band_slot(st, band, info)[0], "alerte": alert,
+        "barre": objectifs.food_state(st, st.viewer)["text"],
+    }
+
+
+def test_mid_week_the_screen_shows_the_forecast_of_between_weeks(monkeypatch):
+    """0153 du testeur (an 4, semaine 51) : la fiche disait "passe l'hiver tout
+    juste, au plus bas 31 vivres" et l'alerte "vivres epuises dans...", dans
+    la meme image ; deux semaines plus tard, 2 morts. La semaine se fait par
+    morceaux (sim.TickRunner) et l'ecran dessine entre deux : une prevision
+    faite apres que l'horloge a avance mais avant la collecte sautait une
+    semaine de manque (38 vivres pour 48 bouches). Ici, la vraie boucle du
+    jeu, un morceau de semaine par image, a la vitesse 5 : a chaque image,
+    la jauge, la fiche, l'alerte et la barre disent la MEME semaine, celle de
+    la prevision d'entre deux semaines."""
+    st, play, band = _autumn()
+    _no_events(monkeypatch, st)
+    monkeypatch.setattr(play.runner, "budget", lambda dt, spent=None: 0.0)
+    st.clock.set_speed(5)
+    st.clock.paused = False
+    expected = bands.forecast(st, band)
+    assert bands.food_verdict(expected) == "vide", expected
+    start, mid_frames, fooled = st.tick_count, 0, 0
+    while st.tick_count < start + 3:
+        _frames(play)
+        _stay(st)
+        if not play.runner.in_step:
+            expected = bands.forecast(st, band)
+            assert "_mid_step" not in st.__dict__
+        else:
+            mid_frames += 1
+            assert st.__dict__.get("_mid_step")
+            # Ce qu'une prevision faite maintenant dirait (l'ancien defaut).
+            if bands.forecast(st, band)["out"] != expected["out"]:
+                fooled += 1
+        shown = _shown(st, band)
+        for where, text in shown.items():
+            assert expected["out"] in _weeks_in(text) or str(expected["out"]) in text, (where, expected["out"], shown)
+    assert mid_frames > 20 and fooled > 0, (mid_frames, fooled)
+
+
+def test_mid_week_the_bar_its_bubble_and_the_news_agree(monkeypatch):
+    """Image 0011 du jeu pilote (2026-12-08, la sauvegarde du testeur, an 6) :
+    au milieu d'une semaine, la barre disait 515 vivres et sa bulle, bande par
+    bande, 593 ; la dalle "Famine : 1 mort" arrivait pendant que la fiche
+    disait encore "epuises dans 1 semaine". Au milieu d'une semaine, la barre,
+    sa bulle, la fiche et la date ("semaine 51" quand les nombres etaient ceux
+    de la fin de la 50) restent celles d'entre deux semaines (render.
+    shown_between_weeks) ; une nouvelle du journal attend la fin du pas."""
+    from src.kora.gamestate import note
+    from src.kora.log import LogKind
+    dates, real_text = [], theme.text
+
+    def spy(surface, text, *args, **kwargs):
+        if isinstance(text, str) and text.startswith("an ") and "semaine" in text:
+            dates.append(text)
+        return real_text(surface, text, *args, **kwargs)
+
+    monkeypatch.setattr(theme, "text", spy)
+    st, play, band = _autumn()
+    _no_events(monkeypatch, st)
+    monkeypatch.setattr(play.runner, "budget", lambda dt, spent=None: 0.0)
+    st.clock.set_speed(5)
+    st.clock.paused = False
+    news = "Famine : 1 mort dans la bande d'Ilta."
+    start, mid_frames, fooled, told, shown, date = st.tick_count, 0, 0, False, None, None
+    while st.tick_count < start + 3:
+        mid = "_mid_step" in st.__dict__
+        before = {t["seq"] for t in play.toasts}
+        now = f"an {st.clock.year}  ·  semaine {st.clock.week}"
+        dates.clear()
+        _frames(play)
+        _stay(st)
+        fresh = [t for t in play.toasts if t["seq"] not in before]
+        if mid:
+            assert not fresh, fresh
+            # La date dessinee : celle d'entre deux semaines, pas l'horloge.
+            assert dates and dates[-1] == date, (dates, date, now)
+        else:
+            date = now
+        if any(t["text"] == news for t in fresh):
+            shown = st.tick_count
+        food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
+        texts = [t for t, _c, _r in food["tip"]]
+        total = int(re.search(r"En tout : (\d+) vivres", texts[-1]).group(1))
+        rows = [int(m.group(1)) for t in texts[2:-1] if (m := re.search(r" : (\d+) vivres, ", t))]
+        assert rows and int(food["value"]) == total and abs(total - sum(rows)) <= len(rows), (food["value"], total, rows)
+        info = render.card_view(st, band)[0]
+        assert abs(round(info["stock"]) - total) <= 1, (info["stock"], total)
+        if play.runner.in_step:
+            mid_frames += 1
+            live = sum(b.stock for b in st.bands.values() if b.tribe_id == st.viewer)
+            if round(live) != total:
+                fooled += 1
+            if not told:
+                note(st, LogKind.SURVIE, news, to=st.viewer)
+                told = True
+    assert mid_frames > 20 and fooled > 0, (mid_frames, fooled)
+    # Dite a la fin du pas ou elle est nee (pas une semaine plus tard).
+    assert shown is not None and shown <= start + 1, (shown, start)
+
+
+def test_the_simulation_never_reads_what_the_screen_keeps():
+    """La memoire de la prevision etait partagee : le risque de disette
+    (situations, dans la semaine du monde) relisait la prevision que l'ecran
+    avait gardee entre deux semaines. Une partie avec fenetre et la meme sans
+    fenetre ne donnaient pas le meme risque (le jeu est deterministe)."""
+    from src.kora import situations
+    st, play, band = _autumn()
+    st.__dict__["_risk_pending"] = True
+    clean = situations._risk_disette(None, st, st.viewer)
+    # L'ecran garde une prevision fausse : le risque n'en tient pas compte.
+    bands.provisions(st, band)
+    key, value, seen = st.__dict__["_forecast_shown"][band.id]
+    st.__dict__["_forecast_shown"][band.id] = (key, {**value, "out": 99, "short": 1}, seen)
+    assert situations._risk_disette(None, st, st.viewer) == clean
+    st.__dict__.pop("_risk_pending")
+
+
+def _savanna(want: float, season=Season.AUTOMNE):
+    """Une savane (l'hiver y nourrit un peu) a l'automne (ou a `season`), la
+    reserve reglee pour que la prevision dise une marge de `want` semaines de
+    vivres."""
+    st, play = _play(make_filled_world(40, 24, Terrain.SAVANE, wrap_x=True))
+    band = st.bands[partie_carte.first_player_band(st)]
+    for _ in range(80):
+        if st.world.hex_season(band.position) is season:
+            break
+        _stay(st)
+        sim.tick(st)
+    lo, hi = 0.0, bands.stock_max(band, st)
+    for _ in range(24):
+        band.stock = (lo + hi) / 2
+        if bands.margin_weeks(bands.forecast(st, band)) < want:
+            lo = band.stock
+        else:
+            hi = band.stock
+    st.__dict__.pop("_objectifs", None)
+    play.selected = band.id
+    _frames(play, 2)
+    return st, play, band
+
+
+def test_at_the_limit_is_said_as_a_risk_everywhere():
+    """"Tout juste" se disait comme une reussite ("passe l'hiver tout juste")
+    ; une marge de moins d'une semaine (ou un tout petit manque) est un
+    RISQUE (bands.TIGHT_WEEKS, SHORT_TIGHT, mesures) : la jauge, la fiche, la
+    colonne de gauche, la barre (sa couleur, sa pastille) et le bandeau des
+    risques le disent."""
+    from src.kora import render_situations, situations
+    for want, empty in ((0.5, False), (-0.1, True)):
+        st, play, band = _savanna(want, Season.AUTOMNE if not empty else Season.HIVER)
+        prov = bands.provisions(st, band)
+        assert bands.food_verdict(prov) == "juste", (want, prov)
+        assert (prov["out"] is not None) == empty
+        shown = _shown(st, band)
+        assert shown["jauge"] == "à la limite", shown
+        assert shown["fiche"].startswith("À la limite"), shown
+        assert shown["alerte"].endswith("réserve à la limite"), shown
+        assert shown["barre"].startswith("À la limite"), shown
+        if empty:
+            assert "tomberait à zéro" in shown["fiche"], shown
+        drawn = " ".join(shown.values())
+        assert "tout juste" not in drawn and "passe l'hiver tout" not in drawn, drawn
+        food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
+        assert food["color"] == theme.C.alerte and food["badge"] == 1, food
+        # Le risque du bandeau, avec la prevision de l'ecran (s'il n'y a pas
+        # deja une crise de disette en cours : son medaillon est la).
+        risk = situations.disette_shown(st, st.viewer)
+        assert "à la limite" in risk and "Un imprévu" in risk, risk
+        if "disette" not in {x.sid for x in situations.of_tribe(st, st.viewer)}:
+            st.situation_risks = {st.viewer: [["disette", "le texte de la semaine"]]}
+            assert dict(render_situations.shown_risks(st))["disette"] == risk
+        # La fiche tient dans sa place fixe (deux lignes).
+        w = play.renderer.band_hits["box"][2]
+        assert len(theme.wrap(theme.font("petit"), shown["fiche"], w - 40)) <= render.SLOT_ROWS, shown["fiche"]
+
+
+def test_the_bubble_says_where_the_reserve_runs_out():
+    """0122 du testeur : "epuises dans environ 24 semaines", "l'hiver vient
+    dans environ 10 semaines, pour 12 semaines" et "Remplissez la reserve
+    avant l'hiver" a 440 vivres sur 450, dans la meme bulle. Le vide tombait
+    apres l'hiver, au printemps qui ne nourrit pas encore ; la reserve etait
+    pleine."""
+    from src.kora import situations
+    st, play, band = _autumn()
+    prov = {"out": 24, "short": 30, "low": 0, "low_at": 24, "winter_in": 10, "winter_end": 22, "winter_weeks": 12,
+            "lean_end": 26, "winter": 10.0, "now": 53.0, "need": 45.0, "cap": 450, "stock": 440}
+    text = situations.food_warning_text(st, band, prov)
+    assert "24 semaines, au printemps, avant que la collecte ne la nourrisse de nouveau" in text, text
+    assert "emplissez" not in text and "Même pleine, sa réserve (450 vivres) ne suffit pas" in text, text
+    # A moitie pleine : le conseil revient.
+    text = situations.food_warning_text(st, band, {**prov, "stock": 200})
+    assert "emplissez la réserve avant l'hiver" in text, text
+    # Un vide en plein hiver le dit aussi.
+    text = situations.food_warning_text(st, band, {**prov, "out": 15, "stock": 200})
+    assert "15 semaines, en plein hiver" in text, text
+
+
+def test_the_toast_counts_like_the_journal():
+    """0156 et 0164 du testeur : la dalle disait "Famine : 2 morts dans la
+    bande d'Ilta (2 fois)", le journal deux fois "1 mort" : on lisait 4
+    morts. La dalle dit la somme EN COMBIEN DE FOIS, comme le journal."""
+    from src.kora.gamestate import note
+    from src.kora.log import LogKind
+    st, play = _play()
+    for week in (5, 6):
+        st.clock.week = week
+        note(st, LogKind.SURVIE, "Famine : 1 mort dans la bande d'Ilta.", to=st.viewer)
+        _frames(play)
+    toast = next(t for t in play.toasts if "Famine" in t["text"])
+    assert toast["text"] == "Famine : 2 morts dans la bande d'Ilta, en 2 fois.", toast["text"]
+    assert "(2 fois)" not in toast["text"]
+
+
+def test_the_food_count_of_the_bar_shows_the_band_in_danger():
+    """0187 du testeur : la barre disait 923 vivres, en clair, pendant qu'un
+    clan allait mourir de faim (17 morts). La couleur et la pastille de la
+    bande la plus menacee ; la bulle la nomme d'abord, puis chaque bande et
+    sa prevision, le total a la fin."""
+    st, play, band = _autumn()
+    st.__dict__.pop("_objectifs", None)
+    food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
+    assert food["color"] in (theme.C.alerte, theme.C.mauvais), food
+    assert food["badge"] >= 1, food
+    texts = [t for t, _c, _r in food["tip"]]
+    assert texts[1].startswith("Les vivres de "), texts
+    assert any(" vivres, épuisés dans " in t for t in texts[2:]), texts
+    assert texts[-1].startswith("En tout : "), texts
+
+
+def test_a_met_people_condition_says_it_and_the_real_count():
+    """0010, 0038 du testeur : "Un peuple de 30" sans dire qu'il etait
+    atteint, et "Un peuple de 30 (30/30)" quand on etait 46."""
+    from src.kora.tech import Cond
+    cond = Cond("pop", 30)
+    assert learning.shown_progress(cond, 46, 30, "Un peuple de 30") == "Un peuple de 30 : atteint, vous êtes 46"
+    assert learning.shown_progress(cond, 12, 30, "Un peuple de 30", " : ") == "Un peuple de 30 : 12 sur 30"
+    assert learning.shown_progress(cond, 12, 30, "Un peuple de 30") == "Un peuple de 30 (12/30)"
+    st, play = _play()
+    tribe = st.tribes[st.viewer]
+    people = sum(b.population for b in st.bands.values() if b.tribe_id == st.viewer)
+    seen = set()
+    from src.kora import tech
+    for tid, t in tech.TECHS.items():
+        pop = next((c for c in t.conds if c.kind == "pop"), None)
+        if pop is None or tid in tribe.knowledge or (pop.need <= people) in seen:
+            continue
+        lines = [text for text, _ok in objectifs._tech_detail(st, tribe, tid) if text.startswith("Un peuple de")]
+        if not lines:
+            continue
+        seen.add(pop.need <= people)
+        text = lines[0]
+        if pop.need <= people:
+            assert f"Un peuple de {pop.need} : atteint, vous êtes {people}" in text, text
+        else:
+            assert f"Un peuple de {pop.need} : {people} sur {pop.need}" in text, text
+    assert seen == {True, False}, (people, seen)
+
+
+def test_the_attachment_bubble_has_no_decimals_and_no_repeat():
+    """0009 du testeur : "le clan obeit a 40.0 et plus... partir sous 20.0",
+    puis la definition du lexique qui redisait la meme chose."""
+    st, play = _play()
+    band = st.bands[partie_carte.first_player_band(st)]
+    from src.kora import chiefs
+    for loy in (80.0, 30.0, 10.0):
+        text = render.attachment_tip(loy, "humeur")
+        rows = theme.with_terms([(text, theme.C.lin, "mini")])
+        whole = " ".join(r[0] for r in rows)
+        assert not re.search(r"\d\.\d", whole), whole
+        assert whole.count("Le chef tout proche") <= 1 and whole.count("de 0 à 100") == 1, whole
+        assert whole.count(f"ous {chiefs.OBEY:.0f}") + whole.count(f"ous {chiefs.LEAVE:.0f}") <= 3, whole
+    del band
+
+
+def test_the_goal_does_not_jump_when_alerts_come_and_go(monkeypatch):
+    """0084 puis 0087 du testeur : le chemin du premier village, sous les
+    alertes, sautait de haut en bas a chaque alerte qui venait ou partait.
+    Il est en haut de la colonne : les alertes passent dessous."""
+    st, play = _play()
+    _frames(play, 2)
+    box = play.renderer.goal_box
+    assert box is not None
+    fake = [{"key": f"x{i}", "text": f"Alerte {i}", "tone": "alerte", "icon": "famine", "action": "tab_tribu"} for i in range(3)]
+    monkeypatch.setattr(objectifs, "alertes", lambda state: fake)
+    _frames(play, 2)
+    assert play.renderer.goal_box == box
+    # Les alertes sont dessous, sans le chevaucher.
+    first = play.renderer.alert_hits[0][0]
+    assert first[1] >= box[1] + box[3], (first, box)
+    monkeypatch.setattr(objectifs, "alertes", lambda state: [])
+    _frames(play, 2)
+    assert play.renderer.goal_box == box
+
+
+def test_a_clan_card_says_clan_and_its_attachment_once():
+    """0010 du testeur : la fiche d'un clan disait "Bande" et redisait
+    "Attachement : 80" sous la jauge d'attachement."""
+    from src.kora import chiefs
+    from test_textes_et_bulles import _two_clans
+    st, play = _play()
+    clan = next(b for b in _two_clans(st) if not chiefs.is_chief_band(st, b))
+    info = band_summary(st, clan.id)
+    lines = band_lines(info)
+    assert lines[0].startswith("Clan  ·  "), lines
+    assert not any(line.startswith("Attachement :") for line in lines), lines
+    assert any(g["label"] == "Attachement" for g in render.band_gauges(st, clan, info))
+
+
+def _shown_with(st, band, **change) -> dict:
+    """Ce que l'ecran dit si la prevision de l'ecran (bands.provisions)
+    etait autre (change) : la memoire d'entre deux semaines est reecrite,
+    les memoires de l'objectif et de la barre videes."""
+    bands.provisions(st, band)
+    key, value, seen = st.__dict__["_forecast_shown"][band.id]
+    prov = {**value, **change}
+    st.__dict__["_forecast_shown"][band.id] = (key, prov, seen)
+    st.__dict__.pop("_objectifs", None)
+    st.__dict__.pop("_screen_view", None)
+    return prov
+
+
+def test_a_tight_winter_still_far_is_said_without_an_alert():
+    """Joue sur la sauvegarde du testeur (2026-12-08) : au printemps, "la
+    bande d'Ilta : reserve a la limite, au plus bas 33 vivres dans 52
+    semaines" (l'hiver d'APRES, tout l'ete pour remplir la reserve) ; et,
+    corrige, "passe l'hiver" EN VERT a cote de "au plus bas 18 vivres" pour
+    46 bouches. Une limite pour un hiver encore loin : orange, dite, sans
+    alerte ni pastille ; la meme limite avec l'hiver dans 10 semaines : un
+    risque (bands.near : la meme regle que le vide)."""
+    st, play, band = _autumn()
+    need = band.population
+    prov = _shown_with(st, band, out=None, short=0, low=int(need * 0.4), low_at=50, winter_in=38)
+    assert bands.food_verdict(prov) == "tient" and bands.tight_later(prov)
+    shown = _shown(st, band)
+    assert shown["jauge"] == "juste l'hiver prochain", shown
+    assert shown["fiche"].startswith("Si elle reste ici, l'hiver prochain sera à la limite"), shown
+    assert str(int(need * 0.4)) in shown["fiche"] and "50 semaines" in shown["fiche"], shown
+    assert shown["alerte"] == "", shown
+    assert shown["barre"].startswith("L'hiver prochain sera à la limite pour la bande"), shown
+    assert "passe l'hiver" not in " ".join(shown.values()), shown
+    food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
+    assert food["badge"] == 0, food
+    # L'hiver qui l'amene commence dans 10 semaines : un risque.
+    assert bands.food_verdict({**prov, "winter_in": 10}) == "juste"
+    # Le vide suit la meme regle : 30 semaines, l'hiver dans 22 -> une alerte.
+    assert bands.food_verdict({**prov, "out": 30, "short": 80, "low": 0, "low_at": 30, "winter_in": 22}) == "vide"
+    assert bands.food_verdict({**prov, "out": 30, "short": 80, "low": 0, "low_at": 30, "winter_in": 40}) == "loin"
+
+
+def test_an_empty_reserve_is_said_empty():
+    """Joue sur la sauvegarde du testeur (2026-12-08) : la fiche du clan
+    disait "0" et "epuises dans 1 sem.", la barre "0 vivres, epuises dans 1
+    sem." : deja vide, la faim vient cette semaine (bands.emptied)."""
+    st, play, band = _autumn()
+    band.stock = 0.0
+    prov = _shown_with(st, band, out=1, short=12, low=0, low_at=1, stock=0)
+    assert bands.food_verdict(prov) == "vide" and bands.emptied(prov)
+    shown = _shown(st, band)
+    assert shown["jauge"] == "épuisés", shown
+    assert shown["alerte"].endswith(": vivres épuisés"), shown
+    assert shown["barre"].startswith("Les vivres de la bande d'Ilta sont épuisés : la faim vient cette semaine"), shown
+    assert "la faim vient cette semaine" in shown["fiche"], shown
+    food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
+    texts = " ".join(t for t, _c, _r in food["tip"])
+    assert "0 vivres, épuisés" in texts and "dans 1" not in texts, texts
+    alert = next(a for a in objectifs.alertes(st) if a["key"] == f"faim:{band.id}")
+    assert "sont épuisés : si elle reste où elle est, la faim vient cette semaine" in alert["tip"], alert["tip"]
+
+
+def test_the_column_and_the_bar_name_the_bands_in_the_same_order():
+    """Joue sur la sauvegarde du testeur (2026-12-08) : la bulle de la barre
+    nommait d'abord le clan de Nearsen (32 semaines) puis celui de Diar (30),
+    sa phrase du haut celui de Diar, la colonne de gauche Nearsen d'abord.
+    Partout : la reserve qui se vide le plus tot d'abord."""
+    st, play, band = _autumn()
+    st.clock.paused = True
+    other = st.bands[bands.split_band(st, band.id)]
+    _shown_with(st, band, out=12, short=40, low=0, low_at=12)
+    _shown_with(st, other, out=6, short=40, low=0, low_at=6)
+    food = objectifs.food_state(st, st.viewer)
+    rows = [text for text, _tone in food["rows"]]
+    first = objectifs._who(st, other)
+    assert rows[0].lower().startswith(first.lower()) and first.split(" ", 1)[1] in food["text"], (rows, food["text"])
+    keys = [a["key"] for a in objectifs.alertes(st) if a["key"].startswith("faim:")]
+    assert keys == [f"faim:{other.id}", f"faim:{band.id}"], keys

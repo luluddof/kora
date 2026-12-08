@@ -1,9 +1,13 @@
 """LA COLONNE DE GAUCHE : ce qui attend le joueur (2026-11-19).
 
-De haut en bas : les ALERTES (objectifs.alertes : une faim, un siege, un
-clan qui part... chacune un clic vers ou agir), les cartes d'evenement
-(render_panels.draw_event_cards, dessous), puis LE CHEMIN DU PREMIER
-VILLAGE (objectifs.chemin), qui se replie d'un clic sur son titre.
+De haut en bas : LE CHEMIN DU PREMIER VILLAGE (objectifs.chemin), qui se
+replie d'un clic sur son titre, puis les ALERTES (objectifs.alertes : une
+faim, un siege, un clan qui part... chacune un clic vers ou agir), puis les
+cartes d'evenement (render_panels.draw_event_cards). Le chemin en haut
+(2026-12-08, le testeur : sous les alertes, il sautait de haut en bas a
+chaque alerte qui venait ou partait) : rien au-dessus de lui ne change
+pendant que le temps passe ; ce qui vient et part (les alertes, les
+evenements) est dessous.
 
 Les rectangles cliquables : r.alert_hits [(rect, action)] (l'action est un
 choix de panneau : Play.side_click, partie_ecrans.py) et r.goal_hits
@@ -48,11 +52,11 @@ def column_top(r) -> int:
     return y
 
 
-def draw_alerts(r, state) -> int:
-    """Les alertes ; rend le y sous elles."""
+def draw_alerts(r, state, top: int | None = None) -> int:
+    """Les alertes, a partir de top (sous le chemin) ; rend le y sous elles."""
     # Une liste (2026-11-27) : deux alertes peuvent mener au meme endroit.
     r.alert_hits = []
-    y = column_top(r)
+    y = column_top(r) if top is None else top
     items = objectifs.alertes(state)
     if not items:
         return y
@@ -117,19 +121,20 @@ def _detail_rows(f, details, width: int) -> list[tuple[str, bool, bool]]:
     return out
 
 
-def draw_goal(r, state, ui, top: int) -> None:
-    """Le chemin du premier village, sous les cartes d'evenement ; puis la
-    fiche de l'alerte survolee (par-dessus la colonne)."""
-    _draw_goal(r, state, ui, top)
-    draw_alert_tip(r)
+def draw_goal(r, state, ui, top: int) -> int:
+    """Le chemin du premier village, en haut de la colonne ; rend le y sous
+    lui (les alertes, dessous). La fiche d'une etape ou d'une alerte survolee :
+    draw_alert_tip, apres toute la colonne (render.draw)."""
+    box = _draw_goal(r, state, ui, top)
+    return top if box is None else box[1] + box[3] + 6
 
 
-def _draw_goal(r, state, ui, top: int) -> None:
+def _draw_goal(r, state, ui, top: int):
     r.goal_hits = {}
     r.goal_box = None
     goal = objectifs.chemin(state)
     if goal is None:
-        return
+        return None
     folded = bool(ui.get("goal_folded")) if isinstance(ui, dict) else False
     steps = goal["steps"]
     cur = goal["current"]
@@ -142,11 +147,11 @@ def _draw_goal(r, state, ui, top: int) -> None:
     # Le bas de la colonne : la fiche epinglee d'un lieu, sinon le bouton des cartes.
     floor = getattr(r, "left_floor", r.screen.get_height() - 60)
     if top + h > floor:
-        # Pas la place sous les cartes : replie.
+        # Pas la place (une petite fenetre) : replie.
         folded = True
         h = 82
         if top + h > floor:
-            return
+            return None
     rect = (COL_X, top, COL_W, h)
     # Toute la fiche prend le clic (seul le titre agit) : rien ne passe a la carte.
     r.goal_box = rect
@@ -207,6 +212,7 @@ def _draw_goal(r, state, ui, top: int) -> None:
                 y += 17
     if folded:
         theme.text(r.screen, f"{done} étape{'s' if done > 1 else ''} sur {len(steps)} · clic : le détail", "mini", C.cendre, (COL_X + 32, y + 1), COL_W - 44)
+    return rect
 
 
 def _step_tip(r, step, key, rect) -> None:

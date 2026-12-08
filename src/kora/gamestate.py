@@ -155,6 +155,17 @@ def human_dead(state: GameState, tid: int) -> bool:
     return not any(b.tribe_id == tid and b.population > 0 for b in state.bands.values())
 
 
+def between(state: GameState) -> int:
+    """LE MOMENT D'ENTRE DEUX SEMAINES que l'ecran a vu : le nombre de pas
+    finis par sim.TickRunner. Ce que l'ecran garde pour le milieu d'une semaine
+    (state "_mid_step" : bands.provisions, objectifs._memo, la fiche, la
+    barre, le journal) porte ce numero, et ne sert au milieu d'un pas que
+    s'il a ete pris juste avant lui (jamais une valeur gardee il y a des
+    semaines, pour une bande qu'on n'avait pas regardee depuis). Seulement
+    l'ecran : la simulation ne le lit jamais."""
+    return state.__dict__.get("_between", 0)
+
+
 def note(state: GameState, kind: LogKind, text: str, where: Hex | None = None, to: int = PLAYER_TRIBE_ID) -> None:
     log_of(state, to).add(kind, text, state.clock.year, state.clock.week, where=where)
 

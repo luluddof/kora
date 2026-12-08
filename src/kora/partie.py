@@ -57,7 +57,7 @@ from src.kora.layout import (
     TREE_ZOOM_STEP,
     zoom_at,
 )
-from src.kora.log import FILTER_ALL, LogKind, merged_text, repeat_key, terrain_fr
+from src.kora.log import FILTER_ALL, LogKind, repeat_key, repeat_text, terrain_fr
 from src.kora.persist import (
     SaveWriter,
     default_save_path,
@@ -757,7 +757,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         for t in self.toasts:
             t["age"] += dt
         self.toasts = [t for t in self.toasts if t["age"] < TOAST_LIFE]
-        if log_of(self.state, self.state.viewer).seq > self.last_log_seq:
+        # Les nouvelles du journal entre deux semaines seulement (2026-12-08) :
+        # au milieu d'une semaine, la dalle "Famine : 1 mort" venait avant
+        # que la fiche et la barre ne disent la semaine qui l'a amenee.
+        if "_mid_step" not in self.state.__dict__ and log_of(self.state, self.state.viewer).seq > self.last_log_seq:
             fresh = [e for e in log_of(self.state, self.state.viewer).entries if e.seq > self.last_log_seq]
             for entry in fresh:
                 # Une nouvelle qui se repete (la famine de chaque semaine) :
@@ -766,8 +769,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 same = next((t for t in self.toasts if t.get("key") == key), None)
                 if same is not None:
                     same["texts"].append(entry.text)
-                    count = len(same["texts"])
-                    same.update(text=f"{merged_text(same['texts'])} ({count} fois)", age=0.0, seq=entry.seq, hex=entry.hex)
+                    same.update(text=repeat_text(same["texts"]), age=0.0, seq=entry.seq, hex=entry.hex)
                     continue
                 self.toasts.append(
                     {

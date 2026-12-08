@@ -1044,12 +1044,18 @@ def band_lines_extra(state, band) -> list[str]:
         return [f"Chef de la tribu : {lead}"]
     if band.kind == "armee":
         return [f"Chef de guerre : {lead}"]
-    out = [f"Clan {francais.de(lead)}", f"Attachement : {band.loyalty:.0f} ({mood(state, band)})"]
+    # L'attachement d'un clan du joueur : sa jauge le dit (render.band_gauges),
+    # la ligne ne le redit pas (2026-12-08 : "Attachement 80" deux fois).
+    gauge = band.tribe_id == state.viewer
+    parts = [] if gauge else [f"Attachement : {band.loyalty:.0f} ({mood(state, band)})"]
     if gains_autonomy(state, band):
         # Un monde plein : il attend son tour (releve.py libere des places).
-        out[1] += "  ·  " + autonomy_text(state, band)
+        parts.append(autonomy_text(state, band))
     if band.notables:
-        out[1] += "  ·  anciens : " + ", ".join(p.name for p in band.notables)
+        parts.append("anciens : " + ", ".join(p.name for p in band.notables))
+    out = [f"Clan {francais.de(lead)}"]
+    if parts:
+        out.append("  ·  ".join(parts))
     return out
 
 

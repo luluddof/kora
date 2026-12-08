@@ -117,6 +117,7 @@ from src.kora.gamestate import (  # noqa: F401
     PLAYER_TRIBE_ID,
     GameState,
     Pov,
+    between,
     human_dead,
     humans,
     is_human,
@@ -398,6 +399,7 @@ def band_summary(state: GameState, band_id: int) -> dict | None:
         # fiche les ecrit en clair, le reste en ocre).
         "extra_plain": len(plain),
         "army": band.kind == "armee",
+        "clan": band.kind != "armee" and not band.village and band.leader is not None and not chiefs.is_chief_band(state, band),
         "force": band_force(state, band),
         "obeys": chiefs.obeys(state, band),
         "hunger": hunger,
@@ -482,6 +484,9 @@ def band_lines(info: dict) -> list[str]:
     ne pas grandir et bouger quand la faim arrive (2026-12-04)."""
     if info.get("army"):
         head = f"Troupe  ·  {info['population']} guerriers  ·  force {info.get('force', 0):.0f}"
+    elif info.get("clan"):
+        # Un clan (2026-12-08 : sa fiche disait "Bande", sous "Clan d'Urraur").
+        head = f"Clan  ·  {info['population']} personnes"
     else:
         head = f"Bande  ·  {info['population']} personnes"
     lines = [
@@ -1471,7 +1476,9 @@ class TickRunner:
     plusieurs centaines de millisecondes. Le resultat est celui de tick :
     memes phases, meme ordre, et rien ne change la partie entre deux
     morceaux : un ordre du joueur attend la fin du pas (after) ; les caches
-    de la phase sont mis de cote pendant que l'ecran dessine (PHASE_MEMOS).
+    de la phase sont mis de cote pendant que l'ecran dessine (PHASE_MEMOS),
+    et l'ecran sait qu'il dessine une semaine a moitie faite (state
+    "_mid_step" : il montre la prevision d'entre deux semaines).
     Entre deux pas, il fait aussi les travaux qu'on lui confie (job : la
     sauvegarde, en morceaux, sur une partie qui ne bouge pas). En pause, il
     termine le pas en cours mais n'en commence pas d'autre. Il mesure aussi :
@@ -1538,10 +1545,16 @@ class TickRunner:
         )
         for name in PHASE_MEMOS:
             setattr(state, name, None)
+        # L'ecran dessine au milieu d'une semaine (l'horloge a avance, la
+        # collecte n'est peut-etre pas faite) : ce qu'il dit de l'avenir (la
+        # prevision des vivres, les alertes, l'objectif) reste celui d'entre
+        # deux semaines (bands.provisions, objectifs._memo ; 2026-12-08).
+        state.__dict__["_mid_step"] = True
 
     def _bring_back(self) -> None:
         if self._aside is None:
             return
+        self.state.__dict__.pop("_mid_step", None)
         tick_memo, memo, phase = self._aside
         self._aside = None
         tech.swap_tick_memo(tick_memo)
@@ -1579,6 +1592,9 @@ class TickRunner:
         done = self._job_done
         self.steps, self._job_done = None, None
         if done is None:
+            # Le moment d'entre deux semaines change : ce que l'ecran a garde
+            # avant ne vaut plus au milieu du pas suivant (between).
+            self.state.__dict__["_between"] = between(self.state) + 1
             self.step_ms = self._work * 1000.0
             self._work = 0.0
             self._done_in_window += 1

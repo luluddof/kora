@@ -118,6 +118,23 @@ def merged_text(texts: list[str]) -> str:
     return _COUNTED.sub(lambda m: f"{m.group(1)} {francais.accorde(total, m.group(3))}", merged, count=1)
 
 
+def repeat_text(texts: list[str]) -> str:
+    """La dalle d'une nouvelle qui se repete (partie : la famine de chaque
+    semaine), dite comme le journal la dit : la somme, et EN COMBIEN DE FOIS
+    ("Famine : 2 morts dans la bande d'Ilta, en 2 fois." quand le journal
+    dit deux fois "1 mort" ; 2026-12-08, le testeur lisait "2 morts... (2
+    fois)" comme 4 morts) ; sans nombre a additionner, "(3 fois)"."""
+    if len(texts) < 2:
+        return texts[0] if texts else ""
+    merged = merged_text(texts).rstrip()
+    end = "." if merged.endswith(".") else ""
+    base = merged[:-1] if end else merged
+    nums = [_DIGITS.findall(t) for t in texts]
+    if all(len(n) == 1 for n in nums):
+        return f"{base}, en {len(texts)} fois."
+    return f"{base} ({len(texts)} fois){end}"
+
+
 def group_repeats(rows: list) -> list[dict]:
     """[{entry (la plus recente), first (la plus ancienne), count, text}],
     dans l'ordre des lignes : les lignes CONSECUTIVES qui se repetent
