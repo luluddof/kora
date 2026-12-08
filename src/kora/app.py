@@ -171,8 +171,9 @@ def _new_boot(worlds, setup: dict | None, sw: int, sh: int, say=None):
     pid = planets.choose(setup.get("planet"), random.Random(setup["seed"]))
     say("La planète se prépare...", 0.1)
     world = worlds.fresh(pid)
-    say("Les peuples s'installent...", 0.4)
-    state = new_game(world, setup=setup)
+    # Ses etapes a elle (les peuples, les petits peuples, la vue) : la barre
+    # avance pendant ses deux a trois secondes.
+    state = new_game(world, setup=setup, progress=say)
     return _start_view(state, partie_carte.first_player_band(state), sw, sh)
 
 

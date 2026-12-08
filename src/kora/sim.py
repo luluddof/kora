@@ -1199,11 +1199,16 @@ def new_game(
     minor_peoples: int | None = None,
     setup: dict | None = None,
     others: dict | None = None,
+    progress=None,
 ) -> GameState:
     """Une partie neuve. setup (menu de demarrage) : "name", "color" et
     "bonuses" (tech.START_BONUSES) de la tribu du joueur. others
     (multijoueur) : {place: setup} des autres joueurs, places 2 a 4
-    (steppe, foret, cote) ; les places libres restent a l'IA."""
+    (steppe, foret, cote) ; les places libres restent a l'IA. progress(texte,
+    part) : ou en est la preparation (l'ecran de chargement, app._loading ;
+    2026-12-08 : deux a trois secondes sans que la barre bouge) ; elle ne
+    change rien a la partie."""
+    say = progress or (lambda _text, _part: None)
     if world is None:
         world = _default_world()
     clock = Clock()
@@ -1234,6 +1239,7 @@ def new_game(
         {Terrain.FORET},
         {Terrain.COTE},
     ]
+    say("Les peuples choisissent leur terre...", 0.2)
     if world.rivers:
         # Les nouvelles planetes : chacun au hasard sur un continent (la graine
         # de la partie : la meme pour tous les joueurs).
@@ -1276,7 +1282,9 @@ def new_game(
         # Les petites cartes des tests restent a 4 peuples.
         minor_peoples = (MINOR_START_PLANET if world.rivers else MINOR_START) if world.width >= 300 else 0
     if minor_peoples:
+        say("Les petits peuples s'installent...", 0.45)
         add_minor_peoples(st, minor_peoples)
+    say("Chacun regarde autour de lui...", 0.65)
     recompute_vision(st)
     memory.update(st)
     _note_spotted_enemies(st)

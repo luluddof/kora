@@ -1023,13 +1023,17 @@ class MapInput:
                 # une fiche, la colonne de gauche n'attaque pas l'etranger dessous.
                 self.start_drag(event.button, event.pos)
                 if event.button == 3:
-                    foe = None if self.renderer.covered(mx, my) else self._foe_under(mx, my)
+                    foe = None if self.renderer.covered(mx, my) or self.ghost_click(mx, my) else self._foe_under(mx, my)
                     self.right_press = {"at": event.pos, "target": foe}
         elif event.button == 1:
             mx, my = event.pos
             ui_hit = hud_hit(self.renderer.hud_hits, mx, my)
             if ui_hit == "pause":
                 self.toggle_pause()
+                return None
+            if ui_hit == "pause_tag":
+                # L'etiquette : venue seule, la pause mene a sa cause.
+                self.pause_tag_click()
                 return None
             if isinstance(ui_hit, tuple) and ui_hit[0] == "speed":
                 self.set_speed(ui_hit[1])
@@ -1173,6 +1177,10 @@ class MapInput:
                 # Dessine par-dessus la carte sans etre un bouton (une nouvelle
                 # sans lieu, une fiche, une legende, le corps du chemin) : le
                 # clic s'arrete la, il ne donne pas d'ordre sur la carte.
+                return None
+            if self.ghost_click(mx, my):
+                # Ce qui etait la il y a un instant (une nouvelle effacee, une
+                # carte fermee d'un double clic) : pas d'ordre (Play.ghost_click).
                 return None
             shift = bool(pygame.key.get_mods() & pygame.KMOD_SHIFT)
             if defer:

@@ -8,6 +8,10 @@ a 60 images par seconde) et ses evenements viennent d'un fichier d'ordres :
 cliquer, glisser (une main qui hesite), la molette, les touches, survoler,
 attendre. Apres chaque ordre, une image de l'ecran (la souris y est dessinee)
 et le temps des images pendant l'ordre (une image figee : plus de 50 ms).
+Un ECRAN DE CHARGEMENT (app._loading) n'est pas une image figee : l'ordre dit
+ses textes et sa duree, et chacun a son image (NNNN-chargement-K.png ;
+2026-12-08 : le lancement d'une partie se comptait "image figee de 3 s, sans
+message", le testeur ne voyait pas les ecrans qui le disaient).
 
 Sa partie n'est jamais touchee : une COPIE dans le dossier de l'essai, et les
 sauvegardes du jeu vont dans ce dossier (persist.default_save_path detourne).
@@ -92,6 +96,8 @@ def send(folder: Path, orders: list[str], timeout: float = 180.0) -> int:
         line = f"[{r['ordre']}] {r['images']} images en {r['duree_s']:.1f} s ; moyenne {r['moyenne_ms']:.0f} ms, pire {r['pire_ms']:.0f} ms"
         if r["figees"]:
             line += f" ; {r['figees']} image(s) figee(s) (> {FROZEN_MS:.0f} ms)"
+        if r.get("chargements"):
+            line += f" ; ecran de chargement {r['chargement_ms'] / 1000.0:.1f} s : " + " / ".join(r["chargements"])
         if r.get("erreur"):
             line += f" ; ORDRE NON COMPRIS : {r['erreur']}"
             code = 1
@@ -129,6 +135,14 @@ class Pilot:
         self.images.mkdir(exist_ok=True)
         self.next_n = 0
         self.current = None  # (n, ordre, generateur, debut, periodes, erreur)
+        # Les ecrans de chargement de l'ordre en cours (loading) : leurs
+        # textes, leur duree ; une periode qui en a montre un n'est pas figee.
+        # Il reste a l'ecran jusqu'a la premiere image du jeu (shown : la
+        # premiere image de la partie se peint sous "La carte se dessine...").
+        self.loads: list = []
+        self.load_ms = 0.0
+        self.loaded = False
+        self.shown = False
         self.ticks = 0
         self.given = -1
         self.last_tick = time.perf_counter()
@@ -273,6 +287,7 @@ class Pilot:
         except (ValueError, IndexError, AttributeError) as e:
             gen, err = self.idle(1), str(e)
         self.current = [item["n"], item["ordre"], gen, time.perf_counter(), [], err]
+        self.loads, self.load_ms, self.loaded = [], 0.0, False
 
     def finish(self):
         n, order, _gen, t0, periods, err = self.current
@@ -288,6 +303,7 @@ class Pilot:
             "n": n, "ordre": order, "image": str(img), "images": len(periods),
             "duree_s": time.perf_counter() - t0, "moyenne_ms": sum(periods) / len(periods),
             "pire_ms": max(periods), "figees": sum(1 for p in periods if p > FROZEN_MS), "erreur": err,
+            "chargements": list(self.loads), "chargement_ms": self.load_ms,
         }
         tmp = self.results / f"{n:04d}.tmp"
         tmp.write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
@@ -316,9 +332,29 @@ class Pilot:
         ms = real_tick(fps)
         now = time.perf_counter()
         if self.current is not None:
-            self.current[4].append((now - self.last_tick) * 1000.0)
+            period = (now - self.last_tick) * 1000.0
+            if self.loaded:
+                self.load_ms += period
+            else:
+                self.current[4].append(period)
+        self.loaded = self.shown
         self.last_tick = now
         return ms
+
+    def flipped(self):
+        """Une image du jeu est montree : l'ecran de chargement s'en va."""
+        self.shown = False
+
+    def loading(self, text: str):
+        """Un ecran de chargement vient d'etre montre (app._loading) : son
+        texte, et son image a cote de celle de l'ordre."""
+        self.shown = True
+        if self.current is None:
+            return
+        self.loaded = True
+        k = len(self.loads)
+        self.loads.append(text)
+        self.pg.image.save(self.pg.display.get_surface(), str(self.images / f"{self.current[0]:04d}-chargement-{k}.png"))
 
 
 class _Clock:
@@ -374,6 +410,20 @@ def serve(folder: Path, game: Path | None, w: int, h: int, window: bool) -> int:
         return real_set_mode((w, h), flags, *a, **k)
 
     pygame.display.set_mode = set_mode
+    real_loading = app._loading
+
+    def loading(renderer, text, part=None):
+        real_loading(renderer, text, part)
+        pilot.loading(text)
+
+    app._loading = loading
+    real_flip = pygame.display.flip
+
+    def flip(*a, **k):
+        pilot.flipped()
+        return real_flip(*a, **k)
+
+    pygame.display.flip = flip
     (folder / "en_marche").write_text(str(os.getpid()), encoding="utf-8")
     try:
         app.run()
