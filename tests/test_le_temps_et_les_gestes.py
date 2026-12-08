@@ -651,7 +651,7 @@ def test_the_end_of_a_path_behind_the_planet_is_not_drawn_on_the_rim(monkeypatch
     cx, cy, f, d = view_params(play.zoom, W, H, HUD_HEIGHT)
 
     def label_drawn() -> bool:
-        return any(h == 35 for _x, _y, _w, h in play.renderer.keep_rects)
+        return play.renderer.route_label is not None
 
     yaw, pitch, roll = play.cam()
     found = {}

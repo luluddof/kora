@@ -1175,6 +1175,9 @@ class Renderer:
         # Vos unites a l'ecran (le jeton, la couronne, le nombre) : la fiche
         # d'une case ne s'y pose pas (draw_hover, theme.place_near).
         self.keep_rects = []
+        # "3 semaines" au bout du chemin de la bande choisie, tel qu'il est
+        # dessine ((rect, texte), ou None : _route_label_place).
+        self.route_label = None
         for band_id, (bx, by, radius) in spots.items():
             band = state.bands[band_id]
             if bx < -40 or by < -40 or bx > w + 40 or by > h + 40:
@@ -1303,9 +1306,18 @@ class Renderer:
             render_panels.draw_event_modal(self, state, ui)
         # La liste des modes de carte, ouverte : par-dessus la carte et ses fiches.
         self.draw_map_menu()
-        if self.finder_tip is not None:
+        # Une fenetre par-dessus (une carte a decider, la fondation, une
+        # crise) voile la barre et la carte : leurs bulles (les comptes,
+        # l'age, la pause, le repere) ne passent pas dessus (2026-12-08,
+        # quatrieme tour : la bulle de "Pause : une décision" restait sur la
+        # carte que son clic venait d'ouvrir).
+        veiled = ui.get("event_open") is not None or ui.get("found") is not None or ui.get("situation_open") is not None
+        if self.finder_tip is not None and not veiled:
             theme.tooltip(self.screen, self.finder_tip[0], self.finder_tip[1][0] + 30, self.finder_tip[1][1], 300, avoid=self.finder_tip[1])
-        draw_age_tip(self, state)
+        if veiled:
+            self.account_tip = self.journal_tip = None
+        else:
+            draw_age_tip(self, state)
         if menu_open:
             self.draw_menu()
 
@@ -2266,13 +2278,45 @@ class Renderer:
                 point=points.point_of(state.world, band), aim=points.aim_of(state.world, band),
             )
             unit = "semaine" if weeks <= 1 else "semaines"
-            label_w = theme.font("petit_gras").size(f"{weeks} {unit}")[0]
-            self._outlined_text(theme.font("petit_gras"), f"{weeks} {unit}", C.os, ex + 10 + label_w / 2, ey - 12)
-            # Le but et sa duree : la fiche d'un lieu ne s'y pose pas (2026-12-03 :
-            # pres de la bande, elle cachait "2 semaines", ce qu'on venait d'ordonner).
+            font = theme.font("petit_gras")
+            text = f"{weeks} {unit}"
+            label = self._route_label_place(font.size(text), ex, ey)
             keep = getattr(self, "keep_rects", None)
+            if label is not None:
+                lx, ly, lw, lh = label
+                self._outlined_text(font, text, C.os, lx + lw / 2, ly + lh / 2)
+                self.route_label = (label, text)
+                # Le but et sa duree : la fiche d'un lieu ne s'y pose pas (2026-12-03 :
+                # pres de la bande, elle cachait "2 semaines", ce qu'on venait d'ordonner).
+                if keep is not None:
+                    keep.append((lx - 2, ly - 2, lw + 4, lh + 4))
             if keep is not None:
-                keep.append((ex - 9, ey - 26, label_w + 24, 35))
+                keep.append((ex - 9, ey - 9, 18, 18))
+
+    def _route_label_place(self, size, ex: int, ey: int):
+        """OU POSER "3 semaines" pres du but du chemin (2026-12-08, quatrieme
+        tour : toujours a droite, il passait sous l'onglet Savoirs). A droite,
+        a gauche, dessous ou dessus du but : la premiere place qui tient dans
+        l'ecran sans toucher l'interface (la barre du haut, les onglets, la
+        colonne de gauche, la fiche, les nouvelles, les panneaux :
+        finder_covers) ; aucune : pas d'etiquette (le but, lui, reste)."""
+        tw, th = size
+        sw, sh = self.screen.get_size()
+        avoid = self.finder_covers() + [(0, 0, sw, HUD_HEIGHT)]
+        spots = (
+            (ex + 10, ey - 12 - th // 2),
+            (ex - 10 - tw, ey - 12 - th // 2),
+            (ex - tw // 2, ey + 11),
+            (ex - tw // 2, ey - 14 - th),
+        )
+        for x, y in spots:
+            rect = (int(x), int(y), tw, th)
+            if rect[0] < 2 or rect[1] < HUD_HEIGHT or rect[0] + tw > sw - 2 or rect[1] + th > sh - 2:
+                continue
+            if any(theme.overlap(rect, r) for r in avoid):
+                continue
+            return rect
+        return None
 
     def draw_menu(self) -> None:
         w, h = self.screen.get_size()
@@ -2774,8 +2818,10 @@ class Renderer:
         Decisions, l'arbre, la Tribu, la legende des ressources la
         couvraient ; rien ne s'ouvre sur la barre du haut, elle se lit
         toujours). La plus longue forme qui tient avant `right` ("En pause",
-        "Espace : reprendre" ; sinon le mot seul) ; un clic (ou Espace)
-        relance le temps. Rend sa fiche au survol, ou None."""
+        "Espace : reprendre" ; sinon le mot seul). Arretee par le joueur, un
+        clic (ou Espace) relance le temps ; venue seule, un clic mene a sa
+        cause (partie.Play.pause_tag_click). Rend sa fiche au survol, ou
+        None."""
         if not clock.paused:
             return None
         speeds_end = max(rx + rw for rx, _ry, rw, _rh in layout["speeds"].values())
@@ -2790,9 +2836,12 @@ class Renderer:
         theme.panel(self.screen, tag, "carte_survol" if over else "carte")
         pygame.draw.rect(self.screen, C.ocre_jaune if not over else C.braise, (x + 1, y + 4, 4, h - 8), border_radius=2)
         tone = C.braise if over else C.ocre_jaune
+        # Juste apres une pause venue seule, Espace attend un instant
+        # (partie.RESUME_GUARD) : la ligne s'eteint le temps qu'il revienne.
+        held = bool(getattr(self, "pause_held", False))
         if rest:
             self.screen.blit(bold.render(head, True, tone), (x + 14, y + 2))
-            self.screen.blit(small.render(rest, True, C.lin), (x + 14, y + 18))
+            self.screen.blit(small.render(rest, True, C.cendre if held else C.lin), (x + 14, y + 18))
         else:
             self.screen.blit(bold.render(head, True, tone), (x + 12, y + (h - bold.get_height()) // 2))
         layout["pause_tag"] = tag
@@ -2800,18 +2849,21 @@ class Renderer:
         if not over:
             return None
         again = (f"Clic ou Espace : il reprend à la vitesse {clock.speed}.", C.lin, "mini")
+        # Venue seule, la pause : un clic sur l'etiquette mene a sa cause
+        # (partie.Play.pause_tag_click ; 2026-12-08, quatrieme tour : la bulle
+        # renvoyait a une nouvelle qui pouvait s'effacer) ; Espace relance.
+        space = (f"Espace : il reprend à la vitesse {clock.speed}.", C.lin, "mini")
         if why == "une décision":
             return ([("Le temps s'est arrêté : une carte à décider", C.os, "petit_gras"),
-                     ("Elle attend à gauche (E pour la liste). Sans réponse, elle se décide d'office à son échéance.", C.lin, "mini"),
-                     again, ("Le menu (Échap), Réglages : ne plus s'arrêter pour une décision.", C.cendre, "mini")], tag)
+                     ("Clic ici : la carte s'ouvre. Y répondre relance le temps ; sans réponse, elle se décide d'office à son échéance.", C.lin, "mini"),
+                     space, ("Le menu (Échap), Réglages : ne plus s'arrêter pour une décision.", C.cendre, "mini")], tag)
         if why == "famine":
             # Laquelle (2026-12-08, joue sur la partie du testeur : deux
-            # clans affames a quatre semaines d'ecart, deux pauses "famine"
-            # pareilles) : Play.pause_who.
+            # clans affames a quatre semaines d'ecart) : Play.pause_who.
             who = getattr(self, "pause_who", "") or "Une de vos bandes"
             return ([("Le temps s'est arrêté : une famine commence", C.os, "petit_gras"),
-                     (f"{who} meurt de faim : sa nouvelle, en bas à droite, y mène la caméra.", C.lin, "mini"),
-                     again, ("Le menu (Échap), Réglages : ne plus s'arrêter pour une famine.", C.cendre, "mini")], tag)
+                     (f"{who} meurt de faim. Clic ici : la caméra y va.", C.lin, "mini"),
+                     space, ("Le menu (Échap), Réglages : ne plus s'arrêter pour une famine.", C.cendre, "mini")], tag)
         return ([("Le temps est arrêté", C.os, "petit_gras"), again], tag)
 
     def hud_season(self, state, selected_id=None) -> tuple:
@@ -2869,6 +2921,9 @@ class Renderer:
         # joue sur la sauvegarde du testeur).
         year, week, _calendar = hud_date(state)
         season, calendar, band = self.hud_season(state, selected_id)
+        # La date et la saison de la barre : les autres ecrans disent les
+        # memes (render_decisions : "an 6, automne").
+        layout["date_shown"] = (year, week, season)
         self.screen.blit(theme.medallion(SEASON_ICONS.get(season, "printemps"), 18, "normal", C.froid if season is Season.HIVER else None), (8, (HUD_HEIGHT - 40) // 2))
         theme.text(self.screen, SEASON_FR[season], "h2", C.os, (56, 4), shadow=True)
         season_w = theme.font("h2").size(SEASON_FR[season])[0]

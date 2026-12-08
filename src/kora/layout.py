@@ -209,9 +209,12 @@ def _contains(rect: tuple[int, int, int, int], mx: int, my: int) -> bool:
 
 
 def hud_hit(layout: dict, mx: int, my: int):
-    # L'etiquette "En pause" de la barre (render.Renderer._draw_time) : un
-    # clic relance le temps, comme le bouton.
-    if _contains(layout["pause"], mx, my) or ("pause_tag" in layout and _contains(layout["pause_tag"], mx, my)):
+    # L'etiquette de la pause (render.Renderer._draw_pause_tag) : venue
+    # seule, elle mene a sa cause ; sinon elle relance le temps, comme le
+    # bouton (partie.Play.pause_tag_click).
+    if "pause_tag" in layout and _contains(layout["pause_tag"], mx, my):
+        return "pause_tag"
+    if _contains(layout["pause"], mx, my):
         return "pause"
     if "age" in layout and _contains(layout["age"], mx, my):
         return "age"
@@ -232,7 +235,10 @@ def hud_hit(layout: dict, mx: int, my: int):
 
 
 MENU_ITEMS = (
-    ("reprendre", "Reprendre"),
+    # "Retour à la partie" (2026-12-08, quatrieme tour : "Reprendre" ne
+    # relancait pas le temps arrete, et le promettait) : le menu se ferme,
+    # le temps garde son etat ; la barre dit comment le relancer.
+    ("reprendre", "Retour à la partie"),
     ("sauvegarder", "Sauvegarder"),
     ("copie", "Sauvegarder une copie"),
     ("reglages", "Réglages"),

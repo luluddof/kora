@@ -8,6 +8,9 @@ sa partie (copiee) ; sur la branche essai/temps (avec "textes et bulles" et
 servait de l'ordinateur : ni fenetre visible, ni souris).
 Deuxieme tour : 2026-12-08 (section 8 : ce qu'un testeur qui ne connait pas
 le code a vu en jouant l'ensemble assemble).
+Troisieme tour, le meme jour (section 9 : le temps qui s'arrete seul, la
+saison de sa bande) ; quatrieme tour, le meme jour (section 10 : ce qui
+disparait sous la souris, la pause qui mene a sa cause, un savoir a portee).
 
 Les cinq defauts (sa partie, 1536 x 864, son ecran) :
   1. Le temps repart tout seul au chargement d'une partie.
@@ -619,9 +622,10 @@ Le joueur a repondu oui a deux questions :
         finie), mais le test croyait "semaine de l'horloge - 1". Le test
         compare maintenant a la date de chaque semaine finie (prise par
         on_week) et exige des images ou l'horloge a deja avance ; il passe
-        (avec test_carte_graphique : 21 passent). l'empreinte (tools/empreinte.py
-    check empreinte.json, sur le code final) : IDENTIQUE (robot 417
-    semaines, idle 313) ; accents --dry : 0 texte a changer.
+        (avec test_carte_graphique : 21 passent).
+  - L'empreinte (tools/empreinte.py check empreinte.json, sur le code
+    final) : IDENTIQUE (robot 417 semaines, idle 313) ; accents --dry : 0
+    texte a changer.
   - En reseau, l'horloge ne passe pas par TickRunner.frame : jamais de
     "_mid_step", les nouvelles n'y attendent pas week_seq (on_week n'y est
     pas pose).
@@ -676,3 +680,298 @@ Le joueur a repondu oui a deux questions :
   sur la saison -> find_band) ; README : "Le temps s'arrête seul quand une
   carte à décider arrive ou qu'une famine commence (en solo ; Réglages pour
   l'enlever)" et "la saison de la barre est celle de votre bande".
+
+
+10. QUATRIEME TOUR (2026-12-08) : ce qui disparait sous la souris, la
+    pause qui mene a sa cause, un savoir a portee
+
+Un testeur qui ne connait pas le code a joue l'assemblage avec le troisieme
+tour : la pause, son reglage, la saison et le repere marchent, d'apres lui.
+Ses defauts dans ce chantier :
+  1. En pause, les nouvelles s'effacaient en quelques secondes, et la bulle
+     de "Pause : famine" y renvoyait ("sa nouvelle, en bas à droite").
+  2. Un clic sur une nouvelle qui s'effacait : la bande choisie partait
+     pour une marche de 4 semaines.
+  3. La famine arretait le temps encore et encore (dont le clan qu'il
+     venait de scinder pour le sauver).
+  4. Repondre a la carte qui avait arrete le temps ne le relancait pas ;
+     le bouton "Reprendre" du menu ne relancait rien non plus.
+  5. Espace appuye au moment ou le temps s'arretait seul defaisait la
+     pause, qu'il n'avait pas vue.
+  6. Le panneau Decisions disait "an 6, hiver", la barre "Automne".
+  7. "3 semaines", au bout du chemin, passait sous l'onglet Savoirs.
+  8. Un savoir devenait possible, rien n'etait a l'etude, et rien ne le
+     disait au moment meme : des semaines de recherche perdues.
+  9. Apres "Commencer la partie" ou "Tutoriel", l'ecran restait fige 2 a 3
+     secondes, sans message.
+
+10.1 LES CAUSES
+  - POURQUOI LA METHODE NE LES AVAIT PAS VUS : au troisieme tour, j'ai
+    verifie que la pause ARRIVE (la bonne semaine, la bonne etiquette, la
+    bonne bulle), pas ce que le joueur fait ENSUITE. En jouant, je
+    relancais chaque pause aussitot (Espace a l'ordre suivant) ; je ne
+    suis jamais reste en pause a lire la bulle, a chercher ce qu'elle
+    montrait, a cliquer dessus, a repondre puis a attendre que le temps
+    reparte. Le testeur, lui, s'arrete, lit, clique, repond : les neuf
+    defauts sont tous APRES la pause, ou autour (le lancement, la carte).
+    Et l'outil de jeu pilote ne voyait pas les ecrans de chargement (9).
+  1. Play._frame faisait vieillir les nouvelles au temps reel (age += dt),
+    pause ou pas ; la bulle de la famine renvoyait a l'une d'elles.
+  2. Un clic va a ce qui est sous la souris A CETTE IMAGE : la nouvelle
+    effacee entre deux images, le clic tombait sur la carte (un ordre de
+    marche). La meme famille, cherchee partout : la carte d'evenement
+    fermee par le premier clic d'un double clic (le second tombait sur la
+    carte), le menu et les Reglages fermes, un panneau ferme, un bouton de
+    la fiche qui s'eteint, le repere de la bande qui s'en va, la crise et
+    la fondation fermees ; le clic droit (l'attaque d'un etranger) aussi.
+  3. La pause de famine etait PAR BANDE (Band.famine_tick de chaque bande,
+    8 semaines sans faim) : deux clans affames a quelques semaines
+    d'ecart, deux pauses ; le clan scinde pour le sauver avait sa propre
+    faim, donc sa propre pause.
+  4. _pause_reason, la carte decidee, remettait pause_why a None et
+    laissait l'horloge arretee : "En pause", et le joueur devait relancer
+    sans que rien ne le dise. "Reprendre" (le menu) fermait le menu : le
+    menu retient le temps sans le mettre en pause, et fermer le menu ne
+    touchait pas a la pause.
+  5. Espace relancait des la premiere image apres la pause venue seule.
+  6. render_decisions prenait la saison du village (sans village : le
+    calendrier, clock.season) ; la barre, depuis le troisieme tour, celle
+    de la bande. Cherche ailleurs : la barre, la fiche, la bulle de la
+    saison, les nouvelles disent la saison du lieu ; seul
+    situations._season (la simulation) lit le calendrier, laisse (son
+    texte est dans l'empreinte).
+  7. L'etiquette etait toujours posee a droite du but, sans regarder
+    l'interface ; sa place reservee (keep) aussi.
+  8. L'alerte "Aucun savoir à l'étude" existait, dans la colonne de gauche
+    parmi d'autres ; aucune nouvelle ne disait qu'un savoir venait de
+    devenir possible (dans une partie neuve, aucun ne l'est avant la
+    semaine 7 environ).
+  9. Le lancement d'une partie neuve dure 2 a 4 secondes et a ses ecrans
+    de chargement (un texte, une barre) ; mais tools/partie_pilotee.py ne
+    les voyait pas : il comptait le lancement comme UNE image figee de 3 s
+    "sans message", et le testeur joue par cet outil. Dans le jeu
+    lui-meme, la plus longue etape (sim.new_game : les peuples, les petits
+    peuples, la vue) n'avait qu'un message ("Les peuples s'installent...")
+    pendant une a deux secondes, la barre immobile ; et la premiere image
+    de la partie (environ 0,6 s, sous "La carte se dessine...") etait
+    comptee figee.
+
+10.2 CE QUI CHANGE
+  - partie.py :
+      * Les nouvelles (Play._frame) : en pause ou menu ouvert, celles du
+        journal (avec une "kind") ne vieillissent pas ; les reponses a un
+        geste du joueur (Play.toast : "Partie sauvegardée.") vieillissent.
+      * GHOST_CLICK = 0,5 s : Play.shields garde, image par image, ce qui
+        prenait les clics par-dessus la carte (_shields_now : cover_rects
+        de la barre, des fiches, de la colonne de gauche, des nouvelles,
+        des legendes ; panel_rects ; la boite du menu, des Reglages, de
+        la carte d'evenement, de la crise, de la fondation ; le repere de
+        la bande). Play.ghost_click(mx, my) : un clic la ou une de ces
+        choses etait montree il y a moins de 0,5 s ne donne JAMAIS d'ordre
+        (partie_carte : le clic gauche sur la carte, la cible du clic
+        droit). Les bulles n'en sont pas : elles ne prennent pas les clics
+        et suivent la souris (sinon, apres avoir survole un lieu, la carte
+        ne prendrait plus de clic pendant une demi-seconde).
+      * La famine : une pause par EPISODE du peuple. _week_done prend les
+        bandes du peuple affamees cette semaine (famine_tick >= week_mark,
+        le compte des semaines a la fin de la precedente) ; la pause vient
+        seulement si le peuple a passe plus de FAMINE_PAUSE_GAP = 8
+        semaines sans AUCUNE bande affamee (famine_last). Une bande scindee
+        ou qui rejoint, un autre clan affame dans l'episode : pas de pause.
+      * _auto_pause(why, before) : pourquoi, quand (auto_paused_at), et les
+        cartes qui attendaient deja (cards_before_pause).
+      * _pause_reason : la carte qui a arrete le temps est decidee -> s'il
+        en reste une venue depuis (pas avant la pause), la pause la garde
+        et l'etiquette la nomme ; sinon le temps REPART (en solo, aucune
+        carte, crise ou menu ouvert). Une pause du joueur (pause_why None)
+        reste.
+      * RESUME_GUARD = 0,5 s (_resume_held) : juste apres une pause venue
+        seule, Espace, le bouton de la pause et un chiffre (la vitesse
+        change, le temps reste arrete) attendent ; l'etiquette eteint sa
+        ligne "Espace : reprendre" (Renderer.pause_held, C.cendre au lieu
+        de C.lin).
+      * pause_tag_click : un clic sur l'etiquette, venue seule, mene a sa
+        cause : la carte a decider s'ouvre (open_event) ; la camera va sur
+        la bande affamee et la choisit (find_band ; reunie ou morte : la
+        bande du peuple qui a eu faim en dernier). Arretee par le joueur :
+        le clic relance, comme le bouton.
+      * _learnable_news (dans _week_done) : un savoir devient possible et
+        rien n'est a l'etude -> "Un savoir est à votre portée :
+        Cueillette. Rien n'est à l'étude : choisissez-en un (T, ou clic
+        ici)." (plusieurs : "Des savoirs sont à votre portée : A, B ou C
+        (et 2 autres)."), dans l'ordre du chemin (objectifs.next_techs),
+        12 s (RESEARCH_TOAST_LIFE), un clic ouvre l'arbre ; l'alerte de la
+        colonne de gauche vient a la meme fin de semaine. Pas si une
+        recherche vient de finir (_research_news le dit deja), pas deux a
+        la fois. Le temps ne s'arrete pas. Une partie chargee part des
+        savoirs deja possibles (learnable_seen) : rien au chargement.
+  - partie_carte.py : "pause_tag" -> pause_tag_click ; ghost_click sur le
+    clic gauche et la cible du clic droit.
+  - layout.py : hud_hit rend "pause_tag" avant "pause" ; le menu dit
+    "Retour à la partie" (la cle reste "reprendre").
+  - render.py :
+      * _draw_pause_tag : la ligne eteinte (pause_held) ; les bulles "Clic
+        ici : la carte s'ouvre. Y répondre relance le temps ; sans
+        réponse, elle se décide d'office à son échéance." et "Le clan de
+        Nearsen meurt de faim. Clic ici : la caméra y va." ; "Espace : il
+        reprend à la vitesse 5." ; plus de renvoi a une nouvelle.
+      * _route_label_place : "3 semaines" a droite, a gauche, dessous ou
+        dessus du but, la premiere place dans l'ecran qui ne touche ni la
+        barre du haut ni rien de finder_covers (onglets, colonne de
+        gauche, fiche, nouvelles, panneaux) ; aucune : pas d'etiquette (le
+        but reste). Renderer.route_label = (rect, texte) tel que dessine.
+      * Une fenetre par-dessus (carte d'evenement, fondation, crise) voile
+        les bulles de la barre (comptes, age, pause, repere, journal) :
+        TROUVE EN JOUANT, la bulle de "Pause : une décision" restait sur
+        la carte que son clic venait d'ouvrir.
+      * La barre publie sa date montree : hud_hits["date_shown"] = (annee,
+        semaine, saison du lieu).
+  - render_decisions.py : l'en-tete prend l'annee et la saison de la barre
+    (date_shown ; sinon hud_season).
+  - sim.new_game(..., progress=None) : trois etapes dites ("Les peuples
+    choisissent leur terre...", "Les petits peuples s'installent..." s'il
+    y en a, "Chacun regarde autour de lui...") ; la partie ne change pas
+    (empreinte IDENTIQUE). app._new_boot les passe a l'ecran de
+    chargement : 7 messages, la barre avance.
+  - tools/partie_pilotee.py : un ecran de chargement (app._loading) n'est
+    pas une image figee ; l'ordre dit sa duree et ses textes ("ecran de
+    chargement 3.8 s : La partie se prépare... / ..."), chacun a son image
+    (NNNN-chargement-K.png) ; le chargement compte jusqu'a la premiere
+    image du jeu (Pilot.shown, flipped : pygame.display.flip est
+    surveille).
+  - tests/test_le_temps_et_les_gestes.py : l'etiquette du chemin se lit
+    dans renderer.route_label (sa place n'est plus fixe).
+
+10.3 COMMENT C'EST VERIFIE
+  - Tests (ce qui est DESSINE) : tests/test_pause_et_saison.py, 22 (13 au
+    troisieme tour, 9 de plus) : une minute en pause puis 30 s de menu,
+    la nouvelle du journal est toujours dessinee, "Partie sauvegardée."
+    s'en va ; relance, la nouvelle s'en va a son heure ; Espace, le
+    bouton de la pause et le bouton "3" juste apres la pause : le temps
+    reste arrete (la vitesse 3 est gardee), la ligne de l'etiquette plus
+    sombre (mesuree en pixels), puis vive, et Espace relance ; un clic ou
+    une nouvelle vient de s'effacer : aucun ordre (click_map espionne,
+    clic droit : aucune cible), 0,6 s plus tard il marche ; une carte
+    fermee d'un double clic, le menu ferme par "Retour à la partie" :
+    aucun ordre ; la famine : une pause, la bande scindee
+    puis un autre clan 4 semaines apres : aucune, un nouvel episode apres
+    10 semaines : une, le clic sur l'etiquette choisit la bande ; repondre
+    a la carte relance le temps ; deux cartes : la pause reste sur la
+    seconde ; une pause du joueur reste ; la bulle ne dit plus "en bas à
+    droite", le clic ouvre la carte, sa bulle ne passe pas sur la carte
+    ouverte ; l'en-tete des Decisions = la saison de la barre (semaine 41 :
+    l'hiver au calendrier, l'automne a l'equateur ou est la bande) ; "3
+    semaines" : le but juste a gauche de l'onglet Savoirs, l'etiquette a
+    gauche du but ; un but partout sur l'ecran (tous les 48 x 36
+    pixels) : l'etiquette dans l'ecran, jamais sur la barre, les onglets,
+    la colonne de gauche, la fiche, les nouvelles, ou pas du tout ; un
+    savoir a portee : la nouvelle a la semaine 5 au plus tard, une seule,
+    l'alerte dessinee, le clic ouvre les savoirs ;
+    une recherche finie : sa nouvelle a elle, pas "à votre portée" ; une
+    partie neuve dit ses trois etapes.
+  - JOUE (le jeu pilote entier, 1536x864, APPDATA isole, copies dans
+    essais_temps/t4) :
+      * PARTIE NEUVE, deux fois (Nouvelle partie, Commencer) : 7 ecrans de
+        chargement, la barre qui avance, 2,1 s puis 3,4 s ; plus d'image
+        figee au lancement. Vitesse 3 : "Un savoir est à votre portée :
+        Cueillette. Rien n'est à l'étude..." et l'alerte, sur l'image de la
+        semaine 21 (le moment exact de sa venue : prouve par le test, pas
+        mesure en jouant) ; un clic dessus : l'arbre, sur Cueillette.
+        Vitesse 5 : "Pause : une décision", sa bulle ; clic sur
+        l'etiquette : "Une idée neuve" s'ouvre, la bulle ne passe pas
+        dessus ; repondue : la pause reste (une seconde carte, "Qui mènera
+        la tribu ?", venue la meme semaine) ; la seconde repondue : le
+        temps repart a la vitesse 5 ("Uranur mène désormais la tribu") ;
+        le double clic sur la reponse n'a laisse aucune fiche de lieu. Les
+        nouvelles sont restees pendant les pauses.
+      * PARTIE NEUVE, avec un journal des appels : la carte repondue,
+        _pause_reason relance ; "Pause : famine" (an 2 semaine 48), bulle
+        "La bande d'Ilta meurt de faim. Clic ici : la caméra y va." ; S
+        (la bande scindee) en pause, puis tout l'hiver : plus de pause de
+        famine (la pause suivante : une carte, an 3 semaine 37). Echap :
+        "Retour à la partie" ; un double clic dessus : le menu se ferme,
+        la pause reste, aucune fiche epinglee. Decisions : "Kora · an 3,
+        automne" = la barre "Automne". Un but pres de l'onglet Tribu : "2
+        semaines" a GAUCHE du but. La ligne "Espace : reprendre" eteinte
+        puis allumee (images 0170-0172). Continuer : 5 ecrans, 1,3 s.
+      * LA PARTIE DU TESTEUR (an 6, copiee), vitesse 5, de l'an 6
+        semaine 21 a l'an 7 semaine 37, chaque pause relancee : quatre
+        cartes (an 6 semaine 21, an 7 semaines 1, 24 et 37) et UNE famine
+        (an 6 semaine 48, le clan de Diar) ; plus de seconde pause pour
+        Nearsen a la semaine 52, comme le testeur l'avait eue (le defaut
+        3). La barre
+        "Hiver"/"Automne" = la fiche ; l'alerte "Aucun savoir à l'étude"
+        et sa bulle (les savoirs possibles).
+      * TUTORIEL : 7 ecrans de chargement, 3,8 s, aucune image figee ; la
+        partie s'ouvre en pause sur "Bienvenue".
+  - Suite entiere (sur le code final, 22 min, des essais d'autres
+    chantiers tournant en meme temps) : 1177 passent, 1 echoue :
+    test_notes (les parties automatiques de carte-du-depot et
+    d'ajouter-un-systeme retardent : les fonctions nouvelles ; c'est
+    `notes.py write`, laisse a l'assemblage, consigne).
+  - L'empreinte (tools/empreinte.py check empreinte.json, sur le code
+    final) : IDENTIQUE (robot 417 semaines, idle 313) ; accents --dry :
+    0 texte a changer.
+
+10.4 CE QUI RESTE IMPARFAIT
+  - La nouvelle "à votre portée" n'est pas refaite si d'autres savoirs
+    deviennent possibles pendant qu'elle est encore la : elle reste vraie,
+    mais incomplete (l'alerte de gauche, elle, les dit tous).
+  - Le clic sur une nouvelle qui ouvre un panneau : le second clic d'un
+    double clic tombe dans le panneau (pas sur la carte : aucun ordre).
+  - Les bulles d'un texte coupe (theme.end_frame) peuvent encore, rarement,
+    passer sur une fenetre ouverte.
+  - situations._season (la simulation) lit le calendrier : une crise peut
+    parler d'une autre saison que la barre (son texte est dans
+    l'empreinte).
+  - La garde d'Espace est prouvee par les tests et la ligne eteinte vue en
+    jouant ; je n'ai pas reussi, en jouant, a appuyer Espace dans la
+    demi-seconde (l'outil envoie ses ordres apres avoir lu l'image). Le
+    clic sur une nouvelle effacee : prouve par les tests ; le double clic
+    sur une carte et sur le menu : vus en jouant.
+  - Le jeu pilote tourne en temps reel ENTRE mes ordres (pendant que je
+    lis les images) : une "Espace qui n'arretait pas le temps" etait une
+    famine venue entre deux ordres, puis mon Espace qui la relancait. Pas
+    un defaut du jeu, mais il faut le savoir en jouant par l'outil.
+  - Les temps de lancement mesures pendant que d'autres essais tournaient
+    sur la machine ; pas d'exe construit (consigne).
+
+10.5 REGLES NOUVELLES (a reporter dans docs/code/ajouter-un-systeme.txt,
+     section 4, a leur theme)
+  - UN CLIC LA OU UNE CHOSE CLIQUABLE A DISPARU IL Y A MOINS DE 0,5 S NE
+    DONNE JAMAIS D'ORDRE (partie.GHOST_CLICK, Play.ghost_click) : tout ce
+    qui prend les clics par-dessus la carte est dans Play._shields_now ;
+    une chose nouvelle qui en prend s'y ajoute. Pas les bulles.
+  - EN PAUSE, LES NOUVELLES NE VIEILLISSENT PAS (seules les reponses a un
+    geste du joueur s'effacent).
+  - UNE BULLE NE RENVOIE JAMAIS A CE QUI PEUT DISPARAITRE : la chose
+    elle-meme mene a sa cause (un clic sur l'etiquette ouvre la carte, va
+    a la bande).
+  - LA FAMINE ARRETE LE TEMPS UNE FOIS PAR EPISODE DU PEUPLE (8 semaines
+    sans aucune bande affamee entre deux).
+  - REPONDRE A CE QUI A ARRETE LE TEMPS LE RELANCE (sauf s'il reste une
+    autre cause venue avec ; une pause du joueur reste) ; la bulle le dit.
+  - APRES UNE PAUSE VENUE SEULE, ESPACE ATTEND 0,5 S (partie.RESUME_GUARD),
+    et l'etiquette le montre.
+  - UNE MARQUE SUR LA CARTE EVITE TOUTE L'INTERFACE (la barre du haut, les
+    onglets, la colonne de gauche, la fiche, les nouvelles) : elle change
+    de cote, ou ne se dessine pas.
+  - LA SAISON MONTREE EST CELLE DU LIEU, PARTOUT : un ecran qui dit une
+    date prend celle de la barre (hud_hits["date_shown"]).
+  - UN BOUTON DIT CE QU'IL FAIT : "Retour à la partie" ferme le menu, le
+    temps garde son etat (le menu retient le temps sans le mettre en
+    pause ; fermer le menu ne defait pas une pause choisie).
+  - UNE FENETRE OUVERTE (carte d'evenement, fondation, crise) VOILE LES
+    BULLES DE LA BARRE.
+  - UN LANCEMENT LONG DIT CE QU'IL FAIT (une etape par seconde au plus,
+    la barre avance) ; tools/partie_pilotee.py compte un ecran de
+    chargement a part, jusqu'a la premiere image du jeu, et en sort les
+    images.
+  A reporter aussi : carte-du-depot (partie : RESUME_GUARD, GHOST_CLICK,
+  _resume_held, pause_tag_click, _auto_pause, _learnable_now,
+  _learnable_news, _shields_now, _remember_shields, ghost_click,
+  famine_last, week_mark ; render : _route_label_place, route_label,
+  pause_held, hud_hits["date_shown"] ; layout.hud_hit "pause_tag" ;
+  sim.new_game(progress) ; partie_pilotee : Pilot.shown, flipped) ;
+  README : "un clic sur l'étiquette de la pause mène à sa cause",
+  "répondre à la carte relance le temps", "Retour à la partie".

@@ -223,7 +223,12 @@ def draw_decisions(r, state, ui) -> None:
     screen.blit(title_font.render("Décisions", True, GOLD), (bx + 36, by + 12))
     homes = sites.of_tribe(state, me, "village")
     where = f" · {places.name(homes[0])}" if homes else ""
-    sub = f"{tribe.name}{where} · an {state.clock.year}, {season_fr(state.world.hex_season(homes[0].hex) if homes else state.clock.season()).lower()} · prestige {tribe.prestige}  ·  [D]"
+    # L'annee et la saison de la BARRE (2026-12-08, quatrieme tour : "an 6,
+    # hiver", celle du calendrier, quand la barre et la fiche disaient
+    # "Automne" ; la saison montree est celle du lieu : Renderer.hud_season).
+    shown = (getattr(r, "hud_hits", None) or {}).get("date_shown")
+    year, season = (shown[0], shown[2]) if shown else (state.clock.year, r.hud_season(state)[0])
+    sub = f"{tribe.name}{where} · an {year}, {season_fr(season).lower()} · prestige {tribe.prestige}  ·  [D]"
     theme.text(screen, sub, "mini", NOTE, (bx + 38, by + 42))
     theme.button(screen, close, "Fermer [Échap]", "second", True, _hover(close, mx, my))
     tips: list = []
