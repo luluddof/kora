@@ -202,6 +202,85 @@ def deposit(state, band_id: int) -> float:
     return amount
 
 
+# --- la reserve du lieu ou est la bande ------------------------------------------
+
+
+def larder(state, band) -> Site | None:
+    """LA RESERVE DU LIEU OU ELLE SE TIENT (2026-12-08, tour 5, le testeur :
+    Camper, Deposer 185 vivres avant l'hiver, puis la bande morte de faim sur
+    son campement, 172 vivres dedans ; seul Reprendre l'aurait nourrie, et
+    l'IA, elle, y puisait d'elle-meme) : le campement ou la cache de son
+    peuple ou elle est (own_site_at), s'il garde des vivres. Elle les mange
+    quand les siens sont finis (eat_larder) ; la meme regle pour tous les
+    peuples. None : pas de lieu, un village (son grenier est sa reserve), une
+    troupe."""
+    if band.village or band.kind == "armee" or band.population <= 0:
+        return None
+    here = own_site_at(state, band)
+    return here if here is not None and here.kind in ("camp", "cache") and here.store > 0 else None
+
+
+def eat_larder(state, band, missing: float) -> float:
+    """La bande prend a la reserve du lieu ou elle est (larder) ce qui manque
+    a sa semaine (sim.collect_food_steps, avant la faim) ; rend ce qu'elle a
+    pris."""
+    here = larder(state, band)
+    if here is None or missing <= 0:
+        return 0.0
+    took = min(here.store, missing)
+    here.store -= took
+    return took
+
+
+def larder_food(state, band) -> list:
+    """systems.LARDER : [(lieu, son genre, ses vivres, ce qu'il en reste
+    d'une semaine a l'autre, les autres bandes de son peuple qui s'y tiennent
+    (leurs ids))] pour ce qui PREVOIT les vivres de la bande
+    (bands.provisions : elle en compte SA PART, ce que les autres n'y
+    prendront pas) ; [] sans reserve la."""
+    here = larder(state, band)
+    if here is None:
+        return []
+    rot = CACHE_ROT if here.kind == "cache" else CAMP_ROT
+    others = tuple(
+        b.id for b in sorted(state.bands.values(), key=lambda b: b.id)
+        if b.id != band.id and b.tribe_id == band.tribe_id and b.population > 0 and not b.village
+        and b.kind != "armee" and own_site_at(state, b) is here
+    )
+    return [(here.id, here.kind, here.store, 1.0 - rot * _bonus(state, here.tribe_id).cache_decay, others)]
+
+
+def food_advice(state, band, prov=None) -> list[tuple[str, bool]]:
+    """systems.FOOD_ADVICE : GARDER CE QUI DEBORDE (2026-12-08, tour 5, le
+    testeur : chaque hiver tuait le quart du peuple, la reserve pleine au
+    maximum avant l'hiver). La prevision perd des vivres au plafond de la
+    reserve avant de manquer (bands.provisions, "spill") : un campement ou
+    une cache les garde, et la bande les mange quand les siens sont finis
+    (larder). Seulement ce qui se fait ICI ; [] sinon. (conseil, suffit-il
+    seul a combler le manque ?)."""
+    if prov is None or prov.get("spill", 0) < 1 or prov.get("walk") or band.village or band.kind == "armee":
+        return []
+    here = own_site_at(state, band)
+    know = _bonus(state, band.tribe_id)
+    short = prov.get("short", 0) if prov.get("out") is not None else 0
+    if here is not None and here.kind in ("camp", "cache"):
+        room = capacity(state, here) - here.store
+        if room < 1:
+            return []
+        where = "au campement" if here.kind == "camp" else "dans la cache"
+        kept = min(prov["spill"], room)
+        return [(f"sa réserve pleine, déposez le reste {where} (Déposer) : environ {kept:.0f} vivres de plus pour l'hiver", kept >= short)]
+    if not camp_block(state, band.id):
+        kept = min(prov["spill"], CAMP_STORE + know.cache_cap)
+        return [(f"campez ici (Camper) puis, sa réserve pleine, déposez-y le reste (Déposer) : environ {kept:.0f} vivres de plus pour l'hiver", kept >= short)]
+    if here is None and know.caches > 0 and len(of_tribe(state, band.tribe_id, "cache")) < know.caches and _land(state, band.position):
+        kept = min(prov["spill"], know.cache_cap)
+        return [(f"sa réserve pleine, déposez le reste dans une cache, ici (Déposer) : environ {kept:.0f} vivres de plus pour l'hiver", kept >= short)]
+    # Sans campement : apprendre Huttes et campements (learning.food_advice :
+    # ce qui deborde APRES la fin de l'etude ; sinon, pour les hivers suivants).
+    return []
+
+
 def withdraw_block(state, band_id: int) -> str:
     band = state.bands.get(band_id)
     if band is None:

@@ -61,7 +61,7 @@ from src.kora.layout import (
     zoom_at,
 )
 from src.kora.log import FILTER_ALL, SEASON_THE, LogKind, repeat_key, repeat_text, shown_text, terrain_fr
-from src.kora.render import band_place_fr, band_who_fr
+from src.kora.render import band_place_fr, band_who_fr, shown_inspect
 from src.kora.persist import (
     SaveWriter,
     default_save_path,
@@ -1169,7 +1169,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         elif gesture and self._pin_seen is not None and self._pin_seen[0] == self.pinned_hex:
             pin_info = self._pin_seen[1]
         else:
-            pin_info = hex_inspect(self.state, self.pinned_hex)
+            pin_info = shown_inspect(self.state, self.pinned_hex)
             self._pin_seen = (self.pinned_hex, pin_info)
         if self.ui["village_open"] is not None:
             vsite = self.state.sites.get(self.ui["village_open"])
@@ -1199,7 +1199,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 hx = token[0].position
                 sx, sy = token[1]
             if hx is not None:
-                hover_info = hex_inspect(self.state, hx)
+                hover_info = shown_inspect(self.state, hx)
             if hover_info is not None:
                 # Le sol de la forme sous la souris, ou sous le jeton (le
                 # monde sans grille).

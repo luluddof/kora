@@ -318,7 +318,7 @@ def draw_tribe(r, state, layout, ui) -> None:
         else:
             label = f"{name} (chef)" if is_heart else f"Clan {francais.de(name)}"
         _text(r, r.small, r._fit(r.small, label, 176), TEXT, cols["clan"] + 16, y + 4)
-        _text(r, r.small, str(band.population), SOFT, cols["gens"], y + 4)
+        _text(r, r.small, str(r.shown_count(state, band)), SOFT, cols["gens"], y + 4)
         if is_heart:
             _text(r, r.tiny, "cœur de la tribu", GOLD, cols["att"], y + 6)
         else:
@@ -496,7 +496,7 @@ def draw_villages(r, state, layout, ui) -> None:
         r.draw_village_icon(site, cols["nom"] + 10, y + 12, color, 5)
         label = places.name(site) + (" (le chef)" if is_heart else "")
         _text(r, r.small, r._fit(r.small, label, cols["gens"] - cols["nom"] - 40), TEXT, cols["nom"] + 30, y + 3)
-        _text(r, r.small, str(band.population), SOFT, cols["gens"], y + 3)
+        _text(r, r.small, str(r.shown_count(state, band)), SOFT, cols["gens"], y + 3)
         stab = villages.stability(state, site, band)
         tint = GOOD if stab >= 50 else WARN if stab >= villages.UNREST else BAD
         _loyalty_bar(r, cols["stab"], y + 9, 80, stab, tint)

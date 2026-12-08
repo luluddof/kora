@@ -342,6 +342,64 @@ def weeks_left(state, tribe_id: int, tech_id: str) -> int:
     return int(-(-left // rate)) if rate > 0 else 999
 
 
+def _food_tip(state, band, prov: dict, tech_id: str, most: float, what: str) -> tuple[str, bool, bool] | None:
+    """Un savoir qui garderait de quoi manger : seulement s'il peut s'etudier
+    maintenant (status : pas verrouille, pas absent, pas d'une autre voie).
+    Ce qu'il garderait (au plus "most") : ce que la reserve perd a son
+    plafond APRES la fin de l'etude (bands.provisions "spill_weeks" ;
+    weeks_left), pas avant. Le 2026-12-08 (tour 5, en jouant sa partie) :
+    "apprenez Fumage et sechage, environ 145 vivres de plus pour l'hiver",
+    24 semaines d'etude quand l'hiver venait dans 18 et que tout le
+    debordement tombait avant : le conseil mentait. Fini trop tard pour cet
+    hiver, il est dit pour les suivants (s'il garde au moins une semaine de
+    plus). (conseil, suffit-il seul ?, trop tard pour cet hiver ?), ou None."""
+    if tech_id not in TECHS or most < 1:
+        return None
+    now = status(state, band.tribe_id, tech_id)
+    if now not in ("disponible", "en_cours"):
+        return None
+    study = weeks_left(state, band.tribe_id, tech_id)
+    gain = min(most, sum(lost for k, lost in prov.get("spill_weeks", ()) if k > study))
+    name = TECHS[tech_id].name
+    if gain < 1:
+        if prov.get("spill", 0) < 1 or study >= 999:
+            return None
+        when = francais.nombre(study, "semaine")
+        doing = f"finissez {name}" if now == "en_cours" else f"apprenez {name} (Savoirs)"
+        return f"{doing} pour les hivers suivants : {what}, mais {when} d'étude, trop tard pour celui-ci", False, True
+    doing = f"finissez {name} (à l'étude)" if now == "en_cours" else f"apprenez {name} (Savoirs)"
+    short = prov.get("short", 0) if prov.get("out") is not None else 0
+    return f"{doing} : {what}, environ {gain:.0f} vivres de plus pour l'hiver", gain >= short, False
+
+
+def food_advice(state, band, prov=None) -> list[tuple[str, bool]]:
+    """systems.FOOD_ADVICE : APPRENDRE DE QUOI GARDER CE QUI DEBORDE (2026-12-08,
+    tour 5, le testeur : chaque hiver tuait le quart du peuple, la reserve
+    pleine au maximum avant l'hiver ; en mesurant sa partie, appris seul,
+    Fumage ne sauvait pas l'hiver d'une bande trop nombreuse). Fumage et
+    sechage (des semaines de reserve en plus), Huttes et campements (un
+    campement garde le reste) : ce que la reserve perd a son plafond apres
+    la fin de l'etude (_food_tip), et s'il suffit seul a combler le manque
+    ("short"). Un savoir fini trop tard pour cet hiver : un seul conseil pour
+    les suivants (Fumage d'abord : il garde sans geste), apres les autres."""
+    if prov is None or prov.get("spill", 0) < 1 or band.village or band.kind == "armee":
+        return []
+    tribe = state.tribes.get(band.tribe_id)
+    if tribe is None:
+        return []
+    need = max(1.0, prov["need"])
+    spill = prov["spill"]
+    tips = []
+    add = TECHS["fumage"].effects.get("stock_weeks", 0) if "fumage" in TECHS else 0
+    weeks = prov.get("cap_weeks") or round(prov.get("cap", 0) / need)
+    tips.append(_food_tip(state, band, prov, "fumage", min(spill, add * need), f"{weeks + add} semaines de réserve par personne"))
+    if bonuses(tribe).camps <= 0:
+        tips.append(_food_tip(state, band, prov, "huttes", min(spill, sites.CAMP_STORE), "un campement garde le reste"))
+    now = [(text, alone) for text, alone, late in filter(None, tips) if not late]
+    later = [(text, alone) for text, alone, late in filter(None, tips) if late]
+    return now + later[:1]
+
+
 def choose(state, tribe_id: int, tech_id: str) -> bool:
     """Commencer (ou reprendre) l'apprentissage d'un savoir disponible."""
     if tech_id not in TECHS or status(state, tribe_id, tech_id) != "disponible":
