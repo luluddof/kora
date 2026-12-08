@@ -1288,8 +1288,8 @@ lente, bandes dessinees petites a taille fixe.
     (2) OUI a la saison de SA BANDE dans la barre du haut ; (3) "fait"
     (Windows toujours a 125 %) : l'image nette, l'interface dessinee a
     l'echelle de Windows, un reglage "Taille de l'interface". (1) et (2)
-    avec le troisieme tour du temps ; (3) etudiee a part (spec 2026-12-08-
-    l-image-nette.txt), un chantier a elle, publie apres.
+    avec le troisieme tour du temps ; (3) etudiee a part (branche essai/dpi),
+    un chantier a elle, publie apres.
   - Le troisieme tour (spec du temps, section 9) : en solo, le temps
     s'arrete a la fin de la semaine ou arrive une carte a decider ("Pause :
     une decision") ou une famine qui commence ("Pause : famine", la bulle
@@ -1330,7 +1330,7 @@ lente, bandes dessinees petites a taille fixe.
     Empreinte : deux changements voulus du jeu (la "source chaude" ne se
     choisit plus sans savoir camper ; la moitie scindee au meme point),
     chacun prouve seul.
-  - L'IMAGE NETTE (spec 2026-12-08-l-image-nette.txt, branche essai/dpi) :
+  - L'IMAGE NETTE (sa spec est sur la branche essai/dpi, pas encore ici) :
     une facade de pygame dessine en coordonnees logiques sur des pixels
     vrais ; a 100 % l'image est identique au pixel pres (72 vues sur 80 ;
     les 8 autres : la nouvelle ligne des Reglages) ; le reglage "Taille de
