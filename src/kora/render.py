@@ -94,7 +94,7 @@ from src.kora import (
 from src.kora.sim import band_count_line, band_hunger, band_lines, band_slot_order, band_summary, fight_lines, inspect_lines
 from src.kora.bands import costs_of
 from src.kora import memory
-from src.kora.gamestate import GameState, between, human_dead, log_of
+from src.kora.gamestate import GameState, between, held_hit, human_dead, log_of, screen_held
 from src.kora.types import Hex, Season
 from src.kora.vision import enemy_band_visible, is_explored, is_visible, vision_of
 from src.kora.world import axial_to_offset, offset_to_axial
@@ -112,6 +112,11 @@ from src.kora.layout import (  # noqa: F401
     BAND_HINT,
     BAND_ROW,
     COMMERCE_TAB,
+    HALT_HINT,
+    HALT_LABEL,
+    HALT_SHORT_HINT,
+    StackHold,
+    can_halt,
     FILTER_BY_HIT,
     FILTER_CHIPS,
     HEX_SIZE,
@@ -295,6 +300,9 @@ PAUSE_GAP = 10
 # Le repere de la bande cachee (Renderer._draw_finder) : a tant de pixels
 # hors du disque de la planete, a tant au moins des bords de la carte.
 FINDER_OUT = 22
+# Le mot du repere : la touche, puis ce qu'elle retrouve (Renderer.finder_label).
+FINDER_KEY = "Tab"
+FINDER_LABEL = "votre bande"
 FINDER_MARGIN = 30
 # L'IMAGE QUI S'AFFINE (2026-12-02) : la camera au repos, l'image nette se
 # fait par morceaux ; tant de secondes de calcul par image au plus (un
@@ -1274,9 +1282,8 @@ class Renderer:
         # venait ou partait), puis les alertes, les cartes d'evenement ; sous
         # les panneaux ouverts.
         self.column_top = extra_y
-        col_y = render_objectifs.draw_goal(self, state, ui, render_objectifs.column_top(self))
-        col_y = render_objectifs.draw_alerts(self, state, col_y)
-        render_panels.draw_event_cards(self, state, ui, col_y)
+        # Elle ne bouge pas sous la souris (draw_column, 2026-12-08).
+        render_objectifs.draw_column(self, state, ui)
         render_objectifs.draw_alert_tip(self)
         if open_fight is None:
             # La dalle de bataille d'abord : les fiches du bandeau passent dessus.
@@ -1372,8 +1379,10 @@ class Renderer:
         l'ecran, ou sous la fiche de la bande, la colonne, un panneau), un
         jeton a sa couleur se pose : au bord du disque (FINDER_OUT pixels
         dehors) ou de l'ecran, dans sa direction ; a cote de ce qui la cache,
-        s'il y a la place. Une pointe montre ou elle est, "Tab" a l'oppose.
-        Il evite ce qui couvre la carte (finder_covers) en glissant le long du
+        s'il y a la place. Une pointe montre ou elle est ; a l'oppose, la
+        touche Tab (dessinee comme une touche du clavier) et "votre bande"
+        (2026-12-08, cinquieme tour, le testeur : "Tab" seul se lisait comme le
+        nom de la bande : finder_label). Il evite ce qui couvre la carte (finder_covers) en glissant le long du
         bord. Un clic (ou Tab) y va : partie_carte.find_band.
         self.finder : (son rectangle, la bande) ou None."""
         covers = self.finder_covers()
@@ -1399,10 +1408,12 @@ class Renderer:
         # (keep_rects, deja poses), sans les compter comme une cachette.
         avoid = covers + list(getattr(self, "keep_rects", ()) or ())
 
+        half = max(16, self.finder_label_width() // 2 + 2)
+
         def shape(px, py, uy):
-            # La pointe vers le bas : "Tab" au-dessus ; sinon dessous.
+            # La pointe vers le bas : "Tab : votre bande" au-dessus ; sinon dessous.
             ix, iy = int(px), int(py)
-            return (ix - 16, iy - 40, 32, 63) if uy > 0.5 else (ix - 16, iy - 16, 32, 46)
+            return (ix - half, iy - 40, 2 * half, 63) if uy > 0.5 else (ix - half, iy - 16, 2 * half, 46)
 
         def free(px, py, uy) -> bool:
             r = shape(px, py, uy)
@@ -1466,7 +1477,7 @@ class Renderer:
         pygame.draw.polygon(self.screen, C.os, [tip, (px + ux * 13 + side[0], py + uy * 13 + side[1]), (px + ux * 13 - side[0], py + uy * 13 - side[1])])
         if chiefs.is_chief_band(state, band):
             _draw_crown(self.screen, ix, iy - 15)
-        self._outlined_text(theme.font("mini_gras"), "Tab", C.os, px, py - 31 if uy > 0.5 else py + 21)
+        self.finder_label(px, py - 31 if uy > 0.5 else py + 21)
         rect = shape(px, py, uy)
         self.finder = (rect, band.id)
         self.cover.append(rect)
@@ -1483,6 +1494,25 @@ class Renderer:
                 where = "hors de l'écran"
             who = "La bande du chef" if chiefs.is_chief_band(state, band) else "Votre bande"
             self.finder_tip = ([(f"{who} est {where}", C.os, "petit_gras"), ("Clic ou Tab : y aller.", C.lin, "mini")], rect)
+
+    def finder_label_width(self) -> int:
+        f = theme.font("mini_gras")
+        return f.size(FINDER_KEY)[0] + 8 + 4 + f.size(FINDER_LABEL)[0]
+
+    def finder_label(self, cx: float, cy: float) -> None:
+        """Sous (ou sur) le repere : la touche Tab, dans un cadre de touche de
+        clavier, puis "votre bande" (2026-12-08, cinquieme tour : "Tab" seul
+        se lisait comme le nom de la bande)."""
+        f = theme.font("mini_gras")
+        key_w = f.size(FINDER_KEY)[0] + 8
+        h = f.get_height() + 2
+        x = int(cx - self.finder_label_width() / 2)
+        y = int(cy - h / 2)
+        pygame.draw.rect(self.screen, C.nuit, (x, y, key_w, h), border_radius=3)
+        pygame.draw.rect(self.screen, C.os, (x, y, key_w, h), 1, border_radius=3)
+        self.screen.blit(f.render(FINDER_KEY, True, C.os), (x + 4, y + 1))
+        text_w = f.size(FINDER_LABEL)[0]
+        self._outlined_text(f, FINDER_LABEL, C.os, x + key_w + 4 + text_w / 2, cy)
 
     def finder_covers(self) -> list:
         """Ce que le repere de la bande evite (et ce sous quoi la bande n'est
@@ -1611,11 +1641,32 @@ class Renderer:
             # Fonder le village, quand c'est possible : le but du debut, en avant.
             rank = "principal" if key == "village" and on and band.kind != "armee" else "second"
             theme.button(self.screen, rect, head, rank, on, hover, icon_key=icon, key_hint=key_hint, role="bouton_petit")
-        warn = hint != BAND_HINT and hint not in hints.values()
+        # ARRETER LA MARCHE (2026-12-08, cinquieme tour : rien ne l'arretait ;
+        # un clic sur la bande, ou Echap, la dechoisissait seulement, et une
+        # marche de 4 semaines partie par erreur l'a menee en savane en plein
+        # hiver). Pendant qu'elle marche, au bout de la ligne d'aide : un
+        # bouton, sa touche (Q), sa bulle ; il part avec la marche, et la
+        # ligne d'aide (du texte, pas un bouton) reprend sa place.
+        halt_rect = None
+        if can_halt(state, band):
+            label = HALT_LABEL
+            head, key_hint = split_hint(label)
+            hw = theme.font("petit_gras").size(head)[0] + 52
+            halt_rect = (bx + bw - 16 - hw, by + bh - 10 - 22, hw, 24)
+            layout["buttons"]["halt"] = halt_rect
+            hover = _contains(halt_rect, mx, my)
+            if hover:
+                hint = HALT_HINT
+            theme.button(self.screen, halt_rect, head, "second", True, hover, key_hint=key_hint, role="bouton_petit")
+        warn = hint != BAND_HINT and hint not in hints.values() and hint != HALT_HINT
         col = C.alerte if warn else C.cendre
         mini = theme.font("mini")
-        if mini.size(hint)[0] <= bw - 32:
-            theme.text(self.screen, hint, "mini", col, (bx + 16, by + bh - 10 - 18), bw - 32)
+        room = bw - 32 - (halt_rect[2] + 8 if halt_rect else 0)
+        if mini.size(hint)[0] <= room:
+            theme.text(self.screen, hint, "mini", col, (bx + 16, by + bh - 10 - 18), room)
+            return
+        if halt_rect is not None and hint == BAND_HINT:
+            theme.text(self.screen, HALT_SHORT_HINT, "mini", col, (bx + 16, by + bh - 10 - 18), room)
             return
         # L'aide d'un bouton trop longue pour sa ligne (« Ses murs sont trop
         # forts ? Postez la troupe... ») : entiere, dans une bulle posee sur
@@ -2550,7 +2601,6 @@ class Renderer:
                 self._memo(wrap_key, lines)
             th = 12 + line_h * len(lines)
             shown.append((toast, age, fade, placed, lines, th))
-        y = by + bh
         # LA DALLE QUI ARRIVE NE SORT JAMAIS DU BLOC (2026-12-08, cinquieme
         # tour, le testeur : Tribu ou le journal ouvert, une nouvelle coupee
         # sous le bord du panneau) : elle glisse depuis le bord droit du bloc,
@@ -2572,10 +2622,37 @@ class Renderer:
             return
         clip = self.screen.get_clip()
         self.screen.set_clip(pygame.Rect(bx - 6, by - 6, bw + 12, bh + 12).clip(clip))
-        for toast, age, fade, placed, lines, th in reversed(shown):
-            if y - th < by:
-                break
-            y -= th
+        # LA PILE NE SE RESSERRE PAS SOUS LA SOURIS (2026-12-08, cinquieme
+        # tour, le testeur : un clic vise sur "Un savoir est à votre portée"
+        # est tombe sur "Risque : la disette", descendue a sa place) : tenue
+        # (layout.StackHold), une nouvelle qui part laisse sa place vide.
+        # Celles qui ne tiennent pas dans le bloc attendent (toast_waiting).
+        hold = self.__dict__.get("_news_hold")
+        if hold is None:
+            hold = self.__dict__["_news_hold"] = StackHold("bottom")
+        now = getattr(self, "ui_now", None)
+        if now is None:
+            now = pygame.time.get_ticks() / 1000.0
+        held = hold.held(now, pygame.mouse.get_pos())
+        order = {id(item[0]): item for item in shown}
+        kept = {}
+        bottom = by + bh
+        items = [(id(item[0]), item[5] + 6) for item in reversed(shown)]
+        spots = hold.place(items, held)
+
+        def lost(where):
+            return sum(1 for key, d in where if bottom - d - order[key][5] < by)
+
+        if held and lost(spots) > lost(hold.place(items, False)):
+            # Tenue, la pile monterait hors de son bloc (la souris posee
+            # longtemps sur ses places vides, les nouvelles qui arrivent vont
+            # au bout) : plutot que d'en perdre, elle se resserre.
+            spots = hold.place(items, False)
+        for key, d in spots:
+            toast, age, fade, placed, lines, th = order[key]
+            y = bottom - d - th
+            if y < by:
+                continue
             slide = int(max(0.0, 0.25 - float(toast.get("seen", age))) / 0.25 * 30)
             kind = toast.get("kind") or ("combat" if toast.get("combat") else "survie")
             layer = self._toast_card(f, lines, kind, placed, bw, th)
@@ -2592,10 +2669,22 @@ class Renderer:
             self.toast_rects.append((seen, toast, lines))
             if placed:
                 self.toast_hits.append((seen, toast))
-            y -= 6
+            kept[key] = ((x - slide, y, cw, th), d)
+        hold.keep(kept, now)
         self.screen.set_clip(clip)
         drawn = {id(t) for _r, t, _l in self.toast_rects}
         self.toast_waiting = [t for t in self.toast_waiting if id(t) not in drawn]
+
+    def vacated(self, now: float) -> list:
+        """Ce que la colonne de gauche et les nouvelles ont quitte il y a un
+        instant (layout.StackHold : une chose partie, ou la pile resserree) :
+        un clic sur la carte du monde la ne donne pas d'ordre (Play.ghost_click)."""
+        out = []
+        for name in ("_column_hold", "_news_hold"):
+            hold = self.__dict__.get(name)
+            if hold is not None:
+                out.extend(hold.vacated(now))
+        return out
 
     def _toast_card(self, f, lines, kind, placed, bw, th) -> pygame.Surface:
         """La dalle d'une nouvelle (son fond, son icone, ses lignes), faite une
@@ -2944,16 +3033,49 @@ class Renderer:
         fiche montraient alors un morceau de semaine. La
         date, les comptes, la saison de la bande, la colonne de gauche (le
         chemin, les alertes) et la fiche de l'unite choisie se prennent donc
-        ici, a la fin de chaque semaine."""
-        hud_date(state)
-        hud_accounts(state)
-        self.hud_season(state, selected_id)
-        # La colonne de gauche : le chemin et les alertes (objectifs._memo).
-        _objectifs.chemin(state)
-        _objectifs.alertes(state)
+        ici, a la fin de chaque semaine. D'un coup ici (les essais) ; en
+        jouant, en morceaux (remember_week_steps)."""
+        for _piece in self.remember_week_steps(state, selected_id):
+            pass
+
+    def remember_week_steps(self, state, selected_id=None):
+        """L'IMAGE DE LA SEMAINE FINIE, EN MORCEAUX (2026-12-08, cinquieme
+        tour : prise d'un coup, elle coutait 25 a 50 ms dans l'image de la fin
+        de chaque semaine, la saccade du temps qui tourne a la vitesse 3 ou
+        5). Un travail de sim.TickRunner (Play._week_done) : quelques
+        millisecondes par morceau, dans le budget du calcul de chaque image ;
+        aucune semaine ne commence et aucun ordre ne s'applique avant la fin
+        (la partie ne bouge pas). En attendant, l'ecran garde ses dernieres
+        valeurs (gamestate.screen_held). La prevision de chaque bande d'abord
+        (la plus chere : objectifs.band_food), puis les comptes, la saison et
+        le chemin, les alertes, la fiche, et la date en dernier."""
+
+        def taken(make):
+            # Un morceau se prend comme entre deux semaines : il garde ce qu'il
+            # fait (shown_between_weeks, objectifs._memo, bands.provisions).
+            hold = state.__dict__.pop("_screen_hold", None)
+            try:
+                return make()
+            finally:
+                if hold is not None:
+                    state.__dict__["_screen_hold"] = hold
+
+        me = state.viewer
+        for band in [b for b in state.bands.values() if b.tribe_id == me and b.population > 0 and not b.village]:
+            taken(lambda band=band: _objectifs.band_food(state, band))
+            yield
+        taken(lambda: hud_accounts(state))
+        yield
+        taken(lambda: (self.hud_season(state, selected_id), _objectifs.chemin(state)))
+        yield
+        # La colonne de gauche : les alertes (objectifs._memo).
+        taken(lambda: _objectifs.alertes(state))
+        yield
         band = state.bands.get(selected_id) if selected_id is not None else None
         if band is not None and band.tribe_id == state.viewer and not band.village and band.population > 0:
-            card_view(state, band)
+            taken(lambda: card_view(state, band))
+            yield
+        taken(lambda: hud_date(state))
 
     def draw_hud(self, state: GameState, selected_id=None) -> None:
         """Le bandeau : la saison la ou est la bande (hud_season) et la
@@ -3236,6 +3358,12 @@ def shown_between_weeks(state, key: str, make):
         # une fiche qu'on ouvre au milieu d'une semaine se fait sans etre gardee.
         hit = box.get(key)
         return hit[1] if hit is not None and hit[0] == now else make()
+    if screen_held(state):
+        # L'image de la semaine se prend en morceaux : la valeur d'avant,
+        # jusqu'a la fin (gamestate.hold_screen).
+        frozen = held_hit(state, "_screen_view", key)
+        if frozen is not None:
+            return frozen[1]
     value = make()
     if len(box) > 64:
         box.clear()

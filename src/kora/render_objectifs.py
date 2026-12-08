@@ -27,8 +27,8 @@ from __future__ import annotations
 
 import pygame
 
-from src.kora import objectifs, theme
-from src.kora.layout import HUD_HEIGHT
+from src.kora import objectifs, render_panels, theme
+from src.kora.layout import HUD_HEIGHT, StackHold
 from src.kora.theme import C
 
 COL_X = 10
@@ -52,8 +52,83 @@ def column_top(r) -> int:
     return y
 
 
-def draw_alerts(r, state, top: int | None = None) -> int:
-    """Les alertes, a partir de top (sous le chemin) ; rend le y sous elles."""
+def draw_column(r, state, ui) -> None:
+    """LA COLONNE DE GAUCHE, entiere : le chemin en haut, les alertes, les
+    cartes d'evenement. ELLE NE BOUGE PAS SOUS LA SOURIS (2026-12-08,
+    cinquieme tour, le testeur : une alerte partie, la carte dessous est
+    montee de 47 px et le clic vise sur elle a donne une marche de quatre
+    semaines) : tant que la souris y est, y etait il y a moins de
+    layout.STACK_HOLD secondes, ou qu'un panneau ou une carte ouverte la
+    cache, ce qui reste garde sa place (layout.StackHold : ce qui part laisse
+    sa place vide, ce qui arrive va au bout). Ce qu'elle quitte, un clic sur
+    la carte du monde ne le prend pas pour un ordre (Renderer.vacated, Play.ghost_click)."""
+    top = column_top(r)
+    hold = r.__dict__.get("_column_hold")
+    if hold is None:
+        hold = r.__dict__["_column_hold"] = StackHold()
+    now = getattr(r, "ui_now", None)
+    if now is None:
+        now = pygame.time.get_ticks() / 1000.0
+    hidden = _column_hidden(r, ui)
+    held = hold.held(now, pygame.mouse.get_pos(), hidden=hidden)
+    below = draw_goal(r, state, ui, top)
+    floor = getattr(r, "left_floor", r.screen.get_height() - 60)
+    alerts = objectifs.alertes(state)
+    shown = alerts[: objectifs.MAX_ALERTS]
+    items = [("goal", below - top)] + [(("alerte", a["key"]), ALERT_H + 4) for a in shown]
+    if len(alerts) > len(shown) or below + len(shown) * (ALERT_H + 4) > floor:
+        items.append((("alerte", "+"), 22))
+    if len(items) > 1:
+        # Entre les alertes et les cartes : 4 pixels de plus.
+        key, step = items[-1]
+        items[-1] = (key, step + 4)
+    items += [(("carte", inst.uid), 54) for inst in render_panels.column_cards(state, ui)]
+    placed = hold.place(items, held)
+    steps = dict(items)
+
+    def hidden_by(spots):
+        return sum(1 for key, d in spots if key != "goal" and top + d + steps[key] > floor)
+
+    if held and hidden_by(placed) > hidden_by(hold.place(items, False)):
+        # Tenue, elle cacherait sous son plancher ce qui se voit resserree
+        # (des places laissees vides, des cartes qui arrivent au bout) :
+        # plutot que d'en cacher une, elle se resserre (comme les nouvelles,
+        # render.draw_toasts).
+        placed = hold.place(items, False)
+    at = {key: top + d for key, d in placed}
+    r.__dict__["_column_shown"] = {}
+    draw_alerts(r, state, below, at=at)
+    render_panels.draw_event_cards(r, state, ui, below, at=at)
+    placed = r.__dict__.pop("_column_shown")
+    # Les cartes que le joueur a VUES a cette image (Play._cards_watch) : dessinees,
+    # la colonne a decouvert (2026-12-08, cinquieme tour, en jouant : une carte
+    # venue sous l'arbre des savoirs, jamais montree, decidee d'office).
+    r.__dict__["column_cards_seen"] = set() if hidden else {key[1] for key in placed if isinstance(key, tuple) and key[0] == "carte"}
+    if r.goal_box is not None:
+        placed["goal"] = tuple(r.goal_box)
+    hold.keep({key: (rect, at.get(key, top) - top) for key, rect in placed.items()}, now)
+
+
+def _column_hidden(r, ui) -> bool:
+    """La colonne est cachee : un panneau ou un grand ecran par-dessus (l'arbre
+    des savoirs, Peuples), une carte d'evenement, une crise, la fondation
+    ouverte. Le joueur ne la voit pas changer : elle se tient."""
+    ui = ui or {}
+    if any(ui.get(k) is not None for k in ("event_open", "situation_open", "found")):
+        return True
+    return any(p[0] < COL_X + COL_W and p[0] + p[2] > COL_X for p in r.panel_rects())
+
+
+def _note_shown(r, key, rect) -> None:
+    shown = r.__dict__.get("_column_shown")
+    if shown is not None:
+        shown[key] = rect
+
+
+def draw_alerts(r, state, top: int | None = None, at: dict | None = None) -> int:
+    """Les alertes, a partir de top (sous le chemin) ; rend le y sous elles.
+    at : la place de chacune (draw_column : la colonne tenue sous la souris) ;
+    sans lui, l'une sous l'autre."""
     # Une liste (2026-11-27) : deux alertes peuvent mener au meme endroit.
     r.alert_hits = []
     y = column_top(r) if top is None else top
@@ -63,8 +138,15 @@ def draw_alerts(r, state, top: int | None = None) -> int:
     t = pygame.time.get_ticks() / 1000.0
     shown = items[: objectifs.MAX_ALERTS]
     floor = getattr(r, "left_floor", r.screen.get_height() - 60)
-    shown = [a for i, a in enumerate(shown) if y + (i + 1) * (ALERT_H + 4) <= floor]
+    drawn = 0
     for k, a in enumerate(shown):
+        key = ("alerte", a["key"])
+        if at is not None:
+            if key not in at:
+                continue
+            y = at[key]
+        if y + ALERT_H + 4 > floor:
+            continue
         rect = (COL_X, y, COL_W, ALERT_H)
         col = TONE_COLOR.get(a["tone"], C.alerte)
         over = _hover(rect)
@@ -78,6 +160,8 @@ def draw_alerts(r, state, top: int | None = None) -> int:
         theme.text(r.screen, a["text"], role, C.os if over else theme._mix(col, C.os, 0.55), (COL_X + 38, y + 5), COL_W - 60)
         r.screen.blit(theme.icon("voir", 14, C.cendre if not over else C.braise), (COL_X + COL_W - 22, y + 8))
         r.alert_hits.append((rect, a["action"]))
+        _note_shown(r, key, rect)
+        drawn += 1
         if over:
             cut = theme.font(role).size(a["text"])[0] > COL_W - 60
             rows = ([(a["text"], col, "petit_gras")] if cut or a.get("tip") else []) + ([(a["tip"], C.lin)] if a.get("tip") else [])
@@ -85,9 +169,11 @@ def draw_alerts(r, state, top: int | None = None) -> int:
                 tips = r.__dict__.setdefault("_alert_tip", [])
                 tips[:] = [(rows, rect)]
         y += ALERT_H + 4
-    if len(items) > len(shown):
-        more = len(items) - len(shown)
+    more = len(items) - drawn
+    if more > 0 and (at is None or ("alerte", "+") in at):
+        y = y if at is None else at[("alerte", "+")]
         theme.text(r.screen, f"et {more} autre{'s' if more > 1 else ''} alerte{'s' if more > 1 else ''}", "mini", C.cendre, (COL_X + 12, y))
+        _note_shown(r, ("alerte", "+"), (COL_X, y, COL_W, 18))
         y += 18
     return y + 4
 

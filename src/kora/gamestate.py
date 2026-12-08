@@ -166,6 +166,41 @@ def between(state: GameState) -> int:
     return state.__dict__.get("_between", 0)
 
 
+def screen_held(state: GameState) -> bool:
+    """L'IMAGE DE LA SEMAINE FINIE SE PREND EN MORCEAUX (2026-12-08,
+    cinquieme tour : prise d'un coup a la fin de chaque semaine, elle coutait
+    25 a 50 ms dans une seule image, une saccade toutes les semaines a la
+    vitesse 3 ou 5). Play._week_done la confie a sim.TickRunner (un travail,
+    Renderer.remember_week_steps) : en attendant qu'elle soit prise, chaque
+    chose a l'ecran (la barre, la colonne de gauche, la fiche, la prevision)
+    garde sa derniere valeur, au lieu de se refaire dans l'image. Seulement
+    l'ecran : la simulation ne le lit jamais."""
+    return "_screen_hold" in state.__dict__
+
+
+# Les memoires de ce que l'ecran lit (objectifs._memo, bands.provisions,
+# render.shown_between_weeks), figees pendant que l'image de la semaine se
+# prend (hold_screen).
+SCREEN_MEMOS = ("_objectifs", "_forecast_shown", "_screen_view")
+
+
+def hold_screen(state: GameState) -> None:
+    """Fige ce que l'ecran lit (screen_held) : une copie de chaque memoire
+    de l'ecran. Les morceaux de l'image de la semaine ecrivent dans les
+    vraies ; l'ecran lit les copies jusqu'a la fin (Play._week_taken) : tout
+    change dans la meme image, jamais la barre avant la fiche."""
+    state.__dict__["_screen_hold"] = {name: dict(state.__dict__.get(name) or {}) for name in SCREEN_MEMOS}
+
+
+def held_hit(state: GameState, memo: str, key):
+    """Ce que la memoire `memo` gardait pour `key` quand l'ecran a ete fige
+    (hold_screen) ; None : rien."""
+    hold = state.__dict__.get("_screen_hold")
+    if not isinstance(hold, dict):
+        return None
+    return hold.get(memo, {}).get(key)
+
+
 def note(state: GameState, kind: LogKind, text: str, where: Hex | None = None, to: int = PLAYER_TRIBE_ID) -> None:
     log_of(state, to).add(kind, text, state.clock.year, state.clock.week, where=where)
 

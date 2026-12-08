@@ -315,6 +315,27 @@ BAND_COLUMNS = (123, 94, 91, 94, 104)
 
 
 BAND_HINT = "Clic : aller · clic droit sur un étranger : attaquer · Maj+clic allié : rejoindre"
+# Arreter une marche (2026-12-08, cinquieme tour) : le bouton de la fiche
+# pendant la marche (render.draw_band_card), sa touche, sa bulle ; un clic sur
+# la bande choisie elle-meme fait pareil (partie_carte.click_map).
+HALT_LABEL = "Arrêter [Q]"
+HALT_HINT = "Arrêter la marche : la bande reste là où elle est (un clic sur la bande fait pareil)."
+HALT_SHORT_HINT = "En marche · clic sur la bande : arrêter"
+
+
+def can_halt(state, band) -> bool:
+    """La marche de cette bande peut s'arreter (le bouton "Arrêter [Q]" de sa
+    fiche, la touche Q, un clic sur elle : partie_carte.halt_band) : une
+    bande du joueur qui marche, ni en repli, ni rentrant au village, ni un
+    village."""
+    return (
+        band is not None
+        and bool(band.path)
+        and band.tribe_id == state.viewer
+        and not band.retreating
+        and not band.homebound
+        and not band.village
+    )
 
 
 def _overlap(a, b) -> bool:
@@ -444,6 +465,90 @@ def toast_box(width: int, height: int, panel=None, card=None) -> tuple[int, int,
     if card is not None and card[2] and x < card[0] + card[2] and x + bw > card[0]:
         bottom = min(bottom, card[1] - 10)
     return (x, top, bw, max(0, bottom - top))
+
+
+# UNE PILE NE BOUGE PAS SOUS LA SOURIS (2026-12-08, cinquieme tour, le
+# testeur : une alerte partie, la carte d'evenement dessous est montee de
+# 47 px ; le clic vise sur elle est tombe sur la carte du monde, une marche
+# de quatre semaines ; de meme dans les nouvelles). La colonne de gauche et
+# les nouvelles (StackHold) ne se resserrent pas tant que la souris est
+# dessus, ou y etait il y a moins de STACK_HOLD secondes, ou qu'elles sont
+# cachees (un panneau, une carte ouverte par-dessus : le joueur ne les voit
+# pas changer) ; ce qui part y laisse sa place vide.
+STACK_HOLD = 1.5
+# Un clic sur la carte du monde la ou une chose de la pile se tenait il y a
+# moins de STACK_MOVED secondes (partie, ou la pile resserree) ne donne pas
+# d'ordre (Play.ghost_click).
+STACK_MOVED = 1.5
+
+
+class StackHold:
+    """La memoire d'une pile (la colonne de gauche, les nouvelles) d'une image
+    a l'autre : ou etait chaque chose (where : cle -> (rect, distance au bord
+    d'ou la pile part)), la boite de la pile (box), la derniere fois que la
+    souris y etait (seen), ce que la pile a quitte (moved : [(instant, rect)]).
+    anchor : le bord d'ou la pile part ("top" : la colonne ; "bottom" : les
+    nouvelles). La boite va jusqu'a lui : une place laissee vide entre lui et
+    ce qui reste est encore la pile (2026-12-08, cinquieme tour, en jouant :
+    la souris sur la place vide d'une nouvelle partie, en bas, la pile se
+    resserrait 1,5 s plus tard et la nouvelle du dessus descendait sous elle)."""
+
+    def __init__(self, anchor: str = "top") -> None:
+        self.anchor = anchor
+        self.where: dict = {}
+        self.box = None
+        self.seen = -1e9
+        self.moved: list = []
+
+    def held(self, now: float, mouse, hidden: bool = False) -> bool:
+        """La pile se tient : la souris y est (ou y etait il y a moins de
+        STACK_HOLD secondes), ou elle est cachee."""
+        if hidden or (self.box is not None and _contains(self.box, *mouse)):
+            self.seen = now
+        return now - self.seen < STACK_HOLD
+
+    def place(self, items: list, held: bool) -> list:
+        """items : [(cle, pas)] dans l'ordre voulu (pas : sa hauteur et
+        l'espace apres elle). Rend [(cle, distance au bord)] dans l'ordre ou
+        les poser. Tenue, une chose deja la ne se rapproche jamais du bord
+        (sa place d'avant, ou plus loin si ce qui la precede a grandi), dans
+        l'ordre d'avant ; ce qui arrive va au bout. Sinon, l'une apres l'autre."""
+        out, d = [], 0
+        if held:
+            kept = sorted((it for it in items if it[0] in self.where), key=lambda it: self.where[it[0]][1])
+            items = kept + [it for it in items if it[0] not in self.where]
+        for key, step in items:
+            if held and key in self.where:
+                d = max(d, self.where[key][1])
+            out.append((key, d))
+            d += step
+        return out
+
+    def keep(self, shown: dict, now: float) -> None:
+        """Ce qui est pose a cette image (cle -> (rect, distance)) : ce qui est
+        parti ou a bouge laisse son ancien rectangle (moved) ; la boite de la
+        pile, de ce qui est pose."""
+        for key, (rect, _d) in self.where.items():
+            here = shown.get(key)
+            if here is None or tuple(here[0]) != tuple(rect):
+                self.moved.append((now, rect))
+        self.moved = [(t, rect) for t, rect in self.moved if now - t <= STACK_MOVED]
+        self.where = dict(shown)
+        rects = [rect for rect, _d in shown.values() if rect[2] > 0 and rect[3] > 0]
+        # Chacune aussi a sa place la plus proche du bord (distance 0) : la
+        # boite couvre les places laissees vides jusqu'au bord.
+        sign = 1 if self.anchor == "bottom" else -1
+        rects += [(r[0], r[1] + sign * int(d), r[2], r[3]) for r, d in shown.values() if r[2] > 0 and r[3] > 0]
+        if not rects:
+            self.box = None
+            return
+        x0, y0 = min(r[0] for r in rects), min(r[1] for r in rects)
+        x1, y1 = max(r[0] + r[2] for r in rects), max(r[1] + r[3] for r in rects)
+        self.box = (x0, y0, x1 - x0, y1 - y0)
+
+    def vacated(self, now: float) -> list:
+        """Les rectangles quittes il y a moins de STACK_MOVED secondes."""
+        return [rect for t, rect in self.moved if now - t <= STACK_MOVED]
 
 
 def toast_hit(hits: list, mx: int, my: int):

@@ -39,7 +39,7 @@ from src.kora.bands import (
     tight_later,
 )
 from src.kora.world import hex_distance_wrapped
-from src.kora.gamestate import between, log_of
+from src.kora.gamestate import between, held_hit, log_of, screen_held
 from src.kora.sim import band_hunger, famine_recent, hunger_line
 from src.kora.log import season_fr
 from src.kora.types import Season
@@ -67,6 +67,12 @@ def _memo(state, key: str, stamp, make):
         if hit is not None and hit[2] == now:
             return hit[1]
         return make()
+    if screen_held(state):
+        # L'image de la semaine se prend en morceaux : la valeur d'avant,
+        # jusqu'a la fin (gamestate.hold_screen).
+        frozen = held_hit(state, "_objectifs", key)
+        if frozen is not None:
+            return frozen[1]
     if hit is not None and hit[0] == stamp:
         value = hit[1]
     else:

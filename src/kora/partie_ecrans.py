@@ -642,6 +642,10 @@ class ScreenClicks:
             self.resume_after_event = not self.state.clock.paused
             self.state.clock.paused = True
         self.ui["event_open"] = uid
+        # Ouverte : vue (Play._resuming).
+        opened = getattr(self, "cards_opened", None)
+        if opened is not None:
+            opened.add(uid)
 
     def see_event(self, uid) -> None:
         """« Voir » sur la dalle d'une carte (events.place_of, 2026-12-08) :

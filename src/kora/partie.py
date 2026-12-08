@@ -31,6 +31,7 @@ from src.kora.cadence import Cadence
 
 from src.kora import (
     tutoriel,
+    chiefs,
     commands,
     events,
     globe_gpu,
@@ -47,7 +48,7 @@ from src.kora import (
     tech,
     theme,
 )
-from src.kora.gamestate import human_dead, log_of
+from src.kora.gamestate import hold_screen, human_dead, log_of
 from src.kora.globe import hit_globe, pixel_to_hex_globe, view_params
 from src.kora.layout import (
     band_card_hit,
@@ -77,9 +78,13 @@ from src.kora.persist import (
 from src.kora.render_situations import window_hit
 from src.kora.render_village import found_hit
 from src.kora.sim import TickRunner, fight_at, hex_inspect
+from src.kora.types import Season
 
 
 TOAST_LIFE = 4.0
+# Le temps d'arrivee d'une nouvelle (render.draw_toasts : elle glisse 0,25 s) :
+# en pause aussi, elle le finit.
+TOAST_SETTLE = 0.3
 # La nouvelle d'un savoir fini quand rien d'autre n'est a l'etude
 # (Play._research_news) : elle reste plus longtemps, et se clique (l'arbre).
 RESEARCH_TOAST_LIFE = 12.0
@@ -87,6 +92,32 @@ MAX_TOASTS = 4
 # Le debut de la nouvelle du risque de disette (situations._risks : "Risque :
 # la disette. ...") : Play._live_news la tient a jour.
 DISETTE_NEWS = "Risque : la disette."
+# LES NOUVELLES QUI DISENT UN ETAT (2026-12-08, cinquieme tour, le testeur :
+# "À décider : Le grand troupeau" encore la apres la decision ; "Risque : la
+# disette" a cote de "La crise est surmontée ... Tout redevient comme
+# avant") : elles partent, ou se mettent a jour, des que l'etat change, a
+# chaque image, en pause aussi (Play._news_truth ; news_live dit laquelle).
+DECIDE_NEWS = "À décider : "
+# LA DERNIERE SEMAINE D'UNE CARTE (Play._week_done ; 2026-12-08, cinquieme
+# tour, en jouant : une carte vue, le temps relance, et deux secondes plus tard
+# a la vitesse 3, seize semaines etaient passees : "Décidé d'office"). Avant la
+# semaine ou elle se deciderait seule, le temps s'arrete une fois pour elle.
+LAST_WEEK_NEWS = "Dernière semaine pour décider : "
+RISK_NEWS = "Risque : "
+CRISIS_OVER = "La crise est surmontée : "
+CRISIS_OVER_TAIL = " est derrière vous"
+BASE_NEWS = "Vos nombres attendent leur base"
+
+
+def news_live(text: str):
+    """Ce qu'une nouvelle du journal dit d'un etat qui dure (Play._news_truth),
+    ou None (un evenement : il reste ce qu'il est)."""
+    if text.startswith(DISETTE_NEWS):
+        return "disette"
+    for head, kind in ((RISK_NEWS, "risque"), (DECIDE_NEWS, "decider"), (LAST_WEEK_NEWS, "decider"), (CRISIS_OVER, "fin"), (BASE_NEWS, "base")):
+        if text.startswith(head):
+            return kind
+    return None
 # Au plus une sauvegarde automatique toutes ces secondes reelles.
 AUTOSAVE_SECONDS = 30.0
 # LA PAUSE QUI VIENT SEULE (2026-12-08, troisieme tour ; comme les jeux
@@ -104,12 +135,30 @@ PAUSE_WHY = {"decision": "une décision", "famine": "famine", "tutoriel": "le tu
 # Une famine COMMENCE quand une bande du peuple meurt de faim apres au moins
 # tant de semaines SANS AUCUNE bande affamee : une pause par EPISODE du peuple
 # (2026-12-08, quatrieme tour : quatre pauses en un an, dont une sur le clan
-# qu'il venait de scinder pour le sauver ; avant, une par bande).
+# qu'il venait de scinder pour le sauver ; avant, une par bande). EN PLUS
+# (2026-12-08, cinquieme tour : trois famines sans pause), une NOUVELLE
+# famine l'arrete toujours : la bande du chef qui commence a mourir de faim
+# (sans mort de faim chez elle ces FAMINE_PAUSE_GAP semaines), et une bande
+# affamee a l'automne ou l'hiver apres un ete passe depuis la derniere pause
+# de famine (un nouvel hiver qui affame, meme si elle n'avait pas remange a
+# sa faim entre les deux) : Play._famine_starts.
 FAMINE_PAUSE_GAP = 8
 # Espace, le bouton ou une vitesse juste apres une pause venue seule : sans
 # effet pendant tant de secondes (2026-12-08, quatrieme tour : le joueur qui
 # appuyait au meme moment la defaisait sans l'avoir vue).
 RESUME_GUARD = 0.5
+# UNE CARTE NE SE DECIDE JAMAIS SEULE PARCE QUE LE TEMPS A REPRIS TROP TOT
+# (2026-12-08, cinquieme tour, le testeur : une carte devenue la cause de la
+# pause juste apres sa reponse a la precedente ; son Espace, 0,7 s plus tard,
+# a relance le temps ; seize semaines apres, "Décidé d'office"). Le temps
+# relance moins de CARD_SEEN secondes apres qu'une carte l'a arrete, sans
+# qu'elle ait ete ouverte : elle n'est pas vue, elle l'arretera encore a la
+# fin de la semaine (Play._resuming). Le temps qui compte est celui ou elle
+# etait MONTREE, la colonne a decouvert (2026-12-08, en jouant : une carte
+# venue sous l'arbre des savoirs ouvert, "Pause : une décision" en haut, la
+# carte jamais vue ; Espace, et elle se decidait d'office seize semaines
+# plus tard, cinq secondes a la vitesse 3) : Play._cards_watch.
+CARD_SEEN = 2.0
 # Un clic la ou etait montree, il y a moins de tant de secondes, une chose
 # qui prenait le clic (une nouvelle, une carte, un panneau, un bouton, un
 # repere) ne donne JAMAIS d'ordre sur la carte (Play.ghost_click ; 2026-12-08,
@@ -379,9 +428,21 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # La saison de la bande de la barre a l'image d'avant (_season_news).
         self.season_seen = None
         self.cards_seen = self._cards_now()
+        # Les cartes ouvertes (partie_ecrans.open_event) : vues (_resuming) ;
+        # le temps ou chacune a ete montree, le temps arrete (_cards_watch).
+        self.cards_opened: set = set()
+        self.cards_shown: dict = {}
+        # Les cartes dont la derniere semaine a deja arrete le temps (_week_done).
+        self.cards_called: set = set()
         # La derniere semaine de faim du PEUPLE (FAMINE_PAUSE_GAP) et le
         # compte des semaines a la fin de la derniere (_week_done).
         self.famine_last = max(self._famine_ticks().values(), default=-1000)
+        # Les bandes qui ont vu un ete chez elles depuis la derniere pause de
+        # famine (_famine_starts : un nouvel hiver qui affame), et la famine
+        # venue la meme semaine qu'une carte (elle arrete le temps quand la
+        # carte est decidee : _pause_reason).
+        self.famine_summer: set = set()
+        self.famine_pending = None
         self.week_mark = self.state.tick_count
         # Les savoirs qu'on peut apprendre a la fin de la derniere semaine
         # (_learnable_news).
@@ -516,6 +577,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self.state.__dict__.pop("_objectifs", None)
             render_decisions.forget_rows(self.state, decided)
             then(res)
+            # Un ordre change la prevision (scinder, partir) : le risque de
+            # disette dit le delai du jour, ou s'en va (2026-12-08).
+            self._live_news()
 
         if self.mp is None:
             state = self.state
@@ -572,10 +636,41 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         clock = self.state.clock
         return self.mp is None and clock.paused and self.pause_why is not None and self.now - self.auto_paused_at < RESUME_GUARD
 
+    def _resuming(self) -> None:
+        """Le temps arrete repart (Espace, le bouton, une vitesse). La carte
+        qui l'avait arrete, montree moins de CARD_SEEN secondes (le temps
+        arrete, la colonne a decouvert : _cards_watch) et jamais ouverte,
+        n'est pas vue : elle l'arretera encore a la fin de la semaine
+        (cards_seen ; 2026-12-08, cinquieme tour). Montree plus longtemps,
+        elle est vue : le temps ne s'arrete plus pour elle (pas de boucle) ;
+        a son echeance, elle se decide d'office (events.decide_default)."""
+        why = self.pause_why
+        if (
+            self.state.clock.paused
+            and why is not None
+            and why[0] == "decision"
+            and self.cards_shown.get(why[1], 0.0) < CARD_SEEN
+            and why[1] not in self.cards_opened
+        ):
+            self.cards_seen = self.cards_seen - {why[1]}
+
+    def _cards_watch(self, dt: float) -> None:
+        """Le temps arrete, chaque carte dessinee dans la colonne a decouvert
+        (Renderer.column_cards_seen, a l'image d'avant ; pas sous un panneau,
+        un grand ecran, une carte ouverte ou le menu) gagne dt secondes
+        d'avoir ete montree (_resuming). Les cartes decidees s'oublient."""
+        if self.state.clock.paused and not self.menu_open:
+            for uid in self.renderer.__dict__.get("column_cards_seen", ()):
+                self.cards_shown[uid] = self.cards_shown.get(uid, 0.0) + dt
+        if self.cards_shown:
+            now = self._cards_now()
+            self.cards_shown = {uid: t for uid, t in self.cards_shown.items() if uid in now}
+
     def toggle_pause(self) -> None:
         if self.mp is None:
             if self._resume_held():
                 return
+            self._resuming()
             self.state.clock.toggle_pause()
         else:
             self.mp.toggle_pause()
@@ -587,6 +682,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 if n in (1, 2, 3, 4, 5):
                     self.state.clock.speed = n
                 return
+            # En pause, une vitesse relance aussi le temps (Clock.set_speed).
+            self._resuming()
             self.state.clock.set_speed(n)
         else:
             self.mp.set_speed(n)
@@ -647,23 +744,23 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         before_cards = self.cards_seen
         new_cards = sorted(u for u in cards if u not in before_cards)
         self.cards_seen = cards
-        # Les bandes du peuple qui ont eu faim cette semaine (Band.famine_tick :
-        # la collecte, avant que la semaine ne compte). Une bande qui en reunit
-        # une affamee prend sa date (bands._absorb) : c'est le meme episode du
-        # peuple (famine_last), elle ne remet pas en pause (2026-12-08).
-        mine = [b for b in self.state.bands.values() if b.tribe_id == self.state.viewer and b.population > 0]
-        starving = sorted(b.id for b in mine if b.famine_tick >= self.week_mark)
+        # Les cartes que la semaine qui vient deciderait d'office
+        # (events.weekly : deadline <= tick_count), pas encore rappelees.
+        self.cards_called &= cards
+        last = [p for p in events.pending(self.state, self.state.viewer) if p.deadline - self.state.tick_count <= 1 and p.uid not in self.cards_called]
         mark, self.week_mark = self.week_mark, self.state.tick_count
-        started = None
-        if starving:
-            if mark - self.famine_last > FAMINE_PAUSE_GAP:
-                started = starving[0]
-            self.famine_last = max([self.famine_last] + [b.famine_tick for b in mine if b.id in starving])
+        started = self._famine_starts(mark)
         # La barre, la fiche, la colonne de gauche et les nouvelles de la
         # semaine finie, et la saison qui gagne la bande : ici, entre deux
-        # semaines a coup sur (Renderer.remember_week).
-        self.week_seq = log_of(self.state, self.state.viewer).seq
-        self.renderer.remember_week(self.state, self.selected)
+        # semaines a coup sur. L'image de la semaine se prend EN MORCEAUX,
+        # dans le budget du calcul des images qui suivent (un travail du
+        # TickRunner : Renderer.remember_week_steps ; d'un coup, elle faisait
+        # la saccade de chaque fin de semaine, 2026-12-08, cinquieme tour) ;
+        # en attendant, l'ecran garde ses dernieres valeurs (screen_held).
+        # Les nouvelles de la semaine finie viennent avec son image (_week_taken).
+        self._seq_taking = log_of(self.state, self.state.viewer).seq
+        hold_screen(self.state)
+        self.runner.job(self.renderer.remember_week_steps(self.state, self.selected), self._week_taken)
         self._season_news()
         self._learnable_news()
         self._live_news()
@@ -671,10 +768,88 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         if clock.paused or self.mp is not None:
             return
         want = self.settings.pauses
-        if new_cards and want["decision"]:
-            self._auto_pause(("decision", new_cards[-1]), before_cards)
+        if (new_cards or last) and want["decision"]:
+            # Une carte arrive, ou la derniere semaine d'une carte vient
+            # (LAST_WEEK_NEWS : le temps s'arrete une fois pour elle ; relance,
+            # elle se decide d'office). Les deux la meme semaine : la nouvelle
+            # carte est la cause, l'autre attend son tour (_pause_reason).
+            called = {p.uid for p in last}
+            self.cards_called |= called
+            cause = new_cards[-1] if new_cards else last[-1].uid
+            self._auto_pause(("decision", cause), (before_cards if new_cards else cards) - called)
+            if last:
+                self._last_week_news(last)
+            if started is not None and want["famine"]:
+                # La meme semaine qu'une carte : la famine attend qu'elle soit
+                # decidee, elle ne se perd pas (_pause_reason).
+                self.famine_pending = started
+                self.famine_summer = set()
         elif started is not None and want["famine"]:
             self._auto_pause(("famine", started), cards)
+            self.famine_summer = set()
+
+    def _last_week_news(self, last: list) -> None:
+        """La nouvelle de la derniere semaine d'une carte : ce qui sera fait
+        d'office (events.default_index) ; elle s'en va des que la carte est
+        decidee (_news_truth, "decider")."""
+        for inst in last:
+            ev = events.EVENTS.get(inst.event_id)
+            if ev is None:
+                continue
+            opts = events.options_for(self.state, inst)
+            index = events.default_index(self.state, inst)
+            label = opts[index]["label"] if 0 <= index < len(opts) else ""
+            text = f"{LAST_WEEK_NEWS}{ev.title}. Sinon, d'office : {label}." if label else f"{LAST_WEEK_NEWS}{ev.title}."
+            self.toasts.append({
+                "text": text, "age": 0.0, "seq": -1, "hex": events.place_of(self.state, inst)[1], "combat": False,
+                "kind": LogKind.DECOUVERTE.value, "key": None, "texts": [text], "live": "decider", "title": ev.title,
+            })
+        self.toasts = keep_toasts(self.toasts)
+
+    def _famine_starts(self, mark: int):
+        """UNE FAMINE QUI COMMENCE CETTE SEMAINE (_week_done ; mark : la fin
+        de la semaine d'avant) : la bande qui en est la cause, ou None. Les
+        bandes affamees sont celles qui ont eu LEURS morts de faim cette
+        semaine (Band.famine_dead ; une bande qui en reunit une affamee prend
+        sa date, Band.famine_tick, pas ses morts). Une famine commence :
+          - la bande du chef meurt de faim, sans mort de faim chez elle ces
+            FAMINE_PAUSE_GAP semaines (2026-12-08, cinquieme tour : une pause
+            pour un clan, puis la bande du chef perdait 11 personnes sans que
+            le temps s'arrete) ;
+          - le peuple meurt de faim apres FAMINE_PAUSE_GAP semaines sans
+            AUCUNE bande affamee (un episode du peuple : jamais en rafale) ;
+          - une bande meurt de faim a l'automne ou l'hiver de son lieu, et
+            elle a vu un ete depuis la derniere pause de famine (un nouvel
+            hiver qui affame : 2026-12-08, une famine de chaque semaine ou
+            presque, d'un hiver a l'autre, ne finissait jamais son episode :
+            51 semaines sans pause, 5 morts avant qu'il ne le voie).
+        Retient aussi les etes vus (famine_summer) et la derniere faim du
+        peuple (famine_last)."""
+        state = self.state
+        mine = [b for b in state.bands.values() if b.tribe_id == state.viewer and b.population > 0]
+        starving = sorted(b.id for b in mine if any(row[0] >= mark for row in b.famine_dead))
+        started = None
+        if starving:
+            chief = chiefs.chief_band(state, state.viewer)
+            seasons = {b.id: state.world.hex_season(b.position) for b in mine if b.id in starving}
+            if chief is not None and chief.id in starving and not any(mark - FAMINE_PAUSE_GAP <= row[0] < mark for row in chief.famine_dead):
+                started = chief.id
+            elif mark - self.famine_last > FAMINE_PAUSE_GAP:
+                started = starving[0]
+            else:
+                cold = [bid for bid in starving if bid in self.famine_summer and seasons[bid] in (Season.AUTOMNE, Season.HIVER)]
+                started = cold[0] if cold else None
+            self.famine_last = max([self.famine_last] + [row[0] for b in mine if b.id in starving for row in b.famine_dead])
+        for b in mine:
+            if state.world.hex_season(b.position) is Season.ETE:
+                self.famine_summer.add(b.id)
+        return started
+
+    def _week_taken(self, _result=None) -> None:
+        """L'image de la semaine finie est prise (remember_week_steps) :
+        l'ecran la montre toute a la fois, et ses nouvelles avec elle."""
+        self.state.__dict__.pop("_screen_hold", None)
+        self.week_seq = getattr(self, "_seq_taking", self.week_seq)
 
     def _learnable_news(self) -> None:
         """UN SAVOIR A PORTEE SE DIT (2026-12-08, quatrieme tour : une partie
@@ -726,6 +901,41 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             toast["text"] = f"{DISETTE_NEWS} {text}"
             toast["texts"] = [toast["text"]]
 
+    def _news_truth(self) -> None:
+        """UNE NOUVELLE QUI DIT UN ETAT NE MENT PAS (2026-12-08, cinquieme
+        tour, le testeur : "À décider : Le grand troupeau" restait apres la
+        decision, en pause, ou les nouvelles ne vieillissent pas ; "Risque :
+        la disette" a cote de "La crise est surmontée ... Tout redevient comme
+        avant"). A chaque image, en pause aussi : la carte decidee (ou decidee
+        d'office), "À décider" s'en va ; le risque passe (situations.risks_of),
+        "Risque" s'en va ; la base des nombres choisie, son rappel s'en va ; la
+        crise surmontee dont le risque revient ne dit plus "Tout redevient
+        comme avant". Le journal garde les lignes datees : c'est l'histoire."""
+        st, me = self.state, self.state.viewer
+        live = [t for t in self.toasts if t.get("live") in ("decider", "risque", "fin", "base")]
+        if not live:
+            return
+        titles = {ev.title for p in events.pending(st, me) if (ev := events.EVENTS.get(p.event_id)) is not None}
+        risks = {situations.SPECS[sid].name.lower() for sid, _text in situations.risks_of(st, me) if sid in situations.SPECS}
+        tribe = st.tribes.get(me)
+        gone = []
+        for toast in live:
+            text, kind = toast["text"], toast["live"]
+            if kind == "decider" and toast.get("title", text[len(DECIDE_NEWS):].rstrip(".")) not in titles:
+                gone.append(toast)
+            elif kind == "risque" and text[len(RISK_NEWS):].split(".", 1)[0] not in risks:
+                gone.append(toast)
+            elif kind == "base" and (tribe is None or tribe.base):
+                gone.append(toast)
+            elif kind == "fin" and CRISIS_OVER_TAIL in text:
+                name = text[len(CRISIS_OVER):text.index(CRISIS_OVER_TAIL)]
+                if name in risks or any(t.get("live") == "disette" for t in self.toasts if name in t["text"]):
+                    toast["text"] = f"{CRISIS_OVER}{name}{CRISIS_OVER_TAIL} pour un temps ; son risque revient déjà."
+                    toast["texts"] = [toast["text"]]
+                    toast["live"] = None
+        if gone:
+            self.toasts = [t for t in self.toasts if not any(t is g for g in gone)]
+
     def _season_news(self) -> None:
         """LA SAISON QUI ARRIVE LA OU EST LA BANDE (2026-12-08, troisieme
         tour). La barre dit la saison de la bande (render.Renderer.hud_season :
@@ -770,8 +980,19 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             # (pause_why None) reste.
             waiting = sorted(self._cards_now() - self.cards_before_pause)
             if waiting:
+                # La carte suivante devient la cause : pour le joueur, elle
+                # ARRIVE maintenant ; la garde contre la reprise compte d'ici
+                # (2026-12-08, cinquieme tour).
                 self.pause_why = ("decision", waiting[-1])
+                self.auto_paused_at = self.now
+                self.cards_shown.pop(waiting[-1], None)
                 return PAUSE_WHY["decision"]
+            pending, self.famine_pending = self.famine_pending, None
+            if pending is not None and self.mp is None:
+                # Une famine venue avec la carte (_week_done) : a son tour.
+                self.pause_why = ("famine", pending)
+                self.auto_paused_at = self.now
+                return PAUSE_WHY["famine"]
             self.pause_why = None
             if self.mp is None and self.ui["event_open"] is None and self.ui["situation_open"] is None and not self.menu_open:
                 self.state.clock.paused = False
@@ -1112,6 +1333,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # tour : elles s'effacaient en moins de dix secondes, temps arrete,
         # et la bulle de "Pause : famine" y renvoyait). Les reponses a un
         # geste du joueur (Play.toast : "Partie sauvegardée.") vieillissent.
+        # Elles finissent pourtant d'ARRIVER (2026-12-08, cinquieme tour, en
+        # jouant : la nouvelle venue avec la pause restait decalee de 30
+        # pixels, a mi-glissement, tout le temps de la pause) : TOAST_SETTLE.
         frozen = self.state.clock.paused or self.menu_open
         # Sans place pour elles (un panneau qui prend l'ecran, un grand ecran
         # dessus, le bloc plein : render.draw_toasts), elles attendent.
@@ -1125,6 +1349,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 t["age"] = min(t["age"], 3.0)
             elif not (frozen and t.get("kind")):
                 t["age"] += dt
+            elif t["age"] < TOAST_SETTLE:
+                t["age"] = min(TOAST_SETTLE, t["age"] + dt)
         self.toasts = [t for t in self.toasts if t["age"] < t.get("life", TOAST_LIFE)]
         # Les nouvelles du journal des semaines FINIES seulement (2026-12-08) :
         # au milieu d'une semaine, la dalle "Famine : 1 mort" venait avant
@@ -1136,7 +1362,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # a la semaine 37 ; la barre et la fiche montrent alors la semaine
         # finie : Renderer.remember_week).
         news_log = log_of(self.state, self.state.viewer)
-        upto = min(news_log.seq, self.week_seq) if "_mid_step" in self.state.__dict__ else news_log.seq
+        # Pendant que l'image de la semaine finie se prend (screen_held), ses
+        # nouvelles attendent avec elle (_week_taken).
+        held = "_mid_step" in self.state.__dict__ or "_screen_hold" in self.state.__dict__
+        upto = min(news_log.seq, self.week_seq) if held else news_log.seq
         if upto > self.last_log_seq:
             fresh = [e for e in news_log.entries if self.last_log_seq < e.seq <= upto]
             for entry in fresh:
@@ -1158,9 +1387,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                         "kind": entry.kind.value,
                         "key": key,
                         "texts": [shown_text(entry)],
-                        # Un risque qui compte les semaines : il se tient a jour
-                        # (_live_news).
-                        "live": "disette" if entry.text.startswith(DISETTE_NEWS) else None,
+                        # Un etat qui dure (un risque, une carte a decider) : la
+                        # nouvelle se tient a jour (_live_news, _news_truth).
+                        "live": news_live(entry.text),
                     }
                 )
             self.last_log_seq = upto
@@ -1171,6 +1400,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         for text, where in objectifs.take_news(self.state):
             self.toasts.append({"text": text, "age": 0.0, "seq": -1, "hex": where, "combat": False, "kind": LogKind.SURVIE.value, "key": None, "texts": [text], "life": 9.0})
             self.toasts = keep_toasts(self.toasts)
+        self._news_truth()
+        self._cards_watch(dt)
         mx, my = pygame.mouse.get_pos()
         hover_info = None
         # Pendant un geste de la camera (glisser, zoom, elan), la case sous la
@@ -1242,6 +1473,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.renderer.pause_why = self._pause_reason()
         self.renderer.pause_who = self._pause_who()
         self.renderer.pause_held = self._resume_held()
+        # L'heure du joueur (Play.now) : les piles tenues sous la souris
+        # (layout.StackHold) la comptent.
+        self.renderer.ui_now = self.now
         self.renderer.draw(
             self.state,
             self.camera_x,
@@ -1312,12 +1546,17 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         carte, la bande choisie partait pour quatre semaines). La ou une chose
         qui prenait le clic etait montree il y a moins de GHOST_CLICK
         secondes (une nouvelle, une carte d'evenement fermee d'un double clic,
-        un bouton, un panneau, le repere), le clic ne donne jamais d'ordre."""
-        return any(
-            rx <= mx <= rx + rw and ry <= my <= ry + rh
-            for t, rects in self.shields if self.now - t <= GHOST_CLICK
-            for rx, ry, rw, rh in rects
-        )
+        un bouton, un panneau, le repere), le clic ne donne jamais d'ordre.
+        De meme (2026-12-08, cinquieme tour : la colonne de gauche remontee
+        de 47 px, le clic vise sur une carte a donne une marche de quatre
+        semaines) la ou une chose de la colonne ou des nouvelles se tenait il
+        y a moins de layout.STACK_MOVED secondes (partie, ou la pile
+        resserree : Renderer.vacated)."""
+        recent = [rect for t, rects in self.shields if self.now - t <= GHOST_CLICK for rect in rects]
+        vacated = getattr(self.renderer, "vacated", None)
+        if vacated is not None:
+            recent += vacated(self.now)
+        return any(rx <= mx <= rx + rw and ry <= my <= ry + rh for rx, ry, rw, rh in recent)
 
     def _advance_time(self, dt: float, frame_start: float) -> None:
         """LE TEMPS, en solo (sim.TickRunner) : un peu de calcul a chaque

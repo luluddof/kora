@@ -23,6 +23,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
 from src.kora import bands, learning, objectifs, partie_carte, render, render_objectifs, sim, theme
+from src.kora.gamestate import screen_held
 from src.kora.sim import band_lines, band_summary, hex_inspect, inspect_lines
 from src.kora.types import Hex, Season, Terrain, stay_order
 from src.kora.world import local_winter_weeks, make_filled_world
@@ -277,7 +278,9 @@ def test_mid_week_the_screen_shows_the_forecast_of_between_weeks(monkeypatch):
     semaine de manque (38 vivres pour 48 bouches). Ici, la vraie boucle du
     jeu, un morceau de semaine par image, a la vitesse 5 : a chaque image,
     la jauge, la fiche, l'alerte et la barre disent la MEME semaine, celle de
-    la prevision d'entre deux semaines."""
+    la prevision d'entre deux semaines. (2026-12-08, cinquieme tour : l'image
+    de la semaine finie se prend en morceaux, gamestate.hold_screen ; tant
+    qu'elle n'est pas prise, l'ecran dit toute la semaine d'avant.)"""
     st, play, band = _autumn()
     _no_events(monkeypatch, st)
     monkeypatch.setattr(play.runner, "budget", lambda dt, spent=None: 0.0)
@@ -289,7 +292,10 @@ def test_mid_week_the_screen_shows_the_forecast_of_between_weeks(monkeypatch):
     while st.tick_count < start + 3:
         _frames(play)
         _stay(st)
-        if not play.runner.in_step:
+        if screen_held(st):
+            # L'image de la semaine finie se prend : l'ecran dit encore celle d'avant.
+            assert "_mid_step" not in st.__dict__
+        elif not play.runner.in_step:
             expected = bands.forecast(st, band)
             assert "_mid_step" not in st.__dict__
         else:
@@ -933,6 +939,9 @@ def test_the_risk_news_counts_down_or_leaves():
     _frames(play, 1)
     toast = next(t for t in play.toasts if t["text"].startswith("Risque : la disette."))
     play._week_done()
+    # Les images qui suivent prennent l'image de la semaine finie (un travail
+    # du TickRunner, l'ecran fige en attendant : 2026-12-08, cinquieme tour).
+    play.runner.finish()
     assert toast["text"] == f"Risque : la disette. {risk}", toast["text"]
     # Plus de risque (la reserve pleine sur une terre riche) : elle s'en va.
     band.stock = bands.stock_max(band, st)

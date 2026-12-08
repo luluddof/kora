@@ -84,9 +84,9 @@ def _space(play):
 
 def _wait(play, seconds=None):
     """Le temps reel passe (Play.now), le jeu arrete : par defaut un peu
-    plus que RESUME_GUARD et GHOST_CLICK."""
+    plus que RESUME_GUARD, GHOST_CLICK et layout.STACK_MOVED."""
     if seconds is None:
-        seconds = max(partie.RESUME_GUARD, partie.GHOST_CLICK) + 0.1
+        seconds = max(partie.RESUME_GUARD, partie.GHOST_CLICK, layout.STACK_MOVED) + 0.1
     end = play.now + seconds
     while play.now < end:
         play.now += 0.1
@@ -190,8 +190,9 @@ def test_time_stops_at_the_end_of_the_week_a_card_arrives_and_says_why(monkeypat
     "Pause : une décision" et sa bulle dit quoi faire. Espace au meme
     instant (moins de RESUME_GUARD) ne la defait pas ; un clic sur
     l'etiquette ouvre la carte. Espace relance ; la carte attend toujours,
-    le temps ne s'arrete plus pour elle (pas de boucle), et la carte se
-    decide d'office a son echeance."""
+    le temps ne s'arrete plus pour elle chaque semaine (pas de boucle) ; sa
+    derniere semaine l'arrete une fois (2026-12-08, cinquieme tour) ;
+    relance, elle se decide d'office a son echeance."""
     _prefs(monkeypatch)
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
     st = _valley()
@@ -239,7 +240,12 @@ def test_time_stops_at_the_end_of_the_week_a_card_arrives_and_says_why(monkeypat
     assert not st.clock.paused and events.find(st, fired[0]) is not None, "la carte attend encore"
     deadline = events.find(st, fired[0]).deadline
     done = _run(play, deadline - st.tick_count + 2)
-    assert not st.clock.paused, ("la même carte n'arrête plus le temps", st.tick_count)
+    assert st.clock.paused and play.pause_why == ("decision", fired[0]), ("sa dernière semaine seulement", st.tick_count, play.pause_why)
+    assert deadline - st.tick_count == 1, ("pas avant sa dernière semaine", deadline, st.tick_count)
+    _wait(play)
+    _space(play)
+    done = _run(play, 3)
+    assert done == 3 and not st.clock.paused, ("la même carte n'arrête plus le temps", st.tick_count, play.pause_why)
     assert events.find(st, fired[0]) is None, "à son échéance, elle s'est décidée d'office"
 
 
@@ -307,6 +313,115 @@ def test_a_famine_stops_time_once_per_episode_of_the_people(monkeypatch):
     play.selected = None
     play.pause_tag_click()
     assert play.selected == nid and st.clock.paused, "l'étiquette mène au clan qui a faim"
+
+
+def _desert(monkeypatch):
+    """Un desert : la reserve vide, on meurt de faim des la semaine qui vient ;
+    pleine (10 000), on mange. Les saisons du lieu sont celles du test
+    (season[0]) : la famine d'un hiver, d'un ete, d'un autre hiver."""
+    _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = new_game(make_filled_world(40, 24, Terrain.DESERT, wrap_x=True))
+    _quiet(monkeypatch, st)
+    monkeypatch.setattr(events, "weekly", lambda state: None)
+    season = [Season.HIVER]
+    monkeypatch.setattr(st.world, "hex_season", lambda h: season[0])
+    return st, season
+
+
+def _resume(play):
+    _wait(play)
+    _space(play)
+    assert not play.state.clock.paused
+
+
+def test_the_band_of_the_chief_that_starts_to_starve_stops_time(monkeypatch):
+    """2026-12-08, cinquieme tour (sa partie de l'an 6) : une pause pour le
+    clan de Nearsen, puis la bande du chef meurt de faim, 11 morts, sans
+    pause ; le peuple passe de 107 a 78. La bande du chef qui COMMENCE a
+    mourir de faim arrete toujours le temps, meme au milieu de la famine
+    d'un clan (et l'etiquette mene a elle)."""
+    st, _season = _desert(monkeypatch)
+    chief = st.bands[partie_carte.first_player_band(st)]
+    nid = split_band(st, chief.id)
+    assert nid is not None
+    clan = st.bands[nid]
+    chief.stock, clan.stock = 10_000.0, 0.0
+    play = _play(st)
+    _run(play, 10)
+    assert st.clock.paused and play.pause_why == ("famine", nid), play.pause_why
+    _resume(play)
+    assert _run(play, 3) == 3 and not st.clock.paused, "le clan meurt de faim encore : la même famine"
+    chief.stock = 0.0
+    _run(play, 10)
+    assert st.clock.paused and play.pause_why == ("famine", chief.id), ("la bande du chef commence", play.pause_why)
+    play.selected = None
+    play.pause_tag_click()
+    assert play.selected == chief.id
+    # Elle continue de mourir de faim : pas une pause de plus.
+    _resume(play)
+    assert _run(play, 4) == 4 and not st.clock.paused
+
+
+def test_a_new_winter_that_starves_is_a_new_famine(monkeypatch):
+    """2026-12-08, cinquieme tour (sa partie, an 9) : la pause de famine
+    d'avant datait de 51 semaines ; entre les deux, le peuple n'avait jamais
+    passe FAMINE_PAUSE_GAP semaines sans un mort de faim, l'episode ne
+    finissait jamais, et l'hiver suivant tuait sans pause. Un hiver : une
+    pause ; le clan qu'on reunit a la bande affamee, le meme hiver : pas de
+    pause (sa partie de l'an 5 : la meme famine, deja dite) ; un printemps
+    et un ete ou l'on a faim une semaine sur six : pas de pause ; l'automne
+    qui affame : une pause ; il continue, l'hiver aussi : pas de pause."""
+    st, season = _desert(monkeypatch)
+    chief = st.bands[partie_carte.first_player_band(st)]
+    nid = split_band(st, chief.id)
+    clan = st.bands[nid]
+    chief.stock, clan.stock = 0.0, 10_000.0
+    play = _play(st)
+    _run(play, 10)
+    assert st.clock.paused and play.pause_why == ("famine", chief.id)
+    _resume(play)
+    assert _run(play, 2) == 2 and not st.clock.paused
+    # Reunir : le clan nourri rejoint la bande du chef, affamee ; le meme hiver.
+    from src.kora.bands import _absorb
+    _absorb(st, chief, clan)
+    chief.stock = 0.0
+    assert _run(play, 4) == 4 and not st.clock.paused, "le même hiver, la même famine"
+    # Printemps, ete : la faim une semaine sur six (jamais 8 semaines sans).
+    for name in (Season.PRINTEMPS, Season.ETE, Season.ETE):
+        season[0] = name
+        chief.stock = 10_000.0
+        assert _run(play, 5) == 5 and not st.clock.paused
+        chief.stock = 0.0
+        assert _run(play, 1) == 1 and not st.clock.paused, name
+    # L'automne : il a faim de nouveau. Un nouvel hiver qui affame : une pause.
+    season[0] = Season.AUTOMNE
+    chief.stock = 10_000.0
+    _run(play, 2)
+    chief.stock = 0.0
+    _run(play, 4)
+    assert st.clock.paused and play.pause_why == ("famine", chief.id), "un nouvel hiver qui affame"
+    _resume(play)
+    assert _run(play, 3) == 3 and not st.clock.paused
+    season[0] = Season.HIVER
+    assert _run(play, 4) == 4 and not st.clock.paused, "le même hiver : pas de rafale"
+
+
+def test_a_famine_the_same_week_as_a_card_waits_for_it(monkeypatch):
+    """Une carte et une famine a la fin de la meme semaine : la carte arrete
+    le temps ; decidee, le temps reste arrete pour la famine ("Pause :
+    famine"), il ne repart pas sans qu'il l'ait vue."""
+    st, _season = _desert(monkeypatch)
+    chief = st.bands[partie_carte.first_player_band(st)]
+    chief.stock = 0.0
+    _card_at(monkeypatch, st, 1)
+    play = _play(st)
+    _run(play, 5)
+    assert st.clock.paused and play.pause_why[0] == "decision"
+    uid = play.pause_why[1]
+    _answer(monkeypatch, play, uid)
+    _frames(play, 2)
+    assert st.clock.paused and play.pause_why == ("famine", chief.id), play.pause_why
 
 
 def test_the_settings_take_the_pauses_away_and_remember(monkeypatch):
@@ -984,3 +1099,510 @@ def test_a_new_game_says_what_it_is_doing(monkeypatch):
     assert texts == ["La planète se prépare...", "Les peuples choisissent leur terre...", "Chacun regarde autour de lui..."], texts
     parts = [p for _t, p in said]
     assert parts == sorted(parts) and parts[-1] < 0.8, parts
+
+
+# --- arreter une marche ------------------------------------------------------------
+
+
+def _applied(play, most=200):
+    """Les images jusqu'a ce que les ordres donnes s'appliquent (en pause au
+    milieu d'une semaine, a la fin du pas en cours : TickRunner.after)."""
+    for _ in range(most):
+        if not play.runner.waiting:
+            return
+        _frames(play)
+    raise AssertionError("l'ordre ne s'applique pas")
+
+
+def test_a_march_stops_where_the_band_is(monkeypatch):
+    """2026-12-08, cinquieme tour : rien n'arretait une marche (un clic sur
+    la bande, ou Echap, la dechoisissait seulement) ; une marche de 4
+    semaines partie par erreur a mene la bande en savane en plein hiver.
+    Pendant la marche, la fiche a un bouton "Arrêter [Q]" (sa bulle le dit) ;
+    lui, la touche Q, un clic sur la bande choisie l'arretent LA OU ELLE EST
+    (son point), par l'ordre de marche ordinaire (commands "goto" : le
+    multijoueur et la sauvegarde le voient). Arretee, un clic la dechoisit
+    comme avant ; le double clic qui la choisit ne l'arrete pas."""
+    from src.kora import commands
+    from src.kora.layout import HALT_HINT
+    _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    play = _play(st)
+    band = st.bands[play.selected]
+    col, row = axial_to_offset(band.position)
+    goal = offset_to_axial(col, row + 15)
+    sent = []
+    real_make = commands.make
+    monkeypatch.setattr(commands, "make", lambda *a: sent.append(a) or real_make(*a))
+
+    def march():
+        assert set_goto(st, band.id, goal) and band.path
+        play.selected = band.id
+        _frames(play, 2)
+
+    # Une semaine de marche : elle est partie.
+    march()
+    assert _run(play, 1, speed=1) == 1 and band.path
+    st.clock.paused = True
+    _frames(play, 2)
+    rect = play.renderer.band_hits["buttons"].get("halt")
+    assert rect is not None, "pendant la marche, le bouton de la fiche"
+    seen, real_text = [], theme.text
+    monkeypatch.setattr(theme, "text", lambda surf, text, *a, **k: seen.append(text) or real_text(surf, text, *a, **k))
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: _center(rect))
+    _frames(play)
+    monkeypatch.setattr(theme, "text", real_text)
+    assert HALT_HINT in seen, "sa bulle dit ce qu'il fait"
+    here = (band.position, band.fu, band.fv)
+    _click(monkeypatch, play, _center(rect))
+    _applied(play)
+    assert not band.path and sent[-1][1] == "goto" and sent[-1][2] == band.id, sent[-1:]
+    _frames(play, 2)
+    assert "halt" not in play.renderer.band_hits["buttons"], "arrêtée : plus de bouton"
+    _wait(play)
+    _space(play)
+    _run(play, 3)
+    assert (band.position, band.fu, band.fv) == here, "elle reste là où elle était"
+    st.clock.paused = True
+    # La touche Q.
+    march()
+    _key(play, pygame.K_q)
+    _applied(play)
+    assert not band.path
+    # Un clic sur la bande choisie, en marche : elle s'arrete, reste choisie.
+    march()
+    play.look_band_free(band)
+    _frames(play, 90)
+    from src.kora.globe import view_params
+    cx, cy, f, d = view_params(play.zoom, W, H, layout.HUD_HEIGHT)
+    token = tuple(int(c) for c in layout.band_screen_positions(st, *play.cam(), cx, cy, f, d)[band.id][:2])
+    _wait(play)
+    _click(monkeypatch, play, token)
+    _applied(play)
+    assert not band.path and play.selected == band.id
+    # Arretee : un clic la dechoisit, comme avant.
+    _wait(play)
+    _click(monkeypatch, play, token)
+    assert play.selected is None
+    # Le double clic qui la choisit ne l'arrete pas.
+    march()
+    play.selected = None
+    _frames(play, 2)
+    _click(monkeypatch, play, token)
+    _click(monkeypatch, play, token)
+    assert play.selected == band.id and band.path, "le double clic la choisit, la marche continue"
+
+
+# --- la colonne et les nouvelles ne bougent pas sous la souris ----------------------
+
+
+def _alerts(monkeypatch, keys):
+    """Les alertes de la colonne, tenues par le test (objectifs.alertes) :
+    keys, une liste que le test change."""
+    from src.kora import objectifs
+
+    def alertes(state):
+        return [
+            {"key": k, "text": f"Alerte {k}", "tone": "alerte", "icon": "savoir", "action": "tab_savoirs"}
+            for k in keys
+        ]
+
+    monkeypatch.setattr(objectifs, "alertes", alertes)
+
+
+def _moved_up(before, after):
+    return after[1] < before[1]
+
+
+def test_the_left_column_does_not_close_up_under_the_mouse(monkeypatch):
+    """2026-12-08, cinquieme tour (le testeur : l'alerte "Aucun savoir à
+    l'étude" partie, la carte d'evenement dessous est montee de 47 px ; son
+    clic, vise sur elle, est tombe sur la carte du monde : une marche de
+    quatre semaines). Une alerte qui part ne fait pas remonter la carte
+    tant que la souris est sur la colonne, ou y etait il y a moins de
+    STACK_HOLD secondes : sa place reste vide. Ensuite la colonne se
+    resserre ; un clic sur la carte du monde la ou la carte se tenait il y a
+    moins de STACK_MOVED secondes ne donne pas d'ordre ; plus tard, si."""
+    _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    keys = ["a", "b"]
+    _alerts(monkeypatch, keys)
+    play = _play(st)
+    band = st.bands[play.selected]
+    inst = events._new_instance(st, events.EVENTS[TEST_CARD], st.viewer, partie_carte.first_player_band(st))
+    assert events.fire(st, inst)
+    st.clock.paused = True
+    _frames(play, 2)
+    card = play.renderer.event_hits[inst.uid]
+    second = next(r for r, _a in play.renderer.alert_hits if r[1] > play.renderer.alert_hits[0][0][1])
+    # La souris sur la carte ; la premiere alerte s'en va.
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: _center(card))
+    _frames(play, 2)
+    keys.remove("a")
+    _frames(play, 5)
+    assert play.renderer.event_hits[inst.uid] == card, "sous la souris, la carte reste où elle est"
+    assert [r for r, _a in play.renderer.alert_hits] == [second], "l'autre alerte aussi : la place vide reste"
+    # La souris s'en va : encore un instant, puis la colonne se resserre.
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    _wait(play, layout.STACK_HOLD - 0.4)
+    assert play.renderer.event_hits[inst.uid] == card, "un instant après, elle tient encore"
+    _wait(play, 0.6)
+    now = play.renderer.event_hits[inst.uid]
+    assert _moved_up(card, now), (card, now)
+    # Le clic vise sur la carte, a sa place d'avant : pas d'ordre.
+    clicks = _map_clicks(monkeypatch, play)
+    spot = (card[0] + card[2] // 2, card[1] + card[3] - 4)
+    assert not (now[1] <= spot[1] <= now[1] + now[3]), "le clic tombe hors de la carte remontée"
+    _click(monkeypatch, play, spot)
+    assert not clicks and not band.path, "là où la carte était il y a un instant : pas d'ordre"
+    assert play.ui["event_open"] is None
+    # Plus tard, le meme clic va a la carte du monde.
+    _wait(play)
+    _click(monkeypatch, play, spot)
+    assert clicks == [spot]
+
+
+def test_the_column_hidden_under_a_panel_waits_to_be_seen(monkeypatch):
+    """Le cas du testeur : l'arbre des savoirs ouvert, il choisit un savoir ;
+    l'alerte "Aucun savoir à l'étude" part SOUS le panneau ; Echap le ferme
+    et il clique la carte d'evenement la ou il l'avait vue. Cachee, la
+    colonne ne bouge pas (le joueur ne la voit pas changer) : la carte est
+    encore la, le clic l'ouvre."""
+    _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    keys = ["savoir"]
+    _alerts(monkeypatch, keys)
+    play = _play(st)
+    inst = events._new_instance(st, events.EVENTS[TEST_CARD], st.viewer, partie_carte.first_player_band(st))
+    assert events.fire(st, inst)
+    st.clock.paused = True
+    _frames(play, 2)
+    card = play.renderer.event_hits[inst.uid]
+    play.open_savoirs()
+    _frames(play, 3)
+    keys.clear()
+    _wait(play, layout.STACK_HOLD + 1.0)
+    _key(play, pygame.K_ESCAPE)
+    assert play.side_panel is None
+    _wait(play, 0.9)
+    assert play.renderer.event_hits[inst.uid] == card, "le panneau fermé, la carte est encore où il l'a vue"
+    _click(monkeypatch, play, _center(card))
+    assert play.ui["event_open"] == inst.uid
+
+
+def test_the_news_do_not_close_up_under_the_mouse(monkeypatch):
+    """La meme famille, en bas a droite (le testeur : un clic vise sur "Un
+    savoir est à votre portée" est tombe sur "Risque : la disette", descendue
+    a sa place). Sous la souris, une nouvelle qui part laisse sa place vide ;
+    la souris partie, la pile se resserre, et un clic sur la carte du monde
+    la ou une nouvelle se tenait il y a un instant ne donne pas d'ordre."""
+    _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    play = _play(st)
+    band = st.bands[play.selected]
+    st.clock.paused = True
+    play.toasts.clear()
+    play.toast("Une nouvelle d'en haut.")
+    play.toast("Une nouvelle d'en bas.")
+    _frames(play, 20)
+    rects = {t["text"]: r for r, t, _l in play.renderer.toast_rects}
+    top, low = rects["Une nouvelle d'en haut."], rects["Une nouvelle d'en bas."]
+    assert top[1] < low[1]
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: _center(top))
+    _frames(play, 2)
+    play.toasts[:] = [t for t in play.toasts if t["text"] != "Une nouvelle d'en bas."]
+    _frames(play, 5)
+    rects = {t["text"]: r for r, t, _l in play.renderer.toast_rects}
+    assert rects == {"Une nouvelle d'en haut.": top}, "sous la souris, elle ne descend pas"
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    _wait(play, layout.STACK_HOLD + 0.2)
+    now = next(r for r, t, _l in play.renderer.toast_rects)
+    assert now[1] > top[1], "la souris partie, la pile se resserre"
+    clicks = _map_clicks(monkeypatch, play)
+    spot = (top[0] + top[2] // 2, top[1] + 4)
+    assert not (now[1] <= spot[1] <= now[1] + now[3])
+    _click(monkeypatch, play, spot)
+    assert not clicks and not band.path, "là où la nouvelle était il y a un instant : pas d'ordre"
+
+
+def test_the_news_do_not_close_up_under_the_mouse_on_an_empty_place(monkeypatch):
+    """2026-12-08, cinquieme tour, en jouant (images 0088 a 0092) : la souris
+    sur la nouvelle du BAS ; elle part, sa place reste vide ; la souris est
+    encore la, sur la place vide (hors de la boite des nouvelles qui
+    restent) : 1,5 s plus tard la pile se resserrait et "Risque : la
+    disette" descendait sous elle. La boite de la pile va jusqu'a son bord
+    (layout.StackHold, anchor) : la place vide est encore la pile."""
+    _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    play = _play(st)
+    st.clock.paused = True
+    play.toasts.clear()
+    play.toast("Une nouvelle d'en haut.")
+    play.toast("Une nouvelle d'en bas.")
+    for t in play.toasts:
+        t["life"] = 30.0
+    _frames(play, 20)
+    rects = {t["text"]: r for r, t, _l in play.renderer.toast_rects}
+    top, low = rects["Une nouvelle d'en haut."], rects["Une nouvelle d'en bas."]
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: _center(low))
+    _frames(play, 2)
+    play.toasts[:] = [t for t in play.toasts if t["text"] != "Une nouvelle d'en bas."]
+    _wait(play, layout.STACK_HOLD + 1.0)
+    rects = {t["text"]: r for r, t, _l in play.renderer.toast_rects}
+    assert rects == {"Une nouvelle d'en haut.": top}, "la souris sur la place vide : rien ne descend sous elle"
+    # La souris reste ; les nouvelles qui arrivent vont au bout, et jamais
+    # hors du bloc : plutot que d'en perdre une, la pile se resserre.
+    for i in range(30):
+        play.toast(f"Une nouvelle de plus, la {i + 1}e.")
+        play.toasts[-1]["life"] = 30.0
+        _frames(play, 3)
+        drawn = {t["text"] for _r, t, _l in play.renderer.toast_rects}
+        assert {t["text"] for t in play.toasts} <= drawn, (i, drawn)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    _wait(play, layout.STACK_HOLD + 0.2)
+    bottoms = [r[1] + r[3] for r, t, _l in play.renderer.toast_rects]
+    assert max(bottoms) > low[1], "la souris partie, la pile se resserre"
+
+
+# --- les nouvelles qui disent un etat --------------------------------------------------
+
+
+def test_state_news_leave_or_update_as_soon_as_the_state_changes(monkeypatch):
+    """2026-12-08, cinquieme tour (le testeur : "À décider : Le grand
+    troupeau" restait apres la decision, en pause, ou les nouvelles ne
+    vieillissent pas ; "Risque : la disette" a cote de "La crise est
+    surmontée ... Tout redevient comme avant"). Une nouvelle qui dit un
+    etat part, ou se met a jour, des que l'etat change, en pause aussi : la
+    carte decidee ; le risque passe ; la base des nombres choisie ; la crise
+    surmontee dont le risque revient deja ne dit plus "Tout redevient"."""
+    from src.kora.gamestate import note
+    _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    fired = _card_at(monkeypatch, st, 1)
+    play = _play(st)
+    _run(play, 3)
+    assert fired and st.clock.paused
+    _frames(play, 10)
+    title = events.EVENTS[TEST_CARD].title
+    said = [t for t in play.toasts if t["text"] == f"À décider : {title}."]
+    assert said, [t["text"] for t in play.toasts]
+    _wait(play)
+    _answer(monkeypatch, play, fired[0])
+    st.clock.paused = True
+    assert not any(t["text"].startswith("À décider") for t in play.toasts), "la carte décidée : sa nouvelle s'en va"
+    # Le risque, puis plus de risque (en pause).
+    me = st.viewer
+    st.situation_risks = {me: [["revolte", "Les champs grondent."]]}
+    note(st, LogKind.SURVIE, "Risque : la révolte des cultivateurs. Les champs grondent.", to=me)
+    _frames(play, 2)
+    assert any(t["text"].startswith("Risque : la révolte") for t in play.toasts)
+    st.situation_risks = {}
+    _frames(play)
+    assert not any(t["text"].startswith("Risque : la révolte") for t in play.toasts), "le risque passé : sa nouvelle s'en va"
+    # La crise surmontee, son risque deja revenu.
+    st.situation_risks = {me: [["disette", "Les vivres manqueront."]]}
+    note(st, LogKind.DECOUVERTE, "La crise est surmontée : la disette est derrière vous. Tout redevient comme avant.", to=me)
+    _frames(play, 2)
+    over = [t["text"] for t in play.toasts if t["text"].startswith("La crise est surmontée")]
+    assert over and "Tout redevient" not in over[0] and "revient" in over[0], over
+    # Le rappel de la base des nombres, la base choisie.
+    tribe = st.tribes[me]
+    tribe.base = None
+    note(st, LogKind.DECOUVERTE, "Vos nombres attendent leur base : Pays [N], onglet « Lois ».", to=me)
+    _frames(play, 2)
+    assert any(t["text"].startswith("Vos nombres attendent") for t in play.toasts)
+    tribe.base = 10
+    _frames(play)
+    assert not any(t["text"].startswith("Vos nombres attendent") for t in play.toasts)
+
+
+def test_a_news_that_comes_with_the_pause_finishes_arriving(monkeypatch):
+    """2026-12-08, cinquieme tour, en jouant (image 0021) : en pause les
+    nouvelles ne vieillissent pas, et "À décider : Le grand troupeau", venue
+    avec la pause, restait a mi-glissement, decalee de 30 pixels des autres,
+    toute la pause. Elle finit d'arriver (partie.TOAST_SETTLE), puis ne
+    vieillit plus."""
+    _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    fired = _card_at(monkeypatch, st, 1)
+    play = _play(st)
+    _run(play, 3)
+    assert fired and st.clock.paused
+    # Une nouvelle plus ancienne, arrivee depuis longtemps (le bord des autres).
+    old = "C'est le printemps là où est le clan."
+    play.toasts.insert(0, {"text": old, "age": 1.0, "seq": -1, "hex": None, "combat": False, "kind": "saison", "key": None, "texts": [old]})
+    _wait(play, 3.0)
+    title = events.EVENTS[TEST_CARD].title
+    rects = [(x, w, t["text"]) for (x, y, w, h), t, _lines in play.renderer.toast_rects]
+    assert any(r[2] == old for r in rects), rects
+    said = [r for r in rects if r[2] == f"À décider : {title}."]
+    assert said, rects
+    edges = {x + w for x, w, _text in rects}
+    assert len(edges) == 1, f"toutes les nouvelles finissent au même bord : {rects}"
+    assert any(t["text"] == f"À décider : {title}." for t in play.toasts), "en pause, elle reste"
+
+
+# --- une carte ne se decide jamais seule parce que le temps a repris trop tot ----------
+
+
+def test_a_card_is_never_decided_alone_because_time_resumed_too_early(monkeypatch):
+    """2026-12-08, cinquieme tour (le testeur, images 0043 a 0046 : deux
+    cartes la meme semaine ; il repond a celle qui a arrete le temps ; la
+    pause reste pour l'autre ; son Espace, 0,7 s plus tard, relance le temps ;
+    seize semaines apres, "Décidé d'office"). La garde contre la reprise
+    compte depuis que l'autre carte devient la cause (son ARRIVEE pour le
+    joueur) ; relance moins de CARD_SEEN secondes apres, la carte jamais
+    ouverte n'est pas vue : a la fin de la semaine, elle arrete encore le
+    temps. Montree plus longtemps, elle est vue : le temps ne s'arrete plus
+    pour elle (pas de boucle)."""
+    _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    real, fired = events.weekly, []
+
+    def weekly(state):
+        real(state)
+        if state.tick_count == 2 and not fired:
+            for _ in range(2):
+                inst = events._new_instance(state, events.EVENTS[TEST_CARD], state.viewer, partie_carte.first_player_band(state))
+                assert events.fire(state, inst)
+                fired.append(inst.uid)
+
+    monkeypatch.setattr(events, "weekly", weekly)
+    play = _play(st)
+    _run(play, 10)
+    assert st.clock.paused and play.pause_why == ("decision", fired[-1]), play.pause_why
+    _wait(play)
+    _answer(monkeypatch, play, fired[-1])
+    _frames(play)
+    assert st.clock.paused and play.pause_why == ("decision", fired[0]), "l'autre carte garde la pause"
+    # Espace au meme instant : la garde compte depuis maintenant.
+    _space(play)
+    assert st.clock.paused, "la carte vient d'arriver pour le joueur : Espace n'y fait rien"
+    # Espace 0,7 s apres : le temps repart, mais la carte n'est pas vue.
+    _wait(play, 0.7)
+    _space(play)
+    assert not st.clock.paused
+    done = _run(play, 3)
+    assert done == 1 and st.clock.paused and play.pause_why == ("decision", fired[0]), (done, play.pause_why)
+    # Montree plus longtemps : vue ; le temps ne s'arrete plus pour elle.
+    _wait(play, partie.CARD_SEEN + 0.2)
+    _space(play)
+    assert not st.clock.paused
+    assert _run(play, 3) == 3 and not st.clock.paused
+    assert events.find(st, fired[0]) is not None, "elle attend toujours sa réponse (à son échéance : d'office)"
+
+
+def test_a_card_stops_time_once_before_it_is_decided_alone(monkeypatch):
+    """2026-12-08, cinquieme tour, en jouant (an 6, images 0017 a 0022) : la
+    carte vue, Espace, et deux secondes plus tard a la vitesse 3 seize
+    semaines etaient passees : "Décidé d'office (Une querelle de
+    chasseurs)". Avant la semaine ou elle se deciderait seule, le temps
+    s'arrete une fois pour elle et une nouvelle dit ce qui sera fait
+    d'office ; relance, elle se decide (et la nouvelle s'en va)."""
+    _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    fired = _card_at(monkeypatch, st, 2)
+    play = _play(st)
+    _run(play, 10)
+    assert fired and st.clock.paused and play.pause_why == ("decision", fired[0])
+    inst = events.find(st, fired[0])
+    _wait(play, partie.CARD_SEEN + 0.5)
+    _space(play)
+    assert not st.clock.paused
+    _run(play, 40)
+    assert st.clock.paused and play.pause_why == ("decision", fired[0]), (st.tick_count, play.pause_why)
+    assert inst.deadline - st.tick_count == 1, (inst.deadline, st.tick_count)
+    title = events.EVENTS[inst.event_id].title
+    _frames(play, 3)
+    said = [t["text"] for t in play.toasts if t["text"].startswith(partie.LAST_WEEK_NEWS)]
+    assert said and title in said[0] and "d'office" in said[0], [t["text"] for t in play.toasts]
+    _wait(play, partie.CARD_SEEN + 0.5)
+    _space(play)
+    done = _run(play, 3)
+    assert done == 3 and not st.clock.paused, (done, play.pause_why)
+    assert events.find(st, fired[0]) is None, "relancée, elle se décide d'office"
+    assert not any(t["text"].startswith(partie.LAST_WEEK_NEWS) for t in play.toasts), "la carte decidee : sa nouvelle s'en va"
+
+
+def test_a_last_week_waits_its_turn_behind_a_new_card(monkeypatch):
+    """La derniere semaine d'une carte et une carte nouvelle, la meme
+    semaine : la nouvelle est la cause de la pause ; repondue, la pause
+    passe a l'autre (sa derniere semaine), qui ne se decide pas seule."""
+    _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    real, fired = events.weekly, []
+
+    def weekly(state):
+        real(state)
+        first = events.find(state, fired[0]) if fired else None
+        if state.tick_count == 2 and not fired or first is not None and state.tick_count == first.deadline - 1 and len(fired) == 1:
+            inst = events._new_instance(state, events.EVENTS[TEST_CARD], state.viewer, partie_carte.first_player_band(state))
+            assert events.fire(state, inst)
+            fired.append(inst.uid)
+
+    monkeypatch.setattr(events, "weekly", weekly)
+    play = _play(st)
+    _run(play, 10)
+    assert fired and play.pause_why == ("decision", fired[0])
+    _wait(play, partie.CARD_SEEN + 0.5)
+    _space(play)
+    _run(play, 40)
+    assert len(fired) == 2 and play.pause_why == ("decision", fired[1]), (fired, play.pause_why)
+    assert any(t["text"].startswith(partie.LAST_WEEK_NEWS) for t in play.toasts)
+    _wait(play)
+    _answer(monkeypatch, play, fired[1])
+    _frames(play)
+    assert st.clock.paused and play.pause_why == ("decision", fired[0]), "la carte de la dernière semaine garde la pause"
+    assert events.find(st, fired[0]) is not None
+
+
+def test_a_card_hidden_under_a_panel_is_not_seen(monkeypatch):
+    """2026-12-08, cinquieme tour, en jouant (images 0033 a 0039) : l'arbre
+    des savoirs ouvert, une carte arrive ; "Pause : une décision" en haut, la
+    carte dessous, jamais montree ; Espace, bien plus de CARD_SEEN secondes
+    apres, et seize semaines plus tard (cinq secondes a la vitesse 3) :
+    "Décidé d'office (L'étoile chevelue)". Ce qui compte, c'est le temps ou
+    la carte etait MONTREE (Play._cards_watch) : cachee, elle n'est pas vue,
+    elle arrete encore le temps ; montree, elle est vue."""
+    _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    fired = _card_at(monkeypatch, st, 2)
+    play = _play(st)
+    _key(play, pygame.K_t)
+    assert play.side_panel == "savoirs"
+    _run(play, 10)
+    assert fired and st.clock.paused and play.pause_why == ("decision", fired[0]), play.pause_why
+    _wait(play, partie.CARD_SEEN + 3.0)
+    _space(play)
+    assert not st.clock.paused
+    done = _run(play, 3)
+    assert done == 1 and st.clock.paused and play.pause_why == ("decision", fired[0]), (done, play.pause_why)
+    # L'arbre ferme, la carte montree assez longtemps : vue.
+    _key(play, pygame.K_ESCAPE)
+    assert play.side_panel is None
+    _wait(play, partie.CARD_SEEN + 0.2)
+    _space(play)
+    assert not st.clock.paused
+    assert _run(play, 3) == 3 and not st.clock.paused
