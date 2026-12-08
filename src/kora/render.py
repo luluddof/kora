@@ -3061,7 +3061,9 @@ GAUGE_H = 54
 # testeur : la fiche grandissait d'une ligne quand la faim arrivait, et
 # bougeait sous la souris).
 SLOT_ROWS = 2
-TONE_COLORS = {"mauvais": C.mauvais, "alerte": C.alerte, "bon": C.bon}
+# "info" : une reserve que l'hiver videra, mais dans plus de six mois
+# (bands.food_verdict "loin") : dit sans alarme (2026-12-08, troisieme tour).
+TONE_COLORS = {"mauvais": C.mauvais, "alerte": C.alerte, "info": C.lin, "bon": C.bon}
 
 
 def band_gauges(state, band, info) -> list[dict]:

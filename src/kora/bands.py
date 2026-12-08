@@ -25,7 +25,9 @@ N'importe pas pygame.
 
 from __future__ import annotations
 
-from src.kora import population, systems, tech, units
+import copy
+
+from src.kora import francais, population, systems, tech, units
 from src.kora import points
 from src.kora.gamestate import GameState, between, is_human, note
 from src.kora.log import LogKind
@@ -242,6 +244,31 @@ def local_season(world, h: Hex, week: int) -> Season:
     return Season.PRINTEMPS
 
 
+SEASON_ORDER = (Season.PRINTEMPS, Season.ETE, Season.AUTOMNE, Season.HIVER)
+
+
+def season_line(world, h: Hex, week: int, weeks: int) -> list:
+    """Les saisons de ce lieu pour les `weeks` semaines qui viennent
+    (la premiere : la semaine qui suit `week`). LA SAISON D'UN LIEU NE
+    RECULE JAMAIS (2026-12-08, troisieme tour, une partie neuve : "au plus
+    bas environ 84 vivres dans 5 semaines" quand la reserve montait de 11
+    par semaine) : la partie neuve commence au printemps PARTOUT
+    (World.fill_season), quand le calendrier (local_season) garde encore
+    l'hiver aux lieux loin de l'equateur ; la prevision rejouait 4 semaines
+    d'hiver qui ne venaient pas. La carte fait foi d'abord ; le calendrier
+    ne la fait qu'avancer : s'il dit la saison D'AVANT celle du lieu, le
+    lieu garde la sienne (de meme l'hiver arrive une semaine avant que le
+    calendrier ne le dise)."""
+    cur = world.hex_season(h)
+    out = []
+    for k in range(1, weeks + 1):
+        cal = local_season(world, h, (week - 1 + k) % 52 + 1)
+        if (SEASON_ORDER.index(cur) - SEASON_ORDER.index(cal)) % 4 != 1:
+            cur = cal
+        out.append(cur)
+    return out
+
+
 def _forage_mult(state: GameState, band: Band, h: Hex) -> float:
     """Ce que la collecte gagne sur ce lieu, en plus des savoirs
     (systems.FORAGE_MULT : le trait du chef, les pistes du pays)."""
@@ -271,7 +298,15 @@ def forecast(state: GameState, band: Band, pending: bool = False) -> dict:
                   d'aujourd'hui (forage_now, celle de la fiche) ;
       "need"      ce que la bande mange par semaine aujourd'hui ; "cap" : ce
                   que sa reserve peut garder ; "stock" : la reserve d'ou elle
-                  part.
+                  part ;
+      "walk"      les semaines de marche qui lui restent (route_of ; 0 : elle
+                  ne marche pas) : une bande en marche cueille la ou elle
+                  passe, puis la ou elle va, et la prevision est celle de SA
+                  DESTINATION ("winter_weeks" : l'hiver de la-bas) ;
+      "dip"       le plus bas avant que la reserve ne revienne a son niveau
+                  d'aujourd'hui, "dip_at" quand, "back_at" quand elle y
+                  revient (None : pas avant le vide ou la fin).
+    LA SAISON D'UN LIEU NE RECULE JAMAIS (season_line : la carte d'abord).
     ENTRE DEUX SEMAINES, la premiere semaine rejouee est la prochaine.
     pending : AU MILIEU de la semaine du monde, l'horloge a deja avance mais
     la collecte n'est pas faite (situations.weekly, le risque de disette) :
@@ -309,6 +344,8 @@ def provisions(state: GameState, band: Band, troops: bool = False) -> dict | Non
     key = (
         state.step, state.tick_count, state.clock.week, band.position, band.fu, band.fv, band.population,
         band.stock, band.leader.pid if band.leader is not None else None,
+        # Sa marche : un ordre donne en pause change la prevision.
+        len(band.path), band.path[-1] if band.path else None, band.aim_u, band.aim_v,
     )
     if hit is not None and hit[0] == key:
         value = hit[1]
@@ -320,20 +357,65 @@ def provisions(state: GameState, band: Band, troops: bool = False) -> dict | Non
     return value
 
 
+def route_of(state: GameState, band: Band) -> list:
+    """LA MARCHE EN COURS d'une bande, semaine par semaine : [(lieu, point)]
+    ou elle sera a la fin de chacune (points.walk_along : la vraie marche,
+    celle de "2 semaines" au bout du chemin) ; [] : elle ne marche pas."""
+    if not band.path:
+        return []
+    return points.walk_along(
+        state.world, band.position, band.path, MOVE_POINTS_PER_WEEK, _water_ok(state, band.tribe_id),
+        costs_of(state, band.tribe_id), points.point_of(state.world, band), points.aim_of(state.world, band),
+        most=LEAN_HORIZON,
+    )
+
+
+def _at(band: Band, where) -> Band:
+    """Une copie de la bande posee ailleurs (sa marche : la ou elle cueillera)."""
+    spot = copy.copy(band)
+    spot.position = where[0]
+    spot.fu, spot.fv = where[1]
+    spot.path = []
+    return spot
+
+
 def _provisions(state: GameState, band: Band, pending: bool = False) -> dict:
     world = state.world
     tid = band.tribe_id
     herd = _herd_ok(state, tid)
     know = bonus_of(state, tid)
-    hexes = forage_hexes(state, band)
-    crowd = foragers(state, band, hexes)
     pop0 = float(band.population)
-    # Les autres bouches sur chaque lieu (des voisins) ; les siennes grandissent.
-    others = {h: crowd[h] - pop0 for h in hexes}
-    mult = {h: _forage_mult(state, band, h) for h in hexes}
-    worn = {h: world.exhaustion(h) for h in hexes}
     recovery = RECOVERY + max(0.0, know.recovery)
     full: dict = {}
+    worn: dict = {}
+    week = state.clock.week
+    # UNE BANDE EN MARCHE (2026-12-08, troisieme tour, le testeur : un clan
+    # parti vers une terre plus riche, arrivee dans 3 semaines, et la fiche,
+    # l'alerte et la barre disaient "S'il hiverne ou il est... epuises,
+    # changez de terre" ; arrive, il passait l'hiver) : la prevision suit sa
+    # marche, la ou il passe chaque semaine, puis le lieu ou il va.
+    route = route_of(state, band)
+    here = (band.position, (band.fu, band.fv))
+    places: dict = {}
+    seasons: dict = {}
+
+    def place(k: int) -> tuple:
+        # Ou la bande cueille la semaine k (1 : la prochaine ; 0 : celle en
+        # cours, sa marche faite) : (lieux, bouches voisines, ce que la
+        # collecte y gagne, saisons, toutes les bouches).
+        where = here if not route or k <= 0 else route[min(k, len(route)) - 1]
+        got = places.get(where)
+        if got is None:
+            spot = band if where == here else _at(band, where)
+            hexes = forage_hexes(state, spot)
+            crowd = foragers(state, spot, hexes)
+            line = seasons.get(where[0])
+            if line is None:
+                line = seasons[where[0]] = season_line(world, where[0], week, LEAN_HORIZON)
+            got = places[where] = (
+                hexes, {h: crowd[h] - pop0 for h in hexes}, {h: _forage_mult(state, spot, h) for h in hexes}, line, crowd,
+            )
+        return got
 
     def produce(h: Hex, season: Season) -> tuple[float, float]:
         # (ce que le lieu donne a ce peuple, plein ; le seuil de l'epuisement :
@@ -345,33 +427,39 @@ def _provisions(state: GameState, band: Band, pending: bool = False) -> dict:
             got = full[(h, season)] = (mine, max(base, mine))
         return got
 
-    def gather(season: Season, pop: float) -> float:
+    def gather(k: int, season: Season, pop: float) -> float:
         # Une semaine : l'epuisement (avant la collecte, comme la semaine du
         # monde : la pression de toutes les bouches du lieu), puis la collecte.
+        # Un lieu rejoint en marche s'est refait les semaines d'avant.
+        hexes, others, mult, _line, _crowd = place(k)
         gain = 0.0
         for h in hexes:
+            w = worn.get(h)
+            if w is None:
+                w = min(1.0, world.exhaustion(h) + recovery * max(0, k - 1))
             mine, top = produce(h, season)
             if top > 0 and (others[h] + pop) / PRESSURE_PER > 2.0 * top:
-                worn[h] = WORN
+                w = WORN
             else:
-                worn[h] = min(1.0, worn[h] + recovery)
+                w = min(1.0, w + recovery)
+            worn[h] = w
             if mine > 0:
-                gain += mine * worn[h] * mult[h] * pop / (others[h] + pop)
+                gain += mine * w * mult[h] * pop / (others[h] + pop)
         return gain
 
     cap_weeks = stock_max(band, state) / pop0
     rate = population.GROWTH_RATE * know.growth
     stock = band.stock
     pop = pop0
-    week = state.clock.week
     # Le mois (sim : les naissances apres tick_count += 1) : au milieu d'une
     # semaine, le compte n'a pas encore avance.
     tick = state.tick_count + (1 if pending else 0)
     short = 0.0
     hungry = False
     if pending:
-        # La semaine en cours, pas encore collectee : la saison de la carte.
-        stock += gather(world.hex_season(band.position), pop) - pop
+        # La semaine en cours, pas encore collectee (la marche de la semaine
+        # est faite) : la saison de la carte, la ou la bande est.
+        stock += gather(0, world.hex_season(band.position), pop) - pop
         if stock < 0:
             short, stock, hungry = -stock, 0.0, True
         else:
@@ -383,22 +471,26 @@ def _provisions(state: GameState, band: Band, pending: bool = False) -> dict:
     out = 1 if short > 0 else None
     low, low_at = stock, 0
     start = stock
+    # LE CREUX D'ABORD (2026-12-08, troisieme tour, le testeur : 27 vivres, "il
+    # manque 6 / sem." et "epuises dans 52 sem." sur la meme fiche ; le pays
+    # trop cueilli se refaisait, la reserve remontait a 173) : le plus bas
+    # avant que la reserve ne revienne a son niveau d'aujourd'hui ("dip",
+    # "dip_at"), et quand elle y revient ("back_at" ; None : jamais avant le
+    # vide ou la fin de la prevision).
+    dip, dip_at, back_at = stock, 0, None
     winter_in = winter_end = lean_end = None
     winter_gain = None
     for k in range(1, LEAN_HORIZON + 1):
-        season = local_season(world, band.position, (week - 1 + k) % 52 + 1)
-        if k == 1 and world.hex_season(band.position) is Season.HIVER:
-            # La carte fait foi pour la semaine qui vient.
-            season = Season.HIVER
+        season = place(k)[3][k - 1]
         if season is Season.HIVER:
             if winter_in is None:
                 winter_in = k - 1
         elif winter_in is not None and winter_end is None:
             winter_end = k - 1
-        gain = gather(season, pop)
+        gain = gather(k, season, pop)
         if season is Season.HIVER and winter_gain is None:
             winter_gain = gain
-        if winter_end is not None and gain >= pop:
+        if winter_end is not None and gain >= pop and k > len(route):
             # L'hiver est passe et la collecte nourrit de nouveau : la reserve
             # ne fait plus que remonter.
             lean_end = k - 1
@@ -414,6 +506,12 @@ def _provisions(state: GameState, band: Band, pending: bool = False) -> dict:
             stock = min(cap_weeks * pop, stock)
         if stock < low:
             low, low_at = stock, k
+        if back_at is None:
+            if stock < dip:
+                dip, dip_at = stock, k
+            elif stock >= start:
+                # Revenue a son niveau (ou jamais descendue : dip_at 0).
+                back_at = k
         if (tick + k) % 4 == 0:
             # Le mois : les naissances, sauf apres une famine (sim).
             if not hungry:
@@ -421,16 +519,21 @@ def _provisions(state: GameState, band: Band, pending: bool = False) -> dict:
             hungry = False
     now = forage_now(state, band)
     if winter_gain is None:
-        # Pas d'hiver d'ici un an (pres de l'equateur) : sa collecte, pour
-        # le dire quand meme.
+        # Pas d'hiver d'ici un an (pres de l'equateur) : sa collecte la ou
+        # elle sera, pour le dire quand meme.
+        hexes, _others, mult, _line, crowd = place(len(route) or 1)
         winter_gain = sum(
-            produce(h, Season.HIVER)[0] * min(1.0, worn[h]) * mult[h] * pop0 / crowd[h] for h in hexes
+            produce(h, Season.HIVER)[0] * min(1.0, worn.get(h, world.exhaustion(h))) * mult[h] * pop0 / crowd[h] for h in hexes
         )
+    goal = route[-1][0] if route else band.position
     return {
         "out": out, "short": round(short), "low": round(low), "low_at": low_at,
-        "winter_in": winter_in, "winter_end": winter_end, "winter_weeks": local_winter_weeks(world, band.position),
+        "winter_in": winter_in, "winter_end": winter_end, "winter_weeks": local_winter_weeks(world, goal),
         "lean_end": lean_end, "spring": lean_end,
         "winter": winter_gain, "now": now, "need": pop0, "cap": round(cap_weeks * pop0), "stock": round(start),
+        "walk": len(route), "dip": round(dip), "dip_at": dip_at, "back_at": back_at,
+        # Des lieux trop cueillis la ou elle est (le creux : le pays se refait).
+        "worn": any(world.exhaustion(h) < 1.0 for h in place(0)[0]),
     }
 
 
@@ -524,11 +627,17 @@ def emptied(prov: dict | None) -> bool:
 def short_now(band: Band, prov: dict) -> bool:
     """La reserve s'epuise par la collecte d'AUJOURD'HUI (un desert, un lieu
     trop cueilli, trop de bouches), pas par l'hiver qui vient : au manque
-    d'aujourd'hui, elle serait vide avant la date annoncee (a deux semaines
-    pres). Sinon, c'est l'hiver (le texte ne dit pas "la collecte ne nourrit
+    d'aujourd'hui, elle serait vide A LA DATE annoncee (a deux semaines
+    pres). Plus tot que la date (un manque qui passe : le pays trop cueilli
+    se refait, la bande marche vers mieux), ce n'est pas la collecte d'ici
+    qui la vide (2026-12-08, troisieme tour : "La collecte d'ici ne le
+    nourrit pas : epuises dans 52 semaines" avec 27 vivres et 6 de manque).
+    Plus tard, c'est l'hiver (le texte ne dit pas "la collecte ne nourrit
     pas" a une bande qui perd 6 vivres sur 46 a l'automne)."""
     gap = prov["need"] - prov.get("now", prov["need"])
-    return gap > 0 and prov["out"] is not None and prov.get("stock", band.stock) / gap <= prov["out"] + 2
+    if gap <= 0 or prov["out"] is None or prov.get("walk"):
+        return False
+    return prov["out"] - 2 <= prov.get("stock", band.stock) / gap <= prov["out"] + 2
 
 
 def foragers(state: GameState, band: Band, hexes=None) -> dict:
@@ -800,6 +909,14 @@ def split_band(state: GameState, band_id: int) -> int | None:
         stock,
         famine_in_period=band.famine_in_period,
     )
+    # LES DEUX MOITIES AU MEME POINT (2026-12-08, troisieme tour, le testeur :
+    # scindee sur place, une moitie passait l'hiver, l'autre non, et la bande
+    # entiere non plus) : la nouvelle naissait au centre de la case, l'autre
+    # restait a son point ; leurs cercles de cueillette n'etaient pas les
+    # memes (23 lieux et 19). Au meme point, elles cueillent les memes lieux
+    # et chacune a sa part, comme le dit Scinder ; pour en gagner, il faut en
+    # mener une ailleurs.
+    state.bands[nid].fu, state.bands[nid].fv = band.fu, band.fv
     population.split_wounded(band, state.bands[nid], moved, band.population)
     band.population -= moved
     band.stock -= stock
@@ -894,6 +1011,29 @@ def merge_mates(state: GameState, band: Band, radius: int = MERGE_CALL) -> list:
     )
 
 
+def rich_mate(state: GameState, band: Band) -> Band | None:
+    """UNE BANDE DE SON PEUPLE, TOUT PRES, QUI A DE QUOI LA NOURRIR (2026-12-08,
+    troisieme tour, le testeur : un clan mourait de faim a cote de la bande du
+    chef et de ses 800 vivres, et l'alerte disait seulement "menez-le vers
+    une terre plus riche") : celle que Reunir prendrait tout de suite
+    (merge_mates, MERGE_NEAR), la plus riche, si elle a au moins deux
+    semaines de vivres pour les bouches de `band` et que les vivres par
+    bouche, une fois reunies, sont plus nombreux. None : aucune. Ce que
+    l'ecran conseille ; la simulation ne le lit pas."""
+    if band.village or band.retreating or band.homebound or band.population <= 0:
+        return None
+    best = None
+    for mate in merge_mates(state, band, MERGE_NEAR):
+        if mate.village or mate.stock < 2 * band.population:
+            continue
+        together = (band.stock + mate.stock) / (band.population + mate.population)
+        if together <= band.stock / band.population:
+            continue
+        if best is None or mate.stock > best.stock:
+            best = mate
+    return best
+
+
 def merge_bands(state: GameState, band_id: int) -> int:
     """Reunir [F] : les bandes proches rejoignent celle-ci (son chef mene) ;
     un village accueille les bandes de sa case ou d'a cote. Rend le nombre
@@ -901,6 +1041,29 @@ def merge_bands(state: GameState, band_id: int) -> int:
     band = state.bands.get(band_id)
     if band is None or band.retreating or band.homebound:
         return 0
+    keep, near, far = merge_plan(state, band)
+    parts = merge_parts(state, [keep, *near])
+    for mate in near:
+        _absorb(state, keep, mate)
+    for mate in far:
+        set_march_to_band(state, mate.id, keep.id)
+    walking = [m for m in far if m.order.kind is OrderKind.MARCH_TO_BAND]
+    if is_human(state, keep.tribe_id):
+        # Des clans qui se reunissent : la vie du peuple ; des troupes : la
+        # guerre (log.KIND_RULE).
+        kind = LogKind.COMBAT if keep.kind == "armee" else LogKind.POLITIQUE
+        if near:
+            note(state, kind, merge_text(state, keep, parts), to=keep.tribe_id)
+        if walking:
+            n = len(walking)
+            note(state, kind, f"{n} bande{'s' if n > 1 else ''} proche{'s' if n > 1 else ''} vien{'nent' if n > 1 else 't'} vous rejoindre.", keep.position, to=keep.tribe_id)
+    return len(near) + len(walking)
+
+
+def merge_plan(state: GameState, band: Band) -> tuple:
+    """CE QUE REUNIR FERA (merge_bands, et son aide au survol, orders.
+    merge_hint : les memes bandes) : (celle qui reste, celles qui la
+    rejoignent tout de suite, celles qui viendront a pied)."""
     mates = merge_mates(state, band)
     keep = band
     # Sur son village (ou juste a cote), c'est le village qui accueille.
@@ -915,32 +1078,59 @@ def merge_bands(state: GameState, band_id: int) -> int:
     if keep is not band and band not in near:
         near.append(band)
     far = [m for m in mates if m not in near and not m.village]
-    names = [m.leader.name for m in near if m.leader is not None]
-    for mate in near:
-        _absorb(state, keep, mate)
-    for mate in far:
-        set_march_to_band(state, mate.id, keep.id)
-    walking = [m for m in far if m.order.kind is OrderKind.MARCH_TO_BAND]
-    if is_human(state, keep.tribe_id):
-        # Des clans qui se reunissent : la vie du peuple ; des troupes : la
-        # guerre (log.KIND_RULE).
-        kind = LogKind.COMBAT if keep.kind == "armee" else LogKind.POLITIQUE
-        if near:
-            note(state, kind, merge_text(keep, names), to=keep.tribe_id)
-        if walking:
-            n = len(walking)
-            note(state, kind, f"{n} bande{'s' if n > 1 else ''} proche{'s' if n > 1 else ''} vien{'nent' if n > 1 else 't'} vous rejoindre.", keep.position, to=keep.tribe_id)
-    return len(near) + len(walking)
+    return keep, near, far
 
 
-def merge_text(band: Band, names: list) -> str:
-    lead = band.leader.name if band.leader is not None else "la bande"
+def merge_parts(state: GameState, group: list) -> list:
+    """AVANT de les reunir (merge_text) : (etait la bande du chef du peuple,
+    son chef) de chacune."""
+    tribe = state.tribes.get(group[0].tribe_id) if group else None
+    chief = tribe.chief_band if tribe is not None else None
+    return [(b.id == chief, b.leader) for b in group]
+
+
+def merge_text(state: GameState, band: Band, parts: list) -> str:
+    """LA NOUVELLE D'UNE REUNION, apres coup (band : celle qui reste ; parts :
+    merge_parts, pris avant). QUI REJOINT QUI (2026-12-08, troisieme tour, le
+    testeur : "Bandes reunies sous Ilta : 47 personnes ; Ilta rejoint les
+    anciens du clan", quand c'etait Diar qui devenait un ancien : la bande du
+    chef, reunie a un clan, en garde le chef, chiefs.on_merge) : "Le clan de
+    Diar rejoint la bande d'Ilta : 47 personnes ; Diar devient l'un de ses
+    anciens." """
+    lead = band.leader
     if band.kind == "armee":
-        return f"Troupes réunies sous {lead} : {band.population} guerriers."
-    if not names:
+        return f"Troupes réunies sous {lead.name if lead is not None else 'la troupe'} : {band.population} guerriers."
+    tribe = state.tribes.get(band.tribe_id)
+    words = merge_words(band, parts, lead, tribe is not None and tribe.chief_band == band.id)
+    if words is None:
         return f"Bandes réunies : {band.population} personnes."
-    who = ", ".join(names)
-    return f"Bandes réunies sous {lead} : {band.population} personnes ; {who} rejoint les anciens du clan."
+    group, verb, head, elders, become = words
+    return f"{group[:1].upper()}{group[1:]} {verb} {head} : {band.population} personnes ; {elders} {become}."
+
+
+def merge_words(keep: Band, parts: list, lead, chief_kept: bool) -> tuple | None:
+    """Les mots d'une reunion, LES MEMES avant (le survol de Reunir, orders.
+    merge_hint) et apres (la nouvelle, merge_text) : (qui rejoint, le verbe,
+    qui reste, les chefs qui deviennent des anciens, leur sort) ; None si
+    aucun chef ne change. keep : celle qui reste ; lead : son chef apres la
+    reunion ; chief_kept : elle sera la bande du chef du peuple."""
+    joined = [(chief, who) for chief, who in parts if who is not None and (lead is None or who.pid != lead.pid)]
+    if lead is None or not joined:
+        return None
+    if keep.village:
+        head = "le village"
+    elif chief_kept:
+        head = "la bande " + francais.de(lead.name)
+    else:
+        head = "le clan " + francais.de(lead.name)
+    who = [("la bande " if chief else "le clan ") + francais.de(p.name) for chief, p in joined]
+    names = [p.name for _chief, p in joined]
+    many = len(joined) > 1
+    group = ", ".join(who[:-1]) + " et " + who[-1] if many else who[0]
+    elders = ", ".join(names[:-1]) + " et " + names[-1] if many else names[0]
+    verb = "rejoignent" if many else "rejoint"
+    become = "deviennent de ses anciens" if many else "devient l'un de ses anciens"
+    return group, verb, head, elders, become
 
 
 # Un clan se bat avec ses adultes valides, pas avec ses familles ; une

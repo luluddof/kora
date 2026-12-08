@@ -84,6 +84,9 @@ TOAST_LIFE = 4.0
 # (Play._research_news) : elle reste plus longtemps, et se clique (l'arbre).
 RESEARCH_TOAST_LIFE = 12.0
 MAX_TOASTS = 4
+# Le debut de la nouvelle du risque de disette (situations._risks : "Risque :
+# la disette. ...") : Play._live_news la tient a jour.
+DISETTE_NEWS = "Risque : la disette."
 # Au plus une sauvegarde automatique toutes ces secondes reelles.
 AUTOSAVE_SECONDS = 30.0
 # LA PAUSE QUI VIENT SEULE (2026-12-08, troisieme tour ; comme les jeux
@@ -645,7 +648,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         new_cards = sorted(u for u in cards if u not in before_cards)
         self.cards_seen = cards
         # Les bandes du peuple qui ont eu faim cette semaine (Band.famine_tick :
-        # la collecte, avant que la semaine ne compte).
+        # la collecte, avant que la semaine ne compte). Une bande qui en reunit
+        # une affamee prend sa date (bands._absorb) : c'est le meme episode du
+        # peuple (famine_last), elle ne remet pas en pause (2026-12-08).
         mine = [b for b in self.state.bands.values() if b.tribe_id == self.state.viewer and b.population > 0]
         starving = sorted(b.id for b in mine if b.famine_tick >= self.week_mark)
         mark, self.week_mark = self.week_mark, self.state.tick_count
@@ -661,6 +666,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.renderer.remember_week(self.state, self.selected)
         self._season_news()
         self._learnable_news()
+        self._live_news()
         clock = self.state.clock
         if clock.paused or self.mp is not None:
             return
@@ -702,6 +708,23 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.toasts.append({"text": said, "age": 0.0, "seq": -1, "hex": None, "combat": False, "kind": LogKind.DECOUVERTE.value,
                             "key": None, "texts": [said], "life": RESEARCH_TOAST_LIFE, "action": "tab_savoirs"})
         self.toasts = keep_toasts(self.toasts)
+
+    def _live_news(self) -> None:
+        """LA NOUVELLE D'UN RISQUE QUI COMPTE LES SEMAINES (2026-12-08,
+        troisieme tour, le testeur : "Risque : la disette... epuises dans
+        environ 34 semaines", ecrite a la semaine 17, encore a l'ecran a la
+        semaine 32, quand la fiche disait 19 ; a la vitesse 5, quinze semaines
+        passent pendant qu'une nouvelle se lit). A la fin de chaque semaine,
+        elle dit le delai du jour (situations.disette_shown : la prevision de
+        l'ecran, celle de la fiche), ou elle s'en va si le risque n'y est
+        plus. Le journal garde la ligne datee : c'est l'histoire."""
+        for toast in [t for t in self.toasts if t.get("live") == "disette"]:
+            text = situations.disette_shown(self.state, self.state.viewer)
+            if not text:
+                self.toasts = [t for t in self.toasts if t is not toast]
+                continue
+            toast["text"] = f"{DISETTE_NEWS} {text}"
+            toast["texts"] = [toast["text"]]
 
     def _season_news(self) -> None:
         """LA SAISON QUI ARRIVE LA OU EST LA BANDE (2026-12-08, troisieme
@@ -1126,6 +1149,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                         "kind": entry.kind.value,
                         "key": key,
                         "texts": [shown_text(entry)],
+                        # Un risque qui compte les semaines : il se tient a jour
+                        # (_live_news).
+                        "live": "disette" if entry.text.startswith(DISETTE_NEWS) else None,
                     }
                 )
             self.last_log_seq = upto

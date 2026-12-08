@@ -1,7 +1,8 @@
 Kora - Les nombres qui se contredisent : une prevision des vivres, la meme
 partout ; l'objectif qui mene quelque part ; la fiche qui ne bouge plus
 =========================================================================
-Date : 2026-12-04 ; deuxieme tour le 2026-12-08 (section 7). Branche
+Date : 2026-12-04 ; deuxieme et troisieme tours le 2026-12-08 (sections 7
+et 8). Branche
 essai/nombres (un sous-agent ; pas publie, pas
 pousse). Statut : FAIT et JOUE dans le jeu pilote (tools/partie_pilotee.py,
 sans fenetre, 1536 x 864, sur une copie de sa partie). PAS joue dans l'exe a
@@ -351,3 +352,224 @@ au milieu d'une semaine.
     d'attachement), learning.py et render_tech.py (l'objectif), sim.py
     (TickRunner : "_mid_step", between), gamestate.py (between),
     tests/test_textes_et_bulles.py (un accent, le test du clan).
+
+
+8. TROISIEME TOUR (2026-12-08) : l'ensemble assemble (essai/assemblage,
+   7931b7f, fusionne) joue par un testeur qui ne connait pas le code
+----------------------------------------------------------------------------
+Ses sept reproches (images et parties dans le scratchpad, testeur_tour3/),
+la cause de chacun, et ce qui a change.
+
+POURQUOI LA METHODE NE L'AVAIT PAS VU : au deuxieme tour, j'avais vu le clan
+en marche se faire dire "S'il hiverne ici" et je ne l'ai pas signale ; les
+tests et les mesures etaient choisis par celui qui construisait, sur des
+bandes immobiles, dans des parties deja lancees (jamais la semaine 1 d'une
+partie neuve, jamais une bande scindee ou reunie). Et la phrase de la fiche
+n'etait jamais mesuree a sa place (deux lignes) : coupee, elle ne disait
+plus ce que disait la jauge.
+
+8.1 LE PLUS GRAVE : une bande en marche jugee la ou elle est
+    Le clan d'Urraur partait vers une terre plus riche (arrivee dans 3
+    semaines) ; la fiche, l'alerte, la barre et le risque disaient "S'il
+    hiverne ou il est... epuises... changez de terre", et arrive, il passait
+    l'hiver. Cause : la prevision rejouait les semaines AU POINT ou la bande
+    etait. Maintenant (bands._provisions, bands.route_of, points.walk_along) :
+    la marche est rejouee semaine par semaine (le meme pas que points.march,
+    40 points par semaine), la collecte de chaque semaine se fait la ou la
+    bande sera, et la saison est celle de ce lieu-la ; arrivee, elle reste.
+    "walk" : les semaines de marche (la meme duree que la carte ecrit au bout
+    du chemin). Les mots : "Il marche vers une terre ou il passera l'hiver
+    (arrivee dans 2 semaines) : au plus bas, environ 172 vivres (dans 13
+    semaines)" ; la jauge "passe l'hiver la-bas" ; pas d'alerte. Si la terre
+    visee ne suffit pas : "Elle marche vers une terre ou ses vivres seront
+    epuises dans environ N semaines (arrivee dans M semaines) : l'hiver n'y
+    donne que ..." (et l'alerte), "vide en chemin" si la reserve ne tient pas
+    la route. Le risque (situations) dit "la ou X va (arrivee ...)". La
+    bulle de la collecte dit "l'hiver la ou il va".
+    LES DEUX MOITIES (Nearsen 42 / 25 "passe l'hiver", Maesen 27 / 25 "il
+    manquera 304", la bande entiere "il manquera 189") : CORRIGE DANS LA
+    SIMULATION. bands.split_band faisait naitre la nouvelle moitie au centre
+    de la case (fu, fv = -1), l'autre restait a son point : deux cercles de
+    cueillette (23 lieux et 19, dont 19 partages), et le trait du chef
+    (Grand chasseur, + 8 %) n'allait qu'a une moitie. La nouvelle moitie nait
+    au point de l'autre : les memes lieux, chacune sa part au prorata des
+    bouches ; sur sa partie, a l'an 6 s20 : la bande entiere "vide en hiver
+    (32 sem.)", il manquera 189 ; les moities "vide en hiver" (33 et 31
+    sem.), il manquera 68 et 128. Le bouton Scinder le dit ("Au meme
+    endroit, les deux moities cueillent les memes lieux : menez-en une
+    ailleurs") ; la bulle de la collecte dit combien de lieux, lesquels sont
+    partages et avec qui, et ce que le chef y ajoute (objectifs._share_words).
+    Le conseil des risques : "scindez la bande et menez une moitie ailleurs".
+
+8.2 La bande reunie "meurt de faim" avec 198 vivres ; "Pause : famine" ; la
+    nouvelle de la reunion ; Reunir sans bulle.
+    - sim.band_hunger : "famine" seulement si la bande ne peut pas manger
+      cette semaine (collecte + reserve < bouches) ; une famine recente avec
+      des vivres n'est plus "la faim tue". L'alerte "se remet" de meme.
+    - partie._week_done : la pause "famine" seulement pour des morts de la
+      semaine qui vient de finir (tick_count - 1), plus pour une famine
+      ancienne d'une bande reunie.
+    - La nouvelle dit QUI REJOINT QUI (chiefs.on_merge : la bande du chef du
+      peuple garde son chef) : "Le clan de Diar rejoint la bande d'Ilta : 49
+      personnes ; Diar devient l'un de ses anciens." (bands.merge_text, aussi
+      sim.resolve_joins et ost.py).
+    - Les boutons d'un clan ont leur bulle (orders.hints). Reunir dit LES
+      MEMES MOTS que la nouvelle qui suivra, du clan comme de la bande du
+      chef (bands.merge_words ; bands.merge_plan : les memes bandes que
+      merge_bands) : "Reunir : le clan de Diar rejoint la bande d'Ilta tout
+      de suite (49 personnes, 315 vivres ensemble) ; Diar devient l'un de ses
+      anciens." VU EN JOUANT ET CORRIGE : la bulle disait d'abord "la bande
+      d'Ilta rejoint celle-ci" et le journal "Le clan de Diar rejoint la
+      bande d'Ilta".
+
+8.3 Partie neuve : "au plus bas environ 84 vivres (dans 5 semaines)" a la
+    semaine 1, puis "epuises dans environ 47 semaines" en orange a la 5.
+    - Cause : la partie commence au printemps PARTOUT (World.fill_season),
+      mais le calendrier (local_season) garde l'hiver loin de l'equateur
+      quelques semaines ; la prevision rejouait un hiver qui n'etait pas la.
+      bands.season_line : LA CARTE D'ABORD, le calendrier ne fait qu'avancer
+      (une saison ne revient jamais en arriere ; si le calendrier a une
+      saison de retard sur la carte, on garde celle de la carte). Mesure : 0
+      ecart avec la saison de la carte, semaine par semaine, sur un an.
+    - "Loin" (le vide a plus de 26 semaines et l'hiver qui l'amene aussi) :
+      le ton "info" (render.TONE_COLORS : C.lin), plus d'orange, pas
+      d'alerte : "Si elle reste ici, l'hiver (dans environ 43 semaines)
+      videra sa reserve : epuises dans environ 50 semaines, en plein hiver.
+      Le temps de choisir ou hiverner."
+
+8.4 La nouvelle d'un risque "dans environ 34 semaines" encore a l'ecran a la
+    semaine 32 : la dalle d'un risque de disette se refait a la fin de
+    chaque semaine avec le delai du jour (partie._live_news ;
+    situations.disette_shown), ou s'en va quand le risque n'est plus.
+
+8.5 "le dernier la semaine derniere" pour un mort de la semaine meme : la
+    semaine finie est tick_count - 1 (population.famine_line lu avec
+    state.tick_count - 1) : "(les derniers cette semaine)".
+
+8.6 La jauge et la phrase disent la meme chose, et ce qui arrive
+    (objectifs.empty_note) : "vide en hiver (32 sem.)" / "vide apres
+    l'hiver" / "vide en chemin" / "epuises dans N sem." (quand c'est la
+    collecte d'aujourd'hui ou l'hiver deja la). LE CREUX D'ABORD (27 vivres,
+    "il manque 6 / sem.", "epuises dans 52 sem.", puis la reserve remontait
+    a 173) : bands._provisions "dip", "dip_at", "back_at" ; "Il manque 6
+    vivres par semaine, le temps que le pays trop cueilli se refasse : au
+    plus bas environ 21 vivres (dans 3 semaines), puis la reserve remonte".
+    bands.short_now est a deux cotes (le vide a +/- 2 semaines de ce que
+    donne la collecte d'aujourd'hui) et jamais en marche. VU EN JOUANT ET
+    CORRIGE : au printemps de l'an 7, la jauge "vide en hiver (38 sem.)" et
+    la phrase "Il manque 11 vivres... puis la reserve remonte ; si elle
+    reste ici ..." coupee a deux lignes : la phrase dit d'abord l'hiver,
+    comme la jauge, puis le creux en peu de mots ("Si elle reste ici,
+    l'hiver videra sa reserve (dans environ 38 semaines). D'abord, au plus
+    bas 146 vivres dans 10 semaines (le pays trop cueilli se refait), puis
+    elle remonte.") ; le detail est dans la bulle. De meme, la bande en
+    marche vers une terre pauvre et la faim en marche tiennent en deux
+    lignes (Reunir passe dans la bulle).
+
+8.7 Un clan affame a cote d'une bande riche de son peuple : REUNIR propose
+    (bands.rich_mate : tout pres, de quoi nourrir les deux, mieux ensemble ;
+    objectifs.merge_help) dans la fiche, l'alerte, la barre et le risque :
+    "Reunissez-le a la bande d'Ilta, tout pres (315 vivres), ou menez-le
+    vers une terre plus riche."
+
+8.8 LES REGLES A RETENIR (pour ajouter-un-systeme.txt, section 4 ; c'est
+    l'orchestrateur qui tient ce fichier)
+  - Une prevision d'une unite EN MARCHE se calcule la ou elle sera, semaine
+    par semaine (le pas de points.march), avec la saison de ce lieu ; elle
+    dit "la ou elle va (arrivee dans N semaines)", la meme duree que la
+    carte.
+  - La saison d'une prevision : la carte d'abord, le calendrier ne fait
+    qu'avancer (bands.season_line) ; jamais une saison qui revient.
+  - La note d'une jauge et la phrase qui l'accompagne disent la meme chose
+    (ce qui vide, et quand), et la phrase tient dans sa place (deux lignes,
+    mesure : tests/test_nombres._slot_rows) : ce qui ne tient pas va dans
+    la bulle, jamais la moitie de l'idee.
+  - Loin (plus de 26 semaines) : une information, pas une alerte, pas
+    d'orange.
+  - "La faim tue" = la bande ne peut pas manger cette semaine ; la pause
+    "famine" = des morts de la semaine qui vient de finir.
+  - Les mots d'une action (la bulle du bouton) et ceux de la nouvelle qui la
+    suit viennent de la meme fonction (bands.merge_words).
+  - Une nouvelle qui dit un delai se refait chaque semaine ou s'en va.
+  - Deux moities d'une bande scindee sur place sont au meme point.
+
+8.9 COMMENT C'EST VERIFIE
+  - tests/test_nombres.py : 33 tests (8 de ce tour), sur ce qui est dessine
+    (la jauge, la place fixe, l'alerte, la barre, les bulles, les dalles) :
+    la bande en marche jugee la-bas, et sa prevision qui se realise semaine
+    par semaine ; la marche vers une terre pauvre ; la partie neuve (pas
+    d'hiver rejoue ; les saisons prevues = celles de la carte, une annee
+    durant, en quatre latitudes ; "loin" en clair, sans alerte) ; le creux
+    (et qu'il se realise) ; le
+    clan affame a qui on propose Reunir, et la bulle de Reunir = la
+    nouvelle ; la bande reunie qui n'a pas faim, sans pause ; la nouvelle du
+    risque qui se refait ; les deux moities au meme point (le test echoue
+    sans le correctif) ; les phrases tiennent en deux lignes.
+  - La suite entiere : 1171 passent ; test_objectifs (2) et
+    test_signes_carte (2) posaient une famine avec une reserve pleine (ce
+    que la simulation ne fait pas : la famine vide la reserve) : la reserve
+    y est mise a 0. Ils ont trouve un vrai defaut de ce tour, corrige : sans
+    ligne de morts, la phrase de la faim se disait deux fois ("Menez-la vers
+    une terre plus riche. La collecte d'ici ne la nourrit pas : menez-la...").
+    test_notes attend notes.py write (l'orchestrateur) ;
+    test_vitesse_dessin::test_the_sharp_image_in_pieces_is_the_whole_image
+    echoue parfois, deja avant ce chantier (7.10).
+  - JOUE (partie pilotee, 1536 x 864, sans fenetre, APPDATA isole, des
+    copies ; vitesses 3 et 5 ; images regardees) :
+    . sa partie (an 1 s42) : Urraur "Il marche vers une terre ou il passera
+      l'hiver (arrivee dans 2 semaines) : au plus bas, environ 172 vivres
+      (dans 13 semaines)", pas d'alerte ; arrive a la semaine 44 comme
+      annonce, "au plus bas 172 (dans 11 semaines)" ; joue jusqu'a l'an 2
+      s37 ; la bulle de Reunir.
+    . la partie de l'an 6 (deux fois) : Nearsen scinde sur place : les deux
+      moities au meme point, "vide en hiver" toutes les deux, la bulle "les
+      23 lieux... tous partages" ; une moitie envoyee ailleurs : "passe
+      l'hiver la-bas" ; Diar a cote d'Ilta : l'alerte, le risque et la
+      bulle proposent Reunir ; a s44 "epuises dans 5 sem." -> la faim a la
+      s49 exactement, "Pause : famine", "(les derniers cette semaine)" ;
+      Reunir : la nouvelle "Le clan de Diar rejoint la bande d'Ilta : 49
+      personnes ; Diar devient l'un de ses anciens" ; la bande reunie "a la
+      limite... 19 semaines", puis 17 deux semaines plus tard ; joue
+      jusqu'a l'an 7 s6 (le creux coupe, vu et corrige).
+    . une partie neuve : semaine 1 "vide en hiver (50 sem.)" en clair, sans
+      alerte ni "84 vivres dans 5 semaines" ; semaine 16 de meme ; jouee
+      jusqu'a l'an 3 : "epuises dans 1 sem." -> la faim la semaine suivante,
+      "Pause : famine".
+  - L'EMPREINTE : changee volontairement par deux choses. (1) Le texte des
+    risques (journal) : le code nouveau et l'ancien (7931b7f), les deux
+    parties de l'empreinte (robot 8 ans, immobile 6 ans), la sauvegarde
+    entiere comparee chaque semaine hors journal et risques : IDENTIQUES
+    sans le correctif de Scinder (417 et 313 semaines, 0 difference ; les
+    lignes des risques changent, leurs dates non). (2) Scinder : avec et
+    sans le correctif, identiques jusqu'a la premiere scission d'une bande
+    qui n'est pas au centre de sa case (semaine 52 dans les deux parties ;
+    les 3 ou 4 scissions d'avant partaient du centre), ou la seule
+    difference, champ par champ, est le point (fu, fv) de la nouvelle
+    moitie ; ensuite la partie suit son cours. Re-enregistree (sondes :
+    scratchpad, sondes2/preuve4.py, preuve5.py, preuve5_cmp.py).
+
+8.10 CE QUI RESTE
+  - Pas joue dans l'exe a la souris (consigne : le joueur se sert de
+    l'ordinateur) : a faire avant de publier.
+  - La prevision d'une bande suppose que les autres restent ou elles sont :
+    quand une moitie part, l'autre reste "vide en hiver" jusqu'a ce que la
+    premiere soit loin (une semaine ou deux).
+  - Le seuil des lieux trop cueillis (sim) rend la prevision sensible a une
+    bouche pres : a 26 bouches "au plus bas 45 vivres", a 24 "164" (vu sur
+    sa partie, l'an 2). C'est vrai (la simulation fait de meme), mais rien
+    ne l'explique au joueur.
+  - Les evenements (un cadeau, une source chaude) ne sont pas prevus : la
+    reserve de la bande reunie est remontee de 70 vivres en plein hiver.
+  - "Faim : 18 morts depuis un an" peut baisser d'une semaine a l'autre (la
+    fenetre d'un an glisse) ; "(les derniers cette semaine)" meme quand un
+    seul est mort cette semaine.
+  - Le journal garde la nouvelle d'un risque telle qu'elle a ete ecrite
+    (datee) ; seule la dalle a l'ecran se refait.
+  - L'outil de partie pilotee : le jeu tourne entre deux ordres ; un
+    "espace" envoye pendant une pause automatique (decision, famine) relance
+    le temps. A savoir pour les prochains essais.
+  - Fichiers touches hors de mon domaine : bands.py (la prevision, Scinder,
+    Reunir), sim.py (band_hunger, resolve_joins), partie.py (la pause, la
+    dalle du risque), render.py (la couleur "info"), orders.py (les bulles
+    des boutons), ost.py (la nouvelle des troupes), points.py
+    (walk_along), situations.py (les risques).

@@ -39,6 +39,9 @@ def test_famine_this_week_or_the_last():
     suffit de nouveau)."""
     st, b = _band(Terrain.DESERT)
     b.famine_tick = st.tick_count
+    # La famine vide la reserve : une bande qui a de quoi manger cette
+    # semaine n'a plus faim (sim.band_hunger, 2026-12-08).
+    b.stock = 0.0
     assert band_hunger(st, b) == "famine"
     assert objectifs.band_food(st, b)["line"] == hunger_text("famine", False)
     st.tick_count += FAMINE_RECENT_WEEKS + 1
@@ -54,6 +57,7 @@ def test_no_famine_where_the_forage_feeds_again():
 def test_the_hover_says_it_too():
     st, b = _band(Terrain.DESERT)
     b.famine_tick = st.tick_count
+    b.stock = 0.0
     lines = inspect_lines(hex_inspect(st, b.position))
     assert hunger_text("famine", False) in lines
     assert "Disette en vue" in hunger_text("disette", True)

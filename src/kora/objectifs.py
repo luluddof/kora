@@ -34,7 +34,11 @@ from __future__ import annotations
 from src.kora import francais, learning, points, sites, tech, villages
 from src.kora import chiefs, diplo, guerre, money, siege, situations, systems
 from src.kora import decisions, grain, population
-from src.kora.bands import can_split, emptied, food_verdict, food_warning, margin_weeks, provisions, short_now, tight_later
+from src.kora.bands import (
+    FORAGE_RADIUS, can_split, emptied, food_verdict, food_warning, forage_hexes, margin_weeks, provisions, rich_mate, short_now,
+    tight_later,
+)
+from src.kora.world import hex_distance_wrapped
 from src.kora.gamestate import between
 from src.kora.sim import band_hunger, famine_recent, hunger_line
 from src.kora.log import season_fr
@@ -82,12 +86,16 @@ def _stamp(state, tribe) -> tuple:
     mine = people = 0
     food = 0.0
     world_pop = 0
+    # Les marches de vos bandes : un ordre donne en pause change la prevision
+    # des vivres (bands.route_of), donc l'alerte et la barre (2026-12-08).
+    roads = []
     for b in state.bands.values():
         world_pop += b.population
         if b.tribe_id == state.viewer:
             mine += 1
             people += b.population
             food += b.stock
+            roads.append((b.id, len(b.path), b.path[-1] if b.path else None))
     return (
         state.tick_count,
         state.viewer,
@@ -98,6 +106,7 @@ def _stamp(state, tribe) -> tuple:
         people,
         round(food, 3),
         world_pop,
+        tuple(roads),
     )
 
 
@@ -477,18 +486,27 @@ def _food_state(state, tid: int) -> dict:
     who = lambda band: _who(state, band)  # noqa: E731
     she = lambda band: _she(state, band)  # noqa: E731
 
-    def nomad_advice(band) -> str:
-        tips = ["changez de terre pour une plus riche"]
+    def nomad_advice(band, prov=None) -> str:
+        # Reunir d'abord, s'il y a de quoi la nourrir tout pres (merge_help) ;
+        # scinder sur place ne sert a rien : les deux moities cueillent les
+        # memes lieux (2026-12-08, troisieme tour).
+        help_ = merge_help(state, band)
+        tips = [help_] if help_ else []
+        walk = prov.get("walk") if prov is not None else 0
+        tips.append("choisissez une terre plus riche" if walk else "changez de terre pour une plus riche")
         tips.extend(systems.parts(systems.FOOD_ADVICE, state, band))
         if can_split(state, band.id):
-            tips.append("scindez la bande")
+            tips.append("scindez la bande et menez une moitié ailleurs")
         return ", ".join(tips[:-1]) + " ou " + tips[-1] if len(tips) > 1 else tips[0]
 
     def village_advice() -> str:
         tips = village_tips(state, tid)
         return " ou ".join(tips) if tips else "tenez jusqu'à la récolte"
 
-    def stay(band) -> str:
+    def stay(band, prov=None) -> str:
+        # Une bande en marche : la ou elle va (bands.provisions, "walk").
+        if prov is not None and prov.get("walk"):
+            return f"là où {she(band)} va{_arrive(prov)}"
         return "si elle reste où elle est" if she(band) == "elle" else "s'il reste où il est"
 
     def done(tone: str, text: str) -> dict:
@@ -497,16 +515,20 @@ def _food_state(state, tid: int) -> dict:
     if starving:
         band = starving[0]
         it = "la" if she(band) == "elle" else "le"
-        return done("mauvais", f"La faim tue chez {who(band)} : la collecte ne {it} nourrit pas. " + _cap(nomad_advice(band)) + ".")
+        return done("mauvais", f"La faim tue chez {who(band)} : la collecte ne {it} nourrit pas. " + _cap(nomad_advice(band, provisions(state, band))) + ".")
     if any(famine for _n, famine in dearth):
         name = next(n for n, famine in dearth if famine)
         return done("mauvais", f"{name} a faim : des gens meurent. " + _cap(village_advice()) + ".")
     if soon:
         band, warn = min(soon, key=lambda bw: bw[1]["out"])
+        advice = _cap(nomad_advice(band, warn)) + "."
         if emptied(warn):
-            return done("alerte", f"Les vivres de {who(band)} sont épuisés : la faim vient cette semaine, {stay(band)}. " + _cap(nomad_advice(band)) + ".")
+            road = "en chemin" if warn.get("walk") else stay(band)
+            return done("alerte", f"Les vivres de {who(band)} sont épuisés : la faim vient cette semaine, {road}. " + advice)
+        if warn.get("walk") and warn["out"] <= warn["walk"]:
+            return done("alerte", f"Les vivres de {who(band)} seront épuisés en chemin, dans {francais.environ(warn['out'], 'semaine')}{_arrive(warn)}. " + advice)
         when = "" if short_now(band, warn) else situations.when_empty(warn, she(band) != "elle", short=True) or " (l'hiver)"
-        return done("alerte", f"Les vivres de {who(band)} seront épuisés dans {francais.environ(warn['out'], 'semaine')}{when}, {stay(band)}. " + _cap(nomad_advice(band)) + ".")
+        return done("alerte", f"Les vivres de {who(band)} seront épuisés dans {francais.environ(warn['out'], 'semaine')}{when}, {stay(band, warn)}. " + advice)
     if dearth:
         return done("alerte", f"Disette en vue à {dearth[0][0]} : le grenier ne tiendra pas jusqu'à la récolte. " + _cap(village_advice()) + ".")
     if tight:
@@ -516,15 +538,17 @@ def _food_state(state, tid: int) -> dict:
         else:
             low = f"sa réserve tomberait à zéro dans {francais.environ(prov['out'], 'semaine')}"
         il = she(band)
-        return done("alerte", f"À la limite : si {who(band)} reste où {il} est, {low}. Un imprévu et la faim viendra. " + _cap(nomad_advice(band)) + ".")
+        where = f"là où {who(band)} va{_arrive(prov)}" if prov.get("walk") else f"si {who(band)} reste où {il} est"
+        return done("alerte", f"À la limite : {where}, {low}. Un imprévu et la faim viendra. " + _cap(nomad_advice(band, prov)) + ".")
     if later:
         band, prov = min(later, key=lambda bp: bp[1]["out"])
-        return done("info", f"Les vivres de {who(band)} ne passeraient pas l'hiver qui vient {stay(band)} : épuisés dans {francais.environ(prov['out'], 'semaine')}.")
+        return done("info", f"Les vivres de {who(band)} ne passeraient pas l'hiver qui vient, {stay(band, prov)} : épuisés dans {francais.environ(prov['out'], 'semaine')}. Le temps de choisir où hiverner.")
     if next_winter:
         band, prov = min(next_winter, key=lambda bp: margin_weeks(bp[1]))
-        return done("info", f"L'hiver prochain sera à la limite pour {who(band)}, {stay(band)} : au plus bas, environ {prov['low']} vivres. Remplissez sa réserve d'ici là.")
+        return done("info", f"L'hiver prochain sera à la limite pour {who(band)}, {stay(band, prov)} : au plus bas, environ {prov['low']} vivres. Remplissez sa réserve d'ici là.")
     if nomads:
-        return done("bon", "Vos bandes passent l'hiver là où elles sont.")
+        going = any(b.path for b in state.bands.values() if b.tribe_id == tid and not b.village and b.kind != "armee")
+        return done("bon", "Vos bandes passent l'hiver là où elles sont, ou là où elles vont." if going else "Vos bandes passent l'hiver là où elles sont.")
     return done("bon", "Aucun village ne manquera de grain d'ici la récolte.")
 
 
@@ -536,7 +560,7 @@ def _food_state(state, tid: int) -> dict:
 # rejouait les saisons. Maintenant UNE prevision (bands.provisions) et UNE
 # facon de la dire (band_food) : la jauge des vivres, sa ligne et sa bulle, la
 # jauge de la collecte, la colonne de gauche, la bulle de la barre du haut.
-FOOD_TONES = {"vide": "alerte", "loin": "alerte", "juste": "alerte", "tient": "bon"}
+FOOD_TONES = {"vide": "alerte", "loin": "info", "juste": "alerte", "tient": "bon"}
 
 
 def band_food(state, band) -> dict | None:
@@ -548,11 +572,86 @@ def band_food(state, band) -> dict | None:
     Gardee comme l'alerte et la barre (_memo : au milieu d'une semaine,
     celle d'entre deux semaines)."""
     lead = band.leader.pid if band.leader is not None else None
-    stamp = (state.step, state.tick_count, band.position, band.population, round(band.stock, 3), band.famine_tick, lead, band.kind, band.village)
+    # Sa marche aussi : un ordre donne en pause change ce qu'elle dit (bands.route_of).
+    road = (len(band.path), band.path[-1] if band.path else None)
+    stamp = (state.step, state.tick_count, band.position, band.population, round(band.stock, 3), band.famine_tick, lead, band.kind, band.village, road)
     box = state.__dict__.get("_objectifs")
     if box is not None and len(box) > 512:
         box.clear()
     return _memo(state, f"bande:{band.id}", stamp, lambda: _band_food(state, band))
+
+
+def _arrive(prov: dict) -> str:
+    """" (arrivee dans 3 semaines)" : une bande en marche (bands.provisions :
+    "walk"), sa prevision est celle de la ou elle va ; "" sinon."""
+    walk = prov.get("walk") or 0
+    return f" (arrivée dans {francais.nombre(walk, 'semaine')})" if walk else ""
+
+
+def empty_note(band, prov: dict) -> str:
+    """LA NOTE DE LA JAUGE quand la reserve s'epuise : ce qui la vide, et
+    quand (2026-12-08, troisieme tour, le testeur : "epuises dans 30 sem." en
+    rouge sous les vivres, en plein ete, la collecte a 61 pour 51 bouches ;
+    la phrase dessous disait "en plein hiver"). La note et la phrase disent
+    la meme chose : "vide en hiver (30 sem.)", "vide apres l'hiver", "vide
+    en chemin" ; "epuises dans N sem." quand c'est la collecte d'aujourd'hui
+    ou l'hiver deja la qui la vident."""
+    out = prov["out"]
+    if emptied(prov):
+        return "épuisés"
+    walk = prov.get("walk") or 0
+    if walk and out <= walk:
+        return f"vide en chemin ({out} sem.)"
+    when = situations.when_empty(prov, True, short=True)
+    if out <= 4 or short_now(band, prov) or prov["winter_in"] == 0 or when in ("", ", avant même l'hiver"):
+        return f"épuisés dans {out} sem."
+    if when == ", au printemps maigre":
+        return f"vide après l'hiver ({out} sem.)"
+    return f"vide en hiver ({out} sem.)"
+
+
+def dip_words(prov: dict) -> str:
+    """LE CREUX D'ABORD (bands.provisions : "dip", "dip_at", "back_at" ;
+    2026-12-08, troisieme tour, le testeur : 27 vivres, "il manque 6 / sem."
+    et "epuises dans 52 sem." sur la meme fiche, puis la reserve remontait a
+    173) : la collecte manque AUJOURD'HUI, mais pour un temps ; ce que la
+    reserve fait d'ici la, et pourquoi elle remonte. "" : pas de creux."""
+    parts = dip_parts(prov)
+    if parts is None:
+        return ""
+    gap, why, _short = parts
+    return (
+        f"Il manque {gap:.0f} vivres par semaine, {why} : au plus bas environ {prov['dip']} vivres "
+        f"(dans {francais.nombre(max(1, prov['dip_at']), 'semaine')}), puis la réserve remonte"
+    )
+
+
+def dip_parts(prov: dict) -> tuple | None:
+    """Le creux (dip_words) en morceaux : (ce qui manque par semaine,
+    pourquoi, pourquoi en peu de mots), ou None."""
+    gap = prov["need"] - prov["now"]
+    back = prov.get("back_at")
+    if gap < 0.5 or not prov.get("dip_at") or back is None:
+        return None
+    if prov["out"] is not None and prov["out"] <= back:
+        return None
+    if prov.get("walk"):
+        return gap, "le temps d'arriver", "le temps d'arriver"
+    if prov.get("worn"):
+        return gap, "le temps que le pays trop cueilli se refasse", "le pays trop cueilli se refait"
+    return gap, "le temps que la saison tourne", "la saison tourne"
+
+
+def merge_help(state, band) -> str:
+    """REUNIR, QUAND ELLE NOURRIT (bands.rich_mate ; 2026-12-08, troisieme
+    tour, le testeur : un clan mourait de faim a cote de la bande du chef et
+    de ses 800 vivres) : "reunissez-le a la bande d'Ilta, tout pres (812
+    vivres)", ou ""."""
+    mate = rich_mate(state, band)
+    if mate is None:
+        return ""
+    it = "la" if _she(state, band) == "elle" else "le"
+    return f"réunissez-{it} à {_who(state, mate)}, tout près ({mate.stock:.0f} vivres)"
 
 
 def _band_food(state, band) -> dict | None:
@@ -567,65 +666,128 @@ def _band_food(state, band) -> dict | None:
     si = "Si elle" if she == "elle" else "S'il"
     out, low, need, now, winter = prov["out"], prov["low"], prov["need"], prov["now"], prov["winter"]
     clan = she != "elle"
+    walk = prov.get("walk") or 0
+    arrive = _arrive(prov)
+    goes = f"{she.capitalize()} marche vers une terre"
+    dip = dip_words(prov)
     if verdict in ("vide", "loin"):
-        tone = "mauvais" if out <= 4 else "alerte"
-        note = f"épuisés dans {out} sem."
+        # LOIN : l'hiver qui la videra est a plus de six mois ; le temps d'y
+        # penser, pas une alerte (2026-12-08, troisieme tour : une partie
+        # neuve, "epuises dans environ 47 semaines" en orange a la semaine 5).
+        far = verdict == "loin"
+        tone = "info" if far else ("mauvais" if out <= 4 else "alerte")
+        note = empty_note(band, prov)
         when = situations.when_empty(prov, clan, short=True)
         if emptied(prov):
             # Deja 0 vivres : pas "epuises dans 1 semaine" (bands.emptied).
-            note = "épuisés"
             cause = f"La collecte d'ici ne {it} nourrit pas ({now:.0f} vivres par semaine pour {need:.0f} bouches) : plus" if short_now(band, prov) else "Plus"
-            line = f"{cause} de vivres, la faim vient cette semaine ; il en manquera environ {prov['short']}."
+            road = ", en chemin" if walk else ""
+            line = f"{cause} de vivres, la faim vient cette semaine{road} ; il en manquera environ {prov['short']}."
+        elif walk and out <= walk:
+            line = f"Ses vivres seront épuisés en chemin, dans environ {francais.nombre(out, 'semaine')}{arrive} : il en manquera environ {prov['short']}."
+        elif walk:
+            why = (
+                f"l'hiver n'y donne que {winter:.0f} vivres par semaine pour {need:.0f} bouches" if prov["winter_in"] is not None
+                else f"la collecte n'y {it} nourrit pas"
+            )
+            # Sans "en plein hiver" : "l'hiver n'y donne que" le dit, et la
+            # phrase tient dans la place fixe (deux lignes ; la bulle a le reste).
+            line = f"{goes} où ses vivres seront épuisés dans environ {francais.nombre(out, 'semaine')}{arrive} : {why}."
         elif short_now(band, prov):
             line = f"La collecte d'ici ne {it} nourrit pas ({now:.0f} vivres par semaine pour {need:.0f} bouches) : vivres épuisés dans environ {francais.nombre(out, 'semaine')}."
         elif prov["winter_in"] == 0:
             end = prov["winter_end"]
             before = f", avant la fin de l'hiver ici (dans environ {francais.nombre(end, 'semaine')})" if end and out <= end else when
             line = f"Vivres épuisés dans environ {francais.nombre(out, 'semaine')}{before} : il en manquera environ {prov['short']}."
+        elif dip:
+            # L'hiver qui la videra d'abord, comme la jauge ("vide en hiver") ;
+            # le creux d'avant ensuite, en peu de mots (le detail : la bulle).
+            short = dip_parts(prov)[2]
+            line = (
+                f"{si} reste ici, l'hiver videra sa réserve (dans environ {francais.nombre(out, 'semaine')}). D'abord, au plus bas "
+                f"{prov['dip']} vivres dans {francais.nombre(max(1, prov['dip_at']), 'semaine')} ({short}), puis elle remonte."
+            )
+        elif far:
+            line = (
+                f"{si} reste ici, l'hiver (dans environ {francais.nombre(prov['winter_in'], 'semaine')}) videra sa réserve : "
+                f"épuisés dans environ {francais.nombre(out, 'semaine')}{when}. Le temps de choisir où hiverner."
+            )
         else:
             line = f"{si} hiverne ici, vivres épuisés dans environ {francais.nombre(out, 'semaine')}{when} : l'hiver n'y donne que {winter:.0f} vivres par semaine pour {need:.0f} bouches."
         tip = situations.food_warning_text(state, band, prov)
+        if dip:
+            tip = f"{dip}. {tip}"
     elif verdict == "juste":
         # A LA LIMITE : un risque, pas une reussite (2026-12-08, le testeur :
         # "passe l'hiver tout juste, au plus bas environ 31 vivres", puis 2
         # morts ; bands.TIGHT_WEEKS, SHORT_TIGHT).
         tone, note = "alerte", "à la limite"
+        where = f"même là où {she} va{arrive}" if walk else f"{si.lower()} reste ici"
         if out is None:
-            line = f"À la limite : {si.lower()} reste ici, au plus bas il restera environ {low} vivres (dans {francais.nombre(max(1, prov['low_at']), 'semaine')}), moins d'une semaine de vivres."
+            line = f"À la limite : {where}, au plus bas il restera environ {low} vivres (dans {francais.nombre(max(1, prov['low_at']), 'semaine')}), moins d'une semaine de vivres."
         else:
-            line = f"À la limite : {si.lower()} reste ici, sa réserve tomberait à zéro dans environ {francais.nombre(out, 'semaine')}{situations.when_empty(prov, clan, short=True)}."
+            line = f"À la limite : {where}, sa réserve tomberait à zéro dans environ {francais.nombre(out, 'semaine')}{situations.when_empty(prov, clan, short=True)}."
         tip = situations.food_warning_text(state, band, prov)
     elif tight_later(prov):
         # A la limite, mais pour un hiver encore loin (bands.tight_later) :
         # orange, sans alerte ; ce qu'il faut faire d'ici la.
         tone, note = "alerte", "juste l'hiver prochain"
         after = f"dans {francais.nombre(max(1, prov['low_at']), 'semaine')}"
-        line = f"{si} reste ici, l'hiver prochain sera à la limite : au plus bas, environ {low} vivres ({after})."
+        if walk:
+            line = f"{goes} où l'hiver prochain sera à la limite{arrive} : au plus bas, environ {low} vivres ({after})."
+        else:
+            line = f"{si} reste ici, l'hiver prochain sera à la limite : au plus bas, environ {low} vivres ({after})."
         full = prov.get("cap") is not None and band.stock >= situations.FULL_SHARE * prov["cap"]
-        todo = "Même pleine, sa réserve ne suffira pas : hivernez sur une terre plus riche, ou scindez la bande." if full else "Remplissez la réserve d'ici là, ou hivernez sur une terre plus riche."
+        todo = "Même pleine, sa réserve ne suffira pas : hivernez sur une terre plus riche, ou scindez la bande et menez une moitié ailleurs." if full else "Remplissez la réserve d'ici là, ou hivernez sur une terre plus riche."
         tip = f"{line} Moins d'une semaine de vivres : un imprévu (une naissance, un voisin qui cueille au même endroit) et la faim viendra. {todo}"
     else:
         tone = "bon"
         if prov["winter_in"] is None:
             note = "la collecte suffit"
-            line = f"La collecte d'ici {it} nourrit toute l'année : la réserve ne baisse pas."
+            if walk:
+                line = f"{goes} où la collecte {it} nourrit toute l'année{arrive}."
+            else:
+                line = f"La collecte d'ici {it} nourrit toute l'année : la réserve ne baisse pas."
         else:
-            note = "passe l'hiver"
+            note = "passe l'hiver là-bas" if walk else "passe l'hiver"
             when = f"dans {francais.nombre(prov['low_at'], 'semaine')}" if prov["low_at"] else "maintenant"
-            line = f"{si} reste ici, la réserve passe l'hiver : au plus bas, environ {low} vivres ({when})."
+            if walk:
+                line = f"{goes} où {she} passera l'hiver{arrive} : au plus bas, environ {low} vivres ({when})."
+            elif dip:
+                line = f"{dip}, et passe l'hiver ici."
+            else:
+                line = f"{si} reste ici, la réserve passe l'hiver : au plus bas, environ {low} vivres ({when})."
         tip = line
     # Les morts de faim de l'annee (population.famine_line) : dans la place
     # fixe pendant la faim, dans la bulle ensuite ; plus une ligne de la fiche
-    # qui la faisait grandir au premier mort (2026-12-04).
-    record = population.famine_line(band, state.tick_count)
+    # qui la faisait grandir au premier mort (2026-12-04). La semaine FINIE
+    # est tick_count - 1 (sim.collect_food_steps note la famine, puis le
+    # compte avance) : "le dernier la semaine derniere" disait un mort de la
+    # semaine meme (2026-12-08, troisieme tour).
+    record = population.famine_line(band, state.tick_count - 1)
     if hunger == "famine":
         # La faim tue deja : la phrase de la faim d'abord, la prevision ensuite.
         verdict, tone, note = "faim", "mauvais", "la faim tue"
-        if record:
-            line = f"La faim tue : {record.removeprefix('Faim : ')}. La collecte d'ici ne {it} nourrit pas : menez-{it} vers une terre plus riche."
+        help_ = merge_help(state, band)
+        more = ""
+        if walk:
+            # En marche : ou elle va dans la place fixe, Reunir dans la bulle
+            # (les deux ne tiennent pas dans ses deux lignes).
+            todo = f"{she.capitalize()} marche vers une autre terre{arrive}"
+            more = f" Ou {help_}." if help_ else ""
+        elif help_:
+            todo = f"{help_[:1].upper()}{help_[1:]}, ou menez-{it} vers une terre plus riche"
         else:
+            todo = f"La collecte d'ici ne {it} nourrit pas : menez-{it} vers une terre plus riche"
+        if record:
+            line = f"La faim tue : {record.removeprefix('Faim : ')}. {todo}."
+        elif band.village or (not walk and not help_):
+            # La phrase de la faim, et son conseil (sim.hunger_line : "Menez-la
+            # vers une terre plus riche", ou ceux d'un village).
             line = hunger_line(state, band, "famine")
-        tip = line + " " + tip
+        else:
+            line = f"{she.capitalize()} meurt de faim : des gens meurent chaque semaine. {todo}."
+        tip = line + more + " " + tip
     elif record:
         tip = f"{record}. {tip}"
     head = f"Réserve : {band.stock:.0f} vivres pour {need:.0f} bouches ({prov['cap']} au plus)."
@@ -643,13 +805,51 @@ def _band_food(state, band) -> dict | None:
     c_tip = f"Ce que {_who(state, band)} trouve chaque semaine là où {she} est : {now:.0f} vivres pour {need:.0f} bouches (aujourd'hui, {season})."
     weeks = prov["winter_weeks"]
     if weeks:
-        c_tip += f" L'hiver ici ({francais.nombre(weeks, 'semaine')} par an) : environ {winter:.0f} par semaine."
-    around = "d'elle" if she == "elle" else "de lui"
-    c_tip += f" C'est sa part des lieux autour {around} : une bande voisine qui y cueille en prend sa part, un lieu trop cueilli donne moitié moins."
+        there = "là où " + she + " va" if walk else "ici"
+        c_tip += f" L'hiver {there} ({francais.nombre(weeks, 'semaine')} par an) : environ {winter:.0f} par semaine."
+    c_tip += " " + _share_words(state, band)
     return {
         "verdict": verdict, "tone": tone, "note": note, "line": francais.relire(line), "tip": tip,
         "collect_note": c_note, "collect_tone": c_tone, "collect_tip": francais.relire(c_tip), "prov": prov,
     }
+
+
+def _share_words(state, band) -> str:
+    """D'OU VIENT LA COLLECTE (2026-12-08, troisieme tour, le testeur : deux
+    moities d'une bande au meme endroit, 42 vivres pour l'une, 27 pour
+    l'autre) : combien de lieux autour d'elle (son point : points.around ;
+    deux bandes voisines n'ont pas tout a fait les memes), lesquels elle
+    partage et avec qui (sim.collect_food_steps : au prorata des bouches),
+    et ce que son chef y ajoute (chiefs.band_food)."""
+    she = _she(state, band)
+    around = "d'elle" if she == "elle" else "de lui"
+    hexes = forage_hexes(state, band)
+    mine = set(hexes)
+    world = state.world
+    reach = 2 * FORAGE_RADIUS + 2
+    shared, sharers = set(), []
+    for other in sorted(state.bands.values(), key=lambda b: b.id):
+        if other.id == band.id or other.population <= 0:
+            continue
+        if hex_distance_wrapped(other.position, band.position, world.width, world.wrap_x) > reach:
+            continue
+        common = mine & set(forage_hexes(state, other))
+        if common:
+            shared |= common
+            sharers.append(other)
+    words = f"C'est sa part des {len(hexes)} lieux autour {around}"
+    if sharers:
+        names = [_who(state, b) if b.tribe_id == band.tribe_id else "des étrangers" for b in sharers]
+        names = list(dict.fromkeys(names))
+        who = ", ".join(names[:-1]) + " et " + names[-1] if len(names) > 1 else names[0]
+        many = "tous" if len(shared) >= len(hexes) else f"{len(shared)} sur {len(hexes)}"
+        takes = "qui en prennent leur part" if len(names) > 1 else "qui en prend sa part"
+        words += f" ; {many} sont aussi cueillis par {who}, {takes} (au prorata des bouches)"
+    words += ". Un lieu trop cueilli donne moitié moins."
+    mult = chiefs.band_food(band)
+    if band.leader is not None and abs(mult - 1.0) > 1e-6:
+        words += f" Son chef y ajoute {round((mult - 1.0) * 100):d} % (ses traits)."
+    return words
 
 
 def _empty_words(prov: dict) -> str:
@@ -687,17 +887,25 @@ def _alertes(state, tribe) -> list[dict]:
         # La disette PREVUE (2026-12-02) : la reserve ne passera pas l'hiver
         # (bands.food_warning) ; des semaines avant les premiers morts.
         warn = food_warning(state, band) if hunger != "famine" else None
-        if hunger != "famine" and band.kind != "armee" and famine_recent(state, band):
+        if hunger == "" and band.kind != "armee" and famine_recent(state, band) and band.stock < band.population:
             # La faim a tue ces derniers jours, mais la collecte suffit de
             # nouveau (2026-12-02, le testeur : "Elle meurt de faim" et
-            # "Collecte 43/42").
+            # "Collecte 43/42"), sans reserve. Une bande qui a de quoi manger
+            # (une reunion : 2026-12-08, troisieme tour) n'est pas "a se
+            # remettre" : la prevision dit le reste.
             out.append({
                 "key": f"faim:{band.id}", "text": f"{what} {francais.de(who)} se remet de la faim", "tone": "alerte", "icon": "famine",
                 "action": f"tribe_see:{band.id}",
                 "tip": "La faim a tué ces dernières semaines. La collecte nourrit de nouveau tout le monde, mais il n'y a aucune réserve : restez sur une terre qui nourrit.",
             })
         elif hunger == "famine":
-            out.append({"key": f"faim:{band.id}", "text": f"{what} {francais.de(who)} meurt de faim", "tone": "danger", "icon": "famine", "action": f"tribe_see:{band.id}", "order": (0, 0.0)})
+            # La bulle : la phrase de la fiche (band_food), avec Reunir quand
+            # une bande riche est tout pres (merge_help).
+            view = band_food(state, band)
+            out.append({
+                "key": f"faim:{band.id}", "text": f"{what} {francais.de(who)} meurt de faim", "tone": "danger", "icon": "famine",
+                "action": f"tribe_see:{band.id}", "order": (0, 0.0), "tip": view["line"] if view is not None else "",
+            })
         elif warn is not None:
             # Le meme nombre que la fiche de la bande (band_food) et la bulle
             # des vivres (food_state) : la semaine ou la reserve s'epuise.
@@ -715,11 +923,13 @@ def _alertes(state, tribe) -> list[dict]:
                 "action": f"tribe_see:{band.id}", "tip": view["tip"] if view is not None else "",
                 "order": (2, margin_weeks(view["prov"])) if view is not None else (2, 0.0),
             })
-        elif hunger == "disette":
-            # La collecte ne suffit pas et la reserve baisse (sim.band_hunger),
-            # mais la prevision ne la voit pas s'epuiser (une troupe qui va
-            # bouger, un manque tout juste) : ce qu'elle dit, pas la reserve
-            # divisee par le besoin (2026-12-04).
+        elif hunger == "disette" and band.kind == "armee":
+            # Une TROUPE dont la collecte ne suffit pas et la reserve baisse
+            # (sim.band_hunger) : sa fiche le dit (band_food, troops). Un clan
+            # ou une bande : la prevision decide seule (2026-12-08, troisieme
+            # tour, le testeur : "vivres epuises dans 52 sem." en alerte, pour
+            # un manque qui passait avec le pays refait, ou une bande en
+            # marche vers une terre plus riche).
             view = band_food(state, band)
             prov = view["prov"] if view is not None else None
             if prov is not None and prov["out"] is not None:
