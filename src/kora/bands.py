@@ -234,10 +234,11 @@ def forage_hexes(state: GameState, band: Band) -> list[Hex]:
 LEAN_HORIZON = 52
 # La prevision en morceaux (forecast_steps, provisions_steps ; le plan d'hiver
 # du peuple, situations.plan_steps, en fait des dizaines : 2026-12-09, tour 6,
-# aucune image figee par le plan) : un `yield` apres la mise en place, puis
-# toutes les FORECAST_SLICE semaines rejouees (un morceau : 6 ms au plus sur
-# sa partie de l'an 6). Le meme calcul, dans le meme ordre (forecast : d'un
-# coup).
+# aucune image figee par le plan) : un `yield` apres les marches, apres la
+# mise en place, puis toutes les FORECAST_SLICE semaines rejouees, chaque
+# semaine si elle marche ou si d'autres marchent (un morceau : 6 ms au plus
+# sur sa partie de l'an 6). Le meme calcul, dans le meme ordre (forecast :
+# d'un coup).
 FORECAST_SLICE = 4
 # La pression d'une personne sur un lieu de collecte (sim.collect_food_steps :
 # population / 19).
@@ -556,6 +557,8 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
     seasons: dict = {}
     # Les autres bandes en marche (movers) : ou elles seront chaque semaine.
     walkers = movers(state, band)
+    # Un morceau : la marche et celles des autres (des chemins).
+    yield
 
     def place(k: int) -> tuple:
         # Ou la bande cueille la semaine k (1 : la prochaine ; 0 : celle en
@@ -731,9 +734,12 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
     winter_in = winter_end = lean_end = None
     winter_gain = None
     for k in range(1, LEAN_HORIZON + 1):
-        if k % FORECAST_SLICE == 1:
-            # Apres la mise en place (la marche, les autres en marche), puis
-            # toutes les FORECAST_SLICE semaines.
+        if k % FORECAST_SLICE == 1 or (walkers or (route and k <= len(route) + 1)):
+            # Apres la mise en place, puis toutes les FORECAST_SLICE
+            # semaines ; CHAQUE SEMAINE tant qu'elle marche, ou que d'autres
+            # marchent (2026-12-10, l'essai du joueur : un lieu neuf chaque
+            # semaine, ses lieux et ceux qui y cueillent, 10 a 18 ms pour
+            # quatre semaines sur une machine chargee).
             yield
         season = place(k)[3][k - 1]
         if season is Season.HIVER:
