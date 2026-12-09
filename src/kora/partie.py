@@ -128,10 +128,13 @@ AUTOSAVE_SECONDS = 30.0
 # combat (2026-11 : ni pause ni saut de camera aux combats). En multijoueur,
 # jamais : la pause y arrete tout le monde (l'hote tient le temps).
 PAUSE_PREFS = {"decision": "pause_decision", "famine": "pause_famine"}
-# Ce que dit l'etiquette de la pause, dans la barre (Renderer._draw_pause_tag).
-# "le tutoriel" : une etape a lire apres celle qui a lance le temps
+# Ce que dit l'etiquette de la pause, dans la barre (Renderer._draw_pause_tag) :
+# UN MOT par cause (2026-12-09, le joueur : "pas de paves d'information, un
+# visuel et une UI clairs" ; le detail va dans sa bulle), deux causes a la
+# fois jointes par " + " ("Pause : décision + famine" : Play._pause_reason).
+# "tutoriel" : une etape a lire apres celle qui a lance le temps
 # (tutoriel._hold_time, 2026-12-08, troisieme tour de l'arbre).
-PAUSE_WHY = {"decision": "une décision", "famine": "famine", "tutoriel": "le tutoriel"}
+PAUSE_WHY = {"decision": "décision", "famine": "famine", "tutoriel": "tutoriel"}
 # Une famine COMMENCE quand une bande du peuple meurt de faim apres au moins
 # tant de semaines SANS AUCUNE bande affamee : une pause par EPISODE du peuple
 # (2026-12-08, quatrieme tour : quatre pauses en un an, dont une sur le clan
@@ -143,22 +146,29 @@ PAUSE_WHY = {"decision": "une décision", "famine": "famine", "tutoriel": "le tu
 # de famine (un nouvel hiver qui affame, meme si elle n'avait pas remange a
 # sa faim entre les deux) : Play._famine_starts.
 FAMINE_PAUSE_GAP = 8
-# Espace, le bouton ou une vitesse juste apres une pause venue seule : sans
-# effet pendant tant de secondes (2026-12-08, quatrieme tour : le joueur qui
-# appuyait au meme moment la defaisait sans l'avoir vue).
+# LA GARDE : Espace, le bouton de la pause, une vitesse (sa touche ou son
+# bouton) juste apres une pause venue seule ne font RIEN pendant tant de
+# secondes, tous pareils (2026-12-08, quatrieme tour : le joueur qui
+# appuyait au meme moment la defaisait sans l'avoir vue ; 2026-12-09,
+# sixieme tour, le testeur : Espace attendait, une vitesse changeait). Elle
+# se voit : une barre qui se vide au pied de l'etiquette, la ligne
+# "Espace : reprendre" eteinte (Renderer._draw_pause_tag, pause_guard).
 RESUME_GUARD = 0.5
-# UNE CARTE NE SE DECIDE JAMAIS SEULE PARCE QUE LE TEMPS A REPRIS TROP TOT
-# (2026-12-08, cinquieme tour, le testeur : une carte devenue la cause de la
-# pause juste apres sa reponse a la precedente ; son Espace, 0,7 s plus tard,
-# a relance le temps ; seize semaines apres, "Décidé d'office"). Le temps
-# relance moins de CARD_SEEN secondes apres qu'une carte l'a arrete, sans
-# qu'elle ait ete ouverte : elle n'est pas vue, elle l'arretera encore a la
-# fin de la semaine (Play._resuming). Le temps qui compte est celui ou elle
-# etait MONTREE, la colonne a decouvert (2026-12-08, en jouant : une carte
-# venue sous l'arbre des savoirs ouvert, "Pause : une décision" en haut, la
-# carte jamais vue ; Espace, et elle se decidait d'office seize semaines
-# plus tard, cinq secondes a la vitesse 3) : Play._cards_watch.
-CARD_SEEN = 2.0
+# EN PAUSE, CHOISIR UNE VITESSE RELANCE LE TEMPS A CETTE VITESSE, toujours,
+# sa touche (1 a 5) comme son bouton (2026-12-09, le joueur : "si tu cliques
+# sur le truc de vitesse ? je dirais oui") ; la garde seule l'en empeche.
+# L'autre choix (False) : en pause, une vitesse se choisit sans relancer,
+# Espace relance (Play.set_speed ; la bulle de l'etiquette suit).
+SPEED_RESUMES = True
+# UNE CARTE NE SE DECIDE JAMAIS D'OFFICE SANS AVOIR ETE OUVERTE (2026-12-09,
+# sixieme tour ; le testeur : cinq "Décidé d'office" de cartes jamais
+# ouvertes, son Espace relancant une pause venue seule qu'il n'avait pas vue
+# venir). Sa derniere semaine arrete le temps (cards_called, cinquieme tour)
+# et, si elle n'a jamais ete ouverte (cards_opened), L'OUVRE (Play.
+# _open_unseen). Une pause par cause : son arrivee, puis sa derniere semaine,
+# jamais une seconde pause pour son arrivee (avant : CARD_SEEN, deux
+# secondes de carte montree comptees en cachette, la rearretaient ou non
+# selon le moment de l'appui).
 # Un clic la ou etait montree, il y a moins de tant de secondes, une chose
 # qui prenait le clic (une nouvelle, une carte, un panneau, un bouton, un
 # repere) ne donne JAMAIS d'ordre sur la carte (Play.ghost_click ; 2026-12-08,
@@ -431,10 +441,6 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # La saison de la bande de la barre a l'image d'avant (_season_news).
         self.season_seen = None
         self.cards_seen = self._cards_now()
-        # Les cartes ouvertes (partie_ecrans.open_event) : vues (_resuming) ;
-        # le temps ou chacune a ete montree, le temps arrete (_cards_watch).
-        self.cards_opened: set = set()
-        self.cards_shown: dict = {}
         # Les cartes dont la derniere semaine a deja arrete le temps (_week_done).
         self.cards_called: set = set()
         # La derniere semaine de faim du PEUPLE (FAMINE_PAUSE_GAP) et le
@@ -446,6 +452,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # carte est decidee : _pause_reason).
         self.famine_summer: set = set()
         self.famine_pending = None
+        # Les cartes ouvertes au moins une fois (partie_ecrans.open_event) :
+        # les autres s'ouvrent a leur derniere semaine (_open_unseen).
+        self.cards_opened: set = set()
         self.week_mark = self.state.tick_count
         # Les savoirs qu'on peut apprendre a la fin de la derniere semaine
         # (_learnable_news).
@@ -456,6 +465,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.week_seq = self.last_log_seq
         if self.mp is None:
             self.runner.on_week = self._week_done
+            self.runner.tail = self._week_picture
+            self.runner.on_undo = self._week_undone
         self.confirm = {"band": None, "until": 0.0}
         self.now = 0.0
 
@@ -632,76 +643,51 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
     def me(self) -> int:
         return self.state.viewer
 
+    def _guard_left(self) -> float:
+        """LA GARDE (RESUME_GUARD) : la part qui en reste, juste apres une
+        pause venue seule (1 : elle commence ; 0 : finie, ou pas de garde)."""
+        if self.mp is not None or not self.state.clock.paused or self.pause_why is None:
+            return 0.0
+        return max(0.0, 1.0 - (self.now - self.auto_paused_at) / RESUME_GUARD)
+
     def _resume_held(self) -> bool:
-        """Juste apres une pause venue seule (moins de RESUME_GUARD
-        secondes) : Espace, le bouton, une vitesse ne relancent pas encore le
-        temps (l'etiquette le montre : Renderer.pause_held)."""
-        clock = self.state.clock
-        return self.mp is None and clock.paused and self.pause_why is not None and self.now - self.auto_paused_at < RESUME_GUARD
-
-    def _resuming(self) -> None:
-        """Le temps arrete repart (Espace, le bouton, une vitesse). La carte
-        qui l'avait arrete, montree moins de CARD_SEEN secondes (le temps
-        arrete, la colonne a decouvert : _cards_watch) et jamais ouverte,
-        n'est pas vue : elle l'arretera encore a la fin de la semaine
-        (cards_seen ; 2026-12-08, cinquieme tour). Montree plus longtemps,
-        elle est vue : le temps ne s'arrete plus pour elle (pas de boucle) ;
-        a son echeance, elle se decide d'office (events.decide_default)."""
-        why = self.pause_why
-        if (
-            self.state.clock.paused
-            and why is not None
-            and why[0] == "decision"
-            and self.cards_shown.get(why[1], 0.0) < CARD_SEEN
-            and why[1] not in self.cards_opened
-        ):
-            self.cards_seen = self.cards_seen - {why[1]}
-
-    def _cards_watch(self, dt: float) -> None:
-        """Le temps arrete, chaque carte dessinee dans la colonne a decouvert
-        (Renderer.column_cards_seen, a l'image d'avant ; pas sous un panneau,
-        un grand ecran, une carte ouverte ou le menu) gagne dt secondes
-        d'avoir ete montree (_resuming). Les cartes decidees s'oublient."""
-        if self.state.clock.paused and not self.menu_open:
-            for uid in self.renderer.__dict__.get("column_cards_seen", ()):
-                self.cards_shown[uid] = self.cards_shown.get(uid, 0.0) + dt
-        if self.cards_shown:
-            now = self._cards_now()
-            self.cards_shown = {uid: t for uid, t in self.cards_shown.items() if uid in now}
+        """Pendant la garde, Espace, le bouton et une vitesse ne font rien
+        (l'etiquette le montre : Renderer.pause_guard)."""
+        return self._guard_left() > 0.0
 
     def toggle_pause(self) -> None:
         if self.mp is None:
             if self._resume_held():
                 return
-            self._resuming()
             self.state.clock.toggle_pause()
         else:
             self.mp.toggle_pause()
 
     def set_speed(self, n: int) -> None:
+        """Une vitesse (sa touche, son bouton) : en marche, elle change ; en
+        pause, elle relance le temps a cette vitesse (SPEED_RESUMES ; la
+        garde seule l'en empeche, et rien ne change alors)."""
         if self.mp is None:
-            if self._resume_held():
-                # La vitesse change ; le temps reste arrete un instant.
-                if n in (1, 2, 3, 4, 5):
-                    self.state.clock.speed = n
+            if n not in (1, 2, 3, 4, 5) or self._resume_held():
                 return
-            # En pause, une vitesse relance aussi le temps (Clock.set_speed).
-            self._resuming()
+            if self.state.clock.paused and not SPEED_RESUMES:
+                self.state.clock.speed = n
+                return
             self.state.clock.set_speed(n)
         else:
             self.mp.set_speed(n)
 
-    def pause_tag_click(self) -> None:
-        """UN CLIC SUR L'ETIQUETTE DE LA PAUSE (2026-12-08, quatrieme tour) :
-        venue seule, elle mene a sa cause (la carte a decider s'ouvre ; la
-        camera va sur la bande affamee, choisie) ; le temps reste arrete,
-        Espace le relance. Arretee par le joueur : le clic relance le temps,
-        comme le bouton."""
-        why = self.pause_why if self.state.clock.paused else None
-        if why is not None and why[0] == "decision" and events.find(self.state, why[1]) is not None:
+    def _show_cause(self) -> None:
+        """La cause de la pause venue seule se montre : la carte a decider
+        s'ouvre (le temps reste arrete ; y repondre le relance) ; la camera
+        va sur la bande affamee, choisie."""
+        why = self.pause_why
+        if why is None:
+            return
+        if why[0] == "decision" and events.find(self.state, why[1]) is not None:
             self.open_event(why[1])
             return
-        if why is not None and why[0] == "famine":
+        if why[0] == "famine":
             band = self.state.bands.get(why[1])
             if band is None or band.population <= 0 or band.tribe_id != self.state.viewer:
                 # Reunie ou morte : la bande du peuple qui a eu faim en dernier.
@@ -709,7 +695,23 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 band = max(mine, key=lambda b: (b.famine_tick, -b.id), default=None)
             if band is not None:
                 self.find_band(band.id)
-                return
+
+    def _open_unseen(self, uid) -> None:
+        """La DERNIERE SEMAINE d'une carte jamais ouverte arrete le temps :
+        elle s'ouvre (jamais "Décidé d'office" sans avoir ete ouverte)."""
+        if uid in self.cards_called and uid not in self.cards_opened and events.find(self.state, uid) is not None:
+            self.open_event(uid)
+
+    def pause_tag_click(self) -> None:
+        """UN CLIC SUR L'ETIQUETTE DE LA PAUSE (2026-12-08, quatrieme tour) :
+        venue seule, elle mene a sa cause (_show_cause : la carte a decider
+        s'ouvre ; la camera va sur la bande affamee, choisie) ; le temps
+        reste arrete, Espace le relance. Arretee par le joueur (ou par le
+        tutoriel) : le clic relance le temps, comme le bouton."""
+        why = self.pause_why if self.state.clock.paused and self.mp is None else None
+        if why is not None and why[0] != "tutoriel":
+            self._show_cause()
+            return
         self.toggle_pause()
 
     def _cards_now(self) -> set:
@@ -750,20 +752,13 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # Les cartes que la semaine qui vient deciderait d'office
         # (events.weekly : deadline <= tick_count), pas encore rappelees.
         self.cards_called &= cards
+        self.cards_opened &= cards
         last = [p for p in events.pending(self.state, self.state.viewer) if p.deadline - self.state.tick_count <= 1 and p.uid not in self.cards_called]
         mark, self.week_mark = self.week_mark, self.state.tick_count
         started = self._famine_starts(mark)
-        # La barre, la fiche, la colonne de gauche et les nouvelles de la
-        # semaine finie, et la saison qui gagne la bande : ici, entre deux
-        # semaines a coup sur. L'image de la semaine se prend EN MORCEAUX,
-        # dans le budget du calcul des images qui suivent (un travail du
-        # TickRunner : Renderer.remember_week_steps ; d'un coup, elle faisait
-        # la saccade de chaque fin de semaine, 2026-12-08, cinquieme tour) ;
-        # en attendant, l'ecran garde ses dernieres valeurs (screen_held).
-        # Les nouvelles de la semaine finie viennent avec son image (_week_taken).
-        self._seq_taking = log_of(self.state, self.state.viewer).seq
-        hold_screen(self.state)
-        self.runner.job(self.renderer.remember_week_steps(self.state, self.selected), self._week_taken)
+        # L'image de la semaine finie est prise (_week_picture, avant) : la
+        # saison qui gagne la bande, les savoirs, les nouvelles d'etat.
+        self._research_news()
         self._season_news()
         self._learnable_news()
         self._live_news()
@@ -782,6 +777,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self._auto_pause(("decision", cause), (before_cards if new_cards else cards) - called)
             if last:
                 self._last_week_news(last)
+            if not new_cards:
+                # Sa derniere semaine, jamais ouverte : elle s'ouvre.
+                self._open_unseen(cause)
             if started is not None and want["famine"]:
                 # La meme semaine qu'une carte : la famine attend qu'elle soit
                 # decidee, elle ne se perd pas (_pause_reason).
@@ -848,11 +846,30 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 self.famine_summer.add(b.id)
         return started
 
+    def _week_picture(self):
+        """L'IMAGE DE LA SEMAINE FINIE (sim.TickRunner.tail : elle fait
+        partie de la semaine, avant _week_done) : la barre, la fiche, la
+        colonne de gauche et les nouvelles de la semaine finie. Elle se prend
+        EN MORCEAUX, dans le budget du calcul des images qui suivent
+        (Renderer.remember_week_steps ; d'un coup, elle faisait la saccade de
+        chaque fin de semaine, 2026-12-08, cinquieme tour) ; en attendant,
+        l'ecran garde ses dernieres valeurs (screen_held). Les nouvelles de la
+        semaine finie viennent avec son image (_week_taken)."""
+        self._seq_taking = log_of(self.state, self.state.viewer).seq
+        hold_screen(self.state)
+        return self.renderer.remember_week_steps(self.state, self.selected), self._week_taken
+
     def _week_taken(self, _result=None) -> None:
         """L'image de la semaine finie est prise (remember_week_steps) :
         l'ecran la montre toute a la fois, et ses nouvelles avec elle."""
         self.state.__dict__.pop("_screen_hold", None)
         self.week_seq = getattr(self, "_seq_taking", self.week_seq)
+
+    def _week_undone(self) -> None:
+        """La semaine commencee s'est defaite (le temps arrete au milieu :
+        sim.TickRunner._undo) : l'ecran montrait la semaine d'avant, il la
+        garde ; son image a moitie prise s'oublie."""
+        self.state.__dict__.pop("_screen_hold", None)
 
     def _learnable_news(self) -> None:
         """UN SAVOIR A PORTEE SE DIT (2026-12-08, quatrieme tour : une partie
@@ -965,11 +982,13 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
 
     def _pause_reason(self) -> str:
         """Ce que dit l'etiquette de la pause : pourquoi le temps s'est
-        arrete seul ("une décision", "famine"), sinon "" (le joueur l'a
+        arrete seul ("décision", "famine", "décision + famine"), sinon "" (le joueur l'a
         arrete ; ou la carte qui l'avait arrete est decidee)."""
-        if self.state.clock.paused and self.mp is None:
+        mid = "_mid_step" in self.state.__dict__ or "_screen_hold" in self.state.__dict__
+        if self.state.clock.paused and self.mp is None and not mid:
             # Une carte venue le temps arrete (un ordre, une decision du
-            # joueur) : il l'a vue venir, elle n'arretera pas le temps.
+            # joueur) : il l'a vue venir, elle n'arretera pas le temps. Pas
+            # celle d'une semaine pas encore montree (sixieme tour).
             self.cards_seen = self._cards_now()
         why = self.pause_why
         if why is None or not self.state.clock.paused:
@@ -985,22 +1004,33 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             if waiting:
                 # La carte suivante devient la cause : pour le joueur, elle
                 # ARRIVE maintenant ; la garde contre la reprise compte d'ici
-                # (2026-12-08, cinquieme tour).
+                # (2026-12-08, cinquieme tour) ; sa derniere semaine, jamais
+                # ouverte : elle s'ouvre (_open_unseen).
                 self.pause_why = ("decision", waiting[-1])
                 self.auto_paused_at = self.now
-                self.cards_shown.pop(waiting[-1], None)
-                return PAUSE_WHY["decision"]
+                self._open_unseen(waiting[-1])
+                return self._pause_words()
             pending, self.famine_pending = self.famine_pending, None
             if pending is not None and self.mp is None:
                 # Une famine venue avec la carte (_week_done) : a son tour.
                 self.pause_why = ("famine", pending)
                 self.auto_paused_at = self.now
-                return PAUSE_WHY["famine"]
+                return self._pause_words()
             self.pause_why = None
             if self.mp is None and self.ui["event_open"] is None and self.ui["situation_open"] is None and not self.menu_open:
                 self.state.clock.paused = False
             return ""
-        return PAUSE_WHY[why[0]]
+        return self._pause_words()
+
+    def _pause_words(self) -> str:
+        """Les mots de l'etiquette : la cause ; une famine qui attend la carte
+        (famine_pending) s'y joint : "décision + famine" (2026-12-09, sixieme
+        tour, le testeur : la famine de la meme semaine ne se disait pas)."""
+        why = self.pause_why
+        words = PAUSE_WHY[why[0]]
+        if why[0] == "decision" and self.famine_pending is not None:
+            words += " + " + PAUSE_WHY["famine"]
+        return words
 
     def _pause_who(self) -> str:
         """La bande dont la famine a arrete le temps, en mots ("Le clan de
@@ -1029,7 +1059,12 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         clic ; la colonne de gauche le garde tant que rien n'est choisi
         (objectifs : "Aucun savoir a l'etude"). Le temps ne s'arrete pas
         (une question posee au joueur). Un savoir choisi : la nouvelle qui
-        appelait a choisir s'en va (elle a fait son oeuvre)."""
+        appelait a choisir s'en va (elle a fait son oeuvre). Seulement entre
+        deux semaines montrees (2026-12-09, sixieme tour : au milieu d'une
+        semaine, "Savoir appris" venait avant que la barre ne dise la semaine,
+        et une semaine defaite (sim.TickRunner._undo) le reprenait)."""
+        if "_mid_step" in self.state.__dict__ or "_screen_hold" in self.state.__dict__:
+            return
         before, now = self.learning_seen, self._learning_now()
         self.learning_seen = now
         if now and now != before:
@@ -1329,8 +1364,11 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 self.last_auto = self.state.tick_count
         else:
             # Le temps (sim.TickRunner) avance a la FIN de l'image, apres le
-            # dessin (_advance_time). La sauvegarde automatique passe entre
-            # deux semaines (persist).
+            # dessin (_advance_time). Arrete au milieu d'une semaine (Espace,
+            # une carte ouverte) : elle se defait ici, avant que l'image ne
+            # lise la partie (TickRunner.settle ; 2026-12-09, sixieme tour).
+            # La sauvegarde automatique passe entre deux semaines (persist).
+            self.runner.settle()
             if self._autosave_due():
                 self.persist()
                 self.last_auto = self.state.tick_count
@@ -1417,7 +1455,6 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self.toasts.append({"text": text, "age": 0.0, "seq": -1, "hex": where, "combat": False, "kind": LogKind.SURVIE.value, "key": None, "texts": [text], "life": 9.0})
             self.toasts = keep_toasts(self.toasts)
         self._news_truth()
-        self._cards_watch(dt)
         mx, my = pygame.mouse.get_pos()
         hover_info = None
         # Pendant un geste de la camera (glisser, zoom, elan), la case sous la
@@ -1493,7 +1530,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # quelle bande a faim (sa bulle).
         self.renderer.pause_why = self._pause_reason()
         self.renderer.pause_who = self._pause_who()
-        self.renderer.pause_held = self._resume_held()
+        self.renderer.pause_guard = self._guard_left()
+        self.renderer.speed_resumes = SPEED_RESUMES
         # L'heure du joueur (Play.now) : les piles tenues sous la souris
         # (layout.StackHold) la comptent.
         self.renderer.ui_now = self.now

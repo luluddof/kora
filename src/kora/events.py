@@ -1899,7 +1899,14 @@ def _said(state, inst, effect, chip: bool = False) -> str:
             if kind == "camp_out":
                 return f"{n} personne{'s' if many else ''} part{'ent' if many else ''} camper au loin (reviendr{'ont' if many else 'a'})"
             return f"+{n} personne{'s' if many else ''} de retour au village"
-    return effect_text(effect)
+    said = effect_text(effect)
+    band = _band(state, inst)
+    if band is not None and "la bande" in said:
+        # Un clan, une troupe : leur mot (2026-12-09, le testeur : "La bande
+        # s'arrête" pour un clan ; bands.unit_word).
+        word = _bands.unit_word(state, band)[0]
+        said = said.replace("de la bande", francais.de_le(word)).replace("la bande", word)
+    return said
 
 
 def _said_all(state, inst, effects) -> str:

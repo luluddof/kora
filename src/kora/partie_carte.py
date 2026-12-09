@@ -32,6 +32,7 @@ import pygame
 from src.kora import (
     battle as _battle,
     chiefs,
+    francais,
     commands,
     diplo,
     events,
@@ -103,6 +104,7 @@ from src.kora.render_situations import banner_hit
 from src.kora import render_objectifs
 from src.kora.sim import hex_inspect
 from src.kora.types import Hex
+from src.kora.bands import unit_word
 from src.kora.vision import is_explored, is_visible, vision_of
 from src.kora.world import enter_cost_for
 
@@ -795,9 +797,13 @@ class MapInput:
             return
         pos = band.position
         args = (pos.q, pos.r, *points.point_of(self.state.world, band))
+        # "Le clan s'arrête là où il est" (2026-12-09, le testeur : "La
+        # bande" pour un clan) : bands.unit_word.
+        word, fem = unit_word(self.state, band)
+        said = f"{francais.maj(word)} s'arrête là où {'elle' if fem else 'il'} est."
 
         def done(res):
-            self.toast(res["msg"] or "La bande s'arrête là où elle est.")
+            self.toast(res["msg"] or said)
 
         self.issue(commands.make(self.me(), "goto", bid, *args), done)
 

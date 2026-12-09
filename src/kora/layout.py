@@ -318,9 +318,22 @@ BAND_HINT = "Clic : aller · clic droit sur un étranger : attaquer · Maj+clic 
 # Arreter une marche (2026-12-08, cinquieme tour) : le bouton de la fiche
 # pendant la marche (render.draw_band_card), sa touche, sa bulle ; un clic sur
 # la bande choisie elle-meme fait pareil (partie_carte.click_map).
+# Ses mots disent ce qu'est l'unite (2026-12-09, sixieme tour : "la bande"
+# se disait d'un clan) : bands.unit_word donne "le clan", "la bande" ou "la
+# troupe" ; HALT_HINT et HALT_SHORT_HINT sont ceux de la bande du chef.
 HALT_LABEL = "Arrêter [Q]"
-HALT_HINT = "Arrêter la marche : la bande reste là où elle est (un clic sur la bande fait pareil)."
-HALT_SHORT_HINT = "En marche · clic sur la bande : arrêter"
+
+
+def halt_hint(word: str = "la bande", fem: bool = True) -> str:
+    return f"Arrêter la marche : {word} reste là où {'elle' if fem else 'il'} est (un clic sur {word} fait pareil)."
+
+
+def halt_short_hint(word: str = "la bande") -> str:
+    return f"En marche · clic sur {word} : arrêter"
+
+
+HALT_HINT = halt_hint()
+HALT_SHORT_HINT = halt_short_hint()
 
 
 def can_halt(state, band) -> bool:

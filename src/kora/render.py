@@ -92,7 +92,7 @@ from src.kora import (
     theme,
 )
 from src.kora.sim import band_count_line, band_hunger, band_lines, band_slot_order, band_summary, fight_lines, hex_inspect, inspect_lines
-from src.kora.bands import costs_of, provisions
+from src.kora.bands import costs_of, provisions, unit_word
 from src.kora import situations as _situations
 from src.kora import memory
 from src.kora.gamestate import GameState, between, held_hit, human_dead, log_of, screen_held
@@ -117,6 +117,8 @@ from src.kora.layout import (  # noqa: F401
     HALT_LABEL,
     HALT_SHORT_HINT,
     StackHold,
+    halt_hint,
+    halt_short_hint,
     can_halt,
     FILTER_BY_HIT,
     FILTER_CHIPS,
@@ -1703,6 +1705,8 @@ class Renderer:
         # bouton, sa touche (Q), sa bulle ; il part avec la marche, et la
         # ligne d'aide (du texte, pas un bouton) reprend sa place.
         halt_rect = None
+        unit, fem = unit_word(state, band)
+        halt_tip = halt_hint(unit, fem)
         if can_halt(state, band):
             label = HALT_LABEL
             head, key_hint = split_hint(label)
@@ -1711,12 +1715,12 @@ class Renderer:
             layout["buttons"]["halt"] = halt_rect
             hover = _contains(halt_rect, mx, my)
             if hover:
-                hint = HALT_HINT
+                hint = halt_tip
             theme.button(self.screen, halt_rect, head, "second", True, hover, key_hint=key_hint, role="bouton_petit")
         advice = self.band_hits.get("advice")
         if advice is not None and _contains(advice[0], mx, my):
             hint = ADVICE_HINT
-        warn = hint != BAND_HINT and hint not in hints.values() and hint != HALT_HINT and hint != ADVICE_HINT
+        warn = hint != BAND_HINT and hint not in hints.values() and hint != halt_tip and hint != ADVICE_HINT
         col = C.alerte if warn else C.cendre
         mini = theme.font("mini")
         room = bw - 32 - (halt_rect[2] + 8 if halt_rect else 0)
@@ -1724,7 +1728,7 @@ class Renderer:
             theme.text(self.screen, hint, "mini", col, (bx + 16, by + bh - 10 - 18), room)
             return
         if halt_rect is not None and hint == BAND_HINT:
-            theme.text(self.screen, HALT_SHORT_HINT, "mini", col, (bx + 16, by + bh - 10 - 18), room)
+            theme.text(self.screen, halt_short_hint(unit), "mini", col, (bx + 16, by + bh - 10 - 18), room)
             return
         # L'aide d'un bouton trop longue pour sa ligne (« Ses murs sont trop
         # forts ? Postez la troupe... ») : entiere, dans une bulle posee sur
@@ -3045,6 +3049,8 @@ class Renderer:
         paused = clock.paused
         pause = layout["pause"]
         over_pause = _contains(pause, mx, my)
+        # En pause, une vitesse relance (partie.SPEED_RESUMES).
+        resumes = bool(getattr(self, "speed_resumes", True))
         theme.icon_button(self.screen, pause, "jouer" if paused else "pause", True, over_pause, active=paused)
         shown = {}
         tips = None
@@ -3061,8 +3067,15 @@ class Renderer:
                 pygame.draw.line(self.screen, C.braise if not paused else C.ocre_jaune, (x + 5, y + h + 2), (x + w - 6, y + h + 2), 2)
             if over:
                 weeks = per_s.get(n, 0)
-                state_line = ("La vitesse en cours." if not paused else "Le temps reprendra à cette vitesse.") if chosen else (
-                    "Clic : le temps passe à cette vitesse." if not paused else "Clic : le temps reprend, à cette vitesse.")
+                # En pause, ce que fera le clic (partie.Play.set_speed,
+                # partie.SPEED_RESUMES ; la garde, elle, se voit sur
+                # l'etiquette).
+                if not paused:
+                    state_line = "La vitesse en cours." if chosen else "Clic : le temps passe à cette vitesse."
+                elif resumes:
+                    state_line = "Clic : le temps reprend, à cette vitesse."
+                else:
+                    state_line = "Clic : il reprendra à cette vitesse (Espace)."
                 tips = ([(f"Vitesse {n}", C.os, "petit_gras"), (f"{weeks} semaines par seconde", C.lin, "mini"),
                          (state_line, C.cendre, "mini"), (f"Touche {n}", C.cendre, "mini")], rect)
         layout["shown"] = {"paused": paused, "speeds": shown}
@@ -3084,9 +3097,10 @@ class Renderer:
     def _pause_tag_widths(self, why: str = "") -> list:
         """Les formes de l'etiquette de la pause, de la plus longue a la plus
         courte : [(largeur, titre, ligne du dessous ou "")]. why : pourquoi
-        le temps s'est arrete seul ("une décision", "famine" ; Play.
-        _pause_reason) : "Pause : une décision". La plus courte est toujours
-        "Pause" (la place que la barre lui garde : time_end)."""
+        le temps s'est arrete seul, un mot par cause ("décision", "famine",
+        "décision + famine" ; Play._pause_reason) : "Pause : décision". La
+        plus courte est toujours "Pause" (la place que la barre lui garde :
+        time_end)."""
         bold, small = theme.font("petit_gras"), theme.font("mini")
         head = f"Pause : {why}" if why else "En pause"
         forms = [
@@ -3094,7 +3108,7 @@ class Renderer:
             (bold.size(head)[0] + 26, head, ""),
         ]
         if why:
-            # Peu de place : la raison seule ("Une décision", "Famine").
+            # Peu de place : la raison seule ("Décision", "Famine").
             short = why[0].upper() + why[1:]
             forms.append((bold.size(short)[0] + 22, short, ""))
         return forms + [(bold.size("Pause")[0] + 22, "Pause", "")]
@@ -3104,16 +3118,21 @@ class Renderer:
         savoir (2026-12-08, deuxieme tour : pendue sous la barre, le panneau
         Decisions, l'arbre, la Tribu, la legende des ressources la
         couvraient ; rien ne s'ouvre sur la barre du haut, elle se lit
-        toujours). La plus longue forme qui tient avant `right` ("En pause",
-        "Espace : reprendre" ; sinon le mot seul). Arretee par le joueur, un
-        clic (ou Espace) relance le temps ; venue seule, un clic mene a sa
-        cause (partie.Play.pause_tag_click). Rend sa fiche au survol, ou
-        None."""
+        toujours). La plus longue forme qui tient avant `right` ; des mots,
+        pas des phrases (2026-12-09, le joueur : le detail est dans sa
+        bulle). LA GARDE SE VOIT (partie.RESUME_GUARD ; 2026-12-09, sixieme
+        tour) : juste apres une pause venue seule, Espace, le bouton et les
+        vitesses ne font rien ; une barre se vide au pied de l'etiquette et
+        la ligne "Espace : reprendre" reste eteinte jusqu'a sa fin. Venue
+        seule, un clic mene a sa cause (partie.Play.pause_tag_click) ;
+        arretee par le joueur, il relance le temps. Rend sa fiche au survol,
+        ou None."""
         if not clock.paused:
             return None
         speeds_end = max(rx + rw for rx, _ry, rw, _rh in layout["speeds"].values())
         x = speeds_end + PAUSE_GAP
         why = getattr(self, "pause_why", "") or ""
+        guard = float(getattr(self, "pause_guard", 0.0) or 0.0)
         forms = self._pause_tag_widths(why)
         w, head, rest = next((f for f in forms if x + f[0] <= right), forms[-1])
         y, h = layout["pause"][1], layout["pause"][3]
@@ -3123,27 +3142,35 @@ class Renderer:
         theme.panel(self.screen, tag, "carte_survol" if over else "carte")
         pygame.draw.rect(self.screen, C.ocre_jaune if not over else C.braise, (x + 1, y + 4, 4, h - 8), border_radius=2)
         tone = C.braise if over else C.ocre_jaune
-        # Juste apres une pause venue seule, Espace attend un instant
-        # (partie.RESUME_GUARD) : la ligne s'eteint le temps qu'il revienne.
-        held = bool(getattr(self, "pause_held", False))
         if rest:
             self.screen.blit(bold.render(head, True, tone), (x + 14, y + 2))
-            self.screen.blit(small.render(rest, True, C.cendre if held else C.lin), (x + 14, y + 18))
+            self.screen.blit(small.render(rest, True, C.cendre if guard > 0 else C.lin), (x + 14, y + 18))
         else:
             self.screen.blit(bold.render(head, True, tone), (x + 12, y + (h - bold.get_height()) // 2))
+        if guard > 0:
+            # La garde : une barre qui se vide, de droite a gauche, SOUS
+            # l'etiquette (dedans, elle barrait "Espace : reprendre" : vu en
+            # jouant, 2026-12-09).
+            pygame.draw.rect(self.screen, C.ocre_jaune, (x + 4, y + h + 2, max(1, int((w - 8) * guard)), 2))
         layout["pause_tag"] = tag
         layout["pause_why"] = why
+        layout["pause_guard"] = guard
         if not over:
             return None
-        again = (f"Clic ou Espace : il reprend à la vitesse {clock.speed}.", C.lin, "mini")
-        # Venue seule, la pause : un clic sur l'etiquette mene a sa cause
-        # (partie.Play.pause_tag_click ; 2026-12-08, quatrieme tour : la bulle
-        # renvoyait a une nouvelle qui pouvait s'effacer) ; Espace relance.
-        space = (f"Espace : il reprend à la vitesse {clock.speed}.", C.lin, "mini")
-        if why == "une décision":
-            return ([("Le temps s'est arrêté : une carte à décider", C.os, "petit_gras"),
-                     ("Clic ici : la carte s'ouvre. Y répondre relance le temps ; sans réponse, elle se décide d'office à son échéance.", C.lin, "mini"),
-                     space, ("Le menu (Échap), Réglages : ne plus s'arrêter pour une décision.", C.cendre, "mini")], tag)
+        resumes = bool(getattr(self, "speed_resumes", True))
+        space = (f"Espace ou une vitesse : il reprend (vitesse {clock.speed})." if resumes else
+                 f"Espace : il reprend à la vitesse {clock.speed}.", C.lin, "mini")
+        if "décision" in why:
+            # Une famine de la meme semaine attend son tour : le titre le
+            # dit, une ligne dit quand (le detail en peu de mots, 2026-12-09).
+            both = "famine" in why
+            lines = [("Le temps s'est arrêté : une carte" + (" et une famine" if both else " à décider"), C.os, "petit_gras"),
+                     ("Clic ici : la carte s'ouvre ; y répondre relance le temps.", C.lin, "mini"), space]
+            if both:
+                lines.append(("Après la carte, la famine l'arrête à son tour.", C.lin, "mini"))
+            lines += [("Sans réponse, elle s'ouvre seule à sa dernière semaine.", C.cendre, "mini"),
+                      ("Le menu (Échap), Réglages : ne plus s'arrêter pour une décision.", C.cendre, "mini")]
+            return (lines, tag)
         if why == "famine":
             # Laquelle (2026-12-08, joue sur la partie du testeur : deux
             # clans affames a quatre semaines d'ecart) : Play.pause_who.
@@ -3151,7 +3178,9 @@ class Renderer:
             return ([("Le temps s'est arrêté : une famine commence", C.os, "petit_gras"),
                      (f"{who} meurt de faim. Clic ici : la caméra y va.", C.lin, "mini"),
                      space, ("Le menu (Échap), Réglages : ne plus s'arrêter pour une famine.", C.cendre, "mini")], tag)
-        return ([("Le temps est arrêté", C.os, "petit_gras"), again], tag)
+        again = (f"Clic, Espace ou une vitesse : il reprend (vitesse {clock.speed})." if resumes else
+                 f"Clic ou Espace : il reprend à la vitesse {clock.speed}. Une vitesse se choisit sans le relancer.")
+        return ([("Le temps est arrêté", C.os, "petit_gras"), (again, C.lin, "mini")], tag)
 
     def hud_season(self, state, selected_id=None) -> tuple:
         """LA SAISON DE LA BARRE (2026-12-08, troisieme tour ; il voyait deux

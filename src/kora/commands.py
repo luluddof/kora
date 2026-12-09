@@ -17,6 +17,7 @@ from __future__ import annotations
 from src.kora import (
     battle,
     chiefdom,
+    francais,
     chiefs,
     diplo,
     events,
@@ -33,7 +34,7 @@ from src.kora import (
     villages,
 )
 from src.kora.types import Hex
-from src.kora.bands import set_goto, set_march_to_band
+from src.kora.bands import set_goto, set_march_to_band, unit_word
 from src.kora import troupes
 from src.kora import batiments
 from src.kora import guerre
@@ -113,7 +114,7 @@ def _goto(state, tid, band_id, q, r, u=None, v=None):
     if battle.in_battle(state, band):
         return _out(IN_BATTLE + ".")
     if band.retreating:
-        return _out("La bande est en repli.")
+        return _out(f"{francais.maj(unit_word(state, band)[0])} est en repli.")
     # Le point clique (points.py) : la bande va la, pas au centre du lieu.
     aim = (int(u), int(v)) if u is not None and v is not None else None
     if not set_goto(state, band.id, Hex(int(q), int(r)), aim=aim, wide=True):

@@ -54,6 +54,7 @@ from src.kora.bands import (
     gain_prestige,
     new_band_id,
     stock_max,
+    unit_word,
 )
 from src.kora.places import (  # noqa: F401
     RANKS,
@@ -862,7 +863,7 @@ def found_block(state, band_id: int) -> str:
     if not chiefs.obeys(state, band):
         return "Ce clan n'obéit plus"
     if band.retreating:
-        return "La bande est en repli"
+        return f"{francais.maj(unit_word(state, band)[0])} est en repli"
     camp = sites.own_site_at(state, band)
     if camp is None or camp.kind != "camp":
         return "Il faut être sur un de vos campements"

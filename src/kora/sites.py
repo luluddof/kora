@@ -26,7 +26,7 @@ from src.kora.places import (  # noqa: F401
     VillageData,
     _village_data,
 )
-from src.kora.bands import stock_max
+from src.kora.bands import stock_max, unit_word
 from src.kora import guerre
 
 CAMP_STORE = 600
@@ -112,7 +112,7 @@ def camp_block(state, band_id: int) -> str:
     if allowed <= 0:
         return "Il faut connaître Huttes et campements"
     if band.retreating:
-        return "La bande est en repli"
+        return f"{francais.maj(unit_word(state, band)[0])} est en repli"
     if not _land(state, band.position):
         return "Pas de campement sur l'eau"
     mine = of_tribe(state, band.tribe_id, "camp")
@@ -289,7 +289,7 @@ def withdraw_block(state, band_id: int) -> str:
     if here is None or here.store < 1:
         return "Pas de réserve ici"
     if band.stock >= stock_max(band, state) - 1:
-        return "Le stock de la bande est plein"
+        return f"Le stock {francais.de_le(unit_word(state, band)[0])} est plein"
     return ""
 
 

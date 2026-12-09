@@ -642,7 +642,8 @@ class ScreenClicks:
             self.resume_after_event = not self.state.clock.paused
             self.state.clock.paused = True
         self.ui["event_open"] = uid
-        # Ouverte : vue (Play._resuming).
+        # Ouverte au moins une fois : elle ne s'ouvrira pas d'elle-meme a sa
+        # derniere semaine (Play._open_unseen).
         opened = getattr(self, "cards_opened", None)
         if opened is not None:
             opened.add(uid)

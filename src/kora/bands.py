@@ -1156,7 +1156,7 @@ def split_band(state: GameState, band_id: int) -> int | None:
         note(
             state,
             LogKind.POLITIQUE,
-            f"La bande se scinde : {band.population} et {moved}.",
+            f"{francais.maj(unit_word(state, band)[0])} se scinde : {band.population} et {moved}.",
             to=band.tribe_id,
         )
     return nid
