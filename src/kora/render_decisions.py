@@ -23,7 +23,7 @@ import time
 
 import pygame
 
-from src.kora import decisions, places, sites, theme
+from src.kora import decisions, fenetres, places, sites, theme
 from src.kora.layout import HUD_HEIGHT
 from src.kora.log import season_fr
 from src.kora.render_tech import GOLD, INK, NOTE, SOFT
@@ -210,12 +210,12 @@ def draw_decisions(r, state, ui) -> None:
         return
     screen = r.screen
     w, h = screen.get_size()
-    box = _box(w, h)
+    box = fenetres.place(r, "screen:decisions", {"box": _box(w, h)}, hit=lambda x, y: decisions_hit(r.decisions_hits, x, y))["box"]
     bx, by, bw, bh = box
     close = (bx + bw - 24 - 136, by + 16, 136, 28)
     lay = {"box": box, "close": close, "buttons": {}}
     r.decisions_hits = lay
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     title_font, _head = _fonts(r)
     _frame(r, box)
     rows = _rows(r, state, ui)

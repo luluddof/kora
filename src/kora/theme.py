@@ -114,6 +114,52 @@ TEXT_CHECK = False
 _TEXT_SUMS: dict = {}
 _font_tokens = [0]
 
+# LES LETTRES QUI SE COLLENT (2026-12-09, sixieme tour, le testeur : dans
+# l'arbre, « Le clan » se lisait « Le dan », a tous les zooms). La police
+# grasse (Alegreya Sans Bold) colle le « c » au « l » a presque toutes les
+# tailles (9 a 11, 13, 14, 16, 18, 19, 21, 22 pixels : mesure de l'encre,
+# alpha >= 128, a un pixel pres) ; pygame n'a pas de reglage de l'espace
+# entre les lettres. Une paire de cette liste, qui se lirait comme une autre
+# lettre une fois collee (cl : d ; rn : m ; vv : w), recoit un pixel entre
+# ses deux lettres, dans les polices ou elle se colle (_glued, mesure une
+# fois par police) ; render et size le comptent tous les deux.
+CONFUSABLE = ("cl", "rn", "vv")
+_GLUED: dict = {}
+_DILATE = None
+
+
+def _glued(font, pair: str) -> bool:
+    """Les deux lettres de `pair`, posees a leur place dans la paire, se
+    touchent-elles (l'encre, a un pixel pres, en diagonale comprise) ?"""
+    global _DILATE
+    key = (font.token, pair)
+    hit = _GLUED.get(key)
+    if hit is None:
+        if _DILATE is None:
+            _DILATE = pygame.mask.Mask((3, 3), fill=True)
+        a, b = pair
+        white = (255, 255, 255)
+        ma = pygame.mask.from_surface(pygame.font.Font.render(font, a, True, white), 128).convolve(_DILATE)
+        mb = pygame.mask.from_surface(pygame.font.Font.render(font, b, True, white), 128)
+        off = pygame.font.Font.size(font, pair)[0] - pygame.font.Font.size(font, b)[0]
+        hit = ma.overlap(mb, (off + 1, 1)) is not None
+        _GLUED[key] = hit
+    return hit
+
+
+def _cuts(font, text: str) -> list:
+    """Ou un texte recoit un pixel : entre les deux lettres de chaque paire
+    collee de CONFUSABLE (les index des secondes lettres)."""
+    cuts = []
+    for pair in CONFUSABLE:
+        i = text.find(pair)
+        while i >= 0:
+            if not _glued(font, pair):
+                break
+            cuts.append(i + 1)
+            i = text.find(pair, i + 1)
+    return sorted(cuts)
+
 
 def _surface_sum(surf) -> tuple:
     """L'empreinte d'une surface : ses pixels, sa transparence, sa cle."""
@@ -134,13 +180,38 @@ class Police(pygame.font.Font):
         _font_tokens[0] += 1
         self.token = _font_tokens[0]
         self.sizes: dict = {}
+        # Sa taille en pixels (font_file ; 0 : inconnue).
+        self.px = int(args[1]) if len(args) > 1 and isinstance(args[1], (int, float)) else 0
+
+    def _spaced(self, text) -> list:
+        """Les morceaux du texte, coupe entre les lettres qui se colleraient
+        (_cuts) ; [] : d'un seul tenant."""
+        if not isinstance(text, str) or not any(pair in text for pair in CONFUSABLE):
+            return []
+        cuts = _cuts(self, text)
+        if not cuts:
+            return []
+        edges = [0] + cuts + [len(text)]
+        return [text[a:b] for a, b in zip(edges, edges[1:])]
 
     def render(self, text, antialias, color, bgcolor=None, wraplength=0):
         key = (self.token, text, antialias, _color_key(color), _color_key(bgcolor), wraplength)
         hit = _TEXTS.get(key)
         if hit is not None:
             return hit
-        surf = super().render(text, antialias, color, bgcolor, wraplength)
+        pieces = self._spaced(text) if antialias and not wraplength else []
+        if pieces:
+            # Un pixel entre les lettres qui se colleraient (CONFUSABLE).
+            parts = [super(Police, self).render(p, True, color, bgcolor) for p in pieces]
+            surf = pygame.Surface((sum(p.get_width() for p in parts) + len(parts) - 1, max(p.get_height() for p in parts)), 0 if bgcolor is not None else pygame.SRCALPHA)
+            if bgcolor is not None:
+                surf.fill(bgcolor)
+            x = 0
+            for part in parts:
+                surf.blit(part, (x, 0), special_flags=0 if bgcolor is not None else pygame.BLEND_RGBA_MAX)
+                x += part.get_width() + 1
+        else:
+            surf = super().render(text, antialias, color, bgcolor, wraplength)
         w, h = surf.get_size()
         _text_area[0] += w * h
         if _text_area[0] > TEXT_PIXELS:
@@ -153,7 +224,11 @@ class Police(pygame.font.Font):
     def size(self, text):
         hit = self.sizes.get(text)
         if hit is None:
-            hit = super().size(text)
+            pieces = self._spaced(text)
+            if pieces:
+                hit = (sum(super(Police, self).size(p)[0] for p in pieces) + len(pieces) - 1, super().size(text)[1])
+            else:
+                hit = super().size(text)
             if len(self.sizes) > 4000:
                 self.sizes.clear()
             self.sizes[text] = hit
@@ -1165,12 +1240,40 @@ def _arrow(surf, x: int, y: int, up: bool, color) -> None:
     pygame.draw.polygon(surf, color, pts)
 
 
-def effect_chip(surf, x: int, y: int, label: str, tone: str = "neutre", role: str = "mini_gras", max_w: int | None = None) -> int:
+def heading_arrow(surf, cx: float, cy: float, cap: int, color, size: int = 6) -> None:
+    """UNE FLECHE VERS UN CAP (0 l'est, 1 le nord-est, 2 le nord... 7 le
+    sud-est : points.heading8) : ou part une bande."""
+    a = math.radians(45 * (cap % 8))
+    dx, dy = math.cos(a), -math.sin(a)
+    px, py = -dy, dx
+    tip = (cx + dx * size, cy + dy * size)
+    back = (cx - dx * size, cy - dy * size)
+    pygame.draw.line(surf, color, back, (cx + dx * (size - 3), cy + dy * (size - 3)), 2)
+    pygame.draw.polygon(surf, color, [tip, (cx + px * 4 - dx * 0, cy + py * 4 - dy * 0), (cx - px * 4, cy - py * 4)])
+
+
+def _chip_marks(item, tone: str) -> tuple:
+    """(icone, fleche, cap, largeur) d'une pastille : une pastille de donnees
+    (events.Chip) dit son icone, le sens ou va son chiffre ("haut", "bas") et
+    un cap ; une pastille simple, la pointe de son sens (gain en haut, perte en
+    bas)."""
+    icon_key = getattr(item, "icon", None)
+    arrow = getattr(item, "arrow", None)
+    cap = getattr(item, "cap", None)
+    if arrow is None and getattr(item, "icon", None) is None and tone in ("gain", "perte"):
+        arrow = "haut" if tone == "gain" else "bas"
+    width = (16 if cap is not None else 0) + (17 if icon_key else 0) + (11 if arrow else 0)
+    return icon_key, arrow, cap, width
+
+
+def effect_chip(surf, x: int, y: int, label: str, tone: str = "neutre", role: str = "mini_gras", max_w: int | None = None, item=None) -> int:
     """Une pastille d'effet (cartes d'evenement, decisions) : teintee de son
-    sens, une pointe pour un gain ou une perte. Rend sa largeur."""
+    sens (vert : meilleur, rouge : pire), une pointe qui dit si le chiffre
+    monte ou descend ; une pastille de donnees (item : events.Chip) a aussi
+    son icone et son cap. Rend sa largeur."""
     f = font(role)
     color = TONES.get(tone, C.lin)
-    mark = 11 if tone in ("gain", "perte") else 0
+    icon_key, arrow, cap, mark = _chip_marks(item if item is not None else (label, tone), tone)
     whole = label
     if max_w is not None:
         label = fit(f, label, max(20, max_w - 14 - mark))
@@ -1180,9 +1283,15 @@ def effect_chip(surf, x: int, y: int, label: str, tone: str = "neutre", role: st
     pygame.draw.polygon(surf, _mix(C.charbon, color, 0.20 if tone != "neutre" else 0.10), poly)
     pygame.draw.polygon(surf, _mix(color, C.charbon, 0.15 if tone != "neutre" else 0.55), poly, 1)
     tx = x + 7
-    if mark:
-        _arrow(surf, tx, y + (h - 6) // 2, tone == "gain", color)
-        tx += mark
+    if cap is not None:
+        heading_arrow(surf, tx + 6, y + h / 2, cap, C.os)
+        tx += 16
+    if icon_key:
+        surf.blit(icon(icon_key, 14, _mix(color, C.os, 0.3)), (tx, y + (h - 14) // 2))
+        tx += 17
+    if arrow:
+        _arrow(surf, tx, y + (h - 6) // 2, arrow == "haut", color)
+        tx += 11
     surf.blit(f.render(label, True, _mix(color, C.os, 0.30 if tone != "neutre" else 0.0)), (tx, y + 2))
     if label != whole:
         cut_at(surf, (x, y, w, h), whole)
@@ -1230,10 +1339,11 @@ def effect_row(surf, chips, x: int, y: int, width: int, role: str = "mini_gras",
     f = font(role)
     h = f.get_height() + 5
     cx, cy, line = x, y, 1
-    for i, (label, tone) in enumerate(chips):
+    for i, item in enumerate(chips):
+        label, tone = item
         if not label:
             continue
-        mark = 11 if tone in ("gain", "perte") else 0
+        mark = _chip_marks(item, tone)[3]
         need = f.size(label)[0] + 14 + mark
         if cx > x and cx + need > x + width:
             if line >= rows:
@@ -1244,7 +1354,7 @@ def effect_row(surf, chips, x: int, y: int, width: int, role: str = "mini_gras",
                 cut_at(surf, (cx, cy, mw, h), " · ".join(lab for lab, _t in chips[i:] if lab))
                 return line * (h + 4)
             cx, cy, line = x, cy + h + 4, line + 1
-        cx += effect_chip(surf, cx, cy, label, tone, role, max_w=x + width - cx) + 5
+        cx += effect_chip(surf, cx, cy, label, tone, role, max_w=x + width - cx, item=item) + 5
     return line * (h + 4)
 
 

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import pygame
 
-from src.kora import francais
+from src.kora import fenetres, francais
 from src.kora import laws, money, tech, theme
 from src.kora.peoples import color_of
 from src.kora.layout import HUD_HEIGHT, backdrop_rect
@@ -135,11 +135,12 @@ def draw_treasury(r, state, ui) -> None:
         return
     title_font, head_font = _fonts(r)
     screen = r.screen
-    mx, my = pygame.mouse.get_pos()
     w, h = screen.get_size()
     lay = treasury_layout(w, h)
+    lay = fenetres.place(r, "screen:tresor", lay, hit=lambda x, y: treasury_hit(r.treasury_hits, x, y))
+    mx, my = fenetres.pointer()
     r.treasury_hits = lay
-    theme.backdrop(r.screen, backdrop_rect(*r.screen.get_size()))
+    fenetres.backdrop(r, backdrop_rect(*r.screen.get_size()))
     _frame(r, lay["box"])
     bx, by, bw, bh = lay["box"]
     b = tech.bonuses(tribe)

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import pygame
 
-from src.kora import francais
+from src.kora import fenetres, francais
 from src.kora import diplo, goods, tech, theme
 from src.kora.peoples import color_of
 from src.kora.layout import HUD_HEIGHT, backdrop_rect
@@ -189,17 +189,18 @@ def draw_trade(r, state, ui) -> None:
         return
     title_font, head_font = _fonts(r)
     screen = r.screen
-    mx, my = pygame.mouse.get_pos()
     partners = goods.partners(state, state.viewer)
     routes = routes_shown(state)
     cands = candidates(state)
     w, h = screen.get_size()
     lay = trade_layout(w, h, len(routes), len(partners), len(cands))
+    lay = fenetres.place(r, "screen:commerce", lay, hit=lambda x, y: trade_hit(r.trade_hits, x, y, r.trade_partners, len(r.trade_routes), r.trade_candidates), ys=("cand_top",))
+    mx, my = fenetres.pointer()
     r.trade_hits = lay
     r.trade_partners = partners[:MAX_PARTNERS_SHOWN]
     r.trade_routes = routes[:MAX_ROUTES_SHOWN]
     r.trade_candidates = cands[:MAX_CANDIDATES]
-    theme.backdrop(r.screen, backdrop_rect(*r.screen.get_size()))
+    fenetres.backdrop(r, backdrop_rect(*r.screen.get_size()))
     _frame(r, lay["box"])
     bx, by, bw, bh = lay["box"]
     pygame.draw.rect(screen, color_of(tribe), (bx + 22, by + 18, 6, 34), border_radius=2)

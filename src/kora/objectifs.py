@@ -231,7 +231,10 @@ def _remember(state, tribe, path):
 
 def _why_lost(state, tribe, i: int, step: dict, keep) -> tuple[str, str, object]:
     """Ce qui a defait l'etape (ses donnees d'alors, keep) : (en bref, pour
-    la colonne ; en entier, pour la nouvelle et la bulle ; le lieu)."""
+    la colonne : quelques mots, sans date, que la colonne pose apres
+    l'etiquette « À refaire » et son icone (2026-12-09, sixieme tour, le
+    joueur : « pas des paves », lisible d'un coup d'oeil) ; en entier, avec
+    la date, pour la nouvelle et la bulle ; le lieu)."""
     when = f"an {state.clock.year}, semaine {state.clock.week}"
     if i == 2 and keep:
         site = state.sites.get(keep["id"])
@@ -243,19 +246,19 @@ def _why_lost(state, tribe, i: int, step: dict, keep) -> tuple[str, str, object]
         said = next((e.text for e in reversed(tribe_log_tail(state, tribe.id))
                      if e.hex == hex_ and e.text.startswith(CAMP_ENDS)), "")
         if site is not None and site.kind == "camp":
-            short, why = "la terre ne se cultive plus", "La terre autour du campement ne se cultive plus"
+            short, why = "terre plus cultivable", "La terre autour du campement ne se cultive plus"
         elif said.startswith("Campement abandonné"):
-            short, why = "vous avez levé le campement", "Vous avez levé vous-même le campement près de la terre à cultiver"
+            short, why = "vous avez levé le camp", "Vous avez levé vous-même le campement près de la terre à cultiver"
         elif said.startswith("Campement levé"):
-            short = "le campement a été levé"
+            short = "campement levé"
             why = ("Le campement près de la terre à cultiver a été levé : un campement se lève quand sa bande le quitte"
                    + (" (sa réserve y reste en cache)" if site is not None and site.kind == "cache" else ""))
         elif said.startswith("Un campement oublié"):
-            short, why = "le campement est tombé en ruine", "Le campement près de la terre à cultiver est tombé en ruine (personne n'y revenait)"
+            short, why = "campement en ruine", "Le campement près de la terre à cultiver est tombé en ruine (personne n'y revenait)"
         else:
-            short, why = "le campement n'est plus là", "Le campement près de la terre à cultiver n'est plus là"
-        return (f"À refaire : {short} ({when})", f"{why} ({when}). Posez-en un autre : Camper [C] sur une terre à cultiver.", hex_)
-    return (f"À refaire ({when})", f"{step['title']} : elle était faite, elle ne l'est plus ({when}).", None)
+            short, why = "campement disparu", "Le campement près de la terre à cultiver n'est plus là"
+        return (short, f"{why} ({when}). Posez-en un autre : Camper [C] sur une terre à cultiver.", hex_)
+    return ("", f"{step['title']} : elle était faite, elle ne l'est plus ({when}).", None)
 
 
 # Les lignes du journal qui finissent un campement (sites.py : abandon, la

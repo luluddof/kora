@@ -1120,6 +1120,28 @@ class MapInput:
             if choice is not None:
                 self.side_click(choice)
                 return None
+            # LES FENETRES AVANT CE QU'ELLES COUVRENT (2026-12-09 : elles se
+            # deplacent, fenetres.py) : la fiche d'un combat et la dalle de
+            # bataille sont dessinees par-dessus la legende, le bouton des
+            # cartes, la colonne de gauche et les nouvelles ; elles prennent le
+            # clic d'abord.
+            if self.open_fight is not None:
+                fhit = fight_panel_hit(self.renderer.fight_hits, mx, my)
+                if fhit == "close" or fhit == "panel":
+                    if fhit == "close":
+                        self.open_fight = None
+                    return None
+            bhit = render_battle.hit(self.renderer.battle_hits, mx, my)
+            if bhit is not None:
+                bt = next((x for x in _battle.battles(self.state) if x.uid == self.renderer.battle_hits.get("uid")), None)
+                if bt is not None and bhit == "retreat":
+                    mine_band = next((b for b in bt.attackers + bt.defenders if b in self.state.bands and self.state.bands[b].tribe_id == self.me()), None)
+                    if mine_band is not None:
+                        self.issue(commands.make(self.me(), "battle_retreat", mine_band))
+                elif bt is not None and bhit == "see":
+                    self.show_place(bt.hex)
+                self.renderer.mode_menu_open = False
+                return None
             # La carte des grands tournants : une ligne de sa legende le choisit.
             pick = next((tid for tid, rect in self.renderer.turning_hits.items() if in_rect(rect, mx, my)), None)
             if pick is not None:
@@ -1137,14 +1159,6 @@ class MapInput:
                 # Un clic ailleurs referme la liste des modes.
                 self.renderer.mode_menu_open = False
                 return None
-            # La fiche d'un combat est dessinee par-dessus la colonne de gauche :
-            # elle prend le clic d'abord.
-            if self.open_fight is not None:
-                fhit = fight_panel_hit(self.renderer.fight_hits, mx, my)
-                if fhit == "close" or fhit == "panel":
-                    if fhit == "close":
-                        self.open_fight = None
-                    return None
             # La colonne de gauche (render_objectifs) : une alerte mene ou agir ;
             # le titre du chemin du premier village le replie ou le deplie.
             act = render_objectifs.alert_hit(self.renderer, mx, my)
@@ -1171,16 +1185,6 @@ class MapInput:
             ) if isinstance(self.renderer.event_hits, dict) else None
             if card_uid is not None:
                 self.open_event(card_uid)
-                return None
-            bhit = render_battle.hit(self.renderer.battle_hits, mx, my)
-            if bhit is not None:
-                bt = next((x for x in _battle.battles(self.state) if x.uid == self.renderer.battle_hits.get("uid")), None)
-                if bt is not None and bhit == "retreat":
-                    mine_band = next((b for b in bt.attackers + bt.defenders if b in self.state.bands and self.state.bands[b].tribe_id == self.me()), None)
-                    if mine_band is not None:
-                        self.issue(commands.make(self.me(), "battle_retreat", mine_band))
-                elif bt is not None and bhit == "see":
-                    self.show_place(bt.hex)
                 return None
             finder = getattr(self.renderer, "finder", None)
             if finder is not None and in_rect(finder[0], mx, my):

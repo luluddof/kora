@@ -30,7 +30,7 @@ import math
 import pygame
 import pygame.gfxdraw
 
-from src.kora import draws, layout, learning, objectifs, render_numbers, tech, theme, tree_graph, turning
+from src.kora import draws, fenetres, layout, learning, objectifs, render_numbers, tech, theme, tree_graph, turning
 from src.kora.layout import TREE_GUTTER, TREE_PAD, TREE_ROW, TREE_TURN_ROW, cam_on, clamp_cam, set_tree_hidden, tech_panel_layout, to_screen  # noqa: F401
 from src.kora.theme import C
 from src.kora.theme import (  # noqa: F401
@@ -248,14 +248,14 @@ def _name_surface(font, text: str, color, width: int):
     scale = 1.0
     if width > 0 and letters + gaps > width:
         scale = (width - gaps) / max(1, letters)
-        if scale < 0.75:
+        if scale < 0.75 or not _squeezable(font):
             # Trop long meme resserre : coupe, mot a mot, avec "…".
             shown = _fit(font, text, width)
             words = [w for w in shown.split(" ") if w]
             imgs = [font.render(w, True, color) for w in words]
             gaps = gap * max(0, len(imgs) - 1)
             letters = sum(i.get_width() for i in imgs)
-            scale = min(1.0, max(0.75, (width - gaps) / max(1, letters)))
+            scale = min(1.0, max(0.75, (width - gaps) / max(1, letters))) if _squeezable(font) else 1.0
     h = font.get_height()
     out = pygame.Surface((max(1, int(sum(round(i.get_width() * scale) for i in imgs) + gaps)), h), pygame.SRCALPHA)
     x = 0
@@ -280,7 +280,7 @@ def _blit_fit(screen, font, text: str, color, x: int, y: int, width: int, named:
     else:
         surf, shown = font.render(text, True, color), text
         if surf.get_width() > width > 0:
-            if surf.get_width() * 0.75 <= width:
+            if surf.get_width() * 0.75 <= width and _squeezable(font):
                 surf = pygame.transform.smoothscale(surf, (int(width), surf.get_height()))
             else:
                 shown = _fit(font, text, width)
@@ -303,9 +303,27 @@ def _line_h(font) -> int:
     return max(1, int(font.get_height() * 0.88))
 
 
+# LA PLUS PETITE TAILLE D'UN NOM DE L'ARBRE (2026-12-09, sixieme tour, le
+# testeur : « Le dan » pour « Le clan » ; mesure de l'encre des lettres
+# voisines dans les noms des savoirs : la police reguliere s'y serre sous 11
+# pixels (25 paires qui se touchent a 11, 66 a 10, 82 a 9), et a 9 pixels
+# les deux lignes d'un nom se touchaient). Jamais plus petit : un nom qui ne
+# tient pas a 11 pixels se coupe (« … » ; la souris dessus le dit entier).
+TREE_MIN_PX = 11
+# Sous cette taille, un nom ne se resserre plus en largeur (ses lettres se
+# toucheraient) : il se coupe.
+TREE_SQUEEZE_PX = 12
+
+
 def SMALL_FONTS() -> list:
-    """De loin, le nom d'une carte descend en taille plutot que d'etre coupe."""
-    return [theme.font_file("sans", size) for size in (13, 12, 11, 10, 9)]
+    """De loin, le nom d'une carte descend en taille plutot que d'etre coupe,
+    jusqu'a TREE_MIN_PX."""
+    return [theme.font_file("sans", size) for size in (13, 12, 11) if size >= TREE_MIN_PX]
+
+
+def _squeezable(font) -> bool:
+    """Un nom dans cette police peut-il se resserrer en largeur ?"""
+    return getattr(font, "px", TREE_SQUEEZE_PX) >= TREE_SQUEEZE_PX
 
 
 # Un mot trop long d'un nom de carte se resserre jusqu'a tant (85 %) plutot
@@ -346,7 +364,8 @@ def _zoom_fonts(fonts: list, width: int, height: int) -> list:
 
 def _fits(font, name: str, width: int, height: int) -> bool:
     parts = _wrap(font, name, width, True)
-    return len(parts) <= 3 and len(parts) * _line_h(font) <= height and all(_name_w(font, p) * NAME_SQUEEZE <= width for p in parts)
+    squeeze = NAME_SQUEEZE if _squeezable(font) else 1.0
+    return len(parts) <= 3 and len(parts) * _line_h(font) <= height and all(_name_w(font, p) * squeeze <= width for p in parts)
 
 
 def _name_block(fonts, name: str, width: int, height: int):
@@ -629,7 +648,7 @@ def _status_line(state, tribe, tid: str, st: str) -> tuple[str, tuple]:
 # marge, la hauteur de SA rangee) : la plus grande police ou tout tient, puis
 # sans le cout, puis coupee ("…") ; jamais hors de sa rangee. De loin, la marge
 # prend aussi le vide a gauche de l'arbre. Au survol : ce qu'est le palier.
-GUTTER_FONTS = (16, 15, 13, 12, 11, 10)
+GUTTER_FONTS = (16, 15, 13, 12, 11)
 ERA_FONTS = (19, 17, 15, 13, 12, 11)
 
 
@@ -803,11 +822,11 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
     screen = r.screen
     title_font, head_font, era_font, num_font = _fonts(r)
     bx, by, bw, bh = lay["box"]
-    theme.backdrop(screen, layout.backdrop_rect(*screen.get_size()))
+    fenetres.backdrop(r, layout.backdrop_rect(*screen.get_size()))
     back = _gradient_card(bw, bh, (41, 31, 24), (20, 15, 12), 8)
     screen.blit(back, (bx, by))
     _ornate_frame(screen, (bx, by, bw, bh))
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     world = lay["world"]
     fp = _fingerprint(state, tribe)
     states = _states(state, world, fp)
@@ -961,16 +980,22 @@ def _canvas(r, state, tribe, lay, states, pick, fp, head_font, num_font) -> dict
     screen = r.screen
     view, cam = lay["view"], lay["cam"]
     z = cam[2]
-    key = (fp, screen.get_size(), tuple(view), z, pick, tuple(states.values()), id(head_font), id(r.tiny), id(r.small))
+    # La taille de la vue, pas sa place : l'arbre deplace (fenetres.py,
+    # 2026-12-09) garde sa toile, posee d'autant plus loin ; sinon il la
+    # repeignait a chaque image du glisser.
+    key = (fp, screen.get_size(), (view[2], view[3]), z, pick, tuple(states.values()), id(head_font), id(r.tiny), id(r.small))
     old = _CANVAS.get("toile")
     # Le filet (CANVAS_FRAMES) compte les images ou la vue est immobile :
     # pendant un glisser, on ne lit pas les cartes, et il repeignait la
-    # toile entiere toutes les demi-secondes.
-    still = _CANVAS.get("seen_cam") == tuple(cam)
-    _CANVAS["seen_cam"] = tuple(cam)
+    # toile entiere toutes les demi-secondes. De meme quand la fenetre de
+    # l'arbre se deplace (fenetres.py) : la vue bouge, elle n'est pas immobile.
+    seen = (tuple(cam), view[0], view[1])
+    still = _CANVAS.get("seen_cam") == seen
+    _CANVAS["seen_cam"] = seen
     age = _CANVAS.get("age", 0) + (1 if still else 0)
     if old is not None and old["state"] is state and old["key"] == key and age < CANVAS_FRAMES:
-        at = (round(old["cam"][0] - (cam[0] - old["wcam"][0]) * z), round(old["cam"][1] - (cam[1] - old["wcam"][1]) * z))
+        vx, vy = old.get("view_at", (view[0], view[1]))
+        at = (round(old["cam"][0] + view[0] - vx - (cam[0] - old["wcam"][0]) * z), round(old["cam"][1] + view[1] - vy - (cam[1] - old["wcam"][1]) * z))
         sw, sh = old["surf"].get_size()
         if at[0] <= view[0] and at[1] <= view[1] and at[0] + sw >= view[0] + view[2] and at[1] + sh >= view[1] + view[3]:
             _CANVAS["age"] = age
@@ -1015,7 +1040,7 @@ def _repaint(r, state, tribe, lay, states, pick, head_font, num_font, key, old) 
     return {
         "state": state, "key": key, "surf": surf, "cuts": cuts, "over": over, "tips": tips,
         "names": paint_lay.get("names", {}), "fork": paint_lay.get("fork", []),
-        "cam": (view[0] - mx, view[1] - my), "wcam": cam,
+        "cam": (view[0] - mx, view[1] - my), "wcam": cam, "view_at": (view[0], view[1]),
     }
 
 
@@ -1518,7 +1543,7 @@ def _detail(r, state, tribe, lay, pick, states, head_font) -> None:
     else:
         _column(r, right, "CE QU'IL DEMANDE", missing_first(need), lay)
     if st != "connu":
-        mx, my = pygame.mouse.get_pos()
+        mx, my = fenetres.pointer()
         rect = lay["learn"]
         on = st == "disponible"
         hover = on and rect[0] <= mx <= rect[0] + rect[2] and rect[1] <= my <= rect[1] + rect[3]

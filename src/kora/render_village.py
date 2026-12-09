@@ -14,7 +14,7 @@ import math
 import pygame
 import pygame.gfxdraw
 
-from src.kora import francais
+from src.kora import fenetres, francais
 from src.kora import (
     points,
     render_batiments,
@@ -35,7 +35,7 @@ from src.kora import (
     villages,
 )
 from src.kora.peoples import color_of
-from src.kora.layout import HUD_HEIGHT, backdrop_rect
+from src.kora.layout import HUD_HEIGHT, backdrop_rect, fight_panel_hit
 from src.kora.render_tech import (
     BAD,
     GOLD,
@@ -302,6 +302,7 @@ def draw_found(r, state, ui) -> None:
         return
     w, h = r.screen.get_size()
     lay = found_layout(w, h)
+    lay = fenetres.place(r, f"found:{band.id}", lay, hit=lambda x, y: found_hit(r.found_hits, x, y))
     r.found_hits = lay
     title_font, head_font = _fonts(r)
     info = villages.found_preview(state, band.id)
@@ -309,7 +310,7 @@ def draw_found(r, state, ui) -> None:
     _frame(r, lay["box"])
     bx, by, bw, bh = lay["box"]
     screen = r.screen
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     screen.blit(title_font.render("Fonder un village", True, GOLD), (bx + 24, by + 16))
     screen.blit(r.small.render("Un tournant : votre peuple cesse d'errer. On ne revient pas en arrière sans tout perdre.", True, SOFT), (bx + 26, by + 50))
     name_s = head_font.render(f"{info['name']}", True, INK)
@@ -621,12 +622,13 @@ def draw_village(r, state, ui) -> None:
     w, h = r.screen.get_size()
     page = ui.get("village_page") or "village"
     lay = village_layout(w, h, len(armies), page)
+    lay = fenetres.place(r, "screen:village", lay, hit=lambda x, y: village_hit(r.village_hits, x, y, r.village_armies))
     r.village_hits = lay
     r.village_armies = [a.id for a in armies]
     title_font, head_font = _fonts(r)
     screen = r.screen
-    mx, my = pygame.mouse.get_pos()
-    theme.backdrop(r.screen, backdrop_rect(*r.screen.get_size()))
+    mx, my = fenetres.pointer()
+    fenetres.backdrop(r, backdrop_rect(*r.screen.get_size()))
     _frame(r, lay["box"])
     bx, by, bw, bh = lay["box"]
     tribe = state.tribes[band.tribe_id]
@@ -1274,10 +1276,11 @@ def draw_battle(r, state, mark) -> None:
         return
     w, h = r.screen.get_size()
     lay = battle_layout(w, h)
+    lay = fenetres.place(r, f"fight:{id(mark)}", lay, hit=lambda x, y: fight_panel_hit(r.fight_hits, x, y))
     r.fight_hits = lay
     title_font, head_font = _fonts(r)
     screen = r.screen
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     _frame(r, lay["box"])
     bx, by, bw, bh = lay["box"]
     place = rep.get("place", "")

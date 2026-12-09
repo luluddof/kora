@@ -364,6 +364,39 @@ def test_the_pause_tag_never_meets_the_savoir_on_any_screen(monkeypatch):
             assert not any(_overlap(tag, r) for r in others), (width, learning_now, tag, others)
 
 
+def test_a_pause_always_says_its_cause_on_any_screen(monkeypatch):
+    """UNE PAUSE DIT TOUJOURS SA CAUSE (2026-12-09, l'agent de l'arbre :
+    apres « Apprendre », la barre du savoir a l'etude prenait la place et
+    l'etiquette disait « Pause » au lieu du tutoriel). De 1024 a 1920 pixels,
+    un savoir a l'etude ou a choisir, chaque cause : l'etiquette la nomme,
+    et ne touche ni le savoir ni les vitesses."""
+    from src.kora import events
+
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    for width, height in ((1024, 640), (1280, 720), (1536, 864), (1920, 1080)):
+        st = _ready(new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True)))
+        pygame.init()
+        renderer = Renderer(pygame.display.set_mode((width, height)))
+        band = partie_carte.first_player_band(st)
+        play = partie.Play(renderer, None, app._start_view(st, band, width, height))
+        inst = events._new_instance(st, events.EVENTS["loups"], st.viewer, band)
+        assert events.fire(st, inst)
+        st.clock.paused = True
+        causes = (("tutoriel", None, "tutoriel"), ("famine", band, "famine"), ("decision", inst.uid, "décision + famine"))
+        for learning_now in (None, objectifs.next_techs(st)[0]):
+            st.tribes[st.viewer].learning = learning_now
+            for kind, what, word in causes:
+                play.pause_why = (kind, what)
+                play.famine_pending = band if kind == "decision" else None
+                _frames(play, 2)
+                hud = renderer.hud_hits
+                said = " ".join(hud["pause_head"]).lower()
+                assert all(w in said for w in word.split(" + ")), (width, learning_now, word, hud["pause_head"])
+                tag = hud["pause_tag"]
+                others = [hud["savoir"], hud["pause"], *hud["speeds"].values(), *hud["accounts"].values()]
+                assert not any(_overlap(tag, r) for r in others), (width, learning_now, word, tag, others)
+
+
 def test_the_end_of_a_research_is_told_and_time_goes_on(monkeypatch):
     """Le testeur : un savoir fini, la recherche s'arretait sans rien dire.
     Maintenant : la nouvelle du savoir dit que rien n'est a l'etude et ce
@@ -551,7 +584,12 @@ def test_a_band_under_its_card_has_its_marker_beside_the_card(monkeypatch):
     """La meme famille, vue en jouant sa partie (2026-12-08) : la vue
     glissee, la bande passe sous sa propre fiche ; rien ne la montrait.
     Le repere se pose au-dessus de la fiche, la pointe vers elle ; un clic
-    la ramene sur la carte libre."""
+    la ramene sur la carte libre. DEPUIS LE 2026-12-09 (sixieme tour, « la
+    fiche ne cache pas sa bande », layout.band_card_layout) : la fiche glisse
+    de cote et le jeton reste visible, sans repere ; entre ses deux places de
+    cote, elle monte a gauche, au-dessus du bouton des cartes ; le repere
+    reste pour une fenetre ou aucune place ne le laisse voir (forcee ici)."""
+    from src.kora import layout
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
     st = new_game(_default_world())
     play = _play(st)
@@ -560,12 +598,15 @@ def test_a_band_under_its_card_has_its_marker_beside_the_card(monkeypatch):
     band = st.bands[play.selected]
     yaw, pitch, roll = play.cam()
     cx, cy, f, d = view_params(play.zoom, W, H, HUD_HEIGHT)
+
+    def inside(at):
+        return at is not None and card[0] + 60 < at[0] < card[0] + card[2] - 60 and card[1] + 60 < at[1] < card[1] + card[3] - 60
+
     under = None
     for j in range(1, 200):
         for sign in (1, -1):
             cam = (yaw, pitch + sign * j * 0.002, roll)
-            at = hex_to_globe_screen(band.position, st.world, *cam, cx, cy, f, d)
-            if at is not None and card[0] + 60 < at[0] < card[0] + card[2] - 60 and card[1] + 60 < at[1] < card[1] + card[3] - 60:
+            if inside(hex_to_globe_screen(band.position, st.world, *cam, cx, cy, f, d)):
                 under = cam
                 break
         if under is not None:
@@ -573,6 +614,37 @@ def test_a_band_under_its_card_has_its_marker_beside_the_card(monkeypatch):
     assert under is not None
     play.set_cam(under)
     _frames(play, 3)
+    # La fiche a glisse de cote : le jeton se voit, pas de repere.
+    moved = play.renderer.band_hits["box"]
+    pawn = play.renderer.pawn_spots[band.id]
+    assert moved[0] != card[0] and not layout.card_covers(moved, pawn), (card, moved, pawn)
+    assert play.renderer.finder is None
+    # Entre ses deux places de cote, elle ne peut pas glisser : le repere.
+    lo, hi = 12 + layout.MAP_BUTTON_W + 10, W - layout.TAB_W - 8 - card[2]
+    target = (hi - 26 + lo + card[2]) / 2
+    stuck = None
+    for k in range(0, 800):
+        for sign in (1, -1):
+            cam = (under[0] + sign * k * 0.0005, under[1], under[2])
+            at = hex_to_globe_screen(band.position, st.world, *cam, cx, cy, f, d)
+            if inside(at) and abs(at[0] - target) <= 6:
+                stuck = cam
+                break
+        if stuck is not None:
+            break
+    assert stuck is not None, target
+    play.set_cam(stuck)
+    _frames(play, 3)
+    up = play.renderer.band_hits["box"]
+    pawn = play.renderer.pawn_spots[band.id]
+    assert up[0] == 12 and up[1] < card[1] and not layout.card_covers(up, pawn), (card, up, pawn)
+    assert play.renderer.finder is None
+    # Aucune place ne le laisse voir (forcee : la place de gauche aussi le
+    # couvrirait) : la fiche reste, le repere la montre.
+    real = layout.card_covers
+    monkeypatch.setattr(layout, "card_covers", lambda box, p, more=0: True if box[0] == 12 else real(box, p, more))
+    _frames(play, 3)
+    assert play.renderer.band_hits["box"][0] == card[0], "aucune place : elle reste"
     finder = play.renderer.finder
     assert finder is not None, "sous sa fiche : le repère"
     rect = finder[0]

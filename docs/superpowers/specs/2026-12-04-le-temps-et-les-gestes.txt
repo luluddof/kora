@@ -14,6 +14,9 @@ disparait sous la souris, la pause qui mene a sa cause, un savoir a portee).
 Sixieme tour : 2026-12-09 (section 12 : la semaine qui passait en pause, une
 seule regle pour Espace, les vitesses et la garde, une carte jamais decidee
 sans avoir ete ouverte, "le clan" dans les ordres).
+Septieme tour : du 2026-12-09 au 2026-12-10 (section 13 : les fenetres
+deplacables, la bulle de la pause en trois lignes, la fusion de l'arbre et
+ce qu'elle demandait au temps).
 
 Les cinq defauts (sa partie, 1536 x 864, son ecran) :
   1. Le temps repart tout seul au chargement d'une partie.
@@ -1618,3 +1621,278 @@ dit en pause".
   368 : CARD_SEEN et _cards_watch) et carte-du-depot (vers 946-947, 1411,
   1421) parlent encore du minuteur ; README : "en pause, une vitesse relance
   le temps", "une carte jamais ouverte s'ouvre a sa derniere semaine".
+
+13. SEPTIEME TOUR (2026-12-09 et 10) : les fenetres deplacables ; la bulle de la
+    pause en trois lignes ; la fusion de l'arbre (sixieme tour) et ce
+    qu'elle a demande au temps
+
+La demande (une idee d'un ami du joueur, apres un essai ou la fiche du
+tutoriel cachait la fenetre des Peuples ; le joueur : "elles ouvrent
+toujours au meme endroit, mais tu peux les deplacer ; quand elle se ferme,
+quand tu la rouvres, elle revient a l'endroit de depart"). Toutes les
+fenetres qui s'ouvrent par-dessus la carte s'attrapent par leur barre de
+titre ; rien ne se garde d'une ouverture a l'autre ni dans la sauvegarde ;
+une fenetre deplacee ne sort jamais de l'ecran ; tout la suit (ses clics,
+ses bulles, son defilement) ; ce qui se cachait dessous revit ; le glisser ne
+fait jamais glisser la carte, ne choisit pas de bande, ne donne pas d'ordre ;
+une poignee discrete et un curseur qui change ; aucune image figee. Puis :
+la bulle de l'etiquette de la pause en trois lignes courtes au plus. Et, en
+cours de route, l'agent de l'arbre (essai/arbre f581bb0) a demande trois
+choses : garder les deux places de depart de la fiche du tutoriel, accorder
+tutoriel._hold_time avec la regle de la pause, et deux defauts (la barre qui
+dit "Pause" apres "Apprendre" ; un test qui echouait 2 fois sur 15).
+
+13.1 LES CAUSES
+  - POURQUOI LA METHODE NE L'AVAIT PAS VU : chaque fenetre avait sa place
+    calculee une fois pour toutes, et les essais verifiaient qu'elle ne
+    cachait rien A CETTE PLACE (la fiche du tutoriel se faisait petite,
+    Peuples se poussait dessous). Personne n'avait essaye de la prendre a la
+    main pour voir dessous : on mesurait des places, pas un geste.
+  - LE PASSAGE AU TRAVERS (trouve en jouant ce tour, deux fois) : la fiche du
+    tutoriel glissee sur l'arbre, la souris sur elle au-dessus d'un savoir :
+    la bulle du savoir cache s'ouvrait autour d'elle (jeu_tuto7 0044) ; le
+    journal glisse sur la fiche de la bande, la souris au-dessus de Scinder
+    cache dessous : l'aide de Scinder s'ouvrait au-dessus de la fiche (jeu_
+    tout7 0036). La cause est la meme : chaque dessin lisait la souris
+    lui-meme (pygame.mouse.get_pos) sans savoir qu'une fenetre dessinee plus
+    tard le couvrait ; a sa place de depart, rien ne se chevauchait, donc
+    rien ne le montrait.
+  - LES NOUVELLES SOUS LA FICHE DE LA BANDE (sa partie de l'an 9, le temps a
+    la vitesse 5, jeu_fluide7 0014) : le journal glisse au-dessus de la
+    fiche de la bande, les nouvelles se posaient sous le journal, donc sous
+    la fiche, qui les cachait a moitie (layout.toast_box ne regardait la
+    fiche que dans ses autres places).
+  - LE RAIL COUVERT : une fenetre glissee a droite passait sur le rail des
+    onglets (la fiche du tutoriel sur "Decisions", jeu_tuto8 0006) ; les
+    bornes ne gardaient que l'ecran.
+  - "PAUSE" APRES "APPRENDRE" (defaut de l'agent de l'arbre) : quand la
+    place manquait, l'etiquette tombait sur sa forme la plus courte,
+    "Pause", qui ne dit pas la cause ; le tutoriel (une etape a lire,
+    tutoriel._hold_time) avait arrete le temps.
+  - LE TEST QUI ECHOUAIT 2 FOIS SUR 15 (test_the_tutorial_is_not_blocked_
+    by_a_pause_that_comes_alone) : LE JEU, pas le test. Sur la base d2d89da,
+    la regle du cinquieme tour (CARD_SEEN : une carte montree moins de 2 s
+    et jamais ouverte arretait le temps de nouveau la semaine d'apres)
+    rejouee avec des budgets au hasard : 32 echecs sur 40. Elle n'existe
+    plus depuis le sixieme tour (e5d4500) ; le code fusionne : 0 echec sur
+    155 essais. En cherchant, un autre defaut de la meme famille : "C'est
+    fait" (les deux semaines de "Le temps") tombait au milieu d'une semaine
+    (tick_count avance au milieu d'un pas) et, une fois corrige a moitie, des
+    semaines plus tard quand la machine peine (de 3 a 234 semaines sous des
+    semaines enchainees) ; c'etait aussi la cause du test test_a_card_
+    decided_during_a_reading_step qui echouait 1 fois sur 24.
+
+13.2 CE QUI CHANGE
+  - fenetres.py (nouveau, interface seule) : une fenetre calcule sa mise en
+    page a sa place de depart, comme avant, puis place(r, cle, mise en page)
+    la decale de son ecart (Play.win_moves, lu par le Renderer : r.moved),
+    borne (bounds, clamp). Sans ecart, rien ne change : a sa place de
+    depart, une fenetre fait exactement ce qu'elle faisait. Les fenetres
+    dessinees a une image (r.windows, dans l'ordre du dessin : la derniere
+    est dessus) ; celle qui n'est pas dessinee est fermee : son ecart
+    s'oublie (forget). Cles : panel:<nom>, screen:<nom>, event:<uid>,
+    situation:<uid>, found:<bande>, tuto:<coin|nom du panneau|bandeau>,
+    fight:<id>, battle:<uid>.
+  - LE GESTE (partie_ecrans.WindowDrag) : l'appui sur la barre de titre (les
+    BAR_H = 40 pixels du haut, sauf ses boutons : la fenetre dit par son hit
+    ce qui est son fond) l'attrape ; la souris la promene ; le relacher la
+    pose. Les evenements de la souris s'arretent la : ni la carte, ni une
+    bande choisie, ni un ordre, ni a l'appui ni au relacher. La fenetre du
+    dessus prend la souris ; une carte qui voile l'ecran (evenement, crise,
+    fondation) s'attrape seule. Une carte qui s'ouvre pendant le glisser le
+    lache sans bruit (jusqu'au relacher, la souris ne fait rien).
+  - LES BORNES : sa barre reste toute entiere sous la barre du haut et
+    au-dessus du bas ; KEEP = 160 pixels au moins de sa largeur restent dans
+    l'ecran ; elle ne passe pas sur le rail des onglets (right_edge : on
+    l'atteint toujours) ; l'ecart nul est toujours permis.
+  - CE QUI EST DESSOUS NE S'ALLUME PAS (fenetres.pointer, frame_start) : tout
+    ce qui se dessine lit la souris par pointer(), loin (FAR) quand une
+    fenetre dessinee plus tard (l'ordre de l'image d'avant) la couvre :
+    l'arbre, le journal, les grands ecrans et les batiments du village, la
+    carte d'evenement, la crise, le combat, la bataille, la fiche du
+    tutoriel ; et ce qui se dessine avant toutes les fenetres (la fiche de
+    la bande, le bouton des cartes et sa legende, les nouvelles, le repere
+    de la bande, l'apercu d'une attaque ; la colonne de gauche par
+    fenetres.under ; la bulle d'une jauge par fenetres.covers).
+  - CE QUI ETAIT DESSOUS REVIT : un panneau deplace ne repousse plus la
+    fiche de la bande (elle reste a sa place, sa bande visible) ; les
+    nouvelles reviennent dans leur coin quand le panneau s'en va
+    (layout.toast_box), et jamais sous la fiche de la bande : sous un
+    panneau pose au-dessus d'elle, elles vont a sa droite (ou a sa gauche) ;
+    un grand ecran deplace laisse voir la carte, sans
+    voile, et l'ombre de fond ne se pose qu'a sa place de depart.
+  - LA POIGNEE ET LE CURSEUR (charte theme.py) : six points sur deux rangs
+    au milieu de ce qu'on voit de la barre, qui s'eclairent sous la souris
+    (grip, draw_grips) ; la croix de deplacement sur une barre qui
+    s'attrape et pendant le glisser (cursor).
+  - LA TOILE DE L'ARBRE ne se repeint pas a chaque image du glisser (elle a
+    ses coordonnees a elle : SKIP) ; la fiche du tutoriel garde ses deux
+    places de depart (la sienne, petite si elle couvrait ce qu'elle garde
+    libre ; le bandeau au-dessus de Peuples sous 930 pixels de place) : le
+    geste part de la place que son code a choisie et y revient.
+  - B. LA BULLE DE L'ETIQUETTE DE LA PAUSE : trois lignes courtes au plus (elle
+    en faisait cinq) : pourquoi ("Arret : une carte a decider", "Arret : une
+    famine commence", "Arret : le tutoriel (une etape a lire)", "Le temps est
+    arrete") ; ce que fait le clic ; les touches entre crochets. L'echeance
+    d'une carte se lit sur sa carte de la colonne, la vitesse sur son bouton,
+    la garde sur l'etiquette.
+  - UNE PAUSE DIT TOUJOURS SA CAUSE (render._pause_tag_widths) : la forme la
+    plus courte de l'etiquette est le mot de la cause ("Tutoriel",
+    "Decision"), jamais "Pause" quand le temps s'est arrete pour une raison ;
+    "decision + famine" passe sur deux lignes quand la place manque ; le
+    bouton "Choisir un savoir" se fait icone avant.
+  - LE TUTORIEL ET LA PAUSE D'UNE CARTE (tutoriel._hold_time, de l'agent de
+    l'arbre) : une etape a lire prend a son compte la pause d'une carte ;
+    une famine qui attendait se dit ("tutoriel + famine") et n'arrete pas
+    le temps une seconde fois (famine_pending s'efface a la reprise). Cela
+    s'accorde avec settle/_undo (la semaine non montree se defait), avec la
+    garde (auto_paused_at garde l'heure de la carte : Espace attend 0,5 s)
+    et avec une seule pause par cause.
+  - "LE TEMPS" SE FAIT ENTRE DEUX SEMAINES MONTREES (Play.week_mark, la
+    derniere semaine finie ET montree ; Play._week_done demande au tutoriel
+    s'il a fini : tutoriel.guide_update) : jamais au milieu d'une semaine,
+    jamais des semaines plus tard sous la charge.
+  - INVENTAIRE. Se deplacent : les panneaux Savoirs (l'arbre et les
+    nombres), Tribu, Peuples (et sa diplomatie), Journal ; les grands ecrans
+    village, commerce, tresor, pays, guerres, decisions ; la carte
+    d'evenement ; la crise ; la fondation d'un village ; la fiche du
+    tutoriel (coin, dans un panneau, bandeau) ; la fiche d'un combat ; le
+    rapport et la dalle d'une bataille. Ne se deplacent pas, et pourquoi :
+    la barre du haut (l'etiquette de la pause, les medaillons) et le rail
+    des onglets (les reperes fixes de l'ecran, on les atteint toujours) ; la
+    colonne de gauche et la fiche de la bande (elles suivent le jeu, pas une
+    fenetre qu'on ouvre ; une fenetre se pose dessus) ; les nouvelles (elles
+    vont et viennent seules, et se rangent a cote des fenetres) ; le bouton
+    des cartes, sa liste et les legendes (attaches a la carte) ; la fiche
+    d'une case, epinglee ou au survol (elle suit la souris ou sa case) ; le
+    voile du multijoueur ; le menu (Echap) et les Reglages (ils voilent
+    tout l'ecran et arretent le jeu : il n'y a rien dessous a voir).
+
+13.3 COMMENT C'EST VERIFIE
+  - JOUE par partie_pilotee (le jeu entier, ecran titre compris, APPDATA
+    isole, 1536 x 864 sauf dit autrement), en regardant les images :
+      * sa partie (copiee) : l'arbre, le journal, Peuples, la fiche du
+        tutoriel (F1) glisses par la barre, les memes ordres que sur le code
+        d'avant (jeu_avant7 / jeu_apres7 ; t7/cote/fenetres_avant_apres.png :
+        avant, rien ne bouge et la souris lachee sur la carte ouvre sa
+        fiche ; apres, la fenetre suit) ;
+      * sa partie au village (copie fondee) : le village (glisse, l'onglet
+        Batiments clique la ou il est, la bulle du Puits, ferme, rouvert a
+        sa place de depart avec son onglet), le commerce (Acheter clique, la
+        bulle des Haches polies, ferme, rouvert), les guerres (Masse 4
+        cliquee deplacee, fermee, rouverte : Masse 4 gardee), les decisions
+        (filtre Possibles, la molette) ;
+      * la meme avec tous les savoirs (copie) : le tresor (un curseur glisse
+        et "+" clique la ou il est, ferme, rouvert : 5 pour cent garde), le
+        pays (une loi adoptee la ou il est, la bulle d'une ligne coupee,
+        rouvert a sa place), le journal glisse sur la fiche de la bande (la
+        molette defile) ;
+      * une bande prete a fonder (copie) : la fondation glissee, un serment
+        choisi, "Pas maintenant", rouverte a sa place de depart ; le journal
+        sur la fiche de la bande, la souris au-dessus de Scinder cache : plus
+        d'aide qui perce (jeu_fonder7 0008) ;
+      * une partie neuve, le tutoriel : la fiche glissee au milieu, fermee
+        (deux clics) et rouverte par F1 a sa place ; "Le temps" joue
+        (Espace a la vitesse 1 : "C'est fait" a la semaine 3, deux semaines
+        montrees, "Pause : tutoriel") ; l'arbre : la fiche glissee sur un
+        savoir, la souris sur elle : aucune bulle dessous (jeu_tuto9 0030) ;
+        un savoir a decouvert : sa bulle (0032) ;
+      * une partie neuve a 1280 x 720 : Peuples sous 930 pixels, le bandeau
+        du tutoriel au-dessus, glisse sur Peuples, Peuples glisse, ferme et
+        rouvert : les deux a leur place de depart (jeu_tuto8).
+  - LA FLUIDITE : voir 13.6.
+  - TESTS QUI ECHOUAIENT AVANT : tests/test_fenetres.py (chaque fenetre
+    glissee par sa barre et la meme : ses pixels, chaque point vise la meme
+    chose ; jamais hors de l'ecran ni sur le rail ; un clic deplace fait ce
+    qu'il faisait ; seule la carte qui voile s'attrape ; les nouvelles
+    reviennent ; la toile de l'arbre ne se repeint pas ; la poignee ; la
+    carte se voit sous un grand ecran deplace ; la fiche de la bande ne
+    fuit pas ; la colonne, une autre fenetre, la fiche de la bande ne
+    s'allument pas dessous (les deux derniers echouent sans pointer) ; une
+    carte ouverte pendant le glisser) ; test_le_temps_et_les_gestes (une
+    pause dit sa cause a toute largeur) ; test_pause_et_saison (le tutoriel
+    prend la pause d'une carte et sa famine se dit une fois ; les deux
+    semaines du tutoriel sont les deux semaines montrees, le pas coupe en
+    1, 2, 3, 4 ou 7 morceaux : echouait de 3 a 234 semaines).
+  - LA SUITE en quatre morceaux en arriere-plan, L'EMPREINTE, ACCENTS --dry :
+    voir 13.6.
+
+13.4 CE QUI RESTE IMPARFAIT
+  - Une grande fenetre deplacee vers le bas sort en partie de l'ecran (KEEP
+    pixels et sa barre restent) : sa liste est coupee par le bas de l'ecran,
+    pas raccourcie (les decisions, le journal).
+  - La forme petite de la fiche du tutoriel (une ligne) se decide a sa place
+    de depart : deplacee, elle garde la forme choisie la.
+  - L'arbre garde la place reservee a la fiche du tutoriel a sa place de
+    depart (une bande vide a gauche) quand on la deplace sur la toile.
+  - Les images de l'arbre prennent de 50 a 77 ms sur cette machine pendant
+    un glisser de la fiche, comme pendant un glisser de la toile ou un
+    survol (le cout de l'arbre, pas du geste : 6,6 ms en moyenne mesure
+    seul).
+  - Un clic hors d'un grand ecran le ferme toujours (c'etait ainsi) : on ne
+    peut pas cliquer sur la carte qu'il laisse voir.
+  - La bulle d'un savoir peut passer sur le rail des onglets (elle va ou il
+    y a la place ; c'etait ainsi).
+
+13.5 REGLES NOUVELLES (a reporter dans docs/code/ajouter-un-systeme.txt,
+     section 4, a leur theme)
+  - UNE FENETRE POSEE SUR LA CARTE SE DEPLACE : elle calcule sa mise en page
+    a sa place de depart puis passe par fenetres.place (une cle par
+    fenetre) ; tout ce qu'elle dessine, vise ou fait defiler se lit dans la
+    mise en page rendue (jamais dans des nombres gardes avant place) ; son
+    hit dit ce qui est son fond (la barre s'y attrape). Rien ne se garde :
+    fermee, elle oublie son ecart ; rien dans la sauvegarde ; aucune
+    commande.
+  - LA SOURIS D'UN DESSIN SE LIT PAR fenetres.pointer(), jamais par
+    pygame.mouse.get_pos() : ce qu'une fenetre couvre ne s'allume pas et ne
+    montre pas sa bulle. Exceptions : ce qui est dessine par-dessus tout (le
+    menu, les Reglages, la liste des cartes, la bulle de l'age) et la
+    stabilite d'une mise en page (la fiche qui garde sa taille sous la
+    souris).
+  - LE RAIL DES ONGLETS ET LA BARRE DU HAUT NE SE COUVRENT JAMAIS (bounds,
+    right_edge).
+  - UNE PAUSE DIT TOUJOURS SA CAUSE, meme a sa forme la plus courte.
+  - CE QUI COMPTE LES SEMAINES POUR LE JOUEUR compte les semaines MONTREES
+    (Play.week_mark), jamais tick_count au milieu d'un pas.
+  A reporter aussi : carte-du-depot (fenetres.py et ses fonctions : place,
+  bounds, clamp, right_edge, shift, is_moved, under, covers, home,
+  backdrop, grabbable_keys, grab_at, forget, release, grip_rect, draw_grips,
+  cursor, frame_start, pointer ; partie_ecrans.WindowDrag : window_grab,
+  window_frame, end_window_drag, window_under_mouse ; Play.win_moves,
+  win_drag, week_mark, _week_pauses ; tutoriel._shown_week ;
+  render._pause_tag_widths, hud_hits["pause_head"]) ; README : "les
+  fenetres s'attrapent par leur barre de titre et reviennent a leur place
+  quand on les rouvre".
+
+13.6 LA FLUIDITE, LA SUITE, L'EMPREINTE
+  - LA FLUIDITE, MESUREE DANS LE JEU (partie_pilotee, la vraie boucle, une
+    image figee : plus de 50 ms). En pause, sa partie : glisser la fiche du
+    tutoriel, le journal, Peuples, un grand ecran : de 17 a 25 ms en
+    moyenne, le pire de 28 a 49 ms, aucune image figee (sauf la premiere
+    image d'un ecran qu'on ouvre : 75 a 217 ms, c'etait ainsi) ; l'arbre :
+    de 50 a 77 ms au pire, comme quand on fait glisser sa toile (13.4). Le
+    temps en marche (sa partie de l'an 9, le journal glisse vite) : de 53 a
+    89 ms au pire ; mais un autre essai pilote (pas le mien) tournait en
+    meme temps sur la machine : ces nombres-la melent les deux.
+  - LA FLUIDITE, MESUREE SEULE (outils/cpu_fenetre.py : sa partie de l'an 9
+    chargee, 180 images par cas, une main qui fait glisser la fenetre de 40
+    pixels par image en zigzag ; le temps du mur par image) :
+                       immobile (moy / pire / >50 ms)   glisse
+      journal, pause        5,2 /  9,3 / 0               6,1 / 20,3 / 0
+      journal, vitesse 1    9,1 / 25,9 / 0              11,0 / 36,2 / 0
+      journal, vitesse 5   17,7 / 44,4 / 0              18,5 / 62,1 / 1
+      arbre, pause          8,4 / 50,4 / 1              10,6 / 33,8 / 0
+      arbre, vitesse 1     13,5 / 50,2 / 1              13,6 / 36,3 / 0
+      arbre, vitesse 5     22,8 / 64,7 / 7              20,3 / 45,8 / 0
+    Le geste coute de 0 a 2 ms par image ; les images figees a la vitesse 5
+    viennent des semaines (immobile comme glisse), pas du geste.
+  - LA SUITE (en quatre morceaux, en arriere-plan, apres le dernier
+    changement de pointer) : 1325 passes ; un echec attendu, test_notes (les
+    notes de docs/code parlent encore de CARD_SEEN et de _cards_watch, et
+    leurs parties automatiques attendent notes.py write : a faire au
+    moment de reporter les notes). Apres le dernier changement (les
+    nouvelles et la fiche de la bande) : test_fenetres, test_band_ui,
+    test_promesses_et_bords, test_nombres : 102 passes.
+  - L'EMPREINTE (tools/empreinte.py check empreinte.json) : IDENTIQUE (robot
+    sur 417 semaines, idle sur 313) : la simulation n'a pas change.
+  - ACCENTS --dry : 0 texte a changer.

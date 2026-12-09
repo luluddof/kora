@@ -14,7 +14,7 @@ from __future__ import annotations
 import pygame
 
 from src.kora import francais
-from src.kora import money, numbers, tech, theme
+from src.kora import fenetres, money, numbers, tech, theme
 from src.kora.theme import C, _gradient_card
 # La mise en page de l'onglet (pure) : layout.py.
 from src.kora.layout import numbers_items as items, page_layout  # noqa: F401
@@ -41,7 +41,7 @@ def draw(r, state, lay: dict, ui: dict | None) -> None:
     if not data:
         return
     page = lay["numbers"]
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     tips = []
     lx, ly, lw, _lh = page["left"]
     rx, ry, rw, _rh = page["right"]

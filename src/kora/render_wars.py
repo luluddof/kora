@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import pygame
 
-from src.kora import francais
+from src.kora import fenetres, francais
 from src.kora import points
 from src.kora import chiefs, diplo, places, siege, sites, theme, units, villages, wars
 from src.kora.layout import HUD_HEIGHT, backdrop_rect
@@ -90,14 +90,14 @@ def draw_wars(r, state, ui) -> None:
         return
     screen = r.screen
     w, h = screen.get_size()
-    box = _box(w, h)
+    box = fenetres.place(r, "screen:guerres", {"box": _box(w, h)}, hit=lambda x, y: wars_hit(r.wars_hits, x, y))["box"]
     bx, by, bw, bh = box
     close = (bx + bw - 24 - 136, by + 16, 136, 28)
     lay = {"box": box, "close": close, "buttons": {}}
     r.wars_hits = lay
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     title_font, _head = _fonts(r)
-    theme.backdrop(r.screen, backdrop_rect(*r.screen.get_size()))
+    fenetres.backdrop(r, backdrop_rect(*r.screen.get_size()))
     _frame(r, box)
     fronts = wars.fronts(state, me)
     others = wars.others(state, me)

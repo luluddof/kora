@@ -869,3 +869,330 @@ empreinte.json n'a pas change (10.8).
     avant ce tour) et d'ajouter-un-systeme : notes.py write, a faire par
     celui qui tient les notes.
   tools/accents.py --dry : 0 a changer, 0 suspect.
+
+
+11. SIXIEME TOUR (2026-12-09)
+=============================
+Le testeur (qui ne connait pas le code) a rejoue l'ensemble assemble ; six
+remarques pour ce chantier. Puis LE JOUEUR, qui passe avant tout le reste :
+« le but c'est pas d'inonder l'UI de paves d'information, mais plus de
+donnees, et indiquer si elles montent ou descendent ; le but c'est d'avoir un
+visuel et une UI clairs ». Donc : des pastilles de donnees (le cap et les
+semaines, l'hiver la-bas contre ici, les vivres, avec une pointe qui monte ou
+descend), le lieu marque sur la carte au survol, une ligne au plus, le detail
+dans la bulle ; et ce que le cinquieme tour avait ajoute en phrases, repris
+dans cet esprit. Chaque point est juge sur des images AVANT / APRES cote a
+cote (le dossier essai_arbre/tour6/images/ du bac a sable : cote_*.png).
+Le cout du chemin reste a l'agent des nombres (il le montrera de la meme
+facon, « -4 » et une icone).
+
+POURQUOI LA METHODE NE L'AVAIT PAS VU
+  - Le grand troupeau : le cinquieme tour cherchait le lieu des marches qu'il
+    connaissait (le soleil, les loups, la fievre, l'orage, le clan qui part) ;
+    la liste etait ecrite a la main et le troupeau n'y etait pas. Et le lieu
+    se jugeait sur ce qu'on y trouve, jamais sur QUI y est deja : les essais
+    avaient une seule bande.
+  - La question de la croix : la regle du cinquieme tour (« une question
+    tombe apres quelques secondes ») etait fausse ; le joueur lisait encore
+    quand elle tombait. Le test verifiait la regle, pas la lecture.
+  - Peuples, puis la fiche du tutoriel sur Peuples (un ami du joueur) : la
+    place de la fiche etait regardee a l'oeil, une image par etape, a une
+    taille (1536) ; dans Peuples on l'avait envoyee en bas pour ne pas couvrir
+    le panneau, sans regarder ou l'oeil la cherchait ; puis (la premiere
+    moitie de ce tour) Peuples a sa droite, sans mesurer qu'au-dessous de 930
+    pixels Peuples ne se lit plus. Rien ne CALCULAIT ce que la fiche couvre, a
+    chaque etape et a chaque taille.
+  - « 1 s50aine » : chaque etiquette se placait seule ; les essais avaient
+    une bande, ou des bandes loin l'une de l'autre, sur un petit monde ou une
+    case fait 700 pixels : deux jetons ne s'approchaient jamais a l'ecran.
+  - Les jetons sous la fiche : la fiche se jugeait la bande au centre (au
+    debut d'une partie) ; jamais la bande partie a pied sous elle.
+  - « Le dan » : on mesurait qu'un nom TIENT dans sa case (on le serrait, on
+    le rapetissait), jamais qu'il SE LIT : serre, en gras et petit, le c
+    touche le l et se lit d.
+
+11.1 Les marches promises : des donnees, un lieu cherche, jamais chez vous
+  - Toute carte qui fait marcher une bande (le soleil, le troupeau, les
+    loups et leur retour, la fievre, l'orage, l'hiver terrible, les jeunes
+    qui partent) montre les memes pastilles (events.march_chips) : le cap et
+    les semaines de marche (« 4 sem. », une fleche de boussole), l'hiver
+    la-bas contre ici (« 12 sem. (ici 12) »), les vivres de l'hiver la-bas
+    contre ici (« 9/sem. (ici 10) »), chacune verte, rouge ou neutre, avec sa
+    pointe qui monte ou descend. La phrase entiere est dans la bulle.
+  - Le lieu se cherche avant d'etre promis (events.far_target, comme le
+    soleil) : un chemin y mene, et JAMAIS sur les terres d'une autre de vos
+    bandes, ni la ou elle va (events._mates_land, MATES_GAP : deux rayons de
+    cueillette et une case). Sans lieu, l'option le dit (« ..., hors des
+    terres de vos autres bandes ») et ne se fait pas d'office.
+  - Au survol de l'option, le lieu se marque sur la carte, par-dessus le
+    voile : un trait de points de la bande au lieu, un anneau qui respire et
+    ses semaines ; hors de vue, une fleche au bord de la carte d'evenement,
+    vers lui (render_panels._mark_aim). Joue : la premiere pointe (un
+    triangle presque equilateral) vers le nord-ouest semblait montrer l'est ;
+    c'est une fleche (une hampe, une pointe), ses semaines au-dela de la
+    pointe (images cote_fleche.png).
+  - La bande nommee : « La bande du chef Ilta · 30 », avec la couronne.
+  Verifie : JOUE (une copie de la partie an 6, les cartes « Le grand
+  troupeau » et « Un hiver terrible s'annonce » posees sur ses bandes : les
+  pastilles, la bulle, la fleche ; « Suivre le troupeau » choisi, le clan de
+  Nearsen a marche 4 semaines au nord-ouest, loin d'Ilta et de Diar, comme
+  la nouvelle le disait) ; tests (sept marches, une par carte, la liste
+  tiree des effets du jeu : une carte nouvelle sans test fait echouer
+  test_every_promised_march_is_in_this_list ; chaque marche : ses
+  pastilles, une autre de vos bandes posee la ou elle allait l'evite, la
+  marche jouee semaine apres semaine arrive au lieu dans le temps dit, et
+  l'hiver y dure ce que la pastille disait ; la fleche suit le cap du lieu).
+  Images : cote_troupeau.png, cote_soleil.png, cote_jeunes.png,
+  cote_bulle.png, cote_fleche.png.
+  Reste : les marches de l'IA ne changent pas (elle ne lit pas de carte) ;
+  le lieu sous un panneau de cote (le chemin du premier village) se marque
+  par-dessus ce panneau ; la pastille longue « (sa reserve est presque
+  pleine : +70 vivres seulement) » est celle de l'agent des nombres.
+
+11.2 La question de la croix du tutoriel
+  - Elle reste jusqu'a sa reponse (le second clic ferme) ou un autre geste
+    (un clic ailleurs, une touche) : plus de minuterie (tutoriel.ask_close,
+    CLOSE_ASK retire). Le texte nomme le tutoriel : « Fermer le tutoriel ?
+    Un second clic sur la croix. F1 rouvrira le tutoriel a cette etape. »
+    La nouvelle apres : « Tutoriel ferme. F1 rouvre le tutoriel a cette
+    etape. » ; la derniere etape aussi (« F1 rouvre le tutoriel »).
+  Verifie : JOUE (le tutoriel d'une partie neuve : la question restee 22 s
+  la souris bougee, le second clic ferme, F1 rouvre a la meme etape) ;
+  test (40 s et la souris bougee : la question est la ; le second clic
+  ferme). Images : cote_croix.png, joue_croix.png.
+
+11.3 La fiche du tutoriel ne couvre jamais ce qu'elle explique
+  Un ami du joueur (relaye le 2026-12-09 au soir) : « dans le tutoriel, la
+  boite du tutoriel cache la fenetre des peuples ». Regle : a aucune etape,
+  a aucune taille d'ecran (1536x864 et plus petit), la fiche ne couvre la
+  fenetre ou le bouton qu'elle explique ; elle se place a cote, ou elle se
+  fait petite.
+  - Ce qu'elle garde libre (render_tutoriel.guarded) : la fenetre ouverte
+    (l'arbre : sa toile et ses onglets), les onglets, la fiche de la bande
+    choisie, le bouton des cartes et sa liste ouverte, la pause et les
+    vitesses.
+  - Si la fiche entiere en couvre un, elle se fait petite : la premiere
+    ligne du texte (coupee par « ... »), le « A faire », les boutons ; le
+    texte entier dans sa bulle au survol ; sous la souris, elle garde sa
+    forme (on allait cliquer un de ses boutons).
+  - Peuples : la fiche garde sa place en haut a gauche et Peuples s'ouvre a
+    sa droite (layout.panel_box aside, render_tutoriel.panel_aside) s'il lui
+    reste sa largeur lisible (layout.PEOPLES_MIN, 930 pixels, mesure :
+    au-dessous, les noms, les etiquettes et les boutons de la diplomatie se
+    coupent) ; sinon (1280x720 et moins) la fiche devient une bande d'une
+    ligne en haut (render_tutoriel.strip_layout et _draw_strip, STRIP_H 46 :
+    le titre, l'etape, le « A faire », Precedent, Suivant, la croix ; le
+    texte entier en bulle) et Peuples s'ouvre dessous, sur toute sa largeur
+    (render_tutoriel.panel_strip, layout.panel_box strip).
+  - Ici, sa PLACE DE DEPART seulement : le geste qui deplace une fenetre est
+    celui de l'agent du temps ; dans render_tutoriel.py, mes changements sont
+    cibles (guarded, la forme petite, strip_layout et _draw_strip,
+    panel_aside et panel_strip), sans geste.
+  Verifie : JOUE (une partie neuve, le tutoriel en entier a 1280x720, les
+  quatorze etapes regardees : Peuples en bande d'une ligne et sa bulle,
+  l'arbre, le Journal, la fin, F1, la question de la croix ; puis a sa
+  taille, 1536x864, jusqu'au Journal : Peuples a droite de la fiche, rien de
+  couvert) ; une image par etape a cinq tailles (1536x864, 1366x768,
+  1280x720, 1024x768, 1024x600), regardees, et le recouvrement calcule
+  (tour6/outils/etapes.py : 0 ; la base couvrait Peuples aux cinq tailles et
+  la fiche de la bande au Journal a 1024x600) ; tests (pour chaque etape et
+  chaque taille, la fiche ne recouvre rien de ce qu'elle garde et reste dans
+  l'ecran ; Peuples a cinq tailles, de 1920x1080 a 1024x600 : la fiche a la
+  meme place, Peuples d'au moins 930 pixels, ses boutons dans la fiche).
+  Images : cote_tuto_peuples_1536.png (la base contre maintenant),
+  cote_tuto_peuples_1280.png (Peuples serre par la fiche, la premiere
+  moitie de ce tour, contre la bande d'une ligne), cote_tuto_journal_1024x600.png.
+  Reste : au survol, la bulle du texte entier passe sur la fenetre (le temps
+  du survol) ; au-dessous de 1024x600, rien n'est essaye.
+
+11.4 Les etiquettes de la carte ne se posent plus l'une sur l'autre
+  - Un tableau des etiquettes par image (render.label_board) : les nombres
+    des jetons, la duree du chemin (« 1 semaine »), les noms des peuples ;
+    chacune prend la premiere place libre parmi plusieurs autour de sa chose
+    (render.label_spot), et evite les jetons des autres bandes. Le nombre
+    d'une bande passe a gauche quand elle marche vers la droite (sa fleche).
+  Verifie : JOUE (deux jetons colles dans le tutoriel et la partie an 6 :
+  les nombres lisibles) ; test (deux bandes proches, cinq zooms, sept
+  arrivees, jusque sur l'autre bande : aucune etiquette n'en touche une
+  autre ; il echoue avec l'ancien placement). Image : cote_etiquettes.png.
+  Reste : les noms de l'atlas sont cuits dans la couche du globe et
+  n'evitent pas les jetons ; les medaillons des situations et l'etiquette du
+  chercheur n'utilisent pas encore le tableau.
+
+11.5 La fiche d'une bande ne cache plus sa bande
+  - La bande sous sa fiche (a pied, ou au debut d'une partie), la fiche se
+    pousse de cote, a gauche ou a droite du jeton (layout.band_card_layout
+    pawn, card_covers ; CARD_CLEAR 6 pixels, CARD_GAP 28) ; la camera ne
+    bouge pas ; la souris sur la fiche, elle ne bouge pas sous le clic ; le
+    jeton parti, elle revient. Joue : la fiche sautait pendant un glisser
+    pour un jeton a 22 pixels (marge trop large, reduite) et s'arretait a 9
+    pixels des jetons (ecart porte a 28).
+  Verifie : JOUE (le tutoriel : la bande marchee au coin de la fiche, la
+  fiche de cote) ; tests (quatre places du jeton sous la fiche ; la souris
+  dessus). Image : cote_fiche.png.
+  Puis, en jouant le tutoriel entier (11.8) : entre ses deux places de cote
+  (la fiche, 570 pixels, ne tient pas des deux cotes du jeton : a 1536, un
+  jeton entre 832 et 900 pixels la laissait SUR sa bande, le repere « Tab :
+  votre bande » au-dessus), elle monte a gauche, au-dessus du bouton des
+  cartes (la place qu'elle prend quand un panneau la pousse), et la colonne
+  de gauche s'arrete au-dessus d'elle. Image : cote_fiche_entre.png.
+  Reste : a 1280 pixels, une bande d'environ 50 pixels ou aucune place ne
+  laisse voir le jeton : la fiche reste et le repere de la bande la montre
+  (un clic la ramene).
+
+11.6 « Le dan » : la taille ou un nom de l'arbre se lit
+  - Mesure (tour6/outils/lettres.py) : en gras, le c et le l se touchent a
+    presque toutes les tailles ; en maigre, les lettres se serrent sous 11
+    pixels. Donc : un nom de l'arbre ne descend jamais sous 11 pixels
+    (render_tech.TREE_MIN_PX), on ne le serre plus sous 12
+    (TREE_SQUEEZE_PX) ; plus petit, il se coupe (« Chas... ») et la bulle
+    donne le nom entier. Et partout, les paires qui se lisent comme une
+    autre lettre (« cl », « rn », « vv » : theme.CONFUSABLE) gardent un
+    pixel entre elles quand la police les colle (theme._glued).
+  Verifie : JOUE (l'arbre a 21 % : noms coupes mais lisibles ; a 61 % :
+  « Le clan ») ; tests (trois familles de lettres, a toutes les tailles :
+  les paires ne se touchent pas ; aucun nom sous 11 pixels). Images :
+  cote_clan.png, cote_arbre30.png.
+  Reste : de 21 a 30 % de zoom, les noms sont beaucoup coupes (la bulle les
+  donne) ; la bulle de l'arbre pres du bord droit passe sous le rail (deja
+  la avant ce tour).
+
+11.7 « A refaire » : court et visuel
+  - L'etape du chemin perdue : une fleche en arc, « A refaire » en couleur
+    d'alerte et une raison courte (« campement leve », « terre plus
+    cultivable ») ; la date est dans la bulle (objectifs._why_lost,
+    render_objectifs._lost_row). Image : cote_refaire.png.
+
+11.8 Trouve en jouant le tutoriel entier (la preuve demandee)
+  Trois defauts que les tests ne voyaient pas, vus en jouant :
+  - LE TEMPS COURAIT PENDANT LES ETAPES A LIRE : « Le temps » fait, le
+    joueur relance le temps ; une carte arrive (« Le grand troupeau ») et
+    l'arrete ; Suivant mene a « Manger » ; la carte decidee relancait le
+    temps (partie._pause_reason), et les semaines couraient pendant
+    « Manger » et « L'hiver », jusqu'a la famine (8 puis 15 morts). L'etape
+    a lire prend la pause a son compte (tutoriel._hold_time : deja arrete par
+    une carte, la pause devient celle du tutoriel). Rejoue : le temps arrete
+    de « Manger » aux « Savoirs ». Test : il echoue avec l'ancien code
+    (deux semaines de plus).
+  - « ET 2 AUTRES ALERTES » SUR LA FICHE DE LA BANDE : a 1280x720, le
+    Journal ouvert range la fiche a gauche ; les alertes s'arretaient
+    au-dessus d'elle, pas la ligne qui les compte
+    (render_objectifs.draw_alerts : elle remonte sous la derniere alerte,
+    sinon elle se tait). Test a deux tailles (il echoue avec l'ancien code).
+    Image : cote_alertes_journal.png.
+  - La fiche de la bande entre ses deux places de cote (11.5).
+  Pourquoi la methode ne les voyait pas : le temps des etapes a lire etait
+  essaye sans carte venue pendant l'etape ; la colonne, panneau ferme ; la
+  fiche qui se pousse, le jeton pres du centre, ou une place de cote existe
+  toujours.
+  Hors de ce chantier, vu en jouant, laisse a l'agent du temps : apres
+  « Apprendre » dans l'arbre, la barre dit « Pause » au lieu de « Le
+  tutoriel » (le temps reste arrete) ; le test
+  test_the_tutorial_is_not_blocked_by_a_pause_that_comes_alone echoue de
+  temps en temps (trois fois sur quinze ici, deux sur quinze sur la base,
+  rejoue par tour6/outils/pause_flaky.py) : a la deuxieme
+  semaine, la carte arrete le temps (sa derniere semaine) dans l'image qui
+  precede le « C'est fait ».
+
+11.9 L'empreinte
+tools/empreinte.py check empreinte.json, apres les derniers changements :
+robot IDENTIQUE sur 417 semaines, joueur immobile IDENTIQUE sur 313 ;
+empreinte.json n'a pas change ; 133 s pour 186 de reference. (Les marches du
+joueur ne tirent plus au hasard ; l'empreinte identique dit qu'aucune de ses
+deux parties ne prend ces options : ce ne sont pas les choix d'office. Le
+reste de la fin du tour est de l'interface : la fiche du tutoriel, la
+colonne, la fiche de la bande ; et le temps que le tutoriel garde arrete,
+qui ne joue que dans une partie guidee.) La premiere mesure (907 s, une
+machine chargee) : 78 semaines du robot a tour de role, l'avant 6,4 et 6,6 s
+de calcul, l'apres 6,0 et 6,2 s ; 240 images de la partie an 6, l'avant 6,4
+a 7 ms, l'apres 6,1 a 6,8 ms.
+
+11.10 Les regles nouvelles (a porter dans ajouter-un-systeme, section 4, par
+     celui qui tient les notes)
+  Theme "les cartes d'evenement" :
+  - UNE MARCHE PROMISE SE MONTRE EN DONNEES (le cap et les semaines,
+    l'hiver la-bas contre ici, les vivres, leur pointe), SON LIEU SE MARQUE
+    SUR LA CARTE au survol, et le lieu n'est JAMAIS sur les terres d'une
+    autre de vos bandes. Toute marche promise a son test (la liste vient des
+    effets du jeu).
+  Theme "l'ecran" :
+  - DES DONNEES, PAS DES PAVES : un chiffre et sa tendance (monte,
+    descend), une icone, une ligne au plus ; la phrase dans la bulle.
+  - LES ETIQUETTES DE LA CARTE PASSENT PAR LE TABLEAU (render.label_spot) :
+    aucune ne se pose sur une autre ni sur un jeton.
+  - UNE FICHE NE CACHE JAMAIS SA CHOSE : elle se pousse, la camera ne bouge
+    pas, et jamais sous la souris.
+  - UNE FLECHE SE LIT SANS AMBIGUITE : une hampe et une pointe, jamais un
+    triangle presque equilateral.
+  - RIEN DE LA COLONNE DE GAUCHE SOUS SON PLANCHER (Renderer.left_floor) :
+    ni une alerte, ni une carte, ni la ligne qui les compte.
+  - LA FICHE DE LA BANDE A TOUJOURS UNE PLACE OU SON JETON SE VOIT (de cote,
+    sinon a gauche au-dessus du bouton des cartes) ; le repere est le
+    dernier recours.
+  Theme "le tutoriel" :
+  - UNE QUESTION ATTEND SA REPONSE (ou un autre geste) ; jamais de minuterie.
+    « F1 » dit ce qu'il rouvre.
+  - LA FICHE NE COUVRE JAMAIS CE QU'ELLE EXPLIQUE (la fenetre, l'onglet, le
+    bouton, la fiche de la bande), a aucune etape, a aucune taille d'ecran :
+    elle se place a cote (Peuples a sa droite s'il garde 930 pixels), se fait
+    petite, ou devient une bande d'une ligne. Un test le CALCULE pour chaque
+    etape et chaque taille ; une image par etape se regarde.
+  - UNE ETAPE A LIRE GARDE LE TEMPS ARRETE, meme si une carte decidee
+    pendant l'etape l'aurait relance.
+  Theme "les textes" :
+  - UN TEXTE SE JUGE LU, PAS CONTENU : jamais sous 11 pixels dans l'arbre,
+    jamais serre sous 12 ; les lettres qui se lisent comme une autre (cl,
+    rn, vv) ne se touchent jamais.
+
+11.11 Les fichiers du sixieme tour
+Les miens : events.py (march_chips, Chip, far_target et ses semaines
+d'hiver, _mates_land, _on_mates, MATES_GAP, _mates_said, march_aim, la bande
+nommee), render_panels.py (_who_row, _mark_aim), render_tech.py
+(TREE_MIN_PX, TREE_SQUEEZE_PX), render_tutoriel.py (todo_text,
+panel_aside ; puis guarded, la forme petite, strip_layout, _draw_strip,
+panel_strip), tutoriel.py (la question sans minuterie, les mots de F1,
+_hold_time qui prend la pause d'une carte), objectifs.py (_why_lost
+court), render_objectifs.py (_lost_row, LINE_H et la ligne des alertes
+sous le plancher) ;
+tests/test_donnees_et_etiquettes.py (nouveau : 12 tests, 29 essais avec
+leurs tailles d'ecran),
+tests/test_promesses_et_bords.py (les pastilles, la question, la bande
+nommee).
+D'autres agents, touches par necessite : theme.py (CONFUSABLE, _glued, la
+police qui garde un pixel entre deux lettres collees ; Chip et
+effect_chip etaient deja la), render.py (le tableau des etiquettes, la fiche
+qui se pousse, Peuples a droite de la fiche du tutoriel ou sous sa bande),
+layout.py (panel_box aside et strip, PEOPLES_MIN, side_layout
+peoples_strip, card_covers, band_card_layout pawn et sa place de gauche),
+partie_ecrans.py (la nouvelle « F1 rouvre le tutoriel »),
+tests/test_le_temps_et_les_gestes.py (de l'agent du temps :
+test_a_band_under_its_card_has_its_marker_beside_the_card supposait une
+bande sous sa fiche ; la fiche se pousse, le test dit les deux cas : la
+fiche de cote sans repere, et le repere quand aucune place ne laisse voir
+le jeton).
+
+11.12 Les tests
+La suite complete (1272 essais, en quatre morceaux l'un apres l'autre, la
+machine chargee par d'autres agents ; tour6/suite/morceau_a?.txt) : 1267
+passent, cinq echouent, chacun repris :
+  - test_notes : les parties automatiques des notes retardent sur le code
+    (python tools/notes.py write est a celui qui tient les notes) ;
+  - test_tab_goes_to_the_hidden_band_and_zooms_in et
+    test_la_carte_graphique_suit_le_roulis_comme_le_processeur : « Unable
+    to allocate 1,1 MiB » (la memoire de la machine chargee) ; seuls, ils
+    passent ;
+  - test_a_band_under_its_card_has_its_marker_beside_the_card : le cas que
+    la fiche qui se pousse a change (11.5, 11.11) ; adapte, il passe ;
+  - test_the_tutorial_is_not_blocked_by_a_pause_that_comes_alone : instable,
+    sur la base aussi (11.8) ; il passe dans la relance.
+Et dans la relance des fichiers du tutoriel et des panneaux (tests_tuto.txt,
+296 passent) : test_the_tree_keeps_its_canvas_and_stays_quick, une mediane
+de 60 ms pour 17 sous la charge ; seul, il passe.
+Les fichiers touches a la fin du tour, relances apres les derniers
+changements (test_band_ui, test_objectifs, test_le_temps_et_les_gestes,
+test_donnees_et_etiquettes, test_tutoriel, test_tutoriel_gestes,
+test_promesses_et_bords, test_pause_et_saison, test_panels,
+test_architecture) : 173 passent. tools/accents.py --dry : 0 texte a
+changer. Les tests nouveaux de la fin du tour echouent avec l'ancien code :
+la carte decidee pendant « Manger » (deux semaines de plus), la ligne des
+alertes (ecrite 139 pixels sous le plancher a 1280x720).

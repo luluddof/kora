@@ -26,7 +26,7 @@ from __future__ import annotations
 import pygame
 
 from src.kora import francais
-from src.kora import batiments, places, tech, theme, villages
+from src.kora import batiments, fenetres, places, tech, theme, villages
 from src.kora.theme import C
 
 # Les familles en trois colonnes (les cartes tiennent sans defiler).
@@ -169,7 +169,7 @@ def why_short(state, site, bid: str) -> str:
 
 
 def _hover(rect) -> bool:
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     return _in(rect, mx, my)
 
 

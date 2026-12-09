@@ -14,7 +14,7 @@ from __future__ import annotations
 import pygame
 
 from src.kora import francais
-from src.kora import battle, points, theme
+from src.kora import battle, fenetres, points, theme
 from src.kora.peoples import color_of
 from src.kora.theme import C
 from src.kora.battle import fighters_now
@@ -63,7 +63,7 @@ def hit(lay: dict, mx: int, my: int):
 
 
 def _hover(rect) -> bool:
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     x, y, w, h = rect
     return x <= mx <= x + w and y <= my <= y + h
 
@@ -116,7 +116,7 @@ def draw(r, state) -> None:
         return
     bt = live[0]
     w, h = r.screen.get_size()
-    lay = layout(w, h)
+    lay = fenetres.place(r, f"battle:{bt.uid}", layout(w, h), hit=lambda x, y: hit(r.battle_hits, x, y), bg=("box",), bar=36)
     r.battle_hits = dict(lay, uid=bt.uid)
     bx, by, bw, bh = lay["box"]
     t = pygame.time.get_ticks() / 1000.0

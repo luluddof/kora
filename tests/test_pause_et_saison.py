@@ -43,6 +43,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 from types import SimpleNamespace
 
 import pygame
+import pytest
 
 from src.kora import app, events, layout, partie, partie_carte, render_menu, sim, tech, theme
 from src.kora.bands import set_goto, split_band
@@ -243,7 +244,7 @@ def test_time_stops_at_the_end_of_the_week_a_card_arrives_and_says_why(monkeypat
     _frames(play, 2)
     said = [line for _rect, lines in theme.tips_seen() for line in lines]
     assert any("carte à décider" in s for s in said) and any("Réglages" in s for s in said), said
-    assert any(s.startswith("Clic ici : la carte s'ouvre") for s in said), said
+    assert any(s.startswith("[Clic] l'ouvrir") for s in said), said
     assert not any("en bas à droite" in s for s in said), "la bulle ne renvoie pas à ce qui peut s'effacer"
     # Un clic sur l'etiquette ouvre la carte (sa cause) ; le temps reste
     # arrete, la carte ouverte prend les touches. Il la referme sans
@@ -306,7 +307,7 @@ def test_a_famine_stops_time_once_per_episode_of_the_people(monkeypatch):
     _frames(play, 2)
     said = [line for _rect, lines in theme.tips_seen() for line in lines]
     who = band_who_fr(st, band)
-    assert who != "Une de vos bandes" and any(f"{who} meurt de faim. Clic ici : la caméra y va." in s for s in said), (who, said)
+    assert who != "Une de vos bandes" and any(f"[Clic] y aller : {who} meurt de faim" in s for s in said), (who, said)
     # Le clic mene a la bande ; le temps reste arrete.
     play.selected = None
     _click(monkeypatch, play, (x + w // 2, y + h // 2))
@@ -1778,3 +1779,101 @@ def test_a_card_hidden_under_a_panel_opens_at_its_last_week(monkeypatch):
     _frames(play)
     assert play.side_panel == "savoirs"
     assert play.ui["event_open"] == fired[0] and play.renderer.event_hits.get("modal"), "elle s'ouvre, dessinée par-dessus l'arbre"
+
+
+def test_the_pause_bubble_is_three_short_lines_at_most():
+    """La bulle de l'etiquette de la pause (2026-12-09, le joueur : des
+    donnees, pas des paves ; elle faisait cinq lignes) : trois lignes au
+    plus, chacune tient sur une ligne de la bulle ; les touches entre
+    crochets. Pour chaque cause : une carte, une carte puis une famine, une
+    famine, la pause du joueur ; avec un nom de bande long."""
+    pygame.init()
+    r = Renderer(pygame.display.set_mode((W, H)))
+    clock = SimpleNamespace(paused=True, speed=3)
+    for why, who in (("décision", ""), ("décision famine", ""), ("famine", "Le clan de Nearsen-la-Grande"), ("", "")):
+        r.pause_why, r.pause_who, r.pause_guard = why, who, 0.0
+        lay = {"speeds": {1: (300, 9, 30, 34)}, "pause": (300, 9, 60, 34)}
+        r._draw_pause_tag(clock, lay, 1100, -50, -50)
+        x, y, w, h = lay["pause_tag"]
+        lines, _tag = r._draw_pause_tag(clock, lay, 1100, x + 5, y + 5)
+        rows = [row for text, _c, role in theme.with_terms(lines) for row in theme.wrap(theme.font(role), text, 340 - 24)]
+        assert len(rows) <= 3, (why, rows)
+        assert any("[" in text for text, _c, _r in lines), (why, "les touches entre crochets")
+        if why:
+            assert any("Réglages" in text for text, _c, _r in lines), (why, "les reglages des arrets se disent")
+
+
+def test_the_tutorial_takes_a_card_pause_and_its_famine_is_told_once(monkeypatch):
+    """tutoriel._hold_time (l'agent de l'arbre, sixieme tour) prend a son
+    compte la pause d'une carte ; une famine de la meme semaine attendait la
+    carte : l'etiquette dit « tutoriel + famine » ; le temps relance, elle
+    ne l'arretera pas une seconde fois, meme quand la carte est decidee
+    (une pause par cause)."""
+    from src.kora import tutoriel
+    _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    play = _play(st)
+    band = partie_carte.first_player_band(st)
+    inst = events._new_instance(st, events.EVENTS[TEST_CARD], st.viewer, band)
+    assert events.fire(st, inst)
+    play._auto_pause(("decision", inst.uid), set())
+    play.famine_pending = band
+    _frames(play)
+    assert play.renderer.pause_why == "décision + famine"
+    tutoriel._hold_time(play)
+    _frames(play)
+    assert st.clock.paused and play.pause_why == ("tutoriel", None)
+    assert play.renderer.pause_why == "tutoriel + famine"
+    _wait(play)
+    _space(play)
+    assert not st.clock.paused and play.famine_pending is None
+    st.clock.paused = True
+    from src.kora import commands
+    play.issue(commands.make(st.viewer, "event", inst.uid, 0))
+    _frames(play, 3)
+    assert events.find(st, inst.uid) is None
+    assert play.pause_why is None, play.pause_why
+
+
+@pytest.mark.parametrize("pieces", (1, 2, 3, 4, 7))
+def test_the_two_weeks_of_the_tutorial_are_the_two_weeks_shown(monkeypatch, pieces):
+    """L'etape « Le temps » (deux semaines) se fait a la fin de la deuxieme
+    semaine MONTREE, ni avant ni apres. Avant : au milieu de la deuxieme
+    (tick_count a deja avance), le « C'est fait » arretait le temps et la
+    semaine se defaisait. Attendre un moment « entre deux semaines » au
+    debut d'une image ne suffit pas : quand la machine peine, l'image d'une
+    semaine finit et la suivante commence dans la meme image, et l'etape se
+    faisait de 3 a 230 semaines trop tard (vu sous la charge :
+    test_a_card_decided_during_a_reading_step...). Ici, une horloge du
+    calcul qui avance d'un cran a chaque lecture : `pieces` morceaux par
+    image, la vitesse 5, des semaines qui s'enchainent."""
+    from src.kora import sim, tutoriel
+    _prefs(monkeypatch, {"pause_decision": False, "pause_famine": False})
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    play = _play(st)
+    tutoriel.guide_open(play, next(i for i, s in enumerate(tutoriel.STEPS) if s.key == "temps"))
+    start = tutoriel.mark(play)["tick"]
+    _frames(play, 2)
+    ticks = [0.0]
+
+    def counter():
+        ticks[0] += 0.001
+        return ticks[0]
+
+    monkeypatch.setattr(sim.time, "perf_counter", counter)
+    monkeypatch.setattr(play.runner, "budget", lambda *a, **k: 0.002 * pieces + 0.0005)
+    st.clock.set_speed(5)
+    _wait(play)
+    assert not st.clock.paused
+    for _ in range(3000):
+        _frames(play)
+        if tutoriel.doing(play.ui) == "fait":
+            break
+    assert tutoriel.doing(play.ui) == "fait"
+    assert play.week_mark == start + 2, (play.week_mark, start)
+    _frames(play, 30)
+    assert st.clock.paused and st.tick_count == start + 2, (st.tick_count, start)
