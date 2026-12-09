@@ -265,7 +265,7 @@ def test_every_window_moves_by_its_title_bar_and_stays_the_same(monkeypatch, nam
     assert key in r.windows, (name, list(r.windows))
     win = r.windows[key]
     start = win.box
-    assert win.off == (0, 0) and win.box == win.start, "elle s'ouvre a sa place de depart"
+    assert win.off == (0, 0) and win.box == win.start, "elle s'ouvre à sa place de départ"
     before = _pixels(play, _inner(start))
     hit = win.hit
     grid = [(x, y) for x in range(start[0] + 3, start[0] + start[2] - 3, 11) for y in range(start[1] + 3, start[1] + start[3] - 3, 11)
@@ -291,12 +291,12 @@ def test_every_window_moves_by_its_title_bar_and_stays_the_same(monkeypatch, nam
         assert after == before, (name, "deplacee, elle se dessine pareil")
     for (x, y), what in aimed.items():
         if 0 <= x + want[0] < W and HUD_HEIGHT <= y + want[1] < H:
-            assert r.windows[key].hit(x + want[0], y + want[1]) == what, (name, "un point de la fenetre vise la meme chose", (x, y), what)
+            assert r.windows[key].hit(x + want[0], y + want[1]) == what, (name, "un point de la fenêtre vise la même chose", (x, y), what)
     assert moved[1] >= HUD_HEIGHT
     # Fermee (Echap, ou ce qui la ferme), puis rouverte : a sa place de depart.
     _close(play, key)
     _frames(play)
-    assert key not in r.windows and key not in play.win_moves, (name, "fermee, elle oublie sa place")
+    assert key not in r.windows and key not in play.win_moves, (name, "fermée, son écart s'efface")
     key2 = OPENERS[name](play) if not key.startswith(("fight:", "battle:")) else key
     if key.startswith("fight:"):
         play.open_fight = _mark(play.state)
@@ -304,7 +304,7 @@ def test_every_window_moves_by_its_title_bar_and_stays_the_same(monkeypatch, nam
     if key.startswith("battle:"):
         key2 = _open_battle(play)
     _frames(play)
-    assert r.windows[key2].box == start, (name, "rouverte, elle revient a sa place de depart")
+    assert r.windows[key2].box == start, (name, "rouverte, elle revient à sa place de départ")
 
 
 def _close(play, key):
@@ -414,7 +414,7 @@ def test_a_click_in_a_moved_window_does_what_it_did(monkeypatch):
     _frames(play)
     tutoriel.guide_open(play, 2)
     _frames(play)
-    assert r.tuto_hits["box"][0] < 400, ("rouverte : a sa place de depart", r.tuto_hits["box"])
+    assert r.tuto_hits["box"][0] < 400, ("rouverte : à sa place de départ", r.tuto_hits["box"])
 
 
 def test_only_the_veiling_card_can_be_grabbed(monkeypatch):
@@ -504,7 +504,7 @@ def test_a_moved_big_window_lets_the_map_show(monkeypatch, name):
     real = theme.backdrop
     monkeypatch.setattr(theme, "backdrop", lambda surf, rect: night.append(rect) or real(surf, rect))
     _frames(play, 1)
-    assert night, (name, "a sa place de depart : le fond de nuit")
+    assert night, (name, "à sa place de départ : le fond de nuit")
     grip = _grip_point(play, key)
     _drag(monkeypatch, play, grip, (grip[0] - 60, grip[1] + 80))
     night.clear()
@@ -532,9 +532,9 @@ def test_a_moved_panel_does_not_chase_the_band_card_nor_hide_the_band(monkeypatc
     _drag(monkeypatch, play, grip, (grip[0] - (box[0] - card[0]) + 40, grip[1] + 200))
     moved = play.renderer.windows["panel:journal"].box
     assert theme.overlap(moved, card), "le journal est pose sur la fiche"
-    assert play.renderer.band_hits.get("box") == card, ("la fiche reste a sa place", play.renderer.band_hits.get("box"), card)
+    assert play.renderer.band_hits.get("box") == card, ("la fiche reste à sa place", play.renderer.band_hits.get("box"), card)
     sx, sy = play.free_spot()
-    assert not fenetres._inside(moved, sx, sy), ("Voir : a cote du panneau deplace", (sx, sy), moved)
+    assert not fenetres._inside(moved, sx, sy), ("Voir : à côté du panneau déplacé", (sx, sy), moved)
     # La bulle d'une jauge cachee sous le journal ne perce pas la fenetre.
     gauges = [g for g in play.renderer.band_hits.get("gauges", ()) if fenetres._inside(moved, g[0] + 8, g[1] + 8)]
     assert gauges, "une jauge de la fiche est sous le journal"
@@ -543,7 +543,7 @@ def test_a_moved_panel_does_not_chase_the_band_card_nor_hide_the_band(monkeypatc
     monkeypatch.setattr(theme, "tooltip", lambda *a, **k: (tips.append(k.get("avoid")), real(*a, **k))[1])
     _mouse(monkeypatch, (gauges[0][0] + 8, gauges[0][1] + 8))
     _frames(play)
-    assert tuple(gauges[0]) not in [tuple(t) for t in tips if t], "la bulle de la jauge cachee perce le journal"
+    assert tuple(gauges[0]) not in [tuple(t) for t in tips if t], "la bulle de la jauge cachée perce le journal"
 
 
 def test_the_left_column_does_not_light_up_through_a_moved_window(monkeypatch):
@@ -571,8 +571,8 @@ def test_the_left_column_does_not_light_up_through_a_moved_window(monkeypatch):
     assert fenetres._inside(moved, *at), ("le journal couvre le chemin", moved, goal)
     _mouse(monkeypatch, at)
     _frames(play)
-    assert not render_objectifs._hover(goal, play.renderer), "l'etape cachee s'allume a travers le journal"
-    assert render_objectifs._hover(goal), "sans fenetre, la meme souris l'allumerait"
+    assert not render_objectifs._hover(goal, play.renderer), "l'étape cachée s'allume à travers le journal"
+    assert render_objectifs._hover(goal), "sans fenêtre, la même souris l'allumerait"
 
 
 def test_the_left_column_stays_put_when_the_tutorial_box_moves(monkeypatch):
@@ -597,7 +597,7 @@ def test_the_left_column_stays_put_when_the_tutorial_box_moves(monkeypatch):
     _frames(play)
     assert render_objectifs.column_top(r) == top, "la colonne ne suit pas la fiche"
     now = next(rect for k, rect in r.event_hits.items() if isinstance(k, int))
-    assert now[1] == card[1], ("la carte d'evenement garde sa place", card, now)
+    assert now[1] == card[1], ("la carte d'événement garde sa place", card, now)
 
 
 def test_shown_things_land_beside_a_moved_tutorial_box(monkeypatch):
@@ -615,8 +615,8 @@ def test_shown_things_land_beside_a_moved_tutorial_box(monkeypatch):
     box = play.renderer.windows[key].box
     _drag(monkeypatch, play, grip, (grip[0] + int(home[0] - box[0] - box[2] // 2), grip[1] + int(home[1] - box[1] - box[3] // 2)))
     moved = play.renderer.tuto_hits["box"]
-    assert fenetres._inside(moved, *home), ("la fiche est posee la ou le jeu montrait", moved, home)
-    assert not fenetres._inside(moved, *play.free_spot()), ("a cote de la fiche deplacee", moved, play.free_spot())
+    assert fenetres._inside(moved, *home), ("la fiche est posée là où le jeu montrait", moved, home)
+    assert not fenetres._inside(moved, *play.free_spot()), ("à côté de la fiche déplacée", moved, play.free_spot())
 
 
 def test_a_card_opening_during_a_drag_ends_it_quietly(monkeypatch):
@@ -650,8 +650,8 @@ def test_a_card_opening_during_a_drag_ends_it_quietly(monkeypatch):
     play._on_event(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=q, button=1))
     _frames(play)
     assert play.win_drag is None
-    assert play.renderer.windows["panel:journal"].box == where, "le journal reste ou il etait quand la carte s'est ouverte"
+    assert play.renderer.windows["panel:journal"].box == where, "le journal reste où il était quand la carte s'est ouverte"
     assert (play.globe_yaw, play.globe_pitch, play.zoom) == cam, "la carte du monde n'a pas bouge"
-    assert play.ui["event_open"] is not None, "la carte a decider attend sa reponse"
+    assert play.ui["event_open"] is not None, "la carte à décider attend sa réponse"
     assert not orders, orders
     assert play.renderer.windows[key].off == (0, 0)

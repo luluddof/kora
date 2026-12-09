@@ -72,8 +72,13 @@ def test_the_sun_leads_to_a_shorter_winter_that_feeds_better():
     inst = _event(st, "hiver_rude", band.id)
     opts = events.options_for(st, inst)
     assert not opts[1]["blocked"], opts[1]
-    chip = opts[1]["chips"][0][0]
-    assert chip.startswith("part au nord") and "sem. de marche" in chip and "(12 ici)" in chip, chip
+    # Sixieme tour (2026-12-09, le joueur : des donnees, pas des paves) : le
+    # cap et les semaines de marche, l'hiver la-bas contre ici ; la phrase
+    # entiere dans la bulle.
+    walk, winter = opts[1]["chips"][0], opts[1]["chips"][1]
+    assert walk.cap == 2 and walk[0].endswith(" sem."), walk  # 2 : le nord (points.heading8)
+    assert winter.icon == "hiver" and winter[0].endswith("(ici 12)") and winter.arrow == "bas", winter
+    assert any(d.startswith("la bande part au nord") for d in opts[1]["details"]), opts[1]["details"]
     events.choose(st, inst.uid, 1)
     dest = band.order.target_hex
     assert band.path and dest is not None, "la bande ne part pas"
@@ -113,15 +118,16 @@ def test_the_sun_says_so_when_no_land_keeps_the_promise():
 
 def test_a_card_about_one_of_your_bands_names_it():
     """« Un hiver terrible s'annonce » ne disait pas quelle bande ; il y en
-    avait deux. La carte nomme la bande, par son chef (dessinee)."""
+    avait deux. La carte nomme la bande, par son chef (dessinee) ; depuis le
+    sixieme tour, en donnees : « La bande du chef Ilta · 47 » (le jeton du
+    peuple, la couronne, l'icone des gens)."""
     st, play = _play(size=(1536, 864))
     band = st.bands[partie_carte.first_player_band(st)]
     band.population = max(band.population, 60)
     assert bands.split_band(st, band.id) is not None
     inst = _event(st, "hiver_rude", band.id)
     line = events.who_line(st, inst)
-    assert line.startswith(f"Cela concerne la bande du chef {band.leader.name} ("), line
-    assert f"({band.population} personnes)" in line, line
+    assert line == f"La bande du chef {band.leader.name} · {band.population}", line
     play.ui["event_open"] = inst.uid
     _frames(play, 2)
     assert play.renderer.event_hits["modal"]["box"][3] > 0
@@ -425,11 +431,14 @@ def test_the_tutorial_card_never_covers_the_tree(size):
     assert play.renderer.side_hits["tech"]["view"][2] > width
 
 
-def test_the_close_question_drops_at_another_gesture_and_in_time():
-    """« "Fermer le tutoriel ? Cliquez encore sur la croix" reste affiché
-    après d'autres actions. Un clic plus tard sur la croix ferme alors tout
-    de suite. » La question tombe au premier autre geste, ou d'elle-meme ;
-    un clic plus tard la repose, il ne ferme pas."""
+def test_the_close_question_waits_for_its_answer_or_drops_at_another_gesture():
+    """Cinquieme tour : « "Fermer le tutoriel ? Cliquez encore sur la croix"
+    reste affiché après d'autres actions. » La question tombe au premier
+    autre geste. Sixieme tour (2026-12-09), le testeur, 15 a 40 secondes
+    entre deux gestes : « la question disparaît avant 6 s, et un second clic
+    après ce délai la repose au lieu de fermer ». Elle n'a plus de temps :
+    40 secondes plus tard, la souris qui a bouge, elle est la, et le second
+    clic ferme."""
     from src.kora import tutoriel
     st, play = _guided("manger")
     close = play.renderer.tuto_hits["close"]
@@ -446,12 +455,13 @@ def test_the_close_question_drops_at_another_gesture_and_in_time():
     assert not tutoriel.closing(play.ui), "une touche : la question tombe"
     _click_rect(play, close)
     pygame.mouse.set_pos((900, 300))
-    _frames(play, 8 * 60)
-    assert not tutoriel.closing(play.ui), "sans second clic, la question tombe d'elle-même"
+    play._on_event(pygame.event.Event(pygame.MOUSEMOTION, pos=(900, 300), rel=(5, 5), buttons=(0, 0, 0)))
+    _frames(play, 40 * 60)
+    assert tutoriel.closing(play.ui), "40 secondes plus tard, la souris bougee : la question attend encore"
+    shown = render_tutoriel_text(play)
+    assert "F1 rouvrira le tutoriel" in shown, shown
     _click_rect(play, close)
-    assert tutoriel.is_open(play.ui)
-    _click_rect(play, close)
-    assert not tutoriel.is_open(play.ui)
+    assert not tutoriel.is_open(play.ui), "le second clic, quand qu'il vienne, ferme"
 
 
 # --- les accents : ce que l'outil ne savait pas trancher -----------------------------------
@@ -517,7 +527,8 @@ def test_a_path_step_that_comes_undone_says_why():
     _frames(play, 3)
     step = objectifs.chemin(st)["steps"][2]
     assert not step["done"] and step.get("lost"), step
-    assert "levé" in step["lost"][0] and "semaine" in step["lost"][0]
+    # Sixieme tour : la colonne en quelques mots, la date dans la bulle.
+    assert step["lost"][0] == "campement levé" and "semaine" in step["lost"][1], step["lost"]
     said = [t["text"] for t in play.toasts if "est à refaire" in t["text"]]
     assert said and "étape 3" in said[0] and "levé" in said[0], [t["text"] for t in play.toasts]
     # Une fois dite, elle ne revient pas ; l'etape refaite, la ligne s'en va.
@@ -535,7 +546,7 @@ def test_a_path_step_that_comes_undone_says_why():
     play.state.__dict__.pop("_objectifs", None)
     _frames(play, 3)
     step = objectifs.chemin(st)["steps"][2]
-    assert not step["done"] and "vous avez levé" in step["lost"][0], step
+    assert not step["done"] and step["lost"][0] == "vous avez levé le camp", step
     said = [t["text"] for t in play.toasts if "est à refaire" in t["text"]]
     assert len(said) == 2 and "Vous avez levé" in said[-1] and "ruine" not in said[-1], said
 
@@ -597,3 +608,10 @@ def test_dragging_the_tree_does_not_repaint_it_every_frame():
             total += 1
             differ += max(abs(a[0] - b[0]), abs(a[1] - b[1]), abs(a[2] - b[2])) > 40
     assert differ / total < 0.03, (differ, total)
+
+
+def render_tutoriel_text(play) -> str:
+    """Ce que la fiche du tutoriel ecrit sous son texte (la question, le
+    geste, « C'est fait »)."""
+    from src.kora import render_tutoriel
+    return render_tutoriel.todo_text(play.ui)

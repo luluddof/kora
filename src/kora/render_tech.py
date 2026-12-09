@@ -248,14 +248,14 @@ def _name_surface(font, text: str, color, width: int):
     scale = 1.0
     if width > 0 and letters + gaps > width:
         scale = (width - gaps) / max(1, letters)
-        if scale < 0.75:
+        if scale < 0.75 or not _squeezable(font):
             # Trop long meme resserre : coupe, mot a mot, avec "…".
             shown = _fit(font, text, width)
             words = [w for w in shown.split(" ") if w]
             imgs = [font.render(w, True, color) for w in words]
             gaps = gap * max(0, len(imgs) - 1)
             letters = sum(i.get_width() for i in imgs)
-            scale = min(1.0, max(0.75, (width - gaps) / max(1, letters)))
+            scale = min(1.0, max(0.75, (width - gaps) / max(1, letters))) if _squeezable(font) else 1.0
     h = font.get_height()
     out = pygame.Surface((max(1, int(sum(round(i.get_width() * scale) for i in imgs) + gaps)), h), pygame.SRCALPHA)
     x = 0
@@ -280,7 +280,7 @@ def _blit_fit(screen, font, text: str, color, x: int, y: int, width: int, named:
     else:
         surf, shown = font.render(text, True, color), text
         if surf.get_width() > width > 0:
-            if surf.get_width() * 0.75 <= width:
+            if surf.get_width() * 0.75 <= width and _squeezable(font):
                 surf = pygame.transform.smoothscale(surf, (int(width), surf.get_height()))
             else:
                 shown = _fit(font, text, width)
@@ -303,9 +303,27 @@ def _line_h(font) -> int:
     return max(1, int(font.get_height() * 0.88))
 
 
+# LA PLUS PETITE TAILLE D'UN NOM DE L'ARBRE (2026-12-09, sixieme tour, le
+# testeur : « Le dan » pour « Le clan » ; mesure de l'encre des lettres
+# voisines dans les noms des savoirs : la police reguliere s'y serre sous 11
+# pixels (25 paires qui se touchent a 11, 66 a 10, 82 a 9), et a 9 pixels
+# les deux lignes d'un nom se touchaient). Jamais plus petit : un nom qui ne
+# tient pas a 11 pixels se coupe (« … » ; la souris dessus le dit entier).
+TREE_MIN_PX = 11
+# Sous cette taille, un nom ne se resserre plus en largeur (ses lettres se
+# toucheraient) : il se coupe.
+TREE_SQUEEZE_PX = 12
+
+
 def SMALL_FONTS() -> list:
-    """De loin, le nom d'une carte descend en taille plutot que d'etre coupe."""
-    return [theme.font_file("sans", size) for size in (13, 12, 11, 10, 9)]
+    """De loin, le nom d'une carte descend en taille plutot que d'etre coupe,
+    jusqu'a TREE_MIN_PX."""
+    return [theme.font_file("sans", size) for size in (13, 12, 11) if size >= TREE_MIN_PX]
+
+
+def _squeezable(font) -> bool:
+    """Un nom dans cette police peut-il se resserrer en largeur ?"""
+    return getattr(font, "px", TREE_SQUEEZE_PX) >= TREE_SQUEEZE_PX
 
 
 # Un mot trop long d'un nom de carte se resserre jusqu'a tant (85 %) plutot
@@ -346,7 +364,8 @@ def _zoom_fonts(fonts: list, width: int, height: int) -> list:
 
 def _fits(font, name: str, width: int, height: int) -> bool:
     parts = _wrap(font, name, width, True)
-    return len(parts) <= 3 and len(parts) * _line_h(font) <= height and all(_name_w(font, p) * NAME_SQUEEZE <= width for p in parts)
+    squeeze = NAME_SQUEEZE if _squeezable(font) else 1.0
+    return len(parts) <= 3 and len(parts) * _line_h(font) <= height and all(_name_w(font, p) * squeeze <= width for p in parts)
 
 
 def _name_block(fonts, name: str, width: int, height: int):
@@ -629,7 +648,7 @@ def _status_line(state, tribe, tid: str, st: str) -> tuple[str, tuple]:
 # marge, la hauteur de SA rangee) : la plus grande police ou tout tient, puis
 # sans le cout, puis coupee ("…") ; jamais hors de sa rangee. De loin, la marge
 # prend aussi le vide a gauche de l'arbre. Au survol : ce qu'est le palier.
-GUTTER_FONTS = (16, 15, 13, 12, 11, 10)
+GUTTER_FONTS = (16, 15, 13, 12, 11)
 ERA_FONTS = (19, 17, 15, 13, 12, 11)
 
 

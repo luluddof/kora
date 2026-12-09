@@ -51,11 +51,23 @@ def numbers_items(lay: dict) -> dict:
     return {"nlaws": lay["bases"][10]["btn"]}
 
 
-def panel_box(width: int, height: int, panel: str, tab_w: int = 66) -> tuple:
+# La largeur ou Peuples se lit (2026-12-09, mesure : a 858 pixels, « En
+# guerre » passe sous « Votre force » et les quatre colonnes des actions se
+# coupent ; a 938, tout se lit).
+PEOPLES_MIN = 930
+
+
+def panel_box(width: int, height: int, panel: str, tab_w: int = 66, aside: int = 0, strip: int = 0) -> tuple:
     top = HUD_HEIGHT + 12
     if panel == "peuples":
-        # Le conseil des peuples (2026-10-18) : toute la largeur, comme le village.
-        return (12, top, max(760, width - tab_w - 8 - 12), max(420, height - top - 14))
+        # Le conseil des peuples (2026-10-18) : toute la largeur, comme le
+        # village ; moins la colonne de la fiche du tutoriel ouverte (aside),
+        # ou sous son bandeau (strip) quand la colonne ne laisserait pas a
+        # Peuples sa largeur (render_tutoriel.panel_aside, panel_strip : la
+        # fiche reste en haut a gauche et ne cache rien, 2026-12-09).
+        left = 12 + aside
+        top += strip
+        return (left, top, max(760 - aside, width - tab_w - 8 - left), max(420, height - top - 14))
     if panel == "tribu":
         bw = max(540, min(680, width - tab_w - 24))
     else:
@@ -355,11 +367,34 @@ def _overlap(a, b) -> bool:
     return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
 
 
-def band_card_layout(width: int, height: int, n_lines: int, avoid=None, extra: int = 0) -> dict:
+def card_covers(box, pawn, more: int = 0) -> bool:
+    """Le jeton (x, y, rayon a l'ecran) est-il sous la fiche ou a moins de
+    CARD_CLEAR pixels de son bord (son nombre, a droite, compte) ? more : une
+    marge de plus (le retour a la place habituelle ne se fait qu'au large :
+    la fiche ne bat pas d'un cote a l'autre). Un jeton bien visible juste
+    au-dessus de la fiche ne la fait pas bouger (joue : a 22 pixels, elle
+    sautait de cote pendant un glisser)."""
+    if not box or box[2] <= 0 or pawn is None:
+        return False
+    x, y, r = pawn
+    m = r + CARD_CLEAR + more
+    return box[0] - m - 26 <= x <= box[0] + box[2] + m and box[1] - m <= y <= box[1] + box[3] + m
+
+
+def band_card_layout(width: int, height: int, n_lines: int, avoid=None, extra: int = 0, pawn=None, aside=None) -> dict:
     """La fiche de l'unite choisie, en bas. avoid : le panneau ouvert a
     droite (2026-11-19 : il la coupait) ; la fiche se range a sa gauche,
     sinon au-dessus du bouton des cartes, sinon elle se cache ("hidden").
-    extra : la hauteur des jauges (render.draw_band_card)."""
+    extra : la hauteur des jauges (render.draw_band_card).
+    LA FICHE NE CACHE PAS SA BANDE (2026-12-09, sixieme tour, le testeur, une
+    partie neuve : la bande marchee au coin de sa fiche, « les pions colles
+    au coin de la fiche, a moitie caches ») : pawn, le jeton a l'ecran (x, y,
+    rayon) ; s'il est sous la fiche ou a son bord (card_covers), la fiche
+    glisse de cote, a gauche ou a droite du jeton (le moins loin), la ou elle
+    tient (ni sur le bouton des cartes, ni sur les onglets) ; aside : la
+    place de cote de l'image d'avant (elle la garde tant que le jeton est
+    pres de la place habituelle) ; "aside" dans le retour : cette place, ou
+    None. La camera ne bouge pas : rien ne saute sous les yeux."""
     bw = BAND_CARD_W
     rows = -(-len(BAND_BUTTONS) // BAND_ROW)
     bh = 14 + 22 + extra + 18 * max(0, n_lines - 1) + 12 + rows * 36 + 4 + 18 + 10
@@ -368,6 +403,7 @@ def band_card_layout(width: int, height: int, n_lines: int, avoid=None, extra: i
         bx = max(8, width - TAB_W - 8 - bw)
     by = height - bh - 12
     hidden = False
+    moved = None
     if avoid and avoid[2] > 0 and _overlap((bx, by, bw, bh), avoid):
         left = avoid[0] - bw - 10
         if left >= 12 + MAP_BUTTON_W + 10:
@@ -376,6 +412,29 @@ def band_card_layout(width: int, height: int, n_lines: int, avoid=None, extra: i
             bx, by = 12, height - MAP_BUTTON_H - 12 - 8 - bh
         else:
             hidden = True
+    elif pawn is not None and card_covers((bx, by, bw, bh), pawn, 30 if aside is not None else 0):
+        lo, hi = 12 + MAP_BUTTON_W + 10, width - TAB_W - 8 - bw
+        x, _y, r = pawn
+        # A gauche du jeton, ou a droite de son nombre, a CARD_GAP pixels :
+        # pas colle a son coin (joue : a 9 pixels, la bande semblait encore
+        # coincee contre la fiche).
+        places = [p for p in (x - r - CARD_GAP - bw, x + r + 26 + CARD_GAP) if lo <= p <= hi]
+        if aside is not None and lo <= aside <= hi and not card_covers((aside, by, bw, bh), pawn):
+            moved = aside
+        elif places:
+            moved = min(places, key=lambda p: abs(p - bx))
+        if moved is not None:
+            bx = int(moved)
+        else:
+            # Entre ses deux places de cote (la fiche est trop large pour
+            # tenir des deux cotes du jeton : a 1536 px, un jeton entre 832
+            # et 900 la laissait SUR sa bande, 2026-12-09) : a gauche,
+            # au-dessus du bouton des cartes (la place qu'elle prend quand un
+            # panneau ouvert la pousse), si le jeton s'y voit ; sinon elle
+            # reste, et le repere de la bande (Renderer._draw_finder) la montre.
+            up = (12, height - MAP_BUTTON_H - 12 - 8 - bh, bw, bh)
+            if not card_covers(up, pawn):
+                bx, by = up[0], up[1]
     buttons = {}
     gap = 6
     inner = bw - 28 - gap * (BAND_ROW - 1)
@@ -387,7 +446,7 @@ def band_card_layout(width: int, height: int, n_lines: int, avoid=None, extra: i
         buttons[key] = (bx + 14 + edges[col] + col * gap, top + row * 36, edges[col + 1] - edges[col], 30)
     if hidden:
         return {"box": (0, 0, 0, 0), "buttons": {}, "hidden": True}
-    return {"box": (bx, by, bw, bh), "buttons": buttons}
+    return {"box": (bx, by, bw, bh), "buttons": buttons, "aside": moved}
 
 
 MAP_MODES = (
@@ -400,6 +459,11 @@ MAP_MODES = (
 )
 
 
+# La fiche de la bande ne la cache pas (band_card_layout) : le jeton a au
+# moins tant de pixels de son bord.
+CARD_CLEAR = 6
+# ... et quand elle glisse de cote, elle s'arrete a tant de pixels du jeton.
+CARD_GAP = 28
 MAP_BUTTON_W = 270
 MAP_BUTTON_H = 34
 MAP_ITEM_H = 32
@@ -920,7 +984,7 @@ def side_tabs(army: bool = False, commerce: bool = False, treasury: bool = False
     )
 
 
-def side_layout(width: int, height: int, panel: str | None = None, era: int = 0, army: bool = False, commerce: bool = False, tech_cam=None, tech_tab: str = "arbre", treasury: bool = False, country: bool = False, wars: bool = False, decide: bool = False, tech_aside: int = 0) -> dict:
+def side_layout(width: int, height: int, panel: str | None = None, era: int = 0, army: bool = False, commerce: bool = False, tech_cam=None, tech_tab: str = "arbre", treasury: bool = False, country: bool = False, wars: bool = False, decide: bool = False, tech_aside: int = 0, peoples_aside: int = 0, peoples_strip: int = 0) -> dict:
     tab_w, gap = TAB_W, 6
     tab_x = width - tab_w - 4
     top = HUD_HEIGHT + 44
@@ -953,7 +1017,7 @@ def side_layout(width: int, height: int, panel: str | None = None, era: int = 0,
                 items["t" + key] = tech_panel[key]
             priority = ("tzoom_in", "tzoom_out", "tcenter", "ttab:arbre", "ttab:nombres")
     elif panel in ("tribu", "peuples"):
-        box = panel_box(width, height, panel, rail)
+        box = panel_box(width, height, panel, rail, peoples_aside if panel == "peuples" else 0, peoples_strip if panel == "peuples" else 0)
     elif panel == "journal":
         box_w = 340
         box_h = min(560, max(300, height - HUD_HEIGHT - 28))

@@ -746,7 +746,17 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         peuple, une pause) : le temps s'arrete, si son reglage le veut
         (Settings.pauses), et la barre dit pourquoi (pause_why). Deja en pause
         (une carte ouverte, le joueur) : rien. Une carte deja vue n'arrete
-        plus le temps (le joueur relance, la carte encore la : pas de boucle)."""
+        plus le temps (le joueur relance, la carte encore la : pas de boucle).
+        Puis le tutoriel (tutoriel.guide_update) : une etape qui attend des
+        semaines se fait ici, a la fin de la semaine montree, avant que la
+        suivante ne commence (2026-12-09 : quand la machine peinait, les
+        semaines s'enchainaient sans moment « entre deux » ou l'etape se
+        voyait, et « Le temps » se faisait des semaines trop tard)."""
+        self._week_pauses()
+        tutoriel.guide_update(self, 0.0)
+
+    def _week_pauses(self) -> None:
+        """Les pauses de la fin d'une semaine (_week_done)."""
         cards = self._cards_now()
         before_cards = self.cards_seen
         new_cards = sorted(u for u in cards if u not in before_cards)
@@ -995,6 +1005,12 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         why = self.pause_why
         if why is None or not self.state.clock.paused:
             self.pause_why = None
+            if not self.state.clock.paused:
+                # Le temps repart : la famine venue avec la carte a ete dite
+                # (« décision + famine », « tutoriel + famine ») ; elle
+                # n'arretera pas le temps une seconde fois (une pause par
+                # cause ; 2026-12-09, avec tutoriel._hold_time).
+                self.famine_pending = None
             return ""
         if why[0] == "decision" and events.find(self.state, why[1]) is None:
             # La carte qui avait arrete le temps est decidee (2026-12-08,
@@ -1030,7 +1046,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         tour, le testeur : la famine de la meme semaine ne se disait pas)."""
         why = self.pause_why
         words = PAUSE_WHY[why[0]]
-        if why[0] == "decision" and self.famine_pending is not None:
+        if why[0] in ("decision", "tutoriel") and self.famine_pending is not None:
+            # Le tutoriel a pris la pause d'une carte (tutoriel._hold_time) :
+            # la famine qui l'attendait se dit encore.
             words += " + " + PAUSE_WHY["famine"]
         return words
 

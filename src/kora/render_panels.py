@@ -35,6 +35,7 @@ from src.kora.layout import (  # noqa: F401
     side_layout,
 )
 from src.kora.layout import HUD_HEIGHT
+from src.kora.globe import hex_to_globe_screen
 from src.kora import batiments
 from src.kora import guerre
 from src.kora.objectifs import WAR_NEWS, treasury_alert, village_tips, wars_alert  # noqa: F401
@@ -720,7 +721,7 @@ def draw_event_modal(r, state, ui) -> None:
     # La bande dont parle la carte, nommee (events.who_line : il y en a
     # plusieurs, et le recit ne dit pas laquelle).
     named = events.who_line(state, inst)
-    who = theme.wrap(f, named, bw - 170) if named else []
+    who = [named] if named else []
     band, where = events.place_of(state, inst)
     lay = event_modal_layout(w, h, len(opts), len(lines) + len(who), see=where is not None)
     lay = fenetres.place(r, f"event:{uid}", lay, hit=lambda x, y: modal_hit(lay, x, y), bg=("box",))
@@ -745,7 +746,9 @@ def draw_event_modal(r, state, ui) -> None:
         r.screen.blit(f.render(line, True, C.os), (bx + 134, yy))
         yy += 22
     for line in who:
-        r.screen.blit(f.render(line, True, C.ocre_jaune), (bx + 134, yy))
+        # Le jeton de la bande (sa couleur, la couronne du chef), son nom et
+        # son nombre : une ligne (2026-12-09, sixieme tour).
+        _who_row(r, state, band, line, bx + 134, yy)
         yy += 22
     yy += 8
     left = max(0, inst.deadline - state.tick_count)
@@ -780,6 +783,9 @@ def draw_event_modal(r, state, ui) -> None:
                 tips.append((rows, bx - 8 - tw, rect[1]))
             else:
                 tips.append((rows, rect[0] + 20, rect[1] - 12 - 18 * len(rows)))
+    aim = next((opt.get("aim") for i, opt in enumerate(opts) if opt.get("aim") and not opt["blocked"] and _hover(lay["options"][i])), None)
+    if aim is not None:
+        _mark_aim(r, state, aim, lay["box"])
     for tip in tips:
         _tooltip(r, *tip)
     if see_tip is not None:
@@ -824,3 +830,94 @@ def _draw_crown(surf: pygame.Surface, cx: int, cy: int) -> None:
     pts = [(cx - 6, cy + 3), (cx - 6, cy - 3), (cx - 3, cy), (cx, cy - 5), (cx + 3, cy), (cx + 6, cy - 3), (cx + 6, cy + 3)]
     pygame.draw.polygon(surf, gold, pts)
     pygame.draw.polygon(surf, (90, 64, 20), pts, 1)
+
+
+def _who_row(r, state, band, label: str, x: int, y: int) -> None:
+    """La bande dont parle une carte, sur une ligne : son jeton (la couleur de
+    son peuple, la couronne de la bande du chef), puis « Bande du chef Ilta
+    · 47 » (events.who_line), l'icone des gens devant le nombre."""
+    f = theme.font("petit_gras")
+    cy = y + 11
+    if band is not None:
+        color = r._people_color(state, band.tribe_id)
+        pygame.draw.circle(r.screen, (0, 0, 0), (x + 7, cy + 1), 7)
+        pygame.draw.circle(r.screen, color, (x + 7, cy), 6)
+        pygame.draw.circle(r.screen, C.nuit, (x + 7, cy), 7, 1)
+        if chiefs.is_chief_band(state, band):
+            pygame.draw.polygon(r.screen, C.ocre_jaune, [(x + 2, cy - 9), (x + 4, cy - 13), (x + 7, cy - 10), (x + 10, cy - 13), (x + 12, cy - 9)])
+        x += 20
+    name, _sep, count = label.rpartition(" · ")
+    name = name or label
+    r.screen.blit(f.render(name, True, C.ocre_jaune), (x, y + 1))
+    x += f.size(name)[0] + 10
+    if count:
+        r.screen.blit(theme.icon("gens", 15, C.lin), (x, cy - 8))
+        r.screen.blit(f.render(count, True, C.os), (x + 18, y + 1))
+
+
+def _mark_aim(r, state, aim: dict, box) -> None:
+    """LE LIEU PROMIS, SUR LA CARTE (2026-12-09, sixieme tour, le joueur :
+    montrer plutot que dire) : au survol d'une option qui fait marcher une
+    bande (events.march_aim), un trait de points de la bande au lieu et un
+    anneau qui respire sur le lieu, avec ses semaines de marche, par-dessus
+    le voile ; le lieu sous la dalle ou hors de vue : une pointe au bord de la
+    dalle, vers lui."""
+    view = getattr(r, "globe_view", None)
+    if view is None:
+        return
+    yaw, pitch, roll, gcx, gcy, focal, dist = view
+    s = r.screen
+    sw, sh = s.get_size()
+    to = hex_to_globe_screen(aim["hex"], state.world, yaw, pitch, roll, gcx, gcy, focal, dist)
+    band = state.bands.get(aim.get("band"))
+    start = hex_to_globe_screen(band.position, state.world, yaw, pitch, roll, gcx, gcy, focal, dist) if band is not None else None
+    bx, by, bw, bh = box
+    beat = theme.pulse(pygame.time.get_ticks() / 1000.0, 1.6)
+    label = f"{aim['walk']} sem."
+    f = theme.font("petit_gras")
+
+    def inside(p):
+        return bx - 6 <= p[0] <= bx + bw + 6 and by - 6 <= p[1] <= by + bh + 6
+
+    seen = to is not None and 0 <= to[0] <= sw and HUD_HEIGHT <= to[1] <= sh and not inside(to)
+    if seen:
+        if start is not None:
+            # Les points du chemin, sauf sous la dalle (on la lit encore).
+            n = max(1, int(((to[0] - start[0]) ** 2 + (to[1] - start[1]) ** 2) ** 0.5 // 8))
+            for k in range(n + 1):
+                p = (start[0] + (to[0] - start[0]) * k / n, start[1] + (to[1] - start[1]) * k / n)
+                if not inside(p) and HUD_HEIGHT <= p[1] <= sh:
+                    pygame.draw.circle(s, C.nuit, (int(p[0]), int(p[1])), 3)
+                    pygame.draw.circle(s, C.os, (int(p[0]), int(p[1])), 2)
+        x, y = int(to[0]), int(to[1])
+        pygame.draw.circle(s, C.nuit, (x, y), 9)
+        pygame.draw.circle(s, C.braise, (x, y), 8 + int(3 * beat), 2)
+        r._outlined_text(f, label, C.os, x, y - 20)
+        return
+    # Hors de vue (sous la dalle, hors de l'ecran) : la pointe au bord de la
+    # dalle, du cote du lieu ; derriere la planete : rien (le cap le dit).
+    goal = to
+    if goal is None:
+        return
+    cx, cy = bx + bw / 2, by + bh / 2
+    dx, dy = goal[0] - cx, goal[1] - cy
+    n = max(1e-6, (dx * dx + dy * dy) ** 0.5)
+    ux, uy = dx / n, dy / n
+    t = min((bw / 2 + 14) / max(1e-6, abs(ux)), (bh / 2 + 14) / max(1e-6, abs(uy)))
+    px, py = cx + ux * t, cy + uy * t
+    px, py = max(14, min(sw - 14, px)), max(HUD_HEIGHT + 14, min(sh - 14, py))
+    # Une fleche fine (sa hampe, sa pointe) : un triangle presque equilateral
+    # ne disait pas de quel cote il pointait (joue : vers le nord-ouest, il
+    # semblait montrer l'est).
+    side = (-uy * 5, ux * 5)
+    tip = (px + ux * 10, py + uy * 10)
+    pygame.draw.line(s, C.nuit, (px - ux * 16, py - uy * 16), (px - ux * 2, py - uy * 2), 5)
+    pygame.draw.line(s, C.braise, (px - ux * 15, py - uy * 15), (px - ux * 2, py - uy * 2), 3)
+    head = [tip, (px - ux * 4 + side[0], py - uy * 4 + side[1]), (px - ux * 4 - side[0], py - uy * 4 - side[1])]
+    pygame.draw.polygon(s, C.nuit, head, 2)
+    pygame.draw.polygon(s, C.braise, head)
+    # Les semaines au-dela de la pointe, loin de la dalle (derriere elle, elles
+    # mordaient son cadre).
+    lx = max(30, min(sw - 30, px + ux * 30))
+    ly = max(HUD_HEIGHT + 10, min(sh - 10, py + uy * 22 if abs(uy) > 0.3 else py - 16))
+    r._outlined_text(f, label, C.os, lx, ly)

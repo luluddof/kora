@@ -30,22 +30,26 @@ from __future__ import annotations
 import pygame
 
 from src.kora import fenetres, theme, tutoriel
-from src.kora.layout import HUD_HEIGHT
+from src.kora.layout import HUD_HEIGHT, PEOPLES_MIN, TAB_W
 from src.kora.theme import C
 
 CARD_W = 410
 PAD = 14
 HEAD = 46
 FOOT = 48
+# La fiche plus etroite a cote de Peuples (sa colonne) ; plus etroite que
+# ASIDE_MIN, son titre se couperait : elle devient un bandeau (STRIP_H).
+ASIDE_MIN = 300
+STRIP_H = 46
 
 
-def tuto_layout(width: int, height: int, body_h: int, first: bool, at=None, gesture: bool = False) -> dict:
+def tuto_layout(width: int, height: int, body_h: int, first: bool, at=None, gesture: bool = False, card_w: int | None = None) -> dict:
     """La fiche : sa boite, son texte (body), ses boutons. at : sa place
     (card_spot), sinon en haut a gauche sous la barre. gesture : un geste
     est attendu, le bouton qui avance est « Passer », au milieu (jamais a la
-    place de Suivant, a droite)."""
+    place de Suivant, a droite). card_w : sa largeur (a cote de Peuples)."""
     h = HEAD + body_h + FOOT
-    w = min(CARD_W, width - 24)
+    w = card_w or min(CARD_W, width - 24)
     x, y = 12, HUD_HEIGHT + 8
     if at is not None:
         x = max(4, min(int(at[0]), width - w - 4))
@@ -60,6 +64,28 @@ def tuto_layout(width: int, height: int, body_h: int, first: bool, at=None, gest
         "close": (x + w - 36, y + 10, 26, 26),
         "next": nxt,
         "prev": None if first else (x + PAD, by, 112, 32),
+    }
+
+
+def strip_layout(width: int, first: bool, gesture: bool = False) -> dict:
+    """La fiche en bandeau, en haut a gauche, au-dessus de Peuples quand
+    Peuples n'aurait pas sa largeur a cote d'elle (panel_strip) : la
+    boussole, le titre, ce qu'il y a a faire sur une ligne (body), puis
+    Precedent, Passer, Suivant et la croix ; Passer n'est jamais a la place
+    de Suivant (un double clic ne saute pas d'etape)."""
+    x, y = 12, HUD_HEIGHT + 8
+    w = width - (TAB_W + 4) - 8 - x
+    close = (x + w - 36, y + 10, 26, 26)
+    nxt = (close[0] - 10 - 136, y + 7, 136, 32)
+    mid = (nxt[0] - 10 - 110, y + 7, 110, 32)
+    prev = (mid[0] - 10 - 112, y + 7, 112, 32)
+    return {
+        "box": (x, y, w, STRIP_H),
+        "body": (x + 52, y + 4, prev[0] - 12 - (x + 52), STRIP_H - 8),
+        "close": close,
+        "next": mid if gesture else nxt,
+        "prev": None if first else prev,
+        "strip": True,
     }
 
 
@@ -85,11 +111,39 @@ def aside_width(ui, width: int) -> int:
     return min(CARD_W, width - 24) + 12
 
 
+def panel_aside(ui, width: int, panel: str | None) -> int:
+    """La colonne qu'un grand panneau laisse a la fiche du tutoriel ouverte
+    (0 sans tutoriel) : l'arbre (a gauche de sa toile : aside_width), Peuples
+    (le panneau commence a droite de la fiche, qui reste a sa place
+    habituelle, en haut a gauche : 2026-12-09, sixieme tour, le testeur :
+    elle sautait en bas a gauche, et il fallait la chercher ; un ami du
+    joueur : elle cachait la fenetre des peuples). Peuples garde sa largeur
+    lisible (layout.PEOPLES_MIN) : la fiche s'y fait plus etroite ; trop
+    etroite (ASIDE_MIN), pas de colonne, elle passe en bandeau
+    (panel_strip)."""
+    if panel == "savoirs":
+        return aside_width(ui, width)
+    if panel == "peuples" and tutoriel.is_open(ui):
+        card_w = min(CARD_W, width - (TAB_W + 4) - 8 - 12 - 12 - PEOPLES_MIN)
+        return card_w + 12 if card_w >= ASIDE_MIN else 0
+    return 0
+
+
+def panel_strip(ui, width: int, panel: str | None) -> int:
+    """La hauteur que Peuples laisse, au-dessus de lui, au bandeau du
+    tutoriel (strip_layout) quand il n'a pas la place d'une colonne a cote
+    (panel_aside : 0) ; 0 sinon."""
+    if panel == "peuples" and tutoriel.is_open(ui) and not panel_aside(ui, width, panel):
+        return STRIP_H + 4
+    return 0
+
+
 def card_spot(r, width: int, height: int, card_w: int, card_h: int):
     """La place de la fiche quand un grand panneau ouvert a son en-tete en
     haut a gauche : l'arbre (dans sa colonne a gauche de la toile, aside :
-    la toile n'est jamais dessous ; la page des nombres : en bas a droite),
-    Peuples (en bas a gauche). None : en haut a gauche, comme d'habitude."""
+    la toile n'est jamais dessous ; la page des nombres : en bas a droite).
+    Peuples lui laisse sa colonne (panel_aside) : None, en haut a gauche,
+    comme d'habitude."""
     side = getattr(r, "side_hits", None) or {}
     panel, box = side.get("panel"), side.get("box")
     if not panel or not box or box[2] <= 0:
@@ -102,14 +156,12 @@ def card_spot(r, width: int, height: int, card_w: int, card_h: int):
         if tech.get("numbers") is None and view:
             return (view[0] + 10, view[1] + view[3] - card_h - 10)
         return (box[0] + box[2] - card_w - 16, box[1] + box[3] - card_h - 14)
-    if panel == "peuples":
-        return (box[0] + 16, box[1] + box[3] - card_h - 14)
     return None
 
 
 CLOSE_TIP = (
     ("Fermer le tutoriel", C.os, "petit_gras"),
-    ("Un second clic le ferme. F1 le rouvre à cette étape ; l'écran titre le relance (Tutoriel).", C.lin),
+    ("Un second clic ferme le tutoriel ; F1 rouvre le tutoriel à cette étape.", C.lin),
 )
 
 
@@ -132,6 +184,67 @@ def _light(screen, rect, beat: float) -> None:
     screen.blit(ring, (x - 6, y - 6))
 
 
+def guarded(r) -> list:
+    """Ce que la fiche du tutoriel ne couvre jamais (2026-12-09, un ami du
+    joueur : « la boite du tutoriel cache la fenetre des peuples ») : la
+    fenetre ouverte (l'arbre : sa toile et ses onglets), la fiche de la bande
+    choisie, le bouton des cartes et sa liste ouverte, les onglets, la barre
+    du temps. Les rectangles de cette image (la fiche se dessine apres
+    eux)."""
+    out = []
+    side = getattr(r, "side_hits", None) or {}
+    panel = side.get("panel")
+    if panel == "savoirs":
+        tech = side.get("tech") or {}
+        if tech.get("view"):
+            out.append(tech["view"])
+        out.extend((tech.get("tabs") or {}).values())
+    elif panel and side.get("box") and side["box"][2] > 0:
+        out.append(side["box"])
+    out.extend((side.get("tabs") or {}).values())
+    band = getattr(r, "band_hits", None) or {}
+    if band.get("box"):
+        out.append(band["box"])
+    mode = getattr(r, "mode_hits", None) or {}
+    if mode.get("button"):
+        out.append(mode["button"])
+    out.extend((mode.get("items") or {}).values())
+    hud = getattr(r, "hud_hits", None) or {}
+    if hud.get("pause"):
+        out.append(hud["pause"])
+    out.extend((hud.get("speeds") or {}).values())
+    return out
+
+
+def todo_text(ui) -> str:
+    """Ce que la fiche ecrit sous son texte : la question de la croix, le
+    geste a faire, « C'est fait », ce qu'on regarde ("" : rien)."""
+    step = tutoriel.current(ui)
+    if step is None:
+        return ""
+    mode = tutoriel.doing(ui)
+    if tutoriel.closing(ui):
+        return "Fermer le tutoriel ? Un second clic sur la croix. F1 rouvrira le tutoriel à cette étape."
+    if mode == "geste":
+        return f"À faire : {step.todo}"
+    if mode == "fait":
+        return "C'est fait ! Puis Suivant."
+    if mode == "vu":
+        return step.look
+    return ""
+
+
+def _movable(r, lay: dict, where: str) -> dict:
+    """La fiche se deplace a la souris par sa barre (fenetres.py) ; d'une
+    etape a l'autre elle reste ou on l'a posee, et repart de sa place de
+    depart quand celle-ci change (where : le coin, l'arbre, le bandeau) ou
+    qu'on la rouvre. corner : la colonne de gauche se range sous sa place
+    de depart (render_objectifs.column_top)."""
+    lay = fenetres.place(r, f"tuto:{where}", lay, hit=lambda x, y: tuto_hit(r.tuto_hits, x, y), bg=("card",))
+    lay["corner"] = where in ("coin", "bandeau")
+    return lay
+
+
 def draw(r, state, ui) -> None:
     step = tutoriel.current(ui)
     if step is None:
@@ -144,28 +257,44 @@ def draw(r, state, ui) -> None:
     last = idx == len(tutoriel.STEPS) - 1
     mode = tutoriel.doing(ui)
     f_text, f_todo = theme.font("petit"), theme.font("petit_gras")
-    inner = min(CARD_W, w - 24) - 2 * PAD
+    panel = (getattr(r, "side_hits", None) or {}).get("panel")
+    if panel_strip(ui, w, panel):
+        _draw_strip(r, step, ui, idx, last, mode)
+        return
+    aside = panel_aside(ui, w, panel) if panel == "peuples" else 0
+    card_w = aside - 12 if aside else min(CARD_W, w - 24)
+    inner = card_w - 2 * PAD
     lines = theme.wrap(f_text, step.text, inner)
-    todo = ""
+    todo = todo_text(ui)
     asking = tutoriel.closing(ui)
-    if asking:
-        todo = "Fermer le tutoriel ? Cliquez encore sur la croix ; F1 le rouvrira à cette étape."
-    elif mode == "geste":
-        todo = f"À faire : {step.todo}"
-    elif mode == "fait":
-        todo = "C'est fait ! Puis Suivant."
-    elif mode == "vu":
-        todo = step.look
     todo_lines = theme.wrap(f_todo, todo, inner) if todo else []
-    body_h = len(lines) * (f_text.get_height() + 1) + (10 + len(todo_lines) * (f_todo.get_height() + 1) if todo_lines else 0)
-    card_h = HEAD + body_h + FOOT
-    spot = card_spot(r, w, h, min(CARD_W, w - 24), card_h)
-    lay = tuto_layout(w, h, body_h, idx == 0, spot, gesture=mode == "geste" and not last)
-    # Elle se deplace (fenetres.py) et reste ou on l'a posee d'une etape a
-    # l'autre ; elle repart de sa place quand celle-ci change (un panneau).
-    where = "coin" if spot is None else (getattr(r, "side_hits", None) or {}).get("panel", "panneau")
-    lay = fenetres.place(r, f"tuto:{where}", lay, hit=lambda x, y: tuto_hit(r.tuto_hits, x, y), bg=("card",))
-    lay["corner"] = spot is None  # au coin : la colonne de gauche passe dessous
+    gesture = mode == "geste" and not last
+    mx, my = pygame.mouse.get_pos()
+
+    def placed(rows):
+        body = len(rows) * (f_text.get_height() + 1) + (10 + len(todo_lines) * (f_todo.get_height() + 1) if todo_lines else 0)
+        return tuto_layout(w, h, body, idx == 0, card_spot(r, w, h, card_w, HEAD + body + FOOT), gesture=gesture, card_w=card_w)
+
+    lay = placed(lines)
+    # Entiere, elle couvrirait une chose de l'ecran (guarded) : elle se fait
+    # petite (le debut de son texte, « ... », ce qu'il y a a faire, ses
+    # boutons ; son texte entier dans sa bulle, au survol).
+    # Sous la souris, elle garde sa forme (ses boutons ne bougent pas sous
+    # le clic).
+    held = getattr(r, "_tuto_form", None)
+    if held is not None and held[0] == idx and _inside(held[2], mx, my):
+        small = held[1]
+    else:
+        small = any(theme.overlap(lay["box"], g) for g in guarded(r))
+    full = lines
+    if small:
+        lines = [theme.fit(f_text, step.text, inner)]
+        lay = placed(lines)
+    # Ses deux places de depart (la, ou rangee dans l'arbre) ; la souris l'en
+    # deplace (_movable).
+    where = "coin" if card_spot(r, w, h, card_w, lay["box"][3]) is None else panel
+    lay = _movable(r, lay, where)
+    r._tuto_form = (idx, small, lay["box"])
     r.tuto_hits = lay
     t = pygame.time.get_ticks() / 1000.0
     target = _target_rect(r, step.target)
@@ -178,7 +307,6 @@ def draw(r, state, ui) -> None:
     count = f"{idx + 1} / {len(tutoriel.STEPS)}"
     cf = theme.font("mini")
     screen.blit(cf.render(count, True, C.lin), (x + bw - 44 - cf.size(count)[0], y + 17))
-    mx, my = pygame.mouse.get_pos()
     theme.button(screen, lay["close"], "", "principal" if asking else "second", hover=_inside(lay["close"], mx, my), icon_key="fermer")
     bx, yy = lay["body"][0], lay["body"][1]
     for line in lines:
@@ -197,3 +325,51 @@ def draw(r, state, ui) -> None:
     theme.button(screen, lay["next"], label, rank, hover=_inside(lay["next"], mx, my))
     if _inside(lay["close"], mx, my):
         theme.tooltip(screen, list(CLOSE_TIP), lay["close"][0], lay["close"][1] + lay["close"][3] + 6, 320, avoid=lay["box"])
+    elif small and tuto_hit(lay, mx, my) == "card":
+        theme.tooltip(screen, [(step.title, C.os, "petit_gras"), (" ".join(full), C.lin)], x, y + lay["box"][3] + 6, 400, avoid=lay["box"])
+
+
+def _draw_strip(r, step, ui, idx: int, last: bool, mode: str) -> None:
+    """La fiche en bandeau (strip_layout) : la boussole, le titre et son
+    rang, ce qu'il y a a faire sur une ligne, les boutons ; le texte de
+    l'etape dans sa bulle, au survol."""
+    screen = r.screen
+    w, _h = screen.get_size()
+    asking = tutoriel.closing(ui)
+    lay = _movable(r, strip_layout(w, idx == 0, gesture=mode == "geste" and not last), "bandeau")
+    r.tuto_hits = lay
+    r._tuto_form = (idx, True, lay["box"])
+    target = _target_rect(r, step.target)
+    if target is not None:
+        _light(screen, target, theme.pulse(pygame.time.get_ticks() / 1000.0, 1.4))
+    x, y, bw, bh = lay["box"]
+    theme.panel(screen, lay["box"], "pierre")
+    screen.blit(theme.medallion("boussole", 16, "actif"), (x + 10, y + 7))
+    bx, by, body_w, _ = lay["body"]
+    title = theme.font("h3")
+    shown = theme.fit(title, step.title, max(60, body_w // 2))
+    screen.blit(title.render(shown, True, C.os), (bx, y + 12))
+    tx = bx + title.size(shown)[0] + 10
+    cf = theme.font("mini")
+    count = f"{idx + 1} / {len(tutoriel.STEPS)}"
+    screen.blit(cf.render(count, True, C.lin), (tx, y + 17))
+    tx += cf.size(count)[0] + 14
+    todo = todo_text(ui) or step.text
+    f_todo = theme.font("petit_gras")
+    color = C.alerte if asking else (C.bon if mode in ("fait", "vu") else C.ocre_jaune)
+    room = bx + body_w - tx
+    if room > 40:
+        screen.blit(f_todo.render(theme.fit(f_todo, todo, room), True, color), (tx, y + 14))
+    mx, my = pygame.mouse.get_pos()
+    theme.button(screen, lay["close"], "", "principal" if asking else "second", hover=_inside(lay["close"], mx, my), icon_key="fermer")
+    if lay["prev"] is not None:
+        theme.button(screen, lay["prev"], "Précédent", "discret", hover=_inside(lay["prev"], mx, my))
+    label = "Terminer" if last else ("Suivant" if mode != "geste" else "Passer")
+    theme.button(screen, lay["next"], label, "principal" if mode != "geste" else "second", hover=_inside(lay["next"], mx, my))
+    if _inside(lay["close"], mx, my):
+        theme.tooltip(screen, list(CLOSE_TIP), lay["close"][0], lay["close"][1] + lay["close"][3] + 6, 320, avoid=lay["box"])
+    elif tuto_hit(lay, mx, my) == "card":
+        rows = [(step.title, C.os, "petit_gras"), (step.text, C.lin)]
+        if todo_text(ui):
+            rows.append((todo_text(ui), color))
+        theme.tooltip(screen, rows, x, y + bh + 6, 420, avoid=lay["box"])
