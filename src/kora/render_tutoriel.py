@@ -294,6 +294,9 @@ def draw(r, state, ui) -> None:
     # deplace (_movable).
     where = "coin" if card_spot(r, w, h, card_w, lay["box"][3]) is None else panel
     lay = _movable(r, lay, where)
+    # Sous une fenetre posee dessus (une carte d'evenement deplacee), rien
+    # ne s'allume (fenetres.pointer).
+    mx, my = fenetres.pointer()
     r._tuto_form = (idx, small, lay["box"])
     r.tuto_hits = lay
     t = pygame.time.get_ticks() / 1000.0
@@ -360,7 +363,7 @@ def _draw_strip(r, step, ui, idx: int, last: bool, mode: str) -> None:
     room = bx + body_w - tx
     if room > 40:
         screen.blit(f_todo.render(theme.fit(f_todo, todo, room), True, color), (tx, y + 14))
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     theme.button(screen, lay["close"], "", "principal" if asking else "second", hover=_inside(lay["close"], mx, my), icon_key="fermer")
     if lay["prev"] is not None:
         theme.button(screen, lay["prev"], "Précédent", "discret", hover=_inside(lay["prev"], mx, my))

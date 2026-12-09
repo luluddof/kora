@@ -92,10 +92,10 @@ def draw_country(r, state, ui) -> None:
         return
     title_font, _head = _fonts(r)
     screen = r.screen
-    mx, my = pygame.mouse.get_pos()
     w, h = screen.get_size()
     lay = country_layout(w, h)
     lay = fenetres.place(r, "screen:pays", lay, hit=lambda x, y: country_hit(r.country_hits, x, y))
+    mx, my = fenetres.pointer()
     r.country_hits = lay
     fenetres.backdrop(r, backdrop_rect(*r.screen.get_size()))
     _frame(r, lay["box"])

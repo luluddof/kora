@@ -30,7 +30,12 @@ LES REGLES :
   - elle ne sort jamais de l'ecran (bounds) : sa barre reste toute entiere
     sous la barre du haut et au-dessus du bas, et KEEP pixels au moins de sa
     largeur restent dans l'ecran (la poignee se pose au milieu de ce qu'on
-    en voit) ;
+    en voit) ; elle ne passe pas sur le rail des onglets a droite
+    (right_edge : on l'atteint toujours) ;
+  - ce qui est sous une fenetre ne s'allume pas et ne montre pas sa bulle :
+    tout ce qui se dessine lit la souris par pointer() (loin quand une
+    fenetre dessinee plus tard la couvre ; la fiche de la bande, le bouton
+    des cartes, les nouvelles, la colonne de gauche aussi) ;
   - une carte qui voile l'ecran (un evenement, une crise, la fondation) :
     elle seule s'attrape (le reste est inerte dessous) ;
   - le glisser ne donne aucun ordre, ne choisit rien, ne fait pas glisser la
@@ -92,25 +97,40 @@ def shift(obj, dx: int, dy: int):
     return obj
 
 
-def bounds(box, bar_h: int, width: int, height: int) -> tuple:
+def bounds(box, bar_h: int, width: int, height: int, right: int | None = None) -> tuple:
     """(dx min, dx max, dy min, dy max) : les ecarts permis a une fenetre de
     boite `box` (a sa place de depart). Sa barre reste toute entiere sous la
     barre du haut et au-dessus du bas, KEEP pixels de large dans l'ecran ;
-    l'ecart nul est toujours permis (sa place de depart)."""
+    elle ne passe pas a droite de `right` (le rail des onglets : right_edge ;
+    2026-12-09, joue : la fiche du tutoriel glissee a droite couvrait
+    l'onglet Decisions) ; l'ecart nul est toujours permis (sa place de
+    depart)."""
     bx, by, bw, bh = box
     keep = min(KEEP, bw)
     bar = min(bar_h, bh)
+    hi_x = width - keep - bx
+    if right is not None:
+        hi_x = min(hi_x, right - bx - bw)
     return (
         min(0, keep - bx - bw),
-        max(0, width - keep - bx),
+        max(0, hi_x),
         min(0, HUD_HEIGHT - by),
         max(0, height - bar - by),
     )
 
 
-def clamp(off, box, bar_h: int, width: int, height: int) -> tuple:
-    lo_x, hi_x, lo_y, hi_y = bounds(box, bar_h, width, height)
+def clamp(off, box, bar_h: int, width: int, height: int, right: int | None = None) -> tuple:
+    lo_x, hi_x, lo_y, hi_y = bounds(box, bar_h, width, height, right)
     return (int(max(lo_x, min(hi_x, off[0]))), int(max(lo_y, min(hi_y, off[1]))))
+
+
+def right_edge(r) -> int | None:
+    """Le bord gauche du rail des onglets (Savoirs, Tribu, Peuples, Journal,
+    Decisions : layout.side_hit, l'image d'avant), que rien ne couvre : on
+    l'atteint toujours. None : pas de rail."""
+    tabs = (getattr(r, "side_hits", None) or {}).get("tabs") or {}
+    xs = [t[0] for t in tabs.values() if t and len(t) == 4]
+    return min(xs) - 4 if xs else None
 
 
 def place(r, key: str, lay: dict, hit=None, bg=("panel",), bar: int = BAR_H, only=None, ys=()) -> dict:
@@ -124,7 +144,7 @@ def place(r, key: str, lay: dict, hit=None, bg=("panel",), bar: int = BAR_H, onl
     box = lay["box"]
     width, height = r.screen.get_size()
     moved = getattr(r, "moved", None) or {}
-    dx, dy = clamp(moved.get(key, (0, 0)), box, bar, width, height)
+    dx, dy = clamp(moved.get(key, (0, 0)), box, bar, width, height, right_edge(r))
     if dx or dy:
         if only is None:
             lay = shift(lay, dx, dy)
@@ -142,7 +162,44 @@ def place(r, key: str, lay: dict, hit=None, bg=("panel",), bar: int = BAR_H, onl
         wins = r.windows = {}
     wins.pop(key, None)
     wins[key] = Win(key, tuple(nb), (nb[0], nb[1], nb[2], min(bar, nb[3])), tuple(box), (dx, dy), hit, tuple(bg))
+    # Ce qui se dessine maintenant (cette fenetre, et ce qui suit jusqu'a la
+    # prochaine) est-il sous une fenetre dessinee plus tard ? (pointer)
+    _BLOCK["on"] = _later_covers(r, key, *pygame.mouse.get_pos())
     return lay
+
+
+# LA SOURIS DE CE QUI SE DESSINE (2026-12-09 : la fiche du tutoriel posee
+# sur l'arbre, la bulle d'un savoir cache dessous debordait autour d'elle).
+# Une fenetre, et tout ce qui se dessine avant la fenetre suivante, lit la
+# souris par pointer() : sous une fenetre dessinee PLUS TARD (l'ordre de
+# l'image d'avant : r.windows_before), elle est loin (FAR) : rien ne s'allume
+# dessous, aucune bulle ne perce. frame_start : avant la premiere fenetre,
+# tout est sous toutes les fenetres.
+FAR = (-10000, -10000)
+_BLOCK = {"on": False}
+
+
+def frame_start(r) -> None:
+    """Le debut d'une image (Renderer.draw) : ce qui se dessine avant la
+    premiere fenetre est sous toutes les fenetres."""
+    _BLOCK["on"] = under(r, *pygame.mouse.get_pos())
+
+
+def _later_covers(r, key: str, x: float, y: float) -> bool:
+    """Une fenetre dessinee apres `key` (a l'image d'avant) est-elle sous
+    ce point ? Une fenetre qui vient de s'ouvrir : non (elle s'ouvre
+    dessus)."""
+    wins = list((getattr(r, "windows_before", None) or {}).values())
+    keys = [w.key for w in wins]
+    if key not in keys:
+        return False
+    return any(_inside(w.box, x, y) for w in wins[keys.index(key) + 1:])
+
+
+def pointer() -> tuple:
+    """La souris pour ce qui se dessine maintenant : loin (FAR) si une
+    fenetre dessinee plus tard la couvre (place, frame_start)."""
+    return FAR if _BLOCK["on"] else pygame.mouse.get_pos()
 
 
 def is_moved(r, key: str) -> bool:
@@ -233,7 +290,7 @@ def release(r, key: str, off) -> tuple:
     if win is None:
         return tuple(off)
     width, height = r.screen.get_size()
-    return clamp(off, win.start, win.bar[3], width, height)
+    return clamp(off, win.start, win.bar[3], width, height, right_edge(r))
 
 
 GRIP_COLS, GRIP_ROWS, GRIP_GAP = 6, 2, 5

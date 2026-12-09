@@ -95,7 +95,7 @@ def draw_wars(r, state, ui) -> None:
     close = (bx + bw - 24 - 136, by + 16, 136, 28)
     lay = {"box": box, "close": close, "buttons": {}}
     r.wars_hits = lay
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     title_font, _head = _fonts(r)
     fenetres.backdrop(r, backdrop_rect(*r.screen.get_size()))
     _frame(r, box)

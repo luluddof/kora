@@ -137,7 +137,7 @@ def power_text(mine: float, theirs: float) -> tuple[str, tuple]:
 
 
 def _hover(rect) -> bool:
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     return rect[0] <= mx <= rect[0] + rect[2] and rect[1] <= my <= rect[1] + rect[3]
 
 

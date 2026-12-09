@@ -215,7 +215,7 @@ def draw_decisions(r, state, ui) -> None:
     close = (bx + bw - 24 - 136, by + 16, 136, 28)
     lay = {"box": box, "close": close, "buttons": {}}
     r.decisions_hits = lay
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     title_font, _head = _fonts(r)
     _frame(r, box)
     rows = _rows(r, state, ui)

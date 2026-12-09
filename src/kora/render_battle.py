@@ -63,7 +63,7 @@ def hit(lay: dict, mx: int, my: int):
 
 
 def _hover(rect) -> bool:
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     x, y, w, h = rect
     return x <= mx <= x + w and y <= my <= y + h
 

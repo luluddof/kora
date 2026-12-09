@@ -529,7 +529,12 @@ def toast_box(width: int, height: int, panel=None, card=None) -> tuple[int, int,
         top = panel[1] + panel[3] + 10
         if height - 14 - top >= TOAST_UNDER_MIN:
             bw = min(TOAST_W, panel[2])
-            return (panel[0] + panel[2] - bw, top, bw, height - 14 - top)
+            under = (panel[0] + panel[2] - bw, top, bw, height - 14 - top)
+            # Pas sous la fiche de la bande (2026-12-09, joue : le journal
+            # glisse au-dessus d'elle, les nouvelles allaient dessous et la
+            # fiche les cachait) : alors a sa droite ou a sa gauche.
+            if not (card is not None and card[2] and under[0] < card[0] + card[2] and under[0] + bw > card[0] and card[1] < under[1] + under[3]):
+                return under
     if panel is not None and panel[2] > 0 and right - (panel[0] + panel[2] + 12) >= 220:
         bw = min(TOAST_W, right - (panel[0] + panel[2] + 12))
         top, bottom = HUD_HEIGHT + 104, height - 14

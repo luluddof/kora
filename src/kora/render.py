@@ -1177,6 +1177,7 @@ class Renderer:
         # Les fenetres de l'image d'avant : ce qui est dessine SOUS elles
         # (la colonne de gauche) ne s'allume pas a travers (fenetres.under).
         self.windows_before = getattr(self, "windows", None) or {}
+        fenetres.frame_start(self)
         self.windows = {}
         self._gripped = set()
         # Ce que l'interface couvre de la carte cette image (covered) ; celle
@@ -1539,7 +1540,7 @@ class Renderer:
         rect = shape(px, py, uy)
         self.finder = (rect, band.id)
         self.cover.append(rect)
-        mx, my = pygame.mouse.get_pos()
+        mx, my = fenetres.pointer()
         if _contains(rect, mx, my):
             seen = project_xyz(x, y, z, gcx, gcy, focal, dist)
             if under is not None:
@@ -1659,7 +1660,7 @@ class Renderer:
             theme.text(self.screen, lines[0], "h3", C.os, (bx + 24, by + 12), bw - 48 - pw - 12)
             theme.text(self.screen, place, "mini", C.cendre, (bx + bw - 18 - pw, by + 15), pw)
             gy = by + 42
-        mx, my = pygame.mouse.get_pos()
+        mx, my = fenetres.pointer()
         tips = []
         # Les jauges, et leur bulle au survol (la note en entier, le calcul).
         gap = 16
@@ -2112,7 +2113,7 @@ class Renderer:
         w, h = self.screen.get_size()
         layout = map_mode_layout(w, h, self.mode_menu_open)
         self.mode_hits = layout
-        mx, my = pygame.mouse.get_pos()
+        mx, my = fenetres.pointer()
         names = dict(MAP_MODES)
         current, _hint = split_hint(names.get(self.map_mode, "Relief"))
         bx, by, bw, bh = layout["button"]
@@ -2189,7 +2190,7 @@ class Renderer:
         self.cover.append((x0, y, bw, bh))
         theme.text(self.screen, "Les grands tournants : qui les a découverts, où ils arrivent (cliquez pour choisir)", "mini", C.os, (x0 + 12, y + 6), bw - 24)
         yy = y + 28
-        mx, my = pygame.mouse.get_pos()
+        mx, my = fenetres.pointer()
         for t in turns:
             row = (x0 + 8, yy - 2, bw - 16, 20)
             self.turning_hits[t.id] = row
@@ -2344,7 +2345,7 @@ class Renderer:
         self.fight_hits = layout
         bx, by, bw, bh = layout["box"]
         theme.panel(self.screen, layout["box"], "peau")
-        mx, my = pygame.mouse.get_pos()
+        mx, my = fenetres.pointer()
         theme.button(self.screen, layout["close"], "Fermer", "second", True, _contains(layout["close"], mx, my))
         yy = by + 10
         for i, line in enumerate(lines):
@@ -2567,7 +2568,7 @@ class Renderer:
             pygame.draw.line(self.screen, C.ocre, (tx, ty + 6), (tx, ty + th - 7), 3)
 
     def _draw_chip(self, rect, label: str, active: bool) -> None:
-        mx, my = pygame.mouse.get_pos()
+        mx, my = fenetres.pointer()
         head, hint = split_hint(label)
         theme.button(self.screen, rect, head, "second", True, _contains(rect, mx, my), key_hint=hint, role="bouton_petit", active=active)
 
@@ -2787,7 +2788,7 @@ class Renderer:
         now = getattr(self, "ui_now", None)
         if now is None:
             now = pygame.time.get_ticks() / 1000.0
-        held = hold.held(now, pygame.mouse.get_pos())
+        held = hold.held(now, fenetres.pointer())
         order = {id(item[0]): item for item in shown}
         kept = {}
         bottom = by + bh
@@ -2868,7 +2869,7 @@ class Renderer:
     def draw_attack_preview(self, preview: dict) -> None:
         """Avant l'attaque (orders.attack_preview) : une fiche a cote de la
         souris ; le rapport en tete, en couleur ; ce qui l'empeche en rouge."""
-        mx, my = pygame.mouse.get_pos()
+        mx, my = fenetres.pointer()
         tones = {"bon": C.bon, "mauvais": C.mauvais, "alerte": C.alerte, "note": C.lin}
         lines = [(preview["title"], C.os, "petit_gras")]
         if preview.get("blocked"):
@@ -3855,7 +3856,7 @@ def draw_journal(self, state, layout, log_filter, log_newest, ui=None) -> None:
     bottom = by + bh - 12
     f, fm = theme.font("petit"), theme.font("mini")
     text_w = bw - 64
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     top_y = list_y
     # Les lignes coupees et leur hauteur, gardees avec le journal (refaites
     # seulement quand il change) : la derniere page se calcule par le bas.

@@ -9,7 +9,10 @@ joueur : la fiche du tutoriel cachait la fenetre des Peuples).
   - deplacee, elle est LA MEME : ses pixels, ses clics (chaque point de la
     fenetre vise la meme chose), ses bulles, son defilement ;
   - fermee puis rouverte, elle revient a sa place de depart ;
-  - elle ne sort jamais de l'ecran (sa barre reste attrapable) ;
+  - elle ne sort jamais de l'ecran (sa barre reste attrapable), ni ne passe
+    sur le rail des onglets ;
+  - ce qui est sous elle ne s'allume pas et ne montre pas sa bulle (une
+    autre fenetre, la fiche de la bande, la colonne de gauche) ;
   - le glisser ne fait glisser ni la carte ni ne donne d'ordre, ni a l'appui
     ni au relacher ;
   - ce qui etait dessous revit (les nouvelles reviennent dans leur coin) ;
@@ -274,7 +277,7 @@ def test_every_window_moves_by_its_title_bar_and_stays_the_same(monkeypatch, nam
     seen = _quiet_orders(monkeypatch, play)
     cam = (play.globe_yaw, play.globe_pitch, play.zoom)
     selected = play.selected
-    lo_x, hi_x, lo_y, hi_y = fenetres.bounds(start, win.bar[3], W, H)
+    lo_x, hi_x, lo_y, hi_y = fenetres.bounds(start, win.bar[3], W, H, fenetres.right_edge(r))
     # Vers ou elle peut aller : en bas, et du cote ou il y a de la place.
     want = (-90 if -90 >= lo_x else min(90, hi_x), min(60, hi_y))
     assert want != (0, 0), (name, "elle ne peut pas bouger", start)
@@ -342,6 +345,9 @@ def test_a_window_never_leaves_the_screen(monkeypatch):
         assert HUD_HEIGHT <= by and by + bh <= H, (far, r.windows[key].bar)
         assert bx + bw >= min(fenetres.KEEP, bw) and bx <= W - min(fenetres.KEEP, bw), (far, r.windows[key].bar)
         assert _grip_point(play, key)
+        # Le rail des onglets reste a decouvert (on l'atteint toujours).
+        rail = min(t[0] for t in r.side_hits["tabs"].values())
+        assert bx + bw <= max(rail, r.windows[key].start[0] + r.windows[key].start[2]), (far, r.windows[key].box, rail)
 
 
 def test_a_click_in_a_moved_window_does_what_it_did(monkeypatch):
@@ -655,3 +661,89 @@ def test_a_card_opening_during_a_drag_ends_it_quietly(monkeypatch):
     assert play.ui["event_open"] is not None, "la carte à décider attend sa réponse"
     assert not orders, orders
     assert play.renderer.windows[key].off == (0, 0)
+
+
+def test_a_window_does_not_light_up_under_a_window_moved_over_it(monkeypatch):
+    """Joue (2026-12-09, une partie neuve, le tutoriel, l'arbre ouvert) : la
+    fiche du tutoriel glissee sur l'arbre, la souris sur elle au-dessus d'un
+    savoir cache dessous : la bulle du savoir debordait autour d'elle. Ce qui
+    est sous une fenetre posee dessus ne s'allume pas et ne dit rien
+    (fenetres.pointer) ; la fiche ailleurs, la meme souris l'allume."""
+    st = _state()
+    play = _play(monkeypatch, st)
+    play.side_panel = "savoirs"
+    tutoriel.guide_open(play, next(i for i, s in enumerate(tutoriel.STEPS) if s.key == "savoirs"))
+    _frames(play, 3)
+    r = play.renderer
+    key = next(k for k in r.windows if k.startswith("tuto:"))
+    lay = r.side_hits["tech"]
+    tid = next(t for t in lay["visible"] if t != play.tech_pick and t in lay["nodes"])
+    x, y, w, h = lay["nodes"][tid]
+    at = (int(x + w / 2), int(y + h / 2))
+    tips = []
+    real = render_tech._hover_tip
+    monkeypatch.setattr(render_tech, "_hover_tip", lambda r_, s_, t, *a: tips.append(t) or real(r_, s_, t, *a))
+    _mouse(monkeypatch, at)
+    _frames(play, 2)
+    assert tid in tips, "sans fenêtre dessus, la souris montre le savoir"
+    bx, by, bw, bh = r.windows[key].box
+    play.win_moves[key] = (int(at[0] - (bx + bw / 2)), int(at[1] - (by + bh / 2)))
+    _frames(play, 3)
+    assert fenetres._inside(r.windows[key].box, *at), (r.windows[key].box, at)
+    tips.clear()
+    _frames(play, 2)
+    assert tid not in tips, "le savoir caché sous la fiche du tutoriel montre sa bulle"
+    play.win_moves.pop(key)
+    _frames(play, 3)
+    tips.clear()
+    _frames(play, 2)
+    assert tid in tips, "la fiche rendue à sa place, le savoir se montre de nouveau"
+
+
+def test_the_band_card_does_not_light_up_under_a_moved_window(monkeypatch):
+    """Joue (2026-12-09, sa partie au village, tous les savoirs) : le journal
+    glisse sur la fiche de la bande, la souris sur le journal au-dessus du
+    bouton Scinder cache dessous : l'aide de Scinder s'ouvrait au-dessus de la
+    fiche, a moitie sous le journal. Ce qui est dessine avant les fenetres lit
+    la souris par fenetres.pointer : rien ne s'allume sous une fenetre."""
+    st = _state()
+    play = _play(monkeypatch, st)
+    play.selected = _nomad(st)
+    _frames(play, 3)
+    r = play.renderer
+    rect = r.band_hits["buttons"]["split"]
+    at = (int(rect[0] + rect[2] / 2), int(rect[1] + rect[3] / 2))
+    lit = []
+    real = theme.button
+    monkeypatch.setattr(theme, "button", lambda s, rc, label, *a, **k: (lit.append(label) if (a[2] if len(a) > 2 else k.get("hover")) else None) or real(s, rc, label, *a, **k))
+    _mouse(monkeypatch, at)
+    _frames(play, 2)
+    assert "Scinder" in lit, "sans fenêtre dessus, Scinder s'allume sous la souris"
+    key = _panel("journal")(play)
+    _frames(play, 2)
+    bx, by, bw, bh = r.windows[key].box
+    play.win_moves[key] = (int(at[0] - (bx + bw / 2)), int(at[1] - (by + 60)))
+    _frames(play, 3)
+    assert fenetres._inside(r.windows[key].box, *at), (r.windows[key].box, at)
+    assert r.band_hits["buttons"]["split"] == rect, "la fiche de la bande n'a pas bougé"
+    lit.clear()
+    _frames(play, 2)
+    assert "Scinder" not in lit, "le bouton Scinder caché sous le journal s'allume"
+
+
+def test_the_news_never_go_under_the_band_card():
+    """Joue (2026-12-09, sa partie de l'an 9, le temps a la vitesse 5) : le
+    journal glisse au-dessus de la fiche de la bande, les nouvelles allaient
+    sous le journal, donc sous la fiche, qui les cachait a moitie. Elles se
+    posent a cote (a droite du panneau s'il y a la place)."""
+    W_, H_ = 1536, 864
+    card = (487, 540, 563, 310)
+    start = (1125, 62, 335, 607)
+    moved = (775, 115, 335, 555)
+    under_start = toast_box(W_, H_, start, card)
+    assert under_start[1] >= start[1] + start[3], "à sa place de départ, les nouvelles vont sous le panneau, comme avant"
+    box = toast_box(W_, H_, moved, card)
+    assert box[2] > 0 and box[3] > 0, box
+    hits = box[0] < card[0] + card[2] and box[0] + box[2] > card[0] and box[1] < card[1] + card[3] and box[1] + box[3] > card[1]
+    assert not hits, ("les nouvelles passent sous la fiche de la bande", box, card)
+    assert box[0] >= moved[0] + moved[2] or box[0] + box[2] <= moved[0], ("ni sous le journal", box, moved)

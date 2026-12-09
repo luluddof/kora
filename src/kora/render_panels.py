@@ -96,7 +96,7 @@ def _text(r, font, text, color, x, y):
 
 
 def _button(r, rect, label, on=True, active=False, font=None):
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     hover = on and rect[0] <= mx <= rect[0] + rect[2] and rect[1] <= my <= rect[1] + rect[3]
     role = "bouton_petit" if rect[3] < 30 else "bouton"
     f = theme.font(role)
@@ -105,7 +105,7 @@ def _button(r, rect, label, on=True, active=False, font=None):
 
 
 def _hover(rect) -> bool:
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     return rect[0] <= mx <= rect[0] + rect[2] and rect[1] <= my <= rect[1] + rect[3]
 
 
@@ -730,7 +730,7 @@ def draw_event_modal(r, state, ui) -> None:
     theme.panel(r.screen, lay["box"], "pierre")
     r.screen.blit(theme.medallion(event_icon(ev), 46, MOOD_STATE.get(ev.mood, "normal")), (bx + 22, by + 22))
     theme.title(r.screen, ev.title, bx + 134, by + 20, "h1")
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     theme.button(r.screen, lay["close"], "Plus tard", "second", True, _hover(lay["close"]))
     see_tip = None
     if lay["see"] is not None:

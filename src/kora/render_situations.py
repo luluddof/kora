@@ -35,7 +35,7 @@ OUTCOME = {"resolue": "Surmontée", "ratee": "Ratée", "finie": "Finie", "gagnee
 
 
 def _hover(rect) -> bool:
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     x, y, w, h = rect
     return x <= mx <= x + w and y <= my <= y + h
 

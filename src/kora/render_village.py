@@ -310,7 +310,7 @@ def draw_found(r, state, ui) -> None:
     _frame(r, lay["box"])
     bx, by, bw, bh = lay["box"]
     screen = r.screen
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     screen.blit(title_font.render("Fonder un village", True, GOLD), (bx + 24, by + 16))
     screen.blit(r.small.render("Un tournant : votre peuple cesse d'errer. On ne revient pas en arrière sans tout perdre.", True, SOFT), (bx + 26, by + 50))
     name_s = head_font.render(f"{info['name']}", True, INK)
@@ -627,7 +627,7 @@ def draw_village(r, state, ui) -> None:
     r.village_armies = [a.id for a in armies]
     title_font, head_font = _fonts(r)
     screen = r.screen
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     fenetres.backdrop(r, backdrop_rect(*r.screen.get_size()))
     _frame(r, lay["box"])
     bx, by, bw, bh = lay["box"]
@@ -1280,7 +1280,7 @@ def draw_battle(r, state, mark) -> None:
     r.fight_hits = lay
     title_font, head_font = _fonts(r)
     screen = r.screen
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     _frame(r, lay["box"])
     bx, by, bw, bh = lay["box"]
     place = rep.get("place", "")

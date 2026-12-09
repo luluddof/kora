@@ -826,7 +826,7 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
     back = _gradient_card(bw, bh, (41, 31, 24), (20, 15, 12), 8)
     screen.blit(back, (bx, by))
     _ornate_frame(screen, (bx, by, bw, bh))
-    mx, my = pygame.mouse.get_pos()
+    mx, my = fenetres.pointer()
     world = lay["world"]
     fp = _fingerprint(state, tribe)
     states = _states(state, world, fp)
@@ -1543,7 +1543,7 @@ def _detail(r, state, tribe, lay, pick, states, head_font) -> None:
     else:
         _column(r, right, "CE QU'IL DEMANDE", missing_first(need), lay)
     if st != "connu":
-        mx, my = pygame.mouse.get_pos()
+        mx, my = fenetres.pointer()
         rect = lay["learn"]
         on = st == "disponible"
         hover = on and rect[0] <= mx <= rect[0] + rect[2] and rect[1] <= my <= rect[1] + rect[3]

@@ -189,13 +189,13 @@ def draw_trade(r, state, ui) -> None:
         return
     title_font, head_font = _fonts(r)
     screen = r.screen
-    mx, my = pygame.mouse.get_pos()
     partners = goods.partners(state, state.viewer)
     routes = routes_shown(state)
     cands = candidates(state)
     w, h = screen.get_size()
     lay = trade_layout(w, h, len(routes), len(partners), len(cands))
     lay = fenetres.place(r, "screen:commerce", lay, hit=lambda x, y: trade_hit(r.trade_hits, x, y, r.trade_partners, len(r.trade_routes), r.trade_candidates), ys=("cand_top",))
+    mx, my = fenetres.pointer()
     r.trade_hits = lay
     r.trade_partners = partners[:MAX_PARTNERS_SHOWN]
     r.trade_routes = routes[:MAX_ROUTES_SHOWN]
