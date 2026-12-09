@@ -181,7 +181,8 @@ def test_the_forecast_counts_the_camp_and_comes_true(monkeypatch):
 
 def _forget(st) -> None:
     """Les memos de l'ecran : la prochaine image les refait."""
-    for memo in ("_objectifs", "_screen_view", "_forecast_shown"):
+    from src.kora.gamestate import SCREEN_MEMOS
+    for memo in SCREEN_MEMOS:
         st.__dict__.pop(memo, None)
 
 
@@ -275,9 +276,7 @@ def test_a_full_reserve_says_why_it_does_not_last_and_what_helps():
     st.tribes[st.viewer].knowledge.add("fumage")
     tech.invalidate()
     band.stock = bands.stock_max(band, st)
-    st.__dict__.pop("_objectifs", None)
-    st.__dict__.pop("_screen_view", None)
-    st.__dict__.pop("_forecast_shown", None)
+    _forget(st)
     prov = bands.provisions(st, band)
     if bands.food_verdict(prov) in ("vide", "juste"):
         said = _said(st, band)
@@ -326,16 +325,20 @@ def test_a_land_in_reach_is_named_and_the_advice_comes_true(monkeypatch):
     # Ce que voit le joueur d'abord : une terre nommee (avant ce tour : "Changez
     # de terre pour une plus riche", sans dire laquelle).
     said = _said(st, band)
-    assert "menez-la à " in said.lower() and " lieues à l'est" in said, said
+    assert "menez-la au repère (" in said.lower() and " lieues à l'est" in said, said
     land = situations.better_land(st, band, prov)
     assert land is not None and land["cap"] == "à l'est", land
-    assert f"menez-la à {land['lieues']} lieues à l'est" in said.lower(), said
-    # Le monde ne relit pas la memoire de l'ecran.
+    assert f"menez-la au repère ({land['lieues']} lieues à l'est" in said.lower(), said
+    # Son repere est sur la carte (render.draw_advice_marks) : le lieu du conseil.
+    tip = situations.plan_of(st, band)[0]
+    assert tip["kind"] == "lieu" and tip["marks"][0]["hex"] == land["hex"], tip
+    # Le monde ne relit pas la memoire de l'ecran (le plan d'hiver).
     st.__dict__["_risk_pending"] = True
     try:
         clean = situations._risk_disette(None, st, st.viewer)
-        for key in st.__dict__.get("_better_land", {}):
-            st.__dict__["_better_land"][key] = {**land, "lieues": 99}
+        for tid, (exact, coarse, plan) in list(st.__dict__.get("_winter_plan", {}).items()):
+            fake = {bid: [{**t, "text": t["text"] + " (99 lieues)"} for t in tips] for bid, tips in plan.items()}
+            st.__dict__["_winter_plan"][tid] = (exact, coarse, fake)
         assert situations._risk_disette(None, st, st.viewer) == clean
         assert "99 lieues" not in clean
     finally:
@@ -481,7 +484,8 @@ def test_a_cache_of_her_people_in_reach_is_named_and_the_advice_comes_true(monke
     assert "ramenez-la à la cache de votre peuple" in said.lower(), said
     land = situations.better_land(st, band, prov)
     assert land is not None and land["site"] == "cache" and land["hex"] == here, land
-    assert f"ramenez-la à la cache de votre peuple, à {land['lieues']} lieues" in said.lower() and "vivres ;" in said, said
+    assert f"ramenez-la à la cache de votre peuple, au repère ({land['lieues']} lieues" in said.lower(), said
+    assert f"; {land['store']} vivres)" in said, said
     assert bands.set_goto(st, band.id, here)
     for _ in range(40):
         if not band.path:

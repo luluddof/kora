@@ -35,6 +35,8 @@ COL_X = 10
 COL_W = 286
 ALERT_H = 30
 TONE_COLOR = {"danger": C.mauvais, "alerte": C.alerte, "info": C.braise}
+# Les lignes d'une bulle des vivres (objectifs.food_rows) : leur ton.
+ROW_TONES = {"mauvais": C.mauvais, "alerte": C.alerte, "bon": C.bon, "info": C.lin, "conseil": C.savoir}
 
 
 def _hover(rect) -> bool:
@@ -165,6 +167,10 @@ def draw_alerts(r, state, top: int | None = None, at: dict | None = None) -> int
         if over:
             cut = theme.font(role).size(a["text"])[0] > COL_W - 60
             rows = ([(a["text"], col, "petit_gras")] if cut or a.get("tip") else []) + ([(a["tip"], C.lin)] if a.get("tip") else [])
+            if a.get("rows"):
+                # Les vivres d'une bande : les lignes courtes de la bulle de sa
+                # fiche (objectifs.food_rows), une chose par ligne.
+                rows = [(a["text"], col, "petit_gras")] + [(text, ROW_TONES.get(tone, C.lin), "mini") for text, tone in a["rows"]]
             if rows:
                 tips = r.__dict__.setdefault("_alert_tip", [])
                 tips[:] = [(rows, rect)]

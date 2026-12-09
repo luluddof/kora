@@ -165,6 +165,9 @@ CARD_SEEN = 2.0
 # quatrieme tour : une nouvelle qui s'effacait sous le clic, la bande partait
 # pour quatre semaines).
 GHOST_CLICK = 0.5
+# La souris posee tant de secondes sur un lieu, une bande choisie : ce que
+# couterait d'y aller (objectifs.march_chips) se cherche.
+HOVER_GO_REST = 0.25
 
 
 def keep_toasts(toasts: list) -> list:
@@ -1049,6 +1052,19 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         said += "" if said.endswith((".", "!", "?", ")")) else "."
         toast.update(text=f"{said} {call}", age=0.0, life=RESEARCH_TOAST_LIFE, action="tab_savoirs", key=None)
 
+    def _march_hover(self, hx) -> list:
+        band = self.state.bands.get(self.selected) if self.selected is not None else None
+        if hx is None or band is None or band.tribe_id != self.state.viewer:
+            self._go_seen = None
+            return []
+        seen = getattr(self, "_go_seen", None)
+        if seen is None or seen[0] != (band.id, hx):
+            self._go_seen = ((band.id, hx), self.now)
+            return []
+        if self.now - seen[1] < HOVER_GO_REST:
+            return []
+        return objectifs.march_chips(self.state, band, hx)
+
     def show_place(self, where) -> None:
         """Montrer un lieu (une nouvelle, une alerte, une bataille) : la camera
         y glisse, sans saut, et le pose dans la carte libre, jamais sous un
@@ -1451,6 +1467,11 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 if hit is not None:
                     shape = self.renderer._planet_for(self.state.world).terrain_at(hit[0], hit[1])
                     hover_info["terrain_fr"] = terrain_fr(shape)
+                # CE QUE COUTERAIT D'Y ALLER (objectifs.march_chips ; 2026-12-09,
+                # tour 6) : une de vos bandes choisie, la souris sur un lieu ;
+                # cherche une fois la souris posee (HOVER_GO_REST : un chemin et
+                # une prevision, pas a chaque case traversee).
+                hover_info["go"] = self._march_hover(hx if token is None else None)
         # Une de vos bandes choisie, la souris sur un etranger : ce que
         # donnerait l'attaque (orders.attack_preview), a la place de la case.
         self.ui["attack_preview"] = None

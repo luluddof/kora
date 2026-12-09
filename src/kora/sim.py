@@ -179,10 +179,10 @@ from src.kora.world import (  # noqa: F401
     local_winter_weeks,
 )
 from src.kora.ai import decide_ai, decide_ai_steps
+# La famine (la meme regle que la prevision des vivres : bands.forecast "dead").
+from src.kora.population import FAMINE_RATE, famine_loss  # noqa: F401
 
-# Famine progressive : part de la bande qui meurt par semaine
-# = part de nourriture manquante x FAMINE_RATE (minimum 1 mort).
-FAMINE_RATE = 0.15
+# Famine progressive : population.famine_loss, FAMINE_RATE (importes plus haut).
 # Le prestige d'hiver ne regarde que les 4 dernieres semaines de l'hiver.
 WINTER_TAIL_WEEK = 49
 # Par mois ; une partie longue : les peuples grandissent lentement
@@ -646,12 +646,6 @@ def _note_spotted_enemies(state: GameState) -> None:
             tribe = state.tribes.get(band.tribe_id)
             name = tribe.name if tribe else "ennemie"
             note(state, LogKind.DECOUVERTE, f"Des {name} ont été aperçus.", to=me)
-
-
-def famine_loss(population: int, missing_share: float) -> int:
-    if population <= 0 or missing_share <= 0:
-        return 0
-    return min(population, max(1, round(population * missing_share * FAMINE_RATE)))
 
 
 def collect_food(state: GameState) -> None:

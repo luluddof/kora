@@ -92,7 +92,8 @@ from src.kora import (
     theme,
 )
 from src.kora.sim import band_count_line, band_hunger, band_lines, band_slot_order, band_summary, fight_lines, hex_inspect, inspect_lines
-from src.kora.bands import costs_of
+from src.kora.bands import costs_of, provisions
+from src.kora import situations as _situations
 from src.kora import memory
 from src.kora.gamestate import GameState, between, held_hit, human_dead, log_of, screen_held
 from src.kora.types import Hex, Season
@@ -1266,6 +1267,7 @@ class Renderer:
                 globe_pitch,
                 globe_roll,
             )
+            self.draw_advice_marks(state, state.bands[selected_id], spots, zoom, globe_yaw, globe_pitch, globe_roll)
         for tag, tx, ty in tags:
             tw = self.tiny.size(tag)[0]
             self._outlined_text(self.tiny, tag, (250, 246, 232), tx + tw / 2, ty)
@@ -1555,7 +1557,7 @@ class Renderer:
             # Un village se gere dans son ecran (render_village.py).
             self.band_hits = {}
             return
-        info, lines, gauges, (slot_text, slot_col, slot_tip) = card_view(state, band)
+        info, lines, gauges, (slot_text, slot_col, slot_tip), chips = card_view(state, band)
         w, h = self.screen.get_size()
         # Tout se lit (2026-12-02, le testeur : « (1/8 ban… », « Bougez,
         # scindez, ou n… ») : le lieu passe sous le titre s'ils ne tiennent
@@ -1576,7 +1578,7 @@ class Renderer:
             slot = theme.wrap(small, slot_text, bw - 40) if slot_text else []
             self._memo(key, slot)
         avoid = (self.side_hits or {}).get("box")
-        layout = band_card_layout(w, h, 1 + len(rest) + SLOT_ROWS, avoid, extra=GAUGE_H + (16 if head_two else 0))
+        layout = band_card_layout(w, h, 1 + len(rest) + SLOT_ROWS, avoid, extra=GAUGE_H + CHIP_EXTRA + (16 if head_two else 0))
         if layout.get("hidden"):
             # Le panneau ouvert prend la place : la fiche revient quand il se ferme.
             self.band_hits = {}
@@ -1609,10 +1611,28 @@ class Renderer:
         for i, g in enumerate(gauges):
             gx = bx + 24 + i * (gw + gap)
             theme.gauge(self.screen, (gx, gy, gw, 46), g["frac"], g["label"], g["value"], g["color"], g["note"], g.get("note_color"))
+            if g.get("trend"):
+                # LE SENS DU NOMBRE (la barre du haut : _trend) : une pointe qui
+                # monte (vert) ou descend (rouge), devant la valeur.
+                vw = theme.font("petit_gras").size(g["value"])[0]
+                up = g["trend"] > 0
+                theme._arrow(self.screen, gx + gw - vw - 11, gy + 4, up, C.bon if up else C.mauvais)
             for m in g.get("marks", ()):
+                if isinstance(m, tuple):
+                    # Une marque a sa couleur (l'hiver : ce que la reserve doit
+                    # tenir pour le passer), plus haute que la rainure.
+                    frac, mcol = m
+                    mx_ = gx + min(gw - 2, int(gw * frac))
+                    pygame.draw.line(self.screen, mcol, (mx_, gy + 15), (mx_, gy + 31), 2)
+                    continue
                 mx_ = gx + int(gw * m)
                 pygame.draw.line(self.screen, C.os, (mx_, gy + 17), (mx_, gy + 29), 1)
-            if g.get("tip"):
+            if g.get("rows"):
+                rows = [(g["label"], C.os, "petit_gras")] + [(text, ROW_TONES.get(tone, C.lin), "mini") for text, tone in g["rows"]]
+                if g.get("marks"):
+                    rows.append(("La marque bleue : ce que la réserve doit tenir pour passer l'hiver (rouge : plus que son maximum).", C.cendre, "mini"))
+                tips.append(((gx - 4, gy - 4, gw + 8, GAUGE_H), rows))
+            elif g.get("tip"):
                 tips.append(((gx - 4, gy - 4, gw + 8, GAUGE_H), [(g["label"], C.os, "petit_gras"), (g["tip"], C.lin, "mini")]))
         yy = gy + GAUGE_H
         # Les lignes : le compte des bandes en gris, les gens et ce qu'ils
@@ -1623,15 +1643,36 @@ class Renderer:
             col = C.cendre if i == count_at else (C.lin if i < plain_end else C.ocre_jaune)
             theme.text(self.screen, line, "petit", col, (bx + 24, yy), bw - 40)
             yy += 18
-        # La place fixe : SLOT_ROWS lignes, toujours (vide si rien ne menace) ;
-        # plus longue, elle se coupe et se lit en entier dans sa bulle.
+        # La place fixe, toujours la (vide si rien ne menace) : une rangee de
+        # pastilles (les vivres a voir : objectifs.food_chips), puis une ligne
+        # courte ; le detail dans la bulle (2026-12-09, le joueur : "plus de
+        # donnees, pas de paves").
+        slot_h = 18 * SLOT_ROWS + 4 + CHIP_EXTRA
+        top = yy
+        self.band_hits["advice"] = None
+        if chips:
+            rects = draw_chips(self.screen, chips, bx + 22, yy - 3, bw - 44)
+            # LE CONSEIL QUI NOMME UN LIEU : un clic sur sa pastille, la
+            # camera glisse jusqu'a son repere (render.draw_advice_marks ;
+            # sous la fiche, on ne le voyait pas).
+            mark = next((t["marks"][0]["hex"] for t in _situations.plan_of(state, band) if t["marks"]), None)
+            for (_icon, _label, tone), rect in zip(chips, rects):
+                if tone == "conseil" and rect is not None and mark is not None:
+                    self.band_hits["advice"] = (rect, mark)
+                    if _contains(rect, mx, my):
+                        pygame.draw.rect(self.screen, C.savoir, rect, 1, border_radius=3)
+            yy += 18 + CHIP_EXTRA
+            slot = slot[:1]
         for k, row in enumerate(slot[:SLOT_ROWS]):
-            if k == SLOT_ROWS - 1 and len(slot) > SLOT_ROWS:
+            if k == len(slot[:SLOT_ROWS]) - 1 and len(slot) > SLOT_ROWS:
+                row = row.rstrip(" .,;:") + " …"
+            elif chips and len(theme.wrap(small, slot_text, bw - 40)) > 1:
                 row = row.rstrip(" .,;:") + " …"
             theme.text(self.screen, row, "petit", slot_col, (bx + 24, yy + 18 * k), bw - 40)
+        yy = top
         if slot_tip:
-            tips.append(((bx + 16, yy - 2, bw - 32, 18 * SLOT_ROWS + 4), slot_tip))
-        self.band_hits["slot"] = (bx + 16, yy - 2, bw - 32, 18 * SLOT_ROWS + 4)
+            tips.append(((bx + 16, yy - 2, bw - 32, slot_h), slot_tip))
+        self.band_hits["slot"] = (bx + 16, yy - 2, bw - 32, slot_h)
         self.band_hits["gauges"] = [rect for rect, _rows in tips if rect[1] < yy - 2]
         for rect, rows in tips:
             if _contains(rect, mx, my):
@@ -1672,7 +1713,10 @@ class Renderer:
             if hover:
                 hint = HALT_HINT
             theme.button(self.screen, halt_rect, head, "second", True, hover, key_hint=key_hint, role="bouton_petit")
-        warn = hint != BAND_HINT and hint not in hints.values() and hint != HALT_HINT
+        advice = self.band_hits.get("advice")
+        if advice is not None and _contains(advice[0], mx, my):
+            hint = ADVICE_HINT
+        warn = hint != BAND_HINT and hint not in hints.values() and hint != HALT_HINT and hint != ADVICE_HINT
         col = C.alerte if warn else C.cendre
         mini = theme.font("mini")
         room = bw - 32 - (halt_rect[2] + 8 if halt_rect else 0)
@@ -2358,18 +2402,95 @@ class Renderer:
             unit = "semaine" if weeks <= 1 else "semaines"
             font = theme.font("petit_gras")
             text = f"{weeks} {unit}"
-            label = self._route_label_place(font.size(text), ex, ey)
+            # CE QUE LA MARCHE COUTE (2026-12-09, tour 6, le testeur : une
+            # bande partie sans vivres en plein hiver est morte en route, rien
+            # ne le disait) : les morts que la prevision compte en chemin
+            # (bands.provisions "dead_walk"), une tete de mort et "-4".
+            dead = 0
+            if band.tribe_id == state.viewer and not band.village and band.kind != "armee":
+                prov = provisions(state, band)
+                dead = prov.get("dead_walk", 0) if prov is not None else 0
+            cost = f"−{dead}" if dead else ""
+            cw = (font.size(cost)[0] + 18) if cost else 0
+            tw, th = font.size(text)
+            label = self._route_label_place((tw + cw, th), ex, ey)
             keep = getattr(self, "keep_rects", None)
             if label is not None:
                 lx, ly, lw, lh = label
-                self._outlined_text(font, text, C.os, lx + lw / 2, ly + lh / 2)
-                self.route_label = (label, text)
+                self._outlined_text(font, text, C.os, lx + tw / 2, ly + lh / 2)
+                if cost:
+                    self.screen.blit(theme.icon("danger", 14, C.mauvais), (lx + tw + 4, ly + (lh - 14) // 2))
+                    self._outlined_text(font, cost, C.mauvais, lx + tw + 18 + font.size(cost)[0] / 2, ly + lh / 2)
+                self.route_label = (label, text + (f" ({cost})" if cost else ""))
                 # Le but et sa duree : la fiche d'un lieu ne s'y pose pas (2026-12-03 :
                 # pres de la bande, elle cachait "2 semaines", ce qu'on venait d'ordonner).
                 if keep is not None:
                     keep.append((lx - 2, ly - 2, lw + 4, lh + 4))
             if keep is not None:
                 keep.append((ex - 9, ey - 9, 18, 18))
+
+    def draw_advice_marks(self, state, band, spots, zoom, globe_yaw, globe_pitch, globe_roll) -> None:
+        """LE REPERE DU CONSEIL SUR LA CARTE (2026-12-09, le joueur : "un
+        visuel et une UI clairs" ; pour un lieu conseille, un repere plutot que
+        la phrase "Menez-le a 4 lieues au sud-est") : le premier conseil du
+        plan d'hiver de la bande choisie (situations.plan_of) qui nomme des
+        lieux ; une ligne pointillee de la bande au lieu, un anneau, et la
+        marche ("1 sem.", et "-2" avec une tete de mort si la prevision compte
+        des morts en chemin). Un clic dessus y mene la bande (clic : aller)."""
+        if band.tribe_id != state.viewer or band.village or band.kind == "armee" or band.id not in spots:
+            return
+        tips = _situations.plan_of(state, band)
+        tip = next((t for t in tips if t["marks"]), None)
+        if tip is None:
+            return
+        world = state.world
+        sw, sh = self.screen.get_size()
+        gcx, gcy, focal, dist = view_params(zoom, sw, sh, HUD_HEIGHT)
+        bx, by, _r = spots[band.id]
+        font = theme.font("mini_gras")
+        keep = getattr(self, "keep_rects", None)
+        for mark in tip["marks"]:
+            c, r = points.to_colrow(*points.center(mark["hex"]))
+            if world.wrap_x:
+                c0 = points.to_colrow(*points.center(band.position))[0]
+                while c - c0 > world.width / 2:
+                    c -= world.width
+                while c0 - c > world.width / 2:
+                    c += world.width
+            end = point_to_globe_screen(c, r, world, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
+            if end is None or math.hypot(end[0] - gcx, end[1] - gcy) + 8 > focal * limb_radius(dist):
+                continue
+            ex, ey = int(end[0]), int(end[1])
+            theme.dotted(self.screen, (int(bx), int(by)), (ex, ey), C.savoir, gap=7, r=2)
+            # La fleche : sa pointe touche le disque, du cote de la bande.
+            span = math.hypot(ex - bx, ey - by)
+            if span > 40:
+                ux, uy = (ex - bx) / span, (ey - by) / span
+                tx, ty = ex - ux * 15, ey - uy * 15
+                head = [(tx, ty), (tx - ux * 10 - uy * 6, ty - uy * 10 + ux * 6), (tx - ux * 10 + uy * 6, ty - uy * 10 - ux * 6)]
+                pygame.draw.polygon(self.screen, C.savoir, head)
+                pygame.draw.polygon(self.screen, C.nuit, head, 1)
+            # Un drapeau sur un disque de la couleur du conseil (le savoir).
+            pygame.draw.circle(self.screen, C.nuit, (ex, ey), 14)
+            pygame.draw.circle(self.screen, C.savoir, (ex, ey), 12)
+            self.screen.blit(theme.icon("zones", 16, C.nuit), (ex - 8, ey - 8))
+            font = theme.font("petit_gras")
+            # Scinder : la moitie qui y va ("½").
+            text = ("½ · " if mark.get("half") else "") + f"{mark['weeks']} sem."
+            cost = f"−{mark['dead']}" if mark.get("dead") else ""
+            tw, th = font.size(text)
+            cw = (font.size(cost)[0] + 17) if cost else 0
+            label = self._route_label_place((tw + cw, th), ex + 6, ey)
+            if label is not None:
+                lx, ly, lw, lh = label
+                self._outlined_text(font, text, C.os, lx + tw / 2, ly + lh / 2)
+                if cost:
+                    self.screen.blit(theme.icon("danger", 13, C.mauvais), (lx + tw + 3, ly + (lh - 13) // 2))
+                    self._outlined_text(font, cost, C.mauvais, lx + tw + 17 + font.size(cost)[0] / 2, ly + lh / 2)
+                if keep is not None:
+                    keep.append((lx - 2, ly - 2, lw + 4, lh + 4))
+            if keep is not None:
+                keep.append((ex - 15, ey - 15, 30, 30))
 
     def _route_label_place(self, size, ex: int, ey: int):
         """OU POSER "3 semaines" pres du but du chemin (2026-12-08, quatrieme
@@ -2796,6 +2917,14 @@ class Renderer:
                 tw = min(INSPECT_MAX_W, max([f0.size(lines[0])[0]] + [f1.size(line)[0] for line in lines[1:]]) + 30)
                 self._memo(key, tw)
             th = 18 + 24 + 18 * max(0, len(self._wrapped(lines, tw)) - 1)
+            go = hover_info.get("go")
+            if go:
+                # CE QUE COUTERAIT D'Y ALLER (objectifs.march_chips) : une rangee
+                # de pastilles sous le titre.
+                fg = theme.font("mini_gras")
+                chips_w = fg.size("Y aller")[0] + 10 + sum(fg.size(label)[0] + 36 for _i, label, _t in go)
+                tw = max(tw, min(INSPECT_MAX_W + 120, chips_w + 30))
+                th += 24
             self._hover_card = (hover_info, mx, my, tw, th)
 
     def _draw_pin_close(self, rect) -> None:
@@ -2894,6 +3023,10 @@ class Renderer:
             if i == 0:
                 theme.text(self.screen, line, "h3", C.os, (x + 14, yy), bw - 26)
                 yy += 24
+                if info.get("go") and not pinned:
+                    lw = theme.text(self.screen, "Y aller", "mini_gras", C.cendre, (x + 14, yy + 2), 80)
+                    draw_chips(self.screen, info["go"], x + 14 + lw + 10, yy, bw - 38 - lw)
+                    yy += 24
             else:
                 theme.text(self.screen, line, "petit", C.lin, (x + 14, yy), bw - 26)
                 yy += 18
@@ -3252,9 +3385,18 @@ def band_gauges(state, band, info) -> list[dict]:
     stock, cap = band.stock, max(1.0, float(view["prov"]["cap"])) if view is not None else 1.0
     if view is not None:
         col = TONE_COLORS[view["tone"]]
+        # LA MARQUE DE L'HIVER (2026-12-09, le joueur : "plus de donnees") : ce
+        # que la reserve doit tenir pour passer l'hiver (objectifs.band_food
+        # "winter_need") ; au bout, en rouge, quand meme pleine elle n'y
+        # suffit pas.
+        need = view.get("winter_need") or 0.0
+        marks = ()
+        if need >= 1:
+            marks = ((min(1.0, need / cap), C.froid if need <= cap else C.mauvais),)
         out.append({
             "label": "Vivres", "value": f"{stock:.0f}", "frac": stock / cap, "color": col, "note": view["note"],
-            "note_color": col if col is not C.bon else None, "tip": view["tip"],
+            "note_color": col if col is not C.bon else None, "tip": view["tip"], "rows": view.get("rows"),
+            "trend": band_trend(state, band), "marks": marks,
         })
     if band.kind == "armee":
         out.append({"label": "Force", "value": f"{info.get('force', 0):.0f}", "frac": min(1.0, band.population / 200.0), "color": C.ocre_jaune, "note": f"{band.population} guerriers",
@@ -3305,7 +3447,62 @@ def band_slot(state, band, info) -> tuple[str, tuple, list]:
     if view is None:
         return "", C.lin, []
     col = {"mauvais": C.mauvais, "alerte": C.alerte}.get(view["tone"], C.lin)
-    return view["line"], col, [("Les vivres", C.os, "petit_gras"), (view["tip"], C.lin, "mini")]
+    rows = [(text, ROW_TONES.get(tone, C.lin), "mini") for text, tone in view.get("rows") or []]
+    return view["line"], col, [("Les vivres", C.os, "petit_gras")] + rows
+
+
+def band_chips(state, band, info) -> list:
+    """Les pastilles de la place fixe (objectifs.food_chips) ; aucune quand un
+    ordre est bloque (la place fixe le dit)."""
+    if band_slot_order(info):
+        return []
+    view = _objectifs.band_food(state, band)
+    return list(view.get("chips") or []) if view is not None else []
+
+
+# La pastille d'une fiche : sa couleur selon son sens.
+CHIP_COLORS = {"perte": C.mauvais, "gain": C.bon, "alerte": C.alerte, "conseil": C.savoir, "neutre": C.lin}
+# Les tons des lignes d'une bulle des vivres (objectifs.food_rows).
+ROW_TONES = {"mauvais": C.mauvais, "alerte": C.alerte, "bon": C.bon, "info": C.lin, "conseil": C.savoir}
+# Ce que la rangee de pastilles prend de plus qu'une ligne.
+CHIP_EXTRA = 6
+# L'aide de la pastille du conseil (un clic : la carte montre son repere).
+ADVICE_HINT = "Clic : la carte montre le repère du conseil."
+
+
+def draw_chips(surf, chips, x: int, y: int, width: int) -> list:
+    """Une rangee de pastilles (icone, texte, sens) ; la derniere qui ne
+    tient pas est coupee (theme.fit), jamais perdue (sa bulle : la place
+    fixe). Rend le rectangle de chacune ((x, y, l, h), ou None)."""
+    f = theme.font("mini_gras")
+    cx = x
+    rects = []
+    for icon, label, tone in chips:
+        room = x + width - cx
+        if room < 60:
+            rects.append(None)
+            continue
+        need = f.size(label)[0] + 14 + 16
+        if need > room:
+            label = theme.fit(f, label, room - 30)
+        cw = theme.chip(surf, cx, y, label, CHIP_COLORS.get(tone, C.lin), icon)
+        rects.append((cx, y, cw, f.get_height() + 4))
+        cx += cw + 6
+    return rects
+
+
+def band_trend(state, band) -> int:
+    """LE SENS DE SES VIVRES SUR UN MOIS (+1, -1, 0), comme la barre du haut
+    (_trend) : une valeur par semaine, gardee sur la partie (l'ecran)."""
+    hist = state.__dict__.setdefault("_band_hist", {})
+    weeks = hist.setdefault(band.id, {})
+    weeks[state.tick_count] = {"stock": band.stock}
+    for old in sorted(weeks)[:-9]:
+        del weeks[old]
+    if len(hist) > 64:
+        for bid in [b for b in hist if b not in state.bands]:
+            del hist[bid]
+    return _trend(weeks, state.tick_count, "stock", band.stock, max(2.0, 0.03 * band.population))
 
 
 def learnable_now(state) -> bool:
@@ -3434,7 +3631,7 @@ def card_view(state, band) -> tuple:
     deux semaines (shown_between_weeks)."""
     def make():
         info = band_summary(state, band.id)
-        return info, band_lines(info), band_gauges(state, band, info), band_slot(state, band, info)
+        return info, band_lines(info), band_gauges(state, band, info), band_slot(state, band, info), band_chips(state, band, info)
     return shown_between_weeks(state, f"fiche:{band.id}", make)
 
 

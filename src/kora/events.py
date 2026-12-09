@@ -1547,10 +1547,15 @@ def warm_target(state, band, walk_max: int = WARM_WALK, tries: int = WARM_LOOK) 
         go = _bands.forecast(state, _placed(band, start, path))
         if go["short"] > here["short"]:
             continue
+        # CE QUE LA MARCHE COUTERA (2026-12-09, tour 6, le testeur : la marche
+        # de 8 semaines s'est faite a 0 vivre en plein hiver, 4 morts que la
+        # carte ne disait pas) : les morts que la prevision compte en chemin
+        # (bands.forecast "dead_walk" : la meme que la fiche de la bande).
         return {
             "hex": h, "walk": len(route), "weeks": there["winter_weeks"], "food": food,
             "here_weeks": here_weeks, "here_food": here_food, "need": band.population,
             "cap": points.heading8(world, band, h), "max_cost": max_cost, "max_nodes": max_nodes,
+            "dead_walk": go.get("dead_walk", 0), "dead": go.get("dead", 0),
         }
     return None
 
@@ -1856,12 +1861,12 @@ def _chip_text(state, inst, effect) -> str:
     void = void_reason(state, inst, effect)
     if void and effect_text(effect):
         return f"sans effet : {void}"
-    said = _said(state, inst, effect)
+    said = _said(state, inst, effect, chip=True)
     short = short_reason(state, inst, effect) if said else ""
     return f"{said} ({short})" if short else said
 
 
-def _said(state, inst, effect) -> str:
+def _said(state, inst, effect, chip: bool = False) -> str:
     """Le texte d'un effet pour CETTE carte : le savoir en cours par son nom,
     la bande par son nom (un campement « là où est le clan de Maesen »),
     combien partent camper, combien reviennent, ou va la bande qui part vers
@@ -1871,8 +1876,11 @@ def _said(state, inst, effect) -> str:
         target = _warm_of(state, _band(state, inst), effect[1])
         if target is not None:
             cap = francais.au_cap(target["cap"])
+            # Le prix de la marche : une pastille a part (summary_chips), ici
+            # dans la phrase du detail.
+            cost = f", environ {francais.nombre(target['dead_walk'], 'mort')} en route" if target.get("dead_walk") and not chip else ""
             return (
-                f"part {cap}, {target['walk']} sem. de marche : un hiver de {target['weeks']} sem. "
+                f"part {cap}, {target['walk']} sem. de marche{cost} : un hiver de {target['weeks']} sem. "
                 f"({target['here_weeks']} ici), {target['food']:.0f} vivres par sem. ({target['here_food']:.0f} ici)"
             )
     if kind == "camp" and _band(state, inst) is not None:
@@ -1908,6 +1916,11 @@ def summary_chips(state, inst, opt: Option) -> list[tuple[str, str]]:
             if text:
                 none = void_reason(state, inst, e) or short_reason(state, inst, e).endswith(NOTHING)
                 out.append((text, "neutre" if none else effect_tone(e)))
+                if e[0] == "goto_warm" and not none:
+                    # Le prix de la marche, a part, en rouge : "-4 en route".
+                    target = _warm_of(state, _band(state, inst), e[1]) if _band(state, inst) is not None else None
+                    if target is not None and target.get("dead_walk"):
+                        out.append((f"−{target['dead_walk']} morts en route", "perte"))
         return out
 
     if opt.outcomes:

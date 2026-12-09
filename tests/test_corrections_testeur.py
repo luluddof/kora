@@ -223,8 +223,12 @@ def test_the_warning_names_the_true_cause_and_only_possible_gestures():
     warn = bands.food_warning(st, band)
     assert warn is not None and bands.short_now(band, warn)
     text = situations.food_warning_text(st, band, warn)
-    assert "ne nourrit pas" in text and "hiverne" not in text
-    assert ("grande chasse" in text) == decisions.hunt_feeds(st, band.tribe_id, band)
+    assert "hiverne" not in text
+    # La cause et les gestes : dans la bulle de la fiche et de l'alerte
+    # (objectifs.food_rows ; 2026-12-09, tour 6 : la nouvelle tient en une phrase).
+    rows = " ".join(t for t, _tone in objectifs.band_food(st, band)["rows"])
+    assert "La cause : la collecte d'ici ne la nourrit pas" in rows, rows
+    assert ("grande chasse" in rows) == decisions.hunt_feeds(st, band.tribe_id, band), rows
     alone = bands.forage_now(st, band)
     other = next(b for b in st.bands.values() if b.id != band.id)
     old = other.position
@@ -424,11 +428,13 @@ def test_a_clan_hibernates_where_he_is():
     real = chiefs.is_chief_band
     try:
         chiefs.is_chief_band = lambda _st, _b: False
+        # (2026-12-09, tour 6 : la nouvelle tient en une phrase ; le genre
+        # se lit dans "le clan", et dans le conseil : "-le".)
         text = situations.food_warning_text(st, band, prov)
-        assert "le clan " in text and " où il est" in text, text
-        assert " où elle est" not in text, text
+        assert text.startswith("Le clan ") and " elle" not in text and "-la" not in text, text
         chiefs.is_chief_band = lambda _st, _b: True
+        st.__dict__.pop("_winter_plan", None)
         text = situations.food_warning_text(st, band, prov)
-        assert "la bande " in text and " où il est" not in text, text
+        assert text.startswith("La bande ") and " il " not in text and "-le" not in text, text
     finally:
         chiefs.is_chief_band = real

@@ -30,6 +30,19 @@ from __future__ import annotations
 from src.kora import francais
 from src.kora import systems, units
 
+# Famine progressive : part de la bande qui meurt par semaine = part de
+# nourriture manquante x FAMINE_RATE (minimum 1 mort). Ici (et non dans sim)
+# pour que la prevision des vivres (bands.forecast : "dead") compte les morts
+# avec la meme regle (2026-12-09, tour 6).
+FAMINE_RATE = 0.15
+
+
+def famine_loss(population: int, missing_share: float) -> int:
+    if population <= 0 or missing_share <= 0:
+        return 0
+    return min(population, max(1, round(population * missing_share * FAMINE_RATE)))
+
+
 # Les naissances d'une bande, par mois ; une partie longue : les peuples
 # grandissent lentement (sim.update_population_steps ; bands.provisions les
 # prevoit).
