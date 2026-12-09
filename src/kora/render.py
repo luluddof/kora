@@ -1177,6 +1177,9 @@ class Renderer:
         set_tree_hidden(draws.hidden(state))
         self._draw_sphere(state, globe_yaw, globe_pitch, zoom, globe_roll)
         gcx, gcy, focal, dist = view_params(zoom, w, h, HUD_HEIGHT)
+        # La vue de cette image (le lieu promis d'une carte se marque au
+        # survol de son option : render_panels.draw_event_modal).
+        self.globe_view = (globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
         if self.map_mode == "commerce":
             self.draw_trade_routes(state, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
         self.draw_sites(state, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
@@ -1185,6 +1188,9 @@ class Renderer:
         spots = band_screen_positions(
             state, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist
         )
+        # Ou sont les jetons cette image (la fiche de la bande s'en ecarte :
+        # draw_band_card).
+        self.pawn_spots = spots
         tags = []
         # Les signes de la marche : dessines en dernier, par-dessus les chemins.
         heads = []
@@ -1197,6 +1203,20 @@ class Renderer:
         # "3 semaines" au bout du chemin de la bande choisie, tel qu'il est
         # dessine ((rect, texte), ou None : _route_label_place).
         self.route_label = None
+        # LES ETIQUETTES DE LA CARTE NE SE CHEVAUCHENT PAS (2026-12-09,
+        # sixieme tour, le testeur : « 1 s50aine », « 2 s49naines » : la duree
+        # d'une marche posee sur le nombre de la bande voisine). Chaque image,
+        # les jetons d'abord, puis les etiquettes par ordre d'importance (les
+        # nombres de vos bandes, ceux des autres, la duree du chemin, les noms
+        # des peuples) : chacune prend la premiere de ses places qui ne touche
+        # ni un jeton ni une etiquette deja posee (label_spot).
+        self.label_board = []
+        # Les etiquettes posees cette image ((texte, rect) : les tests).
+        self.map_labels = []
+        pawns = []
+        # Vers ou marche chaque unite (la pointe et le chemin partent de ce
+        # cote du jeton : son nombre se pose de l'autre).
+        marching = {}
         for band_id, (bx, by, radius) in spots.items():
             band = state.bands[band_id]
             if bx < -40 or by < -40 or bx > w + 40 or by > h + 40:
@@ -1206,6 +1226,7 @@ class Renderer:
             if band.tribe_id == state.viewer or band.id == selected_id:
                 pad = radius + 8
                 self.keep_rects.append((ix - pad, iy - pad - 8, 2 * pad + 28, 2 * pad + 8))
+            pawns.append((band.id, (ix - radius - 2, iy - radius - 2 - (9 if chiefs.is_chief_band(state, band) else 0), 2 * radius + 4, 2 * radius + 4 + (9 if chiefs.is_chief_band(state, band) else 0))))
             if band.village:
                 # Une bande installee se dessine en maisons : c'est un village.
                 site = state.sites.get(band.village)
@@ -1238,6 +1259,7 @@ class Renderer:
                     if base is not None:
                         tone = {"repli": C.mauvais, "retour": C.lin}.get(heading[1], C.os)
                         heads.append((ix, iy, radius + (3 if band.kind == "armee" else 0), to[0] - base[0], to[1] - base[1], tone))
+                        marching[band.id] = (to[0] - base[0], to[1] - base[1])
             if chiefs.is_chief_band(state, band):
                 _draw_crown(self.screen, ix, iy - radius - (8 if band.village else 5))
             if selected_id == band.id:
@@ -1250,11 +1272,12 @@ class Renderer:
                 # Le nombre d'entre deux semaines, comme la fiche et la barre
                 # (shown_people ; 2026-12-08, tour 5 : 65 sur le jeton, 75
                 # sur la fiche, au milieu d'une semaine de famine).
-                tags.append((str(shown_count(state, band)), bx + radius + 4, by))
+                tags.append((str(shown_count(state, band)), bx, by, radius, band.id, band.tribe_id == state.viewer or band.id == selected_id))
+        self.label_board = [rect for _bid, rect in pawns]
+        tags = self._place_tags(tags, pawns, marching)
         self.draw_fight_marks(state, globe_yaw, globe_pitch, zoom, open_fight, globe_roll)
         render_situations.draw_on_map(self, state, globe_yaw, globe_pitch, zoom, globe_roll)
         render_battle.draw_on_map(self, state, globe_yaw, globe_pitch, zoom, globe_roll)
-        self.draw_polity_labels(state, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
         if selected_id is not None and selected_id in state.bands:
             self.draw_path(
                 state,
@@ -1266,9 +1289,10 @@ class Renderer:
                 globe_pitch,
                 globe_roll,
             )
-        for tag, tx, ty in tags:
-            tw = self.tiny.size(tag)[0]
-            self._outlined_text(self.tiny, tag, (250, 246, 232), tx + tw / 2, ty)
+        # Les noms des peuples apres le chemin : ils evitent sa duree.
+        self.draw_polity_labels(state, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
+        for tag, cx_, cy_ in tags:
+            self._outlined_text(self.tiny, tag, (250, 246, 232), cx_, cy_)
         for head in heads:
             _draw_heading(self.screen, *head)
         for mark in hungry:
@@ -1576,7 +1600,16 @@ class Renderer:
             slot = theme.wrap(small, slot_text, bw - 40) if slot_text else []
             self._memo(key, slot)
         avoid = (self.side_hits or {}).get("box")
-        layout = band_card_layout(w, h, 1 + len(rest) + SLOT_ROWS, avoid, extra=GAUGE_H + (16 if head_two else 0))
+        # Le jeton de la bande (dessine juste avant, draw : pawn_spots) : la
+        # fiche glisse de cote s'il est dessous (band_card_layout). Sous la
+        # souris, elle ne bouge pas (on allait cliquer un de ses ordres).
+        pawn = (getattr(self, "pawn_spots", None) or {}).get(band.id)
+        prev = getattr(self, "_card_aside", None)
+        aside = prev[1] if prev and prev[0] == band.id else None
+        if prev and prev[0] == band.id and _contains(prev[2], *pygame.mouse.get_pos()):
+            pawn = prev[3]
+        layout = band_card_layout(w, h, 1 + len(rest) + SLOT_ROWS, avoid, extra=GAUGE_H + (16 if head_two else 0), pawn=pawn, aside=aside)
+        self._card_aside = (band.id, layout.get("aside"), layout["box"], pawn)
         if layout.get("hidden"):
             # Le panneau ouvert prend la place : la fiche revient quand il se ferme.
             self.band_hits = {}
@@ -1849,12 +1882,14 @@ class Renderer:
                 label = " ".join(confed.name(state, tid).upper())
             color = _lighten(country_color(state, tid), 0.35)
             lx, ly = pos[0], pos[1] - (22 if dist <= LABEL_DIST else 12)
-            # Deux noms au meme endroit : le second se pose dessous.
-            lw = font.size(label)[0]
-            while any(abs(lx - px) < (lw + pw) / 2 and abs(ly - py) < font.get_height() for px, py, pw in placed):
-                ly += font.get_height()
-            placed.append((lx, ly, lw))
-            self._outlined_text(font, label, color, lx, ly)
+            # Ni sur un autre nom, ni sur un jeton, son nombre ou la duree du
+            # chemin (label_spot) : au-dessus de ses villages, sinon plus haut
+            # ou dessous.
+            lw, fh = font.size(label)[0], font.get_height()
+            spots = [(lx - lw / 2, ly - fh / 2 + k * fh) for k in (0, -1, 1, -2, 2, -3, 3)]
+            rect = self.label_spot(spots, lw, fh, what=label)
+            placed.append(rect)
+            self._outlined_text(font, label, color, rect[0] + lw / 2, rect[1] + fh / 2)
 
     def draw_trade_routes(self, state: GameState, yaw, pitch, roll, gcx, gcy, focal, dist) -> None:
         """Les routes commerciales : un chemin en pointilles a la couleur du
@@ -2371,6 +2406,52 @@ class Renderer:
             if keep is not None:
                 keep.append((ex - 9, ey - 9, 18, 18))
 
+    def _place_tags(self, tags: list, pawns: list, marching: dict | None = None) -> list:
+        """Les nombres des jetons, poses (label_spot) : vos bandes et la bande
+        choisie d'abord ; a droite du jeton, sinon a gauche, dessous, dessus ;
+        une unite qui marche vers la droite (sa pointe, son chemin) : a gauche
+        d'abord. Rend [(texte, centre x, centre y)] et les inscrit au tableau
+        (label_board)."""
+        out = []
+        th = self.tiny.get_height()
+        for text, bx, by, radius, bid, first in sorted(tags, key=lambda t: (not t[5], t[4])):
+            tw = self.tiny.size(text)[0]
+            right = (bx + radius + 4, by - th / 2)
+            left = (bx - radius - 4 - tw, by - th / 2)
+            go = (marching or {}).get(bid)
+            if go is not None and go[0] > 0 and go[0] >= abs(go[1]) * 0.5:
+                right, left = left, right
+            spots = (
+                right,
+                left,
+                (bx - tw / 2, by + radius + 2),
+                (bx - tw / 2, by - radius - 2 - th - 8),
+            )
+            mine = next((rect for b, rect in pawns if b == bid), None)
+            rect = self.label_spot(spots, tw, th, skip=mine, what=text)
+            out.append((text, rect[0] + tw / 2, rect[1] + th / 2))
+        return out
+
+    def label_spot(self, spots, tw: int, th: int, skip=None, avoid=(), what: str = "") -> tuple:
+        """LA PLACE D'UNE ETIQUETTE DE LA CARTE : la premiere de `spots` (coins
+        haut-gauche) dont le rectangle ne touche aucune etiquette ni aucun
+        jeton deja au tableau (label_board ; sauf `skip`, son propre jeton),
+        ni `avoid` ; aucune : la premiere. Elle s'inscrit au tableau."""
+        board = [r for r in getattr(self, "label_board", ()) if r != skip] + list(avoid)
+        pick = None
+        for x, y in spots:
+            rect = (int(x), int(y), int(tw), int(th))
+            if not any(theme.overlap(rect, r) > 0 for r in board):
+                pick = rect
+                break
+        if pick is None:
+            x, y = spots[0]
+            pick = (int(x), int(y), int(tw), int(th))
+        if hasattr(self, "label_board"):
+            self.label_board.append(pick)
+            self.map_labels.append((what, pick))
+        return pick
+
     def _route_label_place(self, size, ex: int, ey: int):
         """OU POSER "3 semaines" pres du but du chemin (2026-12-08, quatrieme
         tour : toujours a droite, il passait sous l'onglet Savoirs). A droite,
@@ -2386,13 +2467,28 @@ class Renderer:
             (ex - 10 - tw, ey - 12 - th // 2),
             (ex - tw // 2, ey + 11),
             (ex - tw // 2, ey - 14 - th),
+            # Plus loin, quand des jetons et leurs nombres sont la.
+            (ex + 10, ey + 6),
+            (ex - 10 - tw, ey + 6),
+            (ex + 10, ey - 18 - th),
+            (ex - 10 - tw, ey - 18 - th),
+            (ex - tw // 2, ey + 13 + th),
+            (ex - tw // 2, ey - 16 - 2 * th),
         )
+        # Ni sur un jeton ni sur une etiquette deja posee (label_board : les
+        # nombres des bandes), puis inscrite au tableau.
+        board = list(getattr(self, "label_board", ()))
         for x, y in spots:
             rect = (int(x), int(y), tw, th)
             if rect[0] < 2 or rect[1] < HUD_HEIGHT or rect[0] + tw > sw - 2 or rect[1] + th > sh - 2:
                 continue
             if any(theme.overlap(rect, r) for r in avoid):
                 continue
+            if any(theme.overlap(rect, r) > 0 for r in board):
+                continue
+            if hasattr(self, "label_board"):
+                self.label_board.append(rect)
+                self.map_labels.append(("chemin", rect))
             return rect
         return None
 
@@ -2460,16 +2556,17 @@ class Renderer:
         country = bool(laws.available(state, state.viewer))
         at_war = render_panels.wars_ready(state)
         decide = render_decisions.decisions_ready(self, state, ui)
-        # La fiche du tutoriel ouverte sur l'arbre : sa colonne, a part de la
-        # toile (render_tutoriel.aside_width).
-        aside = render_tutoriel.aside_width(ui, w) if panel == "savoirs" else 0
+        # La fiche du tutoriel ouverte sur l'arbre ou Peuples : sa colonne, a
+        # part du panneau (render_tutoriel.panel_aside).
+        aside = render_tutoriel.panel_aside(ui, w, panel)
         if panel == "savoirs" and ui.get("tech_cam") is None:
             # Premiere ouverture : la vue se pose sur la recherche en cours.
             ui["tech_cam"] = render_tech.focus_cam(state, w, h, aside=aside)
         layout = side_layout(
             w, h, panel=panel, era=ui.get("era", 0), army=army, commerce=commerce,
             tech_cam=ui.get("tech_cam"), tech_tab=ui.get("tech_tab", "arbre"), treasury=treasury, country=country,
-            wars=at_war, decide=decide, tech_aside=aside,
+            wars=at_war, decide=decide, tech_aside=aside if panel == "savoirs" else 0,
+            peoples_aside=aside if panel == "peuples" else 0,
         )
         if layout.get("tech") is not None:
             ui["tech_cam"] = layout["tech"]["cam"]

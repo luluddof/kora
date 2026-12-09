@@ -85,11 +85,25 @@ def aside_width(ui, width: int) -> int:
     return min(CARD_W, width - 24) + 12
 
 
+def panel_aside(ui, width: int, panel: str | None) -> int:
+    """La colonne qu'un grand panneau laisse a la fiche du tutoriel ouverte
+    (0 sans tutoriel) : l'arbre (a gauche de sa toile : aside_width), Peuples
+    (le panneau commence a droite de la fiche, qui reste a sa place
+    habituelle, en haut a gauche : 2026-12-09, sixieme tour, le testeur :
+    elle sautait en bas a gauche, et il fallait la chercher)."""
+    if panel == "savoirs":
+        return aside_width(ui, width)
+    if panel == "peuples" and tutoriel.is_open(ui):
+        return min(CARD_W, width - 24) + 12
+    return 0
+
+
 def card_spot(r, width: int, height: int, card_w: int, card_h: int):
     """La place de la fiche quand un grand panneau ouvert a son en-tete en
     haut a gauche : l'arbre (dans sa colonne a gauche de la toile, aside :
-    la toile n'est jamais dessous ; la page des nombres : en bas a droite),
-    Peuples (en bas a gauche). None : en haut a gauche, comme d'habitude."""
+    la toile n'est jamais dessous ; la page des nombres : en bas a droite).
+    Peuples lui laisse sa colonne (panel_aside) : None, en haut a gauche,
+    comme d'habitude."""
     side = getattr(r, "side_hits", None) or {}
     panel, box = side.get("panel"), side.get("box")
     if not panel or not box or box[2] <= 0:
@@ -102,14 +116,12 @@ def card_spot(r, width: int, height: int, card_w: int, card_h: int):
         if tech.get("numbers") is None and view:
             return (view[0] + 10, view[1] + view[3] - card_h - 10)
         return (box[0] + box[2] - card_w - 16, box[1] + box[3] - card_h - 14)
-    if panel == "peuples":
-        return (box[0] + 16, box[1] + box[3] - card_h - 14)
     return None
 
 
 CLOSE_TIP = (
     ("Fermer le tutoriel", C.os, "petit_gras"),
-    ("Un second clic le ferme. F1 le rouvre à cette étape ; l'écran titre le relance (Tutoriel).", C.lin),
+    ("Un second clic ferme le tutoriel ; F1 rouvre le tutoriel à cette étape.", C.lin),
 )
 
 
@@ -132,6 +144,24 @@ def _light(screen, rect, beat: float) -> None:
     screen.blit(ring, (x - 6, y - 6))
 
 
+def todo_text(ui) -> str:
+    """Ce que la fiche ecrit sous son texte : la question de la croix, le
+    geste a faire, « C'est fait », ce qu'on regarde ("" : rien)."""
+    step = tutoriel.current(ui)
+    if step is None:
+        return ""
+    mode = tutoriel.doing(ui)
+    if tutoriel.closing(ui):
+        return "Fermer le tutoriel ? Un second clic sur la croix. F1 rouvrira le tutoriel à cette étape."
+    if mode == "geste":
+        return f"À faire : {step.todo}"
+    if mode == "fait":
+        return "C'est fait ! Puis Suivant."
+    if mode == "vu":
+        return step.look
+    return ""
+
+
 def draw(r, state, ui) -> None:
     step = tutoriel.current(ui)
     if step is None:
@@ -146,16 +176,8 @@ def draw(r, state, ui) -> None:
     f_text, f_todo = theme.font("petit"), theme.font("petit_gras")
     inner = min(CARD_W, w - 24) - 2 * PAD
     lines = theme.wrap(f_text, step.text, inner)
-    todo = ""
+    todo = todo_text(ui)
     asking = tutoriel.closing(ui)
-    if asking:
-        todo = "Fermer le tutoriel ? Cliquez encore sur la croix ; F1 le rouvrira à cette étape."
-    elif mode == "geste":
-        todo = f"À faire : {step.todo}"
-    elif mode == "fait":
-        todo = "C'est fait ! Puis Suivant."
-    elif mode == "vu":
-        todo = step.look
     todo_lines = theme.wrap(f_todo, todo, inner) if todo else []
     body_h = len(lines) * (f_text.get_height() + 1) + (10 + len(todo_lines) * (f_todo.get_height() + 1) if todo_lines else 0)
     card_h = HEAD + body_h + FOOT

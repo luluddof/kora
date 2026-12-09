@@ -942,7 +942,7 @@ class ScreenClicks:
             # Le premier clic demande, le second ferme (2026-12-08, le
             # testeur : un clic fermait tout, sans dire comment rouvrir).
             if tutoriel.ask_close(self):
-                self.toast("Tutoriel fermé : F1 le rouvre à cette étape (l'écran titre le relance).")
+                self.toast("Tutoriel fermé. F1 rouvre le tutoriel à cette étape.")
         elif choice == "next":
             tutoriel.go(self, 1)
         elif choice == "prev":

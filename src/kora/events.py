@@ -835,8 +835,18 @@ def _eff_stop(state, inst, tribe, band, *args) -> None:
 
 
 def _eff_goto_far(state, inst, tribe, band, *args) -> None:
-    # Un lieu a args[0]..args[1] lieues ou un chemin mene (_far_spot) ; la
-    # nouvelle dit ou, et y mene (resolve : "vers", "ou").
+    # Vos bandes : le lieu que la carte promettait (far_target : ou, en
+    # combien de semaines, ce qu'on y trouve ; jamais chez une autre de vos
+    # bandes). Un peuple de l'IA : un lieu tire a args[0]..args[1] lieues ou
+    # un chemin mene (_far_spot). La nouvelle dit ou, et y mene (resolve :
+    # "vers", "ou").
+    if tribe.is_player:
+        target = _far_of(state, band, args[0], args[1])
+        if target is not None and set_goto(state, band.id, target["hex"], max_nodes=target["max_nodes"], max_cost=target["max_cost"]):
+            h = target["hex"]
+            inst.data["vers"] = f"{h.q},{h.r}"
+            inst.data["ou"] = far_words(target)
+        return
     spot = _far_spot(state, band, args[0], args[1])
     if spot is not None and set_goto(state, band.id, spot, max_nodes=FAR_LIMITS[0], max_cost=FAR_LIMITS[1]):
         inst.data["vers"] = f"{spot.q},{spot.r}"
@@ -856,6 +866,17 @@ def _eff_goto_warm(state, inst, tribe, band, *args) -> None:
 
 
 def _eff_split(state, inst, tribe, band, *args) -> None:
+    if tribe.is_player and len(args) >= 2:
+        # Le lieu que la carte promettait au clan qui part (far_target, le
+        # clan avant qu'il naisse : _child_of), cherche avant la scission.
+        target = _far_of(state, band, args[0], args[1], SPLIT_LIMITS, split=True)
+        nid = split_band(state, band.id)
+        if nid is not None and target is not None:
+            h = target["hex"]
+            if set_goto(state, nid, h, max_nodes=target["max_nodes"], max_cost=target["max_cost"]):
+                inst.data["vers"] = f"{h.q},{h.r}"
+                inst.data["ou"] = far_words(target)
+        return
     nid = split_band(state, band.id)
     if nid is not None and len(args) >= 2:
         child = state.bands[nid]
@@ -1083,22 +1104,12 @@ def _void_warm(state, inst, tribe, band, *args) -> str:
 
 
 def _void_far(state, inst, tribe, band, *args) -> str:
-    # La marche promise (« la bande part (6 à 12 lieues) ») : un lieu a cette
-    # distance ou un chemin mene. Un peuple de l'IA ne lit pas la carte.
-    if not tribe.is_player or band is None or _far_read(state, band, args[0], args[1], FAR_LIMITS) is not None:
+    # La marche promise : un lieu a cette distance ou un chemin mene, hors des
+    # terres de vos autres bandes (far_target). Un peuple de l'IA ne lit pas
+    # la carte.
+    if not tribe.is_player or band is None or _far_of(state, band, args[0], args[1]) is not None:
         return ""
-    return f"aucun lieu praticable à {args[0]} à {args[1]} lieues"
-
-
-def _far_read(state, band, lo: int, hi: int, limits):
-    """_far_sure, une fois par lecture de carte (_SCOPE)."""
-    if not _SCOPE:
-        return _far_sure(state, band, lo, hi, limits)
-    memo = _SCOPE[-1]
-    key = ("far", band.id, band.position, band.fu, band.fv, lo, hi, limits)
-    if key not in memo:
-        memo[key] = _far_sure(state, band, lo, hi, limits)
-    return memo[key]
+    return f"aucun lieu praticable à {args[0]} à {args[1]} lieues{_mates_said(state, band)}"
 
 
 VOID = {
@@ -1318,7 +1329,7 @@ def _short_split(state, inst, tribe, band, *args) -> str:
     # praticable a cette distance, il reste pres (la scission se fait).
     if band is None or len(args) < 2 or not tribe.is_player:
         return ""
-    if _far_read(state, band, args[0], args[1], SPLIT_LIMITS) is not None:
+    if _far_of(state, band, args[0], args[1], SPLIT_LIMITS, split=True) is not None:
         return ""
     return f"aucun lieu praticable à {args[0]} à {args[1]} lieues : le clan restera près"
 
@@ -1407,12 +1418,17 @@ def _far_ranked(state, band, lo: int, hi: int, draw: bool) -> list:
 def _far_ok(state, band, h, lo: int, hi: int, limits) -> bool:
     """Ce lieu tient-il la promesse : a lo..hi lieues, un chemin y mene (celui
     que set_goto trouvera, aux memes plafonds) ?"""
+    return bool(_far_path(state, band, h, lo, hi, limits))
+
+
+def _far_path(state, band, h, lo: int, hi: int, limits) -> list:
+    """Le chemin de la bande jusqu'a ce lieu, s'il est a lo..hi lieues ([] :
+    trop pres, trop loin, ou aucun chemin aux plafonds de set_goto)."""
     world = state.world
     if not lo <= points.lieux(world, band, h) <= hi:
-        return False
+        return []
     water = _bands._water_ok(state, band.tribe_id)
-    path = astar(world, band.position, h, max_cost=limits[1], max_nodes=limits[0], water_ok=water, costs=_bands.costs_of(state, band.tribe_id))
-    return bool(path)
+    return astar(world, band.position, h, max_cost=limits[1], max_nodes=limits[0], water_ok=water, costs=_bands.costs_of(state, band.tribe_id)) or []
 
 
 def _far_sure(state, band, lo: int, hi: int, limits=FAR_LIMITS):
@@ -1443,6 +1459,165 @@ def _far_words(state, band, h) -> str:
     """ « au nord-est, à 9 lieues » : ou part la bande."""
     world = state.world
     return f"{francais.au_cap(points.heading8(world, band, h))}, {francais.a_lieues(points.lieux(world, band, h))}".strip(" ,")
+
+
+# --- la marche promise se cherche (2026-12-09, sixieme tour) ------------------------
+# Le testeur, la partie de l'an 6 : « Le grand troupeau » disait « la bande
+# part (10 à 16 lieues) », sans dire ou, en combien de semaines, ni ce qu'on y
+# trouverait ; le clan a marche jusque sur les terres de son autre clan
+# (Diar), et il y est devenu « vide en hiver ». Le lieu se tirait au hasard
+# (le plus nourricier a l'oeil, plus un tirage), sans regarder les autres
+# bandes du peuple ni ce que la bande y vivrait. COMME LE SOLEIL (warm_target)
+# : pour vos bandes, le lieu SE CHERCHE quand on lit la carte, sans tirage :
+# a lo..hi lieues, un chemin y mene (aux plafonds de set_goto), JAMAIS sur les
+# lieux que cueille une autre bande de votre peuple (la ou elle est, la ou
+# elle va : _mates_land) ; parmi les FAR_LOOK premiers, celui ou elle vivra le
+# mieux (bands.forecast, la bande posee la-bas : ce qui manquera, la reserve
+# au plus bas, puis la collecte). La pastille dit ou, en combien de semaines,
+# et ce qu'on y trouve (far_said) ; la bande y va ; la nouvelle le dit et y
+# mene. Un peuple de l'IA ne lit pas la carte : son lieu se tire comme avant
+# (_far_spot).
+FAR_LOOK = 4
+# Deux bandes cueillent les memes lieux quand leurs cercles de cueillette
+# (bands.FORAGE_RADIUS autour de leur point) se touchent : leurs centres a
+# moins de deux rayons, plus un (le point d'une bande n'est pas au centre de
+# sa case).
+MATES_GAP = 2 * _bands.FORAGE_RADIUS + 1
+
+
+def _mates_land(state, band, also=()) -> list:
+    """Les centres des lieux que cueillent les AUTRES bandes du peuple de
+    `band` (vivantes) : la ou elles sont, et le bout de leur marche (une bande
+    en marche y cueillera) ; also : d'autres centres (la bande qui reste, quand
+    un clan part)."""
+    out = list(also)
+    for b in state.bands.values():
+        if b.tribe_id != band.tribe_id or b.id == band.id or b.population <= 0:
+            continue
+        out.append(b.position)
+        if b.path:
+            out.append(b.path[-1])
+    return out
+
+
+def _mates_said(state, band) -> str:
+    """« , hors des terres de vos autres bandes » quand le peuple en a
+    d'autres (sinon rien : il n'y a rien a eviter)."""
+    return ", hors des terres de vos autres bandes" if _mates_land(state, band) else ""
+
+
+def _on_mates(world, h, mates) -> bool:
+    return any(world.distance(h, m) <= MATES_GAP for m in mates)
+
+
+def _walker(band, who):
+    """La bande qui marche : `who` (le nouveau clan d'un split, une copie) ou
+    la bande elle-meme."""
+    return who if who is not None else band
+
+
+def far_target(state, band, lo: int, hi: int, limits=FAR_LIMITS, who=None, look: int = FAR_LOOK) -> dict | None:
+    """OU MENE UNE MARCHE PROMISE (« la bande part », le clan qui part au
+    loin) : {"hex", "walk" (semaines de marche), "lieues", "cap", "now" et
+    "here_now" (ce qu'elle cueille par semaine, la-bas et ici), "short" et
+    "here_short" (les vivres qui lui manqueront d'ici la fin de l'hiver), "low"
+    (sa reserve au plus bas, la-bas), "max_cost", "max_nodes"} ; None : aucun
+    lieu ne tient la promesse. who : celle qui part (le nouveau clan : une
+    copie de `band`, sa moitie) ; elle part du point de `band`. Calcule a
+    chaque appel (la simulation n'en garde rien)."""
+    if band is None or band.population <= 0 or band.village:
+        return None
+    walker = _walker(band, who)
+    world = state.world
+    tid = band.tribe_id
+    water = _bands._water_ok(state, tid)
+    costs = _bands.costs_of(state, tid)
+    start = (band.position, (band.fu, band.fv))
+    mates = _mates_land(state, band, (band.position,) if who is not None else ())
+    here = None
+    best = None
+    tried = 0
+    for h in _far_ranked(state, band, lo, hi, False)[: 6 * look]:
+        if tried >= look:
+            break
+        if _on_mates(world, h, mates):
+            continue
+        path = _far_path(state, band, h, lo, hi, limits)
+        if not path:
+            continue
+        tried += 1
+        route = points.walk_along(world, band.position, path, MOVE_POINTS_PER_WEEK, water, costs, points.point_of(world, band), None, most=LEAN_WALK)
+        if not route:
+            continue
+        there = _bands.forecast(state, _placed(walker, route[-1]))
+        score = (round(there["short"] or 0), -round(there["low"] or 0), -round(float(there["now"] or 0.0)), len(route), h.q, h.r)
+        if best is None or score < best[0]:
+            best = (score, h, route, there)
+    if best is None:
+        return None
+    _score, h, route, there = best
+    here = _bands.forecast(state, _placed(walker, start))
+    return {
+        "hex": h, "walk": len(route), "lieues": points.lieux(world, band, h), "cap": points.heading8(world, band, h),
+        "now": float(there["now"] or 0.0), "here_now": float(here["now"] or 0.0),
+        "weeks": local_winter_weeks(world, h), "here_weeks": local_winter_weeks(world, band.position),
+        "food": float(there["winter"] or 0.0), "here_food": float(here["winter"] or 0.0),
+        "short": round(there["short"] or 0), "here_short": round(here["short"] or 0), "low": round(there["low"] or 0),
+        "need": walker.population, "max_cost": limits[1], "max_nodes": limits[0],
+    }
+
+
+# Au plus tant de semaines de marche comptees (une marche promise de 30
+# lieues en fait une dizaine).
+LEAN_WALK = 52
+
+
+def _child_of(band):
+    """Le clan qui partirait d'une scission (split_band) : une copie de la
+    bande, sa moitie et la part de ses vivres."""
+    child = copy.copy(band)
+    moved = band.population // 2
+    child.population = moved
+    child.stock = band.stock * moved / band.population if band.population else 0.0
+    return child
+
+
+def _far_of(state, band, lo: int, hi: int, limits=FAR_LIMITS, split: bool = False):
+    """far_target, une fois par lecture de carte (_SCOPE) ; split : pour le
+    clan qui partirait (_child_of)."""
+    who = _child_of(band) if split else None
+    if not _SCOPE:
+        return far_target(state, band, lo, hi, limits, who)
+    memo = _SCOPE[-1]
+    key = ("far+", band.id, band.position, band.fu, band.fv, band.population, band.stock, lo, hi, limits, split)
+    if key not in memo:
+        memo[key] = far_target(state, band, lo, hi, limits, who)
+    return memo[key]
+
+
+def _winter_words(short: int, here_short: int) -> str:
+    """Ce que l'hiver laissera manquer, la-bas et ici."""
+    if short <= 0 and here_short <= 0:
+        return "rien n'y manquera l'hiver, comme ici"
+    if short <= 0:
+        return f"rien n'y manquera l'hiver (ici, il manquerait {here_short} vivres)"
+    if here_short <= 0:
+        return f"il y manquerait {short} vivres l'hiver (ici, rien)"
+    return f"il y manquerait {short} vivres l'hiver ({here_short} ici)"
+
+
+def far_said(target: dict) -> str:
+    """La bulle d'une marche promise (la pastille, elle, est en donnees :
+    march_chips) : « part au sud-ouest, à 15 lieues (4 semaines de marche) :
+    l'hiver y dure 10 semaines (12 ici) et y donne 24 vivres par semaine (6
+    ici) ; elle y passe l'hiver, comme ici »."""
+    return f"part {warm_words(target)} ; {_winter_words(target['short'], target['here_short'])}"
+
+
+def far_words(target: dict) -> str:
+    """La nouvelle : « au sud-ouest, à 15 lieues (4 semaines de marche) »."""
+    cap = francais.au_cap(target["cap"])
+    return f"{cap}, {francais.a_lieues(target['lieues'])} ({francais.nombre(target['walk'], 'semaine')} de marche)".strip(" ,")
 
 
 # --- partir vers le soleil (2026-12-08, cinquieme tour) ------------------------------
@@ -1505,10 +1680,18 @@ def warm_target(state, band, walk_max: int = WARM_WALK, tries: int = WARM_LOOK) 
     cheapest = max(1, min((c for c in costs.values() if c), default=10)) if costs else 10
     reach = max(2, walk_max * MOVE_POINTS_PER_WEEK // cheapest)
     around, dists = world.hexes_and_distances(band.position, reach)
+    # Jamais sur les terres d'une autre de vos bandes (2026-12-09, sixieme
+    # tour : « le grand troupeau » menait le clan chez Diar ; la meme regle
+    # pour toutes les marches promises au joueur ; les peuples de l'IA
+    # gardent leur marche, comme _far_spot).
+    owner = state.tribes.get(tid)
+    mates = _mates_land(state, band) if owner is not None and owner.is_player else []
     seen = []
     for h, d in zip(around[::3], dists[::3]):
         weeks = local_winter_weeks(world, h)
         if d < 2 or weeks >= here_weeks:
+            continue
+        if mates and _on_mates(world, h, mates):
             continue
         if enter_cost_for(world, h, water, costs) is None:
             continue
@@ -1662,6 +1845,7 @@ def _options_for(state, inst) -> list[dict]:
                 "summary": summarize(state, inst, opt),
                 "chips": summary_chips(state, inst, opt),
                 "details": details(state, inst, opt),
+                "aim": march_aim(state, inst, opt),
             }
         )
     return out
@@ -1870,11 +2054,17 @@ def _said(state, inst, effect) -> str:
     if kind == "goto_warm" and _band(state, inst) is not None:
         target = _warm_of(state, _band(state, inst), effect[1])
         if target is not None:
-            cap = francais.au_cap(target["cap"])
-            return (
-                f"part {cap}, {target['walk']} sem. de marche : un hiver de {target['weeks']} sem. "
-                f"({target['here_weeks']} ici), {target['food']:.0f} vivres par sem. ({target['here_food']:.0f} ici)"
-            )
+            return f"la bande part {warm_words(target)}"
+    tribe = state.tribes.get(inst.tribe_id)
+    band = _band(state, inst)
+    if kind == "goto_far" and band is not None and tribe is not None and tribe.is_player:
+        target = _far_of(state, band, effect[1], effect[2])
+        if target is not None:
+            return f"la bande {far_said(target)}"
+    if kind == "split" and len(effect) >= 3 and band is not None and tribe is not None and tribe.is_player:
+        target = _far_of(state, band, effect[1], effect[2], SPLIT_LIMITS, split=True)
+        if target is not None:
+            return f"un clan de {francais.nombre(target['need'], 'personne')} {far_said(target)}"
     if kind == "camp" and _band(state, inst) is not None:
         return francais.relire(f"un campement là où est {names(state, inst)['band']}")
     if kind == "learn_boost":
@@ -1898,12 +2088,87 @@ def _said_all(state, inst, effects) -> str:
     return ", ".join(p for p in (_said(state, inst, e) for e in effects) if p)
 
 
+class Chip(tuple):
+    """UNE PASTILLE DE DONNEES (2026-12-09, sixieme tour, le joueur : « pas
+    des paves d'information, des donnees, et dire si elles montent ou
+    descendent ») : se deballe comme (texte, sens) ; dit aussi une icone de
+    la charte (icon : "hiver", "vivres"...), le sens ou va le chiffre
+    (arrow : "haut", "bas" ; None : celui du sens, gain en haut, perte en
+    bas) et un cap (cap : 0 l'est, 2 le nord... 7 le sud-est : une fleche
+    vers ou l'on va). theme.effect_row la dessine."""
+
+    def __new__(cls, label: str, tone: str = "neutre", icon: str | None = None, arrow: str | None = None, cap: int | None = None):
+        self = super().__new__(cls, (label, tone))
+        self.icon, self.arrow, self.cap = icon, arrow, cap
+        return self
+
+
+def _versus(there: float, here: float, lower_is_better: bool = False) -> tuple[str, str | None]:
+    """(sens, fleche) d'un chiffre de la-bas contre celui d'ici : la fleche
+    dit s'il monte ou descend, le sens s'il est meilleur."""
+    there, here = round(there), round(here)
+    if there == here:
+        return "neutre", None
+    up = there > here
+    better = up != lower_is_better
+    return ("gain" if better else "perte"), ("haut" if up else "bas")
+
+
+def march_chips(target: dict, kind: str) -> list:
+    """LA MARCHE PROMISE EN DONNEES (le soleil, « la bande part », le clan qui
+    part au loin) : le cap et les semaines de marche, puis ce qu'on trouve
+    la-bas contre ici : la duree de l'hiver et ses vivres par semaine, une
+    pointe qui dit s'ils montent ou descendent, vert si c'est mieux. La
+    phrase entiere est dans la bulle (details)."""
+    out = [Chip(f"{target['walk']} sem.", "neutre", cap=target["cap"])]
+    tone, arrow = _versus(target["weeks"], target["here_weeks"], lower_is_better=True)
+    out.append(Chip(f"{target['weeks']} sem. (ici {target['here_weeks']})", tone, "hiver", arrow))
+    tone, arrow = _versus(target["food"], target["here_food"])
+    out.append(Chip(f"{target['food']:.0f}/sem. (ici {target['here_food']:.0f})", tone, "vivres", arrow))
+    return out
+
+
+def _march_of(state, inst, effect):
+    """(genre, lieu promis) d'un effet de marche de vos bandes, ou None."""
+    kind = effect[0]
+    band = _band(state, inst)
+    tribe = state.tribes.get(inst.tribe_id)
+    if band is None or tribe is None or not tribe.is_player:
+        return None
+    if kind == "goto_warm":
+        target = _warm_of(state, band, effect[1])
+    elif kind == "goto_far":
+        target = _far_of(state, band, effect[1], effect[2])
+    elif kind == "split" and len(effect) >= 3:
+        target = _far_of(state, band, effect[1], effect[2], SPLIT_LIMITS, split=True)
+    else:
+        return None
+    return (kind, target) if target is not None else None
+
+
+def march_aim(state, inst, opt: Option):
+    """Ou mene cette option (le lieu promis d'une marche de vos bandes, pour
+    le marquer sur la carte au survol) : {"hex", "walk", "band"} ou None."""
+    for e in list(opt.effects) + [e for o in opt.outcomes for e in o.effects]:
+        got = _march_of(state, inst, e)
+        if got is not None:
+            return {"hex": got[1]["hex"], "walk": got[1]["walk"], "band": inst.band_id}
+    return None
+
+
 def summary_chips(state, inst, opt: Option) -> list[tuple[str, str]]:
     """Le resume d'une option en pastilles : (texte, sens). Une option a
-    issues : "60 %" (le sens "chance") puis ses effets, issue par issue."""
+    issues : "60 %" (le sens "chance") puis ses effets, issue par issue. Une
+    marche promise : ses donnees (march_chips)."""
     def chips_of(effects):
         out = []
         for e in effects:
+            march = _march_of(state, inst, e)
+            if march is not None and not void_reason(state, inst, e):
+                if march[0] == "split":
+                    out.append(Chip(f"un clan de {march[1]['need']}", "neutre", "scinder"))
+                out.extend(march_chips(march[1], march[0]))
+                continue
             text = _chip_text(state, inst, e)
             if text:
                 none = void_reason(state, inst, e) or short_reason(state, inst, e).endswith(NOTHING)
@@ -2251,9 +2516,10 @@ def who_line(state, inst) -> str:
     terrible s'annonce » ne disait pas quelle bande partirait ou
     s'arreterait ; il y en avait deux, et seul « Voir » le montrait) : une
     carte qui touche une de vos bandes la nomme, par son chef, quand vous en
-    avez plusieurs et que son recit ne le dit pas : « Cela concerne la bande
-    du chef Ilta (47 personnes). » ("" sinon ; les autres bandes portent deja
-    le nom de leur chef : « le clan de Diar »)."""
+    avez plusieurs et que son recit ne le dit pas. EN DONNEES (2026-12-09,
+    sixieme tour, le joueur : pas de paves) : « Bande du chef Ilta · 47 »,
+    une ligne que la dalle pose a cote du jeton de la bande ("" sinon ; les
+    autres bandes portent deja le nom de leur chef : « Clan de Diar · 27 »)."""
     band = _band(state, inst)
     if band is None or band.tribe_id != inst.tribe_id or band.population <= 0:
         return ""
@@ -2266,7 +2532,8 @@ def who_line(state, inst) -> str:
         return ""
     if leader and leader not in who:
         who = f"{who} {leader}"
-    return francais.relire(f"Cela concerne {who} ({francais.nombre(band.population, 'personne')}).")
+    who = francais.relire(who)
+    return f"{who[:1].upper()}{who[1:]} · {band.population}"
 
 
 # --- declencheurs -----------------------------------------------------------------

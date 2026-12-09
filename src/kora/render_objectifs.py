@@ -25,6 +25,8 @@ vivres, ce qu'on peut y faire), a cote de la colonne.
 
 from __future__ import annotations
 
+import math
+
 import pygame
 
 from src.kora import objectifs, render_panels, theme
@@ -230,8 +232,10 @@ def _draw_goal(r, state, ui, top: int):
     details = steps[cur]["lines"][:4]
     detail_rows = _detail_rows(f_line, details, COL_W - 58)
     # Une etape defaite (objectifs._remember, 2026-12-08) dit sous son titre
-    # ce qui l'a defaite ; sa bulle, le detail.
-    lost_rows = {i: _detail_rows(f_line, [(s["lost"][0], False)], COL_W - 58) for i, s in enumerate(steps) if s.get("lost") and not s["done"]}
+    # ce qui l'a defaite, en une ligne qui se lit d'un coup d'oeil (2026-12-09,
+    # sixieme tour) : l'icone, « À refaire », quelques mots ; sa bulle, le
+    # detail et la date.
+    lost_rows = {i: [s["lost"][0]] for i, s in enumerate(steps) if s.get("lost") and not s["done"]}
     h = 82 if folded else 34 + 22 * len(steps) + 17 * (len(detail_rows) + sum(len(v) for v in lost_rows.values())) + 10
     # Le bas de la colonne : la fiche epinglee d'un lieu, sinon le bouton des cartes.
     floor = getattr(r, "left_floor", r.screen.get_height() - 60)
@@ -297,9 +301,8 @@ def _draw_goal(r, state, ui, top: int):
         theme.text(r.screen, label, role, col, (COL_X + 32, y + 1), COL_W - 44)
         y += 22
         if i in lost_rows and not folded:
-            for text, _ok, _first in lost_rows[i]:
-                r.screen.blit(f_line.render(text, True, C.alerte), (COL_X + 46, y))
-                y += 17
+            _lost_row(r, lost_rows[i][0], COL_X + 32, y, COL_W - 44)
+            y += 17
         if i == cur and not folded:
             for text, ok, first in detail_rows:
                 if first:
@@ -347,3 +350,19 @@ def goal_hit(r, mx: int, my: int):
         if rect and rect[0] <= mx <= rect[0] + rect[2] and rect[1] <= my <= rect[1] + rect[3]:
             return key
     return None
+
+
+def _lost_row(r, short: str, x: int, y: int, width: int) -> None:
+    """La ligne d'une etape a refaire : une fleche qui tourne (a refaire),
+    « À refaire » en gras, puis ce qui l'a defaite en quelques mots
+    (objectifs._why_lost), coupe s'il ne tient pas ; la date est dans la
+    bulle."""
+    cx, cy = x + 6, y + 9
+    pygame.draw.arc(r.screen, C.alerte, (cx - 6, cy - 6, 12, 12), 0.6, 5.6, 2)
+    tip = (cx + 6 * math.cos(0.6), cy - 6 * math.sin(0.6))
+    pygame.draw.polygon(r.screen, C.alerte, [(tip[0] - 4, tip[1] - 3), (tip[0] + 3, tip[1] - 4), (tip[0] + 1, tip[1] + 3)])
+    tag = theme.font("mini_gras")
+    r.screen.blit(tag.render("À refaire", True, C.alerte), (x + 17, y))
+    if short:
+        at = x + 17 + tag.size("À refaire")[0]
+        theme.text(r.screen, f" · {short}", "mini", C.alerte, (at, y), x + width - at)

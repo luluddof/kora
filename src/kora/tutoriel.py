@@ -14,9 +14,13 @@ temps » disait « C'est fait ! » avec un bouton Suivant, puis passait seule a
 exacte du « Suivant » de l'etape d'avant, faisait d'un double clic un saut
 d'etape). Le geste fait, la fiche attend son clic ; « Passer » (sauter un
 geste) n'est jamais a la place de Suivant (render_tutoriel.tuto_layout).
-La question de la croix (« Fermer le tutoriel ? ») tombe au premier autre
-geste du joueur (forget_close) ou apres CLOSE_ASK secondes : un clic bien
-plus tard sur la croix la redemande, il ne ferme pas d'un coup.
+La question de la croix (« Fermer le tutoriel ? ») RESTE jusqu'a ce qu'on y
+reponde : le second clic sur la croix ferme, quand qu'il vienne ; elle tombe
+au premier autre geste du joueur (forget_close : un clic ailleurs, une
+touche, la molette ; pas la souris qui bouge). (2026-12-09, sixieme tour, le
+testeur, entre deux ordres de 15 a 40 secondes : elle tombait apres 6
+secondes, et son second clic la reposait au lieu de fermer ; seuls deux
+clics a moins d'une seconde fermaient.)
 
 On l'ouvre par le menu (Tutoriel : une partie neuve, guidee), ou dans toute
 partie par F1 ; il reprend ou on l'avait laisse. Son etat est celui de
@@ -33,13 +37,15 @@ deux semaines", le temps courait pendant l'etape a lire). Trois regles :
   la chose ouverte, la fiche dit "C'est ouvert..." et le Suivant vient du
   joueur ; l'etape d'apres, qui se joue sur la carte, la referme
   (Step.enter : _to_map) ;
-- la fiche se pose la ou elle ne cache pas ce qu'elle montre
-  (render_tutoriel.card_spot : dans l'arbre, en bas de la toile ; dans
-  Peuples, en bas a gauche) ;
+- la fiche se pose la ou elle ne cache pas ce qu'elle montre : a sa place
+  habituelle, en haut a gauche, et le grand panneau lui laisse sa colonne
+  (render_tutoriel.panel_aside : l'arbre, Peuples ; 2026-12-09, sixieme
+  tour, le testeur : dans Peuples, elle sautait en bas a gauche, et il
+  fallait la chercher) ;
 - une etape a lire arrete le temps si celle d'avant l'a lance
   (Step.runs_time : "Pause : le tutoriel" dans la barre).
-La croix ne ferme pas tout d'un clic : le premier le demande (F1 la
-rouvrira a cette etape), le second ferme (ask_close).
+La croix ne ferme pas tout d'un clic : le premier le demande (F1 rouvrira
+le tutoriel a cette etape), le second ferme (ask_close).
 
 Un geste de la camera se mesure A L'ECRAN, en pixels (_turned : TURN_PIXELS,
 ZOOM_RATIO ; 2026-12-02) : depuis la 0.34, le sol reste sous la souris ; de
@@ -58,9 +64,8 @@ from typing import Callable
 from src.kora.globe import camera_moved, dist_from_zoom, ground_scale, view_params
 from src.kora.layout import HUD_HEIGHT
 
-# La question de la croix (« Fermer le tutoriel ? ») tombe apres tant de
-# secondes d'ecran sans second clic.
-CLOSE_ASK = 6.0
+# La question de la croix (« Fermer le tutoriel ? ») n'a pas de temps : elle
+# attend sa reponse (ask_close) ou un autre geste (forget_close).
 # La planete a bouge (l'etape "Bienvenue") : le sol du centre de l'ecran a
 # glisse de tant de pixels, ou la hauteur de la camera a change de tant
 # (un cran de molette : globe.ZOOM_NOTCH, 1,4).
@@ -290,7 +295,7 @@ STEPS = (
     ),
     Step(
         "fin", "À vous",
-        "Le tutoriel est fini. F1 rouvre cette fiche ; l'écran titre le relance (Tutoriel) ; Échap ferme "
+        "Le tutoriel est fini. F1 rouvre le tutoriel ; l'écran titre le relance (Tutoriel) ; Échap ferme "
         "ce qui est ouvert, puis désélectionne la bande, puis ouvre le menu ; F5 sauvegarde (le jeu "
         "sauvegarde aussi tout seul). Bonne chasse !",
         "",
@@ -356,7 +361,7 @@ def ask_close(play) -> bool:
     if g.get("closing"):
         guide_close(play)
         return True
-    g["closing"] = CLOSE_ASK
+    g["closing"] = True
     return False
 
 
@@ -410,13 +415,10 @@ def _hold_time(play) -> None:
 def guide_update(play, dt: float) -> None:
     """Chaque image : le geste de l'etape est-il fait ? Alors "C'est fait !",
     et la fiche attend Suivant (le joueur ; jamais d'elle-meme). La question
-    de la croix tombe apres CLOSE_ASK secondes."""
+    de la croix attend sa reponse (ask_close, forget_close)."""
     g = play.ui.get("tuto")
     if not g or not g.get("open"):
         return
-    if g.get("closing"):
-        left = (CLOSE_ASK if g["closing"] is True else float(g["closing"])) - dt
-        g["closing"] = left if left > 0 else False
     step = current(play.ui)
     if g.get("done") or g.get("seen"):
         return
