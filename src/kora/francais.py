@@ -271,6 +271,20 @@ def le(nom: str, feminin: bool = False) -> str:
     return f"l'{nom}" if elide(nom) else f"{'la' if feminin else 'le'} {nom}"
 
 
+def de_le(groupe: str) -> str:
+    """ "du clan", "de la bande", "de l'ost" (groupe : "le clan"...)."""
+    if groupe.startswith("le "):
+        return "du " + groupe[3:]
+    if groupe.startswith("les "):
+        return "des " + groupe[4:]
+    return "de " + groupe
+
+
+def maj(texte: str) -> str:
+    """La premiere lettre en majuscule : "le clan" -> "Le clan"."""
+    return texte[:1].upper() + texte[1:]
+
+
 def lieues(d: int, zero: str = "ici") -> str:
     """Une distance : "1 lieue", "3 lieues" ; 0 : `zero` ("ici")."""
     return zero if d == 0 else nombre(d, "lieue")

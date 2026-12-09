@@ -100,10 +100,6 @@ def draw_column(r, state, ui) -> None:
     draw_alerts(r, state, below, at=at)
     render_panels.draw_event_cards(r, state, ui, below, at=at)
     placed = r.__dict__.pop("_column_shown")
-    # Les cartes que le joueur a VUES a cette image (Play._cards_watch) : dessinees,
-    # la colonne a decouvert (2026-12-08, cinquieme tour, en jouant : une carte
-    # venue sous l'arbre des savoirs, jamais montree, decidee d'office).
-    r.__dict__["column_cards_seen"] = set() if hidden else {key[1] for key in placed if isinstance(key, tuple) and key[0] == "carte"}
     if r.goal_box is not None:
         placed["goal"] = tuple(r.goal_box)
     hold.keep({key: (rect, at.get(key, top) - top) for key, rect in placed.items()}, now)

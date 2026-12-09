@@ -1392,15 +1392,19 @@ def tick(state: GameState) -> None:
         pass
 
 
-def tick_steps(state: GameState):
+def tick_steps(state: GameState, keep: list | None = None):
     """Le MEME pas que tick, en morceaux : un generateur qui rend la main
     entre les phases de la semaine. TickRunner s'en sert pour que l'ecran
     dessine entre deux morceaux (il ne se fige plus pendant les semaines
     lourdes) ; le resultat est exactement celui de tick, a condition que rien
     ne change la partie entre deux morceaux (un ordre attend la fin du pas :
     TickRunner.after). Une erreur : la partie revient a l'etat d'avant le
-    pas (snapshot), en pause, l'erreur dans state.last_error."""
+    pas (snapshot), en pause, l'erreur dans state.last_error. keep : la copie
+    du debut du pas y est mise (TickRunner._undo : le temps qui s'arrete
+    defait la semaine commencee)."""
     saved = yield from snapshot_steps(state)
+    if keep is not None:
+        keep.append(saved)
     tech.begin_tick()
     try:
         if battle.slow(state):
@@ -1542,14 +1546,25 @@ class TickRunner:
     et l'ecran sait qu'il dessine une semaine a moitie faite (state
     "_mid_step" : il montre la prevision d'entre deux semaines).
     Entre deux pas, il fait aussi les travaux qu'on lui confie (job : la
-    sauvegarde, en morceaux, sur une partie qui ne bouge pas). En pause, il
-    termine le pas en cours mais n'en commence pas d'autre. Il mesure aussi :
-    la duree de calcul du dernier pas (step_ms) et les semaines vraiment
-    faites par seconde (weeks_per_s), pour la fiche du moteur (F3).
-    on_week : ce que l'ecran fait a la fin de chaque pas, ENTRE DEUX
-    SEMAINES, avant qu'un autre ne commence (Play._week_done : la pause qui
-    vient seule, a l'arrivee d'une carte ou d'une famine ; 2026-12-08). Il
-    peut arreter le temps (clock.paused) : aucun pas ne commence alors."""
+    sauvegarde, en morceaux, sur une partie qui ne bouge pas). Il mesure
+    aussi : la duree de calcul du dernier pas (step_ms) et les semaines
+    vraiment faites par seconde (weeks_per_s), pour la fiche du moteur (F3).
+    tail : l'image de la semaine finie (Play._week_picture : un generateur
+    et ce qu'on fait a sa fin), qui fait partie de la semaine ; on_week : ce
+    que l'ecran fait ensuite, ENTRE DEUX SEMAINES, avant qu'un autre pas ne
+    commence (Play._week_done : la pause qui vient seule, a l'arrivee d'une
+    carte ou d'une famine ; 2026-12-08). Il peut arreter le temps
+    (clock.paused) : aucun pas ne commence alors.
+    LE TEMPS S'ARRETE SUR LA SEMAINE MONTREE (2026-12-09, sixieme tour, le
+    testeur : Espace a la semaine 3, "En pause" a la semaine 4 et trois
+    morts de plus ; la semaine commencee se finissait en pause, des
+    secondes durant sur une grande partie). Le temps s'arrete au milieu
+    d'une semaine (son pas ou son image) : elle se DEFAIT (_undo, la copie
+    de son debut : tick_steps keep) ; l'ecran montrait la semaine d'avant,
+    la partie y revient, et la semaine se refait a la reprise, la meme
+    (sa copie est complete : un pas defait puis refait donne la meme partie,
+    tests/test_moteur.py). Un ordre applique a la fin du pas (after) la
+    rend definitive : elle se finit."""
 
     def __init__(self, state: GameState) -> None:
         self.state = state
@@ -1574,6 +1589,17 @@ class TickRunner:
         self._screen_memo: dict = {}
         # L'ecran, a la fin de chaque pas (None : rien ; Play._week_done).
         self.on_week = None
+        # L'image de la semaine finie (None : aucune ; Play._week_picture) :
+        # () -> (generateur, fin) ; elle se prend avant on_week.
+        self.tail = None
+        self._in_tail = False
+        # La copie du debut de la semaine en cours (tick_steps keep), tant
+        # qu'elle peut se defaire (_undo) ; ce que l'ecran fait apres (Play.
+        # _week_undone) ; les semaines defaites (la fiche du moteur, les tests).
+        self._keep: list = []
+        self.on_undo = None
+        self.undone = 0
+        self._redo = False
 
     @property
     def busy(self) -> bool:
@@ -1651,14 +1677,16 @@ class TickRunner:
         if started or not running or self.due < 1.0:
             return False
         self.due -= 1.0
-        self.steps, self._job_done = tick_steps(self.state), None
+        self._keep = []
+        self.steps, self._job_done = tick_steps(self.state, self._keep), None
         return True
 
     def _end_piece(self, result) -> None:
         """Le generateur en cours est fini : un pas compte, un travail rend
-        son resultat ; puis, si plus rien n'attend, les ordres (after)."""
-        done = self._job_done
-        self.steps, self._job_done = None, None
+        son resultat ; puis, si plus rien n'attend, les ordres (after). Apres
+        un pas, les ordres, puis l'image de la semaine (tail), puis on_week."""
+        done, tail = self._job_done, self._in_tail
+        self.steps, self._job_done, self._in_tail = None, None, False
         if done is None:
             # Le moment d'entre deux semaines change : ce que l'ecran a garde
             # avant ne vaut plus au milieu du pas suivant (between).
@@ -1666,13 +1694,73 @@ class TickRunner:
             self.step_ms = self._work * 1000.0
             self._work = 0.0
             self._done_in_window += 1
-        else:
-            done(result)
+            if self._run_waiting():
+                # Un ordre s'est applique a la semaine finie : elle ne se
+                # defait plus (la copie d'avant l'effacerait).
+                self._keep = []
+            made = self.tail() if self.tail is not None else None
+            if made is not None:
+                # L'image de la semaine : la semaine finit avec elle.
+                self.steps, self._job_done = made
+                self._in_tail = True
+                return
+            self._week_over()
+            return
+        done(result)
+        if tail:
+            self._week_over()
+            return
         self._run_waiting()
-        if done is None and self.on_week is not None:
-            # Entre deux semaines, les ordres passes : l'ecran peut arreter
-            # le temps avant le pas suivant (frame relit clock.paused).
+
+    def _week_over(self) -> None:
+        """La semaine est finie et montree : elle ne se defait plus ; entre
+        deux semaines, les ordres passes, l'ecran peut arreter le temps avant
+        le pas suivant (on_week ; frame relit clock.paused)."""
+        self._keep = []
+        self._run_waiting()
+        if self.on_week is not None:
             self.on_week()
+
+    def settle(self) -> bool:
+        """Le temps vient de s'arreter au milieu d'une semaine (son pas, ou
+        son image sans ordre applique) : elle se defait TOUT DE SUITE, avant
+        que l'ecran ne relise la partie (Play._frame ; frame le fait aussi).
+        Rend True si elle s'est defaite."""
+        if self.state.clock.paused and self.steps is not None and (self._job_done is None or (self._in_tail and self._keep)):
+            self._undo()
+            return True
+        return False
+
+    def _undo(self) -> None:
+        """LA SEMAINE COMMENCEE SE DEFAIT (le temps s'arrete au milieu : son
+        pas ou son image ; frame). Le generateur se ferme (tick_steps : la
+        memoire des savoirs de la semaine s'en va), la partie revient a la
+        copie du debut (rien n'a change avant elle : la copie se fait en
+        premier), les memoires de la phase et des recherches s'oublient ;
+        puis l'ecran (on_undo) et les ordres qui attendaient la fin du pas."""
+        self._bring_back()
+        steps = self.steps
+        self.steps, self._job_done, self._in_tail = None, None, False
+        steps.close()
+        if self._keep:
+            # L'horloge reste le meme objet (l'ecran la tient), avec la pause
+            # et la vitesse du joueur ; la date revient a celle du debut.
+            live = self.state.clock
+            paused, speed = live.paused, live.speed
+            _restore(self.state, self._keep[0])
+            live.__dict__.update(self.state.clock.__dict__)
+            live.paused, live.speed = paused, speed
+            self.state.clock = live
+        self._keep = []
+        for name in PHASE_MEMOS:
+            setattr(self.state, name, None)
+        decisions.forget()
+        self._work = 0.0
+        self.due, self._redo = 0.0, True
+        self.undone += 1
+        if self.on_undo is not None:
+            self.on_undo()
+        self._run_waiting()
 
     def finish(self) -> None:
         """Termine d'une traite le pas en cours et les travaux qui attendent
@@ -1692,10 +1780,14 @@ class TickRunner:
                 self._end_piece(result)
         self._run_waiting()
 
-    def _run_waiting(self) -> None:
+    def _run_waiting(self) -> int:
+        """Les ordres qui attendaient (after), dans l'ordre ; rend combien."""
+        ran = 0
         while self.waiting and not self.busy:
             action = self.waiting.pop(0)
             action()
+            ran += 1
+        return ran
 
     def budget(self, dt: float, spent: float | None = None) -> float:
         """Le calcul permis a cette image (secondes). Le reste de l'image (le
@@ -1720,11 +1812,16 @@ class TickRunner:
         """Une image : la vitesse ajoute des pas dus ; on calcule jusqu'au
         budget (un pas commence au plus par image ; les travaux, eux, passent
         avant). hold (le menu Echap ouvert, le peuple du joueur disparu) : le
-        pas en cours se termine, aucun autre ne commence. Rend les pas
-        finis."""
+        pas en cours se termine, aucun autre ne commence. Le temps arrete
+        (clock.paused) au milieu d'une semaine (son pas ou son image) : elle
+        se defait (_undo). Rend les pas finis."""
         state = self.state
+        self.settle()
         running = not hold and not state.clock.paused and not state.player_dead
         if running:
+            if self._redo:
+                # La semaine defaite etait due : elle se refait tout de suite.
+                self.due, self._redo = max(self.due, 1.0), False
             self.due = min(RUNNER_MAX_DUE, self.due + dt * state.clock.ticks_per_second())
         elif self.steps is None and not self.jobs:
             self.due = 0.0

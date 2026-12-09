@@ -1808,7 +1808,9 @@ def winter_tips(state, band, prov: dict | None) -> list[str]:
         # sur place ne servirait a rien).
         spread.append(f"éloignez-{it} des bandes qui cueillent les mêmes lieux : ensemble, vous les épuisez l'hiver")
     elif split and crowded:
-        spread.append("scindez la bande et menez une moitié ailleurs : moins de bouches, ces lieux ne s'épuisent plus l'hiver")
+        # "scindez-le" pour un clan (2026-12-09, sixieme tour : "la bande"
+        # se disait de toute unite).
+        spread.append(f"scindez-{it} et menez une moitié ailleurs : moins de bouches, ces lieux ne s'épuisent plus l'hiver")
     land = better_land(state, band, prov)
     if land is not None and land.get("site"):
         she = "il" if clan else "elle"

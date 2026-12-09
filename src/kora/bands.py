@@ -95,6 +95,20 @@ def bands_near(state: GameState, h: Hex, radius: int) -> list[Band]:
     return found
 
 
+def unit_word(state: GameState, band: Band) -> tuple[str, bool]:
+    """CE QU'EST UNE BANDE, EN MOTS, pour une phrase (2026-12-09, sixieme
+    tour, le testeur : "La bande s'arrête" pour un clan) : ("la troupe",
+    True), ("la bande", True) (celle du chef de la tribu), ("le clan",
+    False) ; le booleen : feminin (elle, il). Les memes mots que la fiche
+    (render.band_who_fr) et la colonne (objectifs)."""
+    if band.kind == "armee":
+        return "la troupe", True
+    tribe = state.tribes.get(band.tribe_id)
+    if tribe is not None and tribe.chief_band == band.id:
+        return "la bande", True
+    return "le clan", False
+
+
 def new_band_id(state: GameState) -> int:
     # Jamais reutiliser l'id d'une bande morte : un ordre "marcher vers"
     # ou un marqueur de combat pourrait viser la mauvaise bande.
@@ -1074,7 +1088,7 @@ def split_band(state: GameState, band_id: int) -> int | None:
         note(
             state,
             LogKind.POLITIQUE,
-            f"La bande se scinde : {band.population} et {moved}.",
+            f"{francais.maj(unit_word(state, band)[0])} se scinde : {band.population} et {moved}.",
             to=band.tribe_id,
         )
     return nid

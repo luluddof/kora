@@ -37,6 +37,7 @@ from src.kora import decisions, grain, population
 from src.kora.bands import (
     FORAGE_RADIUS, emptied, food_verdict, food_warning, forage_hexes, margin_weeks, provisions, short_now,
     tight_later,
+    unit_word,
 )
 from src.kora.world import hex_distance_wrapped
 from src.kora.gamestate import between, held_hit, log_of, screen_held
@@ -317,7 +318,7 @@ def _chemin(state, tribe) -> dict | None:
         if spot is None:
             where = ("Aucune connue à moins de 24 lieues : explorez les vallées et les plaines", False)
         elif spot[1] == 0:
-            where = ("Ici même : la bande est près d'une terre à cultiver (clic : la voir)", False)
+            where = (f"Ici même : {unit_word(state, lead)[0]} est près d'une terre à cultiver (clic : la voir)", False)
         else:
             where = (f"La plus proche que vous connaissez : à {francais.lieues(spot[1])} {spot[2]} (clic : la voir)", False)
         if spot is not None:

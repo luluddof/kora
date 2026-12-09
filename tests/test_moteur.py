@@ -3,10 +3,13 @@ en morceaux, l'ecran dessinant entre deux, donne EXACTEMENT la meme partie que
 la semaine d'une traite ; un ordre attend la fin de la semaine (et donne la
 meme partie que l'ordre donne entre deux semaines d'une traite) ; la
 sauvegarde se fait entre deux semaines, en morceaux, avec le texte de
-save_game ; la pause termine la semaine en cours sans en commencer d'autre ;
-une erreur ramene la partie a la semaine d'avant ; aucun morceau n'est gros
-(2026-12-02)."""
+save_game ; une erreur ramene la partie a la semaine d'avant ; aucun morceau
+n'est gros (2026-12-02). LA PAUSE DEFAIT LA SEMAINE COMMENCEE (2026-12-09,
+sixieme tour : elle se finissait en pause, et tuait sous "En pause") : la
+partie revient a la semaine montree, et la semaine se refait la meme a la
+reprise, ou qu'on l'ait arretee."""
 
+import copy
 import json
 import time
 
@@ -64,9 +67,9 @@ def test_a_week_in_pieces_is_the_same_week(monkeypatch):
     pieces.clock.paused = False
     pieces.clock.speed = 5
     frames = 0
-    while pieces.tick_count < 40 or runner.busy:
-        if pieces.tick_count >= 40:
-            pieces.clock.paused = True
+    # Une image par morceau (le budget a zero) : la semaine finie, l'image
+    # s'arrete entre deux semaines ; on s'arrete a la quarantieme.
+    while not (pieces.tick_count >= 40 and not runner.busy):
         runner.frame(1.0)
         _read_like_the_screen(pieces)
         frames += 1
@@ -128,9 +131,7 @@ def test_an_order_given_mid_week_gives_the_order_between_two_weeks(monkeypatch):
     runner = TickRunner(pieces)
     given = False
     frames = 0
-    while pieces.tick_count < 8 or runner.busy:
-        if pieces.tick_count >= 8:
-            pieces.clock.paused = True
+    while not (pieces.tick_count >= 8 and not runner.busy):
         runner.frame(1.0)
         frames += 1
         if not given and pieces.step == 2 and runner.in_step:
@@ -142,19 +143,107 @@ def test_an_order_given_mid_week_gives_the_order_between_two_weeks(monkeypatch):
     assert _fingerprint(pieces) == _fingerprint(whole)
 
 
-def test_the_pause_ends_the_week_in_progress_and_starts_no_other(monkeypatch):
+def test_the_pause_undoes_the_week_in_progress_and_redoes_it_the_same(monkeypatch):
+    """Le testeur (2026-12-09) : Espace a la semaine 3, l'ecran disait "En
+    pause" et la semaine 4, avec trois morts de plus. Arrete au milieu, la
+    semaine se defait : la partie est celle qu'on montrait ; relancee, elle
+    se refait, la meme. Le menu (hold), lui, laisse la semaine finir."""
+    _one_piece_per_frame(monkeypatch)
+    whole = _game()
+    for _ in range(2):
+        tick(whole)
+    st = _game()
+    shown = _fingerprint(st)
+    st.clock.paused = False
+    runner = TickRunner(st)
+    for _ in range(30):
+        runner.frame(1.0)
+    assert runner.in_step and st.tick_count == 0
+    st.clock.paused = True
+    assert runner.settle() and not runner.busy and runner.undone == 1
+    assert st.tick_count == 0 and _fingerprint(st) == shown, "la partie est celle de la semaine montrée"
+    assert "_mid_step" not in st.__dict__
+    for _ in range(50):
+        runner.frame(1.0)
+    assert not runner.busy and st.tick_count == 0, "en pause, aucune semaine ne se fait"
+    st.clock.paused = False
+    while not (st.tick_count >= 2 and not runner.busy):
+        runner.frame(1.0)
+    assert _fingerprint(st) == _fingerprint(whole), "refaite, la semaine est la même"
+    # Le menu ouvert : la semaine commencee finit, aucune autre ne commence.
+    runner.frame(1.0)
+    runner.frame(1.0, hold=True)
+    assert runner.in_step
+    for _ in range(5000):
+        runner.frame(1.0, hold=True)
+    assert not runner.busy and st.tick_count == 3
+
+
+def test_a_month_undone_anywhere_is_redone_the_same(monkeypatch):
+    """La copie du debut de la semaine est complete : une semaine de mois
+    (la plus lourde) arretee a n'importe quel morceau, puis refaite, donne la
+    partie de la semaine faite d'une traite."""
+    _one_piece_per_frame(monkeypatch)
+    base = _game(seed=5)
+    for _ in range(9):
+        tick(base)
+    while (base.tick_count + 1) % 4:
+        tick(base)
+    whole = copy.deepcopy(base)
+    tick(whole)
+    want = _fingerprint(whole)
+    pieces = sum(1 for _ in tick_steps(copy.deepcopy(base)))
+    for cut in (1, 2, 3, pieces // 4, pieces // 2, pieces - 2):
+        st = copy.deepcopy(base)
+        st.clock.paused, st.clock.speed = False, 5
+        runner = TickRunner(st)
+        for _ in range(cut):
+            runner.frame(1.0)
+        assert runner.in_step, cut
+        st.clock.paused = True
+        runner.frame(1.0)
+        assert runner.undone == 1 and st.tick_count == base.tick_count, cut
+        st.clock.paused = False
+        while not (st.tick_count > base.tick_count and not runner.busy):
+            runner.frame(1.0)
+        assert _fingerprint(st) == want, f"défaite au morceau {cut} sur {pieces}"
+
+
+def test_an_order_at_the_end_of_the_week_keeps_it(monkeypatch):
+    """Un ordre qui attendait la fin de la semaine s'y applique : elle ne se
+    defait plus (la copie d'avant effacerait l'ordre) ; son image se finit
+    meme en pause (tail)."""
     _one_piece_per_frame(monkeypatch)
     st = _game()
     st.clock.paused = False
     runner = TickRunner(st)
-    runner.frame(1.0)
-    assert runner.busy
-    st.clock.paused = True
-    for _ in range(2000):
+    taken = []
+
+    def picture():
+        def steps():
+            for _ in range(5):
+                yield
+        return steps(), taken.append
+
+    runner.tail = picture
+    while not runner.busy:
         runner.frame(1.0)
-    assert not runner.busy and st.tick_count == 1, "la semaine commencee s'acheve, aucune autre"
-    runner.frame(1.0, hold=True)
-    assert st.tick_count == 1
+    orders = []
+    runner.after(lambda: orders.append(st.tick_count))
+    while not orders:
+        runner.frame(1.0)
+    assert orders == [1] and runner.busy, "l'image de la semaine se prend"
+    st.clock.paused = True
+    for _ in range(20):
+        runner.frame(1.0)
+    assert runner.undone == 0 and taken and st.tick_count == 1
+    # Sans ordre : arretee pendant son image, la semaine se defait aussi.
+    st.clock.paused = False
+    while not (runner.busy and runner._in_tail):
+        runner.frame(1.0)
+    st.clock.paused = True
+    runner.frame(1.0)
+    assert runner.undone == 1 and st.tick_count == 1 and len(taken) == 1
 
 
 def test_an_error_mid_week_brings_back_the_week_before(monkeypatch):

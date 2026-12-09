@@ -11,6 +11,9 @@ le code a vu en jouant l'ensemble assemble).
 Troisieme tour, le meme jour (section 9 : le temps qui s'arrete seul, la
 saison de sa bande) ; quatrieme tour, le meme jour (section 10 : ce qui
 disparait sous la souris, la pause qui mene a sa cause, un savoir a portee).
+Sixieme tour : 2026-12-09 (section 12 : la semaine qui passait en pause, une
+seule regle pour Espace, les vitesses et la garde, une carte jamais decidee
+sans avoir ete ouverte, "le clan" dans les ordres).
 
 Les cinq defauts (sa partie, 1536 x 864, son ecran) :
   1. Le temps repart tout seul au chargement d'une partie.
@@ -1407,3 +1410,211 @@ chantier :
     sont datees avant que tick_count n'avance (la semaine N : la ligne N-1,
     le repere de la fin de semaine d'avant) ; un ordre attend la fin du pas,
     en pause aussi. Rien a corriger dans le jeu.
+
+12. SIXIEME TOUR (2026-12-09) : la semaine qui passait en pause, une regle
+    pour Espace et les vitesses, une carte jamais decidee sans avoir ete
+    ouverte, l'etiquette qui dit les deux causes, "le clan"
+
+Le testeur qui ne connait pas le code a joue le cinquieme tour (sa partie,
+celle de l'an 6, une partie neuve ; scratchpad testeur_tour5/rapport.txt).
+Ses defauts dans ce chantier :
+  1. Une semaine passe encore apres la pause : a la vitesse 1, pendant une
+     famine, Espace a la semaine 3 (93 personnes) ; "En pause", mais semaine
+     4 et 90 personnes (vu deux fois).
+  2. Espace, appuye pour mettre en pause pendant qu'une pause venue seule
+     arrive, la relance ; la carte est ensuite "Décidé d'office" sans avoir
+     ete vue (vu au moins cinq fois).
+  3. (son n°7) Espace et les vitesses pendant "Pause : une décision" font des
+     choses differentes d'une fois a l'autre : un premier Espace sans effet,
+     puis la touche 2 fait passer une semaine "en pause" ; une autre fois la
+     touche 1 relance.
+  4. La colonne de gauche se resserre plus tard ; son clic, vise sur "Une
+     famille errante", part sur la carte du monde (5 semaines de marche).
+  5. Une famine et une carte la meme semaine : l'etiquette ne dit que "une
+     décision".
+  6. "La bande s'arrête là où elle est" pour un clan (essai2 0009).
+Et deux consignes du joueur (2026-12-09) : "pas inonder l'UI de paves
+d'information, mais plus de donnees" (un mot ou une icone dans la barre, le
+detail dans la bulle) ; "en pause, choisir une vitesse relance le temps a
+cette vitesse, toujours", la garde la meme pour Espace, le clic et les
+vitesses, et qui se voit ; "jamais une semaine qui passe pendant que l'ecran
+dit en pause".
+
+12.1 LES CAUSES
+  - POURQUOI LA METHODE NE LES AVAIT PAS VUS : les tests de la pause
+    s'arretaient entre deux semaines (_run, 11.6) : aucun n'appuyait sur
+    Espace AU MILIEU d'un pas. Les essais pilotes, eux, l'ont fait, mais
+    un ordre arrive 15 a 40 s apres l'image regardee : on y separait mal ce
+    que vit un joueur de la lenteur de l'outil.
+  - 1 (UN VRAI DEFAUT) : sim.TickRunner finissait en pause le pas commence
+    (un ordre attend la fin du pas, 11.6) ; a la vitesse 1 un pas se fait
+    en morceaux sur une demi-seconde. Espace pendant ce temps : la semaine
+    finissait en pause, ses morts compris, et la barre montrait encore la
+    semaine d'avant jusqu'a son image. Mesure (sonde, sa partie de l'an 9,
+    le budget du runner a zero) : Espace a la phase 3 d'un pas, "En pause"
+    affiche, puis la semaine passait 0,4 s plus tard.
+  - 2 : la garde (RESUME_GUARD) ne valait que pour Espace et ne se voyait
+    pas ; une vitesse relancait sans garde ; une carte comptait pour
+    "vue" apres CARD_SEEN secondes dessinee (un minuteur cache), puis se
+    decidait d'office a son echeance (a la vitesse 3, seize semaines = 3 a
+    6 s). Partie de l'outil : 15 a 40 s entre deux ordres, le temps
+    tournant ; un joueur rapide le vit moins, un joueur distrait autant.
+  - 3 : deux regles (Espace avec garde, une vitesse sans) ; la semaine 13 a
+    14 "en pause" etait le defaut 1 ; l'image de la semaine se prenait
+    APRES la pause de fin de semaine (la barre gardait l'ancienne semaine
+    deux secondes). Le premier Espace sans effet : tres probablement la
+    garde invisible d'alors (non etabli : pas d'image a ce moment).
+  - 4 : PAS UN DEFAUT DU JEU. Entre son image (0093, 09:49:13) et son clic
+    (0094, 09:49:23) : 10 s, le temps tournant. La colonne tient tant que
+    la souris y est ou y etait il y a moins de STACK_HOLD (1,5 s) ; un clic
+    la ou une carte se tenait il y a moins de STACK_MOVED (1,5 s) ne donne
+    pas d'ordre. Un joueur qui vise voit la carte remonter, ou son clic est
+    avale ; un clic 10 s apres, sans regarder, est un clic sur la carte.
+    Rien de change (test_the_left_column_does_not_close_up_under_the_mouse
+    le tient deja, le clic en route compris).
+  - 5 : _pause_reason ne disait que la premiere cause ; la famine de la
+    meme semaine attendait (famine_pending) sans le dire.
+  - 6 : les textes des ordres ecrivaient "la bande" pour toute unite. Meme
+    famille, trouves en cherchant : la bulle d'Arreter et sa ligne courte,
+    le repli (commands, orders, sites, villages), Scinder/Deposer/Camper,
+    "Le stock de la bande est plein", le journal de la scission, la ligne
+    des objectifs, les effets des cartes (events._said) ; et en jouant : le
+    conseil de la famine "Scindez la bande et menez une moitié ailleurs"
+    pour le clan d'Urraur (situations.winter_tips).
+
+12.2 CE QUI CHANGE
+  - LE TEMPS S'ARRETE SUR LA SEMAINE MONTREE (sim.TickRunner) : le pas
+    garde l'instantane qu'il prend deja (tick_steps(state, keep)) ; en
+    pause, au debut de l'image suivante (settle), un pas commence est
+    DEFAIT (_undo : l'instantane remis, l'horloge vivante gardee avec la
+    pause et la vitesse du joueur, PHASE_MEMOS et la memoire des decisions
+    oubliees) ; relance, il se refait a l'identique (le jeu est
+    deterministe ; _redo le relance tout de suite). L'image de la semaine
+    (Play._week_picture) fait partie du pas (runner.tail) : elle se prend
+    AVANT la fin de semaine (pauses, nouvelles), et se defait avec lui ; un
+    ordre applique a la fin d'un pas le garde (rien a defaire). Le menu
+    (hold) finit toujours le pas.
+  - UNE REGLE POUR ESPACE, LE BOUTON ET LES VITESSES (partie) : en pause,
+    choisir une vitesse (clic ou touche 1 a 5) relance a cette vitesse,
+    toujours (SPEED_RESUMES, l'autre choix en une ligne). Juste apres une
+    pause venue seule, la GARDE (RESUME_GUARD, 0,5 s) vaut pour Espace, le
+    bouton, le clic et la touche d'une vitesse ; ELLE SE VOIT : une barre
+    ocre qui se vide sous l'etiquette, la ligne "Espace : reprendre"
+    eteinte (cendre) jusqu'a sa fin. Pas de phrase.
+  - UNE CARTE NE SE DECIDE JAMAIS D'OFFICE SANS AVOIR ETE OUVERTE : sa
+    derniere semaine arrete le temps et L'OUVRE (_open_unseen) si elle ne
+    l'a jamais ete (cards_opened, note par open_event) ; ouverte une fois,
+    elle peut se decider d'office. Le minuteur cache (CARD_SEEN,
+    _cards_watch, column_cards_seen) s'en va ; la pause a l'arrivee d'une
+    carte reste une fois.
+  - L'ETIQUETTE DIT CHAQUE CAUSE EN UN MOT (PAUSE_WHY : "décision",
+    "famine", "tutoriel") : "Pause : décision + famine" ; un clic mene a la
+    cause (la carte s'ouvre ; la camera va a la bande affamee) ; le detail
+    dans la bulle, plus courte (une ligne par chose).
+  - LE MOT DE L'UNITE (bands.unit_word : "le clan", "la bande" du chef,
+    "la troupe" ; francais.de_le, francais.maj) dans tous les textes
+    d'ordres cites en 12.1 ; layout.halt_hint et halt_short_hint.
+  - Les nouvelles du savoir (_research_news) ne se disent pas d'un pas
+    commence ni pendant que l'image se prend.
+
+12.3 COMMENT C'EST VERIFIE
+  - LES TESTS NOUVEAUX ECHOUENT AVANT (le code de main, les tests
+    d'apres : 11 echecs sur 14) et passent apres : test_moteur (la pause
+    defait la semaine commencee et la refait pareille ; un mois defait a
+    n'importe quel morceau - 1, 2, 3, p/4, p/2, p-2 - se refait a
+    l'identique ; un ordre en fin de semaine la garde) ;
+    test_pause_et_saison (Espace au milieu d'une semaine, le budget a
+    zero : la date, la barre, la population restent celles de la semaine
+    montree, personne ne meurt en pause, la semaine se fait a la reprise ;
+    la garde la meme pour Espace, le bouton, le clic et la touche d'une
+    vitesse, sa barre dessinee puis partie, la ligne eteinte puis
+    rallumee ; ensuite une vitesse relance ; "décision + famine" puis
+    "famine" ; une carte jamais ouverte s'ouvre a sa derniere semaine,
+    meme cachee sous un panneau ; "Le clan s'arrête là où il est", la
+    bulle d'Arreter, le repli, Scinder et Deposer, le conseil de la famine).
+  - DEFAIRE NE CHANGE PAS LE JEU : une sonde rejoue sur trois copies de ses
+    parties (an 9 deux fois, an 6) des semaines coupees puis refaites :
+    identiques a celles faites d'un trait. Defaire coute 0,4 ms au plus sur
+    sa partie de l'an 9.
+  - L'EMPREINTE (tools/empreinte.py) : identique avant les textes du point
+    6 ; apres, differente des la semaine 14 (partie immobile) et 32 (le
+    robot). La cause, cherchee partie par partie : seul le journal change
+    ("Risque : la disette ... Scindez la bande et menez une moitié
+    ailleurs" devient "Scindez-la", ou "Scindez-le" pour un clan). Une
+    copie du code ou les mots d'avant sont remis (unit_word rend toujours
+    "la bande", le conseil d'avant) : IDENTIQUE sur 417 et 313 semaines.
+    L'empreinte est donc enregistree de nouveau (un changement voulu des
+    mots, rien d'autre).
+  - JOUE (partie_pilotee, sans fenetre, APPDATA isole, copies) : sa partie
+    de l'an 9 aux vitesses 1, 3 et 5 : Espace sept fois a des moments
+    varies a la vitesse 1, deux fois a la vitesse 5, une fois a la vitesse
+    3, le bouton de la pause une fois : a chaque fois la semaine, les
+    vivres et les gens de l'image d'Espace restent ceux des images en
+    pause (bandeaux B1_bandeau_*) ; en pause, la touche 3, la touche 5, la
+    touche 1 et un clic sur le bouton 5 relancent a cette vitesse ; la
+    carte "L'orage" jamais ouverte s'arrete et s'ouvre a sa derniere
+    semaine (semaine 32) ; "Pause : famine" a l'hiver de l'an 10, un clic
+    sur l'etiquette mene au clan d'Urraur (et sa fiche disait "Scindez la
+    bande" : corrige). La partie de l'an 6 a la vitesse 5, la touche 5
+    martelee : la carte arrive, la garde se voit (sa barre, la ligne
+    eteinte), la touche suivante relance ; seize semaines plus tard la
+    carte jamais ouverte s'ouvre seule. Vu en jouant : la barre de la garde
+    barrait "Espace : reprendre" ; mise sous l'etiquette.
+  - IMAGES AVANT/APRES de l'etiquette et de sa bulle, le code de main et
+    celui-ci sur la meme partie (scratchpad essais_temps/t6/images).
+  - LA SUITE ENTIERE (en quatre groupes paralleles : la machine, chargee
+    par d'autres essais, la faisait en plus de quatre heures d'un trait) :
+    1246 passent, 6 echouent. test_notes : attendu (docs/code citent
+    CARD_SEEN et _cards_watch, retires, et leurs parties automatiques
+    retardent ; 12.5). Cinq tests de temps (l'arbre "stays_quick", la
+    carte graphique a 60 images, les deux du multijoueur, le runner a la
+    vitesse 5) : les deux du multijoueur et celui du runner passent seuls,
+    ici comme sur le code de main ; l'arbre et la carte graphique echouent
+    seuls aussi sur le code de main (la charge de la machine).
+
+12.4 CE QUI RESTE IMPARFAIT
+  - Une carte OUVERTE (la fenetre du milieu) avale Espace, les touches et
+    les clics de la barre, comme le menu : il faut repondre ou Echap.
+    C'etait deja ainsi ; la barre est voilee dessous.
+  - La garde dure 0,5 s : un Espace appuye 0,6 s apres une pause venue
+    seule la relance (le joueur l'a voulu ainsi : la garde se voit).
+  - La premiere semaine apres le chargement d'une partie prend 2 a 2,7 s a
+    la vitesse 5 (sa partie de l'an 6, avant comme apres) : a voir ailleurs.
+  - Une semaine defaite se refait : a la vitesse 5, Espace puis une vitesse
+    tout de suite refait un pas deja fait (quelques dizaines de ms, en
+    morceaux).
+  - Les comptes rendus de combat disent encore "La bande des ..." pour
+    l'unite d'un peuple (le nom du peuple suit) : laisses.
+
+12.5 REGLES NOUVELLES (a reporter dans docs/code/ajouter-un-systeme.txt,
+     section 4, a leur theme)
+  - EN PAUSE, RIEN NE PASSE : un pas commence se defait (TickRunner.settle)
+    et se refait a la reprise ; ce qu'une semaine fait pour l'ecran fait
+    partie du pas (runner.tail) et se prend AVANT la fin de semaine. Un
+    travail qu'on ajoute au pas tient dans l'instantane (sinon : un memo
+    de PHASE_MEMOS, oublie a l'undo) ; le code qui garde un objet de la
+    partie le relit apres une pause (state.bands[id] : l'undo remet des
+    copies).
+  - UNE REGLE PAR GESTE, LA MEME PARTOUT : Espace, le bouton, le clic et la
+    touche d'une vitesse obeissent a la meme garde ; une garde se voit (une
+    barre, une ligne eteinte), jamais un minuteur cache.
+  - RIEN NE SE DECIDE A LA PLACE DU JOUEUR SANS LUI AVOIR ETE MONTRE : une
+    carte jamais ouverte s'ouvre a sa derniere semaine.
+  - UNE ETIQUETTE D'ETAT : un mot par cause ("décision + famine") ; le
+    detail dans la bulle, une ligne par chose.
+  - UN TEXTE QUI NOMME L'UNITE LE FAIT PAR bands.unit_word ("le clan", "la
+    bande", "la troupe"), jamais "la bande" en dur.
+  - UN ESSAI PILOTE SEPARE CE QUE VIT UN JOUEUR DE LA LENTEUR DE L'OUTIL :
+    l'heure de l'image regardee et celle de l'ordre (resultats/*.json) ;
+    on ne relance jamais une pause sans avoir regarde l'image d'avant.
+  A reporter aussi : carte-du-depot (sim : TickRunner.settle, _undo, tail,
+  on_undo, undone, _redo, _keep, _week_over ; tick_steps(keep) ; partie :
+  PAUSE_WHY, SPEED_RESUMES, _guard_left, _resume_held, _show_cause,
+  _open_unseen, _pause_words, _week_picture, _week_undone, auto_paused_at ;
+  CARD_SEEN, _cards_watch, cards_shown, _resuming et column_cards_seen
+  (render_objectifs) n'existent plus ; render : pause_guard, speed_resumes ;
+  layout : halt_hint, halt_short_hint ; bands : unit_word ; francais :
+  de_le, maj) ; docs/code/ajouter-un-systeme.txt (vers les lignes 352 et
+  368 : CARD_SEEN et _cards_watch) et carte-du-depot (vers 946-947, 1411,
+  1421) parlent encore du minuteur ; README : "en pause, une vitesse relance
+  le temps", "une carte jamais ouverte s'ouvre a sa derniere semaine".

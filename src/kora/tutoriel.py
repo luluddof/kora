@@ -37,7 +37,7 @@ deux semaines", le temps courait pendant l'etape a lire). Trois regles :
   (render_tutoriel.card_spot : dans l'arbre, en bas de la toile ; dans
   Peuples, en bas a gauche) ;
 - une etape a lire arrete le temps si celle d'avant l'a lance
-  (Step.runs_time : "Pause : le tutoriel" dans la barre).
+  (Step.runs_time : "Pause : tutoriel" dans la barre).
 La croix ne ferme pas tout d'un clic : le premier le demande (F1 la
 rouvrira a cette etape), le second ferme (ask_close).
 

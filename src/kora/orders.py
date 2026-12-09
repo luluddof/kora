@@ -30,6 +30,7 @@ from src.kora.bands import (
     split_band,
     stock_max,
     tribe_band_count,
+    unit_word,
     welded_left,
 )
 from src.kora.peoples import civ_of
@@ -119,7 +120,7 @@ def band_actions(state, band_id: int) -> dict[str, str]:
     own = sum(1 for b in state.bands.values() if b.tribe_id == band.tribe_id and b.population > 0)
     out: dict[str, str] = {}
     listens = obeys(state, band)
-    retreat = "La bande est en repli" if band.retreating else ""
+    retreat = f"{francais.maj(unit_word(state, band)[0])} est en repli" if band.retreating else ""
     if not listens:
         out["split"] = INDOCILE
     elif retreat:
@@ -203,19 +204,20 @@ def hints(state, band_id: int) -> dict:
     out = {"merge": merge_hint(state, band)}
     if band.village:
         return out
+    word = unit_word(state, band)[0]
     out.update({
-        "split": "Scinder : la bande se partage en deux, ses vivres aussi. Au même endroit, les deux moitiés cueillent les mêmes lieux : menez-en une ailleurs.",
+        "split": f"Scinder : {word} se partage en deux, ses vivres aussi. Au même endroit, les deux moitiés cueillent les mêmes lieux : menez-en une ailleurs.",
         "next": "Choisir la bande suivante de votre peuple.",
         "chief": "Le chef de la tribu vient mener ce clan (les deux chefs échangent leur place).",
         "honor": f"Honorer ce clan : {chiefs.HONOR_COST} de prestige, et son attachement monte de {chiefs.HONOR_GAIN:.0f}.",
         "deposit": f"Laisser au campement tout sauf {sites.KEEP_WEEKS} semaines de vivres.",
-        "withdraw": "Reprendre les vivres du campement, autant que la réserve de la bande peut en garder.",
+        "withdraw": f"Reprendre les vivres du campement, autant que la réserve {francais.de_le(word)} peut en garder.",
     })
     here = sites.own_site_at(state, band)
     if here is not None and here.kind == "camp":
-        out["camp"] = "Lever le camp : la bande reprend les vivres du campement, autant qu'elle peut en garder."
+        out["camp"] = f"Lever le camp : {word} reprend les vivres du campement, autant qu'{'elle' if word != 'le clan' else 'il'} peut en garder."
     else:
-        out["camp"] = "Camper ici : un campement garde des vivres (Déposer, Reprendre) quand la bande part."
+        out["camp"] = f"Camper ici : un campement garde des vivres (Déposer, Reprendre) quand {word} part."
     return out
 
 
