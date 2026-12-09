@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import pygame
 
-from src.kora import objectifs, render_panels, theme
+from src.kora import fenetres, objectifs, render_panels, theme
 from src.kora.layout import HUD_HEIGHT, StackHold
 from src.kora.theme import C
 
@@ -37,8 +37,12 @@ ALERT_H = 30
 TONE_COLOR = {"danger": C.mauvais, "alerte": C.alerte, "info": C.braise}
 
 
-def _hover(rect) -> bool:
+def _hover(rect, r=None) -> bool:
     mx, my = pygame.mouse.get_pos()
+    if r is not None and fenetres.under(r, mx, my):
+        # Une fenetre deplacee posee sur la colonne (fenetres.py) : ce qu'elle
+        # cache ne s'allume pas et ne montre pas sa bulle a travers.
+        return False
     return rect[0] <= mx <= rect[0] + rect[2] and rect[1] <= my <= rect[1] + rect[3]
 
 
@@ -46,7 +50,11 @@ def column_top(r) -> int:
     """Le haut de la colonne : sous la barre (et ce qu'elle ecrit dessous :
     render.draw, "column_top"), sous la fiche du tutoriel."""
     y = getattr(r, "column_top", HUD_HEIGHT + 8)
-    box = (getattr(r, "tuto_hits", None) or {}).get("box")
+    # La place de depart de la fiche, quand elle est au coin (pas rangee dans
+    # un panneau) : deplacee, ou suivant un panneau deplace, elle ne tire pas
+    # la colonne (fenetres.py, 2026-12-09).
+    hits = getattr(r, "tuto_hits", None) or {}
+    box = fenetres.home(r, hits.get("box")) if hits.get("corner", True) else None
     if box is not None:
         y = max(y, box[1] + box[3] + 10)
     return y
@@ -145,7 +153,7 @@ def draw_alerts(r, state, top: int | None = None, at: dict | None = None) -> int
             continue
         rect = (COL_X, y, COL_W, ALERT_H)
         col = TONE_COLOR.get(a["tone"], C.alerte)
-        over = _hover(rect)
+        over = _hover(rect, r)
         if a["tone"] == "danger":
             theme.glow(r.screen, rect, col, 0.25 + 0.45 * theme.pulse(t + k * 0.3))
         theme.panel(r.screen, rect, "carte_survol" if over else "carte")
@@ -181,7 +189,7 @@ def draw_alert_tip(r) -> None:
     if not tips:
         return
     rows, rect = tips.pop()
-    if not _hover(rect):
+    if not _hover(rect, r):
         return
     theme.tooltip(r.screen, rows, rect[0] + rect[2] + 8, rect[1], width=380, avoid=rect)
 
@@ -243,7 +251,7 @@ def _draw_goal(r, state, ui, top: int):
     theme.panel(r.screen, rect, "carte")
     head = (COL_X, top, COL_W, 30)
     r.goal_hits["toggle"] = head
-    over = _hover(head)
+    over = _hover(head, r)
     r.screen.blit(theme.icon("village", 18, C.braise), (COL_X + 10, top + 7))
     theme.text(r.screen, goal["title"], "petit_gras", C.os if over else C.ocre_jaune, (COL_X + 34, top + 6), COL_W - 64)
     # Le pli : une pointe (en bas : deplie ; a droite : replie).
@@ -286,7 +294,7 @@ def _draw_goal(r, state, ui, top: int):
             key = f"act:{s['action']}"
         if key is not None:
             r.goal_hits[key] = row
-        if _hover(row) and not s["done"]:
+        if _hover(row, r) and not s["done"]:
             if key is not None:
                 col = C.braise
             _step_tip(r, s, key, row)

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pygame
 
-from src.kora import francais
+from src.kora import fenetres, francais
 from src.kora import (
     points,
     chiefs,
@@ -604,7 +604,8 @@ def draw_event_cards(r, state, ui, top: int | None = None, at: dict | None = Non
     r.event_hits = {}
     x, y = 10, top if top is not None else HUD_HEIGHT + 8
     # La fiche du tutoriel, ouverte, est en haut a gauche : les cartes passent dessous.
-    box = (getattr(r, "tuto_hits", None) or {}).get("box")
+    hits = getattr(r, "tuto_hits", None) or {}
+    box = fenetres.home(r, hits.get("box")) if hits.get("corner", True) else None
     if box is not None:
         y = max(y, box[1] + box[3] + 10)
     pending = column_cards(state, ui)
@@ -667,6 +668,21 @@ def event_modal_layout(width: int, height: int, n_options: int, text_lines: int 
     return {"box": (bx, by, bw, bh), "options": options, "close": close, "see": see_rect}
 
 
+def modal_hit(lay: dict, mx: int, my: int):
+    """Ce que vise la souris dans la carte ouverte : "close", "see", un
+    choix (son rang), "box" (le fond) ou None."""
+    def inside(rect):
+        return rect is not None and rect[0] <= mx <= rect[0] + rect[2] and rect[1] <= my <= rect[1] + rect[3]
+
+    for key in ("close", "see"):
+        if inside(lay.get(key)):
+            return key
+    for i, rect in lay.get("options", {}).items():
+        if inside(rect):
+            return i
+    return "box" if inside(lay.get("box")) else None
+
+
 def _event_reading(r, state, inst) -> tuple[list, int]:
     """Les options d'une carte et le choix fait d'office, lus une fois tant
     que rien ne change (le lieu du soleil, events.warm_target, coute : 30 a
@@ -707,6 +723,7 @@ def draw_event_modal(r, state, ui) -> None:
     who = theme.wrap(f, named, bw - 170) if named else []
     band, where = events.place_of(state, inst)
     lay = event_modal_layout(w, h, len(opts), len(lines) + len(who), see=where is not None)
+    lay = fenetres.place(r, f"event:{uid}", lay, hit=lambda x, y: modal_hit(lay, x, y), bg=("box",))
     r.event_hits = {"modal": lay}
     bx, by, bw, bh = lay["box"]
     theme.panel(r.screen, lay["box"], "pierre")

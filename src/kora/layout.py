@@ -457,13 +457,21 @@ def toast_box(width: int, height: int, panel=None, card=None) -> tuple[int, int,
     ou le journal ouvert, les nouvelles passaient sur la carte, pres de la
     bande, et sous le bord du panneau) : elles vont SOUS le panneau, dans le
     coin en bas a droite, s'il y reste TOAST_UNDER_MIN pixels ; sinon a sa
-    gauche, comme avant."""
+    droite, s'il a ete deplace et laisse la place (fenetres.py, 2026-12-09 :
+    a sa place de depart, il touche le rail) ; sinon a sa gauche, comme
+    avant."""
     right = width - TAB_W - 14
     if panel is not None and panel[2] > 0 and panel[0] > width * 0.3:
         top = panel[1] + panel[3] + 10
         if height - 14 - top >= TOAST_UNDER_MIN:
             bw = min(TOAST_W, panel[2])
             return (panel[0] + panel[2] - bw, top, bw, height - 14 - top)
+    if panel is not None and panel[2] > 0 and right - (panel[0] + panel[2] + 12) >= 220:
+        bw = min(TOAST_W, right - (panel[0] + panel[2] + 12))
+        top, bottom = HUD_HEIGHT + 104, height - 14
+        if card is not None and card[2] and right - bw < card[0] + card[2] and right > card[0]:
+            bottom = min(bottom, card[1] - 10)
+        return (right - bw, top, bw, max(0, bottom - top))
     if panel is not None:
         right = min(right, panel[0] - 12)
     card_right = max(276, (width - BAND_CARD_W) // 2) + BAND_CARD_W

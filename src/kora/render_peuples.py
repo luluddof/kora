@@ -26,7 +26,7 @@ from __future__ import annotations
 import pygame
 
 from src.kora import francais
-from src.kora import approach, chiefdom, chiefs, confed, diplo, guerre, money, sites, tech, theme
+from src.kora import approach, chiefdom, chiefs, confed, diplo, fenetres, guerre, money, sites, tech, theme
 from src.kora.layout import PEOPLE_FILTERS, backdrop_rect, people_rows, people_thumb, peoples_layout, clamp_people_top
 from src.kora.look import country_color
 from src.kora.peoples import civ_name, civ_of, color_of, label_of, living_tribe_ids
@@ -251,7 +251,7 @@ def draw_peoples(r, state, layout, ui) -> None:
     items = layout["items"]
     lay = peoples_layout(layout["box"])
     bx, by, bw, bh = lay["box"]
-    theme.backdrop(s, backdrop_rect(*s.get_size()))
+    fenetres.backdrop(r, backdrop_rect(*s.get_size()))
     theme.panel(s, lay["box"], "peau")
     theme.title(s, "Peuples", bx + 26, by + 12, "titre")
     me = state.viewer

@@ -30,6 +30,7 @@ import pygame
 from src.kora.cadence import Cadence
 
 from src.kora import (
+    fenetres,
     tutoriel,
     chiefs,
     commands,
@@ -458,6 +459,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.learnable_seen = self._learnable_now()
         # Ce qui prenait les clics ces dernieres images (ghost_click).
         self.shields: list = []
+        # Les fenetres deplacees (fenetres.py) : leur ecart, celle qu'on
+        # tient (partie_ecrans.WindowDrag).
+        self.win_moves: dict = {}
+        self.win_drag = None
         # Le journal a la fin de la derniere semaine finie (_week_done).
         self.week_seq = self.last_log_seq
         if self.mp is None:
@@ -1132,8 +1137,13 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             # relachements ; rien ne reste tenu.
             self.held.clear()
             self.end_drag(fling=False)
+            self.end_window_drag()
             self.left_press = None
             self.right_press = None
+            return None
+        if self.window_grab(event):
+            # La barre d'une fenetre (fenetres.py) : la saisir, la promener,
+            # la poser ; rien d'autre (ni la carte, ni un ordre).
             return None
         if event.type == pygame.MOUSEBUTTONUP and (self.menu_open or self.ui["event_open"] is not None or self.ui["found"] is not None):
             # Une fenetre s'est ouverte pendant un glissement (Echap, E, V) :
@@ -1514,6 +1524,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # L'heure du joueur (Play.now) : les piles tenues sous la souris
         # (layout.StackHold) la comptent.
         self.renderer.ui_now = self.now
+        # Les fenetres deplacees, celle qu'on tient ou survole (fenetres.py).
+        self.window_frame()
         self.renderer.draw(
             self.state,
             self.camera_x,
@@ -1537,6 +1549,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         if self.mp is not None:
             render_menu.draw_mp_overlay(self.renderer, self.mp, self.state, self.chat_text)
         self.settings.draw(self.renderer)
+        # La croix de deplacement sur une barre qui s'attrape (fenetres.cursor).
+        fenetres.cursor((self.win_drag or {}).get("key") is not None or self.window_under_mouse() is not None)
         if self.show_engine:
             self.renderer.draw_engine(self.engine_lines())
         self.frame_ms = (time.perf_counter() - frame_start) * 1000.0

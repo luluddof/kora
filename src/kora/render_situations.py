@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import pygame
 
-from src.kora import diplo, situations, tech, theme
+from src.kora import diplo, fenetres, situations, tech, theme
 from src.kora.peoples import color_of
 from src.kora.situations import CRISE, SPECS
 from src.kora.theme import C
@@ -277,6 +277,7 @@ def draw_window(r, state, ui) -> None:
     story = spec.about + ("  " + spec.stage_text(inst) if spec.stages and not inst.outcome else "")
     lines = theme.wrap(f_story, story, bw0 - 64)
     lay = window_layout(w, h, len(spec.actions), len(lines))
+    lay = fenetres.place(r, f"situation:{uid}", lay, hit=lambda x, y: window_hit(r.situation_window, x, y), bg=("box",), ys=("story_y", "mid_y"))
     r.situation_window = lay
     bx, by, bw, bh = lay["box"]
     crisis = spec.kind == CRISE

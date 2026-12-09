@@ -52,7 +52,7 @@ from src.kora.globe_draw import (
     hex_screen_px,
     reproject_plan,
 )
-from src.kora import globe_gpu
+from src.kora import fenetres, globe_gpu
 from src.kora.log import FILTER_ALL, KIND_RULE, SEASON_FROM, SEASON_THE, GameLog, LogKind, group_repeats
 from src.kora.places import site_of
 from src.kora.path import travel_weeks
@@ -1171,6 +1171,14 @@ class Renderer:
     ) -> None:
         self.screen.fill((14, 11, 9))
         w, h = self.screen.get_size()
+        # Les fenetres ouvertes a cette image, dans l'ordre du dessin
+        # (fenetres.place : chacune a sa place ; fenetres.draw_grips : sa
+        # poignee, juste apres elle).
+        # Les fenetres de l'image d'avant : ce qui est dessine SOUS elles
+        # (la colonne de gauche) ne s'allume pas a travers (fenetres.under).
+        self.windows_before = getattr(self, "windows", None) or {}
+        self.windows = {}
+        self._gripped = set()
         # Ce que l'interface couvre de la carte cette image (covered) ; celle
         # d'avant, pour le repere de la bande (finder_covers).
         self._cover_before = getattr(self, "cover", [])
@@ -1309,24 +1317,34 @@ class Renderer:
             self.situation_hits, self.battle_hits = {}, {}
         # Le rapport de bataille ouvert passe par-dessus les cartes et le bandeau.
         self.draw_fight_panel(open_fight, state)
+        fenetres.draw_grips(self)
         self.draw_side(state, side_panel, log_filter, log_newest, tech_pick, ui)
+        fenetres.draw_grips(self)
         # Le grand ecran ouvert : village, commerce ou tresor (screens.py).
         screens.draw(self, state, ui)
+        fenetres.draw_grips(self)
         # Le tutoriel : le bouton Tuto (a cote du bouton Carte), puis sa fiche.
         render_tutoriel.draw(self, state, ui)
+        fenetres.draw_grips(self)
         self.draw_hover()
         self.draw_card_tip()
         if ui.get("found") is not None:
             render_village.draw_found(self, state, ui)
+            fenetres.draw_grips(self)
         else:
             self.found_hits = {}
         if ui.get("situation_open") is not None:
             render_situations.draw_window(self, state, ui)
+            fenetres.draw_grips(self)
         else:
             self.situation_window = {}
             self.situation_open_uid = None
         if ui.get("event_open") is not None:
             render_panels.draw_event_modal(self, state, ui)
+            fenetres.draw_grips(self)
+        # Une fenetre qui n'a pas ete dessinee est fermee : rouverte, elle
+        # reviendra a sa place de depart (fenetres.forget).
+        fenetres.forget(self)
         # La liste des modes de carte, ouverte : par-dessus la carte et ses fiches.
         self.draw_map_menu()
         # Une fenetre par-dessus (une carte a decider, la fondation, une
@@ -1578,6 +1596,11 @@ class Renderer:
             slot = theme.wrap(small, slot_text, bw - 40) if slot_text else []
             self._memo(key, slot)
         avoid = (self.side_hits or {}).get("box")
+        if fenetres.is_moved(self, f"panel:{(self.side_hits or {}).get('panel')}"):
+            # Le panneau deplace par le joueur (fenetres.py) : la fiche reste
+            # a sa place (dessous s'il la couvre), elle ne saute pas ni ne
+            # disparait pendant qu'il le promene (2026-12-09, joue).
+            avoid = None
         layout = band_card_layout(w, h, 1 + len(rest) + SLOT_ROWS, avoid, extra=GAUGE_H + (16 if head_two else 0))
         if layout.get("hidden"):
             # Le panneau ouvert prend la place : la fiche revient quand il se ferme.
@@ -1706,6 +1729,10 @@ class Renderer:
         fiches, a cote de ce qu'elle explique (jamais dessus)."""
         tip = getattr(self, "card_tip", None)
         if not tip:
+            return
+        if fenetres.covers(self, *pygame.mouse.get_pos()):
+            # Une fenetre deplacee posee sur la fiche (fenetres.py) : la bulle
+            # de la jauge cachee ne perce pas la fenetre (2026-12-09, joue).
             return
         rows, rect = tip
         theme.tooltip(self.screen, rows, rect[0], rect[1] - 140, 380, avoid=rect)
@@ -2278,6 +2305,7 @@ class Renderer:
         lines = fight_lines(mark, state.viewer if state is not None else 1)
         w, h = self.screen.get_size()
         layout = fight_panel_layout(w, h, len(lines))
+        layout = fenetres.place(self, f"fight:{id(mark)}", layout, hit=lambda x, y: fight_panel_hit(self.fight_hits, x, y), bar=30)
         self.fight_hits = layout
         bx, by, bw, bh = layout["box"]
         theme.panel(self.screen, layout["box"], "peau")
@@ -2475,6 +2503,10 @@ class Renderer:
             tech_cam=ui.get("tech_cam"), tech_tab=ui.get("tech_tab", "arbre"), treasury=treasury, country=country,
             wars=at_war, decide=decide, tech_aside=aside,
         )
+        if panel:
+            # La fenetre deplacable (fenetres.py) : la boite, ce qu'elle
+            # contient, l'arbre ; pas le rail des onglets (fixe).
+            layout = fenetres.place(self, f"panel:{panel}", layout, hit=lambda x, y: side_hit(self.side_hits, x, y), only=("box", "items", "tech"))
         if layout.get("tech") is not None:
             ui["tech_cam"] = layout["tech"]["cam"]
         self.side_hits = layout
@@ -2590,7 +2622,12 @@ class Renderer:
         w, h = self.screen.get_size()
         side = getattr(self, "side_hits", {}) or {}
         card = (getattr(self, "band_hits", {}) or {}).get("box")
-        bx, by, bw, bh = toast_box(w, h, side.get("box") if side.get("box", (0, 0, 0, 0))[2] else None, card)
+        panel = side.get("box") if side.get("box", (0, 0, 0, 0))[2] else None
+        if panel is not None and not theme.overlap(toast_box(w, h, None, card), panel):
+            # Le panneau deplace (fenetres.py) ne couvre plus le coin des
+            # nouvelles : elles y reviennent (2026-12-09).
+            panel = None
+        bx, by, bw, bh = toast_box(w, h, panel, card)
         f = theme.font("petit")
         line_h = f.get_linesize()
         # Une nouvelle longue prend la place du bloc (2026-12-08, le testeur :
@@ -3025,28 +3062,27 @@ class Renderer:
         if not over:
             return None
         resumes = bool(getattr(self, "speed_resumes", True))
-        space = (f"Espace ou une vitesse : il reprend (vitesse {clock.speed})." if resumes else
-                 f"Espace : il reprend à la vitesse {clock.speed}.", C.lin, "mini")
+        # TROIS LIGNES COURTES AU PLUS (2026-12-09, le joueur : des donnees,
+        # pas des paves ; elle en faisait cinq) : pourquoi, ce que fait le
+        # clic, les touches entre crochets. Le reste se voit ailleurs :
+        # l'echeance de la carte sur sa carte de la colonne (« À décider ·
+        # dans 3 semaines »), la vitesse sur son bouton allume, la garde sur
+        # l'etiquette.
+        keys = "[Espace] [1-5] reprendre" if resumes else "[Espace] reprendre"
+        stops = (f"{keys} · [Échap] Réglages des arrêts", C.cendre, "mini")
         if "décision" in why:
-            # Une famine de la meme semaine attend son tour : le titre le
-            # dit, une ligne dit quand (le detail en peu de mots, 2026-12-09).
+            # Une famine de la meme semaine attend son tour : le titre le dit.
             both = "famine" in why
-            lines = [("Le temps s'est arrêté : une carte" + (" et une famine" if both else " à décider"), C.os, "petit_gras"),
-                     ("Clic ici : la carte s'ouvre ; y répondre relance le temps.", C.lin, "mini"), space]
-            if both:
-                lines.append(("Après la carte, la famine l'arrête à son tour.", C.lin, "mini"))
-            lines += [("Sans réponse, elle s'ouvre seule à sa dernière semaine.", C.cendre, "mini"),
-                      ("Le menu (Échap), Réglages : ne plus s'arrêter pour une décision.", C.cendre, "mini")]
-            return (lines, tag)
+            return ([("Arrêt : une carte" + (", puis une famine" if both else " à décider"), C.os, "petit_gras"),
+                     ("[Clic] l'ouvrir · y répondre relance le temps", C.lin, "mini"), stops], tag)
         if why == "famine":
             # Laquelle (2026-12-08, joue sur la partie du testeur : deux
             # clans affames a quatre semaines d'ecart) : Play.pause_who.
             who = getattr(self, "pause_who", "") or "Une de vos bandes"
-            return ([("Le temps s'est arrêté : une famine commence", C.os, "petit_gras"),
-                     (f"{who} meurt de faim. Clic ici : la caméra y va.", C.lin, "mini"),
-                     space, ("Le menu (Échap), Réglages : ne plus s'arrêter pour une famine.", C.cendre, "mini")], tag)
-        again = (f"Clic, Espace ou une vitesse : il reprend (vitesse {clock.speed})." if resumes else
-                 f"Clic ou Espace : il reprend à la vitesse {clock.speed}. Une vitesse se choisit sans le relancer.")
+            line = theme.fit(theme.font("mini"), f"[Clic] y aller : {who} meurt de faim", 314)
+            return ([("Arrêt : une famine commence", C.os, "petit_gras"), (line, C.lin, "mini"), stops], tag)
+        again = (f"[Clic] [Espace] [1-5] reprendre (vitesse {clock.speed})" if resumes else
+                 f"[Clic] [Espace] reprendre (vitesse {clock.speed}) · [1-5] la choisit")
         return ([("Le temps est arrêté", C.os, "petit_gras"), (again, C.lin, "mini")], tag)
 
     def hud_season(self, state, selected_id=None) -> tuple:

@@ -26,6 +26,7 @@ from src.kora import (
     diplo,
     decisions,
     events,
+    fenetres,
     goods,
     grain,
     learning,
@@ -63,7 +64,73 @@ CONFIRM_TWICE = {
 }
 
 
-class ScreenClicks:
+class WindowDrag:
+    """LES FENETRES DEPLACABLES (fenetres.py ; 2026-12-09) : appuyer sur la
+    barre de titre d'une fenetre l'attrape, la souris la promene, relacher
+    la pose. Ce geste ne fait RIEN d'autre : ni a l'appui ni au relacher, il
+    ne fait pas glisser la carte, ne choisit pas de bande, ne donne pas
+    d'ordre (les evenements de la souris s'arretent ici). L'ecart de chaque
+    fenetre ouverte : win_moves (le Renderer le lit : r.moved) ; une fenetre
+    fermee l'oublie (fenetres.forget)."""
+
+    def window_grab(self, event) -> bool:
+        """Un evenement de la souris pour les fenetres ; True s'il est pris."""
+        drag = self.win_drag
+        if drag is not None and drag["key"] is None:
+            # Le glisser lache (une carte a decider s'est ouverte dessus,
+            # window_frame) : la souris ne fait rien jusqu'au relacher.
+            if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+                self.win_drag = None
+            return event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.MOUSEWHEEL)
+        if drag is not None:
+            if event.type == pygame.MOUSEMOTION:
+                ax, ay = drag["at"]
+                self.win_moves[drag["key"]] = (drag["off"][0] + event.pos[0] - ax, drag["off"][1] + event.pos[1] - ay)
+                return True
+            if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+                self.end_window_drag()
+                return True
+            # Pendant le glisser, la souris ne fait rien d'autre.
+            return event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.MOUSEWHEEL)
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and not self.menu_open and not self.settings.open:
+            key = fenetres.grab_at(self.renderer, *event.pos)
+            if key is not None:
+                win = self.renderer.windows[key]
+                self.win_drag = {"key": key, "at": tuple(event.pos), "off": win.off}
+                return True
+        return False
+
+    def end_window_drag(self) -> None:
+        """La fenetre posee la ou on la voit (son ecart borne)."""
+        drag, self.win_drag = self.win_drag, None
+        if drag is not None and drag["key"] in self.win_moves:
+            self.win_moves[drag["key"]] = fenetres.release(self.renderer, drag["key"], self.win_moves[drag["key"]])
+
+    def window_frame(self) -> None:
+        """Avant le dessin : l'ecart des fenetres et celle que la souris
+        tient ou survole (sa poignee s'eclaire) ; une fenetre fermee pendant
+        le glisser (Echap, une touche) le finit."""
+        if self.win_drag is not None and self.win_drag["key"] is not None:
+            if self.win_drag["key"] not in (getattr(self.renderer, "windows", None) or {}):
+                self.win_drag = None
+            elif self.win_drag["key"] not in fenetres.grabbable_keys(self.renderer):
+                # Une carte a decider s'ouvre pendant le glisser (la derniere
+                # semaine, une famine) : la fenetre se pose la, et la souris
+                # tenue ne fait plus rien jusqu'au relacher (2026-12-09, joue).
+                self.end_window_drag()
+                self.win_drag = {"key": None}
+        self.renderer.moved = self.win_moves
+        self.renderer.window_hot = self.win_drag["key"] if self.win_drag is not None else self.window_under_mouse()
+
+    def window_under_mouse(self):
+        """La fenetre dont la barre s'attrape sous la souris, ou None (rien
+        ne s'attrape sous le menu ou les Reglages)."""
+        if self.menu_open or self.settings.open:
+            return None
+        return fenetres.grab_at(self.renderer, *pygame.mouse.get_pos())
+
+
+class ScreenClicks(WindowDrag):
     # --- montrer une chose : au milieu de la carte LIBRE (2026-12-02) ----------------------
     # Le testeur : "Voir" (Tribu) laissait la bande a moitie sous le panneau :
     # la camera centrait le point a l'ecran, et le panneau couvre la moitie
@@ -74,20 +141,41 @@ class ScreenClicks:
     # journal, une alerte, un village) passe par look_free / look_band_free /
     # show_place_free.
 
+    def panel_box_now(self, sw: int, sh: int):
+        """La boite du panneau lateral ouvert, LA OU IL EST (deplace :
+        fenetres.py), sinon a sa place de depart ; None sans panneau."""
+        if not self.side_panel:
+            return None
+        hits = getattr(self.renderer, "side_hits", None) or {}
+        if hits.get("panel") == self.side_panel and hits.get("box"):
+            return hits["box"]
+        return side_layout(sw, sh, panel=self.side_panel)["box"]
+
     def free_spot(self) -> tuple[float, float]:
         sw, sh = self.screen.get_size()
         left, right, top, bottom = 0.0, float(sw), float(HUD_HEIGHT), float(sh)
         r = self.renderer
-        panel = side_layout(sw, sh, panel=self.side_panel)["box"] if self.side_panel else None
-        if panel and panel[2] > 0 and panel[0] > sw * 0.3:
+        panel = self.panel_box_now(sw, sh)
+        moved = bool(self.side_panel) and fenetres.is_moved(r, f"panel:{self.side_panel}")
+        if panel and panel[2] > 0 and panel[0] > sw * 0.3 and not moved:
             right = float(panel[0])
         column = [rect for rect, _a in (getattr(r, "alert_hits", None) or ())]
         column.append(getattr(r, "goal_box", None))
         column.extend(rect for key, rect in (getattr(r, "event_hits", None) or {}).items() if isinstance(key, int))
-        column.append((getattr(r, "tuto_hits", None) or {}).get("box"))
+        tuto = (getattr(r, "tuto_hits", None) or {}).get("box")
+        tuto_moved = bool(tuto) and tuple(fenetres.home(r, tuto)) != tuple(tuto)
+        column.append(None if tuto_moved else tuto)
         column = [c for c in column if c and c[2] > 0 and c[0] < sw * 0.3]
         if column:
             left = float(max(c[0] + c[2] for c in column)) + 8.0
+        # Une fenetre deplacee (fenetres.py : le panneau, la fiche du
+        # tutoriel) posee sur la carte : le plus large cote libre, a sa gauche
+        # ou a sa droite (2026-12-09, joue : « Voir » posait la bande sous le
+        # panneau pose au milieu).
+        for box in ((panel if moved else None), (tuto if tuto_moved else None)):
+            if box and box[2] > 0 and box[0] < right and box[0] + box[2] > left:
+                sides = ((left, min(right, float(box[0]))), (max(left, float(box[0] + box[2])), right))
+                left, right = max(sides, key=lambda ab: ab[1] - ab[0])
         card = (getattr(r, "band_hits", None) or {}).get("box")
         if self.selected is not None and self.selected in self.state.bands and card and card[2] > 0:
             if card[0] < right and card[0] + card[2] > left:

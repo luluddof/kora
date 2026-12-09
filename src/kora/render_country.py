@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pygame
 
-from src.kora import francais
+from src.kora import fenetres, francais
 from src.kora import chiefdom, confed, laws, numbers, tech, theme
 from src.kora.layout import HUD_HEIGHT, backdrop_rect
 from src.kora.look import country_color
@@ -95,8 +95,9 @@ def draw_country(r, state, ui) -> None:
     mx, my = pygame.mouse.get_pos()
     w, h = screen.get_size()
     lay = country_layout(w, h)
+    lay = fenetres.place(r, "screen:pays", lay, hit=lambda x, y: country_hit(r.country_hits, x, y))
     r.country_hits = lay
-    theme.backdrop(r.screen, backdrop_rect(*r.screen.get_size()))
+    fenetres.backdrop(r, backdrop_rect(*r.screen.get_size()))
     _frame(r, lay["box"])
     bx, by, bw, _bh = lay["box"]
     pygame.draw.rect(screen, country_color(state, tid), (bx + 22, by + 18, 6, 34), border_radius=2)

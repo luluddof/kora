@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import pygame
 
-from src.kora import theme, tutoriel
+from src.kora import fenetres, theme, tutoriel
 from src.kora.layout import HUD_HEIGHT
 from src.kora.theme import C
 
@@ -159,7 +159,13 @@ def draw(r, state, ui) -> None:
     todo_lines = theme.wrap(f_todo, todo, inner) if todo else []
     body_h = len(lines) * (f_text.get_height() + 1) + (10 + len(todo_lines) * (f_todo.get_height() + 1) if todo_lines else 0)
     card_h = HEAD + body_h + FOOT
-    lay = tuto_layout(w, h, body_h, idx == 0, card_spot(r, w, h, min(CARD_W, w - 24), card_h), gesture=mode == "geste" and not last)
+    spot = card_spot(r, w, h, min(CARD_W, w - 24), card_h)
+    lay = tuto_layout(w, h, body_h, idx == 0, spot, gesture=mode == "geste" and not last)
+    # Elle se deplace (fenetres.py) et reste ou on l'a posee d'une etape a
+    # l'autre ; elle repart de sa place quand celle-ci change (un panneau).
+    where = "coin" if spot is None else (getattr(r, "side_hits", None) or {}).get("panel", "panneau")
+    lay = fenetres.place(r, f"tuto:{where}", lay, hit=lambda x, y: tuto_hit(r.tuto_hits, x, y), bg=("card",))
+    lay["corner"] = spot is None  # au coin : la colonne de gauche passe dessous
     r.tuto_hits = lay
     t = pygame.time.get_ticks() / 1000.0
     target = _target_rect(r, step.target)

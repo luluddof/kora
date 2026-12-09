@@ -243,7 +243,7 @@ def test_time_stops_at_the_end_of_the_week_a_card_arrives_and_says_why(monkeypat
     _frames(play, 2)
     said = [line for _rect, lines in theme.tips_seen() for line in lines]
     assert any("carte à décider" in s for s in said) and any("Réglages" in s for s in said), said
-    assert any(s.startswith("Clic ici : la carte s'ouvre") for s in said), said
+    assert any(s.startswith("[Clic] l'ouvrir") for s in said), said
     assert not any("en bas à droite" in s for s in said), "la bulle ne renvoie pas à ce qui peut s'effacer"
     # Un clic sur l'etiquette ouvre la carte (sa cause) ; le temps reste
     # arrete, la carte ouverte prend les touches. Il la referme sans
@@ -306,7 +306,7 @@ def test_a_famine_stops_time_once_per_episode_of_the_people(monkeypatch):
     _frames(play, 2)
     said = [line for _rect, lines in theme.tips_seen() for line in lines]
     who = band_who_fr(st, band)
-    assert who != "Une de vos bandes" and any(f"{who} meurt de faim. Clic ici : la caméra y va." in s for s in said), (who, said)
+    assert who != "Une de vos bandes" and any(f"[Clic] y aller : {who} meurt de faim" in s for s in said), (who, said)
     # Le clic mene a la bande ; le temps reste arrete.
     play.selected = None
     _click(monkeypatch, play, (x + w // 2, y + h // 2))
@@ -1775,3 +1775,25 @@ def test_a_card_hidden_under_a_panel_opens_at_its_last_week(monkeypatch):
     _frames(play)
     assert play.side_panel == "savoirs"
     assert play.ui["event_open"] == fired[0] and play.renderer.event_hits.get("modal"), "elle s'ouvre, dessinée par-dessus l'arbre"
+
+
+def test_the_pause_bubble_is_three_short_lines_at_most():
+    """La bulle de l'etiquette de la pause (2026-12-09, le joueur : des
+    donnees, pas des paves ; elle faisait cinq lignes) : trois lignes au
+    plus, chacune tient sur une ligne de la bulle ; les touches entre
+    crochets. Pour chaque cause : une carte, une carte puis une famine, une
+    famine, la pause du joueur ; avec un nom de bande long."""
+    pygame.init()
+    r = Renderer(pygame.display.set_mode((W, H)))
+    clock = SimpleNamespace(paused=True, speed=3)
+    for why, who in (("décision", ""), ("décision famine", ""), ("famine", "Le clan de Nearsen-la-Grande"), ("", "")):
+        r.pause_why, r.pause_who, r.pause_guard = why, who, 0.0
+        lay = {"speeds": {1: (300, 9, 30, 34)}, "pause": (300, 9, 60, 34)}
+        r._draw_pause_tag(clock, lay, 1100, -50, -50)
+        x, y, w, h = lay["pause_tag"]
+        lines, _tag = r._draw_pause_tag(clock, lay, 1100, x + 5, y + 5)
+        rows = [row for text, _c, role in theme.with_terms(lines) for row in theme.wrap(theme.font(role), text, 340 - 24)]
+        assert len(rows) <= 3, (why, rows)
+        assert any("[" in text for text, _c, _r in lines), (why, "les touches entre crochets")
+        if why:
+            assert any("Réglages" in text for text, _c, _r in lines), (why, "les reglages des arrets se disent")

@@ -1,0 +1,287 @@
+"""LES FENETRES DEPLACABLES (2026-12-09 ; une idee d'un ami du joueur, apres
+un essai ou la fiche du tutoriel cachait la fenetre des Peuples. Le joueur :
+« elles ouvrent toujours au meme endroit, mais tu peux les deplacer ; quand
+elle se ferme, quand tu la rouvres, elle revient a l'endroit de depart »).
+
+Toute fenetre posee par-dessus la carte s'attrape par sa BARRE DE TITRE et se
+glisse a la souris : les panneaux (Savoirs, Tribu, Peuples et sa diplomatie,
+Journal), les grands ecrans (screens.SCREENS), la carte d'evenement, la
+crise, la fondation d'un village, la fiche du tutoriel, la fiche d'un combat,
+le rapport et la dalle d'une bataille. Pas les elements fixes de l'ecran (la
+barre du haut, le rail des onglets, la colonne de gauche, la fiche de la
+bande, les nouvelles, le bouton des cartes), ni le menu (Echap) et les
+Reglages : ils voilent tout l'ecran, le jeu arrete, il n'y a rien dessous.
+
+LE PRINCIPE : une fenetre calcule sa mise en page a sa place de depart (comme
+avant), puis place(r, cle, mise_en_page) la decale de son ecart (r.moved, que
+partie.Play tient : Play.win_moves). Tout ce qui se lit dans la mise en page
+decalee suit : les clics (les hits, les "box"), les bulles, le defilement,
+ce qui s'ajoute en dessinant. Sans ecart, place rend la mise en page telle
+quelle : a sa place de depart, une fenetre fait exactement ce qu'elle
+faisait.
+
+LES REGLES :
+  - la barre de titre (BAR_H pixels du haut de la boite) s'attrape, sauf ses
+    boutons (la fenetre dit, par son `hit`, ce qui est son fond) ; la fenetre
+    du dessus prend la souris, jamais une fenetre cachee dessous ;
+  - elle s'ouvre TOUJOURS a sa place de depart ; une fenetre qui n'est pas
+    dessinee a une image est fermee : son ecart s'oublie (forget). Rien ne
+    se garde d'une ouverture a l'autre, ni dans la sauvegarde ;
+  - elle ne sort jamais de l'ecran (bounds) : sa barre reste toute entiere
+    sous la barre du haut et au-dessus du bas, et KEEP pixels au moins de sa
+    largeur restent dans l'ecran (la poignee se pose au milieu de ce qu'on
+    en voit) ;
+  - une carte qui voile l'ecran (un evenement, une crise, la fondation) :
+    elle seule s'attrape (le reste est inerte dessous) ;
+  - le glisser ne donne aucun ordre, ne choisit rien, ne fait pas glisser la
+    carte, ni a l'appui ni au relacher (partie_ecrans.WindowDrag) ;
+  - le geste se voit sans phrase : une poignee de points en haut de la
+    barre (grip), qui s'eclaire sous la souris ; le curseur devient la
+    croix de deplacement (cursor) ;
+  - interface seulement : la simulation n'en sait rien, aucune commande.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import pygame
+
+from src.kora import theme
+from src.kora.layout import HUD_HEIGHT
+from src.kora.theme import C
+
+# La barre de titre : les BAR_H pixels du haut de la boite (une fenetre
+# plus basse la donne toute).
+BAR_H = 40
+# Au moins KEEP pixels de la barre restent dans l'ecran, en largeur.
+KEEP = 160
+# Les fenetres qui voilent l'ecran : ouvertes, elles seules s'attrapent.
+VEILED = ("event:", "situation:", "found:")
+# Ce qui, dans une mise en page, n'est pas a l'ecran : la toile de l'arbre
+# (ses coordonnees a elle) et sa camera.
+SKIP = frozenset(("world", "cam"))
+
+
+@dataclass
+class Win:
+    """Une fenetre ouverte, telle que dessinee a cette image."""
+
+    key: str
+    box: tuple  # a sa place (decalee)
+    bar: tuple  # sa barre de titre
+    start: tuple  # sa boite a sa place de depart
+    off: tuple  # l'ecart applique (borne)
+    hit: object  # (mx, my) -> ce que vise la souris dans la fenetre
+    bg: tuple  # les reponses de hit qui sont son fond (pas un bouton)
+
+
+def _rect(v) -> bool:
+    return len(v) == 4 and all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in v)
+
+
+def shift(obj, dx: int, dy: int):
+    """La mise en page decalee de (dx, dy) : chaque rectangle (x, y, w, h)
+    bouge ; le reste (textes, nombres, la toile de l'arbre : SKIP) non."""
+    if isinstance(obj, dict):
+        return {k: (v if k in SKIP else shift(v, dx, dy)) for k, v in obj.items()}
+    if isinstance(obj, (tuple, list)) and not hasattr(obj, "_fields"):
+        if _rect(obj):
+            return type(obj)((obj[0] + dx, obj[1] + dy, obj[2], obj[3]))
+        return type(obj)(shift(v, dx, dy) for v in obj)
+    return obj
+
+
+def bounds(box, bar_h: int, width: int, height: int) -> tuple:
+    """(dx min, dx max, dy min, dy max) : les ecarts permis a une fenetre de
+    boite `box` (a sa place de depart). Sa barre reste toute entiere sous la
+    barre du haut et au-dessus du bas, KEEP pixels de large dans l'ecran ;
+    l'ecart nul est toujours permis (sa place de depart)."""
+    bx, by, bw, bh = box
+    keep = min(KEEP, bw)
+    bar = min(bar_h, bh)
+    return (
+        min(0, keep - bx - bw),
+        max(0, width - keep - bx),
+        min(0, HUD_HEIGHT - by),
+        max(0, height - bar - by),
+    )
+
+
+def clamp(off, box, bar_h: int, width: int, height: int) -> tuple:
+    lo_x, hi_x, lo_y, hi_y = bounds(box, bar_h, width, height)
+    return (int(max(lo_x, min(hi_x, off[0]))), int(max(lo_y, min(hi_y, off[1]))))
+
+
+def place(r, key: str, lay: dict, hit=None, bg=("panel",), bar: int = BAR_H, only=None, ys=()) -> dict:
+    """La mise en page `lay` (sa place de depart) a la place de la fenetre
+    `key` : decalee de son ecart (r.moved), bornee (bounds). La fenetre est
+    notee ouverte a cette image (r.windows, dans l'ordre du dessin : la
+    derniere est dessus). only : les cles a decaler (le reste est fixe : le
+    rail des onglets du panneau lateral) ; ys : des hauteurs seules (un
+    nombre, pas un rectangle). hit (mx, my) : ce que vise la souris dans la
+    fenetre ; bg : ses reponses qui sont le fond (la barre s'y attrape)."""
+    box = lay["box"]
+    width, height = r.screen.get_size()
+    moved = getattr(r, "moved", None) or {}
+    dx, dy = clamp(moved.get(key, (0, 0)), box, bar, width, height)
+    if dx or dy:
+        if only is None:
+            lay = shift(lay, dx, dy)
+        else:
+            lay = dict(lay)
+            for k in only:
+                if lay.get(k) is not None:
+                    lay[k] = shift(lay[k], dx, dy)
+        for k in ys:
+            if isinstance(lay.get(k), (int, float)):
+                lay[k] = lay[k] + dy
+    nb = lay["box"]
+    wins = getattr(r, "windows", None)
+    if wins is None:
+        wins = r.windows = {}
+    wins.pop(key, None)
+    wins[key] = Win(key, tuple(nb), (nb[0], nb[1], nb[2], min(bar, nb[3])), tuple(box), (dx, dy), hit, tuple(bg))
+    return lay
+
+
+def is_moved(r, key: str) -> bool:
+    """La fenetre `key` est-elle hors de sa place de depart ?"""
+    off = (getattr(r, "moved", None) or {}).get(key)
+    return bool(off) and tuple(off) != (0, 0)
+
+
+def under(r, x: float, y: float) -> bool:
+    """La souris est-elle sur une fenetre de l'image d'avant ? Pour ce qui
+    est dessine avant les fenetres (la colonne de gauche, ses bulles) : une
+    fenetre deplacee posee dessus le cache, il ne s'allume pas a travers."""
+    return any(_inside(win.box, x, y) for win in (getattr(r, "windows_before", None) or {}).values())
+
+
+def home(r, box):
+    """La place de depart de la fenetre dessinee en `box` (cette image ou
+    la precedente), sinon `box` : ce qui se range autour d'une fenetre (la
+    colonne de gauche sous la fiche du tutoriel) garde sa place quand le
+    joueur la promene ; il ne saute pas a chaque geste."""
+    if not box:
+        return box
+    for wins in (getattr(r, "windows", None) or {}, getattr(r, "windows_before", None) or {}):
+        for win in wins.values():
+            if tuple(win.box) == tuple(box):
+                return win.start
+    return box
+
+
+def covers(r, x: float, y: float) -> bool:
+    """Une fenetre deja dessinee a cette image est-elle sous la souris ?
+    (Ce qu'elle couvre ne montre pas sa bulle au travers.)"""
+    return any(_inside(win.box, x, y) for win in (getattr(r, "windows", None) or {}).values())
+
+
+def backdrop(r, rect) -> None:
+    """Le fond de nuit sous un grand ecran (theme.backdrop), a sa place de
+    depart seulement : deplace, ce qu'il cachait se montre et vit (la carte
+    autour de l'arbre, des Peuples, du village...). Pour la fenetre qu'on
+    dessine (la derniere placee)."""
+    wins = getattr(r, "windows", None) or {}
+    last = next(reversed(wins.values()), None) if wins else None
+    if last is None or last.off == (0, 0):
+        theme.backdrop(r.screen, rect)
+
+
+def _inside(rect, mx: int, my: int) -> bool:
+    return rect is not None and rect[0] <= mx <= rect[0] + rect[2] and rect[1] <= my <= rect[1] + rect[3]
+
+
+def _grabbable(r) -> list:
+    wins = list((getattr(r, "windows", None) or {}).values())
+    veiled = [w for w in wins if w.key.startswith(VEILED)]
+    return veiled[-1:] if veiled else wins
+
+
+def grabbable_keys(r) -> set:
+    """Les fenetres qui s'attrapent (une carte qui voile : elle seule)."""
+    return {w.key for w in _grabbable(r)}
+
+
+def grab_at(r, mx: int, my: int):
+    """La fenetre dont la barre est sous la souris (et pas un de ses
+    boutons), ou None. La fenetre du dessus prend la souris : une barre
+    cachee sous une autre fenetre ne s'attrape pas."""
+    for win in reversed(_grabbable(r)):
+        if _inside(win.box, mx, my):
+            if _inside(win.bar, mx, my) and (win.hit is None or win.hit(mx, my) in win.bg):
+                return win.key
+            return None
+    return None
+
+
+def forget(r) -> None:
+    """Les fenetres fermees (pas dessinees a cette image) oublient leur
+    ecart : rouvertes, elles reviennent a leur place de depart."""
+    moved = getattr(r, "moved", None)
+    if not moved:
+        return
+    wins = getattr(r, "windows", None) or {}
+    for key in [k for k in moved if k not in wins]:
+        del moved[key]
+
+
+def release(r, key: str, off) -> tuple:
+    """L'ecart garde au relacher : borne (la fenetre ou on la voit)."""
+    win = (getattr(r, "windows", None) or {}).get(key)
+    if win is None:
+        return tuple(off)
+    width, height = r.screen.get_size()
+    return clamp(off, win.start, win.bar[3], width, height)
+
+
+GRIP_COLS, GRIP_ROWS, GRIP_GAP = 6, 2, 5
+
+
+def grip_rect(win, width: int) -> tuple:
+    """La poignee : des points au milieu de ce qu'on voit de la barre."""
+    x0 = max(0, win.bar[0])
+    x1 = min(width, win.bar[0] + win.bar[2])
+    gw = (GRIP_COLS - 1) * GRIP_GAP + 2
+    gh = (GRIP_ROWS - 1) * GRIP_GAP + 2
+    return ((x0 + x1 - gw) // 2, win.bar[1] + 4, gw, gh)
+
+
+def draw_grips(r) -> None:
+    """Les poignees des fenetres dessinees depuis l'appel d'avant (chacune
+    juste apres sa fenetre : une fenetre posee dessus la cache). Sous la
+    souris ou tenue (r.window_hot), elle s'eclaire. Une fenetre sous une
+    carte qui voile l'ecran n'en a pas : elle ne s'attrape pas."""
+    wins = getattr(r, "windows", None) or {}
+    done = getattr(r, "_gripped", None)
+    if done is None:
+        done = r._gripped = set()
+    width = r.screen.get_width()
+    hot = getattr(r, "window_hot", None)
+    for key, win in wins.items():
+        if key in done:
+            continue
+        done.add(key)
+        gx, gy, gw, gh = grip_rect(win, width)
+        lit = key == hot
+        col = C.braise if lit else theme._mix(C.cendre, C.charbon, 0.25)
+        for row in range(GRIP_ROWS):
+            for c in range(GRIP_COLS):
+                pygame.draw.rect(r.screen, col, (gx + c * GRIP_GAP, gy + row * GRIP_GAP, 2, 2))
+
+
+_CURSOR = {"kind": None}
+
+
+def cursor(grab: bool) -> None:
+    """La croix de deplacement sur une barre qui s'attrape (et pendant le
+    glisser), la fleche ailleurs ; change seulement quand il le faut."""
+    kind = "move" if grab else "arrow"
+    if _CURSOR["kind"] == kind:
+        return
+    _CURSOR["kind"] = kind
+    try:
+        pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_SIZEALL if grab else pygame.SYSTEM_CURSOR_ARROW)
+    except (pygame.error, AttributeError, TypeError):
+        pass
