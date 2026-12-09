@@ -40,7 +40,7 @@ from types import SimpleNamespace
 
 import pygame
 
-from src.kora import app, events, layout, partie, partie_carte, render_menu, tech, theme
+from src.kora import app, events, layout, partie, partie_carte, render_menu, sim, tech, theme
 from src.kora.bands import set_goto, split_band
 from src.kora.gamestate import note_all
 from src.kora.log import LogKind
@@ -125,17 +125,45 @@ def _center(rect):
     return rect[0] + rect[2] // 2, rect[1] + rect[3] // 2
 
 
-def _run(play, weeks, speed=5, most=4000):
-    """Le temps a cette vitesse jusqu'a `weeks` semaines de plus, ou jusqu'a
-    ce qu'il s'arrete ; rend les semaines faites."""
+def _run(play, weeks, speed=5, most=100_000):
+    """Le temps a cette vitesse, `weeks` semaines de plus au plus, ou jusqu'a
+    ce qu'il s'arrete ; rend les semaines faites. Il rend la main ENTRE DEUX
+    SEMAINES, la semaine finie et son image prise (runner.busy), comme le
+    joueur dont l'ordre attend la fin du pas (TickRunner.after) : aucune
+    semaine ne commence au-dela de `weeks`. La semaine se compte
+    (tick_count) au milieu de son pas ; sous la charge, une image s'arretait
+    juste apres, et ce que le test changeait ensuite (la saison, les
+    vivres) se melait au reste de la semaine (2026-12-09 : un nouvel hiver
+    juge une semaine trop tot). Une pause venue seule que le test n'a pas
+    relancee lui-meme le fait echouer : set_speed la defaisait en silence."""
     st = play.state
+    runner = play.runner
+    assert not (st.clock.paused and play.pause_why is not None), ("le temps s'est arrêté seul : au test de le relancer", play.pause_why, st.tick_count)
     start = st.tick_count
-    st.clock.set_speed(speed)
-    for _ in range(most):
-        _frames(play)
-        if st.clock.paused or st.tick_count >= start + weeks:
-            break
+    begin = runner._start
+    runner._start = lambda started, running: begin(started, running and st.tick_count < start + weeks)
+    try:
+        st.clock.set_speed(speed)
+        for _ in range(most):
+            _frames(play)
+            if not runner.busy and (st.clock.paused or st.tick_count >= start + weeks):
+                break
+    finally:
+        del runner._start
     return st.tick_count - start
+
+
+def _between(play, most=100_000):
+    """Le temps arrete (Espace) au milieu d'une semaine : le runner la finit,
+    en pause aussi ; puis la partie est entre deux semaines, la ou l'ordre
+    d'un joueur s'applique (TickRunner.after). Un test qui agit sur la
+    partie apres une pause du joueur attend ce moment (2026-12-09)."""
+    assert play.state.clock.paused
+    for _ in range(most):
+        if not play.runner.busy:
+            return
+        _frames(play)
+    raise AssertionError("la semaine commencée ne finit pas")
 
 
 def _quiet(monkeypatch, st):
@@ -397,7 +425,7 @@ def test_a_new_winter_that_starves_is_a_new_famine(monkeypatch):
     # L'automne : il a faim de nouveau. Un nouvel hiver qui affame : une pause.
     season[0] = Season.AUTOMNE
     chief.stock = 10_000.0
-    _run(play, 2)
+    assert _run(play, 2) == 2 and not st.clock.paused, "nourri à l'automne : pas de pause"
     chief.stock = 0.0
     _run(play, 4)
     assert st.clock.paused and play.pause_why == ("famine", chief.id), "un nouvel hiver qui affame"
@@ -405,6 +433,20 @@ def test_a_new_winter_that_starves_is_a_new_famine(monkeypatch):
     assert _run(play, 3) == 3 and not st.clock.paused
     season[0] = Season.HIVER
     assert _run(play, 4) == 4 and not st.clock.paused, "le même hiver : pas de rafale"
+
+
+def test_the_famine_pauses_hold_on_a_slow_machine(monkeypatch):
+    """2026-12-09 : sous la charge (un ordinateur lent a la vitesse 5), une
+    semaine se fait en beaucoup d'images ; ici, une seule phase par image (le
+    budget du runner a zero). Les pauses de famine sont les memes : la fin
+    de semaine (Play._week_done) juge la semaine entiere, quel que soit le
+    nombre d'images, et le test (_run) agit entre deux semaines, comme un
+    joueur dont l'ordre attend la fin du pas. Avant, _run rendait la main au
+    milieu d'une semaine (tick_count avance au milieu du pas) : l'automne
+    pose a mi-semaine faisait juger le dernier ete comme un nouvel hiver."""
+    monkeypatch.setattr(sim.TickRunner, "budget", lambda self, dt, spent=None: 0.0)
+    test_a_new_winter_that_starves_is_a_new_famine(monkeypatch)
+    test_a_famine_the_same_week_as_a_card_waits_for_it(monkeypatch)
 
 
 def test_a_famine_the_same_week_as_a_card_waits_for_it(monkeypatch):
@@ -546,6 +588,7 @@ def test_two_cards_keep_the_pause_and_a_pause_of_the_player_stays(monkeypatch):
     _wait(play)
     _space(play)
     assert st.clock.paused and play.pause_why is None
+    _between(play)
     inst = events._new_instance(st, events.EVENTS[TEST_CARD], st.viewer, partie_carte.first_player_band(st))
     assert events.fire(st, inst)
     _frames(play)
@@ -1066,6 +1109,7 @@ def test_a_savoir_within_reach_is_said_at_once(monkeypatch):
     assert any(action == "tab_savoirs" for _rect, action in play.renderer.alert_hits), play.renderer.alert_hits
     # Un clic sur elle ouvre l'arbre.
     st.clock.paused = True
+    _between(play)
     _frames(play)
     rect = next(r for r, t, _l in play.renderer.toast_rects if "à votre portée" in t["text"])
     _click(monkeypatch, play, _center(rect))

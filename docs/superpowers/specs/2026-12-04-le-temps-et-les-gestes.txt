@@ -1349,6 +1349,15 @@ chantier :
     SOIT PRISE (TickRunner.finish, ou les images jusqu'a ce qu'elle le
     soit, avec une borne en secondes), jamais un nombre fixe d'images : les
     morceaux suivent le temps de la machine.
+  - UN TEST QUI FAIT TOURNER LE TEMPS REND LA MAIN ENTRE DEUX SEMAINES (le
+    pas fini et son image prise : runner.busy faux ; aucune semaine ne
+    commence au-dela de celles demandees), et n'agit sur la partie
+    qu'entre deux semaines, comme un joueur dont l'ordre attend la fin du
+    pas (TickRunner.after). tick_count avance AU MILIEU du pas : s'arreter
+    sur lui, c'est s'arreter au milieu d'une semaine. Un test de la pause
+    se juge aussi le budget du runner a zero (une phase par image : un
+    ordinateur lent a la vitesse 5). Une pause venue seule n'est jamais
+    relancee en silence par l'outil du test.
   A reporter aussi : carte-du-depot (partie : CARD_SEEN, _resuming,
   cards_opened, _news_truth, news_live, DECIDE_NEWS, RISK_NEWS,
   CRISIS_OVER, BASE_NEWS, LAST_WEEK_NEWS, TOAST_SETTLE, cards_shown,
@@ -1362,3 +1371,39 @@ chantier :
   "Arrêter [Q]", "un clic sur la bande en marche l'arrête", "la colonne
   ne bouge pas sous la souris", "la dernière semaine d'une carte arrête
   le temps".
+
+11.6 APRES LA FUSION (2026-12-09) : UN TEST QUI ECHOUAIT SOUS LA CHARGE
+  Le coordinateur : test_a_new_winter_that_starves_is_a_new_famine
+  echouait 2 fois sur 2 dans les longues suites, la machine chargee par
+  les autres agents (le temps ne s'arretait pas a l'automne), et passait
+  6 fois sur 6 au calme.
+  - LA CAUSE : le test, pas le jeu. Son outil _run s'arretait des que
+    tick_count atteignait son but ; or tick_count avance AU MILIEU du pas
+    (sim._week_steps : apres la collecte, avant la population, les
+    evenements, les savoirs, la vue et l'IA). Sous la charge, une image se
+    coupe juste apres : _run rendait la main au milieu de la semaine, et le
+    test posait l'automne (season[0]) pendant la derniere semaine d'ete
+    affamee. Sa fin de semaine, jugee avec l'automne, a vu "un nouvel hiver
+    qui affame" une semaine trop tot (pause, les etes vus effaces) ; puis
+    _run (Clock.set_speed) a relance le temps sans rien dire, et le vrai
+    automne affame n'avait plus d'ete vu : pas de pause.
+  - LA PREUVE : une sonde (scratchpad essais_temps/t5/sonde_charge) passe
+    le fichier entier le budget du runner a zero (une phase par image) :
+    avant, 5 tests echouent (ce test, la famine venue avec une carte, la
+    reponse qui relance, les deux cartes, le savoir a portee), et _run rend
+    la main au milieu d'un pas a chaque fois (semaine 25 : pause de famine
+    trop tot ; semaine 29 : rien) ; apres, 0. Au budget normal, le test
+    passe.
+  - LA CORRECTION (tests/test_pause_et_saison.py) : _run ne laisse
+    commencer aucune semaine au-dela de celles demandees et rend la main
+    entre deux semaines (runner.busy faux) ; il refuse de relancer une
+    pause venue seule (elle aurait dit tout de suite "pause trop tot") ;
+    _between : apres une pause du joueur, attendre que la semaine commencee
+    finisse avant d'agir (les deux tests qui changeaient la partie la) ; un
+    test nouveau, test_the_famine_pauses_hold_on_a_slow_machine, rejoue la
+    famine du nouvel hiver et celle venue avec une carte le budget a zero.
+  - LE JEU : la fin de semaine (Play._week_done) juge la semaine entiere,
+    une fois par pas, quel que soit le nombre d'images ; les morts de faim
+    sont datees avant que tick_count n'avance (la semaine N : la ligne N-1,
+    le repere de la fin de semaine d'avant) ; un ordre attend la fin du pas,
+    en pause aussi. Rien a corriger dans le jeu.
