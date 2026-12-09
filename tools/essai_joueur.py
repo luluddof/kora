@@ -385,6 +385,11 @@ def main(argv) -> int:
     state, _view = moteur.load(str(game))
     version = getattr(sys.modules.get("src.kora"), "__version__", "?")
     boot = app._start_view(state, partie_carte.first_player_band(state), w, h)
+    # Comme le jeu sous l'ecran de chargement (app.main) : les tables du monde
+    # qui se calculent une fois (la duree de l'hiver de chaque rangee : 40 ms),
+    # et la memoire rangee ; sinon la premiere semaine mesuree les paie.
+    app._warm_tables(state)
+    app._settle_memory()
     clock = TimedClock(pygame.time.Clock())
     play = partie.Play(renderer, clock, boot, save_path=out / "sauvegarde-essai.json")
     state.clock.paused = True

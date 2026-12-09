@@ -29,6 +29,7 @@ import pygame
 
 from src.kora.cadence import Cadence
 
+from src.kora import bands as _bands
 from src.kora import (
     tutoriel,
     chiefs,
@@ -120,6 +121,28 @@ def news_live(text: str):
     return None
 # Au plus une sauvegarde automatique toutes ces secondes reelles.
 AUTOSAVE_SECONDS = 30.0
+# LE PLAN D'HIVER DU PEUPLE SE FAIT EN MORCEAUX (2026-12-09, tour 6 : 125 a
+# 180 ms d'un coup, des images figees en pause apres un ordre et chaque mois
+# a la vitesse 5) : par image (Play._plan_frame), ce qui reste sous
+# PLAN_FRAME_TARGET apres le dessin (comme le temps : sim.TickRunner), entre
+# PLAN_BUDGET_MIN et PLAN_BUDGET_MAX. Un morceau coute 6 ms au plus (la
+# prevision : bands.FORECAST_SLICE ; un bout de chemin : path.astar_steps) ;
+# en pause apres un ordre, le plan (100 a 180 ms) est pret en un quart de
+# seconde, sans qu'une image depasse les 17 ms d'une image a 60 par seconde.
+# UNE IMAGE DEJA LONGUE NE FAIT RIEN (2026-12-10 ; l'essai du joueur, un
+# glisser de la carte en pause sur une machine chargee : le dessin seul 30 ms,
+# un morceau de plus la passait au-dessus des 33 ms) : si le dessin a deja
+# pris PLAN_REST_AFTER (33 ms moins un morceau), le plan attend l'image
+# suivante, PLAN_REST_MAX images de suite au plus (sur une machine lente, il
+# avance quand meme). En pause, un plan qui tarde ainsi plus de PLAN_STALE_S
+# se tait (situations.hide_old_plan) : l'ancien conseil n'est plus faux a
+# l'ecran, il n'y est plus, jusqu'au nouveau.
+PLAN_FRAME_TARGET = 0.0155
+PLAN_BUDGET_MIN = 0.003
+PLAN_BUDGET_MAX = 0.012
+PLAN_REST_AFTER = 0.027
+PLAN_REST_MAX = 5
+PLAN_STALE_S = 0.4
 # LA PAUSE QUI VIENT SEULE (2026-12-08, troisieme tour ; comme les jeux
 # Paradox) : en solo, le temps s'arrete a la fin de la semaine ou arrive une
 # carte a decider (sinon decidee d'office a son echeance) ou ou COMMENCE une
@@ -353,6 +376,17 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # 60 images par seconde pour de vrai (cadence.py : pas SDL_Delay).
         self.cadence = Cadence()
         self.frame_t0 = None
+        # Le plan d'hiver en train de se faire ((partie, peuple, cle, morceaux) ;
+        # _plan_frame).
+        self._plan_job = None
+        # Les previsions que l'ecran a gardees d'avant pendant une image
+        # (bands.SCREEN_FORECASTS) : _plan_frame les refait en morceaux.
+        self._forecast_wanted: set = set()
+        self._forecast_job = None
+        # Les images de suite qui n'ont rien fait (leur dessin etait long).
+        self._plan_rests = 0
+        # Depuis quand (en pause) le plan du joueur est a refaire.
+        self._plan_stale_t = None
         # La musique de guerre (music.py) et la fenetre des reglages.
         self.director = director or music.Director(load_prefs())
         self.settings = Settings(self.director)
@@ -1121,6 +1155,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self.frame_t0 = time.perf_counter()
             self.now += dt
             self.sw, self.sh = self.screen.get_size()
+            # L'ecran ne fait jamais le plan d'hiver d'un coup (_plan_frame).
+            self.state.__dict__["_plan_later"] = True
             for event in pygame.event.get():
                 out = self._on_event(event)
                 if out is not None:
@@ -1329,6 +1365,116 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self.press_moved(event.pos)
 
     def _frame(self, dt: float):
+        """Une image (_frame_body). Pendant l'image, l'ecran ne fait jamais
+        le plan d'hiver d'un coup : il garde l'ancien et le demande
+        (situations.winter_plan "_plan_later") ; _plan_frame le fait en
+        morceaux."""
+        state = self.state
+        later = state.__dict__.get("_plan_later")
+        state.__dict__["_plan_later"] = True
+        try:
+            return self._frame_body(dt)
+        finally:
+            self._forecasts_held()
+            if not later:
+                state.__dict__.pop("_plan_later", None)
+
+    def _forecasts_held(self) -> None:
+        """La fin du dessin : les previsions gardees d'avant
+        (bands.provisions) sont a refaire (_plan_frame) ; le temps du monde
+        qui suit ne voit jamais "_forecast_work"."""
+        work = self.state.__dict__.pop("_forecast_work", None)
+        if work is not None:
+            self._forecast_wanted |= work[1]
+
+    def _plan_frame(self) -> None:
+        """LE PLAN D'HIVER, EN MORCEAUX ENTRE DEUX IMAGES (2026-12-09, tour 6) :
+        celui que l'ecran a demande (situations "_plan_wanted"), ce qui reste
+        de l'image (PLAN_FRAME_TARGET), jamais pendant une semaine ni un travail du
+        temps (sim.TickRunner.busy : la partie y bouge, et l'image de la
+        semaine finie fait le plan elle-meme) ; si la partie a change entre
+        deux morceaux (un ordre, une semaine : situations.plan_keys), il
+        recommence. Fini, il est garde
+        (situations.plan_steps) et l'ecran le montre a l'image suivante
+        (situations.plan_rev). En pause apres un ordre : quelques images.
+        D'ABORD LES PREVISIONS que le dessin a gardees d'avant (bands.
+        SCREEN_FORECASTS : apres un ordre, celles de tout le peuple), une
+        bande apres l'autre, en morceaux (bands.provisions_steps)."""
+        state = self.state
+        self._plan_watch()
+        if self.runner.busy:
+            return
+        start = time.perf_counter()
+        spent = start - self.frame_t0 if self.frame_t0 is not None else 0.0
+        if spent >= PLAN_REST_AFTER and self._plan_rests < PLAN_REST_MAX:
+            self._plan_rests += 1
+            return
+        self._plan_rests = 0
+        budget = min(PLAN_BUDGET_MAX, max(PLAN_BUDGET_MIN, PLAN_FRAME_TARGET - spent))
+        while self._forecast_wanted or self._forecast_job is not None:
+            if time.perf_counter() - start >= budget:
+                return
+            job = self._forecast_job
+            if job is not None and job[0] is not state:
+                # Une autre partie (chargee) : sa prevision ne sert plus.
+                self._forecast_job = None
+                continue
+            if job is None:
+                bid = min(self._forecast_wanted)
+                self._forecast_wanted.discard(bid)
+                band = state.bands.get(bid)
+                if band is None:
+                    self._forecast_job = None
+                    continue
+                job = (state, _bands.provisions_steps(state, band))
+            try:
+                next(job[1])
+                self._forecast_job = job
+            except StopIteration:
+                self._forecast_job = None
+        job = self._plan_job
+        if job is not None and job[0] is not state:
+            job = None
+        if job is None:
+            wanted = state.__dict__.get("_plan_wanted")
+            if not wanted:
+                self._plan_job = None
+                return
+            tid = min(wanted)
+            wanted.discard(tid)
+            job = (state, tid, None, None)
+        _st, tid, key, steps = job
+        now = situations.plan_keys(state, tid)[0]
+        if steps is None or now != key:
+            if not situations.plan_due(state, tid):
+                self._plan_job = None
+                return
+            steps = situations.plan_steps(state, tid)
+            job = (state, tid, now, steps)
+        while time.perf_counter() - start < budget:
+            try:
+                next(steps)
+            except StopIteration:
+                job = None
+                break
+        self._plan_job = job
+
+    def _plan_watch(self) -> None:
+        """En pause, le plan du joueur a refaire depuis PLAN_STALE_S : l'ancien
+        se tait (situations.hide_old_plan)."""
+        state = self.state
+        tid = state.viewer
+        held = (state.__dict__.get("_winter_plan") or {}).get(tid)
+        if not state.clock.paused or held is None or not situations.plan_due(state, tid):
+            self._plan_stale_t = None
+            return
+        now = time.perf_counter()
+        if self._plan_stale_t is None:
+            self._plan_stale_t = now
+        elif now - self._plan_stale_t >= PLAN_STALE_S:
+            situations.hide_old_plan(state, tid)
+
+    def _frame_body(self, dt: float):
         """Une image : le temps (solo) ou l'hote (multijoueur), les nouvelles,
         ce que survole la souris, le dessin ; rend ("menu", message) pour
         quitter la partie, sinon None."""
@@ -1373,6 +1519,11 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 self.persist()
                 self.last_auto = self.state.tick_count
             self.selected = partie_carte.refresh_selection(self.state, self.selected)
+        # LE DESSIN refait une prevision des vivres au plus (bands.
+        # SCREEN_FORECASTS) ; pose apres le temps de l'hote (mp.pump) et
+        # retire avant le notre (_forecasts_held, puis _advance_time) : la
+        # partie ne le voit jamais.
+        self.state.__dict__["_forecast_work"] = [0, set()]
         self._saved()
         self._settle_gc()
         if self.ui["event_open"] is not None and events.find(self.state, self.ui["event_open"]) is None:
@@ -1567,6 +1718,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         theme.end_frame(self.renderer.screen)
         self._remember_shields()
         pygame.display.flip()
+        self._forecasts_held()
+        self._plan_frame()
         if self.mp is None:
             self._advance_time(dt, frame_start)
 

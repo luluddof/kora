@@ -1630,9 +1630,14 @@ class Renderer:
                 mx_ = gx + int(gw * m)
                 pygame.draw.line(self.screen, C.os, (mx_, gy + 17), (mx_, gy + 29), 1)
             if g.get("rows"):
-                rows = [(g["label"], C.os, "petit_gras")] + [(text, ROW_TONES.get(tone, C.lin), "mini") for text, tone in g["rows"]]
-                if g.get("marks"):
-                    rows.append(("La marque bleue : ce que la réserve doit tenir pour passer l'hiver (rouge : plus que son maximum).", C.cendre, "mini"))
+                # QUATRE LIGNES AU PLUS (2026-12-09, apres le tour 6) : le nom
+                # de la jauge (ecrit dessus) et la legende de son trait bleu,
+                # seulement s'il reste de la place.
+                rows = render_objectifs.food_tip_rows(g["rows"])
+                if len(rows) < _objectifs.FOOD_ROWS:
+                    rows = [(g["label"], C.os, "petit_gras")] + rows
+                if any(isinstance(m, tuple) for m in g.get("marks", ())) and len(rows) < _objectifs.FOOD_ROWS:
+                    rows.append(("Trait bleu : ce que l'hiver prendra à la réserve (rouge : plus que son maximum).", C.cendre, "mini"))
                 tips.append(((gx - 4, gy - 4, gw + 8, GAUGE_H), rows))
             elif g.get("tip"):
                 tips.append(((gx - 4, gy - 4, gw + 8, GAUGE_H), [(g["label"], C.os, "petit_gras"), (g["tip"], C.lin, "mini")]))
@@ -1658,7 +1663,14 @@ class Renderer:
             # camera glisse jusqu'a son repere (render.draw_advice_marks ;
             # sous la fiche, on ne le voyait pas).
             mark = next((t["marks"][0]["hex"] for t in _situations.plan_of(state, band) if t["marks"]), None)
+            food = _objectifs.band_food(state, band)
             for (_icon, _label, tone), rect in zip(chips, rects):
+                if tone == "conseil" and rect is not None and food is not None and food.get("advice_rows"):
+                    # LE CONSEIL EN ENTIER, a sa pastille (la bulle des vivres
+                    # le dit en une ligne ; 2026-12-09, tour 6) : passe avant
+                    # la bulle de la place fixe.
+                    hint = [(ADVICE_HINT, C.cendre, "mini")] if mark is not None else []
+                    tips.insert(0, (rect, [("Le conseil", C.os, "petit_gras")] + render_objectifs.food_tip_rows(food["advice_rows"]) + hint))
                 if tone == "conseil" and rect is not None and mark is not None:
                     self.band_hits["advice"] = (rect, mark)
                     if _contains(rect, mx, my):
@@ -1752,7 +1764,8 @@ class Renderer:
         if not tip:
             return
         rows, rect = tip
-        theme.tooltip(self.screen, rows, rect[0], rect[1] - 140, 380, avoid=rect)
+        chips = render_objectifs.has_chips(rows)
+        theme.tooltip(self.screen, rows, rect[0], rect[1] - 140, render_objectifs.FOOD_TIP_W if chips else 380, avoid=rect, terms=False if chips else None)
 
     def draw_trade_marks(self, state: GameState, yaw, pitch, roll, gcx, gcy, focal, dist) -> None:
         """Mode Commerce : sur chaque village connu, les biens que son peuple
@@ -3237,6 +3250,16 @@ class Renderer:
                     state.__dict__["_screen_hold"] = hold
 
         me = state.viewer
+        # Le plan d'hiver du peuple d'abord, en morceaux (situations.plan_steps :
+        # fait d'un coup, 125 a 180 ms, il figeait l'image ; 2026-12-09, tour 6).
+        if _situations.plan_due(state, me):
+            plan = _situations.plan_steps(state, me)
+            while True:
+                try:
+                    taken(lambda: next(plan))
+                except StopIteration:
+                    break
+                yield
         for band in [b for b in state.bands.values() if b.tribe_id == me and b.population > 0 and not b.village]:
             taken(lambda band=band: _objectifs.band_food(state, band))
             yield
@@ -3435,7 +3458,7 @@ def band_gauges(state, band, info) -> list[dict]:
         col = TONE_COLORS[view["collect_tone"]]
         out.append({
             "label": "Collecte", "value": f"{forage:.0f} / {need}", "frac": forage / (2.0 * need), "color": col, "note": view["collect_note"],
-            "note_color": col if col is not C.bon else None, "marks": (0.5,), "tip": view["collect_tip"],
+            "note_color": col if col is not C.bon else None, "marks": (0.5,), "tip": view["collect_tip"], "rows": view.get("collect_rows"),
         })
     if band.tribe_id == state.viewer and not chiefs.is_chief_band(state, band):
         loy = band.loyalty
@@ -3476,7 +3499,7 @@ def band_slot(state, band, info) -> tuple[str, tuple, list]:
     if view is None:
         return "", C.lin, []
     col = {"mauvais": C.mauvais, "alerte": C.alerte}.get(view["tone"], C.lin)
-    rows = [(text, ROW_TONES.get(tone, C.lin), "mini") for text, tone in view.get("rows") or []]
+    rows = render_objectifs.food_tip_rows(view.get("rows") or [])
     return view["line"], col, [("Les vivres", C.os, "petit_gras")] + rows
 
 
@@ -3491,8 +3514,6 @@ def band_chips(state, band, info) -> list:
 
 # La pastille d'une fiche : sa couleur selon son sens.
 CHIP_COLORS = {"perte": C.mauvais, "gain": C.bon, "alerte": C.alerte, "conseil": C.savoir, "neutre": C.lin}
-# Les tons des lignes d'une bulle des vivres (objectifs.food_rows).
-ROW_TONES = {"mauvais": C.mauvais, "alerte": C.alerte, "bon": C.bon, "info": C.lin, "conseil": C.savoir}
 # Ce que la rangee de pastilles prend de plus qu'une ligne.
 CHIP_EXTRA = 6
 # L'aide de la pastille du conseil (un clic : la carte montre son repere).

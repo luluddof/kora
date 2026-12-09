@@ -1369,10 +1369,13 @@ def test_a_clan_is_called_a_clan_in_the_orders(monkeypatch):
     assert orders.hints(st, chief.id)["split"].startswith("Scinder : la bande se partage")
     # Le conseil de la famine (situations.winter_tips, en jouant le
     # 2026-12-09 : "Scindez la bande et menez une moitié ailleurs" pour un clan).
+    # Le plan d'hiver du peuple (essai/nombres, tour 6) ecrit ses phrases avec
+    # situations._name, qui lit bands.unit_word : "scindez-le", "il".
     from src.kora import situations
-    monkeypatch.setattr(situations, "can_split", lambda *_a: True)
+    who, it, she = situations._name(st, clan)
+    assert who.startswith("le clan ") and (it, she) == ("le", "il"), (who, it, she)
     tips = situations.winter_tips(st, clan, {"crowded": True, "shared": False})
-    assert any(t.startswith("scindez-le et menez") for t in tips), tips
+    assert all("-la " not in t and " elle " not in t for t in tips), tips
 
 
 def _alerts(monkeypatch, keys):

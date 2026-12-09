@@ -227,7 +227,7 @@ def test_the_warning_names_the_true_cause_and_only_possible_gestures():
     # La cause et les gestes : dans la bulle de la fiche et de l'alerte
     # (objectifs.food_rows ; 2026-12-09, tour 6 : la nouvelle tient en une phrase).
     rows = " ".join(t for t, _tone in objectifs.band_food(st, band)["rows"])
-    assert "La cause : la collecte d'ici ne la nourrit pas" in rows, rows
+    assert "Cause : la collecte d'ici ne la nourrit pas" in rows, rows
     assert ("grande chasse" in rows) == decisions.hunt_feeds(st, band.tribe_id, band), rows
     alone = bands.forage_now(st, band)
     other = next(b for b in st.bands.values() if b.id != band.id)
@@ -249,12 +249,12 @@ def test_famine_deaths_show_on_the_band_card():
     # place fixe aussi pendant la faim (2026-12-04 : plus une ligne de la
     # fiche, qui la faisait grandir au premier mort ; test_nombres).
     tip = objectifs.band_food(st, band)["tip"]
-    assert "Faim : 8 morts depuis un an" in tip, tip
+    assert "aim : 8 morts depuis un an" in tip, tip
     band.famine_tick = st.tick_count
     if sim.band_hunger(st, band) == "famine":
         assert "8 morts depuis un an" in objectifs.band_food(st, band)["line"]
     st.tick_count += population.FAMINE_MEMORY
-    assert "Faim :" not in objectifs.band_food(st, band)["tip"]
+    assert "aim : " not in objectifs.band_food(st, band)["tip"]
 
 
 # --- la molette et les boutons Voir ---------------------------------------------------------

@@ -39,6 +39,25 @@ TONE_COLOR = {"danger": C.mauvais, "alerte": C.alerte, "info": C.braise}
 ROW_TONES = {"mauvais": C.mauvais, "alerte": C.alerte, "bon": C.bon, "info": C.lin, "conseil": C.savoir}
 
 
+def food_tip_rows(rows) -> list:
+    """Les lignes d'une bulle des vivres (objectifs.food_rows) pour
+    theme.tooltip : le ton en couleur ; la rangee des nombres en pastilles
+    (objectifs.ChipRow, role "pastilles")."""
+    return [(text, ROW_TONES.get(tone, C.lin), "pastilles" if tone == "pastilles" else "mini") for text, tone in rows]
+
+
+# La largeur d'une bulle des vivres : ses pastilles sur une ligne (la
+# reserve, l'hiver, le manque : 411 px pour "reserve 200/686", "hiver 12
+# sem.", "-189 vivres, 20 morts"), chaque ligne sur une ligne.
+FOOD_TIP_W = 470
+
+
+def has_chips(rows) -> bool:
+    """Une bulle a une rangee de pastilles (food_tip_rows) : elle se lit
+    d'un coup d'oeil, sans les definitions du lexique a la suite."""
+    return any(len(row) > 2 and row[2] == "pastilles" for row in rows)
+
+
 def _hover(rect) -> bool:
     mx, my = pygame.mouse.get_pos()
     return rect[0] <= mx <= rect[0] + rect[2] and rect[1] <= my <= rect[1] + rect[3]
@@ -165,8 +184,11 @@ def draw_alerts(r, state, top: int | None = None, at: dict | None = None) -> int
             rows = ([(a["text"], col, "petit_gras")] if cut or a.get("tip") else []) + ([(a["tip"], C.lin)] if a.get("tip") else [])
             if a.get("rows"):
                 # Les vivres d'une bande : les lignes courtes de la bulle de sa
-                # fiche (objectifs.food_rows), une chose par ligne.
-                rows = [(a["text"], col, "petit_gras")] + [(text, ROW_TONES.get(tone, C.lin), "mini") for text, tone in a["rows"]]
+                # fiche (objectifs.food_rows), une chose par ligne ; la
+                # premiere, precedee de qui, est le titre (objectifs.alert_rows :
+                # quatre lignes en tout).
+                head, *rest = objectifs.alert_rows(a["rows"], a.get("who") or a["text"].split(" : ")[0])
+                rows = [(head[0], col, "petit_gras")] + food_tip_rows(rest)
             if rows:
                 tips = r.__dict__.setdefault("_alert_tip", [])
                 tips[:] = [(rows, rect)]
@@ -189,7 +211,8 @@ def draw_alert_tip(r) -> None:
     rows, rect = tips.pop()
     if not _hover(rect):
         return
-    theme.tooltip(r.screen, rows, rect[0] + rect[2] + 8, rect[1], width=380, avoid=rect)
+    chips = has_chips(rows)
+    theme.tooltip(r.screen, rows, rect[0] + rect[2] + 8, rect[1], width=FOOD_TIP_W if chips else 380, avoid=rect, terms=False if chips else None)
 
 
 DETAIL_ROWS = 3

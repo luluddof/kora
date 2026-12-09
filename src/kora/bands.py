@@ -232,6 +232,13 @@ def forage_hexes(state: GameState, band: Band) -> list[Hex]:
 # de chaque mois (population.GROWTH_RATE : des bouches de plus en plein hiver),
 # le trait du chef et les pistes du pays (systems.FORAGE_MULT).
 LEAN_HORIZON = 52
+# La prevision en morceaux (forecast_steps, provisions_steps ; le plan d'hiver
+# du peuple, situations.plan_steps, en fait des dizaines : 2026-12-09, tour 6,
+# aucune image figee par le plan) : un `yield` apres la mise en place, puis
+# toutes les FORECAST_SLICE semaines rejouees (un morceau : 6 ms au plus sur
+# sa partie de l'an 6). Le meme calcul, dans le meme ordre (forecast : d'un
+# coup).
+FORECAST_SLICE = 4
 # La pression d'une personne sur un lieu de collecte (sim.collect_food_steps :
 # population / 19).
 PRESSURE_PER = 19.0
@@ -344,6 +351,12 @@ def forecast(state: GameState, band: Band, pending: bool = False) -> dict:
     return _provisions(state, band, pending)
 
 
+def forecast_steps(state: GameState, band: Band, pending: bool = False):
+    """forecast en morceaux (FORECAST_SLICE) ; sa valeur de retour est la
+    prevision."""
+    return (yield from _provisions_steps(state, band, pending))
+
+
 def larder_share(state: GameState, band: Band, store: float, mates: tuple, pending: bool = False) -> float:
     """SA PART DE LA RESERVE D'UN LIEU que d'autres bandes de son peuple
     mangent aussi (2026-12-08, tour 5, en jouant : la bande d'Ilta et le clan
@@ -367,7 +380,39 @@ def larder_share(state: GameState, band: Band, store: float, mates: tuple, pendi
     return store * own / (others + own)
 
 
+# L'ECRAN NE REFAIT PAS TOUTES LES PREVISIONS DANS LA MEME IMAGE (2026-12-09,
+# apres le tour 6 : un ordre en pause change la marche d'une bande, donc la
+# prevision de toutes les bandes du peuple, roads_of ; l'image de l'ordre les
+# refaisait toutes, 16 ms, et durait 39 ms) : pendant une image (state
+# "_forecast_work", pose par Play le temps du dessin), SCREEN_FORECASTS
+# previsions au plus se refont ; pour les autres, l'ecran garde celle d'avant
+# et la demande (Play._plan_frame la refait en morceaux, entre deux images ;
+# forecast_rev change, l'alerte et la fiche la disent a l'image suivante).
+SCREEN_FORECASTS = 1
+
+
 def provisions(state: GameState, band: Band, troops: bool = False) -> dict | None:
+    """provisions_steps d'un coup ; pendant une image (SCREEN_FORECASTS), la
+    prevision d'avant si d'autres ont deja ete refaites."""
+    work = state.__dict__.get("_forecast_work")
+    if work is not None and not state.__dict__.get("_mid_step") and not screen_held(state):
+        hit = (state.__dict__.get("_forecast_shown") or {}).get(band.id)
+        if hit is not None and hit[0] != _shown_key(state, band):
+            if work[0] >= SCREEN_FORECASTS:
+                work[1].add(band.id)
+                return hit[1]
+            work[0] += 1
+    return systems.drive(provisions_steps(state, band, troops))
+
+
+def forecast_rev(state: GameState) -> int:
+    """Le numero des previsions de l'ecran : il change a chaque prevision
+    refaite (provisions_steps) ; les memoires de l'alerte et de la fiche
+    (objectifs) le lisent."""
+    return state.__dict__.get("_forecast_rev", 0)
+
+
+def provisions_steps(state: GameState, band: Band, troops: bool = False):
     """LA PREVISION QUE L'ECRAN MONTRE (forecast ; None : un village, une
     bande vide ; une troupe seulement si troops : sa fiche). La fiche, la
     colonne de gauche, la barre du haut et le risque de disette la lisent.
@@ -379,7 +424,8 @@ def provisions(state: GameState, band: Band, troops: bool = False) -> dict | Non
     a des moments differents, se contredisaient dans la meme image. Au milieu
     d'une semaine, l'ecran montre donc la derniere prevision d'entre deux
     semaines. Sa memoire n'est qu'a l'ecran : la simulation ne la lit jamais
-    (situations : forecast(pending=True))."""
+    (situations : forecast(pending=True)). En morceaux (FORECAST_SLICE : le
+    plan d'hiver) ; sa valeur de retour est la prevision."""
     if band.population <= 0 or band.village or (band.kind == "armee" and not troops):
         return None
     memo = state.__dict__.setdefault("_forecast_shown", {})
@@ -389,14 +435,32 @@ def provisions(state: GameState, band: Band, troops: bool = False) -> dict | Non
             return hit[1]
         # Pas vue juste avant ce pas (une bande qu'on survole pour la
         # premiere fois au milieu d'une semaine) : faite, sans la garder.
-        return _provisions(state, band)
+        return (yield from _provisions_steps(state, band))
     if screen_held(state):
         # L'image de la semaine se prend en morceaux : la prevision d'avant,
         # jusqu'a la fin (gamestate.hold_screen).
         frozen = held_hit(state, "_forecast_shown", band.id)
         if frozen is not None:
             return frozen[1]
-    key = (
+    key = _shown_key(state, band)
+    if hit is not None and hit[0] == key:
+        value = hit[1]
+    else:
+        value = yield from _provisions_steps(state, band)
+        if len(memo) > 256:
+            memo.clear()
+        if _shown_key(state, band) != key:
+            # La partie a change entre deux morceaux (un ordre en pause,
+            # pendant que Play._plan_frame faisait le plan) : pas gardee.
+            return value
+        state.__dict__["_forecast_rev"] = forecast_rev(state) + 1
+    memo[band.id] = (key, value, between(state))
+    return value
+
+
+def _shown_key(state: GameState, band: Band) -> tuple:
+    """Ce qui change la prevision de l'ecran (provisions_steps, sa memoire)."""
+    return (
         state.step, state.tick_count, state.clock.week, band.position, band.fu, band.fv, band.population,
         band.stock, band.leader.pid if band.leader is not None else None,
         # Sa marche : un ordre donne en pause change la prevision.
@@ -410,14 +474,6 @@ def provisions(state: GameState, band: Band, troops: bool = False) -> dict | Non
         # la prevision les suit (_provisions : moved).
         roads_of(state, band.tribe_id),
     )
-    if hit is not None and hit[0] == key:
-        value = hit[1]
-    else:
-        if len(memo) > 256:
-            memo.clear()
-        value = _provisions(state, band)
-    memo[band.id] = (key, value, between(state))
-    return value
 
 
 def roads_of(state: GameState, tid: int) -> tuple:
@@ -474,6 +530,12 @@ def _at(band: Band, where) -> Band:
 def _provisions(state: GameState, band: Band, pending: bool = False, dry: bool = False) -> dict:
     """La prevision (forecast) ; dry : sans la reserve du lieu (ce qu'une
     bande y prendrait : larder_share)."""
+    return systems.drive(_provisions_steps(state, band, pending, dry))
+
+
+def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: bool = False):
+    """_provisions en morceaux : un `yield` toutes les FORECAST_SLICE
+    semaines rejouees ; le meme calcul, dans le meme ordre."""
     world = state.world
     tid = band.tribe_id
     herd = _herd_ok(state, tid)
@@ -669,6 +731,10 @@ def _provisions(state: GameState, band: Band, pending: bool = False, dry: bool =
     winter_in = winter_end = lean_end = None
     winter_gain = None
     for k in range(1, LEAN_HORIZON + 1):
+        if k % FORECAST_SLICE == 1:
+            # Apres la mise en place (la marche, les autres en marche), puis
+            # toutes les FORECAST_SLICE semaines.
+            yield
         season = place(k)[3][k - 1]
         if season is Season.HIVER:
             if winter_in is None:
@@ -910,6 +976,13 @@ def risk_forecast(state: GameState, band: Band, pending: bool) -> dict | None:
     if band.population <= 0 or band.village or band.kind == "armee":
         return None
     return forecast(state, band, pending)
+
+
+def risk_forecast_steps(state: GameState, band: Band, pending: bool):
+    """risk_forecast en morceaux (forecast_steps : situations._risks_steps)."""
+    if band.population <= 0 or band.village or band.kind == "armee":
+        return None
+    return (yield from forecast_steps(state, band, pending))
 
 
 def set_goto(

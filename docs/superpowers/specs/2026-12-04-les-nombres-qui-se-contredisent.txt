@@ -1158,9 +1158,10 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
     tools/empreinte.py check IDENTIQUE (417 et 313 semaines), deux fois.
 
 10.10 CE QUI RESTE
-    - Le plan coute 125 a 180 ms quand il se refait (un ordre en pause, ou
-      une fois par mois quand le temps tourne) : une image un peu longue a
-      ce moment-la (le jeu pilote : au pire 56 a 59 ms en vitesse 5).
+    - (Corrige apres ce tour, 10.11 : le plan se fait en morceaux.) Le
+      plan coutait 125 a 180 ms quand il se refaisait (un ordre en pause,
+      ou une fois par mois quand le temps tourne) : une image longue a ce
+      moment-la (le jeu pilote : au pire 56 a 59 ms en vitesse 5).
     - Un conseil peut changer une fois qu'une bande l'a suivi (la moitie
       restee peut se voir conseiller Reunir) : toujours vrai, jamais une
       boucle, mais different de ce que le conseil de scinder disait.
@@ -1177,5 +1178,5 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
     - bands.unit_word est ajoutee a l'identique de essai/temps (e5d4500) :
       a la fusion, les deux ajouts sont les memes ; les imports de
       objectifs et sim, et situations (winter_tips, reecrit ici) se
-      fusionnent a la main.
+      fusionnent a la main (faite apres ce tour : 10.11).
     - Pas joue dans l'exe a la souris (interdit a ce tour).

@@ -96,7 +96,7 @@ def test_the_card_does_not_reassure_in_autumn():
     assert ("danger", f"−{prov['dead']} cet hiver", "perte") in chips and prov["dead"] >= 1, chips
     text, _col, tip = render.band_slot(st, band, info)
     assert all(w == prov["out"] for w in _weeks_in(text)), text
-    assert tip and any(f"vide dans {prov['out']} semaines" in row[0] for row in tip), tip
+    assert tip and any(row[0].startswith(f"Vide dans {prov['out']} sem.") for row in tip), tip
 
 
 def test_the_same_number_everywhere():
@@ -153,7 +153,7 @@ def test_winter_and_the_lean_spring_are_said_apart():
     assert f"hiver ici : {winter} sem./an" in band_lines(band_summary(st, band.id))[2]
     tip = objectifs.band_food(st, band)["tip"]
     assert "durera encore" not in tip, tip
-    said = re.search(r"[Ll]'hiver finit ici dans environ (\d+) semaine", tip)
+    said = re.search(r"hiver : encore (\d+) sem\.", tip)
     assert said is not None and int(said.group(1)) == prov["winter_end"] <= winter, (tip, prov["winter_end"], winter)
 
 
@@ -166,10 +166,10 @@ def test_every_gauge_and_the_slot_have_their_tip_on_hover():
         play._on_event(pygame.event.Event(pygame.MOUSEMOTION, pos=at, rel=(0, 0), buttons=(0, 0, 0)))
         _frames(play)
         assert r.card_tip is not None and r.card_tip[1] == rect, rect
-    # La bulle de la place fixe dit TOUT (la reserve, l'hiver, le manque),
-    # une chose par ligne.
+    # La bulle de la place fixe dit les nombres (la reserve, l'hiver, le
+    # manque) : une rangee de pastilles (objectifs.food_rows).
     rows = r.card_tip[0]
-    assert any(row[0].startswith("Réserve ") and "hiver" in row[0] for row in rows), rows
+    assert any(row[0].startswith("réserve ") and "hiver" in row[0] and row[2] == "pastilles" for row in rows), rows
 
 
 def test_the_band_count_is_said_in_words():
@@ -737,7 +737,7 @@ def test_a_band_on_its_way_is_judged_where_it_goes(monkeypatch):
     _no_events(monkeypatch, st)
     stay = _shown(st, band)
     assert bands.food_verdict(bands.provisions(st, band)) == "vide"
-    assert stay["alerte"] and objectifs.band_food(st, band)["rows"][0][0].startswith("Ici : vide"), stay
+    assert stay["alerte"] and objectifs.band_food(st, band)["rows"][0][0].startswith("Vide dans"), stay
     assert bands.set_goto(st, band.id, offset_to_axial(25, 12))
     walk = _map_weeks(st, band)
     prov = bands.provisions(st, band)
@@ -852,7 +852,7 @@ def test_a_shortage_that_passes_is_said_as_such(monkeypatch):
     assert "Le pays trop cueilli se refait" in shown["fiche"] and "puis elle remonte" in shown["fiche"], shown
     assert _slot_rows(shown["fiche"]) <= render.SLOT_ROWS, shown["fiche"]
     tip = objectifs.band_food(st, band)["tip"]
-    assert "le temps que le pays trop cueilli se refasse" in tip and "puis la réserve remonte" in tip, tip
+    assert "puis remonte (le pays trop cueilli se refait)" in tip and "Creux : " in tip, tip
     assert "La collecte d'ici ne" not in shown["fiche"] and shown["alerte"] == "", shown
     # Et cela se realise : le creux, puis la reserve remonte.
     low = band.stock
@@ -949,8 +949,8 @@ def test_a_starving_clan_next_to_a_rich_band_is_told_to_merge():
     chips = render.band_chips(st, clan, band_summary(st, clan.id))
     assert ("reunir", "Réunir à la bande d'Ilta", "conseil") in chips, chips
     view = objectifs.band_food(st, clan)
-    said = "Conseil : réunissez-le à la bande d'Ilta, tout près (300 vivres) : la bande réunie passerait l'hiver."
-    assert said in [text for text, _tone in view["rows"]], view["rows"]
+    # La bulle : le geste en une ligne (le texte entier : la nouvelle).
+    assert view["rows"][-1] == ("Conseil : réunissez-le à la bande d'Ilta", "conseil"), view["rows"]
     assert "(le dernier cette semaine)" in shown["fiche"] or "(les derniers cette semaine)" in shown["fiche"], shown
     assert _slot_rows(shown["fiche"]) <= render.SLOT_ROWS, shown["fiche"]
     alert = next(a for a in objectifs.alertes(st) if a["key"] == f"faim:{clan.id}")
@@ -978,7 +978,7 @@ def test_a_band_no_gesture_saves_is_told_so(monkeypatch):
     pas."""
     from src.kora import situations
     st, play, band, clan = _starving_next_to_the_chief()
-    nothing = "Aucun geste sûr : ni une terre à portée, ni Réunir, ni Scinder ne lui ferait passer l'hiver."
+    nothing = "Aucun geste sûr : ni terre à portée, ni Réunir, ni Scinder"
     assert situations.plan_of(st, clan), "le clan reçoit un conseil"
     assert nothing not in [text for text, _tone in objectifs.band_food(st, clan)["rows"]]
     monkeypatch.setattr(situations, "plan_of", lambda _st, _b: [])
@@ -1015,7 +1015,7 @@ def test_a_split_says_where_each_half_goes_and_comes_true():
     view = objectifs.band_food(st, clan)
     assert ("scinder", "Scinder : une moitié à chaque repère", "conseil") in view["chips"], view["chips"]
     alert = next(a for a in objectifs.alertes(st) if a["key"] == f"faim:{clan.id}")
-    assert alert["rows"] == view["rows"] and f"Conseil : {tip['text']}." in [t for t, _ in view["rows"]], view["rows"]
+    assert alert["rows"] == view["rows"] and view["rows"][-1] == ("Conseil : scindez-le : une moitié au repère, l'autre à l'autre", "conseil"), view["rows"]
     # Joue.
     stay, merge, done = (_played(st, clan.id, mode, tip) for mode in ("rester", "reunir", "conseil"))
     assert stay["morts"] >= 5 and merge["morts"] >= 5, (stay, merge)
@@ -1047,6 +1047,12 @@ def test_an_order_to_another_band_in_pause_refreshes_this_one():
     tip = situations.plan_of(st, st.bands[new])[0]
     assert tip["kind"] == "lieu", tip
     assert bands.set_goto(st, new, tip["marks"][0]["hex"])
+    # Le plan se refait en morceaux entre les images (Play._plan_frame :
+    # 2026-12-09, tour 6, aucune image figee par le plan) : quelques images.
+    for _ in range(300):
+        _frames(play, 1)
+        if not situations.plan_due(st, st.viewer):
+            break
     _frames(play, 1)
     shown = objectifs.band_food(st, half)["rows"]
     alert = next((a for a in objectifs.alertes(st) if a["key"] == f"faim:{half.id}"), None)
@@ -1055,6 +1061,123 @@ def test_an_order_to_another_band_in_pause_refreshes_this_one():
     fresh = objectifs.band_food(st, half)["rows"]
     assert shown == fresh and shown != before, (before, shown, fresh)
     assert alert is None or alert["rows"] == fresh, alert
+
+
+def test_an_order_in_pause_redoes_the_forecasts_between_frames(monkeypatch):
+    """2026-12-10, apres le tour 6 : un ordre en pause change la marche d'une
+    bande, donc la prevision de toutes les bandes du peuple (bands.roads_of) ;
+    l'image de l'ordre les refaisait toutes (sur sa partie de l'an 6 : 16 ms,
+    une image de 39 ms). Le dessin en refait une au plus
+    (bands.SCREEN_FORECASTS) ; les autres, Play._plan_frame les refait entre
+    les images ; en une demi-seconde (30 images), l'ecran dit tout a neuf."""
+    from src.kora import situations
+    st, play, band, clan = _starving_next_to_the_chief()
+    me = st.viewer
+    mine = [b for b in st.bands.values() if b.tribe_id == me and b.population > 0 and not b.village]
+    for _ in range(300):
+        _frames(play, 1)
+        if not situations.plan_due(st, me) and not play._forecast_wanted and play._forecast_job is None:
+            break
+    shown = st.__dict__["_forecast_shown"]
+    assert len(mine) >= 2 and all(b.id in shown for b in mine)
+    at_plan = []
+    real_plan_frame = play._plan_frame
+
+    def plan_frame():
+        at_plan.append(bands.forecast_rev(st))
+        real_plan_frame()
+
+    monkeypatch.setattr(play, "_plan_frame", plan_frame)
+    tip = situations.plan_of(st, clan)[0]
+    assert bands.set_goto(st, clan.id, tip["marks"][0]["hex"])
+    # Plus de previsions a refaire que le dessin n'en refait.
+    assert len(mine) > bands.SCREEN_FORECASTS
+    assert all(shown[b.id][0] != bands._shown_key(st, b) for b in mine)
+    drawn = []
+    for frame in range(30):
+        rev = bands.forecast_rev(st)
+        _frames(play)
+        # Ce que le dessin de cette image a refait (avant _plan_frame).
+        drawn.append(at_plan[-1] - rev)
+        if all(shown[b.id][0] == bands._shown_key(st, b) for b in mine) and not play._forecast_wanted:
+            break
+    assert max(drawn) <= bands.SCREEN_FORECASTS, drawn
+    assert all(shown[b.id][0] == bands._shown_key(st, b) for b in mine), (frame, drawn)
+    # Le plan d'hiver (le conseil) vient ensuite, en morceaux lui aussi.
+    for _ in range(300):
+        _frames(play, 1)
+        if not situations.plan_due(st, me):
+            break
+    _frames(play, 1)
+    rows = {b.id: objectifs.band_food(st, b)["rows"] for b in mine}
+    alerts = {a["key"]: a.get("rows") for a in objectifs.alertes(st)}
+    for memo in ("_objectifs", "_forecast_shown", "_winter_plan"):
+        st.__dict__.pop(memo, None)
+    assert rows == {b.id: objectifs.band_food(st, b)["rows"] for b in mine}
+    assert alerts == {a["key"]: a.get("rows") for a in objectifs.alertes(st)}
+
+
+def test_an_old_plan_is_not_said_past_half_a_second(monkeypatch):
+    """2026-12-10, apres le tour 6 : "en pause, un conseil faux ne reste
+    jamais plus d'une demi-seconde". L'ordre donne, l'ecran garde l'ancien
+    plan le temps du nouveau ; si le nouveau tarde (un dessin lourd), passe
+    partie.PLAN_STALE_S, l'ancien se tait (situations.hide_old_plan) : ni
+    conseil dans l'alerte et la fiche, ni repere ; le nouveau fait, il se dit."""
+    from src.kora import partie, situations
+    st, play, band, clan = _starving_next_to_the_chief()
+    me = st.viewer
+    for _ in range(300):
+        _frames(play, 1)
+        if not situations.plan_due(st, me):
+            break
+    st.__dict__["_plan_later"] = True
+    try:
+        assert situations.winter_plan(st, me).get(clan.id)
+    finally:
+        st.__dict__.pop("_plan_later", None)
+    advice = objectifs.band_food(st, clan)["rows"][-1]
+    assert advice[0].startswith("Conseil"), advice
+    # Le nouveau plan tarde (un plan qui ne finit pas).
+    real_steps = situations.plan_steps
+
+    def slow(state, tid):
+        while True:
+            yield
+
+    monkeypatch.setattr(situations, "plan_steps", slow)
+    # Le temps de l'ecran, a la main (les images d'un test sont lentes).
+    monkeypatch.setattr(partie, "PLAN_STALE_S", 1000.0)
+    tip = situations.plan_of(st, clan)[0]
+    assert bands.set_goto(st, clan.id, tip["marks"][0]["hex"])
+    _frames(play, 2)
+    # Pas encore le delai : l'ancien plan se montre encore.
+    assert not (st.__dict__.get("_plan_hidden") or ())
+    play._plan_stale_t -= 1000.0
+    _frames(play, 2)
+    assert me in st.__dict__["_plan_hidden"]
+    st.__dict__["_plan_later"] = True
+    try:
+        assert situations.winter_plan(st, me) == {}
+    finally:
+        st.__dict__.pop("_plan_later", None)
+    rows = objectifs.band_food(st, clan)["rows"]
+    assert not any(r[0].startswith("Conseil") for r in rows), rows
+    for a in objectifs.alertes(st):
+        assert not any(r[0].startswith("Conseil") for r in (a.get("rows") or [])), a
+    # Le nouveau plan se fait : il se dit, et c'est le bon.
+    monkeypatch.setattr(situations, "plan_steps", real_steps)
+    play._plan_job = None
+    for _ in range(300):
+        _frames(play, 1)
+        if not situations.plan_due(st, me):
+            break
+    assert not situations.plan_due(st, me)
+    _frames(play, 1)
+    assert not st.__dict__["_plan_hidden"]
+    shown = objectifs.band_food(st, clan)["rows"]
+    for memo in ("_objectifs", "_forecast_shown", "_winter_plan"):
+        st.__dict__.pop(memo, None)
+    assert shown == objectifs.band_food(st, clan)["rows"], shown
 
 
 def test_the_forecast_counts_the_deaths_and_they_come_true(monkeypatch):
@@ -1199,8 +1322,7 @@ def test_leaving_a_camp_lifts_it_and_says_what_becomes_of_its_food():
         view = objectifs.band_food(st, band)
         assert want in view["chips"], view["chips"]
         rows = " ".join(t for t, _tone in view["rows"])
-        said = "restent en cache" if caches else "sont perdus"
-        assert f"ses 200 vivres {said}" in rows and "Reprendre les emporte" in rows, rows
+        assert want[1] in rows, rows
         # Joue : elle part, le campement se leve.
         st.clock.paused = False
         for _ in range(4):
@@ -1309,8 +1431,188 @@ def test_two_halves_split_in_place_gather_the_same_places():
     views = [objectifs.band_food(st, b) for b in (band, other)]
     for view in views:
         # La bulle de la collecte (dessinee au survol) : tous ses lieux partages.
-        assert "tous sont aussi cueillis" in view["collect_tip"], view["collect_tip"]
+        assert "tous aussi cueillis" in view["collect_tip"], view["collect_tip"]
     # Les deux moitiees ensemble : la collecte du jour de la bande entiere (a
     # un vivre pres, les arrondis ; le trait du chef ne va qu'a sa moitie).
     now = sum(v["prov"]["now"] for v in views)
     assert abs(now - whole["now"]) <= max(2.0, 0.1 * whole["now"]), (now, whole["now"])
+
+
+def _texts(plan: dict) -> dict:
+    return {bid: [t["text"] for t in tips] for bid, tips in plan.items()}
+
+
+def test_the_winter_plan_never_freezes_a_frame(monkeypatch):
+    """AUCUNE IMAGE FIGEE PAR LE PLAN (2026-12-09, tour 6 : fait d'un coup, le
+    plan d'hiver coutait 125 a 180 ms, en pause apres un ordre et chaque mois
+    quand le temps tourne). Il se fait en morceaux (situations.plan_steps :
+    une prevision, un chemin, un paquet de lieux par morceau), le meme plan
+    que d'un coup. A l'ecran (Play), un ordre en pause : aucune image ne le
+    fait d'un coup ; l'ecran garde l'ancien et le demande, il se fait entre
+    les images (Play._plan_frame) ; pret, l'alerte et la fiche le disent."""
+    from src.kora import partie, situations
+    st, play, band, clan = _starving_next_to_the_chief()
+    me = st.viewer
+    # Les images d'un test sont lentes : l'ancien plan ne se tait pas ici
+    # (test_an_old_plan_is_not_said_past_half_a_second).
+    monkeypatch.setattr(partie, "PLAN_STALE_S", 1000.0)
+    # Le meme plan, d'un coup ou en morceaux ; des morceaux nombreux.
+    whole = situations._winter_plan(st, me)
+    steps, pieces = situations.plan_steps(st, me), 0
+    while True:
+        try:
+            next(steps)
+            pieces += 1
+        except StopIteration as stop:
+            made = stop.value
+            break
+    assert _texts(made) == _texts(whole) and pieces >= 10, (pieces, _texts(made), _texts(whole))
+    assert not situations.plan_due(st, me)
+    # A l'ecran : jamais d'un coup.
+    real_drain = situations.drain
+
+    def drain(steps):
+        assert not (st.__dict__.get("_plan_later") and steps.gi_code.co_name == "plan_steps"), "le plan d'un coup dans une image"
+        return real_drain(steps)
+
+    monkeypatch.setattr(situations, "drain", drain)
+    _frames(play, 2)
+    old = _texts(situations.winter_plan(st, me))
+    rev = situations.plan_rev(st)
+    tip = situations.plan_of(st, clan)[0]
+    # Un ordre en pause : le clan part vers le repere du conseil.
+    assert bands.set_goto(st, clan.id, tip["marks"][0]["hex"])
+    assert situations.plan_due(st, me)
+    frames = 0
+    while situations.plan_rev(st) == rev and frames < 300:
+        st.__dict__["_plan_later"] = True
+        try:
+            # En attendant, l'ecran garde l'ancien plan.
+            assert _texts(situations.winter_plan(st, me)) == old
+        finally:
+            st.__dict__.pop("_plan_later", None)
+        _frames(play)
+        frames += 1
+    assert situations.plan_rev(st) > rev and not situations.plan_due(st, me), frames
+    shown = objectifs.band_food(st, clan)["rows"]
+    for memo in ("_objectifs", "_forecast_shown", "_winter_plan"):
+        st.__dict__.pop(memo, None)
+    monkeypatch.setattr(situations, "drain", real_drain)
+    assert shown == objectifs.band_food(st, clan)["rows"], shown
+
+
+def test_the_month_news_makes_its_plan_in_pieces():
+    """La nouvelle du risque de chaque mois dit le premier conseil du plan :
+    quand un ecran joue ("_plan_later"), le plan se fait en morceaux dans la
+    semaine du monde (situations.monthly_steps), avant _risks, qui le lit
+    sans le refaire ; sans ecran, _risks le fait (la meme nouvelle)."""
+    from src.kora import situations
+    st, play, band, clan = _starving_next_to_the_chief()
+    me = st.viewer
+    st.__dict__.pop("_winter_plan", None)
+    st.__dict__["_plan_later"] = True
+    try:
+        pieces = sum(1 for _ in situations.monthly_steps(st))
+    finally:
+        st.__dict__.pop("_plan_later", None)
+    assert not situations.plan_due(st, me)
+    with_screen = dict(situations.risks_of(st, me)).get("disette", "")
+    st.__dict__.pop("_winter_plan", None)
+    situations._risks(st)
+    assert dict(situations.risks_of(st, me)).get("disette", "") == with_screen and "Conseil : " in with_screen, with_screen
+    assert pieces >= 10, pieces
+
+
+def test_the_famine_risk_and_its_forecasts_run_in_pieces():
+    """LA PREVISION ET LE RISQUE DE DISETTE EN MORCEAUX (2026-12-09, tour 6 :
+    le risque faisait une prevision par bande du joueur d'un bloc, 14 a 20 ms
+    dans la semaine du monde). bands.forecast_steps : la meme prevision qu'en
+    une fois, en plusieurs morceaux. situations._risks_steps (chaque semaine,
+    chaque mois) : le meme risque que _risks, et "_risk_pending" n'est jamais
+    pose entre deux morceaux (l'ecran qui dessine entre deux ne le voit pas :
+    avec lui, l'alerte perdrait son conseil le temps d'une image)."""
+    from src.kora import situations
+    st, play, band, clan = _starving_next_to_the_chief()
+    me = st.viewer
+    for pending in (False, True):
+        steps, pieces = bands.forecast_steps(st, clan, pending), 0
+        while True:
+            try:
+                next(steps)
+                pieces += 1
+            except StopIteration as stop:
+                made = stop.value
+                break
+        assert made == bands.forecast(st, clan, pending) and pieces >= 1, pieces
+    for only, pending in ((None, False), (situations.WEEKLY_RISKS, True)):
+        if pending:
+            st.__dict__["_risk_pending"] = True
+        try:
+            situations._risks(st, only)
+        finally:
+            st.__dict__.pop("_risk_pending", None)
+        at_once = situations.risks_of(st, me)
+        st.situation_risks = {}
+        pieces = 0
+        for _ in situations._risks_steps(st, only, pending):
+            assert "_risk_pending" not in st.__dict__ and "_risk_seen" not in st.__dict__
+            pieces += 1
+        assert situations.risks_of(st, me) == at_once and dict(at_once).get("disette"), (at_once, situations.risks_of(st, me))
+        assert pieces >= 4 and "_risk_seen" not in st.__dict__ and "_risk_pending" not in st.__dict__, pieces
+
+
+def test_the_food_bubble_reads_at_a_glance():
+    """LA BULLE DES VIVRES, D'UN COUP D'OEIL (2026-12-09, tour 6 : l'alerte
+    ouvrait sept lignes serrees, dont "Reserve 200 / 686 (14 semaines) ·
+    hiver ici 12 semaines, 10 vivres / sem. pour 49."). Quatre lignes au
+    plus, chacune tient sur une ligne : ce qui vient, les nombres en
+    pastilles (la reserve, l'hiver, le manque, avec leur sens), la cause, le
+    conseil en une ligne (son repere dit le reste). La meme dans l'alerte et
+    dans la fiche ; dessinee, la bulle de l'alerte n'a pas plus de lignes."""
+    from src.kora import situations
+    st, play, band, clan = _starving_next_to_the_chief()
+    # Le plan d'hiver se fait entre les images (Play._plan_frame) : pret.
+    for _ in range(300):
+        if not situations.plan_due(st, st.viewer):
+            break
+        _frames(play)
+    view = objectifs.band_food(st, clan)
+    rows = view["rows"]
+    assert 2 <= len(rows) <= objectifs.FOOD_ROWS, rows
+    chips = next(text for text, tone in rows if tone == "pastilles").chips
+    labels = [label for _icon, label, _tone in chips]
+    assert any(re.fullmatch(r"réserve \d+/\d+", label) for label in labels), labels
+    assert any(label.startswith("hiver") for label in labels), labels
+    assert any(label.startswith("−") and tone == "perte" for _i, label, tone in chips), chips
+    width = render_objectifs.FOOD_TIP_W - 26
+    assert sum(theme.data_chip_w(label, tone, icon) + 6 for icon, label, tone in chips) - 6 <= width, labels
+    for text, tone in rows:
+        if tone != "pastilles":
+            assert len(theme.wrap(theme.font("mini"), text, width)) == 1, text
+    tip = situations.plan_of(st, clan)[0]
+    assert rows[-1] == (f"Conseil : {tip['line']}", "conseil"), rows
+    alert = next(a for a in objectifs.alertes(st) if a["key"] == f"faim:{clan.id}")
+    assert alert["rows"] == rows
+    # Dessinee : la souris sur l'alerte, la bulle a son titre et ces lignes.
+    r = play.renderer
+    rect = next(rc for rc, action in r.alert_hits if action == f"tribe_see:{clan.id}")
+    pygame.mouse.set_pos(_center(rect))
+    play._on_event(pygame.event.Event(pygame.MOUSEMOTION, pos=_center(rect), rel=(0, 0), buttons=(0, 0, 0)))
+    _frames(play)
+    seen = [lines for _rect, lines in theme.tips_seen() if any(line.startswith("réserve ") for line in lines)]
+    # Quatre lignes en tout : le titre dit qui et ce qui vient (pas la phrase
+    # de l'alerte puis la meme chose), la rangee des nombres tient sur une.
+    assert seen and len(seen[-1]) <= objectifs.FOOD_ROWS, seen
+    who = alert["who"]
+    assert seen[-1][0].startswith(f"{who} : ") and seen[-1][0][len(who) + 3:].lower() in rows[0][0].lower(), (seen[-1], rows)
+    assert seen[-1][-1] == rows[-1][0], seen[-1]
+    # La bulle de la jauge des vivres, sur la fiche : quatre lignes aussi.
+    play.selected = clan.id
+    _frames(play)
+    seen = []
+    for gauge in r.band_hits["gauges"]:
+        pygame.mouse.set_pos(_center(gauge))
+        play._on_event(pygame.event.Event(pygame.MOUSEMOTION, pos=_center(gauge), rel=(0, 0), buttons=(0, 0, 0)))
+        _frames(play)
+        seen += [lines for _rect, lines in theme.tips_seen() if any(line.startswith("réserve ") for line in lines)]
+    assert seen and len(seen[-1]) <= objectifs.FOOD_ROWS and seen[-1][-1] == rows[-1][0], seen
