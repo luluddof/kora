@@ -48,13 +48,13 @@ bas au plus haut :
   10  la sauvegarde, le reseau, les essais
        persist, session, essai
   -  l'interface (pygame)
-       app, cadence, glisse, globe, globe_draw, globe_gpu, layout, lexique,
-       look, music, objectifs, partie, partie_carte, partie_ecrans, render,
-       render_batiments, render_battle, render_country, render_decisions,
-       render_menu, render_numbers, render_objectifs, render_panels,
-       render_peuples, render_situations, render_tech, render_trade,
-       render_treasury, render_tutoriel, render_village, render_wars, screens,
-       theme, tree_graph, tutoriel
+       app, cadence, fenetres, glisse, globe, globe_draw, globe_gpu, layout,
+       lexique, look, music, objectifs, partie, partie_carte, partie_ecrans,
+       render, render_batiments, render_battle, render_country,
+       render_decisions, render_menu, render_numbers, render_objectifs,
+       render_panels, render_peuples, render_situations, render_tech,
+       render_trade, render_treasury, render_tutoriel, render_village,
+       render_wars, screens, theme, tree_graph, tutoriel
 <<< fin auto >>>
 
   - Les systemes (etage 5) s'appellent entre eux : ils s'importent alors
@@ -365,11 +365,33 @@ La carte du depot (section 4) donne cet ordre en detail.
     carte attend sa reponse (famine_pending).
   - LA GARDE CONTRE LA REPRISE COMPTE DEPUIS QUE LA CAUSE ARRIVE POUR LE
     JOUEUR ; VUE VEUT DIRE MONTREE (dessinee a decouvert, le temps arrete,
-    ni panneau ni grand ecran dessus : Play._cards_watch, CARD_SEEN) ; une
-    carte coupee court n'est pas vue. RIEN NE SE DECIDE D'OFFICE SANS
-    PREVENIR : la derniere semaine d'une carte arrete le temps une fois et
-    dit ce qui sera fait (LAST_WEEK_NEWS). Le juger en SECONDES aux vitesses
-    3 et 5, pas en semaines.
+    ni panneau ni grand ecran dessus) ; une carte coupee court n'est pas
+    vue. RIEN NE SE DECIDE A LA PLACE DU JOUEUR SANS LUI AVOIR ETE MONTRE
+    (2026-12-09, sixieme tour : le minuteur cache CARD_SEEN est retire) :
+    une carte jamais ouverte s'ouvre seule a sa derniere semaine, le temps
+    arrete (Play._open_unseen) ; seule une carte deja ouverte une fois peut
+    se decider d'office. Le juger en SECONDES aux vitesses 3 et 5, pas en
+    semaines.
+  - EN PAUSE, RIEN NE PASSE (2026-12-09) : le temps arrete au milieu d'une
+    semaine, elle se DEFAIT (sim.TickRunner.settle, _undo : la copie du
+    debut du pas) et se refait la meme a la reprise ; l'image de la semaine
+    fait partie du pas (TickRunner.tail, Play._week_picture). Un travail
+    ajoute au pas tient dans la copie (sinon : un memo de PHASE_MEMOS,
+    oublie a l'undo) ; un objet de la partie garde par l'ecran se relit
+    apres une pause (l'undo remet des copies). En solo seulement : le
+    multijoueur n'a pas de TickRunner.
+  - UNE REGLE PAR GESTE, LA MEME PARTOUT : en pause, une vitesse (clic ou
+    touche 1 a 5) relance le temps a cette vitesse (partie.SPEED_RESUMES,
+    son choix du 2026-12-09) ; Espace, le bouton, le clic et la touche
+    d'une vitesse obeissent a la meme garde apres une pause venue seule
+    (Play._guard_left), et la garde se voit (une barre qui se vide sous
+    l'etiquette), jamais un minuteur cache.
+  - CE QUI COMPTE LES SEMAINES POUR LE JOUEUR compte les semaines MONTREES
+    (Play.week_mark ; le tutoriel : tutoriel._shown_week), jamais tick_count
+    au milieu d'un pas.
+  - UN ESSAI PILOTE SEPARE CE QUE VIT UN JOUEUR DE LA LENTEUR DE L'OUTIL :
+    l'heure de l'image regardee et celle de l'ordre ; on ne relance jamais
+    une pause sans avoir regarde l'image d'avant.
   - UN TEST QUI LIT L'ECRAN APRES UNE FIN DE SEMAINE ATTEND QUE SON IMAGE
     SOIT PRISE (TickRunner.finish, ou les images jusqu'a ce qu'elle le soit,
     avec une borne en secondes), jamais un nombre fixe d'images : les
@@ -683,6 +705,13 @@ La carte du depot (section 4) donne cet ordre en detail.
     chemin (events.warm_target), quand on lit la carte ; la pastille dit ou,
     a combien et ce qu'il y a la-bas ; sans lieu, l'option le dit (VOID) et
     ne se fait jamais d'office. Un test par promesse.
+  - UNE MARCHE PROMISE SE MONTRE EN DONNEES (2026-12-09) : le cap et les
+    semaines, l'hiver la-bas contre ici, les vivres, avec leur pointe ; son
+    lieu se marque sur la carte au survol de l'option (une fleche au bord
+    s'il est hors de vue) ; il n'est JAMAIS sur les terres d'une autre de
+    vos bandes ni la ou elle va. Toute marche promise a son test (la liste
+    vient des effets du jeu : une carte nouvelle sans test fait echouer la
+    suite).
   - UNE CARTE QUI TOUCHE UNE DE VOS BANDES LA NOMME, quand vous en avez
     plusieurs ("Cela concerne la bande du chef Ilta").
 
@@ -1093,6 +1122,49 @@ La carte du depot (section 4) donne cet ordre en detail.
   - UNE TOILE PLUS GRANDE QUE LA VUE : un glisser ne repeint pas ; la mesure
     se fait pendant un glisser lent, dans la vraie boucle, l'avant et
     l'apres a tour de role.
+  - DES DONNEES, PAS DES PAVES (sa consigne du 2026-12-09) : un chiffre et
+    sa tendance (monte, descend), une icone, une jauge, un repere sur la
+    carte ; une ligne courte au plus dans une fiche ou une alerte ; la
+    phrase dans la bulle, une chose par ligne, trois a quatre lignes au
+    plus. Se juge sur des images avant/apres cote a cote.
+  - UNE PAUSE DIT TOUJOURS SA CAUSE, un mot par cause ("décision +
+    famine"), meme a sa forme la plus courte (Renderer._pause_tag_widths) ;
+    le detail dans la bulle.
+  - UN TEXTE QUI NOMME L'UNITE LE FAIT PAR bands.unit_word ("le clan", "la
+    bande", "la troupe"), jamais "la bande" en dur ; "de le" passe par
+    francais.de_le.
+  - UNE FENETRE POSEE SUR LA CARTE SE DEPLACE (2026-12-09, l'idee d'un ami
+    testeur) : elle calcule sa mise en page a sa place de depart puis passe
+    par fenetres.place (une cle par fenetre) ; tout ce qu'elle dessine,
+    vise ou fait defiler se lit dans la mise en page rendue ; elle s'attrape
+    par sa barre de titre (partie_ecrans.WindowDrag) et le glisser ne donne
+    jamais d'ordre ni ne fait glisser la carte. Rien ne se garde : fermee,
+    elle oublie son ecart (fenetres.forget) ; rien dans la sauvegarde ;
+    aucune commande. Le rail des onglets et la barre du haut ne se couvrent
+    jamais.
+  - LA SOURIS D'UN DESSIN SE LIT PAR fenetres.pointer(), jamais par
+    pygame.mouse.get_pos() : ce qu'une fenetre couvre ne s'allume pas et ne
+    montre pas sa bulle. Exceptions : ce qui est dessine par-dessus tout (le
+    menu, les Reglages, la liste des cartes) et la stabilite d'une mise en
+    page.
+  - LES ETIQUETTES DE LA CARTE PASSENT PAR LE TABLEAU (Renderer.label_spot) :
+    aucune ne se pose sur une autre ni sur un jeton. UNE FICHE NE CACHE
+    JAMAIS SA CHOSE : elle se pousse, la camera ne bouge pas, jamais sous la
+    souris ; la fiche de la bande a toujours une place ou son jeton se voit,
+    le repere "Tab" est le dernier recours. UNE FLECHE SE LIT : une hampe et
+    une pointe. Rien de la colonne de gauche sous son plancher.
+  - LA FICHE DU TUTORIEL NE COUVRE JAMAIS CE QU'ELLE EXPLIQUE (la fenetre,
+    l'onglet, le bouton, la fiche de la bande), a aucune etape ni aucune
+    taille d'ecran (render_tutoriel.guarded) : a cote (Peuples a sa droite
+    s'il garde layout.PEOPLES_MIN pixels : panel_aside), petite, ou en
+    bande d'une ligne (strip_layout, panel_strip). Un test le CALCULE pour
+    chaque etape et chaque taille ; une image par etape se regarde. Une
+    question attend sa reponse, jamais de minuterie ; "F1" dit ce qu'il
+    rouvre. UNE ETAPE A LIRE GARDE LE TEMPS ARRETE, meme si une carte
+    decidee pendant l'etape l'aurait relance (tutoriel._hold_time).
+  - UN TEXTE SE JUGE LU, PAS CONTENU : jamais sous 11 pixels dans l'arbre,
+    jamais serre sous 12 ; les lettres qui se lisent comme une autre (cl,
+    rn, vv) ne se touchent jamais.
 4.11 Les notes
   - Une date se LIT (la machine, git), jamais ne s'invente ; une regle
     nouvelle va ICI, a son theme ; une note vivante ne cite que des
@@ -1129,30 +1201,31 @@ Les plus gros modules (a decouper quand un chantier y touche, et
 seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
-  render.py              ~3800 lignes
-  events.py              ~2500 lignes
+  render.py              ~4000 lignes
+  events.py              ~2800 lignes
   situations.py          ~2400 lignes
   globe_draw.py          ~2300 lignes
-  sim.py                 ~1800 lignes
-  tech.py                ~1700 lignes
+  sim.py                 ~1900 lignes
   render_tech.py         ~1700 lignes
-  diplo.py               ~1600 lignes
+  tech.py                ~1700 lignes
   partie.py              ~1600 lignes
-  theme.py               ~1500 lignes
+  theme.py               ~1600 lignes
+  diplo.py               ~1600 lignes
   battle.py              ~1500 lignes
   events_data.py         ~1400 lignes
   villages.py            ~1400 lignes
   render_village.py      ~1400 lignes
   decisions.py           ~1400 lignes
+  layout.py              ~1300 lignes
   goods.py               ~1300 lignes
-  partie_carte.py        ~1300 lignes
   bands.py               ~1300 lignes
+  partie_carte.py        ~1300 lignes
   world.py               ~1300 lignes
-  layout.py              ~1200 lignes
   render_menu.py         ~1100 lignes
   objectifs.py           ~1100 lignes
   ai.py                  ~1100 lignes
   chiefs.py              ~1100 lignes
+  partie_ecrans.py       ~1000 lignes
 <<< fin auto >>>
 
   - Les systemes de l'etage 5 forment encore un cercle (ils s'importent en
