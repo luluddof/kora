@@ -335,27 +335,215 @@ def test_the_band_card_holds_still_under_the_mouse():
     assert r.band_hits["box"] != home
 
 
+# --- la fiche du tutoriel ne couvre jamais ce qu'elle explique ---------------------------
+
+
+TUTO_SIZES = ((1536, 864), (1366, 768), (1280, 720), (1024, 768), (1024, 600))
+
+
+def _tuto_at(key, size):
+    """La partie guidee arrivee a l'etape `key`, ce que l'etape fait ouvrir
+    ouvert comme le joueur l'ouvre (une touche, un clic) : l'arbre, Peuples,
+    le Journal, la liste des cartes ; « Vos gens » : la bande cliquee (sa
+    fiche, en bas)."""
+    from test_arbre_et_textes_coupes import _guided, _press
+    from test_corrections_testeur import _click
+    st, play = _guided(key, size)
+    r = play.renderer
+    keys = {"savoirs": pygame.K_t, "peuples": pygame.K_p, "journal": pygame.K_j}
+    if key in keys:
+        _press(play, keys[key])
+    elif key == "cartes":
+        _click(play, _middle(r.mode_hits["button"]))
+    elif key == "bande":
+        x, y, _rad = _spots(play)[partie_carte.first_player_band(st)]
+        _click(play, (int(x), int(y)))
+    _frames(play, 3)
+    return st, play
+
+
+def _middle(rect):
+    return (rect[0] + rect[2] // 2, rect[1] + rect[3] // 2)
+
+
+def _spots(play) -> dict:
+    """Ou sont les jetons a l'ecran (x, y, rayon), par bande."""
+    from src.kora.globe import view_params
+    from src.kora.layout import band_screen_positions
+    w, h = play.renderer.screen.get_size()
+    cx, cy, focal, dist = view_params(play.zoom, w, h, HUD_HEIGHT)
+    return band_screen_positions(play.state, *play.cam(), cx, cy, focal, dist)
+
+
+def _tuto_shows(play, key) -> list:
+    """Ce que la fiche du tutoriel ne doit jamais couvrir a cette etape :
+    ce que l'etape explique (son onglet, le bouton du temps, celui des
+    cartes et sa liste, la fenetre ouverte) et, a toutes les etapes, vos
+    bandes (leur jeton, sa couronne, son nombre), la fiche de la bande
+    choisie, les onglets, le bouton des cartes, la barre du temps."""
+    from src.kora import tutoriel
+    r = play.renderer
+    st = play.state
+    out = []
+    for bid, spot in _spots(play).items():
+        b = st.bands.get(bid)
+        if b is None or b.tribe_id != st.viewer:
+            continue
+        x, y, rad = spot
+        w, h = r.screen.get_size()
+        if 0 <= x <= w and HUD_HEIGHT <= y <= h:
+            out.append(("le jeton de la bande", (int(x - rad - 2), int(y - rad - 12), int(2 * rad + 34), int(2 * rad + 14))))
+    hud = getattr(r, "hud_hits", None) or {}
+    if hud.get("pause"):
+        out.append(("le bouton du temps", hud["pause"]))
+    for n, rect in (hud.get("speeds") or {}).items():
+        out.append((f"la vitesse {n}", rect))
+    side = getattr(r, "side_hits", None) or {}
+    for name, rect in (side.get("tabs") or {}).items():
+        out.append((f"l'onglet {name}", rect))
+    mode = getattr(r, "mode_hits", None) or {}
+    if mode.get("button"):
+        out.append(("le bouton Carte", mode["button"]))
+    for name, rect in (mode.get("items") or {}).items():
+        out.append((f"la carte {name}", rect))
+    band = getattr(r, "band_hits", None) or {}
+    if play.selected is not None and band.get("box"):
+        out.append(("la fiche de la bande", band["box"]))
+    panel = side.get("panel")
+    if panel == "savoirs":
+        tech = side.get("tech") or {}
+        if tech.get("view"):
+            out.append(("l'arbre des savoirs", tech["view"]))
+        for name, rect in (tech.get("tabs") or {}).items():
+            out.append((f"l'onglet {name} de l'arbre", rect))
+    elif panel and side.get("box") and side["box"][2] > 0:
+        out.append((f"la fenetre {panel}", side["box"]))
+    step = tutoriel.BY_KEY[key]
+    if step.look:
+        assert panel, (key, "la fenetre de l'etape n'est pas ouverte")
+    return out
+
+
+@pytest.mark.parametrize("size", TUTO_SIZES)
+def test_the_tutorial_card_never_covers_what_it_explains(size):
+    """Un ami du joueur : « la boite du tutoriel cache la fenetre des
+    peuples ». A chaque etape, a chaque taille d'ecran (la sienne et plus
+    petit), ce que l'etape fait ouvrir ouvert : la fiche du tutoriel ne
+    couvre jamais ce qu'elle explique (la fenetre, l'onglet, le bouton), ni
+    vos bandes, ni la fiche de la bande choisie, ni les boutons de l'ecran.
+    Elle se met a cote, ou se fait petite ; et elle se lit toujours (son
+    titre et ses boutons dans l'ecran)."""
+    from src.kora import tutoriel
+    w, h = size
+    for step in tutoriel.STEPS:
+        st, play = _tuto_at(step.key, size)
+        box = play.renderer.tuto_hits["box"]
+        assert 0 <= box[0] and box[0] + box[2] <= w and HUD_HEIGHT <= box[1] and box[1] + box[3] <= h, (step.key, box)
+        for name, rect in _tuto_shows(play, step.key):
+            assert theme.overlap(box, rect) == 0, (size, step.key, name, rect, box)
+
+
+def test_a_card_decided_during_a_reading_step_does_not_restart_the_time():
+    """Joue (2026-12-09) : « Le temps » fait, le joueur relance le temps ;
+    une carte arrive et l'arrete (« Pause : une décision ») ; Suivant mene a
+    « Manger », une etape a lire ; la carte decidee relancait le temps, et
+    les semaines couraient pendant qu'on lisait, jusqu'a la famine. L'etape a
+    lire garde le temps arrete, la carte decidee comprise."""
+    from src.kora import tutoriel
+    from test_arbre_et_textes_coupes import _click_at, _event, _guided, _press
+    st, play = _guided("temps", (1280, 720))
+    # La pause a l'arrivee d'une carte, comme dans le jeu (conftest l'ote).
+    play.settings.pauses["decision"] = True
+    _press(play, pygame.K_SPACE)
+    for _ in range(600):
+        _frames(play, 1, dt=0.05)
+        if tutoriel.doing(play.ui) == "fait":
+            break
+    assert tutoriel.doing(play.ui) == "fait" and st.clock.paused
+    # Le joueur relance le temps ; une carte arrive et l'arrete.
+    _press(play, pygame.K_SPACE)
+    assert not st.clock.paused
+    inst = _event(st, "troupeau")
+    for _ in range(600):
+        _frames(play, 1, dt=0.05)
+        if st.clock.paused:
+            break
+    assert st.clock.paused and play.pause_why is not None and play.pause_why[0] == "decision", play.pause_why
+    _click_at(play, play.renderer.tuto_hits["next"])
+    assert tutoriel.current(play.ui).key == "manger"
+    week = st.tick_count
+    events.choose(st, inst.uid, 2)
+    _frames(play, 120, dt=0.05)
+    assert st.clock.paused and st.tick_count == week, (st.clock.paused, st.tick_count - week)
+
+
+@pytest.mark.parametrize("size", ((1280, 720), (1024, 600)))
+def test_the_more_alerts_line_never_writes_on_the_band_card(size, monkeypatch):
+    """Joue (2026-12-09, 1280x720) : le Journal ouvert range la fiche de la
+    bande a gauche ; les alertes s'arretaient au-dessus d'elle, mais la ligne
+    « et 2 autres alertes » s'ecrivait SUR la fiche. Rien de la colonne ne
+    passe sous son plancher (Renderer.left_floor)."""
+    from src.kora import objectifs, render_objectifs, theme
+    from test_arbre_et_textes_coupes import _guided, _press
+    fake = [{"key": f"essai:{i}", "text": f"Alerte d'essai {i}", "tone": "alerte", "icon": "grenier", "action": "tab_tribu"} for i in range(6)]
+    monkeypatch.setattr(objectifs, "alertes", lambda state, tribe=None: fake)
+    st, play = _guided("journal", size)
+    _frames(play, 3)
+    written = []
+    real = theme.text
+
+    def spy(surf, text, role, color, pos, *a, **k):
+        if isinstance(text, str) and "autre" in text and "alerte" in text:
+            # Le plancher de CETTE image (la fiche se dessine avant la colonne).
+            written.append((pos[1], play.renderer.left_floor))
+        return real(surf, text, role, color, pos, *a, **k)
+
+    monkeypatch.setattr(theme, "text", spy)
+    _press(play, pygame.K_j)
+    r = play.renderer
+    for _ in range(3):
+        written.clear()
+        _frames(play, 1)
+        box = (r.band_hits or {}).get("box")
+        assert box is not None and box[0] < 310, box
+        for y, floor in written:
+            assert y + render_objectifs.LINE_H <= floor, (y, floor, box)
+        for rect, _act in r.alert_hits:
+            assert rect[1] + rect[3] <= r.left_floor, (rect, r.left_floor)
+
+
 # --- le tutoriel : sa place dans Peuples, sa question --------------------------------------
 
 
-@pytest.mark.parametrize("size", [(1536, 864), (1280, 720), (1920, 1080)])
+@pytest.mark.parametrize("size", [(1920, 1080), (1536, 864), (1366, 768), (1280, 720), (1024, 600)])
 def test_the_tutorial_card_keeps_its_place_in_peoples(size):
     """Le testeur : dans Peuples, la fiche du tutoriel sautait en bas a
-    gauche, et il fallait la chercher. Elle reste a sa place, en haut a
-    gauche, la ou elle etait sur la carte ; Peuples commence a sa droite,
-    sans rien sous elle, et se lit (sa largeur)."""
+    gauche, et il fallait la chercher ; un ami du joueur : elle cachait la
+    fenetre des peuples. Elle reste a sa place, en haut a gauche, la ou elle
+    etait sur la carte ; Peuples ne passe jamais dessous et garde sa largeur
+    lisible (layout.PEOPLES_MIN) : a cote d'elle s'il y a la place (elle s'y
+    fait plus etroite), sinon sous elle, en bandeau ; ses boutons et son
+    titre dans l'ecran."""
     from src.kora import tutoriel
+    from src.kora.layout import PEOPLES_MIN
     from test_arbre_et_textes_coupes import _guided, _press
     st, play = _guided("peuples", size)
     on_map = play.renderer.tuto_hits["box"]
     _press(play, pygame.K_p)
     _frames(play, 8, dt=0.5)
     assert play.side_panel == "peuples" and tutoriel.doing(play.ui) == "vu"
-    card = play.renderer.tuto_hits["box"]
+    hits = play.renderer.tuto_hits
+    card = hits["box"]
     assert card[:2] == on_map[:2], (card, on_map)
     box = play.renderer.side_hits["box"]
     assert theme.overlap(card, box) == 0, (card, box)
-    assert box[2] >= 640 and box[0] + box[2] <= size[0], box
+    assert box[2] >= PEOPLES_MIN and box[0] + box[2] <= size[0], box
+    assert box[3] >= 420 and box[1] + box[3] <= size[1], box
+    for key in ("next", "prev", "close"):
+        rect = hits[key]
+        assert rect is not None and theme.overlap(rect, card) == rect[2] * rect[3], (key, rect, card)
+    if size[0] >= 1440:
+        assert card[0] + card[2] < box[0], "à côté de Peuples"
 
 
 # --- les noms de l'arbre restent lisibles --------------------------------------------------

@@ -2557,8 +2557,10 @@ class Renderer:
         at_war = render_panels.wars_ready(state)
         decide = render_decisions.decisions_ready(self, state, ui)
         # La fiche du tutoriel ouverte sur l'arbre ou Peuples : sa colonne, a
-        # part du panneau (render_tutoriel.panel_aside).
+        # part du panneau (render_tutoriel.panel_aside) ; ou, Peuples trop
+        # etroit a cote d'elle, son bandeau au-dessus (panel_strip).
         aside = render_tutoriel.panel_aside(ui, w, panel)
+        strip = render_tutoriel.panel_strip(ui, w, panel)
         if panel == "savoirs" and ui.get("tech_cam") is None:
             # Premiere ouverture : la vue se pose sur la recherche en cours.
             ui["tech_cam"] = render_tech.focus_cam(state, w, h, aside=aside)
@@ -2566,7 +2568,7 @@ class Renderer:
             w, h, panel=panel, era=ui.get("era", 0), army=army, commerce=commerce,
             tech_cam=ui.get("tech_cam"), tech_tab=ui.get("tech_tab", "arbre"), treasury=treasury, country=country,
             wars=at_war, decide=decide, tech_aside=aside if panel == "savoirs" else 0,
-            peoples_aside=aside if panel == "peuples" else 0,
+            peoples_aside=aside if panel == "peuples" else 0, peoples_strip=strip,
         )
         if layout.get("tech") is not None:
             ui["tech_cam"] = layout["tech"]["cam"]

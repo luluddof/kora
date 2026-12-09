@@ -895,9 +895,13 @@ POURQUOI LA METHODE NE L'AVAIT PAS VU
   - La question de la croix : la regle du cinquieme tour (« une question
     tombe apres quelques secondes ») etait fausse ; le joueur lisait encore
     quand elle tombait. Le test verifiait la regle, pas la lecture.
-  - Peuples : la place de la fiche du tutoriel etait jugee sur la carte et
-    dans Savoirs ; dans Peuples on l'avait envoyee en bas pour ne pas couvrir
-    le panneau, sans regarder ou l'oeil la cherchait.
+  - Peuples, puis la fiche du tutoriel sur Peuples (un ami du joueur) : la
+    place de la fiche etait regardee a l'oeil, une image par etape, a une
+    taille (1536) ; dans Peuples on l'avait envoyee en bas pour ne pas couvrir
+    le panneau, sans regarder ou l'oeil la cherchait ; puis (la premiere
+    moitie de ce tour) Peuples a sa droite, sans mesurer qu'au-dessous de 930
+    pixels Peuples ne se lit plus. Rien ne CALCULAIT ce que la fiche couvre, a
+    chaque etape et a chaque taille.
   - « 1 s50aine » : chaque etiquette se placait seule ; les essais avaient
     une bande, ou des bandes loin l'une de l'autre, sur un petit monde ou une
     case fait 700 pixels : deux jetons ne s'approchaient jamais a l'ecran.
@@ -957,13 +961,49 @@ POURQUOI LA METHODE NE L'AVAIT PAS VU
   test (40 s et la souris bougee : la question est la ; le second clic
   ferme). Images : cote_croix.png, joue_croix.png.
 
-11.3 Peuples : la fiche du tutoriel reste en haut a gauche
-  - Le panneau Peuples s'ouvre a sa droite (layout.panel_box aside,
-    render_tutoriel.panel_aside), comme l'arbre des savoirs ; la fiche ne
-    saute plus en bas a gauche.
-  Verifie : JOUE (l'etape « Les peuples » du tutoriel) ; test (trois
-  tailles d'ecran : la fiche a sa place, rien sous elle, Peuples lisible).
-  Image : cote_peuples.png.
+11.3 La fiche du tutoriel ne couvre jamais ce qu'elle explique
+  Un ami du joueur (relaye le 2026-12-09 au soir) : « dans le tutoriel, la
+  boite du tutoriel cache la fenetre des peuples ». Regle : a aucune etape,
+  a aucune taille d'ecran (1536x864 et plus petit), la fiche ne couvre la
+  fenetre ou le bouton qu'elle explique ; elle se place a cote, ou elle se
+  fait petite.
+  - Ce qu'elle garde libre (render_tutoriel.guarded) : la fenetre ouverte
+    (l'arbre : sa toile et ses onglets), les onglets, la fiche de la bande
+    choisie, le bouton des cartes et sa liste ouverte, la pause et les
+    vitesses.
+  - Si la fiche entiere en couvre un, elle se fait petite : la premiere
+    ligne du texte (coupee par « ... »), le « A faire », les boutons ; le
+    texte entier dans sa bulle au survol ; sous la souris, elle garde sa
+    forme (on allait cliquer un de ses boutons).
+  - Peuples : la fiche garde sa place en haut a gauche et Peuples s'ouvre a
+    sa droite (layout.panel_box aside, render_tutoriel.panel_aside) s'il lui
+    reste sa largeur lisible (layout.PEOPLES_MIN, 930 pixels, mesure :
+    au-dessous, les noms, les etiquettes et les boutons de la diplomatie se
+    coupent) ; sinon (1280x720 et moins) la fiche devient une bande d'une
+    ligne en haut (render_tutoriel.strip_layout et _draw_strip, STRIP_H 46 :
+    le titre, l'etape, le « A faire », Precedent, Suivant, la croix ; le
+    texte entier en bulle) et Peuples s'ouvre dessous, sur toute sa largeur
+    (render_tutoriel.panel_strip, layout.panel_box strip).
+  - Ici, sa PLACE DE DEPART seulement : le geste qui deplace une fenetre est
+    celui de l'agent du temps ; dans render_tutoriel.py, mes changements sont
+    cibles (guarded, la forme petite, strip_layout et _draw_strip,
+    panel_aside et panel_strip), sans geste.
+  Verifie : JOUE (une partie neuve, le tutoriel en entier a 1280x720, les
+  quatorze etapes regardees : Peuples en bande d'une ligne et sa bulle,
+  l'arbre, le Journal, la fin, F1, la question de la croix ; puis a sa
+  taille, 1536x864, jusqu'au Journal : Peuples a droite de la fiche, rien de
+  couvert) ; une image par etape a cinq tailles (1536x864, 1366x768,
+  1280x720, 1024x768, 1024x600), regardees, et le recouvrement calcule
+  (tour6/outils/etapes.py : 0 ; la base couvrait Peuples aux cinq tailles et
+  la fiche de la bande au Journal a 1024x600) ; tests (pour chaque etape et
+  chaque taille, la fiche ne recouvre rien de ce qu'elle garde et reste dans
+  l'ecran ; Peuples a cinq tailles, de 1920x1080 a 1024x600 : la fiche a la
+  meme place, Peuples d'au moins 930 pixels, ses boutons dans la fiche).
+  Images : cote_tuto_peuples_1536.png (la base contre maintenant),
+  cote_tuto_peuples_1280.png (Peuples serre par la fiche, la premiere
+  moitie de ce tour, contre la bande d'une ligne), cote_tuto_journal_1024x600.png.
+  Reste : au survol, la bulle du texte entier passe sur la fenetre (le temps
+  du survol) ; au-dessous de 1024x600, rien n'est essaye.
 
 11.4 Les etiquettes de la carte ne se posent plus l'une sur l'autre
   - Un tableau des etiquettes par image (render.label_board) : les nombres
@@ -990,8 +1030,15 @@ POURQUOI LA METHODE NE L'AVAIT PAS VU
   Verifie : JOUE (le tutoriel : la bande marchee au coin de la fiche, la
   fiche de cote) ; tests (quatre places du jeton sous la fiche ; la souris
   dessus). Image : cote_fiche.png.
-  Reste : a 1280 pixels de large, la fiche peut n'avoir pas la place de se
-  pousser.
+  Puis, en jouant le tutoriel entier (11.8) : entre ses deux places de cote
+  (la fiche, 570 pixels, ne tient pas des deux cotes du jeton : a 1536, un
+  jeton entre 832 et 900 pixels la laissait SUR sa bande, le repere « Tab :
+  votre bande » au-dessus), elle monte a gauche, au-dessus du bouton des
+  cartes (la place qu'elle prend quand un panneau la pousse), et la colonne
+  de gauche s'arrete au-dessus d'elle. Image : cote_fiche_entre.png.
+  Reste : a 1280 pixels, une bande d'environ 50 pixels ou aucune place ne
+  laisse voir le jeton : la fiche reste et le repere de la bande la montre
+  (un clic la ramene).
 
 11.6 « Le dan » : la taille ou un nom de l'arbre se lit
   - Mesure (tour6/outils/lettres.py) : en gras, le c et le l se touchent a
@@ -1016,19 +1063,51 @@ POURQUOI LA METHODE NE L'AVAIT PAS VU
     cultivable ») ; la date est dans la bulle (objectifs._why_lost,
     render_objectifs._lost_row). Image : cote_refaire.png.
 
-11.8 L'empreinte
-tools/empreinte.py check empreinte.json : robot IDENTIQUE sur 417 semaines,
-joueur immobile IDENTIQUE sur 313 ; empreinte.json n'a pas change. (Les
-marches du joueur ne tirent plus au hasard ; l'empreinte identique dit
-qu'aucune de ses deux parties ne prend ces options : ce ne sont pas les
-choix d'office.) Son temps, 907 s pour 186 de
-reference, est celui d'une machine chargee (d'autres agents, la suite des
-tests) : 78 semaines du robot mesurees a tour de role, l'avant 6,4 et 6,6 s
-de calcul, l'apres 6,0 et 6,2 s. Les images de la partie pilotee (90 ms et
-plus) aussi : 240 images de la partie an 6, a tour de role, l'avant 6,4 a 7
-ms, l'apres 6,1 a 6,8 ms.
+11.8 Trouve en jouant le tutoriel entier (la preuve demandee)
+  Trois defauts que les tests ne voyaient pas, vus en jouant :
+  - LE TEMPS COURAIT PENDANT LES ETAPES A LIRE : « Le temps » fait, le
+    joueur relance le temps ; une carte arrive (« Le grand troupeau ») et
+    l'arrete ; Suivant mene a « Manger » ; la carte decidee relancait le
+    temps (partie._pause_reason), et les semaines couraient pendant
+    « Manger » et « L'hiver », jusqu'a la famine (8 puis 15 morts). L'etape
+    a lire prend la pause a son compte (tutoriel._hold_time : deja arrete par
+    une carte, la pause devient celle du tutoriel). Rejoue : le temps arrete
+    de « Manger » aux « Savoirs ». Test : il echoue avec l'ancien code
+    (deux semaines de plus).
+  - « ET 2 AUTRES ALERTES » SUR LA FICHE DE LA BANDE : a 1280x720, le
+    Journal ouvert range la fiche a gauche ; les alertes s'arretaient
+    au-dessus d'elle, pas la ligne qui les compte
+    (render_objectifs.draw_alerts : elle remonte sous la derniere alerte,
+    sinon elle se tait). Test a deux tailles (il echoue avec l'ancien code).
+    Image : cote_alertes_journal.png.
+  - La fiche de la bande entre ses deux places de cote (11.5).
+  Pourquoi la methode ne les voyait pas : le temps des etapes a lire etait
+  essaye sans carte venue pendant l'etape ; la colonne, panneau ferme ; la
+  fiche qui se pousse, le jeton pres du centre, ou une place de cote existe
+  toujours.
+  Hors de ce chantier, vu en jouant, laisse a l'agent du temps : apres
+  « Apprendre » dans l'arbre, la barre dit « Pause » au lieu de « Le
+  tutoriel » (le temps reste arrete) ; le test
+  test_the_tutorial_is_not_blocked_by_a_pause_that_comes_alone echoue de
+  temps en temps (trois fois sur quinze ici, deux sur quinze sur la base,
+  rejoue par tour6/outils/pause_flaky.py) : a la deuxieme
+  semaine, la carte arrete le temps (sa derniere semaine) dans l'image qui
+  precede le « C'est fait ».
 
-11.9 Les regles nouvelles (a porter dans ajouter-un-systeme, section 4, par
+11.9 L'empreinte
+tools/empreinte.py check empreinte.json, apres les derniers changements :
+robot IDENTIQUE sur 417 semaines, joueur immobile IDENTIQUE sur 313 ;
+empreinte.json n'a pas change ; 133 s pour 186 de reference. (Les marches du
+joueur ne tirent plus au hasard ; l'empreinte identique dit qu'aucune de ses
+deux parties ne prend ces options : ce ne sont pas les choix d'office. Le
+reste de la fin du tour est de l'interface : la fiche du tutoriel, la
+colonne, la fiche de la bande ; et le temps que le tutoriel garde arrete,
+qui ne joue que dans une partie guidee.) La premiere mesure (907 s, une
+machine chargee) : 78 semaines du robot a tour de role, l'avant 6,4 et 6,6 s
+de calcul, l'apres 6,0 et 6,2 s ; 240 images de la partie an 6, l'avant 6,4
+a 7 ms, l'apres 6,1 a 6,8 ms.
+
+11.10 Les regles nouvelles (a porter dans ajouter-un-systeme, section 4, par
      celui qui tient les notes)
   Theme "les cartes d'evenement" :
   - UNE MARCHE PROMISE SE MONTRE EN DONNEES (le cap et les semaines,
@@ -1045,31 +1124,75 @@ ms, l'apres 6,1 a 6,8 ms.
     pas, et jamais sous la souris.
   - UNE FLECHE SE LIT SANS AMBIGUITE : une hampe et une pointe, jamais un
     triangle presque equilateral.
+  - RIEN DE LA COLONNE DE GAUCHE SOUS SON PLANCHER (Renderer.left_floor) :
+    ni une alerte, ni une carte, ni la ligne qui les compte.
+  - LA FICHE DE LA BANDE A TOUJOURS UNE PLACE OU SON JETON SE VOIT (de cote,
+    sinon a gauche au-dessus du bouton des cartes) ; le repere est le
+    dernier recours.
   Theme "le tutoriel" :
   - UNE QUESTION ATTEND SA REPONSE (ou un autre geste) ; jamais de minuterie.
     « F1 » dit ce qu'il rouvre.
-  - LA FICHE GARDE SA PLACE dans tous les panneaux ; le panneau se pousse.
+  - LA FICHE NE COUVRE JAMAIS CE QU'ELLE EXPLIQUE (la fenetre, l'onglet, le
+    bouton, la fiche de la bande), a aucune etape, a aucune taille d'ecran :
+    elle se place a cote (Peuples a sa droite s'il garde 930 pixels), se fait
+    petite, ou devient une bande d'une ligne. Un test le CALCULE pour chaque
+    etape et chaque taille ; une image par etape se regarde.
+  - UNE ETAPE A LIRE GARDE LE TEMPS ARRETE, meme si une carte decidee
+    pendant l'etape l'aurait relance.
   Theme "les textes" :
   - UN TEXTE SE JUGE LU, PAS CONTENU : jamais sous 11 pixels dans l'arbre,
     jamais serre sous 12 ; les lettres qui se lisent comme une autre (cl,
     rn, vv) ne se touchent jamais.
 
-11.10 Les fichiers du sixieme tour
+11.11 Les fichiers du sixieme tour
 Les miens : events.py (march_chips, Chip, far_target et ses semaines
 d'hiver, _mates_land, _on_mates, MATES_GAP, _mates_said, march_aim, la bande
 nommee), render_panels.py (_who_row, _mark_aim), render_tech.py
 (TREE_MIN_PX, TREE_SQUEEZE_PX), render_tutoriel.py (todo_text,
-panel_aside), tutoriel.py (la question sans minuterie, les mots de F1),
-objectifs.py (_why_lost court), render_objectifs.py (_lost_row) ;
-tests/test_donnees_et_etiquettes.py (nouveau : 19 tests),
+panel_aside ; puis guarded, la forme petite, strip_layout, _draw_strip,
+panel_strip), tutoriel.py (la question sans minuterie, les mots de F1,
+_hold_time qui prend la pause d'une carte), objectifs.py (_why_lost
+court), render_objectifs.py (_lost_row, LINE_H et la ligne des alertes
+sous le plancher) ;
+tests/test_donnees_et_etiquettes.py (nouveau : 12 tests, 29 essais avec
+leurs tailles d'ecran),
 tests/test_promesses_et_bords.py (les pastilles, la question, la bande
 nommee).
 D'autres agents, touches par necessite : theme.py (CONFUSABLE, _glued, la
 police qui garde un pixel entre deux lettres collees ; Chip et
 effect_chip etaient deja la), render.py (le tableau des etiquettes, la fiche
-qui se pousse, Peuples a droite de la fiche du tutoriel), layout.py (panel_box aside,
-card_covers, band_card_layout pawn), partie_ecrans.py (la nouvelle « F1
-rouvre le tutoriel »).
+qui se pousse, Peuples a droite de la fiche du tutoriel ou sous sa bande),
+layout.py (panel_box aside et strip, PEOPLES_MIN, side_layout
+peoples_strip, card_covers, band_card_layout pawn et sa place de gauche),
+partie_ecrans.py (la nouvelle « F1 rouvre le tutoriel »),
+tests/test_le_temps_et_les_gestes.py (de l'agent du temps :
+test_a_band_under_its_card_has_its_marker_beside_the_card supposait une
+bande sous sa fiche ; la fiche se pousse, le test dit les deux cas : la
+fiche de cote sans repere, et le repere quand aucune place ne laisse voir
+le jeton).
 
-11.11 Les tests
-TESTS_A_REMPLIR
+11.12 Les tests
+La suite complete (1272 essais, en quatre morceaux l'un apres l'autre, la
+machine chargee par d'autres agents ; tour6/suite/morceau_a?.txt) : 1267
+passent, cinq echouent, chacun repris :
+  - test_notes : les parties automatiques des notes retardent sur le code
+    (python tools/notes.py write est a celui qui tient les notes) ;
+  - test_tab_goes_to_the_hidden_band_and_zooms_in et
+    test_la_carte_graphique_suit_le_roulis_comme_le_processeur : « Unable
+    to allocate 1,1 MiB » (la memoire de la machine chargee) ; seuls, ils
+    passent ;
+  - test_a_band_under_its_card_has_its_marker_beside_the_card : le cas que
+    la fiche qui se pousse a change (11.5, 11.11) ; adapte, il passe ;
+  - test_the_tutorial_is_not_blocked_by_a_pause_that_comes_alone : instable,
+    sur la base aussi (11.8) ; il passe dans la relance.
+Et dans la relance des fichiers du tutoriel et des panneaux (tests_tuto.txt,
+296 passent) : test_the_tree_keeps_its_canvas_and_stays_quick, une mediane
+de 60 ms pour 17 sous la charge ; seul, il passe.
+Les fichiers touches a la fin du tour, relances apres les derniers
+changements (test_band_ui, test_objectifs, test_le_temps_et_les_gestes,
+test_donnees_et_etiquettes, test_tutoriel, test_tutoriel_gestes,
+test_promesses_et_bords, test_pause_et_saison, test_panels,
+test_architecture) : 173 passent. tools/accents.py --dry : 0 texte a
+changer. Les tests nouveaux de la fin du tour echouent avec l'ancien code :
+la carte decidee pendant « Manger » (deux semaines de plus), la ligne des
+alertes (ecrite 139 pixels sous le plancher a 1280x720).

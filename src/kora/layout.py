@@ -51,14 +51,22 @@ def numbers_items(lay: dict) -> dict:
     return {"nlaws": lay["bases"][10]["btn"]}
 
 
-def panel_box(width: int, height: int, panel: str, tab_w: int = 66, aside: int = 0) -> tuple:
+# La largeur ou Peuples se lit (2026-12-09, mesure : a 858 pixels, « En
+# guerre » passe sous « Votre force » et les quatre colonnes des actions se
+# coupent ; a 938, tout se lit).
+PEOPLES_MIN = 930
+
+
+def panel_box(width: int, height: int, panel: str, tab_w: int = 66, aside: int = 0, strip: int = 0) -> tuple:
     top = HUD_HEIGHT + 12
     if panel == "peuples":
         # Le conseil des peuples (2026-10-18) : toute la largeur, comme le
-        # village ; moins la colonne de la fiche du tutoriel ouverte (aside,
-        # render_tutoriel.panel_aside : la fiche reste a sa place, en haut a
-        # gauche, 2026-12-09).
+        # village ; moins la colonne de la fiche du tutoriel ouverte (aside),
+        # ou sous son bandeau (strip) quand la colonne ne laisserait pas a
+        # Peuples sa largeur (render_tutoriel.panel_aside, panel_strip : la
+        # fiche reste en haut a gauche et ne cache rien, 2026-12-09).
         left = 12 + aside
+        top += strip
         return (left, top, max(760 - aside, width - tab_w - 8 - left), max(420, height - top - 14))
     if panel == "tribu":
         bw = max(540, min(680, width - tab_w - 24))
@@ -404,6 +412,16 @@ def band_card_layout(width: int, height: int, n_lines: int, avoid=None, extra: i
             moved = min(places, key=lambda p: abs(p - bx))
         if moved is not None:
             bx = int(moved)
+        else:
+            # Entre ses deux places de cote (la fiche est trop large pour
+            # tenir des deux cotes du jeton : a 1536 px, un jeton entre 832
+            # et 900 la laissait SUR sa bande, 2026-12-09) : a gauche,
+            # au-dessus du bouton des cartes (la place qu'elle prend quand un
+            # panneau ouvert la pousse), si le jeton s'y voit ; sinon elle
+            # reste, et le repere de la bande (Renderer._draw_finder) la montre.
+            up = (12, height - MAP_BUTTON_H - 12 - 8 - bh, bw, bh)
+            if not card_covers(up, pawn):
+                bx, by = up[0], up[1]
     buttons = {}
     gap = 6
     inner = bw - 28 - gap * (BAND_ROW - 1)
@@ -945,7 +963,7 @@ def side_tabs(army: bool = False, commerce: bool = False, treasury: bool = False
     )
 
 
-def side_layout(width: int, height: int, panel: str | None = None, era: int = 0, army: bool = False, commerce: bool = False, tech_cam=None, tech_tab: str = "arbre", treasury: bool = False, country: bool = False, wars: bool = False, decide: bool = False, tech_aside: int = 0, peoples_aside: int = 0) -> dict:
+def side_layout(width: int, height: int, panel: str | None = None, era: int = 0, army: bool = False, commerce: bool = False, tech_cam=None, tech_tab: str = "arbre", treasury: bool = False, country: bool = False, wars: bool = False, decide: bool = False, tech_aside: int = 0, peoples_aside: int = 0, peoples_strip: int = 0) -> dict:
     tab_w, gap = TAB_W, 6
     tab_x = width - tab_w - 4
     top = HUD_HEIGHT + 44
@@ -978,7 +996,7 @@ def side_layout(width: int, height: int, panel: str | None = None, era: int = 0,
                 items["t" + key] = tech_panel[key]
             priority = ("tzoom_in", "tzoom_out", "tcenter", "ttab:arbre", "ttab:nombres")
     elif panel in ("tribu", "peuples"):
-        box = panel_box(width, height, panel, rail, peoples_aside if panel == "peuples" else 0)
+        box = panel_box(width, height, panel, rail, peoples_aside if panel == "peuples" else 0, peoples_strip if panel == "peuples" else 0)
     elif panel == "journal":
         box_w = 340
         box_h = min(560, max(300, height - HUD_HEIGHT - 28))

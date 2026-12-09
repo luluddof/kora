@@ -551,7 +551,12 @@ def test_a_band_under_its_card_has_its_marker_beside_the_card(monkeypatch):
     """La meme famille, vue en jouant sa partie (2026-12-08) : la vue
     glissee, la bande passe sous sa propre fiche ; rien ne la montrait.
     Le repere se pose au-dessus de la fiche, la pointe vers elle ; un clic
-    la ramene sur la carte libre."""
+    la ramene sur la carte libre. DEPUIS LE 2026-12-09 (sixieme tour, « la
+    fiche ne cache pas sa bande », layout.band_card_layout) : la fiche glisse
+    de cote et le jeton reste visible, sans repere ; entre ses deux places de
+    cote, elle monte a gauche, au-dessus du bouton des cartes ; le repere
+    reste pour une fenetre ou aucune place ne le laisse voir (forcee ici)."""
+    from src.kora import layout
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
     st = new_game(_default_world())
     play = _play(st)
@@ -560,12 +565,15 @@ def test_a_band_under_its_card_has_its_marker_beside_the_card(monkeypatch):
     band = st.bands[play.selected]
     yaw, pitch, roll = play.cam()
     cx, cy, f, d = view_params(play.zoom, W, H, HUD_HEIGHT)
+
+    def inside(at):
+        return at is not None and card[0] + 60 < at[0] < card[0] + card[2] - 60 and card[1] + 60 < at[1] < card[1] + card[3] - 60
+
     under = None
     for j in range(1, 200):
         for sign in (1, -1):
             cam = (yaw, pitch + sign * j * 0.002, roll)
-            at = hex_to_globe_screen(band.position, st.world, *cam, cx, cy, f, d)
-            if at is not None and card[0] + 60 < at[0] < card[0] + card[2] - 60 and card[1] + 60 < at[1] < card[1] + card[3] - 60:
+            if inside(hex_to_globe_screen(band.position, st.world, *cam, cx, cy, f, d)):
                 under = cam
                 break
         if under is not None:
@@ -573,6 +581,37 @@ def test_a_band_under_its_card_has_its_marker_beside_the_card(monkeypatch):
     assert under is not None
     play.set_cam(under)
     _frames(play, 3)
+    # La fiche a glisse de cote : le jeton se voit, pas de repere.
+    moved = play.renderer.band_hits["box"]
+    pawn = play.renderer.pawn_spots[band.id]
+    assert moved[0] != card[0] and not layout.card_covers(moved, pawn), (card, moved, pawn)
+    assert play.renderer.finder is None
+    # Entre ses deux places de cote, elle ne peut pas glisser : le repere.
+    lo, hi = 12 + layout.MAP_BUTTON_W + 10, W - layout.TAB_W - 8 - card[2]
+    target = (hi - 26 + lo + card[2]) / 2
+    stuck = None
+    for k in range(0, 800):
+        for sign in (1, -1):
+            cam = (under[0] + sign * k * 0.0005, under[1], under[2])
+            at = hex_to_globe_screen(band.position, st.world, *cam, cx, cy, f, d)
+            if inside(at) and abs(at[0] - target) <= 6:
+                stuck = cam
+                break
+        if stuck is not None:
+            break
+    assert stuck is not None, target
+    play.set_cam(stuck)
+    _frames(play, 3)
+    up = play.renderer.band_hits["box"]
+    pawn = play.renderer.pawn_spots[band.id]
+    assert up[0] == 12 and up[1] < card[1] and not layout.card_covers(up, pawn), (card, up, pawn)
+    assert play.renderer.finder is None
+    # Aucune place ne le laisse voir (forcee : la place de gauche aussi le
+    # couvrirait) : la fiche reste, le repere la montre.
+    real = layout.card_covers
+    monkeypatch.setattr(layout, "card_covers", lambda box, p, more=0: True if box[0] == 12 else real(box, p, more))
+    _frames(play, 3)
+    assert play.renderer.band_hits["box"][0] == card[0], "aucune place : elle reste"
     finder = play.renderer.finder
     assert finder is not None, "sous sa fiche : le repère"
     rect = finder[0]

@@ -127,6 +127,10 @@ def _note_shown(r, key, rect) -> None:
         shown[key] = rect
 
 
+# La hauteur de la ligne « et N autres alertes » (la police "mini").
+LINE_H = 16
+
+
 def draw_alerts(r, state, top: int | None = None, at: dict | None = None) -> int:
     """Les alertes, a partir de top (sous le chemin) ; rend le y sous elles.
     at : la place de chacune (draw_column : la colonne tenue sous la souris) ;
@@ -141,6 +145,7 @@ def draw_alerts(r, state, top: int | None = None, at: dict | None = None) -> int
     shown = items[: objectifs.MAX_ALERTS]
     floor = getattr(r, "left_floor", r.screen.get_height() - 60)
     drawn = 0
+    last = y
     for k, a in enumerate(shown):
         key = ("alerte", a["key"])
         if at is not None:
@@ -171,12 +176,20 @@ def draw_alerts(r, state, top: int | None = None, at: dict | None = None) -> int
                 tips = r.__dict__.setdefault("_alert_tip", [])
                 tips[:] = [(rows, rect)]
         y += ALERT_H + 4
+        last = y
     more = len(items) - drawn
     if more > 0 and (at is None or ("alerte", "+") in at):
-        y = y if at is None else at[("alerte", "+")]
-        theme.text(r.screen, f"et {more} autre{'s' if more > 1 else ''} alerte{'s' if more > 1 else ''}", "mini", C.cendre, (COL_X + 12, y))
-        _note_shown(r, ("alerte", "+"), (COL_X, y, COL_W, 18))
-        y += 18
+        line = y if at is None else at[("alerte", "+")]
+        # Sous le plancher, comme les alertes (2026-12-09, joue a 1280x720 :
+        # le Journal ouvert range la fiche de la bande a gauche, et « et 2
+        # autres alertes » s'ecrivait SUR elle) : la ligne remonte sous la
+        # derniere alerte dessinee ; sans place, elle se tait.
+        if line + LINE_H > floor:
+            line = last
+        if line + LINE_H <= floor:
+            theme.text(r.screen, f"et {more} autre{'s' if more > 1 else ''} alerte{'s' if more > 1 else ''}", "mini", C.cendre, (COL_X + 12, line))
+            _note_shown(r, ("alerte", "+"), (COL_X, line, COL_W, 18))
+            y = line + 18
     return y + 4
 
 

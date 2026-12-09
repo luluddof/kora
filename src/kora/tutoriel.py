@@ -403,9 +403,17 @@ def go(play, delta: int) -> None:
 
 def _hold_time(play) -> None:
     """Une etape a lire apres celle qui a lance le temps : il s'arrete (en
-    solo), et la barre dit pourquoi (partie.PAUSE_WHY["tutoriel"])."""
+    solo), et la barre dit pourquoi (partie.PAUSE_WHY["tutoriel"]). Deja
+    arrete par une carte a decider, la pause devient celle du tutoriel : la
+    carte decidee relancait le temps (partie._pause_reason) pendant l'etape a
+    lire (2026-12-09, joue : « Le grand troupeau » venu a la fin de « Le
+    temps », decide pendant « Manger », et les semaines ont couru pendant
+    « Manger » et « L'hiver », jusqu'a la famine)."""
     clock = play.state.clock
-    if clock.paused or getattr(play, "mp", None) is not None:
+    if getattr(play, "mp", None) is not None:
+        return
+    why = getattr(play, "pause_why", None)
+    if clock.paused and not (why and why[0] == "decision"):
         return
     clock.paused = True
     if hasattr(play, "pause_why"):
