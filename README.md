@@ -164,7 +164,11 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   Le temps s'arrête seul quand une carte à décider arrive ou qu'une famine commence (en solo ; les Réglages
   permettent de l'enlever, pour l'une ou l'autre). La saison de la barre du haut est celle de votre bande.
   Un clic sur l'étiquette de la pause mène à sa cause (la carte, la bande affamée) ; répondre à la carte relance
-  le temps. Dans le menu (**Échap**), *Retour à la partie* ferme le menu sans toucher au temps.
+  le temps. Une famine arrête le temps une fois, et de nouveau à chaque nouvel hiver qui affame ou dès que la
+  bande du chef commence à mourir de faim. Une carte qui se déciderait seule arrête le temps sa dernière semaine
+  et dit ce qui sera fait. Dans le menu (**Échap**), *Retour à la partie* ferme le menu sans toucher au temps.
+  Les alertes de gauche et les nouvelles ne bougent pas sous la souris : ce qui part laisse sa place un instant,
+  et un clic là où une chose vient de partir ne donne pas d'ordre.
   Une partie qu'on ouvre attend en pause : le temps ne part qu'avec **Espace** ou un clic. L'écran ne se fige plus pendant les semaines lourdes d'une partie
   avancée : la semaine se calcule par petits morceaux, entre deux images (F3 montre la vitesse vraiment tenue).
 - Survolez une case pour voir ce qu'elle produit et ce qu'y coûte la marche (chaque case varie un peu, doucement
@@ -278,7 +282,9 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   les avez laissés, et la carte ne se met à jour que quand vous y revenez.
 
 Conseils : l'hiver tue. Faites des réserves à l'automne, cherchez les vallées, et ne laissez pas vos clans s'éloigner
-trop du chef. Au bout de quelques années, les savoirs du néolithique permettent de **fonder un village** : c'est un
+trop du chef. La réserve d'une bande tient au plus 10 semaines par personne (14 avec *Fumage et séchage*), et
+l'hiver peut en durer 12 : déposez au campement, scindez une bande trop nombreuse pour ses lieux ; la fiche et
+l'alerte disent la cause et ne proposent que ce qui sauve vraiment cette bande-là. Au bout de quelques années, les savoirs du néolithique permettent de **fonder un village** : c'est un
 tournant, vos clans nomades prendront peu à peu leur indépendance.
 
 ## Les touches
@@ -297,11 +303,12 @@ tournant, vos clans nomades prendront peu à peu leur indépendance.
 | **N** | Le pays et ses lois (avec Valeurs d'échange ou Nombres additifs) |
 | **E** | Ouvrir l'événement en attente |
 | **S** | Scinder la bande choisie (former un clan) |
-| **F** | Réunir les bandes proches |
+| **F** | Réunir les bandes proches (une bande en marche sur votre ordre reste à part) |
+| **Q** | Arrêter la marche de la bande choisie (un clic sur la bande en marche fait pareil) |
 | **Tab** | Bande suivante (la caméra y glisse ; de très loin, elle se rapproche). Une bande hors de vue a son repère au bord de la planète |
 | **Flèches** | Déplacer la vue |
 | **+** / **−** | Zoomer, dézoomer |
-| **C** | Poser un campement · **K** : y déposer des vivres ; une troupe : **ravager** les champs d'un village ennemi |
+| **C** | Poser un campement · **K** : y déposer des vivres (ses vivres finis, une bande mange ceux du campement où elle se tient) ; une troupe : **ravager** les champs d'un village ennemi |
 | **H** | Honorer un clan (il reste fidèle) · une troupe de suzerain : appeler l'ost |
 | **W** | Vos guerres (le même écran, onglet *Guerre*) |
 | **D** | Les décisions (rationner, acheter du grain, une razzia, piller une route, une fête...) |

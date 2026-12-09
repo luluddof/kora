@@ -1,7 +1,7 @@
 KORA - LA VISION DU JEU (document de reference)
 ===============================================
 Tenu a jour a chaque chantier. A LIRE EN ENTIER avant de toucher au jeu.
-Derniere mise a jour : 2026-12-08.
+Derniere mise a jour : 2026-12-09.
 
 Ce document dit CE QUE LE JOUEUR (l'auteur du jeu) VEUT. Les specs de
 docs/superpowers/specs/ disent comment chaque chantier a ete fait ; la
@@ -1336,6 +1336,50 @@ lente, bandes dessinees petites a taille fixe.
     les 8 autres : la nouvelle ligne des Reglages) ; le reglage "Taille de
     l'interface" (Automatique, 100, 125, 150 %) ; l'exe n'est plus etire.
     Reste : la vitesse mesuree au repos, et la jouer dans une vraie fenetre.
+2026-12-09
+  - Le testeur qui ne connait pas le code a rejoue l'assemblage le
+    2026-12-08 (sa partie de l'an 5 a l'an 10, la partie de l'an 6, une
+    partie neuve avec tout le tutoriel) : 13 des 20 defauts corriges, 7
+    mieux mais pas finis, et des defauts nouveaux, dont trois graves. Un
+    cinquieme tour pour chacun des trois sous-agents :
+    - L'ARBRE ET LES TEXTES : "Partir vers le soleil" menait a une terre au
+      meme hiver de 12 semaines (la bande de 47 a 27) : le lieu est cherche
+      avant d'etre promis (moins de 8 semaines de marche, un hiver plus
+      court, plus de vivres), la carte dit ou, a combien et ce qu'on y
+      trouve, sinon elle le dit ; de meme pour toutes les marches promises
+      par une carte ; une carte nomme la bande qu'elle touche ; la vue est
+      rendue a la fermeture de Tribu ; les nouvelles jamais sous un
+      panneau ; le tutoriel attend le Suivant, "Passer" n'est plus sous le
+      doigt, sa fiche est a cote de l'arbre ; une vingtaine d'accents
+      ("Campement leve"), l'outil voit les mots suspects ; une etape du
+      chemin qui se defait le dit, avec sa raison ; l'arbre glisse sans
+      saccade.
+    - LE TEMPS ET LES GESTES : des famines sans pause (la bande du chef, 11
+      morts) : le temps s'arrete toujours quand la bande du chef commence a
+      mourir de faim, et a chaque nouvel hiver qui affame ; une marche
+      s'arrete ("Arreter [Q]", un clic sur la bande) ; la colonne de gauche
+      et les nouvelles ne bougent plus sous la souris, un clic la ou une
+      chose vient de partir ne donne pas d'ordre ; une nouvelle qui n'est
+      plus vraie s'en va ; la derniere semaine d'une carte arrete le temps
+      et dit ce qui sera fait d'office ; "Tab" dessine comme une touche ;
+      les saccades de fin de semaine (l'image de la semaine prise d'un
+      bloc, 25 a 50 ms) : en morceaux.
+    - LES NOMBRES : une bande sans vivres ne mangeait jamais son campement
+      plein (172 vivres, 4 morts) : elle le mange, et la prevision le
+      compte, pour tous les peuples ; chaque hiver tuait 20 a 30 % sans que
+      le joueur sache pourquoi : la fiche et l'alerte disent la cause (la
+      reserve pleine au maximum, 10 semaines par personne, quand l'hiver en
+      dure 12 ; ou trop de bouches pour ces lieux) et seulement des
+      conseils vrais, qui, suivis, sauvent la bande (sept hivers joues : 0
+      mort l'hiver de l'an 7-8 en les suivant, 21 sans rien faire) ; Reunir
+      laisse a part un clan en marche ; le jeton et la fiche disent le meme
+      nombre.
+    Aucun nombre d'equilibrage n'a change. Empreinte re-enregistree : seuls
+    le journal et les textes du risque changent, l'etat du monde est
+    identique chaque semaine (la preuve rejoue les deux parties avant et
+    apres).
+  - Question posee : en pause, une touche de vitesse relance aujourd'hui le
+    temps (le testeur y a perdu 4 personnes en ne voulant que la regler).
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
@@ -1481,6 +1525,11 @@ textes, des bulles, "Une idee neuve" jamais d'office, le journal range).
 Et (son choix du 2026-12-08) : la pause automatique a l'arrivee d'une carte
 a decider ou d'une famine (en solo, reglable) ; la saison de sa bande dans
 la barre du haut.
+Fait le 2026-12-09 (branche essai/assemblage, pas publie) : le cinquieme
+tour apres le testeur (la marche vers le soleil qui tient sa promesse, une
+pause a chaque famine qui commence, arreter une marche, rien ne bouge sous
+la souris, la bande qui mange son campement, la cause de l'hiver qui tue et
+des conseils vrais).
 
 LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
 

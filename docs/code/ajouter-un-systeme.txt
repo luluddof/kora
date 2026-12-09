@@ -351,6 +351,37 @@ La carte du depot (section 4) donne cet ordre en detail.
     venue avec ; une pause du joueur reste) ; Espace attend 0,5 s
     (partie.RESUME_GUARD) et l'etiquette le montre ; en pause, les
     nouvelles ne vieillissent pas.
+  - LE CINQUIEME TOUR (2026-12-08) : le temps qui tourne et ce qu'il amene.
+    CE QUI SE FAIT UNE FOIS PAR SEMAINE POUR L'ECRAN SE FAIT EN MORCEAUX
+    (un travail de sim.TickRunner : Renderer.remember_week_steps), jamais
+    d'un bloc dans l'image de fin de semaine ; pendant ce temps l'ecran est
+    fige (gamestate.hold_screen, screen_held) et change en une fois. Le
+    mesurer sur SA partie, le temps tournant aux vitesses 3 et 5, en
+    alternant avec la version d'avant.
+  - LA PAUSE DE FAMINE (Play._famine_starts) : une par famine, jamais en
+    rafale ; TOUJOURS quand la bande du chef commence a mourir de faim ; un
+    nouvel hiver qui affame une bande qui a vu un ete depuis la derniere
+    pause est une nouvelle famine (famine_summer) ; une famine venue avec une
+    carte attend sa reponse (famine_pending).
+  - LA GARDE CONTRE LA REPRISE COMPTE DEPUIS QUE LA CAUSE ARRIVE POUR LE
+    JOUEUR ; VUE VEUT DIRE MONTREE (dessinee a decouvert, le temps arrete,
+    ni panneau ni grand ecran dessus : Play._cards_watch, CARD_SEEN) ; une
+    carte coupee court n'est pas vue. RIEN NE SE DECIDE D'OFFICE SANS
+    PREVENIR : la derniere semaine d'une carte arrete le temps une fois et
+    dit ce qui sera fait (LAST_WEEK_NEWS). Le juger en SECONDES aux vitesses
+    3 et 5, pas en semaines.
+  - UN TEST QUI LIT L'ECRAN APRES UNE FIN DE SEMAINE ATTEND QUE SON IMAGE
+    SOIT PRISE (TickRunner.finish, ou les images jusqu'a ce qu'elle le soit,
+    avec une borne en secondes), jamais un nombre fixe d'images : les
+    morceaux suivent le temps de la machine. UN TEST QUI FAIT TOURNER LE
+    TEMPS rend la main ENTRE DEUX SEMAINES (runner.busy faux ; tick_count
+    avance au milieu du pas) et n'agit qu'entre deux semaines, comme un
+    ordre (TickRunner.after) ; un test de la pause se juge aussi au budget
+    du runner a zero (test_pause_et_saison : sous la charge, le test du
+    nouvel hiver changeait la saison au milieu d'une semaine).
+  - LE MONDE NE LIT JAMAIS CE QUE L'ECRAN A CALCULE (les memoires de
+    l'ecran : _better_land, _screen_view... ; better_land rend None pendant
+    la semaine du monde).
 4.2 Les ordres, les joueurs, le multijoueur
   - Tout changement de la partie par l'interface passe par commands.py (un
     ordre) ; l'interface lit state.viewer, jamais PLAYER_TRIBE_ID ; un
@@ -366,6 +397,14 @@ La carte du depot (section 4) donne cet ordre en detail.
     set_march_to_band rendent un booleen ; commands._goto : "Pas de chemin
     jusque-la.") ; un ordre d'attaque se juge comme la bataille
     (guerre.attack_block) (0.33.0).
+  - TOUT ORDRE A SON CONTRAIRE (2026-12-08) : une marche s'arrete ("Arrêter
+    [Q]" dans la fiche, la touche Q, un clic sur la bande choisie en marche :
+    MapInput.halt_band), par le meme chemin que les ordres (commands :
+    la marche vers son propre point), pour que le multijoueur et la
+    sauvegarde le voient.
+  - UN ORDRE EN COURS N'EST JAMAIS PERDU SANS UN MOT : une action qui
+    prendrait une bande en route sur son propre ordre la laisse a part et
+    le dit (Reunir : bands.on_its_way ; le bouton seul : orders._away_reason).
 4.3 Les donnees, la sauvegarde, l'exe
   - Un champ nouveau = un champ TYPE de types.py (Tribe, Band) ou de
     places.VillageData (un etat de village) : la sauvegarde s'en deduit
@@ -509,6 +548,16 @@ La carte du depot (section 4) donne cet ordre en detail.
   - DEUX MOITIES D'UNE BANDE SCINDEE SUR PLACE SONT AU MEME POINT
     (bands.split_band) : memes lieux, chacune sa part. "La faim tue" = la
     bande ne peut pas manger cette semaine (sim.band_hunger, l'ecran).
+  - UNE RESERVE QUE LE JOUEUR VOIT, LA BANDE LA MANGE (2026-12-08) : ses
+    vivres finis, une bande mange le campement ou la cache de son peuple la
+    ou elle se trouve (sites.larder, sites.eat_larder), la meme regle pour
+    tous les peuples ; la prevision la compte (pourriture comprise) et le
+    dit ("campement compris") ; une reserve de plusieurs bandes : chacune
+    compte sa part, jamais le tout (bands.larder_share).
+  - MESURER UN EQUILIBRE SUR CINQ A DIX HIVERS, sans rien faire ET en
+    suivant les conseils : un conseil qui, suivi, ne sauve pas n'est pas
+    vrai. Un test de conseil joue le conseil (deux copies de la partie,
+    l'une le suit) et compare a ce qu'il promet.
 4.6 La diplomatie et la guerre
   - Un tributaire ne rompt pas son serment : il se revolte (guerre.rebel ;
     l'action "revolte", guerre.revolt_verdict), pas avant guerre.oath_left,
@@ -620,6 +669,22 @@ La carte du depot (section 4) donne cet ordre en detail.
     orange, sans alerte (bands.tight_later) (2026-12-08 : un vide dans 30
     semaines dit "loin" a l'ete, quand l'hiver venait dans 22 ; les deux
     clans en sont morts).
+  - UN CONSEIL N'EST DONNE QUE S'IL EST FAISABLE MAINTENANT ET S'IL SERT A
+    CETTE PREVISION (2026-12-08) : un savoir s'il s'etudie, avec ce qu'il
+    garde APRES la fin de son etude (un delai avant qu'un remede agisse se
+    compte) ; une terre si la prevision, rejouee avec le vrai chemin, y
+    passe l'hiver ; scinder si les lieux sont trop cueillis. Avec ce qu'il
+    rapporte, en vivres ; ce qui suffit seul se dit d'abord ; jamais "une
+    terre plus riche" sans la nommer. Les conseils d'une bande ont UNE
+    source (situations.winter_tips) : la fiche, l'alerte, la barre, le
+    risque et la faim disent la meme chose.
+  - UNE MARCHE PROMISE EST TROUVEE AVANT D'ETRE PROMISE (les evenements) :
+    une option qui envoie une bande quelque part cherche le lieu, avec son
+    chemin (events.warm_target), quand on lit la carte ; la pastille dit ou,
+    a combien et ce qu'il y a la-bas ; sans lieu, l'option le dit (VOID) et
+    ne se fait jamais d'office. Un test par promesse.
+  - UNE CARTE QUI TOUCHE UNE DE VOS BANDES LA NOMME, quand vous en avez
+    plusieurs ("Cela concerne la bande du chef Ilta").
 
 4.9 La carte, les planetes, l'influence
   - Une planete se CUIT (tools/cuire_planetes.py, numpy) et se livre
@@ -997,6 +1062,37 @@ La carte du depot (section 4) donne cet ordre en detail.
     et se mesure a la premiere image apres un ordre, pas seulement au
     repos. UN LANCEMENT LONG DIT CE QU'IL FAIT (app._loading ;
     sim.new_game(progress)).
+  - UNE PILE (la colonne de gauche, les nouvelles, toute liste qui se
+    refait) NE BOUGE PAS SOUS LA SOURIS (layout.StackHold) ni cachee : ce
+    qui part laisse sa place, ce qui arrive va au bout ; sa boite va jusqu'a
+    son bord (une place vide est encore la pile). Ce qu'elle quitte ne prend
+    pas de clic sur la carte du monde pendant STACK_MOVED
+    (Renderer.vacated). Une pile nouvelle s'en sert (2026-12-08).
+  - UNE NOUVELLE QUI DIT UN ETAT S'EN VA OU SE MET A JOUR DES QUE L'ETAT
+    CHANGE, en pause aussi (Play._news_truth ; une nouvelle de ce genre s'y
+    ajoute : news_live). UNE NOUVELLE N'EST JAMAIS SOUS UN PANNEAU :
+    dessous s'il y a la place, sinon elle attend (toast_waiting) et son
+    temps ne court pas. EN PAUSE, CE QUI ARRIVE FINIT D'ARRIVER (un
+    glissement, un fondu), puis se fige.
+  - UNE VUE BOUGEE POUR UN PANNEAU EST RENDUE a sa fermeture, si le joueur ne
+    l'a pas bougee.
+  - UN REPERE DIT CE QU'IL EST : une touche se dessine comme une touche, et
+    dit ce qu'elle fait ("Tab" + "votre bande").
+  - TOUT CE QUI ECRIT LES GENS D'UNE BANDE (jeton, fiches, listes, Tribu)
+    lit le meme nombre, celui d'entre deux semaines (render.shown_people) ;
+    plusieurs bandes sur une case : toutes listees, avec qui.
+  - LE TUTORIEL (2026-12-08, cinquieme tour) : le Suivant vient d'un clic,
+    meme apres "C'est fait !" ; un autre bouton n'est jamais a la place de
+    Suivant ; une question tombe (un autre geste, ou quelques secondes) ;
+    la fiche ne cache jamais ce qu'elle montre (a cote de l'arbre, pas
+    dessus).
+  - UNE ETAPE D'UN OBJECTIF QUI SE DEFAIT DIT POURQUOI ET QUAND, d'apres la
+    ligne du journal de la chose, jamais devinee.
+  - tools/accents.py --dry : 0 texte a changer ET 0 suspect ; un vrai mot
+    francais sans accent va dans francais.HOMOGRAPHES.
+  - UNE TOILE PLUS GRANDE QUE LA VUE : un glisser ne repeint pas ; la mesure
+    se fait pendant un glisser lent, dans la vraie boucle, l'avant et
+    l'apres a tour de role.
 4.11 Les notes
   - Une date se LIT (la machine, git), jamais ne s'invente ; une regle
     nouvelle va ICI, a son theme ; une note vivante ne cite que des
@@ -1033,27 +1129,28 @@ Les plus gros modules (a decouper quand un chantier y touche, et
 seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
-  render.py              ~3600 lignes
+  render.py              ~3800 lignes
+  events.py              ~2500 lignes
+  situations.py          ~2400 lignes
   globe_draw.py          ~2300 lignes
-  events.py              ~2200 lignes
-  situations.py          ~2100 lignes
-  sim.py                 ~1700 lignes
+  sim.py                 ~1800 lignes
   tech.py                ~1700 lignes
+  render_tech.py         ~1700 lignes
   diplo.py               ~1600 lignes
-  render_tech.py         ~1600 lignes
+  partie.py              ~1600 lignes
   theme.py               ~1500 lignes
   battle.py              ~1500 lignes
   events_data.py         ~1400 lignes
   villages.py            ~1400 lignes
   render_village.py      ~1400 lignes
-  decisions.py           ~1300 lignes
+  decisions.py           ~1400 lignes
   goods.py               ~1300 lignes
-  partie.py              ~1300 lignes
-  world.py               ~1300 lignes
   partie_carte.py        ~1300 lignes
-  bands.py               ~1100 lignes
-  layout.py              ~1100 lignes
+  bands.py               ~1300 lignes
+  world.py               ~1300 lignes
+  layout.py              ~1200 lignes
   render_menu.py         ~1100 lignes
+  objectifs.py           ~1100 lignes
   ai.py                  ~1100 lignes
   chiefs.py              ~1100 lignes
 <<< fin auto >>>
