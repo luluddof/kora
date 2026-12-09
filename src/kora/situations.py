@@ -39,7 +39,7 @@ from src.kora.path import astar, search_limits
 from src.kora.bands import (
     FORAGE_RADIUS, FULL_SHARE, PRESSURE_PER, RECOVERY, WORN, _herd_ok, _water_ok, bonus_of, can_split, costs_of, emptied, food_verdict,
     forage_hexes, forecast, gain_prestige, margin_weeks, merge_plan, provisions, risk_forecast, roads_of, set_goto,
-    stock_max,
+    stock_max, unit_word,
 )
 from src.kora import batiments
 from src.kora import guerre
@@ -1854,11 +1854,13 @@ def _walking(band, path):
 
 
 def _name(state, band) -> tuple[str, str, str]:
-    """(qui : "la bande d'Ilta", "le clan de Diar" ; "la"/"le" ; "elle"/"il")."""
+    """(qui : "la bande d'Ilta", "le clan de Diar" ; "la"/"le" ; "elle"/"il") :
+    les mots de bands.unit_word, ceux des ordres et de la fiche."""
     lead = band.leader.name if band.leader is not None else ""
-    clan = bool(lead) and not chiefs.is_chief_band(state, band)
-    who = (("le clan " if clan else "la bande ") + francais.de(lead)) if lead else "une bande de votre peuple"
-    return who, ("le" if clan else "la"), ("il" if clan else "elle")
+    if not lead:
+        return "une bande de votre peuple", "la", "elle"
+    word, fem = unit_word(state, band)
+    return f"{word} {francais.de(lead)}", ("la" if fem else "le"), ("elle" if fem else "il")
 
 
 def _to(who: str) -> str:
@@ -2131,8 +2133,10 @@ def tip_head(tip: str) -> str:
     """Un conseil en peu de mots (la place fixe de la fiche : deux lignes) :
     le geste, sans son explication apres " : " ("apprenez Fumage et sechage
     (Savoirs)", "menez-la a 14 lieues au nord (environ 4 semaines de
-    marche)")."""
-    cut = tip.find(" : ")
+    marche)"). Scinder garde ou va chaque moitie (2026-12-09, tour 6 : "Conseil
+    : scindez-le." ne disait pas ou) : "scindez-le : une moitie au repere (5
+    lieues au sud, ...), l'autre reste ici"."""
+    cut = tip.find(" ; ") if tip.startswith("scindez-") else tip.find(" : ")
     return tip[:cut] if cut > 0 else tip
 
 
@@ -2157,9 +2161,10 @@ def food_warning_text(state, band, prov: dict) -> str:
     (la cause, les nombres, tous les conseils) est dans la bulle de la fiche
     et de l'alerte (objectifs.food_rows)."""
     lead = band.leader.name if band.leader is not None else ""
-    clan = bool(lead) and not chiefs.is_chief_band(state, band)
-    who = ("Le clan " if clan else "La bande ") + francais.de(lead) if lead else "Une de vos bandes"
-    il = "il" if clan else "elle"
+    word, fem = unit_word(state, band) if lead else ("une bande", True)
+    clan = not fem
+    who = f"{word[:1].upper()}{word[1:]} {francais.de(lead)}" if lead else "Une de vos bandes"
+    il = "elle" if fem else "il"
     out = prov["out"]
     walk = prov.get("walk") or 0
     if food_verdict(prov) == "juste":

@@ -36,7 +36,7 @@ from src.kora import chiefs, diplo, guerre, money, siege, situations
 from src.kora import decisions, grain, population
 from src.kora.bands import (
     FORAGE_RADIUS, costs_of, emptied, food_verdict, food_warning, forage_hexes, forecast, margin_weeks, provisions,
-    short_now, roads_of, tight_later,
+    short_now, roads_of, tight_later, unit_word,
 )
 from src.kora import bands as _bands
 from src.kora.path import astar, search_limits
@@ -514,15 +514,16 @@ def food_state(state, tid: int) -> dict:
 
 
 def _who(state, band) -> str:
+    # Les mots des ordres et de la fiche (bands.unit_word).
     lead = band.leader.name if band.leader is not None else ""
-    what = "la troupe" if band.kind == "armee" else ("la bande" if chiefs.is_chief_band(state, band) else "le clan")
+    what = unit_word(state, band)[0]
     return f"{what} {francais.de(lead)}" if lead else what
 
 
 def _she(state, band) -> str:
     # "la bande... si elle reste", "le clan... s'il reste" (2026-12-03 :
     # "Les vivres de le clan d'Urraur... si elle reste", vu en jouant).
-    return "elle" if band.kind == "armee" or chiefs.is_chief_band(state, band) else "il"
+    return "elle" if unit_word(state, band)[1] else "il"
 
 
 def _food_state(state, tid: int) -> dict:
@@ -1033,6 +1034,12 @@ def food_rows(state, band, prov, verdict, tips, record="") -> list:
                 rows.append(("Au départ, son campement se lève.", "alerte"))
     for k, tip in enumerate(tips[:3]):
         rows.append(((f"Conseil : {tip['text']}" if k == 0 else f"Ou : {tip['text']}") + ".", "conseil"))
+    if not tips and not walk and verdict in ("faim", "vide", "juste"):
+        # AUCUN GESTE NE LA SAUVE (2026-12-09, tour 6, en jouant sa partie :
+        # la bande du chef, 50 bouches, l'hiver de l'an 8, et la bulle se
+        # taisait) : le plan a essaye Reunir, une terre a portee, ses gestes,
+        # Scinder ; il le dit plutot que rien.
+        rows.append(("Aucun geste sûr : ni une terre à portée, ni Réunir, ni Scinder ne lui ferait passer l'hiver.", "alerte"))
     return [(francais.relire(text[:1].upper() + text[1:]), tone) for text, tone in rows]
 
 

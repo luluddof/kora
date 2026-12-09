@@ -970,6 +970,26 @@ def test_a_starving_clan_next_to_a_rich_band_is_told_to_merge():
     assert orders.hints(st, band.id)["merge"] == want
 
 
+def test_a_band_no_gesture_saves_is_told_so(monkeypatch):
+    """AUCUN GESTE NE LA SAUVE (2026-12-09, tour 6, en jouant sa partie : la
+    bande du chef, 50 bouches, l'hiver de l'an 8, 0 vivre ; le plan ne
+    trouvait ni Reunir, ni une terre, ni Scinder, et la bulle se taisait) :
+    la bulle le dit, la meme dans l'alerte ; avec un conseil, elle ne le dit
+    pas."""
+    from src.kora import situations
+    st, play, band, clan = _starving_next_to_the_chief()
+    nothing = "Aucun geste sûr : ni une terre à portée, ni Réunir, ni Scinder ne lui ferait passer l'hiver."
+    assert situations.plan_of(st, clan), "le clan reçoit un conseil"
+    assert nothing not in [text for text, _tone in objectifs.band_food(st, clan)["rows"]]
+    monkeypatch.setattr(situations, "plan_of", lambda _st, _b: [])
+    for memo in ("_objectifs", "_forecast_shown", "_winter_plan"):
+        st.__dict__.pop(memo, None)
+    view = objectifs.band_food(st, clan)
+    assert (nothing, "alerte") in view["rows"], view["rows"]
+    alert = next(a for a in objectifs.alertes(st) if a["key"] == f"faim:{clan.id}")
+    assert alert["rows"] == view["rows"], alert
+
+
 def test_a_split_says_where_each_half_goes_and_comes_true():
     """2026-12-09, tour 6, le testeur : "Scindez-le" ne disait pas ou mener
     les moities ; suivi, l'une repartait vers le meme lieu que l'autre bande,

@@ -27,7 +27,7 @@ import pygame
 import pytest
 
 from src.kora import (
-    app, bands, chiefs, decisions, events, francais, learning, log, objectifs, partie, partie_carte, planets,
+    app, bands, decisions, events, francais, learning, log, objectifs, partie, partie_carte, planets,
     population, render_objectifs, sim, situations, theme,
 )
 from src.kora.globe import view_params
@@ -425,16 +425,14 @@ def test_a_clan_hibernates_where_he_is():
     st = new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True))
     band = next(b for b in st.bands.values() if b.leader is not None)
     prov = {"out": 3, "short": 4, "now": 5.0, "need": 9.0, "winter": 2.0, "spring": 0}
-    real = chiefs.is_chief_band
-    try:
-        chiefs.is_chief_band = lambda _st, _b: False
-        # (2026-12-09, tour 6 : la nouvelle tient en une phrase ; le genre
-        # se lit dans "le clan", et dans le conseil : "-le".)
-        text = situations.food_warning_text(st, band, prov)
-        assert text.startswith("Le clan ") and " elle" not in text and "-la" not in text, text
-        chiefs.is_chief_band = lambda _st, _b: True
-        st.__dict__.pop("_winter_plan", None)
-        text = situations.food_warning_text(st, band, prov)
-        assert text.startswith("La bande ") and " il " not in text and "-le" not in text, text
-    finally:
-        chiefs.is_chief_band = real
+    tribe = st.tribes[band.tribe_id]
+    # (2026-12-09, tour 6 : la nouvelle tient en une phrase ; le genre se lit
+    # dans "le clan", et dans le conseil : "-le". Les mots viennent de
+    # bands.unit_word, qui lit la bande du chef de la tribu.)
+    tribe.chief_band = -1
+    text = situations.food_warning_text(st, band, prov)
+    assert text.startswith("Le clan ") and " elle" not in text and "-la" not in text, text
+    tribe.chief_band = band.id
+    st.__dict__.pop("_winter_plan", None)
+    text = situations.food_warning_text(st, band, prov)
+    assert text.startswith("La bande ") and " il " not in text and "-le" not in text, text

@@ -954,7 +954,11 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
       se voir conseiller mieux (Reunir a la bande du chef, qui passe a
       deux) ; jamais l'inverse de ce qu'elle vient de faire.
     - Les mots : "au clan de Diar", "a la bande d'Ilta" (situations._to ;
-      jamais "a le clan") ; "la bande reunie passerait l'hiver".
+      jamais "a le clan") ; "la bande reunie passerait l'hiver". "Le clan" ou
+      "la bande", "scindez-le" ou "scindez-la" : bands.unit_word, les memes
+      mots que les ordres (la fonction de l'agent du temps, essai/temps,
+      ajoutee ici a l'identique ; situations._name, food_warning_text,
+      sim.hunger_line, objectifs._who et _she la lisent).
     - Ce qu'il coute : 125 a 180 ms sur sa partie ; garde (la cle exacte :
       la semaine, les marches, les lieux, l'etude) ; le temps qui tourne, une
       fois par mois au plus. Le monde ne le lit que pour ECRIRE : la nouvelle
@@ -1046,6 +1050,14 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
     - LA NOUVELLE DU RISQUE : une phrase ("La bande d'Ilta : vide dans
       environ 15 semaines, en plein hiver (environ 21 morts). Conseil :
       menez-la au repere (7 lieues a l'est, 3 semaines de marche).").
+      Un conseil de scinder y garde ou va chaque moitie (situations.
+      tip_head : "Conseil : scindez-le : une moitie au repere (5 lieues au
+      sud, 2 semaines de marche), l'autre reste ici." ; avant : "Conseil :
+      scindez-le.").
+    - QUAND AUCUN GESTE NE LA SAUVE (vu en jouant, 10.8 : la bande du chef,
+      50 bouches, l'hiver de l'an 8, 0 vivre ; le plan ne trouvait rien et
+      la bulle se taisait) : la bulle le dit ("Aucun geste sur : ni une
+      terre a portee, ni Reunir, ni Scinder ne lui ferait passer l'hiver.").
 
 10.7 LES REGLES NOUVELLES (pour docs/code/ajouter-un-systeme.txt)
     - Un conseil se JUGE SUR TOUT LE PEUPLE : il vient d'un plan qui joue
@@ -1100,7 +1112,28 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
       Le bout du chemin ("5 semaines", la tete de mort, "-5") : vu dans une
       image du jeu sur un monde de test (une bande partie a 0 vivre en plein
       hiver), pas dans sa partie (aucune de ses marches n'y coutait de mort).
-    - La suite entiere ; l'empreinte (voir 10.9) ; les accents (--dry).
+    - JOUE DE NOUVEAU sur le code final (une copie neuve de sa partie de
+      l'an 6, apres bands.unit_word et le reste) : Scinder Nearsen, la
+      moitie (Nemaemae, 24) a son repere d'un clic sur la pastille puis sur
+      le repere ("Y aller : 2 sem., passe l'hiver la-bas, ici : -12" au
+      survol) ; les alertes des deux moities s'en vont ; Diar a son repere
+      (1 semaine) ; puis le temps en vitesse 5 : an 7, hiver, 131 gens, plus
+      aucune alerte de vivres. A l'an 8 la bande du chef (50 bouches,
+      grandie) a son alerte a la semaine 37 ("vide dans environ 8 semaines,
+      environ 38 morts"), que je n'ai pas suivie : 4 morts a la semaine 44,
+      161 gens (93 a l'an 6). La bulle disait alors "Aucun geste sur" (voir
+      10.6). Le robot qui suit chaque semaine le premier conseil : 0 mort
+      (10.8, plus haut) : il scinde avant que la bande ne grandisse trop.
+    - LA SUITE ENTIERE (en quatre groupes, la machine chargee) : 1251
+      passes, 3 echecs : test_corrections_testeur (le genre du clan : le
+      test trichait sur chiefs.is_chief_band, que bands.unit_word ne lit
+      pas ; il change maintenant la bande du chef de la tribu, corrige) ;
+      test_vitesse_dessin (l'image par morceaux, sous la charge : passe
+      seul, 11 sur 11 ; ce tour ne touche pas au dessin de la planete) ;
+      test_notes (les parties automatiques de docs/code retardent : "python
+      tools/notes.py write", que ce tour ne lance pas, consigne). Les
+      fichiers des textes relances sur le code final : 171 passes.
+    - Les accents (tools/accents.py --dry) : 0 texte a changer.
 
 10.9 L'EMPREINTE
     tools/empreinte.py check : DIFFERENT (le robot a partir de la semaine
@@ -1121,6 +1154,8 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
     soleil" la ou il se presente (warm_target lit "short") : ce n'est pas
     arrive dans ces deux parties ; ailleurs, le choix peut changer (un lieu
     juge sur une prevision plus juste).
+    Apres bands.unit_word, tip_head et la ligne "Aucun geste sur" :
+    tools/empreinte.py check IDENTIQUE (417 et 313 semaines), deux fois.
 
 10.10 CE QUI RESTE
     - Le plan coute 125 a 180 ms quand il se refait (un ordre en pause, ou
@@ -1133,4 +1168,14 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
       dessus mene la bande ENTIERE (le clic de la carte) : scinder d'abord.
     - "Y aller" se cherche apres 0,25 s de souris posee : en passant vite,
       la fiche du lieu ne le dit pas.
+    - La nouvelle de la disette de CHAQUE SEMAINE n'a pas de conseil (le
+      plan n'est pas fait dans la semaine du monde : il coute) ; celle de
+      chaque mois, l'alerte, la fiche et sa bulle l'ont.
+    - Une bande qui grandit retombe dans la disette deux ou trois hivers
+      plus tard (an 8 de la partie jouee) : le conseil vient a l'automne,
+      pas avant ; un rappel plus tot reste a voir avec lui.
+    - bands.unit_word est ajoutee a l'identique de essai/temps (e5d4500) :
+      a la fusion, les deux ajouts sont les memes ; les imports de
+      objectifs et sim, et situations (winter_tips, reecrit ici) se
+      fusionnent a la main.
     - Pas joue dans l'exe a la souris (interdit a ce tour).

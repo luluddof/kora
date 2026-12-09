@@ -169,6 +169,7 @@ from src.kora.bands import (  # noqa: F401
     set_goto,
     stock_max,
     tribe_band_count,
+    unit_word,
 )
 from src.kora.battle import (  # noqa: F401
     band_force,
@@ -336,8 +337,9 @@ def hunger_line(state: GameState, band: Band, kind: str) -> str:
         # Ce qui sert a CETTE bande, ici (situations.winter_tips ; 2026-12-08,
         # tour 5, le testeur : "Menez-la vers une terre plus riche", aucune a
         # portee) : le premier geste, en peu de mots ; la meme phrase sur la
-        # fiche (objectifs.band_food) et au survol. Un clan : "il".
-        clan = band.kind != "armee" and band.leader is not None and not chiefs.is_chief_band(state, band)
+        # fiche (objectifs.band_food) et au survol. Un clan : "il" (les mots
+        # des ordres : bands.unit_word).
+        clan = band.leader is not None and not unit_word(state, band)[1]
         she, it = ("Il", "le") if clan else ("Elle", "la")
         tips = situations.winter_tips(state, band, provisions(state, band)) if band.kind != "armee" else []
         if not tips:
