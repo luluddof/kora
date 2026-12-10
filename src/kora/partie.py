@@ -32,6 +32,7 @@ from src.kora.cadence import Cadence
 from src.kora import bands as _bands
 from src.kora import (
     fenetres,
+    glisse,
     tutoriel,
     chiefs,
     commands,
@@ -788,9 +789,18 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         semaines se fait ici, a la fin de la semaine montree, avant que la
         suivante ne commence (2026-12-09 : quand la machine peinait, les
         semaines s'enchainaient sans moment « entre deux » ou l'etape se
-        voyait, et « Le temps » se faisait des semaines trop tard)."""
+        voyait, et « Le temps » se faisait des semaines trop tard). La carte
+        prend la semaine montree d'abord (Renderer.week_shown : les unites,
+        leurs glissements, le brouillard, le chemin ; au milieu de la
+        suivante, elle la garde). Le temps arrete ici (une pause venue seule) :
+        les glissements de la semaine montree vont jusqu'au bout (glisse.
+        play_out ; Espace, lui, les fige ou ils sont)."""
+        running = not self.state.clock.paused
+        self.renderer.week_shown(self.state, self.selected)
         self._week_pauses()
         tutoriel.guide_update(self, 0.0)
+        if running and self.state.clock.paused:
+            glisse.play_out(self.state)
 
     def _week_pauses(self) -> None:
         """Les pauses de la fin d'une semaine (_week_done)."""
@@ -917,8 +927,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
     def _week_undone(self) -> None:
         """La semaine commencee s'est defaite (le temps arrete au milieu :
         sim.TickRunner._undo) : l'ecran montrait la semaine d'avant, il la
-        garde ; son image a moitie prise s'oublie."""
+        garde ; son image a moitie prise s'oublie ; ce qu'elle avait
+        decouvert attend qu'elle se refasse (Renderer.week_undone)."""
         self.state.__dict__.pop("_screen_hold", None)
+        self.renderer.week_undone()
 
     def _learnable_news(self) -> None:
         """UN SAVOIR A PORTEE SE DIT (2026-12-08, quatrieme tour : une partie

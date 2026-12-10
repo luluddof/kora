@@ -1166,26 +1166,55 @@ def band_radius(population: int, dist: float) -> int:
     return max(4, min(9, int(4 + 1.2 / max(0.2, dist - 1.0))))
 
 
+def shown_on_map(state, band) -> bool:
+    """Une unite que le joueur voit sur la carte : vivante, a lui, ou sous
+    ses yeux (entre deux semaines ; au milieu : glisse.shown_ids)."""
+    if band.population <= 0:
+        return False
+    return band.tribe_id == state.viewer or enemy_band_visible(state, band, state.viewer)
+
+
+def remember_week(state) -> None:
+    """LA SEMAINE MONTREE (Play._week_done, d'un coup avec la date et les
+    nombres ; 2026-12-10, tour 6 ter) : les unites qu'elle laisse voir, leurs
+    glissements (glisse.observe) et leurs pointes de marche (shown_heading),
+    meme si aucune image ne se dessine entre deux semaines (a la vitesse 5,
+    elles se suivent)."""
+    seen = []
+    heads = state.__dict__["_shown_heads"] = {}
+    for band in sorted(state.bands.values(), key=lambda b: b.id):
+        if shown_on_map(state, band):
+            seen.append(band.id)
+            head = band_heading(state, band)
+            heads[band.id] = None if head is None else (head[0], head[1], band.position)
+        glisse.observe(state, band)
+    glisse.keep_shown(state, seen)
+
+
 def band_screen_positions(state, yaw, pitch, roll, gcx, gcy, focal, dist) -> dict:
     # Bandes visibles par le joueur -> (x, y, rayon) a l'ecran. Plusieurs
     # bandes sur la meme case sont decalees pour rester cliquables une a une.
     out: dict = {}
     stack: dict = {}
+    # AU MILIEU D'UNE SEMAINE (glisse.held ; 2026-12-10, tour 6 ter) : les
+    # unites de la semaine montree, la ou elle les avait mises ; une unite
+    # morte ou entree dans la vue au milieu du pas attend la semaine montree
+    # (la pause defait la semaine : elle reapparaissait, ou disparaissait).
+    held = glisse.held(state)
+    then = glisse.shown_ids(state) if held else None
+    seen = []
     for band in sorted(state.bands.values(), key=lambda b: b.id):
-        if band.population <= 0:
+        if then is not None:
+            if band.id not in then:
+                continue
+        elif not shown_on_map(state, band):
             continue
-        if band.tribe_id != state.viewer and not enemy_band_visible(state, band, state.viewer):
-            continue
+        seen.append(band.id)
         # Le glissement (glisse.py) : une unite qui vient de bouger glisse le
         # long de son chemin au lieu de sauter de case en case.
         glisse.observe(state, band)
-        moving = glisse.place(state, band)
-        if moving is None:
-            # Son point (points.py) : n'importe ou, plus le centre d'une case.
-            moving = points.to_colrow(*points.point_of(state.world, band))
-            still = True
-        else:
-            still = False
+        # Son point (points.py) : n'importe ou, plus le centre d'une case.
+        moving, still = glisse.spot(state, band)
         pos = point_to_globe_screen(moving[0], moving[1], state.world, yaw, pitch, roll, gcx, gcy, focal, dist)
         if pos is None:
             continue
@@ -1194,6 +1223,8 @@ def band_screen_positions(state, yaw, pitch, roll, gcx, gcy, focal, dist) -> dic
         radius = band_radius(band.population, dist)
         shift = max(STACK_SHIFT, radius * 1.3)
         out[band.id] = (pos[0] + k * shift, pos[1] + k * shift * 0.45, radius)
+    if not held:
+        glisse.keep_shown(state, seen)
     spread = spread_tokens(out, dist <= LABEL_DIST)
     # SUR LE DISQUE, OU PAS DU TOUT (2026-12-08, deuxieme tour : au bord de la
     # planete, le jeton, sa couronne et son nombre flottaient a moitie dans
@@ -1249,6 +1280,25 @@ def spread_tokens(spots: dict, labels: bool = True) -> dict:
 # Le signe de la marche : il vise une case un peu plus loin sur le chemin
 # (la direction reste nette, meme de loin).
 HEADING_LOOKAHEAD = 2
+
+
+_NO_HEAD = object()
+
+
+def shown_heading(state, band):
+    """(la case vers laquelle la bande marche, le genre de sa marche, sa
+    case) de la semaine montree, ou None (band_heading) : au milieu d'une
+    semaine (glisse.held ; 2026-12-10, tour 6 ter), celui que la semaine
+    montree avait (la bande arrivee au milieu du pas perdait sa pointe, qui
+    revenait a la pause) ; entre deux semaines, le sien, retenu."""
+    memo = state.__dict__.setdefault("_shown_heads", {})
+    if glisse.held(state):
+        hit = memo.get(band.id, _NO_HEAD)
+        if hit is not _NO_HEAD:
+            return hit
+    head = band_heading(state, band)
+    memo[band.id] = None if head is None else (head[0], head[1], band.position)
+    return memo[band.id]
 
 
 def band_heading(state, band):

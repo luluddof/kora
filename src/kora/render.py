@@ -166,6 +166,8 @@ from src.kora.layout import (  # noqa: F401
     band_heading,
     band_radius,
     band_screen_positions,
+    remember_week,
+    shown_heading,
     cam_on,
     clamp_cam,
     col_pixel_width,
@@ -368,6 +370,8 @@ class Renderer:
         self._atlas = None
         self._atlas_key = None
         self._planet: Planet | None = None
+        # Une semaine defaite : ce qu'elle avait decouvert attend (week_undone).
+        self._fog_undone = False
         self._layer: pygame.Surface | None = None
         # LA PLANETE PAR LA CARTE GRAPHIQUE (2026-12-03, globe_gpu) : nette a
         # chaque image, refaite quand la vue ou ce qu'elle montre change
@@ -534,9 +538,18 @@ class Renderer:
         planet.res_on = self.map_mode == "ressources"
         planet.res_hidden = resources.hidden_for(state.tribes.get(getattr(state, "viewer", None))) if getattr(state, "tribes", None) else frozenset()
         planet.trade_on = self.map_mode == "commerce"
-        fog_gen = planet.sync_fog(state)
-        if planet.zones_on:
-            planet.sync_zones(state)
+        # AU MILIEU D'UNE SEMAINE (glisse.held ; 2026-12-10, tour 6 ter) : le
+        # brouillard et les zones de la semaine montree (la pause defait la
+        # semaine : la vue revenait en arriere) ; ils se prennent a la semaine
+        # montree (week_shown). Apres une semaine defaite, ce qu'elle avait
+        # decouvert attend qu'elle se refasse (planet.fog_grow, week_undone).
+        if glisse.held(state):
+            fog_gen = planet.fog_gen
+        else:
+            planet.fog_grow = not self._fog_undone
+            fog_gen = planet.sync_fog(state)
+            if planet.zones_on:
+                planet.sync_zones(state)
         view_key = (sw, sh, yaw, pitch, roll, dist)
         fields_gen = planet.sync_fields(self._seen_fields(state))
         layer = self._layer
@@ -1262,12 +1275,13 @@ class Renderer:
                     _ring(self.screen, (230, 70, 60), ix, iy, radius + 5, band.village)
                 elif band.loyalty < chiefs.OBEY:
                     _ring(self.screen, (235, 160, 60), ix, iy, radius + 5, band.village)
-            heading = band_heading(state, band)
+            # Le signe de la marche de la semaine montree (shown_heading).
+            heading = shown_heading(state, band)
             if heading is not None:
                 # Le signe de la marche : une petite pointe au bord du jeton, vers ou va l'unite.
                 to = hex_to_globe_screen(heading[0], state.world, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
                 if to is not None:
-                    base = hex_to_globe_screen(band.position, state.world, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
+                    base = hex_to_globe_screen(heading[2], state.world, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
                     if base is not None:
                         tone = {"repli": C.mauvais, "retour": C.lin}.get(heading[1], C.os)
                         heads.append((ix, iy, radius + (3 if band.kind == "armee" else 0), to[0] - base[0], to[1] - base[1], tone))
@@ -1461,7 +1475,7 @@ class Renderer:
             if any(_contains(c, spot[0], spot[1]) for c in self.panel_rects()):
                 # Sous l'arbre, un ecran : on regarde le panneau, pas la carte.
                 return
-        place = glisse.place(state, band) or points.to_colrow(*points.point_of(state.world, band))
+        place = glisse.spot(state, band)[0]
         x, y, z = rotate_xyz(*offset_to_xyz(place[0], place[1], state.world.width, state.world.height), yaw, pitch, roll)
         m = FINDER_MARGIN
         box = (m, HUD_HEIGHT + m, w - m, h - m)
@@ -2426,8 +2440,10 @@ class Renderer:
         globe_roll: float = 0.0,
     ) -> None:
         """Le chemin d'une bande : une piste de points d'os, un repere au bout,
-        la duree de la marche."""
-        if not band.path:
+        la duree de la marche. Au milieu d'une semaine, celui de la semaine
+        montree (shown_route), parti d'ou le jeton est dessine."""
+        route = self.shown_route(state, band)
+        if not route:
             return
         world = state.world
         sw, sh = self.screen.get_size()
@@ -2435,15 +2451,7 @@ class Renderer:
         # Le chemin en courbe (glisse.smooth) : il contourne comme le chemin,
         # sans l'escalier des cases ; il part d'ou l'unite glisse.
         start = glisse.place(state, band)
-        # Le trajet qu'elle fera (points.route : droit quand ca ne coute pas
-        # plus, sinon il contourne) ; calcule quand il change, pas a chaque
-        # image.
-        key = (id(state), band.id, state.tick_count, len(band.path), band.aim_u, band.aim_v, band.fu, band.fv, band.position)
-        if getattr(self, "_route_key", None) != key:
-            tribe_ = state.tribes.get(band.tribe_id)
-            self._route_key = key
-            self._route = points.route(world, band, bool(tribe_ and tribe_.cabotage), costs_of(state, band.tribe_id))
-        line = glisse._points(world, self._route)
+        line = glisse._points(world, route)
         if start is not None:
             line[0] = start
         pts = []
@@ -2479,10 +2487,7 @@ class Renderer:
             # PRISE ENTRE DEUX SEMAINES (shown_between_weeks ; 2026-12-10, le jeu
             # pilote : au milieu d'une semaine, la bande deja avancee, le bout
             # du chemin disait "1 semaine" et sa fiche "arrivee : 2 sem.").
-            weeks = shown_between_weeks(state, f"marche:{band.id}", lambda: travel_weeks(
-                state.world, band.position, band.path, water_ok=bool(tribe and tribe.cabotage), costs=costs_of(state, band.tribe_id),
-                point=points.point_of(state.world, band), aim=points.aim_of(state.world, band),
-            ))
+            weeks = self.march_weeks(state, band)
             unit = "semaine" if weeks <= 1 else "semaines"
             font = theme.font("petit_gras")
             text = f"{weeks} {unit}"
@@ -2512,6 +2517,67 @@ class Renderer:
                     keep.append((lx - 2, ly - 2, lw + 4, lh + 4))
             if keep is not None:
                 keep.append((ex - 9, ey - 9, 18, 18))
+
+    def shown_route(self, state, band):
+        """Le trajet que la bande fera (points.route : droit quand ca ne coute
+        pas plus, sinon il contourne), ou None sans chemin ; calcule quand il
+        change, pas a chaque image. AU MILIEU D'UNE SEMAINE (glisse.held ;
+        2026-12-10, tour 6 ter) : celui de la semaine montree (pris a la
+        semaine montree : week_shown), pas celui du milieu du pas (la bande
+        deja avancee, ou arrivee : le chemin raccourcissait ou disparaissait,
+        puis revenait a la pause)."""
+        routes = self.__dict__.setdefault("_routes", {})
+        hit = routes.get(band.id)
+        if glisse.held(state) and hit is not None and hit[0][0] == id(state):
+            return hit[1]
+        if not band.path:
+            key, route = (id(state), band.id, None), None
+        else:
+            key = (id(state), band.id, state.tick_count, len(band.path), band.aim_u, band.aim_v, band.fu, band.fv, band.position)
+            if hit is not None and hit[0] == key:
+                return hit[1]
+            tribe_ = state.tribes.get(band.tribe_id)
+            route = points.route(state.world, band, bool(tribe_ and tribe_.cabotage), costs_of(state, band.tribe_id))
+        if len(routes) > 32:
+            routes.clear()
+        routes[band.id] = (key, route)
+        return route
+
+    def march_weeks(self, state, band) -> int:
+        """Les semaines de la marche, au bout du chemin, PRISES ENTRE DEUX
+        SEMAINES (shown_between_weeks ; 2026-12-10, le jeu pilote : au milieu
+        d'une semaine, la bande deja avancee, le bout du chemin disait "1
+        semaine" et sa fiche "arrivee : 2 sem.")."""
+        tribe = state.tribes.get(band.tribe_id)
+        return shown_between_weeks(state, f"marche:{band.id}", lambda: travel_weeks(
+            state.world, band.position, band.path, water_ok=bool(tribe and tribe.cabotage), costs=costs_of(state, band.tribe_id),
+            point=points.point_of(state.world, band), aim=points.aim_of(state.world, band),
+        ))
+
+    def week_shown(self, state, selected_id=None) -> None:
+        """LA SEMAINE MONTREE (Play._week_done, d'un coup avec la date et les
+        nombres ; 2026-12-10, tour 6 ter) : ce que la carte garde jusqu'a la
+        suivante, meme si aucune image ne se dessine entre deux semaines (a la
+        vitesse 5, elles se suivent) : les unites et leurs glissements
+        (layout.remember_week), le brouillard et les zones, le trajet de la
+        bande choisie et sa duree."""
+        remember_week(state)
+        self._fog_undone = False
+        planet = self._planet
+        if planet is not None and planet.world is state.world:
+            planet.fog_grow = True
+            planet.sync_fog(state)
+            if planet.zones_on:
+                planet.sync_zones(state)
+        band = state.bands.get(selected_id) if selected_id is not None else None
+        if band is not None and self.shown_route(state, band) and band.path:
+            self.march_weeks(state, band)
+
+    def week_undone(self) -> None:
+        """La semaine commencee s'est defaite (Play._week_undone) : ce qu'elle
+        avait decouvert (la vue n'est pas dans la copie de la semaine,
+        sim.snapshot) ne se montre pas avant qu'elle se refasse."""
+        self._fog_undone = True
 
     def draw_advice_marks(self, state, band, spots, zoom, globe_yaw, globe_pitch, globe_roll) -> None:
         """LE REPERE DU CONSEIL SUR LA CARTE (2026-12-09, le joueur : "un

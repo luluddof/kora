@@ -47,7 +47,7 @@ from src.kora import (
     villages,
     wars,
 )
-from src.kora import points
+from src.kora import glisse, points
 from src.kora.gamestate import log_of
 from src.kora.globe import HEX_ROW_SHIFT, lonlat_from_offset, north_up_holding, ray_point, view_params
 from src.kora.layout import FILTER_BY_HIT, HUD_HEIGHT, TREE_ZOOM_STEP, band_screen_positions, clamp_people_top, people_thumb, side_hit, side_layout, zoom_at
@@ -197,8 +197,9 @@ class ScreenClicks(WindowDrag):
         self.look_at(*north_up_holding(lon, lat, point, self.globe_yaw, self.globe_pitch))
 
     def look_band_free(self, band) -> None:
-        """Le jeton de l'unite (son point, points.py) au milieu de la carte libre."""
-        self.look_free(*points.to_colrow(*points.point_of(self.state.world, band)))
+        """Le jeton de l'unite (son point, points.py ; celui de la semaine
+        montree : glisse.shown_point) au milieu de la carte libre."""
+        self.look_free(*glisse.shown_point(self.state, band))
 
     def panel_follow(self) -> None:
         """LE PANNEAU NE CACHE PAS LA BANDE CHOISIE (2026-12-08, troisieme

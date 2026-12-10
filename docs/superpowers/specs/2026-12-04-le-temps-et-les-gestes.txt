@@ -17,6 +17,9 @@ sans avoir ete ouverte, "le clan" dans les ordres).
 Septieme tour : du 2026-12-09 au 2026-12-10 (section 13 : les fenetres
 deplacables, la bulle de la pause en trois lignes, la fusion de l'arbre et
 ce qu'elle demandait au temps).
+Huitieme tour (tour 6 ter) : 2026-12-10 (section 14 : la bande en marche
+qui reculait quand on met en pause ; la vitesse 5 sur sa partie de l'an 6,
+mesuree quand le temps tourne vraiment).
 
 Les cinq defauts (sa partie, 1536 x 864, son ecran) :
   1. Le temps repart tout seul au chargement d'une partie.
@@ -1893,6 +1896,257 @@ dit "Pause" apres "Apprendre" ; un test qui echouait 2 fois sur 15).
     moment de reporter les notes). Apres le dernier changement (les
     nouvelles et la fiche de la bande) : test_fenetres, test_band_ui,
     test_promesses_et_bords, test_nombres : 102 passes.
+  - L'EMPREINTE (tools/empreinte.py check empreinte.json) : IDENTIQUE (robot
+    sur 417 semaines, idle sur 313) : la simulation n'a pas change.
+  - ACCENTS --dry : 0 texte a changer.
+
+14. HUITIEME TOUR (tour 6 ter, 2026-12-10) : la bande en marche qui reculait
+    quand on met en pause ; la vitesse 5 sur sa partie de l'an 6
+-------------------------------------------------------------------------
+Les deux demandes (le coordinateur, apres la fusion de tout le tour 6 dans
+essai/assemblage, fusionnee ici) :
+  1. UNE BANDE EN MARCHE RECULE QUAND ON MET EN PAUSE (environ 230 px sur sa
+     partie de l'an 6, l'agent des nombres, sa spec 10.11). A l'ecran, rien
+     ne doit reculer ni avancer pendant la pause ; la bande reste la ou on
+     la voyait au moment d'Espace, et la reprise repart de la sans saut.
+     Meme famille, ailleurs : tout ce qui se dessine d'apres l'etat au
+     milieu d'un pas.
+  2. LA VITESSE 5 SUR SA PARTIE DE L'AN 6 (une famine en cours) : combien
+     de semaines par seconde quand le temps tourne vraiment, les pauses
+     venues seules retirees, contre main (0.34.0), dans la vraie boucle a
+     1536 x 864 ; corriger les outils s'ils mesuraient la pause.
+
+14.1 LES CAUSES
+  - LA BANDE QUI RECULE. La semaine se calcule en morceaux et l'ecran
+    dessine entre deux (sim.TickRunner). Au milieu du pas, la bande a deja
+    bouge ; glisse.observe le voyait a l'image suivante et lancait le
+    glissement vers cette position du milieu de semaine. Espace au milieu
+    d'un pas defait la semaine (la regle du sixieme tour : la pause rend la
+    semaine montree) : la bande revient a son depart, observe voit ce
+    nouveau changement, et la fait glisser EN ARRIERE (le recul). A la
+    reprise, la semaine se refait et elle glisse en avant de nouveau.
+  - LA MEME FAMILLE, TROUVEE AILLEURS (tout ce qui lisait l'etat vivant au
+    milieu d'un pas) : le chemin dessine (band.path, raccourci au milieu de
+    la semaine, puis rallonge par la pause), la duree au bout du chemin
+    (les semaines de marche), la pointe de la marche sur le jeton (le cap),
+    le brouillard et les zones (les cases vues au milieu du pas restaient
+    decouvertes apres la pause, et la carte se redessinait), le repere de
+    la bande et la camera qui la suit (la position vivante). Les nombres de
+    la fiche, eux, lisaient deja la semaine montree (tour 6).
+  - A LA VITESSE 5, deux semaines peuvent se suivre sans aucune image entre
+    elles : ce qui n'est lu qu'entre deux images manque une semaine (le
+    glissement partait de l'avant-derniere).
+  - LE GLISSEMENT EN PAUSE (trouve en jouant, 14.3) : le glissement d'une
+    semaine montree continuait pendant la pause (son horloge ne s'arrete
+    pas), et a la reprise, place() lisait l'ancien depart avant de le
+    decaler : un saut de 170 px a la relance, a la vitesse 5.
+  - LA MESURE DE LA VITESSE 5 : essai_joueur comptait le temps en pause
+    (sa partie de l'an 6 a une famine : une pause venue seule arretait le
+    temps pour le reste des gestes de la vitesse, sans le dire) ;
+    moteur.py images faisait avancer le temps d'un pas fixe et ne disait
+    pas les semaines par seconde.
+
+14.2 CE QUI CHANGE
+  - glisse.py (LA SEMAINE MONTREE, ET RIEN D'AUTRE) :
+      . held(state) : au milieu d'une semaine (le pas, ou l'image de la
+        semaine finie qui se prend), rien ne s'observe ; chaque unite reste
+        ou la semaine montree l'avait mise (ou glisse vers elle) ;
+      . les glissements partent a la semaine montree (Renderer.week_shown,
+        appele par Play._week_done, d'un coup, avec la date et les
+        nombres), meme sans image entre deux semaines ;
+      . EN PAUSE, LE GLISSEMENT SE FIGE (_moment : l'horloge des
+        glissements s'arrete, et repart a la relance la ou elle etait) ;
+        une pause venue seule a la fin d'une semaine (une carte, une
+        famine) laisse finir les glissements de cette semaine (play_out) :
+        la bande arrive la ou la date et la fiche la disent, puis plus
+        rien ne bouge ;
+      . un glissement qui en suit un autre part d'ou l'unite est dessinee
+        (le reste de l'ancien, puis le nouveau) : jamais de saut en avant ;
+      . la duree d'un glissement est celle d'une semaine a la vitesse
+        choisie, meme en pause.
+  - layout.py : remember_week (les unites montrees, leur cap) ;
+    band_screen_positions ne montre au milieu d'un pas que les unites de la
+    semaine montree ; shown_heading (la pointe de la marche, gardee de la
+    semaine montree).
+  - render.py : shown_route (le chemin de la semaine montree, garde au
+    milieu d'un pas), march_weeks (la duree au bout du chemin : celle de
+    la semaine montree), week_shown et week_undone ; le brouillard et les
+    zones ne se mettent a jour qu'a la semaine montree (globe_draw :
+    Planet.fog_grow) ; le repere de la bande lit glisse.spot.
+  - partie.py : _week_done appelle Renderer.week_shown, puis play_out si la
+    semaine s'est arretee seule ; _week_undone appelle week_undone.
+  - partie_carte.py, partie_ecrans.py : la camera qui suit la bande (look
+    band) vise la bande dessinee (glisse.shown_point), pas la vivante.
+  - tools/moteur.py images : le vrai temps entre deux images ; les pauses
+    venues seules sont relevees, comptees, et leur temps retire ; le
+    rapport dit le dessin et le calcul par image, et "N semaines en X s de
+    temps qui tourne (... par seconde ; 10 promises)".
+  - tools/essai_joueur.py : LE TEMPS (a chaque vitesse, les semaines par
+    seconde quand le temps tourne vraiment ; une pause venue seule est
+    relevee aussitot, comptee, et son temps retire ; le rapport le dit).
+    Le temps tourne donc pendant les gestes, et l'image nette de reference
+    (prise a la fin de l'essai) montrait la partie des dizaines de semaines
+    plus tard (l'ete contre l'hiver : 21 et 22 faux echecs, "la carte perd
+    du detail", "aretes de bloc", sur le code d'avant comme sur la
+    branche) : chaque image prise garde maintenant l'instant montre
+    (sim.snapshot, ou la copie du debut de la semaine qui se calcule), et
+    la reference se fait sur cet instant (sim._restore). Le temps de
+    l'outil (copies, instants) est retire du temps des images. Essaye sur
+    sa partie de l'an 6 (vitesses 1 et 5) : la part des pixels loin de
+    l'image nette tombe de 93-99 % a 0-5 % (la meme date des deux cotes),
+    les echecs de 22 a 9. Ceux qui restent : la carte un peu floue pendant
+    un glisser a la vitesse 1 (70 et 72 %, le seuil est 75), une image de
+    116 ms, et des "aretes de bloc" qui sont l'interface, pas la carte (les
+    nouvelles en bas a droite et la bulle du survol vivent au temps vrai,
+    l'image nette ne les a pas : le detecteur ne les ecarte pas encore).
+  Interface et outils seulement : la partie ne change pas (empreinte
+  IDENTIQUE, 14.6).
+
+14.3 COMMENT C'EST VERIFIE
+  - TROIS TESTS QUI ECHOUENT AVANT (tests/test_pause_et_saison.py ; une
+    vallee de 160 x 96, une bande qui marche 30 rangees, la vraie boucle,
+    l'horloge des glissements tenue par le test), joues aussi sur le code
+    d'avant (essai/assemblage, efa0ce9) :
+      . test_space_mid_week_leaves_a_marching_band_where_it_was_seen :
+        avant, la bande bouge de 10 px en pause (elle recule) ; maintenant
+        0 a Espace, 0 pendant la pause, et pas de saut a la reprise ;
+      . test_space_during_a_glide_freezes_it_and_the_restart_goes_on_from_there :
+        avant, un saut de 171 px a la reprise ; maintenant, la reprise
+        repart du point fige ;
+      . test_a_pause_that_comes_alone_lets_the_week_glide_to_its_end :
+        avant, la semaine montree ne glissait pas du tout (aucun
+        glissement) ; maintenant elle glisse jusqu'au bout, puis plus rien.
+  - JOUE PAR partie_pilotee SUR UNE COPIE DE SA PARTIE DE L'AN 6 (an 6,
+    semaine 20 ; APPDATA isole ; 1536 x 864 ; le jeu entier, de l'ecran
+    titre a la partie). Une trace de chaque image dessinee (ou est dessine
+    le jeton de la bande choisie, la semaine, la pause, le milieu d'un pas)
+    et une image apres chaque ordre. La bande choisie (le clan de 50) recoit
+    un ordre de marche, puis Espace plusieurs fois au milieu des semaines :
+      . VITESSE 1 : quatre pauses d'Espace : 0,0 px a l'image d'Espace,
+        0,0 px pendant la pause ; aux reprises, aucun saut (le plus grand
+        pas d'une image : 20 px, un glissement ordinaire sur une image de
+        75 ms). Une pause venue seule ("Pause : decision") a laisse finir le
+        glissement de sa semaine (175 px en une demi-seconde), comme voulu ;
+        l'Espace qui la suivait a ete garde (la garde du sixieme tour).
+      . VITESSE 5, deux fois (une marche courte, puis une marche de cinq
+        semaines) : dix pauses d'Espace, 0,0 px pendant chacune ; chaque
+        reprise repart du point ou la pause l'avait laissee. Une seule
+        image d'Espace montre la bande 44 px plus loin que l'image d'avant :
+        l'outil prend une image de l'ecran entre deux ordres (205 ms sans
+        image dessinee) et le glissement avait avance d'autant ; le joueur,
+        lui, voit les images entre deux.
+      . LES IMAGES REGARDEES (avant / apres Espace, la pause, la reprise,
+        cote a cote) : t8/espace_vitesse5.png et t8/espace_vitesse5_b.png
+        (dans le dossier des essais de ce tour) : la bande, son chemin, la
+        duree au bout ("3 semaines") ne bougent pas en pause ; la fiche dit
+        les memes nombres.
+      . CE QUI CHANGE ENCORE EN PAUSE, compte pixel par pixel sur la carte
+        entre l'image d'Espace et celle 1,2 s plus tard : rien dans trois
+        pauses sur cinq ; dans les deux autres, le repere du conseil du plan
+        d'hiver (la ligne pointillee de la bande au lieu conseille) apparait
+        ou change de lieu : le plan du mois se calcule en morceaux apres la
+        semaine (14.4).
+  - LA VITESSE 5, MESUREE (14.5).
+  - Pas joue a la souris dans l'exe, pas de testeur qui ne connait pas le
+    code : le joueur se servait de l'ordinateur (ni fenetre visible, ni
+    souris, ni exe a construire). La preuve est la partie pilotee.
+
+14.4 CE QUI RESTE IMPARFAIT
+  - A LA VITESSE 5, LA BANDE AVANCE PAR BONDS : un glissement dure une
+    semaine a la vitesse promise (0,1 s a la vitesse 5), mais sur sa partie
+    de l'an 6 les semaines viennent toutes les 0,2 a 0,6 s (14.5) : la
+    bande glisse en 0,1 s puis attend (jusqu'a 71 px d'une image a
+    l'autre, dans la partie pilotee ou elles venaient toutes les 0,6 s). C'etait deja ainsi sur main. A faire : la duree du glissement
+    prise sur l'intervalle mesure entre deux semaines montrees.
+  - Une pause venue seule laisse finir le glissement de sa semaine (voulu :
+    la bande arrive ou la fiche et la date la disent) ; Espace, lui, fige
+    tout de suite.
+  - Le repere du conseil du plan d'hiver apparait ou change de lieu
+    quelques images apres le debut d'une pause (le plan se calcule en
+    morceaux apres la semaine ; ce n'est pas un recul, c'est un retard).
+  - Une unite qui nait ou meurt au milieu d'un pas ne se montre (ou ne
+    disparait) qu'a la semaine montree.
+  - Les saisons sur la planete et les champs des villages se lisent encore
+    vivants au milieu d'une semaine (une image en avance au plus).
+  - Apres une pause qui defait la semaine, le terrain decouvert par un
+    ordre donne en pause attend la semaine suivante pour s'eclaircir.
+  - LA VITESSE 5 NE TIENT PAS SA PROMESSE sur sa partie de l'an 6 (14.5) :
+    de 1,5 a 4,8 semaines par seconde sur la branche selon la charge de la
+    machine (10 promises), un tiers de moins que main en moyenne ; et le
+    temps s'y arrete seul toutes les dix semaines environ (des decisions,
+    une famine). La vitesse 1 tient ses 2 semaines par seconde quand la
+    machine n'est pas chargee (1,5 quand elle l'est ; main : 1,9 a 2,1).
+  - L'ESSAI DU JOUEUR (essai_joueur) compare les images des gestes a une
+    image nette du MEME instant (14.2), mais le brouillard n'est pas dans
+    cet instant (sim.snapshot ne copie pas ce qui a ete vu) : le terrain
+    decouvert entre l'image et la fin de l'essai reste decouvert sur
+    l'image nette.
+
+14.5 LA VITESSE 5 SUR SA PARTIE DE L'AN 6 : LES FAITS
+  - LA MESURE (outils/debit2.py, dans le dossier des essais de ce tour : la
+    vraie boucle Play.run a 1536 x 864, sans fenetre ; 15 s a la vitesse 5
+    puis 15 s a la vitesse 1 ; les pauses venues seules relevees aussitot
+    et leur temps retire ; main 0.34.0 et la branche en alternance, quatre
+    fois). Des suites de tests d'autres agents tournaient en meme temps sur
+    la machine (aux deux premiers passages, l'une tenait 17 Go de memoire
+    et la moitie du processeur) : les nombres absolus varient du simple au
+    double d'un passage a l'autre ; la comparaison alternee tient mieux.
+                          vitesse 5 (10 promises)      vitesse 1 (2 promises)
+      main 0.34.0         3,60  2,46  5,99  4,53       1,86  2,13  2,13  2,07
+      la branche          1,55  1,55  4,80  2,55       1,47  1,60  2,08  2,14
+    (semaines par seconde de temps qui tourne.) En moyenne a la vitesse 5 :
+    4,1 sur main, 2,6 sur la branche. Une semaine coute (le calcul seul,
+    step_ms) de 78 a 142 ms sur main et de 174 a 227 ms sur la branche ;
+    le calcul recoit de 330 a 500 ms par seconde (8 a 10 ms d'une image de
+    18 a 21 ms : la regle du budget par image garde l'image fluide). La
+    semaine montree (week_shown, ce tour) coute 3 a 5 ms en moyenne, 28 ms
+    au pire.
+    moteur.py images (corrige), la branche, 600 images : 23 semaines en
+    12,1 s de temps qui tourne, 1,9 par seconde ; 20 ms par image.
+    essai_joueur (corrige ; les gestes d'un joueur, la vitesse 1 puis la
+    5) : la branche 2,05 puis 4,05 semaines par seconde ; le code d'avant
+    ce tour (efa0ce9) 2,01 puis 4,04 : ce tour ne coute rien au temps
+    (un dernier essai, plus charge : 1,90 puis 3,57).
+  - LE TEMPS S'ARRETE SEUL SOUVENT, SUR LA BRANCHE SEULEMENT : de 2 a 7
+    pauses venues seules par passage de 15 s (aucune sur main). Relevees
+    (une sonde, 52 semaines a la vitesse 5) : une decision (semaine 280),
+    la meme 15 semaines plus tard (295, non decidee : la sonde ne decide
+    pas), une famine (307), une autre decision (312), la meme (327). Pour
+    le joueur a la vitesse 5, le temps s'arrete seul toutes les dix
+    semaines environ, quelques secondes de jeu : c'est la vitesse qu'il
+    ressent, plus que le debit.
+  - CE N'EST PAS LA PAUSE QUI FAUSSAIT TOUT, mais elle faussait les outils
+    (14.1) : corriges, ils disent maintenant les semaines par seconde de
+    temps qui tourne et les pauses retirees.
+  - OU PASSE LE TEMPS (cProfile, 26 semaines de sa partie de l'an 6) : main
+    5,7 s, la branche 9,3 s. La difference est presque toute dans les
+    previsions du tour 6 (situations._risks_steps, 3,9 s) : le plan d'hiver
+    de la famine (plan_of, winter_plan : 2,8 s pour 7 plans, un par mois et
+    par bande ; dedans, les previsions des vivres bands.forecast_steps 2,4 s,
+    la recherche d'une terre _land_search_steps 2,0 s, le partage
+    _split_steps 1,2 s) et les previsions des risques
+    (bands.risk_forecast_steps 1,0 s). Le reste (la recolte, l'epuisement,
+    l'IA) est le meme que sur main.
+  - POURQUOI LA VITESSE 5 NE PEUT PAS DONNER 10 : 10 semaines a 110-175 ms,
+    c'est 1,1 a 1,75 s de calcul par seconde, plus qu'un coeur ; meme tout
+    le temps d'une image donne au calcul, la branche plafonnerait vers 5,7
+    semaines par seconde. Le chemin : rendre la semaine moins chere
+    (essai/opti-sim, a venir, pas fusionne ici) et le plan d'hiver (le
+    calculer moins souvent, ou seulement pour la bande choisie).
+
+14.6 LA SUITE, L'EMPREINTE
+  - LES TESTS DES FICHIERS TOUCHES (28 fichiers, en deux morceaux) : 282
+    passes ; puis 238 passes et 2 echecs :
+      . test_sans_grille::test_a_unit_glides_along_a_smooth_path (une
+        horloge d'essai sans vitesse) : glisse lit ticks_per_second quand
+        l'horloge n'a pas de vitesse ; 5 passes ensuite ;
+      . test_vitesse_dessin::test_the_sharp_image_in_pieces_is_the_whole_image
+        (un octet differe entre l'image nette faite par morceaux et d'un
+        coup) : PAS DE CE TOUR. Il echoue deja sur efa0ce9 (essai/assemblage,
+        avant ce tour) ; il passe sur main 0.34.0, e5d4500 et 9d12826
+        (essai/temps, tour 6) ; il echoue sur 9ce0e1b (essai/temps, tour 5),
+        2b1d8e3 (l'arbre), 596e81d et b056666 (les nombres). A chercher par
+        celui qui a fusionne.
   - L'EMPREINTE (tools/empreinte.py check empreinte.json) : IDENTIQUE (robot
     sur 417 semaines, idle sur 313) : la simulation n'a pas change.
   - ACCENTS --dry : 0 texte a changer.

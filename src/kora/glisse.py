@@ -11,6 +11,26 @@ dessine (Renderer.draw_path) suit la meme courbe (smooth). Depuis la 0.30.0
 l'unite marche tout droit quand ca ne coute pas plus (points.py : le chemin
 redresse) : le glissement suit le trajet fait (note par points.march), le chemin
 dessine celui qu'elle fera (points.route).
+LA SEMAINE MONTREE, ET RIEN D'AUTRE (2026-12-10, tour 6 ter ; l'agent des
+nombres, sa partie de l'an 6 : Espace au milieu d'une semaine, la bande en
+marche reculait de 230 px). La semaine se calcule en morceaux et l'ecran
+dessine entre deux (sim.TickRunner) ; la bande avait deja bouge au milieu du
+pas, et le glissement partait aussitot ; la pause defait la semaine (la
+regle du sixieme tour), la bande revenait a son depart, et glissait en
+arriere. Maintenant :
+  - AU MILIEU D'UNE SEMAINE (held : le pas, ou l'image de la semaine finie
+    qui se prend, gamestate.screen_held), rien ne s'observe : chaque unite
+    reste ou la semaine montree l'avait mise (ou glisse vers elle) ;
+  - LA SEMAINE MONTREE (week_shown, Play._week_done : a la fin de son
+    image, d'un coup, avec la date et les nombres) lance les glissements,
+    meme sans image entre deux semaines (les semaines qui se suivent a la
+    vitesse 5) ;
+  - EN PAUSE, LE GLISSEMENT SE FIGE (_moment) : il reprend a la relance la
+    ou il s'etait arrete ; une pause venue seule a la fin d'une semaine (une
+    carte, une famine) laisse finir les glissements de cette semaine
+    (play_out) : la bande arrive la ou la date et la fiche la disent ;
+  - UN GLISSEMENT QUI EN SUIT UN AUTRE part d'ou l'unite est dessinee (le
+    reste de l'ancien, puis le nouveau) : jamais de saut en avant.
 Interface seulement : la partie ne change pas, le temps de l'ecran ne
 compte que pour l'image (le jeu reste deterministe). N'importe pas pygame.
 """
@@ -21,7 +41,11 @@ import math
 import time
 
 from src.kora import points
+from src.kora.clock import WEEKS_PER_SECOND
 from src.kora.types import Hex
+
+# L'horloge de l'ecran (les tests y mettent la leur).
+_clock = time.perf_counter
 
 MAX_SECONDS = 1.2
 # Au-dela de tant de cases d'un coup, ce n'est pas une marche (une partie
@@ -32,13 +56,48 @@ STEPS = 6
 
 
 def _books(state) -> tuple:
-    """(positions vues, glissements) : gardes SUR la partie (une autre
-    partie, meme a la meme adresse en memoire, a les siens). Pas un champ :
-    rien n'est sauvegarde."""
+    """(positions vues, glissements, la pause, les unites montrees) : gardes
+    SUR la partie (une autre partie, meme a la meme adresse en memoire, a les
+    siens). Pas un champ : rien n'est sauvegarde. La pause : {"at": le moment
+    ou le glissement s'est fige}. Les unites montrees : {"ids": celles que
+    la semaine montree laissait voir} (None : pas encore prises)."""
     books = state.__dict__.get("_glisse")
     if books is None:
-        books = state.__dict__["_glisse"] = ({}, {})
+        books = state.__dict__["_glisse"] = ({}, {}, {"at": None}, {"ids": None})
     return books
+
+
+def held(state) -> bool:
+    """L'ecran dessine une semaine pas encore montree : son pas (state
+    "_mid_step", sim.TickRunner) ou son image qui se prend (state
+    "_screen_hold", gamestate.screen_held). Ce qu'il dessine alors est la
+    semaine montree, jamais l'etat du milieu du pas."""
+    d = state.__dict__
+    return "_mid_step" in d or "_screen_hold" in d
+
+
+def _moment(state, now: float | None = None) -> float:
+    """L'heure du glissement : celle de l'ecran, figee en pause (le temps
+    arrete, rien n'avance ni ne recule) ; a la relance, les glissements
+    repartent d'ou ils s'etaient figes."""
+    now = _clock() if now is None else now
+    pause = _books(state)[2]
+    if state.clock.paused:
+        if pause["at"] is None:
+            if now < pause.get("free", 0.0):
+                # Une pause venue seule a la fin de la semaine (play_out) :
+                # ses glissements vont jusqu'au bout.
+                return now
+            pause["at"] = now
+        return pause["at"]
+    pause["free"] = 0.0
+    if pause["at"] is not None:
+        shift = now - pause["at"]
+        glides = _books(state)[1]
+        for key, (curve, t0, dur) in list(glides.items()):
+            glides[key] = (curve, t0 + shift, dur)
+        pause["at"] = None
+    return now
 
 
 def _points(world, spots) -> list:
@@ -93,10 +152,27 @@ def _along(curve: list, frac: float):
     return curve[-1]
 
 
+def play_out(state, now: float | None = None) -> None:
+    """LE TEMPS S'ARRETE SEUL A LA FIN DE LA SEMAINE (une carte, une famine,
+    le tutoriel : Play._week_done) : les glissements de la semaine montree
+    vont jusqu'au bout (la bande arrive la ou la fiche et la date la
+    disent), puis plus rien ne bouge. Espace, lui, fige tout de suite."""
+    now = _clock() if now is None else now
+    glides = _books(state)[1]
+    pause = _books(state)[2]
+    if pause["at"] is not None:
+        return
+    pause["free"] = max([now] + [t0 + dur for _curve, t0, dur in glides.values()])
+
+
 def observe(state, band, now: float | None = None) -> None:
-    """A chaque image : une position qui a change lance un glissement le long
-    du chemin fait (le chemin d'avant, jusqu'a la nouvelle position)."""
-    track, glides = _books(state)
+    """A chaque image entre deux semaines (et a la semaine montree :
+    week_shown) : une position qui a change lance un glissement le long du
+    chemin fait (le chemin d'avant, jusqu'a la nouvelle position). Au milieu
+    d'une semaine (held), rien : la bande reste celle de la semaine montree."""
+    if held(state):
+        return
+    track, glides = _books(state)[:2]
     key = band.id
     world = state.world
     pos = points.point_of(world, band)
@@ -116,32 +192,96 @@ def observe(state, band, now: float | None = None) -> None:
                 now_path = tuple(band.path)
                 gone = len(path) - len(now_path) if path[len(path) - len(now_path):] == now_path else 0
                 trail = [old, *[h for h in path[:gone] if points.center(h) != pos], pos] if gone else [old, pos]
-            rate = state.clock.ticks_per_second() if not state.clock.paused else 0.0
+            # La duree d'une semaine a la vitesse choisie, meme en pause (le
+            # glissement attend la relance : _moment).
+            speed = getattr(state.clock, "speed", None)
+            rate = WEEKS_PER_SECOND.get(speed, 2) if speed is not None else state.clock.ticks_per_second()
             dur = min(MAX_SECONDS, 1.0 / rate) if rate > 0 else 0.4
-            now = time.perf_counter() if now is None else now
-            glides[key] = (smooth(_points(world, trail)), now, dur)
+            now = _moment(state, now)
+            curve = smooth(_points(world, trail))
+            going = glides.get(key)
+            if going is not None and going[2] > 0:
+                # Un glissement en cours : le nouveau part d'ou l'unite est
+                # dessinee (le reste de l'ancien), jamais d'un saut en avant.
+                rest = _rest(going[0], (now - going[1]) / going[2])
+                if rest and curve:
+                    dc, dr = curve[0][0] - rest[-1][0], curve[0][1] - rest[-1][1]
+                    curve = [(c + dc, r + dr) for c, r in rest[:-1]] + curve
+            glides[key] = (curve, now, dur)
         else:
             glides.pop(key, None)
     track[key] = (pos, tuple(band.path))
 
 
+def _rest(curve: list, frac: float) -> list:
+    """Ce qui reste de la courbe a partir de la fraction `frac` (le point
+    dessine, puis les suivants)."""
+    if frac >= 1.0 or len(curve) < 2:
+        return [curve[-1]] if curve else []
+    lengths = [math.dist(a, b) for a, b in zip(curve, curve[1:])]
+    goal = max(0.0, frac) * sum(lengths)
+    for i, d in enumerate(lengths):
+        if goal <= d and d > 0:
+            a, b = curve[i], curve[i + 1]
+            t = goal / d
+            return [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), *curve[i + 1:]]
+        goal -= d
+    return [curve[-1]]
+
+
 def place(state, band, now: float | None = None):
     """(colonne, rangee) a virgule ou montrer l'unite, ou None (a sa
-    position)."""
-    glides = _books(state)[1]
+    position). Au milieu d'une semaine (held), la ou la semaine montree
+    l'avait mise."""
+    track, glides = _books(state)[:2]
     key = band.id
-    glide = glides.get(key)
-    if glide is None:
-        return None
-    curve, t0, dur = glide
-    now = time.perf_counter() if now is None else now
-    frac = (now - t0) / dur if dur > 0 else 1.0
-    if frac >= 1.0:
+    if key in glides:
+        # L'heure d'abord : a la relance, elle decale les glissements figes ;
+        # lu avant, le depart d'avant la pause faisait filer le glissement
+        # d'un coup a son bout (170 px, la partie pilotee du tour 6 ter).
+        moment = _moment(state, now)
+        curve, t0, dur = glides[key]
+        frac = (moment - t0) / dur if dur > 0 else 1.0
+        if frac < 1.0:
+            return _along(curve, frac)
         del glides[key]
-        return None
-    return _along(curve, frac)
+    if held(state) and key in track:
+        return points.to_colrow(*track[key][0])
+    return None
+
+
+def spot(state, band, now: float | None = None) -> tuple:
+    """((colonne, rangee) a virgule ou dessiner l'unite, immobile ?) : son
+    glissement, sinon la position de la semaine montree (held), sinon la
+    sienne. Immobile : rien ne glisse (les jetons d'une meme case se
+    decalent alors pour rester cliquables, layout.band_screen_positions)."""
+    glides = _books(state)[1]
+    at = place(state, band, now)
+    if at is None:
+        return points.to_colrow(*points.point_of(state.world, band)), True
+    return at, band.id not in glides
+
+
+def shown_point(state, band) -> tuple:
+    """(colonne, rangee) a virgule de l'unite a la semaine montree (la ou
+    son glissement l'amene) : la camera y va (Tab, le panneau qui s'ouvre),
+    pas au point du milieu d'un pas, une semaine en avance sur le jeton."""
+    hit = _books(state)[0].get(band.id) if held(state) else None
+    return points.to_colrow(*(hit[0] if hit is not None else points.point_of(state.world, band)))
+
+
+def shown_ids(state):
+    """Les unites que la semaine montree laissait voir (keep_shown) ; None :
+    pas encore prises."""
+    return _books(state)[3]["ids"]
+
+
+def keep_shown(state, ids) -> None:
+    """Entre deux semaines : les unites montrees (held les garde)."""
+    _books(state)[3]["ids"] = frozenset(ids)
 
 
 def gliding(state) -> bool:
-    """Une unite glisse encore (l'ecran doit se redessiner)."""
-    return bool(_books(state)[1])
+    """Une unite glisse encore (l'ecran doit se redessiner) ; figee en
+    pause, non."""
+    return bool(_books(state)[1]) and not state.clock.paused
