@@ -2134,8 +2134,14 @@ def march_chips(target: dict, kind: str) -> list:
     part au loin) : le cap et les semaines de marche, puis ce qu'on trouve
     la-bas contre ici : la duree de l'hiver et ses vivres par semaine, une
     pointe qui dit s'ils montent ou descendent, vert si c'est mieux. La
-    phrase entiere est dans la bulle (details)."""
+    phrase entiere est dans la bulle (details). CE QUE LA MARCHE COUTE
+    (2026-12-09, tour 6 : une bande partie sans vivres en plein hiver meurt en
+    route) : les morts que la prevision compte en chemin (bands.forecast
+    "dead_walk", la meme que la fiche et "-4" au bout du chemin), en rouge,
+    juste apres la marche."""
     out = [Chip(f"{target['walk']} sem.", "neutre", cap=target["cap"])]
+    if target.get("dead_walk"):
+        out.append(Chip(f"−{target['dead_walk']} morts en route", "perte", "danger"))
     tone, arrow = _versus(target["weeks"], target["here_weeks"], lower_is_better=True)
     out.append(Chip(f"{target['weeks']} sem. (ici {target['here_weeks']})", tone, "hiver", arrow))
     tone, arrow = _versus(target["food"], target["here_food"])
@@ -2188,11 +2194,6 @@ def summary_chips(state, inst, opt: Option) -> list[tuple[str, str]]:
             if text:
                 none = void_reason(state, inst, e) or short_reason(state, inst, e).endswith(NOTHING)
                 out.append((text, "neutre" if none else effect_tone(e)))
-                if e[0] == "goto_warm" and not none:
-                    # Le prix de la marche, a part, en rouge : "-4 en route".
-                    target = _warm_of(state, _band(state, inst), e[1]) if _band(state, inst) is not None else None
-                    if target is not None and target.get("dead_walk"):
-                        out.append((f"−{target['dead_walk']} morts en route", "perte"))
         return out
 
     if opt.outcomes:
