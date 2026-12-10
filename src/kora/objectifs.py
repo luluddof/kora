@@ -84,6 +84,15 @@ def _memo(state, key: str, stamp, make):
 
 
 def _stamp(state, tribe) -> tuple:
+    """_base_stamp, et les numeros du plan d'hiver et des previsions de
+    l'ecran : ce que l'alerte et la barre des vivres lisent en plus."""
+    # Le plan d'hiver se fait en morceaux (situations.plan_steps) et les
+    # previsions entre deux images (bands.SCREEN_FORECASTS) : leurs numeros,
+    # pour que l'alerte change quand ils sont prets.
+    return _base_stamp(state, tribe) + (situations.plan_rev(state), forecast_rev(state))
+
+
+def _base_stamp(state, tribe) -> tuple:
     """Ce qui change ce que l'objectif et les alertes disent. LES GENS ET LES
     VIVRES Y SONT (2026-12-04, le testeur : "Peuple 120 : 56 sur 120" quand la
     barre disait 54 gens ; la semaine se fait par morceaux, l'ecran dessine
@@ -115,9 +124,6 @@ def _stamp(state, tribe) -> tuple:
         round(food, 3),
         world_pop,
         tuple(roads),
-        # Le plan d'hiver se fait en morceaux (situations.plan_steps) : son
-        # numero, pour que l'alerte change quand il est pret.
-        situations.plan_rev(state), forecast_rev(state),
     )
 
 
@@ -198,7 +204,9 @@ def chemin(state) -> dict | None:
     tribe = state.tribes.get(state.viewer)
     if tribe is None:
         return None
-    return _memo(state, "chemin", _stamp(state, tribe), lambda: _remember(state, tribe, _chemin(state, tribe)))
+    # Sans les numeros du plan et des previsions : il ne les lit pas
+    # (2026-12-10 : chaque prevision refaite apres un ordre le refaisait).
+    return _memo(state, "chemin", _base_stamp(state, tribe), lambda: _remember(state, tribe, _chemin(state, tribe)))
 
 
 # UNE ETAPE QUI SE DECOCHE LE DIT (2026-12-08, cinquieme tour, un testeur :
@@ -407,7 +415,17 @@ def research_idle(state, tid: int | None = None) -> bool:
         return False
     if tribe.learning and tribe.learning in tech.TECHS and tribe.learning not in tribe.knowledge:
         return False
-    return bool(learning.available(state, tid))
+    return bool(_available(state, tid))
+
+
+def _available(state, tid: int) -> list[str]:
+    """learning.available, GARDE (2026-12-10 : l'alerte, la barre des vivres
+    et sa phrase le lisaient chacune, 4 a 5 ms la fois, a chaque prevision
+    refaite apres un ordre en pause) ; une copie (next_techs la trie)."""
+    tribe = state.tribes.get(tid)
+    if tribe is None:
+        return learning.available(state, tid)
+    return list(_memo(state, f"savoirs:{tid}", _base_stamp(state, tribe), lambda: learning.available(state, tid)))
 
 
 def next_techs(state, tid: int | None = None, n: int = NEXT_TECHS) -> list[str]:
@@ -425,7 +443,7 @@ def next_techs(state, tid: int | None = None, n: int = NEXT_TECHS) -> list[str]:
         if t in tech.TECHS and t not in leads:
             leads.add(t)
             todo.extend(tech.TECHS[t].prereqs)
-    ids = learning.available(state, tid)
+    ids = _available(state, tid)
     ids.sort(key=lambda t: (0 if t == goal else 1 if t in leads else 2, tech.TECHS[t].cost, tech.TECHS[t].name))
     return ids[:n]
 
@@ -438,7 +456,7 @@ def next_line(state, tid: int | None = None) -> str:
         return ""
     names = [tech.TECHS[t].name for t in shown]
     text = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " ou " + names[-1]
-    more = len(learning.available(state, tid)) - len(shown)
+    more = len(_available(state, tid)) - len(shown)
     return f"Possibles maintenant : {text}" + (f" (et {more} autre{'s' if more > 1 else ''})." if more > 0 else ".")
 
 
@@ -679,7 +697,9 @@ def band_food(state, band) -> dict | None:
     # prevision les suit, le plan d'hiver aussi ; 2026-12-09, tour 6).
     stamp = (
         state.step, state.tick_count, band.position, band.population, round(band.stock, 3), band.famine_tick, lead, band.kind, band.village, road,
-        roads_of(state, band.tribe_id), situations.plan_rev(state), forecast_rev(state),
+        # Le numero de SA prevision (bands.forecast_rev : une autre refaite
+        # ne la change pas ; 2026-12-10).
+        roads_of(state, band.tribe_id), situations.plan_rev(state), forecast_rev(state, band.id),
     )
     box = state.__dict__.get("_objectifs")
     if box is not None and len(box) > 512:

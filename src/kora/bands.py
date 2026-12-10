@@ -406,11 +406,14 @@ def provisions(state: GameState, band: Band, troops: bool = False) -> dict | Non
     return systems.drive(provisions_steps(state, band, troops))
 
 
-def forecast_rev(state: GameState) -> int:
+def forecast_rev(state: GameState, band_id: int | None = None) -> int:
     """Le numero des previsions de l'ecran : il change a chaque prevision
-    refaite (provisions_steps) ; les memoires de l'alerte et de la fiche
-    (objectifs) le lisent."""
-    return state.__dict__.get("_forecast_rev", 0)
+    refaite (provisions_steps) ; les memoires de l'alerte (objectifs) le
+    lisent. band_id : celui de la prevision de cette bande seulement (sa
+    fiche, objectifs.band_food)."""
+    if band_id is None:
+        return state.__dict__.get("_forecast_rev", 0)
+    return (state.__dict__.get("_forecast_revs") or {}).get(band_id, 0)
 
 
 def provisions_steps(state: GameState, band: Band, troops: bool = False):
@@ -455,6 +458,8 @@ def provisions_steps(state: GameState, band: Band, troops: bool = False):
             # pendant que Play._plan_frame faisait le plan) : pas gardee.
             return value
         state.__dict__["_forecast_rev"] = forecast_rev(state) + 1
+        revs = state.__dict__.setdefault("_forecast_revs", {})
+        revs[band.id] = revs.get(band.id, 0) + 1
     memo[band.id] = (key, value, between(state))
     return value
 
