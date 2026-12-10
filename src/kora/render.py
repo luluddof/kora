@@ -92,7 +92,7 @@ from src.kora import (
     theme,
 )
 from src.kora.sim import band_count_line, band_hunger, band_lines, band_slot_order, band_summary, fight_lines, hex_inspect, inspect_lines
-from src.kora.bands import costs_of, provisions, unit_word
+from src.kora.bands import costs_of, provisions, provisions_steps, unit_word
 from src.kora import situations as _situations
 from src.kora import memory
 from src.kora.gamestate import GameState, between, held_hit, human_dead, log_of, screen_held
@@ -3417,6 +3417,16 @@ class Renderer:
                     break
                 yield
         for band in [b for b in state.bands.values() if b.tribe_id == me and b.population > 0 and not b.village]:
+            # Sa prevision en morceaux d'abord (bands.provisions_steps, gardee :
+            # band_food la relit ; 2026-12-10, l'essai du joueur : d'un bloc,
+            # 10 a 18 ms dans une image du temps qui tourne).
+            steps = provisions_steps(state, band)
+            while True:
+                try:
+                    taken(lambda: next(steps))
+                except StopIteration:
+                    break
+                yield
             taken(lambda band=band: _objectifs.band_food(state, band))
             yield
         taken(lambda: hud_accounts(state))
