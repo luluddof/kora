@@ -1762,7 +1762,7 @@ def _land_search_steps(state, band, prov: dict, reserved=()):
         out = {
             "hex": h, "lieues": d, "cap": francais.au_cap(points.heading8(world, band, h)), "weeks": there["walk"],
             "winter_weeks": local_winter_weeks(world, h), "winter": food, "dead": there.get("dead_walk", 0),
-            "path": list(path), "low": there["low"],
+            "path": list(path), "low": there["low"], "verdict": food_verdict(there),
         }
         if site is not None:
             out["site"], out["store"] = site.kind, round(site.store)
@@ -2225,7 +2225,9 @@ def _split_steps(state, vs, b, prov, reserved):
         if land is None:
             continue
         wheres.append(_where(state.world, b, land))
-        marks.append({"hex": land["hex"], "weeks": max(1, land["weeks"]), "dead": land.get("dead", 0), "who": b.id, "half": True})
+        # "verdict" : l'hiver de la moitie la-bas, ce que le survol du repere
+        # promet (objectifs.advice_chips).
+        marks.append({"hex": land["hex"], "weeks": max(1, land["weeks"]), "dead": land.get("dead", 0), "who": b.id, "half": True, "verdict": land.get("verdict")})
     if len(wheres) > 1:
         parts = f"une moitié {wheres[0]}, l'autre {wheres[1].replace('au repère', 'à l autre repère')}".replace("l autre", "l'autre")
     else:

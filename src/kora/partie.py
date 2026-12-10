@@ -384,6 +384,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # (bands.SCREEN_FORECASTS) : _plan_frame les refait en morceaux.
         self._forecast_wanted: set = set()
         self._forecast_job = None
+        # Ce que couterait d'y aller, en train de se chercher ((partie,
+        # morceaux) ; objectifs.march_chips_steps, demande par le survol).
+        self._go_job = None
         # Les images de suite qui n'ont rien fait (leur dessin etait long).
         self._plan_rests = 0
         # Depuis quand (en pause) le plan du joueur est a refaire.
@@ -1144,7 +1147,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         said += "" if said.endswith((".", "!", "?", ")")) else "."
         toast.update(text=f"{said} {call}", age=0.0, life=RESEARCH_TOAST_LIFE, action="tab_savoirs", key=None)
 
-    def _march_hover(self, hx) -> list:
+    def _march_hover(self, hx, aim=None) -> list:
         band = self.state.bands.get(self.selected) if self.selected is not None else None
         if hx is None or band is None or band.tribe_id != self.state.viewer:
             self._go_seen = None
@@ -1155,7 +1158,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             return []
         if self.now - seen[1] < HOVER_GO_REST:
             return []
-        return objectifs.march_chips(self.state, band, hx)
+        return objectifs.march_chips(self.state, band, hx, aim)
 
     def show_place(self, where) -> None:
         """Montrer un lieu (une nouvelle, une alerte, une bataille) : la camera
@@ -1427,7 +1430,11 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         (situations.plan_rev). En pause apres un ordre : quelques images.
         D'ABORD LES PREVISIONS que le dessin a gardees d'avant (bands.
         SCREEN_FORECASTS : apres un ordre, celles de tout le peuple), une
-        bande apres l'autre, en morceaux (bands.provisions_steps)."""
+        bande apres l'autre, en morceaux (bands.provisions_steps), CELLE DE LA
+        BANDE CHOISIE D'ABORD (sa fiche ; 2026-12-10, tour 6 ter). PUIS CE QUE
+        COUTERAIT D'Y ALLER, le lieu sous la souris (objectifs.
+        march_chips_steps : un chemin et une prevision, 15 ms d'un bloc apres
+        un clic sur la carte, la souris posee la)."""
         state = self.state
         self._plan_watch()
         if self.runner.busy:
@@ -1448,7 +1455,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 self._forecast_job = None
                 continue
             if job is None:
-                bid = min(self._forecast_wanted)
+                bid = self.selected if self.selected in self._forecast_wanted else min(self._forecast_wanted)
                 self._forecast_wanted.discard(bid)
                 band = state.bands.get(bid)
                 if band is None:
@@ -1460,6 +1467,24 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 self._forecast_job = job
             except StopIteration:
                 self._forecast_job = None
+        while self._go_job is not None or state.__dict__.get("_march_wanted") is not None:
+            if time.perf_counter() - start >= budget:
+                return
+            job = self._go_job
+            if job is not None and job[0] is not state:
+                self._go_job = None
+                continue
+            if job is None:
+                bid, goal, aim = state.__dict__.pop("_march_wanted")
+                band = state.bands.get(bid)
+                if band is None:
+                    continue
+                job = (state, objectifs.march_chips_steps(state, band, goal, aim))
+            try:
+                next(job[1])
+                self._go_job = job
+            except StopIteration:
+                self._go_job = None
         job = self._plan_job
         if job is not None and job[0] is not state:
             job = None
@@ -1687,7 +1712,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 # tour 6) : une de vos bandes choisie, la souris sur un lieu ;
                 # cherche une fois la souris posee (HOVER_GO_REST : un chemin et
                 # une prevision, pas a chaque case traversee).
-                hover_info["go"] = self._march_hover(hx if token is None else None)
+                go_hex, go_aim = (hx, None) if token is not None else self.aim_at(mx, my, hx)
+                hover_info["go"] = self._march_hover(go_hex if token is None else None, go_aim)
+                if hover_info["go"] and objectifs.advice_mark(self.state, self.state.bands[self.selected], go_hex) is not None:
+                    hover_info["go_head"] = "Une moitié"
         # Une de vos bandes choisie, la souris sur un etranger : ce que
         # donnerait l'attaque (orders.attack_preview), a la place de la case.
         self.ui["attack_preview"] = None

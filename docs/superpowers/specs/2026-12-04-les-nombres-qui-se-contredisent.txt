@@ -1525,3 +1525,130 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
     - Mesure sur une machine chargee par d'autres programmes, en
       alternance avec la base ; pas joue dans l'exe a la souris (interdit
       a ce tour).
+
+10.12 TOUR 6 TER (2026-12-10, le coordinateur tranche deux points de 10.11)
+    La branche est d'abord a jour de essai/assemblage (efa0ce9 : le temps,
+    l'arbre, les fenetres deplacables, les notes ; une avance rapide, le
+    code n'a pas change).
+    1. APRES UN ORDRE EN PAUSE, AUCUNE PREVISION ENTIERE DANS UNE IMAGE ("une
+       image de 38 a 91 ms se sent ; une fiche qui change une ou deux images
+       plus tard, non").
+       - bands.SCREEN_FORECASTS 0 (1 avant) : le dessin ne refait plus
+         aucune prevision qui a change ; il garde celle d'avant et la
+         demande ; Play._plan_frame la refait en morceaux, LA BANDE CHOISIE
+         D'ABORD (sa fiche). Une bande sans prevision d'avant (une moitie
+         nee d'une scission, le chargement) a la sienne tout de suite.
+       - LA MEME FAMILLE AILLEURS (sondes6/clic_ordre_qui.py : qui demande
+         chaque prevision, image par image, apres le clic) : la souris
+         posee apres un clic sur la carte, la fiche du lieu cherchait ce que
+         couterait d'y aller (objectifs.march_chips : un chemin et une
+         prevision, 15 ms d'un bloc, une image de 56 ms). Pendant une image,
+         elle ne se cherche plus : ce qui etait garde pour ce lieu, ou rien,
+         et la demande ("_march_wanted") ; Play._plan_frame la cherche en
+         morceaux (objectifs.march_chips_steps : path.astar_steps, bands.
+         forecast_steps), apres les previsions, avant le plan. Les
+         pastilles viennent quelques images apres le repos de la souris
+         (HOVER_GO_REST, 0,25 s), comme avant a l'oeil.
+       - Pas de repere "en cours" : il n'y en avait pas, et un repere qui
+         clignote une ou deux images serait pire que la fiche d'avant.
+       - Teste (tests/test_nombres.py, aucune prevision entiere dans
+         l'image d'un ordre en pause) : un espion sur bands.
+         _provisions_steps ; aucune prevision ne commence pendant le dessin,
+         l'image de l'ordre ni les suivantes ; la fiche dit la marche
+         quelques images plus tard ; le survol demande, puis rend les
+         pastilles cherchees en morceaux, les memes que d'un bloc. Avec
+         SCREEN_FORECASTS 1, il echoue.
+       - MESURE (sondes6/clic_ordre_qui.py : la vraie boucle, sa partie de
+         l'an 6, une bande choisie, un clic d'ordre en pause, puis 120
+         images, la souris posee la ; avant (efa0ce9) et apres, en
+         alternance ; la machine chargee par ses autres programmes) :
+                                     avant            apres
+         quatre fois, le code d'avant le point 3 (charge 44 a 71 %) :
+           l'image du clic          53 a 110 ms      41 a 64 ms
+           pire image apres         50 a 76 ms       25 a 44 ms
+           images > 33 ms apres     2, 9, 8, 13      0, 0, 7, 4
+         trois fois, le code final (charge 12 a 69 %) :
+           l'image du clic          49, 56, 60 ms    37, 34, 40 ms
+           pire image apres         24, 29, 49 ms    18, 20, 49 ms
+           images > 33 ms apres     0, 0, 3          0, 0, 3
+         previsions entieres          3 a chaque       0
+         dans le dessin             (le chemin, l'alerte, le survol)
+         Les images de plus de 33 ms qui restent, apres, ne font ni plan ni
+         prevision : la machine (les memes, 49 ms, avant et apres a la
+         troisieme fois). Dans l'image du clic restent l'ordre lui-meme (le
+         chemin), l'alerte et la fiche relues (2 a 5 ms).
+    2. LE SURVOL DU REPERE AVANT DE SCINDER DIT CE QUE LE CONSEIL PROMET.
+       Le jeu pilote (10.11) : le conseil "Scinder : une moitie au repere",
+       et le survol du repere, qui comptait la bande entiere, "-28 la-bas,
+       pire qu'ici". Maintenant (objectifs.advice_chips, advice_mark), sur
+       le repere d'un conseil de scinder de la bande choisie : la MOITIE
+       qui y va, telle que le plan l'a jouee (situations._split_steps, la
+       recherche d'une terre : sa marche, ses morts en route, son hiver
+       la-bas, "verdict" garde dans le repere), et le geste :
+         Une moitie [2 sem.] [passe l'hiver la-bas] [scinder d'abord]
+       La tete de la rangee dit "Une moitie" (partie : hover_info
+       "go_head" ; render, la fiche du lieu) a la place de "Y aller". Une
+       fois scindee, la moitie a son propre conseil (aller au repere) et le
+       survol redevient celui d'une marche.
+       - Teste (tests/test_nombres.py, le survol du repere dit ce que le
+         conseil promet) : le clan affame a cote du chef, deux reperes ;
+         pour chacun, le survol dit la marche du repere, "passe l'hiver
+         la-bas" (ou "a la limite"), jamais "-N la-bas" ni "pire qu'ici", et
+         "scinder d'abord" ; la bande entiere sur le meme chemin, elle,
+         disait des morts ou "pire qu'ici" ; le survol du jeu (Play.
+         _march_hover) rend les memes pastilles ; JOUE, le conseil ne tue
+         personne.
+       - JOUE (tools/partie_pilotee.py, sa partie de l'an 6
+         copiee, APPDATA isole, 1536x864, en pause ; images regardees) : le
+         clan choisi, sa fiche "Scinder : une moitie au repere" ; la souris
+         sur le repere : "Une moitie [2 sem.] [passe l'hiver la-bas]
+         [scinder d'abord]".
+    3. LA MEME FAMILLE, VUE EN JOUANT : LE SURVOL D'UN LIEU ET LE CLIC.
+       Le jeu pilote (sa partie de l'an 6, en pause) : la souris posee sur
+       un lieu, "Y aller [2 sem.] [-36 la-bas]" ; un clic au meme pixel, et
+       la fiche de la bande envoyee : "arrivee : 2 sem. [-22 la-bas]". Le
+       meme chemin (sondes6/survol_but2.py sur la partie sauvee) : le survol
+       comptait du CENTRE du lieu, le clic mene au POINT clique (le monde
+       sans grille ; la cueillette autour du point d'arrivee). Le survol
+       part maintenant du meme point (partie_carte.aim_at, celui du clic ;
+       objectifs.march_chips aim, garde a un quart de lieu pres, AIM_GRAIN
+       16 : la souris qui bouge dans un lieu ne refait pas tout ; pendant
+       la recherche, ce que le lieu disait). Sur la partie sauvee : le
+       survol du but au point clique "-22 la-bas", comme la fiche (au
+       centre : "-36").
+       - Teste (tests/test_nombres.py, le survol compte du point ou un clic
+         menerait) : trois lieux, quatre points chacun ; la marche et les
+         morts du survol sont celles de la fiche une fois l'ordre donne a
+         ce point ; sans le point, il echoue ("-12" contre "-11").
+       - JOUE (la meme partie, le code final) : un ordre au loin, la fiche
+         "arrivee : 2 sem. [-22 la-bas]" ; la souris au point clique : "Y
+         aller [2 sem.] [-22 la-bas]", les memes. Le clic d'ordre en pause,
+         pire image 26 puis 38 ms (fenetre factice, machine chargee).
+    PREUVES : la suite entiere, 1341 passent et 3 echouent :
+      test_notes (les parties ecrites par notes.py write retardent sur le
+      code ; il n'est pas lance a ce tour), test_regarder_les_poles (la
+      memoire de la machine epuisee, ArrayMemoryError) et l'image nette en
+      morceaux de test_vitesse_dessin (dans la suite, sous la meme
+      pression ; seule et avec son fichier, elle passe). Les tests des
+      fichiers touches (douze fichiers) et test_architecture : 306
+      passent, a la fin.
+      tests/test_nombres.py : les trois tests nouveaux echouent chacun sans
+      sa correction. Les previsions faites en morceaux sont celles d'un
+      bloc (sondes6/morceaux_contre_bloc.py). L'empreinte (tools/
+      empreinte.py check) : IDENTIQUE, au robot (417) et au repos (313). La
+      prevision fonction contre fonction (sondes6/prevision_contre.py, deux
+      parties a lui et une sonde) : PREVISIONS IDENTIQUES. accents --dry :
+      0 texte a changer.
+    CE QUI RESTE IMPARFAIT (10.12) :
+    - Un clic sur le repere d'un conseil de scinder mene la bande ENTIERE
+      (le clic de la carte) : le survol dit maintenant "scinder d'abord".
+    - La fiche d'une bande envoyee en pause garde l'ancienne prevision une
+      a quelques images (le plan d'abord a 3 a 12 ms par image ; sur une
+      machine chargee, jusqu'a 5 images d'attente si le dessin est long).
+    - Une moitie nee d'une scission a sa prevision entiere dans l'image de
+      la scission (rien d'avant a montrer).
+    - Le plan d'hiver cherche ses reperes au centre des lieux ; un clic sur
+      un repere mene au point clique, a quelques pixels du centre : la
+      fiche peut differer un peu de ce que le conseil disait.
+    - Le survol garde le calcul a un quart de lieu pres : un clic a un
+      autre point du meme quart peut dire un peu autre chose.

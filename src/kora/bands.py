@@ -389,7 +389,14 @@ def larder_share(state: GameState, band: Band, store: float, mates: tuple, pendi
 # previsions au plus se refont ; pour les autres, l'ecran garde celle d'avant
 # et la demande (Play._plan_frame la refait en morceaux, entre deux images ;
 # forecast_rev change, l'alerte et la fiche la disent a l'image suivante).
-SCREEN_FORECASTS = 1
+# AUCUNE (2026-12-10, tour 6 ter, le coordinateur : "une image de 38 a 91 ms
+# se sent ; une fiche qui change une ou deux images plus tard, non") : la
+# seule permise etait celle de la bande qu'on vient d'envoyer, une prevision
+# en marche, 9 a 15 ms sur une machine chargee, entiere dans le dessin. Le
+# dessin garde celle d'avant et la demande ; Play._plan_frame la refait en
+# morceaux, la bande choisie d'abord. Une bande sans prevision d'avant (une
+# moitie nee d'une scission, le chargement) a la sienne tout de suite.
+SCREEN_FORECASTS = 0
 
 
 def provisions(state: GameState, band: Band, troops: bool = False) -> dict | None:

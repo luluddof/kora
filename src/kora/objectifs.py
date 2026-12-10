@@ -33,13 +33,13 @@ from __future__ import annotations
 
 from src.kora import francais, learning, points, sites, tech, villages
 from src.kora import chiefs, diplo, guerre, money, siege, situations
-from src.kora import decisions, grain, population
+from src.kora import decisions, grain, population, systems
 from src.kora.bands import (
     FORAGE_RADIUS, costs_of, emptied, food_verdict, food_warning, forage_hexes, forecast, forecast_rev, margin_weeks, provisions,
     short_now, roads_of, tight_later, unit_word,
 )
 from src.kora import bands as _bands
-from src.kora.path import astar, search_limits
+from src.kora.path import astar_steps, search_limits
 from src.kora.world import hex_distance_wrapped
 from src.kora.gamestate import between, held_hit, log_of, screen_held
 from src.kora.sim import band_hunger, famine_recent, hunger_line
@@ -871,7 +871,13 @@ def _food_line(state, band, prov, verdict, brief, record) -> str:
     return f"Au plus bas, environ {situations.low_words(prov)} ({when})."
 
 
-def march_chips(state, band, goal) -> list:
+# Le point vise d'un survol, garde a un quart de lieu pres (points.FINE 64 :
+# un lieu) : la souris qui bouge dans un lieu ne refait pas le calcul a
+# chaque pixel ; le calcul, lui, part du point ou elle s'est posee.
+AIM_GRAIN = 16
+
+
+def march_chips(state, band, goal, aim=None) -> list:
     """CE QUE COUTERAIT D'Y ALLER, AVANT DE PARTIR (2026-12-09, tour 6, le
     testeur : une bande partie sans vivres en plein hiver est morte en route,
     et rien ne le disait avant le depart) : au survol d'un lieu, la bande
@@ -880,40 +886,116 @@ def march_chips(state, band, goal) -> list:
     pire qu'ici, le campement qui se leve. La vraie prevision (bands.forecast,
     la marche comprise) d'une copie de la bande sur ce chemin ; gardee par
     lieu tant que rien ne change ; dans la semaine du monde : ce qui etait
-    garde."""
+    garde.
+    PENDANT UNE IMAGE (bands "_forecast_work", 2026-12-10, tour 6 ter : un
+    chemin et une prevision d'un bloc, 15 ms dans l'image ou la souris se
+    pose apres un clic sur la carte), elle ne se cherche pas : ce qui etait
+    garde pour ce lieu (ou rien), et la demande (state "_march_wanted") ;
+    Play._plan_frame la cherche en morceaux (march_chips_steps). Le repere
+    d'un conseil de scinder dit ce que le conseil promet a la moitie qui y
+    va (advice_chips). aim : le point vise (partie_carte.aim_at), celui ou
+    un clic menerait la bande : la prevision part de la, comme celle de la
+    fiche une fois l'ordre donne."""
     if band is None or goal is None or band.tribe_id != state.viewer or band.village or band.kind == "armee":
         return []
     goal = state.world.canonicalize(goal)
     if goal is None or goal == band.position:
         return []
+    promised = advice_chips(state, band, goal)
+    if promised is not None:
+        return promised
     box = state.__dict__.setdefault("_march_hover", {})
-    key = (band.id, goal)
-    hit = box.get(key)
+    hit = box.get(_march_key(band, goal, aim))
+    # Pendant qu'il se cherche : ce que ce lieu disait (un autre point).
+    last = box.get((band.id, goal))
     if state.__dict__.get("_mid_step") or screen_held(state):
-        return hit[1] if hit is not None else []
-    stamp = (state.step, state.tick_count, roads_of(state, band.tribe_id))
-    if hit is not None and hit[0] == stamp:
+        return (hit or last)[1] if (hit or last) is not None else []
+    if hit is not None and hit[0] == _march_stamp(state, band):
         return hit[1]
-    chips = _march_chips(state, band, goal)
-    if len(box) > 32:
-        box.clear()
-    box[key] = (stamp, chips)
+    if state.__dict__.get("_forecast_work") is not None:
+        state.__dict__["_march_wanted"] = (band.id, goal, aim)
+        return last[1] if last is not None and last[0] == _march_stamp(state, band) else []
+    return systems.drive(march_chips_steps(state, band, goal, aim))
+
+
+def _march_key(band, goal, aim) -> tuple:
+    """La memoire d'un survol : la bande, le lieu, le point a AIM_GRAIN pres."""
+    grain_ = None if aim is None else (int(aim[0]) // AIM_GRAIN, int(aim[1]) // AIM_GRAIN)
+    return (band.id, goal, grain_)
+
+
+def _march_stamp(state, band) -> tuple:
+    """Ce qui change ce que couterait d'y aller (march_chips, sa memoire)."""
+    return (state.step, state.tick_count, roads_of(state, band.tribe_id))
+
+
+def march_chips_steps(state, band, goal, aim=None):
+    """march_chips en morceaux (un yield apres chaque bout de chemin, path.
+    astar_steps, et chaque morceau de prevision, bands.forecast_steps) ;
+    gardee si la partie n'a pas change entre deux morceaux. Sa valeur de
+    retour : les pastilles."""
+    goal = state.world.canonicalize(goal)
+    stamp = _march_stamp(state, band)
+    chips = yield from _march_chips_steps(state, band, goal, aim)
+    if _march_stamp(state, band) == stamp and band.id in state.bands:
+        box = state.__dict__.setdefault("_march_hover", {})
+        if len(box) > 64:
+            box.clear()
+        box[_march_key(band, goal, aim)] = (stamp, chips)
+        box[(band.id, goal)] = (stamp, chips)
     return chips
 
 
-def _march_chips(state, band, goal) -> list:
+def advice_mark(state, band, goal) -> dict | None:
+    """Le repere du conseil de scinder de cette bande sur ce lieu (celui que
+    la carte montre : le premier conseil du plan qui nomme des lieux,
+    render.draw_advice_marks), ou None."""
+    tip = next((t for t in situations.plan_of(state, band) if t["marks"]), None)
+    if tip is None or tip["kind"] != "scinder":
+        return None
+    goal = state.world.canonicalize(goal)
+    return next((m for m in tip["marks"] if m.get("half") and m["hex"] == goal), None)
+
+
+def advice_chips(state, band, goal) -> list | None:
+    """LE SURVOL D'UN REPERE DE CONSEIL DIT CE QUE LE CONSEIL PROMET
+    (2026-12-10, tour 6 ter, le coordinateur ; le jeu pilote : le conseil
+    disait "Scinder : une moitie au repere" et le survol du repere, comptant
+    la bande entiere, "-28 la-bas, pire qu'ici"). Sur le repere d'un conseil
+    de scinder : la MOITIE qui y va, telle que le plan l'a jouee
+    (situations._split_steps : sa marche, ses morts en route, l'hiver
+    la-bas), et le geste a faire d'abord. None : pas un tel repere."""
+    mark = advice_mark(state, band, goal)
+    if mark is None:
+        return None
+    chips = [("pas", f"{mark['weeks']} sem.", "neutre")]
+    if mark.get("dead"):
+        chips.append(("danger", f"−{mark['dead']} en route", "perte"))
+    if mark.get("verdict") == "juste":
+        chips.append(("hiver", "à la limite là-bas", "alerte"))
+    else:
+        chips.append(("hiver", "passe l'hiver là-bas", "gain"))
+    chips.append(("scinder", "scinder d'abord", "conseil"))
+    return chips
+
+
+def _march_chips_steps(state, band, goal, aim=None):
     world = state.world
     costs = costs_of(state, band.tribe_id)
     limit_cost, limit_nodes = search_limits(points.lieux(world, band, goal), True)
-    route = astar(
+    route = yield from astar_steps(
         world, band.position, goal, max_cost=limit_cost, max_nodes=limit_nodes,
         water_ok=_bands._water_ok(state, band.tribe_id), costs=costs,
     )
     if not route:
         return []
     walker = situations._walking(band, route[1:] if route[0] == band.position else route)
-    there = forecast(state, walker)
-    here = provisions(state, band)
+    if aim is not None:
+        # Le point ou un clic la menerait (bands.set_goto : aim_u, aim_v).
+        walker.aim_u, walker.aim_v = int(aim[0]), int(aim[1])
+    there = yield from _bands.forecast_steps(state, walker)
+    yield
+    here = yield from _bands.provisions_steps(state, band)
     walk = there.get("walk") or len(walker.path)
     chips = [("pas", f"{walk} sem.", "neutre")]
     dead, dead_walk = there.get("dead", 0), there.get("dead_walk", 0)

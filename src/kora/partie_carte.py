@@ -807,6 +807,30 @@ class MapInput:
 
         self.issue(commands.make(self.me(), "goto", bid, *args), done)
 
+    def aim_at(self, mx, my, hx) -> tuple:
+        """(lieu, point) : LE POINT EXACT SOUS LA SOURIS (le monde sans
+        grille) et son lieu, ou va un clic de marche ; le survol cherche ce
+        que couterait d'y aller AU MEME POINT (objectifs.march_chips ;
+        2026-12-10, tour 6 ter, le jeu pilote : le survol du lieu, compte de
+        son centre, disait "-36 la-bas", et la fiche, la bande envoyee au
+        point clique, "-22"). point : None si la souris n'est pas sur le
+        disque."""
+        gcx, gcy, focal, dist = view_params(self.zoom, self.sw, self.sh, HUD_HEIGHT)
+        hit = hit_globe((mx - gcx) / focal, (gcy - my) / focal, *self.cam(), dist)
+        if hit is None:
+            return hx, None
+        col, row = colrow_of_lonlat(hit[0], hit[1], self.state.world)
+        u, v = points.from_colrow(col, row)
+        under = points.cell_of(self.state.world, u, v)
+        if under == self.state.world.canonicalize(hx):
+            return hx, (u, v)
+        if under is not None and enter_cost_for(self.state.world, under, False) is not None:
+            # La forme dessinee deborde un peu sur le lieu voisin
+            # (globe.warp) : le point clique gagne, son lieu devient
+            # le but (avant : le point se perdait une fois sur quatre).
+            return under, (u, v)
+        return hx, None
+
     def order_move(self, hx, aim=None) -> bool:
         band = self.state.bands.get(self.selected) if self.selected is not None else None
         if band is None:
@@ -1293,20 +1317,7 @@ class MapInput:
             hx = pixel_to_hex_globe(mx, my, self.state.world, *self.cam(), gcx, gcy, focal, dist)
             if hx is not None:
                 if self.selected is not None:
-                    # Le point exact du clic (le monde sans grille).
-                    aim = None
-                    hit = hit_globe((mx - gcx) / focal, (gcy - my) / focal, *self.cam(), dist)
-                    if hit is not None:
-                        col, row = colrow_of_lonlat(hit[0], hit[1], self.state.world)
-                        u, v = points.from_colrow(col, row)
-                        under = points.cell_of(self.state.world, u, v)
-                        if under == self.state.world.canonicalize(hx):
-                            aim = (u, v)
-                        elif under is not None and enter_cost_for(self.state.world, under, False) is not None:
-                            # La forme dessinee deborde un peu sur le lieu voisin
-                            # (globe.warp) : le point clique gagne, son lieu devient
-                            # le but (avant : le point se perdait une fois sur quatre).
-                            hx, aim = under, (u, v)
+                    hx, aim = self.aim_at(mx, my, hx)
                     self.order_move(hx, aim)
                     # Un ordre de marche n'epingle pas la fiche du lieu
                     # (2026-12-03, deux testeurs : un encadre "Vallee" restait

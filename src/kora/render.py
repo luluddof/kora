@@ -3079,7 +3079,7 @@ class Renderer:
                 # CE QUE COUTERAIT D'Y ALLER (objectifs.march_chips) : une rangee
                 # de pastilles sous le titre.
                 fg = theme.font("mini_gras")
-                chips_w = fg.size("Y aller")[0] + 10 + sum(fg.size(label)[0] + 36 for _i, label, _t in go)
+                chips_w = fg.size(hover_info.get("go_head", "Y aller"))[0] + 10 + sum(fg.size(label)[0] + 36 for _i, label, _t in go)
                 tw = max(tw, min(INSPECT_MAX_W + 120, chips_w + 30))
                 th += 24
             self._hover_card = (hover_info, mx, my, tw, th)
@@ -3181,7 +3181,9 @@ class Renderer:
                 theme.text(self.screen, line, "h3", C.os, (x + 14, yy), bw - 26)
                 yy += 24
                 if info.get("go") and not pinned:
-                    lw = theme.text(self.screen, "Y aller", "mini_gras", C.cendre, (x + 14, yy + 2), 80)
+                    # "Une moitie" sur le repere d'un conseil de scinder
+                    # (objectifs.advice_chips : ce que le conseil promet).
+                    lw = theme.text(self.screen, info.get("go_head", "Y aller"), "mini_gras", C.cendre, (x + 14, yy + 2), 90)
                     draw_chips(self.screen, info["go"], x + 14 + lw + 10, yy, bw - 38 - lw)
                     yy += 24
             else:

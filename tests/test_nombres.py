@@ -1068,6 +1068,137 @@ def test_a_split_says_where_each_half_goes_and_comes_true():
     assert {t["marks"][0]["hex"] for t in after.values()} == {a, b}, after
 
 
+def test_the_split_marker_hover_says_what_the_advice_promises():
+    """Le jeu pilote (2026-12-10, sa partie de l'an 6) : le conseil disait
+    "Scinder : une moitie au repere" et le survol du repere, qui comptait la
+    bande entiere, "-28 la-bas, pire qu'ici". Le survol d'un repere de
+    conseil dit ce que le conseil promet (objectifs.advice_chips) : la
+    MOITIE qui y va, sa marche et l'hiver qu'elle y passe, comme le plan
+    l'a jouee, et le geste a faire d'abord ; la tete de la rangee dit "Une
+    moitie" (le jeu, Play : son survol). Joue : chaque moitie menee a son
+    repere y passe l'hiver."""
+    from src.kora import situations
+    st, play, band, clan = _starving_next_to_the_chief()
+    tip = situations.plan_of(st, clan)[0]
+    assert tip["kind"] == "scinder", tip
+    whole = []
+    for mark in tip["marks"]:
+        chips = objectifs.march_chips(st, clan, mark["hex"])
+        texts = [label for _i, label, _t in chips]
+        assert texts[0] == f"{mark['weeks']} sem.", (chips, mark)
+        winter = "à la limite là-bas" if mark["verdict"] == "juste" else "passe l'hiver là-bas"
+        assert winter in texts and "pire qu'ici" not in texts, chips
+        assert not any(label.endswith("là-bas") and label.startswith("−") for label in texts), chips
+        assert ("scinder", "scinder d'abord", "conseil") in chips, chips
+        # La bande entiere sur ce chemin (l'ancien survol) : ce qu'il disait.
+        whole.append([label for _i, label, _t in objectifs.systems.drive(objectifs._march_chips_steps(st, clan, mark["hex"]))])
+    assert any("pire qu'ici" in w or any(lb.startswith("−") for lb in w) for w in whole), whole
+    # Le survol dans le jeu : "Une moitie", puis les pastilles promises.
+    play.selected = clan.id
+    play._go_seen = ((clan.id, tip["marks"][0]["hex"]), play.now - 1.0)
+    assert play._march_hover(tip["marks"][0]["hex"]) == objectifs.march_chips(st, clan, tip["marks"][0]["hex"])
+    assert objectifs.advice_mark(st, clan, tip["marks"][0]["hex"]) is not None
+    # Joue : scinde, chaque moitie a son repere ; personne ne meurt.
+    assert _played(st, clan.id, "conseil", tip)["morts"] == 0
+
+
+def test_an_order_in_pause_does_no_whole_forecast_in_a_frame(monkeypatch):
+    """Tour 6 ter (2026-12-10, le coordinateur : "une image de 38 a 91 ms se
+    sent ; une fiche qui change une ou deux images plus tard, non") : apres
+    un ordre en pause, le dessin refaisait la prevision de la bande envoyee
+    d'un bloc (bands.SCREEN_FORECASTS 1 : 9 a 15 ms sur une machine
+    chargee). Maintenant aucune : la fiche garde celle d'avant, Play.
+    _plan_frame la refait en morceaux (la bande choisie d'abord), et la
+    fiche dit la nouvelle quelques images plus tard. La recherche de ce que
+    couterait d'y aller, la souris posee apres le clic (objectifs.
+    march_chips), aussi."""
+    from src.kora.world import axial_to_offset, offset_to_axial
+    st, play, band, clan = _starving_next_to_the_chief()
+    whole = []
+    real = bands._provisions_steps
+
+    def spy(state, b, pending=False, dry=False):
+        # Une prevision qui commence pendant le dessin : entiere dans l'image.
+        if "_forecast_work" in state.__dict__:
+            whole.append(b.id)
+        return (yield from real(state, b, pending, dry))
+
+    monkeypatch.setattr(bands, "_provisions_steps", spy)
+    before = objectifs.band_food(st, clan)
+    c, r = axial_to_offset(clan.position)
+    goal = offset_to_axial((c + 3) % st.world.width, r)
+    assert bands.set_goto(st, clan.id, goal)
+    _frames(play, 1)
+    # L'image de l'ordre : rien d'entier dans le dessin (la fiche d'avant).
+    assert not whole, whole
+    # Quelques images (entre deux, en morceaux) : la nouvelle.
+    for _ in range(40):
+        _frames(play, 1)
+        if not play._forecast_wanted and play._forecast_job is None:
+            break
+    assert not whole, whole
+    after = objectifs.band_food(st, clan)
+    assert after["rows"] != before["rows"] and any("arrivée" in text for text, _t in after["rows"]), after["rows"]
+    # Ce que couterait d'y aller : demande pendant l'image, cherche en morceaux.
+    play._go_seen = ((clan.id, goal), play.now - 1.0)
+    st.__dict__["_forecast_work"] = [0, set()]
+    far = offset_to_axial((c + 6) % st.world.width, r)
+    play._go_seen = ((clan.id, far), play.now - 1.0)
+    assert play._march_hover(far) == [] and st.__dict__.get("_march_wanted") == (clan.id, st.world.canonicalize(far), None)
+    st.__dict__.pop("_forecast_work")
+    for _ in range(40):
+        _frames(play, 1)
+        if play._go_job is None and "_march_wanted" not in st.__dict__:
+            break
+    st.__dict__["_forecast_work"] = [0, set()]
+    got = play._march_hover(far)
+    st.__dict__.pop("_forecast_work")
+    assert got and got[0][0] == "pas", got
+    assert got == objectifs.march_chips(st, clan, far)
+
+
+def test_the_hover_counts_from_the_point_a_click_would_reach():
+    """Le jeu pilote (2026-12-10, tour 6 ter, sa partie de l'an 6) : la
+    souris posee sur un lieu, "Y aller [2 sem.] [-36 la-bas]" ; un clic au
+    meme pixel, et la fiche de la bande envoyee disait "-22 la-bas" : le
+    survol comptait du centre du lieu, le clic mene au POINT clique (le
+    monde sans grille). Le survol part du meme point (partie_carte.aim_at,
+    objectifs.march_chips aim) : sa marche et ses morts sont celles de la
+    fiche une fois l'ordre donne a ce point."""
+    import copy as _copy
+    from src.kora import points
+    from src.kora.gamestate import SCREEN_MEMOS
+    from src.kora.world import axial_to_offset, offset_to_axial
+    st, play, band, clan = _starving_next_to_the_chief()
+
+    def numbers(chips):
+        out = []
+        for _i, label, _t in chips:
+            label = label.removeprefix("arrivée : ")
+            if label.endswith(" sem.") or label.endswith("en route") or (label.startswith("−") and label.endswith("là-bas")):
+                out.append(label)
+        return out
+
+    c, r = axial_to_offset(clan.position)
+    tried = 0
+    for dc, dr in ((3, 0), (2, 2), (4, -1)):
+        goal = st.world.canonicalize(offset_to_axial((c + dc) % st.world.width, r + dr))
+        u0, v0 = points.center(goal)
+        for du, dv in ((0, 0), (20, 8), (-18, -10), (10, -20)):
+            aim = (u0 + du, v0 + dv)
+            if points.cell_of(st.world, *aim) != goal:
+                continue
+            hover = objectifs.march_chips(st, clan, goal, aim)
+            o = _copy.deepcopy(st)
+            for memo in SCREEN_MEMOS + ("_march_hover",):
+                o.__dict__.pop(memo, None)
+            assert bands.set_goto(o, clan.id, goal, aim=aim, wide=True)
+            card = render.band_chips(o, o.bands[clan.id], band_summary(o, clan.id))
+            assert numbers(hover) == numbers(card), (goal, aim, hover, card)
+            tried += 1
+    assert tried >= 6, tried
+
+
 def test_an_order_to_another_band_in_pause_refreshes_this_one():
     """2026-12-09, tour 6, le testeur, en pause : la moitie scindee envoyee a
     son repere, l'alerte et la fiche de l'autre moitie disaient encore ce
