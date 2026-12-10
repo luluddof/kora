@@ -502,6 +502,9 @@ class Planet:
         self.fog = np.zeros((self.height, self.width), dtype=np.uint8)
         self.fog_gen = 0
         self._fog_known_n = -1
+        # False : ce qui a ete decouvert attend (une semaine defaite, que la
+        # pause a arretee : Renderer.week_undone ; elle se refait a la reprise).
+        self.fog_grow = True
         self._fog_known: set = set()
         self._fog_lit: set = set()
         self._fog_lit_ref = None
@@ -1278,7 +1281,7 @@ class Planet:
         if vis is None:
             return self.fog_gen
         fog = self.fog
-        if len(vis.explored) != self._fog_known_n:
+        if self.fog_grow and len(vis.explored) != self._fog_known_n:
             if len(vis.explored) < self._fog_known_n:
                 # Autre partie chargee sur la meme carte : on repart de zero.
                 fog[:] = 0

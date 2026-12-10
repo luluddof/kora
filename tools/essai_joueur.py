@@ -33,6 +33,19 @@ REGARDER fait partie de l'essai. Il rend 1 si une image depasse --pire ms
 pendant un geste, si la nettete alterne, si la carte perd du detail ou si
 un bloc se voit.
 
+LE TEMPS (2026-12-10, tour 6 ter) : a chaque vitesse, les SEMAINES PAR
+SECONDE quand le temps tourne vraiment. Une pause qui vient seule (une
+carte, une famine : sa partie de l'an 6 en avait une) arretait le temps
+pour le reste des gestes de la vitesse, sans le dire : les gestes "vitesse
+5" se mesuraient en pause. Elle est relevee aussitot (comme Espace, sans la
+garde), comptee, et son temps retire ; le rapport le dit. Le temps tourne
+donc pendant les gestes : chaque image prise garde la partie telle que
+l'ecran la montrait (sim.snapshot, ou la copie du debut de la semaine si
+elle se calculait : la semaine montree), et l'image nette de reference se
+fait sur CET instant (sim._restore), pas sur la partie des dizaines de
+semaines plus tard (l'hiver contre l'ete : de faux blocs, un faux flou).
+Le temps de l'outil (copies, instants) est retire du temps des images.
+
 usage :
   python tools/essai_joueur.py [PARTIE.json] [--taille 1536x864]
          [--vitesses 0,1,3,5] [--sortie DOSSIER] [--racine CODE] [--pire 100]
@@ -377,8 +390,9 @@ def main(argv) -> int:
     sys.path.insert(0, str(Path(root) / "tools"))
     import pygame
     import moteur
-    from src.kora import app, partie, partie_carte
+    from src.kora import app, partie, partie_carte, sim
     from src.kora.render import Renderer
+    from src.kora.clock import WEEKS_PER_SECOND
 
     pygame.init()
     renderer = Renderer(pygame.display.set_mode((w, h), pygame.RESIZABLE))
@@ -403,6 +417,9 @@ def main(argv) -> int:
     shots: dict[str, list] = {}
     ticks = {"n": 0, "given": -1}
     last_tick = [time.perf_counter()]
+    # Le temps pris par l'outil lui-meme dans une image (la copie de l'ecran,
+    # l'instant garde) : retire de la periode de l'image.
+    tool_ms = [0.0]
     real_tick = clock.real.tick
 
     # Les vues a revoir au repos : chaque image d'un geste garde sa camera ;
@@ -410,11 +427,31 @@ def main(argv) -> int:
     # fenetre, et l'image nette de la MEME VUE sert de reference.
     refs: list[dict] = []
     refs_done = {"started": False}
+    # LE TEMPS : par vitesse, [semaines faites, secondes ou il tourne,
+    # pauses venues seules relevees, secondes en pause retirees].
+    pace: dict[int, list] = {}
+    pace_now = {"speed": 0, "tick": state.tick_count, "paused": True}
+
+    def bring_back(snap) -> None:
+        """La partie revient a l'instant de l'image (comme TickRunner._undo :
+        l'horloge reste le meme objet, en pause) ; les glissements et les
+        caps de l'ecran s'oublient (la bande se dessine a sa place)."""
+        live = state.clock
+        sim._restore(state, snap)
+        live.__dict__.update(state.clock.__dict__)
+        live.paused, state.clock = True, live
+        for memo in ("_glisse", "_shown_heads"):
+            state.__dict__.pop(memo, None)
 
     def ref_frames():
         state.clock.paused = True
         hand.pressed = [False, False, False]
+        # Une image d'abord : la semaine commencee se defait (settle) avant
+        # qu'on remette les instants des images.
+        yield []
         for j, item in enumerate(refs):
+            if item.get("snap") is not None:
+                bring_back(item["snap"])
             play.globe_yaw, play.globe_pitch, play.globe_roll, play.zoom = item["cam"]
             for attr in ("zoom_goal", "cam_goal", "spin", "zoom_anchor"):
                 if hasattr(play, attr):
@@ -444,6 +481,7 @@ def main(argv) -> int:
                     else:
                         state.clock.paused = False
                         play.set_speed(arg)
+                    pace_now["speed"] = arg
                     continue
                 current["name"], current["frames"], current["i"] = name, frames, 0
 
@@ -451,8 +489,21 @@ def main(argv) -> int:
         ticks["n"] += 1
         ms = real_tick(fps)
         now = time.perf_counter()
-        period = (now - last_tick[0]) * 1000.0
+        period = (now - last_tick[0]) * 1000.0 - tool_ms[0]
+        tool_ms[0] = 0.0
         last_tick[0] = now
+        # Le temps de cette image, a sa vitesse : il tournait, ou une pause
+        # venue seule l'avait arrete (relevee ici, comptee, son temps retire).
+        sp = pace_now["speed"] if current["name"] != "reference" else 0
+        if sp:
+            row = pace.setdefault(sp, [0, 0.0, 0, 0.0])
+            row[0] += state.tick_count - pace_now["tick"]
+            row[1 if not pace_now["paused"] else 3] += period / 1000.0
+            if state.clock.paused and getattr(play, "pause_why", None) is not None:
+                row[2] += 1
+                play.pause_why = None
+                state.clock.paused = False
+        pace_now["tick"], pace_now["paused"] = state.tick_count, state.clock.paused
         if log:
             log[-1]["period"] = period
         return ms
@@ -486,10 +537,16 @@ def main(argv) -> int:
             frames_of.setdefault(name, []).append(entry)
             k = len(frames_of[name])
             if ("glisser" in name and k in (10, 40, 75)) or ("molette" in name and k in (6, 20)) or ("apres" in name and k in (2, 30, 45)) or ("fleche" in name and k == 20) or ("ecran" in name and k == 20):
+                t_tool = time.perf_counter()
                 shot = pygame.Surface.copy(renderer.screen)
                 shots.setdefault(name, []).append(shot)
                 if "ecran" not in name:
-                    refs.append({"name": name, "shot": shot, "cam": (play.globe_yaw, play.globe_pitch, play.globe_roll, play.zoom)})
+                    # L'instant montre : la copie du debut de la semaine qui
+                    # se calcule (la semaine montree), sinon la partie.
+                    keep = getattr(play.runner, "_keep", None)
+                    snap = keep[0] if play.runner.steps is not None and keep else sim.snapshot(state)
+                    refs.append({"name": name, "shot": shot, "snap": snap, "cam": (play.globe_yaw, play.globe_pitch, play.globe_roll, play.zoom)})
+                tool_ms[0] += (time.perf_counter() - t_tool) * 1000.0
         return res
 
     clock.tick = tick
@@ -535,6 +592,14 @@ def main(argv) -> int:
             failures.append(f"{name} : la nettete alterne {alt} fois pendant le geste")
     lines.append("")
     lines.append("net : apres un geste, le nombre d'images avant que la carte soit toute nette.")
+    lines.append("")
+    lines.append("LE TEMPS : les semaines par seconde quand le temps tourne (les pauses venues")
+    lines.append("seules relevees aussitot, leur temps retire) ; promis : " + ", ".join(f"vitesse {k} : {v}" for k, v in sorted(WEEKS_PER_SECOND.items())))
+    for sp, (weeks, secs, pauses, lost) in sorted(pace.items()):
+        lines.append(
+            f"  vitesse {sp} : {weeks} semaines en {secs:.1f} s = {weeks / max(1e-9, secs):.2f} par seconde"
+            + (f" ; {pauses} pause(s) venue(s) seule(s) relevee(s) ({lost:.1f} s retirees)" if pauses else "")
+        )
     # Chaque image d'un geste (et des secondes qui le suivent), comparee a
     # l'image nette de LA MEME VUE (la camera y revient a la fin, jeu en
     # pause, plusieurs secondes de repos) : le DETAIL (moins de 75 % : floue

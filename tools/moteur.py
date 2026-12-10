@@ -6,7 +6,10 @@ de toucher au moteur (et apres, pour prouver le gain).
     python tools/moteur.py morceaux PARTIE [N]   les morceaux de semaine les plus
                                                  longs (sim.tick_steps : ou couper)
     python tools/moteur.py images PARTIE [N]     N images a l'ecran, sans fenetre,
-                                                 a la vitesse 5 (sim.TickRunner)
+                                                 a la vitesse 5 (sim.TickRunner) :
+                                                 la duree des images, le dessin et
+                                                 le calcul, les semaines par seconde
+                                                 quand le temps tourne
     python tools/moteur.py profil PARTIE [ANS]   les fonctions les plus couteuses
     python tools/moteur.py vieillir PLANETE ANS SORTIE
                                                  une partie neuve jouee par l'IA,
@@ -17,6 +20,14 @@ dans %APPDATA%), ou "planete:aurane" (une partie neuve). Les mesures du
 chantier du 2026-10-16 (spec 2026-10-16-notes-decoupage-moteur-tutoriel) :
 sa partie de l'an 70, 258 -> 101 ms par semaine, image la plus longue
 552 -> 116 ms a la vitesse 5. N'ecrit rien dans le jeu.
+
+LES SEMAINES PAR SECONDE (images ; 2026-12-10, tour 6 ter) : chaque image
+passe au jeu le temps vrai ecoule (avant : 1/60 s, quelle que soit la duree
+de l'image : une image de 33 ms ne comptait que pour 17 ms de jeu, et la
+vitesse mesuree etait la moitie de la vraie) ; une pause qui vient seule
+(une carte, une famine) est relevee aussitot, comptee, et son temps retire
+(avant : le temps arrete comptait, une famine en cours faisait croire le jeu
+lent).
 """
 from __future__ import annotations
 
@@ -127,19 +138,46 @@ def images(what: str, n: int = 600) -> None:
     play.last_auto = 10**9
     for _ in range(30):  # l'echauffement : la premiere image peint la planete
         play._frame(1 / 60)
+    runner = play.runner
+    real_frame = runner.frame
+    spent = [0.0]
+
+    def timed(*a, **k):
+        t = time.perf_counter()
+        try:
+            return real_frame(*a, **k)
+        finally:
+            spent[0] += time.perf_counter() - t
+
+    runner.frame = timed
     start = play.state.tick_count
-    times = []
-    t0 = time.perf_counter()
+    times, work = [], []
+    running, pauses = 0.0, 0
+    dt = 1 / 60
     for _ in range(n):
         t = time.perf_counter()
-        play._frame(1 / 60)
-        times.append((time.perf_counter() - t) * 1000)
-    total = time.perf_counter() - t0
+        spent[0] = 0.0
+        was_running = not play.state.clock.paused
+        play._frame(dt)
+        dt = time.perf_counter() - t
+        times.append(dt * 1000)
+        work.append(spent[0] * 1000)
+        if was_running:
+            running += dt
+        if play.state.clock.paused:
+            # Une pause venue seule : relevee (le joueur appuierait sur
+            # Espace), comptee ; le temps arrete ne compte pas.
+            pauses += 1
+            play.pause_why = None
+            play.state.clock.paused = False
+    runner.frame = real_frame
     times.sort()
     done = play.state.tick_count - start
     print(
-        f"{n} images : moyenne {statistics.mean(times):.0f} ms, p95 {times[int(n * 0.95)]:.0f} ms, max {times[-1]:.0f} ms ; "
-        f"{done} semaines en {total:.1f} s ({done / total:.1f} par seconde)"
+        f"{n} images : moyenne {statistics.mean(times):.0f} ms, p95 {times[int(n * 0.95)]:.0f} ms, max {times[-1]:.0f} ms "
+        f"(le dessin et le reste {statistics.mean(times) - statistics.mean(work):.0f} ms, le calcul du temps {statistics.mean(work):.0f} ms par image) ; "
+        f"{done} semaines en {running:.1f} s de temps qui tourne ({done / max(1e-9, running):.1f} par seconde ; 10 promises)"
+        + (f" ; {pauses} pause(s) venue(s) seule(s) relevee(s)" if pauses else "")
     )
 
 

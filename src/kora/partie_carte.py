@@ -50,6 +50,7 @@ from src.kora import (
     sites,
     tutoriel,
     points,
+    glisse,
 )
 from src.kora.globe import (
     HEX_ROW_SHIFT,
@@ -199,8 +200,9 @@ def look_hex(state, h):
 
 def look_band(state, band):
     """La camera sur le point de l'unite (la ou son jeton est dessine), pas
-    sur le centre de son lieu (le monde sans grille : points.py)."""
-    col, row = points.to_colrow(*points.point_of(state.world, band))
+    sur le centre de son lieu (le monde sans grille : points.py) ; celui de
+    la semaine montree (glisse.shown_point)."""
+    col, row = glisse.shown_point(state, band)
     return look_at_offset(col, row, state.world.width, state.world.height)
 
 

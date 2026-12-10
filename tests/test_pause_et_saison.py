@@ -1877,3 +1877,149 @@ def test_the_two_weeks_of_the_tutorial_are_the_two_weeks_shown(monkeypatch, piec
     assert play.week_mark == start + 2, (play.week_mark, start)
     _frames(play, 30)
     assert st.clock.paused and st.tick_count == start + 2, (st.tick_count, start)
+
+
+# --- en pause, rien ne recule ni n'avance a l'ecran (tour 6 ter) ---------------------
+
+
+def _token(play, bid):
+    """Ou le jeton de la bande est dessine (layout.band_screen_positions,
+    comme l'image) ; None : pas dessine."""
+    from src.kora.globe import view_params
+    cx, cy, f, d = view_params(play.zoom, W, H, layout.HUD_HEIGHT)
+    spot = layout.band_screen_positions(play.state, *play.cam(), cx, cy, f, d).get(bid)
+    return None if spot is None else (spot[0], spot[1])
+
+
+def _marching(monkeypatch):
+    """Une bande en marche (30 rangees au sud), la camera sur elle, une
+    machine lente (un morceau de semaine par image : les semaines se suivent
+    sans image entre deux), l'horloge du glissement celle de Play.now."""
+    from src.kora import glisse
+    _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    monkeypatch.setattr(sim.TickRunner, "budget", lambda self, dt, spent=None: 0.0)
+    st = new_game(make_filled_world(160, 96, Terrain.VALLEE, wrap_x=True))
+    _quiet(monkeypatch, st)
+    play = _play(st)
+    monkeypatch.setattr(glisse, "_clock", lambda: play.now)
+    bid = play.selected
+    band = st.bands[bid]
+    col, row = axial_to_offset(band.position)
+    assert set_goto(st, bid, offset_to_axial(col, row + 30)) and band.path
+    play.look_band_free(band)
+    play.zoom = play.zoom_goal = 1.2
+    _frames(play, 60)
+    return st, play, bid
+
+
+def _gap(a, b):
+    return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
+
+
+def test_space_mid_week_leaves_a_marching_band_where_it_was_seen(monkeypatch):
+    """2026-12-10, tour 6 ter (l'agent des nombres, sa partie de l'an 6,
+    images 0055 a 0062) : Espace au milieu d'une semaine defait la semaine
+    (la regle du sixieme tour) ; la bande en marche, deja avancee sur la
+    carte, reculait alors de 230 px. A l'ecran, la bande reste la ou on la
+    voyait au moment d'Espace, ne bouge pas pendant la pause, et la reprise
+    repart de la sans saut, ni en avant ni en arriere."""
+    from src.kora import points
+    st, play, bid = _marching(monkeypatch)
+    st.clock.set_speed(1)
+    shown = points.point_of(st.world, st.bands[bid])
+    for _ in range(20_000):
+        _frames(play)
+        if not play.runner.busy:
+            shown = points.point_of(st.world, st.bands[bid])
+        elif play.runner.in_step and points.point_of(st.world, st.bands[bid]) != shown and st.tick_count >= 2:
+            break
+    else:
+        raise AssertionError("la bande n'a pas avancé au milieu d'une semaine")
+    # Quelques images du milieu de la semaine, la bande deja avancee.
+    for _ in range(6):
+        if not play.runner.in_step:
+            break
+        _frames(play)
+    seen = _token(play, bid)
+    _space(play)
+    assert st.clock.paused and play.runner.undone >= 1, "la semaine s'est défaite"
+    assert _gap(_token(play, bid), seen) < 0.5, ("Espace : la bande reste où on la voyait", seen, _token(play, bid))
+    for _ in range(120):
+        _frames(play)
+        assert _gap(_token(play, bid), seen) < 0.5, "en pause, elle ne bouge pas"
+    # La reprise : d'ou elle etait en pause, l'image d'Espace comprise.
+    last, worst, start = _token(play, bid), 0.0, st.tick_count
+    _space(play)
+    worst = _gap(_token(play, bid), last)
+    last = _token(play, bid)
+    for _ in range(20_000):
+        _frames(play)
+        now = _token(play, bid)
+        worst = max(worst, _gap(now, last))
+        last = now
+        if st.tick_count >= start + 3 and not play.runner.busy:
+            break
+    assert _gap(last, seen) > 5, "relancée, elle avance"
+    assert worst < 100, ("relancée, elle repart de là sans saut (une semaine : 300 px)", worst)
+
+
+def test_space_during_a_glide_freezes_it_and_the_restart_goes_on_from_there(monkeypatch):
+    """La meme regle quand Espace vient pendant le glissement d'une semaine
+    finie (glisse.py : la bande glisse le long de son chemin pendant la
+    duree d'une semaine) : le glissement se fige a la pause (il avancait
+    pendant la pause) et reprend de la a la reprise."""
+    from src.kora import glisse
+    st, play, bid = _marching(monkeypatch)
+    st.clock.set_speed(1)
+    for _ in range(20_000):
+        _frames(play)
+        if st.tick_count >= 2 and bid in glisse._books(st)[1]:
+            break
+    else:
+        raise AssertionError("aucun glissement")
+    _frames(play, 3)
+    seen = _token(play, bid)
+    _space(play)
+    assert st.clock.paused
+    held = _token(play, bid)
+    assert _gap(held, seen) < 30, (seen, held)
+    for _ in range(120):
+        _frames(play)
+        assert _gap(_token(play, bid), held) < 0.5, "en pause, le glissement est figé"
+    # La reprise : d'ou il etait fige, l'image d'Espace comprise (le
+    # glissement fige filait d'un coup a son bout : 170 px dans la partie
+    # pilotee, la reprise lisait son depart avant de le decaler).
+    last, worst = held, 0.0
+    _space(play)
+    for _ in range(90):
+        _frames(play)
+        now = _token(play, bid)
+        worst = max(worst, _gap(now, last))
+        last = now
+    assert _gap(last, held) > 5, "relancé, il reprend"
+    assert worst < 100, ("relancé, il repart de là sans saut (une semaine : 300 px)", worst)
+
+
+def test_a_pause_that_comes_alone_lets_the_week_glide_to_its_end(monkeypatch):
+    """Une pause venue seule a la fin d'une semaine (ici une carte a decider)
+    n'est pas Espace : la bande finit de glisser jusqu'ou la semaine montree
+    l'a mise (la date, la fiche le disent ; figee au depart, elle restait une
+    semaine en arriere pendant toute la pause), puis plus rien ne bouge."""
+    from src.kora import glisse
+    st, play, bid = _marching(monkeypatch)
+    _card_at(monkeypatch, st, 2)
+    st.clock.set_speed(1)
+    for _ in range(20_000):
+        _frames(play)
+        if st.clock.paused:
+            break
+    assert play.pause_why is not None and st.tick_count == 2, "le temps s'est arrêté seul à la carte"
+    assert bid in glisse._books(st)[1], "la semaine montrée glisse"
+    start = _token(play, bid)
+    _frames(play, 60)
+    end = _token(play, bid)
+    assert bid not in glisse._books(st)[1] and _gap(end, start) > 5, ("la bande a fini de glisser", start, end)
+    for _ in range(120):
+        _frames(play)
+        assert _gap(_token(play, bid), end) < 0.5, "puis plus rien ne bouge"
