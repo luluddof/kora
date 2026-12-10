@@ -99,8 +99,13 @@ FLEE = ("money.flee_mult",)
 # l'ost rejoint son suzerain, les sieges durent ou sont leves, les champs
 # sont ravages et les villages affames se rendent, les villages IA en
 # disette achetent du grain.
-# Les risques qui viennent vite (situations.weekly : la disette prevue).
-WEEKLY = ("ost.weekly", "siege.weekly", "ravage.weekly", "grain.ai_weekly", "troupes.warn_supply", "situations.weekly")
+WEEKLY = ("ost.weekly", "siege.weekly", "ravage.weekly", "grain.ai_weekly", "troupes.warn_supply")
+
+# A LA FIN DE CHAQUE SEMAINE (sim.tick_steps : la semaine faite, son pas
+# compte ; la partie est celle que l'ecran montre entre deux semaines) : les
+# risques qui viennent vite (situations.week_end : la disette prevue, d'apres
+# la prevision que l'ecran montre ; 2026-12-10, tour 6 quater).
+WEEK_END = ("situations.week_end",)
 
 # Chaque mois, apres le passage des porteurs d'une route (goods.monthly) :
 # les troupes postees dessus prennent leur part ; (state, route).
