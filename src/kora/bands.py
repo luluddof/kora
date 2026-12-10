@@ -497,6 +497,13 @@ def movers(state: GameState, band: Band) -> dict:
     tour 6, le testeur : deux bandes envoyees au meme lieu, et l'alerte d'une
     bande restait fausse apres l'ordre donne a l'autre) : {bande : sa marche,
     route_of}. La prevision les suit semaine par semaine (_provisions)."""
+    return systems.drive(movers_steps(state, band))
+
+
+def movers_steps(state: GameState, band: Band):
+    """movers en morceaux : un `yield` apres chaque marche (route_of : la
+    vraie marche, jusqu'a LEAN_HORIZON semaines ; 2026-12-10, l'essai du
+    joueur : 14 ms d'un bloc avant le premier morceau de la prevision)."""
     world = state.world
     span = 2 * FORAGE_RADIUS + 2 + len(band.path)
     out = {}
@@ -508,6 +515,7 @@ def movers(state: GameState, band: Band) -> dict:
         route = route_of(state, other)
         if route:
             out[other.id] = route
+        yield
     return out
 
 
@@ -560,9 +568,10 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
     here = (band.position, (band.fu, band.fv))
     places: dict = {}
     seasons: dict = {}
+    # Un morceau : sa marche ; puis chacune des autres (des chemins).
+    yield
     # Les autres bandes en marche (movers) : ou elles seront chaque semaine.
-    walkers = movers(state, band)
-    # Un morceau : la marche et celles des autres (des chemins).
+    walkers = yield from movers_steps(state, band)
     yield
 
     def place(k: int) -> tuple:

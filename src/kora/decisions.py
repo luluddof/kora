@@ -1314,6 +1314,20 @@ def food_advice(state, band, prov=None) -> list[tuple[str, bool]]:
     return [("organisez une grande chasse (Décisions)", False)] if hunt_feeds(state, band.tribe_id, band) else []
 
 
+def warm_hunt(state) -> None:
+    """Sous l'ecran de chargement (app._warm_tables ; 2026-12-10, le premier
+    plan d'hiver apres le chargement : un morceau de 14 ms) : la carte du
+    gibier, le disque de HUNT_LOOK lieux autour du siege du joueur (ses
+    decalages se calculent une fois par rayon) et son gibier le plus proche
+    (garde par lieu). Rien ne change au jeu : des memoires."""
+    game_map(state.world)
+    site, band = _seat(state, state.viewer)
+    if band is None:
+        return
+    points.around(state.world, site or band, HUNT_LOOK)
+    systems.drive(nearest_game_steps(state, state.viewer))
+
+
 def food_advice_steps(state, band, prov=None):
     """food_advice en morceaux (systems.parts_steps, le plan d'hiver) : le
     gibier le plus proche d'abord (nearest_game_steps, garde), puis le

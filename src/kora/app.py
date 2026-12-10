@@ -187,9 +187,9 @@ def _warm_tables(state) -> None:
     100 ms la premiere fois)."""
     local_winter_weeks(state.world, offset_to_axial(0, 0))
     partie_carte.known_places(state, state.viewer)
-    # La carte du gibier (decisions.game_map : 15 ms une fois par monde ; le
-    # plan d'hiver la lit, par la grande chasse).
-    decisions.game_map(state.world)
+    # La carte du gibier et la recherche du gibier le plus proche
+    # (decisions.warm_hunt : le plan d'hiver la lit, par la grande chasse).
+    decisions.warm_hunt(state)
 
 
 def _settle_memory() -> None:
