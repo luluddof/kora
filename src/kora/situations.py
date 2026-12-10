@@ -1602,8 +1602,11 @@ def when_empty(prov: dict, clan: bool, short: bool = False) -> str:
 LAND_LOOK = 16
 LAND_EVERY = 3
 LAND_TRIES = 4
-# Les lieux comptes entre deux morceaux du plan (le compte rapide : lack).
-LAND_CHUNK = 15
+# Les lieux comptes entre deux morceaux du plan (le compte rapide : lack ;
+# 8, 15 avant : chacun lit le disque de collecte du lieu, 0,3 a 1 ms la
+# premiere fois ; 2026-12-10, l'essai du joueur, la machine chargee : un
+# morceau de 19 ms, ce compte puis le debut du premier chemin).
+LAND_CHUNK = 8
 
 
 def drain(steps):
@@ -1793,6 +1796,8 @@ def _land_search_steps(state, band, prov: dict, reserved=()):
         # passait) : la vraie prevision juge.
         if need <= 0.9 * carry and need <= home:
             seen.append((round(need / max(1.0, pop)), points.lieux(world, band, h), h.q, h.r, h, food))
+    # Un morceau : la fin du compte ; le premier chemin dans le suivant.
+    yield
     # Les moins maigres d'abord (en semaines de manque d'un hiver), puis les
     # plus proches ; LAND_TRIES essais au plus, a LAND_APART lieux l'un de
     # l'autre (2026-12-09, tour 6 : les trois essais tombaient sur trois
