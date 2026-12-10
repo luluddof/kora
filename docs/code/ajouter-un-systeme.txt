@@ -727,7 +727,14 @@ La carte du depot (section 4) donne cet ordre en detail.
     que font les autres bandes du peuple (bands.roads_of). Une prevision ou
     un plan pour l'ecran se fait EN MORCEAUX (bands.forecast_steps) : jamais
     une image figee par lui ; une duree montree se prend entre deux semaines
-    (render.shown_between_weeks).
+    (render.shown_between_weeks). CE QUI NE SERT QU'A L'ECRAN NE SE CALCULE
+    PAS DANS LA SEMAINE DU MONDE (2026-12-10, tour 6 quater : le plan
+    d'hiver chaque mois avait fait tomber la vitesse 5 de 6,1 a 4,6
+    semaines par seconde) : le monde ne fait le plan que quand une nouvelle
+    va le dire ; le risque se juge a la fin de la semaine (la phase
+    systems.WEEK_END, situations.week_end) ; l'ecran garde le plan tant que
+    rien ne change. Un chantier qui ajoute un calcul a la semaine mesure la
+    vitesse 5 sur la partie du joueur contre main, en alternance.
   - UNE MARCHE PROMISE SE MONTRE EN DONNEES (2026-12-09) : le cap et les
     semaines, l'hiver la-bas contre ici, les vivres, avec leur pointe ; son
     lieu se marque sur la carte au survol de l'option (une fleche au bord
@@ -1225,7 +1232,7 @@ seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
   render.py              ~4300 lignes
-  situations.py          ~2800 lignes
+  situations.py          ~3000 lignes
   events.py              ~2800 lignes
   globe_draw.py          ~2300 lignes
   sim.py                 ~1900 lignes
@@ -1234,7 +1241,7 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   theme.py               ~1700 lignes
   tech.py                ~1700 lignes
   diplo.py               ~1600 lignes
-  bands.py               ~1500 lignes
+  bands.py               ~1600 lignes
   battle.py              ~1500 lignes
   events_data.py         ~1400 lignes
   decisions.py           ~1400 lignes

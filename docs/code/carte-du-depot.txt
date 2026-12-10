@@ -129,11 +129,11 @@ ETAGE 0  les briques
     LE TABLEAU DES SYSTEMES : qui intervient, quand, et sur quoi.
     fonctions : fn, run, drive, steps_of, run_steps, parts, parts_steps,
       total, apply_mult
-    constantes : MONTHLY, STABILITY, ARMY_MORALE, FLEE, WEEKLY, ROUTE_RAIDS,
-      VILLAGE_DEFENSE, VILLAGE_FOOD, VILLAGE_FORAGE, STOCK_WEEKS, BUILD_SPEED,
-      CRAFT_OUTPUT, EFFECT_FIELDS, EFFECT_SPECS, TECH_LINES, EVENT_VOCABULARY,
-      FOOD_ADVICE, FORAGE_MULT, LARDER, BAND_SPLIT, BAND_MERGE, MERGE_ALLOWED,
-      SIGHT, EMANCIPATED
+    constantes : MONTHLY, STABILITY, ARMY_MORALE, FLEE, WEEKLY, WEEK_END,
+      ROUTE_RAIDS, VILLAGE_DEFENSE, VILLAGE_FOOD, VILLAGE_FORAGE, STOCK_WEEKS,
+      BUILD_SPEED, CRAFT_OUTPUT, EFFECT_FIELDS, EFFECT_SPECS, TECH_LINES,
+      EVENT_VOCABULARY, FOOD_ADVICE, FORAGE_MULT, LARDER, BAND_SPLIT,
+      BAND_MERGE, MERGE_ALLOWED, SIGHT, EMANCIPATED
 
 
 ETAGE 1  le temps, les fiches
@@ -323,7 +323,7 @@ ETAGE 5  LES SYSTEMES
       update_practice, update_practice_steps, trade_goods_for, count_winter,
       update_learning, update_learning_steps, voie_lines, world_ages,
       age_lines, research_lines, detail_lines
-    constantes : PLACE_KINDS, SCAN_MEMO_MAX
+    constantes : PLACE_KINDS, SCAN_MEMO_MAX, SIGHT_BLOCK
 
   bands.py
     LES BANDES ET LEURS PEUPLES : les outils que tous les systemes partagent.
@@ -331,9 +331,9 @@ ETAGE 5  LES SYSTEMES
       is_shielded, gain_prestige, bonus_of, costs_of, weeks_between,
       food_weeks, campaign_weeks, stock_max, forage_hexes, local_season,
       season_line, forecast, forecast_steps, larder_share, provisions,
-      forecast_rev, provisions_steps, roads_of, movers, movers_steps,
-      route_of, margin_weeks, food_verdict, tight_later, near, emptied,
-      short_now, foragers, forage_now, food_warning, risk_forecast,
+      share_forecast, forecast_rev, provisions_steps, roads_of, movers,
+      movers_steps, route_of, margin_weeks, food_verdict, tight_later, near,
+      emptied, short_now, foragers, forage_now, food_warning, risk_forecast,
       risk_forecast_steps, set_goto, set_goto_steps, pursuit_path,
       set_march_to_band, tribe_band_count, can_split, civ_band_cap,
       civ_band_count, max_bands_of, settler_people, split_band, welded_left,
@@ -663,15 +663,16 @@ ETAGE 5  LES SYSTEMES
       Revolte, RevolteTributaires
     fonctions : in_zone, zone_bands, price_mult, route_mult, disette_shown,
       disette_text, when_empty, drain, cap_weeks, full_reserve, food_cause,
-      better_land, plan_of, winter_plan, plan_keys, plan_due, hide_old_plan,
-      plan_rev, plan_steps, winter_tips, tip_head, advice_line,
+      better_land, plan_of, winter_plan, plan_weeks, plan_keys, plan_due,
+      hide_old_plan, plan_rev, plan_steps, winter_tips, tip_head, advice_line,
       food_warning_text, larder_words, low_words, effect_ids, effect_specs,
       active, of_tribe, find, grant_effect, join, monthly, monthly_steps,
-      weekly, weekly_steps, risks_of, action_block, act, ranking, months_left,
-      effect_lines, to_json, from_json, copy_all
+      week_end, week_end_steps, risks_of, action_block, act, ranking,
+      months_left, effect_lines, to_json, from_json, copy_all
     constantes : MONTH, YEAR, CRISE, CONJONCTURE, KEEP_ENDED, ALL_TERRAINS,
       PASSAGE_MEAT, EFFONDREMENT_DEPTH, LAND_LOOK, LAND_EVERY, LAND_TRIES,
-      LAND_CHUNK, PLAN_SPREAD, LAND_APART, SPECS, EXTRA_EFFECTS, WEEKLY_RISKS
+      LAND_CHUNK, PLAN_SPREAD, LAND_APART, PLAN_PATHS, PLAN_REFRESH_S, SPECS,
+      EXTRA_EFFECTS, WEEKLY_RISKS
 
   events.py
     Evenements en chaines (voir la spec 2026-09-24, section 8).
