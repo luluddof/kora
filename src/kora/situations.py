@@ -2082,7 +2082,9 @@ def _band_plan_steps(state, vs, b, prov, reserved, moves):
         land = yield from _land_search_steps(vs, vs.bands[b.id], prov, reserved)
         if land is not None:
             move = _land_tip(state, b, land)
-    advice = list(systems.parts(systems.FOOD_ADVICE, state, b, prov))
+    # En morceaux (systems.parts_steps ; 2026-12-10 : la grande chasse
+    # cherchait le gibier le plus proche, 25 a 30 ms d'un bloc).
+    advice = list((yield from systems.parts_steps(systems.FOOD_ADVICE, state, b, prov)))
     yield
     alone = [_advice_tip(text, True) for text, ok in advice if ok]
     partial = [_advice_tip(text, False) for text, ok in advice if not ok]

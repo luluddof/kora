@@ -266,6 +266,20 @@ def parts(table, *args) -> list:
     return out
 
 
+def parts_steps(table, *args):
+    """parts en morceaux : chaque systeme du tableau, en morceaux s'il en a
+    (steps_of : "module.fonction_steps"), sinon d'un bloc ; rend la meme
+    liste (le plan d'hiver : situations._band_plan_steps)."""
+    out: list = []
+    for path in table:
+        many = steps_of(path)
+        if many is None:
+            out.extend(fn(path)(*args))
+        else:
+            out.extend((yield from many(*args)))
+    return out
+
+
 def total(table, *args):
     """La somme de ce que rend chaque systeme (0 s'il n'y en a pas)."""
     value = 0

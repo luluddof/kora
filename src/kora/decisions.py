@@ -710,14 +710,24 @@ def game_map(world) -> bytes:
     return mask
 
 
-def _nearest_game(state, where):
-    """(distance en lieues, cap en mots) du lieu a gibier le plus proche,
-    jusqu'a HUNT_LOOK lieues, ou None."""
+# EN MORCEAUX (2026-12-10 : 25 a 30 ms d'un bloc dans le plan d'hiver, qui
+# lit les conseils de la faim, donc la grande chasse) : un `yield` apres la
+# carte du gibier, apres la liste des lieux, puis tous les NEAR_SLICE lieux.
+NEAR_SLICE = 500
+
+
+def _nearest_game_steps(state, where):
+    """_nearest_game en morceaux ; le meme calcul, dans le meme ordre."""
     world = state.world
     best = None
     mask = game_map(world)
     width = world.width
-    for h in points.around(world, where, HUNT_LOOK):
+    yield
+    cells = points.around(world, where, HUNT_LOOK)
+    yield
+    for k, h in enumerate(cells):
+        if k % NEAR_SLICE == NEAR_SLICE - 1:
+            yield
         idx = world._index(h)
         if idx is None or not mask[idx[1] * width + idx[0]]:
             continue
@@ -729,26 +739,62 @@ def _nearest_game(state, where):
     return best[0], francais.au_cap(points.heading8(world, where, best[3]))
 
 
+def _nearest_game(state, where):
+    """(distance en lieues, cap en mots) du lieu a gibier le plus proche,
+    jusqu'a HUNT_LOOK lieues, ou None."""
+    return systems.drive(_nearest_game_steps(state, where))
+
+
 # Le gibier le plus proche (une recherche sur HUNT_LOOK lieues : 30 ms) ne
-# depend que du monde, du lieu et de la semaine, jamais d'un ordre : il est
-# garde a part de _MEMO, que tout ordre du joueur oublie (2026-12-08,
-# troisieme tour : apres Apprendre, la premiere image prenait 70 ms, dont 30
-# pour lui ; l'ecran le redemandait a chaque ordre). Un texte pour le joueur :
-# rien ne change au jeu.
+# depend que du monde et du lieu (la carte du gibier ne change jamais :
+# game_map), jamais d'un ordre : il est garde a part de _MEMO, que tout ordre
+# du joueur oublie (2026-12-08, troisieme tour : apres Apprendre, la premiere
+# image prenait 70 ms, dont 30 pour lui ; l'ecran le redemandait a chaque
+# ordre). Plus la semaine dans sa cle (2026-12-10) : il se refait quand le
+# lieu change, pas chaque semaine. Un texte pour le joueur : rien ne change
+# au jeu.
 _NEAR: dict = {}
 
 
-def _nearest_game_kept(state, where):
+def _near_key(state, where) -> tuple:
     token = state.__dict__.get("_dec_token")
     if token is None:
         token = state.__dict__["_dec_token"] = next(_TOKENS)
-    spot = (getattr(where, "position", None) or getattr(where, "hex", None), getattr(where, "u", None), getattr(where, "v", None))
-    key = (token, state.tick_count, type(where).__name__, where.id, spot)
+    # Son point (points.where : une bande, son point fin dans le lieu).
+    spot = (
+        getattr(where, "position", None) or getattr(where, "hex", None), getattr(where, "u", None), getattr(where, "v", None),
+        getattr(where, "fu", None), getattr(where, "fv", None),
+    )
+    return (token, type(where).__name__, where.id, spot)
+
+
+def _nearest_game_kept(state, where):
+    key = _near_key(state, where)
     if key not in _NEAR:
         if len(_NEAR) >= 64:
             _NEAR.clear()
         _NEAR[key] = _nearest_game(state, where)
     return _NEAR[key]
+
+
+def nearest_game_steps(state, tid: int):
+    """Le gibier le plus proche du siege du peuple, celui que la grande
+    chasse dira (_hunt_needs : quand il en manque autour), garde, EN
+    MORCEAUX : le plan d'hiver le fait avant les conseils de la faim, qui le
+    lisent (situations._band_plan_steps)."""
+    if not is_human(state, tid):
+        return
+    site, band = _seat(state, tid)
+    if band is None:
+        return
+    where = site or band
+    key = _near_key(state, where)
+    if key in _NEAR or _hunt_game(state, where) >= HUNT_MIN_GAME:
+        return
+    value = yield from _nearest_game_steps(state, where)
+    if len(_NEAR) >= 64:
+        _NEAR.clear()
+    _NEAR[key] = value
 
 
 def _hunt_needs(state, tid, _t):
@@ -1266,6 +1312,14 @@ def food_advice(state, band, prov=None) -> list[tuple[str, bool]]:
     """systems.FOOD_ADVICE : la grande chasse, si elle nourrit cette bande
     (sans dire si elle suffit seule)."""
     return [("organisez une grande chasse (Décisions)", False)] if hunt_feeds(state, band.tribe_id, band) else []
+
+
+def food_advice_steps(state, band, prov=None):
+    """food_advice en morceaux (systems.parts_steps, le plan d'hiver) : le
+    gibier le plus proche d'abord (nearest_game_steps, garde), puis le
+    meme conseil."""
+    yield from nearest_game_steps(state, band.tribe_id)
+    return food_advice(state, band, prov)
 
 
 def possible_count(state, tid: int) -> int:

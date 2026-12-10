@@ -32,7 +32,7 @@ import pygame
 
 from src.kora.cadence import Cadence
 
-from src.kora import music, net, partie, partie_carte, planets, render_menu, session, tech, theme
+from src.kora import decisions, music, net, partie, partie_carte, planets, render_menu, session, tech, theme
 from src.kora.globe import look_at_hex
 from src.kora.layout import focus_zoom_for, max_zoom_for, min_zoom_for
 from src.kora.persist import (
@@ -187,6 +187,9 @@ def _warm_tables(state) -> None:
     100 ms la premiere fois)."""
     local_winter_weeks(state.world, offset_to_axial(0, 0))
     partie_carte.known_places(state, state.viewer)
+    # La carte du gibier (decisions.game_map : 15 ms une fois par monde ; le
+    # plan d'hiver la lit, par la grande chasse).
+    decisions.game_map(state.world)
 
 
 def _settle_memory() -> None:
