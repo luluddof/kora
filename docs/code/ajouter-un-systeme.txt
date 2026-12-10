@@ -705,6 +705,20 @@ La carte du depot (section 4) donne cet ordre en detail.
     chemin (events.warm_target), quand on lit la carte ; la pastille dit ou,
     a combien et ce qu'il y a la-bas ; sans lieu, l'option le dit (VOID) et
     ne se fait jamais d'office. Un test par promesse.
+  - UN CONSEIL SE JUGE SUR TOUT LE PEUPLE (2026-12-09, sixieme tour) : il
+    vient d'un plan qui joue les conseils des autres bandes avant le sien
+    (situations.winter_plan, en morceaux : situations.plan_steps) ; jamais
+    deux bandes au meme lieu ; jamais un geste que le conseil d'apres defait
+    (pas de boucle Reunir / Scinder) ; Scinder dit ou va chaque moitie. Le
+    test d'un conseil le JOUE sur une copie (Scinder puis chaque moitie a son
+    repere ; Reunir ; aller) et le compare aux autres choix joues. Le prix
+    d'un ordre se voit AVANT de le donner (la fiche du lieu survole) et
+    pendant (la fiche, la carte), avec le nombre de la meme prevision
+    (bands.forecast) ; une memoire de l'ecran sur une bande garde aussi ce
+    que font les autres bandes du peuple (bands.roads_of). Une prevision ou
+    un plan pour l'ecran se fait EN MORCEAUX (bands.forecast_steps) : jamais
+    une image figee par lui ; une duree montree se prend entre deux semaines
+    (render.shown_between_weeks).
   - UNE MARCHE PROMISE SE MONTRE EN DONNEES (2026-12-09) : le cap et les
     semaines, l'hiver la-bas contre ici, les vivres, avec leur pointe ; son
     lieu se marque sur la carte au survol de l'option (une fleche au bord
@@ -1201,28 +1215,28 @@ Les plus gros modules (a decouper quand un chantier y touche, et
 seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
-  render.py              ~4000 lignes
+  render.py              ~4200 lignes
+  situations.py          ~2800 lignes
   events.py              ~2800 lignes
-  situations.py          ~2400 lignes
   globe_draw.py          ~2300 lignes
   sim.py                 ~1900 lignes
+  partie.py              ~1800 lignes
   render_tech.py         ~1700 lignes
+  theme.py               ~1700 lignes
   tech.py                ~1700 lignes
-  partie.py              ~1600 lignes
-  theme.py               ~1600 lignes
   diplo.py               ~1600 lignes
   battle.py              ~1500 lignes
+  bands.py               ~1500 lignes
   events_data.py         ~1400 lignes
+  decisions.py           ~1400 lignes
   villages.py            ~1400 lignes
   render_village.py      ~1400 lignes
-  decisions.py           ~1400 lignes
+  objectifs.py           ~1300 lignes
   layout.py              ~1300 lignes
   goods.py               ~1300 lignes
-  bands.py               ~1300 lignes
   partie_carte.py        ~1300 lignes
   world.py               ~1300 lignes
   render_menu.py         ~1100 lignes
-  objectifs.py           ~1100 lignes
   ai.py                  ~1100 lignes
   chiefs.py              ~1100 lignes
   partie_ecrans.py       ~1000 lignes

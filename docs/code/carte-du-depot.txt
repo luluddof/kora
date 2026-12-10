@@ -127,7 +127,8 @@ ETAGE 0  les briques
 
   systems.py
     LE TABLEAU DES SYSTEMES : qui intervient, quand, et sur quoi.
-    fonctions : fn, run, drive, steps_of, run_steps, parts, total, apply_mult
+    fonctions : fn, run, drive, steps_of, run_steps, parts, parts_steps,
+      total, apply_mult
     constantes : MONTHLY, STABILITY, ARMY_MORALE, FLEE, WEEKLY, ROUTE_RAIDS,
       VILLAGE_DEFENSE, VILLAGE_FOOD, VILLAGE_FORAGE, STOCK_WEEKS, BUILD_SPEED,
       CRAFT_OUTPUT, EFFECT_FIELDS, EFFECT_SPECS, TECH_LINES, EVENT_VOCABULARY,
@@ -302,13 +303,13 @@ ETAGE 4  les savoirs, les gens
 
   population.py
     Qui sont les gens d'une bande : enfants, hommes, femmes, anciens, blesses.
-    fonctions : shares, counts, fit_men, men_force, women_force, fit_women,
-      workers, labor_pop, levable, grow, add, take_men, kill, record_famine,
-      famine_dead, famine_line, kill_fighters, wound, lose_wounded, mix,
-      split_wounded, monthly, monthly_steps, lines
-    constantes : GROWTH_RATE, CLASSES, NAMES, STRUCTURE, ARMY, LEVY_MAX,
-      ACTIVE_NORM, DRIFT, HEAL, WOUND_DEATH, FAMINE_WEIGHTS, FAMINE_MEMORY,
-      CRAFT_SEX, CRAFT_WORKERS, SEX_WORD
+    fonctions : famine_loss, shares, counts, fit_men, men_force, women_force,
+      fit_women, workers, labor_pop, levable, grow, add, take_men, kill,
+      record_famine, famine_dead, famine_line, kill_fighters, wound,
+      lose_wounded, mix, split_wounded, monthly, monthly_steps, lines
+    constantes : FAMINE_RATE, GROWTH_RATE, CLASSES, NAMES, STRUCTURE, ARMY,
+      LEVY_MAX, ACTIVE_NORM, DRIFT, HEAL, WOUND_DEATH, FAMINE_WEIGHTS,
+      FAMINE_MEMORY, CRAFT_SEX, CRAFT_WORKERS, SEX_WORD
 
 
 ETAGE 5  LES SYSTEMES
@@ -329,18 +330,20 @@ ETAGE 5  LES SYSTEMES
     fonctions : build_band_grid, bands_near, unit_word, new_band_id,
       is_shielded, gain_prestige, bonus_of, costs_of, weeks_between,
       food_weeks, campaign_weeks, stock_max, forage_hexes, local_season,
-      season_line, forecast, larder_share, provisions, route_of, margin_weeks,
-      food_verdict, tight_later, near, emptied, short_now, foragers,
-      forage_now, food_warning, risk_forecast, set_goto, set_goto_steps,
-      pursuit_path, set_march_to_band, tribe_band_count, can_split,
-      civ_band_cap, civ_band_count, max_bands_of, settler_people, split_band,
-      welded_left, merge_mates, rich_mate, merge_bands, on_its_way,
-      merge_plan, merge_parts, merge_text, merge_words, is_army, fighters
+      season_line, forecast, forecast_steps, larder_share, provisions,
+      forecast_rev, provisions_steps, roads_of, movers, movers_steps,
+      route_of, margin_weeks, food_verdict, tight_later, near, emptied,
+      short_now, foragers, forage_now, food_warning, risk_forecast,
+      risk_forecast_steps, set_goto, set_goto_steps, pursuit_path,
+      set_march_to_band, tribe_band_count, can_split, civ_band_cap,
+      civ_band_count, max_bands_of, settler_people, split_band, welded_left,
+      merge_mates, rich_mate, merge_bands, on_its_way, merge_plan,
+      merge_parts, merge_text, merge_words, is_army, fighters
     constantes : FORAGE_RADIUS, STOCK_MAX_FACTOR, SPLIT_MIN_POP,
       MAX_BANDS_PER_TRIBE, GRID, WALK_COST, CAMPAIGN_EAT, LEAN_HORIZON,
-      PRESSURE_PER, WORN, RECOVERY, SEASON_ORDER, WARN_WEEKS, TIGHT_WEEKS,
-      SHORT_TIGHT, FULL_SHARE, WELD_WEEKS, WELD_MIN, MERGE_NEAR, MERGE_CALL,
-      CLAN_SHARE
+      FORECAST_SLICE, PRESSURE_PER, WORN, RECOVERY, SEASON_ORDER,
+      SCREEN_FORECASTS, WARN_WEEKS, TIGHT_WEEKS, SHORT_TIGHT, FULL_SHARE,
+      WELD_WEEKS, WELD_MIN, MERGE_NEAR, MERGE_CALL, CLAN_SHARE
 
   chiefs.py
     Chefs, clans et emprise.
@@ -366,8 +369,8 @@ ETAGE 5  LES SYSTEMES
     fonctions : copy_site, of_tribe, capacity, own_site_at, camp_at,
       site_on_hex, camp_block, make_camp, abandon, deposit_block, deposit,
       larder, eat_larder, larder_food, food_advice, withdraw_block, withdraw,
-      update, update_steps, sheltered, oldest_camp_years, village_count,
-      oldest_village_years, site_lines, to_json, from_json
+      update, update_steps, lift_on_leave, sheltered, oldest_camp_years,
+      village_count, oldest_village_years, site_lines, to_json, from_json
     constantes : CAMP_STORE, CACHE_ROT, CAMP_ROT, KEEP_WEEKS, CAMP_FORGOTTEN,
       CAMP_SPACING, FOREIGN_SPACING, FIND_CHANCE, AT
 
@@ -659,15 +662,16 @@ ETAGE 5  LES SYSTEMES
       GrandsTravaux, RouteDuSel, Chefferies, Surproduction, Effondrement,
       Revolte, RevolteTributaires
     fonctions : in_zone, zone_bands, price_mult, route_mult, disette_shown,
-      disette_text, when_empty, cap_weeks, full_reserve, food_cause,
-      better_land, winter_tips, tip_head, advice_line, food_warning_text,
-      larder_words, low_words, effect_ids, effect_specs, active, of_tribe,
-      find, grant_effect, join, monthly, monthly_steps, weekly, risks_of,
-      action_block, act, ranking, months_left, effect_lines, to_json,
-      from_json, copy_all
+      disette_text, when_empty, drain, cap_weeks, full_reserve, food_cause,
+      better_land, plan_of, winter_plan, plan_keys, plan_due, hide_old_plan,
+      plan_rev, plan_steps, winter_tips, tip_head, advice_line,
+      food_warning_text, larder_words, low_words, effect_ids, effect_specs,
+      active, of_tribe, find, grant_effect, join, monthly, monthly_steps,
+      weekly, weekly_steps, risks_of, action_block, act, ranking, months_left,
+      effect_lines, to_json, from_json, copy_all
     constantes : MONTH, YEAR, CRISE, CONJONCTURE, KEEP_ENDED, ALL_TERRAINS,
       PASSAGE_MEAT, EFFONDREMENT_DEPTH, LAND_LOOK, LAND_EVERY, LAND_TRIES,
-      SPECS, EXTRA_EFFECTS, WEEKLY_RISKS
+      LAND_CHUNK, PLAN_SPREAD, LAND_APART, SPECS, EXTRA_EFFECTS, WEEKLY_RISKS
 
   events.py
     Evenements en chaines (voir la spec 2026-09-24, section 8).
@@ -691,9 +695,10 @@ ETAGE 5  LES SYSTEMES
     Universalis 5, Victoria 3 ; sa demande du 2026-11-10).
     classes : Decision
     fonctions : forget, swap_memo, resting, rationing, seize, game_map,
-      targets_of, pick_target, needs, status, block, take, hunt_feeds,
-      food_advice, possible_count, soudure_alert, monthly, monthly_steps,
-      ai_monthly, ai_monthly_steps, effect_ids, effect_specs
+      nearest_game_steps, targets_of, pick_target, needs, status, block, take,
+      hunt_feeds, food_advice, warm_hunt, food_advice_steps, possible_count,
+      soudure_alert, monthly, monthly_steps, ai_monthly, ai_monthly_steps,
+      effect_ids, effect_specs
     constantes : WEEKS_PER_YEAR, RATION, LEAN_MARGIN, RATION_GROWTH,
       RATION_STABILITY, RAID_RANGE, ROUTE_REACH, ROUTE_POST, ROUTE_SEIZE,
       ROUTE_RELATION, ROUTE_CASUS_WEEKS, HUNT_RADIUS, HUNT_MIN_MEN,
@@ -703,7 +708,7 @@ ETAGE 5  LES SYSTEMES
       DEAD_AI_STABILITY, MARRIAGE_FOOD_WEEKS, MARRIAGE_RELATION,
       MARRIAGE_EVERY, MARRIAGE_AI, FRIEND, HIGH_CHIEF_VASSALS,
       HIGH_CHIEF_PRESTIGE, HIGH_CHIEF_COST, TALES_WINTERS, FOREVER, FAMILIES,
-      EFFECTS, RISK, HUNT_MIN_GAME, HUNT_LOOK, DECISIONS, REPLACED
+      EFFECTS, RISK, HUNT_MIN_GAME, HUNT_LOOK, NEAR_SLICE, DECISIONS, REPLACED
 
   releve.py
     LA RELEVE DES PEUPLES : un monde plein qui respire (2026-12-02).
@@ -766,15 +771,14 @@ ETAGE 8  la semaine du monde
     classes : TickRunner
     fonctions : hex_inspect, hunger_text, hunger_line, famine_recent,
       band_hunger, band_summary, band_count_line, band_lines, band_slot_order,
-      walk_line, river_line, inspect_lines, famine_loss, collect_food,
-      collect_food_steps, famine_place, update_exhaustion,
-      update_exhaustion_steps, remove_dead_bands, resolve_joins,
-      apply_movement, apply_movement_steps, update_population,
-      update_population_steps, update_influence, update_influence_steps,
-      player_home_hex, fight_at, fight_lines, fight_out, update_prestige,
-      snapshot, snapshot_steps, new_game, add_minor_peoples,
-      apply_season_spread, tick, tick_steps, consume_ticks
-    constantes : RIVER_NAME_FR, FAMINE_RATE, WINTER_TAIL_WEEK, GROWTH_RATE,
+      walk_line, river_line, inspect_lines, collect_food, collect_food_steps,
+      famine_place, update_exhaustion, update_exhaustion_steps,
+      remove_dead_bands, resolve_joins, apply_movement, apply_movement_steps,
+      update_population, update_population_steps, update_influence,
+      update_influence_steps, player_home_hex, fight_at, fight_lines,
+      fight_out, update_prestige, snapshot, snapshot_steps, new_game,
+      add_minor_peoples, apply_season_spread, tick, tick_steps, consume_ticks
+    constantes : RIVER_NAME_FR, WINTER_TAIL_WEEK, GROWTH_RATE,
       HUNGER_STOCK_WEEKS, HUNGER_TEXT, FAMINE_RECENT_WEEKS, HEXES_PER_PIECE,
       COPIES_PER_PIECE, RUNNER_MAX_DUE, RUNNER_BUDGET, RUNNER_BUDGET_FLOOR,
       RUNNER_FRAME_TARGET, RUNNER_BUDGET_MIN, RUNNER_BUDGET_MAX, RUNNER_SHARE,
@@ -942,12 +946,15 @@ ETAGE -  l'interface (pygame)
   objectifs.py
     CE QUI ATTEND LE JOUEUR (2026-11-19, la critique des interfaces : "le
     debut ne dit pas quoi faire", "l'essentiel se noie").
+    classes : ChipRow
     fonctions : farmland_spot, chemin, tribe_log_tail, take_news, goal_tech,
       research_idle, next_techs, next_line, treasury_alert, wars_alert,
-      alertes, village_tips, food_state, band_food, empty_note, dip_words,
-      dip_parts
+      alertes, village_tips, food_state, band_food, empty_note, dip_parts,
+      march_chips, lift_chip, food_chips, chip_row, food_rows, alert_rows,
+      advice_rows, collect_rows
     constantes : CAMP_TECH, VILLAGE_TECH, MAX_ALERTS, GRAVITY, LAND_LOOK,
-      PATH_SEEN, CAMP_ENDS, NEXT_TECHS, WAR_NEWS, FOOD_TONES
+      PATH_SEEN, CAMP_ENDS, NEXT_TECHS, WAR_NEWS, FOOD_TONES, FOOD_ROWS,
+      FOOD_LINE
 
   partie.py
     LA PARTIE A L'ECRAN : la classe Play (une partie qu'on joue, seul ou a
@@ -956,9 +963,11 @@ ETAGE -  l'interface (pygame)
     fonctions : news_live, keep_toasts, view_dict, fresh_ui, pause_prefs
     constantes : TOAST_LIFE, TOAST_SETTLE, RESEARCH_TOAST_LIFE, MAX_TOASTS,
       DISETTE_NEWS, DECIDE_NEWS, LAST_WEEK_NEWS, RISK_NEWS, CRISIS_OVER,
-      CRISIS_OVER_TAIL, BASE_NEWS, AUTOSAVE_SECONDS, PAUSE_PREFS, PAUSE_WHY,
-      FAMINE_PAUSE_GAP, RESUME_GUARD, SPEED_RESUMES, GHOST_CLICK,
-      GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
+      CRISIS_OVER_TAIL, BASE_NEWS, AUTOSAVE_SECONDS, PLAN_FRAME_TARGET,
+      PLAN_BUDGET_MIN, PLAN_BUDGET_MAX, PLAN_REST_AFTER, PLAN_REST_MAX,
+      PLAN_STALE_S, PAUSE_PREFS, PAUSE_WHY, FAMINE_PAUSE_GAP, RESUME_GUARD,
+      SPEED_RESUMES, GHOST_CLICK, HOVER_GO_REST, GC_SETTLE_SECONDS,
+      DEFAULT_MAP_MODE
 
   partie_carte.py
     LA PARTIE A L'ECRAN, COTE CARTE : la souris sur la planete, le clavier,
@@ -983,17 +992,18 @@ ETAGE -  l'interface (pygame)
     LE DESSIN DE LA PARTIE (pygame) : Renderer, la planete et tout ce qui
     se pose dessus, la barre du haut, les onglets lateraux, les fiches.
     classes : Renderer
-    fonctions : band_gauges, attachment_tip, band_slot, learnable_now,
-      shown_between_weeks, shown_people, shown_count, shown_inspect, hud_date,
-      card_view, hud_accounts, band_who_fr, band_place_fr, season_tip,
-      draw_age_tip, draw_journal
+    fonctions : band_gauges, attachment_tip, band_slot, band_chips,
+      draw_chips, band_trend, learnable_now, shown_between_weeks,
+      shown_people, shown_count, shown_inspect, hud_date, card_view,
+      hud_accounts, band_who_fr, band_place_fr, season_tip, draw_age_tip,
+      draw_journal
     constantes : TAB_ICONS, SEASON_ICONS, KIND_ICONS, BAND_ICONS,
       MAP_MODE_ICONS, SEASON_FR, INSPECT_MAX_W, PAUSE_GAP, FINDER_OUT,
       FINDER_KEY, FINDER_LABEL, FINDER_MARGIN, REFINE_BUDGET, REFINE_SHARE,
       REFINE_CHUNK, REF_BUDGET, REF_CHUNK, REF_SLOW, QUICK_HOLE_DENSITY,
       HOLE_BUDGET, FADE_FRAMES, PREFETCH_BUDGET, PREFETCH_SLOW, HOVER_REST,
       QUICK_HOLE_MIN, TOAST_LINES, GAUGE_H, SLOT_ROWS, TONE_COLORS,
-      HUD_TREND_WEEKS, HUD_FOOD_ROWS
+      CHIP_COLORS, CHIP_EXTRA, ADVICE_HINT, HUD_TREND_WEEKS, HUD_FOOD_ROWS
 
   render_batiments.py
     LA PAGE "LES BATIMENTS" de la fenetre du village (2026-10-18 : la
@@ -1075,9 +1085,10 @@ ETAGE -  l'interface (pygame)
 
   render_objectifs.py
     LA COLONNE DE GAUCHE : ce qui attend le joueur (2026-11-19).
-    fonctions : column_top, draw_column, draw_alerts, draw_alert_tip,
-      draw_goal, alert_hit, goal_hit
-    constantes : COL_X, COL_W, ALERT_H, TONE_COLOR, LINE_H, DETAIL_ROWS
+    fonctions : food_tip_rows, has_chips, column_top, draw_column,
+      draw_alerts, draw_alert_tip, draw_goal, alert_hit, goal_hit
+    constantes : COL_X, COL_W, ALERT_H, TONE_COLOR, ROW_TONES, FOOD_TIP_W,
+      LINE_H, DETAIL_ROWS
 
   render_panels.py
     Panneaux Tribu (chef, clans, attachement) et Peuples (diplomatie),
@@ -1206,12 +1217,12 @@ ETAGE -  l'interface (pygame)
       dotted, stroke, terms_in, term_at, define_rows, cut_at, full_text,
       occlude, note_tip, cuts, end_frame, luminance, contrast, readable, fit,
       glue, wrap, text, text_at, lines, rest, title, button, icon_button, bar,
-      chip, section, tone_of, heading_arrow, effect_chip, effect_row, gauge,
-      tooltip, tips_seen, with_terms, overlap, place_near, backdrop,
-      flat_veil, veil, prepare_step
+      chip, section, tone_of, heading_arrow, effect_chip, data_chip_w,
+      data_chip, effect_row, gauge, tooltip, tips_seen, with_terms, overlap,
+      place_near, backdrop, flat_veil, veil, prepare_step
     constantes : FONT_FILES, ROLES, TEXT_PIXELS, TEXT_CHECK, CONFUSABLE,
       ICON_FILES, PANEL_CACHE, PANEL_STYLE, STROKE_CACHE, CUTS_MAX,
-      GLUE_BEFORE, UNITS, BUTTON_PIXELS, TONES, MAP_CARD_BOTTOM,
+      GLUE_BEFORE, UNITS, BUTTON_PIXELS, TONES, DATA_TONES, MAP_CARD_BOTTOM,
       PREPARE_FONTS, LETTERS, PREPARERS
 
   tree_graph.py
@@ -1452,7 +1463,12 @@ ETAGE -  l'interface (pygame)
   par la bande                        bands.larder_share
   Les conseils contre l'hiver         situations.winter_tips,
                                       situations.advice_line,
-                                      learning.food_advice
+                                      learning.food_advice ; le plan du
+                                      peuple : situations.winter_plan,
+                                      situations.plan_steps
+  Le prix d'une marche (avant, en     bands.forecast, bands.forecast_steps,
+  chemin)                             bands.roads_of ; une duree montree :
+                                      render.shown_between_weeks
   Reunir et une bande en marche       bands.on_its_way, orders._away_reason
   Les gens d'une bande (un nombre)    render.shown_people, shown_count,
                                       shown_inspect
