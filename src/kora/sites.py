@@ -360,6 +360,28 @@ def update_steps(state):
                 _note(state, LogKind.SURVIE, "Un campement oublié est tombé en ruine.", site.hex, to=site.tribe_id)
 
 
+def lift_on_leave(state, band) -> dict | None:
+    """CE QUE SON DEPART FERA DE SON CAMPEMENT (2026-12-09, tour 6, le
+    testeur : "rien ne previent qu'en quittant son campement on le perd") :
+    un campement se leve des que plus aucune bande de son peuple n'y est
+    (update, _strike_camp) ; sa reserve reste en cache s'il y a la place
+    (le savoir des caches), sinon elle est perdue. {"store" (ses vivres),
+    "cache" (True : ils restent en cache ; False : perdus)}, ou None : elle
+    n'est pas sur un campement de son peuple, ou une autre bande y reste.
+    Ce que l'ecran dit avant le depart ; la simulation ne le lit pas."""
+    site = own_site_at(state, band)
+    if site is None or site.kind != "camp" or band.village:
+        return None
+    world = state.world
+    for other in state.bands.values():
+        if other.id == band.id or other.tribe_id != site.tribe_id or other.population <= 0 or other.path:
+            continue
+        if points.lieux(world, site, other) <= AT:
+            return None
+    room = len(of_tribe(state, site.tribe_id, "cache")) < _bonus(state, site.tribe_id).caches
+    return {"store": round(site.store), "cache": bool(room) and site.store >= 1}
+
+
 def _strike_camp(state, site: Site) -> None:
     player = state.tribes[site.tribe_id].is_player
     room = len(of_tribe(state, site.tribe_id, "cache")) < _bonus(state, site.tribe_id).caches

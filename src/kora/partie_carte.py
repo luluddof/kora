@@ -1200,6 +1200,12 @@ class MapInput:
                     else:
                         self.show_place(hit_toast.get("hex"))
                     return None
+            advice = (self.renderer.band_hits or {}).get("advice")
+            if advice is not None and in_rect(advice[0], mx, my):
+                # La pastille du conseil : la camera glisse jusqu'a son repere
+                # (render.draw_advice_marks), sans rien ordonner.
+                self.look_hex_free(advice[1])
+                return None
             card = band_card_hit(self.renderer.band_hits, mx, my)
             if card == "halt":
                 self.halt_band()

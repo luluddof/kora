@@ -123,8 +123,11 @@ def astar(
 
 # Une grande recherche (6 000 a 8 000 lieux : une terre lointaine, une troupe
 # qui rentre) coute 40 a 80 ms : astar_steps rend la main tous les
-# ASTAR_SLICE lieux explores (sim.TickRunner dessine entre deux).
-ASTAR_SLICE = 120
+# ASTAR_SLICE lieux explores (sim.TickRunner dessine entre deux). 60 lieux
+# (2026-12-10 ; 120 avant) : 2 a 2,5 ms le morceau, 4 a 5 ms avec 120, et
+# 17 a 19 ms quand la machine est chargee (l'essai du joueur, d'autres
+# jeux ouverts) : le plan d'hiver en cherche plusieurs. Le meme chemin.
+ASTAR_SLICE = 60
 
 
 def astar_steps(

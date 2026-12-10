@@ -169,6 +169,7 @@ from src.kora.bands import (  # noqa: F401
     set_goto,
     stock_max,
     tribe_band_count,
+    unit_word,
 )
 from src.kora.battle import (  # noqa: F401
     band_force,
@@ -179,10 +180,10 @@ from src.kora.world import (  # noqa: F401
     local_winter_weeks,
 )
 from src.kora.ai import decide_ai, decide_ai_steps
+# La famine (la meme regle que la prevision des vivres : bands.forecast "dead").
+from src.kora.population import FAMINE_RATE, famine_loss  # noqa: F401
 
-# Famine progressive : part de la bande qui meurt par semaine
-# = part de nourriture manquante x FAMINE_RATE (minimum 1 mort).
-FAMINE_RATE = 0.15
+# Famine progressive : population.famine_loss, FAMINE_RATE (importes plus haut).
 # Le prestige d'hiver ne regarde que les 4 dernieres semaines de l'hiver.
 WINTER_TAIL_WEEK = 49
 # Par mois ; une partie longue : les peuples grandissent lentement
@@ -336,8 +337,9 @@ def hunger_line(state: GameState, band: Band, kind: str) -> str:
         # Ce qui sert a CETTE bande, ici (situations.winter_tips ; 2026-12-08,
         # tour 5, le testeur : "Menez-la vers une terre plus riche", aucune a
         # portee) : le premier geste, en peu de mots ; la meme phrase sur la
-        # fiche (objectifs.band_food) et au survol. Un clan : "il".
-        clan = band.kind != "armee" and band.leader is not None and not chiefs.is_chief_band(state, band)
+        # fiche (objectifs.band_food) et au survol. Un clan : "il" (les mots
+        # des ordres : bands.unit_word).
+        clan = band.leader is not None and not unit_word(state, band)[1]
         she, it = ("Il", "le") if clan else ("Elle", "la")
         tips = situations.winter_tips(state, band, provisions(state, band)) if band.kind != "armee" else []
         if not tips:
@@ -646,12 +648,6 @@ def _note_spotted_enemies(state: GameState) -> None:
             tribe = state.tribes.get(band.tribe_id)
             name = tribe.name if tribe else "ennemie"
             note(state, LogKind.DECOUVERTE, f"Des {name} ont été aperçus.", to=me)
-
-
-def famine_loss(population: int, missing_share: float) -> int:
-    if population <= 0 or missing_share <= 0:
-        return 0
-    return min(population, max(1, round(population * missing_share * FAMINE_RATE)))
 
 
 def collect_food(state: GameState) -> None:

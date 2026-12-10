@@ -2,7 +2,7 @@ Kora - Les nombres qui se contredisent : une prevision des vivres, la meme
 partout ; l'objectif qui mene quelque part ; la fiche qui ne bouge plus
 =========================================================================
 Date : 2026-12-04 ; deuxieme et troisieme tours le 2026-12-08 (sections 7
-et 8). Branche
+et 8) ; tour 6 le 2026-12-09 (section 10). Branche
 essai/nombres (un sous-agent ; pas publie, pas
 pousse). Statut : FAIT et JOUE dans le jeu pilote (tools/partie_pilotee.py,
 sans fenetre, 1536 x 864, sur une copie de sa partie). PAS joue dans l'exe a
@@ -889,3 +889,639 @@ ailleurs, la cause corrigee, un test qui echoue avant.
     pour l'arreter surement : "touche 1" puis "touche espace".
   - Pas joue dans l'exe a la souris (interdit a ce tour) : a faire a
     l'assemblage.
+
+
+10. TOUR 6 (2026-12-09) : le testeur sur l'ensemble assemble (d2d89da),
+    puis la consigne du joueur : "des donnees, pas des paves"
+----------------------------------------------------------------------------
+Ce que le testeur a vu en suivant les conseils a la lettre (sa partie de
+l'an 6) : deux bandes envoyees vers la meme vallee ; "Scindez-le" sans dire
+ou mener les moities ; Reunir, puis la bande reunie se fait dire "Scindez",
+puis "Reunissez" (une boucle) ; un lieu tantot nomme, tantot non, et
+l'alerte qui ne dit pas la meme chose que la fiche ; "a le clan de Diar" ;
+une marche de 8 semaines a 0 vivre en plein hiver, 4 morts en route, que
+rien n'annoncait (ni avant le depart, ni en chemin, ni l'option "Partir
+vers le soleil") ; un campement quitte, ses vivres perdus sans un mot ; en
+pause, un ordre a une AUTRE bande laissait l'alerte de celle-ci dire ce
+qu'elle disait avant ; "Eloignez-la" pour une bande dont les voisines ne
+cueillaient qu'un bord.
+Puis la consigne du joueur (rapportee par l'orchestrateur, elle prime sur la
+forme du tour) : "le but c'est pas d'inonder l'UI de paves d'information,
+mais plus de donnees, et indiquer si elles montent ou descendent ; le but
+c'est d'avoir un visuel et une UI clairs."
+
+POURQUOI LA METHODE NE L'A PAS VU : chaque conseil etait juge SEUL, pour sa
+bande, dans la partie telle qu'elle est ; aucun test ne jouait le conseil
+d'une bande PUIS celui de la suivante, ni le conseil "scindez" suivi de ce
+que les moities se font dire ensuite ; les tests lisaient des phrases, pas
+ce que le joueur VOIT (une marche dont le prix n'est ecrit nulle part avant
+le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
+
+10.1 LE PLAN D'HIVER DU PEUPLE (situations.winter_plan : la seule source)
+    Tous les conseils de vivres viennent d'un plan fait pour TOUT le peuple :
+    la fiche (sa pastille, sa bulle), l'alerte (sa bulle), la barre, la
+    nouvelle du risque, la faim (sim.hunger_line), le repere sur la carte.
+    - Les bandes en peine (vide, faim, a la limite, loin) sont prises de la
+      plus pressee a la moins pressee (_trouble). Pour chacune, sur une
+      partie VIRTUELLE ou les gestes deja conseilles sont faits (_virtual :
+      une copie legere, les bandes changees seulement) : Reunir (si la bande
+      reunie passe l'hiver, a la vraie prevision) ; sinon un lieu (un
+      campement ou une cache du peuple d'abord, puis une terre) ou la vraie
+      prevision, marche comprise, la fait passer l'hiver ; sinon ses gestes
+      a elle (savoirs, camper, deposer) ; sinon SCINDER, en disant ou va
+      chaque moitie, seulement si ainsi menees les deux passent l'hiver.
+      Le premier geste est fait dans la partie virtuelle avant la bande
+      suivante ; une bande qui passe une fois les autres parties se fait
+      dire "gardez-la ici : elle passera l'hiver quand le clan de Diar aura
+      suivi sa fiche".
+    - DEUX BANDES NE VONT JAMAIS AU MEME LIEU : les lieux promis (les
+      marches en cours, puis les conseils) sont reserves, a PLAN_SPREAD
+      (2 x FORAGE_RADIUS + 1) lieux au moins l'un de l'autre ; un lieu qui
+      ferait manquer une bande qui passait est refuse (_harms).
+    - LA PREVISION SUIT LES MARCHES DES AUTRES (bands.movers : chaque
+      semaine de la prevision, une bande en marche est a sa place de cette
+      semaine-la) : une moitie qui part ne cueille plus les lieux de l'autre.
+    - SCINDER COMME LE JEU SCINDE : la plus grande garde la bande, l'autre
+      est un clan mene par le premier ancien (chiefs.on_split) ; les moities
+      sont prises dans l'ordre ou le plan les prendra une fois scindees.
+      Joue (tests) : scinde, chaque moitie se voit conseiller le repere que
+      le conseil montrait.
+    - JAMAIS DE BOUCLE : Reunir n'est conseille que si la bande reunie
+      passe l'hiver (elle n'est donc plus en peine : pas de "scindez" apres)
+      ; scinder n'est conseille que pour une bande en peine (la reunir de
+      nouveau la remettrait en peine : jamais conseille). Un conseil est
+      vrai pour la partie ou il est donne : une moitie partie, l'autre peut
+      se voir conseiller mieux (Reunir a la bande du chef, qui passe a
+      deux) ; jamais l'inverse de ce qu'elle vient de faire.
+    - Les mots : "au clan de Diar", "a la bande d'Ilta" (situations._to ;
+      jamais "a le clan") ; "la bande reunie passerait l'hiver". "Le clan" ou
+      "la bande", "scindez-le" ou "scindez-la" : bands.unit_word, les memes
+      mots que les ordres (la fonction de l'agent du temps, essai/temps,
+      ajoutee ici a l'identique ; situations._name, food_warning_text,
+      sim.hunger_line, objectifs._who et _she la lisent).
+    - Ce qu'il coute : 125 a 180 ms sur sa partie ; garde (la cle exacte :
+      la semaine, les marches, les lieux, l'etude) ; le temps qui tourne, une
+      fois par mois au plus. Le monde ne le lit que pour ECRIRE : la nouvelle
+      mensuelle du risque (situations.monthly_steps, le peuple du joueur) ;
+      la disette de chaque semaine ("_risk_pending") ne le fait pas ; aucune
+      decision du monde ne le lit (voir 10.9 : la partie est la meme).
+
+10.2 CE QUE COUTE UNE MARCHE, AVANT ET PENDANT (bands.forecast)
+    - La prevision compte les MORTS : "dead" (en tout) et "dead_walk" (en
+      chemin), avec la faim de sim (population.famine_loss, deplacee de sim
+      vers population ; sim la reprend telle quelle), l'hiver qui tue plus
+      (le savoir), et les morts ne mangent plus (le manque de la semaine
+      suivante baisse d'autant).
+    - AVANT LE DEPART : la souris posee sur un lieu, une de vos bandes
+      choisie (objectifs.march_chips, une fois la souris posee 0,25 s :
+      un chemin et une prevision, 7 a 15 ms) : sous le titre de la fiche du
+      lieu, "Y aller" et des pastilles : "3 sem.", "-5 en route" (rouge,
+      la tete de mort), "-1 la-bas" ou "passe l'hiver la-bas" (vert),
+      "ici : -24" ou "pire qu'ici", et le campement qui se leve.
+    - PENDANT : la fiche (ses pastilles : "arrivee : 5 sem.", "-5 en
+      route", "-26 la-bas" ou "passe l'hiver la-bas") ; au bout du chemin,
+      sur la carte, "5 semaines" puis la tete de mort et "-5" en rouge.
+
+10.3 "PARTIR VERS LE SOLEIL" DIT SON PRIX
+    events.warm_target rend "dead_walk" et "dead" de la MEME prevision que
+    la fiche (bands.forecast de la bande sur ce chemin ; un test le compare
+    a la fiche une fois l'ordre donne) ; l'option a une pastille rouge
+    "-9 morts en route", et la phrase de son detail le dit ("environ 9
+    morts en route"). Le texte de l'option n'a pas change ailleurs.
+
+10.4 QUITTER SON CAMPEMENT LE LEVE (ce que fait le jeu, etabli d'abord)
+    sites._strike_camp, a chaque semaine : un campement sans aucune bande de
+    son peuple a cote se leve ; sa reserve reste en CACHE s'il y a la place
+    (le nombre de caches que donnent les savoirs : Fumage et sechage, 3 ;
+    les Prevoyants, 1), une cache qui se gate plus vite (1,5 % par semaine
+    au lieu de 0,5) et que les etrangers peuvent trouver ; sinon le
+    campement est efface et ses vivres sont PERDUS ("Campement leve : plus
+    de place pour une cache, 200 vivres perdus", apres coup seulement).
+    sites.lift_on_leave dit ce que le depart fera (l'ecran seulement) ;
+    l'ordre (le survol du lieu : "campement leve : -200 vivres" en rouge,
+    ou "campement leve : 200 en cache") et la fiche une fois l'ordre donne
+    (la meme pastille ; la bulle : "Au depart, son campement se leve : ses
+    200 vivres sont perdus (pas de place pour une cache). Reprendre les
+    emporte.") le disent avec les memes mots (objectifs.lift_chip). Joue :
+    c'est ce qui arrive.
+
+10.5 LES ALERTES QUI NE SONT PLUS VRAIES
+    - La memoire de la prevision (bands.provisions), celle de la fiche
+      (objectifs.band_food) et le plan gardent les marches de TOUT le peuple
+      (bands.roads_of : la place, le chemin, son bout, le point vise de
+      chaque bande) : un ordre a une autre bande, en pause, les refait.
+    - "Eloignez-la des bandes qui cueillent les memes lieux" n'existe plus
+      (le plan nomme un lieu a la place) ; "shared" (la cause dit "avec les
+      bandes qui y cueillent aussi") n'est vrai que si, SEULE, elle n'aurait
+      pas epuise ce lieu.
+
+10.6 LA CONSIGNE DU JOUEUR : DES DONNEES, PAS DES PAVES
+    Ce que les tours 3 a 5 avaient ajoute (les phrases des vivres de la
+    fiche, les alertes d'hiver, les conseils, la nouvelle du risque de dix
+    lignes) est revu ; le vrai ne change pas (une source, jouee, jamais de
+    boucle), la forme oui :
+    - LA FICHE : sous le chef, une rangee de PASTILLES (objectifs.
+      food_chips ; la charte theme.chip, icones et couleurs de theme.C) :
+      "-20 cet hiver" (rouge, la tete de mort), "arrivee : 2 sem." (les
+      pas), "passe l'hiver la-bas" (vert), le campement qui se leve, et le
+      premier conseil en couleur du savoir ("Scinder : une moitie au
+      repere", "Au repere : 1 semaine", "Reunir a la bande d'Ilta") ; puis
+      UNE ligne courte : la cause en nombres ("Trop de bouches pour ces
+      lieux l'hiver (ils donnent moitie moins).", "Reserve pleine : 10
+      semaines de vivres ; l'hiver ici en dure 13.", "La collecte d'ici ne
+      la nourrit pas : 5 vivres par semaine pour 32 bouches.", "Plus de
+      vivres : la faim vient cette semaine.").
+    - LA JAUGE DES VIVRES : son SENS sur un mois (une pointe verte qui
+      monte, rouge qui descend, devant le nombre : la meme que la barre du
+      haut, render._trend) ; la MARQUE DE L'HIVER (bleue : ce que la reserve
+      doit tenir pour passer l'hiver ; rouge au bout quand meme pleine elle
+      n'y suffit pas).
+    - LE REPERE SUR LA CARTE (render.draw_advice_marks) : la bande choisie,
+      son premier conseil qui nomme un lieu : une ligne pointillee, une
+      fleche, un disque (le drapeau) et "2 sem." (et "1/2 -" pour une
+      moitie, "-2" et la tete de mort si la marche coute) ; la pastille du
+      conseil, cliquee, y amene la camera ("Clic : la carte montre le repere
+      du conseil").
+    - LE DETAIL DANS LA BULLE, jamais dans la fiche ni dans l'alerte
+      (objectifs.food_rows) : une chose par ligne, en couleur (le manque et
+      ses morts, la reserve et l'hiver en nombres, le campement, le creux,
+      la cause, les morts de l'annee, les conseils) ; la bulle de l'alerte
+      et celle de la fiche sont LES MEMES lignes (un test).
+    - LA NOUVELLE DU RISQUE : une phrase ("La bande d'Ilta : vide dans
+      environ 15 semaines, en plein hiver (environ 21 morts). Conseil :
+      menez-la au repere (7 lieues a l'est, 3 semaines de marche).").
+      Un conseil de scinder y garde ou va chaque moitie (situations.
+      tip_head : "Conseil : scindez-le : une moitie au repere (5 lieues au
+      sud, 2 semaines de marche), l'autre reste ici." ; avant : "Conseil :
+      scindez-le.").
+    - QUAND AUCUN GESTE NE LA SAUVE (vu en jouant, 10.8 : la bande du chef,
+      50 bouches, l'hiver de l'an 8, 0 vivre ; le plan ne trouvait rien et
+      la bulle se taisait) : la bulle le dit ("Aucun geste sur : ni une
+      terre a portee, ni Reunir, ni Scinder ne lui ferait passer l'hiver.").
+
+10.7 LES REGLES NOUVELLES (pour docs/code/ajouter-un-systeme.txt)
+    - Un conseil se JUGE SUR TOUT LE PEUPLE : il vient d'un plan qui joue
+      les conseils des autres bandes avant le sien (situations.winter_plan)
+      ; jamais deux bandes au meme lieu ; jamais un geste que le conseil
+      d'apres defait.
+    - Le test d'un conseil le JOUE sur une copie, comme le joueur le
+      ferait (Scinder puis chaque moitie a son repere ; Reunir ; aller), et
+      compare aux autres choix joues (rester, reunir).
+    - Le prix d'un ordre se voit AVANT de le donner (la fiche du lieu
+      survole) et pendant (la fiche, la carte), avec le nombre de la meme
+      prevision.
+    - Une memoire de l'ecran sur une bande garde aussi ce que font les
+      autres bandes du peuple (bands.roads_of).
+    - L'interface MONTRE d'abord : un nombre et son sens, une icone, une
+      jauge, un repere ; une ligne courte au plus ; le detail dans la bulle.
+
+10.8 COMMENT C'EST VERIFIE
+    - TESTS QUI ECHOUENT SUR L'ANCIEN CODE (les sept nouveaux, lances sur
+      d2d89da : 7 echecs) : le clan affame a cote de la bande du chef
+      (reunir quand la bande reunie passe ; joue : 0 mort, et des morts en
+      restant) ; scinder dit ou va chaque moitie (deux reperes a PLAN_SPREAD
+      ; joue : rester et reunir tuent, le conseil ne tue personne ; scinde,
+      chaque moitie a son repere) ; un ordre en pause a une autre bande
+      refait celle-ci ; les morts prevus arrivent ; le prix de la marche
+      avant et pendant (et joue) ; l'option du soleil dit le prix de la
+      fiche ; quitter un campement (perdu ou en cache, dit avant, joue).
+      Les anciens tests des phrases sont revus pour la forme nouvelle (les
+      pastilles, la ligne, la bulle), pas pour leur verite.
+    - LES HIVERS, CONSEILS SUIVIS A LA LETTRE (un robot qui fait chaque
+      semaine le premier conseil de chaque fiche : sondes6/suivre.py ; morts
+      de faim / gens au debut de l'annee) :
+                         an 6    an 7    an 8    an 9   fin
+        sa partie de l'an 6 (copie), sans rien faire :
+                         9/93   25/92    3/90    0/110  125 gens
+        la meme, les conseils suivis :
+                         0/93    0/110   0/138   0/173  185 gens
+      (3 gestes en tout : scinder Nearsen, mener Diar a 3 lieues a l'ouest,
+      mener la moitie a 5 lieues au sud ; puis aucun conseil n'est plus
+      donne). Sa partie de l'an 1 (sa.json) : 0 mort dans les deux cas, aucun
+      conseil (rien n'y manque encore).
+    - JOUE dans le jeu pilote (tools/partie_pilotee.py, 1536 x 864, sur une
+      copie de sa partie de l'an 6, APPDATA isole), les conseils suivis a la
+      souris : la pastille du conseil de Nearsen (la camera montre le
+      repere), Scinder, la moitie menee a son repere d'un clic sur le
+      repere ; les deux alertes s'en vont (la moitie restee passe) ; Diar :
+      sa pastille, son repere a 3 lieues, un clic ; le temps en vitesse 5 :
+      l'hiver passe, 93 puis 105 (semaine 45) puis 123 gens (an 7, semaine
+      29), aucune alerte de vivres. Images regardees : la fiche, l'alerte et
+      sa bulle avant et apres (cote a cote), le repere et sa fleche, "Y
+      aller" au survol ; la jauge (la pointe et la marque) a la loupe.
+      Le bout du chemin ("5 semaines", la tete de mort, "-5") : vu dans une
+      image du jeu sur un monde de test (une bande partie a 0 vivre en plein
+      hiver), pas dans sa partie (aucune de ses marches n'y coutait de mort).
+    - JOUE DE NOUVEAU sur le code final (une copie neuve de sa partie de
+      l'an 6, apres bands.unit_word et le reste) : Scinder Nearsen, la
+      moitie (Nemaemae, 24) a son repere d'un clic sur la pastille puis sur
+      le repere ("Y aller : 2 sem., passe l'hiver la-bas, ici : -12" au
+      survol) ; les alertes des deux moities s'en vont ; Diar a son repere
+      (1 semaine) ; puis le temps en vitesse 5 : an 7, hiver, 131 gens, plus
+      aucune alerte de vivres. A l'an 8 la bande du chef (50 bouches,
+      grandie) a son alerte a la semaine 37 ("vide dans environ 8 semaines,
+      environ 38 morts"), que je n'ai pas suivie : 4 morts a la semaine 44,
+      161 gens (93 a l'an 6). La bulle disait alors "Aucun geste sur" (voir
+      10.6). Le robot qui suit chaque semaine le premier conseil : 0 mort
+      (10.8, plus haut) : il scinde avant que la bande ne grandisse trop.
+    - LA SUITE ENTIERE (en quatre groupes, la machine chargee) : 1251
+      passes, 3 echecs : test_corrections_testeur (le genre du clan : le
+      test trichait sur chiefs.is_chief_band, que bands.unit_word ne lit
+      pas ; il change maintenant la bande du chef de la tribu, corrige) ;
+      test_vitesse_dessin (l'image par morceaux, sous la charge : passe
+      seul, 11 sur 11 ; ce tour ne touche pas au dessin de la planete) ;
+      test_notes (les parties automatiques de docs/code retardent : "python
+      tools/notes.py write", que ce tour ne lance pas, consigne). Les
+      fichiers des textes relances sur le code final : 171 passes.
+    - Les accents (tools/accents.py --dry) : 0 texte a changer.
+
+10.9 L'EMPREINTE
+    tools/empreinte.py check : DIFFERENT (le robot a partir de la semaine
+    32, le joueur immobile a partir de la semaine 14), et c'est voulu :
+    LA PREUVE (sondes6/preuve_tour6.py, comme au tour 5) : les deux parties
+    de l'empreinte jouees par l'ancien code (d2d89da) et le nouveau, l'etat
+    entier sans le journal ni les risques compare chaque semaine : 417 sur
+    417 semaines (le robot, 8 ans) et 313 sur 313 (immobile, 6 ans)
+    IDENTIQUES ; "Partir vers le soleil" (events.warm_target, dont la
+    prevision a change : les morts ne mangent plus, les marches des autres)
+    n'y est jamais choisi. La sauvegarde entiere a la premiere semaine qui
+    differe : UNE difference chaque fois, le texte de la nouvelle du risque
+    au journal ("Risque : la disette. La bande d'Ilta : vide dans environ 38
+    semaines, en plein hiver (environ 22 morts). Conseil : organisez une
+    grande chasse (Decisions).", au lieu de la phrase de cinq lignes).
+    L'empreinte est enregistree de nouveau, puis verifiee (IDENTIQUE).
+    La prevision change bien ce que l'IA ferait d'un "Partir vers le
+    soleil" la ou il se presente (warm_target lit "short") : ce n'est pas
+    arrive dans ces deux parties ; ailleurs, le choix peut changer (un lieu
+    juge sur une prevision plus juste).
+    Apres bands.unit_word, tip_head et la ligne "Aucun geste sur" :
+    tools/empreinte.py check IDENTIQUE (417 et 313 semaines), deux fois.
+
+10.10 CE QUI RESTE
+    - (Corrige apres ce tour, 10.11 : le plan se fait en morceaux.) Le
+      plan coutait 125 a 180 ms quand il se refaisait (un ordre en pause,
+      ou une fois par mois quand le temps tourne) : une image longue a ce
+      moment-la (le jeu pilote : au pire 56 a 59 ms en vitesse 5).
+    - Un conseil peut changer une fois qu'une bande l'a suivi (la moitie
+      restee peut se voir conseiller Reunir) : toujours vrai, jamais une
+      boucle, mais different de ce que le conseil de scinder disait.
+    - Le repere d'un conseil de scinder montre ou va une MOITIE ; un clic
+      dessus mene la bande ENTIERE (le clic de la carte) : scinder d'abord.
+    - "Y aller" se cherche apres 0,25 s de souris posee : en passant vite,
+      la fiche du lieu ne le dit pas.
+    - La nouvelle de la disette de CHAQUE SEMAINE n'a pas de conseil (le
+      plan n'est pas fait dans la semaine du monde : il coute) ; celle de
+      chaque mois, l'alerte, la fiche et sa bulle l'ont.
+    - Une bande qui grandit retombe dans la disette deux ou trois hivers
+      plus tard (an 8 de la partie jouee) : le conseil vient a l'automne,
+      pas avant ; un rappel plus tot reste a voir avec lui.
+    - bands.unit_word est ajoutee a l'identique de essai/temps (e5d4500) :
+      a la fusion, les deux ajouts sont les memes ; les imports de
+      objectifs et sim, et situations (winter_tips, reecrit ici) se
+      fusionnent a la main (faite apres ce tour : 10.11).
+    - Pas joue dans l'exe a la souris (interdit a ce tour).
+
+10.11 APRES LE TOUR 6 (2026-12-09 et 2026-12-10, le coordinateur) : LE PLAN
+      EN MORCEAUX, LA BULLE D'UN COUP D'OEIL, LA FUSION AVEC essai/temps
+    1. AUCUNE IMAGE FIGEE PAR LE PLAN ("un defaut a corriger, pas une
+       imperfection a noter"). Fait d'un coup, le plan d'hiver du peuple
+       coutait 125 a 180 ms (sa partie de l'an 6 : 3 recherches de terre,
+       17 previsions de 11 ms, 6 chemins) ; il figeait une image en pause
+       apres un ordre et chaque mois quand le temps tourne. Maintenant :
+       - LE PLAN EST UN GENERATEUR (situations.plan_steps, _plan_steps,
+         _band_plan_steps, _reunite_steps, _land_search_steps, _split_steps,
+         _harms_steps ; les anciens noms le font d'un coup : drain) : un
+         yield apres chaque prevision, chaque bout de chemin
+         (path.astar_steps), chaque paquet de LAND_CHUNK lieux comptes.
+       - LA PREVISION AUSSI (bands.forecast_steps, provisions_steps,
+         _provisions_steps ; forecast, provisions, _provisions la font d'un
+         coup : systems.drive) : un yield apres les marches (route_of,
+         movers), un apres la mise en place, puis toutes les FORECAST_SLICE
+         (4) semaines rejouees, et CHAQUE SEMAINE tant que la bande ou une
+         autre du peuple marche (un lieu neuf chaque semaine : l'essai du
+         joueur avait des morceaux de 10 a 18 ms, walk_to). LE MEME CALCUL,
+         DANS LE MEME ORDRE : seuls des yield sont poses dans la boucle
+         (aucune somme refaite autrement). Prouve fonction contre fonction
+         (sondes6/prevision_contre.py : forecast en semaine finie et a
+         mi-semaine, provisions et le risque de disette, 534 previsions de
+         trois parties, ses parties de l'an 6 et de l'an 8 comprises, en
+         texte exact des nombres a virgule : les memes octets que le code
+         de la fusion, 72c0b64), puis par la partie entiere (plus bas, 3).
+       - LE RISQUE DE DISETTE AUSSI (situations._risks_steps ; weekly_steps
+         chaque semaine, monthly_steps chaque mois ; l'agent de
+         l'optimisation du monde : 14 a 20 ms d'un bloc, le plus gros
+         morceau de la semaine) : les previsions des bandes du joueur se
+         font d'abord, en morceaux (bands.risk_forecast_steps), et _risks
+         les lit ("_risk_seen" : chacune une fois, la meme qu'il aurait
+         faite ; "_risk_pending" n'est pose que pendant _risks, l'ecran qui
+         dessine entre deux morceaux ne le voit jamais).
+       - L'ECRAN NE FAIT JAMAIS LE PLAN D'UN COUP (Play : state
+         "_plan_later" pendant chaque image) : situations.winter_plan garde
+         l'ancien plan et le demande ("_plan_wanted") ; Play._plan_frame le
+         fait entre deux images, avec ce qui reste de l'image sous
+         PLAN_FRAME_TARGET (15,5 ms, le dessin compris ; entre
+         PLAN_BUDGET_MIN 3 ms et PLAN_BUDGET_MAX 12 ms), jamais pendant une
+         semaine ni un travail du temps (la partie y bouge ; il recommence
+         si un ordre ou une semaine change la partie, situations.plan_keys).
+         UNE IMAGE DEJA LONGUE NE FAIT RIEN : si le dessin a deja pris
+         PLAN_REST_AFTER (27 ms : 33 ms moins un morceau), le plan attend
+         l'image suivante, PLAN_REST_MAX (5) images de suite au plus (une
+         machine lente avance quand meme). Fini, il est garde ; son numero
+         (situations.plan_rev) est dans les memoires de l'alerte et de la
+         fiche (objectifs._stamp, band_food) : elles changent a l'image
+         suivante.
+       - LE DESSIN NE REFAIT QU'UNE PREVISION PAR IMAGE (2026-12-10 ; le
+         jeu pilote : 44 ms a l'image de l'ordre, une moitie envoyee a son
+         repere). Un ordre change la marche d'une bande, donc la prevision
+         de toutes les bandes du peuple (bands.roads_of) : l'image de
+         l'ordre les refaisait toutes (16 ms sur sa partie de l'an 6, une
+         image de 39 ms). Maintenant (bands.SCREEN_FORECASTS, state
+         "_forecast_work" pose par Play le temps du dessin seulement :
+         apres le temps de l'hote, retire avant le notre ; la partie ne le
+         voit jamais), le dessin en refait une ; pour les autres il garde
+         celle d'avant et la demande ; Play._plan_frame les refait en
+         morceaux, avant le plan ; leur numero (bands.forecast_rev) est
+         dans les memoires de l'alerte et de la fiche. En pause : tout est
+         a neuf en 6 a 8 images (une centaine de ms). Une bande nouvelle
+         (une moitie scindee) n'a rien d'avant : sa prevision se fait.
+       - L'ANCIEN CONSEIL SE TAIT APRES 0,4 s (situations.hide_old_plan ;
+         Play._plan_watch, PLAN_STALE_S) : en pause, si le nouveau plan
+         tarde (un glisser de la carte pendant qu'il se fait, sur une
+         machine chargee : l'essai du joueur l'a vu durer 2 s), l'ancien ne
+         se dit plus (ni conseil dans l'alerte et la fiche, ni repere)
+         jusqu'au nouveau. Un conseil faux ne reste jamais une
+         demi-seconde ; au pire, pas de conseil un moment.
+       - LE TEMPS QUI TOURNE : le plan se refait une fois par mois du monde
+         (la cle grossiere : tick_count // 4, le mois de sim._week_steps),
+         EN MORCEAUX DANS LA SEMAINE DU MONDE (situations.monthly_steps,
+         quand un ecran joue), avant le risque qui le lit pour sa nouvelle :
+         la meme nouvelle qu'avant (sans ecran, _risks le fait, comme
+         avant ; prouve plus bas). Un ordre en marche : l'image de la
+         semaine finie le refait en morceaux (Renderer.remember_week_steps,
+         un travail du temps).
+       - L'OUTIL DE MESURE MENTAIT UN PEU (tools/essai_joueur.py) : il
+         chargeait la partie sans les tables que le jeu calcule sous l'ecran
+         de chargement (app._warm_tables : la duree de l'hiver de chaque
+         rangee, 40 ms une fois) ; la premiere prevision de l'essai les
+         payait (un morceau de 30 a 40 ms que le joueur n'a jamais). Il les
+         calcule maintenant comme le jeu (et range la memoire :
+         app._settle_memory).
+       - MESURES (2026-12-10, avant la reprise ; tools/essai_joueur.py, sa
+         partie de l'an 6, en pause et aux vitesses 1 et 5, 20 645 images) :
+         aucun plan d'un coup ; le plus gros morceau du plan 18,2 ms, de la
+         prevision 4,5 ms ; 520 images de plus de 33 ms, dont 50 ou le plan
+         travaillait ; l'ancien conseil montre en pause apres un ordre 280 a
+         498 ms. La reprise (4) a fini ce qui restait.
+    2. LA BULLE DE L'ALERTE ET CELLE DE LA FICHE D'UN COUP D'OEIL
+       (objectifs.food_rows, alert_rows ; avant : sept lignes serrees, dont
+       "Reserve 200 / 686 (14 semaines) - hiver ici 12 semaines, 10 vivres
+       / sem. pour 49.", puis cinq ou six lignes) : QUATRE LIGNES AU PLUS
+       (FOOD_ROWS), chacune sur une ligne (la bulle : 470 px,
+       render_objectifs.FOOD_TIP_W). L'alerte, sur sa partie de l'an 6 :
+         Le clan de Nearsen : vide dans 32 sem., en plein hiver
+         [^ reserve 200/686] [hiver 12 sem.] [v -189 vivres, 20 morts]
+         Cause : trop de bouches l'hiver (10 vivres / sem. pour 49)
+         Conseil : scindez-le : une moitie au repere, l'autre reste ici
+       - le titre dit QUI et QUOI (objectifs.alert_rows : "who", "Le clan
+         de Nearsen", et la premiere ligne) ; avant, le titre de l'alerte
+         repetait la premiere ligne. La faim de l'annee ("faim : 8 morts
+         depuis un an") passe sur la ligne du pourquoi si elle y tient,
+         sinon avant le conseil s'il reste une ligne, sinon elle se tait
+         (la pastille des morts dit deja le pire).
+       - la ligne des nombres est une rangee de PASTILLES (objectifs.
+         ChipRow ; theme.data_chip : l'icone, une pointe verte qui monte ou
+         rouge qui descend, le nombre). Elles passaient a la ligne pour un
+         pixel (theme.tooltip : la marge comptee deux fois) : corrige.
+       - le pourquoi : le creux d'abord (la collecte manque pour un temps),
+         sinon la cause.
+       - le conseil EN UNE LIGNE, la derniere (situations : chaque conseil
+         a sa "line", "menez-le au repere (3 lieues a l'ouest, 1 semaine)") ;
+         son repere sur la carte dit le reste. LE CONSEIL EN ENTIER (et les
+         autres gestes) : la bulle de sa pastille, sur la fiche
+         (objectifs.advice_rows).
+       - LA BULLE DE LA FICHE (sa jauge des vivres) : les memes lignes ; le
+         nom de la jauge en titre seulement s'il reste une ligne, la
+         legende du trait bleu seulement si la jauge en a un et s'il reste
+         une ligne. Quatre lignes au plus, la derniere est le conseil.
+       - LA BULLE DE LA COLLECTE aussi (objectifs.collect_rows ; avant :
+         quatre phrases) : [12 / sem. pour 49 (hiver)] [hiver : 10 / sem.]
+         [chef +10 %], puis "19 lieux autour d'elle : tous aussi cueillis
+         par la bande d'Ilta", et "Un lieu trop cueilli donne moitie moins."
+         quand c'est le cas.
+       - Teste (tests/test_nombres.py, la bulle d'un coup d'oeil) : sur la
+         partie du test, la bulle de l'alerte dessinee a 4 lignes au plus et
+         commence par "qui : " ; chaque jauge de la fiche survolee : 4
+         lignes au plus, la derniere est le conseil.
+       L'image : l'alerte de sa partie survolee dans le jeu pilote du
+       2026-12-09, quatre lignes, les trois pastilles sur une ligne, le
+       conseil en dernier.
+    3. LA FUSION AVEC essai/temps (e5d4500, ce qui etait commite) : faite
+       ici (72c0b64). bands.unit_word etait ajoutee a l'identique des deux
+       cotes ; situations (winter_tips, reecrit ici, et _name qui lit
+       unit_word), objectifs et sim (leurs imports), render, partie,
+       partie_carte, events et sites gardent les deux intentions. Le test
+       du temps "le clan s'appelle le clan dans les ordres" lisait l'ancien
+       winter_tips : il lit maintenant situations._name (le meme
+       unit_word). PREUVES : l'empreinte IDENTIQUE apres la fusion (robot
+       sur 417 semaines, idle sur 313), la prevision fonction contre
+       fonction (plus haut) ; la suite des tests, avec la reprise (4).
+    4. LA SECONDE FUSION ET LA REPRISE (2026-12-10). essai/temps 9d12826
+       (les fenetres deplacables, le sixieme tour de l'arbre) est fusionne
+       ici (27b9e86). events._said garde sa phrase ("la bande part vers
+       ...", au loin, la scission) et le prix de la marche dans le detail ;
+       render dessine le repere du conseil apres le chemin, puis les noms
+       des peuples et les nombres des jetons poses (_place_tags) ; la fiche
+       de la bande suit son panneau deplace et garde la place des
+       pastilles. SES DEUX REGLES, appliquees a ce que ce tour dessine :
+       aucun dessin ajoute ici ne lit pygame.mouse (la fiche lit
+       fenetres.pointer, sa bulle fenetres.covers, la colonne de gauche
+       fenetres.under) ; le survol de la carte, d'ou vient "Y aller" et ses
+       pastilles, s'arrete sous une fenetre (side_hit, covered).
+       - LA PASTILLE PERDUE A LA FUSION : les pastilles des marches
+         promises sont celles de l'agent de l'arbre (events.march_chips :
+         le cap et la marche, l'hiver et les vivres la-bas contre ici) ; le
+         prix en morts n'y etait plus (le test du soleil echouait). Il
+         revient juste apres la marche, de la meme forme (72f897c) :
+           [3 sem.] [-9 morts en route] [12 sem. (ici 13)] [7/sem. (ici 5)]
+         Image : la carte "Un hiver terrible s'annonce" dessinee, la souris
+         sur "Partir vers le soleil" : quatre pastilles sur une ligne, la
+         tete de mort en rouge.
+       - LE PLUS GROS MORCEAU QUI RESTAIT (f938057) : mesure sur sa partie
+         de l'an 6, ses trois bandes envoyees au loin (elles marchent), le
+         plan morceau par morceau (sondes6/morceaux_en_marche.py) : le
+         PREMIER plan apres le chargement avait un morceau de 25 a 33 ms
+         (les conseils de la faim : la grande chasse cherchait d'un bloc le
+         gibier le plus proche sur 24 lieues, decisions._nearest_game) et un
+         de 16 a 19 ms (la carte du gibier, une fois par monde). Maintenant
+         la recherche est en morceaux (decisions._nearest_game_steps,
+         food_advice_steps ; systems.parts_steps mene un tableau de
+         systemes en morceaux), le gibier le plus proche se garde par lieu
+         (plus par semaine : la carte du gibier ne change jamais) et la
+         carte du gibier se fait au chargement (app._warm_tables). Le plus
+         gros morceau du plan : 9,9 ms le premier, 4 a 4,4 ms ensuite ; la
+         prevision de l'ecran d'une bande en marche : 1,1 a 1,9 ms. Un texte
+         pour le joueur : rien ne change a la partie (empreinte, plus bas).
+       - L'IMAGE D'UN ORDRE EN PAUSE (un clic sur la carte, la bande
+         choisie : sondes6/clic_ordre_pause.py) durait encore 57 ms : la
+         prevision refaite (10 ms), puis la fiche de chaque bande (le numero
+         des previsions, bands.forecast_rev, etait dans la memoire de
+         toutes : une prevision refaite les refaisait toutes) et l'alerte et
+         la barre des vivres, qui relisaient les savoirs possibles
+         (learning.available : 4 a 5 ms, trois fois) a chaque prevision
+         refaite. Maintenant la fiche d'une bande lit le numero de SA
+         prevision (forecast_rev(state, band.id)) ; les savoirs possibles
+         (objectifs._available) et le chemin du premier village gardent la
+         memoire sans les numeros du plan et des previsions
+         (objectifs._base_stamp) : ils ne les lisent pas. L'ordre : 24 ms de
+         calcul dans son image (la prevision, les fiches, l'alerte), les
+         images suivantes 15 a 18 ms (a75818d).
+       - LES DERNIERS GROS MORCEAUX (01656f8, 73fccdd, 289d38d), vus par la
+         mesure finale, la machine chargee (d'autres programmes ouverts :
+         40 a 60 % du processeur ; au repos, les memes morceaux font le
+         quart) :
+         - l'entree de la prevision d'une bande en marche (14 ms) : sa
+           marche et celles des bandes qui marchent pres d'elle, d'un bloc ;
+           maintenant un yield apres la sienne, puis apres chacune des
+           autres (bands.movers_steps ; movers la fait d'un coup) ;
+         - le premier plan apres le chargement (11 a 14 ms) : le disque de
+           la recherche du gibier ; il se fait sous l'ecran de chargement,
+           avec le gibier le plus proche du siege du joueur
+           (decisions.warm_hunt, app._warm_tables) ;
+         - le compte rapide des terres puis, dans le meme morceau, le debut
+           du premier chemin (17 a 19 ms) : situations.LAND_CHUNK 8 (15), un
+           yield entre le compte et les chemins, et path.ASTAR_SLICE 60
+           (120 : un bout de chemin, 2 a 2,5 ms au repos) ;
+         - L'IMAGE DE LA SEMAINE (Renderer.remember_week_steps, un travail
+           du temps) faisait la prevision de chaque bande d'un bloc, 10 a
+           18 ms dans une image du temps qui tourne : elle la fait en
+           morceaux (bands.provisions_steps, gardee ; band_food la relit).
+         Le plus gros morceau du plan, ses bandes en marche, la machine
+         chargee (42 %, sondes6/morceaux_en_marche.py) : 9 ms la premiere
+         fois, 3,3 a 4,1 ms ensuite. Le meme calcul : des yield seulement.
+         tests/test_moteur.py (la sauvegarde en morceaux) attendait la
+         semaine suivante en 50 images d'un morceau ; une semaine en fait
+         56 depuis que la prevision est en morceaux (41 avant) : il attend
+         maintenant la semaine.
+       - LA MESURE FINALE (2026-12-10 ; tools/essai_joueur.py mene par
+         sondes6/mesure_plan2.py : sa partie de l'an 6, en pause avec des
+         ordres, puis aux vitesses 1 et 5 ; 20 649 images par essai). La
+         machine etait chargee par d'autres programmes (0 a 23 % du
+         processeur avant chaque essai ; 25 a 37 % pendant le jeu pilote) :
+         mesure EN ALTERNANCE avec la base (7d403a1, avant la reprise) :
+         fin, base, fin, base.
+                                            fin1   base1   fin2   base2
+           pire morceau du plan (ms)         8,2   13,0     4,7    7,9
+           pire morceau de prevision (ms)    0,7    6,0     1,0    2,5
+           prevision dans une image (ms)     0,6   17,6     1,4   15,4
+           images > 33 ms dues au plan ou a la prevision :
+             en pause                          1      1       1      0
+             vitesse 1                        13     15       7      9
+             vitesse 5                         7     17       0      8
+         - L'IMAGE DE LA SEMAINE ne fait plus d'image longue : sa
+           prevision est en morceaux (au plus 1,4 ms par image ; la base :
+           jusqu'a 17,6 ms).
+         - CELLES QUI RESTENT (vitesse 1 surtout) : le plan du mois du
+           monde, dans la part du temps (sim.TickRunner : 35 % du dessin
+           quand il travaille, plus un morceau qui deborde) avec un dessin
+           de 22 a 32 ms ; aucun morceau trop gros : c'est la regle du
+           temps (une image de 33 a 45 ms).
+         - Le clic d'ordre en pause : 17 a 25 ms, sauf un essai a 98 ms
+           (fin1 ; la base : 79 ms) : le dessin (le panneau "Pas de chemin"
+           d'un clic de l'essai), ni le plan ni la prevision. L'ordre d'une
+           bande sur sa partie (sondes6/clic_ordre_pause.py, trois fois en
+           alternance avec la base, la machine a 16 a 64 %) : l'image du
+           clic 44 a 123 ms (la base : 50 a 66 ms) ; DEUX IMAGES PLUS TARD,
+           la prevision de la bande envoyee, ENTIERE dans le dessin (la
+           seule permise par image, SCREEN_FORECASTS : 9 a 15 ms ici), et
+           l'alerte qui la lit : 38 a 91 ms ; la base fait cette prevision
+           dans l'image du clic. Le meme travail, en deux images : pas
+           mieux sur ce point.
+         - LES SEMAINES PAR SECONDE (sondes6/debit.py : la vraie boucle, sa
+           partie, 12 s par vitesse, les pauses qui viennent seules
+           reprises ; deux fois en alternance avec la base, la machine a 17
+           a 71 %) : vitesse 1, 1,42 a 1,58 semaine par seconde (la base :
+           1,42) ; vitesse 5, 1,67 a 1,92 (la base : 1,67). Rien de perdu ;
+           mais sur sa partie de l'an 6 et cette machine, la vitesse 5 fait
+           moins de 2 semaines par seconde (10 promises), la base aussi :
+           la part du temps (35 % du dessin) borne ce qu'une semaine peut
+           prendre (hors de ce chantier : le temps).
+         - L'ancien conseil, en pause apres un ordre : 217 a 468 ms (la
+           base : 198 a 475 ms) ; jamais plus de 0,47 s (hide_old_plan le
+           tait a 0,4 s, puis rien jusqu'au nouveau). La premiere valeur
+           suit l'image du demarrage (1,3 a 2,6 s).
+         - Vu hors de ce chantier : la premiere ouverture de l'ecran Savoirs
+           ou Decisions, 130 a 370 ms ; la premiere fiche de survol, 50 ms
+           environ (les icones et le grain) ; un glisser en pause, jusqu'a
+           95 ms.
+       - LE JEU PILOTE (tools/partie_pilotee.py, 1536x864, une copie de sa
+         partie de l'an 6, un APPDATA a part ; chaque image regardee) :
+         - LE JOURNAL GLISSE SUR LA FICHE DE LA BANDE (images 0016 a 0025) :
+           la souris sur la jauge des vivres, puis sur une pastille de la
+           fiche, sous la fenetre : rien ne s'allume dessous, aucune bulle ;
+           seule la ligne du Journal sous la souris s'eclaire.
+         - LE JOURNAL GLISSE SUR LE REPERE DU CONSEIL (0030) : la souris
+           sur le repere, sous la fenetre : ni fiche du lieu, ni "Y aller",
+           ni repere allume.
+         - UN CONSEIL SUIVI (0035 a 0044) : le Journal ferme, la souris sur
+           le repere : "Y aller [2 sem.] [-28 la-bas] [pire qu'ici]" (la
+           bande entiere ; le conseil dit d'en envoyer la moitie) ; Scinder :
+           25 et 24 ; le repere dit "2 sem.", la fiche de la moitie "Au
+           repere : 2 semaines", le survol "[2 sem.] [passe l'hiver la-bas]
+           [ici : -12]" ; un clic sur le repere : la moitie part, "2
+           semaines" au bout du chemin, la fiche "arrivee : 2 sem." et
+           "passe l'hiver la-bas" ; les alertes des deux clans s'en vont
+           (reste celle de Diar).
+         - UNE PAUSE AU MILIEU D'UNE SEMAINE, PUIS LA REPRISE (0053 a 0062,
+           vitesse 5). Au milieu de la semaine, la date, les vivres et la
+           fiche restent ceux de la semaine 20. UN DEFAUT VU, CORRIGE : la
+           bande deja avancee, le bout du chemin disait "1 semaine" et la
+           fiche "arrivee : 2 sem." dans la meme image (0053). La duree au
+           bout du chemin se prend maintenant entre deux semaines, comme la
+           fiche (Renderer.draw_path, shown_between_weeks "marche:") ;
+           tests/test_nombres.py (le bout du chemin dit les semaines de la
+           fiche) echoue sans la correction ("2 semaines" contre "3
+           semaines") et passe avec. La meme famille ailleurs : les
+           pastilles "Y aller" (objectifs.march_chips) gardaient deja la
+           valeur d'entre deux semaines. En pause, la semaine commencee se
+           defait (la regle de essai/temps) : la bande revient a son depart
+           de la semaine sur la carte (0055 : un saut en arriere de 230 px
+           sur cette vue), et tout dit de nouveau "2 semaines". La reprise :
+           deux semaines plus tard (semaine 22), la moitie est au repere,
+           "passe l'hiver", 169 vivres en hausse.
+         - Les images figees du jeu pilote ne mesurent pas : la machine
+           etait chargee (25 a 37 %) et l'outil prend une image a chaque
+           ordre (au repos, en pause, 20 a 30 ms en moyenne, 3 a 14 images
+           de plus de 50 ms par 3 s ; le glisser du Journal, pire 130 ms ;
+           le clic d'ordre, pire 191 ms). La mesure est celle du dessus.
+       - PREUVES (le code final, le bout du chemin compris) : la suite
+         entiere, 1340 tests passes, un qui echoue : test_notes (les notes
+         nomment Play._cards_watch et partie.CARD_SEEN, enleves par
+         essai/temps 9d12826 et venus avec la fusion ; notes.py write n'est
+         pas lance a ce tour) ; l'empreinte : robot IDENTIQUE sur 417
+         semaines, idle IDENTIQUE sur 313 ; la prevision fonction contre
+         fonction (sondes6/prevision_contre.py, ses parties de l'an 6 et de
+         l'an 8 et une troisieme) : PREVISIONS IDENTIQUES, les memes octets
+         que la reference de la fusion (72c0b64).
+    CE QUI RESTE IMPARFAIT (10.11) :
+    - En vitesse 1, des images de 33 a 45 ms quand le plan du mois se fait
+      dans la part du temps (la regle du temps : 35 % du dessin et un
+      morceau) ; aucun morceau trop gros.
+    - En pause, apres un ordre, l'ancien conseil peut rester jusqu'a 0,47 s,
+      puis il se tait jusqu'au nouveau (au pire, pas de conseil un moment).
+    - Apres un ordre en pause, la prevision de la bande envoyee se fait
+      encore entiere dans une image (la seule permise : la fiche change a
+      l'image de l'ordre) : 38 a 91 ms sur la machine chargee. La faire en
+      morceaux ferait changer la fiche une ou deux images plus tard.
+    - La vitesse 5 fait moins de 2 semaines par seconde sur sa partie de
+      l'an 6 (la base aussi ; le temps, hors de ce chantier).
+    - Une pause au milieu d'une semaine defait la semaine (essai/temps) :
+      une bande en marche revient a son depart de la semaine sur la carte,
+      un saut en arriere qu'on voit a la vitesse 5.
+    - Le survol du repere d'un conseil de scinder compte la bande entiere
+      ("-28 la-bas, pire qu'ici") tant qu'on n'a pas scinde.
+    - Hors de ce chantier : les ecrans Savoirs et Decisions la premiere
+      fois (130 a 370 ms), la premiere fiche de survol (50 ms), un glisser
+      en pause (jusqu'a 95 ms).
+    - Mesure sur une machine chargee par d'autres programmes, en
+      alternance avec la base ; pas joue dans l'exe a la souris (interdit
+      a ce tour).

@@ -33,12 +33,14 @@ from src.kora import points
 from src.kora import chiefdom, chiefs, diplo, goods, places, population, production, systems, tech, villages
 from src.kora.log import LogKind
 from src.kora.types import Hex, Season, Terrain
-from src.kora.gamestate import humans, is_human, note
+from src.kora.gamestate import held_hit, humans, is_human, note, screen_held
 from src.kora.world import axial_to_offset, enter_cost_for, food_production, hex_distance_wrapped, local_winter_weeks
-from src.kora.path import astar, search_limits
+from src.kora.path import astar, astar_steps, search_limits
 from src.kora.bands import (
     FORAGE_RADIUS, FULL_SHARE, PRESSURE_PER, RECOVERY, WORN, _herd_ok, _water_ok, bonus_of, can_split, costs_of, emptied, food_verdict,
-    forage_hexes, forecast, gain_prestige, margin_weeks, provisions, rich_mate, risk_forecast, set_goto, short_now,
+    forage_hexes, forecast, forecast_steps, gain_prestige, margin_weeks, merge_plan, provisions, provisions_steps, risk_forecast,
+    risk_forecast_steps, roads_of, set_goto,
+    stock_max, unit_word,
 )
 from src.kora import batiments
 from src.kora import guerre
@@ -1502,7 +1504,16 @@ def _risk_disette(self, state, tid):
     il sautait une semaine de manque). Le texte nomme la bande, dit quand et
     combien, et ne conseille que ce qu'elle peut faire."""
     pending = bool(state.__dict__.get("_risk_pending"))
-    return disette_text(state, tid, lambda b: risk_forecast(state, b, pending))
+    seen = state.__dict__.get("_risk_seen") or {}
+
+    def forecast_of(b):
+        # Faite juste avant, en morceaux (_risks_steps) : la meme, lue une fois.
+        got = seen.pop(b.id, None)
+        if got is not None and got[0] == pending:
+            return got[1]
+        return risk_forecast(state, b, pending)
+
+    return disette_text(state, tid, forecast_of)
 
 
 def disette_shown(state, tid: int) -> str:
@@ -1543,25 +1554,9 @@ def disette_text(state, tid: int, forecast_of) -> str:
         # tour 5 : "Changez de terre" quand aucune n'etait a portee).
         worst = max(starving, key=lambda b: (b.population, -b.id))
         tips = winter_tips(state, worst, forecast_of(worst))
-        more = f" {advice_line(tips)}" if tips else ""
+        more = f" Conseil : {tip_head(tips[0])}." if tips else ""
         return f"La faim a déjà tué ces dernières semaines : les réserves sont vides.{more}"
     return ""
-
-
-def _lean_words(prov: dict, clan: bool) -> str:
-    """En plein hiver : quand il finit ici, et quand la collecte nourrira de
-    nouveau la bande, si c'est plus tard (bands.provisions : winter_end,
-    lean_end). Les nombres sont ceux de la fiche (l'hiver d'ici)."""
-    end, lean = prov.get("winter_end"), prov.get("lean_end")
-    it = "le" if clan else "la"
-    if end is None:
-        return ""
-    words = f" ; l'hiver finit ici dans environ {francais.nombre(max(1, end), 'semaine')}"
-    if lean is None:
-        return words + f", et même après, la collecte d'ici ne {it} nourrit pas"
-    if lean > end + 1:
-        return words + f", et la collecte ne {it} nourrira de nouveau que dans environ {francais.nombre(lean, 'semaine')} (un printemps maigre)"
-    return words
 
 
 def when_empty(prov: dict, clan: bool, short: bool = False) -> str:
@@ -1606,7 +1601,21 @@ def when_empty(prov: dict, clan: bool, short: bool = False) -> str:
 # verifiees par le vrai chemin et la vraie prevision (bands.forecast).
 LAND_LOOK = 16
 LAND_EVERY = 3
-LAND_TRIES = 3
+LAND_TRIES = 4
+# Les lieux comptes entre deux morceaux du plan (le compte rapide : lack ;
+# 8, 15 avant : chacun lit le disque de collecte du lieu, 0,3 a 1 ms la
+# premiere fois ; 2026-12-10, l'essai du joueur, la machine chargee : un
+# morceau de 19 ms, ce compte puis le debut du premier chemin).
+LAND_CHUNK = 8
+
+
+def drain(steps):
+    """Un generateur fait d'un coup : sa valeur de retour."""
+    while True:
+        try:
+            next(steps)
+        except StopIteration as stop:
+            return stop.value
 
 
 def cap_weeks(prov: dict) -> int:
@@ -1654,35 +1663,38 @@ def food_cause(prov: dict | None, walk: bool = False, short: bool = False) -> st
 
 
 def better_land(state, band, prov: dict | None) -> dict | None:
+    """LA TERRE QUE LE PLAN D'HIVER DU PEUPLE CONSEILLE A CETTE BANDE
+    (winter_plan : un lieu ou elle passerait l'hiver, nomme), ou None : aucune
+    (alors on n'en conseille pas), ou dans la semaine du monde (le risque de
+    disette ne cherche pas de lieu : elle coute, et le monde ne lit jamais
+    ce que l'ecran a garde)."""
+    if prov is None or state.__dict__.get("_risk_pending"):
+        return None
+    for tip in plan_of(state, band):
+        if tip["kind"] in ("lieu", "site") and tip["marks"]:
+            return tip["land"]
+    return None
+
+
+def _land_search(state, band, prov: dict, reserved=()) -> dict | None:
+    """_land_search_steps d'un coup."""
+    return drain(_land_search_steps(state, band, prov, reserved))
+
+
+def _land_search_steps(state, band, prov: dict, reserved=()):
     """UNE TERRE OU CETTE BANDE PASSERAIT L'HIVER, A PORTEE : la plus proche, a
     LAND_LOOK lieues au plus, ou la vraie prevision (bands.forecast, la
-    marche comprise) dit qu'elle passe, un campement ou une cache de son
-    peuple d'abord ; {"hex" (le lieu), "lieues", "cap" (en mots),
-    "weeks" (de marche), "winter_weeks", "winter" (sa collecte d'hiver) ;
-    "site", "store" : le campement ou la cache, ses vivres}, ou
-    None : aucune (alors on n'en conseille pas). Gardee un mois par bande
-    (tant qu'elle ne bouge ni ne change) : ce que l'ecran conseille, la
-    simulation ne le lit pas."""
-    if prov is None or band.village or band.kind == "armee" or band.population <= 0 or band.retreating:
-        return None
-    if state.__dict__.get("_risk_pending"):
-        # Dans la semaine du monde (le risque de disette, weekly), pas de
-        # recherche : elle coute, et une memoire gardee un mois rendrait le
-        # texte du monde dependant du moment ou on l'a cherchee (et de ce que
-        # l'ecran a garde). Le journal dit les autres gestes ; le bandeau (qui
-        # relit disette_shown), la fiche et l'alerte nomment la terre.
-        return None
-    key = (band.id, band.position, band.fu, band.fv, band.population, state.clock.year, state.clock.week // 4)
-    box = state.__dict__.setdefault("_better_land", {})
-    if key in box:
-        return box[key]
-    if len(box) > 64:
-        box.clear()
-    box[key] = value = _better_land(state, band, prov)
-    return value
-
-
-def _better_land(state, band, prov: dict) -> dict | None:
+    marche comprise, et les marches des autres bandes : bands.movers) dit
+    qu'elle passe, un campement ou une cache de son peuple d'abord ; jamais a
+    moins de PLAN_SPREAD lieux d'un lieu deja promis a une autre (reserved),
+    ni la ou elle ferait manquer une bande de son peuple qui passait (_harms).
+    {"hex", "lieues", "cap" (en mots), "weeks" (de marche), "winter_weeks",
+    "winter" (sa collecte d'hiver), "dead" (les morts en chemin), "path" ;
+    "site", "store" : le campement ou la cache, ses vivres}, ou None.
+    state peut etre une partie virtuelle (_virtual) : rien n'y est ecrit.
+    EN MORCEAUX (un generateur : yield apres chaque prevision, chaque
+    chemin, chaque paquet de lieux comptes ; le resultat est sa valeur de
+    retour) : le plan ne fige jamais une image (plan_steps)."""
     world = state.world
     tid = band.tribe_id
     know = bonus_of(state, tid)
@@ -1695,9 +1707,12 @@ def _better_land(state, band, prov: dict) -> dict | None:
     for other in state.bands.values():
         if other.id == band.id or other.population <= 0:
             continue
-        if hex_distance_wrapped(other.position, band.position, world.width, world.wrap_x) > LAND_LOOK + 2 * FORAGE_RADIUS + 2:
+        # La ou elle sera : le bout de sa marche (une bande deja envoyee).
+        where = other.path[-1] if other.path else other.position
+        if hex_distance_wrapped(where, band.position, world.width, world.wrap_x) > LAND_LOOK + 2 * FORAGE_RADIUS + 2:
             continue
-        for h in set(forage_hexes(state, other)):
+        hexes = world.hexes_in_radius(where, FORAGE_RADIUS) if other.path else forage_hexes(state, other)
+        for h in set(hexes):
             crowd[h] = crowd.get(h, 0.0) + other.population
     cell: dict = {}
 
@@ -1722,23 +1737,32 @@ def _better_land(state, band, prov: dict) -> dict | None:
 
     home, _food = lack(band.position)
     carry = max(prov.get("stock", 0), prov.get("cap", 0) if wait > LAND_LOOK // 4 + 4 else 0)
+    taken = list(reserved)
 
-    def walk_to(h, d, food, site=None) -> dict | None:
+    def free(h) -> bool:
+        return all(world.distance(h, r) >= PLAN_SPREAD for r in taken)
+
+    def walk_to(h, d, food, site=None):
         # Le vrai chemin, et la vraie prevision de la bande qui le prend (la
         # reserve du lieu d'arrivee comprise : bands.provisions "larder").
+        # Un generateur (yield entre le chemin, la prevision, chaque voisine).
         cost, nodes = search_limits(d)
-        path = astar(world, band.position, h, max_cost=cost, max_nodes=nodes, water_ok=water, costs=costs)
+        path = yield from astar_steps(world, band.position, h, cost, nodes, water, costs)
         if not path:
             return None
         spot = copy.copy(band)
         spot.path = list(path)
         spot.aim_u = spot.aim_v = -1
-        there = forecast(state, spot)
+        there = yield from forecast_steps(state, spot)
+        yield
         if there["out"] is not None and there["short"] >= 1:
+            return None
+        if (yield from _harms_steps(state, band, spot)):
             return None
         out = {
             "hex": h, "lieues": d, "cap": francais.au_cap(points.heading8(world, band, h)), "weeks": there["walk"],
-            "winter_weeks": local_winter_weeks(world, h), "winter": food,
+            "winter_weeks": local_winter_weeks(world, h), "winter": food, "dead": there.get("dead_walk", 0),
+            "path": list(path), "low": there["low"],
         }
         if site is not None:
             out["site"], out["store"] = site.kind, round(site.store)
@@ -1749,93 +1773,510 @@ def _better_land(state, band, prov: dict) -> dict | None:
     # reste en cache avec 329 vivres a quatre lieues, et rien ne le disait).
     own = []
     for site in state.sites.values():
-        if site.tribe_id == tid and site.kind in ("camp", "cache") and site.store >= 1 and site.hex != band.position:
+        if site.tribe_id == tid and site.kind in ("camp", "cache") and site.store >= 1 and site.hex != band.position and free(site.hex):
             d = points.lieux(world, band, site.hex)
             if d <= LAND_LOOK:
                 own.append((d, site.id, site))
     for d, _sid, site in sorted(own)[:LAND_TRIES]:
-        found = walk_to(site.hex, d, lack(site.hex)[1], site)
+        found = yield from walk_to(site.hex, d, lack(site.hex)[1], site)
         if found is not None:
             return found
     seen = []
-    for h in world.hexes_in_radius(band.position, LAND_LOOK)[::LAND_EVERY]:
-        if enter_cost_for(world, h, water, costs) is None:
+    for k, h in enumerate(world.hexes_in_radius(band.position, LAND_LOOK)[::LAND_EVERY]):
+        if k % LAND_CHUNK == LAND_CHUNK - 1:
+            yield
+        if h == band.position or enter_cost_for(world, h, water, costs) is None or not free(h):
             continue
         need, food = lack(h)
-        if need <= 0.8 * carry and need < 0.5 * home:
+        # Un compte rapide : l'hiver la-bas ne manque pas plus qu'ici, et la
+        # reserve (pleine, si l'hiver est loin) le couvre. Il ne voit pas ce
+        # que l'automne y rapporte d'ici l'hiver (un pays frais remplit la
+        # reserve, un pays trop cueilli non : 2026-12-09, tour 6, la vallee a
+        # une semaine a l'ouest, "aussi maigre" a ce compte, ou la bande
+        # passait) : la vraie prevision juge.
+        if need <= 0.9 * carry and need <= home:
             seen.append((round(need / max(1.0, pop)), points.lieux(world, band, h), h.q, h.r, h, food))
+    # Un morceau : la fin du compte ; le premier chemin dans le suivant.
+    yield
     # Les moins maigres d'abord (en semaines de manque d'un hiver), puis les
-    # plus proches : le bord d'une terre riche, a demi sur la pauvre, semble
-    # passer a ce compte rapide et ne passe pas a la vraie prevision.
+    # plus proches ; LAND_TRIES essais au plus, a LAND_APART lieux l'un de
+    # l'autre (2026-12-09, tour 6 : les trois essais tombaient sur trois
+    # cases voisines d'une meme terre trompeuse, et la vallee a une semaine
+    # a l'ouest n'etait jamais essayee).
     seen.sort()
-    for _lack, d, _q, _r, h, food in seen[:LAND_TRIES]:
-        found = walk_to(h, d, food)
+    tried: list = []
+    for _lack, d, _q, _r, h, food in seen:
+        if len(tried) >= LAND_TRIES:
+            break
+        if any(world.distance(h, t) < LAND_APART for t in tried):
+            continue
+        tried.append(h)
+        found = yield from walk_to(h, d, food)
         if found is not None:
             return found
     return None
 
 
-def winter_tips(state, band, prov: dict | None) -> list[str]:
-    """CE QUI SERT A CETTE BANDE, ICI (la fiche, l'alerte, la barre, le
-    risque) : Reunir a une bande riche tout pres ; quand la reserve deborde,
-    ce qui garde le reste (systems.FOOD_ADVICE : apprendre Fumage et sechage,
-    Huttes et campements ; le campement, la cache ; la grande chasse) ;
-    scinder (trop de bouches pour ces lieux ; s'en eloigner, s'ils sont
-    partages) ; une terre ou elle passerait l'hiver, nommee, si une est a
-    portee (better_land) ; jamais "une terre plus riche" sans en trouver.
-    L'ORDRE : d'abord ce qui suffit seul (Reunir, un savoir qui garde de quoi
-    combler le manque, la terre verifiee par la prevision), puis s'en
-    eloigner ou scinder (le seul remede qui dure quand les bouches sont trop
-    nombreuses : mesure sur sa partie, 2026-12-08), puis ce qui aide sans
-    suffire."""
+def _harms(state, band, spot) -> bool:
+    """_harms_steps d'un coup."""
+    return drain(_harms_steps(state, band, spot))
+
+
+def _harms_steps(state, band, spot):
+    """La bande menee la (spot : sa marche) ferait-elle manquer une bande de
+    son peuple qui passait l'hiver, la ou elle arrive (2026-12-09, tour 6 :
+    un conseil se juge sur tout le peuple) ?"""
+    world = state.world
+    end = spot.path[-1] if spot.path else spot.position
+    after = None
+    for other in sorted(state.bands.values(), key=lambda b: b.id):
+        if other.id == band.id or other.tribe_id != band.tribe_id or other.population <= 0 or other.village or other.kind == "armee":
+            continue
+        where = other.path[-1] if other.path else other.position
+        if hex_distance_wrapped(where, end, world.width, world.wrap_x) > 2 * FORAGE_RADIUS + 2:
+            continue
+        passed = _passes((yield from forecast_steps(state, other)))
+        yield
+        if not passed:
+            continue
+        if after is None:
+            after = _virtual(state, put=[spot])
+        passed = _passes((yield from forecast_steps(after, after.bands[other.id])))
+        yield
+        if not passed:
+            return True
+    return False
+
+
+# --- LE PLAN D'HIVER DU PEUPLE (2026-12-09, tour 6) ---------------------------------
+# Le testeur aveugle, tour 5 : les conseils tournaient en rond. "Reunissez-le a
+# la bande d'Ilta" : reunie, elle manquait de 85 vivres, et plus rien n'etait
+# conseille (une vallee a une semaine a l'ouest l'aurait sauvee) ; "Scindez" :
+# chaque moitie manquait encore, et l'alerte reproposait "Reunissez" ; les deux
+# moities envoyees "a 5 lieues au sud-est", ou elles manquaient de nouveau ;
+# "Eloignez" sans lieu ; l'alerte et la fiche ne disaient pas la meme chose.
+# Chaque bande etait conseillee seule, et chaque ecran cherchait a son heure.
+# LE PLAN SE FAIT POUR TOUT LE PEUPLE, UNE FOIS, ET TOUT LE LIT (la fiche,
+# l'alerte, la barre, le risque, la carte) : les bandes qui manquent, la plus
+# pressee d'abord ; pour chacune, le premier geste qui la fait passer l'hiver
+# A LA VRAIE PREVISION, la ou les autres seront (leurs marches, et les gestes
+# deja conseilles aux autres : une partie virtuelle, _virtual) :
+#   - Reunir, si la bande reunie passe l'hiver (jamais une reunion qui fait
+#     manquer les deux ; jamais la boucle Reunir <-> Scinder : deux moities
+#     reunies sont la bande qui manquait) ;
+#   - une terre nommee (un campement ou une cache du peuple d'abord), a
+#     PLAN_SPREAD lieux au moins de celle promise a une autre, et qui ne fait
+#     pas manquer une bande qui y passait (_harms) ;
+#   - scinder, en disant ou va chaque moitie, seulement si les deux passent ;
+#   - ce qui garde de quoi passer (systems.FOOD_ADVICE : un savoir, le
+#     campement, deposer), puis ce qui aide sans suffire.
+# Une bande qui passe des que les autres suivent leur conseil : "gardez-la
+# ici". Ce que l'ecran conseille, la simulation ne le lit jamais.
+PLAN_SPREAD = 2 * FORAGE_RADIUS + 1
+LAND_APART = 3
+
+
+def _passes(f: dict | None) -> bool:
+    return f is not None and (f["out"] is None or f["short"] < 1)
+
+
+def _virtual(state, drop=(), put=()):
+    """Une partie virtuelle : la meme, ses bandes changees (drop : parties ;
+    put : des copies, a leur place). Rien n'y est ecrit de la vraie."""
+    vs = copy.copy(state)
+    bands = dict(state.bands)
+    for bid in drop:
+        bands.pop(bid, None)
+    for b in put:
+        bands[b.id] = b
+    vs.bands = bands
+    return vs
+
+
+def _walking(band, path):
+    spot = copy.copy(band)
+    spot.path = list(path)
+    spot.aim_u = spot.aim_v = -1
+    return spot
+
+
+def _name(state, band) -> tuple[str, str, str]:
+    """(qui : "la bande d'Ilta", "le clan de Diar" ; "la"/"le" ; "elle"/"il") :
+    les mots de bands.unit_word, ceux des ordres et de la fiche."""
     lead = band.leader.name if band.leader is not None else ""
-    clan = bool(lead) and not chiefs.is_chief_band(state, band)
-    it = "le" if clan else "la"
-    enough: list[str] = []
-    spread: list[str] = []
-    partial: list[str] = []
-    mate = rich_mate(state, band)
-    if mate is not None:
-        lead_m = mate.leader.name if mate.leader is not None else ""
-        what = ("la bande " if chiefs.is_chief_band(state, mate) else "le clan ") + francais.de(lead_m) if lead_m else "une bande de votre peuple"
-        enough.append(f"réunissez-{it} à {what}, tout près ({mate.stock:.0f} vivres)")
-    for tip, alone in systems.parts(systems.FOOD_ADVICE, state, band, prov):
-        (enough if alone else partial).append(tip)
-    split = can_split(state, band.id)
-    crowded = prov is not None and prov.get("crowded")
-    if crowded and prov.get("shared"):
-        # D'autres cueillent les memes lieux : qu'elle s'en eloigne (scinder
-        # sur place ne servirait a rien).
-        spread.append(f"éloignez-{it} des bandes qui cueillent les mêmes lieux : ensemble, vous les épuisez l'hiver")
-    elif split and crowded:
-        # "scindez-le" pour un clan (2026-12-09, sixieme tour : "la bande"
-        # se disait de toute unite).
-        spread.append(f"scindez-{it} et menez une moitié ailleurs : moins de bouches, ces lieux ne s'épuisent plus l'hiver")
-    land = better_land(state, band, prov)
-    if land is not None and land.get("site"):
-        she = "il" if clan else "elle"
+    if not lead:
+        return "une bande de votre peuple", "la", "elle"
+    word, fem = unit_word(state, band)
+    return f"{word} {francais.de(lead)}", ("la" if fem else "le"), ("elle" if fem else "il")
+
+
+def _to(who: str) -> str:
+    """"à la bande d'Ilta", "au clan de Diar" (jamais "à le clan" : 2026-12-09,
+    tour 6, le testeur)."""
+    return "au " + who[3:] if who.startswith("le ") else "à " + who
+
+
+def _trouble(state, band, prov) -> tuple | None:
+    """Le rang d'une bande qui manquera (la plus pressee d'abord), ou None."""
+    if prov is None or band.retreating:
+        return None
+    verdict = food_verdict(prov)
+    if emptied(prov) or (band.stock < band.population and state.tick_count - band.famine_tick <= 2):
+        return (0, 0.0, -prov["short"])
+    if verdict == "vide":
+        return (1, float(prov["out"]), -prov["short"])
+    if verdict == "juste":
+        return (2, float(margin_weeks(prov)), -prov["short"])
+    if verdict == "loin":
+        return (3, float(prov["out"] or 0), -prov["short"])
+    return None
+
+
+def plan_of(state, band) -> list:
+    """Les conseils du plan d'hiver pour CETTE bande ([] : aucun)."""
+    return winter_plan(state, band.tribe_id).get(band.id, [])
+
+
+def winter_plan(state, tid: int) -> dict:
+    """LE PLAN D'HIVER DU PEUPLE (voir plus haut) : {bande : [conseil]}, un
+    conseil = {"kind" ("reunir", "site", "lieu", "scinder", "rester",
+    "savoir", "aide"), "text" (la phrase entiere : la nouvelle), "short" (le
+    geste en peu de mots : la pastille de la fiche), "line" (le geste en une
+    ligne : la bulle ; son repere dit le reste ; absent : tip_head), "icon", "marks" (les lieux a montrer
+    sur la carte : {"hex", "weeks", "dead", "who"}), "land" (le lieu, pour
+    better_land)}. Garde pour l'ecran : refait des qu'un ordre change une
+    bande du peuple ; quand le temps tourne, une fois par mois au plus (il
+    coute : des chemins et des previsions). Dans la semaine du monde : {}."""
+    if state.__dict__.get("_risk_pending"):
+        return {}
+    box = state.__dict__.setdefault("_winter_plan", {})
+    hit = box.get(tid)
+    if state.__dict__.get("_mid_step"):
+        # Au milieu d'une semaine : celui d'entre deux semaines.
+        return hit[2] if hit is not None else {}
+    if screen_held(state):
+        frozen = held_hit(state, "_winter_plan", tid)
+        if frozen is not None:
+            return frozen[2]
+    if not plan_due(state, tid):
+        return hit[2]
+    if state.__dict__.get("_plan_later") and hit is not None:
+        # L'ECRAN NE LE FAIT JAMAIS D'UN COUP (2026-12-09, tour 6 : 125 a 180
+        # ms, des images figees) : il garde l'ancien plan et le demande ;
+        # Play le fait en morceaux entre deux images (Play._plan_frame), et
+        # l'image de la semaine finie aussi (Renderer.remember_week_steps).
+        state.__dict__.setdefault("_plan_wanted", set()).add(tid)
+        if tid in (state.__dict__.get("_plan_hidden") or ()):
+            # Trop vieux pour etre dit (hide_old_plan) : aucun conseil.
+            return {}
+        return hit[2]
+    if state.__dict__.get("_plan_later"):
+        # Pas encore de plan (la partie s'ouvre) : rien, le temps qu'il se fasse.
+        state.__dict__.setdefault("_plan_wanted", set()).add(tid)
+        return {}
+    return drain(plan_steps(state, tid))
+
+
+def plan_keys(state, tid: int) -> tuple:
+    """(exacte, grossiere) : ce qui change le plan. Exacte : la semaine, les
+    marches, les lieux, l'etude ; grossiere (le temps tourne) : le meme
+    mois du monde (tick_count // 4 : celui de sim._week_steps, ou
+    monthly_steps refait le plan), les memes bandes, les memes marches."""
+    tribe = state.tribes.get(tid)
+    roads = roads_of(state, tid)
+    sites = tuple(sorted((s.id, s.kind, round(s.store)) for s in state.sites.values() if s.tribe_id == tid))
+    learn = (tribe.learning, len(tribe.knowledge)) if tribe is not None else ()
+    exact = (state.step, state.tick_count, roads, sites, learn)
+    coarse = (state.tick_count // 4, tuple((r[0], r[6]) for r in roads), learn)
+    return exact, coarse
+
+
+def plan_due(state, tid: int) -> bool:
+    """Le plan garde ne vaut plus (plan_keys) : a refaire."""
+    hit = state.__dict__.get("_winter_plan", {}).get(tid)
+    if hit is None:
+        return True
+    exact, coarse = plan_keys(state, tid)
+    if hit[0] == exact:
+        return False
+    return state.clock.paused or hit[1] != coarse
+
+
+def hide_old_plan(state, tid: int) -> None:
+    """L'ANCIEN PLAN SE TAIT (2026-12-10, apres le tour 6 : "en pause, un
+    conseil faux ne reste jamais plus d'une demi-seconde"). En pause, apres
+    un ordre, l'ecran garde l'ancien plan le temps que le nouveau se fasse
+    (Play._plan_frame) ; si le dessin est lourd (un glisser de la carte sur
+    une machine chargee), il peut tarder : passe Play.PLAN_STALE_S, l'ancien
+    ne se dit plus (winter_plan : aucun conseil, ni repere) jusqu'au nouveau
+    (plan_steps). L'ecran seulement : la partie ne le lit jamais."""
+    hidden = state.__dict__.setdefault("_plan_hidden", set())
+    if tid not in hidden:
+        hidden.add(tid)
+        state.__dict__["_plan_rev"] = plan_rev(state) + 1
+
+
+def plan_rev(state) -> int:
+    """Le numero du dernier plan fait (les memoires de l'ecran qui le lisent
+    le gardent dans leur cle : objectifs.band_food, objectifs._stamp)."""
+    return state.__dict__.get("_plan_rev", 0)
+
+
+def plan_steps(state, tid: int):
+    """LE PLAN, EN MORCEAUX (2026-12-09, tour 6 : fait d'un coup, 125 a 180 ms,
+    il figeait l'image) : un generateur, yield apres chaque prevision, chaque
+    chemin, chaque paquet de lieux comptes (quelques millisecondes) ; a la
+    fin, il est garde (winter_plan le lit) et rendu. La partie ne doit pas
+    bouger entre deux morceaux (Play._plan_frame verifie plan_keys ; un
+    travail de sim.TickRunner, lui, lit une partie immobile)."""
+    keys = plan_keys(state, tid)
+    plan = yield from _plan_steps(state, tid)
+    state.__dict__.setdefault("_winter_plan", {})[tid] = (keys[0], keys[1], plan)
+    (state.__dict__.get("_plan_hidden") or set()).discard(tid)
+    state.__dict__["_plan_rev"] = plan_rev(state) + 1
+    return plan
+
+
+def _winter_plan(state, tid: int) -> dict:
+    """Le plan d'un coup (plan_steps sans le garder)."""
+    return drain(_plan_steps(state, tid))
+
+
+def _plan_steps(state, tid: int):
+    mine = [
+        b for b in sorted(state.bands.values(), key=lambda b: b.id)
+        if b.tribe_id == tid and b.population > 0 and not b.village and b.kind != "armee"
+    ]
+    views = {}
+    for b in mine:
+        views[b.id] = yield from provisions_steps(state, b)
+        yield
+    trouble = []
+    for b in mine:
+        rank = _trouble(state, b, views[b.id])
+        if rank is not None:
+            trouble.append((rank, b.id, b))
+    trouble.sort(key=lambda t: t[:2])
+    vs = _virtual(state)
+    # Les lieux deja promis : les marches en cours, puis les conseils.
+    reserved = [b.path[-1] for b in mine if b.path]
+    moves: dict = {}
+    plan: dict = {}
+    for _rank, _bid, b in trouble:
+        if b.id not in vs.bands:
+            # Reunie a une autre par le conseil de celle-ci.
+            continue
+        prov = views[b.id]
+        if moves:
+            passes = _passes((yield from forecast_steps(vs, vs.bands[b.id])))
+            yield
+            if passes:
+                plan[b.id] = [_stay_tip(state, b, moves)]
+                continue
+        plan[b.id], vs = yield from _band_plan_steps(state, vs, b, prov, reserved, moves)
+    return plan
+
+
+def _band_plan_steps(state, vs, b, prov, reserved, moves):
+    """Les conseils d'une bande, et la partie virtuelle ou son premier geste
+    est fait (pour les bandes d'apres) ; en morceaux."""
+    tips: list = []
+    move = yield from _reunite_steps(state, vs, b)
+    yield
+    if move is None:
+        land = yield from _land_search_steps(vs, vs.bands[b.id], prov, reserved)
+        if land is not None:
+            move = _land_tip(state, b, land)
+    # En morceaux (systems.parts_steps ; 2026-12-10 : la grande chasse
+    # cherchait le gibier le plus proche, 25 a 30 ms d'un bloc).
+    advice = list((yield from systems.parts_steps(systems.FOOD_ADVICE, state, b, prov)))
+    yield
+    alone = [_advice_tip(text, True) for text, ok in advice if ok]
+    partial = [_advice_tip(text, False) for text, ok in advice if not ok]
+    if move is None and not alone:
+        move = yield from _split_steps(state, vs, b, prov, reserved)
+    if move is not None:
+        tips.append(move)
+        vs = _virtual(vs, drop=move.get("drop", ()), put=move.get("put", ()))
+        for mark in move["marks"]:
+            reserved.append(mark["hex"])
+        moves[b.id] = move
+    tips += alone + partial
+    return tips, vs
+
+
+def _advice_tip(text: str, alone: bool) -> dict:
+    head = tip_head(text)
+    icon = "savoir" if "(Savoirs)" in text else ("camp" if "Camper" in text or "Déposer" in text else ("chasse" if "chasse" in text else "vivres"))
+    return {"kind": "savoir" if alone else "aide", "text": text, "short": head, "icon": icon, "marks": []}
+
+
+def _reunite_steps(state, vs, b):
+    """REUNIR (merge_plan : celle qui reste, et les bandes tout pres qui la
+    rejoignent) si la bande reunie passe l'hiver, a la vraie prevision ; en
+    morceaux, sa valeur de retour est le conseil (None : pas de Reunir)."""
+    if b.village or b.retreating or b.homebound:
+        return None
+    keep, near, far, _away = merge_plan(state, b)
+    if keep is not b or not near:
+        return None
+    group = [m for m in near + far if m.id in vs.bands]
+    if not group:
+        return None
+    merged = copy.copy(vs.bands[b.id])
+    merged.population = b.population + sum(m.population for m in group)
+    merged.stock = min(stock_max(merged, state), b.stock + sum(m.stock for m in group))
+    drop = [m.id for m in group]
+    after = _virtual(vs, drop=drop, put=[merged])
+    if not _passes((yield from forecast_steps(after, merged))):
+        return None
+    mate = max(near, key=lambda m: (m.stock, -m.id))
+    who_m, _it, _she = _name(state, mate)
+    _who, it, _s = _name(state, b)
+    many = len(group) > 1
+    return {
+        "kind": "reunir", "icon": "reunir", "marks": [], "drop": drop, "put": [merged],
+        "text": f"réunissez-{it} {_to(who_m)}, tout près ({mate.stock:.0f} vivres) : la bande réunie passerait l'hiver"
+        + (f" (Réunir prend aussi {francais.nombre(len(group) - 1, 'autre bande', 'autres bandes')} proches)" if many else ""),
+        "short": f"Réunir {_to(who_m)}",
+        "line": f"réunissez-{it} {_to(who_m)}",
+    }
+
+
+def _where(world, band, land) -> str:
+    """"au repère (3 lieues à l'ouest, 1 semaine de marche, environ 2 morts
+    en route)" : le repere est sur la carte (render.draw_advice_marks)."""
+    weeks = francais.nombre(max(1, land["weeks"]), "semaine")
+    cost = f", environ {francais.nombre(land['dead'], 'mort')} en route" if land.get("dead") else ""
+    return f"au repère ({francais.lieues(land['lieues'])} {land['cap']}, {weeks} de marche{cost})"
+
+
+def _land_tip(state, b, land) -> dict:
+    _who, it, she = _name(state, b)
+    weeks = francais.nombre(max(1, land["weeks"]), "semaine")
+    mark = {"hex": land["hex"], "weeks": max(1, land["weeks"]), "dead": land.get("dead", 0), "who": b.id}
+    walker = _walking(copy.copy(b), land["path"])
+    if land.get("site"):
         where = "au campement" if land["site"] == "camp" else "à la cache"
-        enough.append(
-            f"ramenez-{it} {where} de votre peuple, {francais.a_lieues(land['lieues'])} {land['cap']} ({land['store']} vivres ; "
-            f"environ {francais.nombre(max(1, land['weeks']), 'semaine')} de marche) : {she} y passerait l'hiver"
-        )
-    elif land is not None:
-        she = "il" if clan else "elle"
-        enough.append(
-            f"menez-{it} {francais.a_lieues(land['lieues'])} {land['cap']} (environ {francais.nombre(max(1, land['weeks']), 'semaine')} de marche) : "
-            f"{she} y passerait l'hiver ({francais.nombre(land['winter_weeks'], 'semaine')} d'hiver)"
-        )
-    # Scinder sans lieux trop cueillis ne sert a rien (chaque moitie a autant
-    # de vivres par bouche) : pas de conseil (2026-12-08, tour 5).
-    return enough + spread + partial
+        text = f"ramenez-{it} {where} de votre peuple, {_where(state.world, b, land)} ; {land['store']} vivres) : {she} y passerait l'hiver"
+        text = text.replace(" de marche) ;", " de marche ;").replace(" en route) ;", " en route ;")
+        kind = "site"
+    else:
+        text = f"menez-{it} {_where(state.world, b, land)} : {she} y passerait l'hiver"
+        kind = "lieu"
+    goes = f"ramenez-{it} {where}" if land.get("site") else f"menez-{it} au repère"
+    return {"kind": kind, "icon": "camp" if kind == "site" else "pas", "marks": [mark], "put": [walker], "land": land,
+            "text": text, "short": f"Au repère : {weeks}",
+            "line": f"{goes} ({francais.lieues(land['lieues'])} {land['cap']}, {weeks})"}
+
+
+def _split(state, vs, b, prov, reserved) -> dict | None:
+    """_split_steps d'un coup."""
+    return drain(_split_steps(state, vs, b, prov, reserved))
+
+
+def _split_steps(state, vs, b, prov, reserved):
+    """SCINDER, EN DISANT OU VA CHAQUE MOITIE (split_band : la plus grande
+    garde la bande, l'autre est un clan nouveau, au meme point), seulement si
+    ainsi menees les deux passent l'hiver : la grande d'abord (comme le plan
+    les prendra une fois scindees : la plus pressee, puis la plus ancienne),
+    puis l'autre, qui reste si elle passe une fois la premiere partie."""
+    if not can_split(state, b.id):
+        return None
+    moved = b.population // 2
+    share = b.stock * moved / b.population
+    one = copy.copy(vs.bands[b.id])
+    one.population, one.stock = b.population - moved, b.stock - share
+    two = copy.copy(vs.bands[b.id])
+    # Le clan nouveau : mene par le premier ancien (chiefs.on_split), sinon
+    # par un inconnu (sans trait).
+    two.id, two.population, two.stock = -1 - b.id, moved, share
+    two.leader = b.notables[0] if b.notables else None
+    two.notables = list(b.notables[1:])
+    two.path, two.aim_u, two.aim_v = list(b.path), b.aim_u, b.aim_v
+    after = _virtual(vs, put=[one, two])
+    taken = list(reserved)
+    lands = []
+    # Dans l'ordre ou le plan les prendra une fois scindees (_trouble : la
+    # plus pressee ; a egalite, la plus ancienne, celle qui garde le nom).
+    ranks = {}
+    for h in (one, two):
+        ranks[h.id] = (_trouble(state, h, (yield from forecast_steps(after, h))) or (9,), 0 if h is one else 1)
+        yield
+    halves = sorted((one, two), key=lambda h: ranks[h.id])
+    for half in halves:
+        f = yield from forecast_steps(after, after.bands[half.id])
+        yield
+        if _passes(f):
+            lands.append(None)
+            continue
+        land = yield from _land_search_steps(after, after.bands[half.id], f, taken)
+        if land is None:
+            return None
+        taken.append(land["hex"])
+        lands.append(land)
+        after = _virtual(after, put=[_walking(after.bands[half.id], land["path"])])
+    if lands[0] is None and lands[1] is None:
+        return None
+    lands = sorted(lands, key=lambda land: land is None)
+    _who, it, _she = _name(state, b)
+    marks, wheres = [], []
+    for land in lands:
+        if land is None:
+            continue
+        wheres.append(_where(state.world, b, land))
+        marks.append({"hex": land["hex"], "weeks": max(1, land["weeks"]), "dead": land.get("dead", 0), "who": b.id, "half": True})
+    if len(wheres) > 1:
+        parts = f"une moitié {wheres[0]}, l'autre {wheres[1].replace('au repère', 'à l autre repère')}".replace("l autre", "l'autre")
+    else:
+        parts = f"une moitié {wheres[0]}, l'autre reste ici"
+    return {
+        "kind": "scinder", "icon": "scinder", "marks": marks, "put": [after.bands[one.id], after.bands[two.id]],
+        "text": f"scindez-{it} : {parts} ; les deux passeraient l'hiver",
+        "short": "Scinder : une moitié au repère" if len(marks) == 1 else "Scinder : une moitié à chaque repère",
+        "line": f"scindez-{it} : une moitié au repère" + (", l'autre à l'autre" if len(marks) > 1 else ", l'autre reste ici"),
+    }
+
+
+def _stay_tip(state, b, moves) -> dict:
+    """Une bande qui passe l'hiver des que les autres suivent leur conseil."""
+    _who, it, she = _name(state, b)
+    world = state.world
+    reach = 2 * FORAGE_RADIUS + 2
+    others = [
+        state.bands[i] for i in sorted(moves)
+        if i in state.bands and i != b.id and hex_distance_wrapped(state.bands[i].position, b.position, world.width, world.wrap_x) <= reach
+    ]
+    names = " et ".join(_name(state, o)[0] for o in others[:2]) or "les autres bandes"
+    return {
+        "kind": "rester", "icon": "camp", "marks": [],
+        "text": f"gardez-{it} ici : {she} passera l'hiver quand {names} aur{'ont' if len(others) > 1 else 'a'} suivi {'leurs fiches' if len(others) > 1 else 'sa fiche'}",
+        "short": "Rester ici",
+        "line": f"gardez-{it} ici : les autres suivent leur fiche" if len(others) > 1 else f"gardez-{it} ici : {names} suit sa fiche",
+    }
+
+
+def winter_tips(state, band, prov: dict | None) -> list[str]:
+    """CE QUI SERT A CETTE BANDE (la fiche, l'alerte, la barre, le risque) :
+    les conseils du plan d'hiver du peuple (winter_plan), en phrases. Dans la
+    semaine du monde (le risque de disette, "_risk_pending") : seulement ce
+    qui ne cherche pas de lieu (systems.FOOD_ADVICE)."""
+    if prov is None:
+        return []
+    if state.__dict__.get("_risk_pending"):
+        advice = list(systems.parts(systems.FOOD_ADVICE, state, band, prov))
+        return [text for text, ok in advice if ok] + [text for text, ok in advice if not ok]
+    return [tip["text"] for tip in plan_of(state, band)]
 
 
 def tip_head(tip: str) -> str:
     """Un conseil en peu de mots (la place fixe de la fiche : deux lignes) :
     le geste, sans son explication apres " : " ("apprenez Fumage et sechage
     (Savoirs)", "menez-la a 14 lieues au nord (environ 4 semaines de
-    marche)")."""
-    cut = tip.find(" : ")
+    marche)"). Scinder garde ou va chaque moitie (2026-12-09, tour 6 : "Conseil
+    : scindez-le." ne disait pas ou) : "scindez-le : une moitie au repere (5
+    lieues au sud, ...), l'autre reste ici"."""
+    cut = tip.find(" ; ") if tip.startswith("scindez-") else tip.find(" : ")
     return tip[:cut] if cut > 0 else tip
 
 
@@ -1852,80 +2293,38 @@ def advice_line(tips: list[str]) -> str:
 
 
 def food_warning_text(state, band, prov: dict) -> str:
-    """Le risque d'une bande (la prevision : "vide" ou "juste") : qui, quand,
-    combien, ou tombe le vide par rapport a l'hiver (when_empty), D'OU
-    viennent ses vivres (sa reserve, puis celle du campement ou de la cache ou
-    elle est : bands.provisions "larder"), POURQUOI ils ne suffisent pas
-    (food_cause : la reserve pleine au maximum, trop de bouches) et ce qui
-    sert a CETTE bande (winter_tips ; 2026-12-08, tour 5 : plus jamais
-    "hivernez sur une terre plus riche" sans en trouver une)."""
+    """LE RISQUE D'UNE BANDE EN UNE PHRASE (la prevision : "vide" ou "juste") :
+    qui, quand, combien de morts, et le premier conseil (le plan d'hiver :
+    winter_tips). COURTE (2026-12-09, le joueur : "le but c'est pas d'inonder
+    l'UI de paves d'information" ; la nouvelle du risque faisait dix lignes) :
+    la nouvelle du risque, le medaillon, le journal la disent ; le detail
+    (la cause, les nombres, tous les conseils) est dans la bulle de la fiche
+    et de l'alerte (objectifs.food_rows)."""
     lead = band.leader.name if band.leader is not None else ""
-    clan = bool(lead) and not chiefs.is_chief_band(state, band)
-    who = ("le clan " if clan else "la bande ") + francais.de(lead) if lead else "une de vos bandes"
-    # Le clan : "il" (2026-12-03, le testeur : "Si le clan d'Urraur hiverne
-    # ou elle est").
-    il = "il" if clan else "elle"
-    out, short = prov["out"], max(1, prov["short"])
-    winter = state.world.hex_season(band.position) is Season.HIVER
-    when = when_empty(prov, clan)
-    # UNE BANDE EN MARCHE (bands.provisions, "walk" ; 2026-12-08, troisieme
-    # tour) : la prevision est celle de la ou elle va, et le texte le dit.
+    word, fem = unit_word(state, band) if lead else ("une bande", True)
+    clan = not fem
+    who = f"{word[:1].upper()}{word[1:]} {francais.de(lead)}" if lead else "Une de vos bandes"
+    il = "elle" if fem else "il"
+    out = prov["out"]
     walk = prov.get("walk") or 0
-    arrive = f" (arrivée dans {francais.nombre(walk, 'semaine')})" if walk else ""
-    food = f"ses vivres{larder_words(prov)}"
     if food_verdict(prov) == "juste":
-        # A LA LIMITE (2026-12-08, le testeur : "passe l'hiver tout juste, au
-        # plus bas environ 31 vivres", puis 2 morts) : un risque, dit comme tel.
         if out is None:
-            low = f"au plus bas, il restera environ {low_words(prov)} dans {francais.nombre(max(1, prov['low_at']), 'semaine')}, moins d'une semaine de vivres"
+            what = f"à la limite (au plus bas environ {prov['low']} vivres, dans {francais.nombre(max(1, prov['low_at']), 'semaine')})"
         else:
-            low = f"ils tomberaient à zéro dans environ {francais.nombre(out, 'semaine')}{when} (il manquerait environ {short} vivres)"
-        where = f"Même là où {who} va{arrive}" if walk else f"Si {who} reste où {il} est"
-        head = (
-            f"{where}, {food} passeront l'hiver à la limite : {low}. "
-            f"Un imprévu (une naissance, un lieu plus cueilli, un voisin qui cueille au même endroit) et la faim viendra."
-        )
+            what = f"à la limite (vide dans environ {francais.nombre(out, 'semaine')})"
     elif emptied(prov):
-        # Deja 0 vivres (bands.emptied) : pas "epuises dans environ 1 semaine".
-        where = "en chemin" if walk else ("s'il reste où il est" if clan else "si elle reste où elle est")
-        head = f"Les vivres de {who} sont épuisés : {where}, la faim vient cette semaine ; il manquera environ {short} vivres{when}."
+        what = "plus de vivres, la faim vient cette semaine" + (" (en chemin)" if walk else "")
     elif walk and out <= walk:
-        head = f"Les vivres de {who} seront épuisés en chemin, dans environ {francais.nombre(out, 'semaine')}{arrive} : il manquera environ {short} vivres."
+        what = f"vivres épuisés en chemin, dans environ {francais.nombre(out, 'semaine')}"
     elif walk:
-        length = prov.get("winter_weeks")
-        lasts = f" ({francais.nombre(length, 'semaine')} d'hiver par an)" if length else ""
-        head = (
-            f"{who[:1].upper()}{who[1:]} marche vers une terre{lasts} où {food} seront épuisés dans environ {francais.nombre(out, 'semaine')}{when}{arrive} : "
-            f"l'hiver n'y donne que {prov['winter']:.0f} vivres par semaine pour {prov['need']:.0f} bouches ; il manquera environ {short} vivres."
-        )
-    elif not winter and short_now(band, prov):
-        # La reserve fond DES MAINTENANT (un desert, un lieu trop cueilli,
-        # trop de bouches) : ce n'est pas l'hiver qui manque.
-        head = (
-            f"La collecte ne nourrit pas {who} là où {il} est : {prov['now']:.0f} vivres par semaine pour "
-            f"{prov['need']:.0f} bouches ; {food} seront épuisés dans environ {francais.nombre(out, 'semaine')}."
-        )
-    elif winter:
-        # L'HIVER ET LA SAISON MAIGRE, DITS A PART (2026-12-04, le testeur :
-        # "l'hiver durera encore environ 22 semaines" quand la fiche disait
-        # "hiver ici : 12 sem./an" ; les 22 semaines etaient l'hiver PLUS un
-        # printemps qui ne nourrissait pas encore la bande).
-        head = f"Les vivres de {who}{larder_words(prov)} seront épuisés dans environ {francais.nombre(out, 'semaine')}{when}{_lean_words(prov, clan)} : il manquera environ {short} vivres."
+        what = f"là où {il} va, vide dans environ {francais.nombre(out, 'semaine')}{when_empty(prov, clan, short=True)}"
     else:
-        soon = prov.get("winter_in")
-        coming = "dès la semaine prochaine" if not soon or soon <= 1 else f"dans environ {francais.nombre(soon, 'semaine')}"
-        length = prov.get("winter_weeks")
-        lasts = f", pour {francais.nombre(length, 'semaine')}" if length else ""
-        head = (
-            f"Si {who} hiverne où {il} est, {food} seront épuisés dans environ {francais.nombre(out, 'semaine')}{when} : l'hiver d'ici "
-            f"(il vient {coming}{lasts}) n'y donne que {prov['winter']:.0f} vivres par semaine pour {prov['need']:.0f} bouches ; il manquera environ {short} vivres."
-        )
-    cause = food_cause(prov, bool(walk))
-    if cause:
-        head += f" La cause : {cause}."
-    advice = advice_line(winter_tips(state, band, prov))
-    # francais.relire : "Les vivres de le clan d'Urraur" -> "du clan" (2026-12-03).
-    return francais.relire(head + (" " + advice if advice else ""))
+        what = f"vide dans environ {francais.nombre(out, 'semaine')}{when_empty(prov, clan, short=True)}"
+    dead = prov.get("dead", 0)
+    cost = f" (environ {francais.nombre(dead, 'mort')})" if dead else ""
+    tips = winter_tips(state, band, prov)
+    todo = f" Conseil : {tip_head(tips[0])}." if tips else ""
+    return francais.relire(f"{who} : {what}{cost}.{todo}")
 
 
 def larder_words(prov: dict | None) -> str:
@@ -2151,7 +2550,16 @@ def monthly_steps(state):
             _finish(state, inst, "ratee" if spec.kind == CRISE else "finie")
     _sync_effects(state)
     _prune(state)
-    _risks(state)
+    # La nouvelle du risque dit le premier conseil du plan d'hiver : quand un
+    # ecran joue ("_plan_later" : Play), il se fait ici en morceaux
+    # (plan_steps), pas d'un coup dans _risks (2026-12-09, tour 6 : une image
+    # figee chaque mois) ; sans ecran, _risks le fait s'il le lit. Le meme
+    # plan, sur la meme partie : la meme nouvelle. Le monde ne le lit jamais.
+    if state.__dict__.get("_plan_later"):
+        for tid in humans(state):
+            if tid in state.tribes and plan_due(state, tid):
+                yield from plan_steps(state, tid)
+    yield from _risks_steps(state)
 
 
 # Les risques qui se regardent chaque semaine (weekly) : ceux qui viennent
@@ -2160,14 +2568,48 @@ WEEKLY_RISKS = ("disette",)
 
 
 def weekly(state) -> None:
+    """weekly_steps d'un coup."""
+    systems.drive(weekly_steps(state))
+
+
+def weekly_steps(state):
     """Chaque semaine (systems.WEEKLY) : les risques de WEEKLY_RISKS. Au
     milieu de la semaine du monde : l'horloge a avance, la collecte n'est pas
-    faite ("_risk_pending" : la prevision rejoue d'abord cette semaine-la)."""
+    faite ("_risk_pending" : la prevision rejoue d'abord cette semaine-la).
+    En morceaux (_risks_steps)."""
     if getattr(state, "story", False):
+        yield from _risks_steps(state, only=WEEKLY_RISKS, pending=True)
+
+
+def _risks_steps(state, only: tuple | None = None, pending: bool = False):
+    """_risks EN MORCEAUX (2026-12-09, tour 6, aucune image figee par le
+    plan ni par la prevision : 14 a 20 ms d'un bloc dans la semaine du monde,
+    une prevision par bande du joueur) : les previsions de la disette d'abord,
+    en morceaux (bands.risk_forecast_steps : celles que _risk_disette ferait,
+    sur la meme partie, rien ne bouge entre deux morceaux d'une semaine),
+    gardees le temps de _risks ("_risk_seen" : chacune lue une fois, sinon
+    refaite) ; puis _risks. pending : au milieu de la semaine (weekly ;
+    "_risk_pending" n'est pose que pendant _risks : l'ecran qui dessine entre
+    deux morceaux ne le voit jamais)."""
+    seen = {}
+    spec = SPECS.get("disette")
+    if spec is not None and spec.kind == CRISE and (only is None or "disette" in only):
+        for tid in humans(state):
+            if tid not in state.tribes or not _alive(state, tid):
+                continue
+            if any(s.sid == "disette" for s in of_tribe(state, tid)):
+                continue
+            for b in _bands(state, tid, village=False):
+                seen[b.id] = (pending, (yield from risk_forecast_steps(state, b, pending)))
+                yield
+    state.__dict__["_risk_seen"] = seen
+    if pending:
         state.__dict__["_risk_pending"] = True
-        try:
-            _risks(state, only=WEEKLY_RISKS)
-        finally:
+    try:
+        _risks(state, only)
+    finally:
+        state.__dict__.pop("_risk_seen", None)
+        if pending:
             state.__dict__.pop("_risk_pending", None)
 
 

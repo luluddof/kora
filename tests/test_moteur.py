@@ -331,8 +331,13 @@ def test_the_save_is_made_between_two_weeks_in_pieces(monkeypatch):
     assert st.tick_count == 1
     assert texts[0] == json.dumps(persist.game_to_json(st, view))
     assert orders == [1]
-    for _ in range(50):
+    # Une semaine entiere, un morceau par image : 41 morceaux, 56 depuis que
+    # la prevision des bandes se fait en morceaux (2026-12-10, le meme calcul :
+    # tools/empreinte.py) ; 50 images ne suffisaient plus.
+    for _ in range(1000):
         runner.frame(1.0)
+        if st.tick_count > 1:
+            break
     assert st.tick_count > 1, "le temps reprend"
 
 

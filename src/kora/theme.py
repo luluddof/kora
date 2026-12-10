@@ -1300,6 +1300,38 @@ def effect_chip(surf, x: int, y: int, label: str, tone: str = "neutre", role: st
     return w
 
 
+# Les couleurs d'une pastille de donnees (data_chip) selon son sens.
+DATA_TONES = {"gain": C.bon, "perte": C.mauvais, "alerte": C.alerte, "conseil": C.savoir, "neutre": C.lin}
+
+
+def data_chip_w(label: str, tone: str = "neutre", icon_key: str | None = None, role: str = "mini_gras") -> int:
+    """La largeur d'une pastille de donnees (data_chip)."""
+    return font(role).size(label)[0] + 14 + (16 if icon_key else 0) + (11 if tone in ("gain", "perte") else 0)
+
+
+def data_chip(surf, x: int, y: int, label: str, tone: str = "neutre", icon_key: str | None = None, role: str = "mini_gras") -> int:
+    """UNE DONNEE, PAS UNE PHRASE (2026-12-09, tour 6 : la bulle des vivres
+    etait un pave de sept lignes) : son icone, une pointe si elle monte
+    (gain) ou descend (perte), son nombre ; teintee de son sens. Rend sa
+    largeur."""
+    f = font(role)
+    color = DATA_TONES.get(tone, C.lin)
+    w = data_chip_w(label, tone, icon_key, role)
+    h = f.get_height() + 4
+    poly = chamfer((x, y, w, h), 3)
+    pygame.draw.polygon(surf, _mix(C.charbon, color, 0.22 if tone != "neutre" else 0.10), poly)
+    pygame.draw.polygon(surf, color if tone != "neutre" else _mix(color, C.charbon, 0.45), poly, 1)
+    tx = x + 7
+    if icon_key:
+        surf.blit(icon(icon_key, 13, color), (tx - 1, y + (h - 13) // 2))
+        tx += 16
+    if tone in ("gain", "perte"):
+        _arrow(surf, tx, y + (h - 6) // 2, tone == "gain", color)
+        tx += 11
+    surf.blit(f.render(label, True, _mix(color, C.os, 0.45 if tone != "neutre" else 0.0)), (tx, y + 2))
+    return w
+
+
 def effect_row(surf, chips, x: int, y: int, width: int, role: str = "mini_gras", rows: int = 1) -> int:
     """Des pastilles a la suite (texte, sens) ; a la ligne s'il le faut,
     `rows` lignes au plus (la derniere pastille est coupee, jamais perdue en
@@ -1340,7 +1372,9 @@ def gauge(surf, rect, frac: float, label: str, value: str, color, note: str = ""
 
 
 def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None, shun=(), keep=(), top: int = 4, terms: bool | None = None, hard=()) -> tuple | None:
-    """lines : [(texte, couleur)] ou [(texte, couleur, role)]. avoid : un
+    """lines : [(texte, couleur)] ou [(texte, couleur, role)] ; le role
+    "pastilles" : une rangee de donnees (texte.chips : [(icone, texte, sens)],
+    data_chip ; a la ligne si elle ne tient pas). avoid : un
     rectangle (le bouton survole) que la fiche ne doit jamais cacher.
     near : la souris (mx, my) d'une fiche de la carte : elle se place par
     place_near (jamais sur la souris ; ni sur keep, ni sur shun s'il y a
@@ -1355,13 +1389,39 @@ def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None
     for item in lines:
         txt, col = item[0], item[1]
         role = item[2] if len(item) > 2 else "petit"
-        f = font(role)
+        chips = getattr(txt, "chips", None) if role == "pastilles" else None
+        if chips:
+            # Une rangee de pastilles : (texte lu, couleur, None, pastilles).
+            line, used = [], 0
+            for chip_ in chips:
+                cw = data_chip_w(chip_[1], chip_[2], chip_[0]) + 6
+                # La rangee tient dans la bulle (ses bords : 13 px de chaque
+                # cote), sans l'ecart apres la derniere pastille.
+                if line and used + cw - 6 > width - 26:
+                    rows.append((" · ".join(c[1] for c in line), col, None, line))
+                    line, used = [], 0
+                line.append(chip_)
+                used += cw
+            if line:
+                rows.append((" · ".join(c[1] for c in line), col, None, line))
+            continue
+        f = font("mini" if role == "pastilles" else role)
         for part in wrap(f, txt, width - 24):
-            rows.append((part, col, f))
+            rows.append((part, col, f, None))
     if not rows:
         return
-    h = sum(f.get_height() + 1 for _t, _c, f in rows) + 14
-    w = min(width, max(f.size(t)[0] for t, _c, f in rows) + 26)
+    chip_h = font("mini_gras").get_height() + 4
+
+    def _row_h(row) -> int:
+        return chip_h + 3 if row[3] else row[2].get_height() + 1
+
+    def _row_w(row) -> int:
+        if row[3]:
+            return sum(data_chip_w(c[1], c[2], c[0]) + 6 for c in row[3]) - 6
+        return row[2].size(row[0])[0]
+
+    h = sum(_row_h(row) for row in rows) + 14
+    w = min(width, max(_row_w(row) for row in rows) + 26)
     sw, sh = surf.get_size()
     if near is not None:
         x, y = place_near(w, h, near[0], near[1], sw, sh, shun, keep, top, hard, MAP_CARD_BOTTOM)
@@ -1373,14 +1433,20 @@ def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None
     panel(surf, (x, y, w, h), "infobulle")
     pygame.draw.line(surf, C.braise, (x + 3, y + 6), (x + 3, y + h - 7), 2)
     yy = y + 7
-    for t, c, f in rows:
-        surf.blit(f.render(t, True, c), (x + 13, yy))
-        yy += f.get_height() + 1
+    for row in rows:
+        t, c, f, chips = row
+        if chips:
+            cx = x + 13
+            for icon_key, label, tone in chips:
+                cx += data_chip(surf, cx, yy + 1, label, tone, icon_key) + 6
+        else:
+            surf.blit(f.render(t, True, c), (x + 13, yy))
+        yy += _row_h(row)
     note_tip((x, y, w, h))
     drawn = _FRAME.setdefault("tips", [])
     if len(drawn) >= 32:
         del drawn[:16]
-    drawn.append(((x, y, w, h), [t for t, _c, _f in rows]))
+    drawn.append(((x, y, w, h), [row[0] for row in rows]))
     return (x, y, w, h)
 
 

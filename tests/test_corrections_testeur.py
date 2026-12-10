@@ -27,7 +27,7 @@ import pygame
 import pytest
 
 from src.kora import (
-    app, bands, chiefs, decisions, events, francais, learning, log, objectifs, partie, partie_carte, planets,
+    app, bands, decisions, events, francais, learning, log, objectifs, partie, partie_carte, planets,
     population, render_objectifs, sim, situations, theme,
 )
 from src.kora.globe import view_params
@@ -223,8 +223,12 @@ def test_the_warning_names_the_true_cause_and_only_possible_gestures():
     warn = bands.food_warning(st, band)
     assert warn is not None and bands.short_now(band, warn)
     text = situations.food_warning_text(st, band, warn)
-    assert "ne nourrit pas" in text and "hiverne" not in text
-    assert ("grande chasse" in text) == decisions.hunt_feeds(st, band.tribe_id, band)
+    assert "hiverne" not in text
+    # La cause et les gestes : dans la bulle de la fiche et de l'alerte
+    # (objectifs.food_rows ; 2026-12-09, tour 6 : la nouvelle tient en une phrase).
+    rows = " ".join(t for t, _tone in objectifs.band_food(st, band)["rows"])
+    assert "Cause : la collecte d'ici ne la nourrit pas" in rows, rows
+    assert ("grande chasse" in rows) == decisions.hunt_feeds(st, band.tribe_id, band), rows
     alone = bands.forage_now(st, band)
     other = next(b for b in st.bands.values() if b.id != band.id)
     old = other.position
@@ -245,12 +249,12 @@ def test_famine_deaths_show_on_the_band_card():
     # place fixe aussi pendant la faim (2026-12-04 : plus une ligne de la
     # fiche, qui la faisait grandir au premier mort ; test_nombres).
     tip = objectifs.band_food(st, band)["tip"]
-    assert "Faim : 8 morts depuis un an" in tip, tip
+    assert "aim : 8 morts depuis un an" in tip, tip
     band.famine_tick = st.tick_count
     if sim.band_hunger(st, band) == "famine":
         assert "8 morts depuis un an" in objectifs.band_food(st, band)["line"]
     st.tick_count += population.FAMINE_MEMORY
-    assert "Faim :" not in objectifs.band_food(st, band)["tip"]
+    assert "aim : " not in objectifs.band_food(st, band)["tip"]
 
 
 # --- la molette et les boutons Voir ---------------------------------------------------------
@@ -421,14 +425,14 @@ def test_a_clan_hibernates_where_he_is():
     st = new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True))
     band = next(b for b in st.bands.values() if b.leader is not None)
     prov = {"out": 3, "short": 4, "now": 5.0, "need": 9.0, "winter": 2.0, "spring": 0}
-    real = chiefs.is_chief_band
-    try:
-        chiefs.is_chief_band = lambda _st, _b: False
-        text = situations.food_warning_text(st, band, prov)
-        assert "le clan " in text and " où il est" in text, text
-        assert " où elle est" not in text, text
-        chiefs.is_chief_band = lambda _st, _b: True
-        text = situations.food_warning_text(st, band, prov)
-        assert "la bande " in text and " où il est" not in text, text
-    finally:
-        chiefs.is_chief_band = real
+    tribe = st.tribes[band.tribe_id]
+    # (2026-12-09, tour 6 : la nouvelle tient en une phrase ; le genre se lit
+    # dans "le clan", et dans le conseil : "-le". Les mots viennent de
+    # bands.unit_word, qui lit la bande du chef de la tribu.)
+    tribe.chief_band = -1
+    text = situations.food_warning_text(st, band, prov)
+    assert text.startswith("Le clan ") and " elle" not in text and "-la" not in text, text
+    tribe.chief_band = band.id
+    st.__dict__.pop("_winter_plan", None)
+    text = situations.food_warning_text(st, band, prov)
+    assert text.startswith("La bande ") and " il " not in text and "-le" not in text, text
