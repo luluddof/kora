@@ -324,6 +324,45 @@ def test_mid_week_the_screen_shows_the_forecast_of_between_weeks(monkeypatch):
     assert mid_frames > 20 and fooled > 0, (mid_frames, fooled)
 
 
+def test_mid_week_the_path_end_says_the_weeks_of_the_card(monkeypatch):
+    """Le jeu pilote (2026-12-10, sa partie de l'an 6) : une moitie envoyee
+    au repere, le temps lance ; au milieu d'une semaine, la bande deja
+    avancee, le bout du chemin disait "1 semaine" et sa fiche "arrivee :
+    2 sem." dans la meme image. Au milieu d'une semaine, la duree au bout du
+    chemin reste celle d'entre deux semaines, comme la fiche
+    (render.shown_between_weeks)."""
+    from src.kora.globe import look_at_hex
+    from src.kora.world import axial_to_offset, offset_to_axial
+    st, play, band = _autumn()
+    _no_events(monkeypatch, st)
+    c, r = axial_to_offset(band.position)
+    goal = offset_to_axial((c + 12) % st.world.width, r)
+    assert bands.set_goto(st, band.id, goal)
+    play.selected = band.id
+    # Le but au milieu de l'ecran : la duree s'y pose (_route_label_place).
+    play.zoom = 1.0
+    play.set_cam((*look_at_hex(goal, st.world.width, st.world.height), 0.0))
+    _frames(play, 2)
+    assert play.renderer.route_label is not None
+    monkeypatch.setattr(play.runner, "budget", lambda dt, spent=None: 0.0)
+    st.clock.set_speed(5)
+    st.clock.paused = False
+    start, mid_frames, moved, label = st.tick_count, 0, 0, None
+    while st.tick_count < start + 2:
+        mid = play.runner.in_step
+        pos = band.position, band.fu, band.fv
+        _frames(play)
+        text = play.renderer.route_label[1] if play.renderer.route_label else None
+        if not mid and not screen_held(st):
+            label = text
+        elif mid and label is not None and text is not None:
+            mid_frames += 1
+            assert text == label, ("au milieu de la semaine", text, label)
+            if (band.position, band.fu, band.fv) != pos:
+                moved += 1
+    assert mid_frames > 5 and moved > 0, (mid_frames, moved)
+
+
 def test_mid_week_the_bar_its_bubble_and_the_news_agree(monkeypatch):
     """Image 0011 du jeu pilote (2026-12-08, la sauvegarde du testeur, an 6) :
     au milieu d'une semaine, la barre disait 515 vivres et sa bulle, bande par

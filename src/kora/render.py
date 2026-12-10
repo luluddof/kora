@@ -2476,10 +2476,13 @@ class Renderer:
             pygame.draw.circle(self.screen, C.braise, (ex, ey), 6, 2)
             tribe = state.tribes.get(band.tribe_id)
             # Les couts du peuple (ses savoirs de marche), comme la vraie marche.
-            weeks = travel_weeks(
+            # PRISE ENTRE DEUX SEMAINES (shown_between_weeks ; 2026-12-10, le jeu
+            # pilote : au milieu d'une semaine, la bande deja avancee, le bout
+            # du chemin disait "1 semaine" et sa fiche "arrivee : 2 sem.").
+            weeks = shown_between_weeks(state, f"marche:{band.id}", lambda: travel_weeks(
                 state.world, band.position, band.path, water_ok=bool(tribe and tribe.cabotage), costs=costs_of(state, band.tribe_id),
                 point=points.point_of(state.world, band), aim=points.aim_of(state.world, band),
-            )
+            ))
             unit = "semaine" if weeks <= 1 else "semaines"
             font = theme.font("petit_gras")
             text = f"{weeks} {unit}"
