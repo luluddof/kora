@@ -1215,26 +1215,26 @@ Les plus gros modules (a decouper quand un chantier y touche, et
 seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
-  render.py              ~4200 lignes
+  render.py              ~4300 lignes
   situations.py          ~2800 lignes
   events.py              ~2800 lignes
   globe_draw.py          ~2300 lignes
   sim.py                 ~1900 lignes
-  partie.py              ~1800 lignes
+  partie.py              ~1900 lignes
   render_tech.py         ~1700 lignes
   theme.py               ~1700 lignes
   tech.py                ~1700 lignes
   diplo.py               ~1600 lignes
-  battle.py              ~1500 lignes
   bands.py               ~1500 lignes
+  battle.py              ~1500 lignes
   events_data.py         ~1400 lignes
   decisions.py           ~1400 lignes
+  objectifs.py           ~1400 lignes
   villages.py            ~1400 lignes
+  layout.py              ~1400 lignes
   render_village.py      ~1400 lignes
-  objectifs.py           ~1300 lignes
-  layout.py              ~1300 lignes
-  goods.py               ~1300 lignes
   partie_carte.py        ~1300 lignes
+  goods.py               ~1300 lignes
   world.py               ~1300 lignes
   render_menu.py         ~1100 lignes
   ai.py                  ~1100 lignes

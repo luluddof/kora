@@ -849,7 +849,8 @@ ETAGE -  l'interface (pygame)
     LE GLISSEMENT (le monde sans grille, 0.27.0 ; sa demande du 2026-11-09 :
     "le mouvement glisserait au lieu d'aller de case en case", et "pas forcement
     en ligne droite").
-    fonctions : smooth, observe, place, gliding
+    fonctions : held, smooth, play_out, observe, place, spot, shown_point,
+      shown_ids, keep_shown, gliding
     constantes : MAX_SECONDS, MAX_JUMP, STEPS
 
   globe.py
@@ -903,8 +904,9 @@ ETAGE -  l'interface (pygame)
       side_layout, side_hit, col_pixel_width, row_pixel_height,
       world_pixel_size, min_zoom_for, zoom_scale, max_zoom_for,
       focus_zoom_for, terrain_draw_mode, wrap_camera, offset_to_pixel,
-      hex_to_pixel, band_radius, band_screen_positions, spread_tokens,
-      band_heading, fight_mark_screen_pos, hex_screen_positions, pixel_to_hex
+      hex_to_pixel, band_radius, shown_on_map, remember_week,
+      band_screen_positions, spread_tokens, shown_heading, band_heading,
+      fight_mark_screen_pos, hex_screen_positions, pixel_to_hex
     constantes : PEOPLES_MIN, PEOPLE_FILTERS, PEOPLE_ROW, TAB_W, TAB_H,
       HEX_SIZE, MIN_ZOOM, MAX_ZOOM, OVERVIEW_HEX_PX, HUD_HEIGHT, LABEL_DIST,
       JOURNAL_COLS, MENU_ITEMS, BAND_CARD_W, BAND_BUTTONS, BAND_ROW,
@@ -950,11 +952,11 @@ ETAGE -  l'interface (pygame)
     fonctions : farmland_spot, chemin, tribe_log_tail, take_news, goal_tech,
       research_idle, next_techs, next_line, treasury_alert, wars_alert,
       alertes, village_tips, food_state, band_food, empty_note, dip_parts,
-      march_chips, lift_chip, food_chips, chip_row, food_rows, alert_rows,
-      advice_rows, collect_rows
+      march_chips, march_chips_steps, advice_mark, advice_chips, lift_chip,
+      food_chips, chip_row, food_rows, alert_rows, advice_rows, collect_rows
     constantes : CAMP_TECH, VILLAGE_TECH, MAX_ALERTS, GRAVITY, LAND_LOOK,
-      PATH_SEEN, CAMP_ENDS, NEXT_TECHS, WAR_NEWS, FOOD_TONES, FOOD_ROWS,
-      FOOD_LINE
+      PATH_SEEN, CAMP_ENDS, NEXT_TECHS, WAR_NEWS, FOOD_TONES, AIM_GRAIN,
+      FOOD_ROWS, FOOD_LINE
 
   partie.py
     LA PARTIE A L'ECRAN : la classe Play (une partie qu'on joue, seul ou a

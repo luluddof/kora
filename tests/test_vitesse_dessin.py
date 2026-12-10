@@ -333,9 +333,41 @@ def test_no_sharp_repaint_while_the_hand_holds_the_camera(monkeypatch):
     assert fine and r._shown == "fine"
 
 
+class _TickingClock:
+    """Une horloge qui avance d'une milliseconde a chaque lecture : le
+    dessin par morceaux (ses budgets, la duree des images) fait la meme
+    chose sur une machine chargee ou calme (2026-12-09 : sous la charge de
+    plusieurs agents, l'image par morceaux sautait des etapes et le test
+    echouait deja sur le code de depart). Un test d'egalite ne depend pas
+    de la vitesse de la machine."""
+
+    def __init__(self):
+        self.now = 1000.0
+
+    def perf_counter(self):
+        self.now += 0.001
+        return self.now
+
+    def __getattr__(self, name):
+        return getattr(time, name)
+
+
 def _sharp_image(st, view, budget, map_mode="zones"):
     """L'image nette d'une vue apres un glisser : d'un coup (budget None)
-    ou par morceaux ; l'ecran et le nombre d'images qu'il a fallu."""
+    ou par morceaux ; l'ecran et le nombre d'images qu'il a fallu. Le
+    temps du dessin est celui de _TickingClock."""
+    from src.kora import globe_draw, render
+
+    clock = _TickingClock()
+    real = render.time, globe_draw.time
+    render.time = globe_draw.time = clock
+    try:
+        return _sharp_image_timed(st, view, budget, map_mode)
+    finally:
+        render.time, globe_draw.time = real
+
+
+def _sharp_image_timed(st, view, budget, map_mode):
     pygame.init()
     r = Renderer(pygame.display.set_mode((W, H)))
     r.map_mode = map_mode
