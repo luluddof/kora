@@ -160,15 +160,21 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
 - La **musique de guerre** (*Casus bellis*) part de son début quand vous entrez dans une **guerre déclarée** (pas
   pour un accrochage entre bandes), boucle sans couture et s'éteint à la paix ; son volume se
   règle dans *Réglages* (menu de démarrage et *Échap*).
-- **Espace** : pause. **1 à 5** : vitesse du temps (seule la vitesse qui tourne s'allume ; en pause, la barre du haut le dit en mots).
+- **Espace** : pause. **1 à 5** : vitesse du temps (seule la vitesse qui tourne s'allume ; en pause, la barre du haut dit pourquoi
+  en un mot). En pause, choisir une vitesse (au clic ou au clavier) relance le temps à cette vitesse. Rien ne passe en
+  pause : une semaine commencée au moment où vous arrêtez le temps se défait, et se refait la même à la reprise.
   Le temps s'arrête seul quand une carte à décider arrive ou qu'une famine commence (en solo ; les Réglages
   permettent de l'enlever, pour l'une ou l'autre). La saison de la barre du haut est celle de votre bande.
   Un clic sur l'étiquette de la pause mène à sa cause (la carte, la bande affamée) ; répondre à la carte relance
   le temps. Une famine arrête le temps une fois, et de nouveau à chaque nouvel hiver qui affame ou dès que la
-  bande du chef commence à mourir de faim. Une carte qui se déciderait seule arrête le temps sa dernière semaine
-  et dit ce qui sera fait. Dans le menu (**Échap**), *Retour à la partie* ferme le menu sans toucher au temps.
+  bande du chef commence à mourir de faim. Une carte jamais ouverte s'ouvre seule à sa dernière semaine, le temps
+  arrêté : rien ne se décide à votre place sans vous avoir été montré. Juste après une pause venue seule, un
+  instant (une barre qui se vide sous l'étiquette) protège d'un appui par réflexe. Dans le menu (**Échap**), *Retour à la partie* ferme le menu sans toucher au temps.
   Les alertes de gauche et les nouvelles ne bougent pas sous la souris : ce qui part laisse sa place un instant,
   et un clic là où une chose vient de partir ne donne pas d'ordre.
+  Les fenêtres (Savoirs, Tribu, Peuples, Journal, les grands écrans, les cartes d'événement, la fiche du tutoriel)
+  s'attrapent par leur barre de titre et se déplacent ; elles s'ouvrent toujours à leur place, et y reviennent
+  quand on les rouvre. Ce qui est sous une fenêtre ne s'allume pas à travers elle.
   Une partie qu'on ouvre attend en pause : le temps ne part qu'avec **Espace** ou un clic. L'écran ne se fige plus pendant les semaines lourdes d'une partie
   avancée : la semaine se calcule par petits morceaux, entre deux images (F3 montre la vitesse vraiment tenue).
 - Survolez une case pour voir ce qu'elle produit et ce qu'y coûte la marche (chaque case varie un peu, doucement
@@ -292,7 +298,7 @@ tournant, vos clans nomades prendront peu à peu leur indépendance.
 | Touche | Action |
 |---|---|
 | **Espace** / **Pause** | Pause / reprendre (une partie chargée démarre en pause) |
-| **1** à **5** | Vitesse du temps |
+| **1** à **5** | Vitesse du temps (en pause : relance le temps à cette vitesse) |
 | **T** | Savoirs (l'arbre : glisser pour se déplacer, molette pour zoomer) |
 | **B** | Votre tribu (ou vos villages) |
 | **P** | Les autres peuples, la diplomatie |

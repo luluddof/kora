@@ -1,7 +1,7 @@
 KORA - LA VISION DU JEU (document de reference)
 ===============================================
 Tenu a jour a chaque chantier. A LIRE EN ENTIER avant de toucher au jeu.
-Derniere mise a jour : 2026-12-09.
+Derniere mise a jour : 2026-12-10.
 
 Ce document dit CE QUE LE JOUEUR (l'auteur du jeu) VEUT. Les specs de
 docs/superpowers/specs/ disent comment chaque chantier a ete fait ; la
@@ -79,6 +79,11 @@ lente, bandes dessinees petites a taille fixe.
   P11 Optimiser ne doit jamais changer le jeu sans le vouloir
       (tools/empreinte.py).
   P12 Regroupement facile : il suffit d'etre proche.
+  P13 (2026-12-09, ses mots) L'INTERFACE MONTRE DES DONNEES, PAS DES PAVES :
+      "le but c'est pas d'inonder l'UI de paves d'information mais plus de
+      donnee et indiquer si elle monte ou descende ; le but c'est d'avoir un
+      visuel et une UI clair". Un chiffre et sa tendance, une icone, une
+      jauge, un repere sur la carte ; une ligne au plus ; le detail en bulle.
 
 
 3. SES DEMANDES, DANS L'ORDRE (ses mots, raccourcis) ET OU C'EN EST
@@ -1380,6 +1385,59 @@ lente, bandes dessinees petites a taille fixe.
     apres).
   - Question posee : en pause, une touche de vitesse relance aujourd'hui le
     temps (le testeur y a perdu 4 personnes en ne voulant que la regler).
+    SA REPONSE (le meme jour) : "si tu cliques sur le truc de vitesse ? je
+    dirais oui" : en pause, choisir une vitesse (clic ou touche) relance le
+    temps, toujours.
+2026-12-09 et 10
+  - Le testeur a rejoue l'assemblage du cinquieme tour (sa partie de l'an 1
+    a l'an 9, la partie de l'an 6, une partie neuve avec le tutoriel) : la
+    plupart des corrections tiennent (les famines, Arreter, le campement
+    mange, le soleil) ; restaient une semaine qui passait "en pause", Espace
+    qui relancait une pause du jeu et des cartes decidees sans avoir ete
+    vues, des conseils d'hiver qui tournaient en rond (Scinder, Reunir), une
+    marche a vide qui tuait en route sans le dire. Un sixieme tour :
+    - LE TEMPS : en pause, RIEN NE PASSE (une semaine commencee se defait et
+      se refait la meme a la reprise) ; une seule regle pour Espace et les
+      vitesses (la sienne) et une garde qui se voit ; une carte jamais
+      ouverte s'ouvre seule a sa derniere semaine ; la pause dit toujours sa
+      cause en un mot ("decision + famine") ; "le clan" ou "la bande" selon
+      ce que c'est.
+    - L'ARBRE ET LES TEXTES : "Le grand troupeau" et toutes les marches
+      promises se montrent en donnees (le cap, les semaines, l'hiver et les
+      vivres la-bas contre ici) et jamais sur les terres d'une autre de vos
+      bandes ; la question "Fermer le tutoriel ?" attend la reponse ; les
+      etiquettes de la carte ne se chevauchent plus ; la fiche de la bande se
+      pousse au lieu de cacher les jetons ; "Le clan" se lit a tout zoom ; la
+      fiche du tutoriel ne couvre jamais ce qu'elle explique (un ami du
+      joueur l'avait vue cacher la fenetre des Peuples) ; une carte decidee
+      pendant une etape a lire ne relance plus le temps (la famine tuait
+      pendant le tutoriel).
+    - LES NOMBRES : un plan d'hiver pour tout le peuple (jamais deux bandes
+      au meme lieu, Scinder dit ou va chaque moitie, plus de boucle Reunir /
+      Scinder ; le robot qui suit les conseils : 0 mort de faim en 4 ans sur
+      la partie de l'an 6, 37 sans rien faire) ; le prix d'une marche avant
+      de partir et en chemin ("-5 en route") ; quitter un campement dit ce
+      qui sera perdu ; des pastilles et un repere sur la carte au lieu des
+      phrases ; le plan calcule en morceaux (il figeait des images).
+  - Sa consigne (le 2026-12-09) : des donnees, pas des paves (P13) ; donnee
+    aux trois sous-agents, qui ont refait leurs fiches, alertes et bulles.
+  - Sa demande (le 2026-12-09) : "envoie des sous-agents dans le code pour
+    voir si on peut optimiser sans perdre rien en resultat". Trois
+    sous-agents, trois branches, PAS FUSIONNEES (une version a part apres
+    0.35) : la semaine du monde (-40 % ; la vitesse 5 tient enfin ses 10
+    semaines par seconde sur sa partie ; les chemins, l'influence, la
+    collecte, les continents), l'image (la planete ne s'attend plus : les
+    pires images d'un glisser en pause de 463 a 59 ms), l'organisation (la
+    partie neuve et le chargement plus rapides, la memoire de 583 a 100 Mo,
+    les tests en parallele). Chaque changement prouve : l'empreinte
+    identique, les images identiques au pixel, ses sauvegardes relues.
+  - Une idee d'un ami testeur, qu'il a reprise (le 2026-12-09) : LES
+    FENETRES DEPLACABLES ("elles ouvrent toujours au meme endroit mais tu
+    peux les deplacer ; fermees, rouvertes, elles reviennent a l'endroit de
+    depart, pour le moment") : panneaux, grands ecrans, cartes d'evenement,
+    fiche du tutoriel, combats, attrapes par leur barre de titre ; rien ne
+    s'allume sous une fenetre ; la barre du haut et le rail des onglets ne
+    se couvrent jamais.
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
@@ -1530,6 +1588,12 @@ tour apres le testeur (la marche vers le soleil qui tient sa promesse, une
 pause a chaque famine qui commence, arreter une marche, rien ne bouge sous
 la souris, la bande qui mange son campement, la cause de l'hiver qui tue et
 des conseils vrais).
+Fait les 2026-12-09 et 10 (branche essai/assemblage, pas publie) : le
+sixieme tour (en pause rien ne passe, une regle pour les vitesses, les
+cartes jamais decidees sans avoir ete vues ; les marches promises et les
+conseils d'hiver en donnees, un plan pour tout le peuple ; le tutoriel qui
+ne cache rien) et les fenetres deplacables. Pret sur trois branches, pas
+fusionne : l'optimisation (le monde, l'image, l'organisation).
 
 LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
 
