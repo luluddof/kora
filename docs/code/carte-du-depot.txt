@@ -1478,6 +1478,8 @@ ETAGE -  l'interface (pygame)
   Une etape du chemin qui se defait   objectifs.take_news
   Un mot sans accent qui est un       francais.HOMOGRAPHES ; tools/accents.py
   vrai mot
+  Rien ne bouge a l'ecran en pause    Renderer.week_shown (les glissements
+  (la semaine montree)                partent de la semaine montree)
   La semaine qui se defait en pause   sim.TickRunner.settle, TickRunner._undo,
                                       TickRunner.tail ; Play._week_picture,
                                       Play._week_undone

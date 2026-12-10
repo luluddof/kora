@@ -380,6 +380,15 @@ La carte du depot (section 4) donne cet ordre en detail.
     oublie a l'undo) ; un objet de la partie garde par l'ecran se relit
     apres une pause (l'undo remet des copies). En solo seulement : le
     multijoueur n'a pas de TickRunner.
+  - AU MILIEU D'UN PAS, TOUT SE DESSINE D'APRES LA SEMAINE MONTREE (2026-12-10,
+    tour 6 ter : une bande en marche reculait de 230 px a la pause) : les
+    jetons, leur glissement, le chemin et sa duree, le cap, le brouillard,
+    les zones, le repere et la camera qui suit ; les glissements partent de
+    la semaine montree (Renderer.week_shown, appele par Play._week_done) ;
+    Espace fige le glissement et la reprise repart du point fige. Rien ne
+    recule ni n'avance en pause. UNE MESURE DE VITESSE retire les pauses
+    venues seules (tools/moteur.py, tools/essai_joueur.py) et se compare a
+    main en alternance.
   - UNE REGLE PAR GESTE, LA MEME PARTOUT : en pause, une vitesse (clic ou
     touche 1 a 5) relance le temps a cette vitesse (partie.SPEED_RESUMES,
     son choix du 2026-12-09) ; Espace, le bouton, le clic et la touche
