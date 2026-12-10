@@ -1280,9 +1280,14 @@ def _share_words(state, band) -> str:
     mine = set(hexes)
     world = state.world
     reach = 2 * FORAGE_RADIUS + 2
+    row = band.position.r
     shared, sharers = set(), []
     for other in sorted(state.bands.values(), key=lambda b: b.id):
         if other.id == band.id or other.population <= 0:
+            continue
+        # Trop loin en lignes : trop loin (la distance n'est jamais moindre
+        # que l'ecart des lignes ; le monde ne se replie qu'en largeur).
+        if abs(other.position.r - row) > reach:
             continue
         if hex_distance_wrapped(other.position, band.position, world.width, world.wrap_x) > reach:
             continue

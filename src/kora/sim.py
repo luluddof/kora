@@ -1403,11 +1403,13 @@ def tick_steps(state: GameState, keep: list | None = None):
         keep.append(saved)
     tech.begin_tick()
     try:
+        week = True
         if battle.slow(state):
             yield from battle.advance_steps(state, 1, humans=True)
             remove_dead_bands(state)
             state.day += 1
-            if state.day >= 7:
+            week = state.day >= 7
+            if week:
                 state.day = 0
                 yield from _week_steps(state, 0)
         else:
@@ -1415,6 +1417,14 @@ def tick_steps(state: GameState, keep: list | None = None):
             state.day = 0
             yield from _week_steps(state, days)
         state.step += 1
+        if week:
+            # LA FIN DE LA SEMAINE (systems.WEEK_END : le risque de disette),
+            # son pas compte : la partie est celle que l'ecran montrera entre
+            # deux semaines, et le risque lit la prevision qu'il montrera
+            # (situations.week_end ; 2026-12-10, tour 6 quater).
+            for path in systems.WEEK_END:
+                yield
+                yield from systems.run_steps(path, state)
         state.last_error = None
     except Exception as exc:
         _restore(state, saved)

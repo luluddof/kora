@@ -131,11 +131,16 @@ def test_an_order_given_mid_week_gives_the_order_between_two_weeks(monkeypatch):
     runner = TickRunner(pieces)
     given = False
     frames = 0
+    second = None
     while not (pieces.tick_count >= 8 and not runner.busy):
         runner.frame(1.0)
         frames += 1
-        if not given and pieces.step == 2 and runner.in_step:
-            # au milieu de la troisieme semaine : l'ordre attend sa fin
+        if runner.in_step and pieces.step == 1:
+            second = runner.steps
+        # au milieu de la troisieme semaine : l'ordre attend sa fin. Pas la
+        # fin de la deuxieme (systems.WEEK_END : son pas deja compte, step 2,
+        # la meme semaine ; 2026-12-10, tour 6 quater).
+        if not given and pieces.step == 2 and runner.in_step and runner.steps is not second:
             runner.after(lambda: commands.apply(pieces, order))
             given = True
         assert frames < 200_000

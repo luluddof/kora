@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from src.kora import francais
 from src.kora import points
 from src.kora import chiefdom, chiefs, diplo, goods, places, population, production, systems, tech, villages
+from src.kora.clock import WEEKS_PER_SECOND
 from src.kora.log import LogKind
 from src.kora.types import Hex, Season, Terrain
 from src.kora.gamestate import held_hit, humans, is_human, note, screen_held
@@ -39,7 +40,7 @@ from src.kora.path import astar, astar_steps, search_limits
 from src.kora.bands import (
     FORAGE_RADIUS, FULL_SHARE, PRESSURE_PER, RECOVERY, WORN, _herd_ok, _water_ok, bonus_of, can_split, costs_of, emptied, food_verdict,
     forage_hexes, forecast, forecast_steps, gain_prestige, margin_weeks, merge_plan, provisions, provisions_steps, risk_forecast,
-    risk_forecast_steps, roads_of, set_goto,
+    risk_forecast_steps, roads_of, set_goto, share_forecast,
     stock_max, unit_word,
 )
 from src.kora import batiments
@@ -1498,10 +1499,11 @@ def _risk_disette(self, state, tid):
     a venir de chaque bande, saison locale par saison locale, et le risque le
     dit des que la reserve ne passera pas l'hiver (au plus WARN_WEEKS
     semaines avant) ou le passera A LA LIMITE (food_verdict "juste"), chaque
-    semaine (weekly). Dans la semaine du monde (weekly : la collecte pas
-    encore faite, "_risk_pending"), la semaine en cours est rejouee d'abord :
-    le risque dit ce que la fiche dira a la fin de la semaine (2026-12-08 :
-    il sautait une semaine de manque). Le texte nomme la bande, dit quand et
+    semaine, A LA FIN DE LA SEMAINE (week_end : la semaine faite ; sa
+    prevision est celle que la fiche montre, partagee avec l'ecran ;
+    2026-12-10, tour 6 quater). Au milieu d'une semaine ("_risk_pending" : la
+    collecte pas encore faite), la semaine en cours serait rejouee d'abord
+    (2026-12-08 : il sautait une semaine de manque). Le texte nomme la bande, dit quand et
     combien, et ne conseille que ce qu'elle peut faire."""
     pending = bool(state.__dict__.get("_risk_pending"))
     seen = state.__dict__.get("_risk_seen") or {}
@@ -1668,7 +1670,7 @@ def better_land(state, band, prov: dict | None) -> dict | None:
     (alors on n'en conseille pas), ou dans la semaine du monde (le risque de
     disette ne cherche pas de lieu : elle coute, et le monde ne lit jamais
     ce que l'ecran a garde)."""
-    if prov is None or state.__dict__.get("_risk_pending"):
+    if prov is None or state.__dict__.get("_risk_pending") or state.__dict__.get("_risk_quick"):
         return None
     for tip in plan_of(state, band):
         if tip["kind"] in ("lieu", "site") and tip["marks"]:
@@ -1715,14 +1717,18 @@ def _land_search_steps(state, band, prov: dict, reserved=()):
         for h in set(hexes):
             crowd[h] = crowd.get(h, 0.0) + other.population
     cell: dict = {}
+    prods = _winter_prods(world, herd, know)
 
     def winter_food(h) -> float:
         # Sa part d'un lieu l'hiver, refait d'ici la, trop cueilli s'il y a
         # trop de bouches (comme bands.provisions).
         got = cell.get(h)
         if got is None:
-            mine = food_production(world, h, Season.HIVER, herd=herd, exhaustion=1.0, bonus=know)
-            top = max(food_production(world, h, Season.HIVER, exhaustion=1.0), mine)
+            full = prods.get(h)
+            if full is None:
+                mine = food_production(world, h, Season.HIVER, herd=herd, exhaustion=1.0, bonus=know)
+                full = prods[h] = (mine, max(food_production(world, h, Season.HIVER, exhaustion=1.0), mine))
+            mine, top = full
             others = crowd.get(h, 0.0)
             w = min(1.0, world.exhaustion(h) + RECOVERY * wait)
             if top > 0 and (others + pop) / PRESSURE_PER > 2.0 * top:
@@ -1730,9 +1736,14 @@ def _land_search_steps(state, band, prov: dict, reserved=()):
             got = cell[h] = mine * w * pop / (others + pop) if mine > 0 else 0.0
         return got
 
+    get = cell.get
+
     def lack(h) -> tuple[float, float]:
         # (le manque d'un hiver la-bas, sa collecte d'une semaine d'hiver).
-        food = sum(winter_food(x) for x in world.hexes_in_radius(h, FORAGE_RADIUS))
+        # La meme somme (sum : ses additions compensees, les memes
+        # flottants), sans un appel par lieu deja compte (un plan en fait
+        # dix-sept mille).
+        food = sum([got if (got := get(x)) is not None else winter_food(x) for x in world.hexes_in_radius(h, FORAGE_RADIUS)])
         return local_winter_weeks(world, h) * max(0.0, pop - food), food
 
     home, _food = lack(band.position)
@@ -1747,7 +1758,7 @@ def _land_search_steps(state, band, prov: dict, reserved=()):
         # reserve du lieu d'arrivee comprise : bands.provisions "larder").
         # Un generateur (yield entre le chemin, la prevision, chaque voisine).
         cost, nodes = search_limits(d)
-        path = yield from astar_steps(world, band.position, h, cost, nodes, water, costs)
+        path = yield from _plan_path_steps(world, band.position, h, cost, nodes, water, costs)
         if not path:
             return None
         spot = copy.copy(band)
@@ -1880,6 +1891,51 @@ def _passes(f: dict | None) -> bool:
     return f is not None and (f["out"] is None or f["short"] < 1)
 
 
+def _winter_prods(world, herd: bool, know) -> dict:
+    """CE QUE CHAQUE LIEU DONNE L'HIVER, PLEIN (food_production, l'epuisement
+    a 1) : {lieu : (a ce peuple, le meilleur des deux)}, que _land_search_steps
+    remplit. Il ne depend que du pays (il ne change pas), des troupeaux et
+    des savoirs (tech.bonuses_of : le meme objet pour les memes savoirs) :
+    garde sur le monde d'une recherche et d'un plan a l'autre (2026-12-10,
+    tour 6 quater : trois recherches par plan en recomptaient trois mille).
+    Les memes nombres."""
+    memo = world.__dict__.get("_winter_prods")
+    if memo is None:
+        memo = world.__dict__["_winter_prods"] = {}
+    key = (bool(herd), id(know))
+    got = memo.get(key)
+    if got is None or got[0] is not know:
+        if len(memo) >= 8:
+            memo.clear()
+        got = memo[key] = (know, {})
+    return got[1]
+
+
+# Les chemins du plan gardes d'un plan a l'autre (_plan_path_steps).
+PLAN_PATHS = 512
+_NO_PATH = object()
+
+
+def _plan_path_steps(world, start, goal, cost, nodes, water, costs):
+    """path.astar_steps, GARDE D'UN PLAN A L'AUTRE (2026-12-10, tour 6 quater :
+    un plan en cherche six, le cinquieme de son temps, les memes chaque mois
+    quand les bandes n'ont pas bouge). Le chemin ne depend que du pays (il
+    ne change pas), du depart, du but, des plafonds et des couts du peuple :
+    le meme chemin, garde sur le monde (comme path.weeks_on_path)."""
+    memo = world.__dict__.get("_plan_paths")
+    if memo is None:
+        memo = world.__dict__["_plan_paths"] = {}
+    key = (start, goal, cost, nodes, bool(water), None if costs is None else tuple(costs.items()))
+    hit = memo.get(key, _NO_PATH)
+    if hit is not _NO_PATH:
+        return list(hit) if hit is not None else None
+    path = yield from astar_steps(world, start, goal, cost, nodes, water, costs)
+    if len(memo) >= PLAN_PATHS:
+        memo.clear()
+    memo[key] = tuple(path) if path is not None else None
+    return path
+
+
 def _virtual(state, drop=(), put=()):
     """Une partie virtuelle : la meme, ses bandes changees (drop : parties ;
     put : des copies, a leur place). Rien n'y est ecrit de la vraie."""
@@ -1945,9 +2001,12 @@ def winter_plan(state, tid: int) -> dict:
     ligne : la bulle ; son repere dit le reste ; absent : tip_head), "icon", "marks" (les lieux a montrer
     sur la carte : {"hex", "weeks", "dead", "who"}), "land" (le lieu, pour
     better_land)}. Garde pour l'ecran : refait des qu'un ordre change une
-    bande du peuple ; quand le temps tourne, une fois par mois au plus (il
-    coute : des chemins et des previsions). Dans la semaine du monde : {}."""
-    if state.__dict__.get("_risk_pending"):
+    bande du peuple ; quand le temps tourne, a chaque marche finie, chaque
+    savoir, et sinon une fois par plan_weeks (un mois a la vitesse 1, une
+    saison a la vitesse 5 : il coute des chemins et des previsions). Dans la
+    semaine du monde : {}
+    (sauf pour la nouvelle du risque qui le dit : _risks_steps)."""
+    if state.__dict__.get("_risk_pending") or state.__dict__.get("_risk_quick"):
         return {}
     box = state.__dict__.setdefault("_winter_plan", {})
     hit = box.get(tid)
@@ -1977,17 +2036,34 @@ def winter_plan(state, tid: int) -> dict:
     return drain(plan_steps(state, tid))
 
 
+# LE PLAN QUAND LE TEMPS TOURNE (2026-12-10, tour 6 quater : refait chaque
+# mois a la vitesse 5, il coutait le sixieme du calcul de chaque semaine, et
+# la vitesse 5 restait sous celle de la 0.34) : refait a chaque ordre, chaque
+# marche finie, chaque savoir (plan_keys), et sinon environ toutes les
+# PLAN_REFRESH_S secondes de jeu a l'allure de la vitesse (clock.
+# WEEKS_PER_SECOND), jamais moins d'une fois par mois : un mois aux vitesses
+# 1 et 2, une saison (13 semaines) a la vitesse 5. En pause, il est exact.
+PLAN_REFRESH_S = 1.3
+
+
+def plan_weeks(state) -> int:
+    """Les semaines entre deux plans quand le temps tourne et que rien ne
+    change (PLAN_REFRESH_S)."""
+    return max(4, round(WEEKS_PER_SECOND.get(state.clock.speed, 2) * PLAN_REFRESH_S))
+
+
 def plan_keys(state, tid: int) -> tuple:
     """(exacte, grossiere) : ce qui change le plan. Exacte : la semaine, les
-    marches, les lieux, l'etude ; grossiere (le temps tourne) : le meme
-    mois du monde (tick_count // 4 : celui de sim._week_steps, ou
-    monthly_steps refait le plan), les memes bandes, les memes marches."""
+    marches, les lieux, l'etude ; grossiere (le temps tourne) : la meme
+    periode (plan_weeks : un mois a la vitesse 1, une saison a la vitesse
+    5), les memes bandes, les memes marches, le meme savoir."""
     tribe = state.tribes.get(tid)
     roads = roads_of(state, tid)
     sites = tuple(sorted((s.id, s.kind, round(s.store)) for s in state.sites.values() if s.tribe_id == tid))
     learn = (tribe.learning, len(tribe.knowledge)) if tribe is not None else ()
     exact = (state.step, state.tick_count, roads, sites, learn)
-    coarse = (state.tick_count // 4, tuple((r[0], r[6]) for r in roads), learn)
+    every = plan_weeks(state)
+    coarse = (state.tick_count // every, every, tuple((r[0], r[6]) for r in roads), learn)
     return exact, coarse
 
 
@@ -2261,11 +2337,12 @@ def _stay_tip(state, b, moves) -> dict:
 def winter_tips(state, band, prov: dict | None) -> list[str]:
     """CE QUI SERT A CETTE BANDE (la fiche, l'alerte, la barre, le risque) :
     les conseils du plan d'hiver du peuple (winter_plan), en phrases. Dans la
-    semaine du monde (le risque de disette, "_risk_pending") : seulement ce
-    qui ne cherche pas de lieu (systems.FOOD_ADVICE)."""
+    semaine du monde (le risque de disette, "_risk_pending") et le texte du
+    risque qui ne se dit pas au journal ("_risk_quick" : _risks) : seulement
+    ce qui ne cherche pas de lieu (systems.FOOD_ADVICE)."""
     if prov is None:
         return []
-    if state.__dict__.get("_risk_pending"):
+    if state.__dict__.get("_risk_pending") or state.__dict__.get("_risk_quick"):
         advice = list(systems.parts(systems.FOOD_ADVICE, state, band, prov))
         return [text for text, ok in advice if ok] + [text for text, ok in advice if not ok]
     return [tip["text"] for tip in plan_of(state, band)]
@@ -2552,58 +2629,86 @@ def monthly_steps(state):
             _finish(state, inst, "ratee" if spec.kind == CRISE else "finie")
     _sync_effects(state)
     _prune(state)
-    # La nouvelle du risque dit le premier conseil du plan d'hiver : quand un
-    # ecran joue ("_plan_later" : Play), il se fait ici en morceaux
-    # (plan_steps), pas d'un coup dans _risks (2026-12-09, tour 6 : une image
-    # figee chaque mois) ; sans ecran, _risks le fait s'il le lit. Le meme
-    # plan, sur la meme partie : la meme nouvelle. Le monde ne le lit jamais.
-    if state.__dict__.get("_plan_later"):
-        for tid in humans(state):
-            if tid in state.tribes and plan_due(state, tid):
-                yield from plan_steps(state, tid)
-    yield from _risks_steps(state)
+    # Les risques du mois ; la disette, elle, se regarde a la fin de chaque
+    # semaine (week_end). Le plan d'hiver ne se fait plus ici chaque mois
+    # (2026-12-10, tour 6 quater : la semaine du mois coutait trois fois
+    # celle de la 0.34, la vitesse 5 reculait) : seulement quand la nouvelle
+    # du risque va le dire au journal (_risks_steps) ; l'ecran fait le sien
+    # (Renderer.remember_week_steps, Play._plan_frame).
+    yield from _risks_steps(state, only=tuple(sid for sid in sorted(SPECS) if sid not in WEEKLY_RISKS))
 
 
-# Les risques qui se regardent chaque semaine (weekly) : ceux qui viennent
+# Les risques qui se regardent chaque semaine (week_end) : ceux qui viennent
 # vite (la disette : quelques semaines d'hiver suffisent a vider une reserve).
 WEEKLY_RISKS = ("disette",)
 
 
-def weekly(state) -> None:
-    """weekly_steps d'un coup."""
-    systems.drive(weekly_steps(state))
+def week_end(state) -> None:
+    """week_end_steps d'un coup."""
+    systems.drive(week_end_steps(state))
 
 
-def weekly_steps(state):
-    """Chaque semaine (systems.WEEKLY) : les risques de WEEKLY_RISKS. Au
-    milieu de la semaine du monde : l'horloge a avance, la collecte n'est pas
-    faite ("_risk_pending" : la prevision rejoue d'abord cette semaine-la).
-    En morceaux (_risks_steps)."""
+def week_end_steps(state):
+    """A LA FIN DE CHAQUE SEMAINE (systems.WEEK_END, sim.tick_steps : la
+    semaine faite, son pas compte) : les risques de WEEKLY_RISKS, d'apres la
+    prevision d'entre deux semaines, CELLE QUE L'ECRAN MONTRE : faite ici une
+    fois et partagee avec lui (bands.share_forecast ; 2026-12-10, tour 6
+    quater : le monde la faisait au milieu de la semaine, "_risk_pending",
+    puis l'ecran la refaisait a la fin ; deux previsions par bande et par
+    semaine, la vitesse 5 reculait). Le risque dit exactement ce que la fiche
+    dit. En morceaux (_risks_steps)."""
     if getattr(state, "story", False):
-        yield from _risks_steps(state, only=WEEKLY_RISKS, pending=True)
+        yield from _risks_steps(state, only=WEEKLY_RISKS, share=True)
 
 
-def _risks_steps(state, only: tuple | None = None, pending: bool = False):
+def _risks_steps(state, only: tuple | None = None, pending: bool = False, share: bool = False):
     """_risks EN MORCEAUX (2026-12-09, tour 6, aucune image figee par le
     plan ni par la prevision : 14 a 20 ms d'un bloc dans la semaine du monde,
     une prevision par bande du joueur) : les previsions de la disette d'abord,
     en morceaux (bands.risk_forecast_steps : celles que _risk_disette ferait,
     sur la meme partie, rien ne bouge entre deux morceaux d'une semaine),
     gardees le temps de _risks ("_risk_seen" : chacune lue une fois, sinon
-    refaite) ; puis _risks. pending : au milieu de la semaine (weekly ;
-    "_risk_pending" n'est pose que pendant _risks : l'ecran qui dessine entre
-    deux morceaux ne le voit jamais)."""
+    refaite) ; puis _risks. pending : au milieu de la semaine (la prevision
+    rejoue d'abord la semaine en cours ; "_risk_pending" n'est pose que
+    pendant _risks : l'ecran qui dessine entre deux morceaux ne le voit
+    jamais). share : a la fin de la semaine (week_end), chaque prevision est
+    aussi celle de l'ecran (bands.share_forecast)."""
     seen = {}
     spec = SPECS.get("disette")
+    watched = []
     if spec is not None and spec.kind == CRISE and (only is None or "disette" in only):
         for tid in humans(state):
             if tid not in state.tribes or not _alive(state, tid):
                 continue
             if any(s.sid == "disette" for s in of_tribe(state, tid)):
                 continue
+            watched.append(tid)
             for b in _bands(state, tid, village=False):
-                seen[b.id] = (pending, (yield from risk_forecast_steps(state, b, pending)))
+                prov = yield from risk_forecast_steps(state, b, pending)
+                seen[b.id] = (pending, prov)
+                if share and prov is not None and not pending:
+                    share_forecast(state, b, prov)
                 yield
+    # LE PLAN D'HIVER SEULEMENT POUR LA NOUVELLE QUI LE DIT (2026-12-10, tour 6
+    # quater : fait chaque mois dans la semaine du monde, il coutait le quart
+    # de la semaine, et la vitesse 5 reculait sous celle de la 0.34) : le
+    # risque se dit au journal une fois par risk_every ; son conseil est
+    # alors le premier du plan, fait ici, en morceaux, sur la partie de cet
+    # instant (le meme plan qu'avant : la meme nouvelle). Le reste du temps,
+    # le texte garde au bandeau (situation_risks, que l'ecran ne montre pas :
+    # il dit disette_shown) donne les conseils qui ne cherchent pas de lieu
+    # ("_risk_quick" : winter_tips).
+    if not pending:
+        for tid in watched:
+            if not _note_due(state, "disette", tid):
+                continue
+            state.__dict__["_risk_quick"] = True
+            try:
+                said = disette_text(state, tid, lambda b: seen[b.id][1] if b.id in seen else risk_forecast(state, b, False))
+            finally:
+                state.__dict__.pop("_risk_quick", None)
+            if said:
+                yield from plan_steps(state, tid)
     state.__dict__["_risk_seen"] = seen
     if pending:
         state.__dict__["_risk_pending"] = True
@@ -2632,17 +2737,31 @@ def _risks(state, only: tuple | None = None) -> None:
             spec = SPECS[sid]
             if spec.kind != CRISE or sid in living or (only is not None and sid not in only):
                 continue
-            text = spec.risk(state, tid)
+            due = _note_due(state, sid, tid)
+            if not due:
+                # Pas de nouvelle : le texte du bandeau, sans le plan d'hiver
+                # (_risks_steps ; l'ecran dit le sien : disette_shown).
+                state.__dict__["_risk_quick"] = True
+            try:
+                text = spec.risk(state, tid)
+            finally:
+                state.__dict__.pop("_risk_quick", None)
             if not text:
                 continue
             found.append([sid, text])
-            key = f"risque:{sid}:{tid}"
-            if state.tick_count - last.get(key, -10 ** 6) >= getattr(spec, "risk_every", 2 * YEAR):
-                last[key] = state.tick_count
+            if due:
+                last[f"risque:{sid}:{tid}"] = state.tick_count
                 _note(state, tid, LogKind.SURVIE, f"Risque : {spec.name.lower()}. {text}")
         if found:
             out[tid] = sorted(found)
     state.situation_risks = out
+
+
+def _note_due(state, sid: str, tid: int) -> bool:
+    """Le risque sid de ce peuple se dirait au journal s'il menace (pas plus
+    d'une fois par Spec.risk_every : _risks)."""
+    spec = SPECS[sid]
+    return state.tick_count - state.situation_last.get(f"risque:{sid}:{tid}", -10 ** 6) >= getattr(spec, "risk_every", 2 * YEAR)
 
 
 def risks_of(state, tid: int) -> list:

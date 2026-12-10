@@ -41,7 +41,7 @@ from src.kora.tech import (
     voie_of,
 )
 from src.kora.types import Season, Terrain
-from src.kora.world import is_inshore
+from src.kora.world import axial_to_offset, is_inshore, offset_to_axial
 from src.kora import chiefdom, chiefs, diplo, draws, sites, systems, turning
 from src.kora import points
 from src.kora.influence import VILLAGE_RADIUS, projection
@@ -304,7 +304,16 @@ def kept_points(state, tribe_id: int, tech_id: str) -> int:
 
 
 def available(state, tribe_id: int) -> list[str]:
-    return [tid for tid in TECHS if status(state, tribe_id, tid) in ("disponible", "en_cours")]
+    """Les savoirs "disponible" ou "en_cours" (status), dans l'ordre de
+    TECHS. Un savoir connu, ou dont un prerequis manque, ne l'est jamais
+    (status : "connu", "absent" ou "verrouille") : passe sans chercher son
+    tirage (draws.absent remonte tous ses prerequis ; 2026-12-10, tour 6
+    quater : l'alerte la refaisait chaque semaine, 2 a 3 ms). La meme liste."""
+    known = state.tribes[tribe_id].knowledge
+    return [
+        tid for tid, t in TECHS.items()
+        if tid not in known and all(p in known for p in t.prereqs) and status(state, tribe_id, tid) in ("disponible", "en_cours")
+    ]
 
 
 def _learning_pop(state, tribe_id: int) -> int:
@@ -532,6 +541,75 @@ def range_profile(world, site) -> tuple:
     return hit
 
 
+# Les lieux de rivage et de steppe, par bout de ligne de SIGHT_BLOCK
+# colonnes (_seen_from) : un regard neuf ne fait que les bouts qu'il touche.
+SIGHT_BLOCK = 32
+
+
+def _sight_block(world, row: int, block: int) -> tuple:
+    """Les colonnes d'un bout de ligne de la carte (SIGHT_BLOCK colonnes) :
+    (le rivage : is_inshore ; la steppe ou la savane), dans l'ordre. La
+    carte ne change pas : gardees sur le monde."""
+    memo = world.__dict__.get("_sight_blocks")
+    if memo is None:
+        memo = world.__dict__["_sight_blocks"] = {}
+    key = (row, block)
+    got = memo.get(key)
+    if got is None:
+        line = world._terrains[row]
+        first = block * SIGHT_BLOCK
+        cols = range(first, min(world.width, first + SIGHT_BLOCK))
+        shore = [c for c in cols if line[c] is Terrain.EAU and world.inshore_at(c, row)]
+        steppe = [c for c in cols if line[c] is Terrain.STEPPE or line[c] is Terrain.SAVANE]
+        got = memo[key] = (shore, steppe)
+    return got
+
+
+def _col_spans(lo: int, hi: int, width: int, wrap: bool) -> list:
+    """Les colonnes de lo a hi : [(debut, fin)] dans la carte, le monde
+    replie en largeur."""
+    if not wrap:
+        lo, hi = max(lo, 0), min(hi, width - 1)
+        return [(lo, hi)] if lo <= hi else []
+    if hi - lo + 1 >= width:
+        return [(0, width - 1)]
+    lo, hi = lo % width, hi % width
+    return [(lo, hi)] if lo <= hi else [(lo, width - 1), (0, hi)]
+
+
+def _seen_from(world, pt: tuple, radius: int, which: int) -> bool | None:
+    """UN RIVAGE (which 0) OU UNE STEPPE (1 : steppe ou savane) DANS LE
+    REGARD (points.around(..., radius) du point pt) ? Le meme disque
+    (points.cells_near : a radius + 1 lieux ou moins de la case du point,
+    world.distance, et a radius lieux ou moins du point, la vraie distance
+    arrondie), sans le dresser : seulement les lieux de ce genre des bouts
+    de ligne qu'il touche (2026-12-10, tour 6 quater : chaque point neuf
+    d'une bande dressait un disque de 900 lieux, 10 a 25 ms ; jusqu'a 200 ms
+    par semaine quand les bandes marchent ; 0,3 ms ainsi). Le disque est un
+    cercle (world.true_distance) : les rangees, plus serrees, vont aussi loin
+    que world._radius_deltas ; les colonnes, a radius + 2 ou moins. None :
+    un monde trop etroit (le disque y fait le tour : regarder lieu par
+    lieu)."""
+    reach = radius + 1
+    width = world.width
+    if world.wrap_x and width <= 2 * reach:
+        return None
+    base = points.cell_of(world, pt[0], pt[1])
+    bc, br = axial_to_offset(base)
+    fine, half = points.FINE, points.FINE // 2
+    rows = (2 * reach) * 10000 // 17320 + 2
+    spans = _col_spans(bc - reach - 1, bc + reach + 1, width, world.wrap_x)
+    for row in range(max(0, br - rows), min(world.height, br + rows + 1)):
+        for lo, hi in spans:
+            for block in range(lo // SIGHT_BLOCK, hi // SIGHT_BLOCK + 1):
+                for c in _sight_block(world, row, block)[which]:
+                    if lo <= c <= hi:
+                        h = offset_to_axial(c, row)
+                        if world.distance(base, h) <= reach and (points.length(world, pt, points.center(h)) + half) // fine <= radius:
+                            return True
+    return False
+
+
 def update_practice(state, count: bool = True) -> None:
     """Ce que chaque tribu a vecu cette semaine : terrains sous ses bandes,
     hiver local, rivage et steppe en vue, ressources du pays."""
@@ -572,13 +650,22 @@ def update_practice_steps(state, count: bool = True):
                             tribe.shore_seen = True
                         if Terrain.STEPPE in zone or Terrain.SAVANE in zone:
                             tribe.steppe_seen = True
-                for h in points.around(world, band, SEE_RADIUS):
-                    if tribe.shore_seen and tribe.steppe_seen:
-                        break
-                    if not tribe.shore_seen and is_inshore(world, h):
-                        tribe.shore_seen = True
-                    if not tribe.steppe_seen and world.terrain(h) in (Terrain.STEPPE, Terrain.SAVANE):
-                        tribe.steppe_seen = True
+                # Ce que le regard voit (_seen_from : seulement les lieux de
+                # rivage et de steppe autour, pas tout le disque) ; le meme
+                # resultat que de parcourir le disque.
+                pt = memo[1]
+                shore = tribe.shore_seen or _seen_from(world, pt, SEE_RADIUS, 0)
+                steppe = tribe.steppe_seen or _seen_from(world, pt, SEE_RADIUS, 1)
+                if shore is None or steppe is None:
+                    for h in points.around(world, band, SEE_RADIUS):
+                        if tribe.shore_seen and tribe.steppe_seen:
+                            break
+                        if not tribe.shore_seen and is_inshore(world, h):
+                            tribe.shore_seen = True
+                        if not tribe.steppe_seen and world.terrain(h) in (Terrain.STEPPE, Terrain.SAVANE):
+                            tribe.steppe_seen = True
+                else:
+                    tribe.shore_seen, tribe.steppe_seen = shore, steppe
                 if (tribe.shore_seen, tribe.steppe_seen) == seen_before:
                     if len(state.scan_memo) >= SCAN_MEMO_MAX:
                         state.scan_memo.clear()

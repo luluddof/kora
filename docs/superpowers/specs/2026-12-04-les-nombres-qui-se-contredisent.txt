@@ -1652,3 +1652,130 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
       fiche peut differer un peu de ce que le conseil disait.
     - Le survol garde le calcul a un quart de lieu pres : un clic a un
       autre point du meme quart peut dire un peu autre chose.
+
+10.13 TOUR 6 QUATER (2026-12-10, le coordinateur : la vitesse 5 a recule)
+    La branche est d'abord a jour de essai/assemblage (db7af13 : le tour 6
+    ter et celui du temps, fusionnes sans conflit).
+    LE DEFAUT (le coordinateur, sa partie de l'an 6, a la vitesse 5) : 2,6
+    semaines par seconde contre 4,1 pour main 0.34.0 ; le calcul d'une
+    semaine 174 a 227 ms contre 78 a 142 ; sur 26 semaines, 9,3 s contre
+    5,7 s, l'ecart dans situations._risks_steps (le plan d'hiver 2,8 s, les
+    previsions du risque 1,0 s), le plan fait DANS la semaine du monde.
+    CE QUI CHANGE : QUAND ET COMBIEN ON CALCULE. La verite des conseils ne
+    change pas : toujours un plan pour tout le peuple, joue, sans boucle.
+    A. LE PLAN HORS DE LA SEMAINE DU MONDE. Le mois ne le fait plus. La
+       nouvelle de la disette le fait seulement quand elle va parler
+       (situations._note_due : sa note est due, et le conseil rapide dit
+       quelque chose ; sinon "_risk_quick", le bandeau garde son risque).
+       L'ecran le fait dans l'image de la semaine (Renderer.
+       remember_week_steps, plan_due), hors du pas du monde.
+    B. LA PREVISION MOINS CHERE (bands._provisions_steps) : ou la bande
+       cueille chaque semaine rejouee, gardee par semaine (lue jusqu'a quatre
+       fois : gather, eat, rot) ; ce que chaque lieu donne, une table par
+       saison ; les bouches voisines comptees d'abord par lignes (foragers).
+    C. UNE MEME PREVISION PARTAGEE. Le risque de disette se juge A LA FIN DE
+       LA SEMAINE (systems.WEEK_END, sim.tick_steps : la semaine faite, son
+       pas compte), sur la partie que l'ecran montrera ; sa prevision est
+       donnee a l'ecran (bands.share_forecast), qui ne la refait pas (meme
+       cle : _shown_key ; apres un ordre, la cle change et l'ecran la
+       refait). Les autres risques restent au mois.
+    D. Les multiplicateurs de cueillette d'un lieu, d'un coup (_forage_mults,
+       une memoire du tour) ; la saison d'un lieu lit ses deux retards une
+       fois (local_season, season_line).
+    E. LA RECHERCHE DE TERRE DU PLAN : ce que chaque lieu donne l'hiver,
+       garde sur le monde par peuple et savoirs (_winter_prods) ; les
+       chemins du plan, gardes sur le monde (_plan_paths, 512 au plus) ; le
+       manque d'un lieu compte sans appel de trop (lack).
+    F. LE PLAN GARDE TANT QUE RIEN N'A CHANGE. Le temps qui tourne, il se
+       refait toutes les plan_weeks semaines (PLAN_REFRESH_S, 1,3 s de jeu a
+       la vitesse choisie : 4 semaines a la vitesse 1, 13 a la vitesse 5),
+       ou quand une marche, un savoir change (plan_keys) ; en pause, a chaque
+       changement (comme avant).
+    G. L'IMAGE DE LA SEMAINE : learning.available ne cherche plus le tirage
+       d'un savoir connu ou dont un prerequis manque (la meme liste, pour
+       chaque tribu de trois parties ; 3 a 8 fois plus vite) ;
+       objectifs._share_words ecarte d'abord les bandes trop loin en lignes.
+    H. LE REGARD DES BANDES (learning.update_practice_steps : un rivage, une
+       steppe en vue). Chaque point neuf d'une bande dressait un disque de
+       900 lieux (10 a 25 ms) ; quand les bandes marchent, jusqu'a 200 ms
+       par semaine (main aussi : 654 ms sur 52 semaines de sa partie, douze
+       semaines a plus de 20 ms). learning._seen_from ne regarde que les
+       lieux de rivage et de steppe des bouts de ligne que le disque touche
+       (gardes sur le monde : la carte ne change pas) : 76 ms sur les memes
+       52 semaines, aucune a plus de 9 ms. Le meme disque (un cercle :
+       world.true_distance ; ses rangees vont aussi loin que
+       world._radius_deltas) ; un monde trop etroit regarde lieu par lieu.
+    LE JOURNAL CHANGE (l'empreinte a bouge, au repos, a la semaine 15) : le
+       conseil d'une nouvelle de disette est maintenant le premier geste du
+       plan, celui de la fiche ("scindez-la : une moitie au repere (7 lieues
+       au sud, 2 semaines de marche), l'autre reste ici"), et non plus le
+       conseil rapide ("organisez une grande chasse", "apprenez Fumage et
+       sechage"). Meme semaine, memes nombres.
+    PREUVES (le code final) :
+    - L'ETAT DU MONDE EST LE MEME SEMAINE PAR SEMAINE (sondes7/preuve_t6q.py,
+      l'assemblage contre ce code ; compare_t6q.py) : au robot, 417 semaines
+      sur 417, le journal identique ; au repos, 313 sur 313, le journal
+      differe en cinq nouvelles (annees 1 a 5, semaine 15), seulement le
+      texte apres "Conseil : " ; la derniere semaine du risque notee +1 (il
+      se juge apres le compte du pas).
+    - La prevision fonction contre fonction (sondes6/prevision_contre.py,
+      quatre parties) : PREVISIONS IDENTIQUES. Les plans (sondes7/
+      plan_contre.py, faits trois fois, puis trois semaines plus tard) :
+      PLANS IDENTIQUES a ceux du code de l'assemblage, au chiffre pres.
+    - Le regard (sondes7/regard_contre.py) : 10 976 points (les bandes de
+      trois parties, des points au hasard, les bords, les poles, la couture
+      du monde) : 0 different.
+    - L'empreinte (tools/empreinte.py) : avant l'enregistrement, robot
+      IDENTIQUE (417), repos DIFFERENT a partir du tick 14 (le conseil) ;
+      enregistree, puis IDENTIQUE (417 et 313).
+    - Tests nouveaux (tests/test_nombres.py) : la nouvelle de la disette ne
+      fait son plan que quand elle parle ; la prevision de la fin de semaine
+      est celle de l'ecran (et refaite apres un ordre) ; les memoires du plan
+      gardent le meme plan ; le regard voit ce que voit le disque.
+      tests/test_moteur.py (l'ordre donne au milieu de la troisieme semaine)
+      reconnait la troisieme semaine a son pas : la fin de la deuxieme a deja
+      le pas 2.
+    - Les tests des fichiers touches et de ce qu'ils couvrent (vingt
+      fichiers) : 378 passent, deux echouent, corriges puis relances avec
+      test_architecture (83 passent) : le test nouveau du regard (sa carte
+      avait trop d'eau : chaque point voyait un rivage) et celui de l'ordre
+      au milieu de la semaine (ci-dessus). test_moteur::test_the_runner_
+      keeps_the_speed_when_weeks_are_cheap[5], une mesure de temps, echoue
+      parfois quand son fichier tourne seul, sur ce code comme sur
+      l'assemblage db7af13 (8 semaines pour 9 attendues) ; il passe dans la
+      suite.
+    MESURES (sa partie de l'an 6, copiee) :
+    - LA VITESSE 5, LA VRAIE BOUCLE (sondes7/debit2.py : la fenetre factice
+      1536x864, le TickRunner et le dessin ; trois versions en meme temps,
+      chacune sur un coeur rapide a elle, les coeurs tournant d'un tour a
+      l'autre ; trois tours de 30 s ; t6q/debit/paralleles.sh). Machine
+      calme (p7) : main 6,14 semaines par seconde, ce code 6,07 (6,22 /
+      6,37 / 5,62 contre 6,20 / 6,40 / 5,83), l'assemblage 4,62. Le calcul
+      d'une semaine (step_ms, mediane) : main 80 ms, ce code 71, l'assemblage
+      93 ; le CPU du calcul par semaine (le monde et l'image de la semaine) :
+      79, 80, 108 ms. Une seconde fois, la machine plus chargee aux deux
+      derniers tours (p8) : main 5,04 (6,03 / 4,60 / 4,50), ce code 5,08
+      (6,26 / 4,57 / 4,40), l'assemblage 3,51 ; step_ms (mediane) 99, 85,
+      122. Les six tours ensemble : ce code a 99,7 % de main (deux tours
+      au-dessus, quatre un peu au-dessous, de 0,5 a 3,6 %) ; l'assemblage a
+      72 %. Avant G et H, machine chargee (p4) : main 4,94, ce code 4,49,
+      l'assemblage 3,63.
+    - LE PROFIL, 26 semaines du monde (sondes7/semaines.py, profileur, les
+      trois en meme temps sur trois coeurs) : main 4,80 s, l'assemblage
+      11,15 s (situations._risks_steps 4,52 s : le plan 3,44 s), ce code
+      4,79 s (_risks_steps 0,64 s ; le plan, quand la nouvelle parle,
+      0,24 s ; le regard 0,24 s contre 0,51 s pour main).
+    - Le monde par phase (sondes7/phases.py, 52 semaines, deux coeurs) :
+      main 84 ms par semaine, ce code 82.
+    CE QUI RESTE IMPARFAIT (10.13) :
+    - La vitesse 5 est celle de main, pas nettement au-dessus : 99,7 % sur
+      six tours, dans le bruit de la mesure. Le monde est moins cher que
+      celui de main (step_ms 10 a 15 % plus bas) ; l'image de la semaine (le
+      plan pour l'ecran, la fiche, les alertes : 10 a 12 ms par semaine)
+      mange ce qu'il gagne.
+    - A la vitesse 5, le temps qui tourne, le plan montre peut avoir 13
+      semaines (une saison) si aucune marche ni aucun savoir ne change.
+    - La premiere fois qu'une bande regarde une region, les bouts de ligne
+      se font (5 ms au plus par point) ; ensuite 0,3 ms.
+    - Rien n'a ete joue a l'ecran a ce tour (la mesure par la vraie boucle,
+      sans fenetre visible) ; le coordinateur joue l'exe.

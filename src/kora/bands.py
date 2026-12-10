@@ -255,8 +255,11 @@ def local_season(world, h: Hex, week: int) -> Season:
     et l'hiver partent des poles, le printemps et l'ete de l'equateur
     (World.season_lag : le meme retard que la saison qui avance sur la carte ;
     l'hiver y dure world.local_winter_weeks, la duree que la fiche affiche)."""
-    cold = world.season_lag(h, True)
-    warm = world.season_lag(h, False)
+    return _calendar_season(week, world.season_lag(h, True), world.season_lag(h, False))
+
+
+def _calendar_season(week: int, cold: int, warm: int) -> Season:
+    """local_season, ses deux retards donnes (season_line les lit une fois)."""
     if week >= 40 + cold or week < 1 + warm:
         return Season.HIVER
     if week >= 27 + cold:
@@ -267,6 +270,7 @@ def local_season(world, h: Hex, week: int) -> Season:
 
 
 SEASON_ORDER = (Season.PRINTEMPS, Season.ETE, Season.AUTOMNE, Season.HIVER)
+_SEASON_RANK = {season: i for i, season in enumerate(SEASON_ORDER)}
 
 
 def season_line(world, h: Hex, week: int, weeks: int) -> list:
@@ -282,10 +286,16 @@ def season_line(world, h: Hex, week: int, weeks: int) -> list:
     lieu garde la sienne (de meme l'hiver arrive une semaine avant que le
     calendrier ne le dise)."""
     cur = world.hex_season(h)
+    # Les retards du lieu lus une fois, pas deux par semaine (2026-12-10,
+    # tour 6 quater : chaque prevision en refaisait cinquante) ; les memes
+    # saisons (local_season).
+    cold = world.season_lag(h, True)
+    warm = world.season_lag(h, False)
+    rank = _SEASON_RANK
     out = []
     for k in range(1, weeks + 1):
-        cal = local_season(world, h, (week - 1 + k) % 52 + 1)
-        if (SEASON_ORDER.index(cur) - SEASON_ORDER.index(cal)) % 4 != 1:
+        cal = _calendar_season((week - 1 + k) % 52 + 1, cold, warm)
+        if (rank[cur] - rank[cal]) % 4 != 1:
             cur = cal
         out.append(cur)
     return out
@@ -298,6 +308,21 @@ def _forage_mult(state: GameState, band: Band, h: Hex) -> float:
     for path in systems.FORAGE_MULT:
         mult *= systems.fn(path)(state, band, h)
     return mult
+
+
+def _forage_mults(state: GameState, band: Band, hexes) -> dict:
+    """_forage_mult de chaque lieu, d'un bloc (rien ne bouge entre deux) : les
+    savoirs du peuple (tech.bonuses) lus une fois, pas une fois par lieu, hors
+    de la semaine du monde aussi (l'ecran, le plan d'hiver : sans le memo de
+    la semaine, ils se recomptaient pour chaque lieu ; 2026-12-10, tour 6
+    quater). Les memes nombres."""
+    if tech.tick_memo() is not None:
+        return {h: _forage_mult(state, band, h) for h in hexes}
+    old = tech.swap_tick_memo({})
+    try:
+        return {h: _forage_mult(state, band, h) for h in hexes}
+    finally:
+        tech.swap_tick_memo(old)
 
 
 def forecast(state: GameState, band: Band, pending: bool = False) -> dict:
@@ -343,7 +368,8 @@ def forecast(state: GameState, band: Band, pending: bool = False) -> dict:
     LA SAISON D'UN LIEU NE RECULE JAMAIS (season_line : la carte d'abord).
     ENTRE DEUX SEMAINES, la premiere semaine rejouee est la prochaine.
     pending : AU MILIEU de la semaine du monde, l'horloge a deja avance mais
-    la collecte n'est pas faite (situations.weekly, le risque de disette) :
+    la collecte n'est pas faite (le risque de disette s'y regardait jusqu'au
+    2026-12-10 ; il se regarde a la fin de la semaine, situations.week_end) :
     cette semaine-la est rejouee d'abord, et la prevision est celle que
     l'ecran montrera a la fin de la semaine. Avant (2026-12-08, un testeur :
     "passe l'hiver tout juste, au plus bas 31 vivres", puis 2 morts de faim),
@@ -405,12 +431,35 @@ def provisions(state: GameState, band: Band, troops: bool = False) -> dict | Non
     work = state.__dict__.get("_forecast_work")
     if work is not None and not state.__dict__.get("_mid_step") and not screen_held(state):
         hit = (state.__dict__.get("_forecast_shown") or {}).get(band.id)
-        if hit is not None and hit[0] != _shown_key(state, band):
+        key = _shown_key(state, band) if hit is not None else None
+        if hit is not None and hit[0] != key and _shared(state, band, key) is None:
             if work[0] >= SCREEN_FORECASTS:
                 work[1].add(band.id)
                 return hit[1]
             work[0] += 1
     return systems.drive(provisions_steps(state, band, troops))
+
+
+def share_forecast(state: GameState, band: Band, value: dict) -> None:
+    """LA PREVISION DU MONDE DONNEE A L'ECRAN (2026-12-10, tour 6 quater) : le
+    risque de disette la fait a la fin de la semaine (situations.week_end ;
+    forecast, le meme calcul que provisions_steps), sur la partie que l'ecran
+    montrera entre deux semaines. Elle attend a part ("_forecast_next", avec
+    la cle de l'ecran : _shown_key) : au milieu du pas, l'ecran garde celle
+    d'avant ; apres, provisions_steps la prend si la partie n'a pas change
+    (la meme cle : un ordre applique entre deux semaines la change), au lieu
+    de la refaire. La simulation l'ecrit, ne la lit jamais."""
+    ready = state.__dict__.setdefault("_forecast_next", {})
+    if len(ready) > 256:
+        ready.clear()
+    ready[band.id] = (_shown_key(state, band), value)
+
+
+def _shared(state: GameState, band: Band, key: tuple):
+    """La prevision du monde pour cette partie (share_forecast), ou None."""
+    ready = state.__dict__.get("_forecast_next")
+    got = ready.get(band.id) if ready else None
+    return got[1] if got is not None and got[0] == key else None
 
 
 def forecast_rev(state: GameState, band_id: int | None = None) -> int:
@@ -457,7 +506,9 @@ def provisions_steps(state: GameState, band: Band, troops: bool = False):
     if hit is not None and hit[0] == key:
         value = hit[1]
     else:
-        value = yield from _provisions_steps(state, band)
+        value = _shared(state, band, key)
+        if value is None:
+            value = yield from _provisions_steps(state, band)
         if len(memo) > 256:
             memo.clear()
         if _shown_key(state, band) != key:
@@ -581,11 +632,17 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
     walkers = yield from movers_steps(state, band)
     yield
 
+    by_week: dict = {}
+
     def place(k: int) -> tuple:
         # Ou la bande cueille la semaine k (1 : la prochaine ; 0 : celle en
         # cours, sa marche faite) : (lieux, bouches voisines, ce que la
         # collecte y gagne, saisons, toutes les bouches, la reserve du lieu :
-        # systems.LARDER).
+        # systems.LARDER). Lue jusqu'a quatre fois par semaine rejouee
+        # (gather, eat, rot) : gardee par semaine (2026-12-10, tour 6 quater).
+        got = by_week.get(k)
+        if got is not None:
+            return got
         where = here if not route or k <= 0 else route[min(k, len(route)) - 1]
         moved = {oid: r[min(k, len(r)) - 1] for oid, r in walkers.items()} if k > 0 and walkers else None
         key = (where, tuple(sorted(moved.items())) if moved else ())
@@ -598,41 +655,57 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
             if line is None:
                 line = seasons[where[0]] = season_line(world, where[0], week, LEAN_HORIZON)
             got = places[key] = (
-                hexes, {h: crowd[h] - pop0 for h in hexes}, {h: _forage_mult(state, spot, h) for h in hexes}, line, crowd,
+                hexes, {h: crowd[h] - pop0 for h in hexes}, _forage_mults(state, spot, hexes), line, crowd,
                 () if dry else systems.parts(systems.LARDER, state, spot),
             )
+        by_week[k] = got
         return got
 
     def produce(h: Hex, season: Season) -> tuple[float, float]:
         # (ce que le lieu donne a ce peuple, plein ; le seuil de l'epuisement :
         # sim.update_exhaustion_steps compare la pression au meilleur des deux).
-        got = full.get((h, season))
+        # Une table par saison (gather la lit sans appel).
+        table = full.get(season)
+        if table is None:
+            table = full[season] = {}
+        got = table.get(h)
         if got is None:
             mine = food_production(world, h, season, herd=herd, exhaustion=1.0, bonus=know)
             base = food_production(world, h, season, exhaustion=1.0)
-            got = full[(h, season)] = (mine, max(base, mine))
+            got = table[h] = (mine, max(base, mine))
         return got
 
     def gather(k: int, season: Season, pop: float) -> float:
         # Une semaine : l'epuisement (avant la collecte, comme la semaine du
         # monde : la pression de toutes les bouches du lieu), puis la collecte.
-        # Un lieu rejoint en marche s'est refait les semaines d'avant.
+        # Un lieu rejoint en marche s'est refait les semaines d'avant. LE
+        # COEUR DE LA PREVISION (une boucle par lieu et par semaine rejouee :
+        # mille tours par prevision) : les memes calculs, dans le meme ordre,
+        # sans appel ni recherche de trop (2026-12-10, tour 6 quater).
         hexes, others, mult, _line, _crowd, _larder = place(k)
+        table = full.get(season)
+        if table is None:
+            table = full[season] = {}
+        winter = season is Season.HIVER
         gain = 0.0
         for h in hexes:
             w = worn.get(h)
             if w is None:
                 w = min(1.0, world.exhaustion(h) + recovery * max(0, k - 1))
-            mine, top = produce(h, season)
-            if top > 0 and (others[h] + pop) / PRESSURE_PER > 2.0 * top:
+            got = table.get(h)
+            if got is None:
+                got = produce(h, season)
+            mine, top = got
+            oth = others[h]
+            if top > 0 and (oth + pop) / PRESSURE_PER > 2.0 * top:
                 w = WORN
-                if season is Season.HIVER and mine > 0 and others[h] / PRESSURE_PER <= 2.0 * top:
+                if winter and mine > 0 and oth / PRESSURE_PER <= 2.0 * top:
                     # Ses bouches a elle trop cueillent ce lieu l'hiver : une
                     # moitie partie ailleurs, il donnerait plus ("crowded") ;
                     # avec d'autres qui y cueillent ("shared") : qu'elle s'en
                     # eloigne (scinder ne servirait a rien).
                     crowded[0] = True
-                    if others[h] > 0 and pop / PRESSURE_PER <= 2.0 * top:
+                    if oth > 0 and pop / PRESSURE_PER <= 2.0 * top:
                         # Seule, elle ne l'epuiserait pas : ce sont les autres
                         # (2026-12-09, tour 6 : "eloignez-la" pour une bande
                         # dont les voisines ne cueillaient qu'un bord).
@@ -641,7 +714,7 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
                 w = min(1.0, w + recovery)
             worn[h] = w
             if mine > 0:
-                gain += mine * w * mult[h] * pop / (others[h] + pop)
+                gain += mine * w * mult[h] * pop / (oth + pop)
         return gain
 
     # LA RESERVE DU LIEU (systems.LARDER ; 2026-12-08, tour 5, le testeur :
@@ -805,7 +878,10 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
             if not hungry:
                 pop += pop * rate
             hungry = False
-    now = forage_now(state, band)
+    # La collecte d'aujourd'hui (forage_now : la meme, faite des lieux de la
+    # semaine en cours, deja comptes ; 2026-12-10, tour 6 quater : refaire
+    # ses lieux et ceux qui y cueillent coutait le cinquieme de la prevision).
+    now = _forage_now_at(state, band, place(0), herd, know)
     if winter_gain is None:
         # Pas d'hiver d'ici un an (pres de l'equateur) : sa collecte la ou
         # elle sera, pour le dire quand meme.
@@ -957,11 +1033,19 @@ def foragers(state: GameState, band: Band, hexes=None, moved=None) -> dict:
     hexes = forage_hexes(state, band) if hexes is None else hexes
     crowd = {h: float(band.population) for h in hexes}
     reach = 2 * FORAGE_RADIUS + 2
+    row = band.position.r
     for other in state.bands.values():
         if other.id == band.id or other.population <= 0:
             continue
         if moved and other.id in moved:
             other = _at(other, moved[other.id])
+        # Plus de `reach` rangees : plus loin que reach (la distance d'un
+        # lieu a l'autre ne compte jamais moins que l'ecart des rangees ; le
+        # tour du monde ne change que la colonne). Le meme tri, sans le
+        # calcul de la distance (2026-12-10, tour 6 quater : soixante-dix
+        # bandes, a chaque prevision).
+        if abs(other.position.r - row) > reach:
+            continue
         if hex_distance_wrapped(other.position, band.position, world.width, world.wrap_x) > reach:
             continue
         for h in set(forage_hexes(state, other)):
@@ -987,6 +1071,20 @@ def forage_now(state: GameState, band: Band) -> float:
     )
 
 
+def _forage_now_at(state: GameState, band: Band, here: tuple, herd: bool, know) -> float:
+    """forage_now, des lieux deja comptes par la prevision (_provisions_steps :
+    place(0), ses lieux, ce que la collecte y gagne, toutes les bouches) : le
+    meme calcul, dans le meme ordre, le meme nombre."""
+    if band.population <= 0:
+        return 0.0
+    world = state.world
+    hexes, _others, mult, _line, crowd, _larder = here
+    return sum(
+        food_production(world, h, world.hex_season(h), herd=herd, bonus=know) * mult[h] * band.population / crowd[h]
+        for h in hexes
+    )
+
+
 def food_warning(state: GameState, band: Band) -> dict | None:
     """La prevision de l'ecran (provisions), si la reserve de la bande va
     s'epuiser d'ici WARN_WEEKS semaines la ou elle est (food_verdict :
@@ -997,8 +1095,9 @@ def food_warning(state: GameState, band: Band) -> dict | None:
 
 def risk_forecast(state: GameState, band: Band, pending: bool) -> dict | None:
     """La prevision du risque de disette (situations), dans la semaine du
-    monde : calculee (forecast, jamais la memoire de l'ecran), pending au
-    milieu de la semaine (avant la collecte : situations.weekly). None : un
+    monde : calculee (forecast, jamais la memoire de l'ecran ; a la fin de la
+    semaine, situations.week_end la lui donne : bands.share_forecast),
+    pending au milieu de la semaine (avant la collecte). None : un
     village, une troupe, une bande vide."""
     if band.population <= 0 or band.village or band.kind == "armee":
         return None

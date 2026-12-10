@@ -1671,26 +1671,123 @@ def test_the_winter_plan_never_freezes_a_frame(monkeypatch):
     assert shown == objectifs.band_food(st, clan)["rows"], shown
 
 
-def test_the_month_news_makes_its_plan_in_pieces():
-    """La nouvelle du risque de chaque mois dit le premier conseil du plan :
-    quand un ecran joue ("_plan_later"), le plan se fait en morceaux dans la
-    semaine du monde (situations.monthly_steps), avant _risks, qui le lit
-    sans le refaire ; sans ecran, _risks le fait (la meme nouvelle)."""
+def test_the_famine_news_makes_its_plan_only_when_it_speaks():
+    """LE PLAN D'HIVER HORS DE LA SEMAINE DU MONDE (2026-12-10, tour 6 quater :
+    fait chaque mois dans la semaine du monde, il coutait le quart de la
+    semaine, et la vitesse 5 reculait sous celle de la 0.34). Le mois ne le
+    fait plus (monthly_steps), ni le risque de chaque semaine quand il ne
+    va rien dire au journal ; seule la nouvelle qui le dit (une fois par
+    risk_every, a la fin de la semaine : week_end_steps) le fait, en
+    morceaux, et dit son premier conseil : la meme nouvelle que _risks
+    d'un coup (le plan fait par lui)."""
     from src.kora import situations
     st, play, band, clan = _starving_next_to_the_chief()
     me = st.viewer
+    key = f"risque:disette:{me}"
     st.__dict__.pop("_winter_plan", None)
     st.__dict__["_plan_later"] = True
     try:
-        pieces = sum(1 for _ in situations.monthly_steps(st))
+        for _ in situations.monthly_steps(st):
+            pass
+        assert me not in (st.__dict__.get("_winter_plan") or {}), "le mois ne fait plus le plan"
+        st.situation_last[key] = st.tick_count
+        for _ in situations.week_end_steps(st):
+            pass
+        assert me not in (st.__dict__.get("_winter_plan") or {}), "pas de nouvelle due : pas de plan"
+        assert dict(situations.risks_of(st, me)).get("disette"), "le bandeau garde le risque, sans le plan"
+        st.situation_last.pop(key)
+        before = len(st.log.entries)
+        pieces = sum(1 for _ in situations.week_end_steps(st))
     finally:
         st.__dict__.pop("_plan_later", None)
-    assert not situations.plan_due(st, me)
-    with_screen = dict(situations.risks_of(st, me)).get("disette", "")
+    assert me in st.__dict__.get("_winter_plan", {}) and pieces >= 10, pieces
+    said = [e.text for e in st.log.entries[before:] if e.text.startswith("Risque : la disette")]
+    assert len(said) == 1 and "Conseil : " in said[0], said
+    assert st.situation_last.get(key) == st.tick_count
+    # La meme nouvelle d'un coup, sans ecran ni plan garde : _risks fait le plan.
+    with_screen = dict(situations.risks_of(st, me))["disette"]
     st.__dict__.pop("_winter_plan", None)
+    st.situation_last.pop(key)
     situations._risks(st)
-    assert dict(situations.risks_of(st, me)).get("disette", "") == with_screen and "Conseil : " in with_screen, with_screen
-    assert pieces >= 10, pieces
+    assert dict(situations.risks_of(st, me))["disette"] == with_screen, with_screen
+
+
+def test_the_week_end_forecast_is_the_one_the_screen_shows():
+    """LA PREVISION DU RISQUE EST CELLE DE LA FICHE, FAITE UNE FOIS (2026-12-10,
+    tour 6 quater : le risque de disette la faisait au milieu de la semaine,
+    puis l'ecran la refaisait a la fin ; deux previsions par bande et par
+    semaine). A la fin de la semaine (sim.tick_steps, systems.WEEK_END), le
+    risque fait la prevision de chaque bande du joueur et la donne a
+    l'ecran (bands.share_forecast) : provisions la prend sans la refaire, la
+    meme qu'une prevision calculee ; un ordre (la partie change) la fait
+    refaire."""
+    st, play, band, clan = _starving_next_to_the_chief()
+    me = st.viewer
+    st.clock.paused = False
+    sim.tick(st)
+    st.__dict__.pop("_forecast_shown", None)
+    mine = [b for b in st.bands.values() if b.tribe_id == me and b.population > 0 and not b.village and b.kind != "armee"]
+    assert len(mine) >= 2
+    real = bands._provisions_steps
+
+    def never(*_a, **_k):
+        raise AssertionError("la prevision de la fin de la semaine est refaite")
+        yield
+
+    bands._provisions_steps = never
+    try:
+        shown = {b.id: bands.provisions(st, b) for b in mine}
+    finally:
+        bands._provisions_steps = real
+    for b in mine:
+        assert shown[b.id] == bands.forecast(st, b), b.id
+    # Un ordre en pause : la partie change, la prevision se refait.
+    st.clock.paused = True
+    _stay(st)
+    clan.path = [Hex(clan.position.q + 1, clan.position.r)]
+    made = []
+
+    def counted(*a, **k):
+        made.append(a[1].id)
+        return (yield from real(*a, **k))
+
+    bands._provisions_steps = counted
+    try:
+        bands.provisions(st, clan)
+    finally:
+        bands._provisions_steps = real
+    assert clan.id in made
+
+
+def test_the_plan_memories_keep_the_same_plan():
+    """LES MEMOIRES DU PLAN D'UN PLAN A L'AUTRE (2026-12-10, tour 6 quater :
+    les chemins, ce que chaque lieu donne l'hiver, gardes sur le monde) : le
+    plan fait avec elles est celui fait sans, au chiffre pres, et un plan
+    refait n'en recherche aucun."""
+    from src.kora import situations
+    st, play, band, clan = _starving_next_to_the_chief()
+    me = st.viewer
+    for memo in ("_plan_paths", "_winter_prods"):
+        st.world.__dict__.pop(memo, None)
+    searched = []
+    real = situations.astar_steps
+
+    def counted(*a, **k):
+        searched.append(a[2])
+        return (yield from real(*a, **k))
+
+    situations.astar_steps = counted
+    try:
+        first = situations._winter_plan(st, me)
+        assert first and searched, "le plan du clan affame cherche des chemins (sinon le test ne prouve rien)"
+        searched.clear()
+        again = situations._winter_plan(st, me)
+    finally:
+        situations.astar_steps = real
+    assert again == first and not searched, searched
+    for memo in ("_plan_paths", "_winter_prods"):
+        st.world.__dict__.pop(memo, None)
+    assert situations._winter_plan(st, me) == first
 
 
 def test_the_famine_risk_and_its_forecasts_run_in_pieces():
@@ -1786,3 +1883,46 @@ def test_the_food_bubble_reads_at_a_glance():
         _frames(play)
         seen += [lines for _rect, lines in theme.tips_seen() if any(line.startswith("réserve ") for line in lines)]
     assert seen and len(seen[-1]) <= objectifs.FOOD_ROWS and seen[-1][-1] == rows[-1][0], seen
+
+
+def test_the_sight_scan_sees_what_the_whole_disk_sees():
+    """LE REGARD SANS LE DISQUE (2026-12-10, tour 6 quater : chaque point neuf
+    d'une bande dressait un disque de 900 lieux pour savoir si un rivage ou
+    une steppe y etait, jusqu'a 200 ms par semaine) : learning._seen_from,
+    par bouts de ligne, dit ce que dit le disque (points.around), point par
+    point : au bord du monde, au pole, a la couture du monde replie ; un
+    monde trop etroit regarde lieu par lieu (None)."""
+    import random
+    from src.kora import points
+    from src.kora.tech import SEE_RADIUS
+    from src.kora.world import World, is_inshore
+
+    rnd = random.Random(11)
+    kinds = [Terrain.EAU] * 5 + [Terrain.PLAINE] * 8 + [Terrain.STEPPE, Terrain.SAVANE, Terrain.FORET, Terrain.COLLINE]
+    for width, height, wrap in ((120, 60, True), (90, 50, False)):
+        # Des taches : de l'eau, des plaines, de rares steppes.
+        grid = [[Terrain.PLAINE] * width for _ in range(height)]
+        for _ in range(width * height // 300):
+            c, r, k, size = rnd.randrange(width), rnd.randrange(height), rnd.choice(kinds), rnd.randrange(1, 4)
+            for dr in range(-size, size + 1):
+                for dc in range(-size, size + 1):
+                    rr, cc = r + dr, c + dc
+                    if 0 <= rr < height and (wrap or 0 <= cc < width):
+                        grid[rr][cc % width] = k
+        world = World(grid, wrap_x=wrap)
+        span_u, span_v = 2 * width * points.FINE, height * points.FINE
+        pts = [(rnd.randrange(span_u), rnd.randrange(span_v)) for _ in range(250)]
+        pts += [(rnd.choice([0, 1, span_u - 1]), rnd.randrange(span_v)) for _ in range(40)]
+        pts += [(rnd.randrange(span_u), rnd.choice([0, span_v - points.FINE])) for _ in range(40)]
+        seen = [0, 0]
+        for pt in pts:
+            disk = points.cells_near(world, pt, SEE_RADIUS)[0]
+            want = (any(is_inshore(world, h) for h in disk), any(world.terrain(h) in (Terrain.STEPPE, Terrain.SAVANE) for h in disk))
+            got = (learning._seen_from(world, pt, SEE_RADIUS, 0), learning._seen_from(world, pt, SEE_RADIUS, 1))
+            assert got == want, (width, wrap, pt, got, want)
+            seen[0] += want[0]
+            seen[1] += want[1]
+        # Des points qui voient, d'autres non (sinon le test ne prouve rien).
+        assert 0 < seen[0] < len(pts) and 0 < seen[1] < len(pts), seen
+    narrow = make_filled_world(2 * SEE_RADIUS + 2, 40, Terrain.PLAINE, wrap_x=True)
+    assert learning._seen_from(narrow, (10, 600), SEE_RADIUS, 0) is None
