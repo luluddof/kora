@@ -1304,19 +1304,30 @@ def effect_chip(surf, x: int, y: int, label: str, tone: str = "neutre", role: st
 DATA_TONES = {"gain": C.bon, "perte": C.mauvais, "alerte": C.alerte, "conseil": C.savoir, "neutre": C.lin}
 
 
-def data_chip_w(label: str, tone: str = "neutre", icon_key: str | None = None, role: str = "mini_gras") -> int:
+def chip_arrow(tone: str, arrow: str | None = None) -> str | None:
+    """LA POINTE D'UNE PASTILLE DE DONNEES : celle que la donnee porte
+    ("haut", "bas"), jamais une pointe deduite de sa couleur (None, "" :
+    aucune). UNE DONNEE, UNE POINTE (2026-12-11, tour 8, les testeurs : la
+    meme reserve « ▲ » verte dans la bulle et « ▼ » rouge sur la fiche ;
+    « ▼ 10 sem. (ici 12) » sur la carte « Un hiver terrible », « ▲ » dans
+    sa bulle : la bulle dessinait la pointe de la couleur, la carte celle de
+    la donnee). La couleur dit si c'est bien ; la pointe, ou va le nombre."""
+    return arrow or None
+
+
+def data_chip_w(label: str, tone: str = "neutre", icon_key: str | None = None, role: str = "mini_gras", arrow: str | None = None) -> int:
     """La largeur d'une pastille de donnees (data_chip)."""
-    return font(role).size(label)[0] + 14 + (16 if icon_key else 0) + (11 if tone in ("gain", "perte") else 0)
+    return font(role).size(label)[0] + 14 + (16 if icon_key else 0) + (11 if chip_arrow(tone, arrow) else 0)
 
 
-def data_chip(surf, x: int, y: int, label: str, tone: str = "neutre", icon_key: str | None = None, role: str = "mini_gras") -> int:
+def data_chip(surf, x: int, y: int, label: str, tone: str = "neutre", icon_key: str | None = None, role: str = "mini_gras", arrow: str | None = None) -> int:
     """UNE DONNEE, PAS UNE PHRASE (2026-12-09, tour 6 : la bulle des vivres
-    etait un pave de sept lignes) : son icone, une pointe si elle monte
-    (gain) ou descend (perte), son nombre ; teintee de son sens. Rend sa
-    largeur."""
+    etait un pave de sept lignes) : son icone, une pointe si elle monte ou
+    descend (chip_arrow : celle de la donnee, sinon celle de son sens), son
+    nombre ; teintee de son sens. Rend sa largeur."""
     f = font(role)
     color = DATA_TONES.get(tone, C.lin)
-    w = data_chip_w(label, tone, icon_key, role)
+    w = data_chip_w(label, tone, icon_key, role, arrow)
     h = f.get_height() + 4
     poly = chamfer((x, y, w, h), 3)
     pygame.draw.polygon(surf, _mix(C.charbon, color, 0.22 if tone != "neutre" else 0.10), poly)
@@ -1325,8 +1336,9 @@ def data_chip(surf, x: int, y: int, label: str, tone: str = "neutre", icon_key: 
     if icon_key:
         surf.blit(icon(icon_key, 13, color), (tx - 1, y + (h - 13) // 2))
         tx += 16
-    if tone in ("gain", "perte"):
-        _arrow(surf, tx, y + (h - 6) // 2, tone == "gain", color)
+    point = chip_arrow(tone, arrow)
+    if point:
+        _arrow(surf, tx, y + (h - 6) // 2, point == "haut", color)
         tx += 11
     surf.blit(f.render(label, True, _mix(color, C.os, 0.45 if tone != "neutre" else 0.0)), (tx, y + 2))
     return w
@@ -1429,9 +1441,16 @@ def gauge(surf, rect, frac: float, label: str, value: str, color, note: str = ""
         text(surf, note, "mini", note_color or C.cendre, (x, y + 31), w)
 
 
+def _chip_point(chip_) -> str | None:
+    """La pointe que porte une pastille d'une rangee (icone, texte, sens[,
+    pointe]) : la quatrieme valeur, sinon None (celle de son sens)."""
+    return chip_[3] if len(chip_) > 3 else None
+
+
 def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None, shun=(), keep=(), top: int = 4, terms: bool | None = None, hard=()) -> tuple | None:
     """lines : [(texte, couleur)] ou [(texte, couleur, role)] ; le role
-    "pastilles" : une rangee de donnees (texte.chips : [(icone, texte, sens)],
+    "pastilles" : une rangee de donnees (texte.chips : [(icone, texte, sens[,
+    pointe])],
     data_chip ; a la ligne si elle ne tient pas). avoid : un
     rectangle (le bouton survole) que la fiche ne doit jamais cacher.
     near : la souris (mx, my) d'une fiche de la carte : elle se place par
@@ -1452,7 +1471,7 @@ def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None
             # Une rangee de pastilles : (texte lu, couleur, None, pastilles).
             line, used = [], 0
             for chip_ in chips:
-                cw = data_chip_w(chip_[1], chip_[2], chip_[0]) + 6
+                cw = data_chip_w(chip_[1], chip_[2], chip_[0], arrow=_chip_point(chip_)) + 6
                 # La rangee tient dans la bulle (ses bords : 13 px de chaque
                 # cote), sans l'ecart apres la derniere pastille.
                 if line and used + cw - 6 > width - 26:
@@ -1475,7 +1494,7 @@ def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None
 
     def _row_w(row) -> int:
         if row[3]:
-            return sum(data_chip_w(c[1], c[2], c[0]) + 6 for c in row[3]) - 6
+            return sum(data_chip_w(c[1], c[2], c[0], arrow=_chip_point(c)) + 6 for c in row[3]) - 6
         return row[2].size(row[0])[0]
 
     h = sum(_row_h(row) for row in rows) + 14
@@ -1512,8 +1531,8 @@ def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None
         t, c, f, chips = row
         if chips:
             cx = x + 13
-            for icon_key, label, tone in chips:
-                cx += data_chip(surf, cx, yy + 1, label, tone, icon_key) + 6
+            for chip_ in chips:
+                cx += data_chip(surf, cx, yy + 1, chip_[1], chip_[2], chip_[0], arrow=_chip_point(chip_)) + 6
         else:
             surf.blit(f.render(t, True, c), (x + 13, yy))
         yy += _row_h(row)
