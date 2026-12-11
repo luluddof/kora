@@ -664,10 +664,15 @@ def collect_food_steps(state: GameState):
     lieux de collecte par paquets (HEXES_PER_PIECE), puis les villages (10
     a 70 ms d'une traite sur une partie de l'an 48)."""
     claimants: dict[Hex, list[Band]] = {}
-    for band in state.bands.values():
+    # Une copie (ajouter-un-systeme, section 4 : une boucle en morceaux ne
+    # parcourt jamais une collection vivante de l'etat) ; une bande partie
+    # entre deux morceaux est sautee.
+    for band in list(state.bands.values()):
         if band.population <= 0:
             continue
         yield
+        if state.bands.get(band.id) is not band:
+            continue
         for h in forage_hexes(state, band):
             claimants.setdefault(h, []).append(band)
     gained: dict[int, float] = {bid: 0.0 for bid in state.bands}
@@ -704,7 +709,9 @@ def collect_food_steps(state: GameState):
                 # Pistes et reperes : on connait les bons coins de son pays.
                 prod *= know.home_food
             gained[b.id] += prod * (b.population / total_pop)
-    for band in state.bands.values():
+    for band in list(state.bands.values()):
+        if state.bands.get(band.id) is not band:
+            continue
         if band.leader is not None and band.id in gained:
             gained[band.id] *= chiefs.band_food(band)
         if band.village and band.id in gained:
@@ -796,10 +803,12 @@ def update_exhaustion_steps(state: GameState):
     # la meilleure production pleine (troupeau, savoirs) ; semis = les terres
     # se refont plus vite autour des camps.
     foragers: dict[Hex, set[int]] = {}
-    for band in state.bands.values():
+    for band in list(state.bands.values()):
         if band.population <= 0:
             continue
         yield
+        if state.bands.get(band.id) is not band:
+            continue
         for h in forage_hexes(state, band):
             foragers.setdefault(h, set()).add(band.tribe_id)
     world = state.world
@@ -887,8 +896,10 @@ def apply_movement_steps(state: GameState):
     """apply_movement en morceaux (sim._week_steps) : une bande a la fois."""
     # Une bande engagee dans une bataille ne marche pas (sauf le repli, a la fin).
     fighting = {b for bt in battle.battles(state) if not bt.outcome for b in bt.attackers + bt.defenders}
-    for band in state.bands.values():
+    for band in list(state.bands.values()):
         yield
+        if state.bands.get(band.id) is not band:
+            continue
         # Son point au debut de la marche (points.crossed : deux unites qui se
         # croisent dans la semaine se rencontrent) ; -1 : elle n'a pas marche.
         band.pu = band.pv = -1
@@ -1116,17 +1127,17 @@ def snapshot_steps(state: GameState):
     # Copies d'apres leurs champs (records.py) : rien de modifiable partage.
     tribes, bands, places_ = {}, {}, {}
     n = 0
-    for tid, t in state.tribes.items():
+    for tid, t in list(state.tribes.items()):
         tribes[tid] = records.copy(t)
         n += 1
         if n % COPIES_PER_PIECE == 0:
             yield
-    for bid, b in state.bands.items():
+    for bid, b in list(state.bands.items()):
         bands[bid] = records.copy(b)
         n += 1
         if n % COPIES_PER_PIECE == 0:
             yield
-    for k, site in state.sites.items():
+    for k, site in list(state.sites.items()):
         places_[k] = sites.copy_site(site)
         n += 1
         if n % COPIES_PER_PIECE == 0:

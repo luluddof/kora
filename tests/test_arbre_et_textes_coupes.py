@@ -755,15 +755,20 @@ def test_a_gain_the_reserve_cannot_hold_says_so():
     opt = events.Option("Partager", effects=(("stock", 6),))
     band.stock = full - 3.2
     chips = events.summary_chips(st, inst, opt)
-    assert chips[0][0].endswith("(sa réserve est presque pleine : +3 vivres seulement)"), chips
+    # UN nombre, celui qui arrive, en vivres (2026-12-10, tour 7, le testeur :
+    # "+6 sem. de vivres (... : +3 vivres seulement)") ; la bulle dit
+    # pourquoi sans redire la phrase.
+    assert chips[0][0] == "+3 vivres (sa réserve est presque pleine)", chips
     assert chips[0][1] == "gain", chips
-    assert any(d.startswith("Moins que promis aujourd'hui :") for d in events.details(st, inst, opt)), events.details(st, inst, opt)
+    lines = events.details(st, inst, opt)
+    assert "Sa réserve est presque pleine : elle n'en prendra pas plus." in lines, lines
+    assert not any(chips[0][0] in d for d in lines[1:]), lines
     band.stock = full
     chips = events.summary_chips(st, inst, opt)
-    assert chips[0][0].endswith("(sa réserve est pleine : rien de plus)") and chips[0][1] == "neutre", chips
+    assert chips[0][0] == "sa réserve est pleine : rien de plus" and chips[0][1] == "neutre", chips
     # De la place, ou presque tout arrive (9 sur 10) : rien a dire.
     band.stock = 0.0
-    assert "(" not in events.summary_chips(st, inst, opt)[0][0]
+    assert events.summary_chips(st, inst, opt)[0][0] == f"+{6 * band.population} vivres"
     band.stock = full - 0.95 * 6 * band.population
     assert "(" not in events.summary_chips(st, inst, opt)[0][0], events.summary_chips(st, inst, opt)
     # Le jeu ne change pas : la reserve prend ce qu'elle peut.

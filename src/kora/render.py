@@ -2947,15 +2947,19 @@ class Renderer:
             placed = toast.get("hex") is not None or bool(toast.get("action"))
             text_w = bw - 52 - (22 if placed else 0)
             text = str(toast.get("text", ""))
+            # UNE NOUVELLE QUI A UN DETAIL TIENT EN UNE LIGNE (2026-12-10, tour
+            # 7, le testeur : le risque de disette en cinq lignes) : le detail
+            # se lit au survol (plus bas : theme.cut_at).
+            lines_max = 1 if toast.get("tip") else most
             # Les lignes d'une nouvelle, gardees (une memoire bornee) : la
             # couper a chaque image coutait, le jeu tournant, plus que tout
             # le reste de ce qu'elle dessine.
-            wrap_key = ("nouvelle", text, text_w, f, most)
+            wrap_key = ("nouvelle", text, text_w, f, lines_max)
             lines = self._wrap_memo.get(wrap_key)
             if lines is None:
                 lines = theme.wrap(f, text, text_w)
-                if len(lines) > most:
-                    lines = lines[: most - 1] + [theme.fit(f, lines[most - 1] + " " + " ".join(lines[most:]), text_w)]
+                if len(lines) > lines_max:
+                    lines = lines[: lines_max - 1] + [theme.fit(f, lines[lines_max - 1] + " " + " ".join(lines[lines_max:]), text_w)]
                 self._memo(wrap_key, lines)
             th = 12 + line_h * len(lines)
             shown.append((toast, age, fade, placed, lines, th))
@@ -3018,8 +3022,11 @@ class Renderer:
             x = bx + bw - cw + slide
             layer.set_alpha(int(255 * fade))
             self.screen.blit(layer, (x - 6, y - 3))
+            tip = str(toast.get("tip") or "")
             if lines and lines[-1].endswith("…"):
-                theme.cut_at(self.screen, (x, y, cw, th), str(toast.get("text", "")))
+                theme.cut_at(self.screen, (x, y, cw, th), str(toast.get("text", "")) + (f" {tip}" if tip else ""))
+            elif tip:
+                theme.cut_at(self.screen, (x, y, cw, th), tip)
             # Ce qui se voit (coupe au bord du bloc pendant qu'elle glisse) :
             # c'est la que la souris la trouve.
             seen = (x, y, max(0, min(cw, bx + bw - x)), th)
@@ -3488,6 +3495,8 @@ class Renderer:
                     break
                 yield
         for band in [b for b in state.bands.values() if b.tribe_id == me and b.population > 0 and not b.village]:
+            if state.bands.get(band.id) is not band:
+                continue  # partie entre deux morceaux : rien d'elle a l'ecran
             # Sa prevision en morceaux d'abord (bands.provisions_steps, gardee :
             # band_food la relit ; 2026-12-10, l'essai du joueur : d'un bloc,
             # 10 a 18 ms dans une image du temps qui tourne).
@@ -3511,6 +3520,19 @@ class Renderer:
         if band is not None and band.tribe_id == state.viewer and not band.village and band.population > 0:
             taken(lambda: card_view(state, band))
             yield
+            # LE LIEU SOUS LA SOURIS (objectifs.march_chips ; 2026-12-10, tour
+            # 7, le testeur : "Y aller 6 sem." tant que le temps tournait, "4
+            # sem." a la pause) : ce que couterait d'y aller cette semaine-ci,
+            # en morceaux (un chemin, une prevision).
+            hover = state.__dict__.get("_march_last")
+            if hover is not None and hover[0] == band.id:
+                go = _objectifs.march_chips_steps(state, band, hover[1], hover[2])
+                while True:
+                    try:
+                        taken(lambda: next(go))
+                    except StopIteration:
+                        break
+                    yield
         taken(lambda: hud_date(state))
 
     def draw_hud(self, state: GameState, selected_id=None) -> None:
@@ -3693,7 +3715,9 @@ def band_gauges(state, band, info) -> list[dict]:
         out.append({"label": "Force", "value": f"{info.get('force', 0):.0f}", "frac": min(1.0, band.population / 200.0), "color": C.ocre_jaune, "note": f"{band.population} guerriers",
                     "tip": f"Sa force au combat : {info.get('force', 0):.0f}, pour {francais.nombre(band.population, 'guerrier')} (le nombre, les armes, le moral)."})
     elif view is not None:
-        forage, need = info["forage"], max(1, info["need"])
+        # A sec : la collecte de la semaine qui vient (objectifs.band_food
+        # "collect_now"), celle de la note.
+        forage, need = (info["forage"] if view.get("collect_now") is None else view["collect_now"]), max(1, info["need"])
         col = TONE_COLORS[view["collect_tone"]]
         out.append({
             "label": "Collecte", "value": f"{forage:.0f} / {need}", "frac": forage / (2.0 * need), "color": col, "note": view["collect_note"],
@@ -4205,6 +4229,9 @@ def draw_journal(self, state, layout, log_filter, log_newest, ui=None) -> None:
         for part in parts:
             self.screen.blit(f.render(part, True, C.os), (bx + 42, yy))
             yy += 18
+        if getattr(entry, "detail", ""):
+            # Le detail d'une ligne (log.LogEntry "detail") : au survol.
+            theme.cut_at(self.screen, rect, entry.detail)
         if placed:
             # Clic sur la ligne : la camera va sur place.
             layout["items"][f"log_{entry.seq}"] = rect

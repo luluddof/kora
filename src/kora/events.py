@@ -1182,6 +1182,43 @@ NOTHING = "rien de plus"
 FOOD_ENOUGH = 0.9
 
 
+# DES VIVRES, EN VIVRES (2026-12-10, tour 7, le testeur : « +6 sem. de vivres
+# (sa reserve est presque pleine : +3 vivres seulement) », et la bulle redisait
+# la phrase ; le joueur ne savait pas ce qu'il gagnait). La pastille dit UN
+# nombre, celui qui arrive vraiment, en vivres comme la fiche (food_gain) ; la
+# raison en peu de mots ; la bulle l'explique sans le redire.
+FOOD_KINDS = ("stock", "stock_all", "stock_near")
+
+
+def _food_bands(state, inst, effect) -> list | None:
+    """Les bandes que nourrit un effet de vivres de cette carte, ou None."""
+    tribe = state.tribes.get(inst.tribe_id)
+    band = _band(state, inst)
+    if tribe is None:
+        return None
+    if effect[0] == "stock":
+        return [band] if band is not None else None
+    if effect[0] == "stock_all":
+        return [b for b in state.bands.values() if b.tribe_id == tribe.id]
+    if band is None:
+        return None
+    return [b for b in state.bands.values() if b.tribe_id == tribe.id and points.lieux(state.world, b, band) <= 3]
+
+
+def food_gain(state, inst, effect) -> tuple[float, float] | None:
+    """(ce qui arrive vraiment, ce que ses semaines promettent), en vivres, pour
+    un effet de vivres (FOOD_KINDS) : le calcul de _eff_stock, ni plus ni
+    moins ; None sans bande."""
+    if effect[0] not in FOOD_KINDS or len(effect) < 2:
+        return None
+    bands = _food_bands(state, inst, effect)
+    if not bands:
+        return None
+    weeks = effect[1]
+    got = sum(max(0.0, min(stock_max(b, state), b.stock + weeks * b.population)) - b.stock for b in bands)
+    return got, sum(weeks * b.population for b in bands)
+
+
 def _food_short(state, bands, weeks: float) -> str:
     gain = sum(weeks * b.population for b in bands)
     got = sum(max(0.0, min(stock_max(b, state), b.stock + weeks * b.population) - b.stock) for b in bands)
@@ -1190,9 +1227,7 @@ def _food_short(state, bands, weeks: float) -> str:
     one = len(bands) == 1
     if got < 0.5:
         return "sa réserve est pleine : rien de plus" if one else "les réserves sont pleines : rien de plus"
-    if one:
-        return f"sa réserve est presque pleine : +{got:.0f} vivres seulement"
-    return f"des réserves presque pleines : +{got:.0f} vivres en tout seulement"
+    return "sa réserve est presque pleine" if one else "des réserves presque pleines"
 
 
 def _short_stock(state, inst, tribe, band, *args) -> str:
@@ -2047,6 +2082,9 @@ def _chip_text(state, inst, effect) -> str:
         return f"sans effet : {void}"
     said = _said(state, inst, effect, chip=True)
     short = short_reason(state, inst, effect) if said else ""
+    if short and short.endswith(NOTHING) and effect[0] in FOOD_KINDS:
+        # Rien n'entrera : pas de "+0 vivres", la raison seule.
+        return short
     return f"{said} ({short})" if short else said
 
 
@@ -2062,17 +2100,24 @@ def _said(state, inst, effect, chip: bool = False) -> str:
             # Le prix de la marche (bands.forecast "dead_walk") : une pastille a
             # part (summary_chips), ici dans la phrase du detail.
             cost = f", environ {francais.nombre(target['dead_walk'], 'mort')} en route" if target.get("dead_walk") and not chip else ""
-            return f"la bande part {warm_words(target)}{cost}"
+            # Un clan, une troupe : leur mot (bands.unit_word ; joue le
+            # 2026-12-10, tour 7 : "la bande part" pour le clan d'Urraur).
+            return f"{_bands.unit_word(state, _band(state, inst))[0]} part {warm_words(target)}{cost}"
     tribe = state.tribes.get(inst.tribe_id)
     band = _band(state, inst)
     if kind == "goto_far" and band is not None and tribe is not None and tribe.is_player:
         target = _far_of(state, band, effect[1], effect[2])
         if target is not None:
-            return f"la bande {far_said(target)}"
+            return f"{_bands.unit_word(state, band)[0]} {far_said(target)}"
     if kind == "split" and len(effect) >= 3 and band is not None and tribe is not None and tribe.is_player:
         target = _far_of(state, band, effect[1], effect[2], SPLIT_LIMITS, split=True)
         if target is not None:
             return f"un clan de {francais.nombre(target['need'], 'personne')} {far_said(target)}"
+    if kind in FOOD_KINDS:
+        got = food_gain(state, inst, effect)
+        if got is not None:
+            whom = {"stock_all": " pour tout le peuple", "stock_near": " pour les clans présents"}.get(kind, "")
+            return (f"+{got[0]:.0f}" if got[0] >= 0 else f"−{-got[0]:.0f}") + f" vivres{whom}"
     if kind == "camp" and _band(state, inst) is not None:
         return francais.relire(f"un campement là où est {names(state, inst)['band']}")
     if kind == "learn_boost":
@@ -2243,7 +2288,16 @@ def details(state, inst, opt: Option) -> list[str]:
         if void and effect_text(e):
             out.append(f"Sans effet aujourd'hui ({void}) : {effect_text(e)}.")
         short = short_reason(state, inst, e)
-        if short:
+        if short and e[0] in FOOD_KINDS:
+            # La pastille dit deja le nombre (food_gain) : la bulle dit
+            # pourquoi, sans le redire (2026-12-10, tour 7).
+            full = short.endswith(NOTHING)
+            many = not short.startswith("sa ")
+            if full:
+                out.append("Les réserves sont pleines : rien n'y entrera." if many else "Sa réserve est pleine : rien n'y entrera.")
+            else:
+                out.append("Des réserves presque pleines : elles n'en prendront pas plus." if many else "Sa réserve est presque pleine : elle n'en prendra pas plus.")
+        elif short:
             out.append(f"Moins que promis aujourd'hui : {_said(state, inst, e)} ({short}).")
     if opt.follow or any(o.follow for o in opt.outcomes):
         out.append("Cela pourrait avoir des suites.")

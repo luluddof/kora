@@ -57,6 +57,20 @@ def _autumn(st, week=37):
         st.clock.advance_week()
 
 
+def test_a_clan_on_a_card_is_called_a_clan():
+    """Joue le 2026-12-10 (tour 7, la partie du testeur) : la carte d'un clan
+    disait "la bande part au nord-ouest" (events._said : bands.unit_word)."""
+    st, play = _play(world=_tall_world(), size=(1536, 864))
+    chief = st.bands[partie_carte.first_player_band(st)]
+    clan = st.bands[bands.split_band(st, chief.id)]
+    _put(st, clan, 20, 550)
+    _autumn(st)
+    inst = _event(st, "hiver_rude", clan.id)
+    opts = events.options_for(st, inst)
+    assert any(d.startswith("le clan part au nord") for d in opts[1]["details"]), opts[1]["details"]
+    assert not any("la bande" in d for d in opts[1]["details"]), opts[1]["details"]
+
+
 def test_the_sun_leads_to_a_shorter_winter_that_feeds_better():
     """Le cas du testeur : une bande au milieu d'un palier de 12 semaines
     (l'ancien but, 20 rangees vers l'equateur, y laissait 12 semaines).

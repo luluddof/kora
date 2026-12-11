@@ -94,7 +94,9 @@ RESEARCH_TOAST_LIFE = 12.0
 MAX_TOASTS = 4
 # Le debut de la nouvelle du risque de disette (situations._risks : "Risque :
 # la disette. ...") : Play._live_news la tient a jour.
-DISETTE_NEWS = "Risque : la disette."
+DISETTE_NEWS = situations.DISETTE_HEAD
+# Avant le tour 7 (2026-12-10) : la nouvelle de la disette commencait ainsi.
+OLD_DISETTE_NEWS = "Risque : la disette."
 # LES NOUVELLES QUI DISENT UN ETAT (2026-12-08, cinquieme tour, le testeur :
 # "À décider : Le grand troupeau" encore la apres la decision ; "Risque : la
 # disette" a cote de "La crise est surmontée ... Tout redevient comme
@@ -115,7 +117,7 @@ BASE_NEWS = "Vos nombres attendent leur base"
 def news_live(text: str):
     """Ce qu'une nouvelle du journal dit d'un etat qui dure (Play._news_truth),
     ou None (un evenement : il reste ce qu'il est)."""
-    if text.startswith(DISETTE_NEWS):
+    if text.startswith(DISETTE_NEWS) or text.startswith(OLD_DISETTE_NEWS):
         return "disette"
     for head, kind in ((RISK_NEWS, "risque"), (DECIDE_NEWS, "decider"), (LAST_WEEK_NEWS, "decider"), (CRISIS_OVER, "fin"), (BASE_NEWS, "base")):
         if text.startswith(head):
@@ -381,6 +383,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # Le plan d'hiver en train de se faire ((partie, peuple, cle, morceaux) ;
         # _plan_frame).
         self._plan_job = None
+        # Les deux moities d'une scission faite sur conseil, et le numero du
+        # plan d'alors (MapInput.band_action ; _split_follow).
+        self.split_follow = None
         # Les previsions que l'ecran a gardees d'avant pendant une image
         # (bands.SCREEN_FORECASTS) : _plan_frame les refait en morceaux.
         self._forecast_wanted: set = set()
@@ -968,6 +973,26 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                             "key": None, "texts": [said], "life": RESEARCH_TOAST_LIFE, "action": "tab_savoirs"})
         self.toasts = keep_toasts(self.toasts)
 
+    def _split_follow(self) -> None:
+        """APRES SCINDER SUR CONSEIL, LA MOITIE QUI PART (2026-12-10, tour 7) :
+        la moitie choisie est celle que le conseil envoyait (MapInput.
+        band_action) ; le plan refait apres la scission la confirme. S'il
+        envoie l'autre (la partie a change entre les deux), la fiche passe a
+        celle qui part, une fois, si le joueur n'a rien choisi d'autre."""
+        got = self.split_follow
+        if got is None or situations.plan_rev(self.state) == got[1]:
+            return
+        self.split_follow = None
+        pair, bands = got[0], self.state.bands
+        if self.selected not in pair or any(i not in bands for i in pair):
+            return
+        other = pair[1] if self.selected == pair[0] else pair[0]
+        going = ("lieu", "site")
+        mine = next(iter(situations.plan_of(self.state, bands[self.selected])), None)
+        theirs = next(iter(situations.plan_of(self.state, bands[other])), None)
+        if (mine is None or mine.get("kind") not in going) and theirs is not None and theirs.get("kind") in going:
+            self.selected = other
+
     def _live_news(self) -> None:
         """LA NOUVELLE D'UN RISQUE QUI COMPTE LES SEMAINES (2026-12-08,
         troisieme tour, le testeur : "Risque : la disette... epuises dans
@@ -978,12 +1003,14 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         l'ecran, celle de la fiche), ou elle s'en va si le risque n'y est
         plus. Le journal garde la ligne datee : c'est l'histoire."""
         for toast in [t for t in self.toasts if t.get("live") == "disette"]:
-            text = situations.disette_shown(self.state, self.state.viewer)
+            head, text = situations.disette_shown_parts(self.state, self.state.viewer)
             if not text:
                 self.toasts = [t for t in self.toasts if t is not toast]
                 continue
-            toast["text"] = f"{DISETTE_NEWS} {text}"
+            # Une ligne ; la phrase dans la bulle (2026-12-10, tour 7).
+            toast["text"] = f"{DISETTE_NEWS}{head}"
             toast["texts"] = [toast["text"]]
+            toast["tip"] = text
 
     def _news_truth(self) -> None:
         """UNE NOUVELLE QUI DIT UN ETAT NE MENT PAS (2026-12-08, cinquieme
@@ -1163,6 +1190,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         band = self.state.bands.get(self.selected) if self.selected is not None else None
         if hx is None or band is None or band.tribe_id != self.state.viewer:
             self._go_seen = None
+            # Plus de lieu sous la souris : l'image de la semaine ne le refait
+            # plus (Renderer.remember_week_steps).
+            self.state.__dict__.pop("_march_last", None)
             return []
         seen = getattr(self, "_go_seen", None)
         if seen is None or seen[0] != (band.id, hx):
@@ -1466,6 +1496,11 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 # Une autre partie (chargee) : sa prevision ne sert plus.
                 self._forecast_job = None
                 continue
+            if job is not None and state.bands.get(job[2].id) is not job[2]:
+                # La bande est partie (morte, reunie) entre deux images : sa
+                # prevision ne sert plus (2026-12-11, tour 7).
+                self._forecast_job = None
+                continue
             if job is None:
                 bid = self.selected if self.selected in self._forecast_wanted else min(self._forecast_wanted)
                 self._forecast_wanted.discard(bid)
@@ -1473,7 +1508,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 if band is None:
                     self._forecast_job = None
                     continue
-                job = (state, _bands.provisions_steps(state, band))
+                job = (state, _bands.provisions_steps(state, band), band)
             try:
                 next(job[1])
                 self._forecast_job = job
@@ -1483,7 +1518,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             if time.perf_counter() - start >= budget:
                 return
             job = self._go_job
-            if job is not None and job[0] is not state:
+            if job is not None and (job[0] is not state or state.bands.get(job[2].id) is not job[2]):
+                # Une autre partie, ou la bande partie entre deux images.
                 self._go_job = None
                 continue
             if job is None:
@@ -1491,7 +1527,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 band = state.bands.get(bid)
                 if band is None:
                     continue
-                job = (state, objectifs.march_chips_steps(state, band, goal, aim))
+                job = (state, objectifs.march_chips_steps(state, band, goal, aim), band)
             try:
                 next(job[1])
                 self._go_job = job
@@ -1594,6 +1630,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         if self.ui["event_open"] is not None and events.find(self.state, self.ui["event_open"]) is None:
             self.close_event()
         self.selected = partie_carte.refresh_selection(self.state, self.selected)
+        self._split_follow()
         # Une nouvelle sous la souris ne s'efface pas (2026-12-08, le testeur :
         # une nouvelle longue, ou coupee avec sa bulle, partait avant d'etre
         # lue) : elle reste entiere tant qu'on la lit.
@@ -1645,7 +1682,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 same = next((t for t in self.toasts if t.get("key") == key), None)
                 if same is not None:
                     same["texts"].append(shown_text(entry))
-                    same.update(text=repeat_text(same["texts"]), age=0.0, seq=entry.seq, hex=entry.hex)
+                    same.update(text=repeat_text(same["texts"]), age=0.0, seq=entry.seq, hex=entry.hex, tip=getattr(entry, "detail", ""))
                     continue
                 self.toasts.append(
                     {
@@ -1657,6 +1694,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                         "kind": entry.kind.value,
                         "key": key,
                         "texts": [shown_text(entry)],
+                        # Le detail, dans la bulle (log.LogEntry "detail").
+                        "tip": getattr(entry, "detail", ""),
                         # Un etat qui dure (un risque, une carte a decider) : la
                         # nouvelle se tient a jour (_live_news, _news_truth).
                         "live": news_live(entry.text),

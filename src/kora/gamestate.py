@@ -181,7 +181,7 @@ def screen_held(state: GameState) -> bool:
 # Les memoires de ce que l'ecran lit (objectifs._memo, bands.provisions,
 # render.shown_between_weeks), figees pendant que l'image de la semaine se
 # prend (hold_screen).
-SCREEN_MEMOS = ("_objectifs", "_forecast_shown", "_screen_view", "_winter_plan")
+SCREEN_MEMOS = ("_objectifs", "_forecast_shown", "_screen_view", "_winter_plan", "_march_hover")
 
 
 def hold_screen(state: GameState) -> None:
@@ -201,8 +201,8 @@ def held_hit(state: GameState, memo: str, key):
     return hold.get(memo, {}).get(key)
 
 
-def note(state: GameState, kind: LogKind, text: str, where: Hex | None = None, to: int = PLAYER_TRIBE_ID) -> None:
-    log_of(state, to).add(kind, text, state.clock.year, state.clock.week, where=where)
+def note(state: GameState, kind: LogKind, text: str, where: Hex | None = None, to: int = PLAYER_TRIBE_ID, detail: str = "") -> None:
+    log_of(state, to).add(kind, text, state.clock.year, state.clock.week, where=where, detail=detail)
 
 
 def note_all(state: GameState, kind: LogKind, text: str, where: Hex | None = None) -> None:

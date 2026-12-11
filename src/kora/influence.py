@@ -209,7 +209,7 @@ def update_steps(state):
     world = state.world
     cells: dict = {}
     n = 0
-    for key, old in world._influence.items():
+    for key, old in list(world._influence.items()):
         n += 1
         if n % CELLS_PER_PIECE == 0:
             yield
@@ -218,7 +218,7 @@ def update_steps(state):
             cells[key] = cell
     for tid in sorted(state.presence):
         radius = radius_of(state, tid)
-        for h, weight in state.presence[tid].items():
+        for h, weight in list(state.presence[tid].items()):
             yield
             _spread(cells, world, h, tid, radius, GAIN * weight)
     state.presence = {}
@@ -248,7 +248,7 @@ def _overlaps_steps(influence: dict):
     cases) ; sa valeur est le compte."""
     out: dict[tuple[int, int], int] = {}
     n = 0
-    for cell in influence.values():
+    for cell in list(influence.values()):
         n += 1
         if n % CELLS_PER_PIECE == 0:
             yield

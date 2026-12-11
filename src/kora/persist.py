@@ -234,6 +234,7 @@ def _log_to_json(log: GameLog) -> dict:
                 "text": e.text,
                 "seq": e.seq,
                 "hex": None if e.hex is None else _hex_to_list(e.hex),
+                **({"detail": e.detail} if e.detail else {}),
             }
             for e in log.entries
         ],
@@ -262,6 +263,7 @@ def _log_from_json(data) -> GameLog:
                     text=_accents(str(raw["text"])),
                     seq=int(raw.get("seq", 0)),
                     hex=None if raw.get("hex") is None else _hex_from_list(raw["hex"]),
+                    detail=_accents(str(raw.get("detail") or "")),
                 )
             )
         except (KeyError, TypeError, ValueError):
@@ -519,12 +521,12 @@ def game_to_json_steps(state: GameState, view: dict | None = None):
         exhaustion.append([col, row, state.world._exhaustion[row][col]])
     yield
     influence = []
-    for n, ((col, row), cell) in enumerate(state.world._influence.items()):
+    for n, ((col, row), cell) in enumerate(list(state.world._influence.items())):
         if n % CELLS_PER_PIECE == CELLS_PER_PIECE - 1:
             yield
         influence.append([col, row, {str(tid): val for tid, val in cell.items()}])
     hex_season = []
-    for n, row in enumerate(state.world._hex_season):
+    for n, row in enumerate(list(state.world._hex_season)):
         if n % ROWS_PER_PIECE == ROWS_PER_PIECE - 1:
             yield
         hex_season.append(_season_line(row))

@@ -51,6 +51,7 @@ from src.kora import (
     tutoriel,
     points,
     glisse,
+    situations,
 )
 from src.kora.globe import (
     HEX_ROW_SHIFT,
@@ -289,14 +290,36 @@ def refresh_selection(state, selected):
     return first_player_band(state)
 
 
-def next_player_band(state, selected):
-    # Les villages se gerent dans leur ecran : Tab passe d'une bande a l'autre.
+def next_player_band(state, selected, trail=()):
+    """La bande que Tab choisit apres `selected`. LES BANDES AU MEME POINT,
+    L'UNE APRES L'AUTRE (2026-12-10, tour 7, le testeur : les deux moities
+    d'une scission, deux jetons colles, "il faut viser juste") : d'abord
+    celles qui sont au meme point que la bande choisie, chacune une fois
+    depuis celle d'ou ce Tab est parti (trail : les bandes de ce point deja
+    passees, MapInput.band_action), puis le point suivant. Les villages se gerent dans leur
+    ecran : Tab passe d'une bande a l'autre."""
     ids = [i for i in player_band_ids(state) if not state.bands[i].village] or player_band_ids(state)
     if not ids:
         return None
-    if selected not in ids:
-        return ids[0]
-    return ids[(ids.index(selected) + 1) % len(ids)]
+    groups: dict = {}
+    for i in sorted(ids):
+        b = state.bands[i]
+        groups.setdefault((b.position, b.fu, b.fv), []).append(i)
+    order = sorted(groups.values(), key=lambda g: g[0])
+    group = next((g for g in order if selected in g), None)
+    if group is None:
+        return order[0][0]
+    # Le tour de ce point commence a la bande d'ou ce Tab est parti (trail).
+    start = trail[0] if trail and trail[0] in group else selected
+    k = group.index(start)
+    ring = group[k:] + group[:k]
+    at = ring.index(selected)
+    if at + 1 < len(ring):
+        return ring[at + 1]
+    if len(order) == 1:
+        # Toutes au meme point : l'une apres l'autre, en rond.
+        return ring[0]
+    return order[(order.index(group) + 1) % len(order)][0]
 
 
 def nearest_band_of(state, tid: int, near):
@@ -747,7 +770,19 @@ class MapInput:
             # La bande cachee (son repere au bord de la planete dit "Tab") :
             # Tab y va ; sinon, la bande suivante.
             hidden = getattr(self.renderer, "finder", None)
-            self.find_band(hidden[1] if hidden is not None else next_player_band(self.state, self.selected))
+            if hidden is not None:
+                self.find_band(hidden[1])
+                return
+            # Les bandes de ce point deja passees par Tab (next_player_band) :
+            # la suite d'un Tab precedent seulement.
+            trail = getattr(self, "tab_trail", [])
+            trail = trail if trail and trail[-1] == self.selected else []
+            nxt = next_player_band(self.state, self.selected, trail)
+            here = self.state.bands.get(self.selected)
+            there = self.state.bands.get(nxt) if nxt is not None else None
+            same = here is not None and there is not None and (here.position, here.fu, here.fv) == (there.position, there.fu, there.fv)
+            self.tab_trail = (trail or [self.selected]) + [nxt] if same else [nxt]
+            self.find_band(nxt)
             return
         if target is None or target not in self.state.bands:
             return
@@ -761,11 +796,27 @@ class MapInput:
             else:
                 self.open_found(target)
             return
+        # SCINDER SUR CONSEIL (2026-12-10, tour 7, le testeur : la fiche
+        # montrait la moitie qui reste, quatre fois sur quatre ; celle a
+        # envoyer etait un jeton colle a l'autre) : la moitie choisie est
+        # celle que le conseil envoie (situations._split_steps : "goes" ; 0
+        # la moitie qui garde la bande, 1 la nouvelle), avec son repere. Le
+        # plan refait apres (Play._split_follow) le confirme.
+        goes = None
+        if action == "split" and band_id is None:
+            tip = next(iter(situations.plan_of(self.state, band)), None) if band.kind != "armee" else None
+            if tip is not None and tip.get("kind") == "scinder" and tip.get("goes"):
+                goes = tip["goes"][0]
+
         def done(res):
             if res["msg"]:
                 self.toast(res["msg"])
             elif band_id is None and res["sel"] is not None:
                 self.selected = res["sel"]
+                if goes is not None and res["sel"] != target and target in self.state.bands:
+                    pair = (target, res["sel"])
+                    self.selected = pair[goes]
+                    self.split_follow = (pair, situations.plan_rev(self.state))
 
         self.issue(commands.make(self.me(), "band", target, action), done)
 
