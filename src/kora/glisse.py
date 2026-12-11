@@ -214,6 +214,10 @@ def observe(state, band, now: float | None = None) -> None:
             now = _moment(state, now)
             curve = smooth(_points(world, trail))
             going = glides.get(key)
+            # Le decalage qu'elle avait (des unites au meme lieu : layout,
+            # note_stack ; ou ce qui en reste, un glissement en cours)
+            # s'efface le long du nouveau glissement (lift) : jamais un saut.
+            stacked = lift(state, band, now) if going is not None else (_books(state)[3].get("k") or {}).get(key, 0)
             if going is not None and going[2] > 0:
                 # Un glissement en cours : le nouveau part d'ou l'unite est
                 # dessinee (le reste de l'ancien), jamais d'un saut en avant.
@@ -222,9 +226,46 @@ def observe(state, band, now: float | None = None) -> None:
                     dc, dr = curve[0][0] - rest[-1][0], curve[0][1] - rest[-1][1]
                     curve = [(c + dc, r + dr) for c, r in rest[:-1]] + curve
             glides[key] = (curve, now, dur)
+            _books(state)[3].setdefault("lift", {})[key] = stacked
         else:
             glides.pop(key, None)
     track[key] = (pos, tuple(band.path))
+    _books(state)[3].setdefault("stack", {})[key] = (band.position, bool(band.village or band.fu < 0))
+
+
+def note_stack(state, band, k: int) -> None:
+    """L'unite immobile est dessinee decalee de k pas (les unites d'un meme
+    lieu : layout.band_screen_positions)."""
+    _books(state)[3].setdefault("k", {})[band.id] = k
+
+
+def lift(state, band, now: float | None = None) -> float:
+    """LE DECALAGE QUI S'EFFACE (2026-12-11, tour 8) : une unite decalee des
+    autres de son lieu (note_stack) qui part glisse d'ou elle etait
+    dessinee ; son decalage (en pas de decalage) s'efface le long du
+    glissement, au lieu d'un saut de 20 px au depart."""
+    glide = _books(state)[1].get(band.id)
+    start = (_books(state)[3].get("lift") or {}).get(band.id, 0)
+    if glide is None or not start:
+        return 0.0
+    _curve, t0, dur = glide
+    frac = (_moment(state, now) - t0) / dur if dur > 0 else 1.0
+    return start * max(0.0, 1.0 - frac)
+
+
+def shown_stack(state, band) -> tuple:
+    """(son lieu, s'empile-t-elle ?) : une unite au centre de son lieu (un
+    village, une partie chargee : sans point fin) se decale des autres pour
+    rester cliquable (layout.band_screen_positions). AU MILIEU D'UNE SEMAINE
+    (held), ceux de la semaine montree, comme son point (2026-12-11, tour 8 ;
+    le testeur A, sa partie chargee : a la premiere reprise, la bande partie
+    au milieu du pas perdait son decalage, le jeton glissait de 20 px a
+    l'ouest, puis revenait d'un coup a la pause)."""
+    if held(state):
+        hit = _books(state)[3].get("stack", {}).get(band.id)
+        if hit is not None:
+            return hit
+    return band.position, bool(band.village or band.fu < 0)
 
 
 def _rest(curve: list, frac: float) -> list:

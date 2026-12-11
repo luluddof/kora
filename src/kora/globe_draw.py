@@ -1251,6 +1251,18 @@ class Planet:
             self._shown_lines = held = (list(world._hex_season), world._season_gen)
         return held
 
+    def keep_seasons(self) -> None:
+        """LA SEMAINE MONTREE PREND SES SAISONS (Renderer.week_shown ;
+        2026-12-11, tour 8, le clignotement de couleur a la pause) : a la
+        vitesse 5, les semaines se suivent sans image entre deux ; la carte ne
+        les prenait qu'a une image d'entre deux semaines, et gardait au milieu
+        du pas celles d'une semaine bien plus ancienne : la pause (la semaine
+        defaite) montrait d'un coup celles de la semaine montree."""
+        world = self.world
+        held = self._shown_lines
+        if held is None or held[1] != world._season_gen:
+            self._shown_lines = (list(world._hex_season), world._season_gen)
+
     def seasons(self) -> np.ndarray:
         rows, gen = self.shown_seasons()
         if self._season_gen != gen:

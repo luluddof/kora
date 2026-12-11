@@ -720,16 +720,29 @@ def modal_hit(lay: dict, mx: int, my: int):
     return "box" if inside(lay.get("box")) else None
 
 
-def _event_reading(r, state, inst) -> tuple[list, int]:
-    """Les options d'une carte et le choix fait d'office, lus une fois tant
-    que rien ne change (le lieu du soleil, events.warm_target, coute : 30 a
-    300 ms) : le pas de la partie, ce que la bande et le peuple sont."""
+def _event_key(state, inst) -> tuple:
+    """Ce qui, change, refait la lecture d'une carte (_event_reading)."""
     tribe = state.tribes.get(state.viewer)
-    key = (
+    return (
         inst.uid, state.step, state.tick_count, state.day, len(state.bands), len(state.sites),
         tuple((b.id, b.position, b.fu, b.fv, b.population, b.stock, len(b.path)) for b in state.bands.values() if b.tribe_id == state.viewer),
         (len(tribe.knowledge), tribe.learning, tribe.prestige) if tribe is not None else None,
     )
+
+
+def event_reading_ready(r, state, inst) -> bool:
+    """La lecture de cette carte est-elle faite et a jour (la fenetre
+    l'ouvrira sans rien chercher) ? (Play._card_reading_frame la fait
+    d'avance, en morceaux.)"""
+    memo = getattr(r, "_event_reading", None)
+    return memo is not None and memo[0] == _event_key(state, inst)
+
+
+def _event_reading(r, state, inst) -> tuple[list, int]:
+    """Les options d'une carte et le choix fait d'office, lus une fois tant
+    que rien ne change (le lieu du soleil, events.warm_target, coute : 30 a
+    300 ms) : le pas de la partie, ce que la bande et le peuple sont."""
+    key = _event_key(state, inst)
     memo = getattr(r, "_event_reading", None)
     if memo is None or memo[0] != key:
         opts = events.options_for(state, inst)

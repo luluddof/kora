@@ -2536,3 +2536,375 @@ autres vont aux agents des nombres et de l'arbre).
   - UNE MESURE SANS FENETRE DEMANDE A WINDOWS DE NE PAS LA BRIDER
     (moteur.full_speed) ; sinon ses nombres ne disent rien du jeu du
     joueur (de 0,1 a 8 semaines par seconde pour la meme partie).
+
+
+16. TOUR 8 (2026-12-11) : apres la 0.35.0, ce que deux testeurs aveugles (A
+    et B, tour 7) ont trouve ; la part du temps et des gestes (T1 a T10)
+-------------------------------------------------------------------------
+Rapports : _testeurs/tour7/RAPPORT_A.txt et RAPPORT_B.txt. Les nombres
+(fleches, previsions, jetons) et l'interface (fiche de la bande, bulles,
+Tribu, Tab et « Voir », tutoriel, textes) sont a deux autres agents.
+Branche essai/temps, partie de a1faca5 (0.35.0). Essais : copies des
+parties des testeurs (partie_an6, sa_partie) dans le dossier des essais
+(scratchpad/temps), jamais %APPDATA%\Kora.
+
+16.1 LES POINTS (ecrits au fur et a mesure)
+
+  T1. Choisir une bande pres du bord : la camera glissait seule (A, defaut 2,
+      images 0027-0029). CAUSE : la bande du chef etait SOUS la barre du haut
+      (vers 777,50) ; son REPERE (Renderer._draw_finder : sa couleur, sa
+      couronne, « Tab votre bande ») etait dessine a 697,82 ; le testeur l'a
+      pris pour la bande et l'a clique pour la CHOISIR ; ce clic faisait
+      find_band (camera centree), et son clic suivant donnait un ordre la ou
+      il ne visait plus. CHANGEMENT : partie_carte.finder_click : le repere
+      d'une bande PAS ENCORE CHOISIE la choisit, la camera ne bouge pas (comme
+      un clic sur la bande) ; deja choisie, le clic y va (comme Tab) ; le
+      second clic d'un double clic qui vient de la choisir ne fait rien
+      (PICK_DOUBLE). Sa bulle : « Clic : la choisir · Tab : y aller. »
+      (choisie : « Clic ou Tab : y aller. »). TEST :
+      test_a_band_behind_the_planet_has_a_marker_that_takes_you_there (refait :
+      le premier clic choisit, camera et zoom inchanges ; le second y va) ;
+      il echoue sur a1faca5 (la bulle, puis la camera). LA MEME FAMILLE
+      AILLEURS : les autres clics qui bougent la camera sont des boutons qui
+      le disent (« Voir », une nouvelle, l'etiquette de la pause, la saison
+      de la barre) ; le repere etait le seul a imiter un objet de la carte.
+      JOUE (16.2, sa_partie) : rien de choisi, le repere de la bande du chef
+      en bas de l'ecran ; sa bulle « La bande du chef est hors de l'ecran /
+      Clic : la choisir · Tab : y aller. » ; un clic la choisit (sa fiche
+      s'ouvre), la carte ne bouge pas (images 0022 et 0028 : la cote au meme
+      endroit) ; le repere se range alors au bord droit, hors de la fiche ;
+      un second clic y va (0031). Imparfait : le repere saute du bas au bord
+      droit quand la fiche s'ouvre (il l'evite).
+
+  T2. L'arbre des Savoirs n'arretait pas le temps (B, defaut 1 : plus d'un
+      an a la vitesse 5). CHANGEMENT : Play._screen_pause (solo) : un grand
+      ecran qui cache la carte (covering_screen : l'arbre ; village,
+      commerce, tresor, pays, guerres, decisions : screens.SCREENS ; mesures
+      a 1536x864 : 93 % de la carte ; Tribu 21 %, Peuples 6 %, Journal 15 % :
+      ceux-la non) arrete le temps a son ouverture, s'il tournait ; ferme, le
+      temps reprend s'il l'avait arrete lui-meme et que rien d'autre ne l'a
+      repris (une pause du joueur reste une pause ; Espace l'ecran ouvert
+      relance, et le temps continue apres). pause_why ("ecran", nom) ;
+      l'etiquette dit « Pause : savoirs » (SCREEN_WORDS), sa bulle « Arrêt :
+      l'arbre des savoirs cache la carte / Le fermer [Échap] : le temps
+      reprend » ; un clic sur elle relance ; pas de garde (le joueur a
+      ouvert l'ecran lui-meme). Reglage « Un grand écran cache la carte »
+      (pause_ecran, reglages.json ; les tests l'enlevent : conftest). Le
+      tutoriel (_hold_time) prend cette pause comme celle d'une carte. TEST :
+      test_a_big_screen_that_hides_the_map_stops_time_and_gives_it_back
+      (echoue sur a1faca5). JOUE (16.2) : vitesse 5, T : « Pause : savoirs »,
+      sa bulle ; Echap : le temps reprend a la vitesse 5 (0036, 0039, 0042).
+
+  T3. L'arret pour la faim (A, defaut 3).
+      (a) « A la limite » sans un mort prevu arretait le temps.
+          Play._hunger_rank : il faut le verdict « faim » ou des morts prevues
+          (bands.provisions "dead", la prevision existante, inchangee).
+          TEST test_a_band_at_the_limit_with_no_death_ahead_does_not_stop_time
+          (echoue sur a1faca5). Mesure (pauses.py, la vraie boucle, cartes
+          repondues d'office, sa_partie 260 semaines) : l'arret de l'an 3
+          sem. 17 (« juste », 0 mort) a disparu. NOTE de l'agent des nombres :
+          « Pause : faim » a l'an 6 sem. 21 de partie_an6 (l'ete, le clan de
+          Diar, « −8 en hiver ») : VERIFIE, il reste, et c'est voulu : sa
+          prevision compte 8 morts sur 14 (verdict « vide », vide dans 28
+          sem.) ; sans geste, 9 meurent a l'an 6 sem. 48 dans la mesure.
+      (b) Apres une reprise, 30 morts sans un arret de plus. Une bande avertie
+          dont la faim se met a tuer (famine_tick) arrete le temps UNE fois de
+          plus (hunger_warned["dying"]), si un geste la sauve encore ; titre
+          « Arrêt : la faim tue » (Renderer.pause_dying). Sans geste : rien
+          (la nouvelle des morts et l'alerte restent). Avertie deja mourante :
+          cet arret EST celui des morts. TEST
+          test_when_the_deaths_begin_time_stops_once_more (echoue sur
+          a1faca5) ; test_two_bands_warned... adapte (ses vivres tiennent).
+      (c) Les arrets se regroupent (PAUSE_GROUP_WEEKS = 13, une saison) :
+          apres un arret venu seul, ce qui n'est pas presse attend la fin de
+          la saison et vient en UN arret avec tout ce qui a attendu (une
+          carte : cards_waiting ; la faim : relue chaque semaine, ni avertie
+          ni comptee en attendant). Presse (arrete tout de suite, emmene ce
+          qui attendait) : la derniere semaine d'une carte, une carte qui
+          sinon n'aurait plus GROUP_LEFT = 4 semaines a la fin de l'attente,
+          une faim qui tue ou dont la reserve se vide moins de 4 semaines
+          apres la fin de l'attente. TEST
+          test_stops_less_than_a_season_apart_come_together (echoue sur
+          a1faca5). MESURE (pauses.py, avant -> apres) : sa_partie 260 sem. :
+          10 -> 8 arrets ; avant, 3 en 5 semaines (sem. 168, 172, 173) et 2 en
+          2 (225, 226) ; apres, deux arrets jamais a moins de 12 semaines,
+          deux bandes dans le meme (« 2 bandes »). partie_an6 200 sem. : 7 -> 8
+          (les arrets « la faim tue », voulus : an 6 sem. 48 et an 8 sem. 2) ;
+          plus de paire a 3-4 semaines.
+      JOUE (16.2, partie_an6, vitesse 5, chaque arret relance par Espace) :
+      an 6 sem. 21, « Pause : decision + faim » (une carte et la faim, UN
+      arret ; apres la carte, « la faim s'annonce (2 bandes) ») ; puis an 6
+      sem. 48 (la faim ; 3 morts dans le clan de Diar), an 7 sem. 9 (la carte
+      des loups, arrivee a la sem. 1, a attendu la fin de la saison), an 7
+      sem. 16 (sa derniere semaine, elle s'ouvre seule). Imparfait : un clan
+      de 2 ou 3 personnes peut arreter le temps (un geste, Reunir) : voulu, a
+      surveiller ; la derniere semaine d'une carte arrete toujours le temps,
+      meme 7 semaines apres un autre arret.
+
+  T4. Les vitesses (A, defaut 6).
+      - L'hiver de partie_an6 (semaines.py, sim.tick seul, 78 semaines) :
+        mediane 166 ms en hiver, 70 a l'automne, 71 l'ete, 76 au printemps.
+        CE QUI EST PROPRE A L'HIVER : l'IA des bandes affamees (ai._decide_
+        steps : _pick_hex_steps, rayon 24, puis set_goto_steps et son A*,
+        400 noeuds) : 5,7 fois par semaine d'hiver contre 0,3 aux autres
+        saisons, environ 70 ms (comptes.py). La branche essai/opti-sim ne le
+        touche pas (mesuree sur la meme partie : hiver mediane 182 ms, ete
+        52). C'est une optimisation du monde (l'empreinte doit rester la
+        meme) : NON FAIT ICI, a confier a l'optimisation du monde, mesures a
+        l'appui. Le pas de la vitesse 5 en hiver (2 a 3 semaines par
+        seconde) en decoule : le budget de calcul d'une image fluide.
+      - LA JAUGE ET F3 DISAIENT DEUX NOMBRES. CAUSE : la jauge lisait
+        runner.pace, lisse sur des secondes entieres (PACE_SMOOTH 0,35) : en
+        passant de l'ete a l'hiver elle suivait l'ete des secondes durant ;
+        F3 comptait la derniere seconde. CHANGEMENT (sim.TickRunner,
+        PACE_WEEKS = 4) : le pas d'une vitesse se lit sur ses 4 dernieres
+        semaines faites d'affilee, le temps tournant (une pause, un
+        changement de vitesse recommencent la mesure) ; une semaine en cours
+        deja deux fois plus longue que leur moyenne le fait baisser sans
+        attendre qu'elle finisse ; en deca, il ne bouge pas entre deux
+        semaines (pas de jauge qui tremble). La jauge, sa bulle, F3 et le
+        glissement des marches lisent ce meme nombre. TESTS :
+        test_the_runner_measures_the_pace_each_speed_holds (refait),
+        test_the_gauge_and_f3_say_the_same_pace_and_follow_a_slower_season
+        (echoue sur a1faca5 : la jauge suivait encore l'ancien pas).
+      - LA BULLE DU BOUTON 5 SOUS F3 : F3 se dessinait apres tout. Il se
+        dessine maintenant dans Renderer.draw, avant les bulles de la barre
+        (engine_rows). Meme test (l'ordre des bulles).
+      - « LA VITESSE 1 A 6 SEMAINES PAR SECONDE » : PAS UN DEFAUT DU JEU.
+        Images 0009-0012 du testeur : touche 1 (sem. 20), « Pause : faim »
+        (sem. 21), Espace, puis « Pause : décision » a la sem. 37 ; ses
+        durees (0,52 + 2,19 s) ne comptent que les ordres : partie_pilotee
+        laisse le jeu tourner ENTRE deux ordres, en temps reel, pendant que
+        le testeur reflechit. Rejoue en temps reel (vitesse1.py, la vraie
+        boucle, a travers deux arrets) : 2 semaines par seconde, chaque
+        seconde. La notice de partie_pilotee le dit maintenant (« attendre »).
+
+  T5. Les images figees autour des cartes (A, defaut 7 : 499, 353 et
+      204 ms). MESURE (figees.py : la vraie boucle en temps reel, vitesse 5,
+      partie_an6, a chaque arret : une demi-seconde, clic sur l'etiquette,
+      clic sur un choix ; polices et grains prepares comme a l'ecran titre) :
+      l'ouverture d'une carte, 100 a 240 ms d'une image ; un clic sur un
+      choix, 105 ms. CAUSE (cProfile) : la premiere image de la carte lisait
+      ses choix d'un bloc (render_panels._event_reading -> events.options_for
+      -> void_reason -> far_target / warm_target : les marches promises, des
+      chemins A* et des previsions, 80 a 165 ms). MEME FAMILLE TROUVEE : la
+      nouvelle de la derniere semaine d'une carte (Play._last_week_news) lisait
+      la carte deux fois d'un bloc a la fin de la semaine (options_for, puis
+      default_index qui la relisait). CHANGEMENT :
+      - events.far_target_steps et warm_target_steps : les memes, en morceaux
+        (astar_steps) ; far_target et warm_target les menent d'une traite
+        (systems.drive) : la simulation ne change pas (empreinte IDENTIQUE).
+      - events.reading_steps : les marches promises des choix d'une carte, en
+        morceaux, rangees dans un memo sous les cles de _far_of et _warm_of ;
+        events.read_with(memo, ...) : une lecture qui part de ce memo.
+        Verifie sur les deux parties (21 + 14 lectures) : ce memo est
+        exactement ce que options_for aurait calcule (0 ecart).
+      - Play._card_reading_frame (dans _plan_frame, le temps arrete) : la
+        carte qui a arrete le temps (sinon la plus pressee) se lit d'avance,
+        entre deux images, au budget de l'image ; la partie bouge (un ordre) :
+        elle recommence. Le clic sur l'etiquette l'ouvre deja lue.
+      - Une carte qui s'ouvre d'elle-meme (sa derniere semaine, la suivante
+        d'une chaine, la reprise gardee) attend sa lecture
+        (Play.open_card_read, card_to_open) : quelques images, puis elle
+        s'ouvre ; jamais d'un bloc.
+      - La nouvelle de la derniere semaine : sa lecture est un travail du
+        temps (runner.job, la partie immobile), la nouvelle vient a sa fin
+        et laisse la lecture faite a la carte.
+      MESURE APRES (figees.py, memes gestes) : 14 cartes, leurs images 7 a
+      43 ms (ouverture : 7 a 30 ms ; clic sur un choix : 11 a 24 ms). TEST :
+      test_a_card_opens_without_a_frozen_frame (aucune recherche d'un bloc
+      pendant l'arret, le clic, la derniere semaine ; echoue sur a1faca5).
+      RESTE (pas fait, dit) : une carte decidee d'office A SON ECHEANCE se lit
+      d'un bloc au milieu de la semaine (events.weekly -> decide_default ->
+      options_for, 80 a 240 ms dans un seul morceau du pas). La corriger veut
+      un events.weekly_steps qui lise chaque carte en morceaux au meme moment
+      du pas (sinon le jeu change) : c'est la simulation, a faire avec
+      l'optimisation du monde, empreinte a l'appui. Les grandes images de la
+      premiere seconde apres le chargement (2 s : la planete se cuit) ne sont
+      pas comptees.
+
+  T6. La premiere reprise apres le chargement (A, defaut 8 : le clan
+      d'Urraur glissait de 20 px vers l'OUEST, son but au nord-est, la date
+      figee 1,6 s, puis revenait d'un coup a la pause). REPRODUIT (reprise.py :
+      sa_partie copiee, chargee comme l'app, la touche 1, 1,6 s, Espace) : au
+      milieu de la premiere semaine, le jeton passe de (788,476) a (768,472).
+      CAUSE : une partie chargee pose les bandes au centre de leur lieu (sans
+      point fin) ; deux bandes au meme lieu, la seconde est decalee pour rester
+      cliquable (layout.band_screen_positions). Au milieu de la semaine, le
+      point du jeton venait de la semaine montree (glisse), mais le lieu et le
+      decalage se lisaient sur la bande du milieu du pas, deja partie : le
+      jeton perdait son decalage (20 px a l'ouest), et le retrouvait quand la
+      pause defaisait la semaine. « Une fois sur deux » : au second essai, les
+      bandes avaient deja leur point fin. CHANGEMENT : glisse.shown_stack (le
+      lieu et le decalage de la semaine montree, comme le point) ; glisse.lift
+      : une bande decalee qui part glisse d'ou elle etait dessinee, son
+      decalage s'effacant le long du glissement (sinon le meme saut de 20 px a
+      la semaine montree). TEST :
+      test_a_band_that_leaves_a_shared_place_stays_where_it_was_seen_mid_week
+      (echouait de 20,5 px au milieu de la semaine, puis de 20,5 px au depart
+      du glissement). LA DATE FIGEE 1,6 s : la premiere semaine n'est pas plus
+      chere que les autres (premiere.py, sa_partie : 330, 146, 328, 300 ms) ;
+      chez moi la vitesse 1 tient 2 semaines par seconde des la premiere
+      (reprise.py : sem. 43 a +0,5 s, 44 a +1,0 s) ; chez le testeur, la machine
+      chargee (d'autres agents) etirait la semaine : c'est le cout d'une
+      semaine (T4). MEME FAMILLE, TROUVEE ET PAS CORRIGEE (dit) :
+      layout.spread_tokens ecarte en hauteur deux jetons proches ; quand deux
+      bandes se croisent en glissant, ils echangent leurs places d'un coup
+      (28 px chacun : reprise.py, le clan d'Urraur et sa voisine). Un ecart en
+      hauteur seulement ne peut pas etre continu au croisement : il faudrait
+      un ecart qui tourne autour (les nombres des jetons sont dessous). A
+      decider avec l'agent des jetons.
+
+  T7. « Plus tard » : a sa derniere semaine, le temps s'arretait mais la
+      carte ne s'ouvrait pas (le reglage disait « elle s'ouvre »). CAUSE :
+      _open_unseen n'ouvrait qu'une carte JAMAIS ouverte (cards_opened) ;
+      remise a « Plus tard », elle l'avait ete. CHANGEMENT : a sa derniere
+      semaine, elle s'ouvre toujours (Play.card_due ; une fois :
+      cards_due_shown, ouverte pendant sa derniere semaine ; refermee la, la
+      reprise la decide d'office) ; next_unseen et _unseen_guard suivent la
+      meme regle. Le reglage le dit (« Regroupées, une saison au plus. Sa
+      dernière semaine arrête toujours le temps : elle s'ouvre. »). TEST :
+      test_time_stops_at_the_end_of_the_week_a_card_arrives_and_says_why
+      (sa fin refaite ; echoue sur a1faca5). JOUE (16.2) : « Le grand troupeau »
+      remis a « Plus tard », Espace : a sa derniere semaine (an 2 sem. 20) le
+      temps s'arrete et elle s'ouvre seule, avec la nouvelle « Dernière
+      semaine pour décider » (0050) ; « Un hiver terrible s'annonce », jamais
+      ouverte, de meme (0063).
+
+  T8. Espace juste apres un arret venu seul relancait le temps (B, defaut 4).
+      CE QUI S'EST PASSE (son image espace_bug.png : les trois bandeaux
+      montrent le temps qui tourne ; un medaillon de faim apparait a la sem.
+      47) : le temps s'est arrete seul (la faim), il ne l'a pas vu, et son
+      Espace pour « mettre en pause » l'a relance, bien apres la garde
+      (RESUME_GUARD 0,5 s) : la garde a marche comme prevu. CHANGEMENT :
+      L'ARRET SE VOIT DE PARTOUT, sans rien cacher (Renderer._draw_stop_
+      frame) : tant que le temps est arrete seul, un cadre a la couleur de
+      l'etiquette borde la carte ; il bat deux fois (plus epais, l'etiquette
+      dans sa lueur) pendant STOP_FLASH = 1,6 s, puis reste, fin (2 px, au
+      bord de l'ecran). Pas pour une pause du joueur ni pour un grand ecran
+      qu'il a ouvert. TEST : test_a_stop_that_came_by_itself_is_seen_from_
+      anywhere. JOUE (16.2) : le cadre fin se voit autour de la carte (0042,
+      plus d'une seconde apres l'arret). Imparfait : je n'ai pas d'image des
+      deux battements (1,6 s) ; 2 px restent discrets.
+
+  T9. Le clignotement de couleur a la pause (tour 6, defaut 15 : « juste
+      avant la pause, la carte devient plus sombre et plus jaune, comme en
+      debut d'automne ; puis la pause la remet aux couleurs de l'ete » ; le
+      testeur A du tour 7 : pas revu, un essai). REPRODUIT (clignote.py : la
+      vraie boucle en temps reel, partie_an6, vitesse 5, 40 fois Espace au
+      milieu d'une semaine, la carte comparee juste avant et 3 images apres) :
+      une fois, un coin de la carte passe du vert a l'automne A LA PAUSE
+      (difference moyenne 3,7 sur 255, le vert -5,6). CAUSE : la carte ne
+      prenait les saisons qu'a une image d'ENTRE deux semaines
+      (Planet.shown_seasons, la regle du tour 7) ; a la vitesse 5, sur une
+      grande partie, la semaine suivante commence dans l'image ou la
+      precedente finit : plus d'image d'entre deux, la carte gardait les
+      saisons d'une semaine bien plus ancienne, et la pause (la semaine
+      defaite, une image d'entre deux) les mettait d'un coup a jour. Le
+      test du tour 7 ne le voyait pas : son budget nul laissait toujours une
+      image d'entre deux. CHANGEMENT : la semaine montree prend ses saisons
+      (Renderer.week_shown -> globe_draw.Planet.keep_seasons), comme le
+      brouillard et les zones. TEST :
+      test_at_speed_5_the_map_takes_the_seasons_of_each_week_shown (la
+      semaine suivante commence dans la meme image, comme chez lui ; echoue
+      sur a1faca5 : la carte montrait la saison 1, la semaine montree la 3).
+      MESURE APRES (clignote.py, memes 40 essais) : la carte ne change plus
+      a la pause (le pire essai : 0,001 sur la carte) ; ce qui change encore
+      est en bas de l'ecran : les nouvelles qui passent, et la fiche de la
+      bande qui dit « Au plus bas ... (dans 19 semaines) » puis « (dans 18
+      semaines) » a la pause (la semaine defaite) : la fiche, pour l'agent
+      des nombres et de l'interface.
+      JOUE (partie_pilotee, partie_an6, l'ete de l'an 6, vitesse 5 puis
+      Espace ; planche_t9.png) : la carte garde ses couleurs d'ete a la
+      pause ; en pause, deux images a 0,3 s d'ecart sont identiques sur la
+      carte.
+      MEME FAMILLE, TROUVEE, PAS CORRIGEE (dit) : au milieu d'une semaine, les
+      champs des villages (sync_fields), les lieux (draw_sites) et les
+      ressources se lisent sur la partie du milieu du pas : un village fonde
+      ou un champ seme pendant la semaine se voit avant la date, et
+      disparait si Espace defait la semaine (rare : il faut la pause dans
+      cette semaine-la).
+
+  T10. tools/partie_pilotee.py : « glisser » sans le mot « gauche » se fait
+       au bouton DROIT (celui de la carte). CAUSE CONFIRMEE dans les ordres du
+       testeur B : ses glisser « normaux » n'avaient pas « gauche »
+       (« glisser 1290 97 700 500 ») ; ceux qui marchaient l'avaient
+       (« glisser 1290 72 700 300 gauche lent ») : ce n'etait pas l'allure.
+       La notice le dit en clair, avec un exemple ; le comportement ne change
+       pas.
+       Meme famille, trouvee en T4 : le jeu tourne ENTRE deux ordres (le
+       "duree_s" d'un resultat ne compte que l'ordre) ; la notice
+       d'« attendre » le dit.
+
+16.2 JOUE (tools/partie_pilotee.py, 1536x864, copies des parties des
+     testeurs, APPDATA de l'essai ; environ 100 ordres ; images dans le
+     dossier des essais, jeu_sa/, jeu_an6/ et jeu_t9/)
+
+  sa_partie (an 1, sem. 42, l'ecran titre puis Continuer) :
+  - T6 : la touche 1 juste apres le chargement, 1,5 s, Espace : la bande
+    choisie, decalee de sa voisine, ne recule plus ; elle part vers son but
+    d'ou elle etait (planche_t6.png) ; Espace : elle reste ou elle est. La
+    vitesse 1 : 5 semaines en 2,3 s. L'hiver arrive a la sem. 44 : la carte
+    change de couleur avec la date, pas a la pause.
+  - T1 : voir T1 (0022 a 0031).
+  - T2 : voir T2 (0036 a 0042).
+  - T5 : « Le grand troupeau » (une marche promise) ouvert par l'etiquette :
+    pire image 33 ms (0045) ; a sa derniere semaine, ouverte seule : pire
+    image 32 ms ; « Un hiver terrible s'annonce » (le soleil) : 40 ms. Un clic
+    sur un choix : une image de 50 a 55 ms (deux fois sur quatre).
+  - T7 : voir T7 (0050, 0063).
+  - T4 : F3 ouvert, la souris sur le bouton 5 : la bulle « Vitesse 5 » passe
+    par-dessus F3 (0060) ; F3 dit 7,0 semaines par seconde a la vitesse 5,
+    l'automne de l'an 2.
+  - T8 : le cadre de l'arret (0042).
+  partie_an6 (an 6, sem. 20) : T3, voir T3 (0008 a 0030) ; aucune image
+  figee de plus de 58 ms en 16 s de vitesse 5.
+
+16.3 REGLES NOUVELLES (pour docs/code/ajouter-un-systeme.txt, section 4)
+
+  - UN CLIC SUR CE QUI IMITE UN OBJET DE LA CARTE AGIT COMME LUI (le repere
+    d'une bande : il la choisit, la camera ne bouge pas) ; seul un bouton qui
+    le dit (« Voir », Tab, une nouvelle) deplace la camera.
+  - UN GRAND ECRAN QUI CACHE LA CARTE ARRETE LE TEMPS EN SOLO
+    (Play.covering_screen) et le rend a sa fermeture s'il l'a pris ; un
+    nouvel ecran plein s'y ajoute.
+  - UN ARRET VENU SEUL SE VOIT DE PARTOUT (le cadre, Renderer._draw_stop_
+    frame) ; une pause du joueur, non.
+  - LES ARRETS SE REGROUPENT SUR UNE SAISON (PAUSE_GROUP_WEEKS) ; ce qui
+    presse (la derniere semaine d'une carte, une faim qui tue ou qui n'aurait
+    plus GROUP_LEFT semaines) arrete tout de suite et emmene le reste. Une
+    nouvelle cause d'arret dit ce qui la presse.
+  - LA FAIM N'ARRETE LE TEMPS QUE POUR DES MORTS PREVUES ET UN GESTE.
+  - UN SEUL NOMBRE POUR LE PAS D'UNE VITESSE (sim.TickRunner.pace, lu sur ses
+    PACE_WEEKS dernieres semaines) : la jauge, sa bulle, F3 et les glissements.
+  - CE QUI SE CHERCHE D'UN BLOC (des chemins A*, des previsions : 30 a 300
+    ms) NE SE FAIT JAMAIS DANS UNE IMAGE : en morceaux (une version _steps,
+    menee d'une traite par systems.drive pour la simulation), d'avance entre
+    deux images (Play._card_reading_frame) ou en travail du temps
+    (runner.job). Une fenetre qui s'ouvre d'elle-meme attend sa lecture.
+  - AU MILIEU D'UNE SEMAINE, TOUT CE QUE LA CARTE MONTRE VIENT DE LA SEMAINE
+    MONTREE : le point d'une unite ET son decalage (glisse.shown_stack), les
+    saisons (prises a la semaine montree : Renderer.week_shown, meme sans
+    image d'entre deux semaines). Un test du milieu de semaine fait commencer
+    la semaine suivante dans l'image ou la precedente finit, comme sur une
+    grande partie a la vitesse 5.
+  - partie_pilotee : le jeu tourne entre deux ordres ; « glisser » sans
+    « gauche » se fait au bouton droit.
+
+16.4 CE QUI RESTE IMPARFAIT (dit, pas fait)
+
+  - Une carte decidee d'office a son echeance se lit d'un bloc dans un
+    morceau de la semaine (T5) : events.weekly_steps, avec l'optimisation du
+    monde.
+  - L'hiver coute plus cher (l'IA des bandes affamees : T4) : l'optimisation
+    du monde, mesures a l'appui.
+  - Deux jetons proches qui se croisent echangent leurs places d'un coup
+    (layout.spread_tokens, T6) : a decider avec l'agent des jetons.
+  - Au milieu d'une semaine, les champs, les lieux et les ressources se
+    lisent sur la partie du milieu du pas (T9).
+  - Les testeurs n'ont pas rejoue ces points : l'essai par un joueur qui ne
+    connait pas le code reste a faire apres la fusion.
+  - Une suite de tests a monte a 15 et 18 Go pendant ce tour (deux pytest
+    d'un autre agent ; la machine a refuse de lancer des fils). Je n'ai pas
+    trouve quel test garde la memoire.
+

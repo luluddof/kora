@@ -820,11 +820,16 @@ class ScreenClicks(WindowDrag):
             self.resume_after_event = not self.state.clock.paused
             self.state.clock.paused = True
         self.ui["event_open"] = uid
-        # Ouverte au moins une fois : elle ne s'ouvrira pas d'elle-meme a sa
-        # derniere semaine (Play._open_unseen).
+        # Ouverte au moins une fois (Play.cards_opened : TROP DE CARTES, la
+        # plus ancienne jamais ouverte se montre).
         opened = getattr(self, "cards_opened", None)
         if opened is not None:
             opened.add(uid)
+        # Ouverte pendant sa derniere semaine (Play.card_due) : elle ne
+        # s'ouvrira plus d'elle-meme (2026-12-11, tour 8).
+        shown = getattr(self, "cards_due_shown", None)
+        if shown is not None and self.card_due(uid):
+            shown.add(uid)
 
     def see_event(self, uid) -> None:
         """« Voir » sur la dalle d'une carte (events.place_of, 2026-12-08) :
@@ -848,10 +853,14 @@ class ScreenClicks(WindowDrag):
         if nxt is not None:
             # Une autre carte que la semaine qui vient deciderait d'office,
             # jamais ouverte (2026-12-10, tour 7) : elle s'ouvre a son tour,
-            # le temps toujours arrete ; la reprise attend la derniere.
+            # le temps toujours arrete ; la reprise attend la derniere. Sa
+            # lecture d'abord, si elle est longue (Play.open_card_read).
             resume = self.resume_after_event
-            self.open_event(nxt)
-            self.resume_after_event = resume
+            if hasattr(self, "open_card_read"):
+                self.open_card_read(nxt, resume)
+            else:
+                self.open_event(nxt)
+                self.resume_after_event = resume
             return
         if self.resume_after_event and not events.pending(self.state, self.state.viewer):
             self.state.clock.paused = False
