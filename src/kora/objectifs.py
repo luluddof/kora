@@ -732,11 +732,16 @@ def empty_note(band, prov: dict) -> str:
     # A SEC AUJOURD'HUI (2026-12-10, tour 7, le testeur : 0 vivres et "vide en
     # hiver (46 sem.)") : elle se vide DE NOUVEAU plus tard.
     again = "de nouveau " if prov.get("stock", 1) < 1 and band.stock < 1 else ""
-    if out <= 4 or short_now(band, prov) or prov["winter_in"] == 0 or when in ("", ", avant même l'hiver"):
-        return f"{again}épuisés dans {out} sem."
-    # "vide apres l'hiver" rassurait (le testeur, tour 7) : c'est le printemps
+    # LE MEME MOMENT QUE LA PASTILLE DES MORTS (situations.dead_moment ; joue
+    # le 2026-12-11, tour 7, sa partie : "epuises dans 12 sem." sous la jauge,
+    # "-4 en hiver" a cote) : une saison, "vide en hiver (12 sem.)" ; sinon
+    # (bientot, avant l'hiver, pas d'hiver), "epuises dans N sem.". "vide
+    # apres l'hiver" rassurait (le testeur, tour 7) : c'est le printemps
     # maigre, avant que la collecte ne nourrisse de nouveau.
-    return f"{again}vide {situations.MOMENTS.get(when, 'en hiver')} ({out} sem.)"
+    moment = situations.dead_moment(prov)
+    if moment in ("en hiver", "au printemps"):
+        return f"{again}vide {moment} ({out} sem.)"
+    return f"{again}épuisés dans {out} sem."
 
 
 def dip_parts(prov: dict) -> tuple | None:
@@ -815,6 +820,12 @@ def _band_food(state, band) -> dict | None:
         c_tone, c_note = "mauvais", f"il manque {gap:.0f} / sem."
     elif prov["winter_in"] and winter < need:
         c_tone, c_note = "alerte", f"l'hiver : {winter:.0f} / sem."
+    elif gap > 0:
+        # Moins d'un vivre de manque (joue le 2026-12-11, tour 7 : "-0 de plus
+        # / sem." en vert, et la reserve qui baissait).
+        c_tone, c_note = "alerte", "il manque moins de 1 / sem."
+    elif gap > -0.5:
+        c_tone, c_note = "bon", "tout juste assez"
     else:
         c_tone, c_note = "bon", f"{-gap:.0f} de plus / sem."
     c_rows = collect_rows(state, band, prov)
@@ -919,9 +930,9 @@ def march_chips(state, band, goal, aim=None) -> list:
         return promised
     box = state.__dict__.setdefault("_march_hover", {})
     # LE LIEU SOUS LA SOURIS (2026-12-10, tour 7, le testeur : "Y aller 6
-    # sem." le temps tournant, "4 sem." a la pause, la meme semaine) : l'image
-    # de chaque semaine finie le refait, en morceaux (Renderer.
-    # remember_week_steps) ; avant, rien ne le refaisait tant que le temps
+    # sem." le temps tournant, "4 sem." a la pause, la meme semaine) : il se
+    # refait a chaque semaine montree, entre deux semaines (march_redo_steps,
+    # Play._week_done) ; avant, rien ne le refaisait tant que le temps
     # tournait. Seulement l'ecran.
     state.__dict__["_march_last"] = (band.id, goal, aim)
     hit = box.get(_march_key(band, goal, aim))
@@ -936,10 +947,39 @@ def march_chips(state, band, goal, aim=None) -> list:
         return (hit or last)[1] if (hit or last) is not None else []
     if hit is not None and hit[0] == _march_stamp(state, band):
         return hit[1]
+    if state.__dict__.get("_march_redo") == (band.id, goal) and (hit or last) is not None:
+        # Il se refait (march_redo_steps) : ce qu'il disait, une image ou deux.
+        return (hit or last)[1]
     if state.__dict__.get("_forecast_work") is not None:
         state.__dict__["_march_wanted"] = (band.id, goal, aim)
         return last[1] if last is not None and last[0] == _march_stamp(state, band) else []
     return systems.drive(march_chips_steps(state, band, goal, aim))
+
+
+def march_redo_steps(state):
+    """LE LIEU SOUS LA SOURIS SE REFAIT A CHAQUE SEMAINE MONTREE (2026-12-10,
+    tour 7, le testeur : "Y aller 6 sem." tant que le temps tournait, "4
+    sem." a la pause). Un travail du moteur (sim.TickRunner.job ; Play.
+    _week_done le confie) : ENTRE DEUX SEMAINES, la partie immobile, en
+    morceaux, apres que la semaine s'est montree. Pas dans l'image de la
+    semaine (2026-12-11, la fusion avec le temps : l'ecran tenu attendait le
+    chemin du lieu, et les bandes glissaient en retard, sur une machine
+    lente des images durant). Pendant qu'il se fait, la bulle garde ce
+    qu'elle disait (march_chips, "_march_redo"). Rend None : rien sous la
+    souris."""
+    hover = state.__dict__.get("_march_last")
+    band = state.bands.get(hover[0]) if hover is not None else None
+    if band is None or band.tribe_id != state.viewer or band.village or band.population <= 0:
+        return None
+    return _march_redo(state, band, hover[1], hover[2])
+
+
+def _march_redo(state, band, goal, aim):
+    state.__dict__["_march_redo"] = (band.id, goal)
+    try:
+        yield from march_chips_steps(state, band, goal, aim)
+    finally:
+        state.__dict__.pop("_march_redo", None)
 
 
 def _march_key(band, goal, aim) -> tuple:
@@ -1428,7 +1468,7 @@ def _alertes(state, tribe) -> list[dict]:
             if prov is not None and prov["out"] is not None:
                 text = f"{what} {francais.de(who)} : " + _empty_words(prov)
             else:
-                text = f"{what} {francais.de(who)} : la collecte ne suffit pas"
+                text = f"{what} {francais.de(who)} : collecte insuffisante"
             out.append({
                 "key": f"faim:{band.id}", "text": text, "tone": "alerte", "icon": "famine", "action": f"tribe_see:{band.id}",
                 "tip": view["line"] if view is not None else "",

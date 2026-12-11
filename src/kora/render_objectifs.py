@@ -29,7 +29,7 @@ import math
 
 import pygame
 
-from src.kora import fenetres, objectifs, render_panels, theme
+from src.kora import fenetres, objectifs, render_panels, situations, theme
 from src.kora.layout import HUD_HEIGHT, StackHold
 from src.kora.theme import C
 
@@ -189,13 +189,18 @@ def draw_alerts(r, state, top: int | None = None, at: dict | None = None) -> int
         pygame.draw.rect(r.screen, col, (COL_X + 1, y + 3, 4, ALERT_H - 6), border_radius=2)
         r.screen.blit(theme.icon(a["icon"], 18, col), (COL_X + 12, y + (ALERT_H - 18) // 2))
         role = "petit_gras" if a["tone"] == "danger" else "petit"
-        theme.text(r.screen, a["text"], role, C.os if over else theme._mix(col, C.os, 0.55), (COL_X + 38, y + 5), COL_W - 60)
+        line = a["text"]
+        if a["key"].startswith("faim:") and theme.font(role).size(line)[0] > COL_W - 60:
+            # Un nom long : sans "Le clan de" (situations.short_who) ; la ligne
+            # entiere dans la bulle.
+            line = situations.short_who(line)
+        theme.text(r.screen, line, role, C.os if over else theme._mix(col, C.os, 0.55), (COL_X + 38, y + 5), COL_W - 60)
         r.screen.blit(theme.icon("voir", 14, C.cendre if not over else C.braise), (COL_X + COL_W - 22, y + 8))
         r.alert_hits.append((rect, a["action"]))
         _note_shown(r, key, rect)
         drawn += 1
         if over:
-            cut = theme.font(role).size(a["text"])[0] > COL_W - 60
+            cut = line != a["text"] or theme.font(role).size(line)[0] > COL_W - 60
             rows = ([(a["text"], col, "petit_gras")] if cut or a.get("tip") else []) + ([(a["tip"], C.lin)] if a.get("tip") else [])
             if a.get("rows"):
                 # Les vivres d'une bande : les lignes courtes de la bulle de sa

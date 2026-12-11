@@ -840,6 +840,11 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         play_out ; Espace, lui, les fige ou ils sont)."""
         running = not self.state.clock.paused
         self.renderer.week_shown(self.state, self.selected)
+        # Le lieu sous la souris, refait pour la semaine montree (objectifs.
+        # march_redo_steps) : un travail du moteur, avant la semaine suivante.
+        redo = objectifs.march_redo_steps(self.state)
+        if redo is not None:
+            self.runner.job(redo)
         self._week_pauses()
         tutoriel.guide_update(self, 0.0)
         if running and self.state.clock.paused:

@@ -488,7 +488,7 @@ def test_at_the_limit_is_said_as_a_risk_everywhere():
         shown = _shown(st, band)
         assert shown["jauge"] == "à la limite", shown
         assert shown["fiche"].startswith("À la limite"), shown
-        assert shown["alerte"].endswith("réserve à la limite"), shown
+        assert shown["alerte"].split(" | ")[0].endswith("réserve à la limite"), shown
         assert shown["barre"].startswith("À la limite"), shown
         if empty:
             assert "tomberait à zéro" in shown["fiche"], shown
@@ -694,7 +694,7 @@ def test_an_empty_reserve_is_said_empty():
     assert bands.food_verdict(prov) == "vide" and bands.emptied(prov)
     shown = _shown(st, band)
     assert shown["jauge"] == "épuisés", shown
-    assert shown["alerte"].endswith(": vivres épuisés"), shown
+    assert shown["alerte"].split(" | ")[0].endswith(": vivres épuisés"), shown
     assert shown["barre"].startswith("Les vivres de la bande d'Ilta sont épuisés : la faim vient cette semaine"), shown
     assert "la faim vient cette semaine" in shown["fiche"], shown
     food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
@@ -2007,10 +2007,14 @@ def test_neighbour_tokens_leave_a_gap_you_can_see():
 
 def test_the_place_bubble_follows_the_week_while_time_runs():
     """Le testeur : "Y aller 6 sem." pendant que le temps tournait, "4 sem."
-    a la pause, la meme semaine. L'image de chaque semaine finie refait ce que
-    couterait d'aller au lieu sous la souris (Renderer.remember_week_steps),
-    en morceaux ; pendant qu'elle se prend, la bulle garde ce qu'elle
-    montrait (gamestate.hold_screen)."""
+    a la pause, la meme semaine. A chaque semaine montree, ce que couterait
+    d'aller au lieu sous la souris se refait, en morceaux, entre deux
+    semaines : un travail du moteur (objectifs.march_redo_steps, confie par
+    Play._week_done) ; pendant ce temps, la bulle garde ce qu'elle montrait.
+    Pas dans l'image de la semaine (2026-12-11, la fusion avec le temps :
+    l'ecran tenu attendait le chemin, les bandes glissaient en retard ;
+    tests/test_pause_et_saison::test_a_pause_that_comes_alone_lets_the_week_
+    glide_to_its_end)."""
     from src.kora.gamestate import hold_screen
     from src.kora.world import offset_to_axial, axial_to_offset
     st, play, band = _autumn()
@@ -2025,11 +2029,25 @@ def test_the_place_bubble_follows_the_week_while_time_runs():
     box = st.__dict__["_march_hover"]
     stale = box[(band.id, goal)][0]
     for _piece in play.renderer.remember_week_steps(st, band.id):
-        # Pendant l'image de la semaine : ce qui se montrait.
+        # Pendant l'image de la semaine : ce qui se montrait ; elle ne le
+        # refait pas (elle tiendrait l'ecran).
         assert objectifs.march_chips(st, band, goal) == first
-    assert box[(band.id, goal)][0] != stale and box[(band.id, goal)][0] == objectifs._march_stamp(st, band)
+    assert box[(band.id, goal)][0] == stale
     st.__dict__.pop("_screen_hold", None)
+    # Entre deux semaines, le travail du moteur ; la bulle garde l'ancien.
+    redo = objectifs.march_redo_steps(st)
+    assert redo is not None
+    for _piece in redo:
+        assert objectifs.march_chips(st, band, goal) == first
+    assert "_march_redo" not in st.__dict__
+    assert box[(band.id, goal)][0] != stale and box[(band.id, goal)][0] == objectifs._march_stamp(st, band)
     assert objectifs.march_chips(st, band, goal) == box[(band.id, goal)][1]
+    # Dans le jeu : la fin de la semaine le confie au moteur (Play._week_done).
+    play.selected = band.id
+    jobs = []
+    play.runner.job = lambda steps, done=None: jobs.append(steps)
+    play._week_done()
+    assert len(jobs) == 1
 
 
 def test_a_dry_reserve_shows_next_weeks_collect():
@@ -2101,13 +2119,32 @@ def test_the_hunger_lines_fit_one_line():
     f = theme.font("petit")
     base = {"out": 30, "dead": 13, "short": 200, "low": 0, "low_at": 30, "winter_in": 20, "winter_end": 33, "stock": 100, "walk": 0, "need": 50}
     cases = [base, {**base, "out": 35}, {**base, "out": 1, "stock": 0}, {**base, "short": 5, "dead": 1}, {**base, "out": None, "short": 0, "low": 3, "low_at": 25}]
-    for prov in cases:
-        words = situations.loss_words(prov)
-        assert words, prov
-        head = f"{situations.DISETTE_HEAD}le clan d'Urraur, {words}"
-        assert f.size(head)[0] <= TOAST_W - 74, head
-        # Une alerte grave s'ecrit en gras (render_objectifs.draw_alerts).
-        assert theme.font("petit_gras").size(f"Le clan d'Urraur : {words}")[0] <= COL_W - 60, words
+    bold = theme.font("petit_gras")
+
+    def shown(font, text, width):
+        # Ce que l'ecran ecrit : la ligne, ou sans "le clan de" si elle ne
+        # tient pas (render.draw_toasts, render_objectifs).
+        return text if font.size(text)[0] <= width else situations.short_who(text)
+
+    # Joue le 2026-12-11 (tour 7) : "Le clan de Nemaemae : -15 cette s..." ;
+    # un nom de 9 lettres au plus (peoples.make_name), des lettres larges.
+    for name in ("Urraur", "Nemaemae", "Mamemamem"):
+        for prov in cases:
+            words = situations.loss_words(prov)
+            assert words, prov
+            head = shown(f, f"{situations.DISETTE_HEAD}le clan de {name}, {words}", TOAST_W - 74)
+            assert f.size(head)[0] <= TOAST_W - 74, head
+            # Une alerte grave s'ecrit en gras (render_objectifs.draw_alerts).
+            line = shown(bold, f"Le clan de {name} : {words}", COL_W - 60)
+            assert bold.size(line)[0] <= COL_W - 60, line
+        # Les autres alertes de la faim (objectifs.alertes, "faim:"), la meme
+        # famille : elles debordaient aussi avec un nom de 9 lettres.
+        # Chacune dans sa police (render_objectifs : gras si "danger").
+        for text, font in ((f"Le clan de {name} meurt de faim", bold), (f"Le clan de {name} se remet de la faim", f),
+                           (f"Le clan de {name} : réserve à la limite", f), (f"La troupe de {name} : collecte insuffisante", f)):
+            assert font.size(shown(font, text, COL_W - 60))[0] <= COL_W - 60, text
+    assert situations.short_who("Disette : la bande d'Ilta, −9 en hiver") == "Disette : Ilta, −9 en hiver"
+    assert situations.short_who("Le clan de Diar : −9 en hiver") == "Diar : −9 en hiver"
 
 
 

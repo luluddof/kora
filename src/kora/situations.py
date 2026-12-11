@@ -1529,6 +1529,18 @@ def _risk_disette(self, state, tid):
 # (food_warning_text : quand, combien, le conseil) est le detail.
 DISETTE_HEAD = "Disette : "
 
+_WHO_WORDS = __import__("re").compile(r"^(Disette : )?(?:[Ll]e clan|[Ll]a bande|[Ll]a troupe) (?:de |d')")
+
+
+def short_who(text: str) -> str:
+    """LA LIGNE QUI NE TIENT PAS, SANS "LE CLAN DE" (2026-12-11, tour 7, joue :
+    "Le clan de Nemaemae : -15 cette semaine" coupe dans la colonne ; un nom
+    de 9 lettres et le moment le plus long debordaient, l'alerte comme la
+    nouvelle) : "Nemaemae : -15 cette semaine", "Disette : Nemaemae, -15 ..." ;
+    la ligne entiere dans la bulle. L'ecran choisit (render_objectifs, render.
+    draw_toasts) : seulement quand la ligne ne tient pas."""
+    return _WHO_WORDS.sub(lambda m: m.group(1) or "", text, count=1)
+
 
 def disette_shown_parts(state, tid: int) -> tuple[str, str]:
     """(la ligne, le detail) du risque de disette tel que l'ecran le montre

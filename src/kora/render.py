@@ -3009,6 +3009,9 @@ class Renderer:
             # 7, le testeur : le risque de disette en cinq lignes) : le detail
             # se lit au survol (plus bas : theme.cut_at).
             lines_max = 1 if toast.get("tip") else most
+            if lines_max == 1 and f.size(text)[0] > text_w:
+                # Trop longue (un nom long) : sans "le clan de" (situations.short_who).
+                text = _situations.short_who(text)
             # Les lignes d'une nouvelle, gardees (une memoire bornee) : la
             # couper a chaque image coutait, le jeu tournant, plus que tout
             # le reste de ce qu'elle dessine.
@@ -3608,19 +3611,9 @@ class Renderer:
         if band is not None and band.tribe_id == state.viewer and not band.village and band.population > 0:
             taken(lambda: card_view(state, band))
             yield
-            # LE LIEU SOUS LA SOURIS (objectifs.march_chips ; 2026-12-10, tour
-            # 7, le testeur : "Y aller 6 sem." tant que le temps tournait, "4
-            # sem." a la pause) : ce que couterait d'y aller cette semaine-ci,
-            # en morceaux (un chemin, une prevision).
-            hover = state.__dict__.get("_march_last")
-            if hover is not None and hover[0] == band.id:
-                go = _objectifs.march_chips_steps(state, band, hover[1], hover[2])
-                while True:
-                    try:
-                        taken(lambda: next(go))
-                    except StopIteration:
-                        break
-                    yield
+        # Le lieu sous la souris ne se refait pas ici (l'ecran tenu attendait
+        # son chemin : la semaine glissait en retard) : entre deux semaines
+        # (objectifs.march_redo_steps, Play._week_done).
         taken(lambda: hud_date(state))
 
     def draw_hud(self, state: GameState, selected_id=None) -> None:

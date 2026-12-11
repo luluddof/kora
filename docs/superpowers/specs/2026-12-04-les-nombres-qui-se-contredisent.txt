@@ -2040,3 +2040,127 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
       la charge (test_carte_graphique::test_assez_rapide_pour_60_images,
       test_pause_et_saison::test_a_march_stops_where_the_band_is : passe
       seul). Apres la fusion avec essai/assemblage 6014dc5 : la suite.
+
+10.14 bis  APRES LA FUSION AVEC L'ASSEMBLAGE (2026-12-11)
+
+    LA FUSION (essai/assemblage 6014dc5 dans essai/nombres, 3a63ce3)
+    - events._chip_text : les deux intentions. La carte en donnees (l'arbre :
+      "ce qui est dit -> ce qui arrive") et les vivres qui arrivent (moi :
+      "+3 vivres (reserve presque pleine)", "rien (reserve pleine)").
+    - gamestate : la semaine montree du temps (shown_between_weeks,
+      shown_tick) gardee, et le detail d'une ligne du journal (note(...,
+      detail=)).
+    - partie._plan_frame : celui du temps (un travail de l'ecran repart quand
+      le moment de la partie change : la semaine, le pas, les lieux, chaque
+      bande, sa place et son chemin : Play._job_moment). Mes gardes de bande
+      partie y sont retirees (le moment les couvre : une bande nee ou partie
+      change le moment) ; mes copies et sauts dans les boucles en morceaux
+      restent (la semaine du monde en morceaux n'a pas de moment). Les deux
+      se completent.
+    - tests/test_arbre_et_textes_coupes : les attentes des deux.
+
+    CE QUE LA FUSION A CASSE, ET SA CORRECTION
+    - tests/test_pause_et_saison::test_a_pause_that_comes_alone_lets_the_
+      week_glide_to_its_end (du temps) echouait sur le code fusionne, a
+      chaque fois ; il passe sur 6014dc5. Cherche fichier par fichier dans
+      une copie de 6014dc5 : la cause est mon point 4. L'image de la semaine
+      (Renderer.remember_week_steps, l'ecran tenu) refaisait le lieu sous la
+      souris : un chemin et une prevision en morceaux ; sur une machine lente
+      (un morceau par image), la semaine montree attendait ce chemin, et les
+      bandes glissaient en retard. Pourquoi je ne l'ai pas vu : j'ai joue a la
+      vitesse de ma machine, ou ces morceaux tiennent dans une image.
+    - Corrige : le lieu sous la souris se refait ENTRE DEUX SEMAINES, un
+      travail du moteur (objectifs.march_redo_steps ; Play._week_done le
+      confie a sim.TickRunner.job), la partie immobile, en morceaux, APRES que
+      la semaine s'est montree ; pendant ce travail, la bulle garde ce
+      qu'elle disait ("_march_redo"). Le glissement n'attend plus rien. Le
+      test du point 4 (test_the_place_bubble_follows_the_week_while_time_
+      runs) le dit ainsi : l'image de la semaine ne le refait pas, le
+      travail d'entre deux semaines le refait, la bulle garde l'ancien
+      pendant.
+    - REGLE (pour ajouter-un-systeme, section 4, avec celle des boucles en
+      morceaux) : "Ce que la souris montre ne se calcule pas dans l'image
+      tenue de la semaine (Play._week_picture) : elle ne prend que ce que
+      l'ecran montre a chaque semaine. Le reste se refait entre deux semaines
+      (un travail du moteur, TickRunner.job), et l'ecran garde l'ancien
+      pendant."
+    - test_pause_et_saison::test_a_march_stops_where_the_band_is (du temps)
+      echoue aussi sur 6014dc5, dans une copie : 3 fois sur 3 (la bande hors
+      de la vue apres look_band_free, deux fois ; un clic sur la bande qui ne
+      l'arrete pas, une fois). Sur le code final : passe une fois, echoue 3
+      fois sur 3 ensuite, de meme. Pas de ce chantier : a trancher a
+      l'assemblage.
+
+    JOUE APRES LA FUSION (tools/partie_pilotee.py, 1536x864, copies des
+    parties du testeur, APPDATA isole, moteur full_speed)
+    - L'an 6 (m_an6) : le conseil "Scinder" choisit la moitie qui part (le
+      clan de Nemaemae, 24 : "-12 en hiver", "Au repere : 2 semaines") ; Tab :
+      Nearsen 25, Diar 14, la bande du chef 30. La "Pause : faim" du temps
+      vient a la semaine 21. Semaine 37 : la nouvelle "Disette : le clan de
+      Diar, -9 en hiver" tient sur une ligne, le detail sous la souris ; la
+      ligne du Journal a la meme bulle.
+    - DEFAUT TROUVE EN JOUANT (m_an6, semaine 47) : "Le clan de Nemaemae :
+      -15 cette s..." coupe dans la colonne de gauche. Pourquoi la methode ne
+      l'a pas vu : le test des lignes de la faim n'essayait qu'un nom court
+      ("Urraur"). La meme famille ailleurs : la nouvelle (300 points pour
+      286), et les autres alertes de la faim ("meurt de faim", "se remet de
+      la faim", "reserve a la limite", la troupe "la collecte ne suffit
+      pas"), avec un nom de 9 lettres (peoples.make_name : 9 au plus).
+      Corrige : une ligne qui ne tient pas perd "le clan de"
+      (situations.short_who : "Nemaemae : -15 cette semaine", "Disette :
+      Nemaemae, -15 ..."), la ligne entiere dans la bulle ; la troupe dit
+      "collecte insuffisante". Le test (test_the_hunger_lines_fit_one_line)
+      essaie des noms de 6, 8 et 9 lettres et chaque alerte de la faim dans
+      sa police. Rejoue (m_an6b, les 57 memes ordres) : la ligne entiere ;
+      l'image d'avant et d'apres cote a cote ; la bulle donne la phrase.
+    - DEFAUT TROUVE EN JOUANT (sa partie, m_sa, an 1 semaine 43) : sous la
+      jauge "epuises dans 12 sem.", a cote la pastille "-4 en hiver" ; et la
+      collecte "-0 de plus / sem." en vert, la reserve qui baisse. Corrige :
+      la note de la jauge prend le moment de la pastille
+      (situations.dead_moment) : "vide en hiver (12 sem.)" ; "epuises dans N
+      sem." seulement bientot, avant l'hiver, ou sans hiver. La collecte :
+      un manque de moins d'un vivre dit "il manque moins de 1 / sem."
+      (alerte) ; un surplus de moins d'un vivre, "tout juste assez".
+    - Rejoue sur le code final (m_sa2, sa partie, la souris sur un lieu, la
+      vitesse 1, puis Espace apres la "Pause : faim") : semaines 42, 43, 46,
+      48, 50, 52 ; la bulle passe de "s'il reste : -4" a "-3" avec la date ;
+      la jauge "vide en hiver (12 sem.)" puis "vide au printemps (8 sem.)" ;
+      a la semaine 48, la jauge, la pastille ("-3 au printemps"), l'alerte,
+      la nouvelle et la bulle disent la meme chose. La pire image : 32 ms.
+
+    PREUVES APRES LA FUSION
+    - L'empreinte (tools/empreinte.py check) : robot IDENTIQUE sur 417
+      semaines, repos IDENTIQUE sur 313, sur 3a63ce3 et sur le code final.
+    - Le plan d'hiver, fonction contre fonction (15 plans) : identiques, sauf
+      "goes". La prevision (746 lignes) : identique, sauf "next".
+    - Accents (--dry) : 0 texte a changer.
+    - Les tests des fichiers touches (test_nombres, test_hivers,
+      test_arbre_et_textes_coupes, test_promesses_et_bords,
+      test_corrections_testeur, test_tutoriel, test_pause_et_saison,
+      test_le_temps_et_les_gestes, test_image_du_geste, test_architecture,
+      test_moteur, test_corrections_moteur) : 309 passent, 2 echouent (les
+      deux de l'assemblage dits ici). Deux tests de
+      test_nombres lisaient la fin de "ligne | bulle" : ils lisent la ligne.
+      test_promesses_et_bords::test_closing_tribe_gives_back_the_view_or_
+      keeps_the_players echoue : le tour 7 du temps (8feb4c2, "la camera ne
+      bouge jamais seule") a retire le glissement de la vue a l'ouverture de
+      Tribu, ce test l'attend encore ; il echoue de meme sur 6014dc5 ; a
+      trancher a l'assemblage. La suite entiere n'a pas ete relancee apres
+      la fusion.
+
+    CE QUI RESTE IMPARFAIT
+    - La carte du grand troupeau dans sa partie n'a pas ete rejouee apres la
+      fusion (le test seulement) : l'evenement ne revenait pas.
+    - La bulle du lieu change une image ou deux apres la date sur une
+      machine lente (le travail d'entre deux semaines) ; la semaine
+      suivante attend ce travail (le temps un peu plus lent, la souris sur un
+      lieu, sur une machine lente).
+    - Les cartes d'evenement disent encore "(ici N)" a cote d'un nombre.
+    - La camera ne va pas au repere apres Scinder (la moitie est choisie, le
+      repere marque ; la vue ne bouge pas : la regle du temps).
+    - La bulle d'une ligne du Journal garde les semaines du jour ou la
+      nouvelle a ete ecrite.
+    - Le README dit encore "vivres (en semaines)" (pas touche : au
+      coordinateur).
+    - test_notes attend notes.py write (au coordinateur) ; deux mesures de
+      temps echouent sous la charge de la machine (passent seules).
