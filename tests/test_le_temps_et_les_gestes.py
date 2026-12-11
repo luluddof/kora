@@ -775,7 +775,7 @@ def test_a_band_under_its_card_shows_through_and_under_the_column_has_a_marker(m
     _frames(play, 20)
     assert play.renderer.band_hits["box"] == card, "la fiche reste à sa place"
     assert play.renderer.finder is None, "sous sa fiche : pas de repere, le jeton se voit"
-    assert play.renderer._card_seen["alpha"] <= layout.CARD_FADE + 0.01
+    assert play.renderer.card_windows, "le jeton se voit par une fenêtre de la fiche (tour 8 bis)"
     column = play.renderer.goal_box
     assert column is not None
     hidden = find(column)

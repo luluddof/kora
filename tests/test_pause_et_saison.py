@@ -1383,10 +1383,12 @@ def test_a_march_stops_where_the_band_is(monkeypatch):
     _click(monkeypatch, play, token)
     _applied(play)
     assert not band.path and play.selected == band.id
-    # Arretee : un clic la dechoisit, comme avant.
+    # Arretee : un clic la garde choisie (2026-12-11, tour 8 bis, le testeur
+    # A : qui la recliquait pour la reprendre en main la perdait) ; Echap la
+    # dechoisit.
     _wait(play)
     _click(monkeypatch, play, token)
-    assert play.selected is None
+    assert play.selected == band.id
     # Le double clic qui la choisit ne l'arrete pas.
     march()
     play.selected = None

@@ -112,9 +112,9 @@ from src.kora.layout import (  # noqa: F401
     BAND_CARD_W,
     BAND_HINT,
     BAND_ROW,
-    CARD_FADE,
-    CARD_FADE_S,
     CARD_HOLD,
+    CARD_WINDOW_HOLD,
+    pawn_rect,
     CARD_LEFT_MIN,
     COMMERCE_TAB,
     card_hides,
@@ -371,6 +371,21 @@ def _pace_text(rate: float) -> str:
     if rate >= 2.95:
         return str(round(rate))
     return f"{rate:.1f}".replace(".", ",").replace(",0", "")
+
+
+
+def _window_through(seen, mx: int, my: int, now: float):
+    """Une fenetre dans une dalle posee sur la carte (la fiche de la bande,
+    une nouvelle ; 2026-12-11, tour 8 bis) : seen, [(instant, fenetres)] des
+    dernieres images. "map" si le point y etait a chaque image des
+    CARD_WINDOW_HOLD dernieres secondes (le clic va a la carte) ; "wait" si
+    une fenetre s'y est ouverte ou fermee pendant ce temps ; None : aucune."""
+    hist = [(t, w) for t, w in seen if now - t <= CARD_WINDOW_HOLD + 1e-6]
+    inside = [any(_contains(r, mx, my) for r in w) for _t, w in hist]
+    if not any(inside):
+        return None
+    old_enough = bool(hist) and now - hist[0][0] >= CARD_WINDOW_HOLD * 0.8
+    return "map" if all(inside) and old_enough else "wait"
 
 
 class Renderer:
@@ -1342,6 +1357,7 @@ class Renderer:
         self.draw_fight_marks(state, globe_yaw, globe_pitch, zoom, open_fight, globe_roll)
         render_situations.draw_on_map(self, state, globe_yaw, globe_pitch, zoom, globe_roll)
         render_battle.draw_on_map(self, state, globe_yaw, globe_pitch, zoom, globe_roll)
+        self.advice_edge = None
         if selected_id is not None and selected_id in state.bands:
             self.draw_path(
                 state,
@@ -1437,7 +1453,13 @@ class Renderer:
         # carte que son clic venait d'ouvrir).
         veiled = ui.get("event_open") is not None or ui.get("found") is not None or ui.get("situation_open") is not None
         engine = getattr(self, "engine_rows", None)
-        if engine:
+        self.engine_box = None
+        # F3 SE TAIT SOUS UNE FENETRE QUI ARRETE LE TEMPS (2026-12-11, tour 8
+        # bis, les deux testeurs : F3 sur le titre de la decision choisie ; le
+        # but d'un choix de carte coince sous elle) : le temps y est arrete,
+        # elle n'a rien a dire. Le menu (Echap) aussi.
+        big = menu_open or any((getattr(self, s.hits, None) or {}).get("box") for s in screens.SCREENS)
+        if engine and not veiled and not big:
             # F3, sous les bulles de la barre (le bouton 5 : la sienne passait dessous).
             self.draw_engine(engine)
         if self.finder_tip is not None and not veiled:
@@ -1478,6 +1500,7 @@ class Renderer:
         rects.append((getattr(self, "fight_hits", None) or {}).get("box"))
         rects.append((getattr(self, "battle_hits", None) or {}).get("box"))
         rects.append((getattr(self, "tuto_hits", None) or {}).get("box"))
+        rects.append((getattr(self, "advice_edge", None) or (None,))[0])
         modes = getattr(self, "mode_hits", None) or {}
         rects.append(modes.get("button"))
         rects.extend((modes.get("items") or {}).values())
@@ -1673,8 +1696,9 @@ class Renderer:
         if band is None or band.tribe_id != state.viewer or band.village:
             # Un village se gere dans son ecran (render_village.py).
             self.band_hits = {}
-            # Rouverte, elle repart pleine (card_fade).
+            # Rouverte : une fiche neuve, sans fenetres d'avant.
             self._card_seen = None
+            self.card_windows = []
             return
         info, lines, gauges, (slot_text, slot_col, slot_tip), chips = card_view(state, band)
         w, h = self.screen.get_size()
@@ -1712,27 +1736,29 @@ class Renderer:
             # Le panneau ouvert prend la place : la fiche revient quand il se ferme.
             self.band_hits = {}
             self._card_seen = None
+            self.card_windows = []
             return
         self.band_hits = layout
         bx, by, bw, bh = layout["box"]
-        # SA CHOSE DESSOUS, ELLE S'EFFACE (card_fade) : le jeton, le but de la
-        # marche, le repere du conseil (dessines juste avant : pawn_spots,
-        # card_things) se voient au travers ; la souris venue sur elle la rend
-        # pleine.
+        # SA CHOSE DESSOUS SE VOIT PAR UNE FENETRE (2026-12-11, tour 8 bis ;
+        # avant, la fiche s'effacait toute : son texte pale se lisait mal sur
+        # la savane, et le clic sur le but vu au travers appuyait sur « Lever
+        # le camp »). Le jeton, le but de la marche, le repere du conseil
+        # (dessines juste avant : pawn_spots, card_things) se voient chacun
+        # par un trou rond, cercle de son cadre ; le reste de la fiche reste
+        # plein et lisible. CE QU'ON VOIT EST CE QU'ON CLIQUE : un clic dans
+        # une fenetre va a la carte (card_through).
         pawn = (getattr(self, "pawn_spots", None) or {}).get(band.id)
-        hid = card_hides(layout["box"], pawn, getattr(self, "card_things", ()))
-        alpha = self.card_fade(band.id, layout["box"], bool(hid))
         area = pygame.Rect(layout["box"]).clip(self.screen.get_rect())
-        under = self.screen.subsurface(area).copy() if alpha < 0.999 and area.w > 0 and area.h > 0 else None
+        hid = [tuple(pygame.Rect(r).clip(area)) for r in card_hides(layout["box"], pawn, getattr(self, "card_things", ()))]
+        hid = [r for r in hid if r[2] > 4 and r[3] > 4]
+        self.card_windows = hid
+        self.card_fresh_update(band.id, layout["box"], hid)
+        under = self.screen.subsurface(area).copy() if hid and area.w > 0 and area.h > 0 else None
         try:
             self._band_card_body(state, band, layout, info, lines, gauges, slot_text, slot_col, slot_tip, chips, place, head_two, rest, slot, small)
         finally:
             if under is not None:
-                # La carte au travers : ce qui etait dessous, par-dessus la
-                # fiche, a (1 - alpha) ; sa chose, nette.
-                under.set_alpha(int(255 * (1.0 - alpha)))
-                self.screen.blit(under, area.topleft)
-                under.set_alpha(None)
                 for rx, ry, rw, rh in hid:
                     cut = pygame.Rect(rx - area.x, ry - area.y, rw, rh).clip(pygame.Rect(0, 0, area.w, area.h))
                     if cut.w > 0 and cut.h > 0:
@@ -1741,24 +1767,23 @@ class Renderer:
                         piece = pygame.Surface(cut.size, pygame.SRCALPHA)
                         piece.blit(under, (0, 0), cut)
                         mask = pygame.Surface(cut.size, pygame.SRCALPHA)
-                        pygame.draw.rect(mask, (255, 255, 255, 255), mask.get_rect(), border_radius=min(cut.w, cut.h) // 2)
+                        radius = min(cut.w, cut.h) // 2
+                        pygame.draw.rect(mask, (255, 255, 255, 255), mask.get_rect(), border_radius=radius)
                         piece.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
-                        self.screen.blit(piece, (area.x + cut.x, area.y + cut.y))
+                        at = (area.x + cut.x, area.y + cut.y)
+                        self.screen.blit(piece, at)
+                        # Le bord de la fenetre : elle se lit comme un trou
+                        # dans la fiche, pas comme un morceau qui manque.
+                        pygame.draw.rect(self.screen, C.bois_clair, (*at, cut.w, cut.h), 2, border_radius=radius)
 
-    def card_fade(self, band_id: int, box: tuple, hides: bool) -> float:
-        """L'OPACITE DE LA FICHE DE LA BANDE (2026-12-11, huitieme tour). Elle
-        ne bouge jamais ; quand sa chose est dessous (hides : le jeton, le but,
-        le repere du conseil) et que la souris n'est pas venue sur elle, elle
-        s'efface jusqu'a CARD_FADE, en CARD_FADE_S secondes, et sa chose se
-        voit. LA SOURIS VENUE sur elle ou a CARD_HOLD pixels la rend pleine :
-        on allait cliquer un de ses ordres. Venue : la fiche ouverte (ou une
-        autre bande choisie) sous la souris, elle n'y est pas encore venue
-        (un clic sur une bande la, la fiche s'ouvre dessus : le jeton reste
-        visible) ; elle y vient en sortant puis en revenant, ou en bougeant de
-        16 pixels. Pendant un geste de la camera, la souris tient la carte :
-        pas venue. self.card_fresh : (l'instant, la boite) d'une fiche ouverte
-        sous la souris ; un clic sur elle pendant GHOST_CLICK ne donne pas
-        d'ordre (partie_carte : le second clic d'un double clic par reflexe)."""
+    def card_fresh_update(self, band_id: int, box: tuple, windows) -> None:
+        """La fiche ouverte sous la souris, ou une autre bande dans la fiche
+        deja ouverte (Scinder, Suivante) : ses boutons ont change de sens sous
+        la souris ; self.card_fresh (l'instant, la boite) : un clic sur elle
+        pendant partie_carte.FRESH_CARD ne donne pas d'ordre (le second clic
+        d'un double clic par reflexe). Et l'histoire de ses fenetres
+        (card_through : une fenetre qui vient de s'ouvrir ou de se fermer sous
+        la souris ne prend pas le clic)."""
         now = getattr(self, "ui_now", None)
         if now is None:
             now = time.perf_counter()
@@ -1766,24 +1791,34 @@ class Renderer:
         near = _contains(_grow(box, CARD_HOLD), *mouse) and not getattr(self, "camera_busy", False)
         seen = getattr(self, "_card_seen", None)
         if seen is None or seen["band"] != band_id:
-            # Ouverte sous la souris : pas encore venue. Une autre bande dans
-            # la fiche deja ouverte (Scinder, Suivante) : la souris y etait,
-            # elle y reste venue ; mais ses boutons ont change de sens sous
-            # elle (card_fresh).
-            came = not near or (seen is not None and seen["came"])
-            alpha = seen["alpha"] if seen is not None else 1.0
-            seen = self._card_seen = {"band": band_id, "alpha": alpha, "t": now, "came": came, "at": mouse}
+            self._card_seen = {"band": band_id}
             self.card_fresh = (now, tuple(box)) if near else None
-        if not near:
-            seen["came"] = True
-        elif not seen["came"] and math.hypot(mouse[0] - seen["at"][0], mouse[1] - seen["at"][1]) >= 16:
-            seen["came"] = True
-        want = CARD_FADE if hides and not (near and seen["came"]) else 1.0
-        step = max(0.0, now - seen["t"]) / CARD_FADE_S * (1.0 - CARD_FADE)
-        seen["t"] = now
-        a = seen["alpha"]
-        seen["alpha"] = max(want, a - step) if a > want else min(want, a + step)
-        return seen["alpha"]
+            self._windows_seen = []
+        hist = [(t, w) for t, w in getattr(self, "_windows_seen", ()) if now - t <= CARD_WINDOW_HOLD]
+        hist.append((now, list(windows)))
+        self._windows_seen = hist
+
+    def card_through(self, mx: int, my: int, now: float):
+        """UN CLIC SUR LA FICHE DE LA BANDE, DANS UNE DE SES FENETRES (draw_band_card)
+        : "map" s'il y etait a chaque image des CARD_WINDOW_HOLD dernieres
+        secondes (le clic va a la carte, ce qu'on y voit) ; "wait" si une
+        fenetre s'y est ouverte ou fermee pendant ce temps (une bande qui
+        marche sous les boutons : ni la carte ni le bouton) ; None sinon (la
+        fiche prend le clic, comme avant)."""
+        box = (getattr(self, "band_hits", None) or {}).get("box")
+        if box and _contains(box, mx, my):
+            return _window_through(getattr(self, "_windows_seen", ()), mx, my, now)
+        # Les fenetres des nouvelles (draw_toasts : vos bandes dessous).
+        return _window_through(getattr(self, "_toast_windows_seen", ()), mx, my, now)
+
+    def _my_pawn_rects(self) -> list:
+        """Les jetons de vos bandes a cette image (et leur nombre) : ce qu'une
+        dalle posee sur la carte (une nouvelle) laisse voir par une fenetre."""
+        state = getattr(self, "_legend_state", None)
+        spots = getattr(self, "pawn_spots", None) or {}
+        if state is None:
+            return []
+        return [pawn_rect(p) for bid, p in spots.items() if bid in state.bands and state.bands[bid].tribe_id == state.viewer]
 
     def _band_card_body(self, state, band, layout, info, lines, gauges, slot_text, slot_col, slot_tip, chips, place, head_two, rest, slot, small) -> None:
         """Le dessin de la fiche de la bande, a sa place (draw_band_card)."""
@@ -1807,6 +1842,10 @@ class Renderer:
             theme.text(self.screen, place, "mini", C.cendre, (bx + bw - 18 - pw, by + 15), pw)
             gy = by + 42
         mx, my = fenetres.pointer()
+        if any(_contains(r, mx, my) for r in getattr(self, "card_windows", ())):
+            # La souris dans une fenetre de la fiche : elle est sur la carte
+            # (rien de la fiche ne s'allume, aucune de ses bulles).
+            mx, my = -9999, -9999
         tips = []
         # Les jauges, et leur bulle au survol (la note en entier, le calcul).
         gap = 16
@@ -1860,7 +1899,10 @@ class Renderer:
         top = yy
         self.band_hits["advice"] = None
         if chips:
-            rects = draw_chips(self.screen, chips, bx + 22, yy - 3, bw - 44)
+            # Un pixel sous la ligne du dessus (2026-12-11, tour 8 bis, le
+            # testeur A : « Ici : Campement ... » rognee par le bas, les
+            # pastilles posees 3 pixels dans elle).
+            rects = draw_chips(self.screen, chips, bx + 22, yy + 1, bw - 44)
             # LE CONSEIL QUI NOMME UN LIEU : un clic sur sa pastille, la
             # camera glisse jusqu'a son repere (render.draw_advice_marks ;
             # sous la fiche, on ne le voyait pas).
@@ -1872,7 +1914,7 @@ class Renderer:
                     # le dit en une ligne ; 2026-12-09, tour 6) : passe avant
                     # la bulle de la place fixe.
                     hint = [(ADVICE_HINT, C.cendre, "mini")] if mark is not None else []
-                    tips.insert(0, (rect, [("Le conseil", C.os, "petit_gras")] + render_objectifs.food_tip_rows(food["advice_rows"]) + hint))
+                    tips.insert(0, (rect, render_objectifs.food_tip_rows(food["advice_rows"]) + hint))
                 if tone == "conseil" and rect is not None and mark is not None:
                     self.band_hits["advice"] = (rect, mark)
                     if _contains(rect, mx, my):
@@ -1883,7 +1925,10 @@ class Renderer:
             if k == len(slot[:SLOT_ROWS]) - 1 and len(slot) > SLOT_ROWS:
                 row = row.rstrip(" .,;:") + " …"
             elif chips and len(theme.wrap(small, slot_text, bw - 40)) > 1:
-                row = row.rstrip(" .,;:") + " …"
+                # UNE LIGNE QUI SE LIT ENTIERE (2026-12-11, tour 8 bis, le
+                # testeur B : « ...dans environ 52 semaines, au printemps … ») :
+                # sans ses dernieres precisions, plutot que coupee.
+                row = theme.fit_clauses(small, slot_text, bw - 40)
             theme.text(self.screen, row, "petit", slot_col, (bx + 24, yy + 18 * k), bw - 40)
         yy = top
         if slot_tip:
@@ -1911,7 +1956,20 @@ class Renderer:
             icon = "torche" if key == "camp" and band.kind == "armee" else BAND_ICONS.get(key)
             # Fonder le village, quand c'est possible : le but du debut, en avant.
             rank = "principal" if key == "village" and on and band.kind != "armee" else "second"
-            theme.button(self.screen, rect, head, rank, on, hover, icon_key=icon, key_hint=key_hint, role="bouton_petit")
+            armed = key == "camp" and getattr(self, "camp_armed", None) == band.id
+            # LE MOMENT DE DEPOSER SE VOIT (objectifs.deposit_now ; 2026-12-11,
+            # tour 8 bis) : le conseil dit Deposer et la reserve est pleine,
+            # le bouton s'allume.
+            ready = key == "deposit" and on and _objectifs.deposit_now(state, band)
+            if ready and _contains(rect, mx, my):
+                hint = "La réserve est pleine : Déposer garde le reste pour l'hiver (le conseil)."
+            if armed:
+                # LEVER LE CAMP SE CONFIRME (partie_carte.camp_lift) : le
+                # premier appui l'arme, le second le leve.
+                head = "Confirmer ?"
+                if _contains(rect, mx, my):
+                    hint = "Lever le camp : un second appui le lève (le campement disparaît)."
+            theme.button(self.screen, rect, head, rank, on, hover, icon_key=icon, key_hint=key_hint, role="bouton_petit", active=armed or ready)
         # ARRETER LA MARCHE (2026-12-08, cinquieme tour : rien ne l'arretait ;
         # un clic sur la bande, ou Echap, la dechoisissait seulement, et une
         # marche de 4 semaines partie par erreur l'a menee en savane en plein
@@ -1954,14 +2012,24 @@ class Renderer:
             self._memo(key, rows)
         th = 12 + 18 * len(rows)
         top = max(HUD_HEIGHT + 4, by - th - 6)
-        theme.panel(self.screen, (bx, top, bw, th), "peau")
-        for k, row in enumerate(rows):
-            theme.text(self.screen, row, "mini", col, (bx + 16, top + 6 + 18 * k), bw - 32)
+        # PAR-DESSUS LA COLONNE (2026-12-11, tour 8 bis, le testeur B : juste
+        # apres Scinder, l'aide du bouton, posee au-dessus de la fiche, etait
+        # sous « Le chemin du premier village », dessinee apres elle) : elle se
+        # dessine avec les bulles de la fiche (draw_card_tip).
+        self.card_hint_panel = ((bx, top, bw, th), rows, col)
 
     def draw_card_tip(self) -> None:
         """La bulle d'une jauge ou de la place fixe de la fiche de l'unite,
         au survol (draw_band_card la prepare) : par-dessus la carte et ses
-        fiches, a cote de ce qu'elle explique (jamais dessus)."""
+        fiches, a cote de ce qu'elle explique (jamais dessus). D'abord l'aide
+        longue d'un bouton de la fiche (card_hint_panel), au-dessus d'elle."""
+        hint = getattr(self, "card_hint_panel", None)
+        self.card_hint_panel = None
+        if hint is not None:
+            (hx, top, hw, th), rows, col = hint
+            theme.panel(self.screen, (hx, top, hw, th), "peau")
+            for k, row in enumerate(rows):
+                theme.text(self.screen, row, "mini", col, (hx + 16, top + 6 + 18 * k), hw - 32)
         tip = getattr(self, "card_tip", None)
         if not tip:
             return
@@ -1971,7 +2039,23 @@ class Renderer:
             return
         rows, rect = tip
         chips = render_objectifs.has_chips(rows)
-        theme.tooltip(self.screen, rows, rect[0], rect[1] - 140, render_objectifs.FOOD_TIP_W if chips else 380, avoid=rect, terms=False if chips else None)
+        # LA BULLE NE CACHE PAS LES JAUGES (2026-12-11, tour 8 bis, le
+        # testeur A : la bulle du conseil, posee au-dessus de sa pastille,
+        # couvrait la jauge des vivres) : sous les jauges, elle evite aussi
+        # leur rangee.
+        avoid = rect
+        gauges = [g for g in ((getattr(self, "band_hits", None) or {}).get("gauges") or ()) if g and g[1] < rect[1]]
+        if gauges:
+            x0 = min([rect[0]] + [g[0] for g in gauges])
+            x1 = max([rect[0] + rect[2]] + [g[0] + g[2] for g in gauges])
+            y0 = min(g[1] for g in gauges)
+            avoid = (x0, y0, x1 - x0, rect[1] + rect[3] - y0)
+        width = render_objectifs.FOOD_TIP_W if chips else 380
+        if avoid is rect:
+            theme.tooltip(self.screen, rows, rect[0], rect[1] - 140, width, avoid=rect, terms=False if chips else None)
+            return
+        mx, my = pygame.mouse.get_pos()
+        theme.tooltip(self.screen, rows, mx, my, width, near=(mx, my), hard=[avoid], top=HUD_HEIGHT + 8, terms=not chips)
 
     def draw_trade_marks(self, state: GameState, yaw, pitch, roll, gcx, gcy, focal, dist) -> None:
         """Mode Commerce : sur chaque village connu, les biens que son peuple
@@ -2748,6 +2832,14 @@ class Renderer:
                 continue
             ex, ey = int(end[0]), int(end[1])
             theme.dotted(self.screen, (int(bx), int(by)), (ex, ey), C.savoir, gap=7, r=2)
+            if not (8 <= ex - 15 and ex + 15 <= sw - 8 and HUD_HEIGHT + 8 <= ey - 15 and ey + 15 <= sh - 8):
+                # LE REPERE AU BORD DE L'ECRAN (2026-12-11, tour 8 bis, le
+                # testeur A : « ½ · 3 sem. » colle au bord bas, son rond coupe,
+                # une fois sur cinq) : il se pose en dedans, sa pointe vers le
+                # vrai lieu ; un clic y mene la camera (advice_edge,
+                # partie_carte : look_advice_free), pas la bande.
+                self._advice_edge(mark, ex, ey, bx, by, keep)
+                continue
             # La ligne, pour la fiche de la bande : un point tous les 16 pixels.
             line = getattr(self, "card_line", None)
             if line is not None:
@@ -2784,6 +2876,56 @@ class Renderer:
             if keep is not None:
                 keep.append((ex - 15, ey - 15, 30, 30))
             _note_thing(self, (ex - 15, ey - 15, 30, 30))
+
+    def _mark_label(self, mark) -> tuple:
+        """Le texte du repere du conseil (« ½ · 3 sem. ») et son cout (« −2 »)."""
+        text = ("½ · " if mark.get("half") else "") + f"{mark['weeks']} sem."
+        return text, (f"−{mark['dead']}" if mark.get("dead") else "")
+
+    def _advice_edge(self, mark, ex: int, ey: int, bx: float, by: float, keep) -> None:
+        """Le repere du conseil dont le rond sortirait de l'ecran : un rond en
+        dedans (au plus pres de son lieu, hors de l'interface : finder_covers,
+        en glissant vers la bande s'il le faut), une pointe vers le lieu, son
+        etiquette ; self.advice_edge = (rectangle, lieu) : un clic y mene la
+        camera (look_advice_free)."""
+        sw, sh = self.screen.get_size()
+        covers = self.finder_covers() + [(0, 0, sw, HUD_HEIGHT + 4)]
+        px, py = max(26.0, min(sw - 26.0, ex)), max(HUD_HEIGHT + 26.0, min(sh - 26.0, ey))
+        span = max(1.0, math.hypot(bx - px, by - py))
+        sx, sy = (bx - px) / span, (by - py) / span
+        for _ in range(120):
+            rect = (int(px) - 18, int(py) - 18, 36, 36)
+            if not any(theme.overlap(rect, c) for c in covers) and rect[0] >= 4 and rect[1] >= HUD_HEIGHT + 4 and rect[0] + 36 <= sw - 4 and rect[1] + 36 <= sh - 4:
+                break
+            px, py = px + sx * 8, py + sy * 8
+        cx, cy = int(px), int(py)
+        pygame.draw.circle(self.screen, C.nuit, (cx, cy), 14)
+        pygame.draw.circle(self.screen, C.savoir, (cx, cy), 12)
+        self.screen.blit(theme.icon("zones", 16, C.nuit), (cx - 8, cy - 8))
+        dx, dy = ex - cx, ey - cy
+        n = max(1e-6, math.hypot(dx, dy))
+        ux, uy = dx / n, dy / n
+        tip = (cx + ux * 24, cy + uy * 24)
+        head = [tip, (cx + ux * 15 - uy * 6, cy + uy * 15 + ux * 6), (cx + ux * 15 + uy * 6, cy + uy * 15 - ux * 6)]
+        pygame.draw.polygon(self.screen, C.savoir, head)
+        pygame.draw.polygon(self.screen, C.nuit, head, 1)
+        font = theme.font("petit_gras")
+        text, cost = self._mark_label(mark)
+        tw, th = font.size(text)
+        cw = (font.size(cost)[0] + 17) if cost else 0
+        label = self._route_label_place((tw + cw, th), cx + 6, cy)
+        if label is not None:
+            lx, ly, lw, lh = label
+            self._outlined_text(font, text, C.os, lx + tw / 2, ly + lh / 2)
+            if cost:
+                self.screen.blit(theme.icon("danger", 13, C.mauvais), (lx + tw + 3, ly + (lh - 13) // 2))
+                self._outlined_text(font, cost, C.mauvais, lx + tw + 17 + font.size(cost)[0] / 2, ly + lh / 2)
+            _note_thing(self, (lx - 2, ly - 2, lw + 4, lh + 4))
+        rect = (cx - 18, cy - 18, 36, 36)
+        self.advice_edge = (rect, mark["hex"])
+        if keep is not None:
+            keep.append(rect)
+        _note_thing(self, rect)
 
     def _place_tags(self, tags: list, pawns: list, marching: dict | None = None) -> list:
         """Les nombres des jetons, poses (label_spot) : vos bandes et la bande
@@ -3070,6 +3212,8 @@ class Renderer:
         la fin de sa vie ("life", 4 secondes sinon)."""
         self.toast_hits = []
         self.toast_rects = []
+        self.toast_windows = []
+        self.toasts_held = False
         w, h = self.screen.get_size()
         side = getattr(self, "side_hits", {}) or {}
         card = (getattr(self, "band_hits", {}) or {}).get("box")
@@ -3134,6 +3278,12 @@ class Renderer:
         if bw <= 0 or bh <= 0 or any(b and b[2] and boxr.colliderect(b) for b in big):
             return
         clip = self.screen.get_clip()
+        # VOS BANDES SOUS LES NOUVELLES SE VOIENT (2026-12-11, tour 8 bis, le
+        # testeur A : une nouvelle cachait sa bande, on ne voyait que le haut
+        # de son jeton) : par une fenetre, comme sous la fiche de la bande.
+        mine = [r for r in self._my_pawn_rects() if boxr.colliderect(pygame.Rect(r).inflate(12, 12))]
+        area = boxr.inflate(12, 12).clip(self.screen.get_rect())
+        under = self.screen.subsurface(area).copy() if mine and area.w > 0 and area.h > 0 else None
         self.screen.set_clip(pygame.Rect(bx - 6, by - 6, bw + 12, bh + 12).clip(clip))
         # LA PILE NE SE RESSERRE PAS SOUS LA SOURIS (2026-12-08, cinquieme
         # tour, le testeur : un clic vise sur "Un savoir est à votre portée"
@@ -3187,6 +3337,30 @@ class Renderer:
                 self.toast_hits.append((seen, toast))
             kept[key] = ((x - slide, y, cw, th), d)
         hold.keep(kept, now)
+        windows = []
+        if under is not None:
+            for r in mine:
+                for seen, _t, _l in self.toast_rects:
+                    cut = pygame.Rect(r).clip(pygame.Rect(seen))
+                    if cut.w > 4 and cut.h > 4:
+                        windows.append(tuple(cut))
+            for cut in windows:
+                rect = pygame.Rect(cut).move(-area.x, -area.y)
+                piece = pygame.Surface(rect.size, pygame.SRCALPHA)
+                piece.blit(under, (0, 0), rect)
+                mask = pygame.Surface(rect.size, pygame.SRCALPHA)
+                radius = min(rect.w, rect.h) // 2
+                pygame.draw.rect(mask, (255, 255, 255, 255), mask.get_rect(), border_radius=radius)
+                piece.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+                self.screen.blit(piece, cut[:2])
+                pygame.draw.rect(self.screen, C.bois_clair, cut, 2, border_radius=radius)
+        self.toast_windows = windows
+        seen_hist = [(t, w) for t, w in getattr(self, "_toast_windows_seen", ()) if now - t <= CARD_WINDOW_HOLD]
+        self._toast_windows_seen = seen_hist + [(now, list(windows))]
+        # La pile tenue (la souris dessus, ou il y a un instant) : ses
+        # nouvelles ne partent pas (partie.Play : leur age s'arrete avant
+        # l'effacement) ; plus de trou sous la souris (le testeur B).
+        self.toasts_held = bool(held)
         self.screen.set_clip(clip)
         drawn = {id(t) for _r, t, _l in self.toast_rects}
         self.toast_waiting = [t for t in self.toast_waiting if id(t) not in drawn]
@@ -3250,7 +3424,7 @@ class Renderer:
         milieu, sous la barre (la gauche est au tutoriel et aux evenements)."""
         tones = {"alerte": C.alerte, "note": C.lin, "": C.os, "titre": C.os}
         lines = [(text, tones.get(tone, C.os), "petit_gras" if tone == "titre" else "petit") for text, tone in rows]
-        theme.tooltip(self.screen, lines, self.screen.get_width() // 2 - 180, HUD_HEIGHT + 10, 360)
+        self.engine_box = theme.tooltip(self.screen, lines, self.screen.get_width() // 2 - 180, HUD_HEIGHT + 10, 360)
 
     def draw_inspect(self, hover_info: dict | None, pin_info: dict | None) -> None:
         """La fiche d'une case : au survol (pres de la souris, INSPECT_MAX_W au
@@ -3308,9 +3482,12 @@ class Renderer:
                 # CE QUE COUTERAIT D'Y ALLER (objectifs.march_chips) : une rangee
                 # de pastilles sous le titre.
                 fg = theme.font("mini_gras")
-                chips_w = fg.size(hover_info.get("go_head", "Y aller"))[0] + 10 + sum(fg.size(label)[0] + 36 for _i, label, _t in go)
+                head_w = fg.size(hover_info.get("go_head", "Y aller"))[0] + 10
+                chips_w = head_w + sum(fg.size(label)[0] + 36 for _i, label, _t in go)
                 tw = max(tw, min(INSPECT_MAX_W + 120, chips_w + 30))
-                th += 24
+                # Elles passent a la ligne plutot que de se couper (2026-12-11,
+                # tour 8 bis, le testeur A : « campem… »).
+                th += 24 + 22 * (len(chip_rows(go, tw - 28 - head_w)) - 1)
             self._hover_card = (hover_info, mx, my, tw, th)
 
     def _draw_pin_close(self, rect) -> None:
@@ -3413,7 +3590,9 @@ class Renderer:
                     # "Une moitie" sur le repere d'un conseil de scinder
                     # (objectifs.advice_chips : ce que le conseil promet).
                     lw = theme.text(self.screen, info.get("go_head", "Y aller"), "mini_gras", C.cendre, (x + 14, yy + 2), 90)
-                    draw_chips(self.screen, info["go"], x + 14 + lw + 10, yy, bw - 38 - lw)
+                    for k, row in enumerate(chip_rows(info["go"], bw - 38 - lw)):
+                        yy += 22 if k else 0
+                        draw_chips(self.screen, row, x + 14 + lw + 10, yy, bw - 38 - lw)
                     yy += 24
             else:
                 theme.text(self.screen, line, "petit", C.lin, (x + 14, yy), bw - 26)
@@ -4007,6 +4186,23 @@ CHIP_EXTRA = 6
 ADVICE_HINT = "Clic : la carte montre le repère du conseil."
 
 
+def chip_rows(chips, width: int) -> list:
+    """Des pastilles en rangees de `width` pixels au plus (une pastille trop
+    large seule garde sa rangee : draw_chips la coupe)."""
+    f = theme.font("mini_gras")
+    rows, used = [[]], 0
+    for chip_ in chips:
+        # Comme draw_chips : le texte et 30 pixels (l'icone, les bords), 6
+        # entre deux pastilles.
+        need = f.size(chip_[1])[0] + 30 + (6 if rows[-1] else 0)
+        if rows[-1] and used + need > width:
+            rows.append([])
+            used, need = 0, need - 6
+        rows[-1].append(chip_)
+        used += need
+    return rows
+
+
 def draw_chips(surf, chips, x: int, y: int, width: int) -> list:
     """Une rangee de pastilles (icone, texte, sens) ; la derniere qui ne
     tient pas est coupee (theme.fit), jamais perdue (sa bulle : la place
@@ -4501,7 +4697,11 @@ def draw_journal(self, state, layout, log_filter, log_newest, ui=None) -> None:
         if count > 1:
             same_year = first.year == entry.year
             a, b = (first, entry) if first.seq < entry.seq else (entry, first)
-            when = f"an {a.year}, semaines {a.week} à {b.week}" if same_year else f"an {a.year} sem. {a.week} à an {b.year} sem. {b.week}"
+            if same_year and a.week == b.week:
+                # La meme semaine : pas « semaines 17 à 17 » (le testeur A).
+                when = f"an {a.year}, semaine {a.week}"
+            else:
+                when = f"an {a.year}, semaines {a.week} à {b.week}" if same_year else f"an {a.year} sem. {a.week} à an {b.year} sem. {b.week}"
             when += f"  ·  {count} fois"
         else:
             when = f"an {entry.year}, semaine {entry.week}"

@@ -119,9 +119,17 @@ def _no_plural(match) -> str:
 
 def repeat_key(entry) -> tuple:
     """Ce qui fait que deux lignes se repetent : le genre, le lieu de
-    l'histoire, le texte sans ses nombres (ni l'accord du nom qui suit)."""
+    l'histoire, le texte sans ses nombres (ni l'accord du nom qui suit).
+    UNE LIGNE A PLUSIEURS NOMBRES ne se regroupe qu'avec la meme (2026-12-11,
+    tour 8 bis, le testeur A : deux scissions, « 24 et 23 » puis « 12 et
+    12 », disaient « Le clan se scinde : 24 et 23 (2 fois) » dans la
+    nouvelle et « 2 fois : 12 et 12 » au journal) : leur somme ne veut rien
+    dire (merged_text garde la premiere), deux choses differentes."""
+    kind = getattr(entry.kind, "value", entry.kind)
+    if len(_DIGITS.findall(entry.text)) >= 2:
+        return (kind, entry.text)
     text = _COUNTED.sub(_no_plural, entry.text)
-    return (getattr(entry.kind, "value", entry.kind), _DIGITS.sub("#", text))
+    return (kind, _DIGITS.sub("#", text))
 
 
 def merged_text(texts: list[str]) -> str:

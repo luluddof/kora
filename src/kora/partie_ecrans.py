@@ -134,6 +134,9 @@ class WindowDrag:
 # Aller voir une chose (frame_spot) : la grille des places essayees (pixels),
 # et la hauteur de la fiche de la bande quand elle n'est pas encore ouverte.
 FRAME_STEP = 16
+# Les unites voisines d'une unite qu'on va voir, a tant de pixels d'elle au
+# plus, se posent aussi dans la carte libre s'il y a la place (look_band_free).
+FRAME_NEAR = 240
 FRAME_CARD_H = 320
 
 
@@ -204,7 +207,7 @@ class ScreenClicks(WindowDrag):
             return sw / 2.0, (HUD_HEIGHT + sh) / 2.0
         return (left + right) / 2.0, (top + bottom) / 2.0
 
-    def look_free(self, col: float, row: float, marks=(), zoom_in: bool = False) -> None:
+    def look_free(self, col: float, row: float, marks=(), zoom_in: bool = False, near=()) -> None:
         """La camera glisse jusqu'a poser ce point du monde (colonne, rangee)
         dans la carte libre (frame_spot), et avec lui ses reperes (marks : des
         points du monde, le bout de la marche, le repere du conseil). zoom_in :
@@ -220,17 +223,22 @@ class ScreenClicks(WindowDrag):
         # Ou seraient les reperes, le point au milieu de l'ecran : leurs
         # ecarts a lui (a peu pres les memes, le point pose un peu a cote).
         yaw, pitch = look_at_offset(col, row, world.width, world.height)
-        offs = []
-        for mc, mr in marks:
-            if world.wrap_x:
-                while mc - col > world.width / 2:
-                    mc -= world.width
-                while col - mc > world.width / 2:
-                    mc += world.width
-            at = point_to_globe_screen(mc, mr, world, yaw, pitch, 0.0, cx, cy, focal, dist)
-            if at is not None and math.hypot(at[0] - cx, at[1] - cy) + 8 < focal * limb_radius(dist):
-                offs.append((at[0] - cx, at[1] - cy))
-        sx, sy = self.frame_spot(offs)
+
+        def offsets(pts, reach=None):
+            out = []
+            for mc, mr in pts:
+                if world.wrap_x:
+                    while mc - col > world.width / 2:
+                        mc -= world.width
+                    while col - mc > world.width / 2:
+                        mc += world.width
+                at = point_to_globe_screen(mc, mr, world, yaw, pitch, 0.0, cx, cy, focal, dist)
+                if at is not None and math.hypot(at[0] - cx, at[1] - cy) + 8 < focal * limb_radius(dist):
+                    if reach is None or math.hypot(at[0] - cx, at[1] - cy) <= reach:
+                        out.append((at[0] - cx, at[1] - cy))
+            return out
+
+        sx, sy = self.frame_spot(offsets(marks), offsets(near, FRAME_NEAR))
         lon, lat = lonlat_from_offset(col, row, world.width, world.height)
         point = ray_point((sx - cx) / focal, (cy - sy) / focal, dist, 0.9)
         self.look_at(*north_up_holding(lon, lat, point, self.globe_yaw, self.globe_pitch))
@@ -246,7 +254,13 @@ class ScreenClicks(WindowDrag):
         glisse.shown_point) et ses reperes (band_marks) dans la carte libre,
         a cote des fenetres ouvertes, de la colonne et de sa fiche ; de tres
         loin, le zoom de jeu revient."""
-        self.look_free(*glisse.shown_point(self.state, band), marks=self.band_marks(band), zoom_in=True)
+        # SES VOISINES AUSSI, S'IL Y A LA PLACE (2026-12-11, tour 8 bis, le
+        # testeur A : apres « Voir », deux autres clans a moitie sous le bord
+        # de Tribu, leurs nombres caches) : vos unites a moins de FRAME_NEAR
+        # pixels d'elle.
+        near = [glisse.shown_point(self.state, b) for b in sorted(self.state.bands.values(), key=lambda b: b.id)
+                if b.id != band.id and b.tribe_id == self.state.viewer and b.population > 0]
+        self.look_free(*glisse.shown_point(self.state, band), marks=self.band_marks(band), zoom_in=True, near=near)
 
     def look_advice_free(self, band_id, where) -> None:
         """Le repere d'un conseil (la pastille de la fiche) dans la carte
@@ -288,9 +302,13 @@ class ScreenClicks(WindowDrag):
         card = (getattr(r, "band_hits", None) or {}).get("box")
         out.append(card if card and card[2] > 0 else band_card_box(sw, sh, FRAME_CARD_H))
         out.append(getattr(r, "pin_rect", None))
+        # LA PILE DES NOUVELLES (2026-12-11, tour 8 bis, le testeur B : un
+        # clic sur l'alerte de faim posait le repere du conseil sous la
+        # nouvelle « Disette ») : chaque nouvelle a l'ecran, avec de l'air.
+        out += [(t[0] - 8, t[1] - 8, t[2] + 16, t[3] + 16) for t, _toast in (getattr(r, "toast_hits", None) or ()) if t and len(t) == 4]
         return [tuple(o) for o in out if o and len(o) == 4 and o[2] > 0]
 
-    def frame_spot(self, offs=()) -> tuple[float, float]:
+    def frame_spot(self, offs=(), near=()) -> tuple[float, float]:
         """OU POSER CE QU'ON VA VOIR (2026-12-11, huitieme tour) : le point de
         l'ecran le plus proche du milieu de la carte libre (free_spot) ou ni
         lui (et son nombre) ni ses reperes (offs : leurs ecarts a lui, en
@@ -324,7 +342,11 @@ class ScreenClicks(WindowDrag):
             pts = [(x, y) for x in range(lo_x, hi_x, FRAME_STEP) for y in range(lo_y, hi_y, FRAME_STEP)]
             pts.sort(key=lambda p: (p[0] - prefer[0]) ** 2 + (p[1] - prefer[1]) ** 2)
             grid = self.__dict__["_frame_grid"] = (key, [prefer] + pts)
-        for offs_ in ((list(offs), []) if offs else ([],)):
+        # Les reperes et les voisines (near : leurs ecarts), puis les reperes
+        # seuls, puis rien.
+        tries = [list(offs) + list(near), list(offs), []]
+        tries = [t for k, t in enumerate(tries) if t not in tries[:k]]
+        for offs_ in tries:
             for x, y in grid[1]:
                 if fits(x, y, offs_):
                     return float(x), float(y)
@@ -819,6 +841,14 @@ class ScreenClicks(WindowDrag):
             # Lire un evenement met en pause (en solo) ; on reprend en le fermant.
             self.resume_after_event = not self.state.clock.paused
             self.state.clock.paused = True
+        if self.ui["event_open"] != uid:
+            # Ouverte sous la souris (seule, a sa derniere semaine, ou la
+            # suivante d'une chaine) : son bouton « Plus tard » ou un choix y
+            # tombe ; un clic avant FRESH_CARD ne la touche pas (Play._on_event ;
+            # 2026-12-11, tour 8 bis, le testeur A : « Plus tard » se
+            # rouvrait exactement sous la souris).
+            self.event_opened_at = getattr(self, "now", 0.0)
+            self.event_opened_mouse = pygame.mouse.get_pos()
         self.ui["event_open"] = uid
         # Ouverte au moins une fois (Play.cards_opened : TROP DE CARTES, la
         # plus ancienne jamais ouverte se montre).

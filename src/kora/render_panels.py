@@ -906,13 +906,17 @@ def draw_event_modal(r, state, ui) -> None:
             # autres choix s'il y a mieux (shun).
             rows = option_tip(opt, option_shown(opt, rect))
             if rows:
-                tips.append((rows, [lay["options"][j] for j in range(len(opts)) if j != i]))
+                # JAMAIS SUR SON PROPRE CHOIX (2026-12-11, tour 8 bis, le
+                # testeur A : la bulle du choix 1 s'ouvrait sur sa seconde
+                # ligne de pastilles et cachait « 1 à 2 morts ») : les choix
+                # sont des places qu'elle ne couvre pas s'il y en a une libre.
+                tips.append((rows, [lay["options"][j] for j in range(len(opts))]))
     aim = next((opt.get("aim") for i, opt in enumerate(opts) if opt.get("aim") and not opt["blocked"] and _hover(lay["options"][i])), None)
     if aim is not None:
         _mark_aim(r, state, aim, lay["box"])
     for rows, others in tips:
         mx, my = fenetres.pointer()
-        theme.tooltip(r.screen, rows, mx, my, 380, near=(mx, my), shun=others, terms=True)
+        theme.tooltip(r.screen, rows, mx, my, 380, near=(mx, my), hard=others, terms=True)
     if see_tip is not None:
         theme.tooltip(r.screen, see_tip, lay["see"][0], lay["see"][1] + lay["see"][3] + 6, 340, avoid=lay["see"])
 
@@ -1002,8 +1006,21 @@ def _mark_aim(r, state, aim: dict, box) -> None:
     label = f"{aim['walk']} sem."
     f = theme.font("petit_gras")
 
+    # CE QUI CACHE LE LIEU (2026-12-11, tour 8 bis, le testeur B : le but du
+    # choix 2 dessine SUR la fiche de la bande) : la dalle de la carte, et
+    # aussi la fiche de la bande, la fiche du tutoriel, les nouvelles ; sous
+    # l'une d'elles, la pointe se pose a son bord.
+    covers = [tuple(box)]
+    for extra in ((getattr(r, "band_hits", None) or {}).get("box"), (getattr(r, "tuto_hits", None) or {}).get("box")):
+        if extra and len(extra) == 4 and extra[2] > 0:
+            covers.append(tuple(extra))
+    covers += [tuple(t[0]) for t in (getattr(r, "toast_rects", None) or ()) if t and t[0]]
+
+    def under(p):
+        return next((c for c in covers if c[0] - 6 <= p[0] <= c[0] + c[2] + 6 and c[1] - 6 <= p[1] <= c[1] + c[3] + 6), None)
+
     def inside(p):
-        return bx - 6 <= p[0] <= bx + bw + 6 and by - 6 <= p[1] <= by + bh + 6
+        return under(p) is not None
 
     seen = to is not None and 0 <= to[0] <= sw and HUD_HEIGHT <= to[1] <= sh and not inside(to)
     if seen:
@@ -1018,7 +1035,9 @@ def _mark_aim(r, state, aim: dict, box) -> None:
         x, y = int(to[0]), int(to[1])
         pygame.draw.circle(s, C.nuit, (x, y), 9)
         pygame.draw.circle(s, C.braise, (x, y), 8 + int(3 * beat), 2)
-        r._outlined_text(f, label, C.os, x, y - 20)
+        # Pres du bord haut (le testeur A : « 7 sem. » colle a la barre) :
+        # les semaines sous l'anneau.
+        r._outlined_text(f, label, C.os, x, y - 20 if y - 30 > HUD_HEIGHT else y + 22)
         return
     # Hors de vue (sous la dalle, hors de l'ecran) : la pointe au bord de la
     # dalle, du cote du lieu ; derriere la planete : rien (le cap le dit).
@@ -1027,11 +1046,16 @@ def _mark_aim(r, state, aim: dict, box) -> None:
         return
     cx, cy = bx + bw / 2, by + bh / 2
     if inside(goal):
+        bx, by, bw, bh = under(goal)
         # SOUS LA DALLE (2026-12-11, huitieme tour, le testeur A : la pointe
         # collee au bord haut, vers le haut, « a peine visible ») : elle se
         # pose au bord le plus proche du lieu, en face de lui, et le montre
         # en entrant sous la dalle ; « sous la fiche » le dit.
         gaps = {(0, 1): goal[1] - by, (0, -1): by + bh - goal[1], (1, 0): goal[0] - bx, (-1, 0): bx + bw - goal[0]}
+        # Un bord qui donne hors de l'ecran (la fiche de la bande touche le
+        # bas et la gauche) ne se prend pas.
+        room = {(0, 1): by - 24 >= HUD_HEIGHT + 14, (0, -1): by + bh + 24 <= sh - 14, (1, 0): bx - 24 >= 14, (-1, 0): bx + bw + 24 <= sw - 14}
+        gaps = {k: v for k, v in gaps.items() if room[k]} or gaps
         ux, uy = min(gaps, key=gaps.get)
         px = goal[0] if ux == 0 else (bx - 24 if ux > 0 else bx + bw + 24)
         py = goal[1] if uy == 0 else (by - 24 if uy > 0 else by + bh + 24)

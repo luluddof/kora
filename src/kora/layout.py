@@ -483,11 +483,13 @@ CARD_LEFT_MIN = 306
 # La souris sur la fiche ou a tant de pixels d'elle : elle reste pleine, meme
 # si sa chose passe dessous (on allait cliquer un de ses ordres).
 CARD_HOLD = 40
-# Sa chose dessous (le jeton, le but, le repere du conseil), la souris loin :
-# la fiche s'efface jusqu'a cette opacite (render.draw_band_card), en
-# CARD_FADE_S secondes ; la souris qui vient sur elle la rend pleine.
-CARD_FADE = 0.3
-CARD_FADE_S = 0.15
+# Sa chose dessous (le jeton, le but, le repere du conseil) se voit par une
+# fenetre ronde dans la fiche (render.draw_band_card ; 2026-12-11, tour 8 bis :
+# avant, la fiche entiere s'effacait, illisible, et le clic sur ce qu'on
+# voyait au travers appuyait sur un bouton). Un clic dans une fenetre ouverte
+# depuis CARD_WINDOW_HOLD secondes va a la carte ; plus jeune (ou une fenetre
+# qui vient de se fermer la), il ne fait rien (Renderer.card_through).
+CARD_WINDOW_HOLD = 0.5
 MAP_BUTTON_W = 270
 MAP_BUTTON_H = 34
 MAP_ITEM_H = 32

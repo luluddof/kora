@@ -357,7 +357,8 @@ def test_the_band_card_never_hides_the_end_of_its_march():
     _frames(play, 15)
     assert tuple(r.band_hits["box"]) == home
     assert layout.card_hides(home, None, r.card_things)
-    assert r._card_seen["alpha"] <= layout.CARD_FADE + 0.01, "elle s'efface"
+    # DEPUIS LE TOUR 8 BIS : une fenetre dans la fiche, sur le bout du chemin.
+    assert any(theme.overlap(w, t) for w in r.card_windows for t in r.card_things), "une fenêtre sur le bout du chemin"
 
 
 def test_the_card_counts_the_advice_marker_but_not_its_line():

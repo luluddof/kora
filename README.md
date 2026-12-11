@@ -292,6 +292,13 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
 - Un **pays**, c'est un suzerain, ses tributaires et ses confédérés : ils **voient** ce que chacun voit, et une guerre
   contre l'un est une guerre contre tous. Les tributaires suivent leur suzerain à la guerre, mais **n'en déclarent
   pas** eux-mêmes ; un confédéré, lui, peut entraîner tout son pays.
+- **Ce qu'on voit est ce qu'on clique** : la fiche de la bande ne s'efface jamais ; votre bande, le but de sa marche
+  ou le repère du conseil passés dessous (ou sous une nouvelle) se voient par une **fenêtre ronde**, et un clic dans
+  la fenêtre va à la carte. Un clic sur la bande déjà choisie la garde choisie (**Échap** la désélectionne). Un
+  double clic ne fait jamais deux fois un ordre de la fiche ; **lever le camp** demande un second appui (le
+  campement et sa réserve disparaissent). Une carte qui s'ouvre seule sous la souris ne prend pas un clic donné sans
+  bouger. Quand le conseil dit de **déposer** et que la réserve est pleine, le bouton **Déposer** s'allume et une
+  nouvelle le dit.
 - Le **brouillard de guerre** garde ce que vous avez vu : les villages que vous connaissez y restent, tels que vous
   les avez laissés, et la carte ne se met à jour que quand vous y revenez.
 

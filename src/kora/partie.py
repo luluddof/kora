@@ -59,6 +59,7 @@ from src.kora.layout import (
     MAP_MODES,
     menu_hit,
     pan,
+    pawn_rect,
     people_top_at,
     side_hit,
     TREE_ZOOM_STEP,
@@ -92,6 +93,12 @@ TOAST_SETTLE = 0.3
 # La nouvelle d'un savoir fini quand rien d'autre n'est a l'etude
 # (Play._research_news) : elle reste plus longtemps, et se clique (l'arbre).
 RESEARCH_TOAST_LIFE = 12.0
+# Apres un ordre de marche, la bulle du lieu attend que la souris ait bouge
+# de tant de pixels (2026-12-11, tour 8 bis : MapInput.click_map).
+HOVER_QUIET_PX = 6
+# Une carte ouverte seule sous la souris : un clic sans avoir bouge la souris
+# ne la touche pas pendant tant de secondes (Play._on_event, 2026-12-11).
+EVENT_STILL_S = 1.5
 MAX_TOASTS = 4
 # Le debut de la nouvelle du risque de disette (situations._risks : "Risque :
 # la disette. ...") : Play._live_news la tient a jour.
@@ -1037,6 +1044,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self._research_news()
         self._season_news()
         self._learnable_news()
+        self._deposit_news()
         self._live_news()
         if self.mp is not None:
             return
@@ -1293,6 +1301,30 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         said = f"{head} Rien n'est à l'étude : choisissez-en un (T, ou clic ici)."
         self.toasts.append({"text": said, "age": 0.0, "seq": -1, "hex": None, "combat": False, "kind": LogKind.DECOUVERTE.value,
                             "key": None, "texts": [said], "life": RESEARCH_TOAST_LIFE, "action": "tab_savoirs"})
+        self.toasts = keep_toasts(self.toasts)
+
+    def _deposit_news(self) -> None:
+        """LE MOMENT DE DEPOSER SE DIT (2026-12-11, tour 8 bis, le testeur A :
+        le conseil « sa réserve pleine, déposez le reste » ne disait pas quand
+        elle l'etait). A la fin d'une semaine, une bande dont le conseil dit
+        Deposer vient d'avoir sa reserve pleine (objectifs.deposit_now) : une
+        nouvelle, une fois, qui y mene d'un clic ; le bouton de la fiche
+        s'allume (render). Le temps ne s'arrete pas."""
+        ready = set()
+        for band in self.state.bands.values():
+            if band.tribe_id == self.state.viewer and band.population > 0 and not band.village and band.kind != "armee":
+                if objectifs.deposit_now(self.state, band):
+                    ready.add(band.id)
+        seen = getattr(self, "deposit_seen", None)
+        self.deposit_seen = ready
+        if seen is None:
+            return
+        for bid in sorted(ready - seen):
+            band = self.state.bands[bid]
+            who = band.leader.name if band.leader is not None else f"bande {band.id}"
+            said = f"Réserve pleine ({who}) : Déposer (K) garde le reste pour l'hiver."
+            self.toasts.append({"text": said, "age": 0.0, "seq": -1, "hex": band.position, "combat": False,
+                                "kind": LogKind.SURVIE.value, "key": None, "texts": [said]})
         self.toasts = keep_toasts(self.toasts)
 
     def _split_follow(self) -> None:
@@ -1663,6 +1695,17 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                     self.leave()
                     return "quit", ""
         elif self.ui["event_open"] is not None:
+            age = self.now - getattr(self, "event_opened_at", -9.0)
+            still = getattr(self, "event_opened_mouse", None)
+            if (event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and age < EVENT_STILL_S and still is not None
+                    and abs(event.pos[0] - still[0]) + abs(event.pos[1] - still[1]) <= HOVER_QUIET_PX):
+                # La carte s'est ouverte seule sous la souris, et la souris n'a
+                # pas bouge depuis (partie_ecrans.open_event) : ce clic etait
+                # pour ce qui etait la avant, EVENT_STILL_S (une carte remise
+                # « Plus tard » qui se rouvre, son bouton sous la souris : un
+                # clic par reflexe). Ouverte par le joueur (E, sa pastille),
+                # rien ne l'arrete.
+                return None
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 lay = self.renderer.event_hits.get("modal") if isinstance(self.renderer.event_hits, dict) else None
                 if lay is None:
@@ -2061,6 +2104,12 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # Sans place pour elles (un panneau qui prend l'ecran, un grand ecran
         # dessus, le bloc plein : render.draw_toasts), elles attendent.
         waiting = getattr(self.renderer, "toast_waiting", ())
+        # LA PILE TENUE (la souris dessus, ou il y a un instant : render.
+        # draw_toasts, layout.StackHold) : aucune nouvelle ne part, elles
+        # s'arretent avant de s'effacer (2026-12-11, tour 8 bis, le testeur B :
+        # la souris posee sur la pile, celles qui partaient laissaient des
+        # trous, puis la pile redescendait d'un coup).
+        stack_held = bool(getattr(self.renderer, "toasts_held", False))
         for t in self.toasts:
             if any(t is w for w in waiting):
                 continue
@@ -2068,6 +2117,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             t["seen"] = t.get("seen", 0.0) + dt
             if any(t is k for k in held):
                 t["age"] = min(t["age"], 3.0)
+            elif stack_held:
+                t["age"] = min(t["age"] + dt, max(0.0, t.get("life", TOAST_LIFE) - 1.05))
             elif not (frozen and t.get("kind")):
                 t["age"] += dt
             elif t["age"] < TOAST_SETTLE:
@@ -2185,6 +2236,14 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 hover_info["go"] = self._march_hover(go_hex if token is None else None, go_aim)
                 if hover_info["go"] and objectifs.advice_mark(self.state, self.state.bands[self.selected], go_hex) is not None:
                     hover_info["go_head"] = "Une moitié"
+        quiet = getattr(self, "hover_quiet", None)
+        if quiet is not None:
+            # Apres un ordre de marche, la souris restee sur le but : pas de
+            # bulle du lieu avant qu'elle bouge (MapInput.click_map).
+            if abs(mx - quiet[0]) + abs(my - quiet[1]) > HOVER_QUIET_PX:
+                self.hover_quiet = None
+            else:
+                hover_info = None
         # Une de vos bandes choisie, la souris sur un etranger : ce que
         # donnerait l'attaque (orders.attack_preview), a la place de la case.
         self.ui["attack_preview"] = None
@@ -2227,31 +2286,43 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # L'heure du joueur (Play.now) : les piles tenues sous la souris
         # (layout.StackHold) la comptent.
         self.renderer.ui_now = self.now
+        # Lever le camp arme (partie_carte.camp_lift) : le bouton dit « Confirmer ? ».
+        armed = getattr(self, "camp_armed", None)
+        self.renderer.camp_armed = armed[0] if armed is not None and self.now - armed[1] <= partie_carte.CONFIRM_SECONDS else None
+        # TRIBU SUIT LA BANDE CHOISIE (2026-12-11, tour 8 bis, le testeur A :
+        # Tribu ouverte, Tab allait a la bande suivante, la ligne eclairee et
+        # son detail restaient sur l'ancienne).
+        chosen = self.state.bands.get(self.selected) if self.selected is not None else None
+        if self.side_panel == "tribu" and chosen is not None and chosen.tribe_id == self.state.viewer:
+            self.ui["tribe_pick"] = chosen.id
         # Les fenetres deplacees, celle qu'on tient ou survole (fenetres.py).
         self.window_frame()
         # La fiche du moteur (F3) se dessine SOUS les bulles de la barre
         # (Renderer.draw ; 2026-12-11, tour 8 : elle cachait celle du bouton 5).
         self.renderer.engine_rows = self.engine_lines() if self.show_engine else None
-        self.renderer.draw(
-            self.state,
-            self.camera_x,
-            self.camera_y,
-            self.zoom,
-            self.selected,
-            self.menu_open,
-            self.globe_yaw,
-            self.globe_pitch,
-            self.side_panel,
-            self.log_filter,
-            self.log_newest,
-            self.toasts,
-            hover_info,
-            pin_info,
-            self.tech_pick,
-            self.open_fight,
-            self.ui,
-            globe_roll=self.globe_roll,
-        )
+        for _again in range(2):
+            self.renderer.draw(
+                self.state,
+                self.camera_x,
+                self.camera_y,
+                self.zoom,
+                self.selected,
+                self.menu_open,
+                self.globe_yaw,
+                self.globe_pitch,
+                self.side_panel,
+                self.log_filter,
+                self.log_newest,
+                self.toasts,
+                hover_info,
+                pin_info,
+                self.tech_pick,
+                self.open_fight,
+                self.ui,
+                globe_roll=self.globe_roll,
+            )
+            if not self._start_frame():
+                break
         if self.mp is not None:
             render_menu.draw_mp_overlay(self.renderer, self.mp, self.state, self.chat_text)
         self.settings.draw(self.renderer)
@@ -2268,6 +2339,31 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self._plan_frame()
         if self.mp is None:
             self._advance_time(dt, frame_start)
+
+    def _start_frame(self) -> bool:
+        """LA VUE DE DEPART MONTRE LA BANDE (2026-12-11, tour 8 bis, le
+        testeur B : au debut de la partie, le jeton pose au coin de sa propre
+        fiche, jusqu'a la premiere marche). A la premiere image seulement (la
+        fiche, la colonne, le tutoriel sont poses) : la bande choisie sous une
+        fenetre, la vue se pose d'emblee la ou elle est dans la carte libre
+        (look_band_free, sans glisser : c'est la vue de depart, pas la camera
+        qui bouge seule). True : la vue a change, l'image se redessine."""
+        if getattr(self, "_start_framed", False):
+            return False
+        self._start_framed = True
+        band = self.state.bands.get(self.selected) if self.selected is not None else None
+        spot = (getattr(self.renderer, "pawn_spots", None) or {}).get(band.id) if band is not None else None
+        if spot is None or band.tribe_id != self.state.viewer:
+            return False
+        pawn = pawn_rect(spot)
+        if not any(theme.overlap(pawn, o) for o in self.frame_obstacles()):
+            return False
+        self.look_band_free(band)
+        if self.cam_goal is None:
+            return False
+        self.globe_yaw, self.globe_pitch = self.cam_goal
+        self.cam_goal = None
+        return True
 
     def _shields_now(self) -> list:
         """Ce qui prend les clics a cette image, par-dessus la carte : la

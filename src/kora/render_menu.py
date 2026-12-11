@@ -275,9 +275,12 @@ VOLUME_STEP = 0.1
 # s'annonce une fois par bande et par hiver, tant qu'un geste peut l'eviter
 # (partie.Play._hunger_warning).
 PAUSE_ROWS = (
-    ("pause_decision", "decision", "Une carte à décider arrive", "Regroupées, une saison au plus. Sa dernière semaine arrête toujours le temps : elle s'ouvre."),
-    ("pause_famine", "famine", "La faim s'annonce", "Des morts prévues, un geste possible : une fois par hiver, puis quand elles commencent."),
+    ("pause_decision", "decision", "Une carte à décider arrive", "Regroupées (une saison au plus) ; sa dernière semaine arrête toujours."),
+    ("pause_famine", "famine", "La faim s'annonce", "Morts prévues, geste possible : une fois par hiver, puis aux premiers morts."),
     # 2026-12-11, tour 8 (partie.SCREEN_WORDS) : l'arbre, les grands écrans.
+    # Chaque ligne tient sur sa ligne (tour 8 bis, le testeur A : les deux
+    # premieres etaient coupees, et la bulle du texte coupe cachait le bouton
+    # du dessous ; tests/test_ce_qu_on_voit).
     ("pause_ecran", "ecran", "Un grand écran cache la carte", "Savoirs, Décisions, Pays... : le fermer relance le temps."),
 )
 

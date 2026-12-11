@@ -174,7 +174,7 @@ def test_the_tree_fiche_never_drops_lines_in_silence():
     assert shown is not None, "la souris sur « … et N autres » ouvre la bulle"
 
 
-def test_the_decision_subtitles_and_long_lines_open_a_bubble():
+def test_the_decision_subtitles_fit_their_line():
     _st, play = _play(size=(1536, 864))
     play.ui["dec_filter"] = "toutes"
     play.open_screen("decisions")
@@ -185,15 +185,14 @@ def test_the_decision_subtitles_and_long_lines_open_a_bubble():
     # Redessiner sans fin d'image : les coupes de cette image se lisent.
     theme._CUTS.clear()
     render_decisions.draw_decisions(play.renderer, play.state, play.ui)
-    cuts = theme.cuts()
+    # 2026-12-11, tour 8 bis (les deux testeurs : « Prestige 80 a… », « à
+    # moins de 15 l… ») : chaque sous-titre tient sur sa ligne, sans « … »
+    # (render_decisions.needs_line : les conditions sans parentheses, autant
+    # qu'il en tient, puis « et 2 autres ») ; le detail est a droite.
     long = [line for _label, line in lay["list"].values() if f.size(line)[0] > render_decisions.LIST_W - 90]
-    assert long, "il y a des sous-titres trop longs à cette taille"
-    for line in long:
-        hit = [c for c in cuts if c[1] == line]
-        assert hit, ("un sous-titre coupe sans bulle", line)
-    rect = next(c[0] for c in cuts if c[1] == long[0])
-    shown = theme.end_frame(play.renderer.screen, (rect[0] + 5, rect[1] + rect[3] // 2))
-    assert shown is not None
+    assert not long, long
+    assert not any(line.endswith("…") for _label, line in lay["list"].values())
+    assert any("autre" in line for _label, line in lay["list"].values()), "des conditions en plus se comptent"
 
 
 def test_lines_and_rest_never_lose_text():
