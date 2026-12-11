@@ -32,6 +32,23 @@ def _fresh_theme():
 
 
 @pytest.fixture(autouse=True)
+def _nothing_frozen_survives():
+    """LA MEMOIRE DE LA SUITE (2026-12-11 : une suite en un seul processus
+    montait a 15 Go et faisait tomber la machine). Une partie qui joue une
+    seconde met a part ce qui a dure (partie.Play._settle_gc : gc.freeze) ;
+    le jeu le rend en chargeant la partie suivante (app._settle_memory), pas
+    un essai, qui bati sa partie lui-meme : chaque partie d'essai restait a
+    part, jamais ramassee (le Renderer et ses fenetres font un cycle). Apres
+    chaque essai, ce qui a ete mis a part est rendu au ramasse-miettes."""
+    yield
+    import gc
+
+    if gc.get_freeze_count():
+        gc.unfreeze()
+        gc.collect()
+
+
+@pytest.fixture(autouse=True)
 def _whole_tree():
     """L'arbre complet au depart de chaque test (une partie dessinee cache
     les savoirs que son sort a ecartes : layout.set_tree_hidden)."""
