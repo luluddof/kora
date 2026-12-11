@@ -51,6 +51,7 @@ from src.kora import (
     tutoriel,
     points,
     glisse,
+    objectifs,
     situations,
 )
 from src.kora.globe import (
@@ -104,7 +105,7 @@ from src.kora.render_situations import banner_hit
 from src.kora import render_objectifs
 from src.kora.sim import hex_inspect
 from src.kora.types import Hex
-from src.kora.bands import unit_word
+from src.kora.bands import stock_max, unit_word
 from src.kora.vision import is_explored, is_visible, vision_of
 from src.kora.world import enter_cost_for
 
@@ -182,6 +183,15 @@ KNOWN_BLOCK = 8
 # Le second clic d'un double clic sur une bande qu'il vient de choisir : il ne
 # l'arrete pas (click_map, halt_band).
 PICK_DOUBLE = 0.5
+# UN DOUBLE CLIC NE FAIT JAMAIS DEUX FOIS UNE ACTION DE LA FICHE (2026-12-11,
+# tour 8 bis, le testeur A : un double clic sur « Scinder » a coupe un clan de
+# 47 en trois, 12, 12 et 23 ; la moitie choisie apres la scission etait la
+# meme bande, encore assez grande, et son bouton n'avait pas change de sens) :
+# un clic sur un bouton de la fiche moins de FRESH_CARD secondes apres le
+# precedent (pris ou non) ne fait rien (MapInput.card_twice).
+# LEVER LE CAMP PERD UN PROGRES (le campement, sa reserve au-dela de ce que la
+# bande emporte, l'etape du chemin du premier village) : un premier appui
+# demande, un second le fait, dans CONFIRM_SECONDS (band_action, camp_lift).
 
 PAN_KEYS = {
     pygame.K_LEFT: (1, 0),
@@ -796,6 +806,8 @@ class MapInput:
         if target is None or target not in self.state.bands:
             return
         band = self.state.bands[target]
+        if action == "camp" and band_id is None and self.camp_lift(band):
+            return
         if action == "village":
             why = orders.band_actions(self.state, target).get("village", "?")
             if why:
@@ -828,6 +840,48 @@ class MapInput:
                     self.split_follow = (pair, situations.plan_rev(self.state))
 
         self.issue(commands.make(self.me(), "band", target, action), done)
+
+    def camp_lift(self, band) -> bool:
+        """LEVER LE CAMP SE CONFIRME (2026-12-11, tour 8 bis, le testeur A : un
+        clic donne a travers la fiche effacee a leve le campement, sans
+        question, et l'etape 3 du chemin etait a refaire). Le premier appui
+        (le bouton, la touche C) dit ce qui sera perdu et arme le bouton
+        (« Confirmer ? » : Renderer.camp_armed) ; le second, dans
+        CONFIRM_SECONDS, le leve. Rend True si l'appui est garde (rien n'est
+        envoye). Poser un camp, ou une troupe qui ravage : rien a confirmer."""
+        here = sites.own_site_at(self.state, band) if band.kind != "armee" and not band.village else None
+        if here is None or here.kind != "camp" or orders.band_actions(self.state, band.id).get("camp"):
+            self.camp_armed = None
+            return False
+        armed = getattr(self, "camp_armed", None)
+        if armed is not None and armed[0] == band.id and self.now - armed[1] <= CONFIRM_SECONDS:
+            self.camp_armed = None
+            return False
+        self.camp_armed = (band.id, self.now)
+        word, _fem = unit_word(self.state, band)
+        back = min(here.store, max(0.0, stock_max(band, self.state) - band.stock))
+        lost = here.store - back
+        said = [f"Lever le camp ? Le campement disparaît"]
+        if lost >= 1:
+            said.append(f", et {lost:.0f} vivres de sa réserve ({francais.maj(word)} n'en emporte que {back:.0f})")
+        path = objectifs.chemin(self.state)
+        steps = (path or {}).get("steps") or []
+        keep = steps[2].get("keep") if len(steps) > 2 and steps[2].get("done") else None
+        if keep and keep.get("id") == here.id:
+            said.append(" ; l'étape 3 du chemin du premier village sera à refaire")
+        said.append(". Encore une fois (clic ou C) pour le lever.")
+        self.toast("".join(said))
+        return True
+
+    def card_twice(self) -> bool:
+        """UN DOUBLE CLIC NE FAIT JAMAIS DEUX FOIS UNE ACTION DE LA FICHE
+        (Scinder, Camper / Lever le camp, Reunir, Deposer, Suivante, Arreter...
+        ; 2026-12-11, tour 8 bis). Un clic sur un bouton de la fiche moins de
+        FRESH_CARD secondes apres le precedent : rien. Chaque clic relance le
+        compte (une souris qui rebondit trois fois : une action)."""
+        last = getattr(self, "card_acted_at", None)
+        self.card_acted_at = self.now
+        return last is not None and self.now - last < FRESH_CARD
 
     def finder_click(self, band_id) -> None:
         """UN CLIC SUR LE REPERE DE LA BANDE CACHEE (Renderer._draw_finder) : il
@@ -1140,6 +1194,7 @@ class MapInput:
             waiting = [p for p in events.pending(self.state, self.state.viewer) if p.uid not in self.ui["answered"]]
             if waiting:
                 self.open_event(waiting[0].uid)
+                self.event_opened_mouse = None
         elif event.key in (
             pygame.K_1,
             pygame.K_2,
@@ -1304,11 +1359,35 @@ class MapInput:
             ) if isinstance(self.renderer.event_hits, dict) else None
             if card_uid is not None:
                 self.open_event(card_uid)
+                self.event_opened_mouse = None
                 return None
             finder = getattr(self.renderer, "finder", None)
             if finder is not None and in_rect(finder[0], mx, my):
                 self.finder_click(finder[1])
                 return None
+            edge = getattr(self.renderer, "advice_edge", None)
+            if edge is not None and in_rect(edge[0], mx, my):
+                # Le repere du conseil pose au bord (son lieu hors de l'ecran) :
+                # la camera y va, comme la pastille du conseil ; rien n'est
+                # ordonne (2026-12-11, tour 8 bis).
+                self.look_advice_free(self.selected, edge[1])
+                return None
+            # CE QU'ON VOIT EST CE QU'ON CLIQUE (2026-12-11, tour 8 bis, le
+            # testeur A : la fiche effacee laissait voir le but de la marche,
+            # le clic sur lui a leve le camp). La fiche de la bande ne s'efface
+            # plus : ce qui est a elle dessous se voit par une FENETRE ronde
+            # (Renderer.card_windows ; de meme sous les nouvelles : toast_windows) ;
+            # un clic dans une fenetre, la depuis
+            # FRESH_CARD, va a la carte ; une fenetre qui vient de s'ouvrir ou
+            # de se fermer sous la souris : rien (Renderer.card_through).
+            through = self.renderer.card_through(mx, my, self.now) if hasattr(self.renderer, "card_through") else None
+            if through == "wait":
+                return None
+            if through == "map":
+                if defer:
+                    self.left_press = {"at": (mx, my), "shift": bool(pygame.key.get_mods() & pygame.KMOD_SHIFT)}
+                    return None
+                return self.click_map(mx, my, bool(pygame.key.get_mods() & pygame.KMOD_SHIFT))
             if self.open_fight is None:
                 hit_toast = toast_hit(self.renderer.toast_hits, mx, my)
                 if hit_toast is not None:
@@ -1323,7 +1402,7 @@ class MapInput:
                 # La fiche de la bande vient de s'ouvrir sous la souris, ou ses
                 # boutons de changer de sens (une autre bande : Scinder,
                 # Suivante) : le second clic d'un double clic par reflexe ne
-                # donne pas d'ordre (2026-12-11, huitieme tour ; Render.card_fade).
+                # donne pas d'ordre (2026-12-11, huitieme tour ; Renderer.card_fresh_update).
                 return None
             advice = (self.renderer.band_hits or {}).get("advice")
             if advice is not None and in_rect(advice[0], mx, my):
@@ -1335,6 +1414,9 @@ class MapInput:
                 self.look_advice_free(self.selected, advice[1])
                 return None
             card = band_card_hit(self.renderer.band_hits, mx, my)
+            if (card == "halt" or card in orders.ACTIONS) and self.card_twice():
+                # Le second clic d'un double clic sur un bouton de la fiche.
+                return None
             if card == "halt":
                 self.halt_band()
                 return None
@@ -1394,16 +1476,17 @@ class MapInput:
                     self.toast(orders.INDOCILE + ".")
             elif self.selected == hit.id:
                 # LA BANDE CHOISIE ELLE-MEME (2026-12-08, cinquieme tour) : en
-                # marche, le clic l'arrete la ou elle est (halt_band) ; sinon il
-                # la dechoisit. Le second clic d'un double clic qui vient de la
+                # marche, le clic l'arrete la ou elle est (halt_band) ; sinon
+                # elle reste choisie. Le second clic d'un double clic qui vient de la
                 # choisir ne fait rien (il ne l'arrete pas).
                 picked = getattr(self, "_picked", None)
                 if picked is not None and picked[0] == hit.id and self.now - picked[1] < PICK_DOUBLE:
                     pass
                 elif can_halt(self.state, hit):
                     self.halt_band(hit.id)
-                else:
-                    self.selected = None
+                # Arretee, elle RESTE CHOISIE (2026-12-11, tour 8 bis, le
+                # testeur A : qui reclique sa bande pour la reprendre en main
+                # la perdait, sa fiche partie) ; Echap la dechoisit.
             else:
                 self.selected = hit.id
                 self._picked = (hit.id, self.now)
@@ -1423,6 +1506,12 @@ class MapInput:
                 if self.selected is not None:
                     hx, aim = self.aim_at(mx, my, hx)
                     self.order_move(hx, aim)
+                    # LE CLIC A FAIT SON OEUVRE (2026-12-11, tour 8 bis, le
+                    # testeur A : apres chaque ordre, la souris restee sur le
+                    # but, la bulle du lieu, treize lignes, s'ouvrait sur la
+                    # bande ou sa fiche) : pas de bulle du lieu tant que la
+                    # souris n'a pas bouge (partie.Play : hover_quiet).
+                    self.hover_quiet = (mx, my)
                     # Un ordre de marche n'epingle pas la fiche du lieu
                     # (2026-12-03, deux testeurs : un encadre "Vallee" restait
                     # en bas a gauche apres chaque ordre, sans dire pourquoi).

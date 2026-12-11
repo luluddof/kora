@@ -1544,6 +1544,21 @@ def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None
     return (x, y, w, h)
 
 
+def fit_clauses(font, text: str, width: int) -> str:
+    """Une phrase sur une ligne de `width` pixels : entiere si elle tient ;
+    sinon sans ses dernieres precisions (apres la derniere virgule, ou entre
+    parentheses), l'une apres l'autre, et un point ; coupee (fit) en
+    dernier recours."""
+    text = text.strip()
+    while font.size(text)[0] > width:
+        body = text.rstrip(" .")
+        cut = max(body.rfind(", "), body.rfind(" ("), body.rfind(" ; "))
+        if cut <= 0:
+            return fit(font, text, width)
+        text = body[:cut].rstrip(" ,;:") + "."
+    return text
+
+
 def tips_seen() -> list:
     """Les bulles de la derniere image affichee : [(rectangle, lignes)]
     (les tests lisent ce que la souris a fait ouvrir)."""
@@ -1626,17 +1641,46 @@ def place_near(w: int, h: int, mx: int, my: int, sw: int, sh: int, shun=(), keep
             (r[0] + r[2] + 8, my + gy), (r[0] + r[2] + 8, my - h - gy),
             (r[0] - w - 8, my + gy), (r[0] - w - 8, my - h - gy),
         ]
+    # JAMAIS SUR VOS BANDES NI SUR LA FICHE, S'IL Y A UNE PLACE (2026-12-11,
+    # tour 8 bis, les deux testeurs : apres un clic, la bulle du lieu couvrait
+    # la bande choisie, ou la moitie de sa fiche et ses boutons ; « pres de
+    # la souris » passait avant « pas sur la bande »). Des places de plus, a
+    # cote de chaque bande et de chaque fiche pres de la souris ; puis, dans
+    # l'ordre : une place pres de la souris qui ne couvre ni bande ni fiche,
+    # une place libre un peu plus loin (FREE_REACH), une place pres qui en
+    # couvre le moins, le reste. Ce qu'on regarde, c'est ce qui touche la
+    # souris (look) : une bande ou une fiche plus loin, une place pres peut
+    # en cacher un peu (le septieme tour : sinon la fiche part loin).
+    near_keep = [r for r in keep if r and _gap(r, mx, my) < FREE_REACH]
+    look = [r for r in list(keep) + list(hard) if r and _gap(r, mx, my) <= NEAR_MOUSE]
+    for r in near_keep + hard:
+        spots += [
+            (r[0] + r[2] + 6, min(my + gy, r[1])), (r[0] - w - 6, min(my + gy, r[1])),
+            (mx - w // 2, r[1] + r[3] + 6), (mx - w // 2, r[1] - h - 6),
+            (mx + gx, r[1] + r[3] + 6), (mx - w - gx, r[1] + r[3] + 6),
+            (mx + gx, r[1] - h - 6), (mx - w - gx, r[1] - h - 6),
+        ]
     best = None
     for i, (x, y) in enumerate(spots):
         x = max(4, min(x, sw - w - 4))
         y = max(top, min(y, sh - h - bottom))
         box = (x, y, w, h)
         on_mouse = x <= mx < x + w and y <= my < y + h
-        far = _gap(box, mx, my) > NEAR_MOUSE
-        score = (on_mouse, far, sum(overlap(box, r) for r in hard), sum(overlap(box, r) for r in keep), sum(overlap(box, r) for r in shun), i)
+        gap = _gap(box, mx, my)
+        hide_hard = sum(overlap(box, r) for r in hard)
+        hide_keep = sum(overlap(box, r) for r in keep)
+        free = not hide_hard and not hide_keep
+        seen = not any(overlap(box, r) for r in look)
+        tier = 0 if seen and gap <= NEAR_MOUSE else (1 if free and gap <= FREE_REACH else (2 if gap <= NEAR_MOUSE else 3))
+        score = (on_mouse, tier, hide_hard, hide_keep, sum(overlap(box, r) for r in shun), i)
         if best is None or score < best[0]:
             best = (score, x, y)
     return best[1], best[2]
+
+
+# Une place libre (ni bande ni fiche) se prend jusqu'a tant de pixels de la
+# souris avant une place pres d'elle qui en couvre (place_near).
+FREE_REACH = 220
 
 
 # L'air garde sous une fiche de la carte, au bas de l'ecran (2026-12-08 : elle

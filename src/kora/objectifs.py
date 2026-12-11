@@ -36,7 +36,7 @@ from src.kora import chiefs, diplo, guerre, money, siege, situations
 from src.kora import decisions, grain, population, systems
 from src.kora.bands import (
     FORAGE_RADIUS, costs_of, emptied, food_verdict, food_warning, forage_hexes, forecast, forecast_rev, margin_weeks, provisions,
-    short_now, roads_of, tight_later, unit_word,
+    short_now, roads_of, stock_max, tight_later, unit_word,
 )
 from src.kora import bands as _bands
 from src.kora.path import astar_steps, search_limits
@@ -1198,8 +1198,35 @@ def food_chips(state, band, prov, verdict, tips) -> list:
         if lift is not None:
             chips.append(lift_chip(lift))
     if tips:
-        chips.append((tips[0]["icon"], tips[0]["short"], "conseil"))
+        chips.append((tips[0]["icon"], deposit_words(state, band, tips[0]) or tips[0]["short"], "conseil"))
     return chips
+
+
+def deposit_now(state, band, tips=None) -> bool:
+    """LE MOMENT DE DEPOSER (2026-12-11, tour 8 bis, le testeur A : « sa
+    réserve pleine, déposez le reste », rien ne disait quand elle l'etait) :
+    le premier conseil de la bande dit Deposer, sa reserve est pleine (a un
+    vivre pres) et le geste est possible ici (sites.deposit_block)."""
+    if tips is None:
+        tips = situations.plan_of(state, band)
+    if not tips or "(Déposer)" not in tips[0]["text"] or "(Camper)" in tips[0]["text"]:
+        return False
+    return band.stock >= stock_max(band, state) - 1 and not sites.deposit_block(state, band.id)
+
+
+def deposit_words(state, band, tip) -> str:
+    """La pastille d'un conseil qui dit Deposer, en peu de mots qui tiennent
+    (la phrase entiere est dans sa bulle) : le geste d'abord (Camper), puis
+    Deposer ; « maintenant » quand c'est le moment (deposit_now), sinon ou
+    en est la reserve. "" : un autre conseil (sa pastille garde ses mots)."""
+    text = tip["text"]
+    if "(Déposer)" not in text:
+        return ""
+    if "(Camper)" in text:
+        return "Camper ici, puis Déposer"
+    if deposit_now(state, band, [tip]):
+        return "Déposer maintenant : réserve pleine"
+    return f"Déposer une fois pleine : {band.stock:.0f}/{stock_max(band, state):.0f}"
 
 
 class ChipRow(str):
@@ -1412,9 +1439,12 @@ def alert_rows(rows, who: str) -> list:
 def advice_rows(tips) -> list:
     """LE CONSEIL EN ENTIER (la bulle de sa pastille, sur la fiche : la
     bulle des vivres le dit en une ligne, food_rows) : (texte, "conseil"),
-    le premier geste puis les autres ("Ou :", deux au plus)."""
+    le premier geste puis un autre au plus ("Ou :")."""
     out = []
-    for k, tip in enumerate(tips[:3]):
+    # D'UN COUP D'OEIL (2026-12-11, tour 8 bis, le testeur A : sept lignes,
+    # sur la jauge des vivres) : deux gestes au plus, sans titre ; chacun en
+    # entier (ce qu'il garde, et s'il vient trop tard pour cet hiver).
+    for k, tip in enumerate(tips[:2]):
         text = tip["text"]
         out.append((francais.relire(("Conseil : " if k == 0 else "Ou : ") + text[:1].lower() + text[1:] + "."), "conseil"))
     return out

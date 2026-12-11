@@ -19,6 +19,8 @@ Tout changement passe par commands.py ("decide").
 
 from __future__ import annotations
 
+import re
+
 import time
 
 import pygame
@@ -287,7 +289,7 @@ def draw_decisions(r, state, ui) -> None:
                 # (elles ont leurs propres virgules : "Du gibier dans 3
                 # lieux au moins, a moins de 6 lieues").
                 missing = [c for c, ok in row["needs"] if not ok]
-                line = " · ".join(missing) if missing else (row["target_name"] or (row["effects"][0] if row["effects"] else ""))
+                line = needs_line(theme.font("mini"), missing, LIST_W - 90) if missing else (row["target_name"] or (row["effects"][0] if row["effects"] else ""))
                 theme.text(screen, line, "mini", C.cendre, (lx + 58, y + 24), LIST_W - 90)
             _pill(screen, lx + LIST_W - 20, y + (4 if sub_line else (row_h - 24) // 2), row["label"], COLORS[row["status"]], right=True)
             # Ce que la rangee a dessine (les tests lisent l'ecran, pas l'etat).
@@ -300,6 +302,30 @@ def draw_decisions(r, state, ui) -> None:
         _detail(r, state, ui, pick, rows[pick], (dx, ly, dw, lh), lay, mx, my, tips)
     for tip in tips:
         _tip(r, *tip)
+
+
+def needs_line(font, missing: list, room: int) -> str:
+    """CE QUI MANQUE, SUR UNE LIGNE QUI SE LIT (2026-12-11, tour 8 bis, les
+    deux testeurs : « Un village à prendre à moins de 15 l… », « Prestige 80
+    a… ») : les conditions sans leurs parentheses, autant qu'il en tient,
+    puis « et 2 autres » ; une condition trop longue seule perd ses
+    dernieres precisions (theme.fit_clauses). Le detail est dans la fiche
+    de droite (Ce qu'il faut)."""
+    parts = [re.sub(r" \([^)]*\)", "", c).strip() for c in missing]
+
+    def more(n: int) -> str:
+        return f" · et {n} autre{'s' if n > 1 else ''}" if n else ""
+
+    shown: list = []
+    for k, part in enumerate(parts):
+        if font.size(" · ".join(shown + [part]) + more(len(parts) - k - 1))[0] <= room:
+            shown.append(part)
+            continue
+        if not shown:
+            tail = more(len(parts) - 1)
+            return theme.fit_clauses(font, part, room - font.size(tail)[0]).rstrip(".") + tail
+        return " · ".join(shown) + more(len(parts) - len(shown))
+    return " · ".join(shown)
 
 
 def _rest(screen, items, x, y, width, lay, key) -> None:

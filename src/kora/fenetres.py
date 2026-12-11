@@ -298,7 +298,26 @@ def release(r, key: str, off) -> tuple:
     if win is None:
         return tuple(off)
     width, height = r.screen.get_size()
-    return clamp(off, win.start, win.bar[3], width, height, right_edge(r))
+    right = right_edge(r)
+    off = clamp(off, win.start, win.bar[3], width, height, right)
+    tuto = (getattr(r, "tuto_hits", None) or {}).get("box")
+    if key.startswith("panel:") and tuto and len(tuto) == 4 and tuto[2] > 0:
+        # PAS SOUS LA FICHE DU TUTORIEL (2026-12-11, tour 8 bis, le testeur
+        # B : Peuples posee contre la fiche du tutoriel passait dessous, son
+        # titre devenu « ...PLES ») : un panneau lache sur elle se pose a
+        # cote d'elle (a droite, sinon dessous), s'il y tient.
+        x, y, w, h = win.start
+        box = (x + off[0], y + off[1], w, h)
+        if _overlap(box, tuto):
+            for want in ((tuto[0] + tuto[2] + 8 - x, off[1]), (off[0], tuto[1] + tuto[3] + 8 - y)):
+                got = clamp(want, win.start, win.bar[3], width, height, right)
+                if not _overlap((x + got[0], y + got[1], w, h), tuto):
+                    return got
+    return off
+
+
+def _overlap(a, b) -> bool:
+    return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
 
 
 GRIP_COLS, GRIP_ROWS, GRIP_GAP = 6, 2, 5

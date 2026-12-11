@@ -1697,3 +1697,251 @@ test_band_ui, test_donnees_et_etiquettes, test_le_temps_et_les_gestes,
 test_promesses_et_bords, test_nombres (la bulle des vivres),
 test_textes_et_bulles, test_pause_et_saison (Tab pose la bande dans la
 carte libre, plus au milieu de l'ecran).
+
+14. TOUR 8 BIS (2026-12-11)
+===========================
+Apres la fusion du tour 8 (219dee4), deux nouveaux testeurs aveugles (A :
+les deux parties du joueur ; B : une partie neuve et le tutoriel) ; rapports
+dans _testeurs/tour8/. Ma part, l'interface : I1 a I9 (le coordinateur les a
+numerotes). Le temps (Espace apres un arret, la faim, les images figees) et
+les nombres (les « pourquoi », les mots contraires, Vallee/Savane) sont a
+deux autres agents. Copie de travail : essai/arbre, depuis 219dee4. Bac a
+sable : scratchpad/t8bis/ (copies des parties).
+
+14.1 I1 : UN DOUBLE CLIC NE FAIT JAMAIS DEUX FOIS UNE ACTION DE LA FICHE
+  - Vu (A) : un double clic sur « Scinder » a coupe un clan de 47 en trois
+    (12, 12, 23). Cause : apres Scinder sur un conseil, la moitie choisie est
+    celle que le conseil envoie ; c'etait la bande elle-meme (meme numero),
+    encore assez grande ; la garde FRESH_CARD (13.1) ne jouait que si la
+    fiche changeait de bande. Pourquoi la methode ne l'a pas vu : le tour 8
+    a joue le double clic sur une bande dont la moitie choisie etait la
+    nouvelle (B : 40 -> 20 et 20, la nouvelle choisie) ; jamais la moitie
+    qui reste, et jamais Camper (« Camper » devient « Lever le camp » a la
+    meme place, meme famille).
+  - Correction : MapInput.card_twice : un clic sur un bouton de la fiche
+    moins de FRESH_CARD apres le precedent ne fait rien, quel que soit le
+    bouton et la bande ; chaque clic relance le compte (une souris qui
+    rebondit trois fois : une action). Les touches n'ont pas de garde (pas
+    de repetition au clavier ; deux appuis sont voulus).
+  - « 24 et 23 (2 fois) » dans la nouvelle, « semaines 17 a 17 · 2 fois :
+    12 et 12 » au journal : log.repeat_key ne regroupe une ligne a plusieurs
+    nombres qu'avec la meme (leur somme ne veut rien dire) ; la meme semaine
+    se dit « an 9, semaine 17 » (render, le journal).
+  - Tests (tests/test_ce_qu_on_voit.py, chacun ECHOUE sur 219dee4) : le
+    double clic sur Scinder quand la bande reste choisie (le conseil
+    simule) ; le double clic sur Camper ; deux scissions, deux lignes.
+
+14.2 I2 : CE QU'ON VOIT EST CE QU'ON CLIQUE
+  - Vu (A) : la carte glissee sous la fiche, la fiche s'effacait (30 %) ; le
+    but de la marche se voyait au travers, sur le bouton pale « Lever le
+    camp » ; la souris venue dessus, la fiche redevenait pleine en 0,15 s
+    (13.1 : « la souris venue la rend pleine ») et le clic levait le camp.
+    La conception elle-meme trompait : la fiche s'effacait quand sa chose
+    etait dessous, et revenait pleine quand on approchait pour la cliquer.
+  - La conception : LA FICHE NE S'EFFACE PLUS ; ce qui est a elle dessous
+    (le jeton, le but de la marche, le repere du conseil : card_things) se
+    voit par une FENETRE ronde, cerclee (Renderer.card_windows) ; le reste
+    de la fiche reste plein et lisible (I5 : « la fiche effacee se lit mal
+    sur la savane » tombe avec). Un clic dans une fenetre va a la carte
+    (Renderer.card_through, MapInput._on_click) ; ailleurs, a la fiche. Une
+    fenetre qui vient de s'ouvrir ou de se fermer sous la souris (moins de
+    layout.CARD_WINDOW_HOLD, 0,5 s : une bande qui marche sous les boutons)
+    ne prend pas le clic : ni la carte, ni le bouton. La souris dans une
+    fenetre n'allume rien de la fiche (ni bouton, ni bulle).
+  - Lever le camp perd un progres (le campement, la reserve au-dela de ce
+    que la bande emporte, l'etape 3 du chemin) : il se confirme
+    (MapInput.camp_lift) ; le premier appui (clic ou C) dit ce qui sera
+    perdu et le bouton dit « Confirmer ? » (Renderer.camp_armed) ; le second,
+    dans CONFIRM_SECONDS, le leve. Un double clic ne le confirme pas (14.1).
+  - La meme famille, cherchee : une carte d'evenement qui s'ouvre sous la
+    souris (seule a sa derniere semaine, la suivante d'une chaine) : son
+    « Plus tard » ou un choix tombait sous la souris ; un clic sans que la
+    souris ait bouge ne la touche pas (14.8 ; open_event : event_opened_at,
+    event_opened_mouse). Ouverte par le joueur (E, sa pastille), aucune
+    garde : le clic suivant est pour elle. Les
+    autres boutons qui changent de sens a la meme place : Camper / Lever le
+    camp (14.1 et la confirmation), Scinder et Suivante (card_twice).
+  - Tests (chacun ECHOUE sur 219dee4) : le clic sur le but vu par la
+    fenetre ne leve pas le camp ; une fenetre ouverte sous la souris ne
+    prend pas le clic ; lever le camp demande ; la carte qui s'ouvre sous la
+    souris. test_une_place_fixe, test_donnees_et_etiquettes,
+    test_le_temps_et_les_gestes mis a la nouvelle conception (une fenetre,
+    plus une opacite).
+
+14.3 I3 : LE REPERE DU CONSEIL ET LA BANDE, JAMAIS CACHES
+  - Vu : B, un clic sur l'alerte de faim : la bande au milieu, le repere
+    sous la nouvelle « Disette » ; A, la pause venue seule (sans geste de la
+    camera) : le repere « ½ · 3 sem. » au ras du bord bas, son rond coupe ;
+    A, une nouvelle cachait une bande. Pourquoi la methode ne l'a pas vu :
+    le tour 8 a juge look_band_free contre les fenetres qu'il connaissait
+    (frame_obstacles), sans la pile des nouvelles, qui vient et part ; et le
+    bord bas seulement apres un geste, alors que A ne faisait aucun geste.
+  - Corrections :
+    * frame_obstacles compte chaque nouvelle a l'ecran (avec 8 pixels d'air)
+      : aller voir une bande (Tab, Voir, une alerte, la pastille) pose son
+      repere hors d'elles ;
+    * LE REPERE AU BORD (Renderer._advice_edge) : un repere dont le rond
+      sortirait de l'ecran se pose en dedans, hors de l'interface (glisse
+      vers la bande s'il le faut), sa pointe vers le vrai lieu, son
+      etiquette a cote ; un clic dessus mene la camera (look_advice_free),
+      sans ordre (un clic ailleurs que sur le lieu ne doit pas envoyer la
+      bande ailleurs que la ou le conseil dit) ;
+    * VOS BANDES SOUS LES NOUVELLES SE VOIENT, par une fenetre, comme sous la
+      fiche (draw_toasts : toast_windows) ; un clic sur la bande vue la
+      choisit (card_through vaut pour les deux) ;
+    * LA PILE TENUE NE PERD RIEN (I8, B 9d) : la souris sur la pile (ou il
+      y a un instant : StackHold), aucune nouvelle ne part ; leur age
+      s'arrete avant l'effacement (Play : stack_held). Plus de trous, plus de
+      pile qui redescend d'un coup ; la souris partie, elles s'en vont.
+  - Tests (chacun ECHOUE sur 219dee4) : le repere au bord bas se pose en
+    dedans et son clic mene la camera sans ordre ; aller voir evite la
+    nouvelle ; la bande sous une nouvelle se voit et se choisit ; la pile
+    tenue ne laisse pas de trou.
+
+14.4 I4 : LES BULLES NE CACHENT PAS CE QU'ON VEUT LIRE
+  - Vu : apres un clic d'ordre, la bulle du lieu (treize lignes) sur la
+    bande choisie ou la moitie de sa fiche (A) ; au tutoriel, la bulle
+    « Savane » sur la bande (B) ; la bulle d'un choix sur la seconde ligne
+    de pastilles du MEME choix (« 1 à 2 morts », A) ; la bulle du conseil,
+    sept lignes, sur la jauge des vivres (A) ; le but d'un choix de carte
+    dessine SUR la fiche de la bande (B). Pourquoi la methode ne l'a pas vu :
+    la regle « collee a la souris » (tour 7) passait avant « pas sur vos
+    bandes » (theme.place_near : far avant keep), et les tests du tour 8
+    verifiaient que la bulle d'un choix evite les AUTRES choix.
+  - Corrections :
+    * place_near : une place pres de la souris qui ne couvre pas ce que la
+      souris touche (la bande ou la fiche a moins de NEAR_MOUSE), puis une
+      place libre un peu plus loin (FREE_REACH, 220 px), puis une place pres
+      qui en couvre le moins ; des places de plus a cote de chaque bande et
+      de chaque fiche pres de la souris. Une bande plus loin, la bulle pres
+      de la souris peut en cacher un peu (la regle du septieme tour tient :
+      sinon la fiche d'un lieu partait a 150 pixels) ;
+    * LE CLIC A FAIT SON OEUVRE : apres un ordre de marche, pas de bulle du
+      lieu tant que la souris n'a pas bouge (HOVER_QUIET_PX) ;
+    * la bulle d'un choix ne couvre AUCUN choix (les choix sont « hard ») ;
+    * la bulle du conseil : deux gestes au plus, sans titre, chacun en
+      entier (test_hivers : ce qu'il garde, « trop tard pour celui-ci ») ;
+      posee pres de la souris, jamais sur la rangee des jauges ;
+    * le lieu promis d'un choix : sous la fiche de la bande, la fiche du
+      tutoriel ou une nouvelle, la pointe a leur bord (un bord qui donne
+      hors de l'ecran ne se prend pas) ; pres du bord haut, les semaines
+      sous l'anneau (A11).
+  - Tests (chacun echoue sur 219dee4) : place_near sur la geometrie du
+    tutoriel ; la bulle attend la souris apres un ordre ; la bulle d'un
+    choix ne couvre aucun choix ; la bulle du conseil, quatre lignes au plus,
+    hors des jauges ; le lieu promis jamais sur la fiche.
+
+14.5 I5 : LE DEBUT DE LA PARTIE
+  - Vu (B) : le jeton au coin de sa fiche, la fiche effacee, illisible sur
+    la savane. Rejoue : la vue de depart pose bien la bande au milieu de la
+    carte libre ; c'est le premier glisser demande par le tutoriel qui l'a
+    menee au coin de la fiche. La fiche ne s'efface plus (14.2) : le jeton
+    se voit par sa fenetre, la fiche reste lisible.
+  - En plus : Play._start_frame, a la premiere image, une bande choisie
+    sous une fenetre (une partie chargee) se pose d'emblee dans la carte
+    libre (sans glisser : c'est la vue de depart).
+  - Reste : le jeton dans sa fenetre cache la fin d'une ligne de la fiche
+    (« 8 sem./an ») tant qu'il y est.
+
+14.6 I6 : L'AIDE D'UN BOUTON DE LA FICHE SOUS LA COLONNE
+  - Vu (B) : juste apres Scinder, l'aide du bouton (une phrase trop longue
+    pour la ligne d'aide, posee au-dessus de la fiche) passait sous « Le
+    chemin du premier village », dessinee apres elle. Correction : elle se
+    dessine avec les bulles de la fiche (draw_card_tip), par-dessus.
+
+14.7 I7 : CHAQUE CHOSE SUR UNE LIGNE QUI TIENT
+  - Vu : Reglages (deux phrases coupees, et la bulle du texte coupe sur le
+    bouton du dessous) ; la pastille du conseil (« campez ici (Camper)
+    puis, sa réserve pleine, déposez-y le rest… ») ; « Ici : Campement ... »
+    rognee par les pastilles ; la liste des Decisions (six sous-titres
+    coupes) ; « campem… » dans la bulle d'un lieu ; « ...au printemps … »
+    sur la fiche.
+  - Corrections : les phrases des Reglages en donnees courtes ; la pastille
+    d'un conseil qui dit Deposer (objectifs.deposit_words : « Camper ici,
+    puis Déposer », « Déposer une fois pleine : 120/200 », « Déposer
+    maintenant : réserve pleine ») ; les pastilles de la fiche un pixel sous
+    la ligne du dessus ; ce qui manque a une decision : les conditions sans
+    parentheses, autant qu'il en tient, puis « et 2 autres »
+    (render_decisions.needs_line ; le detail est a droite) ; les pastilles
+    de la bulle d'un lieu passent a la ligne (render.chip_rows) ; la ligne
+    de la fiche perd ses dernieres precisions plutot que d'etre coupee
+    (theme.fit_clauses).
+  - Test : chacune des lignes vues coupees tient (echoue sur 219dee4).
+
+14.8 I8 : DE PETITES CHOSES QUI GENENT
+  - F3 se tait sous une fenetre qui arrete le temps (un grand ecran, une
+    carte, la fondation, une crise) : elle ne se pose plus sur le titre
+    d'une decision ni sur le but d'un choix.
+  - Un clic sur la bande deja choisie la garde choisie (Echap la
+    deselectionne) ; en marche, il l'arrete, comme avant.
+  - Tribu ouverte, la ligne eclairee suit la bande choisie (Tab, la carte).
+  - Aller voir une bande pose aussi ses voisines (vos unites a moins de
+    FRAME_NEAR pixels) dans la carte libre, s'il y a la place.
+  - Un panneau lache sur la fiche du tutoriel se pose a cote d'elle
+    (fenetres.release).
+  - La pile des nouvelles tenue ne perd rien (14.3).
+  - Une carte ouverte seule sous la souris : un clic sans que la souris ait
+    bouge, pendant EVENT_STILL_S (1,5 s), ne la touche pas (la carte remise
+    « Plus tard » qui se rouvre, son bouton sous la souris).
+  - Tests : chacun echoue sur 219dee4.
+
+14.9 I9 : LE MOMENT DE DEPOSER SE VOIT
+  - Vu (A) : le conseil « sa réserve pleine, déposez le reste », rien ne
+    disait quand elle l'etait. Corrections : la pastille dit ou en est la
+    reserve (« Déposer une fois pleine : 120/200 »), puis « maintenant » ;
+    pleine, le bouton Deposer s'allume ; une nouvelle, une fois, a la fin de
+    la semaine ou elle se remplit (« Réserve pleine (Ilta) : Déposer (K)
+    garde le reste pour l'hiver. »), qui y mene d'un clic
+    (objectifs.deposit_now, Play._deposit_news).
+  - Test : la pastille, le bouton et la nouvelle, avant et apres.
+
+14.10 LES REGLES (a garder)
+  - CE QU'ON VOIT EST CE QU'ON CLIQUE : rien ne s'efface pour laisser voir
+    dessous ; ce qui doit se voir sous une dalle se voit par une fenetre, et
+    un clic dans la fenetre va a ce qu'elle montre.
+  - Un double clic ne fait jamais deux fois une action de la fiche ; un
+    geste qui perd un progres (lever le camp) se confirme.
+  - Une fenetre (une carte) qui s'ouvre seule sous la souris ne prend pas le
+    clic d'un reflexe.
+  - Une bulle ne se pose jamais sur ce qu'elle explique, ni sur vos bandes,
+    ni sur une fiche, s'il y a une place libre pres de la souris.
+  - Qui va voir une chose compte TOUT ce qui est pose a l'ecran (la pile des
+    nouvelles comprise), et un repere au bord se pose en dedans.
+  - Un conseil dit le moment de son geste (possible maintenant, ou ce qui
+    manque) ; ce moment venu, le bouton s'allume et une nouvelle le dit.
+  - Une ligne se lit entiere : des donnees courtes ; sinon sans ses
+    precisions ou « et 2 autres », jamais « … » sur ce qu'il faut lire.
+
+14.11 JOUE (tools/partie_pilotee.py, 1536x864, copies des parties des
+testeurs ; 93 ordres)
+  - Partie neuve, tutoriel, les ordres du testeur B : le glisser de l'etape 1
+    pose la bande au coin de sa fiche ; la fiche reste lisible, le jeton se
+    voit par sa fenetre (I5). A l'etape 7, le clic en (345, 363) : la bulle
+    « Savane » au-dessus a droite, la bande libre (I4). Le double clic sur
+    Scinder : une scission, « La bande se scinde : 20 et 20. » (I1) ; l'aide
+    du bouton se lit en entier par-dessus la colonne (I6). Peuples glissee
+    sur la fiche du tutoriel : posee a cote, son titre entier (I8). Une
+    seconde partie neuve (place_near final) : la bande tombee au coin de sa
+    fiche, le « Suivant » de l'etape 7 clique en (345, 363) : la bulle du
+    lieu a 18 pixels de la souris, ni sur la bande ni sur aucune fiche.
+  - sa_partie (copie) : la bande et le but de sa marche glisses sous la
+    fiche, chacun dans sa fenetre ; un clic sur la fenetre du but : l'ordre
+    va a la carte, aucun bouton de la fiche, pas de bulle du lieu sur le but
+    (I2, I4). Tribu ouverte, Tab : la ligne eclairee suit, les deux clans
+    dans la carte libre (I8). F3 puis Decisions : F3 ne se pose pas sur
+    l'ecran ; chaque sous-titre entier, « ... · et 1 autre » (I7, I8). F3
+    restait sous le voile du menu Echap : il s'y tait aussi maintenant
+    (test seulement).
+    Reglages : les trois lignes entieres (I7). « Le grand troupeau » : la
+    bulle du choix 1 au-dessus du choix, « 1 à 2 morts » se lit (I4).
+  - partie_an6 (copie) : Camper, puis Camper encore : le bouton devient
+    « Confirmer ? C », la ligne d'aide et une nouvelle le disent ; trois
+    secondes plus tard sans second appui, le camp est toujours la (I2). Clic
+    sur l'alerte du clan de Nearsen : le clan se montre, son repere (bas de
+    l'ecran) se voit en entier (I3).
+  - Pas joue (tests seulement) : le moment de deposer (I9), le repere tout
+    au bord bas et la pile des nouvelles tenue (I3), la carte rouverte sous
+    la souris immobile (I8).
+  - Reste imparfait : un jeton dans sa fenetre cache la fin d'une ligne de
+    la fiche ; une image de 95 ms a la premiere ouverture de
+    Decisions (le temps, autre chantier).

@@ -1300,8 +1300,14 @@ La carte du depot (section 4) donne cet ordre en detail.
     UNE FICHE A UNE PLACE (A : juste apres Scinder, la fiche sautait sous la
     souris et un second clic envoyait la moitie marcher six semaines) : une
     fiche qui suit la selection ne change jamais de place ni de taille par le
-    bas ; ce qui passe dessous la fait s'effacer (Renderer.card_fade), jamais
-    deplacer ; toute pile posee a cote (les nouvelles) compte sa place fixe.
+    bas ; ce qui passe dessous se voit par une fenetre (Renderer.card_through),
+    jamais deplacer ; toute pile posee a cote (les nouvelles) compte sa place
+    fixe. (Tour 8 bis, spec section 14.) CE QU'ON VOIT EST CE QU'ON CLIQUE :
+    la fiche s'effacait et restait cliquable ; plus jamais d'effacement,
+    une fenetre ronde, et un clic dans la fenetre va a la carte. UN GESTE
+    QUI DETRUIT DEMANDE UN SECOND APPUI (lever le camp) ; un double clic ne
+    fait jamais deux fois un ordre de la fiche (card_twice) ; une carte
+    ouverte seule sous une souris immobile attend qu'elle bouge.
     UN BOUTON QUI CHANGE DE SENS SOUS LA SOURIS NE PREND PAS LE CLIC TOUT DE
     SUITE (FRESH_CARD) ; un bouton qui avance d'une etape non plus (le
     tutoriel).
@@ -1368,21 +1374,21 @@ Les plus gros modules (a decouper quand un chantier y touche, et
 seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
-  render.py              ~4600 lignes
+  render.py              ~4800 lignes
   situations.py          ~3100 lignes
   events.py              ~3000 lignes
+  partie.py              ~2400 lignes
   globe_draw.py          ~2400 lignes
-  partie.py              ~2300 lignes
   sim.py                 ~2000 lignes
-  theme.py               ~1800 lignes
+  theme.py               ~1900 lignes
   render_tech.py         ~1700 lignes
   tech.py                ~1700 lignes
+  objectifs.py           ~1600 lignes
   diplo.py               ~1600 lignes
   bands.py               ~1600 lignes
-  objectifs.py           ~1600 lignes
+  partie_carte.py        ~1500 lignes
   battle.py              ~1500 lignes
   layout.py              ~1400 lignes
-  partie_carte.py        ~1400 lignes
   events_data.py         ~1400 lignes
   decisions.py           ~1400 lignes
   villages.py            ~1400 lignes

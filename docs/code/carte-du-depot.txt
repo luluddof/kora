@@ -920,14 +920,14 @@ ETAGE -  l'interface (pygame)
       HUD_HEIGHT, LABEL_DIST, JOURNAL_COLS, MENU_ITEMS, BAND_CARD_W,
       BAND_BUTTONS, BAND_ROW, BAND_COLUMNS, BAND_HINT, HALT_LABEL, HALT_HINT,
       HALT_SHORT_HINT, MAP_MODES, CARD_CLEAR, CARD_LEFT_MIN, CARD_HOLD,
-      CARD_FADE, CARD_FADE_S, MAP_BUTTON_W, MAP_BUTTON_H, MAP_ITEM_H,
-      MAP_LEGEND_W, TOAST_W, TOAST_UNDER_MIN, STACK_HOLD, STACK_MOVED,
-      FILTER_CHIPS, SORT_CHIPS, FILTER_BY_HIT, TECH_HEADER_H, TECH_DETAIL_H,
-      TREE_PAD, TREE_GUTTER, TREE_COL, TREE_ROW, TREE_NODE_W, TREE_NODE_H,
-      TREE_COLHEAD, TREE_BAND, TREE_TURN_ROW, TREE_TURN_H, TREE_ZOOM_MAX,
-      TREE_ZOOM_STEP, TECH_ROW_H, TECH_GUTTER, SIDE_TABS, COMMERCE_TAB,
-      TREASURY_TAB, COUNTRY_TAB, WARS_TAB, DECISIONS_TAB, SWORD_LIFT,
-      STACK_SHIFT, TOKEN_LABEL_W, TOKEN_LABEL_H, TOKEN_GAP, HEADING_LOOKAHEAD
+      CARD_WINDOW_HOLD, MAP_BUTTON_W, MAP_BUTTON_H, MAP_ITEM_H, MAP_LEGEND_W,
+      TOAST_W, TOAST_UNDER_MIN, STACK_HOLD, STACK_MOVED, FILTER_CHIPS,
+      SORT_CHIPS, FILTER_BY_HIT, TECH_HEADER_H, TECH_DETAIL_H, TREE_PAD,
+      TREE_GUTTER, TREE_COL, TREE_ROW, TREE_NODE_W, TREE_NODE_H, TREE_COLHEAD,
+      TREE_BAND, TREE_TURN_ROW, TREE_TURN_H, TREE_ZOOM_MAX, TREE_ZOOM_STEP,
+      TECH_ROW_H, TECH_GUTTER, SIDE_TABS, COMMERCE_TAB, TREASURY_TAB,
+      COUNTRY_TAB, WARS_TAB, DECISIONS_TAB, SWORD_LIFT, STACK_SHIFT,
+      TOKEN_LABEL_W, TOKEN_LABEL_H, TOKEN_GAP, HEADING_LOOKAHEAD
 
   lexique.py
     Le LEXIQUE : les mots du jeu qu'un joueur ne devine pas (2026-12-04, le
@@ -963,8 +963,8 @@ ETAGE -  l'interface (pygame)
       alertes, village_tips, food_state, band_food, waiting_on, wait_words,
       empty_note, dip_parts, march_chips, march_redo_steps, march_chips_steps,
       advice_mark, advice_chips, lift_chip, stock_ahead, stock_sense,
-      food_chips, chip_row, food_rows, food_why, alert_rows, advice_rows,
-      collect_rows
+      food_chips, deposit_now, deposit_words, chip_row, food_rows, food_why,
+      alert_rows, advice_rows, collect_rows
     constantes : CAMP_TECH, VILLAGE_TECH, MAX_ALERTS, GRAVITY, LAND_LOOK,
       PATH_SEEN, CAMP_ENDS, NEXT_TECHS, WAR_NEWS, FOOD_TONES, AIM_GRAIN,
       FOOD_ROWS, FOOD_LINE
@@ -974,14 +974,15 @@ ETAGE -  l'interface (pygame)
     plusieurs) et la fenetre des reglages.
     classes : Settings, Play
     fonctions : news_live, keep_toasts, view_dict, fresh_ui, pause_prefs
-    constantes : TOAST_LIFE, TOAST_SETTLE, RESEARCH_TOAST_LIFE, MAX_TOASTS,
-      DISETTE_NEWS, OLD_DISETTE_NEWS, DECIDE_NEWS, LAST_WEEK_NEWS, RISK_NEWS,
-      CRISIS_OVER, CRISIS_OVER_TAIL, BASE_NEWS, AUTOSAVE_SECONDS,
-      PLAN_FRAME_TARGET, PLAN_BUDGET_MIN, PLAN_BUDGET_MAX, PLAN_REST_AFTER,
-      PLAN_REST_MAX, PLAN_STALE_S, PAUSE_PREFS, SCREEN_WORDS, PAUSE_WHY,
-      HUNGER_VERDICTS, HUNGER_REARM_WEEKS, PAUSE_GROUP_WEEKS, GROUP_LEFT,
-      RESUME_GUARD, SPEED_RESUMES, GHOST_CLICK, HOVER_GO_REST,
-      GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
+    constantes : TOAST_LIFE, TOAST_SETTLE, RESEARCH_TOAST_LIFE,
+      HOVER_QUIET_PX, EVENT_STILL_S, MAX_TOASTS, DISETTE_NEWS,
+      OLD_DISETTE_NEWS, DECIDE_NEWS, LAST_WEEK_NEWS, RISK_NEWS, CRISIS_OVER,
+      CRISIS_OVER_TAIL, BASE_NEWS, AUTOSAVE_SECONDS, PLAN_FRAME_TARGET,
+      PLAN_BUDGET_MIN, PLAN_BUDGET_MAX, PLAN_REST_AFTER, PLAN_REST_MAX,
+      PLAN_STALE_S, PAUSE_PREFS, SCREEN_WORDS, PAUSE_WHY, HUNGER_VERDICTS,
+      HUNGER_REARM_WEEKS, PAUSE_GROUP_WEEKS, GROUP_LEFT, RESUME_GUARD,
+      SPEED_RESUMES, GHOST_CLICK, HOVER_GO_REST, GC_SETTLE_SECONDS,
+      DEFAULT_MAP_MODE
 
   partie_carte.py
     LA PARTIE A L'ECRAN, COTE CARTE : la souris sur la planete, le clavier,
@@ -1001,17 +1002,17 @@ ETAGE -  l'interface (pygame)
     les panneaux lateraux (ScreenClicks, une des bases de partie.Play).
     classes : WindowDrag, ScreenClicks
     fonctions : too_far
-    constantes : CONFIRM_TWICE, FRAME_STEP, FRAME_CARD_H
+    constantes : CONFIRM_TWICE, FRAME_STEP, FRAME_NEAR, FRAME_CARD_H
 
   render.py
     LE DESSIN DE LA PARTIE (pygame) : Renderer, la planete et tout ce qui
     se pose dessus, la barre du haut, les onglets lateraux, les fiches.
     classes : Renderer
     fonctions : finder_word, band_gauges, attachment_tip, band_slot,
-      band_chips, draw_chips, learnable_now, shown_people, shown_count,
-      shown_inspect, retake_cases, hud_date, card_view, hud_accounts,
-      hud_food_advice, band_who_fr, band_place_fr, season_tip, draw_age_tip,
-      journal_height, draw_journal
+      band_chips, chip_rows, draw_chips, learnable_now, shown_people,
+      shown_count, shown_inspect, retake_cases, hud_date, card_view,
+      hud_accounts, hud_food_advice, band_who_fr, band_place_fr, season_tip,
+      draw_age_tip, journal_height, draw_journal
     constantes : TAB_ICONS, SEASON_ICONS, KIND_ICONS, BAND_ICONS,
       MAP_MODE_ICONS, SEASON_FR, INSPECT_MAX_W, PAUSE_GAP, STOP_FLASH,
       FINDER_OUT, FINDER_KEY, FINDER_LABEL, FINDER_MARGIN, REFINE_BUDGET,
@@ -1065,7 +1066,8 @@ ETAGE -  l'interface (pygame)
     cible change ou qu'un ordre s'applique (Play.issue l'oublie : forget_rows).
     Tout changement passe par commands.py ("decide").
     fonctions : decisions_hit, target_of, cycle_target, forget_rows,
-      decisions_ready, decisions_alert, possible_count, draw_decisions
+      decisions_ready, decisions_alert, possible_count, draw_decisions,
+      needs_line
     constantes : LIST_W, FILTERS, COLORS, ROWS_BUDGET
 
   render_menu.py
@@ -1238,12 +1240,12 @@ ETAGE -  l'interface (pygame)
       glue, wrap, text, text_at, lines, rest, title, button, icon_button, bar,
       chip, section, tone_of, heading_arrow, effect_chip, chip_arrow,
       data_chip_w, data_chip, effect_lines, effect_row, gauge, tooltip,
-      tips_seen, with_terms, overlap, place_near, backdrop, flat_veil, veil,
-      prepare_step
+      fit_clauses, tips_seen, with_terms, overlap, place_near, backdrop,
+      flat_veil, veil, prepare_step
     constantes : FONT_FILES, ROLES, TEXT_PIXELS, TEXT_CHECK, CONFUSABLE,
       ICON_FILES, PANEL_CACHE, PANEL_STYLE, STROKE_CACHE, CUTS_MAX,
-      GLUE_BEFORE, UNITS, BUTTON_PIXELS, TONES, DATA_TONES, MAP_CARD_BOTTOM,
-      NEAR_MOUSE, PREPARE_FONTS, LETTERS, PREPARERS
+      GLUE_BEFORE, UNITS, BUTTON_PIXELS, TONES, DATA_TONES, FREE_REACH,
+      MAP_CARD_BOTTOM, NEAR_MOUSE, PREPARE_FONTS, LETTERS, PREPARERS
 
   tree_graph.py
     LE PLACEMENT DE L'ARBRE DES SAVOIRS, comme un graphe (a la Victoria 3).
@@ -1695,6 +1697,8 @@ ETAGE -  l'interface (pygame)
                               l'IA, onglet Armee, monde
   test_carte_graphique.py     LA PLANETE PAR LA CARTE GRAPHIQUE (2026-12-03 ;
                               sa demande : « tu comprends
+  test_ce_qu_on_voit.py       Ce qu'on voit est ce qu'on clique (2026-12-11,
+                              tour 8 bis). Deux testeurs
   test_chiefs.py              Chefs, clans, emprise : un clan loin du chef se
                               detache, puis part.
   test_clock.py               L'horloge (clock.py) : les saisons, le passage

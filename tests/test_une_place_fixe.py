@@ -94,31 +94,32 @@ def _band_color_near(r, play, band, pawn):
     return sum(abs(a - b) for a, b in zip(got, color[:3])) < 60, got, color
 
 
-def test_a_band_under_its_card_shows_through_until_the_mouse_comes():
-    """Ce qui compte ne se cache jamais : le jeton sous la fiche, la souris
-    loin, la fiche s'efface et le jeton se voit (sa couleur au milieu) ; la
-    souris venue sur la fiche, elle redevient pleine (on va cliquer un
-    ordre) ; repartie, elle s'efface de nouveau."""
+def test_a_band_under_its_card_shows_through_a_window_and_the_card_stays_readable():
+    """Ce qui compte ne se cache jamais : le jeton sous la fiche se voit par
+    une FENETRE ronde (sa couleur au milieu), la souris loin ou sur la fiche.
+    DEPUIS LE TOUR 8 BIS (2026-12-11 ; le testeur B : la fiche effacee « se
+    lit tres mal sur la savane jaune », juste quand le tutoriel dit de la
+    lire) : le reste de la fiche reste plein ; le pixel d'un de ses coins,
+    loin de la fenetre, a la couleur de la fiche, pas celle de la carte."""
     st, play, band, other = _two_bands()
     r = play.renderer
     pygame.mouse.set_pos((W // 2 + 200, 160))
     _frames(play, 2)
     home = tuple(r.band_hits["box"])
+    corner = (home[0] + home[2] - 14, home[1] + home[3] - 6)
+    plain = r.screen.get_at(corner)[:3]
     spot = (home[0] + 200, home[1] + 40)
     _pawn_at(play, band, spot)
-    _frames(play, 20)
-    pawn = _pawn(play, band)
-    seen, got, color = _band_color_near(r, play, band, pawn)
-    assert seen, ("le jeton se voit au travers de la fiche", got, color)
-    assert r.finder is None, "pas de repere : le jeton se voit"
-    pygame.mouse.set_pos((home[0] + 60, home[1] + home[3] - 30))
-    _frames(play, 20)
-    seen, got, color = _band_color_near(r, play, band, pawn)
-    assert not seen, ("la souris sur la fiche : pleine", got)
-    assert tuple(r.band_hits["box"]) == home
-    pygame.mouse.set_pos((W // 2 + 200, 160))
-    _frames(play, 20)
-    assert _band_color_near(r, play, band, pawn)[0]
+    for mouse in ((W // 2 + 200, 160), (home[0] + 60, home[1] + home[3] - 30)):
+        pygame.mouse.set_pos(mouse)
+        _frames(play, 20)
+        pawn = _pawn(play, band)
+        seen, got, color = _band_color_near(r, play, band, pawn)
+        assert seen, ("le jeton se voit par sa fenêtre", mouse, got, color)
+        assert r.finder is None, "pas de repere : le jeton se voit"
+        assert r.card_windows and any(w[0] <= pawn[0] <= w[0] + w[2] and w[1] <= pawn[1] <= w[1] + w[3] for w in r.card_windows)
+        assert r.screen.get_at(corner)[:3] == plain, "le reste de la fiche reste plein"
+        assert tuple(r.band_hits["box"]) == home
 
 
 def test_a_card_opening_under_the_mouse_takes_no_reflex_click():
@@ -149,9 +150,13 @@ def test_a_card_opening_under_the_mouse_takes_no_reflex_click():
     _press(play, at)
     assert len(st.bands) == n, "le second clic par reflexe ne scinde pas"
     play.now += 1.0
-    pygame.mouse.set_pos((at[0] + 30, at[1]))
+    # Le bouton, la ou la fenetre du jeton ne le couvre pas (ce qu'on voit
+    # est ce qu'on clique : dans la fenetre, la carte ; tour 8 bis).
+    free = next((x, y) for y in range(split[1] + 2, split[1] + split[3] - 1) for x in range(split[0] + 4, split[0] + split[2] - 4)
+                if not any(w[0] <= x <= w[0] + w[2] and w[1] <= y <= w[1] + w[3] for w in r.card_windows))
+    pygame.mouse.set_pos((free[0] + 1, free[1]))
     _frames(play, 3)
-    _press(play, (split[0] + 30, split[1] + 12))
+    _press(play, free)
     _frames(play, 3)
     assert len(st.bands) == n + 1, "plus tard, le bouton marche"
 
