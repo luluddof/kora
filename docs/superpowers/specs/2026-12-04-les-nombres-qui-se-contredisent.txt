@@ -2390,8 +2390,10 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
     une copie du code de a1faca5) : elle a ete enregistree avant un
     changement voulu. Preuve faite autrement : l'empreinte enregistree sur
     le code de a1faca5 (scratchpad t8n/emp_avant.json), puis verifiee sur
-    ce code : IDENTIQUE (robot 417 semaines, joueur immobile 313). A
-    ré-enregistrer par le coordinateur apres la fusion.
+    ce code : IDENTIQUE (robot 417 semaines, joueur immobile 313). La
+    cause (le numero de version comptait dans session.sync_digest) est
+    corrigee par le coordinateur (9987dd7, pris ici) : avec son
+    empreinte.json, ce code est IDENTIQUE (robot 417, joueur immobile 313).
 
     REGLES NOUVELLES (pour docs/code/ajouter-un-systeme.txt, section 4.10) :
     - UNE POINTE, UNE FONCTION, LE SENS DU NOMBRE. Une pointe (▲ ▼) dit ou va
