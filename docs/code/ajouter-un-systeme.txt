@@ -418,6 +418,25 @@ La carte du depot (section 4) donne cet ordre en detail.
   - LE MONDE NE LIT JAMAIS CE QUE L'ECRAN A CALCULE (les memoires de
     l'ecran : _better_land, _screen_view... ; better_land rend None pendant
     la semaine du monde).
+  - UNE BOUCLE D'UN CALCUL EN MORCEAUX NE PARCOURT JAMAIS UNE COLLECTION
+    VIVANTE (2026-12-11, tour 7 : "dictionary changed size during
+    iteration" dans bands.movers_steps, une bande nee entre deux morceaux) :
+    un generateur (la semaine du monde, un plan, une prevision, des
+    pastilles, un dessin) qui s'arrete a un yield parcourt une copie (list,
+    sorted) des bandes, des tribus, des lieux ou des zones de la partie, et
+    saute ce qui a disparu entre deux morceaux (la bande n'est plus celle de
+    la partie). Un travail de l'ecran qui dure d'une image a l'autre garde
+    sa bande et se jette si elle est partie ; son resultat ne se garde que
+    si la partie n'a pas change pendant le calcul (un test de
+    tests/test_nombres.py le lit dans le code).
+  - CE QUE LA SOURIS MONTRE NE SE CALCULE PAS DANS L'IMAGE TENUE DE LA
+    SEMAINE (2026-12-11, tour 7 : la bulle du lieu refaite dans
+    Play._week_picture faisait glisser les bandes en retard sur une machine
+    lente) : l'image de la semaine ne prend que ce que l'ecran montre a
+    chaque semaine ; le reste (la bulle du lieu survole) se refait entre
+    deux semaines, dans un travail du moteur (objectifs.march_redo_steps,
+    confie par Play._week_done a TickRunner.job), et l'ecran garde l'ancien
+    pendant.
 4.2 Les ordres, les joueurs, le multijoueur
   - Tout changement de la partie par l'interface passe par commands.py (un
     ordre) ; l'interface lit state.viewer, jamais PLAYER_TRIBE_ID ; un
@@ -1270,8 +1289,8 @@ seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
   render.py              ~4400 lignes
-  situations.py          ~3000 lignes
-  events.py              ~2800 lignes
+  situations.py          ~3100 lignes
+  events.py              ~2900 lignes
   globe_draw.py          ~2400 lignes
   partie.py              ~2000 lignes
   sim.py                 ~1900 lignes
@@ -1280,14 +1299,14 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   tech.py                ~1700 lignes
   diplo.py               ~1600 lignes
   bands.py               ~1600 lignes
+  objectifs.py           ~1500 lignes
   battle.py              ~1500 lignes
   layout.py              ~1500 lignes
   events_data.py         ~1400 lignes
   decisions.py           ~1400 lignes
-  objectifs.py           ~1400 lignes
+  partie_carte.py        ~1400 lignes
   villages.py            ~1400 lignes
   render_village.py      ~1400 lignes
-  partie_carte.py        ~1300 lignes
   goods.py               ~1300 lignes
   world.py               ~1300 lignes
   render_menu.py         ~1100 lignes

@@ -662,35 +662,37 @@ ETAGE 5  LES SYSTEMES
       GrandHiver, GrandPassage, Rassemblement, Rouille, MalDesBetes, Crue,
       GrandsTravaux, RouteDuSel, Chefferies, Surproduction, Effondrement,
       Revolte, RevolteTributaires
-    fonctions : in_zone, zone_bands, price_mult, route_mult, disette_shown,
-      disette_text, when_empty, drain, cap_weeks, full_reserve, food_cause,
+    fonctions : in_zone, zone_bands, price_mult, route_mult, short_who,
+      disette_shown_parts, disette_shown, disette_text, disette_parts,
+      dead_moment, when_empty, drain, cap_weeks, full_reserve, food_cause,
       better_land, plan_of, winter_plan, plan_weeks, plan_keys, plan_due,
       hide_old_plan, plan_rev, plan_steps, winter_tips, tip_head, advice_line,
-      food_warning_text, larder_words, low_words, effect_ids, effect_specs,
-      active, of_tribe, find, grant_effect, join, monthly, monthly_steps,
-      week_end, week_end_steps, risks_of, action_block, act, ranking,
-      months_left, effect_lines, to_json, from_json, copy_all
+      loss_words, food_warning_head, food_warning_text, larder_words,
+      low_words, effect_ids, effect_specs, active, of_tribe, find,
+      grant_effect, join, monthly, monthly_steps, week_end, week_end_steps,
+      risks_of, action_block, act, ranking, months_left, effect_lines,
+      to_json, from_json, copy_all
     constantes : MONTH, YEAR, CRISE, CONJONCTURE, KEEP_ENDED, ALL_TERRAINS,
-      PASSAGE_MEAT, EFFONDREMENT_DEPTH, LAND_LOOK, LAND_EVERY, LAND_TRIES,
-      LAND_CHUNK, PLAN_SPREAD, LAND_APART, PLAN_PATHS, PLAN_REFRESH_S, SPECS,
-      EXTRA_EFFECTS, WEEKLY_RISKS
+      PASSAGE_MEAT, EFFONDREMENT_DEPTH, DISETTE_HEAD, MOMENTS, LAND_LOOK,
+      LAND_EVERY, LAND_TRIES, LAND_CHUNK, PLAN_SPREAD, LAND_APART, PLAN_PATHS,
+      PLAN_REFRESH_S, SPECS, EXTRA_EFFECTS, WEEKLY_RISKS
 
   events.py
     Evenements en chaines (voir la spec 2026-09-24, section 8).
     classes : Follow, Outcome, Option, Event, Instance, Book, Chip
     fonctions : place_of, names, check, conds_ok, relation_key,
-      camp_out_count, void_reason, short_reason, apply, far_target, far_said,
-      far_words, warm_target, warm_words, options_for, vocabulary,
+      camp_out_count, void_reason, food_gain, short_reason, apply, far_target,
+      far_said, far_words, warm_target, warm_words, options_for, vocabulary,
       effect_kinds, condition_kinds, effect_text, effect_tone, march_chips,
       march_aim, summary_chips, summarize, details, fire, resolve, choose,
       default_index, decide_default, find, pending, text_for, who_line, hook,
       monthly, monthly_steps, weekly, copy_book, to_json, from_json
     constantes : PLAYER_GAP, RIVAL_RENOWN, AI_GAP, PULSE_CAP, MAX_PENDING,
       MOOD_COLORS, EVENTS, MISSING_WORDS, RELATION_KEYS, RELATION_BOUNDS,
-      VOID, VOID_HINT, VOID_CHIPS, NOTHING, FOOD_ENOUGH, SHORT, FAR_TRIES,
-      FAR_LIMITS, SPLIT_LIMITS, FAR_LOOK, MATES_GAP, LEAN_WALK, WARM_WALK,
-      WARM_LOOK, WARM_LOOK_AI, WARM_SPREAD, WARM_BETTER, EFFECT_TEXT,
-      FLAG_TEXT, OFFERS, PULSES_PER_PIECE, BANDS_PER_PIECE
+      VOID, VOID_HINT, VOID_CHIPS, NOTHING, FOOD_ENOUGH, FOOD_KINDS, SHORT,
+      FAR_TRIES, FAR_LIMITS, SPLIT_LIMITS, FAR_LOOK, MATES_GAP, LEAN_WALK,
+      WARM_WALK, WARM_LOOK, WARM_LOOK_AI, WARM_SPREAD, WARM_BETTER,
+      EFFECT_TEXT, FLAG_TEXT, OFFERS, PULSES_PER_PIECE, BANDS_PER_PIECE
 
   decisions.py
     LES DECISIONS (l'onglet Decisions, a la Crusader Kings 3, Europa
@@ -921,7 +923,7 @@ ETAGE -  l'interface (pygame)
       TREE_TURN_ROW, TREE_TURN_H, TREE_ZOOM_MAX, TREE_ZOOM_STEP, TECH_ROW_H,
       TECH_GUTTER, SIDE_TABS, COMMERCE_TAB, TREASURY_TAB, COUNTRY_TAB,
       WARS_TAB, DECISIONS_TAB, SWORD_LIFT, STACK_SHIFT, TOKEN_LABEL_W,
-      TOKEN_LABEL_H, HEADING_LOOKAHEAD
+      TOKEN_LABEL_H, TOKEN_GAP, HEADING_LOOKAHEAD
 
   lexique.py
     Le LEXIQUE : les mots du jeu qu'un joueur ne devine pas (2026-12-04, le
@@ -955,8 +957,9 @@ ETAGE -  l'interface (pygame)
     fonctions : farmland_spot, chemin, tribe_log_tail, take_news, goal_tech,
       research_idle, next_techs, next_line, treasury_alert, wars_alert,
       alertes, village_tips, food_state, band_food, empty_note, dip_parts,
-      march_chips, march_chips_steps, advice_mark, advice_chips, lift_chip,
-      food_chips, chip_row, food_rows, alert_rows, advice_rows, collect_rows
+      march_chips, march_redo_steps, march_chips_steps, advice_mark,
+      advice_chips, lift_chip, food_chips, chip_row, food_rows, alert_rows,
+      advice_rows, collect_rows
     constantes : CAMP_TECH, VILLAGE_TECH, MAX_ALERTS, GRAVITY, LAND_LOOK,
       PATH_SEEN, CAMP_ENDS, NEXT_TECHS, WAR_NEWS, FOOD_TONES, AIM_GRAIN,
       FOOD_ROWS, FOOD_LINE
@@ -967,10 +970,10 @@ ETAGE -  l'interface (pygame)
     classes : Settings, Play
     fonctions : news_live, keep_toasts, view_dict, fresh_ui, pause_prefs
     constantes : TOAST_LIFE, TOAST_SETTLE, RESEARCH_TOAST_LIFE, MAX_TOASTS,
-      DISETTE_NEWS, DECIDE_NEWS, LAST_WEEK_NEWS, RISK_NEWS, CRISIS_OVER,
-      CRISIS_OVER_TAIL, BASE_NEWS, AUTOSAVE_SECONDS, PLAN_FRAME_TARGET,
-      PLAN_BUDGET_MIN, PLAN_BUDGET_MAX, PLAN_REST_AFTER, PLAN_REST_MAX,
-      PLAN_STALE_S, PAUSE_PREFS, PAUSE_WHY, HUNGER_VERDICTS,
+      DISETTE_NEWS, OLD_DISETTE_NEWS, DECIDE_NEWS, LAST_WEEK_NEWS, RISK_NEWS,
+      CRISIS_OVER, CRISIS_OVER_TAIL, BASE_NEWS, AUTOSAVE_SECONDS,
+      PLAN_FRAME_TARGET, PLAN_BUDGET_MIN, PLAN_BUDGET_MAX, PLAN_REST_AFTER,
+      PLAN_REST_MAX, PLAN_STALE_S, PAUSE_PREFS, PAUSE_WHY, HUNGER_VERDICTS,
       HUNGER_REARM_WEEKS, RESUME_GUARD, SPEED_RESUMES, GHOST_CLICK,
       HOVER_GO_REST, GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
 
@@ -1476,6 +1479,9 @@ ETAGE -  l'interface (pygame)
   Le prix d'une marche (avant, en     bands.forecast, bands.forecast_steps,
   chemin)                             bands.roads_of ; une duree montree :
                                       render.shown_between_weeks
+  La bulle du lieu (refaite entre     objectifs.march_redo_steps (confie
+  deux semaines)                      par Play._week_done)
+  Une ligne de faim avec un nom long  situations.short_who
   Reunir et une bande en marche       bands.on_its_way, orders._away_reason
   Les gens d'une bande (un nombre)    render.shown_people, shown_count,
                                       shown_inspect

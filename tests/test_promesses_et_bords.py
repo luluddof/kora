@@ -333,9 +333,12 @@ def _band_xy(play, band):
 def test_closing_tribe_gives_back_the_view_or_keeps_the_players():
     """« Après avoir fermé Tribu, la vue reste décalée et la moitié droite de
     l'écran est noire » (des terres jamais vues, que la vue d'avant ne
-    montrait pas) : a l'ouverture, la camera pose la bande dans la carte
-    libre ; a la fermeture, elle revient ou elle etait. Si le joueur a deplace
-    la carte entre-temps, sa vue reste la sienne."""
+    montrait pas). Puis, au testeur du 2026-12-10 : « ouvrir Tribu ou le
+    Journal déplace la carte ». Depuis le tour 7, la camera ne bouge jamais
+    seule (la liste des mouvements permis : partie_ecrans) : ouvrir Tribu
+    laisse la bande la ou elle etait a l'ecran, le fermer aussi, et rien ne
+    se decale. Si le joueur a deplace la carte entre-temps, sa vue reste la
+    sienne."""
     from test_tutoriel_gestes import _drag
     st, play = _play(size=(1536, 864))
     band = st.bands[partie_carte.first_player_band(st)]
@@ -345,7 +348,7 @@ def test_closing_tribe_gives_back_the_view_or_keeps_the_players():
     play.side_panel = "tribu"
     _frames(play, 90)
     moved = _band_xy(play, band)
-    assert abs(moved[0] - before[0]) + abs(moved[1] - before[1]) > 60, (before, moved)
+    assert abs(moved[0] - before[0]) + abs(moved[1] - before[1]) < 3, ("ouvrir Tribu ne bouge pas la carte", before, moved)
     play.side_panel = None
     _frames(play, 90)
     after = _band_xy(play, band)
