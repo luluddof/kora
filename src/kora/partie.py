@@ -44,6 +44,7 @@ from src.kora import (
     partie_ecrans,
     render_decisions,
     render_menu,
+    render_panels,
     render_treasury,
     screens,
     situations,
@@ -438,6 +439,12 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # Ce que couterait d'y aller, en train de se chercher ((partie,
         # morceaux) ; objectifs.march_chips_steps, demande par le survol).
         self._go_job = None
+        # La lecture d'une carte, d'avance ((partie, carte, morceaux, memo,
+        # moment) ; _card_reading_frame).
+        self._card_job = None
+        # La carte qui s'ouvrira d'elle-meme des que sa lecture sera faite
+        # ((carte, reprendre apres elle) ; _open_unseen, close_event).
+        self.card_to_open = None
         # Les images de suite qui n'ont rien fait (leur dessin etait long).
         self._plan_rests = 0
         # Depuis quand (en pause) le plan du joueur est a refaire.
@@ -873,7 +880,27 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         if self.ui["event_open"] is not None:
             return
         if uid in self.cards_called and uid not in self.cards_due_shown and events.find(self.state, uid) is not None:
-            self.open_event(uid)
+            self.open_card_read(uid)
+
+    def open_card_read(self, uid, resume: bool | None = None) -> bool:
+        """Ouvrir une carte qui s'ouvre d'elle-meme (sa derniere semaine, la
+        suivante d'une chaine) ; sa lecture cherche des marches promises
+        (events.reading_heavy) et n'est pas faite : elle se fait d'abord, en
+        morceaux (_card_reading_frame, le temps arrete), et la carte s'ouvre
+        a sa fin (2026-12-11, tour 8 : sinon 100 a 300 ms d'image figee). Rend
+        True si elle s'est ouverte tout de suite. resume : la reprise apres
+        elle (une chaine de cartes : celle de la premiere)."""
+        inst = events.find(self.state, uid)
+        if inst is None:
+            return False
+        ready = render_panels.event_reading_ready(self.renderer, self.state, inst)
+        if self.mp is None and self.state.clock.paused and not ready and events.reading_heavy(self.state, inst):
+            self.card_to_open = (uid, resume)
+            return False
+        self.open_event(uid)
+        if resume is not None:
+            self.resume_after_event = resume
+        return True
 
     def next_unseen(self):
         """Une carte que la semaine qui vient deciderait d'office (card_due)
@@ -896,7 +923,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             return
         self.cards_called.add(uid)
         self._auto_pause(("decision", uid), self._cards_now() - {uid})
-        self.open_event(uid)
+        self.open_card_read(uid)
 
     def pause_tag_click(self) -> None:
         """UN CLIC SUR L'ETIQUETTE DE LA PAUSE (2026-12-08, quatrieme tour) :
@@ -1058,19 +1085,37 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
     def _last_week_news(self, last: list) -> None:
         """La nouvelle de la derniere semaine d'une carte : ce qui sera fait
         d'office (events.default_index) ; elle s'en va des que la carte est
-        decidee (_news_truth, "decider")."""
+        decidee (_news_truth, "decider"). Ce choix demande la lecture de la
+        carte (ses marches promises : 80 a 240 ms d'un bloc) : elle se fait
+        en morceaux, un travail du temps (runner.job : la partie ne bouge pas
+        pendant ce temps), puis la nouvelle vient ; la carte qui s'ouvre a sa
+        derniere semaine trouve sa lecture faite (2026-12-11, tour 8 : la
+        meme famille que l'ouverture d'une carte, une image figee a la fin
+        de la semaine)."""
         for inst in last:
-            ev = events.EVENTS.get(inst.event_id)
-            if ev is None:
+            if events.EVENTS.get(inst.event_id) is None:
                 continue
-            opts = events.options_for(self.state, inst)
-            index = events.default_index(self.state, inst)
-            label = opts[index]["label"] if 0 <= index < len(opts) else ""
-            text = f"{LAST_WEEK_NEWS}{ev.title}. Sinon, d'office : {label}." if label else f"{LAST_WEEK_NEWS}{ev.title}."
-            self.toasts.append({
-                "text": text, "age": 0.0, "seq": -1, "hex": events.place_of(self.state, inst)[1], "combat": False,
-                "kind": LogKind.DECOUVERTE.value, "key": None, "texts": [text], "live": "decider", "title": ev.title,
-            })
+            if events.reading_heavy(self.state, inst) and not render_panels.event_reading_ready(self.renderer, self.state, inst):
+                memo: dict = {}
+                self.runner.job(events.reading_steps(self.state, inst, memo), lambda _r, uid=inst.uid, memo=memo: self._post_last_week_news(uid, memo))
+            else:
+                self._post_last_week_news(inst.uid, None)
+
+    def _post_last_week_news(self, uid, memo: dict | None) -> None:
+        """La nouvelle de la derniere semaine (_last_week_news), sa lecture
+        faite (memo : les marches promises cherchees en morceaux)."""
+        state = self.state
+        inst = events.find(state, uid)
+        ev = events.EVENTS.get(inst.event_id) if inst is not None else None
+        if ev is None:
+            return
+        opts, index = events.read_with(memo if memo is not None else {}, render_panels._event_reading, self.renderer, state, inst)
+        label = opts[index]["label"] if 0 <= index < len(opts) else ""
+        text = f"{LAST_WEEK_NEWS}{ev.title}. Sinon, d'office : {label}." if label else f"{LAST_WEEK_NEWS}{ev.title}."
+        self.toasts.append({
+            "text": text, "age": 0.0, "seq": -1, "hex": events.place_of(state, inst)[1], "combat": False,
+            "kind": LogKind.DECOUVERTE.value, "key": None, "texts": [text], "live": "decider", "title": ev.title,
+        })
         self.toasts = keep_toasts(self.toasts)
 
     def _hunger_warning(self):
@@ -1835,6 +1880,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 self._go_job = job
             except StopIteration:
                 self._go_job = None
+        if not self._card_reading_frame(start, budget):
+            return
         job = self._plan_job
         if job is not None and job[0] is not state:
             job = None
@@ -1861,6 +1908,62 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 job = None
                 break
         self._plan_job = job
+
+    def _card_reading_frame(self, start: float, budget: float) -> bool:
+        """LA CARTE SE LIT D'AVANCE, EN MORCEAUX (2026-12-11, tour 8 ; le
+        testeur A : 100 a 500 ms d'image figee a l'ouverture d'une carte, sa
+        premiere image cherchant ses marches promises d'un bloc). Le temps
+        arrete (une carte qui l'a arrete, ou le joueur) et aucune carte
+        ouverte : la carte qui l'a arrete, sinon la plus pressee, se lit
+        (events.reading_steps, puis render_panels._event_reading, que la
+        fenetre relira sans rien refaire) ; la partie bouge entre deux
+        morceaux (_job_moment) : on recommence. Rend False si le budget de
+        l'image est pris."""
+        state = self.state
+        if self.mp is not None or not state.clock.paused or self.ui["event_open"] is not None:
+            self._card_job = None
+            if self.card_to_open is not None and (self.ui["event_open"] is not None or not state.clock.paused):
+                self.card_to_open = None
+            return True
+        moment = self._job_moment()
+        waiting = self.card_to_open
+        if waiting is not None and events.find(state, waiting[0]) is None:
+            waiting = self.card_to_open = None
+        if waiting is not None and (not events.reading_heavy(state, events.find(state, waiting[0])) or render_panels.event_reading_ready(self.renderer, state, events.find(state, waiting[0]))):
+            # Sa lecture est faite (ou n'a plus rien a chercher) : elle s'ouvre.
+            self.card_to_open = None
+            self.open_card_read(*waiting)
+            return True
+        job = self._card_job
+        if job is not None and (job[0] is not state or job[4] != moment or events.find(state, job[1]) is None):
+            job = self._card_job = None
+        if job is not None and waiting is not None and job[1] != waiting[0]:
+            job = self._card_job = None
+        if job is None:
+            pend = events.pending(state, state.viewer)
+            if not pend:
+                return True
+            why = self.pause_why
+            cause = waiting[0] if waiting is not None else why[1] if why is not None and why[0] == "decision" else None
+            order = sorted(pend, key=lambda p: (p.uid != cause, p.deadline, p.uid))
+            inst = order[0]
+            if not events.reading_heavy(state, inst) or render_panels.event_reading_ready(self.renderer, state, inst):
+                return True
+            memo: dict = {}
+            job = self._card_job = (state, inst.uid, events.reading_steps(state, inst, memo), memo, moment)
+        while time.perf_counter() - start < budget:
+            try:
+                next(job[2])
+            except StopIteration:
+                inst = events.find(state, job[1])
+                if inst is not None:
+                    events.read_with(job[3], render_panels._event_reading, self.renderer, state, inst)
+                self._card_job = None
+                if waiting is not None and waiting[0] == job[1]:
+                    self.card_to_open = None
+                    self.open_card_read(*waiting)
+                return True
+        return False
 
     def _job_moment(self) -> tuple:
         """Ce qui, change entre deux morceaux d'une prevision ou d'un prix de

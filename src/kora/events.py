@@ -41,7 +41,7 @@ from src.kora.vision import vision_of
 from src.kora import bands as _bands
 from src.kora import chiefdom, chiefs, confed, diplo, draws, goods, places, sites, systems, tech, villages
 from src.kora.bands import gain_prestige, max_bands_of, set_goto, split_band, stock_max, tribe_band_count
-from src.kora.path import MOVE_POINTS_PER_WEEK, astar, search_limits
+from src.kora.path import MOVE_POINTS_PER_WEEK, astar, astar_steps, search_limits
 from src.kora import guerre
 from src.kora import battle as _battle
 
@@ -1484,6 +1484,16 @@ def _far_path(state, band, h, lo: int, hi: int, limits) -> list:
     return astar(world, band.position, h, max_cost=limits[1], max_nodes=limits[0], water_ok=water, costs=_bands.costs_of(state, band.tribe_id)) or []
 
 
+def _far_path_steps(state, band, h, lo: int, hi: int, limits):
+    """_far_path en morceaux (astar_steps) : le meme chemin."""
+    world = state.world
+    if not lo <= points.lieux(world, band, h) <= hi:
+        return []
+    water = _bands._water_ok(state, band.tribe_id)
+    path = yield from astar_steps(world, band.position, h, limits[1], limits[0], water, _bands.costs_of(state, band.tribe_id))
+    return path or []
+
+
 def _far_sure(state, band, lo: int, hi: int, limits=FAR_LIMITS):
     """Le lieu le plus nourricier qui tient la promesse, sans tirage (la carte
     le verifie : _void_far)."""
@@ -1577,7 +1587,15 @@ def far_target(state, band, lo: int, hi: int, limits=FAR_LIMITS, who=None, look:
     (sa reserve au plus bas, la-bas), "max_cost", "max_nodes"} ; None : aucun
     lieu ne tient la promesse. who : celle qui part (le nouveau clan : une
     copie de `band`, sa moitie) ; elle part du point de `band`. Calcule a
-    chaque appel (la simulation n'en garde rien)."""
+    chaque appel (la simulation n'en garde rien). D'une traite :
+    far_target_steps mene jusqu'au bout."""
+    return systems.drive(far_target_steps(state, band, lo, hi, limits, who, look))
+
+
+def far_target_steps(state, band, lo: int, hi: int, limits=FAR_LIMITS, who=None, look: int = FAR_LOOK):
+    """far_target en morceaux (ses chemins : astar_steps) ; sa valeur est
+    celle de far_target, la meme (2026-12-11 : la lecture d'une carte,
+    d'avance, entre deux images : reading_steps)."""
     if band is None or band.population <= 0 or band.village:
         return None
     walker = _walker(band, who)
@@ -1595,14 +1613,16 @@ def far_target(state, band, lo: int, hi: int, limits=FAR_LIMITS, who=None, look:
             break
         if _on_mates(world, h, mates):
             continue
-        path = _far_path(state, band, h, lo, hi, limits)
+        path = yield from _far_path_steps(state, band, h, lo, hi, limits)
         if not path:
             continue
         tried += 1
         route = points.walk_along(world, band.position, path, MOVE_POINTS_PER_WEEK, water, costs, points.point_of(world, band), None, most=LEAN_WALK)
         if not route:
             continue
+        yield
         there = _bands.forecast(state, _placed(walker, route[-1]))
+        yield
         score = (round(there["short"] or 0), -round(there["low"] or 0), -round(float(there["now"] or 0.0)), len(route), h.q, h.r)
         if best is None or score < best[0]:
             best = (score, h, route, there)
@@ -1712,7 +1732,13 @@ def warm_target(state, band, walk_max: int = WARM_WALK, tries: int = WARM_LOOK) 
     marche), "weeks" et "food" (l'hiver la-bas : sa duree, ce qu'il donne a
     la bande par semaine), "here_weeks", "here_food", "need" (ses bouches),
     "cap" (le cap en huit directions, points.heading8)} ; None : aucun lieu ne
-    tient la promesse. Calcule a chaque appel (la simulation n'en garde rien)."""
+    tient la promesse. Calcule a chaque appel (la simulation n'en garde rien).
+    D'une traite : warm_target_steps mene jusqu'au bout."""
+    return systems.drive(warm_target_steps(state, band, walk_max, tries))
+
+
+def warm_target_steps(state, band, walk_max: int = WARM_WALK, tries: int = WARM_LOOK):
+    """warm_target en morceaux (ses chemins : astar_steps) ; la meme valeur."""
     if band is None or band.population <= 0 or band.village:
         return None
     world = state.world
@@ -1768,18 +1794,21 @@ def warm_target(state, band, walk_max: int = WARM_WALK, tries: int = WARM_LOOK) 
         tried.append(h)
         max_cost, max_nodes = search_limits(points.lieux(world, band, h))
         max_cost = min(max_cost, budget)
-        path = astar(world, band.position, h, max_cost=max_cost, max_nodes=max_nodes, water_ok=water, costs=costs)
+        path = yield from astar_steps(world, band.position, h, max_cost, max_nodes, water, costs)
         if not path:
             continue
+        yield
         route = points.walk_along(world, band.position, path, MOVE_POINTS_PER_WEEK, water, costs, points.point_of(world, band), None, most=walk_max + 1)
         if not route or len(route) > walk_max:
             continue
+        yield
         there = _bands.forecast(state, _placed(band, route[-1]))
         food = float(there["winter"] or 0.0)
         if there["winter_weeks"] >= here_weeks or food < max(here_food * WARM_BETTER, here_food + 1.0):
             continue
         # Le voyage compris (on cueille en marchant, l'hiver peut tomber en
         # route) : jamais plus de vivres manquants qu'en restant.
+        yield
         go = _bands.forecast(state, _placed(band, start, path))
         if go["short"] > here["short"]:
             continue
@@ -1872,6 +1901,70 @@ class _Reading:
         if self.own:
             _SCOPE.pop()
         return False
+
+
+def reading_steps(state, inst, memo: dict):
+    """LA LECTURE D'UNE CARTE, D'AVANCE ET EN MORCEAUX (2026-12-11, tour 8 ;
+    le testeur A : 100 a 500 ms d'image figee a l'ouverture d'une carte, sa
+    premiere image lisant ses choix d'un bloc : les marches promises,
+    far_target et warm_target, des chemins et des previsions). Les marches
+    promises de ses choix (et de leurs issues) se cherchent en morceaux et se
+    rangent dans memo, sous les cles de _far_of et _warm_of : une lecture
+    faite ensuite avec ce memo (read_with) ne les refait pas. Rien de la
+    partie ne change ; le memo n'est la que le temps d'un morceau
+    (_SCOPE) : la simulation ne le lit jamais (Play._card_reading_frame le
+    jette des que la partie bouge)."""
+    ev = EVENTS.get(inst.event_id)
+    band = _band(state, inst)
+    tribe = state.tribes.get(inst.tribe_id)
+    if ev is None or band is None or tribe is None or not tribe.is_player:
+        return
+    # Les effets des choix, comme options_for les lit (_void_option, les
+    # pastilles) : jamais ceux des issues (appliques plus tard, la partie
+    # ayant change : la lecture faite ici ne vaudrait plus).
+    effects = [e for opt in ev.options for e in opt.effects]
+    for kind, *args in effects:
+        if kind == "goto_far" and len(args) >= 2:
+            lo, hi, limits, split = args[0], args[1], FAR_LIMITS, False
+        elif kind == "split" and len(args) >= 2:
+            lo, hi, limits, split = args[0], args[1], SPLIT_LIMITS, True
+        elif kind == "goto_warm" and args:
+            key = ("warm", band.id, args[0], band.position, band.fu, band.fv, band.population, band.stock)
+            if key not in memo:
+                memo[key] = yield from warm_target_steps(state, band, args[0], WARM_LOOK)
+            continue
+        else:
+            continue
+        key = ("far+", band.id, band.position, band.fu, band.fv, band.population, band.stock, lo, hi, limits, split)
+        if key not in memo:
+            memo[key] = yield from far_target_steps(state, band, lo, hi, limits, _child_of(band) if split else None)
+        yield
+
+
+def reading_heavy(state, inst) -> bool:
+    """Sa lecture cherche-t-elle des marches promises (reading_steps : des
+    chemins, 30 a 300 ms d'un bloc) ?"""
+    ev = EVENTS.get(inst.event_id)
+    tribe = state.tribes.get(inst.tribe_id)
+    if ev is None or tribe is None or not tribe.is_player or _band(state, inst) is None:
+        return False
+    for opt in ev.options:
+        for kind, *args in opt.effects:
+            if kind in ("goto_far", "goto_warm") or (kind == "split" and len(args) >= 2):
+                return True
+    return False
+
+
+def read_with(memo: dict, fn, *args):
+    """fn(*args) dans une lecture de carte qui part de ce memo (reading_steps)."""
+    own = not _SCOPE
+    if own:
+        _SCOPE.append(memo)
+    try:
+        return fn(*args)
+    finally:
+        if own:
+            _SCOPE.pop()
 
 
 def options_for(state, inst) -> list[dict]:

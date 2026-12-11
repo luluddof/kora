@@ -1310,8 +1310,17 @@ def band_screen_positions(state, yaw, pitch, roll, gcx, gcy, focal, dist) -> dic
         pos = point_to_globe_screen(moving[0], moving[1], state.world, yaw, pitch, roll, gcx, gcy, focal, dist)
         if pos is None:
             continue
-        k = stack.get(band.position, 0) if still and (band.village or band.fu < 0) else 0
-        stack[band.position] = k + 1
+        # Le decalage des unites d'un meme lieu : le lieu et le point de la
+        # semaine montree, comme le jeton (glisse.shown_stack).
+        # Une unite qui part d'un lieu partage glisse d'ou elle etait
+        # dessinee, son decalage s'effacant (glisse.lift).
+        where, piles = glisse.shown_stack(state, band)
+        k = stack.get(where, 0) if still and piles else 0
+        stack[where] = k + 1
+        if still:
+            glisse.note_stack(state, band, k)
+        else:
+            k = glisse.lift(state, band)
         radius = band_radius(band.population, dist)
         shift = max(STACK_SHIFT, radius * 1.3)
         out[band.id] = (pos[0] + k * shift, pos[1] + k * shift * 0.45, radius)

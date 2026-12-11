@@ -682,11 +682,13 @@ ETAGE 5  LES SYSTEMES
     classes : Follow, Outcome, Option, Event, Instance, Book, Chip
     fonctions : place_of, names, check, conds_ok, relation_key,
       camp_out_count, void_reason, food_gain, short_reason, apply, far_target,
-      far_said, far_words, warm_target, warm_words, options_for, vocabulary,
-      effect_kinds, condition_kinds, effect_text, effect_tone, march_chips,
-      march_aim, summary_chips, summarize, details, fire, resolve, choose,
-      default_index, decide_default, find, pending, text_for, who_line, hook,
-      monthly, monthly_steps, weekly, copy_book, to_json, from_json
+      far_target_steps, far_said, far_words, warm_target, warm_target_steps,
+      warm_words, reading_steps, reading_heavy, read_with, options_for,
+      vocabulary, effect_kinds, condition_kinds, effect_text, effect_tone,
+      march_chips, march_aim, summary_chips, summarize, details, fire,
+      resolve, choose, default_index, decide_default, find, pending, text_for,
+      who_line, hook, monthly, monthly_steps, weekly, copy_book, to_json,
+      from_json
     constantes : PLAYER_GAP, RIVAL_RENOWN, AI_GAP, PULSE_CAP, MAX_PENDING,
       MOOD_COLORS, EVENTS, MISSING_WORDS, RELATION_KEYS, RELATION_BOUNDS,
       VOID, VOID_HINT, VOID_CHIPS, NOTHING, FOOD_ENOUGH, FOOD_KINDS, SHORT,
@@ -786,7 +788,7 @@ ETAGE 8  la semaine du monde
       HUNGER_STOCK_WEEKS, HUNGER_TEXT, FAMINE_RECENT_WEEKS, HEXES_PER_PIECE,
       COPIES_PER_PIECE, RUNNER_MAX_DUE, RUNNER_BUDGET, RUNNER_BUDGET_FLOOR,
       RUNNER_FRAME_TARGET, RUNNER_BUDGET_MIN, RUNNER_BUDGET_MAX, RUNNER_SHARE,
-      RUNNER_SHARE_MAX, PACE_SMOOTH, WEEK_COST_SMOOTH, PHASE_MEMOS
+      RUNNER_SHARE_MAX, WEEK_COST_SMOOTH, PACE_WEEKS, PHASE_MEMOS
 
 
 ETAGE 9  les ordres des joueurs
@@ -853,8 +855,8 @@ ETAGE -  l'interface (pygame)
     LE GLISSEMENT (le monde sans grille, 0.27.0 ; sa demande du 2026-11-09 :
     "le mouvement glisserait au lieu d'aller de case en case", et "pas forcement
     en ligne droite").
-    fonctions : set_pace, held, smooth, play_out, observe, place, spot,
-      shown_point, shown_ids, keep_shown, gliding
+    fonctions : set_pace, held, smooth, play_out, observe, note_stack, lift,
+      shown_stack, place, spot, shown_point, shown_ids, keep_shown, gliding
     constantes : MAX_SECONDS, MAX_JUMP, STEPS
 
   globe.py
@@ -973,9 +975,10 @@ ETAGE -  l'interface (pygame)
       DISETTE_NEWS, OLD_DISETTE_NEWS, DECIDE_NEWS, LAST_WEEK_NEWS, RISK_NEWS,
       CRISIS_OVER, CRISIS_OVER_TAIL, BASE_NEWS, AUTOSAVE_SECONDS,
       PLAN_FRAME_TARGET, PLAN_BUDGET_MIN, PLAN_BUDGET_MAX, PLAN_REST_AFTER,
-      PLAN_REST_MAX, PLAN_STALE_S, PAUSE_PREFS, PAUSE_WHY, HUNGER_VERDICTS,
-      HUNGER_REARM_WEEKS, RESUME_GUARD, SPEED_RESUMES, GHOST_CLICK,
-      HOVER_GO_REST, GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
+      PLAN_REST_MAX, PLAN_STALE_S, PAUSE_PREFS, SCREEN_WORDS, PAUSE_WHY,
+      HUNGER_VERDICTS, HUNGER_REARM_WEEKS, PAUSE_GROUP_WEEKS, GROUP_LEFT,
+      RESUME_GUARD, SPEED_RESUMES, GHOST_CLICK, HOVER_GO_REST,
+      GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
 
   partie_carte.py
     LA PARTIE A L'ECRAN, COTE CARTE : la souris sur la planete, le clavier,
@@ -1005,13 +1008,13 @@ ETAGE -  l'interface (pygame)
       shown_inspect, hud_date, card_view, hud_accounts, band_who_fr,
       band_place_fr, season_tip, draw_age_tip, journal_height, draw_journal
     constantes : TAB_ICONS, SEASON_ICONS, KIND_ICONS, BAND_ICONS,
-      MAP_MODE_ICONS, SEASON_FR, INSPECT_MAX_W, PAUSE_GAP, FINDER_OUT,
-      FINDER_KEY, FINDER_LABEL, FINDER_MARGIN, REFINE_BUDGET, REFINE_SHARE,
-      REFINE_CHUNK, REF_BUDGET, REF_CHUNK, REF_SLOW, QUICK_HOLE_DENSITY,
-      HOLE_BUDGET, FADE_FRAMES, PREFETCH_BUDGET, PREFETCH_SLOW, HOVER_REST,
-      QUICK_HOLE_MIN, SPEED_HELD, TOAST_LINES, GAUGE_H, SLOT_ROWS,
-      TONE_COLORS, CHIP_COLORS, CHIP_EXTRA, ADVICE_HINT, HUD_TREND_WEEKS,
-      HUD_FOOD_ROWS, JOURNAL_W
+      MAP_MODE_ICONS, SEASON_FR, INSPECT_MAX_W, PAUSE_GAP, STOP_FLASH,
+      FINDER_OUT, FINDER_KEY, FINDER_LABEL, FINDER_MARGIN, REFINE_BUDGET,
+      REFINE_SHARE, REFINE_CHUNK, REF_BUDGET, REF_CHUNK, REF_SLOW,
+      QUICK_HOLE_DENSITY, HOLE_BUDGET, FADE_FRAMES, PREFETCH_BUDGET,
+      PREFETCH_SLOW, HOVER_REST, QUICK_HOLE_MIN, SPEED_HELD, TOAST_LINES,
+      GAUGE_H, SLOT_ROWS, TONE_COLORS, CHIP_COLORS, CHIP_EXTRA, ADVICE_HINT,
+      HUD_TREND_WEEKS, HUD_FOOD_ROWS, JOURNAL_W
 
   render_batiments.py
     LA PAGE "LES BATIMENTS" de la fenetre du village (2026-10-18 : la
@@ -1104,8 +1107,9 @@ ETAGE -  l'interface (pygame)
     fonctions : event_icon, tribe_alert, has_nomads, tribe_tab_label,
       start_bonus_text, prepare, tribe_height, draw_tribe, draw_villages,
       column_cards, draw_event_cards, deadline_text, event_modal_layout,
-      modal_hit, option_chips, event_chip_lines, option_tip, draw_event_modal,
-      commerce_ready, commerce_alert, wars_ready, army_ready
+      modal_hit, event_reading_ready, option_chips, event_chip_lines,
+      option_tip, draw_event_modal, commerce_ready, commerce_alert,
+      wars_ready, army_ready
     constantes : EVENT_WORDS, MOOD_ICONS, MOOD_STATE, BG, EDGE, TEXT, SOFT,
       NOTE, GOLD, GOOD, BAD, WARN, OPTION_LINE, EVENT_TITLE_Y, CAVEATS
 

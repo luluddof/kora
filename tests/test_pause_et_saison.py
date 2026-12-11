@@ -45,7 +45,7 @@ from types import SimpleNamespace
 import pygame
 import pytest
 
-from src.kora import app, events, layout, partie, partie_carte, render_menu, sim, situations, tech, theme
+from src.kora import app, events, layout, partie, partie_carte, render_menu, render_panels, sim, situations, tech, theme
 from src.kora.bands import set_goto, split_band
 from src.kora.gamestate import note_all
 from src.kora.log import LogKind
@@ -215,6 +215,27 @@ def _valley():
     return new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True))
 
 
+def _shown(play, most=240):
+    """La carte qui s'ouvre d'elle-meme (sa lecture faite d'abord : _opened),
+    ou None."""
+    for _ in range(most):
+        if play.ui["event_open"] is not None:
+            return play.ui["event_open"]
+        _frames(play)
+    return play.ui["event_open"]
+
+
+def _opened(play, uid, most=240):
+    """Une carte qui s'ouvre d'elle-meme : sa lecture se fait d'abord, en
+    morceaux entre deux images (Play.open_card_read, 2026-12-11, tour 8) ;
+    vrai si elle s'ouvre en moins de `most` images."""
+    for _ in range(most):
+        if play.ui["event_open"] == uid:
+            return True
+        _frames(play)
+    return play.ui["event_open"] == uid
+
+
 # --- la pause qui vient seule ---------------------------------------------------------
 
 
@@ -278,8 +299,9 @@ def test_time_stops_at_the_end_of_the_week_a_card_arrives_and_says_why(monkeypat
     assert deadline - st.tick_count == 1, ("pas avant sa dernière semaine", deadline, st.tick_count)
     # 2026-12-11, tour 8 (le testeur A : remise a « Plus tard », le temps
     # s'arretait a sa derniere semaine sans qu'elle s'ouvre, le reglage
-    # disant « elle s'ouvre ») : deja ouverte une fois, elle s'ouvre quand meme.
-    assert play.ui["event_open"] == fired[0], "sa dernière semaine : elle s'ouvre, même déjà ouverte une fois"
+    # disant « elle s'ouvre ») : deja ouverte une fois, elle s'ouvre quand meme
+    # (sa lecture faite d'abord, en morceaux : _opened).
+    assert _opened(play, fired[0]), "sa dernière semaine : elle s'ouvre, même déjà ouverte une fois"
     # Refermee (« Plus tard ») pendant sa derniere semaine : elle ne se rouvre
     # pas, la reprise la decide d'office.
     _key(play, pygame.K_ESCAPE)
@@ -290,6 +312,47 @@ def test_time_stops_at_the_end_of_the_week_a_card_arrives_and_says_why(monkeypat
     done = _run(play, 3)
     assert done == 3 and not st.clock.paused, ("la même carte n'arrête plus le temps", st.tick_count, play.pause_why)
     assert events.find(st, fired[0]) is None, "à son échéance, elle s'est décidée d'office"
+
+
+def test_a_card_opens_without_a_frozen_frame(monkeypatch):
+    """2026-12-11, tour 8 (le testeur A : des images figees de 200 a 500 ms
+    autour des cartes ; mesure : la premiere image d'une carte cherchait ses
+    marches promises d'un bloc, events.far_target, 80 a 240 ms). Le temps
+    arrete pour une carte, sa lecture se fait d'avance, en morceaux entre
+    deux images (Play._card_reading_frame) : le clic sur l'etiquette l'ouvre
+    sans rien chercher ; a sa derniere semaine, elle s'ouvre des que sa
+    lecture est faite, jamais d'un bloc."""
+    _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    fired = _card_at(monkeypatch, st, 3)
+    play = _play(st)
+    blocks = []
+    real = events.far_target
+    monkeypatch.setattr(events, "far_target", lambda *a, **k: blocks.append(a[2:4]) or real(*a, **k))
+    _run(play, 30)
+    assert st.clock.paused and play.pause_why == ("decision", fired[0])
+    inst = events.find(st, fired[0])
+    assert events.reading_heavy(st, inst), "la carte du test cherche une marche promise"
+    for _ in range(120):
+        if render_panels.event_reading_ready(play.renderer, st, inst):
+            break
+        _frames(play)
+    assert render_panels.event_reading_ready(play.renderer, st, inst), "le temps arrêté, sa lecture se fait d'avance"
+    _wait(play)
+    x, y, w, h = play.renderer.hud_hits["pause_tag"]
+    _click(monkeypatch, play, (x + w // 2, y + h // 2))
+    assert play.ui["event_open"] == fired[0]
+    assert not blocks, ("la carte s'ouvre sans chercher d'un bloc", blocks)
+    # « Plus tard », puis sa derniere semaine : elle s'ouvre seule, sans bloc.
+    _key(play, pygame.K_ESCAPE)
+    _wait(play)
+    _space(play)
+    _run(play, inst.deadline - st.tick_count + 2)
+    assert st.clock.paused and play.pause_why == ("decision", fired[0]) and inst.deadline - st.tick_count == 1
+    assert _opened(play, fired[0]), "sa dernière semaine : elle s'ouvre"
+    assert not blocks, ("à sa dernière semaine non plus", blocks)
 
 
 def _gestures(monkeypatch, which: set):
@@ -361,8 +424,13 @@ def test_hunger_stops_time_while_a_gesture_can_still_save_the_band(monkeypatch):
     assert _run(play, 1) == 1 and not st.clock.paused
     monkeypatch.setattr(partie.Play, "_hungry", lambda self, b: True)
     season[0] = Season.AUTOMNE
-    _run(play, 2)
+    # Moins d'une saison apres l'arret d'avant, la faim qui n'est pas pressee
+    # (la reserve pleine) attend la fin de la saison (PAUSE_GROUP_WEEKS,
+    # 2026-12-11, tour 8 : les arrets se regroupent) : elle vient alors.
+    mark = play.stop_mark
+    _run(play, partie.PAUSE_GROUP_WEEKS + 2)
     assert st.clock.paused and play.pause_why == ("famine", band.id), ("un été où elle mange, puis un nouvel hiver", play.pause_why)
+    assert play.stop_mark - mark >= partie.PAUSE_GROUP_WEEKS, ("pas avant la fin de la saison de l'arrêt d'avant", play.stop_mark - mark)
 
 
 def _desert(monkeypatch):
@@ -1688,7 +1756,7 @@ def test_a_card_is_never_decided_alone_because_time_resumed_too_early(monkeypatc
     deadline = events.find(st, fired[0]).deadline
     _run(play, 60)
     assert st.clock.paused and play.pause_why == ("decision", fired[0]) and deadline - st.tick_count == 1
-    assert play.ui["event_open"] == fired[0], "sa dernière semaine, jamais ouverte : elle s'ouvre"
+    assert _opened(play, fired[0]), "sa dernière semaine, jamais ouverte : elle s'ouvre"
     _resume(play)
     _run(play, 3)
     assert events.find(st, fired[0]) is None, "ouverte, puis à son échéance : d'office"
@@ -1714,7 +1782,7 @@ def test_a_card_stops_time_once_before_it_is_decided_alone(monkeypatch):
     _run(play, 40)
     assert st.clock.paused and play.pause_why == ("decision", fired[0]), (st.tick_count, play.pause_why)
     assert inst.deadline - st.tick_count == 1, (inst.deadline, st.tick_count)
-    assert play.ui["event_open"] == fired[0], "jamais ouverte : sa dernière semaine l'ouvre"
+    assert _opened(play, fired[0]), "jamais ouverte : sa dernière semaine l'ouvre"
     title = events.EVENTS[inst.event_id].title
     _frames(play, 3)
     said = [t["text"] for t in play.toasts if t["text"].startswith(partie.LAST_WEEK_NEWS)]
@@ -1757,7 +1825,7 @@ def test_a_last_week_waits_its_turn_behind_a_new_card(monkeypatch):
     _frames(play)
     assert st.clock.paused and play.pause_why == ("decision", fired[0]), "la carte de la dernière semaine garde la pause"
     assert events.find(st, fired[0]) is not None
-    assert play.ui["event_open"] == fired[0], "jamais ouverte : elle s'ouvre"
+    assert _opened(play, fired[0]), "jamais ouverte : elle s'ouvre"
 
 
 def test_a_card_hidden_under_a_panel_opens_at_its_last_week(monkeypatch):
@@ -1785,7 +1853,9 @@ def test_a_card_hidden_under_a_panel_opens_at_its_last_week(monkeypatch):
     assert st.clock.paused and play.pause_why == ("decision", fired[0])
     _frames(play)
     assert play.side_panel == "savoirs"
-    assert play.ui["event_open"] == fired[0] and play.renderer.event_hits.get("modal"), "elle s'ouvre, dessinée par-dessus l'arbre"
+    assert _opened(play, fired[0]), "elle s'ouvre"
+    _frames(play)
+    assert play.renderer.event_hits.get("modal"), "elle s'ouvre, dessinée par-dessus l'arbre"
 
 
 def test_the_pause_bubble_is_three_short_lines_at_most():
@@ -1972,6 +2042,59 @@ def test_space_mid_week_leaves_a_marching_band_where_it_was_seen(monkeypatch):
     assert worst < 100, ("relancée, elle repart de là sans saut (une semaine : 300 px)", worst)
 
 
+def test_a_band_that_leaves_a_shared_place_stays_where_it_was_seen_mid_week(monkeypatch):
+    """2026-12-11, tour 8 (le testeur A, sa partie chargee : a la premiere
+    reprise, le clan d'Urraur glissait de 20 px vers l'ouest, son but au
+    nord-est, puis revenait d'un coup a la pause). Deux bandes au meme lieu,
+    au centre (une partie chargee : sans point fin) : la seconde est
+    decalee pour rester cliquable. Au milieu de la semaine, la seconde deja
+    partie (son point fin, un autre lieu), son jeton perdait ce decalage :
+    le lieu et le decalage se lisaient sur la bande du milieu du pas, le
+    point sur la semaine montree. Les deux se lisent sur la semaine montree
+    (glisse.shown_stack) : le jeton ne bouge pas avant la semaine montree."""
+    from src.kora import points
+    st, play, bid = _marching(monkeypatch)
+    band = st.bands[bid]
+    band.path = []
+    nid = split_band(st, bid)
+    assert nid is not None and nid > bid
+    other = st.bands[nid]
+    other.position, other.fu, other.fv = band.position, -1, -1
+    band.fu = band.fv = -1
+    col, row = axial_to_offset(band.position)
+    assert set_goto(st, nid, offset_to_axial(col + 20, row + 20)) and other.path
+    _frames(play, 30)
+    seen = _token(play, nid)
+    assert _gap(seen, _token(play, bid)) > 5, "au même lieu, la seconde est décalée"
+    st.clock.set_speed(1)
+    for _ in range(20_000):
+        _frames(play)
+        if not play.runner.busy:
+            seen = _token(play, nid)
+        elif play.runner.in_step and other.position != band.position:
+            break
+    else:
+        raise AssertionError("la bande n'est pas partie au milieu d'une semaine")
+    assert other.fu >= 0, "partie, elle a un point fin"
+    assert _gap(_token(play, nid), seen) < 0.5, ("au milieu de la semaine, son jeton reste où on le voyait", seen, _token(play, nid))
+    # La semaine montree : elle glisse d'ou on la voyait, son decalage
+    # s'effacant le long du glissement (glisse.lift), sans saut : aucun pas
+    # d'une image a l'autre au-dela du pas de son glissement (le decalage
+    # perdu d'un coup : 20 px de plus).
+    last, steps, start = _token(play, nid), [], st.tick_count
+    for _ in range(20_000):
+        _frames(play)
+        now = _token(play, nid)
+        steps.append(_gap(now, last))
+        last = now
+        if st.tick_count >= start + 2 and not play.runner.busy:
+            break
+    moving = sorted(s for s in steps if s > 0.01)
+    assert _gap(last, seen) > 5 and moving, "elle avance"
+    typical = moving[len(moving) // 2]
+    assert moving[-1] < typical + 4, ("elle part d'où on la voyait, sans saut", moving[-1], typical)
+
+
 def test_after_space_mid_march_the_camera_finds_the_band_where_it_is_drawn(monkeypatch):
     """2026-12-11, tour 7 (la suite, sous la charge : le test de la marche
     qu'on arrete perdait la bande). Espace pendant une marche fige le
@@ -2091,7 +2214,7 @@ def test_with_the_pause_off_a_card_still_opens_at_its_last_week(monkeypatch):
     _run(play, deadline)
     assert st.clock.paused and play.pause_why == ("decision", fired[0]), (st.tick_count, play.pause_why)
     assert deadline - st.tick_count == 1, ("sa dernière semaine", deadline, st.tick_count)
-    assert play.ui["event_open"] == fired[0], "elle s'ouvre"
+    assert _opened(play, fired[0]), "elle s'ouvre"
     _resume(play)
     assert _run(play, 3) == 3 and not st.clock.paused
     assert events.find(st, fired[0]) is None, "montrée, elle s'est décidée d'office à son échéance"
@@ -2116,7 +2239,7 @@ def test_too_many_cards_show_the_oldest_before_it_is_decided(monkeypatch):
     _run(play, 2)
     oldest = events.pending(st, st.viewer)[0].uid
     assert st.clock.paused and play.pause_why == ("decision", oldest), play.pause_why
-    assert play.ui["event_open"] == oldest, "la plus ancienne se montre"
+    assert _opened(play, oldest), "la plus ancienne se montre"
 
 
 def test_two_cards_at_their_last_week_open_one_after_the_other(monkeypatch):
@@ -2138,16 +2261,87 @@ def test_two_cards_at_their_last_week_open_one_after_the_other(monkeypatch):
     assert events.find(st, uids[1]).deadline == deadline
     _run(play, deadline)
     assert st.clock.paused and deadline - st.tick_count == 1, (st.tick_count, deadline)
-    first = play.ui["event_open"]
+    first = _shown(play)
     assert first in uids, first
     _wait(play)
     _key(play, pygame.K_ESCAPE)
     _frames(play)
-    second = play.ui["event_open"]
+    second = _shown(play)
     assert second in uids and second != first, ("la suivante s'ouvre", first, second)
     _key(play, pygame.K_ESCAPE)
     _frames(play)
     assert play.ui["event_open"] is None and st.clock.paused
+
+
+def test_at_speed_5_the_map_takes_the_seasons_of_each_week_shown(monkeypatch):
+    """2026-12-11, tour 8 (le clignotement de couleur a la pause, tour 6 :
+    juste avant la pause la carte etait d'une autre saison, puis la pause la
+    changeait). Reproduit (scratchpad, clignote.py : Espace au milieu d'une
+    semaine, partie de l'an 6, vitesse 5) : un coin de la carte passait de
+    l'ete a l'automne A LA PAUSE. A la vitesse 5, les semaines se suivent
+    sans image entre deux : la carte ne prenait les saisons qu'a une image
+    d'entre deux semaines, et gardait au milieu du pas celles d'une semaine
+    bien plus ancienne ; la pause (la semaine defaite) montrait enfin celles
+    de la semaine montree. La carte les prend a chaque semaine montree
+    (Renderer.week_shown -> Planet.keep_seasons)."""
+    from src.kora import glisse
+    monkeypatch.setattr(sim.TickRunner, "budget", lambda self, dt, spent=None: 0.0)
+    _prefs(monkeypatch, {"pause_decision": False})
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    play = _play(st)
+    planet = play.renderer._planet_for(st.world)
+    shown = [st.world._season_gen]
+    real_week = play.renderer.week_shown
+
+    def week_shown(*a, **k):
+        real_week(*a, **k)
+        shown.append(st.world._season_gen)
+
+    monkeypatch.setattr(play.renderer, "week_shown", week_shown)
+    seen = []
+    real = play.renderer._draw_sphere
+
+    def drawn(*a, **k):
+        real(*a, **k)
+        seen.append((glisse.held(st), planet.season_gen(), shown[-1]))
+
+    monkeypatch.setattr(play.renderer, "_draw_sphere", drawn)
+    # Comme sur sa machine a la vitesse 5 : la semaine suivante commence dans
+    # l'image ou la precedente finit (son premier morceau), aucune image
+    # d'entre deux semaines.
+    runner = play.runner
+    done = runner.on_week
+
+    def on_week():
+        done()
+        if not st.clock.paused and runner._start(False, True):
+            runner._next()
+
+    runner.on_week = on_week
+    st.clock.set_speed(5)
+    st.clock.paused = False
+    changed = 0
+    for _ in range(200_000):
+        seen.clear()
+        _frames(play)
+        for held, map_gen, last in seen:
+            if held:
+                assert map_gen == last, ("au milieu du pas, la carte montre les saisons de la semaine montrée", st.tick_count, map_gen, last)
+        changed = len(set(shown))
+        if changed >= 4 and st.tick_count > 20:
+            break
+    assert changed >= 4, "les saisons ont changé plusieurs fois"
+    # Espace au milieu d'une semaine : la carte ne change pas de saison.
+    for _ in range(1000):
+        _frames(play)
+        if glisse.held(st):
+            break
+    before = planet.season_gen()
+    _space(play)
+    _frames(play, 3)
+    assert st.clock.paused and planet.season_gen() == before, "la pause ne change pas les couleurs de la carte"
 
 
 def test_the_countdowns_follow_the_week_shown(monkeypatch):

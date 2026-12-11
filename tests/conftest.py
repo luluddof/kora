@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 from pathlib import Path
@@ -54,6 +55,7 @@ def _own_settings(tmp_path, monkeypatch):
     path.parent.mkdir()
     # Un grand ecran qui cache la carte (l'arbre, les decisions : partie.
     # SCREEN_WORDS, 2026-12-11) n'arrete pas non plus le temps des essais.
-    path.write_text('{"pause_decision": false, "pause_famine": false, "pause_ecran": false}', encoding="utf-8")
+    prefs = {"pause_decision": False, "pause_famine": False, "pause_ecran": False}
+    path.write_text(json.dumps(prefs), encoding="utf-8")
     monkeypatch.setattr(persist, "prefs_path", lambda: path)
     yield

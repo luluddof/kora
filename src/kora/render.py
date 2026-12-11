@@ -2615,8 +2615,8 @@ class Renderer:
         nombres ; 2026-12-10, tour 6 ter) : ce que la carte garde jusqu'a la
         suivante, meme si aucune image ne se dessine entre deux semaines (a la
         vitesse 5, elles se suivent) : les unites et leurs glissements
-        (layout.remember_week), le brouillard et les zones, le trajet de la
-        bande choisie et sa duree."""
+        (layout.remember_week), le brouillard, les zones et les saisons, le
+        trajet de la bande choisie et sa duree."""
         remember_week(state)
         self._fog_undone = False
         planet = self._planet
@@ -2625,6 +2625,9 @@ class Renderer:
             planet.sync_fog(state)
             if planet.zones_on:
                 planet.sync_zones(state)
+            # Et ses saisons (2026-12-11, tour 8 : la pause changeait la
+            # couleur de la carte ; globe_draw.Planet.keep_seasons).
+            planet.keep_seasons()
         band = state.bands.get(selected_id) if selected_id is not None else None
         if band is not None and self.shown_route(state, band) and band.path:
             self.march_weeks(state, band)
