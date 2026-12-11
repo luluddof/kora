@@ -27,11 +27,14 @@ LES REGLES :
   - elle s'ouvre TOUJOURS a sa place de depart ; une fenetre qui n'est pas
     dessinee a une image est fermee : son ecart s'oublie (forget). Rien ne
     se garde d'une ouverture a l'autre, ni dans la sauvegarde ;
-  - elle ne sort jamais de l'ecran (bounds) : sa barre reste toute entiere
-    sous la barre du haut et au-dessus du bas, et KEEP pixels au moins de sa
-    largeur restent dans l'ecran (la poignee se pose au milieu de ce qu'on
-    en voit) ; elle ne passe pas sur le rail des onglets a droite
-    (right_edge : on l'atteint toujours) ;
+  - elle ne sort jamais de l'ecran (bounds) : ELLE RESTE TOUTE ENTIERE dans
+    l'ecran, sous la barre du haut, avec ses boutons, sa poignee et, pour une
+    carte a decider, tous ses choix (2026-12-10, tour 7, le testeur : une
+    carte glissee presque hors de l'ecran, ses choix disparus, le reste de
+    l'ecran voile et bloque ; avant, seuls sa barre et 160 pixels de sa
+    largeur restaient) ; une fenetre plus grande que l'ecran ne va pas plus
+    loin qu'a sa place de depart ; elle ne passe pas sur le rail des onglets
+    a droite (right_edge : on l'atteint toujours) ;
   - ce qui est sous une fenetre ne s'allume pas et ne montre pas sa bulle :
     tout ce qui se dessine lit la souris par pointer() (loin quand une
     fenetre dessinee plus tard la couvre ; la fiche de la bande, le bouton
@@ -59,8 +62,14 @@ from src.kora.theme import C
 # La barre de titre : les BAR_H pixels du haut de la boite (une fenetre
 # plus basse la donne toute).
 BAR_H = 40
-# Au moins KEEP pixels de la barre restent dans l'ecran, en largeur.
-KEEP = 160
+
+
+def title_bar(top: int, role: str = "h1") -> int:
+    """La barre d'une fenetre dont le titre descend plus bas que BAR_H :
+    jusque sous son titre et son trait (2026-12-11, joue : une carte
+    attrapee par le bas de son titre ne bougeait pas ; celui d'une crise
+    etait tout entier sous la barre). top : le haut du titre dans la boite."""
+    return max(BAR_H, top + theme.font(role).get_height() + 6)
 # Les fenetres qui voilent l'ecran : ouvertes, elles seules s'attrapent.
 VEILED = ("event:", "situation:", "found:")
 # Ce qui, dans une mise en page, n'est pas a l'ecran : la toile de l'arbre
@@ -99,23 +108,22 @@ def shift(obj, dx: int, dy: int):
 
 def bounds(box, bar_h: int, width: int, height: int, right: int | None = None) -> tuple:
     """(dx min, dx max, dy min, dy max) : les ecarts permis a une fenetre de
-    boite `box` (a sa place de depart). Sa barre reste toute entiere sous la
-    barre du haut et au-dessus du bas, KEEP pixels de large dans l'ecran ;
-    elle ne passe pas a droite de `right` (le rail des onglets : right_edge ;
-    2026-12-09, joue : la fiche du tutoriel glissee a droite couvrait
-    l'onglet Decisions) ; l'ecart nul est toujours permis (sa place de
-    depart)."""
+    boite `box` (a sa place de depart). Elle reste toute entiere dans
+    l'ecran, sous la barre du haut (ses boutons, sa poignee, les choix d'une
+    carte : 2026-12-10, tour 7) ; elle ne passe pas a droite de `right` (le
+    rail des onglets : right_edge ; 2026-12-09, joue : la fiche du tutoriel
+    glissee a droite couvrait l'onglet Decisions) ; l'ecart nul est toujours
+    permis (sa place de depart). bar_h : garde pour les appels (la barre est
+    dans la boite)."""
     bx, by, bw, bh = box
-    keep = min(KEEP, bw)
-    bar = min(bar_h, bh)
-    hi_x = width - keep - bx
+    hi_x = width - bx - bw
     if right is not None:
         hi_x = min(hi_x, right - bx - bw)
     return (
-        min(0, keep - bx - bw),
+        min(0, -bx),
         max(0, hi_x),
         min(0, HUD_HEIGHT - by),
-        max(0, height - bar - by),
+        max(0, height - by - bh),
     )
 
 

@@ -83,8 +83,9 @@ def _frames(play, n=2):
 
 
 def _settle(play, most=900):
-    """Les images passent jusqu'a ce que la camera s'arrete (un panneau
-    qui s'ouvre sur la bande la ramene : panel_follow)."""
+    """Les images passent jusqu'a ce que la camera s'arrete (un glissement
+    demande, Tab ou « Y aller », qui finit ; une fenetre qui s'ouvre ne la
+    bouge plus : partie_ecrans, LA CAMERA NE BOUGE JAMAIS SEULE)."""
     last = None
     for _ in range(most):
         now = (play.globe_yaw, play.globe_pitch, play.zoom)
@@ -330,24 +331,35 @@ def _close(play, key):
 
 
 def test_a_window_never_leaves_the_screen(monkeypatch):
-    """Glissee tres loin, dans chaque direction : sa barre reste dans
-    l'ecran (sous la barre du haut, au-dessus du bas, KEEP pixels de
-    large), on peut toujours la rattraper."""
+    """Glissee tres loin, dans chaque direction : elle reste TOUTE ENTIERE
+    dans l'ecran, sous la barre du haut (2026-12-10, tour 7 : ses boutons et
+    sa poignee toujours a l'ecran), on peut toujours la rattraper. La carte
+    a decider aussi : ses choix restent visibles en entier (le testeur : une
+    carte glissee presque hors de l'ecran, ses choix disparus, l'ecran voile
+    et bloque)."""
     st = _state()
     play = _play(monkeypatch, st)
-    key = _panel("journal")(play)
-    _frames(play)
     r = play.renderer
-    for far in ((-3000, 0), (3000, 0), (0, -3000), (0, 3000), (-3000, 3000)):
-        grip = _grip_point(play, key)
-        _drag(monkeypatch, play, grip, (grip[0] + far[0], grip[1] + far[1]), steps=3)
-        bx, by, bw, bh = r.windows[key].bar
-        assert HUD_HEIGHT <= by and by + bh <= H, (far, r.windows[key].bar)
-        assert bx + bw >= min(fenetres.KEEP, bw) and bx <= W - min(fenetres.KEEP, bw), (far, r.windows[key].bar)
-        assert _grip_point(play, key)
-        # Le rail des onglets reste a decouvert (on l'atteint toujours).
-        rail = min(t[0] for t in r.side_hits["tabs"].values())
-        assert bx + bw <= max(rail, r.windows[key].start[0] + r.windows[key].start[2]), (far, r.windows[key].box, rail)
+    for name in ("journal", "evenement"):
+        key = OPENERS[name](play)
+        _frames(play)
+        for far in ((-3000, 0), (3000, 0), (0, -3000), (0, 3000), (-3000, 3000), (3000, 3000)):
+            grip = _grip_point(play, key)
+            _drag(monkeypatch, play, grip, (grip[0] + far[0], grip[1] + far[1]), steps=3)
+            bx, by, bw, bh = r.windows[key].box
+            assert HUD_HEIGHT <= by and by + bh <= H and 0 <= bx and bx + bw <= W, (name, far, r.windows[key].box)
+            assert _grip_point(play, key)
+            # Le rail des onglets reste a decouvert (on l'atteint toujours).
+            rail = min(t[0] for t in r.side_hits["tabs"].values())
+            assert bx + bw <= max(rail, r.windows[key].start[0] + r.windows[key].start[2]), (name, far, r.windows[key].box, rail)
+            if name == "evenement":
+                # Chacun de ses choix, entier, dans l'ecran.
+                opts = list(r.event_hits["modal"]["options"].values())
+                assert opts
+                for ox, oy, ow, oh in opts:
+                    assert 0 <= ox and ox + ow <= W and HUD_HEIGHT <= oy and oy + oh <= H, (far, (ox, oy, ow, oh))
+        _close(play, key)
+        _frames(play)
 
 
 def test_a_click_in_a_moved_window_does_what_it_did(monkeypatch):
@@ -472,7 +484,11 @@ def test_the_tree_canvas_is_not_repainted_while_the_tree_moves(monkeypatch):
     monkeypatch.setattr(render_tech, "_repaint", lambda *a, **k: painted.append(1) or real(*a, **k))
     grip = _grip_point(play, "panel:savoirs")
     _drag(monkeypatch, play, grip, (grip[0] - 200, grip[1] + 120), steps=10)
-    assert play.renderer.windows["panel:savoirs"].off == (-200, 120) or play.renderer.windows["panel:savoirs"].off[1] == 120
+    # Elle reste entiere dans l'ecran (2026-12-10, tour 7) : presque aussi
+    # grande que lui, elle ne bouge que de peu, mais elle bouge.
+    win = play.renderer.windows["panel:savoirs"]
+    lo_x, _hi_x, _lo_y, hi_y = fenetres.bounds(win.start, win.bar[3], W, H, fenetres.right_edge(play.renderer))
+    assert win.off == (max(-200, lo_x), min(120, hi_y)) and win.off != (0, 0), win.off
     assert len(painted) == 0, f"la toile repeinte {len(painted)} fois pendant le glisser"
 
 
@@ -747,3 +763,46 @@ def test_the_news_never_go_under_the_band_card():
     hits = box[0] < card[0] + card[2] and box[0] + box[2] > card[0] and box[1] < card[1] + card[3] and box[1] + box[3] > card[1]
     assert not hits, ("les nouvelles passent sous la fiche de la bande", box, card)
     assert box[0] >= moved[0] + moved[2] or box[0] + box[2] <= moved[0], ("ni sous le journal", box, moved)
+
+
+def test_the_news_go_above_a_journal_moved_down():
+    """2026-12-10, tour 7 (le testeur, sa partie de l'an 6, image 0201) : le
+    journal descendu couvrait le coin des nouvelles ; « L'automne
+    commence » se posait a sa gauche, au milieu de la carte. Elles vont
+    au-dessus de lui, dans la bande de droite qu'il a laissee libre, sous le
+    bandeau des situations, ni sous lui ni sous la fiche de la bande."""
+    W_, H_ = 1536, 864
+    card = (487, 540, 563, 310)
+    start = (1125, 62, 335, 607)
+    lo_x, hi_x, lo_y, hi_y = fenetres.bounds(start, fenetres.BAR_H, W_, H_)
+    moved = (start[0], start[1] + hi_y, start[2], start[3])
+    assert moved[1] + moved[3] == H_, "descendu au plus bas, il touche le bas de l'écran"
+    box = toast_box(W_, H_, moved, card)
+    assert box[2] > 0 and box[3] > 0, box
+    assert box[1] >= HUD_HEIGHT + 104 and box[1] + box[3] <= moved[1], ("au-dessus du journal", box, moved)
+    assert box[0] >= moved[0] and box[0] + box[2] <= moved[0] + moved[2], ("dans la bande de droite", box, moved)
+
+
+def test_a_card_grabs_by_its_whole_title(monkeypatch):
+    """2026-12-11, tour 7 (joue, sa partie de l'an 1) : une carte attrapee
+    par le bas de son titre ne bougeait pas (la barre s'arretait a 40
+    pixels, au milieu du titre) ; le titre d'une crise etait tout entier
+    dessous. La barre d'une carte va jusque sous son titre : on l'attrape
+    par n'importe quel point du titre, et la carte suit."""
+    from src.kora import render_panels, render_situations
+    tops = {"evenement": render_panels.EVENT_TITLE_Y, "situation": render_situations.WINDOW_TITLE_Y, "fonder": 16}
+    for name, top in tops.items():
+        st = _state()
+        play = _play(monkeypatch, st)
+        key = {"evenement": _event, "situation": _situation, "fonder": _found}[name](play)
+        _settle(play)
+        win = play.renderer.windows[key]
+        bx, by, bw, bh = win.box
+        low = by + top + theme.font("h1").get_height() - 4
+        x = bx + bw // 3
+        assert fenetres.grab_at(play.renderer, x, low) == key, f"{name} : le bas du titre s'attrape"
+        _drag(monkeypatch, play, (x, low), (x - 120, low + 90))
+        moved = play.renderer.windows[key].box
+        assert (moved[0], moved[1]) != (bx, by), f"{name} : attrapée par son titre, la carte suit"
+        if key.startswith("event:"):
+            play.close_event()

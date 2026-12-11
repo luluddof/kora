@@ -30,6 +30,8 @@ from src.kora.peoples import civ_of, color_of
 from src.kora.bands import civ_band_cap, civ_band_count, max_bands_of, tribe_band_count
 
 from src.kora.theme import C
+from src.kora.gamestate import shown_tick
+from src.kora.render_batiments import shown_works
 from src.kora.layout import (  # noqa: F401
     panel_box,
     side_layout,
@@ -175,7 +177,7 @@ def start_bonus_text(state, tribe) -> str:
     """Les bonus de depart encore actifs, et le temps qu'il leur reste."""
     if not getattr(tribe, "start_bonuses", None):
         return ""
-    left = max(0, tribe.start_bonus_until - state.tick_count)
+    left = max(0, tribe.start_bonus_until - shown_tick(state))
     years = left // 52
     if years >= 1:
         when = f"encore {years} an{'s' if years > 1 else ''}"
@@ -283,7 +285,7 @@ def draw_tribe(r, state, layout, ui) -> None:
     reach_line = f"Emprise du chef : {francais.lieues(reach)}"
     _text(r, r.tiny, reach_line, NOTE, bx + bw - 24 - r.tiny.size(reach_line)[0], y + 24)
     if tribe.settled_at >= 0:
-        years = max(0, state.tick_count - tribe.settled_at) // 52
+        years = max(0, shown_tick(state) - tribe.settled_at) // 52
         since = f"depuis {years} an{'s' if years > 1 else ''}" if years else "depuis cette année"
         settled = f"Peuple fixé {since} : les nomades s'émancipent"
         _text(r, r.tiny, settled, WARN, bx + bw - 24 - r.tiny.size(settled)[0], by + 16)
@@ -510,7 +512,7 @@ def draw_villages(r, state, layout, ui) -> None:
         _text(r, r.tiny, r._fit(r.tiny, grain, cols["act"] - cols["grenier"] - 6), BAD if margin < 0 else GOOD if weeks >= 8 else WARN, cols["grenier"], y + 5)
         # Seconde ligne : rang, metiers, chantier.
         crafts = ", ".join(f"{goods.CRAFTS[c].name.lower()} {n}" for c, n in sorted(goods.teams(site).items()) if n)
-        job = places.works(site)
+        job = shown_works(state, site)
         work = f"chantier : {batiments.BUILDINGS[job[0]].name.lower()} ({job[1]} sem.)" if job else "pas de chantier"
         second = f"{places.rank_name(band.population)}  ·  {crafts or 'aucun métier'}  ·  {work}"
         _text(r, r.tiny, r._fit(r.tiny, second, cols["act"] - cols["nom"] - 40), NOTE, cols["nom"] + 30, y + 21)
@@ -628,7 +630,10 @@ def draw_event_cards(r, state, ui, top: int | None = None, at: dict | None = Non
             if at is None:
                 break
             continue
-        left = max(0, inst.deadline - state.tick_count)
+        # La semaine MONTREE (gamestate.shown_tick ; 2026-12-10, tour 7, le
+        # testeur : « encore 16 sem. » puis 15 juste apres la reprise, la date
+        # restee a la semaine 29).
+        left = max(0, inst.deadline - shown_tick(state))
         rect = (x, y, 286, 48)
         r.event_hits[inst.uid] = rect
         shown = r.__dict__.get("_column_shown")
@@ -651,6 +656,11 @@ def deadline_text(left: int, short: bool = False) -> str:
     if short:
         return f"encore {left} sem."
     return f"dans {left} semaine{'s' if left > 1 else ''}"
+
+
+# Le haut du titre d'une carte dans sa boite (sa barre s'attrape jusque sous
+# lui : fenetres.title_bar).
+EVENT_TITLE_Y = 20
 
 
 def event_modal_layout(width: int, height: int, n_options: int, text_lines: int = 4, see: bool = False) -> dict:
@@ -724,21 +734,24 @@ def draw_event_modal(r, state, ui) -> None:
     who = [named] if named else []
     band, where = events.place_of(state, inst)
     lay = event_modal_layout(w, h, len(opts), len(lines) + len(who), see=where is not None)
-    lay = fenetres.place(r, f"event:{uid}", lay, hit=lambda x, y: modal_hit(lay, x, y), bg=("box",))
+    lay = fenetres.place(r, f"event:{uid}", lay, hit=lambda x, y: modal_hit(lay, x, y), bg=("box",), bar=fenetres.title_bar(EVENT_TITLE_Y))
     r.event_hits = {"modal": lay}
     bx, by, bw, bh = lay["box"]
     theme.panel(r.screen, lay["box"], "pierre")
     r.screen.blit(theme.medallion(event_icon(ev), 46, MOOD_STATE.get(ev.mood, "normal")), (bx + 22, by + 22))
-    theme.title(r.screen, ev.title, bx + 134, by + 20, "h1")
+    theme.title(r.screen, ev.title, bx + 134, by + EVENT_TITLE_Y, "h1")
     mx, my = fenetres.pointer()
     theme.button(r.screen, lay["close"], "Plus tard", "second", True, _hover(lay["close"]))
     see_tip = None
     if lay["see"] is not None:
         theme.button(r.screen, lay["see"], "Voir", "second", True, _hover(lay["see"]), "voir")
         if _hover(lay["see"]):
-            who = events.names(state, inst)["band"] if band is not None else "le lieu"
+            # Son nom a elle (pas `who`, les lignes de la bande : 2026-12-11,
+            # joue, la souris sur « Voir » ecrivait le nom lettre par lettre,
+            # une par ligne, jusque sous la carte).
+            seen = events.names(state, inst)["band"] if band is not None else "le lieu"
             see_tip = [
-                (f"Voir où : la caméra va sur {who}.", C.os, "petit_gras"),
+                (f"Voir où : la caméra va sur {seen}.", C.os, "petit_gras"),
                 ("La carte attend à gauche ; E ou un clic la rouvre. Le temps reste arrêté.", C.lin),
             ]
     yy = by + 66
@@ -751,7 +764,7 @@ def draw_event_modal(r, state, ui) -> None:
         _who_row(r, state, band, line, bx + 134, yy)
         yy += 22
     yy += 8
-    left = max(0, inst.deadline - state.tick_count)
+    left = max(0, inst.deadline - shown_tick(state))
     # Lequel (events.default_index), pas "le choix par defaut" (2026-12-03,
     # le testeur : il ne savait pas ce qui serait fait).
     said = f"le choix {k + 1} ({opts[k]['label']})" if k < len(opts) else "un choix"

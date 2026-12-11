@@ -27,6 +27,7 @@ from src.kora.look import country_color
 from src.kora.render_tech import GOLD, INK, NOTE, SOFT
 from src.kora.render_village import _fonts, _frame, _hover, _section, _tip
 from src.kora.theme import C, _gradient_card
+from src.kora.gamestate import shown_tick
 from src.kora import troupes
 from src.kora import guerre
 
@@ -138,7 +139,7 @@ def draw_wars(r, state, ui) -> None:
         pygame.draw.rect(screen, C.ocre_jaune if on else C.bois, rect, 2 if on else 1, border_radius=8)
         pygame.draw.rect(screen, country_color(state, front.key), (x + 8, y + 10, 5, CARD_H - 20), border_radius=2)
         theme.text(screen, theme.fit(theme.font("petit_gras"), f"Le pays des {_name(state, front.key)}", LIST_W - 30), "petit_gras", INK, (x + 20, y + 6))
-        theme.text(screen, f"depuis {state.tick_count - front.since} sem.", "mini", NOTE, (x + 20, y + 28))
+        theme.text(screen, f"depuis {shown_tick(state) - front.since} sem.", "mini", NOTE, (x + 20, y + 28))
         score = front.score
         chip = f"avantage {_signed(score)}"
         theme.text(screen, chip, "mini_gras", _tone(score), (x + LIST_W - 14 - theme.font("mini_gras").size(chip)[0], y + 28))
@@ -158,7 +159,7 @@ def draw_wars(r, state, ui) -> None:
             break
         pygame.draw.circle(screen, country_color(state, a), (x + 5, y + 9), 4)
         pygame.draw.circle(screen, country_color(state, b), (x + 15, y + 9), 4)
-        line = f"{_name(state, a)} contre {_name(state, b)} · {state.tick_count - since} sem."
+        line = f"{_name(state, a)} contre {_name(state, b)} · {shown_tick(state) - since} sem."
         theme.text(screen, theme.fit(theme.font("mini"), line, LIST_W - 28), "mini", SOFT, (x + 26, y + 1))
         y += ROW_H
         shown += 1
@@ -323,7 +324,7 @@ def _draw_front(r, state, me, front, area, lay, mx, my, tips) -> None:
     bottom = y + h
     head = f"Contre le pays des {_name(state, front.key)}"
     theme.text(screen, head, "h3", INK, (x, y - 4))
-    info = f"depuis {francais.nombre(state.tick_count - front.since, 'semaine')}"
+    info = f"depuis {francais.nombre(shown_tick(state) - front.since, 'semaine')}"
     told = _declared(state, me, front)
     if told:
         info += f"  ·  {told}"

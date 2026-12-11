@@ -45,6 +45,35 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
+def full_speed() -> bool:
+    """LA MESURE A LA VITESSE D'UN JEU AU PREMIER PLAN (2026-12-11, tour 7).
+    Sans fenetre (SDL dummy), Windows 11 tient l'outil pour une tache de fond
+    et le bride par moments (EcoQoS : coeurs economes, frequence basse) : la
+    meme partie de l'an 5, a la vitesse 5, mesuree tantot a 6 ou 8 semaines
+    par seconde, tantot a 0,4 ou 0,8, la semaine passant de 50 a 400 ms et
+    l'image de 8 a 23 ms (trois passages brides sur six ; aucun sur six avec
+    ce reglage). Les testeurs voyaient la meme vitesse « a 9 ici, a 3 la ».
+    Le jeu du joueur, au premier plan, n'est pas bride : l'outil demande a
+    ne pas l'etre (SetProcessInformation, ProcessPowerThrottling : la vitesse
+    d'execution jamais bridee). Rend True si Windows l'a accepte ; ailleurs
+    que sous Windows, rien."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    from ctypes import wintypes
+
+    class _Throttle(ctypes.Structure):
+        _fields_ = [("Version", wintypes.ULONG), ("ControlMask", wintypes.ULONG), ("StateMask", wintypes.ULONG)]
+
+    # Version 1 ; ControlMask : la vitesse d'execution (1) ; StateMask 0 :
+    # jamais bridee. ProcessPowerThrottling : 4.
+    want = _Throttle(1, 1, 0)
+    k = ctypes.windll.kernel32
+    k.SetProcessInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    k.SetProcessInformation.restype = wintypes.BOOL
+    return bool(k.SetProcessInformation(k.GetCurrentProcess(), 4, ctypes.byref(want), ctypes.sizeof(want)))
+
+
 def load(what: str):
     from src.kora import persist, planets
     from src.kora.sim import new_game
@@ -119,6 +148,7 @@ def morceaux(what: str, n: int = 40) -> None:
 
 
 def images(what: str, n: int = 600) -> None:
+    full_speed()
     os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
     os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
     import pygame

@@ -725,6 +725,29 @@ def test_a_card_about_a_band_names_it_and_its_see_button_goes_there():
     assert news and all(e.hex == band.position for e in news), [(e.text, e.hex) for e in news]
 
 
+def test_hovering_see_keeps_the_band_line_whole(monkeypatch):
+    """2026-12-11, tour 7 (joue, sa partie de l'an 6) : la souris sur « Voir »
+    d'une carte, la ligne de la bande s'ecrivait lettre par lettre, une
+    par ligne, jusque sous la carte (le nom de la bulle prenait la place
+    des lignes de la bande). Survolee ou non, elle reste une ligne."""
+    from src.kora import bands, render_panels
+    st, play = _play(size=(1536, 864))
+    band = _far_band(st, play)
+    assert bands.split_band(st, band.id) is not None, "deux bandes : la carte nomme la sienne"
+    inst = _event(st, "hiver_rude", band.id)
+    assert events.who_line(st, inst), "la carte nomme sa bande"
+    play.ui["event_open"] = inst.uid
+    _frames(play, 2)
+    see = play.renderer.event_hits["modal"]["see"]
+    rows = []
+    real = render_panels._who_row
+    monkeypatch.setattr(render_panels, "_who_row", lambda r, state, b, line, x, y: (rows.append(line), real(r, state, b, line, x, y)))
+    tip = _hover(play, (see[0] + see[2] // 2, see[1] + see[3] // 2))
+    assert any(s.startswith("Voir où") for s in tip), tip
+    assert rows, "la ligne de la bande est dessinée"
+    assert all(line == events.who_line(st, inst) for line in rows), sorted(set(rows))
+
+
 def test_a_camp_that_cannot_be_made_says_so_and_is_never_chosen():
     """La meme famille : « S'y installer pour l'hiver » ne faisait rien quand
     la bande ne pouvait pas camper (sans Huttes et campements), en silence."""
@@ -828,9 +851,12 @@ def test_the_place_card_never_covers_the_band_card_nor_the_bottom():
         assert tuple(card) in [tuple(r) for r in hard] and bottom >= theme.MAP_CARD_BOTTOM, (hard, bottom)
 
 
-def test_opening_tribu_never_hides_the_chosen_band():
+def test_opening_tribu_never_moves_the_camera():
     """Le panneau Tribu s'ouvrait par-dessus la bande choisie : la camera la
-    ramene dans la carte libre, une fois, a l'ouverture."""
+    ramenait dans la carte libre (2026-12-08). 2026-12-10, tour 7 : la camera
+    ne bouge jamais seule ; ouvrir puis fermer Tribu (ou le Journal) laisse
+    la vue ou elle etait, meme sur la bande choisie (le joueur deplace la
+    fenetre)."""
     from src.kora import partie_carte
     st, play = _play(size=(1536, 864))
     band = st.bands[partie_carte.first_player_band(st)]
@@ -847,10 +873,14 @@ def test_opening_tribu_never_hides_the_chosen_band():
     _frames(play, 2)
     spot = _band_on_screen(st, play, band)
     assert spot is not None and box[0] < spot[0] < box[0] + box[2], (spot, box)
-    play.side_panel = "tribu"
-    _frames(play, 90)
-    spot = _band_on_screen(st, play, band)
-    assert spot is not None and spot[0] < box[0] - 20, (spot, box)
+    for panel in ("tribu", "journal"):
+        cam = (play.globe_yaw, play.globe_pitch, play.zoom)
+        play.side_panel = panel
+        _frames(play, 90)
+        assert (play.globe_yaw, play.globe_pitch, play.zoom) == cam, (panel, "ouvert : la vue a bouge")
+        play.side_panel = None
+        _frames(play, 90)
+        assert (play.globe_yaw, play.globe_pitch, play.zoom) == cam, (panel, "ferme : la vue a bouge")
 
 
 def test_the_tree_keeps_its_canvas_and_stays_quick():

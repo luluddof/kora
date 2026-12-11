@@ -95,7 +95,7 @@ from src.kora.sim import band_count_line, band_hunger, band_lines, band_slot_ord
 from src.kora.bands import costs_of, provisions, provisions_steps, unit_word
 from src.kora import situations as _situations
 from src.kora import memory
-from src.kora.gamestate import GameState, between, held_hit, human_dead, log_of, screen_held
+from src.kora.gamestate import GameState, between, human_dead, log_of, shown_between_weeks
 from src.kora.types import Hex, Season
 from src.kora.vision import enemy_band_visible, is_explored, is_visible, vision_of
 from src.kora.world import axial_to_offset, offset_to_axial
@@ -343,6 +343,19 @@ HOVER_REST = 0.25
 QUICK_HOLE_MIN = 600
 
 
+# UNE VITESSE QUI NE TIENT PAS SON PAS (2026-12-11, tour 7 ; sim.PACE_SMOOTH) :
+# moins de SPEED_HELD de ce qu'elle veut, son bouton le montre (une jauge sous
+# lui) et sa bulle dit ce qu'elle tient ici et pourquoi.
+SPEED_HELD = 0.8
+
+
+def _pace_text(rate: float) -> str:
+    """Un pas en semaines par seconde, comme on le dit : "3", "1,5"."""
+    if rate >= 2.95:
+        return str(round(rate))
+    return f"{rate:.1f}".replace(".", ",").replace(",0", "")
+
+
 class Renderer:
     def __init__(self, screen: pygame.Surface) -> None:
         self.screen = screen
@@ -543,7 +556,8 @@ class Renderer:
         # semaine : la vue revenait en arriere) ; ils se prennent a la semaine
         # montree (week_shown). Apres une semaine defaite, ce qu'elle avait
         # decouvert attend qu'elle se refasse (planet.fog_grow, week_undone).
-        if glisse.held(state):
+        planet.season_hold = glisse.held(state)
+        if planet.season_hold:
             fog_gen = planet.fog_gen
         else:
             planet.fog_grow = not self._fog_undone
@@ -2829,7 +2843,7 @@ class Renderer:
         if player is not None and player.learning and player.learning in tech.TECHS:
             # Avancement du savoir en cours, en bas de la pastille.
             tx, ty, tw, th = tabs["savoirs"]
-            done = player.progress.get(player.learning, 0.0) / tech.TECHS[player.learning].cost
+            done = render_tech.shown_study(state, player.id, player.learning)[0]
             theme.bar(self.screen, (tx + 8, ty + th - 6, tw - 16, 4), min(1.0, done), C.savoir)
         label = render_panels.tribe_tab_label(state)
         self._draw_tab(tabs["tribu"], label, panel == "tribu", render_panels.tribe_alert(state), "tribu" if label == "Tribu" else "village")
@@ -3276,16 +3290,31 @@ class Renderer:
         shown = {}
         tips = None
         per_s = WEEKS_PER_SECOND
+        # Le pas que tient chaque vitesse ici (sim.TickRunner.pace : None en
+        # reseau) et le cout d'une semaine : la raison quand il manque.
+        pace, cost = getattr(self, "speed_pace", None) or ({}, 0.0)
+        layout["pace"] = {}
         for n, rect in layout["speeds"].items():
             chosen = n == clock.speed
             over = _contains(rect, mx, my)
             rank = "principal" if chosen and not paused else "second"
             theme.button(self.screen, rect, str(n), rank, True, over, role="petit_gras", active=chosen and paused)
             shown[n] = "active" if chosen and not paused else ("choisie" if chosen else "")
+            got = pace.get(n)
+            short = got is not None and got < SPEED_HELD * per_s.get(n, 0)
             if chosen:
                 # Un trait sous la vitesse choisie, en marche comme en pause.
+                # En marche, une jauge : plein, la vitesse tient son pas ; en
+                # partie, ce qu'elle en tient ici (le reste, eteint).
                 x, y, w, h = rect
-                pygame.draw.line(self.screen, C.braise if not paused else C.ocre_jaune, (x + 5, y + h + 2), (x + w - 6, y + h + 2), 2)
+                x0, x1, ly = x + 5, x + w - 6, y + h + 2
+                if paused or not short:
+                    pygame.draw.line(self.screen, C.braise if not paused else C.ocre_jaune, (x0, ly), (x1, ly), 2)
+                else:
+                    cut = x0 + max(2, round((x1 - x0) * got / per_s[n]))
+                    pygame.draw.line(self.screen, C.eteint, (x0, ly), (x1, ly), 2)
+                    pygame.draw.line(self.screen, C.braise, (x0, ly), (cut, ly), 2)
+                    layout["pace"][n] = (got, cut - x0, x1 - x0)
             if over:
                 weeks = per_s.get(n, 0)
                 # En pause, ce que fera le clic (partie.Play.set_speed,
@@ -3297,13 +3326,22 @@ class Renderer:
                     state_line = "Clic : le temps reprend, à cette vitesse."
                 else:
                     state_line = "Clic : il reprendra à cette vitesse (Espace)."
-                tips = ([(f"Vitesse {n}", C.os, "petit_gras"), (f"{weeks} semaines par seconde", C.lin, "mini"),
+                rate = [(f"{weeks} semaines par seconde", C.lin, "mini")]
+                if short:
+                    # LE PAS QU'ELLE NE TIENT PAS, ET POURQUOI (2026-12-11).
+                    rate = [(f"Ici, environ {_pace_text(got)} par seconde ({weeks} voulues)", C.alerte, "mini"),
+                            (f"Une semaine demande {cost:.0f} ms de calcul : l'image reste fluide, le temps va à ce pas.", C.cendre, "mini")]
+                tips = ([(f"Vitesse {n}", C.os, "petit_gras"), *rate,
                          (state_line, C.cendre, "mini"), (f"Touche {n}", C.cendre, "mini")], rect)
         layout["shown"] = {"paused": paused, "speeds": shown}
         if over_pause:
             if paused:
+                got = pace.get(clock.speed)
+                rate = f"{per_s.get(clock.speed, 0)} semaines par seconde"
+                if got is not None and got < SPEED_HELD * per_s.get(clock.speed, 0):
+                    rate = f"ici environ {_pace_text(got)} semaines par seconde sur {per_s.get(clock.speed, 0)}"
                 tips = ([("Le temps est arrêté", C.os, "petit_gras"),
-                         (f"Clic ou Espace : il reprend à la vitesse {clock.speed} ({per_s.get(clock.speed, 0)} semaines par seconde).", C.lin, "mini")], pause)
+                         (f"Clic ou Espace : il reprend à la vitesse {clock.speed} ({rate}).", C.lin, "mini")], pause)
             else:
                 tips = ([(f"Le temps passe : vitesse {clock.speed}", C.os, "petit_gras"),
                          ("Clic ou Espace : pause. Les touches 1 à 5 règlent la vitesse.", C.lin, "mini")], pause)
@@ -3321,8 +3359,8 @@ class Renderer:
     def _pause_tag_widths(self, why: str = "") -> list:
         """Les formes de l'etiquette de la pause, de la plus longue a la plus
         courte : [(largeur, titre, ligne du dessous ou "")]. why : pourquoi
-        le temps s'est arrete, un mot par cause ("décision", "famine",
-        "décision + famine", "tutoriel" ; Play._pause_reason) : "Pause :
+        le temps s'est arrete, un mot par cause ("décision", "faim",
+        "décision + faim", "tutoriel" ; Play._pause_reason) : "Pause :
         décision". UNE PAUSE DIT TOUJOURS SA CAUSE (2026-12-09, l'agent de
         l'arbre : apres « Apprendre », la barre du savoir a l'etude prenait la
         place et l'etiquette disait « Pause ») : la plus courte est la cause
@@ -3335,7 +3373,7 @@ class Renderer:
             (bold.size(head)[0] + 26, head, ""),
         ]
         if why:
-            # Peu de place : la raison seule ("Décision", "Famine"), jamais
+            # Peu de place : la raison seule ("Décision", "Faim"), jamais
             # moins.
             short = why[0].upper() + why[1:]
             forms.append((bold.size(short)[0] + 22, short, ""))
@@ -3403,22 +3441,28 @@ class Renderer:
         keys = "[Espace] [1-5] reprendre" if resumes else "[Espace] reprendre"
         stops = (f"{keys} · [Échap] Réglages des arrêts", C.cendre, "mini")
         if "décision" in why:
-            # Une famine de la meme semaine attend son tour : le titre le dit.
-            both = "famine" in why
-            return ([("Arrêt : une carte" + (", puis une famine" if both else " à décider"), C.os, "petit_gras"),
+            # La faim de la meme semaine attend son tour : le titre le dit.
+            both = "faim" in why
+            return ([("Arrêt : une carte" + (", puis la faim" if both else " à décider"), C.os, "petit_gras"),
                      ("[Clic] l'ouvrir · y répondre relance le temps", C.lin, "mini"), stops], tag)
-        if why == "famine":
-            # Laquelle (2026-12-08, joue sur la partie du testeur : deux
-            # clans affames a quatre semaines d'ecart) : Play.pause_who.
+        if why == "faim":
+            # LA FAIM S'ANNONCE, ET UN GESTE PEUT ENCORE L'EVITER (2026-12-10,
+            # tour 7 : partie.Play._hunger_warning) : laquelle (2026-12-08 :
+            # deux clans a quatre semaines d'ecart ; Play.pause_who), et le
+            # geste de sa fiche (Play.pause_hint) ; les autres averties la
+            # meme semaine, combien (Play.pause_more).
             who = getattr(self, "pause_who", "") or "Une de vos bandes"
-            line = theme.fit(theme.font("mini"), f"[Clic] y aller : {who} meurt de faim", 314)
-            return ([("Arrêt : une famine commence", C.os, "petit_gras"), (line, C.lin, "mini"), stops], tag)
+            hint = getattr(self, "pause_hint", "") or ""
+            more = int(getattr(self, "pause_more", 0) or 0)
+            title = "Arrêt : la faim s'annonce" + (f" ({more + 1} bandes)" if more else "")
+            line = theme.fit(theme.font("mini"), f"[Clic] y aller : {who}" + (f" · {hint}" if hint else ""), 314)
+            return ([(title, C.os, "petit_gras"), (line, C.lin, "mini"), stops], tag)
         again = (f"[Clic] [Espace] [1-5] reprendre (vitesse {clock.speed})" if resumes else
                  f"[Clic] [Espace] reprendre (vitesse {clock.speed}) · [1-5] la choisit")
         if why.startswith("tutoriel"):
             # Une etape a lire (tutoriel._hold_time), parfois avec la famine
             # d'une carte dont elle a pris la pause.
-            title = "Arrêt : le tutoriel" + (", puis une famine" if "famine" in why else " (une étape à lire)")
+            title = "Arrêt : le tutoriel" + (", puis la faim" if "faim" in why else " (une étape à lire)")
             return ([(title, C.os, "petit_gras"), (again, C.lin, "mini")], tag)
         return ([("Le temps est arrêté", C.os, "petit_gras"), (again, C.lin, "mini")], tag)
 
@@ -3592,7 +3636,7 @@ class Renderer:
         # Le savoir en cours : son nom et sa barre.
         if tribe.learning and tribe.learning in tech.TECHS:
             t = tech.TECHS[tribe.learning]
-            done = tribe.progress.get(tribe.learning, 0.0) / max(1.0, t.cost)
+            done = render_tech.shown_study(state, tribe.id, tribe.learning)[0]
             # Jamais sur les boutons du temps ni sur "En pause" (petites
             # fenetres) : time_end (_draw_time).
             room = x - layout["time_end"] - 16
@@ -3841,34 +3885,6 @@ def _trend(weeks: dict, tick: int, key: str, now: float, eps: float) -> int:
     if now < then - eps:
         return -1
     return 0
-
-
-def shown_between_weeks(state, key: str, make):
-    """CE QUE L'ECRAN LIT, PRIS ENTRE DEUX SEMAINES (2026-12-08). La semaine
-    se fait par morceaux et l'ecran dessine entre deux (sim.TickRunner, state
-    "_mid_step") : au milieu, une reserve deja mangee cote a cote avec une
-    prevision d'avant la collecte faisait dire a la barre 515 vivres et a sa
-    bulle 593. Au milieu d'une semaine, la valeur d'entre deux semaines
-    reste (la barre, la fiche de l'unite) ; entre deux semaines, elle se
-    refait a chaque image."""
-    box = state.__dict__.setdefault("_screen_view", {})
-    now = between(state)
-    if state.__dict__.get("_mid_step"):
-        # Seulement ce qui a ete pris juste avant ce pas (gamestate.between) :
-        # une fiche qu'on ouvre au milieu d'une semaine se fait sans etre gardee.
-        hit = box.get(key)
-        return hit[1] if hit is not None and hit[0] == now else make()
-    if screen_held(state):
-        # L'image de la semaine se prend en morceaux : la valeur d'avant,
-        # jusqu'a la fin (gamestate.hold_screen).
-        frozen = held_hit(state, "_screen_view", key)
-        if frozen is not None:
-            return frozen[1]
-    value = make()
-    if len(box) > 64:
-        box.clear()
-    box[key] = (now, value)
-    return value
 
 
 def shown_people(state) -> dict:

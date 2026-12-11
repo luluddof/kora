@@ -20,6 +20,11 @@ ce qu'elle demandait au temps).
 Huitieme tour (tour 6 ter) : 2026-12-10 (section 14 : la bande en marche
 qui reculait quand on met en pause ; la vitesse 5 sur sa partie de l'an 6,
 mesuree quand le temps tourne vraiment).
+Neuvieme tour (tour 7) : du 2026-12-10 au 2026-12-11 (section 15 : rien ne
+se decide sans avoir ete montre, la camera ne bouge jamais seule, la faim
+arrete le temps quand un geste sert encore, tout suit la semaine montree,
+une fenetre reste entiere a l'ecran, les vitesses : les faits, et nos
+mesures sans fenetre bridees par Windows).
 
 Les cinq defauts (sa partie, 1536 x 864, son ecran) :
   1. Le temps repart tout seul au chargement d'une partie.
@@ -2150,3 +2155,384 @@ essai/assemblage, fusionnee ici) :
   - L'EMPREINTE (tools/empreinte.py check empreinte.json) : IDENTIQUE (robot
     sur 417 semaines, idle sur 313) : la simulation n'a pas change.
   - ACCENTS --dry : 0 texte a changer.
+
+15. NEUVIEME TOUR (tour 7, du 2026-12-10 au 2026-12-11) : rien ne se decide
+    sans avoir ete montre ; la camera ne bouge jamais seule ; la faim arrete
+    le temps quand un geste sert encore ; tout nombre et la carte suivent la
+    semaine montree ; une fenetre reste a l'ecran ; les vitesses
+-------------------------------------------------------------------------
+Un testeur qui ne connait pas le code a joue l'assemblage complet (67d3dff,
+essai/assemblage, fusionne ici d'abord) sur trois parties : la sienne de
+l'an 6, sa partie de l'an 1 et une copie plus avancee (an 4 et 5), plus une
+partie neuve. Ses defauts 1, 2, 6, 7a, 14 a 18 sont ceux de ce tour (les
+autres vont aux agents des nombres et de l'arbre).
+
+15.1 LES POINTS, LEURS CAUSES, POURQUOI LA METHODE NE LES A PAS VUS, LA
+     MEME FAMILLE AILLEURS, LA CORRECTION
+
+  1. « UNE CARTE A DECIDER ARRIVE : PAUSE : NON » : DEUX CARTES SUR DEUX
+     DECIDEES D'OFFICE SANS S'OUVRIR.
+     - Cause : le reglage reglait les deux arrets d'une carte, a son
+       arrivee ET a sa derniere semaine (Play._week_pauses : « want
+       decision ») ; avec « non », plus rien n'arretait le temps, la carte
+       passait son echeance et events.weekly la decidait d'office.
+     - Pourquoi la methode ne l'a pas vu : les essais et les tests ne
+       jouaient qu'avec le reglage par defaut (oui) ; la regle « jamais
+       decide sans avoir ete montre » (sixieme tour) etait verifiee avec
+       l'arret a l'arrivee deja en place.
+     - La meme famille : tout chemin qui decide d'office une chose jamais
+       montree. Dans le jeu, deux seulement : l'echeance (events.weekly) et
+       TROP DE CARTES (events.MAX_PENDING : la carte qui arrive fait decider
+       la plus ancienne, events.fire) ; les decisions du panneau, les
+       crises (situations) et la diplomatie n'ont rien qui se decide seul.
+       En reseau, le temps ne s'arrete jamais : la, une carte peut encore
+       se decider d'office (15.5).
+     - La correction : la DERNIERE SEMAINE d'une carte jamais ouverte
+       arrete TOUJOURS le temps en solo et l'ouvre, et la plus ancienne
+       quand elles sont trop (avant que la suivante ne la fasse decider) ;
+       deux a leur derniere semaine : l'une, puis l'autre a la fermeture
+       (close_event chain). Le reglage ne regle que l'arret a l'arrivee ;
+       son ecran le dit sous chaque bouton, en une ligne : « Sa derniere
+       semaine arrete toujours le temps : elle s'ouvre. »
+
+  2. OUVRIR UNE FENETRE DEPLACE LA CARTE ; LA FERMER LA RAMENE.
+     - Cause : panel_follow (2026-12-08, voulu : « un panneau ne cache
+       jamais la bande choisie ») glissait la camera pour poser la bande
+       dans la carte libre a l'ouverture de Tribu, du Journal, d'un grand
+       ecran, et rendait la vue a la fermeture. Le tutoriel (Suivant :
+       tutoriel._unselect) recentrait aussi sur la bande.
+     - Pourquoi la methode ne l'a pas vu : les tests verifiaient ce que la
+       regle de 12-08 voulait (la bande reste visible), pas la regle du
+       joueur, plus ancienne : la camera ne bouge jamais seule.
+     - La meme famille, la liste de tout ce qui bouge la camera (partie_
+       ecrans, LA CAMERA NE BOUGE JAMAIS SEULE) ; il ne reste que des gestes
+       qui DEMANDENT d'aller voir : Tab et le repere au bord de l'ecran
+       (find_band) ; « Voir » d'une carte (see_event) ; une nouvelle ou une
+       alerte cliquee (show_place) ; la pastille du conseil ; la saison de
+       la barre du haut (la bande dont elle dit la saison) ; l'etiquette de
+       la pause venue seule (_show_cause) ; les lignes des panneaux (Tribu :
+       une bande ; Peuples, Guerres, Villages, Armees, Journal, une crise :
+       « Voir », un lieu) ; la molette et le glisser du joueur ; et la vue de
+       depart d'une partie chargee (app.py, rien avant elle).
+     - La correction : panel_follow, _zoom_aim et _view_untouched enleves ;
+       tutoriel._unselect ne fait plus que deselectionner. La fiche de la
+       bande peut changer de cote, la camera non ; si une fenetre couvre la
+       bande, le joueur la deplace (fenetres.py).
+
+  3. L'ARRET POUR FAMINE VIENT QUAND PLUS RIEN N'EST FAISABLE.
+     - Cause : l'arret venait au premier mort de faim (band.famine_tick) ;
+       le risque, lui, ne se disait qu'au journal, des semaines avant (le
+       testeur : « Risque : la disette » a la semaine 17, l'arret a la 48,
+       six morts, « Aucun geste sur »).
+     - Pourquoi la methode ne l'a pas vu : la regle etait ecrite sur
+       l'evenement de la simulation (la famine), pas sur ce que le joueur
+       peut encore faire ; les tests verifiaient que l'arret vienne, pas
+       quand.
+     - La correction (Play._hunger_warning) : le temps s'arrete au PREMIER
+       avertissement de faim qui a encore un geste utile : la meme
+       prevision que la colonne de gauche et la fiche (objectifs.band_food :
+       la faim, la reserve vide avant la recolte, ou juste ; HUNGER_VERDICTS)
+       ET un geste du plan d'hiver du peuple (situations.plan_of : Reunir,
+       une terre, Scinder, un savoir, un campement ; « gardez-la ici » ne
+       compte pas) ; pour un village, la disette et un conseil
+       (objectifs.village_tips). UNE FOIS PAR BANDE ET PAR HIVER : avertie,
+       elle ne l'arrete plus avant d'avoir passe l'hiver ou le printemps de
+       son lieu puis mange a sa faim un ete ; menacee toute l'annee (pas
+       d'hiver, ou un manque de toujours), un an apres (HUNGER_REARM_WEEKS).
+       Le clan ne d'une bande avertie (Scinder) et celle qui la recoit
+       (Reunir) heritent de son avertissement. Plusieurs bandes la meme
+       semaine : un seul arret, l'etiquette dit combien (« 2 bandes »). La
+       bulle de l'etiquette dit le premier geste (« [Clic] y aller : la
+       bande d'Ilta · Reunir »). Quand plus rien n'est faisable : la
+       nouvelle des morts et la colonne, pas d'arret. Le reglage s'appelle
+       « La faim s'annonce » (il dit ce qu'il arrete), avec sa ligne « Une
+       fois par bande et par hiver, tant qu'un geste peut l'eviter. »
+     - La frequence des arrets a la vitesse 5 : 15.3.
+
+  4. TOUT NOMBRE AFFICHE SUIT LA SEMAINE MONTREE (defaut 7a : les
+     decomptes des cartes, des savoirs, des alertes avancaient avant la
+     date).
+     - Cause : state.tick_count augmente au milieu d'une semaine (apres la
+       recolte) ; les decomptes lisaient la partie vivante, la semaine
+       suivante a moitie faite.
+     - Pourquoi la methode ne l'a pas vu : le sixieme tour avait tenu la
+       date et les nombres de la fiche ; les tests des decomptes se
+       faisaient en pause, ou il n'y a pas de milieu de semaine.
+     - La meme famille, corrigee partout : gamestate.shown_tick (la semaine
+       montree) pour la carte de la colonne, l'echeance de la carte
+       ouverte, le bonus de depart, les reformes, « depuis N sem. » des
+       guerres, les mois qui restent d'une crise et les crises recentes ;
+       render_tech.shown_study (le savoir a l'etude : sa barre, ses
+       semaines, la bulle) ; render_batiments.shown_works (les chantiers des
+       villages). gamestate.shown_between_weeks y est descendu de render.
+
+  5. LA CARTE CHANGE DE COULEUR A LA PAUSE (defaut 15).
+     - Cause : les couleurs des saisons de la planete lisaient les rangees
+       vivantes du monde (world._hex_season, remplacees au milieu du pas) :
+       la carte montrait deja les saisons de la semaine suivante, et la
+       pause, qui defait la semaine, les ramenait (l'eclair).
+     - Pourquoi la methode ne l'a pas vu : le tour 6 ter avait tenu le
+       brouillard et les zones, pas les saisons de la planete.
+     - La correction : Planet.shown_seasons garde les rangees de la
+       semaine montree tant que la semaine se fait (glisse.held) ; la carte
+       graphique (globe_gpu) les lit aussi.
+
+  6. UNE FENETRE DEPLACEE GARDE SES BOUTONS ET SA POIGNEE A L'ECRAN ; LES
+     CHOIX D'UNE CARTE RESTENT VISIBLES EN ENTIER (defauts 16 et 17) ; LA
+     NOUVELLE QUI FLOTTAIT AU MILIEU DE LA CARTE.
+     - Cause : fenetres.bounds ne gardait qu'une bande de KEEP pixels a
+       l'ecran ; le reste (les boutons, les choix) pouvait sortir. Le bloc
+       des nouvelles se posait sous un Journal deplace vers le bas, au
+       milieu de la carte.
+     - La correction : la fenetre entiere reste a l'ecran (sous la barre
+       du haut, dans la largeur) ; le bloc des nouvelles se pose au-dessus
+       d'un panneau deplace quand la place y est (layout.toast_box, le cas
+       « au-dessus »).
+     - Trouve en jouant (la meme famille, la poignee d'une fenetre) : une
+       carte attrapee par le bas de son titre ne bougeait pas (la barre
+       s'arretait a 40 pixels, au milieu du titre ; celui d'une crise etait
+       tout entier dessous, celui de « Fonder un village » a moitie) ; la
+       barre de ces trois fenetres va jusque sous leur titre
+       (fenetres.title_bar).
+     - Trouve en jouant (la meme famille, les choix et le texte d'une carte
+       visibles) : la souris sur « Voir », la ligne de la bande (« Le clan
+       de Diar · 14 ») s'ecrivait LETTRE PAR LETTRE, une par ligne, jusque
+       sous la carte (depuis le cinquieme tour : le nom de la bulle de
+       « Voir » prenait la variable des lignes de la bande). Pourquoi la
+       methode ne l'a pas vu : le test de « Voir » lisait la bulle, jamais la
+       carte dessous ; personne n'avait regarde l'image la souris sur
+       « Voir ». Corrige (render_panels, son nom a elle).
+
+  7. LES VITESSES ET LA FLUIDITE (defauts 14 et 18) : 15.2.
+
+15.2 LES VITESSES : LES FAITS, PAR LA VRAIE BOUCLE A 1536 x 864
+  - LA DECOUVERTE : NOS MESURES SANS FENETRE ETAIENT BRIDEES PAR WINDOWS.
+    Sans fenetre (SDL dummy), Windows 11 tient l'outil pour une tache de
+    fond et le bride par moments (EcoQoS : coeurs economes, frequence
+    basse). La meme partie (an 5), la meme vitesse 5, le meme depart, en
+    alternance : sans reglage, 7,37 7,20 0,67 7,28 0,40 0,81 3,42 0,50
+    7,14 0,10 semaines par seconde (la semaine de 48 a 1114 ms, l'image
+    de 8 a 27 ms) ; en demandant a Windows de ne pas brider
+    (SetProcessInformation, ProcessPowerThrottling) : 8,12 8,03 6,77 6,96
+    5,72 5,82 6,93 4,92 6,65 (la semaine de 49 a 69 ms, l'image a 8 ms).
+    Le testeur (outil sans fenetre lui aussi) voyait donc tantot une
+    partie bridee, tantot non : « la 5 a 9 ici, a 3 la ; la 3 a 2 ici ».
+    Le jeu du joueur, au premier plan, n'est pas bride. Les outils
+    (moteur.full_speed : partie_pilotee, essai_joueur, moteur images) le
+    demandent maintenant : ils mesurent le jeu au premier plan.
+  - A PLEINE VITESSE (sans bride), 15 s par vitesse, les pauses venues
+    seules relevees et leur temps retire (outils/debit3_pv.py du dossier
+    des essais) :
+                         vitesse 1 (2)  vitesse 3 (6)  vitesse 5 (10)
+      sa partie, an 1        1,94           6,04           9,07
+      la sienne, an 6        1,87           5,58           5,24
+      sa partie, an 5        1,87           5,96           7,27
+    (semaines par seconde ; entre parentheses, ce que la vitesse veut.)
+    L'image : 16,8 a 17,5 ms en moyenne (60 par seconde), 0 a 3 images de
+    plus de 50 ms en 15 s. Une semaine coute 42 a 52 ms (an 1), 71 a 93
+    ms (an 6), 47 a 67 ms (an 5).
+  - POURQUOI LA 3 VA « SI VITE » DANS L'AN 1 : elle tient son pas, 6
+    semaines par seconde (un hiver de 13 semaines en 2 s). Ce n'est pas un
+    rattrapage : le temps du en retard ne s'accumule pas au-dela de 2
+    semaines (RUNNER_MAX_DUE), une bouffee de 2 semaines au plus.
+  - POURQUOI LA 5 VA « SI LENTEMENT » : elle veut 10 semaines par seconde ;
+    pour garder 60 images par seconde, le calcul recoit ce que le dessin
+    laisse de chaque image (5 a 10 ms, 450 a 580 ms par seconde) ; une
+    semaine de 90 ms (la sienne, an 6) en donne un peu plus de 5 : la 5 y
+    va au pas de la 3 ; une semaine de 60 ms (an 5), environ 7 ; de 45 ms
+    (an 1), 9. Bridee par Windows (l'outil sans fenetre), la meme partie
+    tombait a 1 ou 3.
+  - « UNE MARCHE AVANCE PAR A-COUPS » (defaut 18, douteux) : un glissement
+    durait le temps PROMIS d'une semaine (0,1 s a la vitesse 5), puis la
+    bande attendait la semaine suivante (0,2 s a 5 par seconde) : la
+    marche allait par bonds. Il dure maintenant le temps VRAI d'une semaine
+    a cette vitesse (glisse.set_pace, le pas mesure) : la marche est
+    continue. Bridee par Windows, une image de 200 ms faisait le bond.
+  - UNE MEME VITESSE N'A PAS LE MEME RYTHME PARTOUT, ET LE DIT : elle ne le
+    peut pas sans rendre la semaine moins chere (15.4) ou l'image moins
+    fluide (refuse : 60 images par seconde, sa regle). Le jeu mesure le pas
+    que tient chaque vitesse (sim.TickRunner.pace : sur les secondes ou le
+    temps a tourne toute la seconde a cette vitesse ; week_cost, le cout
+    d'une semaine) ; une vitesse qui tient moins de 80 % de son pas
+    (render.SPEED_HELD) a SOUS SON BOUTON UNE JAUGE (plein : elle tient ;
+    au tiers : elle en tient le tiers) et SA BULLE LE DIT : « Ici, environ
+    3 par seconde (10 voulues) » et « Une semaine demande 120 ms de calcul :
+    l'image reste fluide, le temps va a ce pas. » La bulle de la pause dit
+    aussi « ici environ 3 semaines par seconde sur 10 ».
+  - LE CLIC SUR UN CHOIX DE CARTE (177 ms chez le testeur) : 157 a 179 ms
+    a pleine vitesse (sa partie, an 5, une carte avec une marche au loin) ;
+    95 ms dans la simulation (events.choose relit toutes les options :
+    events.far_target, un chemin A* et des previsions de vivres, pour
+    l'option « partir au loin ») ; 60 ms le dessin de l'image d'apres
+    l'ordre (les memoires de l'ecran a refaire) ; puis une dizaine d'images
+    de 30 ms (les previsions du peuple refaites en morceaux apres un ordre).
+
+15.3 LA FREQUENCE DES ARRETS A LA VITESSE 5 (45 s, pleine vitesse, le code
+     d'avant ce tour 67d3dff contre ce tour)
+  (outils/debit3_pv.py : la vraie boucle a 1536 x 864, sans bride ; chaque
+  arret note avec, pour la faim, le jugement des vivres de la bande, ses
+  gens, sa derniere semaine de faim et les gestes du plan d'hiver.)
+  - LA SIENNE, AN 6. Avant : 23 arrets en 269 semaines (4,4 par an) : 20
+    pour une carte, 3 pour la faim, tous quand la bande mourait deja de
+    faim (15 gens ; 2 gens ; 70 gens et aucun geste). Apres : 21 arrets en
+    261 semaines (4,2 par an) : 19 pour une carte (dont 2 qui disent aussi
+    la faim : « decision + faim »), 2 pour la faim seule ; les quatre
+    avertissements viennent AVANT la faim (la reserve vide avant la
+    recolte), chacun avec un geste : des la premiere semaine apres le
+    chargement pour les deux bandes menacees (27 semaines avant que la
+    premiere ne meure de faim), puis un an apres pour la plus petite
+    (Reunir), et 16 semaines avant la famine qui, avant, arretait le temps
+    sans geste.
+  - SA PARTIE, AN 1. Avant : 23 arrets en 318 semaines (3,8 par an) : 17
+    pour une carte, 6 pour la faim, tous la faim deja la (2 sans aucun
+    geste). Apres : 24 arrets en 350 semaines (3,6 par an) : 19 pour une
+    carte (dont 2 avec la faim), 5 pour la faim seule, chacun avant la
+    faim et avec un geste (Scinder, une terre, l'aide d'un voisin) ; le
+    premier 62 semaines avant la famine qui arretait le temps avant.
+  - Le meme nombre d'arrets, a peu pres ; ils viennent quand un geste sert.
+
+15.4 CE QUI DEMANDERAIT L'OPTIMISATION DU MONDE (essai/opti-sim)
+  - Le cout d'une semaine : 70 a 95 ms sur les parties de l'an 5 et 6 ;
+    pour tenir la vitesse 5 (10 par seconde) avec 5 a 10 ms de calcul par
+    image, il faudrait 50 a 55 ms ; pour la 4 (8), 60 a 70.
+  - Les semaines de mois (monthly_steps : jusqu'a 330 ms d'un pas) et les
+    morceaux de plus de 25 ms (update_practice_steps, monthly_steps) :
+    la date s'arrete un instant puis rattrape ses 2 semaines.
+  - events.choose : relire toutes les options a chaque clic (far_target,
+    95 ms) ; garder la lecture faite pour dessiner la carte, ou ne lire que
+    l'option choisie, sans changer le resultat.
+
+15.5 CE QUI RESTE IMPARFAIT
+  - En reseau, le temps ne s'arrete jamais : une carte peut encore se
+    decider d'office sans avoir ete ouverte.
+  - Deux bandes qui entrent dans la faim a une semaine d'ecart : deux arrets
+    a une semaine d'ecart (la meme semaine : un seul).
+  - Un avertissement de faim peut venir tot (une vallee pleine : la
+    reserve vide avant la recolte des la semaine 12, 38 semaines avant,
+    avec Scinder) : c'est la regle (le premier avertissement), a juger en
+    jouant une partie neuve.
+  - Les autres nombres vivants des villages (les semaines de grain...) ne
+    sont pas tenus au milieu de la semaine.
+  - La jauge de la vitesse ne connait que les vitesses deja jouees ; le
+    pas d'une vitesse jamais jouee n'est pas devine.
+  - Le jeu lui-meme ne demande rien a Windows : au premier plan, il n'est
+    pas bride ; derriere une autre fenetre, il peut l'etre (comme tout
+    programme).
+  - Une carte ouverte a sa derniere semaine puis fermee par « Plus tard »
+    se decide d'office a la reprise (elle a ete montree ; la nouvelle le
+    dit : « Decide d'office (Le grand troupeau) »).
+  - La bulle de « Voir » se pose sur le texte de la carte (le temps du
+    survol).
+  - Au chargement, l'etiquette dit « En pause » (la pause du chargement) :
+    un clic dessus relance, et la premiere semaine s'arrete aussitot sur sa
+    cause (« decision + faim ») ; c'est la regle (un clic sur la pause du
+    joueur relance), mais le joueur qui voulait ouvrir la carte clique deux
+    fois.
+
+15.6 COMMENT CHAQUE POINT A ETE VERIFIE
+  (Joue : tools/partie_pilotee.py, la vraie boucle a 1536 x 864, sans bride
+  de Windows, sur les copies du testeur ; images regardees : dossier des
+  essais t9/pil1 (sa partie de l'an 1), pil2 a pil5 (la sienne, an 6).)
+  1. JOUE. Reglages : « Une carte a decider arrive : Pause : non », la
+     ligne « Sa derniere semaine arrete toujours le temps : elle s'ouvre. »
+     dessous (pil1 0029). A la vitesse 5, « Un hiver terrible s'annonce »
+     arrive sans arreter le temps (semaine 45, 0034) ; a sa derniere
+     semaine (52), le temps s'arrete et elle s'ouvre, « Sans reponse dans 1
+     semaine » (0035 a 0039). Avant, au reglage oui, « Le grand troupeau »
+     s'etait ouverte seule a sa derniere semaine (0020). Teste
+     (test_pause_et_saison, test_le_temps_et_les_gestes).
+  2. JOUE. Le Journal (J) ouvert puis ferme, Tribu ouverte puis fermee : la
+     carte au pixel pres (difference 0). Teste.
+  3. JOUE (la sienne, an 6). Au chargement, Espace : la premiere semaine
+     s'arrete, « Pause : decision + faim », bulle « Arret : une carte, puis
+     la faim » ; la carte decidee, « Pause : faim », bulle « Arret : la faim
+     s'annonce (2 bandes) · [Clic] y aller : Le clan de Diar · Au repere : 1
+     semaine » (pil2 0011) ; le clic choisit le clan et montre son chemin
+     (0013) ; puis la vitesse 5 de la semaine 21 a l'an 7 : aucun second
+     arret pour la faim (deux bandes deja averties). MESURE : 15.3. Teste.
+  4. JOUE (sa partie, an 1, vitesse 2, un savoir a l'etude) : la semaine
+     plus « encore N semaines » reste 45 de la semaine 27 a la 36 ; a la
+     semaine 36, la meme valeur en marche et en pause (9 ; pil1 0073, 0074).
+     Les echeances des guerres, des crises, des chantiers : testees, pas
+     jouees.
+  5. JOUE : trois pauses a la vitesse 5 (hiver de l'an 3, fin de l'an 3,
+     printemps de l'an 4) ; la carte en marche contre la carte en pause,
+     l'ecart moyen par couleur : 0,0 ; 0,08 ; 0,0 (sur 255) : pas d'eclair.
+     Teste.
+  6. JOUE : la carte « Un hiver terrible s'annonce » glissee aux quatre
+     coins : chaque fois entiere, ses trois choix et ses boutons visibles
+     (pil1 0043 a 0049) ; le Journal glisse en bas : entier, sa poignee
+     visible, les nouvelles au-dessus de lui (0018). La carte attrapee par
+     le bas de son titre (pil5) : elle suit, deux fois ; la souris sur
+     « Voir » : la ligne de la bande reste une ligne (pil5 0011 ; avant :
+     pil4 0009). Teste (test_a_card_grabs_by_its_whole_title,
+     test_hovering_see_keeps_the_band_line_whole : ce dernier echoue sur le
+     code d'avant).
+  7. MESURE (15.2) et JOUE (la sienne, an 6, vitesse 5) : de la semaine 21
+     a la 49 en 4,8 s (environ 6 par seconde), puis l'arret d'une carte ;
+     les images 17 ms en moyenne, deux de plus de 50 ms en 6 s ; sous le
+     bouton 5, la jauge a moitie ; sa bulle : « Ici, environ 5 par seconde
+     (10 voulues) · Une semaine demande 95 ms de calcul : l'image reste
+     fluide, le temps va a ce pas. » (pil2 0021). Sa partie de l'an 1 a la
+     vitesse 5 : 17 ms en moyenne, une image de 111 ms (une semaine de
+     mois).
+  Non joue : le multijoueur ; « Fonder un village » et une crise attrapes
+  par le titre (testes seulement).
+
+15.7 LES TESTS, L'EMPREINTE, LES ACCENTS
+  - Les tests des fichiers touches : test_le_temps_et_les_gestes,
+    test_fenetres, test_arbre_et_textes_coupes, test_architecture,
+    test_situations, test_village_screen, test_pause_et_saison : 216 passent ;
+    test_nombres, test_tutoriel, test_tutoriel_gestes, test_objectifs,
+    test_globe, test_wars_screen, test_corrections_guerre, test_tech,
+    test_villages, test_batiments_niveaux, test_one_village,
+    test_sans_grille, test_sans_grille_suite, test_vitesse_dessin,
+    test_moteur, test_events : 262 passent ; test_start_menu passe.
+  - Un test casse par le point 1, a juste titre : « la fin d'un savoir »
+    (test_le_temps_et_les_gestes) cliquait la nouvelle du savoir pendant
+    qu'une carte, a sa derniere semaine, se decidait d'office sans s'etre
+    ouverte (le defaut 1, dans le test meme) ; maintenant elle s'ouvre et
+    couvre l'ecran : le test repond « Plus tard », comme le joueur, puis
+    clique la nouvelle.
+  - L'empreinte (tools/empreinte.py check empreinte.json) : IDENTIQUE (robot
+    417 semaines, idle 313) : la simulation n'a pas change (ce tour ne
+    touche que l'ecran, les arrets, et la mesure du pas dans le TickRunner,
+    qui ne decide rien).
+  - Les accents (tools/accents.py --dry) : 0 texte a changer.
+  - test_notes echoue, comme prevu : les notes du code (pas a moi de les
+    ecrire) citent ce que ce tour a enleve : carte-du-depot.txt:1450 et
+    ajouter-un-systeme.txt:361 (Play._famine_starts, remplace par
+    Play._hunger_warning), ajouter-un-systeme.txt:349 (partie.
+    FAMINE_PAUSE_GAP, remplace par l'avertissement une fois par bande et
+    par hiver : hunger_warned, HUNGER_REARM_WEEKS) ; puis notes.py write.
+
+15.8 REGLES NOUVELLES (a reporter dans docs/code/ajouter-un-systeme.txt,
+     section 4)
+  - RIEN NE SE DECIDE A LA PLACE DU JOUEUR SANS LUI AVOIR ETE MONTRE : tout
+    chemin qui decide d'office (une echeance, trop de cartes) arrete le
+    temps en solo et montre la chose d'abord ; un reglage d'arret ne regle
+    que l'arret a l'arrivee, et son ecran dit ce qu'il ne change pas.
+  - LA CAMERA NE BOUGE JAMAIS SEULE : seuls les gestes qui demandent d'aller
+    voir la deplacent ; leur liste est dans partie_ecrans (LA CAMERA NE
+    BOUGE JAMAIS SEULE), a tenir a jour ; une fenetre qui s'ouvre ou se
+    ferme ne la touche pas.
+  - UN ARRET QUI VIENT SEUL VIENT QUAND UN GESTE SERT ENCORE (la faim : le
+    premier avertissement qui a un geste), une fois par chose et par
+    saison ; quand plus rien n'est faisable, une nouvelle, pas d'arret. Un
+    reglage d'arret dit ce qu'il arrete.
+  - TOUT CE QUI SE DESSINE LIT LA SEMAINE MONTREE : les nombres et les
+    decomptes (gamestate.shown_tick, shown_between_weeks), les couleurs de
+    la carte (Planet.shown_seasons), les glissements (glisse.held).
+  - UNE FENETRE DEPLACEE RESTE ENTIERE A L'ECRAN (fenetres.bounds) ; SA
+    BARRE VA JUSQUE SOUS SON TITRE (fenetres.title_bar) : on l'attrape par
+    tout le titre.
+  - UN SURVOL NE CHANGE QUE CE QU'IL ALLUME : une bulle prend ses propres
+    noms, jamais une variable du dessin (la souris sur « Voir » ecrivait la
+    bande lettre par lettre) ; un test de bulle regarde aussi la fenetre
+    dessous.
+  - UNE VITESSE QUI NE TIENT PAS SON PAS LE DIT (une jauge sous son bouton,
+    sa bulle : ce qu'elle tient ici et pourquoi) ; un glissement dure le
+    pas vrai d'une semaine (glisse.set_pace).
+  - UNE MESURE SANS FENETRE DEMANDE A WINDOWS DE NE PAS LA BRIDER
+    (moteur.full_speed) ; sinon ses nombres ne disent rien du jeu du
+    joueur (de 0,1 a 8 semaines par seconde pour la meme partie).

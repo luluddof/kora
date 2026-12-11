@@ -14,7 +14,6 @@ ouvrir et fermer, par screens.py.
 
 from __future__ import annotations
 
-import math
 
 import pygame
 
@@ -47,10 +46,10 @@ from src.kora import (
     villages,
     wars,
 )
-from src.kora import glisse, points
+from src.kora import glisse
 from src.kora.gamestate import log_of
 from src.kora.globe import HEX_ROW_SHIFT, lonlat_from_offset, north_up_holding, ray_point, view_params
-from src.kora.layout import FILTER_BY_HIT, HUD_HEIGHT, TREE_ZOOM_STEP, band_screen_positions, clamp_people_top, people_thumb, side_hit, side_layout, zoom_at
+from src.kora.layout import FILTER_BY_HIT, HUD_HEIGHT, TREE_ZOOM_STEP, clamp_people_top, people_thumb, side_hit, side_layout, zoom_at
 from src.kora.world import axial_to_offset
 from src.kora.sim import player_home_hex
 from src.kora.situations import SPECS
@@ -201,64 +200,21 @@ class ScreenClicks(WindowDrag):
         montree : glisse.shown_point) au milieu de la carte libre."""
         self.look_free(*glisse.shown_point(self.state, band))
 
-    def panel_follow(self) -> None:
-        """LE PANNEAU NE CACHE PAS LA BANDE CHOISIE (2026-12-08, troisieme
-        tour, le testeur : Tribu s'ouvrait sur sa bande). Un panneau de cote
-        vient de s'ouvrir (Tribu, le journal : ceux qui laissent la carte a
-        gauche) et le jeton de la bande choisie est dessous ou a son bord : la
-        camera glisse jusqu'a le poser dans la carte libre (look_band_free).
-        Une fois, a l'ouverture ; ensuite le joueur deplace la carte comme il
-        veut. L'arbre et Peuples couvrent toute la carte : rien a faire.
-        LA VUE RENDUE (2026-12-08, cinquieme tour, le testeur : Tribu ferme, la
-        vue restait decalee, et la moitie droite de l'ecran etait noire : des
-        terres jamais vues, que la vue d'avant ne montrait pas) : le panneau
-        ferme, la camera revient ou elle etait, si le joueur ne l'a pas bougee
-        depuis (sinon elle reste ou il l'a mise)."""
-        now, was = self.side_panel, getattr(self, "_panel_seen", None)
-        self._panel_seen = now
-        back = getattr(self, "_panel_back", None)
-        if now is None and back is not None:
-            self._panel_back = None
-            if self._view_untouched(back):
-                self.look_at(*back["cam"])
-        if now is None or now == was or self.selected is None:
-            return
-        band = self.state.bands.get(self.selected)
-        if band is None or band.tribe_id != self.state.viewer or band.population <= 0:
-            return
-        sw, sh = self.screen.get_size()
-        box = side_layout(sw, sh, panel=now)["box"]
-        if not box or box[2] <= 0 or box[0] < sw * 0.3:
-            return
-        gcx, gcy, focal, dist = view_params(self.zoom, sw, sh, HUD_HEIGHT)
-        spot = band_screen_positions(self.state, self.globe_yaw, self.globe_pitch, getattr(self, "globe_roll", 0.0), gcx, gcy, focal, dist).get(band.id)
-        if spot is None:
-            return
-        x, y, rad = spot
-        if box[0] - rad - 40 <= x <= box[0] + box[2] + rad and box[1] - rad <= y <= box[1] + box[3] + rad:
-            # La vue d'avant (celle d'avant le premier panneau, s'il en passe
-            # plusieurs), pour la rendre a la fermeture.
-            first = back["cam"] if back is not None and self._view_untouched(back) else (self.globe_yaw, self.globe_pitch)
-            self.look_band_free(band)
-            self._panel_back = {"cam": first, "goal": self.cam_goal, "zoom": self._zoom_aim()}
-
-    def _zoom_aim(self) -> float:
-        goal = getattr(self, "zoom_goal", None)
-        return goal if goal is not None else self.zoom
-
-    def _view_untouched(self, back) -> bool:
-        """La camera est-elle encore celle que panel_follow a posee (en route
-        vers elle, ou arrivee), au meme zoom ?"""
-        if abs(self._zoom_aim() - back["zoom"]) > 1e-9:
-            return False
-        goal = getattr(self, "cam_goal", None)
-        if goal is not None:
-            return goal == back["goal"]
-        if back["goal"] is None:
-            return False
-        gy, gp = back["goal"]
-        dy = (gy - self.globe_yaw + math.pi) % (2.0 * math.pi) - math.pi
-        return abs(dy) < 1e-6 and abs(gp - self.globe_pitch) < 1e-6
+    # LA CAMERA NE BOUGE JAMAIS SEULE (2026-12-10, tour 7 ; le testeur : ouvrir
+    # Tribu, ou le Journal par J, faisait glisser la carte, la fermer la
+    # ramenait ; la regle du joueur, de toujours). Une fenetre qui s'ouvre ou
+    # se ferme ne deplace jamais la vue : si elle couvre la bande choisie, le
+    # joueur la deplace (fenetres.py) ; la fiche de la bande peut changer de
+    # cote, la camera non. Avant : panel_follow (2026-12-08) posait la bande
+    # dans la carte libre a l'ouverture et rendait la vue a la fermeture.
+    # Ce qui bouge encore la camera, tous des gestes qui DEMANDENT d'aller
+    # voir : Tab et le repere au bord (find_band), « Voir » d'une carte
+    # (see_event), une nouvelle ou une alerte cliquee (show_place), la
+    # pastille du conseil, la saison de la barre du haut (la bande dont elle
+    # dit la saison), l'etiquette de la pause venue seule (_show_cause),
+    # les lignes des panneaux (Tribu : une bande ; Peuples, Guerres, Villages,
+    # Armees, Journal, une crise : « Voir », un lieu) ; et la vue de depart
+    # d'une partie chargee (app.py : rien avant elle).
 
     def look_hex_free(self, h) -> None:
         col, row = axial_to_offset(h)
@@ -746,15 +702,24 @@ class ScreenClicks(WindowDrag):
             return
         band, where = events.place_of(self.state, inst)
         self.resume_after_event = False
-        self.close_event()
+        self.close_event(chain=False)
         if band is not None:
             self.selected = band.id
             self.look_band_free(band)
         elif where is not None:
             self.look_hex_free(where)
 
-    def close_event(self) -> None:
+    def close_event(self, chain: bool = True) -> None:
         self.ui["event_open"] = None
+        nxt = self.next_unseen() if chain and self.mp is None and hasattr(self, "next_unseen") else None
+        if nxt is not None:
+            # Une autre carte que la semaine qui vient deciderait d'office,
+            # jamais ouverte (2026-12-10, tour 7) : elle s'ouvre a son tour,
+            # le temps toujours arrete ; la reprise attend la derniere.
+            resume = self.resume_after_event
+            self.open_event(nxt)
+            self.resume_after_event = resume
+            return
         if self.resume_after_event and not events.pending(self.state, self.state.viewer):
             self.state.clock.paused = False
         elif self.resume_after_event:
