@@ -10,6 +10,8 @@
 # depot, chaque version est aussi envoyee sur la page itch par butler :
 # le canal "windows" (le dossier : l'application itch met le jeu a jour toute
 # seule) et le canal "windows-exe" (Kora.exe seul). Sans eux, rien.
+# Si cet envoi echoue, la Release est deja faite : renvoyer ses fichiers sur
+# itch.io sans rien reconstruire avec .github/workflows/itch.yml.
 name: Publier l'exe Windows
 
 on:
@@ -92,7 +94,9 @@ jobs:
             exit 0
           fi
           curl -sSL -o butler.zip https://broth.itch.zone/butler/windows-amd64/LATEST/archive/default
-          unzip -q butler.zip -d butler
+          # Pas de unzip dans le bash Git des machines Windows de GitHub (depuis
+          # decembre 2026 : l'envoi de la 0.35.0 a echoue la) : PowerShell dezippe.
+          pwsh -NoProfile -Command "Expand-Archive -Path butler.zip -DestinationPath butler -Force"
           v="${GITHUB_REF_NAME#v}"
           ./butler/butler.exe push dist/Kora "$ITCH_GAME:windows" --userversion "$v"
           mkdir -p itch-exe && cp dist-unfichier/Kora.exe itch-exe/

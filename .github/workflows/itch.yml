@@ -1,0 +1,49 @@
+# Envoie sur itch.io une version DEJA publiee dans les Releases, sans rien
+# reconstruire : prend Kora-windows.zip et Kora.exe de la Release de
+# l'etiquette et les pousse par butler, sur les memes canaux que release.yml
+# ("windows" : le dossier ; "windows-exe" : Kora.exe seul).
+# Pour quand l'envoi sur itch.io de release.yml a echoue (la Release, elle,
+# est faite) : onglet Actions > "Envoyer une version sur itch.io" > Run
+# workflow, ou : gh workflow run itch.yml -R luluddof/kora -f etiquette=vX.Y.Z
+# Il faut le secret BUTLER_API_KEY et la variable ITCH_GAME (voir release.yml).
+name: Envoyer une version sur itch.io
+
+on:
+  workflow_dispatch:
+    inputs:
+      etiquette:
+        description: "L'etiquette de la version deja publiee (vX.Y.Z)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  itch:
+    runs-on: windows-latest
+    steps:
+      - name: Envoyer sur itch.io
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_GAME: ${{ vars.ITCH_GAME }}
+          ETIQUETTE: ${{ inputs.etiquette }}
+        run: |
+          if ! [[ "$ETIQUETTE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "L'etiquette doit avoir la forme vX.Y.Z (recu : $ETIQUETTE)"
+            exit 1
+          fi
+          if [ -z "$BUTLER_API_KEY" ] || [ -z "$ITCH_GAME" ]; then
+            echo "Pas de cle ou de page itch.io (BUTLER_API_KEY, ITCH_GAME) : rien a envoyer."
+            exit 1
+          fi
+          gh release download "$ETIQUETTE" -R "$GITHUB_REPOSITORY" -p Kora-windows.zip -p Kora.exe -D release
+          pwsh -NoProfile -Command "Expand-Archive -Path release/Kora-windows.zip -DestinationPath jeu -Force"
+          test -f jeu/Kora/Kora.exe || { echo "Le zip n'a pas le dossier Kora/Kora.exe"; ls -R jeu | head -20; exit 1; }
+          curl -sSL -o butler.zip https://broth.itch.zone/butler/windows-amd64/LATEST/archive/default
+          pwsh -NoProfile -Command "Expand-Archive -Path butler.zip -DestinationPath butler -Force"
+          v="${ETIQUETTE#v}"
+          ./butler/butler.exe push jeu/Kora "$ITCH_GAME:windows" --userversion "$v"
+          mkdir -p itch-exe && cp release/Kora.exe itch-exe/
+          ./butler/butler.exe push itch-exe "$ITCH_GAME:windows-exe" --userversion "$v"

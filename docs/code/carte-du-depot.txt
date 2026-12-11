@@ -34,6 +34,8 @@ par theme).
   Kora.spec, Kora-unfichier.spec   l'exe (dossier ; un seul fichier)
   .github/workflows/release.yml   une etiquette vX.Y.Z -> tests, exe, Releases,
                        itch.io
+  .github/workflows/itch.yml   a la main (etiquette vX.Y.Z) : renvoie sur itch.io
+                       les fichiers d'une Release deja faite
   empreinte.json       l'empreinte du jeu (tools/empreinte.py)
   .claude/settings.json   le crochet de debut de session (notes.py status)
 
@@ -2234,3 +2236,8 @@ ETAGE -  l'interface (pygame)
     la Release GitHub, elle, est faite. Relancer le job echoue un peu plus
     tard (gh run rerun <id> --failed, en luluddof) : la publication GitHub
     est rejouable (upload --clobber).
+  - L'envoi sur itch.io echoue alors que la Release est faite (le
+    2026-12-11 : plus de unzip dans le bash Git des machines Windows de
+    GitHub ; PowerShell dezippe depuis) : gh workflow run itch.yml
+    -f etiquette=vX.Y.Z (en luluddof) renvoie les fichiers de la Release,
+    sans rien reconstruire.

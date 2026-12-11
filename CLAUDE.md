@@ -70,7 +70,9 @@ pour l'instant ; il garde Python.
 - Publier une version pour les testeurs : `__version__` dans `src/kora/__init__.py`, commit, puis
   `git tag -a vX.Y.Z -m "..."` et pousser l'étiquette : GitHub Actions (`.github/workflows/release.yml`)
   teste, construit l'exe et met `Kora.exe` (un seul fichier, `Kora-unfichier.spec`) et `Kora-windows.zip` (le dossier) dans les Releases. Si rien ne démarre :
-  `gh workflow run release.yml -R luluddof/kora --ref vX.Y.Z`.
+  `gh workflow run release.yml -R luluddof/kora --ref vX.Y.Z`. Si seul l'envoi sur itch.io échoue (la
+  Release est faite) : `gh workflow run itch.yml -R luluddof/kora -f etiquette=vX.Y.Z` (en `luluddof` ;
+  il reprend les fichiers de la Release, sans rien reconstruire).
 - Le passage en « mode cloud » viendra plus tard, à sa demande.
 
 ## En fin de chantier
