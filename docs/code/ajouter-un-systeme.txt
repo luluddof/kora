@@ -344,9 +344,9 @@ La carte du depot (section 4) donne cet ordre en detail.
   - LES TESTS NE LISENT JAMAIS LES REGLAGES DU JOUEUR (tests/conftest.py :
     un reglages.json a eux, les pauses enlevees ; un test qui veut une
     pause la remet).
-  - APRES UNE PAUSE VENUE SEULE (2026-12-08, le testeur) : la famine
-    n'arrete le temps qu'une fois par EPISODE du peuple (8 semaines sans
-    aucune bande affamee entre deux : partie.FAMINE_PAUSE_GAP, famine_last) ;
+  - APRES UNE PAUSE VENUE SEULE (2026-12-08, le testeur) : la faim
+    n'arrete le temps qu'une fois par bande et par hiver (Play.hunger_warned,
+    partie.HUNGER_REARM_WEEKS) ;
     repondre a ce qui a arrete le temps le relance (sauf une autre cause
     venue avec ; une pause du joueur reste) ; Espace attend 0,5 s
     (partie.RESUME_GUARD) et l'etiquette le montre ; en pause, les
@@ -358,11 +358,16 @@ La carte du depot (section 4) donne cet ordre en detail.
     fige (gamestate.hold_screen, screen_held) et change en une fois. Le
     mesurer sur SA partie, le temps tournant aux vitesses 3 et 5, en
     alternant avec la version d'avant.
-  - LA PAUSE DE FAMINE (Play._famine_starts) : une par famine, jamais en
-    rafale ; TOUJOURS quand la bande du chef commence a mourir de faim ; un
-    nouvel hiver qui affame une bande qui a vu un ete depuis la derniere
-    pause est une nouvelle famine (famine_summer) ; une famine venue avec une
-    carte attend sa reponse (famine_pending).
+  - UN ARRET QUI VIENT SEUL VIENT QUAND UN GESTE SERT ENCORE (2026-12-11,
+    tour 7 ; le testeur : l'arret de famine venait quand plus rien n'etait
+    faisable) : la faim arrete le temps au premier avertissement qui a un
+    geste (Play._hunger_warning), une fois par bande et par hiver
+    (hunger_warned, HUNGER_REARM_WEEKS) ; quand plus rien n'est faisable,
+    une nouvelle, pas d'arret ; une faim venue avec une carte attend sa
+    reponse (famine_pending). Un reglage d'arret dit ce qu'il arrete, et ce
+    qu'il ne change pas : la derniere semaine d'une carte jamais ouverte
+    arrete TOUJOURS le temps en solo et l'ouvre (rien ne se decide a la
+    place du joueur sans lui avoir ete montre).
   - LA GARDE CONTRE LA REPRISE COMPTE DEPUIS QUE LA CAUSE ARRIVE POUR LE
     JOUEUR ; VUE VEUT DIRE MONTREE (dessinee a decouvert, le temps arrete,
     ni panneau ni grand ecran dessus) ; une carte coupee court n'est pas
@@ -1163,6 +1168,21 @@ La carte du depot (section 4) donne cet ordre en detail.
   - UN TEXTE QUI NOMME L'UNITE LE FAIT PAR bands.unit_word ("le clan", "la
     bande", "la troupe"), jamais "la bande" en dur ; "de le" passe par
     francais.de_le.
+  - LA CAMERA NE BOUGE JAMAIS SEULE (2026-12-11, tour 7 : ouvrir Tribu ou le
+    Journal faisait glisser la carte) : seuls les gestes qui demandent
+    d'aller voir la deplacent ; leur liste est dans partie_ecrans (le
+    commentaire LA CAMERA NE BOUGE JAMAIS SEULE), a tenir a jour ; une
+    fenetre qui s'ouvre ou se ferme ne la touche pas. TOUT CE QUI SE
+    DESSINE LIT LA SEMAINE MONTREE : les nombres et les decomptes
+    (gamestate.shown_tick), les couleurs de la carte (Planet.shown_seasons),
+    les glissements (glisse.held). UNE FENETRE DEPLACEE RESTE ENTIERE A
+    L'ECRAN (fenetres.bounds) ; SA BARRE VA JUSQUE SOUS SON TITRE
+    (fenetres.title_bar). UN SURVOL NE CHANGE QUE CE QU'IL ALLUME : une bulle
+    prend ses propres noms, jamais une variable du dessin. UNE VITESSE QUI
+    NE TIENT PAS SON PAS LE DIT (une jauge sous son bouton, sa bulle) ; un
+    glissement dure le pas vrai d'une semaine (glisse.set_pace). UNE MESURE
+    SANS FENETRE DEMANDE A WINDOWS DE NE PAS LA BRIDER (moteur.full_speed) :
+    sinon de 0,1 a 8 semaines par seconde pour la meme partie.
   - UN BOUTON NE BOUGE JAMAIS SOUS LA SOURIS (2026-12-11, tour 7 : la fiche
     glissait pendant qu'une bande marchait vers elle) : une fiche, une bulle,
     une fenetre choisit sa place quand elle s'ouvre ou quand sa chose change
@@ -1252,9 +1272,9 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   render.py              ~4400 lignes
   situations.py          ~3000 lignes
   events.py              ~2800 lignes
-  globe_draw.py          ~2300 lignes
+  globe_draw.py          ~2400 lignes
+  partie.py              ~2000 lignes
   sim.py                 ~1900 lignes
-  partie.py              ~1900 lignes
   theme.py               ~1800 lignes
   render_tech.py         ~1700 lignes
   tech.py                ~1700 lignes
@@ -1274,6 +1294,7 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   ai.py                  ~1100 lignes
   chiefs.py              ~1100 lignes
   partie_ecrans.py       ~1000 lignes
+  render_panels.py       ~1000 lignes
 <<< fin auto >>>
 
   - Les systemes de l'etage 5 forment encore un cercle (ils s'importent en

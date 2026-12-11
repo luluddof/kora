@@ -390,6 +390,8 @@ def main(argv) -> int:
     sys.path.insert(0, str(Path(root) / "tools"))
     import pygame
     import moteur
+    # Sans fenetre, Windows bridait la mesure par moments (moteur.full_speed).
+    getattr(moteur, "full_speed", lambda: False)()
     from src.kora import app, partie, partie_carte, sim
     from src.kora.render import Renderer
     from src.kora.clock import WEEKS_PER_SECOND

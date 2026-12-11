@@ -268,20 +268,28 @@ def draw_title(r, scene, save_info: dict | None, t: float, message: str = "", sa
 # famine qui commence : oui ou non ; partie.Settings.pauses). Les reglages
 # vont dans reglages.json (persist.save_prefs).
 VOLUME_STEP = 0.1
-# Les pauses qui viennent seules : (le clic, ce qui arrete le temps).
-PAUSE_ROWS = (("pause_decision", "decision", "Une carte à décider arrive"), ("pause_famine", "famine", "Une famine commence"))
+# Les pauses qui viennent seules : (le clic, ce qui arrete le temps, ce que
+# le reglage NE change PAS, en une ligne). 2026-12-10, tour 7 : la derniere
+# semaine d'une carte arrete toujours le temps (rien ne se decide a la place
+# du joueur sans lui avoir ete montre : partie.Play._week_pauses) ; la faim
+# s'annonce une fois par bande et par hiver, tant qu'un geste peut l'eviter
+# (partie.Play._hunger_warning).
+PAUSE_ROWS = (
+    ("pause_decision", "decision", "Une carte à décider arrive", "Sa dernière semaine arrête toujours le temps : elle s'ouvre."),
+    ("pause_famine", "famine", "La faim s'annonce", "Une fois par bande et par hiver, tant qu'un geste peut l'éviter."),
+)
 
 
 def settings_layout(width: int, height: int) -> dict:
-    bw, bh = 520, 440
+    bw, bh = 520, 500
     bx, by = (width - bw) // 2, max(8, (height - bh) // 2)
     track = (bx + 40, by + 128, bw - 80 - 120, 14)
     minus = (track[0] + track[2] + 16, by + 118, 44, 34)
     plus = (minus[0] + 52, by + 118, 44, 34)
     toggle = (bx + 40, by + 176, 210, 36)
     listen = (bx + bw - 40 - 210, by + 176, 210, 36)
-    pause_decision = (bx + bw - 40 - 130, by + 268, 130, 34)
-    pause_famine = (bx + bw - 40 - 130, by + 310, 130, 34)
+    pause_decision = (bx + bw - 40 - 130, by + 262, 130, 34)
+    pause_famine = (bx + bw - 40 - 130, by + 324, 130, 34)
     close = (bx + (bw - 180) // 2, by + bh - 56, 180, 38)
     return {"box": (bx, by, bw, bh), "track": track, "minus": minus, "plus": plus, "toggle": toggle, "listen": listen,
             "pause_decision": pause_decision, "pause_famine": pause_famine, "close": close}
@@ -333,12 +341,13 @@ def draw_settings(r, volume: float, on: bool, listening: bool, pauses: dict | No
     # chacune, son bouton dit ce qui est choisi ; un clic change.
     pauses = pauses if pauses is not None else {"decision": True, "famine": True}
     theme.text(screen, "Le temps s'arrête de lui-même quand :", "petit_gras", C.os, (bx + 30, by + 232))
-    for key, kind, label in PAUSE_ROWS:
+    for key, kind, label, always in PAUSE_ROWS:
         rect = lay[key]
         yes = pauses.get(kind, True)
         theme.text(screen, label, "petit", C.lin if yes else C.cendre, (bx + 40, rect[1] + 8), rect[0] - bx - 52)
         theme.button(screen, rect, "Pause : oui" if yes else "Pause : non", "principal" if yes else "second", True, _hover(rect, mx, my))
-    theme.text(screen, "En solo seulement : à plusieurs, le temps ne s'arrête jamais de lui-même.", "mini", C.cendre, (bx + 30, by + 352), bw - 60)
+        theme.text(screen, always, "mini", C.cendre, (bx + 40, rect[1] + rect[3] + 3), bw - 80)
+    theme.text(screen, "En solo seulement : à plusieurs, le temps ne s'arrête jamais de lui-même.", "mini", C.cendre, (bx + 30, by + 392), bw - 60)
     theme.button(screen, lay["close"], "Fermer [Échap]", "second", True, _hover(lay["close"], mx, my))
 
 

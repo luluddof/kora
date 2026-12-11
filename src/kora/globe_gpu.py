@@ -696,7 +696,7 @@ class GpuGlobe:
                 self.tex[tex].use(_UNITS.index(tex))
             return False
 
-        if fresh("seasons", planet.world._season_gen):
+        if fresh("seasons", planet.season_gen()):
             self._seasons(planet)
         if fresh("fogt", planet.fog_gen):
             self._upload("fogt", planet.fog, "u1")
@@ -723,7 +723,7 @@ class GpuGlobe:
         jamais sur place) : seules les rangees dont la liste a change sont
         renvoyees, sans refaire la carte de toute la planete chaque semaine
         (Planet.seasons : 1,5 ms sur un grand monde)."""
-        lines = planet.world._hex_season
+        lines = planet.shown_seasons()[0]
         old = self._season_lines
         tex = self.tex.get("seasons")
         if tex is None or old is None or len(old) != len(lines) or planet.height != len(lines):

@@ -34,7 +34,6 @@ from src.kora import (
     fenetres,
     glisse,
     tutoriel,
-    chiefs,
     commands,
     events,
     globe_gpu,
@@ -80,8 +79,9 @@ from src.kora.persist import (
 )
 from src.kora.render_situations import window_hit
 from src.kora.render_village import found_hit
-from src.kora.sim import TickRunner, fight_at, hex_inspect
+from src.kora.sim import TickRunner, band_hunger, fight_at, hex_inspect
 from src.kora.types import Season
+from src.kora.world import hex_distance_wrapped
 
 
 TOAST_LIFE = 4.0
@@ -159,18 +159,24 @@ PAUSE_PREFS = {"decision": "pause_decision", "famine": "pause_famine"}
 # fois jointes par " + " ("Pause : décision + famine" : Play._pause_reason).
 # "tutoriel" : une etape a lire apres celle qui a lance le temps
 # (tutoriel._hold_time, 2026-12-08, troisieme tour de l'arbre).
-PAUSE_WHY = {"decision": "décision", "famine": "famine", "tutoriel": "tutoriel"}
-# Une famine COMMENCE quand une bande du peuple meurt de faim apres au moins
-# tant de semaines SANS AUCUNE bande affamee : une pause par EPISODE du peuple
-# (2026-12-08, quatrieme tour : quatre pauses en un an, dont une sur le clan
-# qu'il venait de scinder pour le sauver ; avant, une par bande). EN PLUS
-# (2026-12-08, cinquieme tour : trois famines sans pause), une NOUVELLE
-# famine l'arrete toujours : la bande du chef qui commence a mourir de faim
-# (sans mort de faim chez elle ces FAMINE_PAUSE_GAP semaines), et une bande
-# affamee a l'automne ou l'hiver apres un ete passe depuis la derniere pause
-# de famine (un nouvel hiver qui affame, meme si elle n'avait pas remange a
-# sa faim entre les deux) : Play._famine_starts.
-FAMINE_PAUSE_GAP = 8
+PAUSE_WHY = {"decision": "décision", "famine": "faim", "tutoriel": "tutoriel"}
+# LA FAIM ARRETE LE TEMPS QUAND IL EST ENCORE TEMPS (2026-12-10, tour 7 ; le
+# testeur : la pause « une famine commence » venait quand plus rien n'etait
+# faisable, la bande deja mourante). Le temps s'arrete seul pour ce qui attend
+# le joueur : au PREMIER avertissement des vivres (l'alerte de la colonne de
+# gauche : la reserve vide avant la recolte, a la limite, ou la faim deja la :
+# HUNGER_VERDICTS) pour lequel le plan d'hiver du peuple a un geste
+# (situations.plan_of : Reunir, une terre, Scinder, un savoir, un campement ;
+# « gardez-la ici », le geste des autres, ne compte pas) ; pour un village,
+# rationner ou acheter du grain (objectifs.village_tips). UNE FOIS PAR BANDE
+# ET PAR HIVER : avertie, elle ne l'arrete plus avant d'avoir passe l'hiver ou
+# le printemps de son lieu puis mange a sa faim un ete ; toujours menacee (ou
+# il n'y a pas d'hiver, un manque de toute l'annee), un an apres
+# (HUNGER_REARM_WEEKS). Quand aucun geste ne la sauve : la nouvelle des morts au
+# journal (sim : « Famine : ... »), pas d'arret. Les troupes : jamais (leur
+# faim se dit sur leur fiche). Play._hunger_warning.
+HUNGER_VERDICTS = ("faim", "vide", "juste")
+HUNGER_REARM_WEEKS = 52
 # LA GARDE : Espace, le bouton de la pause, une vitesse (sa touche ou son
 # bouton) juste apres une pause venue seule ne font RIEN pendant tant de
 # secondes, tous pareils (2026-12-08, quatrieme tour : le joueur qui
@@ -482,14 +488,13 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.cards_seen = self._cards_now()
         # Les cartes dont la derniere semaine a deja arrete le temps (_week_done).
         self.cards_called: set = set()
-        # La derniere semaine de faim du PEUPLE (FAMINE_PAUSE_GAP) et le
-        # compte des semaines a la fin de la derniere (_week_done).
-        self.famine_last = max(self._famine_ticks().values(), default=-1000)
-        # Les bandes qui ont vu un ete chez elles depuis la derniere pause de
-        # famine (_famine_starts : un nouvel hiver qui affame), et la famine
-        # venue la meme semaine qu'une carte (elle arrete le temps quand la
-        # carte est decidee : _pause_reason).
-        self.famine_summer: set = set()
+        # Les bandes deja averties de la faim cet hiver (_hunger_warning) :
+        # {bande : {"tick" : la semaine, "cold" : son hiver ou son printemps
+        # est venu depuis}} ; et l'avertissement venu la meme semaine qu'une
+        # carte (il arrete le temps quand la carte est decidee : _pause_reason).
+        self.hunger_warned: dict = {}
+        self.hunger_places = {b.id: b.position for b in self.state.bands.values() if b.tribe_id == self.state.viewer}
+        self.hunger_more = 0
         self.famine_pending = None
         # Les cartes ouvertes au moins une fois (partie_ecrans.open_event) :
         # les autres s'ouvrent a leur derniere semaine (_open_unseen).
@@ -741,9 +746,38 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
 
     def _open_unseen(self, uid) -> None:
         """La DERNIERE SEMAINE d'une carte jamais ouverte arrete le temps :
-        elle s'ouvre (jamais "Décidé d'office" sans avoir ete ouverte)."""
+        elle s'ouvre (jamais "Décidé d'office" sans avoir ete ouverte). Une
+        carte deja ouverte a l'ecran reste : l'autre s'ouvre quand elle se
+        ferme (next_unseen, partie_ecrans.close_event)."""
+        if self.ui["event_open"] is not None:
+            return
         if uid in self.cards_called and uid not in self.cards_opened and events.find(self.state, uid) is not None:
             self.open_event(uid)
+
+    def next_unseen(self):
+        """Une carte que la semaine qui vient deciderait d'office (sa derniere
+        semaine, ou la plus ancienne quand elles sont trop : cards_called)
+        et qui n'a jamais ete ouverte, ou None."""
+        for p in events.pending(self.state, self.state.viewer):
+            due = p.deadline - self.state.tick_count <= 1 or p.uid in self.cards_called
+            if due and p.uid not in self.cards_opened:
+                return p.uid
+        return None
+
+    def _unseen_guard(self) -> None:
+        """LE TEMPS NE REPART PAS SUR UNE CARTE JAMAIS MONTREE (2026-12-10,
+        tour 7) : relance (Espace, une vitesse, une carte fermee par « Voir
+        »...) avec une carte que la semaine qui vient deciderait d'office sans
+        qu'elle ait jamais ete ouverte, il s'arrete avant la semaine, et elle
+        s'ouvre (solo)."""
+        if self.mp is not None or self.state.clock.paused or self.ui["event_open"] is not None:
+            return
+        uid = self.next_unseen()
+        if uid is None:
+            return
+        self.cards_called.add(uid)
+        self._auto_pause(("decision", uid), self._cards_now() - {uid})
+        self.open_event(uid)
 
     def pause_tag_click(self) -> None:
         """UN CLIC SUR L'ETIQUETTE DE LA PAUSE (2026-12-08, quatrieme tour) :
@@ -781,11 +815,12 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
 
     def _week_done(self) -> None:
         """LA FIN D'UNE SEMAINE, en solo (sim.TickRunner.on_week : entre deux
-        semaines, avant la suivante). Une carte a decider vient d'arriver, une
-        famine commence (une bande du peuple meurt de faim apres
-        FAMINE_PAUSE_GAP semaines sans AUCUNE bande affamee : un episode du
-        peuple, une pause) : le temps s'arrete, si son reglage le veut
-        (Settings.pauses), et la barre dit pourquoi (pause_why). Deja en pause
+        semaines, avant la suivante). Une carte a decider vient d'arriver, la
+        faim s'annonce et un geste peut encore l'eviter (_hunger_warning : une
+        fois par bande et par hiver) : le temps s'arrete, si son reglage le
+        veut (Settings.pauses), et la barre dit pourquoi (pause_why) ; la
+        derniere semaine d'une carte jamais ouverte l'arrete toujours et
+        l'ouvre (rien ne se decide sans avoir ete montre). Deja en pause
         (une carte ouverte, le joueur) : rien. Une carte deja vue n'arrete
         plus le temps (le joueur relance, la carte encore la : pas de boucle).
         Puis le tutoriel (tutoriel.guide_update) : une etape qui attend des
@@ -815,9 +850,14 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # (events.weekly : deadline <= tick_count), pas encore rappelees.
         self.cards_called &= cards
         self.cards_opened &= cards
-        last = [p for p in events.pending(self.state, self.state.viewer) if p.deadline - self.state.tick_count <= 1 and p.uid not in self.cards_called]
-        mark, self.week_mark = self.week_mark, self.state.tick_count
-        started = self._famine_starts(mark)
+        pend = events.pending(self.state, self.state.viewer)
+        last = [p for p in pend if p.deadline - self.state.tick_count <= 1 and p.uid not in self.cards_called]
+        # TROP DE CARTES (events.MAX_PENDING) : la prochaine qui arrive fait
+        # decider d'office la plus ancienne (events.fire) ; jamais ouverte,
+        # elle se montre maintenant, comme a sa derniere semaine.
+        crowd = [pend[0]] if len(pend) >= events.MAX_PENDING and pend[0].uid not in self.cards_opened and pend[0].uid not in self.cards_called and pend[0] not in last else []
+        self.week_mark = self.state.tick_count
+        started = self._hunger_warning() if self.mp is None else None
         # L'image de la semaine finie est prise (_week_picture, avant) : la
         # saison qui gagne la bande, les savoirs, les nouvelles d'etat.
         self._research_news()
@@ -825,31 +865,45 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self._learnable_news()
         self._live_news()
         clock = self.state.clock
-        if clock.paused or self.mp is not None:
+        if self.mp is not None:
+            return
+        # RIEN NE SE DECIDE A LA PLACE DU JOUEUR SANS LUI AVOIR ETE MONTRE
+        # (2026-12-10, tour 7 ; le testeur, "Une carte a decider arrive :
+        # Pause : non" : deux cartes sur deux "Décidé d'office" sans s'ouvrir).
+        # La derniere semaine d'une carte (et la plus ancienne quand elles
+        # sont trop) arrete TOUJOURS le temps en solo, et l'ouvre si elle n'a
+        # jamais ete ouverte ; le reglage ne regle que l'arret a l'ARRIVEE.
+        must = last + crowd
+        if clock.paused:
+            # Deja arrete (le joueur, au meme moment) : elle s'ouvre quand meme.
+            if must:
+                self.cards_called |= {p.uid for p in must}
+                if last:
+                    self._last_week_news(last)
+                self._open_unseen(must[-1].uid)
             return
         want = self.settings.pauses
-        if (new_cards or last) and want["decision"]:
+        arriving = new_cards if want["decision"] else []
+        if arriving or must:
             # Une carte arrive, ou la derniere semaine d'une carte vient
             # (LAST_WEEK_NEWS : le temps s'arrete une fois pour elle ; relance,
             # elle se decide d'office). Les deux la meme semaine : la nouvelle
             # carte est la cause, l'autre attend son tour (_pause_reason).
-            called = {p.uid for p in last}
+            called = {p.uid for p in must}
             self.cards_called |= called
-            cause = new_cards[-1] if new_cards else last[-1].uid
-            self._auto_pause(("decision", cause), (before_cards if new_cards else cards) - called)
+            cause = arriving[-1] if arriving else must[-1].uid
+            self._auto_pause(("decision", cause), (before_cards if arriving else cards) - called)
             if last:
                 self._last_week_news(last)
-            if not new_cards:
+            if not arriving:
                 # Sa derniere semaine, jamais ouverte : elle s'ouvre.
                 self._open_unseen(cause)
             if started is not None and want["famine"]:
-                # La meme semaine qu'une carte : la famine attend qu'elle soit
+                # La meme semaine qu'une carte : la faim attend qu'elle soit
                 # decidee, elle ne se perd pas (_pause_reason).
                 self.famine_pending = started
-                self.famine_summer = set()
         elif started is not None and want["famine"]:
             self._auto_pause(("famine", started), cards)
-            self.famine_summer = set()
 
     def _last_week_news(self, last: list) -> None:
         """La nouvelle de la derniere semaine d'une carte : ce qui sera fait
@@ -869,44 +923,96 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             })
         self.toasts = keep_toasts(self.toasts)
 
-    def _famine_starts(self, mark: int):
-        """UNE FAMINE QUI COMMENCE CETTE SEMAINE (_week_done ; mark : la fin
-        de la semaine d'avant) : la bande qui en est la cause, ou None. Les
-        bandes affamees sont celles qui ont eu LEURS morts de faim cette
-        semaine (Band.famine_dead ; une bande qui en reunit une affamee prend
-        sa date, Band.famine_tick, pas ses morts). Une famine commence :
-          - la bande du chef meurt de faim, sans mort de faim chez elle ces
-            FAMINE_PAUSE_GAP semaines (2026-12-08, cinquieme tour : une pause
-            pour un clan, puis la bande du chef perdait 11 personnes sans que
-            le temps s'arrete) ;
-          - le peuple meurt de faim apres FAMINE_PAUSE_GAP semaines sans
-            AUCUNE bande affamee (un episode du peuple : jamais en rafale) ;
-          - une bande meurt de faim a l'automne ou l'hiver de son lieu, et
-            elle a vu un ete depuis la derniere pause de famine (un nouvel
-            hiver qui affame : 2026-12-08, une famine de chaque semaine ou
-            presque, d'un hiver a l'autre, ne finissait jamais son episode :
-            51 semaines sans pause, 5 morts avant qu'il ne le voie).
-        Retient aussi les etes vus (famine_summer) et la derniere faim du
-        peuple (famine_last)."""
+    def _hunger_warning(self):
+        """L'AVERTISSEMENT DE LA FAIM QUI ARRETE LE TEMPS (HUNGER_VERDICTS ;
+        _week_done, la semaine finie montree) : la bande (ou le village) qui
+        en est la cause, ou None. Parmi celles qu'on n'a pas encore averties
+        cet hiver, menacees (la meme prevision que la colonne de gauche et la
+        fiche : objectifs.band_food) et qu'un geste peut sauver (le plan
+        d'hiver garde, celui que la fiche montre : situations.plan_of) : la
+        plus pressee (la faim, puis la reserve qui se vide le plus tot) ;
+        toutes celles-la sont averties d'un coup (l'etiquette dit combien :
+        hunger_more). Une bande avertie le redevient apres son hiver ou son
+        printemps puis un ete ou elle mange (HUNGER_REARM_WEEKS au plus)."""
         state = self.state
-        mine = [b for b in state.bands.values() if b.tribe_id == state.viewer and b.population > 0]
-        starving = sorted(b.id for b in mine if any(row[0] >= mark for row in b.famine_dead))
-        started = None
-        if starving:
-            chief = chiefs.chief_band(state, state.viewer)
-            seasons = {b.id: state.world.hex_season(b.position) for b in mine if b.id in starving}
-            if chief is not None and chief.id in starving and not any(mark - FAMINE_PAUSE_GAP <= row[0] < mark for row in chief.famine_dead):
-                started = chief.id
-            elif mark - self.famine_last > FAMINE_PAUSE_GAP:
-                started = starving[0]
-            else:
-                cold = [bid for bid in starving if bid in self.famine_summer and seasons[bid] in (Season.AUTOMNE, Season.HIVER)]
-                started = cold[0] if cold else None
-            self.famine_last = max([self.famine_last] + [row[0] for b in mine if b.id in starving for row in b.famine_dead])
+        now = state.tick_count
+        mine = [b for b in sorted(state.bands.values(), key=lambda b: b.id) if b.tribe_id == state.viewer and b.population > 0 and b.kind != "armee"]
+        alive = {b.id for b in mine}
+        warned = self.hunger_warned
+        world = state.world
+        near = lambda a, b: hex_distance_wrapped(a, b, world.width, world.wrap_x) <= 1  # noqa: E731
+        # LA MEME FAIM, DEJA DITE (2026-12-08, quatrieme tour : une pause pour
+        # le clan qu'il venait de scinder pour le sauver) : le clan ne d'une
+        # bande avertie (Scinder : a cote d'elle) l'est aussi ; une bande
+        # avertie qui s'en va (reunie a une autre, la ou elle etait) passe son
+        # avertissement a celle qui la recoit.
+        places = self.hunger_places
+        for bid in list(warned):
+            if bid not in alive:
+                entry = warned.pop(bid)
+                at = places.get(bid)
+                heir = next((b for b in mine if at is not None and b.id not in warned and near(b.position, at)), None)
+                if heir is not None:
+                    warned[heir.id] = dict(entry)
         for b in mine:
-            if state.world.hex_season(b.position) is Season.ETE:
-                self.famine_summer.add(b.id)
-        return started
+            if b.id not in places and b.id not in warned:
+                parent = next((o for o in mine if o.id in warned and near(o.position, b.position)), None)
+                if parent is not None:
+                    warned[b.id] = dict(warned[parent.id])
+        self.hunger_places = {b.id: b.position for b in mine}
+        found = []
+        for band in mine:
+            season = state.world.hex_season(band.position)
+            seen = warned.get(band.id)
+            if seen is not None:
+                if season in (Season.HIVER, Season.PRINTEMPS):
+                    seen["cold"] = True
+                elif (season is Season.ETE and seen["cold"] and not self._hungry(band)) or now - seen["tick"] >= HUNGER_REARM_WEEKS:
+                    # Son hiver passe, un ete ou elle mange : la prochaine faim
+                    # est un nouvel hiver. Toujours menacee (un manque de toute
+                    # l'annee) : elle a ete avertie, un an plus tard au plus tot.
+                    del warned[band.id]
+                continue
+            rank = self._hunger_rank(band)
+            if rank is not None:
+                found.append((rank, band.id, season))
+        if not found:
+            return None
+        found.sort()
+        for _rank, bid, season in found:
+            warned[bid] = {"tick": now, "cold": season in (Season.HIVER, Season.PRINTEMPS)}
+        self.hunger_more = len(found) - 1
+        return found[0][1]
+
+    def _hungry(self, band) -> bool:
+        """Menacee (HUNGER_VERDICTS ; un village : la disette), geste ou non."""
+        if band.village:
+            return bool(band_hunger(self.state, band))
+        view = objectifs.band_food(self.state, band)
+        return view is not None and view["verdict"] in HUNGER_VERDICTS
+
+    def _hunger_rank(self, band):
+        """(le rang, la semaine ou la reserve se vide) d'une bande menacee
+        qu'un geste peut sauver ; None sinon (_hunger_warning)."""
+        state = self.state
+        if band.village:
+            hunger = band_hunger(state, band)
+            if not hunger or not objectifs.village_tips(state, band.tribe_id):
+                return None
+            return (0 if hunger == "famine" else 1, 0.0)
+        view = objectifs.band_food(state, band)
+        if view is None or view["verdict"] not in HUNGER_VERDICTS:
+            return None
+        if not self.hunger_gestures(band):
+            return None
+        prov = view.get("prov") or {}
+        out = prov.get("out")
+        return (HUNGER_VERDICTS.index(view["verdict"]), float(out) if out is not None else 999.0)
+
+    def hunger_gestures(self, band) -> list:
+        """Les gestes du plan d'hiver qui sauvent cette bande (situations.
+        plan_of, sans « gardez-la ici » : le geste des autres)."""
+        return [tip for tip in situations.plan_of(self.state, band) if tip.get("kind") != "rester"]
 
     def _week_picture(self):
         """L'IMAGE DE LA SEMAINE FINIE (sim.TickRunner.tail : elle fait
@@ -1046,7 +1152,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
 
     def _pause_reason(self) -> str:
         """Ce que dit l'etiquette de la pause : pourquoi le temps s'est
-        arrete seul ("décision", "famine", "décision + famine"), sinon "" (le joueur l'a
+        arrete seul ("décision", "faim", "décision + faim"), sinon "" (le joueur l'a
         arrete ; ou la carte qui l'avait arrete est decidee)."""
         mid = "_mid_step" in self.state.__dict__ or "_screen_hold" in self.state.__dict__
         if self.state.clock.paused and self.mp is None and not mid:
@@ -1059,7 +1165,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self.pause_why = None
             if not self.state.clock.paused:
                 # Le temps repart : la famine venue avec la carte a ete dite
-                # (« décision + famine », « tutoriel + famine ») ; elle
+                # (« décision + faim », « tutoriel + faim ») ; elle
                 # n'arretera pas le temps une seconde fois (une pause par
                 # cause ; 2026-12-09, avec tutoriel._hold_time).
                 self.famine_pending = None
@@ -1094,7 +1200,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
 
     def _pause_words(self) -> str:
         """Les mots de l'etiquette : la cause ; une famine qui attend la carte
-        (famine_pending) s'y joint : "décision + famine" (2026-12-09, sixieme
+        (famine_pending) s'y joint : "décision + faim" (2026-12-09, sixieme
         tour, le testeur : la famine de la meme semaine ne se disait pas)."""
         why = self.pause_why
         words = PAUSE_WHY[why[0]]
@@ -1105,13 +1211,29 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         return words
 
     def _pause_who(self) -> str:
-        """La bande dont la famine a arrete le temps, en mots ("Le clan de
+        """La bande dont la faim a arrete le temps, en mots ("Le clan de
         Nearsen"), pour la bulle de l'etiquette ; "" sinon."""
         why = self.pause_why
         if why is None or why[0] != "famine":
             return ""
         band = self.state.bands.get(why[1])
         return band_who_fr(self.state, band) if band is not None else ""
+
+    def _pause_hint(self) -> str:
+        """Le geste qui la sauve, en peu de mots (le premier du plan d'hiver :
+        celui de sa fiche ; un village : rationner, acheter du grain), pour
+        la bulle de l'etiquette ; "" sinon (_hunger_warning)."""
+        why = self.pause_why
+        if why is None or why[0] != "famine":
+            return ""
+        band = self.state.bands.get(why[1])
+        if band is None:
+            return ""
+        if band.village:
+            tips = objectifs.village_tips(self.state, band.tribe_id)
+            return tips[0] if tips else ""
+        tips = self.hunger_gestures(band)
+        return (tips[0].get("short") or situations.tip_head(tips[0]["text"])) if tips else ""
 
     def toast(self, text: str, combat: bool = False) -> None:
         self.toasts.append({"text": text, "age": 0.0, "seq": -1, "hex": None, "combat": combat})
@@ -1466,6 +1588,14 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 # Une autre partie (chargee) : sa prevision ne sert plus.
                 self._forecast_job = None
                 continue
+            if job is not None and job[3] != self._job_moment():
+                # LA PARTIE A BOUGE ENTRE DEUX MORCEAUX (2026-12-10, tour 7 :
+                # une semaine ou un ordre entre deux images ; Scinder, une
+                # bande morte : « dictionary changed size during iteration »
+                # dans bands.movers_steps) : elle se refait.
+                self._forecast_wanted.add(job[2])
+                self._forecast_job = None
+                continue
             if job is None:
                 bid = self.selected if self.selected in self._forecast_wanted else min(self._forecast_wanted)
                 self._forecast_wanted.discard(bid)
@@ -1473,7 +1603,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 if band is None:
                     self._forecast_job = None
                     continue
-                job = (state, _bands.provisions_steps(state, band))
+                job = (state, _bands.provisions_steps(state, band), bid, self._job_moment())
             try:
                 next(job[1])
                 self._forecast_job = job
@@ -1486,12 +1616,17 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             if job is not None and job[0] is not state:
                 self._go_job = None
                 continue
+            if job is not None and job[3] != self._job_moment():
+                # La partie a bouge entre deux morceaux : il se refait.
+                state.__dict__.setdefault("_march_wanted", job[2])
+                self._go_job = None
+                continue
             if job is None:
                 bid, goal, aim = state.__dict__.pop("_march_wanted")
                 band = state.bands.get(bid)
                 if band is None:
                     continue
-                job = (state, objectifs.march_chips_steps(state, band, goal, aim))
+                job = (state, objectifs.march_chips_steps(state, band, goal, aim), (bid, goal, aim), self._job_moment())
             try:
                 next(job[1])
                 self._go_job = job
@@ -1523,6 +1658,13 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 job = None
                 break
         self._plan_job = job
+
+    def _job_moment(self) -> tuple:
+        """Ce qui, change entre deux morceaux d'une prevision ou d'un prix de
+        marche, les defait (_plan_frame) : la semaine, ses pas, les bandes
+        (Scinder, Reunir, une morte), leurs lieux et leurs marches."""
+        st = self.state
+        return (st.step, st.tick_count, len(st.sites), tuple((b.id, b.position, len(b.path)) for b in st.bands.values()))
 
     def _plan_watch(self) -> None:
         """En pause, le plan du joueur a refaire depuis PLAN_STALE_S : l'ancien
@@ -1738,8 +1880,6 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 hover_info = None
         if self.ui["situation_open"] is not None and situations.find(self.state, self.ui["situation_open"]) is None:
             self.close_situation()
-        # Un panneau qui s'ouvre sur la bande choisie : la camera la ramene.
-        self.panel_follow()
         # Le tutoriel : le geste de l'etape est-il fait ?
         tutoriel.guide_update(self, dt)
         # La camera tenue ou en route : la carte reste en image rapide (pas de
@@ -1749,8 +1889,15 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # quelle bande a faim (sa bulle).
         self.renderer.pause_why = self._pause_reason()
         self.renderer.pause_who = self._pause_who()
+        self.renderer.pause_hint = self._pause_hint() if self.renderer.pause_who else ""
+        self.renderer.pause_more = getattr(self, "hunger_more", 0) if self.renderer.pause_who else 0
         self.renderer.pause_guard = self._guard_left()
         self.renderer.speed_resumes = SPEED_RESUMES
+        # Le pas que tient chaque vitesse ici, et ce que coute une semaine
+        # (sim.TickRunner.pace) ; en reseau, l'hote tient le temps.
+        self.renderer.speed_pace = (self.runner.pace, self.runner.week_cost) if self.mp is None else None
+        # Les marches glissent au meme pas (glisse.set_pace).
+        glisse.set_pace(self.state, self.runner.pace if self.mp is None else None)
         # L'heure du joueur (Play.now) : les piles tenues sous la souris
         # (layout.StackHold) la comptent.
         self.renderer.ui_now = self.now
@@ -1853,6 +2000,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         combat ne deplace pas la camera et n'arrete pas le temps : toast +
         journal + epee."""
         start = self.frame_t0 if self.frame_t0 is not None else frame_start
+        if self.runner.steps is None:
+            # Entre deux semaines : jamais une carte decidee sans etre montree.
+            self._unseen_guard()
         self.runner.frame(
             dt,
             hold=self.menu_open or human_dead(self.state, self.state.viewer),

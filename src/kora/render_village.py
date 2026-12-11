@@ -59,6 +59,7 @@ from src.kora.battle import band_force
 from src.kora.bands import bonus_of, stock_max
 from src.kora import troupes
 from src.kora import batiments
+from src.kora.render_batiments import shown_works
 from src.kora import ravage, siege
 
 WARN = C.alerte
@@ -302,7 +303,7 @@ def draw_found(r, state, ui) -> None:
         return
     w, h = r.screen.get_size()
     lay = found_layout(w, h)
-    lay = fenetres.place(r, f"found:{band.id}", lay, hit=lambda x, y: found_hit(r.found_hits, x, y))
+    lay = fenetres.place(r, f"found:{band.id}", lay, hit=lambda x, y: found_hit(r.found_hits, x, y), bar=fenetres.title_bar(16))
     r.found_hits = lay
     title_font, head_font = _fonts(r)
     info = villages.found_preview(state, band.id)
@@ -1044,7 +1045,7 @@ def _draw_buildings(r, state, site, band, lay, ui, head_font, mx, my) -> None:
             rows = [(f"{batiments.building_name(site, bid)} · niveau {n}", INK)] + [(f"  {line}", GOOD) for line in batiments.effect_lines(bid, n)]
             ui.setdefault("_vtips", []).append((rows, mx, my))
     rows_n = -(-len(built) // per) if built else 0
-    job = places.works(site)
+    job = shown_works(state, site)
     jy = ty + 6 + rows_n * 62 + 4
     if job:
         name_ = batiments.title_of(job[0], places.level(site, job[0]) + 1)

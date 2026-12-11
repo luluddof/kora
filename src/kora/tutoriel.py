@@ -146,14 +146,11 @@ def _to_map(play) -> None:
 
 
 def _unselect(play) -> None:
-    """Choisir sa bande : on la deselectionne (le joueur la choisit lui-meme)
-    et la camera revient sur elle (il a pu tourner la planete loin d'elle)."""
+    """Choisir sa bande : on la deselectionne (le joueur la choisit lui-meme).
+    La camera ne bouge pas (2026-12-10, tour 7 : « Suivant » recentrait la
+    carte ; la camera ne bouge jamais seule) : loin de la vue, sa bande a son
+    repere au bord de la planete, et Tab la retrouve."""
     play.selected = None
-    mine = _nomads(play)
-    if mine and hasattr(play, "look_band_free"):
-        # Sur son JETON (pas le centre de son lieu), dans la carte que la
-        # fiche du tutoriel et la colonne ne cachent pas (2026-12-02).
-        play.look_band_free(mine[0])
 
 
 def _picked(play, m) -> bool:

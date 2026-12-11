@@ -28,11 +28,20 @@ import pygame
 from src.kora import francais
 from src.kora import batiments, fenetres, places, tech, theme, villages
 from src.kora.theme import C
+from src.kora.gamestate import shown_between_weeks
 
 # Les familles en trois colonnes (les cartes tiennent sans defiler).
 COLUMNS = (("logements", "defense"), ("vivres", "metiers"), ("peuple",))
 TIER_COLORS = {"peu": C.bon, "moyen": C.ocre_jaune, "cher": C.braise}
 STATE_RING = {"possible": "actif", "chantier": "actif", "haut": "connu", "attente": "normal", "verrouille": "eteint"}
+
+
+def shown_works(state, site):
+    """Le chantier d'un village, (batiment, semaines qui restent) ou None,
+    pris entre deux semaines (gamestate.shown_between_weeks ; 2026-12-10,
+    tour 7 : tout nombre affiche suit la semaine montree ; au milieu d'une
+    semaine, le chantier a deja avance)."""
+    return shown_between_weeks(state, f"chantier:{site.id}", lambda: places.works(site))
 
 
 def _fam(fid: str):
@@ -225,7 +234,7 @@ def draw_page(r, state, site, band, vlay, ui, tips: list) -> None:
         theme.text(s, title, "etiquette", C.ocre_jaune, (x + 30, y + 4))
         f = theme.font("etiquette")
         theme.dotted(s, (x + 38 + f.size(title)[0], y + 13), (x + w, y + 13), C.ocre_sombre, 6)
-    job = places.works(site)
+    job = shown_works(state, site)
     for bid, rects in lay["cards"].items():
         _card(r, state, site, bid, rects, bid == pick, job, ui, tips)
     _queue(r, state, site, band, lay, tips)
@@ -335,7 +344,7 @@ def _queue(r, state, site, band, lay, tips) -> None:
     theme.panel(s, lay["queue"], "creux")
     theme.text(s, "Les chantiers", "h3", C.os, (x + 12, y + 8))
     theme.text(s, f"file {len(site.data.queue)}/{batiments.QUEUE_MAX}", "mini", C.cendre, (x + w - 74, y + 12))
-    job = places.works(site)
+    job = shown_works(state, site)
     cur = lay["current"]
     theme.panel(s, cur, "carte_choisie" if job else "carte")
     if job:
@@ -409,7 +418,7 @@ def _detail(r, state, site, band, lay, pick: str, ui) -> None:
         theme.text(s, f"... jusqu'au niveau {top}", "mini", C.cendre, (x + 14, yy))
     # Batir, abattre.
     why = batiments.build_block_site(state, site, pick) if st != "haut" else "Au plus haut"
-    job = places.works(site)
+    job = shown_works(state, site)
     nxt = next_level(site, pick)
     if st == "haut":
         label = "Au plus haut"

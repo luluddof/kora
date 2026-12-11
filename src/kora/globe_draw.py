@@ -510,6 +510,13 @@ class Planet:
         self._fog_lit_ref = None
         self._season = np.zeros((self.height, self.width), dtype=np.uint8)
         self._season_gen = None
+        # LA SAISON DE LA SEMAINE MONTREE (2026-12-10, tour 7 ; le testeur : la
+        # carte passait a l'automne juste avant la pause, puis revenait a
+        # l'ete) : au milieu d'une semaine (Renderer : glisse.held), la carte
+        # garde les saisons d'entre deux semaines (shown_seasons) ; la pause
+        # qui defait la semaine ne la fait plus revenir en arriere.
+        self.season_hold = False
+        self._shown_lines = None
         # LE GALOP (2026-12-02) : la saison de chaque rangee (None : pas
         # uniforme), le numero de la derniere saison qui l'a changee
         # (_row_gen), et les rangees que montre le fond peint (_base_rows) :
@@ -1233,10 +1240,20 @@ class Planet:
 
     # --- saisons et brouillard ---------------------------------------
 
-    def seasons(self) -> np.ndarray:
+    def shown_seasons(self) -> tuple:
+        """(les rangees de saisons, leur numero) que la carte montre : celles
+        du monde entre deux semaines ; au milieu d'une semaine (season_hold),
+        celles d'avant (world.spread_season remplace la liste d'une rangee,
+        jamais sur place : une copie de la liste des rangees les garde)."""
         world = self.world
-        if self._season_gen != world._season_gen:
-            rows = world._hex_season
+        held = self._shown_lines
+        if held is None or (not self.season_hold and held[1] != world._season_gen):
+            self._shown_lines = held = (list(world._hex_season), world._season_gen)
+        return held
+
+    def seasons(self) -> np.ndarray:
+        rows, gen = self.shown_seasons()
+        if self._season_gen != gen:
             width = self.width
             old, old_rows = self._season, self._season_rows
             if all(line.count(line[0]) == width for line in rows):
@@ -1256,11 +1273,11 @@ class Planet:
                 changed = np.ones(self.height, dtype=bool)
             self._season_count += 1
             self._row_gen[changed] = self._season_count
-            self._season_gen = world._season_gen
+            self._season_gen = gen
         return self._season
 
     def season_gen(self) -> int:
-        return self.world._season_gen
+        return self.shown_seasons()[1]
 
     def view_season_gen(self) -> int:
         """La derniere saison qui a change une rangee du fond peint (celle de

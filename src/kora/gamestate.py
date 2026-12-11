@@ -179,7 +179,7 @@ def screen_held(state: GameState) -> bool:
 
 
 # Les memoires de ce que l'ecran lit (objectifs._memo, bands.provisions,
-# render.shown_between_weeks), figees pendant que l'image de la semaine se
+# shown_between_weeks), figees pendant que l'image de la semaine se
 # prend (hold_screen).
 SCREEN_MEMOS = ("_objectifs", "_forecast_shown", "_screen_view", "_winter_plan")
 
@@ -199,6 +199,52 @@ def held_hit(state: GameState, memo: str, key):
     if not isinstance(hold, dict):
         return None
     return hold.get(memo, {}).get(key)
+
+
+def shown_between_weeks(state: GameState, key: str, make):
+    """CE QUE L'ECRAN LIT, PRIS ENTRE DEUX SEMAINES (2026-12-08). La semaine
+    se fait par morceaux et l'ecran dessine entre deux (sim.TickRunner, state
+    "_mid_step") : au milieu, une reserve deja mangee cote a cote avec une
+    prevision d'avant la collecte faisait dire a la barre 515 vivres et a sa
+    bulle 593. Au milieu d'une semaine, la valeur d'entre deux semaines
+    reste (la barre, la fiche de l'unite) ; entre deux semaines, elle se
+    refait a chaque image."""
+    box = state.__dict__.setdefault("_screen_view", {})
+    now = between(state)
+    if state.__dict__.get("_mid_step"):
+        # Seulement ce qui a ete pris juste avant ce pas (gamestate.between) :
+        # une fiche qu'on ouvre au milieu d'une semaine se fait sans etre gardee.
+        hit = box.get(key)
+        return hit[1] if hit is not None and hit[0] == now else make()
+    if screen_held(state):
+        # L'image de la semaine se prend en morceaux : la valeur d'avant,
+        # jusqu'a la fin (gamestate.hold_screen).
+        frozen = held_hit(state, "_screen_view", key)
+        if frozen is not None:
+            return frozen[1]
+    value = make()
+    if len(box) > 256:
+        # Trop de choses gardees (l'arbre des savoirs ouvert : une par savoir) :
+        # celles d'un autre moment s'en vont, jamais celles de ce moment-ci
+        # (la date, deja prise dans cette image, doit rester pour le milieu
+        # de la semaine qui suit).
+        for old in [k for k, hit in box.items() if hit[0] != now]:
+            del box[old]
+        if len(box) > 1024:
+            box.clear()
+    box[key] = (now, value)
+    return value
+
+
+def shown_tick(state: GameState) -> int:
+    """LA SEMAINE MONTREE (2026-12-10, tour 7 ; le testeur : la carte
+    « L'orage » disait « encore 16 sem. » puis « 15 sem. » juste apres la
+    reprise, la date restant a la semaine 29) : le compte des semaines
+    (tick_count) pris entre deux semaines, comme la date de la barre
+    (render.hud_date). Au milieu d'un pas, tick_count a deja avance (sim :
+    apres la collecte) ; l'ecran compte d'ici les semaines qui restent (les
+    cartes, les savoirs, les alertes, les chantiers). Seulement l'ecran."""
+    return shown_between_weeks(state, "tick", lambda: state.tick_count)
 
 
 def note(state: GameState, kind: LogKind, text: str, where: Hex | None = None, to: int = PLAYER_TRIBE_ID) -> None:

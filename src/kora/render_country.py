@@ -20,6 +20,7 @@ from src.kora.look import country_color
 from src.kora.render_tech import GOLD, INK, NOTE, SOFT
 from src.kora.render_village import _fonts, _frame, _hover, _section, _tip
 from src.kora.theme import C, _gradient_card
+from src.kora.gamestate import shown_tick
 
 GREEN = (157, 191, 110)
 TABS = (("lois", "Lois"),)
@@ -117,7 +118,7 @@ def draw_country(r, state, ui) -> None:
         cur = laws.get(tribe, law.id)
         head = law.text if ok else f"Il faut connaître {law.needs}."
         if ok and law.id == "base":
-            reform = max(0, getattr(tribe, "base_reform_until", -1) - state.tick_count)
+            reform = max(0, getattr(tribe, "base_reform_until", -1) - shown_tick(state))
             if not cur:
                 head += " Pas encore choisie."
             elif reform:
