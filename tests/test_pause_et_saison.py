@@ -1968,7 +1968,6 @@ def test_after_space_mid_march_the_camera_finds_the_band_where_it_is_drawn(monke
     pres, le jeton sortait de l'ecran, a 650 px du milieu. La camera va la
     ou le jeton est dessine (glisse.shown_point)."""
     from src.kora import glisse
-    from src.kora.globe import view_params
     st, play, bid = _marching(monkeypatch)
     st.clock.set_speed(1)
     for _ in range(20_000):
@@ -1985,13 +1984,16 @@ def test_after_space_mid_march_the_camera_finds_the_band_where_it_is_drawn(monke
     _frames(play, 10)
     play.find_band(bid)
     _frames(play, 90)
-    cx, cy, _f, _d = view_params(play.zoom, W, H, layout.HUD_HEIGHT)
+    # Tab et « Voir » sont un seul geste (2026-12-11, huitieme tour :
+    # look_band_free) : la bande au milieu de la carte libre (sa fiche,
+    # a sa place fixe, contournee : frame_spot), plus au milieu de l'ecran.
+    spot = play.free_spot(card=False)
     got = _token(play, bid)
-    assert got is not None and _gap(got, (cx, cy)) < 3, ("Tab : la bande au milieu de l'écran", got, (cx, cy))
+    assert got is not None and _gap(got, spot) < 3, ("Tab : la bande dans la carte libre", got, spot)
     play.look_band_free(st.bands[bid])
     _frames(play, 90)
     got = _token(play, bid)
-    assert got is not None and _gap(got, play.free_spot()) < 3, ("une ligne de Tribu : la bande dans la carte libre", got, play.free_spot())
+    assert got is not None and _gap(got, spot) < 3, ("une ligne de Tribu : la bande dans la carte libre", got, spot)
     assert bid in glisse._books(st)[1], "la camera ne fait pas finir le glissement : il attend la relance"
 
 

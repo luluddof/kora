@@ -14,6 +14,7 @@ ouvrir et fermer, par screens.py.
 
 from __future__ import annotations
 
+import math
 
 import pygame
 
@@ -48,8 +49,9 @@ from src.kora import (
 )
 from src.kora import glisse
 from src.kora.gamestate import log_of
-from src.kora.globe import HEX_ROW_SHIFT, lonlat_from_offset, north_up_holding, ray_point, view_params
-from src.kora.layout import FILTER_BY_HIT, HUD_HEIGHT, TREE_ZOOM_STEP, clamp_people_top, people_thumb, side_hit, side_layout, zoom_at
+from src.kora.globe import HEX_ROW_SHIFT, limb_radius, lonlat_from_offset, look_at_offset, north_up_holding, point_to_globe_screen, ray_point, view_params
+from src.kora.layout import FILTER_BY_HIT, HUD_HEIGHT, TAB_W, TREE_ZOOM_STEP, band_card_box, clamp_people_top, focus_zoom_for, people_thumb, side_hit, side_layout, zoom_at
+from src.kora import points
 from src.kora.world import axial_to_offset
 from src.kora.sim import player_home_hex
 from src.kora.situations import SPECS
@@ -129,6 +131,22 @@ class WindowDrag:
         return fenetres.grab_at(self.renderer, *pygame.mouse.get_pos())
 
 
+# Aller voir une chose (frame_spot) : la grille des places essayees (pixels),
+# et la hauteur de la fiche de la bande quand elle n'est pas encore ouverte.
+FRAME_STEP = 16
+FRAME_CARD_H = 320
+
+
+def too_far(zoom: float, sw: int, sh: int) -> bool:
+    """DE TRES LOIN (2026-12-11, huitieme tour, le testeur B : toute la
+    planete a l'ecran, Tab et « Voir » centraient sans rapprocher, la bande
+    restait un point de 8 pixels) : la planete entiere tient en largeur
+    (son bord se voit a gauche et a droite). Aller voir y ramene le zoom de
+    jeu (look_free zoom_in, partie_carte.find_band)."""
+    cx, cy, focal, dist = view_params(zoom, sw, sh, HUD_HEIGHT)
+    return focal * limb_radius(dist) < sw / 2
+
+
 class ScreenClicks(WindowDrag):
     # --- montrer une chose : au milieu de la carte LIBRE (2026-12-02) ----------------------
     # Le testeur : "Voir" (Tribu) laissait la bande a moitie sous le panneau :
@@ -150,9 +168,11 @@ class ScreenClicks(WindowDrag):
             return hits["box"]
         return side_layout(sw, sh, panel=self.side_panel)["box"]
 
-    def free_spot(self) -> tuple[float, float]:
+    def free_spot(self, card: bool = True) -> tuple[float, float]:
+        """Le milieu de la carte libre ; card=False : sans compter la fiche de
+        la bande (frame_spot la contourne)."""
         sw, sh = self.screen.get_size()
-        left, right, top, bottom = 0.0, float(sw), float(HUD_HEIGHT), float(sh)
+        left, right, top, bottom = 0.0, float(sw - TAB_W - 8), float(HUD_HEIGHT), float(sh)
         r = self.renderer
         panel = self.panel_box_now(sw, sh)
         moved = bool(self.side_panel) and fenetres.is_moved(r, f"panel:{self.side_panel}")
@@ -175,30 +195,140 @@ class ScreenClicks(WindowDrag):
             if box and box[2] > 0 and box[0] < right and box[0] + box[2] > left:
                 sides = ((left, min(right, float(box[0]))), (max(left, float(box[0] + box[2])), right))
                 left, right = max(sides, key=lambda ab: ab[1] - ab[0])
-        card = (getattr(r, "band_hits", None) or {}).get("box")
-        if self.selected is not None and self.selected in self.state.bands and card and card[2] > 0:
+        box = (getattr(r, "band_hits", None) or {}).get("box")
+        if card and self.selected is not None and self.selected in self.state.bands and box and box[2] > 0:
+            card = box
             if card[0] < right and card[0] + card[2] > left:
                 bottom = min(bottom, float(card[1]) - 8.0)
         if right - left < 220 or bottom - top < 160:
             return sw / 2.0, (HUD_HEIGHT + sh) / 2.0
         return (left + right) / 2.0, (top + bottom) / 2.0
 
-    def look_free(self, col: float, row: float) -> None:
+    def look_free(self, col: float, row: float, marks=(), zoom_in: bool = False) -> None:
         """La camera glisse jusqu'a poser ce point du monde (colonne, rangee)
-        au milieu de la carte libre (free_spot)."""
+        dans la carte libre (frame_spot), et avec lui ses reperes (marks : des
+        points du monde, le bout de la marche, le repere du conseil). zoom_in :
+        de tres loin (too_far), le zoom de jeu revient."""
         sw, sh = self.screen.get_size()
         world = self.state.world
-        lon, lat = lonlat_from_offset(col, row, world.width, world.height)
-        sx, sy = self.free_spot()
         zoom = getattr(self, "zoom_goal", None) or self.zoom
+        if zoom_in and too_far(zoom, sw, sh):
+            zoom = focus_zoom_for(world)
+            self.zoom_goal = zoom
+            self.zoom_anchor = None
         cx, cy, focal, dist = view_params(zoom, sw, sh, HUD_HEIGHT)
+        # Ou seraient les reperes, le point au milieu de l'ecran : leurs
+        # ecarts a lui (a peu pres les memes, le point pose un peu a cote).
+        yaw, pitch = look_at_offset(col, row, world.width, world.height)
+        offs = []
+        for mc, mr in marks:
+            if world.wrap_x:
+                while mc - col > world.width / 2:
+                    mc -= world.width
+                while col - mc > world.width / 2:
+                    mc += world.width
+            at = point_to_globe_screen(mc, mr, world, yaw, pitch, 0.0, cx, cy, focal, dist)
+            if at is not None and math.hypot(at[0] - cx, at[1] - cy) + 8 < focal * limb_radius(dist):
+                offs.append((at[0] - cx, at[1] - cy))
+        sx, sy = self.frame_spot(offs)
+        lon, lat = lonlat_from_offset(col, row, world.width, world.height)
         point = ray_point((sx - cx) / focal, (cy - sy) / focal, dist, 0.9)
         self.look_at(*north_up_holding(lon, lat, point, self.globe_yaw, self.globe_pitch))
 
     def look_band_free(self, band) -> None:
-        """Le jeton de l'unite (son point, points.py ; celui de la semaine
-        montree : glisse.shown_point) au milieu de la carte libre."""
-        self.look_free(*glisse.shown_point(self.state, band))
+        """ALLER VOIR UNE UNITE (2026-12-11, huitieme tour ; les deux testeurs :
+        de tres loin, Tab et « Voir » ne rapprochaient pas, la bande restait un
+        point ; Tribu ouverte, Tab posait la bande sous la fenetre ; apres
+        « Voir », le but de la marche restait cache sous Tribu). Tous les
+        gestes qui demandent d'aller voir une unite passent ici (Tab et le
+        repere au bord : partie_carte.find_band ; « Voir » ; une ligne de
+        Tribu ; une alerte) : son jeton (celui de la semaine montree :
+        glisse.shown_point) et ses reperes (band_marks) dans la carte libre,
+        a cote des fenetres ouvertes, de la colonne et de sa fiche ; de tres
+        loin, le zoom de jeu revient."""
+        self.look_free(*glisse.shown_point(self.state, band), marks=self.band_marks(band), zoom_in=True)
+
+    def look_advice_free(self, band_id, where) -> None:
+        """Le repere d'un conseil (la pastille de la fiche) dans la carte
+        libre, et sa bande avec lui s'il y a la place (look_free : le repere
+        d'abord, c'est lui qu'on a demande)."""
+        band = self.state.bands.get(band_id) if band_id is not None else None
+        col, row = points.to_colrow(*points.center(where))
+        self.look_free(col, row, marks=[glisse.shown_point(self.state, band)] if band is not None else [])
+
+    def band_marks(self, band) -> list:
+        """Les reperes d'une de vos unites, des points du monde : le bout de
+        sa marche (celle de la semaine montree : Renderer.shown_route) et le
+        repere du conseil (situations.plan_of, comme render.draw_advice_marks)."""
+        if band.tribe_id != self.state.viewer:
+            return []
+        world = self.state.world
+        out = []
+        route = self.renderer.shown_route(self.state, band) if band.path else None
+        if route:
+            out.append(glisse._points(world, route)[-1])
+        if not band.village and band.kind != "armee":
+            tip = next((t for t in situations.plan_of(self.state, band) if t["marks"]), None)
+            for mark in (tip or {}).get("marks", ()):
+                out.append(points.to_colrow(*points.center(mark["hex"])))
+        return out
+
+    def frame_obstacles(self) -> list:
+        """Ce qui couvre la carte pour qui va voir (frame_spot) : le panneau
+        ouvert (la ou il est), la colonne de gauche, la fiche du tutoriel, la
+        fiche de la bande a sa place (celle d'aujourd'hui, sinon sa taille
+        habituelle) et la fiche epinglee d'un lieu."""
+        sw, sh = self.screen.get_size()
+        r = self.renderer
+        out = [self.panel_box_now(sw, sh)]
+        out += [rect for rect, _a in (getattr(r, "alert_hits", None) or ())]
+        out.append(getattr(r, "goal_box", None))
+        out += [rect for key, rect in (getattr(r, "event_hits", None) or {}).items() if isinstance(key, int)]
+        out.append((getattr(r, "tuto_hits", None) or {}).get("box"))
+        card = (getattr(r, "band_hits", None) or {}).get("box")
+        out.append(card if card and card[2] > 0 else band_card_box(sw, sh, FRAME_CARD_H))
+        out.append(getattr(r, "pin_rect", None))
+        return [tuple(o) for o in out if o and len(o) == 4 and o[2] > 0]
+
+    def frame_spot(self, offs=()) -> tuple[float, float]:
+        """OU POSER CE QU'ON VA VOIR (2026-12-11, huitieme tour) : le point de
+        l'ecran le plus proche du milieu de la carte libre (free_spot) ou ni
+        lui (et son nombre) ni ses reperes (offs : leurs ecarts a lui, en
+        pixels) ne tombent sous une fenetre, la colonne, une fiche, ni hors
+        de l'ecran ; ses reperes oublies si rien ne les tient tous ; le milieu
+        sinon."""
+        sw, sh = self.screen.get_size()
+        prefer = self.free_spot(card=False)
+        obstacles = self.frame_obstacles()
+        lo_x, hi_x = 8, sw - TAB_W - 12
+        lo_y, hi_y = HUD_HEIGHT + 8, sh - 8
+
+        def fits(x, y, offs_):
+            # Le jeton et son nombre, et l'ecart des jetons voisins au meme
+            # point (layout.spread_tokens : les moities d'une scission ; joue,
+            # Tab posait la troisieme au bord de la fiche) ; un repere, son
+            # etiquette (« ½ · 3 sem. ») et de l'air (le testeur A : le repere
+            # colle au bord bas).
+            spots = [(x - 24, y - 48, 74, 96)] + [(x + dx - 30, y + dy - 32, 128, 64) for dx, dy in offs_]
+            for rx, ry, rw, rh in spots:
+                if rx < lo_x or ry < lo_y or rx + rw > hi_x or ry + rh > hi_y:
+                    return False
+                for ox, oy, ow, oh in obstacles:
+                    if rx < ox + ow and ox < rx + rw and ry < oy + oh and oy < ry + rh:
+                        return False
+            return True
+
+        key = (sw, sh, int(prefer[0]), int(prefer[1]))
+        grid = self.__dict__.get("_frame_grid")
+        if grid is None or grid[0] != key:
+            pts = [(x, y) for x in range(lo_x, hi_x, FRAME_STEP) for y in range(lo_y, hi_y, FRAME_STEP)]
+            pts.sort(key=lambda p: (p[0] - prefer[0]) ** 2 + (p[1] - prefer[1]) ** 2)
+            grid = self.__dict__["_frame_grid"] = (key, [prefer] + pts)
+        for offs_ in ((list(offs), []) if offs else ([],)):
+            for x, y in grid[1]:
+                if fits(x, y, offs_):
+                    return float(x), float(y)
+        return prefer
 
     # LA CAMERA NE BOUGE JAMAIS SEULE (2026-12-10, tour 7 ; le testeur : ouvrir
     # Tribu, ou le Journal par J, faisait glisser la carte, la fermer la
@@ -883,8 +1013,15 @@ class ScreenClicks(WindowDrag):
             self.ui["log_scroll"] = 0
             return True
         if choice.startswith("tribe_row:"):
+            # UN CLIC SUR LA LIGNE MONTRE LA BANDE (2026-12-11, huitieme tour,
+            # les deux testeurs : un clic sur le nom allumait la ligne, la
+            # carte ne bougeait pas ; il fallait le petit bouton « Voir ») :
+            # comme « Voir », elle est choisie et la camera y va.
             bid = int(choice.split(":")[1])
             self.ui["tribe_pick"] = bid
+            if bid in self.state.bands:
+                self.selected = bid
+                self.look_band_free(self.state.bands[bid])
             return True
         if choice.startswith("place:"):
             # Un lieu nomme par un texte (l'objectif : "une terre a cultiver",
@@ -1002,10 +1139,14 @@ class ScreenClicks(WindowDrag):
             # testeur : un clic fermait tout, sans dire comment rouvrir).
             if tutoriel.ask_close(self):
                 self.toast("Tutoriel fermé. F1 rouvre le tutoriel à cette étape.")
-        elif choice == "next":
-            tutoriel.go(self, 1)
-        elif choice == "prev":
-            tutoriel.go(self, -1)
+        elif choice in ("next", "prev"):
+            # Suivant et Passer ont la meme place (huitieme tour) : le second
+            # clic d'un double clic n'avance pas d'une etape de plus.
+            g = self.ui.setdefault("tuto", {"step": 0})
+            if self.now - g.get("went_at", -9.0) < partie_carte.FRESH_CARD:
+                return
+            tutoriel.go(self, 1 if choice == "next" else -1)
+            self.ui.setdefault("tuto", {"step": 0})["went_at"] = self.now
         elif choice == "card" and tutoriel.closing(self.ui):
             # Un clic ailleurs sur la fiche : on ne ferme pas.
             self.ui["tuto"]["closing"] = False

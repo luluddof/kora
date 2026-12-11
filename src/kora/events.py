@@ -23,6 +23,7 @@ les savoirs. N'importe ni pygame ni render ; sim est importe a la demande.
 from __future__ import annotations
 
 import copy
+import re
 from dataclasses import dataclass, field
 
 from src.kora import francais
@@ -92,6 +93,11 @@ class Option:
     requires: tuple = ()
     ai: float = 1.0
     text: str = ""
+    # CE QU'ON EN ESPERE quand le gain vient d'une suite (follow) : une
+    # pastille, avec sa chance (2026-12-11, huitieme tour, le testeur A :
+    # « Le soigner » ne montrait que son cout) ; "" : la suite reste une
+    # surprise (« Des suites possibles »).
+    hope: str = ""
 
 
 @dataclass(frozen=True)
@@ -1928,13 +1934,23 @@ def _require_text(cond) -> str:
     }.get(kind, "Impossible pour l'instant")
 
 
+def _pop_text(a) -> str:
+    """« 1 à 3 morts », « 2 morts », « +4 à 7 personnes », « +1 personne »
+    (2026-12-11, huitieme tour, le testeur A : « +1 à 1 personne »)."""
+    if a[0] < 0:
+        lo, hi = -a[1], -a[0]
+        return francais.nombre(hi, "mort") if lo == hi else f"{lo} à {francais.nombre(hi, 'mort')}"
+    lo, hi = a[0], a[1]
+    return "+" + francais.nombre(hi, "personne") if lo == hi else f"+{lo} à {francais.nombre(hi, 'personne')}"
+
+
 EFFECT_TEXT = {
     "prestige": lambda a: f"{'+' if a[0] >= 0 else ''}{a[0]} prestige",
     # La virgule francaise (2026-12-02, le testeur : "-0.5 sem.") : francais.signe.
     "stock": lambda a: f"{francais.signe(a[0], 2)} sem. de vivres",
     "stock_all": lambda a: f"{francais.signe(a[0], 2)} sem. de vivres pour toute la tribu",
     "stock_near": lambda a: f"{francais.signe(a[0], 2)} sem. de vivres pour les clans présents",
-    "pop": lambda a: (f"{-a[1]} à {francais.nombre(-a[0], 'mort')}" if a[0] < 0 else f"+{a[0]} à {francais.nombre(a[1], 'personne')}"),
+    "pop": lambda a: _pop_text(a),
     "pop_pct": lambda a: f"{round(-a[0] * 100)} % de la bande meurt" if a[0] < 0 else f"+{round(a[0] * 100)} % de monde",
     "loyalty": lambda a: f"attachement {'+' if a[0] >= 0 else ''}{a[0]}",
     "loyalty_set": lambda a: f"attachement ramené à {a[0]}",
@@ -2122,7 +2138,28 @@ def _chip_text(state, inst, effect) -> str:
     # phrase (2026-12-10, septieme tour, le testeur).
     real = short.split(" : ", 1)[1] if " : " in short else short
     real = real.removesuffix(" seulement")
-    return f"{said} → {'rien' if real == NOTHING else real}"
+    if real == NOTHING:
+        # RIEN, ET POURQUOI, EN DEUX MOTS (2026-12-11, huitieme tour, le
+        # testeur A : « attachement +2 → rien », on ne comprenait pas) :
+        # « attachement : sans effet (bande du chef) » ; la phrase dans la
+        # bulle (details).
+        noun = re.sub(r"\s*[+−-]?\d+(?:,\d+)?\s*", " ", said).strip() or said
+        return f"{noun} : sans effet ({_why_short(short.split(' : ', 1)[0])})"
+    return f"{said} → {real}"
+
+
+def _why_short(why: str) -> str:
+    """Le pourquoi d'un effet qui ne donnera rien (short_reason), en deux
+    mots pour sa pastille."""
+    if why.endswith("au plus haut"):
+        return "au plus haut"
+    if why.startswith("aucun clan"):
+        return "aucun clan"
+    if "bande du chef" in why:
+        return "bande du chef"
+    if why.endswith("presque appris"):
+        return "presque appris"
+    return why
 
 
 def _said(state, inst, effect, chip: bool = False) -> str:
@@ -2287,6 +2324,8 @@ def summary_chips(state, inst, opt: Option) -> list[tuple[str, str]]:
             out.extend(chips_of(o.effects) or [("rien de plus", "neutre")])
         return out
     out = chips_of(opt.effects)
+    if opt.hope and opt.follow:
+        out += [(f"{round(100 * opt.follow[0].prob)} %", "chance"), (opt.hope, "gain")]
     if not out:
         return [("Qui sait ce qui suivra...", "neutre")] if opt.follow else [("Rien de plus", "neutre")]
     return out

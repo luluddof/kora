@@ -851,7 +851,7 @@ EVENTS: dict[str, Event] = {
         Event(
             "blesse",
             "L'étranger blessé",
-            "Un homme d'un peuple inconnu a été trouvé près de {band}, blessé, à moitié mort de froid.",
+            "Un homme d'un peuple inconnu a été trouvé près de {band}, blessé, à bout de forces.",
             weight=0.01,
             cooldown=156,
             mood="peuple",
@@ -862,6 +862,9 @@ EVENTS: dict[str, Event] = {
                     follow=(Follow("gueri", 0.7, (4, 10)),),
                     text="On soigne l'étranger.",
                     ai=1.3,
+                    # Le texte ne parle plus du froid (2026-12-11, le testeur
+                    # A : « mort de froid » en ete) ; ce qu'on en espere.
+                    hope="guéri : son pays, ou un homme de plus",
                 ),
                 Option("Le laisser à son sort", text="On passe son chemin."),
             ),

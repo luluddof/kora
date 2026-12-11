@@ -88,10 +88,8 @@ from src.kora.layout import (
     can_halt,
     fight_mark_screen_pos,
     fight_panel_hit,
-    focus_zoom_for,
     HUD_HEIGHT,
     hud_hit,
-    LABEL_DIST,
     map_mode_hit,
     max_zoom_for,
     min_zoom_for,
@@ -143,6 +141,11 @@ ACTION_KEYS = {
 # seulement quand le joueur glisse, zoome, appuie sur une fleche ou demande
 # un lieu (Tab, une nouvelle, "Voir") ; elle y GLISSE (LOOK_EASE), sans saut.
 CLICK_SLOP = 6
+# La fiche de la bande ouverte sous la souris, ou ses boutons qui changent de
+# sens (une autre bande) : un clic sur elle pendant tant de secondes ne donne
+# pas d'ordre (le second clic d'un double clic ; partie.GHOST_CLICK, son
+# pendant pour ce qui disparait).
+FRESH_CARD = 0.5
 # Au plus, la vue tourne de tant de fois ce qu'a bouge la souris (drag_to).
 DRAG_SWING = 3.0
 # Les durees d'amorti, en secondes (exponentielles : l'essentiel est fait en
@@ -773,6 +776,12 @@ class MapInput:
             if hidden is not None:
                 self.find_band(hidden[1])
                 return
+            if self.selected is not None and self.band_unseen(self.selected):
+                # La bande choisie sous une fenetre ouverte (pas de repere
+                # sur un panneau) : Tab y va d'abord (2026-12-11, huitieme
+                # tour, le testeur A : Tribu ouverte, Tab allait a la suivante).
+                self.find_band(self.selected)
+                return
             # Les bandes de ce point deja passees par Tab (next_player_band) :
             # la suite d'un Tab precedent seulement.
             trail = getattr(self, "tab_trail", [])
@@ -822,18 +831,30 @@ class MapInput:
 
     def find_band(self, band_id) -> None:
         """Aller a une bande (Tab, le repere au bord de la planete) : elle
-        est choisie, la camera glisse dessus ; de loin (plus loin que
-        LABEL_DIST, ou les jetons sont des points), le zoom de jeu revient
+        est choisie, la camera glisse dessus ; de loin, le zoom de jeu revient
         aussi (2026-12-08, deuxieme tour : Tab recentrait sans zoomer, la bande
-        restait un point sur la planete entiere)."""
+        restait un point sur la planete entiere). DEPUIS LE 2026-12-11
+        (huitieme tour : « de loin » ne comptait que les jetons en points ;
+        toute la planete a l'ecran, Tab ne rapprochait pas ; Tribu ouverte, la
+        bande tombait sous la fenetre) : comme « Voir » (look_band_free), la
+        bande et ses reperes dans la carte libre, de tres loin le zoom de jeu
+        (partie_ecrans.too_far)."""
         if band_id is None or band_id not in self.state.bands:
             return
         self.selected = band_id
-        self.look_at(*look_band(self.state, self.state.bands[band_id]))
-        goal = self.zoom_goal if self.zoom_goal is not None else self.zoom
-        if dist_from_zoom(goal) > LABEL_DIST:
-            self.zoom_goal = focus_zoom_for(self.state.world)
-            self.zoom_anchor = None
+        self.look_band_free(self.state.bands[band_id])
+
+    def band_unseen(self, band_id) -> bool:
+        """Le jeton de cette bande, dessine, est-il hors de la vue, ou sous
+        une fenetre ouverte (un panneau, un grand ecran) ? Pas dessine
+        (derriere la planete : son repere le dit) ou la camera deja en route
+        (un Tab juste avant) : non, Tab passe a la suivante."""
+        spot = (getattr(self.renderer, "pawn_spots", None) or {}).get(band_id)
+        if spot is None or self.cam_goal is not None:
+            return False
+        if not (0 <= spot[0] <= self.sw and HUD_HEIGHT <= spot[1] <= self.sh):
+            return True
+        return any(in_rect(r, spot[0], spot[1]) for r in self.renderer.panel_rects())
 
     def halt_band(self, band_id=None) -> None:
         """ARRETER UNE MARCHE (2026-12-08, cinquieme tour : rien ne l'arretait,
@@ -1277,11 +1298,21 @@ class MapInput:
                     else:
                         self.show_place(hit_toast.get("hex"))
                     return None
+            fresh = getattr(self.renderer, "card_fresh", None)
+            if fresh is not None and self.now - fresh[0] <= FRESH_CARD and in_rect(fresh[1], mx, my):
+                # La fiche de la bande vient de s'ouvrir sous la souris, ou ses
+                # boutons de changer de sens (une autre bande : Scinder,
+                # Suivante) : le second clic d'un double clic par reflexe ne
+                # donne pas d'ordre (2026-12-11, huitieme tour ; Render.card_fade).
+                return None
             advice = (self.renderer.band_hits or {}).get("advice")
             if advice is not None and in_rect(advice[0], mx, my):
                 # La pastille du conseil : la camera glisse jusqu'a son repere
-                # (render.draw_advice_marks), sans rien ordonner.
-                self.look_hex_free(advice[1])
+                # (render.draw_advice_marks), sans rien ordonner ; la bande et
+                # son repere ensemble dans la carte libre (2026-12-11, huitieme
+                # tour, le testeur A : le repere colle au bord bas, son trait
+                # sous la fiche).
+                self.look_advice_free(self.selected, advice[1])
                 return None
             card = band_card_hit(self.renderer.band_hits, mx, my)
             if card == "halt":

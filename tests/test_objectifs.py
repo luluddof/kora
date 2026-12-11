@@ -144,13 +144,18 @@ def test_the_journal_merges_lines_that_only_differ_by_their_numbers():
     assert merged_text(["À 1 et 2", "À 3 et 4"]) == "À 1 et 2", "deux nombres : on ne somme pas"
 
 
-def test_the_band_card_steps_aside_for_an_open_panel():
+def test_the_band_card_keeps_its_place_beside_an_open_panel():
+    """UNE PLACE, TOUJOURS LA MEME (2026-12-11, huitieme tour) : un panneau
+    ouvert a droite ne la touche pas (en bas a gauche) ; il n'en couvre qu'un
+    coin (un petit ecran) : elle reste a sa place, dessous ; il la couvre
+    presque toute (l'arbre, Peuples en grand) : elle attend qu'il se ferme."""
     alone = band_card_layout(1600, 900, 4)
     panel = (846, 64, 680, 660)
-    moved = band_card_layout(1600, 900, 4, avoid=panel)
-    bx, by, bw, bh = moved["box"]
+    beside = band_card_layout(1600, 900, 4, avoid=panel)
+    assert beside["box"] == alone["box"] and beside["buttons"] == alone["buttons"]
+    bx, by, bw, bh = beside["box"]
     assert bx + bw <= panel[0], "à gauche du panneau"
-    assert (bx, by) != tuple(alone["box"][:2])
-    # Plus de place du tout : la fiche attend que le panneau se ferme.
+    corner = band_card_layout(1280, 720, 4, avoid=(526, 64, 680, 420))
+    assert corner["box"] == band_card_layout(1280, 720, 4)["box"], "un coin couvert : elle reste"
     hidden = band_card_layout(800, 600, 4, avoid=(60, 64, 700, 520))
     assert hidden.get("hidden") and hidden["buttons"] == {}

@@ -1488,3 +1488,212 @@ par Play._plan_frame) ; relance seule, elle passe. Je ne l'ai pas corrigee
 (son fichier, son chantier en cours) : signalee. Les tests nouveaux n'ont
 pas ete passes sur l'ancien code (ils appellent ce que ce tour ajoute) ;
 les sondes, si : leurs nombres avant / apres sont dans chaque point.
+
+
+13. HUITIEME TOUR (2026-12-11)
+==============================
+Apres la 0.35.0, deux testeurs aveugles (A : les deux parties du joueur ; B :
+une partie neuve et le tutoriel) ; rapports dans _testeurs/tour7/. Ma part,
+l'interface et les textes : I1 a I8 (le coordinateur les a numerotes). Le
+temps (arrets, vitesses, images figees, la camera quand on choisit une bande
+au bord) et les nombres (fleches, previsions, « arrivee » / « Au repere »)
+sont a deux autres agents. Copie de travail : la branche essai/arbre, depuis
+a1faca5 (0.35.0). Bac a sable : scratchpad/arbre_tour8/ (copies des parties).
+
+  I1 la fiche de la bande change de place sous la souris (A1, B8) ;
+  I2 le repere du conseil au ras du bord bas, sa ligne sous la fiche (A12) ;
+  I3 la fiche du tutoriel se replie quand une fenetre est posee pres d'elle ;
+     « Passer » au milieu devient « Suivant » a droite (B3, B9e) ;
+  I4 des bulles trop longues (le Grand troupeau, les vivres de la barre) ;
+  I5 la pile des nouvelles monte quand la souris est en bas a droite (B9c) ;
+  I6 Tribu : un clic sur le NOM d'une ligne ne montre pas la bande (A5a, B6) ;
+  I7 retrouver sa bande de loin : Tab et Voir ne rapprochent pas ; Tab pose
+     la bande sous Tribu ; le but de la marche reste sous Tribu (A5b-d, B7) ;
+  I8 de petits textes (Savane / vallee, « votre bande », l'etranger blesse
+     et gueri, la destination collee au bord, la planete noire de loin).
+
+POURQUOI LA METHODE NE L'AVAIT PAS VU (I1, I7)
+  - La fiche : le septieme tour jugeait qu'elle ne cache rien et qu'elle
+    ne glisse pas, chaque regle seule ; jamais LE GESTE QUI SUIT (le second
+    clic apres « Scinder ») ni ce que vit la main d'un clic au suivant.
+    Chaque place ajoutee pour ne rien cacher etait une place de plus ou la
+    main se trompait.
+  - Tab de loin : « de loin » se mesurait en jetons-points (LABEL_DIST) ;
+    le testeur voyait la planete entiere avec des jetons encore dessines.
+    Tab et « Voir » etaient deux fonctions (le milieu de l'ecran, le milieu
+    de la carte libre) : corriger l'une laissait l'autre.
+
+13.1 I1 : la fiche de la bande a UNE place (et I2, I5 par la meme cause)
+  - Cause : layout.band_card_layout avait six places (septieme tour) et en
+    changeait pour ne pas cacher le jeton, le but, le repere du conseil.
+    Apres « Scinder », la moitie choisie avait son repere ailleurs : la
+    fiche sautait, la carte arrivait sous la souris. Les nouvelles
+    suivaient la fiche (I5 : la souris en bas a droite, la fiche « jamais
+    sous la souris » prenait une autre place et les nouvelles montaient).
+  - La conception : une place, en bas a gauche, au-dessus du bouton des
+    cartes (layout.band_card_box : loin du milieu de l'ecran ou Tab pose la
+    bande ; les panneaux s'ouvrent a droite et ne la touchent pas ; son bas,
+    donc ses boutons, ne bouge jamais, sa hauteur suit ses lignes). Ce qui
+    passe dessous ne la pousse plus : ELLE S'EFFACE (Renderer.card_fade,
+    layout.card_hides, CARD_FADE 0,3 en 0,15 s) et le jeton, le but de la
+    marche, le repere du conseil se voient au travers, nets ; LA SOURIS
+    VENUE sur elle (ou a CARD_HOLD) la rend pleine. Ouverte sous la souris
+    (un clic sur une bande la ou elle s'ouvre), elle n'est pas « venue » :
+    le jeton reste visible ; et UN BOUTON DONT LE SENS VIENT DE CHANGER SOUS
+    LA SOURIS (la fiche ouverte dessous, ou une autre bande : Scinder,
+    Suivante) NE PREND PAS LE CLIC pendant partie_carte.FRESH_CARD (0,5 s) :
+    le second clic d'un double clic ne donne aucun ordre. Un panneau qui
+    n'en couvre qu'un coin (un petit ecran) : elle reste dessous, a sa
+    place ; plus de la moitie (l'arbre, Peuples en grand) : elle attend. La
+    fiche epinglee d'un lieu se pose a sa droite (Renderer.draw_inspect,
+    appele apres elle). Le repere « Tab » ne se pose plus pour la bande
+    sous sa propre fiche (elle se voit) ; sous la colonne, oui.
+  - Joue (partie_pilotee, 1536 x 864, la copie de sa_partie) : « Scinder »
+    puis un second clic au meme endroit : la fiche n'a pas bouge (Scinder
+    a la meme place, grise : 11 personnes) ; la carte glissee sous la
+    fiche : elle s'efface, les trois jetons se voient ; la souris dessus :
+    pleine ; ressortie : effacee. Joue sur partie_an6 : le jeton choisi
+    sous la fiche, net dans une pastille arrondie (un premier essai le
+    decoupait en rectangle : on lisait un cadre).
+  - Reste : les AUTRES jetons sous la fiche effacee se voient a 70 %, sous
+    son texte (lisible, pas net) ; la fiche, de 570 pixels, couvre le coin
+    bas gauche de la carte quand une bande est choisie (c'est sa place).
+
+13.2 I7, I6 : ALLER VOIR SA BANDE, un seul geste
+  - Cause : Tab (find_band) et « Voir » (look_band) etaient deux fonctions ;
+    « de loin » se jugeait a LABEL_DIST (zoom 0,51), le testeur B voyait la
+    planete entiere (disque de 590 pixels, zoom 0,7) : pas assez loin pour
+    rapprocher. Tab visait le milieu de l'ecran, sans voir Tribu ; « Voir »
+    posait la bande au milieu de la carte libre, sans son but de marche. Une
+    ligne de Tribu n'allumait que sa ligne.
+  - Correction : partie_ecrans.look_band_free pour TOUS (Tab, le repere au
+    bord, « Voir », une ligne de Tribu, une alerte) : de tres loin
+    (too_far : le disque plus petit que la moitie de l'ecran), le zoom de jeu
+    revient ; la camera pose le jeton (glisse.shown_point : celui qu'on
+    voit) ET ses reperes (band_marks : le bout de la marche, le repere du
+    conseil) dans la carte libre (frame_spot : au plus pres du milieu, rien
+    sous Tribu, la colonne, la fiche, la fiche du tutoriel, une carte
+    d'evenement, ni au bord) ; s'ils ne tiennent pas ensemble, le jeton
+    seul. La place du jeton compte l'ecart des jetons voisins au meme point
+    (joue : Tab posait la troisieme moitie d'une scission au bord de la
+    fiche). Tab va d'abord a la bande choisie si elle est cachee sous une
+    fenetre (band_unseen), sauf si la camera y va deja. Une ligne de Tribu,
+    cliquee ou que ce soit : la bande choisie, la camera y va.
+  - Joue (sa_partie) : Tribu ouverte, un clic sur « Clan d'Urraur » : la
+    bande et son but (« 2 semaines ») dans la carte libre, a cote de Tribu ;
+    Tab : la suivante ; de tres loin (la planete en entier, 500 pixels) :
+    Tab revient au zoom de jeu, les trois jetons au milieu. Rejoue apres la
+    correction de l'ecart des jetons : « Scinder », Tab, Tab : la moitie et
+    son but (« 2 semaines »), puis la bande du chef, au milieu de la carte
+    libre, loin du bord de la fiche.
+  - Garde : glisse.shown_point (en pause, la camera va la ou le jeton est
+    dessine) ; la camera ne bouge jamais seule.
+
+13.3 I2 : LE REPERE DU CONSEIL
+  - Cause : rien ne posait le repere en vue ; la pastille du conseil visait
+    son lieu seul (look_hex_free) ; une alerte visait la bande seule.
+  - Correction : une alerte et la pause pour la faim passent par
+    look_band_free (la bande ET ses reperes) ; la pastille du conseil, par
+    look_advice_free (le repere d'abord, sa bande avec lui s'il y a la
+    place). La fiche ne cache plus le repere (13.1 : elle s'efface).
+  - Joue (partie_an6, l'ete de l'an 6) : un clic sur l'alerte « Le clan de
+    Nearsen : -20 en hiver » : le clan et son repere « ½ · 2 sem. » au
+    milieu de la carte, a 100 pixels du bas ; la pastille : le repere au
+    milieu, le clan au-dessus.
+
+13.4 I3 : LA FICHE DU TUTORIEL GARDE SA FORME
+  - Cause : render_tutoriel.guarded comptait le panneau ouvert, meme deplace
+    par le joueur : pose pres d'elle, il la repliait (texte coupe, Suivant
+    84 pixels plus haut, la colonne remontait). « Passer » (le geste pas
+    fait) avait sa place au milieu ; le geste fait, « Suivant » a droite.
+  - Correction : une fenetre deplacee par le joueur ne replie plus la
+    fiche ; Passer et Suivant ont UNE place, a droite ; le second clic d'un
+    double clic (moins de FRESH_CARD) n'avance pas (partie_ecrans.tuto_click).
+  - Joue (le tutoriel, partie neuve) : le geste fait, « Passer » devient
+    « Suivant » au meme endroit ; un double clic : une etape (2/14) ; Peuples
+    glissee (bouton gauche) contre la fiche : la fiche ne bouge pas.
+
+13.5 I4 : DES BULLES DE DONNEES
+  - Le Grand troupeau : la bulle d'un choix recopiait son nom et ses
+    pastilles. Elle ne dit plus que ce que la carte ne dit pas
+    (render_panels.option_tip, option_shown) : ce qui manque, ce qui change
+    les chances, les suites, le sens des mots du lexique que la carte
+    montre ; rien de plus : pas de bulle ; et pas sur les autres choix s'il
+    y a mieux (shun). Joue (partie_an6, « Une querelle de chasseurs ») :
+    choix 1, deux lignes (renommee, attachement) ; choix 3, « Des suites
+    possibles. », sous la carte, sans cacher le choix 2.
+  - Les vivres de la barre : huit lignes de phrases. Une ligne par bande
+    (la plus menacee d'abord), « Conseil pour le clan de Diar : menez-le au
+    repere » (le geste, sans le detail entre parentheses, qui est dans la
+    bulle de l'alerte), le total ; 430 pixels de large (render.HUD_FOOD_W,
+    hud_food_advice). Joue : cinq lignes sur partie_an6, deux sur une
+    partie neuve.
+  - La meme famille cherchee : les bulles des choix (toutes les cartes), la
+    barre, l'alerte et la fiche (deja en donnees au septieme tour).
+
+13.6 I5 : LES NOUVELLES NE BOUGENT PAS
+  - Cause : la pile suivait la fiche de la bande (13.1). La fiche a une
+    place ; layout.toast_box compte sa place (band_card_box). Joue
+    (partie_an6) : la souris en bas a droite, puis au milieu : la nouvelle
+    au meme endroit. Le test, d'abord, ne bougeait que la souris : il
+    passait sur le code d'avant (il ne reproduisait pas). Refait : la bande
+    posee en bas au milieu (l'ancienne fiche partait en bas a droite) ; sur
+    le code d'avant, les nouvelles montent de 328 pixels ; maintenant, non.
+
+13.7 I8 : DES TEXTES JUSTES
+  - De loin, la bulle d'une bande s'appelait « Savane » (la forme dessinee
+    sous son point) et decrivait sa vallee : sur un jeton, la bulle nomme le
+    sol de SA case, celui de sa fiche (partie.py) ; hors des jetons, le sol
+    dessine sous la souris, comme avant.
+  - Le repere dit « votre clan », « votre troupe » (render.finder_word, les
+    mots de bands.unit_word) ; sa bulle nomme l'unite (band_who_fr).
+  - « L'etranger blesse » : « a bout de forces » (plus de froid en ete) ;
+    « Le soigner » montre ce qu'on en espere (Option.hope : « 70 % · gueri :
+    son pays, ou un homme de plus »). « L'etranger gueri » : « +1 personne »
+    (events._pop_text : « 2 morts », « +4 a 7 personnes ») ; un effet qui ne
+    donnera rien : « attachement : sans effet (bande du chef) », plus
+    « attachement +2 → rien » (events._chip_text, _why_short).
+  - Le lieu promis sous la carte d'evenement : sa fleche au bord le plus
+    proche, en face de lui, son etiquette « 7 sem. · sous la fiche » sur un
+    fond sombre (render_panels._mark_aim), qui ne couvre jamais la fleche
+    (cherche : la premiere version posait le fond sur la pointe d'une fleche
+    horizontale ; Renderer.aim_arrow, le test le verifie dans six caps).
+  - La planete noire de loin : jugee, pas changee. Le noir est le
+    brouillard (ce qu'on n'a jamais vu) ; ce que le testeur voyait, c'etait
+    la camera tournee vers l'inconnu, le pays connu sous la fiche. Tab et
+    « Voir » rapprochent maintenant (13.2) ; la fiche n'est plus au milieu.
+
+REGLES NOUVELLES (pour ajouter-un-systeme, section 4)
+  - Interface, « UNE FICHE A UNE PLACE » : une fiche qui suit la selection
+    (celle de la bande) ne change jamais de place ni de taille par le bas ;
+    ce qui passe dessous la fait s'effacer (Renderer.card_fade), jamais
+    deplacer. Toute pile posee a cote d'elle compte sa place fixe.
+  - Interface, « UN BOUTON QUI CHANGE DE SENS SOUS LA SOURIS NE PREND PAS LE
+    CLIC TOUT DE SUITE » : une fiche ouverte sous la souris, ou dont les
+    boutons visent une autre unite, ignore le clic pendant FRESH_CARD ; un
+    bouton qui avance d'une etape aussi (le tutoriel).
+  - Camera, « ALLER VOIR = look_band_free » : tout geste qui demande d'aller
+    voir une unite passe par lui (jeton et reperes dans la carte libre, le
+    zoom de jeu de tres loin) ; jamais une autre facon de centrer.
+  - Bulles, « LA BULLE DIT CE QUE LA CHOSE NE DIT PAS » : jamais son nom ni
+    ses pastilles recopies quand elles sont lisibles ; rien a ajouter : pas
+    de bulle ; une ligne par chose.
+  - Textes, « UN MOT, LE MEME PARTOUT » : une unite se dit avec
+    bands.unit_word (la fiche, les ordres, le repere, les bulles).
+
+FICHIERS : layout.py (band_card_box, band_card_layout, card_hides, pawn_rect,
+CARD_FADE, toast_box) ; render.py (draw_band_card, card_fade,
+_band_card_body, draw_inspect, _draw_finder, finder_word, hud_accounts,
+hud_food_advice) ; partie_carte.py (FRESH_CARD, find_band, band_action,
+band_unseen, la pastille du conseil) ; partie_ecrans.py (too_far, look_free,
+look_band_free, look_advice_free, band_marks, frame_obstacles, frame_spot,
+tribe_row, tuto_click) ; partie.py (le sol d'un jeton survole) ;
+render_tutoriel.py (guarded, tuto_layout, strip_layout) ; render_panels.py
+(option_tip, option_shown, _mark_aim) ; events.py (Option.hope, _pop_text,
+_chip_text, _why_short) ; events_data.py (blesse).
+TESTS : tests/test_une_place_fixe.py (nouveau, 14 tests, chacun ECHOUE sur
+le code d'avant) ; mis a la nouvelle conception : test_objectifs,
+test_band_ui, test_donnees_et_etiquettes, test_le_temps_et_les_gestes,
+test_promesses_et_bords, test_nombres (la bulle des vivres),
+test_textes_et_bulles, test_pause_et_saison (Tab pose la bande dans la
+carte libre, plus au milieu de l'ecran).

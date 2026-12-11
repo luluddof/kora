@@ -423,7 +423,9 @@ def test_a_double_click_on_next_never_skips_a_gesture():
         assert play.ui["tuto"]["step"] == i + 1, tutoriel.STEPS[i].key
         _click_rect(play, rect)
         assert play.ui["tuto"]["step"] == i + 1, f"un double clic à {tutoriel.STEPS[i].key} saute {tutoriel.STEPS[i + 1].key}"
-        # Passer reste la : il saute le geste, d'un clic voulu.
+        # Passer, a la meme place : il saute le geste, d'un clic voulu (plus
+        # tard qu'un double clic : partie_carte.FRESH_CARD).
+        play.now += 1.0
         _click_rect(play, play.renderer.tuto_hits["next"])
         assert play.ui["tuto"]["step"] == i + 2
 

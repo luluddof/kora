@@ -1894,9 +1894,13 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             if hx is not None:
                 hover_info = shown_inspect(self.state, hx)
             if hover_info is not None:
-                # Le sol de la forme sous la souris, ou sous le jeton (le
-                # monde sans grille).
-                hit = hit_globe((sx - gcx) / focal, (gcy - sy) / focal, *self.cam(), dist)
+                # Le sol de la forme sous la souris (le monde sans grille).
+                # Sous un jeton, le sol de SA case (2026-12-11, huitieme tour,
+                # le testeur B : de loin, la bulle d'une bande s'appelait
+                # « Savane », la forme sous son point, et decrivait sa vallee,
+                # que sa fiche nommait) : le jeton cache le sol ; la bulle, la
+                # fiche et ce qu'elles disent parlent du meme lieu.
+                hit = hit_globe((sx - gcx) / focal, (gcy - sy) / focal, *self.cam(), dist) if token is None else None
                 if hit is not None:
                     shape = self.renderer._planet_for(self.state.world).terrain_at(hit[0], hit[1])
                     hover_info["terrain_fr"] = terrain_fr(shape)
