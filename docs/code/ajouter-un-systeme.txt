@@ -442,6 +442,41 @@ La carte du depot (section 4) donne cet ordre en detail.
     deux semaines, dans un travail du moteur (objectifs.march_redo_steps,
     confie par Play._week_done a TickRunner.job), et l'ecran garde l'ancien
     pendant.
+  - (Tour 8, 2026-12-11 : les testeurs A et B sur la 0.35.0 ; spec
+    2026-12-04-le-temps-et-les-gestes, section 16.)
+    UN GRAND ECRAN QUI CACHE LA CARTE ARRETE LE TEMPS EN SOLO
+    (Play.covering_screen ; B : plus d'un an passe a la vitesse 5 dans
+    l'arbre des Savoirs) et le rend a sa fermeture s'il l'a pris ; un nouvel
+    ecran plein s'y ajoute. UN ARRET VENU SEUL SE VOIT DE PARTOUT (un cadre :
+    Renderer._draw_stop_frame) ; une pause du joueur, non.
+  - LES ARRETS SE REGROUPENT SUR UNE SAISON (PAUSE_GROUP_WEEKS ; A : trois
+    arrets en douze semaines) ; ce qui presse (la derniere semaine d'une
+    carte, une faim qui tue ou qui n'aurait plus GROUP_LEFT semaines) arrete
+    tout de suite et emmene le reste. Une nouvelle cause d'arret dit ce qui
+    la presse. LA FAIM N'ARRETE LE TEMPS QUE POUR DES MORTS PREVUES ET UN
+    GESTE (A : un clan "a la limite" qui ne perdait personne arretait le
+    temps), et une fois de plus quand les morts commencent.
+  - UN SEUL NOMBRE POUR LE PAS D'UNE VITESSE (sim.TickRunner.pace, lu sur
+    ses PACE_WEEKS dernieres semaines) : la jauge, sa bulle, F3 et les
+    glissements (A : la jauge a moitie pleine quand F3 disait 2 sur 10).
+  - CE QUI SE CHERCHE D'UN BLOC (des chemins, des previsions : 30 a 300 ms)
+    NE SE FAIT JAMAIS DANS UNE IMAGE (A : 499 ms figees a l'ouverture d'une
+    carte) : en morceaux (une version _steps, menee d'une traite par
+    systems.drive pour la simulation), d'avance entre deux images
+    (Play._card_reading_frame) ou en travail du temps (runner.job). Une
+    fenetre qui s'ouvre d'elle-meme attend sa lecture.
+  - AU MILIEU D'UNE SEMAINE, TOUT CE QUE L'ECRAN MONTRE VIENT DE LA SEMAINE
+    MONTREE : le point d'une unite ET son decalage d'empilement
+    (glisse.shown_stack ; A : la bande reculait de 20 px a la premiere
+    reprise), les saisons de la carte (Renderer.week_shown ; le clignotement
+    de couleur a la pause), et chaque chose que l'ecran lit entre deux
+    semaines se prend dans Renderer.remember_week_steps (les gens des
+    jetons, le compte des semaines, la marche, la case survolee, l'etude ;
+    A : 152 dans les jetons pour 148 dans la barre, un de moins par jeton a
+    la pause). Un test du milieu de semaine fait commencer la semaine
+    suivante DANS L'IMAGE OU LA PRECEDENTE FINIT, comme une grande partie a
+    la vitesse 5 (test_mid_week_nothing_the_screen_reads_is_made_from_the_
+    half_week attrape un oubli).
 4.2 Les ordres, les joueurs, le multijoueur
   - Tout changement de la partie par l'interface passe par commands.py (un
     ordre) ; l'interface lit state.viewer, jamais PLAYER_TRIBE_ID ; un
@@ -1178,6 +1213,8 @@ La carte du depot (section 4) donne cet ordre en detail.
     ligne du journal de la chose, jamais devinee.
   - tools/accents.py --dry : 0 texte a changer ET 0 suspect ; un vrai mot
     francais sans accent va dans francais.HOMOGRAPHES.
+    Sans --dry, l'outil ECRIT : une option qu'il ne connait pas n'ecrit
+    rien (2026-12-11 : --help avait accentue une cle de tests/conftest.py).
   - UNE TOILE PLUS GRANDE QUE LA VUE : un glisser ne repeint pas ; la mesure
     se fait pendant un glisser lent, dans la vraie boucle, l'avant et
     l'apres a tour de role.
@@ -1257,6 +1294,44 @@ La carte du depot (section 4) donne cet ordre en detail.
   - UN TEXTE SE JUGE LU, PAS CONTENU : jamais sous 11 pixels dans l'arbre,
     jamais serre sous 12 ; les lettres qui se lisent comme une autre (cl,
     rn, vv) ne se touchent jamais.
+  - (Tour 8, 2026-12-11 : les testeurs A et B sur la 0.35.0 ; specs
+    2026-12-04-l-arbre-et-les-textes-coupes section 13, et
+    2026-12-04-les-nombres-qui-se-contredisent section 10.15.)
+    UNE FICHE A UNE PLACE (A : juste apres Scinder, la fiche sautait sous la
+    souris et un second clic envoyait la moitie marcher six semaines) : une
+    fiche qui suit la selection ne change jamais de place ni de taille par le
+    bas ; ce qui passe dessous la fait s'effacer (Renderer.card_fade), jamais
+    deplacer ; toute pile posee a cote (les nouvelles) compte sa place fixe.
+    UN BOUTON QUI CHANGE DE SENS SOUS LA SOURIS NE PREND PAS LE CLIC TOUT DE
+    SUITE (FRESH_CARD) ; un bouton qui avance d'une etape non plus (le
+    tutoriel).
+  - ALLER VOIR UNE UNITE = ScreenClicks.look_band_free : Tab, Voir, une
+    ligne de Tribu (un clic sur la ligne), une alerte, le repere au bord ;
+    le jeton et ses reperes dans la carte libre (jamais sous une fenetre),
+    le zoom de jeu de tres loin ; jamais une autre facon de centrer. UN CLIC
+    SUR CE QUI IMITE UN OBJET DE LA CARTE AGIT COMME LUI (le repere d'une
+    bande la choisit, la camera ne bouge pas ; A : choisir une bande au bord
+    faisait glisser la carte et le clic suivant donnait un ordre).
+  - LA BULLE DIT CE QUE LA CHOSE NE DIT PAS : jamais son nom ni ses
+    pastilles recopies ; rien a ajouter, pas de bulle ; une ligne par chose
+    (les choix du Grand troupeau, les vivres de la barre). UN MOT, LE MEME
+    PARTOUT : une unite se dit avec bands.unit_word ; la reserve est
+    « vide » (jamais « épuisés » ailleurs).
+  - UNE POINTE, UNE FONCTION, LE SENS DU NOMBRE (A et B : ▲ vert dans la
+    bulle, ▼ rouge sur la fiche, la meme semaine) : une pointe dit ou va SON
+    nombre, la couleur si c'est bien ; chaque ecran qui montre la pointe
+    d'une meme donnee appelle la meme fonction (la reserve :
+    objectifs.stock_sense, la prevision d'un mois) ; une pastille ne dessine
+    que la pointe que porte sa donnee (theme.chip_arrow), jamais une pointe
+    deduite de sa couleur. Un test compare la pointe de chaque ecran, et la
+    pointe a ce que le nombre fait ensuite.
+  - LA CAUSE FAIT LE NOMBRE (B : « −335 vivres » avec pour cause « 41/sem.
+    pour 42 ») : un pourquoi a cote d'un nombre donne des nombres qui le
+    font (la collecte moyenne des semaines du manque) ; un test le verifie.
+    CE QUE LE PLAN DONNE : une bande que le plan d'hiver fait passer quand
+    une autre suit sa fiche dit « passe si l'autre part » et ses morts
+    « sinon », sans alerte ; un conseil deja suivi se tait
+    (situations.plan_of).
 4.11 Les notes
   - Une date se LIT (la machine, git), jamais ne s'invente ; une regle
     nouvelle va ICI, a son theme ; une note vivante ne cite que des
