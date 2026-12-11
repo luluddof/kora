@@ -626,12 +626,16 @@ def update_practice_steps(state, count: bool = True):
         if b.population > 0:
             by_tribe.setdefault(b.tribe_id, []).append(b)
     has_res = bool(getattr(world, "resources", None))
-    for tribe in state.tribes.values():
+    for tribe in list(state.tribes.values()):
         yield
+        if state.tribes.get(tribe.id) is not tribe:
+            continue
         bands = by_tribe.get(tribe.id, [])
         if not tribe.shore_seen or not tribe.steppe_seen:
             for band in bands:
                 yield
+                if state.bands.get(band.id) is not band:
+                    continue
                 # La carte ne change pas : d'un POINT deja examine (le regard
                 # part du point : points.around), avec ce que le peuple a
                 # deja vu, rien de neuf a montrer. Ce qu'il a vu est dans la
@@ -770,10 +774,12 @@ def update_learning_steps(state):
 
 def _update_learning_steps(state):
     living = {b.tribe_id for b in state.bands.values() if b.population > 0}
-    for tribe in state.tribes.values():
+    for tribe in list(state.tribes.values()):
         if tribe.id not in living:
             continue
         yield
+        if state.tribes.get(tribe.id) is not tribe:
+            continue
         if not tribe.is_player and not tribe.learning and (state.tick_count + tribe.id) % 4 == 0:
             auto_choose(state, tribe.id)
         tid = tribe.learning

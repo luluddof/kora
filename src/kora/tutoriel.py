@@ -243,7 +243,7 @@ STEPS = (
     ),
     Step(
         "manger", "Manger",
-        "La fiche de la bande montre deux jauges : ses Vivres (sa réserve, en semaines) et sa Collecte "
+        "La fiche de la bande montre deux jauges : ses Vivres (sa réserve : chacun en mange un par semaine) et sa Collecte "
         "(ce qu'elle trouve autour d'elle ; le trait blanc, ce qu'il lui faut). En rouge, la faim menace : "
         "une terre trop cueillie s'épuise, il faut bouger. Survolez un lieu : ce qu'il donne, ce que coûte la marche.",
     ),

@@ -64,6 +64,11 @@ class LogEntry:
     text: str
     seq: int = 0
     hex: object = None
+    # LE DETAIL, DANS LA BULLE (2026-12-10, tour 7, le testeur : "Risque : la
+    # disette..." en cinq lignes dans les nouvelles et le journal) : la ligne
+    # dit un nombre et son sens ; le reste (le pourquoi, le conseil) se lit au
+    # survol (render.draw_toasts, draw_journal). "" : pas de detail.
+    detail: str = ""
 
 
 @dataclass
@@ -72,13 +77,14 @@ class GameLog:
     seq: int = 0
 
     def add(
-        self, kind: LogKind, text: str, year: int, week: int, where=None
+        self, kind: LogKind, text: str, year: int, week: int, where=None, detail: str = ""
     ) -> LogEntry:
         self.seq += 1
         # La relecture (2026-12-02) : "Famine : 1 morts", "Le clan de Urraur"
         # ne s'ecrivent plus, d'ou que vienne la phrase (francais.relire).
         entry = LogEntry(
-            year=year, week=week, kind=kind, text=francais.relire(text), seq=self.seq, hex=where
+            year=year, week=week, kind=kind, text=francais.relire(text), seq=self.seq, hex=where,
+            detail=francais.relire(detail) if detail else "",
         )
         self.entries.append(entry)
         if len(self.entries) > LOG_CAP:

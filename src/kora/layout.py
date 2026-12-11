@@ -1332,29 +1332,34 @@ def band_screen_positions(state, yaw, pitch, roll, gcx, gcy, focal, dist) -> dic
 # large, TOKEN_LABEL_H de haut.
 TOKEN_LABEL_W = 30
 TOKEN_LABEL_H = 14
+# DEUX JETONS VOISINS SE SEPARENT D'UN VIDE QUI SE VOIT (2026-12-10, tour 7,
+# le testeur : les deux moities d'une scission, deux ronds colles, "il faut
+# viser juste") : TOKEN_GAP pixels entre leurs bords.
+TOKEN_GAP = 10
 
 
 def spread_tokens(spots: dict, labels: bool = True) -> dict:
     """Ecarte en hauteur les jetons trop proches (et leurs nombres, s'ils
     s'ecrivent : labels) : celui du dessous descend, celui du dessus monte,
-    de la moitie de ce qui manque chacun ; quelques passes. Le dessin et les
-    clics lisent les memes places (band_screen_positions)."""
+    de la moitie de ce qui manque chacun ; quelques passes (six : avec le
+    vide de TOKEN_GAP, trois ne suffisaient plus a trois jetons serres). Le
+    dessin et les clics lisent les memes places (band_screen_positions)."""
     if len(spots) < 2 or len(spots) > 300:
         return spots
     lw, lh = (TOKEN_LABEL_W, TOKEN_LABEL_H) if labels else (0, 0)
     pos = {k: [v[0], v[1], v[2]] for k, v in spots.items()}
     keys = sorted(pos, key=lambda k: (pos[k][1], k))
-    for _ in range(3):
+    for _ in range(6):
         moved = False
         for i, a in enumerate(keys):
             ax, ay, ar = pos[a]
             for b in keys[i + 1:]:
                 bx, by, br = pos[b]
-                if by - ay > ar + br + lh + 4:
+                if by - ay > ar + br + max(lh, TOKEN_GAP) + 4:
                     break
                 if abs(bx - ax) >= ar + br + lw:
                     continue
-                need = max(ar + br + 2, lh)
+                need = max(ar + br + TOKEN_GAP, lh)
                 gap = abs(by - ay)
                 if gap < need:
                     half = (need - gap) / 2.0

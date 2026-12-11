@@ -1779,3 +1779,388 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
       se font (5 ms au plus par point) ; ensuite 0,3 ms.
     - Rien n'a ete joue a l'ecran a ce tour (la mesure par la vraie boucle,
       sans fenetre visible) ; le coordinateur joue l'exe.
+
+10.14 TOUR 7 (2026-12-10 et 2026-12-11, le coordinateur : un testeur qui
+      ne connait pas le code a joue l'assemblage complet 67d3dff)
+    La branche est d'abord a jour de essai/assemblage (67d3dff, fusionne
+    sans conflit). Le rapport du testeur : scratchpad testeur_tour6/
+    RAPPORT.txt ; ses images regardees pour chacun de mes points. Cinq
+    points, puis un sixieme (le coordinateur, le 11 : une erreur vue une
+    fois par l'agent de l'arbre) ; pour chacun : la cause, pourquoi notre
+    methode ne l'a pas vu, la meme famille ailleurs, la correction, comment
+    c'est verifie.
+
+    1. APRES SCINDER, LA FICHE MONTRAIT LA MOITIE QUI RESTE (4 fois sur 4).
+    - Cause : Scinder rendait la bande nouvelle (la moitie qui reste sur
+      place) ; le plan, lui, envoie au repere la moitie qu'il range en
+      premier. Les deux jetons etaient a 20 px (leurs disques presque
+      colles, layout.spread_tokens : l'ecart = la hauteur de l'etiquette).
+      Tab passait les bandes par numero : la moitie a envoyer pouvait venir
+      en dernier.
+    - Pourquoi on ne l'a pas vu : les tests verifiaient que la scission se
+      fait et que le plan a un repere, jamais QUELLE moitie la fiche montre
+      apres la touche ; les parties pilotees s'arretaient a la scission.
+    - La meme famille : tout ce qui fait deux jetons au meme point (une
+      scission par une carte, deux bandes qui se rejoignent) : l'ecart des
+      jetons vaut pour tous ; Tab, pour toutes les bandes d'un meme point.
+    - Correction : le conseil "scinder" dit quelle moitie part
+      (situations._split_steps, "goes") ; Scinder sur conseil choisit cette
+      moitie (MapInput.band_action), avec son repere et "Au repere : N
+      semaines" ; quand le plan est refait, la fiche suit la moitie qui part
+      (Play._split_follow). Les jetons voisins : 10 px de vide entre les
+      disques (layout.TOKEN_GAP ; six passes pour que l'ecart tienne).
+      Tab (partie_carte.next_player_band) : d'abord les bandes du meme
+      point, chacune une fois depuis celle d'ou ce Tab est parti, puis le
+      point suivant ; toutes au meme point : en rond.
+    - Joue (partie_pilotee, la partie de l'an 6 du testeur, copiee,
+      1536x864 ; essai_t7/an6b/images 0006 a 0012) : apres "s", la fiche
+      est la moitie qui part (le clan de Nemaemae, 24 personnes, "-12 en
+      hiver", "Au repere : 2 semaines") ; les deux jetons se voient separes ;
+      Tab : l'autre moitie (le clan de Nearsen, "Rester ici"), puis le clan
+      de Diar ailleurs, puis la bande du chef. Tests : test_split_on_advice_
+      shows_the_half_that_goes, test_tab_goes_from_one_half_to_the_other_
+      before_moving_on, test_neighbour_tokens_leave_a_gap_you_can_see.
+    - Imparfait : le repere de la moitie qui part peut tomber sous la fiche
+      (le defaut 3 du testeur, pas a moi) ; "clic : aller" est la ligne de
+      la fiche, le clic sur la pastille montre le repere, mais la camera ne
+      va pas d'elle-meme au repere.
+
+    2. DES NOMBRES QUI SE CONTREDISENT (7b a 7e ; 7a n'est pas a moi).
+    b) LE GRAND TROUPEAU : "+6 sem. de vivres (sa reserve est presque
+       pleine : +3 vivres seulement)", repete dans la bulle.
+    - Cause : la pastille parlait en semaines (le texte general de l'effet),
+      la reserve en vivres, et la bulle redisait tout ("Moins que promis").
+    - Correction (events : food_gain, _said, _food_short, details) : un seul
+      nombre, celui qui arrive : "+3 vivres (sa reserve est presque
+      pleine)" ; reserve pleine : "sa reserve est pleine : rien de plus" ;
+      la bulle : "+3 vivres, ..." puis une ligne "Sa reserve est presque
+      pleine : elle n'en prendra pas plus." La chasse (decisions) dit aussi
+      "Vivres : 40 a 60". Le meme defaut a cote : la carte disait "la bande
+      part" pour un clan (events._said : bands.unit_word, "le clan part").
+    - Joue (la partie du testeur, sa_partie copiee, vitesse 3 comme lui ;
+      essai_t7/sa/images 0016, 0018) : les deux choix disent "+3 vivres (sa
+      reserve est presque pleine)", la bulle le dit une fois. "le clan part"
+      vient apres ce jeu : verifie par un test seulement (test_a_clan_on_a_
+      card_is_called_a_clan).
+    c) LE TUTORIEL disait "Vivres (sa reserve, en semaines)", la fiche 199.
+    - Correction : "ses Vivres (sa reserve : chacun en mange un par
+      semaine)" (tutoriel, etape 5).
+    - Joue : une partie neuve, les ordres du testeur rejoues jusqu'a
+      l'etape 5 (essai_t7/neuve/images 0021) : "ses Vivres (sa reserve, en
+      vivres : chacun en mange un par semaine)", la fiche 199 vivres ; puis
+      la phrase raccourcie de "en vivres" (test_tutoriel : 330 signes au
+      plus), pas rejouee.
+    d) "Reserve pleine : 10 semaines" avec la jauge aux deux tiers ; "vide
+       apres l'hiver" a cote de "-3 cet hiver".
+    - Cause : la ligne disait la TAILLE de la reserve comme si elle etait
+      pleine ; la note et la pastille avaient chacune leurs mots du moment.
+    - Correction : "Sa reserve tient au plus 440 vivres, 10 semaines de
+      vivres ; l'hiver la-bas en dure 12." ; un seul jeu de mots du moment
+      (situations.MOMENTS, dead_moment, loss_words) pour la pastille, la
+      note sous la jauge, l'alerte et la nouvelle : "-20 en hiver" a cote de
+      "vide en hiver (32 sem.)".
+    e) 0 vivres, "il manque 1/sem.", "a la limite" ; avant, "vide en hiver
+       (46 sem.)" la reserve deja a 0.
+    - Cause : la note de la collecte disait la semaine montree, le verdict
+      la semaine suivante de la prevision ; la note "vide en ..." ne savait
+      pas que la reserve etait deja vide.
+    - Correction : reserve vide, la jauge et la note de la collecte disent
+      la collecte de la semaine qui vient (bands.forecast "next", celle qui
+      decide la faim) ; "de nouveau vide en hiver (N sem.)" quand elle est
+      a 0 maintenant (objectifs.empty_note).
+    - Pourquoi on ne l'a pas vu (b a e) : chaque phrase etait testee seule,
+      contre sa fonction ; jamais deux phrases voisines a l'ecran l'une
+      contre l'autre, ni lues par quelqu'un qui ne sait pas ce qu'est "une
+      semaine de vivres".
+    - La meme famille ailleurs, laissee : le README dit encore "vivres (en
+      semaines)" (pas a moi) ; le rationnement et le grain du village
+      parlent en "sem. de vivres" (un autre systeme, ou c'est une duree).
+    - Joue : la fiche "vide en hiver (31 sem.)" a cote de "-12 en hiver"
+      (an6b 0006) ; la fin de partie du testeur (an 10, semaine 48, an6fin
+      0005) : 0 vivres, "la faim tue", "il manque 42/sem.", "-28 a venir" :
+      d'accord entre eux. Le cas exact "a la limite" n'a pas ete revu a
+      l'ecran : test_a_dry_reserve_shows_next_weeks_collect,
+      test_dead_chip_and_note_say_the_same_moment.
+
+    3. "ICI" DANS LA BULLE D'UN LIEU.
+    - Cause : "ici : -7" voulait dire la ou est la bande, sous une souris
+      posee ailleurs.
+    - Correction (objectifs._march_chips_steps) : l'icone des gens et "s'il
+      reste : -N" (un clan) / "si elle reste : -N" (la bande, la troupe) ;
+      un lieu pire que rester : "pire que rester (-N)".
+    - Joue : an6 et an6b (0006 a 0010) : "s'il reste : -12", "-8", "-7".
+    - La meme famille, laissee : sur les cartes d'evenement, "12 sem. (ici
+      12)" ; la carte nomme le clan, "ici" y est la ou il est.
+
+    4. LA BULLE D'UN LIEU NE SUIVAIT PAS LE TEMPS QUI TOURNE.
+    - Cause : objectifs.march_chips rendait la valeur gardee pendant que
+      l'image de la semaine se fait, et Play._plan_frame ne fait rien quand
+      le monde calcule : rien ne refaisait la bulle tant que le temps
+      tournait.
+    - Pourquoi on ne l'a pas vu : les tests et les parties pilotees
+      regardaient la bulle en pause.
+    - Correction : march_chips se souvient du lieu survole (_march_last) ;
+      l'image de la semaine (Renderer.remember_week_steps) refait ses
+      pastilles pour la semaine montree, en morceaux ; pendant que l'image
+      est prise, la bulle garde la sienne (gamestate.SCREEN_MEMOS,
+      "_march_hover").
+    - Joue : vitesse 1, la bulle passe de "4 sem." a "3 sem." pendant que le
+      temps tourne, et vaut ce que dit la pause ; vitesse 2, six secondes
+      la souris sur un lieu (an6b 0016 a 0021) : aucune image figee (pire
+      44 ms). Une image de 60 ms vue au premier essai, la machine chargee
+      par quatre preuves. Test : test_the_place_bubble_follows_the_week_
+      while_time_runs.
+
+    5. LA NOUVELLE DU RISQUE FAISAIT 5 LIGNES.
+    - Cause : une nouvelle n'avait qu'un texte, la phrase entiere.
+    - Correction : une nouvelle (et une ligne du Journal) a un detail
+      (log.LogEntry.detail, sauve s'il n'est pas vide) : la ligne dit
+      "Disette : le clan de Diar, -9 en hiver" (situations.disette_parts :
+      qui, combien, quand) ; la phrase entiere (les semaines, le conseil) est
+      dans la bulle, sur la nouvelle comme dans le Journal. Les alertes de
+      la colonne : une ligne ("Le clan de Diar : -9 en hiver"), mesuree en
+      gras. Les anciennes parties : "Risque : la disette." est encore lu.
+    - La meme famille : toutes les nouvelles et alertes de faim, de vivres,
+      d'hiver (test_the_hunger_lines_fit_one_line les mesure a la largeur
+      de l'ecran).
+    - Joue (an6b, vitesse 2, l'automne de l'an 6 ; 0021 a 0028) : la
+      nouvelle tient sur une ligne, sa bulle dit "vide dans environ 12
+      semaines, en plein hiver (environ 9 morts). Conseil : menez-le au
+      repere (3 lieues a l'ouest, 1 semaine de marche)" ; le Journal : une
+      ligne, la meme bulle.
+    - Imparfait : la bulle du Journal garde les semaines du jour ou la
+      nouvelle a ete ecrite (19 a la semaine 30) ; la nouvelle a l'ecran a
+      ete refaite pour la semaine montree (12 a la semaine 37). Les autres
+      paves du defaut 12 (la renommee du chef, les cartes) ne sont pas a moi.
+
+    6. UN POINT DE PLUS (le coordinateur, 2026-12-11, bloquant) : "dictionary
+       changed size during iteration", vu une fois par l'agent de l'arbre
+       dans test_a_new_winter_that_starves_is_a_new_famine.
+    - Cause : bands.movers_steps (la prevision en morceaux, mon commit
+      af266de) parcourait state.bands.values() et s'arretait a chaque yield.
+      Play._plan_frame garde ce travail d'une image a l'autre (la prevision
+      de l'ecran, les pastilles du lieu survole) ; entre deux images, une
+      semaine, une scission, Reunir, une mort font naitre ou mourir une
+      bande : le dictionnaire changeait sous la boucle, et Play._plan_frame
+      ne rattrape rien : le jeu tombait.
+    - Pourquoi on ne l'a pas vu : les tests menaient chaque calcul en
+      morceaux d'une traite (systems.drive) ou sur une partie immobile ; le
+      seul test qui fait naitre et mourir des bandes entre deux images ne
+      tombait que si le travail de l'ecran etait arrete juste dans cette
+      boucle (une fois sur beaucoup).
+    - La meme famille, cherchee dans tout ce qui se fait en morceaux (une
+      lecture du code : chaque boucle `for` d'un generateur qui contient un
+      yield, et ce qu'elle parcourt ; sondes8/boucles_vivantes.py) : 110
+      boucles ; 14 parcouraient une collection vivante de l'etat :
+        bands.movers_steps (state.bands : la prevision, les pastilles, le
+          plan ; entre deux images) : UNE COPIE, ET LES BANDES DISPARUES
+          SAUTEES ;
+        sim.collect_food_steps (deux boucles sur state.bands),
+        sim.update_exhaustion_steps, sim.apply_movement_steps (state.bands)
+          : la semaine du monde ; une copie, les bandes disparues sautees ;
+        sim.snapshot_steps (state.tribes, state.bands, state.sites : la
+          copie du debut de semaine) : une copie ;
+        learning.update_practice_steps (state.tribes ; et ses bandes,
+          sautees si elles ont disparu), learning._update_learning_steps
+          (state.tribes) : une copie, les peuples disparus sautes ;
+        influence.update_steps (world._influence, state.presence[...]) et
+          _overlaps_steps : une copie ;
+        persist.game_to_json_steps (world._influence, world._hex_season :
+          la sauvegarde) : une copie.
+      Les autres parcourent deja une copie (sorted, list, une liste faite
+      avant) ou une constante du code (systems.WEEKLY...). Sur ces copies de
+      bandes, les travaux de l'ecran qui durent d'une image a l'autre :
+        Play._plan_frame : la prevision et les pastilles du lieu gardent
+          leur bande ; partie entre deux images, le travail est jete (rien
+          d'elle a l'ecran) ;
+        le plan d'hiver (situations._plan_steps, _split_steps,
+          _land_search_steps : des listes faites avant) : il recommence des
+          que la partie change (situations.plan_keys : la semaine, les
+          bandes et les marches du peuple), avant chaque morceau ;
+        la prevision (bands.provisions_steps) et les pastilles (objectifs.
+          march_chips_steps) ne gardent leur resultat que si la partie n'a
+          pas change pendant le calcul (_shown_key, _march_stamp) : rien de
+          faux a l'ecran ;
+        l'image de la semaine (Renderer.remember_week_steps) : faite pendant
+          que le temps attend (TickRunner : aucun ordre au milieu) ; une
+          bande partie est sautee quand meme ;
+        le dessin en morceaux (globe_draw : les tuiles, les bandes de
+          l'image, le brouillard) parcourt ses propres tableaux, pas l'etat.
+      La semaine du monde, elle, ne voit jamais un ordre au milieu
+      (TickRunner.after : l'ordre attend la fin du pas) ; ses copies ne
+      changent rien (l'empreinte, ci-dessous).
+    - LA REGLE (pour docs/code/ajouter-un-systeme.txt, section 4, au theme
+      du calcul en morceaux ; je n'y touche pas) : "Une boucle d'un calcul en
+      morceaux (un generateur : la semaine du monde, un plan, une
+      prevision, des pastilles, un dessin) ne parcourt jamais une collection
+      vivante de l'etat (state.bands, state.tribes, state.sites,
+      world._influence...) quand elle s'arrete a un yield : elle parcourt une
+      copie (list, sorted), et saute ce qui a disparu entre deux morceaux
+      (state.bands.get(b.id) is not b). Un travail de l'ecran qui dure
+      d'une image a l'autre garde sa bande et se jette si elle est partie ;
+      son resultat ne se garde que si la partie n'a pas change pendant le
+      calcul." Le test tests/test_nombres.py::test_no_loop_in_pieces_walks_
+      a_living_collection la lit dans le code (il trouve les 14 boucles sur
+      le code d'avant).
+    - Test qui echoue avant : test_a_band_born_or_gone_between_two_pieces_
+      breaks_nothing (une bande nait, au morceau suivant une autre part :
+      avant, "dictionary changed size during iteration" dans movers_steps ;
+      puis dans le jeu, Play._plan_frame arrete dans movers_steps, une bande
+      reunie : avant, la meme erreur sort de Play._plan_frame ; apres, rien
+      de la bande partie n'est garde).
+    - Joue (an6c, la partie de l'an 6 copiee) : scinder, reunir, Tab, la
+      souris sur un lieu, a la vitesse 5, jusqu'a la famine de l'hiver
+      (semaine 50) : deux scissions, deux reunions, aucune erreur au
+      journal du jeu ; la bulle du lieu suit.
+
+    PREUVES
+    - Le monde : identique, semaine par semaine (sondes7/preuve_t6q.py,
+      l'empreinte du monde sans le journal ; le robot 8 ans graine 1 : 417
+      semaines sur 417 ; le repos 6 ans graine 2 : 313 sur 313). Le
+      journal : seules les lignes du risque changent (robot 1, repos 5 :
+      "Risque : la disette. ..." devient "Disette : la bande d'Ilta, -22 en
+      hiver", la phrase en detail ; meme date, meme sorte, meme lieu, meme
+      numero).
+    - La prevision, fonction contre fonction (sondes6/prevision_contre.py,
+      746 lignes) : identique, sauf la cle nouvelle "next".
+    - Le plan d'hiver, fonction contre fonction (sondes7/plan_contre.py ;
+      trois parties du testeur : l'an 6, la sienne, la fin de l'an 6 ;
+      chacune trois fois, puis trois semaines plus tard deux fois) : PLANS
+      IDENTIQUES, sauf la cle nouvelle "goes" (5 conseils "scinder").
+    - L'empreinte (tools/empreinte.py check) avant l'enregistrement : robot
+      DIFFERENT a partir du tick 32, repos a partir du tick 14 : les
+      semaines des premieres lignes du risque (an 1, semaines 33 et 15) ;
+      enregistree, puis IDENTIQUE.
+    - Accents (tools/accents.py --dry) : 0 texte a changer.
+    - Les tests, avant la fusion (la suite entiere, 1358, la machine chargee
+      par les suites des autres agents) : 6 echouaient. Trois corriges : le
+      tutoriel trop long d'un signe ; deux tests qui cherchaient le delai
+      dans la ligne de l'alerte (il est dans sa bulle, point 5). test_notes
+      attend notes.py write (au coordinateur). Deux mesures de temps sous
+      la charge (test_carte_graphique::test_assez_rapide_pour_60_images,
+      test_pause_et_saison::test_a_march_stops_where_the_band_is : passe
+      seul). Apres la fusion avec essai/assemblage 6014dc5 : la suite.
+
+10.14 bis  APRES LA FUSION AVEC L'ASSEMBLAGE (2026-12-11)
+
+    LA FUSION (essai/assemblage 6014dc5 dans essai/nombres, 3a63ce3)
+    - events._chip_text : les deux intentions. La carte en donnees (l'arbre :
+      "ce qui est dit -> ce qui arrive") et les vivres qui arrivent (moi :
+      "+3 vivres (reserve presque pleine)", "rien (reserve pleine)").
+    - gamestate : la semaine montree du temps (shown_between_weeks,
+      shown_tick) gardee, et le detail d'une ligne du journal (note(...,
+      detail=)).
+    - partie._plan_frame : celui du temps (un travail de l'ecran repart quand
+      le moment de la partie change : la semaine, le pas, les lieux, chaque
+      bande, sa place et son chemin : Play._job_moment). Mes gardes de bande
+      partie y sont retirees (le moment les couvre : une bande nee ou partie
+      change le moment) ; mes copies et sauts dans les boucles en morceaux
+      restent (la semaine du monde en morceaux n'a pas de moment). Les deux
+      se completent.
+    - tests/test_arbre_et_textes_coupes : les attentes des deux.
+
+    CE QUE LA FUSION A CASSE, ET SA CORRECTION
+    - tests/test_pause_et_saison::test_a_pause_that_comes_alone_lets_the_
+      week_glide_to_its_end (du temps) echouait sur le code fusionne, a
+      chaque fois ; il passe sur 6014dc5. Cherche fichier par fichier dans
+      une copie de 6014dc5 : la cause est mon point 4. L'image de la semaine
+      (Renderer.remember_week_steps, l'ecran tenu) refaisait le lieu sous la
+      souris : un chemin et une prevision en morceaux ; sur une machine lente
+      (un morceau par image), la semaine montree attendait ce chemin, et les
+      bandes glissaient en retard. Pourquoi je ne l'ai pas vu : j'ai joue a la
+      vitesse de ma machine, ou ces morceaux tiennent dans une image.
+    - Corrige : le lieu sous la souris se refait ENTRE DEUX SEMAINES, un
+      travail du moteur (objectifs.march_redo_steps ; Play._week_done le
+      confie a sim.TickRunner.job), la partie immobile, en morceaux, APRES que
+      la semaine s'est montree ; pendant ce travail, la bulle garde ce
+      qu'elle disait ("_march_redo"). Le glissement n'attend plus rien. Le
+      test du point 4 (test_the_place_bubble_follows_the_week_while_time_
+      runs) le dit ainsi : l'image de la semaine ne le refait pas, le
+      travail d'entre deux semaines le refait, la bulle garde l'ancien
+      pendant.
+    - REGLE (pour ajouter-un-systeme, section 4, avec celle des boucles en
+      morceaux) : "Ce que la souris montre ne se calcule pas dans l'image
+      tenue de la semaine (Play._week_picture) : elle ne prend que ce que
+      l'ecran montre a chaque semaine. Le reste se refait entre deux semaines
+      (un travail du moteur, TickRunner.job), et l'ecran garde l'ancien
+      pendant."
+    - test_pause_et_saison::test_a_march_stops_where_the_band_is (du temps)
+      echoue aussi sur 6014dc5, dans une copie : 3 fois sur 3 (la bande hors
+      de la vue apres look_band_free, deux fois ; un clic sur la bande qui ne
+      l'arrete pas, une fois). Sur le code final : passe une fois, echoue 3
+      fois sur 3 ensuite, de meme. Pas de ce chantier : a trancher a
+      l'assemblage.
+
+    JOUE APRES LA FUSION (tools/partie_pilotee.py, 1536x864, copies des
+    parties du testeur, APPDATA isole, moteur full_speed)
+    - L'an 6 (m_an6) : le conseil "Scinder" choisit la moitie qui part (le
+      clan de Nemaemae, 24 : "-12 en hiver", "Au repere : 2 semaines") ; Tab :
+      Nearsen 25, Diar 14, la bande du chef 30. La "Pause : faim" du temps
+      vient a la semaine 21. Semaine 37 : la nouvelle "Disette : le clan de
+      Diar, -9 en hiver" tient sur une ligne, le detail sous la souris ; la
+      ligne du Journal a la meme bulle.
+    - DEFAUT TROUVE EN JOUANT (m_an6, semaine 47) : "Le clan de Nemaemae :
+      -15 cette s..." coupe dans la colonne de gauche. Pourquoi la methode ne
+      l'a pas vu : le test des lignes de la faim n'essayait qu'un nom court
+      ("Urraur"). La meme famille ailleurs : la nouvelle (300 points pour
+      286), et les autres alertes de la faim ("meurt de faim", "se remet de
+      la faim", "reserve a la limite", la troupe "la collecte ne suffit
+      pas"), avec un nom de 9 lettres (peoples.make_name : 9 au plus).
+      Corrige : une ligne qui ne tient pas perd "le clan de"
+      (situations.short_who : "Nemaemae : -15 cette semaine", "Disette :
+      Nemaemae, -15 ..."), la ligne entiere dans la bulle ; la troupe dit
+      "collecte insuffisante". Le test (test_the_hunger_lines_fit_one_line)
+      essaie des noms de 6, 8 et 9 lettres et chaque alerte de la faim dans
+      sa police. Rejoue (m_an6b, les 57 memes ordres) : la ligne entiere ;
+      l'image d'avant et d'apres cote a cote ; la bulle donne la phrase.
+    - DEFAUT TROUVE EN JOUANT (sa partie, m_sa, an 1 semaine 43) : sous la
+      jauge "epuises dans 12 sem.", a cote la pastille "-4 en hiver" ; et la
+      collecte "-0 de plus / sem." en vert, la reserve qui baisse. Corrige :
+      la note de la jauge prend le moment de la pastille
+      (situations.dead_moment) : "vide en hiver (12 sem.)" ; "epuises dans N
+      sem." seulement bientot, avant l'hiver, ou sans hiver. La collecte :
+      un manque de moins d'un vivre dit "il manque moins de 1 / sem."
+      (alerte) ; un surplus de moins d'un vivre, "tout juste assez".
+    - Rejoue sur le code final (m_sa2, sa partie, la souris sur un lieu, la
+      vitesse 1, puis Espace apres la "Pause : faim") : semaines 42, 43, 46,
+      48, 50, 52 ; la bulle passe de "s'il reste : -4" a "-3" avec la date ;
+      la jauge "vide en hiver (12 sem.)" puis "vide au printemps (8 sem.)" ;
+      a la semaine 48, la jauge, la pastille ("-3 au printemps"), l'alerte,
+      la nouvelle et la bulle disent la meme chose. La pire image : 32 ms.
+
+    PREUVES APRES LA FUSION
+    - L'empreinte (tools/empreinte.py check) : robot IDENTIQUE sur 417
+      semaines, repos IDENTIQUE sur 313, sur 3a63ce3 et sur le code final.
+    - Le plan d'hiver, fonction contre fonction (15 plans) : identiques, sauf
+      "goes". La prevision (746 lignes) : identique, sauf "next".
+    - Accents (--dry) : 0 texte a changer.
+    - Les tests des fichiers touches (test_nombres, test_hivers,
+      test_arbre_et_textes_coupes, test_promesses_et_bords,
+      test_corrections_testeur, test_tutoriel, test_pause_et_saison,
+      test_le_temps_et_les_gestes, test_image_du_geste, test_architecture,
+      test_moteur, test_corrections_moteur) : 309 passent, 2 echouent (les
+      deux de l'assemblage dits ici). Deux tests de
+      test_nombres lisaient la fin de "ligne | bulle" : ils lisent la ligne.
+      test_promesses_et_bords::test_closing_tribe_gives_back_the_view_or_
+      keeps_the_players echoue : le tour 7 du temps (8feb4c2, "la camera ne
+      bouge jamais seule") a retire le glissement de la vue a l'ouverture de
+      Tribu, ce test l'attend encore ; il echoue de meme sur 6014dc5 ; a
+      trancher a l'assemblage. La suite entiere n'a pas ete relancee apres
+      la fusion.
+
+    CE QUI RESTE IMPARFAIT
+    - La carte du grand troupeau dans sa partie n'a pas ete rejouee apres la
+      fusion (le test seulement) : l'evenement ne revenait pas.
+    - La bulle du lieu change une image ou deux apres la date sur une
+      machine lente (le travail d'entre deux semaines) ; la semaine
+      suivante attend ce travail (le temps un peu plus lent, la souris sur un
+      lieu, sur une machine lente).
+    - Les cartes d'evenement disent encore "(ici N)" a cote d'un nombre.
+    - La camera ne va pas au repere apres Scinder (la moitie est choisie, le
+      repere marque ; la vue ne bouge pas : la regle du temps).
+    - La bulle d'une ligne du Journal garde les semaines du jour ou la
+      nouvelle a ete ecrite.
+    - Le README dit encore "vivres (en semaines)" (pas touche : au
+      coordinateur).
+    - test_notes attend notes.py write (au coordinateur) ; deux mesures de
+      temps echouent sous la charge de la machine (passent seules).

@@ -729,11 +729,19 @@ def empty_note(band, prov: dict) -> str:
     if walk and out <= walk:
         return f"vide en chemin ({out} sem.)"
     when = situations.when_empty(prov, True, short=True)
-    if out <= 4 or short_now(band, prov) or prov["winter_in"] == 0 or when in ("", ", avant même l'hiver"):
-        return f"épuisés dans {out} sem."
-    if when == ", au printemps maigre":
-        return f"vide après l'hiver ({out} sem.)"
-    return f"vide en hiver ({out} sem.)"
+    # A SEC AUJOURD'HUI (2026-12-10, tour 7, le testeur : 0 vivres et "vide en
+    # hiver (46 sem.)") : elle se vide DE NOUVEAU plus tard.
+    again = "de nouveau " if prov.get("stock", 1) < 1 and band.stock < 1 else ""
+    # LE MEME MOMENT QUE LA PASTILLE DES MORTS (situations.dead_moment ; joue
+    # le 2026-12-11, tour 7, sa partie : "epuises dans 12 sem." sous la jauge,
+    # "-4 en hiver" a cote) : une saison, "vide en hiver (12 sem.)" ; sinon
+    # (bientot, avant l'hiver, pas d'hiver), "epuises dans N sem.". "vide
+    # apres l'hiver" rassurait (le testeur, tour 7) : c'est le printemps
+    # maigre, avant que la collecte ne nourrisse de nouveau.
+    moment = situations.dead_moment(prov)
+    if moment in ("en hiver", "au printemps"):
+        return f"{again}vide {moment} ({out} sem.)"
+    return f"{again}épuisés dans {out} sem."
 
 
 def dip_parts(prov: dict) -> tuple | None:
@@ -800,12 +808,24 @@ def _band_food(state, band) -> dict | None:
     line = _food_line(state, band, prov, verdict, brief, record)
     chips = food_chips(state, band, prov, verdict, tips)
     rows = food_rows(state, band, prov, verdict, tips, record)
-    # La collecte : aujourd'hui, et l'hiver d'ici s'il est plus maigre.
+    # La collecte : aujourd'hui, et l'hiver d'ici s'il est plus maigre. A SEC
+    # (2026-12-10, tour 7, le testeur : 0 vivres, "il manque 1 / sem." et "a
+    # la limite") : celle de la semaine qui vient (bands.forecast "next"),
+    # celle qui decide de la faim, comme la prevision et la note.
+    dry = band.stock < 1 and prov.get("stock", 1) < 1 and not walk and prov.get("larder", 0) < 1
+    if dry and prov.get("next") is not None:
+        now = prov["next"]
     gap = need - now
     if gap >= 0.5:
         c_tone, c_note = "mauvais", f"il manque {gap:.0f} / sem."
     elif prov["winter_in"] and winter < need:
         c_tone, c_note = "alerte", f"l'hiver : {winter:.0f} / sem."
+    elif gap > 0:
+        # Moins d'un vivre de manque (joue le 2026-12-11, tour 7 : "-0 de plus
+        # / sem." en vert, et la reserve qui baissait).
+        c_tone, c_note = "alerte", "il manque moins de 1 / sem."
+    elif gap > -0.5:
+        c_tone, c_note = "bon", "tout juste assez"
     else:
         c_tone, c_note = "bon", f"{-gap:.0f} de plus / sem."
     c_rows = collect_rows(state, band, prov)
@@ -816,6 +836,7 @@ def _band_food(state, band) -> dict | None:
     winter_need = weeks * max(0.0, need - winter) if weeks and prov["winter_in"] is not None else 0.0
     return {
         "verdict": verdict, "tone": tone, "note": note, "line": francais.relire(line), "chips": chips, "rows": rows,
+        "collect_now": now if dry else None,
         "tip": " ".join(text for text, _tone in rows), "winter_need": winter_need, "it": it,
         "collect_note": c_note, "collect_tone": c_tone, "collect_tip": c_tip, "collect_rows": c_rows, "advice_rows": a_rows, "prov": prov,
     }
@@ -853,7 +874,10 @@ def _food_line(state, band, prov, verdict, brief, record) -> str:
     if verdict in ("vide", "loin"):
         cap_w = situations.cap_weeks(prov)
         if situations.full_reserve(prov) and weeks > cap_w:
-            return f"Réserve pleine : {francais.nombre(cap_w, 'semaine')} de vivres ; l'hiver {there} en dure {weeks}."
+            # "Reserve pleine : 10 semaines de vivres" se lisait "elle est
+            # pleine", la jauge aux deux tiers (2026-12-10, tour 7, le testeur) :
+            # son plafond, en vivres comme la jauge, et l'hiver en semaines.
+            return f"Sa réserve tient au plus {prov['cap']} vivres, {francais.nombre(cap_w, 'semaine')} de vivres ; l'hiver {there} en dure {weeks}."
         # La collecte qui manque DES AUJOURD'HUI d'abord (le desert : "trop de
         # bouches l'hiver" n'est pas ce qui la vide maintenant).
         if not walk and prov["now"] < need - 0.5:
@@ -905,17 +929,57 @@ def march_chips(state, band, goal, aim=None) -> list:
     if promised is not None:
         return promised
     box = state.__dict__.setdefault("_march_hover", {})
+    # LE LIEU SOUS LA SOURIS (2026-12-10, tour 7, le testeur : "Y aller 6
+    # sem." le temps tournant, "4 sem." a la pause, la meme semaine) : il se
+    # refait a chaque semaine montree, entre deux semaines (march_redo_steps,
+    # Play._week_done) ; avant, rien ne le refaisait tant que le temps
+    # tournait. Seulement l'ecran.
+    state.__dict__["_march_last"] = (band.id, goal, aim)
     hit = box.get(_march_key(band, goal, aim))
     # Pendant qu'il se cherche : ce que ce lieu disait (un autre point).
     last = box.get((band.id, goal))
+    if screen_held(state):
+        # L'image de la semaine se prend : ce qui se montrait (gamestate.
+        # hold_screen), tout change dans la meme image.
+        hit = held_hit(state, "_march_hover", _march_key(band, goal, aim)) or hit
+        last = held_hit(state, "_march_hover", (band.id, goal)) or last
     if state.__dict__.get("_mid_step") or screen_held(state):
         return (hit or last)[1] if (hit or last) is not None else []
     if hit is not None and hit[0] == _march_stamp(state, band):
         return hit[1]
+    if state.__dict__.get("_march_redo") == (band.id, goal) and (hit or last) is not None:
+        # Il se refait (march_redo_steps) : ce qu'il disait, une image ou deux.
+        return (hit or last)[1]
     if state.__dict__.get("_forecast_work") is not None:
         state.__dict__["_march_wanted"] = (band.id, goal, aim)
         return last[1] if last is not None and last[0] == _march_stamp(state, band) else []
     return systems.drive(march_chips_steps(state, band, goal, aim))
+
+
+def march_redo_steps(state):
+    """LE LIEU SOUS LA SOURIS SE REFAIT A CHAQUE SEMAINE MONTREE (2026-12-10,
+    tour 7, le testeur : "Y aller 6 sem." tant que le temps tournait, "4
+    sem." a la pause). Un travail du moteur (sim.TickRunner.job ; Play.
+    _week_done le confie) : ENTRE DEUX SEMAINES, la partie immobile, en
+    morceaux, apres que la semaine s'est montree. Pas dans l'image de la
+    semaine (2026-12-11, la fusion avec le temps : l'ecran tenu attendait le
+    chemin du lieu, et les bandes glissaient en retard, sur une machine
+    lente des images durant). Pendant qu'il se fait, la bulle garde ce
+    qu'elle disait (march_chips, "_march_redo"). Rend None : rien sous la
+    souris."""
+    hover = state.__dict__.get("_march_last")
+    band = state.bands.get(hover[0]) if hover is not None else None
+    if band is None or band.tribe_id != state.viewer or band.village or band.population <= 0:
+        return None
+    return _march_redo(state, band, hover[1], hover[2])
+
+
+def _march_redo(state, band, goal, aim):
+    state.__dict__["_march_redo"] = (band.id, goal)
+    try:
+        yield from march_chips_steps(state, band, goal, aim)
+    finally:
+        state.__dict__.pop("_march_redo", None)
 
 
 def _march_key(band, goal, aim) -> tuple:
@@ -1009,10 +1073,14 @@ def _march_chips_steps(state, band, goal, aim=None):
     elif there["winter_in"] is not None:
         chips.append(("hiver", "passe l'hiver là-bas", "gain"))
     stay = here.get("dead", 0) if here is not None and not band.path else None
+    # "ICI" ETAIT AMBIGU (2026-12-10, tour 7, le testeur : "ici : -7" dans la
+    # bulle d'un autre lieu, la souris dessus) : ce que couterait de RESTER,
+    # avec l'icone des gens (la bande), jamais "ici".
+    stays = "si elle reste" if _she(state, band) == "elle" else "s'il reste"
     if stay is not None and stay > dead:
-        chips.append(("vivres", f"ici : −{stay}", "neutre"))
+        chips.append(("gens", f"{stays} : −{stay}", "neutre"))
     elif stay is not None and dead > stay:
-        chips.append(("vivres", "pire qu'ici", "perte"))
+        chips.append(("gens", f"pire que rester (−{stay})" if stay else "pire que rester", "perte"))
     lift = sites.lift_on_leave(state, band)
     if lift is not None and goal != band.position:
         chips.append(lift_chip(lift))
@@ -1048,7 +1116,10 @@ def food_chips(state, band, prov, verdict, tips) -> list:
         elif verdict not in ("vide", "faim"):
             chips.append(("hiver", "passe l'hiver là-bas", "gain"))
     elif verdict in ("vide", "juste", "faim", "loin") and dead:
-        chips.append(("danger", f"−{dead} cet hiver" if verdict != "faim" else f"−{dead} à venir", "perte"))
+        # Le moment de la note (situations.dead_moment ; 2026-12-10, tour 7 :
+        # "vide apres l'hiver" et "-3 cet hiver" sur la meme fiche).
+        when = situations.dead_moment(prov) if verdict != "faim" else "à venir"
+        chips.append(("danger", f"−{dead} {when or 'à venir'}", "perte"))
     elif verdict == "juste":
         chips.append(("vivres", f"au plus bas {prov['low']}", "alerte"))
     if band.path:
@@ -1166,7 +1237,7 @@ def food_rows(state, band, prov, verdict, tips, record="") -> list:
         if not walk and now < need - 0.5:
             why = f"Cause : la collecte d'ici ne {it} nourrit pas ({now:.0f} / sem. pour {need:.0f})"
         elif situations.full_reserve(prov) and weeks:
-            why = f"Cause : réserve pleine ({cap_w} sem.), l'hiver en dure {weeks}" if cap_w < weeks else "Cause : même pleine, sa réserve ne passe pas l'hiver"
+            why = f"Cause : sa réserve tient au plus {cap_w} sem., l'hiver en dure {weeks}" if cap_w < weeks else "Cause : même pleine, sa réserve ne passe pas l'hiver"
         elif prov.get("crowded"):
             why = f"Cause : trop de bouches l'hiver ({winter:.0f} vivres / sem. pour {need:.0f})"
     if record and verdict != "faim":
@@ -1306,11 +1377,13 @@ def _share_words(state, band) -> str:
 
 
 def _empty_words(prov: dict) -> str:
-    """"vivres epuises dans environ N sem." ; "vivres epuises" quand la
-    reserve est deja a 0 (bands.emptied)."""
+    """L'alerte en donnees, comme la nouvelle (situations.loss_words ;
+    2026-12-10, tour 7, le testeur : "vivres epuises dans environ..." coupe
+    dans la colonne) : "-13 en hiver" ; "vivres epuises" quand la reserve est
+    deja a 0 (bands.emptied)."""
     if emptied(prov):
         return "vivres épuisés"
-    return f"vivres épuisés dans {francais.environ(prov['out'], 'sem.', 'sem.')}"
+    return situations.loss_words(prov) or f"vivres épuisés dans {francais.environ(prov['out'], 'sem.', 'sem.')}"
 
 
 def _alertes(state, tribe) -> list[dict]:
@@ -1395,7 +1468,7 @@ def _alertes(state, tribe) -> list[dict]:
             if prov is not None and prov["out"] is not None:
                 text = f"{what} {francais.de(who)} : " + _empty_words(prov)
             else:
-                text = f"{what} {francais.de(who)} : la collecte ne suffit pas"
+                text = f"{what} {francais.de(who)} : collecte insuffisante"
             out.append({
                 "key": f"faim:{band.id}", "text": text, "tone": "alerte", "icon": "famine", "action": f"tribe_see:{band.id}",
                 "tip": view["line"] if view is not None else "",

@@ -841,6 +841,9 @@ def _hunt_gain(state, tid, _t):
     site, band = _seat(state, tid)
     if band is None:
         return [line]
+    # En vivres, comme la fiche et la jauge (2026-12-10, tour 7, le testeur :
+    # "+6 sem. de vivres" sur une carte, 199 vivres sur la fiche).
+    line = f"Vivres : {lo * band.population:.0f} à {hi * band.population:.0f} (plus il y a de gibier, plus on en rapporte)"
     room = max(0.0, stock_max(band, state) - band.stock)
     if room >= min(hi * band.population - 0.5, 0.9 * hi * band.population):
         return [line]

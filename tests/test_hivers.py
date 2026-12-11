@@ -218,8 +218,10 @@ def test_a_full_reserve_says_why_it_does_not_last_and_what_helps():
     weeks = local_winter_weeks(st.world, band.position)
     assert weeks > 10 and bands.food_verdict(prov) in ("vide", "juste"), prov
     said = _said(st, band)
-    cause = f"Réserve pleine : 10 semaines de vivres ; l'hiver ici en dure {weeks}"
-    assert cause in said and f"Cause : réserve pleine (10 sem.), l'hiver en dure {weeks}" in said, said
+    # Son plafond, en vivres comme la jauge ; jamais "Reserve pleine" quand
+    # elle ne l'est pas (2026-12-10, tour 7, le testeur).
+    cause = f"Sa réserve tient au plus {prov['cap']} vivres, 10 semaines de vivres ; l'hiver ici en dure {weeks}"
+    assert cause in said and f"Cause : sa réserve tient au plus 10 sem., l'hiver en dure {weeks}" in said, said
     assert "plus riche" not in said and "emplissez" not in said, said
     # Fumage ne s'etudie pas encore (un hiver a traverser) : pas conseille
     # (avant ce tour : "Apprenez Fumage et sechage" quand meme).

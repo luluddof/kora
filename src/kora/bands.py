@@ -565,7 +565,13 @@ def movers_steps(state: GameState, band: Band):
     world = state.world
     span = 2 * FORAGE_RADIUS + 2 + len(band.path)
     out = {}
-    for other in state.bands.values():
+    # UNE COPIE, ET LES BANDES DISPARUES SAUTEES (2026-12-11, tour 7 : la
+    # boucle s'arrete a chaque yield ; entre deux morceaux, une semaine, une
+    # scission, une mort font naitre ou mourir une bande, et le dictionnaire
+    # changeait sous la boucle : "dictionary changed size during iteration").
+    for other in list(state.bands.values()):
+        if state.bands.get(other.id) is not other:
+            continue
         if other.id == band.id or other.population <= 0 or not other.path or other.village:
             continue
         if hex_distance_wrapped(other.position, band.position, world.width, world.wrap_x) > span + len(other.path):
@@ -827,6 +833,11 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
     dip, dip_at, back_at = stock_at, 0, None
     winter_in = winter_end = lean_end = None
     winter_gain = None
+    # LA COLLECTE DE LA SEMAINE QUI VIENT ("next" ; 2026-12-10, tour 7, le
+    # testeur : 0 vivres, "il manque 1 / sem." et "a la limite" : la collecte
+    # d'aujourd'hui manquait d'un vivre, celle de la semaine qui vient, qui
+    # decide de la faim, suffisait). La fiche la dit quand la reserve est a sec.
+    gain1 = None
     for k in range(1, LEAN_HORIZON + 1):
         if k % FORECAST_SLICE == 1 or (walkers or (route and k <= len(route) + 1)):
             # Apres la mise en place, puis toutes les FORECAST_SLICE
@@ -842,6 +853,8 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
         elif winter_in is not None and winter_end is None:
             winter_end = k - 1
         gain = gather(k, season, pop)
+        if k == 1:
+            gain1 = gain
         if season is Season.HIVER and winter_gain is None:
             winter_gain = gain
         if winter_end is not None and gain >= pop and k > len(route):
@@ -895,7 +908,7 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
         "out": out, "short": round(short), "low": round(low), "low_at": low_at,
         "winter_in": winter_in, "winter_end": winter_end, "winter_weeks": local_winter_weeks(world, goal),
         "lean_end": lean_end, "spring": lean_end,
-        "winter": winter_gain, "now": now, "need": pop0, "cap": round(cap_weeks * pop0), "stock": round(own),
+        "winter": winter_gain, "now": now, "next": now if gain1 is None else gain1, "need": pop0, "cap": round(cap_weeks * pop0), "stock": round(own),
         "walk": len(route), "dip": round(dip), "dip_at": dip_at, "back_at": back_at,
         # Des lieux trop cueillis la ou elle est (le creux : le pays se refait).
         "worn": any(world.exhaustion(h) < 1.0 for h in place(0)[0]),

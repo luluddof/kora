@@ -24,7 +24,7 @@ import pytest
 from src.kora import app, partie, partie_carte, render, sim, theme
 from src.kora.globe import view_params
 from src.kora.globe_draw import TILE_GRAINS, TILE_SUB, Planet, finish, reproject_plan
-from src.kora.layout import HUD_HEIGHT, TOKEN_LABEL_H, TOKEN_LABEL_W, spread_tokens
+from src.kora.layout import HUD_HEIGHT, TOKEN_GAP, TOKEN_LABEL_H, TOKEN_LABEL_W, spread_tokens
 from src.kora.mapgen import generate_world
 from src.kora.partie_carte import first_player_band
 from src.kora.render import FADE_FRAMES, Renderer
@@ -366,7 +366,8 @@ def test_neighbour_tokens_and_their_numbers_never_overlap():
         for b in keys[i + 1:]:
             ax, ay, ar = out[a]
             bx, by, br = out[b]
-            apart = abs(by - ay) >= max(ar + br + 2, TOKEN_LABEL_H) - 0.5 or abs(bx - ax) >= ar + br + TOKEN_LABEL_W
+            # Un vide qui se voit entre deux disques (2026-12-10, tour 7).
+            apart = abs(by - ay) >= max(ar + br + TOKEN_GAP, TOKEN_LABEL_H) - 0.5 or abs(bx - ax) >= ar + br + TOKEN_LABEL_W
             assert apart, (a, b, out)
     # Sans les nombres (de loin), seuls les disques s'ecartent.
     far = spread_tokens({1: (400.0, 300.0, 5.0), 2: (420.0, 300.0, 5.0)}, labels=False)

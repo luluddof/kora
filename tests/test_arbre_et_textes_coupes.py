@@ -771,8 +771,8 @@ def test_a_gain_the_reserve_cannot_hold_says_so():
     """« +6 sem. de vivres », et la reserve passait de 237 a 240 : elle etait
     presque pleine. La pastille et le detail le disent, en nombre ; une
     reserve pleine : « rien », et la pastille devient neutre. (2026-12-10,
-    septieme tour : la pastille dit la promesse puis ce qui en vient,
-    « +6 sem. de vivres → +3 vivres » ; le pourquoi dans le detail.)"""
+    septieme tour : un nombre, celui qui arrive, « +3 vivres (réserve
+    presque pleine) » ; la phrase dans le detail.)"""
     from src.kora.bands import stock_max
     st, _p = _play(size=(1280, 720))
     inst = _event(st, "source")
@@ -781,15 +781,21 @@ def test_a_gain_the_reserve_cannot_hold_says_so():
     opt = events.Option("Partager", effects=(("stock", 6),))
     band.stock = full - 3.2
     chips = events.summary_chips(st, inst, opt)
-    assert chips[0][0].endswith("→ +3 vivres"), chips
+    # UN nombre, celui qui arrive, en vivres (2026-12-10, tour 7, le testeur :
+    # "+6 sem. de vivres (... : +3 vivres seulement)") ; le pourquoi en deux
+    # mots, la phrase dans la bulle sans la redire (l'arbre, tour 7 : une
+    # pastille, pas une phrase).
+    assert chips[0][0] == "+3 vivres (réserve presque pleine)", chips
     assert chips[0][1] == "gain", chips
-    assert any(d.startswith("Moins que promis aujourd'hui :") for d in events.details(st, inst, opt)), events.details(st, inst, opt)
+    lines = events.details(st, inst, opt)
+    assert "Sa réserve est presque pleine : elle n'en prendra pas plus." in lines, lines
+    assert not any(chips[0][0] in d for d in lines[1:]), lines
     band.stock = full
     chips = events.summary_chips(st, inst, opt)
-    assert chips[0][0].endswith("→ rien") and chips[0][1] == "neutre", chips
+    assert chips[0][0] == "rien (réserve pleine)" and chips[0][1] == "neutre", chips
     # De la place, ou presque tout arrive (9 sur 10) : rien a dire.
     band.stock = 0.0
-    assert "→" not in events.summary_chips(st, inst, opt)[0][0]
+    assert events.summary_chips(st, inst, opt)[0][0] == f"+{6 * band.population} vivres"
     band.stock = full - 0.95 * 6 * band.population
     assert "→" not in events.summary_chips(st, inst, opt)[0][0], events.summary_chips(st, inst, opt)
     # Le jeu ne change pas : la reserve prend ce qu'elle peut.

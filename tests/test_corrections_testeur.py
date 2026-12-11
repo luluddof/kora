@@ -175,7 +175,7 @@ def test_famine_is_announced_weeks_before_the_first_death():
     warned = alerted = dead = None
     for _ in range(70):
         sim.tick(st)
-        if warned is None and any(e.text.startswith("Risque : la disette") for e in st.log.entries):
+        if warned is None and any(e.text.startswith(situations.DISETTE_HEAD) for e in st.log.entries):
             warned = st.tick_count
         st.__dict__.pop("_objectifs", None)
         if alerted is None and any(a["key"].startswith("faim:") for a in objectifs.alertes(st)):

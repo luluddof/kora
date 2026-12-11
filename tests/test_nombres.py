@@ -82,7 +82,7 @@ def test_the_card_does_not_reassure_in_autumn():
     food, collect = gauges["Vivres"], gauges["Collecte"]
     # La note dit ce qui la vide, et quand (troisieme tour : "epuises dans 30
     # sem." sous les vivres, en plein ete, se lisait comme une fuite).
-    assert food["note"] in (f"vide en hiver ({prov['out']} sem.)", f"vide après l'hiver ({prov['out']} sem.)"), food["note"]
+    assert food["note"] in (f"vide en hiver ({prov['out']} sem.)", f"vide au printemps ({prov['out']} sem.)"), food["note"]
     # La collecte annonce l'hiver, jamais "N de plus" a l'automne seul.
     assert collect["note"] == f"l'hiver : {prov['winter']:.0f} / sem.", collect["note"]
     assert "de plus" not in collect["note"]
@@ -93,7 +93,10 @@ def test_the_card_does_not_reassure_in_autumn():
     # coutera ; une ligne courte (la cause, en nombres) ; le delai dans la
     # bulle, le meme que la jauge, et jamais un autre.
     chips = render.band_chips(st, band, info)
-    assert ("danger", f"−{prov['dead']} cet hiver", "perte") in chips and prov["dead"] >= 1, chips
+    # Le moment de la note (2026-12-10, tour 7 : "vide apres l'hiver" et "-3
+    # cet hiver" sur la meme fiche).
+    moment = food["note"].split(" (")[0].removeprefix("vide ")
+    assert ("danger", f"−{prov['dead']} {moment}", "perte") in chips and prov["dead"] >= 1, (chips, food["note"])
     text, _col, tip = render.band_slot(st, band, info)
     assert all(w == prov["out"] for w in _weeks_in(text)), text
     assert tip and any(row[0].startswith(f"Vide dans {prov['out']} sem.") for row in tip), tip
@@ -106,7 +109,11 @@ def test_the_same_number_everywhere():
     card = next(g for g in render.band_gauges(st, band, info) if g["label"] == "Vivres")["note"]
     # La place fixe : le delai est dans sa bulle (sa ligne courte dit la cause).
     slot = " ".join(row[0] for row in render.band_slot(st, band, info)[2])
-    alert = next(a for a in objectifs.alertes(st) if a["key"] == f"faim:{band.id}")["text"]
+    # L'alerte : une ligne, les morts et le moment (2026-12-10, tour 7 : "une
+    # ligne au plus : un nombre, son sens") ; le delai dans sa bulle.
+    row = next(a for a in objectifs.alertes(st) if a["key"] == f"faim:{band.id}")
+    assert not _weeks_in(row["text"]), row["text"]
+    alert = row["tip"]
     top = " ".join(t for t, _c, _r in next(a for a in render.hud_accounts(st) if a["key"] == "vivres")["tip"])
     for where, text in (("la jauge", card), ("la fiche", slot), ("l'alerte", alert), ("la barre", top)):
         assert out in _weeks_in(text), (where, out, text)
@@ -272,7 +279,8 @@ def _shown(st, band) -> dict:
     l'alerte de la colonne de gauche, la barre du haut."""
     info = band_summary(st, band.id)
     gauge = next(g for g in render.band_gauges(st, band, info) if g["label"] == "Vivres")
-    alert = next((a["text"] for a in objectifs.alertes(st) if a["key"] == f"faim:{band.id}"), "")
+    # L'alerte : sa ligne et sa bulle (le delai est dans la bulle : tour 7).
+    alert = next((a["text"] + " | " + a.get("tip", "") for a in objectifs.alertes(st) if a["key"] == f"faim:{band.id}"), "")
     return {
         "jauge": gauge["note"], "fiche": render.band_slot(st, band, info)[0], "alerte": alert,
         "barre": objectifs.food_state(st, st.viewer)["text"],
@@ -480,7 +488,7 @@ def test_at_the_limit_is_said_as_a_risk_everywhere():
         shown = _shown(st, band)
         assert shown["jauge"] == "à la limite", shown
         assert shown["fiche"].startswith("À la limite"), shown
-        assert shown["alerte"].endswith("réserve à la limite"), shown
+        assert shown["alerte"].split(" | ")[0].endswith("réserve à la limite"), shown
         assert shown["barre"].startswith("À la limite"), shown
         if empty:
             assert "tomberait à zéro" in shown["fiche"], shown
@@ -552,7 +560,7 @@ def test_the_food_count_of_the_bar_shows_the_band_in_danger():
     assert food["badge"] >= 1, food
     texts = [t for t, _c, _r in food["tip"]]
     assert texts[1].startswith("Les vivres de "), texts
-    assert any(re.search(r" vivres, (épuisés dans|vide en hiver|vide après l'hiver) ", t) for t in texts[2:]), texts
+    assert any(re.search(r" vivres, (épuisés dans|vide en hiver|vide au printemps) ", t) for t in texts[2:]), texts
     assert texts[-1].startswith("En tout : "), texts
 
 
@@ -686,7 +694,7 @@ def test_an_empty_reserve_is_said_empty():
     assert bands.food_verdict(prov) == "vide" and bands.emptied(prov)
     shown = _shown(st, band)
     assert shown["jauge"] == "épuisés", shown
-    assert shown["alerte"].endswith(": vivres épuisés"), shown
+    assert shown["alerte"].split(" | ")[0].endswith(": vivres épuisés"), shown
     assert shown["barre"].startswith("Les vivres de la bande d'Ilta sont épuisés : la faim vient cette semaine"), shown
     assert "la faim vient cette semaine" in shown["fiche"], shown
     food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
@@ -1087,12 +1095,12 @@ def test_the_split_marker_hover_says_what_the_advice_promises():
         texts = [label for _i, label, _t in chips]
         assert texts[0] == f"{mark['weeks']} sem.", (chips, mark)
         winter = "à la limite là-bas" if mark["verdict"] == "juste" else "passe l'hiver là-bas"
-        assert winter in texts and "pire qu'ici" not in texts, chips
+        assert winter in texts and "pire que rester" not in texts, chips
         assert not any(label.endswith("là-bas") and label.startswith("−") for label in texts), chips
         assert ("scinder", "scinder d'abord", "conseil") in chips, chips
         # La bande entiere sur ce chemin (l'ancien survol) : ce qu'il disait.
         whole.append([label for _i, label, _t in objectifs.systems.drive(objectifs._march_chips_steps(st, clan, mark["hex"]))])
-    assert any("pire qu'ici" in w or any(lb.startswith("−") for lb in w) for w in whole), whole
+    assert any("pire que rester" in w or any(lb.startswith("−") for lb in w) for w in whole), whole
     # Le survol dans le jeu : "Une moitie", puis les pastilles promises.
     play.selected = clan.id
     play._go_seen = ((clan.id, tip["marks"][0]["hex"]), play.now - 1.0)
@@ -1396,7 +1404,10 @@ def test_the_march_cost_shows_before_leaving_and_on_the_way(monkeypatch):
     dead_walk = int(cost.removeprefix("−").split()[0])
     assert dead_walk >= 1
     # Ici, elle en perdrait plus : la pastille le compare.
-    assert any(label.startswith("ici : −") for _i, label, _t in before), before
+    # Jamais "ici" (2026-12-10, tour 7 : "ici : -7" dans la bulle d'un autre
+    # lieu) : ce que couterait de rester, l'icone des gens.
+    assert any(i == "gens" and label.startswith(("si elle reste : −", "s'il reste : −")) for i, label, _t in before), before
+    assert not any("ici" in label for _i, label, _t in before), before
     assert bands.set_goto(st, band.id, goal)
     for memo in ("_objectifs", "_forecast_shown", "_winter_plan"):
         st.__dict__.pop(memo, None)
@@ -1549,14 +1560,18 @@ def test_the_risk_news_counts_down_or_leaves():
     st, play, band = _autumn()
     risk = situations.disette_shown(st, st.viewer)
     assert risk
-    note(st, LogKind.SURVIE, "Risque : la disette. Le texte d'il y a quinze semaines.", to=st.viewer)
+    note(st, LogKind.SURVIE, f"{situations.DISETTE_HEAD}le texte d'il y a quinze semaines.", to=st.viewer, detail="Le détail d'alors.")
     _frames(play, 1)
-    toast = next(t for t in play.toasts if t["text"].startswith("Risque : la disette."))
+    toast = next(t for t in play.toasts if t["text"].startswith(situations.DISETTE_HEAD))
+    assert toast["tip"] == "Le détail d'alors.", toast
     play._week_done()
     # Les images qui suivent prennent l'image de la semaine finie (un travail
     # du TickRunner, l'ecran fige en attendant : 2026-12-08, cinquieme tour).
     play.runner.finish()
-    assert toast["text"] == f"Risque : la disette. {risk}", toast["text"]
+    head, text = situations.disette_shown_parts(st, st.viewer)
+    # Une ligne (2026-12-10, tour 7) : qui, combien, quand ; la phrase du jour
+    # dans la bulle.
+    assert text == risk and toast["text"] == f"{situations.DISETTE_HEAD}{head}" and toast["tip"] == risk, toast
     # Plus de risque (la reserve pleine sur une terre riche) : elle s'en va.
     band.stock = bands.stock_max(band, st)
     _shown_with(st, band, out=None, short=0, low=band.population * 3, low_at=10)
@@ -1701,8 +1716,8 @@ def test_the_famine_news_makes_its_plan_only_when_it_speaks():
     finally:
         st.__dict__.pop("_plan_later", None)
     assert me in st.__dict__.get("_winter_plan", {}) and pieces >= 10, pieces
-    said = [e.text for e in st.log.entries[before:] if e.text.startswith("Risque : la disette")]
-    assert len(said) == 1 and "Conseil : " in said[0], said
+    said = [e for e in st.log.entries[before:] if e.text.startswith(situations.DISETTE_HEAD)]
+    assert len(said) == 1 and "Conseil : " in said[0].detail and "Conseil" not in said[0].text, said
     assert st.situation_last.get(key) == st.tick_count
     # La meme nouvelle d'un coup, sans ecran ni plan garde : _risks fait le plan.
     with_screen = dict(situations.risks_of(st, me))["disette"]
@@ -1926,3 +1941,315 @@ def test_the_sight_scan_sees_what_the_whole_disk_sees():
         assert 0 < seen[0] < len(pts) and 0 < seen[1] < len(pts), seen
     narrow = make_filled_world(2 * SEE_RADIUS + 2, 40, Terrain.PLAINE, wrap_x=True)
     assert learning._seen_from(narrow, (10, 600), SEE_RADIUS, 0) is None
+
+
+# --- tour 7 (2026-12-10) : le testeur qui ne connait pas le code -------------------------
+
+
+def test_split_on_advice_shows_the_half_that_goes():
+    """Le testeur, quatre fois sur quatre : apres "Scinder" sur conseil, la
+    fiche montrait la moitie qui reste ; celle a envoyer etait un jeton colle
+    a l'autre. La moitie choisie est celle que le conseil envoie (situations.
+    _split_steps "goes"), et le plan refait apres le confirme : son premier
+    conseil est d'aller a un repere."""
+    from src.kora import situations
+    st, play, band, clan = _starving_next_to_the_chief()
+    tip = situations.plan_of(st, clan)[0]
+    assert tip["kind"] == "scinder" and tip["goes"], tip
+    before = set(st.bands)
+    play.selected = clan.id
+    play.band_action("split")
+    _frames(play, 2)
+    new = next(iter(set(st.bands) - before))
+    assert play.selected == (clan.id, new)[tip["goes"][0]], (play.selected, clan.id, new, tip["goes"])
+    for _ in range(300):
+        _frames(play, 1)
+        if not situations.plan_due(st, st.viewer):
+            break
+    _frames(play, 2)
+    first = situations.plan_of(st, st.bands[play.selected])[0]
+    assert first["kind"] in ("lieu", "site"), first
+
+
+def test_tab_goes_from_one_half_to_the_other_before_moving_on():
+    """Les deux moities d'une scission, au meme point : Tab passe de l'une a
+    l'autre avant d'aller a une autre bande (avant : par numero, l'autre
+    moitie venait en dernier) ; chaque bande une fois par tour."""
+    st, play, band, clan = _starving_next_to_the_chief()
+    half = bands.split_band(st, clan.id)
+    for start, other in ((half, clan.id), (clan.id, half)):
+        # Dans le jeu : la touche Tab (MapInput.band_action "next").
+        play.selected, play.tab_trail = start, []
+        seen = []
+        for _ in range(6):
+            play.band_action("next")
+            seen.append(play.selected)
+        # Ici les trois bandes sont au meme point (aucune n'a bouge) : Tab
+        # les passe toutes, l'autre moitie comprise, et tourne en rond.
+        assert other in seen[:2], (start, seen)
+        assert sorted(seen[:3]) == sorted([band.id, clan.id, half]) == sorted(seen[3:]), seen
+    # La bande du chef partie ailleurs : de l'une des moities, Tab va a l'autre.
+    band.fu, band.fv = band.fu + 40, band.fv
+    for start, other in ((half, clan.id), (clan.id, half)):
+        play.selected, play.tab_trail = start, []
+        play.band_action("next")
+        assert play.selected == other, (start, play.selected)
+
+
+def test_neighbour_tokens_leave_a_gap_you_can_see():
+    """Deux jetons au meme point (les moities d'une scission) : un vide entre
+    leurs disques (layout.TOKEN_GAP), pas deux ronds colles."""
+    from src.kora.layout import TOKEN_GAP, spread_tokens
+    out = spread_tokens({1: (400.0, 300.0, 9.0), 2: (400.0, 300.0, 9.0)})
+    (ax, ay, ar), (bx, by, br) = out[1], out[2]
+    assert abs(by - ay) - ar - br >= TOKEN_GAP - 0.5, out
+
+
+def test_the_place_bubble_follows_the_week_while_time_runs():
+    """Le testeur : "Y aller 6 sem." pendant que le temps tournait, "4 sem."
+    a la pause, la meme semaine. A chaque semaine montree, ce que couterait
+    d'aller au lieu sous la souris se refait, en morceaux, entre deux
+    semaines : un travail du moteur (objectifs.march_redo_steps, confie par
+    Play._week_done) ; pendant ce temps, la bulle garde ce qu'elle montrait.
+    Pas dans l'image de la semaine (2026-12-11, la fusion avec le temps :
+    l'ecran tenu attendait le chemin, les bandes glissaient en retard ;
+    tests/test_pause_et_saison::test_a_pause_that_comes_alone_lets_the_week_
+    glide_to_its_end)."""
+    from src.kora.gamestate import hold_screen
+    from src.kora.world import offset_to_axial, axial_to_offset
+    st, play, band = _autumn()
+    c, r = axial_to_offset(band.position)
+    goal = st.world.canonicalize(offset_to_axial((c + 5) % st.world.width, r))
+    st.clock.paused = True
+    first = objectifs.march_chips(st, band, goal)
+    assert first and st.__dict__["_march_last"] == (band.id, goal, None), first
+    _stay(st)
+    sim.tick(st)
+    hold_screen(st)
+    box = st.__dict__["_march_hover"]
+    stale = box[(band.id, goal)][0]
+    for _piece in play.renderer.remember_week_steps(st, band.id):
+        # Pendant l'image de la semaine : ce qui se montrait ; elle ne le
+        # refait pas (elle tiendrait l'ecran).
+        assert objectifs.march_chips(st, band, goal) == first
+    assert box[(band.id, goal)][0] == stale
+    st.__dict__.pop("_screen_hold", None)
+    # Entre deux semaines, le travail du moteur ; la bulle garde l'ancien.
+    redo = objectifs.march_redo_steps(st)
+    assert redo is not None
+    for _piece in redo:
+        assert objectifs.march_chips(st, band, goal) == first
+    assert "_march_redo" not in st.__dict__
+    assert box[(band.id, goal)][0] != stale and box[(band.id, goal)][0] == objectifs._march_stamp(st, band)
+    assert objectifs.march_chips(st, band, goal) == box[(band.id, goal)][1]
+    # Dans le jeu : la fin de la semaine le confie au moteur (Play._week_done).
+    play.selected = band.id
+    jobs = []
+    play.runner.job = lambda steps, done=None: jobs.append(steps)
+    play._week_done()
+    assert len(jobs) == 1
+
+
+def test_a_dry_reserve_shows_next_weeks_collect():
+    """Le testeur : le clan d'Illi, 0 vivres, "il manque 1 / sem." et "a la
+    limite". A sec, la collecte qui decide de la faim est celle de la semaine
+    qui vient (bands.forecast "next"), celle de la prevision : la jauge et
+    sa note la disent."""
+    st, play, band = _autumn()
+    band.stock = 0.0
+    prov = bands.provisions(st, band)
+    assert "next" in prov
+    need = prov["need"]
+    _shown_with(st, band, stock=0, now=need - 1.0, next=need + 0.2, out=None, short=0, low=0, low_at=1)
+    info = band_summary(st, band.id)
+    collect = {g["label"]: g for g in render.band_gauges(st, band, info)}["Collecte"]
+    assert "il manque" not in collect["note"] and collect["value"].startswith(f"{need + 0.2:.0f} /"), collect
+    _shown_with(st, band, stock=0, now=need + 3.0, next=need - 2.0, out=1, short=2, low=0, low_at=1, dead=1)
+    collect = {g["label"]: g for g in render.band_gauges(st, band, info)}["Collecte"]
+    assert collect["note"] == "il manque 2 / sem.", collect
+
+
+def test_dead_chip_and_note_say_the_same_moment():
+    """Le testeur : "vide apres l'hiver" sous la jauge (rassurant) et "-3 cet
+    hiver" a cote. La note et la pastille disent le meme moment
+    (situations.dead_moment) ; a sec, "de nouveau"."""
+    from src.kora import situations
+    st, play, band = _autumn()
+    prov = bands.provisions(st, band)
+    spring = _shown_with(st, band, out=prov["winter_end"] + 1 if prov.get("winter_end") else 30, dead=3, short=40)
+    if spring.get("winter_end") is None or spring.get("winter_in") is None:
+        return
+    view = objectifs.band_food(st, band)
+    assert situations.dead_moment(spring) == "au printemps", spring
+    assert view["note"].startswith("vide au printemps"), view["note"]
+    assert ("danger", "−3 au printemps", "perte") in view["chips"], view["chips"]
+    band.stock = 0.0
+    _shown_with(st, band, stock=0, out=spring["out"], dead=3, short=40)
+    assert objectifs.band_food(st, band)["note"].startswith("de nouveau vide au printemps"), objectifs.band_food(st, band)["note"]
+
+
+def test_a_news_with_a_detail_is_one_line_and_the_detail_is_kept():
+    """Le testeur : "Risque : la disette..." en cinq lignes dans les nouvelles
+    et le journal. Une ligne ; le detail dans la bulle (log.LogEntry
+    "detail"), garde par la sauvegarde."""
+    from src.kora import persist
+    from src.kora.gamestate import note
+    from src.kora.log import LogKind
+    st, play, band = _autumn()
+    long = "Le détail : " + "une phrase longue qui dit tout, " * 8
+    note(st, LogKind.SURVIE, "Disette : le clan de Diar, −13 en hiver", to=st.viewer, detail=long)
+    _frames(play, 2)
+    drawn = [(rect, t, lines) for rect, t, lines in play.renderer.toast_rects if t.get("tip")]
+    assert drawn and len(drawn[-1][2]) == 1, drawn
+    from src.kora.gamestate import log_of
+    mine = log_of(st, st.viewer)
+    log = persist._log_from_json(persist._log_to_json(mine))
+    assert log.entries[-1].detail == mine.entries[-1].detail and log.entries[-1].detail.startswith("Le détail"), log.entries[-1]
+
+
+def test_the_hunger_lines_fit_one_line():
+    """Une ligne au plus (le testeur, tour 7) : la ligne de la disette dans
+    les nouvelles, et l'alerte de la colonne, tiennent dans leur largeur
+    (render.draw_toasts : TOAST_W, moins l'icone et le "voir" ; la colonne :
+    render_objectifs.COL_W - 60), pour un nom long et chaque cas."""
+    from src.kora import situations
+    from src.kora.layout import TOAST_W
+    from src.kora.render_objectifs import COL_W
+    st, play, band = _autumn()
+    f = theme.font("petit")
+    base = {"out": 30, "dead": 13, "short": 200, "low": 0, "low_at": 30, "winter_in": 20, "winter_end": 33, "stock": 100, "walk": 0, "need": 50}
+    cases = [base, {**base, "out": 35}, {**base, "out": 1, "stock": 0}, {**base, "short": 5, "dead": 1}, {**base, "out": None, "short": 0, "low": 3, "low_at": 25}]
+    bold = theme.font("petit_gras")
+
+    def shown(font, text, width):
+        # Ce que l'ecran ecrit : la ligne, ou sans "le clan de" si elle ne
+        # tient pas (render.draw_toasts, render_objectifs).
+        return text if font.size(text)[0] <= width else situations.short_who(text)
+
+    # Joue le 2026-12-11 (tour 7) : "Le clan de Nemaemae : -15 cette s..." ;
+    # un nom de 9 lettres au plus (peoples.make_name), des lettres larges.
+    for name in ("Urraur", "Nemaemae", "Mamemamem"):
+        for prov in cases:
+            words = situations.loss_words(prov)
+            assert words, prov
+            head = shown(f, f"{situations.DISETTE_HEAD}le clan de {name}, {words}", TOAST_W - 74)
+            assert f.size(head)[0] <= TOAST_W - 74, head
+            # Une alerte grave s'ecrit en gras (render_objectifs.draw_alerts).
+            line = shown(bold, f"Le clan de {name} : {words}", COL_W - 60)
+            assert bold.size(line)[0] <= COL_W - 60, line
+        # Les autres alertes de la faim (objectifs.alertes, "faim:"), la meme
+        # famille : elles debordaient aussi avec un nom de 9 lettres.
+        # Chacune dans sa police (render_objectifs : gras si "danger").
+        for text, font in ((f"Le clan de {name} meurt de faim", bold), (f"Le clan de {name} se remet de la faim", f),
+                           (f"Le clan de {name} : réserve à la limite", f), (f"La troupe de {name} : collecte insuffisante", f)):
+            assert font.size(shown(font, text, COL_W - 60))[0] <= COL_W - 60, text
+    assert situations.short_who("Disette : la bande d'Ilta, −9 en hiver") == "Disette : Ilta, −9 en hiver"
+    assert situations.short_who("Le clan de Diar : −9 en hiver") == "Diar : −9 en hiver"
+
+
+
+def _inner(gen):
+    """Le generateur le plus profond ou une suite de morceaux est arretee."""
+    while gen.gi_yieldfrom is not None:
+        gen = gen.gi_yieldfrom
+    return gen.gi_code.co_name
+
+
+def test_a_band_born_or_gone_between_two_pieces_breaks_nothing():
+    """2026-12-11, tour 7 (l'agent de l'arbre, une fois : "dictionary changed
+    size during iteration" dans test_a_new_winter_that_starves_is_a_new_
+    famine) : la prevision en morceaux (bands.movers_steps) parcourait
+    state.bands, arretee a chaque yield ; une bande nee ou morte entre deux
+    morceaux (une semaine, une scission, Reunir) la faisait planter, et
+    Play._plan_frame ne rattrape rien : le jeu tombait. Ici, deux bandes en
+    marche pres d'elle ; arretee au milieu, une bande nait, une autre part,
+    puis la suite : pas d'erreur, rien de la bande partie, et rien de faux
+    garde pour l'ecran."""
+    from src.kora import systems
+    from src.kora.bands import _absorb
+    st, play, band, clan = _starving_next_to_the_chief()
+    a = st.bands[bands.split_band(st, clan.id)]
+    b = st.bands[bands.split_band(st, band.id)]
+    for m in (clan, a, b):
+        m.path = [Hex(m.position.q + 1, m.position.r)]
+    # La boucle elle-meme : une bande nait, au morceau suivant une autre part.
+    steps = bands.movers_steps(st, band)
+    next(steps)
+    born = copy.copy(clan)  # une bande nait (une scission, une famille qui arrive)
+    born.id = bands.new_band_id(st)
+    born.path = [Hex(born.position.q + 1, born.position.r)]
+    st.bands[born.id] = born
+    next(steps)
+    _absorb(st, band, b)
+    out = systems.drive(steps)
+    assert b.id not in out, out
+    # Dans le jeu : la prevision de l'ecran, entre deux images (Play.
+    # _plan_frame), arretee dans movers_steps ; une bande part (Reunir).
+    for gone_one, seen in ((born, band), (clan, clan)):
+        st.__dict__.pop("_forecast_shown", None)
+        st.__dict__.pop("_forecast_next", None)
+        a.path = [Hex(a.position.q + 1, a.position.r)]
+        job = (st, bands.provisions_steps(st, seen), seen.id, play._job_moment())
+        while _inner(job[1]) != "movers_steps":
+            next(job[1])
+        play._forecast_job, play._forecast_wanted = job, set()
+        _absorb(st, a if gone_one is clan else band, gone_one)
+        for _ in range(20):
+            play._plan_frame()
+            if play._forecast_job is None:
+                break
+        assert play._forecast_job is None
+        kept = st.__dict__.get("_forecast_shown", {}).get(seen.id)
+        if seen.id in st.bands:
+            # Gardee seulement si elle est celle de la partie d'apres.
+            assert kept is None or kept[0] == bands._shown_key(st, seen), kept
+        else:
+            assert kept is None, "rien de la bande partie"
+
+
+def _rooted_in_state(node) -> bool:
+    """`state.x`, `state.x.values()`, `world._y.items()`, `state.p[t].items()` :
+    une collection vivante de l'etat (pas une copie : list, sorted...)."""
+    import ast
+    if isinstance(node, ast.Call):
+        if isinstance(node.func, ast.Attribute) and node.func.attr in ("values", "items", "keys"):
+            return _rooted_in_state(node.func.value)
+        if isinstance(node.func, ast.Name) and node.func.id in ("enumerate", "zip", "reversed"):
+            return any(_rooted_in_state(a) for a in node.args)
+        return False
+    while isinstance(node, (ast.Attribute, ast.Subscript)):
+        node = node.value
+    return isinstance(node, ast.Name) and node.id in ("state", "world", "st")
+
+
+def test_no_loop_in_pieces_walks_a_living_collection():
+    """LA REGLE (2026-12-11, tour 7) : une boucle d'un calcul en morceaux (un
+    generateur : la semaine du monde, les plans, les previsions, les
+    pastilles, le dessin) ne parcourt jamais une collection vivante de l'etat
+    (state.bands, state.tribes, state.sites, world._influence...) quand elle
+    s'arrete a un yield : entre deux morceaux, une bande peut naitre ou
+    mourir. Une copie (list, sorted), et les bandes disparues sautees."""
+    import ast
+    from pathlib import Path
+
+    def inside(node):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+                continue
+            yield child
+            yield from inside(child)
+
+    def suspends(node):
+        return any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in inside(node))
+
+    bad = []
+    for f in sorted(Path("src/kora").glob("*.py")):
+        src = f.read_text(encoding="utf-8")
+        for fn in ast.walk(ast.parse(src)):
+            if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) or not suspends(fn):
+                continue
+            for n in inside(fn):
+                if isinstance(n, ast.For) and any(suspends(b) or isinstance(b, ast.Expr) and isinstance(b.value, (ast.Yield, ast.YieldFrom)) for b in n.body):
+                    if _rooted_in_state(n.iter):
+                        bad.append(f"{f.name}:{n.lineno} {fn.name} : {ast.get_source_segment(src, n.iter)}")
+    assert not bad, "\n".join(bad)
