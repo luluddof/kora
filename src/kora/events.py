@@ -1150,6 +1150,24 @@ def void_reason(state, inst, effect) -> str:
     return fn(state, inst, tribe, band, *args) if fn is not None else ""
 
 
+# Une option sans objet, en pastilles (_void_chips) : le pourquoi court,
+# en donnees ; la phrase entiere (_void_option) va dans la bulle.
+VOID_CHIPS = {
+    "goto_warm": lambda a: [Chip("aucune terre plus douce", "neutre", "hiver"), Chip(f"à moins de {francais.nombre(a[0], 'semaine')} de marche", "neutre")],
+    "goto_far": lambda a: [Chip("aucun lieu praticable", "neutre"), Chip(f"à {a[0]} à {a[1]} lieues", "neutre")],
+    "learn_boost": lambda a: [Chip("aucun savoir en cours", "neutre", "savoir"), Chip("touche T : en choisir un", "neutre")],
+}
+
+
+def _void_chips(state, inst, opt) -> list:
+    """Les pastilles d'une option sans objet (_void_option) : « sans effet
+    aujourd'hui », puis son pourquoi."""
+    kind = opt.effects[0][0]
+    make = VOID_CHIPS.get(kind)
+    why = make(opt.effects[0][1:]) if make is not None else [(void_reason(state, inst, opt.effects[0]), "neutre")]
+    return [("sans effet aujourd'hui", "perte")] + why
+
+
 def _void_option(state, inst, opt) -> str:
     """Le texte d'une option dont TOUS les effets sont sans objet (et rien
     d'autre : ni issues, ni suites) ; "" sinon."""
@@ -1876,12 +1894,18 @@ def _options_for(state, inst) -> list[dict]:
             if not check(state, inst, cond):
                 blocked = _require_text(cond)
                 break
+        chips_blocked = [(blocked, "perte")] if blocked else []
         if not blocked:
             blocked = _void_option(state, inst, opt)
+            chips_blocked = _void_chips(state, inst, opt) if blocked else []
         out.append(
             {
                 "label": _fmt(state, inst, opt.label),
                 "blocked": blocked,
+                # Le pourquoi en pastilles (la phrase entiere dans la bulle) :
+                # « Partir vers le soleil » ne se lisait pas, coupe par « ... »
+                # (2026-12-10, septieme tour, le testeur).
+                "blocked_chips": chips_blocked,
                 "summary": summarize(state, inst, opt),
                 "chips": summary_chips(state, inst, opt),
                 "details": details(state, inst, opt),
@@ -2082,10 +2106,23 @@ def _chip_text(state, inst, effect) -> str:
         return f"sans effet : {void}"
     said = _said(state, inst, effect, chip=True)
     short = short_reason(state, inst, effect) if said else ""
-    if short and short.endswith(NOTHING) and effect[0] in FOOD_KINDS:
-        # Rien n'entrera : pas de "+0 vivres", la raison seule.
-        return short
-    return f"{said} ({short})" if short else said
+    if not short:
+        return said
+    if effect[0] in FOOD_KINDS:
+        # UN NOMBRE, CELUI QUI ARRIVE, en vivres (2026-12-10, tour 7, le
+        # testeur : "+6 sem. de vivres (... : +3 vivres seulement)" : 6
+        # semaines ou 3 vivres ?) ; le pourquoi en deux mots, la phrase dans
+        # la bulle (details) ; une pastille, pas une phrase (l'arbre, tour 7).
+        one = short.startswith("sa ")
+        if short.endswith(NOTHING):
+            return "rien (réserve pleine)" if one else "rien (réserves pleines)"
+        return f"{said} (réserve presque pleine)" if one else f"{said} (réserves presque pleines)"
+    # BORNE (short_reason) : ce que la carte promet, puis ce qu'il en vient
+    # vraiment ; le pourquoi dans la bulle (details). Une pastille, pas une
+    # phrase (2026-12-10, septieme tour, le testeur).
+    real = short.split(" : ", 1)[1] if " : " in short else short
+    real = real.removesuffix(" seulement")
+    return f"{said} → {'rien' if real == NOTHING else real}"
 
 
 def _said(state, inst, effect, chip: bool = False) -> str:

@@ -30,6 +30,8 @@ from src.kora.peoples import civ_of, color_of
 from src.kora.bands import civ_band_cap, civ_band_count, max_bands_of, tribe_band_count
 
 from src.kora.theme import C
+from src.kora.gamestate import shown_tick
+from src.kora.render_batiments import shown_works
 from src.kora.layout import (  # noqa: F401
     panel_box,
     side_layout,
@@ -38,7 +40,7 @@ from src.kora.layout import HUD_HEIGHT
 from src.kora.globe import hex_to_globe_screen
 from src.kora import batiments
 from src.kora import guerre
-from src.kora.objectifs import WAR_NEWS, treasury_alert, village_tips, wars_alert  # noqa: F401
+from src.kora.objectifs import WAR_NEWS, chip_row, treasury_alert, village_tips, wars_alert  # noqa: F401
 
 # L'icone d'un evenement : un mot de son nom, sinon son humeur.
 EVENT_WORDS = (
@@ -175,7 +177,7 @@ def start_bonus_text(state, tribe) -> str:
     """Les bonus de depart encore actifs, et le temps qu'il leur reste."""
     if not getattr(tribe, "start_bonuses", None):
         return ""
-    left = max(0, tribe.start_bonus_until - state.tick_count)
+    left = max(0, tribe.start_bonus_until - shown_tick(state))
     years = left // 52
     if years >= 1:
         when = f"encore {years} an{'s' if years > 1 else ''}"
@@ -216,6 +218,18 @@ def prepare(width: int, height: int):
 
 
 theme.PREPARERS.append(prepare)
+
+
+def tribe_height(state) -> int | None:
+    """La hauteur de ce que montre Tribu (layout.panel_box, content_h ;
+    2026-12-10, septieme tour : un seul clan dans une fenetre de 660 pixels) :
+    l'en-tete et le chef (154), une ligne par clan (26), puis le pourquoi du
+    clan choisi (140), ou, seul, ses deux lignes (60). None : les villages
+    (draw_villages), a leur taille habituelle."""
+    if tribe_tab_label(state) != "Tribu" or state.tribes.get(state.viewer) is None:
+        return None
+    n = sum(1 for b in state.bands.values() if b.tribe_id == state.viewer and b.population > 0)
+    return 154 + 26 * max(1, n) + 12 + (140 if n > 1 else 60)
 
 
 def draw_tribe(r, state, layout, ui) -> None:
@@ -283,7 +297,7 @@ def draw_tribe(r, state, layout, ui) -> None:
     reach_line = f"Emprise du chef : {francais.lieues(reach)}"
     _text(r, r.tiny, reach_line, NOTE, bx + bw - 24 - r.tiny.size(reach_line)[0], y + 24)
     if tribe.settled_at >= 0:
-        years = max(0, state.tick_count - tribe.settled_at) // 52
+        years = max(0, shown_tick(state) - tribe.settled_at) // 52
         since = f"depuis {years} an{'s' if years > 1 else ''}" if years else "depuis cette année"
         settled = f"Peuple fixé {since} : les nomades s'émancipent"
         _text(r, r.tiny, settled, WARN, bx + bw - 24 - r.tiny.size(settled)[0], by + 16)
@@ -296,7 +310,9 @@ def draw_tribe(r, state, layout, ui) -> None:
     y += 18
     pick = ui.get("tribe_pick")
     row_h = 26
-    bottom_rows = by + bh - 150
+    # Sous les clans : le pourquoi du clan choisi (140), ou, seul, ses deux
+    # lignes (60 : tribe_height).
+    bottom_rows = by + bh - (150 if len(bands) > 1 else 70)
     for band in bands:
         if y + row_h > bottom_rows:
             _text(r, r.tiny, f"... et {len(bands) - bands.index(band)} autres clans", NOTE, cols["clan"], y + 4)
@@ -348,11 +364,13 @@ def draw_tribe(r, state, layout, ui) -> None:
         _button(r, heir_rect, "Héritier", on=can_heir)
         y += row_h
     # Pourquoi (clan choisi).
-    dy = by + bh - 140
-    pygame.draw.line(r.screen, (72, 53, 38), (bx + 14, dy), (bx + bw - 14, dy))
     band = state.bands.get(pick) if pick is not None else None
     if band is None or band.tribe_id != state.viewer or chiefs.is_chief_band(state, band):
         band = next((b for b in bands if not chiefs.is_chief_band(state, b)), None)
+    # Un seul clan : ses deux lignes sous la table (la fenetre a leur taille :
+    # tribe_height) ; sinon le pourquoi du clan choisi, en bas.
+    dy = by + bh - 140 if band is not None else y + 12
+    pygame.draw.line(r.screen, (72, 53, 38), (bx + 14, dy), (bx + bw - 14, dy))
     if band is None:
         _text(r, r.small, "Un seul clan : la tribu suit son chef.", SOFT, bx + 18, dy + 10)
         _text(r, r.tiny, "Quand vous scindez, chaque nouveau clan a son chef de bande et son attachement.", NOTE, bx + 18, dy + 32)
@@ -510,7 +528,7 @@ def draw_villages(r, state, layout, ui) -> None:
         _text(r, r.tiny, r._fit(r.tiny, grain, cols["act"] - cols["grenier"] - 6), BAD if margin < 0 else GOOD if weeks >= 8 else WARN, cols["grenier"], y + 5)
         # Seconde ligne : rang, metiers, chantier.
         crafts = ", ".join(f"{goods.CRAFTS[c].name.lower()} {n}" for c, n in sorted(goods.teams(site).items()) if n)
-        job = places.works(site)
+        job = shown_works(state, site)
         work = f"chantier : {batiments.BUILDINGS[job[0]].name.lower()} ({job[1]} sem.)" if job else "pas de chantier"
         second = f"{places.rank_name(band.population)}  ·  {crafts or 'aucun métier'}  ·  {work}"
         _text(r, r.tiny, r._fit(r.tiny, second, cols["act"] - cols["nom"] - 40), NOTE, cols["nom"] + 30, y + 21)
@@ -628,7 +646,10 @@ def draw_event_cards(r, state, ui, top: int | None = None, at: dict | None = Non
             if at is None:
                 break
             continue
-        left = max(0, inst.deadline - state.tick_count)
+        # La semaine MONTREE (gamestate.shown_tick ; 2026-12-10, tour 7, le
+        # testeur : « encore 16 sem. » puis 15 juste apres la reprise, la date
+        # restee a la semaine 29).
+        left = max(0, inst.deadline - shown_tick(state))
         rect = (x, y, 286, 48)
         r.event_hits[inst.uid] = rect
         shown = r.__dict__.get("_column_shown")
@@ -653,16 +674,31 @@ def deadline_text(left: int, short: bool = False) -> str:
     return f"dans {left} semaine{'s' if left > 1 else ''}"
 
 
-def event_modal_layout(width: int, height: int, n_options: int, text_lines: int = 4, see: bool = False) -> dict:
+# Une ligne de pastilles de plus dans un choix de carte : tant de pixels.
+OPTION_LINE = 23
+
+# Le haut du titre d'une carte dans sa boite (sa barre s'attrape jusque sous
+# lui : fenetres.title_bar).
+EVENT_TITLE_Y = 20
+
+
+def event_modal_layout(width: int, height: int, n_options: int, text_lines: int = 4, see: bool = False, lines=None) -> dict:
+    """La carte d'un evenement. lines : les lignes de pastilles de chaque
+    choix (1 ou 2 : event_chip_lines) ; un choix lisible en entier prend sa
+    seconde ligne (2026-12-10, septieme tour, le testeur : des choix coupes
+    par « ... »)."""
     bw = min(760, width - 80)
     body = max(2, text_lines)
-    bh = min(height - 70, max(140, 70 + 22 * body + 32) + 64 * n_options + 18)
+    lines = list(lines or [1] * n_options) + [1] * max(0, n_options - len(lines or ()))
+    heights = [56 + OPTION_LINE * (max(1, n) - 1) for n in lines[:n_options]]
+    bh = min(height - 70, max(140, 70 + 22 * body + 32) + sum(hh + 8 for hh in heights) + 18)
     bx = (width - bw) // 2
     by = max(56, (height - bh) // 2)
     options = {}
-    oy = by + bh - 18 - 64 * n_options
-    for i in range(n_options):
-        options[i] = (bx + 28, oy + i * 64, bw - 56, 56)
+    oy = by + bh - 18 - sum(hh + 8 for hh in heights)
+    for i, hh in enumerate(heights):
+        options[i] = (bx + 28, oy, bw - 56, hh)
+        oy += hh + 8
     close = (bx + bw - 124, by + 18, 100, 26)
     # « Voir » : ou se passe la carte (events.place_of), a cote de Plus tard.
     see_rect = (close[0] - 8 - 88, by + 18, 88, 26) if see else None
@@ -701,6 +737,59 @@ def _event_reading(r, state, inst) -> tuple[list, int]:
     return memo[1], memo[2]
 
 
+def option_chips(opt) -> list:
+    """Les pastilles d'un choix de carte : son pourquoi s'il est sans objet
+    ou bloque (blocked_chips), sinon ses effets (chips)."""
+    if opt.get("blocked"):
+        return opt.get("blocked_chips") or [(opt["blocked"], "perte")]
+    return opt.get("chips") or [(opt["summary"], "neutre")]
+
+
+def event_chip_lines(opts, bw: int) -> list:
+    """Les lignes de pastilles de chaque choix (1 ou 2 : la place d'une carte
+    reste bornee ; au-dela, « +N... » et le reste dans la bulle)."""
+    return [min(2, theme.effect_lines(option_chips(opt), bw - 56 - 60)) for opt in opts]
+
+
+# Les lignes d'un detail de choix qui disent ce que les pastilles ne
+# disent pas (events.details) : ce qui manque aujourd'hui, ce qui change les
+# chances, les suites. (« Sans effet aujourd'hui (...) » : sa pastille le
+# dit deja, « sans effet : ... ».)
+CAVEATS = ("Moins que promis", "Cela pourrait", "    ")
+
+
+def option_tip(opt) -> list:
+    """LA BULLE D'UN CHOIX, D'UN COUP D'OEIL (2026-12-10, septieme tour, le
+    testeur : six a sept lignes de phrases au « Grand troupeau ») : son nom ;
+    ses effets en pastilles, une rangee par issue (sa chance en tete) ; puis,
+    courts, ce qui manque aujourd'hui, ce qui change les chances, les
+    suites."""
+    rows = [(opt["label"], C.os, "petit_gras")]
+    if opt.get("blocked"):
+        rows.append((opt["blocked"], C.lin, "mini"))
+    groups: list = []
+    for chip in option_chips(opt) if not opt.get("blocked") else ():
+        if chip[1] == "chance" or not groups:
+            groups.append([])
+        groups[-1].append(chip)
+    for group in groups:
+        rows.append((chip_row([(getattr(c, "icon", None), c[0], c[1] if c[1] in ("gain", "perte") else "neutre") for c in group]), C.lin, "pastilles"))
+    for line in opt.get("details") or ():
+        if not line.startswith(CAVEATS):
+            continue
+        if line.startswith("Moins que promis") and "(" in line:
+            # Le pourquoi seul : le nombre est dans la pastille (« → +3 »).
+            line = "Moins que promis : " + line[line.index("(") + 1:].rstrip(".").rstrip(")").split(" : ")[0] + "."
+        elif line.startswith("Cela pourrait"):
+            line = "Des suites possibles."
+        if any(row[0] == line.strip() for row in rows):
+            continue  # deux effets bornes : le pourquoi une fois
+        rows.append((line.strip(), C.cendre, "mini"))
+    if len(rows) == 1:
+        rows += [(line, C.lin, "mini") for line in opt.get("details") or ()]
+    return rows
+
+
 def draw_event_modal(r, state, ui) -> None:
     """La dalle d'un evenement : son illustration dans un grand medaillon,
     le recit en italique, les choix en larges cartes (detail au survol)."""
@@ -723,22 +812,25 @@ def draw_event_modal(r, state, ui) -> None:
     named = events.who_line(state, inst)
     who = [named] if named else []
     band, where = events.place_of(state, inst)
-    lay = event_modal_layout(w, h, len(opts), len(lines) + len(who), see=where is not None)
-    lay = fenetres.place(r, f"event:{uid}", lay, hit=lambda x, y: modal_hit(lay, x, y), bg=("box",))
+    lay = event_modal_layout(w, h, len(opts), len(lines) + len(who), see=where is not None, lines=event_chip_lines(opts, bw))
+    lay = fenetres.place(r, f"event:{uid}", lay, hit=lambda x, y: modal_hit(lay, x, y), bg=("box",), bar=fenetres.title_bar(EVENT_TITLE_Y))
     r.event_hits = {"modal": lay}
     bx, by, bw, bh = lay["box"]
     theme.panel(r.screen, lay["box"], "pierre")
     r.screen.blit(theme.medallion(event_icon(ev), 46, MOOD_STATE.get(ev.mood, "normal")), (bx + 22, by + 22))
-    theme.title(r.screen, ev.title, bx + 134, by + 20, "h1")
+    theme.title(r.screen, ev.title, bx + 134, by + EVENT_TITLE_Y, "h1")
     mx, my = fenetres.pointer()
     theme.button(r.screen, lay["close"], "Plus tard", "second", True, _hover(lay["close"]))
     see_tip = None
     if lay["see"] is not None:
         theme.button(r.screen, lay["see"], "Voir", "second", True, _hover(lay["see"]), "voir")
         if _hover(lay["see"]):
-            who = events.names(state, inst)["band"] if band is not None else "le lieu"
+            # Son nom a elle (pas `who`, les lignes de la bande : 2026-12-11,
+            # joue, la souris sur « Voir » ecrivait le nom lettre par lettre,
+            # une par ligne, jusque sous la carte).
+            seen = events.names(state, inst)["band"] if band is not None else "le lieu"
             see_tip = [
-                (f"Voir où : la caméra va sur {who}.", C.os, "petit_gras"),
+                (f"Voir où : la caméra va sur {seen}.", C.os, "petit_gras"),
                 ("La carte attend à gauche ; E ou un clic la rouvre. Le temps reste arrêté.", C.lin),
             ]
     yy = by + 66
@@ -751,7 +843,7 @@ def draw_event_modal(r, state, ui) -> None:
         _who_row(r, state, band, line, bx + 134, yy)
         yy += 22
     yy += 8
-    left = max(0, inst.deadline - state.tick_count)
+    left = max(0, inst.deadline - shown_tick(state))
     # Lequel (events.default_index), pas "le choix par defaut" (2026-12-03,
     # le testeur : il ne savait pas ce qui serait fait).
     said = f"le choix {k + 1} ({opts[k]['label']})" if k < len(opts) else "un choix"
@@ -767,27 +859,22 @@ def draw_event_modal(r, state, ui) -> None:
         theme.panel(r.screen, rect, "carte_survol" if hover else ("carte" if on else "creux"))
         theme.text(r.screen, f"{i + 1}.", "h2", C.ocre if on else C.cendre, (rect[0] + 14, rect[1] + 12))
         theme.text(r.screen, opt["label"], "texte_gras", C.os if on else C.cendre, (rect[0] + 46, rect[1] + 7), rect[2] - 60)
-        if opt["blocked"]:
-            theme.text(r.screen, opt["blocked"], "petit", C.cendre, (rect[0] + 46, rect[1] + 31), rect[2] - 60)
-        else:
-            # Les effets en pastilles (2026-11-19) : un gain en vert, une
-            # perte en rouge, chacun sa pointe ; le detail au survol.
-            theme.effect_row(r.screen, opt.get("chips") or [(opt["summary"], "neutre")], rect[0] + 46, rect[1] + 30, rect[2] - 60)
-        if hover and opt["details"]:
-            rows = [(line, C.lin) for line in opt["details"]]
-            tw = 340
-            if bx + bw + 8 + tw <= w:
-                # A droite de la fenetre : on ne cache ni le texte ni les options.
-                tips.append((rows, bx + bw + 8, rect[1]))
-            elif bx - 8 - tw >= 0:
-                tips.append((rows, bx - 8 - tw, rect[1]))
-            else:
-                tips.append((rows, rect[0] + 20, rect[1] - 12 - 18 * len(rows)))
+        # Les effets en pastilles (2026-11-19) : un gain en vert, une perte
+        # en rouge, chacun sa pointe ; les chances groupees avec leur effet ;
+        # bloque ou sans objet, son pourquoi en pastilles (2026-12-10) ; deux
+        # lignes s'il le faut (event_chip_lines) ; le detail au survol.
+        theme.effect_row(r.screen, option_chips(opt), rect[0] + 46, rect[1] + 30, rect[2] - 60, rows=max(1, (rect[3] - 56) // OPTION_LINE + 1))
+        if _hover(rect) and (opt["details"] or opt["blocked"]):
+            # Collee a la souris (2026-12-10, septieme tour, la regle des
+            # bulles : elle s'ouvrait a droite de la fenetre, a 340 pixels de
+            # la souris), du cote ou elle tient (theme.place_near).
+            tips.append(option_tip(opt))
     aim = next((opt.get("aim") for i, opt in enumerate(opts) if opt.get("aim") and not opt["blocked"] and _hover(lay["options"][i])), None)
     if aim is not None:
         _mark_aim(r, state, aim, lay["box"])
-    for tip in tips:
-        _tooltip(r, *tip)
+    for rows in tips:
+        mx, my = fenetres.pointer()
+        theme.tooltip(r.screen, rows, mx, my, 380, near=(mx, my), terms=True)
     if see_tip is not None:
         theme.tooltip(r.screen, see_tip, lay["see"][0], lay["see"][1] + lay["see"][3] + 6, 340, avoid=lay["see"])
 

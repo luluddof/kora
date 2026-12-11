@@ -1332,30 +1332,88 @@ def data_chip(surf, x: int, y: int, label: str, tone: str = "neutre", icon_key: 
     return w
 
 
+def _effect_layout(chips, x: int, y: int, width: int, role: str, rows: int):
+    """La place de chaque pastille d'une rangee (effect_row) : (poses
+    [(pastille, x, y, largeur permise)], cadres des groupes [(x0, y, x1)],
+    la pastille "+N..." ((x, y, texte, reste) ou None), lignes prises).
+    LES CHANCES GROUPEES AVEC LEUR EFFET (2026-12-10, septieme tour, le
+    testeur : « 50 % | rien de plus | 50 % | attachement -10 » se lisait
+    mal) : une pastille de chance (sens "chance") ouvre un groupe, ses
+    effets la suivent, serres, dans un cadre ; un groupe passe entier a la
+    ligne s'il y tient."""
+    f = font(role)
+    h = f.get_height() + 5
+    items = [c for c in chips if c and c[0]]
+    groups = []
+    for item in items:
+        if item[1] == "chance" or not groups:
+            groups.append([item])
+        else:
+            groups[-1].append(item)
+
+    def w_of(item):
+        return f.size(item[0])[0] + 14 + _chip_marks(item, item[1])[3]
+
+    placed, frames = [], []
+    cx, cy, line = x, y, 1
+    done = 0
+    for group in groups:
+        framed = group[0][1] == "chance"
+        pad, gap = (4, 3) if framed else (0, 5)
+        gw = sum(w_of(it) for it in group) + gap * (len(group) - 1) + 2 * pad
+        if cx > x and cx + gw > x + width and line < rows and gw <= width:
+            cx, cy, line = x, cy + h + 4, line + 1
+        start = cx
+        cx += pad
+        for item in group:
+            need = w_of(item)
+            if cx > x + pad and cx + need > x + width:
+                if line >= rows:
+                    if framed and cx - gap > start + pad:
+                        frames.append((start, cy, cx - gap + pad))
+                    left = [lab for lab, _t in items[done:]]
+                    more = f"+{len(left)}…" if len(left) > 1 else "…"
+                    return placed, frames, (cx, cy, more, " · ".join(left)), line
+                if framed:
+                    frames.append((start, cy, cx - gap + pad))
+                cx, cy, line = x, cy + h + 4, line + 1
+                start = cx
+                cx += pad
+            placed.append((item, cx, cy, x + width - cx))
+            done += 1
+            cx += min(need, x + width - cx) + gap
+        if framed:
+            frames.append((start, cy, cx - gap + pad))
+        if framed:
+            cx += pad - gap + 8
+    return placed, frames, None, line
+
+
+def effect_lines(chips, width: int, role: str = "mini_gras") -> int:
+    """Combien de lignes prend une rangee de pastilles entiere."""
+    return _effect_layout(chips, 0, 0, width, role, 99)[3]
+
+
 def effect_row(surf, chips, x: int, y: int, width: int, role: str = "mini_gras", rows: int = 1) -> int:
     """Des pastilles a la suite (texte, sens) ; a la ligne s'il le faut,
     `rows` lignes au plus (la derniere pastille est coupee, jamais perdue en
-    silence). Rend la hauteur prise."""
+    silence) ; les chances groupees avec leurs effets (_effect_layout). Rend
+    la hauteur prise."""
     f = font(role)
     h = f.get_height() + 5
-    cx, cy, line = x, y, 1
-    for i, item in enumerate(chips):
-        label, tone = item
-        if not label:
-            continue
-        mark = _chip_marks(item, tone)[3]
-        need = f.size(label)[0] + 14 + mark
-        if cx > x and cx + need > x + width:
-            if line >= rows:
-                left = len(chips) - i
-                more = f"+{left}…" if left > 1 else "…"
-                mw = effect_chip(surf, cx, cy, more, "neutre", role)
-                # Ce qui ne tient pas se lit au survol de la pastille "+N…".
-                cut_at(surf, (cx, cy, mw, h), " · ".join(lab for lab, _t in chips[i:] if lab))
-                return line * (h + 4)
-            cx, cy, line = x, cy + h + 4, line + 1
-        cx += effect_chip(surf, cx, cy, label, tone, role, max_w=x + width - cx, item=item) + 5
-    return line * (h + 4)
+    placed, frames, more, lines = _effect_layout(chips, x, y, width, role, rows)
+    for x0, fy, x1 in frames:
+        poly = chamfer((x0, fy - 2, x1 - x0, h + 4), 4)
+        pygame.draw.polygon(surf, _mix(C.charbon, C.ocre_jaune, 0.08), poly)
+        pygame.draw.polygon(surf, _mix(C.ocre_jaune, C.charbon, 0.62), poly, 1)
+    for item, cx, cy, room in placed:
+        effect_chip(surf, cx, cy, item[0], item[1], role, max_w=room, item=item)
+    if more is not None:
+        mx_, my_, label, rest = more
+        mw = effect_chip(surf, mx_, my_, label, "neutre", role)
+        # Ce qui ne tient pas se lit au survol de la pastille "+N…".
+        cut_at(surf, (mx_, my_, mw, h), rest)
+    return lines * (h + 4)
 
 
 def gauge(surf, rect, frac: float, label: str, value: str, color, note: str = "", note_color=None) -> None:
@@ -1430,6 +1488,23 @@ def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None
         y = max(4, min(y, sh - h - 4))
     if avoid is not None:
         x, y = _beside(avoid, w, h, sw, sh, x, y)
+        # COLLEE A LA SOURIS (2026-12-10, septieme tour : des bulles a 230 et
+        # 270 pixels, posees au bout d'une ligne large, la jauge, l'alerte de
+        # la colonne, un filtre du journal) : la souris sur ce qu'elle
+        # explique (avoid), une bulle posee loin d'elle se pose pres d'elle,
+        # a cote de la chose, du cote ou elle tient.
+        mx, my = pygame.mouse.get_pos()
+        if near is None and _gap((x, y, w, h), mx, my) > NEAR_MOUSE and avoid[0] - 2 <= mx <= avoid[0] + avoid[2] + 2 and avoid[1] - 2 <= my <= avoid[1] + avoid[3] + 2:
+            px, py = _beside(avoid, w, h, sw, sh, max(4, min(mx + 16, sw - w - 4)), max(4, min(my + 18, sh - h - 4)))
+            if _gap((px, py, w, h), mx, my) < _gap((x, y, w, h), mx, my):
+                x, y = px, py
+            if _gap((x, y, w, h), mx, my) > NEAR_MOUSE:
+                # Une chose grande (une etape du chemin de quatre lignes, la
+                # souris a son haut : la bulle a 114 pixels, sous elle) : a
+                # cote d'elle, rien n'est pres de la souris. La bulle se pose
+                # a la souris (jamais dessus) et couvre un peu de la chose,
+                # dont elle dit le detail (2026-12-10, joue).
+                x, y = place_near(w, h, mx, my, sw, sh)
     panel(surf, (x, y, w, h), "infobulle")
     pygame.draw.line(surf, C.braise, (x + 3, y + 6), (x + 3, y + h - 7), 2)
     yy = y + 7
@@ -1468,7 +1543,10 @@ def with_terms(lines) -> list:
     if not found:
         return lines
     have = " ".join(str(item[0]) for item in lines)
-    extra = [row for row in define_rows(found[:2], "mini") if row[0] not in have]
+    # D'un coup d'oeil (lexique.brief : une ligne chacune ; 2026-12-10,
+    # septieme tour) ; la definition entiere au survol du mot (cut_at).
+    extra = [(lexique.brief(k), C.cendre, "mini") for k in found[:2]]
+    extra = [row for row in extra if row[0] not in have]
     return lines + extra if extra else lines
 
 
@@ -1498,7 +1576,15 @@ def place_near(w: int, h: int, mx: int, my: int, sw: int, sh: int, shun=(), keep
     fiche de la bande cachee ne se lit plus). Pour en trouver une, des places
     de plus : au-dessus, a gauche et a droite de chacun de ces rectangles,
     pres de la souris. bottom : l'air garde au bas de l'ecran (elle le
-    touchait)."""
+    touchait).
+
+    COLLEE A LA SOURIS (2026-12-10, septieme tour, le testeur : avec la
+    carte des ressources, la fiche d'un lieu s'ouvrait a 500 pixels de la
+    souris, chassee par la legende ; la fiche « Eau » en bas a gauche, la
+    souris en bas a droite) : une place a plus de NEAR_MOUSE pixels de la
+    souris ne se prend que si aucune n'est plus pres ; pres de la souris,
+    elle cache plutot un peu d'un panneau ou d'une bande. Deux places de
+    plus : centree sous la souris et au-dessus."""
     gx, gy = 18, 20
     # La souris SUR une bande (un rectangle de keep la contient) : toutes les
     # places pres de la souris la touchaient, et "garder la bande" passait
@@ -1513,9 +1599,7 @@ def place_near(w: int, h: int, mx: int, my: int, sw: int, sh: int, shun=(), keep
             x1, y1 = max(x1, r[0] + r[2]), max(y1, r[1] + r[3])
     right, left = max(mx + gx, x1 + 6), min(mx - w - gx, x0 - w - 6)
     below, above = max(my + gy, y1 + 6), min(my - h - gy, y0 - h - 6)
-    spots = [(right, my + gy), (left, my + gy), (right, my - h - gy), (left, my - h - gy)]
-    if (x0, y0, x1, y1) != (mx, my, mx, my):
-        spots += [(mx - w // 2, below), (mx - w // 2, above)]
+    spots = [(right, my + gy), (left, my + gy), (right, my - h - gy), (left, my - h - gy), (mx - w // 2, below), (mx - w // 2, above)]
     hard = [r for r in hard if r and len(r) == 4 and r[2] > 0]
     for r in hard:
         spots += [
@@ -1529,7 +1613,8 @@ def place_near(w: int, h: int, mx: int, my: int, sw: int, sh: int, shun=(), keep
         y = max(top, min(y, sh - h - bottom))
         box = (x, y, w, h)
         on_mouse = x <= mx < x + w and y <= my < y + h
-        score = (on_mouse, sum(overlap(box, r) for r in hard), sum(overlap(box, r) for r in keep), sum(overlap(box, r) for r in shun), i)
+        far = _gap(box, mx, my) > NEAR_MOUSE
+        score = (on_mouse, far, sum(overlap(box, r) for r in hard), sum(overlap(box, r) for r in keep), sum(overlap(box, r) for r in shun), i)
         if best is None or score < best[0]:
             best = (score, x, y)
     return best[1], best[2]
@@ -1538,12 +1623,26 @@ def place_near(w: int, h: int, mx: int, my: int, sw: int, sh: int, shun=(), keep
 # L'air garde sous une fiche de la carte, au bas de l'ecran (2026-12-08 : elle
 # touchait le bord).
 MAP_CARD_BOTTOM = 12
+# Une bulle s'ouvre a moins de tant de pixels de la souris (place_near,
+# _beside ; 2026-12-10, septieme tour : des bulles a 500 pixels).
+NEAR_MOUSE = 64
+
+
+def _gap(box, mx: int, my: int) -> float:
+    """La distance de la souris au rectangle (0 dedans)."""
+    x, y, w, h = box
+    return math.hypot(max(x - mx, mx - x - w, 0), max(y - my, my - y - h, 0))
 
 
 def _beside(rect, w: int, h: int, sw: int, sh: int, x: int, y: int) -> tuple[int, int]:
     """Une place pour une fiche w x h qui ne recouvre pas rect : la ou elle
-    etait si elle ne le touche pas, sinon a gauche, a droite, au-dessus ou
-    au-dessous du rectangle (le premier qui tient dans l'ecran)."""
+    etait (x, y : pres de la souris) si elle ne le touche pas, sinon a
+    gauche, a droite, au-dessus ou au-dessous du rectangle : celle qui tient
+    dans l'ecran LA PLUS PRES de (x, y). Au-dessus et dessous, a l'abscisse
+    voulue ; a gauche et a droite, a la hauteur voulue (2026-12-10, septieme
+    tour, le testeur : la bulle d'un age de l'arbre, une banniere de toute la
+    largeur, s'ouvrait en haut a droite, la souris en haut a gauche : elle
+    s'alignait sur le bord droit du rectangle)."""
     ax, ay, aw, ah = rect
 
     def clear(px, py):
@@ -1551,17 +1650,16 @@ def _beside(rect, w: int, h: int, sw: int, sh: int, x: int, y: int) -> tuple[int
 
     if clear(x, y):
         return x, y
-    top = max(4, min(ay, sh - h - 4))
-    tries = (
-        (ax - w - 8, top),
-        (ax + aw + 8, top),
-        (max(4, min(ax + aw - w, sw - w - 4)), ay - h - 8),
-        (max(4, min(ax + aw - w, sw - w - 4)), ay + ah + 8),
-    )
-    for px, py in tries:
-        if 4 <= px and px + w <= sw - 4 and 4 <= py and py + h <= sh - 4 and clear(px, py):
-            return px, py
-    return x, y
+    cx = max(4, min(x, sw - w - 4))
+    cy = max(4, min(y, sh - h - 4))
+    tries = ((ax - w - 8, cy), (ax + aw + 8, cy), (cx, ay - h - 8), (cx, ay + ah + 8))
+    ok = [(px, py) for px, py in tries if 4 <= px and px + w <= sw - 4 and 4 <= py and py + h <= sh - 4 and clear(px, py)]
+    if not ok:
+        return x, y
+    # La plus proche du point voulu (la souris, a peu pres) : le bord de la
+    # bulle, pas son coin (au-dessus d'une banniere, son coin est loin, son
+    # bord tout pres).
+    return min(ok, key=lambda p: _gap((p[0], p[1], w, h), x, y))
 
 
 def backdrop(surf, rect) -> None:

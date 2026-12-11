@@ -1541,6 +1541,21 @@ RUNNER_BUDGET_MIN = 0.004
 RUNNER_BUDGET_MAX = 0.024
 RUNNER_SHARE = 0.35
 RUNNER_SHARE_MAX = 0.016
+# LE PAS QUE TIENT CHAQUE VITESSE (2026-12-11, tour 7 ; le testeur : « la
+# vitesse 5 : 9 semaines par seconde dans an6, 3 dans sa partie de l'an 4 ;
+# la 3 : un hiver en 2 secondes dans l'an 1 »). Une vitesse VEUT un pas
+# (clock.WEEKS_PER_SECOND) ; elle le tient tant que la semaine coute moins
+# que le calcul qu'une image fluide lui laisse (le budget ci-dessus : 5 a
+# 10 ms par image, 60 images par seconde : 450 a 580 ms par seconde). Une
+# semaine de 90 ms (sa partie de l'an 6) : environ 5 par seconde, a la
+# vitesse 3 comme a la 5 ; un ordinateur charge, ou Windows qui bride un
+# programme de fond, la fait couter bien plus (jusqu'a 1 s). Ce pas
+# vrai se mesure (pace : par vitesse, sur les secondes ou le temps a tourne
+# toute la seconde apres une autre, PACE_SMOOTH de la nouvelle) et se dit sur les
+# boutons des vitesses (Renderer._draw_time), avec le cout d'une semaine
+# (week_cost, WEEK_COST_SMOOTH) : la raison.
+PACE_SMOOTH = 0.35
+WEEK_COST_SMOOTH = 0.2
 
 # Les caches d'une phase, poses sur la partie le temps de la phase (l'IA :
 # ai.decide_ai_steps ; les relations figees : diplo.frozen_relations). Entre
@@ -1565,7 +1580,9 @@ class TickRunner:
     Entre deux pas, il fait aussi les travaux qu'on lui confie (job : la
     sauvegarde, en morceaux, sur une partie qui ne bouge pas). Il mesure
     aussi : la duree de calcul du dernier pas (step_ms) et les semaines
-    vraiment faites par seconde (weeks_per_s), pour la fiche du moteur (F3).
+    vraiment faites par seconde (weeks_per_s), pour la fiche du moteur (F3),
+    et le pas que tient chaque vitesse (pace, week_cost : les boutons des
+    vitesses le disent quand il manque).
     tail : l'image de la semaine finie (Play._week_picture : un generateur
     et ce qu'on fait a sa fin), qui fait partie de la semaine ; on_week : ce
     que l'ecran fait ensuite, ENTRE DEUX SEMAINES, avant qu'un autre pas ne
@@ -1594,6 +1611,17 @@ class TickRunner:
         self._work = 0.0
         self._clock = 0.0
         self._done_in_window = 0
+        # Le pas tenu par vitesse (semaines par seconde, lisse : PACE_SMOOTH)
+        # et le cout d'une semaine (ms, lisse) ; la seconde en cours : le
+        # temps qui y a tourne et sa vitesse (une seconde melee ne compte pas).
+        self.pace: dict = {}
+        self.week_cost = 0.0
+        self._ran = 0.0
+        self._window_speed = None
+        # La seconde d'avant a tourne toute entiere a la meme vitesse : la
+        # suivante compte (la premiere apres une reprise attend que les
+        # semaines dues s'accumulent : elle mentirait).
+        self._warm = False
         # Le calcul de la derniere image (le reste de l'image : le dessin).
         self._frame_work = 0.0
         # Ce qui attend la fin du pas en cours (les ordres du joueur : after).
@@ -1711,6 +1739,8 @@ class TickRunner:
             self.step_ms = self._work * 1000.0
             self._work = 0.0
             self._done_in_window += 1
+            cost = self.week_cost
+            self.week_cost = self.step_ms if cost <= 0 else cost + WEEK_COST_SMOOTH * (self.step_ms - cost)
             if self._run_waiting():
                 # Un ordre s'est applique a la semaine finie : elle ne se
                 # defait plus (la copie d'avant l'effacerait).
@@ -1842,10 +1872,23 @@ class TickRunner:
             self.due = min(RUNNER_MAX_DUE, self.due + dt * state.clock.ticks_per_second())
         elif self.steps is None and not self.jobs:
             self.due = 0.0
+        speed = state.clock.speed
+        if running and (self._window_speed is None or self._window_speed == speed):
+            self._ran += dt
+            self._window_speed = speed
+        else:
+            self._window_speed = -1
         self._clock += dt
         if self._clock >= 1.0:
             self.weeks_per_s = self._done_in_window / self._clock
-            self._clock, self._done_in_window = 0.0, 0
+            whole = self._window_speed == speed and self._ran >= self._clock - 1e-9
+            if whole and self._warm:
+                # Une seconde entiere a cette vitesse, apres une autre : son
+                # pas vrai.
+                old = self.pace.get(speed)
+                self.pace[speed] = self.weeks_per_s if old is None else old + PACE_SMOOTH * (self.weeks_per_s - old)
+            self._warm = whole
+            self._clock, self._done_in_window, self._ran, self._window_speed = 0.0, 0, 0.0, None
         budget = self.budget(dt, spent)
         start = time.perf_counter()
         finished = 0

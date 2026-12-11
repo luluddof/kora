@@ -2152,7 +2152,7 @@ def test_a_band_born_or_gone_between_two_pieces_breaks_nothing():
         st.__dict__.pop("_forecast_shown", None)
         st.__dict__.pop("_forecast_next", None)
         a.path = [Hex(a.position.q + 1, a.position.r)]
-        job = (st, bands.provisions_steps(st, seen), seen)
+        job = (st, bands.provisions_steps(st, seen), seen.id, play._job_moment())
         while _inner(job[1]) != "movers_steps":
             next(job[1])
         play._forecast_job, play._forecast_wanted = job, set()

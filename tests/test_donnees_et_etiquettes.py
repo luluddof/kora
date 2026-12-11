@@ -335,6 +335,370 @@ def test_the_band_card_holds_still_under_the_mouse():
     assert r.band_hits["box"] != home
 
 
+def _slots(play):
+    """Les places fixes de la fiche, a sa hauteur d'aujourd'hui."""
+    from src.kora import layout
+    box = play.renderer.band_hits["box"]
+    return {name: tuple(rect) for name, rect in layout.band_card_slots(W, H, box[3]).items()}
+
+
+def test_the_band_card_never_slides_while_its_band_walks_to_it():
+    """Septieme tour, le testeur : pendant qu'une bande marche vers la fiche,
+    la fiche glissait de cote image apres image, ses boutons sous la souris
+    (x = 487, 533, 600, 661). Le jeton qui vient vers elle, pixel apres
+    pixel, de gauche puis de droite, toute la largeur : la fiche n'est jamais
+    qu'a une de ses places fixes, elle en change d'un coup (trois fois au
+    plus par passage, jamais deux fois en moins de 100 pixels de marche), et
+    le jeton se voit."""
+    st, play, band, other = _two_bands()
+    r = play.renderer
+    pygame.mouse.set_pos((W // 2, 160))
+    home = tuple(r.band_hits["box"])
+    slots = _slots(play)
+    assert home == slots["home"]
+    y = home[1] + 60
+    for xs in (range(home[0] - 220, home[0] + home[2] + 60, 6), range(home[0] + home[2] + 220, home[0] - 60, -6)):
+        _pawn_at(play, band, (W // 2, 200))
+        seen = []
+        for x in xs:
+            _pawn_at(play, band, (x, y))
+            box = tuple(r.band_hits["box"])
+            assert box in slots.values(), ("une place qui n'est pas une des siennes", box, sorted(slots.values()))
+            if not seen or seen[-1][0] != box:
+                seen.append((box, x))
+            free = [s for s in slots.values() if not _hidden(s, _pawn(play, band))]
+            if free:
+                assert not _hidden(box, _pawn(play, band)), (x, box)
+        assert len(seen) <= 4, seen
+        assert all(abs(b[1] - a[1]) >= 100 for a, b in zip(seen[1:], seen[2:])), seen
+
+
+def test_the_band_card_holds_still_near_the_mouse_and_jumps_once_it_leaves():
+    """Un bouton ne bouge jamais sous la souris : la souris sur la fiche ou
+    tout pres (CARD_HOLD), le jeton passe dessous, elle ne bouge pas ; la
+    souris partie, elle change de place d'un coup."""
+    from src.kora.layout import CARD_HOLD
+    st, play, band, other = _two_bands()
+    r = play.renderer
+    home = tuple(r.band_hits["box"])
+    for at in ((home[0] + 40, home[1] + home[3] - 30), (home[0] + 200, home[1] - CARD_HOLD + 8)):
+        pygame.mouse.set_pos(at)
+        _frames(play, 2)
+        for spot in ((home[0] + home[2] - 4, home[1] + 14), (home[0] + 300, home[1] + 80)):
+            _pawn_at(play, band, spot)
+            assert tuple(r.band_hits["box"]) == home, (at, spot)
+        pygame.mouse.set_pos((200, 300))
+        _frames(play, 2)
+        assert tuple(r.band_hits["box"]) != home
+        _pawn_at(play, band, (W // 2, 200))
+        assert tuple(r.band_hits["box"]) == home
+
+
+def test_the_band_card_never_jumps_onto_the_mouse():
+    """Joue (septieme tour) : la fiche sautee a droite tombait sur la nouvelle
+    « A decider » que la souris visait. La ou elle irait, la souris y est :
+    elle reste ou elle est ; la souris partie, elle y va."""
+    from src.kora.layout import CARD_HOLD
+    st, play, band, other = _two_bands()
+    r = play.renderer
+    home = tuple(r.band_hits["box"])
+    pygame.mouse.set_pos((60, 120))
+    spot = (home[0] + home[2] // 2, home[1] + 60)
+    _pawn_at(play, band, spot)
+    there = tuple(r.band_hits["box"])
+    assert there != home
+    _pawn_at(play, band, (W // 2, 200))
+    assert tuple(r.band_hits["box"]) == home
+    # La souris la ou la fiche irait : elle ne saute pas.
+    pygame.mouse.set_pos((there[0] + there[2] // 2, there[1] + there[3] // 2))
+    _frames(play, 2)
+    _pawn_at(play, band, spot)
+    assert tuple(r.band_hits["box"]) == home
+    pygame.mouse.set_pos((there[0] + there[2] // 2, there[1] - CARD_HOLD + 6))
+    _frames(play, 2)
+    assert tuple(r.band_hits["box"]) == home
+    # La souris partie : elle y va, d'un coup.
+    pygame.mouse.set_pos((60, 120))
+    _frames(play, 2)
+    assert tuple(r.band_hits["box"]) == there
+
+
+def test_the_band_card_never_hides_the_end_of_its_march():
+    """Septieme tour, le testeur : le but de la marche et le repere du
+    conseil tombaient sous la fiche (« la ligne pointillee disparait
+    dessous »). Sa chose entiere : le jeton, le bout du chemin et sa duree
+    (card_things) ; la fiche se met de cote pour eux."""
+    st, play, band, other = _two_bands()
+    r = play.renderer
+    home = tuple(r.band_hits["box"])
+    col, row = axial_to_offset(band.position)
+    goal = offset_to_axial(col, row + 3)
+    from src.kora import bands as bands_
+    assert bands_.set_goto(st, band.id, goal)
+    # Le jeton au-dessus de la fiche, le bout du chemin dessous.
+    for k in range(40):
+        _pawn_at(play, band, (home[0] + home[2] // 2, home[1] - 30 - 4 * k))
+        things = list(getattr(r, "card_things", ()))
+        if things and any(theme.overlap(t, home) for t in things):
+            break
+    else:
+        raise AssertionError("le bout du chemin n'est jamais passé sous la fiche")
+    box = tuple(r.band_hits["box"])
+    assert box != home and box in _slots(play).values()
+    for t in r.card_things:
+        assert not theme.overlap(t, box), (t, box)
+    assert not _hidden(box, _pawn(play, band))
+
+
+def test_the_card_counts_the_advice_marker_and_its_line():
+    """Le repere du conseil (un rectangle, card_things) et sa ligne (des
+    points, card_line) comptent comme le jeton : une place qui les cache
+    perd contre une place qui les laisse voir ; la ligne seule ne fait
+    changer de place que pour une place ou elle se voit entiere."""
+    from src.kora import layout
+    W_, H_ = 1536, 864
+    home = layout.band_card_layout(W_, H_, 6)["box"]
+    slots = layout.band_card_slots(W_, H_, home[3])
+    assert tuple(slots["home"]) == tuple(home)
+    marker = (home[0] + 100, home[1] + 40, 30, 30)
+    lay = layout.band_card_layout(W_, H_, 6, pawn=(home[0] + 100, home[1] - 80, 12), things=[marker])
+    assert not theme.overlap(lay["box"], marker) and lay["slot"] != "home"
+    line = [(home[0] + 100, y) for y in range(home[1] - 60, home[1] + 40, 16)]
+    lay = layout.band_card_layout(W_, H_, 6, pawn=(home[0] + 100, home[1] - 80, 12), line=line)
+    assert lay["slot"] != "home"
+    # Deja de cote, une autre place qui couperait aussi la ligne : elle reste.
+    side = lay["slot"]
+    cut = [(x, slots[n][1] + 30) for n in slots for x in (slots[n][0] + 20,)]
+    again = layout.band_card_layout(W_, H_, 6, pawn=(home[0] + 100, home[1] - 80, 12), line=cut, slot=side)
+    assert again["slot"] == side
+
+
+# --- une bulle s'ouvre collee a la souris ---------------------------------------------------
+
+
+def test_a_map_card_stays_next_to_the_mouse():
+    """Septieme tour, le testeur : avec la carte des ressources, la fiche
+    d'un lieu s'ouvrait a 500 pixels de la souris, chassee par la legende ;
+    la fiche « Eau » en bas a gauche, la souris en bas a droite (sous
+    Peuples). Pres de la souris, elle cache plutot un peu d'une bande ou
+    d'une fenetre ; jamais la souris, jamais la legende quand elle peut."""
+    sw, sh = 1536, 864
+    legend, tabs = (844, 56, 614, 180), (1470, 96, 62, 360)
+    bands_ = [(1078, 384, 60, 56)]
+    mx, my = 1300, 300
+    x, y = theme.place_near(354, 170, mx, my, sw, sh, (), bands_, HUD_HEIGHT + 8, [legend, tabs], theme.MAP_CARD_BOTTOM)
+    box = (x, y, 354, 170)
+    assert theme._gap(box, mx, my) <= theme.NEAR_MOUSE, box
+    assert not theme.overlap(box, legend) and not theme.overlap(box, tabs), box
+    assert not (x <= mx < x + 354 and y <= my < y + 170)
+    window = (436, 66, 1024, 782)
+    mx, my = 1300, 860
+    x, y = theme.place_near(196, 96, mx, my, sw, sh, (), (), HUD_HEIGHT + 8, [window], theme.MAP_CARD_BOTTOM)
+    box = (x, y, 196, 96)
+    assert theme._gap(box, mx, my) <= theme.NEAR_MOUSE, box
+    assert not (x <= mx < x + 196 and y <= my < y + 96)
+
+
+def test_a_bubble_beside_a_wide_thing_opens_at_the_mouse():
+    """Une bulle qui ne doit pas cacher ce qu'elle explique (avoid) : a cote,
+    la ou elle tient, LA PLUS PRES de la souris (la banniere d'un age de
+    l'arbre, toute la largeur : sa bulle s'ouvrait en haut a droite, la
+    souris en haut a gauche)."""
+    sw, sh = 1536, 864
+    banner = (20, 170, 1420, 30)
+    mx, my = 37, 186
+    x, y = theme._beside(banner, 360, 90, sw, sh, mx + 16, my + 18)
+    box = (x, y, 360, 90)
+    assert not theme.overlap(box, banner)
+    assert theme._gap(box, mx, my) <= theme.NEAR_MOUSE, box
+
+
+def test_a_bubble_in_a_big_thing_opens_at_the_mouse():
+    """Une etape du chemin de quatre lignes (106 pixels de haut), la souris a
+    son haut : a cote d'elle, la bulle tombait a 114 pixels. Rien a cote
+    n'est pres de la souris : elle se pose a la souris (jamais dessus) et
+    couvre un peu de l'etape dont elle dit le detail."""
+    pygame.init()
+    surf = pygame.display.set_mode((1536, 864))
+    row = (18, 117, 270, 106)
+    for at in ((150, 118), (40, 150), (270, 220)):
+        pygame.mouse.set_pos(at)
+        box = theme.tooltip(surf, [("Apprendre Premières semailles", theme.C.os)] + [(f"ligne {i}", theme.C.lin) for i in range(5)], row[0] + row[2] + 8, row[1], 340, avoid=row)
+        assert theme._gap(box, *at) <= theme.NEAR_MOUSE, (at, box)
+        assert not (box[0] <= at[0] < box[0] + box[2] and box[1] <= at[1] < box[1] + box[3]), (at, box)
+
+
+def test_the_tree_age_bubble_opens_at_the_mouse():
+    """Dans le jeu : la souris sur la banniere d'un age, a gauche, au milieu :
+    la bulle de l'age (son nom en tete) s'ouvre pres d'elle."""
+    from src.kora import tech
+    from test_arbre_et_textes_coupes import _tree
+    st, play = _tree((1536, 864))
+    view = play.renderer.side_hits["tech"]["view"]
+    names = {era[0] for era in tech.ERAS}
+    found = 0
+    for y in range(view[1] + 2, view[1] + view[3] - 2, 5):
+        for x in (view[0] + 16, view[0] + view[2] // 2):
+            pygame.mouse.set_pos((x, y))
+            _frames(play, 2)
+            for rect, lines in theme.tips_seen():
+                if lines and lines[0] in names:
+                    found += 1
+                    assert theme._gap(rect, x, y) <= theme.NEAR_MOUSE, ((x, y), rect, lines[0])
+        if found >= 4:
+            break
+    assert found, "aucune bulle d'âge"
+
+
+def test_the_journal_filter_bubble_opens_at_the_mouse():
+    """Le filtre du journal survole : sa bulle s'ouvrait a gauche du journal,
+    a 150 a 245 pixels de la souris."""
+    st, play = _play(size=(W, H))
+    play.side_panel = "journal"
+    _frames(play, 3)
+    items = play.renderer.side_hits["items"]
+    chips = [rect for key, rect in items.items() if key.startswith("filter_")]
+    assert chips
+    seen = 0
+    for rect in chips:
+        at = (rect[0] + rect[2] - 6, rect[1] + rect[3] // 2)
+        pygame.mouse.set_pos(at)
+        _frames(play, 2)
+        for box, lines in theme.tips_seen():
+            seen += 1
+            assert theme._gap(box, *at) <= theme.NEAR_MOUSE, (at, box, lines[:1])
+            assert not theme.overlap(box, rect)
+    assert seen
+
+
+# --- une fenetre a la taille de ce qu'elle montre --------------------------------------------
+
+
+def test_an_empty_window_has_the_size_of_what_it_shows():
+    """Septieme tour, le testeur : Peuples prenait tout l'ecran pour deux
+    lignes (« Vous ne connaissez encore aucun autre peuple »). Au debut d'une
+    partie : Peuples, Tribu (un seul clan) et le Journal (vide) sont petits,
+    tout ce qu'ils disent s'y lit ; la carte se voit autour."""
+    st, play = _play(size=(W, H))
+    r = play.renderer
+    written = []
+    real = theme.text
+    theme.text = lambda surf, text, *a, **k: (written.append(text), real(surf, text, *a, **k))[1]
+    try:
+        for panel, most, says in (
+            ("peuples", (520, 170), "Vous ne connaissez encore aucun autre peuple."),
+            ("tribu", (700, 270), "Un seul clan : la tribu suit son chef."),
+            ("journal", (360, 260), None),
+        ):
+            play.side_panel = panel
+            written.clear()
+            _frames(play, 2)
+            box = r.side_hits["box"]
+            assert box[2] <= most[0] and box[3] <= most[1], (panel, box)
+            assert says is None or says in written, (panel, written[:8])
+            texts = [t for t in written if t]
+            assert texts
+        play.side_panel = "tribu"
+        _frames(play, 2)
+        band = partie_carte.first_player_band(st)
+        assert f"tribe_row:{band}" in r.side_hits["items"], "la ligne du clan se lit"
+    finally:
+        theme.text = real
+    play.side_panel = None
+    _frames(play, 2)
+
+
+# --- les cartes a decider : des donnees, pas des paves ---------------------------------------
+
+
+def _all_cards(st):
+    """Chaque carte a decider, tiree pour votre bande (sans la jouer)."""
+    out = []
+    band = partie_carte.first_player_band(st)
+    for ev in events.EVENTS.values():
+        inst = events._new_instance(st, ev, st.viewer, band)
+        out.append((ev.id, inst, events.options_for(st, inst)))
+    return out
+
+
+def test_every_card_choice_reads_whole_with_its_chances_grouped():
+    """Septieme tour, le testeur : le choix 2 d'« Un hiver terrible
+    s'annonce » coupe par « ... » ; les etiquettes « 50 % | rien de plus |
+    50 % | ... » de « Querelle de chasseurs » mal groupees. Toutes les cartes,
+    tous leurs choix : tout tient en deux lignes de pastilles (rien de coupe),
+    et chaque chance ouvre un groupe avec ses effets."""
+    from src.kora import render_panels
+    st, play = _play(size=(W, H))
+    bw = min(760, W - 80)
+    width = bw - 56 - 60
+    for ev_id, inst, opts in _all_cards(st):
+        for i, opt in enumerate(opts):
+            chips = render_panels.option_chips(opt)
+            placed, frames, more, lines = theme._effect_layout(chips, 0, 0, width, "mini_gras", 2)
+            assert more is None, (ev_id, i + 1, [c[0] for c in chips])
+            for item, x, _y, room in placed:
+                need = theme.font("mini_gras").size(item[0])[0] + 14 + theme._chip_marks(item, item[1])[3]
+                assert need <= room, ("coupée", ev_id, i + 1, item[0])
+            chances = sum(1 for c in chips if c[1] == "chance")
+            assert len(frames) >= chances, (ev_id, i + 1)
+    # Les deux issues de « Les laisser regler ca entre eux » : deux cadres,
+    # chacun autour de sa chance et de ses effets.
+    chips = [("50 %", "chance"), ("rien de plus", "neutre"), ("50 %", "chance"), ("attachement −10", "perte"), ("1 à 2 morts", "perte")]
+    placed, frames, more, _n = theme._effect_layout(chips, 0, 0, width, "mini_gras", 2)
+    assert len(frames) == 2 and more is None
+    xs = [x for _item, x, _y, _r in placed]
+    assert frames[0][0] < xs[0] < xs[1] < frames[0][2] < frames[1][0] < xs[2] < xs[3] < xs[4] < frames[1][2]
+
+
+def test_a_card_choice_that_would_do_nothing_says_why_in_data():
+    """« Partir vers le soleil », sans terre plus douce a portee : la phrase
+    entiere etait coupee. Le choix le dit en pastilles courtes ; la phrase
+    entiere est dans sa bulle."""
+    from src.kora import render_panels
+    st, play = _play(size=(W, H))
+    band = partie_carte.first_player_band(st)
+    inst = events._new_instance(st, events.EVENTS["hiver_rude"], st.viewer, band)
+    real = events._warm_of
+    events._warm_of = lambda *a, **k: None
+    try:
+        opt = events.options_for(st, inst)[1]
+    finally:
+        events._warm_of = real
+    assert opt["blocked"].startswith("Sans effet aujourd'hui")
+    chips = render_panels.option_chips(opt)
+    assert chips[0] == ("sans effet aujourd'hui", "perte")
+    assert all(len(c[0]) <= 40 for c in chips), chips
+    rows = render_panels.option_tip(opt)
+    assert any(row[0] == opt["blocked"] for row in rows)
+
+
+def test_a_card_choice_bubble_reads_at_a_glance():
+    """Les bulles des choix du « Grand troupeau » faisaient six a sept lignes
+    de phrases ; « renommee du chef +3 », dix (deux definitions entieres). Sur
+    toutes les cartes : le nom, des rangees de pastilles, des lignes courtes
+    (une ligne chacune, sauf la phrase d'un choix sans objet), les mots du
+    lexique d'un coup d'oeil ; dix lignes au plus."""
+    from src.kora import lexique, render_panels
+    st, play = _play(size=(W, H))
+    width = 380 - 24
+    for ev_id, inst, opts in _all_cards(st):
+        for i, opt in enumerate(opts):
+            rows = theme.with_terms(render_panels.option_tip(opt))
+            total = 0
+            for text, _col, *role in rows:
+                role = role[0] if role else "petit"
+                if role == "pastilles":
+                    total += 1
+                    continue
+                n = len(theme.wrap(theme.font(role), str(text), width))
+                if text != opt.get("blocked") and i is not None and role == "mini":
+                    assert n == 1, (ev_id, i + 1, text)
+                total += n
+            assert total <= 10, (ev_id, i + 1, total, [r[0] for r in rows])
+    for key, _word in lexique.WORDS:
+        assert len(theme.wrap(theme.font("mini"), lexique.brief(key), width)) == 1, lexique.brief(key)
+
+
 # --- la fiche du tutoriel ne couvre jamais ce qu'elle explique ---------------------------
 
 
@@ -523,11 +887,14 @@ def test_the_tutorial_card_keeps_its_place_in_peoples(size):
     etait sur la carte ; Peuples ne passe jamais dessous et garde sa largeur
     lisible (layout.PEOPLES_MIN) : a cote d'elle s'il y a la place (elle s'y
     fait plus etroite), sinon sous elle, en bandeau ; ses boutons et son
-    titre dans l'ecran."""
-    from src.kora import tutoriel
+    titre dans l'ecran. (Un peuple connu : sans aucun, Peuples est une
+    petite fenetre contre les onglets, test_an_empty_window_has_the_size_of_what_it_shows.)"""
+    from src.kora import diplo, tutoriel
     from src.kora.layout import PEOPLES_MIN
     from test_arbre_et_textes_coupes import _guided, _press
     st, play = _guided("peuples", size)
+    diplo.make_contact(st, st.viewer, next(t for t in st.tribes if t != st.viewer), quiet=True)
+    _frames(play, 2)
     on_map = play.renderer.tuto_hits["box"]
     _press(play, pygame.K_p)
     _frames(play, 8, dt=0.5)
@@ -590,3 +957,47 @@ def test_tree_names_never_shrink_below_their_legible_size():
             assert height >= floor, (z100, tid, height, parts)
             seen += 1
     assert seen > 100
+
+
+@pytest.mark.parametrize("size", ((1536, 864), (1280, 720)))
+def test_the_tutorial_next_button_stays_put_from_step_to_step(size):
+    """Septieme tour, le testeur : « Suivant » passait de y=205 a 188, 212,
+    178, 222, 195 (un joueur qui clique vite le rate), et la colonne « Le
+    chemin du premier village » montait et descendait. Sur la carte (toutes
+    les etapes sauf l'arbre, ou la fiche est dans la fenetre) : la fiche a la
+    meme taille, ses boutons la meme place, la colonne le meme haut."""
+    from src.kora import render_objectifs, tutoriel
+    seen = {}
+    for step in tutoriel.STEPS:
+        if step.key == "savoirs":
+            continue
+        st, play = _tuto_at(step.key, size)
+        r = play.renderer
+        hits = r.tuto_hits
+        if "body" not in hits:
+            continue  # le bandeau (Peuples trop etroit pour une colonne)
+        seen[step.key] = (hits["box"], hits["next"][1], hits["close"], render_objectifs.column_top(r))
+    assert len(seen) >= 10, seen
+    assert len({v[0] for v in seen.values()}) == 1, seen
+    assert len({v[1] for v in seen.values()}) == 1, seen
+    assert len({v[3] for v in seen.values()}) == 1, seen
+
+
+def test_the_tree_beside_the_tutorial_keeps_its_left_edge_clean():
+    """Septieme tour, le testeur, a l'etape 7 : le savoir le plus a gauche de
+    l'arbre etait coupe contre la fiche du tutoriel (il semblait cache par
+    elle). Quand une coupure est forcee, la vue a cote de la fiche la met a
+    droite."""
+    from src.kora import render_tech
+    nodes = {f"a{i}": (i * 250, 20, 214, 70) for i in range(12)}
+    world = {"nodes": nodes, "size": (11 * 250 + 214, 200)}
+    view = (0, 0, 1050, 200)
+
+    def cut(cam):
+        x, _y, z = cam
+        return ([t for t, n in nodes.items() if n[0] < x < n[0] + n[2]], [t for t, n in nodes.items() if n[0] < x + 1050 / z < n[0] + n[2]])
+
+    before = cut(render_tech.framed((1150, 0, 1.0), view, world, "a5"))
+    assert before[0], before  # sans la fiche : la coupure la plus proche
+    left, right = cut(render_tech.framed((1150, 0, 1.0), view, world, "a5", left_first=True))
+    assert not left and right, (left, right)

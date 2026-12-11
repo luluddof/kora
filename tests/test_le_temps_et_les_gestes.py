@@ -146,6 +146,79 @@ def test_only_the_running_speed_is_lit(monkeypatch):
     assert not any(_orange(c) for c in _speed_colors(play).values())
 
 
+def test_the_runner_measures_the_pace_each_speed_holds():
+    """LE PAS VRAI DE CHAQUE VITESSE (2026-12-11, tour 7) : sur les secondes
+    ou le temps a tourne toute la seconde a cette vitesse, apres une autre
+    (sim.TickRunner.pace) ; la premiere apres une reprise, ou une seconde
+    coupee par une pause ou un changement de vitesse, ne compte pas."""
+    from src.kora.sim import TickRunner
+
+    st = new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True))
+    runner = TickRunner(st)
+    st.clock.paused, st.clock.speed = False, 1
+    for _ in range(int(1.1 * 60)):
+        runner.frame(1 / 60)
+    assert 1 not in runner.pace, "la première seconde après la reprise ne compte pas"
+    for _ in range(int(2.1 * 60)):
+        runner.frame(1 / 60)
+    assert 1.5 <= runner.pace[1] <= 2.5, runner.pace
+    assert runner.week_cost > 0
+    # Une seconde coupee par la pause : rien de nouveau a la vitesse 2.
+    st.clock.speed = 2
+    for k in range(70):
+        st.clock.paused = 20 <= k < 30
+        runner.frame(1 / 60)
+    assert 2 not in runner.pace, runner.pace
+
+
+def test_a_speed_that_cannot_hold_its_pace_says_what_it_holds_and_why(monkeypatch):
+    """La vitesse 5 veut 10 semaines par seconde ; une partie ou une semaine
+    coute 120 ms en tient environ 3 : sous son bouton, une jauge au tiers ;
+    sa bulle dit ce qu'elle tient ici, ce qu'elle voudrait, et pourquoi."""
+    from src.kora import theme
+
+    play = _play(new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True)))
+    rect = play.renderer.hud_hits["speeds"][5]
+    at = (rect[0] + rect[2] // 2, rect[1] + rect[3] // 2)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: at)
+    seen = []
+    real = theme.tooltip
+    monkeypatch.setattr(theme, "tooltip", lambda surf, lines, *a, **k: (seen.append([ln[0] for ln in lines]), real(surf, lines, *a, **k))[1])
+    play.state.clock.speed, play.state.clock.paused = 5, False
+    play.runner.pace[5], play.runner.week_cost = 3.0, 120.0
+    _frames(play, 2)
+    got, filled, full = play.renderer.hud_hits["pace"][5]
+    assert got == 3.0 and 0.2 < filled / full < 0.45, (filled, full)
+    text = " | ".join(seen[-1])
+    assert "Ici, environ 3 par seconde (10 voulues)" in text and "120 ms" in text, text
+    # La vitesse qui tient son pas : pas de jauge, la bulle dit son pas.
+    play.runner.pace[5] = 9.5
+    _frames(play, 1)
+    assert 5 not in play.renderer.hud_hits["pace"]
+    assert "10 semaines par seconde" in " | ".join(seen[-1]) and "Ici" not in " | ".join(seen[-1])
+
+
+def test_a_march_glides_for_the_real_length_of_a_week():
+    """Une vitesse qui ne tient pas son pas (la 5 : 10 voulues, 4 tenues) :
+    le glissement d'une semaine dure 0,25 s, pas 0,1 (glisse.set_pace) ;
+    la marche est continue au lieu d'avancer par a-coups."""
+    from src.kora import glisse
+
+    st = new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True))
+    band = st.bands[partie_carte.first_player_band(st)]
+    st.clock.paused, st.clock.speed = False, 5
+    durations = []
+    for paces in (None, {5: 4.0}, {5: 12.0}):
+        glisse.set_pace(st, paces)
+        glisse.observe(st, band, now=0.0)
+        band.position = offset_to_axial(*[v + 1 for v in axial_to_offset(band.position)])
+        glisse.observe(st, band, now=1.0)
+        durations.append(glisse._books(st)[1][band.id][2])
+    assert abs(durations[0] - 0.1) < 1e-9, durations
+    assert abs(durations[1] - 0.25) < 1e-9, durations
+    assert abs(durations[2] - 0.1) < 1e-9, "plus vite que voulu : le pas voulu"
+
+
 def test_a_click_on_the_pause_tag_resumes_and_gives_no_order(monkeypatch):
     """L'etiquette "En pause" se clique (elle relance le temps) et le clic ne
     traverse pas vers la carte (la bande choisie ne part pas)."""
@@ -382,7 +455,7 @@ def test_a_pause_always_says_its_cause_on_any_screen(monkeypatch):
         inst = events._new_instance(st, events.EVENTS["loups"], st.viewer, band)
         assert events.fire(st, inst)
         st.clock.paused = True
-        causes = (("tutoriel", None, "tutoriel"), ("famine", band, "famine"), ("decision", inst.uid, "décision + famine"))
+        causes = (("tutoriel", None, "tutoriel"), ("famine", band, "faim"), ("decision", inst.uid, "décision + faim"))
         for learning_now in (None, objectifs.next_techs(st)[0]):
             st.tribes[st.viewer].learning = learning_now
             for kind, what, word in causes:
@@ -441,6 +514,12 @@ def test_the_end_of_a_research_is_told_and_time_goes_on(monkeypatch):
     assert learning.TECHS[objectifs.next_techs(st)[0]].name in text, "ce qu'on peut apprendre ensuite"
     assert "savoir" in play.renderer.hud_hits, "le bouton du savoir est là"
     _frames(play, 60 * 8)
+    if play.ui["event_open"] is not None:
+        # Une carte venue pendant ces huit secondes, a sa derniere semaine,
+        # s'ouvre toujours (2026-12-10, tour 7 : rien ne se decide sans avoir
+        # ete montre) et couvre l'ecran : « Plus tard », comme le joueur.
+        play.close_event()
+        _frames(play, 2)
     drawn = news()
     assert drawn, "huit secondes après, elle est encore là"
     rect = drawn[0][0]
@@ -585,7 +664,7 @@ def test_a_band_under_its_card_has_its_marker_beside_the_card(monkeypatch):
     glissee, la bande passe sous sa propre fiche ; rien ne la montrait.
     Le repere se pose au-dessus de la fiche, la pointe vers elle ; un clic
     la ramene sur la carte libre. DEPUIS LE 2026-12-09 (sixieme tour, « la
-    fiche ne cache pas sa bande », layout.band_card_layout) : la fiche glisse
+    fiche ne cache pas sa bande », layout.band_card_layout) : la fiche se met
     de cote et le jeton reste visible, sans repere ; entre ses deux places de
     cote, elle monte a gauche, au-dessus du bouton des cartes ; le repere
     reste pour une fenetre ou aucune place ne le laisse voir (forcee ici)."""
@@ -620,7 +699,7 @@ def test_a_band_under_its_card_has_its_marker_beside_the_card(monkeypatch):
     assert moved[0] != card[0] and not layout.card_covers(moved, pawn), (card, moved, pawn)
     assert play.renderer.finder is None
     # Entre ses deux places de cote, elle ne peut pas glisser : le repere.
-    lo, hi = 12 + layout.MAP_BUTTON_W + 10, W - layout.TAB_W - 8 - card[2]
+    lo, hi = max(12 + layout.MAP_BUTTON_W + 10, layout.CARD_LEFT_MIN), W - layout.TAB_W - 8 - card[2]
     target = (hi - 26 + lo + card[2]) / 2
     stuck = None
     for k in range(0, 800):
@@ -639,12 +718,14 @@ def test_a_band_under_its_card_has_its_marker_beside_the_card(monkeypatch):
     pawn = play.renderer.pawn_spots[band.id]
     assert up[0] == 12 and up[1] < card[1] and not layout.card_covers(up, pawn), (card, up, pawn)
     assert play.renderer.finder is None
-    # Aucune place ne le laisse voir (forcee : la place de gauche aussi le
-    # couvrirait) : la fiche reste, le repere la montre.
-    real = layout.card_covers
-    monkeypatch.setattr(layout, "card_covers", lambda box, p, more=0: True if box[0] == 12 else real(box, p, more))
+    # Aucune place ne le laisse voir (forcee : toutes le couvriraient ; la
+    # fiche rouverte, 2026-12-10, septieme tour : elle a des places fixes et
+    # n'en change que si une autre fait mieux) : elle se pose a sa place
+    # habituelle, le repere la montre.
+    monkeypatch.setattr(layout, "card_covers", lambda box, p, more=0: True)
+    play.renderer._card_slot = None
     _frames(play, 3)
-    assert play.renderer.band_hits["box"][0] == card[0], "aucune place : elle reste"
+    assert play.renderer.band_hits["box"][0] == card[0], "aucune place : sa place habituelle"
     finder = play.renderer.finder
     assert finder is not None, "sous sa fiche : le repère"
     rect = finder[0]

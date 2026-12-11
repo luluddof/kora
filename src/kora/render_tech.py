@@ -31,6 +31,7 @@ import pygame
 import pygame.gfxdraw
 
 from src.kora import draws, fenetres, layout, learning, objectifs, render_numbers, tech, theme, tree_graph, turning
+from src.kora.gamestate import shown_between_weeks
 from src.kora.layout import TREE_GUTTER, TREE_PAD, TREE_ROW, TREE_TURN_ROW, cam_on, clamp_cam, set_tree_hidden, tech_panel_layout, to_screen  # noqa: F401
 from src.kora.theme import C
 from src.kora.theme import (  # noqa: F401
@@ -102,10 +103,24 @@ ERA_WORDS = (
 RESEARCH_STYLE = {"titre": (C.os, "petit_gras"), "texte": (C.lin, "petit"), "note": (C.cendre, "mini"), "ok": (C.bon, "mini")}
 
 
+def shown_study(state, tid: int, tech_id: str) -> tuple[float, int]:
+    """(l'avancement, de 0 a 1 ; les semaines qui restent) d'un savoir, pris
+    entre deux semaines (gamestate.shown_between_weeks ; 2026-12-10, tour 7 :
+    tout nombre affiche suit la semaine montree, comme la date ; au milieu
+    d'une semaine, l'etude a deja avance) : la barre du haut, l'onglet,
+    l'arbre et sa bulle."""
+    def make():
+        t = tech.TECHS[tech_id]
+        done = state.tribes[tid].progress.get(tech_id, 0.0) / t.cost if t.cost else 0.0
+        return done, learning.weeks_left(state, tid, tech_id)
+    return shown_between_weeks(state, f"etude:{tid}:{tech_id}", make)
+
+
 def research_tip(state, click: bool = False) -> list:
     """Les lignes de la bulle de la recherche ; click : la barre du haut, ou
-    un clic ouvre l'arbre."""
-    rows = [(text, *RESEARCH_STYLE.get(kind, RESEARCH_STYLE["texte"])) for text, kind in learning.research_lines(state, state.viewer)]
+    un clic ouvre l'arbre. Prises entre deux semaines (shown_study)."""
+    lines = shown_between_weeks(state, f"etude_bulle:{state.viewer}", lambda: learning.research_lines(state, state.viewer))
+    rows = [(text, *RESEARCH_STYLE.get(kind, RESEARCH_STYLE["texte"])) for text, kind in lines]
     if click:
         rows.append(("Clic : l'arbre des savoirs (touche T)", C.braise, "mini"))
     return rows
@@ -542,13 +557,16 @@ def focus_cam(state, width: int, height: int, focus: str | None = None, aside: i
     lay = tech_panel_layout(width, height, aside=aside)
     if focus is None:
         focus = learning.shown(state, state.viewer, None, objectifs.goal_tech(state))
-    return framed(cam_on(lay["view"], lay["world"], focus, 1.0), lay["view"], lay["world"], focus)
+    # A cote de la fiche du tutoriel (aside), le bord gauche d'abord net :
+    # un savoir coupe contre la fiche semble cache par elle (2026-12-10,
+    # septieme tour, le testeur, a l'etape 7).
+    return framed(cam_on(lay["view"], lay["world"], focus, 1.0), lay["view"], lay["world"], focus, left_first=aside > 0)
 
 
 FRAME_ZOOMS = (1.0, 0.95, 0.9)
 
 
-def framed(cam, view, world, focus: str | None, margin: float = 8.0) -> tuple:
+def framed(cam, view, world, focus: str | None, margin: float = 8.0, left_first: bool = False) -> tuple:
     """La vue d'ouverture qui coupe le moins de cartes au bord (2026-12-02,
     un testeur : « Chasse à l'épieu » a moitie hors du cadre a l'ouverture).
     La camera glisse de cote (les deux tiers d'une carte au plus) et, s'il
@@ -556,7 +574,8 @@ def framed(cam, view, world, focus: str | None, margin: float = 8.0) -> tuple:
     entier. On garde la vue ou les bords gauche et droit coupent le moins de
     cartes des rangees entieres a l'ecran ; a egalite, la plus proche de
     100 %, celle qui montre le plus de cartes entieres, puis le plus petit
-    deplacement."""
+    deplacement. left_first : d'abord aucune carte coupee au bord gauche (la
+    vue a cote de la fiche du tutoriel), puis le reste."""
     x0, _y0, z0 = cam
     nodes = list(world["nodes"].values())
     fx = world["nodes"].get(focus) if focus else None
@@ -580,18 +599,19 @@ def framed(cam, view, world, focus: str | None, margin: float = 8.0) -> tuple:
                 continue
             if fx is not None and cand != x and (fx[0] < cand or fx[0] + fx[2] > cand + vw):
                 continue
-            cut = full = 0
+            cut = full = left = 0
             for nx, _ny, nw, _nh in rows:
                 if nx >= cand and nx + nw <= cand + vw:
                     full += 1
                 elif nx < cand + vw and nx + nw > cand:
                     cut += 1
-            score = (cut, k, -full, abs(cand - x), z, cand, y)
+                    left += nx < cand
+            score = (left if left_first else 0, cut, k, -full, abs(cand - x), z, cand, y)
             if best is None or score < best:
                 best = score
-        if best[0] == 0:
+        if best[:2] == (0, 0):
             break
-    return clamp_cam((best[5], best[6], best[4]), view, world)
+    return clamp_cam((best[6], best[7], best[5]), view, world)
 
 
 def _status_line(state, tribe, tid: str, st: str) -> tuple[str, tuple]:
@@ -616,10 +636,11 @@ def _status_line(state, tribe, tid: str, st: str) -> tuple[str, tuple]:
     if st == "connu":
         return "Connu", STYLE["connu"]["edge"]
     if st == "en_cours":
-        done = int(100 * tribe.progress.get(tid, 0.0) / t.cost) if t.cost else 100
-        return f"{done} % · environ {learning.weeks_left(state, state.viewer, tid)} sem.", STYLE["en_cours"]["edge"]
+        frac, weeks = shown_study(state, state.viewer, tid)
+        done = int(100 * frac) if t.cost else 100
+        return f"{done} % · environ {weeks} sem.", STYLE["en_cours"]["edge"]
     if st == "disponible":
-        return f"{t.cost} pts · environ {learning.weeks_left(state, state.viewer, tid)} sem.", STYLE["disponible"]["edge"]
+        return f"{t.cost} pts · environ {shown_study(state, state.viewer, tid)[1]} sem.", STYLE["disponible"]["edge"]
     if st == "verrouille":
         missing = tech.missing_prereqs(tribe, t)
         more = len(missing) - 2
@@ -768,7 +789,10 @@ def _gutter(r, state, lay, sx, sy, num_font) -> list:
         mcx, mcy = int(left + rad), int(hy + hh / 2)
         _aacircle(screen, mcx, mcy, rad, accent, fill=_lerp(accent, (0, 0, 0), 0.7))
         _aacircle(screen, mcx, mcy, max(3, rad - 3), _lerp(accent, (0, 0, 0), 0.4))
-        nf = num_font if rad >= 12 else theme.font_file("sans-bold", max(9, 2 * rad - 3))
+        # Le chiffre romain a empattements (2026-12-10, septieme tour, le
+        # testeur : le « I » sans empattement, dans son cercle, se lisait
+        # comme un « ! » : une alerte).
+        nf = theme.font_file("sc-bold", 17 if rad >= 12 else max(9, 2 * rad - 1))
         num = nf.render(ROMAN[era], True, accent)
         screen.blit(num, (mcx - num.get_width() // 2, mcy - num.get_height() // 2))
         ex = int(left + 2 * rad + 8)
@@ -1180,7 +1204,7 @@ def _paint(r, state, tribe, lay, states, pick, head_font, num_font, over, gutter
             if font_ is not None:
                 _blit_fit(screen, font_, text, color, tx, ty - (font_.get_height() - lh) // 2, text_w, named)
             ty += lh
-        done = tribe.progress.get(tid, 0.0) / t.cost if t.cost else 0.0
+        done = shown_study(state, tribe.id, tid)[0] if st != "connu" else 1.0
         if st != "connu" and done > 0:
             bar = (tx, y + h - max(5, int(7 * z)), w - (tx - x) - 10, max(2, int(3 * z)))
             pygame.draw.rect(screen, (23, 18, 14), bar)
@@ -1360,7 +1384,7 @@ def _turning_card(r, state, tribe, t, st, rect, z, pick, hover, head_font) -> No
         yy += lh
     # La presence chez vous (avant l'adoption), ou l'adoption en cours.
     if st in ("attente", "disponible", "en_cours", "verrouille"):
-        done = tribe.progress.get(t.id, 0.0) / t.cost if t.cost else 0.0
+        done = shown_study(state, tribe.id, t.id)[0]
         if st == "en_cours" or done > 0:
             frac, col = done, STYLE["en_cours"]["edge"]
         else:
@@ -1453,8 +1477,7 @@ def _header(r, state, tribe, lay, states, title_font, head_font) -> None:
         cur = tech.TECHS[tribe.learning]
         med = medallion(tech.era_of(cur), cur.branch, "en_cours", 16)
         screen.blit(med, (cx + 8, cy + ch // 2 - 17))
-        done = tribe.progress.get(cur.id, 0.0) / cur.cost
-        weeks = learning.weeks_left(state, state.viewer, cur.id)
+        done, weeks = shown_study(state, state.viewer, cur.id)
         info = f"{int(100 * done)} %  ·  encore environ {weeks} sem."
         # Le nom a gauche, l'avancement a droite : chacun entier s'ils
         # tiennent ensemble (2026-12-08, le testeur : « encore environ 29… »
@@ -1510,7 +1533,7 @@ def _detail(r, state, tribe, lay, pick, states, head_font) -> None:
     if t.cost:
         sub += f"  ·  {t.cost} pts"
         if st in ("disponible", "en_cours"):
-            sub += f" (environ {learning.weeks_left(state, state.viewer, shown)} sem.)"
+            sub += f" (environ {shown_study(state, state.viewer, shown)[1]} sem.)"
     theme.text(screen, sub, r.tiny, NOTE, (dx + 52, dy + 25), px - 12 - dx - 52)
     screen.blit(_gradient_card(pw, 20, style["top"], style["bot"], 10), (px, dy + 10))
     pygame.draw.rect(screen, style["edge"], (px, dy + 10, pw, 20), 1, border_radius=10)

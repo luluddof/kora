@@ -59,6 +59,13 @@ TIE_COLORS = {"guerre": C.mauvais, "vassal": C.ocre_jaune, "suzerain": C.ocre_ja
 ROW_FILL = {False: "carte", True: "carte_choisie"}
 
 
+def has_peoples(state) -> bool:
+    """Connait-on un autre peuple vivant ? (Sans, Peuples est une petite
+    fenetre : layout.panel_box, empty.)"""
+    alive = living_tribe_ids(state)
+    return any(t in alive for t in diplo.contacts_of(state, state.viewer))
+
+
 def known_peoples(state) -> list[int]:
     alive = living_tribe_ids(state)
     out = [t for t in diplo.contacts_of(state, state.viewer) if t in alive]
@@ -251,18 +258,29 @@ def draw_peoples(r, state, layout, ui) -> None:
     items = layout["items"]
     lay = peoples_layout(layout["box"])
     bx, by, bw, bh = lay["box"]
-    fenetres.backdrop(r, backdrop_rect(*s.get_size()))
-    theme.panel(s, lay["box"], "peau")
-    theme.title(s, "Peuples", bx + 26, by + 12, "titre")
     me = state.viewer
     peoples = known_peoples(state)
     tips = ui.setdefault("_ptips", [])
     tips.clear()
     if not peoples:
-        theme.text(s, "Vous ne connaissez encore aucun autre peuple.", "texte", C.lin, (bx + 30, by + 80))
-        theme.text(s, "Explorez : à 16 lieues d'une de leurs bandes, vous les rencontrez.", "petit", C.cendre, (bx + 30, by + 110))
+        # La petite fenetre (layout.panel_box, empty) : pas de fond de nuit,
+        # la carte se voit autour.
+        theme.panel(s, lay["box"], "peau")
+        theme.title(s, "Peuples", bx + 22, by + 12, "h1")
+        y = by + 58
+        for text, role, col in (
+            ("Vous ne connaissez encore aucun autre peuple.", "texte", C.lin),
+            ("Explorez : à 16 lieues d'une de leurs bandes, vous les rencontrez.", "petit", C.cendre),
+        ):
+            for row in theme.wrap(theme.font(role), text, bw - 44):
+                theme.text(s, row, role, col, (bx + 22, y), bw - 44)
+                y += theme.font(role).get_height() + 2
+            y += 6
         r.people_list = None
         return
+    fenetres.backdrop(r, backdrop_rect(*s.get_size()))
+    theme.panel(s, lay["box"], "peau")
+    theme.title(s, "Peuples", bx + 26, by + 12, "titre")
     # Les filtres.
     flt = ui.get("people_filter") or "tous"
     for key, label in PEOPLE_FILTERS:

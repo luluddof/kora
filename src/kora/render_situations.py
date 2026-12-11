@@ -21,7 +21,7 @@ from src.kora import diplo, fenetres, situations, tech, theme
 from src.kora.peoples import color_of
 from src.kora.situations import CRISE, SPECS
 from src.kora.theme import C
-from src.kora.gamestate import seen_of
+from src.kora.gamestate import seen_of, shown_tick
 from src.kora.globe import hex_to_globe_screen, view_params
 from src.kora.layout import HUD_HEIGHT, TAB_W, hud_layout
 
@@ -34,6 +34,13 @@ NEW = 4
 OUTCOME = {"resolue": "Surmontée", "ratee": "Ratée", "finie": "Finie", "gagnee": "Gagnée"}
 
 
+def _months_left(state, inst) -> int:
+    """Les mois qui restent a une situation, comptes de la semaine MONTREE
+    (gamestate.shown_tick ; 2026-12-10, tour 7 : tout nombre affiche suit la
+    semaine montree), comme situations.months_left."""
+    return max(0, -(-(inst.until - shown_tick(state)) // situations.MONTH))
+
+
 def _hover(rect) -> bool:
     mx, my = fenetres.pointer()
     x, y, w, h = rect
@@ -43,7 +50,7 @@ def _hover(rect) -> bool:
 def banner_items(state) -> list:
     """Les situations du joueur : en cours, puis finies depuis peu."""
     me = state.viewer
-    out = [s for s in situations.of_tribe(state, me, ended=True) if not s.outcome or state.tick_count - s.ended <= RECENT]
+    out = [s for s in situations.of_tribe(state, me, ended=True) if not s.outcome or shown_tick(state) - s.ended <= RECENT]
     return sorted(out, key=lambda s: (bool(s.outcome), s.started, s.uid))[:5]
 
 
@@ -89,7 +96,7 @@ def _status(state, inst) -> tuple[str, tuple]:
                 return "Vous l'emportez", C.bon
             return f"Gagnée par : {people_name(state, inst.winner)}", C.ocre_jaune
         return OUTCOME.get(inst.outcome, "Finie"), C.bon if inst.outcome == "resolue" else C.cendre
-    left = situations.months_left(state, inst)
+    left = _months_left(state, inst)
     time = f"{left} mois" if left > 1 else "dernier mois"
     if spec.kind == CRISE:
         return f"Résolution {int(inst.progress)} %  ·  {time}", C.ocre_jaune if left > 2 else C.alerte
@@ -175,14 +182,14 @@ def draw_banner(r, state) -> None:
         crisis = spec.kind == CRISE
         col = C.mauvais if crisis else C.braise
         over = _hover(rect)
-        if not inst.outcome and state.tick_count - inst.started <= NEW:
+        if not inst.outcome and shown_tick(state) - inst.started <= NEW:
             pygame.draw.circle(r.screen, col, (cx, cy), 20 + int(2 * theme.pulse(t + i * 0.5)), 2)
         state_key = "eteint" if inst.outcome else ("danger" if crisis else "actif")
         med = theme.medallion(spec.icon, 14, state_key)
         r.screen.blit(med, (cx - med.get_width() // 2, cy - med.get_height() // 2))
         if not inst.outcome:
             _gauge(r.screen, cx, cy, 18, _frac(state, inst), C.bon if crisis else C.ocre_jaune)
-            left = situations.months_left(state, inst)
+            left = _months_left(state, inst)
             _badge(r, x + cw + 2, y + ch + 2, str(left), C.alerte if left <= 2 else col)
         if over:
             pygame.draw.circle(r.screen, C.os, (cx, cy), 19, 1)
@@ -222,6 +229,11 @@ def draw_banner(r, state) -> None:
 
 
 # --- la fenetre ------------------------------------------------------------------------
+
+
+# Le haut du titre de la fenetre d'une crise (sa barre s'attrape jusque sous
+# lui : fenetres.title_bar).
+WINDOW_TITLE_Y = 44
 
 
 def window_layout(width: int, height: int, n_actions: int, story_lines: int = 3) -> dict:
@@ -277,7 +289,7 @@ def draw_window(r, state, ui) -> None:
     story = spec.about + ("  " + spec.stage_text(inst) if spec.stages and not inst.outcome else "")
     lines = theme.wrap(f_story, story, bw0 - 64)
     lay = window_layout(w, h, len(spec.actions), len(lines))
-    lay = fenetres.place(r, f"situation:{uid}", lay, hit=lambda x, y: window_hit(r.situation_window, x, y), bg=("box",), ys=("story_y", "mid_y"))
+    lay = fenetres.place(r, f"situation:{uid}", lay, hit=lambda x, y: window_hit(r.situation_window, x, y), bg=("box",), ys=("story_y", "mid_y"), bar=fenetres.title_bar(WINDOW_TITLE_Y))
     r.situation_window = lay
     bx, by, bw, bh = lay["box"]
     crisis = spec.kind == CRISE
@@ -289,13 +301,13 @@ def draw_window(r, state, ui) -> None:
     kind_col = C.mauvais if crisis else C.braise
     cx = bx + 128
     cx += theme.chip(r.screen, cx, by + 20, "CRISE" if crisis else "CONJONCTURE", kind_col) + 8
-    left = situations.months_left(state, inst)
+    left = _months_left(state, inst)
     if inst.outcome:
         line, lcol = _status(state, inst)
         theme.chip(r.screen, cx, by + 20, line, lcol)
     else:
         theme.chip(r.screen, cx, by + 20, f"Encore {left} mois" if left > 1 else "Dernier mois", C.alerte if left <= 2 else C.ocre_jaune, "sablier")
-    theme.title(r.screen, spec.name, bx + 128, by + 44, "h1")
+    theme.title(r.screen, spec.name, bx + 128, by + WINDOW_TITLE_Y, "h1")
     if spec.stages and len(spec.stages) > 1:
         st_line = f"Étape {min(inst.stage, len(spec.stages) - 1) + 1} sur {len(spec.stages)} : {spec.stage_name(inst)}"
     else:

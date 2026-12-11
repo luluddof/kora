@@ -391,6 +391,12 @@ def serve(folder: Path, game: Path | None, w: int, h: int, window: bool) -> int:
         os.environ["SDL_VIDEODRIVER"] = "dummy"
     os.environ["SDL_AUDIODRIVER"] = "dummy"
     sys.path.insert(0, str(ROOT))
+    # Sans fenetre, Windows bridait le jeu par moments (moteur.full_speed) :
+    # le testeur mesure le jeu au premier plan, celui du joueur.
+    sys.path.insert(0, str(HERE))
+    import moteur
+
+    moteur.full_speed()
     import pygame
     from src.kora import app, persist
 
