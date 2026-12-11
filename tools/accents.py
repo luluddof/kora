@@ -161,6 +161,14 @@ def suspects(files) -> list:
 
 
 def main(argv) -> None:
+    # Une option inconnue n'ecrit RIEN : avant, « --help » passait pour un
+    # essai sans --dry et accentuait les fichiers (2026-12-11, tour 8 :
+    # une cle de reglage de tests/conftest.py changee en "pause_écran").
+    unknown = [a for a in argv if a.startswith("-") and a not in ("--dry", "--montrer")]
+    if unknown:
+        print(__doc__)
+        print("Option inconnue :", " ".join(unknown), "(rien n'est ecrit)")
+        raise SystemExit(2)
     dry = "--dry" in argv
     files = [Path(a) for a in argv if not a.startswith("--")]
     if not files:
