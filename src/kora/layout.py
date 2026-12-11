@@ -393,10 +393,7 @@ def _overlap(a, b) -> bool:
 def card_covers(box, pawn, more: int = 0) -> bool:
     """Le jeton (x, y, rayon a l'ecran) est-il sous la fiche ou a moins de
     CARD_CLEAR pixels de son bord (son nombre, a droite, compte) ? more : une
-    marge de plus (le retour a la place habituelle ne se fait qu'au large :
-    la fiche ne bat pas d'un cote a l'autre). Un jeton bien visible juste
-    au-dessus de la fiche ne la fait pas bouger (joue : a 22 pixels, elle
-    sautait de cote pendant un glisser)."""
+    marge de plus."""
     if not box or box[2] <= 0 or pawn is None:
         return False
     x, y, r = pawn
@@ -404,107 +401,57 @@ def card_covers(box, pawn, more: int = 0) -> bool:
     return box[0] - m - 26 <= x <= box[0] + box[2] + m and box[1] - m <= y <= box[1] + box[3] + m
 
 
-def band_card_slots(width: int, height: int, bh: int, avoid=None) -> dict:
-    """LES PLACES DE LA FICHE (2026-12-10, septieme tour : elle glissait de
-    cote image apres image pendant qu'une bande marchait vers elle, ses
-    boutons bougeaient sous la souris). Quelques places FIXES, dans l'ordre
-    de preference : "home" (en bas, au milieu), "panel" (a gauche du panneau
-    ouvert), "left" (en bas, entre la colonne de gauche et le milieu),
-    "right" (en bas, contre les onglets), "up" (a gauche, au-dessus du bouton
-    des cartes), "top" (en haut, au milieu, sous la barre : joue le
-    2026-12-10, le Journal ouvert, la bande au milieu en bas et le but de sa
-    marche a gauche, chaque place du bas cachait l'un ou l'autre). Celles
-    que le panneau ouvert (avoid) couvrirait n'y sont pas ; aucune : la
-    fiche attend qu'il se ferme."""
-    bw = BAND_CARD_W
-    hx = max(276, (width - bw) // 2)
-    if hx + bw > width - TAB_W - 8:
-        hx = max(8, width - TAB_W - 8 - bw)
-    by = height - bh - 12
-    # A droite de la colonne de gauche (render_objectifs : x 10, 286 de
-    # large) et du bouton des cartes : la fiche ne la coupe pas.
-    lo, hi = max(12 + MAP_BUTTON_W + 10, CARD_LEFT_MIN), width - TAB_W - 8 - bw
-    slots = {"home": (hx, by, bw, bh)}
-    if avoid and avoid[2] > 0 and avoid[0] - bw - 10 >= lo:
-        slots["panel"] = (avoid[0] - bw - 10, by, bw, bh)
-    if lo <= hi:
-        for name, x in (("left", lo), ("right", hi)):
-            if abs(x - hx) >= 40:
-                slots[name] = (x, by, bw, bh)
-    slots["up"] = (12, height - MAP_BUTTON_H - 12 - 8 - bh, bw, bh)
-    top = HUD_HEIGHT + 8
-    if top + bh <= by - 40:
-        slots["top"] = (min(max(hx, lo), hi) if lo <= hi else hx, top, bw, bh)
-    if avoid and avoid[2] > 0:
-        slots = {k: v for k, v in slots.items() if not _overlap(v, avoid)}
-    return slots
+def pawn_rect(pawn) -> tuple:
+    """Le jeton (x, y, rayon) et son nombre, a sa droite : un rectangle."""
+    x, y, r = pawn
+    return (int(x - r - 3), int(y - r - 3), int(2 * r + 32), int(2 * r + 6))
 
 
-def card_score(box, pawn=None, things=(), line=(), more: int = 0) -> tuple:
-    """Ce qu'une place de la fiche cacherait de SA CHOSE (2026-12-10,
-    septieme tour, le testeur : « la ligne pointillee disparait dessous »,
-    le repere du conseil et le but de la marche sous la fiche) : (le jeton,
-    combien de reperes (le but du chemin, le repere du conseil, leurs
-    etiquettes : things, des rectangles), combien de points de la ligne qui y
-    mene (line)). more : une marge de plus (le retour a la place habituelle
-    ne se fait qu'au large)."""
+def card_hides(box, pawn=None, things=()) -> list:
+    """CE QUE LA FICHE CACHE DE SA CHOSE (2026-12-11, huitieme tour) : les
+    rectangles du jeton (pawn : x, y, rayon), du but du chemin et du repere
+    du conseil, avec leurs etiquettes (things), qui touchent sa boite. La
+    fiche ne bouge pas pour eux : elle s'efface (render.draw_band_card)."""
     if not box or box[2] <= 0:
-        return (0, 0, 0)
-    m = CARD_CLEAR + more
-    grown = (box[0] - m, box[1] - m, box[2] + 2 * m, box[3] + 2 * m)
-    hid = sum(1 for r in things if r and _overlap(grown, r))
-    cut = sum(1 for x, y in line if grown[0] <= x <= grown[0] + grown[2] and grown[1] <= y <= grown[1] + grown[3])
-    return (1 if card_covers(box, pawn, more) else 0, hid, cut)
+        return []
+    out = [pawn_rect(pawn)] if pawn is not None and card_covers(box, pawn) else []
+    return out + [tuple(r) for r in things if r and _overlap(box, r)]
 
 
-def band_card_layout(width: int, height: int, n_lines: int, avoid=None, extra: int = 0, pawn=None, things=(), line=(), slot=None, hold: bool = False) -> dict:
-    """La fiche de l'unite choisie, en bas. avoid : le panneau ouvert a
-    droite (2026-11-19 : il la coupait) ; la fiche se range a sa gauche,
-    sinon au-dessus du bouton des cartes, sinon elle se cache ("hidden").
-    extra : la hauteur des jauges (render.draw_band_card).
-    LA FICHE NE CACHE PAS SA CHOSE (2026-12-09, sixieme tour : « les pions
-    colles au coin de la fiche, a moitie caches » ; 2026-12-10, septieme
-    tour : la chose ENTIERE, le jeton (pawn : x, y, rayon), le but du chemin
-    et le repere du conseil (things), la ligne qui y mene (line)) ; ET UN
-    BOUTON NE BOUGE JAMAIS SOUS LA SOURIS (septieme tour : elle glissait de
-    cote image apres image, ses boutons a x = 487, 533, 600, 661). Elle a des
-    places fixes (band_card_slots) ; slot : celle de l'image d'avant (None :
-    elle s'ouvre, ou l'unite choisie a change : elle choisit la meilleure,
-    card_score puis la preference). Ensuite elle la garde ; elle change de
-    place D'UN COUP, jamais en glissant, seulement si sa place cache sa
-    chose et qu'une autre en cache moins (la ligne seule : une autre ou elle
-    se voit entiere), ou pour revenir a sa place habituelle quand elle est
-    libre au large ; hold (la souris sur elle ou tout pres) : elle ne bouge
-    pas. "slot" dans le retour : la place prise. La camera ne bouge pas."""
-    bw = BAND_CARD_W
+def band_card_box(width: int, height: int, bh: int) -> tuple:
+    """LA PLACE DE LA FICHE (2026-12-11, huitieme tour) : en bas a gauche,
+    au-dessus du bouton des cartes, toujours la meme ; son bas ne bouge pas
+    (ses boutons non plus), sa hauteur suit ses lignes."""
+    return (12, height - MAP_BUTTON_H - 12 - 8 - bh, BAND_CARD_W, bh)
+
+
+def band_card_layout(width: int, height: int, n_lines: int, avoid=None, extra: int = 0) -> dict:
+    """La fiche de l'unite choisie. extra : la hauteur des jauges
+    (render.draw_band_card).
+    UNE PLACE, TOUJOURS LA MEME (2026-12-11, huitieme tour ; les deux
+    testeurs et le joueur : « les boutons toujours au meme endroit »). Avant,
+    elle avait six places (2026-12-10) et changeait de place pour ne pas
+    cacher son jeton, le but de la marche ou le repere du conseil : apres
+    « Scinder », elle sautait du bas a gauche au milieu, et le second clic
+    par reflexe tombait sur la carte (la moitie du clan partait six
+    semaines) ; elle changeait de cote a chaque bande choisie, et de 410
+    pixels pendant qu'une bande marchait vers elle. Maintenant elle est en
+    bas a gauche, au-dessus du bouton des cartes (band_card_box) : loin du
+    milieu de l'ecran, ou Tab et « Voir » posent la bande ; les panneaux
+    s'ouvrent a droite et ne la touchent pas. Ce qui passe dessous ne la
+    fait plus bouger : elle s'efface (card_hides, render.draw_band_card).
+    avoid : le panneau ouvert, a sa place de depart ; s'il couvre plus de la
+    moitie de la fiche (l'arbre, Peuples en grand), elle se cache ("hidden")
+    et revient quand il se ferme ; s'il n'en couvre qu'un coin (un petit
+    ecran), elle reste dessous, a sa place. La camera ne bouge pas."""
     rows = -(-len(BAND_BUTTONS) // BAND_ROW)
     bh = 14 + 22 + extra + 18 * max(0, n_lines - 1) + 12 + rows * 36 + 4 + 18 + 10
-    slots = band_card_slots(width, height, bh, avoid)
-    if not slots:
-        return {"box": (0, 0, 0, 0), "buttons": {}, "hidden": True, "slot": None}
-    names = list(slots)
-
-    def score(name, more=0):
-        return card_score(slots[name], pawn, things, line, more)
-
-    def best():
-        return min(names, key=lambda n: (score(n), score(n, 30), names.index(n)))
-
-    if slot in slots and hold:
-        pick = slot
-    elif slot in slots:
-        pick = slot
-        now = score(slot)
-        if slot != "home" and "home" in slots and score("home", 30) == (0, 0, 0):
-            pick = "home"
-        elif now != (0, 0, 0):
-            other = best()
-            then = score(other)
-            if then[:2] < now[:2] or (then[:2] == now[:2] and then[2] == 0 < now[2]):
-                pick = other
-    else:
-        pick = best()
-    bx, by, bw, bh = slots[pick]
+    bx, by, bw, bh = band_card_box(width, height, bh)
+    if avoid and avoid[2] > 0 and _overlap((bx, by, bw, bh), avoid):
+        ox = min(bx + bw, avoid[0] + avoid[2]) - max(bx, avoid[0])
+        oy = min(by + bh, avoid[1] + avoid[3]) - max(by, avoid[1])
+        if ox * oy * 2 > bw * bh:
+            return {"box": (0, 0, 0, 0), "buttons": {}, "hidden": True}
     buttons = {}
     gap = 6
     inner = bw - 28 - gap * (BAND_ROW - 1)
@@ -514,7 +461,7 @@ def band_card_layout(width: int, height: int, n_lines: int, avoid=None, extra: i
     for i, (key, _label) in enumerate(BAND_BUTTONS):
         col, row = i % BAND_ROW, i // BAND_ROW
         buttons[key] = (bx + 14 + edges[col] + col * gap, top + row * 36, edges[col + 1] - edges[col], 30)
-    return {"box": (bx, by, bw, bh), "buttons": buttons, "slot": pick}
+    return {"box": (bx, by, bw, bh), "buttons": buttons}
 
 
 MAP_MODES = (
@@ -533,9 +480,14 @@ CARD_CLEAR = 8
 # Sa place la plus a gauche en bas : a droite de la colonne de gauche
 # (render_objectifs : COL_X 10 + COL_W 286), qu'elle ne coupe pas.
 CARD_LEFT_MIN = 306
-# La souris sur la fiche ou a tant de pixels d'elle : elle ne change pas de
-# place (on allait cliquer un de ses ordres).
+# La souris sur la fiche ou a tant de pixels d'elle : elle reste pleine, meme
+# si sa chose passe dessous (on allait cliquer un de ses ordres).
 CARD_HOLD = 40
+# Sa chose dessous (le jeton, le but, le repere du conseil), la souris loin :
+# la fiche s'efface jusqu'a cette opacite (render.draw_band_card), en
+# CARD_FADE_S secondes ; la souris qui vient sur elle la rend pleine.
+CARD_FADE = 0.3
+CARD_FADE_S = 0.15
 MAP_BUTTON_W = 270
 MAP_BUTTON_H = 34
 MAP_ITEM_H = 32
@@ -625,7 +577,8 @@ def toast_box(width: int, height: int, panel=None, card=None) -> tuple[int, int,
                 return above
     if panel is not None:
         right = min(right, panel[0] - 12)
-    card_right = max(276, (width - BAND_CARD_W) // 2) + BAND_CARD_W
+    # La fiche de la bande a une place (band_card_box, huitieme tour).
+    card_right = band_card_box(width, height, 0)[0] + BAND_CARD_W
     bw = max(220, min(TOAST_W, right - card_right - 12))
     top = HUD_HEIGHT + 104
     bottom = height - 14

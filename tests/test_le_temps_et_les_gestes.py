@@ -37,7 +37,7 @@ from types import SimpleNamespace
 
 import pygame
 
-from src.kora import app, learning, objectifs, partie, partie_carte, persist, screens
+from src.kora import app, learning, objectifs, partie, partie_carte, persist, screens, theme
 from src.kora.bands import set_goto
 from src.kora.globe import hex_to_globe_screen, limb_radius, view_params
 from src.kora.layout import HUD_HEIGHT, MAP_MODES, focus_zoom_for, map_mode_layout, menu_layout, min_zoom_for
@@ -602,8 +602,10 @@ def _disk(play):
 
 
 def _finder_center(play):
-    x, y, w, _h = play.renderer.finder[0]
-    return x + w // 2, y + 16
+    """Le jeton du repere : sous son etiquette quand sa pointe va vers le
+    bas (render._draw_finder, shape : 63 pixels de haut), sinon en haut."""
+    x, y, w, h = play.renderer.finder[0]
+    return x + w // 2, y + (40 if h == 63 else 16)
 
 
 def test_the_marker_reads_as_a_key_and_says_what_it_finds(monkeypatch):
@@ -659,15 +661,13 @@ def test_a_band_behind_the_planet_has_a_marker_that_takes_you_there(monkeypatch)
     assert not band.path, "le clic sur le repère n'envoie pas la bande"
 
 
-def test_a_band_under_its_card_has_its_marker_beside_the_card(monkeypatch):
+def test_a_band_under_its_card_shows_through_and_under_the_column_has_a_marker(monkeypatch):
     """La meme famille, vue en jouant sa partie (2026-12-08) : la vue
     glissee, la bande passe sous sa propre fiche ; rien ne la montrait.
-    Le repere se pose au-dessus de la fiche, la pointe vers elle ; un clic
-    la ramene sur la carte libre. DEPUIS LE 2026-12-09 (sixieme tour, « la
-    fiche ne cache pas sa bande », layout.band_card_layout) : la fiche se met
-    de cote et le jeton reste visible, sans repere ; entre ses deux places de
-    cote, elle monte a gauche, au-dessus du bouton des cartes ; le repere
-    reste pour une fenetre ou aucune place ne le laisse voir (forcee ici)."""
+    DEPUIS LE 2026-12-11 (huitieme tour : la fiche a une place et ne se
+    pousse plus) : sous sa fiche, la souris loin, la fiche s'efface et le
+    jeton se voit, sans repere. Sous la colonne de gauche, le repere se
+    pose a cote, la pointe vers elle ; un clic la ramene sur la carte libre."""
     from src.kora import layout
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
     st = new_game(_default_world())
@@ -678,60 +678,34 @@ def test_a_band_under_its_card_has_its_marker_beside_the_card(monkeypatch):
     yaw, pitch, roll = play.cam()
     cx, cy, f, d = view_params(play.zoom, W, H, HUD_HEIGHT)
 
-    def inside(at):
-        return at is not None and card[0] + 60 < at[0] < card[0] + card[2] - 60 and card[1] + 60 < at[1] < card[1] + card[3] - 60
+    def find(rect):
+        # La camera qui pose la bande au milieu de rect (sans glisser).
+        from src.kora import points
+        from src.kora.globe import lonlat_from_offset, north_up_holding, ray_point
+        col, row = points.to_colrow(*points.point_of(st.world, band))
+        lon, lat = lonlat_from_offset(col, row, st.world.width, st.world.height)
+        sx, sy = rect[0] + rect[2] // 2, rect[1] + rect[3] // 2
+        point = ray_point((sx - cx) / f, (cy - sy) / f, d, 0.9)
+        return north_up_holding(lon, lat, point, yaw, pitch) + (0.0,)
 
-    under = None
-    for j in range(1, 200):
-        for sign in (1, -1):
-            cam = (yaw, pitch + sign * j * 0.002, roll)
-            if inside(hex_to_globe_screen(band.position, st.world, *cam, cx, cy, f, d)):
-                under = cam
-                break
-        if under is not None:
-            break
+    under = find(card)
     assert under is not None
     play.set_cam(under)
+    _frames(play, 20)
+    assert play.renderer.band_hits["box"] == card, "la fiche reste à sa place"
+    assert play.renderer.finder is None, "sous sa fiche : pas de repere, le jeton se voit"
+    assert play.renderer._card_seen["alpha"] <= layout.CARD_FADE + 0.01
+    column = play.renderer.goal_box
+    assert column is not None
+    hidden = find(column)
+    assert hidden is not None
+    play.set_cam(hidden)
     _frames(play, 3)
-    # La fiche a glisse de cote : le jeton se voit, pas de repere.
-    moved = play.renderer.band_hits["box"]
-    pawn = play.renderer.pawn_spots[band.id]
-    assert moved[0] != card[0] and not layout.card_covers(moved, pawn), (card, moved, pawn)
-    assert play.renderer.finder is None
-    # Entre ses deux places de cote, elle ne peut pas glisser : le repere.
-    lo, hi = max(12 + layout.MAP_BUTTON_W + 10, layout.CARD_LEFT_MIN), W - layout.TAB_W - 8 - card[2]
-    target = (hi - 26 + lo + card[2]) / 2
-    stuck = None
-    for k in range(0, 800):
-        for sign in (1, -1):
-            cam = (under[0] + sign * k * 0.0005, under[1], under[2])
-            at = hex_to_globe_screen(band.position, st.world, *cam, cx, cy, f, d)
-            if inside(at) and abs(at[0] - target) <= 6:
-                stuck = cam
-                break
-        if stuck is not None:
-            break
-    assert stuck is not None, target
-    play.set_cam(stuck)
-    _frames(play, 3)
-    up = play.renderer.band_hits["box"]
-    pawn = play.renderer.pawn_spots[band.id]
-    assert up[0] == 12 and up[1] < card[1] and not layout.card_covers(up, pawn), (card, up, pawn)
-    assert play.renderer.finder is None
-    # Aucune place ne le laisse voir (forcee : toutes le couvriraient ; la
-    # fiche rouverte, 2026-12-10, septieme tour : elle a des places fixes et
-    # n'en change que si une autre fait mieux) : elle se pose a sa place
-    # habituelle, le repere la montre.
-    monkeypatch.setattr(layout, "card_covers", lambda box, p, more=0: True)
-    play.renderer._card_slot = None
-    _frames(play, 3)
-    assert play.renderer.band_hits["box"][0] == card[0], "aucune place : sa place habituelle"
     finder = play.renderer.finder
-    assert finder is not None, "sous sa fiche : le repère"
+    assert finder is not None, "sous la colonne : le repere"
     rect = finder[0]
-    assert rect[1] + rect[3] <= card[1] + 2, "au-dessus de la fiche, pas dessous"
-    assert card[0] <= rect[0] + rect[2] / 2 <= card[0] + card[2]
-    fx, fy = rect[0] + 16, rect[1] + 40
+    assert not theme.overlap(rect, column), (rect, column)
+    fx, fy = rect[0] + rect[2] // 2, rect[1] + rect[3] // 2
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (fx, fy))
     play._on_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(fx, fy), button=1))
     play._on_event(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=(fx, fy), button=1))

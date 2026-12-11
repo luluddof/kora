@@ -903,14 +903,14 @@ ETAGE -  l'interface (pygame)
       people_rows, clamp_people_top, people_thumb, people_top_at, split_hint,
       wrap_text, hud_layout, hud_hit, menu_layout, menu_hit,
       fight_panel_layout, fight_panel_hit, halt_hint, halt_short_hint,
-      can_halt, card_covers, band_card_slots, card_score, band_card_layout,
-      map_mode_layout, map_mode_hit, toast_box, toast_hit, band_card_hit,
-      set_tree_hidden, tech_world, tree_zoom_min, clamp_cam, cam_on, zoom_at,
-      pan, to_screen, backdrop_rect, tech_panel_frame, tech_panel_layout,
-      side_tabs, side_layout, side_hit, col_pixel_width, row_pixel_height,
-      world_pixel_size, min_zoom_for, zoom_scale, max_zoom_for,
-      focus_zoom_for, terrain_draw_mode, wrap_camera, offset_to_pixel,
-      hex_to_pixel, band_radius, shown_on_map, remember_week,
+      can_halt, card_covers, pawn_rect, card_hides, band_card_box,
+      band_card_layout, map_mode_layout, map_mode_hit, toast_box, toast_hit,
+      band_card_hit, set_tree_hidden, tech_world, tree_zoom_min, clamp_cam,
+      cam_on, zoom_at, pan, to_screen, backdrop_rect, tech_panel_frame,
+      tech_panel_layout, side_tabs, side_layout, side_hit, col_pixel_width,
+      row_pixel_height, world_pixel_size, min_zoom_for, zoom_scale,
+      max_zoom_for, focus_zoom_for, terrain_draw_mode, wrap_camera,
+      offset_to_pixel, hex_to_pixel, band_radius, shown_on_map, remember_week,
       band_screen_positions, spread_tokens, shown_heading, band_heading,
       fight_mark_screen_pos, hex_screen_positions, pixel_to_hex
     constantes : PEOPLES_MIN, PEOPLES_EMPTY, JOURNAL_EMPTY_H, PEOPLE_FILTERS,
@@ -918,14 +918,14 @@ ETAGE -  l'interface (pygame)
       HUD_HEIGHT, LABEL_DIST, JOURNAL_COLS, MENU_ITEMS, BAND_CARD_W,
       BAND_BUTTONS, BAND_ROW, BAND_COLUMNS, BAND_HINT, HALT_LABEL, HALT_HINT,
       HALT_SHORT_HINT, MAP_MODES, CARD_CLEAR, CARD_LEFT_MIN, CARD_HOLD,
-      MAP_BUTTON_W, MAP_BUTTON_H, MAP_ITEM_H, MAP_LEGEND_W, TOAST_W,
-      TOAST_UNDER_MIN, STACK_HOLD, STACK_MOVED, FILTER_CHIPS, SORT_CHIPS,
-      FILTER_BY_HIT, TECH_HEADER_H, TECH_DETAIL_H, TREE_PAD, TREE_GUTTER,
-      TREE_COL, TREE_ROW, TREE_NODE_W, TREE_NODE_H, TREE_COLHEAD, TREE_BAND,
-      TREE_TURN_ROW, TREE_TURN_H, TREE_ZOOM_MAX, TREE_ZOOM_STEP, TECH_ROW_H,
-      TECH_GUTTER, SIDE_TABS, COMMERCE_TAB, TREASURY_TAB, COUNTRY_TAB,
-      WARS_TAB, DECISIONS_TAB, SWORD_LIFT, STACK_SHIFT, TOKEN_LABEL_W,
-      TOKEN_LABEL_H, TOKEN_GAP, HEADING_LOOKAHEAD
+      CARD_FADE, CARD_FADE_S, MAP_BUTTON_W, MAP_BUTTON_H, MAP_ITEM_H,
+      MAP_LEGEND_W, TOAST_W, TOAST_UNDER_MIN, STACK_HOLD, STACK_MOVED,
+      FILTER_CHIPS, SORT_CHIPS, FILTER_BY_HIT, TECH_HEADER_H, TECH_DETAIL_H,
+      TREE_PAD, TREE_GUTTER, TREE_COL, TREE_ROW, TREE_NODE_W, TREE_NODE_H,
+      TREE_COLHEAD, TREE_BAND, TREE_TURN_ROW, TREE_TURN_H, TREE_ZOOM_MAX,
+      TREE_ZOOM_STEP, TECH_ROW_H, TECH_GUTTER, SIDE_TABS, COMMERCE_TAB,
+      TREASURY_TAB, COUNTRY_TAB, WARS_TAB, DECISIONS_TAB, SWORD_LIFT,
+      STACK_SHIFT, TOKEN_LABEL_W, TOKEN_LABEL_H, TOKEN_GAP, HEADING_LOOKAHEAD
 
   lexique.py
     Le LEXIQUE : les mots du jeu qu'un joueur ne devine pas (2026-12-04, le
@@ -989,24 +989,26 @@ ETAGE -  l'interface (pygame)
       first_player_band, refresh_selection, next_player_band, nearest_band_of,
       in_rect, known_places
     constantes : CONFIRM_SECONDS, PANEL_KEYS, ACTION_KEYS, CLICK_SLOP,
-      DRAG_SWING, ZOOM_EASE, LOOK_EASE, SPIN_EASE, SPIN_WINDOW, SPIN_MAX,
-      SPIN_MIN, KEY_SPEED, KEY_MARGIN, LIMB_MARGIN, KNOWN_BLOCK, PICK_DOUBLE,
-      PAN_KEYS, ZOOM_KEYS
+      FRESH_CARD, DRAG_SWING, ZOOM_EASE, LOOK_EASE, SPIN_EASE, SPIN_WINDOW,
+      SPIN_MAX, SPIN_MIN, KEY_SPEED, KEY_MARGIN, LIMB_MARGIN, KNOWN_BLOCK,
+      PICK_DOUBLE, PAN_KEYS, ZOOM_KEYS
 
   partie_ecrans.py
     LA PARTIE A L'ECRAN, COTE ECRANS : les grands ecrans, les fenetres et
     les panneaux lateraux (ScreenClicks, une des bases de partie.Play).
     classes : WindowDrag, ScreenClicks
-    constantes : CONFIRM_TWICE
+    fonctions : too_far
+    constantes : CONFIRM_TWICE, FRAME_STEP, FRAME_CARD_H
 
   render.py
     LE DESSIN DE LA PARTIE (pygame) : Renderer, la planete et tout ce qui
     se pose dessus, la barre du haut, les onglets lateraux, les fiches.
     classes : Renderer
-    fonctions : band_gauges, attachment_tip, band_slot, band_chips,
-      draw_chips, learnable_now, shown_people, shown_count, shown_inspect,
-      retake_cases, hud_date, card_view, hud_accounts, band_who_fr,
-      band_place_fr, season_tip, draw_age_tip, journal_height, draw_journal
+    fonctions : finder_word, band_gauges, attachment_tip, band_slot,
+      band_chips, draw_chips, learnable_now, shown_people, shown_count,
+      shown_inspect, retake_cases, hud_date, card_view, hud_accounts,
+      hud_food_advice, band_who_fr, band_place_fr, season_tip, draw_age_tip,
+      journal_height, draw_journal
     constantes : TAB_ICONS, SEASON_ICONS, KIND_ICONS, BAND_ICONS,
       MAP_MODE_ICONS, SEASON_FR, INSPECT_MAX_W, PAUSE_GAP, FINDER_OUT,
       FINDER_KEY, FINDER_LABEL, FINDER_MARGIN, REFINE_BUDGET, REFINE_SHARE,
@@ -1014,7 +1016,7 @@ ETAGE -  l'interface (pygame)
       HOLE_BUDGET, FADE_FRAMES, PREFETCH_BUDGET, PREFETCH_SLOW, HOVER_REST,
       QUICK_HOLE_MIN, SPEED_HELD, TOAST_LINES, GAUGE_H, SLOT_ROWS,
       TONE_COLORS, CHIP_COLORS, CHIP_EXTRA, ADVICE_HINT, HUD_TREND_WEEKS,
-      HUD_FOOD_ROWS, JOURNAL_W
+      HUD_FOOD_ROWS, HUD_FOOD_W, JOURNAL_W
 
   render_batiments.py
     LA PAGE "LES BATIMENTS" de la fenetre du village (2026-10-18 : la
@@ -1107,8 +1109,8 @@ ETAGE -  l'interface (pygame)
     fonctions : event_icon, tribe_alert, has_nomads, tribe_tab_label,
       start_bonus_text, prepare, tribe_height, draw_tribe, draw_villages,
       column_cards, draw_event_cards, deadline_text, event_modal_layout,
-      modal_hit, option_chips, event_chip_lines, option_tip, draw_event_modal,
-      commerce_ready, commerce_alert, wars_ready, army_ready
+      modal_hit, option_chips, event_chip_lines, option_tip, option_shown,
+      draw_event_modal, commerce_ready, commerce_alert, wars_ready, army_ready
     constantes : EVENT_WORDS, MOOD_ICONS, MOOD_STATE, BG, EDGE, TEXT, SOFT,
       NOTE, GOLD, GOOD, BAD, WARN, OPTION_LINE, EVENT_TITLE_Y, CAVEATS
 
@@ -1863,6 +1865,8 @@ ETAGE -  l'interface (pygame)
                               erreur quel que soit ce
   test_ui_pure.py             Dessiner ne change pas la partie. En
                               multijoueur, chaque joueur ouvre ses
+  test_une_place_fixe.py      Une place fixe, rien de cache (2026-12-11,
+                              huitieme tour). Deux testeurs
   test_units.py               Unites : types par role et par age, piles,
                               detacher, dissoudre, reequiper.
   test_village_screen.py      Le village : serment de fondation, batiments,

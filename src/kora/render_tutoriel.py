@@ -19,10 +19,14 @@ ferme (tutoriel.ask_close).
 
 UN DOUBLE CLIC NE SAUTE PAS D'ETAPE (2026-12-08, cinquieme tour, le
 testeur : « Passer » venait a la place exacte du « Suivant » de l'etape
-d'avant). Le bouton qui avance a deux places : Suivant (le geste fait, ou
-une etape a lire) a droite ; Passer (sauter un geste pas fait), plus discret,
-au milieu du pied de la fiche. Quelle que soit la hauteur de la fiche, l'un
-n'est jamais sous l'autre.
+d'avant). D'abord, Passer avait sa place au milieu ; DEPUIS LE 2026-12-11
+(huitieme tour, le testeur B : « Passer », au milieu, devenait « Suivant »,
+a droite, le geste fait : le bouton qu'on clique d'etape en etape changeait
+de place) : UNE place, a droite, « Suivant » ou, plus discret, « Passer » ;
+le second clic d'un double clic (moins de partie_carte.FRESH_CARD secondes
+apres le premier) n'avance pas (partie_ecrans.ScreenClicks.tuto_click). UNE FENETRE QUE
+LE JOUEUR A DEPLACEE pres de la fiche ne la replie pas (guarded) : elle
+garde sa forme, ses boutons leur place.
 """
 
 from __future__ import annotations
@@ -71,8 +75,8 @@ def fixed_body(card_w: int) -> int:
 def tuto_layout(width: int, height: int, body_h: int, first: bool, at=None, gesture: bool = False, card_w: int | None = None) -> dict:
     """La fiche : sa boite, son texte (body), ses boutons. at : sa place
     (card_spot), sinon en haut a gauche sous la barre. gesture : un geste
-    est attendu, le bouton qui avance est « Passer », au milieu (jamais a la
-    place de Suivant, a droite). card_w : sa largeur (a cote de Peuples)."""
+    est attendu, le bouton qui avance est « Passer », a la place de Suivant
+    (huitieme tour). card_w : sa largeur (a cote de Peuples)."""
     h = HEAD + body_h + FOOT
     w = card_w or min(CARD_W, width - 24)
     x, y = 12, HUD_HEIGHT + 8
@@ -80,9 +84,8 @@ def tuto_layout(width: int, height: int, body_h: int, first: bool, at=None, gest
         x = max(4, min(int(at[0]), width - w - 4))
         y = max(HUD_HEIGHT + 4, min(int(at[1]), height - h - 4))
     by = y + h - FOOT + 6
+    # Suivant ou Passer (gesture), a la meme place (huitieme tour).
     nxt = (x + w - PAD - 136, by, 136, 32)
-    if gesture:
-        nxt = (x + PAD + 112 + 12, by, max(60, min(110, nxt[0] - 12 - (x + PAD + 124))), 32)
     return {
         "box": (x, y, w, h),
         "body": (x + PAD, y + HEAD, w - 2 * PAD, body_h),
@@ -108,7 +111,7 @@ def strip_layout(width: int, first: bool, gesture: bool = False) -> dict:
         "box": (x, y, w, STRIP_H),
         "body": (x + 52, y + 4, prev[0] - 12 - (x + 52), STRIP_H - 8),
         "close": close,
-        "next": mid if gesture else nxt,
+        "next": nxt,
         "prev": None if first else prev,
         "strip": True,
     }
@@ -219,6 +222,12 @@ def guarded(r) -> list:
     out = []
     side = getattr(r, "side_hits", None) or {}
     panel = side.get("panel")
+    if panel and fenetres.is_moved(r, f"panel:{panel}"):
+        # UNE FENETRE QUE LE JOUEUR A DEPLACEE (2026-12-11, huitieme tour, le
+        # testeur B : Peuples posee pres d'elle, la fiche se repliait, son
+        # texte coupe, Suivant sautait de 84 pixels, la colonne montait) :
+        # elle ne replie pas la fiche ; le joueur la pose ou il veut.
+        panel = None
     if panel == "savoirs":
         tech = side.get("tech") or {}
         if tech.get("view"):

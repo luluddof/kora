@@ -758,17 +758,21 @@ def event_chip_lines(opts, bw: int) -> list:
 CAVEATS = ("Moins que promis", "Cela pourrait", "    ")
 
 
-def option_tip(opt) -> list:
-    """LA BULLE D'UN CHOIX, D'UN COUP D'OEIL (2026-12-10, septieme tour, le
-    testeur : six a sept lignes de phrases au « Grand troupeau ») : son nom ;
-    ses effets en pastilles, une rangee par issue (sa chance en tete) ; puis,
-    courts, ce qui manque aujourd'hui, ce qui change les chances, les
-    suites."""
-    rows = [(opt["label"], C.os, "petit_gras")]
-    if opt.get("blocked"):
+def option_tip(opt, shown: bool = False) -> list:
+    """LA BULLE D'UN CHOIX DIT CE QUE LA CARTE NE DIT PAS (2026-12-10,
+    septieme tour : six a sept lignes de phrases au « Grand troupeau » ;
+    2026-12-11, huitieme tour, le testeur A : encore 5 a 6 lignes, le nom et
+    les pastilles recopies de la carte, la bulle cachait le choix suivant).
+    shown : le nom et toutes les pastilles sont lisibles sur la carte (ni
+    coupees ni « +N... ») ; alors la bulle n'a que ce qui manque
+    aujourd'hui, ce qui change les chances, les suites ; rien a ajouter :
+    pas de bulle ([]). Sinon, comme avant : le nom, les pastilles (une
+    rangee par issue, sa chance en tete), puis ces lignes courtes."""
+    rows = [] if shown else [(opt["label"], C.os, "petit_gras")]
+    if opt.get("blocked") and not (shown and opt.get("blocked_chips")):
         rows.append((opt["blocked"], C.lin, "mini"))
     groups: list = []
-    for chip in option_chips(opt) if not opt.get("blocked") else ():
+    for chip in option_chips(opt) if not opt.get("blocked") and not shown else ():
         if chip[1] == "chance" or not groups:
             groups.append([])
         groups[-1].append(chip)
@@ -788,9 +792,23 @@ def option_tip(opt) -> list:
         if any(row[0] == line.strip() for row in rows):
             continue  # deux effets bornes : le pourquoi une fois
         rows.append((line.strip(), C.cendre, "mini"))
-    if len(rows) == 1:
+    if len(rows) == 1 and not shown:
         rows += [(line, C.lin, "mini") for line in opt.get("details") or ()]
+    if shown:
+        # Les mots du lexique que la carte montre (« renommee du chef ») : leur
+        # sens, d'un coup d'oeil (joue : la bulle de « Le chef tranche »
+        # disparaissait avec ses pastilles, et le sens de « renommee » avec).
+        said = " ".join([opt["label"]] + [str(c[0]) for c in option_chips(opt)])
+        rows += [row for row in theme.with_terms([(said, C.lin, "mini")])[1:] if row not in rows]
     return rows
+
+
+def option_shown(opt, rect) -> bool:
+    """Le nom et les pastilles d'un choix tiennent sur sa carte (rect, la
+    place que draw_event_modal leur donne) : rien de coupe, pas de « +N... »."""
+    f = theme.font("texte_gras")
+    rows = max(1, (rect[3] - 56) // OPTION_LINE + 1)
+    return f.size(opt["label"])[0] <= rect[2] - 60 and theme.effect_lines(option_chips(opt), rect[2] - 60) <= rows
 
 
 def draw_event_modal(r, state, ui) -> None:
@@ -870,14 +888,18 @@ def draw_event_modal(r, state, ui) -> None:
         if _hover(rect) and (opt["details"] or opt["blocked"]):
             # Collee a la souris (2026-12-10, septieme tour, la regle des
             # bulles : elle s'ouvrait a droite de la fenetre, a 340 pixels de
-            # la souris), du cote ou elle tient (theme.place_near).
-            tips.append(option_tip(opt))
+            # la souris), du cote ou elle tient (theme.place_near) ; ce que
+            # la carte ne dit pas (option_tip, huitieme tour), et pas sur les
+            # autres choix s'il y a mieux (shun).
+            rows = option_tip(opt, option_shown(opt, rect))
+            if rows:
+                tips.append((rows, [lay["options"][j] for j in range(len(opts)) if j != i]))
     aim = next((opt.get("aim") for i, opt in enumerate(opts) if opt.get("aim") and not opt["blocked"] and _hover(lay["options"][i])), None)
     if aim is not None:
         _mark_aim(r, state, aim, lay["box"])
-    for rows in tips:
+    for rows, others in tips:
         mx, my = fenetres.pointer()
-        theme.tooltip(r.screen, rows, mx, my, 380, near=(mx, my), terms=True)
+        theme.tooltip(r.screen, rows, mx, my, 380, near=(mx, my), shun=others, terms=True)
     if see_tip is not None:
         theme.tooltip(r.screen, see_tip, lay["see"][0], lay["see"][1] + lay["see"][3] + 6, 340, avoid=lay["see"])
 
@@ -952,6 +974,7 @@ def _mark_aim(r, state, aim: dict, box) -> None:
     anneau qui respire sur le lieu, avec ses semaines de marche, par-dessus
     le voile ; le lieu sous la dalle ou hors de vue : une pointe au bord de la
     dalle, vers lui."""
+    r.aim_tag = r.aim_arrow = None
     view = getattr(r, "globe_view", None)
     if view is None:
         return
@@ -990,11 +1013,22 @@ def _mark_aim(r, state, aim: dict, box) -> None:
     if goal is None:
         return
     cx, cy = bx + bw / 2, by + bh / 2
-    dx, dy = goal[0] - cx, goal[1] - cy
-    n = max(1e-6, (dx * dx + dy * dy) ** 0.5)
-    ux, uy = dx / n, dy / n
-    t = min((bw / 2 + 14) / max(1e-6, abs(ux)), (bh / 2 + 14) / max(1e-6, abs(uy)))
-    px, py = cx + ux * t, cy + uy * t
+    if inside(goal):
+        # SOUS LA DALLE (2026-12-11, huitieme tour, le testeur A : la pointe
+        # collee au bord haut, vers le haut, « a peine visible ») : elle se
+        # pose au bord le plus proche du lieu, en face de lui, et le montre
+        # en entrant sous la dalle ; « sous la fiche » le dit.
+        gaps = {(0, 1): goal[1] - by, (0, -1): by + bh - goal[1], (1, 0): goal[0] - bx, (-1, 0): bx + bw - goal[0]}
+        ux, uy = min(gaps, key=gaps.get)
+        px = goal[0] if ux == 0 else (bx - 24 if ux > 0 else bx + bw + 24)
+        py = goal[1] if uy == 0 else (by - 24 if uy > 0 else by + bh + 24)
+        label = f"{label} · sous la fiche"
+    else:
+        dx, dy = goal[0] - cx, goal[1] - cy
+        n = max(1e-6, (dx * dx + dy * dy) ** 0.5)
+        ux, uy = dx / n, dy / n
+        t = min((bw / 2 + 14) / max(1e-6, abs(ux)), (bh / 2 + 14) / max(1e-6, abs(uy)))
+        px, py = cx + ux * t, cy + uy * t
     px, py = max(14, min(sw - 14, px)), max(HUD_HEIGHT + 14, min(sh - 14, py))
     # Une fleche fine (sa hampe, sa pointe) : un triangle presque equilateral
     # ne disait pas de quel cote il pointait (joue : vers le nord-ouest, il
@@ -1007,7 +1041,24 @@ def _mark_aim(r, state, aim: dict, box) -> None:
     pygame.draw.polygon(s, C.nuit, head, 2)
     pygame.draw.polygon(s, C.braise, head)
     # Les semaines au-dela de la pointe, loin de la dalle (derriere elle, elles
-    # mordaient son cadre).
-    lx = max(30, min(sw - 30, px + ux * 30))
-    ly = max(HUD_HEIGHT + 10, min(sh - 10, py + uy * 22 if abs(uy) > 0.3 else py - 16))
-    r._outlined_text(f, label, C.os, lx, ly)
+    # mordaient son cadre) ; sur un fond sombre (le testeur A : sur la carte
+    # claire, a peine visible), qui ne couvre jamais la fleche. Sous la
+    # dalle : de l'autre cote de la hampe.
+    lw, lh = f.size(label)[0] + 12, f.get_height() + 6
+    ends = (tip, head[1], head[2], (px - ux * 16, py - uy * 16))
+    x0, y0 = min(p[0] for p in ends) - 3, min(p[1] for p in ends) - 3
+    arrow = pygame.Rect(int(x0), int(y0), int(max(p[0] for p in ends) + 3 - x0), int(max(p[1] for p in ends) + 3 - y0))
+
+    def tag_at(d, wx, wy):
+        x = max(8, min(sw - lw - 8, px + wx * d - lw / 2))
+        y = max(HUD_HEIGHT + 4, min(sh - lh - 4, py + wy * d - lh / 2))
+        return pygame.Rect(int(x), int(y), lw, lh)
+
+    way = (-ux, -uy) if inside(goal) else (ux, uy)
+    tag = next((t for d in range(12, 200, 2) if not (t := tag_at(d, *way)).colliderect(arrow)), None)
+    if tag is None:  # au bord de l'ecran : a cote de la fleche
+        tag = next((t for d in range(12, 200, 2) if not (t := tag_at(d, -uy, ux)).colliderect(arrow)), tag_at(30, *way))
+    pygame.draw.rect(s, C.nuit, tag, border_radius=5)
+    pygame.draw.rect(s, C.braise, tag, 1, border_radius=5)
+    r._outlined_text(f, label, C.os, tag.centerx, tag.centery)
+    r.aim_tag, r.aim_arrow = tuple(tag), tuple(arrow)

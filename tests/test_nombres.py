@@ -415,7 +415,7 @@ def test_mid_week_the_bar_its_bubble_and_the_news_agree(monkeypatch):
         food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
         texts = [t for t, _c, _r in food["tip"]]
         total = int(re.search(r"En tout : (\d+) vivres", texts[-1]).group(1))
-        rows = [int(m.group(1)) for t in texts[2:-1] if (m := re.search(r" : (\d+) vivres, ", t))]
+        rows = [int(m.group(1)) for t in texts[1:-1] if (m := re.search(r" : (\d+) vivres, ", t))]
         assert rows and int(food["value"]) == total and abs(total - sum(rows)) <= len(rows), (food["value"], total, rows)
         info = render.card_view(st, band)[0]
         assert abs(round(info["stock"]) - total) <= 1, (info["stock"], total)
@@ -552,16 +552,19 @@ def test_the_food_count_of_the_bar_shows_the_band_in_danger():
     """0187 du testeur : la barre disait 923 vivres, en clair, pendant qu'un
     clan allait mourir de faim (17 morts). La couleur et la pastille de la
     bande la plus menacee ; la bulle la nomme d'abord, puis chaque bande et
-    sa prevision, le total a la fin."""
+    sa prevision, le total a la fin. DEPUIS LE 2026-12-11 (huitieme tour,
+    le testeur B : huit lignes de phrases) : la plus menacee est la premiere
+    ligne (sa ligne, pas sa phrase entiere), puis son conseil en peu de mots."""
     st, play, band = _autumn()
     st.__dict__.pop("_objectifs", None)
     food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
     assert food["color"] in (theme.C.alerte, theme.C.mauvais), food
     assert food["badge"] >= 1, food
     texts = [t for t, _c, _r in food["tip"]]
-    # Les memes mots que la jauge (tour 8) : la reserve est vide.
-    assert texts[1].startswith("La réserve "), texts
-    assert any(re.search(r" vivres, (vide dans|vide en hiver|vide au printemps) ", t) for t in texts[2:]), texts
+    # Les memes mots que la jauge (tour 8, les nombres) : la reserve est vide ; une ligne
+    # par bande puis le conseil (tour 8, l'interface).
+    assert re.search(r" vivres, (vide dans|vide en hiver|vide au printemps) ", texts[1]), texts
+    assert any(t.startswith("Conseil") for t in texts), texts
     assert texts[-1].startswith("En tout : "), texts
 
 

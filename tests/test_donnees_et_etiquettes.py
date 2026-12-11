@@ -192,7 +192,11 @@ def test_the_promised_place_is_pointed_at_on_the_map():
         _frames(play, 2)
         before = r.screen.copy()
         render_panels._mark_aim(r, st, {"hex": hx, "walk": 5, "band": band.id}, box)
-        pts = _braise_marks(before, r.screen, box)
+        # La fleche seule : l'etiquette des semaines a son cadre braise
+        # (huitieme tour : sur un fond sombre), elle n'est pas la fleche.
+        tag = pygame.Rect(r.aim_tag) if r.aim_tag else pygame.Rect(0, 0, 0, 0)
+        assert not tag.colliderect(r.aim_arrow), ("l'etiquette ne couvre pas la fleche", dc, dr, tag, r.aim_arrow)
+        pts = [p for p in _braise_marks(before, r.screen, box) if not tag.collidepoint(p)]
         assert len(pts) > 20, (dc, dr, len(pts))
         mx = sum(p[0] for p in pts) / len(pts)
         my = sum(p[1] for p in pts) / len(pts)
@@ -296,140 +300,47 @@ def _hidden(box, pawn):
     return box[0] - r - 30 <= x <= box[0] + box[2] + r + 8 and box[1] - r - 8 <= y <= box[1] + box[3] + r + 8
 
 
+def _see_through(r, pawn, color):
+    got = r.screen.get_at((int(pawn[0]), int(pawn[1])))[:3]
+    return sum(abs(a - b) for a, b in zip(got, color[:3])) < 60
+
+
 def test_the_band_card_never_hides_its_band():
     """Le testeur, une partie neuve : sa bande marchee au coin de sa fiche,
-    « les pions colles au coin de la fiche, a moitie caches ». Ou que soit le
-    jeton sous la fiche (son coin, son milieu, son bord), la fiche glisse de
-    cote et le laisse voir ; ses ordres se cliquent ou elle est dessinee ; la
-    camera n'a pas bouge ; le jeton parti, elle revient a sa place."""
+    « les pions colles au coin de la fiche, a moitie caches ». DEPUIS LE
+    2026-12-11 (huitieme tour : la fiche a une place, elle ne se pousse
+    plus) : ou que soit le jeton sous la fiche (son coin, son milieu, son
+    bord), la souris loin, la fiche s'efface et le jeton se voit, a sa
+    couleur ; la fiche et ses ordres restent a leur place ; la camera n'a
+    pas bouge."""
     st, play, band, other = _two_bands()
     r = play.renderer
+    pygame.mouse.set_pos((W // 2 + 300, 160))
+    _frames(play, 2)
     home = r.band_hits["box"]
-    assert not _hidden(home, _pawn(play, band))
-    for spot in ((home[0] + home[2] - 4, home[1] + 14), (home[0] + 30, home[1] + 40), (home[0] + home[2] // 2, home[1] + 100), (home[0] + home[2] + 10, home[1] - 6)):
+    buttons = dict(r.band_hits["buttons"])
+    color = r._people_color(st, band.tribe_id)
+    for spot in ((home[0] + home[2] - 30, home[1] + 14), (home[0] + 40, home[1] + 40), (home[0] + home[2] // 2, home[1] + 100)):
         _pawn_at(play, band, spot)
+        _frames(play, 15)
         cam = play.cam()
         pawn = _pawn(play, band)
-        assert abs(pawn[0] - spot[0]) < 3 and abs(pawn[1] - spot[1]) < 3, (pawn, spot)
-        box = r.band_hits["box"]
-        assert not _hidden(box, pawn), (spot, box, pawn)
+        assert r.band_hits["box"] == home and r.band_hits["buttons"] == buttons
+        assert _see_through(r, pawn, color), (spot, pawn)
         assert play.cam() == cam, "la camera ne bouge pas"
-        scinder = r.band_hits["buttons"]["split"]
-        assert box[0] <= scinder[0] and scinder[0] + scinder[2] <= box[0] + box[2]
-    _pawn_at(play, band, (W // 2, 200))
-    assert r.band_hits["box"] == home, "le jeton loin : la fiche à sa place"
-
-
-def test_the_band_card_holds_still_under_the_mouse():
-    """La souris sur un ordre de la fiche, le jeton qui passe dessous : la
-    fiche ne s'enleve pas sous le clic (il deviendrait un ordre de marche)."""
-    st, play, band, other = _two_bands()
-    r = play.renderer
-    home = r.band_hits["box"]
-    pygame.mouse.set_pos((home[0] + 40, home[1] + home[3] - 30))
-    _frames(play, 2)
-    _pawn_at(play, band, (home[0] + home[2] - 4, home[1] + 14))
-    assert r.band_hits["box"] == home
-    pygame.mouse.set_pos((200, 300))
-    _frames(play, 2)
-    assert r.band_hits["box"] != home
-
-
-def _slots(play):
-    """Les places fixes de la fiche, a sa hauteur d'aujourd'hui."""
-    from src.kora import layout
-    box = play.renderer.band_hits["box"]
-    return {name: tuple(rect) for name, rect in layout.band_card_slots(W, H, box[3]).items()}
-
-
-def test_the_band_card_never_slides_while_its_band_walks_to_it():
-    """Septieme tour, le testeur : pendant qu'une bande marche vers la fiche,
-    la fiche glissait de cote image apres image, ses boutons sous la souris
-    (x = 487, 533, 600, 661). Le jeton qui vient vers elle, pixel apres
-    pixel, de gauche puis de droite, toute la largeur : la fiche n'est jamais
-    qu'a une de ses places fixes, elle en change d'un coup (trois fois au
-    plus par passage, jamais deux fois en moins de 100 pixels de marche), et
-    le jeton se voit."""
-    st, play, band, other = _two_bands()
-    r = play.renderer
-    pygame.mouse.set_pos((W // 2, 160))
-    home = tuple(r.band_hits["box"])
-    slots = _slots(play)
-    assert home == slots["home"]
-    y = home[1] + 60
-    for xs in (range(home[0] - 220, home[0] + home[2] + 60, 6), range(home[0] + home[2] + 220, home[0] - 60, -6)):
-        _pawn_at(play, band, (W // 2, 200))
-        seen = []
-        for x in xs:
-            _pawn_at(play, band, (x, y))
-            box = tuple(r.band_hits["box"])
-            assert box in slots.values(), ("une place qui n'est pas une des siennes", box, sorted(slots.values()))
-            if not seen or seen[-1][0] != box:
-                seen.append((box, x))
-            free = [s for s in slots.values() if not _hidden(s, _pawn(play, band))]
-            if free:
-                assert not _hidden(box, _pawn(play, band)), (x, box)
-        assert len(seen) <= 4, seen
-        assert all(abs(b[1] - a[1]) >= 100 for a, b in zip(seen[1:], seen[2:])), seen
-
-
-def test_the_band_card_holds_still_near_the_mouse_and_jumps_once_it_leaves():
-    """Un bouton ne bouge jamais sous la souris : la souris sur la fiche ou
-    tout pres (CARD_HOLD), le jeton passe dessous, elle ne bouge pas ; la
-    souris partie, elle change de place d'un coup."""
-    from src.kora.layout import CARD_HOLD
-    st, play, band, other = _two_bands()
-    r = play.renderer
-    home = tuple(r.band_hits["box"])
-    for at in ((home[0] + 40, home[1] + home[3] - 30), (home[0] + 200, home[1] - CARD_HOLD + 8)):
-        pygame.mouse.set_pos(at)
-        _frames(play, 2)
-        for spot in ((home[0] + home[2] - 4, home[1] + 14), (home[0] + 300, home[1] + 80)):
-            _pawn_at(play, band, spot)
-            assert tuple(r.band_hits["box"]) == home, (at, spot)
-        pygame.mouse.set_pos((200, 300))
-        _frames(play, 2)
-        assert tuple(r.band_hits["box"]) != home
-        _pawn_at(play, band, (W // 2, 200))
-        assert tuple(r.band_hits["box"]) == home
-
-
-def test_the_band_card_never_jumps_onto_the_mouse():
-    """Joue (septieme tour) : la fiche sautee a droite tombait sur la nouvelle
-    « A decider » que la souris visait. La ou elle irait, la souris y est :
-    elle reste ou elle est ; la souris partie, elle y va."""
-    from src.kora.layout import CARD_HOLD
-    st, play, band, other = _two_bands()
-    r = play.renderer
-    home = tuple(r.band_hits["box"])
-    pygame.mouse.set_pos((60, 120))
-    spot = (home[0] + home[2] // 2, home[1] + 60)
-    _pawn_at(play, band, spot)
-    there = tuple(r.band_hits["box"])
-    assert there != home
-    _pawn_at(play, band, (W // 2, 200))
-    assert tuple(r.band_hits["box"]) == home
-    # La souris la ou la fiche irait : elle ne saute pas.
-    pygame.mouse.set_pos((there[0] + there[2] // 2, there[1] + there[3] // 2))
-    _frames(play, 2)
-    _pawn_at(play, band, spot)
-    assert tuple(r.band_hits["box"]) == home
-    pygame.mouse.set_pos((there[0] + there[2] // 2, there[1] - CARD_HOLD + 6))
-    _frames(play, 2)
-    assert tuple(r.band_hits["box"]) == home
-    # La souris partie : elle y va, d'un coup.
-    pygame.mouse.set_pos((60, 120))
-    _frames(play, 2)
-    assert tuple(r.band_hits["box"]) == there
 
 
 def test_the_band_card_never_hides_the_end_of_its_march():
     """Septieme tour, le testeur : le but de la marche et le repere du
     conseil tombaient sous la fiche (« la ligne pointillee disparait
     dessous »). Sa chose entiere : le jeton, le bout du chemin et sa duree
-    (card_things) ; la fiche se met de cote pour eux."""
+    (card_things). DEPUIS LE 2026-12-11 (huitieme tour) : la fiche reste a
+    sa place et s'efface ; le bout du chemin se voit, net."""
+    from src.kora import layout
     st, play, band, other = _two_bands()
     r = play.renderer
+    pygame.mouse.set_pos((W // 2 + 300, 160))
+    _frames(play, 2)
     home = tuple(r.band_hits["box"])
     col, row = axial_to_offset(band.position)
     goal = offset_to_axial(col, row + 3)
@@ -443,34 +354,23 @@ def test_the_band_card_never_hides_the_end_of_its_march():
             break
     else:
         raise AssertionError("le bout du chemin n'est jamais passé sous la fiche")
-    box = tuple(r.band_hits["box"])
-    assert box != home and box in _slots(play).values()
-    for t in r.card_things:
-        assert not theme.overlap(t, box), (t, box)
-    assert not _hidden(box, _pawn(play, band))
+    _frames(play, 15)
+    assert tuple(r.band_hits["box"]) == home
+    assert layout.card_hides(home, None, r.card_things)
+    assert r._card_seen["alpha"] <= layout.CARD_FADE + 0.01, "elle s'efface"
 
 
-def test_the_card_counts_the_advice_marker_and_its_line():
-    """Le repere du conseil (un rectangle, card_things) et sa ligne (des
-    points, card_line) comptent comme le jeton : une place qui les cache
-    perd contre une place qui les laisse voir ; la ligne seule ne fait
-    changer de place que pour une place ou elle se voit entiere."""
+def test_the_card_counts_the_advice_marker_but_not_its_line():
+    """Le repere du conseil (un rectangle, card_things) compte comme le
+    jeton : sous la fiche, elle s'efface ; la ligne pointillee qui y mene
+    passe dessous sans rien changer (elle se voit autour)."""
     from src.kora import layout
     W_, H_ = 1536, 864
     home = layout.band_card_layout(W_, H_, 6)["box"]
-    slots = layout.band_card_slots(W_, H_, home[3])
-    assert tuple(slots["home"]) == tuple(home)
     marker = (home[0] + 100, home[1] + 40, 30, 30)
-    lay = layout.band_card_layout(W_, H_, 6, pawn=(home[0] + 100, home[1] - 80, 12), things=[marker])
-    assert not theme.overlap(lay["box"], marker) and lay["slot"] != "home"
-    line = [(home[0] + 100, y) for y in range(home[1] - 60, home[1] + 40, 16)]
-    lay = layout.band_card_layout(W_, H_, 6, pawn=(home[0] + 100, home[1] - 80, 12), line=line)
-    assert lay["slot"] != "home"
-    # Deja de cote, une autre place qui couperait aussi la ligne : elle reste.
-    side = lay["slot"]
-    cut = [(x, slots[n][1] + 30) for n in slots for x in (slots[n][0] + 20,)]
-    again = layout.band_card_layout(W_, H_, 6, pawn=(home[0] + 100, home[1] - 80, 12), line=cut, slot=side)
-    assert again["slot"] == side
+    assert layout.card_hides(home, (home[0] + 300, home[1] - 80, 12), [marker]) == [marker]
+    assert layout.card_hides(home, (home[0] + 300, home[1] - 80, 12), []) == []
+    assert layout.card_hides(home, (home[0] + 300, home[1] + 80, 12), [])
 
 
 # --- une bulle s'ouvre collee a la souris ---------------------------------------------------

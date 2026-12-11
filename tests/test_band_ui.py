@@ -30,9 +30,17 @@ def test_band_card_buttons_sit_inside_the_card_and_hit():
     assert band_card_hit({}, 5, 5) is None
 
 
-def test_band_card_leaves_room_for_the_pinned_case_on_the_left():
-    layout = band_card_layout(1280, 720, 4)
-    assert layout["box"][0] >= 276
+def test_band_card_has_one_place_above_the_map_button():
+    """UNE PLACE, TOUJOURS LA MEME (2026-12-11, huitieme tour) : en bas a
+    gauche, au-dessus du bouton des cartes ; son bas (ses boutons) ne bouge
+    pas quand elle a plus ou moins de lignes. La fiche epinglee d'un lieu se
+    pose a sa droite (render.draw_inspect, test_une_place_fixe)."""
+    from src.kora.layout import MAP_BUTTON_H
+    short, tall = band_card_layout(1280, 720, 4), band_card_layout(1280, 720, 7)
+    for lay in (short, tall):
+        bx, by, bw, bh = lay["box"]
+        assert bx == 12 and by + bh == 720 - MAP_BUTTON_H - 12 - 8
+    assert short["buttons"] == tall["buttons"]
 
 
 def test_band_lines_show_stock_food_and_local_winter():

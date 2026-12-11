@@ -573,7 +573,12 @@ def test_the_food_tip_of_the_top_bar_gives_only_possible_gestures():
     tip = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")["tip"]
     text = " ".join(line for line, _c, _r in tip)
     assert "rationnez" not in text and "achetez" not in text, text
-    assert objectifs.food_state(st, st.viewer)["text"] in text
+    # Une ligne par bande, puis le conseil en peu de mots (2026-12-11,
+    # huitieme tour : la phrase entiere est dans la bulle de l'alerte).
+    food = objectifs.food_state(st, st.viewer)
+    assert all(row in text for row, _tone in food["rows"]), text
+    advice = render.hud_food_advice(st, st.viewer, food)
+    assert advice and f" : {advice}" in text and "Conseil" in text, text
 
 
 def test_a_made_name_after_de_or_a_is_contracted():
