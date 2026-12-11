@@ -344,7 +344,10 @@ class ScreenClicks(WindowDrag):
         self.side_panel = "savoirs"
         self.ui["tech_tab"] = "arbre"
         self.tech_pick = tid
-        self.ui["tech_cam"] = render_tech.focus_cam(self.state, *self.screen.get_size(), focus=tid)
+        w, h = self.screen.get_size()
+        # La vue telle qu'elle sera : a cote de la fiche du tutoriel s'il est
+        # ouvert (2026-12-10, septieme tour).
+        self.ui["tech_cam"] = render_tech.focus_cam(self.state, w, h, focus=tid, aside=render_tutoriel.aside_width(self.ui, w))
 
     def open_screen(self, name: str, toggle: bool = False) -> None:
         """Un grand ecran (screens.py) : les autres et les panneaux se ferment."""
@@ -842,7 +845,8 @@ class ScreenClicks(WindowDrag):
             elif choice == "tcenter":
                 # Recentrer : sur le savoir que la fiche montre.
                 focus = learning.shown(self.state, self.me(), self.tech_pick, objectifs.goal_tech(self.state))
-                self.ui["tech_cam"] = render_tech.focus_cam(self.state, *self.screen.get_size(), focus=focus)
+                w, h = self.screen.get_size()
+                self.ui["tech_cam"] = render_tech.focus_cam(self.state, w, h, focus=focus, aside=render_tutoriel.aside_width(self.ui, w))
             else:
                 factor = TREE_ZOOM_STEP if choice == "tzoom_in" else 1.0 / TREE_ZOOM_STEP
                 self.ui["tech_cam"] = zoom_at(cam, view, world, view[0] + view[2] / 2, view[1] + view[3] / 2, factor)

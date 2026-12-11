@@ -286,9 +286,10 @@ def test_a_game_word_on_screen_opens_its_definition():
     theme._CUTS.clear()
     cw = theme.effect_chip(screen, 40, 200, "renommée du chef +5", "gain")
     assert theme.end_frame(screen, (40 + cw // 2, 206)) is not None
-    # Une bulle qui contient le mot l'explique a sa fin.
+    # Une bulle qui contient le mot l'explique a sa fin, d'un coup d'oeil
+    # (lexique.brief, 2026-12-10, septieme tour : dix lignes avant).
     rows = theme.with_terms([("Écouter l'ancien : renommée du chef +5", theme.C.lin)])
-    assert any(row[0] == lexique.define("renommee") for row in rows)
+    assert any(row[0] == lexique.brief("renommee") for row in rows)
     # La fiche d'un lieu (sur la carte) reste courte : pas de definition.
     theme._CUTS.clear()
     before = theme.tooltip(screen, [("Village : stabilité 60", theme.C.lin)], 0, 0, near=(300, 300))
@@ -746,7 +747,9 @@ def test_a_camp_that_cannot_be_made_says_so_and_is_never_chosen():
 def test_a_gain_the_reserve_cannot_hold_says_so():
     """« +6 sem. de vivres », et la reserve passait de 237 a 240 : elle etait
     presque pleine. La pastille et le detail le disent, en nombre ; une
-    reserve pleine : « rien de plus », et la pastille devient neutre."""
+    reserve pleine : « rien », et la pastille devient neutre. (2026-12-10,
+    septieme tour : la pastille dit la promesse puis ce qui en vient,
+    « +6 sem. de vivres → +3 vivres » ; le pourquoi dans le detail.)"""
     from src.kora.bands import stock_max
     st, _p = _play(size=(1280, 720))
     inst = _event(st, "source")
@@ -755,17 +758,17 @@ def test_a_gain_the_reserve_cannot_hold_says_so():
     opt = events.Option("Partager", effects=(("stock", 6),))
     band.stock = full - 3.2
     chips = events.summary_chips(st, inst, opt)
-    assert chips[0][0].endswith("(sa réserve est presque pleine : +3 vivres seulement)"), chips
+    assert chips[0][0].endswith("→ +3 vivres"), chips
     assert chips[0][1] == "gain", chips
     assert any(d.startswith("Moins que promis aujourd'hui :") for d in events.details(st, inst, opt)), events.details(st, inst, opt)
     band.stock = full
     chips = events.summary_chips(st, inst, opt)
-    assert chips[0][0].endswith("(sa réserve est pleine : rien de plus)") and chips[0][1] == "neutre", chips
+    assert chips[0][0].endswith("→ rien") and chips[0][1] == "neutre", chips
     # De la place, ou presque tout arrive (9 sur 10) : rien a dire.
     band.stock = 0.0
-    assert "(" not in events.summary_chips(st, inst, opt)[0][0]
+    assert "→" not in events.summary_chips(st, inst, opt)[0][0]
     band.stock = full - 0.95 * 6 * band.population
-    assert "(" not in events.summary_chips(st, inst, opt)[0][0], events.summary_chips(st, inst, opt)
+    assert "→" not in events.summary_chips(st, inst, opt)[0][0], events.summary_chips(st, inst, opt)
     # Le jeu ne change pas : la reserve prend ce qu'elle peut.
     band.stock = full - 3.2
     events.apply(st, inst, ("stock", 6))

@@ -68,6 +68,22 @@ def define(key: str) -> str:
     raise KeyError(key)
 
 
+def brief(key: str) -> str:
+    """LA DEFINITION D'UN COUP D'OEIL (2026-12-10, septieme tour, le testeur :
+    la bulle « renommee du chef +3 » faisait dix lignes, deux definitions
+    entieres a sa fin) : une ligne, ce qu'est le mot et le seuil qui compte.
+    La definition entiere (define) reste au survol du mot lui-meme."""
+    if key == "stabilite":
+        return f"Stabilité : le calme d'un village, de 0 à 100 ; sous {villages.UNREST:.0f}, on part."
+    if key == "renommee":
+        return "Renommée : la gloire d'un meneur (guerre, succession)."
+    if key == "attachement":
+        return f"Attachement : de 0 à 100 ; sous {chiefs.LEAVE:.0f}, le clan peut partir."
+    if key == "emprise":
+        return "Emprise du chef : jusqu'où porte sa parole, en lieues."
+    raise KeyError(key)
+
+
 def find(text: str) -> tuple:
     """Les cles des mots du lexique que contient `text` (dans l'ordre de
     WORDS), sans doublon."""

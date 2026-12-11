@@ -287,8 +287,12 @@ def test_the_news_never_sit_under_an_open_panel(panel):
 def test_the_news_wait_while_a_panel_takes_the_screen():
     """Savoirs (l'arbre) ou Peuples ouvert prennent l'ecran : les nouvelles
     passaient hors de l'ecran (a gauche, x negatif) et s'en allaient sans
-    avoir ete vues. Elles attendent, et viennent a la fermeture."""
+    avoir ete vues. Elles attendent, et viennent a la fermeture. (Un peuple
+    connu : sans aucun, Peuples est une petite fenetre contre les onglets,
+    qui ne prend pas l'ecran ; 2026-12-10, septieme tour.)"""
+    from src.kora import diplo
     st, play = _play(size=(1536, 864))
+    diplo.make_contact(st, st.viewer, next(t for t in st.tribes if t != st.viewer), quiet=True)
     pygame.mouse.set_pos((300, 300))
     for panel in ("savoirs", "peuples"):
         play.side_panel = panel

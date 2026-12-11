@@ -542,13 +542,16 @@ def focus_cam(state, width: int, height: int, focus: str | None = None, aside: i
     lay = tech_panel_layout(width, height, aside=aside)
     if focus is None:
         focus = learning.shown(state, state.viewer, None, objectifs.goal_tech(state))
-    return framed(cam_on(lay["view"], lay["world"], focus, 1.0), lay["view"], lay["world"], focus)
+    # A cote de la fiche du tutoriel (aside), le bord gauche d'abord net :
+    # un savoir coupe contre la fiche semble cache par elle (2026-12-10,
+    # septieme tour, le testeur, a l'etape 7).
+    return framed(cam_on(lay["view"], lay["world"], focus, 1.0), lay["view"], lay["world"], focus, left_first=aside > 0)
 
 
 FRAME_ZOOMS = (1.0, 0.95, 0.9)
 
 
-def framed(cam, view, world, focus: str | None, margin: float = 8.0) -> tuple:
+def framed(cam, view, world, focus: str | None, margin: float = 8.0, left_first: bool = False) -> tuple:
     """La vue d'ouverture qui coupe le moins de cartes au bord (2026-12-02,
     un testeur : « Chasse à l'épieu » a moitie hors du cadre a l'ouverture).
     La camera glisse de cote (les deux tiers d'une carte au plus) et, s'il
@@ -556,7 +559,8 @@ def framed(cam, view, world, focus: str | None, margin: float = 8.0) -> tuple:
     entier. On garde la vue ou les bords gauche et droit coupent le moins de
     cartes des rangees entieres a l'ecran ; a egalite, la plus proche de
     100 %, celle qui montre le plus de cartes entieres, puis le plus petit
-    deplacement."""
+    deplacement. left_first : d'abord aucune carte coupee au bord gauche (la
+    vue a cote de la fiche du tutoriel), puis le reste."""
     x0, _y0, z0 = cam
     nodes = list(world["nodes"].values())
     fx = world["nodes"].get(focus) if focus else None
@@ -580,18 +584,19 @@ def framed(cam, view, world, focus: str | None, margin: float = 8.0) -> tuple:
                 continue
             if fx is not None and cand != x and (fx[0] < cand or fx[0] + fx[2] > cand + vw):
                 continue
-            cut = full = 0
+            cut = full = left = 0
             for nx, _ny, nw, _nh in rows:
                 if nx >= cand and nx + nw <= cand + vw:
                     full += 1
                 elif nx < cand + vw and nx + nw > cand:
                     cut += 1
-            score = (cut, k, -full, abs(cand - x), z, cand, y)
+                    left += nx < cand
+            score = (left if left_first else 0, cut, k, -full, abs(cand - x), z, cand, y)
             if best is None or score < best:
                 best = score
-        if best[0] == 0:
+        if best[:2] == (0, 0):
             break
-    return clamp_cam((best[5], best[6], best[4]), view, world)
+    return clamp_cam((best[6], best[7], best[5]), view, world)
 
 
 def _status_line(state, tribe, tid: str, st: str) -> tuple[str, tuple]:
@@ -768,7 +773,10 @@ def _gutter(r, state, lay, sx, sy, num_font) -> list:
         mcx, mcy = int(left + rad), int(hy + hh / 2)
         _aacircle(screen, mcx, mcy, rad, accent, fill=_lerp(accent, (0, 0, 0), 0.7))
         _aacircle(screen, mcx, mcy, max(3, rad - 3), _lerp(accent, (0, 0, 0), 0.4))
-        nf = num_font if rad >= 12 else theme.font_file("sans-bold", max(9, 2 * rad - 3))
+        # Le chiffre romain a empattements (2026-12-10, septieme tour, le
+        # testeur : le « I » sans empattement, dans son cercle, se lisait
+        # comme un « ! » : une alerte).
+        nf = theme.font_file("sc-bold", 17 if rad >= 12 else max(9, 2 * rad - 1))
         num = nf.render(ROMAN[era], True, accent)
         screen.blit(num, (mcx - num.get_width() // 2, mcy - num.get_height() // 2))
         ex = int(left + 2 * rad + 8)

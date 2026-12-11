@@ -41,6 +41,31 @@ FOOT = 48
 # ASIDE_MIN, son titre se couperait : elle devient un bandeau (STRIP_H).
 ASIDE_MIN = 300
 STRIP_H = 46
+# La question de la croix (todo_text).
+CLOSING = "Fermer le tutoriel ? Un second clic sur la croix. F1 rouvrira le tutoriel à cette étape."
+_BODY: dict = {}
+
+
+def fixed_body(card_w: int) -> int:
+    """LA FICHE GARDE SA TAILLE D'ETAPE EN ETAPE (2026-12-10, septieme tour,
+    le testeur : « Suivant » passait de y=205 a 188, 212, 178, 222, 195, et
+    un joueur qui clique vite le rate ; la colonne du chemin, dessous, montait
+    et descendait) : la hauteur de texte de l'etape la plus longue (son
+    texte, puis la plus longue de ses lignes a faire : le geste, ce qu'on
+    regarde, « C'est fait », la question de la croix). Ses boutons restent
+    a la meme place d'une etape a l'autre."""
+    f_text, f_todo = theme.font("petit"), theme.font("petit_gras")
+    key = (card_w, f_text.get_height(), f_todo.get_height())
+    if key not in _BODY:
+        inner = card_w - 2 * PAD
+        best = 0
+        for step in tutoriel.STEPS:
+            n = len(theme.wrap(f_text, step.text, inner))
+            todos = [f"À faire : {step.todo}" if step.todo else "", step.look or "", "C'est fait ! Puis Suivant.", CLOSING]
+            m = max(len(theme.wrap(f_todo, t, inner)) for t in todos if t)
+            best = max(best, n * (f_text.get_height() + 1) + 10 + m * (f_todo.get_height() + 1))
+        _BODY[key] = best
+    return _BODY[key]
 
 
 def tuto_layout(width: int, height: int, body_h: int, first: bool, at=None, gesture: bool = False, card_w: int | None = None) -> dict:
@@ -224,7 +249,7 @@ def todo_text(ui) -> str:
         return ""
     mode = tutoriel.doing(ui)
     if tutoriel.closing(ui):
-        return "Fermer le tutoriel ? Un second clic sur la croix. F1 rouvrira le tutoriel à cette étape."
+        return CLOSING
     if mode == "geste":
         return f"À faire : {step.todo}"
     if mode == "fait":
@@ -257,7 +282,10 @@ def draw(r, state, ui) -> None:
     last = idx == len(tutoriel.STEPS) - 1
     mode = tutoriel.doing(ui)
     f_text, f_todo = theme.font("petit"), theme.font("petit_gras")
-    panel = (getattr(r, "side_hits", None) or {}).get("panel")
+    side = getattr(r, "side_hits", None) or {}
+    # Peuples sans peuple connu est une petite fenetre contre les onglets
+    # (layout.panel_box, empty) : la fiche reste a sa place habituelle.
+    panel = None if side.get("compact") else side.get("panel")
     if panel_strip(ui, w, panel):
         _draw_strip(r, step, ui, idx, last, mode)
         return
@@ -271,8 +299,12 @@ def draw(r, state, ui) -> None:
     gesture = mode == "geste" and not last
     mx, my = pygame.mouse.get_pos()
 
-    def placed(rows):
+    def placed(rows, fixed=True):
         body = len(rows) * (f_text.get_height() + 1) + (10 + len(todo_lines) * (f_todo.get_height() + 1) if todo_lines else 0)
+        if fixed:
+            # La taille de l'etape la plus longue (fixed_body) : Suivant et la
+            # colonne de dessous ne bougent pas d'une etape a l'autre.
+            body = max(body, fixed_body(min(CARD_W, w - 24)))
         return tuto_layout(w, h, body, idx == 0, card_spot(r, w, h, card_w, HEAD + body + FOOT), gesture=gesture, card_w=card_w)
 
     lay = placed(lines)
@@ -289,7 +321,7 @@ def draw(r, state, ui) -> None:
     full = lines
     if small:
         lines = [theme.fit(f_text, step.text, inner)]
-        lay = placed(lines)
+        lay = placed(lines, fixed=False)
     # Ses deux places de depart (la, ou rangee dans l'arbre) ; la souris l'en
     # deplace (_movable).
     where = "coin" if card_spot(r, w, h, card_w, lay["box"][3]) is None else panel
@@ -316,7 +348,9 @@ def draw(r, state, ui) -> None:
         screen.blit(f_text.render(line, True, C.os), (bx, yy))
         yy += f_text.get_height() + 1
     if todo_lines:
-        yy += 10
+        # Ce qu'il y a a faire, au bas du texte, juste au-dessus des boutons :
+        # a la meme place d'une etape a l'autre (fixed_body).
+        yy = max(yy + 10, lay["body"][1] + lay["body"][3] - len(todo_lines) * (f_todo.get_height() + 1))
         color = C.alerte if asking else (C.bon if mode in ("fait", "vu") else C.ocre_jaune)
         for line in todo_lines:
             screen.blit(f_todo.render(line, True, color), (bx, yy))

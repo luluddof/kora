@@ -38,7 +38,7 @@ from src.kora.layout import HUD_HEIGHT
 from src.kora.globe import hex_to_globe_screen
 from src.kora import batiments
 from src.kora import guerre
-from src.kora.objectifs import WAR_NEWS, treasury_alert, village_tips, wars_alert  # noqa: F401
+from src.kora.objectifs import WAR_NEWS, chip_row, treasury_alert, village_tips, wars_alert  # noqa: F401
 
 # L'icone d'un evenement : un mot de son nom, sinon son humeur.
 EVENT_WORDS = (
@@ -218,6 +218,18 @@ def prepare(width: int, height: int):
 theme.PREPARERS.append(prepare)
 
 
+def tribe_height(state) -> int | None:
+    """La hauteur de ce que montre Tribu (layout.panel_box, content_h ;
+    2026-12-10, septieme tour : un seul clan dans une fenetre de 660 pixels) :
+    l'en-tete et le chef (154), une ligne par clan (26), puis le pourquoi du
+    clan choisi (140), ou, seul, ses deux lignes (60). None : les villages
+    (draw_villages), a leur taille habituelle."""
+    if tribe_tab_label(state) != "Tribu" or state.tribes.get(state.viewer) is None:
+        return None
+    n = sum(1 for b in state.bands.values() if b.tribe_id == state.viewer and b.population > 0)
+    return 154 + 26 * max(1, n) + 12 + (140 if n > 1 else 60)
+
+
 def draw_tribe(r, state, layout, ui) -> None:
     title_font, head_font = _fonts(r)
     items = layout["items"]
@@ -296,7 +308,9 @@ def draw_tribe(r, state, layout, ui) -> None:
     y += 18
     pick = ui.get("tribe_pick")
     row_h = 26
-    bottom_rows = by + bh - 150
+    # Sous les clans : le pourquoi du clan choisi (140), ou, seul, ses deux
+    # lignes (60 : tribe_height).
+    bottom_rows = by + bh - (150 if len(bands) > 1 else 70)
     for band in bands:
         if y + row_h > bottom_rows:
             _text(r, r.tiny, f"... et {len(bands) - bands.index(band)} autres clans", NOTE, cols["clan"], y + 4)
@@ -348,11 +362,13 @@ def draw_tribe(r, state, layout, ui) -> None:
         _button(r, heir_rect, "Héritier", on=can_heir)
         y += row_h
     # Pourquoi (clan choisi).
-    dy = by + bh - 140
-    pygame.draw.line(r.screen, (72, 53, 38), (bx + 14, dy), (bx + bw - 14, dy))
     band = state.bands.get(pick) if pick is not None else None
     if band is None or band.tribe_id != state.viewer or chiefs.is_chief_band(state, band):
         band = next((b for b in bands if not chiefs.is_chief_band(state, b)), None)
+    # Un seul clan : ses deux lignes sous la table (la fenetre a leur taille :
+    # tribe_height) ; sinon le pourquoi du clan choisi, en bas.
+    dy = by + bh - 140 if band is not None else y + 12
+    pygame.draw.line(r.screen, (72, 53, 38), (bx + 14, dy), (bx + bw - 14, dy))
     if band is None:
         _text(r, r.small, "Un seul clan : la tribu suit son chef.", SOFT, bx + 18, dy + 10)
         _text(r, r.tiny, "Quand vous scindez, chaque nouveau clan a son chef de bande et son attachement.", NOTE, bx + 18, dy + 32)
@@ -653,16 +669,27 @@ def deadline_text(left: int, short: bool = False) -> str:
     return f"dans {left} semaine{'s' if left > 1 else ''}"
 
 
-def event_modal_layout(width: int, height: int, n_options: int, text_lines: int = 4, see: bool = False) -> dict:
+# Une ligne de pastilles de plus dans un choix de carte : tant de pixels.
+OPTION_LINE = 23
+
+
+def event_modal_layout(width: int, height: int, n_options: int, text_lines: int = 4, see: bool = False, lines=None) -> dict:
+    """La carte d'un evenement. lines : les lignes de pastilles de chaque
+    choix (1 ou 2 : event_chip_lines) ; un choix lisible en entier prend sa
+    seconde ligne (2026-12-10, septieme tour, le testeur : des choix coupes
+    par « ... »)."""
     bw = min(760, width - 80)
     body = max(2, text_lines)
-    bh = min(height - 70, max(140, 70 + 22 * body + 32) + 64 * n_options + 18)
+    lines = list(lines or [1] * n_options) + [1] * max(0, n_options - len(lines or ()))
+    heights = [56 + OPTION_LINE * (max(1, n) - 1) for n in lines[:n_options]]
+    bh = min(height - 70, max(140, 70 + 22 * body + 32) + sum(hh + 8 for hh in heights) + 18)
     bx = (width - bw) // 2
     by = max(56, (height - bh) // 2)
     options = {}
-    oy = by + bh - 18 - 64 * n_options
-    for i in range(n_options):
-        options[i] = (bx + 28, oy + i * 64, bw - 56, 56)
+    oy = by + bh - 18 - sum(hh + 8 for hh in heights)
+    for i, hh in enumerate(heights):
+        options[i] = (bx + 28, oy, bw - 56, hh)
+        oy += hh + 8
     close = (bx + bw - 124, by + 18, 100, 26)
     # « Voir » : ou se passe la carte (events.place_of), a cote de Plus tard.
     see_rect = (close[0] - 8 - 88, by + 18, 88, 26) if see else None
@@ -701,6 +728,59 @@ def _event_reading(r, state, inst) -> tuple[list, int]:
     return memo[1], memo[2]
 
 
+def option_chips(opt) -> list:
+    """Les pastilles d'un choix de carte : son pourquoi s'il est sans objet
+    ou bloque (blocked_chips), sinon ses effets (chips)."""
+    if opt.get("blocked"):
+        return opt.get("blocked_chips") or [(opt["blocked"], "perte")]
+    return opt.get("chips") or [(opt["summary"], "neutre")]
+
+
+def event_chip_lines(opts, bw: int) -> list:
+    """Les lignes de pastilles de chaque choix (1 ou 2 : la place d'une carte
+    reste bornee ; au-dela, « +N... » et le reste dans la bulle)."""
+    return [min(2, theme.effect_lines(option_chips(opt), bw - 56 - 60)) for opt in opts]
+
+
+# Les lignes d'un detail de choix qui disent ce que les pastilles ne
+# disent pas (events.details) : ce qui manque aujourd'hui, ce qui change les
+# chances, les suites. (« Sans effet aujourd'hui (...) » : sa pastille le
+# dit deja, « sans effet : ... ».)
+CAVEATS = ("Moins que promis", "Cela pourrait", "    ")
+
+
+def option_tip(opt) -> list:
+    """LA BULLE D'UN CHOIX, D'UN COUP D'OEIL (2026-12-10, septieme tour, le
+    testeur : six a sept lignes de phrases au « Grand troupeau ») : son nom ;
+    ses effets en pastilles, une rangee par issue (sa chance en tete) ; puis,
+    courts, ce qui manque aujourd'hui, ce qui change les chances, les
+    suites."""
+    rows = [(opt["label"], C.os, "petit_gras")]
+    if opt.get("blocked"):
+        rows.append((opt["blocked"], C.lin, "mini"))
+    groups: list = []
+    for chip in option_chips(opt) if not opt.get("blocked") else ():
+        if chip[1] == "chance" or not groups:
+            groups.append([])
+        groups[-1].append(chip)
+    for group in groups:
+        rows.append((chip_row([(getattr(c, "icon", None), c[0], c[1] if c[1] in ("gain", "perte") else "neutre") for c in group]), C.lin, "pastilles"))
+    for line in opt.get("details") or ():
+        if not line.startswith(CAVEATS):
+            continue
+        if line.startswith("Moins que promis") and "(" in line:
+            # Le pourquoi seul : le nombre est dans la pastille (« → +3 »).
+            line = "Moins que promis : " + line[line.index("(") + 1:].rstrip(".").rstrip(")").split(" : ")[0] + "."
+        elif line.startswith("Cela pourrait"):
+            line = "Des suites possibles."
+        if any(row[0] == line.strip() for row in rows):
+            continue  # deux effets bornes : le pourquoi une fois
+        rows.append((line.strip(), C.cendre, "mini"))
+    if len(rows) == 1:
+        rows += [(line, C.lin, "mini") for line in opt.get("details") or ()]
+    return rows
+
+
 def draw_event_modal(r, state, ui) -> None:
     """La dalle d'un evenement : son illustration dans un grand medaillon,
     le recit en italique, les choix en larges cartes (detail au survol)."""
@@ -723,7 +803,7 @@ def draw_event_modal(r, state, ui) -> None:
     named = events.who_line(state, inst)
     who = [named] if named else []
     band, where = events.place_of(state, inst)
-    lay = event_modal_layout(w, h, len(opts), len(lines) + len(who), see=where is not None)
+    lay = event_modal_layout(w, h, len(opts), len(lines) + len(who), see=where is not None, lines=event_chip_lines(opts, bw))
     lay = fenetres.place(r, f"event:{uid}", lay, hit=lambda x, y: modal_hit(lay, x, y), bg=("box",))
     r.event_hits = {"modal": lay}
     bx, by, bw, bh = lay["box"]
@@ -767,27 +847,22 @@ def draw_event_modal(r, state, ui) -> None:
         theme.panel(r.screen, rect, "carte_survol" if hover else ("carte" if on else "creux"))
         theme.text(r.screen, f"{i + 1}.", "h2", C.ocre if on else C.cendre, (rect[0] + 14, rect[1] + 12))
         theme.text(r.screen, opt["label"], "texte_gras", C.os if on else C.cendre, (rect[0] + 46, rect[1] + 7), rect[2] - 60)
-        if opt["blocked"]:
-            theme.text(r.screen, opt["blocked"], "petit", C.cendre, (rect[0] + 46, rect[1] + 31), rect[2] - 60)
-        else:
-            # Les effets en pastilles (2026-11-19) : un gain en vert, une
-            # perte en rouge, chacun sa pointe ; le detail au survol.
-            theme.effect_row(r.screen, opt.get("chips") or [(opt["summary"], "neutre")], rect[0] + 46, rect[1] + 30, rect[2] - 60)
-        if hover and opt["details"]:
-            rows = [(line, C.lin) for line in opt["details"]]
-            tw = 340
-            if bx + bw + 8 + tw <= w:
-                # A droite de la fenetre : on ne cache ni le texte ni les options.
-                tips.append((rows, bx + bw + 8, rect[1]))
-            elif bx - 8 - tw >= 0:
-                tips.append((rows, bx - 8 - tw, rect[1]))
-            else:
-                tips.append((rows, rect[0] + 20, rect[1] - 12 - 18 * len(rows)))
+        # Les effets en pastilles (2026-11-19) : un gain en vert, une perte
+        # en rouge, chacun sa pointe ; les chances groupees avec leur effet ;
+        # bloque ou sans objet, son pourquoi en pastilles (2026-12-10) ; deux
+        # lignes s'il le faut (event_chip_lines) ; le detail au survol.
+        theme.effect_row(r.screen, option_chips(opt), rect[0] + 46, rect[1] + 30, rect[2] - 60, rows=max(1, (rect[3] - 56) // OPTION_LINE + 1))
+        if _hover(rect) and (opt["details"] or opt["blocked"]):
+            # Collee a la souris (2026-12-10, septieme tour, la regle des
+            # bulles : elle s'ouvrait a droite de la fenetre, a 340 pixels de
+            # la souris), du cote ou elle tient (theme.place_near).
+            tips.append(option_tip(opt))
     aim = next((opt.get("aim") for i, opt in enumerate(opts) if opt.get("aim") and not opt["blocked"] and _hover(lay["options"][i])), None)
     if aim is not None:
         _mark_aim(r, state, aim, lay["box"])
-    for tip in tips:
-        _tooltip(r, *tip)
+    for rows in tips:
+        mx, my = fenetres.pointer()
+        theme.tooltip(r.screen, rows, mx, my, 380, near=(mx, my), terms=True)
     if see_tip is not None:
         theme.tooltip(r.screen, see_tip, lay["see"][0], lay["see"][1] + lay["see"][3] + 6, 340, avoid=lay["see"])
 

@@ -208,7 +208,7 @@ def test_the_turning_map_and_the_tree_answer_clicks(monkeypatch, tmp_path):
     st.tribes[1].tournants["don"] = 100.0
     seen = {}
     # L'arbre s'ouvre sur le tournant (la vue suit d'habitude la recherche en cours).
-    monkeypatch.setattr(render_tech, "focus_cam", lambda state, w, h, focus=None: cam_on(tech_panel_layout(w, h)["view"], tech_panel_layout(w, h)["world"], "don", 1.0))
+    monkeypatch.setattr(render_tech, "focus_cam", lambda state, w, h, focus=None, aside=0: cam_on(tech_panel_layout(w, h)["view"], tech_panel_layout(w, h)["world"], "don", 1.0))
 
     def need(cond, what):
         assert cond, what

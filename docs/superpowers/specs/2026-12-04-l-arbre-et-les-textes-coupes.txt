@@ -1196,3 +1196,295 @@ test_architecture) : 173 passent. tools/accents.py --dry : 0 texte a
 changer. Les tests nouveaux de la fin du tour echouent avec l'ancien code :
 la carte decidee pendant « Manger » (deux semaines de plus), la ligne des
 alertes (ecrite 139 pixels sous le plancher a 1280x720).
+
+12. SEPTIEME TOUR (2026-12-10)
+==============================
+Le testeur (qui ne connait pas le code) a joue l'ensemble assemble (67d3dff :
+une copie de la partie an 6, une de sa partie, une partie neuve avec le
+tutoriel). Mes points, numerotes comme dans son rapport : 3 et 5 (la fiche de
+la bande), 9 (des bulles loin de la souris), 11 (Peuples en plein ecran pour
+deux lignes), 12 pour ma part (les cartes et les bulles en paves), 13 (le
+tutoriel). D'abord la fusion de l'assemblage (une avance de plusieurs tours ;
+le temps et les nombres lus dans leurs specs). Chaque point est juge sur des
+images AVANT (son image) / APRES (la mienne, la meme scene, rejouee par
+partie_pilotee sur les copies de ses parties) : le dossier essai_arbre/tour7/
+du bac a sable (vues/*.png, jeu_an6b, jeu_an6c, jeu_sa, jeu_tuto).
+
+POURQUOI LA METHODE NE L'AVAIT PAS VU
+  - La fiche qui glisse : chaque test posait le jeton a UNE place et
+    regardait la fiche ; jamais un jeton qui avance image apres image. La
+    fiche etait juste a chaque image et fausse dans le temps.
+  - Le repere et le bout de la marche sous la fiche : la regle « une fiche ne
+    cache jamais sa chose » ne mesurait que le jeton ; sa chose entiere (le
+    repere du conseil, le but de la marche, la ligne qui y mene) n'etait
+    nommee nulle part.
+  - Les bulles loin de la souris : on mesurait qu'une bulle ne cache pas ce
+    qu'elle explique (ni la bande, ni un panneau) ; jamais sa distance a la
+    souris. Chaque regle de place ajoutee (eviter la legende, eviter la
+    fiche) l'eloignait un peu plus, sans que rien ne le voie.
+  - Peuples vide en plein ecran : on mesurait qu'une fenetre ne coupe pas
+    son contenu, jamais qu'elle n'est pas vide.
+  - Les cartes en paves : la regle « des donnees, pas des paves » (sixieme
+    tour) a ete appliquee aux marches ; les autres choix (bloques, sans
+    objet, les chances) et les bulles n'ont jamais ete passes en revue
+    TOUS : on regardait les cartes qu'on venait de toucher.
+  - Le Suivant qui bouge : les tests du tutoriel jugeaient chaque etape
+    seule (elle ne couvre rien, elle se lit), jamais l'enchainement des
+    etapes, ou la main clique au meme endroit.
+
+12.1 La fiche de la bande : sa chose entiere, et pas un bouton qui bouge
+     sous la souris (defauts 3 et 5)
+  - Cause (5) : ses places de cote se calculaient chaque image depuis le x
+    du jeton ; une bande qui marchait vers la fiche la poussait de quelques
+    pixels a chaque image (x = 487, 533, 600, 661 dans ses images), ses
+    boutons glissaient sous la souris.
+  - Cause (3) : la fiche ne mesurait que le jeton.
+  - Corrige : des places FIXES (layout.band_card_slots : en bas au milieu,
+    a gauche du panneau ouvert, en bas a gauche, en bas a droite, a gauche
+    au-dessus du bouton des cartes, et en haut au milieu sous la barre) ; ce
+    qu'une place cacherait se compte (layout.card_score : le jeton, les
+    reperes - le but du chemin et son etiquette, le repere du conseil et la
+    sienne -, les points de la ligne qui y mene ; render.draw_path et
+    draw_advice_marks les notent, card_things et card_line). La fiche garde
+    sa place ; elle n'en change que d'un coup, quand la sienne cache quelque
+    chose et qu'une autre en cache moins, et revient au milieu quand il est
+    libre avec 30 pixels de marge. Elle NE BOUGE PAS la souris sur elle ou a
+    moins de 40 pixels (layout.CARD_HOLD), ni pendant un geste de la camera,
+    et ELLE NE SAUTE JAMAIS SOUS LA SOURIS (la place ou elle irait contient
+    la souris : elle attend qu'elle parte).
+  - La meme famille ailleurs : la barre des nouvelles suit la fiche (elle ne
+    bouge plus que quand la fiche saute, jamais sous la souris) ; la fiche
+    du tutoriel (12.5) ; la colonne de gauche (deja tenue sous la souris,
+    StackHold) ; les bulles (12.2).
+  - Verifie : JOUE (la copie an 6 : Ilta envoyee au sud-ouest, sous sa
+    fiche, a la vitesse 1 : un saut du milieu a droite, puis immobile ;
+    le Journal ouvert pendant la marche : la fiche passe en haut, la ou
+    elle cachait le bout de la marche - image vues/marche4.png et
+    jeu_an6b/images/0025.png ; le clan de Nearsen choisi : son conseil
+    arrive deux secondes plus tard et la fiche saute en bas a gauche, la
+    ligne, le repere et « 1/2 · 2 sem. » se voient - jeu_an6c/images/0005.png,
+    a comparer a son image an6 0010). Tests : la fiche ne glisse jamais
+    (une bande qui traverse la fiche pas a pas : 4 places au plus, chacune
+    tenue 100 pixels au moins), elle tient la souris sur elle, elle ne
+    saute jamais sous la souris, elle ne cache pas le bout de la marche,
+    elle compte le repere du conseil et sa ligne.
+  - Reste : le milieu d'une longue ligne de marche peut passer sous la
+    fiche (seuls son bout et la ligne du conseil comptent) ; quand toutes
+    les places cachent quelque chose, la moins mauvaise est prise ; la fiche
+    peut sauter quand la souris va vers elle de plus de 40 pixels.
+
+12.2 Une bulle s'ouvre collee a la souris (defaut 9)
+  - Causes : theme._beside alignait une bulle au-dessus ou au-dessous d'une
+    chose large sur son bord droit (le bandeau de l'age, large comme
+    l'arbre : la bulle du « ! » en haut a droite) ; theme.place_near ne
+    regardait pas la distance (la legende des ressources, a eviter, la
+    chassait a 500 pixels) ; des bulles posees au coin de leur chose (la
+    jauge de la fiche, l'alerte de la colonne, un filtre du Journal) ; la
+    bulle d'un choix de carte, a droite de la fenetre (340 pixels).
+  - Corrige : place_near ne prend une place a plus de NEAR_MOUSE (64)
+    pixels de la souris que si aucune n'est plus pres (pres de la souris,
+    elle cache plutot un peu d'un panneau) ; deux places de plus, centrees
+    sous et sur la souris ; _beside prend la place la plus proche de la
+    souris (par le bord) ; une bulle qui explique la chose sous la souris
+    (avoid) se repose pres d'elle si elle en etait loin ; dans une chose
+    grande (une etape du chemin de quatre lignes, la souris a son haut), a
+    cote de laquelle rien n'est pres de la souris, elle se pose a la souris
+    et couvre un peu de la chose, dont elle dit le detail ; la bulle d'un
+    choix de carte se place a la souris. Le chiffre de l'age en petites
+    capitales a empattement : « I » ne se lit plus « ! ».
+  - La meme famille ailleurs : une sonde (outils/bulles_loin.py : la
+    souris promenee sur la carte, les ressources, l'arbre, Peuples, le
+    Journal, a 1536 x 864) : avant 26, 26, 0, 0, 29 bulles a plus de 64
+    pixels de la souris (dans la partie an 6) ; apres 0 dans chacun. Toutes
+    les cartes a decider (outils/cartes.py) : aucune bulle loin de la
+    souris, aucune sur elle.
+  - Verifie : JOUE (l'arbre : la bulle de l'age sous la souris, sur le
+    medaillon comme sur le bandeau - vues/ere.png ; la carte des
+    ressources : quatre lieux, chaque bulle a 18 a 30 pixels de la souris -
+    vues/ressources.png ; les choix de « L'orage » et du « Grand troupeau »).
+    Tests : la bulle d'une carte du monde reste pres de la souris, celle
+    d'une chose large s'ouvre a la souris, celle de l'age, celle d'un
+    filtre du Journal.
+  - Reste : pres de la souris, une bulle cache un peu d'un panneau, les
+    choix du dessous (elle suit la souris d'un choix a l'autre), ou le bas
+    d'une grande etape du chemin qu'elle detaille.
+
+12.3 Une fenetre a la taille de ce qu'elle montre (defaut 11)
+  - Cause : layout.panel_box donnait a Peuples tout l'ecran, et son fond de
+    nuit, meme sans aucun peuple connu (deux lignes) ; la meme famille :
+    Tribu, 660 pixels de haut pour un clan ; le Journal en pleine hauteur
+    pour une ligne.
+  - Corrige : Peuples sans peuple connu, une petite fenetre (480 x 150)
+    contre les onglets, sans fond ; la fiche du tutoriel reste a sa place
+    (side_layout "compact") ; Tribu a la hauteur de ses clans
+    (render_panels.tribe_height) ; le Journal a celle de ses lignes
+    (render.journal_height ; vide : « Rien encore : ce qui arrive a votre
+    peuple s'inscrira ici. »).
+  - Sonde (outils/fenetres_vides.py, une partie neuve) : Tribu 680 x 252,
+    Peuples 480 x 150, Journal 340 x 196 ; dans la partie an 6, Tribu 384
+    de haut pour trois clans.
+  - Verifie : JOUE (an 6 : Peuples, Tribu, Journal - vues/fenetres_an6.png ;
+    le tutoriel, etapes 9 et 11). Test : une fenetre vide a la taille de ce
+    qu'elle montre.
+  - Reste : le Journal grandit vers le bas quand une ligne arrive (son haut
+    ne bouge pas) ; les grands ecrans (Commerce, Tresor, Pays, Guerres) ne
+    sont pas passes a cette mesure.
+
+12.4 Les cartes a decider : des donnees, pas des paves (defaut 12, ma part)
+  - Causes : un choix bloque ou sans objet s'ecrivait en une phrase, coupee
+    par « ... » (« Partir vers le soleil » d'« Un hiver terrible
+    s'annonce ») ; les chances etaient des pastilles parmi les autres
+    (« 50 % | rien de plus | 50 % | ... ») ; la bulle d'un choix, ses phrases
+    de detail (six a sept lignes au « Grand troupeau ») ; with_terms ajoutait
+    les definitions entieres du lexique (dix lignes pour « renommee du chef
+    +3 ») ; une pastille bornee etait une phrase (« (sa reserve est presque
+    pleine : +3 vivres seulement) ») qui poussait les autres dans « +N... ».
+  - Corrige : le pourquoi d'un choix sans objet en pastilles courtes
+    (events._void_chips, VOID_CHIPS : « sans effet aujourd'hui », « aucune
+    terre plus douce », « a moins de 8 semaines de marche ») ; la pastille
+    bornee dit la promesse puis ce qui en vient (« +6 sem. de vivres → +3
+    vivres », « → rien »), le pourquoi dans la bulle ; chaque chance ouvre
+    un groupe encadre avec ses effets, et un groupe passe entier a la ligne
+    (theme._effect_layout) ; chaque choix a une ou deux lignes de pastilles
+    (render_panels.event_chip_lines) : rien n'est coupe ; la bulle d'un
+    choix (option_tip) : son nom, une rangee de pastilles par issue (sa
+    chance en tete), puis, courts et une fois chacun, ce qui manque
+    aujourd'hui et « Des suites possibles » ; les mots du lexique en une
+    ligne (lexique.brief), la definition entiere au survol du mot.
+  - La meme famille ailleurs : TOUTES les cartes (outils/cartes.py, chaque
+    choix de chaque carte, ouverte dans la partie an 6) : chaque choix tient
+    en deux lignes, sans « ... » ; la plus grosse bulle, 8 lignes (« La
+    grande louve », « Un chef conteste »), avant 10 et plus.
+  - Verifie : JOUE (an 6 : « L'orage », ses deux issues groupees - vues/
+    orage.png ; sa partie : « Le grand troupeau », avant / apres -
+    vues/troupeau_sa.png). Tests : chaque choix de chaque carte lisible en
+    entier et ses chances groupees ; un choix sans objet dit pourquoi en
+    pastilles ; chaque bulle de choix se lit d'un coup d'oeil (dix lignes au
+    plus, une ligne par remarque, chaque mot du lexique en une ligne).
+  - Reste : la fleche du cap n'est pas dans les pastilles de la bulle ; les
+    bulles de 8 lignes restent denses ; la nouvelle « Risque : la
+    disette... » (5 lignes) est a l'agent des nombres.
+
+12.5 Le tutoriel : Suivant a la meme place (defaut 13)
+  - Cause : la fiche avait la hauteur du texte de chaque etape ; Suivant, au
+    bas de la fiche, et la colonne du chemin, sous elle, suivaient (y = 205,
+    188, 212, 178, 222, 195).
+  - Corrige : la fiche a la hauteur de l'etape la plus longue
+    (render_tutoriel.fixed_body : son texte et la plus longue de ses lignes
+    a faire, la question de la croix comprise) ; ce qu'il y a a faire, au bas
+    du texte, juste au-dessus des boutons ; la forme petite (elle couvrirait
+    quelque chose) ne change pas. L'etape 7 : a cote de la fiche, l'arbre
+    s'ouvre le bord gauche net d'abord (render_tech.framed left_first ; dans
+    la partie du testeur, « Outils de pierre » etait coupe aux trois quarts
+    contre la fiche ; la coupure, quand il en faut une, passe a droite) ;
+    « Recentrer » et l'arbre ouvert sur un savoir cadraient pour la largeur
+    entiere, sans la colonne de la fiche : ils la comptent.
+  - Verifie : JOUE (une partie neuve, les quatorze etapes a 1536 x 864, le
+    clic toujours en (340, 257) : Suivant y est a chaque etape de la carte,
+    la colonne ne bouge pas - vues/tuto*.png ; l'etape 7 : l'arbre sans
+    savoir coupe a gauche - jeu_tuto/images/0030.png). Tests : la fiche, ses
+    boutons et la colonne a la meme place a chaque etape (1536 et 1280) ;
+    l'arbre a cote de la fiche garde son bord gauche net.
+  - Reste : dans l'arbre (etape 7), la fiche est dans la fenetre et son
+    Suivant 90 pixels plus bas (y 331 au lieu de 241) ; Peuples trop etroit
+    (le bandeau) le met ailleurs ; la fiche a de la place vide aux etapes
+    courtes. Vu en jouant, a l'agent du temps : a l'etape 2 la camera se
+    recentre ; a l'etape 11, ouvrir le Journal deplace la vue (la bande
+    posee a cote de la fenetre), la fermer la rend.
+
+12.6 L'empreinte
+tools/empreinte.py check empreinte.json : robot IDENTIQUE sur 417 semaines,
+joueur immobile IDENTIQUE sur 313 ; empreinte.json n'a pas change (175 s
+pour 321 de reference, la machine chargee par d'autres agents). Tout ce tour
+est de l'interface (ou se pose une fiche, une bulle, une fenetre ; ce que
+disent les pastilles). Le temps d'une image, l'arbre ouvert, la souris sur
+le bandeau de l'age et sur un savoir (outils/survol_arbre.py, deux fois
+chacun, l'avant et l'apres l'un apres l'autre) : la mediane 8,9 a 11,2 ms
+avant, 8,9 a 12,3 ms apres (le bruit de la machine) ; les images figees vues
+en jouant pendant ce survol venaient de la charge (quatre suites de tests
+en meme temps).
+
+12.7 Les regles nouvelles (a porter dans ajouter-un-systeme, section 4, par
+     celui qui tient les notes)
+  Theme "l'ecran" :
+  - UN BOUTON NE BOUGE JAMAIS SOUS LA SOURIS : une fiche, une bulle, une
+    fenetre choisit sa place quand elle s'ouvre ou quand sa chose change ;
+    elle peut changer de place d'un coup, jamais glisser, jamais la souris
+    sur elle (ou a 40 pixels), jamais pour arriver sous la souris. Un test
+    fait AVANCER la chose image apres image, pas seulement la poser.
+  - UNE FICHE NE CACHE JAMAIS SA CHOSE ENTIERE : le jeton, le repere du
+    conseil, le bout de la marche et leurs etiquettes, la ligne qui y mene.
+  - UNE BULLE S'OUVRE COLLEE A LA SOURIS (64 pixels au plus), du cote ou
+    elle tient ; pres de la souris, elle cache plutot un peu d'un panneau.
+    La sonde (promener la souris partout, mesurer la distance) se relance
+    a chaque ecran nouveau.
+  - UNE FENETRE A LA TAILLE DE CE QU'ELLE MONTRE : vide ou presque, elle est
+    petite, sans fond sur l'ecran.
+  Theme "les cartes d'evenement" :
+  - CHAQUE CHOIX SE LIT EN ENTIER (deux lignes de pastilles au plus, jamais
+    « ... ») ; CHAQUE CHANCE EST GROUPEE AVEC SES EFFETS ; un choix bloque ou
+    sans objet dit pourquoi en pastilles. On les passe TOUTES (outils de la
+    sonde : chaque choix de chaque carte), pas celles qu'on vient de toucher.
+  - UNE BULLE SE LIT D'UN COUP D'OEIL : des rangees de pastilles groupees par
+    issue, des remarques d'une ligne, dix lignes au plus ; un mot du lexique
+    en une ligne (lexique.brief), sa definition entiere au survol du mot.
+  Theme "le tutoriel" :
+  - LE BOUTON QU'ON CLIQUE D'ETAPE EN ETAPE RESTE A LA MEME PLACE (la fiche
+    a la taille de l'etape la plus longue) ; la colonne dessous ne bouge pas.
+
+12.8 Les fichiers du septieme tour
+Les miens : layout.py (band_card_slots, card_score, band_card_layout et ses
+places fixes, CARD_HOLD, CARD_CLEAR, CARD_LEFT_MIN, panel_box et side_layout
+empty / content_h / compact, PEOPLES_EMPTY, JOURNAL_EMPTY_H), render.py
+(draw_band_card : sa place tenue, jamais sous la souris ; _note_thing,
+card_things, card_line ; journal_height, _journal_rows, _journal_parts ; la
+bulle des filtres du Journal), theme.py (place_near NEAR_MOUSE, _gap,
+_beside au plus pres, tooltip collee a la souris, _effect_layout,
+effect_lines, effect_row groupee, with_terms et lexique.brief),
+render_panels.py (event_modal_layout lines, OPTION_LINE, option_chips,
+event_chip_lines, option_tip, CAVEATS, tribe_height, draw_tribe),
+events.py (blocked_chips, VOID_CHIPS, _void_chips, _chip_text « → »),
+lexique.py (brief), render_peuples.py (has_peoples, la petite fenetre),
+render_tutoriel.py (fixed_body, CLOSING, compact), render_tech.py (le
+chiffre de l'age, framed left_first, focus_cam), partie_ecrans.py (l'arbre
+ouvert et « Recentrer » comptent la colonne de la fiche) ;
+tests/test_donnees_et_etiquettes.py (16 tests nouveaux),
+tests/test_arbre_et_textes_coupes.py (la pastille bornee, with_terms).
+D'autres agents, touches par necessite (la fiche qui se range, les
+fenetres a la taille de ce qu'elles montrent) :
+tests/test_le_temps_et_les_gestes.py (de l'agent du temps : le cas « aucune
+place » force par card_covers ; la place de gauche CARD_LEFT_MIN),
+tests/test_fenetres.py (la fiche ne passe plus sous un panneau ouvert ; le
+Journal grandit d'une ligne quand une carte arrive, sa place ne bouge pas ;
+Peuples avec un peuple connu pour avoir son fond),
+tests/test_promesses_et_bords.py et tests/test_vitesse_interface.py
+(Peuples avec un peuple connu : vide, il ne prend plus l'ecran),
+tests/test_app_clicks.py (focus_cam prend aside).
+
+12.9 Les tests
+La suite complete (1365 essais, en quatre morceaux en meme temps, la
+machine chargee par d'autres agents ; tour7/tests/r?.txt) : 1359 passent,
+six echouent, chacun repris :
+  - test_notes : les parties automatiques des notes retardent sur le code
+    (python tools/notes.py write est a celui qui tient les notes) ;
+  - test_every_shown_text_is_accented : deux textes de mes tests, corriges
+    (tools/accents.py --dry : 0 texte a changer) ;
+  - test_big_screens_hide_the_map_between_the_bar_and_the_window,
+    test_the_news_wait_while_a_panel_takes_the_screen,
+    test_a_moved_big_window_lets_the_map_show[peuples] : ils supposaient
+    Peuples en plein ecran ; ils le prennent maintenant avec un peuple connu
+    (sans, c'est la petite fenetre : 12.3) ;
+  - test_a_card_opening_during_a_drag_ends_it_quietly : le Journal grandit
+    de la ligne de la carte qui s'ouvre ; sa place ne bouge pas, le test
+    juge sa place.
+Relances (les fichiers repris et ceux que les derniers changements
+touchent ; tour7/tests/s?.txt, u?.txt, 90 + 59 + 61 + 227 + 157 + 83 + 78
+essais) : tout passe sauf une fois test_a_new_winter_that_starves_is_a_new_famine,
+« dictionary changed size during iteration » dans bands.movers_steps (la
+prevision en morceaux de l'agent du temps ou des nombres : la boucle sur
+state.bands.values() s'arrete a chaque yield ; une bande qui nait ou meurt
+entre deux morceaux la casse ; dans le jeu, l'erreur n'est pas rattrapee
+par Play._plan_frame) ; relance seule, elle passe. Je ne l'ai pas corrigee
+(son fichier, son chantier en cours) : signalee. Les tests nouveaux n'ont
+pas ete passes sur l'ancien code (ils appellent ce que ce tour ajoute) ;
+les sondes, si : leurs nombres avant / apres sont dans chaque point.

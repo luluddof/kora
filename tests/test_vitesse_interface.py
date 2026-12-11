@@ -206,8 +206,12 @@ def test_opening_the_savoirs_does_not_place_the_tree_again(monkeypatch):
 
 def test_big_screens_hide_the_map_between_the_bar_and_the_window():
     """Pas de bande de carte entre la barre du haut et la fenetre (le
-    testeur : une bande verte sous la barre, au-dessus des Savoirs)."""
+    testeur : une bande verte sous la barre, au-dessus des Savoirs). (Un
+    peuple connu : sans aucun, Peuples est une petite fenetre contre les
+    onglets, sans fond sur l'ecran ; 2026-12-10, septieme tour.)"""
+    from src.kora import diplo
     _st, play = _play()
+    diplo.make_contact(_st, _st.viewer, next(t for t in _st.tribes if t != _st.viewer), quiet=True)
     for name in "tp":
         _key(play, getattr(pygame, "K_" + name))
         _frames(play, 2)

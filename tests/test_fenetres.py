@@ -500,8 +500,11 @@ def test_the_bar_shows_it_can_be_grabbed(monkeypatch):
 def test_a_moved_big_window_lets_the_map_show(monkeypatch, name):
     """Un grand ecran pose un fond de nuit sous lui (theme.backdrop : pas de
     bande de carte dans ses marges) ; deplace, ce qu'il cachait se montre et
-    vit : plus de fond de nuit, la carte autour de lui."""
+    vit : plus de fond de nuit, la carte autour de lui. (Un peuple connu :
+    sans aucun, Peuples est une petite fenetre sans fond ; 2026-12-10.)"""
+    from src.kora import diplo
     st = _state()
+    diplo.make_contact(st, st.viewer, next(t for t in st.tribes if t != st.viewer), quiet=True)
     play = _play(monkeypatch, st)
     key = OPENERS[name](play)
     _frames(play)
@@ -528,11 +531,14 @@ def test_a_moved_panel_does_not_chase_the_band_card_nor_hide_the_band(monkeypatc
     play.selected = _nomad(st)
     _frames(play)
     _settle(play)
-    card = play.renderer.band_hits["box"]
-    assert card[2] > 0
+    assert play.renderer.band_hits["box"][2] > 0
     play.side_panel = "journal"
     _frames(play)
     _settle(play)
+    # La place de la fiche, le journal ouvert (a sa place, il la range a sa
+    # gauche : 2026-12-10, septieme tour, la fiche a des places fixes et
+    # n'en prend jamais une qu'un panneau ouvert couvre).
+    card = play.renderer.band_hits["box"]
     grip = _grip_point(play, "panel:journal")
     box = play.renderer.windows["panel:journal"].box
     _drag(monkeypatch, play, grip, (grip[0] - (box[0] - card[0]) + 40, grip[1] + 200))
@@ -656,7 +662,9 @@ def test_a_card_opening_during_a_drag_ends_it_quietly(monkeypatch):
     play._on_event(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=q, button=1))
     _frames(play)
     assert play.win_drag is None
-    assert play.renderer.windows["panel:journal"].box == where, "le journal reste où il était quand la carte s'est ouverte"
+    # Sa place ne bouge pas ; il grandit vers le bas de la ligne de la carte
+    # (le journal a la taille de ce qu'il montre, 2026-12-10).
+    assert play.renderer.windows["panel:journal"].box[:3] == where[:3], "le journal reste où il était quand la carte s'est ouverte"
     assert (play.globe_yaw, play.globe_pitch, play.zoom) == cam, "la carte du monde n'a pas bouge"
     assert play.ui["event_open"] is not None, "la carte à décider attend sa réponse"
     assert not orders, orders
@@ -711,6 +719,10 @@ def test_the_band_card_does_not_light_up_under_a_moved_window(monkeypatch):
     play.selected = _nomad(st)
     _frames(play, 3)
     r = play.renderer
+    # Le journal ouvert d'abord (a sa place, il range la fiche a sa gauche :
+    # 2026-12-10, septieme tour, des places fixes, jamais sous un panneau).
+    key = _panel("journal")(play)
+    _frames(play, 2)
     rect = r.band_hits["buttons"]["split"]
     at = (int(rect[0] + rect[2] / 2), int(rect[1] + rect[3] / 2))
     lit = []
@@ -719,8 +731,6 @@ def test_the_band_card_does_not_light_up_under_a_moved_window(monkeypatch):
     _mouse(monkeypatch, at)
     _frames(play, 2)
     assert "Scinder" in lit, "sans fenêtre dessus, Scinder s'allume sous la souris"
-    key = _panel("journal")(play)
-    _frames(play, 2)
     bx, by, bw, bh = r.windows[key].box
     play.win_moves[key] = (int(at[0] - (bx + bw / 2)), int(at[1] - (by + 60)))
     _frames(play, 3)

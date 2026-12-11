@@ -585,7 +585,7 @@ def test_a_band_under_its_card_has_its_marker_beside_the_card(monkeypatch):
     glissee, la bande passe sous sa propre fiche ; rien ne la montrait.
     Le repere se pose au-dessus de la fiche, la pointe vers elle ; un clic
     la ramene sur la carte libre. DEPUIS LE 2026-12-09 (sixieme tour, « la
-    fiche ne cache pas sa bande », layout.band_card_layout) : la fiche glisse
+    fiche ne cache pas sa bande », layout.band_card_layout) : la fiche se met
     de cote et le jeton reste visible, sans repere ; entre ses deux places de
     cote, elle monte a gauche, au-dessus du bouton des cartes ; le repere
     reste pour une fenetre ou aucune place ne le laisse voir (forcee ici)."""
@@ -620,7 +620,7 @@ def test_a_band_under_its_card_has_its_marker_beside_the_card(monkeypatch):
     assert moved[0] != card[0] and not layout.card_covers(moved, pawn), (card, moved, pawn)
     assert play.renderer.finder is None
     # Entre ses deux places de cote, elle ne peut pas glisser : le repere.
-    lo, hi = 12 + layout.MAP_BUTTON_W + 10, W - layout.TAB_W - 8 - card[2]
+    lo, hi = max(12 + layout.MAP_BUTTON_W + 10, layout.CARD_LEFT_MIN), W - layout.TAB_W - 8 - card[2]
     target = (hi - 26 + lo + card[2]) / 2
     stuck = None
     for k in range(0, 800):
@@ -639,12 +639,14 @@ def test_a_band_under_its_card_has_its_marker_beside_the_card(monkeypatch):
     pawn = play.renderer.pawn_spots[band.id]
     assert up[0] == 12 and up[1] < card[1] and not layout.card_covers(up, pawn), (card, up, pawn)
     assert play.renderer.finder is None
-    # Aucune place ne le laisse voir (forcee : la place de gauche aussi le
-    # couvrirait) : la fiche reste, le repere la montre.
-    real = layout.card_covers
-    monkeypatch.setattr(layout, "card_covers", lambda box, p, more=0: True if box[0] == 12 else real(box, p, more))
+    # Aucune place ne le laisse voir (forcee : toutes le couvriraient ; la
+    # fiche rouverte, 2026-12-10, septieme tour : elle a des places fixes et
+    # n'en change que si une autre fait mieux) : elle se pose a sa place
+    # habituelle, le repere la montre.
+    monkeypatch.setattr(layout, "card_covers", lambda box, p, more=0: True)
+    play.renderer._card_slot = None
     _frames(play, 3)
-    assert play.renderer.band_hits["box"][0] == card[0], "aucune place : elle reste"
+    assert play.renderer.band_hits["box"][0] == card[0], "aucune place : sa place habituelle"
     finder = play.renderer.finder
     assert finder is not None, "sous sa fiche : le repère"
     rect = finder[0]

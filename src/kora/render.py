@@ -112,6 +112,8 @@ from src.kora.layout import (  # noqa: F401
     BAND_CARD_W,
     BAND_HINT,
     BAND_ROW,
+    CARD_HOLD,
+    CARD_LEFT_MIN,
     COMMERCE_TAB,
     HALT_HINT,
     HALT_LABEL,
@@ -159,6 +161,7 @@ from src.kora.layout import (  # noqa: F401
     set_tree_hidden,
     _clip,
     _contains,
+    _grow,
     _cube_round,
     _hex_corners,
     band_card_hit,
@@ -1225,6 +1228,13 @@ class Renderer:
         # Vos unites a l'ecran (le jeton, la couronne, le nombre) : la fiche
         # d'une case ne s'y pose pas (draw_hover, theme.place_near).
         self.keep_rects = []
+        # LA CHOSE DE LA FICHE (2026-12-10, septieme tour : le repere du
+        # conseil et le but de la marche tombaient sous elle) : le bout du
+        # chemin de la bande choisie et sa duree, le repere du conseil et son
+        # etiquette (draw_path, draw_advice_marks), des points de la ligne qui
+        # y mene ; draw_band_card ne les cache pas (band_card_layout).
+        self.card_things = []
+        self.card_line = []
         # "3 semaines" au bout du chemin de la bande choisie, tel qu'il est
         # dessine ((rect, texte), ou None : _route_label_place).
         self.route_label = None
@@ -1615,6 +1625,8 @@ class Renderer:
         if band is None or band.tribe_id != state.viewer or band.village:
             # Un village se gere dans son ecran (render_village.py).
             self.band_hits = {}
+            # Rouverte, elle choisit de nouveau sa place (band_card_layout).
+            self._card_slot = None
             return
         info, lines, gauges, (slot_text, slot_col, slot_tip), chips = card_view(state, band)
         w, h = self.screen.get_size()
@@ -1642,25 +1654,43 @@ class Renderer:
             # a sa place (dessous s'il la couvre), elle ne saute pas ni ne
             # disparait pendant qu'il le promene (2026-12-09, joue).
             avoid = None
-        # Le jeton de la bande (dessine juste avant, draw : pawn_spots) : la
-        # fiche glisse de cote s'il est dessous (band_card_layout). Sous la
-        # souris, elle ne bouge pas (on allait cliquer un de ses ordres).
+        # SA CHOSE (dessinee juste avant, draw) : le jeton (pawn_spots), le
+        # but du chemin et le repere du conseil (card_things), la ligne qui y
+        # mene (card_line). La fiche a des places fixes ; elle garde la sienne
+        # et n'en change que d'un coup, jamais en glissant (band_card_layout).
+        # LA SOURIS SUR ELLE OU TOUT PRES (CARD_HOLD) : elle ne bouge pas, on
+        # allait cliquer un de ses ordres (2026-12-10, septieme tour : ses
+        # boutons bougeaient sous la souris). PENDANT UN GESTE DE LA CAMERA
+        # (camera_busy : le glisser, l'elan, le zoom) non plus : elle sautait
+        # de cote pendant un glisser (2026-12-09) ; elle choisit a la fin. ET
+        # JAMAIS SOUS LA SOURIS : elle ne saute pas la ou la souris est (une
+        # nouvelle, la carte du monde qu'on allait cliquer ; joue le
+        # 2026-12-10 : sautee a droite, elle tombait sur « A decider »).
         pawn = (getattr(self, "pawn_spots", None) or {}).get(band.id)
-        prev = getattr(self, "_card_aside", None)
-        aside = prev[1] if prev and prev[0] == band.id else None
-        if prev and prev[0] == band.id and _contains(prev[2], *pygame.mouse.get_pos()):
-            pawn = prev[3]
-        layout = band_card_layout(w, h, 1 + len(rest) + SLOT_ROWS, avoid, extra=GAUGE_H + CHIP_EXTRA + (16 if head_two else 0), pawn=pawn, aside=aside)
-        self._card_aside = (band.id, layout.get("aside"), layout["box"], pawn)
+        prev = getattr(self, "_card_slot", None)
+        seat = prev[1] if prev and prev[0] == band.id else None
+        mx_, my_ = pygame.mouse.get_pos()
+        hold = bool(seat) and (_contains(_grow(prev[2], CARD_HOLD), mx_, my_) or bool(getattr(self, "camera_busy", False)))
+
+        def card_at(hold_):
+            return band_card_layout(
+                w, h, 1 + len(rest) + SLOT_ROWS, avoid, extra=GAUGE_H + CHIP_EXTRA + (16 if head_two else 0),
+                pawn=pawn, things=getattr(self, "card_things", ()), line=getattr(self, "card_line", ()), slot=seat, hold=hold_,
+            )
+
+        layout = card_at(hold)
+        if seat and layout.get("slot") not in (seat, None) and _contains(_grow(layout["box"], CARD_HOLD), mx_, my_):
+            layout = card_at(True)
+        self._card_slot = (band.id, layout.get("slot"), layout["box"])
         if layout.get("hidden"):
             # Le panneau ouvert prend la place : la fiche revient quand il se ferme.
             self.band_hits = {}
             return
         self.band_hits = layout
         bx, by, bw, bh = layout["box"]
-        if bx < 310:
-            # La fiche s'est rangee a gauche (un panneau ouvert, petit ecran) :
-            # la colonne de gauche s'arrete au-dessus d'elle.
+        if bx < CARD_LEFT_MIN - 6:
+            # La fiche s'est rangee a gauche, sur la colonne (au-dessus du
+            # bouton des cartes) : la colonne de gauche s'arrete au-dessus d'elle.
             self.left_floor = min(getattr(self, "left_floor", h), by - 8)
         theme.panel(self.screen, layout["box"], "peau")
         color = country_color(state, band.tribe_id)
@@ -2515,8 +2545,10 @@ class Renderer:
                 # pres de la bande, elle cachait "2 semaines", ce qu'on venait d'ordonner).
                 if keep is not None:
                     keep.append((lx - 2, ly - 2, lw + 4, lh + 4))
+                _note_thing(self, (lx - 2, ly - 2, lw + 4, lh + 4))
             if keep is not None:
                 keep.append((ex - 9, ey - 9, 18, 18))
+            _note_thing(self, (ex - 9, ey - 9, 18, 18))
 
     def shown_route(self, state, band):
         """Le trajet que la bande fera (points.route : droit quand ca ne coute
@@ -2612,6 +2644,11 @@ class Renderer:
                 continue
             ex, ey = int(end[0]), int(end[1])
             theme.dotted(self.screen, (int(bx), int(by)), (ex, ey), C.savoir, gap=7, r=2)
+            # La ligne, pour la fiche de la bande : un point tous les 16 pixels.
+            line = getattr(self, "card_line", None)
+            if line is not None:
+                n = int(math.hypot(ex - bx, ey - by) // 16)
+                line.extend((bx + (ex - bx) * k / n, by + (ey - by) * k / n) for k in range(1, n))
             # La fleche : sa pointe touche le disque, du cote de la bande.
             span = math.hypot(ex - bx, ey - by)
             if span > 40:
@@ -2639,8 +2676,10 @@ class Renderer:
                     self._outlined_text(font, cost, C.mauvais, lx + tw + 17 + font.size(cost)[0] / 2, ly + lh / 2)
                 if keep is not None:
                     keep.append((lx - 2, ly - 2, lw + 4, lh + 4))
+                _note_thing(self, (lx - 2, ly - 2, lw + 4, lh + 4))
             if keep is not None:
                 keep.append((ex - 15, ey - 15, 30, 30))
+            _note_thing(self, (ex - 15, ey - 15, 30, 30))
 
     def _place_tags(self, tags: list, pawns: list, marching: dict | None = None) -> list:
         """Les nombres des jetons, poses (label_spot) : vos bandes et la bande
@@ -2795,8 +2834,12 @@ class Renderer:
         # La fiche du tutoriel ouverte sur l'arbre ou Peuples : sa colonne, a
         # part du panneau (render_tutoriel.panel_aside) ; ou, Peuples trop
         # etroit a cote d'elle, son bandeau au-dessus (panel_strip).
-        aside = render_tutoriel.panel_aside(ui, w, panel)
-        strip = render_tutoriel.panel_strip(ui, w, panel)
+        # Peuples sans aucun peuple connu : une petite fenetre contre les
+        # onglets (layout.panel_box, empty) ; la fiche du tutoriel reste a sa
+        # place, ni colonne ni bandeau.
+        empty = panel == "peuples" and not render_peuples.has_peoples(state)
+        aside = 0 if empty else render_tutoriel.panel_aside(ui, w, panel)
+        strip = 0 if empty else render_tutoriel.panel_strip(ui, w, panel)
         if panel == "savoirs" and ui.get("tech_cam") is None:
             # Premiere ouverture : la vue se pose sur la recherche en cours.
             ui["tech_cam"] = render_tech.focus_cam(state, w, h, aside=aside)
@@ -2804,7 +2847,8 @@ class Renderer:
             w, h, panel=panel, era=ui.get("era", 0), army=army, commerce=commerce,
             tech_cam=ui.get("tech_cam"), tech_tab=ui.get("tech_tab", "arbre"), treasury=treasury, country=country,
             wars=at_war, decide=decide, tech_aside=aside if panel == "savoirs" else 0,
-            peoples_aside=aside if panel == "peuples" else 0, peoples_strip=strip,
+            peoples_aside=aside if panel == "peuples" else 0, peoples_strip=strip, peoples_empty=empty,
+            content_h=render_panels.tribe_height(state) if panel == "tribu" else (journal_height(self, state, log_filter, log_newest) if panel == "journal" else None),
         )
         if panel:
             # La fenetre deplacable (fenetres.py) : la boite, ce qu'elle
@@ -4070,6 +4114,13 @@ def season_tip(state, season, calendar, band) -> list:
     return rows
 
 
+def _note_thing(self, rect) -> None:
+    """Un repere de la bande choisie que sa fiche ne cache pas (card_things)."""
+    things = getattr(self, "card_things", None)
+    if things is not None:
+        things.append(rect)
+
+
 def _draw_age(self, state, layout, x: int) -> None:
     """Le MARQUEUR D'AGE, a cote de la saison : l'age du peuple (a la
     couleur de sa voie s'il en a pris une) ; son infobulle : draw_age_tip."""
@@ -4098,7 +4149,7 @@ def draw_age_tip(self, state) -> None:
     jtip = getattr(self, "journal_tip", None)
     if jtip is not None:
         box = (self.side_hits or {}).get("box") or jtip[1]
-        theme.tooltip(self.screen, jtip[0], box[0] - 348, jtip[1][1], 340)
+        theme.tooltip(self.screen, jtip[0], box[0] - 348, jtip[1][1], 340, avoid=jtip[1])
         self.journal_tip = None
     rect = (self.hud_hits or {}).get("age")
     if not rect or state.viewer not in state.tribes:
@@ -4110,6 +4161,61 @@ def draw_age_tip(self, state) -> None:
     rows = [(text, colors[kind][0], colors[kind][1]) for text, kind in learning.age_lines(state, state.viewer)]
     rows.append(("Clic : l'arbre des savoirs", C.braise, "mini"))
     theme.tooltip(self.screen, rows, rect[0], HUD_HEIGHT + 6, 380, avoid=rect)
+
+
+def _journal_rows(state, log_filter, log_newest):
+    """Les lignes du journal montrees (groupees : log.group_repeats), et leur
+    cle ; gardees sur le journal tant qu'il ne change pas."""
+    log = log_of(state, state.viewer) if isinstance(state.log, GameLog) else GameLog()
+    jkey = (log.seq, len(log.entries), log_filter, log_newest)
+    jmemo = log.__dict__.get("_ui_rows")
+    # Au milieu d'une semaine, le journal d'entre deux semaines (comme la
+    # fiche, la barre et la prevision : shown_between_weeks).
+    now = between(state)
+    if state.__dict__.get("_mid_step") and jmemo is not None and jmemo[2] == now and jmemo[0][2:] == jkey[2:]:
+        jkey = jmemo[0]
+    if jmemo is None or jmemo[0] != jkey:
+        jmemo = (jkey, group_repeats(log.filtered(log_filter, newest_first=log_newest)), now)
+    if not state.__dict__.get("_mid_step"):
+        jmemo = (jmemo[0], jmemo[1], now)
+    log.__dict__["_ui_rows"] = jmemo
+    return log, jkey, jmemo[1]
+
+
+def _journal_parts(log, jkey, rows, text_w: int):
+    """Les lignes coupees de chaque entree, gardees avec le journal (refaites
+    seulement quand il change) : une fonction i -> [parties]."""
+    f = theme.font("petit")
+    cut = log.__dict__.get("_ui_cut")
+    if cut is None or cut[0] != (jkey, text_w):
+        cut = log.__dict__["_ui_cut"] = ((jkey, text_w), {})
+    parts_of = cut[1]
+
+    def wrapped(i):
+        if i not in parts_of:
+            parts_of[i] = theme.wrap(f, rows[i]["text"], text_w)
+        return parts_of[i]
+
+    return wrapped
+
+
+# Le journal : sa largeur (layout.side_layout) et celle de son texte.
+JOURNAL_W = 340
+
+
+def journal_height(self, state, log_filter, log_newest) -> int:
+    """La hauteur des lignes du journal (layout.side_layout, content_h ; la
+    fenetre a leur taille : 2026-12-10, septieme tour, le testeur : des
+    fenetres presque vides). Comptee jusqu'a 600 pixels au plus (au-dela, la
+    fenetre est a sa taille habituelle et defile)."""
+    log, jkey, rows = _journal_rows(state, log_filter, log_newest)
+    wrapped = _journal_parts(log, jkey, rows, JOURNAL_W - 64)
+    total = 0
+    for i in range(len(rows)):
+        total += 18 + 18 * len(wrapped(i)) + 6
+        if total > 600:
+            break
+    return total
 
 
 def draw_journal(self, state, layout, log_filter, log_newest, ui=None) -> None:
@@ -4132,24 +4238,11 @@ def draw_journal(self, state, layout, log_filter, log_newest, ui=None) -> None:
         else:
             active = not log_newest
         self._draw_chip(rect, labels[key], active)
-    log = log_of(state, state.viewer) if isinstance(state.log, GameLog) else GameLog()
     # Les lignes qui se repetent (la famine, semaine apres semaine) n'en font
     # qu'une, avec leur nombre de fois et leurs dates (log.group_repeats).
     # Garde sur le journal lui-meme tant qu'il ne change pas (refait a chaque
     # image avant) ; jamais selon une adresse.
-    jkey = (log.seq, len(log.entries), log_filter, log_newest)
-    jmemo = log.__dict__.get("_ui_rows")
-    # Au milieu d'une semaine, le journal d'entre deux semaines (comme la
-    # fiche, la barre et la prevision : shown_between_weeks).
-    now = between(state)
-    if state.__dict__.get("_mid_step") and jmemo is not None and jmemo[2] == now and jmemo[0][2:] == jkey[2:]:
-        jkey = jmemo[0]
-    if jmemo is None or jmemo[0] != jkey:
-        jmemo = (jkey, group_repeats(log.filtered(log_filter, newest_first=log_newest)), now)
-    if not state.__dict__.get("_mid_step"):
-        jmemo = (jmemo[0], jmemo[1], now)
-    log.__dict__["_ui_rows"] = jmemo
-    rows = jmemo[1]
+    log, jkey, rows = _journal_rows(state, log_filter, log_newest)
     list_y = layout["items"]["sort_recent"][1] + 36
     theme.dotted(self.screen, (bx + 16, list_y - 8), (bx + bw - 16, list_y - 8), C.ocre_sombre, 5)
     bottom = by + bh - 12
@@ -4159,16 +4252,10 @@ def draw_journal(self, state, layout, log_filter, log_newest, ui=None) -> None:
     top_y = list_y
     # Les lignes coupees et leur hauteur, gardees avec le journal (refaites
     # seulement quand il change) : la derniere page se calcule par le bas.
-    cut = log.__dict__.get("_ui_cut")
-    if cut is None or cut[0] != (jkey, text_w):
-        cut = log.__dict__["_ui_cut"] = ((jkey, text_w), {})
-    parts_of = cut[1]
-
-    def wrapped(i):
-        if i not in parts_of:
-            parts_of[i] = theme.wrap(f, rows[i]["text"], text_w)
-        return parts_of[i]
-
+    wrapped = _journal_parts(log, jkey, rows, text_w)
+    if not rows:
+        # Rien encore (la fenetre a la taille de cette ligne : journal_height).
+        theme.text(self.screen, "Rien encore : ce qui arrive à votre peuple s'inscrira ici.", fm, C.cendre, (bx + 18, list_y + 4), bw - 36)
     # Jusqu'ou descendre : la derniere ligne tout en bas, pas plus loin.
     room, last = bottom - top_y, len(rows)
     while last > 0 and room - (18 + 18 * len(wrapped(last - 1)) + 6) >= 0:
