@@ -6,7 +6,8 @@ Apres :
     .venv/Scripts/python.exe tools/empreinte.py check empreinte.json
 Deux parties (robot de tests/test_balance.py 8 ans, joueur immobile 6 ans)
 sont rejouees ; l'etat complet est compare semaine par semaine (la
-sauvegarde entiere comprise : session.sync_digest). Une
+sauvegarde entiere comprise : session.sync_digest, sans la version du jeu :
+publier une version ne change pas l'empreinte). Une
 difference = le jeu a change (voulu ou non). Recuire la carte change aussi
 l'empreinte : l'enregistrer de nouveau apres.
 """
