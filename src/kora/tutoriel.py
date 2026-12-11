@@ -429,7 +429,9 @@ def _hold_time(play) -> None:
     if getattr(play, "mp", None) is not None:
         return
     why = getattr(play, "pause_why", None)
-    if clock.paused and not (why and why[0] == "decision"):
+    # Arrete par une carte, ou par l'arbre ouvert (partie.Play._screen_pause :
+    # le fermer relancerait le temps) : la pause devient celle du tutoriel.
+    if clock.paused and not (why and why[0] in ("decision", "ecran")):
         return
     clock.paused = True
     if hasattr(play, "pause_why"):

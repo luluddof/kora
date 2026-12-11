@@ -26,11 +26,29 @@ les ordres (les coordonnees sont celles de l'image, en pixels) :
   clic X Y            clic gauche          clic-droit X Y     clic droit
   double X Y          double clic          survoler X Y       la souris s'y pose (bulles d'aide)
   glisser X1 Y1 X2 Y2 [gauche|droit|milieu] [lent|vite]   un glisser de main (il hesite)
+                      ATTENTION : SANS LE MOT « gauche », LE GLISSER SE FAIT AU
+                      BOUTON DROIT, celui qui fait tourner la carte (le geste
+                      du joueur pour la deplacer). Le bouton droit n'attrape
+                      JAMAIS une fenetre : pour deplacer une fenetre (une
+                      carte, Tribu, le Journal, Peuples, la fiche du tutoriel)
+                      par sa barre de titre, ecrire « gauche » :
+                        glisser 1290 97 700 300 gauche
+                      (2026-12-11, tour 8 : un testeur a cru que les fenetres
+                      ne glissaient pas ; il glissait au bouton droit.)
+                      lent / vite : l'allure de la main (normal sans le mot).
   molette X Y N       N crans (N > 0 : vers l'avant, rapproche ; N < 0 : eloigne)
   touche NOM [tenir N]   echap, entree, espace, tab, gauche, droite, haut, bas,
                          plus, moins, une lettre, un chiffre, f1... ; tenir N images
   ecrire TEXTE        taper du texte (un nom)
   attendre S          laisser le jeu tourner S secondes
+                      ATTENTION : LE JEU TOURNE AUSSI ENTRE DEUX ORDRES, en temps
+                      reel, pendant que le testeur reflechit (le temps qui
+                      tourne continue de passer). Le "duree_s" d'un resultat ne
+                      compte que l'ordre : pour mesurer un pas (des semaines
+                      par seconde), mettre le jeu en pause avant de reflechir,
+                      ou lire la date avant ET apres un seul "attendre"
+                      (2026-12-11, tour 8 : « 16 semaines en 2,7 s a la
+                      vitesse 1 » ; le jeu avait tourne 8 s, entre les ordres).
   image               juste une image de l'ecran
   quitter             fermer le jeu (sans ordre pendant 10 minutes, il se ferme seul)
 """

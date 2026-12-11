@@ -275,13 +275,15 @@ VOLUME_STEP = 0.1
 # s'annonce une fois par bande et par hiver, tant qu'un geste peut l'eviter
 # (partie.Play._hunger_warning).
 PAUSE_ROWS = (
-    ("pause_decision", "decision", "Une carte à décider arrive", "Sa dernière semaine arrête toujours le temps : elle s'ouvre."),
-    ("pause_famine", "famine", "La faim s'annonce", "Une fois par bande et par hiver, tant qu'un geste peut l'éviter."),
+    ("pause_decision", "decision", "Une carte à décider arrive", "Regroupées, une saison au plus. Sa dernière semaine arrête toujours le temps : elle s'ouvre."),
+    ("pause_famine", "famine", "La faim s'annonce", "Des morts prévues, un geste possible : une fois par hiver, puis quand elles commencent."),
+    # 2026-12-11, tour 8 (partie.SCREEN_WORDS) : l'arbre, les grands écrans.
+    ("pause_ecran", "ecran", "Un grand écran cache la carte", "Savoirs, Décisions, Pays... : le fermer relance le temps."),
 )
 
 
 def settings_layout(width: int, height: int) -> dict:
-    bw, bh = 520, 500
+    bw, bh = 520, 560
     bx, by = (width - bw) // 2, max(8, (height - bh) // 2)
     track = (bx + 40, by + 128, bw - 80 - 120, 14)
     minus = (track[0] + track[2] + 16, by + 118, 44, 34)
@@ -290,15 +292,16 @@ def settings_layout(width: int, height: int) -> dict:
     listen = (bx + bw - 40 - 210, by + 176, 210, 36)
     pause_decision = (bx + bw - 40 - 130, by + 262, 130, 34)
     pause_famine = (bx + bw - 40 - 130, by + 324, 130, 34)
+    pause_ecran = (bx + bw - 40 - 130, by + 386, 130, 34)
     close = (bx + (bw - 180) // 2, by + bh - 56, 180, 38)
     return {"box": (bx, by, bw, bh), "track": track, "minus": minus, "plus": plus, "toggle": toggle, "listen": listen,
-            "pause_decision": pause_decision, "pause_famine": pause_famine, "close": close}
+            "pause_decision": pause_decision, "pause_famine": pause_famine, "pause_ecran": pause_ecran, "close": close}
 
 
 def settings_hit(lay: dict, mx: int, my: int):
     if not lay:
         return None
-    for key in ("minus", "plus", "toggle", "listen", "pause_decision", "pause_famine", "close"):
+    for key in ("minus", "plus", "toggle", "listen", "pause_decision", "pause_famine", "pause_ecran", "close"):
         if _hover(lay[key], mx, my):
             return key
     x, y, w, h = lay["track"]
@@ -339,7 +342,7 @@ def draw_settings(r, volume: float, on: bool, listening: bool, pauses: dict | No
     theme.button(screen, lay["listen"], "Arrêter l'écoute" if listening else "Écouter", "second", on, on and _hover(lay["listen"], mx, my))
     # Les pauses qui viennent seules (partie.Play._week_done) : une ligne
     # chacune, son bouton dit ce qui est choisi ; un clic change.
-    pauses = pauses if pauses is not None else {"decision": True, "famine": True}
+    pauses = pauses if pauses is not None else {"decision": True, "famine": True, "ecran": True}
     theme.text(screen, "Le temps s'arrête de lui-même quand :", "petit_gras", C.os, (bx + 30, by + 232))
     for key, kind, label, always in PAUSE_ROWS:
         rect = lay[key]
@@ -347,7 +350,7 @@ def draw_settings(r, volume: float, on: bool, listening: bool, pauses: dict | No
         theme.text(screen, label, "petit", C.lin if yes else C.cendre, (bx + 40, rect[1] + 8), rect[0] - bx - 52)
         theme.button(screen, rect, "Pause : oui" if yes else "Pause : non", "principal" if yes else "second", True, _hover(rect, mx, my))
         theme.text(screen, always, "mini", C.cendre, (bx + 40, rect[1] + rect[3] + 3), bw - 80)
-    theme.text(screen, "En solo seulement : à plusieurs, le temps ne s'arrête jamais de lui-même.", "mini", C.cendre, (bx + 30, by + 392), bw - 60)
+    theme.text(screen, "En solo seulement : à plusieurs, le temps ne s'arrête jamais de lui-même.", "mini", C.cendre, (bx + 30, by + 454), bw - 60)
     theme.button(screen, lay["close"], "Fermer [Échap]", "second", True, _hover(lay["close"], mx, my))
 
 

@@ -37,7 +37,7 @@ from types import SimpleNamespace
 
 import pygame
 
-from src.kora import app, learning, objectifs, partie, partie_carte, persist, screens
+from src.kora import app, learning, objectifs, partie, partie_carte, persist, screens, theme
 from src.kora.bands import set_goto
 from src.kora.globe import hex_to_globe_screen, limb_radius, view_params
 from src.kora.layout import HUD_HEIGHT, MAP_MODES, focus_zoom_for, map_mode_layout, menu_layout, min_zoom_for
@@ -147,10 +147,11 @@ def test_only_the_running_speed_is_lit(monkeypatch):
 
 
 def test_the_runner_measures_the_pace_each_speed_holds():
-    """LE PAS VRAI DE CHAQUE VITESSE (2026-12-11, tour 7) : sur les secondes
-    ou le temps a tourne toute la seconde a cette vitesse, apres une autre
-    (sim.TickRunner.pace) ; la premiere apres une reprise, ou une seconde
-    coupee par une pause ou un changement de vitesse, ne compte pas."""
+    """LE PAS VRAI DE CHAQUE VITESSE (2026-12-11, tour 7 ; tour 8 :
+    sim.PACE_WEEKS) : les dernieres semaines faites d'affilee a cette
+    vitesse, le temps tournant ; deux au moins apres une reprise. Une pause
+    ou un changement de vitesse recommence la mesure : le temps arrete ne
+    compte jamais comme un pas lent."""
     from src.kora.sim import TickRunner
 
     st = new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True))
@@ -158,17 +159,77 @@ def test_the_runner_measures_the_pace_each_speed_holds():
     st.clock.paused, st.clock.speed = False, 1
     for _ in range(int(1.1 * 60)):
         runner.frame(1 / 60)
-    assert 1 not in runner.pace, "la première seconde après la reprise ne compte pas"
+    assert 1 not in runner.pace, "deux semaines au moins après la reprise"
     for _ in range(int(2.1 * 60)):
         runner.frame(1 / 60)
     assert 1.5 <= runner.pace[1] <= 2.5, runner.pace
     assert runner.week_cost > 0
-    # Une seconde coupee par la pause : rien de nouveau a la vitesse 2.
+    # Une pause au milieu : le pas de la vitesse 2 reste son vrai pas.
     st.clock.speed = 2
-    for k in range(70):
-        st.clock.paused = 20 <= k < 30
+    for k in range(200):
+        st.clock.paused = 20 <= k < 80
         runner.frame(1 / 60)
-    assert 2 not in runner.pace, runner.pace
+    st.clock.paused = False
+    assert 0.8 * st.clock.ticks_per_second() <= runner.pace[2] <= 1.2 * st.clock.ticks_per_second(), runner.pace
+
+
+def test_the_gauge_and_f3_say_the_same_pace_and_follow_a_slower_season(monkeypatch):
+    """2026-12-11, tour 8 (le testeur A, l'hiver de sa partie a la vitesse 5 :
+    F3 disait « 2 semaines par seconde (10 voulues) », la jauge du bouton 5
+    etait a moitie pleine ; sa bulle passait sous F3). Les semaines
+    deviennent plus cheres (ici : le calcul d'une image bride) : en une
+    seconde, la jauge dit le nouveau pas, F3 dit le meme nombre, et la bulle
+    du bouton passe par-dessus F3."""
+    from src.kora import events, theme
+    from src.kora.sim import TickRunner
+
+    from src.kora import systems
+
+    # Aucune carte, aucune faim qui arrete le temps : le pas seul.
+    monkeypatch.setitem(systems._FN, "events.monthly", lambda state: None)
+    monkeypatch.setitem(systems._STEPS, "events.monthly", None)
+    monkeypatch.setattr(events, "fire", lambda state, inst: False)
+    monkeypatch.setattr(partie.Play, "_hunger_warning", lambda self: None)
+    st = new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True))
+    events._book(st).pending.clear()
+    play = _play(st)
+    rect = play.renderer.hud_hits["speeds"][5]
+    at = (rect[0] + rect[2] // 2, rect[1] + rect[3] // 2)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    _key(play, pygame.K_5)
+    _frames(play, 120)
+    assert play.runner.pace[5] >= 9, play.runner.pace
+    n = [0]
+
+    def slow(self, dt, spent=None):
+        n[0] += 1
+        return 1.0 if n[0] % 30 == 0 else 0.0
+
+    monkeypatch.setattr(TickRunner, "budget", slow)
+    _frames(play, 60)
+    start = play.state.tick_count
+    _frames(play, 120)
+    real = (play.state.tick_count - start) / 2.0
+    assert real < 7, real
+    assert 5 in play.renderer.hud_hits["pace"], (play.runner.pace, real, play.state.clock.paused, play.pause_why)
+    got, filled, full = play.renderer.hud_hits["pace"][5]
+    assert abs(got - real) <= 0.25 * real, ("la jauge suit le nouveau pas", got, real)
+    assert abs(filled / full - got / 10) < 0.05
+    play.show_engine = True
+    for _ in range(40):
+        # La meme image : la jauge et F3 lisent le meme nombre.
+        _frames(play)
+        got = play.renderer.hud_hits["pace"][5][0]
+        line = next(text for text, _tone in play.renderer.engine_rows if "voulues" in text)
+        assert line.startswith(f"{got:.1f}".replace(".", ",") + " semaines par seconde"), (line, got)
+    # La bulle du bouton 5, F3 ouverte : par-dessus.
+    drawn = []
+    real_tip = theme.tooltip
+    monkeypatch.setattr(theme, "tooltip", lambda surf, lines, *a, **k: (drawn.append(lines[0][0]), real_tip(surf, lines, *a, **k))[1])
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: at)
+    _frames(play, 2)
+    last = [t for t in drawn if t in ("Le moteur (F3)", "Vitesse 5")][-2:]
+    assert last == ["Le moteur (F3)", "Vitesse 5"], drawn
 
 
 def test_a_speed_that_cannot_hold_its_pace_says_what_it_holds_and_why(monkeypatch):
@@ -631,7 +692,11 @@ def test_a_band_behind_the_planet_has_a_marker_that_takes_you_there(monkeypatch)
     """Le testeur, de tout loin : la bande passee derriere la planete, plus
     rien ne la montrait. Un repere a sa couleur se pose hors du disque ; un
     clic dessus la choisit, la camera y va et le zoom de jeu revient : le
-    repere s'en va, la bande est dessinee."""
+    repere s'en va, la bande est dessinee. 2026-12-11, tour 8 (le testeur A :
+    il a pris le repere pour la bande, l'a clique pour la CHOISIR, la camera
+    a glisse et son clic suivant a donne un ordre ailleurs) : pas encore
+    choisie, le premier clic la choisit sans bouger la camera (comme un clic
+    sur la bande) ; le second clic, ou Tab, y va (sa bulle le dit)."""
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
     st, play = _far_planet()
     assert play.renderer.finder is None, "la bande est à l'écran : pas de repère"
@@ -648,7 +713,23 @@ def test_a_band_behind_the_planet_has_a_marker_that_takes_you_there(monkeypatch)
     color = play.renderer._people_color(st, band.tribe_id)
     assert tuple(play.renderer.screen.get_at((fx + 2, fy + 2))[:3]) == tuple(color[:3]), "à la couleur du peuple"
     play.selected = None
+    _frames(play, 2)
+    fx, fy = _finder_center(play)
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (fx, fy))
+    _frames(play, 2)
+    said = [line for _rect, lines in theme.tips_seen() for line in lines]
+    assert "Clic : la choisir · Tab : y aller." in said, said
+    cam, zoom = play.cam(), play.zoom
+    play._on_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(fx, fy), button=1))
+    play._on_event(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=(fx, fy), button=1))
+    _frames(play, 60)
+    assert play.selected == band.id, "le premier clic la choisit"
+    assert play.cam() == cam and play.zoom == zoom, "la caméra ne bouge pas : un clic pour choisir"
+    assert play.renderer.finder is not None and play.renderer.finder[1] == band.id
+    fx, fy = _finder_center(play)
+    _frames(play, 2)
+    said = [line for _rect, lines in theme.tips_seen() for line in lines]
+    assert "Clic ou Tab : y aller." in said, said
     play._on_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(fx, fy), button=1))
     play._on_event(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=(fx, fy), button=1))
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)

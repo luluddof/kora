@@ -690,11 +690,16 @@ class ScreenClicks(WindowDrag):
             self.resume_after_event = not self.state.clock.paused
             self.state.clock.paused = True
         self.ui["event_open"] = uid
-        # Ouverte au moins une fois : elle ne s'ouvrira pas d'elle-meme a sa
-        # derniere semaine (Play._open_unseen).
+        # Ouverte au moins une fois (Play.cards_opened : TROP DE CARTES, la
+        # plus ancienne jamais ouverte se montre).
         opened = getattr(self, "cards_opened", None)
         if opened is not None:
             opened.add(uid)
+        # Ouverte pendant sa derniere semaine (Play.card_due) : elle ne
+        # s'ouvrira plus d'elle-meme (2026-12-11, tour 8).
+        shown = getattr(self, "cards_due_shown", None)
+        if shown is not None and self.card_due(uid):
+            shown.add(uid)
 
     def see_event(self, uid) -> None:
         """« Voir » sur la dalle d'une carte (events.place_of, 2026-12-08) :

@@ -305,6 +305,9 @@ INSPECT_MAX_W = 360
 # L'etiquette de la pause, dans la barre (Renderer._draw_pause_tag) : son
 # ecart aux boutons de vitesse.
 PAUSE_GAP = 10
+# L'ARRET VENU SEUL SE VOIT DE PARTOUT (Renderer._draw_stop_frame) : son
+# cadre bat deux fois pendant tant de secondes, puis reste, fin.
+STOP_FLASH = 1.6
 # Le repere de la bande cachee (Renderer._draw_finder) : a tant de pixels
 # hors du disque de la planete, a tant au moins des bords de la carte.
 FINDER_OUT = 22
@@ -346,7 +349,7 @@ HOVER_REST = 0.25
 QUICK_HOLE_MIN = 600
 
 
-# UNE VITESSE QUI NE TIENT PAS SON PAS (2026-12-11, tour 7 ; sim.PACE_SMOOTH) :
+# UNE VITESSE QUI NE TIENT PAS SON PAS (2026-12-11, tour 7 ; sim.PACE_WEEKS) :
 # moins de SPEED_HELD de ce qu'elle veut, son bouton le montre (une jauge sous
 # lui) et sa bulle dit ce qu'elle tient ici et pourquoi.
 SPEED_HELD = 0.8
@@ -1418,6 +1421,10 @@ class Renderer:
         # quatrieme tour : la bulle de "Pause : une décision" restait sur la
         # carte que son clic venait d'ouvrir).
         veiled = ui.get("event_open") is not None or ui.get("found") is not None or ui.get("situation_open") is not None
+        engine = getattr(self, "engine_rows", None)
+        if engine:
+            # F3, sous les bulles de la barre (le bouton 5 : la sienne passait dessous).
+            self.draw_engine(engine)
         if self.finder_tip is not None and not veiled:
             theme.tooltip(self.screen, self.finder_tip[0], self.finder_tip[1][0] + 30, self.finder_tip[1][1], 300, avoid=self.finder_tip[1])
         if veiled:
@@ -1592,7 +1599,10 @@ class Renderer:
             else:
                 where = "hors de l'écran"
             who = "La bande du chef" if chiefs.is_chief_band(state, band) else "Votre bande"
-            self.finder_tip = ([(f"{who} est {where}", C.os, "petit_gras"), ("Clic ou Tab : y aller.", C.lin, "mini")], rect)
+            # Pas encore choisie, un clic la choisit sans bouger la camera
+            # (partie_carte.finder_click, 2026-12-11, tour 8).
+            how = "Clic ou Tab : y aller." if band.id == selected_id else "Clic : la choisir · Tab : y aller."
+            self.finder_tip = ([(f"{who} est {where}", C.os, "petit_gras"), (how, C.lin, "mini")], rect)
 
     def finder_label_width(self) -> int:
         f = theme.font("mini_gras")
@@ -3466,6 +3476,8 @@ class Renderer:
         tag = (x, y, w, h)
         over = _contains(tag, mx, my)
         bold, small = theme.font("petit_gras"), theme.font("mini")
+        since = getattr(self, "pause_since", None)
+        layout["stop_frame"] = self._draw_stop_frame(since, tag) if since is not None else 0
         theme.panel(self.screen, tag, "carte_survol" if over else "carte")
         pygame.draw.rect(self.screen, C.ocre_jaune if not over else C.braise, (x + 1, y + 4, 4, h - 8), border_radius=2)
         tone = C.braise if over else C.ocre_jaune
@@ -3494,6 +3506,13 @@ class Renderer:
         # l'etiquette.
         keys = "[Espace] [1-5] reprendre" if resumes else "[Espace] reprendre"
         stops = (f"{keys} · [Échap] Réglages des arrêts", C.cendre, "mini")
+        if getattr(self, "pause_screen", ""):
+            # UN GRAND ECRAN CACHE LA CARTE (partie.Play._screen_pause ;
+            # 2026-12-11, tour 8) : le fermer relance le temps.
+            what = "l'arbre des savoirs" if why == "savoirs" else f"l'écran {why[:1].upper() + why[1:]}"
+            return ([(f"Arrêt : {what} cache la carte", C.os, "petit_gras"),
+                     ("Le fermer [Échap] : le temps reprend", C.lin, "mini"),
+                     (f"[Clic] {keys} quand même · réglage : menu, Réglages", C.cendre, "mini")], tag)
         if "décision" in why:
             # La faim de la meme semaine attend son tour : le titre le dit.
             both = "faim" in why
@@ -3508,7 +3527,9 @@ class Renderer:
             who = getattr(self, "pause_who", "") or "Une de vos bandes"
             hint = getattr(self, "pause_hint", "") or ""
             more = int(getattr(self, "pause_more", 0) or 0)
-            title = "Arrêt : la faim s'annonce" + (f" ({more + 1} bandes)" if more else "")
+            # Ses morts commencent (2026-12-11, tour 8 : Play.hunger_dying).
+            head = "Arrêt : la faim tue" if getattr(self, "pause_dying", False) else "Arrêt : la faim s'annonce"
+            title = head + (f" ({more + 1} bandes)" if more else "")
             line = theme.fit(theme.font("mini"), f"[Clic] y aller : {who}" + (f" · {hint}" if hint else ""), 314)
             return ([(title, C.os, "petit_gras"), (line, C.lin, "mini"), stops], tag)
         again = (f"[Clic] [Espace] [1-5] reprendre (vitesse {clock.speed})" if resumes else
@@ -3519,6 +3540,25 @@ class Renderer:
             title = "Arrêt : le tutoriel" + (", puis la faim" if "faim" in why else " (une étape à lire)")
             return ([(title, C.os, "petit_gras"), (again, C.lin, "mini")], tag)
         return ([("Le temps est arrêté", C.os, "petit_gras"), (again, C.lin, "mini")], tag)
+
+    def _draw_stop_frame(self, since: float, tag) -> int:
+        """L'ARRET VENU SEUL SE VOIT DE PARTOUT (2026-12-11, tour 8 ; le testeur
+        B, a la vitesse 3 : le temps s'arrete seul pendant qu'il lit la carte,
+        il n'a pas vu l'etiquette ; son Espace, pour « mettre en pause »,
+        relance le temps, la garde passee depuis longtemps). Tant que le temps
+        est arrete seul (Play : pause_since, les secondes depuis l'arret), un
+        cadre a la couleur de l'etiquette borde la carte : il BAT DEUX FOIS
+        pendant STOP_FLASH secondes, plus epais, l'etiquette dans sa lueur ;
+        puis il reste, fin. Au bord de l'ecran, il ne cache rien. Rend son
+        epaisseur."""
+        w, h = self.screen.get_size()
+        width = 2
+        if since < STOP_FLASH:
+            beat = 0.5 + 0.5 * math.cos(since / STOP_FLASH * 4.0 * math.pi)
+            width = 3 + int(round(3 * beat))
+            theme.glow(self.screen, tag, C.ocre_jaune, 0.6 + 1.4 * beat)
+        pygame.draw.rect(self.screen, C.ocre_jaune, (0, HUD_HEIGHT, w, h - HUD_HEIGHT), width)
+        return width
 
     def hud_season(self, state, selected_id=None) -> tuple:
         """LA SAISON DE LA BARRE (2026-12-08, troisieme tour ; il voyait deux

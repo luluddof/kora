@@ -820,6 +820,27 @@ class MapInput:
 
         self.issue(commands.make(self.me(), "band", target, action), done)
 
+    def finder_click(self, band_id) -> None:
+        """UN CLIC SUR LE REPERE DE LA BANDE CACHEE (Renderer._draw_finder) : il
+        a sa couleur et sa couronne, on le prend pour elle ; il prend donc le
+        clic comme elle (2026-12-11, tour 8 ; le testeur A : la bande du chef
+        sous la barre du haut, il clique son repere pour la CHOISIR, la camera
+        glisse pour la centrer, et son clic suivant donne un ordre la ou il ne
+        visait pas). Pas encore choisie : elle est choisie, la camera ne bouge
+        pas (la regle : elle ne bouge jamais seule). Deja choisie : y aller
+        (find_band, comme Tab ; sa bulle le dit). Le second clic d'un double
+        clic qui vient de la choisir ne fait rien (PICK_DOUBLE)."""
+        if band_id is None or band_id not in self.state.bands:
+            return
+        if self.selected != band_id:
+            self.selected = band_id
+            self._picked = (band_id, self.now)
+            return
+        picked = getattr(self, "_picked", None)
+        if picked is not None and picked[0] == band_id and self.now - picked[1] < PICK_DOUBLE:
+            return
+        self.find_band(band_id)
+
     def find_band(self, band_id) -> None:
         """Aller a une bande (Tab, le repere au bord de la planete) : elle
         est choisie, la camera glisse dessus ; de loin (plus loin que
@@ -1265,8 +1286,7 @@ class MapInput:
                 return None
             finder = getattr(self.renderer, "finder", None)
             if finder is not None and in_rect(finder[0], mx, my):
-                # Le repere de la bande cachee : y aller.
-                self.find_band(finder[1])
+                self.finder_click(finder[1])
                 return None
             if self.open_fight is None:
                 hit_toast = toast_hit(self.renderer.toast_hits, mx, my)

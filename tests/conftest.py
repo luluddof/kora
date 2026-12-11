@@ -52,6 +52,8 @@ def _own_settings(tmp_path, monkeypatch):
     # A part (un sous-dossier) : jamais parmi les sauvegardes d'un essai.
     path = tmp_path / "reglages_essai" / "reglages.json"
     path.parent.mkdir()
-    path.write_text('{"pause_decision": false, "pause_famine": false}', encoding="utf-8")
+    # Un grand ecran qui cache la carte (l'arbre, les decisions : partie.
+    # SCREEN_WORDS, 2026-12-11) n'arrete pas non plus le temps des essais.
+    path.write_text('{"pause_decision": false, "pause_famine": false, "pause_ecran": false}', encoding="utf-8")
     monkeypatch.setattr(persist, "prefs_path", lambda: path)
     yield

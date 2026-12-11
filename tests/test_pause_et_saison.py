@@ -276,8 +276,17 @@ def test_time_stops_at_the_end_of_the_week_a_card_arrives_and_says_why(monkeypat
     done = _run(play, deadline - st.tick_count + 2)
     assert st.clock.paused and play.pause_why == ("decision", fired[0]), ("sa dernière semaine seulement", st.tick_count, play.pause_why)
     assert deadline - st.tick_count == 1, ("pas avant sa dernière semaine", deadline, st.tick_count)
-    assert play.ui["event_open"] is None, "déjà ouverte une fois : elle ne s'ouvre pas d'elle-même"
-    _resume(play)
+    # 2026-12-11, tour 8 (le testeur A : remise a « Plus tard », le temps
+    # s'arretait a sa derniere semaine sans qu'elle s'ouvre, le reglage
+    # disant « elle s'ouvre ») : deja ouverte une fois, elle s'ouvre quand meme.
+    assert play.ui["event_open"] == fired[0], "sa dernière semaine : elle s'ouvre, même déjà ouverte une fois"
+    # Refermee (« Plus tard ») pendant sa derniere semaine : elle ne se rouvre
+    # pas, la reprise la decide d'office.
+    _key(play, pygame.K_ESCAPE)
+    assert play.ui["event_open"] is None and st.clock.paused
+    _wait(play)
+    _space(play)
+    assert not st.clock.paused and play.ui["event_open"] is None, "montrée à sa dernière semaine : la reprise la décide d'office"
     done = _run(play, 3)
     assert done == 3 and not st.clock.paused, ("la même carte n'arrête plus le temps", st.tick_count, play.pause_why)
     assert events.find(st, fired[0]) is None, "à son échéance, elle s'est décidée d'office"
@@ -407,6 +416,10 @@ def test_two_bands_warned_the_same_week_make_one_pause(monkeypatch):
     assert any(s.startswith("Arrêt : la faim s'annonce (2 bandes)") for s in said), said
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
     _resume(play)
+    # Ses vivres tiennent ces semaines-ci (sinon ses premiers morts
+    # arreteraient le temps une fois de plus : la faim tue, 2026-12-11, tour
+    # 8, test_when_the_deaths_begin_time_stops_once_more).
+    chief.stock = 10 * chief.population
     assert _run(play, 4) == 4 and not st.clock.paused, "l'autre : déjà dite"
 
 
@@ -529,8 +542,8 @@ def test_the_settings_take_the_pauses_away_and_remember(monkeypatch):
     lay = play.renderer.settings_hits
     x, y, w, h = lay["pause_decision"]
     s.handle(play.renderer, pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(x + w // 2, y + h // 2), button=1))
-    assert box["pause_decision"] is False and s.pauses == {"decision": False, "famine": True}
-    assert partie.pause_prefs() == {"decision": False, "famine": True}, "relu du fichier"
+    assert box["pause_decision"] is False and s.pauses == {"decision": False, "famine": True, "ecran": True}
+    assert partie.pause_prefs() == {"decision": False, "famine": True, "ecran": True}, "relu du fichier"
     s.close()
     _run(play, 8)
     assert fired and not st.clock.paused and st.tick_count >= 8, "la carte est là, le temps passe"
@@ -1068,7 +1081,7 @@ def test_the_settings_window_fits_and_says_its_choices(monkeypatch):
         lay = render_menu.settings_layout(*size)
         bx, by, bw, bh = lay["box"]
         assert by >= 0 and by + bh <= size[1]
-        rects = [lay[k] for k in ("toggle", "listen", "pause_decision", "pause_famine", "close")]
+        rects = [lay[k] for k in ("toggle", "listen", "pause_decision", "pause_famine", "pause_ecran", "close")]
         for r in rects:
             assert bx <= r[0] and r[0] + r[2] <= bx + bw and by <= r[1] and r[1] + r[3] <= by + bh, (size, r)
         for i, a in enumerate(rects):
@@ -2222,3 +2235,266 @@ def test_the_map_keeps_the_seasons_of_the_week_shown(monkeypatch):
         if ahead >= 3 and st.tick_count > 20:
             break
     assert ahead >= 3, "la saison a avancé au milieu d'une semaine"
+
+
+# --- le tour 8 (2026-12-11) : un grand ecran arrete le temps -------------------------
+
+
+def _tag(play):
+    """Ce que dit l'etiquette de la pause dessinee (son titre), ou None."""
+    head = play.renderer.hud_hits.get("pause_head")
+    return head[0] if "pause_tag" in play.renderer.hud_hits and head else None
+
+
+def test_a_big_screen_that_hides_the_map_stops_time_and_gives_it_back(monkeypatch):
+    """L'ARBRE DES SAVOIRS N'ARRETAIT PAS LE TEMPS (2026-12-11, le testeur B :
+    ouvert a la vitesse 5, plus d'un an passe derriere lui). En solo, un grand
+    ecran qui cache la carte (l'arbre, Decisions, Pays...) arrete le temps qui
+    tournait, la barre dit pourquoi (« Pause : savoirs ») ; le fermer le
+    relance. Une pause du joueur reste une pause ; le temps relance l'ecran
+    ouvert continue apres lui. Son reglage l'enleve."""
+    box = _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    play = _play(st)
+    assert _run(play, 3) == 3
+    st.clock.set_speed(5)
+    _frames(play, 5)
+    # L'arbre (T) : le temps s'arrete, l'etiquette dit pourquoi.
+    _key(play, pygame.K_t)
+    assert play.side_panel == "savoirs"
+    week = st.tick_count
+    _wait(play, 2.0)
+    assert st.clock.paused and st.tick_count == week, ("le temps ne passe pas derrière l'arbre", week, st.tick_count)
+    assert _tag(play) == "Pause : savoirs", play.renderer.hud_hits.get("pause_head")
+    # Echap le ferme : le temps reprend, a sa vitesse.
+    _key(play, pygame.K_ESCAPE)
+    assert play.side_panel is None and not st.clock.paused and st.clock.speed == 5
+    _wait(play, 1.0)
+    assert st.tick_count > week, "le temps est reparti"
+    # Un grand ecran (Decisions) : pareil.
+    play.open_screen("decisions")
+    _frames(play)
+    week = st.tick_count
+    _wait(play, 1.0)
+    assert st.clock.paused and st.tick_count == week and _tag(play) == "Pause : décisions"
+    screens_close = __import__("src.kora.screens", fromlist=["close_all"]).close_all
+    screens_close(play.ui)
+    _frames(play)
+    assert not st.clock.paused
+    # La pause du joueur reste une pause : l'arbre ouvert puis ferme ne la touche pas.
+    _space(play)
+    _wait(play)
+    assert st.clock.paused and play.pause_why is None
+    _key(play, pygame.K_t)
+    _key(play, pygame.K_ESCAPE)
+    _wait(play, 0.5)
+    assert st.clock.paused, "une pause du joueur reste une pause"
+    # Relance l'arbre ouvert (Espace) : le temps tourne, et continue apres.
+    _space(play)
+    _key(play, pygame.K_t)
+    assert st.clock.paused
+    _space(play)
+    assert not st.clock.paused, "Espace relance, l'arbre ouvert"
+    week = st.tick_count
+    _wait(play, 0.5)
+    assert st.tick_count > week
+    _key(play, pygame.K_ESCAPE)
+    assert not st.clock.paused
+    # Le reglage l'enleve : l'arbre ouvert, le temps tourne.
+    box["pause_ecran"] = False
+    play.settings.show()
+    play.settings.close()
+    _key(play, pygame.K_t)
+    week = st.tick_count
+    _wait(play, 0.5)
+    assert not st.clock.paused and st.tick_count > week
+
+
+# --- tour 8 (2026-12-11) : la faim qui arrete le temps, les arrets regroupes -------------
+
+
+def _food(monkeypatch, verdict, dead, out=10):
+    """Le jugement des vivres (objectifs.band_food) que lit l'avertissement :
+    le vrai, son verdict et ses morts prevues remplaces (une liste : le test
+    les change en cours de route)."""
+    from src.kora import objectifs
+
+    real = objectifs.band_food
+    say = {"verdict": verdict, "dead": dead, "out": out}
+
+    def band_food(state, band):
+        view = real(state, band)
+        if view is None:
+            return None
+        view = dict(view)
+        view["verdict"] = say["verdict"]
+        view["prov"] = dict(view.get("prov") or {}, dead=say["dead"], out=say["out"])
+        return view
+
+    monkeypatch.setattr(objectifs, "band_food", band_food)
+    return say
+
+
+def test_a_band_at_the_limit_with_no_death_ahead_does_not_stop_time(monkeypatch):
+    """2026-12-11, tour 8 (le testeur A : « Arret : la faim s'annonce » pour
+    un clan « a la limite » dont la fiche disait « au plus bas 24 vivres »,
+    personne ne mourant). A la limite sans un mort prevu : pas d'arret ; les
+    memes chiffres avec des morts prevues : le temps s'arrete."""
+    st, _season = _desert(monkeypatch)
+    band = st.bands[partie_carte.first_player_band(st)]
+    band.stock = 10_000.0
+    _gestures(monkeypatch, {band.id})
+    say = _food(monkeypatch, "juste", 0, out=None)
+    play = _play(st)
+    assert _run(play, 4) == 4 and not st.clock.paused, ("à la limite, personne ne meurt : pas d'arrêt", play.pause_why)
+    say["dead"] = 3
+    _run(play, 3)
+    assert st.clock.paused and play.pause_why == ("famine", band.id), "des morts prévues : l'arrêt"
+
+
+def test_when_the_deaths_begin_time_stops_once_more(monkeypatch):
+    """2026-12-11, tour 8 (le testeur A : averti l'ete, il relance d'un
+    Espace ; puis 30 morts sans un arret de plus). Des bandes averties avant
+    leurs morts : quand la faim se met a tuer, le temps s'arrete UNE fois de
+    plus (« Arrêt : la faim tue »), si un geste la sauve encore ; puis plus
+    cet hiver. Sans geste a ce moment : pas d'arret (rien qui serve)."""
+    st, _season = _desert(monkeypatch)
+    which: set = set()
+    _gestures(monkeypatch, which)
+    band = st.bands[partie_carte.first_player_band(st)]
+    nid = split_band(st, band.id)
+    assert nid is not None
+    clan = st.bands[nid]
+    band.stock = clan.stock = 10_000.0
+    which |= {band.id, nid}
+    _food(monkeypatch, "vide", 6, out=8)
+    play = _play(st)
+    _run(play, 3)
+    assert st.clock.paused and play.pause_why[0] == "famine", "l'avertissement, avant les morts"
+    assert band.famine_tick < st.tick_count - 1 and clan.famine_tick < st.tick_count - 1, "personne n'est encore mort"
+    assert set(play.hunger_warned) == {band.id, nid}
+    _resume(play)
+    assert _run(play, 2) == 2 and not st.clock.paused, "déjà averties"
+    # Le clan n'a plus de geste ; sa reserve finie, la faim le tue : rien qui serve.
+    which.discard(nid)
+    clan.stock = 0.0
+    assert _run(play, 3) == 3 and not st.clock.paused, "ses morts commencent, aucun geste : pas d'arrêt"
+    assert clan.famine_tick >= st.tick_count - 1
+    # La bande du chef : un geste la sauve encore ; sa faim se met a tuer.
+    band.stock = 0.0
+    _run(play, 3)
+    assert st.clock.paused and play.pause_why == ("famine", band.id), ("les morts commencent : un arrêt de plus", play.pause_why)
+    assert band.famine_tick >= st.tick_count - 1
+    _frames(play, 2)
+    x, y, w, h = play.renderer.hud_hits["pause_tag"]
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (x + w // 2, y + h // 2))
+    _frames(play, 2)
+    said = [line for _rect, lines in theme.tips_seen() for line in lines]
+    assert any(s.startswith("Arrêt : la faim tue") for s in said), said
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    _resume(play)
+    assert _run(play, 4) == 4 and not st.clock.paused, "une fois : pas un arrêt par semaine de morts"
+
+
+def _cards_at(monkeypatch, st, plan):
+    """Des cartes a decider qui arrivent a ces semaines : {semaine: (carte,
+    semaines pour decider ou None)}."""
+    real = events.weekly
+    fired = {}
+
+    def weekly(state):
+        real(state)
+        got = plan.get(state.tick_count)
+        if got is not None and state.tick_count not in fired:
+            ev = events.EVENTS[got[0]]
+            inst = events._new_instance(state, ev, state.viewer, partie_carte.first_player_band(state))
+            assert events.fire(state, inst)
+            if got[1] is not None:
+                inst.deadline = state.tick_count + got[1]
+            fired[state.tick_count] = inst.uid
+
+    monkeypatch.setattr(events, "weekly", weekly)
+    return fired
+
+
+def test_stops_less_than_a_season_apart_come_together(monkeypatch):
+    """2026-12-11, tour 8 (le testeur A : trois arrets en douze semaines,
+    « on ne joue jamais plus de 4 a 8 semaines d'affilee »). Apres un arret
+    venu seul, une carte qui n'est pas pressee attend la fin de la saison
+    (partie.PAUSE_GROUP_WEEKS) et vient alors, en un arret, avec les autres
+    qui ont attendu ; une carte pressee (elle serait decidee avant) arrete le
+    temps tout de suite, et emmene celles qui attendaient."""
+    _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    group = partie.PAUSE_GROUP_WEEKS
+    fired = _cards_at(monkeypatch, st, {2: ("loups", None), 5: ("loups", None), 8: ("loups", None), 2 + group + 3: ("loups", None), 2 + group + 6: ("loups", 4)})
+    play = _play(st)
+    _run(play, 10)
+    assert st.clock.paused and play.pause_why == ("decision", fired[2]) and st.tick_count == 2
+    _answer(monkeypatch, play, fired[2])
+    _wait(play)
+    if st.clock.paused:
+        _space(play)
+    # Les cartes des semaines 5 et 8 attendent : pas d'arret avant la fin de la saison.
+    done = _run(play, group + 5)
+    assert st.clock.paused and st.tick_count == 2 + group, ("une saison après le premier arrêt", st.tick_count, play.pause_why)
+    assert play.pause_why == ("decision", fired[8]), play.pause_why
+    _answer(monkeypatch, play, fired[8])
+    _frames(play, 2)
+    assert st.clock.paused and play.pause_why == ("decision", fired[5]), ("l'autre qui attendait, au même arrêt", play.pause_why)
+    _answer(monkeypatch, play, fired[5])
+    _frames(play, 2)
+    if st.clock.paused:
+        _wait(play)
+        _space(play)
+    assert not st.clock.paused
+    # 3 semaines apres : une carte qui peut attendre ; 6 semaines apres : une
+    # carte de 4 semaines (decidee avant la fin de la saison) : l'arret vient
+    # pour elle, et l'autre avec elle.
+    _run(play, 10)
+    assert st.clock.paused and st.tick_count == 2 + group + 6, (st.tick_count, play.pause_why)
+    assert play.pause_why == ("decision", fired[2 + group + 6])
+    _answer(monkeypatch, play, fired[2 + group + 6])
+    _frames(play, 2)
+    assert st.clock.paused and play.pause_why == ("decision", fired[2 + group + 3]), ("celle qui attendait vient avec", play.pause_why)
+
+
+
+def test_a_stop_that_came_by_itself_is_seen_from_anywhere(monkeypatch):
+    """2026-12-11, tour 8 (le testeur B, vitesse 3 : le temps s'arrete seul
+    pendant qu'il lit la carte ; il n'a pas vu l'etiquette, et son Espace,
+    pour « mettre en pause », relance le temps). Arrete seul, un cadre a la
+    couleur de l'etiquette borde la carte : il bat (plus epais) les
+    premieres secondes, puis reste, fin ; au bord de l'ecran, il ne cache
+    rien. Le temps relance, ou arrete par le joueur : pas de cadre."""
+    from src.kora import render as render_mod
+    from src.kora.theme import C
+
+    _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    _card_at(monkeypatch, st, 2)
+    play = _play(st)
+    screen = play.renderer.screen
+    edge = lambda: tuple(screen.get_at((0, 400))[:3]) == tuple(C.ocre_jaune[:3])  # noqa: E731
+    _frames(play, 2)
+    assert not edge()
+    _run(play, 6)
+    assert st.clock.paused and play.pause_why is not None
+    _frames(play)
+    beat = play.renderer.hud_hits["stop_frame"]
+    assert beat > 2 and edge(), ("arrêté seul : le cadre bat", beat)
+    _wait(play, render_mod.STOP_FLASH + 0.2)
+    assert play.renderer.hud_hits["stop_frame"] == 2 and edge(), "puis il reste, fin"
+    _space(play)
+    _frames(play, 2)
+    assert not st.clock.paused and not edge(), "le temps relancé : plus de cadre"
+    _space(play)
+    _wait(play)
+    assert st.clock.paused and play.pause_why is None
+    assert play.renderer.hud_hits.get("stop_frame") == 0 and not edge(), "arrêté par le joueur : pas de cadre"
