@@ -1163,6 +1163,24 @@ La carte du depot (section 4) donne cet ordre en detail.
   - UN TEXTE QUI NOMME L'UNITE LE FAIT PAR bands.unit_word ("le clan", "la
     bande", "la troupe"), jamais "la bande" en dur ; "de le" passe par
     francais.de_le.
+  - UN BOUTON NE BOUGE JAMAIS SOUS LA SOURIS (2026-12-11, tour 7 : la fiche
+    glissait pendant qu'une bande marchait vers elle) : une fiche, une bulle,
+    une fenetre choisit sa place quand elle s'ouvre ou quand sa chose change
+    (layout.band_card_layout, ses places fixes) ; elle change de place d'un
+    coup, jamais en glissant, jamais la souris sur elle ou a CARD_HOLD
+    pixels, jamais pour arriver sous la souris. Un test fait AVANCER la chose
+    image apres image. UNE FICHE NE CACHE JAMAIS SA CHOSE ENTIERE : le jeton,
+    le repere du conseil, le bout de la marche et leurs etiquettes, la ligne.
+    UNE BULLE S'OUVRE COLLEE A LA SOURIS (theme.place_near, NEAR_MOUSE) ; la
+    sonde qui promene la souris se relance a chaque ecran nouveau. UNE
+    FENETRE A LA TAILLE DE CE QU'ELLE MONTRE (render_peuples.has_peoples : vide,
+    elle est petite). LES CARTES A DECIDER : chaque choix se lit en entier
+    (deux lignes de pastilles au plus, jamais "..."), chaque chance groupee
+    avec ses effets (render_panels.option_chips), un choix sans objet dit
+    pourquoi en pastilles (events._void_chips) ; une bulle se lit d'un coup
+    d'oeil, un mot du lexique en une ligne (lexique.brief). On les passe
+    TOUTES, pas celles qu'on vient de toucher. LE BOUTON QU'ON CLIQUE D'ETAPE
+    EN ETAPE DU TUTORIEL RESTE A LA MEME PLACE.
   - UNE FENETRE POSEE SUR LA CARTE SE DEPLACE (2026-12-09, l'idee d'un ami
     testeur) : elle calcule sa mise en page a sa place de depart puis passe
     par fenetres.place (une cle par fenetre) ; tout ce qu'elle dessine,
@@ -1231,23 +1249,23 @@ Les plus gros modules (a decouper quand un chantier y touche, et
 seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
-  render.py              ~4300 lignes
+  render.py              ~4400 lignes
   situations.py          ~3000 lignes
   events.py              ~2800 lignes
   globe_draw.py          ~2300 lignes
   sim.py                 ~1900 lignes
   partie.py              ~1900 lignes
+  theme.py               ~1800 lignes
   render_tech.py         ~1700 lignes
-  theme.py               ~1700 lignes
   tech.py                ~1700 lignes
   diplo.py               ~1600 lignes
   bands.py               ~1600 lignes
   battle.py              ~1500 lignes
+  layout.py              ~1500 lignes
   events_data.py         ~1400 lignes
   decisions.py           ~1400 lignes
   objectifs.py           ~1400 lignes
   villages.py            ~1400 lignes
-  layout.py              ~1400 lignes
   render_village.py      ~1400 lignes
   partie_carte.py        ~1300 lignes
   goods.py               ~1300 lignes
