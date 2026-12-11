@@ -391,7 +391,12 @@ La carte du depot (section 4) donne cet ordre en detail.
     les zones, le repere et la camera qui suit ; les glissements partent de
     la semaine montree (Renderer.week_shown, appele par Play._week_done) ;
     Espace fige le glissement et la reprise repart du point fige. Rien ne
-    recule ni n'avance en pause. UNE MESURE DE VITESSE retire les pauses
+    recule ni n'avance en pause. LA CAMERA QUI VA CHERCHER UNE UNITE (Tab,
+    le repere, une ligne de Tribu, une alerte) vise ou son jeton SERA a
+    l'arrivee : le temps qui tourne, au bout du glissement ; en pause, le
+    glissement fige, la ou il est dessine (glisse.shown_point ; 2026-12-11,
+    tour 7 : Espace pendant une marche puis Tab, le jeton sortait de
+    l'ecran). UNE MESURE DE VITESSE retire les pauses
     venues seules (tools/moteur.py, tools/essai_joueur.py) et se compare a
     main en alternance.
   - UNE REGLE PAR GESTE, LA MEME PARTOUT : en pause, une vitesse (clic ou

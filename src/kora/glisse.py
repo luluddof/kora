@@ -277,9 +277,24 @@ def spot(state, band, now: float | None = None) -> tuple:
 
 
 def shown_point(state, band) -> tuple:
-    """(colonne, rangee) a virgule de l'unite a la semaine montree (la ou
-    son glissement l'amene) : la camera y va (Tab, le panneau qui s'ouvre),
-    pas au point du milieu d'un pas, une semaine en avance sur le jeton."""
+    """(colonne, rangee) a virgule ou la camera va chercher l'unite (Tab, le
+    repere, une ligne de Tribu, une alerte : look_band, look_band_free) :
+    la ou son jeton SERA quand la camera arrive. Le temps qui tourne : au
+    bout de son glissement, a la semaine montree (pas au point du milieu
+    d'un pas, une semaine en avance sur le jeton). EN PAUSE, LE GLISSEMENT
+    FIGE (_moment) : la ou le jeton est dessine, il n'en bougera pas
+    (2026-12-11, tour 7 ; la suite, sous la charge : Espace pendant une
+    marche, puis Tab, la camera allait au bout du glissement, une semaine
+    de marche plus loin, et le jeton sortait de l'ecran, a 650 px du milieu
+    au zoom de pres)."""
+    if state.clock.paused and band.id in _books(state)[1]:
+        _moment(state)
+        if _books(state)[2]["at"] is not None:
+            # Fige (pas une pause venue seule qui laisse finir les
+            # glissements de sa semaine : play_out) : la ou il est dessine.
+            at = place(state, band)
+            if at is not None:
+                return at
     hit = _books(state)[0].get(band.id) if held(state) else None
     return points.to_colrow(*(hit[0] if hit is not None else points.point_of(state.world, band)))
 

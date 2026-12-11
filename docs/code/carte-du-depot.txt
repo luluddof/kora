@@ -1509,6 +1509,8 @@ ETAGE -  l'interface (pygame)
   Les etiquettes de la carte          Renderer.label_spot
   Ce qui bouge la camera (seulement   partie_ecrans (la liste : LA CAMERA NE
   les gestes qui demandent d'y aller) BOUGE JAMAIS SEULE)
+  Ou la camera va chercher une        glisse.shown_point (en pause : la ou
+  unite                               le jeton fige est dessine)
   Ce qui se dessine a la semaine      gamestate.shown_tick,
   montree                             Planet.shown_seasons, glisse.held
   La vitesse qui ne tient pas son pas glisse.set_pace ; la mesure :

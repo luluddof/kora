@@ -68,13 +68,16 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   semailles*, un campement sur une terre à cultiver, fonder), cochées au fil de la partie, et ce qui manque à
   l'étape en cours, avec vos chiffres. Un clic sur son titre le replie ; un clic sur une étape qui est un savoir
   ouvre l'arbre des savoirs dessus (l'arbre s'ouvre d'ailleurs toujours sur le savoir que le chemin demande).
+  Une alerte de faim tient sur une ligne (« Disette : le clan de Diar, −9 en hiver ») et son survol donne le détail ;
+  après le conseil *Scinder*, c'est la moitié qui part qui est choisie, avec son repère et le temps pour y aller.
 - **La barre du haut** nomme vos comptes (vivres, gens, sicles, prestige) ; une petite pointe dit s'ils montent ou
   baissent depuis un mois, ils rougissent quand ça va mal (les vivres : quand une bande a faim ou va manquer), et
   leur survol les explique (pour les vivres : laquelle, quand, et seulement les gestes possibles). **Choisir un
   savoir** y est un bouton.
 - **Partout, le même code** : un gain en vert avec une pointe vers le haut, une perte en rouge avec une pointe vers le
   bas (les effets des cartes d'événements, les décisions, la stabilité d'un village). La **fiche d'une bande** a des
-  **jauges** : ses vivres (en semaines) et sa collecte (le trait blanc : ce qu'il lui faut), rouges quand la faim
+  **jauges** : ses vivres (et quand ils manqueront : « vide en hiver (12 sem.) », le même moment que sa pastille)
+  et sa collecte (le trait blanc : ce qu'il lui faut), rouges quand la faim
   menace ; un ordre impossible est éteint, et son survol dit pourquoi. Le journal regroupe ce qui se répète
   (« Famine : 12 morts », de telle semaine à telle autre). Les distances se disent en **lieues**.
 - Une nouvelle partie commence par **votre peuple** : son nom (ou *Au hasard*), sa couleur, et **2 bonus de départ**
@@ -163,18 +166,23 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
 - **Espace** : pause. **1 à 5** : vitesse du temps (seule la vitesse qui tourne s'allume ; en pause, la barre du haut dit pourquoi
   en un mot). En pause, choisir une vitesse (au clic ou au clavier) relance le temps à cette vitesse. Rien ne passe en
   pause : une semaine commencée au moment où vous arrêtez le temps se défait, et se refait la même à la reprise.
-  Le temps s'arrête seul quand une carte à décider arrive ou qu'une famine commence (en solo ; les Réglages
+  Une vitesse que votre machine ne tient pas a une jauge sous son bouton (pleine : elle tient ; au tiers : elle en
+  tient le tiers) et sa bulle dit le pas vraiment tenu (« Ici, environ 5 par seconde (10 voulues) »).
+  Le temps s'arrête seul quand une carte à décider arrive ou qu'une bande va avoir faim (en solo ; les Réglages
   permettent de l'enlever, pour l'une ou l'autre). La saison de la barre du haut est celle de votre bande.
   Un clic sur l'étiquette de la pause mène à sa cause (la carte, la bande affamée) ; répondre à la carte relance
-  le temps. Une famine arrête le temps une fois, et de nouveau à chaque nouvel hiver qui affame ou dès que la
-  bande du chef commence à mourir de faim. Une carte jamais ouverte s'ouvre seule à sa dernière semaine, le temps
-  arrêté : rien ne se décide à votre place sans vous avoir été montré. Juste après une pause venue seule, un
+  le temps. La faim arrête le temps au premier avertissement où un geste peut encore sauver la bande, une fois
+  par bande et par hiver ; quand plus rien n'est faisable, une nouvelle le dit sans arrêter le temps. Une carte
+  jamais ouverte s'ouvre seule à sa dernière semaine, le temps arrêté, même si les Réglages enlèvent l'arrêt des
+  cartes : rien ne se décide à votre place sans vous avoir été montré (une carte remise à *Plus tard* à sa
+  dernière semaine se décide d'office, et une nouvelle le dit). Juste après une pause venue seule, un
   instant (une barre qui se vide sous l'étiquette) protège d'un appui par réflexe. Dans le menu (**Échap**), *Retour à la partie* ferme le menu sans toucher au temps.
   Les alertes de gauche et les nouvelles ne bougent pas sous la souris : ce qui part laisse sa place un instant,
   et un clic là où une chose vient de partir ne donne pas d'ordre.
   Les fenêtres (Savoirs, Tribu, Peuples, Journal, les grands écrans, les cartes d'événement, la fiche du tutoriel)
   s'attrapent par leur barre de titre et se déplacent ; elles s'ouvrent toujours à leur place, et y reviennent
-  quand on les rouvre. Ce qui est sous une fenêtre ne s'allume pas à travers elle.
+  quand on les rouvre ; une fenêtre déplacée reste entière à l'écran, sa barre toujours à portée. Ouvrir ou fermer
+  une fenêtre ne déplace pas la carte. Ce qui est sous une fenêtre ne s'allume pas à travers elle.
   Une partie qu'on ouvre attend en pause : le temps ne part qu'avec **Espace** ou un clic. L'écran ne se fige plus pendant les semaines lourdes d'une partie
   avancée : la semaine se calcule par petits morceaux, entre deux images (F3 montre la vitesse vraiment tenue).
 - Survolez une case pour voir ce qu'elle produit et ce qu'y coûte la marche (chaque case varie un peu, doucement

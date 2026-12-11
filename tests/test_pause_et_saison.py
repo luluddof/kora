@@ -1959,6 +1959,42 @@ def test_space_mid_week_leaves_a_marching_band_where_it_was_seen(monkeypatch):
     assert worst < 100, ("relancée, elle repart de là sans saut (une semaine : 300 px)", worst)
 
 
+def test_after_space_mid_march_the_camera_finds_the_band_where_it_is_drawn(monkeypatch):
+    """2026-12-11, tour 7 (la suite, sous la charge : le test de la marche
+    qu'on arrete perdait la bande). Espace pendant une marche fige le
+    glissement : la bande reste ou on la voyait. Tab (find_band), une ligne
+    de Tribu, une alerte, une nouvelle (look_band_free) envoyaient la camera
+    au bout du glissement, une semaine de marche plus loin : au zoom de
+    pres, le jeton sortait de l'ecran, a 650 px du milieu. La camera va la
+    ou le jeton est dessine (glisse.shown_point)."""
+    from src.kora import glisse
+    from src.kora.globe import view_params
+    st, play, bid = _marching(monkeypatch)
+    st.clock.set_speed(1)
+    for _ in range(20_000):
+        _frames(play)
+        if st.tick_count >= 2 and not play.runner.busy and bid in glisse._books(st)[1]:
+            break
+    else:
+        raise AssertionError("la bande ne glisse pas")
+    for _ in range(12):
+        _frames(play)
+    _space(play)
+    assert st.clock.paused and bid in glisse._books(st)[1], "figée au milieu de son glissement"
+    play.zoom = play.zoom_goal = 3.0
+    _frames(play, 10)
+    play.find_band(bid)
+    _frames(play, 90)
+    cx, cy, _f, _d = view_params(play.zoom, W, H, layout.HUD_HEIGHT)
+    got = _token(play, bid)
+    assert got is not None and _gap(got, (cx, cy)) < 3, ("Tab : la bande au milieu de l'écran", got, (cx, cy))
+    play.look_band_free(st.bands[bid])
+    _frames(play, 90)
+    got = _token(play, bid)
+    assert got is not None and _gap(got, play.free_spot()) < 3, ("une ligne de Tribu : la bande dans la carte libre", got, play.free_spot())
+    assert bid in glisse._books(st)[1], "la camera ne fait pas finir le glissement : il attend la relance"
+
+
 def test_space_during_a_glide_freezes_it_and_the_restart_goes_on_from_there(monkeypatch):
     """La meme regle quand Espace vient pendant le glissement d'une semaine
     finie (glisse.py : la bande glisse le long de son chemin pendant la
