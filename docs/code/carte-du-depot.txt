@@ -344,7 +344,7 @@ ETAGE 5  LES SYSTEMES
       merge_parts, merge_text, merge_words, is_army, fighters
     constantes : FORAGE_RADIUS, STOCK_MAX_FACTOR, SPLIT_MIN_POP,
       MAX_BANDS_PER_TRIBE, GRID, WALK_COST, CAMPAIGN_EAT, LEAN_HORIZON,
-      FORECAST_SLICE, PRESSURE_PER, WORN, RECOVERY, SEASON_ORDER,
+      FORECAST_SLICE, AHEAD_WEEKS, PRESSURE_PER, WORN, RECOVERY, SEASON_ORDER,
       SCREEN_FORECASTS, WARN_WEEKS, TIGHT_WEEKS, SHORT_TIGHT, FULL_SHARE,
       WELD_WEEKS, WELD_MIN, MERGE_NEAR, MERGE_CALL, CLAN_SHARE
 
@@ -958,10 +958,11 @@ ETAGE -  l'interface (pygame)
     classes : ChipRow
     fonctions : farmland_spot, chemin, tribe_log_tail, take_news, goal_tech,
       research_idle, next_techs, next_line, treasury_alert, wars_alert,
-      alertes, village_tips, food_state, band_food, empty_note, dip_parts,
-      march_chips, march_redo_steps, march_chips_steps, advice_mark,
-      advice_chips, lift_chip, food_chips, chip_row, food_rows, alert_rows,
-      advice_rows, collect_rows
+      alertes, village_tips, food_state, band_food, waiting_on, wait_words,
+      empty_note, dip_parts, march_chips, march_redo_steps, march_chips_steps,
+      advice_mark, advice_chips, lift_chip, stock_ahead, stock_sense,
+      food_chips, chip_row, food_rows, food_why, alert_rows, advice_rows,
+      collect_rows
     constantes : CAMP_TECH, VILLAGE_TECH, MAX_ALERTS, GRAVITY, LAND_LOOK,
       PATH_SEEN, CAMP_ENDS, NEXT_TECHS, WAR_NEWS, FOOD_TONES, AIM_GRAIN,
       FOOD_ROWS, FOOD_LINE
@@ -1003,8 +1004,8 @@ ETAGE -  l'interface (pygame)
     se pose dessus, la barre du haut, les onglets lateraux, les fiches.
     classes : Renderer
     fonctions : band_gauges, attachment_tip, band_slot, band_chips,
-      draw_chips, band_trend, learnable_now, shown_people, shown_count,
-      shown_inspect, hud_date, card_view, hud_accounts, band_who_fr,
+      draw_chips, learnable_now, shown_people, shown_count, shown_inspect,
+      retake_cases, hud_date, card_view, hud_accounts, band_who_fr,
       band_place_fr, season_tip, draw_age_tip, journal_height, draw_journal
     constantes : TAB_ICONS, SEASON_ICONS, KIND_ICONS, BAND_ICONS,
       MAP_MODE_ICONS, SEASON_FR, INSPECT_MAX_W, PAUSE_GAP, FINDER_OUT,
@@ -1229,9 +1230,10 @@ ETAGE -  l'interface (pygame)
       dotted, stroke, terms_in, term_at, define_rows, cut_at, full_text,
       occlude, note_tip, cuts, end_frame, luminance, contrast, readable, fit,
       glue, wrap, text, text_at, lines, rest, title, button, icon_button, bar,
-      chip, section, tone_of, heading_arrow, effect_chip, data_chip_w,
-      data_chip, effect_lines, effect_row, gauge, tooltip, tips_seen,
-      with_terms, overlap, place_near, backdrop, flat_veil, veil, prepare_step
+      chip, section, tone_of, heading_arrow, effect_chip, chip_arrow,
+      data_chip_w, data_chip, effect_lines, effect_row, gauge, tooltip,
+      tips_seen, with_terms, overlap, place_near, backdrop, flat_veil, veil,
+      prepare_step
     constantes : FONT_FILES, ROLES, TEXT_PIXELS, TEXT_CHECK, CONFUSABLE,
       ICON_FILES, PANEL_CACHE, PANEL_STYLE, STROKE_CACHE, CUTS_MAX,
       GLUE_BEFORE, UNITS, BUTTON_PIXELS, TONES, DATA_TONES, MAP_CARD_BOTTOM,

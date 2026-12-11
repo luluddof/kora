@@ -2164,3 +2164,263 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
       coordinateur).
     - test_notes attend notes.py write (au coordinateur) ; deux mesures de
       temps echouent sous la charge de la machine (passent seules).
+
+10.15 TOUR 8 (2026-12-11, l'agent des nombres, sur la 0.35.0 a1faca5,
+      branche essai/nombres)
+    Deux testeurs aveugles (A : les deux parties du joueur ; B : une partie
+    neuve) ont joue la 0.35.0 ; rapports : .claude/worktrees/_testeurs/
+    tour7/RAPPORT_A.txt et RAPPORT_B.txt. Ma part : N1 a N6 (les nombres) ;
+    le temps et l'interface sont a deux autres agents. Leurs parties de fin
+    (A : partie_an6 a l'an 10 semaine 17, sa_partie a l'an 5 semaine 18 ; B :
+    l'an 6 semaine 19) sont copiees dans le scratchpad (t8n/parties) : elles
+    redonnent leurs situations sans rejouer leurs ordres.
+
+    N3. A LA PAUSE, TOUS LES JETONS PERDENT UNE PERSONNE ; LE TEMPS TOURNANT,
+        LES JETONS (152) NE FONT PAS LA BARRE (148) (A, defaut 9). ET 7a
+        (« encore 16 sem. » puis « 15 sem. », la date a la semaine 29).
+    - Cause (une seule pour les deux) : a la vitesse 3 ou 5, une semaine
+      courte finit, son image se prend (Renderer.remember_week_steps) et la
+      suivante commence DANS LA MEME IMAGE (sim.TickRunner.frame), avant
+      qu'une image ne se dessine entre deux semaines. L'image de la semaine
+      prenait la barre, la fiche, la date, la colonne, mais pas les gens des
+      jetons (render.shown_people), ni le compte des semaines
+      (gamestate.shown_tick, celui des decomptes), ni la duree de la marche
+      choisie, ni la case survolee, ni l'etude. Au milieu de la semaine
+      suivante, ces memoires etaient d'un autre moment : l'ecran les
+      refaisait sur la partie a moitie faite (les naissances du mois deja
+      comptees : +1 a quatre bandes, 152 contre 148 ; le compte des semaines
+      deja avance : « 15 sem. »). La pause defait la semaine commencee
+      (TickRunner._undo) : les jetons revenaient a 148 d'un coup.
+    - Pourquoi on ne l'a pas vu : le test des decomptes (test_the_countdowns_
+      follow_the_week_shown) fait UN morceau par image (le budget a 0) :
+      jamais une semaine qui finit et une autre qui commence dans la meme
+      image. Le testeur l'a vu une fois, a la vitesse 5, sur une machine
+      rapide.
+    - La meme famille, cherchee : tout ce que l'ecran garde d'entre deux
+      semaines (shown_between_weeks : gens, tick, date, comptes, fiche,
+      saison, marche, chantier, etude ; les fiches de case ; objectifs._memo ;
+      bands.provisions) ; un test lit chaque memoire lue dans une image
+      dessinee au milieu de la semaine qui suit (la fiche d'une bande qui
+      marche, une carte a decider, une case survolee, la barre, la colonne).
+      Avant : « tick » et la case survolee refaits sur la demi-semaine ;
+      apres : aucun.
+    - Correction : l'image de la semaine prend aussi les gens des jetons, le
+      compte des semaines, la marche de la bande choisie, les cases vues juste
+      avant (render.retake_cases) et l'etude en cours.
+    - Tests qui echouaient avant : test_mid_week_the_tokens_and_the_
+      countdowns_show_the_week_picture, test_mid_week_nothing_the_screen_
+      reads_is_made_from_the_half_week (tests/test_nombres.py).
+    - Reste : le chantier d'un village (son ecran ouvert, le temps tournant)
+      n'est pas dans l'image : il ne se lit que fenetre ouverte ; une fiche
+      qu'on ouvre au milieu d'une semaine se fait sur la demi-semaine (la
+      regle de 2026-12-08, gardee).
+
+    N5. LES DEFAUTS 7a ET 7e DU TOUR 6, REVUS.
+    - 7a (« encore 16 sem. » puis 15, la date a 29) : la meme cause que N3
+      (le compte des semaines refait sur la demi-semaine quand une semaine
+      commence dans l'image ou la precedente finit) ; corrige avec N3, garde
+      par test_mid_week_nothing_the_screen_reads_is_made_from_the_half_week
+      (une carte a decider ouverte : le compte lu vient de l'image).
+    - 7e (0 vivres, « il manque 1 / sem. » et « à la limite ») : corrige au
+      tour 7 ("next" : la collecte de la semaine qui vient). Mesure de ce
+      tour (sonde t8n/sondes/faim_7e.py, la partie jouee sans ordre) : 19
+      semaines de bandes a 0 vivres (partie_an6 110 semaines, sa_partie 80,
+      la partie de B 60) ; aucune ne dit « à la limite » ou « passe » la
+      semaine ou la faim tue, aucune « il manque » a cote de « à la
+      limite », aucune « réserve vide : la faim cette semaine » sans mort.
+      Le test du tour 7 (test_a_dry_reserve_shows_next_weeks_collect) passe.
+
+    N1. LES POINTES CONTRAIRES (A : « ▲ réserve 38/546 » vert dans la bulle
+        de l'alerte, « ▼ 38 » rouge sur la fiche, la meme semaine ; B :
+        l'inverse ; A : « ▼ 10 sem. (ici 12) » sur la carte « Un hiver
+        terrible s'annonce », « ▲ » dans sa bulle ; « vide dans 7 sem. » et
+        « épuisés dans 7 sem. »).
+    - Causes : trois calculs pour une pointe. La pastille de la bulle
+      (objectifs.food_rows) prenait la collecte de CETTE semaine contre le
+      besoin ; la jauge de la fiche (render.band_trend) le mois PASSE, et
+      seulement quand la fiche etait dessinee (son historique « _band_hist »
+      n'avait des trous) ; la barre du haut, le mois passe de toutes les
+      reserves. Pour les cartes : la bulle d'un choix (render_panels.
+      option_tip) jetait la pointe que porte la donnee (events.Chip.arrow :
+      l'hiver la-bas plus court, le chiffre descend) et theme.data_chip la
+      rededuisait de la couleur (meilleur : en haut). Les mots : la jauge
+      disait « épuisés », la bulle et l'alerte « vide ».
+    - Mesure avant (la partie jouee sans ordre, chaque semaine, chaque bande
+      du joueur ; sonde t8n/sondes/fleches.py) : bulle contre fiche en sens
+      opposes 12 fois sur 308 (partie_an6, 110 semaines), 8 sur 300 (B, 60) ;
+      contre la vraie reserve quatre semaines plus tard : la bulle se
+      trompait de sens 23 fois, la fiche 28 fois (partie_an6).
+    - Pourquoi on ne l'a pas vu : chaque ecran avait son test, aucun ne
+      comparait la pointe de deux ecrans ; et aucun ne comparait une pointe a
+      ce que la reserve fait ensuite.
+    - Correction : UNE pointe, objectifs.stock_sense : ou la prevision mene
+      la reserve d'ici bands.AHEAD_WEEKS (4) semaines (le nouveau "ahead" de
+      bands.provisions ; vide avant : elle descend, deja vide : aucune
+      pointe, objectifs.stock_ahead). La jauge de la fiche, la pastille
+      « réserve » de la bulle (la fiche et l'alerte) et la barre du haut (la
+      somme des "ahead" de vos bandes ; sa bulle dit « D'ici un mois »,
+      plus « Sur un mois ») la lisent. render.band_trend et « _band_hist »
+      sont partis. Apres : 4 fois sur 296 contre la vraie reserve (une
+      reserve pleine qu'un evenement a videe : la prevision ne connait pas
+      les evenements), 0 entre deux ecrans (ils lisent la meme fonction).
+    - Les pastilles des bulles ne dessinent plus que la pointe que porte la
+      donnee (theme.chip_arrow ; une rangee de pastilles : (icone, texte,
+      sens[, pointe])) : la reserve porte la sienne ; les choix d'une carte,
+      celle que la carte dessine (theme._chip_marks) ; « −335 vivres »,
+      « +183 au campement », « 41 / sem. pour 42 » n'en ont plus (le signe et
+      la couleur le disent ; une pointe sur la collecte se lisait « elle
+      baisse »).
+    - Les mots : la reserve est « vide » partout (la jauge : « vide », « vide
+      dans 7 sem. » ; l'alerte « réserve vide » ; la barre « La réserve de
+      la bande d'Ilta sera vide dans... », « est vide : la faim vient cette
+      semaine » ; la fiche « Réserve vide : la faim vient cette semaine » ;
+      la nouvelle du risque « vide en chemin »).
+    - Preuves : bands.forecast et bands.provisions, fonction contre fonction
+      (sonde t8n/sondes/prevision_contre.py, toutes les bandes de toutes les
+      tribus des cinq parties des testeurs, en attente ou non, et le risque
+      de disette) : les memes octets, les cles nouvelles ("ahead", "lack")
+      mises a part.
+    - Tests qui echouaient avant (verifie sur le code de la 0.35.0) :
+      test_the_reserve_arrow_is_one_and_the_same_everywhere (jauge +1, bulle
+      +1, barre +1 au lieu de -1), test_a_card_chip_and_its_bubble_draw_the_
+      same_arrow (« Les loups », choix 3, « 14 sem. (ici 13) » : la carte
+      « haut », la bulle « bas ») ; et test_the_reserve_arrow_says_where_the_
+      reserve_goes (une annee, la pointe et la reserve un mois plus tard).
+
+    N2. « −335 VIVRES, 17 MORTS » ET POUR CAUSE « 41/SEM. POUR 42 » (B).
+    - Reproduit sur la partie de B (la bande d'Ilta remise d'avant Scinder :
+      42 bouches, 220 vivres, an 6 semaine 19) : la meme bulle, au vivre
+      pres.
+    - Cause : la ligne du pourquoi prenait la collecte de CETTE semaine des
+      qu'elle manquait d'un vivre ; le manque venait de toute l'annee :
+      l'automne qui baisse, l'hiver (21 / sem.), des lieux trop cueillis qui
+      ne se refont pas, les naissances (46 bouches en moyenne).
+    - Correction : la prevision compte les semaines du manque ("lack" : leur
+      nombre, celles d'hiver, la collecte et les bouches en moyenne) ; le
+      pourquoi (objectifs.food_why) dit la cause qui fait le manque : surtout
+      hors de l'hiver, « Cause : la collecte, 35 / sem. en moyenne pour 46
+      (sur 52 sem.) » (11 de moins par semaine sur 52 semaines, moins les
+      220 de la reserve : les 335 se retrouvent) ; surtout l'hiver, la
+      reserve trop petite, trop de bouches, ou « l'hiver ici, 21 vivres /
+      sem. pour 42 (8 sem.) » (avant : rien quand ni la reserve ni la foule
+      n'etaient en cause) ; sinon la collecte d'aujourd'hui. La collecte
+      d'aujourd'hui reste la cause quand son manque fait au moins la moitie
+      du manque moyen (un desert : « la collecte d'ici ne la nourrit pas (4 /
+      sem. pour 41) », test_the_warning_names_the_true_cause_and_only_
+      possible_gestures).
+    - Tests : test_the_cause_of_a_big_shortage_says_where_it_comes_from
+      (echouait : « 41 / sem. »), test_the_shortage_weeks_hold_the_whole_
+      shortage (les nombres de la cause font toujours au moins le manque
+      annonce, chaque semaine d'une annee).
+    - Reste : « pour 46 » compte les naissances de l'annee, quand la fiche
+      dit 42 bouches ; la ligne n'a pas la place de le dire (74 lettres).
+
+    N4. APRES « SCINDER » SUR CONSEIL, LES MORTS PREVUS MONTAIENT (A, deux
+        fois sur quatre : −31 devenait deux fois −17).
+    - Reproduit (sonde t8n/sondes/scinder_b.py, la bande de B d'avant
+      Scinder) : avant, « −17 en hiver » ; apres Scinder, chaque moitie
+      « −7 en hiver » et une alerte chacune ; la moitie menee au repere,
+      plus rien.
+    - Cause : la prevision de chaque moitie la croit seule a bouger : l'autre
+      reste a cote tout l'hiver, les lieux sont partages. Le plan d'hiver,
+      lui, savait : il dit a la moitie qui reste « gardez-la ici » parce
+      qu'il l'a vue passer l'hiver, l'autre partie (situations._stay_tip).
+    - Correction (l'ecran, pas la partie) : une bande dont le premier conseil
+      est « gardez-la ici » (objectifs.waiting_on) dit ce que le plan donne :
+      la jauge « passe si l'autre part », la bulle « Passe l'hiver quand la
+      bande d'Ilta aura suivi sa fiche », ses morts « sinon −127 vivres, 7
+      morts », aucune alerte, pas de risque dans la barre (food_state). La
+      moitie qui part garde son alerte et son conseil (« menez-la au
+      repère »). Apres le geste du conseil, les morts dits ne montent plus :
+      seuls ceux de la moitie qui doit encore partir restent (B : 17 puis 7 ;
+      A : 31 puis 17), et tombent a zero quand elle part.
+    - Test : test_after_split_on_advice_the_half_that_stays_says_what_the_
+      plan_gives. Deux tests qui forcaient une prevision a la main a cote du
+      vrai plan (test_the_column_and_the_bar_name_the_bands_in_the_same_
+      order, test_a_clan_short_of_food_is_said_du_clan_and_il) se passent
+      maintenant du plan : le vrai plan disait « gardez-la ici » a une bande
+      que leur fausse prevision vidait.
+    - Reste : Scinder ne met pas la moitie en marche (deux gestes : Scinder,
+      puis l'envoyer au repere, que la fiche choisie montre deja) ; la
+      moitie qui part dit encore ses morts s'il restait, jusqu'a l'ordre.
+
+    N6. LA REDITE « arrivée : 2 sem. » ET « Au repère : 2 semaines », ET
+        LES DEUX ETIQUETTES QUI SE CHEVAUCHENT AU BUT (A, image 0086).
+    - Cause : apres l'ordre, l'ecran garde l'ancien plan le temps que le
+      nouveau se fasse (en morceaux, Play._plan_frame ; le temps tournant,
+      jusqu'a plan_weeks) ; l'ancien plan conseillait encore le lieu ou la
+      bande marchait : sa pastille, sa ligne et son repere (avec « 2 sem. »)
+      se dessinaient a cote de la marche (« arrivée : 2 sem. », et
+      l'etiquette « 2 semaines » au but).
+    - Correction : situations.plan_of tait un conseil de lieu (« lieu »,
+      « site ») ou la bande marche deja : la fiche, la bulle, le repere de
+      la carte (draw_advice_marks lit plan_of) ne le disent plus ; une
+      marche ailleurs le garde.
+    - Test : test_an_advice_already_followed_is_not_said_again.
+
+    JOUE (tools/partie_pilotee.py, 1536x864, une copie de partie_an6 a l'an 6
+    semaine 20, APPDATA a part ; 40 ordres, images regardees : scratchpad
+    t8n/jeu1/images) :
+    - N1 : la bulle de l'alerte du clan de Nearsen « ▲ réserve 200/686 » et
+      sa jauge « ▲ 200 », toutes deux vertes (l'ete, elle monte d'ici un
+      mois ; « vide dans 32 sem., en plein hiver » a cote) ; a l'automne, la
+      barre « 1273 ▼ » ; en hiver, Nemaemae « ▼ 282 » et « passe l'hiver » ;
+      Diar a 0 : aucune pointe, ni dans la bulle ni sur la fiche. La carte
+      « Un hiver terrible s'annonce » (an 6 semaine 52), choix 2 : « ▼ 10
+      sem. (ici 12) » vert et « ▲ 24/sem. (ici 2) » sur la carte ET dans sa
+      bulle (images 0032, 0034).
+    - N4 : Scinder sur conseil (Nearsen, 49, « −20 en hiver ») : la moitie
+      qui part (Nemaemae, 24) « −12 en hiver », son alerte et « Au repère :
+      2 semaines » ; la moitie qui reste (Nearsen, 25) « passe si l'autre
+      part », « sinon −8 en hiver », « Rester ici », « Passe l'hiver quand
+      le clan de Nemaemae aura suivi sa fiche. », sans alerte (images 0008
+      a 0010). Les morts dits : 20, puis 12, puis 0 une fois partie.
+    - N6 : la moitie envoyee a son repere : « arrivée : 2 sem. » et « passe
+      l'hiver là-bas », plus de « Au repère » ; une seule etiquette au but
+      (« 2 semaines ») (images 0013, 0014).
+    - N3 : a la vitesse 5, quatre images, en pause et le temps tournant (an
+      6 semaines 40 a 45) : la somme des jetons fait la barre (101, 103,
+      103, 105) ; la pause ne retire personne.
+    - Vu en passant (pas a moi : le temps) : « Pause : faim » a l'an 6
+      semaine 21 (l'ete, des mois avant l'hiver ; le clan de Diar « −8 en
+      hiver » dans la colonne).
+
+    L'EMPREINTE : empreinte.json de la 0.35.0 (a1faca5) ne passe deja plus
+    sur la 0.35.0 elle-meme (« DIFFERENT a partir du tick 0 », verifie sur
+    une copie du code de a1faca5) : elle a ete enregistree avant un
+    changement voulu. Preuve faite autrement : l'empreinte enregistree sur
+    le code de a1faca5 (scratchpad t8n/emp_avant.json), puis verifiee sur
+    ce code : IDENTIQUE (robot 417 semaines, joueur immobile 313). La
+    cause (le numero de version comptait dans session.sync_digest) est
+    corrigee par le coordinateur (9987dd7, pris ici) : avec son
+    empreinte.json, ce code est IDENTIQUE (robot 417, joueur immobile 313).
+
+    REGLES NOUVELLES (pour docs/code/ajouter-un-systeme.txt, section 4.10) :
+    - UNE POINTE, UNE FONCTION, LE SENS DU NOMBRE. Une pointe (▲ ▼) dit ou va
+      SON nombre ; la couleur dit si c'est bien. Chaque ecran qui montre la
+      pointe d'une meme donnee appelle la meme fonction (la reserve :
+      objectifs.stock_sense, la prevision d'un mois). Une pastille ne
+      dessine que la pointe que sa donnee porte (theme.chip_arrow :
+      "haut", "bas", ou rien), jamais une pointe deduite de sa couleur ; une
+      bulle redessine la pointe de ce qu'elle detaille (la carte : theme.
+      _chip_marks). Un test compare la pointe de chaque ecran pour la meme
+      donnee, et la pointe a ce que le nombre fait ensuite.
+    - UNE DONNEE, LES MEMES MOTS. La reserve est « vide » (jamais
+      « épuisés » ailleurs) : la jauge, la bulle, l'alerte, la barre, la
+      nouvelle disent le meme mot pour la meme chose.
+    - LA CAUSE FAIT LE NOMBRE. Un pourquoi a cote d'un nombre (« −335
+      vivres ») donne des nombres qui le font (la collecte moyenne des
+      semaines du manque, pas celle de cette semaine) ; un test verifie que
+      les nombres de la cause font au moins le nombre annonce.
+    - CE QUE LE PLAN DONNE. Quand le plan d'hiver a deja compte un geste (une
+      bande qui passe quand les autres suivent leur fiche), la fiche dit ce
+      que le plan donne (« passe si l'autre part ») et ses morts « sinon » ;
+      aucune alerte pour elle. Un conseil deja suivi (la bande marche a son
+      lieu) se tait : sa marche le dit (situations.plan_of).
+    - L'IMAGE DE LA SEMAINE PREND TOUT CE QUE L'ECRAN LIT ENTRE DEUX
+      SEMAINES. Une chose nouvelle gardee par shown_between_weeks (ou une
+      memoire a la semaine : les cases, objectifs._memo, bands.provisions)
+      se prend aussi dans Renderer.remember_week_steps ; le test
+      test_mid_week_nothing_the_screen_reads_is_made_from_the_half_week
+      l'attrape si on l'oublie (une semaine qui commence dans l'image ou la
+      precedente finit).

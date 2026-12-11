@@ -95,7 +95,7 @@ from src.kora.sim import band_count_line, band_hunger, band_lines, band_slot_ord
 from src.kora.bands import costs_of, provisions, provisions_steps, unit_word
 from src.kora import situations as _situations
 from src.kora import memory
-from src.kora.gamestate import GameState, between, human_dead, log_of, shown_between_weeks
+from src.kora.gamestate import GameState, between, human_dead, log_of, shown_between_weeks, shown_tick
 from src.kora.types import Hex, Season
 from src.kora.vision import enemy_band_visible, is_explored, is_visible, vision_of
 from src.kora.world import axial_to_offset, offset_to_axial
@@ -1729,8 +1729,9 @@ class Renderer:
             gx = bx + 24 + i * (gw + gap)
             theme.gauge(self.screen, (gx, gy, gw, 46), g["frac"], g["label"], g["value"], g["color"], g["note"], g.get("note_color"))
             if g.get("trend"):
-                # LE SENS DU NOMBRE (la barre du haut : _trend) : une pointe qui
-                # monte (vert) ou descend (rouge), devant la valeur.
+                # LE SENS DU NOMBRE (objectifs.stock_sense, comme la bulle et
+                # la barre) : une pointe qui monte (vert) ou descend (rouge),
+                # devant la valeur.
                 vw = theme.font("petit_gras").size(g["value"])[0]
                 up = g["trend"] > 0
                 theme._arrow(self.screen, gx + gw - vw - 11, gy + 4, up, C.bon if up else C.mauvais)
@@ -3611,6 +3612,22 @@ class Renderer:
         if band is not None and band.tribe_id == state.viewer and not band.village and band.population > 0:
             taken(lambda: card_view(state, band))
             yield
+        # LES GENS DES JETONS, LE COMPTE DES SEMAINES, LA MARCHE CHOISIE, LA
+        # CASE SURVOLEE, L'ETUDE (2026-12-11, tour 8, le testeur A : le temps
+        # tournant, les jetons disaient 152 et la barre 148 ; a la pause, tous
+        # les jetons perdaient une personne ; et l'ancien 7a, « encore 15
+        # sem. » la date restant a la semaine 29). La semaine suivante
+        # commence souvent dans l'image ou celle-ci finit : ce que l'image ne
+        # prenait pas, l'ecran le refaisait au milieu de la semaine suivante,
+        # sur la partie a moitie faite, que la pause defait.
+        taken(lambda: (shown_people(state), shown_tick(state)))
+        if band is not None and band.path:
+            taken(lambda: self.march_weeks(state, band))
+        taken(lambda: retake_cases(state))
+        tribe = state.tribes.get(me)
+        if tribe is not None and tribe.learning in tech.TECHS:
+            taken(lambda: render_tech.shown_study(state, me, tribe.learning))
+        yield
         # Le lieu sous la souris ne se refait pas ici (l'ecran tenu attendait
         # son chemin : la semaine glissait en retard) : entre deux semaines
         # (objectifs.march_redo_steps, Play._week_done).
@@ -3790,7 +3807,9 @@ def band_gauges(state, band, info) -> list[dict]:
         out.append({
             "label": "Vivres", "value": f"{stock:.0f}", "frac": stock / cap, "color": col, "note": view["note"],
             "note_color": col if col is not C.bon else None, "tip": view["tip"], "rows": view.get("rows"),
-            "trend": band_trend(state, band), "marks": marks,
+            # LA POINTE DE LA RESERVE (objectifs.stock_sense : la meme que la
+            # bulle et la barre ; 2026-12-11, tour 8).
+            "trend": _objectifs.stock_sense(view["prov"]), "marks": marks,
         })
     if band.kind == "armee":
         out.append({"label": "Force", "value": f"{info.get('force', 0):.0f}", "frac": min(1.0, band.population / 200.0), "color": C.ocre_jaune, "note": f"{band.population} guerriers",
@@ -3885,20 +3904,6 @@ def draw_chips(surf, chips, x: int, y: int, width: int) -> list:
     return rects
 
 
-def band_trend(state, band) -> int:
-    """LE SENS DE SES VIVRES SUR UN MOIS (+1, -1, 0), comme la barre du haut
-    (_trend) : une valeur par semaine, gardee sur la partie (l'ecran)."""
-    hist = state.__dict__.setdefault("_band_hist", {})
-    weeks = hist.setdefault(band.id, {})
-    weeks[state.tick_count] = {"stock": band.stock}
-    for old in sorted(weeks)[:-9]:
-        del weeks[old]
-    if len(hist) > 64:
-        for bid in [b for b in hist if b not in state.bands]:
-            del hist[bid]
-    return _trend(weeks, state.tick_count, "stock", band.stock, max(2.0, 0.03 * band.population))
-
-
 def learnable_now(state) -> bool:
     """Un savoir peut-il etre choisi ? Lu deux fois par image (l'onglet et le
     bouton de la barre), 2 ms chacun a l'an 48 : garde une semaine sur la
@@ -3985,6 +3990,21 @@ def shown_inspect(state, h):
     return value
 
 
+def retake_cases(state) -> None:
+    """Les fiches de case vues juste avant la semaine qui finit (la case
+    survolee, la case epinglee : shown_inspect) se refont pour la semaine
+    finie, dans son image (Renderer.remember_week_steps) : la suivante peut
+    commencer avant qu'une image ne se dessine entre deux (2026-12-11, tour
+    8)."""
+    box = state.__dict__.get("_screen_cases")
+    if not box:
+        return
+    now = between(state)
+    for (q, r), (seen, _value) in list(box.items()):
+        if seen == now - 1:
+            box[(q, r)] = (now, hex_inspect(state, Hex(q, r)))
+
+
 def hud_date(state) -> tuple:
     """La date de la barre : (annee, semaine, saison du calendrier), prise
     entre deux semaines (shown_between_weeks)."""
@@ -4049,7 +4069,16 @@ def _hud_accounts(state) -> list[dict]:
                 (f"{pop} personnes dans vos bandes, vos villages et vos troupes.", C.lin, "mini"),
                 (f"Sur un mois : {word(t, 'plus nombreux', 'moins nombreux')}.", C.cendre, "mini")],
     })
-    t = _trend(hist, tick, "vivres", stock, max(1.0, stock * 0.03))
+    # LA POINTE DES VIVRES : ou la prevision mene les reserves de vos bandes
+    # d'ici un mois (objectifs.stock_sense, la pointe de chaque fiche ;
+    # 2026-12-11, tour 8 : le mois passe de la barre et la pointe de chaque
+    # fiche pouvaient se contredire) ; un village, une troupe : leur reserve
+    # d'aujourd'hui.
+    ahead = 0.0
+    for b in mine:
+        prov = provisions(state, b) if not b.village and b.kind != "armee" and b.population > 0 else None
+        ahead += b.stock if prov is None else _objectifs.stock_ahead(prov)
+    t = _objectifs.stock_sense({"stock": stock, "ahead": ahead, "need": float(pop)})
     # Ce qui est vrai pour CE peuple, MAINTENANT (objectifs.food_state : qui
     # a faim, qui va manquer, et les seuls gestes possibles). Avant, sous 2
     # semaines de reserve, "La faim est la ... rationnez, achetez du grain"
@@ -4076,7 +4105,7 @@ def _hud_accounts(state) -> list[dict]:
     # tour 5 : 230 vivres deposes disparaissaient du compte sans un mot).
     kept = sum(s.store for s in state.sites.values() if s.tribe_id == me and s.kind in ("camp", "cache") and s.store >= 1)
     there = f", et {kept:.0f} dans vos campements et caches" if kept >= 1 else ""
-    tip.append((f"En tout : {stock:.0f} vivres pour vos {pop} personnes{there}. Sur un mois : {word(t, 'en hausse', 'en baisse')}.", C.cendre, "mini"))
+    tip.append((f"En tout : {stock:.0f} vivres pour vos {pop} personnes{there}. D'ici un mois : {word(t, 'en hausse', 'en baisse')}.", C.cendre, "mini"))
     out.append({
         "key": "vivres", "name": "vivres", "icon": "vivres", "value": f"{stock:.0f}", "color": col,
         "trend": t, "good_up": True, "badge": food.get("danger", 0), "badge_bad": food["tone"] == "mauvais",

@@ -559,8 +559,9 @@ def test_the_food_count_of_the_bar_shows_the_band_in_danger():
     assert food["color"] in (theme.C.alerte, theme.C.mauvais), food
     assert food["badge"] >= 1, food
     texts = [t for t, _c, _r in food["tip"]]
-    assert texts[1].startswith("Les vivres de "), texts
-    assert any(re.search(r" vivres, (épuisés dans|vide en hiver|vide au printemps) ", t) for t in texts[2:]), texts
+    # Les memes mots que la jauge (tour 8) : la reserve est vide.
+    assert texts[1].startswith("La réserve "), texts
+    assert any(re.search(r" vivres, (vide dans|vide en hiver|vide au printemps) ", t) for t in texts[2:]), texts
     assert texts[-1].startswith("En tout : "), texts
 
 
@@ -693,15 +694,17 @@ def test_an_empty_reserve_is_said_empty():
     prov = _shown_with(st, band, out=1, short=12, low=0, low_at=1, stock=0)
     assert bands.food_verdict(prov) == "vide" and bands.emptied(prov)
     shown = _shown(st, band)
-    assert shown["jauge"] == "épuisés", shown
-    assert shown["alerte"].split(" | ")[0].endswith(": vivres épuisés"), shown
-    assert shown["barre"].startswith("Les vivres de la bande d'Ilta sont épuisés : la faim vient cette semaine"), shown
+    # UNE DONNEE, LES MEMES MOTS (tour 8) : la reserve est "vide" partout.
+    assert shown["jauge"] == "vide", shown
+    assert shown["alerte"].split(" | ")[0].endswith(": réserve vide"), shown
+    assert shown["barre"].startswith("La réserve de la bande d'Ilta est vide : la faim vient cette semaine"), shown
     assert "la faim vient cette semaine" in shown["fiche"], shown
     food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
     texts = " ".join(t for t, _c, _r in food["tip"])
-    assert "0 vivres, épuisés" in texts and "dans 1" not in texts, texts
+    assert "0 vivres, vide" in texts and "dans 1" not in texts, texts
+    assert "D'ici un mois : stable" in texts, "vide : aucune pointe, ni hausse ni baisse"
     alert = next(a for a in objectifs.alertes(st) if a["key"] == f"faim:{band.id}")
-    assert "plus de vivres, la faim vient cette semaine" in alert["tip"], alert["tip"]
+    assert "réserve vide, la faim vient cette semaine" in alert["tip"], alert["tip"]
     assert alert["rows"] == objectifs.band_food(st, band)["rows"], "l'alerte et la fiche disent la même chose"
 
 
@@ -713,6 +716,9 @@ def test_the_column_and_the_bar_name_the_bands_in_the_same_order():
     st, play, band = _autumn()
     st.clock.paused = True
     other = st.bands[bands.split_band(st, band.id)]
+    # Sans plan d'hiver (« gardez-la ici » tairait l'alerte d'une moitie :
+    # objectifs.waiting_on) : l'ordre seul.
+    _with_plan(st, {})
     _shown_with(st, band, out=12, short=40, low=0, low_at=12)
     _shown_with(st, other, out=6, short=40, low=0, low_at=6)
     food = objectifs.food_state(st, st.viewer)
@@ -1862,12 +1868,12 @@ def test_the_food_bubble_reads_at_a_glance():
     rows = view["rows"]
     assert 2 <= len(rows) <= objectifs.FOOD_ROWS, rows
     chips = next(text for text, tone in rows if tone == "pastilles").chips
-    labels = [label for _icon, label, _tone in chips]
+    labels = [c[1] for c in chips]
     assert any(re.fullmatch(r"réserve \d+/\d+", label) for label in labels), labels
     assert any(label.startswith("hiver") for label in labels), labels
-    assert any(label.startswith("−") and tone == "perte" for _i, label, tone in chips), chips
+    assert any(c[1].startswith("−") and c[2] == "perte" for c in chips), chips
     width = render_objectifs.FOOD_TIP_W - 26
-    assert sum(theme.data_chip_w(label, tone, icon) + 6 for icon, label, tone in chips) - 6 <= width, labels
+    assert sum(theme.data_chip_w(c[1], c[2], c[0], arrow=c[3] if len(c) > 3 else None) + 6 for c in chips) - 6 <= width, labels
     for text, tone in rows:
         if tone != "pastilles":
             assert len(theme.wrap(theme.font("mini"), text, width)) == 1, text
@@ -2253,3 +2259,346 @@ def test_no_loop_in_pieces_walks_a_living_collection():
                     if _rooted_in_state(n.iter):
                         bad.append(f"{f.name}:{n.lineno} {fn.name} : {ast.get_source_segment(src, n.iter)}")
     assert not bad, "\n".join(bad)
+
+
+def _picture_then_next_week(monkeypatch, setup=None):
+    """LA FIN D'UNE SEMAINE ET LE DEBUT DE LA SUIVANTE DANS LA MEME IMAGE
+    (sim.TickRunner.frame : a la vitesse 3 ou 5, une semaine courte finit,
+    son image se prend, et la suivante commence avant que l'ecran ne
+    dessine) : la semaine N se finit, son image se prend
+    (Renderer.remember_week_steps), la semaine N+1 commence et avance (son
+    compte des semaines aussi), sans une image dessinee entre deux. Rend
+    (partie, jeu, le compte des semaines et les gens a la fin de N)."""
+    import test_pause_et_saison as P
+    P._prefs(monkeypatch, {"pause_decision": False})
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: P.FAR)
+    st = P._valley()
+    P._quiet(monkeypatch, st)
+    play = P._play(st)
+    P._run(play, 2)
+    st.clock.paused = True
+    if setup is not None:
+        setup(st, play)
+    P._frames(play, 2)
+    runner = play.runner
+    st.clock.paused = False
+    runner.due = 2.0
+
+    def drive(want_step):
+        # Les travaux qui attendent (le lieu sous la souris) passent d'abord.
+        while True:
+            assert runner._start(False, True)
+            if runner._job_done is None or not want_step:
+                return
+            while True:
+                more, result = runner._next()
+                if not more:
+                    runner._end_piece(result)
+                    break
+
+    drive(True)
+    while runner.steps is not None:
+        more, result = runner._next()
+        if not more:
+            runner._end_piece(result)
+    tick_n = st.tick_count
+    pops = {b.id: b.population for b in st.bands.values()}
+    drive(True)
+    while st.tick_count == tick_n:
+        more, _result = runner._next()
+        assert more
+    # Au milieu de la semaine N+1 : des gens nes ou morts deja comptes.
+    mine = [b for b in st.bands.values() if b.tribe_id == st.viewer]
+    mine[0].population += 3
+    runner._set_aside()
+    return st, play, tick_n, pops
+
+
+def test_mid_week_the_tokens_and_the_countdowns_show_the_week_picture(monkeypatch):
+    """TOUR 8 (2026-12-11), le testeur A, defaut 9 (partie_an6, an 8, semaine
+    36) : le temps tournant, les jetons disaient 152 personnes et la barre
+    148 ; a la pause, tous les jetons perdaient une personne d'un coup. Et
+    l'ancien defaut 7a (« encore 16 sem. » puis « 15 sem. », la date restant
+    a la semaine 29). La cause : l'image de la semaine (remember_week_steps)
+    prenait la barre, la fiche, la date, mais pas les gens des jetons
+    (render.shown_people) ni le compte des semaines (gamestate.shown_tick) ;
+    quand la semaine suivante commence dans la meme image, l'ecran les
+    refaisait au milieu de la semaine, sur la partie a moitie faite (que la
+    pause defait). Au milieu d'une semaine, tout ce que l'ecran lit vient de
+    l'image de la semaine finie."""
+    from src.kora.gamestate import shown_tick
+    st, play, tick_n, pops = _picture_then_next_week(monkeypatch)
+    assert st.__dict__.get("_mid_step")
+    shown = render.shown_people(st)
+    assert {k: shown.get(k) for k in pops} == pops, "les jetons disent la semaine montrée"
+    mine = [b.id for b in st.bands.values() if b.tribe_id == st.viewer]
+    hud = next(a for a in render.hud_accounts(st) if a["key"] == "gens")
+    assert int(hud["value"]) == sum(shown[k] for k in mine), (hud["value"], shown)
+    assert shown_tick(st) == tick_n, "les décomptes comptent de la semaine montrée"
+
+
+class _Reads(dict):
+    """Une memoire de l'ecran qui note ce qu'on y lit (la cle, ce qu'elle
+    gardait)."""
+
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.reads = []
+
+    def get(self, key, default=None):
+        hit = super().get(key, default)
+        self.reads.append((key, hit))
+        return hit
+
+
+def test_mid_week_nothing_the_screen_reads_is_made_from_the_half_week(monkeypatch):
+    """LA GARDE DU DEFAUT 9 (tour 8) : la semaine N finit, son image se prend,
+    la suivante commence dans la meme image. Une image dessinee au milieu de
+    N+1 (la fiche d'une bande qui marche, une carte a decider, la case
+    survolee, la colonne, la barre, les jetons) : chaque chose que l'ecran
+    lit entre deux semaines (gamestate.shown_between_weeks, les fiches de
+    case) vient de l'image de la semaine, aucune n'est refaite sur la partie
+    a moitie faite. Une chose nouvelle a l'ecran entre deux semaines, et
+    oubliee par l'image, fait echouer ce test."""
+    from src.kora.gamestate import between
+    import test_pause_et_saison as P
+
+    def setup(st, play):
+        band = st.bands[partie_carte.first_player_band(st)]
+        play.selected = band.id
+        goal = Hex(band.position.q + 3, band.position.r)
+        assert bands.set_goto(st, band.id, goal)
+        P._card_at(monkeypatch, st, st.tick_count + 1)
+        # La souris sur la carte (une case survolee).
+        monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (760, 430))
+
+    st, play, tick_n, pops = _picture_then_next_week(monkeypatch, setup)
+    views = _Reads(st.__dict__.get("_screen_view") or {})
+    cases = _Reads(st.__dict__.get("_screen_cases") or {})
+    # Les alertes, la fiche, la barre des vivres (objectifs._memo) et les
+    # previsions (bands.provisions) : leur moment est le troisieme.
+    said = _Reads(st.__dict__.get("_objectifs") or {})
+    seen = _Reads(st.__dict__.get("_forecast_shown") or {})
+    st.__dict__["_screen_view"], st.__dict__["_screen_cases"] = views, cases
+    st.__dict__["_objectifs"], st.__dict__["_forecast_shown"] = said, seen
+    monkeypatch.setattr(play.runner, "frame", lambda *a, **k: 0)
+    play.now += 1 / 60
+    play._frame(1 / 60)
+    assert st.__dict__.get("_mid_step"), "l'image est dessinée au milieu de la semaine"
+    now = between(st)
+    read = {k for k, _hit in views.reads}
+    assert {"tick", "date", f"comptes:{st.viewer}"} <= read, read
+    stale = sorted({str(k) for k, hit in views.reads + cases.reads if hit is None or hit[0] != now})
+    stale += sorted({str(k) for k, hit in said.reads + seen.reads if hit is None or hit[2] != now})
+    assert said.reads
+    assert not stale, ("refaits sur la semaine à moitié faite", stale)
+
+
+def _reserve_arrows(st, band) -> dict:
+    """La pointe de la reserve d'une bande, partout ou l'ecran la dessine :
+    la jauge de la fiche, la pastille « réserve » de la bulle (celle de
+    l'alerte, la meme que celle de la fiche) et la barre du haut (+1, -1,
+    0)."""
+    info = band_summary(st, band.id)
+    gauge = next(g for g in render.band_gauges(st, band, info) if g["label"] == "Vivres")
+    chip = next(c for row in objectifs.band_food(st, band)["rows"] for c in getattr(row[0], "chips", ()) if c[1].startswith("réserve"))
+    food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
+    return {
+        "jauge": gauge["trend"],
+        "bulle": {"gain": 1, "perte": -1}.get(chip[2], 0),
+        "barre": food["trend"],
+    }
+
+
+def test_the_reserve_arrow_is_one_and_the_same_everywhere():
+    """N1 DU TOUR 8 (les testeurs A et B, la 0.35.0) : la meme semaine, pour
+    la meme reserve, « ▲ réserve 38/546 » en vert dans la bulle de l'alerte
+    et « ▼ 38 » en rouge sur la fiche (A) ; « ▼ réserve 220/420 » dans la
+    bulle et « ▲ 220 » sur la fiche (B). La bulle lisait la collecte de la
+    semaine contre le besoin, la fiche le mois passe. Une pointe : ou la
+    prevision mene la reserve d'ici un mois (objectifs.stock_sense) ; la
+    jauge, la bulle et la barre du haut la dessinent."""
+    st, play, band = _autumn()
+    stock = round(band.stock)
+    # A : la collecte de la semaine au-dessus du besoin, mais la reserve
+    # descend d'ici un mois (l'hiver, les lieux trop cueillis).
+    prov = _shown_with(st, band, now=50.0, need=40.0, ahead=stock - 30)
+    assert objectifs.stock_sense(prov) == -1
+    assert _reserve_arrows(st, band) == {"jauge": -1, "bulle": -1, "barre": -1}
+    # B : la collecte un peu sous le besoin, la reserve qui remonte d'ici un
+    # mois (le printemps vient).
+    _shown_with(st, band, now=41.0, need=42.0, ahead=stock + 30)
+    assert _reserve_arrows(st, band) == {"jauge": 1, "bulle": 1, "barre": 1}
+    # Ni l'un ni l'autre : aucune pointe, nulle part.
+    _shown_with(st, band, now=41.0, need=42.0, ahead=stock + 1)
+    assert _reserve_arrows(st, band) == {"jauge": 0, "bulle": 0, "barre": 0}
+
+
+def test_the_reserve_arrow_says_where_the_reserve_goes():
+    """La pointe dit ce que la reserve fait vraiment : la partie jouee un
+    mois sans ordre (une bande seule, sans evenement), sa reserve finit du
+    cote ou la pointe montrait, chaque semaine d'une annee."""
+    import pytest
+    mp = pytest.MonkeyPatch()
+    st, play, band = _autumn()
+    _no_events(mp, st)
+    try:
+        said = {}
+        for _ in range(52):
+            prov = bands.forecast(st, band)
+            said[st.tick_count] = (band.stock, objectifs.stock_sense(prov), prov["ahead"])
+            _stay(st)
+            sim.tick(st)
+        wrong = []
+        for tick, (stock, sense, ahead) in said.items():
+            later = said.get(tick + bands.AHEAD_WEEKS)
+            if later is None:
+                continue
+            real = later[0] - stock
+            if (sense > 0 and real < 0) or (sense < 0 and real > 0):
+                wrong.append((tick, round(stock), sense, ahead, round(later[0])))
+        assert not wrong, wrong
+    finally:
+        mp.undo()
+
+
+def test_a_card_chip_and_its_bubble_draw_the_same_arrow():
+    """N1 DU TOUR 8 (le testeur A) : « Un hiver terrible s'annonce », choix 2 :
+    « ▼ 10 sem. (ici 12) » sur la carte (l'hiver est plus court : le chiffre
+    descend, c'est mieux, en vert) et « ▲ » dans sa bulle (la bulle dessinait
+    la pointe du sens, pas celle de la donnee). Chaque pastille de chaque
+    choix de chaque carte : la bulle dessine la pointe de la carte."""
+    from src.kora import events, render_panels
+    from test_donnees_et_etiquettes import _all_cards
+    st, play = _play(size=(1536, 864))
+    winter = events.Chip("10 sem. (ici 12)", "gain", "hiver", "bas")
+    cards = _all_cards(st) + [("hiver", None, [{"label": "Partir", "chips": [winter], "summary": ""}])]
+    seen = 0
+    for ev_id, _inst, opts in cards:
+        for i, opt in enumerate(opts):
+            chips = list(render_panels.option_chips(opt)) if not opt.get("blocked") else []
+            drawn = [c for row in render_panels.option_tip(opt) if row[2:] == ("pastilles",) for c in row[0].chips]
+            assert len(drawn) == len(chips), (ev_id, i, drawn, chips)
+            for chip_, shown in zip(chips, drawn):
+                card = theme._chip_marks(chip_, chip_[1])[1]
+                bubble = theme.chip_arrow(shown[2], shown[3] if len(shown) > 3 else None)
+                assert card == bubble, (ev_id, i + 1, chip_[0], card, bubble)
+                seen += 1
+    assert seen > 50
+
+
+def test_the_cause_of_a_big_shortage_says_where_it_comes_from():
+    """N2 DU TOUR 8 (le testeur B, an 6 semaine 19, la bande d'Ilta : 42
+    bouches, 220 vivres) : « −335 vivres, 17 morts » et pour cause « la
+    collecte d'ici ne la nourrit pas (41/sem. pour 42) », un vivre de moins
+    par semaine : « le joueur ne voit pas d'où vient un tel écart ». Le
+    manque venait de l'automne qui baisse, de l'hiver (21 / sem.), des lieux
+    trop cueillis et des naissances : la cause dit la collecte des semaines
+    du manque (bands.provisions "lack"), en moyenne, et ses nombres font le
+    manque."""
+    st, play, band = _autumn()
+    band.stock = 220.0
+    lack = {"weeks": 52, "winter": 8, "gain": 35.4, "need": 46.1}
+    _shown_with(st, band, stock=220, now=41.2, next=41.2, need=42.0, winter=21.3, winter_in=26, winter_end=34,
+                winter_weeks=8, crowded=True, out=29, short=335, dead=17, low=0, low_at=29, dip=220, dip_at=0, lack=lack)
+    rows = objectifs.band_food(st, band)["rows"]
+    why = next(t for t, tone in rows if t.startswith("Cause"))
+    assert "41 / sem." not in why, why
+    assert why == "Cause : la collecte, 35 / sem. en moyenne pour 46 (sur 52 sem.)", why
+    alert = next(a for a in objectifs.alertes(st) if a["key"] == f"faim:{band.id}")
+    assert why in [t for t, _tone in alert["rows"]], "l'alerte dit la même cause"
+    # Surtout l'hiver : l'hiver d'ici, ses vivres, ses semaines.
+    _shown_with(st, band, crowded=False, lack={"weeks": 10, "winter": 9, "gain": 12.0, "need": 42.0})
+    why = next(t for t, tone in objectifs.band_food(st, band)["rows"] if t.startswith("Cause"))
+    assert why == "Cause : l'hiver ici, 21 vivres / sem. pour 42 (8 sem.)", why
+
+
+def test_the_shortage_weeks_hold_the_whole_shortage():
+    """Les nombres de la cause font le manque : chaque semaine d'une annee,
+    pour chaque bande, ce qui manque sur les semaines du manque ("lack" :
+    leur nombre fois l'ecart moyen) n'est jamais moins que le manque annonce
+    (« −N vivres »)."""
+    st, play, band = _autumn()
+    seen = 0
+    for _ in range(52):
+        prov = bands.forecast(st, band)
+        lack = prov["lack"]
+        if prov["short"]:
+            seen += 1
+            assert lack is not None and lack["weeks"] * (lack["need"] - lack["gain"]) >= prov["short"] - 1, prov
+        _stay(st)
+        sim.tick(st)
+    assert seen, "une année avec un manque"
+
+
+def _with_plan(st, plan: dict) -> None:
+    """Le plan d'hiver du joueur, tel que l'ecran le garde (situations.
+    winter_plan), remplace par plan ({bande : [conseil]}) : a jour."""
+    from src.kora import situations
+    keys = situations.plan_keys(st, st.viewer)
+    st.__dict__.setdefault("_winter_plan", {})[st.viewer] = (keys[0], keys[1], plan)
+    st.__dict__["_plan_rev"] = situations.plan_rev(st) + 1
+    st.__dict__.pop("_objectifs", None)
+
+
+def test_after_split_on_advice_the_half_that_stays_says_what_the_plan_gives():
+    """N4 DU TOUR 8 (le testeur A, deux fois sur quatre) : juste apres
+    « Scinder » sur conseil, les morts prevus MONTAIENT (−31 devenait deux
+    fois −17 ; −13 devenait −10 et −6), puis tombaient une fois la moitie
+    menee au repere : la prevision de la moitie qui reste la croyait a cote
+    de l'autre tout l'hiver. Le plan la voit passer l'hiver (« gardez-la
+    ici ») : la fiche, la bulle, la colonne et la barre le disent, ses morts
+    « sinon », aucune alerte ; la moitie qui part garde la sienne."""
+    from src.kora import situations
+    st, play, band = _autumn()
+    prov = _shown_with(st, band, out=30, short=127, dead=7, low=0, low_at=30)
+    assert bands.food_verdict(prov) == "vide"
+    assert any(a["key"] == f"faim:{band.id}" for a in objectifs.alertes(st)), "seule, elle a son alerte"
+    stay = situations._stay_tip(st, band, {})
+    stay["names"], stay["many"] = "la bande d'Ilta", False
+    _with_plan(st, {band.id: [stay]})
+    st.__dict__.pop("_screen_view", None)
+    view = objectifs.band_food(st, band)
+    assert view["note"] == "passe si l'autre part" and view["tone"] == "info", view["note"]
+    assert view["rows"][0] == ("Passe l'hiver quand la bande d'Ilta aura suivi sa fiche", "bon"), view["rows"]
+    chips = [c[1] for c in view["rows"][1][0].chips]
+    assert "sinon −127 vivres, 7 morts" in chips, chips
+    assert not any(t.startswith(("Conseil", "Aucun geste")) for t, _tone in view["rows"]), view["rows"]
+    assert any(c[1].startswith("sinon −7") for c in view["chips"]), view["chips"]
+    assert not any(a["key"] == f"faim:{band.id}" for a in objectifs.alertes(st)), "le plan la fait passer : aucune alerte"
+    food = objectifs.food_state(st, st.viewer)
+    assert food["danger"] == 0 and food["tone"] == "bon", food
+
+
+def test_an_advice_already_followed_is_not_said_again():
+    """N6 DU TOUR 8 (le testeur A, image 0086) : la moitie en marche vers son
+    repere, la fiche disait « arrivée : 2 sem. » et « Au repère : 2 semaines »,
+    et sur la carte « 2 sem. » (la marche) et « 2 semaines » (le repere) se
+    chevauchaient au but : le plan d'avant l'ordre restait le temps que le
+    nouveau se fasse. Un lieu conseille ou la bande marche deja n'est plus un
+    conseil (situations.plan_of) : ni sa pastille, ni sa ligne, ni son
+    repere."""
+    from src.kora import situations
+    st, play, band = _autumn()
+    goal = Hex(band.position.q + 2, band.position.r)
+    land = {"hex": goal, "weeks": 2, "lieues": 2, "cap": "à l'est", "path": [goal], "dead": 0}
+    tip = situations._land_tip(st, band, land)
+    _with_plan(st, {band.id: [tip]})
+    assert situations.plan_of(st, band) == [tip]
+    view = objectifs.band_food(st, band)
+    assert any(c[1] == "Au repère : 2 semaines" for c in view["chips"]), view["chips"]
+    # L'ordre suivi : le plan garde (pas encore refait) ne le redit plus.
+    assert bands.set_goto(st, band.id, goal)
+    hit = st.__dict__["_winter_plan"][st.viewer]
+    st.__dict__["_winter_plan"][st.viewer] = (situations.plan_keys(st, st.viewer)[0], hit[1], hit[2])
+    st.__dict__.pop("_objectifs", None)
+    assert situations.plan_of(st, band) == []
+    view = objectifs.band_food(st, band)
+    labels = [c[1] for c in view["chips"]]
+    assert not any(label.startswith("Au repère") for label in labels), labels
+    assert not any(t.startswith("Conseil : menez") for t, _tone in view["rows"]), view["rows"]
+    # Une autre marche (ailleurs) : le conseil reste.
+    other = Hex(band.position.q, band.position.r + 3)
+    assert bands.set_goto(st, band.id, other)
+    st.__dict__["_winter_plan"][st.viewer] = (situations.plan_keys(st, st.viewer)[0], hit[1], hit[2])
+    assert situations.plan_of(st, band) == [tip]

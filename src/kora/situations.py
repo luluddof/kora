@@ -2049,8 +2049,18 @@ def _trouble(state, band, prov) -> tuple | None:
 
 
 def plan_of(state, band) -> list:
-    """Les conseils du plan d'hiver pour CETTE bande ([] : aucun)."""
-    return winter_plan(state, band.tribe_id).get(band.id, [])
+    """Les conseils du plan d'hiver pour CETTE bande ([] : aucun). LE
+    CONSEIL SUIVI SE TAIT (2026-12-11, tour 8, le testeur A : une moitie en
+    marche vers son repere, la fiche disait « arrivée : 2 sem. » et « Au
+    repère : 2 semaines », et sur la carte « 2 sem. » et « 2 semaines » se
+    chevauchaient au but ; le plan d'avant l'ordre restait le temps que le
+    nouveau se fasse) : un lieu conseille ou la bande marche deja n'est plus
+    un conseil ; sa marche le dit."""
+    tips = winter_plan(state, band.tribe_id).get(band.id, [])
+    if not band.path or not tips:
+        return tips
+    goal = band.path[-1]
+    return [t for t in tips if not (t["kind"] in ("lieu", "site") and t["marks"] and all(m["hex"] == goal for m in t["marks"]))]
 
 
 def winter_plan(state, tid: int) -> dict:
@@ -2393,6 +2403,9 @@ def _stay_tip(state, b, moves) -> dict:
     ]
     names = " et ".join(_name(state, o)[0] for o in others[:2]) or "les autres bandes"
     return {
+        # Qui doit suivre sa fiche pour qu'elle passe (objectifs.waiting_on :
+        # la fiche le dit au lieu des morts d'une bande qui resterait seule).
+        "names": names, "many": len(others) != 1,
         "kind": "rester", "icon": "camp", "marks": [],
         "text": f"gardez-{it} ici : {she} passera l'hiver quand {names} aur{'ont' if len(others) > 1 else 'a'} suivi {'leurs fiches' if len(others) > 1 else 'sa fiche'}",
         "short": "Rester ici",
@@ -2449,7 +2462,7 @@ def loss_words(prov: dict) -> str:
     if out is None:
         return "à la limite" if tight else ""
     if emptied(prov):
-        return f"−{dead} cette semaine" if dead else "vivres épuisés"
+        return f"−{dead} cette semaine" if dead else "réserve vide"
     if tight:
         return f"à la limite (−{dead})" if dead else "à la limite"
     moment = dead_moment(prov)
@@ -2486,9 +2499,9 @@ def food_warning_text(state, band, prov: dict) -> str:
         else:
             what = f"à la limite (vide dans environ {francais.nombre(out, 'semaine')})"
     elif emptied(prov):
-        what = "plus de vivres, la faim vient cette semaine" + (" (en chemin)" if walk else "")
+        what = "réserve vide, la faim vient cette semaine" + (" (en chemin)" if walk else "")
     elif walk and out <= walk:
-        what = f"vivres épuisés en chemin, dans environ {francais.nombre(out, 'semaine')}"
+        what = f"vide en chemin, dans environ {francais.nombre(out, 'semaine')}"
     elif walk:
         what = f"là où {il} va, vide dans environ {francais.nombre(out, 'semaine')}{when_empty(prov, clan, short=True)}"
     else:

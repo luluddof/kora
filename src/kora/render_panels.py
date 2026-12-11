@@ -773,7 +773,10 @@ def option_tip(opt) -> list:
             groups.append([])
         groups[-1].append(chip)
     for group in groups:
-        rows.append((chip_row([(getattr(c, "icon", None), c[0], c[1] if c[1] in ("gain", "perte") else "neutre") for c in group]), C.lin, "pastilles"))
+        # LA POINTE QUE LA CARTE DESSINE (theme._chip_marks : celle que porte
+        # la donnee, events.Chip.arrow), jamais celle de son sens a la place
+        # (2026-12-11, tour 8 : « ▼ 10 sem. » sur la carte, « ▲ » ici).
+        rows.append((chip_row([(getattr(c, "icon", None), c[0], c[1] if c[1] in ("gain", "perte") else "neutre", theme._chip_marks(c, c[1])[1] or "") for c in group]), C.lin, "pastilles"))
     for line in opt.get("details") or ():
         if not line.startswith(CAVEATS):
             continue

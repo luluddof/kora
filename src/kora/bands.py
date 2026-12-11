@@ -240,6 +240,14 @@ LEAN_HORIZON = 52
 # sur sa partie de l'an 6). Le meme calcul, dans le meme ordre (forecast :
 # d'un coup).
 FORECAST_SLICE = 4
+# LE SENS DE LA RESERVE (2026-12-11, tour 8, les deux testeurs : la meme
+# semaine, pour la meme reserve, une pointe verte vers le haut dans la bulle de
+# l'alerte et une rouge vers le bas sur la fiche ; la bulle lisait la collecte
+# de la semaine, la fiche le mois passe) : la prevision dit ou va la reserve
+# d'ici AHEAD_WEEKS semaines ("ahead" : la sienne, sans celle du lieu) ;
+# objectifs.stock_sense en fait LA pointe de la fiche, de la bulle et de la
+# barre.
+AHEAD_WEEKS = 4
 # La pression d'une personne sur un lieu de collecte (sim.collect_food_steps :
 # population / 19).
 PRESSURE_PER = 19.0
@@ -364,7 +372,11 @@ def forecast(state: GameState, band: Band, pending: bool = False) -> dict:
                   "spill_weeks" : quand ((semaine, vivres perdus), ...) ;
       "crowded"   l'hiver, ses bouches trop cueillent ses lieux (ils
                   donnent moitie moins : PRESSURE_PER, WORN) ;
-      "shared"    d'autres bandes y cueillent aussi (s'en eloigner sert).
+      "shared"    d'autres bandes y cueillent aussi (s'en eloigner sert) ;
+      "ahead"     sa reserve (la sienne : "stock") dans AHEAD_WEEKS semaines ;
+      "lack"      les semaines ou la collecte ne la nourrit pas, jusqu'a la fin
+                  de la prevision ou du temps maigre : {"weeks", "winter" (en
+                  hiver), "gain", "need" (en moyenne par semaine)}, ou None.
     LA SAISON D'UN LIEU NE RECULE JAMAIS (season_line : la carte d'abord).
     ENTRE DEUX SEMAINES, la premiere semaine rejouee est la prochaine.
     pending : AU MILIEU de la semaine du monde, l'horloge a deja avance mais
@@ -838,6 +850,13 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
     # d'aujourd'hui manquait d'un vivre, celle de la semaine qui vient, qui
     # decide de la faim, suffisait). La fiche la dit quand la reserve est a sec.
     gain1 = None
+    ahead = None
+    # LES SEMAINES DU MANQUE (2026-12-11, tour 8, le testeur B : « −335 vivres,
+    # 17 morts » et pour cause « 41/sem. pour 42 », un vivre de moins par
+    # semaine ; le manque venait de l'automne qui baisse, de l'hiver, des lieux
+    # trop cueillis et des naissances) : combien, dont l'hiver, et ce que la
+    # collecte y donne en moyenne pour combien de bouches.
+    lack = [0, 0, 0.0, 0.0]
     for k in range(1, LEAN_HORIZON + 1):
         if k % FORECAST_SLICE == 1 or (walkers or (route and k <= len(route) + 1)):
             # Apres la mise en place, puis toutes les FORECAST_SLICE
@@ -861,7 +880,15 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
             # L'hiver est passe et la collecte nourrit de nouveau : la reserve
             # ne fait plus que remonter.
             lean_end = k - 1
+            if ahead is None:
+                # Ce qu'elle gagne cette semaine, jusqu'a AHEAD_WEEKS.
+                ahead = min(cap_weeks * pop, stock + (gain - pop) * (AHEAD_WEEKS - k + 1))
             break
+        if gain < pop - 0.5:
+            lack[0] += 1
+            lack[1] += season is Season.HIVER
+            lack[2] += gain
+            lack[3] += pop
         stock = eat(k, stock + gain - pop)
         if stock < 0:
             if out is None:
@@ -877,6 +904,8 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
                 if lost > 0:
                     spills.append((k, lost))
             stock = min(cap_weeks * pop, stock)
+        if k == AHEAD_WEEKS:
+            ahead = stock
         stock_at = stock + rot(k)
         if stock_at < low:
             low, low_at = stock_at, k
@@ -927,6 +956,8 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
         "spill": round(spill), "cap_weeks": round(cap_weeks), "crowded": crowded[0], "shared": crowded[1],
         "spill_weeks": tuple(spills),
         "dead": deaths[0], "dead_walk": deaths[1],
+        "ahead": round(stock if ahead is None else ahead),
+        "lack": {"weeks": lack[0], "winter": lack[1], "gain": lack[2] / lack[0], "need": lack[3] / lack[0]} if lack[0] else None,
     }
 
 
