@@ -87,6 +87,11 @@ def sync_digest(state) -> str:
     calculent la meme chose. Ni la pause, ni la vitesse, ni la camera."""
     data = game_to_json(state)
     data.pop("view", None)
+    # La version du jeu est une etiquette, pas l'etat de la partie : deux
+    # joueurs ont deja la meme (refuse a l'arrivee sinon), et l'empreinte
+    # (tools/empreinte.py) ne doit pas changer a chaque publication
+    # (2026-12-11 : la 0.35.0 l'avait cassee "a partir du tick 0").
+    data.pop("game_version", None)
     clock = dict(data.get("clock", {}))
     clock.pop("paused", None)
     clock.pop("speed", None)
