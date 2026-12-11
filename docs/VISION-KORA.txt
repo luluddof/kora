@@ -1438,6 +1438,37 @@ lente, bandes dessinees petites a taille fixe.
     fiche du tutoriel, combats, attrapes par leur barre de titre ; rien ne
     s'allume sous une fenetre ; la barre du haut et le rail des onglets ne
     se couvrent jamais.
+2026-12-10 et 11
+  - Le testeur aveugle du sixieme tour (sa partie de l'an 1, celle de l'an 6,
+    une partie neuve) a trouve 18 defauts. Un septieme tour, trois agents :
+    - LE TEMPS : rien ne se decide sans avoir ete montre (meme avec "Pause :
+      non", la derniere semaine d'une carte l'ouvre) ; la camera ne bouge
+      jamais seule (ouvrir Tribu ou le Journal ne deplace plus la carte) ; la
+      faim arrete le temps au premier avertissement ou un geste sert, une
+      fois par bande et par hiver ; tout se dessine a la semaine montree ;
+      les fenetres restent entieres a l'ecran ; une jauge sous une vitesse
+      que la machine ne tient pas ; les mesures freinees par Windows
+      (EcoQoS) : l'outil demande la pleine vitesse.
+    - L'ARBRE ET LES TEXTES : la fiche de la bande a places fixes, les bulles
+      collees a la souris, la fenetre Peuples a sa taille, les cartes en
+      pastilles, le Suivant du tutoriel fixe.
+    - LES NOMBRES : apres Scinder sur un conseil, la moitie qui part est
+      choisie ; un seul nombre partout pour les vivres ; "ici" remplace par
+      des donnees ; la bulle du lieu a jour ; la faim sur une ligne ; un
+      plantage possible (une boucle en morceaux sur une collection vivante,
+      14 endroits).
+    - Puis moi : en pause pendant une marche, Tab perdait la bande (la camera
+      visait le bout du glissement fige) ; corrige, la meme famille cherchee.
+  - Sa decision (le 2026-12-11) : "Non, tout corriger" (la 0.35 seulement
+    quand les 18 sont corriges et joues). Deux testeurs aveugles ont rejoue
+    (A : ses deux parties ; B : une partie neuve) : des 18, 10 corriges, 7 en
+    partie, 1 pas revu, et une vingtaine de defauts nouveaux. Puis, le meme
+    jour : "deja publie la v0.35 sur itch.io puis fait la chasse au bug
+    corrige les tous" : la 0.35.0 est publiee le 2026-12-11 ; le huitieme
+    tour corrige TOUT ce que A et B ont trouve.
+  - LA METHODE, une lecon : un testeur qui garde tout en tete se bloque (plus
+    de 300 images regardees) ; il ecrit son rapport au fil du jeu, et deux
+    testeurs se partagent les parties.
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
@@ -1509,7 +1540,7 @@ lente, bandes dessinees petites a taille fixe.
 (Tenu a jour a la fin de chaque chantier. Les REGLES DU CODE nees des
 chantiers sont dans docs/code/ajouter-un-systeme.txt, section 4.)
 
-Version du jeu : 0.34.0
+Version du jeu : 0.35.0
 
 Fait le 2026-10-16 (0.21.0) : notes justes et tenues (tools/notes.py),
 decoupage (troupes, batiments, guerre, partie*), moteur du temps (semaine en
@@ -1594,6 +1625,14 @@ cartes jamais decidees sans avoir ete vues ; les marches promises et les
 conseils d'hiver en donnees, un plan pour tout le peuple ; le tutoriel qui
 ne cache rien) et les fenetres deplacables. Pret sur trois branches, pas
 fusionne : l'optimisation (le monde, l'image, l'organisation).
+
+Fait les 2026-12-10 et 11 (0.35.0, publiee le 2026-12-11) : le septieme
+tour (rien ne se decide sans avoir ete montre, la camera jamais seule, la
+faim qui arrete quand un geste sert, la moitie qui part apres Scinder, un
+seul nombre partout, les bulles contre la souris, la fiche a places fixes) ;
+la 0.35.0 porte tout le travail depuis le 2026-12-03, sauf l'optimisation.
+EN COURS : le huitieme tour, tous les defauts trouves par les testeurs A et
+B le 2026-12-11.
 
 LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
 

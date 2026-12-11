@@ -1,6 +1,38 @@
 Des retours, un bug, une idée ? **Le Discord du jeu** : https://discord.gg/94E9w2aest
 
-## Nouveau dans la 0.34 : un jeu fluide et net, des contrôles qui suivent la main
+## Nouveau dans la 0.35 : le temps qui obéit, des chiffres qui disent vrai
+
+- **En pause, rien ne passe.** Une semaine commencée au moment où vous arrêtez le temps se défait, et se refait la
+  même à la reprise : plus de bande qui avance ou recule pendant la pause. Une partie qu'on ouvre attend en pause ;
+  en pause, choisir une vitesse relance le temps à cette vitesse.
+- **Le temps s'arrête seul quand il le faut** (en solo, réglable dans les *Réglages*) : quand une carte à décider
+  arrive, et quand une bande va avoir faim alors qu'un geste peut encore la sauver (une fois par bande et par
+  hiver). Une carte jamais ouverte s'ouvre seule à sa dernière semaine : rien ne se décide à votre place sans vous
+  avoir été montré. La barre du haut dit pourquoi le temps est arrêté, et un clic y mène.
+- **La caméra ne bouge jamais seule** : ouvrir ou fermer une fenêtre ne déplace plus la carte. *Tab*, une alerte,
+  *Voir* glissent jusqu'à votre bande, même en pause pendant une marche.
+- **Les fenêtres se déplacent** (une idée d'un ami testeur) : attrapez-les par leur barre de titre. Elles restent
+  entières à l'écran et reviennent à leur place quand on les rouvre.
+- **L'hiver se prépare** : un plan pour tout votre peuple, avec des conseils vrais (« menez-la au repère,
+  2 semaines », « *Scinder* : une moitié au repère ») et un repère sur la carte. Après *Scinder* sur un conseil,
+  c'est la moitié qui part qui est choisie. Le prix d'une marche se voit avant de partir et en chemin ; une bande
+  mange la réserve de son campement ; on peut **arrêter une marche** (le bouton *Arrêter*, la touche **Q**, ou un
+  clic sur la bande).
+- **Des chiffres, pas des pavés** : des pastilles, des jauges, une ligne par alerte, le détail dans la bulle, et
+  les bulles se posent contre la souris. Les vivres disent la même chose partout, la même semaine (la jauge, la
+  pastille, l'alerte, la nouvelle, la bulle).
+- **La vitesse qui se voit** : si votre machine ne tient pas une vitesse, une jauge sous son bouton le montre, et
+  sa bulle dit le pas vraiment tenu.
+- **La saison de votre bande** dans la barre du haut (le sud a les mêmes saisons que le nord).
+- **Les pôles** : la molette et le glisser gardent le point visé sous la souris à toutes les latitudes.
+- **Le tutoriel** ne cache plus ce qu'il explique, et son bouton *Suivant* ne bouge plus.
+- Corrigé : un plantage possible quand une bande naissait ou disparaissait pendant un calcul.
+
+**Encore imparfait, corrigé dans la prochaine version** (trouvé par nos testeurs) : la fiche d'une bande peut
+changer de place juste après *Scinder* (attention au double clic) ; l'arbre des savoirs n'arrête pas le temps ;
+deux flèches de la réserve peuvent se contredire ; la vitesse 5 ralentit en hiver dans les grandes parties.
+
+## Dans la 0.34 : un jeu fluide et net, des contrôles qui suivent la main
 
 - **60 images par seconde, régulières** : au repos, en glissant la planète, à la molette, aux vitesses 3 et 5.
   La planète est dessinée par la carte graphique (OpenGL 3.3) : elle reste **nette** pendant les gestes (plus

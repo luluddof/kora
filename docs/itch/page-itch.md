@@ -88,7 +88,11 @@ the game crashes, please send the file `%APPDATA%\Kora\kora_erreur.txt` (and the
 
 ### Milestones
 
-(Les mêmes grandes étapes que la version française ci-dessous, traduites : « smooth controls (0.34) » : « The planet
+(Les mêmes grandes étapes que la version française ci-dessous, traduites : « time that obeys (0.35) » : « Nothing
+happens while paused; time stops by itself when a card awaits your decision or a band is about to starve, and
+nothing is decided for you without being shown first. The camera never moves on its own, windows can be moved,
+winter is prepared with a plan and honest advice for your whole people, and numbers read at a glance (chips and
+gauges instead of paragraphs). », puis « smooth controls (0.34) » : « The planet
 stays under your mouse when you drag it (a small gesture used to send it spinning up to 20 times too fast); the
 wheel zooms toward the mouse, the arrow keys move the view, the camera glides to your units instead of jumping, and
 your band can be seen from afar. Time runs twice as fast at speed 5 (the map no longer redraws for nothing); a full
@@ -146,6 +150,12 @@ Bugs, idées, récits de vos parties : tout aide. Si le jeu plante, envoyez le f
 (et la sauvegarde de la partie, dans `%APPDATA%\Kora\saves`).
 
 ### Les grandes étapes
+
+**Décembre 2026 : le temps qui obéit (0.35)**
+En pause, rien ne passe ; le temps s'arrête seul quand une carte attend votre décision ou qu'une bande va avoir
+faim, et rien ne se décide sans vous avoir été montré. La caméra ne bouge plus seule, les fenêtres se déplacent,
+l'hiver se prépare avec un plan et des conseils vrais pour tout votre peuple, et les chiffres se lisent d'un coup
+d'œil (des pastilles et des jauges, plus des pavés).
 
 **Décembre 2026 : des contrôles fluides (0.34)**
 La planète reste sous la souris quand on la fait glisser (avant, un petit geste la faisait filer jusqu'à 20 fois
