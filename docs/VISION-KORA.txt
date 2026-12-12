@@ -1,7 +1,7 @@
 KORA - LA VISION DU JEU (document de reference)
 ===============================================
 Tenu a jour a chaque chantier. A LIRE EN ENTIER avant de toucher au jeu.
-Derniere mise a jour : 2026-12-10.
+Derniere mise a jour : 2026-12-12.
 
 Ce document dit CE QUE LE JOUEUR (l'auteur du jeu) VEUT. Les specs de
 docs/superpowers/specs/ disent comment chaque chantier a ete fait ; la
@@ -1469,6 +1469,38 @@ lente, bandes dessinees petites a taille fixe.
   - LA METHODE, une lecon : un testeur qui garde tout en tete se bloque (plus
     de 300 images regardees) ; il ecrit son rapport au fil du jeu, et deux
     testeurs se partagent les parties.
+2026-12-11 et 12
+  - Le huitieme tour, en quatre passes (8, 8 bis, 8 ter, 8 quater) : a chaque
+    passe trois agents (LE TEMPS et ses arrets, LES NOMBRES et la faim,
+    L'INTERFACE : ce qu'on voit est ce qu'on clique), puis deux testeurs
+    aveugles qui rejouent ses parties et une partie neuve. Ce qui est
+    corrige, entre autres : un clic sur sa bande en marche ne l'arrete plus ;
+    Scinder sur un conseil va au repere montre, un double clic ne coupe
+    qu'une fois, le plan coupe en 2, 3 ou 4 ; Deposer garde le total ; une
+    faim mortelle arrete le temps a l'annonce et quand les morts commencent,
+    meme sans geste sur ; "Disette" seulement avec des morts prevues ; la
+    prevision ne compte plus l'hiver suivant dans la derniere semaine ;
+    Espace juste apres un arret ne relance pas (5 secondes) ; "rien a
+    l'etude" arrete le temps ; la vitesse dite partout le meme nombre ; un
+    repere hors de l'ecran devient un onglet au bord ; la fiche de la bande
+    se lit en entier, ce qui passe dessous a un onglet ; rien ne s'allume ni
+    ne prend un clic sous une souris immobile quand une chose s'ouvre
+    dessous ; une ligne de Journal par depot ; les choix lourds des cartes
+    repartis sur plusieurs images.
+  - Sa consigne (le 2026-12-12) : "si tu trouves de nouveaux bugs mais n'en
+    crees pas, publie la version nouvelle qui a des bugs mais qui en a
+    corrige sans en ajouter plus". Donc : un testeur aveugle joue la version
+    publiee et la nouvelle cote a cote (les memes gestes, la meme main) ; on
+    publie quand rien n'est PIRE, meme s'il reste des defauts. La premiere
+    comparaison avec la 0.35.0 a trouve quatre defauts AJOUTES (des fenetres
+    rondes sur la fiche et son bouton Arreter, une faim sans geste qui
+    n'arretait plus le temps, des depots additionnes faux, "Disette" sans
+    mort) : corriges avant de publier.
+  - LA METHODE, deux lecons : la suite des tests en un seul processus
+    montait a 15-18 Go et faisait tomber la machine (ce qu'une partie d'essai
+    met a part, gc.freeze, n'etait jamais rendu) ; des essais du tutoriel
+    echouaient selon l'ordre de la suite (la souris laissee sur le Suivant
+    du precedent) : chaque essai part la souris au coin.
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
@@ -1631,8 +1663,13 @@ tour (rien ne se decide sans avoir ete montre, la camera jamais seule, la
 faim qui arrete quand un geste sert, la moitie qui part apres Scinder, un
 seul nombre partout, les bulles contre la souris, la fiche a places fixes) ;
 la 0.35.0 porte tout le travail depuis le 2026-12-03, sauf l'optimisation.
-EN COURS : le huitieme tour, tous les defauts trouves par les testeurs A et
-B le 2026-12-11.
+Fait les 2026-12-11 et 12 (branche essai/fusion8bis) : le huitieme tour,
+en quatre passes, chacune rejouee par deux testeurs aveugles : les gestes
+qui font ce qu'ils montrent (Scinder, Deposer, Arreter, un clic sur sa
+bande), la faim dite juste et qui arrete le temps, la fiche qui se lit en
+entier, rien ne se prend sous une souris immobile, le Journal juste, moins
+d'images figees ; puis compare a la 0.35.0 publiee (sa consigne du
+2026-12-12 : publier ce qui corrige sans rien ajouter).
 
 LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
 

@@ -344,6 +344,15 @@ La carte du depot (section 4) donne cet ordre en detail.
   - LES TESTS NE LISENT JAMAIS LES REGLAGES DU JOUEUR (tests/conftest.py :
     un reglages.json a eux, les pauses enlevees ; un test qui veut une
     pause la remet).
+  - UN ESSAI NE DEPEND PAS DE L'ORDRE DE LA SUITE (2026-12-12, tour 8
+    quater : douze essais du tutoriel echouaient dans la suite et passaient
+    seuls). Ce qui vit hors d'une partie (la position de la souris de SDL,
+    l'etat d'un module) est remis au depart de chaque essai
+    (tests/conftest.py : la souris au coin, _mouse_in_the_corner), et un
+    essai qui ouvre une seconde partie l'y remet aussi : laissee sur le
+    Suivant du precedent, la fiche s'ouvrait dessous et la regle de la
+    souris immobile (fenetres.hold_still) refusait le clic, comme elle le
+    doit.
   - APRES UNE PAUSE VENUE SEULE (2026-12-08, le testeur) : la faim
     n'arrete le temps qu'une fois par bande et par hiver (Play.hunger_warned,
     partie.HUNGER_REARM_WEEKS) ;
