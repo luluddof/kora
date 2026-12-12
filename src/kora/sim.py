@@ -388,6 +388,16 @@ def band_hunger(state: GameState, band: Band) -> str:
     if not recent and food / band.population >= HUNGER_STOCK_WEEKS:
         return ""
     found = forage_now(state, band)
+    if band.kind != "armee":
+        # LA COLLECTE QUI DECIDE DE LA FAIM (2026-12-12, tour 8 bis, l'agent des
+        # nombres, sa_partie, la bande d'Ilta : l'hiver passe, « meurt de faim »
+        # une semaine de trop, personne ne mourait ; elle lisait la collecte de
+        # la semaine finie, 44,6 pour 46, et la jauge celle qui vient, 50/46) :
+        # celle de la semaine qui vient, la meme que la jauge (bands.provisions
+        # "next").
+        ahead = provisions(state, band)
+        if ahead is not None and ahead.get("next") is not None:
+            found = ahead["next"]
     if found >= band.population:
         return ""
     # ELLE MANGE CETTE SEMAINE (2026-12-08, troisieme tour, le testeur : un

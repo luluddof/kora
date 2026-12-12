@@ -1693,8 +1693,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # Aucun geste ne la sauve toute (les morts commencent : tour 8 bis) :
         # combien la prevision en compte encore, une donnee.
         view = objectifs.band_food(self.state, band)
-        dead = ((view or {}).get("prov") or {}).get("dead") or 0
-        return f"−{dead} à venir" if dead else ""
+        prov = (view or {}).get("prov") or {}
+        dead = prov.get("dead") or 0
+        # Le meme moment que la pastille de la fiche (situations.starving_moment).
+        return f"−{dead} {situations.starving_moment(prov)}" if dead else ""
 
     def toast(self, text: str, combat: bool = False) -> None:
         self.toasts.append({"text": text, "age": 0.0, "seq": -1, "hex": None, "combat": combat})

@@ -202,6 +202,10 @@ def test_the_gauge_and_f3_say_the_same_pace_and_follow_a_slower_season(monkeypat
     rect = play.renderer.hud_hits["speeds"][5]
     at = (rect[0] + rect[2] // 2, rect[1] + rect[3] // 2)
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    # Le pas d'avant ne depend pas de la machine (2026-12-12 : 8,9 semaines
+    # par seconde une fois sur quatre, la machine chargee) : une image a le
+    # temps d'une semaine entiere.
+    monkeypatch.setattr(TickRunner, "budget", lambda self, dt, spent=None: 1.0)
     _key(play, pygame.K_5)
     _frames(play, 120)
     assert play.runner.pace[5] >= 9, play.runner.pace

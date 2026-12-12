@@ -1467,8 +1467,8 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   globe_draw.py          ~2400 lignes
   sim.py                 ~2000 lignes
   theme.py               ~1900 lignes
-  objectifs.py           ~1700 lignes
   render_tech.py         ~1700 lignes
+  objectifs.py           ~1700 lignes
   bands.py               ~1700 lignes
   tech.py                ~1700 lignes
   diplo.py               ~1600 lignes

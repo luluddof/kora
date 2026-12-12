@@ -1161,14 +1161,9 @@ def food_chips(state, band, prov, verdict, tips) -> list:
     elif verdict in ("vide", "juste", "faim", "loin") and dead:
         # Le moment de la note (situations.dead_moment ; 2026-12-10, tour 7 :
         # "vide apres l'hiver" et "-3 cet hiver" sur la meme fiche).
-        when = situations.dead_moment(prov)
-        if verdict == "faim" and when not in ("en hiver", "au printemps"):
-            # La faim tue : ses morts continuent. Mais celles d'une saison
-            # (l'hiver suivant, le printemps maigre en cours) se disent avec
-            # elle (2026-12-12, tour 8 bis, sa_partie, la bande d'Ilta : le
-            # printemps maigre fini, « la faim tue » et « -27 a venir » ;
-            # les 27 etaient celles de l'hiver suivant, 44 semaines plus tard).
-            when = "à venir"
+        # La faim tue : ses morts continuent, mais celles d'une saison se disent
+        # avec elle (situations.starving_moment ; 2026-12-12, tour 8 bis).
+        when = situations.dead_moment(prov) if verdict != "faim" else situations.starving_moment(prov)
         # Elle passe quand les autres suivent leur fiche (waiting_on) : ses
         # morts si elles restaient.
         other = "sinon " if verdict != "faim" and waiting_on(tips) is not None else ""

@@ -2895,3 +2895,27 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
       joueur immobile IDENTIQUES (417 et 313 semaines), avant et apres les
       mots : la prevision entre dans les choix des evenements, mais ne
       change rien dans ces deux parties. accents --dry : 0.
+
+10.18 TOUR 8 BIS, LES DEUX RESTES (2026-12-12, le coordinateur, sur ea2ee14)
+    - « Meurt de faim » une semaine de trop : sim.band_hunger juge la faim
+      sur la collecte de la semaine qui vient, la meme que la jauge
+      (bands.provisions "next"), plus sur celle de la semaine finie (forage_now).
+      Joue sur sa_partie, semaine 209, la bande d'Ilta, huit semaines
+      (t8b/sondes/ilta_faim.py, la vraie boucle) : semaines 211 et 212
+      « famine » (collecte qui vient 39 et 44,6 pour 48 et 47), 1 mort
+      chacune ; semaine 213, la troisieme mort tombee, collecte qui vient
+      50,1 pour 46 : plus de faim (avant : « famine »). Les morts : 3, comme
+      prevu.
+    - La bulle de l'arret quand aucun geste ne sauve (partie._pause_hint)
+      dit le moment comme la pastille de la fiche : situations.starving_moment
+      (« −3 au printemps », « −27 en hiver », sinon « à venir »), une seule
+      fonction pour les deux.
+    - Tests : test_the_hunger_reads_the_collect_of_the_coming_week
+      (test_nombres) ; test_a_band_whose_reserve_rises_is_not_in_dearth fait
+      aussi la collecte de la semaine qui vient (il ne faisait que celle
+      d'aujourd'hui, la faim ne la lisait plus). Empreinte IDENTIQUE (417 et
+      313 semaines) : la simulation ne lit pas band_hunger.
+    - Un test du temps qui dependait de la machine (test_le_temps_et_les_gestes,
+      la jauge et F3 : « 8,9 semaines par seconde » une fois sur quatre, avant
+      comme apres ces corrections, la machine chargee) : le pas d'avant se
+      fait avec une image qui a le temps d'une semaine entiere ; 6 fois sur 6.

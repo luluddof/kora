@@ -2806,7 +2806,7 @@ def test_a_band_whose_reserve_rises_is_not_in_dearth(monkeypatch):
     band.stock = 1.5 * band.population
     monkeypatch.setattr(sim, "forage_now", lambda state, b: b.population - 2.0)
     stock = round(band.stock)
-    _shown_with(st, band, now=band.population - 2.0, ahead=stock + 30, out=None, short=0, dead=0, low=stock, low_at=0, dip=stock, dip_at=0, back_at=None)
+    _shown_with(st, band, now=band.population - 2.0, next=band.population - 2.0, ahead=stock + 30, out=None, short=0, dead=0, low=stock, low_at=0, dip=stock, dip_at=0, back_at=None)
     assert bands.stock_sense(bands.provisions(st, band)) == 1
     view = objectifs.band_food(st, band)
     assert view["verdict"] == "tient", view["verdict"]
@@ -2816,13 +2816,37 @@ def test_a_band_whose_reserve_rises_is_not_in_dearth(monkeypatch):
     marks = play.renderer._band_marks(st)[0]
     assert band.id not in marks, marks
     # La reserve baisse d'ici un mois : la disette, partout.
-    _shown_with(st, band, now=band.population - 2.0, ahead=stock - 30, out=None, short=0, dead=0, low=stock - 30, low_at=4)
+    _shown_with(st, band, now=band.population - 2.0, next=band.population - 2.0, ahead=stock - 30, out=None, short=0, dead=0, low=stock - 30, low_at=4)
     play.renderer._hunger_key = None
     assert sim.band_hunger(st, band) == "disette"
     assert "Disette : la collecte ne suffit plus et la réserve baisse." in inspect_lines(sim.hex_inspect(st, band.position))
     assert play.renderer._band_marks(st)[0].get(band.id) == "disette"
     chip = next(c for row in objectifs.band_food(st, band)["rows"] for c in getattr(row[0], "chips", ()) if c[1].startswith("réserve"))
     assert chip[3] == "bas", chip
+
+
+def test_the_hunger_reads_the_collect_of_the_coming_week(monkeypatch):
+    """La faim se juge sur la collecte de la semaine qui vient, la meme que la
+    jauge (bands.provisions "next" ; 2026-12-12, tour 8 bis, sa_partie, la
+    bande d'Ilta, l'agent des nombres : l'hiver passe, les morts finies, la
+    collecte de la semaine finie 44,6 pour 46, celle qui vient 50 ; la fiche,
+    l'alerte et l'arret du temps disaient encore « meurt de faim » une
+    semaine, personne ne mourait). Et les morts d'une bande qui meurt de faim
+    se disent avec leur saison, partout (situations.starving_moment : la
+    pastille de la fiche et la bulle de l'arret)."""
+    from src.kora import situations
+    st, play, band = _autumn()
+    band.stock = 0.0
+    monkeypatch.setattr(sim, "famine_recent", lambda state, b: True)
+    monkeypatch.setattr(sim, "forage_now", lambda state, b: b.population - 1.5)
+    _shown_with(st, band, now=band.population - 1.5, next=band.population + 4.0, out=None, short=0, dead=0)
+    assert sim.band_hunger(st, band) == "", "la collecte qui vient la nourrit : elle ne meurt plus de faim"
+    _shown_with(st, band, now=band.population - 1.5, next=band.population - 1.5, out=1, short=2, dead=1)
+    assert sim.band_hunger(st, band) == "famine"
+    # Le moment des morts : celles du printemps maigre en cours, avec lui ;
+    # celles qui viennent sans saison, « a venir ».
+    assert situations.starving_moment({"out": 1, "winter_in": None, "winter_end": None, "lean_end": 2}) == "au printemps"
+    assert situations.starving_moment({"out": 3, "winter_in": None, "winter_end": None, "lean_end": None}) == "à venir"
 
 
 def test_a_march_says_which_winter_it_compares():

@@ -667,14 +667,14 @@ ETAGE 5  LES SYSTEMES
       Revolte, RevolteTributaires
     fonctions : in_zone, zone_bands, price_mult, route_mult, short_who,
       disette_shown_parts, disette_shown, disette_text, disette_parts,
-      dead_moment, when_empty, drain, cap_weeks, full_reserve, better_land,
-      plan_of, winter_plan, plan_weeks, plan_keys, plan_due, hide_old_plan,
-      plan_rev, plan_steps, winter_tips, tip_head, advice_line, loss_words,
-      food_warning_head, food_warning_text, larder_words, low_words,
-      effect_ids, effect_specs, active, of_tribe, find, grant_effect, join,
-      monthly, monthly_steps, week_end, week_end_steps, risks_of,
-      action_block, act, ranking, months_left, effect_lines, to_json,
-      from_json, copy_all
+      dead_moment, starving_moment, when_empty, drain, cap_weeks,
+      full_reserve, better_land, plan_of, winter_plan, plan_weeks, plan_keys,
+      plan_due, hide_old_plan, plan_rev, plan_steps, winter_tips, tip_head,
+      advice_line, loss_words, food_warning_head, food_warning_text,
+      larder_words, low_words, effect_ids, effect_specs, active, of_tribe,
+      find, grant_effect, join, monthly, monthly_steps, week_end,
+      week_end_steps, risks_of, action_block, act, ranking, months_left,
+      effect_lines, to_json, from_json, copy_all
     constantes : MONTH, YEAR, CRISE, CONJONCTURE, KEEP_ENDED, ALL_TERRAINS,
       PASSAGE_MEAT, EFFONDREMENT_DEPTH, DISETTE_HEAD, MOMENTS, LAND_LOOK,
       LAND_EVERY, LAND_TRIES, LAND_CHUNK, PLAN_SPREAD, LAND_APART, PLAN_PATHS,

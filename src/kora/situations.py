@@ -1626,6 +1626,18 @@ def dead_moment(prov: dict) -> str:
     return season or f"dans {out} sem."
 
 
+def starving_moment(prov: dict) -> str:
+    """Quand tombent les morts d'une bande qui meurt de faim : celles d'une
+    saison (l'hiver qui vient, le printemps maigre en cours) se disent avec
+    elle ("en hiver", "au printemps") ; les autres "a venir" (ses morts
+    continuent). La pastille de la fiche (objectifs.food_chips) et la bulle de
+    l'arret du temps (partie._pause_hint) le disent pareil (2026-12-12, tour 8
+    bis, la bande d'Ilta : « -27 a venir », les morts de l'hiver suivant, 44
+    semaines plus loin)."""
+    when = dead_moment(prov)
+    return when if when in ("en hiver", "au printemps") else "à venir"
+
+
 def when_empty(prov: dict, clan: bool, short: bool = False) -> str:
     """OU TOMBE LE VIDE, par rapport a l'hiver d'ici (2026-12-08, le testeur :
     "epuises dans environ 24 semaines" et "l'hiver vient dans environ 10
