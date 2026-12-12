@@ -80,7 +80,7 @@ def test_a_double_click_on_split_splits_once_even_when_the_same_band_stays_chose
         # Le conseil envoie la moitie qui garde la bande (goes 0).
         return [{"kind": "scinder", "goes": [0], "marks": []}] if b.id == band.id else real.plan_of(state, b)
 
-    monkeypatch.setattr(partie_carte, "situations", types.SimpleNamespace(plan_of=plan_of, plan_rev=real.plan_rev, _split_steps=real._split_steps))
+    monkeypatch.setattr(partie_carte, "situations", types.SimpleNamespace(plan_of=plan_of, plan_rev=real.plan_rev, _split_steps=real._split_steps, split_orders=real.split_orders))
     r = play.renderer
     pygame.mouse.set_pos((W // 2, 160))
     _frames(play, 3)
