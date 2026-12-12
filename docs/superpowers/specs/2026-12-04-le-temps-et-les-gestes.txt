@@ -3255,3 +3255,259 @@ autres agents ont la fiche effacee, les clics, les bulles, les textes coupes
   bouclent deja jusqu'a ce qu'elle vienne ; celle de test_le_temps_et_les_
   gestes (« Espace relance le temps », 60 images) passait sous la meme
   charge simulee, elle boucle aussi maintenant (par prudence).
+
+
+18. TOUR 8 TER (2026-12-12)
+
+Les memes deux testeurs aveugles ont rejoue la fusion du tour 8 bis (A : les
+parties du joueur ; B : une partie neuve, son tutoriel, jusqu'a l'an 6). Ma
+part : le temps et ses arrets (sept defauts). Les autres agents ont les
+nombres et les conseils (prevision, mots des vivres, Scinder conseille) et
+l'interface (fenetres, bulles, clics, Journal).
+
+18.1 UNE FAIM QUI REVIENT N'ARRETAIT PAS LE TEMPS (B, defaut 1, grave)
+
+  Le defaut : partie neuve, an 5 ; la bande d'Ilta, avertie et sauvee d'un
+  Scinder l'ete, retombe en faim (« −2 au printemps », un repere a une
+  semaine la sauvait) ; la vitesse 5 file douze semaines, l'arret ne vient
+  qu'a la reserve vide (an 6 semaine 1), sans nouvelle « Disette ».
+  Reproduit : sa_partie (A), 200 semaines a la vitesse 5, l'outil coupe la
+  bande a chaque arret de faim : la faim revenue a la semaine 195 ne
+  s'arretait qu'a la 211 (scratchpad, retour_sa_avant.txt).
+  La cause : Play.hunger_warned gardait l'avertissement UN AN
+  (HUNGER_REARM_WEEKS) ; une bande avertie l'ete ne l'etait plus jamais
+  avant l'ete suivant, que sa faim soit partie ou non entre-temps.
+  Pourquoi la methode ne l'a pas vu : les tests et les mesures (tour 8 bis)
+  comptaient « une fois par bande et par hiver » comme le but ; aucun ne
+  sauvait une bande puis la laissait retomber, ce que fait un joueur qui
+  suit le conseil une fois.
+  La meme famille ailleurs : tout avertissement « une fois » qui ne sait pas
+  que sa cause est partie. Les cartes : non (une carte decidee s'en va,
+  la suivante est une autre). La nouvelle « Disette » du journal (situations.
+  _note_due : une fois par an et par peuple) : la meme famille, mais dans la
+  simulation ; pas touchee ici (l'empreinte), dite au coordinateur (18.9).
+  L'arret de la recherche (18.5) se re-arme a chaque savoir fini.
+  Le changement : UNE FOIS PAR FAIM. L'avertissement d'une bande tombe des
+  que sa faim est partie (l'alarme ne la dit plus, HUNGER_GONE_WEEKS = 1
+  semaine) ; revenue, c'est une nouvelle faim : un arret, la semaine meme.
+  Une bande dite « sinon » avec une autre (elle passe si les autres suivent
+  leur fiche) garde son avertissement tant que ses morts « sinon » restent
+  prevues. La cause d'un arret a plusieurs bandes : celle dont les morts
+  commencent, sinon la plus pressee qu'un geste sauve (une bande sans alarme
+  a elle devenait la cause : « Pause : faim » sur un clan sans rien de rouge).
+  Mesure apres (sa_partie, memes 200 semaines) : la faim revenue arrete le
+  temps a la semaine 195 ; arrets : 56, 168, 172, 195, 208, 209, 211, 224,
+  234 (avant : 56, 168, 172, 211, 225, 234). b_an6 (la partie de B, an 6) :
+  261, 274, 276, 298, 305 (avant : 261, 263, 276, 298, 305 ; les trois bandes
+  de l'an 6 semaine 2 viennent maintenant ensemble, en un arret). Refaite
+  avec la version finale (l'arret de la recherche en plus : semaine 52, un
+  savoir devenu possible) : faim aux semaines 195, 208, 211, 224, 238.
+  Test : test_a_hunger_that_comes_back_stops_time_again (echoue avant).
+
+18.2 LA FICHE LE DISAIT, RIEN D'AUTRE (A, defaut 3)
+
+  Le defaut : sa_partie, an 4 semaine 13 : la fiche dit en rouge « −3 au
+  printemps » et conseille Scinder ; ni alerte, ni pastille sur le jeton,
+  ni barre du haut, ni arret avant la semaine 17.
+  La cause : CINQ REGLES pour une question. La pastille rouge de la fiche
+  (objectifs.food_chips) : des morts prevues, quel que soit le verdict (meme
+  « loin ») ; l'alerte de la colonne : le verdict « vide » ou « faim » ; le
+  jeton : sim.band_hunger (la reserve qui baisse d'ici un mois) ; la barre
+  du haut : « vide » ; l'arret : HUNGER_VERDICTS. Chacune avait ete
+  corrigee a son tour, a part.
+  Pourquoi la methode ne l'a pas vu : chaque test regardait UN endroit ; le
+  tour 8 bis avait aligne l'arret sur l'alerte, pas sur la fiche.
+  La regle commune (objectifs.alarm_of, objectifs.hunger_alarm) : « cette
+  bande va mourir de faim » = la faim tue (« tue »), ou des morts prevues
+  avec la reserve vide ou a la limite (« morts ») ; « loin » (plus de six
+  mois) n'est pas une alarme ; une bande qui passe si les autres suivent
+  leur fiche (« gardez-la ici », objectifs.waiting_on) non plus. Les
+  villages et les troupes gardent la leur (le grenier, sim.band_hunger). La
+  fiche (ses pastilles de morts : rouges si alarme, sinon neutres), la bulle
+  des vivres, la pastille du jeton (Renderer._band_marks : la faim
+  d'aujourd'hui, sim.band_hunger, comme la bulle du lieu, ET l'alarme) et
+  l'arret (Play._hungry) la lisent. L'alerte de la colonne et la barre du
+  haut gardent leur code et leurs mots (l'agent des nombres) : elles disent
+  deja tout « vide », « juste » et la faim qui tue, donc toute alarme. (Une
+  premiere version les faisait lire l'alarme aussi : deux tests des nombres
+  ont montre qu'elle changeait leurs mots, « à la limite (−1) » au lieu de
+  « réserve à la limite », et la pastille ocre d'une reserve qui baisse ;
+  rendu.)
+  Mesure (sa_partie, 200 semaines, chaque semaine : fiche, alerte, jeton,
+  barre, arret) : les cinq d'accord chaque semaine ; « loin » (semaines 164
+  a 171) : rien de rouge nulle part ; l'alarme a la 172 : partout et l'arret.
+  Refaite avec la version finale (le jeton tel que dessine) : 406 lignes de
+  bandes, 0 desaccord (toute alarme : fiche rouge, alerte, jeton, barre ;
+  aucune pastille rouge sans alarme).
+  Test : test_the_hunger_that_will_kill_is_said_everywhere_the_same_week
+  (echoue avant : « loin » avait la pastille et l'alerte).
+  Trouve en jouant (la partie de B chargee a l'an 6) : le jeton gardait
+  l'alarme d'avant le plan d'hiver (« gardez-la ici ») fait juste apres le
+  chargement, la colonne l'avait deja retiree ; sa memoire ne changeait
+  qu'avec la semaine. Elle change aussi avec le plan et les previsions
+  refaits (situations.plan_rev, bands.forecast_rev) ; le test le verifie
+  (echoue sans).
+
+18.3 « PAUSE : FAIM » APRES LE SCINDER QUI LA SAUVAIT (B, defaut 11)
+
+  La cause : l'etiquette suivait pause_why, pose a l'arret et jamais relu.
+  Pourquoi la methode ne l'a pas vu : les tests relancaient le temps
+  aussitot apres le geste.
+  La meme famille : une etiquette qui survit a sa cause. La carte : deja
+  relue (decidee : l'etiquette part). La faim en attente derriere une carte
+  (famine_pending) : relue aussi maintenant. L'ecran plein : relu.
+  Le changement (Play._famine_still, a chaque image de pause) : la cause
+  sauvee, l'etiquette passe a l'autre bande dite au meme arret encore
+  menacee (hunger_told), sinon s'en va (une pause comme une autre : Espace
+  relance).
+  Test : test_the_hunger_tag_does_not_outlive_its_cause.
+
+18.4 ESPACE RELANCAIT APRES « PAUSE : TUTORIEL » (B, defaut 8)
+
+  La cause : l'arret du tutoriel (tutoriel._hold_time) posait pause_why
+  sans passer par l'arrivee d'un arret (Play._stop_arrives : la garde, le
+  cadre qui bat, « il ne l'a pas encore vu ») ; STOP_TOLD ne le comptait pas.
+  La meme famille : tout arret venu seul qui ne passe pas par _stop_arrives.
+  Cherche : l'ecran plein (« ecran ») est un geste du joueur, il garde
+  l'ancien sens ; la recherche (18.5) y passe. L'arret du tutoriel qui vient
+  du clic du joueur sur Suivant (tutoriel.guide_step) : ce clic est le
+  geste (il regarde la fiche), Espace relance apres la garde.
+  Test : test_space_after_the_tutorial_stop_says_it_again (les deux cas).
+
+18.5 RIEN A L'ETUDE UN AN ENTIER (B, defaut 9) : UN ARRET
+
+  Decide en joueur : un arret, reglable comme les autres (Reglages : « Rien
+  à l'étude », oui par defaut). Pourquoi pas un rappel : il y en
+  avait deja trois (l'alerte de la colonne, le bouton ocre « Choisir un
+  savoir » qui bat, une nouvelle) ; B les a manques deux fois, a la vitesse
+  5 un an passe en cinq secondes. Chaque semaine sans etude est perdue, et
+  seul le joueur peut choisir ; l'evenement est rare (un savoir appris tous
+  les quelques mois). C'est ce que font les jeux du genre (un arret par
+  sorte d'evenement, chacun reglable).
+  Le changement : rien a l'etude, la semaine ou s'ouvre un nouveau choix
+  (Play.research_due) : un savoir fini sans suivant (_research_news), ou
+  un savoir qui devient possible (_learnable_news ; trouve en jouant : la
+  partie de B chargee a l'an 6 sans etude, « Un savoir est à votre
+  portée » ne venait qu'en nouvelle, la meme famille ; et la partie neuve :
+  le premier savoir, an 1 semaine 5, que le testeur du quatrieme tour avait
+  manque 38 semaines). Le temps s'arrete a la fin de la semaine (« Pause :
+  recherche », bulle « Arrêt : rien n'est à l'étude ») ; un clic sur
+  l'etiquette ouvre l'arbre ; un savoir choisi, l'etiquette part (l'arbre
+  ouvert garde le temps, comme tout ecran plein ; ferme, le temps reprend).
+  Espace sans un geste redit l'arret (STOP_TOLD). Une fois par choix
+  nouveau : relance sans choisir, il ne revient qu'au choix suivant ; pas
+  au chargement.
+  Tests : test_a_finished_research_with_nothing_next_stops_time,
+  test_a_savoir_within_reach_with_nothing_studied_stops_time (echouent
+  avant) ; test_a_savoir_within_reach_is_said_at_once (le tour 4 disait
+  « sans arreter le temps » : change, dit).
+
+18.6 LA BULLE DU BOUTON 5 ET F3, EN PAUSE (A, defaut 8)
+
+  Le defaut : en pause, la bulle disait « 10 semaines par seconde », F3
+  « la vitesse 5 tenait 8,4 (10 voulues) ».
+  La cause : deux seuils. La bulle ne disait le pas tenu que sous 80 % (et
+  pas en pause), F3 toujours.
+  Le changement : clock.pace_shown (au moins 90 % : le pas voulu ; sinon le
+  pas tenu) et clock.pace_text ; la bulle (en marche et en pause), le
+  bouton de pause et F3 les lisent.
+  Test : test_the_speed_bubble_and_f3_say_one_number_even_paused (8,4 ; 8 ;
+  9,2 ; 9,6 ; 3, en pause et en marche).
+
+18.7 LES IMAGES FIGEES (B, defaut 12)
+
+  a) 74 ms en ouvrant les Savoirs par « Choisir un savoir » : reproduit
+  (b_an6 : 74 ms ; _repaint 28 ms, _detail 10 ms, des textes 7 ms). La
+  cause : la toile de l'arbre ne vaut que pour la semaine ou elle a ete
+  peinte (render_tech._fingerprint) ; warm_screens ne la peignait qu'au
+  chargement. Le changement (Play._tree_ahead) : rien a l'etude et le temps
+  arrete, QUAND RIEN NE BOUGE (la souris posee un quart de seconde, la
+  carte immobile, la lueur de l'arret finie), l'arbre se peint a part, une
+  fois par semaine et par savoir (20 a 70 ms, dans une image ou rien ne
+  bouge) ; l'ouverture qui suit : 11 a 15 ms. Le temps qui tourne : non.
+  Test : test_the_tree_is_painted_before_choose_a_savoir_opens_it (echoue
+  avant : la toile repeinte dans l'image qui ouvre).
+  b) 76 ms pendant la course (vitesse 3, l'arret de la faim) : pas
+  reproduit comme un cout fixe. Mesure (b_an6, 60 semaines, vitesses 3 et
+  5, quatre fois) : les images de plus de 40 ms tombent a des semaines
+  differentes a chaque mesure, et leur temps va dans des fonctions qui n'en
+  prennent pas (un dict.get a 8 microsecondes, un calcul de recouvrement a
+  41 ms d'un appel) : la machine chargee (d'autres programmes en meme
+  temps) ; pas le ramasse-miettes (mesure : aucun passage pendant ces
+  images). Les images autour des arrets : 10 a 30 ms. Ce qui reste
+  vraiment : les premieres semaines apres le chargement (34 a 57 ms du
+  monde dans une image : ses memoires a refaire).
+
+18.8 JOUE (tools/partie_pilotee.py, 1536 x 864, APPDATA isole, des copies)
+
+  sa_partie (A) : l'ecran titre, les Reglages (la ligne « Un savoir est
+  appris », devenue « Rien à l'étude », tient sur sa ligne), le chargement
+  an 1 s42, sa bande au centre ; la carte glissee (bouton droit) et zoomee
+  (29 ms au pire). L'arbre par « Choisir un savoir » : 17 ms. En pause, la
+  bulle du bouton 5 « 10 semaines par seconde » ; apres la course : F3
+  « tenait 8,1 », la bulle du bouton 5 « Ici, environ 8,1 semaines par
+  seconde (10 voulues) », celle du bouton de pause « environ 8,1 sur 10 » :
+  un seul nombre (defaut 6). Trois arrets de la recherche (an 2 s19, an 2
+  s47 a la vitesse 3, an 3 s22 a la vitesse 5) ; Espace sans geste : « Espace
+  encore : reprendre » ; la bulle de l'etiquette ; son clic ouvre l'arbre
+  (19 ms) ; « Choisir un savoir » apres l'arret : 20 ms (74 avant). Des
+  cartes en chemin (an 2 s5, an 2 s37, an 3 s9, an 3 s35), repondues ;
+  jusqu'a l'an 4 s17.
+  La partie de B (an 6) : au chargement, fiche, alerte, barre et arret
+  d'accord ; le jeton gardait une alarme de trop (18.2 : corrige, puis
+  mesure). Vitesse 1 : « Pause : faim » an 6 s2 pour le clan d'Arli (bulle
+  « Arrêt : la faim s'annonce », clic : la bande et son repere) ; la
+  pastille du conseil « Au repère : 4 semaines » cliquee, le clan envoye :
+  l'etiquette part aussitot (« En pause ») (defaut 3, par une marche).
+  Vitesse 3 jusqu'a une carte (an 6 s15), vitesse 5 : la faim du clan
+  d'Arli REVIENT, an 6 s46 : « Pause : faim », la fiche « −1 au printemps »,
+  l'alerte « à la limite (−1) », la pastille ocre du jeton, la barre du haut
+  (pastille 1), une nouvelle « Disette » : les cinq la meme semaine
+  (defauts 1 et 2). Scinder en pause : l'alerte, la pastille, la barre et
+  « Pause : faim » partent dans la meme image (« En pause ») (defaut 3).
+  Partie neuve, tutoriel : l'etape « Le temps », deux semaines a la
+  vitesse 1 : « Pause : tutoriel » (an 1 s3) ; Espace aussitot : « Espace
+  encore : reprendre », le temps reste (defaut 4). Etapes 5 a 8 par Suivant ;
+  relance : an 1 s5, « Pause : recherche » quand « Pêche au harpon » devient
+  possible (bulle « Arrêt : rien n'est à l'étude · [Clic] l'arbre : choisir
+  un savoir ») ; clic : l'arbre s'ouvre sur ce savoir ; Apprendre, Echap :
+  le temps reprend (an 1 s12).
+  La version finale (le jeton : la faim d'aujourd'hui ET l'alarme), la
+  partie de B rechargee : trois secondes apres le chargement, les pastilles
+  du clan d'Arli et de la bande d'Ilta (les deux alertes de la colonne), pas
+  celle du clan de Taan (« passe si l'autre part ») ; au chargement meme, les
+  trois (avant le plan, comme la colonne).
+  Images : scratchpad t8ter/jeu1 (0001 a 0085), jeu2 (0000 a 0035), jeu3
+  (0000 a 0053), jeu4 (0000 a 0006).
+
+18.9 CE QUI RESTE
+
+  - La nouvelle « Disette » et la ligne du Journal pour une faim qui
+    revient : situations._note_due (simulation) ne la redit qu'une fois par
+    an et par peuple. Jouee ici, elle est venue (un an apres la
+    precedente) ; dans le cas de B (an 5, la meme annee), non. A faire dans
+    la simulation (l'empreinte change) : re-armer la cle du risque quand il
+    est parti depuis une semaine (situations._risks), comme Play.hunger_
+    warned. Pas fait ici (la simulation, et le fichier d'un autre agent).
+  - L'arret de la recherche ne vient pas au chargement d'une partie sans
+    etude (seulement au prochain choix nouveau) : l'alerte de la colonne et
+    le bouton de la barre le disent.
+  - L'arbre peint d'avance (_tree_ahead) coute 20 a 70 ms (une fois 107,
+    la machine chargee) dans une image ou rien ne bouge ; Apprendre dans
+    l'arbre ouvert le repeint encore (54 ms, joue) : la meme famille, la
+    toile peinte pour la semaine et les savoirs du moment.
+  - Les images de plus de 50 ms pendant la course (machine partagee avec
+    deux autres agents) : non reproduites comme un cout fixe.
+  - Apres l'arret du tutoriel et Espace, « Espace encore : reprendre »
+    reste ecrit aux etapes suivantes (vrai : Espace relance).
+
+18.10 LES REGLES (docs/code/ajouter-un-systeme.txt, 4.1)
+
+  - UNE QUESTION, UNE FONCTION : « cette bande va mourir de faim, un geste
+    la sauve » = objectifs.hunger_alarm ; tout endroit qui le dit la lit.
+  - Un avertissement « une fois » l'est PAR CAUSE : partie, il se re-arme.
+  - Une etiquette suit sa cause : relue a chaque image de pause.
+  - Tout arret venu seul passe par Play._stop_arrives.
+  - Ce qui coute et va s'ouvrir se peint quand rien ne bouge.
+  - La memoire d'un dessin qui lit un plan ou une prevision les met dans sa
+    cle (plan_rev, forecast_rev), pas seulement la semaine.

@@ -131,9 +131,12 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
 - Une unité qui **marche** porte une petite pointe au bord de son jeton, tournée vers où elle va (rouge : un repli ;
   pâle : une troupe dissoute qui rentre au village) ; dès que l'ordre est donné, même en pause, et aussi sur les
   unités étrangères que vous voyez.
-- Les **jetons parlent** : une pastille (un bol vide) en bas à gauche de vos unités qui ont faim, rouge en famine,
-  ocre en disette (la collecte ne suffit plus et la réserve baisse d'ici un mois, comme le dit sa fiche, ou le
-  grenier d'un village ne tiendra pas jusqu'à la récolte) ;
+- Les **jetons parlent** : une pastille (un bol vide) en bas à gauche de vos unités qui ont faim, rouge quand la
+  faim tue, ocre en disette (la collecte ne suffit plus et la réserve baisse d'ici un mois, comme le dit sa fiche,
+  ou le grenier d'un village ne tiendra pas jusqu'à la récolte) et dès que des morts de faim sont prévues
+  bientôt : la même semaine que la pastille rouge de sa fiche, l'alerte de gauche, la barre des vivres en haut et
+  l'arrêt du temps ; des morts prévues dans plus de six mois ne font rien de rouge, ni une bande qui passera si
+  les autres suivent leur conseil ;
   un **liseré rouge** autour des unités des peuples en guerre avec vous (guerre déclarée, ou un raid depuis moins
   d'un an), rien autour des neutres. Le survol de la case le dit en mots. La bulle d'un lieu décrit celui où mène
   un clic, nommé par le sol dessiné sous la souris : la bande envoyée y arrive, et sa fiche dit le même lieu.
@@ -181,21 +184,26 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   en un mot). En pause, choisir une vitesse (au clic ou au clavier) relance le temps à cette vitesse. Rien ne passe en
   pause : une semaine commencée au moment où vous arrêtez le temps se défait, et se refait la même à la reprise.
   Une vitesse que votre machine ne tient pas a une jauge sous son bouton (pleine : elle tient ; au tiers : elle en
-  tient le tiers) et sa bulle dit le pas vraiment tenu, le même nombre que F3 (« Ici, environ 3,8 par seconde
-  (10 voulues) »).
-  Le temps s'arrête seul quand une carte à décider arrive ou qu'une bande va avoir faim (en solo ; les Réglages
-  permettent de l'enlever, pour l'une ou l'autre). La saison de la barre du haut est celle de votre bande.
-  Un clic sur l'étiquette de la pause mène à sa cause (la carte, la bande affamée) ; répondre à la carte relance
-  le temps. La faim arrête le temps la semaine où son alerte vient, si un geste peut encore sauver la bande, une
-  fois par bande et par hiver (les autres bandes dont des morts sont prévues sont dites avec elle) ; de nouveau si
-  sa faim s'aggrave beaucoup (au moins deux fois plus de morts prévues) ; et quand ses morts commencent, le temps
-  s'arrête encore une fois, geste ou non (la bulle dit alors les morts à venir). Une carte
+  tient le tiers) et sa bulle dit le pas vraiment tenu, le même nombre que F3, en pause aussi (« Ici, environ 3,8
+  semaines par seconde (10 voulues) ») ; à 90 % au moins, les deux disent le pas voulu.
+  Le temps s'arrête seul quand une carte à décider arrive, qu'une bande va avoir faim, ou que rien n'est à l'étude
+  alors qu'un savoir vient d'être appris ou de devenir possible (en solo ; les Réglages permettent de l'enlever,
+  pour chacun ; « Rien à l'étude »). La saison de
+  la barre du haut est celle de votre bande.
+  Un clic sur l'étiquette de la pause mène à sa cause (la carte, la bande affamée, l'arbre des savoirs) ; répondre
+  à la carte, ou choisir un savoir, relance le temps. La faim arrête le temps la semaine où son alerte vient (la
+  même semaine que la pastille du jeton, sa fiche et la barre du haut), si un geste peut encore sauver la bande
+  (les autres bandes dont des morts sont prévues sont dites avec elle) ; une fois par faim : sauvée puis de
+  nouveau menacée, c'est une nouvelle faim, et le temps s'arrête de nouveau ; de nouveau aussi si sa faim
+  s'aggrave beaucoup (au moins deux fois plus de morts prévues) ; et quand ses morts commencent, le temps
+  s'arrête encore une fois, geste ou non (la bulle dit alors les morts à venir). Sauvée pendant la pause (un
+  Scinder, une marche), l'étiquette « Pause : faim » passe à l'autre bande dite au même arrêt, ou s'en va. Une carte
   jamais ouverte s'ouvre seule à sa dernière semaine, le temps arrêté, même si les Réglages enlèvent l'arrêt des
   cartes : rien ne se décide à votre place sans vous avoir été montré (une carte remise à *Plus tard* à sa
   dernière semaine se décide d'office, et une nouvelle le dit). Juste après une pause venue seule, un
   instant (une barre qui se vide sous l'étiquette) protège d'un appui par réflexe. Et tant que vous n'avez rien
   fait depuis l'arrêt (ni clic, ni autre touche, ni la souris posée sur l'étiquette), **Espace** (ou une vitesse au
-  clavier) ne relance pas le temps : il redit l'arrêt (le cadre bat, l'étiquette dit « Espace encore :
+  clavier) ne relance pas le temps, après l'arrêt du tutoriel comme après les autres : il redit l'arrêt (le cadre bat, l'étiquette dit « Espace encore :
   reprendre ») ; l'appui suivant relance. Un appui pour « arrêter » au moment où le jeu s'arrête seul ne fait
   donc plus repartir les semaines. Dans le menu (**Échap**), *Retour à la partie* ferme le menu sans toucher au temps.
   Les alertes de gauche et les nouvelles ne bougent pas sous la souris : ce qui part laisse sa place un instant,

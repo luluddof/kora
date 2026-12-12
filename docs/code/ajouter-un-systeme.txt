@@ -508,10 +508,47 @@ La carte du depot (section 4) donne cet ordre en detail.
     (Play.warm_screens : l'arbre des Savoirs, tel qu'il s'ouvrira ; 61 a 88
     ms a sa premiere ouverture, 19 a 29 ensuite).
   - LE MEME NOMBRE S'ECRIT PAREIL PARTOUT (la bulle du bouton et F3 : un
-    chiffre apres la virgule, render._pace_text).
+    chiffre apres la virgule, clock.pace_text), ET SE CHOISIT PAREIL : le
+    meme seuil, en marche comme en pause (clock.pace_shown ; A, tour 8 ter :
+    la bulle disait 10 en pause, F3 8,4).
   - UN REPERE NE BOUGE PAS TANT QU'IL VAUT (situations._old_aims : le plan
     refait essaie d'abord le lieu du conseil d'avant ; B : le rond glissait
     de deux lieux, la bande immobile).
+  - (Tour 8 ter, 2026-12-12 : les memes testeurs ; spec
+    2026-12-04-le-temps-et-les-gestes, section 18.)
+    UNE QUESTION, UNE FONCTION, LUE PARTOUT : « cette bande va mourir de
+    faim, un geste la sauve » est objectifs.hunger_alarm (alarm_of) ; la
+    pastille rouge de la fiche, la bulle des vivres, la pastille du jeton et
+    l'arret du temps la lisent ; l'alerte de la colonne et la barre du haut
+    disent deja tout ce qu'elle dit, avec leurs mots (A : la fiche le disait
+    quatre semaines avant tout le reste ; cinq regles, corrigees chacune a
+    son tour). Une regle commune s'AJOUTE a ce qu'un endroit dit deja de
+    juste (la pastille ocre d'une reserve qui baisse), elle ne le remplace
+    pas. Avant d'ajouter un
+    endroit qui dit une chose deja dite ailleurs, chercher la fonction qui
+    la dit ; un test regarde tous les endroits la meme semaine.
+  - UN AVERTISSEMENT « UNE FOIS » L'EST PAR CAUSE, PAS PAR DUREE : il tombe
+    quand sa cause est partie, et revient avec elle (Play.hunger_warned,
+    HUNGER_GONE_WEEKS ; B : une faim revenue l'ete, rien jusqu'a la reserve
+    vide). Une ETIQUETTE SUIT SA CAUSE tant qu'elle est affichee (Play.
+    _famine_still : « Pause : faim » restait apres le Scinder qui sauvait).
+  - TOUT ARRET VENU SEUL PASSE PAR Play._stop_arrives (la garde, le cadre,
+    Espace qui le redit ; B : l'arret du tutoriel ne le faisait pas). Une
+    nouvelle cause d'arret s'ajoute a PAUSE_PREFS (et a la ligne des
+    Reglages), PAUSE_WHY, STOP_TOLD, _pause_reason (sa cause relue) et
+    _show_cause (ou mene le clic sur l'etiquette) : « Rien à l'étude »
+    (Play.research_due) en est le modele. L'arret vient a CHAQUE chemin
+    vers sa cause (un savoir fini ET un savoir devenu possible), pas au
+    premier trouve (joue : la partie de B chargee sans etude).
+  - CE QUI COUTE ET VA S'OUVRIR SE PEINT QUAND RIEN NE BOUGE (Play.
+    _tree_ahead : l'arbre, rien a l'etude, le temps arrete, la souris posee) ;
+    jamais dans l'image du clic qui l'ouvre, ni pendant que la carte ou le
+    temps bougent.
+  - LA MEMOIRE D'UN DESSIN MET DANS SA CLE TOUT CE QU'IL LIT : le jeton
+    lisait le plan d'hiver et les previsions avec la seule semaine dans sa
+    cle (Renderer._band_marks) ; refaits juste apres le chargement, la
+    colonne changeait, le jeton non (joue, la partie de B). Les numeros
+    situations.plan_rev et bands.forecast_rev sont faits pour ces cles.
 4.2 Les ordres, les joueurs, le multijoueur
   - Tout changement de la partie par l'interface passe par commands.py (un
     ordre) ; l'interface lit state.viewer, jamais PLAYER_TRIBE_ID ; un
@@ -1545,11 +1582,11 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   render.py              ~5000 lignes
   situations.py          ~3200 lignes
   events.py              ~3100 lignes
-  partie.py              ~2700 lignes
+  partie.py              ~2900 lignes
   globe_draw.py          ~2400 lignes
   theme.py               ~2000 lignes
   sim.py                 ~2000 lignes
-  objectifs.py           ~1900 lignes
+  objectifs.py           ~2000 lignes
   render_tech.py         ~1700 lignes
   bands.py               ~1700 lignes
   tech.py                ~1700 lignes
