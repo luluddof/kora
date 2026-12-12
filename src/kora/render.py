@@ -367,9 +367,10 @@ SPEED_HELD = 0.8
 
 
 def _pace_text(rate: float) -> str:
-    """Un pas en semaines par seconde, comme on le dit : "3", "1,5"."""
-    if rate >= 2.95:
-        return str(round(rate))
+    """Un pas en semaines par seconde, comme F3 le dit (Play.engine_rows) :
+    "3,8", "1,5", "2". LE MEME NOMBRE, ECRIT PAREIL (2026-12-11, tour 8 bis ;
+    les deux testeurs : F3 « 3,8 », la bulle du bouton « environ 5 » : elle
+    arrondissait a l'unite au-dessus de 3)."""
     return f"{rate:.1f}".replace(".", ",").replace(",0", "")
 
 
@@ -3517,10 +3518,18 @@ class Renderer:
         de la plus courte (time_end)."""
         bold, small = theme.font("petit_gras"), theme.font("mini")
         head = f"Pause : {why}" if why else "En pause"
+        # L'ARRET REDIT PAR ESPACE (partie.STOP_TOLD ; 2026-12-11, tour 8 bis) :
+        # la touche qui l'a redit, encore une fois, relance.
+        again = getattr(self, "pause_again", "") or ""
+        rest = f"{again} encore : reprendre" if again else "Espace : reprendre"
         forms = [
-            (max(bold.size(head)[0], small.size("Espace : reprendre")[0]) + 26, head, "Espace : reprendre"),
+            (max(bold.size(head)[0], small.size(rest)[0]) + 26, head, rest),
             (bold.size(head)[0] + 26, head, ""),
         ]
+        if again:
+            # Peu de place : « Encore : reprendre » sous la cause, avant la
+            # cause seule (c'est ce qu'il doit lire maintenant).
+            forms.insert(1, (max(bold.size(head)[0], small.size("Encore : reprendre")[0]) + 26, head, "Encore : reprendre"))
         if why:
             # Peu de place : la raison seule ("Décision", "Faim"), jamais
             # moins.
@@ -3568,7 +3577,10 @@ class Renderer:
         tone = C.braise if over else C.ocre_jaune
         if rest:
             self.screen.blit(bold.render(head, True, tone), (x + 14, y + 2))
-            self.screen.blit(small.render(rest, True, C.cendre if guard > 0 else C.lin), (x + 14, y + 18))
+            # Redit par Espace (partie.STOP_TOLD) : la ligne dit le geste qui
+            # relance, en couleur de l'arret.
+            told = bool(getattr(self, "pause_again", ""))
+            self.screen.blit(small.render(rest, True, C.cendre if guard > 0 else C.ocre_jaune if told else C.lin), (x + 14, y + 18))
         else:
             self.screen.blit(bold.render(head, True, tone), (x + 12, y + (h - bold.get_height()) // 2))
         if guard > 0:
@@ -3703,7 +3715,7 @@ class Renderer:
         # Le plan d'hiver du peuple d'abord, en morceaux (situations.plan_steps :
         # fait d'un coup, 125 a 180 ms, il figeait l'image ; 2026-12-09, tour 6).
         if _situations.plan_due(state, me):
-            plan = _situations.plan_steps(state, me)
+            plan = _situations.plan_steps(state, me, steady=True)
             while True:
                 try:
                     taken(lambda: next(plan))

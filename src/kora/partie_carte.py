@@ -1067,7 +1067,9 @@ class MapInput:
             self.wheel_zoom(ZOOM_KEYS[event.key])
         elif event.key in (pygame.K_SPACE, pygame.K_PAUSE):
             # Espace, ou la touche Pause des claviers (celle des jeux de strategie).
-            self.toggle_pause()
+            # Apres un arret venu seul que le joueur n'a pas vu, elle le redit
+            # (partie.STOP_TOLD).
+            self.toggle_pause("Espace" if event.key == pygame.K_SPACE else "Pause")
         elif event.key == pygame.K_F1:
             # le tutoriel : l'ouvrir (la ou on l'avait laisse) ou le fermer
             tutoriel.guide_toggle(self)
@@ -1147,7 +1149,7 @@ class MapInput:
             pygame.K_4,
             pygame.K_5,
         ):
-            self.set_speed(event.key - pygame.K_0)
+            self.set_speed(event.key - pygame.K_0, key=True)
 
     def _on_click(self, event, defer: bool = False):
         """Un bouton de souris : glisser la carte (droit, milieu ; gauche sur

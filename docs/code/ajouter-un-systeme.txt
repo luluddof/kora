@@ -477,6 +477,41 @@ La carte du depot (section 4) donne cet ordre en detail.
     suivante DANS L'IMAGE OU LA PRECEDENTE FINIT, comme une grande partie a
     la vitesse 5 (test_mid_week_nothing_the_screen_reads_is_made_from_the_
     half_week attrape un oubli).
+  - (Tour 8 bis, 2026-12-11 : les memes testeurs ; spec
+    2026-12-04-le-temps-et-les-gestes, section 17.)
+    ESPACE NE RELANCE PAS UN ARRET QUE LE JOUEUR N'A PAS VU (partie.
+    STOP_TOLD, Play.stop_unseen ; B, trois fois sur trois : il appuyait pour
+    arreter au moment ou le jeu s'arretait seul, quatre semaines passaient) :
+    apres un arret venu seul (une carte, la faim), sans un geste depuis (clic
+    gauche, autre touche, la souris sur l'etiquette ; bouger la souris ou la
+    carte ne compte pas), Espace ou une vitesse au clavier redit l'arret ;
+    l'appui suivant relance. Une touche qui bascule ne dit jamais l'inverse
+    de ce que le joueur croit. Ce qui compte pour « il l'a vu » se fait
+    expres : la souris POSEE sur l'etiquette (TAG_READ_S), pas une main qui
+    la traverse en allant ailleurs (la partie jouee : une image suffisait).
+  - LA FAIM N'ATTEND PAS LE REGROUPEMENT : elle arrete le temps la semaine ou
+    son alerte vient (B : l'alerte a la semaine 8, l'arret a la 14) et dit
+    avec elle les bandes dont des morts sont prevues. QUAND LES MORTS
+    COMMENCENT, LE TEMPS S'ARRETE UNE FOIS, GESTE OU NON (A : 16 morts, puis
+    7, sans un arret) ; la bulle dit alors les morts a venir. UNE FAIM QUI
+    S'AGGRAVE SE DIT DE NOUVEAU (HUNGER_WORSE_MIN ; la partie jouee : averti
+    a « −3 », rien jusqu'a « −35 cette semaine ») : un avertissement garde
+    ce qu'il a dit, et le redit quand c'est deux fois pire. Un arret promis
+    par un reglage se mesure sur ses parties (combien de debuts de morts
+    sans arret), pas seulement sur un test qui le provoque.
+  - CE QUE LA SIMULATION DECIDE NE LIT PAS CE QUE L'ECRAN MONTRE (events.
+    light_options : choose, la reponse de l'IA et le choix d'office ne
+    relisent plus les pastilles et les marches promises de tous les choix ;
+    B : 53 ms dans le clic sur un choix). Une fonction « pour l'affichage »
+    n'est jamais appelee pour une decision.
+  - CE QUI SE PEINT UNE FOIS ET COUTE SE PEINT SOUS L'ECRAN DE CHARGEMENT
+    (Play.warm_screens : l'arbre des Savoirs, tel qu'il s'ouvrira ; 61 a 88
+    ms a sa premiere ouverture, 19 a 29 ensuite).
+  - LE MEME NOMBRE S'ECRIT PAREIL PARTOUT (la bulle du bouton et F3 : un
+    chiffre apres la virgule, render._pace_text).
+  - UN REPERE NE BOUGE PAS TANT QU'IL VAUT (situations._old_aims : le plan
+    refait essaie d'abord le lieu du conseil d'avant ; B : le rond glissait
+    de deux lieux, la bande immobile).
 4.2 Les ordres, les joueurs, le multijoueur
   - Tout changement de la partie par l'interface passe par commands.py (un
     ordre) ; l'interface lit state.viewer, jamais PLAYER_TRIBE_ID ; un
@@ -1332,6 +1367,10 @@ La carte du depot (section 4) donne cet ordre en detail.
     une autre suit sa fiche dit « passe si l'autre part » et ses morts
     « sinon », sans alerte ; un conseil deja suivi se tait
     (situations.plan_of).
+  - LE JOURNAL REGROUPE UNE NOUVELLE QUI SE REPETE MEME QUAND ELLE ALTERNE
+    avec une autre du meme genre (log.REPEAT_BACK ; tour 8 bis, A : six
+    lignes « Famine : 1 mort » de deux bandes, une sur deux) ; une ligne
+    d'un autre genre entre les deux les garde a part.
 4.11 Les notes
   - Une date se LIT (la machine, git), jamais ne s'invente ; une regle
     nouvelle va ICI, a son theme ; une note vivante ne cite que des
@@ -1371,8 +1410,8 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   render.py              ~4600 lignes
   situations.py          ~3100 lignes
   events.py              ~3000 lignes
+  partie.py              ~2600 lignes
   globe_draw.py          ~2400 lignes
-  partie.py              ~2300 lignes
   sim.py                 ~2000 lignes
   theme.py               ~1800 lignes
   render_tech.py         ~1700 lignes
@@ -1381,8 +1420,8 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   bands.py               ~1600 lignes
   objectifs.py           ~1600 lignes
   battle.py              ~1500 lignes
-  layout.py              ~1400 lignes
   partie_carte.py        ~1400 lignes
+  layout.py              ~1400 lignes
   events_data.py         ~1400 lignes
   decisions.py           ~1400 lignes
   villages.py            ~1400 lignes

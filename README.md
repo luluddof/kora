@@ -79,7 +79,8 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   **jauges** : ses vivres (et quand ils manqueront : « vide en hiver (12 sem.) », le même moment que sa pastille)
   et sa collecte (le trait blanc : ce qu'il lui faut), rouges quand la faim
   menace ; un ordre impossible est éteint, et son survol dit pourquoi. Le journal regroupe ce qui se répète
-  (« Famine : 12 morts », de telle semaine à telle autre). Les distances se disent en **lieues**.
+  (« Famine : 12 morts », de telle semaine à telle autre), même quand deux bandes ont faim en même temps (une ligne
+  par bande). Les distances se disent en **lieues**.
 - Une nouvelle partie commence par **votre peuple** : son nom (ou *Au hasard*), sa couleur, et **2 bonus de départ**
   à choisir parmi 12 (chasseurs d'aurochs, enfants du froid, conteurs, guerriers…). Ils durent **5 ans**, puis
   s'éteignent (le panneau *Tribu* dit combien de temps il leur reste).
@@ -167,16 +168,23 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   en un mot). En pause, choisir une vitesse (au clic ou au clavier) relance le temps à cette vitesse. Rien ne passe en
   pause : une semaine commencée au moment où vous arrêtez le temps se défait, et se refait la même à la reprise.
   Une vitesse que votre machine ne tient pas a une jauge sous son bouton (pleine : elle tient ; au tiers : elle en
-  tient le tiers) et sa bulle dit le pas vraiment tenu (« Ici, environ 5 par seconde (10 voulues) »).
+  tient le tiers) et sa bulle dit le pas vraiment tenu, le même nombre que F3 (« Ici, environ 3,8 par seconde
+  (10 voulues) »).
   Le temps s'arrête seul quand une carte à décider arrive ou qu'une bande va avoir faim (en solo ; les Réglages
   permettent de l'enlever, pour l'une ou l'autre). La saison de la barre du haut est celle de votre bande.
   Un clic sur l'étiquette de la pause mène à sa cause (la carte, la bande affamée) ; répondre à la carte relance
-  le temps. La faim arrête le temps au premier avertissement où un geste peut encore sauver la bande, une fois
-  par bande et par hiver ; quand plus rien n'est faisable, une nouvelle le dit sans arrêter le temps. Une carte
+  le temps. La faim arrête le temps la semaine où son alerte vient, si un geste peut encore sauver la bande, une
+  fois par bande et par hiver (les autres bandes dont des morts sont prévues sont dites avec elle) ; de nouveau si
+  sa faim s'aggrave beaucoup (au moins deux fois plus de morts prévues) ; et quand ses morts commencent, le temps
+  s'arrête encore une fois, geste ou non (la bulle dit alors les morts à venir). Une carte
   jamais ouverte s'ouvre seule à sa dernière semaine, le temps arrêté, même si les Réglages enlèvent l'arrêt des
   cartes : rien ne se décide à votre place sans vous avoir été montré (une carte remise à *Plus tard* à sa
   dernière semaine se décide d'office, et une nouvelle le dit). Juste après une pause venue seule, un
-  instant (une barre qui se vide sous l'étiquette) protège d'un appui par réflexe. Dans le menu (**Échap**), *Retour à la partie* ferme le menu sans toucher au temps.
+  instant (une barre qui se vide sous l'étiquette) protège d'un appui par réflexe. Et tant que vous n'avez rien
+  fait depuis l'arrêt (ni clic, ni autre touche, ni la souris posée sur l'étiquette), **Espace** (ou une vitesse au
+  clavier) ne relance pas le temps : il redit l'arrêt (le cadre bat, l'étiquette dit « Espace encore :
+  reprendre ») ; l'appui suivant relance. Un appui pour « arrêter » au moment où le jeu s'arrête seul ne fait
+  donc plus repartir les semaines. Dans le menu (**Échap**), *Retour à la partie* ferme le menu sans toucher au temps.
   Les alertes de gauche et les nouvelles ne bougent pas sous la souris : ce qui part laisse sa place un instant,
   et un clic là où une chose vient de partir ne donne pas d'ordre.
   Les fenêtres (Savoirs, Tribu, Peuples, Journal, les grands écrans, les cartes d'événement, la fiche du tutoriel)

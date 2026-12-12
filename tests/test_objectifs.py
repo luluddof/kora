@@ -144,6 +144,29 @@ def test_the_journal_merges_lines_that_only_differ_by_their_numbers():
     assert merged_text(["À 1 et 2", "À 3 et 4"]) == "À 1 et 2", "deux nombres : on ne somme pas"
 
 
+def test_the_journal_merges_the_lines_of_one_famine_that_alternate():
+    """2026-12-11, tour 8 bis (le testeur A, sa_partie : six lignes « Famine :
+    1 mort dans... » qui alternaient entre deux bandes, non regroupees ; dans
+    partie_an6, une seule bande, elles l'etaient). Deux groupes, un par bande,
+    leurs morts additionnees ; une ligne d'un autre genre entre deux les
+    garde a part (log.REPEAT_BACK)."""
+    rows = [
+        LogEntry(5, 6, LogKind.SURVIE, "Famine : 1 mort dans le clan d'Urraur.", seq=16),
+        LogEntry(5, 6, LogKind.SURVIE, "Famine : 1 mort dans la bande d'Urar.", seq=15),
+        LogEntry(5, 5, LogKind.SURVIE, "Famine : 1 mort dans le clan d'Urraur.", seq=14),
+        LogEntry(5, 5, LogKind.SURVIE, "Famine : 1 mort dans la bande d'Urar.", seq=13),
+        LogEntry(5, 4, LogKind.SURVIE, "Famine : 2 morts dans le clan d'Urraur.", seq=12),
+        LogEntry(5, 4, LogKind.SURVIE, "Famine : 1 mort dans la bande d'Urar.", seq=11),
+        LogEntry(5, 3, LogKind.POLITIQUE, "Un clan vous rejoint.", seq=10),
+        LogEntry(5, 2, LogKind.SURVIE, "Famine : 1 mort dans le clan d'Urraur.", seq=9),
+    ]
+    groups = group_repeats(rows)
+    assert [g["count"] for g in groups] == [3, 3, 1, 1], [g["text"] for g in groups]
+    assert groups[0]["text"] == "Famine : 4 morts dans le clan d'Urraur."
+    assert groups[1]["text"] == "Famine : 3 morts dans la bande d'Urar."
+    assert groups[0]["first"].seq == 12 and groups[0]["entry"].seq == 16
+
+
 def test_the_band_card_keeps_its_place_beside_an_open_panel():
     """UNE PLACE, TOUJOURS LA MEME (2026-12-11, huitieme tour) : un panneau
     ouvert a droite ne la touche pas (en bas a gauche) ; il n'en couvre qu'un

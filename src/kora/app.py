@@ -596,4 +596,8 @@ def play(renderer, clock, boot, mp=None, save_path=None, director=None, tuto: bo
     ("quit", ""). mp : la session multijoueur (session.py), sinon solo ;
     save_path : sa sauvegarde (par defaut kora.json) ; director : la musique ;
     map_mode : la carte choisie (celle de la partie chargee)."""
-    return partie.Play(renderer, clock, boot, mp, save_path, director, tuto=tuto, map_mode=map_mode).run()
+    game = partie.Play(renderer, clock, boot, mp, save_path, director, tuto=tuto, map_mode=map_mode)
+    # Sous l'ecran de chargement (« La carte se dessine... ») : l'arbre des
+    # savoirs se peint d'avance (Play.warm_screens ; tour 8 bis).
+    game.warm_screens()
+    return game.run()

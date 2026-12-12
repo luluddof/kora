@@ -2908,3 +2908,350 @@ parties des testeurs (partie_an6, sa_partie) dans le dossier des essais
     d'un autre agent ; la machine a refuse de lancer des fils). Je n'ai pas
     trouve quel test garde la memoire.
 
+
+
+17. TOUR 8 BIS (2026-12-11)
+
+Deux testeurs qui ne connaissent pas le code ont rejoue la fusion du tour 8
+(A : les deux parties du joueur, partie_an6 et sa_partie ; B : une partie
+neuve et son tutoriel). Ma part : ce qui touche au temps (T1 a T5). Les
+autres agents ont la fiche effacee, les clics, les bulles, les textes coupes
+(l'interface) et les « pourquoi » qui ne font pas le compte (les nombres).
+
+17.1 T1 : ESPACE, JUSTE APRES UN ARRET, RELANCAIT LE TEMPS
+
+  Le defaut (B, trois fois sur trois) : le temps tourne a la vitesse 5, le
+  testeur veut l'arreter et appuie sur Espace ; le jeu vient de s'arreter
+  seul (une carte, une famine) une ou deux secondes avant : Espace relance,
+  quatre semaines passent avant qu'il comprenne.
+  Pourquoi la methode ne l'a pas vu : la garde (RESUME_GUARD, 0,5 s) ne
+  protege que l'instant de l'arret ; les tests appuyaient sur Espace en
+  sachant que le jeu etait arrete. Le testeur, lui, ne regarde pas
+  l'etiquette : Espace veut dire ce qu'il croit.
+  La cause : Espace bascule ; son sens depend de ce que le joueur croit, et
+  le jeu ne savait pas si le joueur avait vu l'arret.
+  Le changement (partie.STOP_TOLD, Play.stop_unseen, Play.acted) : apres un
+  arret venu seul pour une carte ou une famine, tant que le joueur n'a rien
+  fait depuis (ni clic gauche, ni une autre touche, ni la souris posee sur
+  l'etiquette de la pause), Espace (ou Pause, ou une vitesse au clavier) ne
+  relance pas : il redit l'arret (le cadre bat de nouveau, l'etiquette dit
+  « Espace encore : reprendre », en ocre). L'appui suivant relance. Bouger
+  la souris, la molette, glisser la carte au bouton droit ne comptent pas :
+  on les fait en regardant le temps passer. Le clic sur le bouton de pause
+  ou d'une vitesse relance toujours (la souris est sur le temps : il l'a
+  vu). Le tutoriel et un grand ecran (« ecran ») gardent l'ancien sens.
+  Le README le dit (le paragraphe d'Espace).
+  Test : test_space_after_a_stop_the_player_did_not_see_says_it_again
+  (test_pause_et_saison : Espace, puis la touche 5, puis F3 et Espace).
+  Joue (17.10) : le premier essai ne tenait pas. La souris, en allant de
+  Savoirs au bouton 5, passait UNE image sur l'etiquette : compte pour « vu »,
+  Espace relancait. Maintenant la souris doit s'y POSER (TAG_READ_S, 0,3 s :
+  sa bulle se lit) ; le test fait traverser l'etiquette, puis s'y poser.
+
+17.2 T3 : L'ARRET DE LA FAIM VENAIT SIX SEMAINES APRES SON ALERTE
+
+  Le defaut (B) : la fiche montrait le danger a la semaine 7, l'alerte et la
+  nouvelle a la semaine 8 a 12, l'arret a la semaine 14.
+  La cause (vue sur ses images, les bandeaux empiles) : un arret de carte a
+  l'an 3 semaine 1 ; la faim, pas encore « pressee » (plus de GROUP_LEFT
+  semaines de reserve), attendait la fin de la saison de cet arret
+  (PAUSE_GROUP_WEEKS = 13 : 1 + 13 = 14). La semaine 7 contre 8 : la
+  prevision disait « loin » (la reserve vide dans 27 semaines, WARN_WEEKS =
+  26) ; la pastille rouge des morts de la fiche, elle, se montre aussi pour
+  « loin » (dit a l'agent des nombres).
+  Le changement : LA FAIM N'ATTEND PAS. Elle arrete le temps la semaine ou
+  son alerte vient (le verdict de la colonne de gauche, HUNGER_VERDICTS),
+  meme peu apres un autre arret. Pour ne pas arreter le temps bande apres
+  bande, cet arret avertit aussi celles dont la prevision compte deja des
+  morts plus loin, avec un geste (Play._hunger_later). Les cartes, elles,
+  se regroupent toujours sur une saison.
+  Test : test_the_hunger_stops_time_the_week_its_alert_comes ; et
+  test_stops_less_than_a_season_apart_come_together dit maintenant que la
+  faim n'attend pas.
+
+17.3 T2 : DES MORTS SANS UN NOUVEL ARRET
+
+  Le defaut (A, deux parties sur deux) : partie_an6, le clan de Nearsen
+  « −15 en hiver », aucun arret jusqu'a l'an 10 ; sa_partie, « an 5, semaines
+  4 a 6 : Famine », sept morts sans arret.
+  La mesure (scratchpad agent_temps_8bis/morts.py : la vraie boucle, les
+  cartes repondues, rien fait aux arrets de la faim ; chaque semaine, les
+  morts de ses bandes, l'avertissement, les gestes, la prevision) : avant,
+  six debuts de morts dans partie_an6 sur 260 semaines, trois sans arret
+  (Ilta a l'an 9 semaine 6, Ilta et Nearsen a l'an 9 semaine 47) ; dans
+  sa_partie, quatre, trois sans arret (Ilta et Urraur a l'an 5 semaine 4,
+  Ilta a l'an 6 semaine 2). Tous les trois : aucun geste (le plan d'hiver
+  n'avait plus de geste qui sauve, hunger_gestures vide) ; le tour 8 voulait
+  « la faim n'arrete le temps que pour des morts et un geste ».
+  Le changement : quand la faim d'une bande se met a tuer, le temps s'arrete
+  une fois (par hiver), geste ou non, meme pour une bande jamais avertie ;
+  l'etiquette dit « la faim tue » ; sans geste, la bulle dit les morts a
+  venir (« −6 a venir ») au lieu d'un conseil. Les bandes dont les morts
+  viennent dans moins de GROUP_LEFT semaines sont dites avec elle, et avec
+  un arret de carte de la meme semaine (Play._other_stop) : pas deux arrets
+  a une semaine d'ecart.
+  Apres (la meme mesure) : partie_an6, cinq debuts de morts, tous dits par
+  un arret : Diar a l'an 6 semaine 48 (Nearsen, dont les morts commencent
+  quatre semaines plus tard, dit avec elle), Diar a l'an 8 semaine 2, Ilta
+  a l'an 9 semaine 42, sans geste (Nearsen, trois semaines plus tard, dit
+  avec elle) ; sa_partie, trois debuts, trois dits (Ilta et Urraur ensemble
+  a l'an 5 semaine 4, sans geste ; Urraur a l'an 5 semaine 52).
+  Les arrets en tout : partie_an6 10 en 260 semaines (7 a 8 au tour 8),
+  sa_partie 9 (8). Un arret de plus par partie : celui des morts.
+  Tests : test_deaths_that_begin_without_a_warning_stop_time_once,
+  test_when_the_deaths_begin_time_stops_once_more (« aucun geste : l'arret
+  quand meme », la bulle « −6 a venir »).
+  Le reglage (Reglages, « La faim s'annonce ») le dit, plus court (le testeur
+  le lisait coupe) : « Un geste qui sauve ; une faim qui s'aggrave ; les
+  premiers morts. » (17.9). Celle des cartes etait coupee aussi (« arrête
+  toujours le te... », vue a 1024 x 640 et a 1536 x 864 : la boite a la
+  meme largeur) : « Regroupées, une saison au plus ; sa dernière semaine
+  l'ouvre toujours. » Test : test_the_settings_sentences_are_never_cut. Le
+  README aussi.
+
+17.4 T2 (SUITE) : LE JOURNAL NE REGROUPAIT PAS UNE FAMINE A DEUX BANDES
+
+  Le defaut (A, sa_partie) : six lignes « Famine : 1 mort dans... » qui
+  alternaient entre le clan d'Urraur et la bande d'Urar, non regroupees ;
+  dans partie_an6 (une seule bande) elles l'etaient.
+  La cause : log.group_repeats ne regroupait que des lignes qui se suivent.
+  Les nouvelles a l'ecran (les dalles), elles, se regroupaient deja par cle,
+  quel que soit l'ordre.
+  Le changement (log.REPEAT_BACK = 3) : une ligne rejoint un groupe d'au plus
+  trois groupes plus haut si ceux d'entre les deux sont du meme genre (une
+  autre nouvelle de la meme famine) ; une ligne d'un autre genre entre les
+  deux les garde a part. sa_partie : deux lignes, « Famine : 4 morts dans le
+  clan d'Urraur » et « Famine : 3 morts dans la bande d'Urar », semaines 4 a
+  6. Le README le dit.
+  Test : test_the_journal_merges_the_lines_of_one_famine_that_alternate
+  (test_objectifs).
+
+17.5 T3 (SUITE) : LE REPERE DU CONSEIL BOUGEAIT SEUL
+
+  Le defaut (B) : entre la semaine 12 et la semaine 14, la bande immobile, la
+  camera immobile (ses images 0090 et 0091 : le jeton au meme pixel), le rond
+  du conseil a glisse de (1000,495) a (1025,445).
+  La cause : le plan d'hiver se refait (chaque semaine en pause, chaque
+  saison a la vitesse 5) ; il essaie les terres les moins maigres d'abord, et
+  l'epuisement des lieux change un peu chaque semaine : l'ordre aussi, et la
+  premiere terre qui passe n'est plus la meme.
+  Le changement (situations._old_aims, _land_search_steps prefer) : le plan
+  refait essaie d'abord le lieu du conseil d'avant (une terre, un campement,
+  les moities d'une scission), s'il est encore parmi les lieux comptes ; la
+  vraie prevision le juge comme les autres. L'ecran seulement (plan_steps
+  steady) : le premier essai changeait l'empreinte (la partie immobile, a la
+  semaine 118) ; la nouvelle du risque de disette fait son propre plan dans
+  la semaine du monde (_risks_steps) et elle lisait alors le plan garde par
+  l'ecran. Elle ne le lit plus ; l'empreinte est identique.
+  Test : test_the_advice_marker_stays_while_its_land_still_works
+  (test_hivers).
+  Et « −15 au printemps » en hiver, sans conseil ni arret (B) : aucun geste
+  ne la sauvait (le plan n'en trouvait pas) ; l'arret vient maintenant quand
+  ses morts commencent (17.3).
+
+17.6 T5 (D'ABORD) : LA BULLE DU BOUTON ET F3 NE DISAIENT PAS LE MEME NOMBRE
+
+  Le defaut (A et B) : F3 « 3,8 semaines par seconde (10 voulues) », la
+  bulle du bouton 5 « Ici, environ 5 par seconde ».
+  La cause : les deux lisent le meme nombre (sim.TickRunner.pace, tour 8),
+  mais la bulle l'arrondissait a l'unite des 3 (render._pace_text : 4,6
+  devenait 5) ; et en pause, F3 disait « 0,0 (0 voulues) » quand la bulle
+  disait encore le pas tenu. Le reste de l'ecart : deux moments differents
+  (le pas se lit sur les 4 dernieres semaines ; en hiver, une semaine coute
+  de 44 a 160 ms, le pas va de 3,4 a 5).
+  Le changement : la bulle ecrit le nombre comme F3 (un chiffre apres la
+  virgule) ; en pause, F3 dit « Temps arrete ; la vitesse 5 tenait 3,8
+  semaines par seconde (10 voulues) », le nombre de la bulle.
+  Test : test_the_gauge_and_f3_say_the_same_pace_and_follow_a_slower_season
+  (la bulle et F3 dans la meme image, le temps en marche puis en pause).
+
+17.7 T4 : LES IMAGES FIGEES (SAVOIRS, LE CLIC SUR UN CHOIX, SCINDER)
+
+  La mesure (scratchpad agent_temps_8bis/figees8.py : la vraie boucle,
+  Play._frame et les evenements dans l'image ou ils arrivent, comme
+  Play.run ; la partie preparee comme l'ecran titre la prepare ; des
+  minuteurs par morceau : l'evenement, le dessin, le plan, le temps ; ma
+  machine, sans profileur).
+  a) L'ouverture des Savoirs : 61 a 88 ms (partie_an6, sa_partie ; les
+     testeurs : 127 et 165 ms). La cause : la toile de l'arbre
+     (render_tech._canvas) et tous ses textes, peints d'un bloc a la
+     premiere ouverture (les textes rendus puis gardes : theme.render).
+     Le changement : Play.warm_screens, appele par app.play sous l'ecran de
+     chargement (« La carte se dessine... ») : l'arbre se peint sur une
+     surface a part, tel que open_savoirs l'ouvrira (le savoir qui attend, sa
+     vue) : 77 a 80 ms de plus sous le chargement. Apres : 19 ms (partie_an6)
+     et 29 ms (sa_partie) a la premiere ouverture ; ouvert une autre semaine,
+     la toile se repeint, ses textes deja la : 23 a 43 ms.
+     Test : test_the_tree_of_knowledge_is_painted_before_the_first_image.
+  b) Le clic sur un choix de carte : 74 ms (sa_partie, « Le grand troupeau »,
+     « Grande chasse : tout le monde »), dont 53 dans le clic lui-meme. La
+     cause : events.choose relisait la carte entiere (options_for : les
+     pastilles de tous les choix, leurs marches promises, des chemins A* et
+     des previsions) pour savoir seulement si le choix etait permis. Le
+     changement : events.light_options (le libelle et la raison d'un choix
+     bloque, les memes textes) pour choose, la reponse de l'IA et le choix
+     d'office. Apres : le clic, 1 ms. L'IA et le choix d'office ne relisent
+     plus non plus les pastilles dans la semaine du monde (une part de T5).
+     Test : test_choosing_a_card_option_does_not_read_what_the_screen_shows.
+  c) Le clic sur Scinder en pause (A : 224 ms) : PAS REPRODUIT. Dans la
+     vraie boucle (figees8.py, partie_an6 et sa_partie, la touche S puis un
+     clic de souris sur le bouton Scinder de la fiche, en pause), la pire
+     image : 37 a 40 ms. La mesure du testeur (« attendre 1.5 » apres le
+     clic) ne compte pas la capture ; restent possibles : une machine
+     chargee, une prevision faite d'un bloc dans un clic (bands.provisions
+     pour la nouvelle bande, les nouvelles du clic) ou un chemin. Aucune
+     correction sans le voir.
+  d) L'ouverture d'une carte dans partie_an6 : 55 ms dans le dessin (la
+     fiche de la carte et ses pastilles, deja lues d'avance) ; B : 33 ms au
+     pire. Pas corrige.
+
+17.8 T5 : LES VITESSES EN HIVER (partie_an6 : 2 ; 2,8 ; 3,8 semaines par seconde)
+
+  Ce qui coute (scratchpad agent_temps_8bis/hiver.py : 16 semaines d'hiver
+  de partie_an6 a l'an 6, semaine 44 ; ma machine ; le bruit d'une mesure a
+  l'autre, environ 10 %) :
+    - la semaine du monde : 82 ms en moyenne (HEAD du tour 8 : 85 a 93),
+      de 31 a 188 ms ; le printemps et l'ete : 30 a 45 ms. Le budget d'une
+      semaine a la vitesse 5 (10 promises) : 100 ms, image comprise.
+    - le profil (cProfile, tout compte double) : les decisions des peuples
+      de l'ordinateur 38 % (leurs chemins A* pour marcher, bands.
+      set_goto_steps : 18 % ; le choix d'un lieu, ai._pick_hex_steps :
+      17 %), l'epuisement des terres (sim.update_exhaustion_steps) 15 %, la
+      collecte 9 %, l'influence 8 %, la prevision du risque de disette 4 %.
+      L'hiver coute parce que les bandes de l'ordinateur cherchent un lieu
+      et y marchent plus souvent.
+    - la vitesse 5 dans la vraie boucle (images_hiver.py, Play._frame a
+      1536x864, sans fenetre) : 5,8 semaines par seconde (HEAD : 5,7) ;
+      l'image : 6 a 8 ms de dessin, 10 de calcul du temps. Le testeur, dans
+      une vraie fenetre : 3,8.
+  Ce que les branches d'optimisation (non fusionnees, 57 commits derriere,
+  sur la base du 2026-12-09, e5d4500) corrigeraient, mesure sur leur base :
+    - essai/opti-sim (la semaine du monde) : 106 ms -> 67 a 72 ms par
+      semaine d'hiver (le pire : 224 -> 118 a 127) ; la vitesse 5 : 3,9 ->
+      5,4 a 6,6 semaines par seconde. La moitie de son gain est deja venue
+      autrement (106 -> 82 ms du 9 au 11 decembre) ; le reste, de l'ordre de
+      10 a 20 ms par semaine d'hiver, se mesurera a sa fusion.
+    - essai/opti-ecran (l'image) : 3,9 -> 4,2 sur la meme mesure sans
+      fenetre (ou le dessin coute peu) ; son gain se voit dans une vraie
+      fenetre.
+    - essai/opti-organisation : le chargement et la partie neuve, rien en
+      hiver.
+  Rien n'est refait ici. Ma part : events.light_options (17.7 b) enleve les
+  pastilles que lisaient la reponse de l'IA et le choix d'office dans la
+  semaine du monde (82 contre 85 ms : dans le bruit) ; et la bulle dit
+  maintenant le nombre que F3 dit (17.6).
+
+17.9 TROUVE EN JOUANT : « −3 AU PRINTEMPS », PUIS 35 MORTS (LA MEME FAMILLE QUE T2)
+
+  Ce que j'ai vu (17.10, sa_partie, l'an 4 semaine 17) : l'arret de la faim
+  dit « La bande d'Ilta : −3 au printemps » (et le clan d'Urraur avec elle).
+  Rien jusqu'a l'an 5 semaine 3 : « −35 cette semaine », « vide dans 1 sem.,
+  −386 vivres, 35 morts », l'arret venu avec les morts d'une autre bande.
+  Un joueur averti de trois morts ne fait rien ; il en perd trente et une.
+  La mesure (morts.py, le suivi semaine par semaine de la bande d'Ilta, le
+  joueur qui ne fait rien) : la prevision dit 3 morts de la semaine 164 a la
+  semaine 209 (la reserve vide dans 47, puis 46... puis 2 semaines), avec un
+  geste (Scinder) jusqu'a la semaine 207 ; a la semaine 210 (vide dans 1),
+  35 morts, plus de geste ; 31 meurent. La faim ne s'aggrave pas peu a peu :
+  C'EST LA PREVISION QUI SE TROMPE jusqu'a la derniere semaine
+  (bands._provisions_steps : elle arrete le compte des morts quand
+  « l'hiver est passe et la collecte nourrit de nouveau » ; elle croyait que
+  le printemps la nourrirait ; la derniere semaine, « la collecte d'ici ne
+  la nourrit pas (10/sem. pour 49) »). PAS CORRIGE ICI : c'est la prevision
+  (les nombres), pas le temps ; dit a l'orchestrateur, avec cette mesure.
+  Ce que j'ai fait, dans ma part (l'arret) : UNE FAIM QUI S'AGGRAVE SE DIT DE
+  NOUVEAU (HUNGER_WORSE_MIN) : l'avertissement garde les morts qu'il a dites
+  ; quand la prevision en compte au moins deux fois plus (et 5 de plus), et
+  qu'un geste la sauve encore, le temps s'arrete une fois de plus. Dans ma
+  partie jouee, a l'an 5 semaine 3, la bande d'Ilta avait encore un geste
+  (« scindez-la ») : cet arret serait venu. Dans les mesures ou le joueur ne
+  fait rien, il ne change rien (260 semaines de chaque partie, avec et sans
+  lui : les memes arrets, 9 et 9 ; la prevision ne monte qu'a la semaine ou
+  le geste disparait) : il ne corrigera ce cas que quand la prevision dira
+  juste plus tot.
+  Test : test_a_hunger_that_gets_much_worse_is_told_again.
+
+17.10 JOUE (tools/partie_pilotee.py, 1536 x 864, sa_partie copiee, un APPDATA a part)
+
+  Deux parties pilotees, 58 ordres en tout (le jeu entier : l'ecran titre,
+  Continuer, le chargement, la carte), en regardant chaque image :
+  - l'ouverture des Savoirs (premier clic, rien a l'etude) : la pire image
+    19 ms (les testeurs : 127 et 165) ;
+  - l'arret de la carte « Le grand troupeau » (an 2 semaine 5), le cadre
+    autour de l'ecran ; la souris passee sur l'etiquette en allant au
+    bouton 5, puis Espace : LE PREMIER ESSAI RELANCAIT (17.1) ; corrige,
+    rejoue : « Pause : décision / Espace encore : reprendre », la date ne
+    bouge pas ; Espace encore relance. De meme a l'arret de la faim (an 4
+    semaine 17) avec Espace, et la touche 1 apres l'arret redit ;
+  - le clic sur un choix de carte : la pire image 22 ms (les testeurs : 65 a
+    97) ; une carte a sa derniere semaine s'ouvre seule (an 4 semaine 28) ;
+  - Scinder en pause : la pire image 32 ms (A : 224) ;
+  - la faim : l'arret de l'an 4 semaine 17 dit deux bandes ensemble (« la
+    faim s'annonce (2 bandes) ») ; l'an 5 semaine 3, « la faim tue (3
+    bandes) » ; la bulle de l'etiquette dit le geste ;
+  - le rond du conseil (« ½ · 2 sem. ») au meme pixel de l'an 4 semaine 13 a
+    la semaine 28, la bande et la camera immobiles ; il change quand la
+    bande change (apres Scinder) ;
+  - le Journal, l'an 5 : trois famines entremelees, trois lignes (« semaines
+    3 a 6 · 4 fois : Famine : 4 morts dans le clan de Dine », « 4 a 6 · 3
+    fois », « 4 a 5 · 2 fois ») ;
+  - la bulle du bouton 5 en pause, le pas tenu (plus de 8 sur 10) : elle ne
+    dit pas « Ici, environ » (elle ne le dit que sous 80 %, SPEED_HELD) ;
+  - les Reglages a 1024 x 640 et 1536 x 864 (une image faite a part) : les
+    deux phrases coupees, corrigees, relues.
+  Pas joue : l'exe construit (dist/Kora n'est pas reconstruit ici), un
+  testeur qui ne connait pas le code apres moi (l'orchestrateur), une
+  partie a l'an 6 en hiver a la vitesse 5 dans une vraie fenetre (le pas de
+  3,8 du testeur ; 17.8, sans fenetre seulement).
+
+17.11 LES REGLES NOUVELLES (docs/code/ajouter-un-systeme.txt, 4.1 et 4.10)
+
+  - Espace ne relance pas un arret que le joueur n'a pas vu ; « il l'a vu »
+    se fait expres (un clic, une touche, la souris POSEE sur l'etiquette).
+  - La faim n'attend pas le regroupement ; quand les morts commencent, le
+    temps s'arrete une fois, geste ou non ; une faim qui s'aggrave (deux fois
+    plus de morts prevues) se dit de nouveau. Un arret promis se mesure sur
+    les parties (les debuts de morts sans arret), pas seulement sur un test.
+  - Ce que la simulation decide ne lit pas ce que l'ecran montre (une
+    fonction « pour l'affichage » n'est jamais appelee pour une decision).
+  - Ce qui se peint une fois et coute se peint sous l'ecran de chargement.
+  - Le meme nombre s'ecrit pareil partout.
+  - Un repere ne bouge pas tant qu'il vaut ; ce que l'ecran garde, la partie
+    ne le lit jamais (l'empreinte l'a attrape, 17.5).
+  - Le journal regroupe une nouvelle qui se repete meme quand elle alterne
+    avec une autre du meme genre.
+
+17.12 CE QUI RESTE
+
+  - La prevision des morts qui se trompe jusqu'a la derniere semaine (17.9)
+    : la vraie cause du « −3, puis 31 morts » ; aux nombres.
+  - Scinder en pause a 224 ms (A) : pas reproduit (17.7 c).
+  - L'ouverture d'une carte dans partie_an6 : 55 ms (17.7 d).
+  - Le pas en hiver : 82 ms par semaine du monde a l'an 6 ; les branches
+    d'optimisation, non fusionnees, en enleveraient de l'ordre de 10 a 20
+    (17.8) ; le pas de 3,8 du testeur, dans une vraie fenetre, non mesure
+    ici.
+  - La bulle de l'etiquette de la faim coupe sa ligne (« Scinder : une
+    moitie au r... ») : aux textes coupes (l'interface).
+  - Le pas dans la bulle du bouton seulement sous 80 % de ce qu'il veut :
+    au-dessus, la bulle dit « 10 semaines par seconde » et F3 le pas tenu
+    (le meme nombre, ecrit pareil, quand les deux le disent).
+
+17.13 UN TEST QUI DEPENDAIT DE L'HORLOGE REELLE (2026-12-12)
+
+  Le defaut (l'agent de l'interface) : test_a_big_screen_that_hides_the_map_
+  stops_time_and_gives_it_back a echoue une fois sous la charge, passe trois
+  fois sur trois seul.
+  La cause : « le temps est reparti » se verifiait par une demi-seconde (ou
+  une seconde) d'images, puis « une semaine de plus ». Combien de semaines
+  une image fait depend de l'horloge reelle (sim.TickRunner.budget : le
+  calcul s'arrete apres 3 a 24 ms par image) ; sous la charge, ces images ne
+  finissaient pas une semaine. Refait a chaque fois en remplacant l'horloge
+  du moteur par une qui saute de 20 ms par lecture.
+  Le changement : _goes_on (test_pause_et_saison) fait autant d'images qu'il
+  faut pour qu'une semaine finisse, le temps jamais arrete entre-temps ; les
+  trois verifications du test l'utilisent. Avec l'horloge qui saute : passe.
+  La meme famille ailleurs : les autres « une semaine de plus » de ce fichier
+  bouclent deja jusqu'a ce qu'elle vienne ; celle de test_le_temps_et_les_
+  gestes (« Espace relance le temps », 60 images) passait sous la meme
+  charge simulee, elle boucle aussi maintenant (par prudence).

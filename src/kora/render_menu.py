@@ -272,11 +272,12 @@ VOLUME_STEP = 0.1
 # le reglage NE change PAS, en une ligne). 2026-12-10, tour 7 : la derniere
 # semaine d'une carte arrete toujours le temps (rien ne se decide a la place
 # du joueur sans lui avoir ete montre : partie.Play._week_pauses) ; la faim
-# s'annonce une fois par bande et par hiver, tant qu'un geste peut l'eviter
+# s'annonce une fois par bande et par hiver, tant qu'un geste peut l'eviter,
+# de nouveau si elle s'aggrave beaucoup, et quand les morts commencent
 # (partie.Play._hunger_warning).
 PAUSE_ROWS = (
-    ("pause_decision", "decision", "Une carte à décider arrive", "Regroupées, une saison au plus. Sa dernière semaine arrête toujours le temps : elle s'ouvre."),
-    ("pause_famine", "famine", "La faim s'annonce", "Des morts prévues, un geste possible : une fois par hiver, puis quand elles commencent."),
+    ("pause_decision", "decision", "Une carte à décider arrive", "Regroupées, une saison au plus ; sa dernière semaine l'ouvre toujours."),
+    ("pause_famine", "famine", "La faim s'annonce", "Un geste qui sauve ; une faim qui s'aggrave ; les premiers morts."),
     # 2026-12-11, tour 8 (partie.SCREEN_WORDS) : l'arbre, les grands écrans.
     ("pause_ecran", "ecran", "Un grand écran cache la carte", "Savoirs, Décisions, Pays... : le fermer relance le temps."),
 )
