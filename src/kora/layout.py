@@ -484,73 +484,93 @@ CARD_LEFT_MIN = 306
 # La souris sur la fiche ou a tant de pixels d'elle : elle reste pleine, meme
 # si sa chose passe dessous (on allait cliquer un de ses ordres).
 CARD_HOLD = 40
-# Sa chose dessous (le jeton, le but, le repere du conseil) se voit par une
-# fenetre ronde dans la fiche (render.draw_band_card ; 2026-12-11, tour 8 bis :
-# avant, la fiche entiere s'effacait, illisible, et le clic sur ce qu'on
-# voyait au travers appuyait sur un bouton). Un clic dans une fenetre ouverte
-# depuis CARD_WINDOW_HOLD secondes va a la carte ; plus jeune (ou une fenetre
-# qui vient de se fermer la), il ne fait rien (Renderer.card_through).
-CARD_WINDOW_HOLD = 0.5
-# UNE FENETRE SE LIT COMME UNE FENETRE (2026-12-12, tour 8 ter ; les deux
-# testeurs : le but de la marche sous la fiche, un trou de 18 pixels pose sur
-# le bouton « Déposer » (« Dépo● K »), pris pour une icone ; son « 2 sem. »
-# ne se voyait plus ; les autres bandes sous la fiche, pas du tout) : chaque
-# chose a vous sous une dalle (vos jetons et leur nombre, le but de la marche
-# et sa duree, le repere du conseil et son etiquette) a sa fenetre, au moins
-# WINDOW_MIN pixels de haut, WINDOW_PAD d'air autour ; deux fenetres qui se
-# touchent n'en font qu'une (slab_windows).
-WINDOW_MIN = 30
-WINDOW_PAD = 4
-# Coupee au bord de la dalle, une fenetre plus mince que tant de pixels ne
-# se fait pas (slab_windows).
-WINDOW_EDGE = 12
+# VOS CHOSES SOUS UNE DALLE ONT UN ONGLET A SON BORD (2026-12-12, tour 8
+# quater ; les deux testeurs : les fenetres rondes percees dans la fiche de la
+# bande pour montrer ce qui etait dessous, depuis le 2026-12-11, cachaient son
+# texte, « 2 anciens », « hiver ici », la puce « Arrêter ici [Q] », et la
+# moitie du bouton « Arrêter Q » : un clic sur sa moitie cachee allait a la
+# carte et n'arretait pas la marche ; dans une nouvelle, « querelle »). Une
+# dalle posee sur la carte (la fiche, une nouvelle, la colonne de gauche) se
+# lit en entier et ses boutons restent des boutons ; vos bandes, le but de la
+# marche et le repere du conseil dessous ont chacun un ONGLET hors de la
+# dalle, sur son bord le plus proche (under_tabs), sa pointe vers eux ; un
+# clic y mene la camera (et choisit la bande), jamais un ordre. Comme un
+# signe hors de l'ecran (render.Renderer._advice_edge).
+UNDER_TAB_GAP = 10  # entre la dalle et l'onglet : sa pointe
+UNDER_TAB_STEP = 8
+# Glisse le long du bord de tant de pixels au plus (de chaque cote).
+UNDER_TAB_REACH = 240
 
 
-def slab_windows(slab, things) -> list:
-    """LES FENETRES D'UNE DALLE posee sur la carte (la fiche de la bande, une
-    nouvelle) : pour chaque chose (un rectangle a l'ecran) qui la touche, un
-    rectangle agrandi de WINDOW_PAD, au moins WINDOW_MIN de haut et de large ;
-    celles qui se touchent fusionnent ; chacune coupee au bord de la dalle.
-    Rend [(x, y, w, h)] (render.Renderer._punch les dessine, card_through et
-    les nouvelles y envoient le clic a la carte)."""
-    if not slab or slab[2] <= 0 or slab[3] <= 0:
-        return []
+def _under_tab_at(slab, side: str, c: float, tw: int, th: int) -> tuple:
+    """L'onglet de taille (tw, th) sur le bord `side` de la dalle, centre en
+    c le long de ce bord (sans depasser la dalle)."""
+    sx, sy, sw, sh = slab
+    if side in ("haut", "bas"):
+        x = int(max(sx, min(sx + sw - tw, c - tw / 2)))
+        y = sy - th - UNDER_TAB_GAP if side == "haut" else sy + sh + UNDER_TAB_GAP
+        return (x, int(y), tw, th)
+    y = int(max(sy, min(sy + sh - th, c - th / 2)))
+    x = sx - tw - UNDER_TAB_GAP if side == "gauche" else sx + sw + UNDER_TAB_GAP
+    return (int(x), y, tw, th)
+
+
+def under_tabs(slabs, things, area, avoid=()) -> list:
+    """LES ONGLETS DE CE QUI EST SOUS UNE DALLE. slabs : les dalles (x, y, w,
+    h) ; things : [(cle, (x, y) son milieu a l'ecran, (largeur, hauteur) de
+    son onglet)], dans l'ordre d'importance ; area : (x0, y0, x1, y1), ou un
+    onglet peut aller ; avoid : ce qu'il ne couvre pas (les panneaux, vos
+    bandes vues, les reperes). Pour chaque chose dont le milieu est sous une
+    dalle : son onglet sur le bord de la dalle le plus proche d'elle dont le
+    dehors est libre (ni hors de area, ni sur une dalle, ni sur avoid, ni sur
+    un autre onglet), glisse le long de ce bord s'il le faut ; aucun s'il n'y
+    a nulle part la place. Rend [(cle, rect, cote, dalle)]."""
+    slabs = [tuple(int(v) for v in s) for s in slabs if s and len(s) == 4 and s[2] > 0 and s[3] > 0]
+    taken = [tuple(r) for r in avoid if r and len(r) == 4]
     out = []
-    for r in things:
-        if not r or len(r) != 4 or not _overlap(slab, r):
+    x0, y0, x1, y1 = area
+    for key, (cx, cy), (tw, th) in things:
+        slab = next((s for s in slabs if s[0] <= cx <= s[0] + s[2] and s[1] <= cy <= s[1] + s[3]), None)
+        if slab is None:
             continue
-        x, y, w, h = (int(v) for v in r)
-        x, y, w, h = x - WINDOW_PAD, y - WINDOW_PAD, w + 2 * WINDOW_PAD, h + 2 * WINDOW_PAD
-        if h < WINDOW_MIN:
-            y, h = y - (WINDOW_MIN - h) // 2, WINDOW_MIN
-        if w < WINDOW_MIN:
-            x, w = x - (WINDOW_MIN - w) // 2, WINDOW_MIN
-        out.append((x, y, w, h))
-    merged = True
-    while merged:
-        merged = False
-        for i in range(len(out)):
-            for j in range(i + 1, len(out)):
-                a, b = out[i], out[j]
-                if _overlap(a, b):
-                    x0, y0 = min(a[0], b[0]), min(a[1], b[1])
-                    x1, y1 = max(a[0] + a[2], b[0] + b[2]), max(a[1] + a[3], b[1] + b[3])
-                    out[i] = (x0, y0, x1 - x0, y1 - y0)
-                    del out[j]
-                    merged = True
+        sx, sy, sw, sh = slab
+        sides = sorted(((cy - sy, 0, "haut"), (sy + sh - cy, 1, "bas"), (cx - sx, 2, "gauche"), (sx + sw - cx, 3, "droite")))
+        found = None
+        for _d, _k, side in sides:
+            along, span = (cx, sw) if side in ("haut", "bas") else (cy, sh)
+            for k in range(int(min(span, UNDER_TAB_REACH) // UNDER_TAB_STEP) + 1):
+                for sign in ((1,) if k == 0 else (1, -1)):
+                    rect = _under_tab_at(slab, side, along + sign * k * UNDER_TAB_STEP, tw, th)
+                    if rect[0] < x0 or rect[1] < y0 or rect[0] + rect[2] > x1 or rect[1] + rect[3] > y1:
+                        continue
+                    # La pointe aussi (entre l'onglet et la dalle) : libre.
+                    reach = _grow_toward(rect, side)
+                    if any(_overlap(reach, s) for s in slabs) or any(_overlap(reach, t) for t in taken):
+                        continue
+                    found = (rect, side)
                     break
-            if merged:
+                if found:
+                    break
+            if found:
                 break
-    sx, sy, sw, sh = (int(v) for v in slab)
-    clipped = []
-    for x, y, w, h in out:
-        x0, y0 = max(x, sx), max(y, sy)
-        x1, y1 = min(x + w, sx + sw), min(y + h, sy + sh)
-        # Une lisiere (la chose a peine sous le bord, elle se voit deja) :
-        # pas de fenetre, elle se lirait comme une encoche.
-        if x1 - x0 >= WINDOW_EDGE and y1 - y0 >= WINDOW_EDGE:
-            clipped.append((x0, y0, x1 - x0, y1 - y0))
-    return clipped
+        if found is None:
+            continue
+        out.append((key, found[0], found[1], slab))
+        taken.append(_grow_toward(found[0], found[1]))
+    return out
+
+
+def _grow_toward(rect, side: str) -> tuple:
+    """L'onglet et sa pointe (UNDER_TAB_GAP - 2 pixels vers la dalle)."""
+    x, y, w, h = rect
+    g = UNDER_TAB_GAP - 2
+    if side == "haut":
+        return (x, y, w, h + g)
+    if side == "bas":
+        return (x, y - g, w, h + g)
+    if side == "gauche":
+        return (x, y, w + g, h)
+    return (x - g, y, w + g, h)
 
 
 MAP_BUTTON_W = 270

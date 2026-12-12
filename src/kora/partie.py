@@ -58,6 +58,7 @@ from src.kora.gamestate import hold_screen, human_dead, log_of
 from src.kora.globe import pixel_to_hex_globe, view_params
 from src.kora.layout import (
     band_card_hit,
+    card_covers,
     HUD_HEIGHT,
     MAP_MODES,
     menu_hit,
@@ -105,6 +106,7 @@ HOVER_QUIET_PX = 6
 # rien ne s'allume sous elle et un clic ne la touche pas (Play._on_event) ;
 # une nouvelle dit de bouger la souris. Juge sur la position, jamais sur un
 # evenement de mouvement (un mouvement de distance nulle ne la leve pas).
+STILL_CARD_NOTE = "La carte s'est ouverte sous la souris : bougez-la un peu pour choisir."
 MAX_TOASTS = 4
 # Le debut de la nouvelle du risque de disette (situations._risks : "Risque :
 # la disette. ...") : Play._live_news la tient a jour.
@@ -449,6 +451,10 @@ class Settings:
     def show(self) -> None:
         self.open = True
         self.pauses = pause_prefs()
+        # Ouverte sous la souris (le clic sur « Réglages » du menu) : rien ne
+        # s'allume ni ne se prend avant qu'elle bouge (fenetres.hold_still ;
+        # 2026-12-12, tour 8 quater).
+        fenetres.hold_still("settings")
 
     def toggle_pause(self, kind: str) -> None:
         """Une pause qui vient seule, mise ou enlevee (et enregistree)."""
@@ -459,6 +465,7 @@ class Settings:
         self.open = False
         self.drag = False
         self.director.listening = False
+        fenetres.release_still("settings")
 
     def _set(self, volume: float, on: bool | None = None) -> None:
         self.director.set_volume(volume, on)
@@ -471,6 +478,9 @@ class Settings:
         lay = getattr(renderer, "settings_hits", None) or {}
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             self.close()
+        elif event.type == pygame.MOUSEBUTTONDOWN and fenetres.still("settings", event.pos):
+            # Ouverte sous la souris immobile : ce clic ne l'a pas visee.
+            theme.mouse_note(fenetres.STILL_NOTE, event.pos)
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and lay:
             hit = render_menu.settings_hit(lay, *event.pos)
             d = self.director
@@ -517,6 +527,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # celles d'une partie : une partie neuve repart sans (app.play les
         # retient de nouveau, still_start).
         theme.hold_tips(None)
+        # De meme, ce qui s'etait ouvert sous la souris (fenetres.hold_still).
+        fenetres.release_still()
         # 60 images par seconde pour de vrai (cadence.py : pas SDL_Delay).
         self.cadence = Cadence()
         self.frame_t0 = None
@@ -2018,6 +2030,11 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.hover_quiet = tuple(pos)
         self._hover_was = (tuple(pos), True)
         theme.hold_tips(tuple(pos), HOVER_QUIET_PX)
+        # Tout l'ecran s'est ouvert sous elle (2026-12-12, tour 8 quater, joue :
+        # la souris laissee sur « Continuer » allumait l'alerte de la colonne
+        # dessous, et un second clic par reflexe la prenait) : rien ne
+        # s'allume, aucun clic n'est pris avant qu'elle bouge (fenetres).
+        fenetres.hold_still("start", pos)
 
     def event_still_click(self, event) -> bool:
         """LA CARTE OUVERTE SEULE SOUS UNE SOURIS IMMOBILE (ui["event_still"] :
@@ -2038,9 +2055,11 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         lay = self.renderer.event_hits.get("modal") if isinstance(self.renderer.event_hits, dict) else None
         if lay is None or not partie_carte.in_rect(lay["box"], *event.pos):
             return False
-        if not self.ui.get("event_still_told"):
-            self.ui["event_still_told"] = True
-            self.toast("La carte s'est ouverte sous la souris : bougez-la un peu pour choisir.")
+        # LA OU ON REGARDE (2026-12-12, tour 8 quater, le testeur A : la
+        # nouvelle arrivait en bas a droite, a 500 pixels de la carte) : une
+        # note collee a la souris (theme.mouse_note), a chaque clic perdu.
+        self.ui["event_still_told"] = True
+        theme.mouse_note(STILL_CARD_NOTE, event.pos)
         return True
 
     def _on_event(self, event):
@@ -2067,6 +2086,22 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self.left_press = None
             self.right_press = None
             return None
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button in (1, 3) and not self.settings.open and fenetres.still_click(event.pos):
+            # CE QUI S'EST OUVERT SOUS LA SOURIS IMMOBILE (une fenetre, une
+            # carte, la fiche de la bande, le menu ; fenetres.hold_still ;
+            # 2026-12-12, tour 8 quater, le testeur A : la carte ouverte par
+            # E, un choix allume, le clic sans bouger pris) : ce clic ne l'a
+            # pas visee ; la note, a la souris, dit de la bouger.
+            return None
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            # UN CLIC FAIT, LA BULLE DE CE QU'IL A CLIQUE SE TAIT jusqu'a ce que
+            # la souris bouge (2026-12-12, tour 8 quater ; joue en 1920 x 1080 :
+            # « Choisir un savoir » clique, sa bulle « Clic : l'arbre des
+            # savoirs » revenait sur le haut de l'arbre qu'il venait d'ouvrir) :
+            # elle disait ce qui vient d'etre fait (theme.hold_tips). Une bulle
+            # qui dit autre chose apres le clic (le repere d'une bande qu'il a
+            # choisie : « Clic ou Tab : y aller ») s'ouvre : same.
+            theme.hold_tips(event.pos, same=[lines for _r, lines in theme.tips_seen()])
         if self.window_grab(event):
             # La barre d'une fenetre (fenetres.py) : la saisir, la promener,
             # la poser ; rien d'autre (ni la carte, ni un ordre).
@@ -2470,6 +2505,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         ce que survole la souris, le dessin ; rend ("menu", message) pour
         quitter la partie, sinon None."""
         frame_start = time.perf_counter()
+        if not self.menu_open:
+            # Le menu ferme : sa garde de souris immobile s'en va avec lui
+            # (fenetres.hold_still ; les fenetres oublient la leur d'elles-memes).
+            fenetres.release_still("menu")
         # La camera : le zoom doux, l'elan, les fleches, le lieu demande.
         self.camera_step(dt)
         if self.state.last_trace:
@@ -2783,6 +2822,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             )
             if not self._start_frame():
                 break
+        self._chosen_band_free()
         if self.mp is not None:
             render_menu.draw_mp_overlay(self.renderer, self.mp, self.state, self.chat_text)
         self.settings.draw(self.renderer)
@@ -2868,6 +2908,34 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.globe_yaw, self.globe_pitch = self.cam_goal
         self.cam_goal = None
         return True
+
+    def _chosen_band_free(self) -> None:
+        """LA BANDE CHOISIE NE RESTE JAMAIS SOUS SA FICHE (2026-12-12, tour 8
+        quater ; le testeur A, deux fois sur deux : un clic sur la bande
+        d'Ilta, posee juste au-dessus de la fiche ; la fiche venait a sa place
+        fixe, la camera ne bougeait pas, la bande choisie et trois autres
+        passaient dessous, on ne lisait plus ce qu'on venait de choisir). A
+        l'image ou une bande devient choisie (un clic, Suivante, Scinder, une
+        alerte...), si sa fiche la couvre (layout.card_covers), la camera la
+        pose dans la place libre, comme Tab (look_band_free). C'est le geste
+        du joueur qui la deplace (il a demande cette bande) ; plus tard, une
+        bande qui marche sous sa fiche n'y fait rien (la camera ne bouge
+        jamais seule) : son repere (Tab) le dit."""
+        was = getattr(self, "_chosen_was", None)
+        now = self.selected
+        self._chosen_was = now
+        if now is None or now == was or self.cam_goal is not None:
+            return
+        band = self.state.bands.get(now)
+        if band is None or band.tribe_id != self.state.viewer or band.village:
+            return
+        r = self.renderer
+        spot = (getattr(r, "pawn_spots", None) or {}).get(band.id)
+        box = (getattr(r, "band_hits", None) or {}).get("box")
+        if spot is None or not box or box[2] <= 0:
+            return
+        if card_covers(box, spot):
+            self.look_band_free(band)
 
     def _shields_now(self) -> list:
         """Ce qui prend les clics a cette image, par-dessus la carte : la

@@ -2151,3 +2151,235 @@ sur deux ; B 7)
     « clic » n'envoie plus de mouvement de distance nulle.
   - tools/empreinte.py check empreinte.json : IDENTIQUE (robot 417 ticks,
     idle 313 ticks).
+
+16. TOUR 8 QUATER (2026-12-12) : CE QU'ON VOIT ET CE QU'ON CLIQUE
+-----------------------------------------------------------------
+Les testeurs aveugles A et B sur la fusion du tour 8 ter (rapports dans
+.claude/worktrees/_testeurs/tour8ter/A et B), puis le testeur de
+non-regression (0.35.0 contre la fusion, _testeurs/regression : « la fiche
+changeait de cote en 0.35.0, la carte restait lisible ; maintenant des
+fenetres sur son texte et sur Arreter »). Branche essai/interface4, a partir
+de 4a2d555. Deux autres chantiers en meme temps (les nombres et les conseils ;
+le temps) : pas les leurs ici.
+
+POURQUOI LA METHODE NE LES AVAIT PAS VUS (commun a tous) : ce matin, chaque
+regle a ete verifiee sur UN cas (la fenetre de la bande choisie, une carte
+rouverte SEULE, la bulle d'UN bouton), jamais sur ce qu'elle cache autour ni
+par un autre chemin (E au lieu de l'ouverture seule ; une autre bande sous le
+bouton Arreter ; une jauge sous un titre). Et l'outil de pilotage cachait le
+temps passe entre deux ordres : B a cru poser la souris AVANT que la carte se
+rouvre ; elle s'etait rouverte pendant qu'il reflechissait.
+
+16.1 LA FICHE SE LIT EN ENTIER, SES BOUTONS RESTENT DES BOUTONS (A 1, B 4 ;
+la non-regression 1a et 1b)
+  - Vu : les fenetres rondes percees dans la fiche (tour 8 bis) cachaient
+    « 2 anciens », « hiver ici », la puce « Arreter ici [Q] » et la moitie de
+    « Arreter Q » : un clic sur la moitie cachee allait a la carte (un ordre
+    de marche, sans rien dire). Une bande cliquee juste au-dessus de la
+    fiche passait SOUS sa propre fiche (deux fois sur deux).
+  - Cause : la regle « ce qui passe sous une dalle se voit par une fenetre »
+    percait la dalle a l'endroit de la chose, sans regarder ce que la dalle
+    y disait ; et la camera ne bougeait pas quand on choisissait une bande
+    la ou sa fiche s'ouvre.
+  - Pourquoi pas vu : le test de la fenetre regardait le jeton (sa couleur
+    au milieu), jamais le texte ni le bouton qu'elle couvrait.
+  - La meme famille ailleurs : les fenetres des nouvelles (draw_toasts) et
+    du bandeau d'aide (draw_card_tip), du meme code : enlevees aussi ; la
+    fenetre Tribu sur la bande du chef (B) ; le pointille sous la fiche.
+  - Correction : plus aucune fenetre (layout.slab_windows, Renderer._punch,
+    card_windows, toast_windows : enleves). Vos bandes, le bout d'une marche
+    et le repere du conseil dont le milieu est sous une dalle (la fiche, une
+    nouvelle, la colonne de gauche, la fiche du tutoriel, une fenetre
+    ouverte comme Tribu) ont un ONGLET a son bord, hors de toute dalle,
+    pointe vers eux (layout.under_tabs, Renderer.under_slabs /
+    draw_under_tabs) : le jeton et son nombre ; « Voir l'arrivée · 2
+    semaines » ; « Voir le repère · ½ · 2 sem. ». Un clic sur l'onglet
+    (MapInput.under_tab_click) mene la camera (look_band_free,
+    look_advice_free, look_free) et choisit la bande ; jamais un ordre. LA
+    BANDE CHOISIE NE RESTE JAMAIS SOUS SA FICHE : choisie la (un clic, une
+    alerte, Suivante, au chargement), la camera la pose dans la place libre
+    comme Tab (Play._chosen_band_free) ; si elle y marche ensuite (la camera
+    ne bouge jamais seule), son repere « Tab votre bande » se pose au bord de
+    la fiche, son etiquette entiere dans l'ecran.
+  - Contre la 0.35.0 (le critere : rien de pire pour un joueur) : en 0.35.0
+    la fiche changeait de place pour ne pas cacher la bande choisie et sa
+    marche (rien de cache, « Arreter » entier), mais elle sautait aussi sous
+    la souris (apres Scinder, le second clic partait sur la carte : le
+    defaut I1 du tour 7, qui a donne la place fixe voulue par le joueur,
+    « les boutons toujours au meme endroit ») et cachait les AUTRES bandes
+    sans rien dire. Maintenant : la fiche ne bouge pas et se lit en entier,
+    « Arreter » est entier et arrete ; la bande choisie n'est jamais dessous
+    quand on la choisit ; les autres bandes, le bout de la marche et le
+    repere dessous ont leur onglet. Le seul cas ou la 0.35.0 montrait plus :
+    le joueur glisse lui-meme la carte pour mettre sa bande choisie ou le
+    bout de sa marche sous la fiche ; la 0.35.0 deplacait la fiche, ici
+    l'onglet et le repere les montrent et un clic les ramene.
+  - Verifie : JOUE la sequence exacte du testeur de non-regression
+    (partie_an6, 1536 x 864, memes ordres : Scinder, la carte glissee sous
+    la fiche) : la fiche entiere, « Arrêter Q » entier, les onglets « 30 »,
+    « 14 » au-dessus et « Voir l'arrivée · 2 semaines » au-dessous ; le clic
+    du testeur (500, 790) : « Le clan s'arrête là où il est. » ; puis la
+    bande d'Ilta cliquee juste au-dessus de la fiche et la ou elle s'ouvre :
+    la camera la pose dans la place libre, les quatre bandes se voient
+    (images _testeurs/tour8quater/interface/an6reg, contre
+    _testeurs/regression/v035/an6 0005, 0006, 0011). sa_partie (1536 x 864) :
+    l'onglet de la bande du chef sous la fiche, sa bulle, le clic : elle est
+    choisie et la camera la montre, aucun ordre. 1920 x 1080 (partie_an6) :
+    une marche et trois bandes sous la fiche, les onglets, « Voir
+    l'arrivée » : la camera montre la marche entiere ; « Arrêter Q »
+    entier. Tests : test_ce_qu_on_voit_quater (cinq) ; les tests des
+    fenetres mis a la nouvelle regle.
+
+16.2 CE QUI S'OUVRE SOUS UNE SOURIS IMMOBILE ATTEND QU'ELLE BOUGE, PAR TOUS
+LES CHEMINS (B 2, A 4)
+  - Vu : B, la souris posee sur « Plus tard », la carte rouverte seule :
+    « Plus tard » allume, le clic pris. A : la carte ouverte par E sous la
+    souris immobile : un choix allume, le clic pris. La nouvelle « bougez la
+    souris » a 500 pixels de la carte.
+  - Cause : pour B, rejoue avec l'outil : la carte s'etait rouverte PENDANT
+    que le testeur reflechissait (12 s entre ses deux ordres) ; son
+    « survoler » etait venu dessus, la souris avait bouge : la regle avait
+    tenu. L'outil n'envoie pas de mouvement de trop ; il cachait le temps
+    passe. Pour A : la garde du matin exceptait la carte ouverte par E (« le
+    joueur l'a voulue ») ; la souris, elle, n'avait rien choisi.
+  - La meme famille ailleurs : toute fenetre ouverte sous la souris (Tribu
+    par sa touche, le Journal...), la fiche de la bande, le menu (Echap), les
+    Reglages ; la partie entiere qui s'ouvre sous la souris restee sur
+    « Continuer » (joue : l'alerte dessous s'allumait, un second clic
+    l'aurait prise ; sur la carte, il aurait fait marcher la bande choisie).
+  - Correction : une regle, dans fenetres.py (hold_still, still, still_box,
+    still_click, drawn) : toute fenetre placee par fenetres.place s'y
+    declare, la fiche de la bande aussi ; le menu, les Reglages et la partie
+    qui s'ouvre (Play.still_start) la notent. Tant que la souris n'a pas
+    bouge de STILL_PX pixels : pointer() la dit loin (rien ne s'allume, la
+    colonne de gauche aussi : render_objectifs._hover), aucune bulle, et un
+    clic ne fait rien (Play._on_event, Settings.handle). Ce qui le dit se
+    pose a la souris (theme.mouse_note : « Ouverte sous la souris :
+    bougez-la un peu pour choisir. » ; « La partie s'est ouverte sous la
+    souris : bougez-la un peu pour jouer. »), plus au coin de l'ecran. Pas
+    d'exception pour E. L'outil (tools/partie_pilotee) dit maintenant le
+    temps passe entre deux ordres et l'image de l'ecran au debut de l'ordre
+    (NNNN-avant.png).
+  - Verifie : JOUE (partie_an6, 1536 x 864) : la querelle de chasseurs
+    ouverte par E sous la souris immobile, rien d'allume, le clic sans
+    bouger : la note a la souris ; 22 pixels plus loin, le choix 1 s'allume ;
+    « Plus tard » ; la souris posee sur « Plus tard », le temps relance : la
+    carte rouverte seule a sa derniere semaine, « Plus tard » eteint, le
+    clic sans bouger : la note, la carte reste (la sequence de B). La partie
+    ouverte sous la souris sur une alerte : rien d'allume, le clic : la note
+    (1536 x 864) ; en 1920 x 1080, le second clic sur la carte : la note, la
+    bande ne marche pas. Le menu et les Reglages : test seulement.
+
+16.3 CE QUI CACHE AUTRE CHOSE (A 6, A 8, B 7, B 8, B 10)
+  - F3 sur l'arbre (« CE QU'IL DEMANDE ») : F3 ne se pose plus sur une
+    fenetre ouverte ni sur la colonne ; l'arbre couvrant tout l'ecran, elle
+    va dans le coin bas gauche de sa toile (qui se glisse), jamais sur le
+    detail du savoir. Joue (1920 x 1080) : la premiere fois, F3 ne se
+    montrait plus du tout (le coin cherche sous un mauvais nom) et le test
+    passait quand meme (il ne regardait F3 que si elle se voyait) ; le
+    test exige maintenant qu'elle se voie ; rejoue : dans le coin de la
+    toile, « CE QU'IL DEMANDE » entier.
+  - La bulle d'une alerte sur les alertes du dessous, la carte libre :
+    theme.tooltip(whole=) ; une bulle ne couvre rien d'autre de ce qui la
+    porte (la colonne) ; sinon a cote, a la hauteur de la souris
+    (_beside_whole). Joue (1920 x 1080 : a droite de la colonne, a la
+    hauteur de l'alerte). Test.
+  - La bulle de la jauge des vivres sur le titre de la fiche : la meme
+    regle (whole = la fiche). Joue (1920 x 1080 : au-dessus de la fiche).
+    Test (le cas du testeur : la colonne juste au-dessus de la fiche).
+  - La bulle du lieu sur les alertes (la souris la ou une alerte venait de
+    partir) : la colonne compte dans ce qu'une fiche de la carte evite
+    (Renderer.hard_rects : goal_box, alertes, pastilles d'evenement). Test.
+  - La bulle de « Pause : recherche » sur le titre de l'arbre : une bulle
+    peut se poser a cote de son etiquette, a la hauteur de la souris
+    (theme._off_slabs, « level »). Test seulement.
+  - « Voir » d'une ligne du Journal : la fiche epinglee du lieu glisse hors
+    de vos bandes (draw_inspect) ; le premier Echap l'ote, le second ferme
+    le Journal (partie_carte, pin_over). Joue (1920 x 1080). Test.
+  - Tribu sur la bande du chef : les bandes sous une fenetre ouverte ont
+    leur onglet (16.1). Le chemin pointille qui frolait un jeton : ses
+    points restent a PATH_CLEAR pixels des autres jetons et ne passent plus
+    sur leur nombre (joue en 1920 x 1080 : ils passaient sur « 14 » et
+    « 15 »). Test.
+
+16.4 LES LIGNES COUPEES (B 8)
+  - La bulle de l'etiquette d'arret (« Scinder : une moitié au r… ») : le
+    conseil en entier ; pour garder trois lignes au plus (le joueur,
+    2026-12-09), c'est le nom qui cede : sans « Le clan de », puis sans
+    nom (le clic y mene). Test (et le test des trois lignes, qui a
+    attrape la premiere version : quatre lignes avec un nom long).
+  - L'arbre (« 4 sem. en côte, vallée ou… ») : la ligne d'etat d'une carte
+    qui serait coupee passe a la ligne quand la carte a la place sous son
+    nom (le nom garde sa police et ses lignes). Test.
+  - Cherche partout (un script : chaque fiche de bande, Savoirs, Tribu,
+    Peuples, Journal, les deux parties du joueur, en 1536 x 864 et 1920 x
+    1080, theme.cuts) : une coupe de plus, « Salaison · 10 sem. près du sel,
+    ou… » (1536 x 864) : la regle redemandait au nom la police qu'il
+    choisirait dans moins de place, et refusait ; elle demande maintenant
+    seulement que le nom tienne encore au-dessus : trois lignes, entieres
+    (regarde). Reste « … et 2 autres lignes : survolez pour les lire » dans
+    le detail de l'arbre (voulu : il le dit en mots).
+
+16.5 PETITES CHOSES (B 9, B 10)
+  - L'alerte « réserve à la limite » collee a son icone : six pixels d'air
+    (render_objectifs.ALERT_TEXT_W) ; trop longue, le nom se raccourcit
+    (situations.short_who). Test.
+  - Tribu : la ligne du chef surlignee, le detail parlait d'un autre clan :
+    la bande du chef choisie, le detail parle d'elle (« le cœur de la
+    tribu ») et dit qui s'attache a elle. Joue (1920 x 1080). Test.
+  - Apres Scinder (S) sans conseil, la fiche passait sur la nouvelle
+    moitie : elle garde la bande choisie (la moitie qui part, avec le
+    conseil, reste celle que la fiche suit, comme le voulait le chantier
+    des nombres). Joue (1920 x 1080 : la fiche reste sur Ilta, 15
+    personnes). Test.
+  - L'aide du bouton Scinder restee sous la souris apres le geste : le
+    geste fait, les aides se taisent jusqu'a ce que la souris bouge
+    (theme.hold_tips). Joue (1920 x 1080 : plus de bandeau apres le clic).
+    Test. LA MEME FAMILLE, trouvee en jouant (1920 x 1080) : « Choisir un
+    savoir » clique, sa bulle (« Clic : l'arbre des savoirs ») revenait sur
+    le haut de l'arbre qu'il venait d'ouvrir. La regle est donc generale :
+    un clic fait, la bulle de ce qu'il a clique se tait jusqu'a ce que la
+    souris bouge (Play._on_event), si elle redirait la meme chose ; une
+    bulle qui dit autre chose s'ouvre (le repere d'une bande que le clic
+    a choisie : « Clic ou Tab : y aller » ; un test l'a rappele). Rejoue
+    (1920 x 1080) : la bulle avant le clic, plus rien apres, l'arbre
+    ouvert.
+
+16.6 LES REGLES (docs/code/ajouter-un-systeme.txt 4.10)
+  - Une dalle se lit en entier et ses boutons restent des boutons ; vos
+    choses dessous ont un onglet a son bord ; la bande choisie ne reste
+    jamais sous sa fiche (remplace « une dalle sur vos choses les montre par
+    des fenetres », 15.8).
+  - Ce qui s'ouvre sous une souris immobile attend qu'elle bouge, qui que
+    ce soit qui l'ouvre ; ce qui le dit se pose a la souris.
+  - Une bulle ne couvre rien d'autre de ce qui la porte.
+  - Une ligne qui dit un conseil ou une condition ne se coupe pas.
+  - Un chemin contourne les autres jetons et leurs nombres.
+
+16.7 RESTE IMPARFAIT
+  - Le joueur qui glisse lui-meme la carte pour mettre sa bande choisie
+    sous la fiche ne la voit plus sur la carte : son repere et un onglet le
+    disent (la 0.35.0 deplacait la fiche).
+  - Le chemin qui passe par la place d'une autre bande (deux bandes
+    l'une sur l'autre) : ses points s'ecartent de son jeton et de son
+    nombre, mais reprennent juste sous elle ; on peut encore croire un
+    instant que c'est elle qui part (joue, 1920 x 1080).
+  - La note « bougez la souris » se pose a la souris et peut couvrir un
+    instant une ligne voisine (elle part a 40 pixels ou apres 3 s).
+  - Un clic donne pendant que la camera sort la bande choisie de sous sa
+    fiche (une demi-seconde), la souris bougee, sur un bouton de la fiche :
+    la camera s'arrete la ou elle est (un clic arrete la camera en route,
+    partie_carte._on_click) ; la bande peut rester sous la fiche, son
+    repere le dit. Pas vu en jouant ; vu par un test.
+  - La recherche des lignes coupees a lu les deux parties du joueur, pas
+    tous les ages : un savoir d'un autre age peut encore avoir une ligne
+    trop longue pour sa carte (son texte entier au survol).
+  - Un jeton a moitie sous une fenetre (son milieu dehors) n'a pas d'onglet
+    (vu : le clan de Nearsen au bord bas de Tribu, en 1920 x 1080).
+
+16.8 HORS DE CE CHANTIER, ET LE DETERMINISME
+  - partie.py (le chantier du temps) : le plus petit changement : la garde
+    des Reglages, du menu et de la partie qui s'ouvre (fenetres), la note a
+    la souris, Play._chosen_band_free. Aucun fichier des nombres (bands.py,
+    situations.py, objectifs.py) n'est touche.
+  - tools/empreinte.py check empreinte.json : IDENTIQUE.

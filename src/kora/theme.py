@@ -805,6 +805,7 @@ def end_frame(surf, mouse=None) -> tuple | None:
                     rows += define_rows(terms, "mini" if full else "petit")
                     shown = tooltip(surf, rows, x, y + h + 4, width=420, avoid=rect, terms=False)
                     break
+        _draw_mouse_note(surf)
     finally:
         _CUTS.clear()
         _FRAME["tip"] = None
@@ -812,6 +813,56 @@ def end_frame(surf, mouse=None) -> tuple | None:
         _FRAME["slabs"] = []
     _FRAME["last"] = shown
     return shown
+
+
+# LA NOTE A LA SOURIS (2026-12-12, tour 8 quater ; le testeur A : « La carte
+# s'est ouverte sous la souris : bougez-la un peu pour choisir. » arrivait en
+# bas a droite, dans les nouvelles, a 500 pixels de la souris et de la carte :
+# on pouvait ne pas la voir). Ce qui repond a un clic qui n'a rien fait se dit
+# LA OU ON REGARDE : une petite dalle collee a la souris, par-dessus tout,
+# qui part quand la souris s'eloigne (NOTE_GONE_PX) ou au bout de NOTE_LIFE
+# secondes.
+NOTE_LIFE = 3.0
+NOTE_GONE_PX = 40
+_NOTE: dict = {"text": None, "at": (0, 0), "t": 0.0}
+
+
+def mouse_note(text: str, pos) -> None:
+    """Dire `text` a la souris (pos : ou elle a clique)."""
+    _NOTE["text"], _NOTE["at"], _NOTE["t"] = str(text), (int(pos[0]), int(pos[1])), pygame.time.get_ticks() / 1000.0
+
+
+def mouse_note_shown() -> str | None:
+    """Le texte de la note a la souris, si elle est a l'ecran (les tests)."""
+    return _NOTE["text"]
+
+
+def mouse_note_rect() -> tuple | None:
+    """Ou la note a la souris a ete dessinee la derniere fois (les tests)."""
+    return _NOTE.get("rect") if _NOTE["text"] else None
+
+
+def _draw_mouse_note(surf) -> None:
+    text = _NOTE["text"]
+    if not text:
+        return
+    mx, my = pygame.mouse.get_pos()
+    ax, ay = _NOTE["at"]
+    if pygame.time.get_ticks() / 1000.0 - _NOTE["t"] > NOTE_LIFE or abs(mx - ax) + abs(my - ay) > NOTE_GONE_PX:
+        _NOTE["text"] = None
+        return
+    f = font("petit_gras")
+    tw, th = f.size(text)
+    w, h = tw + 20, th + 10
+    sw, sh = surf.get_size()
+    # A droite et sous la pointe de la souris (le curseur fait 16 pixels) ;
+    # au bord de l'ecran, de l'autre cote.
+    x = ax + 18 if ax + 18 + w <= sw - 4 else ax - 8 - w
+    y = ay + 20 if ay + 20 + h <= sh - 4 else ay - 8 - h
+    panel(surf, (x, y, w, h), "infobulle")
+    pygame.draw.rect(surf, C.braise, (x, y, w, h), 2, border_radius=6)
+    surf.blit(f.render(text, True, C.os), (x + 10, y + 5))
+    _NOTE["rect"] = (x, y, w, h)
 
 
 def luminance(color) -> float:
@@ -1453,24 +1504,9 @@ def _chip_point(chip_) -> str | None:
     return chip_[3] if len(chip_) > 3 else None
 
 
-def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None, shun=(), keep=(), top: int = 4, terms: bool | None = None, hard=()) -> tuple | None:
-    """lines : [(texte, couleur)] ou [(texte, couleur, role)] ; le role
-    "pastilles" : une rangee de donnees (texte.chips : [(icone, texte, sens[,
-    pointe])],
-    data_chip ; a la ligne si elle ne tient pas). avoid : un
-    rectangle (le bouton survole) que la fiche ne doit jamais cacher.
-    near : la souris (mx, my) d'une fiche de la carte : elle se place par
-    place_near (jamais sur la souris ; ni sur keep, ni sur shun s'il y a
-    mieux), x et y ne comptent plus. terms : la bulle finit par la
-    definition des mots du lexique qu'elle contient (par defaut : oui, sauf
-    pour une fiche de la carte, qui reste courte). Rend le rectangle dessine."""
-    if avoid is not None and tips_held():
-        # La souris n'a pas bouge depuis que l'ecran a change sous elle.
-        return None
-    if terms is None:
-        terms = near is None
-    if terms:
-        lines = with_terms(lines)
+def _tip_rows(lines, width: int) -> list:
+    """Les rangees d'une bulle (tooltip) : [(texte, couleur, police ou None,
+    pastilles ou None)]."""
     rows = []
     for item in lines:
         txt, col = item[0], item[1]
@@ -1494,18 +1530,53 @@ def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None
         f = font("mini" if role == "pastilles" else role)
         for part in wrap(f, txt, width - 24):
             rows.append((part, col, f, None))
+    return rows
+
+
+def _tip_row_h(row) -> int:
+    return font("mini_gras").get_height() + 4 + 3 if row[3] else row[2].get_height() + 1
+
+
+def _tip_row_w(row) -> int:
+    if row[3]:
+        return sum(data_chip_w(c[1], c[2], c[0], arrow=_chip_point(c)) + 6 for c in row[3]) - 6
+    return row[2].size(row[0])[0]
+
+
+def tip_size(lines, width: int = 360, terms: bool = True) -> tuple[int, int]:
+    """La taille (largeur, hauteur) qu'aurait la bulle de ces lignes
+    (tooltip, sans la dessiner) : pour choisir sa place avant (la fiche du
+    moteur, F3, render.Renderer.draw_engine)."""
+    rows = _tip_rows(with_terms(lines) if terms else lines, width)
+    if not rows:
+        return (0, 0)
+    return (min(width, max(_tip_row_w(r) for r in rows) + 26), sum(_tip_row_h(r) for r in rows) + 14)
+
+
+def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None, shun=(), keep=(), top: int = 4, terms: bool | None = None, hard=(), whole=None) -> tuple | None:
+    """lines : [(texte, couleur)] ou [(texte, couleur, role)] ; le role
+    "pastilles" : une rangee de donnees (texte.chips : [(icone, texte, sens[,
+    pointe])],
+    data_chip ; a la ligne si elle ne tient pas). avoid : un
+    rectangle (le bouton survole) que la fiche ne doit jamais cacher.
+    near : la souris (mx, my) d'une fiche de la carte : elle se place par
+    place_near (jamais sur la souris ; ni sur keep, ni sur shun s'il y a
+    mieux), x et y ne comptent plus. terms : la bulle finit par la
+    definition des mots du lexique qu'elle contient (par defaut : oui, sauf
+    pour une fiche de la carte, qui reste courte). whole : la dalle dont la
+    chose fait partie (la fiche de la bande, la colonne de gauche) : la
+    bulle se pose a cote d'elle, a la hauteur de la souris, et ne couvre
+    rien d'elle s'il y a une place (_beside_whole). Rend le rectangle dessine."""
+    if terms is None:
+        terms = near is None
+    rows = _tip_rows(with_terms(lines) if terms else lines, width)
     if not rows:
         return
-    chip_h = font("mini_gras").get_height() + 4
-
-    def _row_h(row) -> int:
-        return chip_h + 3 if row[3] else row[2].get_height() + 1
-
-    def _row_w(row) -> int:
-        if row[3]:
-            return sum(data_chip_w(c[1], c[2], c[0], arrow=_chip_point(c)) + 6 for c in row[3]) - 6
-        return row[2].size(row[0])[0]
-
+    if avoid is not None and tips_held(tuple(row[0] for row in rows)):
+        # La souris n'a pas bouge depuis que l'ecran a change sous elle, ou
+        # depuis le clic sur ce que la bulle redirait (hold_tips, same).
+        return None
+    _row_h, _row_w = _tip_row_h, _tip_row_w
     h = sum(_row_h(row) for row in rows) + 14
     w = min(width, max(_row_w(row) for row in rows) + 26)
     sw, sh = surf.get_size()
@@ -1537,7 +1608,10 @@ def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None
         # SOURIS (2026-12-12, tour 8 ter : la bulle « Fonder le village [V] »
         # couvrait la fiche de la bande, celle d'un bouton de vitesse la fiche
         # du moteur) : set_slabs, _off_slabs.
-        x, y = _off_slabs((x, y, w, h), avoid, sw, sh)
+        x, y = _off_slabs((x, y, w, h), avoid, sw, sh, whole)
+    if whole is not None and whole[2] > 0 and overlap((x, y, w, h), whole) > (overlap((x, y, w, h), avoid) if avoid else 0):
+        # Elle couvre autre chose de la dalle que ce qu'elle explique.
+        x, y = _beside_whole((x, y, w, h), whole, sw, sh, top)
     panel(surf, (x, y, w, h), "infobulle")
     pygame.draw.line(surf, C.braise, (x + 3, y + 6), (x + 3, y + h - 7), 2)
     yy = y + 7
@@ -1596,25 +1670,34 @@ def fit_list(font, head: str, names: list, width: int) -> str:
     return head + ", ".join(shown)
 
 
-_STILL: dict = {"at": None, "px": 6}
+_STILL: dict = {"at": None, "px": 6, "same": None}
 
 
-def hold_tips(pos, px: int = 6) -> None:
+def hold_tips(pos, px: int = 6, same=None) -> None:
     """UNE SOURIS QUI N'A RIEN VISE (2026-12-12, tour 8 ter) : la partie
     s'ouvre sous elle (app.play). Tant qu'elle n'a pas bouge de px pixels
     depuis pos, aucune bulle d'une chose survolee (tooltip, avoid) ne s'ouvre
-    (tips_held) ; elle bouge : c'est fini."""
+    (tips_held) ; elle bouge : c'est fini. same (tour 8 quater, un clic :
+    Play._on_event) : seulement les bulles qui rediraient ce qui etait a
+    l'ecran au clic (leurs lignes, tips_seen) ; une bulle qui dit autre chose
+    (le repere d'une bande, choisie par ce clic : « Clic ou Tab : y aller »)
+    s'ouvre."""
     _STILL["at"], _STILL["px"] = (tuple(pos) if pos is not None else None), px
+    _STILL["same"] = None if same is None else {tuple(k) for k in same}
 
 
-def tips_held() -> bool:
-    """Les bulles attendent-elles que la souris bouge (hold_tips) ?"""
+def tips_held(key=None) -> bool:
+    """Les bulles attendent-elles que la souris bouge (hold_tips) ? key :
+    les lignes de la bulle qui voudrait s'ouvrir."""
     at = _STILL["at"]
     if at is None:
         return False
     mx, my = pygame.mouse.get_pos()
     if abs(mx - at[0]) + abs(my - at[1]) > _STILL["px"]:
         _STILL["at"] = None
+        return False
+    same = _STILL.get("same")
+    if same is not None and key is not None and tuple(key) not in same:
         return False
     return True
 
@@ -1661,7 +1744,36 @@ def free_spot(boxes, owner=None, others=None):
     return (best[1], best[0]) if best else (None, 0)
 
 
-def _off_slabs(box, avoid, sw: int, sh: int) -> tuple[int, int]:
+def _beside_whole(box, whole, sw: int, sh: int, top: int) -> tuple[int, int]:
+    """UNE DALLE SE LIT EN ENTIER (2026-12-12, tour 8 quater, les deux
+    testeurs : la bulle de la jauge des vivres posee sur le titre de la fiche
+    (« Bande · 40 personnes ») ; la bulle d'une alerte sur les alertes du
+    dessous, la carte libre a droite). La bulle d'une chose de la dalle
+    `whole` (la fiche, la colonne) se pose hors d'elle : a sa droite ou a sa
+    gauche a la hauteur de la souris, au-dessus ou dessous a son aplomb ; la
+    place libre (sans autre dalle) la plus pres de la souris ; aucune hors de
+    l'ecran : la place d'origine."""
+    x, y, w, h = box
+    mx, my = pygame.mouse.get_pos()
+    wx, wy, ww, wh = whole
+    level = max(top, min(my - 12, sh - h - 4))
+    plumb = max(4, min(mx - w // 2, sw - w - 4))
+    others = [r for r in slabs() if not _holds(whole, r)]
+    best = None
+    for px, py in ((wx + ww + 8, level), (wx - w - 8, level), (plumb, wy - h - 8), (plumb, wy + wh + 8)):
+        if px < 4 or px + w > sw - 4 or py < top or py + h > sh - 4:
+            continue
+        cand = (px, py, w, h)
+        if overlap(cand, whole):
+            continue
+        hidden = sum(overlap(cand, r) for r in others)
+        score = (hidden > 0, _gap(cand, mx, my), hidden)
+        if best is None or score < best[0]:
+            best = (score, px, py)
+    return (best[1], best[2]) if best is not None else (x, y)
+
+
+def _off_slabs(box, avoid, sw: int, sh: int, whole=None) -> tuple[int, int]:
     """Une bulle posee a cote de ce qu'elle explique (avoid) qui couvre une
     dalle de l'image (set_slabs : une autre que celle qui porte avoid, ou
     une de vos bandes) : une autre place a cote d'avoid (a droite, a gauche,
@@ -1689,8 +1801,17 @@ def _off_slabs(box, avoid, sw: int, sh: int) -> tuple[int, int]:
         cand = (px, py, w, h)
         if overlap(cand, avoid) or (px <= mx < px + w and py <= my < py + h):
             continue
+        if whole is not None and overlap(cand, whole) > overlap(cand, avoid):
+            continue
         gap = _gap(cand, mx, my)
-        if gap > NEAR_MOUSE:
+        # A COTE DE LA CHOSE, A LA HAUTEUR DE LA SOURIS (2026-12-12, tour 8
+        # quater, le testeur B : la bulle d'une alerte, tiree pres de la
+        # souris, se posait sur les alertes du dessous, la carte libre a
+        # droite) : juste a droite ou a gauche de ce qu'elle explique, a la
+        # hauteur de la souris posee dessus, elle est pres de ce qu'on
+        # regarde, meme si la chose est large (une ligne de la colonne).
+        level = py <= my <= py + h and ax <= mx <= ax + aw and px in (ax + aw + 8, ax - w - 8)
+        if gap > NEAR_MOUSE and not level:
             continue
         # Libre d'abord ; sinon celle qui en couvre le moins (moins que la
         # place d'origine), la plus pres de la souris.

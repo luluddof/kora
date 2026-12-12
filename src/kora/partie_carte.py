@@ -32,6 +32,7 @@ import pygame
 from src.kora import (
     battle as _battle,
     chiefs,
+    fenetres,
     francais,
     commands,
     diplo,
@@ -53,6 +54,7 @@ from src.kora import (
     glisse,
     objectifs,
     situations,
+    theme,
 )
 from src.kora.globe import (
     HEX_ROW_SHIFT,
@@ -870,6 +872,13 @@ class MapInput:
         if target is None or target not in self.state.bands:
             return
         band = self.state.bands[target]
+        if band_id is None:
+            # LE GESTE FAIT, SON AIDE SE TAIT (2026-12-12, tour 8 quater, le
+            # testeur B : apres Scinder, la souris restee sur le bouton, son
+            # aide disait encore « menez-en une ailleurs ») : les aides et les
+            # bulles de ce qui est sous la souris attendent qu'elle bouge
+            # (theme.hold_tips ; Renderer._band_card_body).
+            theme.hold_tips(pygame.mouse.get_pos())
         if action == "camp" and band_id is None and self.camp_lift(band):
             return
         if action == "village":
@@ -904,6 +913,14 @@ class MapInput:
                 self.toast(res["msg"])
             elif band_id is None and res["sel"] is not None:
                 self.selected = res["sel"]
+                if action == "split" and goes is None and target in self.state.bands:
+                    # SANS CONSEIL, LA BANDE CHOISIE LE RESTE (2026-12-12, tour 8
+                    # quater, le testeur B : Scinder sur place, la fiche passait
+                    # sur la nouvelle moitie, pas sur la bande du chef choisie ;
+                    # Tab pour revenir). Aucune moitie ne part : la fiche ne
+                    # change pas de bande. Sur conseil, elle passe a celle qui
+                    # part (goes, plus bas).
+                    self.selected = target
                 if goes is not None and res["sel"] != target and target in self.state.bands:
                     pair = (target, res["sel"])
                     self.selected = pair[goes]
@@ -977,6 +994,23 @@ class MapInput:
         if picked is not None and picked[0] == band_id and self.now - picked[1] < PICK_DOUBLE:
             return
         self.find_band(band_id)
+
+    def under_tab_click(self, kind: str, what) -> None:
+        """Un clic sur l'onglet d'une chose sous une dalle (la fiche de la
+        bande, une nouvelle, la colonne ; Renderer.draw_under_tabs) : une de
+        vos bandes est choisie et la camera la pose dans la place libre
+        (find_band, comme Tab) ; le bout de la marche ou le repere du conseil :
+        la camera y va (look_free, look_advice_free). Jamais un ordre."""
+        if kind == "band":
+            self.find_band(what)
+        elif kind == "advice":
+            self.look_advice_free(what.get("band"), what["hex"])
+        elif kind == "goal":
+            band = self.state.bands.get(what.get("band"))
+            if band is not None:
+                end = self.band_marks(band)
+                if end:
+                    self.look_free(*end[0], marks=[glisse.shown_point(self.state, band)])
 
     def find_band(self, band_id) -> None:
         """Aller a une bande (Tab, le repere au bord de la planete) : elle
@@ -1167,6 +1201,12 @@ class MapInput:
                 screens.close_all(self.ui)
             elif self.open_fight is not None:
                 self.open_fight = None
+            elif self.pinned_hex is not None and self.side_panel and getattr(self, "pin_over", None) == (self.side_panel, self.pinned_hex):
+                # La fiche d'un lieu epinglee par « Voir » d'une ligne du
+                # panneau ouvert : la derniere venue, elle part la premiere
+                # (ScreenClicks.show_place_free ; 2026-12-12, tour 8 quater).
+                self.pinned_hex = None
+                self.pin_over = None
             elif self.side_panel:
                 self.side_panel = None
             elif self.pinned_hex is not None:
@@ -1177,6 +1217,10 @@ class MapInput:
                 self.selected = None
             else:
                 self.menu_open = True
+                # Ouvert sous la souris immobile : rien ne s'allume ni ne se
+                # prend avant qu'elle bouge (fenetres.hold_still ; 2026-12-12,
+                # tour 8 quater).
+                fenetres.hold_still("menu")
         elif self.menu_open or self.ui["event_open"] is not None or self.ui["found"] is not None or self.ui["situation_open"] is not None:
             pass
         elif self.side_panel == "savoirs" and event.key in (
@@ -1275,8 +1319,11 @@ class MapInput:
         elif event.key == pygame.K_e:
             waiting = [p for p in events.pending(self.state, self.state.viewer) if p.uid not in self.ui["answered"]]
             if waiting:
+                # Ouverte par E, la souris ou qu'elle soit : sous elle, elle
+                # attend qu'elle bouge, comme une carte ouverte seule
+                # (2026-12-12, tour 8 quater, le testeur A : un choix allume,
+                # le clic sans bouger pris ; open_event, event_still_click).
                 self.open_event(waiting[0].uid)
-                self.ui["event_still"] = None
         elif event.key in (
             pygame.K_1,
             pygame.K_2,
@@ -1447,8 +1494,9 @@ class MapInput:
                 None,
             ) if isinstance(self.renderer.event_hits, dict) else None
             if card_uid is not None:
+                # Sa pastille : la carte s'ouvre au milieu ; si elle couvre
+                # la souris, elle attend qu'elle bouge (open_event).
                 self.open_event(card_uid)
-                self.ui["event_still"] = None
                 return None
             finder = getattr(self.renderer, "finder", None)
             if finder is not None and in_rect(finder[0], mx, my):
@@ -1461,22 +1509,14 @@ class MapInput:
                 # ordonne (2026-12-11, tour 8 bis).
                 self.look_advice_free(self.selected, edge[1])
                 return None
-            # CE QU'ON VOIT EST CE QU'ON CLIQUE (2026-12-11, tour 8 bis, le
-            # testeur A : la fiche effacee laissait voir le but de la marche,
-            # le clic sur lui a leve le camp). La fiche de la bande ne s'efface
-            # plus : ce qui est a elle dessous se voit par une FENETRE ronde
-            # (Renderer.card_windows ; de meme sous les nouvelles : toast_windows) ;
-            # un clic dans une fenetre, la depuis
-            # FRESH_CARD, va a la carte ; une fenetre qui vient de s'ouvrir ou
-            # de se fermer sous la souris : rien (Renderer.card_through).
-            through = self.renderer.card_through(mx, my, self.now) if hasattr(self.renderer, "card_through") else None
-            if through == "wait":
+            tab = next((t for t in (getattr(self.renderer, "under_tabs", None) or ()) if in_rect(t[0], mx, my)), None)
+            if tab is not None:
+                # L'ONGLET D'UNE CHOSE SOUS UNE DALLE (Renderer.draw_under_tabs ;
+                # 2026-12-12, tour 8 quater : plus de fenetre percee dans la
+                # fiche, qui cachait son texte et la moitie de ses boutons) :
+                # la camera y va, la bande est choisie ; jamais un ordre.
+                self.under_tab_click(tab[1], tab[2])
                 return None
-            if through == "map":
-                if defer:
-                    self.left_press = {"at": (mx, my), "shift": bool(pygame.key.get_mods() & pygame.KMOD_SHIFT)}
-                    return None
-                return self.click_map(mx, my, bool(pygame.key.get_mods() & pygame.KMOD_SHIFT))
             if self.open_fight is None:
                 hit_toast = toast_hit(self.renderer.toast_hits, mx, my)
                 if hit_toast is not None:

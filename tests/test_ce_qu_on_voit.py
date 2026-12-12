@@ -174,15 +174,18 @@ def test_a_click_on_the_goal_seen_through_the_card_never_lifts_the_camp():
     _click(play, at)
     here = sites.own_site_at(st, band)
     assert here is not None and here.kind == "camp", "le clic sur le but vu ne leve pas le camp"
-    assert r.card_windows, "le but sous la fiche se voit par une fenetre"
-    assert any(w[0] <= at[0] <= w[0] + w[2] and w[1] <= at[1] <= w[1] + w[3] for w in r.card_windows)
+    # DEPUIS LE TOUR 8 QUATER (2026-12-12) : la fiche reste pleine, le clic
+    # est pour son bouton (lever le camp se confirme d'abord) ; le but
+    # dessous a un onglet a son bord.
+    assert any(t[1] == "goal" for t in r.under_tabs), ("un onglet pour le but sous la fiche", r.under_tabs)
 
 
-def test_a_window_that_just_opened_under_the_mouse_takes_no_click():
-    """Une bande qui marche sous les boutons : la fenetre de son jeton
-    s'ouvre sous la souris qui allait cliquer « Scinder » ; ce clic ne donne
-    ni l'ordre du bouton, ni un ordre sur la carte (rien n'a eu le temps de
-    se voir)."""
+def test_a_band_passing_under_a_button_never_changes_it():
+    """Une bande qui marche sous les boutons de la fiche. Au tour 8 bis, la
+    fenetre de son jeton s'ouvrait sous la souris qui allait cliquer
+    « Scinder », et le clic n'etait plus pour le bouton. DEPUIS LE TOUR 8
+    QUATER (2026-12-12) : la fiche reste pleine, le bouton reste un bouton ;
+    le clic scinde (une fois), la bande choisie le reste."""
     st, play, band, other = _two_bands()
     r = play.renderer
     pygame.mouse.set_pos((W // 2 + 300, 160))
@@ -193,13 +196,11 @@ def test_a_window_that_just_opened_under_the_mouse_takes_no_click():
     pygame.mouse.set_pos(at)
     _frames(play, 30)
     n = len(st.bands)
-    _pawn_at(play, band, at)
+    _pawn_at(play, other, at)
     _ev(play, pygame.MOUSEBUTTONDOWN, at)
     _ev(play, pygame.MOUSEBUTTONUP, at)
     _frames(play, 3)
-    assert len(st.bands) == n, "pas de scission"
-    assert play.selected == band.id, "la bande reste choisie"
-    assert r.card_windows, "le jeton se voit par sa fenetre"
+    assert len(st.bands) == n + 1, "le bouton scinde"
 
 
 def test_lifting_a_camp_asks_first():
@@ -268,7 +269,10 @@ def test_an_event_card_opening_under_the_mouse_takes_no_reflex_click():
     assert play.ui["event_open"] == uid, "E l'ouvre"
     _ev(play, pygame.MOUSEBUTTONDOWN, at)
     _frames(play, 2)
-    assert play.ui["event_open"] != uid, "ouverte par E : le clic est pour elle"
+    # DEPUIS LE TOUR 8 QUATER (2026-12-12, le testeur A : ouverte par E sous
+    # la souris immobile, un choix allume, le clic sans bouger pris) :
+    # ouverte par E aussi, elle attend que la souris bouge.
+    assert play.ui["event_open"] == uid, "ouverte par E sous la souris immobile : le clic sans bouger ne la touche pas"
 
 
 # --- I3 : le repere du conseil et la bande, jamais caches --------------------------------------
@@ -351,8 +355,10 @@ def test_going_to_see_a_band_keeps_its_marker_out_of_the_news():
 
 def test_your_band_under_the_news_shows_through_and_a_click_takes_it():
     """Le testeur A : les nouvelles en bas a droite cachaient une de ses
-    bandes (on ne voyait que le haut de son jeton). Sous une nouvelle, votre
-    bande se voit par une fenetre ; un clic sur elle la choisit."""
+    bandes (on ne voyait que le haut de son jeton). DEPUIS LE TOUR 8 QUATER
+    (2026-12-12 : une fenetre percee dans une nouvelle cachait ses mots) :
+    la nouvelle reste entiere, la bande dessous a un onglet a son bord ; un
+    clic sur l'onglet la choisit."""
     st, play, band, other = _two_bands()
     r = play.renderer
     play.toasts.append({"text": "Une nouvelle d'essai, assez longue pour couvrir un jeton.", "age": 0.0, "seq": -1, "hex": band.position,
@@ -363,14 +369,12 @@ def test_your_band_under_the_news_shows_through_and_a_click_takes_it():
     spot = (rect[0] + rect[2] // 2, rect[1] + rect[3] // 2)
     _pawn_at(play, other, spot)
     _frames(play, 40)
-    pawn = _pawn(play, other)
-    color = r._people_color(st, other.tribe_id)
-    got = r.screen.get_at((int(pawn[0]), int(pawn[1])))[:3]
-    assert sum(abs(a - b) for a, b in zip(got, color[:3])) < 60, ("le jeton se voit sous la nouvelle", got, color)
-    assert r.toast_windows
-    play.now += 0.0
-    _click(play, (int(pawn[0]), int(pawn[1])))
-    assert play.selected == other.id, "le clic sur la bande vue la choisit"
+    tab = next((t for t in r.under_tabs if t[1] == "band" and t[2] == other.id), None)
+    assert tab is not None, ("un onglet pour la bande sous la nouvelle", r.under_tabs)
+    assert not theme.overlap(tab[0], rect), "l'onglet est hors de la nouvelle"
+    play.now += 2.0
+    _click(play, _middle(tab[0]))
+    assert play.selected == other.id, "le clic sur l'onglet la choisit"
 
 
 def test_the_news_under_the_mouse_never_leave_holes(monkeypatch):

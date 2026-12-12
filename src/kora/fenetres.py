@@ -46,6 +46,11 @@ LES REGLES :
   - le geste se voit sans phrase : une poignee de points en haut de la
     barre (grip), qui s'eclaire sous la souris ; le curseur devient la
     croix de deplacement (cursor) ;
+  - CE QUI S'OUVRE SOUS UNE SOURIS IMMOBILE ATTEND QU'ELLE BOUGE (2026-12-12,
+    tour 8 quater) : toute fenetre placee ici (place -> drawn), la fiche de
+    la bande, le menu et les Reglages (hold_still) ; tant que la souris n'a
+    pas bouge de STILL_PX pixels, pointer() la dit loin et still_click()
+    avale le clic, avec une note a la souris (theme.mouse_note) ;
   - interface seulement : la simulation n'en sait rien, aucune commande.
 """
 
@@ -170,6 +175,9 @@ def place(r, key: str, lay: dict, hit=None, bg=("panel",), bar: int = BAR_H, onl
         wins = r.windows = {}
     wins.pop(key, None)
     wins[key] = Win(key, tuple(nb), (nb[0], nb[1], nb[2], min(bar, nb[3])), tuple(box), (dx, dy), hit, tuple(bg))
+    # Ouverte a l'instant sous la souris : elle attend qu'elle bouge
+    # (hold_still ; 2026-12-12, tour 8 quater).
+    drawn(key, nb)
     # Ce qui se dessine maintenant (cette fenetre, et ce qui suit jusqu'a la
     # prochaine) est-il sous une fenetre dessinee plus tard ? (pointer)
     _BLOCK["on"] = _later_covers(r, key, *pygame.mouse.get_pos())
@@ -206,8 +214,126 @@ def _later_covers(r, key: str, x: float, y: float) -> bool:
 
 def pointer() -> tuple:
     """La souris pour ce qui se dessine maintenant : loin (FAR) si une
-    fenetre dessinee plus tard la couvre (place, frame_start)."""
-    return FAR if _BLOCK["on"] else pygame.mouse.get_pos()
+    fenetre dessinee plus tard la couvre (place, frame_start), ou si elle
+    est dans une chose ouverte sous elle, immobile depuis (still_box)."""
+    if _BLOCK["on"]:
+        return FAR
+    mx, my = pygame.mouse.get_pos()
+    return FAR if still_box(mx, my) is not None else (mx, my)
+
+
+# CE QUI S'OUVRE SOUS UNE SOURIS IMMOBILE ATTEND QU'ELLE BOUGE (2026-12-12,
+# tour 8 quater ; le testeur A : une carte ouverte par la touche E, la souris
+# au milieu de l'ecran : un choix allume, le clic sans bouger l'a pris ; la
+# garde du matin ne valait que pour une carte ouverte SEULE). Une fenetre
+# (place), la fiche de la bande qui apparait, le menu, les Reglages : ouverts
+# sous la souris, ils la notent (hold_still) ; tant qu'elle n'a pas bouge de
+# STILL_PX pixels, rien ne s'allume dedans (pointer : loin), aucune bulle ne
+# s'ouvre (theme.hold_tips) et un clic dedans ne fait rien (still_click :
+# partie.Play._on_event) ; une note, a la souris, dit de la bouger
+# (theme.mouse_note). Jugee sur la POSITION, jamais sur une minuterie ni sur
+# un evenement de mouvement (2026-12-12, tour 8 ter : l'outil de pilotage
+# envoyait des mouvements de distance nulle). Peu importe comment elle s'est
+# ouverte : seule (sa derniere semaine, la suivante d'une chaine), par une
+# touche (E, T, J...), ou par un clic ailleurs qui l'ouvre sous la souris
+# (l'alerte « Aucun savoir à l'étude » ouvre l'arbre par-dessus elle).
+STILL_PX = 6
+# Une fenetre absente de l'ecran depuis tant de secondes, revenue : ouverte
+# de nouveau (place).
+STILL_GONE = 0.25
+STILL_NOTE = "Ouverte sous la souris : bougez-la un peu pour choisir."
+# Ce que la note dit quand c'est la partie entiere qui s'est ouverte sous
+# elle (Play.still_start : un second clic sur « Continuer » aurait fait
+# marcher la bande choisie, ou pris l'alerte dessous).
+STILL_NOTES = {"start": "La partie s'est ouverte sous la souris : bougez-la un peu pour jouer."}
+# cle -> [(x, y) de la souris a l'ouverture, la boite (x, y, w, h) ou None]
+_STILL: dict = {}
+# cle -> l'instant ou la fenetre a ete dessinee la derniere fois (place).
+_SEEN: dict = {}
+
+
+def _now() -> float:
+    return pygame.time.get_ticks() / 1000.0
+
+
+def hold_still(key: str, pos=None, box=None) -> None:
+    """`key` vient de s'ouvrir sous la souris (pos : ou elle etait ; box :
+    ce qu'il couvre, ou None pour tout l'ecran : le menu)."""
+    at = tuple(pos) if pos is not None else tuple(pygame.mouse.get_pos())
+    if box is not None and not _inside(box, *at):
+        return
+    _STILL[key] = [at, tuple(box) if box is not None else None]
+    theme.hold_tips(at, STILL_PX)
+
+
+def _moved(at, x: float, y: float) -> bool:
+    return abs(x - at[0]) + abs(y - at[1]) > STILL_PX
+
+
+def still(key: str, pos=None) -> bool:
+    """`key` attend-il encore que la souris bouge ? Elle s'est eloignee de
+    plus de STILL_PX pixels du point d'ouverture : c'est fini, pour de bon."""
+    held = _STILL.get(key)
+    if held is None:
+        return False
+    x, y = pos if pos is not None else pygame.mouse.get_pos()
+    if _moved(held[0], x, y):
+        _STILL.pop(key, None)
+        return False
+    return True
+
+
+def release_still(key: str | None = None) -> None:
+    """Oublier une garde (la chose s'est fermee), ou toutes (None)."""
+    if key is None:
+        _STILL.clear()
+        _SEEN.clear()
+    else:
+        _STILL.pop(key, None)
+
+
+def still_box(x: float, y: float) -> str | None:
+    """La chose ouverte sous la souris immobile qui couvre ce point (sa
+    cle), ou None. Celles que la souris a quittees sont oubliees, et les
+    fenetres qui ne sont plus dessinees (fermees : STILL_GONE)."""
+    mx, my = pygame.mouse.get_pos()
+    now = _now()
+    for key in list(_STILL):
+        at, box = _STILL[key]
+        if _moved(at, mx, my) or (key in _SEEN and now - _SEEN[key] > STILL_GONE):
+            _STILL.pop(key, None)
+            continue
+        if box is None or _inside(box, x, y):
+            return key
+    return None
+
+
+def still_click(pos) -> bool:
+    """Un clic en `pos` tombe-t-il dans une chose ouverte sous la souris
+    immobile ? Oui : il ne fait rien (il n'a pas vise ce qui s'est ouvert),
+    et la note, a la souris, dit de la bouger."""
+    key = still_box(*pos)
+    if key is None:
+        return False
+    theme.mouse_note(STILL_NOTES.get(key, STILL_NOTE), pos)
+    return True
+
+
+def drawn(key: str, box) -> None:
+    """Une chose dessinee a cette image (une fenetre : place ; la fiche de
+    la bande : render.Renderer.draw_band_card) : ouverte a l'instant si elle
+    n'etait pas a l'ecran (STILL_GONE) ; sous la souris, elle la note
+    (hold_still). Sa boite suit (une fenetre qu'on promene). Une fiche qui
+    change de bande sans partir n'est pas ouverte de nouveau (Suivante se
+    reclique : partie_carte.FRESH_CARD garde le double clic)."""
+    now = _now()
+    last = _SEEN.get(key)
+    _SEEN[key] = now
+    if key in _STILL:
+        _STILL[key][1] = tuple(box)
+        return
+    if last is None or now - last > STILL_GONE:
+        hold_still(key, None, box)
 
 
 def is_moved(r, key: str) -> bool:

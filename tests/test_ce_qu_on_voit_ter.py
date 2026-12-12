@@ -57,7 +57,8 @@ def test_a_click_on_your_marching_band_never_stops_it():
     _frames(play, 40)
     pawn = _pawn(play, band)
     at = (int(pawn[0]), int(pawn[1]))
-    assert any(w[0] <= at[0] <= w[0] + w[2] and w[1] <= at[1] <= w[1] + w[3] for w in r.card_windows), "vue par sa fenetre"
+    # DEPUIS LE TOUR 8 QUATER : la fiche reste pleine (plus de fenetre) ; le
+    # clic tombe sur la fiche, il ne defait rien non plus.
     path = list(band.path)
     play.now += 2.0
     _click(play, at)
@@ -127,7 +128,12 @@ def test_a_card_reopened_under_a_still_mouse_waits_for_the_mouse_to_move():
         _frames(play, 3)
         _still_click(play, at)
         assert play.ui["event_open"] == uid, f"un clic sans bouger, {wait} s apres : la carte reste"
-    assert any("bougez" in t["text"] for t in play.toasts), "une nouvelle dit pourquoi"
+    # DEPUIS LE TOUR 8 QUATER (le testeur A : la nouvelle arrivait a 500
+    # pixels de la carte) : une note a la souris, la ou on regarde.
+    from src.kora import theme as theme_
+    _frames(play, 1)
+    assert theme_.mouse_note_shown() and "bougez" in theme_._NOTE["text"], "une note, à la souris, dit pourquoi"
+    assert theme_._gap(theme_.mouse_note_rect(), *at) <= 40
     # La souris bougee (au-dela de quelques pixels), puis revenue : le clic est pour elle.
     _ev(play, "move", (at[0] + 20, at[1] + 4))
     _frames(play, 2)
@@ -343,28 +349,27 @@ def test_an_advice_marker_off_screen_is_a_tab_at_the_screen_edge_not_a_marker_on
 # --- 4 : une fenetre se lit comme une fenetre ; toutes vos bandes ------------------------------
 
 
-def test_a_slab_window_is_big_enough_and_merges_what_goes_together():
-    """La fenetre du but sous la fiche : un trou de 18 pixels pose sur le
-    bouton « Déposer », pris pour une icone ; « 2 sem. » a cote, pas vu.
-    Chaque chose a sa fenetre d'au moins WINDOW_MIN pixels, et le but et sa
-    duree, qui se touchent, n'en font qu'une."""
-    from src.kora.layout import WINDOW_MIN, slab_windows
+def test_things_under_a_slab_get_tabs_outside_it_that_never_overlap():
+    """DEPUIS LE TOUR 8 QUATER (2026-12-12 ; les fenetres percees dans la
+    fiche cachaient son texte) : chaque chose dont le milieu est sous une
+    dalle a un onglet hors d'elle, a son bord ; deux onglets ne se touchent
+    pas ; une chose hors de la dalle n'en a pas."""
+    from src.kora.layout import under_tabs
     slab = (12, 480, 570, 330)
-    goal = (300, 700, 18, 18)
-    label = (322, 702, 44, 16)
-    far = (500, 520, 20, 20)
-    wins = slab_windows(slab, [goal, label, far, (900, 100, 20, 20)])
-    assert len(wins) == 2, wins
-    for w in wins:
-        assert w[2] >= WINDOW_MIN and w[3] >= WINDOW_MIN, w
-    both = next(w for w in wins if w[0] <= goal[0] and goal[0] + goal[2] <= w[0] + w[2])
-    assert both[0] <= label[0] and label[0] + label[2] <= both[0] + both[2], "le but et sa durée ensemble"
+    things = [("but", (300, 709), (120, 22)), ("duree", (330, 712), (90, 22)), ("loin", (900, 100), (60, 22))]
+    tabs = under_tabs([slab], things, (6, 60, 1460, 858))
+    keys = [t[0] for t in tabs]
+    assert "loin" not in keys and "but" in keys and "duree" in keys, keys
+    from src.kora import theme
+    for _k, rect, _side, _s in tabs:
+        assert not theme.overlap(rect, slab), rect
+    assert not theme.overlap(tabs[0][1], tabs[1][1]), tabs
 
 
-def test_every_band_of_yours_under_the_card_is_seen_through_a_window():
-    """Le testeur A : seule la bande choisie avait sa fenetre ; un autre clan
-    passe sous la fiche ne se voyait pas du tout. Toutes vos bandes sous la
-    fiche se voient, chacune par sa fenetre (et sous les nouvelles)."""
+def test_every_band_of_yours_under_the_card_has_a_tab():
+    """Le testeur A : seule la bande choisie se voyait ; un autre clan passe
+    sous la fiche, pas du tout. DEPUIS LE TOUR 8 QUATER : chacune de vos
+    bandes sous la fiche a son onglet a son bord."""
     st, play, band, other = _two_bands()
     r = play.renderer
     pygame.mouse.set_pos((W // 2 + 300, 160))
@@ -378,7 +383,7 @@ def test_every_band_of_yours_under_the_card_is_seen_through_a_window():
     at = (int(pawn[0]), int(pawn[1]))
     box = r.band_hits["box"]
     assert box[0] <= at[0] <= box[0] + box[2] and box[1] <= at[1] <= box[1] + box[3], "l'autre clan est sous la fiche"
-    assert any(w[0] <= at[0] <= w[0] + w[2] and w[1] <= at[1] <= w[1] + w[3] for w in r.card_windows), ("vu par une fenetre", r.card_windows, at)
+    assert any(t[1] == "band" and t[2] == other.id for t in r.under_tabs), ("son onglet", r.under_tabs)
 
 
 # --- 5 : une bulle ne se pose pas sur ce qu'on lit a cote -------------------------------------
@@ -426,7 +431,7 @@ def test_the_help_strip_of_a_card_button_leaves_the_column_and_your_band(monkeyp
     pawn = _pawn(play, band)
     seen = (int(pawn[0]) - 8, int(pawn[1]) - 8, 16, 16)
     covered = theme_overlap(strip, seen)
-    assert not covered or any(theme_overlap(w, seen) for w in getattr(r, "card_hint_windows", [])), ("la bande se voit", strip, pawn)
+    assert not covered, ("la bande se voit", strip, pawn)
     column = r.goal_box
     if column:
         assert theme_overlap(strip, column) == 0, ("pas sur la colonne", strip, column)
