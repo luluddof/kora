@@ -854,7 +854,7 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> None:
     world = lay["world"]
     fp = _fingerprint(state, tribe)
     states = _states(state, world, fp)
-    _header(r, state, tribe, lay, states, title_font, head_font)
+    _header(r, state, tribe, lay, states, title_font, head_font, pick)
     if lay.get("tabs"):
         _tabs(r, lay, mx, my)
     if lay.get("numbers") is not None:
@@ -1454,7 +1454,7 @@ def _legend(r, lay, x0: int, x1: int, by: int) -> None:
     lay["legend"] = drawn
 
 
-def _header(r, state, tribe, lay, states, title_font, head_font) -> None:
+def _header(r, state, tribe, lay, states, title_font, head_font, pick: str | None = None) -> None:
     screen = r.screen
     bx, by, bw, bh = lay["box"]
     screen.blit(title_font.render("Savoirs", True, GOLD), (bx + 20, by + 10))
@@ -1502,7 +1502,50 @@ def _header(r, state, tribe, lay, states, title_font, head_font) -> None:
         # phrase passait son bord) : coupe, et la souris dessus la dit.
         theme.text(screen, "Aucun savoir en cours", head_font, (226, 196, 128), (cx + 14, cy + 4), cw - 24)
         # Ses cartes sont bleu-vert (STYLE["disponible"]), pas vertes (le testeur, 2026-12-03).
-        theme.text(screen, "Choisissez un savoir disponible (bord bleu-vert) puis Apprendre.", r.tiny, NOTE, (cx + 14, cy + 26), cw - 24)
+        theme.text(screen, idle_words(state, pick, r.tiny, cw - 24)[0], r.tiny, NOTE, (cx + 14, cy + 26), cw - 24)
+
+
+def idle_words(state, pick: str | None, font=None, width: int = 0) -> tuple[str, str | None]:
+    """RIEN A L'ETUDE : CE QU'ON PEUT CHOISIR, MEME HORS DE LA VUE (2026-12-12,
+    tour 8 quater ; le testeur A, sa_partie an 1 : le clic sur l'etape du
+    chemin ouvrait l'arbre sur « Huttes et campements », pas encore possible,
+    et les deux savoirs possibles (Chasse a l'epieu, Peche au harpon) etaient
+    hors de la vue : « aucun savoir n'est possible », croyait-il ; a l'an 6,
+    l'arbre s'ouvrait sur « Peche au harpon », pas sur « Premieres
+    semailles » que le chemin demande, sans dire pourquoi). La seconde ligne
+    de la carte du haut, et ou mene son clic (Play : "tnext") :
+      - rien de possible : le dire (chaque savoir dit ce qui lui manque) ;
+      - le savoir montre n'est pas possible : les possibles, par leur nom, et
+        le clic y mene (objectifs.next_techs : celui du chemin, puis ce qui
+        y mene, puis les moins chers) ;
+      - celui du chemin n'est pas encore possible : le dire, la fiche montre
+        un possible ;
+      - sinon : choisir un savoir au bord bleu-vert.
+    Le clic va toujours au possible suivant (un autre a chaque clic).
+    font, width : la ligne tient dans sa carte, les noms entiers (theme.
+    fit_list ; joue a 1536 de large : « ... (et 2 autres) · clic ici : y
+    a… », coupee)."""
+    tribe = state.tribes.get(state.viewer)
+    if tribe is None:
+        return "", None
+    ready = objectifs.next_techs(state, state.viewer, n=len(tech.TECHS))
+    if not ready:
+        return "Rien n'est possible : chaque savoir dit ce qui lui manque.", None
+    goal = objectifs.goal_tech(state)
+    shown = learning.shown(state, state.viewer, pick, goal)
+    go = ready[(ready.index(shown) + 1) % len(ready)] if shown in ready else ready[0]
+    if shown not in ready:
+        tail = " · clic : y aller"
+        if font is not None and width > 0:
+            names = [tech.TECHS[t].name for t in ready]
+            return theme.fit_list(font, "Possibles : ", names, width - font.size(tail)[0]) + tail, go
+        names = [tech.TECHS[t].name for t in ready[:2]]
+        text = names[0] if len(names) == 1 else f"{names[0]}, {names[1]}"
+        more = f" et {len(ready) - 2} autre{'s' if len(ready) > 3 else ''}" if len(ready) > 2 else ""
+        return f"Possibles : {text}{more}{tail}", go
+    if goal in tech.TECHS and goal not in ready:
+        return f"Le chemin : {tech.TECHS[goal].name}, pas encore possible.", go
+    return "Choisissez un savoir disponible (bord bleu-vert) puis Apprendre.", go
 
 
 def _detail(r, state, tribe, lay, pick, states, head_font) -> None:

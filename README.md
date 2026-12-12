@@ -67,7 +67,11 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   votre peuple n'a pas de village, **le chemin du premier village** : ses quatre étapes (savoir camper, *Premières
   semailles*, un campement sur une terre à cultiver, fonder), cochées au fil de la partie, et ce qui manque à
   l'étape en cours, avec vos chiffres. Un clic sur son titre le replie ; un clic sur une étape qui est un savoir
-  ouvre l'arbre des savoirs dessus (l'arbre s'ouvre d'ailleurs toujours sur le savoir que le chemin demande).
+  ouvre l'arbre des savoirs dessus. Ouvert autrement (T, son onglet, *Choisir un savoir*, l'arrêt « rien à
+  l'étude »), rien n'étant à l'étude, l'arbre s'ouvre sur un savoir que vous pouvez apprendre
+  maintenant (celui du chemin s'il est possible, sinon ce qui y mène) ; quand la fiche montre un savoir pas
+  encore possible, la carte du haut de l'arbre nomme ceux qui le sont (un clic y mène, un autre à chaque clic) ;
+  elle dit si celui du chemin n'est pas encore possible, et quand aucun ne l'est.
   Une alerte de faim tient sur une ligne (« Disette : le clan de Diar, −9 en hiver ») et son survol donne le détail ;
   les morts prévues sont celles de la saison qui vient (l'hiver, ou le printemps maigre en cours), dites avec elle
   (« −3 au printemps »), et celles de l'hiver suivant seulement quand ce manque est passé ;
@@ -79,12 +83,17 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   la pointe prend la couleur du danger, jamais le vert, et la bulle dit pourquoi elle monte et combien de morts
   viennent), ils rougissent quand ça va mal (les vivres : quand une bande a faim ou va manquer), et leur survol
   les explique (pour les vivres : chaque bande, et sous chaque bande menacée ses morts et son geste). Les vivres
-  de la barre comptent ceux de vos campements et caches : *Déposer* les déplace, il ne les perd pas.
+  de la barre comptent ceux de vos campements et caches : *Déposer* les déplace, il ne les perd pas ; le journal
+  dit chaque dépôt et chaque reprise, avec la bande, le lieu et ce que la réserve garde après (et chaque
+  campement établi ou abandonné, par qui et où) : deux gestes différents n'y font jamais une seule ligne.
   **Choisir un savoir** y est un bouton.
 - **Partout, le même code** : un gain en vert avec une pointe vers le haut, une perte en rouge avec une pointe vers le
   bas (les effets des cartes d'événements, les décisions, la stabilité d'un village) ; quand moins est mieux, les mots
-  le disent, sans pointe (une marche promise : « hiver plus court : 10 sem. au lieu de 12 », « collecte d'hiver
-  22/sem. au lieu de 13 », ou « l'hiver comme ici » quand rien n'y est meilleur). La **fiche d'une bande** a des
+  le disent, sans pointe (une marche promise : « hiver plus court : 10 sem. (ici 12) », « collecte d'hiver
+  22/sem. (ici 13) », ou « l'hiver comme ici » quand rien n'y est meilleur). Un effet qui ne donnera pas
+  tout ce qu'il promet dit ce qu'il donnera, et pourquoi en deux mots (« Pêche au harpon avance de 21 % (presque
+  appris) ») ; la ligne d'une carte décidée dit ce qu'elle a fait, en nombres (« Le feu a tout pris, et des gens
+  avec : −90 vivres, 1 mort »). La **fiche d'une bande** a des
   **jauges** : ses vivres (et quand ils manqueront : « vide en hiver (12 sem.) », le même moment que sa pastille)
   et sa collecte (le trait blanc : ce qu'il lui faut), rouges quand la faim
   menace ; un ordre impossible est éteint, et son survol dit pourquoi. Le journal regroupe ce qui se répète à
@@ -190,7 +199,8 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   alors qu'un savoir vient d'être appris ou de devenir possible (en solo ; les Réglages permettent de l'enlever,
   pour chacun ; « Rien à l'étude »). La saison de
   la barre du haut est celle de votre bande.
-  Un clic sur l'étiquette de la pause mène à sa cause (la carte, la bande affamée, l'arbre des savoirs) ; répondre
+  Un clic sur l'étiquette de la pause mène à sa cause (la carte, la bande affamée, l'arbre des savoirs), un clic
+  droit ouvre les Réglages, où se choisissent les arrêts (sa bulle le dit) ; répondre
   à la carte, ou choisir un savoir, relance le temps. La faim arrête le temps la semaine où son alerte vient (la
   même semaine que la pastille du jeton, sa fiche et la barre du haut), si un geste peut encore sauver la bande
   (les autres bandes dont des morts sont prévues sont dites avec elle) ; une fois par faim : sauvée puis de
@@ -201,11 +211,11 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   jamais ouverte s'ouvre seule à sa dernière semaine, le temps arrêté, même si les Réglages enlèvent l'arrêt des
   cartes : rien ne se décide à votre place sans vous avoir été montré (une carte remise à *Plus tard* à sa
   dernière semaine se décide d'office, et une nouvelle le dit). Juste après une pause venue seule, un
-  instant (une barre qui se vide sous l'étiquette) protège d'un appui par réflexe. Et tant que vous n'avez rien
-  fait depuis l'arrêt (ni clic, ni autre touche, ni la souris posée sur l'étiquette), **Espace** (ou une vitesse au
+  instant (une barre qui se vide sous l'étiquette) protège d'un appui par réflexe. Et dans les cinq secondes qui suivent
+  l'arrêt, tant que vous n'avez rien fait (ni clic, ni autre touche, ni la souris posée sur l'étiquette), **Espace** (ou une vitesse au
   clavier) ne relance pas le temps, après l'arrêt du tutoriel comme après les autres : il redit l'arrêt (le cadre bat, l'étiquette dit « Espace encore :
   reprendre ») ; l'appui suivant relance. Un appui pour « arrêter » au moment où le jeu s'arrête seul ne fait
-  donc plus repartir les semaines. Dans le menu (**Échap**), *Retour à la partie* ferme le menu sans toucher au temps.
+  donc plus repartir les semaines ; plus tard, l'arrêt a eu le temps d'être vu, et Espace relance du premier coup. Dans le menu (**Échap**), *Retour à la partie* ferme le menu sans toucher au temps.
   Les alertes de gauche et les nouvelles ne bougent pas sous la souris : ce qui part laisse sa place un instant,
   et un clic là où une chose vient de partir ne donne pas d'ordre.
   Les fenêtres (Savoirs, Tribu, Peuples, Journal, les grands écrans, les cartes d'événement, la fiche du tutoriel)

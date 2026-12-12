@@ -98,7 +98,9 @@ par theme).
     13. vision.recompute_vision, memory.update, les ennemis apercus
     14. ai.decide_ai              les ordres de l'IA pour la semaine suivante
   Les ordres du joueur s'appliquent tout de suite (commands.apply), meme
-  en pause ; ils ne passent pas par l'IA.
+  en pause ; ils ne passent pas par l'IA. Un ordre lourd (le choix d'une
+  carte qui cherche un lieu : commands.heavy) se prepare entre les images
+  (commands.apply_steps, sim.TickRunner.job), puis s'applique d'un coup.
 
 
 4. LES MODULES (tire des docstrings, par etage)
@@ -186,8 +188,8 @@ ETAGE 2  la planete
       FORD_PCT, FORD_BIG_PCT, COST_VAR_MIN, COST_VAR_MAX, COST_VAR_CELLS,
       COST_VAR_WEIGHTS, MOVE_COST, BIOME_INDEX, NEIGHBOR_DELTAS, WIDTH,
       HEIGHT, CHAR_TO_TERRAIN, TERRAIN_TO_CHAR, RADIUS_CACHE_MAX,
-      RADIUS_CACHE_CELLS, BIG_RADIUS_CACHE_CELLS, SEASONS_BY_CODE, SPAWN_SEP,
-      SPAWN_CONTINENT_MIN, SPAWN_STEP
+      RADIUS_CACHE_CELLS, BIG_RADIUS_CACHE_CELLS, DISK_SLICE, SEASONS_BY_CODE,
+      SPAWN_SEP, SPAWN_CONTINENT_MIN, SPAWN_STEP
 
 
 ETAGE 3  ce qui s'y pose
@@ -688,18 +690,20 @@ ETAGE 5  LES SYSTEMES
     fonctions : place_of, names, check, conds_ok, relation_key,
       camp_out_count, void_reason, food_gain, short_reason, apply, far_target,
       far_target_steps, far_said, far_words, warm_target, warm_target_steps,
-      warm_words, reading_steps, reading_heavy, read_with, options_for,
-      light_options, vocabulary, effect_kinds, condition_kinds, effect_text,
-      effect_tone, march_chips, winter_chips, march_aim, summary_chips,
-      summarize, details, fire, resolve, choose, default_index,
-      decide_default, find, pending, text_for, who_line, hook, monthly,
-      monthly_steps, weekly, copy_book, to_json, from_json
+      warm_words, reading_steps, choice_heavy, choice_steps, reading_heavy,
+      read_with, options_for, light_options, vocabulary, effect_kinds,
+      condition_kinds, effect_text, effect_tone, march_chips, winter_chips,
+      march_aim, summary_chips, summarize, details, fire, resolve, choose,
+      default_index, decide_default, default_steps, find, pending, text_for,
+      who_line, hook, monthly, monthly_steps, weekly, due_steps, copy_book,
+      to_json, from_json
     constantes : PLAYER_GAP, RIVAL_RENOWN, AI_GAP, PULSE_CAP, MAX_PENDING,
       MOOD_COLORS, EVENTS, MISSING_WORDS, RELATION_KEYS, RELATION_BOUNDS,
       VOID, VOID_HINT, VOID_CHIPS, NOTHING, FOOD_ENOUGH, FOOD_KINDS, SHORT,
-      FAR_TRIES, FAR_LIMITS, SPLIT_LIMITS, FAR_LOOK, MATES_GAP, LEAN_WALK,
-      WARM_WALK, WARM_LOOK, WARM_LOOK_AI, WARM_SPREAD, WARM_BETTER,
-      EFFECT_TEXT, FLAG_TEXT, OFFERS, PULSES_PER_PIECE, BANDS_PER_PIECE
+      FAR_TRIES, FAR_LIMITS, SPLIT_LIMITS, RANK_SLICE, FAR_LOOK, MATES_GAP,
+      LEAN_WALK, WARM_WALK, WARM_LOOK, WARM_LOOK_AI, WARM_SPREAD, WARM_BETTER,
+      MARCH_KINDS, EFFECT_TEXT, FLAG_TEXT, OFFERS, PULSES_PER_PIECE,
+      BANDS_PER_PIECE
 
   decisions.py
     LES DECISIONS (l'onglet Decisions, a la Crusader Kings 3, Europa
@@ -800,7 +804,7 @@ ETAGE 9  les ordres des joueurs
 
   commands.py
     Les ordres des joueurs, par un seul canal (multijoueur).
-    fonctions : make, route_key, apply
+    fonctions : make, route_key, apply, heavy, apply_steps
     constantes : KINDS, IN_BATTLE, NOT_YOURS
 
 
@@ -987,8 +991,8 @@ ETAGE -  l'interface (pygame)
       PLAN_REST_AFTER, PLAN_REST_MAX, PLAN_STALE_S, PAUSE_PREFS, SCREEN_WORDS,
       PAUSE_WHY, HUNGER_REARM_WEEKS, HUNGER_GONE_WEEKS, HUNGER_WORSE_MIN,
       PAUSE_GROUP_WEEKS, GROUP_LEFT, RESUME_GUARD, TREE_AHEAD_AFTER,
-      STOP_TOLD, RESUME_KEYS, TAG_READ_S, SPEED_RESUMES, GHOST_CLICK,
-      HOVER_GO_REST, GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
+      STOP_TOLD, STOP_SEEN_S, RESUME_KEYS, TAG_READ_S, SPEED_RESUMES,
+      GHOST_CLICK, HOVER_GO_REST, GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
 
   partie_carte.py
     LA PARTIE A L'ECRAN, COTE CARTE : la souris sur la planete, le clavier,
@@ -1021,9 +1025,9 @@ ETAGE -  l'interface (pygame)
       draw_age_tip, journal_height, draw_journal
     constantes : TAB_ICONS, SEASON_ICONS, KIND_ICONS, BAND_ICONS,
       MAP_MODE_ICONS, SEASON_FR, INSPECT_MAX_W, PAUSE_GAP, STOP_FLASH,
-      FINDER_OUT, FINDER_KEY, FINDER_LABEL, FINDER_MARGIN, REFINE_BUDGET,
-      REFINE_SHARE, REFINE_CHUNK, REF_BUDGET, REF_CHUNK, REF_SLOW,
-      QUICK_HOLE_DENSITY, HOLE_BUDGET, FADE_FRAMES, PREFETCH_BUDGET,
+      STOP_PREFS_HINT, FINDER_OUT, FINDER_KEY, FINDER_LABEL, FINDER_MARGIN,
+      REFINE_BUDGET, REFINE_SHARE, REFINE_CHUNK, REF_BUDGET, REF_CHUNK,
+      REF_SLOW, QUICK_HOLE_DENSITY, HOLE_BUDGET, FADE_FRAMES, PREFETCH_BUDGET,
       PREFETCH_SLOW, HOVER_REST, QUICK_HOLE_MIN, SPEED_HELD, TOAST_LINES,
       GAUGE_H, SLOT_ROWS, CARD_REST_MIN, TONE_COLORS, CARD_REST_SCREEN,
       CHIP_COLORS, CHIP_EXTRA, ADVICE_HINT, HUD_TREND_WEEKS, HUD_FOOD_ROWS,
@@ -1144,7 +1148,7 @@ ETAGE -  l'interface (pygame)
   render_tech.py
     Ecran des savoirs, dans l'esprit de Victoria 3.
     fonctions : shown_study, research_tip, SMALL_FONTS, medallion, prepare,
-      focus_cam, framed, draw, forget, missing_first
+      focus_cam, framed, draw, forget, idle_words, missing_first
     constantes : GOLD, GOLD_DIM, GOLD_DEEP, INK, SOFT, NOTE, GOOD, BAD, STYLE,
       STATE_LABEL, VOIE_COLORS, ERA_STYLE, BRANCH_ICONS, MEDAL_STATE,
       TURN_GOLD, ROMAN, ERA_WORDS, RESEARCH_STYLE, NAME_GAP, TREE_MIN_PX,
@@ -1466,11 +1470,20 @@ ETAGE -  l'interface (pygame)
   Un clic sur ce qui vient de         partie.GHOST_CLICK, Play.ghost_click,
   disparaitre (jamais un ordre)       Play._shields_now
   Apres une pause venue seule         partie.RESUME_GUARD, Play._resume_held,
-                                      Play.pause_tag_click, Play._auto_pause
+                                      Play.pause_tag_click, Play._auto_pause ;
+                                      Espace qui redit l'arret : partie.
+                                      STOP_TOLD, STOP_SEEN_S, Play.stop_unseen
   La nouvelle d'un savoir a portee    Play._learnable_news ; la dalle du
                                       risque tenue a jour : Play._live_news
   Une carte qui nomme son lieu        events.place_of ; un effet borne :
-                                      events.SHORT
+                                      events.SHORT, events._bounded_chip ;
+                                      une carte decidee en nombres :
+                                      events._tally_words
+  Une ligne du journal regroupee      log.summable, log.repeat_key ; les
+                                      reserves : sites._who, sites._store_words
+  Rien a l'etude : la carte du haut   render_tech.idle_words ; son clic :
+  de l'arbre                          layout (items "tnext"), ScreenClicks.
+                                      side_click
   Le tutoriel (etapes, sa boite)      tutoriel.py (Step.look, Step.runs_time),
                                       render_tutoriel.py
   La faim qui s'annonce (l'arret)     Play._hunger_warning (hunger_warned,
@@ -1781,6 +1794,8 @@ ETAGE -  l'interface (pygame)
                               touchent la terre se
   test_inspect.py             La fiche d'une case (sim.hex_inspect) selon le
                               brouillard : rien
+  test_journal_savoirs_arrets.pyLe journal, les savoirs, les arrets et les
+                              images figees (tour 8 quater,
   test_le_temps_et_les_gestes.pyLe temps et les gestes (2026-12-04, ce que des
                               testeurs de la 0.34 ont vu),
   test_les_gestes_et_les_comptes.pyLes gestes qui ne font pas ce qu'ils

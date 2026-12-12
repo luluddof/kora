@@ -111,9 +111,9 @@ def test_a_promised_march_shows_its_data_avoids_your_bands_and_keeps_its_word(ev
     here = local_winter_weeks(st.world, band.position)
     weeks = int(winter[0].split(" sem.")[0].split()[-1])
     if weeks < here:
-        assert winter[0] == f"hiver plus court : {weeks} sem. au lieu de {here}" and winter[1] == "gain", winter
+        assert winter[0] == f"hiver plus court : {weeks} sem. (ici {here})" and winter[1] == "gain", winter
     elif weeks > here:
-        assert winter[0] == f"hiver plus long : {weeks} sem. au lieu de {here}" and winter[1] == "perte", winter
+        assert winter[0] == f"hiver plus long : {weeks} sem. (ici {here})" and winter[1] == "perte", winter
     else:
         assert "comme ici" in winter[0] and winter[1] == "neutre", winter
     assert winter.arrow is None and theme._chip_marks(winter, winter[1])[1] is None, winter

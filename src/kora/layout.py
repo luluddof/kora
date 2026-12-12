@@ -1122,6 +1122,9 @@ def side_layout(width: int, height: int, panel: str | None = None, era: int = 0,
                 items[f"tech:{tid}"] = rect
             items["learn"] = tech_panel["learn"]
             items["tview"] = tech_panel["view"]
+            # La carte du haut (la recherche) mene a ce qu'elle nomme
+            # (render_tech.idle_words ; 2026-12-12).
+            items["tnext"] = tech_panel["current"]
             for key in ("zoom_in", "zoom_out", "center"):
                 items["t" + key] = tech_panel[key]
             priority = ("tzoom_in", "tzoom_out", "tcenter", "ttab:arbre", "ttab:nombres")

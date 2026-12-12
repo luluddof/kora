@@ -1304,7 +1304,10 @@ def _short_crafts(state, inst, tribe, band, *args) -> str:
         new = min(goods.CAP, have[g] + args[0])
         got += max(0.0, new - have[g])
         have[g] = new
-    return _goods_words(got, args[0] * len(made))
+    words = _goods_words(got, args[0] * len(made))
+    # Plusieurs biens : ce qui viendra est un total (« +0,5 en tout »), pas
+    # « de chaque » (_bounded_chip).
+    return words.replace(" seulement", " en tout seulement") if len(made) > 1 else words
 
 
 def _loyalty_words(have: float, n: float, who: str) -> str:
@@ -1458,12 +1461,24 @@ SPLIT_LIMITS = (800, 1500)
 def _far_ranked(state, band, lo: int, hi: int, draw: bool) -> list:
     # Les lieux a lo..hi cases, du plus nourricier au moins (un tirage par
     # lieu si draw : celui d'avant, dans le meme ordre).
+    return systems.drive(_far_ranked_steps(state, band, lo, hi, draw))
+
+
+# Tant de lieux classes par morceau (_far_ranked_steps).
+RANK_SLICE = 250
+
+
+def _far_ranked_steps(state, band, lo: int, hi: int, draw: bool):
+    """_far_ranked en morceaux (le disque : world.hexes_and_distances_steps,
+    puis RANK_SLICE lieux par morceau) : la meme liste, les memes tirages."""
     world = state.world
-    around, dists = world.hexes_and_distances(band.position, hi)
+    around, dists = yield from world.hexes_and_distances_steps(band.position, hi)
     tribe = state.tribes.get(band.tribe_id)
     water = bool(tribe and tribe.cabotage)
     out = []
-    for h, d in zip(around[::3], dists[::3]):
+    for i, (h, d) in enumerate(zip(around[::3], dists[::3])):
+        if i and i % RANK_SLICE == 0:
+            yield
         if d < lo or enter_cost_for(world, h, water) is None:
             continue
         v = food_production(world, h, world.hex_season(h))
@@ -1614,7 +1629,8 @@ def far_target_steps(state, band, lo: int, hi: int, limits=FAR_LIMITS, who=None,
     here = None
     best = None
     tried = 0
-    for h in _far_ranked(state, band, lo, hi, False)[: 6 * look]:
+    ranked = yield from _far_ranked_steps(state, band, lo, hi, False)
+    for h in ranked[: 6 * look]:
         if tried >= look:
             break
         if _on_mates(world, h, mates):
@@ -1764,7 +1780,7 @@ def warm_target_steps(state, band, walk_max: int = WARM_WALK, tries: int = WARM_
     # marche vraie (points.walk_along) juge ensuite.
     cheapest = max(1, min((c for c in costs.values() if c), default=10)) if costs else 10
     reach = max(2, walk_max * MOVE_POINTS_PER_WEEK // cheapest)
-    around, dists = world.hexes_and_distances(band.position, reach)
+    around, dists = yield from world.hexes_and_distances_steps(band.position, reach)
     # Jamais sur les terres d'une autre de vos bandes (2026-12-09, sixieme
     # tour : « le grand troupeau » menait le clan chez Diar ; la meme regle
     # pour toutes les marches promises au joueur ; les peuples de l'IA
@@ -1772,7 +1788,9 @@ def warm_target_steps(state, band, walk_max: int = WARM_WALK, tries: int = WARM_
     owner = state.tribes.get(tid)
     mates = _mates_land(state, band) if owner is not None and owner.is_player else []
     seen = []
-    for h, d in zip(around[::3], dists[::3]):
+    for i, (h, d) in enumerate(zip(around[::3], dists[::3])):
+        if i and i % RANK_SLICE == 0:
+            yield
         weeks = local_winter_weeks(world, h)
         if d < 2 or weeks >= here_weeks:
             continue
@@ -1898,10 +1916,15 @@ _SCOPE: list = []
 
 
 class _Reading:
+    def __init__(self, memo: dict | None = None):
+        # memo : une lecture deja commencee, par la simulation elle-meme, sur
+        # la meme partie (choice_steps) ; sinon, une neuve.
+        self.memo = {} if memo is None else memo
+
     def __enter__(self):
         self.own = not _SCOPE
         if self.own:
-            _SCOPE.append({})
+            _SCOPE.append(self.memo)
 
     def __exit__(self, *exc):
         if self.own:
@@ -1929,22 +1952,84 @@ def reading_steps(state, inst, memo: dict):
     # pastilles) : jamais ceux des issues (appliques plus tard, la partie
     # ayant change : la lecture faite ici ne vaudrait plus).
     effects = [e for opt in ev.options for e in opt.effects]
-    for kind, *args in effects:
-        if kind == "goto_far" and len(args) >= 2:
-            lo, hi, limits, split = args[0], args[1], FAR_LIMITS, False
-        elif kind == "split" and len(args) >= 2:
-            lo, hi, limits, split = args[0], args[1], SPLIT_LIMITS, True
-        elif kind == "goto_warm" and args:
-            key = ("warm", band.id, args[0], band.position, band.fu, band.fv, band.population, band.stock)
-            if key not in memo:
-                memo[key] = yield from warm_target_steps(state, band, args[0], WARM_LOOK)
-            continue
-        else:
-            continue
-        key = ("far+", band.id, band.position, band.fu, band.fv, band.population, band.stock, lo, hi, limits, split)
+    for effect in effects:
+        yield from _march_steps(state, band, effect, memo)
+
+
+def _march_steps(state, band, effect, memo: dict):
+    """La marche promise d'un effet (goto_far, split au loin, goto_warm), en
+    morceaux, rangee dans memo sous la cle de _far_of ou de _warm_of ; rien
+    pour un autre effet."""
+    kind, *args = effect
+    if kind == "goto_far" and len(args) >= 2:
+        lo, hi, limits, split = args[0], args[1], FAR_LIMITS, False
+    elif kind == "split" and len(args) >= 2:
+        lo, hi, limits, split = args[0], args[1], SPLIT_LIMITS, True
+    elif kind == "goto_warm" and args:
+        key = ("warm", band.id, args[0], band.position, band.fu, band.fv, band.population, band.stock)
         if key not in memo:
-            memo[key] = yield from far_target_steps(state, band, lo, hi, limits, _child_of(band) if split else None)
-        yield
+            memo[key] = yield from warm_target_steps(state, band, args[0], WARM_LOOK)
+        return
+    else:
+        return
+    key = ("far+", band.id, band.position, band.fu, band.fv, band.population, band.stock, lo, hi, limits, split)
+    if key not in memo:
+        memo[key] = yield from far_target_steps(state, band, lo, hi, limits, _child_of(band) if split else None)
+    yield
+
+
+# LE CHOIX D'UNE CARTE SE PREPARE EN MORCEAUX (2026-12-12, tour 8 quater ; le
+# testeur A, partie_an6 : 193 ms d'image figee au clic sur « Les envoyer
+# explorer au loin », 153 ms ici, dont 130 dans far_target : le lieu promis au
+# clan qui part, des chemins et des previsions, cherche d'un bloc dans le
+# clic). Les marches promises que choose chercherait d'un bloc, AVANT que rien
+# ne change : celle du premier effet du choix (resolve commence par lui) et
+# celles que light_options lit (le premier effet des choix sans issue ni
+# suite, goto_far et goto_warm : _void_option) ; far_target_steps et
+# warm_target_steps, les memes valeurs que far_target et warm_target. La
+# partie ne bouge pas entre deux morceaux (sim.TickRunner.job ; commands.
+# apply_steps) : choose(..., memo) donne la meme reponse qu'en un bloc. Le
+# lieu d'un effet qui suit un autre (« +3 sem. de vivres », puis la marche)
+# se cherche encore dans le choix : la bande a change.
+MARCH_KINDS = ("goto_far", "goto_warm", "split")
+
+
+def choice_heavy(state, uid: int, index: int) -> bool:
+    """Le choix d'une carte du joueur cherche-t-il une marche promise d'un
+    bloc (choice_steps) ? index -1 : la lecture des choix seule
+    (light_options)."""
+    inst = find(state, uid)
+    ev = EVENTS.get(inst.event_id) if inst is not None else None
+    tribe = state.tribes.get(inst.tribe_id) if inst is not None else None
+    if ev is None or ev.special or tribe is None or not tribe.is_player or _band(state, inst) is None:
+        return False
+    return any(kind in MARCH_KINDS and (kind != "split" or len(args) >= 2) for kind, *args in _choice_marches(ev, index))
+
+
+def _choice_marches(ev, index: int) -> list:
+    """Les premiers effets que choose lirait avant tout changement : celui du
+    choix, ceux des choix sans issue ni suite (light_options)."""
+    out = []
+    for i, opt in enumerate(ev.options):
+        if not opt.effects:
+            continue
+        first = opt.effects[0]
+        if i == index:
+            out.append(first)
+        elif not opt.outcomes and not opt.follow and first[0] in ("goto_far", "goto_warm"):
+            out.append(first)
+    return out
+
+
+def choice_steps(state, uid: int, index: int, memo: dict):
+    """Les marches promises d'un choix, en morceaux, dans memo (choice_heavy)."""
+    inst = find(state, uid)
+    ev = EVENTS.get(inst.event_id) if inst is not None else None
+    if ev is None or not choice_heavy(state, uid, index):
+        return
+    band = _band(state, inst)
+    for effect in _choice_marches(ev, index):
+        yield from _march_steps(state, band, effect, memo)
 
 
 def reading_heavy(state, inst) -> bool:
@@ -2265,12 +2350,43 @@ def _chip_text(state, inst, effect) -> str:
         # bulle (details).
         noun = re.sub(r"\s*[+−-]?\d+(?:,\d+)?\s*", " ", said).strip() or said
         return f"{noun} : sans effet ({_why_short(short.split(' : ', 1)[0])})"
-    return f"{said} → {real}"
+    return _bounded_chip(said, short.split(" : ", 1)[0], real)
+
+
+# Un nombre d'une pastille, son signe et son % compris (« +21 % », « 30 % »).
+_CHIP_NUMBER = re.compile(r"[+−-]?\d+(?:[.,]\d+)?(?:\s?%)?")
+
+
+def _bounded_chip(said: str, why: str, real: str) -> str:
+    """CE QU'UN EFFET DONNERA VRAIMENT, DANS SES PROPRES MOTS (2026-12-12, tour
+    8 quater, le testeur A : « Pêche au harpon avance de 30 % → +21 % » se
+    lisait « 30 % devient 21 % » ; ailleurs « +2 → +4 en tout » voulait dire
+    « par clan → en tout ») : le nombre promis est remplace par celui qui
+    viendra, et le pourquoi en deux mots suit (« Pêche au harpon avance de
+    21 % (presque appris) », « +2 prestige (déjà à 98) ») ; un compte d'un
+    autre genre (« en tout ») se dit apres le nom (« attachement de tous les
+    clans : +5 en tout (certains au plus haut) ») ; sans nombre : « ..., mais
+    le clan restera près ». Jamais de fleche ; la promesse entiere est dans
+    la bulle (details)."""
+    m, r = _CHIP_NUMBER.search(said), _CHIP_NUMBER.match(real)
+    if r is None:
+        return f"{said}, mais {real}"
+    reason = _why_short(why)
+    tail = real[r.end():].strip()
+    if m is not None and not tail:
+        number = r.group(0) if said[m.start()] in "+−-" else r.group(0).lstrip("+")
+        return f"{said[:m.start()]}{number}{said[m.end():]} ({reason})"
+    noun = re.sub(r"^de ", "", _CHIP_NUMBER.sub("", said).replace("  ", " ").strip()) or said
+    # « de chaque bien que fait le village » : ce sont des biens, comptes ensemble.
+    noun = re.sub(r"^chaque (\w+) que fait (.+)$", r"\1s que fait \2", noun)
+    return f"{noun} : {real} ({reason})"
 
 
 def _why_short(why: str) -> str:
     """Le pourquoi d'un effet qui ne donnera rien (short_reason), en deux
     mots pour sa pastille."""
+    if why.startswith("des clans"):
+        return "certains au plus haut"
     if why.endswith("au plus haut"):
         return "au plus haut"
     if why.startswith("aucun clan"):
@@ -2279,6 +2395,11 @@ def _why_short(why: str) -> str:
         return "bande du chef"
     if why.endswith("presque appris"):
         return "presque appris"
+    if why.endswith("presque pleine"):
+        return "réserve presque pleine"
+    at = re.search(r"est à (\d+)$", why)
+    if at:
+        return f"déjà à {at.group(1)}"
     return why
 
 
@@ -2401,22 +2522,28 @@ def winter_chips(target: dict) -> list:
     - « collecte d'hiver 20/sem. au lieu de 24 » : le mot de la fiche
       (« Collecte »), et l'hiver ; plus y est mieux, la pointe et la couleur
       s'accordent ;
-    - rien de mieux ni de pire : « l'hiver comme ici : 12 sem., 10/sem. »."""
+    - rien de mieux ni de pire : « l'hiver comme ici : 12 sem., 10/sem. ».
+    LE NOMBRE COMPARE DIT D'OU IL VIENT (2026-12-12, tour 8 quater, le testeur
+    A : « collecte d'hiver 19/sem. au lieu de 4 », au lieu de quoi ?) :
+    « collecte d'hiver 19/sem. (ici 4) », « hiver plus court : 10 sem. (ici
+    12) », comme « comme ici » ; les mots (plus court, plus long) et la
+    pointe disent toujours si c'est mieux. 40 signes au plus (une pastille
+    qui tient : test_donnees_et_etiquettes)."""
     weeks, here_weeks = round(target["weeks"]), round(target["here_weeks"])
     food, here_food = round(target["food"]), round(target["here_food"])
     if weeks == here_weeks and food == here_food:
         return [Chip(f"l'hiver comme ici : {weeks} sem., {food}/sem.", "neutre", "hiver")]
     if weeks < here_weeks:
-        out = [Chip(f"hiver plus court : {weeks} sem. au lieu de {here_weeks}", "gain", "hiver")]
+        out = [Chip(f"hiver plus court : {weeks} sem. (ici {here_weeks})", "gain", "hiver")]
     elif weeks > here_weeks:
-        out = [Chip(f"hiver plus long : {weeks} sem. au lieu de {here_weeks}", "perte", "hiver")]
+        out = [Chip(f"hiver plus long : {weeks} sem. (ici {here_weeks})", "perte", "hiver")]
     else:
         out = [Chip(f"hiver de {weeks} sem., comme ici", "neutre", "hiver")]
     tone, arrow = _versus(food, here_food)
     if food == here_food:
         out.append(Chip(f"collecte d'hiver {food}/sem., comme ici", "neutre", "vivres"))
     else:
-        out.append(Chip(f"collecte d'hiver {food}/sem. au lieu de {here_food}", tone, "vivres", arrow))
+        out.append(Chip(f"collecte d'hiver {food}/sem. (ici {here_food})", tone, "vivres", arrow))
     return out
 
 
@@ -2679,14 +2806,17 @@ def resolve(state, inst: Instance, index: int) -> str:
         return ""
     index = max(0, min(index, len(options) - 1))
     opt = options[index]
+    # Ce que les effets font vraiment aux comptes du peuple (le joueur : sa
+    # ligne du journal le dit, _tally_words).
+    got: dict = {}
     for effect in opt.effects:
-        apply(state, inst, effect)
+        _apply_counted(state, inst, effect, tribe, got)
     follow = list(opt.follow)
     text = opt.text
     if opt.outcomes:
         outcome = _roll(state, inst, opt.outcomes)
         for effect in outcome.effects:
-            apply(state, inst, effect)
+            _apply_counted(state, inst, effect, tribe, got)
         follow.extend(outcome.follow)
         text = outcome.text or text
     # Une bande envoyee quelque part (le soleil : _eff_goto_warm) : la
@@ -2700,6 +2830,9 @@ def resolve(state, inst: Instance, index: int) -> str:
     if shown and where_words and where_words not in shown:
         # Ou part la bande (goto_far, split) : la nouvelle le dit.
         shown = f"{shown.rstrip('.')}, {where_words}."
+    told = _tally_words(got, shown) if tribe.is_player and shown else ""
+    if told:
+        shown = f"{shown[:-1]} : {told}." if shown.endswith(".") else f"{shown} ({told})"
     if tribe.is_player and shown:
         where = None
         band = state.bands.get(inst.band_id)
@@ -2725,6 +2858,75 @@ def _log(state, tid: int, kind, text: str, where=None) -> None:
     note(state, kind, text, where, to=tid)
 
 
+# CE QUI EST ARRIVE SE DIT EN NOMBRES (2026-12-12, tour 8 quater ; le testeur
+# B : « Le feu a tout pris, et des gens avec. », ni combien de gens (1) ni
+# combien de vivres (237) ; de meme « La meute s'enfuit avec une part des
+# vivres », « La fievre a emporte beaucoup de monde », « Une nuit, le coffre
+# est vide »). La ligne d'une carte decidee (resolve, celle du journal et de
+# la nouvelle) dit apres son texte ce que ses effets ont VRAIMENT fait aux
+# comptes du peuple : les vivres, les morts (ou les gens en plus), le
+# prestige, les sicles, les biens. Chaque compte n'est mesure qu'autour des
+# effets qui le touchent (un clan qui part emporte ses vivres et ses gens : ce
+# ne sont ni des vivres perdus ni des morts) ; un nombre deja dans le texte
+# (le butin) ne se redit pas. Le joueur seulement ; rien ne change au monde.
+_TALLIED = {
+    "stock": "vivres", "stock_all": "vivres", "stock_near": "vivres", "stock_pct": "vivres", "steal_cache": "vivres",
+    "pop": "gens", "pop_pct": "gens",
+    "prestige": "prestige",
+    "money": "sicles", "money_pct": "sicles",
+    "good": "biens", "lose_goods": "biens", "craft_bonus": "biens",
+}
+
+
+def _tally(state, tribe, what: str) -> float:
+    """Un compte du peuple (_TALLIED)."""
+    if what == "vivres":
+        return sum(b.stock for b in state.bands.values() if b.tribe_id == tribe.id)
+    if what == "gens":
+        return float(sum(b.population for b in state.bands.values() if b.tribe_id == tribe.id))
+    if what == "prestige":
+        return float(tribe.prestige)
+    if what == "sicles":
+        return float(getattr(tribe, "money", 0.0))
+    return float(sum(tribe.goods.values()))
+
+
+def _apply_counted(state, inst, effect, tribe, got: dict) -> None:
+    """apply, et ce que l'effet a change a son compte (got, le joueur)."""
+    what = _TALLIED.get(effect[0]) if tribe.is_player else None
+    if what is None:
+        apply(state, inst, effect)
+        return
+    before = _tally(state, tribe, what)
+    apply(state, inst, effect)
+    got[what] = got.get(what, 0.0) + _tally(state, tribe, what) - before
+
+
+def _tally_words(got: dict, text: str) -> str:
+    """« −237 vivres, 1 mort » : ce qu'une carte a fait (got), dans l'ordre
+    vivres, gens, prestige, sicles, biens ; ce qui n'a pas bouge, ou dont le
+    nombre est deja dans le texte, ne se dit pas."""
+    said = set(re.findall(r"\d+", text))
+    out = []
+    for what in ("vivres", "gens", "prestige", "sicles", "biens"):
+        d = got.get(what, 0.0)
+        n = round(abs(d)) if what != "biens" else round(abs(d), 1)
+        if n == 0 or (what != "biens" and str(n) in said):
+            continue
+        sign = "+" if d > 0 else "−"
+        if what == "vivres":
+            out.append(f"{sign}{n} vivres")
+        elif what == "gens":
+            out.append(francais.nombre(n, "mort") if d < 0 else f"+{francais.nombre(n, 'personne')}")
+        elif what == "prestige":
+            out.append(f"{sign}{n} prestige")
+        elif what == "sicles":
+            out.append(f"{sign}{francais.nombre(n, 'sicle')}")
+        else:
+            out.append(f"{sign}{francais.nombre(n, 'charge')} de biens")
+    return ", ".join(out)
+
+
 def _schedule(state, f: Follow, inst: Instance, band_id: int | None = None, rival: int | None = None) -> None:
     lo, hi = f.delay
     when = state.tick_count + state.story_rng.randint(min(lo, hi), max(lo, hi))
@@ -2740,13 +2942,14 @@ def _schedule(state, f: Follow, inst: Instance, band_id: int | None = None, riva
     _book(state).scheduled.append([when, f.event, scope])
 
 
-def choose(state, uid: int, index: int) -> str:
-    """Le joueur choisit une option d'une carte en attente."""
+def choose(state, uid: int, index: int, memo: dict | None = None) -> str:
+    """Le joueur choisit une option d'une carte en attente ; memo : ses
+    marches promises deja cherchees sur cette partie (choice_steps)."""
     book = _book(state)
     inst = find(state, uid)
     if inst is None:
         return ""
-    with _Reading():
+    with _Reading(memo):
         opts = light_options(state, inst)
         if 0 <= index < len(opts) and opts[index]["blocked"]:
             return opts[index]["blocked"]
@@ -2768,9 +2971,30 @@ def default_index(state, inst, opts: list | None = None) -> int:
     return max(choices, key=lambda i: (ev.options[i].ai, -i))
 
 
-def decide_default(state, uid: int) -> None:
-    with _Reading():
+def decide_default(state, uid: int, memo: dict | None = None) -> None:
+    """Le choix fait d'office (l'echeance, trop de cartes) ; memo : ses
+    marches promises deja cherchees sur cette partie (default_steps)."""
+    with _Reading(memo):
         _decide_default(state, uid)
+
+
+def default_steps(state, uid: int, memo: dict):
+    """LE CHOIX D'OFFICE SE PREPARE EN MORCEAUX (2026-12-12, tour 8 quater ; le
+    testeur B, sa partie, l'an 4 : 86 ms d'image figee a un Espace, la
+    semaine qui repartait decidant d'office une carte dont un choix promettait
+    une marche, « L'hiver rude » : warm_target d'un bloc au milieu de la
+    semaine, 30 a 80 ms ici). Ce que decide_default chercherait d'un bloc,
+    avant que rien ne change : la marche du premier effet de CHAQUE choix (le
+    choix retenu n'est connu qu'en lisant la carte, et la relire tirerait
+    peut-etre au sort : les conditions « chance ») ; rangees dans memo, les
+    memes valeurs (far_target_steps, warm_target_steps)."""
+    inst = find(state, uid)
+    ev = EVENTS.get(inst.event_id) if inst is not None else None
+    if ev is None or ev.special:
+        return
+    for index in range(len(ev.options)):
+        if choice_heavy(state, uid, index):
+            yield from choice_steps(state, uid, index, memo)
 
 
 def _decide_default(state, uid: int) -> None:
@@ -2964,8 +3188,8 @@ def monthly_steps(state):
 
 
 def weekly(state) -> None:
-    """Suites programmees qui arrivent, echeances des cartes du joueur,
-    drapeaux qui expirent."""
+    """Suites programmees qui arrivent, echeances des cartes du joueur (la
+    premiere, preparee en morceaux par due_steps), drapeaux qui expirent."""
     for tribe in state.tribes.values():
         if tribe.flags:
             gone = [k for k, until in tribe.flags.items() if 0 <= until <= state.tick_count]
@@ -2992,10 +3216,45 @@ def weekly(state) -> None:
                 fire(state, inst)
     for inst in list(book.pending):
         if inst.deadline <= state.tick_count:
-            decide_default(state, inst.uid)
+            # La premiere echeance, preparee juste avant (due_steps).
+            ready = _DUE.get("state") is state and _DUE.get("key") == (state.tick_count, inst.uid)
+            memo = _DUE.get("memo") if ready else None
+            _DUE.clear()
+            decide_default(state, inst.uid, memo)
         elif inst.band_id and inst.band_id not in state.bands and EVENTS.get(inst.event_id, None) and EVENTS[inst.event_id].scope == "band":
             # La bande n'existe plus : l'evenement n'a plus d'objet.
             book.pending = [p for p in book.pending if p.uid != inst.uid]
+
+
+# LE CHOIX D'OFFICE DE LA SEMAINE SE PREPARE AVANT ELLE, EN MORCEAUX (2026-12-12,
+# tour 8 quater ; 86 ms a un Espace, sa partie : la carte decidee d'office
+# cherchait sa marche promise d'un bloc au milieu de la semaine). sim._week_
+# steps fait due_steps juste avant weekly : la premiere carte que weekly
+# decidera d'office cherche ses marches (default_steps) entre deux images ;
+# weekly les reprend (_DUE). Rien ne change la partie entre les deux : les
+# drapeaux qui expirent ne sont pas lus par ces recherches, et une semaine ou
+# une suite programmee arrive (fire) ne prepare rien (weekly cherche alors
+# d'un bloc). La suivante d'une meme semaine (rare) aussi : la premiere a
+# change la partie. Ce qui est prepare vaut pour CETTE partie, cette semaine,
+# cette carte (la partie elle-meme est gardee, pas son adresse) ; weekly
+# l'oublie des qu'il l'a lu. weekly reste la seule porte des cartes de la
+# semaine (les tests la remplacent).
+_DUE: dict = {}
+
+
+def due_steps(state):
+    """Prepare, en morceaux, la premiere carte que weekly decidera d'office
+    cette semaine (_DUE) ; rien si une suite programmee arrive."""
+    _DUE.clear()
+    book = state.events
+    if not isinstance(book, Book) or any(s[0] <= state.tick_count for s in book.scheduled):
+        return
+    inst = next((p for p in book.pending if p.deadline <= state.tick_count), None)
+    if inst is None:
+        return
+    memo: dict = {}
+    yield from default_steps(state, inst.uid, memo)
+    _DUE.update(state=state, key=(state.tick_count, inst.uid), memo=memo)
 
 
 def _other_band(state, tid, band_id) -> int:

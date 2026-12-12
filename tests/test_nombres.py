@@ -2910,14 +2910,14 @@ def test_a_march_says_which_winter_it_compares():
     assert [c[0] for c in same] == ["marche 4 sem.", "l'hiver comme ici : 12 sem., 10/sem."], same
     assert same[1][1] == "neutre"
     herd = events.march_chips(dict(base, walk=3, weeks=8, here_weeks=8, food=20, here_food=24), "goto_far")
-    assert [c[0] for c in herd] == ["marche 3 sem.", "hiver de 8 sem., comme ici", "collecte d'hiver 20/sem. au lieu de 24"], herd
+    assert [c[0] for c in herd] == ["marche 3 sem.", "hiver de 8 sem., comme ici", "collecte d'hiver 20/sem. (ici 24)"], herd
     assert herd[2][1] == "perte" and herd[2].arrow == "bas" and herd[2].icon == "vivres"
     sun = events.march_chips(dict(base, walk=7, weeks=10, food=22, here_food=13, dead_walk=3), "goto_warm")
-    assert [c[0] for c in sun] == ["marche 7 sem.", "−3 morts en route", "hiver plus court : 10 sem. au lieu de 12", "collecte d'hiver 22/sem. au lieu de 13"], sun
+    assert [c[0] for c in sun] == ["marche 7 sem.", "−3 morts en route", "hiver plus court : 10 sem. (ici 12)", "collecte d'hiver 22/sem. (ici 13)"], sun
     assert sun[2][1] == "gain" and theme._chip_marks(sun[2], "gain")[1] is None, "un hiver plus court : vert, sans pointe"
     assert sun[3][1] == "gain" and sun[3].arrow == "haut"
     cold = events.march_chips(dict(base, weeks=14, food=8, here_food=13, dead_walk=12), "split")
-    assert cold[2][0] == "hiver plus long : 14 sem. au lieu de 12" and cold[2][1] == "perte" and cold[2].arrow is None, cold
+    assert cold[2][0] == "hiver plus long : 14 sem. (ici 12)" and cold[2][1] == "perte" and cold[2].arrow is None, cold
     # Le plus long (un clan qui part, des morts en route) tient en deux
     # lignes sur la carte, rien de coupe.
     width = min(760, 1536 - 80) - 56 - 60
@@ -2934,7 +2934,12 @@ def test_a_march_says_which_winter_it_compares():
                 arrow = theme._chip_marks(chip_, chip_[1])[1]
                 assert not (chip_[1] == "gain" and arrow == "bas"), (ev_id, i + 1, chip_[0])
                 assert not (chip_[1] == "perte" and arrow == "haut"), (ev_id, i + 1, chip_[0])
-                assert "(ici " not in str(chip_[0]), (ev_id, i + 1, chip_[0])
+                # « (ici 24) » seul ne disait pas ce qu'il comparait (tour 8
+                # bis) ; « au lieu de 4 », pas a quoi (tour 8 quater, le
+                # testeur A : « ici » manque) : une comparaison dit les deux,
+                # « collecte d'hiver 19/sem. (ici 4) ».
+                assert "au lieu de" not in str(chip_[0]), (ev_id, i + 1, chip_[0])
+                assert "(ici " not in str(chip_[0]) or "hiver" in str(chip_[0]), (ev_id, i + 1, chip_[0])
                 seen += 1
     assert seen > 50
 

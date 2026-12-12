@@ -1294,6 +1294,13 @@ class MapInput:
         # Un clic arrete l'elan et la camera en route.
         self._cam_stop()
         tlay = self.renderer.side_hits.get("tech") if self.side_panel == "savoirs" else None
+        tag = (self.renderer.hud_hits or {}).get("pause_tag") if isinstance(self.renderer.hud_hits, dict) else None
+        if event.button == 3 and tag and in_rect(tag, *event.pos):
+            # Le clic droit sur l'etiquette d'un arret : les Reglages, ou se
+            # choisissent les arrets (sa bulle le promet : render.
+            # STOP_PREFS_HINT ; 2026-12-12, tour 8 quater, le testeur B).
+            self.settings.show()
+            return None
         if event.button in (2, 3) and tlay and in_rect(tlay["view"], *event.pos):
             self.tech_drag = event.button
             self.last_mouse = event.pos

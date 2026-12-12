@@ -135,9 +135,16 @@ def summable(text: str) -> bool:
 
 
 def repeat_key(entry) -> tuple:
-    """Ce qui fait que deux lignes se repetent : le genre, le lieu de
-    l'histoire, et le texte : sans son nombre (ni l'accord du nom qui suit)
-    si c'est un compte a additionner (summable), sinon le texte entier."""
+    """Ce qui fait que deux lignes se repetent : le genre et le texte : sans
+    son nombre (ni l'accord du nom qui suit) si c'est un compte a additionner
+    (summable), sinon le texte entier. Le lieu n'y est pas (une bande qui a
+    faim marche) : UNE LIGNE QUI S'ADDITIONNE NOMME CE QU'ELLE COMPTE
+    (2026-12-12, tour 8 quater ; le testeur A : « 498 de vivres mis au
+    campement, en 2 fois », 246 puis 252, 246 repris entre les deux sans un
+    mot ; et 252 et 258 de deux bandes dans deux campements, additionnes) :
+    « Famine : 1 mort dans le clan d'Urraur » ; une reserve, elle, se dit
+    avec ce qu'elle garde apres (« ... au campement (Vallée) : réserve
+    246/600 » : deux nombres, elle ne s'additionne jamais)."""
     kind = getattr(entry.kind, "value", entry.kind)
     if not summable(entry.text):
         return (kind, entry.text)
