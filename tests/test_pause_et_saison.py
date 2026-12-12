@@ -59,8 +59,13 @@ FAR = (700, 500)  # la souris sur la carte, loin des boutons
 
 
 def _prefs(monkeypatch, start=None):
-    """reglages.json en memoire (jamais celui du joueur)."""
-    box = dict(start or {})
+    """reglages.json en memoire (jamais celui du joueur). L'arret de la
+    recherche (partie.PAUSE_PREFS « recherche », 2026-12-12, tour 8 ter) est
+    a non sauf si `start` le nomme : le premier savoir de la vallee devient
+    possible vers la cinquieme semaine, et son arret n'est pas ce que
+    regardent les autres tests (ceux de la recherche le demandent)."""
+    box = {"pause_recherche": False}
+    box.update(start or {})
     monkeypatch.setattr(partie, "load_prefs", lambda: dict(box))
     monkeypatch.setattr(partie, "save_prefs", lambda prefs: box.clear() or box.update(prefs))
     return box
@@ -620,7 +625,7 @@ def test_the_settings_take_the_pauses_away_and_remember(monkeypatch):
     """La fenetre des Reglages : "Une carte à décider arrive : Pause : oui" ;
     un clic -> "non", enregistre dans reglages.json ; la carte arrive alors
     sans arreter le temps. La famine, elle, garde son reglage."""
-    box = _prefs(monkeypatch)
+    box = _prefs(monkeypatch, {"pause_recherche": True})
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
     st = _valley()
     _quiet(monkeypatch, st)
@@ -632,8 +637,16 @@ def test_the_settings_take_the_pauses_away_and_remember(monkeypatch):
     lay = play.renderer.settings_hits
     x, y, w, h = lay["pause_decision"]
     s.handle(play.renderer, pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(x + w // 2, y + h // 2), button=1))
-    assert box["pause_decision"] is False and s.pauses == {"decision": False, "famine": True, "ecran": True}
-    assert partie.pause_prefs() == {"decision": False, "famine": True, "ecran": True}, "relu du fichier"
+    assert box["pause_decision"] is False and s.pauses == {"decision": False, "famine": True, "ecran": True, "recherche": True}
+    assert partie.pause_prefs() == {"decision": False, "famine": True, "ecran": True, "recherche": True}, "relu du fichier"
+    # La ligne de la recherche (2026-12-12, tour 8 ter) : son bouton aussi.
+    x, y, w, h = lay["pause_recherche"]
+    s.handle(play.renderer, pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(x + w // 2, y + h // 2), button=1))
+    assert box["pause_recherche"] is False and partie.pause_prefs()["recherche"] is False
+    s.handle(play.renderer, pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(x + w // 2, y + h // 2), button=1))
+    assert box["pause_recherche"] is True and partie.pause_prefs()["recherche"] is True
+    # A non pour la suite (le premier savoir de la vallee viendrait l'arreter).
+    s.handle(play.renderer, pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(x + w // 2, y + h // 2), button=1))
     s.close()
     _run(play, 8)
     assert fired and not st.clock.paused and st.tick_count >= 8, "la carte est là, le temps passe"
@@ -1171,7 +1184,7 @@ def test_the_settings_window_fits_and_says_its_choices(monkeypatch):
         lay = render_menu.settings_layout(*size)
         bx, by, bw, bh = lay["box"]
         assert by >= 0 and by + bh <= size[1]
-        rects = [lay[k] for k in ("toggle", "listen", "pause_decision", "pause_famine", "pause_ecran", "close")]
+        rects = [lay[k] for k in ("toggle", "listen", "pause_decision", "pause_famine", "pause_ecran", "pause_recherche", "close")]
         for r in rects:
             assert bx <= r[0] and r[0] + r[2] <= bx + bw and by <= r[1] and r[1] + r[3] <= by + bh, (size, r)
         for i, a in enumerate(rects):
@@ -1277,10 +1290,12 @@ def test_a_savoir_within_reach_is_said_at_once(monkeypatch):
     fort : le testeur a perdu 38 semaines (2026-12-08, quatrieme tour). A
     cette fin de semaine, rien a l'etude : une nouvelle "Des savoirs sont à
     votre portée", qui reste et ouvre l'arbre d'un clic, et l'alerte de la
-    colonne de gauche ; le temps ne s'arrete pas. Un savoir qui vient de
-    finir le dit deja (Savoir appris : ...) : pas une seconde nouvelle."""
+    colonne de gauche ; et le temps s'arrete (« Pause : recherche » :
+    2026-12-12, tour 8 ter, le testeur B : une nouvelle seule laissait filer
+    un an sans etude). Un savoir qui vient de finir le dit deja (Savoir
+    appris : ...) : pas une seconde nouvelle."""
     from src.kora import learning
-    _prefs(monkeypatch)
+    _prefs(monkeypatch, {"pause_recherche": True})
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
     st = _valley()
     _quiet(monkeypatch, st)
@@ -1292,9 +1307,10 @@ def test_a_savoir_within_reach_is_said_at_once(monkeypatch):
         _frames(play)
         if seen_at is None and any("à votre portée" in t["text"] for t in play.toasts):
             seen_at = st.tick_count
-        if st.tick_count >= 6:
+        if st.tick_count >= 6 or (st.clock.paused and not play.runner.busy):
             break
-    assert not st.clock.paused and seen_at is not None, "dite, sans arrêter le temps"
+    assert st.clock.paused and play.pause_why == ("recherche", None) and seen_at is not None, ("dite, et le temps s'arrête", play.pause_why)
+    _frames(play, 2)
     assert learning.available(st, st.viewer) and seen_at <= 5, seen_at
     news = [t for t in play.toasts if "à votre portée" in t["text"]]
     assert len(news) == 1 and news[0]["action"] == "tab_savoirs", [t["text"] for t in play.toasts]
@@ -1317,6 +1333,9 @@ def test_a_savoir_within_reach_is_said_at_once(monkeypatch):
     tribe.progress[pick] = tech.TECHS[pick].cost - 1e-6
     _frames(play)
     assert not any(t.get("action") == "tab_savoirs" for t in play.toasts)
+    # L'arbre ouvert pendant l'arret garde le temps ; ferme, il reprend.
+    _key(play, pygame.K_ESCAPE)
+    _frames(play, 2)
     _run(play, 1, speed=1)
     _frames(play, 2)
     calls = [t for t in play.toasts if t.get("action") == "tab_savoirs"]
@@ -1940,6 +1959,8 @@ def test_the_tutorial_takes_a_card_pause_and_its_famine_is_told_once(monkeypatch
     _quiet(monkeypatch, st)
     play = _play(st)
     band = partie_carte.first_player_band(st)
+    # Sa faim la menace toujours (l'etiquette suit sa cause : Play._famine_still).
+    monkeypatch.setattr(partie.Play, "_hungry", lambda self, b: True)
     inst = events._new_instance(st, events.EVENTS[TEST_CARD], st.viewer, band)
     assert events.fire(st, inst)
     play._auto_pause(("decision", inst.uid), set())
@@ -1950,8 +1971,9 @@ def test_the_tutorial_takes_a_card_pause_and_its_famine_is_told_once(monkeypatch
     _frames(play)
     assert st.clock.paused and play.pause_why == ("tutoriel", None)
     assert play.renderer.pause_why == "tutoriel + faim"
-    _wait(play)
-    _space(play)
+    # Un arret venu seul comme les autres : sans un geste, Espace le redit
+    # (partie.STOP_TOLD ; 2026-12-12, tour 8 ter) ; l'appui suivant relance.
+    _resume(play)
     assert not st.clock.paused and play.famine_pending is None
     st.clock.paused = True
     from src.kora import commands
@@ -2838,10 +2860,21 @@ def test_space_after_a_stop_the_player_did_not_see_says_it_again(monkeypatch):
 
 def _food_by_band(monkeypatch, say):
     """Le jugement des vivres (objectifs.band_food) que lit l'avertissement,
-    bande par bande : say[id] = (verdict, morts prevues, vide dans)."""
+    bande par bande : say[id] = (verdict, morts prevues, vide dans) ; la
+    colonne de gauche le lit aussi (sa disette prevue : bands.food_warning,
+    la meme prevision dans le jeu)."""
     from src.kora import objectifs
 
     real = objectifs.band_food
+    real_warning = objectifs.food_warning
+
+    def food_warning(state, band):
+        if band.id not in say:
+            return real_warning(state, band)
+        view = band_food(state, band)
+        return view["prov"] if view is not None and view["verdict"] == "vide" else None
+
+    monkeypatch.setattr(objectifs, "food_warning", food_warning)
 
     def band_food(state, band):
         view = real(state, band)
@@ -2861,9 +2894,11 @@ def test_the_hunger_stops_time_the_week_its_alert_comes(monkeypatch):
     l'alerte et la nouvelle venaient, et l'arret seulement six semaines plus
     tard : le regroupement des arrets le retenait, un arret de carte etant
     venu moins d'une saison avant). La faim arrete le temps LA SEMAINE OU SON
-    ALERTE VIENT, meme peu apres un autre arret ; et cet arret avertit aussi
-    la bande dont la prevision compte deja des morts plus loin (« loin ») :
-    elle n'arretera pas le temps une semaine plus tard."""
+    ALERTE VIENT, meme peu apres un autre arret. La bande dont la prevision
+    compte des morts plus loin (« loin ») n'a pas d'alerte : cet arret ne la
+    dit pas (2026-12-12, tour 8 ter : il la disait d'avance, et son alerte,
+    venue plus tard, n'arretait plus rien) ; son alerte venue, le temps
+    s'arrete pour elle, la semaine meme."""
     st, season = _desert(monkeypatch)
     season[0] = Season.ETE
     band = st.bands[partie_carte.first_player_band(st)]
@@ -2889,10 +2924,14 @@ def test_the_hunger_stops_time_the_week_its_alert_comes(monkeypatch):
     _run(play, 3)
     assert st.clock.paused and play.pause_why == ("famine", band.id), ("l'arrêt vient avec l'alerte", play.pause_why)
     assert st.tick_count == week + 1, ("la semaine même, pas à la fin de la saison", st.tick_count - week)
-    assert set(play.hunger_warned) == {band.id, nid} and play.hunger_more == 1, (play.hunger_warned, play.hunger_more)
+    assert set(play.hunger_warned) == {band.id} and play.hunger_more == 0, (play.hunger_warned, play.hunger_more)
     _resume(play)
+    assert _run(play, 3) == 3 and not st.clock.paused, "l'autre, loin : pas d'alerte, pas d'arrêt"
     say[nid] = ("vide", 4, 25)
-    assert _run(play, 3) == 3 and not st.clock.paused, "l'autre, déjà dite avec elle"
+    week = st.tick_count
+    _run(play, 3)
+    assert st.clock.paused and play.pause_why == ("famine", nid), ("son alerte vient : son arrêt", play.pause_why)
+    assert st.tick_count == week + 1, st.tick_count - week
 
 
 def test_a_hunger_that_gets_much_worse_is_told_again(monkeypatch):
@@ -2960,3 +2999,281 @@ def test_deaths_that_begin_without_a_warning_stop_time_once(monkeypatch):
     _resume(play)
     clan.stock = 0.0
     assert _run(play, 4) == 4 and not st.clock.paused, "une fois par hiver, et le clan déjà dit"
+
+
+# --- le tour 8 ter (2026-12-12) : la faim qui revient, une regle pour la dire, l'etiquette qui suit sa
+# cause, l'arret du tutoriel, la recherche qui attend, l'arbre peint d'avance -----------------------
+
+
+def _says_hunger(play, band) -> dict:
+    """Ce que l'ecran dit de la faim de cette bande, la meme semaine : la
+    pastille rouge des morts de sa fiche, l'alerte de la colonne, la pastille
+    de son jeton, la barre du haut (objectifs, Renderer._band_marks)."""
+    from src.kora import objectifs
+
+    st = play.state
+    st.__dict__.pop("_objectifs", None)
+    view = objectifs.band_food(st, band)
+    prov = view["prov"]
+    chips = objectifs.food_chips(st, band, prov, view["verdict"], situations.plan_of(st, band))
+    marks = play.renderer._band_marks(st)[0]
+    return {
+        "fiche": any(c[0] == "danger" and c[2] == "perte" for c in chips),
+        "alerte": any(a["key"] == f"faim:{band.id}" for a in objectifs.alertes(st)),
+        "jeton": marks.get(band.id, ""),
+        "barre": objectifs.food_state(st, st.viewer)["danger"],
+    }
+
+
+def test_the_hunger_that_will_kill_is_said_everywhere_the_same_week(monkeypatch):
+    """2026-12-12, tour 8 ter (le testeur A, sa partie, l'an 4 semaine 13 : la
+    fiche disait en rouge « −3 au printemps » et conseillait Scinder ; ni
+    l'alerte, ni la pastille du jeton, ni la barre du haut, ni l'arret ne le
+    disaient avant la semaine 17). UNE REGLE (objectifs.hunger_alarm) : loin
+    (le temps d'y penser), rien de rouge nulle part ; l'alerte venue (des
+    morts prevues bientot), la fiche, la colonne, le jeton, la barre et
+    l'arret le disent tous, la semaine meme."""
+    st, season = _desert(monkeypatch)
+    season[0] = Season.ETE
+    band = st.bands[partie_carte.first_player_band(st)]
+    band.stock = 10_000.0
+    _gestures(monkeypatch, {band.id})
+    say = {band.id: ("loin", 3, 30)}
+    _food_by_band(monkeypatch, say)
+    play = _play(st)
+    assert _run(play, 3) == 3 and not st.clock.paused, ("loin : pas d'arrêt", play.pause_why)
+    told = _says_hunger(play, band)
+    assert told == {"fiche": False, "alerte": False, "jeton": "", "barre": 0}, ("loin : rien de rouge, nulle part", told)
+    say[band.id] = ("vide", 3, 20)
+    week = st.tick_count
+    _run(play, 3)
+    assert st.clock.paused and play.pause_why == ("famine", band.id) and st.tick_count == week + 1, (play.pause_why, st.tick_count - week)
+    told = _says_hunger(play, band)
+    assert told["fiche"] and told["alerte"] and told["jeton"] == "disette" and told["barre"] >= 1, ("l'alerte venue : partout", told)
+    # La bande qui passe quand les autres suivent leur fiche (« gardez-la
+    # ici ») : ses morts « sinon », sans alarme nulle part. Le plan refait
+    # dans la meme semaine (situations.plan_rev) : le jeton suit aussi (joue :
+    # au chargement, il gardait l'alarme d'avant le plan).
+    monkeypatch.setattr(situations, "plan_of", lambda state, b: [{"kind": "rester", "text": "gardez-la ici", "short": "Rester", "line": "gardez-la ici", "icon": "rester", "marks": []}])
+    st.__dict__.pop("_objectifs", None)
+    st.__dict__["_plan_rev"] = situations.plan_rev(st) + 1
+    told = _says_hunger(play, band)
+    assert told == {"fiche": False, "alerte": False, "jeton": "", "barre": 0}, ("elle passe si l'autre part : rien de rouge", told)
+
+
+def test_a_hunger_that_comes_back_stops_time_again(monkeypatch):
+    """2026-12-12, tour 8 ter (le testeur B, une partie neuve : la bande
+    d'Ilta avertie l'ete de l'an 5, sauvee d'un Scinder, puis de nouveau
+    « −2 au printemps » avec un geste a une semaine ; la vitesse 5 a file
+    douze semaines jusqu'a la reserve vide). Une faim partie (l'alerte n'est
+    plus) puis revenue est une nouvelle faim : le temps s'arrete, la semaine
+    ou son alerte revient ; tant qu'elle dure, une fois."""
+    st, season = _desert(monkeypatch)
+    season[0] = Season.ETE
+    band = st.bands[partie_carte.first_player_band(st)]
+    band.stock = 10_000.0
+    _gestures(monkeypatch, {band.id})
+    say = {band.id: ("vide", 3, 20)}
+    _food_by_band(monkeypatch, say)
+    play = _play(st)
+    _run(play, 3)
+    assert st.clock.paused and play.pause_why == ("famine", band.id), play.pause_why
+    _resume(play)
+    assert _run(play, 3) == 3 and not st.clock.paused, "la même faim : déjà dite"
+    # Sauvee (un Scinder, une marche) : l'alerte s'en va.
+    say[band.id] = ("tient", 0, None)
+    assert _run(play, 4) == 4 and not st.clock.paused
+    # Elle revient : un arret, la semaine meme.
+    say[band.id] = ("vide", 2, 15)
+    week = st.tick_count
+    _run(play, 3)
+    assert st.clock.paused and play.pause_why == ("famine", band.id), ("la faim revient : l'arrêt", play.pause_why)
+    assert st.tick_count == week + 1, st.tick_count - week
+
+
+def test_the_hunger_tag_does_not_outlive_its_cause(monkeypatch):
+    """2026-12-12, tour 8 ter (le testeur B : « Pause : faim » restait affiche
+    apres qu'un Scinder avait fait partir l'alerte, jusqu'a la reprise).
+    L'etiquette suit sa cause : la bande sauvee en pause, la cause devient
+    l'autre bande dite au meme arret, encore menacee ; aucune : une pause
+    comme une autre (le temps reste arrete ; Espace relance)."""
+    st, season = _desert(monkeypatch)
+    season[0] = Season.ETE
+    band = st.bands[partie_carte.first_player_band(st)]
+    nid = split_band(st, band.id)
+    assert nid is not None
+    band.stock = st.bands[nid].stock = 10_000.0
+    _gestures(monkeypatch, {band.id, nid})
+    say = {band.id: ("vide", 3, 20), nid: ("vide", 4, 22)}
+    _food_by_band(monkeypatch, say)
+    play = _play(st)
+    _run(play, 3)
+    assert st.clock.paused and play.pause_why == ("famine", band.id) and play.hunger_more == 1, (play.pause_why, play.hunger_more)
+    _frames(play, 2)
+    assert play.renderer.pause_why == "faim"
+    # Un geste en pause la sauve : la cause passe a l'autre.
+    say[band.id] = ("tient", 0, None)
+    _frames(play, 2)
+    assert st.clock.paused and play.pause_why == ("famine", nid) and play.hunger_more == 0, (play.pause_why, play.hunger_more)
+    assert play.renderer.pause_why == "faim"
+    # L'autre aussi : plus de faim, plus d'etiquette de faim.
+    say[nid] = ("tient", 0, None)
+    _frames(play, 2)
+    assert st.clock.paused and play.pause_why is None, play.pause_why
+    assert play.renderer.pause_why == "" and play.renderer.hud_hits.get("pause_why") == ""
+    _wait(play)
+    _space(play)
+    assert not st.clock.paused, "une pause comme une autre : Espace relance"
+
+
+def test_space_after_the_tutorial_stop_says_it_again(monkeypatch):
+    """2026-12-12, tour 8 ter (le testeur B : apres « Pause : tutoriel », sans
+    un geste, son Espace relancait le temps aussitot ; apres une carte ou la
+    faim, il redit l'arret). L'arret du tutoriel est un arret venu seul comme
+    les autres : la garde, puis Espace le redit ; l'appui suivant relance."""
+    from src.kora import tutoriel
+
+    _prefs(monkeypatch)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    play = _play(st)
+    tutoriel.guide_open(play, 3)
+    st.clock.paused = False
+    _frames(play)
+    tutoriel._hold_time(play)
+    _frames(play)
+    assert st.clock.paused and play.pause_why == ("tutoriel", None)
+    assert play._guard_left() > 0, "la garde, comme après une carte"
+    _wait(play)
+    _space(play)
+    assert st.clock.paused and play.stop_told, "sans un geste, Espace redit l'arrêt"
+    _frames(play)
+    assert "encore" in " ".join(play.renderer.hud_hits["pause_head"]).lower()
+    _space(play)
+    assert not st.clock.paused, "l'appui suivant relance"
+    # L'arret qui vient du clic sur Suivant (tutoriel.guide_step) : le geste
+    # est fait, il regarde la fiche ; Espace relance, la garde passee.
+    tutoriel._hold_time(play, by_player=True)
+    _frames(play)
+    assert st.clock.paused and play.pause_why == ("tutoriel", None)
+    _wait(play)
+    _space(play)
+    assert not st.clock.paused, "son propre clic sur Suivant : Espace relance"
+
+
+def _research_ends(monkeypatch, prefs=None):
+    """Une vallee, un savoir a l'etude a un demi-point de sa fin, rien a
+    choisir d'autre ; les arrets voulus (prefs : reglages.json)."""
+    from src.kora import learning, objectifs
+
+    _prefs(monkeypatch, {"pause_recherche": True} if prefs is None else prefs)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = _valley()
+    _quiet(monkeypatch, st)
+    me = st.tribes[st.viewer]
+    # Des points deja la : « disponibles » sans leurs conditions (learning.status).
+    pick, other = "epieu", "cueillette"
+    me.learning = pick
+    me.progress[pick] = learning.TECHS[pick].cost - 0.5
+    me.progress[other] = 1.0
+    assert objectifs.next_techs(st) and not objectifs.research_idle(st)
+    play = _play(st)
+    return st, play, pick
+
+
+def test_a_finished_research_with_nothing_next_stops_time(monkeypatch):
+    """2026-12-12, tour 8 ter (le testeur B : rien a l'etude un an entier,
+    l'an 2 puis l'an 5, l'alerte de la colonne, le bouton de la barre et une
+    nouvelle n'y ont rien fait : a la vitesse 5, un an passe en cinq
+    secondes). Un savoir appris, rien d'autre a l'etude : le temps s'arrete la
+    semaine meme (« Pause : recherche ») ; Espace sans un geste le redit ; le
+    clic sur l'etiquette ouvre l'arbre ; un savoir choisi, l'arbre ferme, le
+    temps reprend. Le reglage « Rien à l'étude » a non : pas d'arret."""
+    from src.kora import objectifs
+
+    st, play, pick = _research_ends(monkeypatch)
+    me = st.tribes[st.viewer]
+    _run(play, 6, speed=1)
+    assert pick in me.knowledge and me.learning is None
+    assert st.clock.paused and play.pause_why == ("recherche", None), play.pause_why
+    _frames(play, 2)
+    assert play.renderer.pause_why == "recherche"
+    _wait(play)
+    _space(play)
+    assert st.clock.paused and play.stop_told, "Espace sans un geste : l'arrêt redit"
+    x, y, w, h = play.renderer.hud_hits["pause_tag"]
+    _click(monkeypatch, play, (x + w // 2, y + h // 2))
+    assert st.clock.paused and play.covering_screen() == "savoirs", "le clic ouvre l'arbre"
+    me.learning = objectifs.next_techs(st)[0]
+    st.__dict__.pop("_objectifs", None)
+    _frames(play, 2)
+    assert st.clock.paused and play.pause_why == ("ecran", "savoirs"), ("un savoir choisi : l'arbre ouvert garde le temps", play.pause_why)
+    _key(play, pygame.K_ESCAPE)
+    _frames(play, 2)
+    assert play.covering_screen() is None and not st.clock.paused, "l'arbre fermé : le temps reprend"
+    # Le reglage a non : la recherche finie n'arrete pas le temps.
+    st, play, pick = _research_ends(monkeypatch, {"pause_recherche": False})
+    assert _run(play, 6, speed=1) == 6 and not st.clock.paused and pick in st.tribes[st.viewer].knowledge
+
+
+def test_a_savoir_within_reach_with_nothing_studied_stops_time(monkeypatch):
+    """2026-12-12, tour 8 ter, joue (la partie de B chargee a l'an 6, rien a
+    l'etude : « Un savoir est à votre portée » ne venait qu'en nouvelle, le
+    temps filait ; la meme famille que le savoir fini). Rien a l'etude, un
+    savoir devient possible : le temps s'arrete la semaine meme (« Pause :
+    recherche »), une fois ; relance sans choisir, il ne revient qu'au
+    prochain savoir possible. Le reglage a non : pas d'arret."""
+    from src.kora import objectifs
+
+    def reach(prefs):
+        _prefs(monkeypatch, prefs)
+        monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+        st = _valley()
+        _quiet(monkeypatch, st)
+        me = st.tribes[st.viewer]
+        me.learning = None
+        assert not objectifs.research_idle(st), "rien à choisir au début"
+        play = _play(st)
+        # Des points deja la : « disponible » sans ses conditions (learning.status).
+        me.progress["cueillette"] = 1.0
+        st.__dict__.pop("_objectifs", None)
+        return st, play
+
+    st, play = reach({"pause_recherche": True})
+    _run(play, 3, speed=1)
+    assert st.clock.paused and play.pause_why == ("recherche", None), play.pause_why
+    _frames(play, 2)
+    assert play.renderer.pause_why == "recherche"
+    # Relance sans choisir : pas d'autre arret pour le meme choix.
+    _wait(play)
+    _space(play)
+    _space(play)
+    assert not st.clock.paused
+    assert _run(play, 4, speed=1) == 4 and not st.clock.paused
+    st, play = reach({"pause_recherche": False})
+    assert _run(play, 3, speed=1) == 3 and not st.clock.paused
+
+
+def test_the_tree_is_painted_before_choose_a_savoir_opens_it(monkeypatch):
+    """2026-12-12, tour 8 ter (le testeur B : une image de 74 ms en ouvrant
+    les Savoirs par « Choisir un savoir » de la barre du haut, l'an 5 : la
+    toile de l'arbre ne vaut que pour sa semaine, et l'ouverture la
+    repeignait d'un bloc). Rien a l'etude et le temps arrete (ici par le
+    joueur ; l'arret de la recherche aussi) : l'arbre se peint a part, un
+    instant apres ; l'image qui l'ouvre ensuite ne repeint pas sa toile."""
+    from src.kora import render_tech
+
+    st, play, pick = _research_ends(monkeypatch, {"pause_recherche": False})
+    assert _run(play, 2, speed=1) == 2 and pick in st.tribes[st.viewer].knowledge
+    _space(play)
+    assert st.clock.paused
+    _wait(play)
+    painted = []
+    real = render_tech._repaint
+    monkeypatch.setattr(render_tech, "_repaint", lambda *a, **k: (painted.append(1), real(*a, **k))[1])
+    x, y, w, h = play.renderer.hud_hits["savoir"]
+    _click(monkeypatch, play, (x + w // 2, y + h // 2))
+    _frames(play, 2)
+    assert play.covering_screen() == "savoirs"
+    assert not painted, ("l'arbre ouvert pose sa toile peinte d'avance", len(painted))

@@ -72,7 +72,8 @@ def _own_settings(tmp_path, monkeypatch):
     path.parent.mkdir()
     # Un grand ecran qui cache la carte (l'arbre, les decisions : partie.
     # SCREEN_WORDS, 2026-12-11) n'arrete pas non plus le temps des essais.
-    prefs = {"pause_decision": False, "pause_famine": False, "pause_ecran": False}
+    # Ni un savoir fini (partie.PAUSE_PREFS « recherche », 2026-12-12).
+    prefs = {"pause_decision": False, "pause_famine": False, "pause_ecran": False, "pause_recherche": False}
     path.write_text(json.dumps(prefs), encoding="utf-8")
     monkeypatch.setattr(persist, "prefs_path", lambda: path)
     yield

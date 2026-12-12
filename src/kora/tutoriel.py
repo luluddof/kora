@@ -414,10 +414,10 @@ def go(play, delta: int) -> None:
     _arrive(play, g)
     step = STEPS[g["step"]]
     if delta > 0 and before.runs_time and step.done is None:
-        _hold_time(play)
+        _hold_time(play, by_player=True)
 
 
-def _hold_time(play) -> None:
+def _hold_time(play, by_player: bool = False) -> None:
     """Une etape a lire apres celle qui a lance le temps : il s'arrete (en
     solo), et la barre dit pourquoi (partie.PAUSE_WHY["tutoriel"]). Deja
     arrete par une carte a decider, la pause devient celle du tutoriel : la
@@ -436,6 +436,16 @@ def _hold_time(play) -> None:
     clock.paused = True
     if hasattr(play, "pause_why"):
         play.pause_why = ("tutoriel", None)
+        # UN ARRET VENU SEUL COMME LES AUTRES (2026-12-12, tour 8 ter ; le
+        # testeur B : « Pause : tutoriel », puis, sans un geste, son Espace
+        # relancait le temps aussitot, quand celui d'apres une carte ou la
+        # faim redit l'arret) : la garde, le cadre qui bat, et Espace qui
+        # attend un geste (partie.STOP_TOLD). by_player : l'arret vient de son
+        # clic sur Suivant (guide_step), le geste est fait : il regarde la fiche.
+        arrives = getattr(play, "_stop_arrives", None)
+        if arrives is not None:
+            arrives()
+            play.stop_acted = by_player
 
 
 def guide_update(play, dt: float) -> None:

@@ -28,7 +28,7 @@ import numpy as np
 import pygame
 
 from src.kora.atlas import build_atlas_labels
-from src.kora.clock import WEEKS_PER_SECOND
+from src.kora.clock import WEEKS_PER_SECOND, pace_shown, pace_text
 from src.kora.globe import (
     camera_spin,
     camera_spun,
@@ -92,7 +92,7 @@ from src.kora import (
     theme,
 )
 from src.kora.sim import band_count_line, band_hunger, band_lines, band_slot_order, band_summary, fight_lines, hex_inspect, inspect_lines
-from src.kora.bands import costs_of, provisions, provisions_steps, stock_ahead, stock_sense, unit_word
+from src.kora.bands import costs_of, forecast_rev, provisions, provisions_steps, stock_ahead, stock_sense, unit_word
 from src.kora import situations as _situations
 from src.kora import memory
 from src.kora.gamestate import GameState, between, human_dead, log_of, shown_between_weeks, shown_tick
@@ -370,8 +370,8 @@ def _pace_text(rate: float) -> str:
     """Un pas en semaines par seconde, comme F3 le dit (Play.engine_rows) :
     "3,8", "1,5", "2". LE MEME NOMBRE, ECRIT PAREIL (2026-12-11, tour 8 bis ;
     les deux testeurs : F3 « 3,8 », la bulle du bouton « environ 5 » : elle
-    arrondissait a l'unite au-dessus de 3)."""
-    return f"{rate:.1f}".replace(".", ",").replace(",0", "")
+    arrondissait a l'unite au-dessus de 3) : clock.pace_text."""
+    return pace_text(rate)
 
 
 
@@ -1164,7 +1164,7 @@ class Renderer:
 
     def _band_marks(self, state: GameState) -> tuple[dict, set]:
         """Ce que disent les jetons au-dela de la marche : la FAIM de vos bandes
-        (sim.band_hunger, une fois par semaine de jeu) et les peuples EN GUERRE
+        (objectifs.hunger_alarm, une fois par semaine de jeu) et les peuples EN GUERRE
         avec vous (guerre.hostiles, deux fois par seconde : une guerre declaree
         en pause se voit aussitot)."""
         # Refaite quand la semaine change ou qu'un ordre change vos bandes (un
@@ -1172,14 +1172,25 @@ class Renderer:
         # celle d'entre deux semaines, comme la fiche et le nombre du jeton
         # (shown_people).
         mine = tuple((b.id, b.population, int(b.stock)) for b in state.bands.values() if b.tribe_id == state.viewer)
-        key = (id(state), state.tick_count, state.viewer, mine)
+        # Et quand le plan d'hiver ou une prevision est refait (2026-12-12,
+        # tour 8 ter, joue : au chargement, le jeton gardait l'alarme d'avant
+        # le plan, la colonne l'avait deja retiree ; « gardez-la ici »).
+        key = (id(state), state.tick_count, state.viewer, mine, _situations.plan_rev(state), forecast_rev(state))
         mid = state.__dict__.get("_mid_step") and getattr(self, "_hunger_key", None) is not None and self._hunger_key[0] == id(state)
         if not mid and getattr(self, "_hunger_key", None) != key:
             self._hunger_key = key
             self._hunger = {}
             for b in state.bands.values():
                 if b.tribe_id == state.viewer:
-                    h = band_hunger(state, b)
+                    # La faim d'aujourd'hui (sim.band_hunger : la bulle du lieu
+                    # dit la meme), et LA FAIM QUI VA TUER (objectifs.
+                    # hunger_alarm ; 2026-12-12, tour 8 ter : la fiche disait
+                    # « −3 au printemps », le jeton rien) : la regle de la
+                    # fiche, de la colonne, de la barre et de l'arret. Rouge :
+                    # elle tue ; ocre : la reserve baisse, ou des morts prevues
+                    # bientot.
+                    now, alarm = band_hunger(state, b), _objectifs.hunger_alarm(state, b)
+                    h = "famine" if now == "famine" or alarm == "tue" else "disette" if now or alarm else ""
                     if h:
                         self._hunger[b.id] = h
             # Les villages dont on ravage les champs, ou qu'on assiege (le
@@ -3655,20 +3666,24 @@ class Renderer:
                     state_line = "Clic : le temps reprend, à cette vitesse."
                 else:
                     state_line = "Clic : il reprendra à cette vitesse (Espace)."
+                # LE MEME NOMBRE QUE F3 (clock.pace_shown ; 2026-12-12, tour 8 ter).
+                held = pace_shown(got, n)
                 rate = [(f"{weeks} semaines par seconde", C.lin, "mini")]
                 if short:
                     # LE PAS QU'ELLE NE TIENT PAS, ET POURQUOI (2026-12-11).
-                    rate = [(f"Ici, environ {_pace_text(got)} par seconde ({weeks} voulues)", C.alerte, "mini"),
+                    rate = [(f"Ici, environ {_pace_text(held)} par seconde ({weeks} voulues)", C.alerte, "mini"),
                             (f"Une semaine demande {cost:.0f} ms de calcul : l'image reste fluide, le temps va à ce pas.", C.cendre, "mini")]
+                elif held < weeks:
+                    rate = [(f"Ici, environ {_pace_text(held)} semaines par seconde ({weeks} voulues)", C.lin, "mini")]
                 tips = ([(f"Vitesse {n}", C.os, "petit_gras"), *rate,
                          (state_line, C.cendre, "mini"), (f"Touche {n}", C.cendre, "mini")], rect)
         layout["shown"] = {"paused": paused, "speeds": shown}
         if over_pause:
             if paused:
-                got = pace.get(clock.speed)
+                held = pace_shown(pace.get(clock.speed), clock.speed)
                 rate = f"{per_s.get(clock.speed, 0)} semaines par seconde"
-                if got is not None and got < SPEED_HELD * per_s.get(clock.speed, 0):
-                    rate = f"ici environ {_pace_text(got)} semaines par seconde sur {per_s.get(clock.speed, 0)}"
+                if held < per_s.get(clock.speed, 0):
+                    rate = f"ici environ {_pace_text(held)} semaines par seconde sur {per_s.get(clock.speed, 0)}"
                 tips = ([("Le temps est arrêté", C.os, "petit_gras"),
                          (f"Clic ou Espace : il reprend à la vitesse {clock.speed} ({rate}).", C.lin, "mini")], pause)
             else:
@@ -3808,6 +3823,11 @@ class Renderer:
             title = head + (f" ({more + 1} bandes)" if more else "")
             line = theme.fit(theme.font("mini"), f"[Clic] y aller : {who}" + (f" · {hint}" if hint else ""), 314)
             return ([(title, C.os, "petit_gras"), (line, C.lin, "mini"), stops], tag)
+        if why == "recherche":
+            # LA RECHERCHE QUI ATTEND (partie.PAUSE_PREFS « recherche » ;
+            # 2026-12-12, tour 8 ter) : le clic ouvre l'arbre.
+            return ([("Arrêt : rien n'est à l'étude", C.os, "petit_gras"),
+                     ("[Clic] l'arbre : choisir un savoir", C.lin, "mini"), stops], tag)
         again = (f"[Clic] [Espace] [1-5] reprendre (vitesse {clock.speed})" if resumes else
                  f"[Clic] [Espace] reprendre (vitesse {clock.speed}) · [1-5] la choisit")
         if why.startswith("tutoriel"):

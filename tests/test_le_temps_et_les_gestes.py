@@ -39,6 +39,7 @@ import pygame
 
 from src.kora import app, learning, objectifs, partie, partie_carte, persist, screens, theme
 from src.kora.bands import set_goto
+from src.kora.clock import pace_shown, pace_text
 from src.kora.globe import hex_to_globe_screen, limb_radius, view_params
 from src.kora.layout import HUD_HEIGHT, MAP_MODES, focus_zoom_for, map_mode_layout, menu_layout, min_zoom_for
 from src.kora.render import Renderer
@@ -231,7 +232,7 @@ def test_the_gauge_and_f3_say_the_same_pace_and_follow_a_slower_season(monkeypat
         _frames(play)
         got = play.renderer.hud_hits["pace"][5][0]
         line = next(text for text, _tone in play.renderer.engine_rows if "voulues" in text)
-        assert line.startswith(f"{got:.1f}".replace(".", ",") + " semaines par seconde"), (line, got)
+        assert line.startswith(pace_text(got) + " semaines par seconde"), (line, got)
     # La bulle du bouton 5, F3 ouverte : par-dessus.
     drawn = []
     real_tip = theme.tooltip
@@ -256,7 +257,7 @@ def test_the_gauge_and_f3_say_the_same_pace_and_follow_a_slower_season(monkeypat
         tip = next(t for t in said if t and t[0] == "Vitesse 5")
         assert f"Ici, environ {words} par seconde (10 voulues)" in tip, (tip, got)
         line = next(text for text, _tone in play.renderer.engine_rows if "voulues" in text)
-        assert f"{got:.1f}".replace(".", ",") + " semaines par seconde (10 voulues)" in line, (line, got, paused)
+        assert pace_text(got) + " semaines par seconde (10 voulues)" in line, (line, got, paused)
         assert _render._pace_text(got) == words
 
 
@@ -285,6 +286,47 @@ def test_a_speed_that_cannot_hold_its_pace_says_what_it_holds_and_why(monkeypatc
     _frames(play, 1)
     assert 5 not in play.renderer.hud_hits["pace"]
     assert "10 semaines par seconde" in " | ".join(seen[-1]) and "Ici" not in " | ".join(seen[-1])
+
+
+def test_the_speed_bubble_and_f3_say_one_number_even_paused(monkeypatch):
+    """2026-12-12, tour 8 ter (le testeur A, une fois sur trois, en pause :
+    la bulle du bouton 5 disait « 10 semaines par seconde », F3 « la vitesse
+    5 tenait 8,4 (10 voulues) » ; la bulle ne disait le pas tenu que sous 80 %
+    de celui voulu). Pour tout pas, en marche et en pause : la bulle du
+    bouton, celle de la pause et F3 disent le meme nombre (clock.pace_shown)."""
+    from src.kora import theme
+
+    play = _play(new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True)))
+    rect = play.renderer.hud_hits["speeds"][5]
+    at = (rect[0] + rect[2] // 2, rect[1] + rect[3] // 2)
+    pause = play.renderer.hud_hits["pause"]
+    seen = []
+    real = theme.tooltip
+    monkeypatch.setattr(theme, "tooltip", lambda surf, lines, *a, **k: (seen.append([ln[0] for ln in lines]), real(surf, lines, *a, **k))[1])
+    play.show_engine = True
+    play.state.clock.speed = 5
+    for got in (8.4, 8.0, 9.2, 9.6, 3.0):
+        for paused in (True, False):
+            play.state.clock.paused = paused
+            play.runner.pace[5], play.runner.week_cost = got, 60.0
+            monkeypatch.setattr(pygame.mouse, "get_pos", lambda: at)
+            seen.clear()
+            _frames(play, 1)
+            bubble = " | ".join(next(t for t in seen if t and t[0] == "Vitesse 5"))
+            line = next(text for text, _tone in play.renderer.engine_rows if "voulues" in text)
+            said = pace_text(pace_shown(got, 5))
+            assert f"{said} semaines par seconde" in line, (got, paused, line)
+            if said == "10":
+                assert "10 semaines par seconde" in bubble and "Ici" not in bubble, (got, paused, bubble)
+            else:
+                assert f"Ici, environ {said} " in bubble, (got, paused, bubble, line)
+            if paused:
+                # La bulle du bouton de la pause : le meme nombre.
+                monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (pause[0] + pause[2] // 2, pause[1] + pause[3] // 2))
+                seen.clear()
+                _frames(play, 1)
+                tip = " | ".join(next(t for t in seen if t and t[0] == "Le temps est arrêté"))
+                assert (f"environ {said} semaines par seconde sur 10" in tip) if said != "10" else ("(10 semaines par seconde)" in tip), (got, tip)
 
 
 def test_a_march_glides_for_the_real_length_of_a_week():
@@ -535,6 +577,9 @@ def test_a_pause_always_says_its_cause_on_any_screen(monkeypatch):
     from src.kora import events
 
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    # La faim de la cause la menace toujours (l'etiquette suit sa cause :
+    # Play._famine_still, 2026-12-12).
+    monkeypatch.setattr(partie.Play, "_hungry", lambda self, b: True)
     for width, height in ((1024, 640), (1280, 720), (1536, 864), (1920, 1080)):
         st = _ready(new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True)))
         pygame.init()

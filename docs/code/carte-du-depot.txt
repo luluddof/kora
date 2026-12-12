@@ -144,7 +144,8 @@ ETAGE 1  le temps, les fiches
     L'HORLOGE de la partie : l'annee, la semaine (1 a 52), la pause et la
     vitesse (1 a 5 : 2, 4, 6, 8 ou 10 semaines par seconde, ticks_per_second).
     classes : Clock
-    constantes : WEEKS_PER_SECOND
+    fonctions : pace_shown, pace_text
+    constantes : WEEKS_PER_SECOND, PACE_FULL
 
   log.py
     LE JOURNAL du joueur : des lignes datees (annee, semaine), d'un genre
@@ -961,11 +962,12 @@ ETAGE -  l'interface (pygame)
     classes : ChipRow
     fonctions : farmland_spot, chemin, tribe_log_tail, take_news, goal_tech,
       research_idle, next_techs, next_line, treasury_alert, wars_alert,
-      alertes, village_tips, food_state, band_food, waiting_on, wait_words,
-      empty_note, dip_parts, march_chips, march_redo_steps, march_chips_steps,
-      advice_mark, advice_chips, lift_chip, food_chips, deposit_now,
-      deposit_words, chip_row, food_rows, food_count, food_cause, count_words,
-      food_why, alert_rows, advice_rows, collect_rows
+      alertes, village_tips, food_state, band_food, alarm_of, hunger_alarm,
+      waiting_on, wait_words, empty_note, dip_parts, march_chips,
+      march_redo_steps, march_chips_steps, advice_mark, advice_chips,
+      lift_chip, food_chips, deposit_now, deposit_words, chip_row, food_rows,
+      food_count, food_cause, count_words, food_why, alert_rows, advice_rows,
+      collect_rows
     constantes : CAMP_TECH, VILLAGE_TECH, MAX_ALERTS, GRAVITY, LAND_LOOK,
       PATH_SEEN, CAMP_ENDS, NEXT_TECHS, WAR_NEWS, FOOD_TONES, AIM_GRAIN,
       FOOD_ROWS, FOOD_LINE
@@ -980,10 +982,11 @@ ETAGE -  l'interface (pygame)
       OLD_DISETTE_NEWS, DECIDE_NEWS, LAST_WEEK_NEWS, RISK_NEWS, CRISIS_OVER,
       CRISIS_OVER_TAIL, BASE_NEWS, AUTOSAVE_SECONDS, PLAN_FRAME_TARGET,
       PLAN_BUDGET_MIN, PLAN_BUDGET_MAX, PLAN_REST_AFTER, PLAN_REST_MAX,
-      PLAN_STALE_S, PAUSE_PREFS, SCREEN_WORDS, PAUSE_WHY, HUNGER_VERDICTS,
-      HUNGER_REARM_WEEKS, HUNGER_WORSE_MIN, PAUSE_GROUP_WEEKS, GROUP_LEFT,
-      RESUME_GUARD, STOP_TOLD, RESUME_KEYS, TAG_READ_S, SPEED_RESUMES,
-      GHOST_CLICK, HOVER_GO_REST, GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
+      PLAN_STALE_S, PAUSE_PREFS, SCREEN_WORDS, PAUSE_WHY, HUNGER_REARM_WEEKS,
+      HUNGER_GONE_WEEKS, HUNGER_WORSE_MIN, PAUSE_GROUP_WEEKS, GROUP_LEFT,
+      RESUME_GUARD, TREE_AHEAD_AFTER, STOP_TOLD, RESUME_KEYS, TAG_READ_S,
+      SPEED_RESUMES, GHOST_CLICK, HOVER_GO_REST, GC_SETTLE_SECONDS,
+      DEFAULT_MAP_MODE
 
   partie_carte.py
     LA PARTIE A L'ECRAN, COTE CARTE : la souris sur la planete, le clavier,

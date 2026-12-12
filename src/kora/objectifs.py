@@ -714,6 +714,51 @@ def band_food(state, band) -> dict | None:
     return _memo(state, f"bande:{band.id}", stamp, lambda: _band_food(state, band))
 
 
+# LA FAIM QUI VA TUER SE DIT PARTOUT LA MEME SEMAINE (2026-12-12, tour 8 ter ;
+# le testeur A, sa partie, l'an 4 semaine 13 : la fiche disait en rouge « −3
+# au printemps » et conseillait Scinder ; ni l'alerte de gauche, ni le jeton,
+# ni la barre du haut, ni l'arret ne le disaient avant la semaine 17 : chacun
+# avait sa regle). UNE REGLE (alarm_of) : des morts de faim prevues BIENTOT
+# (bands.food_verdict "vide", ou "juste" avec un manque : d'ici WARN_WEEKS
+# semaines, ou l'hiver qui l'amene commence d'ici la), ou la faim qui tue
+# deja ("faim"). Pas une alarme : « loin » (le temps d'y penser, dit sans
+# alarme), la bande qui passe quand les autres suivent leur fiche
+# (waiting_on), la limite sans un mort prevu (une gene : l'alerte orange « à
+# la limite », pas d'arret). La pastille rouge des morts de la fiche et de
+# sa bulle (food_chips, food_rows), la pastille du jeton (Renderer.
+# _band_marks, avec la faim d'aujourd'hui) et l'arret (Play._hunger_warning,
+# avec un geste du plan d'hiver) la lisent ; l'alerte de la colonne
+# (_alertes) et la barre du haut (_food_state) disent, avec leurs mots, tout
+# « vide », « juste » et la faim qui tue : toute alarme (un test regarde les
+# cinq la meme semaine).
+def alarm_of(verdict: str, prov: dict | None, waits=None) -> str:
+    """"tue" (la faim tue deja), "morts" (des morts prevues bientot), ""
+    (rien de pressant : voir plus haut). verdict : celui de band_food
+    ("faim" quand la faim tue) ; waits : waiting_on."""
+    if verdict == "faim":
+        return "tue"
+    if waits is not None or prov is None:
+        return ""
+    if verdict in ("vide", "juste") and (prov.get("dead") or 0) > 0:
+        return "morts"
+    return ""
+
+
+def hunger_alarm(state, band) -> str:
+    """LA FAIM QUI VA TUER (alarm_of) pour cette bande : "tue", "morts" ou
+    "". Un village ou une troupe : leur faim d'aujourd'hui (sim.band_hunger :
+    "famine" tue, la disette en vue ou la collecte qui manque : "morts")."""
+    if band.population <= 0:
+        return ""
+    if band.village or band.kind == "armee":
+        hunger = band_hunger(state, band)
+        return "tue" if hunger == "famine" else "morts" if hunger == "disette" else ""
+    view = band_food(state, band)
+    if view is None:
+        return ""
+    return alarm_of(view["verdict"], view.get("prov"), view.get("waits"))
+
+
 def waiting_on(tips) -> dict | None:
     """LA BANDE QUI PASSE QUAND LES AUTRES SUIVENT LEUR FICHE (2026-12-11,
     tour 8, le testeur A : juste apres « Scinder » sur conseil, les morts
@@ -1150,12 +1195,17 @@ def food_chips(state, band, prov, verdict, tips) -> list:
     chips = []
     walk = prov.get("walk") or 0
     dead, dead_walk = prov.get("dead", 0), prov.get("dead_walk", 0)
+    # ROUGE SEULEMENT POUR LA FAIM QUI VA TUER (alarm_of ; 2026-12-12, tour 8
+    # ter : « −3 au printemps » en rouge, 43 semaines avant, et rien d'autre ne
+    # le disait) : loin, ou si les autres suivent leur fiche, les morts se
+    # disent sans alarme.
+    sense = "perte" if alarm_of(verdict, prov, waiting_on(tips)) else "neutre"
     if walk:
         chips.append(("pas", f"arrivée : {walk} sem.", "neutre"))
         if dead_walk:
-            chips.append(("danger", f"−{dead_walk} en route", "perte"))
+            chips.append(("danger", f"−{dead_walk} en route", sense))
         if verdict in ("vide", "juste", "faim", "loin") and dead > dead_walk:
-            chips.append(("danger", f"−{dead - dead_walk} là-bas", "perte"))
+            chips.append(("danger", f"−{dead - dead_walk} là-bas", sense))
         elif verdict not in ("vide", "faim"):
             chips.append(("hiver", "passe l'hiver là-bas", "gain"))
     elif verdict in ("vide", "juste", "faim", "loin") and dead:
@@ -1167,7 +1217,7 @@ def food_chips(state, band, prov, verdict, tips) -> list:
         # Elle passe quand les autres suivent leur fiche (waiting_on) : ses
         # morts si elles restaient.
         other = "sinon " if verdict != "faim" and waiting_on(tips) is not None else ""
-        chips.append(("danger", f"{other}−{dead} {when or 'à venir'}", "perte"))
+        chips.append(("danger", f"{other}−{dead} {when or 'à venir'}", sense))
     elif verdict == "juste":
         chips.append(("vivres", f"au plus bas {prov['low']}", "alerte"))
     if band.path:
@@ -1270,19 +1320,22 @@ def food_rows(state, band, prov, verdict, tips, record="") -> list:
     elif verdict in ("vide", "loin") and walk and out <= walk:
         rows.append((f"Vide en chemin, dans {out} sem.", "mauvais"))
     elif verdict in ("vide", "loin"):
-        rows.append((f"{there}vide dans {out} sem.{situations.when_empty(prov, clan, short=True)}", "alerte"))
+        # Loin : sans alarme, comme la note de la jauge (alarm_of).
+        rows.append((f"{there}vide dans {out} sem.{situations.when_empty(prov, clan, short=True)}", "alerte" if verdict == "vide" else "info"))
     elif verdict == "juste":
         rows.append((f"{there}à la limite : au plus bas {prov['low']} (dans {low_at} sem.)", "alerte"))
     elif prov["winter_in"] is not None:
         rows.append((f"{there}passe l'hiver : au plus bas {prov['low']} (dans {low_at} sem.)", "bon"))
     else:
         rows.append((f"{there}la collecte {it} nourrit toute l'année", "bon"))
-    # 2. Les nombres.
+    # 2. Les nombres. Les morts en rouge seulement pour la faim qui va tuer
+    # (alarm_of), comme la pastille de la fiche.
+    sense = "perte" if alarm_of(verdict, prov, wait) else "neutre"
     chips = []
     if walk:
         chips.append(("pas", f"arrivée {walk} sem.", "neutre"))
         if dead_walk:
-            chips.append(("danger", f"−{dead_walk} en route", "perte"))
+            chips.append(("danger", f"−{dead_walk} en route", sense))
     cap = prov.get("cap") or 0
     # LA POINTE DE LA FICHE (stock_sense : ou la prevision mene la reserve
     # d'ici un mois), jamais la collecte de la semaine seule.
@@ -1295,7 +1348,7 @@ def food_rows(state, band, prov, verdict, tips, record="") -> list:
         chips.append(("hiver", f"hiver {weeks} sem.", "alerte" if winter < need - 0.5 else "neutre"))
     if short >= 1 and dead > dead_walk and verdict != "faim":
         other = "sinon " if wait is not None else ""
-        chips.append(("danger", f"{other}−{short} vivres, {francais.nombre(dead - dead_walk, 'mort')}", "perte"))
+        chips.append(("danger", f"{other}−{short} vivres, {francais.nombre(dead - dead_walk, 'mort')}", sense))
     elif verdict == "faim" and dead:
         chips.append(("danger", f"−{francais.nombre(dead, 'mort')}", "perte"))
     if prov.get("larder", 0) >= 1 and not walk:

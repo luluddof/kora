@@ -13,6 +13,31 @@ from src.kora.types import Season
 # Les semaines de jeu par seconde a chaque vitesse (l'interface les dit aussi :
 # la fiche des boutons du temps, render.Renderer._draw_time).
 WEEKS_PER_SECOND = {1: 2, 2: 4, 3: 6, 4: 8, 5: 10}
+# UN SEUL NOMBRE POUR LE PAS D'UNE VITESSE (2026-12-12, tour 8 ter ; le testeur
+# A, en pause, une fois sur trois : la bulle du bouton 5 disait « 10 semaines
+# par seconde », F3 « la vitesse 5 tenait 8,4 (10 voulues) » ; la bulle ne
+# disait le pas tenu que sous 80 % de celui voulu, F3 toujours). La bulle des
+# boutons, celle de la pause et F3 disent pace_shown, ecrit par pace_text :
+# celui qu'elle veut quand elle le tient, a PACE_FULL pres (le pas se mesure
+# sur quatre semaines, a une image pres : sim.PACE_WEEKS), sinon celui qu'elle
+# tient.
+PACE_FULL = 0.9
+
+
+def pace_shown(got: float | None, speed: int) -> float:
+    """Le pas de cette vitesse tel que l'ecran le dit (semaines par seconde) :
+    got, le pas tenu (sim.TickRunner.pace ; None : pas encore mesure)."""
+    wanted = WEEKS_PER_SECOND.get(speed, 0)
+    if got is None or wanted <= 0 or got >= PACE_FULL * wanted:
+        return float(wanted)
+    return got
+
+
+def pace_text(rate: float) -> str:
+    """Un pas en semaines par seconde, ecrit pareil partout : "8,4", "1,5",
+    "10" (2026-12-11, tour 8 bis : la bulle arrondissait a l'unite, F3 non)."""
+    text = f"{rate:.1f}".replace(".", ",")
+    return text[:-2] if text.endswith(",0") else text
 
 
 class Clock:

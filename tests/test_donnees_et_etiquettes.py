@@ -733,7 +733,12 @@ def test_a_card_decided_during_a_reading_step_does_not_restart_the_time():
         if tutoriel.doing(play.ui) == "fait":
             break
     assert tutoriel.doing(play.ui) == "fait" and st.clock.paused
-    # Le joueur relance le temps ; une carte arrive et l'arrete.
+    # Le joueur relance le temps ; une carte arrive et l'arrete. L'arret du
+    # tutoriel est venu seul (2026-12-12, tour 8 ter : comme les autres) :
+    # passe la garde, un premier Espace le redit, le second relance.
+    _frames(play, 12, dt=0.05)
+    _press(play, pygame.K_SPACE)
+    assert st.clock.paused and play.stop_told, "Espace sans un geste : l'arrêt redit"
     _press(play, pygame.K_SPACE)
     assert not st.clock.paused
     inst = _event(st, "troupeau")
