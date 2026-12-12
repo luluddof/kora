@@ -53,7 +53,7 @@ from src.kora.globe_draw import (
     reproject_plan,
 )
 from src.kora import fenetres, globe_gpu
-from src.kora.log import FILTER_ALL, KIND_RULE, SEASON_FROM, SEASON_THE, GameLog, LogKind, group_repeats
+from src.kora.log import FILTER_ALL, KIND_RULE, SEASON_FROM, SEASON_THE, GameLog, LogKind, group_repeats, log_span
 from src.kora.places import site_of
 from src.kora.path import travel_weeks
 from src.kora.peoples import color_of
@@ -92,7 +92,7 @@ from src.kora import (
     theme,
 )
 from src.kora.sim import band_count_line, band_hunger, band_lines, band_slot_order, band_summary, fight_lines, hex_inspect, inspect_lines
-from src.kora.bands import costs_of, provisions, provisions_steps, unit_word
+from src.kora.bands import costs_of, provisions, provisions_steps, stock_ahead, stock_sense, unit_word
 from src.kora import situations as _situations
 from src.kora import memory
 from src.kora.gamestate import GameState, between, human_dead, log_of, shown_between_weeks, shown_tick
@@ -1815,7 +1815,7 @@ class Renderer:
             gx = bx + 24 + i * (gw + gap)
             theme.gauge(self.screen, (gx, gy, gw, 46), g["frac"], g["label"], g["value"], g["color"], g["note"], g.get("note_color"))
             if g.get("trend"):
-                # LE SENS DU NOMBRE (objectifs.stock_sense, comme la bulle et
+                # LE SENS DU NOMBRE (bands.stock_sense, comme la bulle et
                 # la barre) : une pointe qui monte (vert) ou descend (rouge),
                 # devant la valeur.
                 vw = theme.font("petit_gras").size(g["value"])[0]
@@ -3931,9 +3931,9 @@ def band_gauges(state, band, info) -> list[dict]:
         out.append({
             "label": "Vivres", "value": f"{stock:.0f}", "frac": stock / cap, "color": col, "note": view["note"],
             "note_color": col if col is not C.bon else None, "tip": view["tip"], "rows": view.get("rows"),
-            # LA POINTE DE LA RESERVE (objectifs.stock_sense : la meme que la
+            # LA POINTE DE LA RESERVE (bands.stock_sense : la meme que la
             # bulle et la barre ; 2026-12-11, tour 8).
-            "trend": _objectifs.stock_sense(view["prov"]), "marks": marks,
+            "trend": stock_sense(view["prov"]), "marks": marks,
         })
     if band.kind == "armee":
         out.append({"label": "Force", "value": f"{info.get('force', 0):.0f}", "frac": min(1.0, band.population / 200.0), "color": C.ocre_jaune, "note": f"{band.population} guerriers",
@@ -4194,15 +4194,15 @@ def _hud_accounts(state) -> list[dict]:
                 (f"Sur un mois : {word(t, 'plus nombreux', 'moins nombreux')}.", C.cendre, "mini")],
     })
     # LA POINTE DES VIVRES : ou la prevision mene les reserves de vos bandes
-    # d'ici un mois (objectifs.stock_sense, la pointe de chaque fiche ;
+    # d'ici un mois (bands.stock_sense, la pointe de chaque fiche ;
     # 2026-12-11, tour 8 : le mois passe de la barre et la pointe de chaque
     # fiche pouvaient se contredire) ; un village, une troupe : leur reserve
     # d'aujourd'hui.
     ahead = 0.0
     for b in mine:
         prov = provisions(state, b) if not b.village and b.kind != "armee" and b.population > 0 else None
-        ahead += b.stock if prov is None else _objectifs.stock_ahead(prov)
-    t = _objectifs.stock_sense({"stock": stock, "ahead": ahead, "need": float(pop)})
+        ahead += b.stock if prov is None else stock_ahead(prov)
+    t = stock_sense({"stock": stock, "ahead": ahead, "need": float(pop)})
     # Ce qui est vrai pour CE peuple, MAINTENANT (objectifs.food_state : qui
     # a faim, qui va manquer, et les seuls gestes possibles). Avant, sous 2
     # semaines de reserve, "La faim est la ... rationnez, achetez du grain"
@@ -4499,10 +4499,7 @@ def draw_journal(self, state, layout, log_filter, log_newest, ui=None) -> None:
         col = C.mauvais if kind == "combat" or (kind == "survie" and "amine" in entry.text) else C.ocre_jaune
         self.screen.blit(theme.icon(KIND_ICONS.get(kind, "feu"), 18, col), (bx + 16, list_y + 2))
         if count > 1:
-            same_year = first.year == entry.year
-            a, b = (first, entry) if first.seq < entry.seq else (entry, first)
-            when = f"an {a.year}, semaines {a.week} à {b.week}" if same_year else f"an {a.year} sem. {a.week} à an {b.year} sem. {b.week}"
-            when += f"  ·  {count} fois"
+            when = f"{log_span(first, entry)}  ·  {count} fois"
         else:
             when = f"an {entry.year}, semaine {entry.week}"
         theme.text(self.screen, when, fm, C.cendre, (bx + 42, list_y), text_w - (22 if placed else 0))

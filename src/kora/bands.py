@@ -245,8 +245,7 @@ FORECAST_SLICE = 4
 # l'alerte et une rouge vers le bas sur la fiche ; la bulle lisait la collecte
 # de la semaine, la fiche le mois passe) : la prevision dit ou va la reserve
 # d'ici AHEAD_WEEKS semaines ("ahead" : la sienne, sans celle du lieu) ;
-# objectifs.stock_sense en fait LA pointe de la fiche, de la bulle et de la
-# barre.
+# stock_sense en fait LA pointe de la fiche, de la bulle et de la barre.
 AHEAD_WEEKS = 4
 # La pression d'une personne sur un lieu de collecte (sim.collect_food_steps :
 # population / 19).
@@ -811,6 +810,21 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
         if k <= len(route):
             deaths[1] += loss
 
+    # LE COMPTE DU POURQUOI (2026-12-11, tour 8 bis, le testeur A : « réserve
+    # 273 · −209 vivres · Cause : la collecte, 35/sem. en moyenne pour 53 (sur
+    # 38 sem.) » ; son calcul, 273 − 18 × 38 = −411 : la cause ne comptait que
+    # les semaines du manque, pas l'ete qui remplit la reserve avant, et « pour
+    # 53 » comptait les naissances, pour un clan de 47) : depuis aujourd'hui,
+    # semaine apres semaine, ce que la collecte donne, ce que les bouches
+    # mangent, ce que le plafond fait perdre ("lost") et ce que la reserve du
+    # lieu donne ("larder") ; pris a la derniere semaine du manque (ou au plus
+    # bas, sans manque). Leur somme fait le nombre annonce : la reserve d'ou
+    # elle part ("stock") − (mange − cueilli) − perdu + lieu = −manque (ou le
+    # plus bas de sa reserve a elle). [cueilli, mange, perdu, semaines] ; le
+    # compte pris a la derniere semaine du manque, et au plus bas.
+    tally = [0.0, 0.0, 0.0, 0]
+    taken: list = [None, None]
+
     if pending:
         # La semaine en cours, pas encore collectee (la marche de la semaine
         # est faite) : la saison de la carte, la ou la bande est.
@@ -889,6 +903,9 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
             lack[1] += season is Season.HIVER
             lack[2] += gain
             lack[3] += pop
+        tally[0] += gain
+        tally[1] += pop
+        tally[3] = k
         stock = eat(k, stock + gain - pop)
         if stock < 0:
             if out is None:
@@ -897,18 +914,21 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
             short -= stock
             stock = 0.0
             hungry = True
+            taken[0] = (k, tally[0], tally[1], tally[2], used[0], 0.0, pop)
         else:
             if out is None:
                 lost = max(0.0, stock - cap_weeks * pop)
                 spill += lost
                 if lost > 0:
                     spills.append((k, lost))
+            tally[2] += max(0.0, stock - cap_weeks * pop)
             stock = min(cap_weeks * pop, stock)
         if k == AHEAD_WEEKS:
             ahead = stock
         stock_at = stock + rot(k)
         if stock_at < low:
             low, low_at = stock_at, k
+            taken[1] = (k, tally[0], tally[1], tally[2], used[0], stock, pop)
         if back_at is None:
             if stock_at < dip:
                 dip, dip_at = stock_at, k
@@ -958,7 +978,54 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
         "dead": deaths[0], "dead_walk": deaths[1],
         "ahead": round(stock if ahead is None else ahead),
         "lack": {"weeks": lack[0], "winter": lack[1], "gain": lack[2] / lack[0], "need": lack[3] / lack[0]} if lack[0] else None,
+        # LE COMPTE DU POURQUOI (tally) : jusqu'a la derniere semaine du manque
+        # ("short"), sinon jusqu'au plus bas ("low") ; None : ni l'un ni
+        # l'autre. "weeks" ; "gain", "need" : en tout (cueilli, mange) ;
+        # "lost" : le plafond ; "larder" : la reserve du lieu mangee ; "left" :
+        # sa reserve a elle, a la fin ; "mouths" : ses bouches a la fin (les
+        # naissances).
+        "count": _count(taken[0], "short") if taken[0] is not None else _count(taken[1], "low") if taken[1] is not None else None,
     }
+
+
+def _count(got: tuple, end: str) -> dict:
+    """LE COMPTE DU POURQUOI (_provisions_steps : tally) en dictionnaire."""
+    k, gain, need, lost, larder, left, mouths = got
+    return {
+        "end": end, "weeks": k, "gain": gain, "need": need, "lost": lost, "larder": larder, "left": left, "mouths": mouths,
+    }
+
+
+def stock_ahead(prov: dict) -> float:
+    """La reserve d'une bande dans un mois, pour sa pointe : celle de la
+    prevision ("ahead"), 0 si elle est vide avant (elle descend, ou deja vide
+    elle ne monte pas : jamais « ▲ » a cote de « la faim cette semaine »)."""
+    out = prov.get("out")
+    if out is not None and out <= AHEAD_WEEKS:
+        return 0.0
+    return float(prov["stock"] if prov.get("ahead") is None else prov["ahead"])
+
+
+def stock_sense(prov: dict | None) -> int:
+    """LA POINTE DE LA RESERVE D'UNE BANDE (+1 monte, -1 descend, 0 ni l'un
+    ni l'autre), LA MEME PARTOUT (2026-12-11, tour 8, les deux testeurs : la
+    meme semaine, « ▲ réserve 38/546 » en vert dans la bulle de l'alerte et
+    « ▼ 38 » en rouge sur la fiche ; B, l'inverse. La bulle lisait la collecte
+    de la semaine contre le besoin, la fiche le mois passe) : ce que la
+    prevision fait de la reserve d'ici bands.AHEAD_WEEKS semaines ("ahead"),
+    celle qui dit aussi « vide dans N sem. ». La jauge de la fiche, la
+    pastille de la bulle et la barre du haut la lisent (objectifs l'importe
+    d'ici) ; la pastille de faim des jetons et la bulle d'un lieu aussi
+    (sim.band_hunger : « la réserve baisse », 2026-12-11, tour 8 bis)."""
+    if prov is None or prov.get("ahead") is None:
+        return 0
+    eps = max(2.0, 0.03 * prov["need"])
+    now, later = prov["stock"], stock_ahead(prov)
+    if later > now + eps:
+        return 1
+    if later < now - eps:
+        return -1
+    return 0
 
 
 # L'alerte (situations : le risque de disette ; objectifs : la colonne de

@@ -151,8 +151,8 @@ ETAGE 1  le temps, les fiches
     (LogKind : combat, survie, saison, decouverte, politique - "Peuples" a
     l'ecran), avec la case ou elles se passent (un clic y emmene la camera).
     classes : LogKind, LogEntry, GameLog
-    fonctions : repeat_key, merged_text, repeat_text, group_repeats,
-      season_fr, shown_text, terrain_fr
+    fonctions : summable, repeat_key, merged_text, repeat_text, group_repeats,
+      log_span, season_fr, shown_text, terrain_fr
     constantes : KIND_RULE, LOG_CAP, FILTER_ALL, FILTERS, SEASON_THE,
       SEASON_FROM, SEASON_TOWARD
 
@@ -335,13 +335,14 @@ ETAGE 5  LES SYSTEMES
       food_weeks, campaign_weeks, stock_max, forage_hexes, local_season,
       season_line, forecast, forecast_steps, larder_share, provisions,
       share_forecast, forecast_rev, provisions_steps, roads_of, movers,
-      movers_steps, route_of, margin_weeks, food_verdict, tight_later, near,
-      emptied, short_now, foragers, forage_now, food_warning, risk_forecast,
-      risk_forecast_steps, set_goto, set_goto_steps, pursuit_path,
-      set_march_to_band, tribe_band_count, can_split, civ_band_cap,
-      civ_band_count, max_bands_of, settler_people, split_band, welded_left,
-      merge_mates, rich_mate, merge_bands, on_its_way, merge_plan,
-      merge_parts, merge_text, merge_words, is_army, fighters
+      movers_steps, route_of, stock_ahead, stock_sense, margin_weeks,
+      food_verdict, tight_later, near, emptied, short_now, foragers,
+      forage_now, food_warning, risk_forecast, risk_forecast_steps, set_goto,
+      set_goto_steps, pursuit_path, set_march_to_band, tribe_band_count,
+      can_split, civ_band_cap, civ_band_count, max_bands_of, settler_people,
+      split_band, welded_left, merge_mates, rich_mate, merge_bands,
+      on_its_way, merge_plan, merge_parts, merge_text, merge_words, is_army,
+      fighters
     constantes : FORAGE_RADIUS, STOCK_MAX_FACTOR, SPLIT_MIN_POP,
       MAX_BANDS_PER_TRIBE, GRID, WALK_COST, CAMPAIGN_EAT, LEAN_HORIZON,
       FORECAST_SLICE, AHEAD_WEEKS, PRESSURE_PER, WORN, RECOVERY, SEASON_ORDER,
@@ -666,14 +667,14 @@ ETAGE 5  LES SYSTEMES
       Revolte, RevolteTributaires
     fonctions : in_zone, zone_bands, price_mult, route_mult, short_who,
       disette_shown_parts, disette_shown, disette_text, disette_parts,
-      dead_moment, when_empty, drain, cap_weeks, full_reserve, food_cause,
-      better_land, plan_of, winter_plan, plan_weeks, plan_keys, plan_due,
-      hide_old_plan, plan_rev, plan_steps, winter_tips, tip_head, advice_line,
-      loss_words, food_warning_head, food_warning_text, larder_words,
-      low_words, effect_ids, effect_specs, active, of_tribe, find,
-      grant_effect, join, monthly, monthly_steps, week_end, week_end_steps,
-      risks_of, action_block, act, ranking, months_left, effect_lines,
-      to_json, from_json, copy_all
+      dead_moment, when_empty, drain, cap_weeks, full_reserve, better_land,
+      plan_of, winter_plan, plan_weeks, plan_keys, plan_due, hide_old_plan,
+      plan_rev, plan_steps, winter_tips, tip_head, advice_line, loss_words,
+      food_warning_head, food_warning_text, larder_words, low_words,
+      effect_ids, effect_specs, active, of_tribe, find, grant_effect, join,
+      monthly, monthly_steps, week_end, week_end_steps, risks_of,
+      action_block, act, ranking, months_left, effect_lines, to_json,
+      from_json, copy_all
     constantes : MONTH, YEAR, CRISE, CONJONCTURE, KEEP_ENDED, ALL_TERRAINS,
       PASSAGE_MEAT, EFFONDREMENT_DEPTH, DISETTE_HEAD, MOMENTS, LAND_LOOK,
       LAND_EVERY, LAND_TRIES, LAND_CHUNK, PLAN_SPREAD, LAND_APART, PLAN_PATHS,
@@ -687,10 +688,10 @@ ETAGE 5  LES SYSTEMES
       far_target_steps, far_said, far_words, warm_target, warm_target_steps,
       warm_words, reading_steps, reading_heavy, read_with, options_for,
       vocabulary, effect_kinds, condition_kinds, effect_text, effect_tone,
-      march_chips, march_aim, summary_chips, summarize, details, fire,
-      resolve, choose, default_index, decide_default, find, pending, text_for,
-      who_line, hook, monthly, monthly_steps, weekly, copy_book, to_json,
-      from_json
+      march_chips, winter_chips, march_aim, summary_chips, summarize, details,
+      fire, resolve, choose, default_index, decide_default, find, pending,
+      text_for, who_line, hook, monthly, monthly_steps, weekly, copy_book,
+      to_json, from_json
     constantes : PLAYER_GAP, RIVAL_RENOWN, AI_GAP, PULSE_CAP, MAX_PENDING,
       MOOD_COLORS, EVENTS, MISSING_WORDS, RELATION_KEYS, RELATION_BOUNDS,
       VOID, VOID_HINT, VOID_CHIPS, NOTHING, FOOD_ENOUGH, FOOD_KINDS, SHORT,
@@ -962,8 +963,8 @@ ETAGE -  l'interface (pygame)
       research_idle, next_techs, next_line, treasury_alert, wars_alert,
       alertes, village_tips, food_state, band_food, waiting_on, wait_words,
       empty_note, dip_parts, march_chips, march_redo_steps, march_chips_steps,
-      advice_mark, advice_chips, lift_chip, stock_ahead, stock_sense,
-      food_chips, chip_row, food_rows, food_why, alert_rows, advice_rows,
+      advice_mark, advice_chips, lift_chip, food_chips, chip_row, food_rows,
+      food_count, food_cause, count_words, food_why, alert_rows, advice_rows,
       collect_rows
     constantes : CAMP_TECH, VILLAGE_TECH, MAX_ALERTS, GRAVITY, LAND_LOOK,
       PATH_SEEN, CAMP_ENDS, NEXT_TECHS, WAR_NEWS, FOOD_TONES, AIM_GRAIN,
@@ -990,11 +991,11 @@ ETAGE -  l'interface (pygame)
     fonctions : look_hex, look_band, token_at_pixel, band_at_pixel,
       seen_village_at_pixel, fight_at_pixel, player_band_ids,
       first_player_band, refresh_selection, next_player_band, nearest_band_of,
-      in_rect, known_places
+      in_rect, known_places, place_under
     constantes : CONFIRM_SECONDS, PANEL_KEYS, ACTION_KEYS, CLICK_SLOP,
       FRESH_CARD, DRAG_SWING, ZOOM_EASE, LOOK_EASE, SPIN_EASE, SPIN_WINDOW,
       SPIN_MAX, SPIN_MIN, KEY_SPEED, KEY_MARGIN, LIMB_MARGIN, KNOWN_BLOCK,
-      PICK_DOUBLE, PAN_KEYS, ZOOM_KEYS
+      PICK_DOUBLE, PAN_KEYS, ZOOM_KEYS, AIM_STEPS
 
   partie_ecrans.py
     LA PARTIE A L'ECRAN, COTE ECRANS : les grands ecrans, les fenetres et

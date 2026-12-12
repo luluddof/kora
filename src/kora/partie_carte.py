@@ -71,6 +71,7 @@ from src.kora.globe import (
     dist_from_zoom,
     ground_scale,
     hit_globe,
+    lonlat_from_offset,
     lonlat_under,
     look_at_hex,
     look_at_offset,
@@ -392,6 +393,69 @@ def known_places(state, viewer) -> list:
 def _place_xyz(col: int, row: int, world):
     """Le point d'un lieu, ou il est dessine (globe.hex_to_globe_screen)."""
     return offset_to_xyz(col + (HEX_ROW_SHIFT if row & 1 else -HEX_ROW_SHIFT), row, world.width, world.height)
+
+
+
+# Les pas du point clique vers le centre du lieu au sol dessine (place_under).
+AIM_STEPS = 8
+
+
+def place_under(world, hx, point, drawn, ground_at) -> tuple:
+    """(lieu, point) : LE LIEU SOUS LA SOURIS, LE MEME POUR LA BULLE, LE CLIC
+    ET L'ARRIVEE (2026-12-11, tour 8 bis, le testeur B : la bulle disait
+    « Vallée », Nourriture 3 ; le clan envoye au meme pixel arrivait sur la
+    savane voisine, Nourriture 1,8, et sa fiche et sa bulle disaient
+    « Savane », le jeton pose sur le vert de la vallee). Trois lieux pour un
+    pixel : la case de la forme deformee (hx, globe.warp), la case du point
+    (points.cell_of : la ou allait le clic, 27 % du temps une autre case,
+    3,7 % un autre sol) et le sol dessine (drawn, lisse). Le lieu est celui
+    du SOL DESSINE : la case du point si son sol est celui-la (le point
+    clique, le jeton au pixel clique) ; sinon la case de la forme, puis ses
+    voisines, la premiere de ce sol, ou l'on peut entrer, et le point le
+    plus proche du clic, sur le chemin de son centre, qui soit dans cette
+    case et dessine sur ce sol (ground_at : le sol dessine sous un point ;
+    aucun : son centre). Aucun lieu de ce sol : la case du point, puis la
+    forme, comme avant. La bulle decrit ce lieu (son sol, ses vivres), le
+    clic y mene, la fiche le nomme a l'arrivee."""
+    hx = world.canonicalize(hx) if hx is not None else None
+    under = points.cell_of(world, *point)
+
+    def open_(h):
+        return h is not None and enter_cost_for(world, h, False) is not None
+
+    if open_(under) and world.terrain(under) == drawn:
+        return under, point
+    span = 2 * world.width * points.FINE
+    near = []
+    if hx is not None:
+        near = [hx] + sorted(
+            (n for n in world.neighbors(hx) if n is not None),
+            key=lambda n: _fine_gap(world, points.center(n), point, span),
+        )
+    for h in near:
+        if h == under or not open_(h) or world.terrain(h) != drawn:
+            continue
+        cu, cv = points.center(h)
+        if world.wrap_x:
+            cu += round((point[0] - cu) / span) * span
+        for k in range(1, AIM_STEPS + 1):
+            p = (round(point[0] + (cu - point[0]) * k / AIM_STEPS), round(point[1] + (cv - point[1]) * k / AIM_STEPS))
+            if world.wrap_x:
+                p = (p[0] % span, p[1])
+            if points.cell_of(world, *p) == h and ground_at(*p) == drawn:
+                return h, p
+        return h, None
+    if open_(under):
+        return under, point
+    return hx, None
+
+
+def _fine_gap(world, a, b, span) -> float:
+    """L'ecart de deux points fins (le tour du monde compris)."""
+    du = abs(a[0] - b[0])
+    if world.wrap_x:
+        du = min(du, span - du)
+    return du * du + 3 * (a[1] - b[1]) ** 2
 
 
 class MapInput:
@@ -903,28 +967,33 @@ class MapInput:
         self.issue(commands.make(self.me(), "goto", bid, *args), done)
 
     def aim_at(self, mx, my, hx) -> tuple:
-        """(lieu, point) : LE POINT EXACT SOUS LA SOURIS (le monde sans
-        grille) et son lieu, ou va un clic de marche ; le survol cherche ce
-        que couterait d'y aller AU MEME POINT (objectifs.march_chips ;
+        """(lieu, point) : LE LIEU SOUS LA SOURIS (place_under) et le point
+        ou va un clic de marche ; le survol le decrit et cherche ce que
+        couterait d'y aller AU MEME POINT (objectifs.march_chips ;
         2026-12-10, tour 6 ter, le jeu pilote : le survol du lieu, compte de
         son centre, disait "-36 la-bas", et la fiche, la bande envoyee au
         point clique, "-22"). point : None si la souris n'est pas sur le
-        disque."""
+        disque (le centre du lieu)."""
+        world = self.state.world
+        # Une fois par pixel et par vue (le survol le demande a chaque image).
+        key = (mx, my, hx, self.cam(), self.zoom, self.sw, self.sh, id(world))
+        memo = getattr(self, "_aim_memo", None)
+        if memo is not None and memo[0] == key:
+            return memo[1]
         gcx, gcy, focal, dist = view_params(self.zoom, self.sw, self.sh, HUD_HEIGHT)
         hit = hit_globe((mx - gcx) / focal, (gcy - my) / focal, *self.cam(), dist)
         if hit is None:
             return hx, None
-        col, row = colrow_of_lonlat(hit[0], hit[1], self.state.world)
-        u, v = points.from_colrow(col, row)
-        under = points.cell_of(self.state.world, u, v)
-        if under == self.state.world.canonicalize(hx):
-            return hx, (u, v)
-        if under is not None and enter_cost_for(self.state.world, under, False) is not None:
-            # La forme dessinee deborde un peu sur le lieu voisin
-            # (globe.warp) : le point clique gagne, son lieu devient
-            # le but (avant : le point se perdait une fois sur quatre).
-            return under, (u, v)
-        return hx, None
+        col, row = colrow_of_lonlat(hit[0], hit[1], world)
+        planet = self.renderer._planet_for(world)
+        drawn = planet.terrain_at(hit[0], hit[1])
+
+        def ground_at(u, v):
+            return planet.terrain_at(*lonlat_from_offset(*points.to_colrow(u, v), world.width, world.height))
+
+        got = place_under(world, hx, points.from_colrow(col, row), drawn, ground_at)
+        self._aim_memo = (key, got)
+        return got
 
     def order_move(self, hx, aim=None) -> bool:
         band = self.state.bands.get(self.selected) if self.selected is not None else None
@@ -1420,8 +1489,10 @@ class MapInput:
             gcx, gcy, focal, dist = view_params(self.zoom, self.sw, self.sh, HUD_HEIGHT)
             hx = pixel_to_hex_globe(mx, my, self.state.world, *self.cam(), gcx, gcy, focal, dist)
             if hx is not None:
+                # Le lieu que la bulle decrivait (place_under) : celui ou va
+                # la marche, et celui qu'un clic examine.
+                hx, aim = self.aim_at(mx, my, hx)
                 if self.selected is not None:
-                    hx, aim = self.aim_at(mx, my, hx)
                     self.order_move(hx, aim)
                     # Un ordre de marche n'epingle pas la fiche du lieu
                     # (2026-12-03, deux testeurs : un encadre "Vallee" restait

@@ -1654,7 +1654,7 @@ def when_empty(prov: dict, clan: bool, short: bool = False) -> str:
 # de 40 a 50 bouches trop cueille ses lieux l'hiver (ils donnent moitie
 # moins) et sa reserve, meme pleine, ne suffit plus ; le joueur-robot de
 # l'equilibrage (scinder a 30, ecarter les bandes) n'a perdu personne. La
-# fiche, l'alerte et la barre disent la cause (food_cause) et seulement des
+# fiche, l'alerte et la barre disent la cause (objectifs.food_cause) et seulement des
 # gestes qui servent ICI, a CETTE bande (winter_tips) ; une terre a conseiller
 # se cherche, et se nomme (better_land), sinon on n'en parle pas.
 
@@ -1693,35 +1693,6 @@ def full_reserve(prov: dict | None) -> bool:
         return False
     cap = prov.get("cap") or 0
     return prov.get("spill", 0) >= 1 or (cap > 0 and prov.get("stock", 0) >= FULL_SHARE * cap)
-
-
-def food_cause(prov: dict | None, walk: bool = False, short: bool = False) -> str:
-    """POURQUOI la reserve ne passe pas, en mots, ou "" : la reserve pleine au
-    maximum avant le manque (full_reserve) et l'hiver plus long qu'elle ; trop
-    de bouches pour ces lieux l'hiver ("crowded" : trop cueillis, ils donnent
-    moitie moins). short : pour la place fixe de la fiche (deux lignes)."""
-    if prov is None:
-        return ""
-    here = "là-bas" if walk else "ici"
-    weeks = prov.get("winter_weeks") or 0
-    need = max(1.0, prov["need"])
-    cap_w = cap_weeks(prov)
-    if full_reserve(prov) and weeks:
-        head = f"sa réserve est pleine au maximum ({cap_w} semaines de vivres par personne)"
-        if cap_w < weeks:
-            return f"{head} ; l'hiver {here} en dure {weeks}"
-        if short:
-            return f"même pleine, sa réserve ne passe pas l'hiver d'{here}"
-        return f"{head}, mais l'hiver {here} n'y donne que {prov['winter']:.0f} vivres par semaine pour {need:.0f} bouches"
-    if prov.get("crowded"):
-        if short:
-            return "trop de bouches pour ces lieux l'hiver (ils donnent moitié moins)"
-        # Avec d'autres bandes qui cueillent les memes lieux ("shared") : les
-        # bouches de tous (2026-12-08, tour 5, en jouant : la moitie d'une
-        # bande scindee, restee a cote de l'autre).
-        also = ", avec les bandes qui y cueillent aussi" if prov.get("shared") else ""
-        return f"trop de bouches pour ces lieux l'hiver{also} : trop cueillis, ils donnent moitié moins ({prov['winter']:.0f} vivres par semaine pour {need:.0f} bouches)"
-    return ""
 
 
 def better_land(state, band, prov: dict | None) -> dict | None:

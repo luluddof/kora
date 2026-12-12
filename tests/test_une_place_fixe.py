@@ -345,8 +345,11 @@ def test_the_bubble_of_a_band_names_the_ground_its_card_names(monkeypatch):
     s'appelait « Savane » (la forme dessinee sous le point du jeton) et
     decrivait leur vallee (« Terre a cultiver », « Vous · 20 ») ; la fiche de
     la bande disait « Vallee ». Sur un jeton : le sol de sa case, celui de
-    sa fiche et de ce que la bulle decrit. Hors des jetons : le sol dessine
-    sous la souris (le monde sans grille), comme avant."""
+    sa fiche et de ce que la bulle decrit. Hors des jetons (tour 8 bis) : le
+    lieu ou mene un clic (partie_carte.place_under), de son nom : celui du
+    sol dessine quand un lieu voisin l'a ; ici, aucun lieu n'est une savane
+    (le sol dessine est truque) : la bulle ne dit pas « Savane » d'une
+    vallee."""
     from src.kora import globe_draw, render as render_mod
     from src.kora.types import Terrain
     st, play, band, other = _two_bands()
@@ -362,7 +365,7 @@ def test_the_bubble_of_a_band_names_the_ground_its_card_names(monkeypatch):
     assert info["terrain_fr"] == "Vallée", info["terrain_fr"]
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (int(x) + 160, int(y) + 90))
     _frames(play, 2)
-    assert seen[-1] is not None and seen[-1]["terrain_fr"] == "Savane", "hors du jeton : le sol dessiné"
+    assert seen[-1] is not None and seen[-1]["terrain_fr"] == "Vallée", "hors du jeton : le lieu où mène le clic, de son nom"
 
 
 def test_the_marker_of_a_clan_says_clan(monkeypatch):

@@ -104,13 +104,21 @@ def test_a_promised_march_shows_its_data_avoids_your_bands_and_keeps_its_word(ev
     walk = _chip(opt, cap=True)
     winter = _chip(opt, icon="hiver")
     food = _chip(opt, icon="vivres")
-    assert walk is not None and walk[0] == f"{aim['walk']} sem.", opt["chips"]
-    assert winter is not None and food is not None, opt["chips"]
-    weeks, here = (int(v) for v in winter[0].replace("sem. (ici", "").rstrip(")").split())
-    assert here == local_winter_weeks(st.world, band.position)
-    assert (winter.arrow == "bas") == (weeks < here) and (winter.arrow == "haut") == (weeks > here), winter
-    assert winter[1] == ("gain" if weeks < here else "perte" if weeks > here else "neutre"), winter
-    assert len(opt["label"]) < 40 and all(len(c[0]) <= 24 for c in opt["chips"] if getattr(c, "icon", None) or getattr(c, "cap", None) is not None), opt["chips"]
+    assert walk is not None and walk[0] == f"marche {aim['walk']} sem.", opt["chips"]
+    assert winter is not None, opt["chips"]
+    # L'hiver la-bas contre ici, en mots (events.winter_chips, tour 8 bis) :
+    # « hiver plus court : 10 sem. au lieu de 12 », vert, sans pointe.
+    here = local_winter_weeks(st.world, band.position)
+    weeks = int(winter[0].split(" sem.")[0].split()[-1])
+    if weeks < here:
+        assert winter[0] == f"hiver plus court : {weeks} sem. au lieu de {here}" and winter[1] == "gain", winter
+    elif weeks > here:
+        assert winter[0] == f"hiver plus long : {weeks} sem. au lieu de {here}" and winter[1] == "perte", winter
+    else:
+        assert "comme ici" in winter[0] and winter[1] == "neutre", winter
+    assert winter.arrow is None and theme._chip_marks(winter, winter[1])[1] is None, winter
+    assert food is not None or winter[0].startswith("l'hiver comme ici"), opt["chips"]
+    assert len(opt["label"]) < 40 and all(len(c[0]) <= 40 for c in opt["chips"] if getattr(c, "icon", None) or getattr(c, "cap", None) is not None), opt["chips"]
     before = set(st.bands)
     events.choose(st, inst.uid, index)
     walker = band if event_id != "jeunes_partent" else next(st.bands[b] for b in st.bands if b not in before)

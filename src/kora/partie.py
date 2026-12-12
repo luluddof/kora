@@ -52,7 +52,7 @@ from src.kora import (
     theme,
 )
 from src.kora.gamestate import hold_screen, human_dead, log_of
-from src.kora.globe import hit_globe, pixel_to_hex_globe, view_params
+from src.kora.globe import pixel_to_hex_globe, view_params
 from src.kora.layout import (
     band_card_hit,
     HUD_HEIGHT,
@@ -64,7 +64,7 @@ from src.kora.layout import (
     TREE_ZOOM_STEP,
     zoom_at,
 )
-from src.kora.log import FILTER_ALL, SEASON_THE, LogKind, repeat_key, repeat_text, shown_text, terrain_fr
+from src.kora.log import FILTER_ALL, SEASON_THE, LogKind, repeat_key, repeat_text, shown_text
 from src.kora.render import band_place_fr, band_who_fr, shown_inspect
 from src.kora.persist import (
     SaveWriter,
@@ -2160,28 +2160,27 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             # jetons serres s'ecartent ; la fiche du chef decrivait la case
             # voisine, sans "Vous").
             token = partie_carte.token_at_pixel(self.state, mx, my, self.zoom, *self.cam(), self.sw, self.sh)
-            sx, sy = mx, my
+            go_hex, go_aim = hx, None
             if token is not None:
                 hx = token[0].position
-                sx, sy = token[1]
+            elif hx is not None:
+                # LE LIEU SOUS LA SOURIS (partie_carte.place_under : celui du
+                # sol dessine ; 2026-12-11, tour 8 bis, le testeur B : la
+                # bulle disait « Vallée », le clan envoye au meme pixel
+                # arrivait sur la savane voisine). La bulle le decrit (son
+                # nom, ses vivres), le clic y mene, la fiche le nommera.
+                # Sous un jeton, SA case (tour 8 : le jeton cache le sol ;
+                # la bulle, la fiche et ce qu'elles disent parlent du meme
+                # lieu).
+                go_hex, go_aim = self.aim_at(mx, my, hx)
+                hx = go_hex
             if hx is not None:
                 hover_info = shown_inspect(self.state, hx)
             if hover_info is not None:
-                # Le sol de la forme sous la souris (le monde sans grille).
-                # Sous un jeton, le sol de SA case (2026-12-11, huitieme tour,
-                # le testeur B : de loin, la bulle d'une bande s'appelait
-                # « Savane », la forme sous son point, et decrivait sa vallee,
-                # que sa fiche nommait) : le jeton cache le sol ; la bulle, la
-                # fiche et ce qu'elles disent parlent du meme lieu.
-                hit = hit_globe((sx - gcx) / focal, (gcy - sy) / focal, *self.cam(), dist) if token is None else None
-                if hit is not None:
-                    shape = self.renderer._planet_for(self.state.world).terrain_at(hit[0], hit[1])
-                    hover_info["terrain_fr"] = terrain_fr(shape)
                 # CE QUE COUTERAIT D'Y ALLER (objectifs.march_chips ; 2026-12-09,
                 # tour 6) : une de vos bandes choisie, la souris sur un lieu ;
                 # cherche une fois la souris posee (HOVER_GO_REST : un chemin et
                 # une prevision, pas a chaque case traversee).
-                go_hex, go_aim = (hx, None) if token is not None else self.aim_at(mx, my, hx)
                 hover_info["go"] = self._march_hover(go_hex if token is None else None, go_aim)
                 if hover_info["go"] and objectifs.advice_mark(self.state, self.state.bands[self.selected], go_hex) is not None:
                     hover_info["go_head"] = "Une moitié"

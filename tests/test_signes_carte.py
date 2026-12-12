@@ -30,7 +30,9 @@ def test_dearth_when_the_forage_falls_short_and_the_store_runs_low():
     # La place fixe de la fiche (render.band_slot : objectifs.band_food) dit
     # pourquoi, et quand la reserve sera vide (2026-12-04).
     view = objectifs.band_food(st, b)
-    assert "La collecte d'ici ne la nourrit pas" in view["line"], view["line"]
+    # (2026-12-11, tour 8 bis : les memes mots que la bulle, le compte et
+    # d'ou vient le manque.)
+    assert view["line"].startswith("La collecte manque de") and "(dès aujourd'hui)" in view["line"], view["line"]
     assert view["note"].startswith(("épuisés", "vide")), view["note"]
 
 

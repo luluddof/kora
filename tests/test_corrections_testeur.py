@@ -227,7 +227,9 @@ def test_the_warning_names_the_true_cause_and_only_possible_gestures():
     # La cause et les gestes : dans la bulle de la fiche et de l'alerte
     # (objectifs.food_rows ; 2026-12-09, tour 6 : la nouvelle tient en une phrase).
     rows = " ".join(t for t, _tone in objectifs.band_food(st, band)["rows"])
-    assert "Cause : la collecte d'ici ne la nourrit pas" in rows, rows
+    # La cause fait son compte (2026-12-11, tour 8 bis : la reserve moins ce
+    # qui manque a la collecte = le manque annonce) et dit d'ou il vient.
+    assert "Cause : la collecte manque de" in rows and "(dès aujourd'hui)" in rows, rows
     assert ("grande chasse" in rows) == decisions.hunt_feeds(st, band.tribe_id, band), rows
     alone = bands.forage_now(st, band)
     other = next(b for b in st.bands.values() if b.id != band.id)

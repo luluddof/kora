@@ -168,6 +168,7 @@ from src.kora.bands import (  # noqa: F401
     pursuit_path,
     set_goto,
     stock_max,
+    stock_sense,
     tribe_band_count,
     unit_word,
 )
@@ -366,7 +367,8 @@ def famine_recent(state: GameState, band: Band) -> bool:
 def band_hunger(state: GameState, band: Band) -> str:
     """"famine" (elle meurt de faim : des morts ces derniers jours, et la
     collecte d'ici ne la nourrit pas ; un village : des morts ces derniers
-    jours), "disette" (la collecte ne suffit pas et la reserve baisse ; un
+    jours), "disette" (la collecte ne suffit pas et la reserve baisse, dit
+    la pointe de la reserve : bands.stock_sense ; un
     village : sa disette en vue, grain.shortfall), ou "" (elle mange).
     La collecte est celle de bands.forage_now, sa part de chaque lieu (un
     voisin qui cueille au meme endroit la reduit). Ce que l'ecran dit
@@ -396,6 +398,17 @@ def band_hunger(state: GameState, band: Band) -> str:
     if recent and food + found < band.population:
         return "famine"
     if food / band.population >= HUNGER_STOCK_WEEKS:
+        return ""
+    # « LA RESERVE BAISSE » SE DIT AVEC LA POINTE DE LA RESERVE (bands.
+    # stock_sense : la prevision d'un mois, la meme que la fiche, la bulle et
+    # la barre ; 2026-12-11, tour 8 bis, le testeur B : juste apres Scinder
+    # sur conseil, la moitie qui reste disait « ▲36, passe l'hiver » en vert
+    # sur sa fiche, et la bulle de son lieu « Disette : la collecte ne suffit
+    # plus et la réserve baisse », la pastille de faim sur son jeton ; sa
+    # collecte manquait de 2 cette semaine, l'autre moitie partait et lui
+    # laissait ses lieux). Une bande dont la reserve ne baisse pas d'ici un
+    # mois n'est pas en disette.
+    if band.kind != "armee" and stock_sense(provisions(state, band)) >= 0:
         return ""
     return "disette"
 
