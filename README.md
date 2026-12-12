@@ -321,21 +321,29 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
 - Un **pays**, c'est un suzerain, ses tributaires et ses confédérés : ils **voient** ce que chacun voit, et une guerre
   contre l'un est une guerre contre tous. Les tributaires suivent leur suzerain à la guerre, mais **n'en déclarent
   pas** eux-mêmes ; un confédéré, lui, peut entraîner tout son pays.
-- **Ce qu'on voit est ce qu'on clique** : la fiche de la bande ne s'efface jamais, et elle garde sa taille (une
-  ligne qui vient, le campement, prend une place gardée) ; toutes vos bandes, le but d'une marche et sa durée, le
-  repère du conseil et son étiquette, passés dessous (ou sous une nouvelle) se voient par une **fenêtre** bordée
-  comme un trou dans la fiche, et un clic dans la fenêtre va à la carte. Un **simple clic sur une de vos bandes ne
+- **Ce qu'on voit est ce qu'on clique** : la fiche de la bande ne s'efface jamais, elle se lit en entier et ses
+  boutons restent des boutons ; elle garde sa taille (une ligne qui vient, le campement, prend une place gardée).
+  Vos bandes, le bout d'une marche et le repère du conseil passés dessous (ou sous une nouvelle, la colonne de
+  gauche, une fenêtre comme Tribu) ont un **onglet** à son bord, pointé vers eux (le jeton et son nombre ; « Voir
+  l'arrivée · 2 semaines » ; « Voir le repère · ½ · 3 sem. ») : un clic y mène la caméra (et choisit la bande),
+  jamais un ordre. La **bande que vous choisissez ne reste jamais sous sa fiche** : la caméra la pose dans la
+  place libre, comme **Tab** ; si elle y marche ensuite, son repère (Tab) le dit. Un **simple clic sur une de vos bandes ne
   défait jamais un ordre** : sur la bande choisie, en marche ou non, il la garde choisie (**Échap** la
   désélectionne) ; arrêter une marche, c'est **Q** ou le bouton *Arrêter*. Un double clic ne fait jamais deux fois
   un ordre de la fiche ; **lever le camp** demande un second appui (le campement et sa réserve disparaissent).
-  Une carte qui s'ouvre **seule sous la souris** (sa dernière semaine, la suivante d'une chaîne) n'allume rien et
-  ne prend aucun clic tant que la souris n'a pas bougé de quelques pixels, aussi longtemps qu'il faut (une nouvelle
-  le dit au premier clic) ; de même, quand la partie s'ouvre, aucune bulle ne s'ouvre sous la souris restée là.
+  **Tout ce qui s'ouvre sous la souris immobile** (une carte, seule ou par **E**, une fenêtre, la fiche de la
+  bande, le menu, les Réglages, la partie elle-même quand on clique *Continuer*) n'allume rien et ne prend aucun
+  clic tant que la souris n'a pas bougé de quelques pixels, aussi longtemps qu'il faut ; une petite note, **à la
+  souris**, le dit au premier clic. Un clic fait, la bulle de ce qu'on vient de cliquer ne se redit pas tant
+  que la souris ne bouge pas.
   Le **repère du conseil hors de l'écran** se signale par un onglet au bord de l'écran, de son côté (« Voir le
   repère · ½ · 2 sem. ») : un clic y mène la caméra, jamais la bande. Une bulle se pose à côté de ce qu'elle
-  explique, pas sur la fiche, la colonne de gauche, les nouvelles ou vos bandes s'il y a une place ; la fiche du
-  moteur (**F3**) s'ouvre en bas, à côté de la fiche de la bande. Le chemin pointillé d'une bande part de son jeton
-  et ne passe pas sur celui d'une autre. Une nouvelle s'éclaire à sa place, sans glisser. Quand le conseil dit de
+  explique, pas sur la fiche, la colonne de gauche, les nouvelles ou vos bandes s'il y a une place ; la bulle d'une
+  jauge ou d'une alerte ne couvre rien d'autre de sa fiche ou de la colonne. La fiche du moteur (**F3**) s'ouvre en
+  bas, à côté de la fiche de la bande, jamais sur une fenêtre ouverte (l'arbre). « Voir » d'une ligne du Journal
+  épingle le lieu à côté de vos bandes ; le premier **Échap** l'ôte, le second ferme le Journal. Le chemin
+  pointillé d'une bande part de son jeton et contourne les autres, de loin. Les conditions d'un savoir, dans
+  l'arbre, passent à la ligne plutôt que d'être coupées. Une nouvelle s'éclaire à sa place, sans glisser. Quand le conseil dit de
   **déposer** et que la réserve est pleine, le bouton **Déposer** s'allume et une nouvelle le dit.
 - Le **brouillard de guerre** garde ce que vous avez vu : les villages que vous connaissez y restent, tels que vous
   les avez laissés, et la carte ne se met à jour que quand vous y revenez.

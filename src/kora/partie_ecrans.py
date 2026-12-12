@@ -401,6 +401,11 @@ class ScreenClicks(WindowDrag):
             return
         self.show_place(where)
         self.look_hex_free(where)
+        # Epinglee par-dessus le panneau ouvert (« Voir » d'une ligne du
+        # Journal) : Echap l'ote AVANT le panneau (partie_carte, Echap ;
+        # 2026-12-12, tour 8 quater, le testeur B : le premier Echap fermait
+        # le Journal, la fiche restait).
+        self.pin_over = (self.side_panel, self.pinned_hex) if self.pinned_hex is not None and self.side_panel else None
 
     # --- la molette sur l'interface (2026-12-02) --------------------------------------------
     # Le testeur : la molette sur le journal dezoomait la carte, et le journal
@@ -870,8 +875,10 @@ class ScreenClicks(WindowDrag):
             # elle et un clic ne la touche pas (Play.event_still_click ;
             # 2026-12-11, tour 8 bis, le testeur A : « Plus tard » se
             # rouvrait exactement sous la souris ; 2026-12-12, tour 8 ter :
-            # plus de limite de temps). Ouverte par le joueur (E, sa
-            # pastille), il l'oublie aussitot.
+            # plus de limite de temps). De meme ouverte par le joueur (E, sa
+            # pastille, l'etiquette de la pause) : sous la souris, elle
+            # attend qu'elle bouge (2026-12-12, tour 8 quater, le testeur A :
+            # ouverte par E, un choix allume, le clic sans bouger pris).
             self.ui["event_still"] = pygame.mouse.get_pos()
             self.ui["event_still_told"] = False
         self.ui["event_open"] = uid

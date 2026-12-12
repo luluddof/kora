@@ -19,7 +19,7 @@ import math
 import numpy as np
 import pygame
 
-from src.kora import __version__, globe, net, planets, session, tech, theme
+from src.kora import __version__, fenetres, globe, net, planets, session, tech, theme
 from src.kora.render_tech import (
     GOLD,
     GOLD_DEEP,
@@ -338,7 +338,9 @@ def draw_settings(r, volume: float, on: bool, listening: bool, pauses: dict | No
     theme.panel(screen, lay["box"], "pierre")
     theme.text(screen, "Réglages", "h1", C.ocre_jaune, (bx + 30, by + 18))
     theme.text(screen, "La musique de guerre : elle ne joue que quand vous êtes en guerre.", "petit", C.lin, (bx + 30, by + 66), bw - 60)
-    mx, my = pygame.mouse.get_pos()
+    # Ouverte sous la souris immobile (Settings.show) : rien ne s'allume
+    # avant qu'elle bouge (fenetres.pointer ; 2026-12-12, tour 8 quater).
+    mx, my = fenetres.pointer()
     x, y, tw, th = lay["track"]
     theme.text(screen, f"Volume de la musique : {round(volume * 100)} %" + ("" if on else " (coupée)"), "petit_gras", C.os if on else C.cendre, (x, y - 26))
     theme.bar(screen, lay["track"], volume, C.ocre if on else C.cendre)

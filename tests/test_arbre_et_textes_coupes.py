@@ -641,7 +641,12 @@ def test_the_tutorial_card_never_hides_what_it_made_you_open(size):
     text = (box[0] + 30, box[1] + 80, box[2] - 60, 56)
     assert theme.overlap(play.renderer.tuto_hits["box"], text) == 0, (size, play.renderer.tuto_hits["box"], text)
     # Suivant, clique, fait passer ; l'etape d'apres (les combats) se lit sur
-    # la carte : le panneau se ferme.
+    # la carte : le panneau se ferme. Le joueur y va : la souris bouge (la
+    # partie s'est ouverte sous elle, restee la ou le test d'avant cliquait
+    # « Suivant » : un clic sans bouger ne compte pas, tour 8 quater,
+    # fenetres.hold_still).
+    pygame.mouse.set_pos((5, size[1] // 2))
+    _frames(play, 1)
     _click_at(play, play.renderer.tuto_hits["next"])
     assert tutoriel.STEPS[play.ui["tuto"]["step"]].key == "combats" and play.side_panel is None
 

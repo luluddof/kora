@@ -1187,6 +1187,22 @@ def _paint(r, state, tribe, lay, states, pick, head_font, num_font, over, gutter
         # qui convient a la taille de la carte a ce zoom.
         fonts = [f for f in (head_font, r.small, r.tiny) if _line_h(f) * 2 <= max(h - 4, 1) * 1.15 or f is r.tiny] + SMALL_FONTS()
         font, parts = _name_block(_zoom_fonts(fonts, text_w, room), t.name, text_w, room)
+        # UNE CONDITION SE LIT EN ENTIER (2026-12-12, tour 8 quater, le
+        # testeur B : « Pêche au harpon · 4 sem. en côte, vallée ou… ») : la
+        # ligne sous le nom qui serait coupee passe a la ligne, si la carte a
+        # la place sous le nom (le nom garde sa police et ses lignes : il
+        # tient encore au-dessus, c'est tout ce qu'on demande ; « Salaison ·
+        # 10 sem. près du sel, ou… », 1536 x 864, se coupait parce qu'on
+        # redemandait au nom la police qu'il choisirait dans moins de place).
+        wide = [(t_, f_, c_) for t_, f_, c_ in extra if f_.size(t_)[0] * 0.75 > text_w or (f_.size(t_)[0] > text_w and not _squeezable(f_))]
+        if wide and parts:
+            split = []
+            for t_, f_, c_ in extra:
+                split += [(p_, f_, c_) for p_ in (_wrap(f_, t_, text_w) if (t_, f_, c_) in wide else [t_])]
+            room2 = h - 4 - sum(f_.get_height() for _t, f_, _c in split)
+            squeeze = font.get_height() - _line_h(font)
+            if room2 >= len(parts) * _line_h(font) + squeeze:
+                extra = split
         # Ce que la carte a ecrit, et sa taille (les tests lisent l'ecran).
         lay.setdefault("names", {})[tid] = (font.get_height(), parts, (x, y, w, h))
         lines = [(p_, font, style["text"], _line_h(font), True) for p_ in parts] + [(t_, f_, c_, f_.get_height(), False) for t_, f_, c_ in extra]

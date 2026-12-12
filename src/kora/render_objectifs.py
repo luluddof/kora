@@ -35,6 +35,10 @@ from src.kora.theme import C
 
 COL_X = 10
 COL_W = 286
+# Le texte d'une alerte : de son icone a gauche (COL_X + 38) jusqu'a six
+# pixels avant l'oeil a droite (2026-12-12, tour 8 quater, le testeur B :
+# « réserve à la limite » touchait l'icone).
+ALERT_TEXT_W = COL_W - 66
 ALERT_H = 30
 TONE_COLOR = {"danger": C.mauvais, "alerte": C.alerte, "info": C.braise}
 # Les lignes d'une bulle des vivres (objectifs.food_rows) : leur ton.
@@ -65,6 +69,10 @@ def _hover(rect, r=None) -> bool:
     if r is not None and fenetres.under(r, mx, my):
         # Une fenetre deplacee posee sur la colonne (fenetres.py) : ce qu'elle
         # cache ne s'allume pas et ne montre pas sa bulle a travers.
+        return False
+    if fenetres.still_box(mx, my) is not None:
+        # La partie (ou une chose) ouverte sous la souris immobile : rien ne
+        # s'allume avant qu'elle bouge (fenetres.hold_still ; tour 8 quater).
         return False
     return rect[0] <= mx <= rect[0] + rect[2] and rect[1] <= my <= rect[1] + rect[3]
 
@@ -190,17 +198,17 @@ def draw_alerts(r, state, top: int | None = None, at: dict | None = None) -> int
         r.screen.blit(theme.icon(a["icon"], 18, col), (COL_X + 12, y + (ALERT_H - 18) // 2))
         role = "petit_gras" if a["tone"] == "danger" else "petit"
         line = a["text"]
-        if a["key"].startswith("faim:") and theme.font(role).size(line)[0] > COL_W - 60:
+        if theme.font(role).size(line)[0] > ALERT_TEXT_W:
             # Un nom long : sans "Le clan de" (situations.short_who) ; la ligne
             # entiere dans la bulle.
             line = situations.short_who(line)
-        theme.text(r.screen, line, role, C.os if over else theme._mix(col, C.os, 0.55), (COL_X + 38, y + 5), COL_W - 60)
+        theme.text(r.screen, line, role, C.os if over else theme._mix(col, C.os, 0.55), (COL_X + 38, y + 5), ALERT_TEXT_W)
         r.screen.blit(theme.icon("voir", 14, C.cendre if not over else C.braise), (COL_X + COL_W - 22, y + 8))
         r.alert_hits.append((rect, a["action"]))
         _note_shown(r, key, rect)
         drawn += 1
         if over:
-            cut = line != a["text"] or theme.font(role).size(line)[0] > COL_W - 60
+            cut = line != a["text"] or theme.font(role).size(line)[0] > ALERT_TEXT_W
             rows = ([(a["text"], col, "petit_gras")] if cut or a.get("tip") else []) + ([(a["tip"], C.lin)] if a.get("tip") else [])
             if a.get("rows"):
                 # Les vivres d'une bande : les lignes courtes de la bulle de sa
@@ -240,7 +248,12 @@ def draw_alert_tip(r) -> None:
     if not _hover(rect, r):
         return
     chips = has_chips(rows)
-    theme.tooltip(r.screen, rows, rect[0] + rect[2] + 8, rect[1], width=FOOD_TIP_W if chips else 380, avoid=rect, terms=False if chips else None)
+    # LA COLONNE SE LIT EN ENTIER (2026-12-12, tour 8 quater, le testeur A :
+    # la bulle d'une alerte, tiree pres de la souris, couvrait les alertes du
+    # dessous, la carte libre a droite) : elle ne couvre rien d'autre de la
+    # colonne que ce qu'elle explique (theme.tooltip, whole).
+    whole = r.column_box() if hasattr(r, "column_box") else None
+    theme.tooltip(r.screen, rows, rect[0] + rect[2] + 8, rect[1], width=FOOD_TIP_W if chips else 380, avoid=rect, terms=False if chips else None, top=HUD_HEIGHT + 8, whole=whole)
 
 
 DETAIL_ROWS = 3

@@ -847,8 +847,10 @@ def test_a_band_under_its_card_shows_through_and_under_the_column_has_a_marker(m
     play.set_cam(under)
     _frames(play, 20)
     assert play.renderer.band_hits["box"] == card, "la fiche reste à sa place"
-    assert play.renderer.finder is None, "sous sa fiche : pas de repere, le jeton se voit"
-    assert play.renderer.card_windows, "le jeton se voit par une fenêtre de la fiche (tour 8 bis)"
+    # DEPUIS LE TOUR 8 QUATER (2026-12-12) : plus de fenetre dans la fiche ;
+    # sous sa fiche, la bande choisie a son repere, comme sous la colonne.
+    assert play.renderer.finder is not None, "sous sa fiche : son repère"
+    assert not theme.overlap(play.renderer.finder[0], card)
     column = play.renderer.goal_box
     assert column is not None
     hidden = find(column)

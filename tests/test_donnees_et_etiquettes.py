@@ -320,21 +320,23 @@ def test_the_band_card_never_hides_its_band():
     plus) : ou que soit le jeton sous la fiche (son coin, son milieu, son
     bord), la souris loin, la fiche s'efface et le jeton se voit, a sa
     couleur ; la fiche et ses ordres restent a leur place ; la camera n'a
-    pas bouge."""
+    pas bouge. DEPUIS LE TOUR 8 QUATER (2026-12-12 : les fenetres percees
+    dans la fiche cachaient son texte et ses boutons) : la fiche reste
+    pleine ; la bande choisie dessous a son repere, a cote de la fiche."""
     st, play, band, other = _two_bands()
     r = play.renderer
     pygame.mouse.set_pos((W // 2 + 300, 160))
     _frames(play, 2)
     home = r.band_hits["box"]
     buttons = dict(r.band_hits["buttons"])
-    color = r._people_color(st, band.tribe_id)
     for spot in ((home[0] + home[2] - 30, home[1] + 14), (home[0] + 40, home[1] + 40), (home[0] + home[2] // 2, home[1] + 100)):
         _pawn_at(play, band, spot)
         _frames(play, 15)
         cam = play.cam()
-        pawn = _pawn(play, band)
         assert r.band_hits["box"] == home and r.band_hits["buttons"] == buttons
-        assert _see_through(r, pawn, color), (spot, pawn)
+        assert r.finder is not None and r.finder[1] == band.id, (spot, "son repère")
+        assert not theme.overlap(r.finder[0], home), "à côté de la fiche"
+        _frames(play, 15)
         assert play.cam() == cam, "la camera ne bouge pas"
 
 
@@ -365,8 +367,12 @@ def test_the_band_card_never_hides_the_end_of_its_march():
     _frames(play, 15)
     assert tuple(r.band_hits["box"]) == home
     assert layout.card_hides(home, None, r.card_things)
-    # DEPUIS LE TOUR 8 BIS : une fenetre dans la fiche, sur le bout du chemin.
-    assert any(theme.overlap(w, t) for w in r.card_windows for t in r.card_things), "une fenêtre sur le bout du chemin"
+    # DEPUIS LE TOUR 8 QUATER (2026-12-12) : la fiche reste pleine ; le bout
+    # du chemin dessous (son milieu) a un onglet a son bord.
+    for mark in r.my_marks:
+        x, y = mark["at"]
+        if mark["kind"] == "goal" and home[0] <= x <= home[0] + home[2] and home[1] <= y <= home[1] + home[3]:
+            assert any(t[1] == "goal" for t in r.under_tabs), ("un onglet pour le bout du chemin", r.under_tabs)
 
 
 def test_the_card_counts_the_advice_marker_but_not_its_line():

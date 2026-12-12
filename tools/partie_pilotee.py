@@ -49,6 +49,14 @@ les ordres (les coordonnees sont celles de l'image, en pixels) :
                       ou lire la date avant ET apres un seul "attendre"
                       (2026-12-11, tour 8 : « 16 semaines en 2,7 s a la
                       vitesse 1 » ; le jeu avait tourne 8 s, entre les ordres).
+                      CE QUI S'EST PASSE ENTRE DEUX ORDRES SE VOIT (2026-12-12,
+                      tour 8 quater : un testeur a cru avoir pose la souris
+                      sur une carte AVANT qu'elle se rouvre seule ; elle
+                      s'etait rouverte pendant qu'il reflechissait, et son
+                      « survoler » etait venu dessus) : plus de ENTRE_S
+                      secondes depuis l'ordre d'avant, l'ordre le dit (« avant
+                      l'ordre, le jeu a tourne 9,4 s ») et l'image de l'ecran
+                      a son debut, avant tout geste : NNNN-avant.png.
   image               juste une image de l'ecran
   quitter             fermer le jeu (sans ordre pendant 10 minutes, il se ferme seul)
 """
@@ -72,6 +80,9 @@ FROZEN_MS = 50.0
 # essais oublies ont tourne une nuit et un jour, en mangeant le processeur
 # pendant que le joueur jouait sur la meme machine).
 IDLE_QUIT_S = 600.0
+# Plus de tant de secondes entre deux ordres : l'image du debut de l'ordre
+# (NNNN-avant.png), avant tout geste, et le temps passe (entre_s).
+ENTRE_S = 1.5
 
 
 # --- le client : envoyer des ordres -----------------------------------------------------------
@@ -120,6 +131,8 @@ def send(folder: Path, orders: list[str], timeout: float = 180.0) -> int:
             line += f" ; ORDRE NON COMPRIS : {r['erreur']}"
             code = 1
         print(line)
+        if r.get("avant"):
+            print(f"   avant l'ordre, le jeu a tourne {r['entre_s']:.1f} s sans ordre ; l'ecran au debut de l'ordre : {r['avant']}")
         print(f"   image : {r['image']}")
     return code
 
@@ -167,6 +180,7 @@ class Pilot:
         self.capture_due = None
         self.quit = False
         self.last_order = time.perf_counter()
+        self.before = None
 
     # -- les gestes : chacun rend, image apres image, la liste des evenements
     def ev(self, kind, **kw):
@@ -305,7 +319,15 @@ class Pilot:
             return
         item = json.loads(lines[self.next_n])
         self.next_n += 1
+        gap = time.perf_counter() - self.last_order
         self.last_order = time.perf_counter()
+        self.before = None
+        if gap > ENTRE_S and self.pg.display.get_surface() is not None:
+            # L'ecran tel qu'il est AVANT ce geste (le jeu a tourne pendant
+            # que le testeur reflechissait).
+            img = self.images / f"{item['n']:04d}-avant.png"
+            self.pg.image.save(self.pg.display.get_surface(), str(img))
+            self.before = (str(img), gap)
         try:
             gen, err = self.parse(item["ordre"]), None
         except (ValueError, IndexError, AttributeError) as e:
@@ -328,6 +350,7 @@ class Pilot:
             "duree_s": time.perf_counter() - t0, "moyenne_ms": sum(periods) / len(periods),
             "pire_ms": max(periods), "figees": sum(1 for p in periods if p > FROZEN_MS), "erreur": err,
             "chargements": list(self.loads), "chargement_ms": self.load_ms,
+            "avant": self.before[0] if self.before else None, "entre_s": self.before[1] if self.before else 0.0,
         }
         tmp = self.results / f"{n:04d}.tmp"
         tmp.write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")

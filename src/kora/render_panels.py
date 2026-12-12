@@ -368,12 +368,32 @@ def draw_tribe(r, state, layout, ui) -> None:
         y += row_h
     # Pourquoi (clan choisi).
     band = state.bands.get(pick) if pick is not None else None
+    # LE DETAIL PARLE DE LA LIGNE SURLIGNEE (2026-12-12, tour 8 quater, le
+    # testeur B : la bande du chef choisie, sa ligne surlignee, et le detail
+    # disait « Clan de Maeeta : attachement 80 ») : la bande du chef choisie,
+    # le detail dit la sienne (le coeur de la tribu, sans attachement).
+    chief_pick = band is not None and band.tribe_id == state.viewer and chiefs.is_chief_band(state, band)
+    chief_band = band if chief_pick else None
     if band is None or band.tribe_id != state.viewer or chiefs.is_chief_band(state, band):
         band = next((b for b in bands if not chiefs.is_chief_band(state, b)), None)
     # Un seul clan : ses deux lignes sous la table (la fenetre a leur taille :
     # tribe_height) ; sinon le pourquoi du clan choisi, en bas.
     dy = by + bh - 140 if band is not None else y + 12
     pygame.draw.line(r.screen, (72, 53, 38), (bx + 14, dy), (bx + bw - 14, dy))
+    if band is not None and chief_band is not None:
+        who = chief_band.leader.name if chief_band.leader is not None else "du chef"
+        others = [b for b in bands if not chiefs.is_chief_band(state, b)]
+        _text(r, r.small, r._fit(r.small, f"Bande {francais.de(who)} (chef) : le cœur de la tribu, sans attachement à tenir", bw - 36), TEXT, bx + 18, dy + 8)
+        _text(r, r.tiny, r._fit(r.tiny, "Les autres clans s'attachent à elle : " + " · ".join(
+            f"Clan {francais.de(b.leader.name) if b.leader is not None else str(b.id)} {b.loyalty:.0f}" for b in others), bw - 36), SOFT, bx + 18, dy + 32)
+        _text(r, r.tiny, r._fit(r.tiny, "Le détail d'un clan : choisissez-le (Voir, ou sur la carte).", bw - 36), NOTE, bx + 18, dy + 50)
+        tip = "Obéit à 40 et plus, peut partir sous 20. Barre orange : indépendance (à 100, il part)."
+        if tribe.settled_at < 0:
+            tip = "Obéit à 40 et plus · indocile de 20 à 40 · sous 20, le clan peut partir. Le chef à 3 lieues : +10 par mois."
+        _text(r, r.tiny, r._fit(r.tiny, tip, bw - 36), NOTE, bx + 18, by + bh - 20)
+        for tip in ui.pop("_tips", []):
+            _tooltip(r, *tip)
+        return
     if band is None:
         _text(r, r.small, "Un seul clan : la tribu suit son chef.", SOFT, bx + 18, dy + 10)
         _text(r, r.tiny, "Quand vous scindez, chaque nouveau clan a son chef de bande et son attachement.", NOTE, bx + 18, dy + 32)
