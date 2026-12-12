@@ -3511,3 +3511,24 @@ l'interface (fenetres, bulles, clics, Journal).
   - Ce qui coute et va s'ouvrir se peint quand rien ne bouge.
   - La memoire d'un dessin qui lit un plan ou une prevision les met dans sa
     cle (plan_rev, forecast_rev), pas seulement la semaine.
+
+18.11 LA NOUVELLE « DISETTE » D'UNE FAIM QUI REVIENT (fait a la fusion, 2026-12-12)
+
+  Le reste de 18.9 : la faim revenue arretait le temps, mais la nouvelle
+  « Disette » et la ligne du Journal ne se redisaient qu'un an apres
+  (situations._note_due : risk_every, une fois par an et par peuple).
+  Meme regle que l'arret (18.1, « une fois PAR FAIM ») : la semaine ou plus
+  aucune bande du peuple n'est menacee (le risque n'a plus de texte), la
+  memoire de la nouvelle s'efface (situations._risks, la cle
+  "risque:disette:<peuple>") ; quand la faim revient, la nouvelle se redit
+  avec l'arret. Seulement pour la disette (WEEKLY_RISKS) : les risques du
+  mois (le mal qui court...) gardent risk_every, un risque qui va et vient
+  d'un mois a l'autre remplirait le journal.
+  Verifie : test_nombres, test_a_hunger_that_comes_back_is_said_again
+  (echoue sur l'ancien code, passe). L'empreinte change (la memoire de la
+  nouvelle est dans la sauvegarde) et a ete ENREGISTREE de nouveau, apres
+  une sonde qui rejoue les deux parties de reference avec l'ancien et le
+  nouveau code et compare tout sauf le journal et cette memoire : le monde
+  est identique semaine par semaine (417 et 313), et le nombre de
+  nouvelles « Disette » aussi (1 et 5 : dans ces parties, aucune faim ne
+  part puis ne revient).

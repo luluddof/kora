@@ -2972,6 +2972,18 @@ def _risks(state, only: tuple | None = None) -> None:
                 state.__dict__.pop("_risk_quick", None)
             head = state.__dict__.pop("_risk_head", None)
             if not text:
+                if sid in WEEKLY_RISKS:
+                    # UNE FAIM QUI REVIENT SE DIT DE NOUVEAU (2026-12-12, tour 8
+                    # ter, le testeur B : a l'an 5, la faim du clan d'Ilta
+                    # revenait apres une semaine ou une marche la sauvait ; le
+                    # temps s'arretait de nouveau, mais ni « Disette » ni la
+                    # ligne du journal : dits une fois par an et par peuple).
+                    # La semaine ou plus aucune bande n'est menacee, le risque
+                    # se reveille : quand il revient, il se dit, comme l'arret
+                    # du temps (partie.HUNGER_GONE_WEEKS). Les risques du mois
+                    # (epidemie...) gardent risk_every : un risque qui va et
+                    # vient d'un mois a l'autre remplirait le journal.
+                    last.pop(f"risque:{sid}:{tid}", None)
                 continue
             found.append([sid, text])
             if due:

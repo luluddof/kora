@@ -1845,6 +1845,36 @@ def test_the_famine_news_makes_its_plan_only_when_it_speaks():
     assert dict(situations.risks_of(st, me))["disette"] == with_screen, with_screen
 
 
+def test_a_hunger_that_comes_back_is_said_again(monkeypatch):
+    """UNE FAIM QUI REVIENT SE DIT DE NOUVEAU (2026-12-12, tour 8 ter, le
+    testeur B : a l'an 5, la faim du clan d'Ilta revenait apres une semaine
+    ou une marche la sauvait ; le temps s'arretait, mais ni « Disette » ni
+    la ligne du journal : dits une fois par an et par peuple). Dite une
+    fois tant qu'elle dure ; partie une semaine, elle se redit en revenant."""
+    from src.kora import situations
+    st, play, band, clan = _starving_next_to_the_chief()
+    me = st.viewer
+    spec = situations.SPECS["disette"]
+
+    def said():
+        return sum(1 for e in st.log.entries if e.text.startswith(situations.DISETTE_HEAD))
+
+    situations._risks(st, situations.WEEKLY_RISKS)
+    first = said()
+    assert first >= 1 and dict(situations.risks_of(st, me)).get("disette")
+    situations._risks(st, situations.WEEKLY_RISKS)
+    assert said() == first, "tant qu'elle dure : dite une fois"
+    real = spec.risk
+    monkeypatch.setattr(spec, "risk", lambda state, tid: "")
+    situations._risks(st, situations.WEEKLY_RISKS)
+    assert "disette" not in dict(situations.risks_of(st, me)), "une semaine sans faim"
+    monkeypatch.setattr(spec, "risk", real)
+    situations._risks(st, situations.WEEKLY_RISKS)
+    assert said() == first + 1, "revenue : dite de nouveau"
+    situations._risks(st, situations.WEEKLY_RISKS)
+    assert said() == first + 1
+
+
 def test_the_week_end_forecast_is_the_one_the_screen_shows():
     """LA PREVISION DU RISQUE EST CELLE DE LA FICHE, FAITE UNE FOIS (2026-12-10,
     tour 6 quater : le risque de disette la faisait au milieu de la semaine,
