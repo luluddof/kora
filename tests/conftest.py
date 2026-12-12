@@ -49,6 +49,22 @@ def _nothing_frozen_survives():
 
 
 @pytest.fixture(autouse=True)
+def _mouse_in_the_corner():
+    """LA SOURIS AU COIN au depart de chaque essai (2026-12-12, tour 8
+    quater). La position de la souris est celle de SDL, pas d'un essai : un
+    essai la laissait sur le « Suivant » qu'il venait de cliquer, et le
+    suivant ouvrait sa fiche du tutoriel juste dessous ; la regle de la souris
+    immobile (fenetres.hold_still : rien ne se prend sous une souris qui n'a
+    pas bouge) refusait alors son clic, et l'essai echouait selon l'ordre de
+    la suite. Chaque essai part de la ou part une partie neuve : le coin."""
+    import pygame
+
+    if pygame.display.get_init() and pygame.display.get_surface() is not None:
+        pygame.mouse.set_pos((0, 0))
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _whole_tree():
     """L'arbre complet au depart de chaque test (une partie dessinee cache
     les savoirs que son sort a ecartes : layout.set_tree_hidden)."""

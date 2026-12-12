@@ -587,6 +587,10 @@ def _guided(step, size=(1536, 864)):
     from src.kora.world import make_filled_world
     pygame.init()
     renderer = Renderer(pygame.display.set_mode(size))
+    # Une partie neuve : la souris au coin (un essai en ouvre parfois
+    # plusieurs ; laissee sur le Suivant de la precedente, la fiche s'ouvrait
+    # dessous et ne prenait pas son clic : fenetres.hold_still).
+    pygame.mouse.set_pos((0, 0))
     st = sim.new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True))
     st.clock.paused = True
     boot = app._start_view(st, partie_carte.first_player_band(st), *size)

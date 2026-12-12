@@ -35,6 +35,10 @@ def _play(step: str):
     """Une partie guidee, arrivee a l'etape `step`."""
     pygame.init()
     renderer = Renderer(pygame.display.set_mode((W, H)))
+    # Une partie neuve : la souris au coin (un essai en ouvre parfois deux ;
+    # laissee sur le Suivant de la premiere, la fiche de la seconde s'ouvrait
+    # dessous et ne prenait pas son clic : fenetres.hold_still).
+    pygame.mouse.set_pos((0, 0))
     st = new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True))
     st.clock.paused = True
     boot = app._start_view(st, partie_carte.first_player_band(st), W, H)
