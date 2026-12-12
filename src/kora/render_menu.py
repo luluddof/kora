@@ -272,12 +272,16 @@ VOLUME_STEP = 0.1
 # le reglage NE change PAS, en une ligne). 2026-12-10, tour 7 : la derniere
 # semaine d'une carte arrete toujours le temps (rien ne se decide a la place
 # du joueur sans lui avoir ete montre : partie.Play._week_pauses) ; la faim
-# s'annonce une fois par bande et par hiver, tant qu'un geste peut l'eviter,
-# de nouveau si elle s'aggrave beaucoup, et quand les morts commencent
-# (partie.Play._hunger_warning).
+# arrete le temps a son annonce (geste ou non, depuis le tour 8 quater), de
+# nouveau si elle s'aggrave beaucoup, et aux premiers morts de CHAQUE bande,
+# une fois par faim (2026-12-12, le testeur de non-regression 2 : « un geste
+# qui sauve » ne disait plus vrai, et « les premiers morts » d'une bande
+# nommee avec une autre ne l'arretaient pas ; partie.Play._hunger_warning,
+# HUNGER_TOLD_BEFORE) ; ou une semaine avant, si un arret vient alors (une
+# carte, la faim d'une autre) : il les dit, « premiers morts dans 1 sem. ».
 PAUSE_ROWS = (
     ("pause_decision", "decision", "Une carte à décider arrive", "Regroupées, une saison au plus ; sa dernière semaine l'ouvre toujours."),
-    ("pause_famine", "famine", "La faim s'annonce", "Un geste qui sauve ; une faim qui s'aggrave ; les premiers morts."),
+    ("pause_famine", "famine", "La faim s'annonce", "Annonce, aggravation, premiers morts de chaque bande (ou 1 sem. avant)."),
     # 2026-12-11, tour 8 (partie.SCREEN_WORDS) : l'arbre, les grands écrans.
     # Chaque ligne tient sur sa ligne (tour 8 bis, le testeur A : les deux
     # premieres etaient coupees, et la bulle du texte coupe cachait le bouton

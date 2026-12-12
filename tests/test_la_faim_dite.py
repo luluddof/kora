@@ -442,7 +442,10 @@ def test_the_band_that_receives_a_warned_clan_stops_time_for_its_own_hunger(monk
     tp._run(play, 3)
     assert st.clock.paused and play.pause_why == ("famine", nid), play.pause_why
     assert set(play.hunger_warned) == {nid}, play.hunger_warned
-    assert play.hunger_warned[nid].get("dying"), "à deux semaines de ses morts : l'arrêt des morts"
+    # A deux semaines de ses morts : nommee a cet arret, mais ses premiers
+    # morts arreteront le temps (2026-12-12, le testeur de non-regression 2 :
+    # un arret quatre semaines avant valait celui des morts).
+    assert play.hunger_warned[nid].get("told") == st.tick_count and not play.hunger_warned[nid].get("dying"), play.hunger_warned
     # Reunir, pendant l'arret : le clan rejoint la bande, qui n'a pas de geste.
     tp._gestures(monkeypatch, set())
     bands.merge_bands(st, band.id)

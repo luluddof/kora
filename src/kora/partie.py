@@ -90,7 +90,7 @@ from src.kora.world import hex_distance_wrapped
 
 
 TOAST_LIFE = 4.0
-# Le temps d'arrivee d'une nouvelle (render.draw_toasts : elle glisse 0,25 s) :
+# Le temps d'arrivee d'une nouvelle (Renderer.draw_toasts : elle glisse 0,25 s) :
 # en pause aussi, elle le finit.
 TOAST_SETTLE = 0.3
 # La nouvelle d'un savoir fini quand rien d'autre n'est a l'etude
@@ -263,6 +263,20 @@ HUNGER_GONE_WEEKS = 1
 # encore (sinon, l'arret des morts). L'avertissement garde les morts qu'il a
 # dites ("dead").
 HUNGER_WORSE_MIN = 5
+# LES PREMIERS MORTS DE CHAQUE BANDE ARRETENT LE TEMPS, UNE FOIS PAR FAIM
+# (2026-12-12, le testeur de non-regression 2, partie_an6 : le clan de Nearsen,
+# nomme a l'arret de la faim d'un autre clan quatre semaines avant ses morts,
+# a perdu 9 personnes en quatre semaines sans un arret ; les Reglages
+# promettent « les premiers morts »). La cause : depuis le tour 8 bis, une
+# bande dont les morts venaient dans GROUP_LEFT semaines (quatre) etait
+# « dite » par l'arret du moment (le sien a l'annonce, celui d'une autre
+# bande, celui d'une carte), et cet arret valait celui de ses morts. Ce qui
+# reste du regroupement (pas deux arrets a une semaine d'ecart) : un arret
+# nomme les bandes dont les morts viennent la semaine d'apres, et leurs
+# premiers morts, cette semaine-la, sont deja dits ; tant de semaines entre
+# l'arret qui l'a nommee (Play.hunger_warned « told ») et ses premiers morts.
+# Plus loin, ses morts arretent le temps quand ils commencent.
+HUNGER_TOLD_BEFORE = 1
 # LES ARRETS SE REGROUPENT (2026-12-11, tour 8 ; le testeur A : trois arrets en
 # douze semaines, « à la vitesse 5, on ne joue jamais plus de 4 à 8 semaines
 # d'affilée ») : apres un arret venu seul, ce qui n'est pas presse attend
@@ -1161,12 +1175,14 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
     def _week_done(self) -> None:
         """LA FIN D'UNE SEMAINE, en solo (sim.TickRunner.on_week : entre deux
         semaines, avant la suivante). Une carte a decider vient d'arriver, la
-        faim s'annonce et un geste peut encore l'eviter (_hunger_warning : une
-        fois par bande et par hiver) : le temps s'arrete, si son reglage le
+        faim s'annonce, empire, ou ses premiers morts tombent (_hunger_warning :
+        une fois par bande et par faim) : le temps s'arrete, si son reglage le
         veut (Settings.pauses), et la barre dit pourquoi (pause_why) ; la
         derniere semaine d'une carte jamais ouverte l'arrete toujours et
         l'ouvre (rien ne se decide sans avoir ete montre). Deja en pause
-        (une carte ouverte, le joueur) : rien. Une carte deja vue n'arrete
+        (une carte ouverte, le joueur) : la faim de cette semaine le dit
+        quand meme (« Pause : faim » ; 2026-12-12 : elle etait dite avertie et
+        se taisait), rien d'autre. Une carte deja vue n'arrete
         plus le temps (le joueur relance, la carte encore la : pas de boucle).
         Puis le tutoriel (tutoriel.guide_update) : une etape qui attend des
         semaines se fait ici, a la fin de la semaine montree, avant que la
@@ -1250,6 +1266,25 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 if last:
                     self._last_week_news(last)
                 self._open_unseen(must[-1].uid)
+            if started is not None and want["famine"]:
+                # LA FAIM N'EST PAS MANGEE PAR UNE PAUSE DE LA MEME SEMAINE
+                # (2026-12-12, la famille du defaut du testeur de non-regression
+                # 2 : un arret promis qui se perd quand deux causes arrivent
+                # ensemble). Un ordre donne pendant la semaine la fait finir
+                # meme le temps arrete (sim.TickRunner : elle ne se defait
+                # plus) : _hunger_warning a deja dit ces bandes averties, et
+                # la pause du joueur (ou celle d'un grand ecran, de la
+                # recherche) les taisait ; a la reprise, leur arret etait
+                # perdu. Elle devient « Pause : faim » ; une carte ou le
+                # tutoriel la gardent, la faim attend son tour (famine_pending).
+                why = self.pause_why
+                if why is not None and why[0] in ("decision", "tutoriel"):
+                    self.famine_pending = started
+                else:
+                    if why is not None and why[0] == "recherche":
+                        # La recherche qui attendait revient apres la faim.
+                        self.research_due = True
+                    self._auto_pause(("famine", started), cards)
             return
         stopping = bool(must or arriving or (started is not None and want["famine"]))
         if self.cards_waiting and (stopping or not quiet):
@@ -1340,7 +1375,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         hunger_more). Une bande avertie le redevient quand sa faim est partie
         puis revenue (HUNGER_GONE_WEEKS), ou un an plus tard (HUNGER_REARM_WEEKS).
         Un autre arret vient cette semaine (une carte : _other_stop) : les
-        morts qui commencent dans GROUP_LEFT semaines viennent avec lui."""
+        bandes dont les morts commencent dans GROUP_LEFT semaines sont nommees
+        avec lui ; LES PREMIERS MORTS DE CHAQUE BANDE ARRETENT LE TEMPS, une
+        fois par faim, sauf si un arret l'a nommee la semaine juste avant
+        (HUNGER_TOLD_BEFORE ; 2026-12-12, le testeur de non-regression 2)."""
         state = self.state
         now = state.tick_count
         mine = [b for b in sorted(state.bands.values(), key=lambda b: b.id) if b.tribe_id == state.viewer and b.population > 0 and b.kind != "armee"]
@@ -1377,8 +1415,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                     dead = self._hunger_dead(heir)
                     if dead < max(2 * said, said + HUNGER_WORSE_MIN):
                         prov = (objectifs.band_food(state, heir) or {}).get("prov") or {}
-                        soon = heir.famine_tick >= now - 1 or (prov.get("out") is not None and prov["out"] <= GROUP_LEFT)
+                        soon = heir.famine_tick >= now - 1 or (prov.get("out") is not None and prov["out"] <= HUNGER_TOLD_BEFORE)
                         warned[heir.id] = {"tick": entry["tick"], "dead": max(said, dead), "dying": bool(entry.get("dying")) and soon}
+                        if "told" in entry:
+                            warned[heir.id]["told"] = entry["told"]
         for b in mine:
             if b.id not in places and b.id not in warned:
                 parent = next((o for o in mine if o.id in warned and near(o.position, b.position)), None)
@@ -1422,9 +1462,13 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                     # un arret ; le plan d'hiver n'avait plus de geste qui la
                     # sauve TOUTE quand les morts ont commence : 2 sur 2 dans
                     # les mesures, 49 et 31 morts prevus) : le joueur sait que
-                    # les siens meurent, la bulle dit combien.
+                    # les siens meurent, la bulle dit combien. SAUF si un arret
+                    # l'a nommee la semaine juste avant (ses morts etaient pour
+                    # la semaine qui suivait : HUNGER_TOLD_BEFORE) : pas deux
+                    # arrets a une semaine d'ecart.
                     seen["dying"] = True
-                    dying.append(band.id)
+                    if seen.get("told", -10 ** 6) < now - HUNGER_TOLD_BEFORE:
+                        dying.append(band.id)
                 if not seen.get("dying"):
                     # UNE FAIM QUI S'AGGRAVE (HUNGER_WORSE_MIN) : avertie de
                     # nouveau, si un geste la sauve encore.
@@ -1449,31 +1493,35 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         if not found and not dying and not other:
             return None
         found.sort()
-        if dying or other or any(rank[1] <= GROUP_LEFT for rank, _bid in found):
-            # LES MORTS QUI COMMENCENT SE DISENT ENSEMBLE : une bande avertie
-            # dont les morts viennent dans moins de GROUP_LEFT semaines est
-            # dite avec celle-ci (dont les morts commencent, ou viennent aussi
-            # dans moins de GROUP_LEFT semaines), ou avec l'arret d'une carte
-            # cette semaine (sinon deux arrets a une ou deux semaines d'ecart :
-            # la carte puis « la faim tue », ou les deux clans d'une meme
-            # famine ; 2026-12-12, tour 8 ter : une bande avertie a trois
-            # semaines de ses morts arretait le temps seule, l'autre clan deux
-            # semaines apres).
+        if found or dying or other:
+            # LES MORTS QUI COMMENCENT SE DISENT ENSEMBLE (2026-12-12, tour 8
+            # ter : une bande avertie a trois semaines de ses morts arretait le
+            # temps seule, l'autre clan deux semaines apres) : cet arret (la
+            # faim, ou une carte cette semaine) nomme aussi les bandes dont les
+            # morts viennent LA SEMAINE D'APRES (HUNGER_TOLD_BEFORE : leur
+            # premier mort n'arretera pas le temps une semaine apres celui-ci),
+            # et annonce celles, jamais averties, dont les morts viennent dans
+            # GROUP_LEFT semaines. MAIS IL NE PREND PAS L'ARRET DE LEURS MORTS
+            # (2026-12-12, le testeur de non-regression 2, partie_an6 : le clan
+            # de Nearsen nomme avec la faim d'un autre clan a quatre semaines
+            # de ses morts, puis 9 morts en quatre semaines sans un arret, alors
+            # que les Reglages promettent « les premiers morts ») : des morts
+            # plus loin que la semaine d'apres arretent le temps quand elles
+            # commencent. Sans alarme a elle (elle passe si les autres suivent
+            # leur fiche : objectifs.waiting_on), ses morts « sinon » ; tant
+            # qu'elles restent prevues, l'avertissement tient (« sinon »).
             for band in mine:
                 seen = warned.get(band.id)
                 if (seen is not None and seen.get("dying")) or band.id in dying or band.village or band.id in {f[1] for f in found}:
                     continue
                 view = objectifs.band_food(state, band)
                 prov = (view or {}).get("prov") or {}
-                if prov.get("dead") and prov.get("out") is not None and prov["out"] <= GROUP_LEFT:
-                    # Avertie ou non (sans geste, jamais) : ses morts sont
-                    # dites. Sans alarme (elle passe si les autres suivent
-                    # leur fiche : objectifs.waiting_on), ses morts « sinon »
-                    # le sont aussi ; tant qu'elles restent prevues,
-                    # l'avertissement tient (« sinon »).
+                out = prov.get("out")
+                if not prov.get("dead") or out is None:
+                    continue
+                if out <= HUNGER_TOLD_BEFORE or (seen is None and out <= GROUP_LEFT):
                     if seen is None:
                         warned[band.id] = seen = {"tick": now}
-                    seen["dying"] = True
                     if not self._hungry(band):
                         seen["sinon"] = True
                     dying.append(band.id)
@@ -1488,22 +1536,47 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # tour 8 ter : l'arret qui avertissait ces bandes-la d'avance taisait
         # leur alerte, venue plus tard).
         for _rank, bid in found:
-            # Deja mourante quand elle est avertie, ou ses morts dans moins de
-            # GROUP_LEFT semaines : cet arret est celui des morts.
-            dead_now = state.bands[bid].famine_tick >= now - 1 or _rank[1] <= GROUP_LEFT
+            # Deja mourante quand elle est avertie : cet arret est celui des
+            # morts. Ses morts plus loin (meme dans GROUP_LEFT semaines :
+            # 2026-12-12, le testeur de non-regression 2) arreteront le temps
+            # quand elles commencent, sauf la semaine d'apres (« told »).
+            dead_now = state.bands[bid].famine_tick >= now - 1
             warned[bid] = {"tick": now, "dying": dead_now, "dead": self._hunger_dead(state.bands[bid])}
+        # LES BANDES NOMMEES A CET ARRET, et quand (« told ») : leurs morts qui
+        # commencent la semaine d'apres sont deja dites (HUNGER_TOLD_BEFORE).
+        for bid in dying + [b for _rank, b in found]:
+            warned[bid]["told"] = now
         self.hunger_more = len(found) + len(dying) - 1
         # LA CAUSE : celle dont les morts ont commence cette semaine (« la faim
-        # tue »), sinon la plus pressee de celles qu'un geste sauve, sinon
-        # une dont les morts viennent (2026-12-12 : une bande dite avec une
-        # autre, sans alarme a elle, devenait la cause de l'arret).
+        # tue »), sinon une dont les premiers morts viennent la semaine
+        # d'apres (cet arret est celui de ses morts : la bulle le dit, « premiers
+        # morts dans 1 sem. », et le clic y mene ; 2026-12-12, joue sur
+        # partie_an6 : l'arret de l'an 6 sem. 49 menait au clan de Nearsen,
+        # quatre semaines de ses morts, et taisait le clan de Nemaemae, dont
+        # les 7 morts commencaient la semaine d'apres), sinon la plus pressee
+        # de celles qu'un geste sauve, sinon une dont les morts viennent
+        # (2026-12-12 : une bande dite avec une autre, sans alarme a elle,
+        # devenait la cause de l'arret).
         begun = [bid for bid in dying if state.bands[bid].famine_tick >= now - 1]
-        cause = begun[0] if begun else found[0][1] if found else dying[0]
+        soon = [bid for bid in [b for _rank, b in found] + dying if self._deaths_next_week(bid)]
+        cause = begun[0] if begun else soon[0] if soon else found[0][1] if found else dying[0]
         # Les bandes dites a cet arret, la cause d'abord (_famine_still).
         self.hunger_told = [cause] + [bid for bid in dying + [b for _rank, b in found] if bid != cause]
         if begun:
             self.hunger_dying = cause
         return cause
+
+    def _deaths_next_week(self, bid) -> bool:
+        """Les premiers morts de cette bande viennent la semaine d'apres (sa
+        prevision : des morts, vide dans HUNGER_TOLD_BEFORE semaine au plus),
+        ils n'ont pas commence : l'arret de maintenant est celui de ses morts
+        (_hunger_warning, « told »)."""
+        band = self.state.bands.get(bid)
+        if band is None or band.village or band.famine_tick >= self.state.tick_count - 1:
+            return False
+        prov = (objectifs.band_food(self.state, band) or {}).get("prov") or {}
+        out = prov.get("out")
+        return bool(prov.get("dead")) and out is not None and out <= HUNGER_TOLD_BEFORE
 
     def _hunger_dead(self, band) -> int:
         """Les morts que prevoit la fiche de la bande (objectifs.band_food :
@@ -1668,14 +1741,24 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         l'ecran, celle de la fiche), ou elle s'en va si le risque n'y est
         plus. Le journal garde la ligne datee : c'est l'histoire."""
         for toast in [t for t in self.toasts if t.get("live") == "disette"]:
-            head, text = situations.disette_shown_parts(self.state, self.state.viewer)
-            if not text:
+            if not self._disette_words(toast):
                 self.toasts = [t for t in self.toasts if t is not toast]
-                continue
-            # Une ligne ; la phrase dans la bulle (2026-12-10, tour 7).
-            toast["text"] = f"{DISETTE_NEWS}{head}"
-            toast["texts"] = [toast["text"]]
-            toast["tip"] = text
+
+    def _disette_words(self, toast) -> bool:
+        """La nouvelle « Disette » en une ligne qui tient (situations.
+        disette_news : ses formes, la plus courte « Disette : 2 bandes, −24 » ;
+        Renderer.draw_toasts prend la premiere qui tient), le detail bande par
+        bande dans la bulle (2026-12-10, tour 7 ; 2026-12-12, le testeur de
+        non-regression 2 : coupee par « … » des deux bandes). False : plus de
+        risque."""
+        forms, text = situations.disette_news(self.state, self.state.viewer)
+        if not text:
+            return False
+        toast["text"] = forms[0]
+        toast["forms"] = forms
+        toast["texts"] = [forms[0]]
+        toast["tip"] = text
+        return True
 
     def _news_truth(self) -> None:
         """UNE NOUVELLE QUI DIT UN ETAT NE MENT PAS (2026-12-08, cinquieme
@@ -2576,7 +2659,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # pixels, a mi-glissement, tout le temps de la pause) : TOAST_SETTLE.
         frozen = self.state.clock.paused or self.menu_open
         # Sans place pour elles (un panneau qui prend l'ecran, un grand ecran
-        # dessus, le bloc plein : render.draw_toasts), elles attendent.
+        # dessus, le bloc plein : Renderer.draw_toasts), elles attendent.
         waiting = getattr(self.renderer, "toast_waiting", ())
         # LA PILE TENUE (la souris dessus, ou il y a un instant : render.
         # draw_toasts, layout.StackHold) : aucune nouvelle ne part, elles
@@ -2587,7 +2670,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         for t in self.toasts:
             if any(t is w for w in waiting):
                 continue
-            # Le glissement de son arrivee (render.draw_toasts) : toujours.
+            # Le glissement de son arrivee (Renderer.draw_toasts) : toujours.
             t["seen"] = t.get("seen", 0.0) + dt
             if any(t is k for k in held):
                 t["age"] = min(t["age"], 3.0)
@@ -2622,6 +2705,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 if same is not None:
                     same["texts"].append(shown_text(entry))
                     same.update(text=repeat_text(same["texts"]), age=0.0, seq=entry.seq, hex=entry.hex, tip=getattr(entry, "detail", ""))
+                    if same.get("live") == "disette":
+                        self._disette_words(same)
                     continue
                 self.toasts.append(
                     {
@@ -2640,6 +2725,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                         "live": news_live(entry.text),
                     }
                 )
+                if self.toasts[-1]["live"] == "disette":
+                    # Des sa venue, la ligne qui tient (la ligne du journal
+                    # nomme chaque bande : coupee en bas a droite ; 2026-12-12).
+                    self._disette_words(self.toasts[-1])
             self.last_log_seq = upto
             self.toasts = keep_toasts(self.toasts)
         self._research_news()
@@ -2756,6 +2845,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # commencent), pas celle qui s'annonce.
         dying = getattr(self, "hunger_dying", None)
         self.renderer.pause_dying = bool(self.renderer.pause_who) and dying is not None and self.pause_why is not None and self.pause_why[1] == dying
+        # Ses premiers morts viennent la semaine d'apres (HUNGER_TOLD_BEFORE) :
+        # cet arret est celui de ses morts, la bulle le dit (2026-12-12).
+        self.renderer.pause_soon = bool(self.renderer.pause_who) and not self.renderer.pause_dying and self._deaths_next_week(self.pause_why[1])
         self.renderer.pause_guard = self._guard_left()
         # Arrete seul : depuis combien de secondes (le cadre qui bat :
         # Renderer._draw_stop_frame) ; un ecran ouvert par le joueur, non.

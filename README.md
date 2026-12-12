@@ -77,7 +77,8 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   (« −3 au printemps »), et celles de l'hiver suivant seulement quand ce manque est passé ; un manque, si petit
   soit-il, se dit par ses morts, partout pareil (la fiche, l'alerte, la barre, le Journal) ; « à la limite », c'est
   une bande qui passe avec moins d'une semaine de vivres d'avance, sans mort prévue ; la nouvelle « Disette » nomme
-  chaque bande menacée, et revient quand une autre bande l'est à son tour ;
+  chaque bande menacée, et revient quand une autre bande l'est à son tour ; à plusieurs, sa ligne les compte
+  (« Disette : 2 bandes, −24 en hiver ») et son survol dit chacune ;
   le conseil *Scinder* (touche S) fait ce qu'il montre : la moitié qui part marche à son repère, l'autre reste
   ici, et c'est la moitié qui part qui est choisie ; une bande trop grande pour qu'une moitié trouve une terre se
   voit conseiller *Scinder en trois* (ou en quatre) : la touche S la coupe en deux et choisit la moitié à couper
@@ -212,8 +213,11 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   à la carte, ou choisir un savoir, relance le temps. Une faim qui va tuer arrête le temps deux fois, qu'un geste
   puisse sauver la bande ou non : la semaine où son alerte vient (la même semaine que la pastille du jeton, sa
   fiche et la barre du haut ; la bulle de l'étiquette dit le geste qui la sauve, ou, s'il n'y en a pas, les
-  morts à venir : « −55 en hiver »), puis quand ses morts commencent (les autres bandes dont des morts sont
-  prévues sont dites avec elle). Une fois par faim : sauvée puis de nouveau menacée, c'est une nouvelle faim, et
+  morts à venir : « −55 en hiver »), puis quand ses morts commencent : les premiers morts de CHAQUE bande arrêtent
+  le temps, même si elle a été nommée à l'arrêt d'une autre ; si un arrêt vient la semaine juste avant (une carte, la
+  faim d'une autre bande), c'est lui qui les dit (« Arrêt : premiers morts dans 1 sem. », le clic y mène) et le
+  temps ne s'arrête pas deux semaines de suite. Une pause prise par vous en fin de semaine ne fait pas taire
+  la faim qui s'annonce : l'étiquette devient « Pause : faim ». Une fois par faim : sauvée puis de nouveau menacée, c'est une nouvelle faim, et
   le temps s'arrête de nouveau ; de nouveau aussi si sa faim s'aggrave beaucoup (au moins deux fois plus de
   morts prévues) et qu'un geste la sauve encore. Une bande qui en reçoit une autre déjà avertie (Réunir) garde
   l'avertissement si sa faim est la même ; bien pire, c'est une nouvelle faim, et le temps s'arrête la semaine

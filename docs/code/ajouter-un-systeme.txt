@@ -552,6 +552,22 @@ La carte du depot (section 4) donne cet ordre en detail.
     HUNGER_GONE_WEEKS ; B : une faim revenue l'ete, rien jusqu'a la reserve
     vide). Une ETIQUETTE SUIT SA CAUSE tant qu'elle est affichee (Play.
     _famine_still : « Pause : faim » restait apres le Scinder qui sauvait).
+  - UN ARRET PROMIS SE TIENT POUR CHAQUE BANDE, ET DEUX CAUSES LA MEME
+    SEMAINE N'EN MANGENT AUCUNE (2026-12-12, le testeur de non-regression 2,
+    partie_an6 : le clan de Nearsen, nomme a l'arret de la faim d'un autre
+    clan quatre semaines avant ses morts, en perd 9 sans un arret, alors que
+    les Reglages promettent « les premiers morts ») : etre NOMMEE a l'arret
+    d'une autre n'est pas avoir eu SON arret. Les premiers morts de chaque
+    bande arretent le temps, une fois par faim ; seul un arret de la semaine
+    juste avant les dit d'avance (partie.HUNGER_TOLD_BEFORE, hunger_warned
+    « told »), en fait sa cause et le dit (« Arrêt : premiers morts dans 1
+    sem. »). Une fin de semaine faite le temps deja arrete (un ordre donne
+    pendant la semaine la finit : sim.TickRunner) dit encore la faim qu'elle
+    voit (« Pause : faim ») au lieu de la marquer dite en silence. La ligne
+    des Reglages dit exactement ce que le jeu fait (« ou 1 sem. avant »). Le
+    test d'une promesse d'arret cherche le cas ou une AUTRE bande a deja eu
+    le sien, et celui ou deux causes tombent la meme semaine
+    (tests/test_les_premiers_morts.py).
   - TOUT ARRET VENU SEUL PASSE PAR Play._stop_arrives (la garde, le cadre,
     Espace qui le redit ; B : l'arret du tutoriel ne le faisait pas). Une
     nouvelle cause d'arret s'ajoute a PAUSE_PREFS (et a la ligne des
@@ -1421,6 +1437,16 @@ La carte du depot (section 4) donne cet ordre en detail.
   - UNE PAUSE DIT TOUJOURS SA CAUSE, un mot par cause ("décision +
     famine"), meme a sa forme la plus courte (Renderer._pause_tag_widths) ;
     le detail dans la bulle.
+  - UNE NOUVELLE QUI COMPTE PLUSIEURS CHOSES A SES FORMES, ET LA LIGNE PREND
+    LA PREMIERE QUI TIENT (2026-12-12, le testeur de non-regression 2 :
+    « Disette : Nemaemae, −13 en hiver ; Nearsen, −11… ») : une liste de
+    noms ne tient pas en bas a droite ; la nouvelle donne ses formes, de la
+    plus longue a la plus courte, des donnees (« Disette : 2 bandes, −24 en
+    hiver », puis « Disette : 2 bandes, −24 » : situations.disette_news ;
+    toast["forms"], Renderer.draw_toasts), le detail bande par bande dans la
+    bulle. Le Journal, qui passe a la ligne, garde la ligne qui nomme
+    chacune. UNE LIGNE COUPEE ET SON DETAIL, DANS UNE BULLE, FONT DEUX
+    PHRASES (render.sentence_then : le point manquait).
   - UN TEXTE QUI NOMME L'UNITE LE FAIT PAR bands.unit_word ("le clan", "la
     bande", "la troupe"), jamais "la bande" en dur ; "de le" passe par
     francais.de_le.
@@ -1736,7 +1762,7 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   render.py              ~5200 lignes
   situations.py          ~3400 lignes
   events.py              ~3300 lignes
-  partie.py              ~3000 lignes
+  partie.py              ~3100 lignes
   globe_draw.py          ~2400 lignes
   theme.py               ~2100 lignes
   objectifs.py           ~2000 lignes
