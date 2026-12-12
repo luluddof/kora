@@ -43,6 +43,7 @@ from src.kora import (
     screens,
     situations,
     tech,
+    theme,
     troupes,
     tutoriel,
     villages,
@@ -57,6 +58,10 @@ from src.kora.world import axial_to_offset
 from src.kora.sim import player_home_hex
 from src.kora.situations import SPECS
 from src.kora.types import Hex
+
+# Suivant eteint (une etape a geste), clique : ce qu'il attend, a la souris
+# (ScreenClicks.tuto_click).
+TUTO_WAIT_NOTE = "D'abord ce qui est à faire, ou Passer pour sauter l'étape."
 
 # Les gestes de l'ecran Peuples qui ne se defont pas : un second clic les
 # confirme (ce que dit le premier).
@@ -1221,13 +1226,20 @@ class ScreenClicks(WindowDrag):
             # testeur : un clic fermait tout, sans dire comment rouvrir).
             if tutoriel.ask_close(self):
                 self.toast("Tutoriel fermé. F1 rouvre le tutoriel à cette étape.")
-        elif choice in ("next", "prev"):
-            # Suivant et Passer ont la meme place (huitieme tour) : le second
-            # clic d'un double clic n'avance pas d'une etape de plus.
+        elif choice in ("next", "skip", "prev"):
+            # Le second clic d'un double clic n'avance pas d'une etape de plus.
             g = self.ui.setdefault("tuto", {"step": 0})
             if self.now - g.get("went_at", -9.0) < partie_carte.FRESH_CARD:
                 return
-            tutoriel.go(self, 1 if choice == "next" else -1)
+            if choice == "next" and tutoriel.doing(self.ui) == "geste":
+                # SUIVANT ATTEND LE GESTE (2026-12-13, la non-regression de la
+                # 0.36.0 : « Passer » etait venu a la place de Suivant, et un
+                # clic de plus au meme endroit, par l'habitude des etapes a
+                # lire, sautait le geste) : eteint, il le dit a la souris ;
+                # Passer, au milieu, saute l'etape.
+                theme.mouse_note(TUTO_WAIT_NOTE, pygame.mouse.get_pos())
+                return
+            tutoriel.go(self, -1 if choice == "prev" else 1)
             self.ui.setdefault("tuto", {"step": 0})["went_at"] = self.now
         elif choice == "card" and tutoriel.closing(self.ui):
             # Un clic ailleurs sur la fiche : on ne ferme pas.

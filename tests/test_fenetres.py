@@ -417,12 +417,14 @@ def test_a_click_in_a_moved_window_does_what_it_did(monkeypatch):
     _frames(play, 1)
     tips = theme.tips_seen()
     assert any("Fermer le tutoriel" in line for _rect, lines in tips for line in lines), "la bulle suit la fenetre"
-    x, y, w, h = lay["next"]
+    # L'etape 2 (Marcher) est a faire : Suivant attend le geste, Passer
+    # (au milieu, 2026-12-13) avance.
+    x, y, w, h = lay["skip"]
     step = play.ui["tuto"]["step"]
     _mouse(monkeypatch, (x + w // 2, y + h // 2))
     play._on_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(x + w // 2, y + h // 2), button=1))
     play._on_event(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=(x + w // 2, y + h // 2), button=1))
-    assert play.ui["tuto"]["step"] == step + 1, "Suivant, dans la fiche deplacee"
+    assert play.ui["tuto"]["step"] == step + 1, "Passer, dans la fiche deplacee"
     # L'etape suivante reste ou le joueur a pose la fiche (elle ne lui
     # resaute pas dessus a chaque Suivant) ; fermee puis rouverte : au coin.
     _mouse(monkeypatch, AWAY)

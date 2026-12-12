@@ -19,12 +19,20 @@ ferme (tutoriel.ask_close).
 
 UN DOUBLE CLIC NE SAUTE PAS D'ETAPE (2026-12-08, cinquieme tour, le
 testeur : « Passer » venait a la place exacte du « Suivant » de l'etape
-d'avant). D'abord, Passer avait sa place au milieu ; DEPUIS LE 2026-12-11
+d'avant). D'abord, Passer avait sa place au milieu ; le 2026-12-11
 (huitieme tour, le testeur B : « Passer », au milieu, devenait « Suivant »,
 a droite, le geste fait : le bouton qu'on clique d'etape en etape changeait
-de place) : UNE place, a droite, « Suivant » ou, plus discret, « Passer » ;
-le second clic d'un double clic (moins de partie_carte.FRESH_CARD secondes
-apres le premier) n'avance pas (partie_ecrans.ScreenClicks.tuto_click). UNE FENETRE QUE
+de place), une place a droite, « Suivant » ou « Passer » ; le second clic
+d'un double clic (moins de partie_carte.FRESH_CARD secondes apres le
+premier) n'avancait pas. DEPUIS LE 2026-12-13 (la non-regression de la
+0.36.0 : le joueur clique « Suivant », puis reclique au meme endroit
+quelques secondes plus tard, par l'habitude que les etapes a lire lui
+donnent : « Passer », venu a cette place, sautait le geste sans qu'il soit
+fait) : LE BOUTON QU'ON CLIQUE D'ETAPE EN ETAPE EST TOUJOURS « Suivant », A
+DROITE ; une etape a geste le montre ETEINT jusqu'a « C'est fait » (un clic
+dessus le dit a la souris : partie_ecrans.ScreenClicks.tuto_click) ;
+« Passer », un autre bouton, se pose au milieu (« skip »), jamais a la
+place de Suivant. UNE FENETRE QUE
 LE JOUEUR A DEPLACEE pres de la fiche ne la replie pas (guarded) : elle
 garde sa forme, ses boutons leur place.
 """
@@ -39,6 +47,11 @@ from src.kora.theme import C
 
 CARD_W = 410
 PAD = 14
+# Les boutons du bas : Precedent (a gauche), Passer (au milieu, une etape a
+# geste), Suivant (a droite, toujours a la meme place).
+PREV_W = 112
+SKIP_W = 110
+NEXT_W = 136
 HEAD = 46
 FOOT = 48
 # La fiche plus etroite a cote de Peuples (sa colonne) ; plus etroite que
@@ -75,8 +88,10 @@ def fixed_body(card_w: int) -> int:
 def tuto_layout(width: int, height: int, body_h: int, first: bool, at=None, gesture: bool = False, card_w: int | None = None) -> dict:
     """La fiche : sa boite, son texte (body), ses boutons. at : sa place
     (card_spot), sinon en haut a gauche sous la barre. gesture : un geste
-    est attendu, le bouton qui avance est « Passer », a la place de Suivant
-    (huitieme tour). card_w : sa largeur (a cote de Peuples)."""
+    est attendu : « Passer » (skip) au milieu, jamais a la place de Suivant,
+    qui reste a droite (eteint jusqu'au geste fait ; 2026-12-13). Trop
+    etroite pour trois boutons (a cote de Peuples), Passer prend la place de
+    Precedent. card_w : sa largeur (a cote de Peuples)."""
     h = HEAD + body_h + FOOT
     w = card_w or min(CARD_W, width - 24)
     x, y = 12, HUD_HEIGHT + 8
@@ -84,14 +99,26 @@ def tuto_layout(width: int, height: int, body_h: int, first: bool, at=None, gest
         x = max(4, min(int(at[0]), width - w - 4))
         y = max(HUD_HEIGHT + 4, min(int(at[1]), height - h - 4))
     by = y + h - FOOT + 6
-    # Suivant ou Passer (gesture), a la meme place (huitieme tour).
-    nxt = (x + w - PAD - 136, by, 136, 32)
+    # Suivant, toujours a la meme place.
+    nxt = (x + w - PAD - NEXT_W, by, NEXT_W, 32)
+    prev = None if first else (x + PAD, by, PREV_W, 32)
+    skip = None
+    if gesture:
+        # Au milieu, entre la place de Precedent et Suivant (la meme a
+        # chaque etape, Precedent la ou pas).
+        left = x + PAD + PREV_W
+        room = nxt[0] - left
+        if room >= SKIP_W + 12:
+            skip = (left + (room - SKIP_W) // 2, by, SKIP_W, 32)
+        else:
+            skip, prev = (x + PAD, by, PREV_W, 32), None
     return {
         "box": (x, y, w, h),
         "body": (x + PAD, y + HEAD, w - 2 * PAD, body_h),
         "close": (x + w - 36, y + 10, 26, 26),
         "next": nxt,
-        "prev": None if first else (x + PAD, by, 112, 32),
+        "skip": skip,
+        "prev": prev,
     }
 
 
@@ -112,6 +139,7 @@ def strip_layout(width: int, first: bool, gesture: bool = False) -> dict:
         "body": (x + 52, y + 4, prev[0] - 12 - (x + 52), STRIP_H - 8),
         "close": close,
         "next": nxt,
+        "skip": mid if gesture else None,
         "prev": None if first else prev,
         "strip": True,
     }
@@ -122,10 +150,11 @@ def _inside(rect, mx: int, my: int) -> bool:
 
 
 def tuto_hit(lay: dict, mx: int, my: int):
-    """"close", "next", "prev", "card" (la fiche, sans bouton) ou None."""
+    """"close", "next", "skip" (Passer), "prev", "card" (la fiche, sans
+    bouton) ou None."""
     if not lay:
         return None
-    for key in ("close", "next", "prev"):
+    for key in ("close", "next", "skip", "prev"):
         if _inside(lay.get(key), mx, my):
             return key
     return "card" if _inside(lay.get("box"), mx, my) else None
@@ -366,13 +395,21 @@ def draw(r, state, ui) -> None:
             yy += f_todo.get_height() + 1
     if lay["prev"] is not None:
         theme.button(screen, lay["prev"], "Précédent", "discret", hover=_inside(lay["prev"], mx, my))
-    label = "Terminer" if last else ("Suivant" if mode != "geste" else "Passer")
-    rank = "principal" if mode != "geste" else "second"
-    theme.button(screen, lay["next"], label, rank, hover=_inside(lay["next"], mx, my))
+    _draw_steps(screen, lay, last, mode, mx, my)
     if _inside(lay["close"], mx, my):
         theme.tooltip(screen, list(CLOSE_TIP), lay["close"][0], lay["close"][1] + lay["close"][3] + 6, 320, avoid=lay["box"])
     elif small and tuto_hit(lay, mx, my) == "card":
         theme.tooltip(screen, [(step.title, C.os, "petit_gras"), (" ".join(full), C.lin)], x, y + lay["box"][3] + 6, 400, avoid=lay["box"])
+
+
+def _draw_steps(screen, lay: dict, last: bool, mode: str, mx: int, my: int) -> None:
+    """Suivant (ou Terminer) a droite, ETEINT tant que le geste de l'etape
+    n'est pas fait ; Passer, au milieu, quand un geste est attendu."""
+    waits = mode == "geste" and not last
+    label = "Terminer" if last else "Suivant"
+    theme.button(screen, lay["next"], label, "principal", on=not waits, hover=_inside(lay["next"], mx, my))
+    if lay.get("skip") is not None:
+        theme.button(screen, lay["skip"], "Passer", "second", hover=_inside(lay["skip"], mx, my))
 
 
 def _draw_strip(r, step, ui, idx: int, last: bool, mode: str) -> None:
@@ -410,8 +447,7 @@ def _draw_strip(r, step, ui, idx: int, last: bool, mode: str) -> None:
     theme.button(screen, lay["close"], "", "principal" if asking else "second", hover=_inside(lay["close"], mx, my), icon_key="fermer")
     if lay["prev"] is not None:
         theme.button(screen, lay["prev"], "Précédent", "discret", hover=_inside(lay["prev"], mx, my))
-    label = "Terminer" if last else ("Suivant" if mode != "geste" else "Passer")
-    theme.button(screen, lay["next"], label, "principal" if mode != "geste" else "second", hover=_inside(lay["next"], mx, my))
+    _draw_steps(screen, lay, last, mode, mx, my)
     if _inside(lay["close"], mx, my):
         theme.tooltip(screen, list(CLOSE_TIP), lay["close"][0], lay["close"][1] + lay["close"][3] + 6, 320, avoid=lay["box"])
     elif tuto_hit(lay, mx, my) == "card":

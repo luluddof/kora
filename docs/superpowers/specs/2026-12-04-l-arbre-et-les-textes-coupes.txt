@@ -2383,3 +2383,185 @@ LES CHEMINS (B 2, A 4)
     la souris, Play._chosen_band_free. Aucun fichier des nombres (bands.py,
     situations.py, objectifs.py) n'est touche.
   - tools/empreinte.py check empreinte.json : IDENTIQUE.
+
+
+17. LA NON-REGRESSION DE LA 0.36.0 (2026-12-13) : LE REPERE QUI SAUTAIT, LE
+PASSER SOUS LA SOURIS, LA LIGNE DE L'ARBRE QUI NE DISAIT PLUS QUOI FAIRE
+-------------------------------------------------------------------------
+Le testeur aveugle de non-regression compare la 0.35.0 publiee et la fusion
+du tour 8 quater (rapport : .claude/worktrees/_testeurs/regression2/
+RAPPORT.txt). Trois defauts AJOUTES par la fusion. Branche essai/interface5,
+a partir de 24327c9. (La consigne datait ce travail du 2026-12-12 ; la
+machine dit 2026-12-13 : c'est elle qu'on ecrit.)
+
+POURQUOI LA METHODE NE LES AVAIT PAS VUS (commun aux trois) : chaque
+correction du tour 8 a ete jouee sur le geste qu'elle corrigeait, puis
+regardee a l'endroit qu'elle changeait (le message de l'arret ; le double
+clic rapide ; le nom du savoir du chemin). Personne n'a regarde ce qui
+venait APRES ce geste (le repere apres l'arret), ni un geste un peu
+different (le meme clic deux secondes plus tard), ni ce que la ligne avait
+perdu en gagnant autre chose. Le testeur, lui, compare a la 0.35.0, geste
+par geste : il voit ce qui a ete perdu.
+
+17.1 LE REPERE « TAB VOTRE CLAN » SAUTAIT AU COIN APRES « ARRETER » (PETIT)
+  - Vu (partie_an6, 1536 x 864) : le clan de Nemaemae choisi, la carte
+    glissee pour mettre les quatre bandes sous la fiche ; son repere est
+    juste (sous la fiche, la pointe vers le haut). Clic sur « Arrêter Q » :
+    le repere saute en haut a gauche de l'ecran (vers 355, 82, a cote des
+    objectifs), la pointe vers le haut-gauche, a 450 pixels de la bande. Sa
+    bulle et son clic etaient justes ; un joueur croit sa bande hors de
+    l'ecran.
+  - Cause (rejouee avec une trace dans Renderer._draw_finder, l'ancien code) :
+    sous une dalle, le repere n'essayait que QUATRE places, une par bord,
+    en face de la bande. En haut : l'onglet « 25 » de l'autre moitie (image
+    d'avant) la prenait. A gauche et a droite : le repere est plus large
+    que son ecart au bord, il couvrait toujours la fiche elle-meme. En bas :
+    libre pendant la marche ; apres l'arret, le repere du conseil et son
+    « 2 sem. » s'y posent. Les quatre prises, le code tombait dans le cas
+    « hors de l'ecran » : le bord de l'ecran dans la direction du centre de
+    la planete, d'ou le coin en haut a gauche et la fleche fausse.
+  - Pourquoi pas vu : le tour 8 quater a joue l'arret et regarde son
+    message, pas le repere apres ; le test demandait « un repere, pas sur la
+    fiche », jamais « pres de sa bande et pointe vers elle » ; le cas « hors
+    de l'ecran » n'avait jamais ete essaye pour une bande DANS l'ecran.
+  - Correction : sous une dalle, le repere GLISSE le long des quatre bords
+    (FINDER_SLIDE = 240 pixels de chaque cote, par pas de 12 :
+    Renderer._finder_beside) et prend la place libre la plus proche de la
+    bande ; sa pointe va SUR la bande (plus « le bord en face ») ; s'il n'y
+    a de place que sur des marques de la carte (jetons, etiquettes), il
+    s'y pose quand meme (jamais sur une dalle) ; s'il n'y a rien (un grand
+    panneau ouvert), pas de repere. Jamais le cas « hors de l'ecran » pour
+    une bande dans l'ecran.
+  - La meme famille ailleurs (cherchee) : le repere apres Scinder, Reunir,
+    Suivante (la fiche change de bande), la marche arretee (joue, ci-
+    dessous) ; les onglets au bord (layout.under_tabs) : ils glissaient
+    deja le long du bord (UNDER_TAB_REACH) et pointent vers leur chose,
+    joues apres Scinder et Reunir (justes). L'onglet du conseil hors de
+    l'ecran (Renderer._advice_edge) glisse le long du bord de l'ecran avec
+    une pointe droite vers le bord : pas vu faux, pas change. Le chemin fini
+    (la bande arrivee) : couvert par le test, pas joue.
+  - Verifie : JOUE les ordres exacts du testeur (une copie de partie_an6,
+    1536 x 864, tools/partie_pilotee.py ; images dans .claude/worktrees/
+    _testeurs/interface5/apres) : 0009 avant l'arret (le repere au-dessus du
+    coin droit de la fiche, a droite de l'onglet « 25 », la pointe vers la
+    bande) ; 0011 apres « Arrêter Q » : LA MEME PLACE, pas de saut (agrandi
+    z0011.png) ; 0012 sa bulle « Le clan de Nemaemae est sous sa fiche · Clic
+    ou Tab : y aller. » ; 0014 le clic : la camera montre la bande. L'ancien
+    code, memes ordres : le saut au coin (interface5/avant/images/0011).
+    Puis, la bande remise sous la fiche : Scinder (0016, 0018 : le repere a
+    droite de la fiche, a la hauteur de la bande ; les onglets « 25 » et
+    « 12 » au bord), Reunir (0020), Suivante deux fois (0022, 0024 : la
+    camera montre la bande, pas de repere). Tests :
+    tests/test_ce_qu_on_voit_reperes.py (quatre places de la bande sous la
+    fiche, ses voisines au-dessus et au-dessous : la pointe DESSINEE vers la
+    bande, lue dans les pixels ; ECHOUE sur l'ancien code, la pointe
+    dessinee vers la gauche, le repere a x = -28) ; et le repere apres la
+    marche, Arreter, Scinder, Reunir (passe sur l'ancien code aussi : une
+    garde, pas la reproduction).
+
+17.2 TUTORIEL : UN SECOND CLIC AU MEME ENDROIT SAUTAIT UNE ETAPE A FAIRE
+(MOYEN)
+  - Vu (partie neuve par le bouton Tutoriel, 1536 x 864) : a l'etape a faire
+    « Vos gens », « Passer » apparaissait a la place exacte du « Suivant »
+    de l'etape d'avant et s'allumait sous la souris immobile ; un second
+    clic au meme endroit, 1 a 20 s plus tard (le geste que les etapes a lire
+    apprennent : Suivant, Suivant), sautait « Vos gens », puis « Marcher »,
+    sans les faire. En 0.35.0 : « Passer » au milieu, rien ne se passait.
+  - Cause : le tour 8 (bc1f259 ; le testeur B : « Passer », au milieu,
+    devenait « Suivant », a droite, une fois le geste fait) avait mis
+    « Passer » a la place de Suivant. La garde FRESH_CARD (une demi-seconde)
+    n'arrete que le double clic rapide. La regle du cinquieme tour
+    (« un autre bouton n'est jamais a la place de Suivant ») etait
+    contredite sans que personne le voie.
+  - Pourquoi pas vu : le test test_a_double_click_on_next_never_skips_a_
+    gesture a ete reecrit au tour 8 pour dire que Passer est a la place de
+    Suivant ; il cliquait deux fois VITE, jamais une seconde fois plus tard.
+  - Le choix : (a) Suivant reste TOUJOURS a droite, a sa place ; a une
+    etape a faire il est eteint jusqu'au geste fait (un clic dessus dit a
+    la souris « D'abord ce qui est à faire, ou Passer pour sauter
+    l'étape. ») ; « Passer » est un AUTRE bouton, au milieu (comme en
+    0.35.0). Pas (b) « attendre que la souris bouge quand le bouton change
+    de sens » : elle ne tient que si la souris est parfaitement immobile ;
+    un joueur qui reclique par habitude apres avoir bouge d'un pixel
+    sauterait encore l'etape. (a) garde aussi le voeu de B : Suivant ne
+    change jamais de place.
+  - Correction : render_tutoriel.tuto_layout et strip_layout ont une cle
+    « skip » (Passer, au milieu, seulement a une etape a faire) ; « next »
+    reste a droite ; _draw_steps dessine Suivant eteint (theme.button(on=
+    False)) tant que le geste n'est pas fait. partie_ecrans.tuto_click :
+    « next » a une etape a faire non faite ne fait rien et le dit a la
+    souris (TUTO_WAIT_NOTE) ; « skip » avance. Une fiche trop etroite
+    (a cote de Peuples) : Passer prend la place de Precedent (Precedent
+    cache a cette etape).
+  - Verifie : JOUE les ordres exacts du testeur (partie neuve par le bouton
+    Tutoriel, 1536 x 864 ; images dans .claude/worktrees/_testeurs/
+    interface5/tuto) : 0004 (Bienvenue : Passer au milieu, Suivant eteint a
+    droite) ; 0009 (Suivant clique, « Vos gens » : Suivant eteint sous la
+    souris, rien d'allume) ; 0010 (le second clic au meme endroit : l'etape
+    reste, la note a la souris) ; 0014 (la bande cliquee : « C'est fait ! »,
+    Suivant allume) ; 0018 (« Marcher », le second clic 3 s apres : l'etape
+    reste, la note) ; 0022 (la marche donnee, Suivant allume) ; 0025 (« Le
+    temps », Suivant eteint) ; 0030 a 0034 (Manger, L'hiver : Suivant au
+    meme endroit avance d'une etape a chaque clic, comme avant) ; 0036
+    (« Les savoirs », etape a faire : le clic de plus ne passe pas) ; 0039
+    (Passer, au milieu : l'etape suivante). Tests : test_a_double_click_
+    on_next_never_skips_a_gesture (un clic de plus 2 s apres a la place de
+    Suivant ne saute rien, la note est dite, Passer est ailleurs et saute ;
+    ECHOUE sur l'ancien code : « un clic de plus à la place de Suivant saute
+    bande ») ; test_fenetres (la fiche du tutoriel deplacee : Passer avance).
+
+17.3 L'ARBRE : « AUCUN SAVOIR EN COURS » NE DISAIT PLUS QUOI FAIRE (PETIT)
+  - Vu : la carte du haut de l'arbre disait « Le chemin : Premières
+    semailles, pas encore possible. » ; en 0.35.0 : « Choisissez un savoir
+    disponible (bord bleu-vert) puis Apprendre. » La nouvelle dit pourquoi
+    le savoir du chemin n'est pas choisi, plus quoi faire.
+  - Cause : le tour 8 quater a remplace la phrase par une autre au lieu
+    d'ajouter ; une seule ligne, et le texte entier ne tenait pas.
+  - Correction : render_tech.idle_words dit les deux sur une ligne, la plus
+    longue forme qui tient dans la largeur de la carte (PATH_IDLE, de « Le
+    chemin, X, n'est pas encore possible : choisissez un savoir au bord
+    bleu-vert, puis Apprendre. » a « Le chemin attend : choisissez un savoir
+    bleu-vert. »), jamais de « … » ; la bulle de la carte porte le detail
+    (render_tech.idle_tip : ce que le chemin demande, « survolez-le dans
+    l'arbre : ce qui lui manque », et « Clic ici : un savoir possible (un
+    autre à chaque clic). »).
+  - Verifie : JOUE (une copie de partie_an6, 1536 x 864, images dans
+    .claude/worktrees/_testeurs/interface5/arbre) : 0010 « Premières
+    semailles pas encore possible : choisissez un savoir bleu-vert. »,
+    entiere ; 0012 la bulle au survol ; 0014 le clic : un savoir possible
+    (Rites et sépultures). Tests : test_the_path_not_yet_possible_says_why_
+    and_what_to_do_on_one_whole_line (quatre largeurs, trois savoirs du
+    chemin ; ECHOUE sur l'ancien code).
+
+17.4 LES REGLES (docs/code/ajouter-un-systeme.txt 4.10)
+  - Le repere d'une chose sous une dalle reste contre la dalle, pres de sa
+    chose, et pointe SUR elle ; jamais la place « hors de l'ecran » pour une
+    chose dans l'ecran.
+  - Un changement de sens ne prend jamais la place du bouton qui avance :
+    Suivant toujours a sa place (eteint a une etape a faire), Passer
+    ailleurs (remplace « Suivant ou Passer, une place » du tour 8).
+  - Une ligne qui dit pourquoi on ne peut pas dit aussi quoi faire.
+  - Un test de non-regression rejoue le geste ET ce qui vient apres, et
+    regarde aussi ce que le changement a enleve.
+
+17.5 RESTE IMPARFAIT
+  - « Passer » clique deux fois a deux secondes d'intervalle saute deux
+    etapes a faire (le Passer de l'etape suivante est a la meme place) :
+    comme en 0.35.0 ; la garde FRESH_CARD n'arrete que le double clic
+    rapide.
+  - Une fiche du tutoriel etroite (a cote de Peuples) : a l'etape a faire,
+    Precedent est cache (Passer prend sa place). Vu par un test, pas joue.
+  - A 1536 x 864, la ligne de l'arbre perd « puis Apprendre » (la forme
+    courte tient, la longue non) ; la bulle et le bouton Apprendre le
+    disent.
+  - Le repere de la bande sous la fiche, quand le bas et le haut de la
+    fiche sont pris pres de la bande, peut se poser loin (jusqu'a 240
+    pixels de glisse, plus la hauteur de la fiche) ; sa pointe montre
+    toujours la bande.
+  - L'exe n'a pas ete construit ni joue a la souris (consigne : pas
+    d'ecran de l'ordinateur) ; joue par l'outil de pilotage.
+
+17.6 HORS DE CE CHANTIER, ET LE DETERMINISME
+  - Seule l'interface est touchee (render.py, render_tech.py,
+    render_tutoriel.py, partie_ecrans.py). tools/empreinte.py check
+    empreinte.json : IDENTIQUE.

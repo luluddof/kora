@@ -26,6 +26,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import random
 
 import pygame
+import pytest
 
 from src.kora import app, chiefs, commands, events, learning, log, objectifs, partie, partie_carte, render, render_tech, sites, systems, tech
 from src.kora.clock import Clock
@@ -175,9 +176,36 @@ def test_the_tree_names_what_can_be_learned_when_its_card_shows_a_locked_one(mon
     assert go in ready
     # Sur un savoir possible : un autre au clic suivant (un autre a chaque clic).
     text2, go2 = render_tech.idle_words(st, ready[0])
-    # Celui du chemin (Huttes, l'etape 1) pas encore possible : le dire.
-    assert text2 == f"Le chemin : {tech.TECHS[objectifs.goal_tech(st)].name}, pas encore possible.", text2
+    # Celui du chemin (Huttes, l'etape 1) pas encore possible : le dire, et
+    # quoi faire (la non-regression de la 0.36.0).
+    name = tech.TECHS[objectifs.goal_tech(st)].name
+    assert name in text2 and "pas encore possible" in text2 and "choisissez un savoir" in text2, text2
     assert go2 in ready and (len(ready) == 1 or go2 != ready[0])
+
+
+@pytest.mark.parametrize("width", (296, 360, 436, 640))
+def test_the_path_not_yet_possible_says_why_and_what_to_do_on_one_whole_line(monkeypatch, width):
+    """La non-regression de la 0.36.0 (partie_an6, l'arbre ouvert, 1536 x
+    864) : la carte du haut disait « Le chemin : Premières semailles, pas
+    encore possible. » ; la 0.35.0 disait « Choisissez un savoir disponible
+    (bord bleu-vert) puis Apprendre. ». Elle dit les deux, sur une ligne qui
+    tient dans sa carte, sans « … » ; sa bulle porte le detail (le nom du
+    savoir du chemin, ou mene le clic)."""
+    _possible(monkeypatch)
+    pygame.init()
+    font = Renderer(pygame.display.set_mode((W, H))).tiny
+    st = new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True))
+    st.tribes[st.viewer].learning = None
+    for goal in ("huttes", "semis", "chamanes"):
+        if goal not in tech.TECHS:
+            continue
+        monkeypatch.setattr(objectifs, "goal_tech", lambda state, g=goal: g)
+        text, go = render_tech.idle_words(st, POSSIBLE[0], font, width)
+        assert font.size(text)[0] <= width and "…" not in text, (width, text, font.size(text)[0])
+        assert ("pas encore possible" in text or "attend" in text) and "choisissez un savoir" in text, text
+        assert go in POSSIBLE
+        tip = " ".join(row[0] for row in render_tech.idle_tip(st))
+        assert tech.TECHS[goal].name in tip and "Clic ici" in tip, tip
 
 
 def test_nothing_possible_is_said_and_leads_nowhere(monkeypatch):

@@ -411,8 +411,14 @@ def test_after_a_gesture_the_tutorial_waits_for_next():
 def test_a_double_click_on_next_never_skips_a_gesture():
     """« "Passer" vient se placer exactement où était "Suivant" à l'étape
     d'avant : un double-clic saute une étape. » Chaque etape, son Suivant
-    clique deux fois : une etape qui demande un geste ne passe pas."""
-    from src.kora import tutoriel
+    clique deux fois : une etape qui demande un geste ne passe pas. ET UN
+    CLIC DE PLUS AU MEME ENDROIT, PLUS TARD, NON PLUS (2026-12-13, la
+    non-regression de la 0.36.0 : le joueur clique Suivant, puis reclique
+    au meme endroit 1 a 20 s plus tard, par l'habitude des etapes a lire ;
+    « Passer », venu a cette place, sautait « Vos gens » puis « Marcher »).
+    Suivant reste a sa place, eteint jusqu'au geste fait ; Passer est un
+    autre bouton, au milieu, et lui seul saute le geste."""
+    from src.kora import theme, tutoriel
     for i in range(len(tutoriel.STEPS) - 2):
         if tutoriel.STEPS[i + 1].done is None:
             continue
@@ -425,10 +431,18 @@ def test_a_double_click_on_next_never_skips_a_gesture():
         assert play.ui["tuto"]["step"] == i + 1, tutoriel.STEPS[i].key
         _click_rect(play, rect)
         assert play.ui["tuto"]["step"] == i + 1, f"un double clic à {tutoriel.STEPS[i].key} saute {tutoriel.STEPS[i + 1].key}"
-        # Passer, a la meme place : il saute le geste, d'un clic voulu (plus
-        # tard qu'un double clic : partie_carte.FRESH_CARD).
+        # Deux secondes plus tard, la souris au meme endroit : Suivant attend
+        # le geste (eteint), et le dit a la souris.
+        play.now += 2.0
+        _click_rect(play, rect)
+        assert play.ui["tuto"]["step"] == i + 1, f"un clic de plus à la place de Suivant saute {tutoriel.STEPS[i + 1].key}"
+        assert tuple(play.renderer.tuto_hits["next"]) == tuple(rect), "Suivant à sa place"
+        assert theme.mouse_note_shown(), "le clic sur Suivant éteint dit ce qu'il attend"
+        skip = play.renderer.tuto_hits.get("skip")
+        assert skip is not None and not theme.overlap(skip, rect), ("Passer, ailleurs que Suivant", skip, rect)
+        # Passer, lui, saute le geste.
         play.now += 1.0
-        _click_rect(play, play.renderer.tuto_hits["next"])
+        _click_rect(play, skip)
         assert play.ui["tuto"]["step"] == i + 2
 
 

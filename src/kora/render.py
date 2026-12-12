@@ -324,6 +324,10 @@ FINDER_OUT = 22
 FINDER_KEY = "Tab"
 FINDER_LABEL = "votre bande"
 FINDER_MARGIN = 30
+# Sous une dalle, le repere glisse le long de son bord de tant de pixels au
+# plus de chaque cote, par pas de FINDER_SLIDE_STEP (Renderer._finder_beside).
+FINDER_SLIDE = 240
+FINDER_SLIDE_STEP = 12
 
 
 def finder_word(state, band) -> str:
@@ -1598,25 +1602,31 @@ class Renderer:
 
         found = None
         if under is not None:
-            # Sous une fiche ou un panneau : a cote, du cote le plus proche,
-            # la pointe vers elle.
+            # SOUS UNE DALLE (sa fiche, la colonne, une nouvelle), LE REPERE
+            # EST CONTRE ELLE, PRES DE LA BANDE, ET SA POINTE LA MONTRE
+            # (2026-12-13, la non-regression de la 0.36.0, partie_an6 : apres
+            # « Arrêter », le repere de la bande cachee sous sa fiche sautait
+            # au coin haut gauche de l'ecran, sa pointe vers le haut-gauche, a
+            # 450 pixels d'elle). Il n'essayait que quatre places, une par
+            # bord en face d'elle (celles de cote toujours sur la fiche : le
+            # repere est plus large que l'ecart) ; l'arret posait le repere du
+            # conseil et son « 2 sem. » sur la place du bas, l'onglet de
+            # l'autre moitie tenait celle du haut : aucune, et il prenait la
+            # place d'une bande HORS DE L'ECRAN (plus bas : au bord, dans sa
+            # direction vue du milieu de la planete). Maintenant : chaque
+            # bord, en glissant le long de lui (FINDER_SLIDE), la place libre
+            # la plus proche de la bande, la pointe sur elle ; sinon une place
+            # sur un jeton ou une etiquette de la carte (pas sur une dalle) ;
+            # sinon rien. Jamais la place d'une bande hors de l'ecran.
             sx, sy = spot[0], spot[1]
             # Son etiquette (« Tab votre bande ») entiere dans l'ecran (joue,
             # 1920 x 1080 : la bande sous le coin gauche de la fiche, « Tab »
             # coupe au bord).
             half = self.finder_label_width() / 2 + 6
-            cx_ = min(max(sx, under[0] + 16, box[0] + half), under[0] + under[2] - 16, box[2] - half)
-            cy_ = min(max(sy, under[1] + 16), under[1] + under[3] - 16)
-            sides = [
-                (sy - under[1], cx_, under[1] - 26, 0.0, 1.0),
-                (under[1] + under[3] - sy, cx_, under[1] + under[3] + 18, 0.0, -1.0),
-                (sx - under[0], under[0] - 24, cy_, 1.0, 0.0),
-                (under[0] + under[2] - sx, under[0] + under[2] + 24, cy_, -1.0, 0.0),
-            ]
-            for _d, px, py, ux, uy in sorted(sides):
-                if box[0] <= px <= box[2] and box[1] <= py <= box[3] and free(px, py, uy):
-                    found = (px, py, ux, uy)
-                    break
+            found = self._finder_beside(under, (sx, sy), box, half, shape, (avoid, covers))
+            if found is None:
+                # Nulle part a cote (un grand panneau ouvert) : rien.
+                return
         if found is None:
             base = math.atan2(-y, x) if math.hypot(x, y) > 1e-6 else math.pi / 2
             rim = focal * limb_radius(dist) + FINDER_OUT
@@ -1644,7 +1654,7 @@ class Renderer:
                     continue
                 break
         px, py, ux, uy = found
-        if not free(px, py, uy):
+        if under is None and not free(px, py, uy):
             # Nulle part ou le poser (un grand panneau ouvert) : rien.
             return
         ix, iy = int(px), int(py)
@@ -1678,6 +1688,37 @@ class Renderer:
             # (partie_carte.finder_click, 2026-12-11, tour 8).
             how = "Clic ou Tab : y aller." if band.id == selected_id else "Clic : la choisir · Tab : y aller."
             self.finder_tip = ([(f"{who} est {where}", C.os, "petit_gras"), (how, C.lin, "mini")], rect)
+
+    @staticmethod
+    def _finder_beside(under, spot, box, half, shape, passes):
+        """La place du repere d'une bande cachee sous une dalle `under` (son
+        milieu a l'ecran : spot) : (x, y, ux, uy), la pointe (ux, uy) sur la
+        bande, ou None. Les places : contre chaque bord de la dalle (au-dessus
+        l'etiquette en haut, la pointe vers le bas ; dessous ; a gauche et a
+        droite a la largeur du repere), glissees le long du bord de
+        FINDER_SLIDE pixels au plus de chaque cote ; dans `box` (l'etiquette
+        entiere a l'ecran). La plus proche de la bande qui ne touche rien de
+        `passes[0]`, sinon de `passes[1]`, etc. (shape : le rectangle du
+        repere)."""
+        sx, sy = spot
+        ux0, uy0, uw, uh = under
+        lines = ((None, uy0 - 26), (None, uy0 + uh + 18), (ux0 - half - 4, None), (ux0 + uw + half + 4, None))
+        steps = int(FINDER_SLIDE // FINDER_SLIDE_STEP)
+        cands = []
+        for fx, fy in lines:
+            for k in range(-steps, steps + 1):
+                px = fx if fx is not None else sx + k * FINDER_SLIDE_STEP
+                py = fy if fy is not None else sy + k * FINDER_SLIDE_STEP
+                if box[0] + half <= px <= box[2] - half and box[1] <= py <= box[3]:
+                    cands.append((math.hypot(px - sx, py - sy), px, py))
+        cands.sort()
+        for avoid in passes:
+            for d, px, py in cands:
+                ux, uy = ((sx - px) / d, (sy - py) / d) if d > 1e-6 else (0.0, -1.0)
+                r = shape(px, py, uy)
+                if not any(r[0] < c[0] + c[2] and c[0] < r[0] + r[2] and r[1] < c[1] + c[3] and c[1] < r[1] + r[3] for c in avoid):
+                    return px, py, ux, uy
+        return None
 
     def finder_label_width(self) -> int:
         f = theme.font("mini_gras")

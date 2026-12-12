@@ -1016,7 +1016,8 @@ ETAGE -  l'interface (pygame)
     les panneaux lateraux (ScreenClicks, une des bases de partie.Play).
     classes : WindowDrag, ScreenClicks
     fonctions : too_far
-    constantes : CONFIRM_TWICE, FRAME_STEP, FRAME_NEAR, FRAME_CARD_H
+    constantes : TUTO_WAIT_NOTE, CONFIRM_TWICE, FRAME_STEP, FRAME_NEAR,
+      FRAME_CARD_H
 
   render.py
     LE DESSIN DE LA PARTIE (pygame) : Renderer, la planete et tout ce qui
@@ -1030,12 +1031,13 @@ ETAGE -  l'interface (pygame)
     constantes : TAB_ICONS, SEASON_ICONS, KIND_ICONS, BAND_ICONS,
       MAP_MODE_ICONS, SEASON_FR, INSPECT_MAX_W, PAUSE_GAP, STOP_FLASH,
       STOP_PREFS_HINT, FINDER_OUT, FINDER_KEY, FINDER_LABEL, FINDER_MARGIN,
-      REFINE_BUDGET, REFINE_SHARE, REFINE_CHUNK, REF_BUDGET, REF_CHUNK,
-      REF_SLOW, QUICK_HOLE_DENSITY, HOLE_BUDGET, FADE_FRAMES, PREFETCH_BUDGET,
-      PREFETCH_SLOW, HOVER_REST, QUICK_HOLE_MIN, SPEED_HELD, PATH_CLEAR,
-      PAUSE_TIP_W, TOAST_LINES, GAUGE_H, SLOT_ROWS, CARD_REST_MIN,
-      TONE_COLORS, CARD_REST_SCREEN, CHIP_COLORS, CHIP_EXTRA, ADVICE_HINT,
-      HUD_TREND_WEEKS, HUD_FOOD_ROWS, HUD_FOOD_W, JOURNAL_W
+      FINDER_SLIDE, FINDER_SLIDE_STEP, REFINE_BUDGET, REFINE_SHARE,
+      REFINE_CHUNK, REF_BUDGET, REF_CHUNK, REF_SLOW, QUICK_HOLE_DENSITY,
+      HOLE_BUDGET, FADE_FRAMES, PREFETCH_BUDGET, PREFETCH_SLOW, HOVER_REST,
+      QUICK_HOLE_MIN, SPEED_HELD, PATH_CLEAR, PAUSE_TIP_W, TOAST_LINES,
+      GAUGE_H, SLOT_ROWS, CARD_REST_MIN, TONE_COLORS, CARD_REST_SCREEN,
+      CHIP_COLORS, CHIP_EXTRA, ADVICE_HINT, HUD_TREND_WEEKS, HUD_FOOD_ROWS,
+      HUD_FOOD_W, JOURNAL_W
 
   render_batiments.py
     LA PAGE "LES BATIMENTS" de la fenetre du village (2026-10-18 : la
@@ -1152,13 +1154,13 @@ ETAGE -  l'interface (pygame)
   render_tech.py
     Ecran des savoirs, dans l'esprit de Victoria 3.
     fonctions : shown_study, research_tip, SMALL_FONTS, medallion, prepare,
-      focus_cam, framed, draw, forget, idle_words, missing_first
+      focus_cam, framed, draw, forget, idle_words, idle_tip, missing_first
     constantes : GOLD, GOLD_DIM, GOLD_DEEP, INK, SOFT, NOTE, GOOD, BAD, STYLE,
       STATE_LABEL, VOIE_COLORS, ERA_STYLE, BRANCH_ICONS, MEDAL_STATE,
       TURN_GOLD, ROMAN, ERA_WORDS, RESEARCH_STYLE, NAME_GAP, TREE_MIN_PX,
       TREE_SQUEEZE_PX, NAME_SQUEEZE, ZOOM_FONT_SHARE, FRAME_ZOOMS,
       GUTTER_FONTS, ERA_FONTS, CANVAS_FRAMES, CANVAS_MARGIN, LEGEND,
-      LEGEND_BG, FICHE_BG, TIP_BG
+      LEGEND_BG, PATH_IDLE, FICHE_BG, TIP_BG
 
   render_trade.py
     L'ecran Commerce (dans le style de l'ecran du village) :
@@ -1201,8 +1203,8 @@ ETAGE -  l'interface (pygame)
     pas dans le jeu", il cachait le bas des ecrans) : F1 rouvre la fiche.
     fonctions : fixed_body, tuto_layout, strip_layout, tuto_hit, aside_width,
       panel_aside, panel_strip, card_spot, guarded, todo_text, draw
-    constantes : CARD_W, PAD, HEAD, FOOT, ASIDE_MIN, STRIP_H, CLOSING,
-      CLOSE_TIP
+    constantes : CARD_W, PAD, PREV_W, SKIP_W, NEXT_W, HEAD, FOOT, ASIDE_MIN,
+      STRIP_H, CLOSING, CLOSE_TIP
 
   render_village.py
     Fenetres du village et des batailles, dans le style de l'ecran des
@@ -1441,8 +1443,10 @@ ETAGE -  l'interface (pygame)
                                       journal attendent la fin du pas
                                       (partie, "_mid_step")
   La bande hors de vue (son repere)   Renderer._draw_finder, finder_covers,
-                                      finder_band ; y aller (Tab, un clic) :
-                                      MapInput.find_band
+                                      finder_band ; sous une dalle, sa place
+                                      au bord : Renderer._finder_beside
+                                      (FINDER_SLIDE) ; y aller (Tab, un
+                                      clic) : MapInput.find_band
   La recherche a l'arret              objectifs.research_idle (l'alerte),
                                       Play._research_news (la nouvelle,
                                       RESEARCH_TOAST_LIFE), partie.keep_toasts
@@ -1486,11 +1490,17 @@ ETAGE -  l'interface (pygame)
                                       events._tally_words
   Une ligne du journal regroupee      log.summable, log.repeat_key ; les
                                       reserves : sites._who, sites._store_words
-  Rien a l'etude : la carte du haut   render_tech.idle_words ; son clic :
-  de l'arbre                          layout (items "tnext"), ScreenClicks.
-                                      side_click
+  Rien a l'etude : la carte du haut   render_tech.idle_words (PATH_IDLE :
+  de l'arbre                          pourquoi et quoi faire, sur une ligne),
+                                      sa bulle : render_tech.idle_tip ; son
+                                      clic : layout (items "tnext"),
+                                      ScreenClicks.side_click
   Le tutoriel (etapes, sa boite)      tutoriel.py (Step.look, Step.runs_time),
-                                      render_tutoriel.py
+                                      render_tutoriel.py ; Suivant (eteint a
+                                      une etape a faire) et Passer (« skip »,
+                                      au milieu) : render_tutoriel.
+                                      tuto_layout, _draw_steps ; leur clic :
+                                      ScreenClicks.tuto_click (TUTO_WAIT_NOTE)
   La faim qui s'annonce (l'arret)     Play._hunger_warning (hunger_warned,
                                       famine_pending) ; une carte jamais
                                       ouverte : Play._open_unseen ;
@@ -1745,6 +1755,8 @@ ETAGE -  l'interface (pygame)
                               tour 8 bis). Deux testeurs
   test_ce_qu_on_voit_quater.pyCe qu'on voit et ce qu'on clique, quatrieme tour
                               (2026-12-12, tour 8
+  test_ce_qu_on_voit_reperes.pyLes reperes et les onglets au bord montrent
+                              leur chose, quoi qu'il change
   test_ce_qu_on_voit_ter.py   Ce qu'on voit est ce qu'on clique, troisieme
                               tour (2026-12-12, tour 8 ter).
   test_chiefs.py              Chefs, clans, emprise : un clan loin du chef se

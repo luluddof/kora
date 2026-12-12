@@ -1245,7 +1245,13 @@ def _research_hover(r, state, lay, mx, my) -> None:
     for key in ("current", "pace"):
         rect = lay.get(key)
         if rect and rect[0] <= mx < rect[0] + rect[2] and rect[1] <= my < rect[1] + rect[3]:
-            theme.tooltip(r.screen, research_tip(state), rect[0], rect[1] + rect[3] + 6, 400, avoid=rect)
+            rows = research_tip(state)
+            if key == "current":
+                # Rien a l'etude : le detail de sa ligne (idle_words) sous le
+                # titre, ou mene le clic a la fin.
+                tip = idle_tip(state)
+                rows = rows[:1] + tip[:-1] + rows[1:] + tip[-1:]
+            theme.tooltip(r.screen, rows, rect[0], rect[1] + rect[3] + 6, 400, avoid=rect)
             return
 
 
@@ -1534,8 +1540,13 @@ def idle_words(state, pick: str | None, font=None, width: int = 0) -> tuple[str,
       - le savoir montre n'est pas possible : les possibles, par leur nom, et
         le clic y mene (objectifs.next_techs : celui du chemin, puis ce qui
         y mene, puis les moins chers) ;
-      - celui du chemin n'est pas encore possible : le dire, la fiche montre
-        un possible ;
+      - celui du chemin n'est pas encore possible : le dire ET quoi faire
+        (2026-12-13, la non-regression de la 0.36.0 : « Le chemin : Premières
+        semailles, pas encore possible. » disait pourquoi, plus quoi faire ;
+        la 0.35.0 disait « Choisissez un savoir disponible (bord bleu-vert)
+        puis Apprendre. ») : la plus longue de PATH_IDLE qui tient (« Premières
+        semailles pas encore possible : choisissez un savoir bleu-vert. » a
+        1536 de large), le detail dans la bulle (idle_tip) ;
       - sinon : choisir un savoir au bord bleu-vert.
     Le clic va toujours au possible suivant (un autre a chaque clic).
     font, width : la ligne tient dans sa carte, les noms entiers (theme.
@@ -1560,8 +1571,46 @@ def idle_words(state, pick: str | None, font=None, width: int = 0) -> tuple[str,
         more = f" et {len(ready) - 2} autre{'s' if len(ready) > 3 else ''}" if len(ready) > 2 else ""
         return f"Possibles : {text}{more}{tail}", go
     if goal in tech.TECHS and goal not in ready:
-        return f"Le chemin : {tech.TECHS[goal].name}, pas encore possible.", go
+        name = tech.TECHS[goal].name
+        forms = [form.format(name=name) for form in PATH_IDLE]
+        if font is not None and width > 0:
+            return next((f for f in forms if font.size(f)[0] <= width), forms[-1]), go
+        return forms[0], go
     return "Choisissez un savoir disponible (bord bleu-vert) puis Apprendre.", go
+
+
+# Rien a l'etude, le savoir du chemin pas encore possible (idle_words) : la
+# plus longue qui tient ; chacune dit pourquoi et quoi faire (les dernieres,
+# sans le nom : la bulle le dit ; la plus courte tient dans la carte la plus
+# etroite, layout.tech_panel_frame : 320 pixels).
+PATH_IDLE = (
+    "Le chemin, {name}, n'est pas encore possible : choisissez un savoir au bord bleu-vert, puis Apprendre.",
+    "{name} pas encore possible : choisissez un savoir au bord bleu-vert, puis Apprendre.",
+    "{name} pas encore possible : choisissez un savoir bleu-vert, puis Apprendre.",
+    "{name} pas encore possible : choisissez un savoir bleu-vert.",
+    "Le chemin pas encore possible : choisissez un savoir bleu-vert.",
+    "Le chemin attend : choisissez un savoir bleu-vert.",
+)
+
+
+def idle_tip(state) -> list:
+    """La bulle de la carte du haut, rien a l'etude, sous son titre : le
+    savoir du chemin que la ligne nomme en court (idle_words), en entier,
+    puis ou mene le clic (la derniere) ; [] quand un savoir est a l'etude ou
+    que rien n'est possible. (La ligne d'apres, research_lines, dit deja « choisissez-en un
+    [...] puis Apprendre ».)"""
+    tribe = state.tribes.get(state.viewer)
+    if tribe is None or tribe.learning in tech.TECHS:
+        return []
+    ready = objectifs.next_techs(state, state.viewer, n=len(tech.TECHS))
+    if not ready:
+        return []
+    goal = objectifs.goal_tech(state)
+    rows = []
+    if goal in tech.TECHS and goal not in ready:
+        rows.append((f"Le chemin du premier village demande {tech.TECHS[goal].name} : pas encore possible (survolez-le dans l'arbre : ce qui lui manque).", C.lin, "petit"))
+    rows.append(("Clic ici : un savoir possible (un autre à chaque clic).", C.braise, "mini"))
+    return rows
 
 
 def _detail(r, state, tribe, lay, pick, states, head_font) -> None:
