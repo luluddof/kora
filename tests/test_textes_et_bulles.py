@@ -573,12 +573,19 @@ def test_the_food_tip_of_the_top_bar_gives_only_possible_gestures():
     tip = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")["tip"]
     text = " ".join(line for line, _c, _r in tip)
     assert "rationnez" not in text and "achetez" not in text, text
-    # Une ligne par bande, puis le conseil en peu de mots (2026-12-11,
-    # huitieme tour : la phrase entiere est dans la bulle de l'alerte).
+    # Une ligne par bande, et sous chaque bande menacee ses morts et son geste
+    # en peu de mots (2026-12-11, huitieme tour : la phrase entiere est dans
+    # la bulle de l'alerte ; 2026-12-12, tour 8 ter, le testeur A : un seul
+    # conseil, rien sur la pire).
     food = objectifs.food_state(st, st.viewer)
     assert all(row in text for row, _tone in food["rows"]), text
-    advice = render.hud_food_advice(st, st.viewer, food)
-    assert advice and f" : {advice}" in text and "Conseil" in text, text
+    for b in st.bands.values():
+        if b.tribe_id != st.viewer:
+            continue
+        view = objectifs.band_food(st, b)
+        gesture = next((c[1] for c in view["chips"] if c[2] == "conseil"), "")
+        if view["verdict"] in ("faim", "vide", "juste") and gesture:
+            assert gesture in text, (gesture, text)
 
 
 def test_a_made_name_after_de_or_a_is_contracted():

@@ -1602,7 +1602,7 @@ def disette_parts(state, tid: int, forecast_of) -> tuple[str, str]:
 # printemps). La note de la jauge, la pastille des morts, l'alerte et la
 # nouvelle disent le meme moment (dead_moment).
 MOMENTS = {
-    ", en plein hiver": "en hiver", ", à la fin de l'hiver": "en hiver",
+    ", en plein hiver": "en hiver", ", à la fin de l'hiver": "en hiver", ", à l'entrée de l'hiver": "en hiver",
     ", au printemps maigre": "au printemps", ", avant même l'hiver": "avant l'hiver",
 }
 
@@ -1617,6 +1617,13 @@ def dead_moment(prov: dict) -> str:
     if walk and out <= walk:
         return "en chemin"
     season = MOMENTS.get(when_empty(prov, True, short=True))
+    if season == "avant l'hiver" and out >= (prov.get("winter_in") or 0) - 1 and _short_into_winter(prov):
+        # LES MORTS D'UN MANQUE QUI DURE L'HIVER (2026-12-12, tour 8 ter, le
+        # testeur B : « −43 avant l'hiver » la semaine 20, « −43 en hiver »
+        # la semaine 21, pour le meme manque) : vide la derniere semaine de
+        # l'automne, elle meurt de faim l'hiver ; ses morts se disent avec
+        # lui. Vide plus tot, ses morts commencent avant : pas « en hiver ».
+        season = "en hiver"
     if out <= 1:
         # Vide cette semaine, en hiver ou au printemps maigre : les morts
         # tombent semaine apres semaine jusqu'a ce que la collecte nourrisse
@@ -1624,6 +1631,30 @@ def dead_moment(prov: dict) -> str:
         # semaine », 1 mort par semaine pendant trois semaines).
         return season if season in ("en hiver", "au printemps") else "cette semaine"
     return season or f"dans {out} sem."
+
+
+def _short_into_winter(prov: dict) -> bool:
+    """Le manque dure jusque dans l'hiver (bands.provisions : "lack",
+    les semaines ou la collecte ne la nourrit pas, dont l'hiver ; le compte
+    "count" va jusqu'a la derniere semaine du manque)."""
+    start = prov.get("winter_in")
+    count = prov.get("count") or {}
+    lack = prov.get("lack") or {}
+    if start is None:
+        return False
+    return (count.get("end") == "short" and count.get("weeks", 0) > start) or lack.get("winter", 0) > 0
+
+
+def low_when(prov: dict, short: bool = True) -> str:
+    """QUAND VIENT LE PLUS BAS, LES MEMES MOTS PARTOUT (2026-12-12, tour 8
+    ter, le testeur B : la bulle « au plus bas 210 (dans 1 sem.) », la fiche
+    « 210 vivres (maintenant) », la meme semaine) : "maintenant" (le plus
+    bas est la reserve d'aujourd'hui), "dans 3 sem." (short) ou "dans 3
+    semaines"."""
+    at = prov.get("low_at") or 0
+    if at < 1:
+        return "maintenant"
+    return f"dans {at} sem." if short else f"dans {francais.nombre(at, 'semaine')}"
 
 
 def starving_moment(prov: dict) -> str:
@@ -1656,6 +1687,12 @@ def when_empty(prov: dict, clan: bool, short: bool = False) -> str:
         return ""
     if out <= start:
         return ", avant même l'hiver"
+    if out <= start + 1:
+        # LA PREMIERE SEMAINE DE L'HIVER (2026-12-12, tour 8 ter, le testeur
+        # B : « vide dans 25 sem., en plein hiver », vide une semaine plus
+        # tot, encore en automne) : a une semaine pres, c'est l'entree de
+        # l'hiver, pas son plein.
+        return ", à l'entrée de l'hiver"
     if end is None or out <= end - 2:
         return ", en plein hiver"
     if out <= end:
@@ -2039,10 +2076,23 @@ def _trouble(state, band, prov) -> tuple | None:
     if prov is None or band.retreating:
         return None
     verdict = food_verdict(prov)
+    if band.path and not band.homebound and prov.get("walk") and _passes(prov) and not emptied(prov):
+        # EN MARCHE LA OU ELLE PASSE (2026-12-12, tour 8 ter) : le conseil
+        # suivi (Scinder sur conseil : situations.split_orders) ou la marche du
+        # joueur ; un autre geste propose en route (« réunissez-la », un autre
+        # repere) defaisait celui qu'on venait de faire. Sa marche le dit.
+        return None
     if emptied(prov) or (band.stock < band.population and state.tick_count - band.famine_tick <= 2):
         return (0, 0.0, -prov["short"])
     if verdict == "vide":
         return (1, float(prov["out"]), -prov["short"])
+    if verdict == "juste" and prov["out"] is None and not prov.get("low_at") and prov.get("next", 0) >= prov["need"]:
+        # A LA LIMITE MAINTENANT, ET ELLE NE FAIT QUE MONTER (2026-12-12, tour
+        # 8 ter, joue sur sa_partie : apres Scinder sur conseil, la moitie qui
+        # reste, 12 vivres pour 22 et une collecte de 27, recevait un autre
+        # repere a deux semaines ; aucune marche ne refait le present) : rien a
+        # conseiller ; la fiche dit « au plus bas (maintenant) ».
+        return None
     if verdict == "juste":
         return (2, float(margin_weeks(prov)), -prov["short"])
     if verdict == "loin":
@@ -2067,7 +2117,7 @@ def plan_of(state, band) -> list:
 
 def winter_plan(state, tid: int) -> dict:
     """LE PLAN D'HIVER DU PEUPLE (voir plus haut) : {bande : [conseil]}, un
-    conseil = {"kind" ("reunir", "site", "lieu", "scinder", "rester",
+    conseil = {"kind" ("arreter", "reunir", "site", "lieu", "scinder", "rester",
     "savoir", "aide"), "text" (la phrase entiere : la nouvelle), "short" (le
     geste en peu de mots : la pastille de la fiche), "line" (le geste en une
     ligne : la bulle ; son repere dit le reste ; absent : tip_head), "icon", "marks" (les lieux a montrer
@@ -2241,8 +2291,20 @@ def _band_plan_steps(state, vs, b, prov, reserved, moves, prefer=()):
     """Les conseils d'une bande, et la partie virtuelle ou son premier geste
     est fait (pour les bandes d'apres) ; en morceaux."""
     tips: list = []
-    move = yield from _reunite_steps(state, vs, b)
-    yield
+    move = None
+    if b.path and not b.retreating and not b.homebound:
+        # RESTER ICI D'ABORD (2026-12-12, tour 8 ter, le testeur B : un clan
+        # envoye par erreur dans la savane ; il passait l'hiver sans bouger,
+        # et le conseil ne proposait jamais le plus simple, Arreter [Q]) :
+        # une bande en marche vers la faim, arretee la ou elle est, passe-
+        # t-elle l'hiver ?
+        stopped = _walking(vs.bands[b.id], ())
+        if _passes((yield from forecast_steps(_virtual(vs, put=[stopped]), stopped))):
+            move = _halt_tip(state, b, stopped)
+        yield
+    if move is None:
+        move = yield from _reunite_steps(state, vs, b)
+        yield
     if move is None:
         land = yield from _land_search_steps(vs, vs.bands[b.id], prov, reserved, prefer)
         if land is not None:
@@ -2263,6 +2325,41 @@ def _band_plan_steps(state, vs, b, prov, reserved, moves, prefer=()):
         moves[b.id] = move
     tips += alone + partial
     return tips, vs
+
+
+def _halt_tip(state, b, stopped) -> dict:
+    """ARRETER : la bande en marche passerait l'hiver la ou elle est (le
+    bouton « Arrêter [Q] » de sa fiche, la touche Q)."""
+    _who, it, she = _name(state, b)
+    return {
+        "kind": "arreter", "icon": "camp", "marks": [], "put": [stopped],
+        "text": f"arrêtez-{it} là où {she} est (Q) : {she} y passerait l'hiver ; là où {she} va, la faim",
+        "short": "Arrêter ici [Q]",
+        "line": f"arrêtez-{it} là où {she} est (Q)",
+    }
+
+
+def split_orders(state, tip: dict, pair: tuple) -> list:
+    """LE GESTE DU CONSEIL « SCINDER », EN ORDRES (2026-12-12, tour 8 ter ;
+    le testeur B : touche S sur un clan en marche, la moitie choisie gardait
+    l'ANCIEN ordre ; le testeur A, sa_partie, an 5 : le repere « ½ · 3 sem. »
+    a l'ouest, et apres Scinder la moitie qui part avait un repere « 2 sem. »
+    au SUD : le plan refait apres ne la connaissait pas). Ce que le conseil
+    compte (_split_steps : les deux moities arretees, celles de "goes" a
+    leur repere) : [(bande, lieu)] ; lieu None : elle s'arrete la ou elle
+    est (la moitie qui reste, si elle marchait). pair : (la bande scindee,
+    la moitie nouvelle), split_band. Les ordres passent par commands
+    "goto", comme un clic sur le repere."""
+    out = []
+    goes = list(tip.get("goes") or ())
+    for idx, mark in zip(goes, tip.get("marks") or ()):
+        if 0 <= idx < len(pair) and pair[idx] in state.bands:
+            out.append((pair[idx], mark["hex"]))
+    for idx, bid in enumerate(pair):
+        band = state.bands.get(bid)
+        if idx not in goes and band is not None and band.path:
+            out.append((bid, None))
+    return out
 
 
 def _advice_tip(text: str, alone: bool) -> dict:
@@ -2345,15 +2442,20 @@ def _split_steps(state, vs, b, prov, reserved, prefer=()):
         return None
     moved = b.population // 2
     share = b.stock * moved / b.population
-    one = copy.copy(vs.bands[b.id])
+    # LES DEUX MOITIES S'ARRETENT LA OU ELLE EST (2026-12-12, tour 8 ter, le
+    # testeur B : un clan en marche vers la savane, « Scinder : une moitie au
+    # repere », touche S : la moitie choisie gardait l'ANCIEN ordre ; le
+    # conseil les croyait toutes deux en marche, et disait « l'autre reste
+    # ici »). Le geste du conseil (split_orders) arrete celle qui reste et
+    # envoie l'autre au repere : le conseil compte ce que fait le geste.
+    one = _walking(vs.bands[b.id], ())
     one.population, one.stock = b.population - moved, b.stock - share
-    two = copy.copy(vs.bands[b.id])
+    two = _walking(vs.bands[b.id], ())
     # Le clan nouveau : mene par le premier ancien (chiefs.on_split), sinon
     # par un inconnu (sans trait).
     two.id, two.population, two.stock = -1 - b.id, moved, share
     two.leader = b.notables[0] if b.notables else None
     two.notables = list(b.notables[1:])
-    two.path, two.aim_u, two.aim_v = list(b.path), b.aim_u, b.aim_v
     after = _virtual(vs, put=[one, two])
     taken = list(reserved)
     lands = []
@@ -2509,7 +2611,7 @@ def food_warning_text(state, band, prov: dict) -> str:
     walk = prov.get("walk") or 0
     if food_verdict(prov) == "juste":
         if out is None:
-            what = f"à la limite (au plus bas environ {prov['low']} vivres, dans {francais.nombre(max(1, prov['low_at']), 'semaine')})"
+            what = f"à la limite (au plus bas environ {prov['low']} vivres, {low_when(prov, short=False)})"
         else:
             what = f"à la limite (vide dans environ {francais.nombre(out, 'semaine')})"
     elif emptied(prov):

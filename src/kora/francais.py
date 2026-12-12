@@ -87,7 +87,7 @@ HOMOGRAPHES = set("""
 des votre chasse chasses garde gardes reste marche arrive cache porte portes donne parle mange monte touche touches
 ravage commence ferme gagne charge charges tombe attaque change montre tue quitte laisse traverse refuse emporte
 fonde trouve cesse propose tourne comptes use fosses double tranche chauffe serre creuse plantes vise adopte taches
-tire oblige fume vole voile sur mur cote bat train sauve
+tire oblige fume vole voile sur mur cote bat train sauve annonce
 """.split())
 # Tournures : (motif sur mots ASCII, remplacement), avant le dictionnaire.
 PHRASES = [

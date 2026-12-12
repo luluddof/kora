@@ -367,7 +367,10 @@ def forecast(state: GameState, band: Band, pending: bool = False) -> dict:
                   elle sera (systems.LARDER : elle les mange quand les siens
                   sont finis), "larder_kind" son genre, "larder_used" ce que
                   la prevision y mange ; "low", "dip" comptent sa reserve ET
-                  celle-la ("stock" : la sienne seule) ;
+                  celle-la ("stock" : la sienne seule) ; "larder" est SA PART
+                  (larder_share : les parts des bandes du lieu font le tout) ;
+                  "larder_site" le lieu, "larder_ahead" ce qui lui en reste
+                  dans AHEAD_WEEKS semaines ;
       "spill"     ce que le plafond de sa reserve ("cap", "cap_weeks"
                   semaines par personne) a fait perdre avant le premier
                   manque : une reserve PLEINE AU MAXIMUM qui ne suffit pas ;
@@ -405,8 +408,15 @@ def larder_share(state: GameState, band: Band, store: float, mates: tuple, pendi
     compter au prorata des bouches disait ensuite "il manquera 20" au clan,
     alors que la bande, qui avait de quoi, n'y toucherait pas). Ce que chacune
     y prendrait : ce qui lui manquerait sans le lieu (la prevision sans lui,
-    dry). Assez pour toutes : sa part est ce que les autres laissent ; pas
-    assez : le manque se partage au prorata de ce qui manque a chacune."""
+    dry), AU PRORATA DE CE QUI MANQUE A CHACUNE, qu'il y en ait assez ou non
+    (2026-12-12, tour 8 ter, le testeur B : la bande d'Ilta, 32, sur son
+    campement, « −3 au printemps » ; scindee sur place, les DEUX moities
+    disaient « passe l'hiver (campement) », « au plus bas environ 73 vivres,
+    sa part du campement comprise » ; joue, les morts sont les memes, scindee
+    ou non). Avant : « assez pour toutes, sa part est ce que les autres
+    laissent » donnait a CHACUNE tout le reste, et le meme reste se comptait
+    autant de fois qu'il y avait de bandes. Les parts font le tout, jamais
+    plus ; personne n'en a besoin : au prorata des bouches."""
     if not mates:
         return store
 
@@ -414,11 +424,12 @@ def larder_share(state: GameState, band: Band, store: float, mates: tuple, pendi
         dry = _provisions(state, b, pending, dry=True)
         return float(dry["short"]) if dry["out"] is not None else 0.0
 
-    others = sum(need(state.bands[i]) for i in mates if i in state.bands)
+    others = [state.bands[i] for i in mates if i in state.bands]
     own = need(band)
-    if others + own <= store:
-        return store - others
-    return store * own / (others + own)
+    wanted = own + sum(need(b) for b in others)
+    if wanted > 0:
+        return store * own / wanted
+    return store * band.population / max(1, band.population + sum(b.population for b in others))
 
 
 # L'ECRAN NE REFAIT PAS TOUTES LES PREVISIONS DANS LA MEME IMAGE (2026-12-09,
@@ -708,6 +719,14 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
             table = full[season] = {}
         winter = season is Season.HIVER
         gain = 0.0
+        # LES AUTRES GRANDISSENT COMME ELLE (2026-12-12, tour 8 ter, le
+        # testeur B : deux moities scindees sur place disaient a elles deux
+        # moins de manque que la bande entiere ; chacune laissait grandir ses
+        # bouches et gardait l'autre a son nombre d'aujourd'hui : a deux, elles
+        # cueillaient plus que les lieux ne donnent). Les bouches qui cueillent
+        # les memes lieux suivent ses naissances : une bande scindee sur place
+        # dit, en deux, ce qu'elle disait entiere.
+        grow = pop / pop0
         for h in hexes:
             w = worn.get(h)
             if w is None:
@@ -716,7 +735,7 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
             if got is None:
                 got = produce(h, season)
             mine, top = got
-            oth = others[h]
+            oth = others[h] * grow
             if top > 0 and (oth + pop) / PRESSURE_PER > 2.0 * top:
                 w = WORN
                 if winter and mine > 0 and oth / PRESSURE_PER <= 2.0 * top:
@@ -853,6 +872,11 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
     stock_at = stock + sum(pools[spot[0]][0] if spot[0] in pools else mine(spot) for spot in place(1)[5])
     low, low_at = stock_at, 0
     start = stock_at
+    # CE QUI LUI RESTE DE SA PART DU LIEU dans AHEAD_WEEKS semaines
+    # ("larder_ahead" ; la barre du haut compte les campements avec les
+    # reserves des bandes, et leur pointe : objectifs.food_account).
+    held = stock_at - stock
+    larder_ahead = None
     # LE CREUX D'ABORD (2026-12-08, troisieme tour, le testeur : 27 vivres, "il
     # manque 6 / sem." et "epuises dans 52 sem." sur la meme fiche ; le pays
     # trop cueilli se refaisait, la reserve remontait a 173) : le plus bas
@@ -912,6 +936,7 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
             if ahead is None:
                 # Ce qu'elle gagne cette semaine, jusqu'a AHEAD_WEEKS.
                 ahead = min(cap_weeks * pop, stock + (gain - pop) * (AHEAD_WEEKS - k + 1))
+                larder_ahead = held
             break
         if gain < pop - 0.5:
             lack[0] += 1
@@ -941,6 +966,9 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
         if k == AHEAD_WEEKS:
             ahead = stock
         stock_at = stock + rot(k)
+        held = stock_at - stock
+        if k == AHEAD_WEEKS:
+            larder_ahead = held
         if stock_at < low:
             low, low_at = stock_at, k
             taken[1] = (k, tally[0], tally[1], tally[2], used[0], stock, pop)
@@ -984,6 +1012,7 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
         # (sa part : larder_share).
         "larder_all": round(sum(spot[2] for spot in there)), "larder_mates": sum(len(spot[4]) for spot in there),
         "larder_kind": there[0][1] if there else None, "larder_used": round(used[0]),
+        "larder_site": there[0][0] if there else None, "larder_ahead": round(held if larder_ahead is None else larder_ahead),
         # LA RESERVE PLEINE AU MAXIMUM (2026-12-08, tour 5) : "spill", ce que
         # le plafond (cap : stock_max, des semaines par personne) a fait perdre
         # avant le premier manque ; "crowded" : l'hiver, ses bouches trop

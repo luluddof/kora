@@ -1519,6 +1519,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         if self.selected not in pair or any(i not in bands for i in pair):
             return
         other = pair[1] if self.selected == pair[0] else pair[0]
+        if bands[self.selected].path:
+            # Elle marche deja a son repere (le geste du conseil :
+            # situations.split_orders, 2026-12-12, tour 8 ter) : c'est elle.
+            return
         going = ("lieu", "site")
         mine = next(iter(situations.plan_of(self.state, bands[self.selected])), None)
         theirs = next(iter(situations.plan_of(self.state, bands[other])), None)

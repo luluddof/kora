@@ -372,9 +372,10 @@ ETAGE 5  LES SYSTEMES
     Lieux fixes d'un peuple : caches de vivres, campements (puis villages).
     fonctions : copy_site, of_tribe, capacity, own_site_at, camp_at,
       site_on_hex, camp_block, make_camp, abandon, deposit_block, deposit,
-      larder, eat_larder, larder_food, food_advice, withdraw_block, withdraw,
-      update, update_steps, lift_on_leave, sheltered, oldest_camp_years,
-      village_count, oldest_village_years, site_lines, to_json, from_json
+      larder, eat_larder, larder_food, keep_rate, food_advice, withdraw_block,
+      withdraw, update, update_steps, lift_on_leave, sheltered,
+      oldest_camp_years, village_count, oldest_village_years, site_lines,
+      to_json, from_json
     constantes : CAMP_STORE, CACHE_ROT, CAMP_ROT, KEEP_WEEKS, CAMP_FORGOTTEN,
       CAMP_SPACING, FOREIGN_SPACING, FIND_CHANCE, AT
 
@@ -667,14 +668,14 @@ ETAGE 5  LES SYSTEMES
       Revolte, RevolteTributaires
     fonctions : in_zone, zone_bands, price_mult, route_mult, short_who,
       disette_shown_parts, disette_shown, disette_text, disette_parts,
-      dead_moment, starving_moment, when_empty, drain, cap_weeks,
+      dead_moment, low_when, starving_moment, when_empty, drain, cap_weeks,
       full_reserve, better_land, plan_of, winter_plan, plan_weeks, plan_keys,
-      plan_due, hide_old_plan, plan_rev, plan_steps, winter_tips, tip_head,
-      advice_line, loss_words, food_warning_head, food_warning_text,
-      larder_words, low_words, effect_ids, effect_specs, active, of_tribe,
-      find, grant_effect, join, monthly, monthly_steps, week_end,
-      week_end_steps, risks_of, action_block, act, ranking, months_left,
-      effect_lines, to_json, from_json, copy_all
+      plan_due, hide_old_plan, plan_rev, plan_steps, split_orders,
+      winter_tips, tip_head, advice_line, loss_words, food_warning_head,
+      food_warning_text, larder_words, low_words, effect_ids, effect_specs,
+      active, of_tribe, find, grant_effect, join, monthly, monthly_steps,
+      week_end, week_end_steps, risks_of, action_block, act, ranking,
+      months_left, effect_lines, to_json, from_json, copy_all
     constantes : MONTH, YEAR, CRISE, CONJONCTURE, KEEP_ENDED, ALL_TERRAINS,
       PASSAGE_MEAT, EFFONDREMENT_DEPTH, DISETTE_HEAD, MOMENTS, LAND_LOOK,
       LAND_EVERY, LAND_TRIES, LAND_CHUNK, PLAN_SPREAD, LAND_APART, PLAN_PATHS,
@@ -961,11 +962,12 @@ ETAGE -  l'interface (pygame)
     classes : ChipRow
     fonctions : farmland_spot, chemin, tribe_log_tail, take_news, goal_tech,
       research_idle, next_techs, next_line, treasury_alert, wars_alert,
-      alertes, village_tips, food_state, band_food, waiting_on, wait_words,
-      empty_note, dip_parts, march_chips, march_redo_steps, march_chips_steps,
-      advice_mark, advice_chips, lift_chip, food_chips, deposit_now,
-      deposit_words, chip_row, food_rows, food_count, food_cause, count_words,
-      food_why, alert_rows, advice_rows, collect_rows
+      alertes, village_tips, food_state, food_account, band_food, waiting_on,
+      wait_words, empty_note, larder_weeks, dip_parts, march_chips,
+      march_redo_steps, march_chips_steps, advice_mark, advice_chips,
+      lift_chip, food_chips, deposit_now, deposit_words, chip_row, food_rows,
+      no_gesture_words, food_count, food_cause, count_words, food_why,
+      alert_rows, advice_rows, collect_rows
     constantes : CAMP_TECH, VILLAGE_TECH, MAX_ALERTS, GRAVITY, LAND_LOOK,
       PATH_SEEN, CAMP_ENDS, NEXT_TECHS, WAR_NEWS, FOOD_TONES, AIM_GRAIN,
       FOOD_ROWS, FOOD_LINE
@@ -1012,8 +1014,8 @@ ETAGE -  l'interface (pygame)
     fonctions : finder_word, band_gauges, attachment_tip, band_slot,
       band_chips, chip_rows, draw_chips, learnable_now, shown_people,
       shown_count, shown_inspect, retake_cases, hud_date, card_view,
-      hud_accounts, hud_food_advice, band_who_fr, band_place_fr, season_tip,
-      draw_age_tip, journal_height, draw_journal
+      hud_accounts, band_who_fr, band_place_fr, season_tip, draw_age_tip,
+      journal_height, draw_journal
     constantes : TAB_ICONS, SEASON_ICONS, KIND_ICONS, BAND_ICONS,
       MAP_MODE_ICONS, SEASON_FR, INSPECT_MAX_W, PAUSE_GAP, STOP_FLASH,
       FINDER_OUT, FINDER_KEY, FINDER_LABEL, FINDER_MARGIN, REFINE_BUDGET,
@@ -1766,6 +1768,8 @@ ETAGE -  l'interface (pygame)
                               brouillard : rien
   test_le_temps_et_les_gestes.pyLe temps et les gestes (2026-12-04, ce que des
                               testeurs de la 0.34 ont vu),
+  test_les_gestes_et_les_comptes.pyLes gestes qui ne font pas ce qu'ils
+                              disent, les comptes qui comptent deux fois
   test_log.py                 Le journal (log.py) : les dernieres lignes et
                               leurs filtres, ce que le
   test_map_clicks.py          Les clics sur la carte : un pays clique sans

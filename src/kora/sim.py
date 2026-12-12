@@ -382,9 +382,14 @@ def band_hunger(state: GameState, band: Band) -> str:
         return "disette" if grain.in_dearth(state, band) or grain.shortfall(state, band) > 0 else ""
     recent = famine_recent(state, band)
     # Ses vivres, et ceux du lieu ou elle est (sites.larder : elle les mange
-    # quand les siens sont finis ; 2026-12-08, tour 5).
+    # quand les siens sont finis ; 2026-12-08, tour 5) : SA PART d'un lieu
+    # partage (bands.provisions "larder", larder_share ; 2026-12-12, tour 8
+    # ter : chaque bande d'un campement comptait le campement entier).
     here = sites.larder(state, band)
-    food = band.stock + (here.store if here is not None else 0.0)
+    food = band.stock
+    if here is not None:
+        share = provisions(state, band) if band.kind != "armee" else None
+        food += share["larder"] if share is not None and not share.get("walk") else here.store
     if not recent and food / band.population >= HUNGER_STOCK_WEEKS:
         return ""
     found = forage_now(state, band)

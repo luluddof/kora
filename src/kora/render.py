@@ -92,7 +92,7 @@ from src.kora import (
     theme,
 )
 from src.kora.sim import band_count_line, band_hunger, band_lines, band_slot_order, band_summary, fight_lines, hex_inspect, inspect_lines
-from src.kora.bands import costs_of, provisions, provisions_steps, stock_ahead, stock_sense, unit_word
+from src.kora.bands import costs_of, provisions, provisions_steps, stock_sense, unit_word
 from src.kora import situations as _situations
 from src.kora import memory
 from src.kora.gamestate import GameState, between, human_dead, log_of, shown_between_weeks, shown_tick
@@ -1860,7 +1860,7 @@ class Renderer:
                 # devant la valeur.
                 vw = theme.font("petit_gras").size(g["value"])[0]
                 up = g["trend"] > 0
-                theme._arrow(self.screen, gx + gw - vw - 11, gy + 4, up, C.bon if up else C.mauvais)
+                theme._arrow(self.screen, gx + gw - vw - 11, gy + 4, up, g.get("trend_color") or (C.bon if up else C.mauvais))
             for m in g.get("marks", ()):
                 if isinstance(m, tuple):
                     # Une marque a sa couleur (l'hiver : ce que la reserve doit
@@ -4012,7 +4012,7 @@ class Renderer:
             self.screen.blit(img, (nx, 3))
             if acc["trend"]:
                 up = acc["trend"] > 0
-                tone = C.bon if up == acc["good_up"] else C.mauvais
+                tone = acc.get("trend_color") or (C.bon if up == acc["good_up"] else C.mauvais)
                 theme._arrow(self.screen, nx + img.get_width() + 3, 11, up, tone)
             self.screen.blit(lab.render(acc["name"], True, C.cendre if not over else C.lin), (x + (cw - name_w) // 2, 28))
             x -= 28
@@ -4123,8 +4123,12 @@ def band_gauges(state, band, info) -> list[dict]:
             "label": "Vivres", "value": f"{stock:.0f}", "frac": stock / cap, "color": col, "note": view["note"],
             "note_color": col if col is not C.bon else None, "tip": view["tip"], "rows": view.get("rows"),
             # LA POINTE DE LA RESERVE (bands.stock_sense : la meme que la
-            # bulle et la barre ; 2026-12-11, tour 8).
+            # bulle et la barre ; 2026-12-11, tour 8) ; jamais verte a cote
+            # d'une faim annoncee (2026-12-12, tour 8 ter, le testeur B :
+            # « ▲160 » vert, « vide en hiver » dessous).
             "trend": stock_sense(view["prov"]), "marks": marks,
+            "trend_color": (col if view["tone"] in ("mauvais", "alerte") else C.alerte)
+            if view["verdict"] != "tient" and not view.get("waits") else None,
         })
     if band.kind == "armee":
         out.append({"label": "Force", "value": f"{info.get('force', 0):.0f}", "frac": min(1.0, band.population / 200.0), "color": C.ocre_jaune, "note": f"{band.population} guerriers",
@@ -4401,86 +4405,33 @@ def _hud_accounts(state) -> list[dict]:
                 (f"{pop} personnes dans vos bandes, vos villages et vos troupes.", C.lin, "mini"),
                 (f"Sur un mois : {word(t, 'plus nombreux', 'moins nombreux')}.", C.cendre, "mini")],
     })
-    # LA POINTE DES VIVRES : ou la prevision mene les reserves de vos bandes
-    # d'ici un mois (bands.stock_sense, la pointe de chaque fiche ;
-    # 2026-12-11, tour 8 : le mois passe de la barre et la pointe de chaque
-    # fiche pouvaient se contredire) ; un village, une troupe : leur reserve
-    # d'aujourd'hui.
-    ahead = 0.0
-    for b in mine:
-        prov = provisions(state, b) if not b.village and b.kind != "armee" and b.population > 0 else None
-        ahead += b.stock if prov is None else stock_ahead(prov)
-    t = stock_sense({"stock": stock, "ahead": ahead, "need": float(pop)})
-    # Ce qui est vrai pour CE peuple, MAINTENANT (objectifs.food_state : qui
-    # a faim, qui va manquer, et les seuls gestes possibles). Avant, sous 2
-    # semaines de reserve, "La faim est la ... rationnez, achetez du grain"
-    # a un peuple sans village dont la collecte nourrissait tout le monde
-    # (2026-12-03, le testeur ; food_state etait ecrit, pas branche ici).
-    # Plus de "N semaines pour vos P personnes" (la reserve divisee par le
-    # besoin, sans l'hiver) : la phrase de food_state est LA prevision, la
-    # meme que la fiche de chaque bande et la colonne de gauche (2026-12-04).
-    # LE TOTAL TROMPE (2026-12-08, le testeur : 923 vivres, en clair, pendant
-    # qu'un clan mourait de faim) : la couleur est celle de la bande la plus
-    # menacee, une pastille compte les bandes menacees, la bulle dit d'abord
-    # la plus menacee, puis chaque bande et sa prevision, et le total a la fin.
-    # UNE LIGNE PAR BANDE (2026-12-11, huitieme tour, le testeur B : huit
-    # lignes de phrases, la phrase de la plus menacee redisant sa ligne) :
-    # chaque bande et chaque village sur une ligne, la plus menacee en tete
-    # (food_state les range ainsi), puis son conseil en peu de mots ; la
-    # phrase entiere est dans la bulle de son alerte et de sa fiche.
-    food = _objectifs.food_state(state, me)
+    # LES VIVRES (objectifs.food_account : le nombre compte les campements
+    # et les caches, la pointe dit ou la prevision mene tout cela d'ici un
+    # mois, la bulle chaque bande, ses morts et son geste ; 2026-12-12, tour
+    # 8 ter). La couleur est celle de la bande la plus menacee, une pastille
+    # compte les bandes menacees (2026-12-08 : 923 vivres, en clair, pendant
+    # qu'un clan mourait de faim) ; la pointe, jamais verte a cote d'une
+    # famine ("trend_color").
+    food = _objectifs.food_account(state, me, HUD_FOOD_ROWS)
     col = {"mauvais": C.mauvais, "alerte": C.alerte}.get(food["tone"], C.lin)
     tip = [("Les vivres", C.os, "petit_gras")]
-    rows = food.get("rows") or []
-    if not rows:
-        tip.append((food["text"], col, "mini"))
-    for text, tone in rows[:HUD_FOOD_ROWS]:
-        tip.append((text, TONE_COLORS.get(tone, C.lin) if tone != "bon" else C.lin, "mini"))
-    if len(rows) > HUD_FOOD_ROWS:
-        tip.append((f"et {len(rows) - HUD_FOOD_ROWS} autres", C.cendre, "mini"))
-    advice = hud_food_advice(state, me, food) if rows else ""
-    if advice:
-        # A qui (joue : « Conseil : menez-le au repere » sous trois lignes,
-        # « le » ne disait pas lequel) : la premiere ligne, si c'est d'elle
-        # que parle la prevision.
-        who = rows[0][0].split(" : ")[0] if len(rows) > 1 else ""
-        bare = who.split(" ", 1)[1] if " " in who else who
-        whose = f" pour {who[:1].lower()}{who[1:]}" if who and bare and bare in food["text"] else ""
-        tip.append((f"Conseil{whose} : {advice}", C.lin, "mini"))
-    # Les reserves de vos campements et caches : pas dans le total (ce que vos
-    # bandes portent), mangees quand une bande y a fini les siens (2026-12-08,
-    # tour 5 : 230 vivres deposes disparaissaient du compte sans un mot).
-    kept = sum(s.store for s in state.sites.values() if s.tribe_id == me and s.kind in ("camp", "cache") and s.store >= 1)
-    there = f", et {kept:.0f} dans vos campements et caches" if kept >= 1 else ""
-    tip.append((f"En tout : {stock:.0f} vivres pour vos {pop} personnes{there}. D'ici un mois : {word(t, 'en hausse', 'en baisse')}.", C.cendre, "mini"))
+    for text, tone in food["rows"]:
+        tip.append((text, C.cendre if tone == "total" else TONE_COLORS.get(tone, C.lin) if tone != "bon" else C.lin, "mini"))
     out.append({
-        "key": "vivres", "name": "vivres", "icon": "vivres", "value": f"{stock:.0f}", "color": col,
-        "trend": t, "good_up": True, "badge": food.get("danger", 0), "badge_bad": food["tone"] == "mauvais",
-        "tip": tip, "tip_w": HUD_FOOD_W,
+        "key": "vivres", "name": "vivres", "icon": "vivres", "value": f"{food['value']:.0f}", "color": col,
+        "trend": food["sense"], "good_up": True,
+        "trend_color": TONE_COLORS.get(food["warn_tone"], C.alerte) if food["warn"] else None,
+        "badge": food["danger"], "badge_bad": food["tone"] == "mauvais", "tip": tip, "tip_w": HUD_FOOD_W,
     })
     return out
 
 
-# Les bandes et villages que la bulle des vivres de la barre detaille ; sa
+# Les lignes des bandes et villages que la bulle des vivres de la barre
+# detaille (une bande menacee : deux, ses morts et son geste dessous) ; sa
 # largeur (chaque ligne sur une ligne : « Le clan de Maeeta : 340 vivres,
 # vide au printemps (37 sem.) »).
-HUD_FOOD_ROWS = 6
+HUD_FOOD_ROWS = 8
 HUD_FOOD_W = 430
-
-
-def hud_food_advice(state, me, food) -> str:
-    """Le conseil de la bande la plus menacee (objectifs.food_state, apres
-    « Conseil : »), ou celui des villages en disette, sur une ligne : le
-    geste, sans le detail entre parentheses (le repere est sur la carte,
-    le detail dans la bulle de l'alerte) ; "" s'il n'y a rien a conseiller."""
-    import re
-    _head, sep, advice = food["text"].partition(" Conseil : ")
-    if not sep and food.get("tone") in ("mauvais", "alerte") and any(
-        "disette" in text or "meurent de faim" in text for text, _tone in food.get("rows") or ()
-    ):
-        advice = " ou ".join(_objectifs.village_tips(state, me))
-    advice = re.sub(r" \([^)]*\)", "", advice).strip().rstrip(".")
-    return advice
 
 
 def _hud_badge(surf, x: int, y: int, n: int, color, bad: bool) -> None:

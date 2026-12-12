@@ -142,7 +142,7 @@ def test_the_forecast_comes_true_and_the_card_does_not_grow(monkeypatch):
     _frames(play, 2)
     assert play.renderer.band_hits["box"][3] == height
     text, col, _tip = render.band_slot(st, band, band_summary(st, band.id))
-    assert text.startswith("La faim tue : ") and "morts depuis un an" in text and col == theme.C.mauvais, text
+    assert text.startswith("La faim tue : ") and " mort" in text and col == theme.C.mauvais, text
     w = play.renderer.band_hits["box"][2]
     assert len(theme.wrap(theme.font("petit"), text, w - 40)) <= render.SLOT_ROWS
 
@@ -564,7 +564,9 @@ def test_the_food_count_of_the_bar_shows_the_band_in_danger():
     # Les memes mots que la jauge (tour 8, les nombres) : la reserve est vide ; une ligne
     # par bande puis le conseil (tour 8, l'interface).
     assert re.search(r" vivres, (vide dans|vide en hiver|vide au printemps) ", texts[1]), texts
-    assert any(t.startswith("Conseil") for t in texts), texts
+    # Sous la bande, ses morts et son geste (tour 8 ter, A et B : la bulle ne
+    # donnait qu'un conseil, rien sur la bande la plus menacee).
+    assert texts[2].startswith("    ") and " en hiver · " in texts[2], texts
     assert texts[-1].startswith("En tout : "), texts
 
 
@@ -1016,7 +1018,8 @@ def test_a_starving_clan_next_to_a_rich_band_is_told_to_merge():
     view = objectifs.band_food(st, clan)
     # La bulle : le geste en une ligne (le texte entier : la nouvelle).
     assert view["rows"][-1] == ("Conseil : réunissez-le à la bande d'Ilta", "conseil"), view["rows"]
-    assert "(le dernier cette semaine)" in shown["fiche"] or "(les derniers cette semaine)" in shown["fiche"], shown
+    # Les derniers morts et quand (tour 8 ter : « Faim : 2 morts cette semaine »).
+    assert "morts cette semaine" in shown["fiche"] or "mort cette semaine" in shown["fiche"], shown
     assert _slot_rows(shown["fiche"]) <= render.SLOT_ROWS, shown["fiche"]
     alert = next(a for a in objectifs.alertes(st) if a["key"] == f"faim:{clan.id}")
     assert alert["text"].endswith("meurt de faim") and alert["rows"] == view["rows"], alert
@@ -1043,7 +1046,9 @@ def test_a_band_no_gesture_saves_is_told_so(monkeypatch):
     pas."""
     from src.kora import situations
     st, play, band, clan = _starving_next_to_the_chief()
-    nothing = "Aucun geste sûr : ni terre à portée, ni Réunir, ni Scinder"
+    # Les gestes possibles, nommes (tour 8 ter : « ni Réunir » quand Réunir
+    # etait allume ; objectifs.no_gesture_words).
+    nothing = "Aucun geste sûr : pas de terre à portée ; Réunir, Scinder ne suffisent pas"
     assert situations.plan_of(st, clan), "le clan reçoit un conseil"
     assert nothing not in [text for text, _tone in objectifs.band_food(st, clan)["rows"]]
     monkeypatch.setattr(situations, "plan_of", lambda _st, _b: [])
@@ -2080,8 +2085,12 @@ def test_split_on_advice_shows_the_half_that_goes():
         if not situations.plan_due(st, st.viewer):
             break
     _frames(play, 2)
-    first = situations.plan_of(st, st.bands[play.selected])[0]
-    assert first["kind"] in ("lieu", "site"), first
+    # LE GESTE FAIT CE QU'IL MONTRE (2026-12-12, tour 8 ter) : la moitie
+    # choisie marche deja au repere du conseil (situations.split_orders) ; le
+    # plan refait ne lui propose rien d'autre (avant : « réunissez-le »).
+    going = st.bands[play.selected]
+    assert going.path and going.path[-1] == tip["marks"][0]["hex"], (going.path[-1:], tip["marks"])
+    assert not situations.plan_of(st, going), situations.plan_of(st, going)
 
 
 def test_tab_goes_from_one_half_to_the_other_before_moving_on():
@@ -2512,7 +2521,9 @@ def _reserve_arrows(st, band) -> dict:
     food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
     return {
         "jauge": gauge["trend"],
-        "bulle": {"gain": 1, "perte": -1}.get(chip[2], 0),
+        # La pointe que porte la pastille (pas sa couleur : orange quand elle
+        # monte a cote d'une faim annoncee, tour 8 ter).
+        "bulle": {"haut": 1, "bas": -1}.get(chip[3] if len(chip) > 3 else "", 0),
         "barre": food["trend"],
     }
 
@@ -2634,7 +2645,7 @@ def test_the_cause_of_a_big_shortage_says_where_it_comes_from():
     # 100 = −335).
     _shown_with(st, band, count={**count, "need": 2295.0, "lost": 100.0})
     why = next(t for t, tone in objectifs.band_food(st, band)["rows"] if t.startswith("Cause"))
-    assert why == "Cause : la collecte manque de 455 jusqu'au printemps, 100 perdus réserve pleine", why
+    assert why == "Cause : la collecte manque de 455 jusqu'au printemps, 100 perdus faute de place", why
 
 
 def _cause_count(band, rows) -> tuple | None:
@@ -2647,7 +2658,7 @@ def _cause_count(band, rows) -> tuple | None:
     if short is None:
         return None
     why = next((t for t, _tone in rows if t.startswith("Cause")), "")
-    got = re.search(r"manque de (\d+) (?:d'ici \d+ sem\.|jusqu'au printemps|jusqu'à la fin de l'hiver|sur un an)(?:, (\d+) perdus réserve pleine)?(?:, \+(\d+) )?", why)
+    got = re.search(r"manque de (\d+) (?:d'ici \d+ sem\.|jusqu'au printemps|jusqu'à la fin de l'hiver|sur un an)(?:, (\d+) perdus faute de place)?(?:, \+(\d+) )?", why)
     made = None
     if got:
         made = round(band.stock) - int(got.group(1)) - int(got.group(2) or 0) + int(got.group(3) or 0)

@@ -71,11 +71,16 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   Une alerte de faim tient sur une ligne (« Disette : le clan de Diar, −9 en hiver ») et son survol donne le détail ;
   les morts prévues sont celles de la saison qui vient (l'hiver, ou le printemps maigre en cours), dites avec elle
   (« −3 au printemps »), et celles de l'hiver suivant seulement quand ce manque est passé ;
-  après le conseil *Scinder*, c'est la moitié qui part qui est choisie, avec son repère et le temps pour y aller.
+  le conseil *Scinder* (touche S) fait ce qu'il montre : la moitié qui part marche à son repère, l'autre reste
+  ici, et c'est la moitié qui part qui est choisie ; une bande en marche vers la faim qui passerait l'hiver là où
+  elle est se voit conseiller *Arrêter ici* (touche Q).
 - **La barre du haut** nomme vos comptes (vivres, gens, sicles, prestige) ; une petite pointe dit s'ils montent ou
-  baissent depuis un mois, ils rougissent quand ça va mal (les vivres : quand une bande a faim ou va manquer), et
-  leur survol les explique (pour les vivres : laquelle, quand, et seulement les gestes possibles). **Choisir un
-  savoir** y est un bouton.
+  baissent depuis un mois (les vivres : d'ici un mois, ce que la prévision en fait ; à côté d'une faim annoncée,
+  la pointe prend la couleur du danger, jamais le vert, et la bulle dit pourquoi elle monte et combien de morts
+  viennent), ils rougissent quand ça va mal (les vivres : quand une bande a faim ou va manquer), et leur survol
+  les explique (pour les vivres : chaque bande, et sous chaque bande menacée ses morts et son geste). Les vivres
+  de la barre comptent ceux de vos campements et caches : *Déposer* les déplace, il ne les perd pas.
+  **Choisir un savoir** y est un bouton.
 - **Partout, le même code** : un gain en vert avec une pointe vers le haut, une perte en rouge avec une pointe vers le
   bas (les effets des cartes d'événements, les décisions, la stabilité d'un village) ; quand moins est mieux, les mots
   le disent, sans pointe (une marche promise : « hiver plus court : 10 sem. au lieu de 12 », « collecte d'hiver
@@ -321,7 +326,9 @@ Conseils : l'hiver tue. Faites des réserves à l'automne, cherchez les vallées
 trop du chef. La réserve d'une bande tient au plus 10 semaines par personne (14 avec *Fumage et séchage*), et
 l'hiver peut en durer 12 : déposez au campement, scindez une bande trop nombreuse pour ses lieux ; la fiche et
 l'alerte disent la cause avec le compte qui fait le manque (« réserve 127 », « la collecte manque de 404 jusqu'au
-printemps » : 127 − 404 = −277 vivres) et ne proposent que ce qui sauve vraiment cette bande-là. Au bout de quelques années, les savoirs du néolithique permettent de **fonder un village** : c'est un
+printemps » : 127 − 404 = −277 vivres ; « 22 perdus faute de place » : la réserve était pleine ; « +129 du campement
+(sa part sur 178) » : d'autres bandes y mangent aussi) et ne proposent que ce qui sauve vraiment cette bande-là.
+Scinder sur place ne sauve pas : les deux moitiés cueillent les mêmes lieux et se partagent le même campement. Au bout de quelques années, les savoirs du néolithique permettent de **fonder un village** : c'est un
 tournant, vos clans nomades prendront peu à peu leur indépendance.
 
 ## Les touches

@@ -251,10 +251,12 @@ def test_famine_deaths_show_on_the_band_card():
     # place fixe aussi pendant la faim (2026-12-04 : plus une ligne de la
     # fiche, qui la faisait grandir au premier mort ; test_nombres).
     tip = objectifs.band_food(st, band)["tip"]
-    assert "aim : 8 morts depuis un an" in tip, tip
+    # Les derniers morts et quand (2026-12-12, tour 8 ter : « 15 morts depuis
+    # un an » se lisait comme le nombre de la bande) ; ici tous la meme semaine.
+    assert "aim : 8 morts il y a 1 sem." in tip, tip
     band.famine_tick = st.tick_count
     if sim.band_hunger(st, band) == "famine":
-        assert "8 morts depuis un an" in objectifs.band_food(st, band)["line"]
+        assert "8 morts il y a 1 sem." in objectifs.band_food(st, band)["line"]
     st.tick_count += population.FAMINE_MEMORY
     assert "aim : " not in objectifs.band_food(st, band)["tip"]
 

@@ -887,11 +887,15 @@ class MapInput:
         # celle que le conseil envoie (situations._split_steps : "goes" ; 0
         # la moitie qui garde la bande, 1 la nouvelle), avec son repere. Le
         # plan refait apres (Play._split_follow) le confirme.
-        goes = None
+        # Et le geste fait le conseil (2026-12-12, tour 8 ter, les testeurs :
+        # la moitie choisie gardait l'ancien ordre, ou recevait un autre
+        # repere) : la moitie qui part marche a SON repere, celle qui reste
+        # s'arrete (situations.split_orders, des ordres "goto").
+        goes = advice = None
         if action == "split" and band_id is None:
             tip = next(iter(situations.plan_of(self.state, band)), None) if band.kind != "armee" else None
             if tip is not None and tip.get("kind") == "scinder" and tip.get("goes"):
-                goes = tip["goes"][0]
+                goes, advice = tip["goes"][0], tip
 
         def done(res):
             if res["msg"]:
@@ -902,6 +906,10 @@ class MapInput:
                     pair = (target, res["sel"])
                     self.selected = pair[goes]
                     self.split_follow = (pair, situations.plan_rev(self.state))
+                    for bid, hx in situations.split_orders(self.state, advice, pair):
+                        b = self.state.bands[bid]
+                        to = (b.position.q, b.position.r, *points.point_of(self.state.world, b)) if hx is None else (hx.q, hx.r)
+                        self.issue(commands.make(self.me(), "goto", bid, *to))
 
         self.issue(commands.make(self.me(), "band", target, action), done)
 

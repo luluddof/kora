@@ -125,7 +125,7 @@ class Band:
     honored: int = -1000
     famine_tick: int = -1000
     # Les morts de faim de la derniere annee, [[semaine, morts]]
-    # (population.record_famine ; la fiche : "Faim : 24 morts depuis un an").
+    # (population.record_famine ; la fiche : "Faim : 1 mort cette semaine, 24 en un an").
     # 2026-12-02, le testeur : 19 personnes disparues de la bande du chef, le
     # journal ne disait que "Famine : 1 morts".
     famine_dead: list[list] = field(default_factory=list)

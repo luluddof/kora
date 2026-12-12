@@ -684,10 +684,38 @@ La carte du depot (section 4) donne cet ordre en detail.
     tous les peuples ; la prevision la compte (pourriture comprise) et le
     dit ("campement compris") ; une reserve de plusieurs bandes : chacune
     compte sa part, jamais le tout (bands.larder_share).
+  - UN STOCK PARTAGE SE COMPTE UNE FOIS (2026-12-12, tour 8 ter, le testeur
+    B : scindee sur place sur son campement, la bande « −3 au printemps »
+    devenait deux moities qui « passent l'hiver » ; jouee, les memes morts).
+    Les parts d'une reserve partagee font le tout, jamais plus
+    (bands.larder_share : au prorata de ce qui manque a chacune, qu'il y en
+    ait assez ou non) ; les bouches des autres sur les memes lieux suivent
+    les naissances comme les siennes ; un total (la barre du haut) compte
+    chaque stock une fois, les campements compris (objectifs.food_account :
+    Deposer deplace des vivres, il ne les perd pas) ; un jugement de l'ecran
+    lit sa part, pas le tout (sim.band_hunger). LE TEST : un geste qui ne
+    change rien au fond (scinder sur place, deposer, reunir puis scinder) ne
+    change pas la prevision, a deux vivres pres ; et la somme des parts ne
+    depasse pas le stock.
   - MESURER UN EQUILIBRE SUR CINQ A DIX HIVERS, sans rien faire ET en
     suivant les conseils : un conseil qui, suivi, ne sauve pas n'est pas
     vrai. Un test de conseil joue le conseil (deux copies de la partie,
     l'une le suit) et compare a ce qu'il promet.
+  - LE GESTE D'UN CONSEIL FAIT CE QUE LE CONSEIL MONTRE (2026-12-12, tour 8
+    ter, les testeurs A et B : « Scinder : une moitie au repere », touche S :
+    la moitie choisie gardait l'ancien ordre, ou le plan refait lui donnait
+    un autre repere). Le conseil compte ce que fait le geste
+    (situations._split_steps : les deux moities arretees, celle qui part a
+    son repere), et le geste le fait (situations.split_orders, des ordres
+    "goto" comme un clic sur le repere). Un conseil ne suppose jamais un
+    second geste du joueur que le plan refait ne garantit pas ; une bande en
+    marche la ou elle passe ne recoit pas d'autre conseil en route
+    (situations._trouble), et une bande a la limite seulement maintenant,
+    dont la collecte suffit, non plus. Le test passe
+    par le geste du joueur (MapInput.band_action), pas par l'ordre qu'on
+    croit qu'il donne. Le plus simple d'abord : une bande en marche vers la
+    faim qui passerait l'hiver arretee se voit conseiller « Arrêter ici [Q] »
+    (situations._halt_tip).
   - UNE PREVISION S'ARRETE AU BOUT DU MANQUE EN COURS (2026-12-12, tour 8
     bis, sa_partie, la bande d'Ilta : « 35 morts » la derniere semaine de
     l'hiver, 3 sont morts) : en hiver ou au printemps maigre, la prevision
@@ -1412,6 +1440,20 @@ La carte du depot (section 4) donne cet ordre en detail.
     l'hiver suivant) : la pastille, l'alerte et la nouvelle disent le
     moment de situations.dead_moment (« en hiver », « au printemps ») ;
     « cette semaine » et « à venir » seulement hors de ces saisons.
+  - UNE POINTE VERTE N'EST JAMAIS A COTE D'UNE FAIM ANNONCEE (2026-12-12,
+    tour 8 ter, le testeur B : « 730 ▲ » vert, 43 morts annonces) : la
+    pointe garde son sens (ou va le nombre), mais quand le danger est la
+    elle en prend la couleur ("trend_color" : la barre, la jauge de la
+    fiche), et les mots disent pourquoi elle monte et ce qui vient (« en
+    hausse (la collecte), mais 43 morts annoncés »). CHAQUE NOMBRE DE MORTS
+    DIT QUAND (la bulle comme la fiche) ; un moment se dit a une semaine
+    pres (« à l'entrée de l'hiver »), et une meme faim garde le meme moment
+    d'une semaine a l'autre (un manque qui dure l'hiver : « en hiver »).
+    Un meme moment s'ecrit par une seule fonction (situations.low_when :
+    « maintenant », jamais « dans 1 sem. » ailleurs). Un mot n'est jamais
+    sec quand il dit une perte : il dit pourquoi (« perdus faute de
+    place ») ; un « aucun geste » ne nomme que les gestes possibles, et
+    dit qu'ils ne suffisent pas.
   - UN NOMBRE COMPARE DIT A QUOI ET DANS QUEL SENS (tour 8 bis, A : un gain
     vert a pointe vers le bas) : « collecte d'hiver 18/sem. au lieu de 19 »,
     pas « 18/sem. (ici 19) » ; quand moins est mieux, les mots le disent
@@ -1461,15 +1503,15 @@ seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
   render.py              ~4800 lignes
-  situations.py          ~3100 lignes
+  situations.py          ~3200 lignes
   events.py              ~3100 lignes
   partie.py              ~2700 lignes
   globe_draw.py          ~2400 lignes
   sim.py                 ~2000 lignes
+  objectifs.py           ~1900 lignes
   theme.py               ~1900 lignes
-  render_tech.py         ~1700 lignes
-  objectifs.py           ~1700 lignes
   bands.py               ~1700 lignes
+  render_tech.py         ~1700 lignes
   tech.py                ~1700 lignes
   diplo.py               ~1600 lignes
   partie_carte.py        ~1600 lignes

@@ -241,13 +241,20 @@ def larder_food(state, band) -> list:
     here = larder(state, band)
     if here is None:
         return []
-    rot = CACHE_ROT if here.kind == "cache" else CAMP_ROT
     others = tuple(
         b.id for b in sorted(state.bands.values(), key=lambda b: b.id)
         if b.id != band.id and b.tribe_id == band.tribe_id and b.population > 0 and not b.village
         and b.kind != "armee" and own_site_at(state, b) is here
     )
-    return [(here.id, here.kind, here.store, 1.0 - rot * _bonus(state, here.tribe_id).cache_decay, others)]
+    return [(here.id, here.kind, here.store, keep_rate(state, here), others)]
+
+
+def keep_rate(state, site) -> float:
+    """Ce qui reste de la reserve d'un campement ou d'une cache d'une
+    semaine a l'autre (sites.update : elle se gate ; les savoirs la gardent
+    mieux)."""
+    rot = CACHE_ROT if site.kind == "cache" else CAMP_ROT
+    return 1.0 - rot * _bonus(state, site.tribe_id).cache_decay
 
 
 def food_advice(state, band, prov=None) -> list[tuple[str, bool]]:
@@ -341,8 +348,7 @@ def update_steps(state):
         if mine:
             site.visited = state.tick_count
         if site.kind in ("camp", "cache") and site.store > 0:
-            rot = CACHE_ROT if site.kind == "cache" else CAMP_ROT
-            site.store *= 1.0 - rot * _bonus(state, site.tribe_id).cache_decay
+            site.store *= keep_rate(state, site)
         foes = [b for b in near if b.tribe_id != site.tribe_id]
         if site.kind == "camp" and not mine:
             # La bande est partie : le campement est leve, la reserve reste

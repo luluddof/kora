@@ -2919,3 +2919,105 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
       la jauge et F3 : « 8,9 semaines par seconde » une fois sur quatre, avant
       comme apres ces corrections, la machine chargee) : le pas d'avant se
       fait avec une image qui a le temps d'une semaine entiere ; 6 fois sur 6.
+
+10.19 TOUR 8 TER (2026-12-12, l'agent des nombres, sur la fusion du tour
+      8 bis d0a5867, branche essai/nombres3 ; les testeurs aveugles A et B)
+    Pourquoi nos verifications ne les voyaient pas, une fois pour toutes :
+    les tests jugeaient UNE prevision a la fois (une bande, son campement),
+    jamais la somme de deux previsions qui partagent un stock, ni la
+    prevision AVANT et APRES un geste qui ne change rien au fond ; les tests
+    de conseil passaient par l'ordre qu'on croyait que le geste donnait
+    (« chaque moitie a son repere », a la main), pas par la touche S ; et les
+    mots se jugeaient chacun dans son ecran, jamais la bulle contre la fiche
+    la meme semaine.
+    1. SCINDER SUR PLACE NE SAUVE PAS (B, defaut 2). La cause : larder_share
+       donnait a chaque bande « ce que les autres laissent » quand il y en
+       avait assez pour toutes : le meme reste se comptait une fois par
+       bande ; et les bouches des voisines sur les memes lieux restaient a
+       leur nombre d'aujourd'hui pendant que la bande grandissait (deux
+       moities = deux voisines qui ne grandissaient pas). Corrige :
+       bands.larder_share au prorata de ce qui manque a chacune (les parts
+       font le tout) ; bands.gather fait grandir les voisines comme elle.
+       Mesure (sondes t8t/sondes/scinder_place2.py, la vraie boucle) : la
+       bande entiere et ses deux moities disent le meme manque a deux vivres
+       pres, et les morts jouees sont les memes, scindee ou non.
+       La meme famille ailleurs : sim.band_hunger (« la faim tue », la
+       fiche, le jeton, la bulle de la case) comptait le campement ENTIER
+       pour chaque bande ; il lit sa part.
+    2. DEPOSER NE PERD RIEN (B, defaut 5). La barre du haut ne comptait que
+       les bandes : 178 deposes faisaient 566 → 388. Corrige :
+       objectifs.food_account, une fonction pour la barre et sa bulle, qui
+       compte les bandes ET les campements et caches du peuple (« En tout :
+       585 vivres pour vos 93 personnes, dont 230 en cache ») ; la fiche dit
+       sa part et le tout (« +129 du campement (sa part sur 178) »). Joue
+       (partie_an6, la bande d'Ilta, Deposer) : 585 avant, 585 apres.
+    3. LE GESTE DU CONSEIL FAIT CE QU'IL MONTRE (A defaut 4, B defaut 3). La
+       cause : le conseil Scinder comptait la moitie qui reste avec l'ancien
+       chemin de la bande, et le geste ne donnait aucun ordre : la moitie
+       choisie gardait l'ancien ordre, et le plan refait apres la scission
+       pouvait proposer un autre repere. Corrige : situations._split_steps
+       compte les deux moities ARRETEES ; situations.split_orders donne les
+       ordres du conseil (la moitie qui part : au repere ; celle qui reste
+       et marchait : arretee) ; MapInput.band_action les donne apres la
+       scission ; Play._split_follow garde la moitie qui marche choisie. Et
+       le geste le plus simple d'abord : une bande en marche vers la faim
+       qui passerait l'hiver arretee : « Arrêter ici [Q] »
+       (situations._halt_tip). Une bande « a la limite » seulement
+       maintenant, dont la collecte suffit, n'a plus de conseil (aucune
+       marche ne refait le present : c'etait le repere « 2 sem. » au sud) ;
+       une bande en marche la ou elle passe non plus (situations._trouble :
+       le test du clan affame a cote du chef recevait, a peine parti a son
+       repere, « réunissez-le à la bande d'Ilta »).
+       Mesure (sa_partie, an 5 s9, 30 semaines, chaque conseil Scinder joue
+       par la touche) : avant, 32 conseils sur 60 gardaient leur repere, 19
+       en recevaient un autre, 9 aucun ; apres, 60 sur 60 marchent au
+       repere montre, et aucune moitie ne recoit un autre repere (3 sur 60
+       avant la regle « a la limite seulement maintenant »). Joue (sa_partie, le clan d'Urraur, S) : la moitie qui
+       part marche au repere « 3 semaines » a l'ouest, celle qui reste n'a
+       plus de repere.
+    4. LA POINTE VERTE A COTE D'UNE FAMINE (B, defaut 4). La pointe garde son
+       sens (le nombre d'ici un mois : bandes ET campements, la meme somme
+       que la valeur), mais prend la couleur du danger des que des morts
+       sont annoncees (barre, jauge de la fiche, pastille de la reserve), et
+       la bulle le dit : « D'ici un mois : en hausse (la collecte), mais 46
+       morts annoncés. » Joue : sa_partie au printemps (−24 et −22 en
+       hiver) : ▲ orange, plus vert. Le mot « depuis un mois » du README :
+       « d'ici un mois ».
+    5. LE MOMENT DE LA FAIM (B, defaut 6). A sec mais nourrie par son
+       campement : « Réserve à 0 : le campement la nourrit encore 2 sem. »
+       (objectifs.larder_weeks), plus « vide dans 3 sem. » a cote d'un 0 ;
+       vide la derniere semaine de l'automne : « à l'entrée de l'hiver »
+       (situations.when_empty), plus « en plein hiver » ; « hiver : encore
+       N sem. » seulement quand l'hiver est la, sinon « hiver N sem. ». Les
+       morts d'une reserve vide la derniere semaine de l'automne se disent
+       « en hiver » ; vide plus tot, elles commencent avant (« à venir »).
+    6. LES BULLES DISENT QUAND (A, defaut 6). La pastille des morts d'une
+       bande qui a deja faim dit le moment (situations.starving_moment :
+       « −5 au printemps ») ; « printemps maigre N sem. » quand l'hiver est
+       passe. Joue (B, an 6 s1) : la bulle et la fiche disent les memes
+       moments.
+    7. LES MOTS. « 22 perdus faute de place » (plus « perdus réserve
+       pleine ») ; « −43 en hiver » des l'automne pour une faim qui dure
+       l'hiver (situations.dead_moment) ; « au plus bas … (maintenant) »
+       partout la meme semaine (situations.low_when) ; « Faim : 1 mort cette
+       semaine, 15 en un an » (plus « 15 morts depuis un an », lu comme le
+       nombre de la bande) ; « Aucun geste sûr : pas de terre à portée ;
+       Réunir, Scinder ne suffisent pas » (objectifs.no_gesture_words : il
+       nomme les gestes possibles) ; la bulle des vivres de la barre donne,
+       pour chaque bande menacee, ses morts et son geste.
+    Tests : tests/test_les_gestes_et_les_comptes.py (13 ; chacun echoue sur
+    d0a5867 et passe apres) ; test_hivers (les parts du campement : la bande
+    a qui rien ne manque n'en compte rien), test_nombres (la pointe de la
+    pastille), test_corrections_testeur et test_textes_et_bulles mis aux
+    nouveaux mots.
+    L'empreinte : IDENTIQUE (417 et 313 semaines) : la prevision, les
+    conseils et les mots sont de l'ecran ; la simulation ne les lit pas
+    (Scinder et Deposer eux-memes n'ont pas change : seul ce qu'on en dit).
+    Ce qui reste : la bande « a la limite » maintenant (12 vivres pour 22,
+    la collecte monte) reste une alerte orange dans la colonne de gauche ;
+    la prevision ne voit ni l'abri du campement ni le trait de famine du
+    chef ; « Aucun geste sûr » ne dit pas Camper ; « Arrêter ici » n'est
+    verifie que par un test (pas trouve dans une partie jouee) ; la faim de
+    l'ecran partage le campement au prorata, alors que le jeu le fait
+    manger dans l'ordre des bandes (une seule peut avoir faim, les deux le
+    disent).

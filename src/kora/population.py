@@ -226,14 +226,21 @@ def famine_dead(band, tick: int) -> tuple[int, int]:
 
 
 def famine_line(band, tick: int) -> str:
-    """ "Faim : 24 morts depuis un an (les derniers il y a 3 semaines)" ; ""
-    s'il n'y en a pas eu."""
+    """LES MORTS DE FAIM, LES DERNIERS D'ABORD (2026-12-12, tour 8 ter, le
+    testeur A : « 15 morts depuis un an » pour un clan de 15 dont le premier
+    mort de l'hiver venait de tomber ; on lisait le nombre de la bande) :
+    "Faim : 1 mort cette semaine, 15 en un an" ; "Faim : 3 morts il y a 4
+    sem." (tous la meme semaine ; court : la ligne de la fiche la prend a la
+    suite de ce qui vient) ; "" s'il n'y en a pas eu."""
     dead, ago = famine_dead(band, tick)
     if dead <= 0:
         return ""
-    when = "cette semaine" if ago == 0 else ("la semaine dernière" if ago == 1 else f"il y a {ago} semaines")
-    last = "le dernier" if dead == 1 else "les derniers"
-    return f"Faim : {francais.nombre(dead, 'mort')} depuis un an ({last} {when})"
+    when = "cette semaine" if ago == 0 else f"il y a {ago} sem."
+    rows = [r for r in band.famine_dead if tick - r[0] < FAMINE_MEMORY]
+    last = sum(r[1] for r in rows if r[0] == rows[-1][0])
+    if last >= dead:
+        return f"Faim : {francais.nombre(dead, 'mort')} {when}"
+    return f"Faim : {francais.nombre(last, 'mort')} {when}, {dead} en un an"
 
 
 def kill_fighters(band, n: int) -> int:

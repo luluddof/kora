@@ -71,7 +71,11 @@ def test_two_bands_on_one_camp_each_count_their_share():
     des bouches, le clan disait ensuite "il manquera 20" alors que la bande,
     qui avait de quoi, n'y toucherait pas. Chacune compte ce que les autres
     n'y prendront pas (bands.larder_share) ; ensemble, jamais plus que le
-    campement."""
+    campement. LES PARTS FONT LE TOUT (2026-12-12, tour 8 ter, le testeur B :
+    « ce que les autres laissent » donnait a chacune tout le reste, et deux
+    moities d'une bande scindee sur place passaient l'hiver sur le meme
+    reste) : au prorata de ce qui manque a chacune ; celle a qui rien ne
+    manque n'en compte rien."""
     st, band = _state(pop=30)
     clan = Band(2, 1, band.position, 10, 0.0)
     st.bands[2] = clan
@@ -84,14 +88,16 @@ def test_two_bands_on_one_camp_each_count_their_share():
         return dry["short"] if dry["out"] is not None else 0
 
     # La bande a de quoi passer l'hiver : elle n'y touchera pas ; le clan
-    # compte tout le campement, la bande ce que le clan y laissera.
+    # compte tout le campement, la bande rien (pas ce que le clan y laisse :
+    # compte deux fois).
     band.stock = bands.stock_max(band, st)
     assert short_alone(band) == 0 and 0 < short_alone(clan) < 200
     one, two = bands.forecast(st, band), bands.forecast(st, clan)
-    assert two["larder"] == 200 and one["larder"] == 200 - short_alone(clan), (one["larder"], two["larder"])
+    assert two["larder"] == 200 and one["larder"] == 0, (one["larder"], two["larder"])
     assert one["larder_all"] == two["larder_all"] == 200 and one["larder_mates"] == two["larder_mates"] == 1
     assert two["out"] is None, "le clan passe l'hiver : la bande lui laisse le campement"
-    assert situations.low_words(one).endswith("sa part du campement comprise"), situations.low_words(one)
+    assert one["out"] is None and "campement" not in situations.low_words(one), situations.low_words(one)
+    assert situations.low_words(two).endswith("sa part du campement comprise"), situations.low_words(two)
     # Toutes les deux sans vivres : pas assez pour les deux ; le manque se
     # partage, et les deux parts font le campement.
     band.stock = 0.0
@@ -224,7 +230,7 @@ def test_a_full_reserve_says_why_it_does_not_last_and_what_helps():
     # La bulle dit le compte (2026-12-11, tour 8 bis : la reserve, moins ce
     # qui manque a la collecte, moins ce que la reserve pleine perd, fait le
     # manque annonce) ; la fiche, le plafond et l'hiver.
-    assert cause in said and ("perdus réserve pleine" in said or "(réserve trop petite)" in said), said
+    assert cause in said and ("perdus faute de place" in said or "(réserve trop petite)" in said), said
     assert "plus riche" not in said and "emplissez" not in said, said
     # Fumage ne s'etudie pas encore (un hiver a traverser) : pas conseille
     # (avant ce tour : "Apprenez Fumage et sechage" quand meme).
