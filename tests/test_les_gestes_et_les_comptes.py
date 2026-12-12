@@ -308,17 +308,24 @@ def test_the_moment_of_hunger_near_the_start_of_winter():
     vide une semaine plus tot, en automne ; « −43 avant l'hiver » la semaine
     20, « −43 en hiver » la 21, pour le meme manque). La premiere semaine de
     l'hiver est son entree ; les morts d'un manque qui dure l'hiver se disent
-    avec lui."""
+    avec lui. LE VIDE ET SES MORTS, LES MEMES MOTS (2026-12-12, tour 8 quater :
+    « Vide dans 6 sem., avant même l'hiver » dans la bulle, « −54 en hiver »
+    sur la fiche) : vide la derniere semaine de l'automne pour un manque qui
+    dure l'hiver, c'est « à l'entrée de l'hiver » pour les deux."""
     from src.kora import situations
     base = {"out": 11, "winter_in": 10, "winter_end": 22, "lean_end": 24, "walk": 0, "stock": 100,
             "count": {"end": "short", "weeks": 20}, "lack": {"winter": 9}}
     assert situations.when_empty(base, False, short=True) == ", à l'entrée de l'hiver"
     assert situations.dead_moment(base) == "en hiver"
     autumn = {**base, "out": 10}
-    assert situations.when_empty(autumn, False, short=True) == ", avant même l'hiver"
+    assert situations.when_empty(autumn, False, short=True) == ", à l'entrée de l'hiver"
     assert situations.dead_moment(autumn) == "en hiver", "le manque dure l'hiver"
     short = {**autumn, "count": {"end": "short", "weeks": 10}, "lack": {"winter": 0}}
+    assert situations.when_empty(short, False, short=True) == ", avant même l'hiver"
     assert situations.dead_moment(short) == "avant l'hiver"
+    early = {**base, "out": 7}
+    assert situations.when_empty(early, False, short=True) == ", avant même l'hiver"
+    assert situations.dead_moment(early) == "avant l'hiver"
 
 
 def test_an_alert_bubble_says_when_its_deaths_come():

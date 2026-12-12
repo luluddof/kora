@@ -97,7 +97,11 @@ def test_two_bands_on_one_camp_each_count_their_share():
     assert one["larder_all"] == two["larder_all"] == 200 and one["larder_mates"] == two["larder_mates"] == 1
     assert two["out"] is None, "le clan passe l'hiver : la bande lui laisse le campement"
     assert one["out"] is None and "campement" not in situations.low_words(one), situations.low_words(one)
-    assert situations.low_words(two).endswith("sa part du campement comprise"), situations.low_words(two)
+    # Le plus bas dit le campement compris, et QUI D'AUTRE y mange (2026-12-12,
+    # tour 8 quater, le testeur A : « sa part de la cache comprise », qui
+    # d'autre a une part ?) : la ligne qui suit le nomme.
+    assert situations.low_words(two).endswith("campement compris"), situations.low_words(two)
+    assert "y mange aussi" in situations.sharers_line(st, two), situations.sharers_line(st, two)
     # Toutes les deux sans vivres : pas assez pour les deux ; le manque se
     # partage, et les deux parts font le campement.
     band.stock = 0.0

@@ -347,8 +347,8 @@ ETAGE 5  LES SYSTEMES
     constantes : FORAGE_RADIUS, STOCK_MAX_FACTOR, SPLIT_MIN_POP,
       MAX_BANDS_PER_TRIBE, GRID, WALK_COST, CAMPAIGN_EAT, LEAN_HORIZON,
       FORECAST_SLICE, AHEAD_WEEKS, PRESSURE_PER, WORN, RECOVERY, SEASON_ORDER,
-      SCREEN_FORECASTS, WARN_WEEKS, TIGHT_WEEKS, SHORT_TIGHT, FULL_SHARE,
-      WELD_WEEKS, WELD_MIN, MERGE_NEAR, MERGE_CALL, CLAN_SHARE
+      SCREEN_FORECASTS, WARN_WEEKS, TIGHT_WEEKS, FULL_SHARE, WELD_WEEKS,
+      WELD_MIN, MERGE_NEAR, MERGE_CALL, CLAN_SHARE
 
   chiefs.py
     Chefs, clans et emprise.
@@ -668,15 +668,16 @@ ETAGE 5  LES SYSTEMES
       GrandsTravaux, RouteDuSel, Chefferies, Surproduction, Effondrement,
       Revolte, RevolteTributaires
     fonctions : in_zone, zone_bands, price_mult, route_mult, short_who,
-      disette_shown_parts, disette_shown, disette_text, disette_parts,
-      dead_moment, low_when, starving_moment, when_empty, drain, cap_weeks,
-      full_reserve, better_land, plan_of, winter_plan, plan_weeks, plan_keys,
-      plan_due, hide_old_plan, plan_rev, plan_steps, split_orders,
-      winter_tips, tip_head, advice_line, loss_words, food_warning_head,
-      food_warning_text, larder_words, low_words, effect_ids, effect_specs,
-      active, of_tribe, find, grant_effect, join, monthly, monthly_steps,
-      week_end, week_end_steps, risks_of, action_block, act, ranking,
-      months_left, effect_lines, to_json, from_json, copy_all
+      disette_shown_parts, disette_shown, disette_text, menaced, disette_hits,
+      disette_parts, dead_moment, low_when, starving_moment, when_empty,
+      drain, cap_weeks, full_reserve, better_land, plan_of, winter_plan,
+      plan_weeks, plan_keys, plan_due, hide_old_plan, plan_rev, plan_steps,
+      split_orders, winter_tips, tip_head, advice_line, loss_words,
+      food_warning_head, food_warning_text, larder_words, low_words,
+      sharers_line, sharers_words, effect_ids, effect_specs, active, of_tribe,
+      find, grant_effect, join, monthly, monthly_steps, week_end,
+      week_end_steps, risks_of, action_block, act, ranking, months_left,
+      effect_lines, to_json, from_json, copy_all
     constantes : MONTH, YEAR, CRISE, CONJONCTURE, KEEP_ENDED, ALL_TERRAINS,
       PASSAGE_MEAT, EFFONDREMENT_DEPTH, DISETTE_HEAD, MOMENTS, LAND_LOOK,
       LAND_EVERY, LAND_TRIES, LAND_CHUNK, PLAN_SPREAD, LAND_APART, PLAN_PATHS,
@@ -969,8 +970,9 @@ ETAGE -  l'interface (pygame)
       hunger_alarm, waiting_on, wait_words, empty_note, larder_weeks,
       dip_parts, march_chips, march_redo_steps, march_chips_steps,
       advice_mark, advice_chips, lift_chip, food_chips, deposit_now,
-      deposit_words, chip_row, food_rows, no_gesture_words, food_count,
-      food_cause, count_words, food_why, alert_rows, advice_rows, collect_rows
+      deposit_words, chip_row, food_rows, no_gesture_words, no_gesture_chip,
+      food_count, food_cause, count_words, food_why, alert_rows, advice_rows,
+      collect_rows
     constantes : CAMP_TECH, VILLAGE_TECH, MAX_ALERTS, GRAVITY, LAND_LOOK,
       PATH_SEEN, CAMP_ENDS, NEXT_TECHS, WAR_NEWS, FOOD_TONES, AIM_GRAIN,
       FOOD_ROWS, FOOD_LINE
@@ -1781,6 +1783,8 @@ ETAGE -  l'interface (pygame)
                               touchent la terre se
   test_inspect.py             La fiche d'une case (sim.hex_inspect) selon le
                               brouillard : rien
+  test_la_faim_dite.py        Ce que le jeu dit de la faim, et ses conseils
+                              (tour 8 quater, 2026-12-12, les
   test_le_temps_et_les_gestes.pyLe temps et les gestes (2026-12-04, ce que des
                               testeurs de la 0.34 ont vu),
   test_les_gestes_et_les_comptes.pyLes gestes qui ne font pas ce qu'ils

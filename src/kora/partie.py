@@ -212,10 +212,15 @@ PAUSE_WHY = {"decision": "décision", "famine": "faim", "tutoriel": "tutoriel", 
 # le joueur : la semaine ou LA FAIM QUI VA TUER s'annonce (objectifs.
 # hunger_alarm : la regle de la pastille rouge de la fiche, de l'alerte de la
 # colonne, de la pastille du jeton et de la barre du haut ; des morts prevues
-# bientot, ou la faim qui tue deja) et que le plan d'hiver du peuple a un geste
-# (situations.plan_of : Reunir, une terre, Scinder, un savoir, un campement ;
-# « gardez-la ici », le geste des autres, ne compte pas) ; pour un village,
-# rationner ou acheter du grain (objectifs.village_tips). UNE FOIS PAR FAIM :
+# bientot, ou la faim qui tue deja), QU'UN GESTE LA SAUVE OU NON (2026-12-12,
+# tour 8 quater ; le testeur de non-regression, partie_an6 : en 0.35.0 une
+# faim « aucun geste sûr » arretait le temps a son annonce ; depuis le tour 8,
+# seulement avec un geste du plan d'hiver, et 65 morts sont venus a la vitesse
+# 5 sans un arret) : la bulle dit le geste (situations.plan_of : Reunir, une
+# terre, Scinder, un savoir, un campement ; « gardez-la ici », le geste des
+# autres, ne compte pas), sinon les morts a venir ; pour un village, rationner
+# ou acheter du grain (objectifs.village_tips), sans quoi sa disette se dit
+# autrement. UNE FOIS PAR FAIM :
 # avertie, elle ne l'arrete plus tant que sa faim dure ; UNE FAIM QUI REVIENT
 # EST UNE NOUVELLE FAIM (2026-12-12, tour 8 ter ; le testeur B, une partie
 # neuve : la bande d'Ilta avertie l'ete de l'an 5, sauvee d'un Scinder, puis
@@ -224,9 +229,9 @@ PAUSE_WHY = {"decision": "décision", "famine": "faim", "tutoriel": "tutoriel", 
 # l'avertissement ne se levait qu'apres un hiver puis un ete ou elle mange,
 # ou un an) : la semaine montree ou son alarme n'est plus, l'avertissement se
 # leve (HUNGER_GONE_WEEKS) ; toujours menacee (ou il n'y a pas d'hiver, un
-# manque de toute l'annee), un an apres (HUNGER_REARM_WEEKS). Quand aucun
-# geste ne la sauve : la nouvelle des morts au journal (sim : « Famine :
-# ... »), et l'arret quand les morts commencent. Les troupes : jamais (leur
+# manque de toute l'annee), un an apres (HUNGER_REARM_WEEKS). Puis l'arret
+# quand les morts commencent (geste ou non), et la nouvelle des morts au
+# journal (sim : « Famine : ... »). Les troupes : jamais (leur
 # faim se dit sur leur fiche). Play._hunger_warning.
 HUNGER_REARM_WEEKS = 52
 # Les semaines montrees sans alarme qui levent l'avertissement : une (la
@@ -1300,8 +1305,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         ou None. Parmi celles qu'on n'a pas encore averties de cette faim, celles
         que LA FAIM QUI VA TUER menace (objectifs.hunger_alarm : la regle de la
         fiche, de la colonne de gauche, du jeton et de la barre ; la meme
-        semaine qu'eux) et qu'un geste peut sauver (le plan d'hiver garde,
-        celui que la fiche montre : situations.plan_of) : la plus pressee (la
+        semaine qu'eux), qu'un geste la sauve ou non (la bulle dit le geste
+        du plan d'hiver, celui que la fiche montre : situations.plan_of, ou
+        les morts a venir ; 2026-12-12, tour 8 quater) : la plus pressee (la
         faim qui tue, puis la reserve qui se vide le plus tot) ; toutes
         celles-la sont averties d'un coup (l'etiquette dit combien :
         hunger_more). Une bande avertie le redevient quand sa faim est partie
@@ -1327,7 +1333,25 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 at = places.get(bid)
                 heir = next((b for b in mine if at is not None and b.id not in warned and near(b.position, at)), None)
                 if heir is not None:
-                    warned[heir.id] = dict(entry)
+                    # SA FAIM, PAS SES MORTS (2026-12-12, tour 8 quater ; le
+                    # testeur de non-regression, partie_an6 : le clan de Diar
+                    # averti a deux semaines de ses morts, « −1 au printemps »,
+                    # Reunir a la bande d'Ilta ; elle heritait « ses morts sont
+                    # dites », et les siennes, 65, ont commence vingt semaines
+                    # plus tard sans un arret, comme son « −50 avant l'hiver »
+                    # n'avait jamais arrete le temps) : la bande reunie garde
+                    # l'avertissement si sa faim est la meme ; bien pire (le
+                    # double des morts dites, et HUNGER_WORSE_MIN de plus),
+                    # c'est une nouvelle faim, annoncee (un arret, geste ou
+                    # non). Ses morts a elle arretent le temps quand elles
+                    # commencent, sauf si elles viennent dans GROUP_LEFT
+                    # semaines (ou ont commence) et que l'arret les a dites.
+                    said = entry.get("dead") or 0
+                    dead = self._hunger_dead(heir)
+                    if dead < max(2 * said, said + HUNGER_WORSE_MIN):
+                        prov = (objectifs.band_food(state, heir) or {}).get("prov") or {}
+                        soon = heir.famine_tick >= now - 1 or (prov.get("out") is not None and prov["out"] <= GROUP_LEFT)
+                        warned[heir.id] = {"tick": entry["tick"], "dead": max(said, dead), "dying": bool(entry.get("dying")) and soon}
         for b in mine:
             if b.id not in places and b.id not in warned:
                 parent = next((o for o in mine if o.id in warned and near(o.position, b.position)), None)
@@ -1379,19 +1403,20 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                     # nouveau, si un geste la sauve encore.
                     dead = self._hunger_dead(band)
                     said = seen.setdefault("dead", dead)
-                    if dead >= max(2 * said, said + HUNGER_WORSE_MIN):
+                    if dead >= max(2 * said, said + HUNGER_WORSE_MIN) and self.hunger_gestures(band):
                         rank = self._hunger_rank(band)
                         if rank is not None:
                             found.append((rank, band.id))
                 continue
             rank = self._hunger_rank(band)
-            if rank is not None:
-                found.append((rank, band.id))
-            elif dies:
-                # Jamais avertie (aucun geste ne la sauvait) : ses morts
-                # commencent, c'est l'arret des morts (tour 8 bis).
-                warned[band.id] = {"tick": now, "dying": True}
+            if dies and not self.hunger_gestures(band):
+                # Jamais avertie, ses morts commencent, et aucun geste ne la
+                # sauve : c'est l'arret des morts (« la faim tue », tour 8
+                # bis), pas une annonce ; la bulle dit les morts a venir.
+                warned[band.id] = {"tick": now, "dying": True, "dead": self._hunger_dead(band)}
                 dying.append(band.id)
+            elif rank is not None:
+                found.append((rank, band.id))
         other = getattr(self, "_other_stop", False)
         self.hunger_dying = None
         if not found and not dying and not other:
@@ -1469,10 +1494,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
 
     def _hunger_rank(self, band):
         """(le rang, la semaine ou la reserve se vide) d'une bande que la faim
-        qui va tuer menace (objectifs.hunger_alarm) et qu'un geste peut
-        sauver ; None sinon (_hunger_warning). « À la limite » sans un mort
-        prevu n'est pas une alarme (une gene : l'alerte orange de la colonne
-        le dit ; 2026-12-11, tour 8)."""
+        qui va tuer menace (objectifs.hunger_alarm), qu'un geste la sauve ou
+        non (2026-12-12, tour 8 quater) ; None sinon (_hunger_warning). « À la
+        limite » sans un mort prevu n'est pas une alarme (une gene : l'alerte
+        orange de la colonne le dit ; 2026-12-11, tour 8)."""
         state = self.state
         if not self._hungry(band):
             return None
@@ -1481,8 +1506,12 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             if not objectifs.village_tips(state, band.tribe_id):
                 return None
             return (0 if alarm == "tue" else 1, 0.0)
-        if not self.hunger_gestures(band):
-            return None
+        # L'ANNONCE, GESTE OU NON (2026-12-12, tour 8 quater ; le testeur de
+        # non-regression, partie_an6 : en 0.35.0, une faim « aucun geste
+        # sûr » arretait le temps a son annonce ; depuis le tour 8, jamais :
+        # 65 morts a la vitesse 5 sans un arret) : le joueur sait, et peut
+        # chercher (scinder a la main, marcher) ; la bulle dit le geste, ou
+        # les morts a venir (_pause_hint).
         prov = (objectifs.band_food(state, band) or {}).get("prov") or {}
         out = prov.get("out")
         return (0 if alarm == "tue" else 1, float(out) if out is not None else 999.0)
@@ -1832,8 +1861,14 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         view = objectifs.band_food(self.state, band)
         prov = (view or {}).get("prov") or {}
         dead = prov.get("dead") or 0
-        # Le meme moment que la pastille de la fiche (situations.starving_moment).
-        return f"−{dead} {situations.starving_moment(prov)}" if dead else ""
+        # Le meme moment que la pastille de la fiche (objectifs.food_chips) :
+        # une bande qui meurt deja de faim, situations.starving_moment ; une
+        # faim annoncee, situations.dead_moment (2026-12-12, tour 8 quater,
+        # joue : l'annonce sans geste disait « −84 à venir », la fiche « −84
+        # avant l'hiver »).
+        starving = (view or {}).get("verdict") == "faim" or band.famine_tick >= self.state.tick_count - 1
+        moment = situations.starving_moment(prov) if starving else situations.dead_moment(prov)
+        return f"−{dead} {moment or 'à venir'}" if dead else ""
 
     def toast(self, text: str, combat: bool = False) -> None:
         self.toasts.append({"text": text, "age": 0.0, "seq": -1, "hex": None, "combat": combat})

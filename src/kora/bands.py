@@ -1011,6 +1011,11 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
         # Tout le lieu, et les autres bandes de son peuple qui s'y tiennent
         # (sa part : larder_share).
         "larder_all": round(sum(spot[2] for spot in there)), "larder_mates": sum(len(spot[4]) for spot in there),
+        # QUI MANGE AUSSI LA (2026-12-12, tour 8 quater, les testeurs : « sa
+        # part de la cache comprise », qui d'autre a une part ? ; Deposer
+        # changeait la prevision sans dire que le clan voisin mangeait aussi
+        # au campement) : les bandes, que l'ecran nomme (situations.low_words).
+        "larder_with": tuple(sorted({i for spot in there for i in spot[4]})),
         "larder_kind": there[0][1] if there else None, "larder_used": round(used[0]),
         "larder_site": there[0][0] if there else None, "larder_ahead": round(held if larder_ahead is None else larder_ahead),
         # LA RESERVE PLEINE AU MAXIMUM (2026-12-08, tour 5) : "spill", ce que
@@ -1078,8 +1083,8 @@ def stock_sense(prov: dict | None) -> int:
 # de changer de pays ou de scinder la bande ; a la vitesse 3, six semaines par
 # seconde, l'alerte reste quatre secondes au moins avant les premiers morts,
 # et elle compte les semaines a gauche). Chaque vivre qui manque tue
-# (sim.famine_loss : un mort au moins) : un manque, si petit soit-il, est dit
-# (a la limite, s'il est tout petit : SHORT_TIGHT).
+# (sim.famine_loss : un mort au moins) : un manque, si petit soit-il, est dit,
+# avec ses morts (food_verdict "vide").
 WARN_WEEKS = 26
 # A LA LIMITE (food_verdict "juste" ; 2026-12-08, mesure : bandes posees sur
 # des terres variees a l'automne ou en hiver, evenements et naissances
@@ -1090,12 +1095,18 @@ WARN_WEEKS = 26
 # trompee. Sur 320 bandes posees (deux parties, l'an 1 et l'an 6), la marge
 # prevue contre les famines vraies : sous -0.5 semaine, 192 sur 199 ; de
 # -0.5 a -0.25, 12 sur 14 ; de -0.25 a 0, 2 sur 12 ; de 0 a 0.5, 4 sur 24 ;
-# de 0.5 a 1, 0 sur 17 ; au-dela d'une semaine, 0 sur 45. Ces
-# previsions-la se disent comme un RISQUE (une marge ou un manque
-# trop petits pour etre surs), jamais comme une reussite ("passe l'hiver tout
-# juste", en 2026-12-04, puis 2 morts) ni comme une famine certaine.
+# de 0.5 a 1, 0 sur 17 ; au-dela d'une semaine, 0 sur 45. Une marge de moins
+# d'une semaine se dit comme un RISQUE (« à la limite »), jamais comme une
+# reussite ("passe l'hiver tout juste", en 2026-12-04, puis 2 morts).
+# UN MANQUE PREVU SE DIT AVEC SES MORTS, SI PETIT SOIT-IL (2026-12-12, tour 8
+# quater ; les testeurs A et B : un tout petit manque etait « à la limite »
+# dans l'alerte de gauche, la barre et le Journal, et « −2 au printemps » en
+# rouge sur la fiche, qui arretait le temps ; deux mots pour une prevision).
+# Il etait « à la limite » (SHORT_TIGHT, un quart de semaine) parce qu'il se
+# trompait souvent (2 sur 12) ; une marge de 0 a 0.5 semaine se trompe
+# autant (4 sur 24), dans l'autre sens. La prevision compte des morts : on
+# les dit, partout les memes (objectifs.alarm_of).
 TIGHT_WEEKS = 1.0
-SHORT_TIGHT = 0.25
 # Une reserve presque pleine : "remplissez la reserve" ne se conseille pas
 # (situations.food_warning_text ; 2026-12-08, 440 vivres sur 450).
 FULL_SHARE = 0.9
@@ -1112,19 +1123,18 @@ def margin_weeks(prov: dict) -> float:
 
 def food_verdict(prov: dict | None) -> str:
     """Ce que la prevision dit, en un mot (le meme pour la fiche, l'alerte, la
-    barre, le risque) : "vide" (la reserve s'epuise), "juste" (A LA LIMITE :
-    une marge de moins de TIGHT_WEEKS semaine, ou un manque de moins de
-    SHORT_TIGHT semaine : un risque), l'un et l'autre BIENTOT (near : d'ici
-    WARN_WEEKS semaines, ou l'hiver qui l'amene commence d'ici la) ; "loin"
-    (elle s'epuise, mais plus tard), "tient" (elle passe l'hiver ici, ou la
-    limite est pour un hiver encore loin), "" (pas de prevision)."""
+    barre, le risque) : "vide" (la reserve s'epuise : des morts, si petit
+    que soit le manque), "juste" (A LA LIMITE : elle passe, mais avec une
+    marge de moins de TIGHT_WEEKS semaine : un risque, aucun mort prevu),
+    l'un et l'autre BIENTOT (near : d'ici WARN_WEEKS semaines, ou l'hiver
+    qui l'amene commence d'ici la) ; "loin" (elle s'epuise, mais plus tard),
+    "tient" (elle passe l'hiver ici, ou la limite est pour un hiver encore
+    loin), "" (pas de prevision)."""
     if prov is None:
         return ""
     margin = margin_weeks(prov)
     if prov["out"] is not None and prov["short"] >= 1:
-        if not near(prov, prov["out"]):
-            return "loin"
-        return "juste" if margin > -SHORT_TIGHT else "vide"
+        return "vide" if near(prov, prov["out"]) else "loin"
     if margin < TIGHT_WEEKS and near(prov, prov.get("low_at") or 0):
         return "juste"
     return "tient"

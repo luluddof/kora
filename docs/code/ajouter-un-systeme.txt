@@ -358,13 +358,24 @@ La carte du depot (section 4) donne cet ordre en detail.
     fige (gamestate.hold_screen, screen_held) et change en une fois. Le
     mesurer sur SA partie, le temps tournant aux vitesses 3 et 5, en
     alternant avec la version d'avant.
-  - UN ARRET QUI VIENT SEUL VIENT QUAND UN GESTE SERT ENCORE (2026-12-11,
+  - UN ARRET QUI VIENT SEUL VIENT QUAND IL EST ENCORE TEMPS (2026-12-11,
     tour 7 ; le testeur : l'arret de famine venait quand plus rien n'etait
-    faisable) : la faim arrete le temps au premier avertissement qui a un
-    geste (Play._hunger_warning), une fois par bande et par hiver
-    (hunger_warned, HUNGER_REARM_WEEKS) ; quand plus rien n'est faisable,
-    une nouvelle, pas d'arret ; une faim venue avec une carte attend sa
-    reponse (famine_pending). Un reglage d'arret dit ce qu'il arrete, et ce
+    faisable) : la faim arrete le temps des son annonce (Play._hunger_warning),
+    une fois par faim (hunger_warned, HUNGER_GONE_WEEKS, HUNGER_REARM_WEEKS),
+    puis quand ses morts commencent ; une faim venue avec une carte attend sa
+    reponse (famine_pending). GESTE OU NON (2026-12-12, tour 8 quater ; le
+    testeur de non-regression, partie_an6 : depuis le tour 8 l'annonce
+    n'arretait le temps qu'avec un geste du plan d'hiver, et une bande
+    reunie heritait « ses morts sont dites » d'un clan averti a deux
+    semaines des siennes : 65 morts a la vitesse 5 sans un arret, la ou la
+    0.35.0 arretait le temps) : sans geste, la bulle dit les morts a venir ;
+    le joueur peut encore chercher (Scinder a la main, marcher). Un
+    avertissement passe a une autre bande (Reunir, Scinder) n'emporte pas
+    les morts d'une autre : la bande qui recoit garde « deja averti » si sa
+    faim est la meme, une faim bien pire est une nouvelle annonce, et ses
+    morts a elle arretent le temps. UNE REGLE D'ARRET QUI EN RETIRE UN SE
+    COMPARE A LA VERSION PUBLIEE, sur la partie du joueur, la vraie boucle
+    (sonde ou partie pilotee : les arrets de la faim, les morts sans arret). Un reglage d'arret dit ce qu'il arrete, et ce
     qu'il ne change pas : la derniere semaine d'une carte jamais ouverte
     arrete TOUJOURS le temps en solo et l'ouvre (rien ne se decide a la
     place du joueur sans lui avoir ete montre).
@@ -753,6 +764,34 @@ La carte du depot (section 4) donne cet ordre en detail.
     croit qu'il donne. Le plus simple d'abord : une bande en marche vers la
     faim qui passerait l'hiver arretee se voit conseiller « Arrêter ici [Q] »
     (situations._halt_tip).
+  - LE PLAN CHERCHE JUSQU'AU BOUT, ET NE LAISSE SUR PLACE QU'UNE BANDE QUI
+    PASSE AVEC SA MARGE (2026-12-12, tour 8 quater ; le testeur B : une
+    bande de 79, « −55 en hiver », quinze semaines sans un conseil, alors que
+    la couper en trois la sauvait ; puis « une moitie a chaque repere » : la
+    moitie restee « passait » a moins d'une semaine de vivres, et retombait
+    dans la faim la semaine d'apres). Un geste qui ne suffit pas pour une
+    part se refait sur elle tant que le peuple a la place (situations.
+    _split_steps : Scinder en trois, en quatre) ; ce qui reste sur place
+    passe avec sa marge (situations._safe), ou le conseil dit « à la
+    limite » en toutes lettres. Un test de plan part d'une bande que le
+    premier geste ne sauve pas, et JOUE le conseil semaines apres semaines.
+  - UN MANQUE SE DIT PAR SES MORTS, PARTOUT ; « À LA LIMITE » VEUT DIRE SANS
+    UN MORT (2026-12-12, tour 8 quater ; le testeur A : l'alerte « réserve
+    à la limite », la fiche « −2 au printemps » en rouge, le Journal
+    « Disette : ... à la limite ») : bands.food_verdict ne garde qu'une
+    regle (un manque prevu bientot : "vide", avec ses morts ; "juste" :
+    aucun mort) ; l'alerte, la barre, la fiche, le jeton, la nouvelle et
+    l'arret la lisent (objectifs.hunger_alarm, situations.menaced). Une
+    nouvelle de danger nomme CHAQUE bande menacee, avec ses morts et leur
+    saison (situations.disette_hits), et revient pour une bande menacee de
+    nouveau. Une limite de temps (six mois) est la meme dans le code et
+    dans le README, et un test lit le README.
+  - CE QUI SE PARTAGE SE DIT AVEC QUI (2026-12-12, tour 8 quater ; le
+    testeur B : Deposer changeait la prevision sans dire pourquoi) : une
+    reserve commune (campement, cache) nomme les bandes qui y mangent
+    (situations.sharers_line ; le survol de Deposer aussi), et la meme
+    quantite se montre partout la meme semaine (objectifs.food_count : la
+    part d'aujourd'hui, « dont N se gâtent »).
   - UNE PREVISION S'ARRETE AU BOUT DU MANQUE EN COURS (2026-12-12, tour 8
     bis, sa_partie, la bande d'Ilta : « 35 morts » la derniere semaine de
     l'hiver, 3 sont morts) : en hiver ou au printemps maigre, la prevision
@@ -1580,15 +1619,15 @@ seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
   render.py              ~5000 lignes
-  situations.py          ~3200 lignes
+  situations.py          ~3400 lignes
   events.py              ~3100 lignes
   partie.py              ~2900 lignes
   globe_draw.py          ~2400 lignes
+  objectifs.py           ~2000 lignes
   theme.py               ~2000 lignes
   sim.py                 ~2000 lignes
-  objectifs.py           ~2000 lignes
+  bands.py               ~1800 lignes
   render_tech.py         ~1700 lignes
-  bands.py               ~1700 lignes
   tech.py                ~1700 lignes
   diplo.py               ~1600 lignes
   partie_carte.py        ~1600 lignes

@@ -475,12 +475,13 @@ def _savanna(want: float, season=Season.AUTOMNE):
 
 def test_at_the_limit_is_said_as_a_risk_everywhere():
     """"Tout juste" se disait comme une reussite ("passe l'hiver tout juste")
-    ; une marge de moins d'une semaine (ou un tout petit manque) est un
-    RISQUE (bands.TIGHT_WEEKS, SHORT_TIGHT, mesures) : la jauge, la fiche, la
-    colonne de gauche, la barre (sa couleur, sa pastille) et le bandeau des
-    risques le disent."""
-    from src.kora import render_situations, situations
-    for want, empty in ((0.5, False), (-0.1, True)):
+    ; une marge de moins d'une semaine est un RISQUE (bands.TIGHT_WEEKS,
+    mesures) : la jauge, la fiche, la colonne de gauche, la barre (sa
+    couleur, sa pastille) le disent. Un tout petit manque, lui, se dit avec
+    ses morts (2026-12-12, tour 8 quater : test_la_faim_dite), et la limite
+    sans mort n'est pas une disette (le bandeau des risques se tait)."""
+    from src.kora import situations
+    for want, empty in ((0.5, False),):
         st, play, band = _savanna(want, Season.AUTOMNE if not empty else Season.HIVER)
         prov = bands.provisions(st, band)
         assert bands.food_verdict(prov) == "juste", (want, prov)
@@ -496,13 +497,8 @@ def test_at_the_limit_is_said_as_a_risk_everywhere():
         assert "tout juste" not in drawn and "passe l'hiver tout" not in drawn, drawn
         food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
         assert food["color"] == theme.C.alerte and food["badge"] == 1, food
-        # Le risque du bandeau, avec la prevision de l'ecran (s'il n'y a pas
-        # deja une crise de disette en cours : son medaillon est la).
-        risk = situations.disette_shown(st, st.viewer)
-        assert "à la limite" in risk, risk
-        if "disette" not in {x.sid for x in situations.of_tribe(st, st.viewer)}:
-            st.situation_risks = {st.viewer: [["disette", "le texte de la semaine"]]}
-            assert dict(render_situations.shown_risks(st))["disette"] == risk
+        # Pas une disette : aucun mort prevu (le bandeau des risques se tait).
+        assert situations.disette_shown(st, st.viewer) == ""
         # La fiche tient dans sa place fixe (deux lignes).
         w = play.renderer.band_hits["box"][2]
         assert len(theme.wrap(theme.font("petit"), shown["fiche"], w - 40)) <= render.SLOT_ROWS, shown["fiche"]

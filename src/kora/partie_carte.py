@@ -891,11 +891,13 @@ class MapInput:
         # la moitie choisie gardait l'ancien ordre, ou recevait un autre
         # repere) : la moitie qui part marche a SON repere, celle qui reste
         # s'arrete (situations.split_orders, des ordres "goto").
+        # Scinder en trois (2026-12-12, tour 8 quater) : la moitie a scinder
+        # encore ("again") est choisie ; son conseil suit (le plan refait).
         goes = advice = None
         if action == "split" and band_id is None:
             tip = next(iter(situations.plan_of(self.state, band)), None) if band.kind != "armee" else None
-            if tip is not None and tip.get("kind") == "scinder" and tip.get("goes"):
-                goes, advice = tip["goes"][0], tip
+            if tip is not None and tip.get("kind") == "scinder" and (tip.get("goes") or tip.get("again") is not None):
+                goes, advice = (tip["again"] if tip.get("again") is not None else tip["goes"][0]), tip
 
         def done(res):
             if res["msg"]:

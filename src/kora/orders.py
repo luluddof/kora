@@ -36,6 +36,7 @@ from src.kora.bands import (
 from src.kora.peoples import civ_of
 from src.kora import troupes
 from src.kora import guerre
+from src.kora import situations
 
 ACTIONS = ("split", "merge", "next", "chief", "village", "camp", "deposit", "withdraw", "honor", "army")
 INDOCILE = "Ce clan n'obéit plus (attachement trop bas)"
@@ -213,7 +214,32 @@ def hints(state, band_id: int) -> dict:
         "deposit": f"Laisser au campement tout sauf {sites.KEEP_WEEKS} semaines de vivres.",
         "withdraw": f"Reprendre les vivres du campement, autant que la réserve {francais.de_le(word)} peut en garder.",
     })
+    # LE CONSEIL DIT OU (2026-12-12, tour 8 quater ; le testeur B : le survol
+    # de Scinder disait « menez-en une ailleurs » sans dire ou, quand la
+    # fiche conseillait « une moitie a chaque repere ») : le geste du plan
+    # d'hiver (situations._split_steps), ses reperes sur la carte.
+    tip = next(iter(situations.plan_of(state, band)), None)
+    if tip is not None and tip.get("kind") == "scinder":
+        out["split"] = f"Scinder : {word} se partage en deux, ses vivres aussi. Le conseil : {tip.get('line') or tip['short']} (les repères sont sur la carte)."
     here = sites.own_site_at(state, band)
+    if here is not None:
+        # QUI MANGE AUSSI LA (2026-12-12, tour 8 quater, le testeur B : apres
+        # Deposer, le plus bas de la bande tombait de 40 a 19 ; le clan voisin
+        # mangeait aussi au campement, et rien ne le disait) : les vivres
+        # deposes se partagent avec les bandes qui s'y tiennent (une bande
+        # en marche s'en va : situations.sharers_words).
+        mates = [
+            b for b in sorted(state.bands.values(), key=lambda b: b.id)
+            if b.id != band.id and b.tribe_id == band.tribe_id and b.population > 0 and not b.village
+            and b.kind != "armee" and not b.path and sites.own_site_at(state, b) is here
+        ]
+        if mates:
+            who = " et ".join(f"{unit_word(state, b)[0]} {francais.de(b.leader.name)}" if b.leader is not None else "une autre bande" for b in mates[:2])
+            if len(mates) > 2:
+                who = francais.nombre(len(mates), "autre bande", "autres bandes")
+            verb = "mangent" if len(mates) > 1 else "mange"
+            place = "au campement" if here.kind == "camp" else "à la cache"
+            out["deposit"] += f" {who[:1].upper()}{who[1:]} y {verb} aussi : ce qui est {place} se partage."
     if here is not None and here.kind == "camp":
         out["camp"] = f"Lever le camp : {word} reprend les vivres du campement, autant qu'{'elle' if word != 'le clan' else 'il'} peut en garder."
     else:

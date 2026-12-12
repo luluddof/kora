@@ -41,7 +41,7 @@ from src.kora.bands import (
     FORAGE_RADIUS, FULL_SHARE, PRESSURE_PER, RECOVERY, WORN, _herd_ok, _water_ok, bonus_of, can_split, costs_of, emptied, food_verdict,
     forage_hexes, forecast, forecast_steps, gain_prestige, margin_weeks, merge_plan, provisions, provisions_steps, risk_forecast,
     risk_forecast_steps, roads_of, set_goto, share_forecast,
-    stock_max, unit_word,
+    SPLIT_MIN_POP, max_bands_of, stock_max, tribe_band_count, unit_word,
 )
 from src.kora import batiments
 from src.kora import guerre
@@ -1498,8 +1498,10 @@ def _risk_disette(self, state, tid):
     mois. Maintenant : la prevision (bands.risk_forecast) rejoue les semaines
     a venir de chaque bande, saison locale par saison locale, et le risque le
     dit des que la reserve ne passera pas l'hiver (au plus WARN_WEEKS
-    semaines avant) ou le passera A LA LIMITE (food_verdict "juste"), chaque
-    semaine, A LA FIN DE LA SEMAINE (week_end : la semaine faite ; sa
+    semaines avant) AVEC DES MORTS PREVUES (menaced ; « à la limite », sans
+    un mort, n'est pas une disette : 2026-12-12, tour 8 quater, le testeur de
+    non-regression : en 0.35.0, « Disette » voulait toujours dire des morts),
+    chaque semaine, A LA FIN DE LA SEMAINE (week_end : la semaine faite ; sa
     prevision est celle que la fiche montre, partagee avec l'ecran ;
     2026-12-10, tour 6 quater). Au milieu d'une semaine ("_risk_pending" : la
     collecte pas encore faite), la semaine en cours serait rejouee d'abord
@@ -1515,10 +1517,12 @@ def _risk_disette(self, state, tid):
             return got[1]
         return risk_forecast(state, b, pending)
 
-    head, text = disette_parts(state, tid, forecast_of)
+    hits = disette_hits(state, tid, forecast_of)
+    head, text = disette_parts(state, tid, forecast_of, hits)
     # La ligne du journal (_risks) : un nombre et son sens ; le texte, dans la
-    # bulle.
+    # bulle ; les bandes nommees (_risks : une bande menacee de nouveau se dit).
     state.__dict__["_risk_head"] = head
+    state.__dict__["_risk_bands"] = tuple(b.id for b, _prov in hits)
     return text
 
 
@@ -1530,6 +1534,7 @@ def _risk_disette(self, state, tid):
 DISETTE_HEAD = "Disette : "
 
 _WHO_WORDS = __import__("re").compile(r"^(Disette : )?(?:[Ll]e clan|[Ll]a bande|[Ll]a troupe) (?:de |d')")
+_MORE_WHO = __import__("re").compile(r"; (?:le clan|la bande|la troupe) (?:de |d')")
 
 
 def short_who(text: str) -> str:
@@ -1538,8 +1543,10 @@ def short_who(text: str) -> str:
     de 9 lettres et le moment le plus long debordaient, l'alerte comme la
     nouvelle) : "Nemaemae : -15 cette semaine", "Disette : Nemaemae, -15 ..." ;
     la ligne entiere dans la bulle. L'ecran choisit (render_objectifs, render.
-    draw_toasts) : seulement quand la ligne ne tient pas."""
-    return _WHO_WORDS.sub(lambda m: m.group(1) or "", text, count=1)
+    draw_toasts) : seulement quand la ligne ne tient pas. Chaque bande d'une
+    disette qui en nomme plusieurs (disette_parts : « ... ; la bande d'Urar,
+    −32 en hiver »)."""
+    return _MORE_WHO.sub("; ", _WHO_WORDS.sub(lambda m: m.group(1) or "", text, count=1))
 
 
 def disette_shown_parts(state, tid: int) -> tuple[str, str]:
@@ -1557,30 +1564,50 @@ def disette_shown(state, tid: int) -> str:
 
 
 def disette_text(state, tid: int, forecast_of) -> str:
-    """Le risque de disette d'un peuple : la bande la plus menacee (la
-    reserve vide le plus tot, sinon la plus juste), d'apres forecast_of(bande)
-    (la prevision du monde ou celle de l'ecran) ; sinon la faim deja la."""
+    """Le risque de disette d'un peuple : les bandes menacees (disette_hits,
+    la plus pressee d'abord), d'apres forecast_of(bande) (la prevision du
+    monde ou celle de l'ecran) ; sinon la faim deja la."""
     return disette_parts(state, tid, forecast_of)[1]
 
 
-def disette_parts(state, tid: int, forecast_of) -> tuple[str, str]:
-    """(la ligne, la phrase) du risque de disette (disette_text : la phrase) ;
-    ("", "") sans risque."""
-    bands = _bands(state, tid, village=False)
-    worst = None
-    for b in bands:
+def menaced(prov: dict | None) -> bool:
+    """DES MORTS DE FAIM PREVUES BIENTOT, a la prevision seule (bands.
+    food_verdict "vide", des morts comptes) : ce que la nouvelle « Disette »
+    dit. L'ecran y ajoute le plan d'hiver (objectifs.alarm_of : une bande
+    qui passe quand les autres suivent leur fiche n'est pas une alarme) ; le
+    monde ne lit jamais le plan de l'ecran."""
+    return food_verdict(prov) == "vide" and (prov.get("dead") or 0) > 0
+
+
+def disette_hits(state, tid: int, forecast_of) -> list:
+    """LES BANDES QUE LA DISETTE MENACE, la plus pressee d'abord (le vide le
+    plus proche) : [(bande, prevision)]. CHACUNE (2026-12-12, tour 8 quater,
+    le testeur A : deux bandes menacees, « −31 » et « −32 en hiver », la
+    nouvelle ne nommait que la pire ; le Journal gardait de l'autre « à la
+    limite »)."""
+    hits = []
+    for b in _bands(state, tid, village=False):
         prov = forecast_of(b)
-        verdict = food_verdict(prov)
-        if verdict == "vide":
-            rank = (0, prov["out"])
-        elif verdict == "juste":
-            rank = (1, margin_weeks(prov))
-        else:
-            continue
-        if worst is None or rank < worst[0]:
-            worst = (rank, b, prov)
-    if worst is not None:
-        return food_warning_head(state, worst[1], worst[2]), food_warning_text(state, worst[1], worst[2])
+        if menaced(prov):
+            hits.append(((prov["out"], -prov["short"], b.id), b, prov))
+    return [(b, prov) for _rank, b, prov in sorted(hits, key=lambda h: h[0])]
+
+
+def disette_parts(state, tid: int, forecast_of, hits=None) -> tuple[str, str]:
+    """(la ligne, la phrase) du risque de disette (disette_text : la phrase) ;
+    ("", "") sans risque. SEULEMENT DES MORTS PREVUES (2026-12-12, tour 8
+    quater, le testeur A : « Disette : le clan d'Urraur, à la limite » au
+    Journal, quand sa fiche disait « au plus bas 27 » et que personne ne
+    devait mourir ; la limite se dit dans la colonne et la barre, pas en
+    disette) : chaque bande menacee (disette_hits), ses morts et leur
+    saison : « le clan d'Urraur, −31 en hiver ; la bande d'Urar, −32 en
+    hiver »."""
+    bands = _bands(state, tid, village=False)
+    if hits is None:
+        hits = disette_hits(state, tid, forecast_of)
+    if hits:
+        head = " ; ".join(food_warning_head(state, b, prov) for b, prov in hits)
+        return head, " ".join(food_warning_text(state, b, prov) for b, prov in hits)
     pop = sum(b.population for b in bands)
     # Des morts recents ET une reserve vide (2026-12-08, troisieme tour : une
     # bande reunie a une autre, ou qui a refait sa reserve, n'a plus "les
@@ -1616,14 +1643,8 @@ def dead_moment(prov: dict) -> str:
     walk = prov.get("walk") or 0
     if walk and out <= walk:
         return "en chemin"
+    # Vide a l'entree de l'hiver (when_empty) : ses morts se disent avec lui.
     season = MOMENTS.get(when_empty(prov, True, short=True))
-    if season == "avant l'hiver" and out >= (prov.get("winter_in") or 0) - 1 and _short_into_winter(prov):
-        # LES MORTS D'UN MANQUE QUI DURE L'HIVER (2026-12-12, tour 8 ter, le
-        # testeur B : « −43 avant l'hiver » la semaine 20, « −43 en hiver »
-        # la semaine 21, pour le meme manque) : vide la derniere semaine de
-        # l'automne, elle meurt de faim l'hiver ; ses morts se disent avec
-        # lui. Vide plus tot, ses morts commencent avant : pas « en hiver ».
-        season = "en hiver"
     if out <= 1:
         # Vide cette semaine, en hiver ou au printemps maigre : les morts
         # tombent semaine apres semaine jusqu'a ce que la collecte nourrisse
@@ -1685,9 +1706,16 @@ def when_empty(prov: dict, clan: bool, short: bool = False) -> str:
         return ", au printemps maigre" if short else f", au printemps, avant que la collecte ne {it} nourrisse de nouveau"
     if out is None or start is None:
         return ""
-    if out <= start:
+    if out <= start and not (out >= start - 1 and _short_into_winter(prov)):
         return ", avant même l'hiver"
     if out <= start + 1:
+        # LES MORTS D'UN MANQUE QUI DURE L'HIVER (2026-12-12, tour 8 ter, le
+        # testeur B : « −43 avant l'hiver » la semaine 20, « −43 en hiver »
+        # la semaine 21, pour le meme manque) : vide la derniere semaine de
+        # l'automne, elle meurt de faim l'hiver. LE VIDE ET SES MORTS, LES
+        # MEMES MOTS (2026-12-12, tour 8 quater : « Vide dans 6 sem., avant
+        # même l'hiver » dans la bulle, « −54 en hiver » sur la fiche ; la
+        # regle etait dans dead_moment seulement) : « à l'entrée de l'hiver ».
         # LA PREMIERE SEMAINE DE L'HIVER (2026-12-12, tour 8 ter, le testeur
         # B : « vide dans 25 sem., en plein hiver », vide une semaine plus
         # tot, encore en automne) : a une semaine pres, c'est l'entree de
@@ -1987,7 +2015,21 @@ LAND_APART = 3
 
 
 def _passes(f: dict | None) -> bool:
+    """Aucun mort prevu (a la limite comprise)."""
     return f is not None and (f["out"] is None or f["short"] < 1)
+
+
+def _safe(f: dict | None) -> bool:
+    """ELLE PASSE, ET L'ECRAN LE DIRA (bands.food_verdict "tient" : pas « à la
+    limite »). LE CONSEIL COMPTE CE QUE LA BANDE QUI RESTE VIVRA (2026-12-12,
+    tour 8 quater, le testeur B : « une moitie a chaque repere », le clan
+    qui restait au campement « passait » pour le plan, a moins d'une semaine
+    de vivres ; sa fiche disait « à la limite », et la semaine d'apres
+    « −2 au printemps » et « Pause : faim » de nouveau) : une bande que le
+    plan laisse ou elle est doit passer avec sa marge ; a la limite, le plan
+    cherche mieux (une terre, scinder), et sinon le dit (_stay_tip, la
+    moitie qui reste : « à la limite »)."""
+    return f is not None and _passes(f) and food_verdict(f) not in ("juste", "vide", "loin")
 
 
 def _winter_prods(world, herd: bool, know) -> dict:
@@ -2270,13 +2312,21 @@ def _plan_steps(state, tid: int, steady: bool = False):
             # Reunie a une autre par le conseil de celle-ci.
             continue
         prov = views[b.id]
+        tight = None
         if moves:
-            passes = _passes((yield from forecast_steps(vs, vs.bands[b.id])))
+            f = yield from forecast_steps(vs, vs.bands[b.id])
             yield
-            if passes:
+            if _safe(f):
                 plan[b.id] = [_stay_tip(state, b, moves)]
                 continue
-        plan[b.id], vs = yield from _band_plan_steps(state, vs, b, prov, reserved, moves, _old_aims(before.get(b.id)))
+            if _passes(f):
+                # A LA LIMITE, LES AUTRES PARTIS : elle cherche mieux d'abord ;
+                # sinon « gardez-la ici », a la limite, dit (_stay_tip).
+                tight = f
+        tips, vs = yield from _band_plan_steps(state, vs, b, prov, reserved, moves, _old_aims(before.get(b.id)))
+        if tight is not None and b.id not in moves:
+            tips = [_stay_tip(state, b, moves, tight)] + tips
+        plan[b.id] = tips
     return plan
 
 
@@ -2432,13 +2482,26 @@ def _split(state, vs, b, prov, reserved) -> dict | None:
     return drain(_split_steps(state, vs, b, prov, reserved))
 
 
-def _split_steps(state, vs, b, prov, reserved, prefer=()):
+def _split_steps(state, vs, b, prov, reserved, prefer=(), deep: bool = False):
     """SCINDER, EN DISANT OU VA CHAQUE MOITIE (split_band : la plus grande
     garde la bande, l'autre est un clan nouveau, au meme point), seulement si
     ainsi menees les deux passent l'hiver : la grande d'abord (comme le plan
     les prendra une fois scindees : la plus pressee, puis la plus ancienne),
-    puis l'autre, qui reste si elle passe une fois la premiere partie."""
-    if not can_split(state, b.id):
+    puis l'autre, qui reste si elle passe une fois la premiere partie.
+    Chaque moitie : elle reste si elle y passe avec sa marge (_safe) ; sinon
+    une terre ; sinon, une fois, ELLE SE SCINDE A SON TOUR (deep : un quart a
+    chaque repere) ; sinon elle reste si elle passe a la limite (dit) ; sinon
+    rien. SCINDER EN TROIS (2026-12-12, tour 8 quater, le testeur B : une
+    bande de 79, « −55 en hiver », quinze semaines sans un conseil ; coupee
+    en deux, aucune moitie ne trouvait de terre, et le plan s'arretait la ;
+    coupee en trois a la main, elle passait) : le conseil dit les deux
+    gestes, "again" (la moitie a scinder encore : l'ecran la choisit apres
+    le premier, partie_carte.MapInput.band_action), et le plan refait apres
+    le premier propose le second (le meme calcul, sur la meme partie)."""
+    if deep:
+        if b.population < SPLIT_MIN_POP:
+            return None
+    elif not can_split(state, b.id):
         return None
     moved = b.population // 2
     share = b.stock * moved / b.population
@@ -2452,13 +2515,14 @@ def _split_steps(state, vs, b, prov, reserved, prefer=()):
     one.population, one.stock = b.population - moved, b.stock - share
     two = _walking(vs.bands[b.id], ())
     # Le clan nouveau : mene par le premier ancien (chiefs.on_split), sinon
-    # par un inconnu (sans trait).
-    two.id, two.population, two.stock = -1 - b.id, moved, share
+    # par un inconnu (sans trait). Une moitie de moitie : un autre numero
+    # (jamais celui d'une vraie bande).
+    two.id = -1 - b.id if not deep else -100000 - b.id
+    two.population, two.stock = moved, share
     two.leader = b.notables[0] if b.notables else None
     two.notables = list(b.notables[1:])
     after = _virtual(vs, put=[one, two])
     taken = list(reserved)
-    lands = []
     # Dans l'ordre ou le plan les prendra une fois scindees (_trouble : la
     # plus pressee ; a egalite, la plus ancienne, celle qui garde le nom).
     ranks = {}
@@ -2466,50 +2530,130 @@ def _split_steps(state, vs, b, prov, reserved, prefer=()):
         ranks[h.id] = (_trouble(state, h, (yield from forecast_steps(after, h))) or (9,), 0 if h is one else 1)
         yield
     halves = sorted((one, two), key=lambda h: ranks[h.id])
+    # Scinder encore : une bande de plus pour le peuple, chaque fois (son
+    # plafond).
+    room = 0 if deep else max_bands_of(state, b.tribe_id) - tribe_band_count(state, b.tribe_id) - 1
     # QUELLE MOITIE PART (2026-12-10, tour 7, le testeur : apres Scinder, la
     # fiche montrait la moitie qui reste, quatre fois sur quatre) : "goes",
     # 0 la moitie qui garde la bande, 1 le clan nouveau (split_band), dans
     # l'ordre du plan ; l'ecran choisit la premiere (Play.band_action).
-    goes = []
+    goes, fates, again, subs = [], {}, [], {}
     for half in halves:
+        idx = 0 if half is one else 1
         f = yield from forecast_steps(after, after.bands[half.id])
         yield
-        if _passes(f):
-            lands.append(None)
+        if _safe(f):
+            fates[idx] = "reste"
             continue
         land = yield from _land_search_steps(after, after.bands[half.id], f, taken, prefer)
-        if land is None:
-            return None
-        taken.append(land["hex"])
-        lands.append(land)
-        goes.append(0 if half is one else 1)
-        after = _virtual(after, put=[_walking(after.bands[half.id], land["path"])])
-    if lands[0] is None and lands[1] is None:
-        return None
-    lands = sorted(lands, key=lambda land: land is None)
-    _who, it, _she = _name(state, b)
-    marks, wheres = [], []
-    for land in lands:
-        if land is None:
+        if land is not None:
+            taken.append(land["hex"])
+            fates[idx] = land
+            goes.append(idx)
+            after = _virtual(after, put=[_walking(after.bands[half.id], land["path"])])
             continue
-        wheres.append(_where(state.world, b, land))
+        if room > len(again):
+            got = yield from _split_steps(state, after, after.bands[half.id], f, taken, prefer, deep=True)
+            if got is not None:
+                again.append(idx)
+                subs[idx] = got
+                fates[idx] = "encore"
+                taken += [m["hex"] for m in got["marks"]]
+                after = _virtual(after, put=got["put"])
+                continue
+        if _passes(f):
+            # Elle passe, a la limite, et rien ne fait mieux : dit.
+            fates[idx] = "limite"
+            continue
+        return None
+    if not goes and not again:
+        return None
+    _who, it, _she = _name(state, b)
+    # Les reperes : ceux des moities qui partent d'abord (split_orders les
+    # lit dans l'ordre de "goes"), puis ceux des quarts.
+    marks = []
+    for idx in goes:
+        land = fates[idx]
         # "verdict" : l'hiver de la moitie la-bas, ce que le survol du repere
         # promet (objectifs.advice_chips).
         marks.append({"hex": land["hex"], "weeks": max(1, land["weeks"]), "dead": land.get("dead", 0), "who": b.id, "half": True, "verdict": land.get("verdict")})
-    if len(wheres) > 1:
-        parts = f"une moitié {wheres[0]}, l'autre {wheres[1].replace('au repère', 'à l autre repère')}".replace("l autre", "l'autre")
-    else:
-        parts = f"une moitié {wheres[0]}, l'autre reste ici"
+    for idx in again:
+        for mark in subs[idx]["marks"]:
+            marks.append({**mark, "who": b.id, "half": False, "quarter": True})
+    # Les parts, la ou le conseil les met (les bandes d'apres du plan les
+    # voient la : _band_plan_steps).
+    ids = []
+    for idx, h in enumerate((one, two)):
+        ids += [x.id for x in subs[idx]["put"]] if idx in subs else [h.id]
+    tip = {"kind": "scinder", "icon": "scinder", "marks": marks, "put": [after.bands[i] for i in ids], "goes": goes}
+    if deep:
+        # La moitie d'une moitie : ses mots, ceux du conseil d'en haut.
+        tip["fates"] = [fates[0 if h is one else 1] for h in halves]
+        return tip
+    # "again" : la premiere moitie a scinder encore (l'ecran la choisit apres
+    # le premier geste) ; "agains" : toutes.
+    tip["again"] = again[0] if again else None
+    tip["agains"] = list(again)
+    tip.update(_split_words(state, b, it, halves, one, fates, subs))
+    return tip
+
+
+def _split_words(state, b, it: str, halves, one, fates: dict, subs: dict) -> dict:
+    """LES MOTS D'UN CONSEIL DE SCINDER (_split_steps) : "text", "short",
+    "line". Chaque part dit ou elle va (le premier repere « au repère », les
+    autres « à un autre repère ») ; « à la limite » quand une part reste a
+    moins d'une semaine de vivres (_safe) ; scinder en trois ou en quatre
+    dit les gestes."""
+    world = state.world
+    marked = [0]
+
+    def where(fate) -> str:
+        if fate in ("reste", "limite"):
+            return "reste ici" + (", à la limite" if fate == "limite" else "")
+        w = _where(world, b, fate)
+        if marked[0]:
+            w = w.replace("au repère", "à un autre repère" if len(subs) else "à l'autre repère", 1)
+        marked[0] += 1
+        return w
+
+    order = [(0 if h is one else 1) for h in halves]
+    tight = any(fates[i] == "limite" for i in order) or any("limite" in sub["fates"] for sub in subs.values())
+    if not subs:
+        lands = [fates[i] for i in order if isinstance(fates[i], dict)]
+        stays = [fates[i] for i in order if not isinstance(fates[i], dict)]
+        parts = [f"une moitié {where(lands[0])}"] + [f"l'autre {where(lands[1] if len(lands) > 1 else stays[0])}"]
+        end = "celle qui part passerait l'hiver" if tight else "les deux passeraient l'hiver"
+        short = "Scinder : une moitié à chaque repère" if len(lands) > 1 else "Scinder : une moitié au repère"
+        line = f"scindez-{it} : une moitié au repère" + (", l'autre à l'autre" if len(lands) > 1 else ", l'autre reste ici")
+        return {"text": f"scindez-{it} : {', '.join(parts)} ; {end}", "short": short, "line": line}
+    # SCINDER EN TROIS OU EN QUATRE : les moities a scinder encore d'abord.
+    parts = []
+    groups = 0
+    for i in order:
+        if i in subs:
+            groups += 2
+            parts += [f"un quart {where(fate)}" for fate in subs[i]["fates"]]
+    for i in order:
+        if i not in subs:
+            groups += 1
+            parts.append(f"l'autre moitié {where(fates[i])}")
+    many = marked[0]
+    word = "trois" if groups == 3 else "quatre"
+    again = "une moitié" if len(subs) == 1 else "chaque moitié"
+    end = "les autres passeraient l'hiver" if tight else "toutes passeraient l'hiver"
+    stays = any(fates[i] in ("reste", "limite") for i in order if i not in subs) or any(
+        f in ("reste", "limite") for sub in subs.values() for f in sub["fates"])
     return {
-        "kind": "scinder", "icon": "scinder", "marks": marks, "put": [after.bands[one.id], after.bands[two.id]], "goes": goes,
-        "text": f"scindez-{it} : {parts} ; les deux passeraient l'hiver",
-        "short": "Scinder : une moitié au repère" if len(marks) == 1 else "Scinder : une moitié à chaque repère",
-        "line": f"scindez-{it} : une moitié au repère" + (", l'autre à l'autre" if len(marks) > 1 else ", l'autre reste ici"),
+        "text": f"scindez-{it} en {word} (Scinder, puis Scinder encore {again}) : {', '.join(parts)} ; {end}",
+        "short": f"Scinder en {word} : " + (f"{many} repères" if many > 1 else "un repère"),
+        "line": f"scindez-{it} en {word} : " + ("une part à chaque repère" if many > 1 else "une part au repère") + (", une reste ici" if stays else ""),
     }
 
 
-def _stay_tip(state, b, moves) -> dict:
-    """Une bande qui passe l'hiver des que les autres suivent leur conseil."""
+def _stay_tip(state, b, moves, tight: dict | None = None) -> dict:
+    """Une bande qui passe l'hiver des que les autres suivent leur conseil ;
+    tight : sa prevision, les autres partis, A LA LIMITE (_safe : aucun
+    geste ne fait mieux ; le conseil le dit, et son plus bas)."""
     _who, it, she = _name(state, b)
     world = state.world
     reach = 2 * FORAGE_RADIUS + 2
@@ -2518,12 +2662,19 @@ def _stay_tip(state, b, moves) -> dict:
         if i in state.bands and i != b.id and hex_distance_wrapped(state.bands[i].position, b.position, world.width, world.wrap_x) <= reach
     ]
     names = " et ".join(_name(state, o)[0] for o in others[:2]) or "les autres bandes"
+    after = f"quand {names} aur{'ont' if len(others) > 1 else 'a'} suivi {'leurs fiches' if len(others) > 1 else 'sa fiche'}"
+    if tight is not None:
+        # A LA LIMITE (2026-12-12, tour 8 quater) : le plan ne la dit jamais
+        # « passera l'hiver » quand sa fiche dira « à la limite ».
+        text = f"gardez-{it} ici : {she} sera à la limite {after} (au plus bas environ {tight['low']} vivres) ; aucun geste ne fait mieux"
+    else:
+        text = f"gardez-{it} ici : {she} passera l'hiver {after}"
     return {
         # Qui doit suivre sa fiche pour qu'elle passe (objectifs.waiting_on :
         # la fiche le dit au lieu des morts d'une bande qui resterait seule).
-        "names": names, "many": len(others) != 1,
+        "names": names, "many": len(others) != 1, "tight": tight is not None, "low": tight["low"] if tight is not None else None,
         "kind": "rester", "icon": "camp", "marks": [],
-        "text": f"gardez-{it} ici : {she} passera l'hiver quand {names} aur{'ont' if len(others) > 1 else 'a'} suivi {'leurs fiches' if len(others) > 1 else 'sa fiche'}",
+        "text": text,
         "short": "Rester ici",
         "line": f"gardez-{it} ici : les autres suivent leur fiche" if len(others) > 1 else f"gardez-{it} ici : {names} suit sa fiche",
     }
@@ -2570,17 +2721,17 @@ def loss_words(prov: dict) -> str:
     """LE RISQUE D'UNE RESERVE EN DONNEES (la ligne d'une nouvelle, d'une
     alerte ; 2026-12-10, tour 7 : une ligne au plus, mesuree a la largeur des
     nouvelles et de la colonne) : "-13 en hiver", "-3 au printemps", "-2 en
-    chemin", "-1 cette semaine", "a la limite (-1)", "a la limite". Le moment
+    chemin", "-1 cette semaine", "a la limite". Le moment
     est celui de la fiche (dead_moment) ; les semaines sont sur la fiche et
-    dans la bulle."""
+    dans la bulle. "a la limite" : aucun mort prevu."""
     out, dead = prov.get("out"), prov.get("dead", 0)
-    tight = food_verdict(prov) == "juste"
     if out is None:
-        return "à la limite" if tight else ""
+        # A LA LIMITE : aucun mort prevu (bands.food_verdict "juste" ; un
+        # manque, si petit soit-il, se dit avec ses morts : 2026-12-12, tour
+        # 8 quater).
+        return "à la limite" if food_verdict(prov) == "juste" else ""
     if emptied(prov):
         return f"−{dead} cette semaine" if dead else "réserve vide"
-    if tight:
-        return f"à la limite (−{dead})" if dead else "à la limite"
     moment = dead_moment(prov)
     return f"−{dead} {moment}" if dead else f"vide {moment}"
 
@@ -2609,11 +2760,8 @@ def food_warning_text(state, band, prov: dict) -> str:
     il = "elle" if fem else "il"
     out = prov["out"]
     walk = prov.get("walk") or 0
-    if food_verdict(prov) == "juste":
-        if out is None:
-            what = f"à la limite (au plus bas environ {prov['low']} vivres, {low_when(prov, short=False)})"
-        else:
-            what = f"à la limite (vide dans environ {francais.nombre(out, 'semaine')})"
+    if out is None:
+        what = f"à la limite (au plus bas environ {prov['low']} vivres, {low_when(prov, short=False)})"
     elif emptied(prov):
         what = "réserve vide, la faim vient cette semaine" + (" (en chemin)" if walk else "")
     elif walk and out <= walk:
@@ -2646,15 +2794,46 @@ def low_words(prov: dict) -> str:
     """Le plus bas de la prevision, en mots : "386 vivres", et ", campement
     compris" quand la reserve du lieu y est comptee (bands.provisions
     "larder" ; 2026-12-08, tour 5, en jouant : la jauge disait 157 et la
-    ligne "au plus bas, environ 386 vivres (maintenant)")."""
+    ligne "au plus bas, environ 386 vivres (maintenant)"). Partage avec
+    d'autres bandes : sa part (larder_share) ; QUI D'AUTRE Y MANGE se dit a
+    la suite (sharers_line)."""
     words = f"{prov['low']} vivres"
     if prov.get("larder", 0) >= 1:
-        shared = prov.get("larder_mates", 0) >= 1
-        if prov.get("larder_kind") == "camp":
-            words += ", sa part du campement comprise" if shared else ", campement compris"
-        else:
-            words += ", sa part de la cache comprise" if shared else ", cache comprise"
+        words += ", campement compris" if prov.get("larder_kind") == "camp" else ", cache comprise"
     return words
+
+
+def sharers_line(state, prov: dict | None) -> str:
+    """PARTAGE, QUI D'AUTRE Y MANGE (2026-12-12, tour 8 quater ; le testeur A
+    : « au plus bas 277 vivres, sa part de la cache comprise », qui d'autre
+    a une part ? ; le testeur B : Deposer faisait tomber le plus bas de 40 a
+    19, et rien ne disait que le clan voisin mangeait aussi au campement) :
+    " Le clan de Raar y mange aussi." quand la prevision compte un lieu
+    partage (bands.provisions "larder_with") ; "" sinon."""
+    who = sharers_words(state, prov) if prov is not None and prov.get("larder", 0) >= 1 else ""
+    if not who:
+        return ""
+    many = " et " in who or who[:1].isdigit()
+    return f" {who[:1].upper()}{who[1:]} y {'mangent' if many else 'mange'} aussi."
+
+
+def sharers_words(state, prov: dict | None) -> str:
+    """LES AUTRES BANDES QUI MANGENT LA RESERVE DU LIEU (bands.provisions
+    "larder_with") : "le clan de Raar", "la bande d'Ilta et le clan de
+    Raar", "3 autres bandes" ; "" : personne (ou pas de partie). Une bande
+    qui s'en va (une marche : son chemin) n'y mange pas (2026-12-12, tour 8
+    quater, joue sur la bande de 78 du testeur B : scindee en quatre, celle
+    qui reste lisait « 3 autres bandes y mangent aussi », les trois en route
+    vers leur repere ; la prevision, elle, ne leur donnait rien : rien ne
+    leur manque la ou elles vont)."""
+    if state is None or prov is None:
+        return ""
+    ids = [i for i in prov.get("larder_with") or () if i in state.bands and state.bands[i].population > 0 and not state.bands[i].path]
+    if not ids:
+        return ""
+    if len(ids) > 2:
+        return francais.nombre(len(ids), "autre bande", "autres bandes")
+    return " et ".join(_name(state, state.bands[i])[0] for i in ids)
 
 
 def _risk_mal(self, state, tid):
@@ -2923,7 +3102,8 @@ def _risks_steps(state, only: tuple | None = None, pending: bool = False, share:
     # ("_risk_quick" : winter_tips).
     if not pending:
         for tid in watched:
-            if not _note_due(state, "disette", tid):
+            ids = [b.id for b in _bands(state, tid, village=False) if b.id in seen and menaced(seen[b.id][1])]
+            if not _note_due(state, "disette", tid) and not _new_menaced(state, tid, ids):
                 continue
             state.__dict__["_risk_quick"] = True
             try:
@@ -2961,6 +3141,16 @@ def _risks(state, only: tuple | None = None) -> None:
             if spec.kind != CRISE or sid in living or (only is not None and sid not in only):
                 continue
             due = _note_due(state, sid, tid)
+            if sid in WEEKLY_RISKS and not due:
+                # UNE BANDE MENACEE DE NOUVEAU SE DIT (2026-12-12, tour 8
+                # quater, le testeur A : a l'an 5, Urraur menace apres Urar,
+                # et la nouvelle ne le nommait pas ; le testeur B : le clan
+                # de Maeeta retombait dans la faim, le temps s'arretait, et
+                # rien au Journal) : chaque bande a sa memoire, comme la
+                # faim qui arrete le temps (partie.Play._hunger_warning).
+                seen = state.__dict__.get("_risk_seen") or {}
+                ids = [b.id for b in _bands(state, tid, village=False) if b.id in seen and menaced(seen[b.id][1])]
+                due = _new_menaced(state, tid, ids)
             if not due:
                 # Pas de nouvelle : le texte du bandeau, sans le plan d'hiver
                 # (_risks_steps ; l'ecran dit le sien : disette_shown).
@@ -2971,6 +3161,13 @@ def _risks(state, only: tuple | None = None) -> None:
             finally:
                 state.__dict__.pop("_risk_quick", None)
             head = state.__dict__.pop("_risk_head", None)
+            named = state.__dict__.pop("_risk_bands", ())
+            if sid in WEEKLY_RISKS:
+                # La memoire de chaque bande s'efface la semaine ou elle n'est
+                # plus menacee : quand elle le redevient, elle se dit.
+                mark = f"risque:{sid}:{tid}:"
+                for key in [k for k in last if k.startswith(mark) and int(k[len(mark):]) not in named]:
+                    last.pop(key)
             if not text:
                 if sid in WEEKLY_RISKS:
                     # UNE FAIM QUI REVIENT SE DIT DE NOUVEAU (2026-12-12, tour 8
@@ -2988,6 +3185,8 @@ def _risks(state, only: tuple | None = None) -> None:
             found.append([sid, text])
             if due:
                 last[f"risque:{sid}:{tid}"] = state.tick_count
+                for bid in named:
+                    last[f"risque:{sid}:{tid}:{bid}"] = state.tick_count
                 # UNE LIGNE, LE DETAIL DANS LA BULLE (2026-12-10, tour 7, le
                 # testeur : cinq lignes dans les nouvelles et le journal) : la
                 # disette dit qui, combien et quand (DISETTE_HEAD) ; les
@@ -2997,6 +3196,13 @@ def _risks(state, only: tuple | None = None) -> None:
         if found:
             out[tid] = sorted(found)
     state.situation_risks = out
+
+
+def _new_menaced(state, tid: int, ids) -> bool:
+    """Une de ces bandes menacees (menaced) n'a pas ete nommee par la
+    nouvelle « Disette » depuis qu'elle l'est (_risks)."""
+    last = state.situation_last
+    return any(f"risque:disette:{tid}:{bid}" not in last for bid in ids)
 
 
 def _note_due(state, sid: str, tid: int) -> bool:

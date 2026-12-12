@@ -2632,7 +2632,10 @@ def test_a_band_at_the_limit_with_no_death_ahead_does_not_stop_time(monkeypatch)
     say = _food(monkeypatch, "juste", 0, out=None)
     play = _play(st)
     assert _run(play, 4) == 4 and not st.clock.paused, ("à la limite, personne ne meurt : pas d'arrêt", play.pause_why)
-    say["dead"] = 3
+    # Un manque prevu, si petit soit-il, se dit par ses morts : « vide »
+    # (bands.food_verdict, 2026-12-12, tour 8 quater ; « à la limite » veut
+    # dire sans un mort).
+    say.update(verdict="vide", dead=3, out=10)
     _run(play, 3)
     assert st.clock.paused and play.pause_why == ("famine", band.id), "des morts prévues : l'arrêt"
 

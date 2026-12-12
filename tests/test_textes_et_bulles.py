@@ -677,7 +677,7 @@ def test_a_clan_short_of_food_is_said_du_clan_and_il(monkeypatch):
     clan = next(b for b in clans if not chiefs.is_chief_band(st, b))
     assert clan.leader is not None
     real = objectifs.provisions
-    # Un vrai manque (plus que "a la limite" : bands.SHORT_TIGHT).
+    # Un vrai manque (des morts prevues, plus que "a la limite" : bands.food_verdict).
     monkeypatch.setattr(objectifs, "provisions", lambda state, band, troops=False: {**real(state, band, troops), "out": 5, "short": 3 + clan.population} if band.id == clan.id else real(state, band, troops))
     monkeypatch.setattr(objectifs, "short_now", lambda band, warn: True)
     # Le plan d'hiver vient de la vraie prevision : sans lui (« gardez-le

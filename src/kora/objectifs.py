@@ -665,7 +665,8 @@ def _food_state(state, tid: int) -> dict:
         if hunger == "famine":
             # band_hunger : des morts recents ET la collecte d'ici ne suffit pas.
             starving.append(band)
-        elif verdict == "vide":
+        elif view is not None and alarm_of(view["verdict"], prov, view.get("waits")) == "morts":
+            # L'alarme de la fiche (alarm_of : des morts prevues bientot).
             soon.append((band, prov))
         elif verdict == "juste":
             tight.append((band, prov))
@@ -756,14 +757,12 @@ def _food_state(state, tid: int) -> dict:
     if dearth:
         return done("alerte", f"Disette en vue à {dearth[0][0]} : le grenier ne tiendra pas jusqu'à la récolte. " + _cap(village_advice()) + ".")
     if tight:
+        # A la limite : aucun mort prevu (bands.food_verdict "juste").
         band, prov = min(tight, key=lambda bp: margin_weeks(bp[1]))
-        if prov["out"] is None:
-            low = f"au plus bas, il lui restera environ {situations.low_words(prov)}, moins d'une semaine"
-        else:
-            low = f"sa réserve tomberait à zéro dans {francais.environ(prov['out'], 'semaine')}"
+        low = f"au plus bas, il lui restera environ {situations.low_words(prov)}, moins d'une semaine"
         il = she(band)
         where = f"là où {who(band)} va{_arrive(prov)}" if prov.get("walk") else f"si {who(band)} reste où {il} est"
-        return done("alerte", f"À la limite : {where}, {low}. Un imprévu et la faim viendra." + nomad_advice(band, prov))
+        return done("alerte", f"À la limite : {where}, {low}.{situations.sharers_line(state, prov)} Un imprévu et la faim viendra." + nomad_advice(band, prov))
     if later:
         band, prov = min(later, key=lambda bp: bp[1]["out"])
         return done("info", f"La réserve {francais.de_le(who(band))} ne passerait pas l'hiver qui vient, {stay(band, prov)} : vide dans {francais.environ(prov['out'], 'semaine')}. Le temps d'y penser." + nomad_advice(band, prov))
@@ -817,7 +816,7 @@ def band_food(state, band) -> dict | None:
 # au printemps » et conseillait Scinder ; ni l'alerte de gauche, ni le jeton,
 # ni la barre du haut, ni l'arret ne le disaient avant la semaine 17 : chacun
 # avait sa regle). UNE REGLE (alarm_of) : des morts de faim prevues BIENTOT
-# (bands.food_verdict "vide", ou "juste" avec un manque : d'ici WARN_WEEKS
+# (bands.food_verdict "vide" : un manque, si petit soit-il ; d'ici WARN_WEEKS
 # semaines, ou l'hiver qui l'amene commence d'ici la), ou la faim qui tue
 # deja ("faim"). Pas une alarme : « loin » (le temps d'y penser, dit sans
 # alarme), la bande qui passe quand les autres suivent leur fiche
@@ -826,9 +825,11 @@ def band_food(state, band) -> dict | None:
 # sa bulle (food_chips, food_rows), la pastille du jeton (Renderer.
 # _band_marks, avec la faim d'aujourd'hui) et l'arret (Play._hunger_warning,
 # avec un geste du plan d'hiver) la lisent ; l'alerte de la colonne
-# (_alertes) et la barre du haut (_food_state) disent, avec leurs mots, tout
-# « vide », « juste » et la faim qui tue : toute alarme (un test regarde les
-# cinq la meme semaine).
+# (_alertes) et la barre du haut (_food_state) aussi (2026-12-12, tour 8
+# quater, le testeur A : l'alerte disait « réserve à la limite » quand la
+# fiche disait en rouge « −2 au printemps ») : une alarme s'y dit par ses
+# morts et leur saison (situations.loss_words), la limite sans mort par
+# « à la limite » (un test regarde les cinq la meme semaine).
 def alarm_of(verdict: str, prov: dict | None, waits=None) -> str:
     """"tue" (la faim tue deja), "morts" (des morts prevues bientot), ""
     (rien de pressant : voir plus haut). verdict : celui de band_food
@@ -837,7 +838,7 @@ def alarm_of(verdict: str, prov: dict | None, waits=None) -> str:
         return "tue"
     if waits is not None or prov is None:
         return ""
-    if verdict in ("vide", "juste") and (prov.get("dead") or 0) > 0:
+    if verdict == "vide" and (prov.get("dead") or 0) > 0:
         return "morts"
     return ""
 
@@ -866,12 +867,12 @@ def waiting_on(tips) -> dict | None:
     « gardez-la ici » (situations._stay_tip : le plan l'a vue passer l'hiver,
     les autres partis). La fiche, la bulle, la colonne et la barre disent
     alors ce que le plan donne (elle passe l'hiver quand X aura suivi sa
-    fiche), et ses morts « sinon » ; aucune alerte. {"names", "many"} ou
-    None."""
+    fiche), et ses morts « sinon » ; aucune alerte. {"names", "many",
+    "tight" (elle sera a la limite : situations._stay_tip), "low"} ou None."""
     tip = tips[0] if tips else None
     if tip is None or tip.get("kind") != "rester":
         return None
-    return {"names": tip.get("names") or "les autres bandes", "many": tip.get("many", True)}
+    return {"names": tip.get("names") or "les autres bandes", "many": tip.get("many", True), "tight": bool(tip.get("tight")), "low": tip.get("low")}
 
 
 def wait_words(wait: dict) -> str:
@@ -996,11 +997,16 @@ def _band_food(state, band) -> dict | None:
     # LE PLAN DONNE QU'ELLE PASSE, LES AUTRES PARTIS (waiting_on) : ce que
     # le plan donne, pas une alerte.
     wait = waiting_on(tips) if verdict in ("vide", "juste", "loin") else None
-    if wait is not None:
+    if wait is not None and wait["tight"]:
+        # A la limite, les autres partis (situations._safe) : dit, sans alarme.
+        tone, note = "alerte", "limite si les autres partent" if wait["many"] else "limite si l'autre part"
+    elif wait is not None:
         tone, note = "info", "passe si les autres partent" if wait["many"] else "passe si l'autre part"
     record = population.famine_line(band, state.tick_count - 1)
     line = _food_line(state, band, prov, verdict, record)
-    if wait is not None:
+    if wait is not None and wait["tight"]:
+        line = f"À la limite {wait_words(wait)} : au plus bas environ {wait['low']} vivres."
+    elif wait is not None:
         line = f"Passe l'hiver {wait_words(wait)}."
     chips = food_chips(state, band, prov, verdict, tips)
     rows = food_rows(state, band, prov, verdict, tips, record)
@@ -1012,7 +1018,19 @@ def _band_food(state, band) -> dict | None:
     if dry and prov.get("next") is not None:
         now = prov["next"]
     gap = need - now
-    if gap >= 0.5:
+    nxt = prov.get("next")
+    if gap >= 0.5 and verdict not in ("vide", "faim"):
+        # LE ROUGE DE LA COLLECTE SUIT LA PREVISION (2026-12-12, tour 8
+        # quater, le testeur B : apres Scinder, « Collecte 19/23, il manque
+        # 4 / sem. » en rouge a cote de « passe l'hiver » ; la semaine
+        # d'apres, l'autre moitie partie, 37/23) : la reserve couvre ce
+        # manque, ou il ne dure pas (la prevision : la semaine prochaine,
+        # assez) ; orange, et dit.
+        if nxt is not None and nxt >= need - 0.5 and not walk:
+            c_tone, c_note = "alerte", f"−{gap:.0f} cette semaine"
+        else:
+            c_tone, c_note = "alerte", f"il manque {gap:.0f} / sem."
+    elif gap >= 0.5:
         c_tone, c_note = "mauvais", f"il manque {gap:.0f} / sem."
     elif prov["winter_in"] and winter < need:
         c_tone, c_note = "alerte", f"l'hiver : {winter:.0f} / sem."
@@ -1054,12 +1072,9 @@ def _food_line(state, band, prov, verdict, record) -> str:
     if verdict == "vide" and emptied(prov):
         return "Réserve vide : la faim vient cette semaine."
     if verdict == "juste":
-        if prov["out"] is not None:
-            clan = she != "elle"
-            # « sem. » : la ligne tient a cote des pastilles (2026-12-11, tour 8
-            # bis : « ... 26 semaines, au printemps maigre » coupee de 6 pixels).
-            return f"À la limite : sa réserve tomberait à zéro dans environ {prov['out']} sem.{situations.when_empty(prov, clan, short=True)}."
-        return f"À la limite : au plus bas environ {situations.low_words(prov)} ({situations.low_when(prov, short=False)})."
+        # A la limite : aucun mort prevu (un manque se dit avec ses morts :
+        # bands.food_verdict, 2026-12-12, tour 8 quater).
+        return f"À la limite : au plus bas environ {situations.low_words(prov)} ({situations.low_when(prov, short=False)}).{situations.sharers_line(state, prov)}"
     dip = dip_parts(prov)
     if dip is not None and verdict in ("vide", "loin", "tient"):
         # LE CREUX D'ABORD : il vient avant l'hiver, et il passe.
@@ -1093,7 +1108,7 @@ def _food_line(state, band, prov, verdict, record) -> str:
         return f"L'hiver prochain : au plus bas environ {prov['low']} vivres ({situations.low_when(prov, short=False)})."
     if prov["winter_in"] is None:
         return f"La collecte {there} {it} nourrit toute l'année."
-    return f"Au plus bas, environ {situations.low_words(prov)} ({situations.low_when(prov, short=False)})."
+    return f"Au plus bas, environ {situations.low_words(prov)} ({situations.low_when(prov, short=False)}).{situations.sharers_line(state, prov)}"
 
 
 # Le point vise d'un survol, garde a un quart de lieu pres (points.FINE 64 :
@@ -1219,7 +1234,7 @@ def advice_mark(state, band, goal) -> dict | None:
     if tip is None or tip["kind"] != "scinder":
         return None
     goal = state.world.canonicalize(goal)
-    return next((m for m in tip["marks"] if m.get("half") and m["hex"] == goal), None)
+    return next((m for m in tip["marks"] if (m.get("half") or m.get("quarter")) and m["hex"] == goal), None)
 
 
 def advice_chips(state, band, goal) -> list | None:
@@ -1240,7 +1255,7 @@ def advice_chips(state, band, goal) -> list | None:
         chips.append(("hiver", "à la limite là-bas", "alerte"))
     else:
         chips.append(("hiver", "passe l'hiver là-bas", "gain"))
-    chips.append(("scinder", "scinder d'abord", "conseil"))
+    chips.append(("scinder", "scinder deux fois d'abord" if mark.get("quarter") else "scinder d'abord", "conseil"))
     return chips
 
 
@@ -1339,6 +1354,8 @@ def food_chips(state, band, prov, verdict, tips) -> list:
             chips.append(lift_chip(lift))
     if tips:
         chips.append((tips[0]["icon"], deposit_words(state, band, tips[0]) or tips[0]["short"], "conseil"))
+    elif sense == "perte" and not walk and not band.village and band.kind != "armee":
+        chips.append(no_gesture_chip(state, band))
     return chips
 
 
@@ -1426,7 +1443,9 @@ def food_rows(state, band, prov, verdict, tips, record="") -> list:
     wait = waiting_on(tips) if verdict in ("vide", "juste", "loin") else None
     fed = larder_weeks(band, prov) if verdict in ("vide", "loin") else 0
     # 1. Ce qui vient.
-    if wait is not None:
+    if wait is not None and wait["tight"]:
+        rows.append((f"{there}à la limite {wait_words(wait)} : au plus bas {wait['low']}", "alerte"))
+    elif wait is not None:
         # Ce que le plan donne (waiting_on) ; ses morts « sinon ».
         rows.append((f"{there}passe l'hiver {wait_words(wait)}", "bon"))
     elif verdict == "faim":
@@ -1560,16 +1579,34 @@ def no_gesture_words(state, band) -> str:
     tour 8 ter, le testeur A : « Aucun geste sûr : … ni Réunir » quand
     « Réunir F » etait allume sur la fiche ; le joueur ne savait pas si ces
     boutons aideraient) : le plan d'hiver a essaye une terre a portee, et les
-    gestes possibles ici ; ceux-ci ne suffisent pas."""
+    gestes possibles ici ; ceux-ci ne suffisent pas. CE QUI RESTE A ESSAYER
+    (2026-12-12, tour 8 quater, le testeur B : une bande reunie, « −55 en
+    hiver », Scinder grise sans que rien ne dise pourquoi ni jusqu'a quand) :
+    une bande soudee (bands.WELD_WEEKS apres Reunir) dit quand Scinder
+    reviendra ; le plan essaiera alors de scinder, en deux ou en trois."""
     tried = []
     if _bands.merge_mates(state, band):
         tried.append("Réunir")
     if _bands.can_split(state, band.id):
         tried.append("Scinder")
+    weld = _bands.welded_left(state, band)
+    later = f" ; Scinder possible dans {weld} sem." if weld and band.population >= _bands.SPLIT_MIN_POP else ""
     if not tried:
-        return "Aucun geste sûr : pas de terre à portée"
+        return f"Aucun geste sûr : pas de terre à portée{later}"
     verb = "ne suffit" if len(tried) == 1 else "ne suffisent"
-    return f"Aucun geste sûr : pas de terre à portée ; {', '.join(tried)} {verb} pas"
+    return f"Aucun geste sûr : pas de terre à portée ; {', '.join(tried)} {verb} pas{later}"
+
+
+def no_gesture_chip(state, band) -> tuple:
+    """LA PASTILLE DE LA FICHE QUAND AUCUN GESTE NE LA SAUVE (2026-12-12,
+    tour 8 quater, le testeur B : quinze semaines de « −55 en hiver » seul
+    sur la fiche, ni conseil ni « aucun geste sûr ») : « Scinder dans 3
+    sem. » (soudee : bands.WELD_WEEKS) ou « aucun geste sûr » ; la bulle
+    dit le reste (no_gesture_words)."""
+    weld = _bands.welded_left(state, band)
+    if weld and band.population >= _bands.SPLIT_MIN_POP:
+        return ("scinder", f"Scinder dans {weld} sem.", "alerte")
+    return ("danger", "aucun geste sûr", "alerte")
 
 
 def food_count(prov: dict) -> dict | None:
@@ -1584,14 +1621,23 @@ def food_count(prov: dict) -> dict | None:
     donne de moins que ce que les bouches mangent, en tout (naissances
     comprises : ni moyenne ni bouches a dire) ; "weeks" ; "lost", ce que le
     plafond de la reserve fait perdre ; "larder", ce que la reserve du lieu
-    donne. La reserve montree − lack − lost + larder = −manque (ou le plus
-    bas), a deux vivres pres (les arrondis). None : pas de compte."""
+    donne. La reserve montree − lack − lost + larder − rot = −manque (ou le
+    plus bas), a deux vivres pres (les arrondis) ; "rot" : ce qui s'en gate
+    avant d'etre mange (larder est alors sa part d'aujourd'hui). None : pas
+    de compte."""
     c = prov.get("count")
     if not c or c["weeks"] < 1:
         return None
+    eaten = round(c["larder"])
+    # UN NOMBRE POUR LE CAMPEMENT (2026-12-12, tour 8 quater, le testeur B :
+    # « +145 au campement » puis « +138 du campement » dans la meme bulle) :
+    # un manque mange toute sa part (la pastille : ce qu'il y a aujourd'hui),
+    # moins ce qui se gate d'ici la (sites.keep_rate) ; le compte dit les deux.
+    now = prov.get("larder", 0) if c["end"] == "short" and not prov.get("walk") else 0
+    rot = now - eaten if now >= eaten + 1 else 0
     return {
         "end": c["end"], "weeks": c["weeks"], "lack": round(c["need"] - c["gain"]), "lost": round(c["lost"]),
-        "larder": round(c["larder"]), "until": _count_until(prov, c),
+        "larder": now if rot else eaten, "rot": rot, "until": _count_until(prov, c),
         # Le lieu partage avec d'autres bandes : tout ce qu'il garde (count_words).
         "larder_all": prov.get("larder_all", 0) if prov.get("larder_mates", 0) >= 1 else 0,
     }
@@ -1707,6 +1753,8 @@ def count_words(count: dict, larder_kind=None) -> str:
         # le clan d'Arli y mangeait aussi).
         share = count.get("larder_all", 0)
         text += f", +{larder} {place}" + (f" (sa part sur {share})" if share >= larder + 1 else "")
+        if count.get("rot", 0) >= 1:
+            text += f", dont {count['rot']} se gâtent"
     return text
 
 
@@ -1872,15 +1920,19 @@ def _alertes(state, tribe) -> list[dict]:
         what = "La troupe" if band.kind == "armee" else ("La bande" if chiefs.is_chief_band(state, band) else "Le clan")
         hunger = band_hunger(state, band)
         # La disette PREVUE (2026-12-02) : la reserve ne passera pas l'hiver
-        # (bands.food_warning) ; des semaines avant les premiers morts.
-        warn = food_warning(state, band) if hunger != "famine" else None
+        # (bands.food_warning) ; des semaines avant les premiers morts. UNE
+        # REGLE (2026-12-12, tour 8 quater, le testeur A : « réserve à la
+        # limite » ici, « −2 au printemps » en rouge sur la fiche) : l'alarme
+        # de la fiche (hunger_alarm), dite par ses morts et leur saison.
         # Elle passe quand les autres suivent leur fiche (waiting_on) : la
         # colonne ne le dit pas comme un risque ; l'alerte des autres reste.
-        if band.kind != "armee" and waiting_on(situations.plan_of(state, band)) is not None:
-            warn = None
-            waits = True
-        else:
+        if band.kind == "armee":
+            warn = food_warning(state, band) if hunger != "famine" else None
             waits = False
+        else:
+            seen = band_food(state, band)
+            waits = seen is not None and seen.get("waits") is not None
+            warn = seen["prov"] if hunger != "famine" and hunger_alarm(state, band) == "morts" else None
         if hunger == "" and band.kind != "armee" and famine_recent(state, band) and band.stock < band.population:
             # La faim a tue ces derniers jours, mais la collecte suffit de
             # nouveau (2026-12-02, le testeur : "Elle meurt de faim" et

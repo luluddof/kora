@@ -70,10 +70,17 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   ouvre l'arbre des savoirs dessus (l'arbre s'ouvre d'ailleurs toujours sur le savoir que le chemin demande).
   Une alerte de faim tient sur une ligne (« Disette : le clan de Diar, −9 en hiver ») et son survol donne le détail ;
   les morts prévues sont celles de la saison qui vient (l'hiver, ou le printemps maigre en cours), dites avec elle
-  (« −3 au printemps »), et celles de l'hiver suivant seulement quand ce manque est passé ;
+  (« −3 au printemps »), et celles de l'hiver suivant seulement quand ce manque est passé ; un manque, si petit
+  soit-il, se dit par ses morts, partout pareil (la fiche, l'alerte, la barre, le Journal) ; « à la limite », c'est
+  une bande qui passe avec moins d'une semaine de vivres d'avance, sans mort prévue ; la nouvelle « Disette » nomme
+  chaque bande menacée, et revient quand une autre bande l'est à son tour ;
   le conseil *Scinder* (touche S) fait ce qu'il montre : la moitié qui part marche à son repère, l'autre reste
-  ici, et c'est la moitié qui part qui est choisie ; une bande en marche vers la faim qui passerait l'hiver là où
-  elle est se voit conseiller *Arrêter ici* (touche Q).
+  ici, et c'est la moitié qui part qui est choisie ; une bande trop grande pour qu'une moitié trouve une terre se
+  voit conseiller *Scinder en trois* (ou en quatre) : la touche S la coupe en deux et choisit la moitié à couper
+  encore, dont la fiche dit alors où va chaque part ; une part que le conseil laisse sur place y passe avec de
+  la marge, sinon le conseil dit qu'elle sera « à la limite » ; sans geste sûr, la fiche le dit (« aucun geste
+  sûr », ou « Scinder dans 3 sem. » juste après une réunion) ; une bande en marche vers la faim qui passerait
+  l'hiver là où elle est se voit conseiller *Arrêter ici* (touche Q).
 - **La barre du haut** nomme vos comptes (vivres, gens, sicles, prestige) ; une petite pointe dit s'ils montent ou
   baissent depuis un mois (les vivres : d'ici un mois, ce que la prévision en fait ; à côté d'une faim annoncée,
   la pointe prend la couleur du danger, jamais le vert, et la bulle dit pourquoi elle monte et combien de morts
@@ -135,7 +142,8 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   faim tue, ocre en disette (la collecte ne suffit plus et la réserve baisse d'ici un mois, comme le dit sa fiche,
   ou le grenier d'un village ne tiendra pas jusqu'à la récolte) et dès que des morts de faim sont prévues
   bientôt : la même semaine que la pastille rouge de sa fiche, l'alerte de gauche, la barre des vivres en haut et
-  l'arrêt du temps ; des morts prévues dans plus de six mois ne font rien de rouge, ni une bande qui passera si
+  l'arrêt du temps ; des morts prévues pour un hiver qui commence dans plus de six mois ne font rien de rouge
+  (celles d'un hiver qui commence avant, oui, même s'il les amène plus tard), ni une bande qui passera si
   les autres suivent leur conseil ;
   un **liseré rouge** autour des unités des peuples en guerre avec vous (guerre déclarée, ou un raid depuis moins
   d'un an), rien autour des neutres. Le survol de la case le dit en mots. La bulle d'un lieu décrit celui où mène
@@ -191,12 +199,15 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   pour chacun ; « Rien à l'étude »). La saison de
   la barre du haut est celle de votre bande.
   Un clic sur l'étiquette de la pause mène à sa cause (la carte, la bande affamée, l'arbre des savoirs) ; répondre
-  à la carte, ou choisir un savoir, relance le temps. La faim arrête le temps la semaine où son alerte vient (la
-  même semaine que la pastille du jeton, sa fiche et la barre du haut), si un geste peut encore sauver la bande
-  (les autres bandes dont des morts sont prévues sont dites avec elle) ; une fois par faim : sauvée puis de
-  nouveau menacée, c'est une nouvelle faim, et le temps s'arrête de nouveau ; de nouveau aussi si sa faim
-  s'aggrave beaucoup (au moins deux fois plus de morts prévues) ; et quand ses morts commencent, le temps
-  s'arrête encore une fois, geste ou non (la bulle dit alors les morts à venir). Sauvée pendant la pause (un
+  à la carte, ou choisir un savoir, relance le temps. Une faim qui va tuer arrête le temps deux fois, qu'un geste
+  puisse sauver la bande ou non : la semaine où son alerte vient (la même semaine que la pastille du jeton, sa
+  fiche et la barre du haut ; la bulle de l'étiquette dit le geste qui la sauve, ou, s'il n'y en a pas, les
+  morts à venir : « −55 en hiver »), puis quand ses morts commencent (les autres bandes dont des morts sont
+  prévues sont dites avec elle). Une fois par faim : sauvée puis de nouveau menacée, c'est une nouvelle faim, et
+  le temps s'arrête de nouveau ; de nouveau aussi si sa faim s'aggrave beaucoup (au moins deux fois plus de
+  morts prévues) et qu'un geste la sauve encore. Une bande qui en reçoit une autre déjà avertie (Réunir) garde
+  l'avertissement si sa faim est la même ; bien pire, c'est une nouvelle faim, et le temps s'arrête la semaine
+  d'après ; ses morts à elle l'arrêtent aussi quand elles commencent. Sauvée pendant la pause (un
   Scinder, une marche), l'étiquette « Pause : faim » passe à l'autre bande dite au même arrêt, ou s'en va. Une carte
   jamais ouverte s'ouvre seule à sa dernière semaine, le temps arrêté, même si les Réglages enlèvent l'arrêt des
   cartes : rien ne se décide à votre place sans vous avoir été montré (une carte remise à *Plus tard* à sa
@@ -345,7 +356,9 @@ trop du chef. La réserve d'une bande tient au plus 10 semaines par personne (14
 l'hiver peut en durer 12 : déposez au campement, scindez une bande trop nombreuse pour ses lieux ; la fiche et
 l'alerte disent la cause avec le compte qui fait le manque (« réserve 127 », « la collecte manque de 404 jusqu'au
 printemps » : 127 − 404 = −277 vivres ; « 22 perdus faute de place » : la réserve était pleine ; « +129 du campement
-(sa part sur 178) » : d'autres bandes y mangent aussi) et ne proposent que ce qui sauve vraiment cette bande-là.
+(sa part sur 178) » : d'autres bandes y mangent aussi, et la fiche les nomme (« Le clan de Raar y mange aussi »,
+comme le survol de *Déposer*) ; « dont 7 se gâtent » : un campement perd un peu chaque semaine) et ne proposent
+que ce qui sauve vraiment cette bande-là.
 Scinder sur place ne sauve pas : les deux moitiés cueillent les mêmes lieux et se partagent le même campement. Au bout de quelques années, les savoirs du néolithique permettent de **fonder un village** : c'est un
 tournant, vos clans nomades prendront peu à peu leur indépendance.
 

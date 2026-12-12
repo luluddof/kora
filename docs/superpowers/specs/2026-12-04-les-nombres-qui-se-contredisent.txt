@@ -3021,3 +3021,147 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
     l'ecran partage le campement au prorata, alors que le jeu le fait
     manger dans l'ordre des bandes (une seule peut avoir faim, les deux le
     disent).
+
+10.20 TOUR 8 QUATER, CE QUE LE JEU DIT DE LA FAIM, ET LES CONSEILS
+      (2026-12-12, l'agent des nombres, sur la fusion du tour 8 ter 4a2d555,
+      branche essai/nombres4 ; les testeurs aveugles A et B, puis le testeur
+      de non-regression contre la 0.35.0)
+    Pourquoi nos verifications ne les voyaient pas, une fois pour toutes :
+    chaque ecran se jugeait avec SON verdict (la fiche « −2 au printemps »,
+    l'alerte « à la limite » : deux mots pour une prevision, a cause du seuil
+    SHORT_TIGHT, et chaque test lisait le sien) ; le « passe » du plan n'etait
+    pas celui de l'ecran (le plan acceptait « à la limite » pour la moitie
+    qui reste) ; la recherche du plan s'arretait a deux moities, et aucun
+    test ne partait d'une bande que le premier geste ne sauve pas ; la
+    nouvelle « Disette » choisissait la pire bande ; la limite de six mois du
+    README n'etait lue par aucun test ; et les regles d'arret se jugeaient
+    contre la regle d'avant, jamais contre la version publiee, sur la partie
+    du joueur.
+    1. UNE BANDE DE 79 SANS CONSEIL (B, defaut 1). La cause : situations.
+       _split_steps coupait en deux, et quand aucune moitie ne trouvait de
+       terre, le plan n'avait rien (pas meme « Aucun geste sûr » sur la
+       fiche) ; l'arret de la faim, qui demandait un geste, ne venait pas.
+       Corrige : une moitie qui ne trouve rien se coupe encore, tant que le
+       peuple a la place (« Scinder en trois », « en quatre » : la touche S
+       coupe en deux et choisit la moitie a recouper, dont la fiche dit
+       alors ou va chaque part ; partie_carte.band_action, tip["again"]) ;
+       sans geste, la fiche le dit (objectifs.no_gesture_chip : « aucun
+       geste sûr », ou « Scinder dans 3 sem. » juste apres une reunion).
+       Mesure (b_fusion78, la bande de 78 du testeur B, chaque conseil suivi
+       par la touche puis 29 semaines) : 4 parts de 20/20/19/19, toutes
+       passent, aucun mort. Le plan : 0,1 a 0,3 s, en morceaux (aucune image
+       figee de plus).
+    2. LA MOITIE QUI RESTE RETOMBE DANS LA FAIM (B, defaut 3). La cause :
+       _passes acceptait « à la limite » (moins d'une semaine de marge) pour
+       la part laissee sur place ; la prevision etait juste, le plan
+       l'acceptait sciemment. Corrige : ce qui reste passe avec sa marge
+       (situations._safe), sinon le conseil le dit (« l'autre reste ici, à
+       la limite ; celle qui part passerait l'hiver ») ; et une seule
+       quantite pour le campement dans une bulle (objectifs.food_count : la
+       part d'aujourd'hui, « dont 7 se gâtent » ; il y avait +145 et +138).
+    3. UNE REGLE POUR « CETTE BANDE VA MOURIR DE FAIM » (A, defaut 3). La
+       cause : SHORT_TIGHT faisait d'un manque de moins d'un quart de semaine
+       « à la limite » pour l'alerte, la barre et le Journal, et des morts
+       pour la fiche. Corrige : bands.food_verdict, un manque prevu bientot
+       est "vide", avec ses morts, partout ; « à la limite » (juste) veut
+       dire SANS un mort ; l'alerte de la colonne lit objectifs.hunger_alarm.
+       La nouvelle « Disette » (situations.disette_hits, menaced) nomme
+       chaque bande menacee, avec ses morts et leur saison, seulement quand
+       des morts sont prevues, et revient pour une bande menacee de nouveau
+       (une memoire par bande : « risque:disette:PEUPLE:BANDE »).
+    4. SIX MOIS, UNE SEULE LIMITE (A, defaut 7). Tranche : la regle garde
+       sa limite (un hiver qui COMMENCE dans six mois ou moins : bands.near),
+       le README la dit ainsi (« des morts prévues pour un hiver qui commence
+       dans plus de six mois ne font rien de rouge ; celles d'un hiver qui
+       commence avant, oui, même s'il les amène plus tard ») ; un test lit le
+       README.
+    5. DEPOSER ET LE CLAN VOISIN ; « IL MANQUE 4/SEM. » EN ROUGE (B, defauts
+       5 et 6). La fiche nomme qui mange aussi au campement (situations.
+       sharers_line : « Le clan de Raar y mange aussi. »), le survol de
+       Deposer aussi ; un manque de collecte que la reserve couvre est
+       orange (« −4 cette semaine » ou « il manque 4 / sem. »), plus rouge a
+       cote de « passe l'hiver ».
+    6. LES MOTS (A, defaut 8). « au plus bas 277 vivres, campement compris »
+       (plus « sa part de la cache comprise »).
+    7. DEUX DEFAUTS AJOUTES DEPUIS LA 0.35.0 (le testeur de non-regression,
+       partie_an6, les memes ordres dans les deux versions) :
+       a. UNE FAIM SANS GESTE N'ARRETAIT JAMAIS LE TEMPS. Les causes : depuis
+          le tour 8, l'annonce n'arretait le temps qu'avec un geste du plan
+          d'hiver (Play._hunger_rank) ; et une bande reunie heritait de
+          l'avertissement d'un clan averti a deux semaines de ses morts, avec
+          « ses morts sont dites » (dying) : les siennes, 65, ont commence
+          vingt semaines plus tard sans un arret. Corrige (partie.py, le plus
+          petit changement, domaine de l'agent du temps) : une faim qui va
+          tuer arrete le temps a son annonce, geste ou non (la bulle dit les
+          morts a venir), puis quand ses morts commencent ; une bande qui en
+          recoit une autre garde l'avertissement si sa faim est la meme,
+          une faim bien pire (le double des morts dites, et 5 de plus) est
+          une nouvelle annonce, et ses morts a elle arretent le temps.
+          S'aggraver sans geste n'arrete pas (l'arret des morts viendra).
+       b. « DISETTE … À LA LIMITE » SANS UN MORT : corrige par 3 (la
+          nouvelle ne vient qu'avec des morts prevues) ; la memoire du matin
+          (situations._risks, 18.11 de la spec du temps) se reveille quand
+          plus aucune bande n'est menacee : avec la regle de 3, elle ne fait
+          pas revenir « à la limite ».
+       Mesure (sonde t8q/regr.py : la vraie boucle partie.Play sur une copie
+       de partie_an6, 1536 x 864, chaque arret relance comme le joueur, la
+       0.35.0, 4a2d555 et ce code) : sur la bande soudee de 96 (an6_reunis96 :
+       partie_an6, la bande d'Ilta reunie au clan de Diar, le clan de
+       Nearsen venu la rejoindre, « −84 avant l'hiver », aucun geste), en 60
+       semaines : la 0.35.0 n'arrete le temps qu'a l'an 7 s1, apres 78 des 80
+       morts ; 4a2d555, quand les morts commencent (an 6 s36), sans annonce ;
+       ce code, a l'annonce (an 6 s23) ET quand les morts commencent (an 6
+       s36). Sur partie_an6 sans un geste : 0.35.0, 2 arrets de faim (an 6
+       s21, an 7 s22) ; 4a2d555 et ce code, 3 (an 6 s21, s48, an 7 s17) ;
+       aucun mort avant un arret, dans les trois. Les « Disette » : 0.35.0,
+       une (« Diar, −9 en hiver ») ; ce code, deux, chacune avec ses morts
+       (« le clan de Diar, −9 en hiver ; le clan de Nearsen, −20 en hiver »,
+       puis « Diar, −3 en hiver ») ; aucune « à la limite ». Le cas exact du
+       testeur (ses propres gestes avant l'an 7 s14) n'est pas rejoue : le
+       mecanisme l'est par le test (la bande qui recoit, 2 et 50 morts).
+    L'empreinte : la nouvelle « Disette » est ecrite par la simulation ; une
+    sonde (scratchpad empr/sonde.py) compare tout l'etat sauf les journaux
+    (leurs lignes et leur compteur) et la memoire des nouvelles
+    (« risque: ») : 417 et 313 semaines IDENTIQUES entre 4a2d555 et ce code ;
+    seules les nouvelles changent (Disette : 1 et 5 avant, 0 et 3 apres : la
+    disparue disait « à la limite »). Empreinte enregistree de nouveau
+    ("seconds" garde a 121.9).
+    Tests : tests/test_la_faim_dite.py (15 ; chacun echoue sur 4a2d555 et
+    passe apres) ; test_pause_et_saison (un manque avec des morts est
+    « vide » : le test « à la limite, puis des morts » mis a la regle) ;
+    test_nombres (« à la limite » sans Disette) et
+    test_les_gestes_et_les_comptes (le moment de la faim) mis aux nouveaux
+    mots.
+    JOUE (tools/partie_pilotee.py, 1536 x 864, des copies dans
+    _testeurs/tour8quater/nombres ; les images regardees) :
+      - la bande de 78 du testeur B (b_fusion78) : « −54 en hiver » sur la
+        fiche et dans l'alerte, « Scinder en quatre : 3 repères », trois
+        reperes sur la carte, la bulle et le survol de Scinder le disent ; S :
+        39 et 39, la moitie choisie « une moitié à chaque repère », l'autre
+        « une moitié au repère, l'autre reste ici » ; S, puis S sur l'autre :
+        20 a l'ouest, 19 au sud, 20 au nord, 19 restent (« passe l'hiver, au
+        plus bas 68 ») ; le temps a la vitesse 5 jusqu'a l'an 5 : plus une
+        alerte de faim, 108 personnes. VU EN JOUANT ET CORRIGE : la part qui
+        reste lisait « 3 autres bandes y mangent aussi », les trois en route
+        (situations.sharers_words : une bande en marche n'y mange pas ; joue
+        ensuite sur la partie de l'an 5 du testeur A : le clan d'Urraur ne
+        nomme plus le clan d'Urur qui s'en va) ;
+      - la bande soudee de 96 : « Pause : faim » une semaine apres, sans
+        geste (« Scinder dans 1 sem. ») ; VU ET CORRIGE : la bulle disait
+        « −84 à venir », la fiche « −84 avant l'hiver » (Play._pause_hint
+        dit le moment de la fiche) ; sans rien faire, « Arrêt : la faim
+        tue », « aucun geste sûr », « Famine : 9 morts » a l'an 6 s36 ;
+      - partie_an6 : « Pause : décision + faim » a l'an 6 s21, la nouvelle
+        et le Journal nomment les deux clans, chacun avec ses morts ;
+      - la partie de l'an 3 du testeur B : « −2 au printemps » dans l'alerte
+        et sur la fiche, « +145 » une seule fois pour le campement.
+    PAS joue dans l'exe a la souris (consigne : le coordinateur).
+    Ce qui reste : la nouvelle « Disette » est de la simulation et ne
+    lit pas le plan de l'ecran (une bande « qui passe si les autres
+    partent » peut y etre nommee) ; Scinder en quatre demande deux S de plus
+    (la fiche de chaque moitie le dit) ; le plan coute 0,1 a 0,7 s, en
+    morceaux ; une faim qui s'aggrave sans geste n'arrete pas le temps (les
+    morts l'arreteront) ; une bande qui recoit une faim egale garde
+    l'avertissement (pas d'annonce de plus) ; Journal ouvert, la nouvelle de
+    deux bandes est coupee en bas (« −20 en hi… ») ; une fiche sans
+    campement garde une ligne vide (l'interface).
