@@ -600,4 +600,10 @@ def play(renderer, clock, boot, mp=None, save_path=None, director=None, tuto: bo
     # Sous l'ecran de chargement (« La carte se dessine... ») : l'arbre des
     # savoirs se peint d'avance (Play.warm_screens ; tour 8 bis).
     game.warm_screens()
+    # LA PARTIE S'OUVRE SOUS UNE SOURIS RESTEE LA (2026-12-12, tour 8 ter, le
+    # testeur B : la souris laissee sur « Continuer », la bulle « Fonder le
+    # village [V] » de la colonne, ou celle du lieu, couvrait la fiche des la
+    # premiere image) : il n'a rien vise ; aucune bulle avant qu'elle bouge
+    # (Play.still_start).
+    game.still_start(pygame.mouse.get_pos())
     return game.run()

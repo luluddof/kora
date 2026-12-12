@@ -1945,3 +1945,209 @@ testeurs ; 93 ordres)
   - Reste imparfait : un jeton dans sa fenetre cache la fin d'une ligne de
     la fiche ; une image de 95 ms a la premiere ouverture de
     Decisions (le temps, autre chantier).
+
+
+15. TOUR 8 TER (2026-12-12) : CE QU'ON VOIT, CE QU'ON CLIQUE, ENCORE
+-------------------------------------------------------------------
+Les testeurs aveugles A et B sur la fusion du tour 8 bis (rapports dans
+.claude/worktrees/_testeurs/tour8bis/A et B). Branche essai/interface3, a
+partir de d0a5867. Deux autres chantiers en meme temps (le temps et ses
+arrets ; les nombres et les conseils) : pas les leurs ici.
+
+POURQUOI LA METHODE NE LES AVAIT PAS VUS (commun a tous) : chaque regle du
+tour 8 bis a ete verifiee sur le cas qui l'avait fait naitre (la fenetre de
+LA bande choisie, la bulle de CE bouton, la carte rouverte UNE fois tout de
+suite), et chaque regle se posait seule, sans savoir ce qu'il y avait deja
+la (une bulle ne connaissait que son bouton ; le bandeau d'aide avait une
+place fixe ; F3 aussi). Les testeurs, eux, cliquent pour VERIFIER, attendent,
+glissent la carte, puis regardent ce qui se superpose.
+
+15.1 UN SIMPLE CLIC NE DEFAIT JAMAIS UN ORDRE (A defaut 1 ; B 13)
+  - Vu (A, sa_partie an 5 sem. 18) : la moitie envoyee au repere passer
+    l'hiver, vue par sa fenetre sous la fiche ; un clic sur elle pour la
+    verifier : « Le clan s'arrête là où il est », la faim revenait. Le
+    README disait les deux (« la garde choisie » et « un clic sur la bande
+    en marche fait pareil » que Q).
+  - Cause : MapInput.click_map arretait la bande choisie en marche cliquee
+    (un raccourci du tour 6, teste comme une fonction : on verifiait qu'il
+    arrete, jamais qu'un clic pour voir ne defait rien).
+  - La meme famille ailleurs : un clic simple qui defait un ordre. Cherche
+    dans partie_carte (click_map, les fenetres de la fiche, les alertes,
+    les jetons) : c'etait le seul ; lever le camp demande deja un second
+    appui, les autres clics choisissent ou donnent un ordre nouveau.
+  - Correction : un clic sur la bande choisie la garde choisie, en marche ou
+    non ; arreter, c'est Q ou le bouton Arreter (layout.HALT_HINT et la
+    bulle le disent) ; README d'accord.
+  - Verifie : JOUE (sa_partie, 1536x864 puis 1920x1080 : le clan en marche
+    passe sous la fiche, un clic dans sa fenetre ; toujours en marche,
+    « arrivée : 2 sem. » et « Arrêter Q » restent). Test.
+
+15.2 CE QUI S'OUVRE OU PART SOUS UNE SOURIS IMMOBILE (A defaut 2, deux fois
+sur deux ; B 7)
+  - Vu : une carte remise « Plus tard », rouverte seule a sa derniere
+    semaine, « Plus tard » sous la souris ; le clic donne sans bouger, 1 a
+    2 s puis 25 a 30 s apres, la remettait (decidee d'office).
+  - Cause : la garde du tour 8 bis durait 1,5 s, et tout evenement de
+    mouvement la levait ; l'outil de pilotage (tools/partie_pilotee, « clic »)
+    envoyait avant chaque clic des mouvements de distance NULLE, qu'une vraie
+    souris immobile n'envoie pas. Le test de l'epoque rouvrait la carte et
+    cliquait tout de suite, sans mouvement : il passait.
+  - Correction : la garde juge sur la POSITION (Play.event_still_click : la
+    souris a l'ouverture, partie_ecrans.open_event), sans limite de temps :
+    tant que la souris n'a pas bouge de HOVER_QUIET_PX pixels, rien ne
+    s'allume sur la carte (render_panels, _hover), aucune bulle (meme celle
+    d'un mot : « Attachement : ce qui tient un clan... » s'ouvrait sur le
+    choix 1, vu en jouant ce tour, theme.hold_tips), aucun clic n'est pris ;
+    au premier clic, une nouvelle : « La carte s'est ouverte sous la
+    souris : bougez-la un peu pour choisir. » L'outil n'envoie plus de
+    mouvement nul (une souris immobile n'envoie rien).
+  - La meme famille : ce qui change sous une souris restee la. La partie
+    qui s'ouvre sous la souris du titre (B : la bulle « Fonder le village
+    [V] » sur la fiche) : Play.still_start (app.play) ; une alerte ou une
+    nouvelle partie de sous la souris (B : la bulle du lieu s'ouvrait sur
+    les alertes) : Play._hover_was, l'interface sous la souris a l'image
+    d'avant, la carte a celle-ci, la souris au meme point : pas de bulle du
+    lieu avant qu'elle bouge. La retenue des bulles est celle d'UNE partie
+    (Play.__init__ la remet a zero : trois tests de la pause de faim,
+    lances a la suite, heritaient de celle de la partie d'avant).
+  - Verifie : JOUE en 1920x1080 (partie_an6 : la querelle remise, rouverte
+    seule a sa derniere semaine sous la souris ; le clic sans bouger ne
+    choisit rien, la nouvelle le dit ; la souris bougee, le choix 2 est
+    pris) ; la bulle du mot sous la souris immobile : vue en jouant,
+    corrigee, rejouee (la carte rouverte seule, rien d'allume, aucune bulle ;
+    le clic sans bouger : la nouvelle ; 15 pixels plus loin, le choix 2
+    s'allume et sa bulle s'ouvre). Le depart : JOUE (1536x864, partie_an6 et partie
+    neuve : aucune bulle sous la souris restee la). L'alerte partie : test
+    seulement. Quatre tests.
+
+15.3 UN SIGNE HORS DE L'ECRAN EST UN ONGLET AU BORD (A defaut 5)
+  - Vu : le repere du conseil hors de l'ecran se dessinait contre le bord
+    haut de la fiche comme un vrai (icone, « 2 sem. », pointe) ; un clic
+    dessus faisait glisser la camera ; le testeur l'a pris pour un
+    troisieme repere.
+  - Cause : la regle 14.10 « un repere au bord se pose en dedans » : le
+    repere ramene dans l'ecran imitait l'objet ; le test verifiait qu'il
+    etait dans l'ecran, pas qu'on ne le confondait pas.
+  - Correction : Renderer._advice_edge pose un ONGLET au bord de l'ecran,
+    du cote du repere (le rayon de la bande vers lui), glisse le long du
+    bord pour ne rien couvrir : « Voir le repère · ½ · 2 sem. », une pointe
+    vers l'exterieur ; sa bulle : « Le repère du conseil est hors de
+    l'écran, plus bas. Clic : la caméra y va ; un clic sur le repère y mène
+    la bande. » Un clic : la camera, jamais un ordre.
+  - Verifie : JOUE (1536x864, partie_an6 : le clan de Nearsen choisi, la
+    carte glissee ; l'onglet en bas, sa bulle au-dessus a droite, plus sur
+    les boutons de la fiche ; un clic : la camera sur le repere, aucun
+    ordre) ; de meme en 1920x1080 (l'onglet en bas, sa bulle a cote, un
+    clic : la camera sur le repere). Test.
+
+15.4 LES FENETRES (A 9 ; B 10 ; le rapport du tour 8 bis)
+  - Vu : la fenetre d'un repere passe sous la fiche, minuscule, posee sur
+    Deposer (« Dépo● K ») : prise pour une icone, sans son chemin ni « 2
+    sem. » ; seule la bande choisie avait sa fenetre ; le but d'une marche
+    sous la fiche, un rond orange dessine SUR le bouton « Troupe L ».
+  - Cause : la fenetre se taillait a la taille du jeton, sans bord, pour la
+    seule bande choisie ; le but se dessinait par-dessus la fiche.
+  - Correction : layout.slab_windows (au moins WINDOW_MIN pixels, une
+    marge, les voisines fusionnees, pas de lamelle de moins de WINDOW_EDGE
+    pixels au bord), sur TOUT ce qui est a vous (Renderer._my_things : vos
+    jetons et leurs nombres, le but et sa duree, le repere et son
+    etiquette) ; Renderer._punch la dessine comme un trou (bord sombre puis
+    clair). L'etiquette d'un but sous la fiche se pose sous la fiche, tout
+    entiere (sa fenetre la montre), jamais a cheval sur son bord. Les
+    nouvelles ont leurs fenetres de meme.
+  - Verifie : JOUE (sa_partie 1536x864 et 1920x1080 : les deux jetons dans
+    une fenetre, le but et « 2 semaines » dans une autre ; partie_an6
+    1536x864 : le repere glisse sous une nouvelle, vu par sa fenetre, son
+    etiquette au-dessus). Deux tests.
+  - Reste imparfait : une fenetre cache les mots dessous (« 6 femmes · 2… »,
+    « Grand chass… » sur la fiche ; « querelle » dans la nouvelle). Choix :
+    vos bandes d'abord ; le texte revient quand la carte bouge.
+
+15.5 UNE BULLE OU UN BANDEAU A COTE DE CE QU'IL EXPLIQUE (A 9, B 10)
+  - Vu : le bandeau de « Reunir » sur la bande choisie ; le repere du
+    conseil sous la pile des nouvelles sans signe ; le bandeau de Scinder sur
+    les lignes 3 et 4 du chemin ; la bulle d'une vitesse sur F3, F3 sur le
+    titre de Tribu ; au depart la bulle « Fonder le village [V] » sur la
+    fiche ; la bulle du lieu sur les alertes ; la bulle du « Grand
+    troupeau » sur « Sans réponse dans 16 semaines… » ; le chemin d'une
+    bande qui part SUR le jeton de l'autre ; « Voir » de tres loin : la
+    bande contre le bord haut de la fiche, un autre clan a moitie sous
+    Tribu.
+  - Cause commune : chaque chose se placait par sa regle a elle (le bandeau
+    a une place fixe au-dessus de la fiche ; F3 en haut ; une bulle ne
+    connaissait que son bouton ; « Voir » visait le milieu de la carte sans
+    la fiche).
+  - Correction, une regle : theme.set_slabs, en debut d'image, les dalles de
+    l'image d'avant (la fiche, la colonne, les nouvelles, les panneaux, F3,
+    vos bandes : Renderer.frame_slabs) ; une bulle posee a cote de ce
+    qu'elle explique (tooltip, avoid) prend une place libre pres de la
+    souris, sinon celle qui cache le moins (_off_slabs) ; un bandeau choisit
+    parmi ses places celle qui ne couvre rien (theme.free_spot : au-dessus
+    de la fiche, a droite de la colonne, a droite de la fiche). F3 s'ouvre
+    en bas, a cote de la fiche de la bande, la ou les bulles de la barre ne
+    s'ouvrent pas. La bulle d'un choix de carte ne couvre pas la ligne du
+    delai. Le chemin pointille part du jeton dessine et saute les jetons des
+    autres (theme.dotted, skip). « Voir » (frame_spot) : le milieu de la
+    place libre au-dessus de la fiche quand elle prend plus de la moitie de
+    la largeur (Tribu ouverte) ; et une autre de vos bandes se voit tout
+    entiere ou pas du tout, jamais a cheval sur un bord.
+  - Verifie : JOUE en 1536x864 (partie_an6 : Scinder, son bandeau au-dessus
+    de la fiche, la colonne libre ; Tribu, de tres loin, Voir le clan de
+    Diar : au milieu de la place, a 200 pixels de la fiche, Nearsen tout
+    entier sous Tribu ; F3 en bas, la bulle de la vitesse 5 libre ; partie
+    neuve, scinder puis envoyer une moitie : son chemin part d'elle et saute
+    l'autre jeton) ; en 1920x1080 (partie_an6 : Voir de tres loin, la bulle
+    des choix de la querelle sans cacher le delai). Le bandeau de Reunir
+    sur la bande : JOUE au tour precedent de ce chantier (sa_partie,
+    1536x864 : le bandeau passe a droite de la fiche). Tests.
+
+15.6 LE JOURNAL NE COUPE PAS UN HIVER AU NOUVEL AN (A 7, B 12)
+  - Vu : Raan, « an 9, sem. 50 à 52 : 14 morts » puis « an 10, sem. 1 à 3 :
+    12 morts », la nouvelle disant « 26 morts, en 6 fois ».
+  - Cause : la ligne du calendrier (« Le printemps commence... ») entre les
+    deux coupait le regroupement, et l'ecart des semaines se comptait dans
+    l'annee.
+  - Correction : log.group_repeats : une ligne du calendrier
+    (CALENDAR_KINDS) ne separe pas deux lignes a regrouper ; deux semaines au
+    plus d'ecart, d'une annee a l'autre (_week_no). Un regroupement ne perd
+    toujours rien (log.summable, log.log_span).
+  - Verifie : test seulement (le journal d'une partie avancee n'a pas ete
+    rejoue).
+
+15.7 PETITES CHOSES
+  - La carte du grand tournant « Le clan » coupait sa ligne (« …, P… ») :
+    theme.fit_list garde les noms entiers (« X, Y et 2 autres »). Test.
+  - Une nouvelle debordait de sa boite sur une image : elle glissait en
+    arrivant, dessinee hors de sa boite le temps du glisser ; elle s'eclaire
+    maintenant a sa place. Test ; JOUE (les nouvelles en 1536x864 et
+    1920x1080, entieres).
+  - La fiche grandissait vers le haut quand la ligne du campement venait :
+    elle garde la place de CARD_REST_MIN lignes (sur un ecran d'au moins
+    CARD_REST_SCREEN pixels de haut : en 1024x600, la fiche du tutoriel la
+    touchait). Test ; vu en jouant (la ligne gardee, vide).
+  - PAS FAIT, voulu : le « Suivant » du tutoriel change de place a l'etape
+    7 : la fiche se range dans la colonne de l'arbre ouvert (garder sa
+    place couvrirait les onglets de l'arbre, une plainte d'avant). De tres
+    loin, la planete est un disque noir et le pays un petit point : le
+    brouillard de ce qu'on n'a jamais vu (« le reste dort dans le
+    brouillard », la premiere etape du tutoriel) ; pas un defaut de dessin.
+
+15.8 LES REGLES (a garder ; docs/code/ajouter-un-systeme.txt 4.10)
+  - Un simple clic ne defait jamais un ordre.
+  - Ce qui s'ouvre ou part sous une souris immobile attend qu'elle bouge,
+    jugee sur sa position, jamais sur une minuterie ni un evenement.
+  - Une dalle sur vos choses les montre par des fenetres assez grandes,
+    bordees ; une etiquette n'est jamais a cheval sur le bord d'une dalle.
+  - Une bulle ou un bandeau se pose a cote de ce qu'il explique, pas sur
+    une autre dalle s'il y a une place (theme.set_slabs).
+  - Un signe hors de l'ecran est un onglet au bord, jamais un faux objet
+    (remplace « un repere au bord se pose en dedans » de 14.10).
+  - Le calendrier ne coupe pas une histoire ; une liste garde ses noms
+    entiers ; une fiche qui suit la selection garde sa taille.
+
+15.9 HORS DE CE CHANTIER, ET LE DETERMINISME
+  - Aucun fichier des deux autres chantiers (bands.py, objectifs.py,
+    situations.py, sim.py) n'est touche. tools/partie_pilotee.py : un
+    « clic » n'envoie plus de mouvement de distance nulle.
+  - tools/empreinte.py check empreinte.json : IDENTIQUE (robot 417 ticks,
+    idle 313 ticks).

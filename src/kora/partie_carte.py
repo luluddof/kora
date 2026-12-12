@@ -181,8 +181,8 @@ KEY_MARGIN = 80
 # qui semblait vide).
 LIMB_MARGIN = 60
 KNOWN_BLOCK = 8
-# Le second clic d'un double clic sur une bande qu'il vient de choisir : il ne
-# l'arrete pas (click_map, halt_band).
+# Le second clic d'un double clic sur le repere d'une bande qu'il vient de
+# choisir : il n'y mene pas la camera (finder_click).
 PICK_DOUBLE = 0.5
 # UN DOUBLE CLIC NE FAIT JAMAIS DEUX FOIS UNE ACTION DE LA FICHE (2026-12-11,
 # tour 8 bis, le testeur A : un double clic sur « Scinder » a coupe un clan de
@@ -1001,8 +1001,9 @@ class MapInput:
         en plein hiver). L'ordre "va ou tu es" : une marche vers son propre
         point (commands "goto", comme tout ordre de marche : le multijoueur et
         la sauvegarde le voient ; la marche de l'IA ne change pas). Le bouton
-        "Arrêter [Q]" de la fiche, la touche Q, un clic sur la bande choisie.
-        Une marche vers un allie (le rejoindre) ou vers un etranger
+        "Arrêter [Q]" de la fiche, la touche Q ; jamais un simple clic sur la
+        bande (2026-12-12, tour 8 ter : il defaisait sans le dire la marche
+        qui la sauvait). Une marche vers un allie (le rejoindre) ou vers un etranger
         (l'attaquer) s'arrete de meme."""
         bid = self.selected if band_id is None else band_id
         band = self.state.bands.get(bid) if bid is not None else None
@@ -1265,7 +1266,7 @@ class MapInput:
             waiting = [p for p in events.pending(self.state, self.state.viewer) if p.uid not in self.ui["answered"]]
             if waiting:
                 self.open_event(waiting[0].uid)
-                self.event_opened_mouse = None
+                self.ui["event_still"] = None
         elif event.key in (
             pygame.K_1,
             pygame.K_2,
@@ -1430,7 +1431,7 @@ class MapInput:
             ) if isinstance(self.renderer.event_hits, dict) else None
             if card_uid is not None:
                 self.open_event(card_uid)
-                self.event_opened_mouse = None
+                self.ui["event_still"] = None
                 return None
             finder = getattr(self.renderer, "finder", None)
             if finder is not None and in_rect(finder[0], mx, my):
@@ -1546,18 +1547,16 @@ class MapInput:
                 else:
                     self.toast(orders.INDOCILE + ".")
             elif self.selected == hit.id:
-                # LA BANDE CHOISIE ELLE-MEME (2026-12-08, cinquieme tour) : en
-                # marche, le clic l'arrete la ou elle est (halt_band) ; sinon
-                # elle reste choisie. Le second clic d'un double clic qui vient de la
-                # choisir ne fait rien (il ne l'arrete pas).
-                picked = getattr(self, "_picked", None)
-                if picked is not None and picked[0] == hit.id and self.now - picked[1] < PICK_DOUBLE:
-                    pass
-                elif can_halt(self.state, hit):
-                    self.halt_band(hit.id)
-                # Arretee, elle RESTE CHOISIE (2026-12-11, tour 8 bis, le
-                # testeur A : qui reclique sa bande pour la reprendre en main
-                # la perdait, sa fiche partie) ; Echap la dechoisit.
+                # LA BANDE CHOISIE ELLE-MEME : elle RESTE CHOISIE, et UN
+                # SIMPLE CLIC SUR ELLE NE DEFAIT JAMAIS SON ORDRE (2026-12-12,
+                # tour 8 ter, le testeur A, sa_partie an 5 sem. 18 : il
+                # recliquait sa bande en marche, vue par sa fenetre sous la
+                # fiche, pour verifier que c'etait elle ; le clic l'a arretee
+                # et a defait la marche qui la sauvait de la faim, sans rien
+                # demander). Arreter, c'est Q ou le bouton « Arrêter » de la
+                # fiche (halt_band) ; Echap la dechoisit (2026-12-11, tour 8
+                # bis : qui la recliquait la perdait, sa fiche partie).
+                pass
             else:
                 self.selected = hit.id
                 self._picked = (hit.id, self.now)

@@ -99,9 +99,13 @@ RESEARCH_TOAST_LIFE = 12.0
 # Apres un ordre de marche, la bulle du lieu attend que la souris ait bouge
 # de tant de pixels (2026-12-11, tour 8 bis : MapInput.click_map).
 HOVER_QUIET_PX = 6
-# Une carte ouverte seule sous la souris : un clic sans avoir bouge la souris
-# ne la touche pas pendant tant de secondes (Play._on_event, 2026-12-11).
-EVENT_STILL_S = 1.5
+# UNE CARTE OUVERTE SEULE SOUS UNE SOURIS IMMOBILE (2026-12-12, tour 8 ter ;
+# avant, 1,5 s seulement : les deux testeurs, 1 a 2 s puis 25 a 30 s apres,
+# un clic sans bouger l'a remise « Plus tard ») : tant que la souris n'a pas
+# bouge de plus de HOVER_QUIET_PX pixels depuis l'ouverture (ui["event_still"]),
+# rien ne s'allume sous elle et un clic ne la touche pas (Play._on_event) ;
+# une nouvelle dit de bouger la souris. Juge sur la position, jamais sur un
+# evenement de mouvement (un mouvement de distance nulle ne la leve pas).
 MAX_TOASTS = 4
 # Le debut de la nouvelle du risque de disette (situations._risks : "Risque :
 # la disette. ...") : Play._live_news la tient a jour.
@@ -469,6 +473,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
 
     def __init__(self, renderer, clock, boot, mp=None, save_path=None, director=None, tuto: bool = False, map_mode: str | None = None) -> None:
         self.renderer, self.clock, self.boot, self.mp = renderer, clock, boot, mp
+        # Les bulles retenues sous une souris immobile (theme.hold_tips) sont
+        # celles d'une partie : une partie neuve repart sans (app.play les
+        # retient de nouveau, still_start).
+        theme.hold_tips(None)
         # 60 images par seconde pour de vrai (cadence.py : pas SDL_Delay).
         self.cadence = Cadence()
         self.frame_t0 = None
@@ -1820,6 +1828,38 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             if out is not None:
                 return out
 
+    def still_start(self, pos) -> None:
+        """La partie s'ouvre sous une souris restee la (app.play) : ni la bulle
+        du lieu (hover_quiet) ni celle d'une chose de l'interface
+        (theme.hold_tips) avant qu'elle bouge de HOVER_QUIET_PX pixels."""
+        self.hover_quiet = tuple(pos)
+        self._hover_was = (tuple(pos), True)
+        theme.hold_tips(tuple(pos), HOVER_QUIET_PX)
+
+    def event_still_click(self, event) -> bool:
+        """LA CARTE OUVERTE SEULE SOUS UNE SOURIS IMMOBILE (ui["event_still"] :
+        la souris a son ouverture, partie_ecrans.open_event ; 2026-12-12, tour
+        8 ter). La souris qui s'en eloigne de plus de HOVER_QUIET_PX pixels la
+        libere pour de bon (sa position, pas un evenement de mouvement : un
+        mouvement de distance nulle ne compte pas). Un clic gauche sur la
+        carte avant cela n'a pas vise la carte : True (il ne fait rien ; une
+        nouvelle, une fois, dit de bouger la souris)."""
+        still = self.ui.get("event_still")
+        if still is None or not hasattr(event, "pos"):
+            return False
+        if abs(event.pos[0] - still[0]) + abs(event.pos[1] - still[1]) > HOVER_QUIET_PX:
+            self.ui["event_still"] = None
+            return False
+        if event.type != pygame.MOUSEBUTTONDOWN or event.button != 1:
+            return False
+        lay = self.renderer.event_hits.get("modal") if isinstance(self.renderer.event_hits, dict) else None
+        if lay is None or not partie_carte.in_rect(lay["box"], *event.pos):
+            return False
+        if not self.ui.get("event_still_told"):
+            self.ui["event_still_told"] = True
+            self.toast("La carte s'est ouverte sous la souris : bougez-la un peu pour choisir.")
+        return True
+
     def _on_event(self, event):
         """Un evenement (touche, souris, fenetre) ; rend ("menu"|"quit", message)
         pour quitter la partie, sinon None."""
@@ -1911,16 +1951,12 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                     self.leave()
                     return "quit", ""
         elif self.ui["event_open"] is not None:
-            age = self.now - getattr(self, "event_opened_at", -9.0)
-            still = getattr(self, "event_opened_mouse", None)
-            if (event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and age < EVENT_STILL_S and still is not None
-                    and abs(event.pos[0] - still[0]) + abs(event.pos[1] - still[1]) <= HOVER_QUIET_PX):
+            if self.event_still_click(event):
                 # La carte s'est ouverte seule sous la souris, et la souris n'a
-                # pas bouge depuis (partie_ecrans.open_event) : ce clic etait
-                # pour ce qui etait la avant, EVENT_STILL_S (une carte remise
-                # « Plus tard » qui se rouvre, son bouton sous la souris : un
-                # clic par reflexe). Ouverte par le joueur (E, sa pastille),
-                # rien ne l'arrete.
+                # pas bouge depuis (partie_ecrans.open_event) : ce clic n'a pas
+                # vise la carte (une carte remise « Plus tard » qui se rouvre,
+                # son bouton sous la souris). Ouverte par le joueur (E, sa
+                # pastille), rien ne l'arrete.
                 return None
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 lay = self.renderer.event_hits.get("modal") if isinstance(self.renderer.event_hits, dict) else None
@@ -2418,6 +2454,17 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             or band_card_hit(self.renderer.band_hits, mx, my) is not None
             or self.renderer.covered(mx, my)
         )
+        # CE QUI PART DE SOUS UNE SOURIS IMMOBILE (2026-12-12, tour 8 ter, le
+        # testeur B : une alerte partie de sous la souris, la bulle du lieu
+        # s'ouvrait aussitot, sur les alertes de gauche) : la souris n'a pas
+        # bouge, l'interface qu'elle survolait est partie ; il ne visait pas
+        # la carte dessous : pas de bulle du lieu avant qu'elle bouge
+        # (hover_quiet ; la regle d'une carte ouverte seule : event_still_click).
+        on_ui = bool(blocked) or side_hit(self.renderer.side_hits, mx, my) is not None
+        was = getattr(self, "_hover_was", None)
+        if was is not None and was[0] == (mx, my) and was[1] and not on_ui:
+            self.hover_quiet = (mx, my)
+        self._hover_was = ((mx, my), on_ui)
         if not blocked and not gesture and side_hit(self.renderer.side_hits, mx, my) is None:
             gcx, gcy, focal, dist = view_params(self.zoom, self.sw, self.sh, HUD_HEIGHT)
             hx = pixel_to_hex_globe(mx, my, self.state.world, *self.cam(), gcx, gcy, focal, dist)

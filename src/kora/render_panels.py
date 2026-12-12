@@ -111,6 +111,9 @@ def _hover(rect) -> bool:
     return rect[0] <= mx <= rect[0] + rect[2] and rect[1] <= my <= rect[1] + rect[3]
 
 
+_hover_at = _hover
+
+
 def _tooltip(r, lines, x, y, avoid=None):
     """Petite fiche au survol : (texte, couleur) ; avoid : le bouton qu'elle
     ne doit pas cacher."""
@@ -850,6 +853,20 @@ def draw_event_modal(r, state, ui) -> None:
     lay = fenetres.place(r, f"event:{uid}", lay, hit=lambda x, y: modal_hit(lay, x, y), bg=("box",), bar=fenetres.title_bar(EVENT_TITLE_Y))
     r.event_hits = {"modal": lay}
     bx, by, bw, bh = lay["box"]
+    # OUVERTE SEULE SOUS UNE SOURIS IMMOBILE (ui["event_still"], Play.
+    # event_still_click ; 2026-12-12, tour 8 ter) : rien ne s'allume sous
+    # elle tant qu'elle n'a pas bouge, comme rien n'y prend le clic (ce qu'on
+    # voit est ce qu'on clique).
+    still = ui.get("event_still") is not None
+    if still:
+        # Ni la bulle d'un mot ou d'un texte coupe sous elle (theme.end_frame :
+        # « Attachement : ce qui tient un clan... » s'ouvrait sur le choix 1,
+        # la souris n'ayant pas bouge ; joue le 2026-12-12 en 1920x1080).
+        theme.hold_tips(ui["event_still"])
+
+    def _hover(rect) -> bool:
+        return not still and _hover_at(rect)
+
     theme.panel(r.screen, lay["box"], "pierre")
     r.screen.blit(theme.medallion(event_icon(ev), 46, MOOD_STATE.get(ev.mood, "normal")), (bx + 22, by + 22))
     theme.title(r.screen, ev.title, bx + 134, by + EVENT_TITLE_Y, "h1")
@@ -883,6 +900,11 @@ def draw_event_modal(r, state, ui) -> None:
     said = f"le choix {k + 1} ({opts[k]['label']})" if k < len(opts) else "un choix"
     lay["deadline"] = f"Sans réponse {deadline_text(left)}, {said} sera fait d'office."
     theme.text(r.screen, lay["deadline"], "mini", C.ocre_jaune if left <= 0 else C.cendre, (bx + 134, yy), bw - 160)
+    # LA LIGNE DU DELAI SE LIT (2026-12-12, tour 8 ter, le testeur B : la
+    # bulle du choix « Grand troupeau » couvrait « Sans réponse dans 16
+    # semaines… ») : une bulle d'un choix ne s'y pose pas s'il y a une place.
+    mini = theme.font("mini")
+    lay["deadline_rect"] = (bx + 134, yy, min(bw - 160, mini.size(lay["deadline"])[0]), mini.get_linesize())
     tips = []
     for i, opt in enumerate(opts):
         rect = lay["options"][i]
@@ -910,7 +932,7 @@ def draw_event_modal(r, state, ui) -> None:
                 # testeur A : la bulle du choix 1 s'ouvrait sur sa seconde
                 # ligne de pastilles et cachait « 1 à 2 morts ») : les choix
                 # sont des places qu'elle ne couvre pas s'il y en a une libre.
-                tips.append((rows, [lay["options"][j] for j in range(len(opts))]))
+                tips.append((rows, [lay["options"][j] for j in range(len(opts))] + [lay["deadline_rect"]]))
     aim = next((opt.get("aim") for i, opt in enumerate(opts) if opt.get("aim") and not opt["blocked"] and _hover(lay["options"][i])), None)
     if aim is not None:
         _mark_aim(r, state, aim, lay["box"])

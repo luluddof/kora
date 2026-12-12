@@ -189,25 +189,54 @@ def repeat_text(texts: list[str]) -> str:
 # qu'elle (une autre nouvelle de la meme famine) ; une ligne d'un autre genre
 # entre les deux les garde a part.
 REPEAT_BACK = 3
+# LE CALENDRIER NE COUPE PAS UNE HISTOIRE (2026-12-12, tour 8 ter ; les deux
+# testeurs : « an 9, sem. 50 à 52 : 14 morts » puis « an 10, sem. 1 à 3 : 12
+# morts » pour un meme hiver, la nouvelle disant « 26 morts, en 6 fois » ; la
+# ligne « Le printemps commence à l'équateur » de la semaine 1 etait entre
+# les deux). Une ligne du calendrier (genre "saison") ne separe pas deux
+# lignes d'un meme groupe si elles se suivent a CALENDAR_GAP semaines au plus
+# (le meme hiver) ; deux famines d'hivers differents restent deux lignes.
+CALENDAR_KINDS = ("saison",)
+CALENDAR_GAP = 2
+
+
+def _week_no(entry) -> int:
+    return entry.year * 52 + entry.week
+
+
+def _close(e, group) -> bool:
+    """La ligne e touche-t-elle le groupe (a CALENDAR_GAP semaines au plus
+    de sa premiere ou de sa derniere ligne) ?"""
+    t = _week_no(e)
+    return min(abs(t - _week_no(group["first"])), abs(t - _week_no(group["entry"]))) <= CALENDAR_GAP
 
 
 def group_repeats(rows: list) -> list[dict]:
     """[{entry (la plus recente), first (la plus ancienne), count, text}],
     dans l'ordre des lignes : les lignes qui se repetent (repeat_key) n'en
     font qu'une, qu'elles se suivent ou qu'elles alternent avec d'autres du
-    meme genre (REPEAT_BACK)."""
+    meme genre (REPEAT_BACK), par-dessus une ligne du calendrier si elles
+    sont du meme moment (CALENDAR_KINDS, CALENDAR_GAP)."""
     out: list[dict] = []
     for e in rows:
         key = repeat_key(e)
         kind = getattr(e.kind, "value", e.kind)
         g = None
-        for back in range(1, min(REPEAT_BACK, len(out)) + 1):
-            cand = out[-back]
+        i, back, crossed = len(out) - 1, 0, False
+        while i >= 0 and back < REPEAT_BACK:
+            cand = out[i]
+            ckind = getattr(cand["entry"].kind, "value", cand["entry"].kind)
+            if ckind in CALENDAR_KINDS and kind not in CALENDAR_KINDS:
+                crossed, i = True, i - 1
+                continue
+            back += 1
             if cand["key"] == key:
-                g = cand
+                if not crossed or _close(e, cand):
+                    g = cand
                 break
-            if getattr(cand["entry"].kind, "value", cand["entry"].kind) != kind:
+            if ckind != kind:
                 break
+            i -= 1
         if g is not None:
             g["texts"].append(e.text)
             g["count"] += 1

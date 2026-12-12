@@ -184,6 +184,12 @@ class Pilot:
     def move(self, x, y):
         old = self.pos
         self.pos = (int(x), int(y))
+        if self.pos == old:
+            # UNE SOURIS IMMOBILE N'ENVOIE RIEN (2026-12-12, tour 8 ter : le
+            # « clic » au meme point envoyait six mouvements de distance
+            # nulle ; une vraie souris qui ne bouge pas n'en envoie aucun, et
+            # une garde qui les compterait comme un geste serait trompee).
+            return []
         buttons = tuple(1 if p else 0 for p in self.pressed)
         return [self.ev(self.pg.MOUSEMOTION, pos=self.pos, rel=(self.pos[0] - old[0], self.pos[1] - old[1]), buttons=buttons)]
 
