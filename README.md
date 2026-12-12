@@ -69,6 +69,8 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   l'étape en cours, avec vos chiffres. Un clic sur son titre le replie ; un clic sur une étape qui est un savoir
   ouvre l'arbre des savoirs dessus (l'arbre s'ouvre d'ailleurs toujours sur le savoir que le chemin demande).
   Une alerte de faim tient sur une ligne (« Disette : le clan de Diar, −9 en hiver ») et son survol donne le détail ;
+  les morts prévues sont celles de la saison qui vient (l'hiver, ou le printemps maigre en cours), dites avec elle
+  (« −3 au printemps »), et celles de l'hiver suivant seulement quand ce manque est passé ;
   après le conseil *Scinder*, c'est la moitié qui part qui est choisie, avec son repère et le temps pour y aller.
 - **La barre du haut** nomme vos comptes (vivres, gens, sicles, prestige) ; une petite pointe dit s'ils montent ou
   baissent depuis un mois, ils rougissent quand ça va mal (les vivres : quand une bande a faim ou va manquer), et

@@ -688,6 +688,15 @@ La carte du depot (section 4) donne cet ordre en detail.
     suivant les conseils : un conseil qui, suivi, ne sauve pas n'est pas
     vrai. Un test de conseil joue le conseil (deux copies de la partie,
     l'une le suit) et compare a ce qu'il promet.
+  - UNE PREVISION S'ARRETE AU BOUT DU MANQUE EN COURS (2026-12-12, tour 8
+    bis, sa_partie, la bande d'Ilta : « 35 morts » la derniere semaine de
+    l'hiver, 3 sont morts) : en hiver ou au printemps maigre, la prevision
+    des vivres (bands._provisions_steps, lean_now) finit quand la collecte
+    nourrit de nouveau, que l'hiver soit encore a venir ou deja passe ; ses
+    morts sont celles de CE manque, et l'hiver suivant se dit quand il est
+    passe. Un test de prevision part aussi de la derniere semaine de
+    l'hiver et du printemps maigre, pas seulement de l'automne, et compare
+    aux morts que le jeu fait.
 4.6 La diplomatie et la guerre
   - Un tributaire ne rompt pas son serment : il se revolte (guerre.rebel ;
     l'action "revolte", guerre.revolt_verdict), pas avant guerre.oath_left,
@@ -1397,6 +1406,12 @@ La carte du depot (section 4) donne cet ordre en detail.
     un mot qui dit le sens d'un nombre (« la réserve baisse », la pastille
     de disette : sim.band_hunger) lit la fonction de la pointe
     (bands.stock_sense), jamais une regle a lui.
+  - LES MORTS D'UNE SAISON SE DISENT AVEC ELLE (2026-12-12, tour 8 bis, la
+    bande d'Ilta : « −3 cette semaine » pour un mort par semaine pendant
+    trois semaines ; « la faim tue » et « −27 à venir » pour les morts de
+    l'hiver suivant) : la pastille, l'alerte et la nouvelle disent le
+    moment de situations.dead_moment (« en hiver », « au printemps ») ;
+    « cette semaine » et « à venir » seulement hors de ces saisons.
   - UN NOMBRE COMPARE DIT A QUOI ET DANS QUEL SENS (tour 8 bis, A : un gain
     vert a pointe vers le bas) : « collecte d'hiver 18/sem. au lieu de 19 »,
     pas « 18/sem. (ici 19) » ; quand moins est mieux, les mots le disent
@@ -1452,8 +1467,8 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   globe_draw.py          ~2400 lignes
   sim.py                 ~2000 lignes
   theme.py               ~1900 lignes
-  render_tech.py         ~1700 lignes
   objectifs.py           ~1700 lignes
+  render_tech.py         ~1700 lignes
   bands.py               ~1700 lignes
   tech.py                ~1700 lignes
   diplo.py               ~1600 lignes

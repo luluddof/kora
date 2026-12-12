@@ -2783,3 +2783,115 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
     la veille, avant le seul changement d'ordre des causes (ils ne lisent
     pas les mots d'une cause). Empreinte : robot et joueur immobile
     IDENTIQUES (417 et 313 semaines). accents --dry : 0. notes : 0 probleme.
+
+10.17 TOUR 8 BIS, LA PREVISION DES MORTS (2026-12-12, l'agent des nombres,
+      sur la fusion essai/fusion8bis 4f38228, branche essai/prevision)
+    - Vu (l'agent du temps, sa spec 2026-12-04-le-temps-et-les-gestes,
+      section 17.9 ; sa_partie, la bande d'Ilta, 49 bouches) : « −3 au
+      printemps » de la semaine 164 a la 209, Scinder possible jusqu'a la
+      207 ; la semaine 210 (an 5 semaine 3, la derniere de l'hiver) « vide
+      dans 1 sem., −386 vivres, 35 morts », aucun geste ; « 31 meurent ».
+    - Mesure (sonde t8b/sondes/ilta.py : la vraie boucle de Play, les choix
+      par defaut des evenements, le joueur ne fait rien, 280 semaines ;
+      chaque semaine, la prevision de la bande d'Ilta contre ses morts du
+      journal ; t8b/ilta/avant_280.txt, apres_280.txt) :
+      - la prevision etait JUSTE avant chaque saison maigre. An 5 : 3
+        prevus des la semaine 160 environ, 3 morts (1 + 1 + 1, semaines 4 a
+        6). An 6 : 14 prevus des la semaine 241 (23 a 27 avant : la reserve
+        monte de 100 d'un coup cette semaine-la, 348 -> 448, et la
+        prevision ne pouvait pas le savoir), 14 morts (6 + 6 + 1 + 1). An
+        7 : 4 a 5 prevus, 5 morts (2 + 2 + 1).
+      - « 31 meurent » etait une lecture : 31 est la prevision de la
+        semaine 211 ; la bande passe de 49 a 46.
+      - FAUX : la derniere semaine de chaque hiver et pendant le printemps
+        maigre, quand le manque a commence. An 5 : 35, 31, 28 aux semaines
+        210, 211, 212 (3 morts). An 6 : 13 a la semaine 262 (2 restaient).
+        An 7 : 40, 35, 28 aux semaines 314 a 316 (5 morts).
+    - Cause : bands._provisions_steps s'arrete quand « l'hiver est passe et
+      la collecte nourrit de nouveau » : il lui faut avoir VU l'hiver
+      (winter_end). La semaine qui vient deja au printemps, la prevision ne
+      voit plus d'hiver (winter_in None) : elle ne s'arretait jamais,
+      courait LEAN_HORIZON (52) semaines et ajoutait les morts de l'hiver
+      SUIVANT ; l'ecran les disait « vide dans 1 sem. » et « cette
+      semaine ». La semaine 213, le manque passe, elle dit l'hiver suivant
+      (27 morts, 44 semaines plus loin) : juste, a ce moment-la.
+    - Pourquoi la methode ne l'a pas vu : test_the_forecast_counts_the_
+      deaths_and_they_come_true part de l'automne (un hiver vu) ; aucun
+      test ne prevoyait depuis la derniere semaine de l'hiver ou le
+      printemps maigre ; les sondes du tour 8 comparaient la prevision et
+      sa cause, jamais la prevision et les morts, semaine apres semaine,
+      sur une saison entiere ; les parties jouees passaient la derniere
+      semaine de l'hiver en une fraction de seconde.
+    - Correction :
+      1. bands._provisions_steps (lean_now) : en hiver ou au printemps, un
+         manque en cours finit quand la collecte nourrit de nouveau, comme
+         apres un hiver vu (lean_end) ; l'hiver suivant se dit quand ce
+         manque est passe.
+      2. situations.when_empty : ce manque en cours se dit « au printemps
+         maigre » (avant : rien, aucun hiver n'etait vu).
+      3. situations.dead_moment : vide cette semaine, en hiver ou au
+         printemps maigre, les morts tombent semaine apres semaine : « −3 au
+         printemps », plus « −3 cette semaine » (un mort par semaine
+         pendant trois semaines).
+      4. objectifs (la pastille des morts quand la faim tue) : les morts
+         d'une saison se disent avec elle : « −27 en hiver », plus « −27 à
+         venir » a cote de « la faim tue », quand ce sont celles de l'hiver
+         suivant.
+    - Apres (la meme sonde ; le journal est le meme, la simulation ne
+      change pas) :
+      an 5 : semaines 209, 210, 211, 212 : 3, 3, 2, 1 (morts : 1 + 1 + 1) ;
+             213 : l'hiver suivant, 27 (la reserve a 0), 24, 22, 23, puis 14
+             quand la reserve monte (14 morts) ;
+      an 6 : semaines 260 a 263 : 14, 8, 2, 1 (6 + 6 + 1 + 1) ;
+      an 7 : semaines 314 a 316 : 5, 3, 1 (2 + 2 + 1).
+    - La famille ailleurs (une prevision qui suppose que « le printemps
+      nourrira ») :
+      - Sonde t8b/sondes/famille.py : cinq parties (les fins de A et B, la
+        partie de l'an 6 au debut et a la fin, sa_partie a la semaine 200),
+        60 semaines, chaque bande du joueur ; chaque prevision qui s'arrete
+        (la collecte nourrit de nouveau) comparee a celle de la semaine
+        d'apres l'arret. 983 arrets apres un hiver vu : aucun suivi d'un
+        manque avant l'hiver suivant (567 suivis ; les autres sans suite
+        dans la fenetre). 17 arrets sur un manque en cours (la regle
+        nouvelle) : 13 justes ; 4 suivis d'un autre manque (la bande 22 de
+        l'an 6 : reserve a 0, la collecte egale aux bouches, la bande qui
+        passe de 53 a 63 : le manque de l'automne, dit des l'arret passe ;
+        pas la meme famille).
+      - Ce qui lit la prevision herite de la correction : la fiche, l'alerte,
+        la bulle, la barre, le plan d'hiver (situations.winter_plan,
+        better_land), les terres que choisissent les evenements (events),
+        l'arret du temps de l'agent du temps (HUNGER_WORSE_MIN, pas touche).
+      - villages.food_low (le grenier d'un village) compte jusqu'a la
+        recolte, pas jusqu'au printemps : pas change.
+    - Joue (tools/partie_pilotee.py, 1536x864, copies de sa_partie aux
+      semaines 205 et 209 ; ses sauvegardes dans le dossier de l'essai) :
+      semaine 205 « vide dans 6 sem., au printemps maigre », « −22 vivres,
+      3 morts », « Conseil : scindez-la » ; 209 « vide dans 2 sem. »,
+      « −23 vivres, 3 morts » ; 210 « La bande d'Ilta : −3 au printemps »,
+      la bulle « vide dans 1 sem., au printemps maigre », « −23 vivres, 3
+      morts » (avant : 35 morts, −386 vivres) ; 211 « Famine : 1 mort »,
+      « −2 au printemps » ; 213 « Famine : 3 morts dans la bande d'Ilta,
+      en 3 fois », « −27 en hiver ». Le clan d'Urraur : « −4 au printemps »,
+      4 morts, en 3 fois.
+    - Restes :
+      - La semaine 213, « La bande d'Ilta meurt de faim » une semaine de
+        trop : sim.band_hunger lit la collecte de la semaine finie (44,6
+        pour 46), la jauge celle qui vient (50/46) ; personne ne meurt.
+        C'est une entree de l'arret du temps : laisse a l'agent du temps.
+      - partie._pause_hint (la bulle de l'arret quand aucun geste ne sauve)
+        dit encore « −N à venir » : la part de l'agent du temps.
+    - Tests : test_the_lean_spring_in_progress_counts_only_its_own_deaths
+      (test_nombres) : la vallee des testeurs, la derniere semaine de
+      l'hiver, 10 vivres ; la prevision dit les morts de CE printemps
+      maigre, celles que le jeu fait (a un pres), pas celles de l'hiver
+      suivant ; l'ecran dit « au printemps maigre » et « −N au printemps » ;
+      le manque passe, l'hiver suivant se dit. Il echoue sur 4f38228 (la
+      prevision ne s'arretait pas : lean_end None).
+      Les 119 fichiers de tests, un a la fois (test_notes apres notes.py
+      write) : 1446 tests, tous passent (test_nombres 78, test_hivers 12,
+      test_corrections_testeur 20, test_promesses_et_bords 23,
+      test_pause_et_saison 68, test_le_temps_et_les_gestes 27,
+      test_architecture 16, test_balance 5...). Empreinte : robot et
+      joueur immobile IDENTIQUES (417 et 313 semaines), avant et apres les
+      mots : la prevision entre dans les choix des evenements, mais ne
+      change rien dans ces deux parties. accents --dry : 0.

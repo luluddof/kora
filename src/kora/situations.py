@@ -1616,9 +1616,14 @@ def dead_moment(prov: dict) -> str:
     walk = prov.get("walk") or 0
     if walk and out <= walk:
         return "en chemin"
+    season = MOMENTS.get(when_empty(prov, True, short=True))
     if out <= 1:
-        return "cette semaine"
-    return MOMENTS.get(when_empty(prov, True, short=True), f"dans {out} sem.")
+        # Vide cette semaine, en hiver ou au printemps maigre : les morts
+        # tombent semaine apres semaine jusqu'a ce que la collecte nourrisse
+        # (2026-12-12, tour 8 bis, sa_partie, la bande d'Ilta : « -3 cette
+        # semaine », 1 mort par semaine pendant trois semaines).
+        return season if season in ("en hiver", "au printemps") else "cette semaine"
+    return season or f"dans {out} sem."
 
 
 def when_empty(prov: dict, clan: bool, short: bool = False) -> str:
@@ -1630,9 +1635,13 @@ def when_empty(prov: dict, clan: bool, short: bool = False) -> str:
     collecte ne la nourrisse de nouveau", ou "" (pas d'hiver prevu) ; short :
     ", au printemps maigre" (la fiche : deux lignes)."""
     out, start, end = prov.get("out"), prov.get("winter_in"), prov.get("winter_end")
+    it = "le" if clan else "la"
+    if out is not None and start is None and prov.get("lean_end") is not None:
+        # La saison maigre en cours (bands._provisions_steps, lean_now : la
+        # derniere semaine de l'hiver, le printemps qui ne nourrit pas encore).
+        return ", au printemps maigre" if short else f", au printemps, avant que la collecte ne {it} nourrisse de nouveau"
     if out is None or start is None:
         return ""
-    it = "le" if clan else "la"
     if out <= start:
         return ", avant même l'hiver"
     if end is None or out <= end - 2:

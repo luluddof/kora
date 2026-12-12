@@ -1389,6 +1389,101 @@ def test_the_forecast_counts_the_deaths_and_they_come_true(monkeypatch):
     assert abs(played - prov["dead"]) <= max(3, 0.35 * prov["dead"]), (played, prov["dead"])
 
 
+def _famine_of(st, band_id, weeks) -> list[int]:
+    """Les morts de faim de la bande `band_id`, semaine par semaine, sur une
+    copie ou personne ne bouge (le joueur ne fait rien)."""
+    import copy as _copy
+    from src.kora import population
+    from src.kora.gamestate import SCREEN_MEMOS
+    o = _copy.deepcopy(st)
+    for memo in SCREEN_MEMOS:
+        o.__dict__.pop(memo, None)
+    week = [0]
+    dead = [0] * weeks
+    record = population.record_famine
+
+    def count(b, tick, n):
+        if b.id == band_id:
+            dead[week[0]] += n
+        record(b, tick, n)
+
+    population.record_famine = count
+    try:
+        o.clock.paused = False
+        for k in range(weeks):
+            week[0] = k
+            _stay(o)
+            sim.tick(o)
+    finally:
+        population.record_famine = record
+    return dead
+
+
+def test_the_lean_spring_in_progress_counts_only_its_own_deaths(monkeypatch):
+    """LA SAISON MAIGRE EN COURS (2026-12-12, tour 8 bis ; l'agent du temps,
+    sa_partie, la bande d'Ilta, 49 bouches : « −3 au printemps » de la
+    semaine 160 a la semaine 209, juste ; la derniere semaine de l'hiver,
+    « vide dans 1 sem., −386 vivres, 35 morts », puis 31 et 28 ; 3 sont
+    morts, 1 par semaine). La semaine qui vient deja au printemps, la
+    prevision ne voyait plus d'hiver : elle ne s'arretait plus quand la
+    collecte nourrissait de nouveau, elle courait un an et ajoutait les morts
+    de l'hiver SUIVANT, dits « cette semaine ». Ici la meme chose en petit :
+    la vallee des testeurs, la derniere semaine de l'hiver, 20 vivres, un
+    printemps qui ne nourrit pas encore. La prevision dit les morts de CE
+    printemps maigre, celles que le jeu fait ; l'hiver suivant se dit quand
+    ce manque est passe."""
+    st, play, band = _autumn()
+    _no_events(monkeypatch, st)
+    for _ in range(40):
+        if st.world.hex_season(band.position) is Season.HIVER and bands.forecast(st, band)["winter_in"] != 0:
+            break
+        # Elle passe cet hiver-ci sans mort (comme Ilta) : le cas est le
+        # printemps qui suit.
+        band.stock = max(band.stock, 3.0 * band.population)
+        _stay(st)
+        sim.tick(st)
+    assert st.world.hex_season(band.position) is Season.HIVER, "la dernière semaine de l'hiver"
+    band.stock = 10.0
+    prov = bands.forecast(st, band)
+    assert prov["out"] is not None and prov["out"] <= 2 and prov["lean_end"] is not None, prov
+    assert prov["winter_in"] is None, "le manque de ce printemps, pas l'hiver suivant"
+    dead = _famine_of(st, band.id, 60)
+    lean = sum(dead[: prov["lean_end"] + 1])
+    assert lean >= 1 and abs(prov["dead"] - lean) <= 1, (prov["dead"], dead)
+    # L'hiver suivant tue aussi (le joueur ne fait rien) : ses morts ne sont
+    # pas celles de ce printemps (avant : 3 + 42, dits « cette semaine »).
+    assert sum(dead) >= prov["dead"] + 10, (prov["dead"], dead)
+    # L'ecran dit ce printemps maigre.
+    for memo in ("_objectifs", "_forecast_shown", "_screen_view"):
+        st.__dict__.pop(memo, None)
+    view = objectifs.band_food(st, band)
+    assert view["prov"]["dead"] == prov["dead"], view["prov"]
+    assert view["rows"][0][0].endswith("au printemps maigre"), view["rows"]
+    from src.kora import situations
+    # Le moment des morts : le printemps maigre, pas « cette semaine » (une
+    # par semaine, tant que la collecte ne nourrit pas).
+    assert situations.dead_moment(prov) == "au printemps", prov
+    assert situations.loss_words(prov) == f"−{prov['dead']} au printemps", prov
+    # Le manque passe, la prevision regarde l'hiver suivant, et le dit.
+    o = _copy_week(st, prov["lean_end"] + 1)
+    after = bands.forecast(o, o.bands[band.id])
+    assert after["winter_in"] is not None and after["dead"] >= 10, after
+
+
+def _copy_week(st, weeks):
+    """Une copie de la partie, `weeks` semaines plus tard, personne ne bouge."""
+    import copy as _copy
+    from src.kora.gamestate import SCREEN_MEMOS
+    o = _copy.deepcopy(st)
+    for memo in SCREEN_MEMOS:
+        o.__dict__.pop(memo, None)
+    o.clock.paused = False
+    for _ in range(weeks):
+        _stay(o)
+        sim.tick(o)
+    return o
+
+
 def _zero_in_winter(monkeypatch):
     """La steppe des deux terres (_two_lands), en plein hiver, la reserve
     VIDE : le cas du testeur (une marche a 0 vivre, en plein hiver)."""

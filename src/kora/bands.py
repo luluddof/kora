@@ -347,7 +347,10 @@ def forecast(state: GameState, band: Band, pending: bool = False) -> dict:
                   il finit (None : pas d'hiver, ou au-dela) ; "winter_weeks" :
                   sa duree ici (world.local_winter_weeks, celle de la fiche) ;
       "lean_end"  dans combien de semaines la collecte d'ici la nourrit de
-                  nouveau, l'hiver passe ("spring" : le meme, l'ancien nom) ;
+                  nouveau, l'hiver passe, ou le manque en cours fini (la
+                  derniere semaine de l'hiver, le printemps maigre : la
+                  prevision s'arrete la, ses morts sont celles de ce manque ;
+                  "spring" : le meme, l'ancien nom) ;
       "winter"    la collecte d'une semaine d'hiver ici ; "now" : celle
                   d'aujourd'hui (forage_now, celle de la fiche) ;
       "need"      ce que la bande mange par semaine aujourd'hui ; "cap" : ce
@@ -859,6 +862,17 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
     dip, dip_at, back_at = stock_at, 0, None
     winter_in = winter_end = lean_end = None
     winter_gain = None
+    # LA SAISON MAIGRE EN COURS (2026-12-12, tour 8 bis, l'agent du temps,
+    # sa_partie, la bande d'Ilta : « −3 au printemps » pendant 45 semaines,
+    # juste ; puis, la derniere semaine de l'hiver, « vide dans 1 sem., −386
+    # vivres, 35 morts », et 31, 28 les deux semaines d'apres ; 3 sont
+    # morts). La semaine qui vient deja au printemps, aucun hiver n'etait vu :
+    # la prevision ne s'arretait plus quand la collecte nourrissait de
+    # nouveau, elle courait un an et ajoutait les morts de l'hiver SUIVANT,
+    # dits « cette semaine ». En hiver ou au printemps, un manque en cours
+    # finit quand la collecte nourrit de nouveau, comme apres un hiver vu ;
+    # l'hiver suivant se dit quand ce manque est passe.
+    lean_now = world.hex_season(band.position) in (Season.HIVER, Season.PRINTEMPS)
     # LA COLLECTE DE LA SEMAINE QUI VIENT ("next" ; 2026-12-10, tour 7, le
     # testeur : 0 vivres, "il manque 1 / sem." et "a la limite" : la collecte
     # d'aujourd'hui manquait d'un vivre, celle de la semaine qui vient, qui
@@ -890,9 +904,10 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
             gain1 = gain
         if season is Season.HIVER and winter_gain is None:
             winter_gain = gain
-        if winter_end is not None and gain >= pop and k > len(route):
-            # L'hiver est passe et la collecte nourrit de nouveau : la reserve
-            # ne fait plus que remonter.
+        if (winter_end is not None or (winter_in is None and lean_now and short > 0)) and gain >= pop and k > len(route):
+            # L'hiver est passe (ou la saison maigre en cours : lean_now) et la
+            # collecte nourrit de nouveau : la reserve ne fait plus que
+            # remonter.
             lean_end = k - 1
             if ahead is None:
                 # Ce qu'elle gagne cette semaine, jusqu'a AHEAD_WEEKS.
