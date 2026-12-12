@@ -303,6 +303,13 @@ TREE_AHEAD_AFTER = 0.25
 # est un geste). Pas un grand ecran (ouvert par lui). Play.stop_acted,
 # Play._stop_told.
 STOP_TOLD = ("decision", "famine", "tutoriel", "recherche")
+# ... ET L'ARRET QUI DURE A ETE VU (2026-12-12, tour 8 quater ; le testeur de
+# non-regression : « Pause : recherche », 40 s plus tard son Espace demandait
+# encore un second appui). Le defaut d'origine : Espace une ou deux secondes
+# apres l'arret. Le cadre de l'arret bat STOP_FLASH (1,6 s) puis reste
+# orange, l'etiquette dit la cause : tant de secondes apres l'arret, il a eu
+# le temps de le voir, et Espace reprend son sens (Play.stop_unseen).
+STOP_SEEN_S = 5.0
 # Les touches qui relancent le temps (Espace, Pause, les vitesses) : elles ne
 # comptent pas pour un geste depuis l'arret (Play.acted).
 RESUME_KEYS = (pygame.K_SPACE, pygame.K_PAUSE, pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5)
@@ -817,6 +824,13 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
 
         if self.mp is None:
             state = self.state
+            if not self.runner.busy and not self.runner.waiting and commands.heavy(state, cmd):
+                # Le choix d'une carte qui cherche une marche promise : en
+                # morceaux, entre deux images (commands.apply_steps ; 2026-12-12,
+                # tour 8 quater : 193 ms figees au clic). Rien n'attend devant
+                # lui : les ordres restent dans l'ordre.
+                self.runner.job(commands.apply_steps(state, cmd), answer)
+                return
             self.runner.after(lambda: answer(commands.apply(state, cmd)))
         else:
             self.mp.issue(cmd, answer)
@@ -949,12 +963,13 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.stop_told = ""
 
     def stop_unseen(self) -> bool:
-        """Le temps est arrete seul (STOP_TOLD) et le joueur n'a rien fait
-        depuis : Espace ou une vitesse au clavier redisent l'arret."""
+        """Le temps est arrete seul (STOP_TOLD), depuis moins de STOP_SEEN_S
+        secondes, et le joueur n'a rien fait depuis : Espace ou une vitesse
+        au clavier redisent l'arret."""
         why = self.pause_why
         return (
             self.mp is None and self.state.clock.paused and why is not None and why[0] in STOP_TOLD
-            and not self.stop_acted
+            and not self.stop_acted and self.now - self.auto_paused_at < STOP_SEEN_S
         )
 
     def acted(self, event) -> None:

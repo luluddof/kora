@@ -347,7 +347,7 @@ def perform(state, band_id: int, key: str):
         if here is not None and here.kind == "camp":
             back = min(here.store, max(0.0, stock_max(band, state) - band.stock))
             band.stock += back
-            sites.abandon(state, here.id)
+            sites.abandon(state, here.id, band, back)
             return band_id, ""
         sites.make_camp(state, band_id)
         return band_id, ""

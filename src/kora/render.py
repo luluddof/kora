@@ -312,6 +312,11 @@ PAUSE_GAP = 10
 # L'ARRET VENU SEUL SE VOIT DE PARTOUT (Renderer._draw_stop_frame) : son
 # cadre bat deux fois pendant tant de secondes, puis reste, fin.
 STOP_FLASH = 1.6
+# Ce que la bulle de l'etiquette d'un arret dit des Reglages : le geste qui y
+# mene la, sur l'etiquette (partie_carte.MapInput._on_click ; 2026-12-12).
+# Court : la bulle tient en trois lignes (« ... Réglages des arrêts » en
+# faisait quatre, a 2 pixels pres ; les Reglages s'ouvrent sur les arrets).
+STOP_PREFS_HINT = "[Clic droit] Réglages"
 # Le repere de la bande cachee (Renderer._draw_finder) : a tant de pixels
 # hors du disque de la planete, a tant au moins des bords de la carte.
 FINDER_OUT = 22
@@ -3997,14 +4002,19 @@ class Renderer:
         # dans 3 semaines »), la vitesse sur son bouton allume, la garde sur
         # l'etiquette.
         keys = "[Espace] [1-5] reprendre" if resumes else "[Espace] reprendre"
-        stops = (f"{keys} · [Échap] Réglages des arrêts", C.cendre, "mini")
+        # UNE PROMESSE DE LA BULLE EST VRAIE LA OU ELLE EST LUE (2026-12-12,
+        # tour 8 quater, le testeur B : « [Échap] Réglages des arrêts », mais
+        # Echap otait d'abord la bande choisie, puis ouvrait le menu, ou il
+        # fallait encore cliquer « Réglages ») : le clic droit SUR
+        # l'etiquette ouvre les Reglages (partie_carte.MapInput._on_click).
+        stops = (f"{keys} · {STOP_PREFS_HINT}", C.cendre, "mini")
         if getattr(self, "pause_screen", ""):
             # UN GRAND ECRAN CACHE LA CARTE (partie.Play._screen_pause ;
             # 2026-12-11, tour 8) : le fermer relance le temps.
             what = "l'arbre des savoirs" if why == "savoirs" else f"l'écran {why[:1].upper() + why[1:]}"
             return ([(f"Arrêt : {what} cache la carte", C.os, "petit_gras"),
                      ("Le fermer [Échap] : le temps reprend", C.lin, "mini"),
-                     (f"[Clic] {keys} quand même · réglage : menu, Réglages", C.cendre, "mini")], tag)
+                     (f"[Clic] {keys} quand même · {STOP_PREFS_HINT}", C.cendre, "mini")], tag)
         if "décision" in why:
             # La faim de la meme semaine attend son tour : le titre le dit.
             both = "faim" in why

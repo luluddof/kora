@@ -78,8 +78,10 @@ def route_key(route) -> list:
     return [route.exporter, route.importer, route.good]
 
 
-def apply(state, cmd) -> dict:
-    """Applique un ordre ; rend ce que l'interface en dit (msg, sel, site)."""
+def apply(state, cmd, memo: dict | None = None) -> dict:
+    """Applique un ordre ; rend ce que l'interface en dit (msg, sel, site).
+    memo : ce qu'apply_steps a deja cherche sur cette partie (le choix d'une
+    carte : events.choice_steps)."""
     try:
         tid, kind, args = int(cmd[0]), str(cmd[1]), list(cmd[2:])
     except (TypeError, ValueError, IndexError):
@@ -92,6 +94,8 @@ def apply(state, cmd) -> dict:
     # Un ordre change la partie : les cibles des decisions se recalculent.
     decisions.forget()
     try:
+        if kind == "event" and memo is not None:
+            return handler(state, tid, *args, memo=memo)
         return handler(state, tid, *args)
     except (TypeError, ValueError, KeyError, IndexError):
         # Un ordre mal forme (autre version ?) ne casse pas la partie.
@@ -375,13 +379,41 @@ def _learn(state, tid, tech_id):
     return _out(learning.why_not(state, tid, tech_id))
 
 
-def _event(state, tid, uid, index):
+def _event(state, tid, uid, index, memo=None):
     inst = events.find(state, int(uid))
     if inst is None:
         return _out()
     if inst.tribe_id != tid:
         return _out(NOT_YOURS)
-    return _out(events.choose(state, inst.uid, int(index)))
+    return _out(events.choose(state, inst.uid, int(index), memo))
+
+
+# UN ORDRE LOURD SE FAIT EN MORCEAUX (2026-12-12, tour 8 quater ; le testeur A :
+# 193 ms d'image figee au clic sur un choix de « Les jeunes veulent partir »).
+# Le choix d'une carte qui cherche une marche promise (events.choice_heavy) :
+# ce qu'il chercherait d'un bloc se cherche d'abord en morceaux, la partie
+# immobile (sim.TickRunner.job : aucun pas ni aucun ordre entre deux), puis il
+# s'applique (apply) ; la meme reponse, la meme partie qu'en un bloc. Le
+# multijoueur et les tests appliquent d'un bloc (apply).
+def heavy(state, cmd) -> bool:
+    """Cet ordre gagne-t-il a se faire en morceaux (apply_steps) ?"""
+    try:
+        if str(cmd[1]) != "event":
+            return False
+        tid, uid, index = int(cmd[0]), int(cmd[2]), int(cmd[3])
+    except (TypeError, ValueError, IndexError):
+        return False
+    inst = events.find(state, uid)
+    return inst is not None and inst.tribe_id == tid and events.choice_heavy(state, uid, index)
+
+
+def apply_steps(state, cmd):
+    """apply en morceaux (heavy) : un generateur ; sa valeur (le `return`)
+    est celle d'apply."""
+    memo: dict = {}
+    if heavy(state, cmd):
+        yield from events.choice_steps(state, int(cmd[2]), int(cmd[3]), memo)
+    return apply(state, cmd, memo)
 
 
 def _situation(state, tid, uid, action):

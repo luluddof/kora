@@ -92,7 +92,7 @@ def test_the_sun_leads_to_a_shorter_winter_that_feeds_better():
     walk, winter = opts[1]["chips"][0], opts[1]["chips"][1]
     assert walk.cap == 2 and walk[0].startswith("marche ") and walk[0].endswith(" sem."), walk  # 2 : le nord (points.heading8)
     # Tour 8 bis : l'hiver plus court se dit en mots, vert, sans pointe.
-    assert winter.icon == "hiver" and winter[0].startswith("hiver plus court : ") and winter[0].endswith(" au lieu de 12"), winter
+    assert winter.icon == "hiver" and winter[0].startswith("hiver plus court : ") and winter[0].endswith(" (ici 12)"), winter
     assert winter[1] == "gain" and winter.arrow is None, winter
     assert any(d.startswith("la bande part au nord") for d in opts[1]["details"]), opts[1]["details"]
     events.choose(st, inst.uid, 1)

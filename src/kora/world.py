@@ -156,19 +156,36 @@ def true_distance(dq: int, dr: int) -> int:
 def _radius_deltas(radius: int) -> list[tuple[int, int]]:
     deltas = _RADIUS_DELTAS.get(radius)
     if deltas is None:
-        # Les rangees sont plus serrees que les colonnes (racine de 3 sur 2) :
-        # un cercle de rayon r s'etend sur r / 0,866 rangees (0.31.0 : il
-        # s'arretait a r + 1 rangees, et la vue d'un grand rayon perdait son
-        # haut et son bas).
-        rows = (2 * radius) * 10000 // 17320 + 2
-        deltas = [
-            (dq, dr)
-            for dr in range(-rows, rows + 1)
-            for dq in range(-2 * radius - rows, 2 * radius + rows + 1)
-            if true_distance(dq, dr) <= radius
-        ]
-        _RADIUS_DELTAS[radius] = deltas
-    return deltas
+        for deltas in _radius_deltas_steps(radius):
+            pass
+    return _RADIUS_DELTAS[radius]
+
+
+def _radius_deltas_steps(radius: int):
+    """_radius_deltas en morceaux (une rangee par `yield`), rangee dans
+    _RADIUS_DELTAS a la fin : la meme liste, dans le meme ordre."""
+    if radius in _RADIUS_DELTAS:
+        return
+    # Les rangees sont plus serrees que les colonnes (racine de 3 sur 2) :
+    # un cercle de rayon r s'etend sur r / 0,866 rangees (0.31.0 : il
+    # s'arretait a r + 1 rangees, et la vue d'un grand rayon perdait son
+    # haut et son bas).
+    rows = (2 * radius) * 10000 // 17320 + 2
+    deltas: list[tuple[int, int]] = []
+    span = range(-2 * radius - rows, 2 * radius + rows + 1)
+    for dr in range(-rows, rows + 1):
+        deltas.extend((dq, dr) for dq in span if true_distance(dq, dr) <= radius)
+        yield
+    _RADIUS_DELTAS[radius] = deltas
+
+
+# UN GRAND DISQUE SE CALCULE EN MORCEAUX (2026-12-12, tour 8 quater ; les
+# testeurs : 50 a 64 ms d'image figee a l'arrivee d'une carte, quand sa
+# lecture se fait d'avance : le lieu promis d'une marche (events.far_target,
+# warm_target) lisait d'un bloc le disque de 30 lieux autour de la bande,
+# 3 000 cases, 15 a 30 ms). hexes_and_distances_steps rend la main tous les
+# DISK_SLICE decalages ; le meme disque, le meme ordre, le meme cache.
+DISK_SLICE = 700
 
 
 def offset_to_axial(col: int, row: int) -> Hex:
@@ -388,12 +405,39 @@ class World:
         origin = self.canonicalize(center)
         if origin is None:
             return [], []
+        small = radius <= RADIUS_CACHE_MAX
+        cache = self._radius_cache if small else self._big_radius_cache
+        cached = cache.get((origin, radius))
+        if cached is not None:
+            return cached
+        disk = self._disk_steps(origin, radius, 0)
+        try:
+            while True:
+                next(disk)
+        except StopIteration as stop:
+            return stop.value
+
+    def hexes_and_distances_steps(self, center: Hex, radius: int):
+        """hexes_and_distances en morceaux (DISK_SLICE) : un generateur ; sa
+        valeur (le `return`) est la meme, rangee dans le meme cache."""
+        origin = self.canonicalize(center)
+        if origin is None:
+            return [], []
+        small = radius <= RADIUS_CACHE_MAX
+        cache = self._radius_cache if small else self._big_radius_cache
+        cached = cache.get((origin, radius))
+        if cached is not None:
+            return cached
+        if radius not in _RADIUS_DELTAS:
+            yield from _radius_deltas_steps(radius)
+        return (yield from self._disk_steps(origin, radius, DISK_SLICE))
+
+    def _disk_steps(self, origin: Hex, radius: int, every: int):
+        """Le disque (hexes_and_distances), calcule et range dans le cache ;
+        rend la main tous les `every` decalages (0 : jamais)."""
         key = (origin, radius)
         small = radius <= RADIUS_CACHE_MAX
         cache = self._radius_cache if small else self._big_radius_cache
-        cached = cache.get(key)
-        if cached is not None:
-            return cached
         found: list[Hex] = []
         dists: list[int] = []
         width, height, wrap = self.width, self.height, self.wrap_x
@@ -403,7 +447,13 @@ class World:
         narrow = wrap and width <= 2 * radius
         seen: set[Hex] = set()
         q0, r0 = origin.q, origin.r
+        left = every
         for dq, dr in _radius_deltas(radius):
+            if every:
+                left -= 1
+                if left <= 0:
+                    left = every
+                    yield
             row = r0 + dr
             if row < 0 or row >= height:
                 continue
@@ -445,10 +495,25 @@ class World:
         hit = self._inshore_memo.get(key)
         if hit is None:
             hit = False
-            if self._terrains[row][col] is Terrain.EAU:
-                for nb in self.neighbors(offset_to_axial(col, row)):
-                    nc, nr = axial_to_offset(nb)
-                    if self._terrains[nr][nc] is not Terrain.EAU:
+            terrains = self._terrains
+            if terrains[row][col] is Terrain.EAU:
+                # Les voisines en colonnes et rangees, sans objets Hex (comme
+                # path.astar_steps) : les memes cases que neighbors, cinq fois
+                # plus vite (2026-12-12, tour 8 quater : le regard d'une bande
+                # sur un rivage neuf, learning._sight_block, 1 200 lieux d'eau
+                # d'un bloc au milieu de la semaine, 25 a 50 ms).
+                width, height = self.width, self.height
+                q = col - (row - (row & 1)) // 2
+                for dq, dr in NEIGHBOR_DELTAS:
+                    nr = row + dr
+                    if nr < 0 or nr >= height:
+                        continue
+                    nc = q + dq + (nr - (nr & 1)) // 2
+                    if self.wrap_x:
+                        nc %= width
+                    elif nc < 0 or nc >= width:
+                        continue
+                    if terrains[nr][nc] is not Terrain.EAU:
                         hit = True
                         break
             self._inshore_memo[key] = hit

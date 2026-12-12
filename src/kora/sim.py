@@ -1532,6 +1532,7 @@ def _week_steps(state: GameState, battle_days: int):
         for path in systems.MONTHLY:
             yield from systems.run_steps(path, state)
             yield
+    yield from events.due_steps(state)
     events.weekly(state)
     tech.invalidate()
     update_prestige(state)

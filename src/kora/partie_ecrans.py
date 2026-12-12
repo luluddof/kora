@@ -42,6 +42,7 @@ from src.kora import (
     render_wars,
     screens,
     situations,
+    tech,
     troupes,
     tutoriel,
     villages,
@@ -991,6 +992,16 @@ class ScreenClicks(WindowDrag):
         """Clic dans un panneau lateral ; True si traite."""
         if not isinstance(choice, str):
             return False
+        if choice == "tnext":
+            # La carte du haut de l'arbre : le savoir a l'etude, sinon un
+            # savoir possible, un autre a chaque clic (render_tech.idle_words :
+            # ceux qu'elle nomme, meme hors de la vue ; 2026-12-12, tour 8
+            # quater, le testeur A croyait qu'aucun n'etait possible).
+            tribe = self.state.tribes.get(self.me())
+            go = tribe.learning if tribe is not None and tribe.learning in tech.TECHS else render_tech.idle_words(self.state, self.tech_pick)[1]
+            if go is not None:
+                self.open_tree(go)
+            return True
         if choice in ("tview", "tzoom_in", "tzoom_out", "tcenter"):
             lay = self.renderer.side_hits.get("tech")
             if not lay:

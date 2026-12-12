@@ -18,7 +18,7 @@ from typing import Optional
 
 from src.kora import francais
 from src.kora import diplo, events, places, points, records, systems, tech, villages
-from src.kora.log import LogKind
+from src.kora.log import LogKind, terrain_fr
 from src.kora.types import Hex, Terrain
 from src.kora.gamestate import PLAYER_TRIBE_ID, note
 from src.kora.places import (  # noqa: F401
@@ -136,21 +136,44 @@ def make_camp(state, band_id: int) -> Site | None:
     site = Site(sid, "camp", band.tribe_id, band.position, founded=state.tick_count, visited=state.tick_count)
     # Le camp est la ou la bande est (son point, pas le centre du lieu).
     site.u, site.v = points.point_of(state.world, band)
+    cached = False
     if here is not None and here.kind == "cache" and here.hex == band.position:
         # La cache devient la reserve du campement.
         site.store = here.store
         del state.sites[here.id]
+        cached = site.store >= 1
     state.sites[sid] = site
     if state.tribes[band.tribe_id].is_player:
-        _note(state, LogKind.SURVIE, "Campement établi.", band.position, to=band.tribe_id)
+        # QUI, OU (2026-12-12, tour 8 quater ; le testeur de non-regression :
+        # « Campement établi (2 fois) » pour deux bandes dans deux lieux) :
+        # deux campements ne se regroupent plus en un (log.repeat_key).
+        text = f"{_who(state, band)} établit un campement ({_ground(state, site)})"
+        if cached:
+            text += f" : la cache devient sa réserve, {site.store:.0f}/{capacity(state, site):.0f}"
+        _note(state, LogKind.SURVIE, text + ".", band.position, to=band.tribe_id)
     return site
 
 
-def abandon(state, site_id: int) -> None:
+def abandon(state, site_id: int, band=None, taken: float = 0.0) -> None:
+    """Le lieu disparait. band : la bande qui leve le camp (orders, « Lever le
+    camp »), taken : ce qu'elle a repris de la reserve (le reste est perdu).
+    La ligne dit ou, qui, et ce que devient la reserve (2026-12-12, tour 8
+    quater : « Campement abandonné. » se regroupait « 2 fois » pour deux
+    lieux, log.repeat_key) ; elle commence toujours par « Campement
+    abandonné » (objectifs.CAMP_ENDS)."""
     site = state.sites.pop(site_id, None)
     if site is not None and state.tribes.get(site.tribe_id) and state.tribes[site.tribe_id].is_player:
-        what = "Campement abandonné." if site.kind == "camp" else "Cache abandonnée."
-        _note(state, LogKind.SURVIE, what, site.hex, to=site.tribe_id)
+        what = "Campement abandonné" if site.kind == "camp" else "Cache abandonnée"
+        text = f"{what} ({_ground(state, site)})"
+        if band is not None:
+            who = _who(state, band)
+            text += f" par {who[:1].lower() + who[1:]}"
+        said = [f"{taken:.0f} vivres repris"] if taken >= 1 else []
+        if site.store - taken >= 1:
+            said.append(f"{site.store - taken:.0f} perdus" if said else f"{site.store - taken:.0f} vivres perdus")
+        if said:
+            text += " : " + ", ".join(said)
+        _note(state, LogKind.SURVIE, text + ".", site.hex, to=site.tribe_id)
 
 
 # --- caches ------------------------------------------------------------------------
@@ -198,8 +221,36 @@ def deposit(state, band_id: int) -> float:
     here.store += amount
     if state.tribes[band.tribe_id].is_player:
         where = "au campement" if here.kind == "camp" else "dans une cache"
-        _note(state, LogKind.SURVIE, f"{amount:.0f} de vivres mis {where}.", here.hex, to=band.tribe_id)
+        _note(state, LogKind.SURVIE, f"{_who(state, band)} met {amount:.0f} vivres {where} {_store_words(state, here)}.", here.hex, to=band.tribe_id)
     return amount
+
+
+# CE QUI ENTRE ET SORT D'UNE RESERVE SE DIT, AVEC QUI ET OU (2026-12-12, tour
+# 8 quater, le testeur A : « 498 de vivres mis au campement, en 2 fois » pour
+# 246 puis 252, les 246 repris entre les deux sans un mot ; le journal
+# additionnait 252 et 258 de deux bandes dans deux campements). La ligne nomme
+# la bande, le lieu (son sol) et ce que la reserve garde apres : deux nombres,
+# elle ne s'additionne jamais avec une autre (log.summable) ; Reprendre se
+# dit comme Deposer.
+def _who(state, band) -> str:
+    """« Le clan d'Urraur », « La bande d'Ilta », « La troupe » (bands.unit_word)."""
+    word = unit_word(state, band)[0]
+    lead = band.leader.name if band.leader is not None else ""
+    who = f"{word} {francais.de(lead)}" if lead else word
+    return who[:1].upper() + who[1:]
+
+
+def _ground(state, site: Site) -> str:
+    """Le sol du lieu, en mots (« Vallée »)."""
+    return terrain_fr(state.world.terrain(site.hex))
+
+
+def _store_words(state, site: Site) -> str:
+    """« (Vallée) : réserve 246/600 », « (Plaine) : vide »."""
+    ground = _ground(state, site)
+    if site.store < 1:
+        return f"({ground}) : vide"
+    return f"({ground}) : réserve {site.store:.0f}/{capacity(state, site):.0f}"
 
 
 # --- la reserve du lieu ou est la bande ------------------------------------------
@@ -308,6 +359,9 @@ def withdraw(state, band_id: int) -> float:
     amount = min(here.store, stock_max(band, state) - band.stock)
     band.stock += amount
     here.store -= amount
+    if state.tribes[band.tribe_id].is_player:
+        where = "du campement" if here.kind == "camp" else "de la cache"
+        _note(state, LogKind.SURVIE, f"{_who(state, band)} reprend {amount:.0f} vivres {where} {_store_words(state, here)}.", here.hex, to=band.tribe_id)
     if here.kind == "cache" and here.store < 1:
         del state.sites[here.id]
     return amount
@@ -395,12 +449,15 @@ def _strike_camp(state, site: Site) -> None:
         site.kind = "cache"
         site.founded = state.tick_count
         if player:
-            _note(state, LogKind.SURVIE, f"Campement levé : sa réserve reste en cache ({site.store:.0f} vivres).", site.hex, to=site.tribe_id)
+            # Le lieu et ce que la cache garde (deux nombres : une reserve ne
+            # s'additionne pas avec celle d'un autre campement ; 2026-12-12).
+            _note(state, LogKind.SURVIE, f"Campement levé ({_ground(state, site)}) : sa réserve reste en cache, {site.store:.0f}/{capacity(state, site):.0f}.", site.hex, to=site.tribe_id)
     else:
         lost = site.store
         del state.sites[site.id]
         if player:
-            text = "Campement levé." if lost < 1 else f"Campement levé : plus de place pour une cache, {lost:.0f} vivres perdus."
+            where = _ground(state, site)
+            text = f"Campement levé ({where})." if lost < 1 else f"Campement levé ({where}) : plus de place pour une cache, {lost:.0f} vivres perdus."
             _note(state, LogKind.SURVIE, text, site.hex, to=site.tribe_id)
 
 
@@ -429,10 +486,13 @@ def _maybe_found(state, site: Site, foes: list) -> None:
         owner = state.tribes[site.tribe_id]
         if owner.is_player:
             what = "Votre cache" if site.kind == "cache" else "La réserve de votre campement"
+            # Le lieu, ce qui est pris et ce qui reste (2026-12-12 : deux
+            # caches pillees ne font pas une seule ligne additionnee).
+            left = f"reste {site.store:.0f}/{capacity(state, site):.0f}" if site.store >= 1 else "rien ne reste"
             _note(
                 state,
                 LogKind.COMBAT,
-                f"{what} a été pillée par les {foe_tribe.name} ({take:.0f} vivres).",
+                f"{what} ({_ground(state, site)}) a été pillée par les {foe_tribe.name} : −{take:.0f} vivres, {left}.",
                 site.hex,
                 to=owner.id,
             )

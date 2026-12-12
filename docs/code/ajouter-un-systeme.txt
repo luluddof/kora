@@ -560,6 +560,29 @@ La carte du depot (section 4) donne cet ordre en detail.
     cle (Renderer._band_marks) ; refaits juste apres le chargement, la
     colonne changeait, le jeton non (joue, la partie de B). Les numeros
     situations.plan_rev et bands.forecast_rev sont faits pour ces cles.
+  - ESPACE REDIT UN ARRET JUSTE APRES, PAS LONGTEMPS APRES (2026-12-12, tour
+    8 quater ; le testeur de non-regression : 40 s apres « Pause :
+    recherche », encore deux appuis) : STOP_TOLD vaut STOP_SEEN_S secondes
+    apres l'arret (Play.stop_unseen) ; passe ce temps, l'arret se voit (le
+    cadre orange, l'etiquette) et Espace reprend son sens.
+  - UN ORDRE LOURD SE FAIT EN MORCEAUX, JAMAIS DANS L'IMAGE DU CLIC (2026-12-12,
+    tour 8 quater ; 193 ms au clic sur « Les envoyer explorer au loin ») :
+    commands.heavy le reconnait, commands.apply_steps le prepare entre les
+    images (sim.TickRunner.job, Play.issue), puis l'applique d'un coup avec
+    ce qu'il a cherche. La semaine fait de meme pour la carte decidee
+    d'office : events.due_steps la prepare juste avant events.weekly, qui
+    reste la seule porte (un test la remplace : une porte de cote la
+    contournerait). Une recherche en morceaux rend la meme
+    chose dans le meme ordre (le meme cache) et NE TIRE AUCUN HASARD DE PLUS :
+    events.default_steps prepare les recherches de toutes les options sans
+    lire leurs conditions (une condition « au hasard » tire, _cond_chance).
+    Un grand disque se parcourt en morceaux (world.hexes_and_distances_steps,
+    DISK_SLICE). La preuve : une sonde qui compare la partie (sans le
+    journal) semaine par semaine, et un test par carte lourde (les deux
+    chemins, la meme sync_digest). Un test qui repond a une carte par
+    Play.issue ou par sa fenetre laisse passer les images jusqu'a la fin de
+    l'ordre (test_pause_et_saison._order_done), puis une : le joueur voit
+    l'ordre fait a l'image d'apres.
 4.2 Les ordres, les joueurs, le multijoueur
   - Tout changement de la partie par l'interface passe par commands.py (un
     ordre) ; l'interface lit state.viewer, jamais PLAYER_TRIBE_ID ; un
@@ -1531,8 +1554,9 @@ La carte du depot (section 4) donne cet ordre en detail.
     place ») ; un « aucun geste » ne nomme que les gestes possibles, et
     dit qu'ils ne suffisent pas.
   - UN NOMBRE COMPARE DIT A QUOI ET DANS QUEL SENS (tour 8 bis, A : un gain
-    vert a pointe vers le bas) : « collecte d'hiver 18/sem. au lieu de 19 »,
-    pas « 18/sem. (ici 19) » ; quand moins est mieux, les mots le disent
+    vert a pointe vers le bas) : « collecte d'hiver 18/sem. (ici 19) » (ce
+    qu'il compare ET a quoi : ni « 18/sem. (ici 19) » seul, tour 8 bis, ni
+    « au lieu de 19 », tour 8 quater) ; quand moins est mieux, les mots le disent
     (« hiver plus court ») et la pastille n'a pas de pointe ; une pointe et
     une couleur s'accordent toujours ; rien de mieux : « comme ici ».
   - UN PIXEL, UN LIEU (tour 8 bis, B : « Vallée » annoncee, « Savane » a
@@ -1582,6 +1606,30 @@ La carte du depot (section 4) donne cet ordre en detail.
   - UNE FICHE QUI SUIT LA SELECTION GARDE SA TAILLE : la place d'une ligne
     qui viendra est gardee (CARD_REST_MIN, sur un ecran d'au moins
     CARD_REST_SCREEN pixels de haut).
+  - UNE LIGNE QUI S'ADDITIONNE NOMME CE QU'ELLE COMPTE (2026-12-12, tour 8
+    quater ; « 498 de vivres mis au campement, en 2 fois », un Reprendre
+    entre les deux ; « 2 fois : Campement établi » pour deux bandes) : une
+    ligne a un seul nombre (log.summable) s'additionne avec toute ligne du
+    meme texte, sans regarder le lieu ; elle dit donc qui et ou. Une reserve
+    n'est pas un compte : elle se dit avec ce qu'elle garde apres (« :
+    réserve 246/600 », deux nombres, jamais additionnee). Un geste qui se
+    defait (Reprendre) a sa ligne, comme celui qu'il defait. Un changement
+    du regroupement (log.group_repeats) se mesure sur TOUTES les lignes du
+    journal, pas sur celles pour qui il est fait (une main au hasard :
+    camper, deposer, reprendre...).
+  - UN EFFET BORNE SE DIT DANS SES PROPRES MOTS, JAMAIS PAR UNE FLECHE
+    (events._bounded_chip : « Pêche au harpon avance de 21 % (presque
+    appris) ») ; UNE COMPARAISON DIT A QUOI ELLE COMPARE (« collecte
+    d'hiver 19/sem. (ici 21) ») ; UNE CARTE DECIDEE DIT EN NOMBRES CE QU'ELLE A FAIT (events.
+    _tally_words, mesure avant et apres les effets : « Le feu a tout pris,
+    et des gens avec : −147 vivres, 1 mort. »).
+  - UNE PROMESSE DE BULLE SE FAIT LA OU ELLE EST LUE (render.STOP_PREFS_HINT :
+    « [Clic droit] Réglages », le clic droit sur l'etiquette) ;
+    une touche qui fait d'abord autre chose (Echap ote la bande choisie)
+    ne se promet pas.
+  - RIEN A L'ETUDE, L'ARBRE NOMME CE QU'ON PEUT CHOISIR, MEME HORS DE LA VUE
+    (render_tech.idle_words, la carte du haut ; son clic y mene) ; celui du
+    chemin pas encore possible se dit ; rien de possible aussi.
 4.11 Les notes
   - Une date se LIT (la machine, git), jamais ne s'invente ; une regle
     nouvelle va ICI, a son theme ; une note vivante ne cite que des
@@ -1620,14 +1668,14 @@ seulement si le decoupage rend le systeme plus simple a changer) :
 <<< auto : gros-modules >>>
   render.py              ~5000 lignes
   situations.py          ~3400 lignes
-  events.py              ~3100 lignes
+  events.py              ~3300 lignes
   partie.py              ~2900 lignes
   globe_draw.py          ~2400 lignes
   objectifs.py           ~2000 lignes
   theme.py               ~2000 lignes
   sim.py                 ~2000 lignes
+  render_tech.py         ~1800 lignes
   bands.py               ~1800 lignes
-  render_tech.py         ~1700 lignes
   tech.py                ~1700 lignes
   diplo.py               ~1600 lignes
   partie_carte.py        ~1600 lignes
@@ -1637,8 +1685,8 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   decisions.py           ~1400 lignes
   villages.py            ~1400 lignes
   render_village.py      ~1400 lignes
+  world.py               ~1400 lignes
   goods.py               ~1300 lignes
-  world.py               ~1300 lignes
   partie_ecrans.py       ~1200 lignes
   render_panels.py       ~1100 lignes
   render_menu.py         ~1100 lignes

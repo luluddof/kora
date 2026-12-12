@@ -3532,3 +3532,349 @@ l'interface (fenetres, bulles, clics, Journal).
   est identique semaine par semaine (417 et 313), et le nombre de
   nouvelles « Disette » aussi (1 et 5 : dans ces parties, aucune faim ne
   part puis ne revient).
+
+19. TOUR 8 QUATER (2026-12-12) : LE JOURNAL, LES SAVOIRS, LES ARRETS ET LES
+    IMAGES FIGEES
+
+Les deux testeurs aveugles ont rejoue la fusion du tour 8 ter (A : les
+parties du joueur, partie_an6 et sa_partie ; B : une partie neuve). Puis un
+testeur de non-regression a joue la 0.35.0 publiee et la fusion cote a cote
+(...\_testeurs\regression\RAPPORT.txt). Ma part : le journal, les savoirs,
+les arrets, les images figees. Les autres agents ont les nombres et les
+conseils de la faim, et l'interface. Branche essai/temps4.
+
+19.1 LES DEPOTS DE VIVRES S'ADDITIONNAIENT MAL (A, defaut 2 ; un defaut
+     AJOUTE depuis la 0.35.0 pour le Journal)
+
+  Le defaut : Deposer 246, Reprendre 246, Deposer 252 : la nouvelle disait
+  « 498 de vivres mis au campement, en 2 fois » (le campement en avait 252) ;
+  Reprendre n'ecrivait rien ; le Journal regroupait « 510 ... 2 fois » pour
+  deux bandes dans deux campements. Le testeur de non-regression : en 0.35.0
+  le Journal ecrivait une ligne juste par depot (il ne regroupait que des
+  lignes qui se suivent) ; depuis le tour 8 bis (REPEAT_BACK : une ligne
+  rejoint un groupe a trois lignes du meme genre plus haut, fait pour une
+  famine a plusieurs bandes), il les regroupe en une somme fausse. Les
+  nouvelles en bas a droite additionnaient deja faux en 0.35.0.
+  La cause : la ligne « N de vivres mis au campement » portait UN nombre,
+  sans qui ni ou ; la regle des lignes qui s'additionnent (log.summable :
+  un seul nombre, sans signe, = un compte de ce qui est arrive) la prenait
+  pour un compte, et la cle (log.repeat_key) n'a pas le lieu (une bande qui
+  a faim marche). Une reserve n'est pas un compte : ce qu'on y met, on le
+  reprend. Et Reprendre n'avait pas de ligne du tout.
+  Pourquoi on ne l'avait pas vu : les tests du regroupement lisaient des
+  famines (la seule chose pour laquelle la regle a ete ecrite) ; aucun ne
+  deposait, reprenait et redeposait ; personne n'avait ouvert le Journal
+  apres des depots. Le regroupement « en alternance » (tour 8 bis) a ete
+  mesure sur les famines, pas sur toutes les lignes qu'il touchait.
+  Le changement (sites.py) : chaque ligne dit QUI, OU et CE QUE LA RESERVE
+  GARDE : « La bande d'Ilta met 230 vivres au campement (Plaine) : réserve
+  230/900. », « La bande d'Ilta reprend 230 vivres du campement (Plaine) :
+  vide. » (Reprendre ecrit enfin sa ligne). Deux nombres : elles ne
+  s'additionnent jamais (log.summable) ; deux depots differents ne font
+  jamais une ligne, dans le Journal comme dans les nouvelles.
+  La meme famille : « Campement établi. » (le testeur : « 2 fois » pour deux
+  bandes dans deux lieux) dit maintenant « La bande d'Ilta établit un
+  campement (Plaine). » (et « : la cache devient sa réserve, N/M » quand une
+  cache y etait) ; « Campement abandonné. » (Lever le camp) dit « Campement
+  abandonné (Plaine) par la bande d'Ilta : 230 vivres repris, 12 perdus. » ;
+  « Campement levé : sa réserve reste en cache (N vivres) » (un nombre :
+  additionne avec celui d'un autre campement) dit « Campement levé (Vallée)
+  : sa réserve reste en cache, 246/600. » ; le pillage d'une reserve dit le
+  lieu et ce qui reste. Les lignes qui commencent par « Campement
+  abandonné » ou « Campement levé » le gardent (objectifs.CAMP_ENDS les lit).
+  LA RECHERCHE DE LA FAMILLE, sur toutes les lignes du Journal : une partie
+  de 5 ans sur deux graines, le robot de test_balance plus une main au
+  hasard (camper, deposer, reprendre, reunir, scinder, honorer, une semaine
+  sur trois) ; chaque groupe du Journal qui melange deux lieux ou deux
+  textes. L'ancien code : « Campement établi. » 2 lieux (5 groupes), « 427
+  de vivres mis dans une cache » (2 lieux, 2 textes), « 450 de vivres mis
+  au campement » (de meme), « Campement abandonné. » 2 lieux (2 groupes).
+  Le nouveau : seulement « Famine : 14 morts dans la bande d'Ilta » (2, 5 et
+  7 morts de la meme bande : une vraie somme). La meme partie (le monde ne
+  change pas, seul le journal). La 0.35.0 (essai-v035, lancee sans rien y
+  ecrire) sur la meme main : 9 groupes faux aussi (« Campement établi. » 4,
+  « 427 de vivres mis dans une cache », « 450 de vivres mis au campement »,
+  « Campement abandonné. », « La bande se scinde : 20 et 20 » pour 10 et 10
+  puis 20 et 20) : elle ne regroupait que des lignes qui se suivent, mais
+  deux depots qui se suivent s'additionnaient deja. Le Journal n'est donc
+  plus pire qu'en 0.35.0 : 0 groupe faux contre 9.
+  La regle (log.repeat_key, sa docstring ; ajouter-un-systeme 4.10) : UNE
+  LIGNE QUI S'ADDITIONNE NOMME CE QU'ELLE COMPTE ; une reserve se dit avec
+  ce qu'elle garde apres.
+  Verifie : JOUE (partie_an6 copiee : « Les jeunes veulent partir », puis
+  Ilta : Camper, Deposer, Reprendre, une semaine a la vitesse 1 jusqu'a
+  « Pause : faim », Deposer ; Nearsen ailleurs : Camper, Deposer ; puis J) :
+  le Journal, cinq lignes vraies, une par geste, avec la bande, le lieu et la
+  reserve apres ; les nouvelles de meme (images tour8quater\temps\jeu_an6
+  0013, 0024, 0026). LE JOURNAL N'EST PLUS PIRE QU'EN 0.35.0 : comme elle,
+  une ligne par depot, jamais de somme ; en plus, la ligne de Reprendre, la
+  bande et le lieu. Tests : test_journal_savoirs_arrets (les depots, deux
+  campements, le camp leve, deux campements etablis), qui echouent sur
+  l'ancien code.
+
+19.2 « AUCUN SAVOIR A L'ETUDE » QUAND RIEN NE SEMBLAIT POSSIBLE ; L'ARBRE
+     OUVERT SUR LE MAUVAIS SAVOIR (A, defaut 8)
+
+  Le defaut : sa_partie, an 1 s42 : l'alerte orange et le bouton « Choisir
+  un savoir », et le testeur ne trouvait rien a choisir dans l'arbre. A l'an
+  6, l'arbre s'ouvrait sur « Pêche au harpon », pas sur « Premières
+  semailles » que le chemin demande (le README le promettait).
+  Ce qui etait vrai : a l'an 1 s42, deux savoirs etaient possibles (Chasse a
+  l'epieu, Peche au harpon) : l'alerte ne mentait pas (objectifs.research_
+  idle demande un savoir possible ; l'arret « Rien à l'étude » aussi). Le
+  testeur avait clique l'etape du chemin (« Savoir camper ») : l'arbre
+  s'ouvrait sur Huttes et campements, PAS ENCORE possible, et les deux
+  possibles etaient hors de la vue ; la carte du haut disait seulement
+  « Aucun savoir en cours ». A l'an 6, Premieres semailles n'etait pas
+  possible (un peuple de 120 : 93) : l'arbre montrait un possible sans dire
+  pourquoi pas celui du chemin.
+  Pourquoi on ne l'avait pas vu : on verifiait que l'alerte vienne quand un
+  savoir est possible (vrai), jamais ce que le joueur trouve en ouvrant
+  l'arbre par chaque chemin (l'etape du chemin, la barre, l'alerte).
+  Le changement (render_tech.idle_words ; layout : la carte du haut est une
+  zone de clic « tnext » ; partie_ecrans.side_click) : rien a l'etude, la
+  seconde ligne de la carte du haut dit
+    - le savoir montre n'est pas possible : « Possibles : Chasse à l'épieu,
+      Pêche au harpon · clic : y aller » (les noms entiers qui tiennent,
+      puis « et 2 autres » : theme.fit_list) ; le clic y mene (un autre
+      possible a chaque clic) ;
+    - celui du chemin n'est pas encore possible : « Le chemin : Premières
+      semailles, pas encore possible. » (la fiche montre un possible) ;
+    - rien de possible : « Rien n'est possible : chaque savoir dit ce qui
+      lui manque. » (et l'alerte, le bouton et l'arret ne viennent pas :
+      research_idle).
+  Le README le dit.
+  Verifie : JOUE. sa_partie copiee, an 1 s42 : clic sur l'etape 1 du chemin,
+  l'arbre sur Huttes, la carte du haut nomme Chasse a l'epieu et Peche au
+  harpon ; son clic : Chasse a l'epieu au milieu, bord bleu-vert,
+  « Apprendre » ; un autre clic : Peche au harpon (images jeu_sa 0005,
+  0007, 0010). partie_an6 copiee, an 6 s20 : clic sur l'etape 2 (Premieres
+  semailles) : l'arbre sur elle, « Verrouillé », « Il manque : Cueillette,
+  Un peuple de 120 (93/120) » ; la carte du haut, d'abord COUPEE
+  (« ... (et 2 autres) · clic ici : y a… », jeu_an6b 0004), maintenant
+  entiere : « Possibles : Pêche au harpon, Rites et sépultures et 2 autres ·
+  clic : y aller » (jeu_an6c 0004) ; son clic : Peche au harpon, et « Le
+  chemin : Premières semailles, pas encore possible. » (jeu_an6c 0007).
+  Tests : test_journal_savoirs_arrets (quatre tests, dont la ligne qui tient
+  dans sa carte).
+
+19.3 LES MOTS DES CARTES : UN EFFET SANS SON NOMBRE, UNE COMPARAISON SANS CE
+     A QUOI ELLE COMPARE
+
+  Les defauts : « Pêche au harpon avance de 30 % → +21 % » (on lit « 30 %
+  devient 21 % ») ; « collecte d'hiver 19/sem. au lieu de 4 » (au lieu de
+  quoi ?) ; « Le feu a tout pris, et des gens avec » (combien de gens ? de
+  vivres ?).
+  La cause, trois fois la meme : la pastille d'un effet borne collait le
+  nombre promis et le nombre vrai avec une fleche ; la comparaison
+  d'hiver taisait son point de comparaison (ici) ; l'issue d'une carte
+  decidee etait une phrase d'histoire, sans ce qu'elle a fait.
+  Pourquoi on ne l'avait pas vu : les tests lisaient que la pastille
+  existe et porte les deux nombres ; personne ne l'avait lue comme une
+  phrase.
+  Les changements (events.py) :
+    - un effet borne dit, dans ses propres mots, ce qu'il donnera vraiment
+      et pourquoi (events._bounded_chip) : « Pêche au harpon avance de 21 %
+      (presque appris) », « +2 prestige (déjà à 98) », « attachement de tous
+      les clans : +5 en tout (certains au plus haut) » ; jamais de fleche ;
+    - une comparaison dit a quoi : « collecte d'hiver 19/sem. (ici 21) »,
+      « hiver plus court : 8 sem. (ici 12) » (d'abord « au lieu de 21 ici » :
+      plus de 40 signes, la pastille ne tenait plus ; un test l'a dit) ;
+    - une carte decidee dit en nombres ce qu'elle a fait (events._tally_
+      words : ce que les effets ont vraiment change, mesure avant et apres,
+      pour le joueur) : « Le feu a tout pris, et des gens avec : −147
+      vivres, 1 mort. » ; un nombre deja dans la phrase ne se redit pas.
+  La meme famille : toutes les issues des cartes (vivres, gens, prestige,
+  sicles, biens) ; les hivers plus courts ou plus longs ; les biens d'un
+  village (« en tout seulement »). Pas fait : les lignes des decisions
+  (decisions.py) qui disent un effet sans nombre.
+  Verifie : JOUE pour l'hiver (« Les jeunes veulent partir », an 6 : « collecte
+  d'hiver 19/sem. (ici 21) », image jeu_an6d 0004) et pour l'issue
+  d'un choix (« Le nouveau clan part vers l'inconnu, au sud-ouest, à 26
+  lieues (7 semaines de marche) : +1 prestige. », 0007) ; « Le feu a tout
+  pris » : mesure par une sonde (le meme choix, la meme partie) et un test ;
+  l'effet borne : test seulement.
+
+19.4 LA BULLE DE L'ARRET PROMETTAIT « [ECHAP] REGLAGES DES ARRETS » (B)
+
+  Le defaut : Echap ote d'abord la bande choisie, puis ouvre le menu, ou il
+  faut encore cliquer « Réglages ».
+  Pourquoi on ne l'avait pas vu : on lisait la bulle, on ne faisait pas son
+  geste.
+  Le changement : la bulle dit « [Clic droit] Réglages » (render.STOP_
+  PREFS_HINT, dans les deux bulles : un arret, un grand ecran ; « Réglages
+  des arrêts » faisait passer la bulle d'une carte a quatre lignes, a 2
+  pixels pres : le test des trois lignes l'a vu, pas mon essai, qui
+  regardait la bulle de la recherche),
+  et le clic droit sur l'etiquette les ouvre (partie_carte.MapInput._on_
+  click). La meme famille : les autres « [Échap] » des bulles et des boutons
+  (« Fermer [Échap] », « Le fermer [Échap] : le temps reprend ») ferment
+  vraiment ce qu'ils disent.
+  Verifie : JOUE (sa_partie, an 1 s42 et an 2 s1 : la bulle, le clic droit,
+  les Reglages ouverts sur « Le temps s'arrête de lui-même quand », la bande
+  toujours choisie ; images jeu_sa 0015, 0021). Test.
+
+19.5 ESPACE, LONGTEMPS APRES UN ARRET, DEMANDAIT UN SECOND APPUI (le testeur
+     de non-regression)
+
+  Le defaut : « Pause : recherche », 40 s plus tard, Espace : « Espace encore
+  : reprendre ». La garde du tour 8 bis (17.1) attendait un geste depuis
+  l'arret, sans limite de temps.
+  La cause : « il n'a pas vu l'arret » ne se mesurait qu'aux gestes. Le
+  defaut d'origine etait Espace une ou deux secondes apres l'arret ; le cadre
+  de l'arret bat 1,6 s (STOP_FLASH) puis reste orange, l'etiquette dit la
+  cause.
+  Le changement (partie.STOP_SEEN_S = 5 s ; Play.stop_unseen) : Espace (ou une
+  vitesse au clavier) redit l'arret dans les cinq secondes qui suivent, si
+  le joueur n'a rien fait ; plus tard, il relance du premier coup. Loin de
+  Play._hunger_warning (l'agent de la faim y travaille). Le README le dit.
+  Verifie : JOUE (partie_an6 copiee : vitesse 1, « Pause : décision + faim »
+  an 6 s21 ; six secondes sans rien faire, Espace : le temps repart du
+  premier coup, jeu_an6b 0010, 0012) ; test (test_space_long_after_a_stop_
+  resumes_at_once : 1,5 s apres, Espace redit ; 5,5 s apres, il relance ;
+  echoue sur l'ancien code) ; le test du tour 8 bis (Espace 3 s apres) tient.
+  Pas rejoue ici : Espace juste apres un arret (le test, et le tour 8 bis).
+
+19.6 LES IMAGES FIGEES (A defaut 5, B defaut 10)
+
+  Les defauts : 193 ms au clic sur un choix de « Les jeunes veulent partir »
+  (partie_an6, an 8) ; 86 ms a un Espace (sa_partie, an 4 s33) ; 50 a 64 ms a
+  l'ouverture d'une carte, a l'appui sur 5, pendant la course.
+  Mesure (une boucle d'images, la vraie Play._frame, profilee) :
+    - le clic sur « Les envoyer explorer au loin » : 153 ms DANS LE CLIC,
+      dont 130 pour chercher ou envoyer le nouveau clan (events.far_target :
+      un disque de 16 a 30 lieues, classe) ;
+    - l'arrivee d'une carte : un disque d'un bloc (world.hexes_and_
+      distances, 15 a 30 ms) ;
+    - un Espace, la course : la carte decidee d'office dans la semaine (la
+      cible au chaud, events.warm_target, 77 ms) et la vue d'un savoir sur
+      les rives (learning._sight_block, world.inshore_at : 45 a 52 ms).
+  Pourquoi on ne l'avait pas vu : le tour 8 bis avait mis la LECTURE de la
+  carte en morceaux (reading_steps), pas le CHOIX ; et nos mesures de course
+  ne tombaient pas sur la semaine d'une carte decidee d'office.
+  Les changements, la partie la meme :
+    - UN ORDRE LOURD SE FAIT EN MORCEAUX (commands.heavy, commands.apply_
+      steps ; Play.issue le donne a sim.TickRunner.job) : le choix d'une
+      carte qui cherche un lieu (MARCH_KINDS) cherche entre les images
+      (events.choice_steps : les memes recherches, dans le meme ordre, dans
+      une memoire), puis s'applique d'un coup avec elle ;
+    - la semaine prepare en morceaux, juste avant events.weekly, la carte
+      qu'elle decidera d'office (events.due_steps, default_steps : les
+      recherches de TOUTES les options d'abord, sans tirer de hasard ;
+      sim._week_steps) ; weekly reste la seule porte des cartes de la
+      semaine (une premiere version, weekly_steps, la contournait : un test
+      qui la remplace par « rien » voyait encore les cartes se decider ; le
+      test du fichier test_nombres l'a vu) ;
+    - un grand disque se parcourt en morceaux (world.hexes_and_distances_
+      steps, DISK_SLICE ; events._far_ranked_steps, RANK_SLICE) ; le meme
+      disque, le meme ordre, le meme cache ;
+    - world.inshore_at par des decalages entiers (sans objets Hex) : la
+      meme reponse sur les 131 072 cases de sa_partie.
+  La preuve que la partie est la meme : la sonde (19.9) ; un test par carte
+  lourde (jeunes_partent, orage, loups : les deux chemins, la meme
+  empreinte de partie) ; meme_choix sur ses deux parties (jeunes 2, orage 0
+  et 1, loups 2, hiver_rude 1, troupeau 1 : la meme partie).
+  Verifie : MESURE et JOUE. Le clic sur « Les envoyer explorer au loin »
+  (partie_an6 copiee, la carte posee a l'an 6 s20) : la pire image 39 ms,
+  puis 34 ms a un second essai (193 pour le testeur) ; la vitesse 5 pendant 8 s sur sa_partie : 29 ms au
+  pire ; l'appui sur 5 : 35 ms ; une semaine a la vitesse 1 avec un arret :
+  44 ms.
+  Ce qui reste : dans le clic, l'ordre de marche lui-meme (set_goto, son
+  chemin : 20 a 25 ms) ; pendant la course, le dessin (la planete, les
+  nouvelles : 30 a 50 ms, le domaine de l'interface) ; la vue d'un savoir sur
+  les rives, plus rapide, reste d'un bloc a sa premiere fois.
+
+19.7 JOUE (tools/partie_pilotee.py, 1536 x 864, APPDATA isole, des copies
+     dans _testeurs\tour8quater\temps)
+
+  sa_partie (jeu_sa) : l'ecran titre, Continuer, an 1 s42 ; l'etape 1 du
+  chemin cliquee : l'arbre, sa carte du haut, son clic, deux fois (19.2) ;
+  Echap ; la souris posee sur l'etiquette « En pause » : sa bulle ; le clic
+  droit : les Reglages (19.4) ; Echap ; la touche 5 : huit secondes de course
+  (29 ms au pire), jusqu'a « Pause : recherche » an 2 s1 ; sa bulle « Arrêt :
+  rien n'est à l'étude · [Clic] l'arbre : choisir un savoir · [Espace] [1-5]
+  reprendre · [Clic droit] Réglages des arrêts » (devenu « [Clic droit]
+  Réglages », 19.4).
+  partie_an6 (jeu_an6, la carte « Les jeunes veulent partir » posee a l'an 6
+  s20 par un petit script sur la copie) : la carte ouverte depuis la
+  colonne, « collecte d'hiver 19/sem. (ici 21) » (jeu_an6d) ; le choix 3 : 39
+  ms au pire, la nouvelle en nombres (19.3, 19.6) ; les depots et le Journal
+  (19.1).
+  partie_an6 (jeu_an6b, le code final des campements et de la garde) : clic
+  sur l'etape 2 du chemin (la ligne du haut coupee : corrigee) ; Camper :
+  « La bande d'Ilta établit un campement (Plaine). » ; vitesse 1 jusqu'a
+  « Pause : décision + faim » ; six secondes ; Espace relance (19.5).
+  partie_an6 (jeu_an6c) : la ligne du haut entiere, son clic, « Le chemin :
+  Premières semailles, pas encore possible. » (19.2).
+  Apres les derniers changements (la carte d'office par due_steps, la bulle
+  « [Clic droit] Réglages ») : sa_partie (jeu_sa2), Continuer, la vitesse 5
+  dix secondes jusqu'a « Pause : recherche » an 2 s1 (la pire image 54 ms,
+  une seule, la machine chargee par deux suites de tests) ; partie_an6
+  (jeu_an6e), la vitesse 1 jusqu'a « Pause : décision + faim » an 6 s21, la
+  bulle de l'etiquette en trois lignes (z0007_bulle.png), le clic droit :
+  les Reglages ouverts sur « Le temps s'arrête de lui-même quand », Echap.
+
+19.8 POURQUOI LA METHODE NE LES AVAIT PAS VUS (le meme fond)
+
+  Chaque fois, on verifiait ce qu'on avait construit pour UN cas (le
+  regroupement pour les famines ; l'alerte quand un savoir est possible ; la
+  pastille avec ses deux nombres ; la bulle lue, pas son geste fait ; la
+  lecture d'une carte en morceaux, pas son choix ; la garde contre Espace
+  juste apres, pas longtemps apres). La recherche de la famille se fait
+  maintenant sur TOUT ce que touche le changement : une main au hasard pour
+  le Journal (19.1), chaque chemin vers l'arbre (19.2), chaque issue de
+  carte (19.3), chaque choix lourd (MARCH_KINDS, 19.6).
+
+19.9 L'EMPREINTE
+
+  Les lignes du journal changent (les depots, les campements, les nombres
+  des cartes decidees) : l'empreinte change. LA SONDE (les deux parties de
+  reference, le robot 8 ans et le joueur immobile 6 ans, semaine par
+  semaine, l'ancien code du commit 4a2d555 contre le nouveau, la sauvegarde
+  SANS le journal) : le monde est IDENTIQUE a chacune des 417 et 313
+  semaines ; seul le journal differe (a partir de la semaine 28 et 212 : les
+  issues des cartes, dites en nombres). Les morceaux (19.6) ne changent donc
+  rien a la partie. L'empreinte a ete ENREGISTREE de nouveau (« seconds »
+  garde a 121.9) ; tools/empreinte.py check : IDENTIQUE (robot 417, immobile
+  313), puis de nouveau IDENTIQUE apres le dernier changement (la carte
+  decidee d'office preparee par events.due_steps avant events.weekly).
+
+  Les tests d'avant changes, et pourquoi :
+    - test_nombres (tour 8 bis) interdisait « (ici » sur toute pastille :
+      « (ici 24) » seul ne disait pas ce qu'il comparait. La regle devient :
+      une comparaison dit ce qu'elle compare ET a quoi (« collecte d'hiver
+      19/sem. (ici 4) ») ; « au lieu de » est interdit, « (ici » sans
+      « hiver » aussi.
+    - test_pause_et_saison : repondre a une carte lourde (les loups : une
+      marche promise) se fait en quelques images (19.6) ; ses aides
+      attendent la fin de l'ordre (_order_done), comme le joueur qui ne
+      rejoue pas dans le dixieme de seconde. Douze tests le supposaient
+      fait dans l'image du clic.
+    - test_donnees_et_etiquettes, test_promesses_et_bords : « (ici 12) ».
+
+19.10 CE QUI RESTE
+
+  - Les lignes des decisions (decisions.py) qui disent un effet sans son
+    nombre : pas cherchees ici.
+  - Dans l'image du clic sur un choix lourd : l'ordre de marche (set_goto,
+    20 a 25 ms). Pendant la course : le dessin (la planete, les nouvelles,
+    30 a 50 ms ; le domaine de l'interface). L'arbre ouvert par l'etape du
+    chemin : 58 et 72 ms, mesures la machine chargee (les tests et une sonde
+    tournaient) ; 42 ms sur sa_partie, moins chargee.
+  - Espace juste apres un arret (moins de 5 s) n'a pas ete rejoue ici
+    (le test, et le tour 8 bis).
+  - Le cas « rien de possible » de l'arbre : test seulement (aucune de ses
+    parties n'y est).
+
+19.11 LES REGLES (docs/code/ajouter-un-systeme.txt, 4.1 et 4.10)
+
+  - Une ligne qui s'additionne nomme ce qu'elle compte ; une reserve se dit
+    avec ce qu'elle garde ; un geste qui se defait a sa ligne ; un
+    changement du regroupement se mesure sur toutes les lignes du journal.
+  - Un effet borne dit ce qu'il donnera, dans ses mots ; une comparaison dit
+    a quoi ; une carte decidee dit ses nombres.
+  - Une promesse de bulle se fait la ou elle est lue.
+  - Rien a l'etude, l'arbre nomme les possibles hors de la vue.
+  - Espace redit un arret juste apres (STOP_SEEN_S), pas longtemps apres.
+  - Un ordre lourd se fait en morceaux, jamais dans l'image du clic ; une
+    recherche en morceaux ne tire aucun hasard de plus.

@@ -680,6 +680,22 @@ def test_no_pause_comes_alone_in_multiplayer_nor_when_already_paused(monkeypatch
     assert play.pause_why is None, "déjà en pause : ce n'est pas elle qui l'a arrêté"
 
 
+def _order_done(play, most=600):
+    """Les images passent jusqu'a ce que l'ordre en morceaux soit fait : le
+    choix d'une carte qui cherche une marche promise se prepare entre les
+    images (commands.apply_steps, 2026-12-12, tour 8 quater : 193 ms figees
+    au clic), quelques images, un dixieme de seconde ; le joueur ne
+    rejoue pas plus vite. Puis une image : celle qui montre l'ordre fait
+    (l'etiquette de la pause, le temps qui repart)."""
+    runner = play.runner
+    for _ in range(most):
+        if not runner.jobs and not (runner.steps is not None and not runner.in_step):
+            _frames(play)
+            return
+        _frames(play)
+    raise AssertionError("l'ordre en morceaux ne finit pas")
+
+
 def _answer(monkeypatch, play, uid):
     """Repondre a une carte par sa fenetre : la premiere reponse permise."""
     play.open_event(uid)
@@ -689,6 +705,7 @@ def _answer(monkeypatch, play, uid):
     index = next(i for i, o in enumerate(opts) if not o["blocked"])
     _click(monkeypatch, play, _center(play.renderer.event_hits["modal"]["options"][index]))
     _frames(play)
+    _order_done(play)
 
 
 def test_answering_the_card_that_stopped_time_starts_it_again(monkeypatch):
@@ -712,6 +729,7 @@ def test_answering_the_card_that_stopped_time_starts_it_again(monkeypatch):
     index = next(i for i, o in enumerate(opts) if not o["blocked"])
     _click(monkeypatch, play, _center(play.renderer.event_hits["modal"]["options"][index]))
     _frames(play)
+    _order_done(play)
     assert events.find(st, fired[0]) is None and play.ui["event_open"] is None
     assert not st.clock.paused and st.clock.speed == 3, "répondre relance le temps"
     assert "pause_tag" not in play.renderer.hud_hits and play.pause_why is None
@@ -1927,7 +1945,9 @@ def test_a_card_hidden_under_a_panel_opens_at_its_last_week(monkeypatch):
     assert play.side_panel == "savoirs"
     _run(play, 10)
     assert fired and st.clock.paused and play.pause_why == ("decision", fired[0]), play.pause_why
-    _wait(play, 5.0)
+    # Peu apres l'arret (partie.STOP_SEEN_S : passe ce temps, l'arret a ete
+    # vu et Espace relance du premier coup ; 2026-12-12, tour 8 quater).
+    _wait(play, partie.STOP_SEEN_S - 1.5)
     _space(play)
     assert st.clock.paused, "rien fait depuis l'arrêt : Espace le redit (tour 8 bis)"
     _space(play)
@@ -1998,6 +2018,7 @@ def test_the_tutorial_takes_a_card_pause_and_its_famine_is_told_once(monkeypatch
     from src.kora import commands
     play.issue(commands.make(st.viewer, "event", inst.uid, 0))
     _frames(play, 3)
+    _order_done(play)
     assert events.find(st, inst.uid) is None
     assert play.pause_why is None, play.pause_why
 
