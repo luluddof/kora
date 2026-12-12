@@ -2357,34 +2357,66 @@ class Chip(tuple):
         return self
 
 
-def _versus(there: float, here: float, lower_is_better: bool = False) -> tuple[str, str | None]:
-    """(sens, fleche) d'un chiffre de la-bas contre celui d'ici : la fleche
-    dit s'il monte ou descend, le sens s'il est meilleur."""
+def _versus(there: float, here: float) -> tuple[str, str | None]:
+    """(sens, fleche) d'un chiffre de la-bas contre celui d'ici, quand plus
+    est mieux : la fleche dit s'il monte ou descend, le sens s'il est
+    meilleur ; les deux s'accordent (winter_chips : quand moins est mieux,
+    les mots le disent, sans pointe)."""
     there, here = round(there), round(here)
     if there == here:
         return "neutre", None
     up = there > here
-    better = up != lower_is_better
-    return ("gain" if better else "perte"), ("haut" if up else "bas")
+    return ("gain" if up else "perte"), ("haut" if up else "bas")
 
 
 def march_chips(target: dict, kind: str) -> list:
     """LA MARCHE PROMISE EN DONNEES (le soleil, « la bande part », le clan qui
     part au loin) : le cap et les semaines de marche, puis ce qu'on trouve
-    la-bas contre ici : la duree de l'hiver et ses vivres par semaine, une
-    pointe qui dit s'ils montent ou descendent, vert si c'est mieux. La
+    la-bas contre ici : la duree de l'hiver et sa collecte par semaine
+    (winter_chips), vert si c'est mieux. La
     phrase entiere est dans la bulle (details). CE QUE LA MARCHE COUTE
     (2026-12-09, tour 6 : une bande partie sans vivres en plein hiver meurt en
     route) : les morts que la prevision compte en chemin (bands.forecast
     "dead_walk", la meme que la fiche et "-4" au bout du chemin), en rouge,
     juste apres la marche."""
-    out = [Chip(f"{target['walk']} sem.", "neutre", cap=target["cap"])]
+    out = [Chip(f"marche {target['walk']} sem.", "neutre", cap=target["cap"])]
     if target.get("dead_walk"):
         out.append(Chip(f"−{target['dead_walk']} morts en route", "perte", "danger"))
-    tone, arrow = _versus(target["weeks"], target["here_weeks"], lower_is_better=True)
-    out.append(Chip(f"{target['weeks']} sem. (ici {target['here_weeks']})", tone, "hiver", arrow))
-    tone, arrow = _versus(target["food"], target["here_food"])
-    out.append(Chip(f"{target['food']:.0f}/sem. (ici {target['here_food']:.0f})", tone, "vivres", arrow))
+    out.extend(winter_chips(target))
+    return out
+
+
+def winter_chips(target: dict) -> list:
+    """L'HIVER DE LA-BAS CONTRE CELUI D'ICI, EN MOTS QUI DISENT DE QUOI ILS
+    PARLENT (2026-12-11, tour 8 bis ; les testeurs : « ▼ 20/sem. (ici 24) »
+    sur « Le grand troupeau », la fiche du clan disant « Collecte 54/21 » :
+    rien ne disait que 24 etait la collecte d'HIVER ; « ▼ 10 sem. (ici 12) »
+    en vert, un gain avec la pointe vers le bas a cote de « ▲ 22/sem. » ;
+    « La grande louve », Partir : 4 semaines de marche pour « 12 sem. (ici
+    12) » et « 10/sem. (ici 10) », rien de mieux, sans le dire).
+    - « hiver plus court : 10 sem. au lieu de 12 », vert, SANS pointe : moins
+      y est mieux, les mots disent ou va le nombre (le code de partout : une
+      pointe vers le haut pour un gain, vers le bas pour une perte, n'a pas
+      de contre-exemple) ;
+    - « collecte d'hiver 20/sem. au lieu de 24 » : le mot de la fiche
+      (« Collecte »), et l'hiver ; plus y est mieux, la pointe et la couleur
+      s'accordent ;
+    - rien de mieux ni de pire : « l'hiver comme ici : 12 sem., 10/sem. »."""
+    weeks, here_weeks = round(target["weeks"]), round(target["here_weeks"])
+    food, here_food = round(target["food"]), round(target["here_food"])
+    if weeks == here_weeks and food == here_food:
+        return [Chip(f"l'hiver comme ici : {weeks} sem., {food}/sem.", "neutre", "hiver")]
+    if weeks < here_weeks:
+        out = [Chip(f"hiver plus court : {weeks} sem. au lieu de {here_weeks}", "gain", "hiver")]
+    elif weeks > here_weeks:
+        out = [Chip(f"hiver plus long : {weeks} sem. au lieu de {here_weeks}", "perte", "hiver")]
+    else:
+        out = [Chip(f"hiver de {weeks} sem., comme ici", "neutre", "hiver")]
+    tone, arrow = _versus(food, here_food)
+    if food == here_food:
+        out.append(Chip(f"collecte d'hiver {food}/sem., comme ici", "neutre", "vivres"))
+    else:
+        out.append(Chip(f"collecte d'hiver {food}/sem. au lieu de {here_food}", tone, "vivres", arrow))
     return out
 
 

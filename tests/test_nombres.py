@@ -908,7 +908,16 @@ def test_a_shortage_that_passes_is_said_as_such(monkeypatch):
     assert "Le pays trop cueilli se refait" in shown["fiche"] and "puis elle remonte" in shown["fiche"], shown
     assert _slot_rows(shown["fiche"]) <= render.SLOT_ROWS, shown["fiche"]
     tip = objectifs.band_food(st, band)["tip"]
-    assert "puis remonte (le pays trop cueilli se refait)" in tip and "Creux : " in tip, tip
+    if prov["short"] >= 1:
+        # UN NOMBRE ANNONCE A SON POURQUOI (2026-12-11, tour 8 bis) : la bulle
+        # dit le compte du manque (« −75 vivres » : la reserve moins ce qui
+        # manque a la collecte) ; le creux est sur la fiche. Jamais « dès
+        # aujourd'hui » pour un creux qui passe.
+        got = re.search(r"Cause : la collecte manque de (\d+) (?:d'ici \d+ sem\.|jusqu'au printemps|jusqu'à la fin de l'hiver|sur un an)", tip)
+        assert got and abs(round(band.stock) - int(got.group(1)) + prov["short"]) <= 2, (tip, prov["short"])
+        assert "aujourd'hui" not in tip, tip
+    else:
+        assert "puis remonte (le pays trop cueilli se refait)" in tip and "Creux : " in tip, tip
     assert "La collecte d'ici ne" not in shown["fiche"] and shown["alerte"] == "", shown
     # Et cela se realise : le creux, puis la reserve remonte.
     low = band.stock
@@ -2419,14 +2428,14 @@ def test_the_reserve_arrow_is_one_and_the_same_everywhere():
     et « ▼ 38 » en rouge sur la fiche (A) ; « ▼ réserve 220/420 » dans la
     bulle et « ▲ 220 » sur la fiche (B). La bulle lisait la collecte de la
     semaine contre le besoin, la fiche le mois passe. Une pointe : ou la
-    prevision mene la reserve d'ici un mois (objectifs.stock_sense) ; la
+    prevision mene la reserve d'ici un mois (bands.stock_sense) ; la
     jauge, la bulle et la barre du haut la dessinent."""
     st, play, band = _autumn()
     stock = round(band.stock)
     # A : la collecte de la semaine au-dessus du besoin, mais la reserve
     # descend d'ici un mois (l'hiver, les lieux trop cueillis).
     prov = _shown_with(st, band, now=50.0, need=40.0, ahead=stock - 30)
-    assert objectifs.stock_sense(prov) == -1
+    assert bands.stock_sense(prov) == -1
     assert _reserve_arrows(st, band) == {"jauge": -1, "bulle": -1, "barre": -1}
     # B : la collecte un peu sous le besoin, la reserve qui remonte d'ici un
     # mois (le printemps vient).
@@ -2449,7 +2458,7 @@ def test_the_reserve_arrow_says_where_the_reserve_goes():
         said = {}
         for _ in range(52):
             prov = bands.forecast(st, band)
-            said[st.tick_count] = (band.stock, objectifs.stock_sense(prov), prov["ahead"])
+            said[st.tick_count] = (band.stock, bands.stock_sense(prov), prov["ahead"])
             _stay(st)
             sim.tick(st)
         wrong = []
@@ -2474,7 +2483,7 @@ def test_a_card_chip_and_its_bubble_draw_the_same_arrow():
     from src.kora import events, render_panels
     from test_donnees_et_etiquettes import _all_cards
     st, play = _play(size=(1536, 864))
-    winter = events.Chip("10 sem. (ici 12)", "gain", "hiver", "bas")
+    winter = events.Chip("collecte d'hiver 20/sem. au lieu de 24", "perte", "vivres", "bas")
     cards = _all_cards(st) + [("hiver", None, [{"label": "Partir", "chips": [winter], "summary": ""}])]
     seen = 0
     for ev_id, _inst, opts in cards:
@@ -2494,44 +2503,126 @@ def test_the_cause_of_a_big_shortage_says_where_it_comes_from():
     """N2 DU TOUR 8 (le testeur B, an 6 semaine 19, la bande d'Ilta : 42
     bouches, 220 vivres) : « −335 vivres, 17 morts » et pour cause « la
     collecte d'ici ne la nourrit pas (41/sem. pour 42) », un vivre de moins
-    par semaine : « le joueur ne voit pas d'où vient un tel écart ». Le
-    manque venait de l'automne qui baisse, de l'hiver (21 / sem.), des lieux
-    trop cueillis et des naissances : la cause dit la collecte des semaines
-    du manque (bands.provisions "lack"), en moyenne, et ses nombres font le
-    manque."""
+    par semaine. TOUR 8 BIS (le testeur B, an 4) : la fiche disait « 38
+    vivres par semaine pour 42 bouches », la bulle « 34/sem. en moyenne
+    pour 44 », deux nombres pour une cause. La cause dit le compte du manque
+    (objectifs.food_count : 220 − 555 = −335) et, en mots, la meme cause que
+    la fiche ; la fiche dit le meme compte."""
     st, play, band = _autumn()
     band.stock = 220.0
-    lack = {"weeks": 52, "winter": 8, "gain": 35.4, "need": 46.1}
+    # Le manque compte jusqu'a la semaine 38 : l'hiver (26 a 34) et le
+    # printemps qui ne nourrit pas encore (« jusqu'au printemps »).
+    count = {"end": "short", "weeks": 38, "gain": 1840.0, "need": 2395.0, "lost": 0.0, "larder": 0.0, "left": 0.0, "mouths": 46.0}
     _shown_with(st, band, stock=220, now=41.2, next=41.2, need=42.0, winter=21.3, winter_in=26, winter_end=34,
-                winter_weeks=8, crowded=True, out=29, short=335, dead=17, low=0, low_at=29, dip=220, dip_at=0, lack=lack)
-    rows = objectifs.band_food(st, band)["rows"]
-    why = next(t for t, tone in rows if t.startswith("Cause"))
-    assert "41 / sem." not in why, why
-    assert why == "Cause : la collecte, 35 / sem. en moyenne pour 46 (sur 52 sem.)", why
+                winter_weeks=8, crowded=True, out=29, short=335, dead=17, low=0, low_at=29, dip=220, dip_at=0, count=count)
+    view = objectifs.band_food(st, band)
+    why = next(t for t, tone in view["rows"] if t.startswith("Cause"))
+    assert why == "Cause : la collecte manque de 555 jusqu'au printemps (trop de bouches)", why
+    # La fiche : les memes mots, sur une ligne (a cote des pastilles).
+    assert view["line"] == "La collecte manque de 555 jusqu'au printemps (trop de bouches).", view["line"]
     alert = next(a for a in objectifs.alertes(st) if a["key"] == f"faim:{band.id}")
     assert why in [t for t, _tone in alert["rows"]], "l'alerte dit la même cause"
-    # Surtout l'hiver : l'hiver d'ici, ses vivres, ses semaines.
-    _shown_with(st, band, crowded=False, lack={"weeks": 10, "winter": 9, "gain": 12.0, "need": 42.0})
+    # La collecte d'aujourd'hui manque deja (B, an 4) : la fiche ne dit plus
+    # « 38 vivres par semaine pour 42 bouches » a cote de la moyenne de la
+    # bulle ; les deux disent le meme compte.
+    _shown_with(st, band, crowded=False, now=38.0, next=38.0, dip_at=0, back_at=None)
+    view = objectifs.band_food(st, band)
+    why = next(t for t, tone in view["rows"] if t.startswith("Cause"))
+    assert why == "Cause : la collecte manque de 555 jusqu'au printemps (dès aujourd'hui)", why
+    assert view["line"] == "La collecte manque de 555 jusqu'au printemps (dès aujourd'hui).", view["line"]
+    assert "par semaine" not in view["line"] and "bouches" not in view["line"], view["line"]
+    # Surtout l'hiver : l'hiver d'ici.
+    _shown_with(st, band, crowded=False, now=50.0, next=50.0)
     why = next(t for t, tone in objectifs.band_food(st, band)["rows"] if t.startswith("Cause"))
-    assert why == "Cause : l'hiver ici, 21 vivres / sem. pour 42 (8 sem.)", why
+    assert why == "Cause : la collecte manque de 555 jusqu'au printemps (l'hiver ici)", why
+    # La reserve pleine perd ce qui deborde : le compte le dit (220 − 455 −
+    # 100 = −335).
+    _shown_with(st, band, count={**count, "need": 2295.0, "lost": 100.0})
+    why = next(t for t, tone in objectifs.band_food(st, band)["rows"] if t.startswith("Cause"))
+    assert why == "Cause : la collecte manque de 455 jusqu'au printemps, 100 perdus réserve pleine", why
 
 
-def test_the_shortage_weeks_hold_the_whole_shortage():
-    """Les nombres de la cause font le manque : chaque semaine d'une annee,
-    pour chaque bande, ce qui manque sur les semaines du manque ("lack" :
-    leur nombre fois l'ecart moyen) n'est jamais moins que le manque annonce
-    (« −N vivres »)."""
-    st, play, band = _autumn()
+def _cause_count(band, rows) -> tuple | None:
+    """Le manque annonce par la bulle des vivres (« −N vivres ») et ce que
+    font les nombres de sa cause (la reserve montree, moins ce qui manque a
+    la collecte, moins ce qui se perd, plus ce que le lieu donne) ; None :
+    aucun manque annonce."""
+    chips = [c[1] for row in rows for c in getattr(row[0], "chips", ())]
+    short = next((int(m.group(1)) for c in chips for m in [re.search(r"^(?:sinon )?−(\d+) vivres", c)] if m), None)
+    if short is None:
+        return None
+    why = next((t for t, _tone in rows if t.startswith("Cause")), "")
+    got = re.search(r"manque de (\d+) (?:d'ici \d+ sem\.|jusqu'au printemps|jusqu'à la fin de l'hiver|sur un an)(?:, (\d+) perdus réserve pleine)?(?:, \+(\d+) )?", why)
+    made = None
+    if got:
+        made = round(band.stock) - int(got.group(1)) - int(got.group(2) or 0) + int(got.group(3) or 0)
+    return short, made, why
+
+
+def test_the_cause_makes_the_number_shown():
+    """N1 DU TOUR 8 BIS (le testeur A, an 9 de sa partie : « réserve 273/658
+    · −209 vivres, 18 morts · Cause : la collecte, 35/sem. en moyenne pour
+    53 (sur 38 sem.) » ; son calcul : 273 − (53 − 35) × 38 = −411 ; « pour
+    53 » pour un clan de 47 ; et pour un autre clan « vide dans 37 sem. »
+    contre « sur 29 sem. »). Le test du tour 8 verifiait que la cause faisait
+    AU MOINS le manque : −411 passait. Ici, une grande bande au printemps,
+    sa reserve qui monte l'ete puis se vide : chaque semaine d'une annee, LE
+    CALCUL DU JOUEUR (la reserve montree moins les nombres de la cause) fait
+    le manque annonce, a deux vivres pres ; la cause ne dit aucun nombre de
+    bouches autre que celui de la bande ; la ligne de la fiche dit le meme
+    compte, et l'alerte la meme cause."""
+    import pytest
+    from src.kora import population
+    mp = pytest.MonkeyPatch()
+    st, play = _play(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True))
+    _no_events(mp, st)
+    band = st.bands[partie_carte.first_player_band(st)]
+    population.grow(band, 52 - band.population)
+    band.stock = 120.0
     seen = 0
+    try:
+        for _ in range(40):
+            st.__dict__.pop("_objectifs", None)
+            view = objectifs.band_food(st, band)
+            got = _cause_count(band, view["rows"])
+            if got is not None:
+                short, made, why = got
+                seen += 1
+                assert made is not None and abs(made + short) <= 2, (st.clock.week, round(band.stock), short, why)
+                mouths = [int(n) for n in re.findall(r"pour (\d+)", why + " " + view["line"])]
+                assert all(n == band.population for n in mouths), (why, view["line"], band.population)
+                if view["verdict"] in ("vide", "loin") and "remonte" not in view["line"]:
+                    lack = re.search(r"manque de (\d+)", why).group(1)
+                    assert view["line"] == "La" + why.removeprefix("Cause : la") + ".", (why, view["line"])
+                alert = next((a for a in objectifs.alertes(st) if a["key"] == f"faim:{band.id}"), None)
+                if alert is not None:
+                    assert why in [t for t, _tone in alert["rows"]], (why, alert["rows"])
+            _stay(st)
+            sim.tick(st)
+    finally:
+        mp.undo()
+    assert seen >= 20, seen
+
+
+def test_the_count_adds_up_to_the_shortage():
+    """Le compte de la prevision (bands.provisions "count") fait exactement
+    le manque, ou le plus bas : la reserve d'ou elle part, plus ce que la
+    collecte donne, moins ce que les bouches mangent, moins ce que le
+    plafond fait perdre, plus ce que le lieu donne. Chaque semaine d'une
+    annee, une bande qui passe l'hiver tout juste et une qui le manque."""
+    st, play, band = _autumn()
+    seen = {"short": 0, "low": 0}
     for _ in range(52):
         prov = bands.forecast(st, band)
-        lack = prov["lack"]
-        if prov["short"]:
-            seen += 1
-            assert lack is not None and lack["weeks"] * (lack["need"] - lack["gain"]) >= prov["short"] - 1, prov
+        c = prov["count"]
+        if c is not None:
+            made = prov["stock"] + c["gain"] - c["need"] - c["lost"] + c["larder"]
+            want = -prov["short"] if c["end"] == "short" else c["left"]
+            assert abs(made - want) <= 1.0, (c, prov["short"], prov["stock"])
+            seen[c["end"]] += 1
         _stay(st)
         sim.tick(st)
-    assert seen, "une année avec un manque"
+    assert seen["short"] and seen["low"], seen
 
 
 def _with_plan(st, plan: dict) -> None:
@@ -2605,3 +2696,213 @@ def test_an_advice_already_followed_is_not_said_again():
     assert bands.set_goto(st, band.id, other)
     st.__dict__["_winter_plan"][st.viewer] = (situations.plan_keys(st, st.viewer)[0], hit[1], hit[2])
     assert situations.plan_of(st, band) == [tip]
+
+
+def test_a_band_whose_reserve_rises_is_not_in_dearth(monkeypatch):
+    """N2 DU TOUR 8 BIS (le testeur B, an 4 : apres Scinder sur conseil, la
+    moitie qui reste) : sa fiche disait « ▲36, passe l'hiver » en vert, et la
+    bulle de son lieu « Disette : la collecte ne suffit plus et la réserve
+    baisse », la pastille de faim sur son jeton. La collecte de la semaine
+    manquait de 2 ; la prevision (l'autre moitie partie) faisait monter la
+    reserve. « La réserve baisse » se dit avec LA pointe de la reserve
+    (bands.stock_sense) : la pastille du jeton, la bulle du lieu et la fiche
+    disent la meme chose."""
+    st, play, band = _autumn()
+    band.stock = 1.5 * band.population
+    monkeypatch.setattr(sim, "forage_now", lambda state, b: b.population - 2.0)
+    stock = round(band.stock)
+    _shown_with(st, band, now=band.population - 2.0, ahead=stock + 30, out=None, short=0, dead=0, low=stock, low_at=0, dip=stock, dip_at=0, back_at=None)
+    assert bands.stock_sense(bands.provisions(st, band)) == 1
+    view = objectifs.band_food(st, band)
+    assert view["verdict"] == "tient", view["verdict"]
+    assert sim.band_hunger(st, band) == "", "la réserve monte : pas de disette"
+    info = next(b for b in sim.hex_inspect(st, band.position)["bands"] if b["id"] == band.id)
+    assert not info["hunger"] and "Disette" not in " ".join(inspect_lines(sim.hex_inspect(st, band.position))), info
+    marks = play.renderer._band_marks(st)[0]
+    assert band.id not in marks, marks
+    # La reserve baisse d'ici un mois : la disette, partout.
+    _shown_with(st, band, now=band.population - 2.0, ahead=stock - 30, out=None, short=0, dead=0, low=stock - 30, low_at=4)
+    play.renderer._hunger_key = None
+    assert sim.band_hunger(st, band) == "disette"
+    assert "Disette : la collecte ne suffit plus et la réserve baisse." in inspect_lines(sim.hex_inspect(st, band.position))
+    assert play.renderer._band_marks(st)[0].get(band.id) == "disette"
+    chip = next(c for row in objectifs.band_food(st, band)["rows"] for c in getattr(row[0], "chips", ()) if c[1].startswith("réserve"))
+    assert chip[3] == "bas", chip
+
+
+def test_a_march_says_which_winter_it_compares():
+    """N3 DU TOUR 8 BIS. (a) Le testeur B, « Le grand troupeau » : « ▼ 20/sem.
+    (ici 24) », et la fiche du meme clan « Collecte 54/21 » : rien ne disait
+    que 24 etait la collecte d'HIVER. (b) Le testeur A, « La grande louve »,
+    Partir : 4 semaines de marche pour « 12 sem. (ici 12) » et « 10/sem. (ici
+    10) », rien de mieux, et la carte ne le disait pas. (c) Le testeur A,
+    « Un hiver terrible » : « ▼ 10 sem. (ici 12) » vert, un gain avec la
+    pointe vers le bas, a cote de « ▲ 22/sem. » vert ; le README dit « un
+    gain en vert avec une pointe vers le haut ». Les mots disent de quel
+    hiver on parle et ou va le nombre ; aucune pastille d'aucune carte n'a
+    un gain vers le bas ni une perte vers le haut ; et tout tient en deux
+    lignes sur la carte."""
+    from src.kora import events, render_panels
+    from test_donnees_et_etiquettes import _all_cards
+    st, play = _play(size=(1536, 864))
+    base = {"walk": 4, "cap": 5, "weeks": 12, "here_weeks": 12, "food": 10.2, "here_food": 9.8, "need": 21}
+    same = events.march_chips(base, "goto_far")
+    assert [c[0] for c in same] == ["marche 4 sem.", "l'hiver comme ici : 12 sem., 10/sem."], same
+    assert same[1][1] == "neutre"
+    herd = events.march_chips(dict(base, walk=3, weeks=8, here_weeks=8, food=20, here_food=24), "goto_far")
+    assert [c[0] for c in herd] == ["marche 3 sem.", "hiver de 8 sem., comme ici", "collecte d'hiver 20/sem. au lieu de 24"], herd
+    assert herd[2][1] == "perte" and herd[2].arrow == "bas" and herd[2].icon == "vivres"
+    sun = events.march_chips(dict(base, walk=7, weeks=10, food=22, here_food=13, dead_walk=3), "goto_warm")
+    assert [c[0] for c in sun] == ["marche 7 sem.", "−3 morts en route", "hiver plus court : 10 sem. au lieu de 12", "collecte d'hiver 22/sem. au lieu de 13"], sun
+    assert sun[2][1] == "gain" and theme._chip_marks(sun[2], "gain")[1] is None, "un hiver plus court : vert, sans pointe"
+    assert sun[3][1] == "gain" and sun[3].arrow == "haut"
+    cold = events.march_chips(dict(base, weeks=14, food=8, here_food=13, dead_walk=12), "split")
+    assert cold[2][0] == "hiver plus long : 14 sem. au lieu de 12" and cold[2][1] == "perte" and cold[2].arrow is None, cold
+    # Le plus long (un clan qui part, des morts en route) tient en deux
+    # lignes sur la carte, rien de coupe.
+    width = min(760, 1536 - 80) - 56 - 60
+    worst = [events.Chip("un clan de 21", "neutre", "scinder")] + cold
+    placed, _frames, more, _lines = theme._effect_layout(worst, 0, 0, width, "mini_gras", 2)
+    assert more is None and len(placed) == len(worst), [c[0] for c in worst]
+    # LE CODE DE PARTOUT (README) : un gain jamais vers le bas, une perte
+    # jamais vers le haut, sur la carte comme dans sa bulle.
+    extra = [("marche", None, [{"label": "Partir", "chips": chips, "summary": ""}]) for chips in (same, herd, sun, cold)]
+    seen = 0
+    for ev_id, _inst, opts in _all_cards(st) + extra:
+        for i, opt in enumerate(opts):
+            for chip_ in render_panels.option_chips(opt) if not opt.get("blocked") else ():
+                arrow = theme._chip_marks(chip_, chip_[1])[1]
+                assert not (chip_[1] == "gain" and arrow == "bas"), (ev_id, i + 1, chip_[0])
+                assert not (chip_[1] == "perte" and arrow == "haut"), (ev_id, i + 1, chip_[0])
+                assert "(ici " not in str(chip_[0]), (ev_id, i + 1, chip_[0])
+                seen += 1
+    assert seen > 50
+
+
+def test_the_place_under_the_mouse_is_the_one_a_click_reaches(monkeypatch):
+    """N4 DU TOUR 8 BIS (le testeur B, an 1) : la bulle d'un point disait
+    « Vallée », Nourriture 3 ; le clan envoye au meme pixel arrivait sur la
+    savane voisine, et sa fiche et la bulle du meme point disaient « Savane »,
+    Nourriture 1,8, le jeton pose sur le vert de la vallee. La bulle lisait
+    la case de la forme dessinee, le clic menait a la case du point (27 % des
+    pixels : une autre case ; 3,7 % un autre sol). Pres du bord de deux sols :
+    la bulle decrit le lieu ou mene le clic, de son nom ; c'est le sol
+    dessine sous la souris ; le jeton s'y pose sur ce sol."""
+    from src.kora import globe, points, render as render_mod
+    from src.kora.layout import HUD_HEIGHT, band_card_hit
+    from src.kora.log import terrain_fr
+    from src.kora.world import axial_to_offset
+    from test_corrections_testeur import W, H, _click, _frames
+    from test_donnees_et_etiquettes import _pawn, _two_bands
+    st, play, band, other = _two_bands()
+    world = st.world
+    col, row = axial_to_offset(band.position)
+    for r in range(world.height):
+        for c in range(col - 9, col - 3):
+            world._terrains[r][c % world.width] = Terrain.SAVANE
+    play.renderer._planet = None
+    _frames(play, 2)
+    planet = play.renderer._planet_for(world)
+    cx, cy, focal, dist = globe.view_params(play.zoom, W, H, HUD_HEIGHT)
+    x0, y0, _r = _pawn(play, band)
+    x1, y1, _r = _pawn(play, other)
+    found = []
+    for mx in range(int(x0) - 400, int(x0) - 20, 2):
+        for my in range(max(HUD_HEIGHT + 10, int(y0) - 150), min(H - 10, int(y0) + 150), 7):
+            if min((mx - x0) ** 2 + (my - y0) ** 2, (mx - x1) ** 2 + (my - y1) ** 2) < 40 ** 2:
+                continue
+            if play.renderer.covered(mx, my) or band_card_hit(play.renderer.band_hits, mx, my) is not None:
+                continue
+            hit = globe.hit_globe((mx - cx) / focal, (cy - my) / focal, *play.cam(), dist)
+            if hit is None:
+                continue
+            hx = globe.pixel_to_hex_globe(mx, my, world, *play.cam(), cx, cy, focal, dist)
+            under = points.cell_of(world, *points.from_colrow(*globe.colrow_of_lonlat(hit[0], hit[1], world)))
+            drawn = planet.terrain_at(hit[0], hit[1])
+            if hx is not None and under != world.canonicalize(hx) and world.terrain(under) != drawn:
+                found.append((mx, my, hx, drawn))
+    assert len(found) >= 4, "pas de bord entre deux sols sous la souris"
+    seen = []
+    real = render_mod.Renderer.draw
+    monkeypatch.setattr(render_mod.Renderer, "draw", lambda self, *a, **k: seen.append(a[12] if len(a) > 12 else k.get("hover_info")) or real(self, *a, **k))
+    checked = 0
+    for mx, my, hx, drawn in found[:: max(1, len(found) // 5)]:
+        place, aim = play.aim_at(mx, my, hx)
+        assert world.terrain(place) == drawn, (mx, my, place, drawn)
+        if aim is not None:
+            assert points.cell_of(world, *aim) == place
+            ground = planet.terrain_at(*globe.lonlat_from_offset(*points.to_colrow(*aim), world.width, world.height))
+            assert ground == drawn, "le jeton se pose sur le sol que sa fiche nomme"
+        play.selected = None
+        monkeypatch.setattr(pygame.mouse, "get_pos", lambda at=(mx, my): at)
+        _frames(play, 2)
+        info = seen[-1]
+        assert info is not None and info["hex"] == place, (info and info["hex"], place)
+        assert info["terrain_fr"] == terrain_fr(drawn), info["terrain_fr"]
+        # Le clic y mene, au point que la bulle comptait.
+        band.path, band.order = [], stay_order()
+        play.selected = band.id
+        _click(play, (mx, my))
+        assert band.order.target_hex == place, (band.order, place)
+        assert ((band.aim_u, band.aim_v) if band.aim_u >= 0 else None) == aim, (band.aim_u, band.aim_v, aim)
+        checked += 1
+    assert checked >= 4
+
+
+def test_the_journal_groups_only_what_is_the_same():
+    """N5 DU TOUR 8 BIS (le testeur A, an 9 semaine 17 : deux scissions la
+    meme semaine, 24 et 23, puis 12 et 12). La nouvelle disait « Le clan se
+    scinde : 24 et 23 (2 fois) », le journal « an 9, semaines 17 à 17 · 2
+    fois : Le clan se scinde : 12 et 12 » : deux textes differents
+    regroupes, l'un perdu ; et « 17 à 17 ». Ne se regroupent que les memes
+    textes, ou les comptes qui s'additionnent (« Famine : 1 mort ») ; une
+    prevision signee (« −25 en hiver ») ne s'additionne pas. Sur sa partie
+    (sa_partie) : six lignes « Famine : 1 mort » de deux bandes, melees,
+    pas regroupees : deux series melees se regroupent chacune."""
+    from src.kora import log
+    from src.kora.log import LogEntry, LogKind, group_repeats, log_span, repeat_key, repeat_text
+    a = LogEntry(9, 17, LogKind.POLITIQUE, "Le clan se scinde : 24 et 23.", seq=2)
+    b = LogEntry(9, 17, LogKind.POLITIQUE, "Le clan se scinde : 12 et 12.", seq=3)
+    assert repeat_key(a) != repeat_key(b), "deux scissions différentes : deux lignes"
+    groups = group_repeats([b, a])
+    assert [g["text"] for g in groups] == [b.text, a.text], groups
+    same = LogEntry(9, 17, LogKind.POLITIQUE, "Le clan se scinde : 12 et 12.", seq=4)
+    assert repeat_key(same) == repeat_key(b)
+    assert repeat_text([b.text, same.text]) == "Le clan se scinde : 12 et 12 (2 fois)."
+    # Les nouvelles (partie._live_news) : deux dalles, chacune son texte.
+    from src.kora import partie as partie_mod
+    st, play = _play(size=(1536, 864))
+    play.toasts.clear()
+    news = partie_mod.log_of(st, st.viewer)
+    for e in (a, b):
+        news.add(e.kind, e.text, st.clock.year, st.clock.week)
+    _frames(play, 3)
+    said = [t["text"] for t in play.toasts if "scinde" in t["text"]]
+    assert "Le clan se scinde : 24 et 23." in said and "Le clan se scinde : 12 et 12." in said, said
+    assert not any("fois" in t for t in said), said
+    # Un compte s'additionne ; une prevision signee non.
+    f1 = LogEntry(5, 4, LogKind.SURVIE, "Famine : 1 mort dans le clan d'Urraur.", seq=10)
+    f2 = LogEntry(5, 5, LogKind.SURVIE, "Famine : 2 morts dans le clan d'Urraur.", seq=11)
+    assert repeat_key(f1) == repeat_key(f2)
+    assert repeat_text([f1.text, f2.text]) == "Famine : 3 morts dans le clan d'Urraur, en 2 fois."
+    d1 = LogEntry(5, 17, LogKind.SURVIE, "Disette : la bande d'Urar, −25 en hiver.", seq=12)
+    d2 = LogEntry(5, 18, LogKind.SURVIE, "Disette : la bande d'Urar, −27 en hiver.", seq=13)
+    assert repeat_key(d1) != repeat_key(d2), "deux prévisions : deux lignes, jamais −52"
+    assert log.merged_text([d1.text, d1.text]) == d1.text
+    # Deux series melees (sa_partie, an 5) : chacune se regroupe.
+    rows = []
+    seq = 30
+    for week in (6, 5, 4):
+        for who in ("le clan d'Urraur", "la bande d'Urar"):
+            rows.append(LogEntry(5, week, LogKind.SURVIE, f"Famine : 1 mort dans {who}.", seq=seq))
+            seq -= 1
+    groups = group_repeats(rows)
+    assert [(g["count"], g["text"]) for g in groups] == [
+        (3, "Famine : 3 morts dans le clan d'Urraur."), (3, "Famine : 3 morts dans la bande d'Urar.")
+    ], [(g["count"], g["text"]) for g in groups]
+    assert log_span(groups[0]["first"], groups[0]["entry"]) == "an 5, semaines 4 à 6"
+    # Une ligne seule entre deux ne fait pas une serie.
+    lone = [rows[0], LogEntry(5, 6, LogKind.POLITIQUE, "Un clan vous rejoint.", seq=99), rows[2], LogEntry(5, 4, LogKind.POLITIQUE, "La paix.", seq=1)]
+    assert [g["count"] for g in group_repeats(lone)] == [1, 1, 1, 1]
+    # La meme semaine : « semaine 17 », jamais « semaines 17 à 17 ».
+    assert log_span(b, same) == "an 9, semaine 17"

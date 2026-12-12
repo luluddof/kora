@@ -75,12 +75,15 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   leur survol les explique (pour les vivres : laquelle, quand, et seulement les gestes possibles). **Choisir un
   savoir** y est un bouton.
 - **Partout, le même code** : un gain en vert avec une pointe vers le haut, une perte en rouge avec une pointe vers le
-  bas (les effets des cartes d'événements, les décisions, la stabilité d'un village). La **fiche d'une bande** a des
+  bas (les effets des cartes d'événements, les décisions, la stabilité d'un village) ; quand moins est mieux, les mots
+  le disent, sans pointe (une marche promise : « hiver plus court : 10 sem. au lieu de 12 », « collecte d'hiver
+  22/sem. au lieu de 13 », ou « l'hiver comme ici » quand rien n'y est meilleur). La **fiche d'une bande** a des
   **jauges** : ses vivres (et quand ils manqueront : « vide en hiver (12 sem.) », le même moment que sa pastille)
   et sa collecte (le trait blanc : ce qu'il lui faut), rouges quand la faim
-  menace ; un ordre impossible est éteint, et son survol dit pourquoi. Le journal regroupe ce qui se répète
-  (« Famine : 12 morts », de telle semaine à telle autre), même quand deux bandes ont faim en même temps (une ligne
-  par bande). Les distances se disent en **lieues**.
+  menace ; un ordre impossible est éteint, et son survol dit pourquoi. Le journal regroupe ce qui se répète à
+  l'identique ou s'additionne (« Famine : 12 morts », de telle semaine à telle autre, une ligne par bande même
+  quand deux bandes ont faim en même temps) ; deux nouvelles différentes restent deux lignes. Les distances se disent
+  en **lieues**.
 - Une nouvelle partie commence par **votre peuple** : son nom (ou *Au hasard*), sa couleur, et **2 bonus de départ**
   à choisir parmi 12 (chasseurs d'aurochs, enfants du froid, conteurs, guerriers…). Ils durent **5 ans**, puis
   s'éteignent (le panneau *Tribu* dit combien de temps il leur reste).
@@ -121,9 +124,11 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   pâle : une troupe dissoute qui rentre au village) ; dès que l'ordre est donné, même en pause, et aussi sur les
   unités étrangères que vous voyez.
 - Les **jetons parlent** : une pastille (un bol vide) en bas à gauche de vos unités qui ont faim, rouge en famine,
-  ocre en disette (la collecte ne suffit plus, ou le grenier d'un village ne tiendra pas jusqu'à la récolte) ;
+  ocre en disette (la collecte ne suffit plus et la réserve baisse d'ici un mois, comme le dit sa fiche, ou le
+  grenier d'un village ne tiendra pas jusqu'à la récolte) ;
   un **liseré rouge** autour des unités des peuples en guerre avec vous (guerre déclarée, ou un raid depuis moins
-  d'un an), rien autour des neutres. Le survol de la case le dit en mots.
+  d'un an), rien autour des neutres. Le survol de la case le dit en mots. La bulle d'un lieu décrit celui où mène
+  un clic, nommé par le sol dessiné sous la souris : la bande envoyée y arrive, et sa fiche dit le même lieu.
 - **Glisser la planète** avec un bouton de la souris maintenu (le clic gauche aussi : un clic sans glisser reste un
   ordre, donné au relâchement) : le sol reste sous la souris ; lâchée en mouvement, elle file un peu (un clic
   l'arrête). **Molette** : zoomer vers la souris (**+** / **−** : vers le centre). **Flèches** : déplacer la vue. La
@@ -313,7 +318,8 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
 Conseils : l'hiver tue. Faites des réserves à l'automne, cherchez les vallées, et ne laissez pas vos clans s'éloigner
 trop du chef. La réserve d'une bande tient au plus 10 semaines par personne (14 avec *Fumage et séchage*), et
 l'hiver peut en durer 12 : déposez au campement, scindez une bande trop nombreuse pour ses lieux ; la fiche et
-l'alerte disent la cause et ne proposent que ce qui sauve vraiment cette bande-là. Au bout de quelques années, les savoirs du néolithique permettent de **fonder un village** : c'est un
+l'alerte disent la cause avec le compte qui fait le manque (« réserve 127 », « la collecte manque de 404 jusqu'au
+printemps » : 127 − 404 = −277 vivres) et ne proposent que ce qui sauve vraiment cette bande-là. Au bout de quelques années, les savoirs du néolithique permettent de **fonder un village** : c'est un
 tournant, vos clans nomades prendront peu à peu leur indépendance.
 
 ## Les touches

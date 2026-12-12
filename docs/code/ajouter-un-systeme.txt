@@ -1377,6 +1377,38 @@ La carte du depot (section 4) donne cet ordre en detail.
     avec une autre du meme genre (log.REPEAT_BACK ; tour 8 bis, A : six
     lignes « Famine : 1 mort » de deux bandes, une sur deux) ; une ligne
     d'un autre genre entre les deux les garde a part.
+  - UN REGROUPEMENT NE PERD RIEN (tour 8 bis, A : deux scissions, « 24 et
+    23 (2 fois) ») : ne se regroupent que des textes egaux, ou des comptes
+    qui s'additionnent (un seul nombre, sans signe : log.summable) ; une
+    prevision ne s'additionne jamais ; des dates de la meme semaine disent
+    une semaine (log.log_span).
+  - LA CAUSE FAIT SON COMPTE (tour 8 bis, A : « −209 » quand le calcul du
+    joueur donnait −411) : le pourquoi d'un nombre annonce donne des
+    nombres qui le FONT, dans l'ordre du calcul du joueur (la reserve
+    montree − ce qui manque a la collecte − ce qui se perd + ce que le lieu
+    donne = le manque annonce, a deux pres) ; jamais une moyenne ni un
+    nombre de bouches a multiplier. Le compte vient de la prevision elle-
+    meme (bands.provisions "count"), pas d'un calcul a cote ; son horizon
+    se dit par un moment de l'annee (« jusqu'au printemps »), jamais par un
+    second delai a cote de « vide dans N sem. » ; la ligne de la fiche et
+    la bulle disent les memes mots (objectifs.food_cause).
+  - UNE POINTE, UNE FONCTION, AUSSI DANS LES MOTS (tour 8 bis, B : «
+    Disette » et la pastille de faim sur une bande « ▲, passe l'hiver ») :
+    un mot qui dit le sens d'un nombre (« la réserve baisse », la pastille
+    de disette : sim.band_hunger) lit la fonction de la pointe
+    (bands.stock_sense), jamais une regle a lui.
+  - UN NOMBRE COMPARE DIT A QUOI ET DANS QUEL SENS (tour 8 bis, A : un gain
+    vert a pointe vers le bas) : « collecte d'hiver 18/sem. au lieu de 19 »,
+    pas « 18/sem. (ici 19) » ; quand moins est mieux, les mots le disent
+    (« hiver plus court ») et la pastille n'a pas de pointe ; une pointe et
+    une couleur s'accordent toujours ; rien de mieux : « comme ici ».
+  - UN PIXEL, UN LIEU (tour 8 bis, B : « Vallée » annoncee, « Savane » a
+    l'arrivee) : la bulle d'un lieu, le clic de marche, le clic qui examine
+    et « Y aller » lisent UNE fonction (partie_carte.place_under), qui
+    choisit le lieu du sol dessine ; le jeton arrive dessine sur ce sol.
+  - UNE LIGNE A COTE DES PASTILLES SE MESURE EN PIXELS sur des parties
+    (pas en lettres) : la ligne de la fiche sous ses pastilles n'a qu'une
+    ligne.
 4.11 Les notes
   - Une date se LIT (la machine, git), jamais ne s'invente ; une regle
     nouvelle va ICI, a son theme ; une note vivante ne cite que des
@@ -1415,17 +1447,17 @@ seulement si le decoupage rend le systeme plus simple a changer) :
 <<< auto : gros-modules >>>
   render.py              ~4800 lignes
   situations.py          ~3100 lignes
-  events.py              ~3000 lignes
+  events.py              ~3100 lignes
   partie.py              ~2700 lignes
   globe_draw.py          ~2400 lignes
   sim.py                 ~2000 lignes
   theme.py               ~1900 lignes
   render_tech.py         ~1700 lignes
+  objectifs.py           ~1700 lignes
+  bands.py               ~1700 lignes
   tech.py                ~1700 lignes
-  objectifs.py           ~1600 lignes
   diplo.py               ~1600 lignes
-  bands.py               ~1600 lignes
-  partie_carte.py        ~1500 lignes
+  partie_carte.py        ~1600 lignes
   battle.py              ~1500 lignes
   layout.py              ~1400 lignes
   events_data.py         ~1400 lignes

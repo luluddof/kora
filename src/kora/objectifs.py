@@ -35,8 +35,8 @@ from src.kora import francais, learning, points, sites, tech, villages
 from src.kora import chiefs, diplo, guerre, money, siege, situations
 from src.kora import decisions, grain, population, systems
 from src.kora.bands import (
-    FORAGE_RADIUS, costs_of, emptied, food_verdict, food_warning, forage_hexes, forecast, forecast_rev, margin_weeks, provisions,
-    short_now, roads_of, stock_max, tight_later, unit_word,
+    FORAGE_RADIUS, LEAN_HORIZON, costs_of, emptied, food_verdict, food_warning, forage_hexes, forecast, forecast_rev, margin_weeks, provisions,
+    short_now, roads_of, stock_max, stock_sense, tight_later, unit_word,
 )
 from src.kora import bands as _bands
 from src.kora.path import astar_steps, search_limits
@@ -609,7 +609,7 @@ def _food_state(state, tid: int) -> dict:
     she = lambda band: _she(state, band)  # noqa: E731
 
     def nomad_advice(band, prov=None) -> str:
-        # LA CAUSE ET LES CONSEILS VRAIS (situations.food_cause, winter_tips ;
+        # LA CAUSE ET LES CONSEILS VRAIS (food_cause, situations.winter_tips ;
         # 2026-12-08, tour 5 : "changez de terre pour une plus riche" quand
         # aucune n'etait a portee) : " La cause : ... Reunissez-la..., ou ..." ;
         # "" s'il n'y a rien a dire.
@@ -811,7 +811,6 @@ def _band_food(state, band) -> dict | None:
     it = "la" if she == "elle" else "le"
     out, need, now, winter = prov["out"], prov["need"], prov["now"], prov["winter"]
     walk = prov.get("walk") or 0
-    brief = situations.food_cause(prov, bool(walk), short=True)
     tips = situations.plan_of(state, band) if band.kind != "armee" and not band.village else []
     weeks = prov.get("winter_weeks") or 0
     if hunger == "famine":
@@ -841,7 +840,7 @@ def _band_food(state, band) -> dict | None:
     if wait is not None:
         tone, note = "info", "passe si les autres partent" if wait["many"] else "passe si l'autre part"
     record = population.famine_line(band, state.tick_count - 1)
-    line = _food_line(state, band, prov, verdict, brief, record)
+    line = _food_line(state, band, prov, verdict, record)
     if wait is not None:
         line = f"Passe l'hiver {wait_words(wait)}."
     chips = food_chips(state, band, prov, verdict, tips)
@@ -880,7 +879,7 @@ def _band_food(state, band) -> dict | None:
     }
 
 
-def _food_line(state, band, prov, verdict, brief, record) -> str:
+def _food_line(state, band, prov, verdict, record) -> str:
     """LA LIGNE COURTE DE LA FICHE (sous les pastilles) : les morts de
     l'annee pendant la faim ; le vide de cette semaine ; la limite et son plus
     bas ; sinon la cause en peu de mots, ou ses nombres (la reserve pleine :
@@ -889,8 +888,6 @@ def _food_line(state, band, prov, verdict, brief, record) -> str:
     walk = prov.get("walk") or 0
     she = _she(state, band)
     it = "la" if she == "elle" else "le"
-    need, winter = prov["need"], prov["winter"]
-    weeks = prov.get("winter_weeks") or 0
     there = "là-bas" if walk else "ici"
     if verdict == "faim":
         # Sans mort compte cette annee : la phrase du survol (sim.hunger_line).
@@ -900,31 +897,39 @@ def _food_line(state, band, prov, verdict, brief, record) -> str:
     if verdict == "juste":
         if prov["out"] is not None:
             clan = she != "elle"
-            return f"À la limite : sa réserve tomberait à zéro dans environ {francais.nombre(prov['out'], 'semaine')}{situations.when_empty(prov, clan, short=True)}."
+            # « sem. » : la ligne tient a cote des pastilles (2026-12-11, tour 8
+            # bis : « ... 26 semaines, au printemps maigre » coupee de 6 pixels).
+            return f"À la limite : sa réserve tomberait à zéro dans environ {prov['out']} sem.{situations.when_empty(prov, clan, short=True)}."
         return f"À la limite : au plus bas environ {situations.low_words(prov)} (dans {francais.nombre(max(1, prov['low_at']), 'semaine')})."
     dip = dip_parts(prov)
     if dip is not None and verdict in ("vide", "loin", "tient"):
         # LE CREUX D'ABORD : il vient avant l'hiver, et il passe.
         return (
-            f"{dip[2][:1].upper()}{dip[2][1:]} : au plus bas environ {prov['dip']} vivres "
-            f"(dans {francais.nombre(max(1, prov['dip_at']), 'semaine')}), puis elle remonte."
+            # Sur une ligne a cote des pastilles (2026-12-11, tour 8 bis : « Le
+            # pays trop cueilli se refait : ... (dans 4 semaines), puis elle
+            # remonte. » coupee de 55 pixels).
+            f"{dip[2][:1].upper()}{dip[2][1:]} : au plus bas {prov['dip']} vivres "
+            f"dans {max(1, prov['dip_at'])} sem., puis elle remonte."
         )
     if verdict in ("vide", "loin"):
-        cap_w = situations.cap_weeks(prov)
-        if situations.full_reserve(prov) and weeks > cap_w:
-            # "Reserve pleine : 10 semaines de vivres" se lisait "elle est
-            # pleine", la jauge aux deux tiers (2026-12-10, tour 7, le testeur) :
-            # son plafond, en vivres comme la jauge, et l'hiver en semaines.
-            return f"Sa réserve tient au plus {prov['cap']} vivres, {francais.nombre(cap_w, 'semaine')} de vivres ; l'hiver {there} en dure {weeks}."
-        # La collecte qui manque DES AUJOURD'HUI d'abord (le desert : "trop de
-        # bouches l'hiver" n'est pas ce qui la vide maintenant).
-        if not walk and prov["now"] < need - 0.5:
-            return f"La collecte d'ici ne {it} nourrit pas : {prov['now']:.0f} vivres par semaine pour {need:.0f} bouches."
-        if brief:
-            return brief[:1].upper() + brief[1:] + "."
-        if weeks:
-            return f"L'hiver {there} : {francais.nombre(weeks, 'semaine')}, {winter:.0f} vivres par semaine pour {need:.0f} bouches."
-        return f"La collecte {there} : {prov['now']:.0f} vivres par semaine pour {need:.0f} bouches."
+        # LA MEME CAUSE ET LE MEME COMPTE QUE LA BULLE (food_cause ; 2026-12-11,
+        # tour 8 bis, le testeur B : « 38 vivres par semaine pour 42 bouches »
+        # ici, « 34/sem. en moyenne pour 44 » dans la bulle). La reserve pleine
+        # se dit par son plafond, en vivres comme la jauge, et l'hiver en
+        # semaines (2026-12-10, tour 7).
+        # LES MEMES MOTS QUE LA BULLE, SUR UNE LIGNE (joue le 2026-12-11 : la
+        # phrase et le compte ne tenaient pas a cote des pastilles, coupes par
+        # « … ») : « La collecte manque de 404 d'ici 41 sem. (trop de bouches
+        # l'hiver). »
+        cause = food_cause(prov, it, walk)
+        if cause["kind"] == "plafond" and situations.cap_weeks(prov) < (prov.get("winter_weeks") or 0):
+            # Sauf la reserve trop petite : son plafond et l'hiver, cote a cote
+            # (tour 7) ; la bulle dit le compte (« 13 perdus réserve pleine »).
+            return cause["sentence"] + "."
+        why = food_why(prov, it, walk).removeprefix("Cause : ")
+        if why:
+            return f"{why[:1].upper()}{why[1:]}."
+        return food_cause(prov, it, walk)["sentence"] + "."
     if tight_later(prov):
         return f"L'hiver prochain : au plus bas environ {prov['low']} vivres (dans {francais.nombre(max(1, prov['low_at']), 'semaine')})."
     if prov["winter_in"] is None:
@@ -1135,36 +1140,6 @@ def lift_chip(lift: dict) -> tuple:
     return ("camp", "campement levé", "alerte")
 
 
-def stock_ahead(prov: dict) -> float:
-    """La reserve d'une bande dans un mois, pour sa pointe : celle de la
-    prevision ("ahead"), 0 si elle est vide avant (elle descend, ou deja vide
-    elle ne monte pas : jamais « ▲ » a cote de « la faim cette semaine »)."""
-    out = prov.get("out")
-    if out is not None and out <= _bands.AHEAD_WEEKS:
-        return 0.0
-    return float(prov["stock"] if prov.get("ahead") is None else prov["ahead"])
-
-
-def stock_sense(prov: dict | None) -> int:
-    """LA POINTE DE LA RESERVE D'UNE BANDE (+1 monte, -1 descend, 0 ni l'un
-    ni l'autre), LA MEME PARTOUT (2026-12-11, tour 8, les deux testeurs : la
-    meme semaine, « ▲ réserve 38/546 » en vert dans la bulle de l'alerte et
-    « ▼ 38 » en rouge sur la fiche ; B, l'inverse. La bulle lisait la collecte
-    de la semaine contre le besoin, la fiche le mois passe) : ce que la
-    prevision fait de la reserve d'ici bands.AHEAD_WEEKS semaines ("ahead"),
-    celle qui dit aussi « vide dans N sem. ». La jauge de la fiche, la
-    pastille de la bulle et la barre du haut la lisent."""
-    if prov is None or prov.get("ahead") is None:
-        return 0
-    eps = max(2.0, 0.03 * prov["need"])
-    now, later = prov["stock"], stock_ahead(prov)
-    if later > now + eps:
-        return 1
-    if later < now - eps:
-        return -1
-    return 0
-
-
 def food_chips(state, band, prov, verdict, tips) -> list:
     """LES PASTILLES DES VIVRES (la fiche) : [(icone, texte, sens)], sens :
     "perte" (rouge), "gain" (vert), "alerte", "conseil", "neutre". Les morts
@@ -1333,10 +1308,17 @@ def food_rows(state, band, prov, verdict, tips, record="") -> list:
     # "la collecte ne la nourrit pas" serait faux), sinon la cause.
     why = ""
     dip = dip_parts(prov)
-    if dip is not None and verdict in ("vide", "loin", "tient", "juste"):
+    # UN NOMBRE ANNONCE A SON POURQUOI (2026-12-11, tour 8 bis, sur la partie
+    # de l'an 10 du testeur A : « −222 vivres, 25 morts » et pour pourquoi
+    # « Creux : 137 dans 4 sem., puis remonte ») : un manque a venir se dit
+    # par son compte (food_why) ; le creux reste sur la ligne de la fiche.
+    owed = short >= 1 and verdict in ("vide", "loin") and food_count(prov) is not None
+    if dip is not None and verdict in ("vide", "loin", "tient", "juste") and not owed:
         why = f"Creux : {prov['dip']} dans {max(1, prov['dip_at'])} sem., puis remonte ({dip[2]})"
     elif verdict in ("vide", "juste", "faim", "loin"):
-        why = food_why(prov, it, walk)
+        # La faim qui tue deja : aucun manque en vivres a faire, la cause en
+        # mots.
+        why = food_why(prov, it, walk, counted=verdict != "faim")
     if record and verdict != "faim":
         # LA FAIM DE L'ANNEE (2026-12-04 : les morts se voient sur la fiche) :
         # a la suite de ce qui vient si elle y tient, sinon a la place du pourquoi.
@@ -1377,38 +1359,158 @@ def food_rows(state, band, prov, verdict, tips, record="") -> list:
     return [(text if tone == "pastilles" else francais.relire(text[:1].upper() + text[1:]), tone) for text, tone in rows]
 
 
-def food_why(prov: dict, it: str = "la", walk: int = 0) -> str:
-    """LE POURQUOI D'UNE RESERVE QUI NE PASSE PAS, EN DONNEES : la cause qui
-    fait le manque (2026-12-11, tour 8, le testeur B : « −335 vivres, 17
-    morts » et pour cause « la collecte d'ici ne la nourrit pas (41/sem. pour
-    42) », un vivre de moins par semaine : la collecte de CETTE semaine,
-    quand le manque venait de l'automne qui baisse, de l'hiver, des lieux trop
-    cueillis et des naissances). Les semaines du manque de la prevision
-    ("lack") : surtout hors de l'hiver, la collecte d'aujourd'hui si son
-    manque fait au moins la moitie du manque moyen (un desert), sinon la
-    collecte en moyenne sur ces semaines ; surtout l'hiver, la reserve trop petite, trop de bouches, ou
-    l'hiver d'ici ; sinon la collecte d'aujourd'hui."""
-    lack = prov.get("lack")
+def food_count(prov: dict) -> dict | None:
+    """LE COMPTE DU POURQUOI, EN NOMBRES RONDS QUI FONT LE NOMBRE ANNONCE
+    (2026-12-11, tour 8 bis, le testeur A : « réserve 273 · −209 vivres ·
+    Cause : la collecte, 35/sem. en moyenne pour 53 (sur 38 sem.) » ; son
+    calcul, 273 − (53 − 35) × 38 = −411 ; la cause ne comptait que les
+    semaines du manque, pas l'ete qui remplissait la reserve avant ; et
+    « pour 53 » comptait les naissances, pour un clan de 47). Depuis
+    aujourd'hui jusqu'a la derniere semaine du manque (ou jusqu'au plus bas,
+    sans manque ; bands.provisions "count") : "lack", ce que la collecte
+    donne de moins que ce que les bouches mangent, en tout (naissances
+    comprises : ni moyenne ni bouches a dire) ; "weeks" ; "lost", ce que le
+    plafond de la reserve fait perdre ; "larder", ce que la reserve du lieu
+    donne. La reserve montree − lack − lost + larder = −manque (ou le plus
+    bas), a deux vivres pres (les arrondis). None : pas de compte."""
+    c = prov.get("count")
+    if not c or c["weeks"] < 1:
+        return None
+    return {
+        "end": c["end"], "weeks": c["weeks"], "lack": round(c["need"] - c["gain"]), "lost": round(c["lost"]),
+        "larder": round(c["larder"]), "until": _count_until(prov, c),
+    }
+
+
+def _count_until(prov: dict, c: dict) -> str:
+    """JUSQU'OU VA LE COMPTE, EN MOTS QUAND C'EST UN MOMENT DE L'ANNEE (joue
+    le 2026-12-11 : « vide en hiver (8 sem.) » sur la jauge et « d'ici 29
+    sem. » sur la ligne, deux delais sur une fiche ; A, le matin : « vide
+    dans 37 sem. » contre « sur 29 sem. ») : un manque se compte jusqu'a ce
+    que la collecte nourrisse de nouveau, une a quatre semaines apres
+    l'hiver le plus souvent (mesure sur trois parties : 135 fois sur 146) :
+    « jusqu'au printemps », ou « jusqu'à la fin de l'hiver » ; le plus bas
+    se dit a sa semaine, celle que la fiche donne (« au plus bas ... (dans
+    20 sem.) ») ; un manque qui dure toute la prevision (LEAN_HORIZON) :
+    « sur un an » ; sans hiver avant la fin du manque : la semaine."""
+    weeks, start, end = c["weeks"], prov.get("winter_in"), prov.get("winter_end")
+    if c["end"] == "short" and weeks >= LEAN_HORIZON:
+        # Le manque dure toute la prevision (un desert) : sur un an.
+        return "sur un an"
+    if c["end"] == "short" and start is not None and weeks > start:
+        return "jusqu'à la fin de l'hiver" if end is None or weeks <= end else "jusqu'au printemps"
+    return f"d'ici {weeks} sem."
+
+
+def food_cause(prov: dict, it: str = "la", walk: int = 0) -> dict:
+    """LA CAUSE D'UN MANQUE, UNE FONCTION POUR LA FICHE ET LA BULLE (2026-12-11,
+    tour 8 bis, les testeurs : la ligne de la fiche disait « Trop de bouches
+    pour ces lieux l'hiver » et la bulle « la collecte, 35/sem. en moyenne
+    pour 53 » (A) ; la fiche « 38 vivres par semaine pour 42 bouches » et la
+    bulle « 34/sem. en moyenne pour 44 » (B) : deux causes, deux nombres ;
+    situations.food_cause et food_why choisissaient chacun la sienne).
+    {"kind" : "bouches" (ses bouches trop cueillent ses lieux l'hiver),
+    "ici" (la collecte d'ici ne la nourrit pas des aujourd'hui), "plafond"
+    (sa reserve, meme pleine, ne passe pas l'hiver), "hiver", "collecte" (la
+    saison qui baisse, des lieux trop cueillis) ; "tag" : ces mots pour la
+    bulle, sans nombre ; "sentence" : pour la fiche, ses nombres sans
+    vivres par semaine (un vivre par semaine multiplie ne fait pas le
+    manque) ; "count" : food_count}. Les memes partout. L'ordre : la
+    collecte d'aujourd'hui quand elle fait l'essentiel du manque
+    (_today_weighs), la reserve trop petite, les bouches, la collecte
+    d'aujourd'hui, l'hiver, la saison."""
     need, now, winter = prov["need"], prov["now"], prov["winter"]
     weeks = prov.get("winter_weeks") or 0
+    there = "là-bas" if walk else "ici"
     cap_w = situations.cap_weeks(prov)
-    if not walk and lack and lack["winter"] * 2 < lack["weeks"]:
-        gap = need - now
-        if gap >= 0.5 and gap * 2 >= lack["need"] - lack["gain"]:
-            # Celle d'aujourd'hui fait deja le manque (un desert) : elle.
-            return f"Cause : la collecte d'ici ne {it} nourrit pas ({now:.0f} / sem. pour {need:.0f})"
-        return f"Cause : la collecte, {lack['gain']:.0f} / sem. en moyenne pour {lack['need']:.0f} (sur {lack['weeks']} sem.)"
-    if situations.full_reserve(prov) and weeks:
-        return f"Cause : sa réserve tient au plus {cap_w} sem., l'hiver en dure {weeks}" if cap_w < weeks else "Cause : même pleine, sa réserve ne passe pas l'hiver"
-    if prov.get("crowded") and winter < need - 0.5:
-        return f"Cause : trop de bouches l'hiver ({winter:.0f} vivres / sem. pour {need:.0f})"
-    if weeks and winter < need - 0.5:
-        return f"Cause : l'hiver {'là-bas' if walk else 'ici'}, {winter:.0f} vivres / sem. pour {need:.0f} ({weeks} sem.)"
-    if prov.get("crowded"):
-        return f"Cause : trop de bouches l'hiver ({winter:.0f} vivres / sem. pour {need:.0f})"
-    if not walk and now < need - 0.5:
-        return f"Cause : la collecte d'ici ne {it} nourrit pas ({now:.0f} / sem. pour {need:.0f})"
-    return ""
+    count = food_count(prov)
+    # La collecte d'aujourd'hui manque (pas un creux qui passe : dip_parts,
+    # le pays trop cueilli se refait ; 2026-12-08, troisieme tour).
+    today = not walk and now < need - 0.5 and dip_parts(prov) is None
+    if today and _today_weighs(prov, count):
+        # Elle fait l'essentiel du manque (un desert) : elle d'abord, avant la
+        # reserve et les bouches (« trop de bouches l'hiver » n'est pas ce qui
+        # la vide maintenant).
+        kind, tag = "ici", "dès aujourd'hui"
+        sentence = f"La collecte d'ici ne {it} nourrit pas"
+    elif situations.full_reserve(prov) and weeks:
+        # La reserve pleine se dit par son plafond, en vivres comme la jauge,
+        # et l'hiver en semaines (2026-12-10, tour 7 : « Reserve pleine : 10
+        # semaines » se lisait « elle est pleine », la jauge aux deux tiers).
+        kind, tag = "plafond", "réserve trop petite"
+        sentence = (
+            f"Sa réserve tient au plus {prov['cap']} vivres, {francais.nombre(cap_w, 'semaine')} de vivres ; l'hiver {there} en dure {weeks}"
+            if cap_w < weeks else f"Même pleine, sa réserve ne passe pas l'hiver d'{there}"
+        )
+    elif prov.get("crowded"):
+        # « trop de bouches » : le compte dit deja jusqu'au printemps, et la
+        # ligne entiere tient dans la bulle (FOOD_LINE).
+        kind, tag = "bouches", "trop de bouches"
+        sentence = "Trop de bouches pour ces lieux l'hiver (ils donnent moitié moins)"
+    elif today:
+        kind, tag = "ici", "dès aujourd'hui"
+        sentence = f"La collecte d'ici ne {it} nourrit pas"
+    elif weeks and winter < need - 0.5:
+        kind, tag = "hiver", f"l'hiver {there}"
+        sentence = f"L'hiver {there} dure {francais.nombre(weeks, 'semaine')}"
+    else:
+        kind, tag = "collecte", ""
+        sentence = "La collecte baisse avec la saison"
+    return {"kind": kind, "tag": tag, "sentence": sentence, "count": count}
+
+
+def _today_weighs(prov: dict, count: dict | None) -> bool:
+    """Le manque de la collecte d'AUJOURD'HUI, jusqu'a l'hiver (ou tout le
+    compte, sans hiver), fait-il au moins la moitie du manque compte ? (le
+    desert : oui ; le testeur B, 41/sem. pour 42 et un hiver de trop de
+    bouches : non, un vivre par semaine ne fait pas le manque)."""
+    if count is None or count["lack"] <= 0:
+        return True
+    start = prov.get("winter_in")
+    weeks = count["weeks"] if start is None else min(start, count["weeks"])
+    return (prov["need"] - prov["now"]) * weeks * 2 >= count["lack"]
+
+
+def count_words(count: dict, larder_kind=None) -> str:
+    """LE COMPTE EN MOTS (food_count), ses nombres dans l'ordre du calcul
+    (la reserve montree, moins ce qui manque a la collecte, moins ce que le
+    plafond fait perdre, plus ce que le lieu donne) : « la collecte manque
+    de 482 jusqu'au printemps » (la bulle et la ligne de la fiche ;
+    _count_until)."""
+    lack, lost, larder = count["lack"], count["lost"], count["larder"]
+    place = "du campement" if larder_kind == "camp" else "de la cache"
+    until = count.get("until") or f"d'ici {count['weeks']} sem."
+    text = f"la collecte manque de {lack} {until}" if lack > 0 else f"la collecte donne {-lack} de plus {until}"
+    if lost >= 1:
+        text += f", {lost} perdus réserve pleine"
+    if larder >= 1:
+        text += f", +{larder} {place}"
+    return text
+
+
+def food_why(prov: dict, it: str = "la", walk: int = 0, counted: bool = True) -> str:
+    """LE POURQUOI D'UNE RESERVE QUI NE PASSE PAS, EN DONNEES QUI FONT LE
+    NOMBRE (2026-12-11, tour 8 bis ; avant : tour 8, le testeur B, « −335
+    vivres, 17 morts » et pour cause « 41/sem. pour 42 ») : le compte
+    (food_count : la reserve montree, moins ce qui manque a la collecte
+    d'ici la derniere semaine du manque, fait le manque annonce, ou le plus
+    bas ; le joueur refait le calcul) et la cause en mots (food_cause : la
+    meme que la ligne de la fiche) si elle tient sur la ligne : « Cause : la
+    collecte manque de 482 jusqu'au printemps (trop de bouches) ». Sans
+    compte (counted faux : la faim tue deja, aucun manque n'est annonce en
+    vivres), la cause en mots."""
+    cause = food_cause(prov, it, walk)
+    count = cause["count"] if counted else None
+    if count is None:
+        words = cause["sentence"]
+        text = f"Cause : {words[:1].lower()}{words[1:]}"
+        if len(text) <= FOOD_LINE:
+            return text
+        return f"Cause : {cause['tag']}" if cause["tag"] else ""
+    text = f"Cause : {count_words(count, prov.get('larder_kind'))}"
+    if cause["tag"] and count["lost"] < 1 and count["larder"] < 1 and len(text) + len(cause["tag"]) + 3 <= FOOD_LINE:
+        text += f" ({cause['tag']})"
+    return text
 
 
 def alert_rows(rows, who: str) -> list:

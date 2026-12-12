@@ -2424,3 +2424,362 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
       test_mid_week_nothing_the_screen_reads_is_made_from_the_half_week
       l'attrape si on l'oublie (une semaine qui commence dans l'image ou la
       precedente finit).
+
+10.16 TOUR 8 BIS (2026-12-11, l'agent des nombres, sur la fusion du tour 8
+      219dee4, branche essai/nombres)
+    Deux nouveaux testeurs aveugles ont rejoue la fusion du tour 8 (A : les
+    deux parties du joueur ; B : une partie neuve avec le tutoriel) ;
+    rapports : .claude/worktrees/_testeurs/tour8/A/RAPPORT.txt et
+    .../tour8/B/RAPPORT.txt. Ma part : N1 a N5 (les nombres) ; l'interface et
+    le temps sont a deux autres agents. Leurs parties de fin (A : partie_an6
+    a l'an 10 semaine 18, sa_partie a l'an 5 semaine 18 ; B : l'an 4
+    semaine 29) et les deux parties du joueur sont copiees dans le
+    scratchpad (t8b/parties) ; les sondes y sont (t8b/sondes).
+
+    N1. LE « POURQUOI » D'UN MANQUE NE FAISAIT PAS LE COMPTE (A, defaut 4 ;
+        B, defaut 6b).
+    - Vu : A, « réserve 273/658 · −209 vivres, 18 morts · Cause : la
+      collecte, 35/sem. en moyenne pour 53 (sur 38 sem.) » : 273 − (53 −
+      35) × 38 = −411 ; un autre clan, −186 contre −69, « vide dans 37
+      sem. » contre « sur 29 sem. » ; « pour 53 » pour un clan de 47. B : la
+      fiche « 38 vivres par semaine pour 42 bouches », la bulle « 34/sem. en
+      moyenne pour 44 ». A encore : la fiche « Trop de bouches pour ces
+      lieux l'hiver », la bulle « la collecte, 35/sem. » : deux causes.
+    - Mesure avant (sonde t8b/sondes/cause.py : les cinq parties jouees un
+      an sans ordre, chaque semaine, chaque bande du joueur qui annonce un
+      manque ; le calcul du joueur, la reserve montree moins l'ecart fois
+      les semaines, contre le manque annonce, a 10 % pres) : la cause « en
+      moyenne » fausse 69 fois sur 88 ; la cause d'hiver (« trop de bouches
+      l'hiver (10 vivres / sem. pour 49) » avec « hiver 12 sem. ») fausse 52
+      fois sur 60 ; « pour N » different de la bande 88 fois sur 88
+      (t8b/sondes/cause_avant.txt).
+    - Causes : (1) la cause ne comptait que les semaines ou la collecte
+      manque ("lack") ; l'ete d'avant, qui remplit la reserve (A : +202), et
+      les semaines ou elle suffit n'y etaient pas ; (2) « pour 53 » etait la
+      moyenne des bouches, naissances comprises (1,8 % par mois) ; (3) deux
+      fonctions choisissaient la cause : situations.food_cause pour la
+      fiche, objectifs.food_why pour la bulle, chacune dans son ordre et
+      avec ses nombres (la fiche : la collecte d'AUJOURD'HUI).
+    - Pourquoi le test ne l'attrapait pas : test_the_shortage_weeks_hold_
+      the_whole_shortage verifiait que les nombres de la cause faisaient AU
+      MOINS le manque : −411 pour −209 passait. Et il ne regardait que la
+      prevision, jamais le calcul que le joueur fait avec ce qui est ECRIT
+      (la reserve de la pastille, les nombres de la ligne).
+    - Correction : LE COMPTE (bands.provisions "count", une cle nouvelle :
+      depuis aujourd'hui jusqu'a la derniere semaine du manque, ou jusqu'au
+      plus bas sans manque, ce que la collecte donne, ce que les bouches
+      mangent, ce que le plafond fait perdre, ce que le lieu donne) ;
+      objectifs.food_count l'arrondit : la reserve montree − ce qui manque a
+      la collecte − ce qui se perd + ce que le lieu donne = −le manque, a
+      deux vivres pres. La bulle : « Cause : la collecte manque de 482
+      d'ici 45 sem. (trop de bouches l'hiver) » (et « , 62 perdus réserve
+      pleine », « , +100 du campement ») ; aucune moyenne, aucun nombre de
+      bouches (les naissances sont dans le compte). UNE CAUSE, UNE FONCTION :
+      objectifs.food_cause choisit la cause (trop de bouches, la collecte
+      d'ici des aujourd'hui, la reserve trop petite, l'hiver, la saison) pour
+      la bulle (food_why) ET la ligne de la fiche (_food_line) : « Trop de
+      bouches pour ces lieux l'hiver (ils donnent moitié moins) : d'ici 45
+      semaines, la collecte manque de 482 vivres. » ; plus « 38 vivres par
+      semaine pour 42 bouches » (la jauge de la collecte dit celle
+      d'aujourd'hui). situations.food_cause est parti. Un manque annonce a
+      son compte meme quand la collecte creuse d'abord (le creux reste sur la
+      ligne de la fiche ; avant, la bulle disait « Creux : 137 dans 4 sem. »
+      a cote de « −222 vivres, 25 morts », sans rien pour les 222). La faim
+      qui tue deja : la cause en mots, sans compte (aucun manque en vivres
+      n'est ecrit).
+    - Apres (la meme sonde, t8b/sondes/cause_apres.txt) : le compte fait le
+      manque 208 fois sur 208 (a deux vivres pres), la fiche dit le meme
+      compte chaque fois qu'elle dit une cause, aucun « pour N » autre que
+      la bande. La prevision : les memes octets, la cle "count" mise a part
+      (sonde t8b/sondes/compte.py : l'identite du compte juste 698 fois sur
+      698).
+    - Tests qui echouent sur le code d'avant (verifie sur une copie de
+      219dee4, t8b/avant) : test_the_cause_makes_the_number_shown (une
+      bande de 52 au printemps, sa reserve qui monte l'ete puis se vide ;
+      avant, semaine 1 : « la collecte, 32 / sem. en moyenne pour 59 (sur
+      31 sem.) » pour 120 vivres et −626), test_the_count_adds_up_to_the_
+      shortage, test_the_cause_of_a_big_shortage_says_where_it_comes_from
+      (reecrit : le compte, la meme cause et le meme compte sur la fiche),
+      test_a_shortage_that_passes_is_said_as_such (le compte, jamais « dès
+      aujourd'hui » pour un creux qui passe).
+
+    N2. DES MOTS CONTRAIRES LA MEME SEMAINE (B, defaut 6a).
+    - Vu : apres Scinder sur conseil et la moitie du chef envoyee a son
+      repere, la moitie qui reste (le clan de Taar, 21, 36 vivres) : sa fiche
+      « ▲36, passe l'hiver » en vert ; la bulle de son lieu, pour les deux
+      moitiés, « Disette : la collecte ne suffit plus et la réserve baisse » ;
+      la pastille de faim sur les deux jetons.
+    - Cause : la disette d'un jeton et d'un lieu (sim.band_hunger) avait sa
+      regle a elle : la collecte de CETTE semaine sous le besoin (19 pour 21)
+      et moins de quatre semaines de reserve. La fiche lit la prevision (la
+      moitie du chef partie, ses lieux restent au clan : la reserve monte
+      d'ici un mois). « La réserve baisse » etait une pointe calculee a part :
+      la regle UNE POINTE, UNE FONCTION du tour 8 n'avait pas ete cherchee
+      dans les mots.
+    - Correction : la disette d'une bande (pas d'un village) demande aussi que
+      LA pointe de la reserve descende (bands.stock_sense, la prevision d'un
+      mois ; deplacee d'objectifs dans bands pour que sim la lise ;
+      objectifs l'importe, la meme fonction) : la pastille du jeton, la bulle
+      du lieu et la fiche disent la meme chose. Une reserve qui monte d'ici
+      un mois n'est pas une disette.
+    - La meme famille, cherchee : les autres mots du sens d'un nombre (« en
+      hausse », « en baisse », « il monte » de la barre : stock_sense ou
+      leurs propres comptes, les gens et le prestige) ; aucun autre « la
+      réserve baisse ».
+    - Test qui echoue sur le code d'avant : test_a_band_whose_reserve_rises_
+      is_not_in_dearth (la collecte de la semaine sous le besoin, la reserve
+      qui monte d'ici un mois : avant « disette » ; puis qui baisse :
+      « disette » partout, la pastille ▼ de la bulle).
+
+    N3. DES NOMBRES QUI NE PARLENT PAS DE LA MEME CHOSE, SANS LE DIRE.
+    - Vu : (a) B, « Le grand troupeau », Suivre : « ▼ 20/sem. (ici 24) » ; la
+      fiche du meme clan « Collecte 54/21 » (l'ete). (b) A, « La grande
+      louve », Partir : 4 semaines de marche pour « 12 sem. (ici 12) » et
+      « 10/sem. (ici 10) » : rien de mieux, et la carte ne le dit pas.
+      (c) A, « Un hiver terrible », Partir vers le soleil : « ▼ 10 sem. (ici
+      12) » en vert (un gain, la pointe vers le bas) a cote de « ▲ 22/sem. »
+      vert ; le README : « un gain en vert avec une pointe vers le haut ».
+    - Causes : la pastille de la collecte comparait la PREMIERE SEMAINE
+      D'HIVER (bands.forecast "winter") la-bas et ici, sans le mot « hiver » ;
+      la fiche dit la collecte de cette semaine. Le tour 7 avait deja ote
+      « ici » du survol de la carte (objectifs.march_chips) ; les cartes
+      d'evenement l'avaient garde. La pointe de l'hiver suivait le nombre
+      (la regle du tour 8 : la pointe dit ou va le nombre, la couleur si
+      c'est bien), et un joueur lit deux codes pour deux gains.
+    - Ce qu'un joueur comprend : une pointe vers le bas sur du vert se lit
+      « ca baisse, c'est mauvais » ; la couleur seule, sans mots, ne dit pas
+      que moins est mieux. Les mots, oui : « plus court », « au lieu de ».
+    - Correction (events.winter_chips) : « hiver plus court : 10 sem. au lieu
+      de 12 » (vert), « hiver plus long : ... » (rouge), SANS pointe ; la
+      collecte « collecte d'hiver 22/sem. au lieu de 13 », le mot de la
+      fiche et l'hiver, une pointe qui s'accorde a la couleur (plus y est
+      mieux) ; rien de mieux ni de pire : une seule pastille « l'hiver comme
+      ici : 12 sem., 10/sem. » ; la marche « marche 4 sem. » (le mot : deux
+      « sem. » cote a cote ne disaient pas la meme chose). _versus n'a plus
+      de « moins est mieux » : la pointe et la couleur s'accordent toujours.
+      Le README dit le code et son cas : « quand moins est mieux, les mots le
+      disent, sans pointe ».
+    - La meme famille, cherchee : toutes les pointes donnees a la main
+      (events._versus, objectifs.food_chips : la reserve, deja accordee) ;
+      aucune autre pastille ne porte une pointe contraire a sa couleur ; le
+      test passe sur chaque choix de chaque carte.
+    - Pas fait ici : la bulle d'un choix lisible en entier ne dit que « Des
+      suites possibles. » (render_panels.option_tip, la part de l'agent de
+      l'interface) ; la phrase entiere (far_said) reste dans le detail.
+    - Tests : test_a_march_says_which_winter_it_compares (echoue sur le code
+      d'avant : « 4 sem. », « 12 sem. (ici 12) ») ; test_a_promised_march_
+      shows_its_data... et test_the_sun_leads... suivent les mots nouveaux.
+
+    N4. « VALLEE » ANNONCEE, « SAVANE » A L'ARRIVEE (B, defaut 6d).
+    - Vu : B envoie son clan sur un point que la bulle appelle « Vallée »
+      (Nourriture 3, « Ruisseau ») ; arrive a ce point exact, la fiche et la
+      bulle du meme point disent « Savane » (Nourriture 1,8, « Rive »), le
+      jeton pose sur le vert de la vallee.
+    - Cause : TROIS LIEUX POUR UN PIXEL. Le monde est dessine deforme
+      (globe.warp, jusqu'a 0,32 colonne) puis lisse : la bulle lisait la case
+      de la forme deformee (pixel_to_hex_globe) et nommait le sol dessine ;
+      le clic menait a la case du POINT, sans deformation (partie_carte.
+      aim_at : « le point clique gagne », tour 6 ter) ; le jeton se dessine a
+      son point, sur la forme d'une autre case. Mesure sur trois parties
+      (b_fin, an6_fin, sa_fin, 38 000 pixels autour de ses bandes) : la bulle
+      decrivait une autre case que celle du clic pour 25 a 27 % des pixels,
+      son nom differait de celui de la fiche a l'arrivee pour 3,7 a 6,1 %, et
+      le jeton se posait sur un autre sol que sa fiche pour 3,7 a 6,5 %.
+    - Correction : UN LIEU SOUS LA SOURIS (partie_carte.place_under), le
+      meme pour la bulle, le clic de marche, le clic qui examine et « Y
+      aller » : le lieu du SOL DESSINE. La case du point si son sol est
+      celui-la (le point clique) ; sinon la case de la forme, puis ses
+      voisines, la premiere de ce sol ou l'on peut entrer, au point le plus
+      proche du clic (vers son centre) qui soit dans cette case et dessine
+      sur ce sol ; aucun lieu de ce sol : comme avant. La bulle nomme ce
+      lieu par son sol (plus de nom pris a part). Apres : 0 % de bulle
+      autre que le clic, 0 % de nom autre que la fiche, 0 a 0,2 % de nom
+      autre que le sol dessine, 0 a 0,3 % de jeton sur un autre sol.
+      Memoire par pixel et par vue (le survol le demande a chaque image).
+    - La meme famille, cherchee : sous un jeton, la bulle lit deja sa case
+      (tour 8) ; le clic qui examine un lieu (pinned_hex) lit maintenant le
+      meme lieu que la bulle ; les reperes et les marches promises sont des
+      centres de cases (dessines sur leur case : 0 sur 507 hors).
+    - Tests : test_the_place_under_the_mouse_is_the_one_a_click_reaches
+      (un bord vallee/savane : la bulle, le clic et le point du jeton ;
+      echoue sur le code d'avant : un pixel dessine savane menait a une
+      vallee) ; test_the_bubble_of_a_band_names_the_ground_its_card_names
+      suit la regle nouvelle (hors d'un jeton : le lieu du clic, de son nom).
+
+    N5. LE JOURNAL QUI REGROUPE DES CHOSES DIFFERENTES (A, defaut 1, sa fin).
+    - Vu : deux scissions la meme semaine (un double clic : la part de
+      l'agent de l'interface), 24 et 23 puis 12 et 12. La nouvelle : « Le
+      clan se scinde : 24 et 23 (2 fois) » ; le journal : « an 9, semaines 17
+      à 17 · 2 fois : Le clan se scinde : 12 et 12 ». Et dans sa_partie, six
+      lignes « Famine : 1 mort dans... » de deux bandes, melees, pas
+      regroupees.
+    - Cause : log.repeat_key otait TOUS les nombres d'un texte ; deux textes
+      a deux nombres differents avaient la meme cle, et merged_text, qui ne
+      somme qu'un nombre seul, gardait le premier. Le regroupement ne
+      prenait que des lignes qui se suivent : deux series melees (deux
+      bandes affamees, chaque semaine) ne se regroupaient pas. Les dates
+      disaient « semaines a à b » meme quand a = b.
+    - Correction : une ligne se somme (log.summable) si elle porte UN
+      nombre, sans signe : un compte de ce qui est arrive (« Famine : 1
+      mort ») ; ses lignes se regroupent en additionnant (« 3 morts, en 3
+      fois »). Les autres (deux nombres ; un bilan signe, une prevision comme
+      « −25 en hiver », qui ne s'additionne jamais) ne se regroupent que si
+      leur texte est LE MEME (« ... 12 et 12 (2 fois) »). Deux series melees
+      se regroupent chacune (log.group_repeats : la ligne entre deux est
+      d'une autre serie qui se repete aussi ; une ligne seule entre deux
+      coupe). Les dates d'un groupe (log.log_span) : « an 9, semaine 17 »
+      quand tout est de la meme semaine.
+    - Mesure sur les parties des testeurs : sa_fin, 43 lignes en 39 (les
+      deux famines melees : 3 fois chacune) ; an6_fin, 99 en 86 ; les deux
+      scissions de A en deux lignes.
+    - La meme famille, cherchee : les nouvelles (partie, la dalle qui se met
+      a jour, repeat_key) et le journal (render, group_repeats) lisent les
+      memes regles ; aucune autre date « de a a b ».
+    - Test : test_the_journal_groups_only_what_is_the_same (echoue sur le
+      code d'avant : les deux scissions avaient la meme cle).
+
+    N1 (SUITE, JOUE LE 2026-12-11 sur une copie de la fin de partie de A,
+    sa_fin, an 5 semaine 18, la bande d'Urar, 48, 127 vivres).
+    - Vu : la bulle de l'alerte « réserve 127/480 · −277 vivres, 25 morts ·
+      Cause : la collecte manque de 404 d'ici 41 sem. (trop de bouches
+      l'hiver) » : 127 − 404 = −277, le calcul se refait. MAIS la ligne de la
+      fiche, a cote des pastilles, n'a qu'une ligne : « Trop de bouches pour
+      ces lieux l'hiver (ils donnent moitié moins) : d'ici 41 semaines, l… »,
+      coupee. Et deux delais sur une fiche : « vide en hiver (33 sem.) » sur
+      la jauge, « d'ici 41 sem. » sur la ligne (le test du tour 3 « le delai
+      de la fiche, le meme que la jauge, jamais un autre » l'a vu sur la
+      suite entiere de test_nombres).
+    - Correction : la ligne de la fiche dit LES MEMES MOTS que la bulle, sur
+      une ligne : « La collecte manque de 404 jusqu'au printemps (trop de
+      bouches). » (« trop de bouches », pas « ... l'hiver » : la ligne
+      entiere tient dans la bulle, 74 lettres) ; le compte va jusqu'a ce que la collecte nourrisse
+      de nouveau, une a quatre semaines apres l'hiver 135 fois sur 146
+      (mesure sur trois parties, 40 semaines chacune) : il se dit « jusqu'au
+      printemps » ou « jusqu'à la fin de l'hiver », sans second delai ; le
+      plus bas, a sa semaine (celle que la fiche donne deja). Deux lignes
+      d'avant coupees aussi, mesurees sur 480 lignes de quatre parties :
+      « À la limite : ... dans environ 26 semaines, au printemps maigre »
+      (6 pixels de trop) et « Le pays trop cueilli se refait : ... (dans 4
+      semaines), puis elle remonte » (55 pixels) ; apres : 0 ligne coupee,
+      la plus longue 508 pixels pour 530.
+
+    REGLES NOUVELLES DU TOUR 8 BIS (a reporter dans ajouter-un-systeme.txt,
+    4.10, par celui qui fusionne).
+    - LA CAUSE FAIT SON COMPTE. Le pourquoi d'un nombre annonce donne des
+      nombres qui le FONT, dans l'ordre du calcul du joueur (la reserve
+      montree − ce qui manque a la collecte − ce qui se perd + ce que le
+      lieu donne = le manque annonce, a deux pres) ; jamais une moyenne ni
+      un nombre de bouches a multiplier. Le compte vient de la prevision
+      elle-meme (bands.provisions "count"), pas d'un calcul a cote. Son
+      horizon se dit par un moment de l'annee (« jusqu'au printemps »),
+      jamais par un second delai a cote de « vide dans N sem. ». La ligne
+      de la fiche et la bulle disent les memes mots.
+    - UNE POINTE, UNE FONCTION, AUSSI DANS LES MOTS. Un mot qui dit le sens
+      d'un nombre (« la réserve baisse », la pastille de disette) lit la
+      fonction de la pointe (bands.stock_sense), jamais une regle a lui.
+    - UN NOMBRE COMPARE DIT A QUOI ET DANS QUEL SENS. « collecte d'hiver
+      18/sem. au lieu de 19 », pas « 18/sem. (ici 19) » ; quand moins est
+      mieux, les mots le disent (« hiver plus court ») et la pastille n'a pas
+      de pointe ; une pointe et une couleur s'accordent toujours (un gain
+      vers le haut) ; rien de mieux : « comme ici ».
+    - UN PIXEL, UN LIEU. La bulle d'un lieu, le clic de marche, le clic qui
+      examine et « Y aller » lisent UNE fonction (partie_carte.place_under) ;
+      elle choisit le lieu du sol dessine ; le jeton arrive dessine sur ce
+      sol. Un monde dessine deforme a trois lieux par pixel : on n'en lit
+      jamais deux.
+    - UN REGROUPEMENT NE PERD RIEN. Ne se regroupent que des textes egaux,
+      ou des comptes qui s'additionnent (un seul nombre, sans signe) ; une
+      prevision ne s'additionne jamais ; des dates de la meme semaine disent
+      une semaine.
+    - UNE LIGNE A COTE DES PASTILLES SE MESURE. La ligne de la fiche sous
+      ses pastilles n'a qu'une ligne : ses textes se mesurent en pixels sur
+      des parties (la sonde des 480 lignes), pas en lettres.
+
+    JOUE (2026-12-11, tools/partie_pilotee.py, 1536x864, sur une copie de la
+    fin de partie de A avec trois cartes en attente ; APPDATA isole ; 33
+    ordres ; images regardees une a une).
+    - N2 : Scinder sur conseil, la moitie envoyee au repere ; la moitie qui
+      reste : fiche « passe l'hiver », la bulle de son lieu sans « Disette »,
+      aucune pastille de faim sur les deux jetons. (Sa collecte y etait de
+      33/24 : pas la condition exacte de B ; le test la couvre.)
+    - N3 : « Un hiver terrible » : « hiver plus court : ... au lieu de 12 »
+      en vert sans pointe, la collecte d'hiver ▲ en vert ; « Le grand
+      troupeau » : « hiver de 12 sem., comme ici », « ▼ collecte d'hiver
+      18/sem. au lieu de 19 » en rouge, et la fiche dit « l'hiver : 19/sem. »,
+      le meme 19 ; « La grande louve » : « l'hiver comme ici ».
+    - N4 : le clan de Taur choisi, la souris sur un pixel vert au bord de la
+      plaine : la bulle « Vallée », nourriture 3,4 ; le clic, une semaine :
+      la fiche « Vallée », la bulle du meme pixel « Vallée ... Vous · 24 »,
+      le jeton pose sur le vert.
+    - N5 : le journal : « La bande se scinde : 24 et 24 » et « Le clan se
+      scinde : 23 et 22 » sur deux lignes ; les deux famines de deux bandes,
+      « an 5, semaines 4 à 6 · 3 fois » chacune, chacune sa ligne.
+    - N1 : la bulle de l'alerte de la bande d'Urar en marche : « réserve
+      85/240 · −12 vivres, 3 morts · Cause : la collecte manque de 97 » :
+      85 − 97 = −12. Elle disait encore « vide dans 36 sem., à la fin de
+      l'hiver » et « d'ici 39 sem. » : d'ou « jusqu'au printemps » (N1,
+      suite), rejoue ensuite (ci-dessous).
+
+    REJOUE (2026-12-11, apres « jusqu'au printemps », une seconde copie de
+    sa_fin, 10 ordres) : la bande d'Urar, 48 : la fiche « vide en hiver (33
+    sem.) », la ligne « La collecte manque de 404 jusqu'au printemps (trop
+    de bouches). » sur une ligne, sans « … » ; la bulle de son alerte «
+    réserve 127/480 · −277 vivres, 25 morts · Cause : la collecte manque de
+    404 jusqu'au printemps (trop de bouches) » : 127 − 404 = −277. Une
+    semaine plus tard : 146 − 423 = −277, le meme manque. Un seul delai sur
+    la fiche et dans la bulle. La sonde des lignes (quatre parties, 30
+    semaines) : 480 lignes de fiche, 0 coupee (la plus longue 508 pixels
+    pour 530) ; 761 lignes de bulle, 0 a la ligne (la plus longue 439 pour
+    446).
+
+    N1 (SUITE 2, les fichiers de tests voisins, passes un a un) : trois
+    tests d'avant disaient ce que la cause unique avait perdu.
+    - Le desert (test_corrections_testeur, test_signes_carte) : la collecte
+      d'aujourd'hui donne 8 pour 40 ; la cause unique disait « trop de
+      bouches » (crowded passait avant) quand c'est la collecte d'aujourd'hui
+      qui vide la reserve, avant l'hiver. Corrige : la collecte d'aujourd'hui
+      passe d'abord quand son manque jusqu'a l'hiver fait au moins la moitie
+      du manque compte (objectifs._today_weighs ; le desert : oui ; B, 41
+      pour 42 et un hiver de trop de bouches : non). Et un manque qui dure
+      toute la prevision (52 semaines) se dit « sur un an » : « Cause : la
+      collecte manque de 1930 sur un an (dès aujourd'hui) » ; 160 − 1930 =
+      −1770, le manque annonce.
+    - La reserve trop petite (test_hivers, tour 7 : « Reserve pleine : 10
+      semaines » se lisait « elle est pleine ») : la ligne de la fiche
+      redit son plafond et l'hiver (« Sa réserve tient au plus 440 vivres,
+      10 semaines de vivres ; l'hiver ici en dure 13. ») ; la bulle, le
+      compte (« la collecte manque de 504 jusqu'au printemps, 13 perdus
+      réserve pleine » : 440 − 504 − 13 = −77, a un pres l'arrondi du
+      « −78 »). La meme cause, deux faces : la fiche dit pourquoi, la bulle
+      le compte ; aucun autre nombre.
+    - Reste : une cause qui a les deux (perdus ET le campement) avec «
+      jusqu'à la fin de l'hiver » ferait 600 pixels sur la fiche (coupee) et
+      deux lignes dans la bulle ; jamais vu sur quatre parties (0 sur 480 et
+      761 lignes mesurees).
+
+    A LA FUSION (2026-12-12) : l'agent de l'interface (essai/arbre 03f16c1)
+    a corrige le meme cas du journal (« deux scissions ne se regroupent
+    plus ») dans log.repeat_key : une ligne a deux nombres ou plus ne se
+    regroupe qu'avec le meme texte. La regle d'ici (log.summable : seul UN
+    nombre sans signe s'additionne ; tout le reste, deux nombres, un bilan
+    signe « −25 en hiver », ne se regroupe qu'a texte egal) la contient :
+    garder celle-ci a la fusion ; merged_text et repeat_text lisent la meme
+    regle. Deux autres voisinages a fusionner a la main : le clic de marche
+    (partie_carte, ici aim_at avant le « if », la-bas hover_quiet apres
+    order_move : garder les deux) et l'import des bands dans objectifs (ici
+    LEAN_HORIZON et stock_sense, plus stock_ahead ; la-bas stock_max).
+    Ses assertions du journal (test_ce_qu_on_voit.py,
+    test_two_different_splits_are_never_one_line : deux scissions, deux
+    lignes ; la meme, une ; « Famine : 1 mort » et « 2 morts » font « 3
+    morts ») passent sur le log.py d'ici (essaye a part, le 2026-12-12).
+
+    VERIFIE A LA FIN (2026-12-12), un fichier de tests a la fois :
+    test_nombres 77, test_signes_carte 10, test_objectifs 11,
+    test_corrections_faim 16, test_bands 7, test_retreat 7, test_hivers 11,
+    test_corrections_testeur 20, test_architecture 16, test_fenetres 40,
+    test_une_place_fixe 14, test_promesses_et_bords 23,
+    test_donnees_et_etiquettes 42, test_notes 10 : tous passent ;
+    test_pause_et_saison (63) et test_le_temps_et_les_gestes (25) passaient
+    la veille, avant le seul changement d'ordre des causes (ils ne lisent
+    pas les mots d'une cause). Empreinte : robot et joueur immobile
+    IDENTIQUES (417 et 313 semaines). accents --dry : 0. notes : 0 probleme.

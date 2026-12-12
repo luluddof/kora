@@ -117,28 +117,41 @@ def _no_plural(match) -> str:
     return "# " + (word[:-1] if len(word) > 2 and word[-1] in "sx" else word)
 
 
+# UNE LIGNE QUI SE SOMME (2026-12-11, tour 8 bis, le testeur A : deux
+# scissions la meme semaine, « 24 et 23 » puis « 12 et 12 » ; la nouvelle
+# disait « Le clan se scinde : 24 et 23 (2 fois) », le journal « semaines 17
+# a 17 · 2 fois : Le clan se scinde : 12 et 12 » : deux textes differents
+# regroupes, l'un des deux perdu) : un seul nombre, sans signe (un compte
+# de ce qui est arrive : « Famine : 1 mort ») ; ses lignes se regroupent en
+# additionnant. Les autres (deux nombres, ou un bilan signe comme « −25 en
+# hiver », une prevision) ne se regroupent que si leur texte est le meme.
+_SIGNED = re.compile(r"[−+\-]\s?\d")
+
+
+def summable(text: str) -> bool:
+    """La ligne porte-t-elle UN compte a additionner (un seul nombre, sans
+    signe) ?"""
+    return len(_DIGITS.findall(text)) == 1 and _SIGNED.search(text) is None
+
+
 def repeat_key(entry) -> tuple:
     """Ce qui fait que deux lignes se repetent : le genre, le lieu de
-    l'histoire, le texte sans ses nombres (ni l'accord du nom qui suit).
-    UNE LIGNE A PLUSIEURS NOMBRES ne se regroupe qu'avec la meme (2026-12-11,
-    tour 8 bis, le testeur A : deux scissions, « 24 et 23 » puis « 12 et
-    12 », disaient « Le clan se scinde : 24 et 23 (2 fois) » dans la
-    nouvelle et « 2 fois : 12 et 12 » au journal) : leur somme ne veut rien
-    dire (merged_text garde la premiere), deux choses differentes."""
+    l'histoire, et le texte : sans son nombre (ni l'accord du nom qui suit)
+    si c'est un compte a additionner (summable), sinon le texte entier."""
     kind = getattr(entry.kind, "value", entry.kind)
-    if len(_DIGITS.findall(entry.text)) >= 2:
+    if not summable(entry.text):
         return (kind, entry.text)
     text = _COUNTED.sub(_no_plural, entry.text)
     return (kind, _DIGITS.sub("#", text))
 
 
 def merged_text(texts: list[str]) -> str:
-    """Le texte d'un groupe : s'il porte UN nombre, la somme, et le nom qui
+    """Le texte d'un groupe : un compte (summable), la somme, et le nom qui
     le suit accorde ("Famine : 1 mort" x 3 -> "Famine : 3 morts") ; sinon
-    le premier de la liste."""
+    le premier de la liste (les textes d'un tel groupe sont les memes)."""
     first = texts[0]
     nums = [_DIGITS.findall(t) for t in texts]
-    if not all(len(n) == 1 for n in nums):
+    if not all(summable(t) for t in texts):
         return first
     total = sum(int(n[0]) for n in nums)
     # Un texte qui avait deja la bonne forme (singulier ou pluriel) la donne.
@@ -162,8 +175,7 @@ def repeat_text(texts: list[str]) -> str:
     merged = merged_text(texts).rstrip()
     end = "." if merged.endswith(".") else ""
     base = merged[:-1] if end else merged
-    nums = [_DIGITS.findall(t) for t in texts]
-    if all(len(n) == 1 for n in nums):
+    if all(summable(t) for t in texts):
         return f"{base}, en {len(texts)} fois."
     return f"{base} ({len(texts)} fois){end}"
 
@@ -209,6 +221,19 @@ def group_repeats(rows: list) -> list[dict]:
         g["text"] = francais.relire(merged_text(g["texts"]) if g["count"] > 1 else shown_text(g["entry"]))
         del g["texts"], g["key"]
     return out
+
+
+def log_span(first, last) -> str:
+    """Les dates d'un groupe de lignes (group_repeats) : « an 9, semaine 17 »
+    quand elles sont toutes de la meme semaine (2026-12-11, tour 8 bis, le
+    testeur A : « semaines 17 à 17 »), sinon « an 9, semaines 15 à 17 »,
+    ou d'une annee a l'autre."""
+    a, b = (first, last) if first.seq < last.seq else (last, first)
+    if a.year == b.year and a.week == b.week:
+        return f"an {a.year}, semaine {a.week}"
+    if a.year == b.year:
+        return f"an {a.year}, semaines {a.week} à {b.week}"
+    return f"an {a.year} sem. {a.week} à an {b.year} sem. {b.week}"
 
 
 def season_fr(season) -> str:
