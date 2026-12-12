@@ -137,7 +137,7 @@ FRAME_STEP = 16
 # Les unites voisines d'une unite qu'on va voir, a tant de pixels d'elle au
 # plus, se posent aussi dans la carte libre s'il y a la place (look_band_free).
 FRAME_NEAR = 240
-FRAME_CARD_H = 320
+FRAME_CARD_H = 340
 
 
 def too_far(zoom: float, sw: int, sh: int) -> bool:
@@ -171,9 +171,10 @@ class ScreenClicks(WindowDrag):
             return hits["box"]
         return side_layout(sw, sh, panel=self.side_panel)["box"]
 
-    def free_spot(self, card: bool = True) -> tuple[float, float]:
+    def free_spot(self, card=True) -> tuple[float, float]:
         """Le milieu de la carte libre ; card=False : sans compter la fiche de
-        la bande (frame_spot la contourne)."""
+        la bande (frame_spot la contourne) ; card="auto" : seulement si elle
+        prend plus de la moitie de sa largeur."""
         sw, sh = self.screen.get_size()
         left, right, top, bottom = 0.0, float(sw - TAB_W - 8), float(HUD_HEIGHT), float(sh)
         r = self.renderer
@@ -200,9 +201,14 @@ class ScreenClicks(WindowDrag):
                 left, right = max(sides, key=lambda ab: ab[1] - ab[0])
         box = (getattr(r, "band_hits", None) or {}).get("box")
         if card and self.selected is not None and self.selected in self.state.bands and box and box[2] > 0:
-            card = box
-            if card[0] < right and card[0] + card[2] > left:
-                bottom = min(bottom, float(card[1]) - 8.0)
+            if box[0] < right and box[0] + box[2] > left:
+                # card="auto" (frame_spot) : la fiche ne compte que si elle
+                # prend plus de la moitie de la largeur libre (Tribu ouverte :
+                # le milieu au-dessus d'elle ; 2026-12-12, tour 8 ter, le
+                # testeur A : « Voir » posait la bande contre son bord haut).
+                share = (min(right, float(box[0] + box[2])) - max(left, float(box[0]))) / max(1.0, right - left)
+                if card is True or share > 0.5:
+                    bottom = min(bottom, float(box[1]) - 8.0)
         if right - left < 220 or bottom - top < 160:
             return sw / 2.0, (HUD_HEIGHT + sh) / 2.0
         return (left + right) / 2.0, (top + bottom) / 2.0
@@ -238,7 +244,7 @@ class ScreenClicks(WindowDrag):
                         out.append((at[0] - cx, at[1] - cy))
             return out
 
-        sx, sy = self.frame_spot(offsets(marks), offsets(near, FRAME_NEAR))
+        sx, sy = self.frame_spot(offsets(marks), offsets(near, FRAME_NEAR), offsets(near))
         lon, lat = lonlat_from_offset(col, row, world.width, world.height)
         point = ray_point((sx - cx) / focal, (cy - sy) / focal, dist, 0.9)
         self.look_at(*north_up_holding(lon, lat, point, self.globe_yaw, self.globe_pitch))
@@ -308,33 +314,46 @@ class ScreenClicks(WindowDrag):
         out += [(t[0] - 8, t[1] - 8, t[2] + 16, t[3] + 16) for t, _toast in (getattr(r, "toast_hits", None) or ()) if t and len(t) == 4]
         return [tuple(o) for o in out if o and len(o) == 4 and o[2] > 0]
 
-    def frame_spot(self, offs=(), near=()) -> tuple[float, float]:
+    def frame_spot(self, offs=(), near=(), around=()) -> tuple[float, float]:
         """OU POSER CE QU'ON VA VOIR (2026-12-11, huitieme tour) : le point de
         l'ecran le plus proche du milieu de la carte libre (free_spot) ou ni
         lui (et son nombre) ni ses reperes (offs : leurs ecarts a lui, en
         pixels) ne tombent sous une fenetre, la colonne, une fiche, ni hors
         de l'ecran ; ses reperes oublies si rien ne les tient tous ; le milieu
-        sinon."""
+        sinon. around : les ecarts de toutes vos autres unites (aucune a cheval
+        sur le bord d'une fenetre, s'il y a une place)."""
         sw, sh = self.screen.get_size()
-        prefer = self.free_spot(card=False)
+        prefer = self.free_spot(card="auto")
         obstacles = self.frame_obstacles()
         lo_x, hi_x = 8, sw - TAB_W - 12
         lo_y, hi_y = HUD_HEIGHT + 8, sh - 8
 
-        def fits(x, y, offs_):
+        def free(rx, ry, rw, rh) -> bool:
+            if rx < lo_x or ry < lo_y or rx + rw > hi_x or ry + rh > hi_y:
+                return False
+            return not any(rx < ox + ow and ox < rx + rw and ry < oy + oh and oy < ry + rh for ox, oy, ow, oh in obstacles)
+
+        def hidden(rx, ry, rw, rh) -> bool:
+            # Tout entier hors de l'ecran, ou sous une seule fenetre.
+            if rx + rw <= 0 or ry + rh <= HUD_HEIGHT or rx >= sw or ry >= sh:
+                return True
+            return any(ox <= rx and oy <= ry and rx + rw <= ox + ow and ry + rh <= oy + oh for ox, oy, ow, oh in obstacles)
+
+        def fits(x, y, offs_, loose=()):
             # Le jeton et son nombre, et l'ecart des jetons voisins au meme
             # point (layout.spread_tokens : les moities d'une scission ; joue,
             # Tab posait la troisieme au bord de la fiche) ; un repere, son
             # etiquette (« ½ · 3 sem. ») et de l'air (le testeur A : le repere
             # colle au bord bas).
             spots = [(x - 24, y - 48, 74, 96)] + [(x + dx - 30, y + dy - 32, 128, 64) for dx, dy in offs_]
-            for rx, ry, rw, rh in spots:
-                if rx < lo_x or ry < lo_y or rx + rw > hi_x or ry + rh > hi_y:
-                    return False
-                for ox, oy, ow, oh in obstacles:
-                    if rx < ox + ow and ox < rx + rw and ry < oy + oh and oy < ry + rh:
-                        return False
-            return True
+            if not all(free(*r) for r in spots):
+                return False
+            # UNE VOISINE SE VOIT OU NE SE VOIT PAS (2026-12-12, tour 8 ter, le
+            # testeur A : apres « Voir » de tres loin, un clan a moitie sous
+            # le bord de Tribu, son nombre coupe, « 3 ») : son jeton et son
+            # nombre, libres, ou tout entiers sous une fenetre (hors de
+            # l'ecran), jamais a cheval sur un bord.
+            return all(free(*r) or hidden(*r) for r in ((x + dx - 16, y + dy - 16, 64, 32) for dx, dy in loose))
 
         key = (sw, sh, int(prefer[0]), int(prefer[1]))
         grid = self.__dict__.get("_frame_grid")
@@ -344,11 +363,14 @@ class ScreenClicks(WindowDrag):
             grid = self.__dict__["_frame_grid"] = (key, [prefer] + pts)
         # Les reperes et les voisines (near : leurs ecarts), puis les reperes
         # seuls, puis rien.
-        tries = [list(offs) + list(near), list(offs), []]
+        # Toutes vos autres unites a l'ecran (around), proches ou non : jamais
+        # a cheval sur le bord d'une fenetre, s'il y a une place.
+        loose = list(around) or list(near)
+        tries = [(list(offs) + list(near), loose), (list(offs), loose), (list(offs), []), ([], loose), ([], [])]
         tries = [t for k, t in enumerate(tries) if t not in tries[:k]]
-        for offs_ in tries:
+        for offs_, loose in tries:
             for x, y in grid[1]:
-                if fits(x, y, offs_):
+                if fits(x, y, offs_, loose):
                     return float(x), float(y)
         return prefer
 
@@ -844,11 +866,14 @@ class ScreenClicks(WindowDrag):
         if self.ui["event_open"] != uid:
             # Ouverte sous la souris (seule, a sa derniere semaine, ou la
             # suivante d'une chaine) : son bouton « Plus tard » ou un choix y
-            # tombe ; un clic avant FRESH_CARD ne la touche pas (Play._on_event ;
+            # tombe ; tant que la souris n'a pas bouge, rien ne s'allume sous
+            # elle et un clic ne la touche pas (Play.event_still_click ;
             # 2026-12-11, tour 8 bis, le testeur A : « Plus tard » se
-            # rouvrait exactement sous la souris).
-            self.event_opened_at = getattr(self, "now", 0.0)
-            self.event_opened_mouse = pygame.mouse.get_pos()
+            # rouvrait exactement sous la souris ; 2026-12-12, tour 8 ter :
+            # plus de limite de temps). Ouverte par le joueur (E, sa
+            # pastille), il l'oublie aussitot.
+            self.ui["event_still"] = pygame.mouse.get_pos()
+            self.ui["event_still_told"] = False
         self.ui["event_open"] = uid
         # Ouverte au moins une fois (Play.cards_opened : TROP DE CARTES, la
         # plus ancienne jamais ouverte se montre).

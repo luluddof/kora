@@ -154,7 +154,7 @@ ETAGE 1  le temps, les fiches
     fonctions : summable, repeat_key, merged_text, repeat_text, group_repeats,
       log_span, season_fr, shown_text, terrain_fr
     constantes : KIND_RULE, LOG_CAP, FILTER_ALL, FILTERS, REPEAT_BACK,
-      SEASON_THE, SEASON_FROM, SEASON_TOWARD
+      CALENDAR_KINDS, CALENDAR_GAP, SEASON_THE, SEASON_FROM, SEASON_TOWARD
 
   resources.py
     Ressources du pays : des couches continues sur toute la planete.
@@ -908,13 +908,14 @@ ETAGE -  l'interface (pygame)
       wrap_text, hud_layout, hud_hit, menu_layout, menu_hit,
       fight_panel_layout, fight_panel_hit, halt_hint, halt_short_hint,
       can_halt, card_covers, pawn_rect, card_hides, band_card_box,
-      band_card_layout, map_mode_layout, map_mode_hit, toast_box, toast_hit,
-      band_card_hit, set_tree_hidden, tech_world, tree_zoom_min, clamp_cam,
-      cam_on, zoom_at, pan, to_screen, backdrop_rect, tech_panel_frame,
-      tech_panel_layout, side_tabs, side_layout, side_hit, col_pixel_width,
-      row_pixel_height, world_pixel_size, min_zoom_for, zoom_scale,
-      max_zoom_for, focus_zoom_for, terrain_draw_mode, wrap_camera,
-      offset_to_pixel, hex_to_pixel, band_radius, shown_on_map, remember_week,
+      band_card_layout, slab_windows, map_mode_layout, map_mode_hit,
+      toast_box, toast_hit, band_card_hit, set_tree_hidden, tech_world,
+      tree_zoom_min, clamp_cam, cam_on, zoom_at, pan, to_screen,
+      backdrop_rect, tech_panel_frame, tech_panel_layout, side_tabs,
+      side_layout, side_hit, col_pixel_width, row_pixel_height,
+      world_pixel_size, min_zoom_for, zoom_scale, max_zoom_for,
+      focus_zoom_for, terrain_draw_mode, wrap_camera, offset_to_pixel,
+      hex_to_pixel, band_radius, shown_on_map, remember_week,
       band_screen_positions, spread_tokens, shown_heading, band_heading,
       fight_mark_screen_pos, hex_screen_positions, pixel_to_hex
     constantes : PEOPLES_MIN, PEOPLES_EMPTY, JOURNAL_EMPTY_H, PEOPLE_FILTERS,
@@ -922,14 +923,15 @@ ETAGE -  l'interface (pygame)
       HUD_HEIGHT, LABEL_DIST, JOURNAL_COLS, MENU_ITEMS, BAND_CARD_W,
       BAND_BUTTONS, BAND_ROW, BAND_COLUMNS, BAND_HINT, HALT_LABEL, HALT_HINT,
       HALT_SHORT_HINT, MAP_MODES, CARD_CLEAR, CARD_LEFT_MIN, CARD_HOLD,
-      CARD_WINDOW_HOLD, MAP_BUTTON_W, MAP_BUTTON_H, MAP_ITEM_H, MAP_LEGEND_W,
-      TOAST_W, TOAST_UNDER_MIN, STACK_HOLD, STACK_MOVED, FILTER_CHIPS,
-      SORT_CHIPS, FILTER_BY_HIT, TECH_HEADER_H, TECH_DETAIL_H, TREE_PAD,
-      TREE_GUTTER, TREE_COL, TREE_ROW, TREE_NODE_W, TREE_NODE_H, TREE_COLHEAD,
-      TREE_BAND, TREE_TURN_ROW, TREE_TURN_H, TREE_ZOOM_MAX, TREE_ZOOM_STEP,
-      TECH_ROW_H, TECH_GUTTER, SIDE_TABS, COMMERCE_TAB, TREASURY_TAB,
-      COUNTRY_TAB, WARS_TAB, DECISIONS_TAB, SWORD_LIFT, STACK_SHIFT,
-      TOKEN_LABEL_W, TOKEN_LABEL_H, TOKEN_GAP, HEADING_LOOKAHEAD
+      CARD_WINDOW_HOLD, WINDOW_MIN, WINDOW_PAD, WINDOW_EDGE, MAP_BUTTON_W,
+      MAP_BUTTON_H, MAP_ITEM_H, MAP_LEGEND_W, TOAST_W, TOAST_UNDER_MIN,
+      STACK_HOLD, STACK_MOVED, FILTER_CHIPS, SORT_CHIPS, FILTER_BY_HIT,
+      TECH_HEADER_H, TECH_DETAIL_H, TREE_PAD, TREE_GUTTER, TREE_COL, TREE_ROW,
+      TREE_NODE_W, TREE_NODE_H, TREE_COLHEAD, TREE_BAND, TREE_TURN_ROW,
+      TREE_TURN_H, TREE_ZOOM_MAX, TREE_ZOOM_STEP, TECH_ROW_H, TECH_GUTTER,
+      SIDE_TABS, COMMERCE_TAB, TREASURY_TAB, COUNTRY_TAB, WARS_TAB,
+      DECISIONS_TAB, SWORD_LIFT, STACK_SHIFT, TOKEN_LABEL_W, TOKEN_LABEL_H,
+      TOKEN_GAP, HEADING_LOOKAHEAD
 
   lexique.py
     Le LEXIQUE : les mots du jeu qu'un joueur ne devine pas (2026-12-04, le
@@ -978,14 +980,14 @@ ETAGE -  l'interface (pygame)
     classes : Settings, Play
     fonctions : news_live, keep_toasts, view_dict, fresh_ui, pause_prefs
     constantes : TOAST_LIFE, TOAST_SETTLE, RESEARCH_TOAST_LIFE,
-      HOVER_QUIET_PX, EVENT_STILL_S, MAX_TOASTS, DISETTE_NEWS,
-      OLD_DISETTE_NEWS, DECIDE_NEWS, LAST_WEEK_NEWS, RISK_NEWS, CRISIS_OVER,
-      CRISIS_OVER_TAIL, BASE_NEWS, AUTOSAVE_SECONDS, PLAN_FRAME_TARGET,
-      PLAN_BUDGET_MIN, PLAN_BUDGET_MAX, PLAN_REST_AFTER, PLAN_REST_MAX,
-      PLAN_STALE_S, PAUSE_PREFS, SCREEN_WORDS, PAUSE_WHY, HUNGER_VERDICTS,
-      HUNGER_REARM_WEEKS, HUNGER_WORSE_MIN, PAUSE_GROUP_WEEKS, GROUP_LEFT,
-      RESUME_GUARD, STOP_TOLD, RESUME_KEYS, TAG_READ_S, SPEED_RESUMES,
-      GHOST_CLICK, HOVER_GO_REST, GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
+      HOVER_QUIET_PX, MAX_TOASTS, DISETTE_NEWS, OLD_DISETTE_NEWS, DECIDE_NEWS,
+      LAST_WEEK_NEWS, RISK_NEWS, CRISIS_OVER, CRISIS_OVER_TAIL, BASE_NEWS,
+      AUTOSAVE_SECONDS, PLAN_FRAME_TARGET, PLAN_BUDGET_MIN, PLAN_BUDGET_MAX,
+      PLAN_REST_AFTER, PLAN_REST_MAX, PLAN_STALE_S, PAUSE_PREFS, SCREEN_WORDS,
+      PAUSE_WHY, HUNGER_VERDICTS, HUNGER_REARM_WEEKS, HUNGER_WORSE_MIN,
+      PAUSE_GROUP_WEEKS, GROUP_LEFT, RESUME_GUARD, STOP_TOLD, RESUME_KEYS,
+      TAG_READ_S, SPEED_RESUMES, GHOST_CLICK, HOVER_GO_REST,
+      GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
 
   partie_carte.py
     LA PARTIE A L'ECRAN, COTE CARTE : la souris sur la planete, le clavier,
@@ -1011,19 +1013,20 @@ ETAGE -  l'interface (pygame)
     LE DESSIN DE LA PARTIE (pygame) : Renderer, la planete et tout ce qui
     se pose dessus, la barre du haut, les onglets lateraux, les fiches.
     classes : Renderer
-    fonctions : finder_word, band_gauges, attachment_tip, band_slot,
-      band_chips, chip_rows, draw_chips, learnable_now, shown_people,
-      shown_count, shown_inspect, retake_cases, hud_date, card_view,
-      hud_accounts, band_who_fr, band_place_fr, season_tip, draw_age_tip,
-      journal_height, draw_journal
+    fonctions : finder_word, card_rest_rows, band_gauges, attachment_tip,
+      band_slot, band_chips, chip_rows, draw_chips, learnable_now,
+      shown_people, shown_count, shown_inspect, retake_cases, hud_date,
+      card_view, hud_accounts, band_who_fr, band_place_fr, season_tip,
+      draw_age_tip, journal_height, draw_journal
     constantes : TAB_ICONS, SEASON_ICONS, KIND_ICONS, BAND_ICONS,
       MAP_MODE_ICONS, SEASON_FR, INSPECT_MAX_W, PAUSE_GAP, STOP_FLASH,
       FINDER_OUT, FINDER_KEY, FINDER_LABEL, FINDER_MARGIN, REFINE_BUDGET,
       REFINE_SHARE, REFINE_CHUNK, REF_BUDGET, REF_CHUNK, REF_SLOW,
       QUICK_HOLE_DENSITY, HOLE_BUDGET, FADE_FRAMES, PREFETCH_BUDGET,
       PREFETCH_SLOW, HOVER_REST, QUICK_HOLE_MIN, SPEED_HELD, TOAST_LINES,
-      GAUGE_H, SLOT_ROWS, TONE_COLORS, CHIP_COLORS, CHIP_EXTRA, ADVICE_HINT,
-      HUD_TREND_WEEKS, HUD_FOOD_ROWS, HUD_FOOD_W, JOURNAL_W
+      GAUGE_H, SLOT_ROWS, CARD_REST_MIN, TONE_COLORS, CARD_REST_SCREEN,
+      CHIP_COLORS, CHIP_EXTRA, ADVICE_HINT, HUD_TREND_WEEKS, HUD_FOOD_ROWS,
+      HUD_FOOD_W, JOURNAL_W
 
   render_batiments.py
     LA PAGE "LES BATIMENTS" de la fenetre du village (2026-10-18 : la
@@ -1243,7 +1246,8 @@ ETAGE -  l'interface (pygame)
       glue, wrap, text, text_at, lines, rest, title, button, icon_button, bar,
       chip, section, tone_of, heading_arrow, effect_chip, chip_arrow,
       data_chip_w, data_chip, effect_lines, effect_row, gauge, tooltip,
-      fit_clauses, tips_seen, with_terms, overlap, place_near, backdrop,
+      fit_clauses, fit_list, hold_tips, tips_held, set_slabs, slabs,
+      free_spot, tips_seen, with_terms, overlap, place_near, backdrop,
       flat_veil, veil, prepare_step
     constantes : FONT_FILES, ROLES, TEXT_PIXELS, TEXT_CHECK, CONFUSABLE,
       ICON_FILES, PANEL_CACHE, PANEL_STYLE, STROKE_CACHE, CUTS_MAX,
@@ -1532,6 +1536,14 @@ ETAGE -  l'interface (pygame)
                                       moteur.full_speed
   La place de la fiche d'une bande    layout.band_card_layout (places fixes,
   (jamais sous la souris)             CARD_HOLD) ; une bulle : theme.place_near
+  Vos choses sous une dalle (la       layout.slab_windows, Renderer._my_things,
+  fiche, une nouvelle)                Renderer._punch (des fenetres bordees)
+  Une bulle ou un bandeau a cote      theme.set_slabs (Renderer.frame_slabs),
+  de ce qu'il explique                theme.tooltip(avoid) et _off_slabs,
+                                      theme.free_spot
+  Ce qui s'ouvre ou part sous une     Play.event_still_click, Play.still_start,
+  souris immobile                     Play._hover_was, theme.hold_tips
+  Un signe hors de l'ecran            Renderer._advice_edge (un onglet au bord)
   Les choix d'une carte a decider     render_panels.option_chips,
   (en pastilles, jamais coupes)       events._void_chips, lexique.brief
   La fiche du tutoriel (ce qu'elle    render_tutoriel.guarded, panel_aside,
@@ -1702,6 +1714,8 @@ ETAGE -  l'interface (pygame)
                               sa demande : « tu comprends
   test_ce_qu_on_voit.py       Ce qu'on voit est ce qu'on clique (2026-12-11,
                               tour 8 bis). Deux testeurs
+  test_ce_qu_on_voit_ter.py   Ce qu'on voit est ce qu'on clique, troisieme
+                              tour (2026-12-12, tour 8 ter).
   test_chiefs.py              Chefs, clans, emprise : un clan loin du chef se
                               detache, puis part.
   test_clock.py               L'horloge (clock.py) : les saisons, le passage

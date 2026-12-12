@@ -1364,7 +1364,9 @@ def _turning_card(r, state, tribe, t, st, rect, z, pick, hover, head_font) -> No
         if turning.born(state, t.id):
             line = f"{turning.born_text(state, state.viewer, t.id)} · {turning.adopted_text(state, t.id)}"
         else:
-            line = "Ouvre : " + ", ".join(p.name for p in tech.pan_of(t.id))
+            # Des noms entiers, puis « et 2 autres » (theme.fit_list ; le
+            # detail du savoir les donne tous).
+            line = theme.fit_list(r.tiny, "Ouvre : ", [p.name for p in tech.pan_of(t.id)], tw)
         tail.append((line, r.tiny, NOTE, r.tiny.get_height()))
     big_fonts = [f for f in (head_font, r.small, r.tiny) if _line_h(f) * 2 <= h * 0.6 or f is r.tiny] + SMALL_FONTS()
     room = h - bar_h - 4 - sum(row[3] for row in head + tail)

@@ -236,10 +236,10 @@ def test_an_event_card_opening_under_the_mouse_takes_no_reflex_click():
     """Le testeur A : une carte remise « Plus tard » se rouvre a sa derniere
     semaine, son « Plus tard » exactement sous la souris ; un clic par
     reflexe la decidait. Une carte qui vient de s'ouvrir seule ne prend pas
-    le clic d'une souris restee immobile ; un instant plus tard, si. Ouverte
-    par le joueur (E), le clic suivant est pour elle."""
+    le clic d'une souris restee immobile ; la souris bougee, si (2026-12-12,
+    tour 8 ter : plus de limite de temps). Ouverte par le joueur (E), le
+    clic suivant est pour elle."""
     from src.kora import events
-    from src.kora.partie import EVENT_STILL_S
     st, play, band, other = _two_bands()
     inst = events._new_instance(st, events.EVENTS["loups"], st.viewer, band.id)
     assert events.fire(st, inst)
@@ -254,7 +254,8 @@ def test_an_event_card_opening_under_the_mouse_takes_no_reflex_click():
     _ev(play, pygame.MOUSEBUTTONDOWN, at)
     _frames(play, 2)
     assert play.ui["event_open"] == uid, "le clic par reflexe ne la ferme pas"
-    play.now += EVENT_STILL_S + 0.1
+    _ev(play, "move", (at[0] + 12, at[1]))
+    _ev(play, "move", at)
     _frames(play, 2)
     _ev(play, pygame.MOUSEBUTTONDOWN, at)
     _frames(play, 2)

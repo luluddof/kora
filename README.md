@@ -89,7 +89,8 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   et sa collecte (le trait blanc : ce qu'il lui faut), rouges quand la faim
   menace ; un ordre impossible est éteint, et son survol dit pourquoi. Le journal regroupe ce qui se répète à
   l'identique ou s'additionne (« Famine : 12 morts », de telle semaine à telle autre, une ligne par bande même
-  quand deux bandes ont faim en même temps) ; deux nouvelles différentes restent deux lignes. Les distances se disent
+  quand deux bandes ont faim en même temps ; un même hiver reste une ligne au passage de l'an, la ligne des saisons
+  ne le coupe pas) ; deux nouvelles différentes restent deux lignes. Les distances se disent
   en **lieues**.
 - Une nouvelle partie commence par **votre peuple** : son nom (ou *Au hasard*), sa couleur, et **2 bonus de départ**
   à choisir parmi 12 (chasseurs d'aurochs, enfants du froid, conteurs, guerriers…). Ils durent **5 ans**, puis
@@ -312,13 +313,22 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
 - Un **pays**, c'est un suzerain, ses tributaires et ses confédérés : ils **voient** ce que chacun voit, et une guerre
   contre l'un est une guerre contre tous. Les tributaires suivent leur suzerain à la guerre, mais **n'en déclarent
   pas** eux-mêmes ; un confédéré, lui, peut entraîner tout son pays.
-- **Ce qu'on voit est ce qu'on clique** : la fiche de la bande ne s'efface jamais ; votre bande, le but de sa marche
-  ou le repère du conseil passés dessous (ou sous une nouvelle) se voient par une **fenêtre ronde**, et un clic dans
-  la fenêtre va à la carte. Un clic sur la bande déjà choisie la garde choisie (**Échap** la désélectionne). Un
-  double clic ne fait jamais deux fois un ordre de la fiche ; **lever le camp** demande un second appui (le
-  campement et sa réserve disparaissent). Une carte qui s'ouvre seule sous la souris ne prend pas un clic donné sans
-  bouger. Quand le conseil dit de **déposer** et que la réserve est pleine, le bouton **Déposer** s'allume et une
-  nouvelle le dit.
+- **Ce qu'on voit est ce qu'on clique** : la fiche de la bande ne s'efface jamais, et elle garde sa taille (une
+  ligne qui vient, le campement, prend une place gardée) ; toutes vos bandes, le but d'une marche et sa durée, le
+  repère du conseil et son étiquette, passés dessous (ou sous une nouvelle) se voient par une **fenêtre** bordée
+  comme un trou dans la fiche, et un clic dans la fenêtre va à la carte. Un **simple clic sur une de vos bandes ne
+  défait jamais un ordre** : sur la bande choisie, en marche ou non, il la garde choisie (**Échap** la
+  désélectionne) ; arrêter une marche, c'est **Q** ou le bouton *Arrêter*. Un double clic ne fait jamais deux fois
+  un ordre de la fiche ; **lever le camp** demande un second appui (le campement et sa réserve disparaissent).
+  Une carte qui s'ouvre **seule sous la souris** (sa dernière semaine, la suivante d'une chaîne) n'allume rien et
+  ne prend aucun clic tant que la souris n'a pas bougé de quelques pixels, aussi longtemps qu'il faut (une nouvelle
+  le dit au premier clic) ; de même, quand la partie s'ouvre, aucune bulle ne s'ouvre sous la souris restée là.
+  Le **repère du conseil hors de l'écran** se signale par un onglet au bord de l'écran, de son côté (« Voir le
+  repère · ½ · 2 sem. ») : un clic y mène la caméra, jamais la bande. Une bulle se pose à côté de ce qu'elle
+  explique, pas sur la fiche, la colonne de gauche, les nouvelles ou vos bandes s'il y a une place ; la fiche du
+  moteur (**F3**) s'ouvre en bas, à côté de la fiche de la bande. Le chemin pointillé d'une bande part de son jeton
+  et ne passe pas sur celui d'une autre. Une nouvelle s'éclaire à sa place, sans glisser. Quand le conseil dit de
+  **déposer** et que la réserve est pleine, le bouton **Déposer** s'allume et une nouvelle le dit.
 - Le **brouillard de guerre** garde ce que vous avez vu : les villages que vous connaissez y restent, tels que vous
   les avez laissés, et la carte ne se met à jour que quand vous y revenez.
 
@@ -348,7 +358,7 @@ tournant, vos clans nomades prendront peu à peu leur indépendance.
 | **E** | Ouvrir l'événement en attente |
 | **S** | Scinder la bande choisie (former un clan) |
 | **F** | Réunir les bandes proches (une bande en marche sur votre ordre reste à part) |
-| **Q** | Arrêter la marche de la bande choisie (un clic sur la bande en marche fait pareil) |
+| **Q** | Arrêter la marche de la bande choisie (le bouton *Arrêter* fait pareil ; un clic sur la bande, jamais) |
 | **Tab** | Bande suivante (la caméra y glisse ; de très loin, elle se rapproche). Une bande hors de vue a son repère au bord de la planète |
 | **Flèches** | Déplacer la vue |
 | **+** / **−** | Zoomer, dézoomer |

@@ -617,14 +617,19 @@ def pulse(t: float, period: float = 2.0) -> float:
 # --- les traits ---------------------------------------------------------------------------
 
 
-def dotted(surf, a, b, color=None, gap: int = 6, r: int = 1) -> None:
-    """Des points d'ocre, comme sur les parois ornees."""
+def dotted(surf, a, b, color=None, gap: int = 6, r: int = 1, skip=()) -> None:
+    """Des points d'ocre, comme sur les parois ornees. skip : des rectangles
+    ou ne poser aucun point (les jetons qu'une ligne de la carte traverse :
+    elle passe dessous, render.draw_advice_marks)."""
     color = color or C.ocre_sombre
     (x0, y0), (x1, y1) = a, b
     n = max(1, int(math.hypot(x1 - x0, y1 - y0) // gap))
     for i in range(n + 1):
         t = i / n
-        pygame.draw.circle(surf, color, (int(x0 + (x1 - x0) * t), int(y0 + (y1 - y0) * t)), r)
+        x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+        if skip and any(q[0] - 2 <= x <= q[0] + q[2] + 2 and q[1] - 2 <= y <= q[1] + q[3] + 2 for q in skip):
+            continue
+        pygame.draw.circle(surf, color, (int(x), int(y)), r)
 
 
 _STROKES: dict = {}
@@ -804,6 +809,7 @@ def end_frame(surf, mouse=None) -> tuple | None:
         _CUTS.clear()
         _FRAME["tip"] = None
         _FRAME["seen"] = _FRAME.pop("tips", [])
+        _FRAME["slabs"] = []
     _FRAME["last"] = shown
     return shown
 
@@ -1458,6 +1464,9 @@ def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None
     mieux), x et y ne comptent plus. terms : la bulle finit par la
     definition des mots du lexique qu'elle contient (par defaut : oui, sauf
     pour une fiche de la carte, qui reste courte). Rend le rectangle dessine."""
+    if avoid is not None and tips_held():
+        # La souris n'a pas bouge depuis que l'ecran a change sous elle.
+        return None
     if terms is None:
         terms = near is None
     if terms:
@@ -1524,6 +1533,11 @@ def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None
                 # a la souris (jamais dessus) et couvre un peu de la chose,
                 # dont elle dit le detail (2026-12-10, joue).
                 x, y = place_near(w, h, mx, my, sw, sh)
+        # NI SUR UNE AUTRE DALLE NI SUR VOS BANDES, S'IL Y A UNE PLACE PRES DE LA
+        # SOURIS (2026-12-12, tour 8 ter : la bulle « Fonder le village [V] »
+        # couvrait la fiche de la bande, celle d'un bouton de vitesse la fiche
+        # du moteur) : set_slabs, _off_slabs.
+        x, y = _off_slabs((x, y, w, h), avoid, sw, sh)
     panel(surf, (x, y, w, h), "infobulle")
     pygame.draw.line(surf, C.braise, (x + 3, y + 6), (x + 3, y + h - 7), 2)
     yy = y + 7
@@ -1557,6 +1571,136 @@ def fit_clauses(font, text: str, width: int) -> str:
             return fit(font, text, width)
         text = body[:cut].rstrip(" ,;:") + "."
     return text
+
+
+def fit_list(font, head: str, names: list, width: int) -> str:
+    """UNE LISTE SUR UNE LIGNE QUI SE LIT (2026-12-12, tour 8 ter, le testeur
+    B : « Ouvre : Pistes et repères, Récits autour du feu, P… » sur la carte
+    du grand tournant) : head puis autant de noms entiers qu'il en tient,
+    puis « et 2 autres » ; jamais un nom coupe (le premier seul trop long :
+    fit, en dernier recours)."""
+    names = [str(n) for n in names]
+
+    def more(n: int) -> str:
+        return f" et {n} autre{'s' if n > 1 else ''}" if n else ""
+
+    shown: list = []
+    for k, name in enumerate(names):
+        rest = len(names) - k - 1
+        if font.size(head + ", ".join(shown + [name]) + more(rest))[0] <= width:
+            shown.append(name)
+            continue
+        if not shown:
+            return fit(font, head + name + more(rest), width)
+        return head + ", ".join(shown) + more(len(names) - len(shown))
+    return head + ", ".join(shown)
+
+
+_STILL: dict = {"at": None, "px": 6}
+
+
+def hold_tips(pos, px: int = 6) -> None:
+    """UNE SOURIS QUI N'A RIEN VISE (2026-12-12, tour 8 ter) : la partie
+    s'ouvre sous elle (app.play). Tant qu'elle n'a pas bouge de px pixels
+    depuis pos, aucune bulle d'une chose survolee (tooltip, avoid) ne s'ouvre
+    (tips_held) ; elle bouge : c'est fini."""
+    _STILL["at"], _STILL["px"] = (tuple(pos) if pos is not None else None), px
+
+
+def tips_held() -> bool:
+    """Les bulles attendent-elles que la souris bouge (hold_tips) ?"""
+    at = _STILL["at"]
+    if at is None:
+        return False
+    mx, my = pygame.mouse.get_pos()
+    if abs(mx - at[0]) + abs(my - at[1]) > _STILL["px"]:
+        _STILL["at"] = None
+        return False
+    return True
+
+
+def set_slabs(rects) -> None:
+    """LES DALLES DE L'IMAGE (2026-12-12, tour 8 ter, les deux testeurs : une
+    bulle ou un bandeau se posait sur ce qu'il fallait lire a cote, la fiche
+    de la bande, la fiche du moteur, une ligne du chemin, la bande choisie) :
+    ce qui se lit a l'ecran (la fiche de la bande, la colonne de gauche, les
+    nouvelles, les panneaux, la fiche du moteur) et vos bandes, poses par
+    render.Renderer en debut d'image (ceux de l'image d'avant). Une bulle
+    posee a cote de ce qu'elle explique (tooltip, avoid) ne s'y pose pas s'il
+    y a une place pres de la souris (_off_slabs) ; end_frame les oublie."""
+    _FRAME["slabs"] = [tuple(int(v) for v in r) for r in rects if r and len(r) == 4 and r[2] > 0 and r[3] > 0]
+
+
+def slabs() -> list:
+    """Les dalles de l'image en cours (set_slabs)."""
+    return list(_FRAME.get("slabs") or ())
+
+
+def _holds(slab, rect) -> bool:
+    """La dalle porte ce rectangle (son milieu est dedans) : c'est la
+    sienne (une ligne de la colonne, un bouton de la fiche)."""
+    cx, cy = rect[0] + rect[2] / 2, rect[1] + rect[3] / 2
+    return slab[0] <= cx <= slab[0] + slab[2] and slab[1] <= cy <= slab[1] + slab[3]
+
+
+def free_spot(boxes, owner=None, others=None):
+    """LA PREMIERE PLACE LIBRE parmi des places voulues (dans l'ordre) : celle
+    qui ne couvre aucune dalle de l'image (set_slabs ; sauf owner, la dalle a
+    qui elle appartient, et ce qui la contient) ; aucune : celle qui en
+    couvre le moins (la premiere a egalite). Rend (rectangle, couvert)."""
+    pool = list(others) if others is not None else slabs()
+    if owner is not None:
+        pool = [r for r in pool if not _holds(r, owner) and tuple(r) != tuple(owner)]
+    best = None
+    for i, box in enumerate(boxes):
+        hidden = sum(overlap(box, r) for r in pool)
+        if not hidden:
+            return box, 0
+        if best is None or hidden < best[0]:
+            best = (hidden, box)
+    return (best[1], best[0]) if best else (None, 0)
+
+
+def _off_slabs(box, avoid, sw: int, sh: int) -> tuple[int, int]:
+    """Une bulle posee a cote de ce qu'elle explique (avoid) qui couvre une
+    dalle de l'image (set_slabs : une autre que celle qui porte avoid, ou
+    une de vos bandes) : une autre place a cote d'avoid (a droite, a gauche,
+    au-dessus, dessous, glissee le long de lui), PRES DE LA SOURIS (NEAR_MOUSE)
+    et libre, la plus pres de la souris ; sans place libre, celle qui en
+    couvre le moins (moins que la place d'origine). Aucune : l'origine."""
+    x, y, w, h = box
+    pool = [r for r in slabs() if not _holds(r, avoid)]
+    first = sum(overlap(box, r) for r in pool)
+    if not pool or not first:
+        return x, y
+    mx, my = pygame.mouse.get_pos()
+    ax, ay, aw, ah = avoid
+    spots = []
+    for k in range(0, h + 1, 12):
+        for yy in (my - k, my - h + k):
+            spots += [(ax + aw + 8, yy), (ax - w - 8, yy)]
+    for k in range(0, w + 1, 12):
+        for xx in (mx - k, mx - w + k):
+            spots += [(xx, ay - h - 8), (xx, ay + ah + 8)]
+    best = None
+    for px, py in spots:
+        if px < 4 or py < 4 or px + w > sw - 4 or py + h > sh - 4:
+            continue
+        cand = (px, py, w, h)
+        if overlap(cand, avoid) or (px <= mx < px + w and py <= my < py + h):
+            continue
+        gap = _gap(cand, mx, my)
+        if gap > NEAR_MOUSE:
+            continue
+        # Libre d'abord ; sinon celle qui en couvre le moins (moins que la
+        # place d'origine), la plus pres de la souris.
+        hidden = sum(overlap(cand, r) for r in pool)
+        if hidden >= first:
+            continue
+        score = (hidden, gap, abs(px - x) + abs(py - y))
+        if best is None or score < best[0]:
+            best = (score, px, py)
+    return (best[1], best[2]) if best is not None else (x, y)
 
 
 def tips_seen() -> list:

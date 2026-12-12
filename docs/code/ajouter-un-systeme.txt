@@ -1466,6 +1466,46 @@ La carte du depot (section 4) donne cet ordre en detail.
   - UNE LIGNE A COTE DES PASTILLES SE MESURE EN PIXELS sur des parties
     (pas en lettres) : la ligne de la fiche sous ses pastilles n'a qu'une
     ligne.
+  - (Tour 8 ter, 2026-12-12 : spec 2026-12-04-l-arbre-et-les-textes-coupes
+    section 15.) UN SIMPLE CLIC NE DEFAIT JAMAIS UN ORDRE (A : un clic sur
+    sa bande en marche, pour la verifier, l'arretait) : un clic sur une de
+    vos bandes la choisit ou la garde choisie ; defaire (arreter, lever le
+    camp) passe par une touche ou un bouton qui le dit.
+  - CE QUI S'OUVRE OU PART SOUS UNE SOURIS IMMOBILE ATTEND QU'ELLE BOUGE, ET
+    SE JUGE SUR SA POSITION (A et B : une carte rouverte seule prenait le
+    clic donne sans bouger ; l'outil de pilotage envoyait des mouvements de
+    distance nulle, qui levaient la garde) : une carte ouverte seule
+    (Play.event_still_click), la partie qui s'ouvre (Play.still_start), une
+    alerte partie de sous elle (Play._hover_was) : rien ne s'allume, aucune
+    bulle (theme.hold_tips), aucun clic n'est pris tant que la souris n'a pas
+    bouge de HOVER_QUIET_PX pixels ; jamais une minuterie, jamais un
+    evenement de mouvement.
+  - UNE DALLE SUR VOS CHOSES LES MONTRE PAR DES FENETRES (layout.slab_windows,
+    Renderer._my_things, _punch) : toutes vos bandes et leurs nombres, le
+    but d'une marche et sa duree, le repere du conseil et son etiquette ;
+    une fenetre est assez grande pour se lire (WINDOW_MIN), bordee comme un
+    trou, fusionnee avec sa voisine ; une etiquette sous une dalle y est
+    tout entiere ou tout entiere dehors, jamais a cheval sur son bord.
+  - UNE BULLE OU UN BANDEAU SE POSE A COTE DE CE QU'IL EXPLIQUE, PAS SUR UNE
+    AUTRE DALLE (theme.set_slabs en debut d'image : la fiche, la colonne,
+    les nouvelles, les panneaux, F3, vos bandes ; theme.tooltip(avoid) et
+    theme.free_spot) : une place libre pres de la souris, sinon celle qui
+    cache le moins ; jamais un decalage au cas par cas.
+  - UN SIGNE HORS DE L'ECRAN EST UN ONGLET AU BORD, JAMAIS UN FAUX OBJET (A :
+    le repere du conseil, ramene contre la fiche, se prenait pour un vrai) :
+    l'onglet dit ce qu'il montre et de quel cote (Renderer._advice_edge), un
+    clic y mene la camera, jamais un ordre.
+  - UN CHEMIN PART DE SON JETON ET NE PASSE PAS SUR UN AUTRE (B : on croyait
+    que l'autre partait) : theme.dotted(skip=) saute les jetons des autres.
+  - LE CALENDRIER NE COUPE PAS UNE HISTOIRE (A et B : les morts d'un hiver
+    coupees au nouvel an) : la ligne des saisons ne separe pas deux lignes
+    a regrouper ; deux semaines au plus d'ecart, de l'an d'avant a l'an
+    d'apres (log.group_repeats, CALENDAR_KINDS, CALENDAR_GAP).
+  - UNE LISTE SUR UNE LIGNE GARDE SES NOMS ENTIERS (theme.fit_list : « X, Y
+    et 2 autres »), jamais « P… ».
+  - UNE FICHE QUI SUIT LA SELECTION GARDE SA TAILLE : la place d'une ligne
+    qui viendra est gardee (CARD_REST_MIN, sur un ecran d'au moins
+    CARD_REST_SCREEN pixels de haut).
 4.11 Les notes
   - Une date se LIT (la machine, git), jamais ne s'invente ; une regle
     nouvelle va ICI, a son theme ; une note vivante ne cite que des
@@ -1502,21 +1542,21 @@ Les plus gros modules (a decouper quand un chantier y touche, et
 seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
-  render.py              ~4800 lignes
+  render.py              ~5000 lignes
   situations.py          ~3200 lignes
   events.py              ~3100 lignes
   partie.py              ~2700 lignes
   globe_draw.py          ~2400 lignes
+  theme.py               ~2000 lignes
   sim.py                 ~2000 lignes
   objectifs.py           ~1900 lignes
-  theme.py               ~1900 lignes
-  bands.py               ~1700 lignes
   render_tech.py         ~1700 lignes
+  bands.py               ~1700 lignes
   tech.py                ~1700 lignes
   diplo.py               ~1600 lignes
   partie_carte.py        ~1600 lignes
+  layout.py              ~1500 lignes
   battle.py              ~1500 lignes
-  layout.py              ~1400 lignes
   events_data.py         ~1400 lignes
   decisions.py           ~1400 lignes
   villages.py            ~1400 lignes
@@ -1524,8 +1564,8 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   goods.py               ~1300 lignes
   world.py               ~1300 lignes
   partie_ecrans.py       ~1200 lignes
-  render_menu.py         ~1100 lignes
   render_panels.py       ~1100 lignes
+  render_menu.py         ~1100 lignes
   ai.py                  ~1100 lignes
   chiefs.py              ~1100 lignes
 <<< fin auto >>>

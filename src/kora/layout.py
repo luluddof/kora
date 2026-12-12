@@ -351,8 +351,9 @@ BAND_COLUMNS = (123, 94, 91, 94, 104)
 
 BAND_HINT = "Clic : aller · clic droit sur un étranger : attaquer · Maj+clic allié : rejoindre"
 # Arreter une marche (2026-12-08, cinquieme tour) : le bouton de la fiche
-# pendant la marche (render.draw_band_card), sa touche, sa bulle ; un clic sur
-# la bande choisie elle-meme fait pareil (partie_carte.click_map).
+# pendant la marche (render.draw_band_card), sa touche, sa bulle ; jamais un
+# simple clic sur la bande (2026-12-12, tour 8 ter : il defaisait sans le dire
+# la marche qui la sauvait ; partie_carte.click_map).
 # Ses mots disent ce qu'est l'unite (2026-12-09, sixieme tour : "la bande"
 # se disait d'un clan) : bands.unit_word donne "le clan", "la bande" ou "la
 # troupe" ; HALT_HINT et HALT_SHORT_HINT sont ceux de la bande du chef.
@@ -360,11 +361,11 @@ HALT_LABEL = "Arrêter [Q]"
 
 
 def halt_hint(word: str = "la bande", fem: bool = True) -> str:
-    return f"Arrêter la marche : {word} reste là où {'elle' if fem else 'il'} est (un clic sur {word} fait pareil)."
+    return f"Arrêter la marche : {word} reste là où {'elle' if fem else 'il'} est."
 
 
 def halt_short_hint(word: str = "la bande") -> str:
-    return f"En marche · clic sur {word} : arrêter"
+    return "En marche · clic sur la carte : un autre but"
 
 
 HALT_HINT = halt_hint()
@@ -373,7 +374,7 @@ HALT_SHORT_HINT = halt_short_hint()
 
 def can_halt(state, band) -> bool:
     """La marche de cette bande peut s'arreter (le bouton "Arrêter [Q]" de sa
-    fiche, la touche Q, un clic sur elle : partie_carte.halt_band) : une
+    fiche, la touche Q : partie_carte.halt_band) : une
     bande du joueur qui marche, ni en repli, ni rentrant au village, ni un
     village."""
     return (
@@ -490,6 +491,68 @@ CARD_HOLD = 40
 # depuis CARD_WINDOW_HOLD secondes va a la carte ; plus jeune (ou une fenetre
 # qui vient de se fermer la), il ne fait rien (Renderer.card_through).
 CARD_WINDOW_HOLD = 0.5
+# UNE FENETRE SE LIT COMME UNE FENETRE (2026-12-12, tour 8 ter ; les deux
+# testeurs : le but de la marche sous la fiche, un trou de 18 pixels pose sur
+# le bouton « Déposer » (« Dépo● K »), pris pour une icone ; son « 2 sem. »
+# ne se voyait plus ; les autres bandes sous la fiche, pas du tout) : chaque
+# chose a vous sous une dalle (vos jetons et leur nombre, le but de la marche
+# et sa duree, le repere du conseil et son etiquette) a sa fenetre, au moins
+# WINDOW_MIN pixels de haut, WINDOW_PAD d'air autour ; deux fenetres qui se
+# touchent n'en font qu'une (slab_windows).
+WINDOW_MIN = 30
+WINDOW_PAD = 4
+# Coupee au bord de la dalle, une fenetre plus mince que tant de pixels ne
+# se fait pas (slab_windows).
+WINDOW_EDGE = 12
+
+
+def slab_windows(slab, things) -> list:
+    """LES FENETRES D'UNE DALLE posee sur la carte (la fiche de la bande, une
+    nouvelle) : pour chaque chose (un rectangle a l'ecran) qui la touche, un
+    rectangle agrandi de WINDOW_PAD, au moins WINDOW_MIN de haut et de large ;
+    celles qui se touchent fusionnent ; chacune coupee au bord de la dalle.
+    Rend [(x, y, w, h)] (render.Renderer._punch les dessine, card_through et
+    les nouvelles y envoient le clic a la carte)."""
+    if not slab or slab[2] <= 0 or slab[3] <= 0:
+        return []
+    out = []
+    for r in things:
+        if not r or len(r) != 4 or not _overlap(slab, r):
+            continue
+        x, y, w, h = (int(v) for v in r)
+        x, y, w, h = x - WINDOW_PAD, y - WINDOW_PAD, w + 2 * WINDOW_PAD, h + 2 * WINDOW_PAD
+        if h < WINDOW_MIN:
+            y, h = y - (WINDOW_MIN - h) // 2, WINDOW_MIN
+        if w < WINDOW_MIN:
+            x, w = x - (WINDOW_MIN - w) // 2, WINDOW_MIN
+        out.append((x, y, w, h))
+    merged = True
+    while merged:
+        merged = False
+        for i in range(len(out)):
+            for j in range(i + 1, len(out)):
+                a, b = out[i], out[j]
+                if _overlap(a, b):
+                    x0, y0 = min(a[0], b[0]), min(a[1], b[1])
+                    x1, y1 = max(a[0] + a[2], b[0] + b[2]), max(a[1] + a[3], b[1] + b[3])
+                    out[i] = (x0, y0, x1 - x0, y1 - y0)
+                    del out[j]
+                    merged = True
+                    break
+            if merged:
+                break
+    sx, sy, sw, sh = (int(v) for v in slab)
+    clipped = []
+    for x, y, w, h in out:
+        x0, y0 = max(x, sx), max(y, sy)
+        x1, y1 = min(x + w, sx + sw), min(y + h, sy + sh)
+        # Une lisiere (la chose a peine sous le bord, elle se voit deja) :
+        # pas de fenetre, elle se lirait comme une encoche.
+        if x1 - x0 >= WINDOW_EDGE and y1 - y0 >= WINDOW_EDGE:
+            clipped.append((x0, y0, x1 - x0, y1 - y0))
+    return clipped
+
+
 MAP_BUTTON_W = 270
 MAP_BUTTON_H = 34
 MAP_ITEM_H = 32

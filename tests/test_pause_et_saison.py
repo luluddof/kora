@@ -1268,6 +1268,16 @@ def test_the_path_label_never_sits_under_the_interface(monkeypatch):
             if spot is None:
                 continue
             assert spot[0] >= 2 and spot[1] >= HUD_HEIGHT and spot[0] + spot[2] <= W - 2 and spot[1] + spot[3] <= H - 2, spot
+            # Le but SOUS la fiche (2026-12-12, tour 8 ter) : son etiquette se
+            # pose a cote de lui, tout entiere sous la fiche (sa fenetre les
+            # montre ensemble) ou tout entiere dehors, jamais a cheval sur son
+            # bord ni sur autre chose.
+            card = r.band_hits.get("box")
+            under = card and card[0] <= ex <= card[0] + card[2] and card[1] <= ey <= card[1] + card[3]
+            if under:
+                assert theme.overlap(spot, card) in (0, spot[2] * spot[3]), (ex, ey, spot, card)
+                assert not any(theme.overlap(spot, a) for a in avoid if tuple(a) != tuple(card)), (ex, ey, spot)
+                continue
             assert not any(theme.overlap(spot, a) for a in avoid), (ex, ey, spot)
 
 
@@ -1358,10 +1368,12 @@ def test_a_march_stops_where_the_band_is(monkeypatch):
     la bande, ou Echap, la dechoisissait seulement) ; une marche de 4
     semaines partie par erreur a mene la bande en savane en plein hiver.
     Pendant la marche, la fiche a un bouton "Arrêter [Q]" (sa bulle le dit) ;
-    lui, la touche Q, un clic sur la bande choisie l'arretent LA OU ELLE EST
-    (son point), par l'ordre de marche ordinaire (commands "goto" : le
-    multijoueur et la sauvegarde le voient). Arretee, un clic la dechoisit
-    comme avant ; le double clic qui la choisit ne l'arrete pas."""
+    lui et la touche Q l'arretent LA OU ELLE EST (son point), par l'ordre de
+    marche ordinaire (commands "goto" : le multijoueur et la sauvegarde le
+    voient). UN SIMPLE CLIC SUR LA BANDE NE DEFAIT JAMAIS SA MARCHE
+    (2026-12-12, tour 8 ter, le testeur A : il recliquait sa bande pour la
+    verifier, le clic arretait la marche qui la sauvait) : elle reste
+    choisie et marche ; le double clic qui la choisit non plus."""
     from src.kora import commands
     from src.kora.layout import HALT_HINT
     _prefs(monkeypatch)
@@ -1410,7 +1422,8 @@ def test_a_march_stops_where_the_band_is(monkeypatch):
     _key(play, pygame.K_q)
     _applied(play)
     assert not band.path
-    # Un clic sur la bande choisie, en marche : elle s'arrete, reste choisie.
+    # Un clic sur la bande choisie, en marche : elle reste choisie ET marche
+    # (2026-12-12, tour 8 ter).
     march()
     play.look_band_free(band)
     _frames(play, 90)
@@ -1418,12 +1431,17 @@ def test_a_march_stops_where_the_band_is(monkeypatch):
     cx, cy, f, d = view_params(play.zoom, W, H, layout.HUD_HEIGHT)
     token = tuple(int(c) for c in layout.band_screen_positions(st, *play.cam(), cx, cy, f, d)[band.id][:2])
     _wait(play)
+    n = len(sent)
     _click(monkeypatch, play, token)
     _applied(play)
-    assert not band.path and play.selected == band.id
-    # Arretee : un clic la garde choisie (2026-12-11, tour 8 bis, le testeur
-    # A : qui la recliquait pour la reprendre en main la perdait) ; Echap la
-    # dechoisit.
+    assert band.path and play.selected == band.id, "un clic sur elle ne l'arrête pas"
+    assert len(sent) == n, ("aucun ordre", sent[n:])
+    # Arretee (Q) : un clic la garde choisie (2026-12-11, tour 8 bis, le
+    # testeur A : qui la recliquait pour la reprendre en main la perdait) ;
+    # Echap la dechoisit.
+    _key(play, pygame.K_q)
+    _applied(play)
+    assert not band.path
     _wait(play)
     _click(monkeypatch, play, token)
     assert play.selected == band.id
@@ -1469,7 +1487,8 @@ def test_a_clan_is_called_a_clan_in_the_orders(monkeypatch):
     _frames(play)
     monkeypatch.setattr(theme, "text", real_text)
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
-    assert "Arrêter la marche : le clan reste là où il est (un clic sur le clan fait pareil)." in seen, [t for t in seen if "Arrêter" in t]
+    # Un clic sur le clan ne l'arrete plus (2026-12-12, tour 8 ter) : la bulle ne le dit plus.
+    assert "Arrêter la marche : le clan reste là où il est." in seen, [t for t in seen if "Arrêter" in t]
     play.toasts.clear()
     _key(play, pygame.K_q)
     _applied(play)
