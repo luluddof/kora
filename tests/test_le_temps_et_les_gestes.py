@@ -116,6 +116,12 @@ def test_a_loaded_game_starts_paused_and_keeps_its_speed(monkeypatch, tmp_path):
     _key(play, pygame.K_SPACE)
     _frames(play, 60)
     assert "pause_tag" not in renderer.hud_hits
+    # Combien de semaines une image fait depend de l'horloge reelle
+    # (sim.TickRunner.budget) : sous la charge, autant d'images qu'il faut.
+    for _ in range(5000):
+        if play.state.tick_count > week or play.state.clock.paused:
+            break
+        _frames(play)
     assert play.state.tick_count > week, "Espace relance le temps"
     colors = _speed_colors(play)
     assert _orange(colors[5]) and not any(_orange(colors[n]) for n in (1, 2, 3, 4)), colors
@@ -230,6 +236,24 @@ def test_the_gauge_and_f3_say_the_same_pace_and_follow_a_slower_season(monkeypat
     _frames(play, 2)
     last = [t for t in drawn if t in ("Le moteur (F3)", "Vitesse 5")][-2:]
     assert last == ["Le moteur (F3)", "Vitesse 5"], drawn
+    # LE MEME NOMBRE, ECRIT PAREIL (2026-12-11, tour 8 bis ; F3 « 3,8 », la
+    # bulle « environ 5 ») : la bulle du bouton dit le nombre de F3 ; en pause
+    # aussi (F3 disait « 0,0 (0 voulues) »).
+    from src.kora import render as _render
+    monkeypatch.setattr(theme, "tooltip", real_tip)
+    said = []
+    monkeypatch.setattr(theme, "tooltip", lambda surf, lines, *a, **k: (said.append([t for t, *_ in lines]), real_tip(surf, lines, *a, **k))[1])
+    for paused in (False, True):
+        play.state.clock.paused = paused
+        said.clear()
+        _frames(play)
+        got = play.runner.pace[5]
+        words = f"{got:.1f}".replace(".", ",").replace(",0", "")
+        tip = next(t for t in said if t and t[0] == "Vitesse 5")
+        assert f"Ici, environ {words} par seconde (10 voulues)" in tip, (tip, got)
+        line = next(text for text, _tone in play.renderer.engine_rows if "voulues" in text)
+        assert f"{got:.1f}".replace(".", ",") + " semaines par seconde (10 voulues)" in line, (line, got, paused)
+        assert _render._pace_text(got) == words
 
 
 def test_a_speed_that_cannot_hold_its_pace_says_what_it_holds_and_why(monkeypatch):
@@ -908,3 +932,54 @@ def test_the_end_of_a_path_behind_the_planet_is_not_drawn_on_the_rim(monkeypatch
     play.set_cam(found["behind"])
     _frames(play, 2)
     assert not label_drawn(), "le but derrière la planète : rien au bord"
+
+
+def test_choosing_a_card_option_does_not_read_what_the_screen_shows(monkeypatch):
+    """2026-12-11, tour 8 bis (le testeur B : une image figee de 65 ms au clic
+    sur un choix de carte ; mesure ici, sa_partie : 74 ms, dont 53 dans le
+    clic). Choisir ne relit pas la carte entiere (les pastilles de tous ses
+    choix et leurs marches promises : des chemins, des previsions) : seulement
+    si le choix est permis (events.light_options) ; l'IA et le choix d'office
+    de meme. Les memes textes que la fenetre pour un choix bloque."""
+    from src.kora import events
+
+    st = new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True))
+    bid = partie_carte.first_player_band(st)
+    read = []
+    real = events.summary_chips
+    monkeypatch.setattr(events, "summary_chips", lambda *a, **k: (read.append(1), real(*a, **k))[1])
+    for eid in ("troupeau", "loups"):
+        inst = events._new_instance(st, events.EVENTS[eid], st.viewer, bid)
+        assert events.fire(st, inst)
+        shown = events.options_for(st, inst)
+        light = events.light_options(st, inst)
+        assert [(o["label"], o["blocked"]) for o in shown] == [(o["label"], o["blocked"]) for o in light], eid
+        read.clear()
+        events.choose(st, inst.uid, events.default_index(st, inst))
+        assert not read, ("choisir ne lit pas les pastilles", eid, len(read))
+        assert events.find(st, inst.uid) is None
+
+
+def test_the_tree_of_knowledge_is_painted_before_the_first_image(monkeypatch):
+    """2026-12-11, tour 8 bis (les deux testeurs : 127 et 165 ms d'image figee
+    a l'ouverture des Savoirs ; 61 a 88 ms ici, la toile de l'arbre et tous ses
+    textes peints d'un bloc). Sous l'ecran de chargement, app.play fait peindre
+    l'arbre d'avance (Play.warm_screens), tel qu'il s'ouvrira : ouvert la meme
+    semaine, la toile peinte d'avance est posee, pas refaite ; l'ecran n'a pas
+    change (ses zones de clic, l'onglet ouvert)."""
+    from src.kora import render_tech
+
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    st = new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True))
+    play = _play(st)
+    render_tech.forget()
+    hits = play.renderer.side_hits
+    play.warm_screens()
+    assert play.renderer.side_hits is hits and play.side_panel is None
+    painted = render_tech._CANVAS.get("toile")
+    assert painted is not None, "la toile peinte d'avance"
+    _frames(play, 3)
+    play.open_savoirs()
+    _frames(play)
+    assert play.side_panel == "savoirs"
+    assert render_tech._CANVAS.get("toile") is painted, "la toile d'avance, posée telle quelle"

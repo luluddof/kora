@@ -45,12 +45,15 @@ from src.kora import (
     render_decisions,
     render_menu,
     render_panels,
+    render_tech,
     render_treasury,
+    render_tutoriel,
     screens,
     situations,
     tech,
     theme,
 )
+from src.kora.clock import WEEKS_PER_SECOND
 from src.kora.gamestate import hold_screen, human_dead, log_of
 from src.kora.globe import hit_globe, pixel_to_hex_globe, view_params
 from src.kora.layout import (
@@ -210,19 +213,33 @@ HUNGER_REARM_WEEKS = 52
 # QUAND LES MORTS COMMENCENT (2026-12-11, tour 8 ; le testeur A : averti l'ete,
 # il a relance d'un Espace, puis 30 morts sans un arret de plus) : une bande
 # avertie dont la faim se met a tuer arrete le temps UNE fois de plus dans
-# l'hiver (« la faim tue »), si un geste peut encore la sauver (sinon, rien
-# qui serve : la nouvelle des morts, l'alerte rouge). Play._hunger_warning.
+# l'hiver (« la faim tue »). 2026-12-11, tour 8 bis (le testeur A, deux
+# parties sur deux : 16 morts puis 7, sans un arret) : qu'un geste la sauve
+# encore ou non (le plan d'hiver n'en avait plus quand les morts
+# commencaient : 49 et 31 morts prevus dans les mesures), et meme jamais
+# avertie ; la bulle dit le geste, sinon les morts a venir. Les bandes dont
+# les morts viennent dans GROUP_LEFT semaines sont dites avec elle.
+# Play._hunger_warning.
+# UNE FAIM QUI S'AGGRAVE SE DIT DE NOUVEAU (2026-12-11, tour 8 bis ; la partie
+# jouee, sa_partie : la bande d'Ilta avertie l'ete a « −3 au printemps », puis
+# rien jusqu'a « −35 cette semaine », une semaine avant les morts) : une bande
+# avertie dont les morts prevues ont au moins double, et d'au moins
+# HUNGER_WORSE_MIN, arrete le temps une fois de plus, si un geste la sauve
+# encore (sinon, l'arret des morts). L'avertissement garde les morts qu'il a
+# dites ("dead").
+HUNGER_WORSE_MIN = 5
 # LES ARRETS SE REGROUPENT (2026-12-11, tour 8 ; le testeur A : trois arrets en
 # douze semaines, « à la vitesse 5, on ne joue jamais plus de 4 à 8 semaines
 # d'affilée ») : apres un arret venu seul, ce qui n'est pas presse attend
 # PAUSE_GROUP_WEEKS semaines (une saison), puis vient en UN arret, avec tout ce
 # qui a attendu. Pas presse : ce qui, a ce reveil, laissera encore
 # GROUP_LEFT semaines au joueur : une carte qui ne sera pas encore a sa
-# derniere semaine (celle-ci arrete toujours le temps et l'ouvre) ; une faim
-# qui ne tue pas encore, dont la reserve tiendra encore. Presse : le reste
-# (la derniere semaine d'une carte, une faim qui tue ou dont la reserve se
-# vide avant). Un arret qui vient quand meme prend avec lui tout ce qui
-# attendait.
+# derniere semaine (celle-ci arrete toujours le temps et l'ouvre). Presse :
+# la derniere semaine d'une carte. Un arret qui vient quand meme prend avec
+# lui tout ce qui attendait. LA FAIM N'ATTEND PAS (tour 8 bis, le testeur B :
+# l'alerte a la semaine 8, l'arret a la semaine 14, retenu ici) : elle arrete
+# le temps la semaine ou son alerte vient, et avertit avec elle les bandes
+# dont la prevision compte deja des morts (Play._hunger_warning).
 PAUSE_GROUP_WEEKS = 13
 GROUP_LEFT = 4
 # LA GARDE : Espace, le bouton de la pause, une vitesse (sa touche ou son
@@ -233,6 +250,28 @@ GROUP_LEFT = 4
 # se voit : une barre qui se vide au pied de l'etiquette, la ligne
 # "Espace : reprendre" eteinte (Renderer._draw_pause_tag, pause_guard).
 RESUME_GUARD = 0.5
+# ESPACE SANS UN GESTE DEPUIS L'ARRET NE RELANCE PAS (2026-12-11, tour 8 bis ;
+# le testeur B, trois fois sur trois : le temps s'arrete seul pendant qu'il
+# lit, il ne le voit pas, et quelques secondes plus tard son Espace, pour
+# « arrêter », le RELANCE ; a la vitesse 5, quatre semaines passent et le
+# conseil n'est plus sous ses yeux). Espace bascule : son sens depend de ce
+# que le joueur CROIT, et rien ne dit qu'il a vu l'arret. Donc, apres un arret
+# venu seul (une carte, la faim), tant qu'il n'a rien fait depuis (ni clic, ni
+# autre touche, ni la souris sur l'etiquette), Espace ou une vitesse au
+# clavier ne relancent pas : ils REDISENT l'arret (le cadre bat de nouveau,
+# l'etiquette dit « Espace encore : reprendre ») ; l'appui suivant relance. Un
+# vrai geste depuis l'arret rend a Espace son sens. Bouger la souris n'en est
+# pas un (la main bouge en regardant le temps tourner) ; un clic en est un (le
+# bouton de la pause, une vitesse : on le voit en cliquant). Pas pour le
+# tutoriel (sa fiche dit quoi faire) ni un grand ecran (ouvert par lui).
+# Play.stop_acted, Play._stop_told.
+STOP_TOLD = ("decision", "famine")
+# Les touches qui relancent le temps (Espace, Pause, les vitesses) : elles ne
+# comptent pas pour un geste depuis l'arret (Play.acted).
+RESUME_KEYS = (pygame.K_SPACE, pygame.K_PAUSE, pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5)
+# La souris posee tant de secondes sur l'etiquette de l'arret : il a lu sa
+# bulle (un geste, STOP_TOLD) ; en passant, non.
+TAG_READ_S = 0.3
 # EN PAUSE, CHOISIR UNE VITESSE RELANCE LE TEMPS A CETTE VITESSE, toujours,
 # sa touche (1 a 5) comme son bouton (2026-12-09, le joueur : "si tu cliques
 # sur le truc de vitesse ? je dirais oui") ; la garde seule l'en empeche.
@@ -544,6 +583,16 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # Quand elle est venue (Play.now : RESUME_GUARD) et les cartes qui
         # attendaient deja (_pause_reason : une autre venue avec elle la garde).
         self.auto_paused_at = -1.0
+        # ESPACE SANS UN GESTE DEPUIS L'ARRET (STOP_TOLD) : le joueur a-t-il agi
+        # depuis que le temps s'est arrete seul (un clic, une autre touche, la
+        # souris sur l'etiquette) ; l'arret redit par Espace ou une vitesse au
+        # clavier (la touche, pour l'etiquette : « Espace encore : reprendre »),
+        # et depuis quand le cadre bat (Renderer._draw_stop_frame).
+        self.stop_acted = True
+        self.stop_told = ""
+        self.stop_flash_at = -1.0
+        # Depuis quand la souris est posee sur l'etiquette (TAG_READ_S).
+        self.tag_since: float | None = None
         self.cards_before_pause: set = set()
         # La saison de la bande de la barre a l'image d'avant (_season_news).
         self.season_seen = None
@@ -746,9 +795,20 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             want = 0 if clock.paused else clock.ticks_per_second()
             # Le meme nombre que la jauge et la bulle du bouton (sim.PACE_WEEKS ;
             # 2026-12-11, tour 8 : F3 disait 2, la jauge du bouton 5 la moitie).
-            held = r.pace.get(clock.speed) if want else None
-            rate = held if held is not None else r.weeks_per_s
-            out.append((f"{num(rate)} semaines par seconde ({want} voulues)", "alerte" if want and rate < want * 0.8 else ""))
+            held = r.pace.get(clock.speed)
+            if clock.paused:
+                # EN PAUSE, LE PAS QU'ELLE TENAIT (2026-12-11, tour 8 bis ; le
+                # testeur B : F3 disait « 0,0 (0 voulues) » quand la bulle du
+                # bouton, en pause, disait ce que la vitesse tenait) : le meme
+                # nombre que la bulle.
+                wanted = WEEKS_PER_SECOND.get(clock.speed, 0)
+                if held is not None:
+                    out.append((f"Temps arrêté ; la vitesse {clock.speed} tenait {num(held)} semaines par seconde ({wanted} voulues)", "note"))
+                else:
+                    out.append(("Temps arrêté", "note"))
+            else:
+                rate = held if held is not None else r.weeks_per_s
+                out.append((f"{num(rate)} semaines par seconde ({want} voulues)", "alerte" if want and rate < want * 0.8 else ""))
             if r.busy:
                 out.append(("Une semaine se calcule, image après image", "note"))
         else:
@@ -827,20 +887,66 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         (l'etiquette le montre : Renderer.pause_guard)."""
         return self._guard_left() > 0.0
 
-    def toggle_pause(self) -> None:
+    def _stop_arrives(self) -> None:
+        """Une cause d'arret ARRIVE pour le joueur (le temps s'arrete seul, ou
+        la cause suivante prend la place de celle qu'il vient de regler) : la
+        garde compte d'ici (RESUME_GUARD), le cadre bat, et Espace attend un
+        geste (STOP_TOLD)."""
+        self.auto_paused_at = self.now
+        self.stop_flash_at = self.now
+        self.stop_acted = False
+        self.stop_told = ""
+
+    def stop_unseen(self) -> bool:
+        """Le temps est arrete seul (STOP_TOLD) et le joueur n'a rien fait
+        depuis : Espace ou une vitesse au clavier redisent l'arret."""
+        why = self.pause_why
+        return (
+            self.mp is None and self.state.clock.paused and why is not None and why[0] in STOP_TOLD
+            and not self.stop_acted
+        )
+
+    def acted(self, event) -> None:
+        """UN GESTE DEPUIS L'ARRET (STOP_TOLD) : un clic gauche, une touche
+        qui n'est ni Espace ni une vitesse. La molette, le bouton droit (la
+        carte qui glisse) et la souris qui bouge n'en sont pas : on les fait
+        en regardant le temps tourner."""
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            self.stop_acted = True
+        elif event.type == pygame.KEYDOWN and event.key not in RESUME_KEYS:
+            self.stop_acted = True
+
+    def _stop_told(self, key: str) -> None:
+        """Espace (ou une vitesse au clavier) sans un geste depuis l'arret :
+        l'arret se redit (le cadre bat de nouveau, l'etiquette : « Espace
+        encore : reprendre ») ; l'appui suivant relance (STOP_TOLD)."""
+        self.stop_told = key
+        self.stop_flash_at = self.now
+        self.stop_acted = True
+
+    def toggle_pause(self, key: str = "") -> None:
+        """Pause ou reprise. key : la touche qui le demande (« Espace »), ""
+        pour un clic (le bouton, l'etiquette)."""
         if self.mp is None:
             if self._resume_held():
+                return
+            if key and self.stop_unseen():
+                self._stop_told(key)
                 return
             self.state.clock.toggle_pause()
         else:
             self.mp.toggle_pause()
 
-    def set_speed(self, n: int) -> None:
+    def set_speed(self, n: int, key: bool = False) -> None:
         """Une vitesse (sa touche, son bouton) : en marche, elle change ; en
         pause, elle relance le temps a cette vitesse (SPEED_RESUMES ; la
-        garde seule l'en empeche, et rien ne change alors)."""
+        garde seule l'en empeche, et rien ne change alors). key : sa touche
+        (apres un arret que le joueur n'a pas vu : STOP_TOLD)."""
         if self.mp is None:
             if n not in (1, 2, 3, 4, 5) or self._resume_held():
+                return
+            if key and self.stop_unseen():
+                self._stop_told(str(n))
                 return
             if self.state.clock.paused and not SPEED_RESUMES:
                 self.state.clock.speed = n
@@ -965,7 +1071,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         cartes qui attendaient deja."""
         self.state.clock.paused = True
         self.pause_why = why
-        self.auto_paused_at = self.now
+        self._stop_arrives()
         self.cards_before_pause = set(before)
         # Ce qui n'est pas presse attend une saison (PAUSE_GROUP_WEEKS).
         self.stop_mark = self.week_mark
@@ -1035,9 +1141,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self.cards_waiting |= later
             arriving = [u for u in arriving if u not in later]
         must = last + crowd
-        # Un arret vient cette semaine quoi qu'il arrive : la faim qui attendait
-        # vient avec lui (_hunger_warning).
-        self._other_stop = bool(must or arriving or (self.cards_waiting and not quiet))
+        # Un arret vient cette semaine quoi qu'il arrive : les morts toutes
+        # proches viennent avec lui (_hunger_warning).
+        self._other_stop = bool(must or arriving or (self.cards_waiting and not quiet)) and not clock.paused
         started = self._hunger_warning() if self.mp is None else None
         # L'image de la semaine finie est prise (_week_picture, avant) : la
         # saison qui gagne la bande, les savoirs, les nouvelles d'etat.
@@ -1136,7 +1242,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         plus pressee (la faim, puis la reserve qui se vide le plus tot) ;
         toutes celles-la sont averties d'un coup (l'etiquette dit combien :
         hunger_more). Une bande avertie le redevient apres son hiver ou son
-        printemps puis un ete ou elle mange (HUNGER_REARM_WEEKS au plus)."""
+        printemps puis un ete ou elle mange (HUNGER_REARM_WEEKS au plus).
+        Un autre arret vient cette semaine (une carte : _other_stop) : les
+        morts qui commencent dans GROUP_LEFT semaines viennent avec lui."""
         state = self.state
         now = state.tick_count
         mine = [b for b in sorted(state.bands.values(), key=lambda b: b.id) if b.tribe_id == state.viewer and b.population > 0 and b.kind != "armee"]
@@ -1165,16 +1273,22 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.hunger_places = {b.id: b.position for b in mine}
         found = []
         dying = []
+        later = []
         for band in mine:
             season = state.world.hex_season(band.position)
             seen = warned.get(band.id)
+            dies = band.famine_tick >= now - 1
             if seen is not None:
-                if band.famine_tick >= now - 1 and not seen.get("dying"):
+                if dies and not seen.get("dying"):
                     # LES MORTS COMMENCENT (2026-12-11, tour 8) : une fois dans
-                    # l'hiver, si un geste la sauve encore.
+                    # l'hiver. QU'UN GESTE LA SAUVE OU NON (tour 8 bis ; le
+                    # testeur A, deux parties sur deux : 16 morts, puis 7, sans
+                    # un arret ; le plan d'hiver n'avait plus de geste qui la
+                    # sauve TOUTE quand les morts ont commence : 2 sur 2 dans
+                    # les mesures, 49 et 31 morts prevus) : le joueur sait que
+                    # les siens meurent, la bulle dit combien.
                     seen["dying"] = True
-                    if self.hunger_gestures(band):
-                        dying.append(band.id)
+                    dying.append(band.id)
                 if season in (Season.HIVER, Season.PRINTEMPS):
                     seen["cold"] = True
                 elif (season is Season.ETE and seen["cold"] and not self._hungry(band)) or now - seen["tick"] >= HUNGER_REARM_WEEKS:
@@ -1182,32 +1296,84 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                     # est un nouvel hiver. Toujours menacee (un manque de toute
                     # l'annee) : elle a ete avertie, un an plus tard au plus tot.
                     del warned[band.id]
+                    continue
+                if not seen.get("dying"):
+                    # UNE FAIM QUI S'AGGRAVE (HUNGER_WORSE_MIN) : avertie de
+                    # nouveau, si un geste la sauve encore.
+                    dead = self._hunger_dead(band)
+                    said = seen.setdefault("dead", dead)
+                    if dead >= max(2 * said, said + HUNGER_WORSE_MIN):
+                        rank = self._hunger_rank(band)
+                        if rank is not None:
+                            found.append((rank, band.id, season))
                 continue
             rank = self._hunger_rank(band)
             if rank is not None:
                 found.append((rank, band.id, season))
+            elif dies:
+                # Jamais avertie (aucun geste ne la sauvait) : ses morts
+                # commencent, c'est l'arret des morts (tour 8 bis).
+                warned[band.id] = {"tick": now, "cold": season in (Season.HIVER, Season.PRINTEMPS), "dying": True}
+                dying.append(band.id)
+            elif self._hunger_later(band):
+                later.append((band.id, season))
+        other = getattr(self, "_other_stop", False)
         self.hunger_dying = None
-        if not found and not dying:
+        if not found and not dying and not other:
             return None
         found.sort()
-        # PRESSEE : la faim tue (deja, ou ses morts commencent), ou la reserve
-        # se vide moins de GROUP_LEFT semaines apres la fin de l'attente ;
-        # sinon, moins d'une saison apres un arret venu seul, et sans autre
-        # arret cette semaine, elle attend (PAUSE_GROUP_WEEKS) : ni avertie ni
-        # comptee, elle se relit la semaine suivante.
-        left = self.stop_mark + PAUSE_GROUP_WEEKS - now
-        pressed = bool(dying) or any(rank[0] == 0 or rank[1] - left < GROUP_LEFT for rank, _b, _s in found)
-        if not pressed and not self._other_stop and self.week_mark - self.stop_mark < PAUSE_GROUP_WEEKS:
+        if dying or other:
+            # LES MORTS QUI COMMENCENT SE DISENT ENSEMBLE : une bande avertie
+            # dont les morts viennent dans moins de GROUP_LEFT semaines est
+            # dite avec celle-ci, ou avec l'arret d'une carte cette semaine
+            # (sinon deux arrets a une ou deux semaines d'ecart : la carte puis
+            # « la faim tue », ou les deux clans d'une meme famine).
+            for band in mine:
+                seen = warned.get(band.id)
+                if (seen is not None and seen.get("dying")) or band.id in dying or band.village or band.id in {f[1] for f in found}:
+                    continue
+                view = objectifs.band_food(state, band)
+                prov = (view or {}).get("prov") or {}
+                if prov.get("dead") and prov.get("out") is not None and prov["out"] <= GROUP_LEFT:
+                    # Avertie ou non (sans geste, jamais) : ses morts sont dites.
+                    if seen is None:
+                        season = state.world.hex_season(band.position)
+                        warned[band.id] = seen = {"tick": now, "cold": season in (Season.HIVER, Season.PRINTEMPS)}
+                    seen["dying"] = True
+                    dying.append(band.id)
+        if not found and not dying:
             return None
+        # LA FAIM N'ATTEND PAS (2026-12-11, tour 8 bis ; le testeur B : l'alerte
+        # et la nouvelle a la semaine 8, l'arret a la semaine 14, retenu par le
+        # regroupement des arrets) : elle arrete le temps LA SEMAINE OU SON
+        # ALERTE VIENT (le verdict de la colonne de gauche : HUNGER_VERDICTS),
+        # meme moins d'une saison apres un autre arret. Pour qu'elle n'arrete
+        # pas le temps bande apres bande (le tour 7 : deux arrets a une semaine
+        # d'ecart, deux clans), cet arret avertit aussi celles dont la
+        # prevision compte deja des morts, plus loin (« loin » : _hunger_later).
         for _rank, bid, season in found:
-            # Deja mourante quand elle est avertie : cet arret est celui des morts.
-            dead_now = state.bands[bid].famine_tick >= now - 1
-            warned[bid] = {"tick": now, "cold": season in (Season.HIVER, Season.PRINTEMPS), "dying": dead_now}
-        self.hunger_more = len(found) + len(dying) - 1
+            # Deja mourante quand elle est avertie, ou ses morts dans moins de
+            # GROUP_LEFT semaines : cet arret est celui des morts.
+            dead_now = state.bands[bid].famine_tick >= now - 1 or _rank[1] <= GROUP_LEFT
+            cold = season in (Season.HIVER, Season.PRINTEMPS) or (warned.get(bid) or {}).get("cold", False)
+            warned[bid] = {"tick": now, "cold": cold, "dying": dead_now, "dead": self._hunger_dead(state.bands[bid])}
+        for bid, season in later:
+            warned[bid] = {"tick": now, "cold": season in (Season.HIVER, Season.PRINTEMPS), "dying": False,
+                           "dead": self._hunger_dead(state.bands[bid])}
+        self.hunger_more = len(found) + len(dying) + len(later) - 1
         if dying:
             self.hunger_dying = dying[0]
             return dying[0]
         return found[0][1]
+
+    def _hunger_dead(self, band) -> int:
+        """Les morts que prevoit la fiche de la bande (objectifs.band_food :
+        la meme prevision que la colonne de gauche), 0 sans prevision ; un
+        village : 0 (sa disette se dit autrement)."""
+        if band.village:
+            return 0
+        view = objectifs.band_food(self.state, band)
+        return int(((view or {}).get("prov") or {}).get("dead") or 0)
 
     def _hungry(self, band) -> bool:
         """Menacee (HUNGER_VERDICTS ; un village : la disette), geste ou non."""
@@ -1237,6 +1403,18 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             return None
         out = prov.get("out")
         return (HUNGER_VERDICTS.index(view["verdict"]), float(out) if out is not None else 999.0)
+
+    def _hunger_later(self, band) -> bool:
+        """Une bande dont la prevision compte deja des morts, mais plus loin
+        que l'alerte (bands.food_verdict « loin »), et qu'un geste sauve :
+        avertie avec l'arret d'une autre (_hunger_warning), elle ne l'arrete
+        pas une semaine plus tard."""
+        if band.village:
+            return False
+        view = objectifs.band_food(self.state, band)
+        if view is None or view["verdict"] != "loin" or not (view.get("prov") or {}).get("dead"):
+            return False
+        return bool(self.hunger_gestures(band))
 
     def hunger_gestures(self, band) -> list:
         """Les gestes du plan d'hiver qui sauvent cette bande (situations.
@@ -1458,14 +1636,14 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 # (2026-12-08, cinquieme tour) ; sa derniere semaine, jamais
                 # ouverte : elle s'ouvre (_open_unseen).
                 self.pause_why = ("decision", waiting[-1])
-                self.auto_paused_at = self.now
+                self._stop_arrives()
                 self._open_unseen(waiting[-1])
                 return self._pause_words()
             pending, self.famine_pending = self.famine_pending, None
             if pending is not None and self.mp is None:
                 # Une famine venue avec la carte (_week_done) : a son tour.
                 self.pause_why = ("famine", pending)
-                self.auto_paused_at = self.now
+                self._stop_arrives()
                 return self._pause_words()
             self.pause_why = None
             if self.mp is None and self.ui["event_open"] is None and self.ui["situation_open"] is None and not self.menu_open:
@@ -1510,7 +1688,13 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             tips = objectifs.village_tips(self.state, band.tribe_id)
             return tips[0] if tips else ""
         tips = self.hunger_gestures(band)
-        return (tips[0].get("short") or situations.tip_head(tips[0]["text"])) if tips else ""
+        if tips:
+            return tips[0].get("short") or situations.tip_head(tips[0]["text"])
+        # Aucun geste ne la sauve toute (les morts commencent : tour 8 bis) :
+        # combien la prevision en compte encore, une donnee.
+        view = objectifs.band_food(self.state, band)
+        dead = ((view or {}).get("prov") or {}).get("dead") or 0
+        return f"−{dead} à venir" if dead else ""
 
     def toast(self, text: str, combat: bool = False) -> None:
         self.toasts.append({"text": text, "age": 0.0, "seq": -1, "hex": None, "combat": combat})
@@ -1587,6 +1771,33 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         else:
             self.pinned_hex = where if hex_inspect(self.state, where) is not None else None
 
+    def warm_screens(self) -> None:
+        """L'ARBRE DES SAVOIRS PEINT D'AVANCE, SOUS L'ECRAN DE CHARGEMENT
+        (2026-12-11, tour 8 bis ; les deux testeurs : une image de 127 et de
+        165 ms a l'ouverture des Savoirs, 84 ms ici : la toile de l'arbre et
+        tous ses textes, d'un bloc, render_tech._canvas). app.play l'appelle
+        une fois, avant la premiere image : l'arbre se dessine sur une surface
+        a part, comme a sa premiere ouverture. Ouvert la meme semaine, il pose
+        la toile deja peinte ; plus tard, il ne refait que ses dessins (ses
+        textes sont gardes : theme.render). Rien ne change a l'ecran ni a la
+        partie (side_hits rendu tel quel ; ui copie)."""
+        r = self.renderer
+        screen, hits = r.screen, getattr(r, "side_hits", None)
+        ui = {k: v for k, v in self.ui.items() if k != "tech_cam"}
+        # Comme open_savoirs l'ouvrira : sur le savoir qui attend, s'il y en a.
+        ready = objectifs.next_techs(self.state) if objectifs.research_idle(self.state) else []
+        pick = ready[0] if ready else self.tech_pick
+        if ready:
+            w, _h = screen.get_size()
+            ui["tech_tab"] = "arbre"
+            ui["tech_cam"] = render_tech.focus_cam(self.state, w, screen.get_height(), focus=pick, aside=render_tutoriel.aside_width(self.ui, w))
+        try:
+            r.screen = pygame.Surface(screen.get_size(), 0, screen)
+            r.draw_side(self.state, "savoirs", tech_pick=pick, ui=ui)
+        finally:
+            r.screen = screen
+            r.side_hits = hits
+
     def run(self) -> tuple[str, str]:
         while True:
             dt = self.cadence.tick(self.clock) / 1000.0
@@ -1615,6 +1826,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             return "quit", ""
         if event.type in (pygame.MOUSEBUTTONDOWN, pygame.KEYDOWN, pygame.MOUSEWHEEL):
             self.tuto_other(event)
+            # Un geste depuis l'arret venu seul (STOP_TOLD) : avant le clic
+            # lui-meme (le bouton de la pause relance alors).
+            self.acted(event)
         if event.type == pygame.KEYUP:
             # Une fleche relachee : la vue s'arrete (partie_carte.PAN_KEYS).
             self.held.discard(event.key)
@@ -1942,7 +2156,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             if not situations.plan_due(state, tid):
                 self._plan_job = None
                 return
-            steps = situations.plan_steps(state, tid)
+            steps = situations.plan_steps(state, tid, steady=True)
             job = (state, tid, now, steps)
         while time.perf_counter() - start < budget:
             try:
@@ -2276,7 +2490,22 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # Arrete seul : depuis combien de secondes (le cadre qui bat :
         # Renderer._draw_stop_frame) ; un ecran ouvert par le joueur, non.
         stopped = self.mp is None and self.state.clock.paused and self.pause_why is not None and self.pause_why[0] != "ecran"
-        self.renderer.pause_since = max(0.0, self.now - self.auto_paused_at) if stopped else None
+        # Redit par Espace (STOP_TOLD) : le cadre bat de nouveau.
+        self.renderer.pause_since = max(0.0, self.now - max(self.auto_paused_at, self.stop_flash_at)) if stopped else None
+        tag = self.renderer.hud_hits.get("pause_tag") if isinstance(self.renderer.hud_hits, dict) else None
+        on_tag = stopped and tag is not None and partie_carte.in_rect(tag, *pygame.mouse.get_pos())
+        if not on_tag:
+            self.tag_since = None
+        elif self.tag_since is None:
+            self.tag_since = self.now
+        if on_tag and not self.stop_acted and self.now - self.tag_since >= TAG_READ_S:
+            # La souris POSEE sur l'etiquette (sa bulle dit la cause) : il l'a
+            # vue. Une main qui la traverse en allant ailleurs, non (tour 8
+            # bis, la partie jouee : la souris passait une image sur
+            # l'etiquette en allant au bouton 5, et Espace relancait).
+            self.stop_acted = True
+        # « Espace encore : reprendre » (STOP_TOLD) : la touche qui a redit l'arret.
+        self.renderer.pause_again = self.stop_told if stopped and self.pause_why[0] in STOP_TOLD else ""
         self.renderer.speed_resumes = SPEED_RESUMES
         # Le pas que tient chaque vitesse ici, et ce que coute une semaine
         # (sim.TickRunner.pace) ; en reseau, l'hote tient le temps.

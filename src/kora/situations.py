@@ -1743,7 +1743,7 @@ def _land_search(state, band, prov: dict, reserved=()) -> dict | None:
     return drain(_land_search_steps(state, band, prov, reserved))
 
 
-def _land_search_steps(state, band, prov: dict, reserved=()):
+def _land_search_steps(state, band, prov: dict, reserved=(), prefer=()):
     """UNE TERRE OU CETTE BANDE PASSERAIT L'HIVER, A PORTEE : la plus proche, a
     LAND_LOOK lieues au plus, ou la vraie prevision (bands.forecast, la
     marche comprise, et les marches des autres bandes : bands.movers) dit
@@ -1756,7 +1756,9 @@ def _land_search_steps(state, band, prov: dict, reserved=()):
     state peut etre une partie virtuelle (_virtual) : rien n'y est ecrit.
     EN MORCEAUX (un generateur : yield apres chaque prevision, chaque
     chemin, chaque paquet de lieux comptes ; le resultat est sa valeur de
-    retour) : le plan ne fige jamais une image (plan_steps)."""
+    retour) : le plan ne fige jamais une image (plan_steps).
+    prefer : les lieux du conseil d'avant (_old_aims) ; essayes d'abord
+    parmi les lieux comptes : le repere ne bouge pas tant qu'il vaut."""
     world = state.world
     tid = band.tribe_id
     know = bonus_of(state, tid)
@@ -1875,6 +1877,14 @@ def _land_search_steps(state, band, prov: dict, reserved=()):
     # cases voisines d'une meme terre trompeuse, et la vallee a une semaine
     # a l'ouest n'etait jamais essayee).
     seen.sort()
+    if prefer:
+        # LE REPERE NE BOUGE PAS TANT QU'IL VAUT (2026-12-11, tour 8 bis ; le
+        # testeur B : le rond du conseil a glisse de deux lieux entre deux
+        # semaines, la bande immobile ; l'epuisement des lieux change un peu
+        # chaque semaine, et l'ordre des plus maigres avec lui). Le lieu du
+        # conseil d'avant, s'il est encore compte, est essaye le premier ;
+        # la vraie prevision juge comme pour les autres.
+        seen.sort(key=lambda row: row[4] not in prefer)
     tried: list = []
     for _lack, d, _q, _r, h, food in seen:
         if len(tried) >= LAND_TRIES:
@@ -2103,7 +2113,7 @@ def winter_plan(state, tid: int) -> dict:
         # Pas encore de plan (la partie s'ouvre) : rien, le temps qu'il se fasse.
         state.__dict__.setdefault("_plan_wanted", set()).add(tid)
         return {}
-    return drain(plan_steps(state, tid))
+    return drain(plan_steps(state, tid, True))
 
 
 # LE PLAN QUAND LE TEMPS TOURNE (2026-12-10, tour 6 quater : refait chaque
@@ -2168,15 +2178,18 @@ def plan_rev(state) -> int:
     return state.__dict__.get("_plan_rev", 0)
 
 
-def plan_steps(state, tid: int):
+def plan_steps(state, tid: int, steady: bool = False):
     """LE PLAN, EN MORCEAUX (2026-12-09, tour 6 : fait d'un coup, 125 a 180 ms,
     il figeait l'image) : un generateur, yield apres chaque prevision, chaque
     chemin, chaque paquet de lieux comptes (quelques millisecondes) ; a la
     fin, il est garde (winter_plan le lit) et rendu. La partie ne doit pas
     bouger entre deux morceaux (Play._plan_frame verifie plan_keys ; un
-    travail de sim.TickRunner, lui, lit une partie immobile)."""
+    travail de sim.TickRunner, lui, lit une partie immobile).
+    steady : l'ecran seulement (le repere ne bouge pas tant qu'il vaut :
+    _old_aims lit le plan garde) ; la nouvelle du monde (_risks_steps) fait
+    le sien sans lui : la partie ne lit jamais ce que l'ecran a garde."""
     keys = plan_keys(state, tid)
-    plan = yield from _plan_steps(state, tid)
+    plan = yield from _plan_steps(state, tid, steady)
     state.__dict__.setdefault("_winter_plan", {})[tid] = (keys[0], keys[1], plan)
     (state.__dict__.get("_plan_hidden") or set()).discard(tid)
     state.__dict__["_plan_rev"] = plan_rev(state) + 1
@@ -2188,7 +2201,7 @@ def _winter_plan(state, tid: int) -> dict:
     return drain(_plan_steps(state, tid))
 
 
-def _plan_steps(state, tid: int):
+def _plan_steps(state, tid: int, steady: bool = False):
     mine = [
         b for b in sorted(state.bands.values(), key=lambda b: b.id)
         if b.tribe_id == tid and b.population > 0 and not b.village and b.kind != "armee"
@@ -2208,6 +2221,8 @@ def _plan_steps(state, tid: int):
     reserved = [b.path[-1] for b in mine if b.path]
     moves: dict = {}
     plan: dict = {}
+    old = (state.__dict__.get("_winter_plan") or {}).get(tid) if steady else None
+    before = old[2] if old is not None else {}
     for _rank, _bid, b in trouble:
         if b.id not in vs.bands:
             # Reunie a une autre par le conseil de celle-ci.
@@ -2219,18 +2234,25 @@ def _plan_steps(state, tid: int):
             if passes:
                 plan[b.id] = [_stay_tip(state, b, moves)]
                 continue
-        plan[b.id], vs = yield from _band_plan_steps(state, vs, b, prov, reserved, moves)
+        plan[b.id], vs = yield from _band_plan_steps(state, vs, b, prov, reserved, moves, _old_aims(before.get(b.id)))
     return plan
 
 
-def _band_plan_steps(state, vs, b, prov, reserved, moves):
+def _old_aims(tips) -> tuple:
+    """Les lieux ou le conseil d'avant d'une bande l'envoyait (une terre, un
+    campement, les moities d'une scission) : _land_search_steps les essaie
+    d'abord."""
+    return tuple(m["hex"] for t in tips or () if t.get("kind") in ("lieu", "site", "scinder") for m in t.get("marks") or ())
+
+
+def _band_plan_steps(state, vs, b, prov, reserved, moves, prefer=()):
     """Les conseils d'une bande, et la partie virtuelle ou son premier geste
     est fait (pour les bandes d'apres) ; en morceaux."""
     tips: list = []
     move = yield from _reunite_steps(state, vs, b)
     yield
     if move is None:
-        land = yield from _land_search_steps(vs, vs.bands[b.id], prov, reserved)
+        land = yield from _land_search_steps(vs, vs.bands[b.id], prov, reserved, prefer)
         if land is not None:
             move = _land_tip(state, b, land)
     # En morceaux (systems.parts_steps ; 2026-12-10 : la grande chasse
@@ -2240,7 +2262,7 @@ def _band_plan_steps(state, vs, b, prov, reserved, moves):
     alone = [_advice_tip(text, True) for text, ok in advice if ok]
     partial = [_advice_tip(text, False) for text, ok in advice if not ok]
     if move is None and not alone:
-        move = yield from _split_steps(state, vs, b, prov, reserved)
+        move = yield from _split_steps(state, vs, b, prov, reserved, prefer)
     if move is not None:
         tips.append(move)
         vs = _virtual(vs, drop=move.get("drop", ()), put=move.get("put", ()))
@@ -2321,7 +2343,7 @@ def _split(state, vs, b, prov, reserved) -> dict | None:
     return drain(_split_steps(state, vs, b, prov, reserved))
 
 
-def _split_steps(state, vs, b, prov, reserved):
+def _split_steps(state, vs, b, prov, reserved, prefer=()):
     """SCINDER, EN DISANT OU VA CHAQUE MOITIE (split_band : la plus grande
     garde la bande, l'autre est un clan nouveau, au meme point), seulement si
     ainsi menees les deux passent l'hiver : la grande d'abord (comme le plan
@@ -2361,7 +2383,7 @@ def _split_steps(state, vs, b, prov, reserved):
         if _passes(f):
             lands.append(None)
             continue
-        land = yield from _land_search_steps(after, after.bands[half.id], f, taken)
+        land = yield from _land_search_steps(after, after.bands[half.id], f, taken, prefer)
         if land is None:
             return None
         taken.append(land["hex"])

@@ -1327,7 +1327,7 @@ def test_an_old_plan_is_not_said_past_half_a_second(monkeypatch):
     # Le nouveau plan tarde (un plan qui ne finit pas).
     real_steps = situations.plan_steps
 
-    def slow(state, tid):
+    def slow(state, tid, steady=False):
         while True:
             yield
 

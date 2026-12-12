@@ -153,8 +153,8 @@ ETAGE 1  le temps, les fiches
     classes : LogKind, LogEntry, GameLog
     fonctions : repeat_key, merged_text, repeat_text, group_repeats,
       season_fr, shown_text, terrain_fr
-    constantes : KIND_RULE, LOG_CAP, FILTER_ALL, FILTERS, SEASON_THE,
-      SEASON_FROM, SEASON_TOWARD
+    constantes : KIND_RULE, LOG_CAP, FILTER_ALL, FILTERS, REPEAT_BACK,
+      SEASON_THE, SEASON_FROM, SEASON_TOWARD
 
   resources.py
     Ressources du pays : des couches continues sur toute la planete.
@@ -686,11 +686,11 @@ ETAGE 5  LES SYSTEMES
       camp_out_count, void_reason, food_gain, short_reason, apply, far_target,
       far_target_steps, far_said, far_words, warm_target, warm_target_steps,
       warm_words, reading_steps, reading_heavy, read_with, options_for,
-      vocabulary, effect_kinds, condition_kinds, effect_text, effect_tone,
-      march_chips, march_aim, summary_chips, summarize, details, fire,
-      resolve, choose, default_index, decide_default, find, pending, text_for,
-      who_line, hook, monthly, monthly_steps, weekly, copy_book, to_json,
-      from_json
+      light_options, vocabulary, effect_kinds, condition_kinds, effect_text,
+      effect_tone, march_chips, march_aim, summary_chips, summarize, details,
+      fire, resolve, choose, default_index, decide_default, find, pending,
+      text_for, who_line, hook, monthly, monthly_steps, weekly, copy_book,
+      to_json, from_json
     constantes : PLAYER_GAP, RIVAL_RENOWN, AI_GAP, PULSE_CAP, MAX_PENDING,
       MOOD_COLORS, EVENTS, MISSING_WORDS, RELATION_KEYS, RELATION_BOUNDS,
       VOID, VOID_HINT, VOID_CHIPS, NOTHING, FOOD_ENOUGH, FOOD_KINDS, SHORT,
@@ -980,9 +980,9 @@ ETAGE -  l'interface (pygame)
       CRISIS_OVER_TAIL, BASE_NEWS, AUTOSAVE_SECONDS, PLAN_FRAME_TARGET,
       PLAN_BUDGET_MIN, PLAN_BUDGET_MAX, PLAN_REST_AFTER, PLAN_REST_MAX,
       PLAN_STALE_S, PAUSE_PREFS, SCREEN_WORDS, PAUSE_WHY, HUNGER_VERDICTS,
-      HUNGER_REARM_WEEKS, PAUSE_GROUP_WEEKS, GROUP_LEFT, RESUME_GUARD,
-      SPEED_RESUMES, GHOST_CLICK, HOVER_GO_REST, GC_SETTLE_SECONDS,
-      DEFAULT_MAP_MODE
+      HUNGER_REARM_WEEKS, HUNGER_WORSE_MIN, PAUSE_GROUP_WEEKS, GROUP_LEFT,
+      RESUME_GUARD, STOP_TOLD, RESUME_KEYS, TAG_READ_S, SPEED_RESUMES,
+      GHOST_CLICK, HOVER_GO_REST, GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
 
   partie_carte.py
     LA PARTIE A L'ECRAN, COTE CARTE : la souris sur la planete, le clavier,

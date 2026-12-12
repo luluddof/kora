@@ -168,14 +168,35 @@ def repeat_text(texts: list[str]) -> str:
     return f"{base} ({len(texts)} fois){end}"
 
 
+# LES NOUVELLES D'UNE MEME FAMINE SE REGROUPENT AUSSI QUAND ELLES ALTERNENT
+# (2026-12-11, tour 8 bis ; le testeur A, sa_partie : six lignes « Famine :
+# 1 mort dans le clan d'Urraur », « ... dans la bande d'Urar », l'une apres
+# l'autre, semaine apres semaine, non regroupees : seules les lignes qui se
+# suivaient se regroupaient). Une ligne rejoint un groupe d'au plus
+# REPEAT_BACK groupes plus haut si tous ceux d'entre eux sont du meme genre
+# qu'elle (une autre nouvelle de la meme famine) ; une ligne d'un autre genre
+# entre les deux les garde a part.
+REPEAT_BACK = 3
+
+
 def group_repeats(rows: list) -> list[dict]:
     """[{entry (la plus recente), first (la plus ancienne), count, text}],
-    dans l'ordre des lignes : les lignes CONSECUTIVES qui se repetent
-    (repeat_key) n'en font qu'une."""
+    dans l'ordre des lignes : les lignes qui se repetent (repeat_key) n'en
+    font qu'une, qu'elles se suivent ou qu'elles alternent avec d'autres du
+    meme genre (REPEAT_BACK)."""
     out: list[dict] = []
     for e in rows:
-        if out and repeat_key(out[-1]["entry"]) == repeat_key(e):
-            g = out[-1]
+        key = repeat_key(e)
+        kind = getattr(e.kind, "value", e.kind)
+        g = None
+        for back in range(1, min(REPEAT_BACK, len(out)) + 1):
+            cand = out[-back]
+            if cand["key"] == key:
+                g = cand
+                break
+            if getattr(cand["entry"].kind, "value", cand["entry"].kind) != kind:
+                break
+        if g is not None:
             g["texts"].append(e.text)
             g["count"] += 1
             if e.seq < g["first"].seq:
@@ -183,10 +204,10 @@ def group_repeats(rows: list) -> list[dict]:
             if e.seq > g["entry"].seq:
                 g["entry"] = e
             continue
-        out.append({"entry": e, "first": e, "count": 1, "texts": [e.text]})
+        out.append({"entry": e, "first": e, "count": 1, "texts": [e.text], "key": key})
     for g in out:
         g["text"] = francais.relire(merged_text(g["texts"]) if g["count"] > 1 else shown_text(g["entry"]))
-        del g["texts"]
+        del g["texts"], g["key"]
     return out
 
 

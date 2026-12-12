@@ -2014,6 +2014,33 @@ def _options_for(state, inst) -> list[dict]:
     return out
 
 
+def light_options(state, inst) -> list[dict]:
+    """LES CHOIX SANS CE QUE L'ECRAN EN MONTRE (2026-12-11, tour 8 bis ; le
+    testeur B : une image figee au clic sur un choix, 65 ms, 74 ici, dont 53
+    dans le clic : choose relisait la carte entiere, les pastilles de tous
+    ses choix et leurs marches promises, des chemins et des previsions, pour
+    savoir seulement si le choix etait permis). [{"label", "blocked"}], dans
+    l'ordre des choix : ce que lisent choose, la reponse de l'IA et le choix
+    d'office. Les memes textes que options_for (les memes conditions, le
+    meme « sans effet »)."""
+    ev = EVENTS.get(inst.event_id)
+    if ev is None:
+        return []
+    if ev.special == "succession":
+        return _succession_options(state, inst)
+    out = []
+    for opt in ev.options:
+        blocked = ""
+        for cond in opt.requires:
+            if not check(state, inst, cond):
+                blocked = _require_text(cond)
+                break
+        if not blocked:
+            blocked = _void_option(state, inst, opt)
+        out.append({"label": _fmt(state, inst, opt.label), "blocked": blocked})
+    return out
+
+
 def _require_text(cond) -> str:
     kind, *args = cond
     return {
@@ -2567,9 +2594,9 @@ def fire(state, inst: Instance) -> bool:
 
 
 def _ai_answers(state, ev, inst) -> bool:
-    """Un peuple de l'IA repond tout de suite (une lecture : options_for,
+    """Un peuple de l'IA repond tout de suite (une lecture : light_options,
     puis resolve)."""
-    opts = options_for(state, inst)
+    opts = light_options(state, inst)
     choices = [i for i, o in enumerate(opts) if not o["blocked"]]
     if not choices:
         return False
@@ -2688,7 +2715,7 @@ def choose(state, uid: int, index: int) -> str:
     if inst is None:
         return ""
     with _Reading():
-        opts = options_for(state, inst)
+        opts = light_options(state, inst)
         if 0 <= index < len(opts) and opts[index]["blocked"]:
             return opts[index]["blocked"]
         book.pending = [p for p in book.pending if p.uid != uid]
@@ -2696,10 +2723,11 @@ def choose(state, uid: int, index: int) -> str:
 
 
 def default_index(state, inst, opts: list | None = None) -> int:
-    """Le choix fait d'office ; opts : les options deja lues (options_for)."""
+    """Le choix fait d'office ; opts : les options deja lues (options_for ou
+    light_options)."""
     ev = EVENTS.get(inst.event_id)
     if opts is None:
-        opts = options_for(state, inst)
+        opts = light_options(state, inst)
     choices = [i for i, o in enumerate(opts) if not o["blocked"]]
     if not choices:
         return 0
@@ -2718,8 +2746,8 @@ def _decide_default(state, uid: int) -> None:
     if inst is None:
         return
     ev = EVENTS.get(inst.event_id)
-    index = default_index(state, inst)
-    opts = options_for(state, inst)
+    opts = light_options(state, inst)
+    index = default_index(state, inst, opts)
     if opts and all(o["blocked"] for o in opts):
         # Plus rien a choisir (ce sur quoi elle portait a disparu) : la carte
         # s'en va, et le journal le dit (jamais une carte qui ne part plus).

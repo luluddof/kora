@@ -496,3 +496,38 @@ def test_a_cache_of_her_people_in_reach_is_named_and_the_advice_comes_true(monke
         sim.tick(st)
         assert sim.band_hunger(st, band) != "famine", (band.stock, cache.store)
     assert cache.store < 900.0 * (1 - sites.CACHE_ROT) ** 40, "elle a mange la cache"
+
+
+def test_the_advice_marker_stays_while_its_land_still_works(monkeypatch):
+    """2026-12-11, tour 8 bis (le testeur B : le rond du conseil a glisse de
+    deux lieux entre la semaine 12 et la semaine 14, la bande immobile ;
+    l'epuisement des lieux change un peu chaque semaine, et l'ordre des terres
+    les moins maigres avec lui). Le plan refait essaie d'abord le lieu de son
+    conseil d'avant (situations._old_aims) : s'il vaut encore, le repere ne
+    bouge pas."""
+    st, play, band = _two_lands()
+    _no_events(monkeypatch, st)
+    prov = bands.provisions(st, band)
+    tid = band.tribe_id
+    # Sans plan d'avant : la terre la moins maigre, la plus proche.
+    st.__dict__.get("_winter_plan", {}).pop(tid, None)
+    plan = situations.drain(situations.plan_steps(st, tid, steady=True))
+    tip = plan[band.id][0]
+    assert tip["kind"] == "lieu", tip
+    first = tip["marks"][0]["hex"]
+    # Une autre terre qui vaut aussi (loin de la premiere).
+    other = situations.drain(situations._land_search_steps(st, band, prov, [first]))
+    assert other is not None and other["hex"] != first
+    kept = situations.drain(situations._land_search_steps(st, band, prov, (), (other["hex"],)))
+    assert kept is not None and kept["hex"] == other["hex"], "le lieu d'avant, essayé d'abord"
+    # Le plan d'avant l'envoyait a l'autre terre : le plan refait la garde.
+    exact, coarse, old = st.__dict__["_winter_plan"][tid]
+    moved = {**tip, "marks": [{**tip["marks"][0], "hex": other["hex"]}]}
+    st.__dict__["_winter_plan"][tid] = (exact, coarse, {**old, band.id: [moved]})
+    plan = situations.drain(situations.plan_steps(st, tid, steady=True))
+    assert plan[band.id][0]["marks"][0]["hex"] == other["hex"], "le repère ne bouge pas tant qu'il vaut"
+    # La nouvelle du monde (situations._risks_steps) fait son plan sans lire
+    # celui que l'ecran a garde : la partie ne depend pas de l'ecran.
+    st.__dict__["_winter_plan"][tid] = (exact, coarse, {**old, band.id: [moved]})
+    plan = situations.drain(situations.plan_steps(st, tid))
+    assert plan[band.id][0]["marks"][0]["hex"] == first, "le monde : la terre de son propre plan"
