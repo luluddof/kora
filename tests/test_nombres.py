@@ -1677,7 +1677,10 @@ def test_the_risk_news_counts_down_or_leaves():
     note(st, LogKind.SURVIE, f"{situations.DISETTE_HEAD}le texte d'il y a quinze semaines.", to=st.viewer, detail="Le détail d'alors.")
     _frames(play, 1)
     toast = next(t for t in play.toasts if t["text"].startswith(situations.DISETTE_HEAD))
-    assert toast["tip"] == "Le détail d'alors.", toast
+    # Des sa venue, elle dit la prevision de l'ecran, en une ligne qui tient
+    # (2026-12-12, le testeur de non-regression 2 : la ligne du journal
+    # nommait chaque bande et se coupait ; Play._disette_words).
+    assert toast["tip"] == risk and "quinze" not in toast["text"], toast
     play._week_done()
     # Les images qui suivent prennent l'image de la semaine finie (un travail
     # du TickRunner, l'ecran fige en attendant : 2026-12-08, cinquieme tour).

@@ -3165,3 +3165,121 @@ le depart) ; et la memoire de l'ecran ne regardait que la bande elle-meme.
     l'avertissement (pas d'annonce de plus) ; Journal ouvert, la nouvelle de
     deux bandes est coupee en bas (« −20 en hi… ») ; une fiche sans
     campement garde une ligne vide (l'interface).
+
+10.21 LA PROMESSE DES PREMIERS MORTS, ET LA DISETTE DE PLUSIEURS BANDES
+      (2026-12-12, l'agent des nombres, sur 24327c9, branche essai/nombres5 ;
+      le testeur aveugle de non-regression 2, la 0.35.0 contre la fusion du
+      tour 8 quater, les memes ordres dans les deux)
+    Pourquoi nos verifications ne le voyaient pas : les tests de l'arret
+    des morts partaient d'UNE bande, ou de deux averties ensemble ; aucun
+    ne partait d'une bande nommee a l'arret d'UNE AUTRE plusieurs semaines
+    avant ses morts, ni d'une fin de semaine faite le temps deja arrete.
+    Et la ligne des Reglages n'etait comparee a rien de ce que le jeu fait.
+    1. DEFAUT 1, UNE PROMESSE NON TENUE. partie_an6, vitesse 1 : le clan de
+       Nearsen perd 9 personnes (an 7 sem. 1 a 4) sans un arret, de l'an 6
+       sem. 52 (une carte) a l'an 7 sem. 17 (la faim d'un autre clan) ; les
+       Reglages promettaient « les premiers morts ». (La 0.35.0 ne
+       s'arretait pas non plus : pas pire, mais promis.) Dans an6b (vitesse
+       5, sans geste), le meme clan avait son arret a sa premiere mort.
+       LA CAUSE (rejouee par la sonde nb5/sonde.py, la vraie boucle
+       partie.Play sur une copie de partie_an6, les gestes du testeur ; les
+       memes arrets que lui : an 6 s21, s37, s49, s52, an 7 s17) : un arret
+       qui NOMMAIT une bande dont les morts venaient dans GROUP_LEFT (4)
+       semaines prenait l'arret de ses morts (hunger_warned « dying »), dans
+       les deux chemins de Play._hunger_warning : le regroupement (une
+       autre bande, une carte) et l'annonce elle-meme (« dead_now » comptait
+       des morts dans 4 semaines comme commencees). A l'an 6 s49, l'arret de
+       l'annonce de Nearsen (ses morts dans 4 semaines) l'a marque ainsi ;
+       a s52, la carte n'a pas dit « + faim » (deja « dying ») ; ses morts
+       ont commence a l'an 7 s1 en silence. Dans an6b, aucun arret ne tombait
+       dans les 4 semaines avant ses morts : d'ou la difference.
+       LA MEME FAMILLE, CHERCHEE AILLEURS (un arret promis perdu quand deux
+       causes tombent ensemble) : une semaine dont un ordre a ete applique
+       se finit meme le temps arrete (sim.TickRunner) ; sa fin de semaine
+       calculait la faim, marquait les bandes averties, puis rendait la main
+       parce que le temps etait arrete : l'annonce etait perdue pour
+       toujours. Et, vu en jouant : l'arret de l'an 6 s49 nommait aussi le
+       clan de Nemaemae, dont les 7 morts commencaient la semaine d'apres,
+       mais sa bulle et son clic menaient a Nearsen (« la faim s'annonce »).
+       LA CORRECTION (partie.py, interface : rien de la simulation) :
+       - HUNGER_TOLD_BEFORE = 1 : etre nommee a un arret (« told ») ne dit
+         d'avance que des morts qui commencent LA SEMAINE D'APRES ; les
+         premiers morts de chaque bande arretent le temps, une fois par faim,
+         sinon (« Arrêt : la faim tue »). Pas deux arrets a une semaine
+         d'ecart (la regle du tour 8 ter reste).
+       - La cause d'un arret est celle dont les morts ont commence, sinon
+         celle dont les premiers morts viennent la semaine d'apres (sa bulle :
+         « Arrêt : premiers morts dans 1 sem. », Renderer.pause_soon, Play.
+         _deaths_next_week ; le clic y mene), sinon l'annonce la plus pressee.
+       - La fin de semaine faite le temps arrete (le joueur, un grand
+         ecran, « Rien à l'étude ») dit la faim qu'elle trouve (« Pause :
+         faim ») ; sous une carte ou le tutoriel, elle attend son tour
+         (famine_pending, « décision + faim »).
+       - Les Reglages disent ce que le jeu fait : « Annonce, aggravation,
+         premiers morts de chaque bande (ou 1 sem. avant). » (425 px ; la
+         ligne tient). Le README aussi.
+    2. DEFAUT 2, LA NOUVELLE « DISETTE » DE PLUSIEURS BANDES. « Disette :
+       Nemaemae, −13 en hiver ; Nearsen, −11… » coupee en bas a droite, et
+       dans sa bulle « −11 en hiver Le clan de Nemaemae : … » (la ligne
+       coupee et le detail colles sans point : Renderer.draw_toasts). En 0.35.0
+       elle ne nommait qu'une bande et tenait. Corrige : la nouvelle a ses
+       formes (situations.disette_news), la ligne prend la premiere qui tient
+       (toast["forms"], Renderer.draw_toasts) : une bande, « Disette : le clan
+       de Nemaemae, −13 en hiver », puis sans « le clan de », puis sans le
+       moment ; plusieurs, « Disette : 2 bandes, −24 en hiver » (le moment
+       s'il est le meme pour toutes, sinon « à venir »), puis « Disette : 2
+       bandes, −24 ». La bulle dit chaque bande (qui, quand, combien, le
+       conseil). Une ligne coupee et son detail font deux phrases
+       (render.sentence_then), pour toute nouvelle a detail (la jointure est
+       commune) ; les autres textes qui listent des bandes (la ligne du
+       Journal, qui passe a la ligne ; le detail de la Disette, une phrase
+       finie par bande ; « aussi cueillis par X et Y » ; la bulle de l'arret,
+       qui compte) les separent deja. Le Journal garde sa
+       ligne qui nomme chaque bande (la simulation l'ecrit : l'empreinte ne
+       change pas).
+    COMMENT C'EST VERIFIE.
+    JOUE (tools/partie_pilotee.py, 1536 x 864, deux fois, sur des copies de
+    partie_an6 dans _testeurs/nombres5/jeu_an6 et jeu_an6_b ; les ordres du
+    testeur : Continuer, la bande de Nearsen choisie, S, la moitie en marche
+    arretee, vitesse 1, Espace a chaque arret, la carte de l'an 6 s52
+    repondue par son choix 1 ; les images regardees) :
+      - jeu_an6_b 0025 : « Disette : 2 bandes, −24 en hiver », entiere (chez
+        le testeur, 0025 : « … ; Nearsen, −11… ») ; jeu_an6 0027 : sa bulle,
+        une phrase par bande ; 0051 et jeu_an6_b 0052 : Journal ouvert, la
+        nouvelle d'une bande prend sa forme courte (« Disette : Nemaemae, −3
+        au printemps »), sans « … ».
+      - jeu_an6_b 0029 : les Reglages, la ligne nouvelle, entiere.
+      - jeu_an6_b 0037 (an 6 s49) : « Arrêt : premiers morts dans 1 sem. (2
+        bandes) », le clic mene au clan de Nemaemae ; 0 mort avant cet arret
+        (ses 7 morts : an 6 s50 a 52, sans second arret).
+      - jeu_an6_b 0040, 0044, 0046 (an 6 s52) : « Pause : décision + faim »,
+        la carte repondue, « Arrêt : premiers morts dans 1 sem. », le clic
+        mene au clan de Nearsen (« vide en hiver (1 sem.) ») ; 0 mort avant
+        cet arret (ses 9 morts : an 7 s1 a 4, sans second arret ; 0049 : « La
+        faim tue : 3 morts cette semaine », le temps tourne). Avant : ces 9
+        morts sans un arret, la carte de s52 sans « + faim ».
+      - jeu_an6_b 0052 : le Journal (Famine : 9 morts, Nearsen, an 7 s1 a 4 ;
+        7 morts, Nemaemae, an 6 s50 a 52), l'arret suivant a l'an 7 s17.
+      - an6b (vitesse 5, sans geste ; la sonde, pas a la souris) : arrets a
+        la premiere mort du clan de Diar (an 6 s49) et du clan de Nearsen (an
+        6 s52, « la faim tue »), comme le testeur l'avait vu ; inchange.
+    TESTE : tests/test_les_premiers_morts.py (7 ; chacun echoue sur 24327c9
+    et passe apres : la bande nommee trois semaines avant ses morts, la
+    semaine d'apres, la cause de l'arret, la pause du joueur en fin de
+    semaine, la Disette de deux bandes, le point de la bulle, la ligne des
+    Reglages) ; test_la_faim_dite (une bande nommee deux semaines avant ses
+    morts est « told », plus « dying ») et test_nombres (la nouvelle
+    « Disette » dit la prevision de l'ecran des sa venue, plus la ligne du
+    journal jusqu'a la fin de la semaine) mis a la regle.
+    L'EMPREINTE : IDENTIQUE (robot 417 semaines, idle 313) : rien de la
+    simulation ne change, pas meme le Journal.
+    PAS joue dans l'exe a la souris (consigne : pas de computer-use).
+    CE QUI RESTE : l'arret qui dit les premiers morts une semaine avant ne
+    revient pas quand ils tombent (une fois par bande et par faim) : 9 morts
+    ensuite sans un autre arret, comme voulu ; la bulle de l'arret perd le
+    nom quand le conseil est long (« [Clic] y aller · Scinder : une moitié
+    à chaque repère » : le clic et la colonne de gauche disent qui) ;
+    relancer « décision + faim » par Espace sans repondre perd la faim (dit
+    par l'etiquette) ; vu en passant, deja chez le testeur : a l'an 6 s21 la
+    colonne de gauche n'a pas d'alerte pour le clan de Nearsen que la
+    Disette nomme (« gardez-le ici »).

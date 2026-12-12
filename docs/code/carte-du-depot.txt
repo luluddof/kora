@@ -670,16 +670,16 @@ ETAGE 5  LES SYSTEMES
       GrandsTravaux, RouteDuSel, Chefferies, Surproduction, Effondrement,
       Revolte, RevolteTributaires
     fonctions : in_zone, zone_bands, price_mult, route_mult, short_who,
-      disette_shown_parts, disette_shown, disette_text, menaced, disette_hits,
-      disette_parts, dead_moment, low_when, starving_moment, when_empty,
-      drain, cap_weeks, full_reserve, better_land, plan_of, winter_plan,
-      plan_weeks, plan_keys, plan_due, hide_old_plan, plan_rev, plan_steps,
-      split_orders, winter_tips, tip_head, advice_line, loss_words,
-      food_warning_head, food_warning_text, larder_words, low_words,
-      sharers_line, sharers_words, effect_ids, effect_specs, active, of_tribe,
-      find, grant_effect, join, monthly, monthly_steps, week_end,
-      week_end_steps, risks_of, action_block, act, ranking, months_left,
-      effect_lines, to_json, from_json, copy_all
+      disette_shown_parts, disette_news, disette_shown, disette_text, menaced,
+      disette_hits, disette_parts, dead_moment, low_when, starving_moment,
+      when_empty, drain, cap_weeks, full_reserve, better_land, plan_of,
+      winter_plan, plan_weeks, plan_keys, plan_due, hide_old_plan, plan_rev,
+      plan_steps, split_orders, winter_tips, tip_head, advice_line,
+      loss_words, food_warning_head, food_warning_text, larder_words,
+      low_words, sharers_line, sharers_words, effect_ids, effect_specs,
+      active, of_tribe, find, grant_effect, join, monthly, monthly_steps,
+      week_end, week_end_steps, risks_of, action_block, act, ranking,
+      months_left, effect_lines, to_json, from_json, copy_all
     constantes : MONTH, YEAR, CRISE, CONJONCTURE, KEEP_ENDED, ALL_TERRAINS,
       PASSAGE_MEAT, EFFONDREMENT_DEPTH, DISETTE_HEAD, MOMENTS, LAND_LOOK,
       LAND_EVERY, LAND_TRIES, LAND_CHUNK, PLAN_SPREAD, LAND_APART, PLAN_PATHS,
@@ -993,10 +993,10 @@ ETAGE -  l'interface (pygame)
       CRISIS_OVER_TAIL, BASE_NEWS, AUTOSAVE_SECONDS, PLAN_FRAME_TARGET,
       PLAN_BUDGET_MIN, PLAN_BUDGET_MAX, PLAN_REST_AFTER, PLAN_REST_MAX,
       PLAN_STALE_S, PAUSE_PREFS, SCREEN_WORDS, PAUSE_WHY, HUNGER_REARM_WEEKS,
-      HUNGER_GONE_WEEKS, HUNGER_WORSE_MIN, PAUSE_GROUP_WEEKS, GROUP_LEFT,
-      RESUME_GUARD, TREE_AHEAD_AFTER, STOP_TOLD, STOP_SEEN_S, RESUME_KEYS,
-      TAG_READ_S, SPEED_RESUMES, GHOST_CLICK, HOVER_GO_REST,
-      GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
+      HUNGER_GONE_WEEKS, HUNGER_WORSE_MIN, HUNGER_TOLD_BEFORE,
+      PAUSE_GROUP_WEEKS, GROUP_LEFT, RESUME_GUARD, TREE_AHEAD_AFTER,
+      STOP_TOLD, STOP_SEEN_S, RESUME_KEYS, TAG_READ_S, SPEED_RESUMES,
+      GHOST_CLICK, HOVER_GO_REST, GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
 
   partie_carte.py
     LA PARTIE A L'ECRAN, COTE CARTE : la souris sur la planete, le clavier,
@@ -1025,8 +1025,8 @@ ETAGE -  l'interface (pygame)
     fonctions : finder_word, card_rest_rows, band_gauges, attachment_tip,
       band_slot, band_chips, chip_rows, draw_chips, learnable_now,
       shown_people, shown_count, shown_inspect, retake_cases, hud_date,
-      card_view, hud_accounts, band_who_fr, band_place_fr, season_tip,
-      draw_age_tip, journal_height, draw_journal
+      card_view, hud_accounts, sentence_then, band_who_fr, band_place_fr,
+      season_tip, draw_age_tip, journal_height, draw_journal
     constantes : TAB_ICONS, SEASON_ICONS, KIND_ICONS, BAND_ICONS,
       MAP_MODE_ICONS, SEASON_FR, INSPECT_MAX_W, PAUSE_GAP, STOP_FLASH,
       STOP_PREFS_HINT, FINDER_OUT, FINDER_KEY, FINDER_LABEL, FINDER_MARGIN,
@@ -1819,6 +1819,8 @@ ETAGE -  l'interface (pygame)
                               testeurs de la 0.34 ont vu),
   test_les_gestes_et_les_comptes.pyLes gestes qui ne font pas ce qu'ils
                               disent, les comptes qui comptent deux fois
+  test_les_premiers_morts.py  Les premiers morts de chaque bande arretent le
+                              temps ; la nouvelle « Disette »
   test_log.py                 Le journal (log.py) : les dernieres lignes et
                               leurs filtres, ce que le
   test_map_clicks.py          Les clics sur la carte : un pays clique sans

@@ -3528,7 +3528,13 @@ class Renderer:
             # 7, le testeur : le risque de disette en cinq lignes) : le detail
             # se lit au survol (plus bas : theme.cut_at).
             lines_max = 1 if toast.get("tip") else most
-            if lines_max == 1 and f.size(text)[0] > text_w:
+            forms = toast.get("forms") or ()
+            if forms:
+                # SES FORMES, LA PREMIERE QUI TIENT (2026-12-12, le testeur de
+                # non-regression 2 : « Disette : Nemaemae, −13 en hiver ;
+                # Nearsen, −11… ») : situations.disette_news.
+                text = next((s for s in forms if f.size(s)[0] <= text_w), forms[-1])
+            elif lines_max == 1 and f.size(text)[0] > text_w:
                 # Trop longue (un nom long) : sans "le clan de" (situations.short_who).
                 text = _situations.short_who(text)
             # Les lignes d'une nouvelle, gardees (une memoire bornee) : la
@@ -3614,7 +3620,10 @@ class Renderer:
             self.screen.blit(layer, (x - 6, y - 3))
             tip = str(toast.get("tip") or "")
             if lines and lines[-1].endswith("…"):
-                theme.cut_at(self.screen, (x, y, cw, th), str(toast.get("text", "")) + (f" {tip}" if tip else ""))
+                # La ligne entiere, puis le detail : une phrase finie avant
+                # l'autre (2026-12-12, le testeur de non-regression 2 : « −11
+                # en hiver Le clan de Nemaemae : … », le point manquait).
+                theme.cut_at(self.screen, (x, y, cw, th), sentence_then(str(toast.get("text", "")), tip))
             elif tip:
                 theme.cut_at(self.screen, (x, y, cw, th), tip)
             # Ce qui se voit (coupe au bord du bloc pendant qu'elle glisse) :
@@ -4148,7 +4157,10 @@ class Renderer:
             hint = getattr(self, "pause_hint", "") or ""
             more = int(getattr(self, "pause_more", 0) or 0)
             # Ses morts commencent (2026-12-11, tour 8 : Play.hunger_dying).
-            head = "Arrêt : la faim tue" if getattr(self, "pause_dying", False) else "Arrêt : la faim s'annonce"
+            # Ses premiers morts la semaine d'apres (2026-12-12 : partie.
+            # HUNGER_TOLD_BEFORE, cet arret est celui de ses morts).
+            head = "Arrêt : la faim tue" if getattr(self, "pause_dying", False) else (
+                "Arrêt : premiers morts dans 1 sem." if getattr(self, "pause_soon", False) else "Arrêt : la faim s'annonce")
             title = head + (f" ({more + 1} bandes)" if more else "")
             # LE CONSEIL EN ENTIER (2026-12-12, tour 8 quater, le testeur B :
             # « Scinder : une moitié au r… », le conseil coupe), ET TROIS
@@ -4828,6 +4840,19 @@ def _hud_badge(surf, x: int, y: int, n: int, color, bad: bool) -> None:
     pygame.draw.rect(surf, color, rect, border_radius=7)
     pygame.draw.rect(surf, C.nuit, rect, 1, border_radius=7)
     surf.blit(f.render(text, True, C.nuit), (rect[0] + (w - f.size(text)[0]) // 2, y))
+
+
+def sentence_then(text: str, more: str) -> str:
+    """Une ligne puis son detail dans une meme bulle : la ligne finie par un
+    point si elle n'a pas sa ponctuation (2026-12-12, le testeur de
+    non-regression 2 : « −11 en hiver Le clan de Nemaemae : … ») ; la ligne
+    seule sans detail."""
+    text, more = text.rstrip(), more.strip()
+    if not more:
+        return text
+    if text and text[-1] not in ".!?…:":
+        text += "."
+    return f"{text} {more}" if text else more
 
 
 def band_who_fr(state, band) -> str:
