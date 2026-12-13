@@ -1801,6 +1801,26 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
   Mis de cote (ne pas le coder sans qu'il le redemande) :
   - 1A les voix du peuple et les coutumes
     (2026-10-02-voix-et-coutumes-detail.txt).
+  - DEFAUTS-0.36 les defauts qui restent apres la 0.36.1, deja la en
+    0.35.0 (sa demande le 2026-12-13 : "notes-les juste de cote") :
+    1. apres une partie, un voile pale coupe net en haut du globe de l'ecran
+       titre (les saisons du monde quitte ; render_menu.title_planet sans
+       saison ne suffit pas, rejoue ; piste : globe_gpu partage l'envoi des
+       saisons entre la partie et le menu) ;
+    2. F3 se dessine par-dessus l'arbre des savoirs et cache ce que demande
+       un savoir ;
+    3. un double clic sur Passer (tutoriel) saute deux etapes ;
+    4. a l'etape des Savoirs du tutoriel, Suivant ferme l'arbre et un second
+       clic au meme endroit envoie la bande marcher ;
+    5. une page du Journal reste a moitie vide quand la ligne suivante est
+       trop longue pour tenir ;
+    6. le menu d'Echap et la carte, ouverts sous la souris immobile,
+       n'allument rien et n'ouvrent pas de bulle avant qu'elle bouge (voulu,
+       mais un testeur l'a trouve muet) ;
+    7. deux essais trop justes pour une machine 8 fois plus rapide (la
+       publication echouerait si celle de GitHub le devenait) :
+       docs/code/ajouter-un-systeme.txt, regle 4.1 « UN ESSAI NE DEPEND PAS
+       DE LA VITESSE DE LA MACHINE ».
   Refuse (ne pas le reproposer sans raison neuve) :
   - signer l'exe (SignPath) ; la mini-carte de l'arbre ; l'eclairage de la
     chaine d'un savoir ; "dresser une pierre" ; une FIN de partie ("je ne
