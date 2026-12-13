@@ -2565,3 +2565,25 @@ par geste : il voit ce qui a ete perdu.
   - Seule l'interface est touchee (render.py, render_tech.py,
     render_tutoriel.py, partie_ecrans.py). tools/empreinte.py check
     empreinte.json : IDENTIQUE.
+
+17.7 « SUIVANTE » QUAND LA BANDE CHOISIE EST SOUS SA FICHE (PETIT, AJOUTE)
+  Trouve par le troisieme testeur de comparaison (partie_an6, deux fois sur
+  deux) : la bande choisie sous sa propre fiche, son repere « Tab votre
+  clan » dessine ; UN clic sur « Suivante » faisait glisser la camera vers
+  ELLE et la fiche restait la sienne ; il fallait un second clic. En 0.35.0
+  (la fiche changeait de cote, pas de repere), un clic suffisait.
+  - La cause : le bouton et la touche Tab passaient par le meme ordre
+    (partie_carte.band_action "next"), qui va d'abord a la bande du repere
+    (renderer.finder) ; depuis la fiche fixe, ce repere peut etre celui de la
+    bande choisie elle-meme.
+  - La correction : le bouton de la fiche (band_action(..., button=True))
+    choisit toujours la bande suivante, comme son nom et sa bulle le
+    disent ; Tab tient la promesse du repere (« Clic ou Tab : y aller »).
+  - Verifie : JOUE (tools/partie_pilotee.py, 1536x864, une copie de
+    partie_an6, les gestes du testeur : Continuer, l'alerte de Nearsen, S,
+    glisser 1000,250 -> 500,430 ; le clan de Nemaemae sous sa fiche, son
+    repere sous elle ; un clic sur Suivante : la fiche est celle du clan de
+    Nearsen, la camera le montre) ; TESTE
+    (tests/test_ce_qu_on_voit_reperes.py : le bouton echoue sur le code
+    d'avant et passe ; Tab va a la bande du repere, sur les deux).
+

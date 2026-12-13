@@ -180,3 +180,44 @@ def test_the_marker_shows_its_band_after_each_change_of_state():
             assert not theme.overlap(rect, box), (name, rect)
             assert rect[0] - UNDER_TAB_REACH <= x <= rect[0] + rect[2] + UNDER_TAB_REACH, (name, rect, x)
     assert shown, "la bande choisie est passée sous sa fiche au moins une fois"
+
+
+def _chosen_under_its_card():
+    """La bande choisie sous sa fiche, son repere « Tab votre clan » dessine,
+    ses deux voisines a l'ecran."""
+    st, play, band, other, third = _three_bands()
+    r = play.renderer
+    pygame.mouse.set_pos((W // 2 + 300, 160))
+    _frames(play, 3)
+    box = r.band_hits["box"]
+    _pawn_at(play, band, (box[0] + 300, box[1] + 70))
+    _put(play, other, (W // 2 + 200, 200))
+    _put(play, third, (W // 2 + 260, 260))
+    pygame.mouse.set_pos((W // 2 + 300, 160))
+    _frames(play, 30)
+    assert r.finder is not None and r.finder[1] == band.id, "le repère de la bande cachée sous sa fiche"
+    return st, play, band
+
+
+def test_next_on_the_card_chooses_the_next_band_even_when_the_chosen_one_is_under_its_card():
+    """« Suivante » quand la bande choisie est sous sa fiche (2026-12-13, le
+    testeur de la 0.36.0, deux fois sur deux) : un clic sur le bouton faisait
+    glisser la camera vers ELLE (son repere dit « Tab ») et la fiche restait
+    la sienne ; il fallait un second clic. En 0.35.0 un clic suffisait. Le
+    bouton dit « la bande suivante » : un clic la choisit."""
+    from test_corrections_testeur import _click
+
+    st, play, band = _chosen_under_its_card()
+    x, y, w, h = play.renderer.band_hits["buttons"]["next"]
+    _click(play, (x + w // 2, y + h // 2))
+    assert play.selected is not None and play.selected != band.id, "un clic sur Suivante choisit la bande suivante"
+
+
+def test_tab_keeps_the_promise_of_the_marker():
+    """Le repere dit « Clic ou Tab : y aller » : Tab va a la bande cachee
+    sous sa fiche (elle reste choisie et la camera la sort de dessous)."""
+    st, play, band = _chosen_under_its_card()
+    _key(play, pygame.K_TAB, "\t")
+    _frames(play, 60)
+    assert play.selected == band.id, "Tab va à la bande du repère"
+    assert play.renderer.finder is None or play.renderer.finder[1] != band.id, "elle n'est plus cachée sous sa fiche"

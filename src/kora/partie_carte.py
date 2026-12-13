@@ -843,16 +843,23 @@ class MapInput:
 
     # --- les ordres --------------------------------------------------------
 
-    def band_action(self, action: str, band_id=None) -> None:
+    def band_action(self, action: str, band_id=None, button: bool = False) -> None:
         target = self.selected if band_id is None else band_id
         if action == "next":
             # La bande cachee (son repere au bord de la planete dit "Tab") :
-            # Tab y va ; sinon, la bande suivante.
-            hidden = getattr(self.renderer, "finder", None)
+            # Tab y va ; sinon, la bande suivante. LE BOUTON « SUIVANTE » DE
+            # LA FICHE (button) CHOISIT TOUJOURS LA SUIVANTE (2026-12-13, le
+            # testeur de la 0.36.0 : la bande choisie sous sa propre fiche, son
+            # repere dit « Tab votre clan » ; un clic sur Suivante allait
+            # d'abord a ELLE, la fiche restait la sienne, il fallait un second
+            # clic ; en 0.35.0, un clic suffisait). Le bouton dit « la bande
+            # suivante » : c'est elle qu'il donne ; Tab, lui, tient la promesse
+            # du repere (« Clic ou Tab : y aller »).
+            hidden = None if button else getattr(self.renderer, "finder", None)
             if hidden is not None:
                 self.find_band(hidden[1])
                 return
-            if self.selected is not None and self.band_unseen(self.selected):
+            if not button and self.selected is not None and self.band_unseen(self.selected):
                 # La bande choisie sous une fenetre ouverte (pas de repere
                 # sur un panneau) : Tab y va d'abord (2026-12-11, huitieme
                 # tour, le testeur A : Tribu ouverte, Tab allait a la suivante).
@@ -1550,7 +1557,7 @@ class MapInput:
                 self.halt_band()
                 return None
             if card in orders.ACTIONS:
-                self.band_action(card)
+                self.band_action(card, button=True)
                 return None
             if card == "card":
                 return None
