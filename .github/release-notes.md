@@ -33,6 +33,9 @@ moins bien.
 en haut ; F3 se dessine sur l'arbre ; un double clic sur *Passer* saute deux étapes ; à l'étape des Savoirs du
 tutoriel, un second clic juste après *Suivant* peut envoyer la bande marcher.
 
+(0.36.1) La 0.36.0 n'a pas été publiée (deux tests ont échoué au moment de la construction) : la 0.36.1 est la
+même, corrigée.
+
 ## Dans la 0.35 : le temps qui obéit, des chiffres qui disent vrai
 
 - **En pause, rien ne passe.** Une semaine commencée au moment où vous arrêtez le temps se défait, et se refait la

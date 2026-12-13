@@ -232,17 +232,25 @@ def test_a_menu_opened_under_a_still_mouse_takes_no_click():
     assert theme.mouse_note_shown()
 
 
-def test_a_window_opening_under_a_still_mouse_lights_nothing():
+def test_a_window_opening_under_a_still_mouse_lights_nothing(monkeypatch):
     """Une fenetre (Tribu, par sa touche) ouverte sous la souris immobile :
     tant qu'elle n'a pas bouge, ce qui est dessous ne s'allume pas
-    (fenetres.pointer : loin) et un clic dedans ne fait rien."""
+    (fenetres.pointer : loin) et un clic dedans ne fait rien.
+    Fermee depuis plus de STILL_GONE secondes, elle s'ouvre de nouveau : le
+    test donne cette seconde a l'horloge des fenetres (fenetres._now) ; ses
+    images ne prennent pas de temps reel (2026-12-13 : sur la machine de
+    GitHub, plus rapide, 30 images duraient moins de 0,25 s et la fenetre
+    rouverte comptait pour la meme)."""
     st, play, band, other = _two_bands()
     r = play.renderer
+    clock = [100.0]
+    monkeypatch.setattr(fenetres, "_now", lambda: clock[0])
     play.side_panel = "tribu"
     _frames(play, 3)
     box = r.side_hits["box"]
     play.side_panel = None
     _frames(play, 30)
+    clock[0] += 1.0
     at = (box[0] + box[2] // 2, box[1] + box[3] // 2)
     pygame.mouse.set_pos(at)
     _frames(play, 2)

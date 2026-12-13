@@ -2757,8 +2757,12 @@ def test_stops_less_than_a_season_apart_come_together(monkeypatch):
     _run(play, 10)
     assert st.clock.paused and play.pause_why == ("decision", fired[2]) and st.tick_count == 2
     _answer(monkeypatch, play, fired[2])
-    _wait(play)
+    # Decidee, la carte relance le temps : il tourne. N'attendre (la garde
+    # d'Espace) que s'il est arrete : attendre pendant qu'il tourne laissait
+    # passer des semaines selon la vitesse de la machine (2026-12-13 : sur
+    # celle de GitHub, l'arret de la fin de la saison venait pendant l'attente).
     if st.clock.paused:
+        _wait(play)
         _space(play)
     # Les cartes des semaines 5 et 8 attendent : pas d'arret avant la fin de la saison.
     done = _run(play, group + 5)

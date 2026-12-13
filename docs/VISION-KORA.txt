@@ -1503,7 +1503,9 @@ lente, bandes dessinees petites a taille fixe.
     « Suivante » qu'il fallait cliquer deux fois, le Journal filtre qui
     fondait deux hivers. Tout corrige ; un voile sur le globe du menu,
     trouve aussi, est deja en 0.35.0 (rejoue avec le meme geste). La 0.36.0
-    est publiee le 2026-12-13.
+    n'a pas ete publiee (deux essais ont echoue sur la machine de GitHub, plus
+    rapide : ils attendaient en temps reel) ; la 0.36.1, la meme, est publiee
+    le 2026-12-13.
   - LA METHODE, deux lecons : la suite des tests en un seul processus
     montait a 15-18 Go et faisait tomber la machine (ce qu'une partie d'essai
     met a part, gc.freeze, n'etait jamais rendu) ; des essais du tutoriel
@@ -1580,7 +1582,7 @@ lente, bandes dessinees petites a taille fixe.
 (Tenu a jour a la fin de chaque chantier. Les REGLES DU CODE nees des
 chantiers sont dans docs/code/ajouter-un-systeme.txt, section 4.)
 
-Version du jeu : 0.36.0
+Version du jeu : 0.36.1
 
 Fait le 2026-10-16 (0.21.0) : notes justes et tenues (tools/notes.py),
 decoupage (troupes, batiments, guerre, partie*), moteur du temps (semaine en
@@ -1671,7 +1673,8 @@ tour (rien ne se decide sans avoir ete montre, la camera jamais seule, la
 faim qui arrete quand un geste sert, la moitie qui part apres Scinder, un
 seul nombre partout, les bulles contre la souris, la fiche a places fixes) ;
 la 0.35.0 porte tout le travail depuis le 2026-12-03, sauf l'optimisation.
-Fait du 2026-12-11 au 13 (0.36.0, publiee le 2026-12-13) : le huitieme
+Fait du 2026-12-11 au 13 (0.36.1, publiee le 2026-12-13 ; la 0.36.0 avait
+echoue sur deux essais a la construction) : le huitieme
 tour, en quatre passes, chacune rejouee par deux testeurs aveugles : les
 gestes qui font ce qu'ils montrent (Scinder, Deposer, Arreter, un clic sur
 sa bande, Suivante), la faim dite juste et qui arrete le temps aux premiers

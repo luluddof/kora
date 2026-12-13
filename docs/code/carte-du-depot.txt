@@ -1,7 +1,7 @@
 CARTE DU DEPOT - KORA
 (doc de code, pas de design de jeu)
 
-A jour pour la version : 0.36.0
+A jour pour la version : 0.36.1
 Mise a jour : 2026-10-16 (refaite : elle avait derive depuis 0.10 ; ses
 sections 4, 8, 9 et 11 sont maintenant TIREES DU CODE).
 
@@ -1691,6 +1691,8 @@ ETAGE -  l'interface (pygame)
     hachage Python differentes), la vraie carte, un robot par joueur qui ne
     passe que par des ordres (src/kora/essai.py). A la fin, les deux parties
     doivent etre identiques, sans resynchronisation.
+  tools/machine_rapide.py
+    Une machine plus rapide pour les essais : ce qu'ils attendent en temps reel se voit.
   tools/moteur.py
     LE BANC DU MOTEUR : mesurer ce que coutent la semaine et l'image, avant
     de toucher au moteur (et apres, pour prouver le gain).

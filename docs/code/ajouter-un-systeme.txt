@@ -353,6 +353,21 @@ La carte du depot (section 4) donne cet ordre en detail.
     Suivant du precedent, la fiche s'ouvrait dessous et la regle de la
     souris immobile (fenetres.hold_still) refusait le clic, comme elle le
     doit.
+  - UN ESSAI NE DEPEND PAS DE LA VITESSE DE LA MACHINE (2026-12-13 : la
+    0.36.0 n'a pas ete publiee, deux essais echouaient sur la machine de
+    GitHub, plus rapide). Les images d'un essai (Play._frame) ne prennent
+    pas de temps reel ; ce qui se juge en secondes reelles (combien de
+    semaines une image calcule : sim.TickRunner.budget ; une fenetre absente
+    depuis fenetres.STILL_GONE) depend donc de la machine. Un essai n'attend
+    pas (_wait) pendant que le temps du jeu tourne, et donne lui-meme le
+    temps qui passe a l'horloge qu'il juge (monkeypatch de fenetres._now).
+    Le verifier : tools/machine_rapide.py (une machine 20 fois plus rapide).
+    A revoir (2026-12-13) : passent a 4 fois (la machine de GitHub, environ
+    3,5 fois la notre), echouent a 8 fois :
+    test_pause_et_saison::test_at_speed_5_the_news_of_a_finished_week_come_at_once
+    (son budget minuscule, en secondes) et test_une_place_fixe::
+    test_a_card_opening_under_the_mouse_takes_no_reflex_click (« le jeton
+    se voit » apres 120 images).
   - APRES UNE PAUSE VENUE SEULE (2026-12-08, le testeur) : la faim
     n'arrete le temps qu'une fois par bande et par hiver (Play.hunger_warned,
     partie.HUNGER_REARM_WEEKS) ;
