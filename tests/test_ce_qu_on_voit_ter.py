@@ -298,6 +298,19 @@ def test_the_journal_keeps_one_winter_famine_on_one_line_across_the_new_year():
         LogEntry(10, 50, LogKind.SURVIE, raan.format(2), seq=4),
     ]
     assert sum(1 for g in log.group_repeats(far) if "Raan" in g["text"]) == 2, "deux hivers, deux lignes"
+    # Le Journal filtre « Survie » (2026-12-13, le testeur de la 0.36.0) : le
+    # calendrier n'y est pas, rien ne separe les deux hivers ; ils restent
+    # deux lignes (log.REPEAT_GAP), et chacune dit SES morts.
+    survie = [e for e in far if e.kind == LogKind.SURVIE]
+    for newest in (True, False):
+        shown = log.group_repeats(sorted(survie, key=lambda e: e.seq, reverse=newest))
+        assert [g["text"] for g in shown if "Raan" in g["text"]] == (
+            ["Famine : 2 morts dans le clan de Raan.", "Famine : 3 morts dans le clan de Raan."] if newest
+            else ["Famine : 3 morts dans le clan de Raan.", "Famine : 2 morts dans le clan de Raan."]
+        ), "deux hivers, deux lignes, sans le calendrier entre eux"
+    # Le meme hiver, filtre : une ligne (les semaines 50 a 3, une pause de deux semaines comprise).
+    same = [e for e in rows if e.kind == LogKind.SURVIE and "Raan" in e.text]
+    assert len(log.group_repeats(same)) == 1
 
 
 # --- 3 : le repere hors de l'ecran ne ressemble pas au repere ----------------------------------

@@ -157,7 +157,8 @@ ETAGE 1  le temps, les fiches
     fonctions : summable, repeat_key, merged_text, repeat_text, group_repeats,
       log_span, season_fr, shown_text, terrain_fr
     constantes : KIND_RULE, LOG_CAP, FILTER_ALL, FILTERS, REPEAT_BACK,
-      CALENDAR_KINDS, CALENDAR_GAP, SEASON_THE, SEASON_FROM, SEASON_TOWARD
+      CALENDAR_KINDS, CALENDAR_GAP, REPEAT_GAP, SEASON_THE, SEASON_FROM,
+      SEASON_TOWARD
 
   resources.py
     Ressources du pays : des couches continues sur toute la planete.

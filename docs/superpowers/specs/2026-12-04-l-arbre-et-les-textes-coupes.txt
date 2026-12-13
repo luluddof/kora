@@ -2587,3 +2587,25 @@ par geste : il voit ce qui a ete perdu.
     (tests/test_ce_qu_on_voit_reperes.py : le bouton echoue sur le code
     d'avant et passe ; Tab va a la bande du repere, sur les deux).
 
+17.8 LE JOURNAL FILTRE FONDAIT DEUX HIVERS EN UNE LIGNE (PETIT, AJOUTE)
+  Le troisieme testeur de comparaison (partie_an6, Journal, filtre
+  « Survie ») : « an 5 sem. 48 à an 7 sem. 6 · 21 fois : Famine : 31 morts
+  dans le clan de Diar » ; on ne lisait plus combien etaient morts CET hiver,
+  ni quand. En 0.35.0, une ligne par semaine.
+  - La cause : deux lignes de la meme famine ne restaient a part que si une
+    ligne du calendrier etait entre elles (log.CALENDAR_GAP, tour 8 ter) ;
+    le filtre « Survie » ne montre pas le calendrier.
+  - La correction : une ligne ne rejoint un groupe qu'a log.REPEAT_GAP (8)
+    semaines au plus de lui, filtre ou pas : un hiver, une ligne.
+  - Verifie : TESTE (tests/test_ce_qu_on_voit_ter.py : deux hivers sans le
+    calendrier entre eux restent deux lignes ; le meme hiver, une) ; les 89
+    essais du Journal passent.
+
+17.9 LE VOILE DU GLOBE AU RETOUR AU MENU : DEJA LA EN 0.35.0
+  Le meme testeur : apres « Menu principal », un voile pale en haut du
+  globe du menu, coupe net. Rejoue sur la 0.35.0 publiee (essai-v035) et sur
+  la nouvelle avec le meme geste (sa_partie, Continuer, Echap, Echap, Menu
+  principal) : le MEME voile, la meme couleur au meme pixel, dans les deux.
+  Pas ajoute ; a regarder plus tard (le menu montre le monde de la partie
+  quittee, ses saisons comprises).
+

@@ -205,17 +205,26 @@ REPEAT_BACK = 3
 # (le meme hiver) ; deux famines d'hivers differents restent deux lignes.
 CALENDAR_KINDS = ("saison",)
 CALENDAR_GAP = 2
+# UN GROUPE EST UN MEME MOMENT, FILTRE OU PAS (2026-12-13, le testeur de la
+# 0.36.0 : au Journal filtre « Survie », les lignes du calendrier n'y sont
+# pas ; rien ne separait deux hivers, et toutes les famines d'une bande
+# tombaient en une ligne « an 5 sem. 48 à an 7 sem. 6 · 21 fois : Famine :
+# 31 morts » ; on ne lisait plus combien etaient morts CET hiver). Une ligne
+# ne rejoint un groupe que si elle tombe a REPEAT_GAP semaines au plus de
+# lui (une famine qui marque une pause dans le meme hiver) ; un autre hiver
+# fait une autre ligne, que le calendrier soit montre ou non.
+REPEAT_GAP = 8
 
 
 def _week_no(entry) -> int:
     return entry.year * 52 + entry.week
 
 
-def _close(e, group) -> bool:
-    """La ligne e touche-t-elle le groupe (a CALENDAR_GAP semaines au plus
-    de sa premiere ou de sa derniere ligne) ?"""
+def _close(e, group, gap: int = CALENDAR_GAP) -> bool:
+    """La ligne e touche-t-elle le groupe (a `gap` semaines au plus de sa
+    premiere ou de sa derniere ligne) ?"""
     t = _week_no(e)
-    return min(abs(t - _week_no(group["first"])), abs(t - _week_no(group["entry"]))) <= CALENDAR_GAP
+    return min(abs(t - _week_no(group["first"])), abs(t - _week_no(group["entry"]))) <= gap
 
 
 def group_repeats(rows: list) -> list[dict]:
@@ -223,7 +232,8 @@ def group_repeats(rows: list) -> list[dict]:
     dans l'ordre des lignes : les lignes qui se repetent (repeat_key) n'en
     font qu'une, qu'elles se suivent ou qu'elles alternent avec d'autres du
     meme genre (REPEAT_BACK), par-dessus une ligne du calendrier si elles
-    sont du meme moment (CALENDAR_KINDS, CALENDAR_GAP)."""
+    sont du meme moment (CALENDAR_KINDS, CALENDAR_GAP) ; jamais deux moments
+    eloignes (REPEAT_GAP : un autre hiver, une autre ligne)."""
     out: list[dict] = []
     for e in rows:
         key = repeat_key(e)
@@ -238,7 +248,7 @@ def group_repeats(rows: list) -> list[dict]:
                 continue
             back += 1
             if cand["key"] == key:
-                if not crossed or _close(e, cand):
+                if _close(e, cand, REPEAT_GAP) and (not crossed or _close(e, cand)):
                     g = cand
                 break
             if ckind != kind:
