@@ -1,7 +1,7 @@
 KORA - LA VISION DU JEU (document de reference)
 ===============================================
 Tenu a jour a chaque chantier. A LIRE EN ENTIER avant de toucher au jeu.
-Derniere mise a jour : 2026-12-12.
+Derniere mise a jour : 2026-12-13.
 
 Ce document dit CE QUE LE JOUEUR (l'auteur du jeu) VEUT. Les specs de
 docs/superpowers/specs/ disent comment chaque chantier a ete fait ; la
@@ -1495,7 +1495,15 @@ lente, bandes dessinees petites a taille fixe.
     comparaison avec la 0.35.0 a trouve quatre defauts AJOUTES (des fenetres
     rondes sur la fiche et son bouton Arreter, une faim sans geste qui
     n'arretait plus le temps, des depots additionnes faux, "Disette" sans
-    mort) : corriges avant de publier.
+    mort) : corriges avant de publier. La deuxieme (le 2026-12-12) : un
+    « Passer » du tutoriel pose sous le Suivant d'avant (un second clic
+    sautait une etape a faire), le repere de la bande qui sautait au coin
+    apres Arreter, la Disette coupee ; et une promesse non tenue (l'arret aux
+    premiers morts se perdait pour une bande). La troisieme (le 2026-12-13) :
+    « Suivante » qu'il fallait cliquer deux fois, le Journal filtre qui
+    fondait deux hivers. Tout corrige ; un voile sur le globe du menu,
+    trouve aussi, est deja en 0.35.0 (rejoue avec le meme geste). La 0.36.0
+    est publiee le 2026-12-13.
   - LA METHODE, deux lecons : la suite des tests en un seul processus
     montait a 15-18 Go et faisait tomber la machine (ce qu'une partie d'essai
     met a part, gc.freeze, n'etait jamais rendu) ; des essais du tutoriel
@@ -1572,7 +1580,7 @@ lente, bandes dessinees petites a taille fixe.
 (Tenu a jour a la fin de chaque chantier. Les REGLES DU CODE nees des
 chantiers sont dans docs/code/ajouter-un-systeme.txt, section 4.)
 
-Version du jeu : 0.35.0
+Version du jeu : 0.36.0
 
 Fait le 2026-10-16 (0.21.0) : notes justes et tenues (tools/notes.py),
 decoupage (troupes, batiments, guerre, partie*), moteur du temps (semaine en
@@ -1663,13 +1671,17 @@ tour (rien ne se decide sans avoir ete montre, la camera jamais seule, la
 faim qui arrete quand un geste sert, la moitie qui part apres Scinder, un
 seul nombre partout, les bulles contre la souris, la fiche a places fixes) ;
 la 0.35.0 porte tout le travail depuis le 2026-12-03, sauf l'optimisation.
-Fait les 2026-12-11 et 12 (branche essai/fusion8bis) : le huitieme tour,
-en quatre passes, chacune rejouee par deux testeurs aveugles : les gestes
-qui font ce qu'ils montrent (Scinder, Deposer, Arreter, un clic sur sa
-bande), la faim dite juste et qui arrete le temps, la fiche qui se lit en
-entier, rien ne se prend sous une souris immobile, le Journal juste, moins
-d'images figees ; puis compare a la 0.35.0 publiee (sa consigne du
-2026-12-12 : publier ce qui corrige sans rien ajouter).
+Fait du 2026-12-11 au 13 (0.36.0, publiee le 2026-12-13) : le huitieme
+tour, en quatre passes, chacune rejouee par deux testeurs aveugles : les
+gestes qui font ce qu'ils montrent (Scinder, Deposer, Arreter, un clic sur
+sa bande, Suivante), la faim dite juste et qui arrete le temps aux premiers
+morts de chaque bande, la fiche qui se lit en entier, rien ne se prend sous
+une souris immobile, le tutoriel dont Passer n'est jamais sous Suivant, le
+Journal juste, moins d'images figees ; puis compare trois fois a la 0.35.0
+publiee jusqu'a ce que rien ne soit pire (sa consigne du 2026-12-12 :
+publier ce qui corrige sans rien ajouter). Reste (deja en 0.35.0) : le voile
+du globe du menu apres une partie, F3 sur l'arbre, un double clic sur
+Passer qui saute deux etapes, des touches qui passent sous l'arbre.
 
 LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
 

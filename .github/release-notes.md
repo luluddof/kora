@@ -1,6 +1,39 @@
 Des retours, un bug, une idée ? **Le Discord du jeu** : https://discord.gg/94E9w2aest
 
-## Nouveau dans la 0.35 : le temps qui obéit, des chiffres qui disent vrai
+## Nouveau dans la 0.36 : les gestes font ce qu'ils montrent
+
+Une chasse aux bugs, jouée par des testeurs qui ne connaissent pas le code, puis comparée à la 0.35 : rien n'y est
+moins bien.
+
+- **Scinder** sur un conseil envoie la moitié qui part au repère montré, en marche comme à l'arrêt ; un double clic
+  ne coupe qu'une fois ; le plan d'hiver peut couper en 2, 3 ou 4.
+- **Déposer garde le total** : plus de vivres qui disparaissent au campement. Le Journal dit chaque dépôt (qui, où,
+  la réserve), et *Reprendre* aussi.
+- **Un clic sur votre bande en marche ne l'arrête plus** (*Arrêter* ou **Q** l'arrêtent).
+- **La faim arrête le temps quand il le faut** : à l'annonce d'une faim qui tue, même sans geste sûr, et aux
+  premiers morts de chaque bande (ou une semaine avant). « Disette » n'apparaît qu'avec des morts prévues et nomme
+  chaque bande. La prévision ne compte plus l'hiver suivant pendant la dernière semaine d'un hiver.
+- **La fiche de la bande se lit en entier** : ce qui passe dessous (vos bandes, le bout d'une marche, le repère d'un
+  conseil) a un onglet au bord ; la bande que vous choisissez est sortie de dessous sa fiche ; *Suivante* passe à
+  la suivante d'un clic.
+- **Rien ne se prend sous une souris immobile** : une carte, le menu, les Réglages, la partie qui s'ouvre sous la
+  souris n'allument rien et ne prennent aucun clic avant qu'elle bouge un peu (une note le dit).
+- **Le tutoriel** : *Passer* n'est plus sous *Suivant* (un second clic ne saute plus une étape à faire) ; *Suivant*
+  reste éteint tant que l'étape n'est pas faite.
+- **Les arrêts du temps se règlent** (*Réglages*) : une carte à décider, la faim, un grand écran ouvert, rien à
+  l'étude. Un clic droit sur l'étiquette d'arrêt ouvre les *Réglages*. Juste après un arrêt, *Espace* ne relance pas
+  tout de suite (5 secondes).
+- **Les savoirs** : l'arbre arrête le temps tant qu'il est ouvert ; sa carte du haut dit pourquoi rien n'est à
+  l'étude et quoi faire ; plus de lignes coupées.
+- **Des mots plus clairs** sur les cartes (« hiver plus court : 10 sem. (ici 12) ») ; la vitesse dit le même nombre
+  partout ; un repère hors de l'écran devient un onglet au bord ; le Journal garde une ligne par hiver de famine.
+- **Moins d'images figées** : les choix lourds d'une carte se font sur plusieurs images.
+
+**Encore imparfait** (déjà là dans la 0.35) : après une partie, le globe de l'écran titre peut garder un voile pâle
+en haut ; F3 se dessine sur l'arbre ; un double clic sur *Passer* saute deux étapes ; à l'étape des Savoirs du
+tutoriel, un second clic juste après *Suivant* peut envoyer la bande marcher.
+
+## Dans la 0.35 : le temps qui obéit, des chiffres qui disent vrai
 
 - **En pause, rien ne passe.** Une semaine commencée au moment où vous arrêtez le temps se défait, et se refait la
   même à la reprise : plus de bande qui avance ou recule pendant la pause. Une partie qu'on ouvre attend en pause ;
@@ -27,10 +60,6 @@ Des retours, un bug, une idée ? **Le Discord du jeu** : https://discord.gg/94E9
 - **Les pôles** : la molette et le glisser gardent le point visé sous la souris à toutes les latitudes.
 - **Le tutoriel** ne cache plus ce qu'il explique, et son bouton *Suivant* ne bouge plus.
 - Corrigé : un plantage possible quand une bande naissait ou disparaissait pendant un calcul.
-
-**Encore imparfait, corrigé dans la prochaine version** (trouvé par nos testeurs) : la fiche d'une bande peut
-changer de place juste après *Scinder* (attention au double clic) ; l'arbre des savoirs n'arrête pas le temps ;
-deux flèches de la réserve peuvent se contredire ; la vitesse 5 ralentit en hiver dans les grandes parties.
 
 ## Dans la 0.34 : un jeu fluide et net, des contrôles qui suivent la main
 
