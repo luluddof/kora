@@ -1724,6 +1724,15 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
                 2026-11-12-rework-interfaces-serie1.txt).
 
   DEMANDE, A FAIRE ENSUITE :
+  - FICHE-BANDE  (le 2026-12-16, une image de la fiche « Bande · 40
+                personnes » en bas a gauche) : "faut pouvoir deplacer" ; "tient
+                en compte mais fait rien la". Pouvoir deplacer la fiche de
+                la bande a la souris, comme les autres fenetres (0.35.0). Elle
+                ne passe pas par fenetres.place mais par
+                render.Renderer.draw_band_card : revoir avec elle les onglets
+                a son bord, la camera qui sort la bande de dessous
+                (Play._chosen_band_free), ce qui s'empile au-dessus, et la
+                garde de la souris immobile. Rien n'est code.
   - PERSONNAGES  "des conflits de succession, ou des unions" : l'age, la
                 famille, les heritiers, des mariages qui font des epoux et
                 des enfants, des decisions qui s'y rattachent
