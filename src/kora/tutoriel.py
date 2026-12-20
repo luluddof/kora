@@ -315,9 +315,9 @@ STEPS = (
     ),
     Step(
         "fin", "À vous",
-        "Le tutoriel est fini. F1 rouvre le tutoriel ; l'écran titre le relance (Tutoriel) ; Échap ferme "
-        "ce qui est ouvert, puis désélectionne la bande, puis ouvre le menu ; F5 sauvegarde (le jeu "
-        "sauvegarde aussi tout seul). Bonne chasse !",
+        "Le tutoriel est fini. F1 rouvre le tutoriel ; l'écran titre le relance (Tutoriel) ; la touche O "
+        "replie la fiche de la bande ; Échap ferme ce qui est ouvert, puis désélectionne la bande, puis "
+        "ouvre le menu ; F5 sauvegarde (le jeu sauvegarde aussi tout seul). Bonne chasse !",
         "",
         None,
         "",

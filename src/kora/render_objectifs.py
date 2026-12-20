@@ -45,6 +45,10 @@ ALERT_H = 28
 # Le chemin du premier village, plie ou non, garde d'une partie a l'autre
 # (reglages.json ; plie par defaut).
 FOLD_PREF = "chemin_plie"
+# Deplie, il est plus large que la colonne : le titre de ses etapes tient en
+# entier (le testeur 1 de la 0.37 : « Huttes et campeme… », « une terre à
+# culti… »).
+GOAL_W = 296
 TONE_COLOR = {"danger": C.mauvais, "alerte": C.alerte, "info": C.braise}
 # Les lignes d'une bulle des vivres (objectifs.food_rows) : leur ton.
 ROW_TONES = {"mauvais": C.mauvais, "alerte": C.alerte, "bon": C.bon, "info": C.lin, "conseil": C.savoir}
@@ -301,13 +305,14 @@ def _draw_goal(r, state, ui, top: int):
     if goal is None:
         return None
     folded = bool(ui.get("goal_folded", True)) if isinstance(ui, dict) else True
+    wide = COL_W if folded else GOAL_W
     steps = goal["steps"]
     cur = goal["current"]
     f_line = theme.font("mini")
     # La hauteur : le titre, une ligne par etape, les details de l'etape en
     # cours (a la ligne : _detail_rows).
     details = steps[cur]["lines"][:4]
-    detail_rows = _detail_rows(f_line, details, COL_W - 58)
+    detail_rows = _detail_rows(f_line, details, wide - 58)
     # Une etape defaite (objectifs._remember, 2026-12-08) dit sous son titre
     # ce qui l'a defaite, en une ligne qui se lit d'un coup d'oeil (2026-12-09,
     # sixieme tour) : l'icone, « À refaire », quelques mots ; sa bulle, le
@@ -319,23 +324,23 @@ def _draw_goal(r, state, ui, top: int):
     if top + h > floor:
         # Pas la place (une petite fenetre) : replie.
         folded = True
-        h = ALERT_H
+        h, wide = ALERT_H, COL_W
         if top + h > floor:
             return None
-    rect = (COL_X, top, COL_W, h)
+    rect = (COL_X, top, wide, h)
     # Toute la fiche prend le clic (seul le titre agit) : rien ne passe a la carte.
     r.goal_box = rect
     theme.panel(r.screen, rect, "carte")
-    head = (COL_X, top, COL_W, 30 if not folded else ALERT_H)
+    head = (COL_X, top, wide, 30 if not folded else ALERT_H)
     r.goal_hits["toggle"] = head
     over = _hover(head, r)
     if folded:
         _folded_goal(r, goal, rect, over, bool(lost_rows.get(cur)))
         return rect
     r.screen.blit(theme.icon("village", 18, C.braise), (COL_X + 10, top + 7))
-    theme.text(r.screen, goal["title"], "petit_gras", C.os if over else C.ocre_jaune, (COL_X + 34, top + 6), COL_W - 64)
-    _fold_mark(r, top, False, over)
-    theme.dotted(r.screen, (COL_X + 10, top + 30), (COL_X + COL_W - 10, top + 30), C.ocre_sombre, 5)
+    theme.text(r.screen, goal["title"], "petit_gras", C.os if over else C.ocre_jaune, (COL_X + 34, top + 6), wide - 64)
+    _fold_mark(r, top, False, over, wide)
+    theme.dotted(r.screen, (COL_X + 10, top + 30), (COL_X + wide - 10, top + 30), C.ocre_sombre, 5)
     y = top + 36
     detail_h = 17 * len(detail_rows)
     for i, s in enumerate(steps):
@@ -356,7 +361,7 @@ def _draw_goal(r, state, ui, top: int):
             col, role = C.lin, "mini"
         label = f"{i + 1}. {s['title']}"
         # L'etape en cours prend le clic sur son titre ET ses details.
-        row = (COL_X + 8, y - 1, COL_W - 16, 21 + (detail_h if i == cur else 0) + 17 * len(lost_rows.get(i, ())))
+        row = (COL_X + 8, y - 1, wide - 16, 21 + (detail_h if i == cur else 0) + 17 * len(lost_rows.get(i, ())))
         key = None
         if s.get("tech") and not s["done"]:
             # Une etape qui est un savoir : son clic ouvre l'arbre sur lui
@@ -373,10 +378,10 @@ def _draw_goal(r, state, ui, top: int):
             if key is not None:
                 col = C.braise
             _step_tip(r, s, key, row)
-        theme.text(r.screen, label, role, col, (COL_X + 32, y + 1), COL_W - 44)
+        theme.text(r.screen, label, role, col, (COL_X + 32, y + 1), wide - 44)
         y += 22
         if i in lost_rows:
-            _lost_row(r, lost_rows[i][0], COL_X + 32, y, COL_W - 44)
+            _lost_row(r, lost_rows[i][0], COL_X + 32, y, wide - 44)
             y += 17
         if i == cur:
             for text, ok, first in detail_rows:
@@ -387,9 +392,9 @@ def _draw_goal(r, state, ui, top: int):
     return rect
 
 
-def _fold_mark(r, top: int, folded: bool, over: bool) -> None:
+def _fold_mark(r, top: int, folded: bool, over: bool, wide: int = COL_W) -> None:
     """Le pli : une pointe (en bas : deplie ; a droite : replie)."""
-    px, py = COL_X + COL_W - 16, top + 14
+    px, py = COL_X + wide - 16, top + 14
     tip = [(px - 5, py - 3), (px + 5, py - 3), (px, py + 3)] if not folded else [(px - 3, py - 5), (px - 3, py + 5), (px + 3, py)]
     pygame.draw.polygon(r.screen, C.braise if over else C.cendre, tip)
 

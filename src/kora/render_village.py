@@ -348,11 +348,11 @@ def draw_found(r, state, ui) -> None:
     y += 8
     y = _section(r, x, y, lw, "CE QUI CHANGE")
     gains = [
-        "Des champs sur les meilleures terres alentour, semes au printemps",
+        "Des champs sur les meilleures terres alentour, semés au printemps",
         f"Un grenier : {villages.STORE_WEEKS} semaines de réserve de plus",
         "La population croît plus vite (x1,4)",
         "Des bâtiments à construire au village",
-        "Des guerriers a lever : les premières armées",
+        "Des guerriers à lever : les premières armées",
     ]
     costs = [
         "Le village ne marche plus : il se défend sur place",

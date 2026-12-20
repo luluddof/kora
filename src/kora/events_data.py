@@ -62,7 +62,7 @@ EVENTS: dict[str, Event] = {
                 Option(
                     "Lever le camp",
                     effects=(("goto_far", 6, 12),),
-                    text="{Band} part chercher un coin plus sur.",
+                    text="{Band} part chercher un coin plus sûr.",
                     ai=0.6,
                 ),
             ),

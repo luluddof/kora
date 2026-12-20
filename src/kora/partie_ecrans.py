@@ -94,6 +94,9 @@ class WindowDrag:
         got = persist.load_prefs().get("fiche")
         got = got if isinstance(got, dict) else {}
         self.card_open = got.get("depliee") is True
+        # A-t-il deja choisi (deplier, replier) ? Sinon, la fin du tutoriel la
+        # laisse depliee (card_shown_open).
+        self.card_chosen = "depliee" in got
         # Le tutoriel la montre depliee, sauf si le joueur l'y a repliee.
         self.card_tuto: bool | None = None
         self._card_title_at = None
@@ -103,15 +106,27 @@ class WindowDrag:
 
     def card_save(self) -> None:
         off = tuple(self.win_moves.get("card") or (0, 0))
-        fiche = {"place": list(off) if off != (0, 0) else None, "depliee": bool(self.card_open)}
+        fiche = {"place": list(off) if off != (0, 0) else None}
+        if self.card_chosen:
+            fiche["depliee"] = bool(self.card_open)
         persist.save_prefs(persist.load_prefs() | {"fiche": fiche})
 
     def card_shown_open(self) -> bool:
         """La fiche est-elle depliee a l'ecran ? Pendant le tutoriel, oui (il
         nomme ses boutons), sans changer le choix du joueur."""
         if tutoriel.is_open(self.ui):
+            self._card_taught = True
             return True if self.card_tuto is None else self.card_tuto
         self.card_tuto = None
+        if getattr(self, "_card_taught", False):
+            # LE TUTORIEL FINI, ELLE RESTE COMME IL L'A MONTREE (2026-12-20, le
+            # testeur 1 de la 0.37 : elle se repliait seule en icones sans
+            # nom, juste apres qu'il avait appris ses boutons) ; c'est lui qui
+            # la replie (O : la derniere fiche du tutoriel le dit).
+            self._card_taught = False
+            if not self.card_chosen:
+                self.card_open = self.card_chosen = True
+                self.card_save()
         return self.card_open
 
     def card_toggle(self) -> None:
@@ -120,6 +135,7 @@ class WindowDrag:
         if not getattr(self.renderer, "band_hits", None):
             return
         self.card_open = not self.card_shown_open()
+        self.card_chosen = True
         if tutoriel.is_open(self.ui):
             self.card_tuto = self.card_open
         self.card_save()

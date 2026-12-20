@@ -209,6 +209,7 @@ def short(state, band) -> dict:
             "title": title(state, band, info),
             "place": f"{info['terrain_fr']}  ·  hiver {info['winter_weeks']} sem./an",
             "count": band_count_line(info),
+            "site": info.get("site") or [],
             "threat": threat(state, band, info),
         }
     return shown_between_weeks(state, f"fiche courte:{band.id}", make)
@@ -408,6 +409,11 @@ def _head(r, state, got, lay, tips, mx, my) -> None:
         if pw <= left:
             theme.text(r.screen, place, "mini", C.cendre, (x + w - 14 - pw, y + 13), pw)
             room -= pw + 14
+    if said["site"] and not got["open"]:
+        # Un campement ici (ou une cache) : sa tente au bout du titre ; la
+        # bulle dit sa reserve (« Ici : Campement... » se lit depliee).
+        r.screen.blit(theme.icon(BAND_ICONS["camp"], 17, C.ocre_jaune), (x + w - 32, y + 12))
+        room -= 26
     theme.text(r.screen, said["title"], "h3", C.os, (x + 20, y + 9), room)
     if getattr(r, "card_held", False) or not _contains((x, y, w, h), mx, my):
         r._card_rest = None
@@ -420,6 +426,8 @@ def _head(r, state, got, lay, tips, mx, my) -> None:
     if now - seen[1] >= TITLE_REST:
         move = HOME_HINT if fenetres.is_moved(r, KEY) else MOVE_HINT
         rows = [(said["count"], C.os, "mini")] if said["count"] else []
+        if said["site"] and not got["open"]:
+            rows.append((theme.fit(theme.font("mini"), "Ici : " + "  ·  ".join(said["site"]), TIP_W - 26), C.lin, "mini"))
         tips.append(((x, y, w, h), rows + [(move, C.lin, "mini")]))
 
 

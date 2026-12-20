@@ -45,10 +45,11 @@ RULES: tuple = (
     (r"^La grande chasse rapporte", ECRAN, "le résultat de votre décision"),
     # --- les campements, les caches ------------------------------------------------------
     (r"a été pillée par les ", GRAVE, "une réserve perdue"),
-    (r"établit un campement|^(Campement|Cache) (levé|abandonné)|campement oublié", JOURNAL, "ce que vous venez de faire ; le repère sur la carte"),
+    (r"établit un campement|proches? vien(t|nent) vous rejoindre", ECRAN, "la réponse à votre geste : le repère est caché sous la bande, les autres partent au loin"),
+    (r"^(Campement|Cache) (levé|abandonné)|campement oublié", JOURNAL, "ce que vous venez de faire ; le repère sur la carte"),
     (r" (met|reprend) .* vivres ", JOURNAL, "ce que vous venez de faire ; la fiche"),
     # --- vos bandes, vos clans, vos chefs ------------------------------------------------
-    (r" se scinde : |proches? vien(t|nent) vous rejoindre|^Bandes réunies|^Troupes réunies|(rejoint|rejoignent) (la bande|le clan|la troupe|les )?.* (personnes|guerriers) ;", JOURNAL, "ce que vous venez de faire ; les jetons sur la carte"),
+    (r" se scinde : |^Bandes réunies|^Troupes réunies|(rejoint|rejoignent) (la bande|le clan|la troupe|les )?.* (personnes|guerriers) ;", JOURNAL, "ce que vous venez de faire ; les jetons sur la carte"),
     (r"votre chef, est mort", GRAVE, "votre peuple change de chef"),
     (r"chef de clan, est mort|mène désormais (son clan|la tribu)|est désigné héritier|est honoré", JOURNAL, "la fiche et l'écran Tribu ; ce que vous venez de choisir"),
     (r"n'écoute plus guère le village|veut fonder son village, mais", JOURNAL, "l'alerte du clan qui veut partir"),
@@ -151,7 +152,7 @@ _STOP = re.compile(r"(?<=[.!?])\s+(?=[A-ZÀÉÈÊÎÔÛÇ0-9+\-–−])")
 
 
 def forms(text: str) -> list[str]:
-    """UNE LIGNE : les formes d'une nouvelle, de la plus longue a la plus
+    """DEUX LIGNES AU PLUS : les formes d'une nouvelle, de la plus longue a la plus
     courte ; l'ecran prend la premiere qui tient (render.draw_toasts), la
     ligne entiere reste dans la bulle. La phrase entiere ; sa premiere phrase ;
     puis sans ce qui suit « : », « ; », une parenthese ou une virgule."""

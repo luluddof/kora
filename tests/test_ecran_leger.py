@@ -203,8 +203,8 @@ def test_what_the_screen_already_says_stays_in_the_journal():
     assert nouvelles.on_screen("Une ligne que personne n'a classée."), "mieux vaut la voir"
 
 
-def test_two_news_at_most_one_line_each(mouse):
-    """Dix lignes d'un coup : deux dalles, une ligne chacune, les graves
+def test_two_news_at_most_two_lines_each(mouse):
+    """Dix lignes d'un coup : deux dalles, deux lignes au plus, les graves
     d'abord ; le texte entier dans la bulle ; le journal garde les dix."""
     play = _play()
     st = play.state
@@ -217,7 +217,7 @@ def test_two_news_at_most_one_line_each(mouse):
     rects = play.renderer.toast_rects
     assert 1 <= len(rects) <= partie.MAX_TOASTS == 2
     for (_x, _y, _w, h), _t, lines in rects:
-        assert h <= 34 and (not isinstance(lines, (list, tuple)) or len(lines) <= 1), "une ligne"
+        assert h <= 56 and (not isinstance(lines, (list, tuple)) or len(lines) <= 2), "deux lignes"
     assert any("Savoir appris : Cueillette." in t["forms"] for _r, t, _l in rects)
     assert len([e for e in st.log.entries if e.seq > first]) == 10, "le journal garde tout"
     _frames(play, 1)
@@ -498,3 +498,50 @@ def test_a_default_choice_always_says_what_was_chosen():
         for option in ev.options:
             got = nouvelles.forms(f"Décidé d'office ({ev.title}) : {option.label}.")
             assert all(option.label.rstrip(".!?") in form for form in got), (ev.id, got)
+
+
+@pytest.mark.parametrize("text, needed", [
+    ("Votre peuple a adopté le grand tournant La sédentarité : tout un pan de savoirs s'ouvre.", "La sédentarité"),
+    ("La famille rejoint le clan de Netali : −43 vivres, +7 personnes.", "+7 personnes"),
+    ("La dispute a tourné à la bagarre : il y a des morts.", "morts"),
+    ("Un grand tournant est à votre portée : La sédentarité. Encore jamais découvert : personne au monde ne le connaît.", "La sédentarité"),
+])
+def test_a_news_keeps_what_matters_on_the_screen(mouse, text, needed):
+    """Le testeur 1 de la 0.37 : une ligne seule perdait le nom du tournant,
+    les morts, les gens gagnes. Deux lignes au plus, et l'essentiel y est."""
+    play = _play()
+    _news(play.state, text, LogKind.DECOUVERTE)
+    _frames(play, 30)
+    drawn = [line for (_rect, _t, lines) in play.renderer.toast_rects for line in lines]
+    assert needed in " ".join(drawn), drawn
+
+
+def test_a_hunger_alert_counts_its_dead():
+    """Le testeur 1 de la 0.37, vitesse 5 : 353 gens puis 318, et rien a
+    l'ecran ne disait combien de morts (la nouvelle est au Journal)."""
+    st = _state()
+    band = _mine(st)
+    assert objectifs.starved(st, band, "X meurt de faim", "X") == "X meurt de faim"
+    band.famine_dead = [[st.tick_count, 5]]
+    assert objectifs.starved(st, band, "X meurt de faim", "X") == "X : 5 morts de faim"
+
+
+def test_a_card_lights_up_when_it_comes_and_turns_red_in_time():
+    """Rien n'arrete plus le temps pour une carte : a la vitesse 5, le rouge
+    dure plus d'une seconde, l'orange deux, son arrivee trois."""
+    from src.kora.clock import WEEKS_PER_SECOND
+
+    assert render_panels.CARD_RED >= WEEKS_PER_SECOND[5] and render_panels.CARD_SOON >= 2 * WEEKS_PER_SECOND[5]
+    assert render_panels.CARD_NEW_S >= 2.0
+
+
+def test_the_open_path_says_its_steps_whole(mouse):
+    """Le testeur 1 de la 0.37 : « Huttes et campeme… »."""
+    play = _play()
+    play.ui["goal_folded"] = False
+    _frames(play, 2)
+    goal = objectifs.chemin(play.state)
+    font = theme.font("mini_gras")
+    for i, step in enumerate(goal["steps"]):
+        assert font.size(f"{i + 1}. {step['title']}")[0] <= render_objectifs.GOAL_W - 44, step["title"]
+    assert play.renderer.goal_box[2] == render_objectifs.GOAL_W

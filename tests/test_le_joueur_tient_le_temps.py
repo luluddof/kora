@@ -250,16 +250,24 @@ def test_the_window_he_opens_holds_the_time_until_he_closes_it(name):
 @pytest.mark.parametrize("name", WINDOWS)
 def test_he_takes_the_time_back_over_the_window(name):
     """Par-dessus la fenetre, Espace relance du premier coup et 1 a 5 choisissent
-    la vitesse, elle reste ouverte ; il garde alors la main : la fermer ne
+    la vitesse (la barre, sur une carte : ses choix ont les chiffres), elle
+    reste ouverte ; il garde alors la main : la fermer ne
     touche plus au temps, ni en marche, ni s'il l'a arrete de nouveau."""
     make, show, key = WINDOWS[name]
     st, play = _play()
     what = make(st)
+
+    def speed(n):
+        if name == "carte":
+            play.set_speed(n)
+        else:
+            _key(play, pygame.K_0 + n, str(n))
+
     st.clock.set_speed(5)
     show(play, what)
     _space(play)
     assert not st.clock.paused and play.ui[key] == what, "du premier coup"
-    _key(play, pygame.K_2, "2")
+    speed(2)
     assert not st.clock.paused and st.clock.speed == 2
     assert _weeks(play, 2) and play.ui[key] == what
     _key(play, pygame.K_ESCAPE)
@@ -271,9 +279,33 @@ def test_he_takes_the_time_back_over_the_window(name):
     _key(play, pygame.K_ESCAPE)
     assert play.ui[key] is None and st.clock.paused, "son dernier geste : la pause"
     show(play, what)
-    _key(play, pygame.K_3, "3")
+    speed(3)
     _key(play, pygame.K_ESCAPE)
     assert not st.clock.paused and st.clock.speed == 3
+
+
+def test_on_a_card_a_number_is_its_choice():
+    """Le testeur 1 de la 0.37 : les choix portent « 1. 2. 3. » ; il a appuye
+    sur 1, et le temps est reparti a la vitesse 1 derriere la carte, qui s'est
+    decidee d'office. Le chiffre prend le choix qui porte ce numero ; un
+    chiffre sans choix, rien ; la carte repondue, le temps repart."""
+    st, play = _play()
+    st.clock.set_speed(5)
+    uid = _card(st)
+    _open(play, uid)
+    n = len(play.renderer.event_hits["modal"]["options"])
+    assert n < 5
+    _key(play, pygame.K_5, "5")
+    _frames(play, 5)
+    assert play.ui["event_open"] == uid and st.clock.paused and events.find(st, uid) is not None
+    _key(play, pygame.K_1, "1")
+    for _ in range(5000):
+        if events.find(st, uid) is None:
+            break
+        _frames(play)
+    assert events.find(st, uid) is None and play.ui["event_open"] is None
+    assert not st.clock.paused and st.clock.speed == 5
+    assert "Décidé d'office" not in " ".join(e.text for e in st.log.entries)
 
 
 def _choose(monkeypatch, play, uid):

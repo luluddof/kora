@@ -3198,11 +3198,10 @@ class Renderer:
 
     def draw_toasts(self, toasts: list, top: int = 0) -> None:
         """Les nouvelles : en bas a droite, dans un bloc invisible
-        (toast_box) ; deux au plus (partie.MAX_TOASTS), UNE LIGNE chacune
-        (2026-12-20 : « on dirait un site couvert de pub » ; avant, jusqu'a
-        dix lignes) : la premiere de ses formes qui tient (nouvelles.forms),
-        le texte entier dans sa bulle. La reponse a un geste du joueur
-        (Play.toast, sans formes) : deux lignes au plus. La plus recente en
+        (toast_box) ; deux au plus (partie.MAX_TOASTS), DEUX LIGNES chacune au
+        plus (2026-12-20 : « on dirait un site couvert de pub » ; avant,
+        jusqu'a dix) : la premiere de ses formes qui tient (nouvelles.forms),
+        le texte entier dans sa bulle. La plus recente en
         bas. Un clic sur une nouvelle situee y emmene ; sur une nouvelle qui
         porte une action (un savoir : l'arbre), il la fait. Chacune s'efface
         a la fin de sa vie ("life", 4 secondes sinon)."""
@@ -3231,14 +3230,18 @@ class Renderer:
             text_w = bw - 52 - (22 if placed else 0)
             text = str(toast.get("text", ""))
             forms = toast.get("forms") or ()
-            lines_max = 1 if forms else TOAST_LINES
+            lines_max = TOAST_LINES
             if forms:
                 # SES FORMES, LA PREMIERE QUI TIENT (2026-12-12, le testeur de
                 # non-regression 2 : « Disette : Nemaemae, −13 en hiver ;
                 # Nearsen, −11… ») : nouvelles.forms ; jamais un mot coupe
                 # tant qu'une forme tient ; sans « le clan de » au besoin.
                 tries = list(forms) + [_situations.short_who(s) for s in forms]
-                text = next((s for s in tries if f.size(s)[0] <= text_w), tries[-1])
+                # UNE LIGNE SI ELLE DIT TOUT, SINON DEUX (le testeur 1 de la
+                # 0.37 : « grand tournant La sé… », « La famille rejoint la
+                # bande : −31 vivres. » sans ses 5 personnes, « La dispute a
+                # tourné à la bagarre. » sans ses morts).
+                text = next((s for s in tries if f.size(s)[0] <= text_w or len(theme.wrap(f, s, text_w)) <= TOAST_LINES), tries[-1])
             # Les lignes d'une nouvelle, gardees (une memoire bornee) : la
             # couper a chaque image coutait, le jeu tournant, plus que tout
             # le reste de ce qu'elle dessine.
@@ -4191,8 +4194,9 @@ class Renderer:
 # La largeur de la bulle d'un compte de la barre (draw_age_tip : celle de la
 # pause aussi, _draw_pause_tag).
 PAUSE_TIP_W = 340
-# Les lignes de la reponse a un geste du joueur (draw_toasts), au plus : au-dela,
-# la derniere finit par "…" et la souris dessus dit tout. Une nouvelle : une.
+# Les lignes d'une nouvelle, ou de la reponse a un geste du joueur
+# (draw_toasts), au plus : au-dela, la derniere finit par "…" et la souris
+# dessus dit tout.
 TOAST_LINES = 2
 # "info" : une reserve que l'hiver videra, mais dans plus de six mois
 # (bands.food_verdict "loin") : dit sans alarme (2026-12-08, troisieme tour).

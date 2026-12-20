@@ -203,7 +203,7 @@ def test_its_place_stays_from_band_to_band_and_game_to_game():
     assert r.band_hits["box"] == place
     saved = json.loads(persist.prefs_path().read_text(encoding="utf-8"))["fiche"]
     home = band_card_box(W, H, place[3])
-    assert saved == {"place": [820 - home[0], 240 - home[1]], "depliee": False}
+    assert saved == {"place": [820 - home[0], 240 - home[1]]}, "deplier : il n'a encore rien choisi"
     again = _reopened(play)
     assert again.renderer.band_hits["box"] == place
     # Les autres reglages restent.
@@ -428,9 +428,10 @@ def test_open_it_says_everything_and_nothing_twice(monkeypatch):
     assert len(rows) == len(set(rows)), ("une chose, une fois", rows)
 
 
-def test_the_tutorial_shows_it_open_without_changing_his_choice():
-    """Le tutoriel nomme ses boutons : elle y est depliee ; ferme, elle est
-    comme avant. Repliee pendant le tutoriel : c'est son choix, il tient."""
+def test_after_the_tutorial_it_stays_open_until_he_folds_it():
+    """Le tutoriel nomme ses boutons : elle y est depliee ; ferme, elle le
+    reste (le testeur 1 de la 0.37 : elle se repliait seule en icones sans
+    nom). Repliee par lui (O) : son choix tient, tutoriel ou non."""
     st, play, band, other = _game()
     r = play.renderer
     small = r.band_hits["box"]
@@ -441,12 +442,16 @@ def test_the_tutorial_shows_it_open_without_changing_his_choice():
     assert "fiche" not in persist.load_prefs()
     tutoriel.guide_close(play)
     _frames(play, 3)
-    assert r.band_hits["box"] == small
-    tutoriel.guide_open(play, 2)
-    _frames(play, 3)
+    assert r.band_hits["box"][3] > small[3] and persist.load_prefs()["fiche"]["depliee"] is True
     _key(play, pygame.K_o, "o")
     _frames(play, 2)
     assert r.band_hits["box"] == small and persist.load_prefs()["fiche"]["depliee"] is False
+    tutoriel.guide_open(play, 2)
+    _frames(play, 3)
+    assert r.band_hits["box"][3] > small[3]
+    tutoriel.guide_close(play)
+    _frames(play, 3)
+    assert r.band_hits["box"] == small, "il l'avait repliée"
 
 
 def test_under_the_tutorial_card_it_goes_home_until_it_closes():
@@ -454,6 +459,7 @@ def test_under_the_tutorial_card_it_goes_home_until_it_closes():
     de depart pendant le tutoriel, puis la ou il l'avait mise."""
     st, play, band, other = _game()
     r = play.renderer
+    play.card_chosen = True
     _drag(play, (40, 120))
     _away(play)
     place = r.band_hits["box"]

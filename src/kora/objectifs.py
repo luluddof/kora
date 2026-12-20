@@ -502,6 +502,16 @@ def wars_alert(state) -> bool:
     return bool(war_news(state))
 
 
+def starved(state, band, text: str, who: str) -> str:
+    """LES MORTS DE FAIM DANS L'ALERTE (2026-12-20, le testeur 1 de la 0.37 : a
+    la vitesse 5, son peuple passait de 353 a 318, et rien ne disait combien
+    de morts : la nouvelle « Famine : 5 morts » etait partie au Journal) :
+    « Le clan de Diar : 5 morts de faim », le compte d'un an
+    (population.famine_dead) ; personne encore : text."""
+    dead, _ago = population.famine_dead(band, state.tick_count)
+    return f"{who} : {francais.nombre(dead, 'mort')} de faim" if dead > 0 else text
+
+
 def alertes(state) -> list[dict]:
     """[{key, text, tone ("danger", "alerte"), icon, action}] : les plus
     graves d'abord, MAX_ALERTS au plus (le compte entier : "more")."""
@@ -1944,7 +1954,7 @@ def _alertes(state, tribe) -> list[dict]:
                 out.append({"key": f"siege:{site.id}", "text": f"{name} est assiégé", "tone": "danger", "icon": "combat", "action": f"vil_open:{site.id}"})
             hunger = band_hunger(state, band)
             if hunger == "famine":
-                out.append({"key": f"faim:{band.id}", "text": f"{name} meurt de faim", "tone": "danger", "icon": "famine", "action": f"vil_open:{site.id}", "order": (0, 0.0)})
+                out.append({"key": f"faim:{band.id}", "text": starved(state, band, f"{name} meurt de faim", name), "tone": "danger", "icon": "famine", "action": f"vil_open:{site.id}", "order": (0, 0.0)})
             elif hunger == "disette":
                 out.append({"key": f"faim:{band.id}", "text": f"Disette en vue à {name}", "tone": "alerte", "icon": "grenier", "action": f"vil_open:{site.id}", "order": (2, 0.0)})
             if villages.stability(state, site, band) < villages.UNREST:
@@ -1974,7 +1984,7 @@ def _alertes(state, tribe) -> list[dict]:
             # (une reunion : 2026-12-08, troisieme tour) n'est pas "a se
             # remettre" : la prevision dit le reste.
             out.append({
-                "key": f"faim:{band.id}", "text": f"{what} {francais.de(who)} se remet de la faim", "tone": "alerte", "icon": "famine",
+                "key": f"faim:{band.id}", "text": starved(state, band, f"{what} {francais.de(who)} se remet de la faim", f"{what} {francais.de(who)}"), "tone": "alerte", "icon": "famine",
                 "action": f"tribe_see:{band.id}",
                 "tip": "La faim a tué ces dernières semaines. La collecte nourrit de nouveau tout le monde, mais il n'y a aucune réserve : restez sur une terre qui nourrit.",
             })
@@ -1983,7 +1993,7 @@ def _alertes(state, tribe) -> list[dict]:
             # une bande riche est tout pres (situations.winter_tips).
             view = band_food(state, band)
             out.append({
-                "key": f"faim:{band.id}", "text": f"{what} {francais.de(who)} meurt de faim", "tone": "danger", "icon": "famine",
+                "key": f"faim:{band.id}", "text": starved(state, band, f"{what} {francais.de(who)} meurt de faim", f"{what} {francais.de(who)}"), "tone": "danger", "icon": "famine",
                 "action": f"tribe_see:{band.id}", "order": (0, 0.0), "tip": view["line"] if view is not None else "",
                 "rows": view["rows"] if view is not None else [], "who": f"{what} {francais.de(who)}",
             })

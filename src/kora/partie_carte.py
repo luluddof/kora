@@ -1234,8 +1234,18 @@ class MapInput:
                 fenetres.hold_still("menu")
         elif self.menu_open or self.ui["event_open"] is not None or self.ui["found"] is not None or self.ui["situation_open"] is not None:
             # Une fenetre prend les touches, sauf celles du TEMPS (2026-12-20 :
-            # le joueur le tient ; elle reste ouverte). Le menu les prend toutes.
-            if event.key in TIME_KEYS and not self.menu_open:
+            # le joueur le tient ; elle reste ouverte). Le menu les prend
+            # toutes. SUR UNE CARTE, UN CHIFFRE EST CELUI DU CHOIX (le testeur
+            # 1 de la 0.37 : les choix portent « 1. 2. 3. » ; sa touche 1
+            # relancait le temps derriere la carte, qui se decidait d'office) :
+            # elle prend le choix qui porte ce numero, jamais une vitesse.
+            if self.menu_open or event.key not in TIME_KEYS:
+                pass
+            elif self.ui["event_open"] is not None and event.key not in (pygame.K_SPACE, pygame.K_PAUSE):
+                lay = self.renderer.event_hits.get("modal") if isinstance(self.renderer.event_hits, dict) else None
+                if lay is not None and event.key - pygame.K_1 in lay["options"]:
+                    self.choose_option(event.key - pygame.K_1)
+            else:
                 self.time_key(event.key)
         elif self.side_panel == "savoirs" and event.key in (
             pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP, pygame.K_DOWN,

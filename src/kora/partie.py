@@ -824,6 +824,25 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         if res.get("msg"):
             self.toast(res["msg"])
 
+    def choose_option(self, i: int) -> None:
+        """Le choix i de la carte ouverte : un clic sur lui, ou la touche du
+        numero qu'il porte (partie_carte._on_key)."""
+        uid = self.ui["event_open"]
+
+        def chosen(res, uid=uid):
+            if events.find(self.state, uid) is None:
+                if self.ui["event_open"] == uid:
+                    self.close_event()
+            else:
+                self.ui["answered"].discard(uid)
+                self.say(res)
+
+        if self.mp is not None:
+            # La reponse part chez l'hote : la carte se ferme deja.
+            self.ui["answered"].add(uid)
+            self.close_event()
+        self.issue(commands.make(self.me(), "event", uid, i), chosen)
+
     def issue(self, cmd, then=None) -> None:
         """Un ordre du joueur (commands.py) : en solo, entre deux semaines
         (TickRunner.after : tout de suite si aucune ne se calcule, sinon a la
@@ -2122,21 +2141,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                     return None
                 for i, (ox, oy, ow, oh) in lay["options"].items():
                     if ox <= mx <= ox + ow and oy <= my <= oy + oh:
-                        uid = self.ui["event_open"]
-
-                        def chosen(res, uid=uid):
-                            if events.find(self.state, uid) is None:
-                                if self.ui["event_open"] == uid:
-                                    self.close_event()
-                            else:
-                                self.ui["answered"].discard(uid)
-                                self.say(res)
-
-                        if self.mp is not None:
-                            # La reponse part chez l'hote : la carte se ferme deja.
-                            self.ui["answered"].add(uid)
-                            self.close_event()
-                        self.issue(commands.make(self.me(), "event", uid, i), chosen)
+                        self.choose_option(i)
                         break
         elif self.ui["situation_open"] is not None:
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:

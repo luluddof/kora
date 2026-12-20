@@ -642,16 +642,22 @@ def column_cards(state, ui) -> list:
 # medaillon, 48 pixels) ; et d'une carte a l'autre.
 CARD_H = 28
 CARD_STEP = CARD_H + 4
-# Les semaines ou son delai devient orange ; la derniere est rouge.
-CARD_SOON = 4
+# LE TEMPS NE S'ARRETE PLUS POUR ELLE (2026-12-20) : elle se voit du coin de
+# l'oeil quand elle arrive (CARD_NEW_S secondes, la carte entiere s'allume),
+# et quand elle va se decider sans lui : orange sous CARD_SOON semaines,
+# rouge sous CARD_RED (a la vitesse 5, dix semaines par seconde : sa derniere
+# semaine seule durait un dixieme de seconde).
+CARD_SOON = 26
+CARD_RED = 13
+CARD_NEW_S = 3.0
 
 
 def draw_event_cards(r, state, ui, top: int | None = None, at: dict | None = None) -> int:
     """Cartes "A decider" a gauche (voir events.py) ; rien s'il n'y en a pas.
     UNE LIGNE (2026-12-20) : le nom, les semaines qui restent ; elles
-    respirent (elles attendent une decision) ; orange quand il ne reste que
-    CARD_SOON semaines, ROUGE LA DERNIERE : le temps ne s'arrete plus seul,
-    c'est ici qu'elle se voit. Un clic (ou E) l'ouvre. top : sous les alertes
+    respirent (elles attendent une decision) ; allumee en arrivant, orange
+    puis ROUGE a la fin (CARD_NEW_S, CARD_SOON, CARD_RED) : le temps ne
+    s'arrete plus seul, c'est ici qu'elle se voit. Un clic (ou E) l'ouvre. top : sous les alertes
     (render_objectifs) ; rend le y sous la derniere carte. at : la place de
     chacune (render_objectifs.draw_column : la colonne tenue sous la souris)."""
     r.event_hits = {}
@@ -668,6 +674,9 @@ def draw_event_cards(r, state, ui, top: int | None = None, at: dict | None = Non
     t = pygame.time.get_ticks() / 1000.0
     # Le bas de la colonne (la fiche epinglee, la fiche d'unite rangee a gauche).
     floor = getattr(r, "left_floor", r.screen.get_height() - 60)
+    seen_at = r.__dict__.setdefault("_cards_seen_at", {})
+    for uid in [u for u in seen_at if all(u != p.uid for p in pending)]:
+        del seen_at[uid]
     for k, inst in enumerate(pending):
         ev = events.EVENTS.get(inst.event_id)
         if ev is None:
@@ -690,20 +699,21 @@ def draw_event_cards(r, state, ui, top: int | None = None, at: dict | None = Non
         shown = r.__dict__.get("_column_shown")
         if shown is not None:
             shown[key] = rect
-        last = card_last(left)
+        last = left <= CARD_RED
+        news = max(0.0, 1.0 - (t - seen_at.setdefault(inst.uid, t)) / CARD_NEW_S)
         col = C.mauvais if last else C.alerte if left <= CARD_SOON else C.braise
         over = _hover(rect)
         theme.glow(r.screen, rect, col, (0.5 if last else 0.2) + 0.5 * theme.pulse(t + k * 0.4))
         theme.panel(r.screen, rect, "carte_survol" if over else "carte")
-        if last:
-            # Sa derniere semaine : la carte entiere est rouge, pas un mot de
-            # plus ; elle se voit du coin de l'oeil.
-            pygame.draw.polygon(r.screen, theme._mix(C.nuit, C.mauvais, 0.45), theme.chamfer((x + 2, y + 2, w - 4, CARD_H - 4), 3))
+        if last or news > 0:
+            # La carte entiere s'allume, pas un mot de plus.
+            tint = theme._mix(C.nuit, C.mauvais, 0.45) if last else theme._mix(C.nuit, C.braise, 0.1 + 0.6 * news)
+            pygame.draw.polygon(r.screen, tint, theme.chamfer((x + 2, y + 2, w - 4, CARD_H - 4), 3))
         pygame.draw.rect(r.screen, col, (x + 1, y + 3, 4, CARD_H - 6), border_radius=2)
         r.screen.blit(theme.icon(event_icon(ev), 17, C.os if last else col), (x + 12, y + (CARD_H - 17) // 2))
         words = deadline_text(left, short=True)
         f = theme.font("mini_gras" if last else "mini")
-        if last and theme.font("petit_gras").size(ev.title)[0] > w - 54 - f.size(words)[0]:
+        if card_last(left) and theme.font("petit_gras").size(ev.title)[0] > w - 54 - f.size(words)[0]:
             # Son nom en entier d'abord ; le rouge dit deja que c'est la fin.
             words = "1 sem."
         dw = f.size(words)[0]
