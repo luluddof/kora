@@ -162,3 +162,16 @@ def test_pending_cards_are_saved(tmp_path):
     loaded, _ = load_game(path, world)
     assert [p.event_id for p in events.pending(loaded)] == ["visiteurs"]
     assert loaded.story
+
+
+def test_a_card_waits_for_the_player_long_enough_to_be_read():
+    """2026-12-20 : le temps ne s'arrete plus seul pour une carte ; a la
+    vitesse 5 (dix semaines par seconde), elle attend le joueur 5 s (un an),
+    une carte pressee 2,6 s (une demi-annee), au moins (events.card_weeks)."""
+    from src.kora.clock import WEEKS_PER_SECOND
+
+    fast = WEEKS_PER_SECOND[5]
+    for ev in events.EVENTS.values():
+        weeks = events.card_weeks(ev)
+        assert weeks >= (2.5 if ev.deadline < events.CARD_PRESSED else 5) * fast, (ev.id, weeks)
+        assert weeks >= ev.deadline

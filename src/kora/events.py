@@ -2728,6 +2728,24 @@ def _eligible(state, ev: Event, inst: Instance) -> bool:
     return conds_ok(state, inst, ev.conds)
 
 
+# LE TEMPS DE LA LIRE (2026-12-20 : le temps ne s'arrete plus seul pour une
+# carte, "la pause par event c'est juste frustrant"). A la vitesse 5, dix
+# semaines passent par seconde : une carte de 16 semaines etait decidee
+# d'office en 1,6 s, un village conquis (4 semaines) en 0,4 s, et le joueur ne
+# choisissait plus rien. Une carte du joueur l'attend un an (5 s a la vitesse
+# 5, 13 s a la vitesse 2) ; une carte pressee (moins de CARD_PRESSED semaines
+# dans events_data), une demi-annee. Les autres peuples choisissent aussitot.
+CARD_WEEKS = 52
+CARD_PRESSED = 16
+CARD_PRESSED_WEEKS = 26
+
+
+def card_weeks(ev) -> int:
+    """Combien de semaines une carte attend le joueur avant le choix
+    d'office (CARD_WEEKS, CARD_PRESSED_WEEKS)."""
+    return max(ev.deadline, CARD_PRESSED_WEEKS if ev.deadline < CARD_PRESSED else CARD_WEEKS)
+
+
 def fire(state, inst: Instance) -> bool:
     """L'evenement arrive. Joueur : carte a decider (True). IA : choix
     immediat (False)."""
@@ -2742,7 +2760,7 @@ def fire(state, inst: Instance) -> bool:
         if len(mine) >= MAX_PENDING:
             # Trop de cartes : on decide d'office la plus ancienne.
             decide_default(state, mine[0].uid)
-        inst.deadline = state.tick_count + ev.deadline
+        inst.deadline = state.tick_count + card_weeks(ev)
         book.pending.append(inst)
         # La nouvelle mene ou se passe la carte (place_of, 2026-12-08) : un
         # clic sur elle, au journal, pose la camera sur la bande.
