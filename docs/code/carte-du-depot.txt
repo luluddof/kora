@@ -999,10 +999,10 @@ ETAGE -  l'interface (pygame)
     constantes : TOAST_LIFE, TOAST_SETTLE, HOVER_QUIET_PX, STILL_CARD_NOTE,
       MAX_TOASTS, CRISIS_OVER, CRISIS_OVER_TAIL, AUTOSAVE_SECONDS,
       PLAN_FRAME_TARGET, PLAN_BUDGET_MIN, PLAN_BUDGET_MAX, PLAN_REST_AFTER,
-      PLAN_REST_MAX, PLAN_STALE_S, PAUSE_PREFS, SCREEN_WORDS, PAUSE_WHY,
-      HUNGER_REARM_WEEKS, HUNGER_GONE_WEEKS, HUNGER_WORSE_MIN,
-      HUNGER_TOLD_BEFORE, PAUSE_GROUP_WEEKS, GROUP_LEFT, RESUME_GUARD,
-      TREE_AHEAD_AFTER, STOP_TOLD, STOP_SEEN_S, RESUME_KEYS, TAG_READ_S,
+      PLAN_REST_MAX, PLAN_STALE_S, PAUSE_DEFAULT, PAUSE_PREFS, PAUSE_ASKED,
+      SCREEN_WORDS, PAUSE_WHY, HUNGER_REARM_WEEKS, HUNGER_GONE_WEEKS,
+      HUNGER_WORSE_MIN, HUNGER_TOLD_BEFORE, PAUSE_GROUP_WEEKS, GROUP_LEFT,
+      RESUME_GUARD, TREE_AHEAD_AFTER, STOP_TOLD, STOP_SEEN_S, TAG_READ_S,
       SPEED_RESUMES, GHOST_CLICK, HOVER_GO_REST, GC_SETTLE_SECONDS,
       DEFAULT_MAP_MODE
 
@@ -1017,7 +1017,7 @@ ETAGE -  l'interface (pygame)
     constantes : CONFIRM_SECONDS, PANEL_KEYS, ACTION_KEYS, CLICK_SLOP,
       FRESH_CARD, DRAG_SWING, ZOOM_EASE, LOOK_EASE, SPIN_EASE, SPIN_WINDOW,
       SPIN_MAX, SPIN_MIN, KEY_SPEED, KEY_MARGIN, LIMB_MARGIN, KNOWN_BLOCK,
-      PICK_DOUBLE, PAN_KEYS, ZOOM_KEYS, AIM_STEPS
+      PICK_DOUBLE, TIME_KEYS, PAN_KEYS, ZOOM_KEYS, AIM_STEPS
 
   partie_ecrans.py
     LA PARTIE A L'ECRAN, COTE ECRANS : les grands ecrans, les fenetres et
@@ -1129,8 +1129,9 @@ ETAGE -  l'interface (pygame)
       mp_menu_layout, mp_menu_hit, draw_mp_menu, lobby_layout, lobby_hit,
       draw_lobby, draw_mp_overlay
     constantes : PALETTE, NAME_MAX, TITLE_ZOOM, TITLE_SHIFT, BONUS_ICONS,
-      TITLE_ITEMS, VOLUME_STEP, PAUSE_ROWS, LOAD_ROW, LOAD_W, START_LABEL,
-      TUTO_PLANET, TUTO_SEED, ADDRESS_MAX, MP_ITEMS, MP_HELP, CHAT_SHOWN
+      TITLE_ITEMS, VOLUME_STEP, PAUSE_ROWS, PAUSE_FOOT, LOAD_ROW, LOAD_W,
+      START_LABEL, TUTO_PLANET, TUTO_SEED, ADDRESS_MAX, MP_ITEMS, MP_HELP,
+      CHAT_SHOWN
 
   render_numbers.py
     L'onglet LES NOMBRES de l'ecran des savoirs (numbers.py).
@@ -1493,11 +1494,19 @@ ETAGE -  l'interface (pygame)
   Le genre d'une ligne du journal     log.KIND_RULE ; la ligne dite au
                                       joueur : log.shown_text (SEASON_THE,
                                       SEASON_FROM)
-  La pause automatique (une carte,    partie.PAUSE_PREFS, PAUSE_WHY,
-  une famine ; en solo)               HUNGER_REARM_WEEKS, pause_prefs,
-                                      Settings.toggle_pause, Play._week_done,
-                                      Play._pause_reason, Play._pause_who ;
-                                      ses oui/non : render_menu.PAUSE_ROWS
+  Le joueur tient le temps (rien ne   partie.PAUSE_DEFAULT, Play.stop_wanted,
+  l'arrete ni ne s'ouvre seul)        tenu par tests/
+                                      test_le_joueur_tient_le_temps.py
+  Les arrets qu'il demande (une       partie.PAUSE_PREFS, PAUSE_ASKED,
+  carte, la faim, un grand ecran,     PAUSE_WHY, HUNGER_REARM_WEEKS,
+  la recherche ; en solo ; non par    pause_prefs, Settings.toggle_pause,
+  defaut)                             Play._week_done, Play._pause_reason,
+                                      Play._pause_who ; ses oui/non :
+                                      render_menu.PAUSE_ROWS
+  La fenetre qu'il ouvre tient le     ScreenClicks.window_hold, window_release
+  temps (carte, crise, fondation)     (Play.window_holds, card_to_open) ;
+                                      partie_carte.TIME_KEYS par-dessus ;
+                                      render_panels._event_reading
   Ce qui se prend entre deux          sim.TickRunner.on_week -> Play._week_done
   semaines                            (Renderer.remember_week, week_seq)
   La saison de sa bande (la barre)    Renderer.hud_season, render.season_tip,
@@ -1513,7 +1522,7 @@ ETAGE -  l'interface (pygame)
                                       le conseil : bands.rich_mate
   Un clic sur ce qui vient de         partie.GHOST_CLICK, Play.ghost_click,
   disparaitre (jamais un ordre)       Play._shields_now
-  Apres une pause venue seule         partie.RESUME_GUARD, Play._resume_held,
+  Apres un arret demande              partie.RESUME_GUARD, Play._resume_held,
                                       Play.pause_tag_click, Play._auto_pause ;
                                       Espace qui redit l'arret : partie.
                                       STOP_TOLD, STOP_SEEN_S, Play.stop_unseen
@@ -1536,7 +1545,8 @@ ETAGE -  l'interface (pygame)
                                       ScreenClicks.tuto_click (TUTO_WAIT_NOTE)
   La faim qui s'annonce (l'arret)     Play._hunger_warning (hunger_warned,
                                       famine_pending) ; une carte jamais
-                                      ouverte : Play._open_unseen ;
+                                      ouverte (arret demande) :
+                                      Play._open_unseen ;
                                       la derniere semaine d'une carte, en
                                       rouge : render_panels.card_last
   L'image de la fin de semaine        Renderer.remember_week_steps (en
@@ -1575,8 +1585,8 @@ ETAGE -  l'interface (pygame)
   La semaine qui se defait en pause   sim.TickRunner.settle, TickRunner._undo,
                                       TickRunner.tail ; Play._week_picture,
                                       Play._week_undone
-  La garde apres une pause venue      partie.SPEED_RESUMES, Play._guard_left,
-  seule (vitesses et Espace)          Play._resume_held
+  La garde apres un arret demande     partie.SPEED_RESUMES, Play._guard_left,
+  (vitesses et Espace)                Play._resume_held
   La cause de la pause (un mot)       Play._pause_words, Play._show_cause,
                                       Renderer._pause_tag_widths
   Les semaines montrees               Play.week_mark, Play._week_pauses,
@@ -1873,6 +1883,8 @@ ETAGE -  l'interface (pygame)
                               images figees (tour 8 quater,
   test_la_faim_dite.py        Ce que le jeu dit de la faim, et ses conseils
                               (tour 8 quater, 2026-12-12, les
+  test_le_joueur_tient_le_temps.pyLE JOUEUR TIENT LE TEMPS (2026-12-20 ; lui :
+                              « au final la pause par event
   test_le_temps_et_les_gestes.pyLe temps et les gestes (2026-12-04, ce que des
                               testeurs de la 0.34 ont vu),
   test_les_gestes_et_les_comptes.pyLes gestes qui ne font pas ce qu'ils

@@ -576,7 +576,7 @@ def test_the_pause_tag_never_meets_the_savoir_on_any_screen(monkeypatch):
 def test_a_pause_always_says_its_cause_on_any_screen(monkeypatch):
     """UNE PAUSE DIT TOUJOURS SA CAUSE (2026-12-09, l'agent de l'arbre :
     apres « Apprendre », la barre du savoir a l'etude prenait la place et
-    l'etiquette disait « Pause » au lieu du tutoriel). De 1024 a 1920 pixels,
+    l'etiquette disait « Pause » au lieu de la cause). De 1024 a 1920 pixels,
     un savoir a l'etude ou a choisir, chaque cause : l'etiquette la nomme,
     et ne touche ni le savoir ni les vitesses."""
     from src.kora import events
@@ -594,16 +594,21 @@ def test_a_pause_always_says_its_cause_on_any_screen(monkeypatch):
         inst = events._new_instance(st, events.EVENTS["loups"], st.viewer, band)
         assert events.fire(st, inst)
         st.clock.paused = True
-        causes = (("tutoriel", None, "tutoriel"), ("famine", band, "faim"), ("decision", inst.uid, "décision + faim"))
+        # Des arrets que le joueur a demandes (non par defaut, 2026-12-20).
+        play.settings.pauses.update(dict.fromkeys(partie.PAUSE_PREFS, True))
+        causes = (("recherche", None, "recherche"), ("famine", band, "faim"), ("decision", inst.uid, "décision + faim"))
         for learning_now in (None, objectifs.next_techs(st)[0]):
             st.tribes[st.viewer].learning = learning_now
             for kind, what, word in causes:
+                if kind == "recherche" and learning_now is not None:
+                    continue  # un savoir choisi : cet arret n'a plus de cause
                 play.pause_why = (kind, what)
                 play.famine_pending = band if kind == "decision" else None
                 _frames(play, 2)
                 hud = renderer.hud_hits
                 said = " ".join(hud["pause_head"]).lower()
-                assert all(w in said for w in word.split(" + ")), (width, learning_now, word, hud["pause_head"])
+                # « Savoir » : la forme la plus courte de la recherche.
+                assert all(w in said for w in word.split(" + ")) or (kind == "recherche" and "savoir" in said), (width, learning_now, word, hud["pause_head"])
                 tag = hud["pause_tag"]
                 others = [hud["savoir"], hud["pause"], *hud["speeds"].values(), *hud["accounts"].values()]
                 assert not any(_overlap(tag, r) for r in others), (width, learning_now, word, tag, others)

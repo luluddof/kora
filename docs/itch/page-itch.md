@@ -89,8 +89,8 @@ the game crashes, please send the file `%APPDATA%\Kora\kora_erreur.txt` (and the
 ### Milestones
 
 (Les mêmes grandes étapes que la version française ci-dessous, traduites : « time that obeys (0.35) » : « Nothing
-happens while paused; time stops by itself when a card awaits your decision or a band is about to starve, and
-nothing is decided for you without being shown first. The camera never moves on its own, windows can be moved,
+happens while paused, and time is in your hands: nothing stops it for you, unless you ask for it in the Settings.
+The camera never moves on its own, windows can be moved,
 winter is prepared with a plan and honest advice for your whole people, and numbers read at a glance (chips and
 gauges instead of paragraphs). », puis « smooth controls (0.34) » : « The planet
 stays under your mouse when you drag it (a small gesture used to send it spinning up to 20 times too fast); the
@@ -152,8 +152,8 @@ Bugs, idées, récits de vos parties : tout aide. Si le jeu plante, envoyez le f
 ### Les grandes étapes
 
 **Décembre 2026 : le temps qui obéit (0.35)**
-En pause, rien ne passe ; le temps s'arrête seul quand une carte attend votre décision ou qu'une bande va avoir
-faim, et rien ne se décide sans vous avoir été montré. La caméra ne bouge plus seule, les fenêtres se déplacent,
+En pause, rien ne passe, et le temps est à vous : rien ne l'arrête à votre place, sauf si vous le demandez dans les
+Réglages. La caméra ne bouge plus seule, les fenêtres se déplacent,
 l'hiver se prépare avec un plan et des conseils vrais pour tout votre peuple, et les chiffres se lisent d'un coup
 d'œil (des pastilles et des jauges, plus des pavés).
 

@@ -348,6 +348,7 @@ def test_space_long_after_a_stop_resumes_at_once(monkeypatch):
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (700, 600))
     st, inst = _with_card("loups")
     play = _play(st)
+    play.settings.pauses["decision"] = True  # un arret qu'il a demande (2026-12-20)
     play._auto_pause(("decision", inst.uid), set())
     _wait(play, 1.5)
     _space(play)

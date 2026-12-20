@@ -207,39 +207,27 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
 - La **musique de guerre** (*Casus bellis*) part de son début quand vous entrez dans une **guerre déclarée** (pas
   pour un accrochage entre bandes), boucle sans couture et s'éteint à la paix ; son volume se
   règle dans *Réglages* (menu de démarrage et *Échap*).
-- **Espace** : pause. **1 à 5** : vitesse du temps (seule la vitesse qui tourne s'allume ; en pause, la barre du haut dit pourquoi
-  en un mot). En pause, choisir une vitesse (au clic ou au clavier) relance le temps à cette vitesse. Rien ne passe en
+- **Espace** : pause. **1 à 5** : vitesse du temps (seule la vitesse qui tourne s'allume ; arrêté, la barre du haut dit
+  « En pause »). En pause, choisir une vitesse (au clic ou au clavier) relance le temps à cette vitesse. Rien ne passe en
   pause : une semaine commencée au moment où vous arrêtez le temps se défait, et se refait la même à la reprise.
   Une vitesse que votre machine ne tient pas a une jauge sous son bouton (pleine : elle tient ; au tiers : elle en
   tient le tiers) et sa bulle dit le pas vraiment tenu, le même nombre que F3, en pause aussi (« Ici, environ 3,8
   semaines par seconde (10 voulues) ») ; à 90 % au moins, les deux disent le pas voulu.
-  Le temps s'arrête seul quand une carte à décider arrive, qu'une bande va avoir faim, ou que rien n'est à l'étude
-  alors qu'un savoir vient d'être appris ou de devenir possible (en solo ; les Réglages permettent de l'enlever,
-  pour chacun ; « Rien à l'étude »). La saison de
-  la barre du haut est celle de votre bande.
-  Un clic sur l'étiquette de la pause mène à sa cause (la carte, la bande affamée, l'arbre des savoirs), un clic
-  droit ouvre les Réglages, où se choisissent les arrêts (sa bulle le dit) ; répondre
-  à la carte, ou choisir un savoir, relance le temps. Une faim qui va tuer arrête le temps deux fois, qu'un geste
-  puisse sauver la bande ou non : la semaine où son alerte vient (la même semaine que la pastille du jeton, sa
-  fiche et la barre du haut ; la bulle de l'étiquette dit le geste qui la sauve, ou, s'il n'y en a pas, les
-  morts à venir : « −55 en hiver »), puis quand ses morts commencent : les premiers morts de CHAQUE bande arrêtent
-  le temps, même si elle a été nommée à l'arrêt d'une autre ; si un arrêt vient la semaine juste avant (une carte, la
-  faim d'une autre bande), c'est lui qui les dit (« Arrêt : premiers morts dans 1 sem. », le clic y mène) et le
-  temps ne s'arrête pas deux semaines de suite. Une pause prise par vous en fin de semaine ne fait pas taire
-  la faim qui s'annonce : l'étiquette devient « Pause : faim ». Une fois par faim : sauvée puis de nouveau menacée, c'est une nouvelle faim, et
-  le temps s'arrête de nouveau ; de nouveau aussi si sa faim s'aggrave beaucoup (au moins deux fois plus de
-  morts prévues) et qu'un geste la sauve encore. Une bande qui en reçoit une autre déjà avertie (Réunir) garde
-  l'avertissement si sa faim est la même ; bien pire, c'est une nouvelle faim, et le temps s'arrête la semaine
-  d'après ; ses morts à elle l'arrêtent aussi quand elles commencent. Sauvée pendant la pause (un
-  Scinder, une marche), l'étiquette « Pause : faim » passe à l'autre bande dite au même arrêt, ou s'en va. Une carte
-  jamais ouverte s'ouvre seule à sa dernière semaine, le temps arrêté, même si les Réglages enlèvent l'arrêt des
-  cartes : rien ne se décide à votre place sans vous avoir été montré (une carte remise à *Plus tard* à sa
-  dernière semaine se décide d'office, et une nouvelle le dit). Juste après une pause venue seule, un
-  instant (une barre qui se vide sous l'étiquette) protège d'un appui par réflexe. Et dans les cinq secondes qui suivent
-  l'arrêt, tant que vous n'avez rien fait (ni clic, ni autre touche, ni la souris posée sur l'étiquette), **Espace** (ou une vitesse au
-  clavier) ne relance pas le temps, après l'arrêt du tutoriel comme après les autres : il redit l'arrêt (le cadre bat, l'étiquette dit « Espace encore :
-  reprendre ») ; l'appui suivant relance. Un appui pour « arrêter » au moment où le jeu s'arrête seul ne fait
-  donc plus repartir les semaines ; plus tard, l'arrêt a eu le temps d'être vu, et Espace relance du premier coup. Dans le menu (**Échap**), *Retour à la partie* ferme le menu sans toucher au temps.
+- **Vous tenez le temps** : rien ne l'arrête à votre place, ni une carte à décider, ni la faim, ni un grand écran. Quand
+  tout va vite, faites une pause : **Espace** (ou les boutons de la barre) arrête et relance le temps du premier coup.
+  Une carte d'événement ne s'ouvre jamais seule ; passé son délai, son choix d'office se fait, et une nouvelle et le
+  journal le disent. Une fenêtre que vous ouvrez (une carte, une crise, la fondation d'un village) tient le temps tant
+  qu'elle est ouverte : fermez-la ou répondez, il repart à la même vitesse (si vous étiez en pause, vous y restez ;
+  **Espace** ou **1 à 5** le relancent par-dessus). Le tutoriel arrête le temps une fois, pour vous laisser lire.
+  Vous préférez des arrêts automatiques ? Les *Réglages* en proposent quatre, tous à **non** au départ (en solo) :
+  une carte attend votre choix (à son arrivée, puis à sa dernière semaine, où elle s'ouvre), la faim menace une bande
+  (à son annonce, si elle s'aggrave, et aux premiers morts de chaque bande), vous ouvrez un grand écran (le fermer
+  relance le temps), rien n'est à l'étude. Un arrêt que vous avez demandé se voit : un cadre
+  orange borde la carte et la barre dit pourquoi en un mot (« Pause : faim ») ; un clic sur cette étiquette mène à la
+  cause, un clic droit ouvre les Réglages ; dans les cinq secondes, un premier **Espace** le redit (« Espace encore :
+  reprendre »), le suivant relance.
+- La saison de la barre du haut est celle de votre bande. Dans le menu (**Échap**), *Retour à la partie* ferme le menu
+  sans toucher au temps.
   Les alertes de gauche et les nouvelles ne bougent pas sous la souris : ce qui part laisse sa place un instant,
   et un clic là où une chose vient de partir ne donne pas d'ordre.
   Les fenêtres (Savoirs, Tribu, Peuples, Journal, les grands écrans, les cartes d'événement, la fiche du tutoriel)
@@ -255,8 +243,9 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   estimée s'écrit « environ 3 » (hors de vue, on ne sait pas qui y a cueilli depuis). Survoler le jeton d'une bande
   décrit le lieu où elle est.
 - Le **journal** (à droite) raconte ce qui arrive ; il défile à la molette ; un clic sur une ligne y emmène la caméra.
-- Les **cartes d'événements** apparaissent à gauche de l'écran : cliquez pour lire et choisir (ou **E**). Sans
-  réponse avant l'échéance, la carte dit quel choix sera fait d'office.
+- Les **cartes d'événements** apparaissent à gauche de l'écran : cliquez pour lire et choisir (ou **E**). Le
+  temps attend pendant que vous lisez, et repart quand vous fermez la carte ou choisissez ; sans réponse avant
+  l'échéance, la carte dit quel choix sera fait d'office.
 - Les **situations** s'affichent sous la barre du haut : des **crises** (disette, épidémie, gibier épuisé, grand hiver,
   rouille des blés, mal des bêtes, crue) et des **conjonctures** où plusieurs peuples se disputent la première place
   (grand passage des troupeaux, rassemblement des clans, grands travaux, route du sel, essor des chefferies). Elles
@@ -444,7 +433,7 @@ Jusqu'à 4 joueurs, chacun son peuple, sur la même planète (les places libres 
 3. L'hôte clique *Lancer la partie*.
 
 En partie : l'hôte tient le temps ; chacun peut mettre en pause (**Espace**) ou changer la vitesse (**1** à **5**),
-pour tout le monde. Ouvrir une carte d'événement ne met plus en pause. **Entrée** pour écrire aux autres. Les
+pour tout le monde. Ouvrir une carte d'événement ne met pas en pause. **Entrée** pour écrire aux autres. Les
 propositions entre joueurs (trêve, alliance, commerce, tribut) arrivent chez l'autre comme une carte à décider.
 
 **Par Internet** (pas dans la même maison), au choix :

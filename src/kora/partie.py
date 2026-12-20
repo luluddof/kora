@@ -144,14 +144,28 @@ PLAN_BUDGET_MAX = 0.012
 PLAN_REST_AFTER = 0.027
 PLAN_REST_MAX = 5
 PLAN_STALE_S = 0.4
-# LA PAUSE QUI VIENT SEULE (2026-12-08, troisieme tour ; comme les jeux
-# Paradox) : en solo, le temps s'arrete a la fin de la semaine ou arrive une
-# carte a decider (sinon decidee d'office a son echeance) ou ou COMMENCE une
-# famine (Play._week_done). Chaque sorte a son reglage (Settings, la fenetre
-# des Reglages ; reglages.json : PAUSE_PREFS), oui par defaut. Jamais pour un
-# combat (2026-11 : ni pause ni saut de camera aux combats). En multijoueur,
+# LE JOUEUR TIENT LE TEMPS (2026-12-20, il a joue la 0.36.1 : « au final la
+# pause par event c'est juste frustrant mieux vaux que les joueur quand ca va
+# vite font la pause par eux meme ») : RIEN N'ARRETE LE TEMPS A SA PLACE, sauf
+# s'il l'a demande. Ni une carte a decider (son arrivee, sa derniere semaine,
+# trop de cartes), ni la faim, ni rien a l'etude, ni un grand ecran ; et une
+# carte ne s'ouvre jamais seule : a son echeance, le choix d'office se fait et
+# le Journal le dit. Ce qui arrete encore le temps : lui (Espace, le bouton) ;
+# la fenetre QU'IL OUVRE LUI-MEME (une carte, une crise, la fondation), tant
+# qu'elle est ouverte (Play.window_hold) ; une partie qu'on ouvre
+# (app), le menu (Echap), et le tutoriel apres « Le temps » (une etape a lire).
+# LES ARRETS QU'IL PEUT DEMANDER (Settings, la fenetre des Reglages ;
+# reglages.json : PAUSE_PREFS), NON PAR DEFAUT (PAUSE_DEFAULT) : du 2026-12-08
+# au 2026-12-13, ils etaient a oui ; ce que disent les notes plus bas (la
+# garde, le cadre, les arrets groupes, la faim, la derniere semaine) vaut pour
+# qui en remet un a oui. Jamais pour un combat (2026-11) ; en multijoueur,
 # jamais : la pause y arrete tout le monde (l'hote tient le temps).
+PAUSE_DEFAULT = False
 PAUSE_PREFS = {"decision": "pause_decision", "famine": "pause_famine", "ecran": "pause_ecran", "recherche": "pause_recherche"}
+# Dans reglages.json, a cote d'eux : ces arrets ont ete CHOISIS depuis qu'ils
+# sont a non par defaut. Sans lui, un « oui » ecrit par une version d'avant
+# (l'arret enleve, puis remis : son defaut) les aurait gardes malgre lui.
+PAUSE_ASKED = "arrets_demandes"
 # LA RECHERCHE QUI ATTEND ARRETE LE TEMPS (2026-12-12, tour 8 ter ; le testeur
 # B : rien a l'etude un an entier, l'an 2 puis l'an 5, avec l'alerte de la
 # colonne, le bouton de la barre et la nouvelle : a la vitesse 5, un an passe
@@ -166,7 +180,7 @@ PAUSE_PREFS = {"decision": "pause_decision", "famine": "pause_famine", "ecran": 
 # lui (_pause_reason). Le clic sur l'etiquette ouvre l'arbre ; un savoir
 # choisi, le temps reprend (l'arbre ouvert : en le fermant). Une fois par
 # nouveau choix (laisse sans etude, il ne revient qu'au choix suivant) ; son
-# reglage : « Rien à l'étude » (oui par defaut). Play._week_pauses.
+# reglage : « Rien à l'étude ». Play._week_pauses.
 # UN GRAND ECRAN QUI CACHE LA CARTE ARRETE LE TEMPS (2026-12-11, tour 8 ; le
 # testeur B : l'arbre des Savoirs ouvert a la vitesse 5, plus d'un an a passe
 # pendant qu'il choisissait). L'arbre des savoirs et les grands ecrans
@@ -176,8 +190,8 @@ PAUSE_PREFS = {"decision": "pause_decision", "famine": "pause_famine", "ecran": 
 # solo, le temps qui tournait s'arrete a l'ouverture (Play._screen_pause) et
 # reprend a la fermeture ; une pause du joueur reste une pause, et celui qui
 # relance le temps l'ecran ouvert (Espace, une vitesse, l'etiquette) le garde.
-# Son reglage : « Un grand écran cache la carte » (PAUSE_PREFS "ecran"). Le mot
-# de l'etiquette : le nom de l'onglet (« Pause : savoirs »).
+# Son reglage : « Vous ouvrez un grand écran » (PAUSE_PREFS "ecran").
+# Le mot de l'etiquette : le nom de l'onglet (« Pause : savoirs »).
 SCREEN_WORDS = {
     "savoirs": "savoirs", "village": "village", "commerce": "commerce", "tresor": "trésor",
     "pays": "pays", "guerres": "guerres", "decisions": "décisions",
@@ -186,9 +200,9 @@ SCREEN_WORDS = {
 # UN MOT par cause (2026-12-09, le joueur : "pas de paves d'information, un
 # visuel et une UI clairs" ; le detail va dans sa bulle), deux causes a la
 # fois jointes par " + " ("Pause : décision + famine" : Play._pause_reason).
-# "tutoriel" : une etape a lire apres celle qui a lance le temps
-# (tutoriel._hold_time, 2026-12-08, troisieme tour de l'arbre).
-PAUSE_WHY = {"decision": "décision", "famine": "faim", "tutoriel": "tutoriel", "recherche": "recherche"}
+# Le tutoriel arrete le temps sans cause a dire (tutoriel._hold_time) : une
+# pause comme celle du joueur ; sa fiche dit ce qu'il y a a lire.
+PAUSE_WHY = {"decision": "décision", "famine": "faim", "recherche": "recherche"}
 # LA FAIM ARRETE LE TEMPS QUAND IL EST ENCORE TEMPS (2026-12-10, tour 7 ; le
 # testeur : la pause « une famine commence » venait quand plus rien n'etait
 # faisable, la bande deja mourante). Le temps s'arrete seul pour ce qui attend
@@ -294,12 +308,11 @@ TREE_AHEAD_AFTER = 0.25
 # l'etiquette dit « Espace encore : reprendre ») ; l'appui suivant relance. Un
 # vrai geste depuis l'arret rend a Espace son sens. Bouger la souris n'en est
 # pas un (la main bouge en regardant le temps tourner) ; un clic en est un (le
-# bouton de la pause, une vitesse : on le voit en cliquant). Le tutoriel aussi
-# (2026-12-12, tour 8 ter ; le testeur B : apres « Pause : tutoriel », son
-# Espace relancait le temps aussitot, contrairement aux autres arrets ; Suivant
-# est un geste). Pas un grand ecran (ouvert par lui). Play.stop_acted,
-# Play._stop_told.
-STOP_TOLD = ("decision", "famine", "tutoriel", "recherche")
+# bouton de la pause, une vitesse : on le voit en cliquant). Pas un grand
+# ecran (ouvert par lui), ni le tutoriel (2026-12-20 : sa pause est une pause
+# simple, ESPACE RELANCE DU PREMIER COUP, comme partout ou rien n'a ete
+# demande dans les Reglages). Play.stop_acted, Play._stop_told.
+STOP_TOLD = ("decision", "famine", "recherche")
 # ... ET L'ARRET QUI DURE A ETE VU (2026-12-12, tour 8 quater ; le testeur de
 # non-regression : « Pause : recherche », 40 s plus tard son Espace demandait
 # encore un second appui). Le defaut d'origine : Espace une ou deux secondes
@@ -307,9 +320,8 @@ STOP_TOLD = ("decision", "famine", "tutoriel", "recherche")
 # orange, l'etiquette dit la cause : tant de secondes apres l'arret, il a eu
 # le temps de le voir, et Espace reprend son sens (Play.stop_unseen).
 STOP_SEEN_S = 5.0
-# Les touches qui relancent le temps (Espace, Pause, les vitesses) : elles ne
-# comptent pas pour un geste depuis l'arret (Play.acted).
-RESUME_KEYS = (pygame.K_SPACE, pygame.K_PAUSE, pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5)
+# Les touches du temps (partie_carte.TIME_KEYS : Espace, Pause, les vitesses)
+# ne comptent pas pour un geste depuis l'arret (Play.acted).
 # La souris posee tant de secondes sur l'etiquette de l'arret : il a lu sa
 # bulle (un geste, STOP_TOLD) ; en passant, non.
 TAG_READ_S = 0.3
@@ -319,7 +331,8 @@ TAG_READ_S = 0.3
 # L'autre choix (False) : en pause, une vitesse se choisit sans relancer,
 # Espace relance (Play.set_speed ; la bulle de l'etiquette suit).
 SPEED_RESUMES = True
-# UNE CARTE NE SE DECIDE JAMAIS D'OFFICE SANS AVOIR ETE OUVERTE (2026-12-09,
+# QUI A DEMANDE L'ARRET DES CARTES (PAUSE_PREFS "decision"), UNE CARTE NE SE
+# DECIDE JAMAIS D'OFFICE SANS AVOIR ETE OUVERTE (2026-12-09,
 # sixieme tour ; le testeur : cinq "Décidé d'office" de cartes jamais
 # ouvertes, son Espace relancant une pause venue seule qu'il n'avait pas vue
 # venir). Sa derniere semaine arrete le temps (cards_called, cinquieme tour)
@@ -420,17 +433,20 @@ def fresh_ui() -> dict:
 
 
 def pause_prefs(prefs: dict | None = None) -> dict:
-    """Les pauses qui viennent seules, voulues ou non : {"decision": bool,
-    "famine": bool, "ecran": bool, "recherche": bool} (reglages.json,
-    PAUSE_PREFS ; oui par defaut)."""
+    """Les arrets que le joueur a demandes : {"decision": bool, "famine":
+    bool, "ecran": bool, "recherche": bool} (reglages.json, PAUSE_PREFS ; non
+    par defaut, PAUSE_DEFAULT : il tient le temps ; ceux d'une version d'avant
+    ne comptent pas : PAUSE_ASKED)."""
     prefs = load_prefs() if prefs is None else prefs
-    return {kind: bool(prefs.get(key, True)) for kind, key in PAUSE_PREFS.items()}
+    if not prefs.get(PAUSE_ASKED):
+        return dict.fromkeys(PAUSE_PREFS, PAUSE_DEFAULT)
+    return {kind: bool(prefs.get(key, PAUSE_DEFAULT)) for kind, key in PAUSE_PREFS.items()}
 
 
 class Settings:
     """La fenetre des Reglages (render_menu.draw_settings) : le volume de la
-    musique (curseur, - et +), la couper, l'ecouter ; les pauses qui viennent
-    seules (une carte a decider, une famine : pauses) ; enregistres dans
+    musique (curseur, - et +), la couper, l'ecouter ; les arrets du temps
+    que le joueur demande (pauses, tous a non par defaut) ; enregistres dans
     reglages.json a chaque changement. Commune au menu de demarrage et au
     menu de la partie (chacune relit le fichier en s'ouvrant)."""
 
@@ -449,9 +465,9 @@ class Settings:
         fenetres.hold_still("settings")
 
     def toggle_pause(self, kind: str) -> None:
-        """Une pause qui vient seule, mise ou enlevee (et enregistree)."""
+        """Un arret du temps, demande ou non (et enregistre)."""
         self.pauses[kind] = not self.pauses[kind]
-        save_prefs(load_prefs() | {PAUSE_PREFS[kind]: self.pauses[kind]})
+        save_prefs(load_prefs() | {PAUSE_PREFS[k]: on for k, on in self.pauses.items()} | {PAUSE_ASKED: True})
 
     def close(self) -> None:
         self.open = False
@@ -540,8 +556,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # La lecture d'une carte, d'avance ((partie, carte, morceaux, memo,
         # moment) ; _card_reading_frame).
         self._card_job = None
-        # La carte qui s'ouvrira d'elle-meme des que sa lecture sera faite
-        # ((carte, reprendre apres elle) ; _open_unseen, close_event).
+        # La carte qui s'ouvrira des que sa lecture sera faite (partie_ecrans.
+        # open_event).
         self.card_to_open = None
         # Les images de suite qui n'ont rien fait (leur dessin etait long).
         self._plan_rests = 0
@@ -631,9 +647,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.ui: dict = fresh_ui()
         # Le chemin du premier village, plie ou non (render_objectifs.FOLD_PREF).
         self.ui["goal_folded"] = bool(load_prefs().get(render_objectifs.FOLD_PREF, True))
-        self.resume_after_event = False
-        self.resume_after_found = False
-        self.resume_after_situation = False
+        # Le temps qui tournait est tenu par une fenetre que le joueur a
+        # ouverte (Play.window_hold) : la fermer le relance.
+        self.window_holds = False
         # La pause venue seule (_week_done) : (sorte, de quoi) ; les cartes et
         # les famines deja vues (une partie chargee ne s'arrete pas d'emblee ;
         # une carte qui attend n'arrete le temps qu'une fois).
@@ -829,11 +845,12 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
 
         if self.mp is None:
             state = self.state
-            if not self.runner.busy and not self.runner.waiting and commands.heavy(state, cmd):
+            if not self.runner.waiting and commands.heavy(state, cmd):
                 # Le choix d'une carte qui cherche une marche promise : en
                 # morceaux, entre deux images (commands.apply_steps ; 2026-12-12,
-                # tour 8 quater : 193 ms figees au clic). Rien n'attend devant
-                # lui : les ordres restent dans l'ordre.
+                # tour 8 quater : 193 ms figees au clic), a la fin de la semaine
+                # en cours si le temps passe (2026-12-20). Aucun ordre n'attend
+                # devant lui : les ordres restent dans l'ordre.
                 self.runner.job(commands.apply_steps(state, cmd), answer)
                 return
             self.runner.after(lambda: answer(commands.apply(state, cmd)))
@@ -907,6 +924,11 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             return 0.0
         return max(0.0, 1.0 - (self.now - self.auto_paused_at) / RESUME_GUARD)
 
+    def stop_wanted(self, kind: str) -> bool:
+        """Le joueur a-t-il demande cet arret (PAUSE_PREFS) ? Jamais en
+        multijoueur (l'hote tient le temps)."""
+        return self.mp is None and bool(self.settings.pauses.get(kind, PAUSE_DEFAULT))
+
     def covering_screen(self):
         """Le grand ecran ouvert qui cache la carte (SCREEN_WORDS : l'arbre
         des savoirs, un ecran de screens.SCREENS), ou None."""
@@ -933,7 +955,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             if self.screen_open is None:
                 self.screen_open = cover
                 self.screen_paused = False
-                if not clock.paused and not human_dead(self.state, self.state.viewer) and self.settings.pauses.get("ecran", True):
+                if not clock.paused and not human_dead(self.state, self.state.viewer) and self.stop_wanted("ecran"):
                     clock.paused = True
                     self.pause_why = ("ecran", cover)
                     self.auto_paused_at = self.now
@@ -984,7 +1006,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         en regardant le temps tourner."""
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             self.stop_acted = True
-        elif event.type == pygame.KEYDOWN and event.key not in RESUME_KEYS:
+        elif event.type == pygame.KEYDOWN and event.key not in partie_carte.TIME_KEYS:
             self.stop_acted = True
 
     def _stop_told(self, key: str) -> None:
@@ -1004,6 +1026,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             if key and self.stop_unseen():
                 self._stop_told(key)
                 return
+            self.window_holds = False  # il prend le temps : il le garde
             self.state.clock.toggle_pause()
         else:
             self.mp.toggle_pause()
@@ -1022,6 +1045,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             if self.state.clock.paused and not SPEED_RESUMES:
                 self.state.clock.speed = n
                 return
+            self.window_holds = False
             self.state.clock.set_speed(n)
         else:
             self.mp.set_speed(n)
@@ -1068,31 +1092,14 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         if self.ui["event_open"] is not None:
             return
         if uid in self.cards_called and uid not in self.cards_due_shown and events.find(self.state, uid) is not None:
-            self.open_card_read(uid)
-
-    def open_card_read(self, uid, resume: bool | None = None) -> bool:
-        """Ouvrir une carte qui s'ouvre d'elle-meme (sa derniere semaine, la
-        suivante d'une chaine) ; sa lecture cherche des marches promises
-        (events.reading_heavy) et n'est pas faite : elle se fait d'abord, en
-        morceaux (_card_reading_frame, le temps arrete), et la carte s'ouvre
-        a sa fin (2026-12-11, tour 8 : sinon 100 a 300 ms d'image figee). Rend
-        True si elle s'est ouverte tout de suite. resume : la reprise apres
-        elle (une chaine de cartes : celle de la premiere)."""
-        inst = events.find(self.state, uid)
-        if inst is None:
-            return False
-        ready = render_panels.event_reading_ready(self.renderer, self.state, inst)
-        if self.mp is None and self.state.clock.paused and not ready and events.reading_heavy(self.state, inst):
-            self.card_to_open = (uid, resume)
-            return False
-        self.open_event(uid)
-        if resume is not None:
-            self.resume_after_event = resume
-        return True
+            self.open_event(uid, alone=True)
 
     def next_unseen(self):
         """Une carte que la semaine qui vient deciderait d'office (card_due)
-        et qui n'a pas ete montree pendant sa derniere semaine, ou None."""
+        et qui n'a pas ete montree pendant sa derniere semaine, ou None. Sans
+        l'arret des cartes (PAUSE_PREFS "decision"), aucune ne s'ouvre seule."""
+        if not self.stop_wanted("decision"):
+            return None
         for p in events.pending(self.state, self.state.viewer):
             if p.uid not in self.cards_due_shown and p.uid != self.ui["event_open"] and self.card_due(p.uid):
                 return p.uid
@@ -1100,8 +1107,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
 
     def _unseen_guard(self) -> None:
         """LE TEMPS NE REPART PAS SUR UNE CARTE JAMAIS MONTREE (2026-12-10,
-        tour 7) : relance (Espace, une vitesse, une carte fermee par « Voir
-        »...) avec une carte que la semaine qui vient deciderait d'office sans
+        tour 7), pour qui a demande l'arret des cartes (next_unseen) : relance
+        (Espace, une vitesse, une carte fermee par « Voir »...) avec une carte que la semaine qui vient deciderait d'office sans
         qu'elle ait jamais ete ouverte, il s'arrete avant la semaine, et elle
         s'ouvre (solo)."""
         if self.mp is not None or self.state.clock.paused or self.ui["event_open"] is not None:
@@ -1111,7 +1118,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             return
         self.cards_called.add(uid)
         self._auto_pause(("decision", uid), self._cards_now() - {uid})
-        self.open_card_read(uid)
+        self.open_event(uid, alone=True)
 
     def pause_tag_click(self) -> None:
         """UN CLIC SUR L'ETIQUETTE DE LA PAUSE (2026-12-08, quatrieme tour) :
@@ -1120,11 +1127,11 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         reste arrete, Espace le relance. Arretee par le joueur (ou par le
         tutoriel) : le clic relance le temps, comme le bouton."""
         why = self.pause_why if self.state.clock.paused and self.mp is None else None
-        if why is not None and why[0] not in ("tutoriel", "ecran"):
+        if why is not None and why[0] != "ecran":
             self._show_cause()
             return
-        # Le tutoriel, un grand ecran ouvert (sa cause est sous les yeux) :
-        # le clic relance le temps, comme le bouton.
+        # Un grand ecran ouvert (sa cause est sous les yeux) : le clic relance
+        # le temps, comme le bouton.
         self.toggle_pause()
 
     def _cards_now(self) -> set:
@@ -1153,12 +1160,12 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
 
     def _week_done(self) -> None:
         """LA FIN D'UNE SEMAINE, en solo (sim.TickRunner.on_week : entre deux
-        semaines, avant la suivante). Une carte a decider vient d'arriver, la
-        faim s'annonce, empire, ou ses premiers morts tombent (_hunger_warning :
-        une fois par bande et par faim) : le temps s'arrete, si son reglage le
-        veut (Settings.pauses), et la barre dit pourquoi (pause_why) ; la
-        derniere semaine d'une carte jamais ouverte l'arrete toujours et
-        l'ouvre (rien ne se decide sans avoir ete montre). Deja en pause
+        semaines, avant la suivante). PAR DEFAUT, RIEN N'ARRETE LE TEMPS ICI
+        (2026-12-20 : PAUSE_DEFAULT). Qui l'a demande (Settings.pauses) : une
+        carte a decider vient d'arriver, la faim s'annonce, empire, ou ses
+        premiers morts tombent (_hunger_warning : une fois par bande et par
+        faim) : le temps s'arrete, et la barre dit pourquoi (pause_why) ; la
+        derniere semaine d'une carte l'arrete et l'ouvre. Deja en pause
         (une carte ouverte, le joueur) : la faim de cette semaine le dit
         quand meme (« Pause : faim » ; 2026-12-12 : elle etait dite avertie et
         se taisait), rien d'autre. Une carte deja vue n'arrete
@@ -1197,21 +1204,24 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.cards_opened &= cards
         self.cards_due_shown &= cards
         self.cards_waiting &= cards
-        pend = events.pending(self.state, self.state.viewer)
+        clock = self.state.clock
+        want = {kind: self.stop_wanted(kind) for kind in PAUSE_PREFS}
+        # Sans l'arret des cartes, aucune ne s'ouvre ni n'arrete le temps : sa
+        # derniere semaine passe, le choix d'office se fait, le Journal le dit
+        # (events.decide_default : une nouvelle, une seule).
+        pend = events.pending(self.state, self.state.viewer) if want["decision"] else []
         last = [p for p in pend if p.deadline - self.state.tick_count <= 1 and p.uid not in self.cards_called]
         # TROP DE CARTES (events.MAX_PENDING) : la prochaine qui arrive fait
         # decider d'office la plus ancienne (events.fire) ; jamais ouverte,
         # elle se montre maintenant, comme a sa derniere semaine.
         crowd = [pend[0]] if len(pend) >= events.MAX_PENDING and pend[0].uid not in self.cards_opened and pend[0].uid not in self.cards_called and pend[0] not in last else []
         self.week_mark = self.state.tick_count
-        clock = self.state.clock
-        want = self.settings.pauses
         # LES ARRETS SE REGROUPENT (PAUSE_GROUP_WEEKS) : moins d'une saison
         # apres le dernier arret venu seul, ce qui n'est pas presse attend.
         quiet = self.week_mark - self.stop_mark < PAUSE_GROUP_WEEKS
         arriving = new_cards if want["decision"] else []
         # Ouverte par le joueur en attendant : il l'a vue, elle n'attend plus.
-        self.cards_waiting -= self.cards_opened
+        self.cards_waiting -= self.cards_opened if want["decision"] else self.cards_waiting
         if quiet and arriving and not clock.paused and self.mp is None:
             wake = self.stop_mark + PAUSE_GROUP_WEEKS
             later = {u for u in arriving if (inst := events.find(self.state, u)) is not None and inst.deadline - wake >= GROUP_LEFT}
@@ -1221,26 +1231,24 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # Un arret vient cette semaine quoi qu'il arrive : les morts toutes
         # proches viennent avec lui (_hunger_warning).
         self._other_stop = bool(must or arriving or (self.cards_waiting and not quiet)) and not clock.paused
-        started = self._hunger_warning() if self.mp is None else None
+        started = self._hunger_warning() if want["famine"] else None
         # L'image de la semaine finie est prise (_week_picture, avant) : la
         # saison qui gagne la bande, les savoirs, les nouvelles d'etat.
         self._research_news()
         self._learnable_news()
         if self.mp is not None:
             return
-        # RIEN NE SE DECIDE A LA PLACE DU JOUEUR SANS LUI AVOIR ETE MONTRE
-        # (2026-12-10, tour 7 ; le testeur, "Une carte a decider arrive :
-        # Pause : non" : deux cartes sur deux "Décidé d'office" sans s'ouvrir).
-        # La derniere semaine d'une carte (et la plus ancienne quand elles
-        # sont trop) arrete TOUJOURS le temps en solo, et L'OUVRE (2026-12-11,
-        # tour 8 : meme deja ouverte une fois) ; le reglage ne regle que
-        # l'arret a l'ARRIVEE.
+        # QUI A DEMANDE L'ARRET DES CARTES : la derniere semaine d'une carte
+        # (et la plus ancienne quand elles sont trop) arrete le temps, et
+        # L'OUVRE (2026-12-11, tour 8 : meme deja ouverte une fois). Du
+        # 2026-12-10 au 2026-12-20, elle le faisait meme le reglage a non :
+        # c'est lui qui tient le temps (PAUSE_DEFAULT).
         if clock.paused:
             # Deja arrete (le joueur, au meme moment) : elle s'ouvre quand meme.
             if must:
                 self.cards_called |= {p.uid for p in must}
                 self._open_unseen(must[-1].uid)
-            if started is not None and want["famine"]:
+            if started is not None:
                 # LA FAIM N'EST PAS MANGEE PAR UNE PAUSE DE LA MEME SEMAINE
                 # (2026-12-12, la famille du defaut du testeur de non-regression
                 # 2 : un arret promis qui se perd quand deux causes arrivent
@@ -1249,10 +1257,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 # plus) : _hunger_warning a deja dit ces bandes averties, et
                 # la pause du joueur (ou celle d'un grand ecran, de la
                 # recherche) les taisait ; a la reprise, leur arret etait
-                # perdu. Elle devient « Pause : faim » ; une carte ou le
-                # tutoriel la gardent, la faim attend son tour (famine_pending).
+                # perdu. Elle devient « Pause : faim » ; une carte la garde, la
+                # faim attend son tour (famine_pending).
                 why = self.pause_why
-                if why is not None and why[0] in ("decision", "tutoriel"):
+                if why is not None and why[0] == "decision":
                     self.famine_pending = started
                 else:
                     if why is not None and why[0] == "recherche":
@@ -1260,7 +1268,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                         self.research_due = True
                     self._auto_pause(("famine", started), cards)
             return
-        stopping = bool(must or arriving or (started is not None and want["famine"]))
+        stopping = bool(must or arriving or started is not None)
         if self.cards_waiting and (stopping or not quiet):
             # Les cartes qui attendaient viennent avec cet arret, ou a la fin
             # de la saison d'attente (PAUSE_GROUP_WEEKS).
@@ -1278,11 +1286,11 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             if not arriving:
                 # Sa derniere semaine : elle s'ouvre.
                 self._open_unseen(cause)
-            if started is not None and want["famine"]:
+            if started is not None:
                 # La meme semaine qu'une carte : la faim attend qu'elle soit
                 # decidee, elle ne se perd pas (_pause_reason).
                 self.famine_pending = started
-        elif started is not None and want["famine"]:
+        elif started is not None:
             self._auto_pause(("famine", started), cards)
         elif self._research_waits():
             # LA RECHERCHE QUI ATTEND (PAUSE_PREFS « recherche »).
@@ -1293,7 +1301,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         """Un savoir vient de finir et rien n'est a l'etude, et son arret est
         voulu (PAUSE_PREFS « recherche »)."""
         return (
-            self.research_due and self.mp is None and self.settings.pauses.get("recherche", True)
+            self.research_due and self.stop_wanted("recherche")
             and objectifs.research_idle(self.state, self.state.viewer)
         )
 
@@ -1652,13 +1660,16 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             # celle d'une semaine pas encore montree (sixieme tour).
             self.cards_seen = self._cards_now()
         why = self.pause_why
+        if why is not None and not self.stop_wanted(why[0]):
+            # L'arret qu'il vient d'enlever dans les Reglages : une pause
+            # comme une autre, sans cause.
+            why = self.pause_why = None
         if why is None or not self.state.clock.paused:
             self.pause_why = None
             if not self.state.clock.paused:
                 # Le temps repart : la famine venue avec la carte a ete dite
-                # (« décision + faim », « tutoriel + faim ») ; elle
-                # n'arretera pas le temps une seconde fois (une pause par
-                # cause ; 2026-12-09, avec tutoriel._hold_time).
+                # (« décision + faim ») ; elle n'arretera pas le temps une
+                # seconde fois (une pause par cause ; 2026-12-09).
                 self.famine_pending = None
             return ""
         if why[0] == "decision" and events.find(self.state, why[1]) is None:
@@ -1723,7 +1734,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 # l'arbre encore ouvert le garde arrete, et le fermer le relance
                 # (_screen_pause, « Pause : savoirs »).
                 cover = self.covering_screen()
-                if cover is not None and self.settings.pauses.get("ecran", True):
+                if cover is not None and self.stop_wanted("ecran"):
                     self.pause_why = ("ecran", cover)
                     self.screen_open, self.screen_paused = cover, True
                     return self._pause_words()
@@ -1757,9 +1768,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         if why[0] == "ecran":
             return SCREEN_WORDS.get(why[1], "écran")
         words = PAUSE_WHY[why[0]]
-        if why[0] in ("decision", "tutoriel") and self.famine_pending is not None:
-            # Le tutoriel a pris la pause d'une carte (tutoriel._hold_time) :
-            # la famine qui l'attendait se dit encore.
+        if why[0] == "decision" and self.famine_pending is not None:
             words += " + " + PAUSE_WHY["famine"]
         return words
 
@@ -2352,33 +2361,38 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         (events.reading_steps, puis render_panels._event_reading, que la
         fenetre relira sans rien refaire) ; la partie bouge entre deux
         morceaux (_job_moment) : on recommence. Rend False si le budget de
-        l'image est pris."""
+        l'image est pris. card_to_open (partie_ecrans.open_event) : cette
+        carte s'ouvre a la fin de sa lecture."""
         state = self.state
         if self.mp is not None or not state.clock.paused or self.ui["event_open"] is not None:
-            self._card_job = None
-            if self.card_to_open is not None and (self.ui["event_open"] is not None or not state.clock.paused):
-                self.card_to_open = None
+            # Il a relance le temps avant qu'elle s'ouvre : il le garde.
+            self._card_job = self.card_to_open = None
             return True
         moment = self._job_moment()
         waiting = self.card_to_open
-        if waiting is not None and events.find(state, waiting[0]) is None:
-            waiting = self.card_to_open = None
-        if waiting is not None and (not events.reading_heavy(state, events.find(state, waiting[0])) or render_panels.event_reading_ready(self.renderer, state, events.find(state, waiting[0]))):
-            # Sa lecture est faite (ou n'a plus rien a chercher) : elle s'ouvre.
-            self.card_to_open = None
-            self.open_card_read(*waiting)
-            return True
+        if waiting is not None:
+            inst = events.find(state, waiting)
+            if inst is None:
+                # Elle n'est plus la : rien ne s'ouvre, le temps n'est plus tenu.
+                self.card_to_open = None
+                self.window_release()
+                return True
+            if not events.reading_heavy(state, inst) or render_panels.event_reading_ready(self.renderer, state, inst):
+                # Sa lecture est faite (ou n'a plus rien a chercher).
+                self.card_to_open = None
+                self.open_event(waiting)
+                return True
         job = self._card_job
         if job is not None and (job[0] is not state or job[4] != moment or events.find(state, job[1]) is None):
             job = self._card_job = None
-        if job is not None and waiting is not None and job[1] != waiting[0]:
+        if job is not None and waiting is not None and job[1] != waiting:
             job = self._card_job = None
         if job is None:
             pend = events.pending(state, state.viewer)
             if not pend:
                 return True
             why = self.pause_why
-            cause = waiting[0] if waiting is not None else why[1] if why is not None and why[0] == "decision" else None
+            cause = waiting if waiting is not None else why[1] if why is not None and why[0] == "decision" else None
             order = sorted(pend, key=lambda p: (p.uid != cause, p.deadline, p.uid))
             inst = order[0]
             if not events.reading_heavy(state, inst) or render_panels.event_reading_ready(self.renderer, state, inst):
@@ -2393,9 +2407,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 if inst is not None:
                     events.read_with(job[3], render_panels._event_reading, self.renderer, state, inst)
                 self._card_job = None
-                if waiting is not None and waiting[0] == job[1]:
+                if waiting == job[1]:
                     self.card_to_open = None
-                    self.open_card_read(*waiting)
+                    self.open_event(waiting)
                 return True
         return False
 
@@ -2481,6 +2495,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self._settle_gc()
         if self.ui["event_open"] is not None and events.find(self.state, self.ui["event_open"]) is None:
             self.close_event()
+        if self.ui["found"] is not None and self.ui["found"] not in self.state.bands:
+            # Il a relance le temps par-dessus la fenetre, ou a plusieurs : la
+            # bande qui allait fonder n'est plus la (reunie, morte).
+            self.close_found()
         self.selected = partie_carte.refresh_selection(self.state, self.selected)
         self._split_follow()
         # Une nouvelle sous la souris ne s'efface pas (2026-12-08, le testeur :
@@ -2642,6 +2660,11 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # La camera tenue ou en route : la carte reste en image rapide (pas de
         # repeinture nette au milieu d'un geste ; Renderer._draw_sphere).
         self.renderer.camera_busy = gesture
+        # Il a relance le temps par-dessus une carte : sa lecture ne se refait
+        # ni au milieu d'une semaine, ni si elle coute (render_panels.
+        # _event_reading : 30 a 300 ms a chaque semaine).
+        card = events.find(self.state, self.ui["event_open"]) if self.mp is None and not self.state.clock.paused and self.ui["event_open"] is not None else None
+        self.renderer.card_held = card is not None and (self.runner.busy or events.reading_heavy(self.state, card))
         # Pourquoi le temps s'est arrete seul (l'etiquette de la pause), et
         # quelle bande a faim (sa bulle).
         self.renderer.pause_why = self._pause_reason()

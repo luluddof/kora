@@ -491,8 +491,7 @@ def _clear(r, win, off, width: int, height: int, right) -> tuple:
     blocks = [other.box for k, other in (getattr(r, "windows", None) or {}).items() if k != win.key]
     button = (getattr(r, "mode_hits", None) or {}).get("button")
     blocks += [button] if button else []
-    column = r.column_box() if hasattr(r, "column_box") else None
-    blocks += [column] if column else []
+    blocks += [r.column_room()] if hasattr(r, "column_room") else []
 
     def hit(o):
         box = (x + o[0], y + o[1], w, h)

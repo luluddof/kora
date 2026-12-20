@@ -264,14 +264,14 @@ def draw_title(r, scene, save_info: dict | None, t: float, message: str = "", sa
 # --- les reglages ----------------------------------------------------------------
 # Une fenetre (menu de demarrage et menu de la partie) : le volume de la
 # musique (curseur, - et +), la musique coupee ou non, "Ecouter" pour
-# l'essayer ; les pauses qui viennent seules (une carte a decider, une
-# famine qui commence : oui ou non ; partie.Settings.pauses). Les reglages
-# vont dans reglages.json (persist.save_prefs).
+# l'essayer ; les arrets du temps que le joueur demande (partie.Settings.
+# pauses), TOUS A NON PAR DEFAUT (2026-12-20 : il tient le temps ; partie.
+# PAUSE_DEFAULT). Les reglages vont dans reglages.json (persist.save_prefs).
 VOLUME_STEP = 0.1
-# Les pauses qui viennent seules : (le clic, ce qui arrete le temps, ce que
-# le reglage NE change PAS, en une ligne). 2026-12-10, tour 7 : la derniere
-# semaine d'une carte arrete toujours le temps (rien ne se decide a la place
-# du joueur sans lui avoir ete montre : partie.Play._week_pauses) ; la faim
+# Les arrets qu'il peut demander : (le clic, la sorte, quand le temps
+# s'arrete, le detail en une ligne : ce que « Oui » fait, rien d'autre). Une
+# carte : son arrivee (partie.PAUSE_GROUP_WEEKS les groupe), et sa derniere
+# semaine, ou elle s'ouvre (partie.Play._week_pauses). La faim
 # arrete le temps a son annonce (geste ou non, depuis le tour 8 quater), de
 # nouveau si elle s'aggrave beaucoup, et aux premiers morts de CHAQUE bande,
 # une fois par faim (2026-12-12, le testeur de non-regression 2 : « un geste
@@ -280,17 +280,19 @@ VOLUME_STEP = 0.1
 # HUNGER_TOLD_BEFORE) ; ou une semaine avant, si un arret vient alors (une
 # carte, la faim d'une autre) : il les dit, « premiers morts dans 1 sem. ».
 PAUSE_ROWS = (
-    ("pause_decision", "decision", "Une carte à décider arrive", "Regroupées, une saison au plus ; sa dernière semaine l'ouvre toujours."),
-    ("pause_famine", "famine", "La faim s'annonce", "Annonce, aggravation, premiers morts de chaque bande (ou 1 sem. avant)."),
+    ("pause_decision", "decision", "Une carte attend votre choix", "À son arrivée, puis à sa dernière semaine, où elle s'ouvre."),
+    ("pause_famine", "famine", "La faim menace une bande", "Annonce, aggravation, premiers morts de chaque bande (ou 1 sem. avant)."),
     # 2026-12-11, tour 8 (partie.SCREEN_WORDS) : l'arbre, les grands écrans.
     # Chaque ligne tient sur sa ligne (tour 8 bis, le testeur A : les deux
     # premieres etaient coupees, et la bulle du texte coupe cachait le bouton
     # du dessous ; tests/test_ce_qu_on_voit).
-    ("pause_ecran", "ecran", "Un grand écran cache la carte", "Savoirs, Décisions, Pays... : le fermer relance le temps."),
+    ("pause_ecran", "ecran", "Vous ouvrez un grand écran", "Savoirs, Décisions, Pays... : le fermer relance le temps."),
     # 2026-12-12, tour 8 ter (partie.PAUSE_PREFS « recherche ») : un savoir
     # fini ou devenu possible, rien a l'etude.
-    ("pause_recherche", "recherche", "Rien à l'étude", "Un savoir fini ou à portée : en choisir un relance le temps."),
+    ("pause_recherche", "recherche", "Rien n'est à l'étude", "Un savoir fini ou à portée : en choisir un relance le temps."),
 )
+
+PAUSE_FOOT = "À non, vous seul arrêtez le temps (Espace). Sans effet à plusieurs."
 
 
 def settings_layout(width: int, height: int) -> dict:
@@ -355,17 +357,17 @@ def draw_settings(r, volume: float, on: bool, listening: bool, pauses: dict | No
     theme.button(screen, lay["plus"], "+", "second", True, _hover(lay["plus"], mx, my))
     theme.button(screen, lay["toggle"], "Couper la musique" if on else "Remettre la musique", "second", True, _hover(lay["toggle"], mx, my))
     theme.button(screen, lay["listen"], "Arrêter l'écoute" if listening else "Écouter", "second", on, on and _hover(lay["listen"], mx, my))
-    # Les pauses qui viennent seules (partie.Play._week_done) : une ligne
-    # chacune, son bouton dit ce qui est choisi ; un clic change.
-    pauses = pauses if pauses is not None else {"decision": True, "famine": True, "ecran": True, "recherche": True}
-    theme.text(screen, "Le temps s'arrête de lui-même quand :", "petit_gras", C.os, (bx + 30, by + 232))
+    # Les arrets qu'il peut demander (partie.Play._week_done) : une ligne
+    # chacun, son bouton dit ce qui est choisi ; un clic change.
+    pauses = pauses or {}
+    theme.text(screen, "Arrêter le temps tout seul quand (non par défaut) :", "petit_gras", C.os, (bx + 30, by + 232))
     for key, kind, label, always in PAUSE_ROWS:
         rect = lay[key]
-        yes = pauses.get(kind, True)
+        yes = bool(pauses.get(kind))
         theme.text(screen, label, "petit", C.lin if yes else C.cendre, (bx + 40, rect[1] + 8), rect[0] - bx - 52)
-        theme.button(screen, rect, "Pause : oui" if yes else "Pause : non", "principal" if yes else "second", True, _hover(rect, mx, my))
+        theme.button(screen, rect, "Oui" if yes else "Non", "principal" if yes else "second", True, _hover(rect, mx, my))
         theme.text(screen, always, "mini", C.cendre, (bx + 40, rect[1] + rect[3] + 3), bw - 80)
-    theme.text(screen, "En solo seulement : à plusieurs, le temps ne s'arrête jamais de lui-même.", "mini", C.cendre, (bx + 30, by + 516), bw - 60)
+    theme.text(screen, PAUSE_FOOT, "mini", C.cendre, (bx + 30, by + 516), bw - 60)
     theme.button(screen, lay["close"], "Fermer [Échap]", "second", True, _hover(lay["close"], mx, my))
 
 

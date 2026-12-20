@@ -197,6 +197,9 @@ PICK_DOUBLE = 0.5
 # bande emporte, l'etape du chemin du premier village) : un premier appui
 # demande, un second le fait, dans CONFIRM_SECONDS (band_action, camp_lift).
 
+# Les touches du temps (MapInput.time_key) : elles marchent aussi par-dessus
+# une fenetre ouverte (une carte, une crise, la fondation ; on_key).
+TIME_KEYS = (pygame.K_SPACE, pygame.K_PAUSE, pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5)
 PAN_KEYS = {
     pygame.K_LEFT: (1, 0),
     pygame.K_RIGHT: (-1, 0),
@@ -1230,7 +1233,10 @@ class MapInput:
                 # tour 8 quater).
                 fenetres.hold_still("menu")
         elif self.menu_open or self.ui["event_open"] is not None or self.ui["found"] is not None or self.ui["situation_open"] is not None:
-            pass
+            # Une fenetre prend les touches, sauf celles du TEMPS (2026-12-20 :
+            # le joueur le tient ; elle reste ouverte). Le menu les prend toutes.
+            if event.key in TIME_KEYS and not self.menu_open:
+                self.time_key(event.key)
         elif self.side_panel == "savoirs" and event.key in (
             pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP, pygame.K_DOWN,
             pygame.K_PLUS, pygame.K_KP_PLUS, pygame.K_EQUALS, pygame.K_MINUS, pygame.K_KP_MINUS,
@@ -1251,11 +1257,8 @@ class MapInput:
         elif event.key in ZOOM_KEYS:
             # + et - : un cran de zoom, vers le centre de l'ecran.
             self.wheel_zoom(ZOOM_KEYS[event.key])
-        elif event.key in (pygame.K_SPACE, pygame.K_PAUSE):
-            # Espace, ou la touche Pause des claviers (celle des jeux de strategie).
-            # Apres un arret venu seul que le joueur n'a pas vu, elle le redit
-            # (partie.STOP_TOLD).
-            self.toggle_pause("Espace" if event.key == pygame.K_SPACE else "Pause")
+        elif event.key in TIME_KEYS:
+            self.time_key(event.key)
         elif event.key == pygame.K_F1:
             # le tutoriel : l'ouvrir (la ou on l'avait laisse) ou le fermer
             tutoriel.guide_toggle(self)
@@ -1335,14 +1338,16 @@ class MapInput:
                 # (2026-12-12, tour 8 quater, le testeur A : un choix allume,
                 # le clic sans bouger pris ; open_event, event_still_click).
                 self.open_event(waiting[0].uid)
-        elif event.key in (
-            pygame.K_1,
-            pygame.K_2,
-            pygame.K_3,
-            pygame.K_4,
-            pygame.K_5,
-        ):
-            self.set_speed(event.key - pygame.K_0, key=True)
+
+    def time_key(self, key: int) -> None:
+        """Une touche du temps (TIME_KEYS) : Espace ou Pause l'arrete et le
+        relance, 1 a 5 choisissent la vitesse. Apres un arret que le joueur a
+        demande et n'a pas vu, elle le redit d'abord (partie.STOP_TOLD)."""
+        if key in (pygame.K_SPACE, pygame.K_PAUSE):
+            # Espace, ou la touche Pause des claviers (celle des jeux de strategie).
+            self.toggle_pause("Espace" if key == pygame.K_SPACE else "Pause")
+        else:
+            self.set_speed(key - pygame.K_0, key=True)
 
     def _on_click(self, event, defer: bool = False):
         """Un bouton de souris : glisser la carte (droit, milieu ; gauche sur

@@ -28,11 +28,14 @@ le troisieme) :
     pause venue seule (RESUME_GUARD) : sans effet, tous pareils, et la garde
     se voit (une barre qui se vide, la ligne eteinte) ; ensuite une vitesse
     relance a cette vitesse, toujours (2026-12-09, sixieme tour) ; une carte
-    jamais ouverte s'ouvre a sa derniere semaine (jamais "Décidé d'office"
-    sans avoir ete ouverte) ;
+    jamais ouverte s'ouvre a sa derniere semaine (2026-12-20 : si l'arret des
+    cartes est voulu ; sinon elle se decide d'office, temps en marche) ;
   - le panneau Decisions dit la saison de la barre ; "3 semaines" ne se
     pose jamais sous l'interface ; un savoir a portee se dit tout de suite ;
     une partie neuve dit ce qu'elle prepare.
+2026-12-20 (le joueur : « la pause par event c'est juste frustrant ») : ces
+arrets sont a NON par defaut. Ici, un joueur qui les a demandes (_prefs) ; le
+defaut, rien n'arrete le temps, est tenu par tests/test_le_joueur_tient_le_temps.py.
 Verifie par la vraie boucle (Play._frame, sim.TickRunner), sur ce qui est
 dessine."""
 
@@ -59,12 +62,15 @@ FAR = (700, 500)  # la souris sur la carte, loin des boutons
 
 
 def _prefs(monkeypatch, start=None):
-    """reglages.json en memoire (jamais celui du joueur). L'arret de la
-    recherche (partie.PAUSE_PREFS « recherche », 2026-12-12, tour 8 ter) est
-    a non sauf si `start` le nomme : le premier savoir de la vallee devient
-    possible vers la cinquieme semaine, et son arret n'est pas ce que
-    regardent les autres tests (ceux de la recherche le demandent)."""
-    box = {"pause_recherche": False}
+    """reglages.json en memoire (jamais celui du joueur) : UN JOUEUR QUI A
+    DEMANDE LES ARRETS (2026-12-20 : ils sont a non par defaut, et tests/
+    test_le_joueur_tient_le_temps.py verifie ce defaut), celui des cartes, de
+    la faim et des grands ecrans. L'arret de la recherche (partie.PAUSE_PREFS
+    « recherche », 2026-12-12, tour 8 ter) reste a non sauf si `start` le
+    nomme : le premier savoir de la vallee devient possible vers la cinquieme
+    semaine, et son arret n'est pas ce que regardent les autres tests (ceux de
+    la recherche le demandent)."""
+    box = {partie.PAUSE_ASKED: True, "pause_decision": True, "pause_famine": True, "pause_ecran": True, "pause_recherche": False}
     box.update(start or {})
     monkeypatch.setattr(partie, "load_prefs", lambda: dict(box))
     monkeypatch.setattr(partie, "save_prefs", lambda prefs: box.clear() or box.update(prefs))
@@ -251,7 +257,7 @@ def _shown(play, most=240):
 
 def _opened(play, uid, most=240):
     """Une carte qui s'ouvre d'elle-meme : sa lecture se fait d'abord, en
-    morceaux entre deux images (Play.open_card_read, 2026-12-11, tour 8) ;
+    morceaux entre deux images (Play.card_to_open, 2026-12-11, tour 8) ;
     vrai si elle s'ouvre en moins de `most` images."""
     for _ in range(most):
         if play.ui["event_open"] == uid:
@@ -847,9 +853,9 @@ def test_the_tutorial_is_not_blocked_by_a_pause_that_comes_alone(monkeypatch):
     assert tutoriel.current(play.ui).key == "temps" and tutoriel.doing(play.ui) == "fait"
     _click(monkeypatch, play, _center(play.renderer.tuto_hits["next"]))
     assert tutoriel.current(play.ui).key == "manger"
-    # L'etape a lire qui suit arrete le temps, et la barre le dit
-    # (tutoriel._hold_time, 2026-12-08, troisieme tour).
-    assert st.clock.paused and play.pause_why == ("tutoriel", None)
+    # L'etape a lire qui suit garde le temps arrete (tutoriel._hold_time),
+    # une pause comme celle du joueur (2026-12-20).
+    assert st.clock.paused and play.pause_why is None
 
 
 def test_at_speed_5_the_news_of_a_finished_week_come_at_once(monkeypatch):
@@ -1220,6 +1226,8 @@ def test_the_settings_sentences_are_never_cut():
         for _key, _kind, label, always in render_menu.PAUSE_ROWS:
             width = theme.font("mini").size(always)[0]
             assert width <= room, (size, always, width, room)
+        # La ligne du bas (2026-12-20 : coupee, vue en jouant).
+        assert theme.font("mini").size(render_menu.PAUSE_FOOT)[0] <= lay["box"][2] - 60
 
 
 # --- le quatrieme tour : la saison des panneaux, les reperes, les savoirs, le chargement ---
@@ -1960,9 +1968,9 @@ def test_the_pause_bubble_is_three_short_lines_at_most():
 def test_the_tutorial_takes_a_card_pause_and_its_famine_is_told_once(monkeypatch):
     """tutoriel._hold_time (l'agent de l'arbre, sixieme tour) prend a son
     compte la pause d'une carte ; une famine de la meme semaine attendait la
-    carte : l'etiquette dit « tutoriel + famine » ; le temps relance, elle
-    ne l'arretera pas une seconde fois, meme quand la carte est decidee
-    (une pause par cause)."""
+    carte (il a demande les deux arrets) : elle se dit maintenant
+    (« Pause : faim ») ; le temps relance, elle ne l'arretera pas une seconde
+    fois, meme quand la carte est decidee (une pause par cause)."""
     from src.kora import tutoriel
     _prefs(monkeypatch)
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
@@ -1980,10 +1988,8 @@ def test_the_tutorial_takes_a_card_pause_and_its_famine_is_told_once(monkeypatch
     assert play.renderer.pause_why == "décision + faim"
     tutoriel._hold_time(play)
     _frames(play)
-    assert st.clock.paused and play.pause_why == ("tutoriel", None)
-    assert play.renderer.pause_why == "tutoriel + faim"
-    # Un arret venu seul comme les autres : sans un geste, Espace le redit
-    # (partie.STOP_TOLD ; 2026-12-12, tour 8 ter) ; l'appui suivant relance.
+    assert st.clock.paused and play.pause_why == ("famine", band)
+    assert play.renderer.pause_why == "faim"
     _resume(play)
     assert not st.clock.paused and play.famine_pending is None
     st.clock.paused = True
@@ -2277,21 +2283,23 @@ def test_a_pause_that_comes_alone_lets_the_week_glide_to_its_end(monkeypatch):
 # --- rien ne se decide sans avoir ete montre (2026-12-10, tour 7) ----------------------
 
 
-def test_with_the_pause_off_a_card_still_opens_at_its_last_week(monkeypatch):
-    """Le testeur (« Une carte à décider arrive : Pause : non ») : deux
-    cartes sur deux « Décidé d'office » sans s'etre ouvertes. Le reglage ne
-    regle que l'arret a l'ARRIVEE : la carte arrive, le temps passe ; a sa
-    derniere semaine, jamais ouverte, le temps s'arrete TOUJOURS et elle
-    s'ouvre. Refermee sans reponse, relance : elle se decide d'office (elle
-    a ete montree)."""
-    _prefs(monkeypatch, {"pause_decision": False})
+def test_a_card_never_opened_opens_at_its_last_week(monkeypatch):
+    """L'arret des cartes voulu (le testeur, 2026-12-08 : deux cartes sur deux
+    « Décidé d'office » sans s'etre ouvertes) : la carte arrive, le temps
+    s'arrete ; relance sans la lire, il s'arrete encore a sa derniere semaine,
+    et elle s'ouvre. Refermee sans reponse, relance : elle se decide d'office
+    (elle a ete montree). L'arret enleve : tests/test_le_joueur_tient_le_
+    temps.py."""
+    _prefs(monkeypatch)
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
     st = _valley()
     _quiet(monkeypatch, st)
     fired = _card_at(monkeypatch, st, 2)
     play = _play(st)
-    assert play.settings.pauses["decision"] is False
-    assert _run(play, 3) == 3 and fired and not st.clock.paused, "son arrivée n'arrête pas le temps"
+    assert play.settings.pauses["decision"] is True
+    assert _run(play, 3) == 2 and fired and st.clock.paused, "son arrivée arrête le temps"
+    _wait(play, partie.STOP_SEEN_S + 0.1)
+    st.clock.paused, play.pause_why = False, None
     deadline = events.find(st, fired[0]).deadline
     _run(play, deadline)
     assert st.clock.paused and play.pause_why == ("decision", fired[0]), (st.tick_count, play.pause_why)
@@ -2306,8 +2314,8 @@ def test_too_many_cards_show_the_oldest_before_it_is_decided(monkeypatch):
     """events.MAX_PENDING cartes en attente : la suivante qui arrive ferait
     decider d'office la plus ancienne (events.fire). Jamais ouverte, elle se
     montre d'abord : le temps s'arrete a la fin de la semaine ou elles sont
-    trop, et elle s'ouvre (meme avec « Pause : non »)."""
-    _prefs(monkeypatch, {"pause_decision": False})
+    trop, et elle s'ouvre (l'arret des cartes voulu)."""
+    _prefs(monkeypatch)
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
     st = _valley()
     _quiet(monkeypatch, st)
@@ -2318,6 +2326,7 @@ def test_too_many_cards_show_the_oldest_before_it_is_decided(monkeypatch):
         inst = events._new_instance(st, events.EVENTS[TEST_CARD], st.viewer, band)
         assert events.fire(st, inst)
         uids.append(inst.uid)
+    play.cards_seen = play._cards_now()  # leur arrivee a deja arrete le temps
     _run(play, 2)
     oldest = events.pending(st, st.viewer)[0].uid
     assert st.clock.paused and play.pause_why == ("decision", oldest), play.pause_why
@@ -2328,7 +2337,7 @@ def test_two_cards_at_their_last_week_open_one_after_the_other(monkeypatch):
     """Deux cartes jamais ouvertes, la meme derniere semaine : la premiere
     s'ouvre ; refermee sans reponse (Echap), la suivante s'ouvre aussitot ;
     refermee, le temps reste arrete (c'etait la pause venue seule)."""
-    _prefs(monkeypatch, {"pause_decision": False})
+    _prefs(monkeypatch)
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
     st = _valley()
     _quiet(monkeypatch, st)
@@ -2341,6 +2350,7 @@ def test_two_cards_at_their_last_week_open_one_after_the_other(monkeypatch):
         uids.append(inst.uid)
     deadline = events.find(st, uids[0]).deadline
     assert events.find(st, uids[1]).deadline == deadline
+    play.cards_seen = play._cards_now()  # leur arrivee a deja arrete le temps
     _run(play, deadline)
     assert st.clock.paused and deadline - st.tick_count == 1, (st.tick_count, deadline)
     first = _shown(play)
@@ -3145,11 +3155,11 @@ def test_the_hunger_tag_does_not_outlive_its_cause(monkeypatch):
     assert not st.clock.paused, "une pause comme une autre : Espace relance"
 
 
-def test_space_after_the_tutorial_stop_says_it_again(monkeypatch):
-    """2026-12-12, tour 8 ter (le testeur B : apres « Pause : tutoriel », sans
-    un geste, son Espace relancait le temps aussitot ; apres une carte ou la
-    faim, il redit l'arret). L'arret du tutoriel est un arret venu seul comme
-    les autres : la garde, puis Espace le redit ; l'appui suivant relance."""
+def test_space_after_the_tutorial_stop_resumes_at_once(monkeypatch):
+    """L'arret du tutoriel (le temps de lire une etape) est une pause comme
+    celle du joueur (2026-12-20 ; du 2026-12-12 au 2026-12-20, un arret « venu
+    seul » : un cadre, une garde, et Espace ne faisait que le redire) : la
+    barre dit « En pause », et Espace relance du premier coup."""
     from src.kora import tutoriel
 
     _prefs(monkeypatch)
@@ -3162,23 +3172,10 @@ def test_space_after_the_tutorial_stop_says_it_again(monkeypatch):
     _frames(play)
     tutoriel._hold_time(play)
     _frames(play)
-    assert st.clock.paused and play.pause_why == ("tutoriel", None)
-    assert play._guard_left() > 0, "la garde, comme après une carte"
-    _wait(play)
+    assert st.clock.paused and play.pause_why is None and play._guard_left() == 0
+    assert play.renderer.hud_hits["pause_head"] == ("En pause", ""), play.renderer.hud_hits["pause_head"]
     _space(play)
-    assert st.clock.paused and play.stop_told, "sans un geste, Espace redit l'arrêt"
-    _frames(play)
-    assert "encore" in " ".join(play.renderer.hud_hits["pause_head"]).lower()
-    _space(play)
-    assert not st.clock.paused, "l'appui suivant relance"
-    # L'arret qui vient du clic sur Suivant (tutoriel.guide_step) : le geste
-    # est fait, il regarde la fiche ; Espace relance, la garde passee.
-    tutoriel._hold_time(play, by_player=True)
-    _frames(play)
-    assert st.clock.paused and play.pause_why == ("tutoriel", None)
-    _wait(play)
-    _space(play)
-    assert not st.clock.paused, "son propre clic sur Suivant : Espace relance"
+    assert not st.clock.paused and not play.stop_told, "Espace relance du premier coup"
 
 
 def _research_ends(monkeypatch, prefs=None):

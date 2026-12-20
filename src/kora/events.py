@@ -12,8 +12,9 @@ Declencheurs :
   - tirage mensuel par peuple (avec un delai minimum entre deux) ;
   - crochets de la simulation : hook("contact"), hook("clan_part"),
     hook("succession"), hook("cache_trouvee"), propositions de l'IA...
-Le joueur voit une carte "A decider" ; le temps continue ; l'ouvrir met
-en pause ; a l'echeance, l'option par defaut (la plus sage) est prise.
+Le joueur voit une carte "A decider" ; le temps continue (partie.
+PAUSE_DEFAULT), sauf pendant qu'il la lit (Play.window_hold) ; a
+l'echeance, l'option par defaut (la plus sage) est prise.
 L'IA vit les memes evenements et choisit seule, tout de suite.
 
 Le texte des effets affiche est tire des donnees (summarize), comme pour

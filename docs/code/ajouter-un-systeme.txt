@@ -331,19 +331,38 @@ La carte du depot (section 4) donne cet ordre en detail.
     risque de disette fait sa propre prevision et rejoue d'abord la semaine
     en cours) : une partie avec fenetre et la meme sans fenetre donnaient
     deux risques differents (2026-12-08).
-  - LE TEMPS NE S'ARRETE SEUL QUE POUR CE QUI ATTEND LE JOUEUR, EN SOLO
-    (2026-12-08, son choix) : une carte a decider, une famine qui commence ;
-    jamais un combat, jamais en reseau. Chaque sorte a son reglage
-    (reglages.json, la fenetre des Reglages : partie.PAUSE_PREFS) ;
-    l'etiquette dit pourquoi, sa bulle dit qui et comment l'enlever ; une
-    meme cause ne l'arrete qu'une fois.
+  - LE JOUEUR TIENT LE TEMPS : RIEN NE L'ARRETE A SA PLACE (2026-12-20, sa
+    demande : « la pause par event c'est juste frustrant » ; spec
+    2026-12-20-un-ecran-leger, section 4). Ni une carte (son arrivee, sa
+    derniere semaine), ni la faim, ni rien a l'etude, ni un grand ecran
+    ouvert ; et rien ne s'ouvre seul. Une chose nouvelle qui attend le joueur
+    se MONTRE (la colonne, la carte, la barre), elle n'arrete rien et n'ouvre
+    rien. Restent : lui, la fenetre qu'il ouvre (la regle suivante), une
+    partie qu'on ouvre, le menu, le tutoriel apres « Le temps » (une simple
+    pause : _hold_time).
+    LES ARRETS SE DEMANDENT, dans les Reglages (partie.PAUSE_PREFS, non par
+    defaut : PAUSE_DEFAULT ; un « oui » d'une version d'avant ne compte pas :
+    PAUSE_ASKED), en solo, jamais pour un combat ; tout chemin qui arrete ou
+    ouvre passe par Play.stop_wanted. LES REGLES D'ARRET QUI
+    SUIVENT (la garde, le cadre, Espace qui redit, le regroupement, la faim,
+    la derniere semaine) NE VALENT QUE POUR QUI LES A DEMANDES ; tenu par
+    tests/test_le_joueur_tient_le_temps.py.
+  - LA FENETRE QUE LE JOUEUR OUVRE TIENT LE TEMPS (2026-12-20 ; en solo, sans
+    reglage) : une carte, une crise, la fondation d'un village. Une fenetre
+    nouvelle qui couvre la carte et attend une reponse fait de meme : ouvrir
+    appelle Play.window_hold, TOUT chemin qui la ferme
+    window_release (le temps repart a sa vitesse ; sa pause d'avant reste).
+    « En pause », jamais de cause ni de cadre : c'est son geste. Espace et 1 a
+    5 marchent par-dessus, et il garde la main (Play.toggle_pause et set_speed
+    effacent window_holds). Le temps peut donc courir dessous (lui, ou a
+    plusieurs) : ce qu'elle montre peut disparaitre, elle se ferme.
   - CE QUI SE PREND ENTRE DEUX SEMAINES SE PREND DANS TickRunner.on_week
     (Play._week_done), jamais en attendant une image : aux vitesses 3 a 5,
     les images ne tombent presque jamais entre deux semaines (6 a 43 %
     mesures ; "C'est l'hiver" ne venait jamais a la vitesse 5).
   - LES TESTS NE LISENT JAMAIS LES REGLAGES DU JOUEUR (tests/conftest.py :
-    un reglages.json a eux, les pauses enlevees ; un test qui veut une
-    pause la remet).
+    un reglages.json a eux, vide : une partie neuve ; un test qui veut un
+    arret le demande, test_pause_et_saison._prefs).
   - UN ESSAI NE DEPEND PAS DE L'ORDRE DE LA SUITE (2026-12-12, tour 8
     quater : douze essais du tutoriel echouaient dans la suite et passaient
     seuls). Ce qui vit hors d'une partie (la position de la souris de SDL,
@@ -368,7 +387,7 @@ La carte du depot (section 4) donne cet ordre en detail.
     (son budget minuscule, en secondes) et test_une_place_fixe::
     test_a_card_opening_under_the_mouse_takes_no_reflex_click (« le jeton
     se voit » apres 120 images).
-  - APRES UNE PAUSE VENUE SEULE (2026-12-08, le testeur) : la faim
+  - APRES UN ARRET DEMANDE (2026-12-08, le testeur) : la faim
     n'arrete le temps qu'une fois par bande et par hiver (Play.hunger_warned,
     partie.HUNGER_REARM_WEEKS) ;
     repondre a ce qui a arrete le temps le relance (sauf une autre cause
@@ -399,19 +418,16 @@ La carte du depot (section 4) donne cet ordre en detail.
     faim est la meme, une faim bien pire est une nouvelle annonce, et ses
     morts a elle arretent le temps. UNE REGLE D'ARRET QUI EN RETIRE UN SE
     COMPARE A LA VERSION PUBLIEE, sur la partie du joueur, la vraie boucle
-    (sonde ou partie pilotee : les arrets de la faim, les morts sans arret). Un reglage d'arret dit ce qu'il arrete, et ce
-    qu'il ne change pas : la derniere semaine d'une carte jamais ouverte
-    arrete TOUJOURS le temps en solo et l'ouvre (rien ne se decide a la
-    place du joueur sans lui avoir ete montre).
+    (sonde ou partie pilotee : les arrets de la faim, les morts sans arret). Un reglage d'arret dit ce qu'il arrete ; a
+    non, il n'arrete plus RIEN (2026-12-20 : la derniere semaine d'une carte
+    arretait toujours le temps et l'ouvrait, meme a non).
   - LA GARDE CONTRE LA REPRISE COMPTE DEPUIS QUE LA CAUSE ARRIVE POUR LE
     JOUEUR ; VUE VEUT DIRE MONTREE (dessinee a decouvert, le temps arrete,
     ni panneau ni grand ecran dessus) ; une carte coupee court n'est pas
-    vue. RIEN NE SE DECIDE A LA PLACE DU JOUEUR SANS LUI AVOIR ETE MONTRE
-    (2026-12-09, sixieme tour : le minuteur cache CARD_SEEN est retire) :
-    une carte jamais ouverte s'ouvre seule a sa derniere semaine, le temps
-    arrete (Play._open_unseen) ; seule une carte deja ouverte une fois peut
-    se decider d'office. Le juger en SECONDES aux vitesses 3 et 5, pas en
-    semaines.
+    vue. L'arret des cartes demande, une carte s'ouvre a sa derniere semaine,
+    le temps arrete (Play._open_unseen). Sans lui (le defaut, 2026-12-20),
+    elle attend dans la colonne avec son compte de semaines, se decide
+    d'office a son echeance, et le journal le dit.
   - EN PAUSE, RIEN NE PASSE (2026-12-09) : le temps arrete au milieu d'une
     semaine, elle se DEFAIT (sim.TickRunner.settle, _undo : la copie du
     debut du pas) et se refait la meme a la reprise ; l'image de la semaine
@@ -479,10 +495,10 @@ La carte du depot (section 4) donne cet ordre en detail.
     pendant.
   - (Tour 8, 2026-12-11 : les testeurs A et B sur la 0.35.0 ; spec
     2026-12-04-le-temps-et-les-gestes, section 16.)
-    UN GRAND ECRAN QUI CACHE LA CARTE ARRETE LE TEMPS EN SOLO
-    (Play.covering_screen ; B : plus d'un an passe a la vitesse 5 dans
-    l'arbre des Savoirs) et le rend a sa fermeture s'il l'a pris ; un nouvel
-    ecran plein s'y ajoute. UN ARRET VENU SEUL SE VOIT DE PARTOUT (un cadre :
+    UN GRAND ECRAN QUI CACHE LA CARTE ARRETE LE TEMPS EN SOLO SI LE JOUEUR
+    L'A DEMANDE (Play.covering_screen ; non par defaut depuis le 2026-12-20)
+    et le rend a sa fermeture s'il l'a pris ; un nouvel
+    ecran plein s'y ajoute. UN ARRET DEMANDE SE VOIT DE PARTOUT (un cadre :
     Renderer._draw_stop_frame) ; une pause du joueur, non.
   - LES ARRETS SE REGROUPENT SUR UNE SAISON (PAUSE_GROUP_WEEKS ; A : trois
     arrets en douze semaines) ; ce qui presse (la derniere semaine d'une
@@ -583,8 +599,9 @@ La carte du depot (section 4) donne cet ordre en detail.
     test d'une promesse d'arret cherche le cas ou une AUTRE bande a deja eu
     le sien, et celui ou deux causes tombent la meme semaine
     (tests/test_les_premiers_morts.py).
-  - TOUT ARRET VENU SEUL PASSE PAR Play._stop_arrives (la garde, le cadre,
-    Espace qui le redit ; B : l'arret du tutoriel ne le faisait pas). Une
+  - TOUT ARRET DEMANDE PASSE PAR Play._stop_arrives (la garde, le cadre,
+    Espace qui le redit) ; l'arret du tutoriel, lui, est une simple pause
+    depuis le 2026-12-20 (Espace relance du premier coup). Une
     nouvelle cause d'arret s'ajoute a PAUSE_PREFS (et a la ligne des
     Reglages), PAUSE_WHY, STOP_TOLD, _pause_reason (sa cause relue) et
     _show_cause (ou mene le clic sur l'etiquette) : « Rien à l'étude »
@@ -1427,7 +1444,8 @@ La carte du depot (section 4) donne cet ordre en detail.
   - LE TUTORIEL : ce qu'une etape fait ouvrir se regarde (le Suivant vient
     du joueur : Step.look ; la boite ne cache pas ce qu'elle montre :
     card_spot) ; une etape a lire apres celle qui a lance le temps
-    l'arrete (Step.runs_time), la barre dit pourquoi. UN BOUTON QUI FERME
+    l'arrete (Step.runs_time : une pause comme celle du joueur ; la fiche
+    l'annonce). UN BOUTON QUI FERME
     TOUT a sa bulle, demande une fois, et dit comment rouvrir.
   - UN ECRAN QUI NE CHANGE PAS NE SE REPEINT PAS (l'arbre garde sa toile),
     et se mesure a la premiere image apres un ordre, pas seulement au
@@ -1478,9 +1496,10 @@ La carte du depot (section 4) donne cet ordre en detail.
     carte ; une ligne courte au plus dans une fiche ou une alerte ; la
     phrase dans la bulle, une chose par ligne, trois a quatre lignes au
     plus. Se juge sur des images avant/apres cote a cote.
-  - UNE PAUSE DIT TOUJOURS SA CAUSE, un mot par cause ("décision +
+  - UN ARRET DEMANDE DIT TOUJOURS SA CAUSE, un mot par cause ("décision +
     famine"), meme a sa forme la plus courte (Renderer._pause_tag_widths) ;
-    le detail dans la bulle.
+    le detail dans la bulle. LA PAUSE DU JOUEUR : « En pause », rien de plus
+    (ni cadre, ni garde, ni mode d'emploi ; 2026-12-20).
   - UNE NOUVELLE QUI COMPTE PLUSIEURS CHOSES A SES FORMES, ET LA LIGNE PREND
     LA PREMIERE QUI TIENT (2026-12-12, le testeur de non-regression 2 :
     « Disette : Nemaemae, −13 en hiver ; Nearsen, −11… ») : une liste de

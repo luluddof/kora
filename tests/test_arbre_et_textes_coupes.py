@@ -960,8 +960,7 @@ def test_the_time_step_stops_the_time_at_its_end_and_closing_says_so():
     """Joue (2026-12-08) : apres « Le temps » (deux semaines), l'etape a lire
     « Manger » laissait le temps courir ; puis, corrige, deux semaines de
     plus passaient pendant le « C'est fait ». Le temps s'arrete DES le
-    « C'est fait », la barre dit « Pause : le tutoriel » ; le tutoriel
-    ferme, elle ne le dit plus."""
+    « C'est fait » : une simple pause, la barre dit « En pause » (2026-12-20)."""
     from src.kora import tutoriel
     st, play = _guided("temps", (1280, 720))
     week = st.tick_count
@@ -972,7 +971,9 @@ def test_the_time_step_stops_the_time_at_its_end_and_closing_says_so():
         if tutoriel.doing(play.ui) == "fait":
             break
     assert tutoriel.doing(play.ui) == "fait"
-    assert st.clock.paused and play.pause_why == ("tutoriel", None)
+    assert st.clock.paused and play.pause_why is None
+    _frames(play, 1, dt=0.0)
+    assert play.renderer.hud_hits["pause_head"] == ("En pause", ""), play.renderer.hud_hits["pause_head"]
     assert st.tick_count - week <= 3, st.tick_count - week
     # La fiche attend Suivant (2026-12-08, cinquieme tour : elle passait
     # seule a « Manger » deux secondes plus tard).

@@ -799,10 +799,13 @@ def event_reading_ready(r, state, inst) -> bool:
 def _event_reading(r, state, inst) -> tuple[list, int]:
     """Les options d'une carte et le choix fait d'office, lus une fois tant
     que rien ne change (le lieu du soleil, events.warm_target, coute : 30 a
-    300 ms) : le pas de la partie, ce que la bande et le peuple sont."""
+    300 ms) : le pas de la partie, ce que la bande et le peuple sont. Le
+    joueur relance le temps par-dessus elle : la dalle garde la lecture
+    qu'elle a (Renderer.card_held : Play._frame_body)."""
     key = _event_key(state, inst)
     memo = getattr(r, "_event_reading", None)
-    if memo is None or memo[0] != key:
+    held = memo is not None and getattr(r, "card_held", False) and memo[0][0] == inst.uid
+    if memo is None or (memo[0] != key and not held):
         opts = events.options_for(state, inst)
         memo = r._event_reading = (key, opts, events.default_index(state, inst, opts))
     return memo[1], memo[2]
@@ -937,7 +940,7 @@ def draw_event_modal(r, state, ui) -> None:
             seen = events.names(state, inst)["band"] if band is not None else "le lieu"
             see_tip = [
                 (f"Voir où : la caméra va sur {seen}.", C.os, "petit_gras"),
-                ("La carte attend à gauche ; E ou un clic la rouvre. Le temps reste arrêté.", C.lin),
+                ("La carte attend à gauche ; E ou un clic la rouvre." + (" Le temps reste arrêté." if state.clock.paused else ""), C.lin),
             ]
     yy = by + 66
     for line in lines:

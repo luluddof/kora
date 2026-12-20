@@ -42,7 +42,70 @@ UN ECRAN LEGER, ET LE TEMPS NE S'ARRETE PLUS SEUL (2026-12-20)
   F. LA FICHE DE LA BANDE, petite et deplacable (essai/fiche) : section 5.
   E. L'ECRAN : bulles, nouvelles, colonne, chemin (essai/ecran) : section 6.
 
-4. LES PAUSES (a ecrire)
+4. LES PAUSES (fait le 2026-12-20, branche essai/sans-arret)
+  POURQUOI. Depuis le 2026-12-08, le jeu arretait le temps pour une carte (a
+  son arrivee et a sa derniere semaine, ou elle s'ouvrait), la faim (annonce,
+  aggravation, premiers morts), rien a l'etude, un grand ecran ouvert. Chaque
+  arret venait d'un testeur qui avait manque quelque chose ; ensemble, ils
+  prenaient le temps des mains du joueur. Principe D : il le tient.
+
+  CE QUI CHANGE
+  a. Rien n'arrete le temps a sa place, rien ne s'ouvre seul. Une carte
+     attend dans la colonne avec son compte de semaines ; a son echeance, le
+     choix d'office se fait et le journal le dit (« Décidé d'office (...) »).
+  b. Un grand ecran ouvert (l'arbre, les Decisions, le Pays...) n'arrete pas
+     non plus le temps. La fenetre QU'IL OUVRE LUI-MEME (une carte, une crise,
+     la fondation d'un village) le tient tant qu'elle est ouverte, comme le
+     jeu l'a toujours fait : c'est son geste, pas celui d'un evenement, et a
+     la vitesse 5 une carte de seize semaines se deciderait en deux secondes
+     pendant qu'il la lit. « En pause », rien d'autre ; fermee ou la reponse
+     donnee, le temps repart a sa vitesse ; une pause qu'il avait mise reste
+     une pause ; Espace et 1 a 5 marchent par-dessus, et il garde alors la
+     main. Aucun reglage (Play.window_hold, window_release). « Voir »
+     range la carte et montre le lieu, le temps toujours tenu : il regarde
+     pour repondre ; la carte rouverte puis fermee, il repart.
+     (Un premier essai laissait courir le temps sous la carte ouverte, sa
+     lecture refaite a chaque semaine : retire le jour meme.)
+  c. Les arrets restent, dans les Reglages : « Arrêter le temps tout seul
+     quand (non par défaut) » : une carte attend votre choix, la faim menace
+     une bande, vous ouvrez un grand ecran, rien n'est a l'etude. A oui, ils
+     font ce qu'ils faisaient (le cadre, la garde, la cause, Espace qui
+     redit). Un « oui » laisse dans reglages.json par une version d'avant ne
+     compte pas (PAUSE_ASKED) : il valait le defaut, pas un choix.
+  d. La pause du joueur : « En pause », sans cadre ni garde ni mode d'emploi ;
+     Espace relance du premier coup, toujours. Le tutoriel arrete encore le
+     temps apres « Le temps » (la fiche l'annonce) : une pause comme la sienne.
+  e. Les textes qui promettaient le contraire : README, page itch, tutoriel
+     (« Le temps », « Le journal »), la bulle de « Voir », les regles.
+
+  COMMENT C'EST VERIFIE
+  - Joue (tools/partie_pilotee.py, la copie de sa partie, 1536 x 864) : de
+    l'an 7 a l'an 16 a la vitesse 5 puis jusqu'a l'an 34 a la vitesse 1, sans
+    rien toucher, des cartes, des famines et rien a l'etude : aucun arret,
+    aucune carte ouverte ; l'arbre et les Decisions ouverts a la vitesse 5 ;
+    les Reglages ; le tutoriel de bout en bout, puis deux ans.
+  - Joue ensuite (meme partie, vitesse 5) : une carte ouverte dix secondes,
+    la meme semaine ; fermee, le temps repart ; la reponse donnee, aussi ;
+    « Voir », la carte rouverte puis fermee : il repart ; ouverte en pause
+    puis fermee : il reste en pause ; Espace et 2 par-dessus la carte : il
+    court, elle suit son delai. Pire image 34 ms. Les fenetres d'une crise et
+    de la fondation : par les essais seulement, pas jouees.
+  - Mesure (sa partie, vitesse 5, chaque ecran ouvert 6 s) : 16 a 23 ms pour
+    95 images sur 100 ; la pire, 57 ms, une fois, a l'ouverture des Decisions.
+  - Teste : tests/test_le_joueur_tient_le_temps.py (trois ans, cartes, famine,
+    rien a l'etude ; les trois fenetres, ouvertes, fermees, la reponse, sa
+    pause d'avant, Espace et 1 a 5 par-dessus) ; les essais des arrets les
+    demandent (test_pause_et_saison._prefs). Empreinte identique : la simulation ne change pas.
+
+  CE QUI RESTE IMPARFAIT
+  - A la vitesse 5, une carte de seize semaines qu'il n'ouvre pas se decide en
+    moins de deux secondes : c'est ce qu'il a choisi ; rien ne l'attrape au
+    passage que la colonne et la nouvelle. A juger en jouant.
+  - S'il relance lui-meme le temps par-dessus une carte, les chiffres de celle
+    qui cherche des marches datent du moment ou il l'a ouverte (son delai,
+    lui, suit les semaines).
+  - L'arbre ouvert se repeint chaque semaine (20 a 40 ms) : ca passe ici, a
+    surveiller sur une machine plus lente.
 
 5. LA FICHE DE LA BANDE, PETITE ET DEPLACABLE (essai/fiche)
   5.1 CE QUI CHANGE POUR LE JOUEUR
