@@ -67,8 +67,8 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   ou déplié, il le reste d'une partie à l'autre) ; les **alertes** (une bande ou un village qui a faim, un siège, un
   village qui s'agite, un clan qui veut partir, la solde impayée, une guerre déclarée ; rouge : grave, orange : à
   surveiller), la plus grave d'abord, trois au plus puis « et 2 autres » (la souris dessus les nomme), et un clic
-  mène où agir ; dessous, les cartes à décider et les semaines qu'il leur reste, toutes rouges à leur dernière
-  semaine. Un clic sur une étape qui est un savoir ouvre l'arbre des savoirs dessus. Ouvert autrement (T, son onglet, *Choisir un savoir*, l'arrêt « rien à
+  mène où agir ; dessous, les cartes à décider et les semaines qu'il leur reste : une carte s'allume en arrivant,
+  puis rougit quand elle va se décider sans vous (elle vous attend un an, une demi-année si elle presse). Un clic sur une étape qui est un savoir ouvre l'arbre des savoirs dessus. Ouvert autrement (T, son onglet, *Choisir un savoir*, l'arrêt « rien à
   l'étude »), rien n'étant à l'étude, l'arbre s'ouvre sur un savoir que vous pouvez apprendre
   maintenant (celui du chemin s'il est possible, sinon ce qui y mène) ; quand la fiche montre un savoir pas
   encore possible, la carte du haut de l'arbre nomme ceux qui le sont (un clic y mène, un autre à chaque clic) ;
@@ -90,7 +90,7 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
 - **La carte d'abord** : la souris arrêtée sur la carte dit l'essentiel en deux ou trois lignes (le sol et sa
   nourriture, qui est là, ce que la bande choisie y vivrait) et se tait dès qu'elle repart ; **Alt** tenu donne tout
   le détail, comme dans toute bulle qui finit par « Alt : la suite ». Les **nouvelles** (en bas à droite) : deux au
-  plus, une ligne, quelques secondes, pour ce que rien d'autre à l'écran ne dit ; le Journal garde tout.
+  plus, deux lignes au plus, quelques secondes, pour ce que rien d'autre à l'écran ne dit ; le Journal garde tout.
 - **La barre du haut** nomme vos comptes (vivres, gens, sicles, prestige) ; une petite pointe dit s'ils montent ou
   baissent depuis un mois (les vivres : d'ici un mois, ce que la prévision en fait ; à côté d'une faim annoncée,
   la pointe prend la couleur du danger, jamais le vert, et la bulle dit pourquoi elle monte et combien de morts
@@ -244,7 +244,8 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   décrit le lieu où elle est.
 - Le **journal** (à droite) raconte ce qui arrive ; il défile à la molette ; un clic sur une ligne y emmène la caméra.
 - Les **cartes d'événements** apparaissent à gauche de l'écran : cliquez pour lire et choisir (ou **E**). Le
-  temps attend pendant que vous lisez, et repart quand vous fermez la carte ou choisissez ; sans réponse avant
+  temps attend pendant que vous lisez, et repart quand vous fermez la carte ou choisissez (un clic, ou le chiffre
+  du choix au clavier) ; sans réponse avant
   l'échéance, la carte dit quel choix sera fait d'office.
 - Les **situations** s'affichent sous la barre du haut : des **crises** (disette, épidémie, gibier épuisé, grand hiver,
   rouille des blés, mal des bêtes, crue) et des **conjonctures** où plusieurs peuples se disputent la première place

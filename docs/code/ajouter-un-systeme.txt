@@ -1099,6 +1099,18 @@ La carte du depot (section 4) donne cet ordre en detail.
       JOURNAL (et ou on le voit deja), ECRAN, ou GRAVE (elle garde sa place).
       tests/test_ecran_leger.py lit tout le code et refuse une ligne sans
       decision.
+    - CE QU'ON RETIRE DE L'ECRAN SE RELIT DE SON COTE (2026-12-20, le
+      testeur 1 de la 0.37 : quatre de ses huit defauts). Avant de passer une
+      nouvelle au Journal : l'endroit qui la dit deja dit-il AUSSI son nombre
+      (les morts d'une famine : objectifs.starved) ? Est-ce la REPONSE A UN
+      GESTE (camper, reunir) : elle se voit toujours. Une nouvelle raccourcie
+      garde son nom, ses morts, ses gens (deux lignes au plus :
+      render.TOAST_LINES).
+    - CE QUI N'ARRETE PLUS LE TEMPS SE VOIT ASSEZ LONGTEMPS a la vitesse 5
+      (dix semaines par seconde) : une couleur ou un delai se compte en
+      secondes, pas en semaines (render_panels.CARD_RED, CARD_NEW_S ;
+      events.card_weeks).
+    - UN NUMERO ECRIT DEVANT UN CHOIX EST SA TOUCHE (Play.choose_option).
     - LA CARTE D'ABORD : 7 % de la carte au plus hors de la fiche de la
       bande, au repos, a 1536 x 864 (tools/carte_couverte.py, le meme
       nombre apres chaque ordre de tools/partie_pilotee.py ; un test le
@@ -1843,12 +1855,12 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   partie.py              ~2900 lignes
   globe_draw.py          ~2400 lignes
   theme.py               ~2200 lignes
-  objectifs.py           ~2000 lignes
+  objectifs.py           ~2100 lignes
   sim.py                 ~2000 lignes
   render_tech.py         ~1900 lignes
   bands.py               ~1800 lignes
-  tech.py                ~1700 lignes
   partie_carte.py        ~1700 lignes
+  tech.py                ~1700 lignes
   diplo.py               ~1600 lignes
   layout.py              ~1600 lignes
   battle.py              ~1500 lignes
@@ -1857,8 +1869,8 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   villages.py            ~1400 lignes
   render_village.py      ~1400 lignes
   world.py               ~1400 lignes
-  goods.py               ~1300 lignes
   partie_ecrans.py       ~1300 lignes
+  goods.py               ~1300 lignes
   render_panels.py       ~1200 lignes
   render_menu.py         ~1100 lignes
   ai.py                  ~1100 lignes

@@ -980,8 +980,8 @@ ETAGE -  l'interface (pygame)
     classes : ChipRow
     fonctions : farmland_spot, chemin, tribe_log_tail, take_news, goal_tech,
       research_idle, next_techs, next_line, treasury_alert, war_news,
-      wars_alert, alertes, village_tips, food_state, food_account, band_food,
-      alarm_of, hunger_alarm, waiting_on, wait_words, empty_note,
+      wars_alert, starved, alertes, village_tips, food_state, food_account,
+      band_food, alarm_of, hunger_alarm, waiting_on, wait_words, empty_note,
       larder_weeks, dip_parts, march_chips, march_redo_steps,
       march_chips_steps, advice_mark, advice_chips, lift_chip, food_chips,
       deposit_now, deposit_words, chip_row, food_rows, no_gesture_words,
@@ -1142,8 +1142,8 @@ ETAGE -  l'interface (pygame)
     LA COLONNE DE GAUCHE : ce qui attend le joueur (2026-11-19).
     fonctions : food_tip_rows, has_chips, column_top, draw_column,
       draw_alerts, draw_alert_tip, draw_goal, alert_hit, goal_hit
-    constantes : ALERT_TEXT_W, ALERT_H, FOLD_PREF, TONE_COLOR, ROW_TONES,
-      FOOD_TIP_W, LINE_H, DETAIL_ROWS
+    constantes : ALERT_TEXT_W, ALERT_H, FOLD_PREF, GOAL_W, TONE_COLOR,
+      ROW_TONES, FOOD_TIP_W, LINE_H, DETAIL_ROWS
 
   render_panels.py
     Panneaux Tribu (chef, clans, attachement) et Peuples (diplomatie),
@@ -1155,8 +1155,8 @@ ETAGE -  l'interface (pygame)
       event_chip_lines, option_tip, option_shown, draw_event_modal,
       commerce_ready, commerce_alert, wars_ready, army_ready
     constantes : EVENT_WORDS, MOOD_ICONS, MOOD_STATE, BG, EDGE, TEXT, SOFT,
-      NOTE, GOLD, GOOD, BAD, WARN, CARD_H, CARD_STEP, CARD_SOON, OPTION_LINE,
-      EVENT_TITLE_Y, CAVEATS
+      NOTE, GOLD, GOOD, BAD, WARN, CARD_H, CARD_STEP, CARD_SOON, CARD_RED,
+      CARD_NEW_S, OPTION_LINE, EVENT_TITLE_Y, CAVEATS
 
   render_peuples.py
     LE CONSEIL DES PEUPLES (onglet Peuples ; 2026-10-18, la maquette A
@@ -1547,8 +1547,10 @@ ETAGE -  l'interface (pygame)
                                       famine_pending) ; une carte jamais
                                       ouverte (arret demande) :
                                       Play._open_unseen ;
-                                      la derniere semaine d'une carte, en
-                                      rouge : render_panels.card_last
+                                      une carte qui arrive, qui va se
+                                      decider : render_panels.CARD_NEW_S,
+                                      CARD_SOON, CARD_RED ; ce qu'elle
+                                      attend : events.card_weeks
   L'image de la fin de semaine        Renderer.remember_week_steps (en
   (en morceaux)                       morceaux, TickRunner.job),
                                       gamestate.hold_screen, screen_held,

@@ -1,6 +1,23 @@
 Des retours, un bug, une idée ? **Le Discord du jeu** : https://discord.gg/94E9w2aest
 
-## Nouveau dans la 0.36 : les gestes font ce qu'ils montrent
+## Nouveau dans la 0.37 : un écran léger, et c'est vous qui tenez le temps
+
+- **Le temps ne s'arrête plus jamais seul.** Ni pour une carte, ni pour la faim, ni pour un grand écran : quand tout va
+  vite, c'est vous qui faites la pause (*Espace*). Rien ne s'ouvre tout seul non plus. Une fenêtre que **vous** ouvrez
+  tient le temps pendant que vous la lisez, et il repart quand vous la fermez. Vous préférez l'ancien jeu ? Les
+  *Réglages* proposent toujours les arrêts, un par un.
+- **Une carte à décider vous attend plus longtemps** : un an (une demi-année si elle presse). Elle s'allume en
+  arrivant, rougit avant de se décider seule, et une nouvelle dit le choix fait d'office. Au clavier : **E** l'ouvre,
+  **1**, **2** ou **3** prend le choix.
+- **La fiche de la bande est petite, et elle se déplace** : attrapez-la par son titre, elle reste où vous la posez,
+  même dans une autre partie (un double clic sur le titre la remet à sa place). La touche **O** la déplie ou la replie.
+- **La carte d'abord** : la fiche, les alertes et les boutons couvraient 29 % de la carte ; ils en couvrent 6 à 12 %.
+  Deux nouvelles au plus, deux lignes au plus ; la bulle du sol en deux ou trois lignes ; la touche **Alt** montre le
+  détail partout.
+- **Chaque chose se dit à un seul endroit** : l'alerte d'une famine compte ses morts ; « rien à l'étude » n'est plus
+  que sur le bouton des savoirs ; le Journal garde tout.
+
+## Dans la 0.36 : les gestes font ce qu'ils montrent
 
 Une chasse aux bugs, jouée par des testeurs qui ne connaissent pas le code, puis comparée à la 0.35 : rien n'y est
 moins bien.

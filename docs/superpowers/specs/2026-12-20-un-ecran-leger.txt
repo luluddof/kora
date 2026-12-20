@@ -312,3 +312,30 @@ UN ECRAN LEGER, ET LE TEMPS NE S'ARRETE PLUS SEUL (2026-12-20)
   c. Une nouvelle d'un choix fait d'office dit toujours CE QUI A ETE CHOISI
      (nouvelles.forms) : « Décidé d'office (Une famille errante). » ne le
      disait pas (vu en jouant l'ensemble).
+
+  7.2 LE TESTEUR 1 (ne connait pas le code ; sa partie an 7 a 12, le tutoriel
+  et deux ans, chaque defaut rejoue dans la 0.36.1) : huit defauts nouveaux,
+  corriges :
+  1. Une carte ouverte, la touche 1 (ses choix portent « 1. 2. ») relancait
+     le temps derriere elle, et elle se decidait d'office. Le chiffre prend le
+     choix qui le porte (Play.choose_option) ; Espace relance toujours.
+  2. Les morts de faim n'etaient plus dits (la nouvelle au Journal) :
+     l'alerte les compte (objectifs.starved : « Le clan de Raar : 3 morts de
+     faim »).
+  3. A la vitesse 5, une carte se decidait sans avoir ete vue. Elle s'allume
+     en arrivant (render_panels.CARD_NEW_S, 3 s), devient orange sous 26
+     semaines, rouge sous 13 (avant : la derniere seule, un dixieme de
+     seconde).
+  4. Une nouvelle sur une ligne perdait l'essentiel (le nom du tournant, les
+     morts, les gens gagnes) : deux lignes au plus (render.TOAST_LINES).
+  5. Camper ne repondait presque rien : la nouvelle revient, et la petite
+     fiche a une tente au bout du titre.
+  6. Reunir : la nouvelle revient (la reponse a un geste se voit toujours).
+  7. Le tutoriel fini, la fiche se repliait seule en icones sans nom : elle
+     reste depliee tant qu'il ne l'a pas repliee (card_chosen).
+  8. Les etapes du chemin deplie etaient coupees : il est plus large
+     (render_objectifs.GOAL_W).
+  Deja dans la 0.36.1, laisses de cote : les points 9 a 19 de son rapport (le
+  bouton Village qui nomme un savoir connu, Reunir qui ne dit pas son prix,
+  les trous de la colonne sous la souris, l'onglet Metiers, la carte
+  Ressources, des mots du tutoriel).
