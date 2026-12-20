@@ -158,6 +158,13 @@ def forms(text: str) -> list[str]:
     text = " ".join(str(text).split())
     if text.startswith(LEARNED):
         return [_STOP.split(LEARNED_HEAD + text[len(LEARNED):], maxsplit=1)[0]]
+    office = re.match(r"Décidé d'office \((.+?)\) : (.+)$", text)
+    if office is not None:
+        # CE QUI A ETE CHOISI se lit toujours (2026-12-20, joue : « Décidé
+        # d'office (Une famille errante). » ne disait pas quoi).
+        title, label = office.groups()
+        label = _STOP.split(label, maxsplit=1)[0]
+        return [text, f"D'office ({title}) : {label}", f"D'office : {label}"]
     out = [text]
     first = _STOP.split(text, maxsplit=1)[0]
     if first != text:

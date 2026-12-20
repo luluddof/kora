@@ -486,3 +486,15 @@ def test_the_name_of_a_card_comes_before_its_delay(monkeypatch, mouse):
     _frames(play, 1)
     assert title in drawn and "1 sem." in drawn and "dernière semaine" not in drawn, drawn
     assert st.tick_count >= 0
+
+
+def test_a_default_choice_always_says_what_was_chosen():
+    """Joue a la fusion (2026-12-20) : « Décidé d'office (Une famille
+    errante). » : la ligne trop longue perdait LE CHOIX. Pour chaque carte et
+    chaque choix, toutes ses formes le disent."""
+    from src.kora import events
+
+    for ev in events.EVENTS.values():
+        for option in ev.options:
+            got = nouvelles.forms(f"Décidé d'office ({ev.title}) : {option.label}.")
+            assert all(option.label.rstrip(".!?") in form for form in got), (ev.id, got)

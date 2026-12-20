@@ -98,9 +98,8 @@ UN ECRAN LEGER, ET LE TEMPS NE S'ARRETE PLUS SEUL (2026-12-20)
     demandent (test_pause_et_saison._prefs). Empreinte identique : la simulation ne change pas.
 
   CE QUI RESTE IMPARFAIT
-  - A la vitesse 5, une carte de seize semaines qu'il n'ouvre pas se decide en
-    moins de deux secondes : c'est ce qu'il a choisi ; rien ne l'attrape au
-    passage que la colonne et la nouvelle. A juger en jouant.
+  - A la vitesse 5, une carte de seize semaines qu'il n'ouvrait pas se
+    decidait en moins de deux secondes : repris a la fusion (7.1).
   - S'il relance lui-meme le temps par-dessus une carte, les chiffres de celle
     qui cherche des marches datent du moment ou il l'a ouverte (son delai,
     lui, suit les semaines).
@@ -298,4 +297,18 @@ UN ECRAN LEGER, ET LE TEMPS NE S'ARRETE PLUS SEUL (2026-12-20)
    - Les bulles des grands ecrans (village, diplomatie) suivent la regle des
      six lignes ; ces ecrans n'ont pas ete revus un par un.
 
-7. ASSEMBLE, JOUE (a ecrire)
+7. ASSEMBLE, JOUE (branche essai/fusion9)
+  7.1 CE QUE LA FUSION A CHANGE EN PLUS
+  a. UNE CARTE ATTEND LE JOUEUR UN AN (events.card_weeks : CARD_WEEKS 52 ;
+     une carte pressee, moins de 16 semaines dans events_data, une
+     demi-annee : 26). Sans arret, seize semaines font 1,6 s a la vitesse 5,
+     un village conquis (4 semaines) 0,4 s : il n'aurait plus rien choisi. Un
+     an : 5 s a la vitesse 5, 13 s a la vitesse 2. Au plus quatre cartes
+     attendent (MAX_PENDING), comme avant. Les autres peuples choisissent
+     aussitot : rien ne change pour eux. Le jeu change : empreinte refaite.
+  b. La colonne de gauche garde toujours la place de quelques alertes
+     (Renderer.column_room) : le chemin plie tient sur une ligne, et la fiche
+     posee juste dessous aurait couvert la faim qui s'annonce.
+  c. Une nouvelle d'un choix fait d'office dit toujours CE QUI A ETE CHOISI
+     (nouvelles.forms) : « Décidé d'office (Une famille errante). » ne le
+     disait pas (vu en jouant l'ensemble).
