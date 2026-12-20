@@ -1,7 +1,7 @@
 CARTE DU DEPOT - KORA
 (doc de code, pas de design de jeu)
 
-A jour pour la version : 0.36.1
+A jour pour la version : 0.37.0
 Mise a jour : 2026-10-16 (refaite : elle avait derive depuis 0.10 ; ses
 sections 4, 8, 9 et 11 sont maintenant TIREES DU CODE).
 
@@ -506,8 +506,8 @@ ETAGE 5  LES SYSTEMES
       take_from_harvest, granary_pay, feast_cost, feast_block, feast,
       stability_parts, army_morale, overlord_of, top_lord, lords_of,
       descendants, followers, country, sight_partners, vassals_of, vassal_cap,
-      protect_ratio, feasted, make_vassal, village_taken, ai_choice, conquer,
-      protection_power, unrest, monthly, monthly_steps, overthrow,
+      protect_ratio, feasted, make_vassal, village_taken, parleys, ai_choice,
+      conquer, protection_power, unrest, monthly, monthly_steps, overthrow,
       village_secedes, lines
     constantes : RATES, DEFAULT_RATE, RATE_STABILITY, GRANARY_ROT,
       FEAST_WEEKS, FEAST_STABILITY, FEAST_TERM, FEAST_PRESTIGE, RELIEF_WEEKS,
@@ -695,17 +695,18 @@ ETAGE 5  LES SYSTEMES
       warm_words, reading_steps, choice_heavy, choice_steps, reading_heavy,
       read_with, options_for, light_options, vocabulary, effect_kinds,
       condition_kinds, effect_text, effect_tone, march_chips, winter_chips,
-      march_aim, summary_chips, summarize, details, card_weeks, fire, resolve,
-      choose, default_index, decide_default, default_steps, find, pending,
-      text_for, who_line, hook, monthly, monthly_steps, weekly, due_steps,
-      copy_book, to_json, from_json
+      march_aim, summary_chips, summarize, details, card_weeks,
+      season_of_week, fire, resolve, choose, default_index, decide_default,
+      default_steps, find, pending, text_for, who_line, hook, monthly,
+      monthly_steps, weekly, due_steps, copy_book, to_json, from_json
     constantes : PLAYER_GAP, RIVAL_RENOWN, AI_GAP, PULSE_CAP, MAX_PENDING,
       MOOD_COLORS, EVENTS, MISSING_WORDS, RELATION_KEYS, RELATION_BOUNDS,
       VOID, VOID_HINT, VOID_CHIPS, NOTHING, FOOD_ENOUGH, FOOD_KINDS, SHORT,
       FAR_TRIES, FAR_LIMITS, SPLIT_LIMITS, RANK_SLICE, FAR_LOOK, MATES_GAP,
       LEAN_WALK, WARM_WALK, WARM_LOOK, WARM_LOOK_AI, WARM_SPREAD, WARM_BETTER,
       MARCH_KINDS, EFFECT_TEXT, FLAG_TEXT, CARD_WEEKS, CARD_PRESSED,
-      CARD_PRESSED_WEEKS, OFFERS, PULSES_PER_PIECE, BANDS_PER_PIECE
+      CARD_PRESSED_WEEKS, OFFERS, PULSES_PER_PIECE, BANDS_PER_PIECE,
+      FRIENDLY_OFFERS
 
   decisions.py
     LES DECISIONS (l'onglet Decisions, a la Crusader Kings 3, Europa
@@ -971,7 +972,8 @@ ETAGE -  l'interface (pygame)
 
   nouvelles.py
     LES NOUVELLES : ce qui vient a l'ecran, ce qui reste au Journal (2026-12-20).
-    fonctions : rule_of, verdict, on_screen, grave, forms, action, table
+    fonctions : rule_of, verdict, on_screen, grave, forms, office_forms,
+      action, table
     constantes : JOURNAL, ECRAN, GRAVE, RULES, LEARNED, LEARNED_HEAD, OFFICE
 
   objectifs.py
@@ -980,16 +982,16 @@ ETAGE -  l'interface (pygame)
     classes : ChipRow
     fonctions : farmland_spot, chemin, tribe_log_tail, take_news, goal_tech,
       research_idle, next_techs, next_line, treasury_alert, war_news,
-      wars_alert, starved, alertes, village_tips, food_state, food_account,
-      band_food, alarm_of, hunger_alarm, waiting_on, wait_words, empty_note,
-      larder_weeks, dip_parts, march_chips, march_redo_steps,
+      wars_alert, starved_lately, starved, alertes, village_tips, food_state,
+      food_account, band_food, alarm_of, hunger_alarm, waiting_on, wait_words,
+      empty_note, larder_weeks, dip_parts, march_chips, march_redo_steps,
       march_chips_steps, advice_mark, advice_chips, lift_chip, food_chips,
       deposit_now, deposit_words, chip_row, food_rows, no_gesture_words,
       no_gesture_chip, food_count, food_cause, count_words, food_why,
       alert_rows, advice_rows, collect_rows
     constantes : CAMP_TECH, VILLAGE_TECH, SETTLE_TECH, MAX_ALERTS, GRAVITY,
-      LAND_LOOK, PATH_SEEN, CAMP_ENDS, NEXT_TECHS, WAR_NEWS, SHORT_FOOD,
-      FOOD_TONES, AIM_GRAIN, FOOD_ROWS, FOOD_LINE
+      LAND_LOOK, PATH_SEEN, CAMP_ENDS, NEXT_TECHS, WAR_NEWS, DEAD_TOLD,
+      FED_AGAIN, SHORT_FOOD, FOOD_TONES, AIM_GRAIN, FOOD_ROWS, FOOD_LINE
 
   partie.py
     LA PARTIE A L'ECRAN : la classe Play (une partie qu'on joue, seul ou a
@@ -1043,8 +1045,8 @@ ETAGE -  l'interface (pygame)
       REF_BUDGET, REF_CHUNK, REF_SLOW, QUICK_HOLE_DENSITY, HOLE_BUDGET,
       FADE_FRAMES, PREFETCH_BUDGET, PREFETCH_SLOW, HOVER_REST, HOVER_STILL,
       QUICK_HOLE_MIN, SPEED_HELD, PATH_CLEAR, PAUSE_TIP_W, TOAST_LINES,
-      TONE_COLORS, HOVER_MORE, HUD_TREND_WEEKS, HUD_FOOD_ROWS, HUD_FOOD_W,
-      JOURNAL_W
+      TONE_COLORS, HOVER_MORE, PREVIEW_WHY, HUD_TREND_WEEKS, HUD_FOOD_ROWS,
+      HUD_FOOD_W, JOURNAL_W
 
   render_batiments.py
     LA PAGE "LES BATIMENTS" de la fenetre du village (2026-10-18 : la
@@ -1104,7 +1106,8 @@ ETAGE -  l'interface (pygame)
       floor, reach, draw, gauge_note, chiefs_words, button_tip, draw_tip
     constantes : KEY, BAND_ICONS, ATTACH_SHOWN, COLUMN_MIN, SLOT_ROWS,
       CHIP_EXTRA, CHIP_ROW, SLOT_FULL, TIP_W, TIP_ROWS, TITLE_REST, MOVE_HINT,
-      HOME_HINT, FOLD_LABELS, OPEN_HINT, FOLD_HINT, CHIP_COLORS, ADVICE_HINT
+      HOME_HINT, ORDER_HINT, FOLD_LABELS, OPEN_HINT, FOLD_HINT, CHIP_COLORS,
+      ADVICE_HINT
 
   render_menu.py
     Les ecrans d'avant la partie (dans le style des autres fenetres : cadre

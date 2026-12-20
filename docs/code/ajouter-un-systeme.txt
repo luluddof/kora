@@ -1851,7 +1851,7 @@ seulement si le decoupage rend le systeme plus simple a changer) :
 <<< auto : gros-modules >>>
   render.py              ~4900 lignes
   situations.py          ~3400 lignes
-  events.py              ~3300 lignes
+  events.py              ~3400 lignes
   partie.py              ~2900 lignes
   globe_draw.py          ~2400 lignes
   theme.py               ~2200 lignes

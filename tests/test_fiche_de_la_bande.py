@@ -203,7 +203,7 @@ def test_its_place_stays_from_band_to_band_and_game_to_game():
     assert r.band_hits["box"] == place
     saved = json.loads(persist.prefs_path().read_text(encoding="utf-8"))["fiche"]
     home = band_card_box(W, H, place[3])
-    assert saved == {"place": [820 - home[0], 240 - home[1]]}, "deplier : il n'a encore rien choisi"
+    assert saved == {"place": [820 - home[0], 240 - home[1]]}, "son pli : pas encore choisi"
     again = _reopened(play)
     assert again.renderer.band_hits["box"] == place
     # Les autres reglages restent.

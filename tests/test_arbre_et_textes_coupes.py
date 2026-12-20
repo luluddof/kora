@@ -395,10 +395,10 @@ def test_the_numbers_page_gives_each_base_its_room(size):
     assert any("Grain perdu au grenier (rats, humidité)" in " ".join(parts) for _b, parts, _r in rows)
 
 
-def test_a_long_news_is_one_line_whole_under_the_mouse():
+def test_a_long_news_is_two_lines_whole_under_the_mouse():
     """« ... Remplissez la réserve avant l'hiv… » : une nouvelle coupee a 6
-    lignes, et partie en 4 secondes. Une nouvelle est une ligne (2026-12-20 :
-    dix lignes couvraient la carte) ; sous la souris, sa bulle la dit en
+    lignes, et partie en 4 secondes. Une nouvelle tient en deux lignes
+    (2026-12-20 : dix couvraient la carte) ; sous la souris, sa bulle la dit en
     entier, et elle reste."""
     from src.kora.gamestate import note
     from src.kora.log import LogKind
@@ -414,7 +414,7 @@ def test_a_long_news_is_one_line_whole_under_the_mouse():
     note(st, LogKind.SURVIE, text, to=st.viewer)
     _frames(play, 2)
     rect, toast, shown = play.renderer.toast_rects[-1]
-    assert len(shown) == 1 and rect[3] <= 34, (rect, shown)
+    assert len(shown) <= 2 and rect[3] <= 56, (rect, shown)
     # Sous la souris : elle reste, et sa bulle dit tout.
     pygame.mouse.set_pos((rect[0] + rect[2] // 2, rect[1] + rect[3] // 2))
     _frames(play, 3)
