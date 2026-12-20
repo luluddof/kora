@@ -820,3 +820,34 @@ def test_a_card_grabs_by_its_whole_title(monkeypatch):
         assert (moved[0], moved[1]) != (bx, by), f"{name} : attrapée par son titre, la carte suit"
         if key.startswith("event:"):
             play.close_event()
+
+
+def test_a_frozen_image_is_not_a_closed_window(monkeypatch):
+    """Une image figee plus longue que STILL_GONE : la fiche dessinee avant et
+    apres n'est pas « ouverte sous la souris », le clic d'apres compte ;
+    partie de l'ecran pendant ce meme temps, en images ordinaires, elle l'est."""
+    ticks = [5000]
+    monkeypatch.setattr(pygame.time, "get_ticks", lambda: ticks[0])
+    pygame.mouse.set_pos((50, 50))
+    box = (0, 0, 200, 200)
+
+    def image(ms, draw=True):
+        ticks[0] += ms
+        fenetres._tick()
+        if draw:
+            fenetres.drawn("essai", box)
+
+    fenetres.release_still()
+    image(16)
+    fenetres._STILL.clear()
+    image(int(fenetres.STILL_GONE * 1000) * 4)
+    assert not fenetres.still("essai"), "une image figee"
+    for _ in range(int(fenetres.STILL_GONE * 1000) // 16 + 4):
+        image(16, draw=False)
+    image(16)
+    assert fenetres.still("essai"), "fermee, puis rouverte sous la souris"
+    image(10000, draw=False)
+    fenetres._STILL.clear()
+    image(16)
+    assert fenetres.still("essai"), "un autre ecran, dix secondes"
+    fenetres.release_still()

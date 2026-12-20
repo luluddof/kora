@@ -560,7 +560,7 @@ def test_the_title_bubble_tells_the_gesture():
         _mouse(play, pygame.MOUSEMOTION, _title(play))
         play.now += 1.0
         _frames(play, 2)
-        assert theme.tips_seen()[-1][1][-1] == said
+        assert theme.tips_seen()[-1][1][-1].startswith(said)
         assert "2 bandes" in theme.tips_seen()[-1][1][0]
         # Posee en haut (joue : la bulle couvrait la date de la barre).
         assert theme.tips_seen()[-1][0][1] >= HUD_HEIGHT

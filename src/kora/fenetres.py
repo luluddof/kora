@@ -209,6 +209,7 @@ def frame_start(r) -> None:
     """Le debut d'une image (Renderer.draw) : ce qui se dessine avant la
     premiere fenetre est sous toutes les fenetres."""
     _BLOCK["on"] = under(r, *pygame.mouse.get_pos())
+    _tick()
 
 
 def _later_covers(r, key: str, x: float, y: float) -> bool:
@@ -262,8 +263,30 @@ _STILL: dict = {}
 _SEEN: dict = {}
 
 
+# UNE IMAGE FIGEE N'EST PAS UNE FENETRE FERMEE (2026-12-20 : un essai qui
+# echouait une fois sur trois sur une machine chargee ; en jeu, le premier clic
+# apres une image de plus de STILL_GONE etait avale, la fiche se croyant
+# ouverte sous la souris). L'horloge des fenetres n'avance que de IMAGE_MOST
+# secondes par image ; au-dela de STALL_MOST, ce n'est plus une image figee (un
+# autre ecran : le menu) : le temps compte en entier.
+IMAGE_MOST = 0.1
+STALL_MOST = 3.0
+# [l'instant vrai, celui des fenetres] au debut de l'image (frame_start).
+_CLOCK = [0.0, 0.0]
+
+
+def _window_clock() -> float:
+    gone = pygame.time.get_ticks() / 1000.0 - _CLOCK[0]
+    return _CLOCK[1] + (min(gone, IMAGE_MOST) if 0.0 <= gone <= STALL_MOST else max(0.0, gone))
+
+
 def _now() -> float:
-    return pygame.time.get_ticks() / 1000.0
+    return _window_clock()
+
+
+def _tick() -> None:
+    now = _window_clock()
+    _CLOCK[:] = [pygame.time.get_ticks() / 1000.0, now]
 
 
 def hold_still(key: str, pos=None, box=None) -> None:
