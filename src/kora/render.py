@@ -308,7 +308,8 @@ INSPECT_MAX_W = 360
 # L'etiquette de la pause, dans la barre (Renderer._draw_pause_tag) : son
 # ecart aux boutons de vitesse.
 PAUSE_GAP = 10
-# L'ARRET VENU SEUL SE VOIT DE PARTOUT (Renderer._draw_stop_frame) : son
+# L'ARRET QU'IL A DEMANDE SE VOIT DE PARTOUT (Renderer._draw_stop_frame ;
+# jamais une pause du joueur, ni rien par defaut : partie.PAUSE_DEFAULT) : son
 # cadre bat deux fois pendant tant de secondes, puis reste, fin.
 STOP_FLASH = 1.6
 # Ce que la bulle de l'etiquette d'un arret dit des Reglages : le geste qui y
@@ -4074,18 +4075,33 @@ class Renderer:
         layout["time_end"] = speeds_end + (PAUSE_GAP + self._pause_tag_widths(why)[-1][0] if paused else 0)
         return tips
 
+    def time_kept(self):
+        """Les boutons du temps restent clairs sous le voile d'une fenetre
+        (theme.veil) quand le temps n'y est pas arrete (bar_free : Play.
+        window_time_free) : le joueur le voit passer et l'arrete, la fenetre
+        ouverte. Rend leur rectangle, ou None."""
+        lay = self.hud_hits if isinstance(self.hud_hits, dict) else {}
+        if not getattr(self, "bar_free", False) or "pause" not in lay:
+            return None
+        tag = lay.get("pause_tag")
+        end = tag[0] + tag[2] if tag else max(x + w for x, _y, w, _h in lay["speeds"].values())
+        return (lay["pause"][0] - 6, 2, end + 12 - lay["pause"][0], HUD_HEIGHT - 4)
+
     def _pause_tag_widths(self, why: str = "") -> list:
         """Les formes de l'etiquette de la pause, de la plus longue a la plus
-        courte : [(largeur, titre, ligne du dessous ou "")]. why : pourquoi
-        le temps s'est arrete, un mot par cause ("décision", "faim",
-        "décision + faim", "tutoriel" ; Play._pause_reason) : "Pause :
-        décision". UNE PAUSE DIT TOUJOURS SA CAUSE (2026-12-09, l'agent de
-        l'arbre : apres « Apprendre », la barre du savoir a l'etude prenait la
-        place et l'etiquette disait « Pause ») : la plus courte est la cause
-        seule ("Tutoriel") ; sans cause, "Pause". La barre lui garde la place
-        de la plus courte (time_end)."""
+        courte : [(largeur, titre, ligne du dessous ou "")]. LA PAUSE DU
+        JOUEUR : « En pause », rien d'autre (2026-12-20 ; le geste est dans sa
+        bulle). why : la cause d'un arret qu'il a demande dans les Reglages,
+        un mot par cause ("décision", "faim", "décision + faim" ; Play.
+        _pause_reason) : "Pause : décision". CET ARRET DIT TOUJOURS SA CAUSE
+        (2026-12-09, l'agent de l'arbre : apres « Apprendre », la barre du
+        savoir a l'etude prenait la place et l'etiquette disait « Pause ») :
+        la plus courte est la cause seule ("Faim"). La barre lui garde la
+        place de la plus courte (time_end)."""
         bold, small = theme.font("petit_gras"), theme.font("mini")
-        head = f"Pause : {why}" if why else "En pause"
+        if not why:
+            return [(bold.size(said)[0] + 26, said, "") for said in ("En pause", "Pause")]
+        head = f"Pause : {why}"
         # L'ARRET REDIT PAR ESPACE (partie.STOP_TOLD ; 2026-12-11, tour 8 bis) :
         # la touche qui l'a redit, encore une fois, relance.
         again = getattr(self, "pause_again", "") or ""
@@ -4098,19 +4114,17 @@ class Renderer:
             # Peu de place : « Encore : reprendre » sous la cause, avant la
             # cause seule (c'est ce qu'il doit lire maintenant).
             forms.insert(1, (max(bold.size(head)[0], small.size("Encore : reprendre")[0]) + 26, head, "Encore : reprendre"))
-        if why:
-            # Peu de place : la raison seule ("Décision", "Faim"), jamais
-            # moins.
-            short = why[0].upper() + why[1:]
-            forms.append((bold.size(short)[0] + 22, short, ""))
-            if " + " in why:
-                # Deux causes, tres peu de place : l'une sous l'autre
-                # ("Décision" / "+ famine").
-                first, second = why.split(" + ", 1)
-                first = first[0].upper() + first[1:]
-                forms.append((max(bold.size(first)[0], small.size("+ " + second)[0]) + 22, first, "+ " + second))
-            return forms
-        return forms + [(bold.size("Pause")[0] + 22, "Pause", "")]
+        # Peu de place : la raison seule ("Décision", "Faim"), jamais moins.
+        # « Recherche » n'y tient pas a 1024 pixels (elle touchait le savoir).
+        short = "Savoir" if why == "recherche" else why[0].upper() + why[1:]
+        forms.append((bold.size(short)[0] + 22, short, ""))
+        if " + " in why:
+            # Deux causes, tres peu de place : l'une sous l'autre
+            # ("Décision" / "+ famine").
+            first, second = why.split(" + ", 1)
+            first = first[0].upper() + first[1:]
+            forms.append((max(bold.size(first)[0], small.size("+ " + second)[0]) + 22, first, "+ " + second))
+        return forms
 
     def _draw_pause_tag(self, clock, layout: dict, right: int, mx: int, my: int):
         """L'ETIQUETTE DE LA PAUSE, DANS LA BARRE, entre les vitesses et le
@@ -4120,7 +4134,7 @@ class Renderer:
         toujours). La plus longue forme qui tient avant `right` ; des mots,
         pas des phrases (2026-12-09, le joueur : le detail est dans sa
         bulle). LA GARDE SE VOIT (partie.RESUME_GUARD ; 2026-12-09, sixieme
-        tour) : juste apres une pause venue seule, Espace, le bouton et les
+        tour) : juste apres un arret demande (pas une pause du joueur), Espace, le bouton et les
         vitesses ne font rien ; une barre se vide au pied de l'etiquette et
         la ligne "Espace : reprendre" reste eteinte jusqu'a sa fin. Venue
         seule, un clic mene a sa cause (partie.Play.pause_tag_click) ;
@@ -4222,11 +4236,6 @@ class Renderer:
                      ("[Clic] l'arbre : choisir un savoir", C.lin, "mini"), stops], tag)
         again = (f"[Clic] [Espace] [1-5] reprendre (vitesse {clock.speed})" if resumes else
                  f"[Clic] [Espace] reprendre (vitesse {clock.speed}) · [1-5] la choisit")
-        if why.startswith("tutoriel"):
-            # Une etape a lire (tutoriel._hold_time), parfois avec la famine
-            # d'une carte dont elle a pris la pause.
-            title = "Arrêt : le tutoriel" + (", puis la faim" if "faim" in why else " (une étape à lire)")
-            return ([(title, C.os, "petit_gras"), (again, C.lin, "mini")], tag)
         return ([("Le temps est arrêté", C.os, "petit_gras"), (again, C.lin, "mini")], tag)
 
     def _draw_stop_frame(self, since: float, tag) -> int:

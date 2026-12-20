@@ -34,6 +34,7 @@ from src.kora import (
     units as _units,
     villages,
 )
+from src.kora.gamestate import shown_between_weeks
 from src.kora.peoples import color_of
 from src.kora.layout import HUD_HEIGHT, backdrop_rect, fight_panel_hit
 from src.kora.render_tech import (
@@ -83,7 +84,7 @@ def _hover(rect, mx, my) -> bool:
 
 
 def _dim(r) -> None:
-    theme.veil(r.screen, 150)
+    theme.veil(r.screen, 150, r.time_kept())
 
 
 def _frame(r, rect) -> None:
@@ -296,6 +297,12 @@ def found_hit(lay: dict, mx: int, my: int):
     return None
 
 
+def found_info(state, band_id: int) -> dict:
+    """Ce que dit la fenetre de fondation, pris entre deux semaines : le temps
+    passe peut-etre dessous (2026-12-20 ; Play._card_reread)."""
+    return shown_between_weeks(state, f"fonder:{band_id}", lambda: villages.found_preview(state, band_id))
+
+
 def draw_found(r, state, ui) -> None:
     band = state.bands.get(ui.get("found"))
     if band is None:
@@ -306,7 +313,7 @@ def draw_found(r, state, ui) -> None:
     lay = fenetres.place(r, f"found:{band.id}", lay, hit=lambda x, y: found_hit(r.found_hits, x, y), bar=fenetres.title_bar(16))
     r.found_hits = lay
     title_font, head_font = _fonts(r)
-    info = villages.found_preview(state, band.id)
+    info = found_info(state, band.id)
     _dim(r)
     _frame(r, lay["box"])
     bx, by, bw, bh = lay["box"]

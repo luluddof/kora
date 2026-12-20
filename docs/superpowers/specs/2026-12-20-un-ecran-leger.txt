@@ -42,7 +42,57 @@ UN ECRAN LEGER, ET LE TEMPS NE S'ARRETE PLUS SEUL (2026-12-20)
   F. LA FICHE DE LA BANDE, petite et deplacable (essai/fiche) : section 5.
   E. L'ECRAN : bulles, nouvelles, colonne, chemin (essai/ecran) : section 6.
 
-4. LES PAUSES (a ecrire)
+4. LES PAUSES (fait le 2026-12-20, branche essai/sans-arret)
+  POURQUOI. Depuis le 2026-12-08, le jeu arretait le temps pour une carte (a
+  son arrivee et a sa derniere semaine, ou elle s'ouvrait), la faim (annonce,
+  aggravation, premiers morts), rien a l'etude, un grand ecran ouvert. Chaque
+  arret venait d'un testeur qui avait manque quelque chose ; ensemble, ils
+  prenaient le temps des mains du joueur. Principe D : il le tient.
+
+  CE QUI CHANGE
+  a. Rien n'arrete le temps a sa place, rien ne s'ouvre seul. Une carte
+     attend dans la colonne avec son compte de semaines ; a son echeance, le
+     choix d'office se fait et le journal le dit (« Décidé d'office (...) »).
+  b. Ouvrir une carte, une crise, la fondation d'un village ou un grand ecran
+     n'arrete pas non plus le temps. Espace, 1 a 5 et les boutons de la barre
+     marchent par-dessus une carte ouverte (ils restent clairs sous le
+     voile). Sa lecture suit les semaines (refaite a la fin de chacune ; toutes
+     les deux secondes pour celle qui cherche des marches) ; son delai se
+     colore a quatre semaines ; l'echeance passee sous ses yeux, elle se ferme.
+  c. Les arrets restent, dans les Reglages : « Arrêter le temps tout seul
+     quand (non par défaut) » : une carte attend votre choix, la faim menace
+     une bande, vous ouvrez un grand ecran, rien n'est a l'etude. A oui, ils
+     font ce qu'ils faisaient (le cadre, la garde, la cause, Espace qui
+     redit). Un « oui » laisse dans reglages.json par une version d'avant ne
+     compte pas (PAUSE_ASKED) : il valait le defaut, pas un choix.
+  d. La pause du joueur : « En pause », sans cadre ni garde ni mode d'emploi ;
+     Espace relance du premier coup, toujours. Le tutoriel arrete encore le
+     temps apres « Le temps » (la fiche l'annonce) : une pause comme la sienne.
+  e. Les textes qui promettaient le contraire : README, page itch, tutoriel
+     (« Le temps », « Le journal »), la bulle de « Voir », les regles.
+
+  COMMENT C'EST VERIFIE
+  - Joue (tools/partie_pilotee.py, la copie de sa partie, 1536 x 864) : de
+    l'an 7 a l'an 16 a la vitesse 5 puis jusqu'a l'an 34 a la vitesse 1, sans
+    rien toucher, des cartes, des famines et rien a l'etude : aucun arret,
+    aucune carte ouverte ; une carte ouverte, Espace, les boutons du temps ;
+    l'arbre et les Decisions ouverts a la vitesse 5 ; les Reglages ; le
+    tutoriel de bout en bout, puis deux ans.
+  - Mesure (sa partie, vitesse 5, chaque ecran ouvert 6 s) : 16 a 23 ms pour
+    95 images sur 100 ; la pire, 57 ms, une fois, a l'ouverture des Decisions.
+  - Teste : tests/test_le_joueur_tient_le_temps.py (trois ans, cartes, famine,
+    rien a l'etude) ; les essais des arrets les demandent (test_pause_et_
+    saison._prefs). Empreinte identique : la simulation ne change pas.
+
+  CE QUI RESTE IMPARFAIT
+  - A la vitesse 5, une carte de seize semaines se decide en moins de deux
+    secondes : c'est ce qu'il a choisi ; rien ne l'attrape au passage que la
+    colonne et la nouvelle. A juger en jouant.
+  - Une carte lue a la vitesse 5 change sous les yeux (les vivres, les morts
+    prevues), et un clic peut arriver juste apres l'echeance : il ne donne pas
+    d'ordre (GHOST_CLICK), mais le choix est fait.
+  - L'arbre ouvert se repeint chaque semaine (20 a 40 ms) : ca passe ici, a
+    surveiller sur une machine plus lente.
 
 5. LA FICHE DE LA BANDE (a ecrire)
 

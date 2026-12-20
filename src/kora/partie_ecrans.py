@@ -35,6 +35,7 @@ from src.kora import (
     orders,
     partie_carte,
     places,
+    render_panels,
     render_tech,
     render_treasury,
     render_tutoriel,
@@ -442,8 +443,9 @@ class ScreenClicks(WindowDrag):
         return bool(r.covered(mx, my))
 
     def open_found(self, band_id) -> None:
-        """Fonder un village : un choix qui arrete le temps (en solo)."""
-        if self.ui["found"] is None and self.mp is None:
+        """Fonder un village (le temps ne s'arrete que si le joueur l'a
+        demande : Play.reading_stops)."""
+        if self.ui["found"] is None and self.reading_stops():
             self.resume_after_found = not self.state.clock.paused
             self.state.clock.paused = True
         self.ui["found"] = band_id
@@ -870,11 +872,20 @@ class ScreenClicks(WindowDrag):
     def open_event(self, uid) -> None:
         if events.find(self.state, uid) is None:
             return
-        if self.ui["event_open"] is None and self.mp is None:
-            # Lire un evenement met en pause (en solo) ; on reprend en le fermant.
+        if self.ui["event_open"] is None and self.reading_stops(card=True):
+            # Lire un evenement arrete le temps, pour qui l'a demande (Play.
+            # reading_stops) ; on reprend en le fermant.
             self.resume_after_event = not self.state.clock.paused
             self.state.clock.paused = True
+        elif self.mp is None and not self.state.clock.paused and self.read_card_first(uid):
+            # Le temps passe : sa lecture d'abord, en morceaux, puis elle
+            # s'ouvre (Play.read_card_first).
+            return
         if self.ui["event_open"] != uid:
+            if not render_panels.event_reading_ready(self.renderer, self.state, events.find(self.state, uid)):
+                # Une lecture d'un autre jour ne se montre pas a l'ouverture
+                # (Renderer.card_held la garderait).
+                render_panels.forget_event_reading(self.renderer)
             # Ouverte sous la souris (seule, a sa derniere semaine, ou la
             # suivante d'une chaine) : son bouton « Plus tard » ou un choix y
             # tombe ; tant que la souris n'a pas bouge, rien ne s'allume sous
@@ -901,7 +912,7 @@ class ScreenClicks(WindowDrag):
 
     def see_event(self, uid) -> None:
         """« Voir » sur la dalle d'une carte (events.place_of, 2026-12-08) :
-        la carte se range a gauche (E la rouvre), le temps reste arrete, la
+        la carte se range a gauche (E la rouvre), le temps reste comme il est, la
         camera va au lieu ; la bande dont elle parle est choisie."""
         inst = events.find(self.state, uid)
         if inst is None:
@@ -939,8 +950,9 @@ class ScreenClicks(WindowDrag):
     def open_situation(self, uid) -> None:
         if situations.find(self.state, uid) is None:
             return
-        if self.ui["situation_open"] is None and self.mp is None:
-            # Lire une crise met en pause (en solo) ; on reprend en fermant.
+        if self.ui["situation_open"] is None and self.reading_stops():
+            # Lire une crise arrete le temps, pour qui l'a demande (Play.
+            # reading_stops) ; on reprend en fermant.
             self.resume_after_situation = not self.state.clock.paused
             self.state.clock.paused = True
         self.ui["situation_open"] = uid

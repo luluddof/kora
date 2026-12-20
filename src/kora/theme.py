@@ -2013,10 +2013,13 @@ def flat_veil(surf, rgba: tuple) -> None:
     surf.blit(v, (0, 0))
 
 
-def veil(surf, alpha: int = 150) -> None:
+def veil(surf, alpha: int = 150, keep=None) -> None:
     """La penombre derriere une fenetre solennelle : un voile uni, plus
-    sombre vers les bords (vignettage doux, sans cadre visible)."""
+    sombre vers les bords (vignettage doux, sans cadre visible). keep : un
+    rectangle qui reste clair (les boutons du temps, quand il passe sous la
+    fenetre : Renderer.time_kept)."""
     w, h = surf.get_size()
+    clear = surf.subsurface(pygame.Rect(keep).clip(surf.get_rect())).copy() if keep else None
     _CUTS.clear()  # ce qui est dessous ne se lit plus
     key = ("voile", w, h, alpha)
     v = _PANELS.get(key)
@@ -2030,6 +2033,8 @@ def veil(surf, alpha: int = 150) -> None:
         v = pygame.transform.smoothscale(small, (w, h))
         _PANELS[key] = v
     surf.blit(v, (0, 0))
+    if clear is not None:
+        surf.blit(clear, keep[:2])
 
 
 _CACHE: dict = {}

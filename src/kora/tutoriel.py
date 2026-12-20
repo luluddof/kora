@@ -43,7 +43,10 @@ deux semaines", le temps courait pendant l'etape a lire). Trois regles :
   tour, le testeur : dans Peuples, elle sautait en bas a gauche, et il
   fallait la chercher) ;
 - une etape a lire arrete le temps si celle d'avant l'a lance
-  (Step.runs_time : "Pause : le tutoriel" dans la barre).
+  (Step.runs_time) : le seul arret qui vient encore sans que le joueur l'ait
+  demande (2026-12-20, il tient le temps). Une pause simple, « En pause » :
+  Espace la releve du premier coup ; la fiche dit d'avance que ce temps-la
+  s'arretera.
 La croix ne ferme pas tout d'un clic : le premier le demande (F1 rouvrira
 le tutoriel a cette etape), le second ferme (ask_close).
 
@@ -234,9 +237,9 @@ STEPS = (
     ),
     Step(
         "temps", "Le temps",
-        "Le temps est arrêté. Espace le lance ou l'arrête ; les touches 1 à 5 règlent sa vitesse. "
-        "Une semaine passe à chaque pas.",
-        "Lancez le temps et laissez passer deux semaines.",
+        "Espace lance ou arrête le temps ; les touches 1 à 5 règlent sa vitesse. Une semaine passe à chaque "
+        "pas. Rien ne l'arrête à votre place : quand tout va vite, faites une pause.",
+        "Lancez le temps : après deux semaines, le tutoriel l'arrête pour vous laisser lire.",
         _two_weeks,
         "hud:pause",
         runs_time=True,
@@ -288,7 +291,8 @@ STEPS = (
     Step(
         "journal", "Le journal",
         "Le journal raconte ce qui arrive ; les nouvelles passent en bas à droite et un clic y emmène la "
-        "caméra. Les cartes d'événements, à gauche, attendent votre choix (E).",
+        "caméra. Les cartes d'événements, à gauche, attendent votre choix (E) ; leur délai fini, il se fait "
+        "sans vous, et le journal le dit.",
         "Ouvrez le Journal (J).",
         _journal,
         "tab:journal",
@@ -361,11 +365,6 @@ def guide_close(play) -> None:
     if g:
         g["open"] = False
         g["closing"] = False
-    # Le tutoriel ferme, la barre ne dit plus « Pause : le tutoriel » (joue
-    # le 2026-12-08 : apres Terminer, elle le disait encore) ; le temps reste
-    # arrete, « En pause ».
-    if getattr(play, "pause_why", None) == ("tutoriel", None):
-        play.pause_why = None
 
 
 def ask_close(play) -> bool:
@@ -414,17 +413,18 @@ def go(play, delta: int) -> None:
     _arrive(play, g)
     step = STEPS[g["step"]]
     if delta > 0 and before.runs_time and step.done is None:
-        _hold_time(play, by_player=True)
+        _hold_time(play)
 
 
-def _hold_time(play, by_player: bool = False) -> None:
+def _hold_time(play) -> None:
     """Une etape a lire apres celle qui a lance le temps : il s'arrete (en
-    solo), et la barre dit pourquoi (partie.PAUSE_WHY["tutoriel"]). Deja
-    arrete par une carte a decider, la pause devient celle du tutoriel : la
-    carte decidee relancait le temps (partie._pause_reason) pendant l'etape a
-    lire (2026-12-09, joue : « Le grand troupeau » venu a la fin de « Le
-    temps », decide pendant « Manger », et les semaines ont couru pendant
-    « Manger » et « L'hiver », jusqu'a la famine)."""
+    solo), comme si le joueur l'avait arrete (Espace le relance du premier
+    coup ; la fiche le lui avait dit). Deja arrete par une carte a decider (il
+    a demande cet arret dans les Reglages), la pause devient celle du
+    tutoriel : la carte decidee relancait le temps (partie._pause_reason)
+    pendant l'etape a lire (2026-12-09, joue : « Le grand troupeau » venu a la
+    fin de « Le temps », decide pendant « Manger », et les semaines ont couru
+    pendant « Manger » et « L'hiver », jusqu'a la famine)."""
     clock = play.state.clock
     if getattr(play, "mp", None) is not None:
         return
@@ -434,18 +434,11 @@ def _hold_time(play, by_player: bool = False) -> None:
     if clock.paused and not (why and why[0] in ("decision", "ecran")):
         return
     clock.paused = True
-    if hasattr(play, "pause_why"):
-        play.pause_why = ("tutoriel", None)
-        # UN ARRET VENU SEUL COMME LES AUTRES (2026-12-12, tour 8 ter ; le
-        # testeur B : « Pause : tutoriel », puis, sans un geste, son Espace
-        # relancait le temps aussitot, quand celui d'apres une carte ou la
-        # faim redit l'arret) : la garde, le cadre qui bat, et Espace qui
-        # attend un geste (partie.STOP_TOLD). by_player : l'arret vient de son
-        # clic sur Suivant (guide_step), le geste est fait : il regarde la fiche.
-        arrives = getattr(play, "_stop_arrives", None)
-        if arrives is not None:
-            arrives()
-            play.stop_acted = by_player
+    if why is not None:
+        # La faim venue la meme semaine que cette carte (il a demande les deux
+        # arrets) se dit maintenant : son tour ne viendrait plus.
+        pending, play.famine_pending = play.famine_pending, None
+        play.pause_why = ("famine", pending) if pending is not None else None
 
 
 def guide_update(play, dt: float) -> None:
