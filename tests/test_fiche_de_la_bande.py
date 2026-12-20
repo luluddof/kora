@@ -185,6 +185,7 @@ def test_it_moves_by_its_title_and_gives_no_order(monkeypatch):
 def test_its_place_stays_from_band_to_band_and_game_to_game():
     """Les autres fenetres reviennent a leur place quand on les rouvre ;
     celle-ci NON : une autre bande, fermee puis rouverte, une autre partie."""
+    persist.save_prefs({"pause_famine": True})
     st, play, band, other = _game()
     r = play.renderer
     _drag(play, (820, 240))
@@ -206,7 +207,7 @@ def test_its_place_stays_from_band_to_band_and_game_to_game():
     again = _reopened(play)
     assert again.renderer.band_hits["box"] == place
     # Les autres reglages restent.
-    assert "pause_famine" in persist.load_prefs()
+    assert persist.load_prefs()["pause_famine"] is True
 
 
 def test_a_smaller_window_brings_it_back_without_forgetting():

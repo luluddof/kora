@@ -2755,7 +2755,10 @@ def test_the_count_adds_up_to_the_shortage():
     annee, une bande qui passe l'hiver tout juste et une qui le manque."""
     st, play, band = _autumn()
     seen = {"short": 0, "low": 0}
-    for _ in range(52):
+    for week in range(104):
+        if week == 52:
+            # La moitie des bouches, la meme terre : elle passe l'hiver.
+            band.population = max(2, band.population // 2)
         prov = bands.forecast(st, band)
         c = prov["count"]
         if c is not None:

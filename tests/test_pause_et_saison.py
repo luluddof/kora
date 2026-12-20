@@ -1863,7 +1863,7 @@ def test_a_card_stops_time_once_before_it_is_decided_alone(monkeypatch):
     assert fired and st.clock.paused and play.pause_why == ("decision", fired[0])
     inst = events.find(st, fired[0])
     _resume(play)
-    _run(play, 40)
+    _run(play, events.CARD_WEEKS + 10)
     assert st.clock.paused and play.pause_why == ("decision", fired[0]), (st.tick_count, play.pause_why)
     assert inst.deadline - st.tick_count == 1, (inst.deadline, st.tick_count)
     assert _opened(play, fired[0]), "jamais ouverte : sa dernière semaine l'ouvre"
@@ -1898,7 +1898,7 @@ def test_a_last_week_waits_its_turn_behind_a_new_card(monkeypatch):
     _run(play, 10)
     assert fired and play.pause_why == ("decision", fired[0])
     _resume(play)
-    _run(play, 40)
+    _run(play, events.CARD_WEEKS + 10)
     assert len(fired) == 2 and play.pause_why == ("decision", fired[1]), (fired, play.pause_why)
     _wait(play)
     _answer(monkeypatch, play, fired[1])

@@ -154,7 +154,7 @@ def test_the_chosen_band_walked_under_its_card_has_its_marker():
     pygame.mouse.set_pos((W // 2 + 300, 160))
     _frames(play, 3)
     box = r.band_hits["box"]
-    _pawn_at(play, band, (box[0] + box[2] // 2, box[1] + 150))
+    _pawn_at(play, band, (box[0] + box[2] // 2, box[1] + box[3] // 2))
     _frames(play, 4)
     assert r.finder is not None and r.finder[1] == band.id, "son repère"
     assert not theme.overlap(r.finder[0], r.band_hits["box"]), "à côté de la fiche"
