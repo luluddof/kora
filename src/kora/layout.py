@@ -320,7 +320,15 @@ def fight_panel_hit(layout: dict, mx: int, my: int):
     return None
 
 
-BAND_CARD_W = 570
+# LA FICHE DE LA BANDE EST PETITE, ET SE DEPLIE (2026-12-20, sa demande : « les
+# interfaces de description prennent trop de place [...] on dirait un site
+# couvert de pub » ; elle faisait 570 x 335, 15 % de la carte). REPLIEE (par
+# defaut) : le nom, les gens, les jauges, une rangee de boutons a icone ; une
+# ligne de plus quand quelque chose menace ou bloque. DEPLIEE (la pointe au
+# bout de ses boutons, la touche O) : les gens, le chef, le lieu, la prevision,
+# les boutons avec leur nom. Le dessin : render_fiche.py.
+BAND_CARD_W = 400
+BAND_CARD_OPEN_W = 470
 
 
 BAND_BUTTONS = (
@@ -337,39 +345,31 @@ BAND_BUTTONS = (
 )
 
 
-BAND_ROW = 5
-
-
-# Les colonnes des boutons de la fiche : la place que demande, dans chaque
-# colonne, son plus long libelle (icone et touche comprises), quelle que soit
-# la bande : « Lever le camp [C] », « Détacher [S] », « Dissoudre [L] »...
+# Les colonnes des boutons de la fiche depliee : la place que demande, dans
+# chaque colonne, son plus long libelle (icone et touche comprises), quelle que
+# soit la bande : « Détacher [S] », « Lever le camp [C] », « Dissoudre [L] »...
 # (2026-12-02 : a 95 pixels chacun, une icone s'effacait ici et pas a cote ;
-# une rangee garde une meme allure). tests/test_vitesse_interface.py verifie
+# une rangee garde une meme allure). tests/test_fiche_de_la_bande.py verifie
 # que chaque libelle tient, icone comprise.
-BAND_COLUMNS = (123, 94, 91, 94, 104)
+BAND_COLUMNS = (105, 124, 95, 97)
 
 
-BAND_HINT = "Clic : aller · clic droit sur un étranger : attaquer · Maj+clic allié : rejoindre"
 # Arreter une marche (2026-12-08, cinquieme tour) : le bouton de la fiche
-# pendant la marche (render.draw_band_card), sa touche, sa bulle ; jamais un
+# (render_fiche.py), sa touche, sa bulle ; jamais un
 # simple clic sur la bande (2026-12-12, tour 8 ter : il defaisait sans le dire
 # la marche qui la sauvait ; partie_carte.click_map).
 # Ses mots disent ce qu'est l'unite (2026-12-09, sixieme tour : "la bande"
 # se disait d'un clan) : bands.unit_word donne "le clan", "la bande" ou "la
-# troupe" ; HALT_HINT et HALT_SHORT_HINT sont ceux de la bande du chef.
+# troupe" ; HALT_HINT est celui de la bande du chef. DEPUIS LE 2026-12-20, il
+# est toujours la, au bout des ordres, eteint quand rien ne marche.
 HALT_LABEL = "Arrêter [Q]"
 
 
 def halt_hint(word: str = "la bande", fem: bool = True) -> str:
-    return f"Arrêter la marche : {word} reste là où {'elle' if fem else 'il'} est."
-
-
-def halt_short_hint(word: str = "la bande") -> str:
-    return "En marche · clic sur la carte : un autre but"
+    return f"{word[:1].upper()}{word[1:]} reste là où {'elle' if fem else 'il'} est."
 
 
 HALT_HINT = halt_hint()
-HALT_SHORT_HINT = halt_short_hint()
 
 
 def can_halt(state, band) -> bool:
@@ -419,50 +419,108 @@ def card_hides(box, pawn=None, things=()) -> list:
     return out + [tuple(r) for r in things if r and _overlap(box, r)]
 
 
-def band_card_box(width: int, height: int, bh: int) -> tuple:
-    """LA PLACE DE LA FICHE (2026-12-11, huitieme tour) : en bas a gauche,
-    au-dessus du bouton des cartes, toujours la meme ; son bas ne bouge pas
-    (ses boutons non plus), sa hauteur suit ses lignes."""
-    return (12, height - MAP_BUTTON_H - 12 - 8 - bh, BAND_CARD_W, bh)
+CARD_PAD = 10
+CARD_HEAD_H = 34  # le titre : la barre qui s'attrape (fenetres.py)
+CARD_BARS_H = 30  # les jauges repliees : le nom, le nombre, la rainure
+CARD_NOTES_H = 52  # depliees : leur note dessous
+CARD_LINE_H = 18
+CARD_SLOT_H = 24  # la ligne de ce qui menace ou bloque (repliee)
+CARD_BTN = 28
+CARD_BTN_STEP = 32  # une rangee de boutons, depliee
+CARD_FOOT = 8
+CARD_FOLD_W = 23  # la pointe, au bout des boutons (repliee)
 
 
-def band_card_layout(width: int, height: int, n_lines: int, avoid=None, extra: int = 0) -> dict:
-    """La fiche de l'unite choisie. extra : la hauteur des jauges
-    (render.draw_band_card).
-    UNE PLACE, TOUJOURS LA MEME (2026-12-11, huitieme tour ; les deux
-    testeurs et le joueur : « les boutons toujours au meme endroit »). Avant,
-    elle avait six places (2026-12-10) et changeait de place pour ne pas
-    cacher son jeton, le but de la marche ou le repere du conseil : apres
-    « Scinder », elle sautait du bas a gauche au milieu, et le second clic
-    par reflexe tombait sur la carte (la moitie du clan partait six
-    semaines) ; elle changeait de cote a chaque bande choisie, et de 410
-    pixels pendant qu'une bande marchait vers elle. Maintenant elle est en
-    bas a gauche, au-dessus du bouton des cartes (band_card_box) : loin du
-    milieu de l'ecran, ou Tab et « Voir » posent la bande ; les panneaux
-    s'ouvrent a droite et ne la touchent pas. Ce qui passe dessous ne la
-    fait plus bouger : elle s'efface (card_hides, render.draw_band_card).
+def band_card_box(width: int, height: int, bh: int, bw: int = BAND_CARD_W) -> tuple:
+    """LA PLACE DE DEPART DE LA FICHE (2026-12-11, huitieme tour) : en bas a
+    gauche, au-dessus du bouton des cartes (sa boite se lit : map_mode_layout) ;
+    son bas ne bouge pas (ses boutons non plus), sa hauteur suit ses lignes.
+    Le joueur la pose ou il veut (2026-12-20 : fenetres.py, cle « card ») ;
+    sa place est gardee comme un ecart a celle-ci."""
+    button = map_mode_layout(width, height)["button"]
+    return (button[0], button[1] - 8 - bh, bw, bh)
+
+
+def band_card_height(open_: bool = False, n_lines: int = 0, slot: int = 0) -> int:
+    """La hauteur de la fiche. n_lines : les lignes de texte (depliee) ; slot :
+    la hauteur de ce qui menace (0 : rien)."""
+    if not open_:
+        return CARD_HEAD_H + CARD_BARS_H + slot + 8 + CARD_BTN + CARD_FOOT
+    return CARD_HEAD_H + CARD_NOTES_H + CARD_LINE_H * n_lines + slot + 6 + 2 * CARD_BTN_STEP + CARD_BTN + CARD_FOOT
+
+
+def band_card_layout(width: int, height: int, n_lines: int = 0, avoid=None, open_: bool = False, slot: int = 0, below: bool = False, at=(0, 0)) -> dict:
+    """La fiche de l'unite choisie, a sa place de depart (band_card_box).
+    SES BOUTONS NE BOUGENT JAMAIS (2026-12-11, huitieme tour ; les deux
+    testeurs et le joueur : « les boutons toujours au meme endroit » ; apres
+    « Scinder », elle sautait, et le second clic par reflexe tombait sur la
+    carte) : son bas est fixe, ce qui vient en plus (n_lines, slot) la fait
+    grandir vers le haut. below : contre le haut de l'ecran, ce qui menace
+    (la prevision, depliee) se pose sous les boutons, qui restent a leur place.
+    Repliee : une rangee, chaque ordre toujours a la meme place, « Arrêter »
+    au bout, puis la pointe qui la deplie ("fold"). Depliee : trois rangees de
+    quatre, la pointe au meme bout, sous la meme souris.
     avoid : le panneau ouvert, a sa place de depart ; s'il couvre plus de la
-    moitie de la fiche (l'arbre, Peuples en grand), elle se cache ("hidden")
-    et revient quand il se ferme ; s'il n'en couvre qu'un coin (un petit
-    ecran), elle reste dessous, a sa place. La camera ne bouge pas."""
-    rows = -(-len(BAND_BUTTONS) // BAND_ROW)
-    bh = 14 + 22 + extra + 18 * max(0, n_lines - 1) + 12 + rows * 36 + 4 + 18 + 10
-    bx, by, bw, bh = band_card_box(width, height, bh)
-    if avoid and avoid[2] > 0 and _overlap((bx, by, bw, bh), avoid):
-        ox = min(bx + bw, avoid[0] + avoid[2]) - max(bx, avoid[0])
-        oy = min(by + bh, avoid[1] + avoid[3]) - max(by, avoid[1])
+    moitie de la fiche posee a l'ecart `at` (l'arbre, Peuples en grand), elle
+    se cache ("hidden") et revient quand il se ferme ; s'il n'en couvre qu'un
+    coin (un petit ecran), elle reste dessous, a sa place.
+    Rend "box", "buttons" (les ordres et "halt"), "fold", "head" (le titre),
+    "bars" (les jauges), "text" (les lignes), "row" (ce qui menace)."""
+    bw = BAND_CARD_OPEN_W if open_ else BAND_CARD_W
+    bh = band_card_height(open_, n_lines, slot)
+    bx, by, bw, bh = band_card_box(width, height, bh, bw)
+    if below:
+        by += slot
+    seen = (bx + at[0], by + at[1], bw, bh)
+    if avoid and avoid[2] > 0 and _overlap(seen, avoid):
+        ox = min(seen[0] + bw, avoid[0] + avoid[2]) - max(seen[0], avoid[0])
+        oy = min(seen[1] + bh, avoid[1] + avoid[3]) - max(seen[1], avoid[1])
         if ox * oy * 2 > bw * bh:
             return {"box": (0, 0, 0, 0), "buttons": {}, "hidden": True}
-    buttons = {}
+    inner = (bx + CARD_PAD + 4, bw - 2 * CARD_PAD - 8)
+    lay = {"box": (bx, by, bw, bh), "head": (bx, by, bw, CARD_HEAD_H), "buttons": {}}
+    y = by + CARD_HEAD_H
+    keys = [key for key, _label in BAND_BUTTONS] + ["halt"]
+    if not open_:
+        lay["bars"] = (inner[0], y + 2, inner[1], CARD_BARS_H)
+        lay["text"] = (inner[0], y + CARD_BARS_H, inner[1], 0)
+        y += CARD_BARS_H
+        row = (inner[0], y + 2, inner[1], max(0, slot - 2))
+        if not below:
+            y += slot
+        y += 8
+        if below:
+            row = (inner[0], y + CARD_BTN + 4, inner[1], max(0, slot - 2))
+        lay["row"] = row
+        gap = 3
+        room = bw - 2 * CARD_PAD - CARD_FOLD_W - 8
+        w = (room - gap * (len(keys) - 1)) // len(keys)
+        for i, key in enumerate(keys):
+            lay["buttons"][key] = (bx + CARD_PAD + i * (w + gap), y, w, CARD_BTN)
+        lay["fold"] = (bx + bw - CARD_PAD - CARD_FOLD_W, y, CARD_FOLD_W, CARD_BTN)
+        return lay
+    lay["bars"] = (inner[0], y + 2, inner[1], CARD_NOTES_H)
+    y += CARD_NOTES_H
+    lay["text"] = (inner[0], y, inner[1], CARD_LINE_H * n_lines)
+    y += CARD_LINE_H * n_lines
+    if below:
+        lay["row"] = (inner[0], y + 6 + 2 * CARD_BTN_STEP + CARD_BTN + 4, inner[1], slot)
+    else:
+        lay["row"] = (inner[0], y, inner[1], slot)
+        y += slot
+    y += 6
     gap = 6
-    inner = bw - 28 - gap * (BAND_ROW - 1)
+    room = bw - 2 * CARD_PAD - gap * (len(BAND_COLUMNS) - 1)
     total = sum(BAND_COLUMNS)
-    edges = [inner * sum(BAND_COLUMNS[:c]) // total for c in range(BAND_ROW + 1)]
-    top = by + bh - 10 - 18 - 4 - rows * 36
-    for i, (key, _label) in enumerate(BAND_BUTTONS):
-        col, row = i % BAND_ROW, i // BAND_ROW
-        buttons[key] = (bx + 14 + edges[col] + col * gap, top + row * 36, edges[col + 1] - edges[col], 30)
-    return {"box": (bx, by, bw, bh), "buttons": buttons}
+    edges = [room * sum(BAND_COLUMNS[:c]) // total for c in range(len(BAND_COLUMNS) + 1)]
+    for i, key in enumerate(keys + ["fold"]):
+        col, line = i % len(BAND_COLUMNS), i // len(BAND_COLUMNS)
+        rect = (bx + CARD_PAD + edges[col] + col * gap, y + line * CARD_BTN_STEP, edges[col + 1] - edges[col], CARD_BTN)
+        if key == "fold":
+            lay["fold"] = rect
+        else:
+            lay["buttons"][key] = rect
+    return lay
 
 
 MAP_MODES = (
@@ -628,6 +686,14 @@ COL_W = 272
 TOAST_UNDER_MIN = 60
 
 
+def _beside_card(top: int, bottom: int, card) -> tuple[int, int]:
+    """La fiche de la bande posee par le joueur dans la colonne des nouvelles
+    (2026-12-20) : elles prennent le plus grand des deux cotes, au-dessus
+    d'elle ou dessous."""
+    above, below = min(bottom, card[1] - 10), max(top, card[1] + card[3] + 10)
+    return (top, above) if above - top >= bottom - below else (below, bottom)
+
+
 def toast_box(width: int, height: int, panel=None, card=None) -> tuple[int, int, int, int]:
     """Le bloc des nouvelles, en bas a droite : a gauche des onglets (et du
     panneau ouvert), a droite de la carte de bande (au-dessus d'elle si la
@@ -658,7 +724,7 @@ def toast_box(width: int, height: int, panel=None, card=None) -> tuple[int, int,
         bw = min(TOAST_W, right - (panel[0] + panel[2] + 12))
         top, bottom = HUD_HEIGHT + 104, height - 14
         if card is not None and card[2] and right - bw < card[0] + card[2] and right > card[0]:
-            bottom = min(bottom, card[1] - 10)
+            top, bottom = _beside_card(top, bottom, card)
         return (right - bw, top, bw, max(0, bottom - top))
     if panel is not None and panel[2] > 0 and panel[0] > width * 0.3:
         top, bottom = HUD_HEIGHT + 104, panel[1] - 10
@@ -680,7 +746,7 @@ def toast_box(width: int, height: int, panel=None, card=None) -> tuple[int, int,
         # les nouvelles attendent qu'il se ferme).
         return (0, 0, 0, 0)
     if card is not None and card[2] and x < card[0] + card[2] and x + bw > card[0]:
-        bottom = min(bottom, card[1] - 10)
+        top, bottom = _beside_card(top, bottom, card)
     return (x, top, bw, max(0, bottom - top))
 
 
@@ -781,6 +847,8 @@ def band_card_hit(layout: dict, mx: int, my: int):
     for key, rect in layout["buttons"].items():
         if _contains(rect, mx, my):
             return key
+    if _contains(layout.get("fold") or (0, 0, -1, -1), mx, my):
+        return "fold"
     if _contains(layout["box"], mx, my):
         return "card"
     return None

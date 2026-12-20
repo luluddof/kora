@@ -78,7 +78,6 @@ from src.kora import (
     look,
     money as _money,
     money,
-    orders,
     places,
     render_battle,
     render_numbers,
@@ -92,7 +91,7 @@ from src.kora import (
     turning,
     theme,
 )
-from src.kora.sim import band_count_line, band_hunger, band_lines, band_slot_order, band_summary, fight_lines, hex_inspect, hover_lines, inspect_lines
+from src.kora.sim import band_hunger, band_lines, band_slot_order, band_summary, fight_lines, hex_inspect, hover_lines, inspect_lines
 from src.kora.bands import costs_of, forecast_rev, provisions, provisions_steps, stock_sense, unit_word
 from src.kora import situations as _situations
 from src.kora import memory
@@ -103,29 +102,20 @@ from src.kora.world import axial_to_offset, offset_to_axial
 from src.kora.theme import C
 from src.kora import resources
 from src.kora import render_decisions
+from src.kora import render_fiche
 from src.kora import render_objectifs
+from src.kora.render_fiche import SLOT_ROWS, chip_rows, draw_chips  # noqa: F401
 from src.kora import objectifs as _objectifs
 from src.kora.resources import COLORS, LABELS, NAMES
 from src.kora.batiments import palisade_state
 from src.kora.layout import panel_box
 from src.kora.layout import (  # noqa: F401
-    BAND_BUTTONS,
-    BAND_CARD_W,
-    BAND_HINT,
-    BAND_ROW,
-    CARD_HOLD,
     pawn_rect,
     CARD_LEFT_MIN,
     COMMERCE_TAB,
     under_tabs,
     UNDER_TAB_GAP,
-    HALT_HINT,
-    HALT_LABEL,
-    HALT_SHORT_HINT,
     StackHold,
-    halt_hint,
-    halt_short_hint,
-    can_halt,
     FILTER_BY_HIT,
     FILTER_CHIPS,
     HEX_SIZE,
@@ -165,11 +155,9 @@ from src.kora.layout import (  # noqa: F401
     set_tree_hidden,
     _clip,
     _contains,
-    _grow,
     _cube_round,
     _hex_corners,
     band_card_hit,
-    band_card_layout,
     band_heading,
     band_radius,
     band_screen_positions,
@@ -219,18 +207,6 @@ from src.kora.render_panels import (  # noqa: F401
 TAB_ICONS = {"savoirs": "savoir", "tribu": "tribu", "peuples": "peuples", "journal": "journal", "armee": "armee", "commerce": "commerce"}
 SEASON_ICONS = {Season.PRINTEMPS: "printemps", Season.ETE: "ete", Season.AUTOMNE: "automne", Season.HIVER: "hiver"}
 KIND_ICONS = {"combat": "combat", "survie": "survie", "saison": "printemps", "decouverte": "decouverte", "politique": "politique"}
-BAND_ICONS = {
-    "split": "scinder",
-    "merge": "reunir",
-    "next": "pas",
-    "chief": "chef",
-    "village": "hutte",
-    "camp": "camp",
-    "deposit": "deposer",
-    "withdraw": "reprendre",
-    "honor": "honorer",
-    "army": "armee",
-}
 MAP_MODE_ICONS = {"relief": "relief", "zones": "zones", "suzerains": "chef", "tournants": "savoir", "ressources": "ressources", "commerce": "commerce"}
 
 
@@ -1419,11 +1395,11 @@ class Renderer:
         ui = ui or {}
         self.draw_map_modes(state)
         self.draw_toasts(toasts or [], extra_y)
-        # Le bas de la colonne de gauche (render_objectifs) : le bouton des
-        # cartes, puis la fiche de la bande (a sa place, en bas a gauche) ou
-        # la fiche epinglee d'un lieu la remontent.
-        self.left_floor = self.screen.get_height() - MAP_BUTTON_H - 22
-        self.draw_band_card(state, selected_id)
+        # Ou est la fiche de la bande a cette image (elle se dessine plus bas,
+        # par-dessus la colonne) : le bas de la colonne de gauche
+        # (render_objectifs) et la fiche epinglee d'un lieu se rangent autour.
+        render_fiche.plan(self, state, selected_id)
+        self.left_floor = render_fiche.floor(self)
         self.draw_inspect(hover_info, pin_info)
         # Avant l'attaque : la fiche du rapport de force, par-dessus tout ce
         # qui est pose sur la carte (draw_hover, la souris est sur la carte).
@@ -1435,6 +1411,10 @@ class Renderer:
         self.column_top = extra_y
         # Elle ne bouge pas sous la souris (draw_column, 2026-12-08).
         render_objectifs.draw_column(self, state, ui)
+        # La fiche de la bande, la ou le joueur l'a posee (2026-12-20) : sur la
+        # colonne, elle est dessus.
+        self.draw_band_card(state, selected_id)
+        fenetres.draw_grips(self)
         # Vos choses sous la fiche, une nouvelle, la colonne : un onglet au bord.
         self.draw_under_tabs(state, selected_id)
         render_objectifs.draw_alert_tip(self)
@@ -1665,12 +1645,14 @@ class Renderer:
         pygame.draw.circle(self.screen, C.nuit, (ix, iy), 13)
         _draw_token(self.screen, ix, iy, colr, 7)
         _ring(self.screen, (255, 255, 255), ix, iy, 10, False)
-        # La pointe : vers ou est la bande.
+        if chiefs.is_chief_band(state, band):
+            _draw_crown(self.screen, ix, iy - 15)
+        # La pointe : vers ou est la bande ; devant la couronne (2026-12-20 :
+        # sous la petite fiche, le repere montre souvent vers le haut, et la
+        # couronne cachait la pointe).
         tip = (px + ux * 21, py + uy * 21)
         side = (-uy * 6, ux * 6)
         pygame.draw.polygon(self.screen, C.os, [tip, (px + ux * 13 + side[0], py + uy * 13 + side[1]), (px + ux * 13 - side[0], py + uy * 13 - side[1])])
-        if chiefs.is_chief_band(state, band):
-            _draw_crown(self.screen, ix, iy - 15)
         self.finder_label(px, py - 31 if uy > 0.5 else py + 21)
         rect = shape(px, py, uy)
         self.finder = (rect, band.id)
@@ -1702,10 +1684,11 @@ class Renderer:
         FINDER_SLIDE pixels au plus de chaque cote ; dans `box` (l'etiquette
         entiere a l'ecran). La plus proche de la bande qui ne touche rien de
         `passes[0]`, sinon de `passes[1]`, etc. (shape : le rectangle du
-        repere)."""
+        repere). Dessous, 28 pixels : la pointe (21) et l'ombre de la dalle
+        (2026-12-20 : la pointe vers le haut etait sous elles)."""
         sx, sy = spot
         ux0, uy0, uw, uh = under
-        lines = ((None, uy0 - 26), (None, uy0 + uh + 18), (ux0 - half - 4, None), (ux0 + uw + half + 4, None))
+        lines = ((None, uy0 - 26), (None, uy0 + uh + 28), (ux0 - half - 4, None), (ux0 + uw + half + 4, None))
         steps = int(FINDER_SLIDE // FINDER_SLIDE_STEP)
         cands = []
         for fx, fy in lines:
@@ -1733,12 +1716,14 @@ class Renderer:
         se lisait comme le nom de la bande) ; « votre clan », « votre troupe »
         pour un clan, une troupe (finder_word ; 2026-12-11, huitieme tour, le
         testeur B : « votre bande » pour le clan de Maeeta, quand ailleurs ce
-        mot dit la bande du chef)."""
+        mot dit la bande du chef). Entiere dans l'ecran (2026-12-20, joue : le
+        repere au bord droit, « votre cl » coupe)."""
         f = theme.font("mini_gras")
         word = getattr(self, "finder_word", FINDER_LABEL)
         key_w = f.size(FINDER_KEY)[0] + 8
         h = f.get_height() + 2
-        x = int(cx - self.finder_label_width() / 2)
+        wide = self.finder_label_width()
+        x = int(max(4, min(cx - wide / 2, self.screen.get_width() - wide - 4)))
         y = int(cy - h / 2)
         pygame.draw.rect(self.screen, C.nuit, (x, y, key_w, h), border_radius=3)
         pygame.draw.rect(self.screen, C.os, (x, y, key_w, h), 1, border_radius=3)
@@ -1916,363 +1901,17 @@ class Renderer:
         before = list(getattr(self, "_cover_before", ()))
         return [r for r in self.cover_rects() + self.panel_rects() + tabs + before if r and len(r) == 4 and r != mine]
 
+    def card_view(self, state, band) -> tuple:
+        """Ce que dit la fiche de l'unite (card_view), pour render_fiche."""
+        return card_view(state, band)
+
     def draw_band_card(self, state: GameState, selected_id: int | None) -> None:
-        """La fiche de l'unite choisie (2026-11-19, la maquette "a jauges") :
-        le nom, le lieu et la saison ; des JAUGES pour ce qui fait vivre ou
-        mourir (les vivres, la collecte, l'attachement d'un clan), rouges
-        quand ca menace, chacune avec sa bulle au survol ; les gens et ce
-        qu'ils font ; LA PLACE FIXE (SLOT_ROWS lignes, band_slot : l'ordre
-        bloque, sinon la prevision des vivres), toujours la, pour que la
-        fiche ne grandisse pas quand la faim arrive (2026-12-04) ; les
-        ordres (l'eteint s'efface, le village possible s'allume)."""
-        self.card_tip = None
-        band = state.bands.get(selected_id) if selected_id is not None else None
-        if band is None or band.tribe_id != state.viewer or band.village:
-            # Un village se gere dans son ecran (render_village.py).
-            self.band_hits = {}
-            # Rouverte : une fiche neuve.
-            self._card_seen = None
-            return
-        info, lines, gauges, (slot_text, slot_col, slot_tip), chips = card_view(state, band)
-        w, h = self.screen.get_size()
-        # Tout se lit (2026-12-02, le testeur : « (1/8 ban… », « Bougez,
-        # scindez, ou n… ») : le lieu passe sous le titre s'ils ne tiennent
-        # pas ensemble ; une ligne trop longue passe a la ligne au lieu
-        # d'etre coupee ; la place fixe coupee se lit dans sa bulle.
-        bw = band_card_layout(w, h, 1)["box"][2] or 520
-        place = lines[2]
-        head_two = theme.font("h3").size(lines[0])[0] + 12 + theme.font("mini").size(place)[0] > bw - 48
-        small = theme.font("petit")
-        key = ("fiche de bande", tuple(lines[3:]), bw, small)
-        rest = self._wrap_memo.get(key)
-        if rest is None:
-            rest = [(i, row) for i, line in enumerate(lines[3:], start=3) for row in theme.wrap(small, line, bw - 40)]
-            self._memo(key, rest)
-        key = ("place de la fiche", slot_text, bw, small)
-        slot = self._wrap_memo.get(key)
-        if slot is None:
-            slot = theme.wrap(small, slot_text, bw - 40) if slot_text else []
-            self._memo(key, slot)
-        avoid = (self.side_hits or {}).get("box")
-        if fenetres.is_moved(self, f"panel:{(self.side_hits or {}).get('panel')}"):
-            # Le panneau deplace par le joueur (fenetres.py) : la fiche reste
-            # a sa place (dessous s'il la couvre), elle ne saute pas ni ne
-            # disparait pendant qu'il le promene (2026-12-09, joue).
-            avoid = None
-        # UNE PLACE, TOUJOURS LA MEME (2026-12-11, huitieme tour ; avant, six
-        # places et des sauts : apres « Scinder », le second clic par reflexe
-        # tombait sur la carte et envoyait la moitie du clan marcher six
-        # semaines). En bas a gauche, au-dessus du bouton des cartes
-        # (layout.band_card_layout) ; ses boutons ne bougent jamais.
-        layout = band_card_layout(w, h, 1 + card_rest_rows(band, rest, h) + SLOT_ROWS, avoid, extra=GAUGE_H + CHIP_EXTRA + (16 if head_two else 0))
-        if layout.get("hidden"):
-            # Le panneau ouvert prend la place : la fiche revient quand il se ferme.
-            self.band_hits = {}
-            self._card_seen = None
-            return
-        self.band_hits = layout
-        bx, by, bw, bh = layout["box"]
-        # LA FICHE SE LIT EN ENTIER ET SES BOUTONS RESTENT DES BOUTONS
-        # (2026-12-12, tour 8 quater ; les deux testeurs : les fenetres rondes
-        # percees dans la fiche pour montrer vos bandes et le but dessous
-        # cachaient « 2 anciens », « hiver ici », la puce « Arrêter ici [Q] » et
-        # la moitie du bouton « Arrêter Q » : un clic sur sa moitie cachee
-        # allait a la carte et n'arretait pas la marche). Plus de fenetre :
-        # la fiche est pleine ; ce qui est a vous dessous a un ONGLET A SON
-        # BORD (draw_under_tabs) ; la bande choisie, elle, n'y reste pas (la
-        # camera la pose dans la place libre quand on la choisit :
-        # partie.Play._chosen_band_free), et son repere (Tab) le dit si elle
-        # y marche.
-        self.card_fresh_update(band.id, layout["box"])
-        # Ouverte sous la souris immobile : rien ne s'y allume ni ne s'y prend
-        # avant qu'elle bouge (fenetres.drawn, hold_still).
-        fenetres.drawn("card", layout["box"])
-        self._band_card_body(state, band, layout, info, lines, gauges, slot_text, slot_col, slot_tip, chips, place, head_two, rest, slot, small)
-
-    def card_fresh_update(self, band_id: int, box: tuple) -> None:
-        """La fiche ouverte sous la souris, ou une autre bande dans la fiche
-        deja ouverte (Scinder, Suivante) : ses boutons ont change de sens sous
-        la souris ; self.card_fresh (l'instant, la boite) : un clic sur elle
-        pendant partie_carte.FRESH_CARD ne donne pas d'ordre (le second clic
-        d'un double clic par reflexe)."""
-        now = getattr(self, "ui_now", None)
-        if now is None:
-            now = time.perf_counter()
-        mouse = pygame.mouse.get_pos()
-        near = _contains(_grow(box, CARD_HOLD), *mouse) and not getattr(self, "camera_busy", False)
-        seen = getattr(self, "_card_seen", None)
-        if seen is None or seen["band"] != band_id:
-            self._card_seen = {"band": band_id}
-            self.card_fresh = (now, tuple(box)) if near else None
-
-    def _band_card_body(self, state, band, layout, info, lines, gauges, slot_text, slot_col, slot_tip, chips, place, head_two, rest, slot, small) -> None:
-        """Le dessin de la fiche de la bande, a sa place (draw_band_card)."""
-        bx, by, bw, bh = layout["box"]
-        if bx < CARD_LEFT_MIN - 6:
-            # La fiche, a gauche, sur la colonne (au-dessus du bouton des
-            # cartes) : la colonne de gauche s'arrete au-dessus d'elle.
-            self.left_floor = min(getattr(self, "left_floor", self.screen.get_height()), by - 8)
-        theme.panel(self.screen, layout["box"], "peau")
-        color = country_color(state, band.tribe_id)
-        pygame.draw.polygon(self.screen, color, theme.chamfer((bx + 10, by + 14, 5, 26), 1))
-        # Le titre, et le lieu a droite (le sol, la saison, l'hiver d'ici) ;
-        # dessous s'ils ne tiennent pas sur une ligne.
-        if head_two:
-            theme.text(self.screen, lines[0], "h3", C.os, (bx + 24, by + 12), bw - 48)
-            theme.text(self.screen, place, "mini", C.cendre, (bx + 24, by + 36), bw - 48)
-            gy = by + 58
-        else:
-            pw = theme.font("mini").size(place)[0]
-            theme.text(self.screen, lines[0], "h3", C.os, (bx + 24, by + 12), bw - 48 - pw - 12)
-            theme.text(self.screen, place, "mini", C.cendre, (bx + bw - 18 - pw, by + 15), pw)
-            gy = by + 42
-        mx, my = fenetres.pointer()
-        tips = []
-        # Les jauges, et leur bulle au survol (la note en entier, le calcul).
-        gap = 16
-        gw = (bw - 48 - gap * (len(gauges) - 1)) // max(1, len(gauges))
-        for i, g in enumerate(gauges):
-            gx = bx + 24 + i * (gw + gap)
-            theme.gauge(self.screen, (gx, gy, gw, 46), g["frac"], g["label"], g["value"], g["color"], g["note"], g.get("note_color"))
-            if g.get("trend"):
-                # LE SENS DU NOMBRE (bands.stock_sense, comme la bulle et
-                # la barre) : une pointe qui monte (vert) ou descend (rouge),
-                # devant la valeur.
-                vw = theme.font("petit_gras").size(g["value"])[0]
-                up = g["trend"] > 0
-                theme._arrow(self.screen, gx + gw - vw - 11, gy + 4, up, g.get("trend_color") or (C.bon if up else C.mauvais))
-            for m in g.get("marks", ()):
-                if isinstance(m, tuple):
-                    # Une marque a sa couleur (l'hiver : ce que la reserve doit
-                    # tenir pour le passer), plus haute que la rainure.
-                    frac, mcol = m
-                    mx_ = gx + min(gw - 2, int(gw * frac))
-                    pygame.draw.line(self.screen, mcol, (mx_, gy + 15), (mx_, gy + 31), 2)
-                    continue
-                mx_ = gx + int(gw * m)
-                pygame.draw.line(self.screen, C.os, (mx_, gy + 17), (mx_, gy + 29), 1)
-            if g.get("rows"):
-                # QUATRE LIGNES AU PLUS (2026-12-09, apres le tour 6) : le nom
-                # de la jauge (ecrit dessus) et la legende de son trait bleu,
-                # seulement s'il reste de la place.
-                rows = render_objectifs.food_tip_rows(g["rows"])
-                if len(rows) < _objectifs.FOOD_ROWS:
-                    rows = [(g["label"], C.os, "petit_gras")] + rows
-                if any(isinstance(m, tuple) for m in g.get("marks", ())) and len(rows) < _objectifs.FOOD_ROWS:
-                    rows.append(("Trait bleu : ce que l'hiver prendra à la réserve (rouge : plus que son maximum).", C.cendre, "mini"))
-                tips.append(((gx - 4, gy - 4, gw + 8, GAUGE_H), rows))
-            elif g.get("tip"):
-                tips.append(((gx - 4, gy - 4, gw + 8, GAUGE_H), [(g["label"], C.os, "petit_gras"), (g["tip"], C.lin, "mini")]))
-        yy = gy + GAUGE_H
-        # Les lignes : le compte des bandes en gris, les gens et ce qu'ils
-        # font en clair, le reste (le chef, le village, la troupe) en ocre.
-        count_at = 3 if band_count_line(info) else -1
-        plain_end = 3 + (count_at == 3) + int(info.get("extra_plain", 0))
-        for i, line in rest:
-            col = C.cendre if i == count_at else (C.lin if i < plain_end else C.ocre_jaune)
-            theme.text(self.screen, line, "petit", col, (bx + 24, yy), bw - 40)
-            yy += 18
-        # La place gardee (CARD_REST_MIN) : la place fixe ne bouge pas non plus.
-        yy += 18 * (card_rest_rows(band, rest, self.screen.get_height()) - len(rest))
-        # La place fixe, toujours la (vide si rien ne menace) : une rangee de
-        # pastilles (les vivres a voir : objectifs.food_chips), puis une ligne
-        # courte ; le detail dans la bulle (2026-12-09, le joueur : "plus de
-        # donnees, pas de paves").
-        slot_h = 18 * SLOT_ROWS + 4 + CHIP_EXTRA
-        top = yy
-        self.band_hits["advice"] = None
-        if chips:
-            # Un pixel sous la ligne du dessus (2026-12-11, tour 8 bis, le
-            # testeur A : « Ici : Campement ... » rognee par le bas, les
-            # pastilles posees 3 pixels dans elle).
-            rects = draw_chips(self.screen, chips, bx + 22, yy + 1, bw - 44)
-            # LE CONSEIL QUI NOMME UN LIEU : un clic sur sa pastille, la
-            # camera glisse jusqu'a son repere (render.draw_advice_marks ;
-            # sous la fiche, on ne le voyait pas).
-            mark = next((t["marks"][0]["hex"] for t in _situations.plan_of(state, band) if t["marks"]), None)
-            food = _objectifs.band_food(state, band)
-            for (_icon, _label, tone), rect in zip(chips, rects):
-                if tone == "conseil" and rect is not None and food is not None and food.get("advice_rows"):
-                    # LE CONSEIL EN ENTIER, a sa pastille (la bulle des vivres
-                    # le dit en une ligne ; 2026-12-09, tour 6) : passe avant
-                    # la bulle de la place fixe.
-                    hint = [(ADVICE_HINT, C.cendre, "mini")] if mark is not None else []
-                    tips.insert(0, (rect, render_objectifs.food_tip_rows(food["advice_rows"]) + hint))
-                if tone == "conseil" and rect is not None and mark is not None:
-                    self.band_hits["advice"] = (rect, mark)
-                    if _contains(rect, mx, my):
-                        pygame.draw.rect(self.screen, C.savoir, rect, 1, border_radius=3)
-            yy += 18 + CHIP_EXTRA
-            slot = slot[:1]
-        for k, row in enumerate(slot[:SLOT_ROWS]):
-            if k == len(slot[:SLOT_ROWS]) - 1 and len(slot) > SLOT_ROWS:
-                row = row.rstrip(" .,;:") + " …"
-            elif chips and len(theme.wrap(small, slot_text, bw - 40)) > 1:
-                # UNE LIGNE QUI SE LIT ENTIERE (2026-12-11, tour 8 bis, le
-                # testeur B : « ...dans environ 52 semaines, au printemps … ») :
-                # sans ses dernieres precisions, plutot que coupee.
-                row = theme.fit_clauses(small, slot_text, bw - 40)
-            theme.text(self.screen, row, "petit", slot_col, (bx + 24, yy + 18 * k), bw - 40)
-        yy = top
-        if slot_tip:
-            tips.append(((bx + 16, yy - 2, bw - 32, slot_h), slot_tip))
-        self.band_hits["slot"] = (bx + 16, yy - 2, bw - 32, slot_h)
-        self.band_hits["gauges"] = [rect for rect, _rows in tips if rect[1] < yy - 2]
-        for rect, rows in tips:
-            if _contains(rect, mx, my):
-                self.card_tip = (rows, rect)
-                break
-        actions = orders.band_actions(state, band.id)
-        labels = dict(BAND_BUTTONS)
-        labels.update(orders.labels(state, band.id))
-        hint = BAND_HINT
-        hints = orders.hints(state, band.id)
-        # Un geste vient d'etre fait sous la souris immobile (le bouton
-        # clique, sa touche) : l'aide du bouton attend qu'elle bouge
-        # (theme.hold_tips ; partie_carte.MapInput.band_action).
-        quiet = theme.tips_held()
-        for key, rect in layout["buttons"].items():
-            on = not actions.get(key, "?")
-            if quiet:
-                pass
-            elif _contains(rect, mx, my) and actions.get(key):
-                hint = actions[key]
-            elif _contains(rect, mx, my) and key in hints:
-                hint = hints[key]
-            hover = on and _contains(rect, mx, my)
-            head, key_hint = split_hint(labels[key])
-            # Le bouton "camp" d'une troupe ravage (ravage.py) : une torche.
-            icon = "torche" if key == "camp" and band.kind == "armee" else BAND_ICONS.get(key)
-            # Fonder le village, quand c'est possible : le but du debut, en avant.
-            rank = "principal" if key == "village" and on and band.kind != "armee" else "second"
-            armed = key == "camp" and getattr(self, "camp_armed", None) == band.id
-            # LE MOMENT DE DEPOSER SE VOIT (objectifs.deposit_now ; 2026-12-11,
-            # tour 8 bis) : le conseil dit Deposer et la reserve est pleine,
-            # le bouton s'allume.
-            ready = key == "deposit" and on and _objectifs.deposit_now(state, band)
-            if ready and _contains(rect, mx, my):
-                hint = "La réserve est pleine : Déposer garde le reste pour l'hiver (le conseil)."
-            if armed:
-                # LEVER LE CAMP SE CONFIRME (partie_carte.camp_lift) : le
-                # premier appui l'arme, le second le leve.
-                head = "Confirmer ?"
-                if _contains(rect, mx, my):
-                    hint = "Lever le camp : un second appui le lève (le campement disparaît)."
-            theme.button(self.screen, rect, head, rank, on, hover, icon_key=icon, key_hint=key_hint, role="bouton_petit", active=armed or ready)
-        # ARRETER LA MARCHE (2026-12-08, cinquieme tour : rien ne l'arretait ;
-        # un clic sur la bande, ou Echap, la dechoisissait seulement, et une
-        # marche de 4 semaines partie par erreur l'a menee en savane en plein
-        # hiver). Pendant qu'elle marche, au bout de la ligne d'aide : un
-        # bouton, sa touche (Q), sa bulle ; il part avec la marche, et la
-        # ligne d'aide (du texte, pas un bouton) reprend sa place.
-        halt_rect = None
-        unit, fem = unit_word(state, band)
-        halt_tip = halt_hint(unit, fem)
-        if can_halt(state, band):
-            label = HALT_LABEL
-            head, key_hint = split_hint(label)
-            hw = theme.font("petit_gras").size(head)[0] + 52
-            halt_rect = (bx + bw - 16 - hw, by + bh - 10 - 22, hw, 24)
-            layout["buttons"]["halt"] = halt_rect
-            hover = _contains(halt_rect, mx, my)
-            if hover:
-                hint = halt_tip
-            theme.button(self.screen, halt_rect, head, "second", True, hover, key_hint=key_hint, role="bouton_petit")
-        advice = self.band_hits.get("advice")
-        if advice is not None and _contains(advice[0], mx, my):
-            hint = ADVICE_HINT
-        warn = hint != BAND_HINT and hint not in hints.values() and hint != halt_tip and hint != ADVICE_HINT
-        col = C.alerte if warn else C.cendre
-        mini = theme.font("mini")
-        room = bw - 32 - (halt_rect[2] + 8 if halt_rect else 0)
-        if mini.size(hint)[0] <= room:
-            theme.text(self.screen, hint, "mini", col, (bx + 16, by + bh - 10 - 18), room)
-            return
-        if halt_rect is not None and hint == BAND_HINT:
-            theme.text(self.screen, halt_short_hint(unit), "mini", col, (bx + 16, by + bh - 10 - 18), room)
-            return
-        # L'aide d'un bouton trop longue pour sa ligne (« Ses murs sont trop
-        # forts ? Postez la troupe... ») : entiere, dans une bulle posee sur
-        # le haut de la fiche (la fiche ne change pas de taille au survol).
-        def strip(width: int):
-            key = ("aide de la fiche", hint, width, mini)
-            rows = self._wrap_memo.get(key)
-            if rows is None:
-                rows = theme.wrap(mini, hint, width - 32)
-                self._memo(key, rows)
-            return rows, 12 + 18 * len(rows)
-
-        # PAR-DESSUS LA COLONNE (2026-12-11, tour 8 bis, le testeur B : juste
-        # apres Scinder, l'aide du bouton, posee au-dessus de la fiche, etait
-        # sous « Le chemin du premier village », dessinee apres elle) : elle se
-        # dessine avec les bulles de la fiche (draw_card_tip).
-        # NI SUR LA COLONNE NI SUR VOS BANDES, S'IL Y A UNE PLACE (2026-12-12,
-        # tour 8 ter, le testeur B : celle de Scinder cachait les lignes 3 et
-        # 4 du chemin du premier village ; celle de Reunir, la bande choisie) :
-        # au-dessus de la fiche ; sinon au-dessus d'elle, a droite de la
-        # colonne ; sinon a droite de la fiche (theme.free_spot) ; la moins
-        # couvrante sinon, vos bandes dessous vues par une fenetre
-        # (draw_card_tip).
-        spots = []
-        rows, th = strip(bw)
-        spots.append(((bx, max(HUD_HEIGHT + 4, by - th - 6), bw, th), rows))
-        x0 = max(bx, CARD_LEFT_MIN)
-        if x0 > bx and bx + bw - x0 >= 240:
-            rows, th = strip(bx + bw - x0)
-            spots.append(((x0, max(HUD_HEIGHT + 4, by - th - 6), bx + bw - x0, th), rows))
-        rows, th = strip(380)
-        spots.append(((bx + bw + 8, by + bh - th, 380, th), rows))
-        sw = self.screen.get_width()
-        spots = [sp for sp in spots if sp[0][0] + sp[0][2] <= sw - 4] or spots[:1]
-        rect, _hidden = theme.free_spot([sp[0] for sp in spots], owner=(bx, by, bw, bh))
-        rows = next(sp[1] for sp in spots if sp[0] == rect)
-        self.card_hint_panel = (rect, rows, col)
+        """La fiche de l'unite choisie (render_fiche.py)."""
+        render_fiche.draw(self, state, selected_id)
 
     def draw_card_tip(self) -> None:
-        """La bulle d'une jauge ou de la place fixe de la fiche de l'unite,
-        au survol (draw_band_card la prepare) : par-dessus la carte et ses
-        fiches, a cote de ce qu'elle explique (jamais dessus). D'abord l'aide
-        longue d'un bouton de la fiche (card_hint_panel), au-dessus d'elle."""
-        hint = getattr(self, "card_hint_panel", None)
-        self.card_hint_panel = None
-        self.card_hint_rect = None
-        if hint is not None:
-            (hx, top, hw, th), rows, col = hint
-            theme.panel(self.screen, (hx, top, hw, th), "peau")
-            for k, row in enumerate(rows):
-                theme.text(self.screen, row, "mini", col, (hx + 16, top + 6 + 18 * k), hw - 32)
-            self.card_hint_rect = (hx, top, hw, th)
-        tip = getattr(self, "card_tip", None)
-        if not tip:
-            return
-        if fenetres.covers(self, *pygame.mouse.get_pos()):
-            # Une fenetre deplacee posee sur la fiche (fenetres.py) : la bulle
-            # de la jauge cachee ne perce pas la fenetre (2026-12-09, joue).
-            return
-        rows, rect = tip
-        chips = render_objectifs.has_chips(rows)
-        # LA BULLE NE CACHE PAS LES JAUGES (2026-12-11, tour 8 bis, le
-        # testeur A : la bulle du conseil, posee au-dessus de sa pastille,
-        # couvrait la jauge des vivres) : sous les jauges, elle evite aussi
-        # leur rangee.
-        avoid = rect
-        gauges = [g for g in ((getattr(self, "band_hits", None) or {}).get("gauges") or ()) if g and g[1] < rect[1]]
-        if gauges:
-            x0 = min([rect[0]] + [g[0] for g in gauges])
-            x1 = max([rect[0] + rect[2]] + [g[0] + g[2] for g in gauges])
-            y0 = min(g[1] for g in gauges)
-            avoid = (x0, y0, x1 - x0, rect[1] + rect[3] - y0)
-        width = render_objectifs.FOOD_TIP_W if chips else 380
-        # LA FICHE SE LIT EN ENTIER (2026-12-12, tour 8 quater, le testeur B :
-        # la bulle de la jauge des vivres, au-dessus d'elle, couvrait le titre
-        # « Bande · 40 personnes ») : la bulle ne couvre rien d'autre de la
-        # fiche que ce qu'elle explique (theme.tooltip, whole).
-        card = (getattr(self, "band_hits", None) or {}).get("box")
-        if avoid is rect:
-            theme.tooltip(self.screen, rows, rect[0], rect[1] - 140, width, avoid=rect, terms=False if chips else None, top=HUD_HEIGHT + 8, whole=card)
-            return
-        mx, my = pygame.mouse.get_pos()
-        theme.tooltip(self.screen, rows, mx, my, width, near=(mx, my), hard=[avoid], top=HUD_HEIGHT + 8, terms=not chips, whole=card)
+        """La bulle de ce que la souris survole dans cette fiche."""
+        render_fiche.draw_tip(self)
 
     def draw_trade_marks(self, state: GameState, yaw, pitch, roll, gcx, gcy, focal, dist) -> None:
         """Mode Commerce : sur chaque village connu, les biens que son peuple
@@ -3753,7 +3392,8 @@ class Renderer:
         sw, sh = self.screen.get_size()
         left = CARD_LEFT_MIN
         for r in ((getattr(self, "band_hits", None) or {}).get("box"), getattr(self, "pin_rect", None)):
-            if r and r[2] > 0:
+            # A gauche, pres du bas (la fiche posee ailleurs : busy, plus bas).
+            if r and r[2] > 0 and r[0] < sw // 3 and r[1] + r[3] > sh - 160:
                 left = max(left, r[0] + r[2] + 10)
         right = sw - TAB_W - 24 - TOAST_W
         # NI SUR UN PANNEAU OUVERT (2026-12-12, tour 8 quater, le testeur B :
@@ -3802,10 +3442,11 @@ class Renderer:
             # l'encadre restait en bas a gauche sans dire pourquoi).
             ph = 18 + 24 + 18 * max(0, len(pin_lines) - 1) + 20
             card = (getattr(self, "band_hits", None) or {}).get("box")
-            if card and card[2] > 0 and card[0] < CARD_LEFT_MIN:
-                # La fiche de la bande a sa place (en bas a gauche, huitieme
-                # tour) : la fiche du lieu a sa droite, leurs bas alignes.
-                rect = (card[0] + card[2] + 10, card[1] + card[3] - ph, 270, ph)
+            rect = (12, h - ph - 12 - MAP_BUTTON_H - 10, 270, ph)
+            if card and card[2] > 0 and theme.overlap(card, rect):
+                # La fiche de la bande est la (en bas a gauche, sa place de
+                # depart) : la fiche du lieu a sa droite, leurs bas alignes.
+                rect = (card[0] + card[2] + 10, max(HUD_HEIGHT + 8, card[1] + card[3] - ph), 270, ph)
                 # NI SUR VOS BANDES (2026-12-12, tour 8 quater, le testeur B :
                 # « Voir » d'une ligne du Journal epinglait le lieu a cote de
                 # la fiche, sur deux de ses trois bandes) : elle glisse vers la
@@ -3823,7 +3464,6 @@ class Renderer:
                             rect = cand
                             break
             else:
-                rect = (12, h - ph - 12 - MAP_BUTTON_H - 10, 270, ph)
                 # Le bas de la colonne de gauche (render_objectifs) : au-dessus.
                 self.left_floor = min(getattr(self, "left_floor", h), h - ph - 12 - MAP_BUTTON_H - 18)
             self._draw_inspect_card(pin_info, *rect, pinned=True)
@@ -4388,7 +4028,7 @@ class Renderer:
         yield
         band = state.bands.get(selected_id) if selected_id is not None else None
         if band is not None and band.tribe_id == state.viewer and not band.village and band.population > 0:
-            taken(lambda: card_view(state, band))
+            taken(lambda: (card_view(state, band), render_fiche.short(state, band)))
             yield
         # LES GENS DES JETONS, LE COMPTE DES SEMAINES, LA MARCHE CHOISIE, LA
         # CASE SURVOLEE, L'ETUDE (2026-12-11, tour 8, le testeur A : le temps
@@ -4543,36 +4183,9 @@ PAUSE_TIP_W = 340
 # Les lignes de la reponse a un geste du joueur (draw_toasts), au plus : au-dela,
 # la derniere finit par "…" et la souris dessus dit tout. Une nouvelle : une.
 TOAST_LINES = 2
-# La hauteur des jauges de la fiche d'une unite (render.draw_band_card).
-GAUGE_H = 54
-# La place fixe de la fiche (band_slot) : deux lignes, toujours (2026-12-04, le
-# testeur : la fiche grandissait d'une ligne quand la faim arrivait, et
-# bougeait sous la souris).
-SLOT_ROWS = 2
-# SES LIGNES ONT LEUR PLACE (2026-12-12, tour 8 ter, le testeur B : la fiche
-# grandissait vers le haut quand la ligne du campement venait, et « Voir »
-# posait la bande contre son bord haut, mesure avant) : la fiche d'une bande
-# ou d'un clan garde la place de CARD_REST_MIN lignes (le compte, les gens,
-# la chasse, le chef ou le clan, le campement) ; une ligne qui vient prend
-# la place gardee, la fiche ne change pas de taille.
-CARD_REST_MIN = 5
 # "info" : une reserve que l'hiver videra, mais dans plus de six mois
 # (bands.food_verdict "loin") : dit sans alarme (2026-12-08, troisieme tour).
 TONE_COLORS = {"mauvais": C.mauvais, "alerte": C.alerte, "info": C.lin, "bon": C.bon}
-
-
-# Un ecran plus bas que cela n'a pas de ligne a garder vide (1024 x 600 : la
-# fiche du tutoriel, au-dessus, la touchait).
-CARD_REST_SCREEN = 720
-
-
-def card_rest_rows(band, rest, screen_h: int = CARD_REST_SCREEN) -> int:
-    """Les lignes de la fiche sous ses jauges (CARD_REST_MIN gardees pour
-    une bande ou un clan, sur un ecran d'au moins CARD_REST_SCREEN pixels de
-    haut ; une troupe, ou un ecran plus petit, les siennes)."""
-    if band.kind == "armee" or screen_h < CARD_REST_SCREEN:
-        return len(rest)
-    return max(len(rest), CARD_REST_MIN)
 
 
 def band_gauges(state, band, info) -> list[dict]:
@@ -4676,52 +4289,6 @@ def band_chips(state, band, info) -> list:
         return []
     view = _objectifs.band_food(state, band)
     return list(view.get("chips") or []) if view is not None else []
-
-
-# La pastille d'une fiche : sa couleur selon son sens.
-CHIP_COLORS = {"perte": C.mauvais, "gain": C.bon, "alerte": C.alerte, "conseil": C.savoir, "neutre": C.lin}
-# Ce que la rangee de pastilles prend de plus qu'une ligne.
-CHIP_EXTRA = 6
-# L'aide de la pastille du conseil (un clic : la carte montre son repere).
-ADVICE_HINT = "Clic : la carte montre le repère du conseil."
-
-
-def chip_rows(chips, width: int) -> list:
-    """Des pastilles en rangees de `width` pixels au plus (une pastille trop
-    large seule garde sa rangee : draw_chips la coupe)."""
-    f = theme.font("mini_gras")
-    rows, used = [[]], 0
-    for chip_ in chips:
-        # Comme draw_chips : le texte et 30 pixels (l'icone, les bords), 6
-        # entre deux pastilles.
-        need = f.size(chip_[1])[0] + 30 + (6 if rows[-1] else 0)
-        if rows[-1] and used + need > width:
-            rows.append([])
-            used, need = 0, need - 6
-        rows[-1].append(chip_)
-        used += need
-    return rows
-
-
-def draw_chips(surf, chips, x: int, y: int, width: int) -> list:
-    """Une rangee de pastilles (icone, texte, sens) ; la derniere qui ne
-    tient pas est coupee (theme.fit), jamais perdue (sa bulle : la place
-    fixe). Rend le rectangle de chacune ((x, y, l, h), ou None)."""
-    f = theme.font("mini_gras")
-    cx = x
-    rects = []
-    for icon, label, tone in chips:
-        room = x + width - cx
-        if room < 60:
-            rects.append(None)
-            continue
-        need = f.size(label)[0] + 14 + 16
-        if need > room:
-            label = theme.fit(f, label, room - 30)
-        cw = theme.chip(surf, cx, y, label, CHIP_COLORS.get(tone, C.lin), icon)
-        rects.append((cx, y, cw, f.get_height() + 4))
-        cx += cw + 6
-    return rects
 
 
 # Au bout de la bulle courte d'un lieu : ou est le reste.

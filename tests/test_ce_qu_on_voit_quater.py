@@ -85,7 +85,7 @@ def test_the_card_has_no_hole_and_your_band_under_it_has_a_tab():
     pygame.mouse.set_pos((W // 2 + 300, 160))
     _frames(play, 3)
     box = r.band_hits["box"]
-    _pawn_at(play, other, (box[0] + box[2] // 2, box[1] + 150))
+    _pawn_at(play, other, (box[0] + box[2] // 2, box[1] + box[3] // 2))
     pygame.mouse.set_pos((W // 2 + 300, 160))
     _frames(play, 4)
     pawn = _pawn(play, other)
@@ -552,21 +552,13 @@ def test_after_split_the_button_help_waits_for_the_mouse():
     _ev(play, pygame.MOUSEBUTTONDOWN, at)
     _ev(play, pygame.MOUSEBUTTONUP, at)
     _frames(play, 3)
-    texts = []
-    real = theme.text
-
-    def spy(surf, text, *a, **k):
-        texts.append(str(text))
-        return real(surf, text, *a, **k)
-
-    theme.text = spy
-    try:
-        _frames(play, 2)
-    finally:
-        theme.text = real
+    _frames(play, 2)
     assert theme.tips_held(), "les aides attendent que la souris bouge"
-    assert texts and not any("menez-en une ailleurs" in t for t in texts), [t for t in texts if "Scinder" in t]
-    assert r.card_hint_rect is None
+    assert not theme.tips_seen(), theme.tips_seen()
+    # La souris bouge sur le bouton : l'aide revient.
+    _ev(play, "move", (at[0] + 8, at[1] + 6))
+    _frames(play, 2)
+    assert theme.tips_seen()
 
 
 def test_tribu_details_the_chosen_chief_band():

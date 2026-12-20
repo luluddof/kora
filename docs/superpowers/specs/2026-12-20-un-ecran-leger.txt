@@ -44,7 +44,85 @@ UN ECRAN LEGER, ET LE TEMPS NE S'ARRETE PLUS SEUL (2026-12-20)
 
 4. LES PAUSES (a ecrire)
 
-5. LA FICHE DE LA BANDE (a ecrire)
+5. LA FICHE DE LA BANDE, PETITE ET DEPLACABLE (essai/fiche)
+  5.1 CE QUI CHANGE POUR LE JOUEUR
+  - Petite par defaut : le nom et les gens, les jauges (vivres, collecte ;
+    l'attachement d'un clan seulement sous 60), et les ordres sur UNE rangee
+    de boutons a icone, toujours dans le meme ordre, l'impossible eteint,
+    « Arreter » au bout. Le nom, la touche et l'effet viennent au survol.
+  - Une ligne de plus SEULEMENT quand quelque chose menace ou bloque : un
+    clan indocile, un repli, la faim qui vient (les morts annonces et le
+    conseil en pastilles, un clic sur le conseil mene a son repere), une
+    marche vers un lieu ou des gens mourront.
+  - La pointe au bout des boutons (ou la touche O) la deplie : le lieu, les
+    gens, qui chasse, le chef, la prevision, les boutons avec leur nom. La
+    phrase de mode d'emploi, le compte des bandes et les lignes vides sont
+    partis (le compte : dans la bulle du titre). La meme pointe, sous la meme
+    souris, la replie.
+  - Elle s'attrape par son titre et se pose ou il veut. Sa place RESTE : d'une
+    bande a l'autre, fermee puis rouverte, d'une partie a l'autre ; un ecran
+    plus petit la ramene dedans sans oublier sa place. Un double clic sur son
+    titre la remet en bas a gauche (dit par la bulle du titre, la souris posee
+    une demi-seconde). Son choix petite / depliee se garde aussi.
+  - Lachee sur une fenetre ouverte, sur le bouton des cartes ou sur la colonne
+    de gauche, elle se pose juste a cote (elle n'en cache pas la moitie).
+  - Ses bulles : deux lignes au plus, moins larges qu'elle, collees a elle.
+    Depliee, la bulle de la prevision garde ses quatre lignes (une seule, et
+    seulement sur sa ligne).
+  - Pendant le tutoriel, elle est depliee (il nomme ses boutons), sans changer
+    le choix du joueur ; elle quitte la place de la fiche du tutoriel.
+  5.2 LA PART DE LA CARTE (1536 x 864, sa partie, les rectangles dessines)
+      avant                         570 x 335   15,3 %
+      petite                        400 x 108    3,5 %
+      petite, quelque chose menace  400 x 132    4,2 %
+      depliee                       470 x 264    9,9 % (10,9 % avec la faim)
+  5.3 COMMENT C'EST FAIT
+  - render_fiche.py (nouveau) : ce qu'elle dit (short, threat), sa place
+    (plan, floor, reach), son dessin, ses bulles. layout.band_card_layout :
+    la mise en page (pure) ; layout.band_card_box lit la boite du bouton des
+    cartes : s'il rapetisse, elle descend avec lui.
+  - fenetres.py : la cle "card", la seule qui garde sa place (KEPT) ;
+    _clear la pose a cote de ce qu'elle couvrirait.
+  - partie_ecrans.WindowDrag : card_load, card_save (reglages.json, « fiche » :
+    place, depliee), card_toggle, le double clic du titre, 5 pixels de
+    tremblement avant qu'un clic la deplace.
+  - Elle se dessine apres la colonne de gauche et prend le clic avant elle
+    (partie_carte._card_click). La colonne, les nouvelles, la fiche epinglee,
+    les onglets a son bord, le repere (Tab), la camera lisent sa vraie boite.
+  - CONTRE LE HAUT DE L'ECRAN, la ligne qui vient se pose sous les boutons :
+    ils ne bougent dans aucun coin.
+  - Les aides des boutons (orders.hints) ne redisent plus le nom du bouton.
+  5.4 COMMENT C'EST VERIFIE
+  - JOUE par la partie pilotee, sur une copie de sa partie, a 1536 x 864 et
+    1280 x 720 : trainee vite, posee dans les quatre coins, sur la colonne, sur
+    Tribu, sous la barre ; changer de bande, scinder, Suivante, une marche,
+    l'hiver et la faim, le tutoriel ; fermer le jeu et le rouvrir.
+    Ce que jouer a trouve et les tests ne voyaient pas : posee sur la colonne,
+    elle en laissait voir les bords (elle se pose a cote) ; depliee et lachee
+    en haut, elle se posait 18 pixels trop haut et pliait la colonne ; contre
+    le haut, une ligne vide ; une marche ou 24 mourraient ne disait rien,
+    petite ; la bulle de son titre sur la date ; sous elle, la pointe du repere
+    de la bande choisie etait cachee par sa couronne et par l'ombre de la
+    fiche ; « votre clan » coupe au bord droit de l'ecran. Et un defaut
+    d'avant : en pause, rien a l'etude, l'arbre des savoirs peint d'avance hors
+    de l'ecran (Play.warm_screens) se disait « ouvert sous la souris » ; la
+    bulle qu'on lisait s'eteignait, un clic au meme instant etait avale
+    (fenetres.apart : ce qui se peint a part n'ouvre rien).
+  - Regarde sans y jouer : 1920 x 1080, 1024 x 600, une troupe.
+  - TESTS : tests/test_fiche_de_la_bande.py, et les anciens tests de la fiche
+    adaptes (ce qu'ils protegent reste).
+  5.5 CE QUI RESTE IMPARFAIT
+  - Une fenetre ouverte a sa place (Tribu) la couvre jusqu'a ce qu'on la ferme.
+  - Depliee juste sous la colonne de gauche, elle monte sur elle (repliee, elle
+    en ressort).
+  - Ouverte, la liste des cartes couvre une partie de la fiche a sa place de
+    depart (comme avant) ; un clic y va a la liste.
+  - Dix icones sans nom demandent quelques survols au debut ; la pointe est la
+    pour ca.
+  - Un etranger choisi n'a pas de fiche (inchange) ; une troupe a vous a la
+    meme fiche.
+  - Sa place se garde comme un ecart au coin en bas a gauche : sur un ecran
+    d'une autre taille, elle est au meme ecart, pas au meme bord.
 
 6. L'ECRAN (essai/ecran)
   Sa remarque : « on dirait un site couvert de pub tellement c'est surcharge ».

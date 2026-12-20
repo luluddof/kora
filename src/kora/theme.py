@@ -1658,8 +1658,10 @@ def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None
         # couvrait la fiche de la bande, celle d'un bouton de vitesse la fiche
         # du moteur) : set_slabs, _off_slabs.
         x, y = _off_slabs((x, y, w, h), avoid, sw, sh, whole)
-    if whole is not None and whole[2] > 0 and overlap((x, y, w, h), whole) > (overlap((x, y, w, h), avoid) if avoid else 0):
-        # Elle couvre autre chose de la dalle que ce qu'elle explique.
+    if whole is not None and whole[2] > 0 and (y < top - 8 or overlap((x, y, w, h), whole) > (overlap((x, y, w, h), avoid) if avoid else 0)):
+        # Elle couvre autre chose de la dalle que ce qu'elle explique, ou la
+        # barre du haut (2026-12-20, joue : la fiche de la bande posee en
+        # haut, la bulle de son titre etait sur la date).
         x, y = _beside_whole((x, y, w, h), whole, sw, sh, top)
     panel(surf, (x, y, w, h), "infobulle")
     pygame.draw.line(surf, C.braise, (x + 3, y + 6), (x + 3, y + h - 7), 2)
@@ -1694,6 +1696,23 @@ def fit_clauses(font, text: str, width: int) -> str:
             return fit(font, text, width)
         text = body[:cut].rstrip(" ,;:") + "."
     return text
+
+
+def fit_wrap(font, text: str, width: int, rows: int = 2) -> list[str]:
+    """Une phrase en `rows` lignes de `width` pixels au plus (une bulle courte :
+    2026-12-20) : entiere si elle tient ; sinon sans ses dernieres precisions
+    (comme fit_clauses : une phrase, une proposition, une parenthese) ; la
+    derniere ligne coupee (fit) en dernier recours."""
+    text = text.strip()
+    while True:
+        lines = wrap(font, text, width)
+        if len(lines) <= rows:
+            return lines
+        body = text.rstrip(" .")
+        cut = max(body.rfind(mark) for mark in (", ", " (", " ; ", ". "))
+        if cut <= 0:
+            return lines[: rows - 1] + [fit(font, " ".join(lines[rows - 1:]), width)]
+        text = body[:cut].rstrip(" ,;:.") + "."
 
 
 def fit_list(font, head: str, names: list, width: int) -> str:

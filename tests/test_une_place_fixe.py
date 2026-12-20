@@ -132,7 +132,7 @@ def test_a_card_opening_under_the_mouse_takes_no_reflex_click():
     home = tuple(r.band_hits["box"])
     buttons = _buttons(r)
     split = buttons["split"]
-    at = (split[0] + 20, split[1] + 12)
+    at = (split[0] + 8, split[1] + 12)
     _pawn_at(play, band, at)
     play.selected = None
     _frames(play, 2)
@@ -159,7 +159,7 @@ def test_a_card_opening_under_the_mouse_takes_no_reflex_click():
     play.now += 1.0
     # Plus tard, la souris bougee sur le bouton : il marche (la fiche
     # ouverte sous la souris immobile attendait qu'elle bouge).
-    free = (split[0] + split[2] - 12, split[1] + split[3] // 2)
+    free = (split[0] + split[2] - 6, split[1] + split[3] // 2)
     pygame.mouse.set_pos(free)
     _frames(play, 3)
     _press(play, free)

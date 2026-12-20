@@ -7,10 +7,11 @@ Toute fenetre posee par-dessus la carte s'attrape par sa BARRE DE TITRE et se
 glisse a la souris : les panneaux (Savoirs, Tribu, Peuples et sa diplomatie,
 Journal), les grands ecrans (screens.SCREENS), la carte d'evenement, la
 crise, la fondation d'un village, la fiche du tutoriel, la fiche d'un combat,
-le rapport et la dalle d'une bataille. Pas les elements fixes de l'ecran (la
-barre du haut, le rail des onglets, la colonne de gauche, la fiche de la
-bande, les nouvelles, le bouton des cartes), ni le menu (Echap) et les
-Reglages : ils voilent tout l'ecran, le jeu arrete, il n'y a rien dessous.
+le rapport et la dalle d'une bataille, LA FICHE DE LA BANDE (2026-12-20, sa
+demande : « faut pouvoir deplacer » ; render_fiche.py). Pas les elements fixes
+de l'ecran (la barre du haut, le rail des onglets, la colonne de gauche, les
+nouvelles, le bouton des cartes), ni le menu (Echap) et les Reglages : ils
+voilent tout l'ecran, le jeu arrete, il n'y a rien dessous.
 
 LE PRINCIPE : une fenetre calcule sa mise en page a sa place de depart (comme
 avant), puis place(r, cle, mise_en_page) la decale de son ecart (r.moved, que
@@ -26,7 +27,12 @@ LES REGLES :
     du dessus prend la souris, jamais une fenetre cachee dessous ;
   - elle s'ouvre TOUJOURS a sa place de depart ; une fenetre qui n'est pas
     dessinee a une image est fermee : son ecart s'oublie (forget). Rien ne
-    se garde d'une ouverture a l'autre, ni dans la sauvegarde ;
+    se garde d'une ouverture a l'autre, ni dans la sauvegarde. UNE SEULE
+    GARDE SA PLACE (KEPT) : la fiche de la bande, qui s'ouvre et se ferme a
+    chaque choix ; la place que le joueur lui donne reste, d'une bande a
+    l'autre et d'une partie a l'autre (reglages.json :
+    partie_ecrans.WindowDrag.card_save) ; un double clic sur son titre la
+    remet a sa place de depart ;
   - elle ne sort jamais de l'ecran (bounds) : ELLE RESTE TOUTE ENTIERE dans
     l'ecran, sous la barre du haut, avec ses boutons, sa poignee et, pour une
     carte a decider, tous ses choix (2026-12-10, tour 7, le testeur : une
@@ -56,6 +62,7 @@ LES REGLES :
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 import pygame
@@ -77,6 +84,8 @@ def title_bar(top: int, role: str = "h1") -> int:
     return max(BAR_H, top + theme.font(role).get_height() + 6)
 # Les fenetres qui voilent l'ecran : ouvertes, elles seules s'attrapent.
 VEILED = ("event:", "situation:", "found:")
+# Celles qui gardent leur place, fermees puis rouvertes (forget).
+KEPT = ("card",)
 # Ce qui, dans une mise en page, n'est pas a l'ecran : la toile de l'arbre
 # (ses coordonnees a elle) et sa camera.
 SKIP = frozenset(("world", "cam"))
@@ -146,18 +155,19 @@ def right_edge(r) -> int | None:
     return min(xs) - 4 if xs else None
 
 
-def place(r, key: str, lay: dict, hit=None, bg=("panel",), bar: int = BAR_H, only=None, ys=()) -> dict:
+def place(r, key: str, lay: dict, hit=None, bg=("panel",), bar: int = BAR_H, only=None, ys=(), off=None) -> dict:
     """La mise en page `lay` (sa place de depart) a la place de la fenetre
     `key` : decalee de son ecart (r.moved), bornee (bounds). La fenetre est
     notee ouverte a cette image (r.windows, dans l'ordre du dessin : la
     derniere est dessus). only : les cles a decaler (le reste est fixe : le
     rail des onglets du panneau lateral) ; ys : des hauteurs seules (un
     nombre, pas un rectangle). hit (mx, my) : ce que vise la souris dans la
-    fenetre ; bg : ses reponses qui sont le fond (la barre s'y attrape)."""
+    fenetre ; bg : ses reponses qui sont le fond (la barre s'y attrape). off :
+    l'ecart a cette image, a la place de celui qui est garde (render_fiche)."""
     box = lay["box"]
     width, height = r.screen.get_size()
     moved = getattr(r, "moved", None) or {}
-    dx, dy = clamp(moved.get(key, (0, 0)), box, bar, width, height, right_edge(r))
+    dx, dy = clamp(moved.get(key, (0, 0)) if off is None else off, box, bar, width, height, right_edge(r))
     if dx or dy:
         if only is None:
             lay = shift(lay, dx, dy)
@@ -336,6 +346,26 @@ def drawn(key: str, box) -> None:
         hold_still(key, None, box)
 
 
+@contextmanager
+def apart(r):
+    """CE QUI SE PEINT D'AVANCE, HORS DE L'ECRAN, N'OUVRE RIEN (2026-12-20,
+    joue : en pause, rien a l'etude, la bulle d'un bouton de la fiche
+    s'eteignait sous la souris posee ; l'arbre peint d'avance, Play.
+    warm_screens, se notait « ouvert sous la souris », et un clic au meme
+    instant etait avale) : les fenetres, la garde de la souris immobile et
+    les bulles sont rendues telles quelles a la fin."""
+    still, seen, block = {k: list(v) for k, v in _STILL.items()}, dict(_SEEN), dict(_BLOCK)
+    tips, wins = dict(theme._STILL), getattr(r, "windows", None)
+    r.windows = dict(wins or {})
+    try:
+        yield
+    finally:
+        for kept, was in ((_STILL, still), (_SEEN, seen), (_BLOCK, block), (theme._STILL, tips)):
+            kept.clear()
+            kept.update(was)
+        r.windows = wins
+
+
 def is_moved(r, key: str) -> bool:
     """La fenetre `key` est-elle hors de sa place de depart ?"""
     off = (getattr(r, "moved", None) or {}).get(key)
@@ -363,10 +393,15 @@ def home(r, box):
     return box
 
 
-def covers(r, x: float, y: float) -> bool:
+def covers(r, x: float, y: float, after: str | None = None) -> bool:
     """Une fenetre deja dessinee a cette image est-elle sous la souris ?
-    (Ce qu'elle couvre ne montre pas sa bulle au travers.)"""
-    return any(_inside(win.box, x, y) for win in (getattr(r, "windows", None) or {}).values())
+    (Ce qu'elle couvre ne montre pas sa bulle au travers.) after : seulement
+    celles dessinees apres cette fenetre (ce qui est a elle)."""
+    wins = list((getattr(r, "windows", None) or {}).values())
+    keys = [w.key for w in wins]
+    if after in keys:
+        wins = wins[keys.index(after) + 1:]
+    return any(_inside(win.box, x, y) for win in wins)
 
 
 def backdrop(r, rect) -> None:
@@ -414,7 +449,7 @@ def forget(r) -> None:
     if not moved:
         return
     wins = getattr(r, "windows", None) or {}
-    for key in [k for k in moved if k not in wins]:
+    for key in [k for k in moved if k not in wins and k not in KEPT]:
         del moved[key]
 
 
@@ -426,6 +461,8 @@ def release(r, key: str, off) -> tuple:
     width, height = r.screen.get_size()
     right = right_edge(r)
     off = clamp(off, win.start, win.bar[3], width, height, right)
+    if key == "card":
+        return _clear(r, win, off, width, height, right)
     tuto = (getattr(r, "tuto_hits", None) or {}).get("box")
     if key.startswith("panel:") and tuto and len(tuto) == 4 and tuto[2] > 0:
         # PAS SOUS LA FICHE DU TUTORIEL (2026-12-11, tour 8 bis, le testeur
@@ -440,6 +477,38 @@ def release(r, key: str, off) -> tuple:
                 if not _overlap((x + got[0], y + got[1], w, h), tuto):
                     return got
     return off
+
+
+def _clear(r, win, off, width: int, height: int, right) -> tuple:
+    """LA FICHE DE LA BANDE NE SE PERD PAS SOUS UNE AUTRE FENETRE (2026-12-20) :
+    lachee sur une fenetre ouverte (elle passerait dessous), sur le bouton des
+    cartes ou sur la colonne de gauche (elle les cacherait a moitie), elle se
+    pose juste a cote, du cote le plus proche ; nulle part la place (l'arbre
+    couvre tout) : la ou il l'a lachee. r.card_room : sa boite avec la place
+    de la ligne qui peut venir (render_fiche.plan) : elle ne viendra pas non
+    plus sur ce qu'elle a a cote."""
+    x, y, w, h = getattr(r, "card_room", None) or win.start
+    blocks = [other.box for k, other in (getattr(r, "windows", None) or {}).items() if k != win.key]
+    button = (getattr(r, "mode_hits", None) or {}).get("button")
+    blocks += [button] if button else []
+    column = r.column_box() if hasattr(r, "column_box") else None
+    blocks += [column] if column else []
+
+    def hit(o):
+        box = (x + o[0], y + o[1], w, h)
+        return [b for b in blocks if _overlap(box, b)]
+
+    if not hit(off):
+        return off
+    wants = []
+    for b in blocks:
+        wants += [(b[0] + b[2] + 8 - x, off[1]), (b[0] - 8 - w - x, off[1]), (off[0], b[1] - 8 - h - y), (off[0], b[1] + b[3] + 8 - y)]
+    free = []
+    for want in wants:
+        got = clamp(want, win.start, win.bar[3], width, height, right)
+        if not hit(got):
+            free.append((abs(got[0] - off[0]) + abs(got[1] - off[1]), got))
+    return min(free)[1] if free else off
 
 
 def _overlap(a, b) -> bool:

@@ -51,10 +51,10 @@ bas au plus haut :
        app, cadence, fenetres, glisse, globe, globe_draw, globe_gpu, layout,
        lexique, look, music, nouvelles, objectifs, partie, partie_carte,
        partie_ecrans, render, render_batiments, render_battle, render_country,
-       render_decisions, render_menu, render_numbers, render_objectifs,
-       render_panels, render_peuples, render_situations, render_tech,
-       render_trade, render_treasury, render_tutoriel, render_village,
-       render_wars, screens, theme, tree_graph, tutoriel
+       render_decisions, render_fiche, render_menu, render_numbers,
+       render_objectifs, render_panels, render_peuples, render_situations,
+       render_tech, render_trade, render_treasury, render_tutoriel,
+       render_village, render_wars, screens, theme, tree_graph, tutoriel
 <<< fin auto >>>
 
   - Les systemes (etage 5) s'appellent entre eux : ils s'importent alors
@@ -1161,8 +1161,8 @@ La carte du depot (section 4) donne cet ordre en detail.
   - LES BOUTONS (0.32.0) : Fermer est gris ("second") partout, l'orange
     ("principal") est l'action de l'ecran ; un ordre impossible est eteint
     (on=False : un creux, l'ecriture C.eteint) et dit pourquoi au survol.
-    Une fiche posee en bas (la carte d'une unite) evite le panneau ouvert
-    (layout.band_card_layout, avoid).
+    Une fiche posee en bas (la fiche de la bande) se range sous un panneau
+    ouvert qui la couvrirait (layout.band_card_layout, avoid).
   - CE QUI ATTEND LE JOUEUR (0.32.0 ; objectifs.py, render_objectifs.py) :
     une menace qu'il doit voir prend une ALERTE (objectifs._alertes : un
     texte court, un ton "danger" ou "alerte", une icone, et l'action : un
@@ -1345,8 +1345,11 @@ La carte du depot (section 4) donne cet ordre en detail.
     ARRIVE : un test joue les semaines et verifie la semaine annoncee (a
     une pres) ; une reserve divisee par le besoin (qui oublie l'hiver) ne
     s'affiche plus.
-  - UNE FICHE A UNE PLACE FIXE POUR CE QUI MENACE : la fiche d'une unite ne
-    grandit pas quand la faim arrive (render.SLOT_ROWS).
+  - CE QUI MENACE PREND UNE LIGNE, ET SEULEMENT S'IL MENACE (2026-12-20 ;
+    avant, une place toujours gardee, donc vide) : la fiche de la bande
+    grandit alors d'une ligne, ses boutons ne bougent pas d'un pixel
+    (layout.CARD_SLOT_H, render_fiche.threat ; contre le haut de l'ecran, la
+    ligne se pose sous eux) ; depliee, SLOT_ROWS lignes au plus.
   - UNE ETAPE QUI NOMME UN LIEU OU UNE BANDE Y MENE (son action place:q:r,
     tribe_see:id, avec sa bulle), et le lieu nomme le dit dans sa fiche
     ("Terre a cultiver").
@@ -1509,9 +1512,9 @@ La carte du depot (section 4) donne cet ordre en detail.
   - UN BOUTON NE BOUGE JAMAIS SOUS LA SOURIS (2026-12-11, tour 7 : la fiche
     glissait pendant qu'une bande marchait vers elle) : une fiche, une bulle,
     une fenetre choisit sa place quand elle s'ouvre ou quand sa chose change
-    (layout.band_card_layout, ses places fixes) ; elle change de place d'un
-    coup, jamais en glissant, jamais la souris sur elle ou a CARD_HOLD
-    pixels, jamais pour arriver sous la souris. Un test fait AVANCER la chose
+    (la fiche de la bande : jamais, sa place est celle du joueur) ; elle
+    change de place d'un coup, jamais en glissant, jamais la souris sur elle
+    ou a CARD_HOLD pixels, jamais pour arriver sous la souris. Un test fait AVANCER la chose
     image apres image. UNE FICHE NE CACHE JAMAIS SA CHOSE ENTIERE : le jeton,
     le repere du conseil, le bout de la marche et leurs etiquettes, la ligne.
     UNE BULLE S'OUVRE COLLEE A LA SOURIS (theme.place_near, NEAR_MOUSE) ; la
@@ -1532,7 +1535,20 @@ La carte du depot (section 4) donne cet ordre en detail.
     jamais d'ordre ni ne fait glisser la carte. Rien ne se garde : fermee,
     elle oublie son ecart (fenetres.forget) ; rien dans la sauvegarde ;
     aucune commande. Le rail des onglets et la barre du haut ne se couvrent
-    jamais.
+    jamais. SAUF CE QUI S'OUVRE ET SE FERME A CHAQUE CHOIX (2026-12-20, la
+    fiche de la bande : « faut pouvoir deplacer ») : la place et le pli que
+    le joueur lui donne RESTENT, dans reglages.json (fenetres.KEPT,
+    WindowDrag.card_save) ; un double clic sur son titre la remet a sa place
+    de depart ; lachee sur une autre dalle, elle se pose a cote
+    (fenetres._clear). Ce qui depend d'elle lit sa boite (r.band_hits,
+    render_fiche.reach, floor), jamais un nombre ni « en bas a gauche ».
+  - PETITE PAR DEFAUT, LE RESTE SI ON LE DEMANDE (2026-12-20, « on dirait un
+    site couvert de pub ») : une fiche toujours a l'ecran montre des jauges,
+    des icones et ce qui menace, en moins de 5 % de la carte ; le detail se
+    deplie. Pas de phrase de mode d'emploi, pas de ligne vide. UNE BULLE FAIT
+    DEUX LIGNES (theme.fit_wrap : l'essentiel d'abord, elle peut laisser les
+    precisions de la fin) et n'est jamais large comme ce qu'elle explique.
+    L'aide d'un bouton (orders.hints) ne redit pas son nom.
   - LA SOURIS D'UN DESSIN SE LIT PAR fenetres.pointer(), jamais par
     pygame.mouse.get_pos() : ce qu'une fenetre couvre ne s'allume pas et ne
     montre pas sa bulle. Exceptions : ce qui est dessine par-dessus tout (le
@@ -1562,7 +1578,7 @@ La carte du depot (section 4) donne cet ordre en detail.
     UNE FICHE A UNE PLACE (A : juste apres Scinder, la fiche sautait sous la
     souris et un second clic envoyait la moitie marcher six semaines) : une
     fiche qui suit la selection ne change jamais de place ni de taille par le
-    bas ; ce qui passe dessous a un onglet a son bord (layout.under_tabs ;
+    bas (sa place : celle que le joueur lui donne, 2026-12-20) ; ce qui passe dessous a un onglet a son bord (layout.under_tabs ;
     une fenetre percee jusqu'au tour 8 quater),
     jamais deplacer ; toute pile posee a cote (les nouvelles) compte sa place
     fixe. (Tour 8 bis, spec section 14.) CE QU'ON VOIT EST CE QU'ON CLIQUE :
@@ -1678,7 +1694,8 @@ La carte du depot (section 4) donne cet ordre en detail.
     fiche de la bande, le menu et les Reglages (fenetres.hold_still) ;
     pointer() la dit loin, still_click() avale le clic ; aucune exception
     pour une ouverture « voulue » (E, une pastille) : la souris, elle, n'a
-    pas choisi. Ce qui le dit se pose LA OU ON REGARDE : a la souris
+    pas choisi. CE QUI SE PEINT D'AVANCE HORS DE L'ECRAN N'OUVRE RIEN
+    (fenetres.apart, 2026-12-20). Ce qui le dit se pose LA OU ON REGARDE : a la souris
     (theme.mouse_note), jamais une nouvelle au coin de l'ecran. UN CLIC
     FAIT, LA BULLE DE CE QU'IL A CLIQUE SE TAIT jusqu'a ce que la souris
     bouge (Play._on_event, theme.hold_tips(same=)) : elle ne redit pas ce
@@ -1727,9 +1744,10 @@ La carte du depot (section 4) donne cet ordre en detail.
     d'apres (log.group_repeats, CALENDAR_KINDS, CALENDAR_GAP).
   - UNE LISTE SUR UNE LIGNE GARDE SES NOMS ENTIERS (theme.fit_list : « X, Y
     et 2 autres »), jamais « P… ».
-  - UNE FICHE QUI SUIT LA SELECTION GARDE SA TAILLE : la place d'une ligne
-    qui viendra est gardee (CARD_REST_MIN, sur un ecran d'au moins
-    CARD_REST_SCREEN pixels de haut).
+  - UNE FICHE QUI SUIT LA SELECTION GARDE SES BOUTONS OU ILS SONT (avant le
+    2026-12-20 : la place d'une ligne a venir etait gardee, vide) : une ligne
+    qui vient la fait grandir vers le haut ; ce qui pose une bande a cote
+    d'elle compte cette ligne (render_fiche.reach).
   - UNE LIGNE QUI S'ADDITIONNE NOMME CE QU'ELLE COMPTE (2026-12-12, tour 8
     quater ; « 498 de vivres mis au campement, en 2 fois », un Reprendre
     entre les deux ; « 2 fois : Campement établi » pour deux bandes) : une
@@ -1800,7 +1818,7 @@ Les plus gros modules (a decouper quand un chantier y touche, et
 seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
-  render.py              ~5300 lignes
+  render.py              ~4900 lignes
   situations.py          ~3400 lignes
   events.py              ~3300 lignes
   partie.py              ~2900 lignes
@@ -1813,7 +1831,7 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   tech.py                ~1700 lignes
   partie_carte.py        ~1700 lignes
   diplo.py               ~1600 lignes
-  layout.py              ~1500 lignes
+  layout.py              ~1600 lignes
   battle.py              ~1500 lignes
   events_data.py         ~1400 lignes
   decisions.py           ~1400 lignes
@@ -1821,7 +1839,7 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   render_village.py      ~1400 lignes
   world.py               ~1400 lignes
   goods.py               ~1300 lignes
-  partie_ecrans.py       ~1200 lignes
+  partie_ecrans.py       ~1300 lignes
   render_panels.py       ~1200 lignes
   render_menu.py         ~1100 lignes
   ai.py                  ~1100 lignes

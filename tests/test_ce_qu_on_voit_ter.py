@@ -389,7 +389,7 @@ def test_every_band_of_yours_under_the_card_has_a_tab():
     _frames(play, 3)
     box = r.band_hits["box"]
     # La bande choisie hors de la fiche, l'autre dessous.
-    _pawn_at(play, other, (box[0] + box[2] // 2, box[1] + 160))
+    _pawn_at(play, other, (box[0] + box[2] // 2, box[1] + box[3] // 2))
     pygame.mouse.set_pos((W // 2 + 300, 160))
     _frames(play, 4)
     pawn = _pawn(play, other)
@@ -437,10 +437,11 @@ def test_the_help_strip_of_a_card_button_leaves_the_column_and_your_band(monkeyp
     # La bande juste au-dessus de la fiche (le cas de « Réunir »).
     _pawn_at(play, band, (box[0] + 200, box[1] - 30))
     split = r.band_hits["buttons"]["split"]
-    pygame.mouse.set_pos((split[0] + 20, split[1] + 10))
+    pygame.mouse.set_pos((split[0] + split[2] // 2, split[1] + 10))
     _frames(play, 4)
-    strip = r.card_hint_rect
-    assert strip is not None, "l'aide longue de Scinder"
+    from src.kora import theme
+    assert theme.tips_seen(), "l'aide de Scinder"
+    strip = theme.tips_seen()[-1][0]
     pawn = _pawn(play, band)
     seen = (int(pawn[0]) - 8, int(pawn[1]) - 8, 16, 16)
     covered = theme_overlap(strip, seen)

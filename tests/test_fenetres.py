@@ -559,7 +559,7 @@ def test_a_moved_panel_does_not_chase_the_band_card_nor_hide_the_band(monkeypatc
     card = play.renderer.band_hits["box"]
     grip = _grip_point(play, "panel:journal")
     box = play.renderer.windows["panel:journal"].box
-    _drag(monkeypatch, play, grip, (grip[0] - (box[0] - card[0]) + 40, grip[1] + 200))
+    _drag(monkeypatch, play, grip, (grip[0] - (box[0] - card[0]) + 40, grip[1] + card[1] - 60 - box[1]))
     moved = play.renderer.windows["panel:journal"].box
     assert theme.overlap(moved, card), "le journal est pose sur la fiche"
     assert play.renderer.band_hits.get("box") == card, ("la fiche reste à sa place", play.renderer.band_hits.get("box"), card)
@@ -735,6 +735,8 @@ def test_the_band_card_does_not_light_up_under_a_moved_window(monkeypatch):
     st = _state()
     play = _play(monkeypatch, st)
     play.selected = _nomad(st)
+    # Depliee : ses boutons ont leur nom (2026-12-20, render_fiche.py).
+    play.card_open = True
     _frames(play, 3)
     r = play.renderer
     # Le journal ouvert d'abord (a sa place, il range la fiche a sa gauche :
