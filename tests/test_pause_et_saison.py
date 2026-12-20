@@ -1437,18 +1437,22 @@ def test_a_march_stops_where_the_band_is(monkeypatch):
     _frames(play, 2)
     rect = play.renderer.band_hits["buttons"].get("halt")
     assert rect is not None, "pendant la marche, le bouton de la fiche"
-    seen, real_text = [], theme.text
-    monkeypatch.setattr(theme, "text", lambda surf, text, *a, **k: seen.append(text) or real_text(surf, text, *a, **k))
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: _center(rect))
-    _frames(play)
-    monkeypatch.setattr(theme, "text", real_text)
-    assert HALT_HINT in seen, "sa bulle dit ce qu'il fait"
+    _frames(play, 2)
+    assert theme.tips_seen() and theme.tips_seen()[-1][1] == ["Arrêter [Q]", HALT_HINT], "sa bulle dit ce qu'il fait"
     here = (band.position, band.fu, band.fv)
     _click(monkeypatch, play, _center(rect))
     _applied(play)
     assert not band.path and sent[-1][1] == "goto" and sent[-1][2] == band.id, sent[-1:]
     _frames(play, 2)
-    assert "halt" not in play.renderer.band_hits["buttons"], "arrêtée : plus de bouton"
+    # Arretee : le bouton garde sa place, eteint (2026-12-20) ; un clic sur
+    # lui ne donne rien.
+    assert play.renderer.band_hits["buttons"]["halt"] == rect and not layout.can_halt(st, band)
+    told = len(sent)
+    _wait(play)
+    _click(monkeypatch, play, _center(rect))
+    _applied(play)
+    assert len(sent) == told, ("éteint", sent[told:])
     _wait(play)
     _space(play)
     _run(play, 3)
@@ -1518,14 +1522,12 @@ def test_a_clan_is_called_a_clan_in_the_orders(monkeypatch):
     # La bulle du bouton Arreter le dit aussi.
     rect = play.renderer.band_hits["buttons"].get("halt")
     assert rect is not None
-    seen, real_text = [], theme.text
-    monkeypatch.setattr(theme, "text", lambda surf, text, *a, **k: seen.append(text) or real_text(surf, text, *a, **k))
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: _center(rect))
-    _frames(play)
-    monkeypatch.setattr(theme, "text", real_text)
+    _frames(play, 2)
+    seen = theme.tips_seen()
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
     # Un clic sur le clan ne l'arrete plus (2026-12-12, tour 8 ter) : la bulle ne le dit plus.
-    assert "Arrêter la marche : le clan reste là où il est." in seen, [t for t in seen if "Arrêter" in t]
+    assert seen and seen[-1][1] == ["Arrêter [Q]", "Le clan reste là où il est."], seen
     play.toasts.clear()
     _key(play, pygame.K_q)
     _applied(play)
@@ -1533,12 +1535,12 @@ def test_a_clan_is_called_a_clan_in_the_orders(monkeypatch):
     assert not clan.path
     assert any(t["text"] == "Le clan s'arrête là où il est." for t in play.toasts), [t["text"] for t in play.toasts]
     said = orders.hints(st, clan.id)
-    assert said["split"].startswith("Scinder : le clan se partage") and "la réserve du clan" in said["withdraw"], said
+    assert said["split"].startswith("Deux moitiés") and "la réserve du clan" in said["withdraw"], said
     assert not any("la bande" in said[k] for k in ("split", "withdraw", "camp")), said
     clan.retreating = True
     out = commands.apply(st, commands.make(st.viewer, "goto", clan.id, clan.position.q, clan.position.r))
     assert out["msg"] == "Le clan est en repli.", out
-    assert orders.hints(st, chief.id)["split"].startswith("Scinder : la bande se partage")
+    assert "la réserve de la bande" in orders.hints(st, chief.id)["withdraw"]
     # Le conseil de la famine (situations.winter_tips, en jouant le
     # 2026-12-09 : "Scindez la bande et menez une moitié ailleurs" pour un clan).
     # Le plan d'hiver du peuple (essai/nombres, tour 6) ecrit ses phrases avec

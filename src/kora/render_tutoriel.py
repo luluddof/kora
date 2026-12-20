@@ -266,7 +266,7 @@ def guarded(r) -> list:
         out.append(side["box"])
     out.extend((side.get("tabs") or {}).values())
     band = getattr(r, "band_hits", None) or {}
-    if band.get("box"):
+    if band.get("box") and not fenetres.is_moved(r, "card"):
         out.append(band["box"])
     mode = getattr(r, "mode_hits", None) or {}
     if mode.get("button"):

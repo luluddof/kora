@@ -1293,6 +1293,9 @@ class MapInput:
         elif event.key == pygame.K_q:
             # Arreter la marche de la bande choisie (halt_band).
             self.halt_band()
+        elif event.key == pygame.K_o:
+            # Deplier, replier la fiche de la bande (WindowDrag.card_toggle).
+            self.card_toggle()
         elif event.key == pygame.K_z:
             self.renderer.map_mode = "relief" if self.renderer.map_mode == "zones" else "zones"
         elif event.key == pygame.K_a:
@@ -1464,6 +1467,11 @@ class MapInput:
             if pick is not None:
                 self.renderer.turning_pick = pick
                 return None
+            if not self.renderer.mode_menu_open and self._card_click(mx, my):
+                # La fiche de la bande, dessinee par-dessus la colonne de gauche
+                # et le bouton des cartes : le joueur la pose ou il veut
+                # (2026-12-20). La liste des cartes, ouverte, est sur elle.
+                return None
             mode = map_mode_hit(self.renderer.mode_hits, mx, my)
             if mode == "menu":
                 self.renderer.mode_menu_open = not self.renderer.mode_menu_open
@@ -1533,33 +1541,7 @@ class MapInput:
                     else:
                         self.show_place(hit_toast.get("hex"))
                     return None
-            fresh = getattr(self.renderer, "card_fresh", None)
-            if fresh is not None and self.now - fresh[0] <= FRESH_CARD and in_rect(fresh[1], mx, my):
-                # La fiche de la bande vient de s'ouvrir sous la souris, ou ses
-                # boutons de changer de sens (une autre bande : Scinder,
-                # Suivante) : le second clic d'un double clic par reflexe ne
-                # donne pas d'ordre (2026-12-11, huitieme tour ; Renderer.card_fresh_update).
-                return None
-            advice = (self.renderer.band_hits or {}).get("advice")
-            if advice is not None and in_rect(advice[0], mx, my):
-                # La pastille du conseil : la camera glisse jusqu'a son repere
-                # (render.draw_advice_marks), sans rien ordonner ; la bande et
-                # son repere ensemble dans la carte libre (2026-12-11, huitieme
-                # tour, le testeur A : le repere colle au bord bas, son trait
-                # sous la fiche).
-                self.look_advice_free(self.selected, advice[1])
-                return None
-            card = band_card_hit(self.renderer.band_hits, mx, my)
-            if (card == "halt" or card in orders.ACTIONS) and self.card_twice():
-                # Le second clic d'un double clic sur un bouton de la fiche.
-                return None
-            if card == "halt":
-                self.halt_band()
-                return None
-            if card in orders.ACTIONS:
-                self.band_action(card, button=True)
-                return None
-            if card == "card":
+            if self._card_click(mx, my):
                 return None
             pin = getattr(self.renderer, "pin_rect", None)
             if pin and in_rect(pin, mx, my):
@@ -1583,6 +1565,40 @@ class MapInput:
                 self.left_press = {"at": (mx, my), "shift": shift}
                 return None
             return self.click_map(mx, my, shift)
+
+    def _card_click(self, mx: int, my: int) -> bool:
+        """Un clic dans la fiche de la bande (render_fiche.py) : un ordre, la
+        pointe qui la deplie, la pastille du conseil, ou rien (son fond). True :
+        il est pour elle."""
+        if band_card_hit(self.renderer.band_hits, mx, my) is None:
+            return False
+        fresh = getattr(self.renderer, "card_fresh", None)
+        if fresh is not None and self.now - fresh[0] <= FRESH_CARD and in_rect(fresh[1], mx, my):
+            # La fiche de la bande vient de s'ouvrir sous la souris, ou ses
+            # boutons de changer de sens (une autre bande : Scinder,
+            # Suivante) : le second clic d'un double clic par reflexe ne
+            # donne pas d'ordre (2026-12-11, huitieme tour ; render_fiche._fresh).
+            return True
+        advice = (self.renderer.band_hits or {}).get("advice")
+        if advice is not None and in_rect(advice[0], mx, my):
+            # La pastille du conseil : la camera glisse jusqu'a son repere
+            # (render.draw_advice_marks), sans rien ordonner ; la bande et
+            # son repere ensemble dans la carte libre (2026-12-11, huitieme
+            # tour, le testeur A : le repere colle au bord bas, son trait
+            # sous la fiche).
+            self.look_advice_free(self.selected, advice[1])
+            return True
+        card = band_card_hit(self.renderer.band_hits, mx, my)
+        if (card in ("halt", "fold") or card in orders.ACTIONS) and self.card_twice():
+            # Le second clic d'un double clic sur un bouton de la fiche.
+            return True
+        if card == "halt":
+            self.halt_band()
+        elif card == "fold":
+            self.card_toggle()
+        elif card in orders.ACTIONS:
+            self.band_action(card, button=True)
+        return True
 
     def click_map(self, mx: int, my: int, shift: bool = False):
         """Un clic gauche sur la carte (pas sur l'interface) : une epee (le

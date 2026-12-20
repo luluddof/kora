@@ -167,8 +167,14 @@ def test_winter_and_the_lean_spring_are_said_apart():
 def test_every_gauge_and_the_slot_have_their_tip_on_hover():
     st, play, band = _autumn()
     r = play.renderer
-    for rect in r.band_hits["gauges"] + [r.band_hits["slot"]]:
-        at = _center(rect)
+    # Depliee (2026-12-20, render_fiche.py) : la bulle de la prevision est
+    # entiere ; repliee, ses bulles ont deux lignes (test_fiche_de_la_bande).
+    play.card_open = True
+    _frames(play, 2)
+    slot = r.band_hits["slot"]
+    for rect in r.band_hits["gauges"] + [slot]:
+        # La prevision : a son bord gauche (la pastille du conseil a sa bulle).
+        at = _center(rect) if rect != slot else (slot[0] + 12, slot[1] + 10)
         pygame.mouse.set_pos(at)
         play._on_event(pygame.event.Event(pygame.MOUSEMOTION, pos=at, rel=(0, 0), buttons=(0, 0, 0)))
         _frames(play)
@@ -1029,7 +1035,7 @@ def test_a_starving_clan_next_to_a_rich_band_is_told_to_merge():
     # bande du chef.
     lead = clan.leader.name
     hint = orders.hints(st, clan.id)["merge"]
-    want = f"Réunir : le clan {objectifs.francais.de(lead)} rejoint la bande d'Ilta tout de suite ({band.population + clan.population} personnes, 300 vivres ensemble) ; {lead} devient l'un de ses anciens."
+    want = f"Le clan {objectifs.francais.de(lead)} rejoint la bande d'Ilta tout de suite ({band.population + clan.population} personnes, 300 vivres ensemble) ; {lead} devient l'un de ses anciens."
     assert hint == want, hint
     assert orders.hints(st, band.id)["merge"] == want
 
@@ -1649,7 +1655,7 @@ def test_a_merged_band_that_can_eat_is_not_starving():
     want = f"{joins[:1].upper()}{joins[1:]} : {keep.population} personnes ; {lead} devient l'un de ses anciens."
     assert news == [want], news
     # Le survol du bouton l'avait dit avec les memes mots.
-    assert hint.startswith(f"Réunir : {joins} tout de suite ({keep.population} personnes") and hint.endswith(f"; {lead} devient l'un de ses anciens."), hint
+    assert hint.startswith(f"{joins[:1].upper()}{joins[1:]} tout de suite ({keep.population} personnes") and hint.endswith(f"; {lead} devient l'un de ses anciens."), hint
     assert keep.leader.name == "Ilta" and keep.stock >= 299
     assert sim.band_hunger(st, keep) != "famine"
     st.__dict__.pop("_objectifs", None)
@@ -2035,16 +2041,20 @@ def test_the_food_bubble_reads_at_a_glance():
     who = alert["who"]
     assert seen[-1][0].startswith(f"{who} : ") and seen[-1][0][len(who) + 3:].lower() in rows[0][0].lower(), (seen[-1], rows)
     assert seen[-1][-1] == rows[-1][0], seen[-1]
-    # La bulle de la jauge des vivres, sur la fiche : quatre lignes aussi.
+    # Sur la fiche (2026-12-20) : la jauge des vivres, ce qui vient et les
+    # nombres, deux lignes ; la prevision, depliee, la bulle entiere.
     play.selected = clan.id
+    play.card_open = True
     _frames(play)
+    slot = r.band_hits["slot"]
     seen = []
-    for gauge in r.band_hits["gauges"]:
-        pygame.mouse.set_pos(_center(gauge))
-        play._on_event(pygame.event.Event(pygame.MOUSEMOTION, pos=_center(gauge), rel=(0, 0), buttons=(0, 0, 0)))
+    for at in [_center(g) for g in r.band_hits["gauges"]] + [(slot[0] + 12, slot[1] + 10)]:
+        pygame.mouse.set_pos(at)
+        play._on_event(pygame.event.Event(pygame.MOUSEMOTION, pos=at, rel=(0, 0), buttons=(0, 0, 0)))
         _frames(play)
         seen += [lines for _rect, lines in theme.tips_seen() if any(line.startswith("réserve ") for line in lines)]
-    assert seen and len(seen[-1]) <= objectifs.FOOD_ROWS and seen[-1][-1] == rows[-1][0], seen
+    assert len(seen) == 2 and len(seen[0]) == 2, seen
+    assert len(seen[-1]) <= objectifs.FOOD_ROWS and seen[-1][-1] == rows[-1][0], seen
 
 
 def test_the_sight_scan_sees_what_the_whole_disk_sees():

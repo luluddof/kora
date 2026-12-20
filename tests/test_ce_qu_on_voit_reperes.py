@@ -99,7 +99,7 @@ def _shows(r, pawn, box):
     return d
 
 
-@pytest.mark.parametrize("at", [(300, 70), (300, -70), (150, 80), (440, 70)])
+@pytest.mark.parametrize("at", [(300, 60), (300, -50), (150, 70), (370, 60)])
 def test_the_chosen_band_under_its_card_keeps_a_marker_beside_it_when_its_places_are_taken(at):
     """La bande choisie sous sa fiche ; vos deux autres bandes, a l'ecran,
     juste au-dessus et juste au-dessous de la fiche, en face d'elle (les
@@ -149,7 +149,7 @@ def test_the_marker_shows_its_band_after_each_change_of_state():
     pygame.mouse.set_pos((W // 2 + 300, 160))
     _frames(play, 3)
     box = r.band_hits["box"]
-    _pawn_at(play, band, (box[0] + 480, box[1] + 50))
+    _pawn_at(play, band, (box[0] + 340, box[1] + 50))
     pawn = _pawn(play, band)
     _put(play, other, (pawn[0] - 4, pawn[1] + 40))
     _put(play, third, (W - 300, 200))

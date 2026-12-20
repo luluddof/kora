@@ -219,7 +219,7 @@ STEPS = (
     Step(
         "bande", "Vos gens",
         "Le rond à votre couleur, c'est une bande : vos gens, leurs réserves, leur chef (la couronne). "
-        "Sa fiche, en bas de l'écran, dit tout d'elle.",
+        "Sa fiche dit tout d'elle.",
         "Cliquez sur votre bande pour la choisir.",
         _picked,
         "",

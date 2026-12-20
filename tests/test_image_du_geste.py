@@ -21,7 +21,7 @@ import numpy as np
 import pygame
 import pytest
 
-from src.kora import app, partie, partie_carte, render, sim, theme
+from src.kora import app, partie, partie_carte, render, render_fiche, sim, theme
 from src.kora.globe import view_params
 from src.kora.globe_draw import TILE_GRAINS, TILE_SUB, Planet, finish, reproject_plan
 from src.kora.layout import HUD_HEIGHT, TOKEN_GAP, TOKEN_LABEL_H, TOKEN_LABEL_W, spread_tokens
@@ -349,7 +349,7 @@ def test_no_text_of_the_band_card_is_cut(monkeypatch):
     assert not cut, cut
     # L'aide de chaque bouton au survol, meme tres longue.
     long_hint = "Ses murs sont trop forts ? Postez la troupe dans ses champs (à 3 lieues) et ravagez-les : la récolte brûle, votre avantage monte"
-    monkeypatch.setattr(render.orders, "band_actions", lambda state, bid: {key: long_hint for key in r.band_hits["buttons"]})
+    monkeypatch.setattr(render_fiche.orders, "band_actions", lambda state, bid: {key: long_hint for key in r.band_hits["buttons"]})
     for key, rect in list(r.band_hits["buttons"].items()):
         monkeypatch.setattr(pygame.mouse, "get_pos", lambda rect=rect: (rect[0] + 5, rect[1] + 5))
         r.draw_band_card(st, band.id)

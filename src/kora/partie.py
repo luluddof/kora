@@ -714,6 +714,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # tient (partie_ecrans.WindowDrag).
         self.win_moves: dict = {}
         self.win_drag = None
+        # La fiche de la bande, la ou il l'a laissee (partie_ecrans.WindowDrag).
+        self.card_load()
         # Le journal a la fin de la derniere semaine finie (_week_done).
         self.week_seq = self.last_log_seq
         if self.mp is None:
@@ -2081,7 +2083,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             ui["tech_cam"] = render_tech.focus_cam(self.state, w, screen.get_height(), focus=pick, aside=render_tutoriel.aside_width(self.ui, w))
         try:
             r.screen = pygame.Surface(screen.get_size(), 0, screen)
-            r.draw_side(self.state, "savoirs", tech_pick=pick, ui=ui)
+            with fenetres.apart(r):
+                r.draw_side(self.state, "savoirs", tech_pick=pick, ui=ui)
         finally:
             r.screen = screen
             r.side_hits = hits

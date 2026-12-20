@@ -101,10 +101,14 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   22/sem. (ici 13) », ou « l'hiver comme ici » quand rien n'y est meilleur). Un effet qui ne donnera pas
   tout ce qu'il promet dit ce qu'il donnera, et pourquoi en deux mots (« Pêche au harpon avance de 21 % (presque
   appris) ») ; la ligne d'une carte décidée dit ce qu'elle a fait, en nombres (« Le feu a tout pris, et des gens
-  avec : −90 vivres, 1 mort »). La **fiche d'une bande** a des
-  **jauges** : ses vivres (et quand ils manqueront : « vide en hiver (12 sem.) », le même moment que sa pastille)
-  et sa collecte (le trait blanc : ce qu'il lui faut), rouges quand la faim
-  menace ; un ordre impossible est éteint, et son survol dit pourquoi. Le journal regroupe ce qui se répète à
+  avec : −90 vivres, 1 mort »). La **fiche d'une bande** est petite : son
+  nom, ses gens, des **jauges** (ses vivres ; sa collecte, le trait blanc : ce qu'il lui faut), rouges quand la faim
+  menace, et ses ordres en une rangée d'icônes (le survol dit leur nom, leur touche, leur effet) ; une ligne de
+  plus seulement quand quelque chose menace ou bloque. La pointe au bout des boutons (ou **O**) la **déplie** : le
+  lieu, les gens, le chef, quand les vivres manqueront (« vide en hiver (12 sem.) », le même moment que sa
+  pastille). Elle se **déplace** par son titre et reste où vous l'avez mise, d'une bande à l'autre et d'une partie à
+  l'autre ; un double clic sur son titre la remet à sa place. Un ordre impossible est éteint, et son survol dit
+  pourquoi. Le journal regroupe ce qui se répète à
   l'identique ou s'additionne (« Famine : 12 morts », de telle semaine à telle autre, une ligne par bande même
   quand deux bandes ont faim en même temps ; un même hiver reste une ligne au passage de l'an, la ligne des saisons
   ne le coupe pas) ; deux nouvelles différentes restent deux lignes. Les distances se disent
@@ -235,7 +239,7 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   et un clic là où une chose vient de partir ne donne pas d'ordre.
   Les fenêtres (Savoirs, Tribu, Peuples, Journal, les grands écrans, les cartes d'événement, la fiche du tutoriel)
   s'attrapent par leur barre de titre et se déplacent ; elles s'ouvrent toujours à leur place, et y reviennent
-  quand on les rouvre ; une fenêtre déplacée reste entière à l'écran, sa barre toujours à portée. Ouvrir ou fermer
+  quand on les rouvre (la fiche de la bande, elle, garde la place que vous lui donnez) ; une fenêtre déplacée reste entière à l'écran, sa barre toujours à portée. Ouvrir ou fermer
   une fenêtre ne déplace pas la carte. Ce qui est sous une fenêtre ne s'allume pas à travers elle.
   Une partie qu'on ouvre attend en pause : le temps ne part qu'avec **Espace** ou un clic. L'écran ne se fige plus pendant les semaines lourdes d'une partie
   avancée : la semaine se calcule par petits morceaux, entre deux images (F3 montre la vitesse vraiment tenue).
@@ -347,7 +351,7 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   contre l'un est une guerre contre tous. Les tributaires suivent leur suzerain à la guerre, mais **n'en déclarent
   pas** eux-mêmes ; un confédéré, lui, peut entraîner tout son pays.
 - **Ce qu'on voit est ce qu'on clique** : la fiche de la bande ne s'efface jamais, elle se lit en entier et ses
-  boutons restent des boutons ; elle garde sa taille (une ligne qui vient, le campement, prend une place gardée).
+  boutons restent des boutons, toujours à la même place (une ligne qui vient la fait grandir vers le haut).
   Vos bandes, le bout d'une marche et le repère du conseil passés dessous (ou sous une nouvelle, la colonne de
   gauche, une fenêtre comme Tribu) ont un **onglet** à son bord, pointé vers eux (le jeton et son nombre ; « Voir
   l'arrivée · 2 semaines » ; « Voir le repère · ½ · 3 sem. ») : un clic y mène la caméra (et choisit la bande),
@@ -402,6 +406,7 @@ tournant, vos clans nomades prendront peu à peu leur indépendance.
 | **S** | Scinder la bande choisie (former un clan) |
 | **F** | Réunir les bandes proches (une bande en marche sur votre ordre reste à part) |
 | **Q** | Arrêter la marche de la bande choisie (le bouton *Arrêter* fait pareil ; un clic sur la bande, jamais) |
+| **O** | Déplier ou replier la fiche de la bande choisie (elle se déplace par son titre ; un double clic dessus la remet à sa place) |
 | **Tab** | Bande suivante (la caméra y glisse ; de très loin, elle se rapproche). Une bande hors de vue a son repère au bord de la planète |
 | **Flèches** | Déplacer la vue |
 | **+** / **−** | Zoomer, dézoomer |

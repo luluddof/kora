@@ -22,6 +22,7 @@ import types
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 import pygame
+import pytest
 
 from src.kora import log, partie_carte, situations, sites, theme
 from src.kora.log import LogEntry, LogKind
@@ -520,10 +521,11 @@ def test_a_choice_bubble_never_covers_its_own_choice(monkeypatch):
     assert seen, "au moins une bulle de choix"
 
 
-def test_the_advice_bubble_never_hides_the_food_gauge(monkeypatch):
+@pytest.mark.parametrize("open_", [False, True])
+def test_the_advice_bubble_never_hides_the_food_gauge(monkeypatch, open_):
     """Le testeur A : la bulle du conseil (sept lignes) cachait la jauge des
     vivres de la fiche. Elle ne couvre ni les jauges ni sa pastille, et fait
-    quatre lignes au plus."""
+    quatre lignes au plus (deux, la fiche repliee : 2026-12-20)."""
     from src.kora import objectifs
     st, play, band, other = _two_bands()
     r = play.renderer
@@ -535,9 +537,11 @@ def test_the_advice_bubble_never_hides_the_food_gauge(monkeypatch):
     assert len(rows) == 2 and rows[1][0].startswith("Ou : sa réserve pleine") and "Fumage" not in str(rows), rows
     real_food = objectifs.band_food
     chip = [("pas", "Au repère : 4 semaines", "conseil")]
-    monkeypatch.setattr(objectifs, "band_food", lambda state, b: dict(real_food(state, b) or {}, advice_rows=rows, chips=chip) if b.id == band.id else real_food(state, b))
+    monkeypatch.setattr(objectifs, "band_food", lambda state, b: dict(real_food(state, b) or {}, advice_rows=rows, chips=chip, tone="mauvais") if b.id == band.id else real_food(state, b))
     monkeypatch.setattr(situations, "plan_of", lambda state, b: tips if b.id == band.id else [])
     play.selected = band.id
+    play.card_open = open_
+    st.tick_count += 1
     _frames(play, 3)
     gauges = r.band_hits["gauges"]
     drawn = []
@@ -556,7 +560,7 @@ def test_the_advice_bubble_never_hides_the_food_gauge(monkeypatch):
             break
     assert found is not None, "la bulle du conseil s'ouvre au survol de sa pastille"
     lines, rect = found
-    assert len(lines) <= 4, [row[0] for row in lines]
+    assert len(lines) <= (4 if open_ else 2), [row[0] for row in lines]
     for g in gauges:
         assert not theme.overlap(rect, g), (rect, g)
 

@@ -193,26 +193,34 @@ def hints(state, band_id: int) -> dict:
     ne suffit pas. LES BOUTONS D'UN CLAN AUSSI (2026-12-08, troisieme tour, le
     testeur : "Reunir" survole ne disait rien, et la reunion d'un clan
     affame a la bande du chef l'a surpris) : Reunir dit QUI vient, et ce que
-    deviennent les vivres et les chefs."""
+    deviennent les vivres et les chefs. SANS LE NOM DU BOUTON, ET COURT
+    (2026-12-20 : la bulle fait deux lignes au plus ; render_fiche.button_tip
+    ecrit le nom devant quand le bouton n'a que son icone) : l'essentiel
+    d'abord, les precisions a la fin, qu'elle peut laisser (theme.fit_wrap)."""
     band = state.bands.get(band_id)
     if band is None:
         return {}
     if band.kind == "armee":
         return {
-            "honor": f"Appeler l'ost : les troupes de vos tributaires à {ost.OST_RANGE} lieues viennent se fondre dans celle-ci (vous les menez, vous payez leur solde)",
+            "honor": f"Les troupes de vos tributaires à {ost.OST_RANGE} lieues rejoignent celle-ci (vous les menez, vous payez leur solde).",
+            "split": "Une compagnie part en troupe à part.",
+            "next": "Choisir la bande suivante de votre peuple.",
+            "army": "Les guerriers rentrent au village et redeviennent des habitants.",
             "camp": "La troupe cesse de ravager : elle reste sur place" if band.ravage else ravage.hint(state, band),
         }
     out = {"merge": merge_hint(state, band)}
     if band.village:
         return out
-    word = unit_word(state, band)[0]
+    word, fem = unit_word(state, band)
+    head = francais.maj(word)
     out.update({
-        "split": f"Scinder : {word} se partage en deux, ses vivres aussi. Au même endroit, les deux moitiés cueillent les mêmes lieux : menez-en une ailleurs.",
+        "split": "Deux moitiés, les vivres aussi : menez-en une ailleurs.",
         "next": "Choisir la bande suivante de votre peuple.",
         "chief": "Le chef de la tribu vient mener ce clan (les deux chefs échangent leur place).",
-        "honor": f"Honorer ce clan : {chiefs.HONOR_COST} de prestige, et son attachement monte de {chiefs.HONOR_GAIN:.0f}.",
-        "deposit": f"Laisser au campement tout sauf {sites.KEEP_WEEKS} semaines de vivres.",
-        "withdraw": f"Reprendre les vivres du campement, autant que la réserve {francais.de_le(word)} peut en garder.",
+        "honor": f"{chiefs.HONOR_COST} de prestige : son attachement monte de {chiefs.HONOR_GAIN:.0f}.",
+        "deposit": f"Laisse ici tout sauf {sites.KEEP_WEEKS} semaines de vivres.",
+        "withdraw": f"Reprend les vivres d'ici, autant que la réserve {francais.de_le(word)} peut en garder.",
+        "village": "Fonde un village ici : un grand tournant.",
     })
     # LE CONSEIL DIT OU (2026-12-12, tour 8 quater ; le testeur B : le survol
     # de Scinder disait « menez-en une ailleurs » sans dire ou, quand la
@@ -220,7 +228,7 @@ def hints(state, band_id: int) -> dict:
     # d'hiver (situations._split_steps), ses reperes sur la carte.
     tip = next(iter(situations.plan_of(state, band)), None)
     if tip is not None and tip.get("kind") == "scinder":
-        out["split"] = f"Scinder : {word} se partage en deux, ses vivres aussi. Le conseil : {tip.get('line') or tip['short']} (les repères sont sur la carte)."
+        out["split"] = f"Deux moitiés, les vivres aussi. Le conseil : {tip.get('line') or tip['short']} (les repères sont sur la carte)."
     here = sites.own_site_at(state, band)
     if here is not None:
         # QUI MANGE AUSSI LA (2026-12-12, tour 8 quater, le testeur B : apres
@@ -241,9 +249,9 @@ def hints(state, band_id: int) -> dict:
             place = "au campement" if here.kind == "camp" else "à la cache"
             out["deposit"] += f" {who[:1].upper()}{who[1:]} y {verb} aussi : ce qui est {place} se partage."
     if here is not None and here.kind == "camp":
-        out["camp"] = f"Lever le camp : {word} reprend les vivres du campement, autant qu'{'elle' if word != 'le clan' else 'il'} peut en garder."
+        out["camp"] = f"{head} reprend les vivres du campement, autant qu'{'elle' if fem else 'il'} peut en garder."
     else:
-        out["camp"] = f"Camper ici : un campement garde des vivres (Déposer, Reprendre) quand {word} part."
+        out["camp"] = f"Un campement garde vos vivres quand {word} part (Déposer, Reprendre)."
     return out
 
 
@@ -288,7 +296,7 @@ def merge_hint(state, band) -> str:
         parts.append(f"{who(m)} reste à part : en marche, {il} garde son ordre{when}")
     if not parts:
         return ""
-    return "Réunir : " + " ; ".join(parts) + "."
+    return francais.maj(" ; ".join(parts)) + "."
 
 
 def labels(state, band_id: int) -> dict:

@@ -34,7 +34,9 @@ from src.kora import (
     objectifs,
     orders,
     partie_carte,
+    persist,
     places,
+    render_fiche,
     render_tech,
     render_treasury,
     render_tutoriel,
@@ -52,7 +54,7 @@ from src.kora import (
 from src.kora import glisse
 from src.kora.gamestate import log_of
 from src.kora.globe import HEX_ROW_SHIFT, limb_radius, lonlat_from_offset, look_at_offset, north_up_holding, point_to_globe_screen, ray_point, view_params
-from src.kora.layout import FILTER_BY_HIT, HUD_HEIGHT, TAB_W, TREE_ZOOM_STEP, band_card_box, clamp_people_top, focus_zoom_for, people_thumb, side_hit, side_layout, zoom_at
+from src.kora.layout import FILTER_BY_HIT, HUD_HEIGHT, TAB_W, TREE_ZOOM_STEP, clamp_people_top, focus_zoom_for, people_thumb, side_hit, side_layout, zoom_at
 from src.kora import points
 from src.kora.world import axial_to_offset
 from src.kora.sim import player_home_hex
@@ -78,7 +80,53 @@ class WindowDrag:
     ne fait pas glisser la carte, ne choisit pas de bande, ne donne pas
     d'ordre (les evenements de la souris s'arretent ici). L'ecart de chaque
     fenetre ouverte : win_moves (le Renderer le lit : r.moved) ; une fenetre
-    fermee l'oublie (fenetres.forget)."""
+    fermee l'oublie (fenetres.forget).
+    LA FICHE DE LA BANDE, ELLE, GARDE SA PLACE ET SON PLI (2026-12-20, sa
+    demande ; fenetres.KEPT, render_fiche.py) : d'une bande a l'autre, et d'une
+    partie a l'autre (reglages.json, « fiche » : card_load, card_save) ; un
+    double clic sur son titre la remet a sa place de depart."""
+
+    def card_load(self) -> None:
+        """La fiche de la bande comme le joueur l'a laissee (persist.load_prefs) :
+        son ecart a sa place de depart, depliee ou non. Un fichier abime :
+        sa place de depart, repliee."""
+        got = persist.load_prefs().get("fiche")
+        got = got if isinstance(got, dict) else {}
+        self.card_open = got.get("depliee") is True
+        # Le tutoriel la montre depliee, sauf si le joueur l'y a repliee.
+        self.card_tuto: bool | None = None
+        self._card_title_at = None
+        place = got.get("place")
+        if isinstance(place, (list, tuple)) and len(place) == 2 and all(isinstance(v, (int, float)) and abs(v) < 1e5 for v in place):
+            self.win_moves["card"] = (int(place[0]), int(place[1]))
+
+    def card_save(self) -> None:
+        off = tuple(self.win_moves.get("card") or (0, 0))
+        fiche = {"place": list(off) if off != (0, 0) else None, "depliee": bool(self.card_open)}
+        persist.save_prefs(persist.load_prefs() | {"fiche": fiche})
+
+    def card_shown_open(self) -> bool:
+        """La fiche est-elle depliee a l'ecran ? Pendant le tutoriel, oui (il
+        nomme ses boutons), sans changer le choix du joueur."""
+        if tutoriel.is_open(self.ui):
+            return True if self.card_tuto is None else self.card_tuto
+        self.card_tuto = None
+        return self.card_open
+
+    def card_toggle(self) -> None:
+        """Deplier, replier la fiche (la pointe au bout de ses boutons, la
+        touche O) : son choix se garde. Rien sans fiche a l'ecran."""
+        if not getattr(self.renderer, "band_hits", None):
+            return
+        self.card_open = not self.card_shown_open()
+        if tutoriel.is_open(self.ui):
+            self.card_tuto = self.card_open
+        self.card_save()
+
+    def _card_title_twice(self, pos) -> bool:
+        """Le second clic d'un double clic sur le titre de la fiche."""
+        last, self._card_title_at = self._card_title_at, (self.now, tuple(pos))
+        return last is not None and self.now - last[0] < TITLE_DOUBLE and abs(pos[0] - last[1][0]) + abs(pos[1] - last[1][1]) <= TITLE_SLOP
 
     def window_grab(self, event) -> bool:
         """Un evenement de la souris pour les fenetres ; True s'il est pris."""
@@ -92,6 +140,10 @@ class WindowDrag:
         if drag is not None:
             if event.type == pygame.MOUSEMOTION:
                 ax, ay = drag["at"]
+                if drag["key"] == "card" and not drag.get("moved") and abs(event.pos[0] - ax) + abs(event.pos[1] - ay) <= TITLE_SLOP:
+                    # Un clic qui tremble ne la deplace pas (sa place se garde).
+                    return True
+                drag["moved"] = True
                 self.win_moves[drag["key"]] = (drag["off"][0] + event.pos[0] - ax, drag["off"][1] + event.pos[1] - ay)
                 return True
             if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
@@ -101,6 +153,13 @@ class WindowDrag:
             return event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.MOUSEWHEEL)
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and not self.menu_open and not self.settings.open:
             key = fenetres.grab_at(self.renderer, *event.pos)
+            if key == "card" and self._card_title_twice(event.pos):
+                # A sa place de depart ; la souris ne fait rien jusqu'au relacher.
+                self.win_moves.pop("card", None)
+                self._card_title_at = None
+                self.card_save()
+                self.win_drag = {"key": None}
+                return True
             if key is not None:
                 win = self.renderer.windows[key]
                 self.win_drag = {"key": key, "at": tuple(event.pos), "off": win.off}
@@ -112,6 +171,8 @@ class WindowDrag:
         drag, self.win_drag = self.win_drag, None
         if drag is not None and drag["key"] in self.win_moves:
             self.win_moves[drag["key"]] = fenetres.release(self.renderer, drag["key"], self.win_moves[drag["key"]])
+        if drag is not None and drag["key"] == "card" and drag.get("moved"):
+            self.card_save()
 
     def window_frame(self) -> None:
         """Avant le dessin : l'ecart des fenetres et celle que la souris
@@ -119,7 +180,7 @@ class WindowDrag:
         le glisser (Echap, une touche) le finit."""
         if self.win_drag is not None and self.win_drag["key"] is not None:
             if self.win_drag["key"] not in (getattr(self.renderer, "windows", None) or {}):
-                self.win_drag = None
+                self.end_window_drag()
             elif self.win_drag["key"] not in fenetres.grabbable_keys(self.renderer):
                 # Une carte a decider s'ouvre pendant le glisser (la derniere
                 # semaine, une famine) : la fenetre se pose la, et la souris
@@ -128,6 +189,8 @@ class WindowDrag:
                 self.win_drag = {"key": None}
         self.renderer.moved = self.win_moves
         self.renderer.window_hot = self.win_drag["key"] if self.win_drag is not None else self.window_under_mouse()
+        self.renderer.card_open = self.card_shown_open()
+        self.renderer.card_held = self.win_drag is not None and self.win_drag["key"] == "card" and bool(self.win_drag.get("moved"))
 
     def window_under_mouse(self):
         """La fenetre dont la barre s'attrape sous la souris, ou None (rien
@@ -137,13 +200,16 @@ class WindowDrag:
         return fenetres.grab_at(self.renderer, *pygame.mouse.get_pos())
 
 
-# Aller voir une chose (frame_spot) : la grille des places essayees (pixels),
-# et la hauteur de la fiche de la bande quand elle n'est pas encore ouverte.
+# Aller voir une chose (frame_spot) : la grille des places essayees (pixels).
 FRAME_STEP = 16
 # Les unites voisines d'une unite qu'on va voir, a tant de pixels d'elle au
 # plus, se posent aussi dans la carte libre s'il y a la place (look_band_free).
 FRAME_NEAR = 240
-FRAME_CARD_H = 340
+# Deux clics sur le titre de la fiche de la bande en moins de tant de secondes
+# la remettent a sa place ; une souris qui tremble de tant de pixels ne la
+# deplace pas (WindowDrag).
+TITLE_DOUBLE = 0.5
+TITLE_SLOP = 5
 
 
 def too_far(zoom: float, sw: int, sh: int) -> bool:
@@ -214,7 +280,11 @@ class ScreenClicks(WindowDrag):
                 # testeur A : « Voir » posait la bande contre son bord haut).
                 share = (min(right, float(box[0] + box[2])) - max(left, float(box[0]))) / max(1.0, right - left)
                 if card is True or share > 0.5:
-                    bottom = min(bottom, float(box[1]) - 8.0)
+                    # Posee en haut par le joueur (2026-12-20) : dessous.
+                    if box[1] + box[3] / 2 < (top + bottom) / 2:
+                        top = max(top, float(box[1] + box[3]) + 8.0)
+                    else:
+                        bottom = min(bottom, float(box[1]) - 8.0)
         if right - left < 220 or bottom - top < 160:
             return sw / 2.0, (HUD_HEIGHT + sh) / 2.0
         return (left + right) / 2.0, (top + bottom) / 2.0
@@ -302,8 +372,8 @@ class ScreenClicks(WindowDrag):
     def frame_obstacles(self) -> list:
         """Ce qui couvre la carte pour qui va voir (frame_spot) : le panneau
         ouvert (la ou il est), la colonne de gauche, la fiche du tutoriel, la
-        fiche de la bande a sa place (celle d'aujourd'hui, sinon sa taille
-        habituelle) et la fiche epinglee d'un lieu."""
+        fiche de la bande la ou elle est ou s'ouvrira (render_fiche.reach) et
+        la fiche epinglee d'un lieu."""
         sw, sh = self.screen.get_size()
         r = self.renderer
         out = [self.panel_box_now(sw, sh)]
@@ -311,8 +381,7 @@ class ScreenClicks(WindowDrag):
         out.append(getattr(r, "goal_box", None))
         out += [rect for key, rect in (getattr(r, "event_hits", None) or {}).items() if isinstance(key, int)]
         out.append((getattr(r, "tuto_hits", None) or {}).get("box"))
-        card = (getattr(r, "band_hits", None) or {}).get("box")
-        out.append(card if card and card[2] > 0 else band_card_box(sw, sh, FRAME_CARD_H))
+        out.append(render_fiche.reach(r))
         out.append(getattr(r, "pin_rect", None))
         # LA PILE DES NOUVELLES (2026-12-11, tour 8 bis, le testeur B : un
         # clic sur l'alerte de faim posait le repere du conseil sous la
