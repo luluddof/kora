@@ -1735,15 +1735,6 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
                 2026-11-12-rework-interfaces-serie1.txt).
 
   DEMANDE, A FAIRE ENSUITE :
-  - FICHE-BANDE  (le 2026-12-16, une image de la fiche « Bande · 40
-                personnes » en bas a gauche) : "faut pouvoir deplacer" ; "tient
-                en compte mais fait rien la". Pouvoir deplacer la fiche de
-                la bande a la souris, comme les autres fenetres (0.35.0). Elle
-                ne passe pas par fenetres.place mais par
-                render.Renderer.draw_band_card : revoir avec elle les onglets
-                a son bord, la camera qui sort la bande de dessous
-                (Play._chosen_band_free), ce qui s'empile au-dessus, et la
-                garde de la souris immobile. Rien n'est code.
   - PERSONNAGES  "des conflits de succession, ou des unions" : l'age, la
                 famille, les heritiers, des mariages qui font des epoux et
                 des enfants, des decisions qui s'y rattachent
@@ -1841,6 +1832,18 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
        publication echouerait si celle de GitHub le devenait) :
        docs/code/ajouter-un-systeme.txt, regle 4.1 « UN ESSAI NE DEPEND PAS
        DE LA VITESSE DE LA MACHINE ».
+  - DEFAUTS-0.37 ce que les testeurs de la 0.37 ont trouve et qui etait deja
+    dans la 0.36.1 (ou pas compare) :
+    1. une bataille dure peu et ne laisse pas de resume ;
+    2. la guerre se declare d'un clic, sans confirmation ;
+    3. « Aucun geste sur » alors que Reunir sauverait le clan ;
+    4. les vitesses 3, 4 et 5 se ressemblent sur une machine chargee ;
+    5. « Grenier : 75 semaines de reserve » dit ce qu'il peut tenir, pas ce
+       qu'il tient ; « Votre avantage : 0 » apres une bataille perdue ;
+    6. le bouton Village nomme un savoir deja connu ; Reunir ne dit pas son
+       prix ; l'onglet Metiers, la carte Ressources et des mots du tutoriel
+       restent obscurs pour un joueur neuf ;
+    7. la touche S coupe un village sans confirmation (elle le dit).
   Refuse (ne pas le reproposer sans raison neuve) :
   - signer l'exe (SignPath) ; la mini-carte de l'arbre ; l'eclairage de la
     chaine d'un savoir ; "dresser une pierre" ; une FIN de partie ("je ne

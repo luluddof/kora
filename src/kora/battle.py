@@ -1285,9 +1285,9 @@ def _raid_text(state: GameState, attacker: Band, defender: Band, winner: Band, m
         result = "vous l'emportez" if player_won else "vous perdez"
         return f"Accrochage avec {name(other)} : {result}."
     if attacker.tribe_id == me:
-        result = "victoire" if player_won else "echec"
+        result = "victoire" if player_won else "échec"
         return f"Raid contre {name(defender)} : {result}."
-    result = "repousse" if player_won else "vous perdez"
+    result = "repoussé" if player_won else "vous perdez"
     return f"Raid de {name(attacker)} contre vous : {result}."
 
 

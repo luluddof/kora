@@ -339,3 +339,39 @@ UN ECRAN LEGER, ET LE TEMPS NE S'ARRETE PLUS SEUL (2026-12-20)
   bouton Village qui nomme un savoir connu, Reunir qui ne dit pas son prix,
   les trous de la colonne sous la souris, l'onglet Metiers, la carte
   Ressources, des mots du tutoriel).
+
+  7.3 LE TESTEUR 2 (ne connait pas le code ; une partie avancee, an 48 a 53,
+  des villages et une guerre ; onze lancements de la nouvelle version, sept
+  de la 0.36.1). Corrige :
+  1. LE JEU S'ARRETAIT (neuf fois, en 0.36.1 aussi) : la souris sur un village
+     connu mais hors de vue. Le souvenir d'un lieu a gagne son point, la bulle
+     en attendait six valeurs (sim.hex_inspect).
+  2. UNE VICTOIRE PERDUE : « Le village est à vous » attend son choix, et une
+     troupe du vaincu detruit la sienne la semaine d'apres. Tant que la carte
+     attend, les deux peuples ne se battent pas (chiefdom.parleys, lu par
+     battle._will_fight et guerre.attack_block).
+  3. Le delai ecrit sur une carte etait faux quand une cinquieme arrivait :
+     huit cartes peuvent attendre (events.MAX_PENDING).
+  4. Une offre d'alliance d'avant la guerre, acceptee d'office, annulait sa
+     guerre sans le dire : la guerre declaree retire les offres d'amitie
+     (events._withdraw_offers), une nouvelle le dit.
+  5. Une carte qui n'a plus de sens : un seul choix garde son delai ; une
+     question de saison (« Manger les semences ? ») finit avec sa saison
+     (events.card_weeks, Event.lasts).
+  6. La famine d'un village passait en quelques secondes : son alerte reste
+     une demi-annee apres les derniers morts, avec leur nombre
+     (objectifs.DEAD_TOLD).
+  7. « D'office : Accepter l'alliance. » : avec qui ? La nouvelle prend la
+     ligne d'apres (« D'office : Vous voilà alliés des Lilimae. »).
+  8. L'alerte d'une guerre s'en allait apres huit semaines, la guerre
+     continuait : elle reste, en orange.
+  9. L'attaque : le rapport de force dit sans Alt ce qui le fait (les
+     combattants des deux camps, leur abri).
+  10. La reponse a Scinder (S, aussi sur un village) revient a l'ecran ;
+     l'aide des ordres est dans la bulle du titre de la fiche.
+  Vu en rejouant : « Raid contre Lilimae : echec » sans son accent ; deux
+  nouvelles pour un meme tributaire (« But de guerre atteint » va au Journal).
+  REJOUE par l'outil de jeu : le village hors de vue (le meme geste que le
+  testeur) ; une attaque perdue ; un village affaibli pris dans une copie de
+  sa partie, la carte laissee douze semaines, puis la touche 1.
+  Laisses de cote (deja dans la 0.36.1) : VISION, DEFAUTS-0.37.

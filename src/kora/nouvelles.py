@@ -71,6 +71,7 @@ RULES: tuple = (
     (r"^Grande fête : |ont mangé à votre table|vous ont invités à leur grande fête", JOURNAL, "ce que vous venez de décider ; les relations"),
     (r"^(Le tribut des|Tribut des|Tribut vers)", JOURNAL, "chaque mois ; l'écran Pays"),
     (r"ost arrive|^L'ost : |a rejoint l'ost", JOURNAL, "la troupe sur la carte"),
+    (r"^But de guerre atteint", JOURNAL, "la ligne d'à côté : « ils deviennent vos tributaires »"),
     (r"tributaires|^La révolte (l'emporte|éclate)|fait sécession|se révoltent : ils ne paient plus", GRAVE, "qui vous obéit change"),
     (r"^La famille .* quitte|a désormais son propre chef|est devenu le chef des chefs", ECRAN, "qui vous obéit change"),
     # --- la guerre ---------------------------------------------------------------------------
@@ -84,7 +85,7 @@ RULES: tuple = (
     (r"^Repli terminé|^Pas de guerre déclarée", ECRAN, "votre bande attend un ordre"),
     (r"appelle l'ost", ECRAN, "votre troupe part sans vous"),
     (r"rejetez le joug|^Vous affranchissez", JOURNAL, "ce que vous venez de faire"),
-    (r"vous affranchissent|^La guerre avec les .* s'(achève|éteint)|^But de guerre atteint", GRAVE, "une guerre finie"),
+    (r"vous affranchissent|^La guerre avec les .* s'(achève|éteint)", GRAVE, "une guerre finie"),
     # --- les autres peuples ------------------------------------------------------------------
     (r"ont été aperçus|ont un nouveau chef|^Chez les |se fondent (en eux|dans les)|droit sur leur succession|^Un motif de guerre", JOURNAL, "la carte, l'écran Peuples"),
     (r"^Premier contact avec", ECRAN, "un peuple de plus à qui parler"),
