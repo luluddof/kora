@@ -16,6 +16,10 @@ Des retours, un bug, une idée ? **Le Discord du jeu** : https://discord.gg/94E9
   détail partout.
 - **Chaque chose se dit à un seul endroit** : l'alerte d'une famine compte ses morts ; « rien à l'étude » n'est plus
   que sur le bouton des savoirs ; le Journal garde tout.
+- **La guerre vous attend aussi** : un village pris, personne ne se bat tant que vous n'avez pas choisi son sort ; une
+  guerre déclarée retire les offres d'amitié de l'ennemi (une vieille alliance ne l'annule plus en silence) ; l'aperçu
+  d'une attaque montre les combattants et l'abri de l'ennemi.
+- **Un arrêt brutal corrigé** : la souris sur un village connu mais hors de vue fermait le jeu.
 
 ## Dans la 0.36 : les gestes font ce qu'ils montrent
 
