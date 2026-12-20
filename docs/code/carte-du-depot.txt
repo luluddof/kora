@@ -865,7 +865,7 @@ ETAGE -  l'interface (pygame)
       still_click, drawn, apart, is_moved, under, home, covers, backdrop,
       grabbable_keys, grab_at, forget, release, grip_rect, draw_grips, cursor
     constantes : BAR_H, VEILED, KEPT, SKIP, FAR, STILL_PX, STILL_GONE,
-      STILL_NOTE, STILL_NOTES
+      STILL_NOTE, STILL_NOTES, IMAGE_MOST, STALL_MOST
 
   glisse.py
     LE GLISSEMENT (le monde sans grille, 0.27.0 ; sa demande du 2026-11-09 :

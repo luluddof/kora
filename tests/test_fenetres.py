@@ -828,7 +828,8 @@ def test_a_frozen_image_is_not_a_closed_window(monkeypatch):
     partie de l'ecran pendant ce meme temps, en images ordinaires, elle l'est."""
     ticks = [5000]
     monkeypatch.setattr(pygame.time, "get_ticks", lambda: ticks[0])
-    pygame.mouse.set_pos((50, 50))
+    monkeypatch.setattr(fenetres, "_now", fenetres._window_clock)  # la sienne, meme sous machine_rapide
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (50, 50))
     box = (0, 0, 200, 200)
 
     def image(ms, draw=True):
@@ -845,9 +846,9 @@ def test_a_frozen_image_is_not_a_closed_window(monkeypatch):
     for _ in range(int(fenetres.STILL_GONE * 1000) // 16 + 4):
         image(16, draw=False)
     image(16)
-    assert fenetres.still("essai"), "fermee, puis rouverte sous la souris"
+    assert fenetres.still("essai"), "fermée, puis rouverte sous la souris"
     image(10000, draw=False)
     fenetres._STILL.clear()
     image(16)
-    assert fenetres.still("essai"), "un autre ecran, dix secondes"
+    assert fenetres.still("essai"), "un autre écran, dix secondes"
     fenetres.release_still()
