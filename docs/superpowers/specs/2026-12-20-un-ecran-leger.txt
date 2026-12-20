@@ -1,0 +1,51 @@
+UN ECRAN LEGER, ET LE TEMPS NE S'ARRETE PLUS SEUL (2026-12-20)
+==============================================================
+
+0. SA DEMANDE (mot pour mot, le 2026-12-20, apres avoir joue la 0.36.1)
+  - "au final la pause par event c'est juste frustrant mieux vaux que les
+    joueur quand ca va vite font la pause par eux meme."
+  - "sinon fait ca" : la fiche de la bande qu'on peut deplacer (FICHE-BANDE,
+    demandee le 2026-12-16).
+  - "aussi la les pop up et interface de description prennent trop de place
+    on s'y perd un peu niveau visuel on dirait un site couvert de pub
+    tellement c'est surchargee"
+
+1. CE QU'ON VOIT DANS SA PARTIE (partie-20261216, an 7 sem. 49, 1536 x 864)
+  Les panneaux cachent environ 29 % de la carte (34 % avec la bulle du sol) :
+  - la fiche de la bande 570 x 335 (15 % a elle seule), dont 4 lignes de texte
+    et 10 boutons, la plupart eteints ;
+  - la bulle du sol 360 x 185, 8 lignes, des que la souris touche la carte ;
+  - quatre nouvelles en bas a droite (345 x 90 pour la plus grande) ;
+  - « Le chemin du premier village » 285 x 150, toujours deplie ;
+  - les alertes, la carte a decider, « Carte : Influence » 270 x 32.
+  Et la MEME CHOSE est dite partout a la fois :
+  - « rien a l'etude » a six endroits : le bouton orange de la barre, l'onglet
+    Savoirs allume, l'alerte, la nouvelle, l'etiquette de pause, le cadre ;
+  - un savoir appris : deux nouvelles ; une saison : deux nouvelles et la
+    barre ; une carte a decider : la colonne, une nouvelle, l'etiquette.
+
+2. LES PRINCIPES (ils valent pour tout ce chantier et la suite)
+  A. LA CARTE D'ABORD. Au repos, une bande choisie, dans sa partie a
+     1536 x 864 : l'interface (hors la barre du haut) couvre 12 % de la carte
+     au plus (avant : 29 %). Se mesure (des rectangles dessines), se teste.
+  B. UNE CHOSE, UN ENDROIT. Un fait est dit a UN endroit de l'ecran. Une
+     nouvelle ne redit pas ce qu'une alerte, la barre ou la colonne montre.
+  C. COURT, PUIS LE DETAIL SI ON LE DEMANDE. Une ligne ; le detail vient par
+     un geste (survoler, deplier, Alt), jamais de lui-meme. Le Journal garde
+     tout : on retire de l'ecran, on ne perd rien.
+  D. LE JOUEUR TIENT LE TEMPS. Rien n'arrete le temps a sa place.
+  E. CE QU'IL REGLE RESTE REGLE : la place et la taille d'une fiche, ce qu'il
+     a plie, se gardent d'une partie a l'autre (reglages.json).
+
+3. LES TROIS PARTS (une branche chacune ; chaque part ecrit sa section ici)
+  P. LES PAUSES (essai/sans-arret) : section 4.
+  F. LA FICHE DE LA BANDE, petite et deplacable (essai/fiche) : section 5.
+  E. L'ECRAN : bulles, nouvelles, colonne, chemin (essai/ecran) : section 6.
+
+4. LES PAUSES (a ecrire)
+
+5. LA FICHE DE LA BANDE (a ecrire)
+
+6. L'ECRAN (a ecrire)
+
+7. ASSEMBLE, JOUE (a ecrire)

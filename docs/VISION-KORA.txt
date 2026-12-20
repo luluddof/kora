@@ -1,7 +1,7 @@
 KORA - LA VISION DU JEU (document de reference)
 ===============================================
 Tenu a jour a chaque chantier. A LIRE EN ENTIER avant de toucher au jeu.
-Derniere mise a jour : 2026-12-13.
+Derniere mise a jour : 2026-12-20.
 
 Ce document dit CE QUE LE JOUEUR (l'auteur du jeu) VEUT. Les specs de
 docs/superpowers/specs/ disent comment chaque chantier a ete fait ; la
@@ -1511,6 +1511,17 @@ lente, bandes dessinees petites a taille fixe.
     met a part, gc.freeze, n'etait jamais rendu) ; des essais du tutoriel
     echouaient selon l'ordre de la suite (la souris laissee sur le Suivant
     du precedent) : chaque essai part la souris au coin.
+
+  2026-12-20 - LE TEMPS NE S'ARRETE PLUS SEUL, UN ECRAN LEGER (en cours)
+  - "au final la pause par event c'est juste frustrant mieux vaux que les
+    joueur quand ca va vite font la pause par eux meme" : plus d'arret venu
+    seul (il renverse le choix du 2026-12-08).
+  - "faut pouvoir deplacer" la fiche de la bande (le 2026-12-16), "sinon
+    fait ca" (le 2026-12-20).
+  - "les pop up et interface de description prennent trop de place [...] on
+    dirait un site couvert de pub tellement c'est surchargee" : la carte
+    d'abord, une chose a un seul endroit, le detail sur demande
+    (2026-12-20-un-ecran-leger.txt).
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
