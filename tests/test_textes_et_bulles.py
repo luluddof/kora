@@ -377,6 +377,8 @@ def test_the_goal_tech_name_has_the_size_of_its_neighbours():
 def test_a_click_on_the_goal_step_opens_the_tree_on_its_tech():
     st, play = _play()
     play.side_panel = None
+    # Le chemin est plie par defaut (2026-12-20) : un clic le deplie.
+    _click(play, _center(play.renderer.goal_hits["toggle"]))
     _frames(play, 3)
     key = f"tech:{objectifs.CAMP_TECH}"
     hits = play.renderer.goal_hits
@@ -570,8 +572,12 @@ def test_the_food_tip_of_the_top_bar_gives_only_possible_gestures():
         if b.tribe_id == st.viewer:
             b.stock = 0.0
     st.__dict__.pop("_objectifs", None)
-    tip = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")["tip"]
-    text = " ".join(line for line, _c, _r in tip)
+    # Courte : le total et les bandes en danger ; Alt tenu ("tip_all") :
+    # toutes (2026-12-20).
+    food_bar = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
+    short = " ".join(line for line, _c, _r in food_bar["tip"])
+    text = " ".join(line for line, _c, _r in food_bar["tip_all"])
+    assert "rationnez" not in short and "achetez" not in short, short
     assert "rationnez" not in text and "achetez" not in text, text
     # Une ligne par bande, et sous chaque bande menacee ses morts et son geste
     # en peu de mots (2026-12-11, huitieme tour : la phrase entiere est dans

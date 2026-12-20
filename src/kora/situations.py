@@ -1555,42 +1555,6 @@ def disette_shown_parts(state, tid: int) -> tuple[str, str]:
     return disette_parts(state, tid, lambda b: provisions(state, b))
 
 
-def disette_news(state, tid: int) -> tuple[list, str]:
-    """LA NOUVELLE « DISETTE » TIENT SUR SA LIGNE, QUELLE QUE SOIT LA PLACE
-    (2026-12-12, le testeur de non-regression 2 : « Disette : Nemaemae, −13
-    en hiver ; Nearsen, −11… », coupee en bas a droite des qu'elle nommait
-    deux bandes ; en 0.35.0 elle n'en nommait qu'une et tenait) : des
-    donnees, pas des phrases. (les formes de la ligne, de la plus longue a
-    la plus courte ; le detail), d'apres la prevision de l'ecran ; ([], "")
-    sans risque. Une bande : « Disette : le clan de Diar, −13 en hiver »,
-    puis sans « le clan de », puis sans le moment ; plusieurs : « Disette :
-    2 bandes, −24 en hiver » (leurs morts ; le moment s'il est le meme pour
-    toutes, sinon « à venir »), puis « Disette : 2 bandes, −24 ». L'ecran
-    prend la premiere qui tient (Renderer.draw_toasts). Le detail, bande par
-    bande (food_warning_text : qui, quand, combien, le conseil), dans la
-    bulle. Le journal garde sa ligne qui nomme chaque bande (disette_parts) :
-    il passe a la ligne."""
-    forecast_of = lambda b: provisions(state, b)  # noqa: E731
-    hits = disette_hits(state, tid, forecast_of)
-    head, text = disette_parts(state, tid, forecast_of, hits)
-    if not text:
-        return [], ""
-    if len(hits) < 2:
-        line = f"{DISETTE_HEAD}{head}"
-        forms = [line, short_who(line)]
-        if hits:
-            _band, prov = hits[0]
-            dead = prov.get("dead") or 0
-            if dead:
-                forms.append(short_who(f"{DISETTE_HEAD}{francais.relire(food_warning_head(state, _band, prov).rsplit(', ', 1)[0])}, −{dead}"))
-        return list(dict.fromkeys(forms)), text
-    dead = sum(int(prov.get("dead") or 0) for _b, prov in hits)
-    moments = {loss_words(prov).split(" ", 1)[1] if " " in loss_words(prov) else "" for _b, prov in hits}
-    moment = moments.pop() if len(moments) == 1 else "à venir"
-    count = f"{DISETTE_HEAD}{len(hits)} bandes, −{dead}"
-    return [f"{count} {moment}".rstrip(), count], text
-
-
 def disette_shown(state, tid: int) -> str:
     """Le risque de disette tel que l'ecran le montre (le medaillon du
     bandeau : render_situations) : la prevision de l'ecran (bands.provisions),

@@ -106,6 +106,7 @@ from src.kora.layout import (
 from src.kora.render_panels import army_ready, commerce_ready, wars_ready
 from src.kora.render_situations import banner_hit
 from src.kora import render_objectifs
+from src.kora.persist import load_prefs, save_prefs
 from src.kora.sim import hex_inspect
 from src.kora.types import Hex
 from src.kora.bands import stock_max, unit_word
@@ -1493,7 +1494,10 @@ class MapInput:
                 self.open_tree(goal[5:])
                 return None
             if goal is not None:
-                self.ui["goal_folded"] = not self.ui.get("goal_folded")
+                # Plie ou deplie, il le reste d'une partie a l'autre
+                # (reglages.json : 2026-12-20, ce qu'il regle reste regle).
+                self.ui["goal_folded"] = not self.ui.get("goal_folded", True)
+                save_prefs(load_prefs() | {render_objectifs.FOLD_PREF: self.ui["goal_folded"]})
                 return None
             card_uid = next(
                 (uid for uid, rect in self.renderer.event_hits.items() if isinstance(uid, int)

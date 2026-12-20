@@ -22,6 +22,7 @@ look.country_color ; ce qui se voit d'un joueur par state.viewer.
 from __future__ import annotations
 
 import math
+import re
 import time
 
 import numpy as np
@@ -91,7 +92,7 @@ from src.kora import (
     turning,
     theme,
 )
-from src.kora.sim import band_count_line, band_hunger, band_lines, band_slot_order, band_summary, fight_lines, hex_inspect, inspect_lines
+from src.kora.sim import band_count_line, band_hunger, band_lines, band_slot_order, band_summary, fight_lines, hex_inspect, hover_lines, inspect_lines
 from src.kora.bands import costs_of, forecast_rev, provisions, provisions_steps, stock_sense, unit_word
 from src.kora import situations as _situations
 from src.kora import memory
@@ -187,6 +188,7 @@ from src.kora.layout import (  # noqa: F401
     map_mode_hit,
     map_mode_layout,
     MAP_BUTTON_H,
+    MAP_LIST_W,
     menu_hit,
     menu_layout,
     min_zoom_for,
@@ -363,9 +365,11 @@ FADE_FRAMES = 6
 # l'image dure deja plus que PREFETCH_SLOW (la partie tourne vite).
 PREFETCH_BUDGET = 0.004
 PREFETCH_SLOW = 0.030
-# La fiche de survol revient apres un geste quand la souris s'est arretee
-# tant de secondes.
-HOVER_REST = 0.25
+# La bulle du sol (et le rapport de force) vient quand la souris s'est posee
+# tant de secondes (Renderer.hover_ready)...
+HOVER_REST = 0.35
+# ... posee : elle n'a pas bouge de plus de tant de pixels (une main tremble).
+HOVER_STILL = 4
 QUICK_HOLE_MIN = 600
 
 
@@ -487,7 +491,6 @@ class Renderer:
         # La fiche de survol : placee (draw_inspect), dessinee par-dessus
         # (draw_hover) ; retenue pendant un geste, jusqu'a un repos de la souris.
         self._hover_card = None
-        self._hover_held = False
         self._hover_mouse = None
         self._hover_since = 0.0
         # Le mode Commerce : sa geometrie par vue (_trade_view), les deux
@@ -2617,10 +2620,14 @@ class Renderer:
         names = dict(MAP_MODES)
         current, _hint = split_hint(names.get(self.map_mode, "Relief"))
         bx, by, bw, bh = layout["button"]
-        theme.button(self.screen, layout["button"], f"Carte : {current}", "second", True, _contains(layout["button"], mx, my),
-                     icon_key=MAP_MODE_ICONS.get(self.map_mode, "relief"), role="bouton_petit", active=self.mode_menu_open)
+        # Petit (2026-12-20) : l'icone et le nom de la carte ; sa liste au clic.
+        over = _contains(layout["button"], mx, my)
+        theme.panel(self.screen, layout["button"], "carte_choisie" if self.mode_menu_open else "carte_survol" if over else "carte")
+        col = C.os if over or self.mode_menu_open else C.lin
+        self.screen.blit(theme.icon(MAP_MODE_ICONS.get(self.map_mode, "relief"), 18, col), (bx + 9, by + (bh - 18) // 2))
+        theme.text(self.screen, current, "bouton_petit", col, (bx + 33, by + (bh - theme.font("bouton_petit").get_height()) // 2), bw - 52)
         # Une petite fleche : vers le haut, la liste s'ouvre au-dessus.
-        ax, ay = bx + bw - 16, by + bh // 2
+        ax, ay = bx + bw - 13, by + bh // 2
         tip = -4 if not self.mode_menu_open else 4
         pygame.draw.polygon(self.screen, C.ocre_jaune, [(ax - 5, ay - tip // 2), (ax + 5, ay - tip // 2), (ax, ay + tip)])
         if self.map_mode == "commerce":
@@ -2652,7 +2659,8 @@ class Renderer:
         if not layout or not layout.get("items"):
             return
         mx, my = pygame.mouse.get_pos()
-        bx, by, bw, _bh = layout["button"]
+        bx, by, _bw, _bh = layout["button"]
+        bw = MAP_LIST_W
         first = min(r_[1] for r_ in layout["items"].values())
         theme.panel(self.screen, (bx - 4, first - 6, bw + 8, by - first + 4), "infobulle")
         self.cover.append((bx - 4, first - 6, bw + 8, by - first + 4))
@@ -3370,12 +3378,12 @@ class Renderer:
         kind = "carte_choisie" if opened else ("carte_survol" if hover else "carte")
         theme.panel(self.screen, rect, kind)
         col = C.braise if (ready and not opened) else (C.ocre_jaune if opened else (C.os if hover else C.lin))
-        isz = 28
-        self.screen.blit(theme.icon(icon_key or "feu", isz, col), (tx + (tw - isz) // 2, ty + 8))
+        isz = 24
+        self.screen.blit(theme.icon(icon_key or "feu", isz, col), (tx + (tw - isz) // 2, ty + 6))
         f = theme.font("onglet")
         name = theme.fit(f, label, tw - 4)
         img = f.render(name, True, col)
-        self.screen.blit(img, (tx + (tw - img.get_width()) // 2, ty + th - img.get_height() - 7))
+        self.screen.blit(img, (tx + (tw - img.get_width()) // 2, ty + th - img.get_height() - 5))
         if name != label:
             theme.cut_at(self.screen, rect, label)
         if opened:
@@ -3439,26 +3447,31 @@ class Renderer:
         if panel == "journal":
             draw_journal(self, state, layout, log_filter, log_newest, ui)
         player = state.tribes.get(state.viewer)
-        idle = player is not None and not player.learning
-        ready = idle and learnable_now(state)
+        # UNE CHOSE, UN ENDROIT (2026-12-20) : un onglet ne brille plus pour ce
+        # que l'ecran dit deja (un savoir a choisir : le bouton de la barre ;
+        # une guerre, une solde, un clan qui part, un village agite : leur
+        # alerte, qui mene au meme endroit). Il brille pour ce que rien
+        # d'autre ne dit : une decision prete, une route, la base des nombres,
+        # un clan qui n'obeit plus.
+        said = {str(a["key"]).split(":")[0] for a in _objectifs.alertes(state)}
         tabs = layout["tabs"]
-        self._draw_tab(tabs["savoirs"], "Savoirs", panel == "savoirs", ready, "savoir")
+        self._draw_tab(tabs["savoirs"], "Savoirs", panel == "savoirs", False, "savoir")
         if player is not None and player.learning and player.learning in tech.TECHS:
             # Avancement du savoir en cours, en bas de la pastille.
             tx, ty, tw, th = tabs["savoirs"]
             done = render_tech.shown_study(state, player.id, player.learning)[0]
             theme.bar(self.screen, (tx + 8, ty + th - 6, tw - 16, 4), min(1.0, done), C.savoir)
         label = render_panels.tribe_tab_label(state)
-        self._draw_tab(tabs["tribu"], label, panel == "tribu", render_panels.tribe_alert(state), "tribu" if label == "Tribu" else "village")
+        self._draw_tab(tabs["tribu"], label, panel == "tribu", render_panels.tribe_alert(state) and not said & {"part", "agite"}, "tribu" if label == "Tribu" else "village")
         self._draw_tab(tabs["peuples"], "Peuples", panel == "peuples", False, "peuples")
         if "decisions" in tabs:
             self._draw_tab(tabs["decisions"], "Décisions", bool(ui.get("decisions_open")), render_decisions.decisions_alert(self, state, ui), "couronne")
         if "guerres" in tabs:
-            self._draw_tab(tabs["guerres"], "Guerre", bool(ui.get("wars_open")), render_panels.wars_alert(state), "combat")
+            self._draw_tab(tabs["guerres"], "Guerre", bool(ui.get("wars_open")), False, "combat")
         if "commerce" in tabs:
             self._draw_tab(tabs["commerce"], "Commerce", bool(ui.get("trade_open")), render_panels.commerce_alert(state), "commerce")
         if "tresor" in tabs:
-            self._draw_tab(tabs["tresor"], "Trésor", bool(ui.get("treasury_open")), render_panels.treasury_alert(state), "tresor")
+            self._draw_tab(tabs["tresor"], "Trésor", bool(ui.get("treasury_open")), False, "tresor")
         if "pays" in tabs:
             tribe_ = state.tribes.get(state.viewer)
             waiting = tribe_ is not None and laws.known(state, state.viewer, "base") and not tribe_.base
@@ -3531,12 +3544,14 @@ class Renderer:
 
     def draw_toasts(self, toasts: list, top: int = 0) -> None:
         """Les nouvelles : en bas a droite, dans un bloc invisible
-        (toast_box) ; chacune une petite dalle qui glisse et s'eclaire, une
-        icone par genre ; un texte long revient a la ligne et reste dans le
-        bloc. La plus recente en bas. Un clic sur une nouvelle situee y
-        emmene ; sur une nouvelle qui porte une action (la recherche qui
-        attend : partie.Play._research_news), il la fait. Chacune s'efface a
-        la fin de sa vie ("life", 4 secondes sinon)."""
+        (toast_box) ; deux au plus (partie.MAX_TOASTS), UNE LIGNE chacune
+        (2026-12-20 : « on dirait un site couvert de pub » ; avant, jusqu'a
+        dix lignes) : la premiere de ses formes qui tient (nouvelles.forms),
+        le texte entier dans sa bulle. La reponse a un geste du joueur
+        (Play.toast, sans formes) : deux lignes au plus. La plus recente en
+        bas. Un clic sur une nouvelle situee y emmene ; sur une nouvelle qui
+        porte une action (un savoir : l'arbre), il la fait. Chacune s'efface
+        a la fin de sa vie ("life", 4 secondes sinon)."""
         self.toast_hits = []
         self.toast_rects = []
         self.toasts_held = False
@@ -3551,10 +3566,6 @@ class Renderer:
         bx, by, bw, bh = toast_box(w, h, panel, card)
         f = theme.font("petit")
         line_h = f.get_linesize()
-        # Une nouvelle longue prend la place du bloc (2026-12-08, le testeur :
-        # « Remplissez la réserve avant l'hiv… » coupee a 6 lignes, le bloc
-        # vide au-dessus) : TOAST_LINES lignes au plus.
-        most = max(3, min(TOAST_LINES, (bh - 12) // max(1, line_h)))
         shown = []
         for toast in toasts:
             age = float(toast.get("age", 0.0))
@@ -3565,19 +3576,15 @@ class Renderer:
             placed = toast.get("hex") is not None or bool(toast.get("action"))
             text_w = bw - 52 - (22 if placed else 0)
             text = str(toast.get("text", ""))
-            # UNE NOUVELLE QUI A UN DETAIL TIENT EN UNE LIGNE (2026-12-10, tour
-            # 7, le testeur : le risque de disette en cinq lignes) : le detail
-            # se lit au survol (plus bas : theme.cut_at).
-            lines_max = 1 if toast.get("tip") else most
             forms = toast.get("forms") or ()
+            lines_max = 1 if forms else TOAST_LINES
             if forms:
                 # SES FORMES, LA PREMIERE QUI TIENT (2026-12-12, le testeur de
                 # non-regression 2 : « Disette : Nemaemae, −13 en hiver ;
-                # Nearsen, −11… ») : situations.disette_news.
-                text = next((s for s in forms if f.size(s)[0] <= text_w), forms[-1])
-            elif lines_max == 1 and f.size(text)[0] > text_w:
-                # Trop longue (un nom long) : sans "le clan de" (situations.short_who).
-                text = _situations.short_who(text)
+                # Nearsen, −11… ») : nouvelles.forms ; jamais un mot coupe
+                # tant qu'une forme tient ; sans « le clan de » au besoin.
+                tries = list(forms) + [_situations.short_who(s) for s in forms]
+                text = next((s for s in tries if f.size(s)[0] <= text_w), tries[-1])
             # Les lignes d'une nouvelle, gardees (une memoire bornee) : la
             # couper a chaque image coutait, le jeu tournant, plus que tout
             # le reste de ce qu'elle dessine.
@@ -3660,11 +3667,12 @@ class Renderer:
             layer.set_alpha(int(255 * fade * (0.35 + 0.65 * come)))
             self.screen.blit(layer, (x - 6, y - 3))
             tip = str(toast.get("tip") or "")
-            if lines and lines[-1].endswith("…"):
+            full = str(toast.get("text", ""))
+            if lines and (lines[-1].endswith("…") or (toast.get("forms") and lines[0] != full)):
                 # La ligne entiere, puis le detail : une phrase finie avant
                 # l'autre (2026-12-12, le testeur de non-regression 2 : « −11
                 # en hiver Le clan de Nemaemae : … », le point manquait).
-                theme.cut_at(self.screen, (x, y, cw, th), sentence_then(str(toast.get("text", "")), tip))
+                theme.cut_at(self.screen, (x, y, cw, th), sentence_then(full, tip))
             elif tip:
                 theme.cut_at(self.screen, (x, y, cw, th), tip)
             # Ce qui se voit (coupe au bord du bloc pendant qu'elle glisse) :
@@ -3724,18 +3732,13 @@ class Renderer:
         """Avant l'attaque (orders.attack_preview) : une fiche a cote de la
         souris ; le rapport en tete, en couleur ; ce qui l'empeche en rouge."""
         mx, my = fenetres.pointer()
-        tones = {"bon": C.bon, "mauvais": C.mauvais, "alerte": C.alerte, "note": C.lin}
-        lines = [(preview["title"], C.os, "petit_gras")]
-        if preview.get("blocked"):
-            lines.append((preview["blocked"], C.mauvais, "petit_gras"))
-        for i, (text, tone) in enumerate(preview["rows"]):
-            lines.append((text, tones.get(tone, C.lin), "petit_gras" if i == 0 else "petit"))
+        lines = preview_rows(preview, theme.detail())
         # Jamais sur l'etranger vise (la souris), ni sur vos bandes, ni sur
         # les panneaux s'il y a mieux (la meme regle que la fiche d'une case).
         shun = self.cover_rects()
         self.hover_rect = theme.tooltip(
-            self.screen, lines, mx + 18, my + 18, 430, near=(mx, my), shun=shun,
-            keep=getattr(self, "keep_rects", ()), top=HUD_HEIGHT + 8, hard=self.hard_rects(),
+            self.screen, lines, mx + 18, my + 18, 430 if theme.detail() else 330, near=(mx, my), shun=shun,
+            keep=getattr(self, "keep_rects", ()), top=HUD_HEIGHT + 8, hard=self.hard_rects(), most=None,
         )
 
     def draw_engine(self, rows: list) -> None:
@@ -3779,12 +3782,12 @@ class Renderer:
                 continue
             if any(theme.overlap(box, b) for b in busy if b and len(b) == 4):
                 continue
-            self.engine_box = theme.tooltip(self.screen, lines, box[0], box[1], 360)
+            self.engine_box = theme.tooltip(self.screen, lines, box[0], box[1], 360, most=None)
             return
         # La toile de l'arbre (render_tech : lay["view"], a l'ecran).
         view = ((getattr(self, "side_hits", None) or {}).get("tech") or {}).get("view")
         if view and view[2] >= tw + 16 and view[3] >= th + 16:
-            self.engine_box = theme.tooltip(self.screen, lines, view[0] + 8, view[1] + view[3] - th - 8, 360)
+            self.engine_box = theme.tooltip(self.screen, lines, view[0] + 8, view[1] + view[3] - th - 8, 360, most=None)
             return
         self.engine_box = None
 
@@ -3794,7 +3797,7 @@ class Renderer:
         w, h = self.screen.get_size()
         self.pin_rect = None
         if pin_info:
-            pin_lines = self._wrapped(inspect_lines(pin_info), 270)
+            pin_lines = self._wrapped(self._inspect_lines(pin_info), 270)
             # Une ligne de plus : comment l'oter (2026-12-03, deux testeurs :
             # l'encadre restait en bas a gauche sans dire pourquoi).
             ph = 18 + 24 + 18 * max(0, len(pin_lines) - 1) + 20
@@ -3830,43 +3833,90 @@ class Renderer:
         # La fiche de survol se dessine plus tard (draw_hover), par-dessus
         # les fiches de la carte.
         self._hover_card = None
+        if not self.hover_ready() or not hover_info:
+            return
+        if pin_info is not None and hover_info.get("hex") == pin_info.get("hex"):
+            return
+        mx, my = pygame.mouse.get_pos()
+        if theme.detail():
+            self._hover_card = (hover_info, mx, my, *self._full_card_size(hover_info))
+            return
+        self._hover_card = (hover_info, mx, my, *self._short_card(hover_info))
+
+    def _short_card(self, info, at=None) -> tuple[int, int]:
+        """La bulle courte d'un lieu (sim.hover_lines) : deux ou trois lignes,
+        ce que couterait d'y aller en deux pastilles, « Alt : détail » au bout
+        de la derniere. Sa taille (largeur, hauteur) ; at (x, y) : dessinee
+        la."""
+        title, *rest = hover_lines(info)
+        chips = hover_chips(info.get("go"))
+        f0, f1 = theme.font("petit_gras"), theme.font("mini")
+        tail = f1.size(HOVER_MORE)[0]
+        widths = [f0.size(title)[0]] + [f1.size(line)[0] for line in rest]
+        if chips:
+            widths.append(sum(theme.font("mini_gras").size(label)[0] + 36 for _i, label, _t in chips) - 6)
+        if len(widths) == 1:
+            # Le sol seul, rien ni personne : le renvoi sous lui.
+            widths.append(-14)
+        widths[-1] += tail + 14
+        w = min(INSPECT_MAX_W, max(widths) + 22)
+        h = 12 + 19 + 17 * len(rest) + (22 if chips else 0) + (17 if len(rest) + len(chips) == 0 else 0)
+        if at is None:
+            return w, h
+        x, y = at
+        theme.panel(self.screen, (x, y, w, h), "infobulle")
+        theme.text(self.screen, title, "petit_gras", C.os, (x + 11, y + 6), w - 18)
+        yy = y + 6 + 19
+        for k, line in enumerate(rest):
+            last = k == len(rest) - 1 and not chips
+            theme.text(self.screen, line, "mini", C.lin, (x + 11, yy), w - 22 - (tail + 10 if last else 0))
+            yy += 17
+        if chips:
+            draw_chips(self.screen, chips, x + 11, yy + 1, w - 22 - tail - 8)
+            yy += 22
+        theme.text(self.screen, HOVER_MORE, "mini", C.eteint, (x + w - 11 - tail, y + h - 6 - 17))
+        return w, h
+
+    def hover_ready(self) -> bool:
+        """LA BULLE DU SOL ATTEND QUE LA SOURIS SE POSE (2026-12-20 : elle
+        s'ouvrait sous chaque pas de la souris) : HOVER_REST secondes sans
+        bouger de plus de HOVER_STILL pixels ; elle s'en va des que la souris
+        repart. Jamais pendant un geste de la camera (la main tient la carte).
+        Alt tenu : tout de suite, et elle suit."""
         mouse = pygame.mouse.get_pos()
-        now = time.perf_counter()
-        if mouse != self._hover_mouse:
+        now = getattr(self, "ui_now", None)
+        if now is None:
+            now = time.perf_counter()
+        at = self._hover_mouse
+        if self.camera_busy or at is None or abs(mouse[0] - at[0]) + abs(mouse[1] - at[1]) > HOVER_STILL:
             self._hover_mouse, self._hover_since = mouse, now
         if self.camera_busy:
-            # La main tient la carte (ou la camera glisse) : pas de fiche qui
-            # suit la souris et cache ce qu'on deplace ; elle revient apres un
-            # court repos de la souris (HOVER_REST).
-            self._hover_held = True
-        elif self._hover_held and now - self._hover_since >= HOVER_REST:
-            self._hover_held = False
-        if self._hover_held:
-            return
-        if hover_info and (pin_info is None or hover_info.get("hex") != pin_info.get("hex")):
-            mx, my = mouse
-            lines = self._inspect_lines(hover_info)
-            f0, f1 = theme.font("h3"), theme.font("petit")
-            # Une fiche de survol ne s'elargit pas au-dela d'INSPECT_MAX_W :
-            # une ligne trop longue passe a la ligne.
-            key = ("largeur", tuple(lines), f0, f1)
-            tw = self._wrap_memo.get(key)
-            if tw is None:
-                tw = min(INSPECT_MAX_W, max([f0.size(lines[0])[0]] + [f1.size(line)[0] for line in lines[1:]]) + 30)
-                self._memo(key, tw)
-            th = 18 + 24 + 18 * max(0, len(self._wrapped(lines, tw)) - 1)
-            go = hover_info.get("go")
-            if go:
-                # CE QUE COUTERAIT D'Y ALLER (objectifs.march_chips) : une rangee
-                # de pastilles sous le titre.
-                fg = theme.font("mini_gras")
-                head_w = fg.size(hover_info.get("go_head", "Y aller"))[0] + 10
-                chips_w = head_w + sum(fg.size(label)[0] + 36 for _i, label, _t in go)
-                tw = max(tw, min(INSPECT_MAX_W + 120, chips_w + 30))
-                # Elles passent a la ligne plutot que de se couper (2026-12-11,
-                # tour 8 bis, le testeur A : « campem… »).
-                th += 24 + 22 * (len(chip_rows(go, tw - 28 - head_w)) - 1)
-            self._hover_card = (hover_info, mx, my, tw, th)
+            return False
+        return theme.detail() or now - self._hover_since >= HOVER_REST
+
+    def _full_card_size(self, info) -> tuple[int, int]:
+        """La taille de la bulle entiere d'un lieu (Alt tenu)."""
+        lines = self._inspect_lines(info)
+        f0, f1 = theme.font("h3"), theme.font("petit")
+        # Elle ne s'elargit pas au-dela d'INSPECT_MAX_W : une ligne trop longue
+        # passe a la ligne.
+        key = ("largeur", tuple(lines), f0, f1)
+        tw = self._wrap_memo.get(key)
+        if tw is None:
+            tw = min(INSPECT_MAX_W, max([f0.size(lines[0])[0]] + [f1.size(line)[0] for line in lines[1:]]) + 30)
+            self._memo(key, tw)
+        th = 18 + 24 + 18 * max(0, len(self._wrapped(lines, tw)) - 1)
+        go = info.get("go")
+        if go:
+            # CE QUE COUTERAIT D'Y ALLER (objectifs.march_chips) : une rangee
+            # de pastilles sous le titre ; elles passent a la ligne plutot que
+            # de se couper (2026-12-11, tour 8 bis, le testeur A : « campem… »).
+            fg = theme.font("mini_gras")
+            head_w = fg.size(info.get("go_head", "Y aller"))[0] + 10
+            chips_w = head_w + sum(fg.size(label)[0] + 36 for _i, label, _t in go)
+            tw = max(tw, min(INSPECT_MAX_W + 120, chips_w + 30))
+            th += 24 + 22 * (len(chip_rows(go, tw - 28 - head_w)) - 1)
+        return tw, th
 
     def _draw_pin_close(self, rect) -> None:
         """La croix de la fiche epinglee, et ce qui l'ote (un clic, Echap)."""
@@ -3936,13 +3986,21 @@ class Renderer:
             # couvre l'ecran) : pas de fiche, plutot qu'une fiche sur lui.
             if not any(theme.overlap((tx, ty, tw, th), r) for r in self.panel_rects()):
                 self.hover_rect = (tx, ty, tw, th)
-                self._draw_inspect_card(info, tx, ty, tw, th, pinned=False)
+                if theme.detail():
+                    self._draw_inspect_card(info, tx, ty, tw, th, pinned=False)
+                else:
+                    self._short_card(info, (tx, ty))
         preview = getattr(self, "_attack_preview", None)
-        if preview:
+        if preview and self.hover_ready():
             self.draw_attack_preview(preview)
 
     def _inspect_lines(self, info: dict) -> list[str]:
-        return inspect_lines(info)
+        """Le detail d'un lieu (sim.inspect_lines), sans la saison quand la
+        barre dit la meme (2026-12-20 : une chose, un endroit)."""
+        lines = inspect_lines(info)
+        shown = ((getattr(self, "hud_hits", None) or {}).get("season_shown") or (None,))[0]
+        same = f"Saison : {info['season_fr']}" if shown is not None and info.get("season") == shown else None
+        return [line for line in lines if line != same]
 
     def _wrapped(self, lines: list[str], width: int) -> list[str]:
         """Le titre, puis chaque ligne coupee a la largeur de la fiche
@@ -4031,26 +4089,19 @@ class Renderer:
                     layout["pace"][n] = (got, cut - x0, x1 - x0)
             if over:
                 weeks = per_s.get(n, 0)
-                # En pause, ce que fera le clic (partie.Play.set_speed,
-                # partie.SPEED_RESUMES ; la garde, elle, se voit sur
-                # l'etiquette).
-                if not paused:
-                    state_line = "La vitesse en cours." if chosen else "Clic : le temps passe à cette vitesse."
-                elif resumes:
-                    state_line = "Clic : le temps reprend, à cette vitesse."
-                else:
-                    state_line = "Clic : il reprendra à cette vitesse (Espace)."
                 # LE MEME NOMBRE QUE F3 (clock.pace_shown ; 2026-12-12, tour 8 ter).
                 held = pace_shown(got, n)
-                rate = [(f"{weeks} semaines par seconde", C.lin, "mini")]
+                rate, why = [(f"{weeks} semaines par seconde", C.lin, "mini")], []
                 if short:
                     # LE PAS QU'ELLE NE TIENT PAS, ET POURQUOI (2026-12-11).
-                    rate = [(f"Ici, environ {_pace_text(held)} par seconde ({weeks} voulues)", C.alerte, "mini"),
-                            (f"Une semaine demande {cost:.0f} ms de calcul : l'image reste fluide, le temps va à ce pas.", C.cendre, "mini")]
+                    rate = [(f"Ici, environ {_pace_text(held)} par seconde ({weeks} voulues)", C.alerte, "mini")]
+                    why = [(f"Une semaine demande {cost:.0f} ms de calcul : l'image reste fluide, le temps va à ce pas.", C.cendre, "mini")]
                 elif held < weeks:
                     rate = [(f"Ici, environ {_pace_text(held)} semaines par seconde ({weeks} voulues)", C.lin, "mini")]
-                tips = ([(f"Vitesse {n}", C.os, "petit_gras"), *rate,
-                         (state_line, C.cendre, "mini"), (f"Touche {n}", C.cendre, "mini")], rect)
+                # En pause, ce que fera le clic (partie.Play.set_speed,
+                # partie.SPEED_RESUMES ; la garde, elle, se voit sur l'etiquette).
+                act = f"Clic ou touche {n}" + (" : le temps reprend" if paused and resumes else "")
+                tips = (theme.more([(f"Vitesse {n}", C.os, "petit_gras"), *rate, (act, C.braise, "mini")], why), rect, 270)
         layout["shown"] = {"paused": paused, "speeds": shown}
         if over_pause:
             if paused:
@@ -4059,10 +4110,10 @@ class Renderer:
                 if held < per_s.get(clock.speed, 0):
                     rate = f"ici environ {_pace_text(held)} semaines par seconde sur {per_s.get(clock.speed, 0)}"
                 tips = ([("Le temps est arrêté", C.os, "petit_gras"),
-                         (f"Clic ou Espace : il reprend à la vitesse {clock.speed} ({rate}).", C.lin, "mini")], pause)
+                         (f"Clic ou Espace : il reprend à la vitesse {clock.speed} ({rate}).", C.lin, "mini")], pause, 270)
             else:
                 tips = ([(f"Le temps passe : vitesse {clock.speed}", C.os, "petit_gras"),
-                         ("Clic ou Espace : pause. Les touches 1 à 5 règlent la vitesse.", C.lin, "mini")], pause)
+                         ("Clic ou Espace : pause", C.braise, "mini")], pause, 270)
         layout.pop("pause_tag", None)
         speeds_end = max(rx + rw for rx, _ry, rw, _rh in layout["speeds"].values())
         # Le bord droit du temps : le savoir en cours (ou a choisir) se range
@@ -4429,13 +4480,10 @@ class Renderer:
             self.screen.blit(lab.render(acc["name"], True, C.cendre if not over else C.lin), (x + (cw - name_w) // 2, 28))
             x -= 28
             self.screen.blit(theme.icon(acc["icon"], 24, acc["color"]), (x, 8))
-            if acc.get("badge"):
-                # Les bandes menacees (hud_accounts : les vivres) : une
-                # pastille sur l'icone, qui bat si la faim tue deja.
-                _hud_badge(self.screen, x + 20, 4, acc["badge"], acc["color"], acc.get("badge_bad", False))
             x -= 24
             if over:
-                tips = (acc["tip"], rect, acc.get("tip_w", 340))
+                whole = theme.detail() and acc.get("tip_all")
+                tips = (acc["tip_all"] if whole else acc["tip"], rect, acc.get("tip_w", 300))
         # Le savoir en cours : son nom et sa barre.
         if tribe.learning and tribe.learning in tech.TECHS:
             t = tech.TECHS[tribe.learning]
@@ -4477,7 +4525,7 @@ class Renderer:
         # La recherche dit ce qu'elle est au survol (2026-12-08, le testeur :
         # la barre du savoir en cours ne disait rien) : learning.research_lines.
         if "savoir" in layout and _contains(layout["savoir"], mx, my):
-            tips = (render_tech.research_tip(state, True), layout["savoir"])
+            tips = (render_tech.research_tip(state, True), layout["savoir"], 320)
         # La fiche d'un compte se dessine a la fin de l'image (draw_age_tip) :
         # sinon les legendes et les onglets passaient dessus.
         self.account_tip = tips
@@ -4492,9 +4540,9 @@ class Renderer:
 # La largeur de la bulle d'un compte de la barre (draw_age_tip : celle de la
 # pause aussi, _draw_pause_tag).
 PAUSE_TIP_W = 340
-# Les lignes d'une nouvelle (draw_toasts), au plus : au-dela, la derniere
-# finit par "…" et la souris dessus dit tout (la nouvelle survolee reste).
-TOAST_LINES = 10
+# Les lignes de la reponse a un geste du joueur (draw_toasts), au plus : au-dela,
+# la derniere finit par "…" et la souris dessus dit tout. Une nouvelle : une.
+TOAST_LINES = 2
 # La hauteur des jauges de la fiche d'une unite (render.draw_band_card).
 GAUGE_H = 54
 # La place fixe de la fiche (band_slot) : deux lignes, toujours (2026-12-04, le
@@ -4676,6 +4724,48 @@ def draw_chips(surf, chips, x: int, y: int, width: int) -> list:
     return rects
 
 
+# Au bout de la bulle courte d'un lieu : ou est le reste.
+HOVER_MORE = "Alt : détail"
+
+
+def hover_chips(go) -> list:
+    """CE QUE COUTERAIT D'Y ALLER, EN DEUX PASTILLES (objectifs.march_chips) :
+    la marche, puis ce qui pese le plus (le geste a faire d'abord, des morts,
+    une limite, un hiver qui passe) ; toutes : Alt tenu."""
+    if not go:
+        return []
+    for tone in ("conseil", "perte", "alerte", "gain"):
+        worst = next((c for c in go[1:] if c[2] == tone), None)
+        if worst is not None:
+            return [go[0], worst]
+    return [go[0]]
+
+
+def preview_rows(preview: dict, full: bool) -> list:
+    """Les lignes du rapport de force (orders.attack_preview) au survol d'un
+    etranger : qui, ce qui l'empeche, le rapport, le pire danger ; Alt tenu
+    (full) : tout."""
+    tones = {"bon": C.bon, "mauvais": C.mauvais, "alerte": C.alerte, "note": C.lin}
+    rows = preview["rows"]
+    title = preview["title"]
+    if not full:
+        # « Attaquer les Nomou (leur clan) : clic droit », sans la parenthese.
+        title = re.sub(r" \([^)]*\)(?= : )", "", title)
+    lines = [(title, C.os, "petit_gras")]
+    if preview.get("blocked"):
+        lines.append((preview["blocked"], C.mauvais, "petit_gras"))
+    shown = rows if full else rows[:1]
+    for i, (text, tone) in enumerate(shown):
+        lines.append((text, tones.get(tone, C.lin), "petit_gras" if i == 0 else "petit"))
+    if full:
+        return lines
+    if not preview.get("blocked"):
+        worst = next((row for tone in ("mauvais", "alerte") for row in rows[1:] if row[1] == tone), None)
+        if worst is not None:
+            lines.append((worst[0], tones[worst[1]], "petit"))
+    return lines + [(HOVER_MORE, C.cendre, "mini")]
+
+
 def learnable_now(state) -> bool:
     """Un savoir peut-il etre choisi ? Lu deux fois par image (l'onglet et le
     bouton de la barre), 2 ms chacun a l'an 48 : garde une semaine sur la
@@ -4819,9 +4909,8 @@ def _hud_accounts(state) -> list[dict]:
     out.append({
         "key": "prestige", "name": "prestige", "icon": "prestige", "value": str(tribe.prestige), "color": C.ocre_jaune,
         "trend": t, "good_up": True,
-        "tip": [("Prestige", C.os, "petit_gras"),
-                (f"{tribe.prestige} sur 100 : ce que les autres peuples pensent de votre force et de votre nom.", C.lin, "mini"),
-                (f"Sur un mois : {word(t, 'en hausse', 'en baisse')}.", C.cendre, "mini")],
+        "tip": [(f"Prestige : {tribe.prestige} sur 100, {word(t, 'en hausse', 'en baisse')}", C.os, "petit_gras"),
+                ("Ce que les autres peuples pensent de vous.", C.lin, "mini")],
     })
     if has_money:
         t = _trend(hist, tick, "argent", tribe.money, max(1.0, abs(tribe.money) * 0.02))
@@ -4829,35 +4918,36 @@ def _hud_accounts(state) -> list[dict]:
         out.append({
             "key": "argent", "name": "sicles", "icon": "pieces", "value": f"{tribe.money:.0f}", "color": col,
             "trend": t, "good_up": True,
-            "tip": [("Le trésor", C.os, "petit_gras"),
-                    (f"{tribe.money:.0f} sicles d'argent. L'onglet Trésor (G) : le budget, la solde, les gages.", C.lin, "mini"),
-                    (f"Sur un mois : {word(t, 'il monte', 'il baisse')}.", C.cendre, "mini")],
+            "tip": [(f"Trésor : {tribe.money:.0f} sicles, {word(t, 'en hausse', 'en baisse')}", C.os, "petit_gras"),
+                    ("Clic ou G : le budget, la solde, les gages", C.braise, "mini")],
         })
     t = _trend(hist, tick, "gens", pop, max(1.0, pop * 0.01))
     out.append({
         "key": "gens", "name": "gens", "icon": "gens", "value": str(pop), "color": C.os,
         "trend": t, "good_up": True,
-        "tip": [("Vos gens", C.os, "petit_gras"),
-                (f"{pop} personnes dans vos bandes, vos villages et vos troupes.", C.lin, "mini"),
-                (f"Sur un mois : {word(t, 'plus nombreux', 'moins nombreux')}.", C.cendre, "mini")],
+        "tip": [(f"Vos gens : {pop}, {word(t, 'en hausse', 'en baisse')}", C.os, "petit_gras"),
+                ("Vos bandes, vos villages et vos troupes.", C.lin, "mini")],
     })
     # LES VIVRES (objectifs.food_account : le nombre compte les campements
     # et les caches, la pointe dit ou la prevision mene tout cela d'ici un
-    # mois, la bulle chaque bande, ses morts et son geste ; 2026-12-12, tour
-    # 8 ter). La couleur est celle de la bande la plus menacee, une pastille
-    # compte les bandes menacees (2026-12-08 : 923 vivres, en clair, pendant
-    # qu'un clan mourait de faim) ; la pointe, jamais verte a cote d'une
-    # famine ("trend_color").
+    # mois ; 2026-12-12, tour 8 ter). La couleur est celle de la bande la plus
+    # menacee (2026-12-08 : 923 vivres, en clair, pendant qu'un clan mourait de
+    # faim) ; la pointe, jamais verte a cote d'une famine ("trend_color").
+    # Plus de pastille (2026-12-20 : l'alerte de la colonne compte et nomme
+    # deja les bandes menacees). LA BULLE, COURTE : le total et sa tendance,
+    # puis seulement les bandes en danger ; Alt tenu, toutes.
     food = _objectifs.food_account(state, me, HUD_FOOD_ROWS)
     col = {"mauvais": C.mauvais, "alerte": C.alerte}.get(food["tone"], C.lin)
-    tip = [("Les vivres", C.os, "petit_gras")]
-    for text, tone in food["rows"]:
-        tip.append((text, C.cendre if tone == "total" else TONE_COLORS.get(tone, C.lin) if tone != "bon" else C.lin, "mini"))
+
+    def tinted(rows) -> list:
+        return [(text, C.cendre if tone == "total" else TONE_COLORS.get(tone, C.lin) if tone != "bon" else C.lin, "mini") for text, tone in rows]
+
     out.append({
         "key": "vivres", "name": "vivres", "icon": "vivres", "value": f"{food['value']:.0f}", "color": col,
         "trend": food["sense"], "good_up": True,
         "trend_color": TONE_COLORS.get(food["warn_tone"], C.alerte) if food["warn"] else None,
-        "badge": food["danger"], "badge_bad": food["tone"] == "mauvais", "tip": tip, "tip_w": HUD_FOOD_W,
+        "tip": [(food["head"], C.os, "petit_gras")] + tinted(food["short"]), "tip_w": HUD_FOOD_W,
+        "tip_all": [(food["head"], C.os, "petit_gras")] + tinted(food["rows"]),
     })
     return out
 
@@ -4868,19 +4958,6 @@ def _hud_accounts(state) -> list[dict]:
 # vide au printemps (37 sem.) »).
 HUD_FOOD_ROWS = 8
 HUD_FOOD_W = 430
-
-
-def _hud_badge(surf, x: int, y: int, n: int, color, bad: bool) -> None:
-    """La pastille d'un compte de la barre (le nombre de bandes menacees)."""
-    f = theme.font("mini_gras")
-    text = str(n)
-    w = max(15, f.size(text)[0] + 7)
-    rect = (x - w // 2, y, w, 15)
-    if bad:
-        theme.glow(surf, rect, color, 0.3 + 0.5 * theme.pulse(pygame.time.get_ticks() / 1000.0))
-    pygame.draw.rect(surf, color, rect, border_radius=7)
-    pygame.draw.rect(surf, C.nuit, rect, 1, border_radius=7)
-    surf.blit(f.render(text, True, C.nuit), (rect[0] + (w - f.size(text)[0]) // 2, y))
 
 
 def sentence_then(text: str, more: str) -> str:
@@ -4930,15 +5007,15 @@ def season_tip(state, season, calendar, band) -> list:
     if band is None:
         return [(SEASON_FR[season], C.os, "petit_gras"),
                 ("Vous n'avez plus de bande : la saison du calendrier.", C.lin, "mini")]
-    rows = [(f"{SEASON_FR[season]}, {band_place_fr(state, band)}", C.os, "petit_gras"),
-            ("La saison là où est votre bande : celle que vous choisissez, sinon celle du chef.", C.lin, "mini"),
-            ("Elle avance sur la planète : l'automne et l'hiver partent des pôles, le printemps et l'été "
-             "de l'équateur ; elle n'arrive pas partout la même semaine (le sud a les mêmes saisons que le nord).", C.lin, "mini")]
+    rows = [(f"{SEASON_FR[season]}, {band_place_fr(state, band)}", C.os, "petit_gras")]
     if calendar is not season:
         the = SEASON_THE[calendar]
-        rows.append((f"Au calendrier, {the} a commencé {SEASON_FROM[calendar]} ; il n'est pas encore arrivé ici.", C.cendre, "mini"))
-    rows.append(("Clic : la caméra va sur cette bande.", C.braise, "mini"))
-    return rows
+        rows.append((f"Au calendrier, {the} a commencé {SEASON_FROM[calendar]} ; il n'est pas encore arrivé ici.", C.lin, "mini"))
+    rows.append(("Clic : la caméra va sur cette bande", C.braise, "mini"))
+    return theme.more(rows, [
+        ("Celle de la bande que vous choisissez, sinon celle du chef.", C.lin, "mini"),
+        ("Elle avance sur la planète : l'automne et l'hiver partent des pôles, le printemps et l'été "
+         "de l'équateur ; elle n'arrive pas partout la même semaine (le sud a les mêmes saisons que le nord).", C.lin, "mini")])
 
 
 def _note_thing(self, rect) -> None:
@@ -4987,8 +5064,10 @@ def draw_age_tip(self, state) -> None:
         return
     colors = {"titre": (C.os, "petit_gras"), "texte": (C.lin, "mini"), "note": (C.cendre, "mini")}
     rows = [(text, colors[kind][0], colors[kind][1]) for text, kind in learning.age_lines(state, state.viewer)]
-    rows.append(("Clic : l'arbre des savoirs", C.braise, "mini"))
-    theme.tooltip(self.screen, rows, rect[0], HUD_HEIGHT + 6, 380, avoid=rect)
+    # Le monde (les peuples de chaque age) : Alt tenu.
+    world = next((k for k, row in enumerate(rows) if row[0].startswith("Dans le monde")), len(rows))
+    rows = theme.more(rows[:world] + [("Clic : l'arbre des savoirs", C.braise, "mini")], rows[world:])
+    theme.tooltip(self.screen, rows, rect[0], HUD_HEIGHT + 6, 340, avoid=rect)
 
 
 def _journal_rows(state, log_filter, log_newest):

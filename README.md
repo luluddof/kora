@@ -61,24 +61,25 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   autres peuples...). La fiche avance d'elle-même quand vous avez fait le geste demandé. Dans toute partie, le bouton
   **F1** rouvre sa fiche, là où vous l'aviez laissée (le tutoriel se lance de l'écran titre).
 - Au lancement, le **menu** : *Continuer* votre partie, *Nouvelle partie*, *Tutoriel*, *Multijoueur*.
-- **Ce qui vous attend est à gauche de l'écran** : en haut, les **alertes** (une bande ou un village qui a faim, une
-  disette en vue, un siège, un village qui s'agite, un clan qui veut partir, la solde impayée, une guerre déclarée ;
-  rouge : grave, orange : à surveiller), et un clic mène où agir ; dessous, les cartes d'événements ; puis, tant que
-  votre peuple n'a pas de village, **le chemin du premier village** : ses quatre étapes (savoir camper, *Premières
-  semailles*, un campement sur une terre à cultiver, fonder), cochées au fil de la partie, et ce qui manque à
-  l'étape en cours, avec vos chiffres. Un clic sur son titre le replie ; un clic sur une étape qui est un savoir
-  ouvre l'arbre des savoirs dessus. Ouvert autrement (T, son onglet, *Choisir un savoir*, l'arrêt « rien à
+- **Ce qui vous attend est à gauche de l'écran**, une ligne chacun : tant que votre peuple n'a pas de village, **le
+  chemin du premier village** (l'étape en cours et son rang ; un clic le déplie : ses quatre étapes, savoir camper,
+  adopter la sédentarité, un campement sur une terre à cultiver, fonder, et ce qui manque avec vos chiffres ; plié
+  ou déplié, il le reste d'une partie à l'autre) ; les **alertes** (une bande ou un village qui a faim, un siège, un
+  village qui s'agite, un clan qui veut partir, la solde impayée, une guerre déclarée ; rouge : grave, orange : à
+  surveiller), la plus grave d'abord, trois au plus puis « et 2 autres » (la souris dessus les nomme), et un clic
+  mène où agir ; dessous, les cartes à décider et les semaines qu'il leur reste, toutes rouges à leur dernière
+  semaine. Un clic sur une étape qui est un savoir ouvre l'arbre des savoirs dessus. Ouvert autrement (T, son onglet, *Choisir un savoir*, l'arrêt « rien à
   l'étude »), rien n'étant à l'étude, l'arbre s'ouvre sur un savoir que vous pouvez apprendre
   maintenant (celui du chemin s'il est possible, sinon ce qui y mène) ; quand la fiche montre un savoir pas
   encore possible, la carte du haut de l'arbre nomme ceux qui le sont (un clic y mène, un autre à chaque clic) ;
   elle dit si celui du chemin n'est pas encore possible, et quand aucun ne l'est.
-  Une alerte de faim tient sur une ligne (« Disette : le clan de Diar, −9 en hiver ») et son survol donne le détail ;
+  Une alerte de faim tient sur une ligne (« Le clan de Diar : −9 en hiver ») et son survol donne le détail ;
   les morts prévues sont celles de la saison qui vient (l'hiver, ou le printemps maigre en cours), dites avec elle
   (« −3 au printemps »), et celles de l'hiver suivant seulement quand ce manque est passé ; un manque, si petit
   soit-il, se dit par ses morts, partout pareil (la fiche, l'alerte, la barre, le Journal) ; « à la limite », c'est
-  une bande qui passe avec moins d'une semaine de vivres d'avance, sans mort prévue ; la nouvelle « Disette » nomme
-  chaque bande menacée, et revient quand une autre bande l'est à son tour ; à plusieurs, sa ligne les compte
-  (« Disette : 2 bandes, −24 en hiver ») et son survol dit chacune ;
+  une bande qui passe avec moins d'une semaine de vivres d'avance, sans mort prévue ; la ligne « Disette » du
+  Journal nomme chaque bande menacée, et revient quand une autre bande l'est à son tour ; à plusieurs, elle les
+  compte (« Disette : 2 bandes, −24 en hiver ») et son survol dit chacune ;
   le conseil *Scinder* (touche S) fait ce qu'il montre : la moitié qui part marche à son repère, l'autre reste
   ici, et c'est la moitié qui part qui est choisie ; une bande trop grande pour qu'une moitié trouve une terre se
   voit conseiller *Scinder en trois* (ou en quatre) : la touche S la coupe en deux et choisit la moitié à couper
@@ -86,11 +87,15 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   la marge, sinon le conseil dit qu'elle sera « à la limite » ; sans geste sûr, la fiche le dit (« aucun geste
   sûr », ou « Scinder dans 3 sem. » juste après une réunion) ; une bande en marche vers la faim qui passerait
   l'hiver là où elle est se voit conseiller *Arrêter ici* (touche Q).
+- **La carte d'abord** : la souris arrêtée sur la carte dit l'essentiel en deux ou trois lignes (le sol et sa
+  nourriture, qui est là, ce que la bande choisie y vivrait) et se tait dès qu'elle repart ; **Alt** tenu donne tout
+  le détail, comme dans toute bulle qui finit par « Alt : la suite ». Les **nouvelles** (en bas à droite) : deux au
+  plus, une ligne, quelques secondes, pour ce que rien d'autre à l'écran ne dit ; le Journal garde tout.
 - **La barre du haut** nomme vos comptes (vivres, gens, sicles, prestige) ; une petite pointe dit s'ils montent ou
   baissent depuis un mois (les vivres : d'ici un mois, ce que la prévision en fait ; à côté d'une faim annoncée,
   la pointe prend la couleur du danger, jamais le vert, et la bulle dit pourquoi elle monte et combien de morts
   viennent), ils rougissent quand ça va mal (les vivres : quand une bande a faim ou va manquer), et leur survol
-  les explique (pour les vivres : chaque bande, et sous chaque bande menacée ses morts et son geste). Les vivres
+  les explique (pour les vivres : les bandes menacées, leurs morts et leur geste ; Alt : toutes). Les vivres
   de la barre comptent ceux de vos campements et caches : *Déposer* les déplace, il ne les perd pas ; le journal
   dit chaque dépôt et chaque reprise, avec la bande, le lieu et ce que la réserve garde après (et chaque
   campement établi ou abandonné, par qui et où) : deux gestes différents n'y font jamais une seule ligne.
@@ -164,10 +169,10 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   caméra ne bouge jamais seule : un lieu demandé (Tab, une nouvelle, un bouton *Voir*), elle y glisse.
   Partout, pôles compris, le point visé reste sous la souris : on peut regarder un pôle et passer par-dessus ; de
   l'autre côté, la planète peut se retrouver le nord en bas. **Tab** (ou *Voir*) remet le nord en haut.
-- Le bouton **Carte** (en bas à gauche) déroule les modes de carte : relief, influence, suzerains, tournants,
-  ressources, commerce.
-- Une de vos bandes choisie, **survolez une bande étrangère** : le **rapport de force** de l'attaque (vos combattants
-  et les leurs, renforts, abri, moral, trajet, vivres d'une troupe), et ce qui l'empêche.
+- Le petit bouton en bas à gauche (il porte le nom de la carte montrée) déroule les modes de carte : relief,
+  influence, suzerains, tournants, ressources, commerce.
+- Une de vos bandes choisie, **survolez une bande étrangère** : le **rapport de force** de l'attaque, et ce qui
+  l'empêche ; Alt tenu : vos combattants et les leurs, renforts, abri, moral, trajet, vivres d'une troupe.
 - L'écran de **l'armée et des guerres** (onglet *Guerre* ; touche **A** : l'armée, **W** : les guerres) : lever des
   troupes dans chaque village, voir et dissoudre vos troupes ; vos guerres pays par pays, l'avantage, les buts, les
   deux camps, les troupes en campagne, les sièges, les champs ravagés, les derniers combats ; exiger la soumission
@@ -369,7 +374,7 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   épingle le lieu à côté de vos bandes ; le premier **Échap** l'ôte, le second ferme le Journal. Le chemin
   pointillé d'une bande part de son jeton et contourne les autres, de loin. Les conditions d'un savoir, dans
   l'arbre, passent à la ligne plutôt que d'être coupées. Une nouvelle s'éclaire à sa place, sans glisser. Quand le conseil dit de
-  **déposer** et que la réserve est pleine, le bouton **Déposer** s'allume et une nouvelle le dit.
+  **déposer** et que la réserve est pleine, le bouton **Déposer** s'allume.
 - Le **brouillard de guerre** garde ce que vous avez vu : les villages que vous connaissez y restent, tels que vous
   les avez laissés, et la carte ne se met à jour que quand vous y revenez.
 
@@ -403,6 +408,7 @@ tournant, vos clans nomades prendront peu à peu leur indépendance.
 | **F** | Réunir les bandes proches (une bande en marche sur votre ordre reste à part) |
 | **Q** | Arrêter la marche de la bande choisie (le bouton *Arrêter* fait pareil ; un clic sur la bande, jamais) |
 | **Tab** | Bande suivante (la caméra y glisse ; de très loin, elle se rapproche). Une bande hors de vue a son repère au bord de la planète |
+| **Alt** (tenu) | Tout le détail de ce qui est sous la souris : la carte, une bulle |
 | **Flèches** | Déplacer la vue |
 | **+** / **−** | Zoomer, dézoomer |
 | **C** | Poser un campement · **K** : y déposer des vivres (ses vivres finis, une bande mange ceux du campement où elle se tient) ; une troupe : **ravager** les champs d'un village ennemi |

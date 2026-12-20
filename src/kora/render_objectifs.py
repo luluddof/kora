@@ -1,9 +1,14 @@
 """LA COLONNE DE GAUCHE : ce qui attend le joueur (2026-11-19).
 
-De haut en bas : LE CHEMIN DU PREMIER VILLAGE (objectifs.chemin), qui se
-replie d'un clic sur son titre, puis les ALERTES (objectifs.alertes : une
-faim, un siege, un clan qui part... chacune un clic vers ou agir), puis les
-cartes d'evenement (render_panels.draw_event_cards). Le chemin en haut
+UNE LIGNE PAR CHOSE (2026-12-20, le joueur : « les pop up prennent trop de
+place... on dirait un site couvert de pub ») : tout se lit d'un coup d'oeil,
+le detail vient au survol ou au clic. De haut en bas : LE CHEMIN DU PREMIER
+VILLAGE (objectifs.chemin), replie (« 1/4 · Savoir camper » ; un clic le
+deplie, son etat reste d'une partie a l'autre : reglages.json,
+FOLD_PREF), puis les ALERTES (objectifs.alertes : une faim, un siege, un clan
+qui part... la plus grave d'abord, MAX_ALERTS au plus, chacune un clic vers ou
+agir), puis les cartes a decider (render_panels.draw_event_cards : le nom, les
+semaines qui restent ; rouge a la derniere). Le chemin en haut
 (2026-12-08, le testeur : sous les alertes, il sautait de haut en bas a
 chaque alerte qui venait ou partait) : rien au-dessus de lui ne change
 pendant que le temps passe ; ce qui vient et part (les alertes, les
@@ -30,16 +35,16 @@ import math
 import pygame
 
 from src.kora import fenetres, objectifs, render_panels, situations, theme
-from src.kora.layout import HUD_HEIGHT, StackHold
+from src.kora.layout import COL_W, COL_X, HUD_HEIGHT, StackHold
 from src.kora.theme import C
 
-COL_X = 10
-COL_W = 286
-# Le texte d'une alerte : de son icone a gauche (COL_X + 38) jusqu'a six
-# pixels avant l'oeil a droite (2026-12-12, tour 8 quater, le testeur B :
-# « réserve à la limite » touchait l'icone).
-ALERT_TEXT_W = COL_W - 66
-ALERT_H = 30
+# Le texte d'une alerte : de son icone a gauche (COL_X + 36) jusqu'au bord
+# droit (2026-12-20 : plus d'oeil a droite, le survol dit qu'elle se clique).
+ALERT_TEXT_W = COL_W - 46
+ALERT_H = 28
+# Le chemin du premier village, plie ou non, garde d'une partie a l'autre
+# (reglages.json ; plie par defaut).
+FOLD_PREF = "chemin_plie"
 TONE_COLOR = {"danger": C.mauvais, "alerte": C.alerte, "info": C.braise}
 # Les lignes d'une bulle des vivres (objectifs.food_rows) : leur ton.
 ROW_TONES = {"mauvais": C.mauvais, "alerte": C.alerte, "bon": C.bon, "info": C.lin, "conseil": C.savoir}
@@ -121,7 +126,7 @@ def draw_column(r, state, ui) -> None:
         # Entre les alertes et les cartes : 4 pixels de plus.
         key, step = items[-1]
         items[-1] = (key, step + 4)
-    items += [(("carte", inst.uid), 54) for inst in render_panels.column_cards(state, ui)]
+    items += [(("carte", inst.uid), render_panels.CARD_STEP) for inst in render_panels.column_cards(state, ui)]
     placed = hold.place(items, held)
     steps = dict(items)
 
@@ -160,8 +165,8 @@ def _note_shown(r, key, rect) -> None:
         shown[key] = rect
 
 
-# La hauteur de la ligne « et N autres alertes » (la police "mini").
-LINE_H = 16
+# La hauteur de la ligne « et N autres » (la police "mini").
+LINE_H = 20
 
 
 def draw_alerts(r, state, top: int | None = None, at: dict | None = None) -> int:
@@ -195,15 +200,14 @@ def draw_alerts(r, state, top: int | None = None, at: dict | None = None) -> int
         theme.panel(r.screen, rect, "carte_survol" if over else "carte")
         # Le bord gauche a la couleur de la gravite ; une icone ; le texte.
         pygame.draw.rect(r.screen, col, (COL_X + 1, y + 3, 4, ALERT_H - 6), border_radius=2)
-        r.screen.blit(theme.icon(a["icon"], 18, col), (COL_X + 12, y + (ALERT_H - 18) // 2))
+        r.screen.blit(theme.icon(a["icon"], 17, col), (COL_X + 12, y + (ALERT_H - 17) // 2))
         role = "petit_gras" if a["tone"] == "danger" else "petit"
         line = a["text"]
         if theme.font(role).size(line)[0] > ALERT_TEXT_W:
             # Un nom long : sans "Le clan de" (situations.short_who) ; la ligne
             # entiere dans la bulle.
             line = situations.short_who(line)
-        theme.text(r.screen, line, role, C.os if over else theme._mix(col, C.os, 0.55), (COL_X + 38, y + 5), ALERT_TEXT_W)
-        r.screen.blit(theme.icon("voir", 14, C.cendre if not over else C.braise), (COL_X + COL_W - 22, y + 8))
+        theme.text(r.screen, line, role, C.os if over else theme._mix(col, C.os, 0.55), (COL_X + 36, y + 4), ALERT_TEXT_W)
         r.alert_hits.append((rect, a["action"]))
         _note_shown(r, key, rect)
         drawn += 1
@@ -232,9 +236,18 @@ def draw_alerts(r, state, top: int | None = None, at: dict | None = None) -> int
         if line + LINE_H > floor:
             line = last
         if line + LINE_H <= floor:
-            theme.text(r.screen, f"et {more} autre{'s' if more > 1 else ''} alerte{'s' if more > 1 else ''}", "mini", C.cendre, (COL_X + 12, line))
-            _note_shown(r, ("alerte", "+"), (COL_X, line, COL_W, 18))
-            y = line + 18
+            # Son fond (2026-12-20, vu a l'image : du gris sur l'herbe ne se
+            # lisait pas) ; la souris dessus les nomme.
+            words = f"et {more} autre{'s' if more > 1 else ''}"
+            chip = (COL_X, line, theme.font("mini").size(words)[0] + 24, LINE_H)
+            theme.panel(r.screen, chip, "carte")
+            theme.text(r.screen, words, "mini", C.lin, (COL_X + 12, line + 2))
+            # Un clic mene a la premiere d'entre elles.
+            r.alert_hits.append((chip, items[drawn]["action"]))
+            if _hover(chip, r):
+                r.__dict__.setdefault("_alert_tip", [])[:] = [([(a["text"], TONE_COLOR.get(a["tone"], C.alerte), "mini") for a in items[drawn:]], chip)]
+            _note_shown(r, ("alerte", "+"), (COL_X, line, COL_W, LINE_H))
+            y = line + LINE_H
     return y + 4
 
 
@@ -287,7 +300,7 @@ def _draw_goal(r, state, ui, top: int):
     goal = objectifs.chemin(state)
     if goal is None:
         return None
-    folded = bool(ui.get("goal_folded")) if isinstance(ui, dict) else False
+    folded = bool(ui.get("goal_folded", True)) if isinstance(ui, dict) else True
     steps = goal["steps"]
     cur = goal["current"]
     f_line = theme.font("mini")
@@ -300,34 +313,32 @@ def _draw_goal(r, state, ui, top: int):
     # sixieme tour) : l'icone, « À refaire », quelques mots ; sa bulle, le
     # detail et la date.
     lost_rows = {i: [s["lost"][0]] for i, s in enumerate(steps) if s.get("lost") and not s["done"]}
-    h = 82 if folded else 34 + 22 * len(steps) + 17 * (len(detail_rows) + sum(len(v) for v in lost_rows.values())) + 10
+    h = ALERT_H if folded else 34 + 22 * len(steps) + 17 * (len(detail_rows) + sum(len(v) for v in lost_rows.values())) + 10
     # Le bas de la colonne : la fiche epinglee d'un lieu, sinon le bouton des cartes.
     floor = getattr(r, "left_floor", r.screen.get_height() - 60)
     if top + h > floor:
         # Pas la place (une petite fenetre) : replie.
         folded = True
-        h = 82
+        h = ALERT_H
         if top + h > floor:
             return None
     rect = (COL_X, top, COL_W, h)
     # Toute la fiche prend le clic (seul le titre agit) : rien ne passe a la carte.
     r.goal_box = rect
     theme.panel(r.screen, rect, "carte")
-    head = (COL_X, top, COL_W, 30)
+    head = (COL_X, top, COL_W, 30 if not folded else ALERT_H)
     r.goal_hits["toggle"] = head
     over = _hover(head, r)
+    if folded:
+        _folded_goal(r, goal, rect, over, bool(lost_rows.get(cur)))
+        return rect
     r.screen.blit(theme.icon("village", 18, C.braise), (COL_X + 10, top + 7))
     theme.text(r.screen, goal["title"], "petit_gras", C.os if over else C.ocre_jaune, (COL_X + 34, top + 6), COL_W - 64)
-    # Le pli : une pointe (en bas : deplie ; a droite : replie).
-    px, py = COL_X + COL_W - 20, top + 14
-    tip = [(px - 5, py - 3), (px + 5, py - 3), (px, py + 3)] if not folded else [(px - 3, py - 5), (px - 3, py + 5), (px + 3, py)]
-    pygame.draw.polygon(r.screen, C.braise if over else C.cendre, tip)
-    done = sum(1 for s in steps if s["done"])
+    _fold_mark(r, top, False, over)
     theme.dotted(r.screen, (COL_X + 10, top + 30), (COL_X + COL_W - 10, top + 30), C.ocre_sombre, 5)
     y = top + 36
-    rows = [(i, s) for i, s in enumerate(steps)] if not folded else [(cur, steps[cur])]
     detail_h = 17 * len(detail_rows)
-    for i, s in rows:
+    for i, s in enumerate(steps):
         cx, cy = COL_X + 18, y + 9
         if s["done"]:
             pygame.draw.circle(r.screen, C.bon, (cx, cy), 7)
@@ -345,7 +356,7 @@ def _draw_goal(r, state, ui, top: int):
             col, role = C.lin, "mini"
         label = f"{i + 1}. {s['title']}"
         # L'etape en cours prend le clic sur son titre ET ses details.
-        row = (COL_X + 8, y - 1, COL_W - 16, 21 + (detail_h if i == cur and not folded else 0) + (17 * len(lost_rows.get(i, ())) if not folded else 0))
+        row = (COL_X + 8, y - 1, COL_W - 16, 21 + (detail_h if i == cur else 0) + 17 * len(lost_rows.get(i, ())))
         key = None
         if s.get("tech") and not s["done"]:
             # Une etape qui est un savoir : son clic ouvre l'arbre sur lui
@@ -364,18 +375,46 @@ def _draw_goal(r, state, ui, top: int):
             _step_tip(r, s, key, row)
         theme.text(r.screen, label, role, col, (COL_X + 32, y + 1), COL_W - 44)
         y += 22
-        if i in lost_rows and not folded:
+        if i in lost_rows:
             _lost_row(r, lost_rows[i][0], COL_X + 32, y, COL_W - 44)
             y += 17
-        if i == cur and not folded:
+        if i == cur:
             for text, ok, first in detail_rows:
                 if first:
                     pygame.draw.circle(r.screen, C.bon if ok else C.alerte, (COL_X + 38, y + 8), 2)
                 r.screen.blit(f_line.render(text, True, C.lin if ok else C.os), (COL_X + 46, y))
                 y += 17
-    if folded:
-        theme.text(r.screen, f"{done} étape{'s' if done > 1 else ''} sur {len(steps)} · clic : le détail", "mini", C.cendre, (COL_X + 32, y + 1), COL_W - 44)
     return rect
+
+
+def _fold_mark(r, top: int, folded: bool, over: bool) -> None:
+    """Le pli : une pointe (en bas : deplie ; a droite : replie)."""
+    px, py = COL_X + COL_W - 16, top + 14
+    tip = [(px - 5, py - 3), (px + 5, py - 3), (px, py + 3)] if not folded else [(px - 3, py - 5), (px - 3, py + 5), (px + 3, py)]
+    pygame.draw.polygon(r.screen, C.braise if over else C.cendre, tip)
+
+
+def _folded_goal(r, goal, rect, over: bool, lost: bool) -> None:
+    """LE CHEMIN REPLIE, UNE LIGNE (2026-12-20 : deplie, 285 x 150 pixels de
+    carte en permanence) : le rang de l'etape en cours et son nom ; orange si
+    elle s'est defaite. Au survol, ses details (_step_tip)."""
+    x, y, w, h = rect
+    step = goal["steps"][goal["current"]]
+    col = C.alerte if lost else C.ocre_jaune
+    r.screen.blit(theme.icon("village", 17, C.braise if over else col), (x + 12, y + (h - 17) // 2))
+    rank = f"{goal['current'] + 1}/{len(goal['steps'])}"
+    f = theme.font("petit_gras")
+    theme.text(r.screen, rank, "petit_gras", col, (x + 36, y + 4))
+    at = x + 36 + f.size(rank)[0] + 8
+    title, room = step["title"], x + w - 26 - at
+    if theme.font("petit").size(title)[0] > room:
+        # « Savoir camper (Huttes et campements) » : sans la parenthese ;
+        # « Apprendre Premières semailles » : le savoir seul.
+        title = title.split(" (")[0].removeprefix("Apprendre ")
+    theme.text(r.screen, title, "petit", C.os if over else C.lin, (at, y + 4), room)
+    _fold_mark(r, y, True, over)
+    if over:
+        _step_tip(r, step, "pli", rect)
 
 
 def _step_tip(r, step, key, rect) -> None:
@@ -390,6 +429,9 @@ def _step_tip(r, step, key, rect) -> None:
         rows.append((step["tip"], C.cendre, "mini"))
     if key is not None and key.startswith("tech:"):
         rows.append(("Clic : l'arbre des savoirs, sur ce savoir", C.braise, "mini"))
+    elif key == "pli":
+        rows[0] = (f"Le chemin du premier village : {step['title']}", C.os, "petit_gras")
+        rows.append(("Clic : toutes les étapes", C.braise, "mini"))
     elif key is not None and key.startswith("act:place:"):
         rows.append(("Clic : la carte y va, et la fiche du lieu s'épingle", C.braise, "mini"))
     elif key is not None:

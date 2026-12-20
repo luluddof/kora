@@ -508,11 +508,11 @@ def test_a_condition_under_a_tree_card_name_never_ends_in_dots(size):
     assert not inside, inside
 
 
-def test_alert_text_keeps_air_before_its_eye():
-    """Le testeur B : « réserve à la limite » touchait l'icone de droite. Le
-    texte d'une alerte s'arrete six pixels avant elle."""
-    eye_x = render_objectifs.COL_X + render_objectifs.COL_W - 22
-    assert render_objectifs.COL_X + 38 + render_objectifs.ALERT_TEXT_W + 6 <= eye_x
+def test_alert_text_keeps_air_before_its_edge():
+    """Le testeur B : « réserve à la limite » touchait l'icone de droite (il
+    n'y en a plus, 2026-12-20). Le texte d'une alerte s'arrete six pixels
+    avant le bord."""
+    assert 36 + render_objectifs.ALERT_TEXT_W + 6 <= render_objectifs.COL_W
 
 
 # --- 5 : les petites choses --------------------------------------------------------------------

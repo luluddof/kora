@@ -803,7 +803,7 @@ def end_frame(surf, mouse=None) -> tuple | None:
                 if x <= mx < x + w and y <= my < y + h:
                     rows = [(full, C.os)] if full else []
                     rows += define_rows(terms, "mini" if full else "petit")
-                    shown = tooltip(surf, rows, x, y + h + 4, width=420, avoid=rect, terms=False)
+                    shown = tooltip(surf, rows, x, y + h + 4, width=420, avoid=rect, terms=False, most=None)
                     break
         _draw_mouse_note(surf)
     finally:
@@ -1553,7 +1553,55 @@ def tip_size(lines, width: int = 360, terms: bool = True) -> tuple[int, int]:
     return (min(width, max(_tip_row_w(r) for r in rows) + 26), sum(_tip_row_h(r) for r in rows) + 14)
 
 
-def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None, shun=(), keep=(), top: int = 4, terms: bool | None = None, hard=(), whole=None) -> tuple | None:
+# UNE BULLE SE LIT D'UN COUP D'OEIL (2026-12-20, le joueur : « les pop up et
+# interface de description prennent trop de place ») : TIP_ROWS lignes au plus.
+# Les definitions du lexique s'en vont d'abord, puis les dernieres lignes (pas
+# celle du clic, en orange) ; ALT TENU, tout revient (detail), et la derniere
+# ligne le dit. Rien ne se perd.
+TIP_ROWS = 6
+MORE_ROW = "Alt : la suite"
+
+
+def detail() -> bool:
+    """Alt tenu : les bulles disent tout (la bulle du sol aussi)."""
+    try:
+        return bool(pygame.key.get_mods() & pygame.KMOD_ALT)
+    except pygame.error:
+        return False
+
+
+def more(rows, extra) -> list:
+    """Les lignes d'une bulle : l'essentiel ; extra, le detail, Alt tenu
+    (sinon une ligne dit qu'il y en a un)."""
+    extra = list(extra)
+    if not extra:
+        return list(rows)
+    if detail():
+        return list(rows) + extra
+    return list(rows) + [(MORE_ROW, C.cendre, "mini")]
+
+
+def _short_rows(lines, width: int, terms: bool, most: int | None) -> list:
+    """Les rangees d'une bulle (_tip_rows), `most` au plus sans Alt."""
+    rows = _tip_rows(with_terms(lines) if terms else lines, width)
+    if most is None or len(rows) <= most or detail():
+        return rows
+    if any(item[0] == MORE_ROW for item in lines):
+        return _tip_rows(lines, width)
+    hint = _tip_rows([(MORE_ROW, C.cendre, "mini")], width)
+    plain = _tip_rows(lines, width)
+    if len(plain) < most:
+        return plain + hint
+    last = plain[-1:] if plain[-1][1] == C.braise else []
+    kept = plain[: most - 1 - len(last)]
+    said = kept[-1][0]
+    if kept[-1][3] is None and said[-1:] not in ".!?…":
+        # Une phrase coupee au milieu le montre.
+        kept[-1] = (said.rstrip(" ,;:") + "…", *kept[-1][1:])
+    return kept + last + hint
+
+
+def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None, shun=(), keep=(), top: int = 4, terms: bool | None = None, hard=(), whole=None, most: int | None = TIP_ROWS) -> tuple | None:
     """lines : [(texte, couleur)] ou [(texte, couleur, role)] ; le role
     "pastilles" : une rangee de donnees (texte.chips : [(icone, texte, sens[,
     pointe])],
@@ -1566,10 +1614,11 @@ def tooltip(surf, lines, x: int, y: int, width: int = 360, avoid=None, near=None
     pour une fiche de la carte, qui reste courte). whole : la dalle dont la
     chose fait partie (la fiche de la bande, la colonne de gauche) : la
     bulle se pose a cote d'elle, a la hauteur de la souris, et ne couvre
-    rien d'elle s'il y a une place (_beside_whole). Rend le rectangle dessine."""
+    rien d'elle s'il y a une place (_beside_whole). most : ses lignes au plus,
+    sans Alt (TIP_ROWS ; None : toutes). Rend le rectangle dessine."""
     if terms is None:
         terms = near is None
-    rows = _tip_rows(with_terms(lines) if terms else lines, width)
+    rows = _short_rows(lines, width, terms, most)
     if not rows:
         return
     if avoid is not None and tips_held(tuple(row[0] for row in rows)):

@@ -39,18 +39,19 @@ from src.kora import (
     globe_gpu,
     learning,
     music,
+    nouvelles,
     objectifs,
     partie_carte,
     partie_ecrans,
     render_decisions,
     render_menu,
+    render_objectifs,
     render_panels,
     render_tech,
     render_treasury,
     render_tutoriel,
     screens,
     situations,
-    tech,
     theme,
 )
 from src.kora.clock import WEEKS_PER_SECOND, pace_shown, pace_text
@@ -69,8 +70,8 @@ from src.kora.layout import (
     TREE_ZOOM_STEP,
     zoom_at,
 )
-from src.kora.log import FILTER_ALL, SEASON_THE, LogKind, repeat_key, repeat_text, shown_text
-from src.kora.render import STOP_FLASH, band_place_fr, band_who_fr, shown_inspect
+from src.kora.log import FILTER_ALL, LogKind, repeat_key, repeat_text, shown_text
+from src.kora.render import STOP_FLASH, band_who_fr, shown_inspect
 from src.kora.persist import (
     SaveWriter,
     default_save_path,
@@ -89,13 +90,13 @@ from src.kora.sim import TickRunner, fight_at, hex_inspect
 from src.kora.world import hex_distance_wrapped
 
 
+# LES NOUVELLES SE FONT RARES ET COURTES (2026-12-20, le joueur : « on dirait un
+# site couvert de pub ») : deux a l'ecran au plus, une ligne chacune, quatre
+# secondes ; ce que l'ecran dit deja ailleurs reste au Journal (nouvelles.py).
 TOAST_LIFE = 4.0
 # Le temps d'arrivee d'une nouvelle (Renderer.draw_toasts : elle glisse 0,25 s) :
 # en pause aussi, elle le finit.
 TOAST_SETTLE = 0.3
-# La nouvelle d'un savoir fini quand rien d'autre n'est a l'etude
-# (Play._research_news) : elle reste plus longtemps, et se clique (l'arbre).
-RESEARCH_TOAST_LIFE = 12.0
 # Apres un ordre de marche, la bulle du lieu attend que la souris ait bouge
 # de tant de pixels (2026-12-11, tour 8 bis : MapInput.click_map).
 HOVER_QUIET_PX = 6
@@ -107,38 +108,18 @@ HOVER_QUIET_PX = 6
 # une nouvelle dit de bouger la souris. Juge sur la position, jamais sur un
 # evenement de mouvement (un mouvement de distance nulle ne la leve pas).
 STILL_CARD_NOTE = "La carte s'est ouverte sous la souris : bougez-la un peu pour choisir."
-MAX_TOASTS = 4
-# Le debut de la nouvelle du risque de disette (situations._risks : "Risque :
-# la disette. ...") : Play._live_news la tient a jour.
-DISETTE_NEWS = situations.DISETTE_HEAD
-# Avant le tour 7 (2026-12-10) : la nouvelle de la disette commencait ainsi.
-OLD_DISETTE_NEWS = "Risque : la disette."
-# LES NOUVELLES QUI DISENT UN ETAT (2026-12-08, cinquieme tour, le testeur :
-# "À décider : Le grand troupeau" encore la apres la decision ; "Risque : la
-# disette" a cote de "La crise est surmontée ... Tout redevient comme
-# avant") : elles partent, ou se mettent a jour, des que l'etat change, a
-# chaque image, en pause aussi (Play._news_truth ; news_live dit laquelle).
-DECIDE_NEWS = "À décider : "
-# LA DERNIERE SEMAINE D'UNE CARTE (Play._week_done ; 2026-12-08, cinquieme
-# tour, en jouant : une carte vue, le temps relance, et deux secondes plus tard
-# a la vitesse 3, seize semaines etaient passees : "Décidé d'office"). Avant la
-# semaine ou elle se deciderait seule, le temps s'arrete une fois pour elle.
-LAST_WEEK_NEWS = "Dernière semaine pour décider : "
-RISK_NEWS = "Risque : "
+MAX_TOASTS = 2
+# UNE NOUVELLE QUI DIT UN ETAT NE MENT PAS (2026-12-08, cinquieme tour, le
+# testeur : "Risque : la disette" a cote de "La crise est surmontée ... Tout
+# redevient comme avant") : la crise surmontee dont le risque revient ne dit
+# plus que tout redevient comme avant (Play._news_truth). Les autres nouvelles
+# d'un etat (un risque, une carte a decider, la base des nombres) ne viennent
+# plus a l'ecran (2026-12-20, nouvelles.py : leur alerte, leur carte, leur
+# onglet le disent, et sont toujours a jour).
 CRISIS_OVER = "La crise est surmontée : "
 CRISIS_OVER_TAIL = " est derrière vous"
-BASE_NEWS = "Vos nombres attendent leur base"
 
 
-def news_live(text: str):
-    """Ce qu'une nouvelle du journal dit d'un etat qui dure (Play._news_truth),
-    ou None (un evenement : il reste ce qu'il est)."""
-    if text.startswith(DISETTE_NEWS) or text.startswith(OLD_DISETTE_NEWS):
-        return "disette"
-    for head, kind in ((RISK_NEWS, "risque"), (DECIDE_NEWS, "decider"), (LAST_WEEK_NEWS, "decider"), (CRISIS_OVER, "fin"), (BASE_NEWS, "base")):
-        if text.startswith(head):
-            return kind
-    return None
 # Au plus une sauvegarde automatique toutes ces secondes reelles.
 AUTOSAVE_SECONDS = 30.0
 # LE PLAN D'HIVER DU PEUPLE SE FAIT EN MORCEAUX (2026-12-09, tour 6 : 125 a
@@ -359,16 +340,13 @@ HOVER_GO_REST = 0.25
 
 
 def keep_toasts(toasts: list) -> list:
-    """Les MAX_TOASTS dernieres nouvelles ; celle qui appelle a choisir un
-    savoir (elle a une action : Play._research_news) reste, meme quand
-    d'autres arrivent en rafale (2026-12-08 : le tour d'un evenement en
-    amene quatre d'un coup, elle s'en allait apres deux secondes)."""
+    """Les MAX_TOASTS nouvelles qui restent : les graves et les reponses a un
+    geste du joueur d'abord ("rank" 0 : nouvelles.grave, Play.toast), puis les
+    plus recentes ; dans leur ordre d'arrivee. Le Journal garde les autres."""
     if len(toasts) <= MAX_TOASTS:
         return toasts
-    held = [t for t in toasts if t.get("action")][-1:]
-    rest = [t for t in toasts if not any(t is h for h in held)][len(held) - MAX_TOASTS:]
-    kept = held + rest
-    return [t for t in toasts if any(t is k for k in kept)]
+    best = sorted(range(len(toasts)), key=lambda i: (toasts[i].get("rank", 1), -i))[:MAX_TOASTS]
+    return [toasts[i] for i in sorted(best)]
 
 
 # Le ramasse-miettes : toutes ces secondes, les objets qui ont dure sont mis
@@ -651,6 +629,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.tree_paused_at = None
         self.tree_mouse = None
         self.ui: dict = fresh_ui()
+        # Le chemin du premier village, plie ou non (render_objectifs.FOLD_PREF).
+        self.ui["goal_folded"] = bool(load_prefs().get(render_objectifs.FOLD_PREF, True))
         self.resume_after_event = False
         self.resume_after_found = False
         self.resume_after_situation = False
@@ -676,8 +656,6 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # Depuis quand la souris est posee sur l'etiquette (TAG_READ_S).
         self.tag_since: float | None = None
         self.cards_before_pause: set = set()
-        # La saison de la bande de la barre a l'image d'avant (_season_news).
-        self.season_seen = None
         self.cards_seen = self._cards_now()
         # Les cartes dont la derniere semaine a deja arrete le temps (_week_done).
         self.cards_called: set = set()
@@ -708,6 +686,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # Les savoirs qu'on peut apprendre a la fin de la derniere semaine
         # (_learnable_news).
         self.learnable_seen = self._learnable_now()
+        # L'arret de la recherche deja demande depuis le dernier choix.
+        self.research_told = False
         # Ce qui prenait les clics ces dernieres images (ghost_click).
         self.shields: list = []
         # Les fenetres deplacees (fenetres.py) : leur ecart, celle qu'on
@@ -844,9 +824,6 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self.state.__dict__.pop("_objectifs", None)
             render_decisions.forget_rows(self.state, decided)
             then(res)
-            # Un ordre change la prevision (scinder, partir) : le risque de
-            # disette dit le delai du jour, ou s'en va (2026-12-08).
-            self._live_news()
 
         if self.mp is None:
             state = self.state
@@ -1246,10 +1223,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # L'image de la semaine finie est prise (_week_picture, avant) : la
         # saison qui gagne la bande, les savoirs, les nouvelles d'etat.
         self._research_news()
-        self._season_news()
         self._learnable_news()
-        self._deposit_news()
-        self._live_news()
         if self.mp is not None:
             return
         # RIEN NE SE DECIDE A LA PLACE DU JOUEUR SANS LUI AVOIR ETE MONTRE
@@ -1263,8 +1237,6 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             # Deja arrete (le joueur, au meme moment) : elle s'ouvre quand meme.
             if must:
                 self.cards_called |= {p.uid for p in must}
-                if last:
-                    self._last_week_news(last)
                 self._open_unseen(must[-1].uid)
             if started is not None and want["famine"]:
                 # LA FAIM N'EST PAS MANGEE PAR UNE PAUSE DE LA MEME SEMAINE
@@ -1294,15 +1266,13 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self.cards_waiting = set()
         if arriving or must:
             # Une carte arrive, ou la derniere semaine d'une carte vient
-            # (LAST_WEEK_NEWS : le temps s'arrete une fois pour elle ; relance,
+            # (le temps s'arrete une fois pour elle ; relance,
             # elle se decide d'office). Les deux la meme semaine : la nouvelle
             # carte est la cause, l'autre attend son tour (_pause_reason).
             called = {p.uid for p in must}
             self.cards_called |= called
             cause = arriving[-1] if arriving else must[-1].uid
             self._auto_pause(("decision", cause), cards - set(arriving) - called)
-            if last:
-                self._last_week_news(last)
             if not arriving:
                 # Sa derniere semaine : elle s'ouvre.
                 self._open_unseen(cause)
@@ -1324,42 +1294,6 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             self.research_due and self.mp is None and self.settings.pauses.get("recherche", True)
             and objectifs.research_idle(self.state, self.state.viewer)
         )
-
-    def _last_week_news(self, last: list) -> None:
-        """La nouvelle de la derniere semaine d'une carte : ce qui sera fait
-        d'office (events.default_index) ; elle s'en va des que la carte est
-        decidee (_news_truth, "decider"). Ce choix demande la lecture de la
-        carte (ses marches promises : 80 a 240 ms d'un bloc) : elle se fait
-        en morceaux, un travail du temps (runner.job : la partie ne bouge pas
-        pendant ce temps), puis la nouvelle vient ; la carte qui s'ouvre a sa
-        derniere semaine trouve sa lecture faite (2026-12-11, tour 8 : la
-        meme famille que l'ouverture d'une carte, une image figee a la fin
-        de la semaine)."""
-        for inst in last:
-            if events.EVENTS.get(inst.event_id) is None:
-                continue
-            if events.reading_heavy(self.state, inst) and not render_panels.event_reading_ready(self.renderer, self.state, inst):
-                memo: dict = {}
-                self.runner.job(events.reading_steps(self.state, inst, memo), lambda _r, uid=inst.uid, memo=memo: self._post_last_week_news(uid, memo))
-            else:
-                self._post_last_week_news(inst.uid, None)
-
-    def _post_last_week_news(self, uid, memo: dict | None) -> None:
-        """La nouvelle de la derniere semaine (_last_week_news), sa lecture
-        faite (memo : les marches promises cherchees en morceaux)."""
-        state = self.state
-        inst = events.find(state, uid)
-        ev = events.EVENTS.get(inst.event_id) if inst is not None else None
-        if ev is None:
-            return
-        opts, index = events.read_with(memo if memo is not None else {}, render_panels._event_reading, self.renderer, state, inst)
-        label = opts[index]["label"] if 0 <= index < len(opts) else ""
-        text = f"{LAST_WEEK_NEWS}{ev.title}. Sinon, d'office : {label}." if label else f"{LAST_WEEK_NEWS}{ev.title}."
-        self.toasts.append({
-            "text": text, "age": 0.0, "seq": -1, "hex": events.place_of(state, inst)[1], "combat": False,
-            "kind": LogKind.DECOUVERTE.value, "key": None, "texts": [text], "live": "decider", "title": ev.title,
-        })
-        self.toasts = keep_toasts(self.toasts)
 
     def _hunger_warning(self):
         """L'AVERTISSEMENT DE LA FAIM QUI ARRETE LE TEMPS (_week_done, la
@@ -1649,63 +1583,21 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.renderer.week_undone()
 
     def _learnable_news(self) -> None:
-        """UN SAVOIR A PORTEE SE DIT (2026-12-08, quatrieme tour : une partie
-        neuve n'a aucun savoir possible ; le premier le devient vers la
-        semaine 7 et rien ne le disait fort : le testeur a perdu 38 semaines).
-        Un savoir devient possible et rien n'est a l'etude : une nouvelle,
-        tout de suite ("Un savoir est à votre portée : Cueillette..."), qui
-        ouvre l'arbre d'un clic, et l'alerte de la colonne de gauche ("Aucun
-        savoir à l'étude", prise a la meme fin de semaine). Le temps ne
-        s'arrete pas (il n'a dit oui que pour les decisions et la famine). Un
-        savoir qui vient de finir le dit deja (_research_news)."""
+        """UN SAVOIR DEVIENT POSSIBLE ET RIEN N'EST A L'ETUDE (2026-12-08,
+        quatrieme tour : le testeur avait perdu 38 semaines) : le bouton
+        « Choisir un savoir » de la barre s'allume, et lui seul le dit
+        (2026-12-20 ; avant : une nouvelle, une alerte, un onglet qui
+        brillait). Ici, l'arret de la recherche (PAUSE_PREFS), s'il est voulu.
+        Un savoir qui vient de finir : _research_news."""
         now = self._learnable_now()
         fresh, self.learnable_seen = now - self.learnable_seen, now
-        viewer = self.state.viewer
-        if not fresh or not objectifs.research_idle(self.state, viewer):
+        if not fresh or not objectifs.research_idle(self.state, self.state.viewer):
             return
         if self.learning_seen and self._learning_now() != self.learning_seen:
             return
-        if any(t.get("action") == "tab_savoirs" for t in self.toasts):
-            return
-        order = [t for t in objectifs.next_techs(self.state, viewer, n=len(now)) if t in fresh]
-        names = [tech.TECHS[t].name for t in order if t in tech.TECHS][:3]
-        if not names:
-            return
-        text = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " ou " + names[-1]
-        more = len(fresh) - len(names)
-        head = (f"Un savoir est à votre portée : {text}." if len(names) == 1 else f"Des savoirs sont à votre portée : {text}")
-        if len(names) > 1:
-            head += f" (et {more} autre{'s' if more > 1 else ''})." if more > 0 else "."
-        said = f"{head} Rien n'est à l'étude : choisissez-en un (T, ou clic ici)."
-        # Un nouveau choix, rien a l'etude : l'arret de la recherche (PAUSE_PREFS).
-        self.research_due = True
-        self.toasts.append({"text": said, "age": 0.0, "seq": -1, "hex": None, "combat": False, "kind": LogKind.DECOUVERTE.value,
-                            "key": None, "texts": [said], "life": RESEARCH_TOAST_LIFE, "action": "tab_savoirs"})
-        self.toasts = keep_toasts(self.toasts)
-
-    def _deposit_news(self) -> None:
-        """LE MOMENT DE DEPOSER SE DIT (2026-12-11, tour 8 bis, le testeur A :
-        le conseil « sa réserve pleine, déposez le reste » ne disait pas quand
-        elle l'etait). A la fin d'une semaine, une bande dont le conseil dit
-        Deposer vient d'avoir sa reserve pleine (objectifs.deposit_now) : une
-        nouvelle, une fois, qui y mene d'un clic ; le bouton de la fiche
-        s'allume (render). Le temps ne s'arrete pas."""
-        ready = set()
-        for band in self.state.bands.values():
-            if band.tribe_id == self.state.viewer and band.population > 0 and not band.village and band.kind != "armee":
-                if objectifs.deposit_now(self.state, band):
-                    ready.add(band.id)
-        seen = getattr(self, "deposit_seen", None)
-        self.deposit_seen = ready
-        if seen is None:
-            return
-        for bid in sorted(ready - seen):
-            band = self.state.bands[bid]
-            who = band.leader.name if band.leader is not None else f"bande {band.id}"
-            said = f"Réserve pleine ({who}) : Déposer (K) garde le reste pour l'hiver."
-            self.toasts.append({"text": said, "age": 0.0, "seq": -1, "hex": band.position, "combat": False,
-                                "kind": LogKind.SURVIE.value, "key": None, "texts": [said]})
-        self.toasts = keep_toasts(self.toasts)
+        if not self.research_told:
+            # Une fois jusqu'au prochain choix (_research_news).
+            self.research_due = self.research_told = True
 
     def _split_follow(self) -> None:
         """APRES SCINDER SUR CONSEIL, LA MOITIE QUI PART (2026-12-10, tour 7) :
@@ -1731,93 +1623,21 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         if (mine is None or mine.get("kind") not in going) and theirs is not None and theirs.get("kind") in going:
             self.selected = other
 
-    def _live_news(self) -> None:
-        """LA NOUVELLE D'UN RISQUE QUI COMPTE LES SEMAINES (2026-12-08,
-        troisieme tour, le testeur : "Risque : la disette... epuises dans
-        environ 34 semaines", ecrite a la semaine 17, encore a l'ecran a la
-        semaine 32, quand la fiche disait 19 ; a la vitesse 5, quinze semaines
-        passent pendant qu'une nouvelle se lit). A la fin de chaque semaine,
-        elle dit le delai du jour (situations.disette_shown : la prevision de
-        l'ecran, celle de la fiche), ou elle s'en va si le risque n'y est
-        plus. Le journal garde la ligne datee : c'est l'histoire."""
-        for toast in [t for t in self.toasts if t.get("live") == "disette"]:
-            if not self._disette_words(toast):
-                self.toasts = [t for t in self.toasts if t is not toast]
-
-    def _disette_words(self, toast) -> bool:
-        """La nouvelle « Disette » en une ligne qui tient (situations.
-        disette_news : ses formes, la plus courte « Disette : 2 bandes, −24 » ;
-        Renderer.draw_toasts prend la premiere qui tient), le detail bande par
-        bande dans la bulle (2026-12-10, tour 7 ; 2026-12-12, le testeur de
-        non-regression 2 : coupee par « … » des deux bandes). False : plus de
-        risque."""
-        forms, text = situations.disette_news(self.state, self.state.viewer)
-        if not text:
-            return False
-        toast["text"] = forms[0]
-        toast["forms"] = forms
-        toast["texts"] = [forms[0]]
-        toast["tip"] = text
-        return True
-
     def _news_truth(self) -> None:
-        """UNE NOUVELLE QUI DIT UN ETAT NE MENT PAS (2026-12-08, cinquieme
-        tour, le testeur : "À décider : Le grand troupeau" restait apres la
-        decision, en pause, ou les nouvelles ne vieillissent pas ; "Risque :
-        la disette" a cote de "La crise est surmontée ... Tout redevient comme
-        avant"). A chaque image, en pause aussi : la carte decidee (ou decidee
-        d'office), "À décider" s'en va ; le risque passe (situations.risks_of),
-        "Risque" s'en va ; la base des nombres choisie, son rappel s'en va ; la
-        crise surmontee dont le risque revient ne dit plus "Tout redevient
-        comme avant". Le journal garde les lignes datees : c'est l'histoire."""
-        st, me = self.state, self.state.viewer
-        live = [t for t in self.toasts if t.get("live") in ("decider", "risque", "fin", "base")]
+        """LA CRISE SURMONTEE DONT LE RISQUE REVIENT (2026-12-08, cinquieme tour,
+        le testeur : "Risque : la disette" a cote de "Tout redevient comme
+        avant") : a chaque image, en pause aussi, sa nouvelle ne le dit plus.
+        Le journal garde les lignes datees : c'est l'histoire."""
+        live = [t for t in self.toasts if t["text"].startswith(CRISIS_OVER) and CRISIS_OVER_TAIL in t["text"] and not t.get("again")]
         if not live:
             return
-        titles = {ev.title for p in events.pending(st, me) if (ev := events.EVENTS.get(p.event_id)) is not None}
-        risks = {situations.SPECS[sid].name.lower() for sid, _text in situations.risks_of(st, me) if sid in situations.SPECS}
-        tribe = st.tribes.get(me)
-        gone = []
+        risks = {situations.SPECS[sid].name.lower() for sid, _text in situations.risks_of(self.state, self.state.viewer) if sid in situations.SPECS}
         for toast in live:
-            text, kind = toast["text"], toast["live"]
-            if kind == "decider" and toast.get("title", text[len(DECIDE_NEWS):].rstrip(".")) not in titles:
-                gone.append(toast)
-            elif kind == "risque" and text[len(RISK_NEWS):].split(".", 1)[0] not in risks:
-                gone.append(toast)
-            elif kind == "base" and (tribe is None or tribe.base):
-                gone.append(toast)
-            elif kind == "fin" and CRISIS_OVER_TAIL in text:
-                name = text[len(CRISIS_OVER):text.index(CRISIS_OVER_TAIL)]
-                if name in risks or any(t.get("live") == "disette" for t in self.toasts if name in t["text"]):
-                    toast["text"] = f"{CRISIS_OVER}{name}{CRISIS_OVER_TAIL} pour un temps ; son risque revient déjà."
-                    toast["texts"] = [toast["text"]]
-                    toast["live"] = None
-        if gone:
-            self.toasts = [t for t in self.toasts if not any(t is g for g in gone)]
-
-    def _season_news(self) -> None:
-        """LA SAISON QUI ARRIVE LA OU EST LA BANDE (2026-12-08, troisieme
-        tour). La barre dit la saison de la bande (render.Renderer.hud_season :
-        la bande choisie, sinon celle du chef) ; quand elle change pour la
-        MEME bande (la saison l'a gagnee, ou elle a marche jusqu'a elle), une
-        nouvelle le dit, et un clic y mene. Choisir une autre bande ne dit
-        rien. Entre deux semaines seulement, comme la barre et le journal."""
-        if "_mid_step" in self.state.__dict__:
-            return
-        band = self.renderer.finder_band(self.state, self.selected)
-        if band is None:
-            self.season_seen = None
-            return
-        here = self.state.world.hex_season(band.position)
-        seen = self.season_seen
-        self.season_seen = (band.id, here)
-        if seen is None or seen[0] != band.id or seen[1] is here:
-            return
-        # "C'est l'hiver la ou est la bande d'Ilta" : vrai quand la saison
-        # arrive comme quand la bande marche jusqu'a elle (ou en revient).
-        text = f"C'est {SEASON_THE[here]} {band_place_fr(self.state, band)}."
-        self.toasts.append({"text": text, "age": 0.0, "seq": -1, "hex": band.position, "combat": False, "kind": "saison", "key": None, "texts": [text]})
-        self.toasts = keep_toasts(self.toasts)
+            name = toast["text"][len(CRISIS_OVER):toast["text"].index(CRISIS_OVER_TAIL)]
+            if name in risks:
+                toast["text"] = f"{CRISIS_OVER}{name}{CRISIS_OVER_TAIL} pour un temps ; son risque revient déjà."
+                toast["texts"], toast["again"] = [toast["text"]], True
+                toast["forms"] = nouvelles.forms(toast["text"])
 
     def _pause_reason(self) -> str:
         """Ce que dit l'etiquette de la pause : pourquoi le temps s'est
@@ -1981,54 +1801,69 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         return f"−{dead} {moment or 'à venir'}" if dead else ""
 
     def toast(self, text: str, combat: bool = False) -> None:
-        self.toasts.append({"text": text, "age": 0.0, "seq": -1, "hex": None, "combat": combat})
+        # La reponse a un geste du joueur : elle se lit toujours ("rank" 0),
+        # en deux lignes au plus (Renderer.draw_toasts).
+        self.toasts.append({"text": text, "age": 0.0, "seq": -1, "hex": None, "combat": combat, "rank": 0})
         self.toasts = keep_toasts(self.toasts)
+
+    def _journal_news(self, entry) -> None:
+        """Une ligne du journal, a l'ecran ou non (nouvelles.py : UNE CHOSE, UN
+        ENDROIT). A l'ecran : une ligne (nouvelles.forms), le texte entier dans
+        sa bulle. Une nouvelle qui se repete : la meme dalle se met a jour,
+        elle ne s'empile pas. « Décidé d'office (...) » et ce qui en est sorti
+        (la ligne d'apres) : une seule nouvelle, le resultat dans sa bulle."""
+        said = shown_text(entry)
+        last = self.toasts[-1] if self.toasts else None
+        if last is not None and last.get("office") == entry.seq - 1 and nouvelles.rule_of(entry.text) is None:
+            last["tip"], last["hex"] = said, last["hex"] or entry.hex
+            return
+        if not nouvelles.on_screen(entry.text):
+            return
+        key = repeat_key(entry)
+        detail = getattr(entry, "detail", "")
+        same = next((t for t in self.toasts if t.get("key") == key), None)
+        if same is not None:
+            same["texts"].append(said)
+            text = repeat_text(same["texts"])
+            same.update(text=text, forms=nouvelles.forms(text), age=0.0, seq=entry.seq, hex=entry.hex, tip=detail)
+            return
+        self.toasts.append({
+            "text": said, "forms": nouvelles.forms(said), "age": 0.0, "seq": entry.seq, "hex": entry.hex,
+            "combat": entry.kind is LogKind.COMBAT, "kind": entry.kind.value, "key": key, "texts": [said],
+            # Le detail, dans la bulle (log.LogEntry "detail").
+            "tip": detail,
+            # La place d'une nouvelle grave quand d'autres arrivent (keep_toasts).
+            "rank": 0 if nouvelles.grave(entry.text) else 1,
+            "action": nouvelles.action(entry.text),
+            "office": entry.seq if entry.text.startswith(nouvelles.OFFICE) else None,
+        })
 
     def _learning_now(self):
         tribe = self.state.tribes.get(self.state.viewer)
         return tribe.learning if tribe is not None else None
 
     def _research_news(self) -> None:
-        """LA RECHERCHE QUI S'ARRETE SE DIT (2026-12-08, deuxieme tour : un
-        savoir fini, seul le bouton de la barre s'allumait ; le peuple perdait
-        des dizaines de semaines de points). Le savoir a l'etude vient de
-        finir (ou de s'arreter) et rien d'autre n'est choisi : sa nouvelle
-        (celle du journal) dit que la recherche attend et ce qu'on peut
-        apprendre, reste RESEARCH_TOAST_LIFE secondes et ouvre l'arbre d'un
-        clic ; la colonne de gauche le garde tant que rien n'est choisi
-        (objectifs : "Aucun savoir a l'etude"). Le temps ne s'arrete pas
-        (une question posee au joueur). Un savoir choisi : la nouvelle qui
-        appelait a choisir s'en va (elle a fait son oeuvre). Seulement entre
-        deux semaines montrees (2026-12-09, sixieme tour : au milieu d'une
-        semaine, "Savoir appris" venait avant que la barre ne dise la semaine,
-        et une semaine defaite (sim.TickRunner._undo) le reprenait)."""
+        """LA RECHERCHE QUI S'ARRETE (2026-12-08, deuxieme tour : un savoir
+        fini, le peuple perdait des dizaines de semaines de points). Le savoir
+        a l'etude vient de finir (ou de s'arreter) et rien d'autre n'est
+        choisi : le bouton « Choisir un savoir » de la barre s'allume, et lui
+        seul le dit (2026-12-20, une chose, un endroit ; avant : la nouvelle
+        du savoir l'ajoutait, sur quatre lignes) ; ici, l'arret de la
+        recherche (PAUSE_PREFS), s'il est voulu. La nouvelle « Savoir appris :
+        X » (nouvelles.py) vient du journal, une fois. Seulement entre deux
+        semaines montrees (2026-12-09, sixieme tour : une semaine defaite,
+        sim.TickRunner._undo, le reprenait)."""
         if "_mid_step" in self.state.__dict__ or "_screen_hold" in self.state.__dict__:
             return
         before, now = self.learning_seen, self._learning_now()
         self.learning_seen = now
         if now and now != before:
-            self.toasts = [t for t in self.toasts if t.get("action") != "tab_savoirs"]
-            self.research_due = False
+            self.research_due = self.research_told = False
             return
-        if not before or now == before or not objectifs.research_idle(self.state, self.state.viewer):
-            return
-        # L'arret de la recherche (PAUSE_PREFS « recherche ») : a cette fin de
-        # semaine, ou apres l'arret qui la prend (_week_pauses, _pause_reason).
-        self.research_due = True
-        tribe = self.state.tribes[self.state.viewer]
-        name = tech.TECHS[before].name if before in tech.TECHS else ""
-        head = f"Savoir appris : {name}." if before in tribe.knowledge else f"{name} n'est plus à l'étude."
-        call = "Rien n'est à l'étude : choisissez le suivant (T, ou clic ici). " + objectifs.next_line(self.state, self.state.viewer)
-        # La nouvelle du journal qui nomme ce savoir (learning : "Nouveau
-        # savoir : ..."), sinon une nouvelle a elle.
-        toast = next((t for t in reversed(self.toasts) if t.get("kind") == LogKind.DECOUVERTE.value and name and name in t["text"]), None)
-        if toast is None:
-            toast = {"text": head, "age": 0.0, "seq": -1, "hex": None, "combat": False, "kind": LogKind.DECOUVERTE.value, "key": None, "texts": [head]}
-            self.toasts.append(toast)
-            self.toasts = keep_toasts(self.toasts)
-        said = toast["text"].rstrip()
-        said += "" if said.endswith((".", "!", "?", ")")) else "."
-        toast.update(text=f"{said} {call}", age=0.0, life=RESEARCH_TOAST_LIFE, action="tab_savoirs", key=None)
+        if before and now != before and objectifs.research_idle(self.state, self.state.viewer):
+            # A cette fin de semaine, ou apres l'arret qui la prend
+            # (_week_pauses, _pause_reason).
+            self.research_due = True
 
     def _march_hover(self, hx, aim=None) -> list:
         band = self.state.bands.get(self.selected) if self.selected is not None else None
@@ -2680,6 +2515,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 t["age"] += dt
             elif t["age"] < TOAST_SETTLE:
                 t["age"] = min(TOAST_SETTLE, t["age"] + dt)
+            elif t["age"] > t.get("life", TOAST_LIFE) - 0.9:
+                # Deja a moitie effacee : elle finit de partir (2026-12-20,
+                # joue : un fantome gris dans le coin, toute la pause).
+                t["age"] += dt
         self.toasts = [t for t in self.toasts if t["age"] < t.get("life", TOAST_LIFE)]
         # Les nouvelles du journal des semaines FINIES seulement (2026-12-08) :
         # au milieu d'une semaine, la dalle "Famine : 1 mort" venait avant
@@ -2696,46 +2535,14 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         held = "_mid_step" in self.state.__dict__ or "_screen_hold" in self.state.__dict__
         upto = min(news_log.seq, self.week_seq) if held else news_log.seq
         if upto > self.last_log_seq:
-            fresh = [e for e in news_log.entries if self.last_log_seq < e.seq <= upto]
-            for entry in fresh:
-                # Une nouvelle qui se repete (la famine de chaque semaine) :
-                # la meme dalle se met a jour, elle ne s'empile pas.
-                key = repeat_key(entry)
-                same = next((t for t in self.toasts if t.get("key") == key), None)
-                if same is not None:
-                    same["texts"].append(shown_text(entry))
-                    same.update(text=repeat_text(same["texts"]), age=0.0, seq=entry.seq, hex=entry.hex, tip=getattr(entry, "detail", ""))
-                    if same.get("live") == "disette":
-                        self._disette_words(same)
-                    continue
-                self.toasts.append(
-                    {
-                        "text": shown_text(entry),
-                        "age": 0.0,
-                        "seq": entry.seq,
-                        "hex": entry.hex,
-                        "combat": entry.kind is LogKind.COMBAT,
-                        "kind": entry.kind.value,
-                        "key": key,
-                        "texts": [shown_text(entry)],
-                        # Le detail, dans la bulle (log.LogEntry "detail").
-                        "tip": getattr(entry, "detail", ""),
-                        # Un etat qui dure (un risque, une carte a decider) : la
-                        # nouvelle se tient a jour (_live_news, _news_truth).
-                        "live": news_live(entry.text),
-                    }
-                )
-                if self.toasts[-1]["live"] == "disette":
-                    # Des sa venue, la ligne qui tient (la ligne du journal
-                    # nomme chaque bande : coupee en bas a droite ; 2026-12-12).
-                    self._disette_words(self.toasts[-1])
+            for entry in [e for e in news_log.entries if self.last_log_seq < e.seq <= upto]:
+                self._journal_news(entry)
             self.last_log_seq = upto
             self.toasts = keep_toasts(self.toasts)
         self._research_news()
-        self._season_news()
         # Une etape du chemin du premier village defaite (objectifs.take_news).
         for text, where in objectifs.take_news(self.state):
-            self.toasts.append({"text": text, "age": 0.0, "seq": -1, "hex": where, "combat": False, "kind": LogKind.SURVIE.value, "key": None, "texts": [text], "life": 9.0})
+            self.toasts.append({"text": text, "age": 0.0, "seq": -1, "hex": where, "combat": False, "kind": LogKind.SURVIE.value, "key": None, "texts": [text], "forms": nouvelles.forms(text)})
             self.toasts = keep_toasts(self.toasts)
         self._news_truth()
         mx, my = pygame.mouse.get_pos()

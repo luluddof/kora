@@ -230,7 +230,8 @@ def test_deposit_moves_food_it_does_not_lose_it():
     assert put >= 100, put
     after = _bar(st)
     assert abs(float(after["value"]) - before) <= 1, (before, after["value"])
-    text = " ".join(t for t, _c, _r in after["tip"])
+    # Alt tenu (2026-12-20 : la bulle courte dit les bandes en danger).
+    text = " ".join(t for t, _c, _r in after["tip_all"])
     assert f"dont {camp.store:.0f} au campement" in text, text
     _fresh(st)
     prov = bands.forecast(st, band)
@@ -258,8 +259,11 @@ def test_the_food_arrow_is_never_green_beside_a_famine():
     assert acc["trend"] > 0
     drawn = acc.get("trend_color") or (C.bon if (acc["trend"] > 0) == acc["good_up"] else C.mauvais)
     assert drawn != C.bon, "pointe verte à côté d'une famine"
-    text = " ".join(t for t, _c, _r in acc["tip"])
+    text = " ".join(t for t, _c, _r in acc["tip_all"])
     assert "D'ici un mois : en hausse" in text and "morts annoncés" in text, text
+    # La bulle courte aussi : la hausse jamais sans les morts a cote.
+    short = " ".join(t for t, _c, _r in acc["tip"])
+    assert "en hausse d'ici un mois" in short and f"−{prov['dead']} " in short, short
     gauge = next(g for g in render.band_gauges(st, band, {"forage": 0, "need": band.population}) if g["label"] == "Vivres")
     assert gauge["trend"] > 0 and gauge.get("trend_color") not in (None, C.bon), gauge
 

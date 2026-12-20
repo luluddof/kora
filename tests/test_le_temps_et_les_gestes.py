@@ -37,7 +37,7 @@ from types import SimpleNamespace
 
 import pygame
 
-from src.kora import app, learning, objectifs, partie, partie_carte, persist, screens, theme
+from src.kora import app, learning, objectifs, partie, partie_carte, persist, render_tech, screens, theme
 from src.kora.bands import set_goto
 from src.kora.clock import pace_shown, pace_text
 from src.kora.globe import hex_to_globe_screen, limb_radius, view_params
@@ -280,7 +280,12 @@ def test_a_speed_that_cannot_hold_its_pace_says_what_it_holds_and_why(monkeypatc
     got, filled, full = play.renderer.hud_hits["pace"][5]
     assert got == 3.0 and 0.2 < filled / full < 0.45, (filled, full)
     text = " | ".join(seen[-1])
-    assert "Ici, environ 3 par seconde (10 voulues)" in text and "120 ms" in text, text
+    assert "Ici, environ 3 par seconde (10 voulues)" in text and "120 ms" not in text, text
+    # Pourquoi : Alt tenu (2026-12-20, les bulles courtes).
+    monkeypatch.setattr(pygame.key, "get_mods", lambda: pygame.KMOD_ALT)
+    _frames(play, 1)
+    assert "120 ms" in " | ".join(seen[-1])
+    monkeypatch.setattr(pygame.key, "get_mods", lambda: 0)
     # La vitesse qui tient son pas : pas de jauge, la bulle dit son pas.
     play.runner.pace[5] = 9.5
     _frames(play, 1)
@@ -606,10 +611,11 @@ def test_a_pause_always_says_its_cause_on_any_screen(monkeypatch):
 
 def test_the_end_of_a_research_is_told_and_time_goes_on(monkeypatch):
     """Le testeur : un savoir fini, la recherche s'arretait sans rien dire.
-    Maintenant : la nouvelle du savoir dit que rien n'est a l'etude et ce
-    qu'on peut apprendre, reste (plus de huit secondes) et ouvre l'arbre
-    d'un clic ; la colonne de gauche le dit aussi ; le temps continue ;
-    un savoir choisi, la nouvelle et l'alerte s'en vont."""
+    Puis elle s'est dite a quatre endroits (l'alerte, la nouvelle, l'onglet,
+    le bouton) ; depuis le 2026-12-20, UNE CHOSE, UN ENDROIT : le bouton
+    « Choisir un savoir » de la barre, allume tant que rien n'est choisi ; sa
+    bulle nomme ce qu'on peut apprendre. La nouvelle dit le savoir appris, en
+    une ligne, ouvre l'arbre d'un clic, et s'en va ; le temps continue."""
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
     st = _ready(new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True)))
     play = _play(st)
@@ -636,26 +642,19 @@ def test_the_end_of_a_research_is_told_and_time_goes_on(monkeypatch):
     # cinquieme tour) : une seconde au plus, meme la machine chargee.
     for _ in range(60):
         _frames(play)
-        if alert_drawn() and news():
+        if news():
             break
     assert pick in me.knowledge
     assert not st.clock.paused, "la fin d'un savoir n'arrête pas le temps"
-    assert alert_drawn(), "la colonne de gauche le dit"
+    assert not alert_drawn(), "la colonne de gauche ne le redit pas"
     drawn = news()
     assert drawn, "la nouvelle est dessinée, et se clique"
     text = drawn[0][1]["text"]
-    assert learning.TECHS[pick].name in text and "Rien n'est à l'étude" in text
-    assert learning.TECHS[objectifs.next_techs(st)[0]].name in text, "ce qu'on peut apprendre ensuite"
+    assert learning.TECHS[pick].name in text and "à l'étude" not in text
+    assert drawn[0][1]["forms"] == [f"Savoir appris : {learning.TECHS[pick].name}."], "une ligne"
     assert "savoir" in play.renderer.hud_hits, "le bouton du savoir est là"
-    _frames(play, 60 * 8)
-    if play.ui["event_open"] is not None:
-        # Une carte venue pendant ces huit secondes, a sa derniere semaine,
-        # s'ouvre toujours (2026-12-10, tour 7 : rien ne se decide sans avoir
-        # ete montre) et couvre l'ecran : « Plus tard », comme le joueur.
-        play.close_event()
-        _frames(play, 2)
-    drawn = news()
-    assert drawn, "huit secondes après, elle est encore là"
+    tip = " ".join(row[0] for row in render_tech.research_tip(st, True))
+    assert learning.TECHS[objectifs.next_techs(st)[0]].name in tip, "ce qu'on peut apprendre ensuite"
     rect = drawn[0][0]
     at = (rect[0] + rect[2] // 2, rect[1] + rect[3] // 2)
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: at)
@@ -676,12 +675,23 @@ def test_the_end_of_a_research_is_told_and_time_goes_on(monkeypatch):
             break
     _frames(play, 2)
     assert me.learning == ready, "Apprendre : il est à l'étude"
-    assert not alert_drawn() and not news(), "l'alerte et la nouvelle s'en vont"
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
+    play.side_panel = None
+    # L'arbre ferme, le temps repart et elle vieillit (une carte d'evenement
+    # venue entre-temps l'arrete : « Plus tard », comme le joueur).
+    for _ in range(20):
+        if play.ui["event_open"] is not None:
+            play.close_event()
+        st.clock.paused = False
+        _frames(play, 30)
+        if not news():
+            break
+    assert not [t for _rect, t in news() if learning.TECHS[pick].name in t["text"]], "la nouvelle s'en va"
 
 
 def test_choosing_a_savoir_opens_on_one_that_can_be_learnt(monkeypatch):
     """Rien a l'etude : T, le bouton "Choisir un savoir" de la barre,
-    l'onglet Savoirs, l'alerte : l'arbre s'ouvre sur un savoir qu'on peut
+    l'onglet Savoirs : l'arbre s'ouvre sur un savoir qu'on peut
     apprendre, Apprendre allume (vu en jouant la partie du testeur : le
     bouton ouvrait la fiche sur Premieres semailles, verrouillee). Un savoir
     a l'etude : la fiche le montre, comme avant."""
@@ -701,7 +711,6 @@ def test_choosing_a_savoir_opens_on_one_that_can_be_learnt(monkeypatch):
         "T": lambda: _key(play, pygame.K_t),
         "le bouton de la barre": lambda: click(play.renderer.hud_hits["savoir"]),
         "l'onglet": lambda: click(play.renderer.side_hits["tabs"]["savoirs"]),
-        "l'alerte": lambda: click(next(r for r, act in play.renderer.alert_hits if act == "tab_savoirs")),
     }
     for how, do in ways.items():
         play.side_panel, play.tech_pick = None, None

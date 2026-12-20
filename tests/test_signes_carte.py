@@ -107,5 +107,5 @@ def test_the_last_week_of_an_event_says_so():
     from src.kora.render_panels import deadline_text
     assert deadline_text(0, short=True) == "dernière semaine"
     assert deadline_text(-1) == "cette semaine"
-    assert deadline_text(3, short=True) == "encore 3 sem."
+    assert deadline_text(3, short=True) == "3 sem."
     assert deadline_text(1) == "dans 1 semaine" and deadline_text(5) == "dans 5 semaines"

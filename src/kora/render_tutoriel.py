@@ -399,7 +399,7 @@ def draw(r, state, ui) -> None:
     if _inside(lay["close"], mx, my):
         theme.tooltip(screen, list(CLOSE_TIP), lay["close"][0], lay["close"][1] + lay["close"][3] + 6, 320, avoid=lay["box"])
     elif small and tuto_hit(lay, mx, my) == "card":
-        theme.tooltip(screen, [(step.title, C.os, "petit_gras"), (" ".join(full), C.lin)], x, y + lay["box"][3] + 6, 400, avoid=lay["box"])
+        theme.tooltip(screen, [(step.title, C.os, "petit_gras"), (" ".join(full), C.lin)], x, y + lay["box"][3] + 6, 400, avoid=lay["box"], most=None)
 
 
 def _draw_steps(screen, lay: dict, last: bool, mode: str, mx: int, my: int) -> None:
@@ -454,4 +454,4 @@ def _draw_strip(r, step, ui, idx: int, last: bool, mode: str) -> None:
         rows = [(step.title, C.os, "petit_gras"), (step.text, C.lin)]
         if todo_text(ui):
             rows.append((todo_text(ui), color))
-        theme.tooltip(screen, rows, x, y + bh + 6, 420, avoid=lay["box"])
+        theme.tooltip(screen, rows, x, y + bh + 6, 420, avoid=lay["box"], most=None)

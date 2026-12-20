@@ -121,9 +121,17 @@ def research_tip(state, click: bool = False) -> list:
     un clic ouvre l'arbre. Prises entre deux semaines (shown_study)."""
     lines = shown_between_weeks(state, f"etude_bulle:{state.viewer}", lambda: learning.research_lines(state, state.viewer))
     rows = [(text, *RESEARCH_STYLE.get(kind, RESEARCH_STYLE["texte"])) for text, kind in lines]
-    if click:
-        rows.append(("Clic : l'arbre des savoirs (touche T)", C.braise, "mini"))
-    return rows
+    if not click:
+        return rows
+    # LA BARRE DU HAUT, EN BREF (2026-12-20) : ce qu'on etudie et quand il
+    # vient, ou ce qu'on peut choisir ; la vitesse de la recherche et ses
+    # raisons, Alt tenu.
+    tribe = state.tribes.get(state.viewer)
+    idle = tribe is None or tribe.learning not in tech.TECHS
+    head, rest = rows[:2], rows[2:]
+    if idle and (line := objectifs.next_line(state, state.viewer)):
+        head = rows[:1] + [(line, *RESEARCH_STYLE["texte"])]
+    return theme.more(head + [("Clic ou T : l'arbre des savoirs", C.braise, "mini")], rest)
 
 
 def _era_words(state, era: int) -> list:
@@ -160,8 +168,8 @@ def _fork_words(state) -> list:
     testeur : le « ou » ne disait rien) : les deux voies, ce que le choix
     ferme, celle que vous avez prise ou celle qui vous va."""
     tip = [("Ou : une seule des deux voies", INK, "petit_gras")]
-    for v in tech.VOIES.values():
-        tip.append((f"{v.name} : {v.about}", C.lin, "mini"))
+    # Ce que le choix ferme d'abord : une bulle a six lignes (theme.TIP_ROWS),
+    # le reste Alt tenu.
     tip.append(("Adopter le grand tournant de l'une ferme l'autre pour tout l'âge du bronze.", C.lin, "mini"))
     tribe = state.tribes.get(state.viewer)
     if tribe is not None:
@@ -171,6 +179,8 @@ def _fork_words(state) -> list:
         else:
             pref = learning.preferred_voie(state, tribe)
             tip.append((f"Vos anciens penchent pour {tech.VOIES[pref].name.lower()} : elle va à votre façon de vivre.", C.bon, "mini"))
+    for v in tech.VOIES.values():
+        tip.append((f"{v.name} : {v.about}", C.lin, "mini"))
     return tip
 
 

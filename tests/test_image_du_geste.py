@@ -271,27 +271,29 @@ def _real_play():
 def test_the_hover_card_waits_while_the_hand_holds_the_map(monkeypatch):
     pygame.init()
     r = Renderer(pygame.display.set_mode((W2, H2)))
-    clock = [100.0]
-    monkeypatch.setattr(render.time, "perf_counter", lambda: clock[0])
+    # L'horloge de l'interface (Play.now, posee sur le Renderer).
+    r.ui_now = 100.0
     mouse = [(600, 400)]
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: mouse[0])
-    info = {"hex": (3, 4), "terrain_fr": "Plaine", "lines": []}
-    monkeypatch.setattr(r, "_inspect_lines", lambda i: ["Plaine", "Saison : été"])
+    info = {"hex": (3, 4), "terrain_fr": "Plaine", "food": 2.0, "visible": True}
+    r.draw_inspect(info, None)
+    assert r._hover_card is None, "la souris vient d'arriver"
+    r.ui_now += render.HOVER_REST + 0.01
     r.draw_inspect(info, None)
     assert r._hover_card is not None, "au repos : la fiche"
     # La main glisse la carte : plus de fiche qui suit la souris.
     r.camera_busy = True
     for k in range(5):
         mouse[0] = (600 + 10 * k, 400)
-        clock[0] += 1 / 60
+        r.ui_now += 1 / 60
         r.draw_inspect(info, None)
         assert r._hover_card is None
     # Lachee : la fiche attend que la souris se repose un instant.
     r.camera_busy = False
-    clock[0] += 1 / 60
+    r.ui_now += 1 / 60
     r.draw_inspect(info, None)
     assert r._hover_card is None
-    clock[0] += render.HOVER_REST
+    r.ui_now += render.HOVER_REST + 0.01
     r.draw_inspect(info, None)
     assert r._hover_card is not None
 
@@ -308,8 +310,8 @@ def test_the_hover_card_is_drawn_over_the_band_card(monkeypatch):
     for name in ("draw_band_card", "draw_hover"):
         real = getattr(Renderer, name)
         monkeypatch.setattr(Renderer, name, lambda self, *a, _real=real, _name=name, **k: order.append(_name) or _real(self, *a, **k))
-    real_card = Renderer._draw_inspect_card
-    monkeypatch.setattr(Renderer, "_draw_inspect_card", lambda self, *a, **k: order.append("survol" if not k.get("pinned") else "epinglee") or real_card(self, *a, **k))
+    real_card = Renderer._short_card
+    monkeypatch.setattr(Renderer, "_short_card", lambda self, info, at=None: (order.append("survol") if at else None) or real_card(self, info, at))
     for _ in range(int(render.HOVER_REST * 60) + 30):
         order.clear()
         play.now += 1 / 60

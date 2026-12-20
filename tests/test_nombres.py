@@ -23,7 +23,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 import pygame
 
-from src.kora import bands, learning, objectifs, partie_carte, render, render_objectifs, sim, sites, theme
+from src.kora import bands, learning, objectifs, partie, partie_carte, render, render_objectifs, sim, sites, theme
 from src.kora.gamestate import screen_held
 from src.kora.sim import band_lines, band_summary, hex_inspect, inspect_lines
 from src.kora.types import Hex, Season, Terrain, stay_order
@@ -220,6 +220,8 @@ def test_steps_three_and_four_lead_somewhere(monkeypatch):
     goal = objectifs.chemin(st)
     land, found = goal["steps"][2], goal["steps"][3]
     assert land["action"].startswith("place:") and found["action"].startswith("tribe_see:")
+    # Le chemin est plie par defaut (2026-12-20) : deplie.
+    play.ui["goal_folded"] = False
     _frames(play, 2)
     hits = play.renderer.goal_hits
     key = f"act:{land['action']}"
@@ -394,7 +396,7 @@ def test_mid_week_the_bar_its_bubble_and_the_news_agree(monkeypatch):
     monkeypatch.setattr(play.runner, "budget", lambda dt, spent=None: 0.0)
     st.clock.set_speed(5)
     st.clock.paused = False
-    news = "Famine : 1 mort dans la bande d'Ilta."
+    news = "Les Nomou et les Akor font la paix."
     start, mid_frames, fooled, told, shown, date = st.tick_count, 0, 0, False, None, None
     while st.tick_count < start + 3:
         mid = "_mid_step" in st.__dict__
@@ -413,7 +415,7 @@ def test_mid_week_the_bar_its_bubble_and_the_news_agree(monkeypatch):
         if any(t["text"] == news for t in fresh):
             shown = st.tick_count
         food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
-        texts = [t for t, _c, _r in food["tip"]]
+        texts = [t for t, _c, _r in food["tip_all"]]
         total = int(re.search(r"En tout : (\d+) vivres", texts[-1]).group(1))
         rows = [int(m.group(1)) for t in texts[1:-1] if (m := re.search(r" : (\d+) vivres, ", t))]
         assert rows and int(food["value"]) == total and abs(total - sum(rows)) <= len(rows), (food["value"], total, rows)
@@ -477,7 +479,7 @@ def test_at_the_limit_is_said_as_a_risk_everywhere():
     """"Tout juste" se disait comme une reussite ("passe l'hiver tout juste")
     ; une marge de moins d'une semaine est un RISQUE (bands.TIGHT_WEEKS,
     mesures) : la jauge, la fiche, la colonne de gauche, la barre (sa
-    couleur, sa pastille) le disent. Un tout petit manque, lui, se dit avec
+    couleur) le disent. Un tout petit manque, lui, se dit avec
     ses morts (2026-12-12, tour 8 quater : test_la_faim_dite), et la limite
     sans mort n'est pas une disette (le bandeau des risques se tait)."""
     from src.kora import situations
@@ -496,7 +498,7 @@ def test_at_the_limit_is_said_as_a_risk_everywhere():
         drawn = " ".join(shown.values())
         assert "tout juste" not in drawn and "passe l'hiver tout" not in drawn, drawn
         food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
-        assert food["color"] == theme.C.alerte and food["badge"] == 1, food
+        assert food["color"] == theme.C.alerte and objectifs.food_account(st, st.viewer)["danger"] == 1, food
         # Pas une disette : aucun mort prevu (le bandeau des risques se tait).
         assert situations.disette_shown(st, st.viewer) == ""
         # La fiche tient dans sa place fixe (deux lignes).
@@ -528,12 +530,15 @@ def test_the_bubble_says_where_the_reserve_runs_out():
     assert "15 semaines, en plein hiver" in text, text
 
 
-def test_the_toast_counts_like_the_journal():
+def test_the_toast_counts_like_the_journal(monkeypatch):
     """0156 et 0164 du testeur : la dalle disait "Famine : 2 morts dans la
     bande d'Ilta (2 fois)", le journal deux fois "1 mort" : on lisait 4
     morts. La dalle dit la somme EN COMBIEN DE FOIS, comme le journal."""
     from src.kora.gamestate import note
     from src.kora.log import LogKind
+    # La famine a son alerte, plus de nouvelle (2026-12-20, nouvelles.py) : la
+    # regle du compte vaut pour toute ligne qui vient a l'ecran.
+    monkeypatch.setattr(partie.nouvelles, "on_screen", lambda text: True)
     st, play = _play()
     for week in (5, 6):
         st.clock.week = week
@@ -546,8 +551,8 @@ def test_the_toast_counts_like_the_journal():
 
 def test_the_food_count_of_the_bar_shows_the_band_in_danger():
     """0187 du testeur : la barre disait 923 vivres, en clair, pendant qu'un
-    clan allait mourir de faim (17 morts). La couleur et la pastille de la
-    bande la plus menacee ; la bulle la nomme d'abord, puis chaque bande et
+    clan allait mourir de faim (17 morts). La couleur de la bande la plus
+    menacee (son compte : l'alerte, 2026-12-20) ; la bulle la nomme d'abord, puis chaque bande et
     sa prevision, le total a la fin. DEPUIS LE 2026-12-11 (huitieme tour,
     le testeur B : huit lignes de phrases) : la plus menacee est la premiere
     ligne (sa ligne, pas sa phrase entiere), puis son conseil en peu de mots."""
@@ -555,8 +560,12 @@ def test_the_food_count_of_the_bar_shows_the_band_in_danger():
     st.__dict__.pop("_objectifs", None)
     food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
     assert food["color"] in (theme.C.alerte, theme.C.mauvais), food
-    assert food["badge"] >= 1, food
-    texts = [t for t, _c, _r in food["tip"]]
+    assert [a for a in objectifs.alertes(st) if a["key"].startswith("faim:")], "l'alerte la nomme"
+    # La bulle courte : la bande menacee, et elle seule ; Alt tenu, toutes.
+    short = [t for t, _c, _r in food["tip"]]
+    assert short[0].startswith("Vivres : ") and not any(t.startswith("En tout") for t in short), short
+    texts = [t for t, _c, _r in food["tip_all"]]
+    assert short[1:3] == texts[1:3], (short, texts)
     # Les memes mots que la jauge (tour 8, les nombres) : la reserve est vide ; une ligne
     # par bande puis le conseil (tour 8, l'interface).
     assert re.search(r" vivres, (vide dans|vide en hiver|vide au printemps) ", texts[1]), texts
@@ -678,7 +687,7 @@ def test_a_tight_winter_still_far_is_said_without_an_alert():
     assert shown["barre"].startswith("L'hiver prochain sera à la limite pour la bande"), shown
     assert "passe l'hiver" not in " ".join(shown.values()), shown
     food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
-    assert food["badge"] == 0, food
+    assert objectifs.food_account(st, st.viewer)["danger"] == 0, food
     # L'hiver qui l'amene commence dans 10 semaines : un risque.
     assert bands.food_verdict({**prov, "winter_in": 10}) == "juste"
     # Le vide suit la meme regle : 30 semaines, l'hiver dans 22 -> une alerte.
@@ -701,7 +710,7 @@ def test_an_empty_reserve_is_said_empty():
     assert shown["barre"].startswith("La réserve de la bande d'Ilta est vide : la faim vient cette semaine"), shown
     assert "la faim vient cette semaine" in shown["fiche"], shown
     food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
-    texts = " ".join(t for t, _c, _r in food["tip"])
+    texts = " ".join(t for t, _c, _r in food["tip_all"])
     assert "0 vivres, vide" in texts and "dans 1" not in texts, texts
     assert "D'ici un mois : stable" in texts, "vide : aucune pointe, ni hausse ni baisse"
     alert = next(a for a in objectifs.alertes(st) if a["key"] == f"faim:{band.id}")
@@ -807,7 +816,7 @@ def test_a_band_on_its_way_is_judged_where_it_goes(monkeypatch):
     assert "reste où" not in drawn and "hiverne" not in drawn and "changez de terre" not in drawn, drawn
     assert situations.disette_shown(st, st.viewer) == ""
     food = next(a for a in render.hud_accounts(st) if a["key"] == "vivres")
-    assert food["badge"] == 0, food
+    assert objectifs.food_account(st, st.viewer)["danger"] == 0, food
     # Et cela se realise : elle arrive, et passe l'hiver.
     low = prov["low"]
     seen = band.stock
@@ -1663,38 +1672,27 @@ def test_a_merged_band_that_can_eat_is_not_starving():
     assert play.pause_why is None or play.pause_why[0] != "famine", play.pause_why
 
 
-def test_the_risk_news_counts_down_or_leaves():
+def test_the_risk_is_an_alert_that_counts_down_or_leaves():
     """Le testeur : "Risque : la disette... dans environ 34 semaines", ecrite
     a la semaine 17, encore a l'ecran a la semaine 32 quand la fiche disait
-    19. La nouvelle d'un risque dit le delai du jour a la fin de chaque
-    semaine, ou s'en va."""
+    19. Un risque n'est plus une nouvelle (2026-12-20, une chose, un endroit) :
+    l'alerte de la bande dit le delai du jour, ou s'en va ; le Journal garde
+    la ligne datee."""
     from src.kora import situations
     from src.kora.gamestate import note
     from src.kora.log import LogKind
     st, play, band = _autumn()
-    risk = situations.disette_shown(st, st.viewer)
-    assert risk
+    assert situations.disette_shown(st, st.viewer)
     note(st, LogKind.SURVIE, f"{situations.DISETTE_HEAD}le texte d'il y a quinze semaines.", to=st.viewer, detail="Le détail d'alors.")
     _frames(play, 1)
-    toast = next(t for t in play.toasts if t["text"].startswith(situations.DISETTE_HEAD))
-    # Des sa venue, elle dit la prevision de l'ecran, en une ligne qui tient
-    # (2026-12-12, le testeur de non-regression 2 : la ligne du journal
-    # nommait chaque bande et se coupait ; Play._disette_words).
-    assert toast["tip"] == risk and "quinze" not in toast["text"], toast
-    play._week_done()
-    # Les images qui suivent prennent l'image de la semaine finie (un travail
-    # du TickRunner, l'ecran fige en attendant : 2026-12-08, cinquieme tour).
-    play.runner.finish()
-    head, text = situations.disette_shown_parts(st, st.viewer)
-    # Une ligne (2026-12-10, tour 7) : qui, combien, quand ; la phrase du jour
-    # dans la bulle.
-    assert text == risk and toast["text"] == f"{situations.DISETTE_HEAD}{head}" and toast["tip"] == risk, toast
+    assert not any(t["text"].startswith(situations.DISETTE_HEAD) for t in play.toasts), "pas de nouvelle"
+    told = [a for a in objectifs.alertes(st) if a["key"] == f"faim:{band.id}"]
+    assert told and situations.loss_words(bands.provisions(st, band)) in told[0]["text"], told
     # Plus de risque (la reserve pleine sur une terre riche) : elle s'en va.
     band.stock = bands.stock_max(band, st)
     _shown_with(st, band, out=None, short=0, low=band.population * 3, low_at=10)
     assert situations.disette_shown(st, st.viewer) == ""
-    play._week_done()
-    assert not any(t is toast for t in play.toasts)
+    assert not [a for a in objectifs.alertes(st) if a["key"] == f"faim:{band.id}"]
 
 
 def test_two_halves_split_in_place_gather_the_same_places():
@@ -2248,7 +2246,7 @@ def test_a_news_with_a_detail_is_one_line_and_the_detail_is_kept():
     from src.kora.log import LogKind
     st, play, band = _autumn()
     long = "Le détail : " + "une phrase longue qui dit tout, " * 8
-    note(st, LogKind.SURVIE, "Disette : le clan de Diar, −13 en hiver", to=st.viewer, detail=long)
+    note(st, LogKind.SURVIE, "Le feu a pris la moitié du camp", to=st.viewer, detail=long)
     _frames(play, 2)
     drawn = [(rect, t, lines) for rect, t, lines in play.renderer.toast_rects if t.get("tip")]
     assert drawn and len(drawn[-1][2]) == 1, drawn
@@ -2262,10 +2260,10 @@ def test_the_hunger_lines_fit_one_line():
     """Une ligne au plus (le testeur, tour 7) : la ligne de la disette dans
     les nouvelles, et l'alerte de la colonne, tiennent dans leur largeur
     (render.draw_toasts : TOAST_W, moins l'icone et le "voir" ; la colonne :
-    render_objectifs.COL_W - 60), pour un nom long et chaque cas."""
+    render_objectifs.ALERT_TEXT_W), pour un nom long et chaque cas."""
     from src.kora import situations
     from src.kora.layout import TOAST_W
-    from src.kora.render_objectifs import COL_W
+    from src.kora.render_objectifs import ALERT_TEXT_W
     st, play, band = _autumn()
     f = theme.font("petit")
     base = {"out": 30, "dead": 13, "short": 200, "low": 0, "low_at": 30, "winter_in": 20, "winter_end": 33, "stock": 100, "walk": 0, "need": 50}
@@ -2286,14 +2284,14 @@ def test_the_hunger_lines_fit_one_line():
             head = shown(f, f"{situations.DISETTE_HEAD}le clan de {name}, {words}", TOAST_W - 74)
             assert f.size(head)[0] <= TOAST_W - 74, head
             # Une alerte grave s'ecrit en gras (render_objectifs.draw_alerts).
-            line = shown(bold, f"Le clan de {name} : {words}", COL_W - 60)
-            assert bold.size(line)[0] <= COL_W - 60, line
+            line = shown(bold, f"Le clan de {name} : {words}", ALERT_TEXT_W)
+            assert bold.size(line)[0] <= ALERT_TEXT_W, line
         # Les autres alertes de la faim (objectifs.alertes, "faim:"), la meme
         # famille : elles debordaient aussi avec un nom de 9 lettres.
         # Chacune dans sa police (render_objectifs : gras si "danger").
         for text, font in ((f"Le clan de {name} meurt de faim", bold), (f"Le clan de {name} se remet de la faim", f),
                            (f"Le clan de {name} : réserve à la limite", f), (f"La troupe de {name} : collecte insuffisante", f)):
-            assert font.size(shown(font, text, COL_W - 60))[0] <= COL_W - 60, text
+            assert font.size(shown(font, text, ALERT_TEXT_W))[0] <= ALERT_TEXT_W, text
     assert situations.short_who("Disette : la bande d'Ilta, −9 en hiver") == "Disette : Ilta, −9 en hiver"
     assert situations.short_who("Le clan de Diar : −9 en hiver") == "Diar : −9 en hiver"
 
@@ -3013,7 +3011,7 @@ def test_the_place_under_the_mouse_is_the_one_a_click_reaches(monkeypatch):
     assert checked >= 4
 
 
-def test_the_journal_groups_only_what_is_the_same():
+def test_the_journal_groups_only_what_is_the_same(monkeypatch):
     """N5 DU TOUR 8 BIS (le testeur A, an 9 semaine 17 : deux scissions la
     meme semaine, 24 et 23, puis 12 et 12). La nouvelle disait « Le clan se
     scinde : 24 et 23 (2 fois) », le journal « an 9, semaines 17 à 17 · 2
@@ -3033,8 +3031,10 @@ def test_the_journal_groups_only_what_is_the_same():
     same = LogEntry(9, 17, LogKind.POLITIQUE, "Le clan se scinde : 12 et 12.", seq=4)
     assert repeat_key(same) == repeat_key(b)
     assert repeat_text([b.text, same.text]) == "Le clan se scinde : 12 et 12 (2 fois)."
-    # Les nouvelles (partie._live_news) : deux dalles, chacune son texte.
+    # Les nouvelles (partie._journal_news) : deux dalles, chacune son texte
+    # (une scission reste d'ordinaire au Journal : nouvelles.py).
     from src.kora import partie as partie_mod
+    monkeypatch.setattr(partie_mod.nouvelles, "on_screen", lambda text: True)
     st, play = _play(size=(1536, 864))
     play.toasts.clear()
     news = partie_mod.log_of(st, st.viewer)

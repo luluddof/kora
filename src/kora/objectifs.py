@@ -50,8 +50,11 @@ from src.kora.vision import is_explored
 # Les savoirs du chemin (tech.py) : les campements, les semailles.
 CAMP_TECH = "huttes"
 VILLAGE_TECH = "semis"
+# Le grand tournant qui permet le village (tech "villages") : il vient apres
+# les semailles.
+SETTLE_TECH = "sedentarite"
 # Au plus tant d'alertes a la fois (les plus graves).
-MAX_ALERTS = 4
+MAX_ALERTS = 3
 GRAVITY = {"danger": 0, "alerte": 1, "info": 2}
 
 
@@ -308,13 +311,18 @@ def _chemin(state, tribe) -> dict | None:
         "lines": [] if camp_ok else _tech_detail(state, tribe, CAMP_TECH),
         "tech": CAMP_TECH,
     })
-    # 2. Premieres semailles.
+    # 2. Premieres semailles, puis la sedentarite. LES SEMAILLES APPRISES,
+    # L'ETAPE LE DIT (2026-12-20, en jouant sa partie : « Savoir appris :
+    # Premières semailles » a l'ecran, et l'etape disait encore « Apprendre
+    # Premières semailles » ; seul le grand tournant permet le village).
     sow_ok = know.villages > 0
+    want = SETTLE_TECH if VILLAGE_TECH in tribe.knowledge else VILLAGE_TECH
+    name = tech.TECHS[want].name
     steps.append({
-        "title": f"Apprendre {tech.TECHS[VILLAGE_TECH].name}",
+        "title": f"Adopter {name[:1].lower()}{name[1:]}" if want == SETTLE_TECH else f"Apprendre {name}",
         "done": sow_ok,
-        "lines": [] if sow_ok else _tech_detail(state, tribe, VILLAGE_TECH),
-        "tech": VILLAGE_TECH,
+        "lines": [] if sow_ok else _tech_detail(state, tribe, want),
+        "tech": want,
     })
     # 3. Un campement sur une terre a cultiver. L'etape MONTRE la terre
     # (2026-12-04, le testeur : les etapes 3 et 4 ne reagissaient ni au clic
@@ -361,7 +369,7 @@ def _chemin(state, tribe) -> dict | None:
             if best.population < villages.MIN_FOUND_POP:
                 lines.append((f"Il faut {villages.MIN_FOUND_POP} personnes dans la bande (elle en compte {best.population})", False))
             elif not sow_ok:
-                lines.append(("Après Premières semailles : Village [V] sur la fiche de la bande", False))
+                lines.append(("Après la sédentarité : Village [V] sur la fiche de la bande", False))
             else:
                 lines.append(("Tout est prêt : Village [V] sur la fiche de la bande", True))
     elif biggest.population < villages.MIN_FOUND_POP:
@@ -370,7 +378,7 @@ def _chemin(state, tribe) -> dict | None:
         lines.append(("Les étapes 1 à 3 faites : Village [V] sur la fiche de la bande, sur ce campement", False))
     steps.append({
         "title": "Fonder le village [V]", "done": False, "lines": lines, "action": action,
-        "tip": f"Une bande de {villages.MIN_FOUND_POP} personnes au moins, sur un de vos campements près d'une terre à cultiver, avec Premières semailles : le bouton Village [V] de sa fiche s'allume.",
+        "tip": f"Une bande de {villages.MIN_FOUND_POP} personnes au moins, sur un de vos campements près d'une terre à cultiver, avec la sédentarité : le bouton Village [V] de sa fiche s'allume.",
     })
     current = next((i for i, s in enumerate(steps) if not s["done"]), len(steps) - 1)
     return {"title": "Le chemin du premier village", "steps": steps, "current": current}
@@ -399,11 +407,12 @@ def goal_tech(state) -> str | None:
 # --- la recherche qui attend (2026-12-08, deuxieme tour) -----------------------------------
 # Le testeur : un savoir fini, la recherche s'arretait sans rien dire (seul le
 # bouton "Choisir un savoir" de la barre s'allumait) et le peuple perdait des
-# dizaines de semaines de points. Elle se dit dans la colonne de gauche (une
-# alerte qui reste tant que rien n'est choisi) et dans la nouvelle du savoir
-# (partie.Play._research_news).
+# dizaines de semaines de points. Elle s'est dite ensuite a quatre endroits
+# (l'alerte, la nouvelle, l'onglet, le bouton) ; depuis le 2026-12-20, une
+# chose, un endroit : le bouton « Choisir un savoir » de la barre, allume tant
+# que rien n'est choisi, et sa bulle (next_line).
 
-# Les savoirs possibles nommes dans l'alerte et la nouvelle.
+# Les savoirs possibles nommes dans cette bulle.
 NEXT_TECHS = 3
 
 
@@ -477,13 +486,20 @@ def treasury_alert(state) -> bool:
 WAR_NEWS = 8
 
 
-def wars_alert(state) -> bool:
+def war_news(state) -> list[int]:
+    """Les peuples qui vous ont declare la guerre depuis moins de WAR_NEWS
+    semaines, le dernier d'abord."""
     me = state.viewer
+    found = []
     for enemy in guerre.wars_of(state, me):
         pact = next((p for p in diplo.pacts_between(state, me, enemy) if p.kind == guerre.WAR), None)
         if pact is not None and pact.payer != me and state.tick_count - pact.since <= WAR_NEWS:
-            return True
-    return False
+            found.append((-pact.since, enemy))
+    return [enemy for _since, enemy in sorted(found)]
+
+
+def wars_alert(state) -> bool:
+    return bool(war_news(state))
 
 
 def alertes(state) -> list[dict]:
@@ -535,6 +551,10 @@ def food_state(state, tid: int) -> dict:
     tribe = state.tribes.get(tid)
     stamp = _stamp(state, tribe) if tribe is not None else (state.tick_count, tid)
     return _memo(state, f"vivres:{tid}", stamp, lambda: _food_state(state, tid))
+
+
+# Les bandes en danger que nomme la bulle courte des vivres (food_account).
+SHORT_FOOD = 2
 
 
 def food_account(state, tid: int, rows_max: int = 8) -> dict:
@@ -618,7 +638,21 @@ def food_account(state, tid: int, rows_max: int = 8) -> dict:
     else:
         there = ""
     lines.append((f"En tout : {now:.0f} vivres pour vos {pop} personnes{there}.", "total"))
+    # LA BULLE COURTE (2026-12-20 : dix lignes, une par bande, dont sept
+    # « tient ») : "head", le total et sa tendance ; "short", les bandes en
+    # danger seulement (leur ligne, leur geste dessous), SHORT_FOOD au plus.
+    bad = [block for block in blocks if block[0][1] in ("mauvais", "alerte", "conseil")]
+    short = [line for block in bad[:SHORT_FOOD] for line in block]
+    if len(bad) > SHORT_FOOD:
+        left = len(bad) - SHORT_FOOD
+        short.append((f"et {left} autre{'s' if left > 1 else ''}", "total"))
+    if not short:
+        # Une faim encore loin (« vide en hiver (38 sem.) », −20) : la premiere,
+        # joue le 2026-12-20 (« Aucune bande menacée » a cote de −20 sous Alt).
+        far = next((block for block in blocks if len(block) > 1), None)
+        short = far or ([(food["text"], food["tone"])] if not rows else [("Aucune bande menacée.", "total")])
     return {
+        "head": f"Vivres : {now:.0f}, {word} d'ici un mois", "short": short,
         "value": now, "bands": stock, "kept": kept, "sense": sense, "warn": warn, "warn_tone": tone,
         "tone": food["tone"], "danger": food.get("danger", 0), "rows": lines,
     }
@@ -1996,18 +2030,16 @@ def _alertes(state, tribe) -> list[dict]:
             })
         if not chiefs.is_chief_band(state, band) and band.kind != "armee" and band.loyalty < chiefs.LEAVE:
             out.append({"key": f"part:{band.id}", "text": f"Le clan {francais.de(who)} veut partir", "tone": "danger", "icon": "tribu", "action": "tab_tribu"})
-    if research_idle(state, tid):
-        # La recherche attend : chaque semaine sans savoir choisi est perdue.
-        rate = f"{learning.learn_rate(state, tid):.1f}".replace(".", ",")
-        out.append({
-            "key": "savoir", "text": "Aucun savoir à l'étude", "tone": "alerte", "icon": "savoir", "action": "tab_savoirs",
-            "tip": f"La recherche de votre peuple ({rate} points par semaine) se perd tant qu'aucun savoir n'est choisi. "
-                   f"{next_line(state, tid)} Clic ou T : l'arbre des savoirs.",
-        })
+    # « Aucun savoir à l'étude » n'est plus une alerte (2026-12-20, une chose,
+    # un endroit) : le bouton « Choisir un savoir » de la barre le dit.
     if treasury_alert(state):
         out.append({"key": "solde", "text": "La solde n'est pas payée", "tone": "danger", "icon": "pieces", "action": "tab_tresor"})
     if wars_alert(state):
-        out.append({"key": "guerre", "text": "On vous a déclaré la guerre", "tone": "danger", "icon": "combat", "action": "tab_guerres"})
+        # Qui (2026-12-20 : la ligne du journal, « Les Nomou déclarent la
+        # guerre... », ne vient plus a l'ecran ; l'alerte seule le dit).
+        foes = war_news(state)
+        text = f"Les {state.tribes[foes[0]].name} vous font la guerre" if len(foes) == 1 else f"{len(foes)} peuples vous font la guerre"
+        out.append({"key": "guerre", "text": text, "tone": "danger", "icon": "combat", "action": "tab_guerres"})
     # Les plus graves d'abord ; a gravite egale, les vivres dans l'ordre de
     # la bulle de la barre (food_state) : le vide le plus proche, puis la
     # marge la plus mince (2026-12-08, joue : la colonne et la barre ne

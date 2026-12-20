@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import pygame
 
-from src.kora import diplo, fenetres, situations, tech, theme
+from src.kora import diplo, fenetres, objectifs, situations, tech, theme
 from src.kora.peoples import color_of
 from src.kora.situations import CRISE, SPECS
 from src.kora.theme import C
@@ -151,8 +151,10 @@ def shown_risks(state) -> list:
     out = []
     for sid, text in situations.risks_of(state, state.viewer):
         if sid == "disette":
+            # UNE CHOSE, UN ENDROIT (2026-12-20) : les alertes de la colonne
+            # nomment deja chaque bande que la faim menace.
             text = situations.disette_shown(state, state.viewer)
-            if not text:
+            if not text or any(a["key"].startswith("faim:") for a in objectifs.alertes(state)):
                 continue
         out.append((sid, text))
     return out

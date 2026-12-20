@@ -395,36 +395,42 @@ def test_the_numbers_page_gives_each_base_its_room(size):
     assert any("Grain perdu au grenier (rats, humidité)" in " ".join(parts) for _b, parts, _r in rows)
 
 
-def test_a_long_news_shows_whole_and_stays_under_the_mouse():
+def test_a_long_news_is_one_line_whole_under_the_mouse():
     """« ... Remplissez la réserve avant l'hiv… » : une nouvelle coupee a 6
-    lignes, le bloc vide au-dessus, et partie en 4 secondes. Elle prend la
-    place du bloc ; sous la souris, elle reste."""
+    lignes, et partie en 4 secondes. Une nouvelle est une ligne (2026-12-20 :
+    dix lignes couvraient la carte) ; sous la souris, sa bulle la dit en
+    entier, et elle reste."""
+    from src.kora.gamestate import note
+    from src.kora.log import LogKind
     st, play = _play(size=(1536, 864))
     text = (
-        "Risque : la disette. Si la bande d'Ilta hiverne où elle est, ses vivres seront épuisés dans environ "
-        "26 semaines : l'hiver d'ici (il vient dans environ 12 semaines, pour 12 semaines) n'y donne que 10 "
-        "vivres par semaine pour 44 bouches ; il manquera environ 5 vivres. Remplissez la réserve avant l'hiver, "
-        "hivernez sur une terre plus riche ou plus douce, ou scindez la bande (moins de bouches au même endroit)."
+        "Le feu a pris dans les herbes sèches et le vent l'a poussé sur le camp de la bande d'Ilta. Les réserves "
+        "de la saison ont brûlé en une nuit : il faudra hiverner sur une terre plus riche ou plus douce, ou "
+        "scinder la bande ; les anciens disent que la terre, elle, en sera meilleure dans deux ou trois étés."
     )
-    play.toasts.append({"text": text, "age": 0.0, "seq": -1, "hex": None, "combat": False})
     pygame.mouse.set_pos((5, 860))
     _frames(play, 2)
-    rects = play.renderer.toast_rects
-    assert rects, "pas de nouvelle dessinee"
-    rect, toast, shown = rects[-1]
-    assert len(shown) > 6 and not shown[-1].endswith("…"), shown
-    assert " ".join(shown) == text, "la nouvelle n'est pas dite en entier"
-    # Sous la souris : elle reste, entiere.
+    play.toasts.clear()
+    note(st, LogKind.SURVIE, text, to=st.viewer)
+    _frames(play, 2)
+    rect, toast, shown = play.renderer.toast_rects[-1]
+    assert len(shown) == 1 and rect[3] <= 34, (rect, shown)
+    # Sous la souris : elle reste, et sa bulle dit tout.
     pygame.mouse.set_pos((rect[0] + rect[2] // 2, rect[1] + rect[3] // 2))
+    _frames(play, 3)
+    seen = " ".join(line for _box, lines in theme.tips_seen() for line in lines)
+    assert text in seen, seen
     _frames(play, 400, dt=1 / 30)
     assert any(t is toast for t in play.toasts) and toast["age"] <= 3.0, toast["age"]
-    # La souris partie : elle s'en va.
+    # La souris partie, le temps qui passe : elle s'en va.
     pygame.mouse.set_pos((5, 860))
-    _frames(play, 120, dt=1 / 30)
+    for _ in range(20):
+        st.clock.paused = False
+        _frames(play, 15, dt=1 / 30)
     assert not any(t is toast for t in play.toasts)
 
 
-def test_an_era_banner_and_the_fork_open_their_bubble():
+def test_an_era_banner_and_the_fork_open_their_bubble(monkeypatch):
     """« Âge du bronze » et le « ou » entre les deux voies : la souris dessus
     ne disait rien."""
     from src.kora import tech
@@ -443,6 +449,9 @@ def test_an_era_banner_and_the_fork_open_their_bubble():
     x, y, w, h = play.renderer.side_hits["tech"]["fork"][0]
     seen = _hover(play, (x + w // 2, y + h // 2))
     assert any(s.startswith("Ou : une seule des deux voies") and "ferme l'autre" in s for s in seen), seen
+    # Les deux voies : Alt tenu (2026-12-20, six lignes au plus).
+    monkeypatch.setattr(pygame.key, "get_mods", lambda: pygame.KMOD_ALT)
+    seen = _hover(play, (x + w // 2, y + h // 2))
     for v in tech.VOIES.values():
         assert any(v.name in s for s in seen), (v.name, seen)
 
@@ -472,7 +481,7 @@ def test_the_research_says_what_it_is_under_the_mouse(tab):
     _frames(play, 2)
     x, y, w, h = play.renderer.hud_hits["savoir"]
     seen = _hover(play, (x + w // 2, y + h // 2))
-    assert any(s.startswith(want) and "Clic : l'arbre des savoirs" in s for s in seen), seen
+    assert any(s.startswith(want) and "l'arbre des savoirs" in s for s in seen), seen
 
 
 def _event(st, event_id, band=None):

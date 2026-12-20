@@ -46,6 +46,115 @@ UN ECRAN LEGER, ET LE TEMPS NE S'ARRETE PLUS SEUL (2026-12-20)
 
 5. LA FICHE DE LA BANDE (a ecrire)
 
-6. L'ECRAN (a ecrire)
+6. L'ECRAN (essai/ecran)
+  Sa remarque : « on dirait un site couvert de pub tellement c'est surcharge ».
+  Cette part RETIRE. Rien ne se perd : le Journal garde tout, mot pour mot ;
+  le detail vient d'un geste (la souris dessus, un clic pour deplier, Alt tenu).
+
+  6.1 CE QUI CHANGE
+   - LA BULLE DU SOL (render.draw_inspect, hover_ready ; sim.hover_lines) :
+     deux ou trois lignes (le sol, sa nourriture, « a cultiver » ; qui est la
+     ou a qui c'est ; ce que la bande choisie y vivrait, deux pastilles), apres
+     un arret de la souris de 0,35 s, effacee des qu'elle repart (4 pixels de
+     tremblement permis) ou que la camera bouge. ALT TENU : tout, tout de
+     suite. La saison ne s'y redit plus (la barre). L'attaque d'un etranger :
+     le geste et le rapport de force ; le compte des deux camps sous Alt. La
+     fiche epinglee d'un lieu ne change pas : on l'a demandee.
+   - LES NOUVELLES (src/kora/nouvelles.py, nouveau, sans pygame ; partie.Play) :
+     deux au plus, une ligne, 4 secondes. Chaque ligne du journal a sa
+     decision et son pourquoi (6.2) ; un test lit le code et refuse une ligne
+     sans decision. Un savoir appris : « Savoir appris : X. », une fois.
+   - LA COLONNE : le chemin du premier village plie (une ligne : 2/4, l'etape
+     en cours), deplie d'un clic, garde dans reglages.json ("chemin_plie") ;
+     trois alertes d'une ligne, la plus grave d'abord, puis « et 2 autres » (la
+     souris les nomme) ; une carte a decider : une ligne, son nom et ses
+     semaines, TOUTE ROUGE sa derniere semaine.
+   - UNE CHOSE, UN ENDROIT. Retires : pour « rien a l'etude », l'alerte,
+     l'onglet qui brille et la nouvelle (reste le bouton de la barre) ; la
+     pastille sur les vivres de la barre (l'alerte) ; le medaillon « disette »
+     quand une alerte de faim le dit ; la nouvelle de la saison, d'une carte,
+     de sa derniere semaine, du risque, des nombres, du depot (le bouton
+     Deposer s'allume) ; l'onglet Guerre ou Tresor qui brille a cote de son
+     alerte.
+   - « CARTE : INFLUENCE » : un bouton de 128 x 30 (icone, nom), la liste au
+     clic. Les onglets de droite : 54 pixels de haut au lieu de 66.
+   - TOUTES LES BULLES (theme.tooltip, TIP_ROWS) : six lignes au plus, puis
+     « Alt : la suite ». La barre : deux ou trois lignes (les vivres : le
+     total, la tendance, les bandes en danger).
+   - Un defaut trouve en deplacant le chemin (deja dans la 0.36.1) : l'etape 2
+     disait « Apprendre Premieres semailles » une fois ce savoir connu ; elle
+     dit « Adopter la sedentarite », ce qu'il faut vraiment.
+
+  6.2 LES NOUVELLES : ECRAN OU JOURNAL SEUL (nouvelles.RULES fait foi)
+   Elles restent a l'ecran, et d'autres ne les chassent pas (GRAVE) :
+     votre chef mort ; un clan qui part, arrive ou devient independant ; une
+     troupe perdue ; une reserve pillee ; pas de semences ; un combat fini qui
+     vous touche ; un village pille, pris ou en ruine ; une tour de guet qui
+     voit l'ennemi ; un tributaire qui change de main, une revolte ; une
+     guerre finie ; une parole trahie ; le tresor vide ; une crise qui
+     commence ; « Decide d'office ».
+   Elles passent a l'ecran (ECRAN) :
+     un savoir appris ; une recherche arretee ; un grand tournant ; des
+     calculateurs, des valeurs d'echange ; le bonus de depart fini ; un
+     chantier fini ; un village fonde ou abandonne ; des gens qui s'installent ;
+     un siege leve, un ravage fini ; le premier contact ; un pacte qui change ;
+     un cadeau, une reponse, un mariage ; une route qui s'ouvre ; le resultat
+     d'une grande chasse, des eclaireurs ; une crise ou une grande affaire
+     finie ; un repli termine ; votre troupe appelee a l'ost.
+   Journal seul, et ou on le voit deja :
+     la saison (la barre) ; famine, disette, risque (l'alerte de la bande, la
+     fiche) ; une carte a decider (la colonne) ; vos nombres attendent
+     (l'onglet Pays) ; un village agite, un siege, un ravage, une guerre
+     declaree, un clan qui n'ecoute plus (leur alerte) ; campement, cache,
+     depot, scission, reunion, troupe levee, chantier lance, fete, decision
+     (vous venez de le faire) ; semailles et recoltes (l'ecran du village) ;
+     tribut et commerce du mois (leurs ecrans) ; les autres peuples entre eux
+     (l'ecran Peuples) ; une bataille en cours, un raid apercu (la carte).
+   Une ligne inconnue passe a l'ecran : mieux vaut la voir.
+
+  6.3 LA MESURE (tools/carte_couverte.py : les rectangles dessines sur la
+  carte, une surface comptee une fois ; sa partie, 1536 x 864 ; HORS de la
+  fiche de la bande, qui est la part F et couvre 15,4 % ici)
+                                             avant      apres
+     au repos, une bande choisie              6,0 %      2,5 %
+     avec la bulle du sol                    11,4 %      3,1 a 3,8 %
+     avec la bulle, Alt tenu                    -        7,3 %
+     vitesse 2, le pire                      18,2 %      5,2 %
+     vitesse 5, le pire                      19,4 %      5,7 %
+     (le chemin deplie par le joueur : 2,5 a 3,2 % de plus)
+  Avec la fiche de 380 x 140 de la part F (4,3 %) : environ 7 % au repos.
+  tests/test_ecran_leger.py garde 7 % hors fiche, 12 % avec.
+  tools/partie_pilotee.py dit la part couverte apres chaque ordre, et sait
+  tenir une touche (« tenir alt »).
+
+  6.4 COMMENT C'EST VERIFIE
+   - JOUE (partie_pilotee, une copie de sa partie, la taille de son ecran,
+     images regardees) : trois fois depuis l'an 7 sem. 20 ; jusqu'a l'an 8
+     sem. 12 a la vitesse 2, puis la sem. 41 a la vitesse 5 ; l'arbre, une
+     carte a decider (ouverte, remise, sa derniere semaine), la barre, la
+     colonne pliee et depliee, la liste des cartes, Alt. Une partie neuve :
+     le tutoriel (etapes 1 a 5), puis sans lui jusqu'a la semaine 7.
+   - En jouant, trouve et corrige : « Aucune bande menacee » alors qu'Alt
+     disait « -20 en hiver » ; le nom d'une carte coupe par « derniere
+     semaine » ; une nouvelle a moitie effacee, figee dans un coin par la
+     pause ; « et 2 autres » gris sur l'herbe, illisible.
+   - VU SUR DES IMAGES FABRIQUEES, pas joue (sa partie ne connait encore aucun
+     autre peuple) : l'etranger survole, l'attaque, cinq alertes a la fois.
+   - TESTE : tests/test_ecran_leger.py (21), et les tests de l'interface
+     adaptes a l'ecran nouveau. empreinte.json IDENTIQUE.
+   - PAS VERIFIE : l'exe ; une partie avancee (villages, guerres, sieges) a
+     l'ecran ; le multijoueur.
+
+  6.5 CE QUI RESTE IMPARFAIT
+   - UNE CARTE A DECIDER NE VIT QUE 16 SEMAINES : 4 secondes a la vitesse 2,
+     1,6 seconde a la vitesse 5. Sans arret du temps, la plupart se decideront
+     d'office (la nouvelle « Decide d'office » le dit, grave). A decider avec
+     la part P : plus de semaines, ou un delai en secondes de jeu.
+   - La fiche epinglee d'un lieu reste grande (5,6 %).
+   - En pause, les nouvelles attendent la reprise (elles ne vieillissent pas).
+   - Trois titres de cartes sur 68 sont trop longs pour leur ligne (« ... », le
+     titre entier au survol).
+   - Les bulles des grands ecrans (village, diplomatie) suivent la regle des
+     six lignes ; ces ecrans n'ont pas ete revus un par un.
 
 7. ASSEMBLE, JOUE (a ecrire)

@@ -857,11 +857,13 @@ def test_at_speed_5_the_news_of_a_finished_week_come_at_once(monkeypatch):
     dans l'image ou la precedente finit ; l'ecran ne dessinait presque jamais
     entre deux semaines, et les nouvelles du journal (gardees pour "entre
     deux semaines") arrivaient jusqu'a dix semaines en retard. Ici, des
-    semaines en morceaux (un budget de calcul minuscule) : la nouvelle de
-    l'ete qui commence (semaine 14) arrive a la fin de sa semaine ; la date
-    de la barre est celle de la semaine finie."""
+    semaines en morceaux (un budget de calcul minuscule) : une ligne du
+    journal (l'ete qui commence, semaine 14 ; elle reste d'ordinaire au
+    Journal, nouvelles.py : ici, tout vient a l'ecran) arrive a la fin de sa
+    semaine ; la date de la barre est celle de la semaine finie."""
     from src.kora import sim
     from src.kora.render import hud_date
+    monkeypatch.setattr(partie.nouvelles, "on_screen", lambda text: True)
     _prefs(monkeypatch, {"pause_decision": False, "pause_famine": False})
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
     st = _valley()
@@ -1164,11 +1166,12 @@ def test_without_a_band_the_bar_shows_the_calendar(monkeypatch):
     assert who is None and season is calendar is Season.HIVER
 
 
-def test_the_news_says_where_the_season_starts_and_when_it_reaches_the_band(monkeypatch):
-    """La ligne du calendrier ("Hiver commence.", la simulation) se dit a
-    l'ecran avec son lieu ("aux pôles") ; quand la saison de la barre change
-    pour la MEME bande, une nouvelle le dit ; choisir une autre bande ne dit
-    rien."""
+def test_the_journal_says_where_the_season_starts_and_the_bar_its_band(monkeypatch):
+    """La ligne du calendrier ("Hiver commence.", la simulation) se dit avec
+    son lieu ("aux pôles"), au Journal ; la saison de la barre suit la bande
+    choisie. Aucune nouvelle sur la carte (2026-12-20, une chose, un endroit :
+    la saison venait deux fois en bas a droite)."""
+    from src.kora.log import shown_text
     _prefs(monkeypatch)
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
     st = _tall()
@@ -1178,21 +1181,14 @@ def test_the_news_says_where_the_season_starts_and_when_it_reaches_the_band(monk
     band.position = offset_to_axial(10, 100)
     st.__dict__.pop("_screen_view", None)
     _frames(play, 2)
+    before = play.renderer.hud_hits["season_shown"][0]
     note_all(st, LogKind.SAISON, "Hiver commence.")
     _frames(play)
-    texts = [t["text"] for t in play.toasts]
-    assert "L'hiver commence aux pôles ; il gagne l'équateur semaine après semaine." in texts, texts
+    assert shown_text(st.log.entries[-1]) == "L'hiver commence aux pôles ; il gagne l'équateur semaine après semaine."
     band.position = offset_to_axial(10, 3)
-    _frames(play)
-    news = [t for t in play.toasts if t["text"].startswith("C'est l'hiver")]
-    assert news and news[0]["hex"] == band.position, [t["text"] for t in play.toasts]
-    # Une autre bande, ailleurs : la barre change, aucune nouvelle.
-    other = next(b for b in st.bands.values() if b.tribe_id != st.viewer)
-    other.tribe_id, before = st.viewer, len(play.toasts)
-    other.position = offset_to_axial(10, 100)
-    play.selected = other.id
-    _frames(play)
-    assert len(play.toasts) == before
+    _frames(play, 2)
+    assert play.renderer.hud_hits["season_shown"][0] is not before, "la barre dit la saison de la bande"
+    assert not [t["text"] for t in play.toasts], "rien sur la carte"
 
 
 def test_the_settings_window_fits_and_says_its_choices(monkeypatch):
@@ -1316,12 +1312,10 @@ def test_a_savoir_within_reach_is_said_at_once(monkeypatch):
     """Une partie neuve n'a aucun savoir possible ; les premiers le
     deviennent a la fin de la quatrieme semaine (ici) et rien ne le disait
     fort : le testeur a perdu 38 semaines (2026-12-08, quatrieme tour). A
-    cette fin de semaine, rien a l'etude : une nouvelle "Des savoirs sont à
-    votre portée", qui reste et ouvre l'arbre d'un clic, et l'alerte de la
-    colonne de gauche ; et le temps s'arrete (« Pause : recherche » :
-    2026-12-12, tour 8 ter, le testeur B : une nouvelle seule laissait filer
-    un an sans etude). Un savoir qui vient de finir le dit deja (Savoir
-    appris : ...) : pas une seconde nouvelle."""
+    cette fin de semaine, rien a l'etude : le bouton « Choisir un savoir » de
+    la barre, qui ouvre l'arbre d'un clic, et lui seul (2026-12-20, une
+    chose, un endroit : avant, une nouvelle et une alerte en plus). Un savoir
+    fini : une seule nouvelle, courte."""
     from src.kora import learning
     _prefs(monkeypatch, {"pause_recherche": True})
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
@@ -1329,38 +1323,31 @@ def test_a_savoir_within_reach_is_said_at_once(monkeypatch):
     _quiet(monkeypatch, st)
     play = _play(st)
     assert not learning.available(st, st.viewer)
+    assert "savoir" not in play.renderer.hud_hits, "rien à choisir : pas de bouton"
     seen_at = None
     st.clock.set_speed(3)
     for _ in range(3000):
         _frames(play)
-        if seen_at is None and any("à votre portée" in t["text"] for t in play.toasts):
+        if seen_at is None and "savoir" in play.renderer.hud_hits:
             seen_at = st.tick_count
         if st.tick_count >= 6 or (st.clock.paused and not play.runner.busy):
             break
-    assert st.clock.paused and play.pause_why == ("recherche", None) and seen_at is not None, ("dite, et le temps s'arrête", play.pause_why)
     _frames(play, 2)
-    assert learning.available(st, st.viewer) and seen_at <= 5, seen_at
-    news = [t for t in play.toasts if "à votre portée" in t["text"]]
-    assert len(news) == 1 and news[0]["action"] == "tab_savoirs", [t["text"] for t in play.toasts]
-    names = [tech.TECHS[t].name for t in learning.available(st, st.viewer)]
-    assert any(n in news[0]["text"] for n in names) and "Rien n'est à l'étude" in news[0]["text"], news[0]["text"]
-    # L'alerte de la colonne de gauche, dessinee (elle ouvre l'arbre).
-    assert any(action == "tab_savoirs" for _rect, action in play.renderer.alert_hits), play.renderer.alert_hits
-    # Un clic sur elle ouvre l'arbre.
+    assert learning.available(st, st.viewer) and "savoir" in play.renderer.hud_hits and (seen_at or 0) <= 5, seen_at
+    assert not any(t.get("action") == "tab_savoirs" for t in play.toasts), [t["text"] for t in play.toasts]
+    assert not any(action == "tab_savoirs" for _rect, action in play.renderer.alert_hits), play.renderer.alert_hits
+    # Un clic sur lui ouvre l'arbre.
     st.clock.paused = True
     _between(play)
     _frames(play)
-    rect = next(r for r, t, _l in play.renderer.toast_rects if "à votre portée" in t["text"])
-    _click(monkeypatch, play, _center(rect))
+    _click(monkeypatch, play, _center(play.renderer.hud_hits["savoir"]))
     assert play.side_panel == "savoirs"
-    # Un savoir choisi, presque fini : la nouvelle qui appelait s'en va ;
-    # fini, celle de _research_news le dit, seule.
+    # Un savoir choisi, presque fini ; fini, une nouvelle le dit, seule.
     tribe = st.tribes[st.viewer]
     pick = learning.available(st, st.viewer)[0]
     tribe.learning = pick
     tribe.progress[pick] = tech.TECHS[pick].cost - 1e-6
     _frames(play)
-    assert not any(t.get("action") == "tab_savoirs" for t in play.toasts)
     # L'arbre ouvert pendant l'arret garde le temps ; ferme, il reprend.
     _key(play, pygame.K_ESCAPE)
     _frames(play, 2)
@@ -1368,7 +1355,7 @@ def test_a_savoir_within_reach_is_said_at_once(monkeypatch):
     _frames(play, 2)
     calls = [t for t in play.toasts if t.get("action") == "tab_savoirs"]
     assert pick in tribe.knowledge and len(calls) == 1, [t["text"] for t in play.toasts]
-    assert "à votre portée" not in calls[0]["text"], calls[0]["text"]
+    assert calls[0]["forms"] == [f"Savoir appris : {tech.TECHS[pick].name}."], calls[0]["forms"]
 
 
 def test_a_new_game_says_what_it_is_doing(monkeypatch):
@@ -1729,14 +1716,15 @@ def test_the_news_do_not_close_up_under_the_mouse_on_an_empty_place(monkeypatch)
 # --- les nouvelles qui disent un etat --------------------------------------------------
 
 
-def test_state_news_leave_or_update_as_soon_as_the_state_changes(monkeypatch):
+def test_a_state_is_never_a_news(monkeypatch):
     """2026-12-08, cinquieme tour (le testeur : "À décider : Le grand
     troupeau" restait apres la decision, en pause, ou les nouvelles ne
     vieillissent pas ; "Risque : la disette" a cote de "La crise est
-    surmontée ... Tout redevient comme avant"). Une nouvelle qui dit un
-    etat part, ou se met a jour, des que l'etat change, en pause aussi : la
-    carte decidee ; le risque passe ; la base des nombres choisie ; la crise
-    surmontee dont le risque revient deja ne dit plus "Tout redevient"."""
+    surmontée ... Tout redevient comme avant"). Depuis le 2026-12-20, un etat
+    n'est plus une nouvelle : une carte a decider est dans la colonne, un
+    risque a son medaillon ou son alerte, la base des nombres son onglet ; le
+    Journal garde les lignes. La crise surmontee dont le risque revient deja
+    ne dit toujours pas "Tout redevient"."""
     from src.kora.gamestate import note
     _prefs(monkeypatch)
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
@@ -1745,67 +1733,52 @@ def test_state_news_leave_or_update_as_soon_as_the_state_changes(monkeypatch):
     fired = _card_at(monkeypatch, st, 1)
     play = _play(st)
     _run(play, 3)
-    assert fired and st.clock.paused
+    assert fired
     _frames(play, 10)
-    title = events.EVENTS[TEST_CARD].title
-    said = [t for t in play.toasts if t["text"] == f"À décider : {title}."]
-    assert said, [t["text"] for t in play.toasts]
-    _wait(play)
-    _answer(monkeypatch, play, fired[0])
-    st.clock.paused = True
-    assert not any(t["text"].startswith("À décider") for t in play.toasts), "la carte décidée : sa nouvelle s'en va"
-    # Le risque, puis plus de risque (en pause).
+    assert fired[0] in play.renderer.event_hits, "la carte est dans la colonne"
     me = st.viewer
     st.situation_risks = {me: [["revolte", "Les champs grondent."]]}
     note(st, LogKind.SURVIE, "Risque : la révolte des cultivateurs. Les champs grondent.", to=me)
+    tribe = st.tribes[me]
+    tribe.base = None
+    note(st, LogKind.DECOUVERTE, "Vos nombres attendent leur base : Pays [N], onglet « Lois ».", to=me)
     _frames(play, 2)
-    assert any(t["text"].startswith("Risque : la révolte") for t in play.toasts)
-    st.situation_risks = {}
-    _frames(play)
-    assert not any(t["text"].startswith("Risque : la révolte") for t in play.toasts), "le risque passé : sa nouvelle s'en va"
+    for head in ("À décider", "Risque", "Vos nombres attendent"):
+        assert not any(t["text"].startswith(head) for t in play.toasts), (head, [t["text"] for t in play.toasts])
+    assert len([e for e in st.log.entries if e.text.startswith(("Risque", "Vos nombres"))]) >= 2, "le Journal les garde"
     # La crise surmontee, son risque deja revenu.
     st.situation_risks = {me: [["disette", "Les vivres manqueront."]]}
     note(st, LogKind.DECOUVERTE, "La crise est surmontée : la disette est derrière vous. Tout redevient comme avant.", to=me)
     _frames(play, 2)
     over = [t["text"] for t in play.toasts if t["text"].startswith("La crise est surmontée")]
     assert over and "Tout redevient" not in over[0] and "revient" in over[0], over
-    # Le rappel de la base des nombres, la base choisie.
-    tribe = st.tribes[me]
-    tribe.base = None
-    note(st, LogKind.DECOUVERTE, "Vos nombres attendent leur base : Pays [N], onglet « Lois ».", to=me)
-    _frames(play, 2)
-    assert any(t["text"].startswith("Vos nombres attendent") for t in play.toasts)
-    tribe.base = 10
-    _frames(play)
-    assert not any(t["text"].startswith("Vos nombres attendent") for t in play.toasts)
 
 
 def test_a_news_that_comes_with_the_pause_finishes_arriving(monkeypatch):
     """2026-12-08, cinquieme tour, en jouant (image 0021) : en pause les
-    nouvelles ne vieillissent pas, et "À décider : Le grand troupeau", venue
-    avec la pause, restait a mi-glissement, decalee de 30 pixels des autres,
-    toute la pause. Elle finit d'arriver (partie.TOAST_SETTLE), puis ne
-    vieillit plus."""
+    nouvelles ne vieillissent pas, et celle venue avec la pause restait a
+    mi-glissement, decalee de 30 pixels des autres, toute la pause. Elle finit
+    d'arriver (partie.TOAST_SETTLE), puis ne vieillit plus."""
+    from src.kora.gamestate import note
     _prefs(monkeypatch)
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
     st = _valley()
     _quiet(monkeypatch, st)
-    fired = _card_at(monkeypatch, st, 1)
     play = _play(st)
-    _run(play, 3)
-    assert fired and st.clock.paused
+    st.clock.paused = True
+    _frames(play, 2)
+    note(st, LogKind.DECOUVERTE, "Nouveau savoir : Cueillette. +10 % de cueillette.", to=st.viewer)
     # Une nouvelle plus ancienne, arrivee depuis longtemps (le bord des autres).
-    old = "C'est le printemps là où est le clan."
-    play.toasts.insert(0, {"text": old, "age": 1.0, "seq": -1, "hex": None, "combat": False, "kind": "saison", "key": None, "texts": [old]})
+    old = "Les Nomou et les Akor font la paix."
+    play.toasts.insert(0, {"text": old, "age": 1.0, "seq": -1, "hex": None, "combat": False, "kind": "politique", "key": None, "texts": [old]})
     _wait(play, 3.0)
-    title = events.EVENTS[TEST_CARD].title
     rects = [(x, w, t["text"]) for (x, y, w, h), t, _lines in play.renderer.toast_rects]
     assert any(r[2] == old for r in rects), rects
-    said = [r for r in rects if r[2] == f"À décider : {title}."]
-    assert said, rects
+    assert any("Cueillette" in r[2] for r in rects), rects
     edges = {x + w for x, w, _text in rects}
     assert len(edges) == 1, f"toutes les nouvelles finissent au même bord : {rects}"
-    assert any(t["text"] == f"À décider : {title}." for t in play.toasts), "en pause, elle reste"
+    _wait(play, 10.0)
+    assert any("Cueillette" in t["text"] for t in play.toasts), "en pause, elle reste"
 
 
 # --- une carte ne se decide jamais seule parce que le temps a repris trop tot ----------
@@ -1867,8 +1840,9 @@ def test_a_card_stops_time_once_before_it_is_decided_alone(monkeypatch):
     carte vue, Espace, et deux secondes plus tard a la vitesse 3 seize
     semaines etaient passees : "Décidé d'office (Une querelle de
     chasseurs)". Avant la semaine ou elle se deciderait seule, le temps
-    s'arrete une fois pour elle et une nouvelle dit ce qui sera fait
-    d'office ; relance, elle se decide (et la nouvelle s'en va)."""
+    s'arrete une fois pour elle et sa ligne de la colonne passe au rouge
+    (render_panels.card_last ; 2026-12-20 : une nouvelle le redisait) ;
+    relance, elle se decide."""
     _prefs(monkeypatch)
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
     st = _valley()
@@ -1883,15 +1857,12 @@ def test_a_card_stops_time_once_before_it_is_decided_alone(monkeypatch):
     assert st.clock.paused and play.pause_why == ("decision", fired[0]), (st.tick_count, play.pause_why)
     assert inst.deadline - st.tick_count == 1, (inst.deadline, st.tick_count)
     assert _opened(play, fired[0]), "jamais ouverte : sa dernière semaine l'ouvre"
-    title = events.EVENTS[inst.event_id].title
     _frames(play, 3)
-    said = [t["text"] for t in play.toasts if t["text"].startswith(partie.LAST_WEEK_NEWS)]
-    assert said and title in said[0] and "d'office" in said[0], [t["text"] for t in play.toasts]
+    assert render_panels.card_last(inst.deadline - st.tick_count)
     _resume(play)
     done = _run(play, 3)
     assert done == 3 and not st.clock.paused, (done, play.pause_why)
     assert events.find(st, fired[0]) is None, "relancée, elle se décide d'office"
-    assert not any(t["text"].startswith(partie.LAST_WEEK_NEWS) for t in play.toasts), "la carte decidee : sa nouvelle s'en va"
 
 
 def test_a_last_week_waits_its_turn_behind_a_new_card(monkeypatch):
@@ -1919,7 +1890,6 @@ def test_a_last_week_waits_its_turn_behind_a_new_card(monkeypatch):
     _resume(play)
     _run(play, 40)
     assert len(fired) == 2 and play.pause_why == ("decision", fired[1]), (fired, play.pause_why)
-    assert any(t["text"].startswith(partie.LAST_WEEK_NEWS) for t in play.toasts)
     _wait(play)
     _answer(monkeypatch, play, fired[1])
     _frames(play)
@@ -2495,8 +2465,8 @@ def test_the_countdowns_follow_the_week_shown(monkeypatch):
             break
     assert st.tick_count == shown + 1 and play.runner.in_step and tribe.progress[tid] > 0, "l'étude a déjà avancé"
     assert hud_date(st)[:2] == date
-    assert any(f"encore {deadline - shown} sem." in s for s in said), ("la carte compte de la semaine montrée", deadline - shown, [s for s in said if "sem." in s])
-    assert not any(f"encore {deadline - shown - 1} sem." in s for s in said)
+    assert f"{deadline - shown} sem." in said, ("la carte compte de la semaine montrée", deadline - shown, [s for s in said if "sem." in s])
+    assert f"{deadline - shown - 1} sem." not in said
     assert render_tech.shown_study(st, st.viewer, tid) == study, "l'étude du savoir aussi"
 
 

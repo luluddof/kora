@@ -245,7 +245,7 @@ STEPS = (
         "manger", "Manger",
         "La fiche de la bande montre deux jauges : ses Vivres (sa réserve : chacun en mange un par semaine) et sa Collecte "
         "(ce qu'elle trouve autour d'elle ; le trait blanc, ce qu'il lui faut). En rouge, la faim menace : "
-        "une terre trop cueillie s'épuise, il faut bouger. Survolez un lieu : ce qu'il donne, ce que coûte la marche.",
+        "une terre trop cueillie s'épuise, il faut bouger. Posez la souris sur un lieu : ce qu'il donne ; Alt : tout le détail.",
     ),
     Step(
         "hiver", "L'hiver",
@@ -296,9 +296,9 @@ STEPS = (
     ),
     Step(
         "cartes", "Les cartes",
-        "Le bouton Carte, en bas à gauche, change ce que montre la planète : le relief, l'influence de "
+        "Le petit bouton en bas à gauche change ce que montre la planète : le relief, l'influence de "
         "chaque peuple, les ressources, plus tard le commerce et les suzerains.",
-        "Choisissez une autre carte (bouton Carte, ou les touches Z et R).",
+        "Choisissez une autre carte (ce bouton, ou les touches Z et R).",
         _other_map,
         "carte",
         enter=_to_map,

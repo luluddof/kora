@@ -405,12 +405,12 @@ def test_the_news_under_the_mouse_never_leave_holes(monkeypatch):
 # --- I9 : le moment de deposer se voit --------------------------------------------------------
 
 
-def test_the_moment_to_deposit_is_shown_on_the_card_and_in_the_news(monkeypatch):
+def test_the_moment_to_deposit_is_shown_on_the_card(monkeypatch):
     """Le testeur A : le conseil « sa réserve pleine, déposez le reste au
     campement (Déposer) » ; rien ne disait quand la reserve l'etait. Avant :
     la pastille dit ou en est la reserve, le bouton est eteint ; pleine : la
-    pastille dit « maintenant », le bouton Deposer s'allume, une nouvelle le
-    dit une fois (et y mene)."""
+    pastille dit « maintenant », le bouton Deposer s'allume (2026-12-20 : la
+    fiche seule le dit, plus de nouvelle sur la carte ; nouvelles.py)."""
     from src.kora import objectifs
     from src.kora.bands import stock_max
     st, play, band, other = _two_bands()
@@ -424,19 +424,14 @@ def test_the_moment_to_deposit_is_shown_on_the_card_and_in_the_news(monkeypatch)
     band.stock = top * 0.6
     play.selected = band.id
     _frames(play, 3)
-    play._deposit_news()
     words = objectifs.deposit_words(st, band, tip)
     assert "une fois pleine" in words and f"/{top:.0f}" in words, words
     assert not objectifs.deposit_now(st, band)
-    before = len(play.toasts)
     band.stock = top
-    play._deposit_news()
+    _frames(play, 3)
     assert objectifs.deposit_now(st, band)
     assert "maintenant" in objectifs.deposit_words(st, band, tip)
-    news = play.toasts[before:]
-    assert len(news) == 1 and "Réserve pleine" in news[0]["text"] and news[0]["hex"] == band.position, news
-    play._deposit_news()
-    assert len(play.toasts) == before + 1, "une fois"
+    assert not [t for t in play.toasts if "Réserve pleine" in t["text"]], "une chose, un endroit"
     # Le bouton Deposer s'allume (theme.button active) : il change de couleur.
     seen = {}
     for full in (False, True):

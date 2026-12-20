@@ -162,7 +162,7 @@ def people_top_at(lay: dict, n: int, thumb_y: float) -> int:
 TAB_W = 62
 
 
-TAB_H = 66
+TAB_H = 54
 
 
 def split_hint(label: str) -> tuple:
@@ -479,7 +479,7 @@ MAP_MODES = (
 # moins tant de pixels de son bord.
 CARD_CLEAR = 8
 # Sa place la plus a gauche en bas : a droite de la colonne de gauche
-# (render_objectifs : COL_X 10 + COL_W 286), qu'elle ne coupe pas.
+# (COL_X + COL_W, plus bas), qu'elle ne coupe pas.
 CARD_LEFT_MIN = 306
 # La souris sur la fiche ou a tant de pixels d'elle : elle reste pleine, meme
 # si sa chose passe dessous (on allait cliquer un de ses ordres).
@@ -573,8 +573,11 @@ def _grow_toward(rect, side: str) -> tuple:
     return (x - g, y, w + g, h)
 
 
-MAP_BUTTON_W = 270
-MAP_BUTTON_H = 34
+# Petit (2026-12-20 : 270 x 34 pour deux mots) : l'icone et le nom de la carte ;
+# sa liste, plus large, au clic.
+MAP_BUTTON_W = 128
+MAP_BUTTON_H = 30
+MAP_LIST_W = 190
 MAP_ITEM_H = 32
 # Les legendes des modes de carte : en haut a droite, sous la barre.
 MAP_LEGEND_W = 620
@@ -592,7 +595,7 @@ def map_mode_layout(width: int, height: int, open_: bool = False, panel=None) ->
     if open_:
         y = button[1] - 6 - len(MAP_MODES) * MAP_ITEM_H
         for key, _label in MAP_MODES:
-            items[key] = (12, y, MAP_BUTTON_W, MAP_ITEM_H - 2)
+            items[key] = (12, y, MAP_LIST_W, MAP_ITEM_H - 2)
             y += MAP_ITEM_H
     right = width - TAB_W - 14
     if panel is not None and panel[2] > 0:
@@ -614,6 +617,10 @@ def map_mode_hit(layout: dict, mx: int, my: int):
 
 
 TOAST_W = 360
+# La colonne de gauche (render_objectifs, les cartes a decider de
+# render_panels) : sa place, sa largeur.
+COL_X = 10
+COL_W = 272
 
 
 # Sous un panneau de cote ouvert (Tribu, le journal), la place des nouvelles

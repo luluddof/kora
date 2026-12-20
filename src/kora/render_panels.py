@@ -36,7 +36,7 @@ from src.kora.layout import (  # noqa: F401
     panel_box,
     side_layout,
 )
-from src.kora.layout import HUD_HEIGHT
+from src.kora.layout import COL_W, COL_X, HUD_HEIGHT
 from src.kora.globe import hex_to_globe_screen
 from src.kora import batiments
 from src.kora import guerre
@@ -638,13 +638,25 @@ def column_cards(state, ui) -> list:
     return [p for p in events.pending(state, state.viewer) if p.uid not in answered][:5]
 
 
+# Une carte a decider : une ligne (2026-12-20 ; avant, deux lignes et un
+# medaillon, 48 pixels) ; et d'une carte a l'autre.
+CARD_H = 28
+CARD_STEP = CARD_H + 4
+# Les semaines ou son delai devient orange ; la derniere est rouge.
+CARD_SOON = 4
+
+
 def draw_event_cards(r, state, ui, top: int | None = None, at: dict | None = None) -> int:
     """Cartes "A decider" a gauche (voir events.py) ; rien s'il n'y en a pas.
-    Elles respirent : elles attendent une decision. top : sous les alertes
+    UNE LIGNE (2026-12-20) : le nom, les semaines qui restent ; elles
+    respirent (elles attendent une decision) ; orange quand il ne reste que
+    CARD_SOON semaines, ROUGE LA DERNIERE : le temps ne s'arrete plus seul,
+    c'est ici qu'elle se voit. Un clic (ou E) l'ouvre. top : sous les alertes
     (render_objectifs) ; rend le y sous la derniere carte. at : la place de
     chacune (render_objectifs.draw_column : la colonne tenue sous la souris)."""
     r.event_hits = {}
-    x, y = 10, top if top is not None else HUD_HEIGHT + 8
+    x, y = COL_X, top if top is not None else HUD_HEIGHT + 8
+    w = COL_W
     # La fiche du tutoriel, ouverte, est en haut a gauche : les cartes passent dessous.
     hits = getattr(r, "tuto_hits", None) or {}
     box = fenetres.home(r, hits.get("box")) if hits.get("corner", True) else None
@@ -665,7 +677,7 @@ def draw_event_cards(r, state, ui, top: int | None = None, at: dict | None = Non
             if key not in at:
                 continue
             y = at[key]
-        if y + 48 > floor:
+        if y + CARD_H > floor:
             if at is None:
                 break
             continue
@@ -673,27 +685,50 @@ def draw_event_cards(r, state, ui, top: int | None = None, at: dict | None = Non
         # testeur : « encore 16 sem. » puis 15 juste apres la reprise, la date
         # restee a la semaine 29).
         left = max(0, inst.deadline - shown_tick(state))
-        rect = (x, y, 286, 48)
+        rect = (x, y, w, CARD_H)
         r.event_hits[inst.uid] = rect
         shown = r.__dict__.get("_column_shown")
         if shown is not None:
             shown[key] = rect
-        theme.glow(r.screen, rect, C.mauvais if ev.mood == "danger" else C.braise, 0.25 + 0.5 * theme.pulse(t + k * 0.4))
-        theme.panel(r.screen, rect, "carte_survol" if _hover(rect) else "carte")
-        r.screen.blit(theme.medallion(event_icon(ev), 17, MOOD_STATE.get(ev.mood, "normal")), (x + 6, y + 5))
-        theme.text(r.screen, ev.title, "petit_gras", C.os, (x + 50, y + 6), 226)
-        theme.text(r.screen, f"À décider  ·  {deadline_text(left, short=True)}  ·  E", "mini", C.ocre_jaune if left > 4 else C.alerte, (x + 50, y + 26), 226)
-        y += 54
+        last = card_last(left)
+        col = C.mauvais if last else C.alerte if left <= CARD_SOON else C.braise
+        over = _hover(rect)
+        theme.glow(r.screen, rect, col, (0.5 if last else 0.2) + 0.5 * theme.pulse(t + k * 0.4))
+        theme.panel(r.screen, rect, "carte_survol" if over else "carte")
+        if last:
+            # Sa derniere semaine : la carte entiere est rouge, pas un mot de
+            # plus ; elle se voit du coin de l'oeil.
+            pygame.draw.polygon(r.screen, theme._mix(C.nuit, C.mauvais, 0.45), theme.chamfer((x + 2, y + 2, w - 4, CARD_H - 4), 3))
+        pygame.draw.rect(r.screen, col, (x + 1, y + 3, 4, CARD_H - 6), border_radius=2)
+        r.screen.blit(theme.icon(event_icon(ev), 17, C.os if last else col), (x + 12, y + (CARD_H - 17) // 2))
+        words = deadline_text(left, short=True)
+        f = theme.font("mini_gras" if last else "mini")
+        if last and theme.font("petit_gras").size(ev.title)[0] > w - 54 - f.size(words)[0]:
+            # Son nom en entier d'abord ; le rouge dit deja que c'est la fin.
+            words = "1 sem."
+        dw = f.size(words)[0]
+        theme.text(r.screen, words, "mini_gras" if last else "mini", C.os if last else C.alerte if left <= CARD_SOON else C.cendre, (x + w - 10 - dw, y + 5))
+        theme.text(r.screen, ev.title, "petit_gras", C.os, (x + 36, y + 4), w - 36 - 18 - dw)
+        if over:
+            rows = [(ev.title, C.os, "petit_gras"), (f"Sans réponse, un choix se fera d'office {deadline_text(left)}.", C.lin, "mini"), ("Clic ou E : décider", C.braise, "mini")]
+            r.__dict__.setdefault("_alert_tip", [])[:] = [(rows, rect)]
+        y += CARD_STEP
     return y
+
+
+def card_last(left: int) -> bool:
+    """La derniere semaine d'une carte (left : events, deadline - la semaine
+    montree) : a la fin de celle-ci, le choix se fait d'office."""
+    return left <= 1
 
 
 def deadline_text(left: int, short: bool = False) -> str:
     """Le temps qu'il reste pour repondre a un evenement : a 0, le choix par
     defaut se fait a la fin de cette semaine (events : deadline <= tick)."""
-    if left <= 0:
-        return "dernière semaine" if short else "cette semaine"
     if short:
-        return f"encore {left} sem."
+        return "dernière semaine" if card_last(left) else f"{left} sem."
+    if left <= 0:
+        return "cette semaine"
     return f"dans {left} semaine{'s' if left > 1 else ''}"
 
 

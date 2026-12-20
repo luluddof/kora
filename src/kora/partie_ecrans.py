@@ -307,9 +307,12 @@ class ScreenClicks(WindowDrag):
         sw, sh = self.screen.get_size()
         r = self.renderer
         out = [self.panel_box_now(sw, sh)]
-        out += [rect for rect, _a in (getattr(r, "alert_hits", None) or ())]
-        out.append(getattr(r, "goal_box", None))
-        out += [rect for key, rect in (getattr(r, "event_hits", None) or {}).items() if isinstance(key, int)]
+        column = [rect for rect, _a in (getattr(r, "alert_hits", None) or ())]
+        column.append(getattr(r, "goal_box", None))
+        column += [rect for key, rect in (getattr(r, "event_hits", None) or {}).items() if isinstance(key, int)]
+        # Avec de l'air, comme les nouvelles : des lignes basses (2026-12-20),
+        # un jeton se posait au ras de leur bout.
+        out += [(c[0] - 6, c[1] - 6, c[2] + 12, c[3] + 12) for c in column if c and len(c) == 4 and c[2] > 0]
         out.append((getattr(r, "tuto_hits", None) or {}).get("box"))
         card = (getattr(r, "band_hits", None) or {}).get("box")
         out.append(card if card and card[2] > 0 else band_card_box(sw, sh, FRAME_CARD_H))
@@ -464,7 +467,7 @@ class ScreenClicks(WindowDrag):
 
     def open_savoirs(self) -> None:
         """Ouvrir l'arbre des savoirs (T, l'onglet, le bouton de la barre,
-        l'alerte, la nouvelle d'un savoir fini). La recherche qui attend : sur
+        la nouvelle d'un savoir fini). La recherche qui attend : sur
         un savoir qu'on peut apprendre (objectifs.next_techs : celui du
         chemin, ou ce qui y mene), Apprendre allume (2026-12-08, deuxieme
         tour : le bouton "Choisir un savoir" ouvrait la fiche sur Premieres

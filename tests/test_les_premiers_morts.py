@@ -21,7 +21,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
 import test_pause_et_saison as tp
-from src.kora import bands, partie, partie_carte, render, situations, theme
+from src.kora import objectifs, partie, partie_carte, render, render_situations, situations, theme
 from src.kora.bands import split_band
 from src.kora.situations import drain
 from test_les_gestes_et_les_comptes import _fresh
@@ -152,28 +152,23 @@ def _two_menaced():
     return st, play, band, clan
 
 
-def test_the_disette_news_of_two_bands_fits_its_line(monkeypatch):
-    """DEFAUT 2 : la nouvelle « Disette » de deux bandes, en bas a droite :
-    une ligne qui tient sans « … », des donnees (« Disette : 2 bandes, −N
-    en hiver »), a la largeur la plus etroite du bloc aussi ; le detail, bande
-    par bande, dans la bulle. Le Journal garde sa ligne qui nomme chaque
-    bande."""
+def test_the_hunger_of_two_bands_is_said_by_their_alerts(monkeypatch):
+    """DEFAUT 2 : la disette de deux bandes, dite deux fois (une nouvelle
+    coupee en bas a droite, deux alertes a gauche). UNE CHOSE, UN ENDROIT
+    (2026-12-20) : une alerte par bande, qui tient sur sa ligne, ses morts ;
+    plus de nouvelle, plus de medaillon a cote. Le Journal garde sa ligne qui
+    nomme chaque bande."""
     st, play, band, clan = _two_menaced()
     journal = [e.text for e in st.log.entries if e.text.startswith(situations.DISETTE_HEAD)]
     assert journal and journal[-1].count("−") >= 2, journal
     _frames(play, 3)
-    toast = next(t for t in play.toasts if t.get("live") == "disette")
-    assert toast["text"].startswith("Disette : 2 bandes, −"), toast["text"]
-    dead = sum(int(p.get("dead") or 0) for _b, p in situations.disette_hits(st, st.viewer, lambda b: bands.provisions(st, b)))
-    assert f"−{dead}" in toast["text"], (toast["text"], dead)
+    assert not [t for t in play.toasts if "isette" in t["text"]], "pas de nouvelle"
+    told = [a for a in objectifs.alertes(st) if a["key"].startswith("faim:")]
+    assert len(told) == 2, told
     for who in (band, clan):
-        assert situations._name(st, who)[0].lower() in toast["tip"].lower(), ("le détail de chaque bande dans la bulle", toast["tip"])
-    drawn = [lines for _r, t, lines in play.renderer.toast_rects if t is toast]
-    assert drawn and not any(line.endswith("…") for line in drawn[0]), drawn
-    # Le bloc le plus etroit (layout.toast_box : 220 px) : la forme la plus
-    # courte tient.
-    f = theme.font("petit")
-    assert f.size(toast["forms"][-1])[0] <= 220 - 52 - 22, toast["forms"]
+        assert any(situations._name(st, who)[0].lower() in a["text"].lower() for a in told), ("chaque bande nommée", told)
+    assert all(a["tone"] == "danger" for a in told), told
+    assert not [sid for sid, _t in render_situations.shown_risks(st) if sid == "disette"], "pas de médaillon en plus"
 
 
 def test_a_cut_line_and_its_detail_are_two_sentences():

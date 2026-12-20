@@ -39,6 +39,8 @@ les ordres (les coordonnees sont celles de l'image, en pixels) :
   molette X Y N       N crans (N > 0 : vers l'avant, rapproche ; N < 0 : eloigne)
   touche NOM [tenir N]   echap, entree, espace, tab, gauche, droite, haut, bas,
                          plus, moins, une lettre, un chiffre, f1... ; tenir N images
+  tenir alt | lacher alt   garder une touche Alt, Maj ou Ctrl enfoncee pendant
+                         les ordres qui suivent (Alt : le detail d'une bulle)
   ecrire TEXTE        taper du texte (un nom)
   attendre S          laisser le jeu tourner S secondes
                       ATTENTION : LE JEU TOURNE AUSSI ENTRE DEUX ORDRES, en temps
@@ -58,6 +60,8 @@ les ordres (les coordonnees sont celles de l'image, en pixels) :
                       l'ordre, le jeu a tourne 9,4 s ») et l'image de l'ecran
                       a son debut, avant tout geste : NNNN-avant.png.
   image               juste une image de l'ecran
+Chaque ordre dit aussi la part de la carte que l'interface couvre a la fin de
+l'ordre, et sans la fiche de la bande (tools/carte_couverte.py ; 2026-12-20).
   quitter             fermer le jeu (sans ordre pendant 10 minutes, il se ferme seul)
 """
 
@@ -75,6 +79,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+sys.path.insert(0, str(HERE))
+import carte_couverte  # noqa: E402
+
 FROZEN_MS = 50.0
 # Sans ordre pendant tant de secondes, le jeu se ferme seul (2026-12-03 : deux
 # essais oublies ont tourne une nuit et un jour, en mangeant le processeur
@@ -123,6 +130,8 @@ def send(folder: Path, orders: list[str], timeout: float = 180.0) -> int:
         time.sleep(0.05)
         r = json.loads(res.read_text(encoding="utf-8"))
         line = f"[{r['ordre']}] {r['images']} images en {r['duree_s']:.1f} s ; moyenne {r['moyenne_ms']:.0f} ms, pire {r['pire_ms']:.0f} ms"
+        if r.get("couvert"):
+            line += f" ; {r['couvert']}"
         if r["figees"]:
             line += f" ; {r['figees']} image(s) figee(s) (> {FROZEN_MS:.0f} ms)"
         if r.get("chargements"):
@@ -181,6 +190,10 @@ class Pilot:
         self.quit = False
         self.last_order = time.perf_counter()
         self.before = None
+        # Ce que l'image couvre de la carte (carte_couverte.Watch), et le
+        # Renderer de la partie (celui qui dessine).
+        self.watch = None
+        self.renderer = None
 
     # -- les gestes : chacun rend, image apres image, la liste des evenements
     def ev(self, kind, **kw):
@@ -299,6 +312,10 @@ class Pilot:
         if verb == "touche":
             hold = int(args[2]) if len(args) >= 3 and args[1].lower() == "tenir" else 2
             return self.key(args[0], hold)
+        if verb in ("tenir", "lacher"):
+            mod = {"alt": self.pg.KMOD_LALT, "maj": self.pg.KMOD_LSHIFT, "ctrl": self.pg.KMOD_LCTRL}[args[0].lower()]
+            self.mods = self.mods | mod if verb == "tenir" else self.mods & ~mod
+            return self.idle(10)
         if verb == "ecrire":
             return self.write(order.split(None, 1)[1] if len(words) > 1 else "")
         if verb == "attendre":
@@ -330,7 +347,7 @@ class Pilot:
             self.before = (str(img), gap)
         try:
             gen, err = self.parse(item["ordre"]), None
-        except (ValueError, IndexError, AttributeError) as e:
+        except (ValueError, IndexError, KeyError, AttributeError) as e:
             gen, err = self.idle(1), str(e)
         self.current = [item["n"], item["ordre"], gen, time.perf_counter(), [], err]
         self.loads, self.load_ms, self.loaded = [], 0.0, False
@@ -345,11 +362,15 @@ class Pilot:
         img = self.images / f"{n:04d}.png"
         self.pg.image.save(surf, str(img))
         periods = periods[1:] or [0.0]
+        covered = ""
+        if self.renderer is not None and self.watch.rects:
+            covered = carte_couverte.words(carte_couverte.measure(self.renderer, self.watch.rects))
         res = {
             "n": n, "ordre": order, "image": str(img), "images": len(periods),
             "duree_s": time.perf_counter() - t0, "moyenne_ms": sum(periods) / len(periods),
             "pire_ms": max(periods), "figees": sum(1 for p in periods if p > FROZEN_MS), "erreur": err,
             "chargements": list(self.loads), "chargement_ms": self.load_ms,
+            "couvert": covered,
             "avant": self.before[0] if self.before else None, "entre_s": self.before[1] if self.before else 0.0,
         }
         tmp = self.results / f"{n:04d}.tmp"
@@ -447,8 +468,18 @@ def serve(folder: Path, game: Path | None, w: int, h: int, window: bool) -> int:
     import pygame
     from src.kora import app, persist
 
+    from src.kora import render
+
     persist.default_save_path = lambda: saves / "kora.json"
     pilot = Pilot(folder, w, h)
+    pilot.watch = carte_couverte.Watch().install()
+    real_draw = render.Renderer.draw
+
+    def draw(renderer, *a, **k):
+        pilot.renderer = renderer
+        return real_draw(renderer, *a, **k)
+
+    render.Renderer.draw = draw
     _Clock.Real = pygame.time.Clock
     pygame.time.Clock = lambda: _Clock(pilot)
     pygame.event.get = lambda *a, **k: pilot.events()

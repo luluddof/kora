@@ -662,6 +662,36 @@ def inspect_lines(info: dict) -> list[str]:
     return lines
 
 
+def hover_lines(info: dict) -> list[str]:
+    """LA BULLE DU SOL, EN DEUX LIGNES (2026-12-20, le joueur : « les pop up
+    prennent trop de place, on s'y perd » ; avant, huit lignes a chaque arret
+    de la souris) : le sol et sa nourriture ; qui est la, sinon a qui c'est.
+    Trois au plus (une bande sur un lieu). Le reste (la marche, l'hiver, les
+    ressources, l'influence...) : inspect_lines, Alt tenu ou la fiche
+    epinglee."""
+    head = info["terrain_fr"]
+    food = info.get("food")
+    if food is not None:
+        head += f" · nourriture {francais.decimal(food) if info.get('visible') else francais.environ(float(food))}"
+    if info.get("farm"):
+        head += " · à cultiver"
+    rows = []
+    group = (info.get("bands") or ([info["band"]] if info.get("band") else [])) if info.get("visible") else []
+    mine = [str(b["population"]) for b in group if b.get("ally") and not b.get("village")]
+    if mine:
+        rows.append("Vous · " + " et ".join(mine))
+    for band in group:
+        if not band.get("ally") and not band.get("village"):
+            rows.append(f"Les {band.get('name', '?')} · {band['population']}" + (" · en guerre" if band.get("hostile") else ""))
+    site = info.get("site") or []
+    if site:
+        more = site[1][:1].lower() + site[1][1:] if len(site) > 1 and " : " in site[1] and info.get("visible") else ""
+        rows.append(f"{site[0]} · {more}" if more else site[0])
+    if not rows:
+        rows = list(info.get("zone") or [])[:1]
+    return [head] + rows[:2]
+
+
 def _note_spotted_enemies(state: GameState) -> None:
     for me in humans(state):
         seen = seen_of(state, me)
