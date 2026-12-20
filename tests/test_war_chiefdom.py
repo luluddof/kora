@@ -400,3 +400,33 @@ def test_too_heavy_a_levy_warns_then_revolts_and_a_failed_revolt_overthrows_the_
 
 def SPECS_REVOLT():
     return situations.SPECS["revolte"]
+
+
+def test_a_famine_that_ended_keeps_its_dead_on_screen_for_half_a_year():
+    """Le testeur 2 de la 0.37 : « Ilsen meurt de faim » passait en quelques
+    secondes a la vitesse 5, et 37 morts ne se lisaient plus qu'au Journal.
+    L'alerte les garde une demi-annee apres les derniers, pour un village et
+    pour un clan, puis s'en va."""
+    from src.kora import events, objectifs
+    from src.kora.sim import band_hunger
+
+    st = _state(Terrain.VALLEE, player=True)
+    vb, site = _village(st, 1, 1, pop=40)
+    clan = _band(st, 2, 1, 20, col=40, stock=300.0)
+    chiefs.ensure(st)
+    st.tick_count = 100
+    for band in (vb, clan):
+        band.famine_dead, band.famine_tick = [[90, 5], [92, 4]], 92
+
+    def said(tick, band):
+        st.tick_count = tick
+        for key in [k for k in st.__dict__ if k.startswith("_objectifs")]:
+            st.__dict__.pop(key)
+        return [a for a in objectifs.alertes(st) if a["key"] == f"faim:{band.id}"]
+
+    assert band_hunger(st, vb) == "" and band_hunger(st, clan) == "", "elles mangent de nouveau"
+    for band in (vb, clan):
+        told = said(92 + objectifs.DEAD_TOLD, band)
+        assert len(told) == 1 and "9 morts de faim" in told[0]["text"] and told[0]["tone"] == "alerte", (band.id, told)
+        assert not said(92 + objectifs.DEAD_TOLD + 1, band), band.id
+    assert objectifs.DEAD_TOLD / events.CARD_WEEKS >= 0.5, "une demi-annee"
