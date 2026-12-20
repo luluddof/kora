@@ -257,7 +257,7 @@ def _shown(play, most=240):
 
 def _opened(play, uid, most=240):
     """Une carte qui s'ouvre d'elle-meme : sa lecture se fait d'abord, en
-    morceaux entre deux images (Play.open_card_read, 2026-12-11, tour 8) ;
+    morceaux entre deux images (Play.card_to_open, 2026-12-11, tour 8) ;
     vrai si elle s'ouvre en moins de `most` images."""
     for _ in range(most):
         if play.ui["event_open"] == uid:

@@ -4075,18 +4075,6 @@ class Renderer:
         layout["time_end"] = speeds_end + (PAUSE_GAP + self._pause_tag_widths(why)[-1][0] if paused else 0)
         return tips
 
-    def time_kept(self):
-        """Les boutons du temps restent clairs sous le voile d'une fenetre
-        (theme.veil) quand le temps n'y est pas arrete (bar_free : Play.
-        window_time_free) : le joueur le voit passer et l'arrete, la fenetre
-        ouverte. Rend leur rectangle, ou None."""
-        lay = self.hud_hits if isinstance(self.hud_hits, dict) else {}
-        if not getattr(self, "bar_free", False) or "pause" not in lay:
-            return None
-        tag = lay.get("pause_tag")
-        end = tag[0] + tag[2] if tag else max(x + w for x, _y, w, _h in lay["speeds"].values())
-        return (lay["pause"][0] - 6, 2, end + 12 - lay["pause"][0], HUD_HEIGHT - 4)
-
     def _pause_tag_widths(self, why: str = "") -> list:
         """Les formes de l'etiquette de la pause, de la plus longue a la plus
         courte : [(largeur, titre, ligne du dessous ou "")]. LA PAUSE DU

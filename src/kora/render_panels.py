@@ -30,7 +30,7 @@ from src.kora.peoples import civ_of, color_of
 from src.kora.bands import civ_band_cap, civ_band_count, max_bands_of, tribe_band_count
 
 from src.kora.theme import C
-from src.kora.gamestate import shown_between_weeks, shown_tick
+from src.kora.gamestate import shown_tick
 from src.kora.render_batiments import shown_works
 from src.kora.layout import (  # noqa: F401
     panel_box,
@@ -764,36 +764,16 @@ def event_reading_ready(r, state, inst) -> bool:
 def _event_reading(r, state, inst) -> tuple[list, int]:
     """Les options d'une carte et le choix fait d'office, lus une fois tant
     que rien ne change (le lieu du soleil, events.warm_target, coute : 30 a
-    300 ms) : le pas de la partie, ce que la bande et le peuple sont. LE
-    TEMPS PASSE SOUS LA CARTE (Renderer.card_held, Play._card_held ;
-    2026-12-20) : la dalle garde la lecture qu'elle a ; Play la refait entre
-    deux semaines (read_event), jamais le dessin."""
+    300 ms) : le pas de la partie, ce que la bande et le peuple sont. Le
+    joueur relance le temps par-dessus elle : la dalle garde la lecture
+    qu'elle a (Renderer.card_held : Play._frame_body)."""
+    key = _event_key(state, inst)
     memo = getattr(r, "_event_reading", None)
-    if memo is not None and getattr(r, "card_held", False) and memo[0][0] == inst.uid:
-        return memo[1], memo[2]
-    if memo is None or memo[0] != _event_key(state, inst):
-        return read_event(r, state, inst)
+    held = memo is not None and getattr(r, "card_held", False) and memo[0][0] == inst.uid
+    if memo is None or (memo[0] != key and not held):
+        opts = events.options_for(state, inst)
+        memo = r._event_reading = (key, opts, events.default_index(state, inst, opts))
     return memo[1], memo[2]
-
-
-def read_event(r, state, inst) -> tuple[list, int]:
-    """Lire une carte maintenant : ses options, le choix d'office ; la dalle
-    les garde (_event_reading)."""
-    opts = events.options_for(state, inst)
-    memo = r._event_reading = (_event_key(state, inst), opts, events.default_index(state, inst, opts))
-    return memo[1], memo[2]
-
-
-def event_words(state, inst) -> tuple[str, str]:
-    """Le recit d'une carte et la bande qu'elle nomme, pris entre deux
-    semaines comme le reste de l'ecran : le temps passe peut-etre dessous
-    (2026-12-20 ; Play._card_reread les prend a la fin de chaque semaine)."""
-    return shown_between_weeks(state, f"carte:{inst.uid}", lambda: (events.text_for(state, inst), events.who_line(state, inst)))
-
-
-def forget_event_reading(r) -> None:
-    """La prochaine image relit la carte."""
-    r._event_reading = None
 
 
 def option_chips(opt) -> list:
@@ -870,11 +850,6 @@ def option_shown(opt, rect) -> bool:
     return f.size(opt["label"])[0] <= rect[2] - 60 and theme.effect_lines(option_chips(opt), rect[2] - 60) <= rows
 
 
-# Le delai d'une carte ouverte se colore quand il reste tant de semaines : le
-# temps passe pendant qu'on la lit (2026-12-20).
-DEADLINE_SOON = 4
-
-
 def draw_event_modal(r, state, ui) -> None:
     """La dalle d'un evenement : son illustration dans un grand medaillon,
     le recit en italique, les choix en larges cartes (detail au survol)."""
@@ -886,14 +861,15 @@ def draw_event_modal(r, state, ui) -> None:
     if ev is None:
         return
     w, h = r.screen.get_size()
-    theme.veil(r.screen, 150, r.time_kept())
+    theme.veil(r.screen, 150)
     opts, k = _event_reading(r, state, inst)
-    text, named = event_words(state, inst)
+    text = events.text_for(state, inst)
     bw = min(760, w - 80)
     f = theme.font("recit")
     lines = theme.wrap(f, text, bw - 170)
     # La bande dont parle la carte, nommee (events.who_line : il y en a
     # plusieurs, et le recit ne dit pas laquelle).
+    named = events.who_line(state, inst)
     who = [named] if named else []
     band, where = events.place_of(state, inst)
     lay = event_modal_layout(w, h, len(opts), len(lines) + len(who), see=where is not None, lines=event_chip_lines(opts, bw))
@@ -929,7 +905,7 @@ def draw_event_modal(r, state, ui) -> None:
             seen = events.names(state, inst)["band"] if band is not None else "le lieu"
             see_tip = [
                 (f"Voir où : la caméra va sur {seen}.", C.os, "petit_gras"),
-                ("La carte attend à gauche ; E ou un clic la rouvre.", C.lin),
+                ("La carte attend à gauche ; E ou un clic la rouvre." + (" Le temps reste arrêté." if state.clock.paused else ""), C.lin),
             ]
     yy = by + 66
     for line in lines:
@@ -946,7 +922,7 @@ def draw_event_modal(r, state, ui) -> None:
     # le testeur : il ne savait pas ce qui serait fait).
     said = f"le choix {k + 1} ({opts[k]['label']})" if k < len(opts) else "un choix"
     lay["deadline"] = f"Sans réponse {deadline_text(left)}, {said} sera fait d'office."
-    theme.text(r.screen, lay["deadline"], "mini", C.ocre_jaune if left <= DEADLINE_SOON else C.cendre, (bx + 134, yy), bw - 160)
+    theme.text(r.screen, lay["deadline"], "mini", C.ocre_jaune if left <= 0 else C.cendre, (bx + 134, yy), bw - 160)
     # LA LIGNE DU DELAI SE LIT (2026-12-12, tour 8 ter, le testeur B : la
     # bulle du choix « Grand troupeau » couvrait « Sans réponse dans 16
     # semaines… ») : une bulle d'un choix ne s'y pose pas s'il y a une place.

@@ -6,8 +6,11 @@ Avec les reglages d'une partie neuve (conftest : reglages.json vide) :
   - des annees a la vitesse 5, des cartes a decider, une famine, rien a
     l'etude : le temps ne s'arrete jamais, aucune carte ne s'ouvre seule ; a
     leur echeance, le choix d'office se fait et le journal le dit ;
-  - ouvrir une carte, une crise, un grand ecran n'arrete pas le temps ;
-    Espace, 1 a 5 et les boutons de la barre marchent par-dessus ;
+  - un grand ecran (l'arbre, les Decisions...) n'arrete pas le temps ;
+  - la fenetre QU'IL OUVRE (une carte, une crise, la fondation) le tient tant
+    qu'elle est ouverte, sans cadre ni garde ; fermee, ou la reponse donnee, il
+    repart a sa vitesse ; sa pause d'avant reste une pause ; Espace et 1 a 5
+    marchent par-dessus, et il garde alors la main ;
   - la pause du joueur : « En pause », sans cadre ni garde ; Espace relance
     du premier coup, toujours.
 Les arrets que le joueur demande (Réglages) : test_pause_et_saison.py. Aucun
@@ -182,74 +185,195 @@ def _open(play, uid, most=5000):
     play.open_event(uid)
     for _ in range(most):
         if play.ui["event_open"] == uid:
+            _frames(play, 2)
             return
         _frames(play)
     raise AssertionError("la carte ne s'ouvre pas")
 
 
+def _held(play):
+    """La fenetre tient le temps : « En pause », rien d'autre, et les images
+    passent sans une semaine de plus."""
+    at = play.state.tick_count
+    _frames(play, 120)
+    assert play.state.clock.paused and play.state.tick_count == at
+    _free(play)
+    assert play.renderer.hud_hits["pause_head"] == ("En pause", ""), play.renderer.hud_hits["pause_head"]
+
+
+def _card(st):
+    return _fire(st).uid
+
+
+def _crisis(st):
+    at = st.bands[partie_carte.first_player_band(st)].position
+    return situations._start(st, situations.SPECS["gibier"], at, 9, [st.viewer], {"mean": 0.7}).uid
+
+
+def _founder(st):
+    return partie_carte.first_player_band(st)
+
+
+# Les trois fenetres : (de quoi l'ouvrir, l'ouvrir, ce qui est ouvert).
+WINDOWS = {
+    "carte": (_card, _open, "event_open"),
+    "crise": (_crisis, lambda play, uid: play.open_situation(uid), "situation_open"),
+    "fondation": (_founder, lambda play, bid: play.open_found(bid), "found"),
+}
+
+
+@pytest.mark.parametrize("name", WINDOWS)
+def test_the_window_he_opens_holds_the_time_until_he_closes_it(name):
+    """La fenetre qu'il ouvre, a la vitesse 5 : le temps s'arrete tant qu'elle
+    est ouverte, sans cadre ni etiquette d'un arret venu seul, et repart a la
+    vitesse 5 quand il la ferme. Sa pause d'avant : elle reste."""
+    make, show, key = WINDOWS[name]
+    st, play = _play()
+    st.clock.set_speed(5)
+    assert _weeks(play, 1)
+    what = make(st)
+    show(play, what)
+    assert play.ui[key] == what
+    _held(play)
+    _key(play, pygame.K_ESCAPE)
+    assert play.ui[key] is None and not st.clock.paused and st.clock.speed == 5
+    assert _weeks(play, 2), "le temps repart"
+    _space(play)
+    show(play, what)
+    _held(play)
+    _key(play, pygame.K_ESCAPE)
+    assert play.ui[key] is None and st.clock.paused and play.pause_why is None, "sa pause reste une pause"
+    _space(play)
+    assert _weeks(play, 1)
+
+
+@pytest.mark.parametrize("name", WINDOWS)
+def test_he_takes_the_time_back_over_the_window(name):
+    """Par-dessus la fenetre, Espace relance du premier coup et 1 a 5 choisissent
+    la vitesse, elle reste ouverte ; il garde alors la main : la fermer ne
+    touche plus au temps, ni en marche, ni s'il l'a arrete de nouveau."""
+    make, show, key = WINDOWS[name]
+    st, play = _play()
+    what = make(st)
+    st.clock.set_speed(5)
+    show(play, what)
+    _space(play)
+    assert not st.clock.paused and play.ui[key] == what, "du premier coup"
+    _key(play, pygame.K_2, "2")
+    assert not st.clock.paused and st.clock.speed == 2
+    assert _weeks(play, 2) and play.ui[key] == what
+    _key(play, pygame.K_ESCAPE)
+    assert play.ui[key] is None and not st.clock.paused
+    show(play, what)
+    _space(play)
+    _space(play)
+    assert st.clock.paused and play.ui[key] == what
+    _key(play, pygame.K_ESCAPE)
+    assert play.ui[key] is None and st.clock.paused, "son dernier geste : la pause"
+    show(play, what)
+    _key(play, pygame.K_3, "3")
+    _key(play, pygame.K_ESCAPE)
+    assert not st.clock.paused and st.clock.speed == 3
+
+
+def _choose(monkeypatch, play, uid):
+    """Il clique le premier choix possible, jusqu'a la reponse appliquee."""
+    opts = events.options_for(play.state, events.find(play.state, uid))
+    i = next(i for i, opt in enumerate(opts) if not opt["blocked"])
+    _click(monkeypatch, play, play.renderer.event_hits["modal"]["options"][i])
+    for _ in range(5000):
+        if events.find(play.state, uid) is None and play.ui["event_open"] is None:
+            return
+        _frames(play)
+    raise AssertionError("la réponse ne s'applique pas")
+
+
+def test_answering_a_card_gives_the_time_back(monkeypatch):
+    """La reponse donnee, le temps repart a sa vitesse ; s'il etait en pause
+    avant d'ouvrir, il y reste."""
+    st, play = _play()
+    uid = _card(st)
+    st.clock.set_speed(4)
+    _open(play, uid)
+    _held(play)
+    _choose(monkeypatch, play, uid)
+    assert not st.clock.paused and st.clock.speed == 4 and _weeks(play, 1)
+    uid = _card(st)
+    _space(play)
+    _open(play, uid)
+    _choose(monkeypatch, play, uid)
+    assert st.clock.paused and play.pause_why is None
+
+
+def test_seeing_the_place_keeps_the_time_held(monkeypatch):
+    """« Voir » range la carte et montre le lieu : il regarde pour repondre, le
+    temps reste tenu ; la carte rouverte puis fermee, il repart."""
+    st, play = _play()
+    uid = _card(st)
+    st.clock.set_speed(5)
+    _open(play, uid)
+    _click(monkeypatch, play, play.renderer.event_hits["modal"]["see"])
+    assert play.ui["event_open"] is None and events.find(st, uid) is not None
+    _held(play)
+    _open(play, uid)
+    _key(play, pygame.K_ESCAPE)
+    assert play.ui["event_open"] is None and not st.clock.paused and _weeks(play, 1)
+
+
 @pytest.mark.parametrize("card", (CARD, "louveteaux"))
-def test_a_card_open_lets_the_time_run_and_obeys_space(monkeypatch, card):
-    """La carte qu'il ouvre : le temps continue (sa lecture suit les semaines),
-    Espace l'arrete et le relance du premier coup, 1 a 5 et les boutons de la
-    barre marchent, la carte reste ouverte ; a son echeance elle se ferme,
-    decidee d'office."""
-    if card not in events.EVENTS:
-        card = next(e.id for e in events.EVENTS.values() if e.scope == "band" and not e.special and e.id != CARD)
+def test_the_time_may_run_under_a_card_until_its_deadline(card):
+    """Il relance le temps par-dessus une carte : elle suit les semaines (son
+    delai), et se ferme a son echeance, decidee d'office ; le temps court."""
     st, play = _play()
     inst = _fire(st, card)
     st.clock.set_speed(5)
     _open(play, inst.uid)
-    assert not st.clock.paused and play.pause_why is None
+    _space(play)
     assert _weeks(play, 3) and play.ui["event_open"] == inst.uid
     _space(play)
-    assert st.clock.paused and play.ui["event_open"] == inst.uid
     _frames(play, 2)
-    _free(play)
     said = play.renderer.event_hits["modal"]["deadline"]
     assert f"{inst.deadline - st.tick_count} semaine" in said, (said, inst.deadline - st.tick_count)
     _space(play)
-    assert not st.clock.paused and play.ui["event_open"] == inst.uid, "Espace relance du premier coup"
-    _key(play, pygame.K_2, "2")
-    assert st.clock.speed == 2 and play.ui["event_open"] == inst.uid
-    _click(monkeypatch, play, play.renderer.hud_hits["pause"])
-    assert st.clock.paused and play.ui["event_open"] == inst.uid, "le bouton de la pause, la carte ouverte"
-    _click(monkeypatch, play, play.renderer.hud_hits["speeds"][5])
-    assert not st.clock.paused and st.clock.speed == 5 and play.ui["event_open"] == inst.uid
     assert _weeks(play, inst.deadline - st.tick_count + 1)
     assert play.ui["event_open"] is None and events.find(st, inst.uid) is None
 
 
 def test_the_last_card_asked_is_the_one_that_opens():
-    """Deux cartes a lire en morceaux, cliquees coup sur coup le temps en
-    marche : la derniere demandee s'ouvre, l'autre non."""
+    """Deux cartes demandees coup sur coup le temps en marche (leur lecture en
+    morceaux se fait d'abord) : la derniere s'ouvre, l'autre non ; fermee, le
+    temps repart (le second appui ne prend pas l'arret du premier pour une
+    pause du joueur)."""
     st, play = _play()
     first, second = _fire(st), _fire(st)
-    if not events.reading_heavy(st, first):
-        pytest.skip("une carte legere s'ouvre tout de suite")
+    assert events.reading_heavy(st, first), "une carte qui cherche des marches promises"
     st.clock.set_speed(5)
     play.open_event(first.uid)
+    assert st.clock.paused and play.ui["event_open"] is None and play.card_to_open == first.uid
     _open(play, second.uid)
-    assert play.ui["event_open"] == second.uid and play.card_asked is None
-
-
-def test_closing_a_card_never_touches_the_time():
-    """« Plus tard », Echap : le temps reste comme il etait, en marche ou
-    arrete par le joueur."""
-    st, play = _play()
-    inst = _fire(st)
-    st.clock.set_speed(3)
-    _open(play, inst.uid)
+    assert play.card_to_open is None
+    _held(play)
     _key(play, pygame.K_ESCAPE)
     assert play.ui["event_open"] is None and not st.clock.paused
-    _space(play)
-    _open(play, inst.uid)
-    _key(play, pygame.K_ESCAPE)
-    assert play.ui["event_open"] is None and st.clock.paused and play.pause_why is None
 
 
-def test_the_big_screens_and_a_crisis_let_the_time_run(monkeypatch):
-    """L'arbre, les grands ecrans, la fenetre d'une crise : ouverts, le temps
-    continue ; fermes, il continue ; Espace l'arrete et le relance."""
+def test_a_card_gone_before_it_opens_lets_the_time_go():
+    """La carte demandee n'est plus la avant que sa lecture soit faite : rien
+    ne s'ouvre, et le temps n'est plus tenu."""
+    st, play = _play()
+    inst = _fire(st)
+    assert events.reading_heavy(st, inst)
+    st.clock.set_speed(5)
+    play.open_event(inst.uid)
+    st.events.pending.remove(inst)
+    assert events.find(st, inst.uid) is None
+    _frames(play, 2)
+    assert play.ui["event_open"] is None and play.card_to_open is None and not st.clock.paused
+
+
+def test_the_big_screens_let_the_time_run():
+    """L'arbre, les grands ecrans : ouverts, le temps continue ; fermes, il
+    continue ; Espace l'arrete et le relance."""
     st, play = _play()
     st.clock.set_speed(5)
     _key(play, pygame.K_t, "t")
@@ -264,18 +388,6 @@ def test_the_big_screens_and_a_crisis_let_the_time_run(monkeypatch):
     assert screens.opened(play.ui).name == "decisions" and _weeks(play, 2), "les décisions ouvertes"
     _key(play, pygame.K_ESCAPE)
     assert not st.clock.paused
-    while play.runner.busy:
-        _frames(play)
-    crisis = situations._start(st, situations.SPECS["gibier"], None, 0, [st.viewer], {})
-    play.open_situation(crisis.uid)
-    assert play.ui["situation_open"] == crisis.uid and not st.clock.paused and _weeks(play, 1), "une crise ouverte"
-    _space(play)
-    assert st.clock.paused and play.ui["situation_open"] == crisis.uid
-    _free(play)
-    _space(play)
-    assert not st.clock.paused and play.ui["situation_open"] == crisis.uid
-    _key(play, pygame.K_ESCAPE)
-    assert play.ui["situation_open"] is None and not st.clock.paused
 
 
 def test_the_settings_say_no_and_a_stop_turned_off_lets_go(monkeypatch):

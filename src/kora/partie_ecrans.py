@@ -443,11 +443,9 @@ class ScreenClicks(WindowDrag):
         return bool(r.covered(mx, my))
 
     def open_found(self, band_id) -> None:
-        """Fonder un village (le temps ne s'arrete que si le joueur l'a
-        demande : Play.reading_stops)."""
-        if self.ui["found"] is None and self.reading_stops():
-            self.resume_after_found = not self.state.clock.paused
-            self.state.clock.paused = True
+        """Fonder un village : la fenetre tient le temps (window_hold)."""
+        if self.ui["found"] is None:
+            self.window_hold()
         self.ui["found"] = band_id
         self.ui["found_oath"] = None
         self.side_panel = None
@@ -455,9 +453,26 @@ class ScreenClicks(WindowDrag):
     def close_found(self) -> None:
         self.ui["found"] = None
         self.ui["found_oath"] = None
-        if self.resume_after_found:
+        self.window_release()
+
+    def window_hold(self) -> None:
+        """LA FENETRE QUE LE JOUEUR OUVRE TIENT LE TEMPS (une carte, une crise,
+        la fondation d'un village ; en solo, sans reglage) : c'est son geste a
+        lui, et a la vitesse 5 une carte de 16 semaines se deciderait d'office
+        en deux secondes, pendant qu'il la lit. Le temps qui tournait s'arrete
+        (« En pause », rien d'autre) et repart quand elle se ferme
+        (window_release) ; une pause qu'il avait mise reste une pause ; s'il
+        prend le temps lui-meme par-dessus (Espace, 1 a 5 : Play.toggle_pause,
+        set_speed), il le garde."""
+        if self.mp is None:
+            self.window_holds = self.window_holds or not self.state.clock.paused
+            self.state.clock.paused = True
+
+    def window_release(self) -> None:
+        """La fenetre se ferme : le temps qu'elle tenait repart, a sa vitesse."""
+        if self.window_holds:
             self.state.clock.paused = False
-        self.resume_after_found = False
+        self.window_holds = False
 
     def open_village(self, site_id) -> None:
         screens.open(self.ui, "village", site_id)
@@ -869,23 +884,19 @@ class ScreenClicks(WindowDrag):
 
             self.issue(commands.make(self.me(), "found", bid, oath), founded)
 
-    def open_event(self, uid) -> None:
-        if events.find(self.state, uid) is None:
+    def open_event(self, uid, alone: bool = False) -> None:
+        """Ouvrir une carte. Le temps tournait, ou elle s'ouvre d'elle-meme
+        (alone) : celle qui cherche des marches promises (100 a 300 ms) se lit
+        d'abord, en morceaux, le temps arrete (Play._card_reading_frame)."""
+        inst = events.find(self.state, uid)
+        if inst is None:
             return
-        if self.ui["event_open"] is None and self.reading_stops(card=True):
-            # Lire un evenement arrete le temps, pour qui l'a demande (Play.
-            # reading_stops) ; on reprend en le fermant.
-            self.resume_after_event = not self.state.clock.paused
-            self.state.clock.paused = True
-        elif self.mp is None and not self.state.clock.paused and self.read_card_first(uid):
-            # Le temps passe : sa lecture d'abord, en morceaux, puis elle
-            # s'ouvre (Play.read_card_first).
-            return
+        if self.ui["event_open"] is None and self.mp is None:
+            self.window_hold()
+            if (alone or self.window_holds) and events.reading_heavy(self.state, inst) and not render_panels.event_reading_ready(self.renderer, self.state, inst):
+                self.card_to_open = uid
+                return
         if self.ui["event_open"] != uid:
-            if not render_panels.event_reading_ready(self.renderer, self.state, events.find(self.state, uid)):
-                # Une lecture d'un autre jour ne se montre pas a l'ouverture
-                # (Renderer.card_held la garderait).
-                render_panels.forget_event_reading(self.renderer)
             # Ouverte sous la souris (seule, a sa derniere semaine, ou la
             # suivante d'une chaine) : son bouton « Plus tard » ou un choix y
             # tombe ; tant que la souris n'a pas bouge, rien ne s'allume sous
@@ -912,56 +923,44 @@ class ScreenClicks(WindowDrag):
 
     def see_event(self, uid) -> None:
         """« Voir » sur la dalle d'une carte (events.place_of, 2026-12-08) :
-        la carte se range a gauche (E la rouvre), le temps reste comme il est, la
-        camera va au lieu ; la bande dont elle parle est choisie."""
+        la carte se range a gauche (E la rouvre), le temps qu'elle tenait le
+        reste (il regarde le lieu pour repondre ; la carte rouverte puis
+        fermee, il repart : window_holds), la camera va au lieu ; la bande
+        dont elle parle est choisie."""
         inst = events.find(self.state, uid)
         if inst is None:
             return
         band, where = events.place_of(self.state, inst)
-        self.resume_after_event = False
-        self.close_event(chain=False)
+        self.ui["event_open"] = None
         if band is not None:
             self.selected = band.id
             self.look_band_free(band)
         elif where is not None:
             self.look_hex_free(where)
 
-    def close_event(self, chain: bool = True) -> None:
+    def close_event(self) -> None:
         self.ui["event_open"] = None
-        nxt = self.next_unseen() if chain and self.mp is None and hasattr(self, "next_unseen") else None
+        nxt = self.next_unseen() if self.mp is None else None
         if nxt is not None:
             # Une autre carte que la semaine qui vient deciderait d'office,
-            # jamais ouverte (2026-12-10, tour 7) : elle s'ouvre a son tour,
-            # le temps toujours arrete ; la reprise attend la derniere. Sa
-            # lecture d'abord, si elle est longue (Play.open_card_read).
-            resume = self.resume_after_event
-            if hasattr(self, "open_card_read"):
-                self.open_card_read(nxt, resume)
-            else:
-                self.open_event(nxt)
-                self.resume_after_event = resume
+            # jamais ouverte (2026-12-10, tour 7 ; qui a demande l'arret des
+            # cartes) : elle s'ouvre a son tour, le temps toujours arrete ; la
+            # reprise attend la derniere (window_holds).
+            self.open_event(nxt, alone=True)
             return
-        if self.resume_after_event and not events.pending(self.state, self.state.viewer):
-            self.state.clock.paused = False
-        elif self.resume_after_event:
-            self.state.clock.paused = False
-        self.resume_after_event = False
+        self.window_release()
 
     def open_situation(self, uid) -> None:
         if situations.find(self.state, uid) is None:
             return
-        if self.ui["situation_open"] is None and self.reading_stops():
-            # Lire une crise arrete le temps, pour qui l'a demande (Play.
-            # reading_stops) ; on reprend en fermant.
-            self.resume_after_situation = not self.state.clock.paused
-            self.state.clock.paused = True
+        if self.ui["situation_open"] is None:
+            # Lire une crise tient le temps, comme une carte (window_hold).
+            self.window_hold()
         self.ui["situation_open"] = uid
 
     def close_situation(self) -> None:
         self.ui["situation_open"] = None
-        if self.resume_after_situation:
-            self.state.clock.paused = False
-        self.resume_after_situation = False
+        self.window_release()
 
     def situation_click(self, hit) -> None:
         inst = situations.find(self.state, self.ui["situation_open"])

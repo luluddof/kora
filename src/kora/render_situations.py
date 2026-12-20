@@ -283,7 +283,7 @@ def draw_window(r, state, ui) -> None:
     spec = SPECS[inst.sid]
     me = state.viewer
     w, h = r.screen.get_size()
-    theme.veil(r.screen, 140, r.time_kept())
+    theme.veil(r.screen, 140)
     bw0 = min(860, w - 66 - 60)
     f_story = theme.font("recit")
     story = spec.about + ("  " + spec.stage_text(inst) if spec.stages and not inst.outcome else "")

@@ -196,8 +196,8 @@ PICK_DOUBLE = 0.5
 # bande emporte, l'etape du chemin du premier village) : un premier appui
 # demande, un second le fait, dans CONFIRM_SECONDS (band_action, camp_lift).
 
-# Les touches du temps (MapInput.time_key) : elles marchent aussi une fenetre
-# ouverte quand le temps passe dessous (partie.Play.window_time_free).
+# Les touches du temps (MapInput.time_key) : elles marchent aussi par-dessus
+# une fenetre ouverte (une carte, une crise, la fondation ; on_key).
 TIME_KEYS = (pygame.K_SPACE, pygame.K_PAUSE, pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5)
 PAN_KEYS = {
     pygame.K_LEFT: (1, 0),
@@ -1232,10 +1232,9 @@ class MapInput:
                 # tour 8 quater).
                 fenetres.hold_still("menu")
         elif self.menu_open or self.ui["event_open"] is not None or self.ui["found"] is not None or self.ui["situation_open"] is not None:
-            # Une fenetre prend les touches, sauf celles du TEMPS quand il
-            # passe dessous (2026-12-20 : lire une carte ne l'arrete plus ;
-            # Espace l'arrete, elle reste ouverte).
-            if event.key in TIME_KEYS and self.window_time_free():
+            # Une fenetre prend les touches, sauf celles du TEMPS (2026-12-20 :
+            # le joueur le tient ; elle reste ouverte). Le menu les prend toutes.
+            if event.key in TIME_KEYS and not self.menu_open:
                 self.time_key(event.key)
         elif self.side_panel == "savoirs" and event.key in (
             pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP, pygame.K_DOWN,

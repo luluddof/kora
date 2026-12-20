@@ -286,7 +286,7 @@ PAUSE_ROWS = (
     # Chaque ligne tient sur sa ligne (tour 8 bis, le testeur A : les deux
     # premieres etaient coupees, et la bulle du texte coupe cachait le bouton
     # du dessous ; tests/test_ce_qu_on_voit).
-    ("pause_ecran", "ecran", "Vous ouvrez un grand écran", "Savoirs, Décisions, Pays, une carte... : le fermer relance le temps."),
+    ("pause_ecran", "ecran", "Vous ouvrez un grand écran", "Savoirs, Décisions, Pays... : le fermer relance le temps."),
     # 2026-12-12, tour 8 ter (partie.PAUSE_PREFS « recherche ») : un savoir
     # fini ou devenu possible, rien a l'etude.
     ("pause_recherche", "recherche", "Rien n'est à l'étude", "Un savoir fini ou à portée : en choisir un relance le temps."),

@@ -997,8 +997,7 @@ ETAGE -  l'interface (pygame)
       PAUSE_WHY, HUNGER_REARM_WEEKS, HUNGER_GONE_WEEKS, HUNGER_WORSE_MIN,
       HUNGER_TOLD_BEFORE, PAUSE_GROUP_WEEKS, GROUP_LEFT, RESUME_GUARD,
       TREE_AHEAD_AFTER, STOP_TOLD, STOP_SEEN_S, TAG_READ_S, SPEED_RESUMES,
-      CARD_REREAD_S, GHOST_CLICK, HOVER_GO_REST, GC_SETTLE_SECONDS,
-      DEFAULT_MAP_MODE
+      GHOST_CLICK, HOVER_GO_REST, GC_SETTLE_SECONDS, DEFAULT_MAP_MODE
 
   partie_carte.py
     LA PARTIE A L'ECRAN, COTE CARTE : la souris sur la planete, le clavier,
@@ -1134,13 +1133,11 @@ ETAGE -  l'interface (pygame)
     fonctions : event_icon, tribe_alert, has_nomads, tribe_tab_label,
       start_bonus_text, prepare, tribe_height, draw_tribe, draw_villages,
       column_cards, draw_event_cards, deadline_text, event_modal_layout,
-      modal_hit, event_reading_ready, read_event, event_words,
-      forget_event_reading, option_chips, event_chip_lines, option_tip,
-      option_shown, draw_event_modal, commerce_ready, commerce_alert,
-      wars_ready, army_ready
+      modal_hit, event_reading_ready, option_chips, event_chip_lines,
+      option_tip, option_shown, draw_event_modal, commerce_ready,
+      commerce_alert, wars_ready, army_ready
     constantes : EVENT_WORDS, MOOD_ICONS, MOOD_STATE, BG, EDGE, TEXT, SOFT,
-      NOTE, GOLD, GOOD, BAD, WARN, OPTION_LINE, EVENT_TITLE_Y, CAVEATS,
-      DEADLINE_SOON
+      NOTE, GOLD, GOOD, BAD, WARN, OPTION_LINE, EVENT_TITLE_Y, CAVEATS
 
   render_peuples.py
     LE CONSEIL DES PEUPLES (onglet Peuples ; 2026-10-18, la maquette A
@@ -1219,7 +1216,7 @@ ETAGE -  l'interface (pygame)
         guerriers ;
       - le rapport de bataille : les deux camps, le moral passe par passe.
     Les *_layout sont des fonctions pures (tests) ; le reste dessine.
-    fonctions : glyph, medal, found_layout, found_hit, found_info, draw_found,
+    fonctions : glyph, medal, found_layout, found_hit, draw_found,
       village_layout, village_hit, draw_village, numbers_mult, battle_layout,
       draw_battle
     constantes : WARN, CARD, STATUS_LABEL, PAGES, CHARGE_ORDER, RATE_TEXT,
@@ -1463,7 +1460,7 @@ ETAGE -  l'interface (pygame)
                                       joueur : log.shown_text (SEASON_THE,
                                       SEASON_FROM)
   Le joueur tient le temps (rien ne   partie.PAUSE_DEFAULT, Play.stop_wanted,
-  l'arrete ni ne s'ouvre seul)        Play.reading_stops ; tenu par tests/
+  l'arrete ni ne s'ouvre seul)        tenu par tests/
                                       test_le_joueur_tient_le_temps.py
   Les arrets qu'il demande (une       partie.PAUSE_PREFS, PAUSE_ASKED,
   carte, la faim, un grand ecran,     PAUSE_WHY, HUNGER_REARM_WEEKS,
@@ -1471,12 +1468,10 @@ ETAGE -  l'interface (pygame)
   defaut)                             Play._week_done, Play._pause_reason,
                                       Play._pause_who ; ses oui/non :
                                       render_menu.PAUSE_ROWS
-  Le temps qui passe sous une         Play.window_time_free, bar_time_click,
-  fenetre ouverte                     _card_reread (CARD_REREAD_S),
-                                      read_card_first ; Renderer.time_kept,
-                                      theme.veil (keep) ; partie_carte.
-                                      TIME_KEYS ; render_panels.read_event,
-                                      event_words
+  La fenetre qu'il ouvre tient le     ScreenClicks.window_hold, window_release
+  temps (carte, crise, fondation)     (Play.window_holds, card_to_open) ;
+                                      partie_carte.TIME_KEYS par-dessus ;
+                                      render_panels._event_reading
   Ce qui se prend entre deux          sim.TickRunner.on_week -> Play._week_done
   semaines                            (Renderer.remember_week, week_seq)
   La saison de sa bande (la barre)    Renderer.hud_season, render.season_tip,

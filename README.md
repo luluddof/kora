@@ -204,15 +204,16 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   Une vitesse que votre machine ne tient pas a une jauge sous son bouton (pleine : elle tient ; au tiers : elle en
   tient le tiers) et sa bulle dit le pas vraiment tenu, le même nombre que F3, en pause aussi (« Ici, environ 3,8
   semaines par seconde (10 voulues) ») ; à 90 % au moins, les deux disent le pas voulu.
-- **Vous tenez le temps** : rien ne l'arrête à votre place, ni une carte à décider, ni la faim, ni un écran ouvert. Quand
-  tout va vite, faites une pause : **Espace** (ou les boutons de la barre) arrête et relance le temps du premier coup,
-  même une carte ouverte sous les yeux. Une carte d'événement ne s'ouvre jamais seule ; passé son délai, son choix
-  d'office se fait, et une nouvelle et le journal le disent. Seul le tutoriel arrête le temps, une fois, pour vous
-  laisser lire.
+- **Vous tenez le temps** : rien ne l'arrête à votre place, ni une carte à décider, ni la faim, ni un grand écran. Quand
+  tout va vite, faites une pause : **Espace** (ou les boutons de la barre) arrête et relance le temps du premier coup.
+  Une carte d'événement ne s'ouvre jamais seule ; passé son délai, son choix d'office se fait, et une nouvelle et le
+  journal le disent. Une fenêtre que vous ouvrez (une carte, une crise, la fondation d'un village) tient le temps tant
+  qu'elle est ouverte : fermez-la ou répondez, il repart à la même vitesse (si vous étiez en pause, vous y restez ;
+  **Espace** ou **1 à 5** le relancent par-dessus). Le tutoriel arrête le temps une fois, pour vous laisser lire.
   Vous préférez des arrêts automatiques ? Les *Réglages* en proposent quatre, tous à **non** au départ (en solo) :
   une carte attend votre choix (à son arrivée, puis à sa dernière semaine, où elle s'ouvre), la faim menace une bande
-  (à son annonce, si elle s'aggrave, et aux premiers morts de chaque bande), vous ouvrez un grand écran, une carte ou
-  une crise (les fermer relance le temps), rien n'est à l'étude. Un arrêt que vous avez demandé se voit : un cadre
+  (à son annonce, si elle s'aggrave, et aux premiers morts de chaque bande), vous ouvrez un grand écran (le fermer
+  relance le temps), rien n'est à l'étude. Un arrêt que vous avez demandé se voit : un cadre
   orange borde la carte et la barre dit pourquoi en un mot (« Pause : faim ») ; un clic sur cette étiquette mène à la
   cause, un clic droit ouvre les Réglages ; dans les cinq secondes, un premier **Espace** le redit (« Espace encore :
   reprendre »), le suivant relance.
@@ -234,8 +235,8 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   décrit le lieu où elle est.
 - Le **journal** (à droite) raconte ce qui arrive ; il défile à la molette ; un clic sur une ligne y emmène la caméra.
 - Les **cartes d'événements** apparaissent à gauche de l'écran : cliquez pour lire et choisir (ou **E**). Le
-  temps continue pendant que vous lisez (**Espace** l'arrête) ; sans réponse avant l'échéance, la carte dit quel choix
-  sera fait d'office.
+  temps attend pendant que vous lisez, et repart quand vous fermez la carte ou choisissez ; sans réponse avant
+  l'échéance, la carte dit quel choix sera fait d'office.
 - Les **situations** s'affichent sous la barre du haut : des **crises** (disette, épidémie, gibier épuisé, grand hiver,
   rouille des blés, mal des bêtes, crue) et des **conjonctures** où plusieurs peuples se disputent la première place
   (grand passage des troupeaux, rassemblement des clans, grands travaux, route du sel, essor des chefferies). Elles
