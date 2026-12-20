@@ -602,3 +602,14 @@ def test_the_odds_say_why():
         ("Leur abri : palissade x1,9", "note"), ("Moral : le vôtre 99, le leur 104", "note"), ("Trajet : environ 2 sem.", "note")]}
     said = [text for text, _col, _font in render.preview_rows(preview, False)]
     assert "Leur abri : palissade x1,9" in said and "Vos combattants : 28" in said and "Trajet : environ 2 sem." not in said
+
+
+def test_a_grave_card_does_not_look_like_a_small_one():
+    """Le testeur 3 de la 0.37 : deux alliances manquees parmi les petites
+    cartes, et une petite en rouge passait pour urgente."""
+    from src.kora import events, render_panels
+
+    grave = {e.id for e in events.EVENTS.values() if render_panels.card_grave(e)}
+    assert {"conquete", "exige_soumission", "offre_alliance", "ravage_subi", "offre_paix_blanche"} <= grave
+    assert not {"belle_veine", "fete_mariages", "colporteurs", "offre_commerce", "grotte"} & grave
+    assert set(render_panels.GRAVE_CARDS) <= set(events.EVENTS), "des cartes qui existent"

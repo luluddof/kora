@@ -430,3 +430,56 @@ def test_a_famine_that_ended_keeps_its_dead_on_screen_for_half_a_year():
         assert len(told) == 1 and "9 morts de faim" in told[0]["text"] and told[0]["tone"] == "alerte", (band.id, told)
         assert not said(92 + objectifs.DEAD_TOLD + 1, band), band.id
     assert objectifs.DEAD_TOLD / events.CARD_WEEKS >= 0.5, "une demi-annee"
+
+
+def _card(st, event_id, band, **names):
+    inst = events._new_instance(st, events.EVENTS[event_id], band.tribe_id, band.id, names)
+    assert events.fire(st, inst)
+    return inst
+
+
+def test_a_card_leaves_when_its_reason_is_over():
+    """Le testeur 3 de la 0.37 : « Ils ravagent nos champs » quatorze semaines
+    apres le ravage ; « Manger les semences ? » le grenier plein ; et, joue,
+    « Ils sont las de la guerre » la paix faite. La carte attend un an : elle
+    s'en va quand ce qu'elle raconte est fini, et une nouvelle le dit."""
+    st = _state(Terrain.VALLEE, player=True)
+    vb, site = _village(st, 1, 1, pop=200)
+    _village(st, 2, 2, pop=90, col=34)
+    diplo.make_contact(st, 1, 2)
+    guerre.declare_war(st, 2, 1)
+    st.tick_count = 200
+    site.data.ravage, site.data.ravager = 2, 2
+    vb.famine_tick = st.tick_count
+    cards = {
+        "ravage_subi": _card(st, "ravage_subi", vb, other=2, site_id=site.id),
+        "semences": _card(st, "semences", vb),
+        "offre_paix_blanche": _card(st, "offre_paix_blanche", vb, other=2),
+        "exige_soumission": _card(st, "exige_soumission", vb, other=2),
+    }
+    for kind, inst in cards.items():
+        assert events.over_reason(st, inst) == "", kind
+    site.data.ravage = site.data.ravager = 0
+    vb.famine_tick = st.tick_count - events.FED_WEEKS - 1
+    guerre.make_peace(st, 1, 2)
+    for kind, inst in cards.items():
+        assert events.over_reason(st, inst), kind
+    events.weekly(st)
+    assert not [p for p in events.pending(st, 1) if p.uid in {i.uid for i in cards.values()}]
+    said = [e.text for e in st.log.entries if "plus rien à décider" in e.text]
+    assert len(said) == 4 and any("ils sont partis" in t for t in said), said
+
+
+def test_a_hungry_troop_is_told_to_go_home():
+    """Le testeur 3 de la 0.37 : treize guerriers morts de faim dans leur
+    propre village ; la petite fiche disait « −10 à venir », et rien a faire."""
+    from src.kora import objectifs
+
+    prov = {"dead": 10, "low": 0, "kills": True, "out": 2, "walk": 0}
+    st = _state(Terrain.VALLEE, player=True)
+    vb, site = _village(st, 1, 1, pop=200, col=24)
+    army = _band(st, 3, 1, 13, col=24, kind="armee", stock=0.0)
+    army.position, army.fu, army.fv, army.home = vb.position, vb.fu, vb.fv, site.id
+    chips = objectifs.food_chips(st, army, prov, "faim", [])
+    assert any(tone == "conseil" and "[F]" in text for _i, text, tone in chips), chips
+    assert troupes.village_near(st, army) is not None

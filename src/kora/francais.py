@@ -87,10 +87,11 @@ HOMOGRAPHES = set("""
 des votre chasse chasses garde gardes reste marche arrive cache porte portes donne parle mange monte touche touches
 ravage commence ferme gagne charge charges tombe attaque change montre tue quitte laisse traverse refuse emporte
 fonde trouve cesse propose tourne comptes use fosses double tranche chauffe serre creuse plantes vise adopte taches
-tire oblige fume vole voile sur mur cote bat train sauve annonce
+tire oblige fume vole voile sur mur cote bat train sauve annonce repousse
 """.split())
 # Tournures : (motif sur mots ASCII, remplacement), avant le dictionnaire.
 PHRASES = [
+    (r": repousse\.", ": repoussé."),
     (r"\bmise de cote\b", "mise de côté"), (r"\bmises de cote\b", "mises de côté"), (r"\bde leur cote\b", "de leur côté"),
     (r"\bd'un cote\b", "d'un côté"), (r"\bde l'autre cote\b", "de l'autre côté"), (r"\ba cote de\b", "à côté de"),
     (r"\bcote a cote\b", "côte à côte"), (r"\bde cote\b", "de côté"), (r"\b([Cc])ote\b", r"\1ôte"),

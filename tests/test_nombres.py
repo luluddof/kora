@@ -1033,7 +1033,7 @@ def test_a_starving_clan_next_to_a_rich_band_is_told_to_merge():
     assert "morts cette semaine" in shown["fiche"] or "mort cette semaine" in shown["fiche"], shown
     assert _slot_rows(shown["fiche"]) <= render.SLOT_ROWS, shown["fiche"]
     alert = next(a for a in objectifs.alertes(st) if a["key"] == f"faim:{clan.id}")
-    assert alert["text"].endswith("meurt de faim") and alert["rows"] == view["rows"], alert
+    assert "mort" in alert["text"].split(" : ")[-1] and alert["text"].endswith("de faim") and alert["rows"] == view["rows"], alert
     assert "Conseil : réunissez-le à la bande d'Ilta" in objectifs.food_state(st, st.viewer)["text"]
     # Joue : reuni, plus personne ne meurt ; reste, il meurt.
     assert _played(st, clan.id, "conseil", tip)["morts"] == 0

@@ -218,4 +218,4 @@ def test_a_war_withdraws_the_friendly_offers():
     events.weekly(st)
     assert events.find(st, inst.uid) is None
     assert not diplo.has_pact(st, st.viewer, other, "alliance")
-    assert any("La guerre retire l'offre" in e.text for e in st.log.entries)
+    assert any("plus rien à décider (la guerre a commencé)" in e.text for e in st.log.entries)

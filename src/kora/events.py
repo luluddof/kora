@@ -3258,7 +3258,7 @@ def weekly(state) -> None:
             inst = _new_instance(state, ev, tid, band_id, scope)
             if _eligible(state, ev, inst):
                 fire(state, inst)
-    _withdraw_offers(state, book)
+    _withdraw_over(state, book)
     for inst in list(book.pending):
         if inst.deadline <= state.tick_count:
             # La premiere echeance, preparee juste avant (due_steps).
@@ -3271,21 +3271,57 @@ def weekly(state) -> None:
             book.pending = [p for p in book.pending if p.uid != inst.uid]
 
 
-# Les offres d'un peuple qui n'ont plus de sens une fois la guerre declaree.
-FRIENDLY_OFFERS = ("offre_alliance", "offre_commerce", "offre_protection", "offre_confederation", "mariage_propose")
+# UNE CARTE S'EN VA QUAND SA RAISON EST FINIE (2026-12-20). Une carte attend
+# un an : ce qu'elle raconte peut finir avant elle (le testeur 2 de la 0.37 :
+# une offre d'alliance d'avant la guerre, acceptee d'office, annulait sa
+# guerre sans le dire ; le testeur 3 : « Ils ravagent nos champs » quatorze
+# semaines apres le ravage, « Manger les semences ? » le grenier plein, en
+# rouge, donc pressees). Chaque semaine, over_reason dit si elle a encore un
+# sens ; sinon elle quitte la colonne, et une nouvelle dit pourquoi.
+FRIENDLY_OFFERS = ("offre_alliance", "offre_protection", "offre_confederation", "mariage_propose")
+# Semaines sans mort de faim : elle est passee (« Manger les semences ? »).
+FED_WEEKS = 4
 
 
-def _withdraw_offers(state, book) -> None:
-    """LA GUERRE RETIRE LES OFFRES D'AMITIE (2026-12-20, le testeur 2 de la
-    0.37 : une offre d'alliance d'avant la guerre, acceptee d'office trois
-    semaines apres la prise de leur village, annulait sa guerre sans le
-    dire ; en 0.36.1 aussi) : la carte s'en va, une nouvelle le dit."""
+def over_reason(state, inst) -> str:
+    """Pourquoi la carte n'a plus d'objet ("" : elle attend toujours)."""
+    ev, me, other = EVENTS.get(inst.event_id), inst.tribe_id, inst.other
+    if ev is None:
+        return ""
+    if ("other_alive",) in ev.conds and not _cond_other_alive(state, inst, None, None):
+        return "ce peuple n'est plus"
+    kind = inst.event_id
+    if kind in FRIENDLY_OFFERS or kind == "offre_commerce":
+        if guerre.declared_war(state, me, other):
+            return "la guerre a commencé"
+    if kind in FRIENDLY_OFFERS or kind == "exige_tribut":
+        if any(diplo.has_pact(state, me, other, pact) for pact in ("alliance", "vassal", confed.KIND)):
+            return "vous êtes déjà liés"
+    if kind == "offre_commerce" and diplo.has_pact(state, me, other, "commerce"):
+        return "l'accord existe déjà"
+    if kind in ("offre_treve", "offre_paix_blanche") and guerre.at_peace(state, me, other):
+        return "la paix est faite"
+    if kind == "exige_soumission" and not guerre.declared_war(state, me, other):
+        return "la guerre est finie"
+    if kind == "ravage_subi":
+        site = state.sites.get(inst.site_id)
+        data = getattr(site, "data", None)
+        if data is None or not data.ravage or data.ravager != other:
+            return "ils sont partis"
+    if kind == "semences":
+        band = state.bands.get(inst.band_id)
+        if band is None or state.tick_count - band.famine_tick > FED_WEEKS:
+            return "la faim est passée"
+    return ""
+
+
+def _withdraw_over(state, book) -> None:
     for inst in list(book.pending):
-        if inst.event_id not in FRIENDLY_OFFERS or not guerre.declared_war(state, inst.tribe_id, inst.other):
+        why = over_reason(state, inst)
+        if not why:
             continue
         book.pending = [p for p in book.pending if p.uid != inst.uid]
-        name = state.tribes[inst.other].name if inst.other in state.tribes else "?"
-        _log(state, inst.tribe_id, LogKind.POLITIQUE, f"La guerre retire l'offre des {name} : {EVENTS[inst.event_id].title.lower()}.")
+        _log(state, inst.tribe_id, LogKind.DECOUVERTE, f"{EVENTS[inst.event_id].title} : plus rien à décider ({why}).")
 
 
 # LE CHOIX D'OFFICE DE LA SEMAINE SE PREPARE AVANT ELLE, EN MORCEAUX (2026-12-12,

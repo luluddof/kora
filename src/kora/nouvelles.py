@@ -89,7 +89,6 @@ RULES: tuple = (
     # --- les autres peuples ------------------------------------------------------------------
     (r"ont été aperçus|ont un nouveau chef|^Chez les |se fondent (en eux|dans les)|droit sur leur succession|^Un motif de guerre", JOURNAL, "la carte, l'écran Peuples"),
     (r"^Premier contact avec", ECRAN, "un peuple de plus à qui parler"),
-    (r"^La guerre retire l'offre", ECRAN, "une carte s'en va de la colonne"),
     (r"ont trahi leur parole|^Vous avez trahi|rompent leur pacte", GRAVE, "un allié de moins"),
     (r"se dénouera dans un an", JOURNAL, "l'écran Peuples"),
     (r"s'est dénouée|prend fin\.$|la confédération|^Confédération avec|^Vos confédérés", ECRAN, "un pacte change"),
@@ -108,7 +107,8 @@ RULES: tuple = (
     (r"^Les plus vieux racontent|^La fête des morts|^Le conseil des clans", JOURNAL, "ce que vous venez de décider"),
     (r"^Les éclaireurs sont revenus", ECRAN, "le résultat de votre décision"),
     # --- les cartes a decider --------------------------------------------------------------------
-    (r"^À décider : |^Dernière semaine pour décider : | : plus rien à décider", JOURNAL, "la carte, dans la colonne de gauche"),
+    (r" : plus rien à décider", ECRAN, "une carte s'en va de la colonne"),
+    (r"^À décider : |^Dernière semaine pour décider : ", JOURNAL, "la carte, dans la colonne de gauche"),
     (r"^Décidé d'office ", GRAVE, "un choix fait sans vous"),
     # --- les grandes situations --------------------------------------------------------------------
     (r"^Une (crise|conjoncture) commence : ", GRAVE, "son médaillon ne dit pas encore ce que c'est"),

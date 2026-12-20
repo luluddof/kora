@@ -650,6 +650,20 @@ CARD_STEP = CARD_H + 4
 CARD_SOON = 26
 CARD_RED = 13
 CARD_NEW_S = 3.0
+# UNE CARTE GRAVE NE RESSEMBLE PAS A UNE PETITE (2026-12-20, le testeur 3 de
+# la 0.37 : il a manque deux alliances parmi « Une belle veine » et « Des
+# mariages » ; et une petite carte en rouge passait pour urgente). Grave : un
+# danger (Event.mood), ou ce qui lie deux peuples ; son fond est teinte tout
+# le temps, elle s'allume deux fois plus longtemps en arrivant, et elle seule
+# devient rouge a la fin (une petite : orange).
+GRAVE_CARDS = (
+    "offre_alliance", "offre_paix_blanche", "offre_treve", "offre_protection", "offre_confederation", "mariage_propose",
+    "succession", "fourche",
+)
+
+
+def card_grave(ev) -> bool:
+    return ev.mood == "danger" or ev.id in GRAVE_CARDS
 
 
 def draw_event_cards(r, state, ui, top: int | None = None, at: dict | None = None) -> int:
@@ -700,14 +714,17 @@ def draw_event_cards(r, state, ui, top: int | None = None, at: dict | None = Non
         if shown is not None:
             shown[key] = rect
         last = left <= CARD_RED
-        news = max(0.0, 1.0 - (t - seen_at.setdefault(inst.uid, t)) / CARD_NEW_S)
-        col = C.mauvais if last else C.alerte if left <= CARD_SOON else C.braise
+        grave = card_grave(ev)
+        news = max(0.0, 1.0 - (t - seen_at.setdefault(inst.uid, t)) / (CARD_NEW_S * (2.0 if grave else 1.0)))
+        soon = left <= CARD_SOON
+        last = last and grave
+        col = C.mauvais if last else C.alerte if soon else C.braise if grave else C.ocre_jaune
         over = _hover(rect)
         theme.glow(r.screen, rect, col, (0.5 if last else 0.2) + 0.5 * theme.pulse(t + k * 0.4))
         theme.panel(r.screen, rect, "carte_survol" if over else "carte")
-        if last or news > 0:
+        if last or news > 0 or grave:
             # La carte entiere s'allume, pas un mot de plus.
-            tint = theme._mix(C.nuit, C.mauvais, 0.45) if last else theme._mix(C.nuit, C.braise, 0.1 + 0.6 * news)
+            tint = theme._mix(C.nuit, C.mauvais, 0.45) if last else theme._mix(C.nuit, C.braise, max(0.3 if grave else 0.1, 0.1 + 0.6 * news))
             pygame.draw.polygon(r.screen, tint, theme.chamfer((x + 2, y + 2, w - 4, CARD_H - 4), 3))
         pygame.draw.rect(r.screen, col, (x + 1, y + 3, 4, CARD_H - 6), border_radius=2)
         r.screen.blit(theme.icon(event_icon(ev), 17, C.os if last else col), (x + 12, y + (CARD_H - 17) // 2))
@@ -717,8 +734,8 @@ def draw_event_cards(r, state, ui, top: int | None = None, at: dict | None = Non
             # Son nom en entier d'abord ; le rouge dit deja que c'est la fin.
             words = "1 sem."
         dw = f.size(words)[0]
-        theme.text(r.screen, words, "mini_gras" if last else "mini", C.os if last else C.alerte if left <= CARD_SOON else C.cendre, (x + w - 10 - dw, y + 5))
-        theme.text(r.screen, ev.title, "petit_gras", C.os, (x + 36, y + 4), w - 36 - 18 - dw)
+        theme.text(r.screen, words, "mini_gras" if last else "mini", C.os if last else C.alerte if soon else C.cendre, (x + w - 10 - dw, y + 5))
+        theme.text(r.screen, ev.title, "petit_gras" if grave else "petit", C.os, (x + 36, y + 4), w - 36 - 18 - dw)
         if over:
             rows = [(ev.title, C.os, "petit_gras"), (f"Sans réponse, un choix se fera d'office {deadline_text(left)}.", C.lin, "mini"), ("Clic ou E : décider", C.braise, "mini")]
             r.__dict__.setdefault("_alert_tip", [])[:] = [(rows, rect)]

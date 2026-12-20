@@ -33,7 +33,7 @@ from __future__ import annotations
 
 from src.kora import francais, learning, points, sites, tech, villages
 from src.kora import chiefs, diplo, guerre, money, siege, situations
-from src.kora import decisions, grain, population, systems
+from src.kora import decisions, grain, population, systems, troupes
 from src.kora.bands import (
     FORAGE_RADIUS, LEAN_HORIZON, costs_of, emptied, food_verdict, food_warning, forage_hexes, forecast, forecast_rev, margin_weeks, provisions,
     short_now, roads_of, stock_max, stock_sense, tight_later, unit_word,
@@ -1412,6 +1412,14 @@ def food_chips(state, band, prov, verdict, tips) -> list:
         chips.append((tips[0]["icon"], deposit_words(state, band, tips[0]) or tips[0]["short"], "conseil"))
     elif sense == "perte" and not walk and not band.village and band.kind != "armee":
         chips.append(no_gesture_chip(state, band))
+    elif sense == "perte" and not walk and band.kind == "armee" and not band.homebound:
+        # LA TROUPE QUI A FAIM AUSSI A SON CONSEIL (2026-12-20, le testeur 3 de
+        # la 0.37 : treize guerriers morts de faim dans leur propre village,
+        # le grenier plein ; la fiche d'avant disait « Au village : [F] »).
+        if troupes.village_near(state, band) is not None:
+            chips.append(("reunir", "Rentrer [F] : nourris au village", "conseil"))
+        elif troupes.home_of(state, band) is not None:
+            chips.append(("pas", f"À ramener à {troupes.name(troupes.home_of(state, band))}", "conseil"))
     return chips
 
 
