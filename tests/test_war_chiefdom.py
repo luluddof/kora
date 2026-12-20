@@ -273,6 +273,29 @@ def test_a_taken_village_keeps_its_families_and_the_player_chooses():
     assert guerre.at_peace(st, 1, 2)
 
 
+def test_nobody_fights_while_the_winner_chooses_the_village_s_fate():
+    """Le testeur 2 de la 0.37 : « Le village est à vous » attendait son choix,
+    le temps passait, et une troupe du vaincu a detruit la sienne la semaine
+    d'apres. Tant que la carte attend, les deux peuples ne se battent pas,
+    des deux cotes ; le choix fait, la regle d'avant revient."""
+    st, vb, site, army = _siege(player_attacks=True)
+    fight_out(st)
+    card = next(p for p in events.pending(st, 1) if p.event_id == "conquete")
+    foe = _band(st, 9, 2, 80, col=24, kind="armee")
+    foe.position, foe.fu, foe.fv = army.position, army.fu, army.fv
+    _attack(foe, army)
+    assert chiefdom.parleys(st, 1, 2) and chiefdom.parleys(st, 2, 1)
+    assert not battle._will_fight(st, foe, army) and not battle._will_fight(st, army, foe)
+    assert "choisissez" in guerre.attack_block(st, 1, 2)
+    men = army.population
+    for _ in range(3):
+        tick(st)
+        fight_out(st)
+    assert army.population >= men - 2, "personne ne l'a attaquée"
+    events.choose(st, card.uid, 1)
+    assert not chiefdom.parleys(st, 1, 2)
+
+
 def test_a_tributary_pays_each_month_and_follows_to_war():
     st, vb, site, army = _siege(player_attacks=True)
     chiefdom.make_vassal(st, 1, 2)

@@ -126,7 +126,8 @@ def tie_rows(state, tid: int, known: set) -> list:
     for kind, icon, verb in TIES:
         names = [state.tribes[o].name for o in ties.get(kind, ())]
         if names:
-            rows.append((icon, f"{verb} les " + ", les ".join(names), TIE_COLORS.get(kind, C.lin)))
+            of = verb.endswith(" des")
+            rows.append((icon, f"{verb} " + ", des ".join(names) if of else f"{verb} les " + ", les ".join(names), TIE_COLORS.get(kind, C.lin)))
     return rows
 
 

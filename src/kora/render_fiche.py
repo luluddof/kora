@@ -93,6 +93,9 @@ TIP_ROWS = 2
 TITLE_REST = 0.45
 MOVE_HINT = "Glisser : la déplacer"
 HOME_HINT = "Double clic : la remettre à sa place"
+# Comment on la commande (2026-12-20, le testeur 2 de la 0.37 : l'aide de
+# l'ancienne fiche avait disparu).
+ORDER_HINT = "Clic sur la carte : aller · clic droit sur un étranger : attaquer"
 FOLD_LABELS = {False: "Déplier [O]", True: "Replier [O]"}
 OPEN_HINT = "Les gens, le chef, le lieu, la prévision."
 FOLD_HINT = "Une petite fiche : les jauges et les ordres."
@@ -428,6 +431,8 @@ def _head(r, state, got, lay, tips, mx, my) -> None:
         rows = [(said["count"], C.os, "mini")] if said["count"] else []
         if said["site"] and not got["open"]:
             rows.append((theme.fit(theme.font("mini"), "Ici : " + "  ·  ".join(said["site"]), TIP_W - 26), C.lin, "mini"))
+        if not got["band"].village:
+            rows.append((ORDER_HINT, C.lin, "mini"))
         tips.append(((x, y, w, h), rows + [(move, C.lin, "mini")]))
 
 

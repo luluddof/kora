@@ -563,6 +563,15 @@ def village_taken(state, winner, loser, site_id: int) -> str:
     return conquer(state, w, l, site_id, ai_choice(state, w, l))
 
 
+def parleys(state, a: int, b: int) -> bool:
+    """UN VILLAGE PRIS, ON PARLE (2026-12-20, le testeur 2 de la 0.37 : sa
+    carte « Le village est à vous » attendait son choix, le temps ne
+    s'arretait plus, et une troupe du vaincu a detruit la sienne la semaine
+    d'apres) : tant que le vainqueur n'a pas choisi, les deux peuples ne se
+    battent pas (battle._will_fight, guerre.attack_block)."""
+    return any(p.event_id == "conquete" and {p.tribe_id, p.other} == {a, b} for p in getattr(state.events, "pending", ()))
+
+
 def ai_choice(state, w: int, l: int) -> str:
     # Sa guerre etait pour les soumettre (ou soumettre leur pays) : il soumet.
     if guerre.goal_of(state, w, l) or guerre.goal_of(state, w, top_lord(state, l)):

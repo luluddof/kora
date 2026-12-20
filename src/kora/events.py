@@ -55,7 +55,10 @@ RIVAL_RENOWN = 10
 AI_GAP = 30
 # Au plus cette chance par mois de tirer un evenement au hasard.
 PULSE_CAP = 0.45
-MAX_PENDING = 4
+# Huit (2026-12-20) : une carte attend un an ; a quatre, la cinquieme faisait
+# decider la plus ancienne bien avant le delai ecrit dessus (le testeur 2 de
+# la 0.37 : « 8 sem. », decidee la semaine d'apres).
+MAX_PENDING = 8
 
 MOOD_COLORS = {
     "danger": (200, 90, 70),
@@ -118,6 +121,9 @@ class Event:
     deadline: int = 16
     # Options fabriquees a la volee (succession : un choix par candidat).
     special: str = ""
+    # Les saisons ou sa question a un sens (card_weeks) ; vide : celles de ses
+    # conditions ("season"), sinon toute l'annee.
+    lasts: tuple = ()
 
 
 @dataclass
@@ -2741,10 +2747,29 @@ CARD_PRESSED = 16
 CARD_PRESSED_WEEKS = 26
 
 
-def card_weeks(ev) -> int:
+def card_weeks(ev, week: int = 0) -> int:
     """Combien de semaines une carte attend le joueur avant le choix
-    d'office (CARD_WEEKS, CARD_PRESSED_WEEKS)."""
-    return max(ev.deadline, CARD_PRESSED_WEEKS if ev.deadline < CARD_PRESSED else CARD_WEEKS)
+    d'office (CARD_WEEKS, CARD_PRESSED_WEEKS), dit des son arrivee : le delai
+    ecrit est le vrai. Deux cartes n'attendent pas un an (2026-12-20, le
+    testeur 2 de la 0.37 : « Manger les semences ? » des mois apres la
+    recolte ; vingt personnes dehors tant qu'un choix unique n'etait pas
+    clique) : un seul choix, son delai a elle ; une question de saison (Event.
+    lasts, ou sa condition "season"), jusqu'a la fin de cette saison (week :
+    la semaine de l'annee, 0 a 51)."""
+    if len(ev.options) == 1:
+        return ev.deadline
+    most = CARD_PRESSED_WEEKS if ev.deadline < CARD_PRESSED else CARD_WEEKS
+    seasons = ev.lasts or next((tuple(c[1:]) for c in ev.conds if c[0] == "season"), ())
+    if seasons:
+        left, at = 0, week % 52
+        while left < most and season_of_week((at + left) % 52) in seasons:
+            left += 1
+        most = min(most, left)
+    return max(ev.deadline, most)
+
+
+def season_of_week(week: int) -> str:
+    return ("printemps", "ete", "automne", "hiver")[week // 13 % 4]
 
 
 def fire(state, inst: Instance) -> bool:
@@ -2761,7 +2786,7 @@ def fire(state, inst: Instance) -> bool:
         if len(mine) >= MAX_PENDING:
             # Trop de cartes : on decide d'office la plus ancienne.
             decide_default(state, mine[0].uid)
-        inst.deadline = state.tick_count + card_weeks(ev)
+        inst.deadline = state.tick_count + card_weeks(ev, state.clock.week - 1)
         book.pending.append(inst)
         # La nouvelle mene ou se passe la carte (place_of, 2026-12-08) : un
         # clic sur elle, au journal, pose la camera sur la bande.
@@ -3233,6 +3258,7 @@ def weekly(state) -> None:
             inst = _new_instance(state, ev, tid, band_id, scope)
             if _eligible(state, ev, inst):
                 fire(state, inst)
+    _withdraw_offers(state, book)
     for inst in list(book.pending):
         if inst.deadline <= state.tick_count:
             # La premiere echeance, preparee juste avant (due_steps).
@@ -3243,6 +3269,23 @@ def weekly(state) -> None:
         elif inst.band_id and inst.band_id not in state.bands and EVENTS.get(inst.event_id, None) and EVENTS[inst.event_id].scope == "band":
             # La bande n'existe plus : l'evenement n'a plus d'objet.
             book.pending = [p for p in book.pending if p.uid != inst.uid]
+
+
+# Les offres d'un peuple qui n'ont plus de sens une fois la guerre declaree.
+FRIENDLY_OFFERS = ("offre_alliance", "offre_commerce", "offre_protection", "offre_confederation", "mariage_propose")
+
+
+def _withdraw_offers(state, book) -> None:
+    """LA GUERRE RETIRE LES OFFRES D'AMITIE (2026-12-20, le testeur 2 de la
+    0.37 : une offre d'alliance d'avant la guerre, acceptee d'office trois
+    semaines apres la prise de leur village, annulait sa guerre sans le
+    dire ; en 0.36.1 aussi) : la carte s'en va, une nouvelle le dit."""
+    for inst in list(book.pending):
+        if inst.event_id not in FRIENDLY_OFFERS or not guerre.declared_war(state, inst.tribe_id, inst.other):
+            continue
+        book.pending = [p for p in book.pending if p.uid != inst.uid]
+        name = state.tribes[inst.other].name if inst.other in state.tribes else "?"
+        _log(state, inst.tribe_id, LogKind.POLITIQUE, f"La guerre retire l'offre des {name} : {EVENTS[inst.event_id].title.lower()}.")
 
 
 # LE CHOIX D'OFFICE DE LA SEMAINE SE PREPARE AVANT ELLE, EN MORCEAUX (2026-12-12,

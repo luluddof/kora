@@ -1483,6 +1483,8 @@ def _hunts(a: Band, b: Band) -> bool:
 def _will_fight(state: GameState, a: Band, b: Band) -> bool:
     """Deux bandes etrangeres sur la meme case se battent, sauf pacte
     (treve, alliance, tribut) - a moins que l'une ne soit venue attaquer."""
+    if chiefdom.parleys(state, a.tribe_id, b.tribe_id):
+        return False
     if diplo.hostile_intent(state, a.tribe_id, b.tribe_id):
         return True
     if guerre.needs_declaration(state, a.tribe_id, b.tribe_id) and not guerre.declared_war(state, a.tribe_id, b.tribe_id):

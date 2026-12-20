@@ -4323,6 +4323,9 @@ def hover_chips(go) -> list:
     return [go[0]]
 
 
+PREVIEW_WHY = ("Vos combattants", "Les leurs", "Leur abri")
+
+
 def preview_rows(preview: dict, full: bool) -> list:
     """Les lignes du rapport de force (orders.attack_preview) au survol d'un
     etranger : qui, ce qui l'empeche, le rapport, le pire danger ; Alt tenu
@@ -4336,13 +4339,15 @@ def preview_rows(preview: dict, full: bool) -> list:
     lines = [(title, C.os, "petit_gras")]
     if preview.get("blocked"):
         lines.append((preview["blocked"], C.mauvais, "petit_gras"))
-    shown = rows if full else rows[:1]
+    # Sans Alt : le rapport, les combattants des deux camps, leur abri (le
+    # testeur 2 de la 0.37 : « 0,49 contre 1 » sans sa raison, la palissade).
+    shown = rows if full else [rows[0]] + [row for row in rows[1:] if row[0].startswith(PREVIEW_WHY)]
     for i, (text, tone) in enumerate(shown):
         lines.append((text, tones.get(tone, C.lin), "petit_gras" if i == 0 else "petit"))
     if full:
         return lines
     if not preview.get("blocked"):
-        worst = next((row for tone in ("mauvais", "alerte") for row in rows[1:] if row[1] == tone), None)
+        worst = next((row for tone in ("mauvais", "alerte") for row in rows[1:] if row[1] == tone and row not in shown), None)
         if worst is not None:
             lines.append((worst[0], tones[worst[1]], "petit"))
     return lines + [(HOVER_MORE, C.cendre, "mini")]

@@ -1164,6 +1164,7 @@ EVENTS: dict[str, Event] = {
             conds=(("village",),),
             mood="danger",
             deadline=4,
+            lasts=("automne", "hiver"),
             options=(
                 Option("Garder les semences", text="On serre les dents : les semences attendront le printemps.", ai=1.2),
                 Option("Manger les semences", effects=(("eat_seed",),), text="On mange les semences ({butin}) : pas de champs au printemps."),

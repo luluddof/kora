@@ -1845,7 +1845,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         said = shown_text(entry)
         last = self.toasts[-1] if self.toasts else None
         if last is not None and last.get("office") == entry.seq - 1 and nouvelles.rule_of(entry.text) is None:
-            last["tip"], last["hex"] = said, last["hex"] or entry.hex
+            last["tip"], last["hex"] = last["text"] + " " + said, last["hex"] or entry.hex
+            last["forms"] = nouvelles.office_forms(said) + last["forms"]
             return
         if not nouvelles.on_screen(entry.text):
             return

@@ -49,7 +49,8 @@ RULES: tuple = (
     (r"^(Campement|Cache) (levé|abandonné)|campement oublié", JOURNAL, "ce que vous venez de faire ; le repère sur la carte"),
     (r" (met|reprend) .* vivres ", JOURNAL, "ce que vous venez de faire ; la fiche"),
     # --- vos bandes, vos clans, vos chefs ------------------------------------------------
-    (r" se scinde : |^Bandes réunies|^Troupes réunies|(rejoint|rejoignent) (la bande|le clan|la troupe|les )?.* (personnes|guerriers) ;", JOURNAL, "ce que vous venez de faire ; les jetons sur la carte"),
+    (r" se scinde : ", ECRAN, "la réponse à votre geste (S coupe aussi un village)"),
+    (r"^Bandes réunies|^Troupes réunies|(rejoint|rejoignent) (la bande|le clan|la troupe|les )?.* (personnes|guerriers) ;", JOURNAL, "ce que vous venez de faire ; les jetons sur la carte"),
     (r"votre chef, est mort", GRAVE, "votre peuple change de chef"),
     (r"chef de clan, est mort|mène désormais (son clan|la tribu)|est désigné héritier|est honoré", JOURNAL, "la fiche et l'écran Tribu ; ce que vous venez de choisir"),
     (r"n'écoute plus guère le village|veut fonder son village, mais", JOURNAL, "l'alerte du clan qui veut partir"),
@@ -87,6 +88,7 @@ RULES: tuple = (
     # --- les autres peuples ------------------------------------------------------------------
     (r"ont été aperçus|ont un nouveau chef|^Chez les |se fondent (en eux|dans les)|droit sur leur succession|^Un motif de guerre", JOURNAL, "la carte, l'écran Peuples"),
     (r"^Premier contact avec", ECRAN, "un peuple de plus à qui parler"),
+    (r"^La guerre retire l'offre", ECRAN, "une carte s'en va de la colonne"),
     (r"ont trahi leur parole|^Vous avez trahi|rompent leur pacte", GRAVE, "un allié de moins"),
     (r"se dénouera dans un an", JOURNAL, "l'écran Peuples"),
     (r"s'est dénouée|prend fin\.$|la confédération|^Confédération avec|^Vos confédérés", ECRAN, "un pacte change"),
@@ -178,6 +180,13 @@ def forms(text: str) -> list[str]:
             return out
         body = bare[:cut].rstrip(" ,;:") + "."
         out.append(body)
+
+
+def office_forms(result: str) -> list[str]:
+    """Ce qui est sorti d'un choix fait d'office (la ligne d'apres) : il dit le
+    choix ET avec qui (2026-12-20, le testeur 2 de la 0.37 : « D'office :
+    Accepter l'alliance. » ne disait pas de quel peuple)."""
+    return [f"D'office : {form}" for form in forms(result)[:2]]
 
 
 def action(text: str) -> str | None:

@@ -502,6 +502,18 @@ def wars_alert(state) -> bool:
     return bool(war_news(state))
 
 
+# Les semaines ou une famine finie garde son alerte (ses morts) : 2,6 s a la
+# vitesse 5 (2026-12-20, le testeur 2 de la 0.37 : « Ilsen meurt de faim »
+# passait en quelques secondes ; 37 morts trouves au Journal).
+DEAD_TOLD = 26
+FED_AGAIN = "La faim a tué ces derniers mois. La collecte nourrit de nouveau tout le monde."
+
+
+def starved_lately(state, band) -> bool:
+    dead, ago = population.famine_dead(band, state.tick_count)
+    return dead > 0 and ago <= DEAD_TOLD
+
+
 def starved(state, band, text: str, who: str) -> str:
     """LES MORTS DE FAIM DANS L'ALERTE (2026-12-20, le testeur 1 de la 0.37 : a
     la vitesse 5, son peuple passait de 353 a 318, et rien ne disait combien
@@ -1957,6 +1969,8 @@ def _alertes(state, tribe) -> list[dict]:
                 out.append({"key": f"faim:{band.id}", "text": starved(state, band, f"{name} meurt de faim", name), "tone": "danger", "icon": "famine", "action": f"vil_open:{site.id}", "order": (0, 0.0)})
             elif hunger == "disette":
                 out.append({"key": f"faim:{band.id}", "text": f"Disette en vue à {name}", "tone": "alerte", "icon": "grenier", "action": f"vil_open:{site.id}", "order": (2, 0.0)})
+            elif starved_lately(state, band):
+                out.append({"key": f"faim:{band.id}", "text": starved(state, band, name, name), "tone": "alerte", "icon": "famine", "action": f"vil_open:{site.id}", "order": (2, 0.0), "tip": FED_AGAIN})
             if villages.stability(state, site, band) < villages.UNREST:
                 out.append({"key": f"agite:{site.id}", "text": f"Agitation à {name}", "tone": "alerte", "icon": "danger", "action": f"vil_open:{site.id}"})
             continue
@@ -2038,6 +2052,11 @@ def _alertes(state, tribe) -> list[dict]:
                 "tip": view["line"] if view is not None else "",
                 "rows": view["rows"] if view is not None else [], "who": f"{what} {francais.de(who)}",
             })
+        elif starved_lately(state, band):
+            out.append({
+                "key": f"faim:{band.id}", "text": starved(state, band, "", f"{what} {francais.de(who)}"), "tone": "alerte", "icon": "famine",
+                "action": f"tribe_see:{band.id}", "order": (3, 0.0), "tip": FED_AGAIN,
+            })
         if not chiefs.is_chief_band(state, band) and band.kind != "armee" and band.loyalty < chiefs.LEAVE:
             out.append({"key": f"part:{band.id}", "text": f"Le clan {francais.de(who)} veut partir", "tone": "danger", "icon": "tribu", "action": "tab_tribu"})
     # « Aucun savoir à l'étude » n'est plus une alerte (2026-12-20, une chose,
@@ -2050,6 +2069,15 @@ def _alertes(state, tribe) -> list[dict]:
         foes = war_news(state)
         text = f"Les {state.tribes[foes[0]].name} vous font la guerre" if len(foes) == 1 else f"{len(foes)} peuples vous font la guerre"
         out.append({"key": "guerre", "text": text, "tone": "danger", "icon": "combat", "action": "tab_guerres"})
+    else:
+        # LA GUERRE QUI DURE GARDE SA LIGNE (2026-12-20, le testeur 2 de la
+        # 0.37 : « 3 peuples vous font la guerre » s'en allait apres huit
+        # semaines, moins d'une seconde a la vitesse 5, et plus rien ne la
+        # disait) : orange, la derniere des alertes.
+        wars = guerre.wars_of(state, tid)
+        if wars:
+            text = f"En guerre contre les {state.tribes[wars[0]].name}" if len(wars) == 1 else f"En guerre contre {len(wars)} peuples"
+            out.append({"key": "guerre", "text": text, "tone": "alerte", "icon": "combat", "action": "tab_guerres", "order": (10, 0.0)})
     # Les plus graves d'abord ; a gravite egale, les vivres dans l'ordre de
     # la bulle de la barre (food_state) : le vide le plus proche, puis la
     # marge la plus mince (2026-12-08, joue : la colonne et la barre ne

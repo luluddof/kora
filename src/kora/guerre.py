@@ -162,6 +162,8 @@ def attack_block(state, a: int, b: int) -> str:
     lisent : sans elle, la troupe attendait sans fin au contact."""
     if a == b or a not in state.tribes or b not in state.tribes:
         return ""
+    if chiefdom.parleys(state, a, b):
+        return "Leur village est pris : choisissez d'abord son sort (la carte « Le village est à vous »)"
     why = may_start(state, a, b)
     if why:
         return why

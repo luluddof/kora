@@ -545,3 +545,60 @@ def test_the_open_path_says_its_steps_whole(mouse):
     for i, step in enumerate(goal["steps"]):
         assert font.size(f"{i + 1}. {step['title']}")[0] <= render_objectifs.GOAL_W - 44, step["title"]
     assert play.renderer.goal_box[2] == render_objectifs.GOAL_W
+
+
+def test_the_mouse_on_a_remembered_village_out_of_sight():
+    """Le testeur 2 de la 0.37 : la souris sur un village connu mais hors de
+    vue ARRETAIT LE JEU (en 0.36.1 aussi) : le souvenir a gagne son point, et
+    la bulle en attendait six valeurs."""
+    from src.kora import memory, sim, sites
+    from src.kora.vision import vision_of
+
+    st = _state()
+    foe = _stranger(st)
+    foe.position = offset_to_axial((axial_to_offset(_mine(st).position)[0] + 60) % 480, axial_to_offset(_mine(st).position)[1])
+    site = sites.Site(901, "village", foe.tribe_id, foe.position)
+    st.sites[site.id] = site
+    vis = vision_of(st, st.viewer)
+    vis.sites[site.id] = memory._entry(st, site)
+    vis.explored.add(foe.position) if hasattr(vis.explored, "add") else None
+    assert foe.position not in vis.visible
+    info = sim.hex_inspect(st, foe.position)
+    assert info["site"] and info["site"][0].startswith("Village des"), info["site"]
+    assert hover_lines(info)
+
+
+def test_a_default_choice_says_with_whom(mouse):
+    """Le testeur 2 de la 0.37 : « D'office : Accepter l'alliance. » : avec
+    qui ? La ligne d'apres le dit ; l'ecran la prend."""
+    play = _play()
+    play.last_log_seq = play.state.log.seq
+    _news(play.state, "Décidé d'office (Une offre d'alliance) : Accepter l'alliance.", LogKind.DECOUVERTE)
+    _news(play.state, "Vous voilà alliés des Lilimae.", LogKind.DECOUVERTE)
+    _frames(play, 30)
+    drawn = [" ".join(lines) for (_rect, _t, lines) in play.renderer.toast_rects]
+    assert drawn == ["D'office : Vous voilà alliés des Lilimae."], drawn
+
+
+def test_a_war_that_lasts_keeps_its_line():
+    """Le testeur 2 de la 0.37 : l'alerte de la guerre s'en allait apres huit
+    semaines, la guerre continuait."""
+    from src.kora import diplo, guerre
+
+    st = _state()
+    foe = _stranger(st).tribe_id
+    diplo.make_contact(st, st.viewer, foe)
+    guerre.declare_war(st, st.viewer, foe)
+    st.__dict__.pop("_objectifs", None)
+    st.tick_count += 40
+    said = [a["text"] for a in objectifs.alertes(st) if a["key"] == "guerre"]
+    assert said and said[0].startswith("En guerre contre"), said
+
+
+def test_the_odds_say_why():
+    """Le testeur 2 de la 0.37 : « 0,49 contre 1 » sans sa raison."""
+    preview = {"title": "Attaquer les Nomou (Arli) : clic droit", "ratio": 0.5, "word": "défavorable", "blocked": "", "rows": [
+        ("Rapport de force : 0,49 contre 1, défavorable", "mauvais"), ("Vos combattants : 28", "note"), ("Les leurs : 24", "note"),
+        ("Leur abri : palissade x1,9", "note"), ("Moral : le vôtre 99, le leur 104", "note"), ("Trajet : environ 2 sem.", "note")]}
+    said = [text for text, _col, _font in render.preview_rows(preview, False)]
+    assert "Leur abri : palissade x1,9" in said and "Vos combattants : 28" in said and "Trajet : environ 2 sem." not in said

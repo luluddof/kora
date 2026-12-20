@@ -256,7 +256,10 @@ def hex_inspect(state: GameState, h: Hex) -> dict | None:
         # Le brouillard : ce qu'on en a vu la derniere fois (memory.py).
         seen = memory.site_at(state, placed, me)
         if site_info is None and seen is not None:
-            _sid, (_q, _r, kind, tid, _w, _lord) = seen
+            # Son point suit (memory.py, le monde sans grille : sept valeurs ;
+            # 2026-12-20, le testeur 2 de la 0.37 : la souris sur un village
+            # connu mais hors de vue ARRETAIT LE JEU, en 0.36.1 aussi).
+            _sid, (_q, _r, kind, tid, *_rest) = seen
             word = {"village": "Village", "camp": "Campement", "cache": "Cache"}.get(kind, "Lieu")
             who = state.tribes[tid].name if tid in state.tribes else "?"
             # Le sien se dit "Votre ..." (2026-12-03, le testeur : "Zone des

@@ -790,7 +790,7 @@ def sow(state, site, band, late: bool = False) -> None:
         else:
             extra = ""
             if from_granary >= 1:
-                extra += f" ({from_granary:.0f} vivres du grenier semes"
+                extra += f" ({from_granary:.0f} vivres du grenier semés"
                 extra += ", et des graines sauvages)" if wild else ")"
             elif wild:
                 extra = " (des graines sauvages, faute de semences)"
