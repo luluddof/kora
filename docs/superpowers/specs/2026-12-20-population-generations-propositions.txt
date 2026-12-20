@@ -1,0 +1,140 @@
+Kora - La population : des generations (etude et propositions)
+==============================================================
+Date : 2026-12-20. Statut : PROPOSE (rien n'est code ; a son choix).
+
+Ses mots : "aussi je trouve que la dynamique demographique est pas assez
+realiste envois des agent pour reflechir a la rework".
+
+Quatre agents : les mesures du jeu d'aujourd'hui (deux parties neuves, des
+copies de ses parties de l'an 7 et de l'an 48), ce que dit la recherche, ce
+que font les autres jeux, puis un critique qui a ESSAYE la proposition par-
+dessus le vrai jeu, sans le changer. L'orchestrateur a mesure en plus les ages
+doubles (X2) sur 50 ans, deux graines, avec un choc. Le joueur de ces essais
+est un robot : rien n'a ete joue a la souris.
+
+
+1. CE QUI CLOCHE AUJOURD'HUI (mesure)
+=====================================
+  - Le monde grandit de 25 a 28 % par an les dix premieres annees : il double
+    en 3 ans ; x 120 en 50 ans (458 -> 56 165 gens, graine 23). La recherche :
+    1 % par an en temps calme, 2,5 % au plus.
+  - Personne ne meurt de vieillesse ni en bas age. La faim fait 66 a 84 % des
+    morts, surtout en ete, juste avant la recolte ; la guerre 1 % au plus.
+  - Donc des dents de scie : 7 a 10 % des villages perdent 15 % de leurs gens
+    ou plus chaque annee, et retrouvent leur nombre en 2 a 3 ans.
+  - Rien ne laisse de trace : les classes sont des parts qui reviennent vers
+    une structure fixe (population.DRIFT). La moitie des enfants en trop sont
+    adultes en moins de deux ans ; un peuple sans homme en a 15 % en trois
+    ans ; une bande sans une femme fait autant d'enfants (sim.py, GROWTH_RATE
+    x la population entiere).
+  - De l'an 10 a l'an 14, c'est le plafond de 8 bandes qui cree la famine, pas
+    la terre : les bandes ne peuvent plus se diviser, elles enflent.
+
+
+2. LA CONTRAINTE
+================
+  Un joueur voit 50 ans, soit 2 a 3 generations. Diviser la croissance par 7,
+  sans rien d'autre : premiers villages vers l'an 30 au lieu de l'an 11 ; 13
+  savoirs au lieu de 29 a l'an 24. Les savoirs, les villages et les armees sont
+  regles pour un monde qui se multiplie. Il faut donc une autre source de
+  croissance que les naissances : DES GENS QUI ARRIVENT.
+
+
+3. LA REFONTE CONSEILLEE : LES GENERATIONS
+==========================================
+  G1. LES AGES. Chaque bande compte ses gens par annee de naissance et par
+      sexe (des nombres entiers, dans l'etat sauve). Les naissances viennent
+      des femmes de 15 a 44 ans, moins s'il manque des hommes. On meurt en
+      paix : surtout les petits et les anciens. Un homme mort n'est plus
+      refabrique. L'ecran garde les quatre classes connues.
+  G2. LA FAIM PAR ETAPES. Un corps tient un moment : d'abord moins de
+      naissances (35 a 45 % de moins, puis un rebond), puis des familles
+      partent, puis les petits et les anciens meurent, les adultes en dernier.
+  G3. LES FAMILLES DU PAYS. Chaque region porte un petit nombre de gens sans
+      peuple, dit dans la bulle du sol (jamais un total du monde). Un camp ou
+      un village nourri et en paix les attire. Quand il n'y en a plus, on
+      grandit par les naissances, ou en prenant aux voisins.
+  G4. LA TERRE ET LES MAUVAISES ANNEES. Moins de bouches remplissent les
+      greniers (39 a 46 semaines de reserve au lieu de 7 a 9, a ages vrais) :
+      la faim disparait presque, et avec elle la soudure, le rationnement et
+      la razzia. Recaler recolte, bras et grenier ; de mauvaises annees par
+      REGION, annoncees par des signes.
+  G5. LE DEPART ET LES PERTES FIXES. Des bandes de 50, 80 gens pour le joueur
+      (40 aujourd'hui). Les pertes en pourcentage (une famille furieuse part
+      avec 8 % du village) sont a relire : elles coutaient des mois, elles
+      couteraient des annees. La fondation du village aussi (les clans partent,
+      le village reste avec 45 gens).
+  G6. UNE DECISION ET UNE LIGNE. Qui mange d'abord : les bras (la recolte
+      tient) ou les petits (l'avenir tient). Dans la barre, le nombre et sa
+      fleche ; au survol, "14 nes, 9 morts, 4 arrives". Rien de plus au debut :
+      son ecran doit rester leger (2026-12-20-un-ecran-leger.txt).
+
+
+4. SON CHOIX : LA VITESSE DES AGES
+==================================
+  Un seul nombre du code. Mesure sur la graine 23 (la 11 est proche) :
+
+                              aujourd'hui   vrais (x1)   doubles (x2)   x4
+    enfant adulte en          2 ans env.    15 ans       7 ans et demi  4 ans env.
+    monde, an 10              3 715         3 170        3 515          1 624
+    monde, an 20              12 950        6 540        7 610          3 409
+    monde, an 30              24 950        9 120        12 645         8 878
+    monde, an 50              56 165        14 970       29 017         29 691
+    premier village           an 11         an 10        an 9           an 13
+    village median, an 50     573           172          292            263
+    savoirs (median), an 30   35            31           31             26
+    moitie des hommes morts : hommes refaits en
+                              3 ans env.    9,4 ans      4,9 ans        1,9 an
+    un tiers des gens morts : gens refaits en
+                              2,5 a 2,8 ans 8,9 ans      6,8 ans        3,0 ans
+    familles du pays          -             oui          oui            non
+
+  x1 : le plus vrai ; apres l'an 25, le monde monte lentement, sans drame.
+  x2 : LE CONSEIL. Le rythme du jeu tient jusqu'a l'an 50, et une guerre ou une
+       famine se paie des annees. Ce qu'il faut dire honnetement : une annee de
+       jeu compte double pour la vie des gens.
+  x4 : le plus vivant, rien a inventer ; mais l'oubli revient.
+  Les chefs ont deja leur horloge (chiefs.py) : a accorder avec celle des gens.
+
+
+5. L'ORDRE (chaque morceau se joue seul)
+========================================
+  1. Les ages (G1), les familles du pays (G3), le depart et les pertes (G5),
+     avec la prevision des vivres et la ligne de la barre. Grand.
+  2. La terre, les mauvaises annees, la faim par etapes (G4, G2). Grand.
+  3. Qui mange d'abord, l'ecran du village (G6). Moyen.
+  Ensuite, avec d'autres pistes : les captifs (GUERRE+), les mariages
+  (PERSONNAGES), l'exode vers les villes (B2, l'age du bronze).
+
+  Les vieilles parties s'ouvrent : les ages se creent d'apres les quatre
+  classes, les familles du pays d'apres la carte. Un monde de l'an 48 reste
+  plus peuple qu'un monde neuf.
+
+
+6. CE QUE CELA TOUCHE
+=====================
+  population.py a reecrire ; environ 16 endroits hors de lui changent le nombre
+  de gens a la main (bands, battle, events, situations, troupes, villages) ;
+  les naissances (sim), la prevision (bands.forecast, villages.food_low),
+  chiefdom, chiefs, 36 conditions de gens dans tech.py, l'IA, persist,
+  render_village ("Croissance : environ N %"), l'empreinte ; 79 fichiers
+  d'essais sur 132 parlent de population. Le calcul est negligeable.
+  Attention : moins d'enfants, c'est 20 a 50 % de guerriers et de bras en plus
+  a gens egaux.
+
+
+7. CE QUI N'EST PAS VERIFIE
+===========================
+  La faim par etapes et les vraies mauvaises annees n'ont pas ete essayees. L'IA
+  n'a pas ete adaptee (elle ne sait pas qu'un homme mort ne revient plus). Les
+  familles du pays ne mangent pas la terre dans l'essai. Le joueur est un robot :
+  le debut reste a jouer.
+
+
+8. LES SOURCES (les principales)
+================================
+  Croissance des petits peuples et crises : PMC6600907. Se fixer, plus de
+  naissances et plus de petits morts : PMC4855554. Montees et chutes du
+  neolithique d'Europe : PMC4143272. Ages de la mort : Gurven et Kaplan 2007.
+  Debattu : la cause des chutes, l'ecart de fecondite entre cueilleurs et
+  cultivateurs (PMC10907265).

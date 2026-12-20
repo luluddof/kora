@@ -1532,6 +1532,14 @@ lente, bandes dessinees petites a taille fixe.
     trouve aussi un arret brutal, deja dans la 0.36.1 (la souris sur un
     village hors de vue). Ce qui reste : DEFAUTS-0.37.
 
+  2026-12-20 - UNE POPULATION PLUS VRAIE (etudie, rien de code)
+  - "je trouve que la dynamique demographique est pas assez realiste envois
+    des agent pour reflechir a la rework" : mesure (le monde double en 3 ans,
+    personne ne meurt de vieillesse, tout s'efface en 3 ans), compare a la
+    recherche et aux autres jeux, essaye par-dessus le vrai jeu ; la refonte
+    "les generations" et un choix, la vitesse des ages :
+    2026-12-20-population-generations-propositions.txt.
+
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
 ----------------------------------------------------
@@ -1751,6 +1759,10 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
                 2026-11-11-onglet-decisions-soudure.txt, section 3).
 
   En attente de SON choix (propose, rien de code) :
+  - GENERATIONS la population : des ages vrais, des gens qui arrivent, une
+                faim par etapes, de mauvaises annees ; a choisir d'abord : la
+                vitesse des ages (conseil : deux fois) :
+                2026-12-20-population-generations-propositions.txt.
   - M2-M10      la review du 2026-11-13, mesuree sur ses parties (M1, la
                 guerre qui aboutit : FAIT en 0.29.0 ; restent : un monde qui
                 monte et qui tombe ; un savoir ouvre quelque chose a faire ;
