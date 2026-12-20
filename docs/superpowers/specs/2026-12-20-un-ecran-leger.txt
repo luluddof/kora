@@ -354,7 +354,7 @@ UN ECRAN LEGER, ET LE TEMPS NE S'ARRETE PLUS SEUL (2026-12-20)
      huit cartes peuvent attendre (events.MAX_PENDING).
   4. Une offre d'alliance d'avant la guerre, acceptee d'office, annulait sa
      guerre sans le dire : la guerre declaree retire les offres d'amitie
-     (events._withdraw_offers), une nouvelle le dit.
+     (events.over_reason), une nouvelle le dit.
   5. Une carte qui n'a plus de sens : un seul choix garde son delai ; une
      question de saison (« Manger les semences ? ») finit avec sa saison
      (events.card_weeks, Event.lasts).
@@ -375,3 +375,22 @@ UN ECRAN LEGER, ET LE TEMPS NE S'ARRETE PLUS SEUL (2026-12-20)
   testeur) ; une attaque perdue ; un village affaibli pris dans une copie de
   sa partie, la carte laissee douze semaines, puis la touche 1.
   Laisses de cote (deja dans la 0.36.1) : VISION, DEFAUTS-0.37.
+
+  7.4 LE TESTEUR 3 (ne connait pas le code ; sa partie an 7, l'an 48 ; quatre
+  lancements, trois de la 0.36.1) : « oui, je publierais la 0.37.0 a la place
+  de la 0.36.1 ». Aucun arret du jeu. Corrige :
+  1. Des cartes restaient quand leur raison etait finie (« Ils ravagent nos
+     champs » quatorze semaines apres ; « Manger les semences ? » le grenier
+     plein ; vu en jouant : « Ils sont las de la guerre », la paix faite).
+     Chaque semaine, events.over_reason : la carte s'en va, une nouvelle dit
+     pourquoi (« Ils ravagent nos champs : plus rien a decider (ils sont
+     partis). »).
+  2. Une troupe mourait de faim dans son propre village, sans conseil : la
+     petite fiche dit « Rentrer [F] au village » (loin : « À ramener à ... »).
+  3. Deux alliances manquees parmi les petites cartes : une carte grave (un
+     danger, ce qui lie deux peuples) a son fond teinte, s'allume deux fois
+     plus longtemps, et elle seule rougit a la fin (render_panels.card_grave).
+  Rejoue par l'outil sur sa sauvegarde : les trois se voient.
+  Laisses : replier la fiche deplacee fait descendre son titre (son bas reste
+  en place, sous la souris) ; une troupe qui a faim pres d'un grenier plein
+  n'y mange pas d'elle-meme (deja la : VISION, DEFAUTS-0.37).

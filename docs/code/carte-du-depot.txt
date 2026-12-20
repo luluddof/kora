@@ -698,7 +698,8 @@ ETAGE 5  LES SYSTEMES
       march_aim, summary_chips, summarize, details, card_weeks,
       season_of_week, fire, resolve, choose, default_index, decide_default,
       default_steps, find, pending, text_for, who_line, hook, monthly,
-      monthly_steps, weekly, due_steps, copy_book, to_json, from_json
+      monthly_steps, weekly, over_reason, due_steps, copy_book, to_json,
+      from_json
     constantes : PLAYER_GAP, RIVAL_RENOWN, AI_GAP, PULSE_CAP, MAX_PENDING,
       MOOD_COLORS, EVENTS, MISSING_WORDS, RELATION_KEYS, RELATION_BOUNDS,
       VOID, VOID_HINT, VOID_CHIPS, NOTHING, FOOD_ENOUGH, FOOD_KINDS, SHORT,
@@ -706,7 +707,7 @@ ETAGE 5  LES SYSTEMES
       LEAN_WALK, WARM_WALK, WARM_LOOK, WARM_LOOK_AI, WARM_SPREAD, WARM_BETTER,
       MARCH_KINDS, EFFECT_TEXT, FLAG_TEXT, CARD_WEEKS, CARD_PRESSED,
       CARD_PRESSED_WEEKS, OFFERS, PULSES_PER_PIECE, BANDS_PER_PIECE,
-      FRIENDLY_OFFERS
+      FRIENDLY_OFFERS, FED_WEEKS
 
   decisions.py
     LES DECISIONS (l'onglet Decisions, a la Crusader Kings 3, Europa
@@ -1106,8 +1107,8 @@ ETAGE -  l'interface (pygame)
       floor, reach, draw, gauge_note, chiefs_words, button_tip, draw_tip
     constantes : KEY, BAND_ICONS, ATTACH_SHOWN, COLUMN_MIN, SLOT_ROWS,
       CHIP_EXTRA, CHIP_ROW, SLOT_FULL, TIP_W, TIP_ROWS, TITLE_REST, MOVE_HINT,
-      HOME_HINT, ORDER_HINT, FOLD_LABELS, OPEN_HINT, FOLD_HINT, CHIP_COLORS,
-      ADVICE_HINT
+      HOME_HINT, ORDER_HINT, MORE_HINT, FOLD_LABELS, OPEN_HINT, FOLD_HINT,
+      CHIP_COLORS, ADVICE_HINT
 
   render_menu.py
     Les ecrans d'avant la partie (dans le style des autres fenetres : cadre
@@ -1153,13 +1154,13 @@ ETAGE -  l'interface (pygame)
     cartes d'evenements.
     fonctions : event_icon, tribe_alert, has_nomads, tribe_tab_label,
       start_bonus_text, prepare, tribe_height, draw_tribe, draw_villages,
-      column_cards, draw_event_cards, card_last, deadline_text,
+      column_cards, card_grave, draw_event_cards, card_last, deadline_text,
       event_modal_layout, modal_hit, event_reading_ready, option_chips,
       event_chip_lines, option_tip, option_shown, draw_event_modal,
       commerce_ready, commerce_alert, wars_ready, army_ready
     constantes : EVENT_WORDS, MOOD_ICONS, MOOD_STATE, BG, EDGE, TEXT, SOFT,
       NOTE, GOLD, GOOD, BAD, WARN, CARD_H, CARD_STEP, CARD_SOON, CARD_RED,
-      CARD_NEW_S, OPTION_LINE, EVENT_TITLE_Y, CAVEATS
+      CARD_NEW_S, GRAVE_CARDS, OPTION_LINE, EVENT_TITLE_Y, CAVEATS
 
   render_peuples.py
     LE CONSEIL DES PEUPLES (onglet Peuples ; 2026-10-18, la maquette A

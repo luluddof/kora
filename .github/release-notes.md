@@ -16,6 +16,8 @@ Des retours, un bug, une idée ? **Le Discord du jeu** : https://discord.gg/94E9
   détail partout.
 - **Chaque chose se dit à un seul endroit** : l'alerte d'une famine compte ses morts ; « rien à l'étude » n'est plus
   que sur le bouton des savoirs ; le Journal garde tout.
+- **Une carte grave se voit** (un danger, une alliance, une paix) : son fond est teinté, elle seule rougit à la fin ; et une
+  carte dont la raison est finie (le ravage a cessé, la paix est faite) s'en va d'elle-même.
 - **La guerre vous attend aussi** : un village pris, personne ne se bat tant que vous n'avez pas choisi son sort ; une
   guerre déclarée retire les offres d'amitié de l'ennemi (une vieille alliance ne l'annule plus en silence) ; l'aperçu
   d'une attaque montre les combattants et l'abri de l'ennemi.

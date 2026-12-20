@@ -1115,9 +1115,12 @@ La carte du depot (section 4) donne cet ordre en detail.
       DELAI EST VRAI (2026-12-20, le testeur 2 de la 0.37). Le temps passe
       derriere une carte : ce dont elle parle ne doit ni se perdre (un
       village pris : chiefdom.parleys) ni changer de sens (une offre d'avant
-      la guerre : events._withdraw_offers ; une question de saison :
-      Event.lasts) ; et rien ne la decide avant le delai ecrit
+      la guerre, un ravage fini : events.over_reason, ou une carte nouvelle
+      ajoute sa raison ; une question de saison : Event.lasts) ; et rien ne la decide avant le delai ecrit
       (events.MAX_PENDING). Une carte nouvelle passe ces trois questions.
+    - CE QUI EST GRAVE NE RESSEMBLE PAS A CE QUI EST PETIT (render_panels.
+      card_grave : le fond teinte, le rouge) ; et un mal que la fiche annonce
+      a son geste, pour une troupe aussi (objectifs.food_chips).
     - UN FAIT QUI DURE GARDE SA LIGNE tant qu'il dure (une guerre, une
       famine et ses morts : objectifs.alertes), pas quelques semaines.
     - LA CARTE D'ABORD : 7 % de la carte au plus hors de la fiche de la
@@ -1859,8 +1862,8 @@ seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
   render.py              ~4900 lignes
-  situations.py          ~3400 lignes
   events.py              ~3400 lignes
+  situations.py          ~3400 lignes
   partie.py              ~2900 lignes
   globe_draw.py          ~2400 lignes
   theme.py               ~2200 lignes

@@ -1417,7 +1417,7 @@ def food_chips(state, band, prov, verdict, tips) -> list:
         # la 0.37 : treize guerriers morts de faim dans leur propre village,
         # le grenier plein ; la fiche d'avant disait « Au village : [F] »).
         if troupes.village_near(state, band) is not None:
-            chips.append(("reunir", "Rentrer [F] : nourris au village", "conseil"))
+            chips.append(("reunir", "Rentrer [F] au village", "conseil"))
         elif troupes.home_of(state, band) is not None:
             chips.append(("pas", f"À ramener à {troupes.name(troupes.home_of(state, band))}", "conseil"))
     return chips

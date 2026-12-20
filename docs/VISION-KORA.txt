@@ -1512,7 +1512,7 @@ lente, bandes dessinees petites a taille fixe.
     echouaient selon l'ordre de la suite (la souris laissee sur le Suivant
     du precedent) : chaque essai part la souris au coin.
 
-  2026-12-20 - LE TEMPS NE S'ARRETE PLUS SEUL, UN ECRAN LEGER (en cours)
+  2026-12-20 - LE TEMPS NE S'ARRETE PLUS SEUL, UN ECRAN LEGER (fait, 0.37.0)
   - "au final la pause par event c'est juste frustrant mieux vaux que les
     joueur quand ca va vite font la pause par eux meme" : plus d'arret venu
     seul (il renverse le choix du 2026-12-08).
@@ -1522,6 +1522,15 @@ lente, bandes dessinees petites a taille fixe.
     dirait un site couvert de pub tellement c'est surchargee" : la carte
     d'abord, une chose a un seul endroit, le detail sur demande
     (2026-12-20-un-ecran-leger.txt).
+  - LIVRE : rien n'arrete plus le temps ni ne s'ouvre seul (les arrets
+    restent dans les Reglages, un par un) ; une carte attend un an, une carte
+    grave se distingue, celle dont la raison est finie s'en va ; la fiche de
+    la bande est petite et se deplace par son titre ; l'interface couvre 6 a
+    12 % de la carte au lieu de 29 %.
+  - JOUE : trois testeurs qui ne connaissent pas le code (sa partie, l'an 7 ;
+    une partie de l'an 48, en guerre), puis moi, compare a la 0.36.1 ; ils ont
+    trouve aussi un arret brutal, deja dans la 0.36.1 (la souris sur un
+    village hors de vue). Ce qui reste : DEFAUTS-0.37.
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
@@ -1843,7 +1852,12 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
     6. le bouton Village nomme un savoir deja connu ; Reunir ne dit pas son
        prix ; l'onglet Metiers, la carte Ressources et des mots du tutoriel
        restent obscurs pour un joueur neuf ;
-    7. la touche S coupe un village sans confirmation (elle le dit).
+    7. la touche S coupe un village sans confirmation (elle le dit) ;
+    8. une troupe au village, le grenier plein, meurt de faim si on ne la
+       rentre pas (la fiche le conseille) ; une troupe ennemie devant le
+       village ne se dit pas avant qu'elle ravage ;
+    9. un raid rate ne dit pas ses pertes ; le Journal se rouvre la ou on
+       l'a laisse, pas sur le plus recent.
   Refuse (ne pas le reproposer sans raison neuve) :
   - signer l'exe (SignPath) ; la mini-carte de l'arbre ; l'eclairage de la
     chaine d'un savoir ; "dresser une pierre" ; une FIN de partie ("je ne

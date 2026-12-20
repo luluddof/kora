@@ -429,7 +429,7 @@ def test_a_famine_that_ended_keeps_its_dead_on_screen_for_half_a_year():
         told = said(92 + objectifs.DEAD_TOLD, band)
         assert len(told) == 1 and "9 morts de faim" in told[0]["text"] and told[0]["tone"] == "alerte", (band.id, told)
         assert not said(92 + objectifs.DEAD_TOLD + 1, band), band.id
-    assert objectifs.DEAD_TOLD / events.CARD_WEEKS >= 0.5, "une demi-annee"
+    assert objectifs.DEAD_TOLD * 2 >= events.CARD_WEEKS, "la moitié de cinquante-deux semaines"
 
 
 def _card(st, event_id, band, **names):
