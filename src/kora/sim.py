@@ -364,7 +364,7 @@ def hunger_line(state: GameState, band: Band, kind: str) -> str:
     tips = []
     if decisions.status(state, tid, "rationner")[0] == "possible":
         tips.append("rationnez (Décisions)")
-    if money.has_money(state, tid) and grain.sellers(state, tid):
+    if decisions.grain_possible(state, tid):
         tips.append("achetez du grain (fiche du village)")
     if not tips:
         return text + " Tenez jusqu'à la récolte."

@@ -44,7 +44,7 @@ from typing import Callable
 
 from src.kora import francais
 from src.kora import points
-from src.kora import annees, battle, chiefdom, chiefs, diplo, goods, grain, guerre, places, population, ravage, sites, systems, tech, troupes, villages
+from src.kora import annees, battle, chiefdom, chiefs, diplo, goods, grain, guerre, money, places, population, ravage, sites, systems, tech, troupes, villages
 from src.kora.bands import gain_prestige, set_goto, set_march_to_band, stock_max
 from src.kora.gamestate import is_human, note
 from src.kora.log import LogKind
@@ -384,27 +384,59 @@ def _ration_ai(state, tid):
     return 1.0 if band is not None and _low(state, site, band) < 0 else 0.0
 
 
+def _grain_seller(state, tid, site) -> str:
+    """Pourquoi aucun peuple ne vend ("" : un vendeur a portee a du grain de
+    trop). La condition du vendeur se juge SEULE (2026-12-21, le troisieme
+    testeur : sa ligne disait « Pas de disette… », la raison de la premiere)."""
+    if not money.has_money(state, tid):
+        return "il faut un trésor (Valeurs d'échange)"
+    sellers = grain.sellers(state, tid)
+    if not sellers:
+        return "aucun partenaire, allié ni peuple de votre pays n'a de trésor"
+    if not any(grain._near(state, site, s) and grain.spare(state, s) >= grain.MIN_BUY for s in sellers):
+        return "personne à portée n'a de grain de trop"
+    return ""
+
+
 def _grain_needs(state, tid, _t):
     site, band = _village(state, tid)
     if band is None:
         return [("Un village", False)]
-    q = grain.quote(state, tid, site.id)
-    out = [(f"La disette, ou la soudure en vue ({_margin_text(state, site, band)})", grain.in_dearth(state, band) or _lean(state, site, band))]
+    need = grain.in_dearth(state, band) or _lean(state, site, band)
+    out = [(f"La disette, ou la soudure en vue ({_margin_text(state, site, band)})", need)]
+    why = _grain_seller(state, tid, site)
     sell = "Un peuple qui vend (accord de commerce, allié, votre pays), à portée"
-    out.append((sell + (f" : {q['why']}" if q["why"] else ""), not q["why"]))
+    out.append((sell + (f" : {why}" if why else ""), not why))
+    if need and not why:
+        # Le reste (le grenier plein, le tresor vide) : ce que l'achat dit.
+        rest = grain.quote(state, tid, site.id)["why"]
+        if rest:
+            out.append((rest, False))
     return out
 
 
 def _grain_cost(state, tid, _t):
+    """CE QUE CA COUTE, jamais pourquoi c'est ferme (2026-12-21, le troisieme
+    testeur : « Ce que ça coûte : Personne à portée n'a de grain de trop ») :
+    le prix du jour, sinon comment il se fait ; la raison est dans « Ce qu'il
+    faut »."""
     site, _band = _village(state, tid)
-    if site is None:
-        # Pas "—" (gratuit ?) : le prix se dit au village (le testeur).
-        return "Des sicles d'argent : le prix se dira quand un village pourra acheter"
-    q = grain.quote(state, tid, site.id)
+    q = grain.quote(state, tid, site.id) if site is not None else {"why": "pas de village"}
     if q["why"]:
-        return q["why"]
+        # Pas "—" (gratuit ?) : ce qu'il coutera (le testeur).
+        return f"Des sicles d'argent : plus cher que le marché ({money.VPS:.0f} vivres le sicle), et plus encore en pleine disette"
     seller = state.tribes.get(q["seller"])
     return f"{q['sicles']:.0f} sicles aux {seller.name if seller else '?'}, pour {q['vivres']:.0f} vivres"
+
+
+def grain_possible(state, tid: int) -> bool:
+    """ACHETER DU GRAIN SE PEUT-IL, MAINTENANT ? La decision meme (status), une
+    fois par semaine (3 ms sur une vieille partie : jamais a chaque image).
+    LES CONSEILS LA LISENT (objectifs.village_tips, sim.hunger_line, la tuile du
+    grenier) : un vendeur ne suffit pas, il lui faut du grain de trop et a
+    portee (2026-12-21, le troisieme testeur : « achetez du grain », puis
+    « Personne à portée n'a de grain de trop »)."""
+    return _memo(state, ("grain_possible", tid), lambda: status(state, tid, "acheter_grain")[0] == "possible")
 
 
 def _grain_take(state, tid, _t):

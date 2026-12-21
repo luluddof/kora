@@ -198,9 +198,10 @@ def test_the_new_year_makes_everyone_one_year_older():
 def test_no_mothers_or_no_men_no_births():
     st = _state()
     men, women, both = _band(st, 1, 1, 40), _band(st, 2, 1, 40, 22), _band(st, 3, 1, 80, 24)
-    population.from_shares(men, {"hommes": 1.0})
-    population.from_shares(women, {"femmes": 1.0})
-    population.from_shares(both, {"hommes": 0.5, "femmes": 0.5})
+    # Des classes posees a la main (old_classes : prises a la lettre).
+    population.old_classes(men, {"hommes": 1.0})
+    population.old_classes(women, {"femmes": 1.0})
+    population.old_classes(both, {"hommes": 0.5, "femmes": 0.5})
     assert villages.births_due(st, men) == 0.0 and villages.births_due(st, women) == 0.0
     assert villages.births_due(st, both) > 0.0
     for _ in range(60):
@@ -208,7 +209,7 @@ def test_no_mothers_or_no_men_no_births():
     assert men.population == 40 and women.population == 40 and both.population > 80
     # Moins d'un homme pour deux femmes : moins de naissances.
     alone = _band(st, 4, 1, 100, 26)
-    population.from_shares(alone, {"hommes": 0.1, "femmes": 0.9})
+    population.old_classes(alone, {"hommes": 0.1, "femmes": 0.9})
     assert population.mothers(alone) == pytest.approx(sum(alone.females[15:45]) * 2 * 10 / 90)
     # Une troupe : jamais.
     army = _band(st, 5, 1, 30, 28, kind="armee")
@@ -539,9 +540,11 @@ def test_an_old_game_says_its_count_starts_today():
     chiefs.ensure(st)
     st.tick_count = 52 * 48
     tip = lambda: [row[0] for row in next(a for a in render._hud_accounts(st) if a["key"] == "gens")["tip"]]  # noqa: E731
-    assert tip() == ["Vos gens : 90", "Naissances et morts : comptées depuis l'ouverture de cette partie."]
+    # Et ce qu'attend la regle, en nombres (2026-12-21, le troisieme testeur).
+    assert tip()[:2] == ["Vos gens : 90", "Naissances et morts : comptées depuis l'ouverture de cette partie."]
+    assert tip()[2].startswith("Attendu en un an, sans famine : environ ")
     population.grow(b, 2)
-    assert tip() == ["Vos gens : 92, 2 de plus ce mois-ci", "2 nés"]
+    assert tip()[:2] == ["Vos gens : 92, 2 de plus ce mois-ci", "2 nés"]
 
 
 # --- la partie : dix ans, la sauvegarde, deux machines -----------------------------------
@@ -580,11 +583,17 @@ def test_ten_years_of_a_real_game_keep_the_ages_right_and_save_them():
     assert {t.id: t.vital for t in twin.tribes.values()} == {t.id: t.vital for t in st.tribes.values()}
 
 
-def test_an_old_save_opens_with_its_classes_spread_over_the_ages():
+def test_an_old_save_opens_with_an_ordinary_pyramid_and_keeps_its_adults():
+    """2026-12-21, le troisieme testeur : les classes d'une vieille partie (55 %
+    d'enfants partout, un modele ou ils s'entassaient), lues comme des ages,
+    laissaient 16 meres pour 100 gens : 0 a 3 naissances par an pour un village
+    de 200. Elle s'ouvre avec la structure ordinaire ; l'equilibre de ses adultes
+    reste (une guerre qui a pris les hommes se voit). Une troupe garde ses classes."""
     st = _state()
     b, plain = _band(st, 1, 1, 200), _band(st, 2, 1, 50, 22)
     army = _band(st, 3, 1, 20, 24, kind="armee")
     army.units = [["guerriers", 20, 0]]
+    widows = _band(st, 4, 1, 100, 26)
     raw = json.loads(dumps_game(st))
     for row in raw["bands"]:
         for key in ("males", "females", "tally"):
@@ -594,6 +603,10 @@ def test_an_old_save_opens_with_its_classes_spread_over_the_ages():
         if row["id"] == 1:
             row["demo"] = {"enfants": 0.55, "hommes": 0.18, "femmes": 0.20, "anciens": 0.07}
             row["wounded"] = 3
+        if row["id"] == 3:
+            row["demo"] = {"hommes": 1.0}
+        if row["id"] == 4:
+            row["demo"] = {"enfants": 0.5, "hommes": 0.05, "femmes": 0.40, "anciens": 0.05}
     for row in raw["tribes"]:
         for key in ("vital", "counted", "tally"):
             row.pop(key, None)
@@ -603,12 +616,20 @@ def test_an_old_save_opens_with_its_classes_spread_over_the_ages():
     lb = old.bands[1]
     _written(lb)
     c = population.counts(lb)
-    assert [c[k] for k in population.CLASSES] == [110, 36, 40, 14] and lb.population == 200 and lb.wounded == 3
+    m, f = population.ordinary(200)
+    usual = {"enfants": sum(m[:15]) + sum(f[:15]), "anciens": sum(m[60:]) + sum(f[60:]), "hommes": sum(m[15:60]), "femmes": sum(f[15:60])}
+    assert lb.population == 200 and lb.wounded == 3
+    assert c["enfants"] == usual["enfants"] and c["anciens"] == usual["anciens"], "la structure ordinaire, pas 55 % d'enfants"
+    assert c["hommes"] + c["femmes"] == usual["hommes"] + usual["femmes"]
+    assert abs(c["hommes"] / (c["hommes"] + c["femmes"]) - 18 / 38) < 0.01, "l'équilibre de ses adultes"
+    assert population.mothers(lb) >= 0.2 * lb.population, "des meres comme ailleurs"
     kids = [m + f for m, f in zip(lb.males[:15], lb.females[:15])]
-    assert min(kids[1:]) >= 4 and max(kids) <= 14, "répartis de 0 à 14 ans"
+    assert min(kids[1:]) >= 4, "repartis de 1 à 14 ans"
     assert (lb.males, lb.females) == (again.bands[1].males, again.bands[1].females), "sans tirage"
     assert not old.bands[2].males and population.counts(old.bands[2]) == population.counts(plain)
-    assert population.fit_men(old.bands[3]) == 20
+    assert population.fit_men(old.bands[3]) == 20 and population.counts(old.bands[3])["enfants"] == 0, "une troupe : ses classes"
+    w = population.counts(old.bands[4])
+    assert w["hommes"] < w["femmes"] // 5, "la guerre a pris les hommes : cela reste"
     tick(old)
     assert not old.last_error
 

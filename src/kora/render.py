@@ -4545,12 +4545,19 @@ def _hud_accounts(state) -> list[dict]:
     told = _population.year_line(year, nobody)
     if fresh and not told:
         told = "Naissances et morts : comptées depuis l'ouverture de cette partie."
+    # Moins d'un an de compte : ce qu'attend la regle, en nombres (2026-12-21,
+    # le troisieme testeur : une vieille partie ouverte, la bulle ne disait rien).
+    due = ""
+    if fresh:
+        born, dead = villages.year_due(state, me)
+        due = f"Attendu en un an, sans famine : environ {francais.nombre(round(born), 'naissance')}, {francais.nombre(round(dead), 'mort')}."
     if camped:
         moved += f" ({camped} au loin, le temps de la fièvre)"
     out.append({
         "key": "gens", "name": "gens", "icon": "gens", "value": str(pop), "color": C.os,
         "trend": 0 if abs(net) <= max(1.0, pop * 0.01) else 1 if net > 0 else -1, "good_up": True,
-        "tip": [(f"Vos gens : {pop}{moved}", C.os, "petit_gras"), (told or "Aucune naissance, aucun mort.", C.lin, "mini")],
+        "tip": [(f"Vos gens : {pop}{moved}", C.os, "petit_gras"), (told or "Aucune naissance, aucun mort.", C.lin, "mini")]
+        + ([(due, C.cendre, "mini")] if due else []),
     })
     # LES VIVRES (objectifs.food_account : le nombre compte les campements
     # et les caches, la pointe dit ou la prevision mene tout cela d'ici un

@@ -20,11 +20,13 @@ from src.kora import (
     render_batiments,
     battle,
     chiefdom,
+    decisions,
     diplo,
     familles,
     goods,
     grain,
     numbers,
+    objectifs,
     places,
     population as _pop,
     population,
@@ -56,7 +58,7 @@ from src.kora.render_tech import (
 )
 from src.kora.theme import C, _gradient_card, _lerp
 from src.kora.battle import band_force
-from src.kora.bands import bonus_of, stock_max
+from src.kora.bands import stock_max
 from src.kora import troupes
 from src.kora import batiments
 from src.kora.render_batiments import shown_works
@@ -556,7 +558,8 @@ def village_hit(lay: dict, mx: int, my: int, armies: list | None = None):
     if _hover(lay["close"], mx, my):
         return "vclose"
     if lay.get("grain") and _hover(lay["tiles"][1], mx, my):
-        # La tuile du grenier : en disette, acheter du grain (grain.py).
+        # La tuile du grenier : acheter du grain, quand il se peut
+        # (granary_view : jamais un clic qui ne mene qu'a un refus).
         return "vgrain"
     for key, rect in lay.get("pages", {}).items():
         if _hover(rect, mx, my):
@@ -641,13 +644,13 @@ def draw_village(r, state, ui) -> None:
     pygame.draw.rect(screen, color, (bx + 22, by + 18, 6, 34), border_radius=2)
     screen.blit(title_font.render(places.name(site), True, GOLD), (bx + 36, by + 12))
     oath = villages.OATHS.get(places.oath_of(site))
-    sub = f"{places.rank_name(band.population)} des {tribe.name}  ·  fondé en l'an {site.founded or '?'}"
+    sub = f"{places.rank_name(band.population)} {francais.du_peuple(tribe.name)}  ·  fondé en l'an {site.founded or '?'}"
     sub += f"  ·  serment : {oath.name}" if oath else "  ·  sans serment"
     screen.blit(r.tiny.render(sub, True, NOTE), (bx + 38, by + 42))
     _plain_button(r, lay["close"], "Fermer [Échap]", _hover(lay["close"], mx, my))
     # Tuiles.
     cap = stock_max(band, state)
-    weeks = band.stock / max(1, band.population)
+    store = granary_view(state, site, band)
     crop = villages.expected_harvest(state, site, band)
     # L'annee de la region (annees) : la recolte attendue la compte, sa tuile
     # la dit a la place du sol.
@@ -659,17 +662,10 @@ def draw_village(r, state, ui) -> None:
     step, left = villages.next_step(state, site)
     warriors = sum(a.population for a in armies)
     defense = villages.defense_mult(state, band)
-    dearth = grain.in_dearth(state, band)
-    ahead = not dearth and grain.shortfall(state, band) > 0
-    lay["grain"] = dearth or ahead
-    store_sub = (
-        "Disette : clic, acheter du grain" if dearth
-        else "Disette en vue : clic, acheter d'avance" if ahead
-        else f"{francais.nombre(round(weeks), 'semaine')} de vivres"
-    )
+    lay["grain"] = store["buy"]
     tiles = (
         ("HABITANTS", f"{band.population}", f"logés {batiments.housing(site)} · terrain {batiments.used_space(site)}/{batiments.space(state, site)}", BAD if batiments.crowding(state, site, band) else INK),
-        ("GRENIER", f"{band.stock:.0f} / {cap:.0f}", store_sub, GOOD if weeks >= 8 else WARN),
+        ("GRENIER", f"{band.stock:.0f} / {cap:.0f}", store["sub"], store["color"]),
         ("SEMENCES", f"{site.data.seed:.0f}", f"{step} (dans environ {left} sem.)", INK),
         ("RÉCOLTE ATTENDUE", f"{crop:.0f}" if site.data.fields else "-", crop_sub, BAD if year == annees.TERRIBLE else WARN if year == annees.MAIGRE else INK),
         ("DÉFENSE", f"x{defense:.2f}".replace(".", ","), f"force {band_force(state, band):.0f} · {len(villages.defense_parts(state, band))} abri(s)", INK),
@@ -681,13 +677,11 @@ def draw_village(r, state, ui) -> None:
     )
     for rect, (label, value, sub_t, col) in zip(lay["tiles"], tiles):
         _tile(r, rect, label, value, sub_t, col)
-    if dearth or ahead:
-        grain_rect = lay["tiles"][1]
-        pygame.draw.rect(screen, GOLD if dearth else WARN, grain_rect, 2, border_radius=6)
-        if _hover(grain_rect, mx, my):
-            q = grain.tip_lines(state, site.tribe_id, site.id)
-            rows = [("Le grain des disettes" if dearth else "La disette en vue", INK)] + [(t, SOFT if i else (GOOD if not grain.quote(state, site.tribe_id, site.id)["why"] else WARN)) for i, t in enumerate(q)]
-            ui.setdefault("_vtips", []).append((rows, mx, my))
+    grain_rect = lay["tiles"][1]
+    if store["buy"]:
+        pygame.draw.rect(screen, GOLD, grain_rect, 2, border_radius=6)
+    if _hover(grain_rect, mx, my):
+        ui.setdefault("_vtips", []).append((store["rows"], mx, my))
     if _hover(lay["tiles"][0], mx, my):
         # Les familles du pays (familles.py) : combien a portee, et ce qui les
         # retient de rejoindre le village.
@@ -1076,6 +1070,84 @@ def _draw_buildings(r, state, site, band, lay, ui, head_font, mx, my) -> None:
     _button(screen, r.small, lay["bgoto"], "Les bâtiments  ›", True, _hover(lay["bgoto"], mx, my))
 
 
+# Ce qui reste du grenier au plus bas, en dessous duquel c'est « juste »
+# (la meme limite que la liste des villages, render_panels).
+GRANARY_SAFE = 4.0
+
+
+def _quote(state, site) -> dict:
+    """grain.quote, gardee tant que rien ne change (objectifs._memo) : 3 ms sur
+    une vieille partie, jamais a chaque image."""
+    tribe = state.tribes[site.tribe_id]
+    stamp = objectifs._base_stamp(state, tribe) + (round(tribe.money, 2), site.id)
+    return objectifs._memo(state, f"grain:{site.id}", stamp, lambda: grain.quote(state, site.tribe_id, site.id))
+
+
+def granary_view(state, site, band) -> dict:
+    """LE GRENIER : UNE SEULE VERITE, DITE A UN SEUL ENDROIT (2026-12-21, le
+    troisieme testeur : « 0 / 4982 · Disette » et plus bas « Grenier : 53
+    semaines de réserve », la taille du grenier ; « 12 semaines de vivres »,
+    ceux du jour, et « 56 semaines de réserve »). La verite est le CREUX
+    d'avant la recolte (villages.food_low) : celle que le jeu prend pour
+    decider (l'alerte, Rationner, les naissances, l'achat). La tuile le dit
+    ({"sub", "color"}) ; sa bulle ("rows") dit le jour, ce qu'il tient, ce
+    qui gate ; le clic ("buy") n'existe que si le grain s'achete (la decision
+    meme) : jamais « clic, acheter du grain » a un peuple sans tresor."""
+    at, low = villages.food_low(state, site, band)
+    famine = band.famine_in_period
+    short = max(1, round(-low))
+    if famine:
+        sub = f"famine : il manque {short} sem." if low < 0 else "famine ce mois-ci"
+    elif low <= -0.5:
+        sub = f"au plus bas : manque {short} sem."
+    elif low < 0.5:
+        sub = "au plus bas : tout juste"
+    else:
+        sub = f"au plus bas : {round(low)} sem. de vivres"
+    color = BAD if famine or low < 0 else WARN if low < GRANARY_SAFE else GOOD
+    q = _quote(state, site)
+    buy = not q["why"] and decisions.grain_possible(state, site.tribe_id)
+    when = "dès maintenant" if at <= 0 else f"dans {at} sem."
+    rot = francais.decimal(100 * villages.GRAIN_ROT * villages.rot_mult(state, site), 2)
+    rows = [
+        ("Le grenier", INK),
+        (f"Au plus bas ({when}), {villages.weeks_left(low)}.", color),
+        (f"Aujourd'hui {band.stock:.0f} vivres ; plein, il en tient {stock_max(band, state):.0f}.", SOFT),
+        (f"Le grain gâte : {rot} % par semaine.", SOFT),
+    ]
+    if decisions.rationing(state, site.tribe_id):
+        rows.insert(2, ("On rationne : chacun mange moins.", SOFT))
+    if buy:
+        seller = state.tribes.get(q["seller"])
+        price = francais.decimal(q["sicles"])
+        rows.append((f"Clic : acheter {q['vivres']:.0f} vivres aux {seller.name if seller else '?'} pour {price} sicles (plus cher que le marché).", GOOD))
+    return {"sub": sub, "color": color, "buy": buy, "rows": rows}
+
+
+# La cause de la croissance que la ligne dit (growth_line) : a partir de tant de
+# % par an.
+GROWTH_SAID = 0.5
+
+
+def growth_line(state, band) -> str:
+    """LA LIGNE DE LA CROISSANCE ET SA CAUSE LA PLUS LOURDE (2026-12-21, le
+    troisieme testeur : « −0,6 % », « −2,3 % », « +1,3 % » d'une visite a
+    l'autre, sans savoir pourquoi ; la bulle existait, il ne l'a pas vue).
+    La cause vient de la regle meme (villages.growth_causes) ; les autres,
+    dans la bulle."""
+    tribe = state.tribes[band.tribe_id]
+
+    def make() -> str:
+        text = _growth_text(villages.year_growth(state, band))
+        causes = villages.growth_causes(state, band)["causes"]
+        if causes and abs(causes[0][0]) >= GROWTH_SAID:
+            value, why = causes[0]
+            text += f" · surtout {francais.signe(value).replace('-', '−')} % : {why}"
+        return text
+
+    return objectifs._memo(state, f"croissance:{band.id}", objectifs._base_stamp(state, tribe), make)
+
+
 def _growth_text(year: float) -> str:
     """ "Croissance : environ 1,8 % par an sans famine" : a la virgule, la
     regle du jeu (villages.year_growth) ; un village qui perd des gens le
@@ -1098,21 +1170,16 @@ def growth_rows(state, band) -> list:
     return rows
 
 
-def _today(r, state, site, band, rect, ui=None, mx=-1, my=-1) -> None:
-    """Ce que le village a deja : ses effets, en un coup d'oeil."""
-    screen = r.screen
-    x, y, w, h = rect
-    _section(r, x, y - 2, w, "Le village aujourd'hui")
-    know = bonus_of(state, band.tribe_id)
+def today_rows(state, site, band) -> list:
+    """Les lignes du « village aujourd'hui » : [(texte, couleur)]. La guerre
+    d'abord (assiege, ses champs ravages, son troupeau vole). NI LA STABILITE
+    (sa tuile), NI LE GRENIER (la sienne : granary_view) : une chose a un seul
+    endroit (2026-12-21, le troisieme testeur : « Grenier : 53 semaines de
+    réserve » sous « 0 / 4982 · Disette »)."""
     parts = villages.defense_parts(state, band)
-    stab = villages.stability(state, site, band)
-    # La guerre d'abord : assiege, ses champs ravages, son troupeau vole.
     rows = [(line, WARN) for line in siege.lines(state, site) + ravage.lines(state, site)]
     rows += [
-        (f"Stabilité : {stab:.0f} ({villages.stability_word(stab)}), naissances x{villages.stability_growth(state, band):.2f}".replace(".", ","), GOOD if stab >= 50 else WARN),
-        (f"Grenier : {francais.nombre(round(know.stock_weeks + villages.store_weeks(state, band)), 'semaine')} de réserve", SOFT),
-        (f"Grain gâte : {100 * villages.GRAIN_ROT * villages.rot_mult(state, site):.2f} % par semaine".replace(".", ","), SOFT),
-        (_growth_text(villages.year_growth(state, band)), SOFT),
+        (growth_line(state, band), SOFT),
         (f"Récolte : x{villages.yield_mult(state, site):.2f}".replace(".", ",") + f"  ·  vivres x{villages.food_mult(state, band):.2f}".replace(".", ","), SOFT),
         ("Défense : " + (", ".join(f"{lab} x{m:.2f}".replace(".", ",") for lab, m in parts) if parts else "aucune"), SOFT),
         (f"Troupes : {troupes.army_cap(state, site)} au plus", SOFT),
@@ -1120,6 +1187,15 @@ def _today(r, state, site, band, rect, ui=None, mx=-1, my=-1) -> None:
     oath = villages.OATHS.get(places.oath_of(site))
     if oath is not None:
         rows.append((f"Serment : {oath.name}", GOLD_DIM))
+    return rows
+
+
+def _today(r, state, site, band, rect, ui=None, mx=-1, my=-1) -> None:
+    """Ce que le village a deja : ses effets, en un coup d'oeil (today_rows)."""
+    screen = r.screen
+    x, y, w, h = rect
+    _section(r, x, y - 2, w, "Le village aujourd'hui")
+    rows = today_rows(state, site, band)
     yy = y + 20
     for k, (text, color) in enumerate(rows):
         room = (y + h - yy) // 16

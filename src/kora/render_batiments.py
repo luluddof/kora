@@ -274,8 +274,11 @@ def _gauges(r, state, site, band, lay, tips) -> None:
         color, sub = C.bon, f"Chacun a son toit ({cap - pop} places libres)"
     _gauge(s, lay["gauges"][1], "Logés", f"{pop} / {cap}", min(1.0, pop / max(1, cap)), color, sub, color if crowd else C.cendre, tips)
     weeks = band.stock / max(1, band.population)
+    # Ce qui reste au plus bas (villages.food_low), la verite du grenier : pas
+    # les semaines du jour (2026-12-21, le troisieme testeur).
+    low = villages.food_low(state, site, band)[1]
     _gauge(s, lay["gauges"][2], "Vivres au grenier", f"{band.stock:.0f}", min(1.0, weeks / 26.0), C.ocre_jaune,
-           f"{francais.nombre(round(weeks), 'semaine')} · les chantiers se paient en vivres", C.cendre, tips)
+           f"au plus bas, {villages.weeks_left(low)} · les chantiers se paient en vivres", C.mauvais if low < 0 else C.cendre, tips)
 
 
 def _effects_here(state, site, bid: str, n: int) -> list:

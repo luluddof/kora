@@ -102,7 +102,7 @@ def draw_country(r, state, ui) -> None:
     _frame(r, lay["box"])
     bx, by, bw, _bh = lay["box"]
     pygame.draw.rect(screen, country_color(state, tid), (bx + 22, by + 18, 6, 34), border_radius=2)
-    screen.blit(title_font.render(f"Le pays des {tribe.name}", True, GOLD), (bx + 36, by + 12))
+    screen.blit(title_font.render(f"Le pays {francais.du_peuple(tribe.name)}", True, GOLD), (bx + 36, by + 12))
     theme.text(screen, _ties(state, tid), r.tiny, NOTE, (bx + 38, by + 42), bw - 240)
     theme.button(screen, lay["close"], "Fermer [Échap]", "second", True, _hover(lay["close"], mx, my))
     for key, label in TABS:

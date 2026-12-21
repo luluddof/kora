@@ -989,9 +989,44 @@ def monthly_steps(state):
 
 
 def from_shares(band, demo: dict) -> None:
-    """Une partie d'avant les ages (Band.demo : la part de chaque classe) :
-    chaque classe, a son nombre, prend les ages de la structure ordinaire.
-    55 % d'enfants restent 55 % : repartis de 0 a 14 ans."""
+    """UNE PARTIE D'AVANT LES AGES (Band.demo : la part de chaque classe).
+    Ces parts venaient d'un modele ou les enfants s'entassaient : 51 a 55 %
+    d'enfants dans TOUS les peuples, 16 meres pour 100 gens (22 d'ordinaire).
+    Lues comme des ages (2026-12-21, le troisieme testeur : 1 a 4 naissances
+    par an pour 70 a 90 gens, 0 a 3 pour un village de 200), elles faisaient
+    un quart de naissances de moins, moins de bras et moins d'hommes, quinze
+    ans durant ; et des trous (personne de 20 a 24 ans) la ou les petites
+    bandes tombaient toutes aux memes ages. CHAQUE BANDE PREND DONC LA
+    STRUCTURE ORDINAIRE (ordinary : enfants, adultes et anciens par age, sans
+    tirage) ; de la partie, elle garde l'equilibre de ses adultes (OLD_SEXES) :
+    une guerre qui a pris les hommes se voit encore. Une troupe : ses classes,
+    comme avant (old_classes)."""
+    pop = max(0, band.population)
+    if pop <= 0:
+        return
+    if band.kind == "armee":
+        old_classes(band, demo)
+        return
+    men_w, women_w = (max(0.0, float(demo.get(c, 0.0))) for c in OLD_SEXES)
+    males, females = (list(cells) for cells in ordinary(pop))
+    if men_w + women_w > 0:
+        adults = sum(males[ADULT:ELDER]) + sum(females[ADULT:ELDER])
+        men = int(adults * men_w / (men_w + women_w) + 0.5)
+        shape = PYRAMID[ADULT:ELDER]
+        males[ADULT:ELDER] = _even(shape, men)
+        females[ADULT:ELDER] = _even(shape, adults - men)
+    _put(band, males, females)
+
+
+# Ce qu'une vieille partie garde de ses classes (from_shares) : l'equilibre des
+# adultes, rien d'autre.
+OLD_SEXES = ("hommes", "femmes")
+
+
+def old_classes(band, demo: dict) -> None:
+    """Chaque classe, a son nombre, prend les ages de la structure ordinaire
+    (55 % d'enfants restent 55 %, repartis de 1 a 14 ans) : une troupe d'une
+    vieille partie, et les essais qui posent des classes a la main."""
     pop = max(0, band.population)
     raw = {c: pop * max(0.0, float(demo.get(c, 0.0))) for c in CLASSES}
     scale = sum(max(0.0, float(demo.get(c, 0.0))) for c in CLASSES)

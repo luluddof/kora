@@ -495,7 +495,7 @@ def draw_villages(r, state, layout, ui) -> None:
         for s in sorted(state.sites.values(), key=lambda s: s.id)
         if s.kind == "village" and s.tribe_id == state.viewer and places.band_of(state, s) is not None
     ]
-    _text(r, title_font, f"Les villages des {tribe.name}", TEXT, bx + 18, by + 10)
+    _text(r, title_font, f"Les villages {francais.du_peuple(tribe.name)}", TEXT, bx + 18, by + 10)
     pop = sum(b.population for b in state.bands.values() if b.tribe_id == state.viewer and b.population > 0)
     troops = sum(b.population for b in state.bands.values() if b.tribe_id == state.viewer and b.kind == "armee")
     know = tech.bonuses(tribe)
@@ -511,7 +511,7 @@ def draw_villages(r, state, layout, ui) -> None:
     good_rows = -(-len(goods.GOODS) // 2)
     dy = by + bh - 100 - good_rows * 18
     cols = {"nom": bx + 20, "gens": bx + 222, "stab": bx + 268, "grenier": bx + 436, "act": bx + bw - 12 - 110}
-    for key, label in (("nom", "Village"), ("gens", "Gens"), ("stab", "Stabilité"), ("grenier", "Grenier")):
+    for key, label in (("nom", "Village"), ("gens", "Gens"), ("stab", "Stabilité"), ("grenier", "Grenier au plus bas")):
         _text(r, r.tiny, label, NOTE, cols[key], y)
     y += 20
     bottom = dy - 8
@@ -536,12 +536,13 @@ def draw_villages(r, state, layout, ui) -> None:
         tint = GOOD if stab >= 50 else WARN if stab >= villages.UNREST else BAD
         _loyalty_bar(r, cols["stab"], y + 9, 80, stab, tint)
         _text(r, r.tiny, f"{stab:.0f} {villages.stability_word(stab)}", tint, cols["stab"] + 86, y + 5)
-        weeks = band.stock / max(1, band.population)
         # Le CREUX avant la recolte (villages.food_low, 2026-11-27) : le point
-        # le plus bas du grenier, celui ou l'on meurt de faim.
+        # le plus bas du grenier, celui ou l'on meurt de faim. LA SEULE VERITE
+        # DU GRENIER (2026-12-21, le troisieme testeur) : la colonne la dit, pas
+        # les semaines du jour (« 9 sem. » en rouge, « il manquera 2 sem. »).
         left, margin = villages.food_low(state, site, band)
-        grain = f"{weeks:.0f} sem." + (" · disette" if margin < 0 and row_h < 58 else "")
-        _text(r, r.tiny, r._fit(r.tiny, grain, cols["act"] - cols["grenier"] - 6), BAD if margin < 0 else GOOD if weeks >= 8 else WARN, cols["grenier"], y + 5)
+        grain = f"{round(margin)} sem.".replace("-", "−") + (" · disette" if margin < 0 and row_h < 58 else "")
+        _text(r, r.tiny, r._fit(r.tiny, grain, cols["act"] - cols["grenier"] - 6), BAD if margin < 0 else WARN if margin < 4 else GOOD, cols["grenier"], y + 5)
         # Seconde ligne : rang, metiers, chantier.
         crafts = ", ".join(f"{goods.CRAFTS[c].name.lower()} {n}" for c, n in sorted(goods.teams(site).items()) if n)
         job = shown_works(state, site)
