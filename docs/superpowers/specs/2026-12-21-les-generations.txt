@@ -121,7 +121,8 @@ RESTE
   - La force d'un clan monte un peu (25 a 30 % d'hommes contre 19).
   - Joue dans la partie pilotee (la barre, sa bulle, l'ecran du village), pas
     dans l'exe.
-=======
+
+
 4. LES FAMILLES DU PAYS (familles.py) : ce qui est fait et mesure
 =================================================================
 Branche essai/familles, le 2026-12-21. population.py n'a recu que leave (une
@@ -217,3 +218,70 @@ fonction de trois lignes, a remplacer par celle des ages).
     pas separer deux terres.
   - Un etranger SEUL (un evenement d'une personne) peut venir de plus loin que
     la portee : sinon l'evenement n'aurait personne.
+
+
+5. LES DEUX ENSEMBLE : LE DEPART, LA FONDATION, 50 ANS (2026-12-21)
+===================================================================
+
+5.1 Le depart (sim.new_game, peoples.sister_spot)
+  - Compare, dix a quinze ans, graines 23 et 11, un robot qui joue bien : une
+    bande de 80, deux de 40, une de 60. Le monde y est le meme (2 100 a 2 300 a
+    l'an 10). Un joueur qui ne bouge pas : une bande de 80 perd 54 personnes de
+    faim la premiere annee ; deux bandes de 40 AU MEME ENDROIT, 50.
+  - Choix : chacun des quatre grands peuples (le joueur, ses amis, l'IA) part en
+    DEUX CAMPS de 40, a 10 a 16 lieues l'un de l'autre, sur la terre qui nourrit
+    le mieux et ou l'on peut marcher. Le joueur commence par la bande du chef.
+    Sans bouger : aucun mort de faim la premiere annee, 14 et 7 la deuxieme.
+  - Les petits peuples : 34 a 48 gens (18 a 26 avant). 892 gens au depart.
+  - Sur une petite carte sans rivieres (des essais), le depart d'avant.
+
+5.2 La fondation videait le joueur (chiefs.AUTONOMY_*)
+  - Avant : 336 gens a l'an 16, 118 a l'an 17, 74 a l'an 18. Les huit clans
+    prenaient leur independance au meme rythme et partaient les memes mois ;
+    avec des ages reels, des dizaines d'annees pour les refaire.
+  - Maintenant : un rythme de base plus lent (0,9 + 0,6 loin + 0,3 hors de
+    l'emprise + 0,6 indocile par mois, contre 1,5 + 1 + 0,5 + 1), et
+    L'ATTACHEMENT FAIT LE RYTHME (x0,5 a 100, x1 a 60, x1,75 a 0 ; la fiche du
+    clan le dit : « Attachement 82 : x0,7 »). Un clan attache pres du village
+    reste une generation (plus de 20 ans) ; loin, 5 a 12 ans ; fache et loin, 2 a
+    4 ans. Honorer un clan, garder le chef pres de lui, compte donc vraiment.
+  - Mesure : 366 a l'an 16, 386, 363, 358, 293, 178, 116, 85 a l'an 23 : ils
+    partent un par un. Le robot ne les honore jamais et les disperse : c'est le
+    pire cas.
+  - Reunir les clans au village des la fondation : 151 habitants l'annee
+    suivante, puis 81 morts de faim (graine 23). Un village neuf ne nourrit pas
+    cinq clans : a revoir avec la terre.
+
+5.3 Le monde sur 50 ans (fin d'annee ; avant le nouveau rythme des clans)
+                  graine 23                          graine 11
+    an    gens  villages (median)  reserve    gens  villages (median)  reserve
+    10   2 338    0                 10 904   2 261    1 (30)            10 973
+    20   5 365   51 (75)             8 279   5 415   59 (66)             8 489
+    30   8 526   69 (115)            6 402   9 519   75 (110)            6 269
+    40  10 877   74 (133)            5 913  11 589   80 (135)            5 913
+    50  13 106   74 (152)            5 748  14 054   80 (168)            5 868
+  Vise : 2 750, 6 000, 8 000 et 11 500 aux ans 10, 20, 30, 50. Un peu au-dessus
+  a la fin. Pour mille et par an : 50 a 60 nes, 30 a 45 morts, dont 0 a 10 de
+  faim ; les arrivees passent de 85 (an 10) a 5 (an 40).
+  Avec le nouveau rythme des clans : 4 916 et 5 083 a l'an 20 (25 et 30
+  villages), 6 311 et 6 823 a l'an 25 (48 et 63 villages).
+
+5.4 Ses parties (des copies)
+  - An 7 : 183 gens, 192 a l'an 10, 227 a l'an 15, 243 a l'an 25 (un robot qui ne
+    fonde pas) ; le monde, 1 946 puis 7 099.
+  - An 48 : son village de 200 a 156 un an apres (37 morts de faim, comme dans
+    la 0.37), puis une epidemie de 14 mois que personne ne soigne (43 morts),
+    118 a l'an 52, 131 a l'an 56. Le monde reste a 26 600.
+
+5.5 Les pertes en pourcentage
+  - Relues : la famille furieuse (8 %), les fievres (2 a 10 %), l'epidemie, le
+    village agite (15 %). GARDEES : ceux qui partent vont vivre au pays ou
+    fondent un village, ils ne meurent pas ; et 5 a 10 % coutent un an de
+    croissance, pas plus, tant que des familles arrivent.
+
+5.6 Deux ecarts entre une partie qui continue et la meme rechargee
+  - Un petit peuple des steppes gagnait « la domestication » au chargement
+    (turning.migrate passait avant la pose des petits peuples). Corrige :
+    110 semaines identiques, graines 5 et 23.
+  - L'essai des dix ans faisait jouer les deux parties sur LE MEME monde : la
+    terre y etait cueillie deux fois. L'essai est corrige.

@@ -774,6 +774,15 @@ La carte du depot (section 4) donne cet ordre en detail.
     FREINE, dans Bonuses.births (entier). Un frein du village ne descend pas
     sous ce qui remplace les morts tant qu'on y mange : un village nourri ne
     se vide pas.
+  - UNE PERTE SE COMPTE EN ANNEES DE CROISSANCE (2026-12-21) : un peuple gagne 2 a
+    3 % par an de naissances, 5 a 10 % avec les familles du pays. Ce qui prend
+    10 % des gens coute un an, 30 % une generation : a ecrire dans la spec. Ce
+    qui fait PARTIR des clans (chiefs.AUTONOMY_MONTH) ne part pas tout a la fois, et
+    le joueur a une prise dessus (l'attachement, AUTONOMY_BOND), dite sur la
+    fiche.
+  - LE DEPART : peoples.SISTER_POP (deux camps par grand peuple, sister_spot) et
+    MINOR_POP. Un joueur qui ne bouge pas n'a pas de mort de faim la premiere
+    annee : une bande trop nombreuse pour ses lieux, si.
   - Naitre et mourir en paix ne sont pas des nouvelles : ni alerte, ni Journal.
     Le compte de l'annee (population.year_of) suffit : chaque geste s'y note
     seul (Band.tally).

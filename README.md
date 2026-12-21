@@ -381,7 +381,8 @@ printemps » : 127 − 404 = −277 vivres ; « 22 perdus faute de place » : la
 comme le survol de *Déposer*) ; « dont 7 se gâtent » : un campement perd un peu chaque semaine) et ne proposent
 que ce qui sauve vraiment cette bande-là.
 Scinder sur place ne sauve pas : les deux moitiés cueillent les mêmes lieux et se partagent le même campement. Au bout de quelques années, les savoirs du néolithique permettent de **fonder un village** : c'est un
-tournant, vos clans nomades prendront peu à peu leur indépendance.
+tournant, vos clans nomades prendront peu à peu leur indépendance : un clan attaché à vous et proche du village reste une
+génération, un clan lointain et fâché part en quelques années.
 
 ## Les touches
 
