@@ -243,8 +243,12 @@ def hints(state, band_id: int) -> dict:
     tip = next(iter(situations.plan_of(state, band)), None)
     if tip is not None and tip.get("kind") == "scinder":
         out["split"] = f"Deux moitiés, les vivres aussi. Le conseil : {tip.get('line') or tip['short']} (les repères sont sur la carte)."
+    granary = sites.granary_for(state, band)
+    if granary is not None:
+        # Pres du village, au grenier (sites.granary_for ; 2026-12-21).
+        out["deposit"] = f"Verse au grenier {francais.de(villages.name(granary))} tout sauf {sites.KEEP_WEEKS} semaines de vivres."
     here = sites.own_site_at(state, band)
-    if here is not None:
+    if here is not None and granary is None:
         # QUI MANGE AUSSI LA (2026-12-12, tour 8 quater, le testeur B : apres
         # Deposer, le plus bas de la bande tombait de 40 a 19 ; le clan voisin
         # mangeait aussi au campement, et rien ne le disait) : les vivres

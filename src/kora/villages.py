@@ -370,9 +370,15 @@ def food_low(state, site, band) -> tuple[int, float]:
 def low_if_rationed(state, site, band) -> float:
     """Le creux si l'on rationnait des maintenant jusqu'a la recolte (ce que
     Rationner change : l'alerte de la disette le dit)."""
+    return _low(state, site, band, ration_weeks(state, site, band))[1]
+
+
+def ration_weeks(state, site, band) -> int:
+    """Les semaines de rationnement si l'on rationnait maintenant : jusqu'a la
+    recolte, ou plus si c'est deja decide."""
     tribe = state.tribes.get(band.tribe_id)
     already = tribe.ration_until - state.tick_count if tribe is not None else 0
-    return _low(state, site, band, max(already, harvest_in(state, site)))[1]
+    return max(already, harvest_in(state, site))
 
 
 def low_unrationed(state, site, band) -> float:
@@ -398,6 +404,21 @@ def weeks_left(low: float) -> str:
 
 
 def _low(state, site, band, ration: int | None = None, guests=()) -> tuple[int, float]:
+    at, low, _empty, _lost = _walk(state, site, band, ration, guests)
+    return at, low
+
+
+def hunger_toll(state, site, band, ration: int | None = None) -> tuple[int, int]:
+    """CE QUE LA FAIM COUTERA D'ICI LA RECOLTE (2026-12-21, le troisieme
+    testeur : « il manquera 1 sem. », puis 12 morts et 12 partis ; il attendait
+    un ou deux) : (semaines avant que le grenier ne suffise plus, gens perdus,
+    morts ou partis), la regle de la semaine (sim.collect_food_steps :
+    population.famine_loss, chaque semaine qui manque). (-1, 0) : il suffit."""
+    _at, _low_, empty, lost = _walk(state, site, band, ration, ())
+    return empty, lost
+
+
+def _walk(state, site, band, ration: int | None = None, guests=()) -> tuple[int, float, int, int]:
     """LE CREUX avant la recolte : (semaines jusqu'au point le plus bas du
     grenier, semaines de vivres qui resteront alors ; negatif : il en
     manquera, la faim). food_outlook dit ce qui restera LE JOUR de la
@@ -410,7 +431,10 @@ def _low(state, site, band, ration: int | None = None, guests=()) -> tuple[int, 
     veille. Les bouches changent chaque mois (month_drift : les naissances et
     les morts en paix). 0 semaine : le creux est maintenant. ration : tant de
     semaines de rationnement (None : ce qui est decide) ; guests : des bandes qui
-    viendraient y vivre. Ceux qui DECIDENT le lisent (rationnement, achat de grain, secours du chef, metiers, chantiers et
+    viendraient y vivre. Rend aussi la premiere semaine ou le grenier ne
+    suffit plus (-1 : jamais) et les gens que la faim prendrait (hunger_toll :
+    le grenier vide ne se creuse pas, il se vide ; chaque semaine qui manque
+    prend sa part, comme la vraie). Ceux qui DECIDENT le lisent (rationnement, achat de grain, secours du chef, metiers, chantiers et
     levees de l'IA, croissance, la disette en vue de grain.shortfall)."""
     pop = max(1, band.population)
     now = state.world.hex_season(site.hex)
@@ -433,25 +457,39 @@ def _low(state, site, band, ration: int | None = None, guests=()) -> tuple[int, 
     # Ceux qui campent au loin (une fievre) reviendront manger (2026-12-21, le
     # testeur : 39 partis camper, et l'alerte s'eteignait).
     away, home = population.camped(band), band.away_until - state.tick_count
+    real, alive, lost, empty = food, float(pop), 0, -1
     for season, weeks in _to_harvest(state, site):
         if week >= meals:
             break
         if season is Season.PRINTEMPS and season is not now and lack > 0:
             food -= min(lack, max(0.0, food - SOW_KEEP_WEEKS * pop))
+            real -= min(lack, max(0.0, real - SOW_KEEP_WEEKS * pop))
         gain = forage(season) + fish
         for _w in range(min(weeks, meals - week)):
             week += 1
             if away and week >= home:
                 mouths, pop, cap, away = mouths + away, pop + away, cap * (pop + away) / pop, 0
-            food += gain - mouths * (RATION if rationed > 0 else 1.0)
+            eat = RATION if rationed > 0 else 1.0
+            food += gain - mouths * eat
+            # Le grenier reel : vide, il ne se creuse pas ; ce qui manque tue.
+            need = alive * eat
+            real += gain - need
+            if real < 0 and need > 0:
+                gone = population.famine_loss(round(alive), -real / need)
+                lost, alive, real = lost + gone, alive - gone, 0.0
+                if empty < 0:
+                    empty = week
             if (state.tick_count + week) % 4 == 0:
                 mouths += mouths * drift
+                alive += alive * drift
             rationed -= 1
             if food < low:
                 low, at = food, week
             if food > 0:
                 food = min(cap, food) * keep
-    return at, low / pop
+            if real > 0:
+                real = min(cap, real) * keep
+    return at, low / pop, empty, lost
 
 
 def granary_growth(state, band) -> float:
@@ -1264,7 +1302,10 @@ def found(state, band_id: int, oath: str = "", name_: str | None = None):
     if first:
         _chief_takes_the_village(state, tribe, band)
     if tribe.is_player:
-        _note(state, LogKind.SURVIE, f"Le village de {camp.name} est fondé.", camp.hex, to=tribe.id)
+        # Ou vont les vivres (2026-12-21, le troisieme testeur : 728 vivres, 368
+        # au grenier, le reste sans un mot) : une part devient semences.
+        kept = f" Grenier : {band.stock:.0f} vivres ; {seed:.0f} mis de côté pour les semences." if seed >= 1 else ""
+        _note(state, LogKind.SURVIE, f"Le village de {camp.name} est fondé.{kept}", camp.hex, to=tribe.id)
         if first:
             _note(
                 state,

@@ -26,6 +26,7 @@ from src.kora.places import (  # noqa: F401
     VillageData,
     _village_data,
 )
+from src.kora.places import name as place_name
 from src.kora.bands import stock_max, unit_word
 from src.kora import guerre
 
@@ -179,6 +180,27 @@ def abandon(state, site_id: int, band=None, taken: float = 0.0) -> None:
 # --- caches ------------------------------------------------------------------------
 
 
+def granary_for(state, band) -> Site | None:
+    """LE GRENIER OU UN CLAN VERSE SES VIVRES (2026-12-21, le troisieme testeur :
+    le village d'Anmae mourait de faim, 23 morts, a cote d'un clan qui portait
+    727 vivres et de 4 769 en tout ; Deposer creusait une cache) : le village de
+    son peuple le plus proche, a GRANARY_REACH lieues au plus (la meme portee
+    que le grenier qui nourrit un clan : larder), quand le clan ne se tient pas
+    sur un campement ou une cache a lui. None : un village, une troupe."""
+    if band.village or band.kind == "armee" or band.population <= 0:
+        return None
+    here = own_site_at(state, band)
+    if here is not None and here.kind in ("camp", "cache"):
+        return None
+    best = None
+    for site in of_tribe(state, band.tribe_id, "village"):
+        host = villages.band_of(state, site)
+        far = points.lieux(state.world, site, band)
+        if host is not None and host.population > 0 and far <= GRANARY_REACH and (best is None or far < best[0]):
+            best = (far, site)
+    return best[1] if best is not None else None
+
+
 def deposit_block(state, band_id: int) -> str:
     band = state.bands.get(band_id)
     if band is None:
@@ -186,6 +208,10 @@ def deposit_block(state, band_id: int) -> str:
     keep = KEEP_WEEKS * band.population
     if band.stock <= keep + 1:
         return f"Stock trop bas (on garde {KEEP_WEEKS} semaines)"
+    granary = granary_for(state, band)
+    if granary is not None:
+        host = villages.band_of(state, granary)
+        return "Le grenier est plein" if host.stock >= stock_max(host, state) - 1 else ""
     here = own_site_at(state, band)
     if here is not None:
         if here.store >= capacity(state, here) - 1:
@@ -202,11 +228,27 @@ def deposit_block(state, band_id: int) -> str:
 
 
 def deposit(state, band_id: int) -> float:
-    """Tout sauf KEEP_WEEKS semaines de vivres va dans le lieu de la case
-    (campement ou cache) ; sans lieu, une cache est creusee."""
+    """Tout sauf KEEP_WEEKS semaines de vivres va au grenier du village tout
+    proche (granary_for), sinon dans le lieu de la case (campement ou cache) ;
+    sans lieu, une cache est creusee."""
     if deposit_block(state, band_id):
         return 0.0
     band = state.bands[band_id]
+    granary = granary_for(state, band)
+    if granary is not None:
+        host = villages.band_of(state, granary)
+        amount = min(stock_max(host, state) - host.stock, band.stock - KEEP_WEEKS * band.population)
+        if amount <= 0:
+            return 0.0
+        band.stock -= amount
+        host.stock += amount
+        if state.tribes[band.tribe_id].is_player:
+            _note(
+                state, LogKind.SURVIE,
+                f"{_who(state, band)} verse {amount:.0f} vivres au grenier {francais.de(place_name(granary))} (grenier {host.stock:.0f}/{stock_max(host, state):.0f}).",
+                granary.hex, to=band.tribe_id,
+            )
+        return amount
     here = own_site_at(state, band)
     if here is None:
         sid = _new_id(state)

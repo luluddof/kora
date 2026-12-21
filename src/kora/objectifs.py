@@ -1435,6 +1435,11 @@ def deposit_now(state, band, tips=None) -> bool:
     réserve pleine, déposez le reste », rien ne disait quand elle l'etait) :
     le premier conseil de la bande dit Deposer, sa reserve est pleine (a un
     vivre pres) et le geste est possible ici (sites.deposit_block)."""
+    granary = sites.granary_for(state, band)
+    if granary is not None and not sites.deposit_block(state, band.id):
+        # Le village tout proche manquera avant la recolte (2026-12-21).
+        host = villages.band_of(state, granary)
+        return villages.food_low(state, granary, host)[1] < villages.GUEST_KEEP
     if tips is None:
         tips = situations.plan_of(state, band)
     if not tips or "(Déposer)" not in tips[0]["text"] or "(Camper)" in tips[0]["text"]:
@@ -1982,6 +1987,17 @@ def _empty_words(prov: dict) -> str:
     return situations.loss_words(prov) or f"vide dans {francais.environ(prov['out'], 'sem.', 'sem.')}"
 
 
+def _clan_food(state, site) -> float:
+    """Les vivres que les clans de ce peuple peuvent verser au grenier de ce
+    village (sites.granary_for, deposit_block) : au-dela de ce qu'ils gardent."""
+    return sum(
+        b.stock - sites.KEEP_WEEKS * b.population
+        for b in state.bands.values()
+        if b.tribe_id == site.tribe_id and not b.village and b.kind != "armee"
+        and sites.granary_for(state, b) is site and not sites.deposit_block(state, b.id)
+    )
+
+
 def village_way_out(state, site, band) -> dict:
     """LE GESTE QUI SAUVE UN VILLAGE DE LA FAIM (2026-12-21 ; le testeur :
     « Disette en vue » sans un mot de plus, et le clic n'y menait pas) :
@@ -1995,11 +2011,25 @@ def village_way_out(state, site, band) -> dict:
     crafts = any(n > 0 for cid, n in goods.teams(site).items() if cid != "pecheurs")
     gain = villages.hands_gain(state, site, band) if crafts else 0.0
     hands = "rendez les équipes de métier aux champs" + (f" (récolte +{round(gain)})" if gain >= band.population else "")
-    tip = f"Au plus bas {'dès maintenant' if at <= 0 else f'dans {at} sem.'}, {villages.weeks_left(low)}."
+    # CE QUE LA FAIM COUTERA, EN GENS (2026-12-21, le troisieme testeur : « il
+    # manquera 1 sem. », puis 12 morts et 12 partis) : villages.hunger_toll.
+    empty, lost = villages.hunger_toll(state, site, band)
+    if lost:
+        when = "dès maintenant" if empty <= 0 else f"dans {empty} sem."
+        tip = f"La faim {when} : environ {francais.nombre(lost, 'perdu')} (morts ou partis) d'ici la récolte."
+    else:
+        tip = f"Au plus bas {'dès maintenant' if at <= 0 else f'dans {at} sem.'}, {villages.weeks_left(low)}."
+    # LES VIVRES DES CLANS (meme testeur : 4 769 vivres chez les clans, le
+    # grenier a 0) : ce qu'ils peuvent verser au grenier (sites.granary_for).
+    clans = _clan_food(state, site)
+    pour = f" Vos clans à portée peuvent verser {round(clans)} vivres au grenier (Déposer)." if clans >= band.population else ""
     if decisions.status(state, site.tribe_id, "rationner")[0] == "possible":
+        _e, saved_lost = villages.hunger_toll(state, site, band, villages.ration_weeks(state, site, band))
         saved = villages.low_if_rationed(state, site, band)
+        said = f"environ {francais.nombre(saved_lost, 'perdu')}" if saved_lost else villages.weeks_left(saved)
         also = f" Équipes de métier aux champs : récolte +{round(gain)}." if gain >= band.population else ""
-        return {"tip": f"{tip} Rationner : {villages.weeks_left(saved)}.{also} Clic : Rationner.", "action": "dec_open:rationner"}
+        return {"tip": f"{tip} Rationner : {said}.{also}{pour} Clic : Rationner.", "action": "dec_open:rationner"}
+    tip += pour
     if decisions.rationing(state, site.tribe_id):
         tip += " On rationne déjà."
     # Les autres gestes, ceux qui se prennent (la bulle ne disait que
@@ -2048,7 +2078,15 @@ def _alertes(state, tribe) -> list[dict]:
                 out.append({"key": f"siege:{site.id}", "text": f"{name} est assiégé", "tone": "danger", "icon": "combat", "action": f"vil_open:{site.id}"})
             hunger = band_hunger(state, band)
             if hunger == "famine":
-                out.append({"key": f"faim:{band.id}", "text": starved(state, band, f"{name} meurt de faim", name), "tone": "danger", "icon": "famine", "order": (0, 0.0), **village_way_out(state, site, band)})
+                way = village_way_out(state, site, band)
+                dead, _ago = population.famine_dead(band, state.tick_count)
+                if dead:
+                    # Le compte de la ligne est celui d'un an (2026-12-21, le
+                    # troisieme testeur : 23 ici, 15 au Journal, qui regroupe les
+                    # semaines de l'annee en cours).
+                    gone = population.famine_gone(band, state.tick_count)
+                    way["tip"] = f"En un an : {francais.nombre(dead, 'mort')} de faim" + (f", {francais.nombre(gone, 'parti')}" if gone else "") + f". {way['tip']}"
+                out.append({"key": f"faim:{band.id}", "text": starved(state, band, f"{name} meurt de faim", name), "tone": "danger", "icon": "famine", "order": (0, 0.0), **way})
             elif hunger == "disette":
                 out.append({"key": f"faim:{band.id}", "text": f"Disette en vue à {name}", "tone": "alerte", "icon": "grenier", "order": (2, 0.0), **village_way_out(state, site, band)})
             elif starved_lately(state, band):

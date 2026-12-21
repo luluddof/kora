@@ -10,7 +10,7 @@ import json
 
 import pytest
 
-from src.kora import ai, annees, bands, chiefdom, decisions, draws, events, familles, nouvelles, objectifs, persist, planets, population, sim, sites, situations, systems, villages
+from src.kora import ai, annees, bands, chiefdom, decisions, draws, events, familles, nouvelles, objectifs, orders, persist, planets, population, sim, sites, situations, systems, villages
 from src.kora import log as gamelog
 from src.kora.clock import Clock
 from src.kora.gamestate import GameState
@@ -438,6 +438,61 @@ def test_a_hungry_clan_eats_at_the_granary_of_its_village():
     assert band.stock < stock
 
 
+def test_a_clan_near_the_village_pours_its_food_into_the_granary():
+    """2026-12-21, le troisieme testeur : le village mourait de faim (23 morts)
+    a cote d'un clan qui portait 727 vivres ; Deposer creusait une cache."""
+    st, site, band, clan = _village_and_clan(stock=300.0, clan_stock=2000.0)
+    site.data.forage = {s.value: 60.0 for s in Season}
+    assert sites.granary_for(st, clan) is site
+    assert not sites.deposit_block(st, clan.id)
+    assert "Verse au grenier" in orders.hints(st, clan.id)["deposit"]
+    # La bulle de l'alerte le dit, le bouton s'allume.
+    assert villages.food_low(st, site, band)[1] < villages.GUEST_KEEP
+    assert "peuvent verser" in objectifs.village_way_out(st, site, band)["tip"]
+    assert objectifs.deposit_now(st, clan)
+    before, low = band.stock, villages.food_low(st, site, band)[1]
+    given = sites.deposit(st, clan.id)
+    assert given == pytest.approx(2000.0 - sites.KEEP_WEEKS * clan.population)
+    assert band.stock == pytest.approx(before + given) and not sites.of_tribe(st, 1, "cache")
+    assert villages.food_low(st, site, band)[1] > low
+    assert any("verse" in e.text and "au grenier" in e.text for e in st.log.entries)
+    # Plein, il le dit ; trop loin, une cache comme avant.
+    band.stock = bands.stock_max(band, st)
+    clan.stock = 2000.0
+    assert sites.deposit_block(st, clan.id) == "Le grenier est plein"
+    st, site, band, clan = _village_and_clan(far=sites.GRANARY_REACH + 2, clan_stock=2000.0)
+    assert sites.granary_for(st, clan) is None
+
+
+def test_the_founding_says_where_the_food_goes():
+    """Le troisieme testeur : 728 vivres, 368 au grenier, le reste sans un mot."""
+    st = _village_state()
+    band, site = _village(st, 1, 1, pop=120)
+    said = [e.text for e in st.log.entries if "est fondé" in e.text]
+    assert said and f"Grenier : {band.stock:.0f} vivres ; {site.data.seed:.0f} mis de côté pour les semences." in said[0], said
+    assert nouvelles.verdict(said[0]) != nouvelles.JOURNAL
+
+
+def test_the_hunger_said_in_people_falls_near_the_truth():
+    """Le compte en gens (villages.hunger_toll) suit la regle de la semaine :
+    la meme semaine de faim, pas loin du meme nombre."""
+    for stock in (14, 22):
+        st, band, site = _short_village(stock)
+        site.data.seed = 900.0
+        site.data.forage = {s.value: 0.0 for s in Season}
+        st.clock.paused = False
+        empty, lost = villages.hunger_toll(st, site, band)
+        first = None
+        for week in range(villages.harvest_in(st, site) - 1):
+            sim.tick(st)
+            st.clock.paused = False
+            if first is None and band.famine_tick == st.tick_count - 1:
+                first = week
+        real = sum(population.famine_dead(band, st.tick_count)[:1]) + population.famine_gone(band, st.tick_count)
+        assert first is not None and abs(first - empty) <= 3, (stock, first, empty)
+        assert real * 0.8 <= lost <= real * 1.8, (stock, real, lost)
+
+
 def test_the_clan_and_the_village_both_foresee_it():
     st, site, band, clan = _village_and_clan()
     prov = bands.forecast(st, clan)
@@ -534,7 +589,13 @@ def test_the_alert_names_the_gesture_that_saves_and_leads_to_it():
     assert saved > low
     assert decisions.status(st, 1, "rationner")[0] == "possible"
     assert out["action"] == "dec_open:rationner"
-    assert f"il manquera {round(-low)} sem." in out["tip"] and "Rationner : " in out["tip"], out
+    # En gens (2026-12-21, le troisieme testeur : « il manquera 1 sem. », puis
+    # 12 morts et 12 partis) : ce que la faim prendra, et avec Rationner.
+    empty, lost = villages.hunger_toll(st, site, band)
+    _e, kept = villages.hunger_toll(st, site, band, villages.ration_weeks(st, site, band))
+    assert lost > kept > 0
+    assert f"La faim dans {empty} sem. : environ {lost} perdus" in out["tip"], out
+    assert f"Rationner : environ {kept} perdus." in out["tip"], out
     # Ce qu'elle promet est ce que Rationner fait.
     assert decisions.take(st, 1, "rationner") is not None
     assert villages.food_low(st, site, band)[1] == pytest.approx(saved, abs=1.0)
