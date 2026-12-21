@@ -297,7 +297,7 @@ Le rapport du testeur : _testeurs/demographie/aveugle/RAPPORT.txt (defauts 1, 2,
     l'independance montait a cote : un clan « 100 fidele » s'en allait.
   - Apres le premier village, un clan reste nomade S'ELOIGNE, et c'est une raison
     de son attachement : « Le chef vit au village depuis N ans » (-8, puis -9 par
-    an, -80 au plus ; les six dixiemes a 8 lieues d'un de ses villages, HEART_*),
+    an, -90 au plus ; les six dixiemes a 8 lieues d'un de ses villages, HEART_*),
     et « N villages dans votre civilisation : il veut le sien » (-4 par village de
     plus, -20 au plus). Le chef qui vit au village ne donne plus sa visite.
   - FIDELE = 60 et plus : IL NE PART JAMAIS. Dessous il prepare son depart
@@ -359,22 +359,24 @@ Le rapport du testeur : _testeurs/demographie/aveugle/RAPPORT.txt (defauts 1, 2,
 6.9 Mesure (le robot du joueur ne fonde jamais et garde ses huit clans)
   Avant (5.2) et apres, aux ans 20 / 25 / 30, gens et villages :
     graine 23 avant   4 916 (25)   6 311 (48)   an 28 : 7 109 (59)
-             apres   5 115 (32)   6 234 (50)   7 092 (56)
+             apres   5 082 (33)   6 281 (51)   7 247 (63)
     graine 11 avant   5 083 (30)   6 823 (63)
-             apres   4 517 (27)   5 554 (48)   6 832 (57)
-  Vise : 25 villages a l'an 20 (tenu), 60 a l'an 30 (56 et 57 : pas tout a fait ;
-  63 dans un monde ou le joueur ne garde pas huit clans). Clans proches retenus
-  moins fort (HEART_NEAR 0,7) : 37 et 30 a l'an 20, 57 et 56 a l'an 30 : rien de
-  gagne a l'an 30, et le joueur garde moins ses clans ; laisse a 0,6.
-  Le joueur (graine 23, il fonde a l'an 13) : s'il laisse faire, 330 gens a l'an 18,
-  90 a l'an 22, tous les clans partis en neuf ans. S'il soigne deux clans (honorer,
-  « restez »), l'un reste 12 ans, l'autre plus de 22 ; son prestige tombe vers 10 a
-  25 au plus dur. Un clan proche, seul soigne, sans la carte : 30 ans.
-  Les fievres : 82 pour 1 005 villages-annees, une tous les 12 ans (neuf villages
-  sur dix ont un puits) ; 3 a 4,5 % de morts a chacune.
+             apres   4 574 (27)   5 569 (45)   6 806 (55)
+  Et si le joueur ne bouge pas (il ne garde pas huit clans) :
+    graine 23         4 639 (36)   6 054 (49)   7 153 (61)
+    graine 11         4 401 (33)   5 724 (56)   6 945 (61)
+  Vise : 25 villages et 4 500 a 6 000 gens a l'an 20, 60 villages a l'an 30 : tenu,
+  sauf 55 a l'an 30 (graine 11, huit clans retenus) et 4 401 gens (graine 11).
+  HEART_MAX : a 80, 53 et 57 villages a l'an 30, et un clan pres du village, une fois
+  honore, ne partait plus jamais. HEART_NEAR a 0,7 : rien de gagne a l'an 30.
+  Le joueur (il fonde a l'an 13, graines 23 et 11) : s'il laisse faire, 334 gens a
+  l'an 18, 88 a l'an 22, tous ses clans partis en neuf ans. S'il soigne deux clans
+  (honorer, « restez »), ils restent 11 et 20 ans, 13 et 16 ans ; son prestige
+  tombe a 42 et a 8 au plus dur.
+  Les fievres : 132 pour 1 334 villages-annees, une tous les 10 ans (neuf villages
+  sur dix ont un puits) ; 3 % de morts a chacune.
   Une partie et la meme rechargee : 160 semaines identiques (graine 23, an 17 a 20).
 6.10 Ce qui reste imparfait
-  - L'an 30 a trois ou quatre villages de moins que vise.
   - Qui ne s'occupe pas de ses clans les perd tous en neuf ans.
   - Honorer un clan tres loin (60 lieues) ne donne qu'un ou deux mois : sa bulle le
     dit ; le geste utile est de le rapprocher, et rien ne le conseille.

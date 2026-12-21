@@ -63,7 +63,7 @@ FAITHFUL = 60.0
 # montait meme a 100 d'attachement : un clan « 100 fidele » s'en allait.
 HEART_BASE = 8.0
 HEART_YEAR = 9.0
-HEART_MAX = 80.0
+HEART_MAX = 90.0
 HEART_NEAR = 0.6
 HEART_VILLAGE = (4.0, 20.0)
 AUTONOMY_MONTH = 2.0
