@@ -145,7 +145,7 @@ def draw_treasury(r, state, ui) -> None:
     bx, by, bw, bh = lay["box"]
     b = tech.bonuses(tribe)
     pygame.draw.rect(screen, color_of(tribe), (bx + 22, by + 18, 6, 34), border_radius=2)
-    screen.blit(title_font.render(f"Trésor des {tribe.name}", True, GOLD), (bx + 36, by + 12))
+    screen.blit(title_font.render(f"Le trésor {francais.du_peuple(tribe.name)}", True, GOLD), (bx + 36, by + 12))
     sub = (
         "L'argent pesé : des sicles de métal blanc, pesés à la balance."
         if b.silver

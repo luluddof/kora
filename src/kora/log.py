@@ -93,7 +93,11 @@ class GameLog:
 
     def filtered(self, filt: str, newest_first: bool = True) -> list[LogEntry]:
         if filt == FILTER_ALL:
-            rows = list(self.entries)
+            # LE CALENDRIER N'EST PAS UNE NOUVELLE (2026-12-21, le troisieme
+            # testeur : « L'hiver commence aux pôles ; il gagne l'équateur… »,
+            # deux lignes a chaque saison, remplissaient le Journal) : la barre
+            # dit la saison ; ses lignes restent sous leur filtre (Saisons).
+            rows = [e for e in self.entries if e.kind.value not in CALENDAR_KINDS]
         else:
             rows = [e for e in self.entries if e.kind.value == filt]
         rows.sort(key=lambda e: e.seq, reverse=newest_first)

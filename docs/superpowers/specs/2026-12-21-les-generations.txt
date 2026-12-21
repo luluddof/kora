@@ -537,8 +537,80 @@ calculs. Ici, le texte lit la regle.
 8.7 L'exe : construit a part (.claude/worktrees/_exe/pop), il demarre ; joue par un
   troisieme testeur qui ne connait pas le code, puis par moi (section 9).
 
+10. APRES LE TROISIEME TESTEUR : LE VILLAGE ET LES NAISSANCES (2026-12-21)
+-------------------------------------------------------------------------
+Le rapport : _testeurs/demographie/aveugle3/RAPPORT.txt (D4, D5, D10, D11, D13).
+
+10.1 D4, la fiche du village se contredisait sur le grenier. Cause : trois mesures
+  differentes, aucune etant le creux. La tuile disait le stock du jour (ou
+  « Disette » sous 3 semaines), « Le village aujourd'hui » disait la TAILLE du
+  grenier (« 53 semaines de réserve »), la liste des villages le jour aussi.
+  Changement : render_village.granary_view dit le creux d'avant la recolte
+  (villages.food_low, la verite que le jeu prend pour decider) : « au plus bas :
+  manque 2 sem. », rouge sous 0, orange sous 4. Sa bulle : le creux et quand, le
+  stock du jour et ce que le grenier tient, ce qui gate. La liste des villages
+  (colonne « Grenier au plus bas ») et la jauge des batiments disent le meme
+  creux. « Le village aujourd'hui » ne redit ni le grenier, ni la stabilite.
+  « Florissant » (stabilite >= 75, dit pendant une famine) devient « soudé » : la
+  stabilite est le calme ; la faim a sa tuile.
+10.2 D5, peu de naissances. Mesure (joueur immobile, parties copiees) :
+  - sa partie (an 3, 67 gens) : 52 % d'enfants, femmes de 15 a 44 ans 16 % (22 %
+    d'ordinaire), des trous (personne de 20 a 24 ans) ; 2,2 naissances par an
+    attendues ; en 3 ans 3, 1, 7 nes.
+  - la vieille partie (an 48, 200 gens) : 55 % d'enfants, 16 % de meres ; le
+    grenier manquera 4 semaines au creux, il freine les naissances (x0,36) :
+    2,8 par an attendues ; en 3 ans 1, 5, 9 nes, 83 morts.
+  - une partie neuve : 50 a 57 naissances pour 1000 par an (le monde), juste.
+  Cause : les classes d'une vieille partie (le "demo" sauve, 51 a 55 % d'enfants dans
+  TOUS les peuples, l'effet d'un ancien modele) lues comme des ages
+  (population.from_shares). Changement : une vieille partie prend la structure
+  ordinaire, en gardant l'equilibre de ses adultes ; une troupe garde ses
+  classes (old_classes). Apres : sa partie, 23,9 % de meres, 3,2 naissances par an
+  attendues (4,8 %), en 3 ans 4, 3, 5 nes ; la vieille partie, 3,9 par an
+  attendues malgre le grenier. Le monde de la vieille partie, 8 ans (sonde) :
+  naissances pour 1000 de 21-48 avant a 32-50 apres ; l'an 56, 24 405 gens
+  (24 225 avant). Les parties neuves ne changent pas (empreinte identique).
+  Voulu et garde : un grenier qui manquera au creux freine les naissances (il
+  laisse de quoi remplacer les morts). L'ecran le dit maintenant sur la ligne de
+  la croissance : « surtout −3,7 % : avant la récolte, il manquera 4 sem. de
+  vivres » (render_village.growth_line).
+10.3 D11, la bulle des gens vide apres un chargement. Le compte de l'annee
+  (Tribe.vital) se sauvait deja : le testeur avait ouvert deux parties d'avant ce
+  compte. Joue : la vieille partie, sauvee puis rouverte, dit la meme bulle (« 4
+  nés, 19 morts (12 de faim, ...) »). Une partie qui n'a pas un an de compte dit
+  en plus ce qu'attend la regle : « Attendu en un an, sans famine : environ 6
+  naissances, 3 morts » (villages.year_due).
+10.4 D10, la fiche d'Acheter du grain disait le refus sous « Ce que ça coûte ».
+  Changement : le cout est un prix (« N sicles aux X, pour M vivres », ou le prix
+  du marche quand personne ne vend) ; le refus va sur la ligne du vendeur (« personne à portée
+  n'a de grain de trop », « il faut un trésor ») ; « Pas de disette » ne se redit
+  plus sur la ligne du vendeur. La tuile du grenier n'offre le clic (cadre d'or,
+  « Clic : acheter M vivres aux X... ») que si l'achat se peut ; le conseil « achetez
+  du grain » et la ligne de la faim aussi (decisions.grain_possible, la regle
+  meme). objectifs.village_way_out (pas a moi) garde l'ancien test (un tresor et
+  un partenaire) : a passer a decisions.grain_possible.
+10.5 D13 : « Tous » au Journal ne montre plus les lignes du calendrier
+  (log.GameLog.filtered ; elles restent sous « Saisons »). « Les villages des Utopie » :
+  francais.du_peuple, « Les villages du peuple Utopie » (aussi le pays, le
+  commerce, le tresor, le sous-titre du village).
+10.6 Comment c'est verifie : tests/test_troisieme_testeur.py (10 essais, tous
+  echouent sur l'ancien code ; dans celui du compte, la relecture passait deja,
+  l'attendu manquait) ;
+  test_les_ages (une vieille partie), test_log. Mesure : la sonde du monde, 8 ans
+  sur la vieille partie ; les naissances par an des deux parties copiees.
+  Joue par tools/partie_pilotee.py, 1536 x 864 : la vieille partie (fiche,
+  bulle du grenier, ligne de croissance, liste des villages, fiche d'Acheter du
+  grain, Journal, bulle des gens avant et apres sauvegarde) ; la partie neuve du
+  testeur (tuile rouge « manque 2 sem. », pas de clic, la bulle). Pas joue dans
+  l'exe.
+10.7 Ce qui reste imparfait : les petites bandes d'une vieille partie ont toutes
+  la meme pyramide (ordinary(n) ne tire rien) ; le creux se dit arrondi a la
+  semaine sur la tuile et a 0,1 semaine dans la fiche de Rationner (1 et 1,2) ;
+  la mortalite en paix de la regle (3 morts par an pour 195 gens) parait basse.
+
 
 11. APRES LE TROISIEME TESTEUR : NOURRIR LE VILLAGE (2026-12-21)
+---------------------------------------------------------------
 Le troisieme testeur (aveugle, code gele 09dac5f, sa partie neuve jusqu'a l'an 20)
 a vu son village mourir de faim (23 morts, 23 partis a l'an 18) pendant que ses
 clans portaient 4 769 vivres. Pourquoi la methode ne l'avait pas vu : nos essais
@@ -564,7 +636,7 @@ au grenier » n'existait pas, et l'alerte disait un creux en semaines, pas des v
 11.4 La bulle de « X meurt de faim » dit que ses nombres sont ceux d'un an (« En un
   an : 23 morts de faim, 23 partis ») : le Journal regroupe les semaines de l'annee
   en cours (15) ; les deux etaient vrais, aucun ne disait sur quelle duree.
-11.5 « Achetez du grain » seulement si un achat se ferait (objectifs.can_buy_grain,
-  le prix du geste : grain.quote).
+11.5 « Achetez du grain » seulement si un achat se ferait (la decision meme :
+  decisions.grain_possible, que lisent aussi les conseils de la section 10).
 Essais : tests/test_annees.py (le grenier, la faim en gens, la fondation),
 tests/test_grain.py (le conseil du grain).

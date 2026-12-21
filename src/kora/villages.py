@@ -549,6 +549,19 @@ def births_due(state, band, granary: bool = True) -> float:
     return population.mothers(band) * rate * growth_mult(state, band, granary) / population.MONTHS
 
 
+def year_due(state, tid: int) -> tuple[float, float]:
+    """(naissances, morts en paix) qu'attend en un an la regle (births_due,
+    population.deaths_due), pour tout ce peuple. LA BARRE DU HAUT LE DIT A
+    UNE PARTIE QUI N'A PAS ENCORE UN AN DE COMPTE (2026-12-21, le troisieme
+    testeur : une vieille partie ouverte, la bulle des gens ne disait que
+    « comptées depuis l'ouverture de cette partie »)."""
+    bands = [b for b in state.bands.values() if b.tribe_id == tid]
+    return (
+        population.MONTHS * sum(births_due(state, b) for b in bands),
+        population.MONTHS * sum(population.deaths_due(b) for b in bands),
+    )
+
+
 def month_drift(state, band) -> float:
     """La part de gens qu'un village gagne par mois sans la faim : les
     naissances moins les morts en paix. Lue par le creux du grenier (food_low,
@@ -607,7 +620,7 @@ def growth_causes(state, band) -> dict:
     # Chaque phrase tient sur UNE ligne de la bulle (six lignes en tout).
     left = weeks_left(margin)
     weigh(
-        f"avant la récolte, {left}" if margin < 0.5 else f"avant la récolte, il restera {round(margin)} sem. (sûr : {BIRTH_FULL_WEEKS:.0f})",
+        f"avant la récolte, {left}" if margin < 0.5 else f"avant la récolte, il restera {round(margin)} sem. (il en faut {BIRTH_FULL_WEEKS:.0f})",
         "remplir le grenier (champs, pêche)", food=1.0,
     )
     for what, mult in tech.sources_of(state.tribes[band.tribe_id], "births"):
@@ -873,8 +886,12 @@ def stability(state, site, band=None) -> float:
 
 
 def stability_word(value: float) -> str:
+    """Le mot de la stabilite : le CALME du village, rien d'autre. « Soude »
+    et non plus « florissant » (2026-12-21, le troisieme testeur : « Stabilité
+    77 (florissant) » pendant que ses gens mouraient de faim ; la faim se lit
+    au grenier, la croissance a sa ligne)."""
     if value >= 75:
-        return "florissant"
+        return "soudé"
     if value >= 50:
         return "stable"
     if value >= UNREST:

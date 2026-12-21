@@ -24,7 +24,9 @@ def test_log_keeps_the_last_entries_and_filters():
     combats = log.filtered(LogKind.COMBAT.value)
     assert all(e.kind is LogKind.COMBAT for e in combats)
     assert log.filtered(FILTER_ALL, newest_first=True)[0].text == f"n{total - 1}"
-    assert log.filtered(FILTER_ALL, newest_first=False)[0].text == "n10"
+    # « Tous » sans le calendrier (la barre dit la saison) ; il reste sous son filtre.
+    assert log.filtered(FILTER_ALL, newest_first=False)[0].text == "n11"
+    assert log.filtered(LogKind.SAISON.value, newest_first=False)[0].text == "n10"
 
 
 def test_far_camera_skips_more_land_dots():

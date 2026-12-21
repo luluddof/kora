@@ -710,6 +710,21 @@ La carte du depot (section 4) donne cet ordre en detail.
     partie (le mode de carte) va dans la vue de la sauvegarde
     (partie.view_dict, persist._view_to_json) : elle n'entre pas dans
     l'empreinte (2026-12-04).
+  - UNE VIEILLE PARTIE NE GARDE QUE CE QUI ETAIT VRAI (2026-12-21, le
+    troisieme testeur) : ses classes (le "demo" d'une bande sauvee) venaient d'un modele ou les
+    enfants s'entassaient (55 % partout) ; lues comme des ages, elles
+    laissaient 16 meres pour 100 gens et un quart de naissances de moins,
+    quinze ans durant. population.from_shares donne donc la structure
+    ordinaire (ordinary) et ne garde que l'equilibre des adultes (une guerre
+    qui a pris les hommes se voit) ; une troupe garde ses classes
+    (old_classes). Avant de relire une donnee d'une ancienne version, se
+    demander si elle etait juste ou seulement l'effet d'un ancien defaut ;
+    mesurer sur une vraie vieille partie (les meres, les naissances par an).
+  - UN COMPTE QUI S'ECRIT DANS LA PARTIE SE SAUVE, ET UN TEST LE RELIT
+    (population : Tribe.vital, counted, tally ; Band.tally) : la bulle des
+    gens est la meme avant et apres un chargement. Une partie sans ce compte
+    dit ce qu'attend la regle (villages.year_due), jamais une bulle vide.
+
 4.4 Les savoirs
   - Un savoir qui ne vient que d'un evenement ne vient a personne : lui
     donner aussi un chemin par la vie du peuple (la condition "tame" : le
@@ -801,7 +816,7 @@ La carte du depot (section 4) donne cet ordre en detail.
     sauve ; jamais seulement « N semaines de vivres » au creux.
   - UN CONSEIL EST UN GESTE QUI MARCHE AUJOURD'HUI (meme testeur : « achetez du
     grain » quand personne n'en avait) : il se lit dans ce que le geste dirait
-    (grain.quote -> objectifs.can_buy_grain), jamais dans une condition plus
+    (decisions.grain_possible), jamais dans une condition plus
     large ecrite a cote. Et la ou le joueur a de quoi (les vivres des clans
     pres du village), le geste existe (Deposer au grenier : sites.granary_for).
   - Ce qui AIDE les naissances va dans Bonuses.growth, camp_growth ou
@@ -1049,6 +1064,23 @@ La carte du depot (section 4) donne cet ordre en detail.
     passe. Un test de prevision part aussi de la derniere semaine de
     l'hiver et du printemps maigre, pas seulement de l'automne, et compare
     aux morts que le jeu fait.
+  - LE GRENIER A UNE SEULE VERITE : LE CREUX D'AVANT LA RECOLTE
+    (villages.food_low ; 2026-12-21, le troisieme testeur : « 0 / 4982 ·
+    Disette » et plus bas « Grenier : 53 semaines de réserve », la taille du
+    grenier). C'est celle que le jeu prend pour decider (l'alerte, Rationner,
+    les naissances, l'achat) ; un ecran qui parle du grenier dit CE creux
+    (render_village.granary_view, la liste des villages, la jauge des
+    batiments), jamais les semaines du jour ni la taille du grenier comme une
+    « reserve ». Le jour et la taille : dans la bulle.
+  - LE MOT D'UNE JAUGE DIT CE QU'ELLE MESURE (villages.stability_word : la
+    stabilite, c'est le calme ; « florissant » s'affichait pendant une
+    famine). La faim a sa ligne (le grenier), la croissance la sienne.
+  - LA CROISSANCE DIT SA CAUSE LA PLUS LOURDE SUR SA LIGNE
+    (render_village.growth_line : « surtout −2,7 % : avant la récolte, il
+    manquera 2 sem. de vivres »), par la regle meme (villages.growth_causes) ;
+    les autres dans la bulle. Un pourcentage seul (« −0,6 % ») ne se comprend
+    pas d'une visite a l'autre.
+
 4.6 La diplomatie et la guerre
   - Un tributaire ne rompt pas son serment : il se revolte (guerre.rebel ;
     l'action "revolte", guerre.revolt_verdict), pas avant guerre.oath_left,
@@ -2005,6 +2037,23 @@ La carte du depot (section 4) donne cet ordre en detail.
     (2026-12-13) : le repere APRES l'arret, le MEME clic deux secondes plus
     tard ; regarder seulement l'endroit qu'on a change ne voit pas ce qui
     bouge ailleurs.
+  - UN CLIC N'EST OFFERT QUE S'IL PEUT REUSSIR (2026-12-21, le troisieme
+    testeur : « Disette : clic, acheter du grain », puis « Il faut un
+    trésor ») : le cadre d'or, le « Clic : » et le conseil se fondent sur la
+    regle du geste (grain.quote, decisions.grain_possible), pas sur une
+    partie de ses conditions (un tresor ET un vendeur a portee qui a du grain
+    de trop). Le meme test pour tous les conseils qui nomment un geste
+    (objectifs.village_tips, sim.hunger_line).
+  - « CE QUE ÇA COUTE » DIT UN PRIX, JAMAIS UN REFUS (render_decisions ;
+    decisions._grain_cost) : pourquoi on ne peut pas va sur la ligne de la
+    condition qui manque (« Ce qu'il faut »), une fois.
+  - LE CALENDRIER N'EST PAS UNE NOUVELLE : « Tous » au Journal ne montre pas
+    les lignes des saisons (log.GameLog.filtered ; elles restent sous « Saisons ») ;
+    la barre du haut dit la saison.
+  - LE NOM D'UN PEUPLE APRES UN NOM COMMUN : francais.du_peuple (« Les
+    villages du peuple Utopie ») ; « des {nom} » ne se lit pas pour tous les
+    noms (« des Utopie »).
+
 4.11 Les notes
   - Une date se LIT (la machine, git), jamais ne s'invente ; une regle
     nouvelle va ICI, a son theme ; une note vivante ne cite que des
@@ -2049,17 +2098,17 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   objectifs.py           ~2200 lignes
   theme.py               ~2200 lignes
   sim.py                 ~2100 lignes
+  villages.py            ~1900 lignes
   render_tech.py         ~1900 lignes
-  villages.py            ~1800 lignes
   bands.py               ~1800 lignes
   tech.py                ~1700 lignes
   partie_carte.py        ~1700 lignes
   diplo.py               ~1600 lignes
   layout.py              ~1600 lignes
+  render_village.py      ~1500 lignes
   events_data.py         ~1500 lignes
   battle.py              ~1500 lignes
-  decisions.py           ~1400 lignes
-  render_village.py      ~1400 lignes
+  decisions.py           ~1500 lignes
   chiefs.py              ~1400 lignes
   world.py               ~1400 lignes
   partie_ecrans.py       ~1400 lignes

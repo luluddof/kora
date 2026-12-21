@@ -118,8 +118,8 @@ ETAGE 0  les briques
   francais.py
     Le francais avec ses accents (charte graphique, section 3).
     fonctions : case_like, convert, needs, pluriel, nombre, accorde, elide,
-      de, que, le, de_le, maj, lieues, a_lieues, au_cap, environ, decimal,
-      signe, relire
+      de, que, le, de_le, du_peuple, maj, lieues, a_lieues, au_cap, environ,
+      decimal, signe, relire
     constantes : MOTS, HOMOGRAPHES, PHRASES, A_AVANT, A_APRES, A_VERBE, APRES,
       NOT_INF, WORD, VOYELLES, CAPS, PLURIELS
 
@@ -319,13 +319,13 @@ ETAGE 4  les savoirs, les gens
       leave, join, split, take_men, mix, vanish, settle, sized, kill,
       record_famine, famine_left, famine_gone, famine_dead, famine_line,
       kill_fighters, wound, lose_wounded, die_at, new_year, monthly,
-      monthly_steps, from_shares, lines
+      monthly_steps, from_shares, old_classes, lines
     constantes : FAMINE_RATE, CLASSES, NAMES, ADULT, ELDER, AGES, MOTHER_END,
       MONTHS, BIRTHS_NOMAD, BIRTHS_VILLAGE, WIVES, BOYS, DEATHS, MILLION,
       INFANT_DRAWS, LEVY_MAX, LEVY_YOUNG, ACTIVE_NORM, HEAL, WOUND_DEATH,
       FAMINE_WEIGHTS, FAMILIES, ARRIVALS, FAMILY, RISK, ORDINARY_GROWTH,
-      PYRAMID, COUNTS, YEAR, CAUSES, CAUSES_SAID, FAMINE_MEMORY, CRAFT_SEX,
-      CRAFT_WORKERS, SEX_WORD
+      PYRAMID, COUNTS, YEAR, CAUSES, CAUSES_SAID, FAMINE_MEMORY, OLD_SEXES,
+      CRAFT_SEX, CRAFT_WORKERS, SEX_WORD
 
 
 ETAGE 5  LES SYSTEMES
@@ -565,12 +565,12 @@ ETAGE 5  LES SYSTEMES
     fonctions : stock_weeks, store_weeks, rot_mult, harvest_in, sow_in,
       weeks_to_harvest, note_forage, food_outlook, spare, food_low,
       low_if_rationed, ration_weeks, low_unrationed, low_with, weeks_left,
-      hunger_toll, granary_growth, growth_mult, births_due, month_drift,
-      year_growth, growth_causes, crowd_share, fever_risk, fever_years,
-      fever_line, crowd_growth, herd_mult, food_mult, winter_famine_mult,
-      yield_mult, wall_parts, defense_parts, defense_mult, winter_prestige,
-      loyalty_parts, nearest_village, stability_parts, stability,
-      stability_word, stability_growth, fertility, land_profile,
+      hunger_toll, granary_growth, growth_mult, births_due, year_due,
+      month_drift, year_growth, growth_causes, crowd_share, fever_risk,
+      fever_years, fever_line, crowd_growth, herd_mult, food_mult,
+      winter_famine_mult, yield_mult, wall_parts, defense_parts, defense_mult,
+      winter_prestige, loyalty_parts, nearest_village, stability_parts,
+      stability, stability_word, stability_growth, fertility, land_profile,
       choose_fields, hands_mult, field_hands_mult, hands_gain,
       expected_harvest, crop_weeks, sow, harvest, found_block, farmland_near,
       propose_name, found, seat_chiefs, ai_oath, found_preview, leave_block,
@@ -734,11 +734,11 @@ ETAGE 5  LES SYSTEMES
     LES DECISIONS (l'onglet Decisions, a la Crusader Kings 3, Europa
     Universalis 5, Victoria 3 ; sa demande du 2026-11-10).
     classes : Decision
-    fonctions : forget, swap_memo, resting, rationing, seize, game_map,
-      nearest_game_steps, targets_of, pick_target, needs, status, block, take,
-      hunt_feeds, food_advice, warm_hunt, food_advice_steps, possible_count,
-      soudure_alert, monthly, monthly_steps, ai_monthly, ai_monthly_steps,
-      effect_ids, effect_specs
+    fonctions : forget, swap_memo, resting, rationing, grain_possible, seize,
+      game_map, nearest_game_steps, targets_of, pick_target, needs, status,
+      block, take, hunt_feeds, food_advice, warm_hunt, food_advice_steps,
+      possible_count, soudure_alert, monthly, monthly_steps, ai_monthly,
+      ai_monthly_steps, effect_ids, effect_specs
     constantes : WEEKS_PER_YEAR, RATION, LEAN_MARGIN, RATION_GROWTH,
       RATION_STABILITY, RAID_RANGE, ROUTE_REACH, ROUTE_POST, ROUTE_SEIZE,
       ROUTE_RELATION, ROUTE_CASUS_WEEKS, HUNT_RADIUS, HUNT_MIN_MEN,
@@ -1023,14 +1023,13 @@ ETAGE -  l'interface (pygame)
     classes : ChipRow
     fonctions : farmland_spot, chemin, tribe_log_tail, take_news, goal_tech,
       research_idle, next_techs, next_line, treasury_alert, war_news,
-      wars_alert, starved_lately, starved, alertes, village_tips,
-      can_buy_grain, food_state, food_account, band_food, alarm_of,
-      hunger_alarm, waiting_on, wait_words, empty_note, larder_weeks,
-      dip_parts, march_chips, march_redo_steps, march_chips_steps,
-      advice_mark, advice_chips, lift_chip, food_chips, deposit_now,
-      deposit_words, chip_row, food_rows, no_gesture_words, no_gesture_chip,
-      food_count, food_cause, count_words, food_why, alert_rows, advice_rows,
-      collect_rows, village_way_out, clan_way_out
+      wars_alert, starved_lately, starved, alertes, village_tips, food_state,
+      food_account, band_food, alarm_of, hunger_alarm, waiting_on, wait_words,
+      empty_note, larder_weeks, dip_parts, march_chips, march_redo_steps,
+      march_chips_steps, advice_mark, advice_chips, lift_chip, food_chips,
+      deposit_now, deposit_words, chip_row, food_rows, no_gesture_words,
+      no_gesture_chip, food_count, food_cause, count_words, food_why,
+      alert_rows, advice_rows, collect_rows, village_way_out, clan_way_out
     constantes : CAMP_TECH, VILLAGE_TECH, SETTLE_TECH, MAX_ALERTS, GRAVITY,
       LAND_LOOK, PATH_SEEN, CAMP_ENDS, NEXT_TECHS, WAR_NEWS, DEAD_TOLD,
       FED_AGAIN, SHORT_FOOD, FOOD_TONES, AIM_GRAIN, FOOD_ROWS, FOOD_LINE
@@ -1283,10 +1282,10 @@ ETAGE -  l'interface (pygame)
       - le rapport de bataille : les deux camps, le moral passe par passe.
     Les *_layout sont des fonctions pures (tests) ; le reste dessine.
     fonctions : glyph, medal, found_layout, found_hit, draw_found,
-      village_layout, village_hit, draw_village, numbers_mult, growth_rows,
-      battle_layout, draw_battle
+      village_layout, village_hit, draw_village, numbers_mult, granary_view,
+      growth_line, growth_rows, today_rows, battle_layout, draw_battle
     constantes : WARN, CARD, STATUS_LABEL, PAGES, CHARGE_ORDER, RATE_TEXT,
-      CRAFT_CARD
+      CRAFT_CARD, GRANARY_SAFE, GROWTH_SAID
 
   render_wars.py
     L'ARMEE ET LES GUERRES, un seul grand ecran (onglet Guerre ; touche A :
@@ -2057,6 +2056,8 @@ ETAGE -  l'interface (pygame)
                               joueur (les testeurs de la 0.34,
   test_tick.py                Le pas du monde (sim.tick) : une partie neuve,
                               quatre semaines sans planter,
+  test_troisieme_testeur.py   APRES LE TROISIEME TESTEUR AVEUGLE : LE VILLAGE
+                              ET LES NAISSANCES (2026-12-21,
   test_troupeau.py            Le troupeau de la steppe : ses conditions, l'IA,
                               les semaines de steppe, la
   test_tutoriel.py            Le tutoriel (tutoriel.py, render_tutoriel.py) :

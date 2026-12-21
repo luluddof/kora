@@ -281,6 +281,13 @@ def de_le(groupe: str) -> str:
     return "de " + groupe
 
 
+def du_peuple(nom: str) -> str:
+    """« du peuple Utopie » : le nom d'un peuple apres un nom commun, juste
+    quel que soit ce nom (2026-12-21, le troisieme testeur : « Les villages
+    des Utopie » ; « des Kora » se lit, « des Utopie » non)."""
+    return f"du peuple {nom}"
+
+
 def maj(texte: str) -> str:
     """La premiere lettre en majuscule : "le clan" -> "Le clan"."""
     return texte[:1].upper() + texte[1:]

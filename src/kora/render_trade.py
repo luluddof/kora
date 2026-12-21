@@ -204,7 +204,7 @@ def draw_trade(r, state, ui) -> None:
     _frame(r, lay["box"])
     bx, by, bw, bh = lay["box"]
     pygame.draw.rect(screen, color_of(tribe), (bx + 22, by + 18, 6, 34), border_radius=2)
-    screen.blit(title_font.render(f"Commerce des {tribe.name}", True, GOLD), (bx + 36, by + 12))
+    screen.blit(title_font.render(f"Le commerce {francais.du_peuple(tribe.name)}", True, GOLD), (bx + 36, by + 12))
     used, cap = goods.convoys_used(state, state.viewer), goods.convoys(state, state.viewer)
     sub = f"Accords commerciaux : {len(partners)}  ·  convois de porteurs {used}/{cap} (1, +1 par village, +2 par Place d'échange)"
     theme.text(screen, sub, r.tiny, NOTE, (bx + 38, by + 42), bw - 240)
