@@ -482,6 +482,7 @@ def band_summary(state: GameState, band_id: int) -> dict | None:
         "clan": band.kind != "armee" and not band.village and band.leader is not None and not chiefs.is_chief_band(state, band),
         "force": band_force(state, band),
         "obeys": chiefs.obeys(state, band),
+        "win_back": "" if chiefs.obeys(state, band) else chiefs.win_back(state, band),
         "hunger": hunger,
         "hunger_text": hunger_line(state, band, hunger),
         "site": sites.site_lines(state, sites.own_site_at(state, band))
@@ -589,7 +590,7 @@ def band_slot_order(info: dict) -> str:
     if info.get("retreating"):
         return f"En repli : pas d'ordre avant l'arrivée (environ {info['retreat_weeks']} sem.)."
     if not info.get("obeys", True):
-        return "Indocile : ce clan n'obéit plus. Rapprochez le chef ou honorez-le."
+        return f"Indocile : ce clan n'obéit plus ; {info.get('win_back') or 'honorez-le'}."
     return ""
 
 
@@ -726,6 +727,13 @@ def _note_spotted_enemies(state: GameState) -> None:
             seen.add(band.tribe_id)
             tribe = state.tribes.get(band.tribe_id)
             name = tribe.name if tribe else "ennemie"
+            if tribe is not None and civ_of(state, tribe) == civ_of(state, state.tribes[me]):
+                # UN CLAN DES NOTRES N'EST PAS UN INCONNU (2026-12-21) : le
+                # depart d'un clan s'est deja dit (chiefs.secede) ; celui d'un
+                # peuple frere se nomme.
+                if tribe.origin != me:
+                    note(state, LogKind.DECOUVERTE, f"Les {name}, nés d'un peuple frère, vivent près des vôtres.", to=me)
+                continue
             note(state, LogKind.DECOUVERTE, f"Des {name} ont été aperçus.", to=me)
 
 
@@ -933,6 +941,7 @@ def remove_dead_bands(state: GameState) -> None:
         for me in humans(state):
             if me != band.tribe_id and is_visible(state, band.position, me):
                 note(state, LogKind.COMBAT, f"Une {what} {name} a été détruite.", where=band.position, to=me)
+        familles.camp_lost(state, band)
         population.bury(state, band)
         del state.bands[bid]
         if band.village:

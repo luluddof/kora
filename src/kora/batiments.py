@@ -82,6 +82,8 @@ class Building:
     level_needs: tuple = ()
     # Le nom de chaque niveau, s'il change (la palissade doublee...).
     titles: tuple = ()
+    # Fini, il se dit « achevé », accorde a son nom.
+    done: str = "achevé"
     # Un batiment qu'on enchaine (logements, fosses) : presque le meme prix
     # a chaque niveau.
     chain: bool = False
@@ -99,16 +101,16 @@ BUILDINGS = {
     for b in (
         # Les logements.
         Building("huttes", "Huttes de branchages", "Des perches, des branches et des peaux : un abri vite monté pour une famille.",
-                 "", 0.5, 3, "camp", 1, 30, "logements", chain=True),
+                 "", 0.5, 3, "camp", 1, 30, "logements", chain=True, done="achevées"),
         Building("maisons", "Maisons de terre", "Des murs de terre et de clayonnage, un toit de chaume : on y passe l'hiver au chaud.",
-                 "maisons", 1.2, 5, "hutte", 1, 20, "logements", chain=True),
+                 "maisons", 1.2, 5, "hutte", 1, 20, "logements", chain=True, done="achevées"),
         Building("maison_longue", "Maison longue", "Une grande maison de bois pour plusieurs familles.",
-                 "maisons", 4, 10, "village", 2, 4, "logements"),
+                 "maisons", 4, 10, "village", 2, 4, "logements", done="achevée"),
         # Les vivres et les reserves.
         Building("fosses", "Fosses à grain", "Des fosses tapissées d'argile, scellées : le grain s'y garde.",
-                 "", 0.8, 3, "cache", 1, 6, "vivres", chain=True),
+                 "", 0.8, 3, "cache", 1, 6, "vivres", chain=True, done="achevées"),
         Building("sechoir", "Claies de séchage", "Des claies au vent et à la fumée : viande et poisson ne pourrissent plus.",
-                 "", 0.6, 3, "herbes", 1, 3, "vivres"),
+                 "", 0.6, 3, "herbes", 1, 3, "vivres", done="achevées"),
         Building("grenier", "Grenier surélevé", "Sur pilotis, à l'abri des rats et de l'eau.",
                  "", 3, 8, "grenier", 2, 3, "vivres", level_needs=("greniers", "greniers")),
         Building("enclos", "Enclos", "Des haies d'épineux où l'on garde les bêtes.",
@@ -120,25 +122,25 @@ BUILDINGS = {
                  "palissade", PALISADE_COST_WEEKS, PALISADE_WEEKS, "palissade", 0, 3, "defense",
                  level_needs=("", "enceintes"), titles=("Palissade", "Double palissade", "Palissade et fossé")),
         Building("tour", "Tour de guet", "Une tour de rondins d'où l'on voit venir.",
-                 "guetteurs", 2, 6, "tour", 1, 2, "defense"),
+                 "guetteurs", 2, 6, "tour", 1, 2, "defense", done="achevée"),
         Building("guerriers", "Maison des guerriers", "Là où les jeunes gens apprennent la guerre.",
-                 "palissade", 3, 8, "armee", 2, 2, "defense"),
+                 "palissade", 3, 8, "armee", 2, 2, "defense", done="achevée"),
         # Le peuple et ses morts.
         Building("foyer", "Foyer commun", "Un grand feu au milieu du village, où l'on se retrouve le soir.",
                  "", 0.8, 4, "feu", 1, 2, "peuple"),
         Building("autel", "Autel des ancêtres", "La pierre où l'on parle aux morts du clan.",
                  "rites", 2, 6, "totem", 1, 2, "peuple", level_needs=("ancetres",)),
         Building("pierre", "Pierre levée", "Une pierre dressée que l'on voit de loin.",
-                 "megalithes", 6, 16, "menhir", 2, 3, "peuple", titles=("Pierre levée", "Deux pierres levées", "Alignement")),
+                 "megalithes", 6, 16, "menhir", 2, 3, "peuple", titles=("Pierre levée", "Deux pierres levées", "Alignement"), done="achevée"),
         Building("conseil", "Maison du conseil", "La grande maison où le chef et les anciens tiennent conseil.",
-                 "chefferie", 7, 18, "chef", 3, 1, "peuple"),
+                 "chefferie", 7, 18, "chef", 3, 1, "peuple", done="achevée"),
         Building("monument", "Grand monument", "Un tertre de pierres dressées, que l'on élève étape après étape pendant les grands travaux.",
                  "", 2, 8, "dolmen", 0, 6, "peuple"),
         # Les metiers et les echanges.
         Building("atelier", "Ateliers", "Des abris où potiers, tisserands et tailleurs travaillent côte à côte.",
-                 "poterie", 3, 8, "poterie", 1, 3, "metiers"),
+                 "poterie", 3, 8, "poterie", 1, 3, "metiers", done="achevés"),
         Building("place", "Place d'échange", "Une place où les porteurs des voisins étalent leurs biens.",
-                 "echanges", 3, 8, "balance", 2, 2, "metiers"),
+                 "echanges", 3, 8, "balance", 2, 2, "metiers", done="achevée"),
     )
 }
 BUILD_ORDER = tuple(BUILDINGS)
@@ -594,7 +596,7 @@ def advance_works(state, site, band) -> None:
         if bid == "palissade" and n == 1:
             text = f"{name(site)} : la palissade est debout."
         elif n == 1:
-            text = f"{name(site)} : {BUILDINGS[bid].name.lower()} achevé{'es' if BUILDINGS[bid].name.endswith('s') else ''}."
+            text = f"{name(site)} : {BUILDINGS[bid].name.lower()} {BUILDINGS[bid].done}."
         else:
             text = f"{name(site)} : {title_of(bid, n).lower()}, niveau {n}."
         villages._note(state, LogKind.SURVIE, text, site.hex, to=band.tribe_id)

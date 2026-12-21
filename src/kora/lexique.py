@@ -54,16 +54,16 @@ def define(key: str) -> str:
     if key == "attachement":
         return (
             "Attachement : ce qui tient un clan à votre tribu, de 0 à 100. "
-            f"Sous {chiefs.OBEY:.0f}, il devient indocile et n'obéit plus ; "
-            f"sous {chiefs.LEAVE:.0f}, il peut quitter la tribu. "
-            f"Le chef tout proche le fait monter, et l'honorer le monte de {chiefs.HONOR_GAIN:.0f} "
-            f"(contre {chiefs.HONOR_COST} de prestige)."
+            f"À {chiefs.FAITHFUL:.0f} et plus, il est fidèle et ne part pas ; "
+            f"sous {chiefs.OBEY:.0f}, il n'obéit plus ; sous {chiefs.LEAVE:.0f}, il s'en va. "
+            f"L'honorer le monte de {chiefs.HONOR_GAIN:.0f} (contre {chiefs.HONOR_COST} de prestige). "
+            "Une fois le chef au village, un clan resté nomade s'éloigne d'année en année, "
+            "moins vite près du village."
         )
     if key == "emprise":
         return (
             "Emprise du chef : jusqu'où porte sa parole, en lieues autour de son clan "
-            "(les savoirs l'allongent). Un clan plus loin devient indépendant plus vite ; "
-            "à 100 % d'indépendance, il part fonder son propre peuple."
+            "(les savoirs l'allongent). Un clan plus loin s'attache moins."
         )
     raise KeyError(key)
 
@@ -78,7 +78,7 @@ def brief(key: str) -> str:
     if key == "renommee":
         return "Renommée : la gloire d'un meneur (guerre, succession)."
     if key == "attachement":
-        return f"Attachement : de 0 à 100 ; sous {chiefs.LEAVE:.0f}, le clan peut partir."
+        return f"Attachement : de 0 à 100 ; fidèle à {chiefs.FAITHFUL:.0f}, il n'obéit plus sous {chiefs.OBEY:.0f}."
     if key == "emprise":
         return "Emprise du chef : jusqu'où porte sa parole, en lieues."
     raise KeyError(key)

@@ -1216,6 +1216,11 @@ def icon_button(surf, rect, icon_key: str, on: bool = True, hover: bool = False,
 # --- barres, pastilles, infobulles ---------------------------------------------------------------
 
 
+# LE RISQUE DE PERDRE UN CLAN (chiefs.risk, 0 a 3) : une couleur, partout la
+# meme (sa jauge, l'onglet Tribu, son jeton).
+RISK_COLORS = (C.bon, C.ocre_jaune, C.alerte, C.mauvais)
+
+
 def bar(surf, rect, frac: float, color=None, back=None, marks=()) -> None:
     """Une rainure sombre remplie de pigment (attachement, stabilite...)."""
     x, y, w, h = (int(v) for v in rect)

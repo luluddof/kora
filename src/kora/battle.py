@@ -737,7 +737,7 @@ def _end_steps(state, bt, a: Side, d: Side, broken: Side, outcome: str):
         if loser.kind != "armee":
             civilians = max(0, loser.population - int(population.men_force(loser)))
             taken = int(math.floor(rate * FAMILIES_CAUGHT * civilians + 0.5))
-            caught += population.kill(loser, taken, population.FAMILIES)
+            caught += population.kill(loser, taken, population.FAMILIES, population.FOUGHT)
         pursuit = caught
     # Les blesses laisses sur le terrain.
     for b in lose.bands:
@@ -768,7 +768,7 @@ def _end_steps(state, bt, a: Side, d: Side, broken: Side, outcome: str):
                 # Aucun parent proche : les derniers se perdent dans le pays.
                 familles.leave(state, loser, loser.population)
         elif loser.population > 0:
-            population.kill(loser, loser.population)
+            population.kill(loser, loser.population, why=population.FOUGHT)
         population.vanish(loser)
         loser.retreating = False
         loser.path = []

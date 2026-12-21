@@ -33,7 +33,7 @@ from __future__ import annotations
 
 from src.kora import francais, learning, points, sites, tech, villages
 from src.kora import chiefs, diplo, guerre, money, siege, situations
-from src.kora import decisions, grain, population, systems, troupes
+from src.kora import decisions, events, grain, population, systems, troupes
 from src.kora.bands import (
     FORAGE_RADIUS, LEAN_HORIZON, costs_of, emptied, food_verdict, food_warning, forage_hexes, forecast, forecast_rev, margin_weeks, provisions,
     short_now, roads_of, stock_max, stock_sense, tight_later, unit_word,
@@ -1042,7 +1042,9 @@ def _band_food(state, band) -> dict | None:
         tone, note = "alerte", "juste l'hiver prochain"
     else:
         tone = "bon"
-        if prov["winter_in"] is None:
+        if prov.get("home"):
+            note = "mangera au village"
+        elif prov["winter_in"] is None:
             note = "la collecte suffit"
         elif walk:
             note = "passe l'hiver là-bas"
@@ -1160,6 +1162,8 @@ def _food_line(state, band, prov, verdict, record) -> str:
         if why:
             return f"{why[:1].upper()}{why[1:]}."
         return food_cause(prov, it, walk)["sentence"] + "."
+    if prov.get("home"):
+        return "Ses vivres entreront au grenier du village."
     if tight_later(prov):
         return f"L'hiver prochain : au plus bas environ {prov['low']} vivres ({situations.low_when(prov, short=False)})."
     if prov["winter_in"] is None:
@@ -1529,6 +1533,8 @@ def food_rows(state, band, prov, verdict, tips, record="") -> list:
         rows.append((f"{there}vide dans {out} sem.{situations.when_empty(prov, clan, short=True)}", "alerte" if verdict == "vide" else "info"))
     elif verdict == "juste":
         rows.append((f"{there}à la limite : au plus bas {prov['low']} ({low_at})", "alerte"))
+    elif prov.get("home"):
+        rows.append(("Il va vivre au village : ses vivres entreront au grenier", "bon"))
     elif prov["winter_in"] is not None:
         rows.append((f"{there}passe l'hiver : au plus bas {prov['low']} ({low_at})", "bon"))
     else:
@@ -1962,6 +1968,7 @@ def _empty_words(prov: dict) -> str:
 def _alertes(state, tribe) -> list[dict]:
     tid = tribe.id
     out = []
+    leaving = []
     for band in sorted(state.bands.values(), key=lambda b: b.id):
         if band.tribe_id != tid or band.population <= 0:
             continue
@@ -2065,8 +2072,20 @@ def _alertes(state, tribe) -> list[dict]:
                 "key": f"faim:{band.id}", "text": starved(state, band, "", f"{what} {francais.de(who)}"), "tone": "alerte", "icon": "famine",
                 "action": f"tribe_see:{band.id}", "order": (3, 0.0), "tip": FED_AGAIN,
             })
-        if not chiefs.is_chief_band(state, band) and band.kind != "armee" and band.loyalty < chiefs.LEAVE:
-            out.append({"key": f"part:{band.id}", "text": f"Le clan {francais.de(who)} veut partir", "tone": "danger", "icon": "tribu", "action": "tab_tribu"})
+        if not chiefs.is_chief_band(state, band) and band.kind != "armee":
+            clan = chiefs.clan_view(state, band)
+            if clan["risk"] >= 3 and not events.waits_for(state, "clan_depart", band.id):
+                leaving.append((clan["months"] if clan["months"] is not None else 0, band.id, who, clan["when"]))
+    if len(leaving) == 1:
+        _m, bid, who, when = leaving[0]
+        out.append({"key": f"part:{bid}", "text": f"Le clan {francais.de(who)} {when or 'veut partir'}", "tone": "danger", "icon": "tribu", "action": "tab_tribu"})
+    elif leaving:
+        # Une ligne pour tous (une chose, un endroit) ; qui et quand : l'onglet.
+        leaving.sort()
+        out.append({
+            "key": "part", "text": f"{len(leaving)} clans vont partir", "tone": "danger", "icon": "tribu", "action": "tab_tribu",
+            "tip": " · ".join(f"{who} : {when or 'veut partir'}" for _m, _b, who, when in leaving),
+        })
     # « Aucun savoir à l'étude » n'est plus une alerte (2026-12-20, une chose,
     # un endroit) : le bouton « Choisir un savoir » de la barre le dit.
     if treasury_alert(state):

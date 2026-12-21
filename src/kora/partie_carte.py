@@ -304,9 +304,13 @@ def first_player_band(state):
 def refresh_selection(state, selected):
     # None = rien de selectionne, voulu par le joueur : un clic sur la carte
     # montre alors la case sans deplacer personne. Une bande disparue
-    # (reunie, detruite, partie) passe la selection a une autre bande.
+    # (reunie, detruite, partie) passe la selection a celle qu'elle a
+    # rejointe (un clan entre au village), sinon a une autre.
     if selected is None or (selected in state.bands and state.bands[selected].tribe_id == state.viewer):
         return selected
+    joined = state.__dict__.get("_joined", {}).get(selected)
+    if joined in state.bands and state.bands[joined].tribe_id == state.viewer:
+        return joined
     return first_player_band(state)
 
 
@@ -1110,7 +1114,7 @@ class MapInput:
         if band is None:
             return False
         if not chiefs.obeys(self.state, band):
-            self.toast(orders.INDOCILE + " : rapprochez le chef ou honorez le clan.")
+            self.toast(f"{orders.INDOCILE} : {chiefs.win_back(self.state, band)}.")
             return False
         if band.village:
             self.toast("Un village ne bouge pas : formez une bande [S] pour partir.")

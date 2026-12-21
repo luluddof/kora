@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 
 from src.kora import francais
 from src.kora import points
-from src.kora import approach, battle, chiefdom, chiefs, confed, events, goods, influence, money, systems, tech
+from src.kora import approach, battle, chiefdom, chiefs, confed, events, goods, influence, money, population, systems, tech
 from src.kora.log import LogKind
 # Les donnees (contacts, relations, pactes, routes) : types.py.
 from src.kora.types import Diplomacy, Mod, Pact, TradeRoute  # noqa: F401
@@ -65,6 +65,7 @@ MOD_TEXT = {
     "cadeau": ("Vos cadeaux", "Leurs cadeaux", 1.0),
     "meme_souche": ("Même souche", "Même souche", 0.2),
     "separation": ("Séparation", "Séparation", 0.5),
+    "en_freres": ("Quittés en frères", "Quittés en frères", 0.2),
     "trahison": ("Vous les avez trahis", "Ils vous ont trahis", 0.4),
     "reputation": ("Votre réputation de traître", "Leur réputation de traîtres", 0.3),
     "mariage": ("Mariages entre vos chefs", "Mariages entre vos chefs", 0.3),
@@ -1334,7 +1335,7 @@ def invite(state, actor: int, band_id: int) -> str:
     tribe.prestige -= INVITE_COST
     who = band.leader.name if band.leader else "ce clan"
     if state.story_rng.random() < invite_chance(state, actor, band):
-        band.tribe_id = actor
+        population.change_people(state, band, actor)
         band.loyalty = 55.0
         band.order = stay_order()
         band.path = []
@@ -1361,7 +1362,7 @@ def absorb(state, actor: int, target: int) -> None:
     partie de ses savoirs."""
     for band in state.bands.values():
         if band.tribe_id == target:
-            band.tribe_id = actor
+            population.change_people(state, band, actor)
             band.order = stay_order()
             band.path = []
             band.loyalty = 55.0

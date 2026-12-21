@@ -73,8 +73,9 @@ BAND_ICONS = {
     "army": "armee",
 }
 # Repliee, l'attachement d'un clan ne se montre que sous cette valeur (il
-# n'obeit plus a chiefs.OBEY, 40, et peut partir a chiefs.LEAVE, 20).
-ATTACH_SHOWN = 60
+# n'est plus fidele), ou s'il part dans tant de mois (chiefs.clan_view).
+ATTACH_SHOWN = chiefs.FAITHFUL
+LEAVES_SHOWN = 36
 # Ce qu'il faut a la colonne de gauche au-dessus de la fiche : le chemin du
 # premier village, plie (render_objectifs._draw_goal), et une alerte.
 COLUMN_MIN = 120
@@ -186,7 +187,7 @@ def threat(state, band, info) -> dict | None:
     if info.get("retreating"):
         return {"text": f"En repli : pas d'ordre avant {info['retreat_weeks']} sem."}
     if not info.get("obeys", True):
-        return {"text": "Indocile : rapprochez le chef ou honorez-le."}
+        return {"text": f"Indocile : {info.get('win_back') or 'honorez-le'}."}
     view = objectifs.band_food(state, band)
     if view is None:
         return None
@@ -453,7 +454,8 @@ def _bars(r, state, got, lay, tips) -> None:
     """LES JAUGES (render.band_gauges) et leur bulle : deux lignes."""
     band, open_ = got["band"], got["open"]
     gauges = got["view"][2]
-    if not open_ and band.loyalty >= ATTACH_SHOWN:
+    clan = next((g["clan"] for g in gauges if g.get("clan")), None)
+    if not open_ and clan and clan["loyalty"] >= ATTACH_SHOWN and (clan["months"] is None or clan["months"] > LEAVES_SHOWN):
         gauges = [g for g in gauges if g["label"] != "Attachement"]
     x, y, w, h = lay["bars"]
     gap = 14
@@ -502,22 +504,20 @@ def _gauge_tip(band, g) -> list:
     if g.get("rows"):
         return _food(g["rows"][:TIP_ROWS])
     if g["label"] == "Attachement":
-        now, rule = chiefs_words(band)
+        now, rule = chiefs_words(g["clan"])
         return [(now, C.os, "mini"), (rule, C.lin, "mini")]
     return _lines(g["tip"], C.lin) if g.get("tip") else []
 
 
-def chiefs_words(band) -> tuple[str, str]:
-    """L'attachement d'un clan, en deux lignes : ce qu'il fait a cette
-    valeur, et la regle."""
-    loy = band.loyalty
-    if loy < chiefs.LEAVE:
-        now = "Il peut quitter la tribu."
-    elif loy < chiefs.OBEY:
-        now = "Il n'obéit plus à vos ordres."
-    else:
-        now = "Il obéit à vos ordres."
-    return now, f"Sous {chiefs.OBEY:.0f}, il n'obéit plus ; sous {chiefs.LEAVE:.0f}, il peut partir."
+def chiefs_words(clan: dict) -> tuple[str, str]:
+    """L'attachement d'un clan (chiefs.clan_view), en deux lignes : ce qu'il
+    fait, et quand il part ; et la regle."""
+    now = "Il n'obéit plus à vos ordres" if clan["loyalty"] < chiefs.OBEY else "Il obéit à vos ordres"
+    if clan["when"]:
+        now += f" ; il {clan['when']}"
+    elif clan["loyalty"] >= chiefs.FAITHFUL:
+        now += " et ne part pas"
+    return now + ".", f"Fidèle à {chiefs.FAITHFUL:.0f}, il ne part pas ; sous {chiefs.OBEY:.0f}, il n'obéit plus."
 
 
 def _food(rows) -> list:

@@ -310,8 +310,8 @@ STEPS = (
     Step(
         "village", "Vers le village",
         "Après quelques années, les savoirs du néolithique (la sédentarité, les semailles) permettent de "
-        "fonder un village (V, sur un campement) : un tournant. Vos clans nomades prendront alors leur "
-        "indépendance, et viendront les champs, les métiers, le commerce, la guerre.",
+        "fonder un village (V, sur un campement) : un tournant. Vos clans nomades s'en éloigneront alors "
+        "peu à peu, et viendront les champs, les métiers, le commerce, la guerre.",
     ),
     Step(
         "fin", "À vous",

@@ -67,7 +67,7 @@ def test_a_clan_without_room_waits_in_line_and_keeps_its_march(monkeypatch):
     st = _tribe()
     monkeypatch.setattr(peoples, "MAX_LIVING_TRIBES", 1)
     far = st.bands[3]
-    far.autonomy = 99.5
+    far.autonomy, far.loyalty = 99.5, 45.0
     assert bands.set_goto(st, 3, offset_to_axial(66, 15))
     st.tick_count = 4
     chiefs.monthly(st)
@@ -76,7 +76,7 @@ def test_a_clan_without_room_waits_in_line_and_keeps_its_march(monkeypatch):
     # secede l'arretait chaque mois (et coupait un repli) : il garde sa marche.
     assert far.path, "sa marche n'est plus coupée chaque mois"
     assert any("le monde est plein" in e.text for e in st.log.entries)
-    assert "attend une place (1er" in chiefs.band_lines_extra(st, far)[1]
+    assert "attend une place pour partir (1er" in chiefs.band_lines_extra(st, far)[1]
     st.tick_count = 8
     chiefs.monthly(st)
     assert far.waits_since == 4, "il garde son rang"
@@ -84,25 +84,21 @@ def test_a_clan_without_room_waits_in_line_and_keeps_its_march(monkeypatch):
 
 def test_the_clan_sheets_never_promise_a_departure_in_zero_months(monkeypatch):
     """Le panneau des clans disait "depart dans ~0 mois" d'un clan qui attend
-    une place : ses deux fiches disent la meme phrase (chiefs.autonomy_text)."""
+    une place : ses deux fiches disent la meme phrase (chiefs.departure_text)."""
     st = _tribe()
     far = st.bands[3]
-    far.autonomy = 40.0
+    far.autonomy, far.loyalty = 40.0, 45.0
     # "environ", jamais "~" (on lisait "-20 mois" : 2026-12-03).
-    assert "départ dans environ" in chiefs.autonomy_text(st, far) and "environ 0 mois" not in chiefs.autonomy_text(st, far)
-    assert "~" not in chiefs.autonomy_text(st, far)
-    monkeypatch.setattr(chiefs, "autonomy_rate", lambda state, band: 0.0)
-    assert chiefs.autonomy_text(st, far) == "indépendance 40 % (elle ne grandit plus)"
-    monkeypatch.undo()
-    far.autonomy = 100.0
-    assert chiefs.autonomy_text(st, far) == "indépendance 100 % : prêt à partir"
+    said = chiefs.departure_text(st, far)
+    assert said.startswith("part dans environ ") and "~" not in said and " 0 " not in said
+    far.loyalty, far.autonomy = 45.0, 99.9
+    assert chiefs.departure_text(st, far) == "part ce mois-ci"
     monkeypatch.setattr(peoples, "MAX_LIVING_TRIBES", 1)
-    far.autonomy = 99.5
     st.tick_count = 4
     chiefs.monthly(st)
     st.tick_count = 16
-    text = chiefs.autonomy_text(st, far)
-    assert text == "indépendance 100 % : attend une place (1er de la file, depuis 3 mois)"
+    text = chiefs.departure_text(st, far)
+    assert text == "attend une place pour partir (1er de la file, depuis 3 mois)"
     assert text in chiefs.band_lines_extra(st, far)[1], "la fiche de l'unité dit la même chose"
 
 
@@ -130,7 +126,7 @@ def test_the_clan_that_waited_longest_takes_the_first_free_place(monkeypatch):
 def test_nobody_waits_when_the_world_has_room():
     """Sans monde plein, rien ne change : le clan part le mois meme."""
     st = _tribe()
-    st.bands[3].autonomy = 99.5
+    st.bands[3].autonomy, st.bands[3].loyalty = 99.5, 45.0
     st.tick_count = 4
     chiefs.monthly(st)
     assert st.bands[3].tribe_id != 1 and st.bands[3].waits_since == -1
@@ -213,7 +209,7 @@ def test_after_years_without_room_a_clan_joins_a_brother_village(monkeypatch):
     st = _tribe()
     monkeypatch.setattr(peoples, "MAX_LIVING_TRIBES", 1)
     far = st.bands[3]
-    far.autonomy = 99.5
+    far.autonomy, far.loyalty = 99.5, 45.0
     st.tick_count = 4
     chiefs.monthly(st)
     assert far.waits_since == 4

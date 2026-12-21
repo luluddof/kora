@@ -7,12 +7,12 @@ qui contournait le sort, la soudure des decisions de l'IA, le pillage des
 routes, la fete des morts, la relation des cartes, le sens des pastilles, le
 prestige des situations, la memoire des regards."""
 
-from src.kora import ai, chiefs, decisions, diplo, draws, events, learning, situations, tech, turning, villages
+from src.kora import ai, chiefs, decisions, diplo, draws, events, learning, population, situations, tech, turning, villages
 from src.kora.clock import Clock
 from src.kora.events import EVENTS, Instance
 from src.kora.gamestate import GameState
 from src.kora.situations import SPECS
-from src.kora.types import Band, Terrain, Tribe
+from src.kora.types import Band, Season, Terrain, Tribe
 from src.kora.world import MOVE_COST, make_filled_world, offset_to_axial
 from test_decisions import _route_world
 from test_grain import _two
@@ -193,21 +193,34 @@ def test_the_young_leave_only_a_nomad_band():
     assert not events.check(st, inst, ("not_village",))
 
 
-def test_the_village_fever_sends_a_tenth_away_and_they_come_back():
+def test_the_village_fever_sends_a_fifth_away_and_they_come_back():
     st = _plain_state(tribes=(1,))
     st.story = True
     me, _site = _village(st, 1, 1, pop=100, col=20)
+    population.sweep(st)
     n0 = len(st.bands)
     inst = Instance(uid=1, event_id="fievre_village", tribe_id=1, band_id=me.id)
     opt = EVENTS["fievre_village"].options[2]
-    chips = events.summary_chips(st, inst, opt)
-    assert chips[0][0].startswith("10 personnes partent camper")
+    winter = st.world.hex_season(me.position) is Season.HIVER
+    dead = 5 if winter else 2
+    chips = [c[0] for c in events.summary_chips(st, inst, opt)]
+    assert chips[0].startswith(f"{dead} morts") and chips[1] == "20 personnes au loin 8 sem.", chips
     events.resolve(st, inst, 2)
     assert len(st.bands) == n0, "pas de bande nouvelle"
-    assert me.population == 88, me.population
-    due = [s for s in events._book(st).scheduled if s[1] == "fievre_retour"]
-    assert due and due[0][2]["data"]["campeurs"] == 10
-    back = Instance(uid=2, event_id="fievre_retour", tribe_id=1, band_id=me.id, data=dict(due[0][2]["data"]))
+    assert me.population == 80 - dead and population.camped(me) == 20
+    # Ils reviennent seuls : ni partis, ni arrives.
+    st.tick_count = me.away_until
+    villages.update(st)
+    assert me.population == 100 - dead and not me.away
+    row = population.year_row(st, 1)
+    assert row[population.SICK] == row[population.DEAD] == dead and not row[population.CAME] and not row[population.LEFT]
+
+
+def test_the_campers_of_an_old_game_come_back_too():
+    st = _plain_state(tribes=(1,))
+    st.story = True
+    me, _site = _village(st, 1, 1, pop=88, col=20)
+    back = Instance(uid=2, event_id="fievre_retour", tribe_id=1, band_id=me.id, data={"campeurs": 10})
     assert events.summary_chips(st, back, EVENTS["fievre_retour"].options[0])[0] == ("+10 personnes de retour au village", "gain")
     events.resolve(st, back, 0)
     assert me.population == 98

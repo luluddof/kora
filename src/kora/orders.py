@@ -12,14 +12,18 @@ N'importe ni pygame ni render.
 
 from __future__ import annotations
 
-from src.kora import ai_war, battle, chiefs, diplo, francais, ost, places, ravage, sites, villages
+from src.kora import ai_war, batiments, battle, chiefs, diplo, francais, ost, places, points, ravage, sites, villages
 from src.kora.path import astar, travel_weeks
 from src.kora.bands import (
+    HOME_CALL,
     campaign_weeks,
     SPLIT_MIN_POP,
     can_split,
     civ_band_cap,
     civ_band_count,
+    going_home,
+    home_of,
+    home_weeks,
     max_bands_of,
     merge_bands,
     merge_mates,
@@ -51,7 +55,7 @@ def obeys(state, band) -> bool:
 def _mates(state, band) -> int:
     """Bandes que Reunir prendrait (proches, meme genre ; bands.merge_plan :
     pas celles qui marchent sur leur propre ordre)."""
-    if not merge_mates(state, band):
+    if not merge_mates(state, band) and home_of(state, band, HOME_CALL) is None:
         return 0
     _keep, near, far, _away = merge_plan(state, band)
     return len(near) + len(far)
@@ -62,10 +66,18 @@ MATES_AWAY = "Les bandes proches sont en marche : elles gardent leur ordre"
 
 
 def _away_reason(state, band) -> str:
-    """Pourquoi Reunir ne fait rien quand les bandes proches sont toutes en
-    marche sur leur ordre : la seule, nommee ("Le clan de Diar est en marche :
-    il garde son ordre"), sinon MATES_AWAY."""
+    """POURQUOI REUNIR NE FAIT RIEN, LA VRAIE RAISON (2026-12-21, le testeur :
+    « Les bandes proches sont en marche » quand il n'y avait que son village) :
+    la bande proche en marche sur son ordre, nommee ("Le clan de Diar est en
+    marche : il garde son ordre") ; plusieurs, MATES_AWAY ; aucune, et un
+    village plus loin : ou il est, et le geste qui y mene."""
     away = merge_plan(state, band)[3]
+    if not away:
+        home = home_of(state, band)
+        if home is None:
+            return "Aucune bande de votre peuple à 5 lieues"
+        d = points.lieux(state.world, home, band)
+        return f"Aucun clan à 5 lieues ; votre village est à {francais.lieues(d)} : Maj + clic dessus pour y vivre"
     if len(away) != 1:
         return MATES_AWAY
     m = away[0]
@@ -139,10 +151,12 @@ def band_actions(state, band_id: int) -> dict[str, str]:
                 f"Votre civilisation est au complet : {civ_band_count(state, civ)}/{civ_band_cap(state, civ)} "
                 "bandes et villages (tous ses peuples)"
             )
-    alone = "Aucune bande de votre peuple à 5 lieues"
-    if merge_mates(state, band) and not _mates(state, band):
-        alone = _away_reason(state, band)
-    out["merge"] = INDOCILE if not listens else retreat or ("" if _mates(state, band) else alone)
+    if not listens:
+        out["merge"] = INDOCILE
+    elif going_home(state, band):
+        out["merge"] = "Il est déjà en route vers le village"
+    else:
+        out["merge"] = retreat or ("" if _mates(state, band) else _away_reason(state, band))
     tribe = state.tribes.get(band.tribe_id)
     if tribe is not None and tribe.flags.get("isoles", -1) > state.tick_count and not out["merge"]:
         # Le mal qui court (situations.py) : les malades vivent a part.
@@ -217,7 +231,7 @@ def hints(state, band_id: int) -> dict:
         "split": "Deux moitiés, les vivres aussi : menez-en une ailleurs.",
         "next": "Choisir la bande suivante de votre peuple.",
         "chief": "Le chef de la tribu vient mener ce clan (les deux chefs échangent leur place).",
-        "honor": f"{chiefs.HONOR_COST} de prestige : son attachement monte de {chiefs.HONOR_GAIN:.0f}.",
+        "honor": chiefs.honor_text(state, band),
         "deposit": f"Laisse ici tout sauf {sites.KEEP_WEEKS} semaines de vivres.",
         "withdraw": f"Reprend les vivres d'ici, autant que la réserve {francais.de_le(word)} peut en garder.",
         "village": "Fonde un village ici : un grand tournant.",
@@ -255,15 +269,33 @@ def hints(state, band_id: int) -> dict:
     return out
 
 
+def _home_hint(state, band, home) -> str:
+    """Reunir pres du village : y vivre (bands.home_of) ; ce que cela change :
+    la marche, les habitants, les toits qui manqueront."""
+    site = places.site_of(state, home)
+    weeks = home_weeks(state, band, home)
+    if weeks is None:
+        return "Aucun chemin ne mène au village d'ici."
+    after = home.population + band.population
+    lack = after - batiments.housing(site)
+    before, then = home.stock / max(1, home.population), (home.stock + band.stock) / max(1, after)
+    said = f"Il va vivre à {places.name(site)} : {francais.nombre(weeks, 'semaine')} de marche, {home.population} → {after} habitants"
+    if round(before) != round(then):
+        said += f", grenier {before:.0f} → {then:.0f} semaines"
+    return said + (f" ; il manquera {francais.nombre(lack, 'toit')}." if lack > 0 else ".")
+
+
 def merge_hint(state, band) -> str:
     """Reunir [F], au survol : QUI REJOINT QUI, avec les memes mots que la
     nouvelle qui suivra (bands.merge_words ; vu en jouant le 2026-12-08 :
     "la bande d'Ilta rejoint celle-ci" au survol, puis "Le clan de Diar
     rejoint la bande d'Ilta" au journal), les vivres ensemble, et qui vient
     a pied (bands.merge_plan : les memes bandes que merge_bands)."""
-    if not merge_mates(state, band):
+    if not merge_mates(state, band) and home_of(state, band, HOME_CALL) is None:
         return ""
     keep, near, far, away = merge_plan(state, band)
+    if keep.village and far == [band]:
+        return _home_hint(state, band, keep)
 
     def who(b) -> str:
         lead = b.leader.name if b.leader is not None else ""

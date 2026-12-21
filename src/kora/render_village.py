@@ -357,7 +357,9 @@ def draw_found(r, state, ui) -> None:
     costs = [
         "Le village ne marche plus : il se défend sur place",
         "Le grain attire les pillards",
-        "Les fièvres guettent les gros villages",
+        # Ce qu'on perd vraiment en se fixant (2026-12-21, le testeur : rien ne
+        # disait que les clans partiraient) ; seul clan : les fievres.
+        "Vos clans nomades s'éloigneront, puis partiront" if info["clans"] else "Les fièvres guettent les gros villages",
     ]
     for text in gains:
         for k, part in enumerate(_wrap(r.tiny, text, lw - 16)):
@@ -681,8 +683,10 @@ def draw_village(r, state, ui) -> None:
         # Les familles du pays (familles.py) : combien a portee, et ce qui les
         # retient de rejoindre le village.
         rows = [(francais.nombre(band.population, "habitant"), INK)]
-        folk = familles.line(state, band)
-        ui.setdefault("_vtips", []).append((rows + ([(folk, SOFT)] if folk else []), mx, my))
+        for said in (familles.line(state, band), villages.fever_line(state, site, band)):
+            if said:
+                rows.append((said, SOFT))
+        ui.setdefault("_vtips", []).append((rows, mx, my))
     stab_rect = lay["tiles"][-1]
     if _hover(stab_rect, mx, my):
         rows = [(f"Stabilité {stab:.0f} : {villages.stability_word(stab)}", INK)]

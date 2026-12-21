@@ -145,11 +145,16 @@ class Band:
     # Clan : les chefs des clans reunis (anciens) ; groupe pas encore soude.
     notables: list["Person"] = field(default_factory=list, metadata={"decode": _people})
     welded_until: int = 0
-    # Clan nomade d'un peuple fixe : son independance (0 a 100, chiefs.py) ;
+    # Clan nomade d'un peuple fixe : ou il en est de son depart (0 a 100 ; il
+    # n'avance que sous chiefs.FAITHFUL d'attachement) ;
     # a 100 dans un monde plein, la semaine depuis laquelle il attend une
     # place (-1 : il n'attend pas ; le plus ancien part le premier, releve.py).
+    # Et la semaine ou il a quitte le village (ou rejoint ce peuple) : c'est
+    # depuis ce jour qu'il s'eloigne du chef (chiefs.apart_since ; -1 : depuis
+    # le premier village).
     autonomy: float = 0.0
     waits_since: int = -1
+    apart: int = -1
     # QUI SONT SES GENS (population.py, la seule porte) : combien par age
     # (males[a], females[a] : ceux de a ans, donc nes la meme annee) ; vides :
     # la structure ordinaire. `population` en est toujours la somme. Et ses
@@ -157,10 +162,14 @@ class Band:
     males: list[int] = field(default_factory=list)
     females: list[int] = field(default_factory=list)
     wounded: int = 0
-    # Le compte du mois (population._tell) : [nes, morts, dont de faim,
-    # arrives, partis] ; vide : rien. population.sweep le range dans
-    # Tribe.vital.
+    # Le compte du mois (population._tell, BORN... CLAN_GENS) ; vide : rien.
+    # population.sweep le range dans Tribe.vital.
     tally: list[int] = field(default_factory=list)
+    # Ceux qui campent au loin (population.camp_out, la fievre) : [hommes,
+    # femmes] par age, et la semaine de leur retour. Ils sont toujours des
+    # siens, sans etre dans `population`.
+    away: list[list] = field(default_factory=list)
+    away_until: int = 0
     # Les familles du pays (familles.py) : ce qui vient a elle, en milliemes de
     # gens ; les gens venus depuis la derniere ligne du Journal, et sa semaine.
     coming: int = 0
@@ -239,8 +248,8 @@ class Tribe:
     origin: int = 0
     founded: int = 1
     # LES GENS DE L'ANNEE (population.sweep) : une ligne par mois (meme
-    # vide : elle dit que ce mois est compte), gardee un an, [semaine, nes,
-    # morts, dont de faim, arrives, partis] ; ses gens au
+    # vide : elle dit que ce mois est compte), gardee un an, [semaine, puis
+    # population.BORN... CLAN_GENS] ; ses gens au
     # dernier mois range (-1 : jamais) ; ce que des bandes disparues ont note
     # depuis (Band.tally).
     vital: list[list] = field(default_factory=list)

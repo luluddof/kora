@@ -35,6 +35,7 @@ GRAVE = "grave"
 RULES: tuple = (
     # --- le temps, les vivres, la faim -------------------------------------------------
     (r"^(Le printemps|L'été|L'automne|L'hiver|Printemps|Été|Automne|Hiver)\b.* commence", JOURNAL, "la barre dit la saison"),
+    (r"^La fièvre est passée", JOURNAL, "ils reviennent comme prévu ; le nombre d'habitants"),
     (r"^Famine : ", JOURNAL, "l'alerte de la bande (la faim tue) et sa fiche"),
     (r"^(Disette : |Risque : )", JOURNAL, "l'alerte de la bande ; un médaillon dans la barre"),
     (r"^La (disette s'aggrave|faim : )", JOURNAL, "l'alerte et le médaillon de la crise"),
@@ -55,6 +56,7 @@ RULES: tuple = (
     (r"votre chef, est mort", GRAVE, "votre peuple change de chef"),
     (r"chef de clan, est mort|mène désormais (son clan|la tribu)|est désigné héritier|est honoré", JOURNAL, "la fiche et l'écran Tribu ; ce que vous venez de choisir"),
     (r"n'écoute plus guère le village|veut fonder son village, mais", JOURNAL, "l'alerte du clan qui veut partir"),
+    (r"prend la route du village|prend la route de .* pour y vivre|promet de venir les voir", JOURNAL, "ce que vous venez de choisir ; sa marche sur la carte"),
     (r"prend son indépendance|s'en va et fonde|quitte les .* et vous rejoint|des vôtres, rejoint|rejoint les |Faute de place pour fonder", GRAVE, "un clan de plus ou de moins"),
     (r"s'installe au village et y gouverne", ECRAN, "votre chef change de place"),
     (r"^Des enfants de .* épousent", JOURNAL, "les relations, écran Peuples"),
@@ -88,7 +90,7 @@ RULES: tuple = (
     (r"rejetez le joug|^Vous affranchissez", JOURNAL, "ce que vous venez de faire"),
     (r"vous affranchissent|^La guerre avec les .* s'(achève|éteint)", GRAVE, "une guerre finie"),
     # --- les autres peuples ------------------------------------------------------------------
-    (r"ont été aperçus|ont un nouveau chef|^Chez les |se fondent (en eux|dans les)|droit sur leur succession|^Un motif de guerre", JOURNAL, "la carte, l'écran Peuples"),
+    (r"ont été aperçus|vivent près des vôtres|ont un nouveau chef|^Chez les |se fondent (en eux|dans les)|droit sur leur succession|^Un motif de guerre", JOURNAL, "la carte, l'écran Peuples"),
     (r"^Premier contact avec", ECRAN, "un peuple de plus à qui parler"),
     (r"ont trahi leur parole|^Vous avez trahi|rompent leur pacte", GRAVE, "un allié de moins"),
     (r"se dénouera dans un an", JOURNAL, "l'écran Peuples"),

@@ -442,13 +442,44 @@ def year_growth(state, band) -> float:
 # baisse (stability_parts), les fievres montent (CROWD_FEVER au plus).
 CROWD_GROWTH = 4.0
 CROWD_GROWTH_MIN = BIRTH_KEEP
-CROWD_FEVER = 1.5
+CROWD_FEVER = 2.0
+# LES FIEVRES (2026-12-21, avec des ages reels : 41 personnes prises en deux
+# ans, plus que toutes les naissances ; elle revenait tous les trois ans) :
+# dans un village de 100 personnes, une tous les huit ans environ, douze avec
+# un puits (FEVER_MONTH par mois), un peu plus dans un gros village, deux fois
+# plus quand on s'entasse, moins avec un puits et des savoirs ; et jamais dans
+# les FEVER_REST semaines qui suivent (on ne la prend pas deux fois).
+FEVER_MONTH = 1.0 / 78.0
+FEVER_REST = 104
 
 
 def crowd_share(state, site, band=None) -> float:
     """La part de trop (0 : chacun a son toit ; 0,1 : 10 % de trop)."""
     cap = batiments.housing(site)
     return batiments.crowding(state, site, band) / max(1, cap)
+
+
+def fever_risk(state, site, band, well: float | None = None) -> float:
+    """La chance qu'une fievre prenne ce village ce mois-ci (0 : trop peu de
+    monde) ; well : ce que ferait un autre puits."""
+    if band.population < DISEASE_POP:
+        return 0.0
+    if well is None:
+        well = batiments.value(site, "puits", "fievres", 1.0)
+    crowd = 1.0 + (CROWD_FEVER - 1.0) * min(1.0, 4.0 * crowd_share(state, site, band))
+    return FEVER_MONTH * (0.6 + 0.4 * band.population / 100.0) * _bonus(state, band.tribe_id).disease * well * crowd
+
+
+def fever_years(state, site, band, well: float | None = None) -> int:
+    """Une fievre tous les combien d'annees, dans ce village (0 : aucune)."""
+    risk = fever_risk(state, site, band, well)
+    return round(FEVER_REST / 52.0 + 1.0 / (13.0 * risk)) if risk else 0
+
+
+def fever_line(state, site, band, well: float | None = None) -> str:
+    """« Une fièvre tous les 10 ans environ » ; "" : trop peu de monde."""
+    years = fever_years(state, site, band, well)
+    return f"Une fièvre tous les {years} ans environ" if years else ""
 
 
 def crowd_growth(state, site, band=None) -> float:
@@ -1031,7 +1062,7 @@ def found(state, band_id: int, oath: str = "", name_: str | None = None):
             _note(
                 state,
                 LogKind.POLITIQUE,
-                f"L'âge des villages commence (+{FIRST_VILLAGE_PRESTIGE} prestige) : vos villages lèvent des troupes, vos clans nomades s'émanciperont.",
+                f"L'âge des villages commence (+{FIRST_VILLAGE_PRESTIGE} prestige) : vos villages lèvent des troupes, vos clans nomades s'éloigneront peu à peu.",
                 camp.hex,
                 to=tribe.id,
             )
@@ -1063,7 +1094,7 @@ def _chief_takes_the_village(state, tribe, band, quiet: bool = False) -> None:
     band.loyalty = 100.0
     heart.loyalty = min(heart.loyalty, 70.0)
     if tribe.is_player and chief is not None and not quiet:
-        _note(state, LogKind.POLITIQUE, f"{chief.name} s'installe au village et y gouverne ; ses anciens clans ne lui obéiront plus longtemps.", band.position, to=tribe.id)
+        _note(state, LogKind.POLITIQUE, f"{chief.name} s'installe au village et y gouverne ; les clans nomades s'éloigneront peu à peu.", band.position, to=tribe.id)
 
 
 def ai_oath(state, tribe_id: int) -> str:
@@ -1154,6 +1185,8 @@ def found_preview(state, band_id: int) -> dict:
         "villages": len(sites.of_tribe(state, band.tribe_id, "village")),
         "villages_max": _bonus(state, band.tribe_id).villages,
         "population": band.population,
+        # D'autres clans restent nomades : ils s'eloigneront (chiefs).
+        "clans": sum(1 for b in state.bands.values() if b.tribe_id == band.tribe_id and b.id != band.id and b.population > 0 and not b.village and b.kind != "armee"),
     }
 
 
@@ -1172,6 +1205,7 @@ def leave(state, band_id: int) -> bool:
     if site is None:
         return False
     band.village = 0
+    population.camp_back(band)
     cap = stock_max(band, state)
     extra = max(0.0, band.stock - cap) + site.data.seed
     band.stock = min(band.stock, cap)
@@ -1282,10 +1316,14 @@ def update_steps(state):
                     eat_seed(state, band)
         if state.tick_count % 4 == 0:
             _unrest(state, site, band)
-        if state.tick_count % 4 == 0 and band.population >= DISEASE_POP:
-            risk = 0.012 * band.population / 100.0 * bonus.disease * batiments.value(site, "puits", "fievres", 1.0)
-            risk *= 1.0 + (CROWD_FEVER - 1.0) * min(1.0, 4.0 * crowd_share(state, site, band))
-            if state.story_rng.random() < risk:
+        if band.away and state.tick_count >= band.away_until:
+            back = population.camp_back(band)
+            if tribe is not None and tribe.is_player:
+                _note(state, LogKind.SURVIE, f"La fièvre est passée : {francais.nombre(back, 'personne')} de retour à {name(site)}.", site.hex, to=band.tribe_id)
+        if state.tick_count % 4 == 0 and state.tick_count - site.data.fever >= FEVER_REST:
+            risk = fever_risk(state, site, band)
+            if risk and state.story_rng.random() < risk:
+                site.data.fever = state.tick_count
                 events.hook(state, "fievre_village", tribe_id=band.tribe_id, band_id=band.id)
         _alert(state, site, band)
     goods.update(state)
@@ -1327,6 +1365,57 @@ def lost(state, band) -> None:
         tribe = state.tribes.get(band.tribe_id)
         if tribe is not None and tribe.is_player:
             _note(state, LogKind.COMBAT, f"{name(site)} n'est plus que ruines.", site.hex, to=tribe.id)
+
+
+# --- la carte de la fievre (events.vocabulary) --------------------------------------------
+# Les morts en nombre, pas en part ; ce que coute le camp au loin : l'hiver,
+# le froid tue plus (FEVER_COLD fois) ; des bras manquent aux semailles et a
+# la recolte (field_hands_mult).
+FEVER_COLD = 2.5
+
+
+def _fever_dead(band, share: float) -> int:
+    return max(0, min(band.population - 1, max(1, round(band.population * share)))) if band.population > 4 else 0
+
+
+def _camp_dead(state, band, share: float) -> int:
+    winter = state.world.hex_season(band.position) is Season.HIVER
+    return _fever_dead(band, share * (FEVER_COLD if winter else 1.0))
+
+
+def _ev_fever_dead(state, inst, tribe, band, share) -> None:
+    population.kill(band, _fever_dead(band, share), why=population.SICK)
+
+
+def _ev_fever_camp(state, inst, tribe, band, share, weeks, dead) -> None:
+    population.kill(band, _camp_dead(state, band, dead), why=population.SICK)
+    if band.village:
+        population.camp_out(band, max(1, round(band.population * share)), state.tick_count + weeks)
+
+
+def _chips_fever_dead(state, inst, tribe, band, share) -> list:
+    return [(francais.nombre(_fever_dead(band, share), "mort"), "perte")]
+
+
+def _chips_fever_camp(state, inst, tribe, band, share, weeks, dead) -> list:
+    out = [(francais.nombre(_camp_dead(state, band, dead), "mort") + (" (le froid)" if _camp_dead(state, band, dead) > _fever_dead(band, dead) else ""), "perte")]
+    gone = max(1, round(band.population * share))
+    out.append((f"{francais.nombre(gone, 'personne')} au loin {weeks} sem.", "neutre"))
+    site = site_of(state, band)
+    if site is not None and site.data.fields:
+        step, left = next_step(state, site)
+        if left <= weeks:
+            out.append((f"absents {'à la récolte' if step.startswith('R') else 'aux semailles'}", "perte"))
+    return out
+
+
+EVENT_CONDITIONS: dict = {}
+EVENT_EFFECTS = {"fievre_morts": _ev_fever_dead, "fievre_camp": _ev_fever_camp}
+EVENT_TEXTS = {
+    "fievre_morts": lambda a: f"{round(a[0] * 100)} % de la bande meurt",
+    "fievre_camp": lambda a: f"{round(a[0] * 100)} % du village vit au loin {a[1]} sem., {round(a[2] * 100)} % meurt",
+}
+EVENT_CHIPS = {"fievre_morts": _chips_fever_dead, "fievre_camp": _chips_fever_camp}
 
 
 # --- lecture ----------------------------------------------------------------------------

@@ -311,8 +311,9 @@ ETAGE 4  les savoirs, les gens
 
   population.py
     Qui sont les gens d'une bande : LES AGES (2026-12-21, les generations).
-    fonctions : famine_loss, yearly_risk, ordinary, people, bury, sweep,
-      year_of, year_months, year_line, counts, shares, fit_men, fit_women,
+    fonctions : famine_loss, yearly_risk, ordinary, people, change_people,
+      bury, sweep, year_row, year_of, year_months, year_line, camp_out,
+      camped, camp_lost, camp_back, counts, shares, fit_men, fit_women,
       men_force, women_force, workers, labor_pop, levable, mothers,
       month_drift, deaths_due, grow, add, together, size, leave, join, split,
       take_men, mix, vanish, settle, sized, kill, record_famine, famine_dead,
@@ -322,7 +323,7 @@ ETAGE 4  les savoirs, les gens
       MONTHS, BIRTHS_NOMAD, BIRTHS_VILLAGE, WIVES, BOYS, DEATHS, MILLION,
       INFANT_DRAWS, LEVY_MAX, LEVY_YOUNG, ACTIVE_NORM, HEAL, WOUND_DEATH,
       FAMINE_WEIGHTS, FAMILIES, ARRIVALS, FAMILY, RISK, ORDINARY_GROWTH,
-      PYRAMID, YEAR, FAMINE_MEMORY, CRAFT_SEX, CRAFT_WORKERS, SEX_WORD
+      PYRAMID, COUNTS, YEAR, FAMINE_MEMORY, CRAFT_SEX, CRAFT_WORKERS, SEX_WORD
 
 
 ETAGE 5  LES SYSTEMES
@@ -348,35 +349,39 @@ ETAGE 5  LES SYSTEMES
       movers_steps, route_of, stock_ahead, stock_sense, margin_weeks,
       food_verdict, tight_later, near, emptied, short_now, foragers,
       forage_now, food_warning, risk_forecast, risk_forecast_steps, set_goto,
-      set_goto_steps, pursuit_path, set_march_to_band, tribe_band_count,
-      can_split, civ_band_cap, civ_band_count, max_bands_of, settler_people,
-      split_band, welded_left, merge_mates, rich_mate, merge_bands,
-      on_its_way, merge_plan, merge_parts, merge_text, merge_words, is_army,
-      fighters
+      set_goto_steps, pursuit_path, pursuit_path_steps, set_march_to_band,
+      tribe_band_count, can_split, civ_band_cap, civ_band_count, max_bands_of,
+      settler_people, split_band, welded_left, home_of, home_weeks,
+      going_home, merge_mates, rich_mate, merge_bands, on_its_way, merge_plan,
+      merge_parts, merge_text, merge_words, is_army, fighters
     constantes : FORAGE_RADIUS, STOCK_MAX_FACTOR, SPLIT_MIN_POP,
       MAX_BANDS_PER_TRIBE, GRID, WALK_COST, CAMPAIGN_EAT, LEAN_HORIZON,
       FORECAST_SLICE, AHEAD_WEEKS, PRESSURE_PER, WORN, RECOVERY, SEASON_ORDER,
       SCREEN_FORECASTS, WARN_WEEKS, TIGHT_WEEKS, FULL_SHARE, WELD_WEEKS,
-      WELD_MIN, MERGE_NEAR, MERGE_CALL, CLAN_SHARE
+      WELD_MIN, MERGE_NEAR, MERGE_CALL, HOME_CALL, CLAN_SHARE
 
   chiefs.py
     Chefs, clans et emprise.
     classes : Trait
     fonctions : trait_lines, new_person, age, describe, chief_band, chief_of,
-      is_chief_band, obeys, helps, mood, band_food, forage_mult, band_combat,
-      band_famine, learn_mult, gifts_mult, winter_prestige, loyalty_parts,
-      loyalty_target, monthly, monthly_steps, gains_autonomy, autonomy_parts,
-      autonomy_rate, autonomy_months, waiting_clans, has_room, queue_rank,
-      rank_text, autonomy_text, emancipate, emancipate_steps, can_honor,
-      honor, can_move_chief, move_chief, can_promote, promote, set_heir,
-      secede, leader_dies, candidates, crown, ensure, add_notable, on_split,
-      on_merge, on_band_lost, after_absorb, marriage_note, battle_death,
+      is_chief_band, obeys, helps, mood, risk, band_food, forage_mult,
+      band_combat, band_famine, learn_mult, gifts_mult, winter_prestige,
+      apart_since, loyalty_parts, loyalty_target, monthly, monthly_steps,
+      gains_autonomy, autonomy_rate, departure_months, departure_text,
+      when_short, clan_view, win_back, when_text, room_at, waiting_clans,
+      has_room, queue_rank, rank_text, emancipate, emancipate_steps,
+      can_honor, honor_effect, honor_text, honor, can_move_chief, move_chief,
+      can_promote, promote, set_heir, secede, brothers_pact, leader_dies,
+      candidates, crown, ensure, add_notable, on_split, on_merge,
+      on_band_lost, after_absorb, marriage_note, battle_death,
       band_lines_extra
     constantes : OBEY, LEAVE, VISIT_RANGE, VISIT_GAIN, HONOR_COST, HONOR_GAIN,
-      HONOR_EVERY, DRIFT, AUTONOMY_MONTH, AUTONOMY_FAR, AUTONOMY_REACH,
-      AUTONOMY_NEAR, AUTONOMY_BOND, AUTONOMY_WARN, AUTONOMY_VILLAGE_PULL,
-      AUTONOMY_INDOCILE, HONOR_AUTONOMY, NEAR_VILLAGE, MAX_NOTABLES,
-      AMBITIOUS_NOTABLE, BATTLE_DEATH, START_LOYALTY, TRAITS
+      HONOR_EVERY, DRIFT, PRESTIGE_WEIGHT, FAITHFUL, HEART_BASE, HEART_YEAR,
+      HEART_MAX, HEART_NEAR, HEART_VILLAGE, AUTONOMY_MONTH, AUTONOMY_GAP,
+      AUTONOMY_BACK, ASKED, ASK_EVERY, STAY_LOYALTY, STAY_YEARS, AI_HOME_FOOD,
+      HONOR_AUTONOMY, NEAR_VILLAGE, FORESEE, LEAVING, MAX_NOTABLES,
+      AMBITIOUS_NOTABLE, BATTLE_DEATH, START_LOYALTY, TRAITS, RISKS, BROTHERS,
+      EVENT_CONDITIONS, EVENT_EFFECTS, EVENT_TEXTS, EVENT_CHIPS, EVENT_WHY
 
   sites.py
     Lieux fixes d'un peuple : caches de vivres, campements (puis villages).
@@ -557,25 +562,27 @@ ETAGE 5  LES SYSTEMES
     fonctions : stock_weeks, store_weeks, rot_mult, harvest_in, sow_in,
       weeks_to_harvest, note_forage, food_outlook, food_low, granary_growth,
       growth_mult, births_due, month_drift, year_growth, crowd_share,
-      crowd_growth, herd_mult, food_mult, winter_famine_mult, yield_mult,
-      wall_parts, defense_parts, defense_mult, winter_prestige, loyalty_parts,
-      nearest_village, stability_parts, stability, stability_word,
-      stability_growth, fertility, land_profile, choose_fields, hands_mult,
-      field_hands_mult, expected_harvest, sow, harvest, found_block,
-      farmland_near, propose_name, found, seat_chiefs, ai_oath, found_preview,
-      leave_block, leave, turn_seasons, turn_seasons_steps, update,
-      update_steps, eat_seed, pillaged, lost, field_site, soil_avg, next_step,
-      lines, occupations, free_for_craft, occupation_lines
+      fever_risk, fever_years, fever_line, crowd_growth, herd_mult, food_mult,
+      winter_famine_mult, yield_mult, wall_parts, defense_parts, defense_mult,
+      winter_prestige, loyalty_parts, nearest_village, stability_parts,
+      stability, stability_word, stability_growth, fertility, land_profile,
+      choose_fields, hands_mult, field_hands_mult, expected_harvest, sow,
+      harvest, found_block, farmland_near, propose_name, found, seat_chiefs,
+      ai_oath, found_preview, leave_block, leave, turn_seasons,
+      turn_seasons_steps, update, update_steps, eat_seed, pillaged, lost,
+      field_site, soil_avg, next_step, lines, occupations, free_for_craft,
+      occupation_lines
     constantes : FIELD_WORKERS, MAX_FIELDS, FIELD_RADIUS, FIELD_FOOD, SEED,
       LATE_SOW, STORE_WEEKS, SOIL_LOSS, SOIL_REST, GRAIN_ROT, BURNED,
       DISEASE_POP, FLOOD_CHANCE, MIN_FOUND_POP, FIELD_HANDS, HISTORY,
       FIRST_VILLAGE_PRESTIGE, LOSE_BUILDING, ALERT_RANGE, ALERT_EVERY,
       FERTILITY, OATHS, OATH_ORDER, AI_OATH, FOOD_SAFE_WEEKS, FOOD_LOW_GROWTH,
       BIRTH_HELP, BIRTH_KEEP, RATION, FORAGE_MEMORY, AUTUMN_WEEK,
-      CROWD_GROWTH, CROWD_GROWTH_MIN, CROWD_FEVER, WILD_HERD, RIVER_FIELDS,
-      RIVER_IRRIGATION, STABILITY_BASE, STABILITY_GROWTH, UNREST,
-      UNREST_SHARE, UNREST_MIN_POP, UNREST_JOIN_RANGE, SOW_KEEP_WEEKS,
-      GOOD_FIELD
+      CROWD_GROWTH, CROWD_GROWTH_MIN, CROWD_FEVER, FEVER_MONTH, FEVER_REST,
+      WILD_HERD, RIVER_FIELDS, RIVER_IRRIGATION, STABILITY_BASE,
+      STABILITY_GROWTH, UNREST, UNREST_SHARE, UNREST_MIN_POP,
+      UNREST_JOIN_RANGE, SOW_KEEP_WEEKS, GOOD_FIELD, FEVER_COLD,
+      EVENT_CONDITIONS, EVENT_EFFECTS, EVENT_TEXTS, EVENT_CHIPS
 
   batiments.py
     LES BATIMENTS D'UN VILLAGE, A PLUSIEURS NIVEAUX (refonte du 2026-10-18,
@@ -696,17 +703,16 @@ ETAGE 5  LES SYSTEMES
   events.py
     Evenements en chaines (voir la spec 2026-09-24, section 8).
     classes : Follow, Outcome, Option, Event, Instance, Book, Chip
-    fonctions : place_of, names, check, conds_ok, relation_key,
-      camp_out_count, void_reason, food_gain, short_reason, apply, far_target,
-      far_target_steps, far_said, far_words, warm_target, warm_target_steps,
-      warm_words, reading_steps, choice_heavy, choice_steps, reading_heavy,
-      read_with, options_for, light_options, vocabulary, effect_kinds,
-      condition_kinds, effect_text, effect_tone, march_chips, winter_chips,
-      march_aim, summary_chips, summarize, details, card_weeks,
-      season_of_week, fire, resolve, choose, default_index, decide_default,
-      default_steps, find, pending, text_for, who_line, hook, monthly,
-      monthly_steps, weekly, over_reason, due_steps, copy_book, to_json,
-      from_json
+    fonctions : place_of, names, check, conds_ok, relation_key, void_reason,
+      food_gain, short_reason, apply, far_target, far_target_steps, far_said,
+      far_words, warm_target, warm_target_steps, warm_words, reading_steps,
+      choice_heavy, choice_steps, reading_heavy, read_with, options_for,
+      light_options, vocabulary, extras, effect_kinds, condition_kinds,
+      effect_text, effect_tone, march_chips, winter_chips, march_aim,
+      summary_chips, summarize, details, card_weeks, season_of_week, fire,
+      resolve, choose, default_index, decide_default, default_steps, find,
+      pending, text_for, who_line, hook, waits_for, monthly, monthly_steps,
+      weekly, over_reason, due_steps, copy_book, to_json, from_json
     constantes : PLAYER_GAP, RIVAL_RENOWN, AI_GAP, PULSE_CAP, MAX_PENDING,
       MOOD_COLORS, EVENTS, MISSING_WORDS, RELATION_KEYS, RELATION_BOUNDS,
       VOID, VOID_HINT, VOID_CHIPS, NOTHING, FOOD_ENOUGH, FOOD_KINDS, SHORT,
@@ -751,8 +757,8 @@ ETAGE 5  LES SYSTEMES
     LES FAMILLES DU PAYS : les gens qui ne sont d'aucun peuple.
     classes : Reserve
     fonctions : copy, to_json, from_json, ready, create, at_war, holds,
-      around, coming, monthly, monthly_steps, leave, settle, found, come,
-      count, here, line
+      around, coming, monthly, monthly_steps, leave, camp_lost, settle, found,
+      come, count, here, line, none_come
     constantes : MONTHS, REACH, APART, FOOD_PER_HEAD, COME, NOMAD, GIVE,
       REGROW, CHILDREN, FAMILY, FED_WEEKS, FED_VILLAGE, FAMINE_WEEKS,
       TELL_SHARE, TELL_LEAST, TELL_WEEKS, PER_PIECE, EVENT_CONDITIONS,
@@ -1052,11 +1058,11 @@ ETAGE -  l'interface (pygame)
     LE DESSIN DE LA PARTIE (pygame) : Renderer, la planete et tout ce qui
     se pose dessus, la barre du haut, les onglets lateraux, les fiches.
     classes : Renderer
-    fonctions : finder_word, band_gauges, attachment_tip, band_slot,
-      band_chips, hover_chips, preview_rows, learnable_now, shown_people,
-      shown_count, shown_inspect, retake_cases, hud_date, card_view,
-      hud_accounts, sentence_then, band_who_fr, band_place_fr, season_tip,
-      draw_age_tip, journal_height, draw_journal
+    fonctions : finder_word, band_gauges, clan_word, attachment_tip,
+      band_slot, band_chips, hover_chips, preview_rows, learnable_now,
+      shown_people, shown_count, shown_inspect, retake_cases, hud_date,
+      card_view, hud_accounts, sentence_then, band_who_fr, band_place_fr,
+      season_tip, draw_age_tip, journal_height, draw_journal
     constantes : TAB_ICONS, SEASON_ICONS, KIND_ICONS, MAP_MODE_ICONS,
       SEASON_FR, INSPECT_MAX_W, PAUSE_GAP, STOP_FLASH, STOP_PREFS_HINT,
       FINDER_OUT, FINDER_KEY, FINDER_LABEL, FINDER_MARGIN, FINDER_SLIDE,
@@ -1071,8 +1077,8 @@ ETAGE -  l'interface (pygame)
     LA PAGE "LES BATIMENTS" de la fenetre du village (2026-10-18 : la
     refonte demandee par le joueur, "une interface inspiree de Victoria 3 ou
     d'Europa Universalis 5").
-    fonctions : shown_works, page_layout, page_hit, gain_text, next_level,
-      why_short, draw_page, tech_name
+    fonctions : shown_works, page_layout, page_hit, gain_text, gain_here,
+      next_level, why_short, draw_page, tech_name
     constantes : COLUMNS, TIER_COLORS, STATE_RING, SHORT
 
   render_battle.py
@@ -1123,10 +1129,10 @@ ETAGE -  l'interface (pygame)
     eteints et une phrase de mode d'emploi).
     fonctions : chip_rows, draw_chips, fit_chips, title, threat, short, plan,
       floor, reach, draw, gauge_note, chiefs_words, button_tip, draw_tip
-    constantes : KEY, BAND_ICONS, ATTACH_SHOWN, COLUMN_MIN, SLOT_ROWS,
-      CHIP_EXTRA, CHIP_ROW, SLOT_FULL, TIP_W, TIP_ROWS, TITLE_REST, MOVE_HINT,
-      HOME_HINT, ORDER_HINT, MORE_HINT, FOLD_LABELS, OPEN_HINT, FOLD_HINT,
-      CHIP_COLORS, ADVICE_HINT
+    constantes : KEY, BAND_ICONS, ATTACH_SHOWN, LEAVES_SHOWN, COLUMN_MIN,
+      SLOT_ROWS, CHIP_EXTRA, CHIP_ROW, SLOT_FULL, TIP_W, TIP_ROWS, TITLE_REST,
+      MOVE_HINT, HOME_HINT, ORDER_HINT, MORE_HINT, FOLD_LABELS, OPEN_HINT,
+      FOLD_HINT, CHIP_COLORS, ADVICE_HINT
 
   render_menu.py
     Les ecrans d'avant la partie (dans le style des autres fenetres : cadre
@@ -1177,8 +1183,9 @@ ETAGE -  l'interface (pygame)
       event_chip_lines, option_tip, option_shown, draw_event_modal,
       commerce_ready, commerce_alert, wars_ready, army_ready
     constantes : EVENT_WORDS, MOOD_ICONS, MOOD_STATE, BG, EDGE, TEXT, SOFT,
-      NOTE, GOLD, GOOD, BAD, WARN, CARD_H, CARD_STEP, CARD_SOON, CARD_RED,
-      CARD_NEW_S, GRAVE_CARDS, OPTION_LINE, EVENT_TITLE_Y, CAVEATS
+      NOTE, GOLD, GOOD, BAD, WARN, RULE, RULE_SETTLED, CARD_H, CARD_STEP,
+      CARD_SOON, CARD_RED, CARD_NEW_S, GRAVE_CARDS, OPTION_LINE,
+      EVENT_TITLE_Y, CAVEATS
 
   render_peuples.py
     LE CONSEIL DES PEUPLES (onglet Peuples ; 2026-10-18, la maquette A
@@ -1306,8 +1313,8 @@ ETAGE -  l'interface (pygame)
       flat_veil, veil, prepare_step
     constantes : FONT_FILES, ROLES, TEXT_PIXELS, TEXT_CHECK, CONFUSABLE,
       ICON_FILES, PANEL_CACHE, PANEL_STYLE, STROKE_CACHE, CUTS_MAX, NOTE_LIFE,
-      NOTE_GONE_PX, GLUE_BEFORE, UNITS, BUTTON_PIXELS, TONES, DATA_TONES,
-      TIP_ROWS, MORE_ROW, FREE_REACH, MAP_CARD_BOTTOM, NEAR_MOUSE,
+      NOTE_GONE_PX, GLUE_BEFORE, UNITS, BUTTON_PIXELS, RISK_COLORS, TONES,
+      DATA_TONES, TIP_ROWS, MORE_ROW, FREE_REACH, MAP_CARD_BOTTOM, NEAR_MOUSE,
       PREPARE_FONTS, LETTERS, PREPARERS
 
   tree_graph.py
@@ -1920,6 +1927,8 @@ ETAGE -  l'interface (pygame)
                               testeurs de la 0.34 ont vu),
   test_les_ages.py            LES AGES (2026-12-21) : les gens d'une bande par
                               age et par sexe.
+  test_les_clans.py           LES CLANS ET LE COMPTE (2026-12-21, le testeur
+                              aveugle des generations) :
   test_les_gestes_et_les_comptes.pyLes gestes qui ne font pas ce qu'ils
                               disent, les comptes qui comptent deux fois
   test_les_premiers_morts.py  Les premiers morts de chaque bande arretent le

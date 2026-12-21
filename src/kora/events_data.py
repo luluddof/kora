@@ -318,6 +318,8 @@ EVENTS: dict[str, Event] = {
             "Le clan de {leader} ({pop} personnes) veut prendre son propre chemin. Ils disent que "
             "{chief} est trop loin, et qu'ils se débrouilleront seuls.",
             trigger="clan_part",
+            # Un peuple nomade ; chez un peuple fixe, la carte d'apres.
+            conds=(("clan_nomade",),),
             mood="danger",
             deadline=10,
             options=(
@@ -361,6 +363,39 @@ EVENTS: dict[str, Event] = {
                         Outcome(0.5, (("secede", True), ("prestige", -5)), (), "Le clan s'est battu et s'est enfui : ils ne vous pardonneront pas."),
                     ),
                     ai=0.4,
+                ),
+            ),
+        ),
+        # UN CLAN RESTE NOMADE VEUT SON VILLAGE (2026-12-21, chiefs) : le
+        # joueur decide ; l'IA laisse partir (chiefs._settles_otherwise_steps).
+        Event(
+            "clan_depart",
+            "Un clan veut son village",
+            "Le clan de {leader} ({pop} personnes) vit à l'écart du village depuis {depuis}. Il veut fonder le sien.",
+            trigger="clan_depart",
+            mood="peuple",
+            deadline=10,
+            player_only=True,
+            options=(
+                Option(
+                    "Qu'ils partent en frères",
+                    effects=(("clan_freres",),),
+                    requires=(("clan_place",),),
+                    ai=1.2,
+                ),
+                Option(
+                    "Qu'ils viennent vivre au village",
+                    effects=(("clan_village",),),
+                    requires=(("clan_loge",),),
+                    text="Le clan de {leader} prend la route de {home} pour y vivre.",
+                    ai=1.0,
+                ),
+                Option(
+                    "Qu'ils restent avec nous",
+                    effects=(("clan_reste", 15),),
+                    requires=(("prestige_ge", 15),),
+                    text="{chief} promet de venir les voir chaque été : le clan de {leader} reste.",
+                    ai=0.8,
                 ),
             ),
         ),
@@ -726,12 +761,14 @@ EVENTS: dict[str, Event] = {
             "Une fièvre court dans le camp de {band}. Les enfants toussent, les anciens ne se lèvent plus.",
             conds=(("not_village",), ("season", "ete", "automne"), ("pop_ge", 60)),
             weight=0.03,
-            cooldown=78,
+            cooldown=416,
             mood="danger",
+            deadline=8,
+            urgent=True,
             options=(
                 Option(
                     "Isoler les malades",
-                    effects=(("pop_pct", -0.05),),
+                    effects=(("fievre_morts", 0.05),),
                     follow=(Follow("fievre_gagne", 0.1, (2, 5), "other_band"),),
                     text="On isole les malades : la fièvre s'éteint lentement.",
                     ai=1.4,
@@ -739,8 +776,8 @@ EVENTS: dict[str, Event] = {
                 Option(
                     "Rites de guérison",
                     outcomes=(
-                        Outcome(0.5, (("pop_pct", -0.03), ("prestige", 1)), (), "Les rites ont apaisé la fièvre.", mods=((("knows", "rites"), 0.2),)),
-                        Outcome(0.5, (("pop_pct", -0.08),), (Follow("fievre_gagne", 0.3, (2, 5), "other_band"),), "Les rites n'ont rien fait : beaucoup sont morts."),
+                        Outcome(0.5, (("fievre_morts", 0.03), ("prestige", 1)), (), "Les rites ont apaisé la fièvre.", mods=((("knows", "rites"), 0.2),)),
+                        Outcome(0.5, (("fievre_morts", 0.08),), (Follow("fievre_gagne", 0.3, (2, 5), "other_band"),), "Les rites n'ont rien fait : beaucoup sont morts."),
                     ),
                 ),
                 Option(
@@ -757,13 +794,15 @@ EVENTS: dict[str, Event] = {
             "La fièvre a gagné {band}.",
             trigger="follow",
             mood="danger",
+            deadline=8,
+            urgent=True,
             options=(
-                Option("Isoler les malades", effects=(("pop_pct", -0.05),), text="On isole les malades.", ai=1.3),
+                Option("Isoler les malades", effects=(("fievre_morts", 0.05),), text="On isole les malades.", ai=1.3),
                 Option(
                     "Prier les esprits",
                     outcomes=(
-                        Outcome(0.5, (("pop_pct", -0.02),), (), "Les esprits ont écoute."),
-                        Outcome(0.5, (("pop_pct", -0.08),), (), "La fièvre a emporté beaucoup de monde."),
+                        Outcome(0.5, (("fievre_morts", 0.02),), (), "Les esprits ont écouté."),
+                        Outcome(0.5, (("fievre_morts", 0.08),), (), "La fièvre a emporté beaucoup de monde."),
                     ),
                 ),
             ),
@@ -1175,27 +1214,37 @@ EVENTS: dict[str, Event] = {
         Event(
             "fievre_village",
             "La fièvre au village",
-            "Trop de monde, trop près : une fièvre court de maison en maison à {band}.",
+            "Une fièvre court de maison en maison à {village}. Les plus faibles d'abord.",
             trigger="fievre_village",
             conds=(("village",),),
             mood="danger",
+            deadline=8,
+            urgent=True,
+            # TROIS REPONSES, CHACUNE LA MEILLEURE UN JOUR (2026-12-21) : le
+            # grenier plein, on soigne ; les savoirs du sacre, on prie ; loin
+            # des semailles, de la recolte et de l'hiver, on s'ecarte.
             options=(
-                Option("Isoler les maisons malades", effects=(("pop_pct", -0.04),), text="On isole les malades : la fièvre recule.", ai=1.3),
+                Option(
+                    "Veiller et nourrir les malades",
+                    effects=(("stock", -1.5), ("fievre_morts", 0.03)),
+                    requires=(("stock_ge", 4),),
+                    text="On veille les malades, on les nourrit : la fièvre recule.",
+                    ai=1.3,
+                ),
                 Option(
                     "Rites de guérison",
                     outcomes=(
-                        Outcome(0.5, (("pop_pct", -0.03), ("prestige", 1)), (), "Les rites ont apaisé la fièvre.", mods=((("knows", "ancetres"), 0.15), (("knows", "rites"), 0.1))),
-                        Outcome(0.5, (("pop_pct", -0.10),), (), "La fièvre a emporté beaucoup de monde."),
+                        Outcome(0.5, (("fievre_morts", 0.02), ("prestige", 2)), (), "Les rites ont apaisé la fièvre.", mods=((("knows", "ancetres"), 0.2), (("knows", "rites"), 0.2))),
+                        Outcome(0.5, (("fievre_morts", 0.08),), (), "Les rites n'ont rien fait : la fièvre a emporté beaucoup de monde.", mods=((("knows", "ancetres"), -0.2), (("knows", "rites"), -0.2))),
                     ),
+                    ai=1.0,
                 ),
                 Option(
-                    "Envoyer une partie du village camper au loin",
-                    # Une petite part (un dixieme) seulement, et elle revient
-                    # quand la fievre est passee : le village ne se coupe pas
-                    # en deux (avant : la moitie partait en bande nomade).
-                    effects=(("camp_out", 0.10), ("pop_pct", -0.02)),
-                    follow=(Follow("fievre_retour", 1.0, (6, 10)),),
+                    "Un cinquième du village part camper au loin",
+                    # Ils reviennent seuls, les memes (villages.update_steps).
+                    effects=(("fievre_camp", 0.2, 8, 0.02),),
                     text="Une partie du village part vivre à l'air libre, loin des malades.",
+                    ai=0.7,
                 ),
             ),
         ),

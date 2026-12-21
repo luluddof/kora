@@ -674,6 +674,11 @@ def game_from_json(data, world: World | None) -> tuple[GameState, dict] | None:
                 # partie sur deux machines). Sans "demo" : la structure
                 # ordinaire, sous-entendue.
                 population.from_shares(band, raw["demo"])
+            if "apart" not in raw and not band.village:
+                # Avant l'eloignement des clans restes nomades (2026-12-21) :
+                # il commence a l'ouverture de cette partie, pas d'un coup
+                # depuis la fondation (chiefs.apart_since).
+                band.apart = int(data.get("tick_count", 0))
             bands[band.id] = band
         state = GameState(
             world=world,
