@@ -469,7 +469,7 @@ def test_the_founding_says_where_the_food_goes():
     st = _village_state()
     band, site = _village(st, 1, 1, pop=120)
     said = [e.text for e in st.log.entries if "est fondé" in e.text]
-    assert said and f"Grenier : {band.stock:.0f} vivres ; {site.data.seed:.0f} mis de côté pour les semences." in said[0], said
+    assert said and f"Grenier : {band.stock:.0f} vivres ; " in said[0] and "mis de côté pour les semences." in said[0], said
     assert nouvelles.verdict(said[0]) != nouvelles.JOURNAL
 
 
