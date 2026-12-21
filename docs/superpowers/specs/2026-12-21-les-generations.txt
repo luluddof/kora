@@ -482,7 +482,8 @@ calculs. Ici, le texte lit la regle.
   qui echoue sur l'ancien code) ; joue dans l'outil pilote sur des copies : la fievre
   grenier plein et grenier bas (la carte, la bulle, le choix d'office, le message, le
   Journal), l'alerte des clans, Maj sur le village, le repere pose sur un camp a soi,
-  la fondation, Savoirs, l'an 48 (la croissance, le tresor convoite), les gens.
+  la fondation, Savoirs, l'an 48 (la croissance, le tresor convoite), les gens, des
+  clans indociles un hiver. Une partie rechargee fait la meme suite (60 semaines).
 7.13 Ce qui reste imparfait
   - A la vitesse 5, une carte grave ne reste que 4 secondes : c'est lisible, pas
     confortable.
@@ -491,7 +492,8 @@ calculs. Ici, le texte lit la regle.
     fera pas.
   - « Tenu N ans » compte en annees de calendrier : fonde en semaine 50, un village a
     « 1 an » trois semaines plus tard.
-  - Le clan indocile n'a pas ete joue a la souris, seulement mesure.
+  - Un clan indocile n'a ete joue qu'un hiver (quatre clans restes dans leurs vallees,
+    aucun mort de faim) ; ses morts viennent de la mesure (7.8).
   - Les autres defauts du rapport (touches 1 a 5, cartes sans effet, colonne de
     gauche, ecrans Metiers et Tresor) attendent la decision de l'auteur.
   - L'exe n'est pas construit.
