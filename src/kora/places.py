@@ -53,6 +53,9 @@ class VillageData:
     season_at: Optional[int] = None
     # Collecte moyenne par saison (prevoir l'hiver en ete).
     forage: dict[str, float] = field(default_factory=dict)
+    # Ce que les clans affames d'alentour ont mange au grenier cette semaine
+    # (sites.eat_larder) : le village le compte dans ses vivres a venir.
+    guests: float = 0.0
     # Equipes de metier (goods.py) : metier -> equipes.
     teams: dict[str, int] = field(default_factory=dict)
     # Derniere alerte au joueur, derniere annee ou il a ete sollicite.
@@ -71,6 +74,21 @@ class VillageData:
     ravaged: float = 0.0
     herd_lost: int = 0
     starved: int = 0
+
+
+# LA RESERVE QUI NOURRIT UNE BANDE A SEC (sites.larder), en mots : son nom, "au
+# campement", "du campement", "le campement", et accorde ("campement compris").
+LARDER_WORDS = {
+    "camp": ("campement", "au campement", "du campement", "le campement", "campement compris"),
+    "cache": ("cache", "dans la cache", "de la cache", "la cache", "cache comprise"),
+    "village": ("grenier du village", "au grenier du village", "du grenier du village", "le grenier du village", "grenier du village compris"),
+}
+NAMED, AT_LARDER, OF_LARDER, THE_LARDER, WITH_LARDER = range(5)
+
+
+def larder_word(kind, form: int = NAMED) -> str:
+    """Le nom de la reserve d'un lieu de ce genre (LARDER_WORDS)."""
+    return LARDER_WORDS.get(kind or "cache", LARDER_WORDS["cache"])[form]
 
 
 def _village_data(raw) -> VillageData:

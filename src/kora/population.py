@@ -683,17 +683,30 @@ def kill(band, n: int, weights: dict | None = None) -> int:
 FAMINE_MEMORY = 52
 
 
-def record_famine(band, tick: int, n: int) -> None:
-    """n morts de faim cette semaine (sim.collect_food_steps)."""
-    if n <= 0:
+def record_famine(band, tick: int, n: int, gone: int = 0) -> None:
+    """n morts de faim cette semaine, et `gone` partis chercher a manger
+    (sim.collect_food_steps)."""
+    if n <= 0 and gone <= 0:
         return
     rows = [r for r in band.famine_dead if tick - r[0] < FAMINE_MEMORY]
-    if rows and rows[-1][0] == tick:
-        rows[-1][1] += n
-    else:
-        rows.append([tick, n])
+    if not rows or rows[-1][0] != tick:
+        rows.append([tick, 0])
+    rows[-1][1] += n
+    if gone > 0:
+        rows[-1][2:] = [famine_left(rows[-1]) + gone]
     band.famine_dead = rows
     _tell(band, STARVED, n)
+
+
+def famine_left(row) -> int:
+    """Les partis d'une semaine de faim (Band.famine_dead : [semaine, morts],
+    et les partis s'il y en a)."""
+    return row[2] if len(row) > 2 else 0
+
+
+def famine_gone(band, tick: int) -> int:
+    """Partis chercher a manger depuis un an."""
+    return sum(famine_left(r) for r in band.famine_dead if tick - r[0] < FAMINE_MEMORY)
 
 
 def famine_dead(band, tick: int) -> tuple[int, int]:
@@ -717,9 +730,11 @@ def famine_line(band, tick: int) -> str:
     when = "cette semaine" if ago == 0 else f"il y a {ago} sem."
     rows = [r for r in band.famine_dead if tick - r[0] < FAMINE_MEMORY]
     last = sum(r[1] for r in rows if r[0] == rows[-1][0])
+    gone = famine_gone(band, tick)
+    left = f", {francais.nombre(gone, 'parti')}" if gone else ""
     if last >= dead:
-        return f"Faim : {francais.nombre(dead, 'mort')} {when}"
-    return f"Faim : {francais.nombre(last, 'mort')} {when}, {dead} en un an"
+        return f"Faim : {francais.nombre(dead, 'mort')}{left} {when}"
+    return f"Faim : {francais.nombre(last, 'mort')} {when}, {dead} en un an{left}"
 
 
 def kill_fighters(band, n: int) -> int:

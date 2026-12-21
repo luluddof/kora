@@ -31,7 +31,7 @@ rangees sur la partie elle-meme, jamais selon une adresse).
 
 from __future__ import annotations
 
-from src.kora import francais, learning, points, sites, tech, villages
+from src.kora import annees, francais, learning, places, points, sites, tech, villages
 from src.kora import chiefs, diplo, guerre, money, siege, situations
 from src.kora import decisions, grain, population, systems, troupes
 from src.kora.bands import (
@@ -521,7 +521,10 @@ def starved(state, band, text: str, who: str) -> str:
     « Le clan de Diar : 5 morts de faim », le compte d'un an
     (population.famine_dead) ; personne encore : text."""
     dead, _ago = population.famine_dead(band, state.tick_count)
-    return f"{who} : {francais.nombre(dead, 'mort')} de faim" if dead > 0 else text
+    if dead <= 0:
+        return text
+    gone = population.famine_gone(band, state.tick_count)
+    return f"{who} : {francais.nombre(dead, 'mort')} de faim" + (f", {francais.nombre(gone, 'parti')}" if gone else "")
 
 
 def alertes(state) -> list[dict]:
@@ -609,7 +612,7 @@ def food_account(state, tid: int, rows_max: int = 8) -> dict:
         ahead += b.stock if prov is None else _bands.stock_ahead(prov)
         if prov is None:
             continue
-        if not prov.get("walk") and prov.get("larder_site") is not None:
+        if not prov.get("walk") and prov.get("larder_kind") in ("camp", "cache"):
             held[prov["larder_site"]] = held.get(prov["larder_site"], 0.0) + prov.get("larder_ahead", 0)
         view = band_food(state, b)
         if view is not None and view["verdict"] in ("faim", "vide", "juste", "loin") and not view.get("waits"):
@@ -743,7 +746,7 @@ def _food_state(state, tid: int) -> dict:
             # Ce que le campement ou la cache ou elle est lui garde (sites.larder :
             # elle le mange quand ses vivres sont finis ; 2026-12-08, tour 5).
             kept = prov.get("larder", 0) if prov is not None and not prov.get("walk") else 0
-            where = (" au campement" if prov.get("larder_kind") == "camp" else " dans la cache") if kept >= 1 else ""
+            where = " " + places.larder_word(prov.get("larder_kind"), places.AT_LARDER) if kept >= 1 else ""
             more = f" (et {kept}{where})" if kept >= 1 else ""
             # SES MORTS ET SON GESTE, SOUS SA LIGNE (2026-12-12, tour 8 ter, le
             # testeur A : la bulle des vivres de la barre ne donnait qu'un
@@ -965,7 +968,7 @@ def empty_note(band, prov: dict) -> str:
         # A SEC, NOURRIE PAR LE CAMPEMENT (2026-12-12, tour 8 ter, le testeur B,
         # an 6 semaine 1 : 0 vivres et « vide dans 3 sem. », on lisait « il me
         # reste 3 semaines » de SA reserve) : ce qui la nourrit, et combien.
-        return f"{'campement' if prov.get('larder_kind') == 'camp' else 'cache'} : encore {fed} sem."
+        return f"{places.larder_word(prov.get('larder_kind'))} : encore {fed} sem."
     # A SEC AUJOURD'HUI (2026-12-10, tour 7, le testeur : 0 vivres et "vide en
     # hiver (46 sem.)") : elle se vide DE NOUVEAU plus tard.
     again = "de nouveau " if prov.get("stock", 1) < 1 and band.stock < 1 else ""
@@ -1047,7 +1050,7 @@ def _band_food(state, band) -> dict | None:
         elif walk:
             note = "passe l'hiver là-bas"
         elif prov.get("larder_used", 0) >= 1:
-            note = "passe l'hiver (campement)" if prov.get("larder_kind") == "camp" else "passe l'hiver (cache)"
+            note = f"passe l'hiver ({places.larder_word(prov.get('larder_kind'))})"
         else:
             note = "passe l'hiver"
     # LE PLAN DONNE QU'ELLE PASSE, LES AUTRES PARTIS (waiting_on) : ce que
@@ -1522,7 +1525,7 @@ def food_rows(state, band, prov, verdict, tips, record="") -> list:
     elif fed:
         # A sec, nourrie par le campement (larder_weeks) : pas « vide dans 3
         # sem. » a cote d'un 0.
-        place = "le campement" if prov.get("larder_kind") == "camp" else "la cache"
+        place = places.larder_word(prov.get("larder_kind"), places.THE_LARDER)
         rows.append((f"Réserve à 0 : {place} {it} nourrit encore {fed} sem.", "alerte"))
     elif verdict in ("vide", "loin"):
         # Loin : sans alarme, comme la note de la jauge (alarm_of).
@@ -1576,8 +1579,8 @@ def food_rows(state, band, prov, verdict, tips, record="") -> list:
         # pastille de la fiche (situations.starving_moment).
         chips.append(("danger", f"−{dead} {situations.starving_moment(prov)}", "perte"))
     if prov.get("larder", 0) >= 1 and not walk:
-        camp = prov.get("larder_kind") == "camp"
-        chips.append(("camp" if camp else "cache", f"+{prov['larder']} {'au campement' if camp else 'en cache'}", "gain"))
+        kind = prov.get("larder_kind")
+        chips.append((kind or "cache", f"+{prov['larder']} {'en cache' if kind == 'cache' else places.larder_word(kind, places.AT_LARDER)}", "gain"))
     if band.path:
         lift = sites.lift_on_leave(state, band)
         if lift is not None:
@@ -1734,7 +1737,8 @@ def food_cause(prov: dict, it: str = "la", walk: int = 0) -> dict:
     pour 53 » (A) ; la fiche « 38 vivres par semaine pour 42 bouches » et la
     bulle « 34/sem. en moyenne pour 44 » (B) : deux causes, deux nombres ;
     situations.food_cause et food_why choisissaient chacun la sienne).
-    {"kind" : "bouches" (ses bouches trop cueillent ses lieux l'hiver),
+    {"kind" : "annee" (une mauvaise annee fait la moitie du manque au moins :
+    annees), "bouches" (ses bouches trop cueillent ses lieux l'hiver),
     "ici" (la collecte d'ici ne la nourrit pas des aujourd'hui), "plafond"
     (sa reserve, meme pleine, ne passe pas l'hiver), "hiver", "collecte" (la
     saison qui baisse, des lieux trop cueillis) ; "tag" : ces mots pour la
@@ -1752,7 +1756,10 @@ def food_cause(prov: dict, it: str = "la", walk: int = 0) -> dict:
     # La collecte d'aujourd'hui manque (pas un creux qui passe : dip_parts,
     # le pays trop cueilli se refait ; 2026-12-08, troisieme tour).
     today = not walk and now < need - 0.5 and dip_parts(prov) is None
-    if today and _today_weighs(prov, count):
+    if _year_weighs(prov):
+        kind, tag = "annee", annees.WORDS[prov["year"]]
+        sentence = f"{francais.maj(tag)} : la collecte y perd {round(100 * (1 - annees.WILD[prov['year']]))} %"
+    elif today and _today_weighs(prov, count):
         # Elle fait l'essentiel du manque (un desert) : elle d'abord, avant la
         # reserve et les bouches (« trop de bouches l'hiver » n'est pas ce qui
         # la vide maintenant).
@@ -1784,6 +1791,16 @@ def food_cause(prov: dict, it: str = "la", walk: int = 0) -> dict:
     return {"kind": kind, "tag": tag, "sentence": sentence, "count": count}
 
 
+def _year_weighs(prov: dict) -> bool:
+    """Ce qu'une mauvaise annee (annees) prend a la collecte fait-il au moins
+    la moitie de ce qui manque ?"""
+    year, c = prov.get("year", annees.ORDINAIRE), prov.get("count")
+    if year >= annees.ORDINAIRE or not c:
+        return False
+    taken = c["gain"] * (1.0 / annees.WILD[year] - 1.0)
+    return taken * 2 >= c["need"] - c["gain"] > 0
+
+
 def _today_weighs(prov: dict, count: dict | None) -> bool:
     """Le manque de la collecte d'AUJOURD'HUI, jusqu'a l'hiver (ou tout le
     compte, sans hiver), fait-il au moins la moitie du manque compte ? (le
@@ -1803,7 +1820,7 @@ def count_words(count: dict, larder_kind=None) -> str:
     de 482 jusqu'au printemps » (la bulle et la ligne de la fiche ;
     _count_until)."""
     lack, lost, larder = count["lack"], count["lost"], count["larder"]
-    place = "du campement" if larder_kind == "camp" else "de la cache"
+    place = places.larder_word(larder_kind, places.OF_LARDER)
     until = count.get("until") or f"d'ici {count['weeks']} sem."
     text = f"la collecte manque de {lack} {until}" if lack > 0 else f"la collecte donne {-lack} de plus {until}"
     if lost >= 1:
@@ -1959,6 +1976,32 @@ def _empty_words(prov: dict) -> str:
     return situations.loss_words(prov) or f"vide dans {francais.environ(prov['out'], 'sem.', 'sem.')}"
 
 
+def _weeks_left(low: float) -> str:
+    """ "il manquera 6 sem. de vivres", "il restera 2 sem. de vivres"."""
+    n = max(1, round(abs(low)))
+    return f"il {'manquera' if low < 0 else 'restera'} {n} sem. de vivres" if low < 0 or low >= 0.5 else "il ne restera rien"
+
+
+def village_way_out(state, site, band) -> dict:
+    """LE GESTE QUI SAUVE UN VILLAGE DE LA FAIM (2026-12-21 ; le testeur :
+    « Disette en vue » sans un mot de plus, et le clic n'y menait pas) :
+    {"tip", "action"} de l'alerte. Quand, combien ; puis Rationner s'il se
+    prend, avec ce qu'il change (villages.low_if_rationed), et le clic y mene ;
+    sinon le grain a acheter, au village."""
+    at, low = villages.food_low(state, site, band)
+    tip = f"Au plus bas {'dès maintenant' if at <= 0 else f'dans {at} sem.'}, {_weeks_left(low)}."
+    if decisions.status(state, site.tribe_id, "rationner")[0] == "possible":
+        saved = villages.low_if_rationed(state, site, band)
+        return {"tip": f"{tip} Rationner : {_weeks_left(saved)}. Clic : Décisions, Rationner.", "action": "dec_open:rationner"}
+    if decisions.rationing(state, site.tribe_id):
+        tip += " On rationne déjà."
+    if money.has_money(state, site.tribe_id) and grain.sellers(state, site.tribe_id):
+        tip += " Achetez du grain : clic, l'écran du village."
+    else:
+        tip += " Rendez les équipes de métier aux champs et à la pêche : clic, l'écran du village."
+    return {"tip": tip, "action": f"vil_open:{site.id}"}
+
+
 def _alertes(state, tribe) -> list[dict]:
     tid = tribe.id
     out = []
@@ -1974,9 +2017,9 @@ def _alertes(state, tribe) -> list[dict]:
                 out.append({"key": f"siege:{site.id}", "text": f"{name} est assiégé", "tone": "danger", "icon": "combat", "action": f"vil_open:{site.id}"})
             hunger = band_hunger(state, band)
             if hunger == "famine":
-                out.append({"key": f"faim:{band.id}", "text": starved(state, band, f"{name} meurt de faim", name), "tone": "danger", "icon": "famine", "action": f"vil_open:{site.id}", "order": (0, 0.0)})
+                out.append({"key": f"faim:{band.id}", "text": starved(state, band, f"{name} meurt de faim", name), "tone": "danger", "icon": "famine", "order": (0, 0.0), **village_way_out(state, site, band)})
             elif hunger == "disette":
-                out.append({"key": f"faim:{band.id}", "text": f"Disette en vue à {name}", "tone": "alerte", "icon": "grenier", "action": f"vil_open:{site.id}", "order": (2, 0.0)})
+                out.append({"key": f"faim:{band.id}", "text": f"Disette en vue à {name}", "tone": "alerte", "icon": "grenier", "order": (2, 0.0), **village_way_out(state, site, band)})
             elif starved_lately(state, band):
                 out.append({"key": f"faim:{band.id}", "text": starved(state, band, name, name), "tone": "alerte", "icon": "famine", "action": f"vil_open:{site.id}", "order": (2, 0.0), "tip": FED_AGAIN})
             if villages.stability(state, site, band) < villages.UNREST:

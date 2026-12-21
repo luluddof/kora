@@ -1444,6 +1444,11 @@ ETAGE -  l'interface (pygame)
   Nombres, bases, operations          numbers.py
   Lois                                laws.py
   Situations (crises, conjonctures)   situations.py (une classe Spec dans SPECS)
+  Les annees d'une region             annees.py : kind, crop (les champs), wild
+                                      (la cueillette) ; les seuils : LEVELS
+  Les familles du pays                familles.py (COME : combien en viennent)
+  La faim : qui meurt, qui part       sim.collect_food_steps, sim.famine_leave
+  Un clan au grenier de son village   sites.larder, villages.spare
   Savoir-faire, surproduction         production.py
   Evenements (textes, chaines)        events_data.py (moteur : events.py)
   Un ordre nouveau du joueur          commands.py (KINDS), puis Play.issue

@@ -35,6 +35,7 @@ GRAVE = "grave"
 RULES: tuple = (
     # --- le temps, les vivres, la faim -------------------------------------------------
     (r"^(Le printemps|L'été|L'automne|L'hiver|Printemps|Été|Automne|Hiver)\b.* commence", JOURNAL, "la barre dit la saison"),
+    (r"^Année (maigre|terrible) ", ECRAN, "une fois l'an, quand elle s'annonce ; ensuite la saison de la barre la dit (« Printemps sec »)"),
     (r"^Famine : ", JOURNAL, "l'alerte de la bande (la faim tue) et sa fiche"),
     (r"^(Disette : |Risque : )", JOURNAL, "l'alerte de la bande ; un médaillon dans la barre"),
     (r"^La (disette s'aggrave|faim : )", JOURNAL, "l'alerte et le médaillon de la crise"),

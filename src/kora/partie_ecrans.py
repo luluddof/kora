@@ -1163,6 +1163,12 @@ class ScreenClicks(WindowDrag):
                 else:
                     self.open_village(sid)
             return True
+        if choice.startswith("dec_open:"):
+            # Une alerte mene a la decision qui la regle (objectifs.village_way_out).
+            self.open_screen("decisions")
+            self.ui["dec_filter"] = "toutes"
+            self.ui["dec_pick"] = choice[9:]
+            return True
         if choice.startswith("tech:"):
             self.tech_pick = choice[5:]
             return True

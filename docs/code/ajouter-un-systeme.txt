@@ -808,6 +808,34 @@ La carte du depot (section 4) donne cet ordre en detail.
       phase propre a chaque bande (familles._due) : sinon scinder retarde, ou
       avance, ce qui vient.
     - Des bouches de plus se PREVOIENT : systems.NEWCOMERS (bands.provisions).
+  - L'ANNEE D'UNE REGION (2026-12-21, annees.py) : bonne, ordinaire, maigre ou
+    terrible, d'un printemps a l'autre. TOUT CE QUI COMPTE CE QUE LA TERRE
+    SAUVAGE DONNE se multiplie par annees.wild(state, lieu), ce que donnent
+    les champs par annees.crop : la semaine (sim.collect_food_steps), les
+    previsions (bands, villages, situations._land_search_steps), les choix de
+    l'IA (ai._site_food), la bulle du sol. Un compte neuf qui l'oublie ment.
+    - Elle ne se connait qu'une fois commencee : une prevision ne lit que
+      l'annee EN COURS (annees.kind), jusqu'au prochain printemps du lieu
+      (annees.known_weeks) ; au-dela, une annee ordinaire.
+    - Ce qu'une bande ou un village GARDE EN MEMOIRE de sa collecte
+      (villages.note_forage) est celui d'une annee ordinaire : l'annee s'ote en
+      l'ecrivant et se remet en le lisant.
+    - Elle vient de la graine et du numero de l'annee : aucun tirage, rien dans
+      l'etat, tout en entiers. Un essai qui compte des vivres pose la sienne
+      (monkeypatch de annees.kind_in) ; l'an 1 n'est jamais mauvais.
+    - PAS DEUX MALHEURS DE SENS CONTRAIRE : une crise qui aime l'eau (la rouille,
+      la crue) ne vient pas une annee seche ; une qui aime la faim vient plus tot.
+    - A l'ecran, la saison de la barre la dit (« Printemps sec ») ; ailleurs,
+      deux mots a la place d'un autre nombre, jamais une ligne de plus.
+  - LA FAMINE FAIT PARTIR LA MOITIE DE CE QU'ELLE PREND (2026-12-21,
+    sim.famine_leave) : par familles, au pays. Le total reste celui que la
+    prevision annonce ; qui compte des morts compte aussi les partis
+    (population.famine_dead et famine_gone ; log.famine_text).
+  - UN SECOURS VIENT QUAND LA FAIM EST EN VUE, PAS APRES (2026-12-21) : ce qui
+    aide un village lit son creux (villages.food_low), donne ce qui manque, et
+    se dit au premier don. « Manger les semences ? » : villages.famine_near.
+    Une alerte de disette nomme LE GESTE qui la regle, ce qu'il change
+    (villages.low_if_rationed), et son clic y mene (l'action "dec_open:ID").
   - En cet age, un peuple = un village (0.6.0) ; un peuple sedentaire ne
     refait jamais de bande nomade par une troupe (0.5.2).
   - LE MONDE PLEIN (peoples.MAX_LIVING_TRIBES) : un clan pret a partir
@@ -878,7 +906,11 @@ La carte du depot (section 4) donne cet ordre en detail.
     ou elle se trouve (sites.larder, sites.eat_larder), la meme regle pour
     tous les peuples ; la prevision la compte (pourriture comprise) et le
     dit ("campement compris") ; une reserve de plusieurs bandes : chacune
-    compte sa part, jamais le tout (bands.larder_share).
+    compte sa part, jamais le tout (bands.larder_share). SINON, LE GRENIER DU
+    VILLAGE de son peuple (2026-12-21), a sites.GRANARY_REACH lieues au plus,
+    pour ce qu'il a de trop (villages.spare : jamais ce qu'il lui faut jusqu'a
+    la recolte) ; le creux du village compte ses hotes (VillageData.guests).
+    Les mots du lieu : places.larder_word.
   - UN STOCK PARTAGE SE COMPTE UNE FOIS (2026-12-12, tour 8 ter, le testeur
     B : scindee sur place sur son campement, la bande « −3 au printemps »
     devenait deux moities qui « passent l'hiver » ; jouee, les memes morts).

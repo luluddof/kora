@@ -44,7 +44,7 @@ from typing import Callable
 
 from src.kora import francais
 from src.kora import points
-from src.kora import battle, chiefdom, chiefs, diplo, goods, grain, guerre, places, population, ravage, sites, systems, tech, troupes, villages
+from src.kora import annees, battle, chiefdom, chiefs, diplo, goods, grain, guerre, places, population, ravage, sites, systems, tech, troupes, villages
 from src.kora.bands import gain_prestige, set_goto, set_march_to_band, stock_max
 from src.kora.gamestate import is_human, note
 from src.kora.log import LogKind
@@ -336,9 +336,16 @@ def _ration_needs(state, tid, _t):
     # Le creux (food_low) dit seul quand rationner : des la recolte, si elle
     # ne suffira pas (on attendait 40 semaines avant la recolte : un village
     # qui savait manquer de 22 semaines a l'automne attendait l'hiver).
+    # Une mauvaise annee (annees), on s'y prend d'avance : le grenier d'avant
+    # la moisson nourrira apres elle.
+    lean = _low(state, site, band) < LEAN_MARGIN
+    if lean or not annees.bad(state, site.hex):
+        why = f"Un grenier trop juste avant la récolte, moins de {LEAN_MARGIN:.0f} sem. de vivres au plus bas ({_low_text(state, site, band).removeprefix('au plus bas, ')})"
+    else:
+        why = f"{francais.maj(annees.word(state, site.hex))} : garder des vivres, la récolte sera petite"
     return [
         (f"Avant la récolte (dans {left} sem.)", 0 < left),
-        (f"Un grenier trop juste avant la récolte, moins de {LEAN_MARGIN:.0f} sem. de vivres au plus bas ({_low_text(state, site, band).removeprefix('au plus bas, ')})", _low(state, site, band) < LEAN_MARGIN),
+        (why, lean or annees.bad(state, site.hex)),
         ("Pas déjà en rationnement", not rationing(state, tid)),
     ]
 
@@ -1350,8 +1357,10 @@ def possible_count(state, tid: int) -> int:
 
 def soudure_alert(state, tid: int) -> bool:
     """La soudure est la : rationner est possible et pas encore fait (l'onglet
-    s'allume)."""
-    return status(state, tid, "rationner")[0] == "possible"
+    s'allume). Une mauvaise annee, le grenier encore plein : possible, sans
+    l'appeler."""
+    site, band = _village(state, tid)
+    return band is not None and _low(state, site, band) < LEAN_MARGIN and status(state, tid, "rationner")[0] == "possible"
 
 
 # --- le mois : les effets qui finissent, l'IA ------------------------------------------
