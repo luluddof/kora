@@ -175,11 +175,19 @@ def test_a_card_waits_for_the_player_long_enough_to_be_read():
     fast = WEEKS_PER_SECOND[5]
     for ev in events.EVENTS.values():
         # Celles-ci ont leur delai (test_a_card_does_not_outlive_its_question).
-        if len(ev.options) == 1 or ev.lasts or ev.urgent or any(c[0] == "season" for c in ev.conds):
+        if len(ev.options) == 1:
+            continue
+        for week in range(52):
+            # Aucune question a plusieurs choix ne se ferme en moins de 2,5 s,
+            # meme au bout de sa saison (2026-12-21, le deuxieme testeur).
+            assert events.card_weeks(ev, week) >= 2.5 * fast, (ev.id, week)
+        if ev.deadline >= events.CARD_PRESSED and any(c[0] == "season" for c in ev.conds):
             continue
         weeks = events.card_weeks(ev)
         assert weeks >= (2.5 if ev.deadline < events.CARD_PRESSED else 5) * fast, (ev.id, weeks)
         assert weeks >= ev.deadline
+        if ev.mood == "danger":
+            assert weeks >= 3.9 * fast, (ev.id, weeks)
 
 
 def test_a_card_is_decided_when_it_says_not_before():
@@ -193,16 +201,13 @@ def test_a_card_does_not_outlive_its_question():
     """Le testeur 2 de la 0.37 : « Manger les semences ? » des mois apres la
     recolte ; un choix unique qui gardait vingt personnes dehors un an."""
     assert events.card_weeks(EVENTS["fievre_retour"]) == EVENTS["fievre_retour"].deadline
-    # Une maladie n'attend pas un an (2026-12-21) : huit semaines au plus.
+    # Une maladie n'attend pas un an (2026-12-21), et pas huit semaines non plus
+    # (0,8 s a la vitesse 5 : le deuxieme testeur ne l'a pas vue) : neuf mois.
     for eid in ("fievre", "fievre_gagne", "fievre_village"):
-        assert events.card_weeks(EVENTS[eid]) <= 8, eid
-    seeds = EVENTS["semences"]
-    # A la semaine 45 (l'hiver), il reste sept semaines avant le printemps.
-    assert events.card_weeks(seeds, 45) == 7
-    assert events.card_weeks(seeds, 51) == seeds.deadline, "jamais moins que son délai à elle"
-    assert events.card_weeks(seeds, 27) == 25
+        assert events.card_weeks(EVENTS[eid]) == events.CARD_GRAVE_WEEKS < events.CARD_WEEKS, eid
     wolves = EVENTS["loups"]
     assert events.card_weeks(wolves, 26) == 26, "de l'automne à la fin de l'hiver"
+    assert events.card_weeks(wolves, 50) == events.CARD_PRESSED_WEEKS, "jamais moins : le temps de la lire"
     assert events.card_weeks(EVENTS["etrangers"], 10) == events.CARD_WEEKS
 
 

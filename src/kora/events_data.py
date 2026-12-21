@@ -764,7 +764,6 @@ EVENTS: dict[str, Event] = {
             cooldown=416,
             mood="danger",
             deadline=8,
-            urgent=True,
             options=(
                 Option(
                     "Isoler les malades",
@@ -795,7 +794,6 @@ EVENTS: dict[str, Event] = {
             trigger="follow",
             mood="danger",
             deadline=8,
-            urgent=True,
             options=(
                 Option("Isoler les malades", effects=(("fievre_morts", 0.05),), text="On isole les malades.", ai=1.3),
                 Option(
@@ -1205,7 +1203,6 @@ EVENTS: dict[str, Event] = {
             conds=(("village",),),
             mood="danger",
             deadline=4,
-            lasts=("automne", "hiver"),
             options=(
                 Option("Garder les semences", text="On serre les dents : les semences attendront le printemps.", ai=1.2),
                 Option("Manger les semences", effects=(("eat_seed",),), text="On mange les semences ({butin}) : pas de champs au printemps."),
@@ -1219,7 +1216,6 @@ EVENTS: dict[str, Event] = {
             conds=(("village",),),
             mood="danger",
             deadline=8,
-            urgent=True,
             # TROIS REPONSES, CHACUNE LA MEILLEURE UN JOUR (2026-12-21) : le
             # grenier plein, on soigne ; les savoirs du sacre, on prie ; loin
             # des semailles, de la recolte et de l'hiver, on s'ecarte.
@@ -1411,7 +1407,7 @@ EVENTS: dict[str, Event] = {
         Event(
             "tresor_convoite",
             "Le trésor convoité",
-            "On murmure dans {band} que le trésor du peuple n'est gardé que par un vieil homme qui dort beaucoup.",
+            "On murmure à {band} que le trésor du peuple n'est gardé que par un vieil homme qui dort beaucoup.",
             conds=(("village",), ("has_money",), ("money_ge", 40)),
             weight=0.04,
             cooldown=156,

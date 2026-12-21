@@ -282,7 +282,7 @@ ETAGE 4  les savoirs, les gens
       descendants, turnings, spec_effect, start_bonus_ids, start_bonus_lines,
       start_bonus_lines_for, set_start_bonuses, update_start_bonuses,
       bonuses_of, begin_tick, invalidate, tick_memo, end_tick, swap_tick_memo,
-      bonuses, bonuses_without, has_effect, lines_for, move_costs,
+      bonuses, sources_of, bonuses_without, has_effect, lines_for, move_costs,
       effect_lines, missing_prereqs, grant, start_knowledge, summary
     constantes : BASE_STOCK_WEEKS, BASE_MAX_BANDS, BASE_VISION,
       BASE_REINFORCE, BASE_WINTER_PRESTIGE, BASE_FAMINE_PRESTIGE,
@@ -312,19 +312,20 @@ ETAGE 4  les savoirs, les gens
   population.py
     Qui sont les gens d'une bande : LES AGES (2026-12-21, les generations).
     fonctions : famine_loss, yearly_risk, ordinary, people, change_people,
-      bury, sweep, year_row, year_of, year_months, year_line, camp_out,
-      camped, camp_lost, camp_back, counts, shares, fit_men, fit_women,
-      men_force, women_force, workers, labor_pop, levable, mothers,
-      month_drift, deaths_due, grow, add, together, size, leave, join, split,
-      take_men, mix, vanish, settle, sized, kill, record_famine, famine_left,
-      famine_gone, famine_dead, famine_line, kill_fighters, wound,
-      lose_wounded, die_at, new_year, monthly, monthly_steps, from_shares,
-      lines
+      bury, sweep, year_row, year_of, year_months, death_causes, year_line,
+      camp_out, camped, camp_lost, camp_back, counts, shares, fit_men,
+      fit_women, men_force, women_force, workers, labor_pop, levable, mothers,
+      month_drift, deaths_due, ordinary_rates, grow, add, together, size,
+      leave, join, split, take_men, mix, vanish, settle, sized, kill,
+      record_famine, famine_left, famine_gone, famine_dead, famine_line,
+      kill_fighters, wound, lose_wounded, die_at, new_year, monthly,
+      monthly_steps, from_shares, lines
     constantes : FAMINE_RATE, CLASSES, NAMES, ADULT, ELDER, AGES, MOTHER_END,
       MONTHS, BIRTHS_NOMAD, BIRTHS_VILLAGE, WIVES, BOYS, DEATHS, MILLION,
       INFANT_DRAWS, LEVY_MAX, LEVY_YOUNG, ACTIVE_NORM, HEAL, WOUND_DEATH,
       FAMINE_WEIGHTS, FAMILIES, ARRIVALS, FAMILY, RISK, ORDINARY_GROWTH,
-      PYRAMID, COUNTS, YEAR, FAMINE_MEMORY, CRAFT_SEX, CRAFT_WORKERS, SEX_WORD
+      PYRAMID, COUNTS, YEAR, CAUSES, CAUSES_SAID, FAMINE_MEMORY, CRAFT_SEX,
+      CRAFT_WORKERS, SEX_WORD
 
 
 ETAGE 5  LES SYSTEMES
@@ -382,7 +383,8 @@ ETAGE 5  LES SYSTEMES
       AUTONOMY_BACK, ASKED, ASK_EVERY, STAY_LOYALTY, STAY_YEARS, AI_HOME_FOOD,
       HONOR_AUTONOMY, NEAR_VILLAGE, FORESEE, LEAVING, MAX_NOTABLES,
       AMBITIOUS_NOTABLE, BATTLE_DEATH, START_LOYALTY, TRAITS, RISKS, BROTHERS,
-      EVENT_CONDITIONS, EVENT_EFFECTS, EVENT_TEXTS, EVENT_CHIPS, EVENT_WHY
+      EVENT_CONDITIONS, EVENT_EFFECTS, EVENT_TEXTS, EVENT_CHIPS, EVENT_TOLLS,
+      EVENT_WHY
 
   sites.py
     Lieux fixes d'un peuple : caches de vivres, campements (puis villages).
@@ -390,8 +392,8 @@ ETAGE 5  LES SYSTEMES
       site_on_hex, camp_block, make_camp, abandon, deposit_block, deposit,
       larder, larder_store, eat_larder, larder_food, keep_rate, food_advice,
       withdraw_block, withdraw, update, update_steps, lift_on_leave,
-      sheltered, oldest_camp_years, village_count, oldest_village_years,
-      site_lines, to_json, from_json
+      sheltered, held_years, oldest_camp_years, village_count,
+      oldest_village_years, site_lines, to_json, from_json
     constantes : CAMP_STORE, CACHE_ROT, CAMP_ROT, KEEP_WEEKS, CAMP_FORGOTTEN,
       CAMP_SPACING, FOREIGN_SPACING, FIND_CHANCE, AT, GRANARY_REACH
 
@@ -485,7 +487,7 @@ ETAGE 5  LES SYSTEMES
       PAY_STEP, CHANTIER, CHANTIER_SPEED, SOLDE, GAGE, TOLL, TOLL_FLAT,
       SILVER_OUT, VASSAL_SHARE, DON_SHARE, DON_MIN, DON_FAVOUR, DON_STABILITY,
       HISTORY, DEFAULT, PAY_KEYS, SLIDER_KEYS, PAY_NAMES, COSTS, KEY_NAMES,
-      EVENT_CONDITIONS, EVENT_EFFECTS, EVENT_TEXTS
+      EVENT_CONDITIONS, EVENT_EFFECTS, EVENT_TEXTS, EVENT_TOLLS
 
   approach.py
     L'APPROCHE d'un dirigeant : comment le chef d'un peuple de l'IA voit ses
@@ -563,29 +565,31 @@ ETAGE 5  LES SYSTEMES
     fonctions : stock_weeks, store_weeks, rot_mult, harvest_in, sow_in,
       weeks_to_harvest, note_forage, food_outlook, spare, food_low,
       low_if_rationed, low_unrationed, low_with, weeks_left, granary_growth,
-      growth_mult, births_due, month_drift, year_growth, crowd_share,
-      fever_risk, fever_years, fever_line, crowd_growth, herd_mult, food_mult,
-      winter_famine_mult, yield_mult, wall_parts, defense_parts, defense_mult,
-      winter_prestige, loyalty_parts, nearest_village, stability_parts,
-      stability, stability_word, stability_growth, fertility, land_profile,
-      choose_fields, hands_mult, field_hands_mult, hands_gain,
-      expected_harvest, crop_weeks, sow, harvest, found_block, farmland_near,
-      propose_name, found, seat_chiefs, ai_oath, found_preview, leave_block,
-      leave, turn_seasons, turn_seasons_steps, update, update_steps,
-      famine_near, eat_seed, pillaged, lost, field_site, soil_avg, next_step,
-      lines, occupations, free_for_craft, occupation_lines
+      growth_mult, births_due, month_drift, year_growth, growth_causes,
+      crowd_share, fever_risk, fever_years, fever_line, crowd_growth,
+      herd_mult, food_mult, winter_famine_mult, yield_mult, wall_parts,
+      defense_parts, defense_mult, winter_prestige, loyalty_parts,
+      nearest_village, stability_parts, stability, stability_word,
+      stability_growth, fertility, land_profile, choose_fields, hands_mult,
+      field_hands_mult, hands_gain, expected_harvest, crop_weeks, sow,
+      harvest, found_block, farmland_near, propose_name, found, seat_chiefs,
+      ai_oath, found_preview, leave_block, leave, turn_seasons,
+      turn_seasons_steps, update, update_steps, famine_near, eat_seed,
+      pillaged, lost, field_site, soil_avg, next_step, lines, occupations,
+      free_for_craft, occupation_lines
     constantes : FIELD_WORKERS, MAX_FIELDS, FIELD_RADIUS, FIELD_FOOD, SEED,
       LATE_SOW, STORE_WEEKS, SOIL_LOSS, SOIL_REST, GRAIN_ROT, BURNED,
       DISEASE_POP, FLOOD_CHANCE, MIN_FOUND_POP, FIELD_HANDS, HISTORY,
       FIRST_VILLAGE_PRESTIGE, LOSE_BUILDING, ALERT_RANGE, ALERT_EVERY,
       FERTILITY, OATHS, OATH_ORDER, AI_OATH, FOOD_SAFE_WEEKS,
       BIRTH_FULL_WEEKS, FOOD_LOW_GROWTH, BIRTH_HELP, BIRTH_KEEP, RATION,
-      FORAGE_MEMORY, AUTUMN_WEEK, GUEST_KEEP, CROWD_GROWTH, CROWD_GROWTH_MIN,
-      CROWD_FEVER, FEVER_MONTH, FEVER_REST, WILD_HERD, RIVER_FIELDS,
-      RIVER_IRRIGATION, STABILITY_BASE, STABILITY_GROWTH, UNREST,
-      UNREST_SHARE, UNREST_MIN_POP, UNREST_JOIN_RANGE, SOW_KEEP_WEEKS,
-      HARVEST_LUCK, GOOD_FIELD, SEED_ASK_WEEKS, FEVER_COLD, EVENT_CONDITIONS,
-      EVENT_EFFECTS, EVENT_TEXTS, EVENT_CHIPS
+      FORAGE_MEMORY, AUTUMN_WEEK, GUEST_KEEP, CAUSE_LEAST, CAUSES_SAID,
+      CROWD_GROWTH, CROWD_GROWTH_MIN, CROWD_FEVER, FEVER_MONTH, FEVER_REST,
+      WILD_HERD, RIVER_FIELDS, RIVER_IRRIGATION, STABILITY_BASE,
+      STABILITY_GROWTH, UNREST, UNREST_SHARE, UNREST_MIN_POP,
+      UNREST_JOIN_RANGE, SOW_KEEP_WEEKS, HARVEST_LUCK, GOOD_FIELD,
+      SEED_ASK_WEEKS, SEED_ASK_PLAYER, SEED_ASK_LEAST, FEVER_COLD,
+      EVENT_CONDITIONS, EVENT_EFFECTS, EVENT_TEXTS, EVENT_CHIPS, EVENT_TOLLS
 
   batiments.py
     LES BATIMENTS D'UN VILLAGE, A PLUSIEURS NIVEAUX (refonte du 2026-10-18,
@@ -656,7 +660,7 @@ ETAGE 5  LES SYSTEMES
     constantes : RANGE, MEN, STEP, STEP_MAX, MAX, FIRE, FOOD, LIVE, SCORE,
       HERD_CHANCE, HERD_TOWER, HERD_WEEKS, HERD_FOOD, HERD_SCORE, STABILITY,
       HERD_STABILITY, RELATION, SURRENDER_WEEKS, TELL_EVERY, EVENT_CONDITIONS,
-      EVENT_EFFECTS, EVENT_TEXTS
+      EVENT_EFFECTS, EVENT_TEXTS, EVENT_TOLLS
 
   ost.py
     L'OST : le suzerain appelle les troupes de ses tributaires.
@@ -713,17 +717,18 @@ ETAGE 5  LES SYSTEMES
       light_options, vocabulary, extras, effect_kinds, condition_kinds,
       effect_text, effect_tone, march_chips, winter_chips, march_aim,
       summary_chips, summarize, details, card_weeks, season_of_week, fire,
-      resolve, choose, default_index, decide_default, default_steps, find,
-      pending, text_for, who_line, hook, waits_for, monthly, monthly_steps,
-      weekly, over_reason, due_steps, copy_book, to_json, from_json
+      resolve, choose, toll, option_toll, default_index, planned_index, locks,
+      decide_default, default_steps, find, pending, text_for, who_line, hook,
+      waits_for, monthly, monthly_steps, weekly, over_reason, due_steps,
+      copy_book, to_json, from_json
     constantes : PLAYER_GAP, RIVAL_RENOWN, AI_GAP, PULSE_CAP, MAX_PENDING,
       MOOD_COLORS, EVENTS, MISSING_WORDS, RELATION_KEYS, RELATION_BOUNDS,
       VOID, VOID_HINT, VOID_CHIPS, NOTHING, FOOD_ENOUGH, FOOD_KINDS, SHORT,
       FAR_TRIES, FAR_LIMITS, SPLIT_LIMITS, RANK_SLICE, FAR_LOOK, MATES_GAP,
       LEAN_WALK, WARM_WALK, WARM_LOOK, WARM_LOOK_AI, WARM_SPREAD, WARM_BETTER,
       MARCH_KINDS, EFFECT_TEXT, FLAG_TEXT, CARD_WEEKS, CARD_PRESSED,
-      CARD_PRESSED_WEEKS, OFFERS, PULSES_PER_PIECE, BANDS_PER_PIECE,
-      FRIENDLY_OFFERS, FED_WEEKS
+      CARD_PRESSED_WEEKS, CARD_GRAVE_WEEKS, OFFERS, COSTS, PULSES_PER_PIECE,
+      BANDS_PER_PIECE, FRIENDLY_OFFERS, FED_WEEKS
 
   decisions.py
     LES DECISIONS (l'onglet Decisions, a la Crusader Kings 3, Europa
@@ -784,12 +789,12 @@ ETAGE 6  l'IA des bandes, les ordres
       unsafe_spots
     constantes : AI_RAID_REST, SUPPLY_MARGIN, MOTIVE_RELATION, AI_RAID_EDGE,
       AI_CALL_RANGE, AI_MERGE_RANGE, AI_PLAN_WEEKS, RAID_REACH_PER_WEEK,
-      EVENT_EFFECTS, EVENT_TEXTS
+      EVENT_EFFECTS, EVENT_TEXTS, EVENT_TOLLS
 
   orders.py
     Ordres du joueur a une bande : ce qu'elle peut faire, et sinon pourquoi.
-    fonctions : obeys, band_actions, camp_label, hints, merge_hint, labels,
-      perform, attack_preview
+    fonctions : obeys, band_actions, camp_label, hints, join_lines,
+      merge_hint, labels, perform, attack_preview
     constantes : ACTIONS, INDOCILE, GRANARY, TROOP_CAMP, MATES_AWAY, HOMEBOUND
 
   wars.py
@@ -1024,7 +1029,7 @@ ETAGE -  l'interface (pygame)
       march_chips_steps, advice_mark, advice_chips, lift_chip, food_chips,
       deposit_now, deposit_words, chip_row, food_rows, no_gesture_words,
       no_gesture_chip, food_count, food_cause, count_words, food_why,
-      alert_rows, advice_rows, collect_rows, village_way_out
+      alert_rows, advice_rows, collect_rows, village_way_out, clan_way_out
     constantes : CAMP_TECH, VILLAGE_TECH, SETTLE_TECH, MAX_ALERTS, GRAVITY,
       LAND_LOOK, PATH_SEEN, CAMP_ENDS, NEXT_TECHS, WAR_NEWS, DEAD_TOLD,
       FED_AGAIN, SHORT_FOOD, FOOD_TONES, AIM_GRAIN, FOOD_ROWS, FOOD_LINE
@@ -1055,7 +1060,7 @@ ETAGE -  l'interface (pygame)
     constantes : CONFIRM_SECONDS, PANEL_KEYS, ACTION_KEYS, CLICK_SLOP,
       FRESH_CARD, DRAG_SWING, ZOOM_EASE, LOOK_EASE, SPIN_EASE, SPIN_WINDOW,
       SPIN_MAX, SPIN_MIN, KEY_SPEED, KEY_MARGIN, LIMB_MARGIN, KNOWN_BLOCK,
-      PICK_DOUBLE, TIME_KEYS, PAN_KEYS, ZOOM_KEYS, AIM_STEPS
+      PICK_DOUBLE, TIME_KEYS, PAN_KEYS, ZOOM_KEYS, ADVICE_R, AIM_STEPS
 
   partie_ecrans.py
     LA PARTIE A L'ECRAN, COTE ECRANS : les grands ecrans, les fenetres et
@@ -1191,9 +1196,9 @@ ETAGE -  l'interface (pygame)
     fonctions : event_icon, tribe_alert, has_nomads, tribe_tab_label,
       start_bonus_text, prepare, tribe_height, draw_tribe, draw_villages,
       column_cards, card_grave, draw_event_cards, card_last, deadline_text,
-      event_modal_layout, modal_hit, event_reading_ready, option_chips,
-      event_chip_lines, option_tip, option_shown, draw_event_modal,
-      commerce_ready, commerce_alert, wars_ready, army_ready
+      event_modal_layout, modal_hit, event_reading_ready, office_said,
+      option_chips, event_chip_lines, option_tip, option_shown,
+      draw_event_modal, commerce_ready, commerce_alert, wars_ready, army_ready
     constantes : EVENT_WORDS, MOOD_ICONS, MOOD_STATE, BG, EDGE, TEXT, SOFT,
       NOTE, GOLD, GOOD, BAD, WARN, RULE, RULE_SETTLED, CARD_H, CARD_STEP,
       CARD_SOON, CARD_RED, CARD_NEW_S, GRAVE_CARDS, OPTION_LINE,
@@ -1277,8 +1282,8 @@ ETAGE -  l'interface (pygame)
       - le rapport de bataille : les deux camps, le moral passe par passe.
     Les *_layout sont des fonctions pures (tests) ; le reste dessine.
     fonctions : glyph, medal, found_layout, found_hit, draw_found,
-      village_layout, village_hit, draw_village, numbers_mult, battle_layout,
-      draw_battle
+      village_layout, village_hit, draw_village, numbers_mult, growth_rows,
+      battle_layout, draw_battle
     constantes : WARN, CARD, STATUS_LABEL, PAGES, CHARGE_ORDER, RATE_TEXT,
       CRAFT_CARD
 
@@ -1894,6 +1899,7 @@ ETAGE -  l'interface (pygame)
                               connait pas le code (2026-12-02),
   test_decisions.py           Les decisions (decisions.py, l'onglet Decisions)
                               : la soudure (rationner,
+  test_deuxieme_testeur.py    APRES LE DEUXIEME TESTEUR AVEUGLE (2026-12-21,
   test_diplo.py               Diplomatie : relations lisibles, pactes,
                               propositions, diffusion.
   test_donnees_et_etiquettes.pyDes donnees, pas des paves ; des etiquettes qui

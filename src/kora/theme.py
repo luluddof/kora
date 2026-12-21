@@ -1595,8 +1595,11 @@ def _short_rows(lines, width: int, terms: bool, most: int | None) -> list:
         return _tip_rows(lines, width)
     hint = _tip_rows([(MORE_ROW, C.cendre, "mini")], width)
     plain = _tip_rows(lines, width)
-    if len(plain) < most:
-        return plain + hint
+    if len(plain) <= most:
+        # Ses lignes a elle tiennent toutes : seules les definitions s'en vont.
+        # Six lignes justes : « Alt : la suite » ne prend pas la place de la
+        # derniere, le geste a faire (2026-12-21, joue).
+        return plain + hint if len(plain) < most else plain
     last = plain[-1:] if plain[-1][1] == C.braise else []
     kept = plain[: most - 1 - len(last)]
     said = kept[-1][0]

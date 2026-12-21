@@ -501,3 +501,8 @@ EVENT_TEXTS = {
     "money": lambda a: f"{'+' if a[0] >= 0 else ''}{a[0]:g} sicles au trésor",
     "money_pct": lambda a: f"{round(a[0] * 100)} % du trésor",
 }
+# Ce qu'ils coutent (events.toll) : (morts, partis, semaines de vivres).
+EVENT_TOLLS = {
+    "money": lambda state, inst, tribe, band, amount: (0, 0, max(0.0, -amount) / 10.0),
+    "money_pct": lambda state, inst, tribe, band, pct: (0, 0, 10.0 * max(0.0, -pct)),
+}

@@ -41,6 +41,7 @@ from src.kora import (
     music,
     nouvelles,
     objectifs,
+    orders,
     partie_carte,
     partie_ecrans,
     render_decisions,
@@ -1900,6 +1901,21 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             # (_week_pauses, _pause_reason).
             self.research_due = True
 
+    def _join_hover(self, target) -> list:
+        """Maj tenu, la souris sur une de vos bandes : ce que fera Maj + clic
+        (orders.join_lines : un chemin et le creux du grenier), cherche une fois
+        par semaine et par bande visee."""
+        band = self.state.bands.get(self.selected) if self.selected is not None else None
+        if target is None or band is None or not pygame.key.get_mods() & pygame.KMOD_SHIFT:
+            return []
+        if band.tribe_id != self.state.viewer or target.tribe_id != self.state.viewer:
+            return []
+        key = (band.id, target.id, self.state.step, self.state.tick_count, band.position, band.population, target.population, target.stock)
+        seen = getattr(self, "_join_seen", None)
+        if seen is None or seen[0] != key:
+            seen = self._join_seen = (key, orders.join_lines(self.state, band, target))
+        return seen[1]
+
     def _march_hover(self, hx, aim=None) -> list:
         band = self.state.bands.get(self.selected) if self.selected is not None else None
         if hx is None or band is None or band.tribe_id != self.state.viewer:
@@ -2624,7 +2640,12 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             # voisine, sans "Vous").
             token = partie_carte.token_at_pixel(self.state, mx, my, self.zoom, *self.cam(), self.sw, self.sh)
             go_hex, go_aim = hx, None
-            if token is not None:
+            advice = self.advice_at(mx, my)
+            if advice is not None:
+                # Le repere du conseil : le clic y mene la bande, meme si une
+                # autre des votres y campe ; la bulle dit ce lieu et sa marche.
+                token, hx, go_hex = None, advice["hex"], advice["hex"]
+            elif token is not None:
                 hx = token[0].position
             elif hx is not None:
                 # LE LIEU SOUS LA SOURIS (partie_carte.place_under : celui du
@@ -2645,6 +2666,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 # cherche une fois la souris posee (HOVER_GO_REST : un chemin et
                 # une prevision, pas a chaque case traversee).
                 hover_info["go"] = self._march_hover(go_hex if token is None else None, go_aim)
+                hover_info["join"] = self._join_hover(token[0] if token is not None else None)
                 if hover_info["go"] and objectifs.advice_mark(self.state, self.state.bands[self.selected], go_hex) is not None:
                     hover_info["go_head"] = "Une moitié"
         quiet = getattr(self, "hover_quiet", None)

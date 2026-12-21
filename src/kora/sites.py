@@ -235,7 +235,7 @@ def deposit(state, band_id: int) -> float:
 def _who(state, band) -> str:
     """« Le clan d'Urraur », « La bande d'Ilta », « La troupe » (bands.unit_word)."""
     word = unit_word(state, band)[0]
-    lead = band.leader.name if band.leader is not None else ""
+    lead = band.leader.name if band.leader is not None and not band.village else ""
     who = f"{word} {francais.de(lead)}" if lead else word
     return who[:1].upper() + who[1:]
 
@@ -545,9 +545,18 @@ def sheltered(state, band) -> bool:
     return camp_at(state, band) is not None
 
 
+def held_years(state, site: Site) -> int:
+    """Depuis combien d'annees ce lieu est tenu. Un campement note sa SEMAINE
+    (Site.founded), un village son ANNEE (villages.found) : pris pour une
+    semaine, l'an 8 donnait a un village du jour l'age du monde (2026-12-21, le
+    deuxieme testeur : « Un village tenu 2 ans (2/2) » coche le premier jour)."""
+    if site.kind == "village":
+        return max(0, state.clock.year - site.founded)
+    return (state.tick_count - site.founded) // 52
+
+
 def oldest_camp_years(state, tribe_id: int) -> int:
-    ages = [state.tick_count - s.founded for s in of_tribe(state, tribe_id) if s.kind in ("camp", "village")]
-    return max(ages, default=0) // 52
+    return max((held_years(state, s) for s in of_tribe(state, tribe_id) if s.kind in ("camp", "village")), default=0)
 
 
 def village_count(state, tribe_id: int) -> int:
@@ -555,8 +564,7 @@ def village_count(state, tribe_id: int) -> int:
 
 
 def oldest_village_years(state, tribe_id: int) -> int:
-    ages = [state.tick_count - s.founded for s in of_tribe(state, tribe_id, "village")]
-    return max(ages, default=0) // 52
+    return max((held_years(state, s) for s in of_tribe(state, tribe_id, "village")), default=0)
 
 
 def site_lines(state, site: Site) -> list[str]:
@@ -565,7 +573,7 @@ def site_lines(state, site: Site) -> list[str]:
     if site.kind == "cache":
         return [f"Cache de vivres ({who})", f"Vivres : {site.store:.0f} / {capacity(state, site):.0f}"]
     if site.kind == "camp":
-        years = (state.tick_count - site.founded) // 52
+        years = held_years(state, site)
         lines = [f"Campement ({who})", f"Réserve : {site.store:.0f} / {capacity(state, site):.0f}"]
         lines.append(f"Tenu depuis {years} an{'s' if years > 1 else ''}" if years else "Établi cette année")
         return lines

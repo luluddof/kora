@@ -402,3 +402,5 @@ def _ev_provoke(state, inst, tribe, band) -> None:
 
 EVENT_EFFECTS = {"provoke": _ev_provoke}
 EVENT_TEXTS = {"provoke": lambda a: "ils pourraient venir se venger"}
+# Ce qu'il coute (events.toll) : un raid, peut-etre.
+EVENT_TOLLS = {"provoke": lambda state, inst, tribe, band: (0, 0, 5)}

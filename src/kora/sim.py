@@ -698,6 +698,10 @@ def hover_lines(info: dict) -> list[str]:
     du pays, quand il y en a. Le reste (la marche, l'hiver, les
     ressources, l'influence...) : inspect_lines, Alt tenu ou la fiche
     epinglee."""
+    if info.get("join"):
+        # Maj tenu sur une de vos bandes : ce que fera le clic, a la place du
+        # sol (orders.join_lines, partie._join_hover).
+        return list(info["join"])
     head = info["terrain_fr"]
     food = info.get("food")
     if food is not None:

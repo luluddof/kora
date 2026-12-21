@@ -624,9 +624,9 @@ def _gifts(r, state, items, pick, x, yy, w, tips) -> int:
             gain = diplo.gift_value(state, me, pick, amount)
             theme.text(s, f"+{gain:.0f}", "mini_gras", C.bon, (rect[0] + rect[2] // 2 - 8, yy + 52))
             if _hover(rect):
-                tips.append(([(f"{amount} vivres, portés par votre bande la plus proche", C.os), (f"Relation : +{gain:.0f}", C.bon)], rect[0] + rect[2] + 8, rect[1], rect))
+                tips.append(([(f"{amount} vivres, pris dans votre réserve la plus proche", C.os), (f"Relation : +{gain:.0f}", C.bon)], rect[0] + rect[2] + 8, rect[1], rect))
     if verdict.blocked or not sizes:
-        note = verdict.blocked or "Votre bande la plus proche n'a pas assez de vivres"
+        note = verdict.blocked or "Votre réserve la plus proche n'a pas assez de vivres"
         theme.text(s, note, "mini", C.alerte, (x + 14, yy + 54), w - 28)
     return yy + 78
 

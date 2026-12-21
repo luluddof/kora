@@ -129,7 +129,15 @@ bas au plus haut :
      Facultatif : EVENT_CHIPS, ce que l'effet fera AUJOURD'HUI, en nombres
      (« 24 morts », « grenier : 9 → 6 sem. », jamais « 5 % du village ») ;
      EVENT_WHY, pourquoi un choix est ferme (« Il manque 16 toits à Raan »).
-     Une carte qui n'attend pas (une maladie) : urgent=True, son delai a elle.
+     EVENT_TOLLS : ce que l'effet COUTE AU PIRE (morts, partis, prix), pour tout
+     effet qui tue, fait partir ou coute : events.default_index choisit avec lui
+     le plus prudent des choix ouverts quand le choix prevu est ferme (oublie, la
+     carte annoncerait un choix d'office dangereux : test_deuxieme_testeur le
+     cherche dans tout le catalogue).
+     Le delai : events.card_weeks (CARD_GRAVE_WEEKS pour une carte de danger ;
+     jamais moins de 26 semaines quand il y a un choix a faire : 2,6 s a la
+     vitesse 5) ; une question de saison (les semences) dure jusqu'a sa saison
+     (events._waits). La simulation ne lit jamais l'horloge.
      Signature : (state, inst, tribe, band, *args), la meme que celles du
      moteur (events._TRIBE_CONDITIONS, _BAND_CONDITIONS, _TRIBE_EFFECTS,
      _BAND_EFFECTS ; band peut etre None pour les premieres).
@@ -797,7 +805,7 @@ La carte du depot (section 4) donne cet ordre en detail.
   - UN CLAN : UNE SEULE VERITE, SON ATTACHEMENT (2026-12-21, le testeur : un
     clan « 100 fidele » s'en allait). Ce qui l'eloigne est une RAISON de
     chiefs.loyalty_parts (avec ses mots), jamais un second compteur a cote. Un
-    clan fidele (chiefs.FAITHFUL) ne part pas ; dessous, Band.autonomy compte ce
+    clan fidele (chiefs.FAITHFUL) ne prepare rien ; dessous, Band.autonomy compte ce
     qu'il a prepare de son depart (elle ne se montre pas). Tous les ecrans lisent
     chiefs.clan_view : le mot (mood), le risque (la couleur), le delai
     (departure_months, qui joue d'avance les mois de la simulation : une regle
@@ -813,8 +821,21 @@ La carte du depot (section 4) donne cet ordre en detail.
   - Naitre et mourir en paix ne sont pas des nouvelles : ni alerte, ni Journal.
     Le compte de l'annee (population.year_row) suffit : chaque geste s'y note
     seul (Band.tally). UNE MORT A SA CAUSE (2026-12-21) : population.kill(...,
-    why=population.SICK, FOUGHT, MISHAP ou STARVED) ; sans cause, c'est « de leur
-    belle mort ». Un clan entier qui part se compte a part des familles.
+    why=population.SICK, FOUGHT, MISHAP ou STARVED) ; en paix, l'age la donne
+    (die_at, monthly_steps : YOUNG « enfants », ILL « de maladie », OLD « de
+    vieillesse »). Quatre causes au plus sur la ligne, et le total tombe juste
+    (« 2 autres »). Un clan entier qui part se compte a part des familles.
+  - UN NOMBRE QUI MONTE OU DESCEND SEUL DIT SES CAUSES, PAR LA REGLE MEME
+    (2026-12-21, la croissance d'un village : villages.growth_causes) : la bulle
+    refait le calcul sans un frein, puis sans un autre (_births_from) : la
+    difference est le poids de la cause. Un frein nouveau des naissances s'ecrit
+    dans _birth_mults ET y ajoute sa ligne.
+  - UNE DATE A UNE UNITE : Site.founded est une SEMAINE pour un campement ou une
+    cache, une ANNEE pour un village ; l'age se lit par sites.held_years, jamais
+    par une soustraction (2026-12-21 : « tenu 2 ans » le premier jour).
+  - UN CLAN DU JOUEUR QUI N'OBEIT PLUS LIT LA PREVISION (ai._unruly_steps :
+    bands.forecast, la recherche de terre du plan d'hiver) : il ne quitte pas le
+    lieu ou il passe l'hiver.
   - DES GENS ABSENTS POUR UN TEMPS (camper loin d'une fievre) : population.
     camp_out et camp_back ; ils restent de leur peuple (Band.away : les memes,
     avec leur age), ni partis ni arrives ; Band.population ne les compte pas.
@@ -1248,12 +1269,21 @@ La carte du depot (section 4) donne cet ordre en detail.
       secondes, pas en semaines (render_panels.CARD_RED, CARD_NEW_S ;
       events.card_weeks).
     - UN NUMERO ECRIT DEVANT UN CHOIX EST SA TOUCHE (Play.choose_option).
+    - LE CHOIX D'OFFICE ANNONCE EST CELUI QUI SE FAIT, ET LE RESULTAT DIT SES
+      MORTS (2026-12-21) : la carte ouverte se relit quand un choix s'ouvre ou se
+      ferme (events.locks) ; le message du resultat compte les morts et les
+      partis de chaque effet (events._apply_counted).
+    - UN REPERE DU CONSEIL EST UN ORDRE (2026-12-21) : un clic sur son rond y
+      mene la bande choisie (MapInput.advice_at), meme quand une autre des
+      siennes y campe ; il passe avant le jeton.
+    - MAJ TENU SUR UNE DE SES BANDES DIT CE QUE FERA LE CLIC (orders.join_lines),
+      a la place du sol : la marche, les bouches, le creux du grenier.
     - CE QUI ATTEND LE JOUEUR NE LUI COUTE RIEN PENDANT QU'IL ATTEND, ET SON
       DELAI EST VRAI (2026-12-20, le testeur 2 de la 0.37). Le temps passe
       derriere une carte : ce dont elle parle ne doit ni se perdre (un
       village pris : chiefdom.parleys) ni changer de sens (une offre d'avant
       la guerre, un ravage fini : events.over_reason, ou une carte nouvelle
-      ajoute sa raison ; une question de saison : Event.lasts) ; et rien ne la decide avant le delai ecrit
+      ajoute sa raison ; une question de saison : events._waits) ; et rien ne la decide avant le delai ecrit
       (events.MAX_PENDING). Une carte nouvelle passe ces trois questions.
     - CE QUI EST GRAVE NE RESSEMBLE PAS A CE QUI EST PETIT (render_panels.
       card_grave : le fond teinte, le rouge) ; et un mal que la fiche annonce
@@ -2002,18 +2032,18 @@ seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
   render.py              ~5000 lignes
-  events.py              ~3500 lignes
+  events.py              ~3600 lignes
   situations.py          ~3400 lignes
-  partie.py              ~2900 lignes
+  partie.py              ~3000 lignes
   globe_draw.py          ~2400 lignes
   theme.py               ~2200 lignes
   objectifs.py           ~2200 lignes
   sim.py                 ~2100 lignes
   render_tech.py         ~1900 lignes
   bands.py               ~1800 lignes
+  villages.py            ~1800 lignes
   tech.py                ~1700 lignes
   partie_carte.py        ~1700 lignes
-  villages.py            ~1700 lignes
   diplo.py               ~1600 lignes
   layout.py              ~1600 lignes
   events_data.py         ~1500 lignes
@@ -2025,9 +2055,9 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   partie_ecrans.py       ~1400 lignes
   goods.py               ~1400 lignes
   render_panels.py       ~1200 lignes
+  ai.py                  ~1200 lignes
   render_menu.py         ~1100 lignes
-  ai.py                  ~1100 lignes
-  population.py          ~1000 lignes
+  population.py          ~1100 lignes
 <<< fin auto >>>
 
   - Les systemes de l'etage 5 forment encore un cercle (ils s'importent en

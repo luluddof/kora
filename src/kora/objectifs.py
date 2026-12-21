@@ -2016,6 +2016,22 @@ def village_way_out(state, site, band) -> dict:
     return {"tip": f"{tip} Clic : l'écran du village.", "action": f"vil_open:{site.id}"}
 
 
+def clan_way_out(state, band) -> str:
+    """LE GESTE QUI RETIENT UN CLAN QUI VA PARTIR (2026-12-21, le deuxieme
+    testeur : la bulle redisait le titre, « part dans environ 4 mois », et
+    rien a faire) : Honorer et ce que cela change (chiefs.honor_text), ou
+    pourquoi pas aujourd'hui ; et, s'il obeit et que le village a des toits,
+    venir y vivre, avec ce qui manquera au grenier."""
+    why = chiefs.can_honor(state, band.id)
+    said = f"Honorer : {chiefs.honor_text(state, band)}" if not why else f"Honorer : pas encore ({why[:1].lower()}{why[1:]})."
+    home = _bands.home_of(state, band)
+    if home is not None and chiefs.obeys(state, band) and chiefs.room_at(state, band, home) >= 0:
+        site = villages.site_of(state, home)
+        low = villages.low_with(state, site, home, [band])
+        said += f" Ou au village (Maj + clic dessus) : avant la récolte, {villages.weeks_left(low)}."
+    return f"{said} Clic : ce clan, dans Tribu."
+
+
 def _alertes(state, tribe) -> list[dict]:
     tid = tribe.id
     out = []
@@ -2129,13 +2145,17 @@ def _alertes(state, tribe) -> list[dict]:
                 leaving.append((clan["months"] if clan["months"] is not None else 0, band.id, who, clan["when"]))
     if len(leaving) == 1:
         _m, bid, who, when = leaving[0]
-        out.append({"key": f"part:{bid}", "text": f"Le clan {francais.de(who)} {when or 'veut partir'}", "tone": "danger", "icon": "tribu", "action": "tab_tribu"})
+        out.append({
+            "key": f"part:{bid}", "text": f"Le clan {francais.de(who)} {when or 'veut partir'}", "tone": "danger", "icon": "tribu",
+            "action": f"clan_open:{bid}", "tip": clan_way_out(state, state.bands[bid]),
+        })
     elif leaving:
-        # Une ligne pour tous (une chose, un endroit) ; qui et quand : l'onglet.
+        # Une ligne pour tous (une chose, un endroit) ; qui et quand : la bulle ;
+        # le geste : l'onglet, sur le premier qui part.
         leaving.sort()
         out.append({
-            "key": "part", "text": f"{len(leaving)} clans vont partir", "tone": "danger", "icon": "tribu", "action": "tab_tribu",
-            "tip": " · ".join(f"{who} : {when or 'veut partir'}" for _m, _b, who, when in leaving),
+            "key": "part", "text": f"{len(leaving)} clans vont partir", "tone": "danger", "icon": "tribu", "action": f"clan_open:{leaving[0][1]}",
+            "tip": " · ".join(f"{who} : {when or 'veut partir'}" for _m, _b, who, when in leaving) + ". Clic : le premier, dans Tribu, où l'honorer.",
         })
     # « Aucun savoir à l'étude » n'est plus une alerte (2026-12-20, une chose,
     # un endroit) : le bouton « Choisir un savoir » de la barre le dit.

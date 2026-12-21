@@ -249,6 +249,10 @@ def band_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, globe_roll, sw, sh)
     return hit[0] if hit is not None else None
 
 
+# Le rond du repere du conseil (render.draw_advice_marks : 14 pixels).
+ADVICE_R = 15
+
+
 def seen_village_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, globe_roll, sw, sh):
     """Le peuple d'un village etranger qu'on connait sous la souris : dans le
     brouillard, d'apres la memoire du joueur (memory.py) ; 0 sinon."""
@@ -1109,6 +1113,19 @@ class MapInput:
         self._aim_memo = (key, got)
         return got
 
+    def advice_at(self, mx: int, my: int):
+        """LE REPERE DU CONSEIL SOUS LA SOURIS (Renderer.my_marks : son rond) :
+        {"hex", "band"...} de la bande choisie, ou None. UN CLIC SUR LUI DONNE
+        L'ORDRE, TOUJOURS (2026-12-21, le deuxieme testeur : le repere etait
+        pose sur un camp ou vivait un autre de ses clans ; le clic choisissait
+        ce clan, aucun ordre, aucun mot, et quatre morts de faim) : il passe
+        avant le jeton qui s'y trouve (Tab, ou la bande dechoisie, le prend)."""
+        for mark in getattr(self.renderer, "my_marks", None) or ():
+            if mark["kind"] == "advice" and mark.get("band") == self.selected and self.selected is not None:
+                if (mark["at"][0] - mx) ** 2 + (mark["at"][1] - my) ** 2 <= ADVICE_R**2:
+                    return mark
+        return None
+
     def order_move(self, hx, aim=None) -> bool:
         band = self.state.bands.get(self.selected) if self.selected is not None else None
         if band is None:
@@ -1634,6 +1651,11 @@ class MapInput:
             return None
         if self.open_fight is not None:
             self.open_fight = None
+            return None
+        advice = None if shift else self.advice_at(mx, my)
+        if advice is not None:
+            self.order_move(advice["hex"])
+            self.hover_quiet = (mx, my)
             return None
         hit = band_at_pixel(self.state, mx, my, self.zoom, *self.cam(), self.sw, self.sh)
         if hit is not None and hit.tribe_id == self.state.viewer and hit.village and not shift:

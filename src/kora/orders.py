@@ -269,6 +269,39 @@ def hints(state, band_id: int) -> dict:
     return out
 
 
+def join_lines(state, band, target) -> list[str]:
+    """MAJ TENU, LA SOURIS SUR UNE DE VOS BANDES : ce que fera Maj + clic, en
+    trois lignes (2026-12-21, le deuxieme testeur : un clan envoye vivre au
+    village sans un mot sur le grenier, 55 personnes perdues ; Reunir et la
+    carte le disaient). La marche, les bouches, et au village ce qui manquera
+    avant la recolte (_village_low : le meme texte partout) ; [] : ce n'est pas
+    ce geste-la."""
+    if band is None or target is None or band.id == target.id or band.tribe_id != target.tribe_id or band.village or band.population <= 0:
+        return []
+    if band.homebound:
+        return [HOMEBOUND]
+    if not obeys(state, band):
+        return [INDOCILE]
+    weeks = home_weeks(state, band, target)
+    if weeks is None:
+        return ["Aucun chemin n'y mène d'ici"]
+    walk = f"{francais.nombre(weeks, 'semaine')} de marche"
+    if not target.village:
+        head = f"Maj + clic : rejoindre {francais.maj(unit_word(state, target)[0]).lower()}"
+        if target.leader is not None:
+            head += f" {francais.de(target.leader.name)}"
+        return [head, f"{walk} · {band.population} et {target.population} personnes"]
+    site = places.site_of(state, target)
+    after = target.population + band.population
+    if band.kind == "armee":
+        return [f"Maj + clic : aller à {places.name(site)}", walk]
+    lack = after - batiments.housing(site)
+    rows = [f"Maj + clic : vivre à {places.name(site)}", f"{walk} · {target.population} → {after} habitants"]
+    if lack > 0:
+        rows[1] += f" · il manquera {francais.nombre(lack, 'toit')}"
+    return rows + [francais.maj(_village_low(state, target, [band]))]
+
+
 def _home_hint(state, band, home) -> str:
     """Reunir pres du village : y vivre (bands.home_of) ; ce que cela change :
     la marche, les habitants, les toits qui manqueront."""

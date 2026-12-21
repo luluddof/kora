@@ -46,7 +46,7 @@ from __future__ import annotations
 
 from src.kora import francais
 from src.kora import points
-from src.kora import batiments, battle, chiefdom, diplo, events, guerre, places, siege, tech, troupes
+from src.kora import batiments, battle, chiefdom, diplo, events, guerre, places, population, siege, tech, troupes
 from src.kora.bands import is_shielded, set_goto, set_march_to_band, stock_max
 from src.kora.gamestate import is_human, note
 from src.kora.log import LogKind
@@ -478,4 +478,10 @@ EVENT_EFFECTS = {"sortie": _ev_sortie, "war_tribute": _ev_war_tribute}
 EVENT_TEXTS = {
     "sortie": lambda a: "tous vos hommes sortent attaquer la troupe dans vos champs",
     "war_tribute": lambda a: "vous payez un tribut (2 ans) ; la guerre finit",
+}
+# Ce qu'ils coutent (events.toll) : une sortie est une bataille (un homme leve
+# sur cinq, au pire) ; un tribut de deux ans.
+EVENT_TOLLS = {
+    "sortie": lambda state, inst, tribe, band: (round(0.2 * population.levable(band)), 0, 0),
+    "war_tribute": lambda state, inst, tribe, band: (0, 0, 10),
 }

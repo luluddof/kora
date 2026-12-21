@@ -3494,12 +3494,14 @@ class Renderer:
         # La fiche de survol se dessine plus tard (draw_hover), par-dessus
         # les fiches de la carte.
         self._hover_card = None
-        if not self.hover_ready() or not hover_info:
+        ready = self.hover_ready()
+        if not hover_info or not (ready or (hover_info.get("join") and not self.camera_busy)):
+            # Maj tenu sur une bande : tout de suite, le clic suit (join_lines).
             return
         if pin_info is not None and hover_info.get("hex") == pin_info.get("hex"):
             return
         mx, my = pygame.mouse.get_pos()
-        if theme.detail():
+        if theme.detail() and not hover_info.get("join"):
             self._hover_card = (hover_info, mx, my, *self._full_card_size(hover_info))
             return
         self._hover_card = (hover_info, mx, my, *self._short_card(hover_info))
@@ -3512,7 +3514,8 @@ class Renderer:
         title, *rest = hover_lines(info)
         chips = hover_chips(info.get("go"))
         f0, f1 = theme.font("petit_gras"), theme.font("mini")
-        tail = f1.size(HOVER_MORE)[0]
+        more = "" if info.get("join") else HOVER_MORE
+        tail = f1.size(more)[0] if more else -14
         widths = [f0.size(title)[0]] + [f1.size(line)[0] for line in rest]
         if chips:
             widths.append(sum(theme.font("mini_gras").size(label)[0] + 36 for _i, label, _t in chips) - 6)
@@ -3530,12 +3533,15 @@ class Renderer:
         yy = y + 6 + 19
         for k, line in enumerate(rest):
             last = k == len(rest) - 1 and not chips
-            theme.text(self.screen, line, "mini", C.lin, (x + 11, yy), w - 22 - (tail + 10 if last else 0))
+            # Maj sur le village : le grenier qui manquera, en rouge (join_lines).
+            tone = C.mauvais if info.get("join") and "récolte, il manquera" in line else C.lin
+            theme.text(self.screen, line, "mini", tone, (x + 11, yy), w - 22 - (tail + 10 if last else 0))
             yy += 17
         if chips:
             draw_chips(self.screen, chips, x + 11, yy + 1, w - 22 - tail - 8)
             yy += 22
-        theme.text(self.screen, HOVER_MORE, "mini", C.eteint, (x + w - 11 - tail, y + h - 6 - 17))
+        if more:
+            theme.text(self.screen, more, "mini", C.eteint, (x + w - 11 - tail, y + h - 6 - 17))
         return w, h
 
     def hover_ready(self) -> bool:
@@ -3647,7 +3653,7 @@ class Renderer:
             # couvre l'ecran) : pas de fiche, plutot qu'une fiche sur lui.
             if not any(theme.overlap((tx, ty, tw, th), r) for r in self.panel_rects()):
                 self.hover_rect = (tx, ty, tw, th)
-                if theme.detail():
+                if theme.detail() and not info.get("join"):
                     self._draw_inspect_card(info, tx, ty, tw, th, pinned=False)
                 else:
                     self._short_card(info, (tx, ty))

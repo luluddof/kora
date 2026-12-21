@@ -505,7 +505,10 @@ TECHS: dict[str, Tech] = {
             "champs", "Champs cultivés", 4, 1,
             "On choisit les meilleures graines, on désherbe, on garde les oiseaux : les champs rendent enfin.",
             prereqs=("sedentarite",),
-            conds=(Cond("village_years", 2), Cond("res", 20, ("cereales", "racines"), "près de céréales ou de racines")),
+            # Un an (une recolte vue), 2 avant le 2026-12-21 : la date du village
+            # etait mal lue (sites.held_years), la condition etait toujours
+            # remplie ; deux vraies annees auraient retarde les champs de tous.
+            conds=(Cond("village_years", 1), Cond("res", 20, ("cereales", "racines"), "près de céréales ou de racines")),
             effects={"field_yield": 1.4},
         ),
         Tech(
@@ -1430,6 +1433,21 @@ def bonuses(tribe) -> Bonuses:
     if memo is not None:
         memo[id(tribe)] = (tribe, bonus)
     return bonus
+
+
+def sources_of(tribe, field: str) -> list:
+    """Ce qui change ce nombre du peuple : [(nom, valeur)] des savoirs et de ce
+    qui compte comme eux (systems.EFFECT_FIELDS : une situation, le
+    rationnement), dans l'ordre de bonuses_of."""
+    known = set(getattr(tribe, "knowledge", None) or ())
+    for path in systems.EFFECT_FIELDS:
+        known |= set(systems.fn(path)(tribe) or ())
+    out = []
+    for tid in sorted(known):
+        got = TECHS.get(tid) or START_BONUSES.get(tid) or spec_effect(tid)
+        if got is not None and field in got.effects:
+            out.append((got.name, got.effects[field]))
+    return out
 
 
 def bonuses_without(tribe, tid: str) -> Bonuses:

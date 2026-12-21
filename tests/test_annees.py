@@ -492,7 +492,7 @@ def _short_village(stock):
 def test_the_seeds_are_asked_for_before_the_famine(monkeypatch):
     heard = []
     monkeypatch.setattr(events, "hook", lambda state, name, **k: heard.append(name) or True)
-    st, band, site = _short_village(villages.SEED_ASK_WEEKS + 6)
+    st, band, site = _short_village(villages.SEED_ASK_PLAYER + 6)
     assert villages.food_low(st, site, band)[1] < 0
     villages.update(st)
     assert "semences" not in heard, "le grenier est encore haut"

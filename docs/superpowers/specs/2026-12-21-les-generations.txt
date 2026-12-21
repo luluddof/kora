@@ -346,7 +346,8 @@ Le rapport du testeur : _testeurs/demographie/aveugle/RAPPORT.txt (defauts 1, 2,
 
 6.7 La fievre (villages.FEVER_*) : une chance par village et par mois, reglee en
   ANNEES : tous les 8 ans dans un village de 100, 12 avec un puits, 5 si l'on
-  s'entasse ; jamais deux en deux ans. Huit semaines pour repondre. Trois reponses :
+  s'entasse ; jamais deux en deux ans. Huit semaines pour repondre (39 : 7.3). Trois
+  reponses :
   nourrir les malades (1,5 semaine de grain, 3 % de morts ; ferme si le grenier est
   bas), prier (2 % ou 8 %, a pile ou face ; neuf fois sur dix 2 % avec les rites et
   le culte des ancetres), s'ecarter (un cinquieme du village huit semaines, 2 % de
@@ -395,3 +396,106 @@ Le rapport du testeur : _testeurs/demographie/aveugle/RAPPORT.txt (defauts 1, 2,
   - L'exe n'est pas construit, ses vraies parties pas essayees : joue dans l'outil
     pilote (la fiche, l'onglet Tribu, la carte, Reunir, la fievre, la fondation, la
     bulle des gens, une copie de l'an 48).
+
+7. APRES LE DEUXIEME TESTEUR (cartes, clans, textes) (2026-12-21, branche essai/gestes)
+=======================================================================================
+Le deuxieme testeur aveugle a perdu des gens a cause de ce que l'ecran taisait ou
+disait de travers. Une meme cause presque partout : le texte et la regle etaient deux
+calculs. Ici, le texte lit la regle.
+
+7.1 Le choix d'office (events.default_index, planned_index, toll)
+  - Le choix prevu s'il se prend ; ferme, le plus PRUDENT des choix ouverts : le
+    moins de morts au pire, puis le moins de partis, puis le moins cher. Avant : le
+    suivant de la liste (la fievre, grenier bas : les rites, 30 % de 9 a 16 morts).
+  - Chaque systeme dit ce que ses effets coutent au pire (EVENT_TOLLS).
+  - La carte ouverte relit ses choix des que l'un s'ouvre ou se ferme (events.locks) :
+    elle nomme toujours le choix qui se fera. « D'office dans 39 semaines : le choix 3
+    (Un cinquième du village part camper au loin). », les mots de la bulle de
+    l'alerte, entiers sur la ligne (elle etait coupee : « sera fait d'offi… »).
+  - Le Journal : « Décidé d'office (La fièvre au village) : Un cinquième du village
+    part camper au loin. Impossible : « Veiller et nourrir les malades » (il faut 4
+    semaines de vivres). »
+7.2 Le resultat dit les morts (events._apply_counted) : les morts et les partis de
+  chaque effet sont comptes avant et apres, et dits : « la fièvre recule : 3 morts,
+  −165 vivres », d'office ou choisi, pour toutes les cartes. La revolte matee aussi.
+7.3 Le temps de repondre (events.card_weeks)
+  La simulation ne lit jamais l'horloge (deux machines, une partie rechargee) : un
+  delai en secondes reelles n'est pas possible proprement. Les semaines sont donc
+  plus longues : 26 au moins pour toute carte ou il y a un choix, 39 pour une carte
+  de danger (CARD_GRAVE_WEEKS). En secondes : 39 semaines = 10 s a la vitesse 2,
+  6,5 s a la 3, 3,9 s a la 5. « Manger les semences ? » se demande a un joueur quand
+  le grenier ne tiendra pas jusqu'a la recolte et qu'il lui reste 26 semaines de
+  vivres (8 avant), jamais a moins de 13 semaines des semailles, et dure jusqu'a
+  elles ; avant, elle s'ouvrait a la derniere minute (1,5 s a la vitesse 3).
+7.4 Les morts en paix ont un nom (population.YOUNG, ILL, OLD ; year_line)
+  « 17 nés, 11 morts (3 de fièvre, 3 enfants, 5 autres) » : les moins de 15 ans
+  « enfants », les adultes « de maladie », les anciens « de vieillesse ». Quatre
+  causes au plus, la faim toujours, le total tombe juste (« 5 autres » : les morts
+  d'avant l'ouverture d'une vieille partie, ou les causes de trop).
+7.5 Un clan va partir (objectifs.clan_way_out, partie_ecrans clan_open)
+  La bulle dit le geste et ce qu'il change ; le clic ouvre Tribu SUR CE CLAN. Les
+  deux phrases qui se contredisaient : « attachement 30, baisse vers 28 ; il part
+  dans environ 6 mois » et, en bas, « sous 60, un clan prépare son départ · sous 40,
+  il n'obéit plus » (le seuil, sans promettre qu'il reste).
+7.6 Maj sur une de ses bandes (orders.join_lines)
+  Maj tenu, la bulle du sol cede la place a celle de l'ordre : « Maj + clic : vivre à
+  Raan / 2 semaines de marche · 110 -> 171 habitants / Avant la récolte, il manquera
+  1 sem. de vivres » (en rouge) : la meme regle que Reunir et la carte (low_with).
+7.7 Le repere du conseil (partie_carte, MapInput.advice_at)
+  Un clic sur le rond donne l'ordre, toujours, avant le jeton qui s'y trouve ; la
+  souris dessus montre le lieu et « passe l'hiver là-bas ». La prevision
+  (bands.forecast) compte deja les bouches de l'autre bande et sa part de la
+  reserve, et un conseil qui l'affamerait est refuse (situations._harms_steps) :
+  verifie, un essai le garde.
+7.8 Un clan indocile (ai._unruly_steps)
+  Il lisait ce que la terre donne AUJOURD'HUI, ou marchait au hasard. Il lit la
+  prevision de l'hiver des autres bandes : il reste ou il passe l'hiver ; sinon la
+  terre la plus proche ou il le passe ; aucune : il part seulement s'il y meurt
+  moins de monde. Les peuples de l'IA ne changent pas.
+  Mesure : tous les clans du joueur tenus indociles 60 semaines, 3 semaines de
+  vivres a la semaine 30, quatre parties (23 clans, 767 gens) : 11 morts de faim et
+  78 semaines de marche avant, 0 mort et 4 semaines de marche apres.
+7.9 Pourquoi un village grandit ou diminue (villages.growth_causes)
+  La bulle de la ligne « Croissance » : les naissances et les morts d'un an, quatre
+  causes au plus par poids, un geste. Chaque poids est la difference du MEME calcul
+  avec et sans ce frein (_births_from, _year). « −2,4 % : avant la récolte, il
+  manquera 4 sem. de vivres ; −0,4 % : moins de mères : 16 sur 100 (d'ordinaire
+  22) ; … ; Pour grandir : remplir le grenier (champs, pêche). »
+  Joue : une bulle de six lignes justes perdait sa derniere (le geste) au profit de
+  « Alt : la suite » des qu'un mot du lexique s'y trouvait ; corrige pour toutes les
+  bulles (theme._short_rows).
+7.10 Les textes
+  - « Un village tenu N ans » : Site.founded est une annee pour un village, lue
+    comme une semaine : la condition etait toujours vraie. Champs cultives demande
+    1 an (et non 2 : deux vraies annees auraient retarde tout le monde).
+  - « votre bande », « la bande du chef » d'un village : le nom du village (cartes),
+    « votre village » (le repere de Tab), « le village » (bands.unit_word).
+  - Les noms de deux clans a la fondation : pas un defaut. Le chef vient gouverner
+    le premier village, et le chef de ce clan prend son ancienne bande. Rien ne le
+    disait : la fenetre de fondation (« Ilta vient y gouverner ; Diansen mènera son
+    ancienne bande ») et le Journal le disent.
+  - V sans la sedentarite disait « Il faut connaître Premières semailles », deja
+    connu : « Il faut adopter la sédentarité (Savoirs) ».
+
+7.11 Mesure : le monde (graine 23, joueur immobile), avant / apres : gens 4 126 /
+  4 114 a l'an 19, gens de village 2 156 / 2 116, savoirs 20,5 / 20,3 en moyenne,
+  Champs cultives chez 23 / 16 villages sur 32.
+7.12 Comment c'est verifie : tests/test_deuxieme_testeur.py (un essai par defaut,
+  qui echoue sur l'ancien code) ; joue dans l'outil pilote sur des copies : la fievre
+  grenier plein et grenier bas (la carte, la bulle, le choix d'office, le message, le
+  Journal), l'alerte des clans, Maj sur le village, le repere pose sur un camp a soi,
+  la fondation, Savoirs, l'an 48 (la croissance, le tresor convoite), les gens, des
+  clans indociles un hiver. Une partie rechargee fait la meme suite (60 semaines).
+7.13 Ce qui reste imparfait
+  - A la vitesse 5, une carte grave ne reste que 4 secondes : c'est lisible, pas
+    confortable.
+  - Une carte deja posee dans une vieille partie garde son vieux delai.
+  - Un clan indocile choisi : la bulle du sol propose encore une marche qu'il ne
+    fera pas.
+  - « Tenu N ans » compte en annees de calendrier : fonde en semaine 50, un village a
+    « 1 an » trois semaines plus tard.
+  - Un clan indocile n'a ete joue qu'un hiver (quatre clans restes dans leurs vallees,
+    aucun mort de faim) ; ses morts viennent de la mesure (7.8).
+  - Les autres defauts du rapport (touches 1 a 5, cartes sans effet, colonne de
+    gauche, ecrans Metiers et Tresor) attendent la decision de l'auteur.
+  - L'exe n'est pas construit.
