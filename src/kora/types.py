@@ -111,7 +111,6 @@ class Band:
     path: list[Hex] = field(default_factory=list)
     famine_in_period: bool = False
     recent_goals: list[Hex] = field(default_factory=list)
-    growth_acc: float = 0.0
     last_raid_tick: int = -1000
     retreating: bool = False
     shield_until: int = 0
@@ -151,10 +150,17 @@ class Band:
     # place (-1 : il n'attend pas ; le plus ancien part le premier, releve.py).
     autonomy: float = 0.0
     waits_since: int = -1
-    # Qui sont ses gens (population.py) : la part de chaque classe (vide :
-    # la structure ordinaire), et ses blesses.
-    demo: dict[str, float] = field(default_factory=dict)
+    # QUI SONT SES GENS (population.py, la seule porte) : combien par age
+    # (males[a], females[a] : ceux de a ans, donc nes la meme annee) ; vides :
+    # la structure ordinaire. `population` en est toujours la somme. Et ses
+    # blesses.
+    males: list[int] = field(default_factory=list)
+    females: list[int] = field(default_factory=list)
     wounded: int = 0
+    # Le compte du mois (population._tell) : [nes, morts, dont de faim,
+    # arrives, partis] ; vide : rien. population.sweep le range dans
+    # Tribe.vital.
+    tally: list[int] = field(default_factory=list)
     # LE POINT de l'unite (points.py, le monde sans grille) : (fu, fv) en
     # entiers fins, -1 : le centre de sa case ; le point vise au bout du
     # chemin (aim_u, aim_v ; -1 : le centre de la derniere case).
@@ -227,6 +233,14 @@ class Tribe:
     minor: bool = False
     origin: int = 0
     founded: int = 1
+    # LES GENS DE L'ANNEE (population.sweep) : une ligne par mois (meme
+    # vide : elle dit que ce mois est compte), gardee un an, [semaine, nes,
+    # morts, dont de faim, arrives, partis] ; ses gens au
+    # dernier mois range (-1 : jamais) ; ce que des bandes disparues ont note
+    # depuis (Band.tally).
+    vital: list[list] = field(default_factory=list)
+    counted: int = -1
+    tally: list[int] = field(default_factory=list)
     # Tres petit (releve.SMALL_POP) depuis cette semaine (-1 : non) : la
     # releve des peuples (releve.py).
     small_since: int = -1

@@ -36,6 +36,8 @@ part ailleurs, on dit ou il se branche sur le reste du jeu :
                  pays) ; (state, band, lieu) -> multiplicateur. Lu par ce qui
                  PREVOIT (bands.forage_now, bands.provisions) ;
                  sim.collect_food_steps applique ces memes facteurs.
+  BIRTHS         les naissances attendues d'une bande ce mois ; (state,
+                 band) -> nombre
   LARDER         la reserve du lieu ou est une bande (un campement, une
                  cache de son peuple), qu'elle mange quand la sienne est
                  vide ; (state, band) -> [(lieu, genre, vivres, reste par
@@ -194,6 +196,12 @@ FORAGE_MULT = ("chiefs.forage_mult", "influence.forage_mult")
 # semaine a l'autre, les ids des autres bandes de son peuple qui s'y
 # tiennent)].
 LARDER = ("sites.larder_food",)
+
+# LES NAISSANCES ATTENDUES CE MOIS dans une bande ; (state, bande) -> nombre
+# (a virgule). sim.update_population_steps les fait, la prevision des vivres
+# (bands._provisions_steps) les compte : une seule regle (2026-12-21). Les
+# morts en paix : population.deaths_due.
+BIRTHS = ("villages.births_due",)
 
 # Une bande se scinde (bands.split_band) ; (state, ancienne, nouvelle).
 BAND_SPLIT = ("chiefs.on_split",)

@@ -95,12 +95,12 @@ def test_save_keeps_split_bands_and_the_id_counter(tmp_path):
     st = new_game(world)
     band = st.bands[1]
     nid = split_band(st, band.id)
-    st.bands[nid].growth_acc = 0.6
     st.bands[nid].last_raid_tick = 12
     path = tmp_path / "kora.json"
     save_game(st, path, {})
     loaded, _view = load_game(path, world)
     assert nid in loaded.bands
-    assert loaded.bands[nid].growth_acc == 0.6
+    # Les gens de la moitie nee de la scission, avec leur age.
+    assert loaded.bands[nid].males == st.bands[nid].males and sum(st.bands[nid].males) + sum(st.bands[nid].females) == st.bands[nid].population
     assert loaded.bands[nid].last_raid_tick == 12
     assert loaded.next_band_id == st.next_band_id

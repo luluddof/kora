@@ -38,7 +38,7 @@ import time
 from pathlib import Path
 
 from src.kora import __version__
-from src.kora import batiments, battle, chiefs, diplo, draws, events, memory, planets, records, sites, situations, systems, tech, turning, villages
+from src.kora import batiments, battle, chiefs, diplo, draws, events, memory, planets, population, records, sites, situations, systems, tech, turning, villages
 from src.kora.clock import Clock
 from src.kora.log import GameLog, LOG_CAP, LogEntry, LogKind
 from src.kora.gamestate import GameState, Pov
@@ -667,6 +667,12 @@ def game_from_json(data, world: World | None) -> tuple[GameState, dict] | None:
         bands = {}
         for raw in data["bands"]:
             band = records.from_json(Band, raw)
+            if raw.get("demo") and not band.males and not band.females:
+                # Avant les ages (2026-12-21) : la part de chaque classe ; ses
+                # gens prennent les ages de leur classe, sans tirage (la meme
+                # partie sur deux machines). Sans "demo" : la structure
+                # ordinaire, sous-entendue.
+                population.from_shares(band, raw["demo"])
             bands[band.id] = band
         state = GameState(
             world=world,

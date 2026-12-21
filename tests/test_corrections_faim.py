@@ -78,7 +78,9 @@ def test_le_creux_de_l_hiver_se_voit_meme_si_l_ete_le_rattrape():
     assert sim.band_hunger(st, band) == "disette"
     assert decisions._ration_ai(st, 1) == 1.0
     assert decisions.status(st, 1, "rationner")[0] == "possible", "rationner dès la récolte si elle ne suffira pas"
-    assert villages.granary_growth(st, band) == villages.FOOD_LOW_GROWTH
+    # Moins de naissances qu'avec un grenier juste vide (2026-12-21 : plus
+    # zero des ce creux ; un village qui a faim un jour par an se vidait).
+    assert villages.granary_growth(st, band) < villages.FOOD_LOW_GROWTH
 
 
 def test_un_grenier_qui_tient_n_a_pas_de_creux_negatif():

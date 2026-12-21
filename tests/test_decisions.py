@@ -29,9 +29,12 @@ def test_rationing_in_the_lean_weeks(monkeypatch):
     # La prevision compte le rationnement ; les naissances et la stabilite aussi.
     weeks = tribe.ration_until - st.tick_count
     gain = villages.food_outlook(st, bsite, buyer)[1] - before
-    assert abs(gain - weeks * (1 - decisions.RATION)) < 1e-6
+    # A 2 % pres : les bouches changent un peu d'ici la (les naissances et les
+    # morts en paix : villages.month_drift, 2026-12-21).
+    assert abs(gain / (weeks * (1 - decisions.RATION)) - 1) < 0.02
     b = tech.bonuses(tribe)
-    assert b.growth == decisions.RATION_GROWTH and b.stability == decisions.RATION_STABILITY
+    # Un frein (Bonuses.births) : hors du plafond des aides (2026-12-21).
+    assert b.births == decisions.RATION_GROWTH and b.growth == 1.0 and b.stability == decisions.RATION_STABILITY
     # Chacun mange les trois quarts de sa part.
     buyer.stock = 1000.0
     pop = buyer.population
@@ -43,7 +46,7 @@ def test_rationing_in_the_lean_weeks(monkeypatch):
     st.tick_count = tribe.ration_until
     decisions.monthly(st)
     assert not decisions.rationing(st, 1) and "ration" not in tribe.decision_effects
-    assert tech.bonuses(tribe).growth == 1.0
+    assert tech.bonuses(tribe).births == 1.0
 
 
 def test_buying_grain_in_the_lean_weeks():
@@ -74,7 +77,6 @@ def test_a_raid_sends_a_troop_against_a_village():
 def test_a_raid_storms_a_village_it_can_take():
     st, buyer, bsite, seller, ssite = _two(stock=100.0)
     seller.population = 12
-    seller.demo = {}
     out = commands.apply(st, commands.make(1, "decide", "razzia", ssite.id))
     assert out["msg"] == "La troupe part.", out
     army = next(b for b in st.bands.values() if b.tribe_id == 1 and b.kind == "armee")

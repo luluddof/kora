@@ -193,8 +193,7 @@ def _deaths(state, bands, share: float) -> int:
     lost = 0
     for b in bands:
         n = min(b.population - 1, max(1, round(b.population * share))) if b.population > 4 else 0
-        b.population -= n
-        lost += n
+        lost += population.kill(b, n)
     return lost
 
 
@@ -237,8 +236,8 @@ class Disette(Spec):
     about = "La collecte ne nourrit plus les bandes et les réserves fondent : il faut des vivres, ou moins de bouches au même endroit."
     risk_every = YEAR
     stages = (
-        ("Les ventres creux", "On mange moins, on fait moins d'enfants ; les clans grondent.", {"growth": 0.6, "loyalty": -3}),
-        ("La faim", "Les plus faibles meurent. Les clans regardent vers ceux qui ont encore de quoi.", {"growth": 0.3, "loyalty": -6}),
+        ("Les ventres creux", "On mange moins, on fait moins d'enfants ; les clans grondent.", {"births": 0.6, "loyalty": -3}),
+        ("La faim", "Les plus faibles meurent. Les clans regardent vers ceux qui ont encore de quoi.", {"births": 0.3, "loyalty": -6}),
     )
     actions = (
         Action("rationner", "Rationner", "Chaque bouche reçoit moins : on tient plus longtemps, mais les clans le prennent mal.", progress=20, cooldown=3 * MONTH),
@@ -319,8 +318,8 @@ class MalQuiCourt(Spec):
     about = "Une fièvre passe de bande en bande. Elle prend ceux qui vivent serrés, et voyage avec eux."
     stages = (
         ("Les premiers malades", "Des enfants toussent, des anciens ne se lèvent plus.", {"learn": 0.9}),
-        ("L'épidémie", "Le mal est partout dans le pays. On n'ose plus se réunir.", {"learn": 0.8, "growth": 0.6}),
-        ("Le reflux", "Ceux qui ont survécu ne tombent plus malades. Le mal recule.", {"growth": 0.8}),
+        ("L'épidémie", "Le mal est partout dans le pays. On n'ose plus se réunir.", {"learn": 0.8, "births": 0.6}),
+        ("Le reflux", "Ceux qui ont survécu ne tombent plus malades. Le mal recule.", {"births": 0.8}),
     )
     actions = (
         Action("isoler", "Isoler les malades", "Les malades vivent à part ; les bandes ne se réunissent plus un temps.", progress=20, cooldown=3 * MONTH),
@@ -798,7 +797,7 @@ class MalDesBetes(Spec):
     about = "Le mal est venu des enclos : les bêtes toussent, puis les gens. Il voyage avec les porteurs, de village en village."
     stages = (
         ("Les enclos malades", "Les bêtes meurent ; les enfants qui les gardent aussi.", {"stability": -10, "village_food": 0.9}),
-        ("La fièvre des villages", "Les morts se comptent chaque semaine ; on accuse les étrangers.", {"stability": -15, "village_food": 0.85, "village_growth": 0.6}),
+        ("La fièvre des villages", "Les morts se comptent chaque semaine ; on accuse les étrangers.", {"stability": -15, "village_food": 0.85, "births": 0.6}),
     )
     actions = (
         Action("routes", "Fermer les routes", "Plus de porteurs, plus d'étrangers : le mal ne viendra plus d'ailleurs.", progress=30, cooldown=6 * MONTH),
@@ -2431,7 +2430,7 @@ def _reunite_steps(state, vs, b):
     if not group:
         return None
     merged = copy.copy(vs.bands[b.id])
-    merged.population = b.population + sum(m.population for m in group)
+    population.sized(merged, b.population + sum(m.population for m in group))
     merged.stock = min(stock_max(merged, state), b.stock + sum(m.stock for m in group))
     drop = [m.id for m in group]
     after = _virtual(vs, drop=drop, put=[merged])
@@ -2512,13 +2511,13 @@ def _split_steps(state, vs, b, prov, reserved, prefer=(), deep: bool = False):
     # ici »). Le geste du conseil (split_orders) arrete celle qui reste et
     # envoie l'autre au repere : le conseil compte ce que fait le geste.
     one = _walking(vs.bands[b.id], ())
-    one.population, one.stock = b.population - moved, b.stock - share
+    population.sized(one, b.population - moved).stock = b.stock - share
     two = _walking(vs.bands[b.id], ())
     # Le clan nouveau : mene par le premier ancien (chiefs.on_split), sinon
     # par un inconnu (sans trait). Une moitie de moitie : un autre numero
     # (jamais celui d'une vraie bande).
     two.id = -1 - b.id if not deep else -100000 - b.id
-    two.population, two.stock = moved, share
+    population.sized(two, moved).stock = share
     two.leader = b.notables[0] if b.notables else None
     two.notables = list(b.notables[1:])
     after = _virtual(vs, put=[one, two])

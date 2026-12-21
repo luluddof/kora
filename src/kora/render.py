@@ -106,6 +106,7 @@ from src.kora import render_fiche
 from src.kora import render_objectifs
 from src.kora.render_fiche import SLOT_ROWS, chip_rows, draw_chips  # noqa: F401
 from src.kora import objectifs as _objectifs
+from src.kora import population as _population
 from src.kora.resources import COLORS, LABELS, NAMES
 from src.kora.batiments import palisade_state
 from src.kora.layout import COL_W, COL_X, panel_box
@@ -4484,7 +4485,7 @@ def _hud_accounts(state) -> list[dict]:
     pop = sum(b.population for b in mine)
     stock = sum(b.stock for b in mine)
     has_money = _money.has_money(state, me)
-    now = {"vivres": stock, "gens": pop, "argent": tribe.money if has_money else 0.0, "prestige": tribe.prestige}
+    now = {"vivres": stock, "argent": tribe.money if has_money else 0.0, "prestige": tribe.prestige}
     hist = _hud_history(state, now)
     tick = state.tick_count
 
@@ -4508,12 +4509,20 @@ def _hud_accounts(state) -> list[dict]:
             "tip": [(f"Trésor : {tribe.money:.0f} sicles, {word(t, 'en hausse', 'en baisse')}", C.os, "petit_gras"),
                     ("Clic ou G : le budget, la solde, les gages", C.braise, "mini")],
         })
-    t = _trend(hist, tick, "gens", pop, max(1.0, pop * 0.01))
+    # LES GENS : la pointe et la bulle, SUR UN AN (2026-12-21 : on nait et on
+    # meurt chaque mois ; d'un mois a l'autre, la pointe ne disait rien). Une
+    # ligne : nes, morts, arrives, partis (population.year_of) ; leur compte
+    # fait le gain dit au-dessus.
+    year = _population.year_of(state, me)
+    net = year[0] - year[1] + year[3] - year[4]
+    months = _population.year_months(state, me)
+    span = "en un an" if months >= 12 else "depuis le début" if tick < 52 else f"en {months} mois" if months else "ce mois-ci"
+    moved = f"{abs(net)} de {'plus' if net > 0 else 'moins'} {span}" if net else f"stable {span}"
     out.append({
         "key": "gens", "name": "gens", "icon": "gens", "value": str(pop), "color": C.os,
-        "trend": t, "good_up": True,
-        "tip": [(f"Vos gens : {pop}, {word(t, 'en hausse', 'en baisse')}", C.os, "petit_gras"),
-                ("Vos bandes, vos villages et vos troupes.", C.lin, "mini")],
+        "trend": 0 if abs(net) <= max(1.0, pop * 0.01) else 1 if net > 0 else -1, "good_up": True,
+        "tip": [(f"Vos gens : {pop}, {moved}", C.os, "petit_gras"),
+                (_population.year_line(year) or "Aucune naissance, aucun mort.", C.lin, "mini")],
     })
     # LES VIVRES (objectifs.food_account : le nombre compte les campements
     # et les caches, la pointe dit ou la prevision mene tout cela d'ici un

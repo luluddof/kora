@@ -2,6 +2,9 @@
 l'hiver, la croissance, le prestige d'hiver, les renforts, le repli, les
 departs."""
 
+import random
+
+from src.kora import population, villages
 from src.kora.clock import Clock
 from src.kora.sim import FAMINE_RATE, apply_movement, collect_food, famine_loss, new_game, fight_out, update_population, update_prestige
 from src.kora.bands import STOCK_MAX_FACTOR
@@ -49,27 +52,30 @@ def test_a_stocked_band_crosses_winter_a_bare_one_suffers():
 
 
 def test_growth_is_proportional_and_splitting_does_not_multiply_it():
+    """Les naissances viennent des femmes de 15 a 44 ans (2026-12-21, les
+    ages), leur fraction au hasard de la partie : les memes gens, en une bande
+    ou en deux, en attendent autant ; on compte sur 400 tirages."""
     world = make_filled_world(8, 8, Terrain.VALLEE)
-    one = Band(id=1, tribe_id=1, position=offset_to_axial(3, 3), population=40, stock=400)
-    halves = [
-        Band(id=2, tribe_id=1, position=offset_to_axial(3, 3), population=20, stock=200),
-        Band(id=3, tribe_id=1, position=offset_to_axial(3, 3), population=20, stock=200),
-    ]
-    a = GameState(world=world, clock=Clock(), tribes={1: Tribe(1, "t", 20, True)}, bands={1: one})
-    b = GameState(
-        world=world,
-        clock=Clock(),
-        tribes={1: Tribe(1, "t", 20, True)},
-        bands={h.id: h for h in halves},
-    )
-    for _ in range(12):
-        update_population(a)
-        update_population(b)
-    # Ancienne regle (minimum 1 par bande) : +12 contre +24 en 12 periodes.
-    grown_one = one.population - 40
-    grown_halves = sum(h.population for h in halves) - 40
-    assert grown_one > 0
-    assert abs(grown_halves - grown_one) <= 1
+
+    def expected(split: bool) -> tuple:
+        due = born = 0.0
+        for k in range(400):
+            one = Band(id=1, tribe_id=1, position=offset_to_axial(3, 3), population=40, stock=400)
+            st = GameState(world=world, clock=Clock(), tribes={1: Tribe(1, "t", 20, True)}, bands={1: one})
+            st.rng = random.Random(k)
+            if split:
+                st.bands[2] = Band(id=2, tribe_id=1, position=offset_to_axial(3, 3), population=0, stock=0)
+                population.split(one, st.bands[2], 20)
+            due = sum(villages.births_due(st, b) for b in st.bands.values())
+            for _ in range(6):
+                update_population(st)
+            born += sum(b.population for b in st.bands.values()) - 40
+        return due, born / 400 / 6
+
+    one, halves = expected(False), expected(True)
+    assert one[0] > 0 and abs(halves[0] / one[0] - 1) < 0.12, "une part de chaque âge"
+    # Ancienne regle (minimum 1 par bande) : le double pour deux moities.
+    assert abs(one[1] / one[0] - 1) < 0.12 and abs(halves[1] / halves[0] - 1) < 0.12
 
 
 def test_winter_prestige_only_looks_at_the_end_of_winter():

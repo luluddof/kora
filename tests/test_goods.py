@@ -392,7 +392,10 @@ def test_a_village_has_children_only_if_food_will_last():
     assert villages.granary_growth(st, band) == 1.0
     band.stock = 0.0
     site.data.forage = {s: band.population * 0.5 for s in ("hiver", "printemps", "ete", "automne")}
-    assert villages.granary_growth(st, band) == villages.FOOD_LOW_GROWTH
+    # Il manque plus de FOOD_SAFE_WEEKS semaines : aucune naissance (le
+    # grenier juste vide en garde FOOD_LOW_GROWTH : 2026-12-21).
+    assert villages.food_low(st, site, band)[1] < -villages.FOOD_SAFE_WEEKS
+    assert villages.granary_growth(st, band) == 0.0
 
 
 def test_the_tab_is_named_after_the_villages():

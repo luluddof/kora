@@ -229,7 +229,7 @@ def forage_hexes(state: GameState, band: Band) -> list[Hex]:
 # ce que fait la semaine du monde : les lieux trop cueillis qui tombent a la
 # moitie puis se refont de 0,1 par semaine (sim.update_exhaustion_steps : au
 # sortir de l'hiver, le printemps ne nourrit pas tout de suite), les naissances
-# de chaque mois (population.GROWTH_RATE : des bouches de plus en plein hiver),
+# et les morts en paix de chaque mois (systems.BIRTHS, population.deaths_due),
 # le trait du chef et les pistes du pays (systems.FORAGE_MULT).
 LEAN_HORIZON = 52
 # La prevision en morceaux (forecast_steps, provisions_steps ; le plan d'hiver
@@ -797,7 +797,11 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
         return sum(pools[spot[0]][0] if spot[0] in pools else mine(spot) for spot in place(k)[5])
 
     cap_weeks = stock_max(band, state) / pop0
-    rate = population.GROWTH_RATE * know.growth
+    # LES GENS DU MOIS (2026-12-21) : la regle que la partie applique (les
+    # naissances de ses meres, les morts en paix de ses ages), gardee pour la
+    # prevision : en un an, ses ages changent peu.
+    born = systems.total(systems.BIRTHS, state, band) / pop0
+    dying = population.deaths_due(band) / pop0
     stock = band.stock
     pop = pop0
     # Ce que le plafond de la reserve a fait perdre avant le premier manque
@@ -862,8 +866,7 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
             stock = min(cap_weeks * pop, stock)
         rot(0)
         if tick % 4 == 0:
-            if not hungry:
-                pop += pop * rate
+            pop += pop * ((0.0 if hungry else born) - dying)
             hungry = False
     out = 1 if short > 0 else None
     own = stock
@@ -979,9 +982,9 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
                 # Revenue a son niveau (ou jamais descendue : dip_at 0).
                 back_at = k
         if (tick + k) % 4 == 0:
-            # Le mois : les naissances, sauf apres une famine (sim).
-            if not hungry:
-                pop += pop * rate
+            # Le mois : les naissances (sauf apres une famine : sim) et les
+            # morts en paix.
+            pop += pop * ((0.0 if hungry else born) - dying)
             hungry = False
     # La collecte d'aujourd'hui (forage_now : la meme, faite des lieux de la
     # semaine en cours, deja comptes ; 2026-12-10, tour 6 quater : refaire
@@ -1495,7 +1498,7 @@ def split_band(state: GameState, band_id: int) -> int | None:
         nid,
         band.tribe_id,
         band.position,
-        moved,
+        0,
         stock,
         famine_in_period=band.famine_in_period,
     )
@@ -1507,8 +1510,8 @@ def split_band(state: GameState, band_id: int) -> int | None:
     # et chacune a sa part, comme le dit Scinder ; pour en gagner, il faut en
     # mener une ailleurs.
     state.bands[nid].fu, state.bands[nid].fv = band.fu, band.fv
-    population.split_wounded(band, state.bands[nid], moved, band.population)
-    band.population -= moved
+    # Une moitie de chaque age, et la moitie des blesses.
+    population.split(band, state.bands[nid], moved)
     band.stock -= stock
     # Ce que les systemes en font (les chefs du clan : systems.BAND_SPLIT).
     for path in systems.BAND_SPLIT:
@@ -1545,20 +1548,15 @@ def welded_left(state: GameState, band: Band) -> int:
 def _absorb(state: GameState, keep: Band, gone: Band) -> None:
     if keep.kind == "armee" and gone.kind == "armee":
         # Deux troupes : une seule pile de compagnies (units.py).
-        units.normalize(keep)
-        for type_id, men, home in units.normalize(gone):
-            units.add(keep, type_id, men, home)
-        keep.population -= gone.population
+        units.attach(keep, units.normalize(gone))
         keep.raised = min(keep.raised, gone.raised)
     elif keep.kind != "armee" and gone.kind != "armee" and gone.population >= WELD_MIN:
         # Reunies pour un meme raid : elles savent pourquoi, pas de temps mort.
         if not (keep.intent_prey and keep.intent_prey == gone.intent_prey):
             keep.welded_until = max(keep.welded_until, state.tick_count + WELD_WEEKS)
     population.mix(keep, gone)
-    keep.population += gone.population
     keep.stock = min(stock_max(keep, state), keep.stock + gone.stock)
     keep.famine_in_period = keep.famine_in_period or gone.famine_in_period
-    keep.growth_acc += gone.growth_acc
     keep.famine_tick = max(keep.famine_tick, gone.famine_tick)
     # Ce que les systemes en font (les anciens : systems.BAND_MERGE).
     for path in systems.BAND_MERGE:

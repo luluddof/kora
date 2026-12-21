@@ -52,7 +52,9 @@ def test_bonuses_speed_learning_and_growth():
     fast = new_game(_world(), setup={"bonuses": ["bonus:conteurs", "bonus:fertiles"]})
     slow = new_game(_world())
     assert learning.base_rate(fast, PLAYER_TRIBE_ID) > learning.base_rate(slow, PLAYER_TRIBE_ID) * 1.25
-    assert tech.bonuses(fast.tribes[PLAYER_TRIBE_ID]).growth == 1.3
+    # +15 % : le plafond des aides (villages.BIRTH_HELP) ; +30 % promettait
+    # le double de ce qu'il donnait (2026-12-21).
+    assert tech.bonuses(fast.tribes[PLAYER_TRIBE_ID]).growth == 1.15
 
 
 def test_bonuses_fade_after_five_years():

@@ -41,7 +41,7 @@ from src.kora.gamestate import PLAYER_TRIBE_ID, note
 from src.kora.types import Hex, Season, stay_order
 from src.kora.vision import vision_of
 from src.kora import bands as _bands
-from src.kora import chiefdom, chiefs, confed, diplo, draws, goods, places, sites, systems, tech, villages
+from src.kora import chiefdom, chiefs, confed, diplo, draws, goods, places, population, sites, systems, tech, villages
 from src.kora.bands import gain_prestige, max_bands_of, set_goto, split_band, stock_max, tribe_band_count
 from src.kora.path import MOVE_POINTS_PER_WEEK, astar, astar_steps, search_limits
 from src.kora import guerre
@@ -589,9 +589,13 @@ def conds_ok(state, inst, conds) -> bool:
 
 
 def _deaths(state, band, lo: int, hi: int) -> int:
+    """Des morts (un nombre negatif), ou une famille qui arrive."""
     n = state.story_rng.randint(min(lo, hi), max(lo, hi))
     n = max(-band.population, n)
-    band.population += n
+    if n < 0:
+        population.kill(band, -n)
+    else:
+        population.add(band, n, "familles")
     return n
 
 
@@ -814,7 +818,11 @@ def _eff_pop(state, inst, tribe, band, *args) -> None:
 
 
 def _eff_pop_pct(state, inst, tribe, band, *args) -> None:
-    band.population = max(1, int(round(band.population * (1.0 + args[0]))))
+    n = max(1, int(round(band.population * (1.0 + args[0])))) - band.population
+    if n < 0:
+        population.kill(band, -n)
+    else:
+        population.add(band, n, "familles")
 
 
 def _eff_loyalty(state, inst, tribe, band, *args) -> None:
@@ -915,16 +923,23 @@ def _eff_camp_out(state, inst, tribe, band, *args) -> None:
     n = camp_out_count(band, args[0])
     if n <= 0:
         return
-    band.population -= n
-    band.wounded = min(getattr(band, "wounded", 0), band.population)
+    # Qui part, par age ([hommes, femmes]) : ils reviennent les memes.
+    gone = population.leave(band, n)
+    away = inst.data.get("qui") or [[], []]
+    inst.data["qui"] = [population.together(a, b) for a, b in zip(away, gone)]
     inst.data["campeurs"] = int(inst.data.get("campeurs", 0)) + n
 
 
 def _eff_camp_back(state, inst, tribe, band, *args) -> None:
-    """Ceux qui campaient au loin reviennent (les parts de chacun gardees)."""
+    """Ceux qui campaient au loin reviennent, les memes (une vieille partie
+    n'en gardait que le nombre : des gens comme ceux du village)."""
     n = int(inst.data.get("campeurs", 0) or 0)
     if n > 0:
-        band.population += n
+        who = inst.data.pop("qui", None)
+        if who and population.size(who) == n:
+            population.join(band, who)
+        else:
+            population.add(band, n, "")
         inst.data["campeurs"] = 0
 
 
@@ -1679,8 +1694,8 @@ def _child_of(band):
     bande, sa moitie et la part de ses vivres."""
     child = copy.copy(band)
     moved = band.population // 2
-    child.population = moved
     child.stock = band.stock * moved / band.population if band.population else 0.0
+    population.sized(child, moved)
     return child
 
 

@@ -62,23 +62,29 @@ def test_a_band_has_children_men_women_elders_and_only_men_go_to_war():
     assert population.levable(b) < population.fit_men(b) < 30
     population.wound(b, 5)
     assert population.fit_men(b) == c["hommes"] - 5
-    assert abs(population.men_force(b) - (100 * population.STRUCTURE["hommes"] - 5)) < 1e-9
+    # Des nombres entiers de vrais gens (2026-12-21, les ages) : la force
+    # compte les hommes qu'on voit, plus une part de la population.
+    assert population.men_force(b) == c["hommes"] - 5
 
 
 def test_births_are_children_and_famine_takes_the_weak_first():
     st = _state()
     b = _band(st, 1, 1, 100)
+    kids = population.counts(b)["enfants"]
     population.grow(b, 20, "enfants")
-    assert population.counts(b)["enfants"] == 32 + 20
+    assert population.counts(b)["enfants"] == kids + 20
     before = population.counts(b)
     population.kill(b, 20, population.FAMINE_WEIGHTS)
     after = population.counts(b)
     lost = {k: before[k] - after[k] for k in population.CLASSES}
     assert lost["anciens"] / before["anciens"] > lost["hommes"] / before["hommes"]
-    # Le temps refait la structure ordinaire.
-    for _ in range(200):
+    # Le temps ne refait personne (2026-12-21, les ages ; l'ancienne regle
+    # ramenait les parts vers une structure fixe : des enfants devenaient des
+    # hommes en quelques mois) : dans l'annee, aucun homme de plus.
+    men = after["hommes"]
+    for _ in range(12):
         population.monthly(st)
-    assert not b.demo or abs(b.demo["enfants"] - population.STRUCTURE["enfants"]) < 0.01
+    assert population.counts(b)["hommes"] <= men
 
 
 def test_a_levy_takes_men_only_and_they_come_back_as_men():
@@ -101,7 +107,7 @@ def test_population_and_wounded_are_saved():
     b.wounded = 4
     loaded, _v = persist.loads_game(persist.dumps_game(st), st.world)
     lb = loaded.bands[1]
-    assert lb.demo == b.demo and lb.wounded == 4
+    assert (lb.males, lb.females) == (b.males, b.females) and sum(lb.males) + sum(lb.females) == 110 and lb.wounded == 4
 
 
 # --- les batailles qui durent -------------------------------------------------------

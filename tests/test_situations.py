@@ -49,7 +49,7 @@ def test_a_crisis_applies_its_stage_and_a_resolved_crisis_restores_everything():
     inst = _start(st, "disette")
     situations._sync_effects(st)
     hit = tech.bonuses(me)
-    assert hit.growth < before.growth and hit.loyalty < before.loyalty
+    assert hit.births < before.births and hit.loyalty < before.loyalty
     inst.progress = 99.0
     for b in st.bands.values():
         if b.tribe_id == PLAYER_TRIBE_ID:
@@ -57,7 +57,7 @@ def test_a_crisis_applies_its_stage_and_a_resolved_crisis_restores_everything():
     situations.monthly(st)
     assert inst.outcome == "resolue"
     after = tech.bonuses(me)
-    assert after.growth == before.growth and after.loyalty == before.loyalty
+    assert after.births == before.births and after.loyalty == before.loyalty
     assert not me.situation_effects
     assert any("surmontée" in e.text for e in st.log.entries)
 

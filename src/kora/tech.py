@@ -1116,7 +1116,7 @@ START_BONUSES: dict[str, StartBonus] = {
         StartBonus(
             "bonus:fertiles", "Peuple fécond",
             "Beaucoup d'enfants, et qui survivent.",
-            {"growth": 1.3}, 5,
+            {"growth": 1.15}, 5,
         ),
         StartBonus(
             "bonus:guerriers", "Guerriers redoutés",
@@ -1229,7 +1229,11 @@ class Bonuses:
     vision: int = BASE_VISION
     reinforce: int = BASE_REINFORCE
     recovery: float = 0.0
+    # Les naissances (villages.growth_mult) : ce qui AIDE (growth, camp_growth,
+    # village_growth : +15 % au plus en tout, villages.BIRTH_HELP) ; ce qui
+    # FREINE (births : le rationnement, la faim, une fievre ; sans borne).
     growth: float = 1.0
+    births: float = 1.0
     max_bands: int = BASE_MAX_BANDS
     winter_prestige: int = BASE_WINTER_PRESTIGE
     famine_prestige: int = BASE_FAMINE_PRESTIGE
@@ -1323,6 +1327,7 @@ _MULT = {
     "combat",
     "winter_famine",
     "growth",
+    "births",
     "winter_hills",
     "camp_shelter",
     "camp_growth",
@@ -1468,6 +1473,11 @@ def _pct(mult: float) -> str:
     return f"+{delta} %" if delta >= 0 else f"{delta} %"
 
 
+# Les aides aux naissances ont un plafond commun (villages.BIRTH_HELP) : dit
+# a cote de chacune, sinon leur somme promettrait trop.
+_HELP = " (toutes les aides : +15 % au plus)"
+
+
 def _terrain_list(terrains) -> str:
     names = [_TERRAIN_FR.get(t, t.value) for t in terrains]
     if len(names) == 1:
@@ -1526,7 +1536,7 @@ def effect_lines(tech: Tech, base: "Bonuses | None" = None, known: bool = False)
     if e.get("camp_shelter"):
         out.append(f"En hiver au campement : {_pct(e['camp_shelter'])} de morts de faim")
     if e.get("camp_growth"):
-        out.append(f"Naissances des bandes au campement : {_pct(e['camp_growth'])}")
+        out.append(f"Naissances des bandes au campement : {_pct(e['camp_growth'])}{_HELP}")
     for terrain, cost in e.get("move", {}).items():
         now_cost = (b.move or BASE_MOVE_COST).get(terrain, BASE_MOVE_COST[terrain])
         before = 60 / now_cost
@@ -1543,7 +1553,9 @@ def effect_lines(tech: Tech, base: "Bonuses | None" = None, known: bool = False)
     if e.get("recovery"):
         out.append("Terres épuisées autour de vos camps : se refont 2 fois plus vite")
     if e.get("growth"):
-        out.append(f"Naissances : {_pct(e['growth'])}")
+        out.append(f"Naissances : {_pct(e['growth'])}{_HELP}")
+    if e.get("births"):
+        out.append(f"Naissances : {_pct(e['births'])}")
     if e.get("max_bands"):
         out.append(f"Bandes : jusqu'à {b.max_bands + e['max_bands']}" + was(b.max_bands))
     if e.get("loyalty"):
@@ -1590,7 +1602,7 @@ def effect_lines(tech: Tech, base: "Bonuses | None" = None, known: bool = False)
     if e.get("disease"):
         out.append(f"Fièvres dans les villages : {_pct(e['disease'])}")
     if e.get("village_growth"):
-        out.append(f"Naissances dans les villages : {_pct(e['village_growth'])}")
+        out.append(f"Naissances dans les villages : {_pct(e['village_growth'])}{_HELP}")
     if e.get("village_food"):
         out.append(f"Collecte autour des villages (troupeaux) : {_pct(e['village_food'])}")
     if e.get("clearing"):

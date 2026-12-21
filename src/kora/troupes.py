@@ -314,7 +314,7 @@ def raise_army(state, band_id: int, share: float = LEVY_SHARE["troupe"], type_id
     # Chacun part dans sa categorie (la milice du village) : une compagnie
     # par categorie.
     plan = levy_plan(state, band, share)
-    n = population.take_men(band, sum(c for _u, c in plan))
+    n = min(population.fit_men(band), sum(c for _u, c in plan))
     plan = split_by(plan, n)
     if not plan:
         return None
@@ -325,17 +325,19 @@ def raise_army(state, band_id: int, share: float = LEVY_SHARE["troupe"], type_id
     supply += extra
     here = _home_army(state, band, site)
     if here is not None:
-        for u, men in plan:
-            units.add(here, u.id, men, site.id)
+        # Les compagnies, puis les hommes, avec leur age.
+        units.attach(here, [(u.id, men, site.id) for u, men in plan])
+        population.take_men(band, n, to=here)
         here.stock = min(stock_max(here, state), here.stock + supply)
         if tribe.is_player:
             villages._note(state, LogKind.COMBAT, f"{name(site)} leve {plan_text(plan)} : ils rejoignent la troupe.", site.hex, to=tribe.id)
         return here
     nid = new_band_id(state)
     army = Band(
-        nid, band.tribe_id, site.hex, n, supply, kind="armee", home=site.id, raised=state.tick_count,
+        nid, band.tribe_id, site.hex, 0, supply, kind="armee", home=site.id, raised=state.tick_count,
         units=[[u.id, men, site.id] for u, men in plan],
     )
+    population.take_men(band, n, to=army)
     army.leader = chiefs.new_person(state, tribe)
     army.loyalty = 100.0
     state.bands[nid] = army
@@ -380,12 +382,13 @@ def _split_units(state, band, comps: list, leader=None, homebound: bool = False)
     stock = band.stock * share
     band.stock -= stock
     band.units = [u for u in band.units if not any(u is c for c in comps)]
-    band.population -= men
     nid = new_band_id(state)
     out = Band(
-        nid, band.tribe_id, band.position, men, stock, kind="armee", home=comps[0][2], raised=band.raised,
+        nid, band.tribe_id, band.position, 0, stock, kind="armee", home=comps[0][2], raised=band.raised,
         units=[list(u) for u in comps], homebound=homebound,
     )
+    # Ses hommes, avec leur age, et leur part des blesses.
+    population.split(band, out, men)
     out.leader = leader or chiefs.new_person(state, state.tribes[band.tribe_id])
     out.loyalty = 100.0
     state.bands[nid] = out
@@ -481,8 +484,9 @@ def _to_clan(state, band) -> None:
         band.position = site.hex
         _join_village(state, band, site)
         return
-    # Un clan d'hommes (ni femmes ni enfants ne sortent de nulle part).
-    band.demo = dict(band.demo) if band.demo else {"hommes": 1.0}
+    # Un clan d'hommes (ni femmes ni enfants ne sortent de nulle part) : sans
+    # femmes, il ne fera pas d'enfants.
+    population.settle(band)
     band.kind = ""
     band.home = 0
     band.units = []
@@ -645,9 +649,7 @@ def update_armies(state) -> None:
         if not away or state.tick_count - band.raised <= ARMY_TERM or state.tick_count % 4:
             continue
         gone = max(1, round(band.population * DESERTION))
-        band.population -= gone
-        band.wounded = min(band.wounded, band.population)
-        population.add(band_of(state, site), gone, "hommes")
+        population.take_men(band, gone, to=band_of(state, site))
         if state.tribes[band.tribe_id].is_player and state.tick_count % 12 == 0:
             villages._note(state, LogKind.COMBAT, f"Trop longtemps loin de {name(site)} : des guerriers désertent et rentrent chez eux.", band.position, to=band.tribe_id)
 

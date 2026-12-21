@@ -779,7 +779,7 @@ def _family_leaves(state, tribe, fam) -> None:
     if band is None:
         return
     gone = max(1, round(band.population * 0.08))
-    population.kill(band, gone)
+    population.leave(band, gone)
     _note(state, tribe.id, LogKind.POLITIQUE, f"La famille {fam['name']}, furieuse, quitte {places.name(site)} avec les siens ({francais.nombre(gone, 'personne')}).", site.hex)
 
 

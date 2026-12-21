@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 
 from src.kora import francais
 from src.kora import points
-from src.kora import chiefdom, diplo, events, influence, peoples, places, sites, systems, tech, villages
+from src.kora import chiefdom, diplo, events, influence, peoples, places, population, sites, systems, tech, villages
 from src.kora.log import LogKind
 from src.kora.types import Person, Tribe, stay_order
 from src.kora.gamestate import PLAYER_TRIBE_ID, note
@@ -807,18 +807,9 @@ def _name(band) -> str:
 
 
 def _death_risk(state, person: Person) -> float:
-    a = age(state, person)
-    if a < 35:
-        yearly = 0.01
-    elif a < 45:
-        yearly = 0.03
-    elif a < 55:
-        yearly = 0.06
-    elif a < 65:
-        yearly = 0.12
-    else:
-        yearly = 0.25
-    return yearly * _trait(person, "death", 1.0) / 13.0
+    """Un chef meurt comme ses gens : la table de tous (population.DEATHS ;
+    2026-12-21, la sienne etait deux a trois fois plus dure), et son trait."""
+    return population.yearly_risk(age(state, person)) * _trait(person, "death", 1.0) / 13.0
 
 
 def _deaths(state) -> None:
@@ -826,6 +817,8 @@ def _deaths(state) -> None:
         if band.leader is None or band.population <= 0:
             continue
         if state.story_rng.random() < _death_risk(state, band.leader):
+            # Il etait l'un des siens : une personne de son age en moins.
+            population.die_at(band, age(state, band.leader))
             leader_dies(state, band, "de vieillesse" if age(state, band.leader) >= 55 else "de maladie")
 
 

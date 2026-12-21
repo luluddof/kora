@@ -133,9 +133,10 @@ def test_village_people_work_by_trade_and_sex_and_soldiers_return_to_work():
     assert o["metiers"]["potiers"] == goods.TEAM and o["metiers"]["tailleurs"] == goods.TEAM
     assert o["chasse"] == population.fit_men(vb) - goods.TEAM - (o["champs"] - (population.fit_women(vb) - goods.TEAM - o["cueillette"]))
     # Plus de femmes libres : pas de potieres de plus.
-    vb.demo = {"hommes": 0.6, "enfants": 0.4}
+    males, females = population.people(vb)
+    population.from_shares(vb, {"hommes": 0.6, "enfants": 0.4})
     assert "femmes" in goods.add_block(st, site, "potiers") or goods.max_teams(st, site, "potiers") <= 1
-    vb.demo = {}
+    vb.males, vb.females = list(males), list(females)
     army = troupes.raise_army(st, 1, troupes.LEVY_SHARE["troupe"])
     assert villages.occupations(st, vb)["soldats"] == army.population
     army.position = site.hex

@@ -54,7 +54,6 @@ from src.kora.render_tech import (
     _wrap,
 )
 from src.kora.theme import C, _gradient_card, _lerp
-from src.kora.sim import GROWTH_RATE
 from src.kora.battle import band_force
 from src.kora.bands import bonus_of, stock_max
 from src.kora import troupes
@@ -1057,14 +1056,21 @@ def _draw_buildings(r, state, site, band, lay, ui, head_font, mx, my) -> None:
     _button(screen, r.small, lay["bgoto"], "Les bâtiments  ›", True, _hover(lay["bgoto"], mx, my))
 
 
+def _growth_text(year: float) -> str:
+    """ "Croissance : environ 1,8 % par an sans famine" : a la virgule, la
+    regle du jeu (villages.year_growth) ; un village qui perd des gens le
+    dit."""
+    if abs(year) < 0.05:
+        return "Croissance : aucune, sans famine"
+    return f"Croissance : environ {francais.decimal(year).replace('-', '−')} % par an sans famine"
+
+
 def _today(r, state, site, band, rect) -> None:
     """Ce que le village a deja : ses effets, en un coup d'oeil."""
     screen = r.screen
     x, y, w, h = rect
     _section(r, x, y - 2, w, "Le village aujourd'hui")
     know = bonus_of(state, band.tribe_id)
-    # GROWTH_RATE est mensuel (13 mois de 4 semaines).
-    growth = ((1.0 + GROWTH_RATE * know.growth * villages.growth_mult(state, band)) ** 13 - 1.0) * 100
     parts = villages.defense_parts(state, band)
     stab = villages.stability(state, site, band)
     # La guerre d'abord : assiege, ses champs ravages, son troupeau vole.
@@ -1073,7 +1079,7 @@ def _today(r, state, site, band, rect) -> None:
         (f"Stabilité : {stab:.0f} ({villages.stability_word(stab)}), croissance x{villages.stability_growth(state, band):.2f}".replace(".", ","), GOOD if stab >= 50 else WARN),
         (f"Grenier : {francais.nombre(round(know.stock_weeks + villages.store_weeks(state, band)), 'semaine')} de réserve", SOFT),
         (f"Grain gâte : {100 * villages.GRAIN_ROT * villages.rot_mult(state, site):.2f} % par semaine".replace(".", ","), SOFT),
-        (f"Croissance : environ {growth:.0f} % par an sans famine", SOFT),
+        (_growth_text(villages.year_growth(state, band)), SOFT),
         (f"Récolte : x{villages.yield_mult(state, site):.2f}".replace(".", ",") + f"  ·  vivres x{villages.food_mult(state, band):.2f}".replace(".", ","), SOFT),
         ("Défense : " + (", ".join(f"{lab} x{m:.2f}".replace(".", ",") for lab, m in parts) if parts else "aucune"), SOFT),
         (f"Troupes : {troupes.army_cap(state, site)} au plus", SOFT),

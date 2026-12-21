@@ -9,7 +9,10 @@ Au combat (battle.py), une troupe vaut la moyenne de ses compagnies :
 attaque, tenue (pertes subies), tir (volee d'ouverture), poursuite, moral,
 bonus en foret ; ses pertes tombent d'abord sur les compagnies exposees.
 Band.population reste le total : si elle change ailleurs (famine,
-evenement), les compagnies suivent au prorata (normalize).
+evenement), les compagnies suivent au prorata (normalize). QUI sont ces
+hommes (leur age) : population.py, la seule porte ; attach et remove ne
+parlent que des compagnies, population.take_men, mix et kill_fighters font
+entrer et sortir les gens.
 N'importe ni pygame ni render.
 """
 
@@ -173,12 +176,13 @@ def remove(band, dead: int) -> None:
     band.units = [u for u in units if u[1] > 0] or [[units[0][0], 0, units[0][2]]]
 
 
-def add(band, type_id: str, men: int, home: int) -> None:
-    """Une compagnie de plus dans la pile (chaque levee reste une compagnie :
-    c'est ce que compte la limite du village)."""
+def attach(band, rows) -> None:
+    """Des compagnies de plus dans la pile, [type, hommes, village] (chaque
+    levee reste une compagnie : c'est ce que compte la limite du village).
+    Leurs HOMMES entrent juste apres, avec leur age : population.take_men(...,
+    to=band) ou population.mix."""
     normalize(band)
-    band.units.append([type_id, men, home])
-    band.population = sum(u[1] for u in band.units)
+    band.units.extend([type_id, men, home] for type_id, men, home in rows)
 
 
 def profile(band) -> dict:

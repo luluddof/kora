@@ -89,7 +89,6 @@ FIELD_FOOD = 700.0
 SEED = 120.0
 LATE_SOW = 0.5
 STORE_WEEKS = 20
-GROWTH = 1.4
 SOIL_LOSS = 0.08
 SOIL_REST = 0.12
 GRAIN_ROT = 0.003
@@ -205,11 +204,19 @@ def rot_mult(state, site) -> float:
     return mult
 
 
-# Les naissances suivent les vivres a venir (plus de boom suivi d'une
-# famine) : pleine croissance si le grenier tiendra jusqu'a la prochaine
-# recolte avec FOOD_SAFE_WEEKS semaines de marge ; aucune s'il sera vide.
+# Les naissances suivent les vivres a venir : toutes si le grenier tiendra
+# jusqu'a la prochaine recolte avec FOOD_SAFE_WEEKS semaines de marge ;
+# FOOD_LOW_GROWTH d'entre elles s'il sera juste vide ; moins si la faim vient,
+# aucune s'il manque autant de semaines. UN VILLAGE NOURRI NE SE VIDE PAS
+# (2026-12-21) : on nait et on meurt a l'age vrai, les trois quarts des
+# naissances le font encore grandir ; aucune, il perdait 2,5 % de ses gens
+# par an sans jamais avoir faim.
 FOOD_SAFE_WEEKS = 6.0
-FOOD_LOW_GROWTH = 0.0
+FOOD_LOW_GROWTH = 0.75
+# CE QUI AIDE LES NAISSANCES (les savoirs, le campement, la maison longue, un
+# village stable, le serment des champs) : +15 % au plus, toutes ensemble. Au-
+# dela, un peuple depasserait 2,5 % par an, plus que ce que l'on connait.
+BIRTH_HELP = 1.15
 # Le rationnement de la soudure (decisions.py) : la part de chacun.
 RATION = 0.75
 FORAGE_MEMORY = 0.1
@@ -290,13 +297,16 @@ def food_outlook(state, site, band) -> tuple[int, float]:
     fish = goods.output(state, site, "pecheurs")
     food = band.stock
     total = 0
+    drift = month_drift(state, band)
     # Le rationnement (decisions.py) : chacun mange RATION de sa part.
     tribe = state.tribes.get(band.tribe_id)
     rationed = max(0, tribe.ration_until - state.tick_count) if tribe is not None else 0
     for season, weeks in _to_harvest(state, site):
         lean = min(weeks, rationed)
         rationed -= lean
-        food += weeks * (memo.get(season.value, here) + fish) - pop * (weeks - lean + lean * RATION)
+        # Les bouches au milieu de cette saison (les naissances, les morts).
+        mouths = pop * (1.0 + drift * (total + weeks / 2) / 4)
+        food += weeks * (memo.get(season.value, here) + fish) - mouths * (weeks - lean + lean * RATION)
         total += weeks
     return total, food / pop
 
@@ -311,7 +321,8 @@ def food_low(state, site, band) -> tuple[int, float]:
     rationnement, les semailles du printemps prises au grenier, le grain qui
     se gate et le grenier qui deborde. La recolte se fait avant le repas de
     sa semaine (turn_seasons) : le dernier repas compte est celui de la
-    veille. 0 semaine : le creux est maintenant. Ceux qui DECIDENT le lisent
+    veille. Les bouches changent chaque mois (month_drift : les naissances et
+    les morts en paix). 0 semaine : le creux est maintenant. Ceux qui DECIDENT le lisent
     (rationnement, achat de grain, secours du chef, metiers, chantiers et
     levees de l'IA, croissance, la disette en vue de grain.shortfall)."""
     pop = max(1, band.population)
@@ -330,6 +341,7 @@ def food_low(state, site, band) -> tuple[int, float]:
     meals = harvest_in(state, site) - 1
     food = low = band.stock
     week = at = 0
+    mouths, drift = float(pop), month_drift(state, band)
     for season, weeks in _to_harvest(state, site):
         if week >= meals:
             break
@@ -338,7 +350,9 @@ def food_low(state, site, band) -> tuple[int, float]:
         gain = memo.get(season.value, here) + fish
         for _w in range(min(weeks, meals - week)):
             week += 1
-            food += gain - pop * (RATION if rationed > 0 else 1.0)
+            food += gain - mouths * (RATION if rationed > 0 else 1.0)
+            if (state.tick_count + week) % 4 == 0:
+                mouths += mouths * drift
             rationed -= 1
             if food < low:
                 low, at = food, week
@@ -353,18 +367,56 @@ def granary_growth(state, band) -> float:
         return 1.0
     # Le creux avant la recolte (food_low), pas la marge du jour de la recolte.
     _at, margin = food_low(state, site, band)
-    return max(FOOD_LOW_GROWTH, min(1.0, FOOD_LOW_GROWTH + (1.0 - FOOD_LOW_GROWTH) * margin / FOOD_SAFE_WEEKS))
+    if margin >= 0:
+        return FOOD_LOW_GROWTH + (1.0 - FOOD_LOW_GROWTH) * min(1.0, margin / FOOD_SAFE_WEEKS)
+    return max(0.0, FOOD_LOW_GROWTH * (1.0 + margin / FOOD_SAFE_WEEKS))
 
 
-def growth_mult(state, band) -> float:
-    site = site_of(state, band)
-    mult = GROWTH * _bonus(state, band.tribe_id).village_growth * stability_growth(state, band) * granary_growth(state, band)
+def growth_mult(state, band, granary: bool = True) -> float:
+    """Ce que les savoirs, le lieu et l'etat d'une bande font a ses
+    naissances (1 : rien). Les aides, +15 % au plus ensemble (BIRTH_HELP) ;
+    les freins (le rationnement et les fievres : Bonuses.births, un village
+    instable, entasse, un grenier qui sera court : granary), chacun entier."""
+    know = _bonus(state, band.tribe_id)
+    helps, brakes = know.growth, know.births
+    site = site_of(state, band) if band.village else None
     if site is not None:
-        mult *= batiments.value(site, "maison_longue", "croissance", 1.0)
+        calm = stability_growth(state, band)
+        helps *= know.village_growth * batiments.value(site, "maison_longue", "croissance", 1.0) * max(1.0, calm)
         if oath_of(site) == "champs":
-            mult *= 1.1
-        mult *= crowd_growth(state, site, band)
-    return mult
+            helps *= 1.1
+        brakes *= min(1.0, calm) * crowd_growth(state, site, band)
+        if granary:
+            brakes *= granary_growth(state, band)
+    elif know.camp_growth != 1.0 and sites.sheltered(state, band):
+        helps *= know.camp_growth
+    return min(BIRTH_HELP, helps) * brakes
+
+
+def births_due(state, band, granary: bool = True) -> float:
+    """LES NAISSANCES ATTENDUES CE MOIS (systems.BIRTHS) : par les femmes de
+    15 a 44 ans (population.mothers). LA MEME REGLE POUR FAIRE ET POUR
+    PREVOIR : sim.update_population_steps les fait, la prevision des vivres
+    (bands), le creux du grenier et l'ecran les lisent."""
+    who = population.mothers(band)
+    if who <= 0:
+        return 0.0
+    rate = population.BIRTHS_VILLAGE if band.village else population.BIRTHS_NOMAD
+    return who * rate * growth_mult(state, band, granary) / population.MONTHS
+
+
+def month_drift(state, band) -> float:
+    """La part de gens qu'un village gagne par mois sans la faim : les
+    naissances moins les morts en paix. Lue par le creux du grenier
+    (food_low) : elle compte donc les naissances sans le frein du grenier, qui
+    lit lui-meme ce creux."""
+    return (births_due(state, band, granary=False) - population.deaths_due(band)) / max(1, band.population)
+
+
+def year_growth(state, band) -> float:
+    """Ce que la bande gagne en un an sans la faim, en % (l'ecran)."""
+    month = (births_due(state, band) - population.deaths_due(band)) / max(1, band.population)
+    return ((1.0 + month) ** population.MONTHS - 1.0) * 100
 
 
 # L'ENTASSEMENT (batiments.housing : les logements) : au-dela, les familles
@@ -604,23 +656,24 @@ def _unrest(state, site, band) -> None:
             for other in [band_of(state, s2)]
             if other is not None and civ_of(state, state.tribes[other.tribe_id]) == civ
         ]
-        band.population -= moved
         band.stock -= stock
         target = min(homes, key=lambda o: (points.lieux(state.world, o, band), o.id)) if homes else None
         if target is not None and points.lieux(state.world, target, band) <= UNREST_JOIN_RANGE:
-            target.population += moved
+            population.split(band, target, moved)
             target.stock = min(stock_max(target, state), target.stock + stock)
             where = name(site_of(state, target))
             for me in sorted({band.tribe_id, target.tribe_id}):
                 if state.tribes[me].is_player:
                     _note(state, LogKind.POLITIQUE, f"{name(site)} est agité : " + ("une famille part" if moved == 1 else f"{moved} personnes partent") + f" vivre à {where}.", site.hex, to=me)
-        elif state.tribes[band.tribe_id].is_player:
-            _note(state, LogKind.POLITIQUE, f"{name(site)} est agité : " + ("une personne s'en va" if moved == 1 else f"{moved} personnes s'en vont") + " et se disperse" + ("" if moved == 1 else "nt") + ".", site.hex, to=band.tribe_id)
+        else:
+            population.leave(band, moved)
+            if state.tribes[band.tribe_id].is_player:
+                _note(state, LogKind.POLITIQUE, f"{name(site)} est agité : " + ("une personne s'en va" if moved == 1 else f"{moved} personnes s'en vont") + " et se disperse" + ("" if moved == 1 else "nt") + ".", site.hex, to=band.tribe_id)
         return
-    band.population -= moved
     band.stock -= stock
     nid = new_band_id(state)
-    clan = Band(nid, band.tribe_id, band.position, moved, stock, famine_in_period=band.famine_in_period)
+    clan = Band(nid, band.tribe_id, band.position, 0, stock, famine_in_period=band.famine_in_period)
+    population.split(band, clan, moved)
     state.bands[nid] = clan
     chiefs.on_split(state, band, clan)
     clan.loyalty = min(clan.loyalty, 50.0)

@@ -235,6 +235,34 @@ def test_every_system_hook_exists():
         assert any(hasattr(m, a) for a in ("EVENT_CONDITIONS", "EVENT_EFFECTS")), mod
 
 
+# Qui ecrit les gens d'une bande : la porte (population.py), et les
+# compagnies d'une troupe (units.remove : leur nombre).
+PEOPLE_DOORS = ("population", "units")
+PEOPLE_FIELDS = ("population", "males", "females")
+
+
+def _written(node) -> list:
+    targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, (ast.AugAssign, ast.AnnAssign)) else []
+    return [t for target in targets for t in ast.walk(target) if isinstance(t, ast.Attribute) and isinstance(t.ctx, ast.Store)]
+
+
+def test_only_population_writes_the_people_of_a_band():
+    """Band.population est la somme des ages (2026-12-21) : l'ecrire ailleurs
+    ferait des gens sans age, ou en changerait l'age et le sexe. Naitre,
+    arriver, partir, mourir, passer d'une bande a l'autre : un geste de
+    population.py (grow, add, join, leave, split, take_men, mix, kill...)."""
+    found = []
+    for path in sorted(SRC.glob("*.py")):
+        if path.stem in PEOPLE_DOORS:
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            found += [f"{path.name}:{t.lineno} .{t.attr}" for t in _written(node) if t.attr in PEOPLE_FIELDS]
+    assert not found, f"les gens d'une bande écrits hors de population.py : {found}"
+    # L'essai lui-meme voit bien une ecriture.
+    probe = ast.parse("a.population -= 3\nb.x, b.population = 1, 2").body
+    assert [t.attr for n in probe for t in _written(n)] == ["population", "x", "population"]
+
+
 def test_every_effect_names_a_real_bonus():
     """Un effet ecrit dans un savoir, un bonus de depart, une situation, une
     base ou une operation doit exister dans tech.Bonuses (sinon il ne fait

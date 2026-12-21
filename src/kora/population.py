@@ -1,32 +1,62 @@
-"""Qui sont les gens d'une bande : enfants, hommes, femmes, anciens, blesses.
+"""Qui sont les gens d'une bande : LES AGES (2026-12-21, les generations).
 
-Chaque bande garde la PART de chaque classe (Band.demo ; vide : la
-structure ordinaire STRUCTURE) et le nombre de ses BLESSES (Band.wounded,
-des adultes, d'abord des hommes, comptes dans la population). Une baisse
-ordinaire de la population (maladie, depart, evenement) garde les parts ;
-les changements qui touchent une classe passent par ce module :
+Chaque bande garde ses gens par AGE et par SEXE, en nombres entiers :
+Band.males[a] et Band.females[a], ceux de a ans, donc nes la meme annee
+(la case 0 : nes cette annee). Au nouvel an, tout le monde glisse d'une
+case (new_year). Les ages sont REELS : une annee de jeu fait vieillir d'un
+an, un enfant ne aujourd'hui est adulte dans quinze ans.
 
-  naissances (grow, des enfants), levee et retour des guerriers (take_men,
-  add), morts au combat et blessures (kill_fighters, wound), famine (les
-  plus faibles d'abord : kill), fusion de deux bandes (mix).
+VIDE (deux listes vides) : la structure ordinaire d'un peuple qui grandit
+doucement (ordinary), creee sans tirage. Band.population est TOUJOURS la
+somme des ages. CE MODULE EST LA SEULE PORTE : personne d'autre n'ecrit
+Band.population (tests/test_architecture.py ; units.py la redit apres les
+pertes d'une troupe). Les listes ne se modifient jamais sur place (_put en
+pose de neuves) : une copie de la bande (copy.copy, la prevision) reste
+juste.
 
-Chaque mois, la structure revient lentement vers STRUCTURE (les enfants
-grandissent, les adultes vieillissent) et les blesses guerissent (ou
-meurent).
+LES GESTES (personne ne change d'age ni de sexe en route) :
+  grow       des naissances (la case 0)
+  add        des gens qui arrivent : "hommes", "femmes", "enfants",
+             "anciens", "familles" (de jeunes familles), "" (comme la bande)
+  join       des gens dont on connait l'age reviennent (ce que leave a rendu)
+  leave      des gens partent ; rend qui part ([hommes, femmes] par age)
+  split      n personnes passent d'une bande a une autre, une part de chaque
+             age, et leur part des blesses
+  take_men   n hommes valides partent (la levee, la desertion) ; to : la
+             bande ou la troupe qu'ils rejoignent, avec leur age
+  mix        deux bandes n'en font qu'une
+  kill       des morts (weights : la faim prend les faibles d'abord)
+  kill_fighters, wound, lose_wounded  le combat
+  die_at     un mort de cet age (un chef)
+  vanish     plus personne ; settle : les ages ecrits (une troupe devient un
+             clan) ; sized : une COPIE a n personnes (une prevision)
 
-Ce qui en sort :
+LE MOIS (monthly_steps) : on meurt en paix, selon son age (DEATHS : surtout
+les petits et les anciens), au hasard de la partie (state.rng) ; les blesses
+guerissent ou meurent. Les naissances viennent des femmes de 15 a 44 ans
+(mothers ; la regle entiere : villages.births_due ; sim les fait).
+
+LE COMPTE DE L'ANNEE : chaque geste se note sur la bande (Band.tally : nes,
+morts, dont de faim, arrives, partis) ; sweep le range chaque mois dans le
+peuple (Tribe.vital) ; year_of le rend pour la barre du haut.
+
+LES CLASSES SE LISENT DANS LES AGES (counts) : enfants avant 15 ans, hommes
+et femmes de 15 a 59, anciens a partir de 60. Ce qui en sort :
   - les COMBATTANTS : les hommes valides (fit_men) ; une troupe n'a que des
     hommes ;
   - les LEVABLES : une part des hommes valides seulement (LEVY_MAX) ; les
     enfants, les femmes, les anciens et les blesses ne partent pas ;
   - les BRAS (workers) : les adultes valides, pour les champs et les
-    metiers (labor_pop : en "population equivalente", pour que la
-    structure ordinaire donne ce que donnait toute la population).
+    metiers (labor_pop : ACTIVE_NORM).
 
 N'importe pas pygame.
 """
 
 from __future__ import annotations
+
+from functools import lru_cache
+from operator import add as _plus, mul as _times
+
 from src.kora import francais
 from src.kora import systems, units
 
@@ -43,87 +73,394 @@ def famine_loss(population: int, missing_share: float) -> int:
     return min(population, max(1, round(population * missing_share * FAMINE_RATE)))
 
 
-# Les naissances d'une bande, par mois ; une partie longue : les peuples
-# grandissent lentement (sim.update_population_steps ; bands.provisions les
-# prevoit).
-GROWTH_RATE = 0.018
-
 CLASSES = ("enfants", "hommes", "femmes", "anciens")
 NAMES = {"enfants": "Enfants", "hommes": "Hommes", "femmes": "Femmes", "anciens": "Anciens", "blesses": "Blessés"}
-# La structure d'un peuple du temps : beaucoup d'enfants, peu d'anciens.
-STRUCTURE = {"enfants": 0.32, "hommes": 0.27, "femmes": 0.29, "anciens": 0.12}
-ARMY = {"hommes": 1.0}
+# Les bornes des classes ; la derniere case (99) garde les plus vieux.
+ADULT = 15
+ELDER = 60
+AGES = 100
+# Les meres : de 15 a 44 ans.
+MOTHER_END = 45
+MONTHS = 13
+
+# LES NAISSANCES, par mere et par an (villages.births_due les multiplie par
+# les savoirs et les freins). Se fixer : plus de naissances.
+BIRTHS_NOMAD = 0.20
+BIRTHS_VILLAGE = 0.24
+# Moins de naissances s'il reste moins d'un homme pour deux femmes.
+WIVES = 2.0
+# 512 garcons pour 488 filles.
+BOYS = 0.512
+
+# LES MORTS EN PAIX : (avant cet age, la part qui meurt dans l'annee).
+DEATHS = ((1, 0.20), (5, 0.045), (ADULT, 0.008), (MOTHER_END, 0.011), (ELDER, 0.028), (70, 0.07), (AGES, 0.16))
+MILLION = 1_000_000
+# Un nouveau-ne est tire six fois en moyenne avant le nouvel an ou il prend
+# un an (ne au mois m, il l'est de m + 1 a 13) : son risque du mois est fait
+# pour qu'un sur cinq meure avant.
+INFANT_DRAWS = 6.0
+
 # Une part des hommes valides seulement peut partir en guerre (les autres
-# chassent, gardent, travaillent). Plus tard : les lois.
-LEVY_MAX = 0.7
-# Les adultes valides de la structure ordinaire (pour labor_pop).
-ACTIVE_NORM = STRUCTURE["hommes"] + STRUCTURE["femmes"]
-# Chaque mois : la structure revient vers STRUCTURE de cette part ; les
-# blesses guerissent (HEAL) ou meurent (WOUND_DEATH).
-DRIFT = 0.03
+# chassent, gardent, travaillent). 0,5 et non plus 0,7 (2026-12-21) : la part
+# des hommes est de 27 %, elle etait de 18 % dans une vraie partie (des
+# classes ou les enfants s'entassaient) ; une levee garde la meme taille, 13 %
+# des gens. Les jeunes partent d'abord (LEVY_YOUNG contre 1 des 45 ans).
+LEVY_MAX = 0.5
+LEVY_YOUNG = 3
+# LES BRAS (labor_pop, les champs) : ce que l'on demande d'adultes pour une
+# population donnee. 0,75 et non plus 0,56 (2026-12-21) : les adultes sont 53 %
+# des gens, ils etaient 39 % dans une vraie partie ; a gens egaux, un village
+# garde les memes recoltes et autant de metiers (la terre, elle, se recale
+# dans le morceau suivant).
+ACTIVE_NORM = 0.75
+# Chaque mois, les blesses guerissent (HEAL) ou meurent (WOUND_DEATH).
 HEAL = 0.3
 WOUND_DEATH = 0.04
 # La faim tue d'abord les plus faibles.
 FAMINE_WEIGHTS = {"enfants": 1.4, "hommes": 0.7, "femmes": 0.8, "anciens": 1.8}
+# Une poursuite rattrape aussi les familles (battle).
+FAMILIES = {"enfants": 1.0, "femmes": 1.0, "anciens": 1.0}
+
+# Ceux qui arrivent (add) : leurs ages (de, avant).
+ARRIVALS = {"enfants": (0, ADULT), "hommes": (18, 40), "femmes": (16, 38), "anciens": (ELDER, 72)}
+# Une jeune famille : un homme, une femme, deux enfants.
+FAMILY = ("hommes", "femmes", "enfants", "enfants")
 
 
-def shares(band) -> dict:
-    demo = getattr(band, "demo", None)
-    if demo:
-        return demo
-    return ARMY if band.kind == "armee" else STRUCTURE
+# --- la vie et la mort, par age --------------------------------------------------
 
 
-def counts(band) -> dict:
-    """Les gens de la bande par classe (entiers, leur somme = population),
-    et les blesses (parmi les adultes)."""
-    pop = max(0, band.population)
-    sh = shares(band)
-    raw = {c: pop * sh.get(c, 0.0) for c in CLASSES}
-    out = {c: int(raw[c]) for c in CLASSES}
-    left = pop - sum(out.values())
-    for c in sorted(CLASSES, key=lambda c: (-(raw[c] - out[c]), CLASSES.index(c)))[: max(0, left)]:
-        out[c] += 1
-    hurt = min(max(0, getattr(band, "wounded", 0)), out["hommes"] + out["femmes"])
-    out["blesses"] = hurt
+def yearly_risk(age: int) -> float:
+    """La part de ceux de cet age qui meurt dans l'annee, en paix (les chefs
+    aussi : chiefs._death_risk)."""
+    return next((q for top, q in DEATHS if age < top), DEATHS[-1][1])
+
+
+# Le risque du mois, par age, en millioniemes (des entiers : le meme compte
+# sur toutes les machines).
+RISK = tuple(
+    round(MILLION * (1.0 - (1.0 - yearly_risk(a)) ** (1.0 / (INFANT_DRAWS if a == 0 else MONTHS)))) for a in range(AGES)
+)
+# La structure ordinaire : un peuple qui grandit de 1,8 % par an (BIRTHS_NOMAD
+# et un peu d'aide), au premier jour de l'an : personne encore dans la case 0.
+ORDINARY_GROWTH = 1.018
+
+
+def _pyramid() -> tuple:
+    out, alive = [], 1.0
+    for a in range(AGES):
+        out.append(round(MILLION * (0.0 if a == 0 else alive)))
+        alive *= (1.0 - yearly_risk(a)) / ORDINARY_GROWTH
+    return tuple(out)
+
+
+PYRAMID = _pyramid()
+
+
+def _even(cells, n: int) -> list[int]:
+    """n personnes prises au meme pas dans toutes les cases : une part de
+    chaque age (sans tirage ; n plus grand que la foule : la meme forme, en
+    plus grand). Jamais plus que la case tant que n tient dans la foule."""
+    total = sum(cells)
+    out, seen, done = [], 0, 0
+    for c in cells:
+        seen += c
+        upto = (2 * n * seen + total) // (2 * total)
+        out.append(upto - done)
+        done = upto
     return out
 
 
-def fit_men(band) -> int:
-    c = counts(band)
-    return max(0, c["hommes"] - min(c["blesses"], c["hommes"]))
+def _pick(cells, n: int, phase: int, weights=None) -> list[int]:
+    """n personnes tirees dans les cases (weights : le poids de chacun, par
+    case) : un rang de depart (`phase`), puis au meme pas ; chacun a sa
+    chance, et une case ne perd jamais plus qu'elle n'a (le reste se tire de
+    nouveau)."""
+    left = list(cells)
+    out = [0] * len(left)
+    while n > 0:
+        mass = list(map(_times, left, weights)) if weights is not None else list(left)
+        total = sum(mass)
+        if total <= 0:
+            if weights is None:
+                break
+            weights = None
+            continue
+        seen, done, got = phase % total, 0, 0
+        for i, c in enumerate(mass):
+            if not c:
+                continue
+            seen += n * c
+            upto = seen // total
+            if upto > done:
+                took = min(left[i], upto - done)
+                left[i] -= took
+                out[i] += took
+                got += took
+                done = upto
+        n -= got
+    return out
 
 
-def men_force(band) -> float:
-    """Les hommes valides, sans arrondi (calculs de force : une petite bande
-    ne doit pas sauter d'un combattant a l'autre)."""
+@lru_cache(maxsize=512)
+def ordinary(n: int) -> tuple:
+    """n personnes de la structure ordinaire : (hommes, femmes) par age, a
+    LIRE. La meme pour le meme nombre : creee sans tirage."""
+    if n <= 0:
+        return (), ()
+    men = (n * 512 + 500) // 1000
+    return tuple(_even(PYRAMID, men)), tuple(_even(PYRAMID, n - men))
+
+
+@lru_cache(maxsize=256)
+def _troop(n: int) -> tuple:
+    """Une troupe dont on ne sait rien (vieille partie, essai) : des hommes
+    de 18 a 40 ans."""
+    lo, hi = ARRIVALS["hommes"]
+    return tuple([0] * lo + _even([1] * (hi - lo), n)), ()
+
+
+def _sized(males, females, n: int) -> tuple:
+    size = max(len(males), len(females))
+    got = _even(_padded(males, size) + _padded(females, size), n)
+    return got[:size], got[size:]
+
+
+def _padded(cells, size: int) -> list[int]:
+    return list(cells) + [0] * (size - len(cells))
+
+
+def people(band) -> tuple:
+    """(hommes, femmes) de la bande par age, a LIRE seulement (jamais ecrit
+    ici : l'ecran lit aussi). Vide : la structure ordinaire. Un essai qui pose
+    Band.population a la main : la meme forme, a ce nombre."""
+    males, females = band.males, band.females
+    n = band.population
+    have = sum(males) + sum(females)
+    if have == n:
+        return males, females
+    if n <= 0:
+        return (), ()
+    if have <= 0:
+        return _troop(n) if band.kind == "armee" else ordinary(n)
+    return _sized(males, females, n)
+
+
+def _put(band, males, females) -> None:
+    """LES GENS DE LA BANDE, ecrits : deux listes neuves, sans les cases
+    vides du bout ; Band.population, leur somme. La seule ecriture."""
+    males, females = list(males), list(females)
+    for cells in (males, females):
+        while cells and not cells[-1]:
+            cells.pop()
+    band.males, band.females = males, females
+    band.population = sum(males) + sum(females)
+    band.wounded = max(0, min(band.wounded, band.population))
+
+
+def _dice(band, males, females) -> int:
+    """Un nombre tire des gens eux-memes (qui ils sont, combien, dans quelle
+    bande) : qui part, qui meurt, sans parti pris. Aucun etat de plus a
+    sauver, le meme sur toutes les machines (des entiers)."""
+    x = band.id * 0x9E3779B97F4A7C15 + sum(map(_times, males, _SALT)) + sum(map(_times, females, _SALT[AGES:]))
+    x &= 0xFFFFFFFFFFFFFFFF
+    x = ((x ^ (x >> 30)) * 0xBF58476D1CE4E5B9) & 0xFFFFFFFFFFFFFFFF
+    x = ((x ^ (x >> 27)) * 0x94D049BB133111EB) & 0xFFFFFFFFFFFFFFFF
+    return x ^ (x >> 31)
+
+
+_SALT = tuple((((a + 1) * 0xD6E8FEB86659FD93) & 0xFFFFFFFFFFFF) | 1 for a in range(2 * AGES))
+
+
+@lru_cache(maxsize=64)
+def _weights(who: tuple) -> tuple:
+    """Le poids de chaque age, hommes puis femmes, d'apres des classes
+    (("enfants", 1.4), ...) : en dixiemes."""
+    w = dict(who)
+    kids, elders = round(10 * w.get("enfants", 0)), round(10 * w.get("anciens", 0))
+    return tuple(
+        kids if a < ADULT else elders if a >= ELDER else round(10 * w.get(sex, 0)) for sex in ("hommes", "femmes") for a in range(AGES)
+    )
+
+
+_MEN = tuple(int(ADULT <= a < ELDER) for a in range(AGES)) + (0,) * AGES
+_LEVY = tuple((LEVY_YOUNG if a < MOTHER_END else 1) if ADULT <= a < ELDER else 0 for a in range(AGES)) + (0,) * AGES
+# Pour _out : une part de chaque age, sans hasard.
+_EVEN = object()
+
+
+def _out(band, n: int, weights=None, phase: int | None = None, exposed: bool = False) -> list:
+    """n personnes quittent la bande : rend [hommes, femmes], par age. Une
+    troupe : ses compagnies suivent (exposed : les exposees d'abord)."""
+    males, females = people(band)
+    size = max(len(males), len(females))
+    cells = _padded(males, size) + _padded(females, size)
+    if weights is _EVEN:
+        took = _even(cells, n)
+    else:
+        by = None if weights is None else weights[:size] + weights[AGES:AGES + size]
+        took = _pick(cells, n, _dice(band, males, females) if phase is None else phase, by)
+    if exposed and band.kind == "armee" and band.units:
+        units.remove(band, n)
+    rest = [c - t for c, t in zip(cells, took)]
+    _put(band, rest[:size], rest[size:])
+    if band.kind == "armee" and band.units:
+        units.normalize(band)
+    return [took[:size], took[size:]]
+
+
+def _in(band, males, females) -> None:
+    """Ces gens entrent dans la bande, avec leur age."""
+    mine, hers = people(band)
+    _put(band, together(mine, males), together(hers, females))
+
+
+# --- le compte de l'annee ---------------------------------------------------------
+
+# Band.tally, Tribe.tally ; Tribe.vital : [semaine, ces cinq nombres].
+BORN, DEAD, STARVED, CAME, LEFT = range(5)
+YEAR = 52
+
+
+def _tell(band, what: int, n: int) -> None:
+    if n > 0:
+        row = list(band.tally) or [0] * 5
+        row[what] += n
+        band.tally = row
+
+
+def _merged(a, b) -> list:
+    return list(map(_plus, a or [0] * 5, b or [0] * 5)) if a or b else []
+
+
+def bury(state, band) -> None:
+    """Une bande disparait : son compte passe a son peuple."""
+    tribe = state.tribes.get(band.tribe_id)
+    if tribe is not None:
+        tribe.tally = _merged(tribe.tally, band.tally)
+    band.tally = []
+
+
+def _open(state, tribe, bands) -> list:
+    """Le compte ouvert (depuis le dernier mois range) : ce que les bandes
+    ont note, et ce qui a change sans elles (un clan entier qui arrive ou qui
+    prend son independance) : le total tombe toujours juste."""
+    row = tribe.tally or [0] * 5
+    pop = 0
+    for band in bands:
+        pop += band.population
+        if band.tally:
+            row = list(map(_plus, row, band.tally))
+    row = list(row)
+    if tribe.counted >= 0:
+        other = pop - tribe.counted - (row[BORN] - row[DEAD] + row[CAME] - row[LEFT])
+        row[CAME if other > 0 else LEFT] += abs(other)
+    return row
+
+
+def sweep(state) -> None:
+    """Le mois se range : le compte des bandes passe dans celui du peuple
+    (Tribe.vital, une ligne par mois, gardee un an)."""
+    mine: dict = {}
+    for band in state.bands.values():
+        mine.setdefault(band.tribe_id, []).append(band)
+    tick = state.tick_count
+    for tid, tribe in state.tribes.items():
+        bands = mine.get(tid)
+        if not bands:
+            tribe.tally, tribe.counted = [], -1
+            continue
+        tribe.vital = [r for r in tribe.vital if tick - r[0] < YEAR] + [[tick, *_open(state, tribe, bands)]]
+        tribe.counted = sum(b.population for b in bands)
+        tribe.tally = []
+    for band in state.bands.values():
+        if band.tally:
+            band.tally = []
+
+
+def year_of(state, tid: int) -> tuple:
+    """(nes, morts, dont morts de faim, arrives, partis) de ce peuple depuis
+    un an. nes - morts + arrives - partis : ce que le peuple a gagne."""
+    tribe = state.tribes[tid]
+    out = _open(state, tribe, [b for b in state.bands.values() if b.tribe_id == tid])
+    for row in tribe.vital:
+        if state.tick_count - row[0] < YEAR:
+            out = list(map(_plus, out, row[1:6]))
+    return tuple(out)
+
+
+def year_months(state, tid: int) -> int:
+    """Les mois que ce compte couvre : 12 ou plus, un an (une partie qui
+    commence, ou venue d'une version sans compte : moins)."""
+    return sum(state.tick_count - row[0] < YEAR for row in state.tribes[tid].vital)
+
+
+def year_line(row) -> str:
+    """ "14 nés, 9 morts (2 de faim), 4 arrivés" ; "" : rien n'a bouge."""
+    born, dead, starved, came, left = row
+    parts = []
+    for n, word in ((born, "né"), (dead, "mort"), (came, "arrivé"), (left, "parti")):
+        if n:
+            parts.append(francais.nombre(n, word) + (f" ({starved} de faim)" if word == "mort" and starved else ""))
+    return ", ".join(parts)
+
+
+# --- lire les gens ----------------------------------------------------------------
+
+
+def _classes(band) -> tuple:
+    """(enfants, hommes, femmes, anciens). Une troupe : tous des hommes."""
+    n = max(0, band.population)
     if band.kind == "armee":
-        return float(max(0, band.population - getattr(band, "wounded", 0)))
-    men = band.population * shares(band).get("hommes", 0.0)
-    return max(0.0, men - min(getattr(band, "wounded", 0), men))
+        return 0, n, 0, 0
+    males, females = people(band)
+    kids = sum(males[:ADULT]) + sum(females[:ADULT])
+    men, women = sum(males[ADULT:ELDER]), sum(females[ADULT:ELDER])
+    return kids, men, women, n - kids - men - women
 
 
-def women_force(band) -> float:
-    women = band.population * shares(band).get("femmes", 0.0)
-    men = band.population * shares(band).get("hommes", 0.0)
-    over = max(0.0, getattr(band, "wounded", 0) - men)
-    return max(0.0, women - over)
+def counts(band) -> dict:
+    """Les gens de la bande par classe (leur somme = population), et les
+    blesses (parmi les adultes)."""
+    out = dict(zip(CLASSES, _classes(band)))
+    out["blesses"] = min(max(0, band.wounded), out["hommes"] + out["femmes"])
+    return out
+
+
+def shares(band) -> dict:
+    """La part de chaque classe."""
+    n = max(1, band.population)
+    return {c: k / n for c, k in zip(CLASSES, _classes(band)) if k}
+
+
+def fit_men(band) -> int:
+    _kids, men, _women, _elders = _classes(band)
+    return max(0, men - max(0, band.wounded))
 
 
 def fit_women(band) -> int:
-    c = counts(band)
-    over = max(0, c["blesses"] - c["hommes"])
-    return max(0, c["femmes"] - over)
+    # Les blesses sont d'abord des hommes.
+    _kids, men, women, _elders = _classes(band)
+    return max(0, women - max(0, band.wounded - men))
+
+
+def men_force(band) -> float:
+    """Les hommes valides (calculs de force)."""
+    return float(fit_men(band))
+
+
+def women_force(band) -> float:
+    return float(fit_women(band))
 
 
 def workers(band) -> int:
     """Les adultes valides : les bras des champs, de la chasse, des metiers."""
-    return fit_men(band) + fit_women(band)
+    _kids, men, women, _elders = _classes(band)
+    return max(0, men + women - max(0, band.wounded))
 
 
 def labor_pop(band) -> float:
-    """Les bras, comptes comme une population ordinaire (la structure
-    STRUCTURE donne exactement band.population)."""
+    """Les bras, comptes comme une population (ACTIVE_NORM)."""
     if band.kind == "armee":
         return float(workers(band))
     return workers(band) / ACTIVE_NORM
@@ -136,67 +473,186 @@ def levable(band) -> int:
     return int(fit_men(band) * LEVY_MAX)
 
 
-def _set(band, by_class: dict) -> None:
-    total = sum(max(0.0, v) for v in by_class.values())
-    if total <= 0:
-        band.demo = {}
+def mothers(band) -> float:
+    """Les femmes de 15 a 44 ans, comptees pour moins s'il reste moins d'un
+    homme pour deux femmes (aucun homme, aucune naissance). Une troupe : 0."""
+    if band.kind == "armee" or band.population <= 0:
+        return 0.0
+    males, females = people(band)
+    young = sum(females[ADULT:MOTHER_END])
+    if not young:
+        return 0.0
+    return young * min(1.0, WIVES * sum(males[ADULT:ELDER]) / sum(females[ADULT:ELDER]))
+
+
+def _risk(band) -> int:
+    males, females = people(band)
+    return sum(map(_times, males, RISK)) + sum(map(_times, females, RISK))
+
+
+def deaths_due(band) -> float:
+    """Les morts en paix attendus ce mois-ci : la regle que monthly_steps
+    applique et que les previsions lisent (villages.month_drift)."""
+    return _risk(band) / MILLION
+
+
+# --- les gestes -------------------------------------------------------------------
+
+
+def grow(band, n: int, who: str = "enfants", boys: int | None = None) -> None:
+    """n naissances (boys : combien de garcons ; sinon la moitie, a peu
+    pres). Une autre classe : des gens qui arrivent (add)."""
+    if who != "enfants":
+        add(band, n, who)
         return
-    band.demo = {c: round(max(0.0, by_class.get(c, 0.0)) / total, 6) for c in CLASSES if by_class.get(c, 0.0) > 0}
-
-
-def _amounts(band) -> dict:
-    sh = shares(band)
-    return {c: band.population * sh.get(c, 0.0) for c in CLASSES}
-
-
-def grow(band, n: int, who: str = "enfants") -> None:
-    """n personnes de plus, toutes de cette classe (naissances : enfants)."""
     if n <= 0:
         return
-    amounts = _amounts(band)
-    amounts[who] = amounts.get(who, 0.0) + n
-    band.population += n
-    _set(band, amounts)
+    if boys is None:
+        boys = (n * 512 + _dice(band, *people(band)) % 1000) // 1000
+    _in(band, [boys], [n - boys])
+    _tell(band, BORN, n)
 
 
 def add(band, n: int, who: str = "hommes", wounded: int = 0) -> None:
-    """Des gens qui arrivent (guerriers qui rentrent : des hommes, et leurs
-    blesses)."""
-    grow(band, n, who)
-    if wounded:
-        band.wounded = getattr(band, "wounded", 0) + min(wounded, n)
-
-
-def take_men(band, n: int) -> int:
-    """La levee : n hommes valides quittent la bande (rend combien)."""
-    n = max(0, min(n, fit_men(band)))
+    """Des gens qui arrivent (et leurs blesses) : "hommes" (de 18 a 39 ans),
+    "femmes" (de 16 a 37), "enfants", "anciens" ; "familles" : de jeunes
+    familles ; "" : comme les gens de la bande."""
     if n <= 0:
-        return 0
-    amounts = _amounts(band)
-    amounts["hommes"] = max(0.0, amounts["hommes"] - n)
-    band.population -= n
-    _set(band, amounts)
+        return
+    mine = people(band)
+    if not who:
+        males, females = _sized(*mine, n) if band.population > 0 else ordinary(n)
+    else:
+        males, females = [0] * AGES, [0] * AGES
+        dice = _dice(band, *mine)
+        for k in range(n):
+            cls = FAMILY[k % len(FAMILY)] if who == "familles" else who
+            lo, hi = ARRIVALS[cls]
+            # Des ages bien repartis (le pas du nombre d'or, en entiers).
+            age = lo + ((((dice + k * 2654435769) & 0xFFFFFFFF) * (hi - lo)) >> 32)
+            boy = cls == "hommes" or (cls != "femmes" and ((dice >> 32) + k) % 2 == 0)
+            (males if boy else females)[age] += 1
+    _in(band, males, females)
+    band.wounded += min(max(0, wounded), n)
+    _tell(band, CAME, n)
+
+
+def together(a, b) -> list[int]:
+    """Deux foules comptees par age, en une."""
+    n = max(len(a), len(b))
+    return list(map(_plus, _padded(a, n), _padded(b, n)))
+
+
+def size(gens) -> int:
+    """Combien ils sont ([hommes, femmes] par age : ce que rend leave)."""
+    return sum(gens[0]) + sum(gens[1])
+
+
+def leave(band, n: int, weights: dict | None = None) -> list:
+    """n personnes partent (une part de chaque age ; weights : des classes
+    plutot que d'autres). Rend QUI part : [hommes, femmes] par age, de quoi
+    les rendre a une autre bande (join) ou les garder ailleurs (du JSON)."""
+    n = max(0, min(n, band.population))
+    if n <= 0:
+        return [[], []]
+    # Une part de chaque age ; une a trois personnes, au hasard : les memes
+    # ages partiraient toujours.
+    gone = _out(band, n, _weights(tuple(sorted(weights.items()))) if weights else _EVEN if n >= len(FAMILY) else None)
+    _tell(band, LEFT, n)
+    return gone
+
+
+def join(band, gens, wounded: int = 0) -> int:
+    """Des gens dont on connait l'age rejoignent la bande (leave)."""
+    n = size(gens)
+    if n > 0:
+        _in(band, gens[0], gens[1])
+        band.wounded += min(max(0, wounded), n)
+        _tell(band, CAME, n)
     return n
 
 
+def split(band, new, n: int) -> int:
+    """n personnes passent de `band` a `new`, une part de chaque age, avec
+    leur part des blesses. Rend combien. D'un peuple a un autre : partis d'un
+    cote, arrives de l'autre."""
+    before = band.population
+    n = max(0, min(n, before))
+    if n <= 0:
+        return 0
+    hurt = max(0, band.wounded)
+    moved = min(n, int(round(hurt * n / before)))
+    gone = _out(band, n, _EVEN)
+    _in(new, *gone)
+    new.wounded = max(0, new.wounded) + moved
+    band.wounded = min(hurt - moved, band.population)
+    _crossed(band, new, n)
+    return n
+
+
+def _crossed(band, new, n: int) -> None:
+    if new.tribe_id != band.tribe_id:
+        _tell(band, LEFT, n)
+        _tell(new, CAME, n)
+
+
+def take_men(band, n: int, to=None) -> int:
+    """n hommes valides quittent la bande (la levee : les jeunes d'abord ;
+    une troupe : des deserteurs) et rejoignent `to` avec leur age. Rend
+    combien. Les compagnies de la troupe qui les recoit : a l'appelant
+    (units.attach, avant)."""
+    n = max(0, min(n, fit_men(band)))
+    if n <= 0:
+        return 0
+    gone = _out(band, n, None if band.kind == "armee" else _LEVY)
+    if to is None:
+        _tell(band, LEFT, n)
+    else:
+        _in(to, *gone)
+        _crossed(band, to, n)
+    return n
+
+
+def mix(keep, gone) -> None:
+    """Les gens de `gone` et leurs blesses entrent dans `keep` (le nombre
+    compris) ; `gone` garde les siens : l'appelant l'enleve (ou vanish)."""
+    n = gone.population
+    if n > 0:
+        _in(keep, *people(gone))
+        keep.wounded = max(0, keep.wounded) + max(0, gone.wounded)
+        _crossed(gone, keep, n)
+    if keep.tribe_id == gone.tribe_id:
+        keep.tally, gone.tally = _merged(keep.tally, gone.tally), []
+
+
+def vanish(band) -> None:
+    """Plus personne : la bande n'est plus (sim.remove_dead_bands l'enleve)."""
+    _put(band, (), ())
+
+
+def settle(band) -> None:
+    """Les ages de la bande ecrits, s'ils etaient sous-entendus : a appeler
+    AVANT de changer son genre (une troupe d'hommes ne devient pas un clan
+    avec des enfants)."""
+    _put(band, *people(band))
+
+
+def sized(band, n: int):
+    """UNE COPIE de bande (une prevision, un conseil : jamais une bande du
+    jeu) a n personnes, de la meme forme ; la rend."""
+    males, females = people(band)
+    _put(band, *(_sized(males, females, max(0, n)) if band.population > 0 else ordinary(n)))
+    return band
+
+
 def kill(band, n: int, weights: dict | None = None) -> int:
-    """n morts, repartis entre les classes selon leur nombre et `weights`
-    (la faim : les faibles d'abord). Rend le nombre de morts."""
+    """n morts, au hasard des gens ; weights : le poids de chaque classe (la
+    faim : les faibles d'abord). Rend le nombre de morts."""
     n = max(0, min(n, band.population))
     if n <= 0:
         return 0
-    if band.kind == "armee" or not weights:
-        band.population -= n
-        band.wounded = min(getattr(band, "wounded", 0), max(0, band.population))
-        return n
-    amounts = _amounts(band)
-    w = {c: amounts[c] * weights.get(c, 1.0) for c in CLASSES}
-    total = sum(w.values()) or 1.0
-    for c in CLASSES:
-        amounts[c] = max(0.0, amounts[c] - n * w[c] / total)
-    band.population -= n
-    _set(band, amounts)
-    band.wounded = min(getattr(band, "wounded", 0), max(0, band.population))
+    _out(band, n, _weights(tuple(sorted(weights.items()))) if weights and band.kind != "armee" else None)
+    _tell(band, DEAD, n)
     return n
 
 
@@ -215,6 +671,7 @@ def record_famine(band, tick: int, n: int) -> None:
     else:
         rows.append([tick, n])
     band.famine_dead = rows
+    _tell(band, STARVED, n)
 
 
 def famine_dead(band, tick: int) -> tuple[int, int]:
@@ -244,94 +701,123 @@ def famine_line(band, tick: int) -> str:
 
 
 def kill_fighters(band, n: int) -> int:
-    """Morts au combat : des hommes valides (une troupe : ses guerriers)."""
-    if band.kind == "armee":
-        n = max(0, min(n, band.population - getattr(band, "wounded", 0)))
-        band.population -= n
-        return n
+    """Morts au combat : des hommes valides (une troupe : ses guerriers, les
+    compagnies exposees d'abord)."""
     n = max(0, min(n, fit_men(band)))
     if n <= 0:
         return 0
-    amounts = _amounts(band)
-    amounts["hommes"] = max(0.0, amounts["hommes"] - n)
-    band.population -= n
-    _set(band, amounts)
+    _out(band, n, None if band.kind == "armee" else _MEN, exposed=True)
+    _tell(band, DEAD, n)
     return n
 
 
 def wound(band, n: int) -> int:
     """Des combattants blesses : ils ne se battent plus, ne travaillent plus,
     jusqu'a guerir."""
-    if band.kind == "armee":
-        n = max(0, min(n, band.population - getattr(band, "wounded", 0)))
-    else:
-        n = max(0, min(n, fit_men(band)))
-    band.wounded = getattr(band, "wounded", 0) + n
+    n = max(0, min(n, fit_men(band)))
+    band.wounded += n
     return n
 
 
 def lose_wounded(band, n: int) -> int:
-    """n blesses meurent (ou restent sur le terrain) : des hommes. Rend leur
-    nombre. Une troupe : ses compagnies perdent des hommes (units.remove)."""
-    n = max(0, min(n, getattr(band, "wounded", 0), band.population))
+    """n blesses meurent (ou restent sur le terrain) : des hommes d'abord.
+    Rend leur nombre."""
+    n = max(0, min(n, band.wounded, band.population))
     if n <= 0:
         return 0
-    band.wounded -= n
-    if band.kind == "armee":
-        if band.units:
-            units.remove(band, n)
-        else:
-            band.population -= n
-        return n
-    amounts = _amounts(band)
-    amounts["hommes"] = max(0.0, amounts["hommes"] - n)
-    band.population -= n
-    _set(band, amounts)
+    hurt = band.wounded - n
+    _out(band, n, None if band.kind == "armee" else _MEN, exposed=True)
+    band.wounded = min(hurt, band.population)
+    _tell(band, DEAD, n)
     return n
 
 
-def mix(keep, gone) -> None:
-    """Deux bandes qui se reunissent : leurs gens et leurs blesses (a
-    appeler AVANT d'ajouter gone.population a keep)."""
-    a, b = _amounts(keep), _amounts(gone)
-    _set(keep, {c: a[c] + b[c] for c in CLASSES})
-    keep.wounded = getattr(keep, "wounded", 0) + getattr(gone, "wounded", 0)
+def die_at(band, age: int) -> int:
+    """Une personne de cet age meurt (un chef : chiefs._deaths) ; personne de
+    cet age : le plus proche. La derniere personne d'une bande ne meurt pas
+    ainsi. Rend 1, ou 0."""
+    if band.population <= 1:
+        return 0
+    males, females = people(band)
+    there = [a for a in range(max(len(males), len(females))) if (a < len(males) and males[a]) or (a < len(females) and females[a])]
+    near = min(there, key=lambda a: (abs(a - age), a))
+    _out(band, 1, tuple(int(a % AGES == near) for a in range(2 * AGES)))
+    _tell(band, DEAD, 1)
+    return 1
 
 
-def split_wounded(band, new, moved: int, before: int) -> None:
-    """Une bande qui se divise : la nouvelle part avec les memes parts et sa
-    part des blesses."""
-    new.demo = dict(band.demo) if band.demo else {}
-    hurt = getattr(band, "wounded", 0)
-    take = int(round(hurt * moved / max(1, before)))
-    new.wounded = take
-    band.wounded = hurt - take
+# --- l'annee et le mois -----------------------------------------------------------
+
+
+def new_year(state) -> None:
+    """LE NOUVEL AN : chacun prend un an (toutes les cases glissent)."""
+    for band in state.bands.values():
+        if band.males or band.females:
+            _put(band, _older(band.males), _older(band.females))
+
+
+def _older(cells) -> list:
+    if len(cells) < AGES:
+        return [0, *cells]
+    return [0, *cells[: AGES - 2], cells[AGES - 2] + cells[AGES - 1]]
 
 
 def monthly(state) -> None:
-    """Les enfants grandissent, les adultes vieillissent (retour lent a la
-    structure ordinaire) ; les blesses guerissent ou meurent."""
+    """Les morts en paix ; les blesses guerissent ou meurent."""
     systems.drive(monthly_steps(state))
 
 
 def monthly_steps(state):
     """monthly en morceaux (sim._week_steps) : une bande a la fois."""
+    rng = state.rng
     for band in sorted(state.bands.values(), key=lambda b: b.id):
         yield
         if band.population <= 0:
             continue
-        hurt = min(getattr(band, "wounded", 0), band.population)
+        hurt = min(band.wounded, band.population)
         if hurt:
             dead = int(round(hurt * WOUND_DEATH))
             healed = max(1, int(round(hurt * HEAL)))
             lose_wounded(band, dead)
             band.wounded = max(0, min(band.wounded - healed, band.population))
-        if band.kind == "armee" or not band.demo:
-            continue
-        amounts = _amounts(band)
-        _set(band, {c: amounts[c] + (STRUCTURE[c] * band.population - amounts[c]) * DRIFT for c in CLASSES})
-        if all(abs(band.demo.get(c, 0.0) - STRUCTURE[c]) < 0.002 for c in CLASSES):
-            band.demo = {}
+        # ON MEURT EN PAIX, selon son age : le nombre attendu, sa fraction au
+        # hasard (la partie en tire un nombre par bande), puis qui.
+        risk = _risk(band)
+        dead = (risk + rng.randrange(MILLION)) // MILLION
+        if dead:
+            _out(band, dead, RISK + RISK, phase=rng.randrange(risk))
+            _tell(band, DEAD, dead)
+
+
+# --- les vieilles parties ---------------------------------------------------------
+
+
+def from_shares(band, demo: dict) -> None:
+    """Une partie d'avant les ages (Band.demo : la part de chaque classe) :
+    chaque classe, a son nombre, prend les ages de la structure ordinaire.
+    55 % d'enfants restent 55 % : repartis de 0 a 14 ans."""
+    pop = max(0, band.population)
+    raw = {c: pop * max(0.0, float(demo.get(c, 0.0))) for c in CLASSES}
+    scale = sum(max(0.0, float(demo.get(c, 0.0))) for c in CLASSES)
+    if pop <= 0 or scale <= 0:
+        return
+    out = {c: int(raw[c] / scale) for c in CLASSES}
+    left = pop - sum(out.values())
+    for c in sorted(CLASSES, key=lambda c: (-(raw[c] / scale - out[c]), CLASSES.index(c)))[: max(0, left)]:
+        out[c] += 1
+
+    def spread(n: int, lo: int, hi: int) -> list:
+        return [0] * lo + _even(PYRAMID[lo:hi], n) + [0] * (AGES - hi)
+
+    kids, elders = out["enfants"], out["anciens"]
+    rows = (
+        (spread(kids - kids // 2, 0, ADULT), spread(out["hommes"], ADULT, ELDER), spread(elders // 2, ELDER, AGES)),
+        (spread(kids // 2, 0, ADULT), spread(out["femmes"], ADULT, ELDER), spread(elders - elders // 2, ELDER, AGES)),
+    )
+    _put(band, *([sum(cells) for cells in zip(*row)] for row in rows))
+
+
+# --- pour l'ecran ----------------------------------------------------------------
 
 
 def lines(band) -> list[str]:

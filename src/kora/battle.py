@@ -550,11 +550,7 @@ def _hits(state, bt, side: Side, hit: float, prudent: bool) -> tuple[int, int]:
         share = min(share, side.now[b.id])
         dead = int(math.floor(share * KILLED_SHARE + 0.5))
         hurt = int(math.floor(share - dead + 0.5))
-        if b.kind == "armee":
-            dead = min(dead, b.population - b.wounded)
-            _kill(b, dead)
-        else:
-            dead = population.kill_fighters(b, dead)
+        dead = population.kill_fighters(b, dead)
         hurt = population.wound(b, hurt)
         bt.killed[b.id] = bt.killed.get(b.id, 0) + dead
         bt.hurt[b.id] = bt.hurt.get(b.id, 0) + hurt
@@ -631,10 +627,8 @@ def _flee(state, bt, side: Side, morale: float, rng) -> int:
             if n <= 0:
                 continue
             home = troupes.home_of(state, b)
-            _kill(b, n)
             band = places.band_of(state, home) if home is not None else None
-            if band is not None:
-                population.add(band, n, "hommes")
+            n = population.take_men(b, n, to=band)
         else:
             bt.fled[b.id] = bt.fled.get(b.id, 0) + n
         gone += n
@@ -738,14 +732,11 @@ def _end_steps(state, bt, a: Side, d: Side, broken: Side, outcome: str):
         rate = pursuit_rate(state, win, lose, h, outcome, encircled)
         still = lose.now.get(loser.id, 0.0)
         caught = int(math.floor(rate * still + 0.5))
-        if loser.kind == "armee":
-            caught = min(caught, loser.population)
-            _kill(loser, caught)
-        else:
-            caught = population.kill_fighters(loser, caught)
+        caught = population.kill_fighters(loser, caught)
+        if loser.kind != "armee":
             civilians = max(0, loser.population - int(population.men_force(loser)))
             taken = int(math.floor(rate * FAMILIES_CAUGHT * civilians + 0.5))
-            caught += population.kill(loser, taken)
+            caught += population.kill(loser, taken, population.FAMILIES)
         pursuit = caught
     # Les blesses laisses sur le terrain.
     for b in lose.bands:
@@ -772,8 +763,12 @@ def _end_steps(state, bt, a: Side, d: Side, broken: Side, outcome: str):
             if kin is not None:
                 scattered = loser.population
                 population.mix(kin, loser)
-                kin.population += scattered
-        loser.population = 0
+            else:
+                # Aucun parent proche : les derniers se dispersent.
+                population.leave(loser, loser.population)
+        elif loser.population > 0:
+            population.kill(loser, loser.population)
+        population.vanish(loser)
         loser.retreating = False
         loser.path = []
         final = "aneanti"
@@ -821,15 +816,6 @@ def fight(state, attacker: Band, defender: Band, h) -> Result:
         pass
     state.battles = [b for b in battles(state) if not b.outcome]
     return bt.result
-
-
-def _kill(band: Band, dead: int) -> None:
-    if dead <= 0:
-        return
-    if band.kind == "armee":
-        units.remove(band, dead)
-    else:
-        band.population = max(0, band.population - dead)
 
 
 def _nearest_kin(state, band: Band):

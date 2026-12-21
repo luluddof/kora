@@ -49,7 +49,7 @@ def digest(st) -> str:
         parts.append(
             f"{bid}|{b.tribe_id}|{b.position.q},{b.position.r}|{b.population}|{b.stock!r}"
             f"|{b.order.kind.value}|{b.order.target_band_id}|{b.order.target_hex}"
-            f"|{[(h.q, h.r) for h in b.path]}|{b.growth_acc!r}|{b.retreating}|{b.shield_until}"
+            f"|{[(h.q, h.r) for h in b.path]}|{b.retreating}|{b.shield_until}"
         )
     for tid in sorted(st.tribes):
         t = st.tribes[tid]
@@ -97,7 +97,7 @@ def digest(st) -> str:
     parts.append(str([sorted(situations.to_json(s).items(), key=str) for s in st.situations]))
     parts.append(str([(tid, st.tribes[tid].situation_effects) for tid in sorted(st.tribes)]))
     # Population en classes, batailles, chefferie (0.5.0).
-    parts.append(str([(bid, sorted(st.bands[bid].demo.items()), st.bands[bid].wounded) for bid in sorted(st.bands)]))
+    parts.append(str([(bid, st.bands[bid].males, st.bands[bid].females, st.bands[bid].wounded) for bid in sorted(st.bands)]))
     from src.kora import battle
 
     parts.append(str([sorted(battle.to_json(b).items(), key=str) for b in st.battles]))

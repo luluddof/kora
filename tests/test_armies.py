@@ -105,8 +105,8 @@ def test_a_troop_does_not_grow_and_has_no_families():
     st, village, site = _village(pop=90)
     army = troupes.raise_army(st, 1)
     n = army.population
-    army.growth_acc = 0.99
-    update_population(st)
+    for _ in range(26):
+        update_population(st)
     assert army.population == n
 
 

@@ -28,8 +28,9 @@ TickRunner fait quelques morceaux par image (le plus gros : ~15 ms a l'an
 48, une semaine de mois en fait ~1 000) ; rien ne change la partie entre
 deux morceaux, le resultat est celui de tick, au nombre pres.
 
-L'economie des bandes : FAMINE_RATE, GROWTH_RATE ; collect_food,
-update_exhaustion, update_population, update_prestige. La lecture :
+L'economie des bandes : FAMINE_RATE ; collect_food, update_exhaustion,
+update_population (les naissances ; les morts en paix : population.monthly),
+update_prestige. La lecture :
 hex_inspect / inspect_lines (une case selon le brouillard), band_summary /
 band_lines (la fiche d'une bande), band_slot_order, walk_line, river_line. N'importe pas
 pygame.
@@ -143,7 +144,7 @@ from src.kora.peoples import (
     pick_minor_spots,
 )
 from src.kora.mapgen import generate_world
-from src.kora.villages import food_mult, growth_mult, note_forage, store_weeks, winter_famine_mult
+from src.kora.villages import food_mult, note_forage, store_weeks, winter_famine_mult
 from src.kora.places import site_of
 from src.kora.decisions import RATION
 from src.kora.bands import (  # noqa: F401
@@ -187,9 +188,6 @@ from src.kora.population import FAMINE_RATE, famine_loss  # noqa: F401
 # Famine progressive : population.famine_loss, FAMINE_RATE (importes plus haut).
 # Le prestige d'hiver ne regarde que les 4 dernieres semaines de l'hiver.
 WINTER_TAIL_WEEK = 49
-# Par mois ; une partie longue : les peuples grandissent lentement
-# (population.GROWTH_RATE : la prevision des vivres le lit aussi).
-GROWTH_RATE = population.GROWTH_RATE
 
 
 def hex_inspect(state: GameState, h: Hex) -> dict | None:
@@ -915,6 +913,7 @@ def remove_dead_bands(state: GameState) -> None:
         for me in humans(state):
             if me != band.tribe_id and is_visible(state, band.position, me):
                 note(state, LogKind.COMBAT, f"Une {what} {name} a été détruite.", where=band.position, to=me)
+        population.bury(state, band)
         del state.bands[bid]
         if band.village:
             villages.lost(state, band)
@@ -1025,27 +1024,21 @@ def update_population(state: GameState) -> None:
 
 
 def update_population_steps(state: GameState):
-    """update_population en morceaux (sim._week_steps) : une bande a la fois."""
-    # Croissance proportionnelle, avec report des fractions : scinder une
-    # bande ne multiplie pas les naissances.
+    """update_population en morceaux (sim._week_steps) : une bande a la fois.
+    LES NAISSANCES DU MOIS (2026-12-21) : le nombre attendu (systems.BIRTHS :
+    les femmes de 15 a 44 ans), sa fraction tiree au hasard de la partie, et
+    garcon ou fille. Un mois ou la bande a eu faim : aucune."""
+    rng = state.rng
     for band in list(state.bands.values()):
         yield
         if band.famine_in_period:
             band.famine_in_period = False
             continue
-        if band.kind == "armee":
+        if band.kind == "armee" or band.population <= 0:
             # Une troupe ne fait pas d'enfants.
             continue
-        know = bonus_of(state, band.tribe_id)
-        rate = GROWTH_RATE * know.growth
-        if band.village:
-            rate *= growth_mult(state, band)
-        elif know.camp_growth != 1.0 and sites.sheltered(state, band):
-            rate *= know.camp_growth
-        band.growth_acc += band.population * rate
-        gain = math.floor(band.growth_acc)
-        band.growth_acc -= gain
-        population.grow(band, gain, "enfants")
+        born = int(systems.total(systems.BIRTHS, state, band) + rng.random())
+        population.grow(band, born, boys=sum(rng.random() < population.BOYS for _ in range(born)))
         if band.stock > stock_max(band, state):
             band.stock = stock_max(band, state)
     remove_dead_bands(state)
@@ -1553,10 +1546,16 @@ def _week_steps(state: GameState, battle_days: int):
     yield from sites.update_steps(state)
     yield
     state.tick_count += 1
+    if state.clock.just_finished_winter():
+        # Le nouvel an : chacun a un an de plus.
+        population.new_year(state)
     monthly = state.tick_count % 4 == 0
     if monthly:
-        yield from update_population_steps(state)
+        # Les morts en paix, puis les naissances (et les bandes ou il n'y a
+        # plus personne s'en vont), puis le compte du mois.
         yield from population.monthly_steps(state)
+        yield from update_population_steps(state)
+        population.sweep(state)
         yield
     yield from update_influence_steps(state)
     yield
