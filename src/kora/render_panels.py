@@ -132,7 +132,11 @@ def _loyalty_bar(r, x, y, w, value, tint):
 
 # La regle, au bas de l'onglet : un peuple nomade, un peuple fixe.
 RULE = "Obéit à 40 et plus · indocile de 20 à 40 · sous 20, le clan peut partir. Le chef à 3 lieues : +10 par mois."
-RULE_SETTLED = "À 60 et plus, il ne part pas · dessous, il prépare son départ · sous 40, il n'obéit plus."
+# Pas « à 60 et plus, il ne part pas » (2026-12-21, le deuxieme testeur : a cote
+# de « attachement 65 : il part dans 9 mois », deux verites qui se contredisent :
+# l'attachement baisse). Ce qui se passe SOUS chaque borne ; le reste, le but
+# vers lequel il va, est a la ligne du clan.
+RULE_SETTLED = "L'attachement change chaque mois · sous 60, un clan prépare son départ · sous 40, il n'obéit plus."
 
 
 def tribe_alert(state) -> bool:
@@ -399,7 +403,9 @@ def draw_tribe(r, state, layout, ui) -> None:
     who = band.leader.name if band.leader is not None else f"bande {band.id}"
     target = chiefs.loyalty_target(state, band)
     clan = chiefs.clan_view(state, band)
-    head = f"Clan {francais.de(who)} : attachement {clan['loyalty']:.0f}, tend vers {target:.0f}"
+    # OU IL VA, dans quel sens : « 65, baisse vers 30 ; il part dans 9 mois ».
+    way = "baisse vers" if target < clan["loyalty"] - 0.5 else "monte vers" if target > clan["loyalty"] + 0.5 else "reste à"
+    head = f"Clan {francais.de(who)} : attachement {clan['loyalty']:.0f}, {way} {target:.0f}"
     if clan["when"]:
         head += f" ; il {clan['when']}"
     _text(r, r.small, r._fit(r.small, head, bw - 130), theme.RISK_COLORS[clan["risk"]] if clan["risk"] >= 2 else TEXT, bx + 18, dy + 8)
@@ -724,7 +730,10 @@ def draw_event_cards(r, state, ui, top: int | None = None, at: dict | None = Non
         theme.text(r.screen, words, "mini_gras" if last else "mini", C.os if last else C.alerte if soon else C.cendre, (x + w - 10 - dw, y + 5))
         theme.text(r.screen, ev.title, "petit_gras" if grave else "petit", C.os, (x + 36, y + 4), w - 36 - 18 - dw)
         if over:
-            rows = [(ev.title, C.os, "petit_gras"), (f"Sans réponse, un choix se fera d'office {deadline_text(left)}.", C.lin, "mini"), ("Clic ou E : décider", C.braise, "mini")]
+            # LEQUEL, et quand (2026-12-21 : « un choix se fera d'office »).
+            label = office_said(r, state, inst)
+            office = f"D'office {deadline_text(left)} : {label}." if label else f"Sans réponse, un choix se fera d'office {deadline_text(left)}."
+            rows = [(ev.title, C.os, "petit_gras"), (office, C.lin, "mini"), ("Clic ou E : décider", C.braise, "mini")]
             r.__dict__.setdefault("_alert_tip", [])[:] = [(rows, rect)]
         y += CARD_STEP
     return y
@@ -815,14 +824,35 @@ def _event_reading(r, state, inst) -> tuple[list, int]:
     que rien ne change (le lieu du soleil, events.warm_target, coute : 30 a
     300 ms) : le pas de la partie, ce que la bande et le peuple sont. Le
     joueur relance le temps par-dessus elle : la dalle garde la lecture
-    qu'elle a (Renderer.card_held : Play._frame_body)."""
+    qu'elle a (Renderer.card_held : Play._frame_body), tant que les memes choix
+    se prennent (events.locks ; 2026-12-21 : elle nommait le choix 1, les
+    vivres avaient fondu, et le jeu faisait le 2)."""
     key = _event_key(state, inst)
     memo = getattr(r, "_event_reading", None)
     held = memo is not None and getattr(r, "card_held", False) and memo[0][0] == inst.uid
-    if memo is None or (memo[0] != key and not held):
+    if memo is None or (memo[0] != key and not (held and memo[3] == events.locks(state, inst))):
         opts = events.options_for(state, inst)
-        memo = r._event_reading = (key, opts, events.default_index(state, inst, opts))
+        memo = r._event_reading = (key, opts, events.default_index(state, inst, opts), events.locks(state, inst))
     return memo[1], memo[2]
+
+
+def office_said(r, state, inst) -> str:
+    """Ce que cette carte ferait d'office maintenant (events.default_index) :
+    « Rites de guérison » ; "" : le savoir couterait un chemin (une marche
+    promise), ou il n'y a rien a choisir. Lu une fois tant que rien ne change."""
+    key = _event_key(state, inst)
+    memo = r.__dict__.get("_office_said")
+    if memo is None or memo[0] != key:
+        seen = getattr(r, "_event_reading", None)
+        if seen is not None and seen[0] == key:
+            opts, k = seen[1], seen[2]
+        elif events.reading_heavy(state, inst):
+            opts, k = [], 0
+        else:
+            opts = events.light_options(state, inst)
+            k = events.default_index(state, inst, opts)
+        memo = r.__dict__["_office_said"] = (key, opts[k]["label"] if k < len(opts) and not opts[k]["blocked"] else "")
+    return memo[1]
 
 
 def option_chips(opt) -> list:
@@ -968,9 +998,11 @@ def draw_event_modal(r, state, ui) -> None:
     yy += 8
     left = max(0, inst.deadline - shown_tick(state))
     # Lequel (events.default_index), pas "le choix par defaut" (2026-12-03,
-    # le testeur : il ne savait pas ce qui serait fait).
+    # le testeur : il ne savait pas ce qui serait fait). Les mots de la bulle
+    # de l'alerte ; elle tient sur sa ligne (2026-12-21, joue : « ... sera
+    # fait d'offi... »).
     said = f"le choix {k + 1} ({opts[k]['label']})" if k < len(opts) else "un choix"
-    lay["deadline"] = f"Sans réponse {deadline_text(left)}, {said} sera fait d'office."
+    lay["deadline"] = f"D'office {deadline_text(left)} : {said}."
     theme.text(r.screen, lay["deadline"], "mini", C.ocre_jaune if left <= 0 else C.cendre, (bx + 134, yy), bw - 160)
     # LA LIGNE DU DELAI SE LIT (2026-12-12, tour 8 ter, le testeur B : la
     # bulle du choix « Grand troupeau » couvrait « Sans réponse dans 16

@@ -474,9 +474,14 @@ def growth_mult(state, band, granary: bool = True) -> float:
     granary) laissent de quoi remplacer les morts tant qu'on y mange
     (BIRTH_KEEP) ; le rationnement et les fievres (Bonuses.births), entiers."""
     fixed, soft = _birth_mults(state, band)
-    if not granary or not band.village:
+    return _births_from(fixed, soft, granary_growth(state, band) if granary and band.village else None)
+
+
+def _births_from(fixed: float, soft: float, food: float | None) -> float:
+    """La regle de growth_mult, en nombres (food None : sans le grenier) ;
+    growth_causes la relit sans un frein, puis sans un autre."""
+    if food is None:
         return fixed * max(BIRTH_KEEP, soft)
-    food = granary_growth(state, band)
     return fixed * max(BIRTH_KEEP * min(1.0, food / FOOD_LOW_GROWTH), soft * food)
 
 
@@ -505,10 +510,83 @@ def year_growth(state, band) -> float:
     nouveau-nes d'un an : un sur cinq meurt avant le suivant ; compte sur les
     naissances, et non sur ceux de ce mois-ci (aucun au jour de l'an, deux
     fois plus en decembre : le nombre affiche sautait)."""
-    born = births_due(state, band)
-    dying = population.deaths_due(band, infants=False) + born * population.yearly_risk(0)
+    return _year(band, births_due(state, band), population.deaths_due(band, infants=False))
+
+
+def _year(band, born: float, older: float) -> float:
+    """year_growth, de tant de naissances et de morts (sans les nouveau-nes) par mois."""
+    dying = older + born * population.yearly_risk(0)
     month = (born - dying) / max(1, band.population)
     return ((1.0 + month) ** population.MONTHS - 1.0) * 100
+
+
+# LES CAUSES DE LA CROISSANCE (growth_causes) : ce qui pese moins que
+# CAUSE_LEAST % par an ne se dit pas ; CAUSES_SAID au plus.
+CAUSE_LEAST = 0.1
+CAUSES_SAID = 4
+
+
+def growth_causes(state, band) -> dict:
+    """POURQUOI CE VILLAGE GRANDIT OU DIMINUE (2026-12-21, le deuxieme testeur :
+    « environ -2,3 % par an sans famine », un village florissant, et aucune
+    raison) : {"born", "dying" (en un an), "causes" : [(ce que la cause change,
+    en % par an ; sa phrase)], la plus lourde d'abord, "do" : le geste contre
+    le plus lourd des freins, ou ""}. LA MEME REGLE QUE LES NAISSANCES
+    (_births_from, population.deaths_due) : chaque frein, chaque aide, pese ce
+    que year_growth gagnerait ou perdrait sans lui."""
+    site = site_of(state, band)
+    fixed, soft = _birth_mults(state, band)
+    food = granary_growth(state, band)
+    rate = population.BIRTHS_VILLAGE / population.MONTHS
+    mothers, older = population.mothers(band), population.deaths_due(band, infants=False)
+    born = mothers * rate * _births_from(fixed, soft, food)
+    now = _year(band, born, older)
+    know = _bonus(state, band.tribe_id)
+    pop = max(1, band.population)
+    rows: list = []
+
+    def weigh(text: str, do: str = "", fixed=fixed, soft=soft, food=food, mothers=mothers, older=older) -> None:
+        other = _year(band, mothers * rate * _births_from(fixed, soft, food), older)
+        if abs(now - other) >= CAUSE_LEAST:
+            rows.append((now - other, text, do))
+
+    _at, margin = food_low(state, site, band)
+    # Chaque phrase tient sur UNE ligne de la bulle (six lignes en tout).
+    left = weeks_left(margin)
+    weigh(
+        f"avant la récolte, {left}" if margin < 0.5 else f"avant la récolte, il restera {round(margin)} sem. (sûr : {BIRTH_FULL_WEEKS:.0f})",
+        "remplir le grenier (champs, pêche)", food=1.0,
+    )
+    for what, mult in tech.sources_of(state.tribes[band.tribe_id], "births"):
+        weigh(what[:1].lower() + what[1:], "", fixed=fixed / mult)
+    calm, crowd = stability_growth(state, band), crowd_growth(state, site, band)
+    if crowd < 1.0:
+        weigh(f"on s'entasse : {batiments.crowding(state, site, band)} sans toit", "bâtir des maisons", soft=soft / crowd)
+    if calm < 1.0:
+        weigh(f"stabilité {stability(state, site, band):.0f}", "la stabilité (sa bulle dit comment)", soft=soft / calm)
+    helps = fixed / know.births
+    if helps != 1.0:
+        weigh("savoirs, maison longue, stabilité" + (" (au plus)" if helps >= BIRTH_HELP else ""), fixed=know.births)
+    usual_mothers, usual_deaths = population.ordinary_rates()
+    _kids, men, women, _elders = (population.counts(band)[k] for k in population.CLASSES)
+    if population.WIVES * men < women:
+        weigh(f"trop peu d'hommes : {men} pour {women} femmes", "accueillir des familles", mothers=usual_mothers * pop)
+    else:
+        weigh(
+            f"{'moins' if mothers < usual_mothers * pop else 'plus'} de mères : {100 * mothers / pop:.0f} sur 100 (d'ordinaire {100 * usual_mothers:.0f})",
+            "accueillir des familles", mothers=usual_mothers * pop,
+        )
+    weigh(
+        "beaucoup d'anciens : on y meurt plus" if older > usual_deaths * pop else "peu d'anciens : on y meurt moins",
+        "", older=usual_deaths * pop,
+    )
+    rows.sort(key=lambda row: (-abs(row[0]), row[1]))
+    rows = rows[:CAUSES_SAID]
+    return {
+        "born": born * population.MONTHS, "dying": (older + born * population.yearly_risk(0)) * population.MONTHS,
+        "causes": [(value, text) for value, text, _do in rows],
+        "do": next((do for value, _text, do in rows if value < 0 and do), ""),
+    }
 
 
 # L'ENTASSEMENT (batiments.housing : les logements) : au-dela, les familles
@@ -1072,7 +1150,10 @@ def found_block(state, band_id: int) -> str:
         return "Une troupe ne fonde pas de village"
     know = _bonus(state, band.tribe_id)
     if know.villages <= 0:
-        return "Il faut connaître Premières semailles"
+        # Le savoir connu, c'est le grand tournant qui manque (2026-12-21,
+        # joue : « Il faut connaitre Premieres semailles », deja connu).
+        known = "semis" in state.tribes[band.tribe_id].knowledge
+        return "Il faut adopter la sédentarité (Savoirs)" if known else "Il faut connaître Premières semailles"
     if not chiefs.obeys(state, band):
         return "Ce clan n'obéit plus"
     if band.retreating:
@@ -1205,7 +1286,10 @@ def _chief_takes_the_village(state, tribe, band, quiet: bool = False) -> None:
     band.loyalty = 100.0
     heart.loyalty = min(heart.loyalty, 70.0)
     if tribe.is_player and chief is not None and not quiet:
-        _note(state, LogKind.POLITIQUE, f"{chief.name} s'installe au village et y gouverne ; les clans nomades s'éloigneront peu à peu.", band.position, to=tribe.id)
+        # Un clan porte le nom de qui le mene : dire qui prend l'autre (2026-12-21,
+        # le deuxieme testeur : deux clans semblaient echanger leurs noms).
+        after = f" ; {local.name} mène maintenant son ancienne bande" if local is not None else ""
+        _note(state, LogKind.POLITIQUE, f"{chief.name} s'installe au village et y gouverne{after}.", band.position, to=tribe.id)
 
 
 def ai_oath(state, tribe_id: int) -> str:
@@ -1280,6 +1364,9 @@ def found_preview(state, band_id: int) -> dict:
     if band.population >= DISEASE_POP:
         risks.append("Beaucoup de monde : les fièvres guettent les gros villages")
     tribe = state.tribes[band.tribe_id]
+    first = not sites.of_tribe(state, band.tribe_id, "village") and "age_villages" not in tribe.flags
+    heart = chiefs.chief_band(state, band.tribe_id)
+    swap = first and heart is not None and heart.id != band.id and heart.leader is not None and band.leader is not None
     return {
         "name": propose_name(state, band_id),
         "hex": center,
@@ -1297,7 +1384,10 @@ def found_preview(state, band_id: int) -> dict:
         "next_year": state.clock.week + first_in > 52,
         "resources": [LABELS[k] for k, _n in sorted(res.items(), key=lambda it: -it[1])][:5],
         "risks": risks,
-        "first": not sites.of_tribe(state, band.tribe_id, "village") and "age_villages" not in tribe.flags,
+        "first": first,
+        # Le chef vient gouverner le premier village : (lui, qui prend sa bande)
+        # (_chief_takes_the_village) ; None : il y est deja.
+        "chief_comes": (heart.leader.name, band.leader.name) if swap else None,
         "villages": len(sites.of_tribe(state, band.tribe_id, "village")),
         "villages_max": _bonus(state, band.tribe_id).villages,
         "population": band.population,
@@ -1453,16 +1543,25 @@ def update_steps(state):
 # MANGER LES SEMENCES ? se demande quand la faim est EN VUE (2026-12-21 ; le
 # testeur : 24 morts, puis la question) : le grenier ne tiendra pas jusqu'a la
 # recolte (le creux), et il ne lui reste que SEED_ASK_WEEKS semaines de vivres.
+# UN JOUEUR L'APPREND PLUS TOT (le deuxieme testeur : 1,5 s pour repondre) :
+# SEED_ASK_PLAYER, et jamais a moins de SEED_ASK_LEAST semaines des semailles
+# (la carte dure jusqu'a elles, events._waits ; apres, « Décisions » le permet
+# toujours).
 SEED_ASK_WEEKS = 8
+SEED_ASK_PLAYER = 26
+SEED_ASK_LEAST = 13
 
 
 def famine_near(state, site, band) -> bool:
     """La faim, bientot (SEED_ASK_WEEKS). Le creux coute : chaque semaine
     chez un joueur, une fois par mois chez les autres, et seulement quand le
     grenier est bas."""
-    if band.stock > SEED_ASK_WEEKS * band.population:
+    human = is_human(state, band.tribe_id)
+    if band.stock > (SEED_ASK_PLAYER if human else SEED_ASK_WEEKS) * band.population:
         return False
-    if not is_human(state, band.tribe_id) and (state.tick_count + site.id) % 4:
+    if human and sow_in(state, site.hex) < SEED_ASK_LEAST:
+        return False
+    if not human and (state.tick_count + site.id) % 4:
         return False
     return food_low(state, site, band)[1] < 0
 
@@ -1553,6 +1652,12 @@ EVENT_TEXTS = {
     "fievre_camp": lambda a: f"{round(a[0] * 100)} % du village vit au loin {a[1]} sem., {round(a[2] * 100)} % meurt",
 }
 EVENT_CHIPS = {"fievre_morts": _chips_fever_dead, "fievre_camp": _chips_fever_camp}
+# Ce qu'ils coutent (events.toll) : (morts, partis, semaines de vivres).
+EVENT_TOLLS = {
+    "fievre_morts": lambda state, inst, tribe, band, share: (_fever_dead(band, share), 0, 0),
+    # Des bras de moins, le temps du camp.
+    "fievre_camp": lambda state, inst, tribe, band, share, weeks, dead: (_camp_dead(state, band, dead), 0, share * weeks),
+}
 
 
 # --- lecture ----------------------------------------------------------------------------

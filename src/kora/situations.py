@@ -1359,10 +1359,14 @@ class Revolte(Spec):
                 b.stock += give * b.population / pop
             tribe.granary -= give
         elif action == "mater":
+            lost = 0
             for s in _villages(state, tid):
                 b = _village_band(state, s)
                 if b is not None:
-                    population.kill(b, max(1, round(b.population * 0.02)), why=population.FOUGHT)
+                    lost += population.kill(b, max(1, round(b.population * 0.02)), why=population.FOUGHT)
+            if lost:
+                # Un ordre qui tue le dit (2026-12-21), comme les cartes.
+                _note(state, tid, LogKind.POLITIQUE, f"La révolte est matée : {francais.nombre(lost, 'mort')}.")
             for fam in tribe.families or []:
                 fam["favour"] = max(0.0, fam["favour"] - 10.0)
 
@@ -2019,7 +2023,8 @@ LAND_APART = 3
 
 
 def _passes(f: dict | None) -> bool:
-    """Aucun mort prevu (a la limite comprise)."""
+    """Aucun mort prevu (a la limite comprise). Un clan du joueur qui n'obeit
+    plus suit la meme regle (ai._unruly_steps)."""
     return f is not None and (f["out"] is None or f["short"] < 1)
 
 

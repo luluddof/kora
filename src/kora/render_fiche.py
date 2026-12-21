@@ -513,11 +513,13 @@ def chiefs_words(clan: dict) -> tuple[str, str]:
     """L'attachement d'un clan (chiefs.clan_view), en deux lignes : ce qu'il
     fait, et quand il part ; et la regle."""
     now = "Il n'obéit plus à vos ordres" if clan["loyalty"] < chiefs.OBEY else "Il obéit à vos ordres"
-    if clan["when"]:
+    if clan["when"] and clan["loyalty"] >= chiefs.FAITHFUL and clan["months"]:
+        now += f", mais son attachement baisse : il {clan['when']}"
+    elif clan["when"]:
         now += f" ; il {clan['when']}"
     elif clan["loyalty"] >= chiefs.FAITHFUL:
         now += " et ne part pas"
-    return now + ".", f"Fidèle à {chiefs.FAITHFUL:.0f}, il ne part pas ; sous {chiefs.OBEY:.0f}, il n'obéit plus."
+    return now + ".", f"Sous {chiefs.FAITHFUL:.0f}, il prépare son départ ; sous {chiefs.OBEY:.0f}, il n'obéit plus."
 
 
 def _food(rows) -> list:

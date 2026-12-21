@@ -1221,6 +1221,14 @@ class ScreenClicks(WindowDrag):
             _k, q, r = choice.split(":")
             self.show_place_free(Hex(int(q), int(r)))
             return True
+        if choice.startswith("clan_open:"):
+            # L'alerte d'un clan qui va partir : l'onglet Tribu SUR LUI (il suit
+            # la bande choisie : partie.py), et la carte aussi (2026-12-21, le
+            # deuxieme testeur : le clic montrait la bande du chef).
+            screens.close_all(self.ui)
+            self.side_panel = "tribu"
+            self.side_click(f"tribe_see:{choice.split(':')[1]}")
+            return True
         if choice.startswith("tribe_see:"):
             bid = int(choice.split(":")[1])
             if bid in self.state.bands:

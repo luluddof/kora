@@ -322,10 +322,13 @@ def _in(band, males, females) -> None:
 # premiers font le total ; les autres disent DE QUOI l'on est mort (dans
 # DEAD) et QUI est parti (dans LEFT) : la fievre, le combat, l'accident ; les
 # clans entiers, et leurs gens (2026-12-21, le testeur : « 178 partis », sans
-# qu'on sache que six clans avaient fonde leur peuple). Une ligne d'avant, plus
-# courte, se lit avec des zeros.
-BORN, DEAD, STARVED, CAME, LEFT, SICK, FOUGHT, MISHAP, CLANS, CLAN_GENS = range(10)
-COUNTS = 10
+# qu'on sache que six clans avaient fonde leur peuple) ; et LES MORTS EN PAIX,
+# PAR AGE : les enfants, les adultes, les anciens (le deuxieme testeur : « 11
+# de leur belle mort » melangeait les nouveau-nes et les vieux ; il a cru que
+# personne ne mourait petit). Une ligne d'avant, plus courte, se lit avec des
+# zeros ; ce qu'elle ne disait pas reste « autres ».
+BORN, DEAD, STARVED, CAME, LEFT, SICK, FOUGHT, MISHAP, CLANS, CLAN_GENS, YOUNG, ILL, OLD = range(13)
+COUNTS = 13
 YEAR = 52
 
 
@@ -340,6 +343,13 @@ def _tell(band, what: int, n: int) -> None:
         row = _row(band.tally)
         row[what] += n
         band.tally = row
+
+
+def _tell_ages(band, gone) -> None:
+    """Des morts en paix (gone : [hommes, femmes] par age, ce que rend _out) :
+    combien d'enfants, d'adultes, d'anciens."""
+    for what, lo, hi in ((YOUNG, 0, ADULT), (ILL, ADULT, ELDER), (OLD, ELDER, AGES)):
+        _tell(band, what, sum(sum(cells[lo:hi]) for cells in gone))
 
 
 def _merged(a, b) -> list:
@@ -435,22 +445,52 @@ def year_months(state, tid: int) -> int:
     return sum(state.tick_count - row[0] < YEAR for row in state.tribes[tid].vital)
 
 
+# De quoi l'on meurt, en mots, dans l'ordre ou cela se dit ; et combien de
+# causes au plus (year_line).
+CAUSES = (
+    (STARVED, "de faim"), (SICK, "de fièvre"), (FOUGHT, "au combat"), (MISHAP, "par accident"),
+    (YOUNG, "enfants"), (ILL, "de maladie"), (OLD, "de vieillesse"),
+)
+CAUSES_SAID = 4
+
+
+def death_causes(row) -> list[tuple[int, str]]:
+    """[(combien, "de faim")] : les morts d'un compte (year_row), par cause ;
+    leur somme est le nombre des morts, toujours. CAUSES_SAID au plus : les plus
+    lourdes, et le reste en « autres » ; ceux dont le compte ne dit rien (une
+    vieille partie) y sont aussi."""
+    row = _row(row)
+    known = [(row[k], word) for k, word in CAUSES if row[k] > 0]
+    rest = row[DEAD] - sum(n for n, _w in known)
+    if len(known) + (rest > 0) > CAUSES_SAID:
+        # La faim reste, meme petite : elle se combat.
+        kept = sorted(known, key=lambda it: (it[1] != "de faim", -it[0]))[: CAUSES_SAID - 1]
+        rest += sum(n for n, w in known if (n, w) not in kept)
+        known = [it for it in known if it in kept]
+    if rest > 0:
+        known.append((rest, "autre" if rest == 1 else "autres"))
+    return [(n, "enfant" if (n, w) == (1, "enfants") else w) for n, w in known]
+
+
 def year_line(row, nobody: str = "") -> str:
-    """ "14 nés, 9 morts (2 de faim, 7 de leur belle mort), 4 arrivés" ; "" :
-    rien n'a bouge. Les morts, par cause ; un clan entier qui part se dit a
-    part des familles. nobody : pourquoi personne n'arrive (familles.none_come),
-    dit seulement alors."""
+    """ "14 nés, 9 morts (2 de faim, 5 enfants, 2 de vieillesse), 4 arrivés" ;
+    "" : rien n'a bouge. Les morts, par cause (death_causes) ; un clan entier qui
+    part se dit a part des familles. nobody : pourquoi personne n'arrive
+    (familles.none_come), dit seulement alors."""
     row = _row(row)
     dead, left = row[DEAD], row[LEFT] - row[CLAN_GENS]
-    why = [(row[STARVED], "de faim"), (row[SICK], "de fièvre"), (row[FOUGHT], "au combat"), (row[MISHAP], "par accident")]
-    why.append((max(0, dead - sum(n for n, _w in why)), "de leur belle mort"))
-    why = [(n, w) for n, w in why if n]
+    why = death_causes(row)
     parts = []
     if row[BORN]:
         parts.append(francais.nombre(row[BORN], "né"))
     if dead:
-        said = f" {why[0][1]}" if len(why) == 1 else " (" + ", ".join(f"{n} {w}" for n, w in why) + ")" if why else ""
-        parts.append(francais.nombre(dead, "mort") + said)
+        alone = why[0][1] if len(why) == 1 else ""
+        if alone.startswith("enfant"):
+            parts.append(f"{francais.nombre(dead, 'enfant')} mort{'s' if dead > 1 else ''}")
+        elif alone:
+            parts.append(francais.nombre(dead, "mort") + ("" if alone.startswith("autre") else f" {alone}"))
+        else:
+            parts.append(francais.nombre(dead, "mort") + " (" + ", ".join(f"{n} {w}" for n, w in why) + ")")
     if row[CAME]:
         parts.append(francais.nombre(row[CAME], "arrivé"))
     elif nobody:
@@ -611,6 +651,16 @@ def deaths_due(band, infants: bool = True) -> float:
     False : sans ceux nes cette annee."""
     *_classes, risk, new = _read(band)
     return (risk if infants else risk - new * RISK[0]) / MILLION
+
+
+def ordinary_rates() -> tuple[float, float]:
+    """D'ordinaire (PYRAMID), pour une personne : (les meres, les morts en paix
+    d'un mois) : a quoi l'ecran compare un village (villages.growth_causes)."""
+    everyone = sum(PYRAMID)
+    return (
+        (1.0 - BOYS) * sum(PYRAMID[ADULT:MOTHER_END]) / everyone,
+        sum(n * r for n, r in zip(PYRAMID, RISK)) / everyone / MILLION,
+    )
 
 
 # --- les gestes -------------------------------------------------------------------
@@ -885,7 +935,7 @@ def die_at(band, age: int) -> int:
     males, females = people(band)
     there = [a for a in range(max(len(males), len(females))) if (a < len(males) and males[a]) or (a < len(females) and females[a])]
     near = min(there, key=lambda a: (abs(a - age), a))
-    _out(band, 1, tuple(int(a % AGES == near) for a in range(2 * AGES)))
+    _tell_ages(band, _out(band, 1, tuple(int(a % AGES == near) for a in range(2 * AGES))))
     _tell(band, DEAD, 1)
     return 1
 
@@ -931,7 +981,7 @@ def monthly_steps(state):
         risk = _read(band)[5]
         dead = (risk + rng.randrange(MILLION)) // MILLION
         if dead:
-            _out(band, dead, RISK + RISK, phase=rng.randrange(risk))
+            _tell_ages(band, _out(band, dead, RISK + RISK, phase=rng.randrange(risk)))
             _tell(band, DEAD, dead)
 
 

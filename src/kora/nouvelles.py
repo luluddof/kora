@@ -44,7 +44,7 @@ RULES: tuple = (
     (r" : (semailles|récolte de) ", JOURNAL, "chaque année ; l'écran du village"),
     (r"^Rationnement : |^On mange les semences|^Le grenier du chef nourrit", JOURNAL, "ce que vous venez de décider"),
     (r"^Le village a perdu : ", ECRAN, "une perte de guerre"),
-    (r"^La grande chasse rapporte", ECRAN, "le résultat de votre décision"),
+    (r"^La grande chasse rapporte|^La révolte est matée", ECRAN, "le résultat de votre décision"),
     # --- les campements, les caches ------------------------------------------------------
     (r"a été pillée par les ", GRAVE, "une réserve perdue"),
     (r"établit un campement|proches? vien(t|nent) vous rejoindre", ECRAN, "la réponse à votre geste : le repère est caché sous la bande, les autres partent au loin"),

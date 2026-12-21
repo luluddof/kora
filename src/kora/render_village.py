@@ -406,7 +406,9 @@ def draw_found(r, state, ui) -> None:
         screen.blit(_gradient_card(rw, 50, (70, 52, 26), (40, 30, 16), 6), (rx, by2))
         pygame.draw.rect(screen, GOLD, band_rect, 1, border_radius=6)
         screen.blit(r.small.render("PREMIER VILLAGE : l'âge des villages commence", True, GOLD), (rx + 12, by2 + 6))
-        screen.blit(r.tiny.render(f"+{villages.FIRST_VILLAGE_PRESTIGE} prestige  ·  vos villages pourront lever des troupes", True, INK), (rx + 12, by2 + 28))
+        comes = info["chief_comes"]
+        said = f"{comes[0]} vient y gouverner ; {comes[1]} mènera son ancienne bande" if comes else "vos villages pourront lever des troupes"
+        theme.text(screen, f"+{villages.FIRST_VILLAGE_PRESTIGE} prestige  ·  {said}", r.tiny, INK, (rx + 12, by2 + 28), rw - 24)
     # Boutons.
     ok_on = pick in villages.OATHS
     _button(screen, head_font, lay["ok"], _fit(head_font, f"Fonder {info['name']}", lay["ok"][2] - 16), ok_on, ok_on and _hover(lay["ok"], mx, my))
@@ -1070,7 +1072,7 @@ def _draw_buildings(r, state, site, band, lay, ui, head_font, mx, my) -> None:
         theme.text(screen, f"Chantier : {name_} (encore {job[1]} sem.){more}", r.tiny, C.braise, (tx, jy), tw)
     else:
         screen.blit(r.tiny.render("Aucun chantier en cours", True, NOTE), (tx, jy))
-    _today(r, state, site, band, (tx, jy + 26, tw, ty + th - jy - 26))
+    _today(r, state, site, band, (tx, jy + 26, tw, ty + th - jy - 26), ui, mx, my)
     _button(screen, r.small, lay["bgoto"], "Les bâtiments  ›", True, _hover(lay["bgoto"], mx, my))
 
 
@@ -1083,7 +1085,20 @@ def _growth_text(year: float) -> str:
     return f"Croissance : environ {francais.decimal(year).replace('-', '−')} % par an sans famine"
 
 
-def _today(r, state, site, band, rect) -> None:
+def growth_rows(state, band) -> list:
+    """LA BULLE DE LA CROISSANCE (2026-12-21) : les naissances et les morts
+    d'un an, les causes par ordre de poids (en % par an), et un geste
+    (villages.growth_causes : la regle meme des naissances)."""
+    why = villages.growth_causes(state, band)
+    born, dying = round(why["born"]), round(why["dying"])
+    rows = [(f"En un an, sans famine : {francais.nombre(born, 'naissance')}, {francais.nombre(dying, 'mort')}", INK)]
+    rows += [(f"{francais.signe(value).replace('-', '−')} % : {text}", GOOD if value > 0 else BAD) for value, text in why["causes"]]
+    if why["do"]:
+        rows.append((f"Pour grandir : {why['do']}.", NOTE))
+    return rows
+
+
+def _today(r, state, site, band, rect, ui=None, mx=-1, my=-1) -> None:
     """Ce que le village a deja : ses effets, en un coup d'oeil."""
     screen = r.screen
     x, y, w, h = rect
@@ -1112,7 +1127,10 @@ def _today(r, state, site, band, rect) -> None:
             # Ce qui n'a pas la place se lit au survol de la derniere ligne.
             theme.cut_at(screen, (x, yy - 18, w, 18), "\n".join(t for t, _c in rows[k:]))
             return
+        top = yy
         yy += 16 * len(theme.lines(screen, text, r.tiny, color, (x, yy), w, min(2, room), 16)) + 2
+        if ui is not None and text.startswith("Croissance") and _hover((x, top, w, yy - top), mx, my):
+            ui.setdefault("_vtips", []).append((growth_rows(state, band), mx, my))
 
 
 def _draw_warriors(r, state, site, band, armies, lay, ui, mx, my) -> None:

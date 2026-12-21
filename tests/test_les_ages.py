@@ -379,17 +379,47 @@ def test_the_forecast_and_the_month_use_one_rule():
 
 def test_the_year_is_counted_and_told_in_one_line():
     line = population.year_line
-    assert line((14, 9, 2, 4, 0)) == "14 nés, 9 morts (2 de faim, 7 de leur belle mort), 4 arrivés"
+    # Un compte qui ne dit pas l'age des morts (une vieille partie) : « autres ».
+    assert line((14, 9, 2, 4, 0)) == "14 nés, 9 morts (2 de faim, 7 autres), 4 arrivés"
     assert line((1, 1, 1, 1, 1)) == "1 né, 1 mort de faim, 1 arrivé, 1 parti"
-    assert line((0, 3, 0, 0, 0)) == "3 morts de leur belle mort"
+    assert line((0, 3, 0, 0, 0)) == "3 morts"
     assert line((0, 0, 0, 0, 0)) == ""
     # LES CAUSES, seulement celles qui ont tue ; un clan entier, a part des
     # familles ; pourquoi personne ne vient (2026-12-21, le testeur : « 35
     # morts (24 de faim) », et onze morts sans cause ; « 178 partis »).
     full = (12, 35, 24, 0, 40, 6, 2, 1, 1, 38)
-    assert line(full) == "12 nés, 35 morts (24 de faim, 6 de fièvre, 2 au combat, 1 par accident, 2 de leur belle mort), 2 partis, 1 clan parti (38 personnes)"
+    assert line(full) == "12 nés, 35 morts (24 de faim, 6 de fièvre, 2 au combat, 3 autres), 2 partis, 1 clan parti (38 personnes)"
     assert line((3, 0, 0, 0, 0), "la faim les retient") == "3 nés, aucune famille n'arrive (la faim les retient)"
     assert line((3, 0, 0, 2, 0), "la faim les retient") == "3 nés, 2 arrivés"
+
+
+def test_those_who_die_in_peace_have_a_name():
+    """Le deuxieme testeur (2026-12-21) : « 11 de leur belle mort » melangeait
+    les nouveau-nes, les adultes et les vieux ; il a cru que personne ne mourait
+    petit. Quatre causes au plus, et la somme est toujours le nombre des morts."""
+    line = population.year_line
+    row = [14, 11, 2, 0, 0, 0, 0, 0, 0, 0, 6, 2, 1]
+    assert line(row) == "14 nés, 11 morts (2 de faim, 6 enfants, 2 de maladie, 1 de vieillesse)"
+    assert line([0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0]) == "1 enfant mort"
+    assert line([0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0]) == "2 enfants morts"
+    assert line([0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0]) == "3 morts (1 enfant, 2 de maladie)"
+    crowded = [0, 40, 1, 0, 0, 9, 3, 2, 0, 0, 12, 8, 5]
+    got = population.death_causes(crowded)
+    assert got == [(1, "de faim"), (9, "de fièvre"), (12, "enfants"), (18, "autres")]
+    # Une vraie population, vingt mois : chacun est compte a son age.
+    st = _state()
+    b = _band(st, 1, 1, 400)
+    for k in range(20):
+        population.monthly(st)
+        st.tick_count += 1
+    row = population.year_row(st, 1)
+    assert row[population.DEAD] == row[population.YOUNG] + row[population.ILL] + row[population.OLD] == 400 - b.population
+    assert row[population.YOUNG] and row[population.ILL] and row[population.OLD]
+    assert row[population.YOUNG] > row[population.ILL], "les petits meurent le plus"
+    # Le chef qui meurt compte a son age, avec les mots du journal.
+    before = population.year_row(st, 1)[population.OLD]
+    population.die_at(b, 64)
+    assert population.year_row(st, 1)[population.OLD] == before + 1
 
 
 def test_every_death_has_its_cause():
@@ -489,7 +519,7 @@ def test_the_bar_tells_the_year_and_ordinary_lives_make_no_news(monkeypatch):
     acc = next(a for a in render._hud_accounts(st) if a["key"] == "gens")
     assert acc["value"] == str(b.population) == "99" and acc["trend"] == 1
     lines = [row[0] for row in acc["tip"]]
-    assert lines == ["Vos gens : 99, 9 de plus depuis le début", "14 nés, 9 morts (2 de faim, 7 de leur belle mort), 4 arrivés"]
+    assert lines == ["Vos gens : 99, 9 de plus depuis le début", "14 nés, 9 morts (2 de faim, 7 autres), 4 arrivés"]
     news = len(st.log.entries)
     for _ in range(26):
         population.monthly(st)

@@ -27,6 +27,8 @@ positions (pas de brouillard). Ses choix envers les autres peuples suivent
 l'approche de son chef (approach.factor). N'importe pas pygame.
 """
 
+import copy
+
 from src.kora import points
 from src.kora.ai_war import (
     AI_RAID_EDGE,
@@ -41,7 +43,7 @@ from src.kora.ai_war import (
     unsafe_spots,
     wins,
 )
-from src.kora import annees, approach, chiefdom, chiefs, diplo, goods, ost, places, ravage, siege, sites, systems, villages
+from src.kora import annees, approach, chiefdom, chiefs, diplo, goods, ost, places, ravage, siege, sites, situations, systems, villages
 from src.kora.peoples import culture_of
 from src.kora.battle import band_force, band_quality, defense_force
 from src.kora.bands import (
@@ -49,7 +51,9 @@ from src.kora.bands import (
     bonus_of,
     build_band_grid,
     can_split,
+    costs_of,
     forage_hexes,
+    forecast_steps,
     is_shielded,
     set_goto,
     set_goto_steps,
@@ -57,7 +61,8 @@ from src.kora.bands import (
     split_band,
 )
 from src.kora.gamestate import GameState
-from src.kora.types import Band, Terrain, stay_order
+from src.kora.path import astar_steps
+from src.kora.types import Band, OrderKind, Terrain, stay_order
 from src.kora.world import MOVE_COST, SEASONS_BY_CODE, food_production
 from src.kora import troupes
 from src.kora import batiments
@@ -964,6 +969,54 @@ def _regroup_steps(state: GameState, band: Band, weeks: float):
     return bool(band.path)
 
 
+def _unruly_steps(state: GameState, band: Band):
+    """UN CLAN DU JOUEUR QUI N'OBEIT PLUS VIT SA VIE, IL NE MARCHE PAS VERS LA
+    FAIM (2026-12-21, le deuxieme testeur : il quittait seul une vallee qui
+    donnait 56 vivres pour 47 personnes, en plein hiver, pour un desert a 8).
+    Il errait comme une petite bande de l'IA : vers la terre qui donne le plus
+    AUJOURD'HUI, ou au hasard d'un meilleur sol, sans regarder l'hiver. La regle
+    de ses soeurs (le plan d'hiver des bandes du joueur, situations) : la
+    prevision (bands.forecast) ; il reste la ou il passe l'hiver ; sinon la
+    terre la plus proche ou il le passerait ; aucune : le moindre mal, partir
+    seulement s'il y meurt moins de monde qu'en restant."""
+    if band.path and band.order.kind is OrderKind.MARCH_TO_BAND:
+        return
+    prov = yield from forecast_steps(state, band)
+    if situations._passes(prov):
+        if not band.path:
+            band.order = stay_order()
+        return
+    here = band
+    if band.path:
+        # Sa marche le menait vers la faim : et s'il s'arretait ici ?
+        here = copy.copy(band)
+        here.path, here.aim_u, here.aim_v = [], -1, -1
+        yield
+        prov = yield from forecast_steps(state, here)
+    if not situations._passes(prov):
+        yield
+        found = yield from situations._land_search_steps(state, here, prov)
+        goal = found["hex"] if found is not None else None
+        if goal is None:
+            goal = yield from _pick_hex_steps(state, band, 24, culture_of(state.tribes[band.tribe_id]).prefer)
+            if goal is not None:
+                # La prevision de la marche elle-meme : jamais pour pire.
+                spot = copy.copy(here)
+                spot.path = (yield from astar_steps(
+                    state.world, band.position, goal, max_cost=800, max_nodes=400, water_ok=bool(state.tribes[band.tribe_id].cabotage),
+                    costs=costs_of(state, band.tribe_id),
+                )) or []
+                yield
+                if not spot.path or (yield from forecast_steps(state, spot))["dead"] >= prov["dead"]:
+                    goal = None
+        if goal is not None:
+            yield
+            if (yield from set_goto_steps(state, band.id, goal)):
+                return
+    band.path = []
+    band.order = stay_order()
+
+
 def decide_ai(state: GameState) -> None:
     systems.drive(decide_ai_steps(state))
 
@@ -995,7 +1048,7 @@ def _decide_steps(state: GameState):
         if tribe is None or band.population <= 0:
             continue
         # Les bandes du joueur lui obeissent, sauf un clan indocile qui
-        # vit alors sa vie (sans raider).
+        # vit alors sa vie (sans raider : _unruly_steps).
         if tribe.is_player and chiefs.obeys(state, band):
             continue
         if band.retreating or band.intent_prey or band.ost:
@@ -1015,22 +1068,24 @@ def _decide_steps(state: GameState):
             if not tribe.is_player:
                 _army_ai(state, band, weeks)
             continue
-        if not tribe.is_player:
-            if _try_found_village(state, band):
-                continue
-            if _settle_ai(state, band):
-                continue
-            if (yield from _go_settle_steps(state, band, weeks)):
-                continue
-            if (yield from _flee_year_steps(state, band, weeks)):
-                continue
-            if _camp_care(state, band, weeks):
-                continue
-            if _seek_cache(state, band, weeks):
-                continue
-            if (yield from _regroup_steps(state, band, weeks)):
-                continue
-        if not tribe.is_player and _should_split(state, band, weeks):
+        if tribe.is_player:
+            yield from _unruly_steps(state, band)
+            continue
+        if _try_found_village(state, band):
+            continue
+        if _settle_ai(state, band):
+            continue
+        if (yield from _go_settle_steps(state, band, weeks)):
+            continue
+        if (yield from _flee_year_steps(state, band, weeks)):
+            continue
+        if _camp_care(state, band, weeks):
+            continue
+        if _seek_cache(state, band, weeks):
+            continue
+        if (yield from _regroup_steps(state, band, weeks)):
+            continue
+        if _should_split(state, band, weeks):
             nid = split_band(state, band.id)
             if nid is not None:
                 child = state.bands[nid]
@@ -1071,8 +1126,6 @@ def _decide_steps(state: GameState):
                 continue
         skip_raid = False
         if culture.shy and _local_yield(state, band) >= 0.8 and weeks >= 2:
-            skip_raid = True
-        if tribe.is_player:
             skip_raid = True
         hungry = weeks < 4
         # L'approche du chef (approach.py) : un conquerant raide plus, un

@@ -457,6 +457,7 @@ def test_a_card_leaves_when_its_reason_is_over():
     st.tick_count = 200
     site.data.ravage, site.data.ravager = 2, 2
     vb.famine_tick = st.tick_count
+    site.data.seed = max(site.data.seed, 100.0)
     cards = {
         "ravage_subi": _card(st, "ravage_subi", vb, other=2, site_id=site.id),
         "semences": _card(st, "semences", vb),

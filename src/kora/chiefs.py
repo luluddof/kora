@@ -1058,7 +1058,8 @@ def _deaths(state) -> None:
         if band.leader is None or band.population <= 0:
             continue
         if state.story_rng.random() < _death_risk(state, band.leader):
-            leader_dies(state, band, "de vieillesse" if age(state, band.leader) >= 55 else "de maladie")
+            # La meme borne que le compte de l'annee (population.OLD).
+            leader_dies(state, band, "de vieillesse" if age(state, band.leader) >= population.ELDER else "de maladie")
 
 
 def leader_dies(state, band, cause: str, counted: bool = False) -> None:
@@ -1385,6 +1386,24 @@ EVENT_TEXTS = {
     "clan_reste": lambda a: f"-{a[0]} prestige, attachement {STAY_LOYALTY:.0f}, il part plus tard",
 }
 EVENT_CHIPS = {"clan_freres": _chips_brothers, "clan_village": _chips_home, "clan_reste": _chips_stay}
+
+
+def _toll_home(state, inst, tribe, band) -> tuple:
+    """Ceux que la faim prendrait au village si ce clan y venait (le creux avec
+    lui, villages.low_with) : une bouche par demi-annee qui manque."""
+    home = bands.home_of(state, band)
+    if home is None:
+        return 0, 0, 0
+    low = villages.low_with(state, places.site_of(state, home), home, [band])
+    return round((home.population + band.population) * max(0.0, -low) / 26.0), 0, 0
+
+
+# Ce qu'ils coutent (events.toll) : (morts, partis, semaines de vivres).
+EVENT_TOLLS = {
+    "clan_freres": lambda state, inst, tribe, band: (0, band.population, 0),
+    "clan_village": _toll_home,
+    "clan_reste": lambda state, inst, tribe, band, price: (0, 0, price / 5.0),
+}
 EVENT_WHY = {
     "clan_place": lambda state, inst, tribe, band: "Le monde est plein : pas de place pour un peuple de plus",
     "clan_loge": _home_block,

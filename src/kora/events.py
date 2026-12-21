@@ -122,11 +122,6 @@ class Event:
     deadline: int = 16
     # Options fabriquees a la volee (succession : un choix par candidat).
     special: str = ""
-    # Une question qui n'attend pas (une maladie) : son delai a elle.
-    urgent: bool = False
-    # Les saisons ou sa question a un sens (card_weeks) ; vide : celles de ses
-    # conditions ("season"), sinon toute l'annee.
-    lasts: tuple = ()
 
 
 @dataclass
@@ -241,8 +236,13 @@ def names(state, inst) -> dict:
     rival = state.bands.get(inst.rival)
     leader = band.leader.name if band is not None and band.leader is not None else "le chef de bande"
     count = sum(1 for b in state.bands.values() if b.tribe_id == inst.tribe_id and b.population > 0)
+    # Le village de la bande, par son nom (une carte qui parle d'un village) ;
+    # jamais « votre bande » d'un village (2026-12-21, le deuxieme testeur).
+    site = state.sites.get(band.village) if band is not None and band.village else None
     if band is None:
         band_txt = "la tribu"
+    elif site is not None:
+        band_txt = site.name or "votre village"
     elif band.kind == "armee":
         band_txt = f"la troupe {francais.de(leader)}"
     elif count <= 1:
@@ -255,8 +255,6 @@ def names(state, inst) -> dict:
         leader_rival = rival.leader.name
     else:
         leader_rival = leader
-    # Le village de la bande, par son nom (une carte qui parle d'un village).
-    site = state.sites.get(band.village) if band is not None and band.village else None
     return {
         "band": band_txt,
         "Band": band_txt[:1].upper() + band_txt[1:],
@@ -601,7 +599,7 @@ def _deaths(state, band, lo: int, hi: int) -> int:
     n = state.story_rng.randint(min(lo, hi), max(lo, hi))
     n = max(-band.population, n)
     if n < 0:
-        population.kill(band, -n)
+        population.kill(band, -n, why=population.MISHAP)
     else:
         familles.come(state, band, n)
     return n
@@ -835,7 +833,7 @@ def _eff_pop_pct(state, inst, tribe, band, *args) -> None:
     if n > 0:
         familles.come(state, band, n)
     else:
-        population.kill(band, min(-n, band.population - 1))
+        population.kill(band, min(-n, band.population - 1), why=population.MISHAP)
 
 
 def _eff_loyalty(state, inst, tribe, band, *args) -> None:
@@ -2800,9 +2798,18 @@ def _eligible(state, ev: Event, inst: Instance) -> bool:
 # choisissait plus rien. Une carte du joueur l'attend un an (5 s a la vitesse
 # 5, 13 s a la vitesse 2) ; une carte pressee (moins de CARD_PRESSED semaines
 # dans events_data), une demi-annee. Les autres peuples choisissent aussitot.
+# UNE CARTE GRAVE NE SE FERME PAS ENTRE DEUX REGARDS (2026-12-21, le deuxieme
+# testeur : une fievre ouverte et fermee, 8 morts ; « Manger les semences ? »
+# 1,5 s a la vitesse 3). Le compte est en secondes, a la vitesse la plus
+# rapide ; la simulation ne lit pas l'horloge : ce sont des semaines, les memes
+# sur toutes les machines. Pressee ET un danger (Event.mood), CARD_GRAVE_WEEKS :
+# 3,9 s a la vitesse 5, 6,5 s a la 3, 10 s a la 2 ; et aucune question a
+# plusieurs choix sous CARD_PRESSED_WEEKS (2,6 s a la vitesse 5), meme au bout
+# de sa saison. Attendre ne coute rien : rien n'arrive avant le choix.
 CARD_WEEKS = 52
 CARD_PRESSED = 16
 CARD_PRESSED_WEEKS = 26
+CARD_GRAVE_WEEKS = 39
 
 
 def card_weeks(ev, week: int = 0) -> int:
@@ -2811,19 +2818,35 @@ def card_weeks(ev, week: int = 0) -> int:
     ecrit est le vrai. Deux cartes n'attendent pas un an (2026-12-20, le
     testeur 2 de la 0.37 : « Manger les semences ? » des mois apres la
     recolte ; vingt personnes dehors tant qu'un choix unique n'etait pas
-    clique) : un seul choix, son delai a elle ; une question de saison (Event.
-    lasts, ou sa condition "season"), jusqu'a la fin de cette saison (week :
-    la semaine de l'annee, 0 a 51)."""
-    if len(ev.options) == 1 or ev.urgent:
+    clique) : un seul choix, son delai a elle ; une question de saison (sa
+    condition "season"), jusqu'a la fin de cette saison (week : la semaine de
+    l'annee, 0 a 51), jamais moins que CARD_PRESSED_WEEKS."""
+    if len(ev.options) == 1:
         return ev.deadline
-    most = CARD_PRESSED_WEEKS if ev.deadline < CARD_PRESSED else CARD_WEEKS
-    seasons = ev.lasts or next((tuple(c[1:]) for c in ev.conds if c[0] == "season"), ())
+    most = CARD_WEEKS
+    if ev.deadline < CARD_PRESSED:
+        most = CARD_GRAVE_WEEKS if ev.mood == "danger" else CARD_PRESSED_WEEKS
+    # Une question pressee (une fievre d'ete) dure ce qu'elle dure : sa saison
+    # est celle ou elle arrive, pas celle ou elle se repond.
+    seasons = () if ev.deadline < CARD_PRESSED else next((tuple(c[1:]) for c in ev.conds if c[0] == "season"), ())
     if seasons:
         left, at = 0, week % 52
         while left < most and season_of_week((at + left) % 52) in seasons:
             left += 1
-        most = min(most, left)
+        most = max(CARD_PRESSED_WEEKS, min(most, left))
     return max(ev.deadline, most)
+
+
+def _waits(state, ev, inst) -> int:
+    """Combien de semaines cette carte-ci attend : card_weeks ; et « Manger les
+    semences ? » jusqu'aux semailles de ce village, ou elles ne sont plus la
+    (villages.famine_near la pose assez tot)."""
+    weeks = card_weeks(ev, state.clock.week - 1)
+    if ev.id == "semences":
+        site = state.sites.get(inst.site_id) or places.site_of(state, state.bands.get(inst.band_id))
+        if site is not None:
+            return max(1, villages.sow_in(state, site.hex) - 1)
+    return weeks
 
 
 def season_of_week(week: int) -> str:
@@ -2844,7 +2867,7 @@ def fire(state, inst: Instance) -> bool:
         if len(mine) >= MAX_PENDING:
             # Trop de cartes : on decide d'office la plus ancienne.
             decide_default(state, mine[0].uid)
-        inst.deadline = state.tick_count + card_weeks(ev, state.clock.week - 1)
+        inst.deadline = state.tick_count + _waits(state, ev, inst)
         book.pending.append(inst)
         # La nouvelle mene ou se passe la carte (place_of, 2026-12-08) : un
         # clic sur elle, au journal, pose la camera sur la bande.
@@ -2932,6 +2955,9 @@ def resolve(state, inst: Instance, index: int) -> str:
     if shown and where_words and where_words not in shown:
         # Ou part la bande (goto_far, split) : la nouvelle le dit.
         shown = f"{shown.rstrip('.')}, {where_words}."
+    if not shown and got.get("morts"):
+        # Un choix sans texte ne tait pas ses morts.
+        shown = f"{ev.title}."
     told = _tally_words(got, shown) if tribe.is_player and shown else ""
     if told:
         shown = f"{shown[:-1]} : {told}." if shown.endswith(".") else f"{shown} ({told})"
@@ -2971,9 +2997,13 @@ def _log(state, tid: int, kind, text: str, where=None) -> None:
 # effets qui le touchent (un clan qui part emporte ses vivres et ses gens : ce
 # ne sont ni des vivres perdus ni des morts) ; un nombre deja dans le texte
 # (le butin) ne se redit pas. Le joueur seulement ; rien ne change au monde.
+# LES MORTS ET LES PARTIS SE COMPTENT AUTOUR DE CHAQUE EFFET (2026-12-21, le
+# deuxieme testeur : « La fièvre recule : −400 vivres » taisait 8 morts, un
+# effet d'un systeme que _TALLIED ne connaissait pas) : le compte de l'annee
+# (population.year_row), celui que dit la bulle des gens ; un camp au loin n'est
+# ni mort ni parti.
 _TALLIED = {
     "stock": "vivres", "stock_all": "vivres", "stock_near": "vivres", "stock_pct": "vivres", "steal_cache": "vivres",
-    "pop": "gens", "pop_pct": "gens",
     "prestige": "prestige",
     "money": "sicles", "money_pct": "sicles",
     "good": "biens", "lose_goods": "biens", "craft_bonus": "biens",
@@ -2984,8 +3014,6 @@ def _tally(state, tribe, what: str) -> float:
     """Un compte du peuple (_TALLIED)."""
     if what == "vivres":
         return sum(b.stock for b in state.bands.values() if b.tribe_id == tribe.id)
-    if what == "gens":
-        return float(sum(b.population for b in state.bands.values() if b.tribe_id == tribe.id))
     if what == "prestige":
         return float(tribe.prestige)
     if what == "sicles":
@@ -2994,32 +3022,42 @@ def _tally(state, tribe, what: str) -> float:
 
 
 def _apply_counted(state, inst, effect, tribe, got: dict) -> None:
-    """apply, et ce que l'effet a change a son compte (got, le joueur)."""
-    what = _TALLIED.get(effect[0]) if tribe.is_player else None
-    if what is None:
+    """apply, et ce que l'effet a change aux comptes du peuple (got, le joueur)."""
+    if not tribe.is_player:
         apply(state, inst, effect)
         return
-    before = _tally(state, tribe, what)
+    what = _TALLIED.get(effect[0])
+    before = _tally(state, tribe, what) if what is not None else 0.0
+    gens = population.year_row(state, tribe.id)
     apply(state, inst, effect)
-    got[what] = got.get(what, 0.0) + _tally(state, tribe, what) - before
+    if what is not None:
+        got[what] = got.get(what, 0.0) + _tally(state, tribe, what) - before
+    now = population.year_row(state, tribe.id)
+    for key, count in (("morts", population.DEAD), ("arrives", population.CAME), ("partis", population.LEFT)):
+        got[key] = got.get(key, 0) + now[count] - gens[count]
 
 
 def _tally_words(got: dict, text: str) -> str:
-    """« −237 vivres, 1 mort » : ce qu'une carte a fait (got), dans l'ordre
-    vivres, gens, prestige, sicles, biens ; ce qui n'a pas bouge, ou dont le
-    nombre est deja dans le texte, ne se dit pas."""
+    """« 1 mort, −237 vivres » : ce qu'une carte a fait (got), dans l'ordre
+    morts, partis, arrives, vivres, prestige, sicles, biens (les morts d'abord :
+    la fin d'une ligne se coupe) ; ce qui n'a pas bouge, ou dont le nombre est
+    deja dans le texte, ne se dit pas. Un mort se dit toujours."""
     said = set(re.findall(r"\d+", text))
     out = []
-    for what in ("vivres", "gens", "prestige", "sicles", "biens"):
+    for what in ("morts", "partis", "arrives", "vivres", "prestige", "sicles", "biens"):
         d = got.get(what, 0.0)
         n = round(abs(d)) if what != "biens" else round(abs(d), 1)
-        if n == 0 or (what != "biens" and str(n) in said):
+        if n == 0 or (what not in ("biens", "morts") and str(n) in said):
             continue
         sign = "+" if d > 0 else "−"
         if what == "vivres":
             out.append(f"{sign}{n} vivres")
-        elif what == "gens":
-            out.append(francais.nombre(n, "mort") if d < 0 else f"+{francais.nombre(n, 'personne')}")
+        elif what == "morts":
+            out.append(francais.nombre(n, "mort"))
+        elif what == "partis":
+            out.append(f"{francais.nombre(n, 'personne')} parti{'es' if n > 1 else 'e'}")
+        elif what == "arrives":
+            out.append(f"+{francais.nombre(n, 'personne')}")
         elif what == "prestige":
             out.append(f"{sign}{n} prestige")
         elif what == "sicles":
@@ -3059,9 +3097,89 @@ def choose(state, uid: int, index: int, memo: dict | None = None) -> str:
         return resolve(state, inst, index)
 
 
+# LE CHOIX D'OFFICE (2026-12-21, le deuxieme testeur : la carte disait « le
+# choix 1 sera fait d'office », les vivres ont manque, et le jeu a fait le choix
+# 2, 30 % de risque de 16 morts, quand le 3 en coutait 4). Le choix prevu
+# (Option.ai) s'il se prend encore ; sinon LE PLUS PRUDENT des choix ouverts :
+# le moins de morts au pire, puis en moyenne, puis le moins de partis, puis le
+# moins cher (toll) ; jamais le suivant de la liste.
+
+
+def _lost(a, i: int = 0) -> float:
+    return max(0.0, -float(a[i]))
+
+
+# Ce que coute un effet, en semaines de vivres de la bande, a peu pres (les
+# pertes seulement : un choix d'office ne cherche pas le gain).
+COSTS = {
+    "stock": lambda state, band, a: _lost(a),
+    "stock_all": lambda state, band, a: 2.0 * _lost(a),
+    "stock_near": lambda state, band, a: 1.5 * _lost(a),
+    "stock_pct": lambda state, band, a: _lost(a) * band.stock / max(1, band.population),
+    "seed_pct": lambda state, band, a: 10.0 * _lost(a),
+    "eat_seed": lambda state, band, a: 20.0,
+    "burn": lambda state, band, a: 10.0,
+    "prestige": lambda state, band, a: _lost(a) / 5.0,
+    "chief_renown": lambda state, band, a: _lost(a) / 10.0,
+    "renown": lambda state, band, a: _lost(a) / 10.0,
+    "loyalty": lambda state, band, a: _lost(a) / 10.0,
+    "loyalty_near": lambda state, band, a: _lost(a) / 10.0,
+    "loyalty_all": lambda state, band, a: _lost(a) / 5.0,
+    "rival_loyalty": lambda state, band, a: _lost(a) / 10.0,
+    "relation": lambda state, band, a: _lost(a) / 20.0,
+    "lose_goods": lambda state, band, a: float(a[0]) / 2.0,
+    "good": lambda state, band, a: _lost(a, 1) / 2.0 if len(a) > 1 else 0.0,
+    "craft_bonus": lambda state, band, a: _lost(a) / 2.0,
+    "casus": lambda state, band, a: 5.0,
+    "pact": lambda state, band, a: {"tribut_paye": 10.0, "protection": 5.0, "soumission": 20.0}.get(a[0] if a else "", 0.0),
+    # Changer de terre : une marche, et l'inconnu.
+    "goto_far": lambda state, band, a: 1.0,
+    "goto_warm": lambda state, band, a: 1.0,
+    # Un clan entier de moins (ses gens : toll).
+    "secede": lambda state, band, a: 5.0,
+}
+
+
+def toll(state, inst, effect) -> tuple[float, float, float]:
+    """(morts au pire, partis, cout) d'un effet : le moteur (ici, COSTS), ou le
+    systeme qui le porte (EVENT_TOLLS, a cote de ses EVENT_EFFECTS)."""
+    kind, *args = effect
+    band, tribe = _band(state, inst), state.tribes.get(inst.tribe_id)
+    if band is None or tribe is None:
+        return 0.0, 0.0, 0.0
+    fn = extras("EVENT_TOLLS").get(kind)
+    if fn is not None:
+        dead, gone, cost = fn(state, inst, tribe, band, *args)
+        return float(dead), float(gone), float(cost)
+    dead = gone = 0.0
+    if kind == "pop":
+        dead = min(float(band.population), _lost([min(args)]))
+    elif kind == "pop_pct":
+        dead = float(min(round(band.population * _lost(args)), band.population - 1))
+    elif kind == "secede":
+        gone = float(band.population)
+    cost = COSTS.get(kind)
+    return dead, gone, cost(state, band, args) if cost is not None else 0.0
+
+
+def option_toll(state, inst, opt: Option) -> tuple[float, float, float, float]:
+    """(morts au pire, morts en moyenne, partis en moyenne, cout moyen) d'un
+    choix : ses effets surs, puis ses issues, chacune a sa chance."""
+    sure = [toll(state, inst, e) for e in opt.effects]
+    base = [sum(t[i] for t in sure) for i in range(3)]
+    if not opt.outcomes:
+        return base[0], base[0], base[1], base[2]
+    odds = [_chance(state, inst, o) for o in opt.outcomes]
+    total = sum(odds) or 1.0
+    each = [[sum(t[i] for t in (toll(state, inst, e) for e in o.effects)) for i in range(3)] for o in opt.outcomes]
+    worst = max((t[0] for t, w in zip(each, odds) if w > 0), default=0.0)
+    mean = [sum(t[i] * w for t, w in zip(each, odds)) / total for i in range(3)]
+    return base[0] + worst, base[0] + mean[0], base[1] + mean[1], base[2] + mean[2]
+
+
 def default_index(state, inst, opts: list | None = None) -> int:
-    """Le choix fait d'office ; opts : les options deja lues (options_for ou
-    light_options)."""
+    """Le choix fait d'office s'il se faisait maintenant ; opts : les options
+    deja lues (options_for ou light_options)."""
     ev = EVENTS.get(inst.event_id)
     if opts is None:
         opts = light_options(state, inst)
@@ -3070,7 +3188,23 @@ def default_index(state, inst, opts: list | None = None) -> int:
         return 0
     if ev is None or ev.special:
         return choices[0]
-    return max(choices, key=lambda i: (ev.options[i].ai, -i))
+    wanted = planned_index(ev)
+    if wanted in choices:
+        return wanted
+    return min(choices, key=lambda i: (option_toll(state, inst, ev.options[i]), -ev.options[i].ai, i))
+
+
+def planned_index(ev) -> int:
+    """Le choix d'office prevu par la carte (Option.ai), ferme ou non."""
+    return max(range(len(ev.options)), key=lambda i: (ev.options[i].ai, -i))
+
+
+def locks(state, inst) -> tuple:
+    """Quels choix se prennent maintenant, a leurs conditions seules (sans
+    chercher les marches : quelques nombres). L'ecran qui garde une lecture la
+    refait quand cela change : le choix d'office annonce est celui du moment."""
+    ev = EVENTS.get(inst.event_id)
+    return tuple(all(check(state, inst, c) for c in opt.requires) for opt in ev.options) if ev is not None else ()
 
 
 def decide_default(state, uid: int, memo: dict | None = None) -> None:
@@ -3116,7 +3250,13 @@ def _decide_default(state, uid: int) -> None:
         return
     label = opts[index]["label"] if index < len(opts) else "?"
     if ev is not None:
-        _log(state, inst.tribe_id, LogKind.DECOUVERTE, f"Décidé d'office ({ev.title}) : {label}.")
+        said = f"Décidé d'office ({ev.title}) : {label}."
+        wanted = planned_index(ev) if ev.options and not ev.special else index
+        if wanted != index and wanted < len(opts):
+            # Pourquoi pas le choix prevu (celui que la carte a pu annoncer).
+            why = opts[wanted]["blocked"].rstrip(".")
+            said += f" Impossible : « {opts[wanted]['label']} » ({why[:1].lower()}{why[1:]})."
+        _log(state, inst.tribe_id, LogKind.DECOUVERTE, said)
     choose(state, uid, index)
 
 
@@ -3156,7 +3296,7 @@ def who_line(state, inst) -> str:
     if sum(1 for b in state.bands.values() if b.tribe_id == inst.tribe_id and b.population > 0) <= 1:
         return ""
     who = names(state, inst)["band"]
-    leader = band.leader.name if band.leader is not None else ""
+    leader = band.leader.name if band.leader is not None and not band.village else ""
     told = text_for(state, inst)
     if who.lower() in told.lower() and (not leader or leader in told):
         return ""
@@ -3389,6 +3529,8 @@ def over_reason(state, inst) -> str:
         site = places.site_of(state, band)
         if site is None:
             return "le village n'est plus"
+        if site.data.seed <= 0:
+            return "les semences ne sont plus au grenier"
         if state.tick_count - band.famine_tick > FED_WEEKS and villages.food_low(state, site, band)[1] >= 0:
             return "le grenier tiendra"
     return ""
