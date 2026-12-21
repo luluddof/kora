@@ -389,10 +389,10 @@ ETAGE 5  LES SYSTEMES
   sites.py
     Lieux fixes d'un peuple : caches de vivres, campements (puis villages).
     fonctions : copy_site, of_tribe, capacity, own_site_at, camp_at,
-      site_on_hex, camp_block, make_camp, abandon, deposit_block, deposit,
-      larder, larder_store, eat_larder, larder_food, keep_rate, food_advice,
-      withdraw_block, withdraw, update, update_steps, lift_on_leave,
-      sheltered, held_years, oldest_camp_years, village_count,
+      site_on_hex, camp_block, make_camp, abandon, granary_for, deposit_block,
+      deposit, larder, larder_store, eat_larder, larder_food, keep_rate,
+      food_advice, withdraw_block, withdraw, update, update_steps,
+      lift_on_leave, sheltered, held_years, oldest_camp_years, village_count,
       oldest_village_years, site_lines, to_json, from_json
     constantes : CAMP_STORE, CACHE_ROT, CAMP_ROT, KEEP_WEEKS, CAMP_FORGOTTEN,
       CAMP_SPACING, FOREIGN_SPACING, FIND_CHANCE, AT, GRANARY_REACH
@@ -564,19 +564,19 @@ ETAGE 5  LES SYSTEMES
     classes : Oath
     fonctions : stock_weeks, store_weeks, rot_mult, harvest_in, sow_in,
       weeks_to_harvest, note_forage, food_outlook, spare, food_low,
-      low_if_rationed, low_unrationed, low_with, weeks_left, granary_growth,
-      growth_mult, births_due, month_drift, year_growth, growth_causes,
-      crowd_share, fever_risk, fever_years, fever_line, crowd_growth,
-      herd_mult, food_mult, winter_famine_mult, yield_mult, wall_parts,
-      defense_parts, defense_mult, winter_prestige, loyalty_parts,
-      nearest_village, stability_parts, stability, stability_word,
-      stability_growth, fertility, land_profile, choose_fields, hands_mult,
-      field_hands_mult, hands_gain, expected_harvest, crop_weeks, sow,
-      harvest, found_block, farmland_near, propose_name, found, seat_chiefs,
-      ai_oath, found_preview, leave_block, leave, turn_seasons,
-      turn_seasons_steps, update, update_steps, famine_near, eat_seed,
-      pillaged, lost, field_site, soil_avg, next_step, lines, occupations,
-      free_for_craft, occupation_lines
+      low_if_rationed, ration_weeks, low_unrationed, low_with, weeks_left,
+      hunger_toll, granary_growth, growth_mult, births_due, month_drift,
+      year_growth, growth_causes, crowd_share, fever_risk, fever_years,
+      fever_line, crowd_growth, herd_mult, food_mult, winter_famine_mult,
+      yield_mult, wall_parts, defense_parts, defense_mult, winter_prestige,
+      loyalty_parts, nearest_village, stability_parts, stability,
+      stability_word, stability_growth, fertility, land_profile,
+      choose_fields, hands_mult, field_hands_mult, hands_gain,
+      expected_harvest, crop_weeks, sow, harvest, found_block, farmland_near,
+      propose_name, found, seat_chiefs, ai_oath, found_preview, leave_block,
+      leave, turn_seasons, turn_seasons_steps, update, update_steps,
+      famine_near, eat_seed, pillaged, lost, field_site, soil_avg, next_step,
+      lines, occupations, free_for_craft, occupation_lines
     constantes : FIELD_WORKERS, MAX_FIELDS, FIELD_RADIUS, FIELD_FOOD, SEED,
       LATE_SOW, STORE_WEEKS, SOIL_LOSS, SOIL_REST, GRAIN_ROT, BURNED,
       DISEASE_POP, FLOOD_CHANCE, MIN_FOUND_POP, FIELD_HANDS, HISTORY,
@@ -1023,13 +1023,14 @@ ETAGE -  l'interface (pygame)
     classes : ChipRow
     fonctions : farmland_spot, chemin, tribe_log_tail, take_news, goal_tech,
       research_idle, next_techs, next_line, treasury_alert, war_news,
-      wars_alert, starved_lately, starved, alertes, village_tips, food_state,
-      food_account, band_food, alarm_of, hunger_alarm, waiting_on, wait_words,
-      empty_note, larder_weeks, dip_parts, march_chips, march_redo_steps,
-      march_chips_steps, advice_mark, advice_chips, lift_chip, food_chips,
-      deposit_now, deposit_words, chip_row, food_rows, no_gesture_words,
-      no_gesture_chip, food_count, food_cause, count_words, food_why,
-      alert_rows, advice_rows, collect_rows, village_way_out, clan_way_out
+      wars_alert, starved_lately, starved, alertes, village_tips,
+      can_buy_grain, food_state, food_account, band_food, alarm_of,
+      hunger_alarm, waiting_on, wait_words, empty_note, larder_weeks,
+      dip_parts, march_chips, march_redo_steps, march_chips_steps,
+      advice_mark, advice_chips, lift_chip, food_chips, deposit_now,
+      deposit_words, chip_row, food_rows, no_gesture_words, no_gesture_chip,
+      food_count, food_cause, count_words, food_why, alert_rows, advice_rows,
+      collect_rows, village_way_out, clan_way_out
     constantes : CAMP_TECH, VILLAGE_TECH, SETTLE_TECH, MAX_ALERTS, GRAVITY,
       LAND_LOOK, PATH_SEEN, CAMP_ENDS, NEXT_TECHS, WAR_NEWS, DEAD_TOLD,
       FED_AGAIN, SHORT_FOOD, FOOD_TONES, AIM_GRAIN, FOOD_ROWS, FOOD_LINE

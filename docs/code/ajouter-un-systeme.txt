@@ -794,6 +794,16 @@ La carte du depot (section 4) donne cet ordre en detail.
     le monde mangeant a sa faim (villages.low_unrationed), jamais au creux en
     rationnant ; qui rationne ne paie plus rien en vivres (goods._saves). Et des
     vivres qui quittent le grenier du joueur se disent a l'ecran.
+  - UNE FAIM SE DIT EN GENS (2026-12-21, le troisieme testeur : « il manquera
+    1 sem. », puis 12 morts et 12 partis) : une alerte de disette dit quand le
+    grenier sera vide et combien de gens la faim prendra (villages.hunger_toll,
+    la regle de la semaine : population.famine_loss), avec et sans le geste qui
+    sauve ; jamais seulement « N semaines de vivres » au creux.
+  - UN CONSEIL EST UN GESTE QUI MARCHE AUJOURD'HUI (meme testeur : « achetez du
+    grain » quand personne n'en avait) : il se lit dans ce que le geste dirait
+    (grain.quote -> objectifs.can_buy_grain), jamais dans une condition plus
+    large ecrite a cote. Et la ou le joueur a de quoi (les vivres des clans
+    pres du village), le geste existe (Deposer au grenier : sites.granary_for).
   - Ce qui AIDE les naissances va dans Bonuses.growth, camp_growth ou
     village_growth (borne ensemble a +15 % : villages.BIRTH_HELP) ; ce qui les
     FREINE, dans Bonuses.births (entier). Un frein du village ne descend pas
@@ -2036,12 +2046,12 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   situations.py          ~3400 lignes
   partie.py              ~3000 lignes
   globe_draw.py          ~2400 lignes
-  theme.py               ~2200 lignes
   objectifs.py           ~2200 lignes
+  theme.py               ~2200 lignes
   sim.py                 ~2100 lignes
   render_tech.py         ~1900 lignes
-  bands.py               ~1800 lignes
   villages.py            ~1800 lignes
+  bands.py               ~1800 lignes
   tech.py                ~1700 lignes
   partie_carte.py        ~1700 lignes
   diplo.py               ~1600 lignes

@@ -536,3 +536,35 @@ calculs. Ici, le texte lit la regle.
   d'un coup, 104 (le jeu le dit maintenant avant : il manquera N semaines).
 8.7 L'exe : construit a part (.claude/worktrees/_exe/pop), il demarre ; joue par un
   troisieme testeur qui ne connait pas le code, puis par moi (section 9).
+
+
+11. APRES LE TROISIEME TESTEUR : NOURRIR LE VILLAGE (2026-12-21)
+Le troisieme testeur (aveugle, code gele 09dac5f, sa partie neuve jusqu'a l'an 20)
+a vu son village mourir de faim (23 morts, 23 partis a l'an 18) pendant que ses
+clans portaient 4 769 vivres. Pourquoi la methode ne l'avait pas vu : nos essais
+de la faim regardaient un village seul ; le geste « verser les vivres d'un clan
+au grenier » n'existait pas, et l'alerte disait un creux en semaines, pas des vies.
+11.1 Deposer, pres d'un village de son peuple (sites.GRANARY_REACH lieues au plus),
+  verse au grenier tout sauf KEEP_WEEKS semaines (sites.granary_for, deposit) ;
+  plus de cache creusee a cote du village. Le bouton s'allume quand ce village
+  manquera avant la recolte (objectifs.deposit_now), sa bulle dit « verse au
+  grenier d'Anmae ». Joue dans sa partie (an 20, semaine 36) : le clan d'Arare
+  verse 1 140 vivres, le grenier passe a 3 907/6 496, l'alerte s'eteint, le
+  Journal le dit.
+11.2 L'alerte dit la faim en gens (villages.hunger_toll) : « La faim dans 43 sem. :
+  environ 25 perdus (morts ou partis) d'ici la recolte. Rationner : il restera
+  10 sem. de vivres. Vos clans a portee peuvent verser 4674 vivres au grenier
+  (Deposer). » Mesure contre la vraie boucle (village de 200, sans cueillette) :
+  premiere semaine de faim prevue 14/19/20/28/29/30, vraie 14/19/20/31/31/32 ;
+  perdus prevus 200/196/195/170/167/161, vrais 148/129/139/103/111/103 (le compte
+  prevu est plus grave : il ne connait pas tous les freins de la vraie faim ;
+  il dit « environ »).
+11.3 La fondation dit ou vont les vivres : « Le village de X est fonde. Grenier :
+  N vivres ; M mis de cote pour les semences. » (le testeur : 728 vivres, 368 au grenier, sans un mot).
+11.4 La bulle de « X meurt de faim » dit que ses nombres sont ceux d'un an (« En un
+  an : 23 morts de faim, 23 partis ») : le Journal regroupe les semaines de l'annee
+  en cours (15) ; les deux etaient vrais, aucun ne disait sur quelle duree.
+11.5 « Achetez du grain » seulement si un achat se ferait (objectifs.can_buy_grain,
+  le prix du geste : grain.quote).
+Essais : tests/test_annees.py (le grenier, la faim en gens, la fondation),
+tests/test_grain.py (le conseil du grain).
