@@ -552,16 +552,22 @@ def test_the_folded_button_bubble_says_its_name_and_key():
     assert theme.tips_seen()[-1][1] == ["Arrêter [Q]", "La bande ne marche pas."]
 
 
-def test_the_title_bubble_tells_the_gesture():
-    """La souris posee sur le titre : vos bandes, et comment la deplacer ;
-    deplacee, comment la remettre."""
+def test_the_title_bubble_tells_the_gesture(monkeypatch):
+    """La souris posee sur le titre : les familles du pays a portee, et comment
+    la deplacer ; deplacee, comment la remettre. Alt : vos bandes aussi."""
     st, play, band, other = _game()
     for said in (render_fiche.MOVE_HINT, render_fiche.HOME_HINT):
         _mouse(play, pygame.MOUSEMOTION, _title(play))
         play.now += 1.0
         _frames(play, 2)
         assert theme.tips_seen()[-1][1][-1].startswith(said)
-        assert "2 bandes" in theme.tips_seen()[-1][1][0]
+        assert theme.tips_seen()[-1][1][0].startswith("Familles ")
+        assert len(theme.tips_seen()[-1][1]) == 2
+        with monkeypatch.context() as held:
+            held.setattr(theme, "detail", lambda: True)
+            _frames(play, 1)
+            assert any("2 bandes" in row for row in theme.tips_seen()[-1][1])
+        _frames(play, 1)
         # Posee en haut (joue : la bulle couvrait la date de la barre).
         assert theme.tips_seen()[-1][0][1] >= HUD_HEIGHT
         _drag(play, (640, 80))

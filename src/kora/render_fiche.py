@@ -401,7 +401,8 @@ def draw(r, state, selected_id) -> None:
 
 def _head(r, state, got, lay, tips, mx, my) -> None:
     """Le titre : le peuple (sa couleur), le nom, les gens ; depliee, le lieu a
-    droite. Sa bulle (la souris posee) : vos bandes, le geste qui la deplace."""
+    droite. Sa bulle (la souris posee) : les familles du pays a
+    portee, le geste qui la deplace ; Alt : vos bandes aussi."""
     x, y, w, h = lay["head"]
     said = got["said"]
     pygame.draw.polygon(r.screen, country_color(state, got["band"].tribe_id), theme.chamfer((x + 10, y + 12, 4, 18), 1))
