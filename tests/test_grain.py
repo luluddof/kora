@@ -72,6 +72,8 @@ def test_the_advice_to_buy_grain_needs_grain_for_sale():
     from src.kora import objectifs
     st, buyer, bsite, seller, ssite = _two()
     assert objectifs.can_buy_grain(st, 1, bsite)
+    from src.kora import decisions
+    decisions.take(st, 1, "rationner")
     assert "achetez du grain" in objectifs.village_way_out(st, bsite, buyer)["tip"]
     seller.stock = 0.0
     assert grain.sellers(st, 1) and grain.quote(st, 1, bsite.id)["why"]
