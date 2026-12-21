@@ -137,8 +137,8 @@ ETAGE 0  les briques
     constantes : MONTHLY, STABILITY, ARMY_MORALE, FLEE, WEEKLY, WEEK_END,
       ROUTE_RAIDS, VILLAGE_DEFENSE, VILLAGE_FOOD, VILLAGE_FORAGE, STOCK_WEEKS,
       BUILD_SPEED, CRAFT_OUTPUT, EFFECT_FIELDS, EFFECT_SPECS, TECH_LINES,
-      EVENT_VOCABULARY, FOOD_ADVICE, FORAGE_MULT, LARDER, BIRTHS, BAND_SPLIT,
-      BAND_MERGE, MERGE_ALLOWED, SIGHT, EMANCIPATED
+      EVENT_VOCABULARY, FOOD_ADVICE, FORAGE_MULT, LARDER, BIRTHS, NEWCOMERS,
+      BAND_SPLIT, BAND_MERGE, MERGE_ALLOWED, SIGHT, EMANCIPATED
 
 
 ETAGE 1  le temps, les fiches
@@ -747,6 +747,17 @@ ETAGE 5  LES SYSTEMES
     Les evenements de l'age tribal (donnees). Moteur : events.py.
     constantes : HUNT_LAND, EVENTS
 
+  familles.py
+    LES FAMILLES DU PAYS : les gens qui ne sont d'aucun peuple.
+    classes : Reserve
+    fonctions : copy, to_json, from_json, ready, create, at_war, holds,
+      around, coming, monthly, monthly_steps, leave, settle, found, come,
+      count, here, line
+    constantes : MONTHS, REACH, APART, FOOD_PER_HEAD, COME, NOMAD, GIVE,
+      REGROW, CHILDREN, FAMILY, FED_WEEKS, FED_VILLAGE, FAMINE_WEEKS,
+      TELL_SHARE, TELL_LEAST, TELL_WEEKS, PER_PIECE, EVENT_CONDITIONS,
+      EVENT_EFFECTS, EVENT_TEXTS
+
 
 ETAGE 6  l'IA des bandes, les ordres
 
@@ -797,8 +808,8 @@ ETAGE 8  la semaine du monde
     classes : TickRunner
     fonctions : hex_inspect, hunger_text, hunger_line, famine_recent,
       band_hunger, band_summary, band_count_line, band_lines, band_slot_order,
-      walk_line, river_line, inspect_lines, hover_lines, collect_food,
-      collect_food_steps, famine_place, update_exhaustion,
+      walk_line, river_line, families_line, inspect_lines, hover_lines,
+      collect_food, collect_food_steps, famine_place, update_exhaustion,
       update_exhaustion_steps, remove_dead_bands, resolve_joins,
       apply_movement, apply_movement_steps, update_population,
       update_population_steps, update_influence, update_influence_steps,
@@ -1869,6 +1880,8 @@ ETAGE -  l'interface (pygame)
                               s'eloignent et partent fonder
   test_events.py              Evenements en chaines : bien formes, choisis,
                               suivis (ou pas).
+  test_familles.py            LES FAMILLES DU PAYS (familles.py ; la spec
+                              2026-12-21, les
   test_fenetres.py            LES FENETRES DEPLACABLES (2026-12-09,
                               fenetres.py ; une idee d'un ami du
   test_fiche_de_la_bande.py   LA FICHE DE LA BANDE, PETITE ET DEPLACABLE

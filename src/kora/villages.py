@@ -38,7 +38,7 @@ import random
 from dataclasses import dataclass
 
 from src.kora import francais
-from src.kora import chiefdom, chiefs, events, goods, population, production, sites, systems, tech
+from src.kora import chiefdom, chiefs, events, familles, goods, population, production, sites, systems, tech
 from src.kora import points
 from src.kora.log import LogKind
 from src.kora.types import Band, Season, Terrain, stay_order
@@ -683,7 +683,8 @@ def _unrest(state, site, band) -> None:
                 if state.tribes[me].is_player:
                     _note(state, LogKind.POLITIQUE, f"{name(site)} est agité : " + ("une famille part" if moved == 1 else f"{moved} personnes partent") + f" vivre à {where}.", site.hex, to=me)
         else:
-            population.leave(band, moved)
+            # Elles vivent dans le pays, d'aucun peuple (familles.py).
+            familles.leave(state, band, moved)
             if state.tribes[band.tribe_id].is_player:
                 _note(state, LogKind.POLITIQUE, f"{name(site)} est agité : " + ("une personne s'en va" if moved == 1 else f"{moved} personnes s'en vont") + " et se disperse" + ("" if moved == 1 else "nt") + ".", site.hex, to=band.tribe_id)
         return

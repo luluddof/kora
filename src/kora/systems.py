@@ -22,6 +22,8 @@ part ailleurs, on dit ou il se branche sur le reste du jeu :
   TECH_LINES     ce qu'un systeme dit d'un savoir (le metier qu'il ouvre)
   EVENT_VOCABULARY  les modules qui ajoutent des conditions et des effets
                  aux evenements (events.vocabulary)
+  NEWCOMERS      ceux qui viennent vivre avec une bande ; (state, band) ->
+                 gens par mois. Lu par bands.provisions.
   BAND_SPLIT, BAND_MERGE, MERGE_ALLOWED
                  une bande se scinde, se reunit, peut se reunir (bands.py)
   EMANCIPATED    un clan devient un peuple : ou il part (state, band)
@@ -78,6 +80,8 @@ MONTHLY = (
     "confed.monthly",
     "events.monthly",
     "situations.monthly",
+    # Les familles du pays rejoignent les peuples nourris et en paix.
+    "familles.monthly",
     # Les decisions : les effets finis s'en vont, l'IA prend les siennes.
     "decisions.monthly",
 )
@@ -166,7 +170,7 @@ TECH_LINES = ("goods.tech_lines",)
 
 # Les modules qui ajoutent des conditions, des effets et leurs textes aux
 # evenements (EVENT_CONDITIONS, EVENT_EFFECTS, EVENT_TEXTS ; events.vocabulary).
-EVENT_VOCABULARY = ("goods", "money", "numbers", "ai_war", "turning", "ravage")
+EVENT_VOCABULARY = ("goods", "money", "numbers", "ai_war", "turning", "ravage", "familles")
 
 # Les gestes qui peuvent sauver une bande qui va manquer de vivres, en plus
 # de partir ou de se scinder (situations.winter_tips : la fiche, l'alerte, la
@@ -202,6 +206,11 @@ LARDER = ("sites.larder_food",)
 # (bands._provisions_steps) les compte : une seule regle (2026-12-21). Les
 # morts en paix : population.deaths_due.
 BIRTHS = ("villages.births_due",)
+
+# CEUX QUI VIENNENT VIVRE AVEC UNE BANDE (les familles du pays) : des bouches de
+# plus, comme les naissances ; (state, bande) -> gens par mois, en moyenne. Lu
+# par ce qui PREVOIT ses vivres (bands.provisions).
+NEWCOMERS = ("familles.coming",)
 
 # Une bande se scinde (bands.split_band) ; (state, ancienne, nouvelle).
 BAND_SPLIT = ("chiefs.on_split",)

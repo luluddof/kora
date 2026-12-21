@@ -35,7 +35,7 @@ from src.kora import points
 from src.kora.log import LogKind
 from src.kora.gamestate import is_human, note
 from src.kora.peoples import civ_of, culture_of, make_name
-from src.kora import approach, chiefs, confed, diplo, events, places, population, situations, systems, tech, villages
+from src.kora import approach, chiefs, confed, diplo, events, familles, places, situations, systems, tech, villages
 from src.kora.bands import gain_prestige, stock_max
 from src.kora import guerre
 
@@ -778,8 +778,8 @@ def _family_leaves(state, tribe, fam) -> None:
     tribe.families = [f for f in tribe.families if f["id"] != fam["id"]]
     if band is None:
         return
-    gone = max(1, round(band.population * 0.08))
-    population.leave(band, gone)
+    # Elle va vivre dans le pays (familles.py) : personne ne disparait.
+    gone = familles.leave(state, band, max(1, round(band.population * 0.08)))
     _note(state, tribe.id, LogKind.POLITIQUE, f"La famille {fam['name']}, furieuse, quitte {places.name(site)} avec les siens ({francais.nombre(gone, 'personne')}).", site.hex)
 
 

@@ -31,7 +31,7 @@ import time
 
 import pygame
 
-from src.kora import chiefs, fenetres, francais, objectifs, orders, render_objectifs, situations, theme
+from src.kora import chiefs, familles, fenetres, francais, objectifs, orders, render_objectifs, situations, theme
 from src.kora.bands import unit_word
 from src.kora.gamestate import shown_between_weeks
 from src.kora.layout import (
@@ -214,6 +214,7 @@ def short(state, band) -> dict:
             "place": f"{info['terrain_fr']}  ·  hiver {info['winter_weeks']} sem./an",
             "count": band_count_line(info),
             "site": info.get("site") or [],
+            "families": familles.line(state, band),
             "threat": threat(state, band, info),
         }
     return shown_between_weeks(state, f"fiche courte:{band.id}", make)
@@ -400,7 +401,8 @@ def draw(r, state, selected_id) -> None:
 
 def _head(r, state, got, lay, tips, mx, my) -> None:
     """Le titre : le peuple (sa couleur), le nom, les gens ; depliee, le lieu a
-    droite. Sa bulle (la souris posee) : vos bandes, le geste qui la deplace."""
+    droite. Sa bulle (la souris posee) : les familles du pays a
+    portee, le geste qui la deplace ; Alt : vos bandes aussi."""
     x, y, w, h = lay["head"]
     said = got["said"]
     pygame.draw.polygon(r.screen, country_color(state, got["band"].tribe_id), theme.chamfer((x + 10, y + 12, 4, 18), 1))
@@ -432,12 +434,17 @@ def _head(r, state, got, lay, tips, mx, my) -> None:
         rows = [(said["count"], C.os, "mini")] if said["count"] else []
         if said["site"] and not got["open"]:
             rows.append((theme.fit(theme.font("mini"), "Ici : " + "  ·  ".join(said["site"]), TIP_W - 26), C.lin, "mini"))
+        if said["families"]:
+            # Les familles du pays (familles.py) : combien a portee, et ce qui
+            # les retient.
+            rows.insert(0, (theme.fit(theme.font("mini"), said["families"], TIP_W - 26), C.lin, "mini"))
         if not got["band"].village:
             rows.append((ORDER_HINT, C.lin, "mini"))
-        # Deux lignes : ou elle est (sinon ses gens), et comment la deplacer ;
-        # le reste, Alt tenu.
+        # Deux lignes : ou elle est (sinon les familles a portee, sinon ses
+        # gens), et comment la deplacer ; le reste, Alt tenu.
         if len(rows) > 1 and not theme.detail():
-            rows = [rows[1] if said["site"] and not got["open"] else rows[0]]
+            here = [row for row in rows if row[0].startswith("Ici : ")]
+            rows = here or rows[:1]
             move += MORE_HINT
         tips.append(((x, y, w, h), rows + [(move, C.lin, "mini")]))
 

@@ -801,6 +801,8 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
     # naissances de ses meres, les morts en paix de ses ages), gardee pour la
     # prevision : en un an, ses ages changent peu.
     born = systems.total(systems.BIRTHS, state, band) / pop0
+    # Et les familles du pays qui la rejoignent (systems.NEWCOMERS).
+    coming = systems.total(systems.NEWCOMERS, state, band) / pop0
     dying = population.deaths_due(band) / pop0
     stock = band.stock
     pop = pop0
@@ -866,7 +868,7 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
             stock = min(cap_weeks * pop, stock)
         rot(0)
         if tick % 4 == 0:
-            pop += pop * ((0.0 if hungry else born) - dying)
+            pop += pop * ((0.0 if hungry else born + coming) - dying)
             hungry = False
     out = 1 if short > 0 else None
     own = stock
@@ -984,7 +986,7 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
         if (tick + k) % 4 == 0:
             # Le mois : les naissances (sauf apres une famine : sim) et les
             # morts en paix.
-            pop += pop * ((0.0 if hungry else born) - dying)
+            pop += pop * ((0.0 if hungry else born + coming) - dying)
             hungry = False
     # La collecte d'aujourd'hui (forage_now : la meme, faite des lieux de la
     # semaine en cours, deja comptes ; 2026-12-10, tour 6 quater : refaire

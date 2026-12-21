@@ -36,6 +36,7 @@ from src.kora import (
     chiefdom,
     chiefs,
     diplo,
+    familles,
     influence,
     places,
     population,
@@ -764,8 +765,8 @@ def _end_steps(state, bt, a: Side, d: Side, broken: Side, outcome: str):
                 scattered = loser.population
                 population.mix(kin, loser)
             else:
-                # Aucun parent proche : les derniers se dispersent.
-                population.leave(loser, loser.population)
+                # Aucun parent proche : les derniers se perdent dans le pays.
+                familles.leave(state, loser, loser.population)
         elif loser.population > 0:
             population.kill(loser, loser.population)
         population.vanish(loser)

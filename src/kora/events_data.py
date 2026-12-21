@@ -957,7 +957,7 @@ EVENTS: dict[str, Event] = {
         Event(
             "fete_mariages",
             "Des mariages",
-            "La fête a noué des liens : des jeunes de clans différents s'unissent.",
+            "La fête a noué des liens : des jeunes des familles du pays se marient parmi vous.",
             trigger="follow",
             mood="chance",
             options=(Option("Béni soit ce jour", effects=(("pop", 1, 3), ("loyalty_all", 3)), text="Les clans sont plus unis que jamais."),),
@@ -1044,6 +1044,8 @@ EVENTS: dict[str, Event] = {
             "visiteurs",
             "Une famille errante",
             "Une petite famille errante demande à rejoindre {band}. Ils ont faim, mais ils savent chasser.",
+            # Une famille du pays (familles.py) : il faut qu'il y en ait une.
+            conds=(("familles", 4),),
             weight=0.02,
             cooldown=78,
             mood="peuple",

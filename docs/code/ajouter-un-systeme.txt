@@ -36,7 +36,8 @@ bas au plus haut :
        learning, bands, chiefs, sites, influence, production, diplo, guerre,
        goods, money, approach, numbers, laws, chiefdom, confed, memory, draws,
        turning, villages, batiments, troupes, battle, siege, ravage, ost,
-       grain, casus, situations, events, decisions, releve, events_data
+       grain, casus, situations, events, decisions, releve, events_data,
+       familles
   6  l'IA des bandes, les ordres
        ai_war, orders, wars
   7  l'IA
@@ -776,6 +777,27 @@ La carte du depot (section 4) donne cet ordre en detail.
   - Naitre et mourir en paix ne sont pas des nouvelles : ni alerte, ni Journal.
     Le compte de l'annee (population.year_of) suffit : chaque geste s'y note
     seul (Band.tally).
+  - PERSONNE NE SORT DE NULLE PART, PERSONNE NE DISPARAIT (2026-12-21, les
+    familles du pays : familles.py). Les gens qui ne sont d'aucun peuple
+    vivent dans des foyers, en nombre fini (GameState.familles).
+    - Des gens QUI ARRIVENT (un evenement, une decision) : familles.come ; il
+      rend combien sont venus (0 : le pays est vide). Une carte qui en promet
+      a sa condition ("familles", n), ou son effet se dit sans objet
+      (events._void_pop).
+    - Des gens QUI PARTENT sans rejoindre personne : familles.leave ; deja
+      retires de la bande : familles.settle. Jamais population.kill pour des
+      vivants.
+    - CE QUI RETIENT les familles a une seule reponse, familles.holds, lue par
+      le mois du monde et par l'ecran : une raison nouvelle s'y ajoute, avec
+      son mot (deux a quatre mots : « la faim les retient »).
+    - CE QUI SE PARTAGE ENTRE DES PEUPLES se calcule en deux passes (ce que
+      chacun demande, puis la meme part pour tous), en entiers ; ce qui reste
+      a prendre une personne apres l'autre se prend dans un ordre tire au sort
+      chaque mois (jamais l'ordre des numeros : le joueur a le numero 1).
+    - CE QUI S'ACCUMULE PAR BANDE jusqu'a un seuil (Band.coming) part d'une
+      phase propre a chaque bande (familles._due) : sinon scinder retarde, ou
+      avance, ce qui vient.
+    - Des bouches de plus se PREVOIENT : systems.NEWCOMERS (bands.provisions).
   - En cet age, un peuple = un village (0.6.0) ; un peuple sedentaire ne
     refait jamais de bande nomade par une troupe (0.5.2).
   - LE MONDE PLEIN (peoples.MAX_LIVING_TRIBES) : un clan pret a partir
@@ -1897,7 +1919,7 @@ seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
   render.py              ~4900 lignes
-  events.py              ~3400 lignes
+  events.py              ~3500 lignes
   situations.py          ~3400 lignes
   partie.py              ~2900 lignes
   globe_draw.py          ~2400 lignes

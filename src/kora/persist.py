@@ -38,7 +38,7 @@ import time
 from pathlib import Path
 
 from src.kora import __version__
-from src.kora import batiments, battle, chiefs, diplo, draws, events, memory, planets, population, records, sites, situations, systems, tech, turning, villages
+from src.kora import batiments, battle, chiefs, diplo, draws, events, familles, memory, planets, population, records, sites, situations, systems, tech, turning, villages
 from src.kora.clock import Clock
 from src.kora.log import GameLog, LOG_CAP, LogEntry, LogKind
 from src.kora.gamestate import GameState, Pov
@@ -588,6 +588,7 @@ def game_to_json_steps(state: GameState, view: dict | None = None):
         "battles": [battle.to_json(b) for b in state.battles if not b.outcome],
         "next_battle_uid": state.next_battle_uid,
         "research": records.json_copy(state.research),
+        "familles": familles.to_json(state.familles),
         "day": state.day,
         "step": state.step,
         "next_situation_uid": state.next_situation_uid,
@@ -807,6 +808,13 @@ def game_from_json(data, world: World | None) -> tuple[GameState, dict] | None:
             # Partie d'avant les petits peuples : ils naissent hors de ce que
             # le joueur a deja explore (ils etaient la, on ne les voyait pas).
             add_minor_peoples(state, MINOR_START, avoid=vis.explored if isinstance(vis, PlayerVision) else None)
+        if "familles" in data:
+            state.familles = familles.from_json(data["familles"])
+        else:
+            # Une partie d'avant les familles du pays : ce que la terre porte,
+            # moins les gens deja la (sans hasard : la meme sur chaque machine).
+            familles.create(state)
+        familles.ready(state)
         view = _view_to_json(data.get("view"))
         return state, view
     except (KeyError, TypeError, ValueError, AttributeError):
