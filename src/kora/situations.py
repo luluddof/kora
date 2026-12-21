@@ -753,7 +753,7 @@ class Rouille(Spec):
                 continue
             # La rouille aime l'humide : jamais une annee seche (annees), qui
             # a deja pris sa part de la recolte.
-            if len(site.data.fields) >= 4 and not annees.bad(state, site.hex):
+            if len(site.data.fields) >= 4 and not annees.dry(state, site.hex):
                 out.append((site.hex, 10, [site.tribe_id], {"site": site.id}))
         return out
 
@@ -876,7 +876,7 @@ class Crue(Spec):
         out = []
         for site in _villages(state):
             # Pas de crue une annee seche (annees).
-            if state.world.terrain(site.hex) in (Terrain.VALLEE, Terrain.COTE) and not annees.bad(state, site.hex):
+            if state.world.terrain(site.hex) in (Terrain.VALLEE, Terrain.COTE) and not annees.dry(state, site.hex):
                 out.append((site.hex, 4, [site.tribe_id], {"site": site.id}))
         return out
 
@@ -2883,7 +2883,7 @@ def _risk_gibier(self, state, tid):
 def _risk_rouille(self, state, tid):
     if not 10 <= state.clock.week <= 26 or "jachere" in state.tribes[tid].knowledge:
         return ""
-    if any(len(s.data.fields) >= 3 for s in _villages(state, tid)):
+    if any(len(s.data.fields) >= 3 and not annees.dry(state, s.hex) for s in _villages(state, tid)):
         return "Beaucoup de champs sans jachère : la rouille des blés guette (le savoir Jachère l'éloigne)."
     return ""
 
@@ -2899,7 +2899,7 @@ def _risk_mal_betes(self, state, tid):
 def _risk_crue(self, state, tid):
     if not 1 <= state.clock.week <= 12:
         return ""
-    if any(state.world.terrain(s.hex) in (Terrain.VALLEE, Terrain.COTE) for s in _villages(state, tid)):
+    if any(state.world.terrain(s.hex) in (Terrain.VALLEE, Terrain.COTE) and not annees.dry(state, s.hex) for s in _villages(state, tid)):
         return "Au printemps, l'eau peut sortir de son lit près de vos villages : gardez des vivres pour relever les digues."
     return ""
 

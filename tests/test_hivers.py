@@ -373,7 +373,8 @@ def test_a_land_in_reach_is_named_and_the_advice_comes_true(monkeypatch):
         if not band.path:
             band.order = stay_order()
         sim.tick(st)
-    lost = sum(n for _tick, n in band.famine_dead)
+    # Ceux que la faim prend : les morts, et les partis (2026-12-21).
+    lost = sum(sum(row[1:]) for row in band.famine_dead)
     assert lost <= 3 and staying >= 15, (lost, staying)
 
 

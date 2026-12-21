@@ -861,7 +861,7 @@ def collect_food_steps(state: GameState):
             tribe = state.tribes.get(band.tribe_id)
             if tribe is not None and state.clock.week >= WINTER_TAIL_WEEK:
                 tribe.famine_during_winter = True
-            if loss > 0 and tribe is not None and (tribe.is_player or band.tribe_id == PLAYER_TRIBE_ID):
+            if loss + gone > 0 and tribe is not None and (tribe.is_player or band.tribe_id == PLAYER_TRIBE_ID):
                 deaths.append((band, loss, gone))
     for band, loss, gone in deaths:
         note(
@@ -881,14 +881,18 @@ FAMINE_LEAVE = 2
 
 def famine_leave(state: GameState, band, loss: int) -> int:
     """CEUX QUI PARTENT CHERCHER A MANGER : la moitie de ce que la famine fait
-    perdre cette semaine (loss : le total que la prevision annonce ne change
-    pas), par familles, vers le foyer le plus proche (familles.leave) ; ils
-    iront vers ceux qui mangent. Un seul de perdu : il meurt. Une troupe, un
-    peuple reduit a rien : personne ne part. Rend combien."""
-    gone = loss // FAMINE_LEAVE
-    if gone <= 0 or band.kind == "armee" or loss >= band.population:
+    perdre (loss : le total que la prevision annonce ne change pas), vers le
+    foyer le plus proche (familles.leave) ; ils iront vers ceux qui mangent.
+    La moitie de TOUT ce que la faim a pris depuis un an, pas de cette semaine
+    seulement : une faim lente, un perdu par semaine, faisait mourir tout le
+    monde. Une troupe, une bande reduite a rien : personne ne part. Rend
+    combien."""
+    if band.kind == "armee" or loss >= band.population:
         return 0
-    return familles.leave(state, band, gone)
+    dead, _ago = population.famine_dead(band, state.tick_count)
+    left = population.famine_gone(band, state.tick_count)
+    gone = min(loss, (dead + left + loss) // FAMINE_LEAVE - left)
+    return familles.leave(state, band, gone) if gone > 0 else 0
 
 
 def famine_place(state: GameState, band) -> str:

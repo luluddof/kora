@@ -132,14 +132,14 @@ _SIGNED = re.compile(r"[−+\-]\s?\d")
 # partent chercher a manger ; chacune s'additionne ("Famine : 5 morts dans le
 # clan de Diar, 6 partis chercher a manger."), et une semaine sans depart
 # rejoint le meme groupe.
-_FAMINE = re.compile(r"^Famine : (\d+) morts? (\D.*?)(?:, (\d+) partis? chercher à manger)?\.$")
+_FAMINE = re.compile(r"^Famine : (\d+|aucun) morts? (\D.*?)(?:, (\d+) partis? chercher à manger)?\.$")
 
 
 def famine_text(dead: int, gone: int, place: str) -> str:
     """LA LIGNE DE LA FAMINE : les morts, ou (place : "au village de Kora"),
     et ceux qui sont partis chercher a manger."""
     more = f", {francais.nombre(gone, 'parti')} chercher à manger" if gone > 0 else ""
-    return f"Famine : {francais.nombre(dead, 'mort')} {place}{more}."
+    return f"Famine : {francais.nombre(dead, 'mort') if dead > 0 else 'aucun mort'} {place}{more}."
 
 
 def summable(text: str) -> bool:
@@ -178,7 +178,7 @@ def merged_text(texts: list[str]) -> str:
     first = texts[0]
     lost = [_FAMINE.match(t) for t in texts]
     if all(lost):
-        return famine_text(sum(int(m.group(1)) for m in lost), sum(int(m.group(3) or 0) for m in lost), lost[0].group(2))
+        return famine_text(sum(int(m.group(1)) for m in lost if m.group(1) != "aucun"), sum(int(m.group(3) or 0) for m in lost), lost[0].group(2))
     nums = [_DIGITS.findall(t) for t in texts]
     if not all(summable(t) for t in texts):
         return first

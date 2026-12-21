@@ -228,6 +228,12 @@ def test_a_dry_year_has_no_flood_and_no_rust(monkeypatch):
         site.data.season = Season.HIVER.value
         villages._turn_season(st, site, band)
         assert heard.count("crue") == floods, (k, heard)
+        # Le risque annonce suit la crise : des la premiere semaine de l'an,
+        # la ou le printemps n'est pas encore arrive.
+        st.clock.week = 5
+        st.world.fill_season(Season.HIVER)
+        assert bool(situations.SPECS["crue"].candidates(st)) == bool(floods)
+        assert bool(situations.SPECS["crue"].risk(st, 1)) == bool(floods)
 
 
 # --- on la voit venir ---------------------------------------------------------------------------
@@ -337,6 +343,37 @@ def test_a_famine_makes_half_of_them_leave_and_no_one_vanishes():
     assert said and f"{row[1]} mort" in said[-1] and "chercher à manger" in said[-1], said
 
 
+def test_a_slow_hunger_makes_people_leave_too():
+    """Joue (2026-12-21) : « Ilta : 22 morts de faim, 1 parti ». Un perdu par
+    semaine : tous mouraient."""
+    st, band = _camp_state(stock=0.0, pop=30)
+    familles.create(st)
+    dead = left = 0
+    for _ in range(10):
+        gone = sim.famine_leave(st, band, 1)
+        population.record_famine(band, st.tick_count, 1 - gone, gone)
+        dead, left, st.tick_count = dead + 1 - gone, left + gone, st.tick_count + 1
+    assert (dead, left) == (5, 5)
+    # La fiche ne dit pas « 0 mort cette semaine ».
+    assert population.famine_line(band, st.tick_count - 1) == "Faim : 1 mort il y a 1 sem., 5 en un an, 5 partis"
+
+
+def test_a_week_when_people_only_leave_is_told(monkeypatch):
+    """Personne ne part sans que le Journal le dise."""
+    st, band = _camp_state(stock=0.0, pop=30)
+    familles.create(st)
+    _winter(st, band)
+    for h in st.world.hexes_in_radius(band.position, 4):
+        st.world.set_exhaustion(h, 0.1)
+    band.famine_dead = [[st.tick_count - 1, 1]]
+    monkeypatch.setattr(sim, "famine_loss", lambda pop, part: 1)
+    monkeypatch.setattr(sim, "famine_leave", lambda state, b, loss: familles.leave(state, b, loss))
+    sim.collect_food(st)
+    assert band.population == 29 and population.famine_gone(band, st.tick_count) == 1
+    said = [e.text for e in st.log.entries if e.text.startswith("Famine")]
+    assert said and "aucun mort" in said[-1] and "1 parti chercher à manger" in said[-1], said
+
+
 def test_the_total_lost_is_still_the_one_foreseen(monkeypatch):
     """Partir ne change pas le compte annonce : le meme nombre de perdus que
     si personne ne partait."""
@@ -356,6 +393,9 @@ def test_famine_lines_add_up_in_the_journal():
     assert a == "Famine : 5 morts dans le clan de Diar, 6 partis chercher à manger."
     b = gamelog.famine_text(1, 0, "dans le clan de Diar")
     assert b == "Famine : 1 mort dans le clan de Diar."
+    c = gamelog.famine_text(0, 1, "dans le clan de Diar")
+    assert c == "Famine : aucun mort dans le clan de Diar, 1 parti chercher à manger."
+    assert gamelog.merged_text([b, c]) == "Famine : 1 mort dans le clan de Diar, 1 parti chercher à manger."
     assert gamelog.merged_text([a, b, gamelog.famine_text(2, 1, "dans le clan de Diar")]) == "Famine : 8 morts dans le clan de Diar, 7 partis chercher à manger."
 
 
@@ -453,6 +493,10 @@ def test_the_seeds_are_asked_for_before_the_famine(monkeypatch):
     assert heard.count("semences") == 1 and not band.famine_dead, "avant le premier mort"
     villages.update(st)
     assert heard.count("semences") == 1, "une fois l'an"
+    st.clock.year, st.clock.week = st.clock.year + 1, 3
+    st.world.fill_season(Season.HIVER)
+    villages.update(st)
+    assert heard.count("semences") == 1, "le même hiver, l'an tourné"
 
 
 def test_the_chief_gives_what_is_missing_as_soon_as_it_is_foreseen(monkeypatch):

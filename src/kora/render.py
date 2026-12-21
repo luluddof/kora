@@ -4640,13 +4640,13 @@ def year_rows(state, band) -> list:
     said = hud_year(state, band)
     if said is None or not said["word"]:
         return []
-    rows = [(f"{francais.maj(said['word'])} jusqu'au prochain printemps : {said['effect']}.", YEAR_COLORS.get(said["kind"], C.lin), "mini")]
+    rows = [(f"{francais.maj(said['word'])} : {said['effect']}", YEAR_COLORS.get(said["kind"], C.lin), "mini")]
     if said["crop"] is not None:
         food, weeks = said["crop"]
-        rows.append((f"Récolte attendue : environ {food} vivres, {francais.nombre(weeks, 'semaine')} pour ce village.", C.lin, "mini"))
+        rows.append((f"Récolte attendue : {food}, soit {francais.nombre(weeks, 'semaine')} de vivres", C.lin, "mini"))
     if said["better"] is not None and not band.village:
         far, cap = said["better"]
-        rows.append((f"L'année est meilleure à {francais.environ(far, 'lieue')} {francais.au_cap(cap)}.", C.lin, "mini"))
+        rows.append((f"Meilleure à {francais.environ(far, 'lieue')} {francais.au_cap(cap)}", C.lin, "mini"))
     return rows
 
 
@@ -4668,6 +4668,8 @@ def season_tip(state, season, calendar, band) -> list:
     if not year:
         rows += late
     rows.append(("Clic : la caméra va sur cette bande", C.braise, "mini"))
+    if year:
+        late.append(("L'année d'une région va d'un printemps au suivant ; elle ne se connaît qu'au printemps. Ailleurs : la bulle du sol.", C.lin, "mini"))
     return theme.more(rows, (late if year else []) + [
         ("Celle de la bande que vous choisissez, sinon celle du chef.", C.lin, "mini"),
         ("Elle avance sur la planète : l'automne et l'hiver partent des pôles, le printemps et l'été "

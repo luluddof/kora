@@ -648,8 +648,9 @@ def draw_village(r, state, ui) -> None:
     # L'annee de la region (annees) : la recolte attendue la compte, sa tuile
     # la dit a la place du sol.
     year = annees.kind(state, site.hex)
-    crop_sub = f"{len(site.data.fields)} champs · " + (
-        f"sol {100 * villages.soil_avg(site):.0f} %" if year == annees.ORDINAIRE else f"{annees.WORDS[year]} {annees.percent(annees.CROP[year])}"
+    crop_sub = (
+        f"{len(site.data.fields)} champs · sol {100 * villages.soil_avg(site):.0f} %" if year == annees.ORDINAIRE
+        else f"{annees.WORDS[year]} : {annees.percent(annees.CROP[year])}"
     )
     step, left = villages.next_step(state, site)
     warriors = sum(a.population for a in armies)

@@ -724,11 +724,13 @@ def famine_line(band, tick: int) -> str:
     "Faim : 1 mort cette semaine, 15 en un an" ; "Faim : 3 morts il y a 4
     sem." (tous la meme semaine ; court : la ligne de la fiche la prend a la
     suite de ce qui vient) ; "" s'il n'y en a pas eu."""
-    dead, ago = famine_dead(band, tick)
+    dead, _ago = famine_dead(band, tick)
     if dead <= 0:
         return ""
+    # Les derniers MORTS : une semaine ou l'on est seulement parti n'en est pas.
+    rows = [r for r in band.famine_dead if tick - r[0] < FAMINE_MEMORY and r[1] > 0]
+    ago = tick - rows[-1][0]
     when = "cette semaine" if ago == 0 else f"il y a {ago} sem."
-    rows = [r for r in band.famine_dead if tick - r[0] < FAMINE_MEMORY]
     last = sum(r[1] for r in rows if r[0] == rows[-1][0])
     gone = famine_gone(band, tick)
     left = f", {francais.nombre(gone, 'parti')}" if gone else ""

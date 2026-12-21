@@ -212,6 +212,13 @@ def bad(state, h) -> bool:
     return kind(state, h) < ORDINAIRE
 
 
+def dry(state, h) -> bool:
+    """L'annee de CE CALENDRIER est maigre ou terrible ici, meme si son
+    printemps n'est pas encore arrive : ce qui aime l'eau (une crue, la
+    rouille) ne vient pas, et ne menace pas."""
+    return kind_in(state, h, state.clock.year) < ORDINAIRE
+
+
 def known_weeks(line, now: Season) -> int:
     """COMBIEN DE SEMAINES A VENIR L'ANNEE EST CONNUE : jusqu'au prochain
     printemps du lieu (now : sa saison ; line : ses saisons a venir,

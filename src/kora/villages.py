@@ -1327,7 +1327,7 @@ def _turn_season(state, site, band) -> None:
     if season is Season.PRINTEMPS:
         sow(state, site, band)
         # Une annee seche n'a pas de crue (annees).
-        if state.world.terrain(site.hex) is _T.VALLEE and state.story_rng.random() < FLOOD_CHANCE and not annees.bad(state, site.hex):
+        if state.world.terrain(site.hex) is _T.VALLEE and state.story_rng.random() < FLOOD_CHANCE and not annees.dry(state, site.hex):
             events.hook(state, "crue", tribe_id=band.tribe_id, band_id=band.id)
     elif season is Season.AUTOMNE:
         harvest(state, site, band)
@@ -1361,8 +1361,11 @@ def update_steps(state):
         if band.stock > 0:
             band.stock *= 1.0 - GRAIN_ROT * rot_mult(state, site)
         batiments.advance_works(state, site, band)
-        if site.data.seed > 0 and site.data.asked != state.clock.year and famine_near(state, site, band):
-            site.data.asked = state.clock.year
+        # Une fois par hiver (joue : a l'automne, puis encore en janvier) :
+        # l'annee du lieu, d'un printemps a l'autre.
+        year = annees.year_at(state, site.hex)
+        if site.data.seed > 0 and site.data.asked != year and famine_near(state, site, band):
+            site.data.asked = year
             if not events.hook(state, "semences", tribe_id=band.tribe_id, band_id=band.id):
                 if not state.tribes[band.tribe_id].is_player and state.story_rng.random() < 0.5:
                     eat_seed(state, band)
