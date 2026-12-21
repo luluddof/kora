@@ -74,11 +74,11 @@ def test_the_advice_to_buy_grain_needs_grain_for_sale():
     assert objectifs.can_buy_grain(st, 1, bsite)
     from src.kora import decisions
     decisions.take(st, 1, "rationner")
-    assert "achetez du grain" in objectifs.village_way_out(st, bsite, buyer)["tip"]
+    assert "achetez du grain" in objectifs.village_way_out(st, bsite, buyer)["tip"].lower()
     seller.stock = 0.0
     assert grain.sellers(st, 1) and grain.quote(st, 1, bsite.id)["why"]
     assert not objectifs.can_buy_grain(st, 1, bsite)
-    assert "achetez du grain" not in objectifs.village_way_out(st, bsite, buyer)["tip"]
+    assert "achetez du grain" not in objectifs.village_way_out(st, bsite, buyer)["tip"].lower()
     assert not any("grain" in t for t in objectifs.village_tips(st, 1))
 
 
