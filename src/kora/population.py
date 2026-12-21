@@ -503,7 +503,11 @@ def mothers(band) -> float:
 def month_drift(band, yearly: float) -> float:
     """La part de gens que la bande gagne par mois, a `yearly` naissances par
     mere et par an, moins les morts en paix (le creux du grenier)."""
-    return (mothers(band) * yearly / MONTHS - deaths_due(band)) / max(1, band.population)
+    if band.kind == "armee" or band.population <= 0:
+        return 0.0
+    _kids, men, women, _elders, young, risk, _new = _read(band)
+    born = young * min(1.0, WIVES * men / women) * yearly / MONTHS if young else 0.0
+    return (born - risk / MILLION) / band.population
 
 
 def deaths_due(band, infants: bool = True) -> float:

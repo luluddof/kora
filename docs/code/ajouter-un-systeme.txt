@@ -761,8 +761,13 @@ La carte du depot (section 4) donne cet ordre en detail.
     (population.ordinary), sans tirage ; lire n'ecrit pas.
   - UNE SEULE REGLE POUR PREVOIR ET POUR FAIRE : les naissances du mois,
     villages.births_due (systems.BIRTHS) ; les morts en paix,
-    population.deaths_due. La prevision des vivres, le creux du grenier,
-    « Croissance : environ N % par an » et le mois lisent les memes.
+    population.deaths_due. La prevision des vivres (bands.forecast),
+    « Croissance : environ N % par an » et le mois lisent les memes. Seul le
+    creux du grenier (villages.food_low) prend les naissances sans aides ni
+    freins (month_drift) : les freins le lisent lui-meme.
+  - Lire les ages en boucle : population._read (une lecture, gardee sur la
+    bande hors de l'etat sauve tant que ses listes sont les memes) ; jamais
+    sum(band.males) dans une boucle de la semaine.
   - Ce qui AIDE les naissances va dans Bonuses.growth, camp_growth ou
     village_growth (borne ensemble a +15 % : villages.BIRTH_HELP) ; ce qui les
     FREINE, dans Bonuses.births (entier). Un frein du village ne descend pas
@@ -1906,7 +1911,7 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   diplo.py               ~1600 lignes
   layout.py              ~1600 lignes
   battle.py              ~1500 lignes
-  villages.py            ~1400 lignes
+  villages.py            ~1500 lignes
   events_data.py         ~1400 lignes
   decisions.py           ~1400 lignes
   render_village.py      ~1400 lignes

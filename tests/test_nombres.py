@@ -1601,7 +1601,8 @@ def test_the_sun_option_says_the_march_cost_like_the_card(monkeypatch):
     from src.kora.events import EVENTS, Instance
     from src.kora.world import offset_to_axial
     # Une plaine, loin de l'equateur (l'hiver y dure plus qu'au sud), en plein
-    # hiver, 30 bouches, la reserve vide.
+    # hiver, 26 bouches, la reserve vide (30 avant le 2026-12-21 : ses voisins
+    # grandissent moins, ils lui prennent moins ; a 30, rester vaut mieux).
     st, play = _play(make_filled_world(40, 24, Terrain.PLAINE, wrap_x=True))
     _no_events(monkeypatch, st)
     band = st.bands[partie_carte.first_player_band(st)]
@@ -1613,8 +1614,8 @@ def test_the_sun_option_says_the_march_cost_like_the_card(monkeypatch):
         _stay(st)
         band.stock = bands.stock_max(band, st)
         sim.tick(st)
-    if band.population > 30:
-        population.kill(band, band.population - 30, population.FAMINE_WEIGHTS)
+    if band.population > 26:
+        population.kill(band, band.population - 26, population.FAMINE_WEIGHTS)
     band.stock = 0.0
     for memo in ("_objectifs", "_forecast_shown", "_winter_plan"):
         st.__dict__.pop(memo, None)

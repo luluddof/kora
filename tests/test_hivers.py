@@ -362,13 +362,19 @@ def test_a_land_in_reach_is_named_and_the_advice_comes_true(monkeypatch):
         assert "99 lieues" not in clean
     finally:
         st.__dict__.pop("_risk_pending", None)
-    # Le conseil suivi : elle passe l'hiver.
+    # Le conseil suivi : elle passe l'hiver, sans mort prevu. La terre est
+    # « juste » (a la limite) et, depuis le 2026-12-21, naitre et mourir se
+    # tirent au hasard : une bouche de plus que prevu coute deux ou trois
+    # morts (8 hasards sur 60 ; 52 sans aucun). Rester en tue une vingtaine.
+    staying = bands.forecast(st, band)["dead"]
     assert bands.set_goto(st, band.id, land["hex"])
+    assert bands.forecast(st, band)["dead"] == 0
     for _ in range(40):
         if not band.path:
             band.order = stay_order()
         sim.tick(st)
-        assert sim.band_hunger(st, band) != "famine"
+    lost = sum(n for _tick, n in band.famine_dead)
+    assert lost <= 3 and staying >= 15, (lost, staying)
 
 
 def test_mid_week_the_token_the_card_the_hover_and_the_tribe_say_the_same_people(monkeypatch):

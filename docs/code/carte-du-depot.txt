@@ -314,8 +314,8 @@ ETAGE 4  les savoirs, les gens
     fonctions : famine_loss, yearly_risk, ordinary, people, bury, sweep,
       year_of, year_months, year_line, counts, shares, fit_men, fit_women,
       men_force, women_force, workers, labor_pop, levable, mothers,
-      deaths_due, grow, add, together, size, leave, join, split, take_men,
-      mix, vanish, settle, sized, kill, record_famine, famine_dead,
+      month_drift, deaths_due, grow, add, together, size, leave, join, split,
+      take_men, mix, vanish, settle, sized, kill, record_famine, famine_dead,
       famine_line, kill_fighters, wound, lose_wounded, die_at, new_year,
       monthly, monthly_steps, from_shares, lines
     constantes : FAMINE_RATE, CLASSES, NAMES, ADULT, ELDER, AGES, MOTHER_END,
@@ -459,7 +459,7 @@ ETAGE 5  LES SYSTEMES
       level_block, set_level, close_route, route_price, preview, monthly,
       monthly_steps, history, last_month, summary, route_text, ai_crafts,
       ai_routes, lines, tech_lines
-    constantes : TEAM, TEAM_POP, MAX_TEAMS, OUTPUT, WORKSHOP, NEED, CAP,
+    constantes : TEAM, TEAM_ADULTS, MAX_TEAMS, OUTPUT, WORKSHOP, NEED, CAP,
       RESERVE_WEEKS, BUY_UP_TO, TRADE_RANGE, LOAD, MAX_LEVEL, CONVOYS_BASE,
       CONVOYS_ROUTES, PRICE_HIGH, PRICE_LOW, PRICE_NONE, IDLE_CLOSE, HISTORY,
       FORAGE_LOSS, FISH_NETS, PAY_KEEP_WEEKS, REVEAL_WIDTH, CRAFTS,

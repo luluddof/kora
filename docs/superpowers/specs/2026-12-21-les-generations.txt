@@ -55,3 +55,68 @@ faim par etapes) n'est donc pas facultatif : sans lui le jeu est trop calme.
   nomade nourrie la moitie ; une region donne au plus 25 % de ses gens par an.
   Depart : 80 gens pour chaque joueur, 50 en moyenne pour les autres.
   Source : l'essai jetable du critique (section 4 des propositions).
+
+
+3. LES AGES : CE QUI EST FAIT ET MESURE (2026-12-21)
+====================================================
+FAIT
+  - population.py est la seule porte : Band.males[a] et Band.females[a],
+    entiers, dans l'etat sauve ; vide = la structure ordinaire, sans tirage.
+    DRIFT, STRUCTURE, demo et growth_acc sont partis. Gestes : grow, add,
+    join, leave, split, take_men, mix, kill, kill_fighters, wound,
+    lose_wounded, die_at, vanish, settle, sized.
+  - Tous ceux qui changeaient Band.population a la main passent par elle
+    (scissions, reunions, combats, evenements, troupes, fondations, revoltes).
+    tests/test_architecture.py le garde. Une troupe a des ages et les
+    rapporte.
+  - Naissances du mois : villages.births_due (systems.BIRTHS), tirees au
+    hasard de la partie. Les aides : +15 % au plus ensemble (BIRTH_HELP). Les
+    freins du village (stabilite, entassement, grenier) ne descendent pas sous
+    0,6 tant qu'on y mange (BIRTH_KEEP) : un village nourri ne se vide pas. Un
+    grenier qui sera vide les coupe ; la famine du mois aussi, comme avant.
+  - Morts en paix chaque mois, par age (DEATHS). Ni nouvelle ni Journal.
+  - Le compte de l'annee par peuple (Tribe.vital) : nes, morts, dont de faim,
+    arrives, partis. A l'ecran, une seule chose neuve : la fleche du nombre de
+    gens et sa bulle (« Vos gens : 162, 6 de plus en un an / 11 nés, 5 morts »).
+  - Le chef meurt a la table de tous (la sienne etait deux a trois fois plus
+    dure), et sa mort ote une personne de son age.
+  - Prevoir = faire : bands.forecast et « Croissance : environ N % par an »
+    lisent births_due et deaths_due. Seul le creux du grenier
+    (villages.food_low) prend les naissances sans aides ni freins (moins d'une
+    bouche sur cent d'ecart d'ici la recolte).
+  - Une vieille partie s'ouvre : ses classes sont reparties sur les ages, les
+    enfants de 0 a 14 ans.
+  - A gens egaux : LEVY_MAX 0,5 (0,7), ACTIVE_NORM 0,75 (0,56), une equipe de
+    metier pour 22 adultes (30 gens « comptes »).
+
+MESURE (sondes de la simulation, graine 23 et copies de deux parties)
+  - Partie neuve, depart inchange : 439 gens, 516 a l'an 11, 660 a l'an 21,
+    806 a l'an 31 (2 % par an), aucun village. Enfants 38-39 %, hommes 29-31,
+    femmes 27-28, anciens 3 a 5. C'est lent : attendu sans les familles du
+    pays ni le nouveau depart.
+  - La partie de l'an 48 (112 villages, 27 533 gens, 54 % d'enfants) : avant,
+    42 922 gens quatre ans apres (+12 % par an) ; maintenant 26 316, puis
+    26 633 deux ans plus tard. Elle stagne le temps que ses enfants
+    grandissent (46 % d'enfants a l'an 54). La faim y tue 3 a 131 personnes par
+    an apres la premiere annee, contre 464 a 759 avant.
+  - A l'ouverture de cette partie : les levees baissent de 13 % a 9,4 % des
+    gens, et remontent (11,8 % a l'an 54) ; les recoltes, de 9 %, reviennent en
+    quatre ans environ.
+  - Le hasard : la prevision donne la moyenne. Un conseil « a la limite » suivi
+    a la lettre (30 personnes) laisse 2 ou 3 morts de faim 8 fois sur 60.
+  - Calcul (136 bandes) : environ 1 ms par semaine sur 236. Les ages d'une
+    bande se lisent une fois (population._read, hors de l'etat sauve).
+
+ESSAIS
+  tests/test_les_ages.py (33). Les anciens essais de faim comptaient sur une
+  bande qui gagnait 26 % de bouches par an : ils les posent maintenant.
+  test_balance (3 sur 5) ne passe pas sans les familles du pays ni le depart a
+  80 gens : laisse tel quel.
+
+RESTE
+  - Reunir avec les familles du pays ; le depart ; les seuils.
+  - Le don « Peuple fecond » ne vaut plus que +15 % de naissances cinq ans :
+    faible, a revoir avec le depart.
+  - La force d'un clan monte un peu (25 a 30 % d'hommes contre 19).
+  - Joue dans la partie pilotee (la barre, sa bulle, l'ecran du village), pas
+    dans l'exe.

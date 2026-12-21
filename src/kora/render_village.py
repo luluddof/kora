@@ -1076,7 +1076,7 @@ def _today(r, state, site, band, rect) -> None:
     # La guerre d'abord : assiege, ses champs ravages, son troupeau vole.
     rows = [(line, WARN) for line in siege.lines(state, site) + ravage.lines(state, site)]
     rows += [
-        (f"Stabilité : {stab:.0f} ({villages.stability_word(stab)}), croissance x{villages.stability_growth(state, band):.2f}".replace(".", ","), GOOD if stab >= 50 else WARN),
+        (f"Stabilité : {stab:.0f} ({villages.stability_word(stab)}), naissances x{villages.stability_growth(state, band):.2f}".replace(".", ","), GOOD if stab >= 50 else WARN),
         (f"Grenier : {francais.nombre(round(know.stock_weeks + villages.store_weeks(state, band)), 'semaine')} de réserve", SOFT),
         (f"Grain gâte : {100 * villages.GRAIN_ROT * villages.rot_mult(state, site):.2f} % par semaine".replace(".", ","), SOFT),
         (_growth_text(villages.year_growth(state, band)), SOFT),
