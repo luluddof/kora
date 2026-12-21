@@ -278,11 +278,15 @@ def _home_hint(state, band, home) -> str:
         return "Aucun chemin ne mène au village d'ici."
     after = home.population + band.population
     lack = after - batiments.housing(site)
-    before, then = home.stock / max(1, home.population), (home.stock + band.stock) / max(1, after)
     said = f"Il va vivre à {places.name(site)} : {francais.nombre(weeks, 'semaine')} de marche, {home.population} → {after} habitants"
-    if round(before) != round(then):
-        said += f", grenier {before:.0f} → {then:.0f} semaines"
+    said += f" ; {_village_low(state, home, [band])}"
     return said + (f" ; il manquera {francais.nombre(lack, 'toit')}." if lack > 0 else ".")
+
+
+def _village_low(state, home, guests) -> str:
+    """ "avant la récolte, il manquera 6 sem. de vivres" : le grenier du
+    village une fois ces clans arrives (villages.low_with)."""
+    return "avant la récolte, " + villages.weeks_left(villages.low_with(state, places.site_of(state, home), home, guests))
 
 
 def merge_hint(state, band) -> str:
@@ -328,6 +332,8 @@ def merge_hint(state, band) -> str:
         parts.append(f"{who(m)} reste à part : en marche, {il} garde son ordre{when}")
     if not parts:
         return ""
+    if keep.village and near + far:
+        parts.append(_village_low(state, keep, near + far))
     return francais.maj(" ; ".join(parts)) + "."
 
 

@@ -1363,8 +1363,8 @@ def _chips_home(state, inst, tribe, band) -> list:
         return []
     after = home.population + band.population
     out = [(f"{home.population} → {after} habitants", "gain")]
-    weeks, then = home.stock / max(1, home.population), (home.stock + band.stock) / after
-    out.append((f"grenier : {weeks:.0f} → {then:.0f} sem.", "perte" if round(then) < round(weeks) else "neutre"))
+    low = villages.low_with(state, places.site_of(state, home), home, [band])
+    out.append((f"avant la récolte, {villages.weeks_left(low)}", "perte" if low < 0 else "neutre"))
     away = points.lieux(state.world, band, home)
     if away > bands.HOME_CALL:
         out.append((f"{francais.lieues(away)} de marche", "neutre"))

@@ -1982,13 +1982,6 @@ def _empty_words(prov: dict) -> str:
     return situations.loss_words(prov) or f"vide dans {francais.environ(prov['out'], 'sem.', 'sem.')}"
 
 
-def _weeks_left(low: float) -> str:
-    """ "il manquera 6 sem. de vivres", "il restera 2 sem. de vivres", "juste
-    de quoi tenir"."""
-    n = max(1, round(abs(low)))
-    return f"il {'manquera' if low < 0 else 'restera'} {n} sem. de vivres" if low < 0 or low >= 0.5 else "juste de quoi tenir"
-
-
 def village_way_out(state, site, band) -> dict:
     """LE GESTE QUI SAUVE UN VILLAGE DE LA FAIM (2026-12-21 ; le testeur :
     « Disette en vue » sans un mot de plus, et le clic n'y menait pas) :
@@ -2002,11 +1995,11 @@ def village_way_out(state, site, band) -> dict:
     crafts = any(n > 0 for cid, n in goods.teams(site).items() if cid != "pecheurs")
     gain = villages.hands_gain(state, site, band) if crafts else 0.0
     hands = "rendez les équipes de métier aux champs" + (f" (récolte +{round(gain)})" if gain >= band.population else "")
-    tip = f"Au plus bas {'dès maintenant' if at <= 0 else f'dans {at} sem.'}, {_weeks_left(low)}."
+    tip = f"Au plus bas {'dès maintenant' if at <= 0 else f'dans {at} sem.'}, {villages.weeks_left(low)}."
     if decisions.status(state, site.tribe_id, "rationner")[0] == "possible":
         saved = villages.low_if_rationed(state, site, band)
         also = f" Équipes de métier aux champs : récolte +{round(gain)}." if gain >= band.population else ""
-        return {"tip": f"{tip} Rationner : {_weeks_left(saved)}.{also} Clic : Rationner.", "action": "dec_open:rationner"}
+        return {"tip": f"{tip} Rationner : {villages.weeks_left(saved)}.{also} Clic : Rationner.", "action": "dec_open:rationner"}
     if decisions.rationing(state, site.tribe_id):
         tip += " On rationne déjà."
     # Les autres gestes, ceux qui se prennent (la bulle ne disait que

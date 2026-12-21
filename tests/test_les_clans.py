@@ -213,6 +213,24 @@ def test_a_clan_near_its_village_can_go_and_live_there():
     assert 2 not in st.bands and home.population >= total - 5
 
 
+def test_the_village_says_what_will_be_missing_with_them():
+    """2026-12-21, mesure : tous les clans appeles au village neuf, 279 gens, puis
+    124 deux ans apres ; la bulle disait « grenier 13 -> 16 semaines »."""
+    st = _tribe()
+    near, home = st.bands[2], st.bands[1]
+    site = villages.site_of(st, home)
+    sim.tick(st)  # le village sait ce que sa cueillette donne (note_forage)
+    near.stock, home.stock = 0.0, 20.0 * home.population
+    alone, with_them = villages.food_low(st, site, home)[1], villages.low_with(st, site, home, [near])
+    assert with_them < alone
+    assert villages.weeks_left(with_them) in orders.hints(st, 2)["merge"]
+    assert villages.weeks_left(with_them) in orders.hints(st, 1)["merge"]
+    # La meme regle que le creux du village une fois qu'ils y vivent.
+    near.fu, near.fv, near.position = home.fu, home.fv, home.position
+    bands.merge_bands(st, 2)
+    assert abs(villages.food_low(st, site, home)[1] - with_them) < 1.0
+
+
 def test_the_screen_follows_the_clan_into_the_village():
     """Joue le 2026-12-21 : le clan entrait au village, et l'ecran choisissait
     un autre clan, au loin."""

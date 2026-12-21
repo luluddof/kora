@@ -381,10 +381,14 @@ Le rapport du testeur : _testeurs/demographie/aveugle/RAPPORT.txt (defauts 1, 2,
   - Honorer un clan tres loin (60 lieues) ne donne qu'un ou deux mois : sa bulle le
     dit ; le geste utile est de le rapprocher, et rien ne le conseille.
   - « Restez » (15 de prestige) ne gagne parfois qu'un an et demi : dit sur la carte.
-  - Un village qui accueille un clan a plus de bouches avant d'avoir plus de champs :
-    joue sur une partie preparee (un village grossi a 110), 45 morts de faim deux ans
-    apres. La carte donne les semaines de grain du jour, pas l'hiver suivant (affaire
-    de la terre).
+  - Un village qui accueille un clan a plus de bouches et pas plus de cueillette :
+    trois clans appeles d'un coup au village neuf (graine 23), 41 morts et 37
+    partis en deux ans. CORRIGE A LA REUNION : la bulle de Reunir et la carte
+    disent le creux d'avant la recolte avec eux (« avant la récolte, il manquera
+    9 sem. de vivres » : villages.low_with), plus les semaines de grain du jour
+    (« grenier 13 -> 16 »), qui rassuraient. Rejoue : le manque annonce est venu.
+  - Le meme joueur, s'il laisse faire, a 172 gens dix ans apres la fondation (85
+    avant la reunion avec la terre) ; s'il appelle tout le monde sans lire, 103.
   - Une carte de fievre deja posee dans une vieille partie garde son vieux delai.
   - L'exe n'est pas construit, ses vraies parties pas essayees : joue dans l'outil
     pilote (la fiche, l'onglet Tribu, la carte, Reunir, la fievre, la fondation, la

@@ -373,7 +373,23 @@ def low_if_rationed(state, site, band) -> float:
     return _low(state, site, band, harvest_in(state, site))[1]
 
 
-def _low(state, site, band, ration: int | None = None) -> tuple[int, float]:
+def low_with(state, site, band, guests) -> float:
+    """Le creux si ces bandes venaient vivre au village des maintenant, leurs
+    vivres au grenier (2026-12-21, mesure : tous les clans appeles au village
+    neuf, 279 gens, 124 deux ans apres ; le jeu disait « grenier 13 -> 16
+    semaines »). Des bouches de plus, pas plus de cueillette : la terre
+    d'alentour donne autant (sim.collect_food_steps)."""
+    return _low(state, site, band, guests=guests)[1]
+
+
+def weeks_left(low: float) -> str:
+    """ "il manquera 6 sem. de vivres", "il restera 2 sem. de vivres", "juste
+    de quoi tenir" : un creux, en mots."""
+    n = max(1, round(abs(low)))
+    return f"il {'manquera' if low < 0 else 'restera'} {n} sem. de vivres" if low < 0 or low >= 0.5 else "juste de quoi tenir"
+
+
+def _low(state, site, band, ration: int | None = None, guests=()) -> tuple[int, float]:
     """LE CREUX avant la recolte : (semaines jusqu'au point le plus bas du
     grenier, semaines de vivres qui resteront alors ; negatif : il en
     manquera, la faim). food_outlook dit ce qui restera LE JOUR de la
@@ -389,18 +405,19 @@ def _low(state, site, band, ration: int | None = None) -> tuple[int, float]:
     pop = max(1, band.population)
     now = state.world.hex_season(site.hex)
     forage = _forage_in(state, site, pop)
+    pop += sum(b.population for b in guests)
     fish = goods.output(state, site, "pecheurs")
     tribe = state.tribes.get(band.tribe_id)
     rationed = max(0, tribe.ration_until - state.tick_count) if tribe is not None else 0
     if ration is not None:
         rationed = max(rationed, ration)
-    cap = stock_max(band, state)
+    cap = stock_max(band, state) * pop / max(1, band.population)
     keep = 1.0 - GRAIN_ROT * rot_mult(state, site)
     # Les semences qui manqueront au printemps : prises au grenier (sow), qui
     # garde SOW_KEEP_WEEKS semaines de vivres.
     lack = max(0.0, SEED * min(MAX_FIELDS, max(1, math.ceil(pop / FIELD_WORKERS))) - site.data.seed)
     meals = harvest_in(state, site) - 1
-    food = low = band.stock
+    food = low = band.stock + sum(b.stock for b in guests)
     week = at = 0
     mouths, drift = float(pop), month_drift(state, band)
     for season, weeks in _to_harvest(state, site):
