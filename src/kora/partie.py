@@ -1610,6 +1610,10 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         decouvert attend qu'elle se refasse (Renderer.week_undone)."""
         self.state.__dict__.pop("_screen_hold", None)
         self.renderer.week_undone()
+        # Les fiches des decisions refaites pendant elle disaient la semaine
+        # suivante (2026-12-21, le testeur : l'alerte « dans 28 sem., il manquera
+        # 3 » et Rationner « dans 27 sem., il manquera 2 », la meme pause).
+        render_decisions.forget_rows(self.state)
 
     def _learnable_news(self) -> None:
         """UN SAVOIR DEVIENT POSSIBLE ET RIEN N'EST A L'ETUDE (2026-12-08,

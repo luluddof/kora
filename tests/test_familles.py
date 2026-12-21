@@ -160,14 +160,14 @@ def _year(st, bid=1) -> int:
     return st.bands[bid].population - had
 
 
-def test_a_fed_camp_grows_by_fifteen_percent_a_nomad_band_by_half():
+def test_a_fed_camp_grows_by_twelve_percent_a_nomad_band_by_half():
     camp = _state(pop=200)
     assert sites.make_camp(camp, 1) is not None
     camp.familles.gens = [4000] * len(camp.familles.gens)
     band = _state(pop=200)
     band.familles.gens = [4000] * len(band.familles.gens)
     a, b = _year(camp), _year(band)
-    assert 26 <= a <= 38 and 11 <= b <= 20, (a, b)
+    assert 20 <= a <= 31 and 8 <= b <= 17, (a, b)
 
 
 def test_families_come_whole_with_both_sexes():
@@ -483,6 +483,8 @@ def test_the_journal_tells_a_notable_group_once_a_season():
     said = [e for e in st.log.entries if "familles du pays" in e.text]
     assert 1 <= len(said) <= 8, [e.text for e in said]
     assert all(e.text.startswith("Des familles du pays ont rejoint ") for e in said)
+    # Un total de plusieurs mois le dit (le testeur : « 19 personnes d'un coup »).
+    assert all(e.text.endswith((" mois.", " en un an.")) for e in said), [e.text for e in said]
     assert not any("Peuple 2" in e.text for e in said), "celles des autres ne le regardent pas"
     for e in said:
         assert nouvelles.verdict(e.text) == nouvelles.JOURNAL, "jamais de nouvelle à l'écran"

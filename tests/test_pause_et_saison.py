@@ -1339,6 +1339,26 @@ def test_an_answer_read_in_the_middle_of_a_week_is_never_kept(monkeypatch):
     assert render.learnable_now(st), "la semaine finie, la vraie réponse"
 
 
+def test_the_decisions_forget_a_week_undone(monkeypatch):
+    """2026-12-21 : les fiches des decisions refaites au milieu d'une semaine
+    que la pause defait disaient la semaine suivante, l'alerte la semaine
+    montree (« dans 28 sem., il manquera 3 » ; « dans 27 sem., il manquera 2 »)."""
+    from src.kora import render_decisions
+    st = _valley()
+    play = _play(st)
+    monkeypatch.setattr(render_decisions, "_row", lambda state, ui, me, did: {"week": state.clock.week, "status": "manque"})
+    render_decisions.forget_rows(st)
+    st.clock.week += 1
+    st.__dict__["_mid_step"] = True
+    ahead = dict(render_decisions._rows(play.renderer, st, play.ui))
+    del st.__dict__["_mid_step"]
+    st.clock.week -= 1
+    play._week_undone()
+    rows = render_decisions._rows(play.renderer, st, play.ui)
+    assert any(row["week"] == st.clock.week + 1 for row in ahead.values())
+    assert all(row["week"] == st.clock.week for row in rows.values()), "la semaine montrée, partout"
+
+
 def test_a_savoir_within_reach_is_said_at_once(monkeypatch):
     """Une partie neuve n'a aucun savoir possible ; les premiers le
     deviennent a la fin de la quatrieme semaine (ici) et rien ne le disait

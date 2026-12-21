@@ -291,6 +291,66 @@ def test_on_n_achete_pas_le_grain_d_un_village_qui_voit_venir_la_disette():
     assert seller.stock < before[1]
 
 
+def _full_and_rationed():
+    """Un vendeur qui a de quoi vendre s'il se prive, et rien s'il mange a sa
+    faim."""
+    st, buyer, bsite, seller, ssite = _two()
+    st.clock.week = 30
+    st.world.fill_season(Season.AUTOMNE)
+    for s in (bsite, ssite):
+        s.data.season, s.data.season_at = Season.AUTOMNE.value, st.tick_count
+        s.data.fields = []
+    ssite.data.forage = {k: 0.72 * seller.population for k in ("printemps", "ete", "automne", "hiver")}
+    seller.stock = 15.0 * seller.population
+    return st, bsite, seller, ssite
+
+
+def test_on_ne_vend_pas_ce_dont_on_se_prive():
+    """2026-12-21, le testeur : il rationnait, son creux paraissait bon, et ses
+    allies emportaient tout ce qu'il epargnait (2831 vivres, puis 14 morts)."""
+    st, bsite, seller, ssite = _full_and_rationed()
+    st.tribes[3].ration_until = st.tick_count + 52
+    assert villages.food_low(st, ssite, seller)[1] > grain.SELL_KEEP, "en se privant, il tient"
+    assert villages.low_unrationed(st, ssite, seller) < grain.SELL_KEEP
+    assert grain.spare(st, 3) == 0
+    had = seller.stock
+    grain.buy(st, 1, bsite.id)
+    assert seller.stock == had
+
+
+def test_une_vente_ne_met_jamais_le_vendeur_en_disette():
+    st, bsite, seller, ssite = _full_and_rationed()
+    ssite.data.forage = {k: 0.95 * seller.population for k in ("printemps", "ete", "automne", "hiver")}
+    seller.stock = 30.0 * seller.population
+    st.tribes[1].money = 1000.0
+    st.bands[bsite.data.band].stock = 0.0
+    sold = grain.spare(st, 3)
+    assert 0 < sold < seller.stock - grain.KEEP_WEEKS * seller.population + 1
+    assert grain.buy(st, 1, bsite.id) == ""
+    assert villages.food_low(st, ssite, seller)[1] >= grain.SELL_KEEP - 1.0
+
+
+def test_qui_se_prive_ne_paie_plus_ses_achats_en_vivres():
+    st, bsite, seller, _ssite = _full_and_rationed()
+    assert goods._can_pay(st, 3) > 0
+    st.tribes[3].ration_until = st.tick_count + 10
+    assert goods._can_pay(st, 3) == 0
+
+
+def test_ceux_qui_campent_au_loin_reviendront_manger():
+    """Le testeur : 39 personnes partent camper pendant une fievre, et l'alerte
+    de la disette s'eteignait."""
+    from src.kora import population
+
+    st, bsite, seller, ssite = _full_and_rationed()
+    before = villages.food_low(st, ssite, seller)[1]
+    population.camp_out(seller, seller.population // 4, st.tick_count + 8)
+    after = villages.food_low(st, ssite, seller)[1]
+    seller.away_until = st.tick_count + 500
+    never = villages.food_low(st, ssite, seller)[1]
+    assert after < never - 2, (before, after, never)
+
+
 # --- la recolte qui deborde du grenier ---------------------------------------------------
 
 

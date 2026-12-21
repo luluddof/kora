@@ -61,7 +61,7 @@ FOOD_PER_HEAD = 40
 # Par an, en milliemes : ce qu'un campement ou un village attire, de ses gens ;
 # ce qu'attire une bande nomade, de cela ; ce qu'un foyer donne, des siens ; ce
 # qui se refait, de ce que la terre porte.
-COME = 150
+COME = 120
 NOMAD = 500
 GIVE = 250
 REGROW = 5
@@ -73,7 +73,7 @@ FAMILY = 4
 # porte et son campement ; un village : au creux d'avant la recolte), et pas de
 # famine depuis tant de semaines.
 FED_WEEKS = 4
-FED_VILLAGE = 2
+FED_VILLAGE = 4
 FAMINE_WEEKS = 26
 # Le Journal : un groupe notable (cette part des gens du lieu, et ce nombre au
 # moins), une fois par saison et par lieu au plus.
@@ -553,11 +553,15 @@ def _tell(state, band, came: int) -> None:
     band.came += came
     if band.came < max(TELL_LEAST, band.population // TELL_SHARE) or state.tick_count - band.came_told < TELL_WEEKS:
         return
-    n, band.came, band.came_told = band.came, 0, state.tick_count
+    # Un total de plusieurs mois : il le dit (2026-12-21, le testeur : « 19
+    # personnes d'un coup » ; elles etaient venues famille par famille).
+    n, band.came, months = band.came, 0, (state.tick_count - band.came_told) // 4
+    since = "un an" if months >= MONTHS else f"{months} mois"
+    band.came_told = state.tick_count
     if is_human(state, band.tribe_id):
         site = site_of(state, band) if band.village else None
         whom = place_name(site) if site is not None else _whose(state, band)
-        note(state, LogKind.POLITIQUE, f"Des familles du pays ont rejoint {whom} : {francais.nombre(n, 'personne')}.", band.position, to=band.tribe_id)
+        note(state, LogKind.POLITIQUE, f"Des familles du pays ont rejoint {whom} : {francais.nombre(n, 'personne')} en {since}.", band.position, to=band.tribe_id)
 
 
 def _whose(state, band) -> str:

@@ -98,7 +98,8 @@ RULES: tuple = (
     (r"s'est dénouée|prend fin\.$|la confédération|^Confédération avec|^Vos confédérés", ECRAN, "un pacte change"),
     (r"vous offrent .* (vivres|sicles)|ont répondu à votre proposition|^Un mariage lie", ECRAN, "un geste d'un autre peuple"),
     (r"ouvrent une route", ECRAN, "un échange qui commence"),
-    (r"^Commerce du mois|achète .* vivres de grain|vous achètent .* vivres de grain", JOURNAL, "chaque mois ; l'écran Commerce"),
+    (r"^Commerce du mois|achète .* vivres de grain", JOURNAL, "chaque mois ; l'écran Commerce"),
+    (r"vous achètent .* vivres de grain", ECRAN, "rare : des vivres quittent votre grenier, contre des sicles"),
     # --- les savoirs, les nombres, l'argent ---------------------------------------------------
     (r"^Nouveau savoir : ", ECRAN, "une seule nouvelle, courte ; un clic ouvre l'arbre"),
     (r"s'arrête : il faut d'abord connaître", ECRAN, "la recherche s'est arrêtée"),

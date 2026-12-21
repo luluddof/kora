@@ -19,7 +19,7 @@ un rechargement ; une vieille partie en a aussi.
 
 LE CHAMP (_field) : chaque annee, des centres au hasard sur la carte (_seeds),
 chacun de bonne ou de mauvaise humeur, dont l'effet s'eteint a RADIUS lieues ;
-la somme, plus la moitie de celle de l'annee d'avant (un peu de suite : deux
+la somme, plus le tiers de celle de l'annee d'avant (un peu de suite : deux
 mauvaises annees de rang arrivent). Compte aux noeuds d'une grille lache, puis
 entre eux en ligne droite : aucun carre ne se voit. LEVELS coupe le champ en
 quatre (mesure : terrible 1 annee sur 25, maigre 1 sur 6, bonne 1 sur 6).
@@ -67,11 +67,11 @@ _ROWS = 2 * RADIUS * 1000 // 1732 + 1
 # Combien de centres couvrent un lieu, en moyenne.
 COVER = 6
 # Le poids de l'annee, et celui de l'annee d'avant.
-NOW, BEFORE = 2, 1
+NOW, BEFORE = 3, 1
 # Les noeuds de la grille : tous les GRID_X (demi-lieues) et GRID_Y rangees.
 GRID_X, GRID_Y = 32, 16
 # Les coupures du champ, en milliemes d'un centre plein.
-LEVELS = (-4300, -1870, 2260)
+LEVELS = (-6080, -2645, 3196)
 _CUTS = tuple(cut * _REACH2 * _REACH2 // 1000 * GRID_X * GRID_Y for cut in LEVELS)
 # Les annees gardees sur le monde (celle-ci, la precedente, une de marge).
 KEEP = 4
@@ -152,7 +152,7 @@ def _node(world, seed: int, year: int, gx: int, gy: int) -> int:
 
 
 def _field(world, seed: int, year: int, col: int, row: int) -> int:
-    """Le champ a ce lieu : l'annee et la moitie de celle d'avant, entre les
+    """Le champ a ce lieu : l'annee et le tiers de celle d'avant, entre les
     quatre noeuds qui l'entourent."""
     x = 2 * col + (row & 1)
     gx, fx = divmod(x, GRID_X)

@@ -9,7 +9,9 @@ Valeurs d'echange (un tresor : money.py) ; ils ne sont pas en guerre.
 
   Combien : de quoi remplir GRAIN_WEEKS semaines de vivres du village, ce
     que le vendeur peut ceder (au-dela de KEEP_WEEKS semaines de reserve
-    dans chacun de ses villages) et ce que le tresor peut payer.
+    dans chacun de ses villages, SELL_KEEP au creux d'avant la recolte, tout le
+    monde mangeant a sa faim) et ce que le tresor peut payer. On ne vend pas le
+    pain dont on se prive (2026-12-21).
   Le prix : plus cher que le marche (money.VPS vivres pour un sicle) :
     un sicle ne donne plus que VPS / (MARKUP + SCARCITY x la part de ce que
     le vendeur a de trop qu'on lui prend + WINTER en hiver) vivres.
@@ -47,6 +49,7 @@ PLAN_MARGIN = 2.0
 PLAN_EVERY = 4
 GRAIN_WEEKS = 8
 KEEP_WEEKS = 10
+SELL_KEEP = 6.0
 MARKUP = 1.5
 SCARCITY = 1.0
 WINTER = 0.5
@@ -105,11 +108,18 @@ def spare(state, seller: int) -> float:
 
 def _can_give(state, band) -> float:
     """Ce qu'un village vendeur cede : au-dela de KEEP_WEEKS semaines ; rien
-    s'il est en disette, ou s'il la voit venir (shortfall : son creux). Le
-    meme filtre pour spare (ce qu'on annonce) et buy (ce qu'on prend)."""
-    if in_dearth(state, band) or shortfall(state, band) > 0:
+    s'il est en disette ; et jamais ce qui ferait descendre son creux sous
+    SELL_KEEP semaines, compte SANS le rationnement (2026-12-21, le testeur : il
+    rationnait, son creux paraissait bon, et ses allies emportaient tout ce
+    qu'il epargnait : 2831 vivres, puis 14 morts). Le meme filtre pour spare (ce
+    qu'on annonce) et buy (ce qu'on prend)."""
+    site = places.site_of(state, band)
+    if site is None or in_dearth(state, band):
         return 0.0
-    return max(0.0, band.stock - KEEP_WEEKS * band.population)
+    most = band.stock - KEEP_WEEKS * band.population
+    if most <= 0:
+        return 0.0
+    return max(0.0, min(most, (villages.low_unrationed(state, site, band) - SELL_KEEP) * band.population))
 
 
 def _near(state, site, seller: int) -> bool:

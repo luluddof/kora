@@ -911,7 +911,20 @@ def _food_spare(state, tribe_id: int) -> list:
     return out
 
 
+SAVING = "l'acheteur garde ses vivres jusqu'à la récolte"
+
+
+def _saves(state, tribe_id: int) -> bool:
+    """Ce peuple se prive (Rationner) : il ne paie plus rien en vivres
+    (2026-12-21, les deux testeurs : des haches achetees au grenier en pleine
+    disette)."""
+    tribe = state.tribes.get(tribe_id)
+    return tribe is not None and state.tick_count < tribe.ration_until
+
+
 def _can_pay(state, tribe_id: int) -> float:
+    if _saves(state, tribe_id):
+        return 0.0
     return sum(max(0.0, b.stock - PAY_KEEP_WEEKS * b.population) for b in _food_spare(state, tribe_id))
 
 
@@ -972,11 +985,12 @@ def _run_pair(state, routes: list) -> None:
             if f[0].importer == payer:
                 f[1] *= cut
                 if f[1] < 0.25:
-                    f[3] = "l'acheteur ne peut pas payer"
+                    f[3] = SAVING if _saves(state, payer) else "l'acheteur ne peut pas payer"
     for r, units, p, why in flows:
         if units < 0.25:
             r.units, r.paid, r.status = 0.0, 0.0, why or "rien ce mois-ci"
-            r.idle += 1
+            # Il se prive jusqu'a la recolte : la route attend, sans se fermer.
+            r.idle += why != SAVING
             continue
         exp, imp = state.tribes[r.exporter], state.tribes[r.importer]
         exp.goods[r.good] = exp.goods.get(r.good, 0.0) - units

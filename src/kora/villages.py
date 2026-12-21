@@ -370,7 +370,15 @@ def food_low(state, site, band) -> tuple[int, float]:
 def low_if_rationed(state, site, band) -> float:
     """Le creux si l'on rationnait des maintenant jusqu'a la recolte (ce que
     Rationner change : l'alerte de la disette le dit)."""
-    return _low(state, site, band, harvest_in(state, site))[1]
+    tribe = state.tribes.get(band.tribe_id)
+    already = tribe.ration_until - state.tick_count if tribe is not None else 0
+    return _low(state, site, band, max(already, harvest_in(state, site)))[1]
+
+
+def low_unrationed(state, site, band) -> float:
+    """Le creux si chacun mangeait sa part entiere : ce que le village a de
+    trop se compte ainsi (grain.py : on ne vend pas ce dont on se prive)."""
+    return _low(state, site, band, 0)[1]
 
 
 def low_with(state, site, band, guests) -> float:
@@ -400,7 +408,9 @@ def _low(state, site, band, ration: int | None = None, guests=()) -> tuple[int, 
     se gate et le grenier qui deborde. La recolte se fait avant le repas de
     sa semaine (turn_seasons) : le dernier repas compte est celui de la
     veille. Les bouches changent chaque mois (month_drift : les naissances et
-    les morts en paix). 0 semaine : le creux est maintenant. Ceux qui DECIDENT le lisent (rationnement, achat de grain, secours du chef, metiers, chantiers et
+    les morts en paix). 0 semaine : le creux est maintenant. ration : tant de
+    semaines de rationnement (None : ce qui est decide) ; guests : des bandes qui
+    viendraient y vivre. Ceux qui DECIDENT le lisent (rationnement, achat de grain, secours du chef, metiers, chantiers et
     levees de l'IA, croissance, la disette en vue de grain.shortfall)."""
     pop = max(1, band.population)
     now = state.world.hex_season(site.hex)
@@ -410,7 +420,7 @@ def _low(state, site, band, ration: int | None = None, guests=()) -> tuple[int, 
     tribe = state.tribes.get(band.tribe_id)
     rationed = max(0, tribe.ration_until - state.tick_count) if tribe is not None else 0
     if ration is not None:
-        rationed = max(rationed, ration)
+        rationed = ration
     cap = stock_max(band, state) * pop / max(1, band.population)
     keep = 1.0 - GRAIN_ROT * rot_mult(state, site)
     # Les semences qui manqueront au printemps : prises au grenier (sow), qui
@@ -420,6 +430,9 @@ def _low(state, site, band, ration: int | None = None, guests=()) -> tuple[int, 
     food = low = band.stock + sum(b.stock for b in guests)
     week = at = 0
     mouths, drift = float(pop), month_drift(state, band)
+    # Ceux qui campent au loin (une fievre) reviendront manger (2026-12-21, le
+    # testeur : 39 partis camper, et l'alerte s'eteignait).
+    away, home = population.camped(band), band.away_until - state.tick_count
     for season, weeks in _to_harvest(state, site):
         if week >= meals:
             break
@@ -428,6 +441,8 @@ def _low(state, site, band, ration: int | None = None, guests=()) -> tuple[int, 
         gain = forage(season) + fish
         for _w in range(min(weeks, meals - week)):
             week += 1
+            if away and week >= home:
+                mouths, pop, cap, away = mouths + away, pop + away, cap * (pop + away) / pop, 0
             food += gain - mouths * (RATION if rationed > 0 else 1.0)
             if (state.tick_count + week) % 4 == 0:
                 mouths += mouths * drift
