@@ -1,6 +1,7 @@
 Kora - La population : des generations (etude et propositions)
 ==============================================================
-Date : 2026-12-20. Statut : PROPOSE (rien n'est code ; a son choix).
+Date : 2026-12-20. Statut : CHOISI le 2026-12-21, ages reels (x1) ; le chantier :
+2026-12-21-les-generations.txt.
 
 Ses mots : "aussi je trouve que la dynamique demographique est pas assez
 realiste envois des agent pour reflechir a la rework".

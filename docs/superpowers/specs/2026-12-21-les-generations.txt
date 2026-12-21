@@ -1,0 +1,57 @@
+Kora - Les generations : les ages et les familles du pays (premier morceau)
+==========================================================================
+Date : 2026-12-21. Statut : EN COURS (branche essai/generations).
+Suite de 2026-12-20-population-generations-propositions.txt.
+
+Son choix (2026-12-21) : "vitesse normal je pense c'est bien car le jeu se
+voudra realiste suffisament" : LES AGES SONT REELS, une annee de jeu fait
+vieillir d'un an.
+
+Ce que ce choix entraine : le monde monte plus lentement (vise : environ 2 750
+gens a l'an 10, 6 000 a l'an 20, 8 000 a l'an 30, 11 500 a l'an 50 ; villages
+medians 75, 90, 130 aux ans 20, 30, 50) et la faim disparait presque tant que la
+terre n'est pas recalee. Le deuxieme morceau (la terre, les mauvaises annees, la
+faim par etapes) n'est donc pas facultatif : sans lui le jeu est trop calme.
+
+
+1. LE CONTRAT ENTRE LES PIECES
+==============================
+  LES AGES (population.py, la seule porte)
+  - Chaque bande garde ses gens par ANNEE DE NAISSANCE et par SEXE, en nombres
+    entiers, dans l'etat sauve (Band). Vide : la structure ordinaire, creee de
+    facon certaine (sans tirage) le jour ou l'on en a besoin.
+  - Band.population reste le nombre lu partout ; il est toujours la somme des
+    ages. Personne n'ecrit Band.population hors de population.py et units.py :
+    un essai le verifie sur le code (tests/test_architecture.py).
+  - Les quatre classes (counts, shares) se LISENT dans les ages : enfants avant
+    15 ans, adultes de 15 a 59, anciens a partir de 60. Leurs lecteurs ne
+    changent pas. Plus de structure vers laquelle on revient (DRIFT supprime).
+  - Les gestes gardent leur nom : grow (des naissances), add (des gens qui
+    arrivent : "enfants", "hommes", "femmes" : de jeunes familles), take_men,
+    kill, kill_fighters, wound, lose_wounded, mix ; s'y ajoutent split (des gens
+    passent d'une bande a l'autre avec leur age) et leave (des gens partent :
+    rend qui est parti). Une troupe a des ages : elle les rapporte.
+
+  LES FAMILLES DU PAYS (un module neuf, familles.py)
+  - Un petit nombre de gens par region, tire de ce que la terre donne, dans
+    l'etat sauve ; il ne parle a la population que par population.add et
+    population.leave. Il marche donc avec l'ancien population.py comme avec le
+    nouveau.
+  - Le joueur le voit dans la bulle du sol, jamais en total du monde.
+  - Qui quitte une bande sans rejoindre personne va dans la reserve de la
+    region : personne ne disparait du monde.
+
+
+2. LES NOMBRES DE DEPART (par an ; a regler par la mesure)
+==========================================================
+  Naissances par femme de 15 a 44 ans : 0,20 nomade, 0,24 au village ; moins
+  s'il reste moins d'un homme pour deux femmes ; les savoirs qui aidaient les
+  naissances (Bonus.growth, village_growth, camp_growth, maison longue) aident
+  toujours, mais bornes ensemble a +15 %.
+  Morts en paix : 0 an 20 % ; 1-4 ans 4,5 % ; 5-14 ans 0,8 % ; 15-44 ans 1,1 % ;
+  45-59 ans 2,8 % ; 60-69 ans 7 % ; 70 ans et plus 16 %.
+  Familles du pays : 12 000 gens sur la planete au depart, portee 48 lieues ;
+  un camp ou un village nourri et en paix gagne au plus 15 % par an, une bande
+  nomade nourrie la moitie ; une region donne au plus 25 % de ses gens par an.
+  Depart : 80 gens pour chaque joueur, 50 en moyenne pour les autres.
+  Source : l'essai jetable du critique (section 4 des propositions).
