@@ -53,6 +53,7 @@ faim par etapes) n'est donc pas facultatif : sans lui le jeu est trop calme.
   Familles du pays : 12 000 gens sur la planete au depart, portee 48 lieues ;
   un camp ou un village nourri et en paix gagne au plus 15 % par an, une bande
   nomade nourrie la moitie ; une region donne au plus 25 % de ses gens par an.
+  (12 % depuis le deuxieme testeur : 4.2).
   Depart : 80 gens pour chaque joueur, 50 en moyenne pour les autres.
   Source : l'essai jetable du critique (section 4 des propositions).
 
@@ -143,7 +144,8 @@ fonction de trois lignes, a remplacer par celle des ages).
     la terre porte, moins les gens des peuples qui y vivent.
 
 4.2 Les arrivees (systems.MONTHLY : familles.monthly)
-  - Une bande demande 15 % de ses gens par an (la moitie pour une bande nomade
+  - Une bande demande 12 % de ses gens par an (15 % d'abord ; le deuxieme testeur :
+    « trop d'arrivees d'inconnus » ; la moitie pour une bande nomade
     sans campement) aux foyers a 48 lieues ou moins ; un foyer donne au plus un
     quart de ses gens par an. Trop demande : chacun recoit la meme part (deux
     passes, l'ordre ne compte pas) ; les derniers gens d'un foyer vont au sort.

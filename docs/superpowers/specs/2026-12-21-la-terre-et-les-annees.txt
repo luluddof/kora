@@ -24,8 +24,10 @@ different, qu'on voit venir, et auxquelles on repond.
     La cueillette souffre moins : cent plantes contre une seule.
   - CERTAINE : elle vient de la graine de la partie et du numero de l'annee,
     en nombres entiers ; aucun tirage, rien dans l'etat sauve. Une vieille
-    partie en a aussi. Un peu de suite : apres une mauvaise annee, 40 chances
-    sur 100 d'une autre (22 sinon). La part du monde en mauvaise annee va de 12 a
+    partie en a aussi. Un peu de suite : apres une mauvaise annee, 33 chances
+    sur 100 d'une autre (17 sinon ; trois mauvaises ou plus : une serie sur dix.
+    D'abord 40 et 22, une serie sur huit : le deuxieme testeur en a eu cinq de
+    suite, ce qui acheve un village). La part du monde en mauvaise annee va de 12 a
     32 % selon l'an.
   - La premiere annee d'une partie n'est jamais maigre ni terrible ; les ans 2 et 3,
     maigres au pis (annees.SOFT_YEARS : un debutant).

@@ -325,6 +325,10 @@ La carte du depot (section 4) donne cet ordre en detail.
     vivres) : la semaine seule ne suffit pas (la semaine se joue par
     morceaux, l'ecran dessine entre deux, la pause fige) (2026-12-04 :
     l'objectif disait 56 gens quand la barre en disait 54).
+  - UNE SEMAINE DEFAITE S'OUBLIE PARTOUT (2026-12-21) : la pause defait la
+    semaine commencee ; une memoire de l'ecran refaite pendant elle (elle n'a
+    pas lu _mid_step) dit la semaine suivante jusqu'a la reprise. Elle se jette
+    dans Play._week_undone (render_decisions.forget_rows en est une).
   - AU MILIEU D'UNE SEMAINE, L'ECRAN DIT LA SEMAINE FINIE (2026-12-08) : a
     la vitesse 5 une semaine se joue en morceaux et l'image se dessine entre
     deux ; la barre et sa bulle, la fiche, la date, le journal et les
@@ -777,6 +781,11 @@ La carte du depot (section 4) donne cet ordre en detail.
   - CE QU'UN GESTE FERA SE DIT AU PIRE MOMENT, pas le jour meme (2026-12-21) :
     faire venir du monde au village dit le creux d'avant la recolte avec eux
     (villages.low_with, weeks_left), jamais « N semaines de grain » du jour.
+  - CE DONT ON SE PRIVE N'EST PAS DE TROP (2026-12-21) : ce qu'un peuple peut
+    vendre, donner ou payer en vivres se compte au creux d'avant la recolte tout
+    le monde mangeant a sa faim (villages.low_unrationed), jamais au creux en
+    rationnant ; qui rationne ne paie plus rien en vivres (goods._saves). Et des
+    vivres qui quittent le grenier du joueur se disent a l'ecran.
   - Ce qui AIDE les naissances va dans Bonuses.growth, camp_growth ou
     village_growth (borne ensemble a +15 % : villages.BIRTH_HELP) ; ce qui les
     FREINE, dans Bonuses.births (entier). Un frein du village ne descend pas
@@ -2014,7 +2023,7 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   chiefs.py              ~1400 lignes
   world.py               ~1400 lignes
   partie_ecrans.py       ~1400 lignes
-  goods.py               ~1300 lignes
+  goods.py               ~1400 lignes
   render_panels.py       ~1200 lignes
   render_menu.py         ~1100 lignes
   ai.py                  ~1100 lignes

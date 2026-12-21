@@ -470,8 +470,8 @@ ETAGE 5  LES SYSTEMES
       CONVOYS_ROUTES, PRICE_HIGH, PRICE_LOW, PRICE_NONE, IDLE_CLOSE, HISTORY,
       FORAGE_LOSS, FISH_NETS, PAY_KEEP_WEEKS, REVEAL_WIDTH, CRAFTS,
       CRAFT_ORDER, GOODS, GOOD_NAMES, GOOD_CRAFT, GOOD_COLORS, GOOD_SOME,
-      FAR_RES, REOPEN_WEEKS, AI_ORDER, EVENT_CONDITIONS, EVENT_EFFECTS,
-      EVENT_TEXTS
+      FAR_RES, REOPEN_WEEKS, SAVING, AI_ORDER, EVENT_CONDITIONS,
+      EVENT_EFFECTS, EVENT_TEXTS
 
   money.py
     L'ARGENT d'un peuple : son tresor et son budget.
@@ -562,9 +562,9 @@ ETAGE 5  LES SYSTEMES
     classes : Oath
     fonctions : stock_weeks, store_weeks, rot_mult, harvest_in, sow_in,
       weeks_to_harvest, note_forage, food_outlook, spare, food_low,
-      low_if_rationed, low_with, weeks_left, granary_growth, growth_mult,
-      births_due, month_drift, year_growth, crowd_share, fever_risk,
-      fever_years, fever_line, crowd_growth, herd_mult, food_mult,
+      low_if_rationed, low_unrationed, low_with, weeks_left, granary_growth,
+      growth_mult, births_due, month_drift, year_growth, crowd_share,
+      fever_risk, fever_years, fever_line, crowd_growth, herd_mult, food_mult,
       winter_famine_mult, yield_mult, wall_parts, defense_parts, defense_mult,
       winter_prestige, loyalty_parts, nearest_village, stability_parts,
       stability, stability_word, stability_growth, fertility, land_profile,
@@ -669,8 +669,8 @@ ETAGE 5  LES SYSTEMES
     fonctions : shortfall, in_dearth, sellers, spare, quote, buy, ai_weekly,
       ai_weekly_steps, tip_lines
     constantes : DEARTH_WEEKS, AI_DEARTH_WEEKS, PLANNED_MARKUP, PLAN_MARGIN,
-      PLAN_EVERY, GRAIN_WEEKS, KEEP_WEEKS, MARKUP, SCARCITY, WINTER,
-      SELL_RELATION, GRATITUDE, MIN_BUY, REACH
+      PLAN_EVERY, GRAIN_WEEKS, KEEP_WEEKS, SELL_KEEP, MARKUP, SCARCITY,
+      WINTER, SELL_RELATION, GRATITUDE, MIN_BUY, REACH
 
   casus.py
     LES CAUSES DE GUERRE et les guerres de soumission.
