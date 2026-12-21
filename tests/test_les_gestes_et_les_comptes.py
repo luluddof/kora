@@ -40,10 +40,11 @@ def _resize(band, n: int) -> None:
         population.kill(band, band.population - n, {"enfants": 1.0})
 
 
-def _camp_with_a_mate(pop: int = 24, mate_pop: int = 22, store: float = 235.0):
+def _camp_with_a_mate(pop: int = 24, mate_pop: int = 22, store: float = 190.0):
     """La bande sur son campement garni, un clan de son peuple sur le meme
     campement (le testeur B : la bande d'Ilta et le clan d'Arli), l'automne :
-    la bande entiere manque de peu, le campement compris."""
+    la bande entiere manque de peu, le campement compris (190 vivres et non
+    235, 2026-12-21 : elle ne gagne plus deux bouches d'ici le printemps)."""
     st, play, band = _autumn()
     st.clock.paused = True
     st.tribes[st.viewer].knowledge.add("huttes")
@@ -167,7 +168,9 @@ def test_a_band_marching_to_hunger_is_told_to_stop_where_it_is():
     from src.kora import situations
     st, play, band = _autumn()
     st.clock.paused = True
-    _resize(band, 26)
+    # 36 et non 26 (2026-12-21) : elle gagnait une bouche sur quatre en un an ;
+    # sur place, 36 passent l'hiver, en marche non.
+    _resize(band, 36)
     _fresh(st)
     assert bands.forecast(st, band)["out"] is None
     far = st.world.canonicalize(Hex(30, 0))

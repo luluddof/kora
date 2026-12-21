@@ -103,7 +103,9 @@ def test_bands_the_people_had_still_count():
 
 
 def test_a_craft_needs_its_knowledge_its_resource_and_hands():
-    st, site, band = _village(res={"argile": (230, 1)})
+    # 160 gens et non 120 (2026-12-21, les ages) : ses adultes, une equipe pour
+    # goods.TEAM_ADULTS, sont ceux d'un vrai village (57 % des gens au plus).
+    st, site, band = _village(res={"argile": (230, 1)}, pop=160)
     assert "Poterie" in goods.add_block(st, site, "potiers")
     st.tribes[1].knowledge.add("poterie")
     assert goods.add_block(st, site, "potiers") == ""
@@ -176,7 +178,7 @@ def test_fishers_feed_the_village():
 def test_a_village_that_lost_people_keeps_the_teams_it_can():
     st, site, band = _village(known=("poterie",), res={"argile": (255, 2)})
     goods.set_teams(st, site, "potiers", 3)
-    band.population = 35
+    band.population = 45
     goods.update(st)
     assert goods.teams_of(site, "potiers") == 1
 

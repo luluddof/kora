@@ -172,6 +172,9 @@ def test_famine_is_announced_weeks_before_the_first_death():
     st = new_game(planets.load("velmire"), setup={"seed": 388728755})
     st.clock.paused = False
     me = st.viewer
+    # Les bouches de sa partie en hiver (2026-12-21, les ages) : sa bande en
+    # gagnait une sur cinq d'ici la ; a 40, elle passe maintenant cet hiver.
+    population.add(next(b for b in st.bands.values() if b.tribe_id == me), 10, "")
     warned = alerted = dead = None
     for _ in range(70):
         sim.tick(st)

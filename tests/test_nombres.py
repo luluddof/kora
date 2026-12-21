@@ -49,9 +49,24 @@ def _autumn():
             break
         _stay(st)
         sim.tick(st)
+    _grown(band, AUTUMN_PEOPLE)
+    band.stock = 10.0 * band.population
     play.selected = band.id
     _frames(play, 2)
     return st, play, band
+
+
+# LES BOUCHES DE LA PARTIE DES TESTEURS. Les bandes grandissaient alors de 26 %
+# par an : 44 gens a l'automne, deux clans de 23 en hiver. Avec les ages
+# (2026-12-21), un peuple gagne moins de 2 % par an : on y remet ces gens, la
+# faim que ces essais jugent en depend.
+AUTUMN_PEOPLE = 44
+HALF_PEOPLE = 23
+
+
+def _grown(band, n: int) -> None:
+    from src.kora import population
+    population.add(band, n - band.population, "")
 
 
 def _no_events(monkeypatch, st):
@@ -399,6 +414,8 @@ def test_mid_week_the_bar_its_bubble_and_the_news_agree(monkeypatch):
     monkeypatch.setattr(theme, "text", spy)
     st, play, band = _autumn()
     _no_events(monkeypatch, st)
+    # La reserve pas pleine : la collecte la change au milieu de la semaine.
+    band.stock = 0.8 * band.stock
     monkeypatch.setattr(play.runner, "budget", lambda dt, spent=None: 0.0)
     st.clock.set_speed(5)
     st.clock.paused = False
@@ -869,12 +886,16 @@ def test_a_new_game_does_not_replay_a_winter_that_is_not_there():
     band = st.bands[partie_carte.first_player_band(st)]
     prov = bands.provisions(st, band)
     assert prov["now"] > prov["need"]
-    # Aucun creux : la reserve monte des la premiere semaine.
-    assert prov["dip_at"] == 0 and prov["low_at"] in (0, prov.get("out")), prov
+    # Aucun creux : la reserve monte des la premiere semaine. Le plus bas est
+    # le jour ou elle se vide, ou la fin du PREMIER hiver, celui du bout de
+    # l'an (2026-12-21, les ages : la bande ne gagne plus 26 % de bouches, sa
+    # reserve passe tout juste cet hiver-la).
+    assert prov["dip_at"] == 0 and prov["low_at"] in (0, prov.get("out"), 52), prov
     play.selected = band.id
     _frames(play, 2)
     shown = _shown(st, band)
-    assert "au plus bas environ" not in shown["fiche"] or prov["low_at"] == 0, shown
+    # Le plus bas d'un hiver a un an d'ici se dit de L'HIVER PROCHAIN.
+    assert "au plus bas environ" not in shown["fiche"] or prov["low_at"] == 0 or shown["fiche"].startswith("L'hiver prochain : "), shown
     if bands.food_verdict(prov) == "loin":
         gauge = next(g for g in render.band_gauges(st, band, band_summary(st, band.id)) if g["label"] == "Vivres")
         assert gauge["color"] == theme.C.lin and gauge["note"].startswith("vide "), gauge
@@ -927,7 +948,11 @@ def test_a_shortage_that_passes_is_said_as_such(monkeypatch):
         # manque a la collecte) ; le creux est sur la fiche. Jamais « dès
         # aujourd'hui » pour un creux qui passe.
         got = re.search(r"Cause : la collecte manque de (\d+) (?:d'ici \d+ sem\.|jusqu'au printemps|jusqu'à la fin de l'hiver|sur un an)", tip)
-        assert got and abs(round(band.stock) - int(got.group(1)) + prov["short"]) <= 2, (tip, prov["short"])
+        # Ou (2026-12-21, moins de bouches) : la collecte donne assez sur un an,
+        # et la reserve pleine en a perdu : le meme compte.
+        lost = re.search(r"Cause : la collecte donne (\d+) de plus sur un an, (\d+) perdus faute de place", tip)
+        gain = -int(got.group(1)) if got else int(lost.group(1)) - int(lost.group(2)) if lost else None
+        assert gain is not None and abs(round(band.stock) + gain + prov["short"]) <= 2, (tip, prov["short"])
         assert "aujourd'hui" not in tip, tip
     else:
         assert "puis remonte (le pays trop cueilli se refait)" in tip and "Creux : " in tip, tip
@@ -953,6 +978,7 @@ def _starving_next_to_the_chief():
             break
         _stay(st)
         sim.tick(st)
+    _grown(band, HALF_PEOPLE), _grown(clan, HALF_PEOPLE)
     band.stock, clan.stock = 300.0, 0.0
     clan.famine_tick = st.tick_count - 1
     population.record_famine(clan, st.tick_count - 1, 2)
@@ -1459,6 +1485,9 @@ def test_the_lean_spring_in_progress_counts_only_its_own_deaths(monkeypatch):
         _stay(st)
         sim.tick(st)
     assert st.world.hex_season(band.position) is Season.HIVER, "la dernière semaine de l'hiver"
+    # Assez de bouches pour que l'hiver SUIVANT tue aussi (2026-12-21 : la
+    # bande n'en gagne plus une sur quatre d'ici la).
+    _grown(band, 56)
     band.stock = 10.0
     prov = bands.forecast(st, band)
     assert prov["out"] is not None and prov["out"] <= 2 and prov["lean_end"] is not None, prov

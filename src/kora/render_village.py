@@ -835,7 +835,7 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
     x0, cw = first[0], last[0] + last[2] - first[0]
     y0 = lay["stores"][1]
     busy = goods.workers(site, band)
-    _section(r, x0, y0, cw, f"MÉTIERS  ·  équipes {goods.total_teams(site)}/{goods.team_cap(band)} (une par {goods.TEAM_POP} habitants, {goods.TEAM} gens chacune)")
+    _section(r, x0, y0, cw, f"MÉTIERS  ·  équipes {goods.total_teams(site)}/{goods.team_cap(band)} (une pour {goods.TEAM_ADULTS} adultes, {goods.TEAM} gens chacune)")
     for cid in goods.CRAFT_ORDER:
         craft = goods.CRAFTS[cid]
         rects = lay["crafts"][cid]

@@ -134,7 +134,7 @@ from src.kora.sim import hex_inspect, inspect_lines  # noqa: E402
 from src.kora.types import stay_order  # noqa: E402
 from src.kora.world import local_winter_weeks  # noqa: E402
 from test_corrections_testeur import _frames  # noqa: E402
-from test_nombres import _autumn, _no_events, _shown, _slot_rows, _stay, _two_lands  # noqa: E402
+from test_nombres import _autumn, _grown, _no_events, _shown, _slot_rows, _stay, _two_lands  # noqa: E402
 
 
 def _said(st, band) -> str:
@@ -221,6 +221,9 @@ def test_a_full_reserve_says_why_it_does_not_last_and_what_helps():
     pleine au maximum, 10 semaines par personne, pour un hiver de 12 ou 13)
     n'etait ecrite que dans l'arbre, sur Fumage et sechage."""
     st, play, band = _autumn()
+    # Les bouches qu'elle avait en hiver (2026-12-21, les ages : elle n'en
+    # gagne plus une sur dix d'ici le printemps).
+    _grown(band, 46)
     band.stock = bands.stock_max(band, st)
     st.__dict__.pop("_objectifs", None)
     st.__dict__.pop("_screen_view", None)

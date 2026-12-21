@@ -37,7 +37,9 @@ def test_la_semaine_de_la_recolte_on_recolte_avant_de_manger():
     sim.tick(st)
     assert st.world.hex_season(site.hex) is Season.AUTOMNE and not site.data.fields, "la récolte est faite"
     assert band.famine_tick < st.tick_count - 1, "personne ne meurt de faim la semaine de la récolte"
-    assert band.population >= pop
+    assert not band.famine_dead and band.tally[2:3] in ([], [0])
+    # Seuls ceux qui meurent en paix ce mois-ci, a leur age (2026-12-21).
+    assert band.population >= pop - 8
 
 
 # --- le creux avant la recolte (G8) ----------------------------------------------------

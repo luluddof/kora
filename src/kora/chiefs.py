@@ -817,18 +817,20 @@ def _deaths(state) -> None:
         if band.leader is None or band.population <= 0:
             continue
         if state.story_rng.random() < _death_risk(state, band.leader):
-            # Il etait l'un des siens : une personne de son age en moins.
-            population.die_at(band, age(state, band.leader))
             leader_dies(state, band, "de vieillesse" if age(state, band.leader) >= 55 else "de maladie")
 
 
-def leader_dies(state, band, cause: str) -> None:
+def leader_dies(state, band, cause: str, counted: bool = False) -> None:
     """Le chef de bande meurt ; un proche le remplace. Si c'etait le chef de
-    la tribu : succession."""
+    la tribu : succession. Il etait l'un des siens : une personne de son age
+    en moins (population.die_at) ; counted : deja parmi les morts comptes
+    (la bataille)."""
     tribe = state.tribes.get(band.tribe_id)
     if tribe is None or band.leader is None:
         return
     dead = band.leader
+    if not counted:
+        population.die_at(band, age(state, dead))
     was_chief = tribe.chief_band == band.id
     if band.notables:
         # Un des anciens du clan prend la tete.
@@ -1021,7 +1023,7 @@ def battle_death(state, band) -> bool:
         return False
     if state.story_rng.random() >= BATTLE_DEATH:
         return False
-    leader_dies(state, band, "au combat")
+    leader_dies(state, band, "au combat", counted=True)
     return True
 
 

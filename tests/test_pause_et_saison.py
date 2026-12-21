@@ -541,7 +541,14 @@ def test_where_there_is_no_winter_the_hunger_is_told_again_a_year_later(monkeypa
     _resume(play)
     band.stock = 10_000.0
     left = partie.HUNGER_REARM_WEEKS - (st.tick_count - warned) - 2
-    assert _run(play, left) == left and not st.clock.paused
+    # Toujours autant de bouches (2026-12-21, les ages : les naissances ne
+    # refont plus en un an une bande que la faim a prise ; a quatre, elle
+    # mange, et son avertissement s'en va).
+    from src.kora import population
+    for _ in range(left):
+        population.add(band, 36 - band.population, "")
+        assert _run(play, 1) == 1 and not st.clock.paused
+    population.add(band, 36 - band.population, "")
     band.stock = 0.0
     assert _run(play, 1) == 1 and not st.clock.paused, "pas avant un an"
     _run(play, 4)

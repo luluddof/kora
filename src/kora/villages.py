@@ -326,8 +326,7 @@ def food_low(state, site, band) -> tuple[int, float]:
     se gate et le grenier qui deborde. La recolte se fait avant le repas de
     sa semaine (turn_seasons) : le dernier repas compte est celui de la
     veille. Les bouches changent chaque mois (month_drift : les naissances et
-    les morts en paix). 0 semaine : le creux est maintenant. Ceux qui DECIDENT le lisent
-    (rationnement, achat de grain, secours du chef, metiers, chantiers et
+    les morts en paix). 0 semaine : le creux est maintenant. Ceux qui DECIDENT le lisent (rationnement, achat de grain, secours du chef, metiers, chantiers et
     levees de l'IA, croissance, la disette en vue de grain.shortfall)."""
     pop = max(1, band.population)
     memo = site.data.forage
@@ -376,28 +375,34 @@ def granary_growth(state, band) -> float:
     return max(0.0, FOOD_LOW_GROWTH * (1.0 + margin / FOOD_SAFE_WEEKS))
 
 
-def growth_mult(state, band, granary: bool = True) -> float:
-    """Ce que les savoirs, le lieu et l'etat d'une bande font a ses
-    naissances (1 : rien). Les aides, +15 % au plus ensemble (BIRTH_HELP) ;
-    les freins du village (instable, entasse, un grenier qui sera court :
-    granary) laissent de quoi remplacer les morts tant qu'on y mange
-    (BIRTH_KEEP) ; le rationnement et les fievres (Bonuses.births), entiers."""
+def _birth_mults(state, band) -> tuple[float, float]:
+    """(les aides, bornees, et les freins du peuple ; les freins du village
+    sans son grenier) : growth_mult."""
     know = _bonus(state, band.tribe_id)
-    helps, brakes = know.growth, know.births
+    helps, soft = know.growth, 1.0
     site = site_of(state, band) if band.village else None
     if site is not None:
         calm = stability_growth(state, band)
         helps *= know.village_growth * batiments.value(site, "maison_longue", "croissance", 1.0) * max(1.0, calm)
         if oath_of(site) == "champs":
             helps *= 1.1
-        soft, fed = min(1.0, calm) * crowd_growth(state, site, band), 1.0
-        if granary:
-            food = granary_growth(state, band)
-            soft, fed = soft * food, min(1.0, food / FOOD_LOW_GROWTH)
-        brakes *= max(BIRTH_KEEP * fed, soft)
+        soft = min(1.0, calm) * crowd_growth(state, site, band)
     elif know.camp_growth != 1.0 and sites.sheltered(state, band):
         helps *= know.camp_growth
-    return min(BIRTH_HELP, helps) * brakes
+    return min(BIRTH_HELP, helps) * know.births, soft
+
+
+def growth_mult(state, band, granary: bool = True) -> float:
+    """Ce que les savoirs, le lieu et l'etat d'une bande font a ses
+    naissances (1 : rien). Les aides, +15 % au plus ensemble (BIRTH_HELP) ;
+    les freins du village (instable, entasse, un grenier qui sera court :
+    granary) laissent de quoi remplacer les morts tant qu'on y mange
+    (BIRTH_KEEP) ; le rationnement et les fievres (Bonuses.births), entiers."""
+    fixed, soft = _birth_mults(state, band)
+    if not granary or not band.village:
+        return fixed * max(BIRTH_KEEP, soft)
+    food = granary_growth(state, band)
+    return fixed * max(BIRTH_KEEP * min(1.0, food / FOOD_LOW_GROWTH), soft * food)
 
 
 def births_due(state, band, granary: bool = True) -> float:
@@ -405,24 +410,29 @@ def births_due(state, band, granary: bool = True) -> float:
     15 a 44 ans (population.mothers). LA MEME REGLE POUR FAIRE ET POUR
     PREVOIR : sim.update_population_steps les fait, la prevision des vivres
     (bands), le creux du grenier et l'ecran les lisent."""
-    who = population.mothers(band)
-    if who <= 0:
+    if band.kind == "armee" or band.population <= 0:
         return 0.0
     rate = population.BIRTHS_VILLAGE if band.village else population.BIRTHS_NOMAD
-    return who * rate * growth_mult(state, band, granary) / population.MONTHS
+    return population.mothers(band) * rate * growth_mult(state, band, granary) / population.MONTHS
 
 
 def month_drift(state, band) -> float:
     """La part de gens qu'un village gagne par mois sans la faim : les
-    naissances moins les morts en paix. Lue par le creux du grenier
-    (food_low) : elle compte donc les naissances sans le frein du grenier, qui
-    lit lui-meme ce creux."""
-    return (births_due(state, band, granary=False) - population.deaths_due(band)) / max(1, band.population)
+    naissances moins les morts en paix. Lue par le creux du grenier (food_low,
+    des centaines de fois par semaine) : elle compte les naissances sans les
+    aides ni les freins (le grenier lit lui-meme ce creux ; les autres
+    changent moins d'une bouche sur cent d'ici la recolte)."""
+    return population.month_drift(band, population.BIRTHS_VILLAGE if band.village else population.BIRTHS_NOMAD)
 
 
 def year_growth(state, band) -> float:
-    """Ce que la bande gagne en un an sans la faim, en % (l'ecran)."""
-    month = (births_due(state, band) - population.deaths_due(band)) / max(1, band.population)
+    """Ce que la bande gagne en un an sans la faim, en % (l'ecran). Les
+    nouveau-nes d'un an : un sur cinq meurt avant le suivant ; compte sur les
+    naissances, et non sur ceux de ce mois-ci (aucun au jour de l'an, deux
+    fois plus en decembre : le nombre affiche sautait)."""
+    born = births_due(state, band)
+    dying = population.deaths_due(band, infants=False) + born * population.yearly_risk(0)
+    month = (born - dying) / max(1, band.population)
     return ((1.0 + month) ** population.MONTHS - 1.0) * 100
 
 

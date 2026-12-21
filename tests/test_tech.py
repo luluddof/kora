@@ -1,10 +1,10 @@
 """Savoirs : l'arbre tient debout, chaque effet affiche agit vraiment."""
 
-from src.kora import learning, tech
+from src.kora import learning, tech, villages
 from src.kora.clock import Clock
 from src.kora.path import astar
 from src.kora.persist import load_game, save_game
-from src.kora.sim import _restore, collect_food, new_game, snapshot, update_exhaustion, update_population, update_prestige
+from src.kora.sim import _restore, collect_food, new_game, snapshot, update_exhaustion, update_prestige
 from src.kora.battle import band_force, side_force
 from src.kora.bands import can_split, split_band, stock_max
 from src.kora.gamestate import GameState
@@ -230,10 +230,9 @@ def test_sowing_lets_camp_land_recover_faster():
 def test_tales_raise_births_and_winter_prestige():
     st, band = _state(known=("conte",), pop=100, stock=1000)
     base, base_band = _state(pop=100, stock=1000)
-    for _ in range(12):
-        update_population(st)
-        update_population(base)
-    assert band.population > base_band.population
+    # Les naissances attendues (2026-12-21) : les vraies se tirent au hasard de
+    # la partie, douze mois ne departagent plus deux bandes.
+    assert villages.births_due(st, band) > 1.03 * villages.births_due(base, base_band) > 0
     st.clock.week = 52
     st.clock.advance_week()
     update_prestige(st)

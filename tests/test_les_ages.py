@@ -293,6 +293,12 @@ def test_a_dead_chief_was_one_of_his_people(monkeypatch):
     after = _all_ages(b)
     gone = [i for i, (x, y) in enumerate(zip(before, after)) if x != y]
     assert b.population == 59 and len(gone) == 1 and abs(gone[0] % population.AGES - 47) <= 3
+    # Tue a la bataille : il est deja parmi les morts comptes ; renverse par
+    # les siens : un mort de plus.
+    chiefs.leader_dies(st, b, "au combat", counted=True)
+    assert b.population == 59
+    chiefs.leader_dies(st, b, "renversé par les siens")
+    assert b.population == 58
     # Le dernier d'une bande ne meurt pas ainsi.
     last = _band(st, 2, 1, 1, 24)
     assert population.die_at(last, 47) == 0 and last.population == 1
@@ -312,6 +318,21 @@ def test_famine_takes_the_weak_first_and_combat_only_men():
 
 
 # --- le grenier : un village nourri ne se vide pas -------------------------------------
+
+
+def test_a_fed_village_never_shrinks_from_its_brakes(monkeypatch):
+    st = _state()
+    vb, site = _village(st, 1, 1, pop=300)
+    # Tout va mal, mais on mange : instable, entasse, le grenier juste vide.
+    monkeypatch.setattr(villages, "food_low", lambda *_a: (4, 0.0))
+    monkeypatch.setattr(villages, "stability", lambda *_a, **_k: 0.0)
+    monkeypatch.setattr(villages, "crowd_share", lambda *_a, **_k: 0.5)
+    assert villages.crowd_growth(st, site, vb) == villages.CROWD_GROWTH_MIN, "bien trop de monde"
+    assert villages.growth_mult(st, vb) == pytest.approx(villages.BIRTH_KEEP)
+    assert 0.0 <= villages.year_growth(st, vb) < 0.8
+    # Il ne mangera plus : la, il se vide.
+    monkeypatch.setattr(villages, "food_low", lambda *_a: (4, -9.0))
+    assert villages.year_growth(st, vb) < -1.0
 
 
 def test_a_short_granary_slows_births_without_emptying_the_village(monkeypatch):

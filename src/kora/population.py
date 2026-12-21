@@ -54,7 +54,10 @@ N'importe pas pygame.
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from functools import lru_cache
+from itertools import accumulate
+from math import sumprod
 from operator import add as _plus, mul as _times
 
 from src.kora import francais
@@ -179,26 +182,23 @@ def _pick(cells, n: int, phase: int, weights=None) -> list[int]:
     left = list(cells)
     out = [0] * len(left)
     while n > 0:
-        mass = list(map(_times, left, weights)) if weights is not None else list(left)
-        total = sum(mass)
+        upto = list(accumulate(left if weights is None else map(_times, left, weights)))
+        total = upto[-1] if upto else 0
         if total <= 0:
             if weights is None:
                 break
             weights = None
             continue
-        seen, done, got = phase % total, 0, 0
-        for i, c in enumerate(mass):
-            if not c:
-                continue
-            seen += n * c
-            upto = seen // total
-            if upto > done:
-                took = min(left[i], upto - done)
-                left[i] -= took
-                out[i] += took
-                got += took
-                done = upto
-        n -= got
+        rank, more = phase % total, 0
+        for _ in range(n):
+            i = bisect_right(upto, rank // n)
+            rank += total
+            if left[i]:
+                left[i] -= 1
+                out[i] += 1
+            else:
+                more += 1
+        n = more
     return out
 
 
@@ -262,14 +262,15 @@ def _dice(band, males, females) -> int:
     """Un nombre tire des gens eux-memes (qui ils sont, combien, dans quelle
     bande) : qui part, qui meurt, sans parti pris. Aucun etat de plus a
     sauver, le meme sur toutes les machines (des entiers)."""
-    x = band.id * 0x9E3779B97F4A7C15 + sum(map(_times, males, _SALT)) + sum(map(_times, females, _SALT[AGES:]))
+    x = band.id * 0x9E3779B97F4A7C15 + sumprod(males, _SALT[:len(males)]) + sumprod(females, _SALT[AGES:AGES + len(females)])
     x &= 0xFFFFFFFFFFFFFFFF
     x = ((x ^ (x >> 30)) * 0xBF58476D1CE4E5B9) & 0xFFFFFFFFFFFFFFFF
     x = ((x ^ (x >> 27)) * 0x94D049BB133111EB) & 0xFFFFFFFFFFFFFFFF
     return x ^ (x >> 31)
 
 
-_SALT = tuple((((a + 1) * 0xD6E8FEB86659FD93) & 0xFFFFFFFFFFFF) | 1 for a in range(2 * AGES))
+# Des poids de 20 bits : leur somme reste un petit entier, vite faite.
+_SALT = tuple((((a + 1) * 0xD6E8FEB86659FD93 >> 24) & 0xFFFFF) | 1 for a in range(2 * AGES))
 
 
 @lru_cache(maxsize=64)
@@ -408,15 +409,32 @@ def year_line(row) -> str:
 # --- lire les gens ----------------------------------------------------------------
 
 
+def _read(band) -> tuple:
+    """Les ages de la bande, lus une fois : (enfants, hommes, femmes, anciens,
+    femmes de moins de MOTHER_END ans, le risque du mois en millioniemes, ceux
+    nes cette annee). Garde sur la bande, hors de l'etat sauve, tant que ses
+    listes sont LES MEMES (elles ne se modifient jamais sur place) : les
+    previsions le demandent des centaines de fois par semaine."""
+    males, females, n = band.males, band.females, band.population
+    seen = band.__dict__.get("_ages_lus")
+    if seen is not None and seen[0] is males and seen[1] is females and seen[2] == n and seen[3] == band.kind:
+        return seen[4]
+    m, f = people(band)
+    kids = sum(m[:ADULT]) + sum(f[:ADULT])
+    men, women = sum(m[ADULT:ELDER]), sum(f[ADULT:ELDER])
+    out = (
+        kids, men, women, max(0, n) - kids - men - women, sum(f[ADULT:MOTHER_END]),
+        sumprod(m, RISK[:len(m)]) + sumprod(f, RISK[:len(f)]), sum(m[:1]) + sum(f[:1]),
+    )
+    band.__dict__["_ages_lus"] = (males, females, n, band.kind, out)
+    return out
+
+
 def _classes(band) -> tuple:
     """(enfants, hommes, femmes, anciens). Une troupe : tous des hommes."""
-    n = max(0, band.population)
     if band.kind == "armee":
-        return 0, n, 0, 0
-    males, females = people(band)
-    kids = sum(males[:ADULT]) + sum(females[:ADULT])
-    men, women = sum(males[ADULT:ELDER]), sum(females[ADULT:ELDER])
-    return kids, men, women, n - kids - men - women
+        return 0, max(0, band.population), 0, 0
+    return _read(band)[:4]
 
 
 def counts(band) -> dict:
@@ -478,22 +496,22 @@ def mothers(band) -> float:
     homme pour deux femmes (aucun homme, aucune naissance). Une troupe : 0."""
     if band.kind == "armee" or band.population <= 0:
         return 0.0
-    males, females = people(band)
-    young = sum(females[ADULT:MOTHER_END])
-    if not young:
-        return 0.0
-    return young * min(1.0, WIVES * sum(males[ADULT:ELDER]) / sum(females[ADULT:ELDER]))
+    _kids, men, women, _elders, young, _risk, _new = _read(band)
+    return young * min(1.0, WIVES * men / women) if young else 0.0
 
 
-def _risk(band) -> int:
-    males, females = people(band)
-    return sum(map(_times, males, RISK)) + sum(map(_times, females, RISK))
+def month_drift(band, yearly: float) -> float:
+    """La part de gens que la bande gagne par mois, a `yearly` naissances par
+    mere et par an, moins les morts en paix (le creux du grenier)."""
+    return (mothers(band) * yearly / MONTHS - deaths_due(band)) / max(1, band.population)
 
 
-def deaths_due(band) -> float:
+def deaths_due(band, infants: bool = True) -> float:
     """Les morts en paix attendus ce mois-ci : la regle que monthly_steps
-    applique et que les previsions lisent (villages.month_drift)."""
-    return _risk(band) / MILLION
+    applique et que les previsions lisent (villages.month_drift). infants
+    False : sans ceux nes cette annee."""
+    *_classes, risk, new = _read(band)
+    return (risk if infants else risk - new * RISK[0]) / MILLION
 
 
 # --- les gestes -------------------------------------------------------------------
@@ -782,7 +800,7 @@ def monthly_steps(state):
             band.wounded = max(0, min(band.wounded - healed, band.population))
         # ON MEURT EN PAIX, selon son age : le nombre attendu, sa fraction au
         # hasard (la partie en tire un nombre par bande), puis qui.
-        risk = _risk(band)
+        risk = _read(band)[5]
         dead = (risk + rng.randrange(MILLION)) // MILLION
         if dead:
             _out(band, dead, RISK + RISK, phase=rng.randrange(risk))

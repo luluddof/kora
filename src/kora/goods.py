@@ -15,7 +15,7 @@ moins), avec un savoir.
   Pecheurs     poisson                    Peche au harpon    vivres, au grenier
 
 Une equipe par gisement (case ou la ressource est la), MAX_TEAMS au plus par
-metier, une equipe par TEAM_POP habitants en tout. Plus la ressource est
+metier, une equipe pour TEAM_ADULTS adultes valides en tout. Plus la ressource est
 riche, plus l'equipe produit ; l'Atelier du village : x1,25. Les gens de
 metier ne sont pas aux champs (bras de la recolte) et chassent moins.
 
@@ -53,7 +53,9 @@ from src.kora.gamestate import note
 from src.kora.bands import stock_max
 
 TEAM = 10
-TEAM_POP = 30
+# Une equipe pour tant d'adultes valides (2026-12-21, les ages : « une par 30
+# habitants » comptait une population de bras, il en fallait 40 en jeu).
+TEAM_ADULTS = 22
 MAX_TEAMS = 3
 # Charges par equipe et par semaine : x (0,5 + richesse), 0,9 a 1,5.
 OUTPUT = 1.0
@@ -340,7 +342,7 @@ def team_cap(band) -> int:
     if band is None:
         return 0
     # Les bras du village (les adultes valides : population.py).
-    return max(0, int(population.labor_pop(band)) // TEAM_POP)
+    return population.workers(band) // TEAM_ADULTS
 
 
 def max_teams(state, site, cid: str) -> int:
@@ -381,7 +383,7 @@ def add_block(state, site, cid: str) -> str:
     if teams_of(site, cid) >= top:
         return f"Tous les gisements sont pris ({top})"
     if total_teams(site) >= team_cap(band):
-        return f"Plus de bras (une équipe par {TEAM_POP} habitants)"
+        return f"Plus de bras (une équipe pour {TEAM_ADULTS} adultes)"
     # Chaque metier ses gens : les potieres et les tisserandes sont des femmes,
     # les tailleurs de silex et les pecheurs des hommes.
     if villages.free_for_craft(state, band, cid) < TEAM:
