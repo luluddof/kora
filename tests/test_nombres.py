@@ -631,16 +631,16 @@ def test_the_attachment_bubble_has_no_decimals_and_no_repeat():
     """0009 du testeur : "le clan obeit a 40.0 et plus... partir sous 20.0",
     puis la definition du lexique qui redisait la meme chose."""
     st, play = _play()
-    band = st.bands[partie_carte.first_player_band(st)]
+    band = st.bands[bands.split_band(st, partie_carte.first_player_band(st))]
     from src.kora import chiefs
     for loy in (80.0, 30.0, 10.0):
-        text = render.attachment_tip(loy, "humeur")
+        band.loyalty = loy
+        text = render.attachment_tip(chiefs.clan_view(st, band))
         rows = theme.with_terms([(text, theme.C.lin, "mini")])
         whole = " ".join(r[0] for r in rows)
         assert not re.search(r"\d\.\d", whole), whole
         assert whole.count("Le chef tout proche") <= 1 and whole.count("de 0 à 100") == 1, whole
         assert whole.count(f"ous {chiefs.OBEY:.0f}") + whole.count(f"ous {chiefs.LEAVE:.0f}") <= 3, whole
-    del band
 
 
 def test_the_goal_does_not_jump_when_alerts_come_and_go(monkeypatch):

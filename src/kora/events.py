@@ -44,6 +44,7 @@ from src.kora import bands as _bands
 from src.kora import chiefdom, chiefs, confed, diplo, draws, familles, goods, places, population, sites, systems, tech, villages
 from src.kora.bands import gain_prestige, max_bands_of, set_goto, split_band, stock_max, tribe_band_count
 from src.kora.path import MOVE_POINTS_PER_WEEK, astar, astar_steps, search_limits
+from src.kora.peoples import civ_of
 from src.kora import guerre
 from src.kora import battle as _battle
 
@@ -121,6 +122,8 @@ class Event:
     deadline: int = 16
     # Options fabriquees a la volee (succession : un choix par candidat).
     special: str = ""
+    # Une question qui n'attend pas (une maladie) : son delai a elle.
+    urgent: bool = False
     # Les saisons ou sa question a un sens (card_weeks) ; vide : celles de ses
     # conditions ("season"), sinon toute l'annee.
     lasts: tuple = ()
@@ -478,7 +481,10 @@ def _cond_no_trade(state, inst, tribe, band, *args) -> bool:
 
 
 def _cond_foreign_near(state, inst, tribe, band, *args) -> bool:
+    """DES NOMADES ETRANGERS pres d'ici (la carte « Des nomades rôdent ») : ni
+    un peuple qui a son village, ni un ancien clan ou un peuple frere."""
     world = state.world
+    civ = civ_of(state, tribe)
     near = [
         b
         for b in state.bands.values()
@@ -486,6 +492,8 @@ def _cond_foreign_near(state, inst, tribe, band, *args) -> bool:
         and b.population > 0
         # La distance d'abord (elle ecarte presque tout le monde), la paix ensuite.
         and points.lieux(world, b, band) <= args[0]
+        and state.tribes[b.tribe_id].settled_at < 0
+        and civ_of(state, state.tribes[b.tribe_id]) != civ
         and not guerre.at_peace(state, b.tribe_id, tribe.id)
     ]
     if not near:
@@ -912,32 +920,11 @@ def _eff_split(state, inst, tribe, band, *args) -> None:
             inst.data["ou"] = _far_words(state, child, spot)
 
 
-def camp_out_count(band, share: float) -> int:
-    """Combien partent camper au loin (camp_out) : une part, au moins un, et
-    jamais tout le village."""
-    if band is None or band.population < 2:
-        return 0
-    return max(1, min(band.population - 1, int(round(band.population * share))))
-
-
-def _eff_camp_out(state, inst, tribe, band, *args) -> None:
-    """Une petite part du village part camper loin des malades (la fievre) :
-    elle n'est plus comptee au village, et revient avec la suite
-    "fievre_retour" (camp_back). Le village ne se coupe pas en deux : pas de
-    bande nouvelle (un peuple fixe ne refait pas de bande nomade)."""
-    n = camp_out_count(band, args[0])
-    if n <= 0:
-        return
-    # Qui part, par age ([hommes, femmes]) : ils reviennent les memes.
-    gone = population.leave(band, n)
-    away = inst.data.get("qui") or [[], []]
-    inst.data["qui"] = [population.together(a, b) for a, b in zip(away, gone)]
-    inst.data["campeurs"] = int(inst.data.get("campeurs", 0)) + n
-
-
 def _eff_camp_back(state, inst, tribe, band, *args) -> None:
-    """Ceux qui campaient au loin reviennent, les memes (une vieille partie
-    n'en gardait que le nombre : des gens comme ceux du village)."""
+    """Ceux qui campaient au loin reviennent (la carte « Ils reviennent du
+    camp » d'une partie d'avant 2026-12-21, qui n'en gardait que le nombre :
+    des gens comme ceux du village ; depuis, ils reviennent seuls,
+    villages.update_steps)."""
     n = int(inst.data.get("campeurs", 0) or 0)
     if n > 0:
         who = inst.data.pop("qui", None)
@@ -1024,7 +1011,6 @@ _BAND_EFFECTS = {
     "goto_far": _eff_goto_far,
     "goto_warm": _eff_goto_warm,
     "split": _eff_split,
-    "camp_out": _eff_camp_out,
     "camp_back": _eff_camp_back,
     "secede": _eff_secede,
     "camp": _eff_camp,
@@ -2118,7 +2104,7 @@ def _options_for(state, inst) -> list[dict]:
         blocked = ""
         for cond in opt.requires:
             if not check(state, inst, cond):
-                blocked = _require_text(cond)
+                blocked = _why_not(state, inst, cond)
                 break
         chips_blocked = [(blocked, "perte")] if blocked else []
         if not blocked:
@@ -2160,12 +2146,22 @@ def light_options(state, inst) -> list[dict]:
         blocked = ""
         for cond in opt.requires:
             if not check(state, inst, cond):
-                blocked = _require_text(cond)
+                blocked = _why_not(state, inst, cond)
                 break
         if not blocked:
             blocked = _void_option(state, inst, opt)
         out.append({"label": _fmt(state, inst, opt.label), "blocked": blocked})
     return out
+
+
+def _why_not(state, inst, cond) -> str:
+    """Pourquoi ce choix est ferme : la raison du systeme (EVENT_WHY), avec ses
+    nombres, sinon _require_text."""
+    fn = extras("EVENT_WHY").get(cond[0])
+    tribe, band = state.tribes.get(inst.tribe_id), _band(state, inst)
+    if fn is not None and tribe is not None and band is not None:
+        return fn(state, inst, tribe, band, *cond[1:])
+    return _require_text(cond)
 
 
 def _require_text(cond) -> str:
@@ -2211,7 +2207,6 @@ EFFECT_TEXT = {
     "goto_far": lambda a: f"la bande part ({a[0]} à {a[1]} lieues)",
     "goto_warm": lambda a: "la bande part vers un hiver plus court",
     "split": lambda a: "une partie de la bande part fonder un clan",
-    "camp_out": lambda a: f"{round(a[0] * 100)} % du village part camper au loin (il reviendra)",
     "camp_back": lambda a: "ceux du camp reviennent au village",
     "secede": lambda a: "le clan quitte la tribu",
     "heir": lambda a: "il devient l'héritier",
@@ -2256,6 +2251,33 @@ def vocabulary() -> tuple[dict, dict, dict]:
                     target[key] = fn
         _VOCAB.append((conds, effects, texts))
     return _VOCAB[0]
+
+
+_EXTRAS: dict = {}
+
+
+def extras(attr: str) -> dict:
+    """CE QU'UN SYSTEME DIT DE SA CARTE AVEC LES NOMBRES DU MOMENT (facultatif,
+    a cote de son vocabulaire) : EVENT_CHIPS, les pastilles d'un effet
+    ((state, inst, tribe, band, *args) -> [(texte, sens)]) ; EVENT_WHY, la
+    raison d'une condition qui manque (-> str)."""
+    if attr not in _EXTRAS:
+        import importlib
+
+        _EXTRAS[attr] = {}
+        for name in systems.EVENT_VOCABULARY:
+            _EXTRAS[attr].update(getattr(importlib.import_module(f"src.kora.{name}"), attr, {}))
+    return _EXTRAS[attr]
+
+
+def _system_chips(state, inst, effect):
+    """Les pastilles qu'un systeme donne a son effet (EVENT_CHIPS) ; None : il
+    n'en donne pas."""
+    fn = extras("EVENT_CHIPS").get(effect[0])
+    tribe, band = state.tribes.get(inst.tribe_id), _band(state, inst)
+    if fn is None or tribe is None or band is None:
+        return None
+    return fn(state, inst, tribe, band, *effect[1:])
 
 
 def effect_kinds() -> set:
@@ -2451,6 +2473,9 @@ def _said(state, inst, effect, chip: bool = False) -> str:
     combien partent camper, combien reviennent, ou va la bande qui part vers
     le soleil (le cap, la marche, l'hiver de la-bas)."""
     kind = effect[0]
+    own = _system_chips(state, inst, effect)
+    if own is not None:
+        return ", ".join(text for text, _tone in own)
     if kind == "goto_warm" and _band(state, inst) is not None:
         target = _warm_of(state, _band(state, inst), effect[1])
         if target is not None:
@@ -2481,16 +2506,10 @@ def _said(state, inst, effect, chip: bool = False) -> str:
         tribe = state.tribes.get(inst.tribe_id)
         if tribe is not None and tribe.learning in tech.TECHS:
             return f"{tech.TECHS[tribe.learning].name} avance de {round(effect[1] * 100)} %"
-    if kind in ("camp_out", "camp_back"):
-        if kind == "camp_out":
-            n = camp_out_count(_band(state, inst), effect[1])
-        else:
-            n = int(inst.data.get("campeurs", 0) or 0)
+    if kind == "camp_back":
+        n = int(inst.data.get("campeurs", 0) or 0)
         if n > 0:
-            many = n > 1
-            if kind == "camp_out":
-                return f"{n} personne{'s' if many else ''} part{'ent' if many else ''} camper au loin (reviendr{'ont' if many else 'a'})"
-            return f"+{n} personne{'s' if many else ''} de retour au village"
+            return f"+{francais.nombre(n, 'personne')} de retour au village"
     said = effect_text(effect)
     band = _band(state, inst)
     if band is not None and "la bande" in said:
@@ -2629,6 +2648,10 @@ def summary_chips(state, inst, opt: Option) -> list[tuple[str, str]]:
                 if march[0] == "split":
                     out.append(Chip(f"un clan de {march[1]['need']}", "neutre", "scinder"))
                 out.extend(march_chips(march[1], march[0]))
+                continue
+            own = _system_chips(state, inst, e)
+            if own is not None:
+                out.extend(own)
                 continue
             text = _chip_text(state, inst, e)
             if text:
@@ -2791,7 +2814,7 @@ def card_weeks(ev, week: int = 0) -> int:
     clique) : un seul choix, son delai a elle ; une question de saison (Event.
     lasts, ou sa condition "season"), jusqu'a la fin de cette saison (week :
     la semaine de l'annee, 0 a 51)."""
-    if len(ev.options) == 1:
+    if len(ev.options) == 1 or ev.urgent:
         return ev.deadline
     most = CARD_PRESSED_WEEKS if ev.deadline < CARD_PRESSED else CARD_WEEKS
     seasons = ev.lasts or next((tuple(c[1:]) for c in ev.conds if c[0] == "season"), ())
@@ -3178,6 +3201,17 @@ def hook(state, name: str, **scope) -> bool:
     return fired
 
 
+def waits_for(state, event_id: str, band_id: int = 0, tribe_id: int = 0) -> bool:
+    """Une carte de ce genre attend une reponse (pour cette bande, ou pour ce
+    peuple)."""
+    if not isinstance(state.events, Book):
+        return False
+    return any(
+        p.event_id == event_id and (not band_id or p.band_id == band_id) and (not tribe_id or p.tribe_id == tribe_id)
+        for p in state.events.pending
+    )
+
+
 def _rival_id(state, tid: int) -> int:
     band = _rival_band(state, tid)
     return band.id if band is not None else 0
@@ -3343,6 +3377,12 @@ def over_reason(state, inst) -> str:
         data = getattr(site, "data", None)
         if data is None or not data.ravage or data.ravager != other:
             return "ils sont partis"
+    if kind == "clan_depart":
+        band = _band(state, inst)
+        if band is None or not chiefs.gains_autonomy(state, band):
+            return "ce clan n'est plus à part"
+        if band.autonomy < 100.0 or _bands.going_home(state, band):
+            return "le clan reste"
     if kind == "semences":
         band = state.bands.get(inst.band_id)
         if band is None or state.tick_count - band.famine_tick > FED_WEEKS:

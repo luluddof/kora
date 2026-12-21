@@ -579,6 +579,12 @@ def leave(state, band, n: int) -> int:
     return gone
 
 
+def camp_lost(state, band) -> None:
+    """Sa bande disparait : ceux qui campaient au loin (population.camp_out)
+    vont au foyer le plus proche, vivants."""
+    settle(state, band, population.camp_lost(band))
+
+
 def settle(state, band, n: int) -> None:
     """n personnes venues de cette bande (elles n'y sont deja plus) vont au
     foyer le plus proche."""
@@ -669,6 +675,21 @@ def line(state, band) -> str:
         year = round(coming(state, band) * MONTHS)
         why = f"environ +{year} par an" if year else "très peu viennent"
     return f"Familles à portée : {n} · {why}"
+
+
+def none_come(state, tid: int) -> str:
+    """POURQUOI PERSONNE N'ARRIVE CHEZ CE PEUPLE, en quelques mots ("" : des
+    familles viennent, ou il n'y en a jamais eu) : plus personne alentour, ou
+    ce qui retient celles de sa plus grosse bande (holds)."""
+    if state.familles is None:
+        return ""
+    bands = sorted((b for b in state.bands.values() if b.tribe_id == tid and b.population > 0 and b.kind != "armee"), key=lambda b: (-b.population, b.id))
+    near = [b for b in bands if around(state, b)]
+    if not near:
+        return "plus personne aux alentours" if bands else ""
+    if any(coming(state, b) > 0 for b in near):
+        return ""
+    return holds(state, near[0])
 
 
 # --- les evenements (events.vocabulary) ------------------------------------------------

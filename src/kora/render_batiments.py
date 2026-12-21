@@ -146,6 +146,21 @@ def gain_text(bid: str, n: int) -> str:
     return " · ".join(parts)
 
 
+def gain_here(state, site, bid: str, n: int) -> str:
+    """gain_text DANS CE VILLAGE : les fievres en annees (villages.fever_years ;
+    2026-12-21 : « fièvres x0,6 → x0,48 » ne disait rien au joueur)."""
+    text = gain_text(bid, n) if n > 1 or bid == "monument" else " · ".join(batiments.effect_lines(bid, 1))
+    now, before = batiments.value_at(bid, "fievres", n), batiments.value_at(bid, "fievres", n - 1) or 1.0
+    band = places.band_of(state, site)
+    if not now or now == before or band is None:
+        return text
+    old, new = villages.fever_years(state, site, band, before), villages.fever_years(state, site, band, now)
+    if not new:
+        return text
+    rest = text.split(" · ")[1:]
+    return " · ".join([f"une fièvre tous les {old} → {new} ans", *rest])
+
+
 SHORT = {
     "logement": "logés", "croissance": "croissance", "stabilite": "stabilité", "reserve": "sem. de réserve",
     "gate": "grain gâté", "vivres": "vivres", "fievres": "fièvres", "defense": "défense", "vue": "vue",
@@ -263,6 +278,22 @@ def _gauges(r, state, site, band, lay, tips) -> None:
            f"{francais.nombre(round(weeks), 'semaine')} · les chantiers se paient en vivres", C.cendre, tips)
 
 
+def _effects_here(state, site, bid: str, n: int) -> list:
+    """Ce que fait le batiment DANS CE VILLAGE : le puits dit la fievre en
+    annees (villages.fever_line), pas en facteur."""
+    out = batiments.effect_lines(bid, n)
+    band = places.band_of(state, site)
+    well = batiments.value_at(bid, "fievres", n)
+    if not well or band is None:
+        return out
+    here = villages.fever_line(state, site, band, well)
+    if not here:
+        return out
+    bare = villages.fever_years(state, site, band, 1.0)
+    told = f"{here} ({bare} sans puits)"
+    return [told if line == batiments.LINES["fievres"](well) else line for line in out]
+
+
 def _card(r, state, site, bid, rects, chosen, job, ui, tips) -> None:
     s = r.screen
     b = batiments.BUILDINGS[bid]
@@ -298,7 +329,7 @@ def _card(r, state, site, bid, rects, chosen, job, ui, tips) -> None:
         theme.bar(s, (tx, line_y + 5, tw - 86, 7), done, C.braise)
         theme.text(s, f"encore {job[1]} sem.", "mini_gras", C.braise, (tx + tw - 80, line_y), 80)
     else:
-        theme.text(s, f"Niv. {nxt} : {gain_text(bid, nxt)}", "mini", (178, 205, 140), (tx, line_y), tw)
+        theme.text(s, f"Niv. {nxt} : {gain_here(state, site, bid, nxt) if bid == 'puits' else gain_text(bid, nxt)}", "mini", (178, 205, 140), (tx, line_y), tw)
     if h >= 62 and st not in ("haut", "chantier"):
         cost = f"{batiments.build_cost(state, site, bid):.0f} vivres · {batiments.build_weeks(site, bid)} sem."
         if b.size:
@@ -324,10 +355,10 @@ def _card(r, state, site, bid, rects, chosen, job, ui, tips) -> None:
     if hover:
         rows = [(batiments.title_of(bid, max(1, n)) + (f" · niveau {n}" if n else " · pas bâti"), C.os, "petit_gras")]
         if n:
-            rows += [(f"  {line}", C.bon) for line in batiments.effect_lines(bid, n)]
+            rows += [(f"  {line}", C.bon) for line in _effects_here(state, site, bid, n)]
         if st not in ("haut",):
             rows.append((f"Niveau {nxt} :", C.lin))
-            rows += [(f"  {line}", (178, 205, 140)) for line in batiments.effect_lines(bid, nxt)]
+            rows += [(f"  {line}", (178, 205, 140)) for line in _effects_here(state, site, bid, nxt)]
             why = batiments.build_block_site(state, site, bid)
             if why:
                 rows.append((why, C.alerte))
@@ -408,7 +439,7 @@ def _detail(r, state, site, band, lay, pick: str, ui) -> None:
             break
         col = C.ocre_jaune if k == n else (C.braise if k == n + 1 else C.cendre)
         need = batiments.needs_for(pick, k)
-        text = gain_text(pick, k) if k > 1 or pick == "monument" else " · ".join(batiments.effect_lines(pick, 1))
+        text = gain_here(state, site, pick, k)
         line = f"{k}. {text}"
         if need and need not in state.tribes[site.tribe_id].knowledge:
             line += f" (il faut {tech_name(need)})"

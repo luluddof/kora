@@ -865,7 +865,7 @@ def _hunt_take(state, tid, _t):
     weeks = lo + (hi - lo) * (0.5 * rich + 0.5 * state.rng.random())
     got = min(weeks * band.population, max(0.0, stock_max(band, state) - band.stock))
     band.stock = min(stock_max(band, state), band.stock + got)
-    hurt = population.kill_fighters(band, max(0, int(state.rng.random() * 3)))
+    hurt = population.kill_fighters(band, max(0, int(state.rng.random() * 3)), population.MISHAP)
     where = site.hex if site is not None else band.position
     _log(state, tid, f"La grande chasse rapporte {got:.0f} vivres" + ((" ; un chasseur ne revient pas." if hurt == 1 else f" ; {hurt} chasseurs ne reviennent pas.") if hurt else "."), where, LogKind.SURVIE)
     return "Les chasseurs reviennent."
@@ -970,7 +970,7 @@ def _scouts_take(state, tid, _t):
         if near <= SCOUTS_CONTACT:
             diplo.make_contact(state, tid, other)
             met.append(state.tribes[other].name)
-    lost = population.kill_fighters(band, int(state.rng.random() * 3))
+    lost = population.kill_fighters(band, int(state.rng.random() * 3), population.MISHAP)
     text = "Les éclaireurs sont revenus : la carte se découvre loin."
     if met:
         text += " Ils ont rencontré les " + ", ".join(met) + "."

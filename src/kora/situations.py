@@ -189,11 +189,12 @@ def _note(state, tid: int, kind, text: str, where=None, detail: str = "") -> Non
         note(state, kind, text, where, to=tid, detail=detail)
 
 
-def _deaths(state, bands, share: float) -> int:
+def _deaths(state, bands, share: float, why: int) -> int:
+    """La part de ces gens qui meurt ; why : de quoi (population.SICK...)."""
     lost = 0
     for b in bands:
         n = min(b.population - 1, max(1, round(b.population * share))) if b.population > 4 else 0
-        lost += population.kill(b, n)
+        lost += population.kill(b, n, why=why)
     return lost
 
 
@@ -280,7 +281,7 @@ class Disette(Spec):
             inst.stage = 1
             _note(state, tid, LogKind.SURVIE, "La disette s'aggrave : la faim tue.")
         if inst.stage >= 1:
-            lost = _deaths(state, bands, 0.02)
+            lost = _deaths(state, bands, 0.02, population.STARVED)
             if lost:
                 _note(state, tid, LogKind.SURVIE, f"La faim : {francais.nombre(lost, 'mort')} ce mois-ci.")
 
@@ -301,7 +302,7 @@ class Disette(Spec):
     def end(self, state, inst):
         tid = next(iter(inst.participants))
         if inst.outcome == "ratee":
-            lost = _deaths(state, _bands(state, tid), 0.05)
+            lost = _deaths(state, _bands(state, tid), 0.05, population.STARVED)
             tribe = state.tribes.get(tid)
             if tribe is not None:
                 tribe.prestige = max(0, tribe.prestige - 10)
@@ -367,7 +368,7 @@ class MalQuiCourt(Spec):
                     inst.radius = min(16, inst.radius + 2)
         share = {0: 0.02, 1: 0.04, 2: 0.01}[min(inst.stage, 2)]
         for t in sorted(inst.participants):
-            lost = _deaths(state, zone_bands(state, inst, t), share)
+            lost = _deaths(state, zone_bands(state, inst, t), share, population.SICK)
             if lost:
                 _note(state, t, LogKind.SURVIE, f"Le mal qui court : {francais.nombre(lost, 'mort')}.")
         months = (state.tick_count - inst.started) // MONTH
@@ -394,7 +395,7 @@ class MalQuiCourt(Spec):
     def end(self, state, inst):
         if inst.outcome == "ratee":
             for tid in sorted(inst.participants):
-                lost = _deaths(state, _bands(state, tid), 0.04)
+                lost = _deaths(state, _bands(state, tid), 0.04, population.SICK)
                 _note(state, tid, LogKind.SURVIE, f"Le mal n'a pas été arrêté à temps : {francais.nombre(lost, 'mort')} de plus.")
 
 
@@ -828,7 +829,7 @@ class MalDesBetes(Spec):
                     join(state, inst, other)
                     _note(state, other, LogKind.SURVIE, "Le mal des bêtes arrive avec les porteurs.")
         for tid in sorted(inst.participants):
-            lost = _deaths(state, _bands(state, tid, village=True), 0.02 if inst.stage == 0 else 0.035)
+            lost = _deaths(state, _bands(state, tid, village=True), 0.02 if inst.stage == 0 else 0.035, population.SICK)
             if lost:
                 _note(state, tid, LogKind.SURVIE, f"Le mal des bêtes : {francais.nombre(lost, 'mort')} dans vos villages.")
         months = (state.tick_count - inst.started) // MONTH
@@ -1357,7 +1358,7 @@ class Revolte(Spec):
             for s in _villages(state, tid):
                 b = _village_band(state, s)
                 if b is not None:
-                    population.kill(b, max(1, round(b.population * 0.02)))
+                    population.kill(b, max(1, round(b.population * 0.02)), why=population.FOUGHT)
             for fam in tribe.families or []:
                 fam["favour"] = max(0.0, fam["favour"] - 10.0)
 

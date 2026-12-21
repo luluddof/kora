@@ -127,17 +127,12 @@ def _signed(v: float) -> str:
 
 
 def _loyalty_bar(r, x, y, w, value, tint):
-    theme.bar(r.screen, (x, y, w, 9), max(0.0, min(100.0, value)) / 100.0, tint, marks=(chiefs.LEAVE / 100.0, chiefs.OBEY / 100.0))
+    theme.bar(r.screen, (x, y, w, 9), max(0.0, min(100.0, value)) / 100.0, tint, marks=(chiefs.OBEY / 100.0, chiefs.FAITHFUL / 100.0))
 
 
-def _mood_color(value: float):
-    if value < chiefs.LEAVE:
-        return C.mauvais
-    if value < chiefs.OBEY:
-        return WARN
-    if value < 60:
-        return C.ocre_jaune
-    return GOOD
+# La regle, au bas de l'onglet : un peuple nomade, un peuple fixe.
+RULE = "Obéit à 40 et plus · indocile de 20 à 40 · sous 20, le clan peut partir. Le chef à 3 lieues : +10 par mois."
+RULE_SETTLED = "À 60 et plus, il ne part pas · dessous, il prépare son départ · sous 40, il n'obéit plus."
 
 
 def tribe_alert(state) -> bool:
@@ -150,7 +145,7 @@ def tribe_alert(state) -> bool:
             if s.kind == "village" and s.tribe_id == state.viewer and places.band_of(state, s) is not None
         )
     return any(
-        b.tribe_id == state.viewer and not chiefs.is_chief_band(state, b) and b.loyalty < chiefs.OBEY
+        b.tribe_id == state.viewer and b.kind != "armee" and not chiefs.is_chief_band(state, b) and chiefs.clan_view(state, b)["risk"] >= 2
         for b in state.bands.values()
     )
 
@@ -302,7 +297,7 @@ def draw_tribe(r, state, layout, ui) -> None:
     if tribe.settled_at >= 0:
         years = max(0, shown_tick(state) - tribe.settled_at) // 52
         since = f"depuis {years} an{'s' if years > 1 else ''}" if years else "depuis cette année"
-        settled = f"Peuple fixé {since} : les nomades s'émancipent"
+        settled = f"Peuple fixé {since} : les clans nomades s'éloignent"
         _text(r, r.tiny, settled, WARN, bx + bw - 24 - r.tiny.size(settled)[0], by + 16)
     _start_bonus_chip(r, state, tribe, bx + bw - 24, by + (2 if tribe.settled_at >= 0 else 16), ui)
     # Les clans.
@@ -342,13 +337,13 @@ def draw_tribe(r, state, layout, ui) -> None:
         if is_heart:
             _text(r, r.tiny, "cœur de la tribu", GOLD, cols["att"], y + 6)
         else:
-            tint = _mood_color(band.loyalty)
-            _loyalty_bar(r, cols["att"], y + 9, 80, band.loyalty, tint)
-            if chiefs.gains_autonomy(state, band):
-                fill = int(80 * min(100.0, band.autonomy) / 100.0)
-                pygame.draw.rect(r.screen, (60, 40, 24), (cols["att"], y + 19, 80, 3))
-                pygame.draw.rect(r.screen, WARN, (cols["att"], y + 19, fill, 3))
-            _text(r, r.tiny, f"{band.loyalty:.0f} {chiefs.mood(state, band)}", tint, cols["att"] + 86, y + 5)
+            # Une barre, un mot, une couleur : le vrai risque (chiefs.risk) ;
+            # et le delai s'il part.
+            clan = chiefs.clan_view(state, band)
+            tint = theme.RISK_COLORS[clan["risk"]]
+            _loyalty_bar(r, cols["att"], y + 9, 40, clan["loyalty"], tint)
+            said = f"{clan['loyalty']:.0f} {clan['word']}" + (f" · {clan['short']}" if clan["short"] else "")
+            _text(r, r.tiny, said, tint, cols["att"] + 45, y + 5)
             if heart is not None:
                 d = points.lieux(state.world, band, heart)
                 _text(r, r.tiny, francais.lieues(d, "ici"), WARN if d > reach else SOFT, cols["dist"], y + 5)
@@ -359,8 +354,12 @@ def draw_tribe(r, state, layout, ui) -> None:
         honor = (ax + 50, y + 2, 64, 20)
         why = chiefs.can_honor(state, band.id)
         items[f"tribe_honor:{band.id}"] = honor
-        if _button(r, honor, "Honorer", on=not why) is False and _hover(honor) and why:
-            ui.setdefault("_tips", []).append(([(why, WARN)], honor[0], honor[1] + 24))
+        _button(r, honor, "Honorer", on=not why)
+        if _hover(honor):
+            # Ce qu'il fera vraiment (chiefs.honor_text) : la bulle de la fiche.
+            tip = [(why, WARN)] if why else [(chiefs.honor_text(state, band), SOFT)]
+            # A gauche du bouton : les onglets de droite couvrent la bulle.
+            ui.setdefault("_tips", []).append((tip, honor[0] - 260, honor[1] + 24))
         heir_rect = (ax + 120, y + 2, 64, 20)
         can_heir = not is_heart and band.leader is not None and tribe.heir != band.leader.pid
         items[f"tribe_heir:{band.id}"] = heir_rect
@@ -387,10 +386,7 @@ def draw_tribe(r, state, layout, ui) -> None:
         _text(r, r.tiny, r._fit(r.tiny, "Les autres clans s'attachent à elle : " + " · ".join(
             f"Clan {francais.de(b.leader.name) if b.leader is not None else str(b.id)} {b.loyalty:.0f}" for b in others), bw - 36), SOFT, bx + 18, dy + 32)
         _text(r, r.tiny, r._fit(r.tiny, "Le détail d'un clan : choisissez-le (Voir, ou sur la carte).", bw - 36), NOTE, bx + 18, dy + 50)
-        tip = "Obéit à 40 et plus, peut partir sous 20. Barre orange : indépendance (à 100, il part)."
-        if tribe.settled_at < 0:
-            tip = "Obéit à 40 et plus · indocile de 20 à 40 · sous 20, le clan peut partir. Le chef à 3 lieues : +10 par mois."
-        _text(r, r.tiny, r._fit(r.tiny, tip, bw - 36), NOTE, bx + 18, by + bh - 20)
+        _text(r, r.tiny, r._fit(r.tiny, RULE if tribe.settled_at < 0 else RULE_SETTLED, bw - 36), NOTE, bx + 18, by + bh - 20)
         for tip in ui.pop("_tips", []):
             _tooltip(r, *tip)
         return
@@ -402,10 +398,11 @@ def draw_tribe(r, state, layout, ui) -> None:
         return
     who = band.leader.name if band.leader is not None else f"bande {band.id}"
     target = chiefs.loyalty_target(state, band)
-    head = f"Clan {francais.de(who)} : attachement {band.loyalty:.0f}, tend vers {target:.0f}"
-    if chiefs.gains_autonomy(state, band):
-        head = f"Clan {francais.de(who)} : {chiefs.autonomy_text(state, band)}"
-    _text(r, r.small, r._fit(r.small, head, bw - 130), WARN if band.autonomy >= chiefs.AUTONOMY_WARN else TEXT, bx + 18, dy + 8)
+    clan = chiefs.clan_view(state, band)
+    head = f"Clan {francais.de(who)} : attachement {clan['loyalty']:.0f}, tend vers {target:.0f}"
+    if clan["when"]:
+        head += f" ; il {clan['when']}"
+    _text(r, r.small, r._fit(r.small, head, bw - 130), theme.RISK_COLORS[clan["risk"]] if clan["risk"] >= 2 else TEXT, bx + 18, dy + 8)
     if band.leader is not None and band.leader.traits:
         tr = " · ".join(chiefs.TRAITS[t].name for t in band.leader.traits if t in chiefs.TRAITS)
         tw = r.tiny.size(tr)[0]
@@ -415,13 +412,6 @@ def draw_tribe(r, state, layout, ui) -> None:
     col_w = (bw - 36) // 2
     shown = 8 if band.notables else 10
     top = dy + 32
-    if chiefs.gains_autonomy(state, band):
-        # Pourquoi il s'eloigne : l'independance gagnee chaque mois.
-        why = "  ;  ".join(f"{v} {label.lower()}" for label, v in chiefs.autonomy_parts(state, band))
-        rate = f"{chiefs.autonomy_rate(state, band):.1f}".replace(".", ",")
-        _text(r, r.tiny, r._fit(r.tiny, f"Indépendance {rate}/mois : {why}", bw - 36), WARN, bx + 18, top)
-        top += 18
-        shown -= 2
     for i, (label, value) in enumerate(parts[:shown]):
         cx = bx + 18 + (i % 2) * col_w
         cy = top + (i // 2) * 16
@@ -444,10 +434,7 @@ def draw_tribe(r, state, layout, ui) -> None:
                     ([(f"Lui confier le clan ({traits}, renommée {person.renown})", SOFT)], rect[0], rect[1] + 24)
                 )
             nx += bwid + 6
-    tip = "Obéit à 40 et plus, peut partir sous 20. Barre orange : indépendance (à 100, il part)."
-    if tribe.settled_at < 0:
-        tip = "Obéit à 40 et plus · indocile de 20 à 40 · sous 20, le clan peut partir. Le chef à 3 lieues : +10 par mois."
-    _text(r, r.tiny, r._fit(r.tiny, tip, bw - 36), NOTE, bx + 18, by + bh - 20)
+    _text(r, r.tiny, r._fit(r.tiny, RULE if tribe.settled_at < 0 else RULE_SETTLED, bw - 36), NOTE, bx + 18, by + bh - 20)
     for tip in ui.pop("_tips", []):
         _tooltip(r, *tip)
 

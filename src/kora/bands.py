@@ -553,7 +553,7 @@ def _shown_key(state: GameState, band: Band) -> tuple:
         state.step, state.tick_count, state.clock.week, band.position, band.fu, band.fv, band.population,
         band.stock, band.leader.pid if band.leader is not None else None,
         # Sa marche : un ordre donne en pause change la prevision.
-        len(band.path), band.path[-1] if band.path else None, band.aim_u, band.aim_v,
+        len(band.path), band.path[-1] if band.path else None, band.aim_u, band.aim_v, band.order.kind,
         # Le campement ou la cache ou elle est (sites.larder_food) : deposer,
         # reprendre en pause change la prevision (2026-12-08, tour 5).
         tuple(systems.parts(systems.LARDER, state, band)),
@@ -1007,6 +1007,9 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
         "lean_end": lean_end, "spring": lean_end,
         "winter": winter_gain, "now": now, "next": now if gain1 is None else gain1, "need": pop0, "cap": round(cap_weeks * pop0), "stock": round(own),
         "walk": len(route), "dip": round(dip), "dip_at": dip_at, "back_at": back_at,
+        # Il va vivre au village, et il y arrive avant la faim : la suite est
+        # au grenier du village (food_verdict).
+        "home": going_home(state, band) and (out is None or out > len(route)),
         # Des lieux trop cueillis la ou elle est (le creux : le pays se refait).
         "worn": any(world.exhaustion(h) < 1.0 for h in place(0)[0]),
         # La reserve du lieu ou elle sera (un campement, une cache : "larder",
@@ -1137,6 +1140,8 @@ def food_verdict(prov: dict | None) -> str:
     loin), "" (pas de prevision)."""
     if prov is None:
         return ""
+    if prov.get("home"):
+        return "tient"
     margin = margin_weeks(prov)
     if prov["out"] is not None and prov["short"] >= 1:
         return "vide" if near(prov, prov["out"]) else "loin"
@@ -1151,7 +1156,7 @@ def tight_later(prov: dict | None) -> bool:
     (l'ete est la pour remplir la reserve), mais jamais "passe l'hiver" en
     vert a cote de "au plus bas 18 vivres" pour 46 bouches (2026-12-08, joue
     sur la sauvegarde du testeur, au printemps)."""
-    return prov is not None and food_verdict(prov) == "tient" and margin_weeks(prov) < TIGHT_WEEKS
+    return prov is not None and not prov.get("home") and food_verdict(prov) == "tient" and margin_weeks(prov) < TIGHT_WEEKS
 
 
 def near(prov: dict, weeks: int) -> bool:
@@ -1368,9 +1373,15 @@ def pursuit_path(state: GameState, band: Band, target: Band) -> list | None:
     son lieu : [ce lieu] (la marche va a son point ; revue du 2026-11-27 :
     un chemin vide arretait la poursuite pour toujours a plus de MEET).
     None : pas de chemin."""
+    return systems.drive(pursuit_path_steps(state, band, target))
+
+
+def pursuit_path_steps(state: GameState, band: Band, target: Band):
+    """pursuit_path en morceaux (loin : 110 ms d'une traite) ; sa valeur est la
+    sienne."""
     world = state.world
     max_cost, max_nodes = search_limits(points.lieux(world, band, target))
-    path = astar(
+    path = yield from astar_steps(
         world,
         band.position,
         target.position,
@@ -1564,6 +1575,9 @@ def _absorb(state: GameState, keep: Band, gone: Band) -> None:
     for path in systems.BAND_MERGE:
         systems.fn(path)(state, keep, gone)
     del state.bands[gone.id]
+    # L'ecran suit le clan choisi la ou il vit maintenant (partie_carte.
+    # refresh_selection) ; pas dans l'etat sauve.
+    state.__dict__.setdefault("_joined", {})[gone.id] = keep.id
     _ai_caches_changed(state)
     for b in state.bands.values():
         if b.order.kind is OrderKind.MARCH_TO_BAND and b.order.target_band_id == gone.id:
@@ -1578,6 +1592,46 @@ def _absorb(state: GameState, keep: Band, gone: Band) -> None:
 # suite, celles un peu plus loin viennent a pied (resolve_joins).
 MERGE_NEAR = 2
 MERGE_CALL = 5
+# ALLER VIVRE AU VILLAGE (2026-12-21) : un clan a tant de lieues d'un de ses
+# villages, sans autre clan autour, y marche et y entre (Reunir). Avant, le
+# village n'accueillait qu'a une lieue, et la raison dite etait fausse (« Les
+# bandes proches sont en marche »).
+HOME_CALL = 8
+
+
+def home_of(state: GameState, band: Band, radius: int | None = None) -> Band | None:
+    """Les habitants du village le plus proche ou cette bande peut aller vivre
+    (a `radius` lieues ; None : partout) ; None : aucun."""
+    if band.village or band.kind == "armee" or band.retreating:
+        return None
+    homes = [
+        (points.lieux(state.world, b, band), b.id)
+        for b in state.bands.values()
+        if b.village and b.tribe_id == band.tribe_id and b.population > 0
+    ]
+    if not homes:
+        return None
+    away, bid = min(homes)
+    return state.bands[bid] if radius is None or away <= radius else None
+
+
+def home_weeks(state: GameState, band: Band, home: Band) -> int | None:
+    """Les semaines de marche jusqu'a ce village (None : pas de chemin)."""
+    path = pursuit_path(state, band, home)
+    if path is None:
+        return None
+    walker = copy.copy(band)
+    walker.path = path
+    walker.aim_u, walker.aim_v = points.point_of(state.world, home)
+    return max(1, len(route_of(state, walker)))
+
+
+def going_home(state: GameState, band: Band) -> bool:
+    """Elle marche vers un de ses villages pour y vivre."""
+    if band.order.kind is not OrderKind.MARCH_TO_BAND or band.village or band.kind == "armee":
+        return False
+    home = state.bands.get(band.order.target_band_id)
+    return home is not None and bool(home.village) and home.tribe_id == band.tribe_id
 
 
 def merge_mates(state: GameState, band: Band, radius: int = MERGE_CALL) -> list:
@@ -1641,6 +1695,13 @@ def merge_bands(state: GameState, band_id: int) -> int:
     for mate in far:
         set_march_to_band(state, mate.id, keep.id)
     walking = [m for m in far if m.order.kind is OrderKind.MARCH_TO_BAND]
+    if walking == [band]:
+        # Elle va vivre au village (home_of) : c'est elle qui marche.
+        if is_human(state, keep.tribe_id):
+            who = f"Le clan {francais.de(band.leader.name)}" if band.leader is not None else "Le clan"
+            weeks = len(route_of(state, band))
+            note(state, LogKind.POLITIQUE, f"{who} prend la route du village pour y vivre ({francais.nombre(max(1, weeks), 'semaine')} de marche).", band.position, to=keep.tribe_id)
+        return 1
     if is_human(state, keep.tribe_id):
         # Des clans qui se reunissent : la vie du peuple ; des troupes : la
         # guerre (log.KIND_RULE).
@@ -1668,7 +1729,9 @@ def merge_plan(state: GameState, band: Band) -> tuple:
     merge_hint : les memes bandes) : (celle qui reste, celles qui la
     rejoignent tout de suite, celles qui viendront a pied, celles qui
     restent a part parce qu'elles marchent sur leur propre ordre :
-    on_its_way ; elles le gardent)."""
+    on_its_way ; elles le gardent). Un clan pres de son village, sans autre
+    clan a prendre, VA Y VIVRE : celle qui reste est le village, et c'est lui
+    qui vient a pied (home_of)."""
     mates = merge_mates(state, band)
     group = {band.id} | {m.id for m in mates}
     away = [m for m in mates if on_its_way(m, group)]
@@ -1680,8 +1743,12 @@ def merge_plan(state: GameState, band: Band) -> tuple:
         keep = home
         mates = [b for b in mates if b is not home] + [band]
     elif not band.village:
-        # Loin de la case, un village ne vient pas : on ne le compte pas.
+        # Loin de la case, un village ne vient pas : on ne le compte pas ;
+        # sans autre clan, c'est la bande qui va au village.
         mates = [b for b in mates if not b.village]
+        home = None if mates else home_of(state, band, HOME_CALL)
+        if home is not None:
+            return home, [], [band], away
     near = [m for m in mates if m.village == 0 and points.lieux(state.world, m, keep) <= MERGE_NEAR]
     if keep is not band and band not in near:
         near.append(band)

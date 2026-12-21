@@ -110,7 +110,7 @@ def _goto(state, tid, band_id, q, r, u=None, v=None):
     if band is None:
         return _out(why)
     if not chiefs.obeys(state, band):
-        return _out(orders.INDOCILE + " : rapprochez le chef ou honorez le clan.")
+        return _out(f"{orders.INDOCILE} : {chiefs.win_back(state, band)}.")
     if band.village:
         return _out("Un village ne bouge pas : formez une bande [S] pour partir.")
     if band.homebound:

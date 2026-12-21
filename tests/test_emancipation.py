@@ -1,7 +1,7 @@
 """Apres le premier village, les clans errants s'eloignent et partent fonder
 des villages de votre souche."""
 
-from src.kora import chiefs, places, sites, tech, villages
+from src.kora import chiefs, events, influence, places, sites, tech, villages
 from src.kora.ai import decide_ai
 from src.kora.clock import Clock
 from src.kora.peoples import culture_of
@@ -36,30 +36,89 @@ def _part(st, band_id, label):
     return next((v for lab, v in chiefs.loyalty_parts(st, st.bands[band_id]) if label in lab), None)
 
 
-def test_after_the_first_village_nomad_clans_grow_independent():
+def test_after_the_first_village_nomad_clans_drift_away_and_their_attachment_says_it():
     nomads = _tribe(settled=False)
+    assert _part(nomads, 3, "Le chef vit au village") is None
     assert chiefs.autonomy_rate(nomads, nomads.bands[3]) == 0.0
     st = _tribe()
     assert st.tribes[1].settled_at == 0
     far, near, village = st.bands[3], st.bands[2], st.bands[1]
-    # Loin des villages et du chef : plus vite ; pres du village : lentement ;
-    # le village lui-meme ne s'emancipe pas.
-    assert chiefs.autonomy_rate(st, far) > chiefs.autonomy_rate(st, near) > 0
+    # Une seule raison, qui grandit avec les annees, moins pres du village.
+    assert _part(st, 3, "Le chef vit au village") == -chiefs.HEART_BASE
+    st.tick_count = 52 * 5
+    now = -(chiefs.HEART_BASE + 5 * chiefs.HEART_YEAR)
+    assert _part(st, 3, "Le chef vit au village depuis 5 ans") == now
+    assert _part(st, 2, "Le chef vit au village depuis 5 ans") == round(now * chiefs.HEART_NEAR, 1)
+    assert _part(st, 1, "Le chef vit au village") is None
+    # Fidele, il ne prepare rien ; detache, d'autant plus qu'il l'est.
+    assert chiefs.autonomy_rate(st, far, chiefs.FAITHFUL) < 0
+    assert 0 < chiefs.autonomy_rate(st, far, 50.0) < chiefs.autonomy_rate(st, far, 10.0)
     assert chiefs.autonomy_rate(st, village) == 0.0
-    st.tick_count = 4
+    far.loyalty = near.loyalty = 45.0
+    st.tick_count += 4
     chiefs.monthly(st)
-    assert far.autonomy > near.autonomy > 0 and village.autonomy == 0.0
-    assert "indépendance" in chiefs.band_lines_extra(st, far)[1]
+    assert far.autonomy >= near.autonomy > 0 and village.autonomy == 0.0
+    assert chiefs.departure_text(st, far).startswith("part dans environ")
+    # Sur sa fiche, la jauge le dit : une chose, un endroit.
+    assert not any("part dans" in line for line in chiefs.band_lines_extra(st, far))
 
 
-def test_a_clan_leaves_when_its_independence_is_full_and_honor_slows_it():
+def test_a_faithful_clan_never_leaves():
+    """Le testeur (2026-12-21) : un clan affiche « 100 fidele » s'en allait."""
     st = _tribe()
     far = st.bands[3]
-    far.autonomy = 60.0
+    far.loyalty, far.autonomy, st.tribes[1].prestige = 100.0, 99.9, 300
+    before = chiefs.loyalty_target(st, far)
+    assert before >= chiefs.FAITHFUL
+    st.tick_count = 4
+    chiefs.monthly(st)
+    assert far.tribe_id == 1 and far.autonomy < 99.9
+    # Le mot ne dit « fidele » que s'il reste : mois apres mois, le clan qui
+    # part avait un autre mot, et son delai.
+    st = _tribe()
+    far = st.bands[3]
+    words = []
+    for month in range(1, 13 * 40):
+        st.tick_count = 4 * month
+        words.append((chiefs.mood(st, far), chiefs.departure_months(st, far)))
+        chiefs.monthly(st)
+        if far.tribe_id != 1:
+            break
+    assert far.tribe_id != 1, "il finit par partir"
+    assert words[-1][0] == "au départ" or words[-1][1] is not None and words[-1][1] <= 1, words[-1]
+    assert all(months is None for word, months in words if word == "fidèle")
+    assert all(word != "fidèle" for word, _m in words[-13 * 3 :])
+
+
+def test_the_delay_said_is_the_delay_lived():
+    """departure_months joue les memes mois que la simulation."""
+    st = _tribe()
+    far = st.bands[3]
+    st.tick_count = 4
+    chiefs.monthly(st)
+    said = chiefs.departure_months(st, far)
+    assert said is not None
+    lived = 0
+    while far.tribe_id == 1 and lived < 13 * 40:
+        lived += 1
+        st.tick_count += 4
+        chiefs.monthly(st)
+    assert abs(lived - said) <= 2, (lived, said)
+
+
+def test_a_clan_leaves_when_it_is_ready_and_honor_wins_time():
+    st = _tribe()
+    far = st.bands[3]
+    far.autonomy, far.loyalty = 60.0, 45.0
     st.tribes[1].prestige = 60
+    effect = chiefs.honor_effect(st, far)
+    text = chiefs.honor_text(st, far)
     assert chiefs.honor(st, 3)
-    assert far.autonomy == 60.0 - chiefs.HONOR_AUTONOMY
-    far.autonomy = 99.5
+    # La bulle disait vrai : ce qu'elle annonce est ce qui se passe.
+    assert (far.loyalty, far.autonomy) == (effect["after"], 60.0 - chiefs.HONOR_AUTONOMY)
+    assert chiefs.departure_months(st, far) in (effect["then"], effect["then"] and effect["then"] + 1), effect
+    assert "45 → 65" in text and "départ : dans " in text and text.count("→") == 2
+    far.autonomy, far.loyalty = 99.5, 30.0
     st.tick_count = 4
     chiefs.monthly(st)
     assert far.tribe_id != 1
@@ -203,7 +262,7 @@ def test_when_the_world_is_full_the_clan_waits_instead_of_bouncing(monkeypatch):
     st = _tribe()
     monkeypatch.setattr(peoples, "MAX_LIVING_TRIBES", 1)
     far = st.bands[3]
-    far.autonomy = 99.5
+    far.autonomy, far.loyalty = 99.5, 40.0
     st.tick_count = 4
     chiefs.monthly(st)
     assert far.tribe_id == 1 and far.autonomy == 100.0 and far.loyalty <= 30.0
@@ -277,7 +336,7 @@ def test_an_emancipated_clan_leaves_to_find_land_away_from_villages():
     st = _tribe()
     far = st.bands[3]
     far.position = offset_to_axial(26, 15)
-    far.autonomy = 99.9
+    far.autonomy, far.loyalty = 99.9, 30.0
     st.tick_count = 4
     chiefs.monthly(st)
     assert far.tribe_id != 1
@@ -356,37 +415,61 @@ def test_a_settled_civilisation_stops_making_tribes():
 
 def test_clans_leave_one_by_one_not_all_the_same_month():
     st = _tribe()
-    st.bands[2].autonomy = 100.0
-    st.bands[3].autonomy = 100.0
+    for bid in (2, 3):
+        st.bands[bid].autonomy, st.bands[bid].loyalty = 100.0, 20.0
     st.tick_count = 4
     chiefs.monthly(st)
     left = [b for b in (st.bands[2], st.bands[3]) if b.tribe_id != 1]
     assert len(left) == 1
+    st.bands[2].loyalty = st.bands[3].loyalty = 20.0
     st.tick_count = 8
     chiefs.monthly(st)
     assert all(b.tribe_id != 1 for b in (st.bands[2], st.bands[3]))
 
 
-def test_an_attached_clan_stays_a_generation_and_an_angry_one_leaves_in_three_years():
+def test_a_clan_we_care_for_stays_a_generation_and_an_angry_one_leaves_in_three_years():
     """DES AGES REELS (2026-12-21) : apres la fondation, les clans ne partent
     plus tous ensemble ; l'attachement fait le rythme, et la fiche le dit."""
+
+    def stays(cared: bool) -> int:
+        st = _tribe()
+        st.story = True
+        near = st.bands[2]
+        for month in range(1, 13 * 40):
+            st.tick_count = 4 * month
+            if cared and near.loyalty < chiefs.FAITHFUL and not chiefs.can_honor(st, 2):
+                chiefs.honor(st, 2)
+            st.tribes[1].prestige = max(st.tribes[1].prestige, 40)
+            influence.note_presence(st)
+            influence.update(st)
+            chiefs.monthly(st)
+            # Il demande a partir (la carte) : sans reponse, il part.
+            asked = next((c for c in events.pending(st) if c.event_id == "clan_depart"), None)
+            if asked is not None and not (cared and asked.band_id == 2):
+                events.choose(st, asked.uid, 0)
+            if near.tribe_id != 1:
+                return month
+        return 13 * 40
+
+    alone, cared = stays(False), stays(True)
+    assert 13 * 5 <= alone <= 13 * 25, alone
+    assert cared >= 13 * 15 and cared > alone * 1.3, (alone, cared)
     st = _tribe()
-    near, far = st.bands[2], st.bands[3]
-    near.loyalty, far.loyalty = 90.0, 90.0
-    assert chiefs.autonomy_months(st, near) >= 13 * 20
-    assert 13 * 5 <= chiefs.autonomy_months(st, far) <= 13 * 12
-    assert ("Attachement 90", "x0,6") in chiefs.autonomy_parts(st, far)
+    far = st.bands[3]
     far.loyalty = 15.0
-    assert 13 * 2 <= chiefs.autonomy_months(st, far) <= 13 * 4
+    st.tribes[1].prestige = 0
+    assert chiefs.departure_months(st, far) <= 13 * 4
 
 
 def test_more_villages_and_disobedience_speed_the_split():
     st = _tribe()
     far = st.bands[3]
-    base = chiefs.autonomy_rate(st, far)
+    far.loyalty = 50.0
+    base = chiefs.departure_months(st, far)
     far.loyalty = 10.0
-    indocile = chiefs.autonomy_rate(st, far)
-    assert indocile > base
+    indocile = chiefs.departure_months(st, far)
+    assert indocile < base
+    target = chiefs.loyalty_target(st, far)
     # Trois villages freres (des peuples de la meme civilisation) : chacun
     # veut le sien.
     for k, col in enumerate((40, 50, 70)):
@@ -397,9 +480,9 @@ def test_more_villages_and_disobedience_speed_the_split():
         st.tribes[new].knowledge |= set(st.tribes[1].knowledge)
         sites.make_camp(st, bid)
         assert villages.found(st, bid) is not None
-    assert chiefs.autonomy_rate(st, far) > indocile * 2
-    labels = [lab for lab, _v in chiefs.autonomy_parts(st, far)]
-    assert any("4 villages" in lab for lab in labels) and any("Indocile" in lab for lab in labels)
+    assert _part(st, 3, "4 villages dans votre civilisation") == -3 * chiefs.HEART_VILLAGE[0]
+    assert chiefs.loyalty_target(st, far) < target
+    assert chiefs.departure_months(st, far) <= indocile
 
 
 def test_a_settled_people_loses_clans_to_their_own_people_not_to_neighbours():
@@ -436,7 +519,7 @@ def test_an_emancipation_in_pieces_is_the_same_as_in_one_go():
     def gone(steps):
         st = _tribe()
         far = st.bands[3]
-        far.autonomy = 99.5
+        far.autonomy, far.loyalty = 99.5, 30.0
         st.tick_count = 4
         gen = chiefs.monthly_steps(st)
         pieces = 0

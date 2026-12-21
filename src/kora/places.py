@@ -58,6 +58,8 @@ class VillageData:
     # Derniere alerte au joueur, derniere annee ou il a ete sollicite.
     alert: int = -1000
     asked: Optional[int] = None
+    # La derniere fievre (villages.fever_risk : pas deux de suite).
+    fever: int = -1000
     # Le siege (siege.py) : semaines d'investissement, le peuple qui assiege.
     siege: int = 0
     besieger: int = 0

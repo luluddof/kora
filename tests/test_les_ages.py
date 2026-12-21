@@ -378,10 +378,70 @@ def test_the_forecast_and_the_month_use_one_rule():
 
 
 def test_the_year_is_counted_and_told_in_one_line():
-    assert population.year_line((14, 9, 2, 4, 0)) == "14 nés, 9 morts (2 de faim), 4 arrivés"
-    assert population.year_line((1, 1, 1, 1, 1)) == "1 né, 1 mort (1 de faim), 1 arrivé, 1 parti"
-    assert population.year_line((0, 3, 0, 0, 0)) == "3 morts"
-    assert population.year_line((0, 0, 0, 0, 0)) == ""
+    line = population.year_line
+    assert line((14, 9, 2, 4, 0)) == "14 nés, 9 morts (2 de faim, 7 de leur belle mort), 4 arrivés"
+    assert line((1, 1, 1, 1, 1)) == "1 né, 1 mort de faim, 1 arrivé, 1 parti"
+    assert line((0, 3, 0, 0, 0)) == "3 morts de leur belle mort"
+    assert line((0, 0, 0, 0, 0)) == ""
+    # LES CAUSES, seulement celles qui ont tue ; un clan entier, a part des
+    # familles ; pourquoi personne ne vient (2026-12-21, le testeur : « 35
+    # morts (24 de faim) », et onze morts sans cause ; « 178 partis »).
+    full = (12, 35, 24, 0, 40, 6, 2, 1, 1, 38)
+    assert line(full) == "12 nés, 35 morts (24 de faim, 6 de fièvre, 2 au combat, 1 par accident, 2 de leur belle mort), 2 partis, 1 clan parti (38 personnes)"
+    assert line((3, 0, 0, 0, 0), "la faim les retient") == "3 nés, aucune famille n'arrive (la faim les retient)"
+    assert line((3, 0, 0, 2, 0), "la faim les retient") == "3 nés, 2 arrivés"
+
+
+def test_every_death_has_its_cause():
+    st = _state()
+    b = _band(st, 1, 1, 90)
+    army = _band(st, 2, 1, 20, 24, kind="armee")
+    army.units = [["guerriers", 20, 0]]
+    population.kill(b, 4, why=population.SICK)
+    population.kill_fighters(b, 2, population.MISHAP)
+    population.kill_fighters(army, 3)
+    population.wound(army, 4)
+    population.lose_wounded(army, 1)
+    population.kill(b, 5)
+    row = population.year_row(st, 1)
+    assert [row[k] for k in (population.DEAD, population.SICK, population.MISHAP, population.FOUGHT)] == [15, 4, 2, 4]
+
+
+def test_a_clan_that_leaves_is_a_clan_not_families():
+    st = _state()
+    b, c = _band(st, 1, 1, 90), _band(st, 2, 1, 40, 22)
+    st.tribes[2] = Tribe(2, "Sannar", 10, False)
+    population.sweep(st)
+    population.grow(c, 3)
+    population.leave(b, 2)
+    population.change_people(st, c, 2)
+    assert population.year_line(population.year_row(st, 1)) == "3 nés, 2 partis, 1 clan parti (43 personnes)"
+    row = population.year_row(st, 2)
+    assert row[population.CAME] == 43 and c.tribe_id == 2 and c.apart == st.tick_count
+    year = population.year_of(st, 1)
+    assert year[0] - year[1] + year[3] - year[4] == b.population - 130
+
+
+def test_those_who_camp_away_have_neither_left_nor_arrived():
+    """Le testeur : la fievre, « 10 partis » puis « 10 arrives »."""
+    st = _state()
+    b = _band(st, 1, 1, 100)
+    population.sweep(st)
+    st.tick_count += 4
+    ages = population.people(b)
+    assert population.camp_out(b, 20, st.tick_count + 8) == 20
+    assert b.population == 80 and population.camped(b) == 20
+    assert population.year_of(st, 1) == (0, 0, 0, 0, 0)
+    chiefs.ensure(st)
+    acc = next(a for a in render._hud_accounts(st) if a["key"] == "gens")
+    assert acc["value"] == "100" and "20 au loin" in acc["tip"][0][0]
+    # Sauves et relus, ils vieillissent et reviennent, les memes.
+    loaded, _v = loads_game(dumps_game(st), st.world)
+    assert population.camped(loaded.bands[1]) == 20 and loaded.bands[1].away_until == b.away_until
+    population.sweep(st)
+    assert population.camp_back(b) == 20 and b.population == 100 and not b.away
+    assert [population.together(x, []) for x in population.people(b)] == [list(x)[: len(y)] for x, y in zip(ages, population.people(b))]
+    assert population.year_of(st, 1) == (0, 0, 0, 0, 0)
 
 
 def test_the_year_adds_up_to_what_the_people_gained():
@@ -399,7 +459,8 @@ def test_the_year_adds_up_to_what_the_people_gained():
     assert population.year_of(st, 1) == (6, 3, 3, 5, 2) and not b.tally
     # Un clan prend son independance, un autre arrive : le total reste juste.
     st.tick_count += 4
-    c.tribe_id = 2
+    st.tribes.setdefault(2, Tribe(2, "Sannar", 10, False))
+    population.change_people(st, c, 2)
     now = population.year_of(st, 1)
     assert now[0] - now[1] + now[3] - now[4] == b.population - start and now[4] == 2 + 37
     # Une bande disparue laisse son compte a son peuple.
@@ -421,7 +482,6 @@ def test_the_bar_tells_the_year_and_ordinary_lives_make_no_news(monkeypatch):
     st.story = True
     b = _band(st, 1, 1, 90)
     chiefs.ensure(st)
-    st.tick_count = 60
     population.grow(b, 14)
     population.kill(b, 9)
     population.record_famine(b, st.tick_count, 2)
@@ -429,7 +489,7 @@ def test_the_bar_tells_the_year_and_ordinary_lives_make_no_news(monkeypatch):
     acc = next(a for a in render._hud_accounts(st) if a["key"] == "gens")
     assert acc["value"] == str(b.population) == "99" and acc["trend"] == 1
     lines = [row[0] for row in acc["tip"]]
-    assert lines == ["Vos gens : 99, 9 de plus ce mois-ci", "14 nés, 9 morts (2 de faim), 4 arrivés"]
+    assert lines == ["Vos gens : 99, 9 de plus depuis le début", "14 nés, 9 morts (2 de faim, 7 de leur belle mort), 4 arrivés"]
     news = len(st.log.entries)
     for _ in range(26):
         population.monthly(st)
@@ -439,6 +499,19 @@ def test_the_bar_tells_the_year_and_ordinary_lives_make_no_news(monkeypatch):
     assert len(st.log.entries) == news, "ni nouvelle, ni Journal, pour une vie ordinaire"
     acc = next(a for a in render._hud_accounts(st) if a["key"] == "gens")
     assert "en un an" in acc["tip"][0][0]
+
+
+def test_an_old_game_says_its_count_starts_today():
+    """Le testeur : une partie de l'an 48 disait « Aucune naissance, aucun
+    mort » comme un fait."""
+    st = _state()
+    b = _band(st, 1, 1, 90)
+    chiefs.ensure(st)
+    st.tick_count = 52 * 48
+    tip = lambda: [row[0] for row in next(a for a in render._hud_accounts(st) if a["key"] == "gens")["tip"]]  # noqa: E731
+    assert tip() == ["Vos gens : 90", "Naissances et morts : comptées depuis l'ouverture de cette partie."]
+    population.grow(b, 2)
+    assert tip() == ["Vos gens : 92, 2 de plus ce mois-ci", "2 nés"]
 
 
 # --- la partie : dix ans, la sauvegarde, deux machines -----------------------------------

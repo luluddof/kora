@@ -318,20 +318,54 @@ def _in(band, males, females) -> None:
 
 # --- le compte de l'annee ---------------------------------------------------------
 
-# Band.tally, Tribe.tally ; Tribe.vital : [semaine, ces cinq nombres].
-BORN, DEAD, STARVED, CAME, LEFT = range(5)
+# Band.tally, Tribe.tally ; Tribe.vital : [semaine, ces nombres]. Les cinq
+# premiers font le total ; les autres disent DE QUOI l'on est mort (dans
+# DEAD) et QUI est parti (dans LEFT) : la fievre, le combat, l'accident ; les
+# clans entiers, et leurs gens (2026-12-21, le testeur : « 178 partis », sans
+# qu'on sache que six clans avaient fonde leur peuple). Une ligne d'avant, plus
+# courte, se lit avec des zeros.
+BORN, DEAD, STARVED, CAME, LEFT, SICK, FOUGHT, MISHAP, CLANS, CLAN_GENS = range(10)
+COUNTS = 10
 YEAR = 52
+
+
+def _row(raw) -> list:
+    """Un compte a sa taille (COUNTS)."""
+    row = list(raw or ())
+    return row + [0] * (COUNTS - len(row))
 
 
 def _tell(band, what: int, n: int) -> None:
     if n > 0:
-        row = list(band.tally) or [0] * 5
+        row = _row(band.tally)
         row[what] += n
         band.tally = row
 
 
 def _merged(a, b) -> list:
-    return list(map(_plus, a or [0] * 5, b or [0] * 5)) if a or b else []
+    return list(map(_plus, _row(a), _row(b))) if a or b else []
+
+
+def change_people(state, band, tid: int) -> None:
+    """UN CLAN ENTIER CHANGE DE PEUPLE (il fonde le sien, il en rejoint un
+    autre) : partis d'un cote (un clan, et non des familles), arrives de
+    l'autre ; son compte ouvert reste a l'ancien. LA SEULE PORTE : hors d'ici,
+    personne n'ecrit Band.tribe_id d'un clan qui existe."""
+    old, new = state.tribes.get(band.tribe_id), state.tribes.get(tid)
+    n = band.population + camped(band)
+    if old is not None:
+        row = _merged(old.tally, band.tally) or _row(())
+        for what, more in ((LEFT, n), (CLANS, 1), (CLAN_GENS, n)):
+            row[what] += more
+        old.tally = row
+    if new is not None:
+        row = _row(new.tally)
+        row[CAME] += n
+        new.tally = row
+    band.tally = []
+    band.tribe_id = tid
+    # Il commence aujourd'hui dans ce peuple (chiefs.apart_since).
+    band.apart = state.tick_count
 
 
 def bury(state, band) -> None:
@@ -344,15 +378,15 @@ def bury(state, band) -> None:
 
 def _open(state, tribe, bands) -> list:
     """Le compte ouvert (depuis le dernier mois range) : ce que les bandes
-    ont note, et ce qui a change sans elles (un clan entier qui arrive ou qui
-    prend son independance) : le total tombe toujours juste."""
-    row = tribe.tally or [0] * 5
+    ont note, et ce qui aurait change sans elles : le total tombe toujours
+    juste."""
+    row = _row(tribe.tally)
     pop = 0
     for band in bands:
-        pop += band.population
+        # Ceux qui campent au loin (camp_out) sont toujours des siens.
+        pop += band.population + camped(band)
         if band.tally:
-            row = list(map(_plus, row, band.tally))
-    row = list(row)
+            row = _merged(row, band.tally)
     if tribe.counted >= 0:
         other = pop - tribe.counted - (row[BORN] - row[DEAD] + row[CAME] - row[LEFT])
         row[CAME if other > 0 else LEFT] += abs(other)
@@ -372,22 +406,27 @@ def sweep(state) -> None:
             tribe.tally, tribe.counted = [], -1
             continue
         tribe.vital = [r for r in tribe.vital if tick - r[0] < YEAR] + [[tick, *_open(state, tribe, bands)]]
-        tribe.counted = sum(b.population for b in bands)
+        tribe.counted = sum(b.population + camped(b) for b in bands)
         tribe.tally = []
     for band in state.bands.values():
         if band.tally:
             band.tally = []
 
 
-def year_of(state, tid: int) -> tuple:
-    """(nes, morts, dont morts de faim, arrives, partis) de ce peuple depuis
-    un an. nes - morts + arrives - partis : ce que le peuple a gagne."""
+def year_row(state, tid: int) -> list:
+    """Le compte entier de ce peuple depuis un an (BORN... CLAN_GENS)."""
     tribe = state.tribes[tid]
     out = _open(state, tribe, [b for b in state.bands.values() if b.tribe_id == tid])
     for row in tribe.vital:
         if state.tick_count - row[0] < YEAR:
-            out = list(map(_plus, out, row[1:6]))
-    return tuple(out)
+            out = _merged(out, row[1:])
+    return out
+
+
+def year_of(state, tid: int) -> tuple:
+    """(nes, morts, dont morts de faim, arrives, partis) de ce peuple depuis
+    un an. nes - morts + arrives - partis : ce que le peuple a gagne."""
+    return tuple(year_row(state, tid)[:5])
 
 
 def year_months(state, tid: int) -> int:
@@ -396,14 +435,70 @@ def year_months(state, tid: int) -> int:
     return sum(state.tick_count - row[0] < YEAR for row in state.tribes[tid].vital)
 
 
-def year_line(row) -> str:
-    """ "14 nés, 9 morts (2 de faim), 4 arrivés" ; "" : rien n'a bouge."""
-    born, dead, starved, came, left = row
+def year_line(row, nobody: str = "") -> str:
+    """ "14 nés, 9 morts (2 de faim, 7 de leur belle mort), 4 arrivés" ; "" :
+    rien n'a bouge. Les morts, par cause ; un clan entier qui part se dit a
+    part des familles. nobody : pourquoi personne n'arrive (familles.none_come),
+    dit seulement alors."""
+    row = _row(row)
+    dead, left = row[DEAD], row[LEFT] - row[CLAN_GENS]
+    why = [(row[STARVED], "de faim"), (row[SICK], "de fièvre"), (row[FOUGHT], "au combat"), (row[MISHAP], "par accident")]
+    why.append((max(0, dead - sum(n for n, _w in why)), "de leur belle mort"))
+    why = [(n, w) for n, w in why if n]
     parts = []
-    for n, word in ((born, "né"), (dead, "mort"), (came, "arrivé"), (left, "parti")):
-        if n:
-            parts.append(francais.nombre(n, word) + (f" ({starved} de faim)" if word == "mort" and starved else ""))
+    if row[BORN]:
+        parts.append(francais.nombre(row[BORN], "né"))
+    if dead:
+        said = f" {why[0][1]}" if len(why) == 1 else " (" + ", ".join(f"{n} {w}" for n, w in why) + ")" if why else ""
+        parts.append(francais.nombre(dead, "mort") + said)
+    if row[CAME]:
+        parts.append(francais.nombre(row[CAME], "arrivé"))
+    elif nobody:
+        parts.append(f"aucune famille n'arrive ({nobody})")
+    if left > 0:
+        parts.append(francais.nombre(left, "parti"))
+    if row[CLANS]:
+        parts.append(f"{francais.nombre(row[CLANS], 'clan')} parti{'s' if row[CLANS] > 1 else ''} ({row[CLAN_GENS]} personnes)")
     return ", ".join(parts)
+
+
+# --- ceux qui campent au loin -------------------------------------------------------
+
+
+def camp_out(band, n: int, until: int) -> int:
+    """n personnes du village vont vivre au loin jusqu'a cette semaine (la
+    fievre : villages) : elles n'y sont plus, mais elles sont toujours des
+    siens (ni parties, ni arrivees au retour). Rend combien."""
+    n = max(0, min(n, band.population - 1))
+    if n <= 0:
+        return 0
+    gone = _out(band, n, _EVEN if n >= len(FAMILY) else None)
+    mine = band.away or [[], []]
+    band.away = [together(a, b) for a, b in zip(mine, gone)]
+    band.away_until = until
+    return n
+
+
+def camped(band) -> int:
+    """Combien campent au loin."""
+    return size(band.away) if band.away else 0
+
+
+def camp_lost(band) -> int:
+    """Leur village n'est plus : ils quittent ce peuple. Rend combien."""
+    n = camped(band)
+    band.away, band.away_until = [], 0
+    _tell(band, LEFT, n)
+    return n
+
+
+def camp_back(band) -> int:
+    """Ils reviennent, les memes. Rend combien."""
+    n = camped(band)
+    if n:
+        _in(band, *band.away)
+    band.away, band.away_until = [], 0
+    return n
 
 
 # --- lire les gens ----------------------------------------------------------------
@@ -645,6 +740,10 @@ def mix(keep, gone) -> None:
         _crossed(gone, keep, n)
     if keep.tribe_id == gone.tribe_id:
         keep.tally, gone.tally = _merged(keep.tally, gone.tally), []
+    if gone.away:
+        mine = keep.away or [[], []]
+        keep.away = [together(a, b) for a, b in zip(mine, gone.away)]
+        keep.away_until, gone.away = max(keep.away_until, gone.away_until), []
 
 
 def vanish(band) -> None:
@@ -667,14 +766,18 @@ def sized(band, n: int):
     return band
 
 
-def kill(band, n: int, weights: dict | None = None) -> int:
+def kill(band, n: int, weights: dict | None = None, why: int | None = None) -> int:
     """n morts, au hasard des gens ; weights : le poids de chaque classe (la
-    faim : les faibles d'abord). Rend le nombre de morts."""
+    faim : les faibles d'abord) ; why : de quoi (SICK, FOUGHT, MISHAP,
+    STARVED ; la famine de la semaine se dit par record_famine). Rend le
+    nombre de morts."""
     n = max(0, min(n, band.population))
     if n <= 0:
         return 0
     _out(band, n, _weights(tuple(sorted(weights.items()))) if weights and band.kind != "armee" else None)
     _tell(band, DEAD, n)
+    if why is not None:
+        _tell(band, why, n)
     return n
 
 
@@ -722,14 +825,15 @@ def famine_line(band, tick: int) -> str:
     return f"Faim : {francais.nombre(last, 'mort')} {when}, {dead} en un an"
 
 
-def kill_fighters(band, n: int) -> int:
+def kill_fighters(band, n: int, why: int = FOUGHT) -> int:
     """Morts au combat : des hommes valides (une troupe : ses guerriers, les
-    compagnies exposees d'abord)."""
+    compagnies exposees d'abord). why : ou a la chasse, en route (MISHAP)."""
     n = max(0, min(n, fit_men(band)))
     if n <= 0:
         return 0
     _out(band, n, None if band.kind == "armee" else _MEN, exposed=True)
     _tell(band, DEAD, n)
+    _tell(band, why, n)
     return n
 
 
@@ -751,6 +855,7 @@ def lose_wounded(band, n: int) -> int:
     _out(band, n, None if band.kind == "armee" else _MEN, exposed=True)
     band.wounded = min(hurt, band.population)
     _tell(band, DEAD, n)
+    _tell(band, FOUGHT, n)
     return n
 
 
@@ -776,6 +881,8 @@ def new_year(state) -> None:
     for band in state.bands.values():
         if band.males or band.females:
             _put(band, _older(band.males), _older(band.females))
+        if band.away:
+            band.away = [_older(cells) for cells in band.away]
 
 
 def _older(cells) -> list:

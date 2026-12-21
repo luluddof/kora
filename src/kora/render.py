@@ -106,6 +106,7 @@ from src.kora import render_fiche
 from src.kora import render_objectifs
 from src.kora.render_fiche import SLOT_ROWS, chip_rows, draw_chips  # noqa: F401
 from src.kora import objectifs as _objectifs
+from src.kora import familles as _familles
 from src.kora import population as _population
 from src.kora.resources import COLORS, LABELS, NAMES
 from src.kora.batiments import palisade_state
@@ -1324,11 +1325,10 @@ class Renderer:
             if band.village and band.id in self._burning:
                 fires.append((ix, iy, radius + 2))
             if band.tribe_id == state.viewer and not chiefs.is_chief_band(state, band):
-                # Clan qui se detache : anneau orange (indocile), rouge (pret a partir).
-                if band.loyalty < chiefs.LEAVE:
-                    _ring(self.screen, (230, 70, 60), ix, iy, radius + 5, band.village)
-                elif band.loyalty < chiefs.OBEY:
-                    _ring(self.screen, (235, 160, 60), ix, iy, radius + 5, band.village)
+                # Clan qui se detache : anneau orange (indocile), rouge (il part dans l'annee).
+                danger = chiefs.clan_view(state, band)["risk"] if band.kind != "armee" else 0
+                if danger >= 2:
+                    _ring(self.screen, (230, 70, 60) if danger >= 3 else (235, 160, 60), ix, iy, radius + 5, band.village)
             # Le signe de la marche de la semaine montree (shown_heading).
             heading = shown_heading(state, band)
             if heading is not None:
@@ -4256,30 +4256,31 @@ def band_gauges(state, band, info) -> list[dict]:
             "note_color": col if col is not C.bon else None, "marks": (0.5,), "tip": view["collect_tip"], "rows": view.get("collect_rows"),
         })
     if band.tribe_id == state.viewer and not chiefs.is_chief_band(state, band):
-        loy = band.loyalty
-        col = C.mauvais if loy < chiefs.LEAVE else C.alerte if loy < chiefs.OBEY else C.bon
-        mood = chiefs.mood(state, band)
+        clan = chiefs.clan_view(state, band)
+        loy, col = clan["loyalty"], theme.RISK_COLORS[clan["risk"]]
         out.append({
-            "label": "Attachement", "value": f"{loy:.0f}", "frac": loy / 100.0, "color": col, "note": mood, "note_color": col if col is not C.bon else None,
-            "marks": (chiefs.LEAVE / 100.0, chiefs.OBEY / 100.0),
-            "tip": attachment_tip(loy, mood),
+            "label": "Attachement", "value": f"{loy:.0f}", "frac": loy / 100.0, "color": col, "note": clan_word(clan), "note_color": col if col is not C.bon else None,
+            "marks": (chiefs.OBEY / 100.0, chiefs.FAITHFUL / 100.0), "clan": clan,
+            "tip": attachment_tip(clan),
         })
     return out
 
 
-def attachment_tip(loy: float, mood: str) -> str:
+def clan_word(clan: dict) -> str:
+    """UN MOT, ET LE DELAI S'IL PART (chiefs.clan_view) : « fidèle »,
+    « s'éloigne · 3 ans »."""
+    return clan["word"] + (f" · {clan['short']}" if clan["short"] else "")
+
+
+def attachment_tip(clan: dict) -> str:
     """La bulle de la jauge d'attachement : ce que CE clan fait a cette
-    valeur. La regle (obeir a 40, partir sous 20, ce qui le fait monter) est
-    celle du lexique, que la bulle ajoute (theme.with_terms) : elle ne la
-    redit pas (2026-12-08, le testeur : la bulle disait deux fois la meme
-    chose, avec "40.0" et "20.0")."""
-    if loy < chiefs.LEAVE:
-        now = f"sous {chiefs.LEAVE:.0f}, le clan peut quitter la tribu"
-    elif loy < chiefs.OBEY:
-        now = f"sous {chiefs.OBEY:.0f}, le clan n'obéit plus à vos ordres"
-    else:
-        now = "le clan obéit à vos ordres"
-    return f"Attachement {loy:.0f} ({mood}) : {now}. Le panneau Tribu dit ce qui le fait monter ou baisser."
+    valeur, et quand il part. La regle est celle du lexique, que la bulle
+    ajoute (theme.with_terms) : elle ne la redit pas (2026-12-08, le testeur :
+    la bulle disait deux fois la meme chose, avec "40.0" et "20.0")."""
+    loy = clan["loyalty"]
+    now = "le clan n'obéit plus à vos ordres" if loy < chiefs.OBEY else "le clan obéit à vos ordres"
+    when = f" ; il {clan['when']} si rien ne change" if clan["when"] else ""
+    return f"Attachement {loy:.0f} ({clan['word']}) : {now}{when}. Le panneau Tribu dit ce qui le fait monter ou baisser."
 
 
 def band_slot(state, band, info) -> tuple[str, tuple, list]:
@@ -4488,7 +4489,8 @@ def _hud_accounts(state) -> list[dict]:
     me = state.viewer
     tribe = state.tribes[me]
     mine = [b for b in state.bands.values() if b.tribe_id == me]
-    pop = sum(b.population for b in mine)
+    camped = sum(_population.camped(b) for b in mine)
+    pop = sum(b.population for b in mine) + camped
     stock = sum(b.stock for b in mine)
     has_money = _money.has_money(state, me)
     now = {"vivres": stock, "argent": tribe.money if has_money else 0.0, "prestige": tribe.prestige}
@@ -4519,16 +4521,24 @@ def _hud_accounts(state) -> list[dict]:
     # meurt chaque mois ; d'un mois a l'autre, la pointe ne disait rien). Une
     # ligne : nes, morts, arrives, partis (population.year_of) ; leur compte
     # fait le gain dit au-dessus.
-    year = _population.year_of(state, me)
+    # Une partie d'avant ce compte (2026-12-21) : il commence a son ouverture,
+    # et il le dit (pas « aucune naissance, aucun mort »).
+    year = _population.year_row(state, me)
     net = year[0] - year[1] + year[3] - year[4]
     months = _population.year_months(state, me)
-    span = "en un an" if months >= 12 else "depuis le début" if tick < 52 else f"en {months} mois" if months else "ce mois-ci"
-    moved = f"{abs(net)} de {'plus' if net > 0 else 'moins'} {span}" if net else f"stable {span}"
+    fresh = months < 12 and tick >= 52
+    span = "en un an" if months >= 12 else "depuis le début" if not fresh else f"en {months} mois" if months else "ce mois-ci"
+    moved = f", {abs(net)} de {'plus' if net > 0 else 'moins'} {span}" if net else "" if fresh else f", stable {span}"
+    nobody = _familles.none_come(state, me) if not year[3] and months >= 3 else ""
+    told = _population.year_line(year, nobody)
+    if fresh and not told:
+        told = "Naissances et morts : comptées depuis l'ouverture de cette partie."
+    if camped:
+        moved += f" ({camped} au loin, le temps de la fièvre)"
     out.append({
         "key": "gens", "name": "gens", "icon": "gens", "value": str(pop), "color": C.os,
         "trend": 0 if abs(net) <= max(1.0, pop * 0.01) else 1 if net > 0 else -1, "good_up": True,
-        "tip": [(f"Vos gens : {pop}, {moved}", C.os, "petit_gras"),
-                (_population.year_line(year) or "Aucune naissance, aucun mort.", C.lin, "mini")],
+        "tip": [(f"Vos gens : {pop}{moved}", C.os, "petit_gras"), (told or "Aucune naissance, aucun mort.", C.lin, "mini")],
     })
     # LES VIVRES (objectifs.food_account : le nombre compte les campements
     # et les caches, la pointe dit ou la prevision mene tout cela d'ici un

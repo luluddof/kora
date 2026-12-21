@@ -62,7 +62,9 @@ def test_follow_ups_are_reachable_and_pulses_have_a_weight():
     # Programmee par le code de la succession (un ambitieux ecarte).
     followed.add("succession_contestee")
     for ev in EVENTS.values():
-        if ev.trigger == "follow":
+        if ev.trigger == "follow" and ev.id != "fievre_retour":
+            # fievre_retour : pour les campeurs d'une partie d'avant 2026-12-21
+            # (ils reviennent seuls, villages.update_steps).
             assert ev.id in followed, ev.id
         if ev.trigger == "pulse":
             # Poids 0 : devenu une decision (on choisit son moment).
@@ -173,7 +175,7 @@ def test_a_card_waits_for_the_player_long_enough_to_be_read():
     fast = WEEKS_PER_SECOND[5]
     for ev in events.EVENTS.values():
         # Celles-ci ont leur delai (test_a_card_does_not_outlive_its_question).
-        if len(ev.options) == 1 or ev.lasts or any(c[0] == "season" for c in ev.conds):
+        if len(ev.options) == 1 or ev.lasts or ev.urgent or any(c[0] == "season" for c in ev.conds):
             continue
         weeks = events.card_weeks(ev)
         assert weeks >= (2.5 if ev.deadline < events.CARD_PRESSED else 5) * fast, (ev.id, weeks)
@@ -191,6 +193,9 @@ def test_a_card_does_not_outlive_its_question():
     """Le testeur 2 de la 0.37 : « Manger les semences ? » des mois apres la
     recolte ; un choix unique qui gardait vingt personnes dehors un an."""
     assert events.card_weeks(EVENTS["fievre_retour"]) == EVENTS["fievre_retour"].deadline
+    # Une maladie n'attend pas un an (2026-12-21) : huit semaines au plus.
+    for eid in ("fievre", "fievre_gagne", "fievre_village"):
+        assert events.card_weeks(EVENTS[eid]) <= 8, eid
     seeds = EVENTS["semences"]
     # A la semaine 45 (l'hiver), il reste sept semaines avant le printemps.
     assert events.card_weeks(seeds, 45) == 7

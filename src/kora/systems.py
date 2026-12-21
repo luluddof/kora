@@ -170,7 +170,7 @@ TECH_LINES = ("goods.tech_lines",)
 
 # Les modules qui ajoutent des conditions, des effets et leurs textes aux
 # evenements (EVENT_CONDITIONS, EVENT_EFFECTS, EVENT_TEXTS ; events.vocabulary).
-EVENT_VOCABULARY = ("goods", "money", "numbers", "ai_war", "turning", "ravage", "familles")
+EVENT_VOCABULARY = ("goods", "money", "numbers", "ai_war", "turning", "ravage", "familles", "chiefs", "villages")
 
 # Les gestes qui peuvent sauver une bande qui va manquer de vivres, en plus
 # de partir ou de se scinder (situations.winter_tips : la fiche, l'alerte, la
