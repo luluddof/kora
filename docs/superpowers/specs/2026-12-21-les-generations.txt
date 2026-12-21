@@ -235,7 +235,7 @@ fonction de trois lignes, a remplacer par celle des ages).
   - Les petits peuples : 34 a 48 gens (18 a 26 avant). 892 gens au depart.
   - Sur une petite carte sans rivieres (des essais), le depart d'avant.
 
-5.2 La fondation videait le joueur (chiefs.AUTONOMY_*)
+5.2 La fondation videait le joueur (chiefs.AUTONOMY_*) : REMPLACE PAR 6.1
   - Avant : 336 gens a l'an 16, 118 a l'an 17, 74 a l'an 18. Les huit clans
     prenaient leur independance au meme rythme et partaient les memes mois ;
     avec des ages reels, des dizaines d'annees pour les refaire.
@@ -285,3 +285,105 @@ fonction de trois lignes, a remplacer par celle des ages).
     110 semaines identiques, graines 5 et 23.
   - L'essai des dix ans faisait jouer les deux parties sur LE MEME monde : la
     terre y etait cueillie deux fois. L'essai est corrige.
+
+
+6. LES CLANS ET LE COMPTE (2026-12-21, apres le testeur aveugle ; branche essai/clans)
+======================================================================================
+Le rapport du testeur : _testeurs/demographie/aveugle/RAPPORT.txt (defauts 1, 2, 3,
+6, 9, 10, 14, 16, 27). Remplace 5.2 (AUTONOMY_FAR, AUTONOMY_BOND...).
+
+6.1 Une seule verite, l'attachement (chiefs.py)
+  - LA CAUSE : deux compteurs. L'attachement restait a 100 pendant que
+    l'independance montait a cote : un clan « 100 fidele » s'en allait.
+  - Apres le premier village, un clan reste nomade S'ELOIGNE, et c'est une raison
+    de son attachement : « Le chef vit au village depuis N ans » (-8, puis -9 par
+    an, -80 au plus ; les six dixiemes a 8 lieues d'un de ses villages, HEART_*),
+    et « N villages dans votre civilisation : il veut le sien » (-4 par village de
+    plus, -20 au plus). Le chef qui vit au village ne donne plus sa visite.
+  - FIDELE = 60 et plus : IL NE PART JAMAIS. Dessous il prepare son depart
+    (Band.autonomy, cachee : 2 par mois, plus 0,2 par point sous 60) ; redevenu
+    fidele, il y renonce. A 100 il est pret.
+  - Un mot, une couleur, un delai, les memes partout (chiefs.clan_view : la fiche,
+    l'onglet Tribu, le jeton, l'alerte) : fidele, s'eloigne, distant, indocile, au
+    depart, en route. Le delai (departure_months) joue d'avance les mois de la
+    simulation ; un essai le compare a ce qui arrive (deux mois pres au plus).
+  - L'IA a les memes regles. Un clan de l'IA trop petit pour fonder (moins de 40),
+    pret a partir pres de son village, va y vivre s'il y a des toits et huit
+    semaines de grain.
+  - Une vieille partie : l'eloignement commence a son ouverture (Band.apart).
+
+6.2 Honorer dit ce qu'il fait : « 5 de prestige : attachement 45 -> 65 ; depart :
+  dans 14 mois -> dans 3 ans. » (chiefs.honor_effect : le prix en prestige compris).
+
+6.3 Un clan qui part est une decision (la carte « Un clan veut son village »)
+  - Partir en freres : pas de rancune, une alliance si l'on sait, sinon deux ans de
+    treve. Venir vivre au village : s'il y a des toits (« Il manque 16 toits a
+    Raan »), avec l'effet sur le grenier et la marche. Rester : 15 de prestige,
+    attachement 80, trois ans d'eloignement oublies ; la carte dit le temps gagne.
+  - Un clan a la fois, une demi-annee entre deux ; le temps ne s'arrete pas ; sans
+    reponse en 26 semaines, ils partent en freres. Redevenu fidele : elle se retire.
+
+6.4 Reunir (F) pres du village : un clan a 8 lieues, sans autre clan a prendre,
+  marche jusqu'au village et y entre (bands.home_of). Plus loin : la vraie raison
+  et le geste (« Aucun clan a 5 lieues ; votre village est a 12 lieues : Maj + clic
+  dessus pour y vivre »). L'ecran suit le clan : le village est choisi. En route,
+  il n'est plus dit affame (« mangera au village » : bands.provisions "home").
+
+6.5 La fenetre de fondation : « Vos clans nomades s'eloigneront, puis partiront »
+  a la place de « Les fievres guettent les gros villages » (qui reste
+  parmi ses risques quand le village est gros).
+
+6.6 Le compte de l'annee (population.year_row, year_line)
+  - Chaque mort a sa cause : faim, fievre, combat, accident, belle mort. Un clan
+    parti se dit a part : « 2 partis, 1 clan parti (38 personnes) ».
+  - Ceux qui campent loin d'une fievre restent des siens (Band.away) : ni partis, ni
+    arrives, et le nombre du bandeau les garde (« 20 au loin »).
+  - Personne n'arrive : « aucune famille n'arrive (la faim les retient) ».
+  - Une vieille partie : « Naissances et morts : comptees depuis l'ouverture de cette
+    partie. »
+
+6.7 La fievre (villages.FEVER_*) : une chance par village et par mois, reglee en
+  ANNEES : tous les 8 ans dans un village de 100, 12 avec un puits, 5 si l'on
+  s'entasse ; jamais deux en deux ans. Huit semaines pour repondre. Trois reponses :
+  nourrir les malades (1,5 semaine de grain, 3 % de morts ; ferme si le grenier est
+  bas), prier (2 % ou 8 %, a pile ou face ; neuf fois sur dix 2 % avec les rites et
+  le culte des ancetres), s'ecarter (un cinquieme du village huit semaines, 2 % de
+  morts, 5 % l'hiver ; des bras manquent aux semailles et a la recolte). Le puits
+  (sa carte, son panneau, sa bulle) et la bulle des habitants le disent en annees :
+  « une fievre tous les 8 -> 12 ans ».
+
+6.8 Les mots : un ancien clan n'est plus « apercu » comme un inconnu, ni « des
+  nomades » (la carte ne vient que pour des etrangers sans village) ; « puits
+  acheve », « claies de sechage achevees » (Building.done).
+
+6.9 Mesure (le robot du joueur ne fonde jamais et garde ses huit clans)
+  Avant (5.2) et apres, aux ans 20 / 25 / 30, gens et villages :
+    graine 23 avant   4 916 (25)   6 311 (48)   an 28 : 7 109 (59)
+             apres   5 115 (32)   6 234 (50)   7 092 (56)
+    graine 11 avant   5 083 (30)   6 823 (63)
+             apres   4 517 (27)   5 554 (48)   6 832 (57)
+  Vise : 25 villages a l'an 20 (tenu), 60 a l'an 30 (56 et 57 : pas tout a fait ;
+  63 dans un monde ou le joueur ne garde pas huit clans). Clans proches retenus
+  moins fort (HEART_NEAR 0,7) : 37 et 30 a l'an 20, 57 et 56 a l'an 30 : rien de
+  gagne a l'an 30, et le joueur garde moins ses clans ; laisse a 0,6.
+  Le joueur (graine 23, il fonde a l'an 13) : s'il laisse faire, 330 gens a l'an 18,
+  90 a l'an 22, tous les clans partis en neuf ans. S'il soigne deux clans (honorer,
+  « restez »), l'un reste 12 ans, l'autre plus de 22 ; son prestige tombe vers 10 a
+  25 au plus dur. Un clan proche, seul soigne, sans la carte : 30 ans.
+  Les fievres : 82 pour 1 005 villages-annees, une tous les 12 ans (neuf villages
+  sur dix ont un puits) ; 3 a 4,5 % de morts a chacune.
+  Une partie et la meme rechargee : 160 semaines identiques (graine 23, an 17 a 20).
+6.10 Ce qui reste imparfait
+  - L'an 30 a trois ou quatre villages de moins que vise.
+  - Qui ne s'occupe pas de ses clans les perd tous en neuf ans.
+  - Honorer un clan tres loin (60 lieues) ne donne qu'un ou deux mois : sa bulle le
+    dit ; le geste utile est de le rapprocher, et rien ne le conseille.
+  - « Restez » (15 de prestige) ne gagne parfois qu'un an et demi : dit sur la carte.
+  - Un village qui accueille un clan a plus de bouches avant d'avoir plus de champs :
+    joue sur une partie preparee (un village grossi a 110), 45 morts de faim deux ans
+    apres. La carte donne les semaines de grain du jour, pas l'hiver suivant (affaire
+    de la terre).
+  - Une carte de fievre deja posee dans une vieille partie garde son vieux delai.
+  - L'exe n'est pas construit, ses vraies parties pas essayees : joue dans l'outil
+    pilote (la fiche, l'onglet Tribu, la carte, Reunir, la fievre, la fondation, la
+    bulle des gens, une copie de l'an 48).

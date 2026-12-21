@@ -381,8 +381,11 @@ printemps » : 127 − 404 = −277 vivres ; « 22 perdus faute de place » : la
 comme le survol de *Déposer*) ; « dont 7 se gâtent » : un campement perd un peu chaque semaine) et ne proposent
 que ce qui sauve vraiment cette bande-là.
 Scinder sur place ne sauve pas : les deux moitiés cueillent les mêmes lieux et se partagent le même campement. Au bout de quelques années, les savoirs du néolithique permettent de **fonder un village** : c'est un
-tournant, vos clans nomades prendront peu à peu leur indépendance : un clan attaché à vous et proche du village reste une
-génération, un clan lointain et fâché part en quelques années.
+tournant : le chef vit au village, et les clans restés nomades s'éloignent d'année en année. Leur **attachement** le dit
+(à 60 et plus, fidèle : il ne part pas ; dessous, il prépare son départ, et sa fiche dit dans combien de temps). Près du
+village et honoré, un clan peut rester une génération ; loin et oublié, il part en quelques années. Le jour venu, il pose
+la question : partir en frères (un peuple allié), venir vivre au village, ou rester contre du prestige. Un clan près du
+village peut aussi y entrer quand vous le voulez (**F**, Réunir).
 
 ## Les touches
 
