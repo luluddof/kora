@@ -157,7 +157,7 @@ class Band:
     wounded: int = 0
     # Les familles du pays (familles.py) : ce qui vient a elle, en milliemes de
     # gens ; les gens venus depuis la derniere ligne du Journal, et sa semaine.
-    families: int = 0
+    coming: int = 0
     came: int = 0
     came_told: int = -1000
     # LE POINT de l'unite (points.py, le monde sans grille) : (fu, fv) en

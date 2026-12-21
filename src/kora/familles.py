@@ -21,7 +21,7 @@ LE MOIS (monthly_steps ; systems.MONTHLY) :
   - un foyer donne au plus GIVE de ses gens par an ; s'il lui en est demande
     plus, chacun recoit la meme part de ce qu'il demandait (deux passes :
     l'ordre des peuples ne compte pas) ;
-  - ce qui vient s'ajoute (Band.families, en milliemes de gens) et de JEUNES
+  - ce qui vient s'ajoute (Band.coming, en milliemes de gens) et de JEUNES
     FAMILLES arrivent, entieres : un homme, une femme, de 0 a 4 enfants ;
   - les foyers se refont de REGROW par an, jusqu'a ce que la terre porte,
     moins les gens des peuples qui y vivent.
@@ -476,15 +476,15 @@ def monthly_steps(state):
     door = []
     for band, near, shares in calls:
         got = sum(ask if asked[k] <= offer[k] else ask * offer[k] // asked[k] for k, ask in shares)
-        band.families += got
-        if band.families >= _due(band):
+        band.coming += got
+        if band.coming >= _due(band):
             door.append((_luck(state, band.id).random(), band.id, band, near))
     yield
     # Qui se sert d'abord aux derniers gens d'un foyer : au sort, chaque mois.
     for _r, _i, band, near in sorted(door, key=lambda row: row[:2]):
         if holds(state, band, war):
             # A la porte, elles voient le grenier vide ou le village agite.
-            band.families = _due(band) - 1
+            band.coming = _due(band) - 1
         else:
             _arrive(state, band, near)
     for k, (_u, _v, porte) in enumerate(index.lieux):
@@ -525,17 +525,17 @@ def _pick(reserve: Reserve, near: tuple, luck) -> int:
 def _arrive(state, band, near: tuple) -> None:
     """Les familles qui arrivent ce mois : entieres, de leur foyer."""
     reserve, luck, came = state.familles, _luck(state, band.id, "vient"), 0
-    while band.families >= _due(band):
+    while band.coming >= _due(band):
         k = _pick(reserve, near, luck)
         if k < 0:
-            band.families = _due(band) - 1
+            band.coming = _due(band) - 1
             break
         n = min(reserve.gens[k], 2 + sum(luck.random() < 0.5 for _ in range(CHILDREN)))
         if reserve.gens[k] - n == 1:
             # Personne ne reste seul au foyer.
             n += 1
         reserve.gens[k] -= n
-        band.families -= 1000 * n
+        band.coming -= 1000 * n
         came += n
         _join(band, 1, 1, n - 2)
     if came:

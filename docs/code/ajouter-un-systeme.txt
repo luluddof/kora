@@ -741,6 +741,27 @@ La carte du depot (section 4) donne cet ordre en detail.
 4.5 Les gens, les villages, les troupes
   - La population d'une classe change par population.py (grow, take_men,
     kill, kill_fighters, wound, lose_wounded, mix ; 0.5.0).
+  - PERSONNE NE SORT DE NULLE PART, PERSONNE NE DISPARAIT (2026-12-21, les
+    familles du pays : familles.py). Les gens qui ne sont d'aucun peuple
+    vivent dans des foyers, en nombre fini (GameState.familles).
+    - Des gens QUI ARRIVENT (un evenement, une decision) : familles.come ; il
+      rend combien sont venus (0 : le pays est vide). Une carte qui en promet
+      a sa condition ("familles", n), ou son effet se dit sans objet
+      (events._void_pop).
+    - Des gens QUI PARTENT sans rejoindre personne : familles.leave ; deja
+      retires de la bande : familles.settle. Jamais population.kill pour des
+      vivants.
+    - CE QUI RETIENT les familles a une seule reponse, familles.holds, lue par
+      le mois du monde et par l'ecran : une raison nouvelle s'y ajoute, avec
+      son mot (deux a quatre mots : « la faim les retient »).
+    - CE QUI SE PARTAGE ENTRE DES PEUPLES se calcule en deux passes (ce que
+      chacun demande, puis la meme part pour tous), en entiers ; ce qui reste
+      a prendre une personne apres l'autre se prend dans un ordre tire au sort
+      chaque mois (jamais l'ordre des numeros : le joueur a le numero 1).
+    - CE QUI S'ACCUMULE PAR BANDE jusqu'a un seuil (Band.coming) part d'une
+      phase propre a chaque bande (familles._due) : sinon scinder retarde, ou
+      avance, ce qui vient.
+    - Des bouches de plus se PREVOIENT : systems.NEWCOMERS (bands.provisions).
   - En cet age, un peuple = un village (0.6.0) ; un peuple sedentaire ne
     refait jamais de bande nomade par une troupe (0.5.2).
   - LE MONDE PLEIN (peoples.MAX_LIVING_TRIBES) : un clan pret a partir
