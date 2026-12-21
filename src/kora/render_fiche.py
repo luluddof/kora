@@ -31,7 +31,7 @@ import time
 
 import pygame
 
-from src.kora import chiefs, familles, fenetres, francais, objectifs, orders, render_objectifs, situations, theme
+from src.kora import chiefs, familles, fenetres, francais, objectifs, orders, render_objectifs, sites, situations, theme
 from src.kora.bands import unit_word
 from src.kora.gamestate import shown_between_weeks
 from src.kora.layout import (
@@ -633,7 +633,9 @@ def _buttons(r, state, got, lay, tips, mx, my) -> None:
             # LEVER LE CAMP SE CONFIRME (partie_carte.camp_lift) : le premier
             # appui l'arme, le second le leve.
             head, effect = "Confirmer ?", "Un second appui lève le camp : le campement disparaît."
-        elif ready:
+        elif ready and not sites.granary_for(state, band):
+            # Pres du village qui manquera, l'effet dit son grenier
+            # (orders.hints, sites.granary_for ; 2026-12-21).
             effect = "La réserve est pleine : garde le reste pour l'hiver (le conseil)."
         theme.button(r.screen, rect, head if open_ else "", rank, on, hover and on, icon_key=icon, key_hint=key_hint if open_ else "", role="bouton_petit", active=armed or ready)
         if key == "halt" and not open_:
