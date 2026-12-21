@@ -498,4 +498,41 @@ calculs. Ici, le texte lit la regle.
     aucun mort de faim) ; ses morts viennent de la mesure (7.8).
   - Les autres defauts du rapport (touches 1 a 5, cartes sans effet, colonne de
     gauche, ecrans Metiers et Tresor) attendent la decision de l'auteur.
-  - L'exe n'est pas construit.
+  - L'exe : construit a part (section 8).
+
+8. LE GRAIN ET LA FAIM, APRES LE DEUXIEME TESTEUR (2026-12-21)
+==============================================================
+8.1 On ne vend pas ce dont on se prive (grain._can_give, villages.low_unrationed).
+  Le testeur rationnait ; son creux, compte en rationnant, paraissait bon ; ses
+  allies ont achete 2 831 vivres de son grain, puis 14 morts. Un village vend
+  maintenant au plus ce qui laisse grain.SELL_KEEP (6) semaines a son creux, tout
+  le monde mangeant a sa faim, et jamais pendant une disette. Qui rationne ne paie
+  plus rien en vivres (goods._saves) : la route attend, sans se fermer. Une vente
+  du grenier du joueur se dit a l'ecran (nouvelles.py), plus seulement au Journal.
+  Rejoue sur sa partie de l'an 48, trois rationnements : avant, 392 vivres vendus
+  en plein rationnement ; apres, une seule vente, juste apres la moisson.
+8.2 Les mauvaises annees se suivent moins (annees.NOW, BEFORE = 3, 1 ; LEVELS
+  remis a l'echelle) : apres une mauvaise annee, 33 chances sur 100 d'une autre
+  (40 avant), trois de suite ou plus : une serie sur dix (une sur huit avant). La
+  part de chaque sorte d'annee ne change pas (17 % maigres, 4 % terribles).
+8.3 Moins d'inconnus (familles.COME 150 -> 120 ; FED_VILLAGE 2 -> 4 : un village a
+  moins de 4 semaines au creux n'en recoit plus). Le Journal dit en combien de
+  temps les familles sont venues (« 19 personnes en 4 mois ») : elles viennent
+  famille par famille, jamais 19 d'un coup.
+8.4 Ceux qui campent au loin (une fievre) comptent au creux : ils reviendront
+  manger (villages._low). L'alerte de la disette ne s'eteint plus quand ils partent.
+8.5 L'alerte et Rationner disaient deux chiffres a la meme pause (28 sem. / 3 et
+  27 sem. / 2) : les fiches des decisions refaites pendant une semaine que la
+  pause defait gardaient la semaine suivante. Play._week_undone les oublie (une
+  regle : « une semaine defaite s'oublie partout »). Mesure par la vraie boucle,
+  70 pauses au hasard : 10 fiches fausses avant, 0 apres.
+8.6 Mesure du monde reuni (graines 23 et 11, l'IA mene le joueur) :
+                 an 10     an 20     an 30     an 40     an 50
+    graine 23    2 008     4 308     7 529     9 846    12 061
+    graine 11    1 995     4 235     7 477     9 739    12 212
+  Cible de l'an 50 : 11 500 (+5 et +6 %). 78 et 77 villages, mediane 129 et 138.
+  La fondation (graine 23, an 13, 269 gens) : sans rien faire, 159 a l'an 23 (les
+  clans s'en vont, l'IA ignorant leurs cartes) ; tous les clans appeles au village
+  d'un coup, 104 (le jeu le dit maintenant avant : il manquera N semaines).
+8.7 L'exe : construit a part (.claude/worktrees/_exe/pop), il demarre ; joue par un
+  troisieme testeur qui ne connait pas le code, puis par moi (section 9).
