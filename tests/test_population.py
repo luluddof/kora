@@ -18,11 +18,13 @@ def test_fed_band_grows():
         bands={1: b},
         tick_count=4,
     )
-    # 1,8 % par mois : un de plus au bout de deux mois.
-    update_population(st)
-    st.tick_count = 8
-    update_population(st)
-    assert b.population == 41
+    # Des naissances vraies (2026-12-21, les ages) : 0,2 par an et par femme
+    # de 15 a 44 ans, au hasard de la partie ; 9 femmes sur 40 gens : pres de
+    # quatre en deux ans, et non plus un de plus tous les deux mois.
+    for month in range(1, 27):
+        st.tick_count = 4 * month
+        update_population(st)
+    assert 41 <= b.population <= 48
 
 
 def test_famine_band_does_not_grow():

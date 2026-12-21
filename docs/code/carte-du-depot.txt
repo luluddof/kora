@@ -87,8 +87,9 @@ par theme).
         sim.remove_dead_bands
      9. sites.update              campements, caches, villages (semailles,
                                   recoltes, chantiers, troupes)
-    10. chaque mois (tick_count % 4 == 0) : sim.update_population,
-        population.monthly
+    10. au nouvel an, population.new_year (chacun un an de plus) ; chaque
+        mois (tick_count % 4 == 0) : population.monthly (les morts en paix),
+        sim.update_population (les naissances), population.sweep (le compte)
     11. sim.update_influence ; chaque mois : systems.MONTHLY (dans l'ordre
         du tableau : diplomatie, commerce, production, chefferie, nombres,
         argent, chefs, approches, tournants, tirages, IA diplomatique,
@@ -136,7 +137,7 @@ ETAGE 0  les briques
     constantes : MONTHLY, STABILITY, ARMY_MORALE, FLEE, WEEKLY, WEEK_END,
       ROUTE_RAIDS, VILLAGE_DEFENSE, VILLAGE_FOOD, VILLAGE_FORAGE, STOCK_WEEKS,
       BUILD_SPEED, CRAFT_OUTPUT, EFFECT_FIELDS, EFFECT_SPECS, TECH_LINES,
-      EVENT_VOCABULARY, FOOD_ADVICE, FORAGE_MULT, LARDER, BAND_SPLIT,
+      EVENT_VOCABULARY, FOOD_ADVICE, FORAGE_MULT, LARDER, BIRTHS, BAND_SPLIT,
       BAND_MERGE, MERGE_ALLOWED, SIGHT, EMANCIPATED
 
 
@@ -297,7 +298,7 @@ ETAGE 4  les savoirs, les gens
     Unites : une troupe est une pile de compagnies.
     classes : UnitType
     fonctions : known, best, available, outdated, ages_of, normalize, remove,
-      add, profile, attack_mult, lines
+      attach, profile, attack_mult, lines
     constantes : ROLES, ROLE_LABEL, UNITS, VOLLEY, VOLLEY_LATER, REEQUIP_COST,
       LINES_MAX
 
@@ -309,14 +310,19 @@ ETAGE 4  les savoirs, les gens
     constantes : VISION_RADIUS, TOWER_SIGHT, TOWER_SIGHTS
 
   population.py
-    Qui sont les gens d'une bande : enfants, hommes, femmes, anciens, blesses.
-    fonctions : famine_loss, shares, counts, fit_men, men_force, women_force,
-      fit_women, workers, labor_pop, levable, grow, add, take_men, kill,
-      record_famine, famine_dead, famine_line, kill_fighters, wound,
-      lose_wounded, mix, split_wounded, monthly, monthly_steps, lines
-    constantes : FAMINE_RATE, GROWTH_RATE, CLASSES, NAMES, STRUCTURE, ARMY,
-      LEVY_MAX, ACTIVE_NORM, DRIFT, HEAL, WOUND_DEATH, FAMINE_WEIGHTS,
-      FAMINE_MEMORY, CRAFT_SEX, CRAFT_WORKERS, SEX_WORD
+    Qui sont les gens d'une bande : LES AGES (2026-12-21, les generations).
+    fonctions : famine_loss, yearly_risk, ordinary, people, bury, sweep,
+      year_of, year_months, year_line, counts, shares, fit_men, fit_women,
+      men_force, women_force, workers, labor_pop, levable, mothers,
+      deaths_due, grow, add, together, size, leave, join, split, take_men,
+      mix, vanish, settle, sized, kill, record_famine, famine_dead,
+      famine_line, kill_fighters, wound, lose_wounded, die_at, new_year,
+      monthly, monthly_steps, from_shares, lines
+    constantes : FAMINE_RATE, CLASSES, NAMES, ADULT, ELDER, AGES, MOTHER_END,
+      MONTHS, BIRTHS_NOMAD, BIRTHS_VILLAGE, WIVES, BOYS, DEATHS, MILLION,
+      INFANT_DRAWS, LEVY_MAX, LEVY_YOUNG, ACTIVE_NORM, HEAL, WOUND_DEATH,
+      FAMINE_WEIGHTS, FAMILIES, ARRIVALS, FAMILY, RISK, ORDINARY_GROWTH,
+      PYRAMID, YEAR, FAMINE_MEMORY, CRAFT_SEX, CRAFT_WORKERS, SEX_WORD
 
 
 ETAGE 5  LES SYSTEMES
@@ -550,25 +556,26 @@ ETAGE 5  LES SYSTEMES
     classes : Oath
     fonctions : stock_weeks, store_weeks, rot_mult, harvest_in, sow_in,
       weeks_to_harvest, note_forage, food_outlook, food_low, granary_growth,
-      growth_mult, crowd_share, crowd_growth, herd_mult, food_mult,
-      winter_famine_mult, yield_mult, wall_parts, defense_parts, defense_mult,
-      winter_prestige, loyalty_parts, nearest_village, stability_parts,
-      stability, stability_word, stability_growth, fertility, land_profile,
-      choose_fields, hands_mult, field_hands_mult, expected_harvest, sow,
-      harvest, found_block, farmland_near, propose_name, found, seat_chiefs,
-      ai_oath, found_preview, leave_block, leave, turn_seasons,
-      turn_seasons_steps, update, update_steps, eat_seed, pillaged, lost,
-      field_site, soil_avg, next_step, lines, occupations, free_for_craft,
-      occupation_lines
+      growth_mult, births_due, month_drift, year_growth, crowd_share,
+      crowd_growth, herd_mult, food_mult, winter_famine_mult, yield_mult,
+      wall_parts, defense_parts, defense_mult, winter_prestige, loyalty_parts,
+      nearest_village, stability_parts, stability, stability_word,
+      stability_growth, fertility, land_profile, choose_fields, hands_mult,
+      field_hands_mult, expected_harvest, sow, harvest, found_block,
+      farmland_near, propose_name, found, seat_chiefs, ai_oath, found_preview,
+      leave_block, leave, turn_seasons, turn_seasons_steps, update,
+      update_steps, eat_seed, pillaged, lost, field_site, soil_avg, next_step,
+      lines, occupations, free_for_craft, occupation_lines
     constantes : FIELD_WORKERS, MAX_FIELDS, FIELD_RADIUS, FIELD_FOOD, SEED,
-      LATE_SOW, STORE_WEEKS, GROWTH, SOIL_LOSS, SOIL_REST, GRAIN_ROT, BURNED,
+      LATE_SOW, STORE_WEEKS, SOIL_LOSS, SOIL_REST, GRAIN_ROT, BURNED,
       DISEASE_POP, FLOOD_CHANCE, MIN_FOUND_POP, FIELD_HANDS, HISTORY,
       FIRST_VILLAGE_PRESTIGE, LOSE_BUILDING, ALERT_RANGE, ALERT_EVERY,
       FERTILITY, OATHS, OATH_ORDER, AI_OATH, FOOD_SAFE_WEEKS, FOOD_LOW_GROWTH,
-      RATION, FORAGE_MEMORY, AUTUMN_WEEK, CROWD_GROWTH, CROWD_GROWTH_MIN,
-      CROWD_FEVER, WILD_HERD, RIVER_FIELDS, RIVER_IRRIGATION, STABILITY_BASE,
-      STABILITY_GROWTH, UNREST, UNREST_SHARE, UNREST_MIN_POP,
-      UNREST_JOIN_RANGE, SOW_KEEP_WEEKS, GOOD_FIELD
+      BIRTH_HELP, BIRTH_KEEP, RATION, FORAGE_MEMORY, AUTUMN_WEEK,
+      CROWD_GROWTH, CROWD_GROWTH_MIN, CROWD_FEVER, WILD_HERD, RIVER_FIELDS,
+      RIVER_IRRIGATION, STABILITY_BASE, STABILITY_GROWTH, UNREST,
+      UNREST_SHARE, UNREST_MIN_POP, UNREST_JOIN_RANGE, SOW_KEEP_WEEKS,
+      GOOD_FIELD
 
   batiments.py
     LES BATIMENTS D'UN VILLAGE, A PLUSIEURS NIVEAUX (refonte du 2026-10-18,
@@ -798,11 +805,11 @@ ETAGE 8  la semaine du monde
       player_home_hex, fight_at, fight_lines, fight_out, update_prestige,
       snapshot, snapshot_steps, new_game, add_minor_peoples,
       apply_season_spread, tick, tick_steps, consume_ticks
-    constantes : RIVER_NAME_FR, WINTER_TAIL_WEEK, GROWTH_RATE,
-      HUNGER_STOCK_WEEKS, HUNGER_TEXT, FAMINE_RECENT_WEEKS, HEXES_PER_PIECE,
-      COPIES_PER_PIECE, RUNNER_MAX_DUE, RUNNER_BUDGET, RUNNER_BUDGET_FLOOR,
-      RUNNER_FRAME_TARGET, RUNNER_BUDGET_MIN, RUNNER_BUDGET_MAX, RUNNER_SHARE,
-      RUNNER_SHARE_MAX, WEEK_COST_SMOOTH, PACE_WEEKS, PHASE_MEMOS
+    constantes : RIVER_NAME_FR, WINTER_TAIL_WEEK, HUNGER_STOCK_WEEKS,
+      HUNGER_TEXT, FAMINE_RECENT_WEEKS, HEXES_PER_PIECE, COPIES_PER_PIECE,
+      RUNNER_MAX_DUE, RUNNER_BUDGET, RUNNER_BUDGET_FLOOR, RUNNER_FRAME_TARGET,
+      RUNNER_BUDGET_MIN, RUNNER_BUDGET_MAX, RUNNER_SHARE, RUNNER_SHARE_MAX,
+      WEEK_COST_SMOOTH, PACE_WEEKS, PHASE_MEMOS
 
 
 ETAGE 9  les ordres des joueurs
@@ -1327,9 +1334,14 @@ ETAGE -  l'interface (pygame)
                                       souvenir du brouillard : memory.point
   Courant, gues                       world.RIVER_PCT, world.FORD_PCT,
                                       world.FORD_BIG_PCT, world.step_cost
-  Nourriture, famine, croissance      sim.collect_food, sim.FAMINE_RATE,
-                                      sim.GROWTH_RATE, world.food_production ;
+  Nourriture, famine                  sim.collect_food, sim.FAMINE_RATE,
+                                      world.food_production ;
                                       verifier : tests/test_balance.py
+  Les ages, naitre, mourir            population.py (la seule porte ; DEATHS,
+                                      BIRTHS_NOMAD, BIRTHS_VILLAGE),
+                                      villages.births_due, growth_mult ;
+                                      le compte de l'annee : population.year_of ;
+                                      verifier : tests/test_les_ages.py
   Scinder, reunir, rejoindre          bands.split_band, bands.merge_bands,
                                       sim.resolve_joins ; les chefs y reagissent
                                       par systems.BAND_SPLIT / BAND_MERGE
@@ -1893,6 +1905,8 @@ ETAGE -  l'interface (pygame)
                               « au final la pause par event
   test_le_temps_et_les_gestes.pyLe temps et les gestes (2026-12-04, ce que des
                               testeurs de la 0.34 ont vu),
+  test_les_ages.py            LES AGES (2026-12-21) : les gens d'une bande par
+                              age et par sexe.
   test_les_gestes_et_les_comptes.pyLes gestes qui ne font pas ce qu'ils
                               disent, les comptes qui comptent deux fois
   test_les_premiers_morts.py  Les premiers morts de chaque bande arretent le

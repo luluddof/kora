@@ -217,6 +217,10 @@ FOOD_LOW_GROWTH = 0.75
 # village stable, le serment des champs) : +15 % au plus, toutes ensemble. Au-
 # dela, un peuple depasserait 2,5 % par an, plus que ce que l'on connait.
 BIRTH_HELP = 1.15
+# Un village qui mange fait au moins de quoi remplacer ses morts (0,55 : le
+# point mort de la table des ages), meme instable, entasse et le grenier
+# juste : ses freins ensemble ne descendent pas dessous.
+BIRTH_KEEP = 0.6
 # Le rationnement de la soudure (decisions.py) : la part de chacun.
 RATION = 0.75
 FORAGE_MEMORY = 0.1
@@ -375,8 +379,9 @@ def granary_growth(state, band) -> float:
 def growth_mult(state, band, granary: bool = True) -> float:
     """Ce que les savoirs, le lieu et l'etat d'une bande font a ses
     naissances (1 : rien). Les aides, +15 % au plus ensemble (BIRTH_HELP) ;
-    les freins (le rationnement et les fievres : Bonuses.births, un village
-    instable, entasse, un grenier qui sera court : granary), chacun entier."""
+    les freins du village (instable, entasse, un grenier qui sera court :
+    granary) laissent de quoi remplacer les morts tant qu'on y mange
+    (BIRTH_KEEP) ; le rationnement et les fievres (Bonuses.births), entiers."""
     know = _bonus(state, band.tribe_id)
     helps, brakes = know.growth, know.births
     site = site_of(state, band) if band.village else None
@@ -385,9 +390,11 @@ def growth_mult(state, band, granary: bool = True) -> float:
         helps *= know.village_growth * batiments.value(site, "maison_longue", "croissance", 1.0) * max(1.0, calm)
         if oath_of(site) == "champs":
             helps *= 1.1
-        brakes *= min(1.0, calm) * crowd_growth(state, site, band)
+        soft, fed = min(1.0, calm) * crowd_growth(state, site, band), 1.0
         if granary:
-            brakes *= granary_growth(state, band)
+            food = granary_growth(state, band)
+            soft, fed = soft * food, min(1.0, food / FOOD_LOW_GROWTH)
+        brakes *= max(BIRTH_KEEP * fed, soft)
     elif know.camp_growth != 1.0 and sites.sheltered(state, band):
         helps *= know.camp_growth
     return min(BIRTH_HELP, helps) * brakes
@@ -420,11 +427,11 @@ def year_growth(state, band) -> float:
 
 
 # L'ENTASSEMENT (batiments.housing : les logements) : au-dela, les familles
-# s'entassent ; la croissance ralentit (CROWD_GROWTH par part de trop : plus
-# aucune naissance a 25 % de gens sans toit, CROWD_GROWTH_MIN), la stabilite
+# s'entassent ; moins de naissances (CROWD_GROWTH par part de trop : le moins,
+# CROWD_GROWTH_MIN, a 10 % de gens sans toit : il remplace ses morts), la stabilite
 # baisse (stability_parts), les fievres montent (CROWD_FEVER au plus).
 CROWD_GROWTH = 4.0
-CROWD_GROWTH_MIN = 0.0
+CROWD_GROWTH_MIN = BIRTH_KEEP
 CROWD_FEVER = 1.5
 
 

@@ -1,11 +1,10 @@
-"""LES AGES (2026-12-21, docs/superpowers/specs/2026-12-21-les-generations.txt).
+"""LES AGES (2026-12-21) : les gens d'une bande par age et par sexe.
 
-Les gens d'une bande, par age et par sexe, en nombres entiers
-(population.py) : la somme des ages est toujours Band.population ; personne
-ne change d'age ni de sexe en route ; les hommes tues ne sont pas refaits ;
-les naissances viennent des femmes de 15 a 44 ans ; un peuple sans crise
-grandit de 1 a 3 % par an ; prevoir et faire suivent la meme regle ; une
-vieille partie s'ouvre ; deux machines donnent la meme partie."""
+En nombres entiers (population.py) : la somme des ages est toujours
+Band.population ; personne ne change d'age ni de sexe en route ; les hommes
+tues ne sont pas refaits ; les naissances viennent des femmes de 15 a 44
+ans ; un peuple sans crise grandit de 1 a 2,5 % par an ; prevoir et faire
+suivent la meme regle ; une vieille partie s'ouvre ; deux machines donnent la meme partie."""
 
 import copy
 import json

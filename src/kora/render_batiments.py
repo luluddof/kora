@@ -252,7 +252,7 @@ def _gauges(r, state, site, band, lay, tips) -> None:
     crowd = batiments.crowding(state, site, band)
     if crowd:
         g = villages.crowd_growth(state, site, band)
-        color, sub = C.mauvais, f"{crowd} sans toit : croissance x{_n(round(g, 2))}, stabilité, fièvres"
+        color, sub = C.mauvais, f"{crowd} sans toit : naissances x{_n(round(g, 2))}, stabilité, fièvres"
     elif pop >= 0.9 * cap:
         color, sub = C.alerte, "Presque plein : bâtissez des logements"
     else:

@@ -739,8 +739,38 @@ La carte du depot (section 4) donne cet ordre en detail.
     point de progres ne contourne ni le sort ni un grand tournant
     (learning.status) (0.33.0).
 4.5 Les gens, les villages, les troupes
-  - La population d'une classe change par population.py (grow, take_men,
-    kill, kill_fighters, wound, lose_wounded, mix ; 0.5.0).
+  - LES GENS ONT UN AGE ET UN SEXE (2026-12-21, les generations) :
+    Band.males[a] et Band.females[a], ceux de a ans, en nombres entiers ;
+    Band.population est toujours leur somme. PERSONNE N'ECRIT
+    Band.population (ni males, ni females) hors de population.py
+    (tests/test_architecture.py) : le geste dit ce qui arrive aux gens.
+      grow      naitre
+      add       arriver ("hommes", "femmes", "enfants", "familles", "")
+      join      revenir, avec leur age (ce que leave a rendu)
+      leave     partir ; rend qui part ([hommes, femmes] par age : du JSON)
+      split     passer d'une bande a une autre, une part de chaque age
+      take_men  des hommes valides (la levee, la desertion ; to=la troupe)
+      mix       deux bandes en une (le nombre compris)
+      kill, kill_fighters, lose_wounded, die_at    mourir
+    Une bande NEUVE se cree a 0 personne, puis split, take_men ou add la
+    remplit. Une troupe : ses compagnies d'abord (units.attach), ses hommes
+    ensuite. Ses listes ne se modifient jamais sur place. Une COPIE pour
+    prevoir : population.sized(copie, n).
+  - Personne ne change d'age ni de sexe en route, et rien ne refabrique les
+    hommes tues : une guerre se paie vingt ans. Vide = la structure ordinaire
+    (population.ordinary), sans tirage ; lire n'ecrit pas.
+  - UNE SEULE REGLE POUR PREVOIR ET POUR FAIRE : les naissances du mois,
+    villages.births_due (systems.BIRTHS) ; les morts en paix,
+    population.deaths_due. La prevision des vivres, le creux du grenier,
+    « Croissance : environ N % par an » et le mois lisent les memes.
+  - Ce qui AIDE les naissances va dans Bonuses.growth, camp_growth ou
+    village_growth (borne ensemble a +15 % : villages.BIRTH_HELP) ; ce qui les
+    FREINE, dans Bonuses.births (entier). Un frein du village ne descend pas
+    sous ce qui remplace les morts tant qu'on y mange : un village nourri ne
+    se vide pas.
+  - Naitre et mourir en paix ne sont pas des nouvelles : ni alerte, ni Journal.
+    Le compte de l'annee (population.year_of) suffit : chaque geste s'y note
+    seul (Band.tally).
   - En cet age, un peuple = un village (0.6.0) ; un peuple sedentaire ne
     refait jamais de bande nomade par une troupe (0.5.2).
   - LE MONDE PLEIN (peoples.MAX_LIVING_TRIBES) : un clan pret a partir
@@ -1871,14 +1901,14 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   sim.py                 ~2000 lignes
   render_tech.py         ~1900 lignes
   bands.py               ~1800 lignes
-  partie_carte.py        ~1700 lignes
   tech.py                ~1700 lignes
+  partie_carte.py        ~1700 lignes
   diplo.py               ~1600 lignes
   layout.py              ~1600 lignes
   battle.py              ~1500 lignes
+  villages.py            ~1400 lignes
   events_data.py         ~1400 lignes
   decisions.py           ~1400 lignes
-  villages.py            ~1400 lignes
   render_village.py      ~1400 lignes
   world.py               ~1400 lignes
   partie_ecrans.py       ~1300 lignes
