@@ -82,10 +82,12 @@ from src.kora import guerre
 FIELD_WORKERS = 25
 MAX_FIELDS = 12
 FIELD_RADIUS = 3
-# Recolte d'un champ seme en entier, fertilite 1, sol neuf (vivres) : un
-# peu plus de la moitie de ce que mangent ses 25 travailleurs. Le reste
+# Recolte d'un champ seme en entier, fertilite 1, sol neuf (vivres) : la
+# moitie de ce que mangent ses 25 travailleurs. Le reste
 # vient encore de la chasse et de la cueillette (transition difficile).
-FIELD_FOOD = 700.0
+# (2026-12-21 : 700 avant ; un village avait 25 semaines de grenier au pire
+# moment de l'annee.)
+FIELD_FOOD = 650.0
 SEED = 120.0
 LATE_SOW = 0.5
 STORE_WEEKS = 20
@@ -205,13 +207,15 @@ def rot_mult(state, site) -> float:
 
 
 # Les naissances suivent les vivres a venir : toutes si le grenier tiendra
-# jusqu'a la prochaine recolte avec FOOD_SAFE_WEEKS semaines de marge ;
-# FOOD_LOW_GROWTH d'entre elles s'il sera juste vide ; moins si la faim vient,
-# aucune s'il manque autant de semaines. UN VILLAGE NOURRI NE SE VIDE PAS
+# jusqu'a la prochaine recolte avec BIRTH_FULL_WEEKS semaines de marge (un
+# quart d'annee ; 6 avant les annees maigres) ; FOOD_LOW_GROWTH d'entre elles
+# s'il sera juste vide ; moins si la faim vient, aucune s'il manque
+# FOOD_SAFE_WEEKS semaines. UN VILLAGE NOURRI NE SE VIDE PAS
 # (2026-12-21) : on nait et on meurt a l'age vrai, les trois quarts des
 # naissances le font encore grandir ; aucune, il perdait 2,5 % de ses gens
 # par an sans jamais avoir faim.
 FOOD_SAFE_WEEKS = 6.0
+BIRTH_FULL_WEEKS = 13.0
 FOOD_LOW_GROWTH = 0.75
 # CE QUI AIDE LES NAISSANCES (les savoirs, le campement, la maison longue, un
 # village stable, le serment des champs) : +15 % au plus, toutes ensemble. Au-
@@ -425,7 +429,7 @@ def granary_growth(state, band) -> float:
     # Le creux avant la recolte (food_low), pas la marge du jour de la recolte.
     _at, margin = food_low(state, site, band)
     if margin >= 0:
-        return FOOD_LOW_GROWTH + (1.0 - FOOD_LOW_GROWTH) * min(1.0, margin / FOOD_SAFE_WEEKS)
+        return FOOD_LOW_GROWTH + (1.0 - FOOD_LOW_GROWTH) * min(1.0, margin / BIRTH_FULL_WEEKS)
     return max(0.0, FOOD_LOW_GROWTH * (1.0 + margin / FOOD_SAFE_WEEKS))
 
 
@@ -839,21 +843,31 @@ def hands_mult(band, fields: int, busy: int = 0) -> float:
     return max(0.3, hands / need)
 
 
-def field_hands_mult(site, band, state=None) -> float:
+def field_hands_mult(site, band, state=None, teams=None) -> float:
     """Assez de bras aux champs ? Les adultes valides qui ne sont pas aux
-    metiers (occupations) ; les hommes partis a la guerre manquent."""
+    metiers (occupations ; teams : d'autres equipes que les siennes) ; les
+    hommes partis a la guerre manquent."""
     fields = len(site.data.fields)
     need = fields * FIELD_HANDS * population.ACTIVE_NORM
     if need <= 0:
         return 1.0
     men, women = population.fit_men(band), population.fit_women(band)
-    for cid, n in sorted(goods.teams(site).items()):
+    for cid, n in sorted((goods.teams(site) if teams is None else teams).items()):
         if n > 0 and cid in goods.CRAFTS:
             m, w = population._craft_take(cid, goods.TEAM * n, men, women)
             men -= m
             women -= w
     hands = men + women
     return 1.0 if hands >= need else max(0.3, hands / need)
+
+
+def hands_gain(state, site, band) -> float:
+    """CE QUE LA RECOLTE GAGNERAIT (vivres) si les equipes de metier allaient
+    aux champs, sauf les pecheurs, qui nourrissent (0 : rien de seme, ou assez
+    de bras). La regle de la moisson (field_hands_mult)."""
+    fishers = {cid: n for cid, n in goods.teams(site).items() if cid == "pecheurs"}
+    more = field_hands_mult(site, band, teams=fishers) / field_hands_mult(site, band) - 1.0
+    return expected_harvest(state, site, band) * more
 
 
 def expected_harvest(state, site, band=None) -> float:

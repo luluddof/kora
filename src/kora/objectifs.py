@@ -33,7 +33,7 @@ from __future__ import annotations
 
 from src.kora import annees, francais, learning, places, points, sites, tech, villages
 from src.kora import chiefs, diplo, guerre, money, siege, situations
-from src.kora import decisions, grain, population, systems, troupes
+from src.kora import decisions, goods, grain, population, systems, troupes
 from src.kora.bands import (
     FORAGE_RADIUS, LEAN_HORIZON, costs_of, emptied, food_verdict, food_warning, forage_hexes, forecast, forecast_rev, margin_weeks, provisions,
     short_now, roads_of, stock_max, stock_sense, tight_later, unit_word,
@@ -1977,9 +1977,10 @@ def _empty_words(prov: dict) -> str:
 
 
 def _weeks_left(low: float) -> str:
-    """ "il manquera 6 sem. de vivres", "il restera 2 sem. de vivres"."""
+    """ "il manquera 6 sem. de vivres", "il restera 2 sem. de vivres", "juste
+    de quoi tenir"."""
     n = max(1, round(abs(low)))
-    return f"il {'manquera' if low < 0 else 'restera'} {n} sem. de vivres" if low < 0 or low >= 0.5 else "il ne restera rien"
+    return f"il {'manquera' if low < 0 else 'restera'} {n} sem. de vivres" if low < 0 or low >= 0.5 else "juste de quoi tenir"
 
 
 def village_way_out(state, site, band) -> dict:
@@ -1987,19 +1988,33 @@ def village_way_out(state, site, band) -> dict:
     « Disette en vue » sans un mot de plus, et le clic n'y menait pas) :
     {"tip", "action"} de l'alerte. Quand, combien ; puis Rationner s'il se
     prend, avec ce qu'il change (villages.low_if_rationed), et le clic y mene ;
-    sinon le grain a acheter, au village."""
+    sinon les equipes a rendre aux champs, le grain a acheter, au village."""
     at, low = villages.food_low(state, site, band)
+    # LES BRAS DES METIERS (joue, 2026-12-21, une annee maigre : les bucherons
+    # rendus aux champs au printemps, personne ne meurt ; a l'automne, 25
+    # perdus) : tant que les champs poussent, ce que la recolte y gagne.
+    crafts = any(n > 0 for cid, n in goods.teams(site).items() if cid != "pecheurs")
+    gain = villages.hands_gain(state, site, band) if crafts else 0.0
+    hands = "rendez les équipes de métier aux champs" + (f" (récolte +{round(gain)})" if gain >= band.population else "")
     tip = f"Au plus bas {'dès maintenant' if at <= 0 else f'dans {at} sem.'}, {_weeks_left(low)}."
     if decisions.status(state, site.tribe_id, "rationner")[0] == "possible":
         saved = villages.low_if_rationed(state, site, band)
-        return {"tip": f"{tip} Rationner : {_weeks_left(saved)}. Clic : Décisions, Rationner.", "action": "dec_open:rationner"}
+        also = f" Équipes de métier aux champs : récolte +{round(gain)}." if gain >= band.population else ""
+        return {"tip": f"{tip} Rationner : {_weeks_left(saved)}.{also} Clic : Rationner.", "action": "dec_open:rationner"}
     if decisions.rationing(state, site.tribe_id):
         tip += " On rationne déjà."
+    # Les autres gestes, ceux qui se prennent (la bulle ne disait que
+    # d'acheter du grain, a un village sans argent).
+    ways = []
+    if crafts:
+        ways.append(hands)
+    elif goods.teams_of(site, "pecheurs") < goods.max_teams(state, site, "pecheurs"):
+        ways.append("mettez des équipes à la pêche")
     if money.has_money(state, site.tribe_id) and grain.sellers(state, site.tribe_id):
-        tip += " Achetez du grain : clic, l'écran du village."
-    else:
-        tip += " Rendez les équipes de métier aux champs et à la pêche : clic, l'écran du village."
-    return {"tip": tip, "action": f"vil_open:{site.id}"}
+        ways.append("achetez du grain")
+    if ways:
+        tip += f" {francais.maj(', '.join(ways))}."
+    return {"tip": f"{tip} Clic : l'écran du village.", "action": f"vil_open:{site.id}"}
 
 
 def _alertes(state, tribe) -> list[dict]:

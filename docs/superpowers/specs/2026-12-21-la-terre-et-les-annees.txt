@@ -1,0 +1,195 @@
+Kora - La terre et les annees : des annees qui different, la faim par etapes
+============================================================================
+Date : 2026-12-21. Statut : EN COURS (branche essai/terre), a reunir avec
+essai/clans et essai/generations.
+Suite de 2026-12-21-les-generations.txt (le deuxieme morceau : G4 et une partie
+de G2 de 2026-12-20-population-generations-propositions.txt).
+
+POURQUOI. Avec des ages reels, le jeu etait trop calme : les ans 2 a 8 vides, et
+apres l'an 20 un village avait 25 semaines de grenier au pire moment de l'annee
+(116 morts de faim en cinq ans pour 7 000 villageois). Il faut des annees qui
+different, qu'on voit venir, et auxquelles on repond.
+
+
+1. LES ANNEES D'UNE REGION (annees.py)
+======================================
+1.1 Ce que c'est
+  - Une annee va d'un printemps a l'autre, a la saison DU LIEU. Pour toute une
+    region (des taches de cent a deux cents lieues), elle est :
+                    champs   cueillette, gibier    combien
+      terrible       -55 %        -45 %            4 annees sur 100
+      maigre         -35 %        -30 %            18 sur 100
+      ordinaire                                    61
+      genereuse      +18 %        +15 %            17
+    La cueillette souffre moins : cent plantes contre une seule.
+  - CERTAINE : elle vient de la graine de la partie et du numero de l'annee,
+    en nombres entiers ; aucun tirage, rien dans l'etat sauve. Une vieille
+    partie en a aussi. Un peu de suite : apres une mauvaise annee, 40 chances
+    sur 100 d'une autre (22 sinon). La part du monde en mauvaise annee va de 12 a
+    32 % selon l'an.
+  - La premiere annee d'une partie n'est jamais maigre ni terrible.
+1.2 Ce qu'elle change
+  - La recolte (a la place du grand hasard : +/-20 % devient +/-6 %), la collecte
+    des bandes et des villages, les vivres que donne la bulle du sol.
+  - PREVOIR = FAIRE : la fiche d'une bande, le creux du grenier, la recolte
+    attendue, le plan d'hiver, l'IA lisent la meme fonction. L'annee compte
+    jusqu'au prochain printemps ; au-dela, personne ne la connait.
+  - Ce qu'un village retient de sa cueillette est celle d'une annee ordinaire :
+    une annee maigre ne fausse pas les previsions de la suivante.
+1.3 On la voit venir
+  - Le nom de la saison, en haut a gauche, la dit : « Printemps sec » (orange),
+    « Printemps aride » (rouge), « Printemps doux » ; puis « Été sec », « Automne
+    maigre »... Sa bulle : « Année maigre : champs −35 %, cueillette −30 % » ; au
+    village, « Récolte attendue : 3704, soit 19 semaines de vivres » ; pour une
+    bande, « Meilleure à environ 6 lieues au nord-est ».
+  - La bulle du sol : « Jungle · nourriture 1,4 · année maigre » : la ou fuir se
+    lit en promenant la souris. La tuile « Récolte attendue » du village :
+    « année maigre : −35 % ». La cause d'un manque : « (année maigre) ».
+  - Le Journal, une ligne par an, quand elle est mauvaise pour vous ; elle passe
+    une fois a l'ecran. Rien d'autre ne s'ajoute, et rien n'arrete le temps.
+  - Les medaillons des crises, en haut, partent 64 points plus a droite : un nom
+    de saison plus long cachait l'age du peuple.
+1.4 Avec les crises d'avant (situations.py)
+  - Pas de rouille des bles ni de crue (ni leur risque) une annee seche. Le
+    gibier s'epuise plus tot une mauvaise annee. Le grand hiver ne change pas :
+    une annee genereuse ne promet donc jamais un « Hiver doux ».
+1.5 Y repondre
+  - Une bande : partir (le plan d'hiver cherche avec l'annee de chaque lieu ;
+    s'il ne trouve rien pres, il nomme la region meilleure, sa distance, son cap).
+  - Un village : Rationner se prend des le printemps d'une mauvaise annee, meme
+    le grenier encore bon ; acheter du grain, rendre des bras aux champs.
+  - L'IA : une bande mal nourrie, avec moins de 8 semaines de vivres, part vers
+    la region meilleure (48 lieues au plus) ; un village ne leve pas de troupe
+    de son plein gre ; il rationne et achete comme avant, au creux du grenier.
+
+
+2. LA FAIM FAIT PARTIR AVANT DE TUER TOUT LE MONDE (sim.famine_leave)
+=====================================================================
+  - La moitie de ce qu'une famine prend PART au foyer du pays le plus proche ;
+    l'autre moitie meurt, les petits et les anciens d'abord. Le total est celui
+    que la prevision annonce. La moitie se compte sur un an : une faim lente
+    (un perdu par semaine) fait partir aussi.
+  - « Famine : 31 morts au village d'Ilsen, 27 partis chercher à manger. » ;
+    l'alerte : « Diansen : 9 morts de faim, 6 partis » ; la fiche de meme.
+
+
+3. UN CLAN AFFAME MANGE AU GRENIER DE SON VILLAGE (sites.larder)
+================================================================
+  - A 6 lieues au plus, un clan ou une bande dont les vivres sont finis mange au
+    grenier d'un village de son peuple, comme il mangeait deja au campement ou a
+    la cache. Le village ne donne que ce qu'il a de trop : 2 semaines de vivres
+    lui restent au creux d'avant la recolte (villages.spare).
+  - Les deux le prevoient : la fiche du clan (« Au grenier : ... »), et le creux du
+    village, qui compte ses hotes.
+  - Dans un seul sens : un village affame ne prend pas les vivres d'un clan.
+
+
+4. LES SECOURS ARRIVENT A TEMPS
+===============================
+  - « Manger les semences ? » vient quand la famine est PREVUE et qu'il reste moins
+    de 8 semaines de vivres (avant : apres les premiers morts).
+  - Le grenier du chef donne d'un coup ce qui manquera au creux (avant : quatre
+    semaines de vivres par mois, sans regarder le manque), et le dit au premier
+    don (avant : un mois sur trois). Il ne prend plus sa part d'une recolte qui
+    ne suffira pas au village.
+  - L'alerte « Disette en vue à Ilsen » dit le geste : « Au plus bas dans 21 sem.,
+    il manquera 4 sem. de vivres. Rationner : il restera 2 sem. de vivres.
+    Équipes de métier aux champs : récolte +732. » (villages.hands_gain : la
+    regle de la moisson). Le clic ouvre Decisions sur Rationner. Deja pris ou
+    impossible : les bras a rendre, le grain a acheter ; le clic ouvre le village.
+
+
+5. LES MESURES
+==============
+5.1 Le monde (le robot des essais joue ; gens a la fin de l'an)
+                         an 10   an 20   an 30   an 40   an 50
+    vise                 2 500   5 500   8 000           11 500
+    avant,  graine 23    2 338   4 916   7 630   9 952   11 956
+            graine 11    2 261   5 083   8 488  10 648   12 841
+    apres,  graine 23    2 399   5 001   8 314   9 907   12 465
+            graine 11    2 195   5 000   8 528  10 285   12 393
+  - La faim prend (morts et partis) 11 a 12 personnes sur mille par an entre
+    l'an 20 et l'an 50 (avant : surtout 0 a 7). Les annees different : moins de 2
+    pour mille 5 ans sur 30, plus de 8 pour mille 17 ans sur 30, au pire 55 (graine
+    23) et 36 (graine 11).
+  - Le creux median des greniers, apres l'an 20 : 16 et 23 semaines (25 avant).
+5.2 Une annee forcee partout : ce que perdent les groupes (morts et partis), du
+    printemps a la moisson SUIVANTE (le pire vient juste avant elle)
+                                 sans regarder   en rationnant   les ordres de l'IA
+    an 26, villages, terrible        17 %             6 %              5 %
+                     maigre          11 %             3 %              4 %
+                     ordinaire        6 %                              1 %
+    an 51, villages, terrible        19 %             6 %
+                     maigre          12 %                              1 %
+    an 26, clans,    terrible        37 %            35 %             33 %
+                     maigre          17 %            15 %             22 %
+    an 7, bandes,    terrible        14 %                              7 %
+     (un an)         maigre           5 %                              1 %
+  Aucun peuple n'a disparu. Le pire vu : un peuple d'un seul village, 143 gens, en
+  garde 28 (terrible, sans rien faire).
+5.3 Deux reglages de plus, pour tenir la cible
+  - Un champ donne 650 vivres (700 avant).
+  - Les naissances d'un village sont pleines avec 13 semaines d'avance au creux
+    du grenier (6 avant ; villages.BIRTH_FULL_WEEKS). Sans ces deux reglages :
+    13 132 gens a l'an 50 (graine 23).
+5.4 Le calcul (an 48, 135 a 141 bandes) : la semaine coute autant qu'avant, au
+    bruit de la mesure pres (156 et 172 ms, puis 172 et 156). L'annee d'un lieu :
+    une microseconde, 660 fois par semaine ; 4 ms une fois l'an, quand une annee
+    neuve se lit pour la premiere fois.
+
+
+6. JOUE (tools/partie_pilotee.py ; l'exe n'a pas ete construit)
+===============================================================
+Partie de l'an 48 (une copie ; annee maigre au village, 200 gens), du printemps a
+la moisson suivante :
+  - EN SUIVANT L'ALERTE des le printemps (Rationner ; les bucherons rendus aux
+    champs, « récolte +732 », et la tuile monte bien de 3439 a 4171 ; rationner
+    de nouveau apres la moisson) : aucun mort de faim, aucun parti.
+  - En rationnant seulement : 13 morts, 13 partis.
+  - Les bucherons rendus a l'automne : 13 morts, 12 partis. Trop tard.
+  - Sans rien faire : 31 morts, 27 partis (partie d'avant les reglages de 5.3 ;
+    refaite sans l'ecran, sur le code final : il reste 121 gens).
+Partie neuve (graine 3, l'an 2 est maigre pour les deux bandes ; avant 5.3, qui ne
+touche que les villages) :
+  - Sans rien faire : 85 gens, puis 57.
+  - En fuyant : la bulle dit « Meilleure à environ 6 lieues à l'est », celle du sol
+    « passe l'hiver là-bas » ; la bande menee la passe de 42 a 46 gens, avec 460
+    vivres. Le clan laisse sur place perd 8 morts et 8 partis.
+Aucune image figee (la pire : 46 ms).
+Vu en jouant, et corrige : « Risque : la crue » un printemps sec ; « 22 morts de
+faim, 1 parti » ; les semences demandees deux fois le meme hiver ; les medaillons
+sur le nom de l'age ; « Bonne année » qui se lisait comme un voeu ; l'alerte qui ne
+disait que d'acheter du grain a un village sans argent, et taisait les bras.
+
+
+7. LES ESSAIS
+=============
+  - tests/test_annees.py (39) : le champ des annees, la premiere annee, la
+    partie rechargee, prevoir = faire (bande, village), la recolte, les signes, la
+    bulle du sol, la fuite, les departs, le grenier du village, les secours, les
+    semences, l'alerte et son clic, ce que les bras rapportent.
+  - Changes sans changer ce qu'ils verifient : test_nombres (trois compteurs) et
+    test_hivers comptent les partis avec les morts, comme la prevision ;
+    test_les_ages lit le nouveau seuil des naissances (13 semaines).
+  - La suite entiere sur ce code : 1 773 essais passent, un seul tombe par manque de
+    memoire de la machine (« Out of memory ») et passe rejoue seul ; test_balance
+    (5 sur 5) ; les essais touches ensuite par l'alerte, rejoues.
+  - Une partie rechargee fait la meme suite (graine 11, semaines 100 a 200 ; an 26,
+    60 semaines). Cinq vieilles parties (ans 1 a 53) s'ouvrent et avancent.
+  - La bulle du sol et la fiche disent le meme nombre (14 lieux compares).
+
+
+8. CE QUI RESTE IMPARFAIT
+=========================
+  - LES CLANS SONT LE POINT FAIBLE : une annee terrible leur prend un tiers des
+    leurs, meme quand l'IA les mene. Le village n'aide que ceux a 6 lieues.
+  - Le monde depasse encore de 4 % la cible de l'an 50 ; a regler apres la reunion
+    avec essai/clans, qui change aussi le compte.
+  - Rationner fait taire l'alerte jusqu'a la moisson, alors que l'annee maigre fera
+    manquer APRES elle : le joueur ne le relit qu'a l'automne. La bulle de saison
+    (« 19 semaines de vivres ») le dit, a qui la lit.
+  - Une bande qui va perdre beaucoup recoit souvent « Scinder » avant « fuir » : la
+    region meilleure n'est nommee que si aucun geste ne sauve (et dans la bulle de
+    saison).
+  - L'an 1 est toujours clement : un joueur l'apprendra.
+  - Pas joue dans l'exe, ni par un testeur qui ne connait pas le code.

@@ -1161,7 +1161,7 @@ EVENTS: dict[str, Event] = {
         Event(
             "semences",
             "Manger les semences ?",
-            "Le grenier de {band} sera vide avant le printemps. Il reste les semences de l'an prochain, dans les jarres du fond.",
+            "Le grenier de {band} sera vide avant la récolte. Il reste les semences de l'an prochain, dans les jarres du fond.",
             trigger="semences",
             conds=(("village",),),
             mood="danger",

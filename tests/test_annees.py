@@ -531,6 +531,39 @@ def test_the_alert_names_the_gesture_that_saves_and_leads_to_it():
     assert decisions.take(st, 1, "rationner") is not None
     assert villages.food_low(st, site, band)[1] == pytest.approx(saved, abs=1.0)
     assert objectifs.village_way_out(st, site, band)["action"] != "dec_open:rationner"
+    # On rationne : elle nomme les bras a rendre aux champs, s'il y en a.
+    site.data.teams = {"bucherons": 1}
+    out = objectifs.village_way_out(st, site, band)
+    assert "On rationne déjà. Rendez les équipes de métier aux champs" in out["tip"], out
+    assert out["action"] == f"vil_open:{site.id}"
+    site.data.teams = {"pecheurs": 1}
+    assert "équipes de métier" not in objectifs.village_way_out(st, site, band)["tip"], "les pêcheurs nourrissent"
+
+
+def test_the_alert_says_what_the_fields_gain_with_the_craftsmen(monkeypatch):
+    """Joué (2026-12-21) : les bûcherons rendus au printemps sauvent tout le
+    monde, à l'automne il est trop tard ; l'alerte ne le disait pas."""
+    st = _village_state()
+    band, site = _village(st, 1, 1, pop=150)
+    site.data.forage = {s.value: 40.0 for s in Season}
+    band.stock = 300.0
+    n = 1
+    while villages.field_hands_mult(site, band) >= 1.0:
+        n += 1
+        site.data.fields = [[site_c, 5] for site_c in range(4, 4 + n)]
+    site.data.sown_ratio = 1.0
+    site.data.teams = {"bucherons": 1, "pecheurs": 1}
+    before, gain = villages.expected_harvest(st, site, band), villages.hands_gain(st, site, band)
+    assert gain > 0
+    tip = objectifs.village_way_out(st, site, band)["tip"]
+    assert (f"récolte +{round(gain)}." in tip) == (gain >= band.population), tip
+    monkeypatch.setattr(villages, "hands_gain", lambda *_a: 700.0)
+    assert "Équipes de métier aux champs : récolte +700. Clic : Rationner." in objectifs.village_way_out(st, site, band)["tip"]
+    monkeypatch.undo()
+    # Ce qu'elle promet est ce que le geste fait.
+    site.data.teams = {"pecheurs": 1}
+    assert villages.expected_harvest(st, site, band) == pytest.approx(before + gain)
+    assert villages.hands_gain(st, site, band) == 0.0
 
 
 def test_a_bad_year_can_be_prepared_for(monkeypatch):

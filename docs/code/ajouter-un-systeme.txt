@@ -37,7 +37,7 @@ bas au plus haut :
        goods, money, approach, numbers, laws, chiefdom, confed, memory, draws,
        turning, villages, batiments, troupes, battle, siege, ravage, ost,
        grain, casus, situations, events, decisions, releve, events_data,
-       familles
+       familles, annees
   6  l'IA des bandes, les ordres
        ai_war, orders, wars
   7  l'IA
@@ -824,13 +824,17 @@ La carte du depot (section 4) donne cet ordre en detail.
       l'etat, tout en entiers. Un essai qui compte des vivres pose la sienne
       (monkeypatch de annees.kind_in) ; l'an 1 n'est jamais mauvais.
     - PAS DEUX MALHEURS DE SENS CONTRAIRE : une crise qui aime l'eau (la rouille,
-      la crue) ne vient pas une annee seche ; une qui aime la faim vient plus tot.
+      la crue) ne vient pas une annee seche ET NE MENACE PAS (annees.dry, dans
+      les candidats comme dans les risques : « Risque : la crue » s'affichait un
+      printemps sec) ; une qui aime la faim vient plus tot.
     - A l'ecran, la saison de la barre la dit (« Printemps sec ») ; ailleurs,
       deux mots a la place d'un autre nombre, jamais une ligne de plus.
   - LA FAMINE FAIT PARTIR LA MOITIE DE CE QU'ELLE PREND (2026-12-21,
     sim.famine_leave) : par familles, au pays. Le total reste celui que la
     prevision annonce ; qui compte des morts compte aussi les partis
-    (population.famine_dead et famine_gone ; log.famine_text).
+    (population.famine_dead et famine_gone ; log.famine_text). La moitie se
+    compte sur l'annee : une part prise semaine par semaine s'arrondit a zero
+    quand la faim est lente (un perdu par semaine : tous mouraient).
   - UN SECOURS VIENT QUAND LA FAIM EST EN VUE, PAS APRES (2026-12-21) : ce qui
     aide un village lit son creux (villages.food_low), donne ce qui manque, et
     se dit au premier don. « Manger les semences ? » : villages.famine_near.
@@ -1963,13 +1967,13 @@ Les plus gros modules (a decouper quand un chantier y touche, et
 seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
-  render.py              ~4900 lignes
+  render.py              ~5000 lignes
   events.py              ~3500 lignes
   situations.py          ~3400 lignes
   partie.py              ~2900 lignes
   globe_draw.py          ~2400 lignes
   theme.py               ~2200 lignes
-  objectifs.py           ~2100 lignes
+  objectifs.py           ~2200 lignes
   sim.py                 ~2100 lignes
   render_tech.py         ~1900 lignes
   bands.py               ~1800 lignes
@@ -1977,18 +1981,18 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   partie_carte.py        ~1700 lignes
   diplo.py               ~1600 lignes
   layout.py              ~1600 lignes
+  villages.py            ~1600 lignes
   battle.py              ~1500 lignes
-  villages.py            ~1500 lignes
-  events_data.py         ~1400 lignes
   decisions.py           ~1400 lignes
+  events_data.py         ~1400 lignes
   render_village.py      ~1400 lignes
   world.py               ~1400 lignes
-  partie_ecrans.py       ~1300 lignes
+  partie_ecrans.py       ~1400 lignes
   goods.py               ~1300 lignes
   render_panels.py       ~1200 lignes
   render_menu.py         ~1100 lignes
-  chiefs.py              ~1100 lignes
   ai.py                  ~1100 lignes
+  chiefs.py              ~1100 lignes
 <<< fin auto >>>
 
   - Les systemes de l'etage 5 forment encore un cercle (ils s'importent en
