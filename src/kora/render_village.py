@@ -21,6 +21,7 @@ from src.kora import (
     battle,
     chiefdom,
     diplo,
+    familles,
     goods,
     grain,
     numbers,
@@ -677,6 +678,12 @@ def draw_village(r, state, ui) -> None:
             q = grain.tip_lines(state, site.tribe_id, site.id)
             rows = [("Le grain des disettes" if dearth else "La disette en vue", INK)] + [(t, SOFT if i else (GOOD if not grain.quote(state, site.tribe_id, site.id)["why"] else WARN)) for i, t in enumerate(q)]
             ui.setdefault("_vtips", []).append((rows, mx, my))
+    if _hover(lay["tiles"][0], mx, my):
+        # Les familles du pays (familles.py) : combien a portee, et ce qui les
+        # retient de rejoindre le village.
+        rows = [(francais.nombre(band.population, "habitant"), INK)]
+        folk = familles.line(state, band)
+        ui.setdefault("_vtips", []).append((rows + ([(folk, SOFT)] if folk else []), mx, my))
     stab_rect = lay["tiles"][-1]
     if _hover(stab_rect, mx, my):
         rows = [(f"Stabilité {stab:.0f} : {villages.stability_word(stab)}", INK)]
