@@ -36,7 +36,8 @@ bas au plus haut :
        learning, bands, chiefs, sites, influence, production, diplo, guerre,
        goods, money, approach, numbers, laws, chiefdom, confed, memory, draws,
        turning, villages, batiments, troupes, battle, siege, ravage, ost,
-       grain, casus, situations, events, decisions, releve, events_data
+       grain, casus, situations, events, decisions, releve, events_data,
+       familles
   6  l'IA des bandes, les ordres
        ai_war, orders, wars
   7  l'IA

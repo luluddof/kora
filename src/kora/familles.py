@@ -1,6 +1,6 @@
 """LES FAMILLES DU PAYS : les gens qui ne sont d'aucun peuple.
 
-Contrat : docs/superpowers/specs/2026-12-21-les-generations.txt. Un peuple
+Contrat : la spec 2026-12-21 (les generations), sections 1, 2 et 4. Un peuple
 nourri et en paix grandit de ses naissances, et des familles de la region qui
 le rejoignent. Elles ne sortent pas de nulle part : elles vivent dans des
 FOYERS, et leur nombre est fini.
@@ -659,7 +659,7 @@ def here(state, h, seen: bool) -> tuple[int, bool]:
     """Les familles du pays autour d'un lieu : (combien, si on les voit). Hors
     de vue, on sait ce que la terre porte, pas qui y vit aujourd'hui. (-1 : on
     ne sait pas, la mer, un etat sans familles.)"""
-    if state.familles is None:
+    if state.familles is None or not is_passable(state.world.terrain(h)):
         return -1, seen
     pt = points.center(h)
     index = _index(state)

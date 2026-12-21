@@ -55,3 +55,100 @@ faim par etapes) n'est donc pas facultatif : sans lui le jeu est trop calme.
   nomade nourrie la moitie ; une region donne au plus 25 % de ses gens par an.
   Depart : 80 gens pour chaque joueur, 50 en moyenne pour les autres.
   Source : l'essai jetable du critique (section 4 des propositions).
+
+
+4. LES FAMILLES DU PAYS (familles.py) : ce qui est fait et mesure
+=================================================================
+Branche essai/familles, le 2026-12-21. population.py n'a recu que leave (une
+fonction de trois lignes, a remplacer par celle des ages).
+
+4.1 La reserve
+  - Des FOYERS : des points du monde (u, v), a 32 lieues ou plus les uns des
+    autres, sur la meilleure terre ; le pays d'un foyer est ce qui est plus pres
+    de lui que d'un autre, sans passer la mer. Pas une case, pas un carre (P1).
+  - Ce que porte un foyer : une personne pour 40 de nourriture (food_production,
+    la moins bonne des belles saisons). 11 500 a 12 900 gens selon la planete,
+    270 a 330 foyers, 40 gens environ chacun ; 2 575 sur l'ancienne carte.
+  - Tout est en entiers, sans numpy et sans tirage : la meme reserve sur chaque
+    machine. L'etat sauve : GameState.familles (Reserve) : lieu, ce que la terre
+    porte, gens, reste.
+  - Elle nait egale a ce que la terre porte, moins les gens deja la ; une vieille
+    partie de meme, au chargement. Elle se refait de 0,5 % par an jusqu'a ce que
+    la terre porte, moins les gens des peuples qui y vivent.
+
+4.2 Les arrivees (systems.MONTHLY : familles.monthly)
+  - Une bande demande 15 % de ses gens par an (la moitie pour une bande nomade
+    sans campement) aux foyers a 48 lieues ou moins ; un foyer donne au plus un
+    quart de ses gens par an. Trop demande : chacun recoit la meme part (deux
+    passes, l'ordre ne compte pas) ; les derniers gens d'un foyer vont au sort.
+  - Une famille arrive entiere : un homme, une femme, 0 a 4 enfants ; elle n'est
+    prise au pays que ce jour-la.
+  - CE QUI RETIENT (familles.holds, la meme reponse pour le joueur, l'IA et
+    l'ecran) : une famine depuis moins de 26 semaines, moins de 4 semaines de
+    vivres (un village : moins de 2, au creux d'avant la recolte) ; la guerre
+    declaree, un siege, un ravage, un repli ; des gens sans toit ; une stabilite
+    sous 30.
+
+4.3 Les departs, les evenements
+  - Une famille furieuse (chiefdom), les familles d'un village agite dont la
+    civilisation est au complet (villages), les survivants d'une bande ou d'une
+    troupe aneantie loin des siens (battle) vont au foyer le plus proche.
+  - « Une famille errante » demande qu'il y ait des familles a portee ; ceux qui
+    arrivent par un evenement (visiteurs, mariages, l'etranger gueri, « Batir
+    serre ») sont pris au pays, jamais plus qu'il n'en a ; un pays vide : la carte
+    le dit (« plus personne aux alentours »).
+
+4.4 A l'ecran
+  - La bulle du sol : « Familles du pays : 7 » (des familles de quatre), s'il
+    reste une ligne sur les trois ; hors de vue, « environ 7 » : ce que la terre
+    porte ; un lieu jamais vu, la mer : rien. Alt : toujours, « plus personne »
+    compris.
+  - Une bande : la bulle du titre de sa fiche (deux lignes, comme avant : la
+    ligne des familles prend la place de « Votre peuple : 2 bandes », qui se lit
+    avec Alt) ; un village : la bulle de sa tuile
+    « Habitants » : « Familles a portee : 52 · environ +4 par an », ou « · la faim
+    les retient », « · la guerre les retient », « · les toits manquent », « · le
+    village est agite », ou « plus personne aux alentours ».
+  - Le Journal seul (nouvelles.RULES : JOURNAL), quand un dixieme des gens du lieu
+    (8 au moins) est venu, une fois par saison et par lieu au plus.
+  - La prevision des vivres d'une bande compte ces bouches (systems.NEWCOMERS).
+
+4.5 Les mesures
+  Le monde, tous les joueurs a l'IA, naissances divisees par 9, 900 gens au
+  depart (fin de l'annee dite) :
+                       graine 23                      graine 11
+    an   gens  villages (median)  reserve   gens  villages (median)  reserve
+     1    960     0                11 989    932     0                11 998
+     5  1 497     0                11 588  1 480     0                11 577
+    10  2 640     1 (39)           10 725  2 610     1 (28)           10 728
+    15  4 150    27 (53)            9 524  4 222    33 (50)            9 379
+    20  6 110    63 (78)            8 164  6 994    74 (85)            7 328
+  Vise : 2 500 a 3 000 a l'an 10, 5 500 a 6 500 a l'an 20. La graine 11 finit
+  un peu au-dessus (6 395 au debut de l'an 20). Le bouton est familles.COME.
+  Chaque annee, les arrivees font 5 a 10 % des gens, les naissances 2 a 4 %.
+  Sans les familles, la graine 23 fait 1 583 gens et UN village a l'an 20.
+  Avec les naissances d'aujourd'hui (depart ordinaire, 439 gens), graine 23 :
+  4 512 a l'an 10, 9 340 a l'an 16 ; les familles n'y font que 4 a 5 % par an, la
+  faim retient les autres.
+
+  Le calcul (temps de processeur) : 1,4 ms par mois a 140 bandes et 120 peuples,
+  soit 0,35 ms par semaine ; le plus gros morceau, 0,6 ms. La naissance de la
+  reserve : 65 a 135 ms selon la planete (60 ms sur l'ancienne carte).
+
+  Ses parties (des copies) : an 7, 86 bandes, la reserve nait a 11 146 sur
+  12 892, « Familles a portee : 26 · environ +3 par an » ; an 48, 27 533 gens,
+  la reserve nait a 5 948 sur 11 490, et son village de 200 lit « plus personne
+  aux alentours » : une vieille partie pleine n'a plus d'arrivees.
+
+  Joue (tools/partie_pilotee.py, la copie de l'an 7, dix ans a la vitesse 5) :
+  aucune image figee (la pire, 31 ms) ; les bulles et la ligne du Journal
+  regardees. Un defaut trouve et corrige : la bulle de la mer, pres de la cote,
+  disait « Familles du pays : environ 20 ». L'exe n'a pas ete construit.
+
+4.6 Ce qui reste a savoir
+  - Les ages (section 3) changent les morts et les naissances : remesurer la
+    cible avec eux avant de toucher COME.
+  - Un bras de mer de moins de 6 lieues (un pas de la carte lue de loin) peut ne
+    pas separer deux terres.
+  - Un etranger SEUL (un evenement d'une personne) peut venir de plus loin que
+    la portee : sinon l'evenement n'aurait personne.

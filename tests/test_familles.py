@@ -1,5 +1,5 @@
-"""LES FAMILLES DU PAYS (familles.py ; docs/superpowers/specs/2026-12-21-les-
-generations.txt) : une reserve finie, qui ne perd ni n'invente personne ; qui
+"""LES FAMILLES DU PAYS (familles.py ; la spec 2026-12-21, les
+generations) : une reserve finie, qui ne perd ni n'invente personne ; qui
 attire, et ce qui retient ; le partage ; la sauvegarde ; les textes."""
 
 import json
@@ -470,7 +470,9 @@ def test_the_sea_says_nothing():
         row[0:20] = [Terrain.VALLEE] * 20
     st = GameState(world=world, clock=Clock(), tribes={}, bands={})
     familles.create(st)
-    assert familles.here(st, offset_to_axial(150, 30), True)[0] == -1
+    # Au large, et tout pres de la cote (joue : « Eau, Familles du pays : 20 »).
+    for col in (150, 40, 21):
+        assert familles.here(st, offset_to_axial(col, 30), True)[0] == -1, col
     assert familles.here(st, offset_to_axial(10, 30), True)[0] > 0
 
 
