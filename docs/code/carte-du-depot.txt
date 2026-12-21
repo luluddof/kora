@@ -259,11 +259,11 @@ ETAGE 3  ce qui s'y pose
     Peuples : cultures, noms, couleurs.
     classes : Culture
     fonctions : culture_of, color_of, label_of, free_color, make_name,
-      culture_for_place, pick_minor_spots, civ_of, kin_color, civ_name,
-      civ_villages, children_alive, living_tribe_ids
+      culture_for_place, sister_spot, pick_minor_spots, civ_of, kin_color,
+      civ_name, civ_villages, children_alive, living_tribe_ids
     constantes : MAX_LIVING_TRIBES, CULTURES, LEGACY_CULTURE, LEGACY_COLOR,
       PALETTE, GREY, MINOR_START, MINOR_START_PLANET, MINOR_POP,
-      MINOR_SPACING, MINOR_BAND_CUT
+      MINOR_SPACING, MINOR_BAND_CUT, SISTER_POP
 
   places.py
     LES LIEUX et ce qu'on y lit.
@@ -374,9 +374,9 @@ ETAGE 5  LES SYSTEMES
       band_lines_extra
     constantes : OBEY, LEAVE, VISIT_RANGE, VISIT_GAIN, HONOR_COST, HONOR_GAIN,
       HONOR_EVERY, DRIFT, AUTONOMY_MONTH, AUTONOMY_FAR, AUTONOMY_REACH,
-      AUTONOMY_NEAR, AUTONOMY_WARN, AUTONOMY_VILLAGE_PULL, AUTONOMY_INDOCILE,
-      HONOR_AUTONOMY, NEAR_VILLAGE, MAX_NOTABLES, AMBITIOUS_NOTABLE,
-      BATTLE_DEATH, START_LOYALTY, TRAITS
+      AUTONOMY_NEAR, AUTONOMY_BOND, AUTONOMY_WARN, AUTONOMY_VILLAGE_PULL,
+      AUTONOMY_INDOCILE, HONOR_AUTONOMY, NEAR_VILLAGE, MAX_NOTABLES,
+      AMBITIOUS_NOTABLE, BATTLE_DEATH, START_LOYALTY, TRAITS
 
   sites.py
     Lieux fixes d'un peuple : caches de vivres, campements (puis villages).

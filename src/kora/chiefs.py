@@ -48,16 +48,23 @@ DRIFT = 0.25
 # loin des villages et hors de l'emprise du chef, moitie moins pres d'un
 # village) ; a 100, le clan s'en va fonder un peuple de la meme
 # civilisation, qui aura ses propres villages. Honorer la fait baisser.
-AUTONOMY_MONTH = 1.5
-AUTONOMY_FAR = 1.0
-AUTONOMY_REACH = 0.5
+# DES AGES REELS (2026-12-21) : les huit clans partaient ensemble en trois ans
+# (336 gens, puis 74), quand un village en gagne deux ou trois par an. Un clan
+# proche et attache reste une generation, un clan lointain et fache s'en va en
+# deux ou trois ans : l'attachement fait le rythme (AUTONOMY_BOND), et les
+# clans ne partent plus tous a la fois.
+AUTONOMY_MONTH = 0.9
+AUTONOMY_FAR = 0.6
+AUTONOMY_REACH = 0.3
 AUTONOMY_NEAR = 0.5
+# Le rythme selon l'attachement : x0,5 a 100, x1 a 60, x1,75 a 0.
+AUTONOMY_BOND = (1.75, 0.0125)
 AUTONOMY_WARN = 75.0
 # Chaque village de plus du peuple : le chef gouverne ses villages, les
 # clans s'eloignent d'autant plus vite (x1,5 avec 2 villages, x2,5 avec 4).
 AUTONOMY_VILLAGE_PULL = 0.5
 # Un clan indocile (il n'obeit plus) prend son independance plus vite.
-AUTONOMY_INDOCILE = 1.0
+AUTONOMY_INDOCILE = 0.6
 HONOR_AUTONOMY = 15.0
 NEAR_VILLAGE = 5.0
 MAX_NOTABLES = 3
@@ -433,6 +440,10 @@ def _autonomy(state, band) -> tuple[float, list]:
     if villages.nearest_village(state, band, villages.NEAR) is not None:
         rate *= AUTONOMY_NEAR
         parts.append(("Près d'un de vos villages", "x" + francais.decimal(AUTONOMY_NEAR)))
+    bond = AUTONOMY_BOND[0] - AUTONOMY_BOND[1] * band.loyalty
+    rate *= bond
+    if abs(bond - 1.0) >= 0.05:
+        parts.append((f"Attachement {band.loyalty:.0f}", "x" + francais.decimal(round(bond, 1))))
     # Plus la civilisation a de villages (le sien, ses freres, ses
     # tributaires), plus les clans veulent le leur.
     own = len(sites.of_tribe(state, band.tribe_id, "village"))

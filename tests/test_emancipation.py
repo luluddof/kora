@@ -171,7 +171,8 @@ def test_ai_peoples_emancipate_too_even_when_they_honor():
     st.bands[20] = Band(20, 5, offset_to_axial(70, 5), 60, 400.0)
     st.bands[21] = Band(21, 5, offset_to_axial(70, 25), 30, 300.0)
     chiefs.ensure(st)
-    for month in range(1, 60):
+    # Des ages reels (2026-12-21) : un clan bien traite reste une generation, pas plus.
+    for month in range(1, 13 * 25):
         st.tick_count = 4 * month
         chiefs.monthly(st)
         if st.bands[21].tribe_id != 5:
@@ -276,7 +277,7 @@ def test_an_emancipated_clan_leaves_to_find_land_away_from_villages():
     st = _tribe()
     far = st.bands[3]
     far.position = offset_to_axial(26, 15)
-    far.autonomy = 99.5
+    far.autonomy = 99.9
     st.tick_count = 4
     chiefs.monthly(st)
     assert far.tribe_id != 1
@@ -364,6 +365,19 @@ def test_clans_leave_one_by_one_not_all_the_same_month():
     st.tick_count = 8
     chiefs.monthly(st)
     assert all(b.tribe_id != 1 for b in (st.bands[2], st.bands[3]))
+
+
+def test_an_attached_clan_stays_a_generation_and_an_angry_one_leaves_in_three_years():
+    """DES AGES REELS (2026-12-21) : apres la fondation, les clans ne partent
+    plus tous ensemble ; l'attachement fait le rythme, et la fiche le dit."""
+    st = _tribe()
+    near, far = st.bands[2], st.bands[3]
+    near.loyalty, far.loyalty = 90.0, 90.0
+    assert chiefs.autonomy_months(st, near) >= 13 * 20
+    assert 13 * 5 <= chiefs.autonomy_months(st, far) <= 13 * 12
+    assert ("Attachement 90", "x0,6") in chiefs.autonomy_parts(st, far)
+    far.loyalty = 15.0
+    assert 13 * 2 <= chiefs.autonomy_months(st, far) <= 13 * 4
 
 
 def test_more_villages_and_disobedience_speed_the_split():

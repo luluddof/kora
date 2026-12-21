@@ -135,7 +135,9 @@ def test_the_first_winter_does_not_wipe_out_the_starting_band(robot_game, idle_g
 def test_doing_nothing_leaves_the_tribe_small(robot_game, idle_game):
     _st, robot_years = robot_game
     _st, idle_years = idle_game
-    assert idle_years[2][PLAYER_TRIBE_ID] <= 60
+    # Le depart est de 80 gens (deux camps) : a ne rien faire, on n'en gagne
+    # presque pas en trois ans.
+    assert idle_years[2][PLAYER_TRIBE_ID] <= 100
     assert robot_years[2][PLAYER_TRIBE_ID] >= idle_years[2][PLAYER_TRIBE_ID] + 30
 
 

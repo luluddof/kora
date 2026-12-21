@@ -1421,7 +1421,6 @@ def new_game(
     # Les tirages des savoirs : la graine de la partie (le menu en tire une ;
     # sans elle, la meme pour toutes : les tests, l'empreinte).
     draws.set_seed(st, int((setup or {}).get("seed", 1)))
-    turning.migrate(st)
     guerre.migrate(st)
     if minor_peoples is None:
         # Les petites cartes des tests restent a 4 peuples.
@@ -1429,6 +1428,10 @@ def new_game(
     if minor_peoples:
         say("Les petits peuples s'installent...", 0.45)
         add_minor_peoples(st, minor_peoples)
+    # Les tournants de ceux qui en savent deja un savoir, les petits peuples
+    # COMPRIS (2026-12-21 : poses apres, ils ne l'avaient qu'au chargement, et
+    # une partie rechargee n'etait plus la meme).
+    turning.migrate(st)
     familles.create(st)
     say("Chacun regarde autour de lui...", 0.65)
     recompute_vision(st)

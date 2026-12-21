@@ -944,11 +944,13 @@ def test_the_marker_follows_the_roll(monkeypatch):
     il montre toujours ou est la bande."""
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: FAR)
     _st, play = _far_planet(selected=False)
-    yaw, pitch, _roll = play.cam()
+    yaw, _pitch, _roll = play.cam()
     cx, cy, _rim = _disk(play)
     angles = []
     for roll in (0.0, 0.8):
-        play.set_cam((yaw + math.pi * 0.9, pitch, roll))
+        # Face a l'equateur, de l'autre cote : elle est vraiment derriere (a sa
+        # latitude, pres du pole, elle se voyait au bord du disque).
+        play.set_cam((yaw + math.pi * 0.9, 0.0, roll))
         _frames(play, 2)
         assert play.renderer.finder is not None
         fx, fy = _finder_center(play)

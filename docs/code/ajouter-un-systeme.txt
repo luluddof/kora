@@ -1925,7 +1925,7 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   globe_draw.py          ~2400 lignes
   theme.py               ~2200 lignes
   objectifs.py           ~2100 lignes
-  sim.py                 ~2000 lignes
+  sim.py                 ~2100 lignes
   render_tech.py         ~1900 lignes
   bands.py               ~1800 lignes
   tech.py                ~1700 lignes
@@ -1942,8 +1942,8 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   goods.py               ~1300 lignes
   render_panels.py       ~1200 lignes
   render_menu.py         ~1100 lignes
-  ai.py                  ~1100 lignes
   chiefs.py              ~1100 lignes
+  ai.py                  ~1100 lignes
 <<< fin auto >>>
 
   - Les systemes de l'etage 5 forment encore un cercle (ils s'importent en

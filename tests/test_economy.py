@@ -167,4 +167,21 @@ def test_ai_tribes_start_on_their_own_biome_with_their_know_how():
     assert st.tribes[4].cabotage
     assert spawn_forage(st.world, st.bands[1].position) >= 40.0
     player = st.bands[1].position
-    assert all(st.world.distance(player, b.position) > 16 for b in st.bands.values() if b.id != 1)
+    # Les autres peuples sont loin ; seule sa bande soeur est a une marche.
+    assert all(st.world.distance(player, b.position) > 16 for b in st.bands.values() if b.tribe_id != 1)
+
+
+def test_a_main_people_starts_as_two_sister_camps_a_walk_apart():
+    """Le depart (2026-12-21) : chaque grand peuple a deux camps de 40, a
+    quelques semaines l'un de l'autre, sur une terre qui nourrit ; la bande du
+    chef est la premiere, et le joueur commence par elle."""
+    from src.kora.peoples import SISTER_FAR, SISTER_NEAR, SISTER_POP
+
+    st = new_game(setup={"seed": 23})
+    for tid in range(1, 5):
+        camps = sorted((b for b in st.bands.values() if b.tribe_id == tid), key=lambda b: b.id)
+        assert [b.population for b in camps] == [SISTER_POP] * 2
+        assert SISTER_NEAR <= st.world.distance(camps[0].position, camps[1].position) <= SISTER_FAR
+        assert spawn_forage(st.world, camps[1].position) >= 24.0
+        assert st.tribes[tid].chief_band == camps[0].id
+        assert camps[0].id == tid and camps[1].leader is not None

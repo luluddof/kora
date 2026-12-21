@@ -41,10 +41,12 @@ def test_new_game_names_the_peoples_and_adds_a_few_small_ones_far_apart():
     minors = [t for t in st.tribes.values() if t.minor]
     # 0.20 : une planete (4 fois l'ancienne) a plus de petits peuples.
     assert len(minors) == (peoples.MINOR_START_PLANET if st.world.rivers else peoples.MINOR_START)
-    positions = [b.position for b in st.bands.values()]
-    for i, a in enumerate(positions):
-        for b in positions[i + 1:]:
-            assert st.world.distance(a, b) >= 16
+    # Les peuples sont loin les uns des autres (les deux camps d'un meme peuple,
+    # eux, sont a une marche : test_economy).
+    bands = list(st.bands.values())
+    for i, a in enumerate(bands):
+        for b in bands[i + 1:]:
+            assert a.tribe_id == b.tribe_id or st.world.distance(a.position, b.position) >= 16
     for t in minors:
         band = next(b for b in st.bands.values() if b.tribe_id == t.id)
         assert band.population >= peoples.MINOR_POP[0]

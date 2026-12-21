@@ -461,8 +461,10 @@ def test_ten_years_of_a_real_game_keep_the_ages_right_and_save_them():
     twin = None
     for week in range(520):
         if week == 260:
-            # Une autre machine ouvre la partie sauvee et continue la sienne.
-            twin, _v = loads_game(dumps_game(st), st.world)
+            # Une autre machine ouvre la partie sauvee et continue la sienne,
+            # sur SON monde (le meme monde pour les deux : chacune cueillait
+            # deux fois la terre, 2026-12-21).
+            twin, _v = loads_game(dumps_game(st), _default_world())
         tick(st)
         assert not st.last_error, st.last_error
         if week % 13 == 0:

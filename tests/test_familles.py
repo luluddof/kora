@@ -119,8 +119,8 @@ def test_nobody_is_lost_nor_invented(monkeypatch):
 def test_a_whole_game_never_makes_people_out_of_nothing(monkeypatch):
     """La vraie semaine du monde, sans une naissance : peuples et pays ensemble
     ne font que baisser (les morts)."""
-    for mod in (sim, population):
-        monkeypatch.setattr(mod, "GROWTH_RATE", 0.0)
+    for name in ("BIRTHS_NOMAD", "BIRTHS_VILLAGE"):
+        monkeypatch.setattr(population, name, 0.0)
     monkeypatch.setattr(familles, "REGROW", 0)
     st = sim.new_game(make_filled_world(120, 60, Terrain.VALLEE, wrap_x=True))
     before = _all(st)
