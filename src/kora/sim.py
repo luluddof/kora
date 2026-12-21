@@ -137,6 +137,8 @@ from src.kora.peoples import (
     MINOR_POP,
     MINOR_START,
     MINOR_START_PLANET,
+    SISTER_POP,
+    sister_spot,
     civ_of,
     civ_villages,
     culture_for_place,
@@ -1397,13 +1399,20 @@ def new_game(
         3: Band(3, AI_FOREST_ID, spots[2], 32, 128.0),
         4: Band(4, AI_COAST_ID, spots[3], 32, 128.0),
     }
+    if world.rivers:
+        # Les planetes : un grand peuple part en deux camps (peoples.sister_spot).
+        for bid in range(1, 5):
+            spot = sister_spot(world, spots[bid - 1])
+            if spot is not None:
+                for nid, at in ((bid, spots[bid - 1]), (bid + 4, spot)):
+                    bands[nid] = Band(nid, bid, at, SISTER_POP, 4.0 * SISTER_POP)
     world.fill_season(clock.season())
     st = GameState(
         world=world,
         clock=clock,
         tribes=tribes,
         bands=bands,
-        next_band_id=5,
+        next_band_id=max(bands) + 1,
         story_rng=story,
         next_tribe_id=5,
         story=True,

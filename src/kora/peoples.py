@@ -11,8 +11,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from src.kora.types import Terrain
-from src.kora.world import offset_to_axial, spawn_forage
+from src.kora.path import MOVE_POINTS_PER_WEEK, astar
+from src.kora.types import Hex, Terrain
+from src.kora.world import is_passable, offset_to_axial, spawn_forage
 
 _T = Terrain
 # Au-dela, un clan qui fait secession rejoint un voisin (ou un peuple frere)
@@ -234,10 +235,31 @@ MINOR_START = 6
 # Les nouvelles planetes (4 fois plus grandes, 6 continents) : plus de petits
 # peuples, sans trop en mettre.
 MINOR_START_PLANET = 14
-MINOR_POP = (18, 26)
+# LE DEPART (2026-12-21, les generations) : des ages reels, donc une croissance
+# lente ; un monde moins vide au depart (900 gens environ, il en avait 440).
+MINOR_POP = (34, 48)
 MINOR_SPACING = 40
 # Un petit peuple garde au plus 4 bandes (8 avec la Chefferie).
 MINOR_BAND_CUT = 4
+
+
+# UN GRAND PEUPLE PART EN DEUX CAMPS (les quatre departs : le joueur, l'IA, les
+# amis) : la bande du chef, et une bande soeur a quelques semaines de marche.
+# Mesure : 80 gens en une seule bande, et un joueur qui hesite en perdait 54 de
+# faim la premiere annee ; un camp de ce temps, c'est 16 a 54 personnes.
+SISTER_POP = 40
+SISTER_NEAR, SISTER_FAR = 10, 16
+
+
+def sister_spot(world, home: Hex) -> Hex | None:
+    """Ou campe la bande soeur : la terre qui nourrit le mieux, a une marche de
+    la premiere (None : une ile trop petite)."""
+    ring = [h for h in world.hexes_in_radius(home, SISTER_FAR) if world.distance(h, home) >= SISTER_NEAR and is_passable(world.terrain(h))]
+    ring.sort(key=lambda h: (-spawn_forage(world, h), world.distance(h, home), h.q, h.r))
+    for h in ring[:24]:
+        if astar(world, home, h, max_cost=20 * MOVE_POINTS_PER_WEEK) is not None:
+            return h
+    return None
 
 
 def pick_minor_spots(world, taken: list, count: int, rng, avoid=None) -> list:
