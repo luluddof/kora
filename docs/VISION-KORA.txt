@@ -1873,6 +1873,25 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
        village ne se dit pas avant qu'elle ravage ;
     9. un raid rate ne dit pas ses pertes ; le Journal se rouvre la ou on
        l'a laisse, pas sur le plus recent.
+  - DEFAUTS-POPULATION ce que le testeur aveugle des generations a trouve
+    (2026-12-21, vingt ans joues) et qui n'est pas la population : pas compare
+    a la 0.37.0, a revoir avec lui avant d'y toucher :
+    1. les touches 1 a 5 repondent aux cartes et reglent aussi la vitesse :
+       sans carte ouverte, « 1 » relance le temps (40 semaines perdues) ;
+    2. des cartes sans vrai choix (etoile chevelue, belle veine, idee neuve,
+       tresor convoite sans tresor) : le prestige est a 100 des l'an 8 ;
+    3. le grain s'achete d'un clic avec tout le tresor ; les routes de
+       commerce s'ouvrent sans accord et prennent des vivres en disette ;
+    4. aucun autre peuple avant l'an 15 : Peuples, Guerre, Commerce vides ;
+    5. le village a l'an 8 : la vraie attente est sous « et 6 autres lignes » ;
+       la recolte annoncee (2450) n'est pas celle d'apres (1797) ;
+    6. « ne viendra pas a votre peuple » (un savoir) : sans raison ;
+    7. des prix annonces qui different du prix pris (-47 / -52) ;
+    8. le Journal perd ses premieres annees (an 20 : debut a l'an 13) ;
+    9. Metiers et echanges : des textes l'un sur l'autre ; « pas de filon
+       d'argent » pour des matieres qui n'en sont pas ;
+    10. l'ecran Peuples change d'ordre apres un clic ; le nom du village n'est
+        pas sur la carte ; un clic sur l'eau ne repond rien.
   Refuse (ne pas le reproposer sans raison neuve) :
   - signer l'exe (SignPath) ; la mini-carte de l'arbre ; l'eclairage de la
     chaine d'un savoir ; "dresser une pierre" ; une FIN de partie ("je ne
