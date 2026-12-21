@@ -1005,10 +1005,11 @@ def _played(st, clan_id, mode, tip=None, weeks=30) -> dict:
     dead = [0]
     record = population.record_famine
 
-    def count(band, tick, n):
+    def count(band, tick, n, gone=0):
+        # Ce que la faim prend, comme la prevision : les morts et les partis.
         if band.tribe_id == me:
-            dead[0] += n
-        record(band, tick, n)
+            dead[0] += n + gone
+        record(band, tick, n, gone)
 
     population.record_famine = count
     try:
@@ -1444,10 +1445,10 @@ def _famine_of(st, band_id, weeks) -> list[int]:
     dead = [0] * weeks
     record = population.record_famine
 
-    def count(b, tick, n):
+    def count(b, tick, n, gone=0):
         if b.id == band_id:
-            dead[week[0]] += n
-        record(b, tick, n)
+            dead[week[0]] += n + gone
+        record(b, tick, n, gone)
 
     population.record_famine = count
     try:
@@ -1579,10 +1580,10 @@ def test_the_march_cost_shows_before_leaving_and_on_the_way(monkeypatch):
     dead = [0]
     record = population.record_famine
 
-    def count(b, tick, n):
+    def count(b, tick, n, gone=0):
         if b.id == band.id:
-            dead[0] += n
-        record(b, tick, n)
+            dead[0] += n + gone
+        record(b, tick, n, gone)
 
     monkeypatch.setattr(population, "record_famine", count)
     st.clock.paused = False

@@ -3348,7 +3348,8 @@ def weekly(state) -> None:
 # rouge, donc pressees). Chaque semaine, over_reason dit si elle a encore un
 # sens ; sinon elle quitte la colonne, et une nouvelle dit pourquoi.
 FRIENDLY_OFFERS = ("offre_alliance", "offre_protection", "offre_confederation", "mariage_propose")
-# Semaines sans mort de faim : elle est passee (« Manger les semences ? »).
+# Semaines sans mort de faim : elle est passee (« Manger les semences ? »,
+# si le grenier tient aussi : villages.food_low).
 FED_WEEKS = 4
 
 
@@ -3385,8 +3386,11 @@ def over_reason(state, inst) -> str:
             return "le clan reste"
     if kind == "semences":
         band = state.bands.get(inst.band_id)
-        if band is None or state.tick_count - band.famine_tick > FED_WEEKS:
-            return "la faim est passée"
+        site = places.site_of(state, band)
+        if site is None:
+            return "le village n'est plus"
+        if state.tick_count - band.famine_tick > FED_WEEKS and villages.food_low(state, site, band)[1] >= 0:
+            return "le grenier tiendra"
     return ""
 
 

@@ -263,12 +263,34 @@ def larder(state, band) -> Site | None:
     l'IA, elle, y puisait d'elle-meme) : le campement ou la cache de son
     peuple ou elle est (own_site_at), s'il garde des vivres. Elle les mange
     quand les siens sont finis (eat_larder) ; la meme regle pour tous les
-    peuples. None : pas de lieu, un village (son grenier est sa reserve), une
-    troupe."""
+    peuples. SINON LE GRENIER DU VILLAGE DE SON PEUPLE, a GRANARY_REACH lieues
+    au plus (2026-12-21), pour ce qu'il a de trop (villages.spare). None : pas
+    de lieu, un village (son grenier est sa reserve), une troupe."""
     if band.village or band.kind == "armee" or band.population <= 0:
         return None
     here = own_site_at(state, band)
-    return here if here is not None and here.kind in ("camp", "cache") and here.store > 0 else None
+    if here is not None and here.kind in ("camp", "cache") and here.store > 0:
+        return here
+    best = None
+    for site in of_tribe(state, band.tribe_id, "village"):
+        far = points.lieux(state.world, site, band)
+        if far <= GRANARY_REACH and (best is None or far < best[0]) and larder_store(state, site) > 0:
+            best = (far, site)
+    return best[1] if best is not None else None
+
+
+# Un clan mange au grenier de son village d'aussi loin (un peu plus d'une
+# semaine de marche en plaine).
+GRANARY_REACH = 6
+
+
+def larder_store(state, site: Site) -> float:
+    """Les vivres que cette reserve peut donner : ceux du campement ou de la
+    cache ; d'un village, ce qu'il a de trop (villages.spare)."""
+    if site.kind != "village":
+        return site.store
+    host = villages.band_of(state, site)
+    return villages.spare(state, site, host) if host is not None and host.population > 0 else 0.0
 
 
 def eat_larder(state, band, missing: float) -> float:
@@ -278,8 +300,12 @@ def eat_larder(state, band, missing: float) -> float:
     here = larder(state, band)
     if here is None or missing <= 0:
         return 0.0
-    took = min(here.store, missing)
-    here.store -= took
+    took = min(larder_store(state, here), missing)
+    if here.kind == "village":
+        villages.band_of(state, here).stock -= took
+        here.data.guests += took
+    else:
+        here.store -= took
     return took
 
 
@@ -292,18 +318,22 @@ def larder_food(state, band) -> list:
     here = larder(state, band)
     if here is None:
         return []
+    village = here.kind == "village"
     others = tuple(
         b.id for b in sorted(state.bands.values(), key=lambda b: b.id)
         if b.id != band.id and b.tribe_id == band.tribe_id and b.population > 0 and not b.village
-        and b.kind != "armee" and own_site_at(state, b) is here
+        and b.kind != "armee"
+        and (points.lieux(state.world, here, b) <= GRANARY_REACH if village else own_site_at(state, b) is here)
     )
-    return [(here.id, here.kind, here.store, keep_rate(state, here), others)]
+    return [(here.id, here.kind, larder_store(state, here), keep_rate(state, here), others)]
 
 
 def keep_rate(state, site) -> float:
     """Ce qui reste de la reserve d'un campement ou d'une cache d'une
     semaine a l'autre (sites.update : elle se gate ; les savoirs la gardent
-    mieux)."""
+    mieux) ; un village : son grain (villages.GRAIN_ROT)."""
+    if site.kind == "village":
+        return 1.0 - villages.GRAIN_ROT * villages.rot_mult(state, site)
     rot = CACHE_ROT if site.kind == "cache" else CAMP_ROT
     return 1.0 - rot * _bonus(state, site.tribe_id).cache_decay
 

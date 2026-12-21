@@ -28,7 +28,7 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass, field
 
-from src.kora import francais
+from src.kora import annees, francais
 from src.kora import points
 from src.kora import chiefdom, chiefs, diplo, goods, places, population, production, systems, tech, villages
 from src.kora.clock import WEEKS_PER_SECOND
@@ -450,7 +450,8 @@ class GibierEpuise(Spec):
                 continue
             hexes = state.world.hexes_in_radius(heart.position, 5)
             mean = sum(state.world.exhaustion(h) for h in hexes) / max(1, len(hexes))
-            if mean < 0.78:
+            # Une mauvaise annee, le gibier manque plus vite (annees).
+            if mean < (0.86 if annees.bad(state, heart.position) else 0.78):
                 out.append((heart.position, 9, [tid], {"mean": round(mean, 3)}))
         return out
 
@@ -751,7 +752,9 @@ class Rouille(Spec):
             tribe = state.tribes.get(site.tribe_id)
             if tribe is None or "jachere" in tribe.knowledge:
                 continue
-            if len(site.data.fields) >= 4:
+            # La rouille aime l'humide : jamais une annee seche (annees), qui
+            # a deja pris sa part de la recolte.
+            if len(site.data.fields) >= 4 and not annees.dry(state, site.hex):
                 out.append((site.hex, 10, [site.tribe_id], {"site": site.id}))
         return out
 
@@ -873,7 +876,8 @@ class Crue(Spec):
             return []
         out = []
         for site in _villages(state):
-            if state.world.terrain(site.hex) in (Terrain.VALLEE, Terrain.COTE):
+            # Pas de crue une annee seche (annees).
+            if state.world.terrain(site.hex) in (Terrain.VALLEE, Terrain.COTE) and not annees.dry(state, site.hex):
                 out.append((site.hex, 4, [site.tribe_id], {"site": site.id}))
         return out
 
@@ -1852,7 +1856,7 @@ def _land_search_steps(state, band, prov: dict, reserved=(), prefer=()):
             w = min(1.0, world.exhaustion(h) + RECOVERY * wait)
             if top > 0 and (others + pop) / PRESSURE_PER > 2.0 * top:
                 w = WORN
-            got = cell[h] = mine * w * pop / (others + pop) if mine > 0 else 0.0
+            got = cell[h] = mine * w * pop / (others + pop) * annees.wild(state, h) if mine > 0 else 0.0
         return got
 
     get = cell.get
@@ -2367,6 +2371,9 @@ def _band_plan_steps(state, vs, b, prov, reserved, moves, prefer=()):
     partial = [_advice_tip(text, False) for text, ok in advice if not ok]
     if move is None and not alone:
         move = yield from _split_steps(state, vs, b, prov, reserved, prefer)
+    if move is None:
+        # Rien ne la sauve pres d'ici, et l'annee y est mauvaise : fuir.
+        partial = _flee_tips(state, b) + partial
     if move is not None:
         tips.append(move)
         vs = _virtual(vs, drop=move.get("drop", ()), put=move.get("put", ()))
@@ -2375,6 +2382,22 @@ def _band_plan_steps(state, vs, b, prov, reserved, moves, prefer=()):
         moves[b.id] = move
     tips += alone + partial
     return tips, vs
+
+
+def _flee_tips(state, b) -> list:
+    """FUIR UNE MAUVAISE ANNEE (2026-12-21, annees.better) : la region la plus
+    proche ou elle est meilleure, sa distance et son cap ; sans promettre que
+    cela suffit."""
+    found = annees.better(state, b.position)
+    if found is None:
+        return []
+    _who, it, _she = _name(state, b)
+    where = f"à {francais.environ(found[1], 'lieue')} {francais.au_cap(points.heading8(state.world, b, found[0]))}"
+    return [{
+        "kind": "aide", "icon": "pas", "marks": [],
+        "text": f"menez-{it} {where} : l'année y est meilleure", "short": f"Fuir l'{annees.word(state, b.position)}",
+        "line": f"menez-{it} {where}",
+    }]
 
 
 def _halt_tip(state, b, stopped) -> dict:
@@ -2783,7 +2806,7 @@ def larder_words(prov: dict | None) -> str:
     (bands.provisions "larder_used") ; "" sinon."""
     if prov is None or prov.get("larder_used", 0) < 1:
         return ""
-    where = "du campement" if prov.get("larder_kind") == "camp" else "de la cache"
+    where = places.larder_word(prov.get("larder_kind"), places.OF_LARDER)
     if prov.get("larder_mates", 0) >= 1:
         # Partage avec d'autres bandes de son peuple : sa part (sites.larder_food).
         return f" (et sa part {where}, {prov['larder']} sur {prov['larder_all']})"
@@ -2799,7 +2822,7 @@ def low_words(prov: dict) -> str:
     la suite (sharers_line)."""
     words = f"{prov['low']} vivres"
     if prov.get("larder", 0) >= 1:
-        words += ", campement compris" if prov.get("larder_kind") == "camp" else ", cache comprise"
+        words += ", " + places.larder_word(prov.get("larder_kind"), places.WITH_LARDER)
     return words
 
 
@@ -2861,7 +2884,7 @@ def _risk_gibier(self, state, tid):
 def _risk_rouille(self, state, tid):
     if not 10 <= state.clock.week <= 26 or "jachere" in state.tribes[tid].knowledge:
         return ""
-    if any(len(s.data.fields) >= 3 for s in _villages(state, tid)):
+    if any(len(s.data.fields) >= 3 and not annees.dry(state, s.hex) for s in _villages(state, tid)):
         return "Beaucoup de champs sans jachère : la rouille des blés guette (le savoir Jachère l'éloigne)."
     return ""
 
@@ -2877,7 +2900,7 @@ def _risk_mal_betes(self, state, tid):
 def _risk_crue(self, state, tid):
     if not 1 <= state.clock.week <= 12:
         return ""
-    if any(state.world.terrain(s.hex) in (Terrain.VALLEE, Terrain.COTE) for s in _villages(state, tid)):
+    if any(state.world.terrain(s.hex) in (Terrain.VALLEE, Terrain.COTE) and not annees.dry(state, s.hex) for s in _villages(state, tid)):
         return "Au printemps, l'eau peut sortir de son lit près de vos villages : gardez des vivres pour relever les digues."
     return ""
 

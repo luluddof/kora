@@ -54,11 +54,18 @@ def banner_items(state) -> list:
     return sorted(out, key=lambda s: (bool(s.outcome), s.started, s.uid))[:5]
 
 
-def banner_layout(width: int, n: int) -> dict:
+# Le bord gauche des medaillons : apres le nom de saison le plus long
+# (« Automne maigre » : annees.SIGNS) et le marqueur d'age, sans bouger d'une
+# saison a l'autre ; faute de place (un ecran etroit), au plus pres d'eux.
+BANNER_X, BANNER_X_LEAST = 322, 258
+
+
+def banner_layout(width: int, n: int, taken: int = 0) -> dict:
     """Les medaillons, dans la barre du haut, entre la date (a gauche) et les
-    boutons du temps ; s'il y en a trop, la suite passe juste dessous."""
-    left = 258
+    boutons du temps ; s'il y en a trop, la suite passe juste dessous. taken :
+    ou finit le marqueur d'age."""
     right = hud_layout(width)["pause"][0] - 12
+    left = BANNER_X if BANNER_X + n * (CARD_W + 6) - 6 <= right else max(BANNER_X_LEAST, taken + 8)
     per_row = max(1, (right - left + 6) // (CARD_W + 6))
     out = {}
     for i in range(n):
@@ -172,7 +179,8 @@ def draw_banner(r, state) -> None:
     if not n:
         return
     w, _h = r.screen.get_size()
-    lay = banner_layout(w, n)
+    age = (r.hud_hits or {}).get("age") or (0, 0, 0, 0)
+    lay = banner_layout(w, n, age[0] + age[2])
     t = pygame.time.get_ticks() / 1000.0
     hovered = None
     for i, inst in enumerate(items):

@@ -41,7 +41,7 @@ from src.kora.ai_war import (
     unsafe_spots,
     wins,
 )
-from src.kora import approach, chiefdom, chiefs, diplo, goods, ost, places, ravage, siege, sites, systems, villages
+from src.kora import annees, approach, chiefdom, chiefs, diplo, goods, ost, places, ravage, siege, sites, systems, villages
 from src.kora.peoples import culture_of
 from src.kora.battle import band_force, band_quality, defense_force
 from src.kora.bands import (
@@ -83,7 +83,7 @@ def _stock_weeks(band: Band) -> float:
 def _forage_total(state: GameState, band: Band) -> float:
     herd = _herd(band, state)
     know = bonus_of(state, band.tribe_id)
-    return sum(
+    return annees.wild(state, band.position) * sum(
         food_production(state.world, h, state.world.hex_season(h), herd=herd, bonus=know)
         for h in forage_hexes(state, band)
     )
@@ -95,7 +95,7 @@ def _local_yield(state: GameState, band: Band) -> float:
         return 0.0
     herd = _herd(band, state)
     know = bonus_of(state, band.tribe_id)
-    return sum(
+    return annees.wild(state, band.position) * sum(
         food_production(state.world, h, state.world.hex_season(h), herd=herd, bonus=know)
         for h in hexes
     ) / len(hexes)
@@ -198,7 +198,9 @@ def _pick_hex_steps(
 
 
 def _site_food(state: GameState, band: Band, h, herd: bool, know=None) -> float:
-    food = sum(
+    # L'annee de ce lieu (annees) : on quitte un pays maigre pour un pays
+    # qui donne.
+    food = annees.wild(state, h) * sum(
         food_production(state.world, x, state.world.hex_season(x), herd=herd, bonus=know)
         for x in state.world.hexes_in_radius(h, 2)
     )
@@ -225,6 +227,35 @@ def _should_split(state: GameState, band: Band, weeks: float) -> bool:
     if state.clock.weeks_until_winter() < 10:
         return False
     return can_split(state, band.id)
+
+
+# FUIR UNE MAUVAISE ANNEE (annees) : une bande nomade que son pays ne nourrit
+# plus, et qui a moins de AI_FLEE_WEEKS semaines de vivres, part vers la region
+# la plus proche ou l'annee est meilleure, a AI_FLEE_LOOK lieues au plus.
+AI_FLEE_WEEKS = 8
+AI_FLEE_LOOK = 48
+
+
+def _flee_year_steps(state: GameState, band: Band, weeks: float):
+    """Rend True si la bande est partie (en morceaux : la recherche du
+    chemin)."""
+    if weeks >= AI_FLEE_WEEKS or band.path or not annees.bad(state, band.position):
+        return False
+    if _forage_total(state, band) >= band.population * AI_CONTENT:
+        return False
+    found = annees.better(state, band.position, AI_FLEE_LOOK)
+    if found is None:
+        return False
+    herd, know = _herd(band, state), bonus_of(state, band.tribe_id)
+    world = state.world
+    spots = [h for h in world.hexes_in_radius(found[0], 4)[::3] if MOVE_COST.get(world.terrain(h)) is not None]
+    yield
+    if not spots:
+        return False
+    goal = max(spots, key=lambda h: (_site_food(state, band, h, herd, know), h.q, h.r))
+    yield
+    yield from set_goto_steps(state, band.id, goal, max_nodes=3000, max_cost=2000)
+    return bool(band.path)
 
 
 def _camp_care(state: GameState, band: Band, weeks: float) -> bool:
@@ -584,7 +615,9 @@ def _village_ai(state: GameState, band: Band, weeks: float) -> None:
                     if how:
                         raise_it, with_ost = "masse", how == "ost"
                         break
-        if not raise_it and weeks >= 8 and safe and band.population >= AI_ARMY_POP and state.rng.random() < AI_ARMY_WHIM * approach.factor(state, band.tribe_id, "army"):
+        # Une mauvaise annee (annees), pas de troupe de son plein gre : les
+        # bras et les vivres restent au village.
+        if not raise_it and weeks >= 8 and safe and not annees.bad(state, band.position) and band.population >= AI_ARMY_POP and state.rng.random() < AI_ARMY_WHIM * approach.factor(state, band.tribe_id, "army"):
             tribe = state.tribes[band.tribe_id]
             culture = culture_of(tribe)
             if tribe.prestige >= culture.raid_prestige - 10:
@@ -988,6 +1021,8 @@ def _decide_steps(state: GameState):
             if _settle_ai(state, band):
                 continue
             if (yield from _go_settle_steps(state, band, weeks)):
+                continue
+            if (yield from _flee_year_steps(state, band, weeks)):
                 continue
             if _camp_care(state, band, weeks):
                 continue

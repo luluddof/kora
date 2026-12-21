@@ -35,7 +35,7 @@ from src.kora import points
 from src.kora.log import LogKind
 from src.kora.gamestate import is_human, note
 from src.kora.peoples import civ_of, culture_of, make_name
-from src.kora import approach, chiefs, confed, diplo, events, familles, places, situations, systems, tech, villages
+from src.kora import approach, chiefs, confed, diplo, events, familles, places, sites, situations, systems, tech, villages
 from src.kora.bands import gain_prestige, stock_max
 from src.kora import guerre
 
@@ -51,7 +51,9 @@ FEAST_TERM = 52
 FEAST_PRESTIGE = 3
 # Le grenier nourrit un village dont le grenier tombera sous RELIEF_WEEKS.
 RELIEF_WEEKS = 2.0
-RELIEF_GIVE = 4.0
+# Le Journal dit le premier don, puis se tait tant qu'ils se suivent a moins de
+# tant de semaines (Tribe.flags).
+RELIEF_TOLD = 26
 # Le tributaire paie chaque mois cette part de ce qui depasse 6 semaines.
 VASSAL_SHARE = 0.10
 REVOLT_UNREST = 40.0
@@ -683,16 +685,23 @@ def monthly_steps(state):
             site = places.site_of(state, band)
             if site is None or tribe.granary <= 0:
                 continue
-            _weeks, margin = villages.food_low(state, site, band)
+            weeks, margin = villages.food_low(state, site, band)
             if margin < RELIEF_WEEKS:
-                give = min(tribe.granary, RELIEF_GIVE * band.population)
+                # DE QUOI PASSER LE CREUX, DES QU'IL SE VOIT (2026-12-21 : quatre
+                # semaines de vivres par mois, sans regarder ce qui manquait ; et
+                # le Journal ne le disait qu'un mois sur trois, des semaines
+                # apres) : ce qui manque, d'un coup, et ce qui s'en gatera d'ici
+                # la ; dit au premier don.
+                room = max(0.0, stock_max(band, state) - band.stock)
+                lack = (RELIEF_WEEKS - margin) * band.population / sites.keep_rate(state, site) ** weeks
+                give = min(tribe.granary, lack, room)
                 if give > 1:
-                    room = max(0.0, stock_max(band, state) - band.stock)
-                    give = min(give, room)
                     band.stock += give
                     tribe.granary -= give
-                    if state.tick_count % 12 == 0:
+                    flag = f"secours:{site.id}"
+                    if flag not in tribe.flags:
                         _note(state, tid, LogKind.SURVIE, f"Le grenier du chef nourrit {places.name(site)} ({give:.0f} vivres).", site.hex)
+                    tribe.flags[flag] = state.tick_count + RELIEF_TOLD
         # L'accaparement : du prestige.
         if tribe.levy_rate >= 20 and (state.tick_count // 4) % 2 == 0:
             gain_prestige(state, tribe, 1)

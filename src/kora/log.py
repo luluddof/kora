@@ -128,9 +128,25 @@ def _no_plural(match) -> str:
 _SIGNED = re.compile(r"[−+\-]\s?\d")
 
 
+# LA FAMINE COMPTE DEUX CHOSES (2026-12-21) : ceux qui meurent et ceux qui
+# partent chercher a manger ; chacune s'additionne ("Famine : 5 morts dans le
+# clan de Diar, 6 partis chercher a manger."), et une semaine sans depart
+# rejoint le meme groupe.
+_FAMINE = re.compile(r"^Famine : (\d+|aucun) morts? (\D.*?)(?:, (\d+) partis? chercher à manger)?\.$")
+
+
+def famine_text(dead: int, gone: int, place: str) -> str:
+    """LA LIGNE DE LA FAMINE : les morts, ou (place : "au village de Kora"),
+    et ceux qui sont partis chercher a manger."""
+    more = f", {francais.nombre(gone, 'parti')} chercher à manger" if gone > 0 else ""
+    return f"Famine : {francais.nombre(dead, 'mort') if dead > 0 else 'aucun mort'} {place}{more}."
+
+
 def summable(text: str) -> bool:
     """La ligne porte-t-elle UN compte a additionner (un seul nombre, sans
-    signe) ?"""
+    signe ; ou celle de la famine, qui en porte deux) ?"""
+    if _FAMINE.match(text):
+        return True
     return len(_DIGITS.findall(text)) == 1 and _SIGNED.search(text) is None
 
 
@@ -148,6 +164,9 @@ def repeat_key(entry) -> tuple:
     kind = getattr(entry.kind, "value", entry.kind)
     if not summable(entry.text):
         return (kind, entry.text)
+    lost = _FAMINE.match(entry.text)
+    if lost:
+        return (kind, "famine", lost.group(2))
     text = _COUNTED.sub(_no_plural, entry.text)
     return (kind, _DIGITS.sub("#", text))
 
@@ -157,6 +176,9 @@ def merged_text(texts: list[str]) -> str:
     le suit accorde ("Famine : 1 mort" x 3 -> "Famine : 3 morts") ; sinon
     le premier de la liste (les textes d'un tel groupe sont les memes)."""
     first = texts[0]
+    lost = [_FAMINE.match(t) for t in texts]
+    if all(lost):
+        return famine_text(sum(int(m.group(1)) for m in lost if m.group(1) != "aucun"), sum(int(m.group(3) or 0) for m in lost), lost[0].group(2))
     nums = [_DIGITS.findall(t) for t in texts]
     if not all(summable(t) for t in texts):
         return first

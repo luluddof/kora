@@ -339,11 +339,11 @@ def test_a_short_granary_slows_births_without_emptying_the_village(monkeypatch):
     st = _state()
     vb, site = _village(st, 1, 1, pop=200)
     seen = {}
-    for margin in (8.0, 6.0, 3.0, 0.0, -3.0, -6.0, -20.0):
+    for margin in (16.0, 13.0, 6.0, 3.0, 0.0, -3.0, -6.0, -20.0):
         monkeypatch.setattr(villages, "food_low", lambda *_a, m=margin: (4, m))
         seen[margin] = villages.granary_growth(st, vb)
-    assert seen[8.0] == seen[6.0] == 1.0 and seen[0.0] == villages.FOOD_LOW_GROWTH
-    assert 1.0 > seen[3.0] > seen[0.0] > seen[-3.0] > seen[-6.0] == seen[-20.0] == 0.0
+    assert seen[16.0] == seen[villages.BIRTH_FULL_WEEKS] == 1.0 and seen[0.0] == villages.FOOD_LOW_GROWTH
+    assert 1.0 > seen[6.0] > seen[3.0] > seen[0.0] > seen[-3.0] > seen[-6.0] == seen[-20.0] == 0.0
     # Un grenier juste vide a la recolte : le village grandit encore.
     monkeypatch.setattr(villages, "food_low", lambda *_a: (4, 0.0))
     assert villages.year_growth(st, vb) > 0.5

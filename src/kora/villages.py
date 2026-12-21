@@ -37,7 +37,7 @@ import math
 import random
 from dataclasses import dataclass
 
-from src.kora import francais
+from src.kora import annees, francais
 from src.kora import chiefdom, chiefs, events, familles, goods, population, production, sites, systems, tech
 from src.kora import points
 from src.kora.log import LogKind
@@ -45,7 +45,7 @@ from src.kora.types import Band, Season, Terrain, stay_order
 from src.kora.resources import LABELS, NAMES, PRESENT
 from src.kora.world import offset_to_axial
 from src.kora.places import VillageData
-from src.kora.gamestate import PLAYER_TRIBE_ID, note
+from src.kora.gamestate import PLAYER_TRIBE_ID, is_human, note
 from src.kora.peoples import CULTURES, civ_of, culture_of, make_name
 from src.kora.bands import (
     _ai_caches_changed,
@@ -82,10 +82,12 @@ from src.kora import guerre
 FIELD_WORKERS = 25
 MAX_FIELDS = 12
 FIELD_RADIUS = 3
-# Recolte d'un champ seme en entier, fertilite 1, sol neuf (vivres) : un
-# peu plus de la moitie de ce que mangent ses 25 travailleurs. Le reste
+# Recolte d'un champ seme en entier, fertilite 1, sol neuf (vivres) : la
+# moitie de ce que mangent ses 25 travailleurs. Le reste
 # vient encore de la chasse et de la cueillette (transition difficile).
-FIELD_FOOD = 700.0
+# (2026-12-21 : 700 avant ; un village avait 25 semaines de grenier au pire
+# moment de l'annee.)
+FIELD_FOOD = 650.0
 SEED = 120.0
 LATE_SOW = 0.5
 STORE_WEEKS = 20
@@ -205,13 +207,15 @@ def rot_mult(state, site) -> float:
 
 
 # Les naissances suivent les vivres a venir : toutes si le grenier tiendra
-# jusqu'a la prochaine recolte avec FOOD_SAFE_WEEKS semaines de marge ;
-# FOOD_LOW_GROWTH d'entre elles s'il sera juste vide ; moins si la faim vient,
-# aucune s'il manque autant de semaines. UN VILLAGE NOURRI NE SE VIDE PAS
+# jusqu'a la prochaine recolte avec BIRTH_FULL_WEEKS semaines de marge (un
+# quart d'annee ; 6 avant les annees maigres) ; FOOD_LOW_GROWTH d'entre elles
+# s'il sera juste vide ; moins si la faim vient, aucune s'il manque
+# FOOD_SAFE_WEEKS semaines. UN VILLAGE NOURRI NE SE VIDE PAS
 # (2026-12-21) : on nait et on meurt a l'age vrai, les trois quarts des
 # naissances le font encore grandir ; aucune, il perdait 2,5 % de ses gens
 # par an sans jamais avoir faim.
 FOOD_SAFE_WEEKS = 6.0
+BIRTH_FULL_WEEKS = 13.0
 FOOD_LOW_GROWTH = 0.75
 # CE QUI AIDE LES NAISSANCES (les savoirs, le campement, la maison longue, un
 # village stable, le serment des champs) : +15 % au plus, toutes ensemble. Au-
@@ -283,21 +287,43 @@ def weeks_to_harvest(state, site) -> int:
 
 def note_forage(state, site, take: float) -> None:
     """Collecte de la semaine (sim.collect_food) : une moyenne par saison,
-    pour prevoir l'hiver en ete."""
+    pour prevoir l'hiver en ete. CELLE D'UNE ANNEE ORDINAIRE (l'annee du lieu
+    otee : annees.wild) ; qui prevoit y remet l'annee qu'il connait
+    (_forage_in)."""
     key = state.world.hex_season(site.hex).value
+    take /= annees.wild(state, site.hex)
     memo = site.data.forage
     if not isinstance(memo, dict):
         memo = site.data.forage = {}
     old = memo.get(key)
     memo[key] = round(take if old is None else old + FORAGE_MEMORY * (take - old), 2)
+    # Les hotes de la semaine passee (sites.eat_larder les recompte).
+    site.data.guests = 0.0
+
+
+def _forage_in(state, site, pop: float):
+    """CE QUE LA CUEILLETTE DU VILLAGE DONNE PAR SEMAINE, saison par saison,
+    d'ici la recolte : une fonction a appeler dans l'ordre de _to_harvest.
+    L'annee du lieu (annees.wild) compte jusqu'au prochain printemps ;
+    au-dela, une annee ordinaire (personne ne la connait encore)."""
+    memo = site.data.forage
+    memo = memo if isinstance(memo, dict) else {}
+    now = state.world.hex_season(site.hex)
+    here = memo.get(now.value, float(pop))
+    year = [annees.wild(state, site.hex)]
+
+    def gain(season) -> float:
+        if season is Season.PRINTEMPS and season is not now:
+            year[0] = 1.0
+        return memo.get(season.value, here) * year[0]
+
+    return gain
 
 
 def food_outlook(state, site, band) -> tuple[int, float]:
     """(semaines avant la recolte, semaines de vivres qui resteront alors)."""
     pop = max(1, band.population)
-    memo = site.data.forage
-    memo = memo if isinstance(memo, dict) else {}
-    here = memo.get(state.world.hex_season(site.hex).value, float(pop))
+    forage = _forage_in(state, site, pop)
     fish = goods.output(state, site, "pecheurs")
     food = band.stock
     total = 0
@@ -310,12 +336,44 @@ def food_outlook(state, site, band) -> tuple[int, float]:
         rationed -= lean
         # Les bouches au milieu de cette saison (les naissances, les morts).
         mouths = pop * (1.0 + drift * (total + weeks / 2) / 4)
-        food += weeks * (memo.get(season.value, here) + fish) - mouths * (weeks - lean + lean * RATION)
+        food += weeks * (forage(season) + fish) - mouths * (weeks - lean + lean * RATION)
         total += weeks
     return total, food / pop
 
 
+# UN CLAN AFFAME MANGE AU GRENIER DE SON VILLAGE (2026-12-21 ; le testeur : 43
+# personnes mouraient de faim a quatre lieues d'un village plein) : ce que le
+# village a de trop, GUEST_KEEP semaines de vivres gardees au creux d'avant la
+# recolte (spare ; sites.larder le donne).
+GUEST_KEEP = 2.0
+
+
+def spare(state, site, band) -> float:
+    """CE QUE LE GRENIER PEUT DONNER sans que le village manque : ce qui
+    restera au creux (food_low, sans ses hotes), au-dela de GUEST_KEEP
+    semaines."""
+    left = (_low(state, site, band)[1] - GUEST_KEEP) * max(1, band.population)
+    return max(0.0, min(band.stock, left))
+
+
 def food_low(state, site, band) -> tuple[int, float]:
+    """LE CREUX avant la recolte, SES HOTES COMPRIS (_low) : les clans qui
+    mangent au grenier (VillageData.guests : ce qu'ils ont pris cette semaine)
+    y mangeront encore, sans jamais le faire descendre sous GUEST_KEEP
+    semaines (spare)."""
+    at, low = _low(state, site, band)
+    if site.data.guests <= 0 or low <= GUEST_KEEP:
+        return at, low
+    return at, max(GUEST_KEEP, low - site.data.guests * max(1, at) / max(1, band.population))
+
+
+def low_if_rationed(state, site, band) -> float:
+    """Le creux si l'on rationnait des maintenant jusqu'a la recolte (ce que
+    Rationner change : l'alerte de la disette le dit)."""
+    return _low(state, site, band, harvest_in(state, site))[1]
+
+
+def _low(state, site, band, ration: int | None = None) -> tuple[int, float]:
     """LE CREUX avant la recolte : (semaines jusqu'au point le plus bas du
     grenier, semaines de vivres qui resteront alors ; negatif : il en
     manquera, la faim). food_outlook dit ce qui restera LE JOUR de la
@@ -329,13 +387,13 @@ def food_low(state, site, band) -> tuple[int, float]:
     les morts en paix). 0 semaine : le creux est maintenant. Ceux qui DECIDENT le lisent (rationnement, achat de grain, secours du chef, metiers, chantiers et
     levees de l'IA, croissance, la disette en vue de grain.shortfall)."""
     pop = max(1, band.population)
-    memo = site.data.forage
-    memo = memo if isinstance(memo, dict) else {}
     now = state.world.hex_season(site.hex)
-    here = memo.get(now.value, float(pop))
+    forage = _forage_in(state, site, pop)
     fish = goods.output(state, site, "pecheurs")
     tribe = state.tribes.get(band.tribe_id)
     rationed = max(0, tribe.ration_until - state.tick_count) if tribe is not None else 0
+    if ration is not None:
+        rationed = max(rationed, ration)
     cap = stock_max(band, state)
     keep = 1.0 - GRAIN_ROT * rot_mult(state, site)
     # Les semences qui manqueront au printemps : prises au grenier (sow), qui
@@ -350,7 +408,7 @@ def food_low(state, site, band) -> tuple[int, float]:
             break
         if season is Season.PRINTEMPS and season is not now and lack > 0:
             food -= min(lack, max(0.0, food - SOW_KEEP_WEEKS * pop))
-        gain = memo.get(season.value, here) + fish
+        gain = forage(season) + fish
         for _w in range(min(weeks, meals - week)):
             week += 1
             food += gain - mouths * (RATION if rationed > 0 else 1.0)
@@ -371,7 +429,7 @@ def granary_growth(state, band) -> float:
     # Le creux avant la recolte (food_low), pas la marge du jour de la recolte.
     _at, margin = food_low(state, site, band)
     if margin >= 0:
-        return FOOD_LOW_GROWTH + (1.0 - FOOD_LOW_GROWTH) * min(1.0, margin / FOOD_SAFE_WEEKS)
+        return FOOD_LOW_GROWTH + (1.0 - FOOD_LOW_GROWTH) * min(1.0, margin / BIRTH_FULL_WEEKS)
     return max(0.0, FOOD_LOW_GROWTH * (1.0 + margin / FOOD_SAFE_WEEKS))
 
 
@@ -816,21 +874,31 @@ def hands_mult(band, fields: int, busy: int = 0) -> float:
     return max(0.3, hands / need)
 
 
-def field_hands_mult(site, band, state=None) -> float:
+def field_hands_mult(site, band, state=None, teams=None) -> float:
     """Assez de bras aux champs ? Les adultes valides qui ne sont pas aux
-    metiers (occupations) ; les hommes partis a la guerre manquent."""
+    metiers (occupations ; teams : d'autres equipes que les siennes) ; les
+    hommes partis a la guerre manquent."""
     fields = len(site.data.fields)
     need = fields * FIELD_HANDS * population.ACTIVE_NORM
     if need <= 0:
         return 1.0
     men, women = population.fit_men(band), population.fit_women(band)
-    for cid, n in sorted(goods.teams(site).items()):
+    for cid, n in sorted((goods.teams(site) if teams is None else teams).items()):
         if n > 0 and cid in goods.CRAFTS:
             m, w = population._craft_take(cid, goods.TEAM * n, men, women)
             men -= m
             women -= w
     hands = men + women
     return 1.0 if hands >= need else max(0.3, hands / need)
+
+
+def hands_gain(state, site, band) -> float:
+    """CE QUE LA RECOLTE GAGNERAIT (vivres) si les equipes de metier allaient
+    aux champs, sauf les pecheurs, qui nourrissent (0 : rien de seme, ou assez
+    de bras). La regle de la moisson (field_hands_mult)."""
+    fishers = {cid: n for cid, n in goods.teams(site).items() if cid == "pecheurs"}
+    more = field_hands_mult(site, band, teams=fishers) / field_hands_mult(site, band) - 1.0
+    return expected_harvest(state, site, band) * more
 
 
 def expected_harvest(state, site, band=None) -> float:
@@ -847,7 +915,19 @@ def expected_harvest(state, site, band=None) -> float:
     burned = BURNED if site.data.burned else 1.0
     # Les champs ravages par une troupe ennemie (ravage.py).
     burned *= 1.0 - site.data.ravaged
-    return total * FIELD_FOOD * ratio * yield_mult(state, site) * burned * field_hands_mult(site, band)
+    # L'ANNEE DE LA REGION (annees.crop) : connue des le printemps, comptee
+    # par qui prevoit comme par la moisson (harvest).
+    return total * FIELD_FOOD * ratio * yield_mult(state, site) * burned * field_hands_mult(site, band) * annees.crop(state, site.hex)
+
+
+def crop_weeks(state, band) -> tuple | None:
+    """La recolte attendue, en vivres et en semaines de ce que mange le
+    village ; None : pas de village, ou rien de seme."""
+    site = site_of(state, band) if band.village else None
+    if site is None or not site.data.fields:
+        return None
+    crop = expected_harvest(state, site, band)
+    return round(crop), round(crop / max(1, band.population))
 
 
 # Semailles : faute de semences gardees, on seme le grain du grenier (en
@@ -899,9 +979,15 @@ def sow(state, site, band, late: bool = False) -> None:
             _note(state, LogKind.SURVIE, f"{name(site)} : semailles sur {len(fields)} champs{extra}.", site.hex, to=band.tribe_id)
 
 
+# Le hasard d'une moisson a l'autre (2026-12-21 : 20 % avant les annees).
+HARVEST_LUCK = 0.06
+
+
 def harvest(state, site, band) -> float:
     bonus = _bonus(state, site.tribe_id)
-    luck = state.story_rng.uniform(0.8, 1.2)
+    # Le hasard d'un champ a l'autre : petit ; ce qui fait une bonne ou une
+    # mauvaise recolte, c'est l'annee (expected_harvest : annees.crop).
+    luck = state.story_rng.uniform(1.0 - HARVEST_LUCK, 1.0 + HARVEST_LUCK)
     crop = expected_harvest(state, site, band) * luck
     short = field_hands_mult(site, band)
     # Le sol des champs s'epuise ; celui des cases au repos se refait.
@@ -920,9 +1006,17 @@ def harvest(state, site, band) -> float:
     want = SEED * min(MAX_FIELDS, max(1, math.ceil(band.population / FIELD_WORKERS)))
     keep = min(crop, want)
     site.data.seed = site.data.seed + keep
-    # La part du chef part au grenier commun (chiefdom.py).
-    left = chiefdom.take_from_harvest(state, band, crop - keep)
+    # La part du chef part au grenier commun (chiefdom.py), SAUF SI LA RECOLTE
+    # NE SUFFIRA PAS (2026-12-21) : il la prenait puis la rendait au village
+    # affame deux mois plus tard.
     cap = stock_max(band, state)
+    left = crop - keep
+    held = band.stock
+    band.stock = min(cap, held + left)
+    site.data.fields = []
+    if _low(state, site, band)[1] >= chiefdom.RELIEF_WEEKS:
+        left = chiefdom.take_from_harvest(state, band, left)
+    band.stock = held
     # Ce qui ne tient pas dans le grenier plein est perdu : le journal le dit.
     spilled = max(0.0, band.stock + left - cap)
     band.stock = min(cap, band.stock + left)
@@ -943,7 +1037,7 @@ def harvest(state, site, band) -> float:
         if spilled >= 1:
             text += f" Le grenier est plein : {spilled:.0f} vivres n'y ont pas tenu, perdus."
         _note(state, LogKind.SURVIE, text, site.hex, to=band.tribe_id)
-    if crop > 0 and luck >= 1.15:
+    if crop > 0 and annees.kind(state, site.hex) == annees.BONNE:
         events.hook(state, "bonne_recolte", tribe_id=band.tribe_id, band_id=band.id)
     return crop
 
@@ -1139,6 +1233,9 @@ def found_preview(state, band_id: int) -> dict:
     sow_now = season in (Season.PRINTEMPS, Season.ETE)
     late = season is Season.ETE
     harvest_guess = sum(best) * FIELD_FOOD * _bonus(state, band.tribe_id).field_yield * sown * (LATE_SOW if late else 1.0)
+    if sow_now:
+        # Seme cette annee : l'annee qu'il fait ici (annees).
+        harvest_guess *= annees.crop(state, center)
     first_in = _season_in(state, center, AUTUMN_WEEK, True)
     res = {}
     for h in lands:
@@ -1146,6 +1243,8 @@ def found_preview(state, band_id: int) -> dict:
             if world.resources and world.resource(h, rname) >= PRESENT:
                 res[rname] = res.get(rname, 0) + 1
     risks = []
+    if sow_now and annees.bad(state, center):
+        risks.append(f"{francais.maj(annees.word(state, center))} ici : la première récolte sera petite")
     if world.terrain(center) is _T.VALLEE:
         risks.append("Vallée : les crues du printemps peuvent noyer les champs")
     if forest and not _bonus(state, band.tribe_id).clearing:
@@ -1275,7 +1374,8 @@ def _turn_season(state, site, band) -> None:
     site.data.season_at = state.tick_count
     if season is Season.PRINTEMPS:
         sow(state, site, band)
-        if state.world.terrain(site.hex) is _T.VALLEE and state.story_rng.random() < FLOOD_CHANCE:
+        # Une annee seche n'a pas de crue (annees).
+        if state.world.terrain(site.hex) is _T.VALLEE and state.story_rng.random() < FLOOD_CHANCE and not annees.dry(state, site.hex):
             events.hook(state, "crue", tribe_id=band.tribe_id, band_id=band.id)
     elif season is Season.AUTOMNE:
         harvest(state, site, band)
@@ -1309,8 +1409,11 @@ def update_steps(state):
         if band.stock > 0:
             band.stock *= 1.0 - GRAIN_ROT * rot_mult(state, site)
         batiments.advance_works(state, site, band)
-        if band.famine_in_period and site.data.seed > 0 and site.data.asked != state.clock.year:
-            site.data.asked = state.clock.year
+        # Une fois par hiver (joue : a l'automne, puis encore en janvier) :
+        # l'annee du lieu, d'un printemps a l'autre.
+        year = annees.year_at(state, site.hex)
+        if site.data.seed > 0 and site.data.asked != year and famine_near(state, site, band):
+            site.data.asked = year
             if not events.hook(state, "semences", tribe_id=band.tribe_id, band_id=band.id):
                 if not state.tribes[band.tribe_id].is_player and state.story_rng.random() < 0.5:
                     eat_seed(state, band)
@@ -1328,6 +1431,23 @@ def update_steps(state):
         _alert(state, site, band)
     goods.update(state)
     troupes.update_armies(state)
+
+
+# MANGER LES SEMENCES ? se demande quand la faim est EN VUE (2026-12-21 ; le
+# testeur : 24 morts, puis la question) : le grenier ne tiendra pas jusqu'a la
+# recolte (le creux), et il ne lui reste que SEED_ASK_WEEKS semaines de vivres.
+SEED_ASK_WEEKS = 8
+
+
+def famine_near(state, site, band) -> bool:
+    """La faim, bientot (SEED_ASK_WEEKS). Le creux coute : chaque semaine
+    chez un joueur, une fois par mois chez les autres, et seulement quand le
+    grenier est bas."""
+    if band.stock > SEED_ASK_WEEKS * band.population:
+        return False
+    if not is_human(state, band.tribe_id) and (state.tick_count + site.id) % 4:
+        return False
+    return food_low(state, site, band)[1] < 0
 
 
 def eat_seed(state, band) -> float:
@@ -1463,7 +1583,8 @@ def lines(state, band) -> list[str]:
     season = state.world.hex_season(site.hex)
     crop = expected_harvest(state, site, band)
     if fields:
-        out.append(f"Récolte attendue à l'automne : environ {crop:.0f}  ·  sol {100 * soil_avg(site):.0f} %")
+        year = annees.word(state, site.hex)
+        out.append(f"Récolte attendue à l'automne : environ {crop:.0f}  ·  " + (year or f"sol {100 * soil_avg(site):.0f} %"))
     elif season in (Season.ETE, Season.AUTOMNE, Season.HIVER):
         last = site.data.last_harvest
         out.append(f"Dernière récolte : {last}  ·  semailles au printemps" if last is not None else "Semailles au printemps")

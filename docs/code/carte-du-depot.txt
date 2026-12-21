@@ -155,8 +155,8 @@ ETAGE 1  le temps, les fiches
     (LogKind : combat, survie, saison, decouverte, politique - "Peuples" a
     l'ecran), avec la case ou elles se passent (un clic y emmene la camera).
     classes : LogKind, LogEntry, GameLog
-    fonctions : summable, repeat_key, merged_text, repeat_text, group_repeats,
-      log_span, season_fr, shown_text, terrain_fr
+    fonctions : famine_text, summable, repeat_key, merged_text, repeat_text,
+      group_repeats, log_span, season_fr, shown_text, terrain_fr
     constantes : KIND_RULE, LOG_CAP, FILTER_ALL, FILTERS, REPEAT_BACK,
       CALENDAR_KINDS, CALENDAR_GAP, REPEAT_GAP, SEASON_THE, SEASON_FROM,
       SEASON_TOWARD
@@ -268,9 +268,9 @@ ETAGE 3  ce qui s'y pose
   places.py
     LES LIEUX et ce qu'on y lit.
     classes : VillageData, Site
-    fonctions : site_of, band_of, name, rank_name, oath_of, built, level, has,
-      monument_stages, works, watch_spots, influence_radius
-    constantes : RANKS, NEAR, STONE_INFLUENCE
+    fonctions : larder_word, site_of, band_of, name, rank_name, oath_of,
+      built, level, has, monument_stages, works, watch_spots, influence_radius
+    constantes : LARDER_WORDS, RANKS, NEAR, STONE_INFLUENCE
 
 
 ETAGE 4  les savoirs, les gens
@@ -316,9 +316,10 @@ ETAGE 4  les savoirs, les gens
       camped, camp_lost, camp_back, counts, shares, fit_men, fit_women,
       men_force, women_force, workers, labor_pop, levable, mothers,
       month_drift, deaths_due, grow, add, together, size, leave, join, split,
-      take_men, mix, vanish, settle, sized, kill, record_famine, famine_dead,
-      famine_line, kill_fighters, wound, lose_wounded, die_at, new_year,
-      monthly, monthly_steps, from_shares, lines
+      take_men, mix, vanish, settle, sized, kill, record_famine, famine_left,
+      famine_gone, famine_dead, famine_line, kill_fighters, wound,
+      lose_wounded, die_at, new_year, monthly, monthly_steps, from_shares,
+      lines
     constantes : FAMINE_RATE, CLASSES, NAMES, ADULT, ELDER, AGES, MOTHER_END,
       MONTHS, BIRTHS_NOMAD, BIRTHS_VILLAGE, WIVES, BOYS, DEATHS, MILLION,
       INFANT_DRAWS, LEVY_MAX, LEVY_YOUNG, ACTIVE_NORM, HEAL, WOUND_DEATH,
@@ -387,12 +388,12 @@ ETAGE 5  LES SYSTEMES
     Lieux fixes d'un peuple : caches de vivres, campements (puis villages).
     fonctions : copy_site, of_tribe, capacity, own_site_at, camp_at,
       site_on_hex, camp_block, make_camp, abandon, deposit_block, deposit,
-      larder, eat_larder, larder_food, keep_rate, food_advice, withdraw_block,
-      withdraw, update, update_steps, lift_on_leave, sheltered,
-      oldest_camp_years, village_count, oldest_village_years, site_lines,
-      to_json, from_json
+      larder, larder_store, eat_larder, larder_food, keep_rate, food_advice,
+      withdraw_block, withdraw, update, update_steps, lift_on_leave,
+      sheltered, oldest_camp_years, village_count, oldest_village_years,
+      site_lines, to_json, from_json
     constantes : CAMP_STORE, CACHE_ROT, CAMP_ROT, KEEP_WEEKS, CAMP_FORGOTTEN,
-      CAMP_SPACING, FOREIGN_SPACING, FIND_CHANCE, AT
+      CAMP_SPACING, FOREIGN_SPACING, FIND_CHANCE, AT, GRANARY_REACH
 
   influence.py
     Zone d'influence : la ou chaque peuple vit, chasse et se souvient.
@@ -522,7 +523,7 @@ ETAGE 5  LES SYSTEMES
       village_secedes, lines
     constantes : RATES, DEFAULT_RATE, RATE_STABILITY, GRANARY_ROT,
       FEAST_WEEKS, FEAST_STABILITY, FEAST_TERM, FEAST_PRESTIGE, RELIEF_WEEKS,
-      RELIEF_GIVE, VASSAL_SHARE, REVOLT_UNREST, TRAITS, CHARGES, CHARGE_TRAIT,
+      RELIEF_TOLD, VASSAL_SHARE, REVOLT_UNREST, TRAITS, CHARGES, CHARGE_TRAIT,
       CHARGE_TEXT, VASSAL_BASE, PROTECT_RATIO, FEAST_NEIGHBORS, FEAST_RANGE,
       FEAST_SPELL
 
@@ -560,29 +561,31 @@ ETAGE 5  LES SYSTEMES
     Villages : une bande qui s'installe.
     classes : Oath
     fonctions : stock_weeks, store_weeks, rot_mult, harvest_in, sow_in,
-      weeks_to_harvest, note_forage, food_outlook, food_low, granary_growth,
-      growth_mult, births_due, month_drift, year_growth, crowd_share,
-      fever_risk, fever_years, fever_line, crowd_growth, herd_mult, food_mult,
-      winter_famine_mult, yield_mult, wall_parts, defense_parts, defense_mult,
-      winter_prestige, loyalty_parts, nearest_village, stability_parts,
-      stability, stability_word, stability_growth, fertility, land_profile,
-      choose_fields, hands_mult, field_hands_mult, expected_harvest, sow,
+      weeks_to_harvest, note_forage, food_outlook, spare, food_low,
+      low_if_rationed, granary_growth, growth_mult, births_due, month_drift,
+      year_growth, crowd_share, fever_risk, fever_years, fever_line,
+      crowd_growth, herd_mult, food_mult, winter_famine_mult, yield_mult,
+      wall_parts, defense_parts, defense_mult, winter_prestige, loyalty_parts,
+      nearest_village, stability_parts, stability, stability_word,
+      stability_growth, fertility, land_profile, choose_fields, hands_mult,
+      field_hands_mult, hands_gain, expected_harvest, crop_weeks, sow,
       harvest, found_block, farmland_near, propose_name, found, seat_chiefs,
       ai_oath, found_preview, leave_block, leave, turn_seasons,
-      turn_seasons_steps, update, update_steps, eat_seed, pillaged, lost,
-      field_site, soil_avg, next_step, lines, occupations, free_for_craft,
-      occupation_lines
+      turn_seasons_steps, update, update_steps, famine_near, eat_seed,
+      pillaged, lost, field_site, soil_avg, next_step, lines, occupations,
+      free_for_craft, occupation_lines
     constantes : FIELD_WORKERS, MAX_FIELDS, FIELD_RADIUS, FIELD_FOOD, SEED,
       LATE_SOW, STORE_WEEKS, SOIL_LOSS, SOIL_REST, GRAIN_ROT, BURNED,
       DISEASE_POP, FLOOD_CHANCE, MIN_FOUND_POP, FIELD_HANDS, HISTORY,
       FIRST_VILLAGE_PRESTIGE, LOSE_BUILDING, ALERT_RANGE, ALERT_EVERY,
-      FERTILITY, OATHS, OATH_ORDER, AI_OATH, FOOD_SAFE_WEEKS, FOOD_LOW_GROWTH,
-      BIRTH_HELP, BIRTH_KEEP, RATION, FORAGE_MEMORY, AUTUMN_WEEK,
-      CROWD_GROWTH, CROWD_GROWTH_MIN, CROWD_FEVER, FEVER_MONTH, FEVER_REST,
-      WILD_HERD, RIVER_FIELDS, RIVER_IRRIGATION, STABILITY_BASE,
-      STABILITY_GROWTH, UNREST, UNREST_SHARE, UNREST_MIN_POP,
-      UNREST_JOIN_RANGE, SOW_KEEP_WEEKS, GOOD_FIELD, FEVER_COLD,
-      EVENT_CONDITIONS, EVENT_EFFECTS, EVENT_TEXTS, EVENT_CHIPS
+      FERTILITY, OATHS, OATH_ORDER, AI_OATH, FOOD_SAFE_WEEKS,
+      BIRTH_FULL_WEEKS, FOOD_LOW_GROWTH, BIRTH_HELP, BIRTH_KEEP, RATION,
+      FORAGE_MEMORY, AUTUMN_WEEK, GUEST_KEEP, CROWD_GROWTH, CROWD_GROWTH_MIN,
+      CROWD_FEVER, FEVER_MONTH, FEVER_REST, WILD_HERD, RIVER_FIELDS,
+      RIVER_IRRIGATION, STABILITY_BASE, STABILITY_GROWTH, UNREST,
+      UNREST_SHARE, UNREST_MIN_POP, UNREST_JOIN_RANGE, SOW_KEEP_WEEKS,
+      HARVEST_LUCK, GOOD_FIELD, SEED_ASK_WEEKS, FEVER_COLD, EVENT_CONDITIONS,
+      EVENT_EFFECTS, EVENT_TEXTS, EVENT_CHIPS
 
   batiments.py
     LES BATIMENTS D'UN VILLAGE, A PLUSIEURS NIVEAUX (refonte du 2026-10-18,
@@ -764,6 +767,13 @@ ETAGE 5  LES SYSTEMES
       TELL_SHARE, TELL_LEAST, TELL_WEEKS, PER_PIECE, EVENT_CONDITIONS,
       EVENT_EFFECTS, EVENT_TEXTS
 
+  annees.py
+    LES ANNEES D'UNE REGION : bonnes, ordinaires, maigres, terribles.
+    fonctions : kind_in, year_at, kind, crop, wild, bad, dry, known_weeks,
+      sign, word, percent, effect, better, ring, weekly
+    constantes : CROP, WILD, FIRST_YEARS, SOFT_YEARS, RADIUS, COVER, LEVELS,
+      KEEP, SIGNS, WORDS, LOOK, FLAG_WEEKS
+
 
 ETAGE 6  l'IA des bandes, les ordres
 
@@ -796,14 +806,15 @@ ETAGE 7  l'IA
     fonctions : find_new_land, find_new_land_steps, good_land, settle_spacing,
       head_for_new_land, head_for_new_land_steps, decide_ai, decide_ai_steps
     constantes : AI_SPLIT_POP, AI_REFINE, AI_SPLIT_AWAY, AI_RAID_WHIM,
-      AI_CONTENT, PICK_PER_PIECE, REFINE_PER_PIECE, AI_ARMY_WHIM, AI_ARMY_POP,
-      AI_THREAT, AI_THREAT_RANGE, AI_ARMY_REACH, AI_WAR_REACH,
-      AI_WAR_RAID_WEEKS, AI_BUILD_RESERVE, AI_HOUSE_RESERVE, AI_FOOD_MARGIN,
-      AI_SETTLE_POP, VILLAGE_SPACING, FOREIGN_VILLAGE_ROOM, NEW_LAND_RADIUS,
-      NEW_LAND_FAR, COLONY_RADIUS, CROWDED_SPACING, SETTLE_PATIENCE_YEARS,
-      FOUND_GOOD, FOUND_GOOD_HEXES, LAND_PER_PIECE, AI_SIEGE_REACH,
-      AI_SIEGE_FOOD_WEEKS, AI_SIEGE_EDGE, AI_RAVAGE_EDGE, AI_RAVAGE_REACH,
-      AI_RAVAGE_HOLD, AI_SORTIE_EDGE, AI_RAVAGE_WATCH, AI_CACHE_SEEK
+      AI_CONTENT, PICK_PER_PIECE, REFINE_PER_PIECE, AI_FLEE_WEEKS,
+      AI_FLEE_LOOK, AI_ARMY_WHIM, AI_ARMY_POP, AI_THREAT, AI_THREAT_RANGE,
+      AI_ARMY_REACH, AI_WAR_REACH, AI_WAR_RAID_WEEKS, AI_BUILD_RESERVE,
+      AI_HOUSE_RESERVE, AI_FOOD_MARGIN, AI_SETTLE_POP, VILLAGE_SPACING,
+      FOREIGN_VILLAGE_ROOM, NEW_LAND_RADIUS, NEW_LAND_FAR, COLONY_RADIUS,
+      CROWDED_SPACING, SETTLE_PATIENCE_YEARS, FOUND_GOOD, FOUND_GOOD_HEXES,
+      LAND_PER_PIECE, AI_SIEGE_REACH, AI_SIEGE_FOOD_WEEKS, AI_SIEGE_EDGE,
+      AI_RAVAGE_EDGE, AI_RAVAGE_REACH, AI_RAVAGE_HOLD, AI_SORTIE_EDGE,
+      AI_RAVAGE_WATCH, AI_CACHE_SEEK
 
 
 ETAGE 8  la semaine du monde
@@ -815,18 +826,18 @@ ETAGE 8  la semaine du monde
     fonctions : hex_inspect, hunger_text, hunger_line, famine_recent,
       band_hunger, band_summary, band_count_line, band_lines, band_slot_order,
       walk_line, river_line, families_line, inspect_lines, hover_lines,
-      collect_food, collect_food_steps, famine_place, update_exhaustion,
-      update_exhaustion_steps, remove_dead_bands, resolve_joins,
-      apply_movement, apply_movement_steps, update_population,
+      collect_food, collect_food_steps, famine_leave, famine_place,
+      update_exhaustion, update_exhaustion_steps, remove_dead_bands,
+      resolve_joins, apply_movement, apply_movement_steps, update_population,
       update_population_steps, update_influence, update_influence_steps,
       player_home_hex, fight_at, fight_lines, fight_out, update_prestige,
       snapshot, snapshot_steps, new_game, add_minor_peoples,
       apply_season_spread, tick, tick_steps, consume_ticks
     constantes : RIVER_NAME_FR, WINTER_TAIL_WEEK, HUNGER_STOCK_WEEKS,
-      HUNGER_TEXT, FAMINE_RECENT_WEEKS, HEXES_PER_PIECE, COPIES_PER_PIECE,
-      RUNNER_MAX_DUE, RUNNER_BUDGET, RUNNER_BUDGET_FLOOR, RUNNER_FRAME_TARGET,
-      RUNNER_BUDGET_MIN, RUNNER_BUDGET_MAX, RUNNER_SHARE, RUNNER_SHARE_MAX,
-      WEEK_COST_SMOOTH, PACE_WEEKS, PHASE_MEMOS
+      HUNGER_TEXT, FAMINE_RECENT_WEEKS, HEXES_PER_PIECE, FAMINE_LEAVE,
+      COPIES_PER_PIECE, RUNNER_MAX_DUE, RUNNER_BUDGET, RUNNER_BUDGET_FLOOR,
+      RUNNER_FRAME_TARGET, RUNNER_BUDGET_MIN, RUNNER_BUDGET_MAX, RUNNER_SHARE,
+      RUNNER_SHARE_MAX, WEEK_COST_SMOOTH, PACE_WEEKS, PHASE_MEMOS
 
 
 ETAGE 9  les ordres des joueurs
@@ -1013,7 +1024,7 @@ ETAGE -  l'interface (pygame)
       march_chips_steps, advice_mark, advice_chips, lift_chip, food_chips,
       deposit_now, deposit_words, chip_row, food_rows, no_gesture_words,
       no_gesture_chip, food_count, food_cause, count_words, food_why,
-      alert_rows, advice_rows, collect_rows
+      alert_rows, advice_rows, collect_rows, village_way_out
     constantes : CAMP_TECH, VILLAGE_TECH, SETTLE_TECH, MAX_ALERTS, GRAVITY,
       LAND_LOOK, PATH_SEEN, CAMP_ENDS, NEXT_TECHS, WAR_NEWS, DEAD_TOLD,
       FED_AGAIN, SHORT_FOOD, FOOD_TONES, AIM_GRAIN, FOOD_ROWS, FOOD_LINE
@@ -1062,7 +1073,8 @@ ETAGE -  l'interface (pygame)
       band_slot, band_chips, hover_chips, preview_rows, learnable_now,
       shown_people, shown_count, shown_inspect, retake_cases, hud_date,
       card_view, hud_accounts, sentence_then, band_who_fr, band_place_fr,
-      season_tip, draw_age_tip, journal_height, draw_journal
+      hud_year, year_rows, season_tip, draw_age_tip, journal_height,
+      draw_journal
     constantes : TAB_ICONS, SEASON_ICONS, KIND_ICONS, MAP_MODE_ICONS,
       SEASON_FR, INSPECT_MAX_W, PAUSE_GAP, STOP_FLASH, STOP_PREFS_HINT,
       FINDER_OUT, FINDER_KEY, FINDER_LABEL, FINDER_MARGIN, FINDER_SLIDE,
@@ -1071,7 +1083,7 @@ ETAGE -  l'interface (pygame)
       FADE_FRAMES, PREFETCH_BUDGET, PREFETCH_SLOW, HOVER_REST, HOVER_STILL,
       QUICK_HOLE_MIN, SPEED_HELD, PATH_CLEAR, PAUSE_TIP_W, TOAST_LINES,
       TONE_COLORS, HOVER_MORE, PREVIEW_WHY, HUD_TREND_WEEKS, HUD_FOOD_ROWS,
-      HUD_FOOD_W, JOURNAL_W
+      HUD_FOOD_W, YEAR_COLORS, JOURNAL_W
 
   render_batiments.py
     LA PAGE "LES BATIMENTS" de la fenetre du village (2026-10-18 : la
@@ -1451,6 +1463,11 @@ ETAGE -  l'interface (pygame)
   Nombres, bases, operations          numbers.py
   Lois                                laws.py
   Situations (crises, conjonctures)   situations.py (une classe Spec dans SPECS)
+  Les annees d'une region             annees.py : kind, crop (les champs), wild
+                                      (la cueillette) ; les seuils : LEVELS
+  Les familles du pays                familles.py (COME : combien en viennent)
+  La faim : qui meurt, qui part       sim.collect_food_steps, sim.famine_leave
+  Un clan au grenier de son village   sites.larder, villages.spare
   Savoir-faire, surproduction         production.py
   Evenements (textes, chaines)        events_data.py (moteur : events.py)
   Un ordre nouveau du joueur          commands.py (KINDS), puis Play.issue
@@ -1810,6 +1827,8 @@ ETAGE -  l'interface (pygame)
                               meilleure case, garde son chemin,
   test_ai_war.py              Quand l'IA attaque, et avec qui (ai_war.py) :
                               pas de raid perdu d'avance,
+  test_annees.py              LES ANNEES D'UNE REGION (annees.py), LA FAIM QUI
+                              FAIT PARTIR, LE GRENIER
   test_app_clicks.py          Le jeu lui-meme, sans fenetre : un scenario de
                               touches et de clics joue
   test_app_import.py          L'application (app.py) s'importe : aucun module
@@ -2329,6 +2348,9 @@ ETAGE -  l'interface (pygame)
     Statut : CHOISI le 2026-12-21, ages reels (x1) ; le chantier :
   specs/2026-12-20-un-ecran-leger.txt
     UN ECRAN LEGER, ET LE TEMPS NE S'ARRETE PLUS SEUL (2026-12-20)
+  specs/2026-12-21-la-terre-et-les-annees.txt
+    La terre et les annees : des annees qui different, la faim par etapes
+    Statut : EN COURS (reunie a essai/clans dans
   specs/2026-12-21-les-generations.txt
     Les generations : les ages et les familles du pays (premier morceau)
     Statut : EN COURS (branche essai/generations).

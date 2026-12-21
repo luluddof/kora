@@ -51,6 +51,7 @@ from pathlib import Path
 
 from src.kora import (
     ai_war,
+    annees,
     battle,
     chiefdom,
     chiefs,
@@ -83,7 +84,7 @@ from src.kora import (
     villages,
 )
 from src.kora.clock import Clock
-from src.kora.log import GameLog, LogKind, season_fr, terrain_fr
+from src.kora.log import GameLog, LogKind, famine_text, season_fr, terrain_fr
 from src.kora.path import MOVE_POINTS_PER_WEEK, travel_weeks
 from src.kora.types import Band, FightMark, Hex, Order, OrderKind, Season, Terrain, Tribe, stay_order
 from src.kora.world import (
@@ -217,6 +218,8 @@ def hex_inspect(state: GameState, h: Hex) -> dict | None:
         exhaustion=None if visible else 1.0,
         bonus=bonus_of(state, me),
     )
+    # L'annee de ce lieu (annees) : sa nourriture la compte, comme la collecte.
+    food *= annees.wild(state, placed)
     if visible:
         for band in state.bands.values():
             if band.population <= 0:
@@ -280,7 +283,11 @@ def hex_inspect(state: GameState, h: Hex) -> dict | None:
         "terrain": terrain,
         "terrain_fr": terrain_fr(terrain),
         "season": season,
-        "season_fr": season_fr(season),
+        # "Printemps sec" (une mauvaise ou une bonne annee), et ce qu'elle
+        # change ; "year" : "année maigre", "" si elle est ordinaire.
+        "season_fr": annees.sign(state, placed, season) or season_fr(season),
+        "year": annees.word(state, placed),
+        "year_effect": annees.effect(state, placed),
         "visible": visible,
         "food": food,
         "band": band_info,
@@ -395,7 +402,7 @@ def band_hunger(state: GameState, band: Band) -> str:
     food = band.stock
     if here is not None:
         share = provisions(state, band) if band.kind != "armee" else None
-        food += share["larder"] if share is not None and not share.get("walk") else here.store
+        food += share["larder"] if share is not None and not share.get("walk") else sites.larder_store(state, here)
     if not recent and food / band.population >= HUNGER_STOCK_WEEKS:
         return ""
     found = forage_now(state, band)
@@ -647,6 +654,8 @@ def families_line(info: dict) -> str:
 
 def inspect_lines(info: dict) -> list[str]:
     lines = [info["terrain_fr"], f"Saison : {info['season_fr']}"]
+    if info.get("year"):
+        lines.append(f"{francais.maj(info['year'])} : {info['year_effect']}")
     if info.get("river"):
         lines.append(info["river"])
     if info.get("walk"):
@@ -693,6 +702,10 @@ def hover_lines(info: dict) -> list[str]:
     food = info.get("food")
     if food is not None:
         head += f" · nourriture {francais.decimal(food) if info.get('visible') else francais.environ(float(food))}"
+    if info.get("year"):
+        # Une region ou l'annee est maigre, terrible ou bonne : la ou fuir se
+        # lit ici (annees).
+        head += f" · {info['year']}"
     if info.get("farm"):
         head += " · à cultiver"
     rows = []
@@ -799,6 +812,9 @@ def collect_food_steps(state: GameState):
     for band in list(state.bands.values()):
         if state.bands.get(band.id) is not band:
             continue
+        if band.id in gained:
+            # L'annee de la region ou elle est (annees.wild).
+            gained[band.id] *= annees.wild(state, band.position)
         if band.leader is not None and band.id in gained:
             gained[band.id] *= chiefs.band_food(band)
         if band.village and band.id in gained:
@@ -826,8 +842,9 @@ def collect_food_steps(state: GameState):
             band.stock = 0.0
             # LA RESERVE DU LIEU OU ELLE EST (2026-12-08, tour 5 : une bande
             # morte de faim sur son campement, 172 vivres dedans) : un
-            # campement ou une cache de son peuple la nourrit avant la faim
-            # (sites.larder ; tous les peuples, la meme regle).
+            # campement ou une cache de son peuple la nourrit avant la faim, ou
+            # le grenier de son village tout proche (sites.larder ; tous les
+            # peuples, la meme regle).
             deficit -= sites.eat_larder(state, band, deficit)
             if deficit <= 0:
                 continue
@@ -844,24 +861,46 @@ def collect_food_steps(state: GameState):
             cut *= chiefs.band_famine(band)
             if cut != 1.0:
                 loss = max(1, round(loss * cut))
-            loss = population.kill(band, loss, population.FAMINE_WEIGHTS)
-            population.record_famine(band, state.tick_count, loss)
+            gone = famine_leave(state, band, loss)
+            loss = population.kill(band, loss - gone, population.FAMINE_WEIGHTS)
+            population.record_famine(band, state.tick_count, loss, gone)
             band.famine_in_period = True
             band.famine_tick = state.tick_count
             tribe = state.tribes.get(band.tribe_id)
             if tribe is not None and state.clock.week >= WINTER_TAIL_WEEK:
                 tribe.famine_during_winter = True
-            if loss > 0 and tribe is not None and (tribe.is_player or band.tribe_id == PLAYER_TRIBE_ID):
-                deaths.append((band, loss))
-    for band, loss in deaths:
+            if loss + gone > 0 and tribe is not None and (tribe.is_player or band.tribe_id == PLAYER_TRIBE_ID):
+                deaths.append((band, loss, gone))
+    for band, loss, gone in deaths:
         note(
             state,
             LogKind.SURVIE,
-            f"Famine : {francais.nombre(loss, 'mort')} {famine_place(state, band)}.",
+            famine_text(loss, gone, famine_place(state, band)),
             where=band.position,
             to=band.tribe_id,
         )
     state.last_pressure = pressure
+
+
+# LA FAIM FAIT PARTIR AVANT DE TUER TOUT LE MONDE (2026-12-21) : de ceux qu'une
+# famine fait perdre, une part sur FAMINE_LEAVE part.
+FAMINE_LEAVE = 2
+
+
+def famine_leave(state: GameState, band, loss: int) -> int:
+    """CEUX QUI PARTENT CHERCHER A MANGER : la moitie de ce que la famine fait
+    perdre (loss : le total que la prevision annonce ne change pas), vers le
+    foyer le plus proche (familles.leave) ; ils iront vers ceux qui mangent.
+    La moitie de TOUT ce que la faim a pris depuis un an, pas de cette semaine
+    seulement : une faim lente, un perdu par semaine, faisait mourir tout le
+    monde. Une troupe, une bande reduite a rien : personne ne part. Rend
+    combien."""
+    if band.kind == "armee" or loss >= band.population:
+        return 0
+    dead, _ago = population.famine_dead(band, state.tick_count)
+    left = population.famine_gone(band, state.tick_count)
+    gone = min(loss, (dead + left + loss) // FAMINE_LEAVE - left)
+    return familles.leave(state, band, gone) if gone > 0 else 0
 
 
 def famine_place(state: GameState, band) -> str:

@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import copy
 
-from src.kora import francais, population, systems, tech, units
+from src.kora import annees, francais, population, systems, tech, units
 from src.kora import points
 from src.kora.gamestate import GameState, between, held_hit, is_human, note, screen_held
 from src.kora.log import LogKind
@@ -189,7 +189,7 @@ def campaign_weeks(state: GameState, band: Band) -> float:
     """Les semaines que la bande tient en campagne : ses vivres, plus ce
     qu'elle trouve sur le pays ou elle est (une estimation)."""
     know = bonus_of(state, band.tribe_id)
-    found = sum(food_production(state.world, h, state.world.hex_season(h), bonus=know) for h in forage_hexes(state, band))
+    found = annees.wild(state, band.position) * sum(food_production(state.world, h, state.world.hex_season(h), bonus=know) for h in forage_hexes(state, band))
     need = max(CAMPAIGN_EAT * band.population, band.population - found)
     return band.stock / max(1.0, need)
 
@@ -379,6 +379,8 @@ def forecast(state: GameState, band: Band, pending: bool = False) -> dict:
                   donnent moitie moins : PRESSURE_PER, WORN) ;
       "shared"    d'autres bandes y cueillent aussi (s'en eloigner sert) ;
       "ahead"     sa reserve (la sienne : "stock") dans AHEAD_WEEKS semaines ;
+      "year"      l'annee qu'il fait la ou elle sera (annees.kind : la collecte
+                  la compte jusqu'au prochain printemps) ;
       "lack"      les semaines ou la collecte ne la nourrit pas, jusqu'a la fin
                   de la prevision ou du temps maigre : {"weeks", "winter" (en
                   hiver), "gain", "need" (en moyenne par semaine)}, ou None.
@@ -669,7 +671,8 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
         # Ou la bande cueille la semaine k (1 : la prochaine ; 0 : celle en
         # cours, sa marche faite) : (lieux, bouches voisines, ce que la
         # collecte y gagne, saisons, toutes les bouches, la reserve du lieu :
-        # systems.LARDER). Lue jusqu'a quatre fois par semaine rejouee
+        # systems.LARDER, ce que l'annee y donne et jusqu'a quand on la
+        # connait : annees). Lue jusqu'a quatre fois par semaine rejouee
         # (gather, eat, rot) : gardee par semaine (2026-12-10, tour 6 quater).
         got = by_week.get(k)
         if got is not None:
@@ -688,6 +691,7 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
             got = places[key] = (
                 hexes, {h: crowd[h] - pop0 for h in hexes}, _forage_mults(state, spot, hexes), line, crowd,
                 () if dry else systems.parts(systems.LARDER, state, spot),
+                annees.wild(state, where[0]), annees.known_weeks(line, world.hex_season(where[0])),
             )
         by_week[k] = got
         return got
@@ -713,7 +717,7 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
         # COEUR DE LA PREVISION (une boucle par lieu et par semaine rejouee :
         # mille tours par prevision) : les memes calculs, dans le meme ordre,
         # sans appel ni recherche de trop (2026-12-10, tour 6 quater).
-        hexes, others, mult, _line, _crowd, _larder = place(k)
+        hexes, others, mult, _line, _crowd, _larder, year, known = place(k)
         table = full.get(season)
         if table is None:
             table = full[season] = {}
@@ -754,7 +758,9 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
             worn[h] = w
             if mine > 0:
                 gain += mine * w * mult[h] * pop / (oth + pop)
-        return gain
+        # L'ANNEE DU LIEU (annees.wild, comme sim.collect_food_steps), tant
+        # qu'elle dure ; au-dela du prochain printemps, personne ne la connait.
+        return gain * year if k <= known else gain
 
     # LA RESERVE DU LIEU (systems.LARDER ; 2026-12-08, tour 5, le testeur :
     # "il en manquera environ 63", 183 vivres au campement) : quand ses vivres
@@ -770,7 +776,13 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
         # SA PART du lieu (larder_share), une fois par lieu.
         got = shares.get(spot[0])
         if got is None:
-            got = shares[spot[0]] = larder_share(state, band, spot[2], spot[4], pending)
+            if spot[1] == "village":
+                # Le grenier d'un village (sites.larder) : au prorata des bouches
+                # des clans d'alentour, sans refaire la prevision de chacun.
+                got = spot[2] * pop0 / (pop0 + sum(state.bands[i].population for i in spot[4]))
+            else:
+                got = larder_share(state, band, spot[2], spot[4], pending)
+            shares[spot[0]] = got
         return got
 
     def eat(k: int, stock: float) -> float:
@@ -995,7 +1007,7 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
     if winter_gain is None:
         # Pas d'hiver d'ici un an (pres de l'equateur) : sa collecte la ou
         # elle sera, pour le dire quand meme.
-        hexes, _others, mult, _line, crowd, _larder = place(len(route) or 1)
+        hexes, _others, mult, _line, crowd, _larder, _year, _known = place(len(route) or 1)
         winter_gain = sum(
             produce(h, Season.HIVER)[0] * min(1.0, worn.get(h, world.exhaustion(h))) * mult[h] * pop0 / crowd[h] for h in hexes
         )
@@ -1006,6 +1018,8 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
         "winter_in": winter_in, "winter_end": winter_end, "winter_weeks": local_winter_weeks(world, goal),
         "lean_end": lean_end, "spring": lean_end,
         "winter": winter_gain, "now": now, "next": now if gain1 is None else gain1, "need": pop0, "cap": round(cap_weeks * pop0), "stock": round(own),
+        # L'annee de la region ou elle sera (annees.kind : TERRIBLE, MAIGRE...).
+        "year": annees.kind(state, goal),
         "walk": len(route), "dip": round(dip), "dip_at": dip_at, "back_at": back_at,
         # Il va vivre au village, et il y arrive avant la faim : la suite est
         # au grenier du village (food_verdict).
@@ -1232,7 +1246,8 @@ def foragers(state: GameState, band: Band, hexes=None, moved=None) -> dict:
 def forage_now(state: GameState, band: Band) -> float:
     """La collecte d'une semaine, la ou elle est, aujourd'hui : sa part de
     chaque lieu (foragers), comme sim.collect_food_steps, le trait du chef et
-    les pistes du pays compris (systems.FORAGE_MULT)."""
+    les pistes du pays compris (systems.FORAGE_MULT), et l'annee du lieu
+    (annees.wild)."""
     if band.population <= 0:
         return 0.0
     herd = _herd_ok(state, band.tribe_id)
@@ -1240,7 +1255,7 @@ def forage_now(state: GameState, band: Band) -> float:
     world = state.world
     hexes = forage_hexes(state, band)
     crowd = foragers(state, band, hexes)
-    return sum(
+    return annees.wild(state, band.position) * sum(
         food_production(world, h, world.hex_season(h), herd=herd, bonus=know) * _forage_mult(state, band, h) * band.population / crowd[h]
         for h in hexes
     )
@@ -1253,8 +1268,8 @@ def _forage_now_at(state: GameState, band: Band, here: tuple, herd: bool, know) 
     if band.population <= 0:
         return 0.0
     world = state.world
-    hexes, _others, mult, _line, crowd, _larder = here
-    return sum(
+    hexes, _others, mult, _line, crowd, _larder, year, _known = here
+    return year * sum(
         food_production(world, h, world.hex_season(h), herd=herd, bonus=know) * mult[h] * band.population / crowd[h]
         for h in hexes
     )

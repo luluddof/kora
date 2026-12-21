@@ -105,7 +105,7 @@ FLEE = ("money.flee_mult",)
 # l'ost rejoint son suzerain, les sieges durent ou sont leves, les champs
 # sont ravages et les villages affames se rendent, les villages IA en
 # disette achetent du grain.
-WEEKLY = ("ost.weekly", "siege.weekly", "ravage.weekly", "grain.ai_weekly", "troupes.warn_supply")
+WEEKLY = ("annees.weekly", "ost.weekly", "siege.weekly", "ravage.weekly", "grain.ai_weekly", "troupes.warn_supply")
 
 # A LA FIN DE CHAQUE SEMAINE (sim.tick_steps : la semaine faite, son pas
 # compte ; la partie est celle que l'ecran montre entre deux semaines) : les

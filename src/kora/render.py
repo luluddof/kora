@@ -60,6 +60,7 @@ from src.kora.path import travel_weeks
 from src.kora.peoples import color_of
 from src.kora.look import country_color
 from src.kora import (
+    annees,
     francais,
     glisse,
     points,
@@ -90,6 +91,7 @@ from src.kora import (
     tech,
     turning,
     theme,
+    villages,
 )
 from src.kora.sim import band_hunger, band_lines, band_slot_order, band_summary, fight_lines, hex_inspect, hover_lines, inspect_lines
 from src.kora.bands import costs_of, forecast_rev, provisions, provisions_steps, stock_sense, unit_word
@@ -4036,7 +4038,7 @@ class Renderer:
             yield
         taken(lambda: hud_accounts(state))
         yield
-        taken(lambda: (self.hud_season(state, selected_id), _objectifs.chemin(state)))
+        taken(lambda: (hud_year(state, self.hud_season(state, selected_id)[2]), _objectifs.chemin(state)))
         yield
         # La colonne de gauche : les alertes (objectifs._memo).
         taken(lambda: _objectifs.alertes(state))
@@ -4087,8 +4089,12 @@ class Renderer:
         # memes (render_decisions : "an 6, automne").
         layout["date_shown"] = (year, week, season)
         self.screen.blit(theme.medallion(SEASON_ICONS.get(season, "printemps"), 18, "normal", C.froid if season is Season.HIVER else None), (8, (HUD_HEIGHT - 40) // 2))
-        theme.text(self.screen, SEASON_FR[season], "h2", C.os, (56, 4), shadow=True)
-        season_w = theme.font("h2").size(SEASON_FR[season])[0]
+        # L'ANNEE DE LA REGION SE LIT DANS LE NOM DE LA SAISON (annees) :
+        # « Printemps sec » a la place de « Printemps », a sa couleur.
+        said = hud_year(state, band)
+        name = (said["sign"] if said is not None else None) or SEASON_FR[season]
+        theme.text(self.screen, name, "h2", YEAR_COLORS.get(said["kind"] if said is not None else None, C.os), (56, 4), shadow=True)
+        season_w = theme.font("h2").size(name)[0]
         _draw_age(self, state, layout, 56 + season_w + 10)
         day = getattr(state, "day", 0)
         if _battle.slow(state):
@@ -4612,19 +4618,69 @@ def band_place_fr(state, band) -> str:
     return ("là où est la bande " if chiefs.is_chief_band(state, band) else "là où est le clan ") + francais.de(lead)
 
 
+# La couleur du nom de la saison, l'annee mauvaise (annees) : orange, rouge.
+YEAR_COLORS = {annees.TERRIBLE: C.mauvais, annees.MAIGRE: C.alerte}
+
+
+def hud_year(state, band) -> dict | None:
+    """L'ANNEE DE LA REGION OU EST LA BANDE (annees), prise entre deux semaines
+    comme la saison de la barre : {"kind", "sign" (« Printemps sec » ; None :
+    une annee ordinaire), "word", "effect" (ce qu'elle change), "better" (ou
+    elle est meilleure, tout pres : (lieues, cap)), "crop" (la recolte attendue
+    d'un village : (vivres, semaines)) ; None : pas de bande."""
+    if band is None:
+        return None
+
+    def make() -> dict:
+        h = band.position
+        found = annees.better(state, h)
+        return {
+            "kind": annees.kind(state, h), "sign": annees.sign(state, h, state.world.hex_season(h)), "word": annees.word(state, h),
+            "effect": annees.effect(state, h, bool(band.village)),
+            "better": (found[1], points.heading8(state.world, band, found[0])) if found is not None else None,
+            "crop": villages.crop_weeks(state, band),
+        }
+
+    return shown_between_weeks(state, f"annee:{band.id}", make)
+
+
+def year_rows(state, band) -> list:
+    """Les lignes de l'annee dans la bulle de la saison : ce qu'elle change et
+    jusqu'a quand ; mauvaise, ou aller. [] : une annee ordinaire."""
+    said = hud_year(state, band)
+    if said is None or not said["word"]:
+        return []
+    rows = [(f"{francais.maj(said['word'])} : {said['effect']}", YEAR_COLORS.get(said["kind"], C.lin), "mini")]
+    if said["crop"] is not None:
+        food, weeks = said["crop"]
+        rows.append((f"Récolte attendue : {food}, soit {francais.nombre(weeks, 'semaine')} de vivres", C.lin, "mini"))
+    if said["better"] is not None and not band.village:
+        far, cap = said["better"]
+        rows.append((f"Meilleure à {francais.environ(far, 'lieue')} {francais.au_cap(cap)}", C.lin, "mini"))
+    return rows
+
+
 def season_tip(state, season, calendar, band) -> list:
     """La bulle de la saison de la barre (Renderer.hud_season) : de quelle
-    bande, comment la saison avance, celle du calendrier si elle n'est pas
-    encore arrivee la."""
+    bande, l'annee qu'il y fait (year_rows), comment la saison avance, celle
+    du calendrier si elle n'est pas encore arrivee la."""
     if band is None:
         return [(SEASON_FR[season], C.os, "petit_gras"),
                 ("Vous n'avez plus de bande : la saison du calendrier.", C.lin, "mini")]
-    rows = [(f"{SEASON_FR[season]}, {band_place_fr(state, band)}", C.os, "petit_gras")]
+    said = hud_year(state, band)
+    rows = [(f"{(said['sign'] if said is not None else None) or SEASON_FR[season]}, {band_place_fr(state, band)}", C.os, "petit_gras")]
+    year = year_rows(state, band)
+    rows += year
+    late = []
     if calendar is not season:
         the = SEASON_THE[calendar]
-        rows.append((f"Au calendrier, {the} a commencé {SEASON_FROM[calendar]} ; il n'est pas encore arrivé ici.", C.lin, "mini"))
+        late = [(f"Au calendrier, {the} a commencé {SEASON_FROM[calendar]} ; il n'est pas encore arrivé ici.", C.lin, "mini")]
+    if not year:
+        rows += late
     rows.append(("Clic : la caméra va sur cette bande", C.braise, "mini"))
-    return theme.more(rows, [
+    if year:
+        late.append(("L'année d'une région va d'un printemps au suivant ; elle ne se connaît qu'au printemps. Ailleurs : la bulle du sol.", C.lin, "mini"))
+    return theme.more(rows, (late if year else []) + [
         ("Celle de la bande que vous choisissez, sinon celle du chef.", C.lin, "mini"),
         ("Elle avance sur la planète : l'automne et l'hiver partent des pôles, le printemps et l'été "
          "de l'équateur ; elle n'arrive pas partout la même semaine (le sud a les mêmes saisons que le nord).", C.lin, "mini")])

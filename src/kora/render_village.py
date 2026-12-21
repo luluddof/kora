@@ -14,7 +14,7 @@ import math
 import pygame
 import pygame.gfxdraw
 
-from src.kora import fenetres, francais
+from src.kora import annees, fenetres, francais
 from src.kora import (
     points,
     render_batiments,
@@ -647,6 +647,13 @@ def draw_village(r, state, ui) -> None:
     cap = stock_max(band, state)
     weeks = band.stock / max(1, band.population)
     crop = villages.expected_harvest(state, site, band)
+    # L'annee de la region (annees) : la recolte attendue la compte, sa tuile
+    # la dit a la place du sol.
+    year = annees.kind(state, site.hex)
+    crop_sub = (
+        f"{len(site.data.fields)} champs · sol {100 * villages.soil_avg(site):.0f} %" if year == annees.ORDINAIRE
+        else f"{annees.WORDS[year]} : {annees.percent(annees.CROP[year])}"
+    )
     step, left = villages.next_step(state, site)
     warriors = sum(a.population for a in armies)
     defense = villages.defense_mult(state, band)
@@ -662,7 +669,7 @@ def draw_village(r, state, ui) -> None:
         ("HABITANTS", f"{band.population}", f"logés {batiments.housing(site)} · terrain {batiments.used_space(site)}/{batiments.space(state, site)}", BAD if batiments.crowding(state, site, band) else INK),
         ("GRENIER", f"{band.stock:.0f} / {cap:.0f}", store_sub, GOOD if weeks >= 8 else WARN),
         ("SEMENCES", f"{site.data.seed:.0f}", f"{step} (dans environ {left} sem.)", INK),
-        ("RÉCOLTE ATTENDUE", f"{crop:.0f}" if site.data.fields else "-", f"{len(site.data.fields)} champs · sol {100 * villages.soil_avg(site):.0f} %", INK),
+        ("RÉCOLTE ATTENDUE", f"{crop:.0f}" if site.data.fields else "-", crop_sub, BAD if year == annees.TERRIBLE else WARN if year == annees.MAIGRE else INK),
         ("DÉFENSE", f"x{defense:.2f}".replace(".", ","), f"force {band_force(state, band):.0f} · {len(villages.defense_parts(state, band))} abri(s)", INK),
         ("GUERRIERS", f"{warriors}", f"troupes {troupes.companies_of(state, site)}/{troupes.army_cap(state, site)}", INK),
     )
