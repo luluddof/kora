@@ -49,6 +49,7 @@ RULES: tuple = (
     (r"^(Campement|Cache) (levé|abandonné)|campement oublié", JOURNAL, "ce que vous venez de faire ; le repère sur la carte"),
     (r" (met|reprend) .* vivres ", JOURNAL, "ce que vous venez de faire ; la fiche"),
     # --- vos bandes, vos clans, vos chefs ------------------------------------------------
+    (r"^Des familles du pays ont rejoint ", JOURNAL, "la bulle de la bande ou du village : les familles à portée, ce qu'il en vient par an"),
     (r" se scinde : ", ECRAN, "la réponse à votre geste (S coupe aussi un village)"),
     (r"^Bandes réunies|^Troupes réunies|(rejoint|rejoignent) (la bande|le clan|la troupe|les )?.* (personnes|guerriers) ;", JOURNAL, "ce que vous venez de faire ; les jetons sur la carte"),
     (r"votre chef, est mort", GRAVE, "votre peuple change de chef"),

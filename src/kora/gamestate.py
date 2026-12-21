@@ -95,6 +95,9 @@ class GameState:
     # La recherche : la graine des tirages (draws.py), les berceaux des
     # grands tournants (turning.py) ; du JSON simple, sauve tel quel.
     research: dict = field(default_factory=dict)
+    # Les familles du pays (familles.Reserve) : les gens qui ne sont d'aucun
+    # peuple ; un etat monte a la main (les essais) n'en a pas.
+    familles: object | None = None
 
 
 @dataclass

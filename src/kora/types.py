@@ -155,6 +155,11 @@ class Band:
     # la structure ordinaire), et ses blesses.
     demo: dict[str, float] = field(default_factory=dict)
     wounded: int = 0
+    # Les familles du pays (familles.py) : ce qui vient a elle, en milliemes de
+    # gens ; les gens venus depuis la derniere ligne du Journal, et sa semaine.
+    families: int = 0
+    came: int = 0
+    came_told: int = -1000
     # LE POINT de l'unite (points.py, le monde sans grille) : (fu, fv) en
     # entiers fins, -1 : le centre de sa case ; le point vise au bout du
     # chemin (aim_u, aim_v ; -1 : le centre de la derniere case).

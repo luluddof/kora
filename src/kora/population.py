@@ -200,6 +200,13 @@ def kill(band, n: int, weights: dict | None = None) -> int:
     return n
 
 
+def leave(band, n: int) -> int:
+    """n personnes quittent la bande, vivantes, comme elle est faite (les
+    parts ne changent pas). Rend combien sont parties. Ou elles vont :
+    familles.leave."""
+    return kill(band, n)
+
+
 # Les morts de faim d'une bande, gardes un an (Band.famine_dead) : la fiche
 # de la bande les dit (chiefs.band_lines_extra), le journal aussi.
 FAMINE_MEMORY = 52

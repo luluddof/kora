@@ -57,6 +57,7 @@ from src.kora import (
     diplo,
     draws,
     events,
+    familles,
     francais,
     grain,
     guerre,
@@ -294,6 +295,8 @@ def hex_inspect(state: GameState, h: Hex) -> dict | None:
         # fondation) ; l'objectif y mene (2026-12-04, le testeur : rien ne
         # disait ou elle etait).
         "farm": me in state.tribes and villages.fertility(state, me, placed) > villages.GOOD_FIELD,
+        # Les familles du pays autour (familles.here) : (combien, sous les yeux).
+        "families": familles.here(state, placed, visible),
     }
 
 
@@ -632,6 +635,15 @@ def river_line(world, h: Hex) -> str:
     return ""
 
 
+def families_line(info: dict) -> str:
+    """« Familles du pays : 7 » (hors de vue : ce que la terre porte, « environ
+    7 ») ; "" si on n'en sait rien (la mer)."""
+    n, seen = info.get("families") or (-1, True)
+    if n < 0:
+        return ""
+    return "Familles du pays : " + (("plus personne" if not n else str(n)) if seen else francais.environ(n))
+
+
 def inspect_lines(info: dict) -> list[str]:
     lines = [info["terrain_fr"], f"Saison : {info['season_fr']}"]
     if info.get("river"):
@@ -646,6 +658,9 @@ def inspect_lines(info: dict) -> list[str]:
             lines.append(f"Nourriture : {francais.decimal(food)}")
         else:
             lines.append(f"Nourriture : {francais.environ(float(food))} (hors de vue)")
+    folk = families_line(info)
+    if folk:
+        lines.append(folk)
     if info.get("farm"):
         lines.append(f"Terre à cultiver (un village à {villages.FIELD_RADIUS} lieues ou moins)")
     if info.get("visible"):
@@ -669,7 +684,8 @@ def hover_lines(info: dict) -> list[str]:
     """LA BULLE DU SOL, EN DEUX LIGNES (2026-12-20, le joueur : « les pop up
     prennent trop de place, on s'y perd » ; avant, huit lignes a chaque arret
     de la souris) : le sol et sa nourriture ; qui est la, sinon a qui c'est.
-    Trois au plus (une bande sur un lieu). Le reste (la marche, l'hiver, les
+    Trois au plus (une bande sur un lieu) ; s'il reste une ligne, les familles
+    du pays, quand il y en a. Le reste (la marche, l'hiver, les
     ressources, l'influence...) : inspect_lines, Alt tenu ou la fiche
     epinglee."""
     head = info["terrain_fr"]
@@ -692,6 +708,8 @@ def hover_lines(info: dict) -> list[str]:
         rows.append(f"{site[0]} · {more}" if more else site[0])
     if not rows:
         rows = list(info.get("zone") or [])[:1]
+    if (info.get("families") or (0,))[0] > 0:
+        rows.append(families_line(info))
     return [head] + rows[:2]
 
 
@@ -1170,6 +1188,7 @@ class _Snap:
     day: int = 0
     step: int = 0
     research: dict = field(default_factory=dict)
+    familles: object | None = None
 
 
 def snapshot(state: GameState) -> _Snap:
@@ -1247,6 +1266,7 @@ def snapshot_steps(state: GameState):
         day=state.day,
         step=state.step,
         research=records.json_copy(state.research),
+        familles=familles.copy(state.familles),
     )
 
 
@@ -1293,6 +1313,7 @@ def _restore(state: GameState, saved: _Snap) -> None:
     state.day = saved.day
     state.step = saved.step
     state.research = saved.research
+    state.familles = saved.familles
     recompute_vision(state)
 
 
@@ -1406,6 +1427,7 @@ def new_game(
     if minor_peoples:
         say("Les petits peuples s'installent...", 0.45)
         add_minor_peoples(st, minor_peoples)
+    familles.create(st)
     say("Chacun regarde autour de lui...", 0.65)
     recompute_vision(st)
     memory.update(st)

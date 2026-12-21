@@ -41,7 +41,7 @@ from src.kora.gamestate import PLAYER_TRIBE_ID, note
 from src.kora.types import Hex, Season, stay_order
 from src.kora.vision import vision_of
 from src.kora import bands as _bands
-from src.kora import chiefdom, chiefs, confed, diplo, draws, goods, places, sites, systems, tech, villages
+from src.kora import chiefdom, chiefs, confed, diplo, draws, familles, goods, places, sites, systems, tech, villages
 from src.kora.bands import gain_prestige, max_bands_of, set_goto, split_band, stock_max, tribe_band_count
 from src.kora.path import MOVE_POINTS_PER_WEEK, astar, astar_steps, search_limits
 from src.kora import guerre
@@ -810,10 +810,18 @@ def _eff_craft_bonus(state, inst, tribe, band, *args) -> None:
 
 
 def _eff_pop(state, inst, tribe, band, *args) -> None:
+    if args[0] > 0:
+        # Ceux qui arrivent viennent du pays (familles.py) : jamais plus qu'il
+        # n'y en a.
+        familles.come(state, band, state.story_rng.randint(args[0], args[1]))
+        return
     _deaths(state, band, args[0], args[1])
 
 
 def _eff_pop_pct(state, inst, tribe, band, *args) -> None:
+    if args[0] > 0:
+        familles.come(state, band, int(round(band.population * args[0])))
+        return
     band.population = max(1, int(round(band.population * (1.0 + args[0]))))
 
 
@@ -1106,6 +1114,11 @@ def _warm_of(state, band, walk: int):
     return memo[key]
 
 
+def _void_pop(state, inst, tribe, band, *args) -> str:
+    # Des gens promis, et plus une famille dans le pays (familles.py).
+    return "" if args[0] <= 0 or familles.found(state, band, max(1, int(args[0]))) else "plus personne aux alentours"
+
+
 def _void_warm(state, inst, tribe, band, *args) -> str:
     # 2026-12-08, cinquieme tour : jamais une promesse fausse ; sans lieu qui
     # la tienne, le choix le dit (et ne se fait pas d'office). Un peuple de
@@ -1138,6 +1151,8 @@ VOID = {
     "rival_loyalty": _void_rival,
     "lose_goods": _void_goods,
     "camp": _void_camp,
+    "pop": _void_pop,
+    "pop_pct": _void_pop,
     "goto_warm": _void_warm,
     "goto_far": _void_far,
 }
@@ -1393,6 +1408,13 @@ def _tech_words(tribe, tid: str, share: float) -> str:
     return f"{t.name} est presque appris : +{round(100 * got / t.cost)} % seulement"
 
 
+def _short_pop_pct(state, inst, tribe, band, *args) -> str:
+    if band is None or args[0] <= 0 or state.familles is None:
+        return ""
+    want, got = int(round(band.population * args[0])), familles.around(state, band)
+    return f"peu de familles aux alentours : +{francais.nombre(got, 'personne')} seulement" if got < want else ""
+
+
 def _short_split(state, inst, tribe, band, *args) -> str:
     # Le nouveau clan qui doit partir au loin (split, lo, hi) : sans lieu
     # praticable a cette distance, il reste pres (la scission se fait).
@@ -1418,6 +1440,7 @@ SHORT = {
     "learn_boost": lambda state, inst, tribe, band, *a: _tech_words(tribe, tribe.learning, a[0]) if tribe.learning else "",
     "tech_progress_id": lambda state, inst, tribe, band, *a: _tech_words(tribe, a[0], a[1]),
     "split": _short_split,
+    "pop_pct": _short_pop_pct,
 }
 
 

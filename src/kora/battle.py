@@ -36,6 +36,7 @@ from src.kora import (
     chiefdom,
     chiefs,
     diplo,
+    familles,
     influence,
     places,
     population,
@@ -773,6 +774,10 @@ def _end_steps(state, bt, a: Side, d: Side, broken: Side, outcome: str):
                 scattered = loser.population
                 population.mix(kin, loser)
                 kin.population += scattered
+        if not scattered:
+            # Personne des leurs tout pres (ou les derniers hommes d'une
+            # troupe) : les survivants se perdent dans le pays (familles.py).
+            familles.settle(state, loser, loser.population)
         loser.population = 0
         loser.retreating = False
         loser.path = []

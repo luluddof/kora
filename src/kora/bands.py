@@ -797,7 +797,9 @@ def _provisions_steps(state: GameState, band: Band, pending: bool = False, dry: 
         return sum(pools[spot[0]][0] if spot[0] in pools else mine(spot) for spot in place(k)[5])
 
     cap_weeks = stock_max(band, state) / pop0
-    rate = population.GROWTH_RATE * know.growth
+    # Les bouches de plus : les naissances, et les familles du pays qui la
+    # rejoignent (systems.NEWCOMERS).
+    rate = population.GROWTH_RATE * know.growth + systems.total(systems.NEWCOMERS, state, band) / pop0
     stock = band.stock
     pop = pop0
     # Ce que le plafond de la reserve a fait perdre avant le premier manque
