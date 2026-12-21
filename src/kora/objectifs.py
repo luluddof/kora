@@ -558,9 +558,21 @@ def village_tips(state, tid: int) -> list[str]:
     tips = []
     if decisions.status(state, tid, "rationner")[0] == "possible":
         tips.append("rationnez (Décisions)")
-    if money.has_money(state, tid) and grain.sellers(state, tid):
+    if can_buy_grain(state, tid):
         tips.append("achetez du grain (fiche du village)")
     return tips
+
+
+def can_buy_grain(state, tid: int, site=None) -> bool:
+    """« ACHETEZ DU GRAIN » SEULEMENT S'IL SE VEND (2026-12-21, le troisieme
+    testeur : conseille avec quatre accords de commerce, et la decision
+    disait « Personne à portée n'a de grain de trop ») : le prix d'un achat
+    pour ce village (grain.quote), le meme que celui du geste ; sans village
+    nomme, l'un des villages du peuple."""
+    if not money.has_money(state, tid) or not grain.sellers(state, tid):
+        return False
+    homes = [site] if site is not None else sites.of_tribe(state, tid, "village")
+    return any(not grain.quote(state, tid, s.id)["why"] for s in homes)
 
 
 def food_state(state, tid: int) -> dict:
@@ -2039,7 +2051,7 @@ def village_way_out(state, site, band) -> dict:
         ways.append(hands)
     elif goods.teams_of(site, "pecheurs") < goods.max_teams(state, site, "pecheurs"):
         ways.append("mettez des équipes à la pêche")
-    if money.has_money(state, site.tribe_id) and grain.sellers(state, site.tribe_id):
+    if can_buy_grain(state, site.tribe_id, site):
         ways.append("achetez du grain")
     if ways:
         tip += f" {francais.maj(', '.join(ways))}."

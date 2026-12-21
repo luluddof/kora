@@ -65,6 +65,21 @@ def test_the_more_you_take_and_in_winter_the_dearer():
     assert grain.quote(st, 1, bsite.id)["per_sicle"] < dear
 
 
+def test_the_advice_to_buy_grain_needs_grain_for_sale():
+    """2026-12-21, le troisieme testeur : « achetez du grain » conseille avec
+    quatre accords de commerce ; la decision : « Personne à portée n'a de grain
+    de trop »."""
+    from src.kora import objectifs
+    st, buyer, bsite, seller, ssite = _two()
+    assert objectifs.can_buy_grain(st, 1, bsite)
+    assert "achetez du grain" in objectifs.village_way_out(st, bsite, buyer)["tip"]
+    seller.stock = 0.0
+    assert grain.sellers(st, 1) and grain.quote(st, 1, bsite.id)["why"]
+    assert not objectifs.can_buy_grain(st, 1, bsite)
+    assert "achetez du grain" not in objectifs.village_way_out(st, bsite, buyer)["tip"]
+    assert not any("grain" in t for t in objectifs.village_tips(st, 1))
+
+
 def test_the_ai_buys_grain_when_its_village_starves():
     st, buyer, bsite, seller, ssite = _two()
     st.tribes[1].is_player = False
