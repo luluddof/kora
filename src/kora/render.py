@@ -4357,12 +4357,18 @@ def preview_rows(preview: dict, full: bool) -> list:
 def learnable_now(state) -> bool:
     """Un savoir peut-il etre choisi ? Lu deux fois par image (l'onglet et le
     bouton de la barre), 2 ms chacun a l'an 48 : garde une semaine sur la
-    partie (et tant que le peuple n'a rien appris ou choisi de nouveau)."""
+    partie (et tant que le peuple n'a rien appris ou choisi de nouveau).
+    JAMAIS GARDE AU MILIEU D'UNE SEMAINE (2026-12-21) : tick_count avance
+    avant que les savoirs du mois s'ouvrent ; la reponse lue entre les deux
+    (« rien ») restait une semaine, et le bouton de la barre venait trop tard
+    sur une machine chargee."""
     tribe = state.tribes.get(state.viewer)
     if tribe is None:
         return False
     key = (state.tick_count, state.viewer, tribe.learning, len(tribe.knowledge))
     memo = state.__dict__.get("_learnable")
+    if state.__dict__.get("_mid_step"):
+        return memo[1] if memo is not None and memo[0][1] == state.viewer else bool(learning.available(state, state.viewer))
     if memo is None or memo[0] != key:
         memo = (key, bool(learning.available(state, state.viewer)))
         state.__dict__["_learnable"] = memo

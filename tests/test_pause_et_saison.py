@@ -1323,6 +1323,22 @@ def test_the_path_label_never_sits_under_the_interface(monkeypatch):
             assert not any(theme.overlap(spot, a) for a in avoid), (ex, ey, spot)
 
 
+def test_an_answer_read_in_the_middle_of_a_week_is_never_kept(monkeypatch):
+    """2026-12-21 : tick_count avance au milieu du pas, les savoirs du mois
+    s'ouvrent apres. Une image prise entre les deux gardait « rien a choisir »
+    toute la semaine (vu une fois, la machine chargee)."""
+    from src.kora import learning, render
+    st, ready = _valley(), []
+    monkeypatch.setattr(learning, "available", lambda state, tid: list(ready))
+    assert not render.learnable_now(st)
+    st.tick_count += 1
+    st.__dict__["_mid_step"] = True
+    assert not render.learnable_now(st)
+    ready.append("cueillette")
+    del st.__dict__["_mid_step"]
+    assert render.learnable_now(st), "la semaine finie, la vraie réponse"
+
+
 def test_a_savoir_within_reach_is_said_at_once(monkeypatch):
     """Une partie neuve n'a aucun savoir possible ; les premiers le
     deviennent a la fin de la quatrieme semaine (ici) et rien ne le disait

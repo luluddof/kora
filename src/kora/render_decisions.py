@@ -26,6 +26,7 @@ import time
 import pygame
 
 from src.kora import decisions, fenetres, places, sites, theme
+from src.kora.gamestate import shown_tick
 from src.kora.layout import HUD_HEIGHT
 from src.kora.log import season_fr
 from src.kora.render_tech import GOLD, INK, NOTE, SOFT
@@ -119,7 +120,7 @@ def _rows(r, state, ui) -> dict:
     chosen = dict(ui.get("dec_target") or {})
     box = state.__dict__.get("_decisions_rows")
     if box is None or box["me"] != me:
-        box = {"me": me, "chosen": chosen, "week": state.tick_count, "rows": {}, "todo": list(decisions.DECISIONS)}
+        box = {"me": me, "chosen": chosen, "week": shown_tick(state), "rows": {}, "todo": list(decisions.DECISIONS)}
         state.__dict__["_decisions_rows"] = box
     if box["chosen"] != chosen:
         # Une cible changee (les fleches) : sa fiche, tout de suite.
@@ -127,8 +128,10 @@ def _rows(r, state, ui) -> dict:
             if box["chosen"].get(did) != chosen.get(did):
                 box["rows"].pop(did, None)
         box["chosen"] = chosen
-    if box["week"] != state.tick_count:
-        box["week"] = state.tick_count
+    # La semaine FINIE (shown_tick) : refaites au milieu d'un pas, les fiches
+    # gardaient une moitie de semaine jusqu'a la suivante (2026-12-21).
+    if box["week"] != shown_tick(state):
+        box["week"] = shown_tick(state)
         box["todo"] = list(decisions.DECISIONS)
     rows, todo = box["rows"], box["todo"]
     start = time.perf_counter()
