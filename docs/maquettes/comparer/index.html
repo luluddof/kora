@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kora, choisir le visage du jeu</title>
+<meta name="claude:search" content="Page de comparaison pour le jeu de stratégie Kora : la même carte dessinée dans douze styles graphiques (maquette, broderie, bande dessinée, papier découpé, atlas, réaliste, mosaïque, carnet, estampe et d'autres), puis quatre façons d'organiser les écrans, à comparer avec le jeu d'aujourd'hui. On clique un nom et l'image change sur place.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800;900&display=swap">
+<style>
+:root{color-scheme:light;--bois:#3f2a20;--sable:#f3e3c0;--encre:#241a14;--laine:#c4201f;--doux:#6a5a4a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sable);color:var(--encre);font:18px/1.5 "Alegreya Sans",Candara,sans-serif;font-variant-numeric:lining-nums;overflow-x:clip}
+h1,h2,h3{font-weight:900;line-height:1.05;margin:0;text-wrap:balance}h1{font-size:clamp(30px,4.6vw,50px)}h2{font-size:clamp(28px,3.6vw,42px)}h3{font-size:25px}
+p{margin:.45em 0;max-width:66ch}
+.b{padding:clamp(22px,3vw,44px) max(4vw,16px)}.in{max-width:1240px;margin:auto}
+.bois{background:var(--bois);color:#fbf1dc}.bois .doux{color:#dcc7a8}.doux{color:var(--doux)}
+.cadre{aspect-ratio:16/9;background:#1a120d;margin-top:16px}.cadre img{display:block;width:100%;height:100%;object-fit:cover}
+.rang{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+button{font:700 18px/1 "Alegreya Sans",Candara,sans-serif;min-height:46px;padding:0 16px;border:0;border-radius:5px;background:#fbf1dc;color:var(--encre);cursor:pointer}
+.sable button{background:#fffaf0;box-shadow:inset 0 0 0 1px #cbb48c}
+button:hover{background:#fff}button[aria-pressed=true],.sable button[aria-pressed=true]{background:var(--laine);color:#fff;box-shadow:none}
+button:focus-visible{outline:3px solid #ffb02e;outline-offset:2px}
+.dit{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:6px 34px;min-height:7.5em}.dit h3,.dit .idee{grid-column:1/-1}.dit p{margin:0}
+.dit b{display:block}
+ol{padding-left:1.2em;max-width:70ch}li{margin:.5em 0}
+.deux{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:24px 40px;margin-top:18px}
+.petit{font-size:16px}
+.notes{display:grid;grid-template-columns:auto 1fr 1.6em;gap:10px 14px;align-items:center;max-width:820px;margin:18px 0}.notes i{height:22px;background:#e0cda3}.notes i::before{content:"";display:block;height:100%;width:calc(var(--v)*6.25%);background:var(--encre)}.notes .r::before{background:var(--laine)}.notes b{text-align:right;font-size:22px}
+</style></head><body>
+
+<section class="b bois"><div class="in">
+<h1>La même carte, douze visages</h1>
+<p class="doux">L'an 20 : le village d'Anmae et ses cinq clans. Clique un style, la vue ne bouge pas.</p>
+<div class="rang" id="gs" role="group" aria-label="Style"></div>
+<div class="cadre"><img id="g" src="img/s_maquette.jpg" alt="La maquette"></div>
+<div class="dit" id="gd" style="margin-top:14px" aria-live="polite"></div>
+</div></section>
+
+<section class="b sable"><div class="in">
+<h2>Quatre façons de montrer les choses</h2>
+<p class="doux">Le même problème : le grenier se vide avant la récolte. Trouves-tu combien, pourquoi, et quoi faire ?</p>
+<div class="rang" id="us" role="group" aria-label="Interface"></div>
+<div class="rang" id="uv" role="group" aria-label="Écran"></div>
+<div class="cadre"><img id="u" src="img/u_dessin_village.jpg" alt="Le village que l'on voit"></div>
+<div class="dit" id="ud" style="margin-top:14px" aria-live="polite"></div>
+</div></section>
+
+<section class="b sable" style="padding-top:0"><div class="in">
+<h2>L'épreuve : 16 questions simples devant l'écran</h2>
+<p>Combien de vivres ? Pourquoi ça baisse ? Où construire ? Comment déplacer Nera ? Un lecteur neuf par interface. On compte les réponses justes, données sans hésiter.</p>
+<div class="notes"><span>Le village que l'on voit</span><i style="--v:16"></i><b>16</b><span>Les chiffres d'abord</span><i style="--v:15"></i><b>15</b><span>Le conseil</span><i style="--v:15"></i><b>15</b><span>Sur le lieu</span><i style="--v:13"></i><b>13</b><span>Aujourd'hui</span><i class="r" style="--v:5"></i><b>5</b></div>
+<p class="doux petit">Un indice, pas une preuve : ces lecteurs sont des agents, un seul par interface, devant des images fixes sans bulles d'aide. Et ceux qui ont dessiné les quatre pistes connaissaient les questions.</p>
+</div></section>
+
+<section class="b bois"><div class="in">
+<h2>Mon conseil : la maquette, et le village que l'on voit</h2>
+<div class="deux">
+<div><p>Les deux vont ensemble. La carte est une maquette posée sur la table. Quand tu ouvres un village, tu te penches dessus et tu le vois de près, avec ses huttes et son grenier.</p>
+<p>La maquette est claire, belle, et rare dans un jeu de ce genre. Si tu veux plus surprenant encore, prends la broderie.</p></div>
+<div><b>Dans quel ordre</b>
+<ol><li><b>Les nombres et leur cause, partout.</b> Travail moyen. Le jeu devient plus clair, même avec le style d'aujourd'hui.</li>
+<li><b>La carte dans le style choisi.</b> Gros travail. D'abord un essai qui bouge, avec le glisser et le zoom.</li>
+<li><b>Le village dessiné.</b> Gros travail : un dessin par bâtiment, par saison et par âge.</li></ol></div>
+</div>
+</div></section>
+
+<section class="b sable"><div class="in petit">
+<h2>Ce qui n'est pas prouvé</h2>
+<ul style="padding-left:1.2em;max-width:76ch"><li>Ce sont des croquis fixes, à un seul zoom, en automne. Rien n'a été essayé en mouvement, avec la mer, en hiver ou en guerre.</li>
+<li>Les montagnes, à gauche, sont dessinées là où le terrain est haut. Le jeu n'a pas de montagne à cet endroit.</li>
+<li>Les conseillers, la place des maisons et le bouton « Nourrir Anmae » sont inventés.</li>
+<li>Pour Anmae, « vide dans 43 semaines » est un calcul simple. Le jeu, qui compte les saisons, prévoit deux semaines de manque avant la récolte, et personne ne meurt, car les clans proches aident.</li></ul>
+</div></section>
+
+<script>{
+const $=i=>document.getElementById(i);
+const S=[
+["jeu","Aujourd'hui","Des aplats, des billes et un carré.","On voit l'eau et les deux couleurs du sol.","Le sol change de couleur sous la frontière. On ne voit ni forêt, ni saison, ni gens."],
+["maquette","La maquette","Le monde est fabriqué à la main sur une table : sable, mousse, résine pour l'eau, pions de bois, un fil de laine pour la frontière.","Chaque chose a sa matière. Peint : tu le vois. Plâtre blanc : tu l'as vu. La table : inconnu.","Le plâtre blanc peut ressembler à de la neige : l'hiver demande une autre idée."],
+["broderie","La broderie","Ton peuple brode son histoire sur une toile. L'aiguille est au bout du fil, là où tu explores.","Je ne connais pas de jeu qui y ressemble. La toile nue dit l'inconnu toute seule.","La toile est un peu terne. Les points peuvent scintiller de loin."],
+["papier","Le papier découpé","Des feuilles de couleur empilées, avec de vraies ombres : l'eau en bas, les hauteurs en étages.","Des formes franches, très faciles à lire.","Un ton de livre d'enfant, qui peut jurer avec la guerre et la faim."],
+["bd","La bande dessinée","Un trait noir fin, des couleurs claires, les noms dans des bulles.","Aucun motif ne gêne la lecture.","Peut faire « jeu mobile ». L'inconnu mauve est grand et vide."],
+["realiste","Le réaliste","Le terrain vu du ciel, avec une lumière basse, des arbres en volume et de la brume.","Le plus proche des grands jeux de stratégie. Le relief se voit.","Le fond le plus chargé, et le moins original."],
+["atlas","L'atlas clair","Une carte topographique moderne. Seul ton peuple est en couleur vive.","La plus lisible de toutes.","Froide : un outil plus qu'un monde. L'automne ne se voit pas."],
+["mosaique","La mosaïque","De petites pierres qui suivent la rivière. L'or est réservé à ton peuple.","Tes six groupes sautent aux yeux.","Les médaillons cachent la carte. On pense à l'Antiquité plus qu'aux tribus."],
+["carnet","Le carnet","De l'aquarelle pour ce que tu vois, du crayon pour ce que tu as vu, la page blanche pour l'inconnu.","Se comprend sans explication.","Beaucoup de blanc, fatigant le soir. Un genre déjà connu."],
+["estampe","L'estampe","Une gravure sur bois en couleurs, avec peu d'encres.","Un vrai caractère, des saisons très marquées.","L'inconnu ressemble à du terrain, la plaine est striée."],
+["paroi","La paroi","Une peinture sur le mur d'une grotte, à la lumière du feu.","Très originale, surtout au début du jeu.","Sombre, et le rouge mange le sol."],
+["vivant","Le pays vivant","Un paysage peint, avec une mer de nuages.","Chaleureux, de belles forêts.","Les nuages ressemblent à la mer. Déjà vu ailleurs."]];
+const U=[
+["jeu","Aujourd'hui","Tout est là, avec le même poids partout.","Il y a beaucoup de données, et les écrans existent.","Il manque ce qui entre, ce qui sort et pourquoi. Petit texte gris sur noir.","Déjà fait."],
+["dessin","Le village que l'on voit","Chaque lieu porte son nom et son nombre. Ce qui va mal est en rouge, avec la cause et tes choix à côté.","On comprend en regardant : la rivière +57, la forêt +32, les habitants 200.","Beaucoup d'étiquettes. Avec plus de dix clans, il faudra des dessins plus petits.","Gros."],
+["chiffres","Les chiffres d'abord","Un relevé de compte : ce qui entre, ce qui sort, ce qui reste. Puis un tableau de tes choix.","Le plus facile à comparer. En haut, chaque richesse dit si elle monte ou descend.","Sage : on regarde un tableau plus que le pays.","Moyen."],
+["conseil","Le conseil","Une personne te dit le problème en deux phrases. Tes réponses sont des boutons.","On sait quoi lire en premier, et le jeu a des visages.","Cache un tiers de la carte. Peut lasser si les phrases se répètent.","Moyen."],
+["lieu","Sur le lieu","Presque pas de panneau : la fiche s'ouvre à côté de la chose que tu cliques.","On voit où aller, en combien de temps et ce qu'on y gagne.","Neuf étiquettes autour du village : c'est la limite avant la surcharge.","Gros."]];
+const V=[["village","L'écran du village"],["carte","La carte, un clan choisi"]];
+let s="maquette",u="dessin",v="village";
+const pose=(id,l,k,f)=>{$(id).innerHTML=l.map(x=>`<button type="button" data-k="${x[0]}" aria-pressed="${x[0]===k}">${x[1]}</button>`).join("");$(id).onclick=e=>{const k=e.target.dataset.k;if(k){f(k);$(id).querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===k))}}};
+const dit=(x,t)=>`<h3>${x[1]}</h3><p class="idee">${x[2]}</p><p><b>Fort</b>${x[3]}</p><p><b>Faible</b>${x[4]}</p>${t?`<p><b>Travail</b>${x[5]}</p>`:""}`;
+function ms(){const x=S.find(a=>a[0]===s);$("g").src=`img/s_${s}.jpg`;$("g").alt=x[1];$("gd").innerHTML=dit(x)}
+function mu(){const x=U.find(a=>a[0]===u);$("u").src=`img/u_${u}_${v}.jpg`;$("u").alt=x[1];$("ud").innerHTML=dit(x,1)}
+pose("gs",S,s,k=>{s=k;ms()});pose("us",U,u,k=>{u=k;mu()});pose("uv",V,v,k=>{v=k;mu()});ms();mu();
+for(const x of S)new Image().src=`img/s_${x[0]}.jpg`;
+}</script></body></html>

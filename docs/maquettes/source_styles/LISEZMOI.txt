@@ -1,0 +1,7 @@
+Le code des dessins du 2026-12-22 (styles et interface), garde pour servir de depart.
+Il ne fait pas partie du jeu. A lancer depuis la racine du depot, avec le .venv du projet.
+kit/extraire.py tire d'une copie de partie les couches d'une vue (vues/NOM.npz, .json) ; kit/rendu.py les donne a
+un style. Les vues, les parties copiees et les gravures (gravure_*.npy) ne sont pas dans le depot : elles se refont.
+Styles : estampe, paroi, vivant (premier tour) ; croquis1 (realiste, maquette, atlas, papier) ; croquis2 (bande
+dessinee, broderie, mosaique, carnet). Interface : interface (premier tour, refuse), pistes_ui1 (chiffres, sur le
+lieu), pistes_ui2 (village dessine, conseil).

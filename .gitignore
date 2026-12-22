@@ -14,3 +14,9 @@ dist-unfichier/
 *.zip
 sauvegarde-partie-*.json
 saves/
+
+# Les grandes images des maquettes (docs/maquettes/comparer/img en garde les copies legeres)
+docs/maquettes/esthetique/
+docs/maquettes/interface/
+docs/maquettes/interface2/
+docs/maquettes/styles2/

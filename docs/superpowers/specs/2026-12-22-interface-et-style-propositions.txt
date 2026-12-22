@@ -1,0 +1,112 @@
+Kora - Une interface qu'un humain comprend, un style unique (propositions)
+==========================================================================
+Date : 2026-12-22. Statut : PROPOSE (rien de code dans le jeu ; en attente de
+son choix).
+
+0. SA DEMANDE (mot pour mot, le 2026-12-22, apres la 0.38.0)
+  - "aussi brainstorm sur un retravail serieux des interface pour qu'elle soit
+    plus lisible et comprehensible par des humain"
+  - "et aussi brainstorm sur un retravail de l'esthetique graphique du jeu pour
+    qu'il soit unique et plus beau (quitte a changer en profondeur)"
+
+1. COMMENT ON A CHERCHE
+  Un banc de dessin (docs/maquettes/source_styles/kit) tire d'une copie de ses
+  parties les couches de la vue (sol, saison, brouillard, zones, hauteur,
+  distances aux bords, rivieres) et les rend a un programme de carte graphique
+  comme celui du jeu : un style se dessine sur la VRAIE carte, et son temps se
+  mesure. Quatre agents : l'interface, et trois styles tres differents. Les
+  memes vues pour tous : sa partie de l'an 3, l'an 20, l'an 48, la planete.
+  La page a comparer (les deux tours) : docs/maquettes/comparer/index.html, les
+  images dans comparer/img. Le code des dessins : docs/maquettes/source_styles.
+
+2. L'INTERFACE, PREMIER TOUR (REFUSE : "encore moins clair", voir 4)
+  Quatre causes, mesurees sur les ecrans de la 0.38 : la meme chose dite partout
+  (la faim d'un village : six endroits, six phrases) ; des chiffres sans mesure
+  ("x2,86", "1439/15000") ; l'impossible qui cache le possible (8 decisions sur
+  13 ne servent a rien ce jour-la) ; le temps ecrit, jamais montre.
+  Le systeme propose :
+  - Chaque ecran se lit pareil : une phrase et son signe de gravite ; une image
+    qui le montre ; trois ou quatre gestes AVEC LEUR RESULTAT ; puis le reste.
+  - Trois niveaux, pas plus : la carte, la fiche (un clic), l'ecran (deux).
+  - Neuf onglets deviennent quatre portes : Nous, Voisins, Decider, Savoirs ;
+    le journal s'ouvre par la date.
+  - Cinq signes partout les memes : les gens (un groupe = 10, rouge = perdus),
+    les vivres (le grain s'amincit, puis un trou rouge), le temps (une frise),
+    le lien (une corde qui s'use), le danger (coche, triangle, crane).
+  - L'ecran de jeu : A, "le quand" (la frise de l'annee en haut, les choix
+    pendus a leur date), contre B, "le ou" (des bulles sur les lieux). Conseil :
+    A, avec un petit signe sur le lieu.
+  Mesure (mots / chiffres) : village 216/89 -> 92/14 ; peuple voisin 256/66 ->
+  95/9 ; une decision 105/34 -> 77/19 ; jeu, fiche ouverte 87/39 -> 52/11 ;
+  jeu sans fiche 42/27 -> 52/11 (plus de mots : les clans ont un nom).
+  Les nombres de l'ecran du village (70, 0, 18, 32 perdus) sont ceux du jeu
+  (villages._walk), refaits le meme jour.
+  Reste a dessiner : Decider, Savoirs, Batir, Metiers, la guerre, la liste Nous.
+
+3. TROIS STYLES, PREMIER TOUR
+  LA PAROI : le peuple peint le monde sur le mur de son temps (grotte, brique
+  blanchie, bronze battu), a la lumiere de son feu ; l'inconnu est le mur nu ou
+  l'on devine de grandes betes gravees. LE PAYS VIVANT : un pays peint a la
+  gouache, vu du ciel ; voir, c'est le soleil, l'inconnu est une mer de nuages ;
+  l'histoire est une journee. L'ESTAMPE : une gravure sur bois en couleurs ;
+  l'inconnu est la planche brute, le deja vu une epreuve pale, ce qu'on voit a
+  toutes ses encres ; chaque saison a son tirage, la planche change avec l'age.
+  Lus a l'aveugle par deux agents (ordre different, noms neutres ; moyenne sur
+  10 ; un indice, pas une preuve) :
+             lisible  beau  original  confortable  envie
+    estampe    9       8      7,5        7,8        8,8
+    paroi      7,3     8,3    9,5        5,8        8,3
+    vivant     6,8     8      4,5        7,8        7,3
+    la 0.38    4,3     2,3    1,5        5          2,3
+  Les deux acheteraient l'estampe ; les deux disent la grotte la plus originale.
+  Defauts releves : estampe, l'inconnu ressemble a du terrain et la steppe a des
+  labours ; paroi, sombre, le rouge mange le sol a l'age des villages, icones
+  peu lisibles ; vivant, les nuages pris pour la mer, le territoire turquoise
+  pour des lacs, deja vu ailleurs.
+  Temps de la carte (3072x1728, RTX 4060 portable, sans figures ni interface) :
+  paroi 1,2 a 3 ms ; estampe 2,9 a 6,5 ; vivant 5,7 a 7,2. Des images isolees
+  sont montees a 10-38 ms pendant que les agents se partageaient la carte
+  graphique : cause probable, pas prouvee.
+  Aucun style n'a ete vu en mouvement par un joueur.
+
+4. SA REPONSE, ET LE DEUXIEME TOUR (le 2026-12-22)
+  "pb les affichage me paraisse encore moins clair et comprehensible qu'avant re
+  brainstorme dessus (aussi cherche d'autre style graphique"
+  POURQOI LE PREMIER TOUR A ECHOUE : il inventait un code a apprendre (un coin
+  jaune = le grain, une corde = l'amitie, un groupe de trois = dix personnes) et
+  il CACHAIT LES NOMBRES (combien, ce qui entre, ce qui sort, pourquoi). La
+  preuve etait mauvaise : on comptait les mots, au lieu de poser des questions
+  simples devant l'ecran.
+  LES REGLES QUI EN SORTENT :
+  - zero code a apprendre : un nombre et son +/- par semaine, une fleche, vert et
+    rouge, une icone toujours avec son nom, un bouton = un verbe ;
+  - LE NOMBRE, SON SENS, SA CAUSE : "1439 vivres, -112 par semaine ; on mange
+    200, la peche rapporte 57, la cueillette 32 ; vide dans 14 semaines" (le jeu
+    sait le calculer, aucun ecran ne le dit) ;
+  - une seule chose grosse par ecran, 17 px au moins (image de 1536x864), un
+    contraste fort, des chiffres droits (ceux de la police montent et descendent) ;
+  - on juge un ecran par des QUESTIONS (combien ? pourquoi ? quand ? que faire ? ou
+    je clique ?), jamais par un compte de mots ni une note.
+  QUATRE PISTES (comparer/img/u_*) : le village que l'on voit (un dessin du
+  village, chaque lieu avec son nom et son nombre) ; les chiffres d'abord (un
+  releve de compte, puis un tableau des choix) ; le conseil (une personne dit le
+  probleme, les reponses sont des boutons) ; sur le lieu (une petite fiche a cote
+  de la chose cliquee).
+  L'EPREUVE : 16 questions, un lecteur neuf par interface (des agents) ; reponses
+  justes sans hesiter : 16, 15, 15, 13 ; les ecrans de la 0.38 : 5. Un indice : un
+  seul lecteur chacun, des images fixes sans bulles, et ceux qui ont dessine les
+  pistes connaissaient les questions. A corriger : "perdus" (vivres ou gens ?), "43
+  l'hiver", la vitesse sans unite, le menu du bas dont on ne sait pas le contenu.
+  HUIT AUTRES STYLES, en croquis sur la meme vue (comparer/img/s_*) : maquette sur
+  une table, broderie, papier decoupe, bande dessinee (ligne claire), realiste,
+  atlas clair, mosaique, carnet d'exploration ; 1,2 a 3,5 ms pour le terrain seul.
+  CONSEIL : la maquette (claire, belle, rare ; le peint = vu, le platre = deja vu,
+  la table = inconnu) avec le village que l'on voit (on se penche sur la maquette) ;
+  la broderie si l'on veut plus surprenant. Ordre : 1. les nombres et leur cause
+  partout (moyen, utile meme avec le style d'aujourd'hui) ; 2. la carte dans le
+  style choisi, d'abord un essai qui BOUGE (glisser, zoomer) ; 3. le village dessine.
+  PAS PROUVE : le mouvement, le zoom, la mer, l'hiver, la guerre ; les monts de
+  gauche sont dessines la ou le terrain est haut (pas de montagne dans le jeu) ;
+  conseillers, place des maisons et "Nourrir Anmae" sont inventes ; pour Anmae,
+  "vide dans 43 semaines" est un calcul simple (le jeu : deux semaines de manque
+  avant la recolte, 300 vivres suffisent, et les clans proches aident).

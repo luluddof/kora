@@ -1,7 +1,7 @@
 KORA - LA VISION DU JEU (document de reference)
 ===============================================
 Tenu a jour a chaque chantier. A LIRE EN ENTIER avant de toucher au jeu.
-Derniere mise a jour : 2026-12-20.
+Derniere mise a jour : 2026-12-22.
 
 Ce document dit CE QUE LE JOUEUR (l'auteur du jeu) VEUT. Les specs de
 docs/superpowers/specs/ disent comment chaque chantier a ete fait ; la
@@ -1552,6 +1552,25 @@ lente, bandes dessinees petites a taille fixe.
     2026-12-21-les-generations.txt, 2026-12-21-la-terre-et-les-annees.txt.
   - Reste, a decider avec lui : « qui mange d'abord », l'ecran du village.
 
+  2026-12-22 - UNE INTERFACE QU'UN HUMAIN COMPREND, UN STYLE UNIQUE (propose)
+  - "aussi brainstorm sur un retravail serieux des interface pour qu'elle soit
+    plus lisible et comprehensible par des humain" ; "et aussi brainstorm sur
+    un retravail de l'estetique graphique du jeu pour qu'il soit unique et plus
+    beau (quitte a changer en profondeur)".
+  - PROPOSE, dessine sur ses parties, rien de code dans le jeu : une interface
+    refaite (chaque ecran : ce qui se passe, une image qui le montre, trois
+    gestes avec leur resultat ; quatre portes au lieu de neuf onglets ; la frise
+    de l'annee) et trois styles (la paroi, le pays vivant, l'estampe). La page a
+    comparer : docs/maquettes/comparer/index.html ; tout est dit dans
+    2026-12-22-interface-et-style-propositions.txt.
+  - Sa reponse au premier tour (le meme jour) : "les affichage me paraisse encore
+    moins clair et comprehensible qu'avant re brainstorme dessus (aussi cherche
+    d'autre style graphique" : la maquette d'interface inventait un code a
+    apprendre et cachait les nombres. Deuxieme tour PROPOSE : quatre pistes
+    d'interface (le nombre, son sens, sa cause) jugees par des questions, et huit
+    autres styles. Conseil : la maquette sur la table, le village que l'on voit.
+  - Attend SON choix : le style, et l'interface.
+
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
 ----------------------------------------------------
@@ -1759,8 +1778,9 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
                 une bataille ne l'arrete pas ; les cercles en ellipses sur
                 le globe (un choix) ; des peuples fixes sans voisin qui sait.
   En attente de SON choix :
-  - REWORK       les series 2 (les grands ecrans) et 3 du rework des
-                interfaces, a proposer (la serie 1 :
+  - STYLE        douze styles et quatre pistes d'interface, a choisir
+                (2026-12-22-interface-et-style-propositions.txt) ; elle remplace
+                les series 2 et 3 du rework des interfaces (la serie 1 :
                 2026-11-12-rework-interfaces-serie1.txt).
 
   DEMANDE, A FAIRE ENSUITE :

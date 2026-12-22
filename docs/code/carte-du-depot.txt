@@ -2370,6 +2370,9 @@ ETAGE -  l'interface (pygame)
   specs/2026-12-21-les-generations.txt
     Les generations : les ages et les familles du pays (premier morceau)
     Statut : EN COURS (branche essai/generations).
+  specs/2026-12-22-interface-et-style-propositions.txt
+    Une interface qu'un humain comprend, un style unique (propositions)
+    Statut : PROPOSE (rien de code dans le jeu ; en attente de
   plans/2026-08-14-proto-tribal-kora.txt
     PROTO TRIBAL KORA — PLAN D'IMPLEMENTATION
   plans/2026-08-15-cabotage.txt
