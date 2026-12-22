@@ -640,7 +640,7 @@ def test_the_attachment_bubble_has_no_decimals_and_no_repeat():
         whole = " ".join(r[0] for r in rows)
         assert not re.search(r"\d\.\d", whole), whole
         assert whole.count("Le chef tout proche") <= 1 and whole.count("de 0 à 100") == 1, whole
-        assert whole.count(f"ous {chiefs.OBEY:.0f}") + whole.count(f"ous {chiefs.LEAVE:.0f}") <= 3, whole
+        assert whole.count(f"ous {chiefs.OBEY:.0f}") + whole.count(f"ous {chiefs.FAITHFUL:.0f}") <= 3, whole
 
 
 def test_the_goal_does_not_jump_when_alerts_come_and_go(monkeypatch):

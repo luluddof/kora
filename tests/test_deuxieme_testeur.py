@@ -67,7 +67,9 @@ def test_the_fever_without_food_is_answered_by_the_safest_choice():
     manquaient, et le jeu prenait les rites (30 % de 16 morts)."""
     st, me, _site = _fever(stock=10.0)
     inst = _inst(st, "fievre_village", me)
-    assert events.default_index(st, inst) == 0, "les vivres y sont : le choix prevu"
+    # Les vivres y sont : le plus prudent (le camp, 2 % de morts, contre 3 %
+    # pour veiller ; le troisieme testeur, V0006 : test_troisieme_testeur).
+    assert events.default_index(st, inst) == 2
     me.stock = 2.0 * me.population
     assert events.light_options(st, inst)[0]["blocked"]
     assert events.default_index(st, inst) == 2
@@ -111,18 +113,23 @@ def test_founding_names_what_is_really_missing():
 
 
 def test_the_whole_catalogue_never_takes_the_next_choice_of_the_list():
-    """Chaque carte a plusieurs choix : le prevu s'il se prend ; ferme, celui
-    des choix ouverts ou il meurt le moins de monde au pire (lu sur les
-    pastilles, comme le joueur) ; jamais un choix ferme."""
+    """Chaque carte a plusieurs choix : jamais un choix ferme ; le plus
+    prudent des choix ouverts (le moins de gens perdus au pire : option_risk ;
+    le troisieme testeur : test_troisieme_testeur), le prevu a egalite ; et
+    les morts au pire que disent ses pastilles (comme le joueur les lit) ne
+    passent jamais celles d'un choix ouvert ou personne d'autre n'est perdu."""
     st, me, _site = _fever(stock=8.0)
     st.bands[2] = Band(2, 1, offset_to_axial(24, 15), 60, 500.0)
     chiefs.ensure(st)
-    seen = killers = 0
+    seen = killers = planned = 0
     for ev in EVENTS.values():
         if ev.special or len(ev.options) < 2:
             continue
         inst = _inst(st, ev.id, me)
         chips = [events.summary_chips(st, inst, opt) for opt in ev.options]
+        room = events.food_room(st, inst)
+        risk = {i: events.option_risk(st, inst, opt, room) for i, opt in enumerate(ev.options)}
+        rank = {i: (round(r["lost"], 2), round(r["mean"], 2), round(r["dead"], 2)) for i, r in risk.items()}
         wanted = max(range(len(ev.options)), key=lambda i: (ev.options[i].ai, -i))
         for closed in range(1 << len(ev.options)):
             opts = [{"label": opt.label, "blocked": "fermé" if closed >> i & 1 else ""} for i, opt in enumerate(ev.options)]
@@ -131,13 +138,16 @@ def test_the_whole_catalogue_never_takes_the_next_choice_of_the_list():
                 continue
             got = events.default_index(st, inst, opts)
             assert got in left, (ev.id, closed)
-            if wanted in left:
+            assert rank[got] == min(rank[i] for i in left), (ev.id, closed, rank)
+            if wanted in left and rank[wanted] == rank[got]:
                 assert got == wanted, (ev.id, closed)
-                continue
+                planned += 1
             seen += 1
             killers += any(_dead_in(c) for c in chips)
-            assert _dead_in(chips[got]) == min(_dead_in(chips[i]) for i in left), (ev.id, got, chips)
-    assert seen > 50 and killers > 10
+            plain = [i for i in left if risk[i]["lost"] == risk[i]["dead"] and not risk[i]["hunger"]]
+            if got in plain:
+                assert _dead_in(chips[got]) <= min(_dead_in(chips[i]) for i in plain), (ev.id, got, chips)
+    assert seen > 50 and killers > 10 and planned > 50
 
 
 def test_every_loss_of_a_card_has_its_price():

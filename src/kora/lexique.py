@@ -2,7 +2,7 @@
 joueur : « Stabilité », « renommée du chef » ; personne ne disait ce que
 c'etait ni a quoi cela servait ; de meme l'attachement d'un clan et
 l'emprise du chef). Chaque mot a une definition en phrases
-simples, faite des vrais nombres du jeu (villages.UNREST, chiefs.LEAVE,
+simples, faite des vrais nombres du jeu (villages.UNREST, chiefs.FAITHFUL,
 battle.RENOWN_STEP...) : elle suit le jeu quand il change.
 
 find(texte) : les mots du lexique qu'un texte contient (dans l'ordre).
@@ -54,10 +54,11 @@ def define(key: str) -> str:
     if key == "attachement":
         return (
             "Attachement : ce qui tient un clan à votre tribu, de 0 à 100. "
-            f"Sous {chiefs.OBEY:.0f}, il n'obéit plus ; sous {chiefs.LEAVE:.0f}, il s'en va. "
-            f"L'honorer le monte de {chiefs.HONOR_GAIN:.0f} (contre {chiefs.HONOR_COST} de prestige). "
-            "Une fois le chef au village, un clan resté nomade s'éloigne d'année en année, "
-            f"moins vite près du village ; sous {chiefs.FAITHFUL:.0f}, il prépare son départ."
+            f"Sous {chiefs.FAITHFUL:.0f}, il prépare son départ, d'autant plus vite qu'il est bas ; "
+            f"sous {chiefs.OBEY:.0f}, il n'obéit plus. "
+            f"L'honorer le monte de {chiefs.HONOR_GAIN:.0f} (contre {chiefs.HONOR_COST} de prestige) et recule son départ. "
+            "Une fois le chef au village, un clan resté nomade s'en éloigne pendant quelques années, "
+            "moins près d'un village."
         )
     if key == "emprise":
         return (

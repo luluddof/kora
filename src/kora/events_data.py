@@ -331,7 +331,7 @@ EVENTS: dict[str, Event] = {
                 ),
                 Option(
                     "Les retenir par des présents",
-                    effects=(("prestige", -8), ("loyalty", 30)),
+                    effects=(("prestige", -8), ("clan_garde", 30)),
                     requires=(("prestige_ge", 8),),
                     text="Des présents et des promesses : le clan reste.",
                     ai=1.2,
@@ -341,7 +341,7 @@ EVENTS: dict[str, Event] = {
                     outcomes=(
                         Outcome(
                             0.45,
-                            (("loyalty", 35), ("chief_renown", 5)),
+                            (("clan_garde", 35), ("chief_renown", 5)),
                             (),
                             "{chief} a su trouver les mots : le clan de {leader} reste.",
                             mods=((("chief_trait", "rassembleur"), 0.2), (("near_chief", 6), 0.15), (("chief_trait", "genereux"), 0.1)),
@@ -355,7 +355,7 @@ EVENTS: dict[str, Event] = {
                     outcomes=(
                         Outcome(
                             0.5,
-                            (("loyalty_set", 45), ("pop_pct", -0.1), ("prestige", 2)),
+                            (("loyalty_set", 45), ("clan_garde", 0), ("pop_pct", -0.1), ("prestige", 2)),
                             (),
                             "Il y a eu des coups et des morts, mais le clan de {leader} est resté.",
                             mods=((("chief_stronger",), 0.2), (("chief_trait", "guerrier"), 0.1)),
@@ -371,7 +371,7 @@ EVENTS: dict[str, Event] = {
         Event(
             "clan_depart",
             "Un clan veut son village",
-            "Le clan de {leader} ({pop} personnes) vit à l'écart du village depuis {depuis}. Il veut fonder le sien.",
+            "Le clan de {leader} ({pop} personnes) vit à l'écart de vos villages depuis {depuis}. Il veut fonder le sien.",
             trigger="clan_depart",
             mood="peuple",
             deadline=10,
@@ -1001,8 +1001,11 @@ EVENTS: dict[str, Event] = {
         ),
         Event(
             "jeunes_partent",
-            "Les jeunes veulent partir",
-            "Des jeunes de {band} veulent partir fonder leur propre clan, au-delà des collines.",
+            "Les jeunes veulent leur clan",
+            # Ce que le choix fait (un clan de plus, a cote : split), pas « au-dela
+            # des collines » (2026-12-21, le troisieme testeur : « personne ne
+            # part ») ; au loin, c'est le choix 3.
+            "Des jeunes de {band} veulent fonder leur propre clan, avec leur chef à eux.",
             # Une bande NOMADE seulement : un village ne se coupe pas en deux
             # (un peuple = un village ; un peuple fixe ne refait pas de bande).
             conds=(("not_village",), ("season", "printemps"), ("pop_ge", 45), ("can_split",)),
@@ -1010,7 +1013,7 @@ EVENTS: dict[str, Event] = {
             cooldown=104,
             mood="peuple",
             options=(
-                Option("Les laisser partir", effects=(("split",),), text="Un nouveau clan est né.", ai=1.2),
+                Option("Les laisser fonder leur clan", effects=(("split",),), text="Un nouveau clan est né, à côté du vôtre.", ai=1.2),
                 Option("Les retenir", effects=(("loyalty", -5),), text="Les jeunes restent, a contrecœur."),
                 Option(
                     "Les envoyer explorer au loin",
@@ -1204,7 +1207,7 @@ EVENTS: dict[str, Event] = {
             mood="danger",
             deadline=4,
             options=(
-                Option("Garder les semences", text="On serre les dents : les semences attendront le printemps.", ai=1.2),
+                Option("Garder les semences", effects=(("lean",),), text="On serre les dents : les semences attendront le printemps.", ai=1.2),
                 Option("Manger les semences", effects=(("eat_seed",),), text="On mange les semences ({butin}) : pas de champs au printemps."),
             ),
         ),
@@ -1258,7 +1261,11 @@ EVENTS: dict[str, Event] = {
             "Une récolte magnifique",
             "Les épis sont lourds, les greniers débordent : jamais {band} n'a vu pareille récolte.",
             trigger="bonne_recolte",
-            conds=(("village",),),
+            # La recolte la plus grande du village, lue dans sa memoire
+            # (2026-12-21, le troisieme testeur : la carte est venue l'annee de
+            # la rouille, la recolte moitie de celle de l'an 12 ; une bonne annee
+            # du ciel n'est pas une bonne recolte).
+            conds=(("village",), ("record_harvest",)),
             mood="chance",
             options=(
                 Option("Grande fête des moissons", effects=(("stock", -1), ("loyalty_all", 6), ("prestige", 2)), text="La fête des moissons unit toute la tribu.", ai=1.2),
@@ -1270,13 +1277,29 @@ EVENTS: dict[str, Event] = {
             "Des colporteurs",
             "Des colporteurs venus de loin, leurs paniers sur le dos, s'arrêtent à {band} : du sel, des "
             "haches de pierre polie, qu'ils échangent contre du grain.",
-            conds=(("village",), ("no_trade",), ("stock_ge", 8)),
+            # Du grain de trop, comme pour le vendre (grain._can_give ; le
+            # troisieme testeur : ils sont venus pendant « Disette en vue »,
+            # et d'office on leur a donne 67 vivres) ; s'il n'y en a plus quand
+            # on decide, le choix se ferme.
+            conds=(("village",), ("no_trade",), ("grain_spare", 0.6)),
             weight=0.03,
             cooldown=104,
             mood="peuple",
             options=(
-                Option("Du sel contre du grain", effects=(("stock", -0.6), ("good", "sel", 8)), text="Les jarres de sel s'alignent au grenier.", ai=1.0),
-                Option("Des haches contre du grain", effects=(("stock", -0.6), ("good", "haches", 8)), text="Les haches polies passent de main en main.", ai=0.9),
+                Option(
+                    "Du sel contre du grain",
+                    effects=(("stock", -0.6), ("good", "sel", 8)),
+                    requires=(("grain_spare", 0.6),),
+                    text="Les jarres de sel s'alignent au grenier.",
+                    ai=1.0,
+                ),
+                Option(
+                    "Des haches contre du grain",
+                    effects=(("stock", -0.6), ("good", "haches", 8)),
+                    requires=(("grain_spare", 0.6),),
+                    text="Les haches polies passent de main en main.",
+                    ai=0.9,
+                ),
                 Option("Les renvoyer", text="Les colporteurs reprennent la route."),
             ),
         ),

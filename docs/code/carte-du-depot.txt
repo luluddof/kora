@@ -368,8 +368,9 @@ ETAGE 5  LES SYSTEMES
     fonctions : trait_lines, new_person, age, describe, chief_band, chief_of,
       is_chief_band, obeys, helps, mood, risk, band_food, forage_mult,
       band_combat, band_famine, learn_mult, gifts_mult, winter_prestige,
-      apart_since, loyalty_parts, loyalty_target, monthly, monthly_steps,
-      gains_autonomy, autonomy_rate, departure_months, departure_text,
+      apart_since, settled, heart_away, loyalty_parts, loyalty_target,
+      target_later, steady, steady_at, apart_words, monthly, monthly_steps,
+      gains_autonomy, autonomy_rate, departure_months, asked, departure_text,
       when_short, clan_view, win_back, when_text, room_at, waiting_clans,
       has_room, queue_rank, rank_text, emancipate, emancipate_steps,
       can_honor, honor_effect, honor_text, honor, can_move_chief, move_chief,
@@ -377,12 +378,13 @@ ETAGE 5  LES SYSTEMES
       candidates, crown, ensure, add_notable, on_split, on_merge,
       on_band_lost, after_absorb, marriage_note, battle_death,
       band_lines_extra
-    constantes : OBEY, LEAVE, VISIT_RANGE, VISIT_GAIN, HONOR_COST, HONOR_GAIN,
-      HONOR_EVERY, DRIFT, PRESTIGE_WEIGHT, FAITHFUL, HEART_BASE, HEART_YEAR,
-      HEART_MAX, HEART_NEAR, HEART_VILLAGE, AUTONOMY_MONTH, AUTONOMY_GAP,
-      AUTONOMY_BACK, ASKED, ASK_EVERY, STAY_LOYALTY, STAY_YEARS, AI_HOME_FOOD,
-      HONOR_AUTONOMY, NEAR_VILLAGE, FORESEE, LEAVING, MAX_NOTABLES,
-      AMBITIOUS_NOTABLE, BATTLE_DEATH, START_LOYALTY, TRAITS, RISKS, BROTHERS,
+    constantes : OBEY, VISIT_RANGE, VISIT_GAIN, HONOR_COST, HONOR_GAIN,
+      HONOR_EVERY, DRIFT, PRESTIGE_WEIGHT, FAITHFUL, CORE_PART, ZONE_PART,
+      HEART_BASE, HEART_YEAR, HEART_MAX, HEART_NEAR, HEART_VILLAGE,
+      AUTONOMY_MONTH, AUTONOMY_GAP, AUTONOMY_BACK, ASKED, ASK_EVERY,
+      STAY_LOYALTY, STAY_YEARS, AI_HOME_FOOD, HONOR_AUTONOMY, AI_HONOR_READY,
+      NEAR_VILLAGE, FORESEE, LEAVING, MAX_NOTABLES, AMBITIOUS_NOTABLE,
+      BATTLE_DEATH, START_LOYALTY, TRAITS, RISKS, HEART_MONTHS, BROTHERS,
       EVENT_CONDITIONS, EVENT_EFFECTS, EVENT_TEXTS, EVENT_CHIPS, EVENT_TOLLS,
       EVENT_WHY
 
@@ -710,16 +712,18 @@ ETAGE 5  LES SYSTEMES
   events.py
     Evenements en chaines (voir la spec 2026-09-24, section 8).
     classes : Follow, Outcome, Option, Event, Instance, Book, Chip
-    fonctions : place_of, names, check, conds_ok, relation_key, void_reason,
-      food_gain, short_reason, apply, far_target, far_target_steps, far_said,
-      far_words, warm_target, warm_target_steps, warm_words, reading_steps,
-      choice_heavy, choice_steps, reading_heavy, read_with, options_for,
-      light_options, vocabulary, extras, effect_kinds, condition_kinds,
-      effect_text, effect_tone, march_chips, winter_chips, march_aim,
-      summary_chips, summarize, details, card_weeks, season_of_week, fire,
-      resolve, choose, toll, option_toll, default_index, planned_index, locks,
-      decide_default, default_steps, find, pending, text_for, who_line, hook,
-      waits_for, monthly, monthly_steps, weekly, over_reason, due_steps,
+    fonctions : place_of, names, check, conds_ok, relation_key, lean_chips,
+      eat_seed_chips, void_reason, food_gain, short_reason, apply, far_target,
+      far_target_steps, far_said, far_words, warm_target, warm_target_steps,
+      warm_words, reading_steps, choice_heavy, choice_steps, reading_heavy,
+      read_with, options_for, light_options, vocabulary, extras, effect_kinds,
+      condition_kinds, effect_text, effect_tone, march_chips, village_away,
+      heart_chips, heart_words, winter_chips, march_aim, summary_chips,
+      summarize, details, card_weeks, season_of_week, fire, resolve, choose,
+      toll, option_toll, food_room, hunger_dead, march_risk, heart_of,
+      office_marches, option_risk, default_index, office_why, planned_index,
+      locks, decide_default, default_steps, find, pending, text_for, who_line,
+      hook, waits_for, monthly, monthly_steps, weekly, over_reason, due_steps,
       copy_book, to_json, from_json
     constantes : PLAYER_GAP, RIVAL_RENOWN, AI_GAP, PULSE_CAP, MAX_PENDING,
       MOOD_COLORS, EVENTS, MISSING_WORDS, RELATION_KEYS, RELATION_BOUNDS,
@@ -991,7 +995,7 @@ ETAGE -  l'interface (pygame)
     joueur : « Stabilité », « renommée du chef » ; personne ne disait ce que
     c'etait ni a quoi cela servait ; de meme l'attachement d'un clan et
     l'emprise du chef). Chaque mot a une definition en phrases
-    simples, faite des vrais nombres du jeu (villages.UNREST, chiefs.LEAVE,
+    simples, faite des vrais nombres du jeu (villages.UNREST, chiefs.FAITHFUL,
     battle.RENOWN_STEP...) : elle suit le jeu quand il change.
     fonctions : define, brief, find
     constantes : WORDS
@@ -1193,14 +1197,14 @@ ETAGE -  l'interface (pygame)
   render_panels.py
     Panneaux Tribu (chef, clans, attachement) et Peuples (diplomatie),
     cartes d'evenements.
-    fonctions : event_icon, tribe_alert, has_nomads, tribe_tab_label,
-      start_bonus_text, prepare, tribe_height, draw_tribe, draw_villages,
-      column_cards, card_grave, draw_event_cards, card_last, deadline_text,
-      event_modal_layout, modal_hit, event_reading_ready, office_said,
-      option_chips, event_chip_lines, option_tip, option_shown,
+    fonctions : event_icon, clan_trend, tribe_alert, has_nomads,
+      tribe_tab_label, start_bonus_text, prepare, tribe_height, draw_tribe,
+      draw_villages, column_cards, card_grave, draw_event_cards, card_last,
+      deadline_text, event_modal_layout, modal_hit, event_reading_ready,
+      office_said, option_chips, event_chip_lines, option_tip, option_shown,
       draw_event_modal, commerce_ready, commerce_alert, wars_ready, army_ready
     constantes : EVENT_WORDS, MOOD_ICONS, MOOD_STATE, BG, EDGE, TEXT, SOFT,
-      NOTE, GOLD, GOOD, BAD, WARN, RULE, RULE_SETTLED, CARD_H, CARD_STEP,
+      NOTE, GOLD, GOOD, BAD, WARN, RULE_SETTLED, RULE, CARD_H, CARD_STEP,
       CARD_SOON, CARD_RED, CARD_NEW_S, GRAVE_CARDS, OPTION_LINE,
       EVENT_TITLE_Y, CAVEATS
 
@@ -2058,6 +2062,8 @@ ETAGE -  l'interface (pygame)
                               quatre semaines sans planter,
   test_troisieme_testeur.py   APRES LE TROISIEME TESTEUR AVEUGLE : LE VILLAGE
                               ET LES NAISSANCES (2026-12-21,
+  test_troisieme_testeur_cartes.pyAPRES LE TROISIEME TESTEUR AVEUGLE
+                              (2026-12-21,
   test_troupeau.py            Le troupeau de la steppe : ses conditions, l'IA,
                               les semaines de steppe, la
   test_tutoriel.py            Le tutoriel (tutoriel.py, render_tutoriel.py) :

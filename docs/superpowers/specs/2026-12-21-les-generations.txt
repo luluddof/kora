@@ -537,6 +537,99 @@ calculs. Ici, le texte lit la regle.
 8.7 L'exe : construit a part (.claude/worktrees/_exe/pop), il demarre ; joue par un
   troisieme testeur qui ne connait pas le code, puis par moi (section 9).
 
+9. APRES LE TROISIEME TESTEUR : LES CARTES ET LES CLANS (2026-12-22, branche essai/cartes3)
+=========================================================================================
+Le troisieme testeur aveugle (D3, D6, D9, D12 de son rapport). Une cause commune : la
+carte et la fiche lisaient un autre calcul que la regle (le choix prevu sans la
+situation ; l'attachement de la-bas sans la regle de la-bas ; une carte de bonheur sur
+un compteur a part). Ici, chaque texte lit la regle.
+
+9.1 Le choix d'office est le plus prudent DANS LA SITUATION (events.default_index)
+  Cause : il ne servait que si le choix prevu etait ferme ; le choix prevu (ai) ne
+  regarde pas la famine ni le clan qu'une marche eloigne. Maintenant, tous les choix
+  ouverts sont ranges par option_risk : les morts et les partis (au pire, puis en
+  moyenne), la faim que des vivres depenses ou des bouches feraient au creux
+  (food_room : villages.food_low pour un village, la prevision pour une bande), une
+  marche qui fait passer un clan sous chiefs.FAITHFUL (ses gens comptent comme partis)
+  ou qui l'affame la-bas, puis le prix ; a egalite, le choix prevu. Le Journal dit
+  pourquoi : « Décidé d'office (La fièvre au village) : Un cinquième du village part
+  camper au loin. Plus prudent que « Veiller et nourrir les malades » (...) ».
+  La carte tenue en pause relit son choix d'office quand les vivres changent
+  (render_panels._event_reading).
+  Les cas du rapport : la fievre du clan, « Fuir » n'est plus fait d'office quand il
+  fait partir le clan ; la famille errante en famine : « Les renvoyer » ; la fievre au
+  village en disette : camper ; le grand troupeau : « Le laisser passer » (la chasse :
+  25 % de 1 a 2 morts) ; « Un clan veut son village » sans reponse : il reste
+  (clan_garde) ; les colporteurs : voir 9.2. Un essai parcourt tout le catalogue.
+9.2 Les annonces qui mentent (D9, D12)
+  - Le grand troupeau : la nouvelle dit « +20 vivres (la réserve est pleine) ».
+  - Les colporteurs ne viennent que si le grenier a du grain de trop (grain_spare :
+    la regle de vente du grenier, grain._can_give) ; venus, leurs choix se ferment s'il
+    n'en a plus. N0224 « pas de ligne de resultat » : elle existe (ancien code aussi),
+    au-dessus de « Décidé d'office » dans le Journal.
+  - « Une récolte magnifique » : seulement l'annee de la plus grande recolte du
+    village (record_harvest, son histoire).
+  - Les jeunes : « Les jeunes veulent leur clan », « Un nouveau clan est né, à côté du
+    vôtre » : le texte dit ce que fait l'effet.
+  - Une marche promise dit ce qu'elle fait au clan (events.heart_chips), juste apres la
+    marche : « 15 lieues du village (ici 4) · attachement vers 59 (ici 94) · il
+    préparera son départ » ; la nouvelle et le Journal le redisent. L'attachement
+    promis est celui qu'il atteindra en y vivant (chiefs.steady_at : sa presence fait
+    le coeur des terres ; joue : la carte disait 44, le clan s'est tenu a 59).
+  - Joue (2026-12-22) : « Garder les semences : Rien de plus », puis 6 morts de faim.
+    La carte dit « il manquera 2 sem. de vivres avant la récolte » (effet muet lean),
+    et « Manger » dit « +600 vivres · pas de champs au printemps ».
+9.3 Les clans (D6)
+  - « Le chef vit au village » a une borne : chiefs.HEART_MAX 40 (90 avant ; 24 pres
+    d'un village), dite tant qu'elle grandit : « (au plus −40) ». Avant : -54 a l'an 20.
+  - Un clan qui part est dit baisser : la tendance lit la cible a la longue
+    (chiefs.target_later, render_panels.clan_trend) : plus de « monte vers 100 ; il
+    part dans environ 12 ans ».
+  - « depuis 10 ans » pour un clan ne 27 semaines plus tot : Band.born (la
+    scission), chiefs.apart_words.
+  - « 9 lieues de marche » : la pastille nomme le village (« Anmae : 116 → 166
+    habitants », « 9 lieues d'ici »).
+  - Une regle avant et apres le village : sous 60 il prepare son depart, sous 40 il
+    n'obeit plus (chiefs.LEAVE, 20, supprime) ; avant le village, pret, il pose « Le
+    clan veut partir » ; sans reponse, il reste. L'IA honore ses clans des qu'ils
+    preparent leur depart (chiefs.AI_HONOR_READY 10). La carte posee, sa ligne de
+    Tribu ne dit plus « 1 mois », et la colonne ne la redit pas (chiefs.asked).
+9.4 Mesure : le monde (graine 23, joueur immobile, 20 ans), gens / peuples / villages
+                 an 8           an 14          an 18          an 20          an 21
+    avant      1570/18/0     2658/23/7     3379/37/22     3888/49/38     4208/50/44
+    1er essai  1541/24/0     2793/30/3     3547/32/13     3967/40/19     4191/45/24
+    retenu     1549/20/0     2718/25/3     3436/37/20     3939/44/29     4150/46/32
+  Le premier essai (la regle avant le village, l'IA honorant a 50) faisait partir les
+  clans de l'IA avant leur village : moitie moins de villages. Les variantes : HEART_MAX
+  90, 23 villages a l'an 20 ; l'ancienne regle avant le village, 29 ; l'IA qui honore
+  a 10, 29 (retenu : la regle reste une).
+  Graine 11, de meme :
+    avant      1567/18/0     2566/20/2     3456/29/20     3891/36/29     4184/43/34
+    retenu     1555/20/0     2643/29/5     3451/35/20     4075/44/33     4288/49/39
+  Une graine en perd, l'autre en gagne : l'ecart est celui du hasard d'une partie.
+9.5 Comment c'est verifie
+  - tests/test_troisieme_testeur.py (16 essais, tous echouent sur l'ancien code) ; les
+    fichiers voisins passent (340 essais).
+  - Joue dans l'outil pilote (APPDATA isole, 1536 x 864) sur une copie de la partie
+    neuve du testeur (an 20) : le grand troupeau (les pastilles, le choix d'office, le
+    suivre : la nouvelle, le Journal, Tribu un an plus tard : 59 a 15 lieues, « il part
+    dans environ 3 ans ») ; « Manger les semences ? » ; et une partie avant le village
+    faite pour l'essai (an 4, un clan a 45) : l'alerte, la ligne de Tribu, la carte
+    « Le clan veut partir », son choix d'office, « Les retenir par des présents » :
+    « le clan reste », 88 fidele, baisse vers 69.
+  - Pas joue : l'exe ; un testeur qui ne connait pas le code.
+9.6 Ce qui reste imparfait
+  - Le monde : 29 villages a l'an 20 (38 avant) a la graine 23 ; 33 (29) a la 11.
+  - Le choix d'office compte les morts qu'un choix AJOUTE, pas la faim qu'il evite
+    (manger les semences) ; le cout de demain n'y est que par son prix.
+  - Joue : Anmae a eu 6 morts de faim a l'an 21, semences gardees d'office (le grenier :
+    une autre branche).
+  - La nouvelle courte (a l'ecran) ne dit pas l'attachement ; le Journal le dit.
+  - Carte tenue : les lieux promis restent ceux de l'ouverture ; seul le choix d'office
+    est relu.
+  - Une carte grave dure 4 s a la vitesse 5 (non traite ici).
+
+
 10. APRES LE TROISIEME TESTEUR : LE VILLAGE ET LES NAISSANCES (2026-12-21)
 -------------------------------------------------------------------------
 Le rapport : _testeurs/demographie/aveugle3/RAPPORT.txt (D4, D5, D10, D11, D13).
