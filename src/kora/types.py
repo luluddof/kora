@@ -146,8 +146,8 @@ class Band:
     # Clan : les chefs des clans reunis (anciens) ; groupe pas encore soude.
     notables: list["Person"] = field(default_factory=list, metadata={"decode": _people})
     welded_until: int = 0
-    # Clan nomade d'un peuple fixe : ou il en est de son depart (0 a 100 ; il
-    # n'avance que sous chiefs.FAITHFUL d'attachement) ;
+    # Clan nomade : ou il en est de son depart (0 a 100 ; il n'avance que sous
+    # chiefs.FAITHFUL d'attachement, avant comme apres le premier village) ;
     # a 100 dans un monde plein, la semaine depuis laquelle il attend une
     # place (-1 : il n'attend pas ; le plus ancien part le premier, releve.py).
     # Et la semaine ou il a quitte le village (ou rejoint ce peuple) : c'est
@@ -156,6 +156,10 @@ class Band:
     autonomy: float = 0.0
     waits_since: int = -1
     apart: int = -1
+    # La semaine ou ce clan est ne d'une scission (chiefs.on_split ; -1 : un
+    # clan du debut, ou d'une ancienne partie) : « vit à l'écart du village
+    # depuis 6 mois », pas depuis l'age de son pere (chiefs.apart_words).
+    born: int = -1
     # QUI SONT SES GENS (population.py, la seule porte) : combien par age
     # (males[a], females[a] : ceux de a ans, donc nes la meme annee) ; vides :
     # la structure ordinaire. `population` en est toujours la somme. Et ses

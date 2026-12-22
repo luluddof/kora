@@ -130,13 +130,38 @@ def _loyalty_bar(r, x, y, w, value, tint):
     theme.bar(r.screen, (x, y, w, 9), max(0.0, min(100.0, value)) / 100.0, tint, marks=(chiefs.OBEY / 100.0, chiefs.FAITHFUL / 100.0))
 
 
-# La regle, au bas de l'onglet : un peuple nomade, un peuple fixe.
-RULE = "Obéit à 40 et plus · indocile de 20 à 40 · sous 20, le clan peut partir. Le chef à 3 lieues : +10 par mois."
+# La regle, au bas de l'onglet : UNE SEULE, avant comme apres le premier
+# village (2026-12-21, le troisieme testeur : « sous 20, le clan peut partir »
+# avant, « sous 60, il prepare son depart » apres, deux echelles pour une
+# jauge) ; avant le village, le chef court encore les clans.
 # Pas « à 60 et plus, il ne part pas » (2026-12-21, le deuxieme testeur : a cote
 # de « attachement 65 : il part dans 9 mois », deux verites qui se contredisent :
 # l'attachement baisse). Ce qui se passe SOUS chaque borne ; le reste, le but
 # vers lequel il va, est a la ligne du clan.
-RULE_SETTLED = "L'attachement change chaque mois · sous 60, un clan prépare son départ · sous 40, il n'obéit plus."
+RULE_SETTLED = (
+    f"L'attachement change chaque mois · sous {chiefs.FAITHFUL:.0f}, un clan prépare son départ · "
+    f"sous {chiefs.OBEY:.0f}, il n'obéit plus."
+)
+RULE = (
+    f"Sous {chiefs.FAITHFUL:.0f}, un clan prépare son départ · sous {chiefs.OBEY:.0f}, il n'obéit plus · "
+    f"le chef à {francais.lieues(chiefs.VISIT_RANGE)} d'un clan : +{chiefs.VISIT_GAIN:.0f} par mois."
+)
+
+
+def clan_trend(state, band) -> tuple[str, dict]:
+    """La ligne d'un clan dans l'onglet Tribu : OU IL VA A LA LONGUE
+    (chiefs.target_later), dans quel sens, et quand il part : « Clan d'Ilta :
+    attachement 65, baisse vers 30 ; il part dans 9 mois » (2026-12-21, le
+    troisieme testeur : « 97, monte vers 100 ; il part dans environ 12 ans » :
+    le but d'aujourd'hui taisait la raison qui grandit) ; et clan_view."""
+    who = band.leader.name if band.leader is not None else f"bande {band.id}"
+    target = chiefs.target_later(state, band)
+    clan = chiefs.clan_view(state, band)
+    way = "baisse vers" if target < clan["loyalty"] - 0.5 else "monte vers" if target > clan["loyalty"] + 0.5 else "reste à"
+    head = f"Clan {francais.de(who)} : attachement {clan['loyalty']:.0f}, {way} {target:.0f}"
+    if clan["when"]:
+        head += f" ; il {clan['when']}"
+    return head, clan
 
 
 def tribe_alert(state) -> bool:
@@ -400,14 +425,7 @@ def draw_tribe(r, state, layout, ui) -> None:
         for tip in ui.pop("_tips", []):
             _tooltip(r, *tip)
         return
-    who = band.leader.name if band.leader is not None else f"bande {band.id}"
-    target = chiefs.loyalty_target(state, band)
-    clan = chiefs.clan_view(state, band)
-    # OU IL VA, dans quel sens : « 65, baisse vers 30 ; il part dans 9 mois ».
-    way = "baisse vers" if target < clan["loyalty"] - 0.5 else "monte vers" if target > clan["loyalty"] + 0.5 else "reste à"
-    head = f"Clan {francais.de(who)} : attachement {clan['loyalty']:.0f}, {way} {target:.0f}"
-    if clan["when"]:
-        head += f" ; il {clan['when']}"
+    head, clan = clan_trend(state, band)
     _text(r, r.small, r._fit(r.small, head, bw - 130), theme.RISK_COLORS[clan["risk"]] if clan["risk"] >= 2 else TEXT, bx + 18, dy + 8)
     if band.leader is not None and band.leader.traits:
         tr = " · ".join(chiefs.TRAITS[t].name for t in band.leader.traits if t in chiefs.TRAITS)
@@ -831,9 +849,23 @@ def _event_reading(r, state, inst) -> tuple[list, int]:
     memo = getattr(r, "_event_reading", None)
     held = memo is not None and getattr(r, "card_held", False) and memo[0][0] == inst.uid
     if memo is None or (memo[0] != key and not (held and memo[3] == events.locks(state, inst))):
-        opts = events.options_for(state, inst)
-        memo = r._event_reading = (key, opts, events.default_index(state, inst, opts), events.locks(state, inst))
+        # Les choix et le choix d'office d'une meme lecture (les lieux promis
+        # ne se cherchent qu'une fois : events.read_with).
+        opts, marches, k = events.read_with({}, _read_card, state, inst)
+        memo = r._event_reading = (key, opts, k, events.locks(state, inst), marches, state.tick_count)
+    elif memo[0] != key and len(memo) > 5 and memo[5] != state.tick_count:
+        # Tenue, la lecture garde ses pastilles ; LE CHOIX D'OFFICE, LUI, SUIT
+        # LA SITUATION chaque semaine (2026-12-21 : il depend des vivres, que
+        # events.locks ne voit pas), avec les marches de la lecture.
+        k = events.default_index(state, inst, memo[1], memo[4])
+        memo = r._event_reading = (*memo[:2], k, memo[3], memo[4], state.tick_count)
     return memo[1], memo[2]
+
+
+def _read_card(state, inst) -> tuple:
+    opts = events.options_for(state, inst)
+    marches = events.office_marches(state, inst)
+    return opts, marches, events.default_index(state, inst, opts, marches)
 
 
 def office_said(r, state, inst) -> str:

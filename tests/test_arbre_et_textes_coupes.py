@@ -265,7 +265,7 @@ def test_the_lexicon_says_the_true_numbers():
     r = lexique.define("renommee")
     assert str(battle.RENOWN_STEP) in r and str(events.RIVAL_RENOWN) in r
     a = lexique.define("attachement")
-    assert f"{chiefs.LEAVE:.0f}" in a and f"{chiefs.OBEY:.0f}" in a
+    assert f"{chiefs.FAITHFUL:.0f}" in a and f"{chiefs.OBEY:.0f}" in a
     assert lexique.find("renommée du chef +5, attachement +10") == ("renommee", "attachement")
     assert lexique.find("Stabilité de vos villages : +3") == ("stabilite",)
     assert lexique.find("Emprise du chef : 20 lieues") == ("emprise",)

@@ -41,7 +41,7 @@ from src.kora.gamestate import PLAYER_TRIBE_ID, note
 from src.kora.types import Hex, Season, stay_order
 from src.kora.vision import vision_of
 from src.kora import bands as _bands
-from src.kora import chiefdom, chiefs, confed, diplo, draws, familles, goods, places, population, sites, systems, tech, villages
+from src.kora import chiefdom, chiefs, confed, diplo, draws, familles, goods, grain, places, population, sites, systems, tech, villages
 from src.kora.bands import gain_prestige, max_bands_of, set_goto, split_band, stock_max, tribe_band_count
 from src.kora.path import MOVE_POINTS_PER_WEEK, astar, astar_steps, search_limits
 from src.kora.peoples import civ_of
@@ -377,6 +377,22 @@ def _cond_stock_ge(state, inst, tribe, band, *args) -> bool:
     return band.stock >= args[0] * band.population
 
 
+def _cond_grain_spare(state, inst, tribe, band, *args) -> bool:
+    """Le village a du grain de trop, args[0] semaines par personne : ce qu'il
+    vendrait (grain._can_give : jamais son creux sous ce qu'il lui faut)."""
+    return bool(band.village) and grain._can_give(state, band) >= args[0] * band.population
+
+
+def _cond_record_harvest(state, inst, tribe, band, *args) -> bool:
+    """La derniere recolte du village est la plus grande de sa memoire
+    (VillageData.history) : « jamais on n'a vu pareille récolte »."""
+    site = places.site_of(state, band)
+    history = list(getattr(getattr(site, "data", None), "history", None) or [])
+    if not history or history[-1][1] <= 0:
+        return False
+    return all(history[-1][1] >= crop for _year, crop in history[:-1])
+
+
 def _cond_pop_ge(state, inst, tribe, band, *args) -> bool:
     return band.population >= args[0]
 
@@ -527,6 +543,8 @@ _BAND_CONDITIONS = {
     "terrain": _cond_terrain,
     "stock_lt": _cond_stock_lt,
     "stock_ge": _cond_stock_ge,
+    "grain_spare": _cond_grain_spare,
+    "record_harvest": _cond_record_harvest,
     "pop_ge": _cond_pop_ge,
     "pop_lt": _cond_pop_lt,
     "winter_long": _cond_winter_long,
@@ -874,10 +892,11 @@ def _eff_goto_far(state, inst, tribe, band, *args) -> None:
     # "vers", "ou").
     if tribe.is_player:
         target = _far_of(state, band, args[0], args[1])
+        heart = heart_words(state, inst, target) if target is not None else ""
         if target is not None and set_goto(state, band.id, target["hex"], max_nodes=target["max_nodes"], max_cost=target["max_cost"]):
             h = target["hex"]
             inst.data["vers"] = f"{h.q},{h.r}"
-            inst.data["ou"] = far_words(target)
+            inst.data["ou"] = far_words(target) + heart
         return
     spot = _far_spot(state, band, args[0], args[1])
     if spot is not None and set_goto(state, band.id, spot, max_nodes=FAR_LIMITS[0], max_cost=FAR_LIMITS[1]):
@@ -892,8 +911,9 @@ def _eff_goto_warm(state, inst, tribe, band, *args) -> None:
     if target is None:
         return
     h = target["hex"]
+    heart = heart_words(state, inst, target)
     if set_goto(state, band.id, h, max_nodes=target["max_nodes"], max_cost=target["max_cost"]):
-        inst.data["soleil"] = warm_words(target)
+        inst.data["soleil"] = warm_words(target) + heart
         inst.data["vers"] = f"{h.q},{h.r}"
 
 
@@ -953,6 +973,40 @@ def _eff_seed_pct(state, inst, tribe, band, *args) -> None:
 
 def _eff_eat_seed(state, inst, tribe, band, *args) -> None:
     inst.data["butin"] = int(villages.eat_seed(state, band))
+
+
+def _eff_lean(state, inst, tribe, band, *args) -> None:
+    """Rien ne change : le grenier reste trop court (lean_chips le dit)."""
+
+
+def _village_low(state, band) -> float | None:
+    """Le creux du village de cette bande (villages.food_low), en semaines."""
+    site = places.site_of(state, band) if band is not None and band.village else None
+    return None if site is None else villages.food_low(state, site, band)[1]
+
+
+def lean_chips(state, inst, tribe, band, *args) -> list:
+    """CE QUE COUTE DE NE RIEN FAIRE (joue, 2026-12-22 : « Garder les
+    semences : Rien de plus », puis 6 morts de faim au village) : « il
+    manquera 3 sem. de vivres avant la récolte »."""
+    low = _village_low(state, band)
+    if low is None:
+        return []
+    return [Chip(f"{villages.weeks_left(low)} avant la récolte", "perte" if low < 0 else "neutre", "vivres")]
+
+
+def eat_seed_chips(state, inst, tribe, band, *args) -> list:
+    """Manger les semences : combien de vivres, et ce que ca coute (la
+    pastille ne disait que le cout)."""
+    site = places.site_of(state, band) if band is not None and band.village else None
+    seed = int(site.data.seed) if site is not None else 0
+    out = [Chip(f"+{seed} vivres", "gain", "vivres")] if seed > 0 else []
+    return out + [Chip("pas de champs au printemps", "perte", "ble")]
+
+
+# Les pastilles que le moteur donne lui-meme a un effet (avant celles des
+# systemes : EVENT_CHIPS).
+_OWN_CHIPS = {"lean": lean_chips, "eat_seed": eat_seed_chips}
 
 
 def _eff_burn(state, inst, tribe, band, *args) -> None:
@@ -1015,6 +1069,7 @@ _BAND_EFFECTS = {
     "stock_pct": _eff_stock_pct,
     "seed_pct": _eff_seed_pct,
     "eat_seed": _eff_eat_seed,
+    "lean": _eff_lean,
     "burn": _eff_burn,
     "steal_cache": _eff_steal_cache,
 }
@@ -2169,6 +2224,7 @@ def _require_text(cond) -> str:
         "not_chief_band": "Pas pour la bande du chef",
         "chief_band": "Seulement pour la bande du chef",
         "stock_ge": f"Il faut {francais.nombre(args[0], 'semaine') if args else 'des semaines'} de vivres",
+        "grain_spare": "Le grenier n'a pas de grain de trop",
         "can_split": "Trop de bandes déjà",
         "knows": "Il faut un savoir",
         "can_sortie": "Il faut des hommes à lever",
@@ -2223,6 +2279,7 @@ EFFECT_TEXT = {
     "stock_pct": lambda a: f"{round(a[0] * 100)} % du grenier" if a[0] < 0 else f"+{round(a[0] * 100)} % au grenier",
     "seed_pct": lambda a: f"{round(a[0] * 100)} % des semences",
     "eat_seed": lambda a: "on mange les semences : pas de champs au printemps",
+    "lean": lambda a: "le grenier ne tiendra pas jusqu'à la récolte",
     "burn": lambda a: "la prochaine récolte sera maigre",
     "good": lambda a: f"+{a[1]} {_good_name(a[0])} à la réserve du peuple",
     "craft_bonus": lambda a: f"+{a[0]} de chaque bien que fait le village",
@@ -2271,7 +2328,7 @@ def extras(attr: str) -> dict:
 def _system_chips(state, inst, effect):
     """Les pastilles qu'un systeme donne a son effet (EVENT_CHIPS) ; None : il
     n'en donne pas."""
-    fn = extras("EVENT_CHIPS").get(effect[0])
+    fn = _OWN_CHIPS.get(effect[0]) or extras("EVENT_CHIPS").get(effect[0])
     tribe, band = state.tribes.get(inst.tribe_id), _band(state, inst)
     if fn is None or tribe is None or band is None:
         return None
@@ -2482,13 +2539,15 @@ def _said(state, inst, effect, chip: bool = False) -> str:
             cost = f", environ {francais.nombre(target['dead_walk'], 'mort')} en route" if target.get("dead_walk") and not chip else ""
             # Un clan, une troupe : leur mot (bands.unit_word ; joue le
             # 2026-12-10, tour 7 : "la bande part" pour le clan d'Urraur).
-            return f"{_bands.unit_word(state, _band(state, inst))[0]} part {warm_words(target)}{cost}"
+            heart = "" if chip else heart_words(state, inst, target)
+            return f"{_bands.unit_word(state, _band(state, inst))[0]} part {warm_words(target)}{cost}{heart}"
     tribe = state.tribes.get(inst.tribe_id)
     band = _band(state, inst)
     if kind == "goto_far" and band is not None and tribe is not None and tribe.is_player:
         target = _far_of(state, band, effect[1], effect[2])
         if target is not None:
-            return f"{_bands.unit_word(state, band)[0]} {far_said(target)}"
+            heart = "" if chip else heart_words(state, inst, target)
+            return f"{_bands.unit_word(state, band)[0]} {far_said(target)}{heart}"
     if kind == "split" and len(effect) >= 3 and band is not None and tribe is not None and tribe.is_player:
         target = _far_of(state, band, effect[1], effect[2], SPLIT_LIMITS, split=True)
         if target is not None:
@@ -2564,6 +2623,59 @@ def march_chips(target: dict, kind: str) -> list:
         out.append(Chip(f"−{target['dead_walk']} morts en route", "perte", "danger"))
     out.extend(winter_chips(target))
     return out
+
+
+def village_away(state, band, where) -> int | None:
+    """Les lieues de `where` (une case, une bande) au plus proche village du
+    peuple de cette bande ; None : il n'en a pas."""
+    near = [points.lieux(state.world, where, b) for b in state.bands.values() if b.village and b.tribe_id == band.tribe_id and b.population > 0]
+    return min(near) if near else None
+
+
+def heart_chips(state, inst, target: dict) -> list:
+    """CE QU'UNE MARCHE COUTE A UN CLAN (2026-12-21, le troisieme testeur :
+    « Fuir », la carte n'annoncait que -72 vivres ; le clan est alle a 9
+    lieues du village, son attachement est tombe de 100 a 51) : « 9 lieues
+    du village (ici 2) », et l'attachement ou il se tiendra la-bas, a la
+    longue (heart_of) : « attachement vers 51 (ici 100) », rouge s'il baisse,
+    « il préparera son départ » s'il passe sous chiefs.FAITHFUL."""
+    band = _band(state, inst)
+    if band is None:
+        return []
+    out = []
+    far = village_away(state, band, target["hex"])
+    if far is not None:
+        here = village_away(state, band, band)
+        tone = "perte" if far > here else "gain" if far < here else "neutre"
+        out.append(Chip(f"{francais.lieues(far)} du village (ici {here})" if far else "au village", tone, "village"))
+    heart = heart_of(state, inst, target)
+    if heart is not None:
+        there, here_l = round(heart[0]), round(heart[1])
+        if there != here_l:
+            tone, arrow = _versus(there, here_l)
+            out.append(Chip(f"attachement vers {there} (ici {here_l})", tone, "chef", arrow))
+        if heart[0] < chiefs.FAITHFUL <= heart[1]:
+            out.append(Chip("il préparera son départ", "perte", "danger"))
+    return out
+
+
+def heart_words(state, inst, target: dict | None) -> str:
+    """La meme chose en mots, pour la bulle et la nouvelle : « ; à 9 lieues
+    du village, son attachement ira vers 51 (100 aujourd'hui) : il préparera
+    son départ » ; "" : rien ne change."""
+    band = _band(state, inst)
+    heart = heart_of(state, inst, target)
+    if band is None or heart is None:
+        return ""
+    there, here = round(heart[0]), round(heart[1])
+    far = village_away(state, band, target["hex"])
+    where = f"à {francais.lieues(far)} du village, " if far else ""
+    if there == here:
+        return f" ; {where}son attachement restera à {here}" if where else ""
+    said = f" ; {where}son attachement ira vers {there} ({here} aujourd'hui)"
+    if heart[0] < chiefs.FAITHFUL <= heart[1]:
+        said += ", et il préparera son départ"
+    return said
 
 
 def winter_chips(target: dict) -> list:
@@ -2645,7 +2757,13 @@ def summary_chips(state, inst, opt: Option) -> list[tuple[str, str]]:
             if march is not None and not void_reason(state, inst, e):
                 if march[0] == "split":
                     out.append(Chip(f"un clan de {march[1]['need']}", "neutre", "scinder"))
-                out.extend(march_chips(march[1], march[0]))
+                # Le depart du clan juste apres la marche (joue, la carte du
+                # troupeau : « il préparera son départ », la 7e pastille,
+                # tombait derriere « … » ; l'hiver la-bas se lit ensuite).
+                walk = march_chips(march[1], march[0])
+                cut = 2 if march[1].get("dead_walk") else 1
+                heart = heart_chips(state, inst, march[1]) if march[0] != "split" else []
+                out.extend(walk[:cut] + heart + walk[cut:])
                 continue
             own = _system_chips(state, inst, e)
             if own is not None:
@@ -3029,6 +3147,11 @@ def _apply_counted(state, inst, effect, tribe, got: dict) -> None:
     what = _TALLIED.get(effect[0])
     before = _tally(state, tribe, what) if what is not None else 0.0
     gens = population.year_row(state, tribe.id)
+    gain = food_gain(state, inst, effect) if effect[0] in FOOD_KINDS and len(effect) > 1 and effect[1] > 0 else None
+    if gain is not None and gain[0] < FOOD_ENOUGH * gain[1]:
+        # La reserve n'a pas tout pris : la nouvelle le dit (le troisieme
+        # testeur : « +72 vivres » annonce, « +14 » recu, sans un mot).
+        got["plein"] = True
     apply(state, inst, effect)
     if what is not None:
         got[what] = got.get(what, 0.0) + _tally(state, tribe, what) - before
@@ -3051,7 +3174,7 @@ def _tally_words(got: dict, text: str) -> str:
             continue
         sign = "+" if d > 0 else "−"
         if what == "vivres":
-            out.append(f"{sign}{n} vivres")
+            out.append(f"{sign}{n} vivres" + (" (la réserve est pleine)" if d > 0 and got.get("plein") else ""))
         elif what == "morts":
             out.append(francais.nombre(n, "mort"))
         elif what == "partis":
@@ -3099,10 +3222,15 @@ def choose(state, uid: int, index: int, memo: dict | None = None) -> str:
 
 # LE CHOIX D'OFFICE (2026-12-21, le deuxieme testeur : la carte disait « le
 # choix 1 sera fait d'office », les vivres ont manque, et le jeu a fait le choix
-# 2, 30 % de risque de 16 morts, quand le 3 en coutait 4). Le choix prevu
-# (Option.ai) s'il se prend encore ; sinon LE PLUS PRUDENT des choix ouverts :
-# le moins de morts au pire, puis en moyenne, puis le moins de partis, puis le
-# moins cher (toll) ; jamais le suivant de la liste.
+# 2, 30 % de risque de 16 morts, quand le 3 en coutait 4) : jamais le suivant
+# de la liste. C'EST LE PLUS PRUDENT DES CHOIX OUVERTS, DANS LA SITUATION
+# (2026-12-21, le troisieme testeur : d'office « Veiller et nourrir », 300
+# vivres et 6 morts pendant une disette, quand le choix 3 coutait 4 morts et
+# aucun vivre ; « Les accueillir », 73 vivres quand il en restait 73 ;
+# « Grande chasse », deux fois, et deux fois un mort ; « Qu'ils partent en
+# freres », 31 personnes perdues) : le moins de gens perdus au pire (morts et
+# partis, option_risk), puis en moyenne, puis le moins de morts ; a egalite,
+# le choix prevu (Option.ai) ; puis le moins cher (toll).
 
 
 def _lost(a, i: int = 0) -> float:
@@ -3177,9 +3305,150 @@ def option_toll(state, inst, opt: Option) -> tuple[float, float, float, float]:
     return base[0] + worst, base[0] + mean[0], base[1] + mean[1], base[2] + mean[2]
 
 
-def default_index(state, inst, opts: list | None = None) -> int:
+def food_room(state, inst) -> dict | None:
+    """CE QUE LA BANDE DE LA CARTE PEUT DEPENSER SANS MANQUER : {"spare" : les
+    vivres au-dessus de TIGHT_WEEKS semaines au plus bas d'ici la recolte (un
+    village : villages.food_low) ou la fin de sa saison maigre (une bande :
+    bands.forecast) ; negatif : il en manque deja ; "weeks" : les semaines
+    jusqu'a ce creux ; "eat" : ce qu'une personne mange par semaine} ; None :
+    pas de bande."""
+    band = _band(state, inst)
+    if band is None or band.population <= 0 or band.kind == "armee":
+        return None
+    tight = _bands.TIGHT_WEEKS
+    if band.village:
+        site = places.site_of(state, band)
+        if site is None:
+            return None
+        at, low = villages.food_low(state, site, band)
+        return {"spare": (low - tight) * band.population, "weeks": max(1, at), "eat": 1.0}
+    prov = _bands.forecast(state, band)
+    need = max(1.0, prov["need"])
+    return {"spare": (_bands.margin_weeks(prov) - tight) * need, "weeks": max(1, prov.get("low_at") or 1), "eat": need / max(1, band.population)}
+
+
+def _spent(band, effect) -> float:
+    """Les vivres que cet effet prend a la reserve de la bande (0 : aucun)."""
+    kind, *a = effect
+    if kind in ("stock", "stock_all", "stock_near") and a and a[0] < 0:
+        return min(band.stock, -a[0] * band.population)
+    if kind == "stock_pct" and a and a[0] < 0:
+        return band.stock * min(1.0, -a[0])
+    return 0.0
+
+
+def _mouths(effect) -> int:
+    """Ceux qui arrivent (et mangent) avec cet effet."""
+    kind, *a = effect
+    return max(a) if kind == "pop" and a and a[0] > 0 else 0
+
+
+def hunger_dead(room: dict | None, spent: float, mouths: int = 0) -> float:
+    """LES MORTS QUE DES VIVRES DEPENSES FERAIENT : ce qui passe sous ce qu'il
+    faut (room["spare"]) compte comme la faim le compte (population.
+    FAMINE_RATE par vivre qui manque, un mort au moins) ; ceux qui arrivent
+    mangent jusqu'au creux."""
+    if room is None:
+        return 0.0
+    over = spent + mouths * room["weeks"] * room["eat"] - max(0.0, room["spare"])
+    if over < 1.0:
+        return 0.0
+    return max(1.0, population.FAMINE_RATE * over)
+
+
+def march_risk(state, inst, opt: Option) -> dict:
+    """CE QUE COUTENT LES MARCHES PROMISES D'UN CHOIX (ses effets surs ; les
+    issues n'en ont pas) : {"walk" : les morts en route (bands.forecast,
+    « -4 morts en route ») et ceux de la faim la-bas, s'il y manque plus de
+    vivres qu'ici (far_target "short" ; le troisieme testeur : « Fuir », puis
+    -14 en hiver), "drift" : les gens d'un clan qu'elle eloigne au
+    point qu'il preparera son depart (son attachement a la longue la-bas sous
+    chiefs.FAITHFUL, ici non : heart_of), "cost" : l'attachement qu'il perd,
+    au cout}. Lit le lieu promis (_far_of, _warm_of : la lecture de la carte
+    le garde)."""
+    out = {"walk": 0.0, "drift": 0.0, "cost": 0.0}
+    band = _band(state, inst)
+    for effect in opt.effects:
+        if effect[0] not in ("goto_far", "goto_warm"):
+            continue
+        march = _march_of(state, inst, effect)
+        if march is None:
+            continue
+        out["walk"] += float(march[1].get("dead_walk") or 0)
+        worse = float(march[1].get("short") or 0) - float(march[1].get("here_short") or 0)
+        if worse >= 1.0:
+            out["walk"] += max(1.0, population.FAMINE_RATE * worse)
+        heart = heart_of(state, inst, march[1])
+        if heart is None:
+            continue
+        there, here = heart
+        if there < chiefs.FAITHFUL <= here:
+            out["drift"] = float(band.population)
+        out["cost"] += max(0.0, here - there) / 10.0
+    return out
+
+
+def heart_of(state, inst, target: dict | None) -> tuple[float, float] | None:
+    """(l'attachement la-bas, ici) d'un clan que cette marche emmene, a la
+    longue (chiefs.steady_at) ; None : pas un clan (la bande du chef, un
+    village, une troupe)."""
+    band = _band(state, inst)
+    if band is None or target is None or not chiefs.gains_autonomy(state, band):
+        return None
+    return chiefs.steady_at(state, band, target["hex"]), chiefs.steady(state, band)
+
+
+def office_marches(state, inst) -> list[dict] | None:
+    """Les march_risk de tous les choix d'une carte (dans sa lecture : les
+    lieux promis y sont deja) ; l'ecran les garde avec elle."""
+    ev = EVENTS.get(inst.event_id)
+    if ev is None or ev.special:
+        return None
+    return [march_risk(state, inst, opt) for opt in ev.options]
+
+
+def option_risk(state, inst, opt: Option, room: dict | None = None, march: dict | None = None) -> dict:
+    """CE QU'UN CHOIX RISQUE DANS LA SITUATION : {"lost" : les gens perdus au
+    pire (morts et partis), "mean" : en moyenne, "dead" : les morts au pire,
+    "hunger" : ceux de la faim au pire, "drift" : un clan eloigne qui
+    preparera son depart, "cost"}. Chaque chemin (les effets surs, puis
+    chaque issue) : ses morts et ses partis (toll), la faim que ses vivres
+    depenses feraient (hunger_dead, room : food_room), et ses marches
+    (march_risk)."""
+    band = _band(state, inst)
+    if march is None:
+        march = march_risk(state, inst, opt)
+    sure = [toll(state, inst, e) for e in opt.effects]
+    spent = sum(_spent(band, e) for e in opt.effects) if band is not None else 0.0
+    mouths = sum(_mouths(e) for e in opt.effects)
+    paths = []
+    if opt.outcomes:
+        odds = [_chance(state, inst, o) for o in opt.outcomes]
+        total = sum(odds) or 1.0
+        paths = [(o.effects, w / total) for o, w in zip(opt.outcomes, odds) if w > 0]
+    paths = paths or [((), 1.0)]
+    base = [sum(t[i] for t in sure) for i in range(3)]
+    worst = {"lost": 0.0, "dead": 0.0, "hunger": 0.0}
+    mean = cost = 0.0
+    for extra, w in paths:
+        tolls = [toll(state, inst, e) for e in extra]
+        dead = base[0] + sum(t[0] for t in tolls) + march["walk"]
+        gone = base[1] + sum(t[1] for t in tolls) + march["drift"]
+        more = sum(_spent(band, e) for e in extra) if band is not None else 0.0
+        hunger = hunger_dead(room, spent + more, mouths + sum(_mouths(e) for e in extra))
+        dead += hunger
+        worst["lost"] = max(worst["lost"], dead + gone)
+        worst["dead"] = max(worst["dead"], dead)
+        worst["hunger"] = max(worst["hunger"], hunger)
+        mean += w * (dead + gone)
+        cost += w * (base[2] + sum(t[2] for t in tolls))
+    return {**worst, "mean": mean, "drift": march["drift"], "cost": cost + march["cost"]}
+
+
+def default_index(state, inst, opts: list | None = None, marches: list | None = None) -> int:
     """Le choix fait d'office s'il se faisait maintenant ; opts : les options
-    deja lues (options_for ou light_options)."""
+    deja lues (options_for ou light_options) ; marches : leurs march_risk deja
+    lus (office_marches)."""
     ev = EVENTS.get(inst.event_id)
     if opts is None:
         opts = light_options(state, inst)
@@ -3189,9 +3458,37 @@ def default_index(state, inst, opts: list | None = None) -> int:
     if ev is None or ev.special:
         return choices[0]
     wanted = planned_index(ev)
-    if wanted in choices:
-        return wanted
-    return min(choices, key=lambda i: (option_toll(state, inst, ev.options[i]), -ev.options[i].ai, i))
+    if len(choices) == 1:
+        return choices[0]
+    room = food_room(state, inst)
+    risks = {i: option_risk(state, inst, ev.options[i], room, marches[i] if marches else None) for i in choices}
+
+    def key(i):
+        r = risks[i]
+        return (round(r["lost"], 2), round(r["mean"], 2), round(r["dead"], 2), i != wanted, round(r["cost"], 2), -ev.options[i].ai, i)
+
+    return min(choices, key=key)
+
+
+def office_why(state, inst, chosen: int, wanted: int) -> str:
+    """Pourquoi le choix fait d'office n'est pas le choix prevu, quand celui-ci
+    se prenait : ce qu'il risquait de plus (« jusqu'à 6 morts », « les vivres
+    manqueraient », « le clan s'éloignerait du village »)."""
+    ev = EVENTS.get(inst.event_id)
+    if ev is None:
+        return ""
+    room = food_room(state, inst)
+    a = option_risk(state, inst, ev.options[wanted], room)
+    b = option_risk(state, inst, ev.options[chosen], room)
+    if a["hunger"] > b["hunger"]:
+        return "les vivres manqueraient"
+    if a["drift"] > b["drift"]:
+        return "le clan s'éloignerait de vos villages et préparerait son départ"
+    if a["dead"] > b["dead"]:
+        return f"jusqu'à {francais.nombre(max(1, round(a['dead'])), 'mort')}"
+    if a["lost"] > b["lost"]:
+        return f"{francais.nombre(max(1, round(a['lost'])), 'personne')} perdues" if round(a["lost"]) >= 2 else "une personne perdue"
+    return "plus dangereux"
 
 
 def planned_index(ev) -> int:
@@ -3231,6 +3528,8 @@ def default_steps(state, uid: int, memo: dict):
     for index in range(len(ev.options)):
         if choice_heavy(state, uid, index):
             yield from choice_steps(state, uid, index, memo)
+    # La prudence lit les marches promises de tous les choix (march_risk).
+    yield from reading_steps(state, inst, memo)
 
 
 def _decide_default(state, uid: int) -> None:
@@ -3253,9 +3552,13 @@ def _decide_default(state, uid: int) -> None:
         said = f"Décidé d'office ({ev.title}) : {label}."
         wanted = planned_index(ev) if ev.options and not ev.special else index
         if wanted != index and wanted < len(opts):
-            # Pourquoi pas le choix prevu (celui que la carte a pu annoncer).
+            # Pourquoi pas le choix prevu : ferme, ou plus risque (le plus
+            # prudent l'emporte).
             why = opts[wanted]["blocked"].rstrip(".")
-            said += f" Impossible : « {opts[wanted]['label']} » ({why[:1].lower()}{why[1:]})."
+            if why:
+                said += f" Impossible : « {opts[wanted]['label']} » ({why[:1].lower()}{why[1:]})."
+            else:
+                said += f" Plus prudent que « {opts[wanted]['label']} » ({office_why(state, inst, index, wanted)})."
         _log(state, inst.tribe_id, LogKind.DECOUVERTE, said)
     choose(state, uid, index)
 

@@ -78,7 +78,8 @@ def test_an_old_game_does_not_lose_its_clans_at_once():
         row.pop("apart")
     old, _v = loads_game(json.dumps(raw), st.world)
     assert old.bands[3].apart == st.tick_count and old.bands[1].apart == -1
-    assert ("Le chef vit au village", -chiefs.HEART_BASE) in chiefs.loyalty_parts(old, old.bands[3])
+    heart = [(lab, v) for lab, v in chiefs.loyalty_parts(old, old.bands[3]) if lab.startswith("Le chef vit au village")]
+    assert heart == [(f"Le chef vit au village (au plus −{chiefs.HEART_MAX:.0f})", -chiefs.HEART_BASE)], heart
 
 
 # --- 2. Honorer -------------------------------------------------------------------------
@@ -92,7 +93,8 @@ def test_the_honor_button_tells_its_whole_effect():
     assert text == chiefs.honor_text(st, far) and "attachement 60 → 80" in text and "départ : dans " in text
     # Honorer un clan qui ne partait pas : pas de depart a dire.
     nomads = _tribe(settled=False)
-    assert "départ" not in chiefs.honor_text(nomads, nomads.bands[3])
+    assert chiefs.departure_months(nomads, nomads.bands[2]) is None
+    assert "départ" not in chiefs.honor_text(nomads, nomads.bands[2])
 
 
 # --- 3. la carte ------------------------------------------------------------------------
@@ -168,12 +170,29 @@ def test_they_stay_for_a_price():
     assert months >= 10 and f"départ : dans {chiefs.when_short(months)}" in said, (months, said)
 
 
-def test_an_unanswered_card_lets_them_go_in_peace():
+def test_an_unanswered_card_keeps_their_people():
+    """Sans reponse, le plus prudent (le troisieme testeur, N0382 : d'office
+    « Qu'ils partent en freres », 31 personnes perdues) : au village s'il y a
+    des toits et du grain ; sinon ils restent, si le prestige le paie ; sinon
+    ils partent en freres."""
     st = _tribe()
     card = _asked(st)
+    band = st.bands[card.band_id]
     st.tick_count = card.deadline + 1
     events.weekly(st)
-    assert st.bands[3].tribe_id != 1 or st.bands[2].tribe_id != 1
+    assert band.tribe_id == 1 and (bands.going_home(st, band) or band.loyalty >= chiefs.STAY_LOYALTY)
+    said = [e.text for e in st.log.entries if e.text.startswith("Décidé d'office")]
+    assert said and "Plus prudent que « Qu'ils partent en frères »" in said[-1], said
+    # Ni toit, ni prestige : ils partent en freres.
+    st = _tribe()
+    st.tribes[1].prestige = 0
+    card = _asked(st)
+    band = st.bands[card.band_id]
+    site = villages.site_of(st, st.bands[1])
+    site.data.buildings["huttes"] = 0
+    st.tick_count = card.deadline + 1
+    events.weekly(st)
+    assert band.tribe_id != 1
 
 
 def test_a_small_ai_clan_goes_home_and_the_others_found_their_people():

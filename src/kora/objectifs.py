@@ -2141,7 +2141,10 @@ def _alertes(state, tribe) -> list[dict]:
             })
         if not chiefs.is_chief_band(state, band) and band.kind != "armee":
             clan = chiefs.clan_view(state, band)
-            if clan["risk"] >= 3 and not events.waits_for(state, "clan_depart", band.id):
+            # Sa carte posee (avant ou apres le village : chiefs.asked), la
+            # carte le dit seule (joue, 2026-12-22 : « Diansen attend votre
+            # réponse pour… » sous « Le clan veut partir », une chose deux fois).
+            if clan["risk"] >= 3 and not chiefs.asked(state, band):
                 leaving.append((clan["months"] if clan["months"] is not None else 0, band.id, who, clan["when"]))
     if len(leaving) == 1:
         _m, bid, who, when = leaving[0]
