@@ -608,7 +608,7 @@ un compteur a part). Ici, chaque texte lit la regle.
     retenu     1555/20/0     2643/29/5     3451/35/20     4075/44/33     4288/49/39
   Une graine en perd, l'autre en gagne : l'ecart est celui du hasard d'une partie.
 9.5 Comment c'est verifie
-  - tests/test_troisieme_testeur.py (16 essais, tous echouent sur l'ancien code) ; les
+  - tests/test_troisieme_testeur_cartes.py (16 essais, tous echouent sur l'ancien code) ; les
     fichiers voisins passent (340 essais).
   - Joue dans l'outil pilote (APPDATA isole, 1536 x 864) sur une copie de la partie
     neuve du testeur (an 20) : le grand troupeau (les pastilles, le choix d'office, le

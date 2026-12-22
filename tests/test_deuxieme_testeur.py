@@ -68,7 +68,7 @@ def test_the_fever_without_food_is_answered_by_the_safest_choice():
     st, me, _site = _fever(stock=10.0)
     inst = _inst(st, "fievre_village", me)
     # Les vivres y sont : le plus prudent (le camp, 2 % de morts, contre 3 %
-    # pour veiller ; le troisieme testeur, V0006 : test_troisieme_testeur).
+    # pour veiller ; le troisieme testeur, V0006 : test_troisieme_testeur_cartes).
     assert events.default_index(st, inst) == 2
     me.stock = 2.0 * me.population
     assert events.light_options(st, inst)[0]["blocked"]
@@ -115,7 +115,7 @@ def test_founding_names_what_is_really_missing():
 def test_the_whole_catalogue_never_takes_the_next_choice_of_the_list():
     """Chaque carte a plusieurs choix : jamais un choix ferme ; le plus
     prudent des choix ouverts (le moins de gens perdus au pire : option_risk ;
-    le troisieme testeur : test_troisieme_testeur), le prevu a egalite ; et
+    le troisieme testeur : test_troisieme_testeur_cartes), le prevu a egalite ; et
     les morts au pire que disent ses pastilles (comme le joueur les lit) ne
     passent jamais celles d'un choix ouvert ou personne d'autre n'est perdu."""
     st, me, _site = _fever(stock=8.0)
