@@ -758,11 +758,14 @@ au grenier » n'existait pas, et l'alerte disait un creux en semaines, pas des v
 11.2 L'alerte dit la faim en gens (villages.hunger_toll) : « La faim dans 43 sem. :
   environ 25 perdus (morts ou partis) d'ici la recolte. Rationner : il restera
   10 sem. de vivres. Vos clans a portee peuvent verser 4674 vivres au grenier
-  (Deposer). » Mesure contre la vraie boucle (village de 200, sans cueillette) :
-  premiere semaine de faim prevue 14/19/20/28/29/30, vraie 14/19/20/31/31/32 ;
-  perdus prevus 200/196/195/170/167/161, vrais 148/129/139/103/111/103 (le compte
-  prevu est plus grave : il ne connait pas tous les freins de la vraie faim ;
-  il dit « environ »).
+  (Deposer). » Mesure dans deux vraies parties,
+  sans rien faire jusqu'a la recolte (2026-12-22 ; l'an 20 du testeur, l'an 48) :
+  les villages ou la faim est venue pendant l'annonce : 7 sur 9, la semaine juste
+  a 4 pres (0 a 2 d'ordinaire) ; les perdus annonces 1,2 a 2 fois les vrais
+  (303/250, 222/164, 129/87, 94/57, 57/46, 53/27 ; Anmae, 25/17). L'annonce est
+  donc trop sombre, jamais trop douce, et dit « environ ». Deux villages sur 139
+  ont eu faim sans avoir ete annonces (l'un d'eux, 16 perdus). Des villages de
+  l'IA annonces n'ont rien perdu : elle rationne ou achete.
 11.3 La fondation dit ou vont les vivres : « Le village de X est fonde. Grenier :
   N vivres ; M mis de cote pour les semences. » (le testeur : 728 vivres, 368 au grenier, sans un mot).
 11.4 La bulle de « X meurt de faim » dit que ses nombres sont ceux d'un an (« En un
