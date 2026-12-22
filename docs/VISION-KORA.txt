@@ -1569,7 +1569,11 @@ lente, bandes dessinees petites a taille fixe.
     apprendre et cachait les nombres. Deuxieme tour PROPOSE : quatre pistes
     d'interface (le nombre, son sens, sa cause) jugees par des questions, et huit
     autres styles. Conseil : la maquette sur la table, le village que l'on voit.
-  - Attend SON choix : le style, et l'interface.
+  - SON CHOIX DE STYLE (le meme jour) : "un style plus realiste pour simuler un
+    vrai monde". EN COURS sur deux branches (essai/reel : le terrain, d'apres la
+    vraie hauteur, temperature et humidite de chaque planete ; essai/gens : les
+    gens, les villages, les noms, la frontiere).
+  - Attend encore SON choix : la piste d'interface.
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
@@ -1778,7 +1782,7 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
                 une bataille ne l'arrete pas ; les cercles en ellipses sur
                 le globe (un choix) ; des peuples fixes sans voisin qui sait.
   En attente de SON choix :
-  - STYLE        douze styles et quatre pistes d'interface, a choisir
+  - STYLE        le REALISTE (choisi, en cours) ; quatre pistes d'interface, a choisir
                 (2026-12-22-interface-et-style-propositions.txt) ; elle remplace
                 les series 2 et 3 du rework des interfaces (la serie 1 :
                 2026-11-12-rework-interfaces-serie1.txt).

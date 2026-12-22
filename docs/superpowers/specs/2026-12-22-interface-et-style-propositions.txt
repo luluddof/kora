@@ -1,7 +1,7 @@
 Kora - Une interface qu'un humain comprend, un style unique (propositions)
 ==========================================================================
-Date : 2026-12-22. Statut : PROPOSE (rien de code dans le jeu ; en attente de
-son choix).
+Date : 2026-12-22. Statut : STYLE CHOISI ("un style plus realiste pour simuler un
+vrai monde", voir 5) ; interface PROPOSEE, en attente de son choix.
 
 0. SA DEMANDE (mot pour mot, le 2026-12-22, apres la 0.38.0)
   - "aussi brainstorm sur un retravail serieux des interface pour qu'elle soit
@@ -110,3 +110,14 @@ son choix).
   conseillers, place des maisons et "Nourrir Anmae" sont inventes ; pour Anmae,
   "vide dans 43 semaines" est un calcul simple (le jeu : deux semaines de manque
   avant la recolte, 300 vivres suffisent, et les clans proches aident).
+
+
+5. SON CHOIX DE STYLE (le 2026-12-22)
+  "un style plus realiste pour simuler un vrai monde". Le croquis realiste n'etait
+  qu'un depart (buissons en cailloux, relief de bruit, ni mer, ni montagne, ni
+  hiver, ni mouvement). Le chantier : la carte du vrai jeu, sur des branches
+  (essai/reel, essai/gens), KORA_STYLE=ancien garde l'ancienne pour comparer.
+  Le jeu ne montrait rien du relief ; mapgen le connait (hauteur, temperature,
+  humidite) : la carte montre les vraies montagnes, la neige la ou il fait froid.
+  Ordre : des images fixes du vrai jeu, relues ; puis le mouvement et la vitesse ;
+  puis un testeur, puis la partie du joueur ; rien n'est publie avant son accord.
