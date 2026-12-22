@@ -668,7 +668,7 @@ def draw_village(r, state, ui) -> None:
     tiles = (
         ("HABITANTS", f"{band.population}", f"logés {batiments.housing(site)} · terrain {batiments.used_space(site)}/{batiments.space(state, site)}", BAD if batiments.crowding(state, site, band) else INK),
         ("GRENIER", f"{band.stock:.0f} / {cap:.0f}", store["sub"], store["color"]),
-        ("SEMENCES", f"{site.data.seed:.0f}", f"{step} (dans environ {left} sem.)", INK),
+        ("SEMENCES", f"{site.data.seed:.0f}", f"{step.split(' ')[0]} dans {left} sem.", INK),
         ("RÉCOLTE ATTENDUE", f"{crop:.0f}" if site.data.fields else "-", crop_sub, BAD if year == annees.TERRIBLE else WARN if year == annees.MAIGRE else INK),
         ("DÉFENSE", f"x{defense:.2f}".replace(".", ","), f"force {band_force(state, band):.0f} · {len(villages.defense_parts(state, band))} abri(s)", INK),
         ("GUERRIERS", f"{warriors}", f"troupes {troupes.companies_of(state, site)}/{troupes.army_cap(state, site)}", INK),
@@ -1031,7 +1031,10 @@ def _draw_lands(r, state, site, band, lay) -> None:
     eat_y = int(base_y - (gh - 30) * min(1.0, need / top))
     pygame.draw.line(screen, (200, 110, 90), (gx + 30, eat_y), (gx + gw - 8, eat_y), 1)
     tag = r.tiny.render("ce qu'il faut, avec la chasse et la cueillette", True, (200, 110, 90))
-    screen.blit(tag, (gx + gw - 10 - tag.get_width(), max(gy + 2, eat_y - 15)))
+    at = (gx + gw - 10 - tag.get_width(), max(gy + 2, eat_y - 17))
+    # Un fond : rouge sur la barre jaune, il ne se lisait pas.
+    pygame.draw.rect(screen, (24, 18, 14), (at[0] - 4, at[1] - 1, tag.get_width() + 8, tag.get_height() + 2), border_radius=3)
+    screen.blit(tag, at)
 
 
 def _draw_buildings(r, state, site, band, lay, ui, head_font, mx, my) -> None:
