@@ -263,8 +263,9 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
 - **Les années ne se valent pas** : le nom de la saison dit une année maigre ou généreuse (« Printemps sec »), région
   par région. Quand les vivres manquent, la moitié de ceux que la faim prendrait s'en va chercher à manger ailleurs.
 - **Nourrir le village** : l'alerte « Disette en vue » dit quand la faim viendra et combien de gens elle prendrait, avec
-  et sans le geste qui sauve. Un clan à six lieues au plus d'un de vos villages y **verse ses vivres** avec *Déposer* ;
-  s'il a faim, il mange au grenier de ce village.
+  et sans le geste qui sauve. À six lieues au plus, **le village et ses clans partagent** : un clan qui a faim mange au
+  grenier, et un grenier vide est nourri par les clans. *Déposer* y verse des vivres d'avance. Un clan ne donne que ce
+  qu'il a de trop pour passer son hiver.
 - Il y a des **enfants, des hommes, des femmes, des anciens, des blessés** : seule une part des hommes valides
   part en guerre. Un village pris n'est pas massacré : vous le **soumettez** (il devient tributaire) ou le pillez.
 - La **milice** : chaque homme du village se bat comme il vit. Les chasseurs tirent (l'arc, sinon la fronde) ou

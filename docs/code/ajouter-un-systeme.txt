@@ -856,6 +856,12 @@ La carte du depot (section 4) donne cet ordre en detail.
     marche) ; l'attachement promis est celui qu'il atteindra EN Y VIVANT
     (chiefs.steady_at : sa presence fait le coeur des terres) ; la nouvelle
     redit la meme chose (heart_words).
+  - QUI DONNE GARDE SON HIVER (2026-12-22) : ce qu'un clan verse ou donne a son
+    village est sites.surplus (sa prevision au plus bas, GIVER_KEEP semaines
+    gardees), jamais « tout sauf N semaines » : mesure, la seconde regle sauvait
+    17 personnes au printemps et en tuait 42 de plus l'hiver. UN CONSEIL QUI FAIT
+    PARTIR DIT CE QU'IL COUTE (situations._apart_cost : l'attachement perdu loin
+    du village). Un geste fait en pause revoit les cartes (events.recheck).
   - LE DEPART : peoples.SISTER_POP (deux camps par grand peuple, sister_spot) et
     MINOR_POP. Un joueur qui ne bouge pas n'a pas de mort de faim la premiere
     annee : une bande trop nombreuse pour ses lieux, si.
@@ -2126,7 +2132,7 @@ seulement si le decoupage rend le systeme plus simple a changer) :
 <<< auto : gros-modules >>>
   render.py              ~5000 lignes
   events.py              ~4000 lignes
-  situations.py          ~3400 lignes
+  situations.py          ~3500 lignes
   partie.py              ~3000 lignes
   globe_draw.py          ~2400 lignes
   objectifs.py           ~2200 lignes
@@ -2139,10 +2145,10 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   partie_carte.py        ~1700 lignes
   diplo.py               ~1600 lignes
   layout.py              ~1600 lignes
-  chiefs.py              ~1500 lignes
+  chiefs.py              ~1600 lignes
   events_data.py         ~1500 lignes
-  decisions.py           ~1500 lignes
   render_village.py      ~1500 lignes
+  decisions.py           ~1500 lignes
   battle.py              ~1500 lignes
   world.py               ~1400 lignes
   partie_ecrans.py       ~1400 lignes

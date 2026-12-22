@@ -346,9 +346,9 @@ ETAGE 5  LES SYSTEMES
     fonctions : build_band_grid, bands_near, unit_word, new_band_id,
       is_shielded, gain_prestige, bonus_of, costs_of, weeks_between,
       food_weeks, campaign_weeks, stock_max, forage_hexes, local_season,
-      season_line, forecast, forecast_steps, larder_share, provisions,
-      share_forecast, forecast_rev, provisions_steps, roads_of, movers,
-      movers_steps, route_of, stock_ahead, stock_sense, margin_weeks,
+      season_line, forecast, own_forecast, forecast_steps, larder_share,
+      provisions, share_forecast, forecast_rev, provisions_steps, roads_of,
+      movers, movers_steps, route_of, stock_ahead, stock_sense, margin_weeks,
       food_verdict, tight_later, near, emptied, short_now, foragers,
       forage_now, food_warning, risk_forecast, risk_forecast_steps, set_goto,
       set_goto_steps, pursuit_path, pursuit_path_steps, set_march_to_band,
@@ -391,12 +391,14 @@ ETAGE 5  LES SYSTEMES
     Lieux fixes d'un peuple : caches de vivres, campements (puis villages).
     fonctions : copy_site, of_tribe, capacity, own_site_at, camp_at,
       site_on_hex, camp_block, make_camp, abandon, granary_for, deposit_block,
-      deposit, larder, larder_store, eat_larder, larder_food, keep_rate,
-      food_advice, withdraw_block, withdraw, update, update_steps,
-      lift_on_leave, sheltered, held_years, oldest_camp_years, village_count,
-      oldest_village_years, site_lines, to_json, from_json
+      deposit, larder, larder_store, eat_larder, surplus, givers,
+      feed_village, larder_food, keep_rate, food_advice, withdraw_block,
+      withdraw, update, update_steps, lift_on_leave, sheltered, held_years,
+      oldest_camp_years, village_count, oldest_village_years, site_lines,
+      to_json, from_json
     constantes : CAMP_STORE, CACHE_ROT, CAMP_ROT, KEEP_WEEKS, CAMP_FORGOTTEN,
-      CAMP_SPACING, FOREIGN_SPACING, FIND_CHANCE, AT, GRANARY_REACH
+      CAMP_SPACING, FOREIGN_SPACING, FIND_CHANCE, AT, GRANARY_REACH,
+      GIVER_KEEP
 
   influence.py
     Zone d'influence : la ou chaque peuple vit, chasse et se souvient.
@@ -573,11 +575,12 @@ ETAGE 5  LES SYSTEMES
       winter_prestige, loyalty_parts, nearest_village, stability_parts,
       stability, stability_word, stability_growth, fertility, land_profile,
       choose_fields, hands_mult, field_hands_mult, hands_gain,
-      expected_harvest, crop_weeks, sow, harvest, found_block, farmland_near,
-      propose_name, found, seat_chiefs, ai_oath, found_preview, leave_block,
-      leave, turn_seasons, turn_seasons_steps, update, update_steps,
-      famine_near, eat_seed, pillaged, lost, field_site, soil_avg, next_step,
-      lines, occupations, free_for_craft, occupation_lines
+      expected_harvest, crop_needed, crop_weeks, sow, harvest, found_block,
+      farmland_near, propose_name, found, seat_chiefs, ai_oath, found_preview,
+      leave_block, leave, turn_seasons, turn_seasons_steps, update,
+      update_steps, famine_near, eat_seed, pillaged, lost, field_site,
+      soil_avg, next_step, lines, occupations, free_for_craft,
+      occupation_lines
     constantes : FIELD_WORKERS, MAX_FIELDS, FIELD_RADIUS, FIELD_FOOD, SEED,
       LATE_SOW, STORE_WEEKS, SOIL_LOSS, SOIL_REST, GRAIN_ROT, BURNED,
       DISEASE_POP, FLOOD_CHANCE, MIN_FOUND_POP, FIELD_HANDS, HISTORY,
@@ -706,7 +709,7 @@ ETAGE 5  LES SYSTEMES
     constantes : MONTH, YEAR, CRISE, CONJONCTURE, KEEP_ENDED, ALL_TERRAINS,
       PASSAGE_MEAT, EFFONDREMENT_DEPTH, DISETTE_HEAD, MOMENTS, LAND_LOOK,
       LAND_EVERY, LAND_TRIES, LAND_CHUNK, PLAN_SPREAD, LAND_APART, PLAN_PATHS,
-      PLAN_REFRESH_S, SPECS, EXTRA_EFFECTS, WEEKLY_RISKS
+      PLAN_REFRESH_S, FLEE_REACH, SPECS, EXTRA_EFFECTS, WEEKLY_RISKS
 
   events.py
     Evenements en chaines (voir la spec 2026-09-24, section 8).
@@ -722,8 +725,8 @@ ETAGE 5  LES SYSTEMES
       toll, option_toll, food_room, hunger_dead, march_risk, heart_of,
       office_marches, option_risk, default_index, office_why, planned_index,
       locks, decide_default, default_steps, find, pending, text_for, who_line,
-      hook, waits_for, monthly, monthly_steps, weekly, over_reason, due_steps,
-      copy_book, to_json, from_json
+      hook, waits_for, monthly, monthly_steps, weekly, over_reason, recheck,
+      due_steps, copy_book, to_json, from_json
     constantes : PLAYER_GAP, RIVAL_RENOWN, AI_GAP, PULSE_CAP, MAX_PENDING,
       MOOD_COLORS, EVENTS, MISSING_WORDS, RELATION_KEYS, RELATION_BOUNDS,
       VOID, VOID_HINT, VOID_CHIPS, NOTHING, FOOD_ENOUGH, FOOD_KINDS, SHORT,

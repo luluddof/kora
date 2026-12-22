@@ -1546,8 +1546,8 @@ lente, bandes dessinees petites a taille fixe.
     vivent dans le pays et rejoignent qui les nourrit en paix ; le depart en
     deux camps ; de bonnes et de mauvaises annees par region, dites par le nom
     de la saison ; la faim fait partir la moitie de ceux qu'elle prendrait, et
-    s'annonce en gens ; un clan verse ses vivres au grenier et y mange ; un clan
-    fidele ne part plus ; le choix d'office est le plus prudent. Le monde : 2 000
+    s'annonce en gens ; le village et ses clans proches partagent leurs vivres,
+    chacun gardant son hiver ; un clan fidele ne part plus ; le choix d'office est le plus prudent. Le monde : 2 000
     gens a l'an 10, 12 000 a l'an 50 (56 000 avant).
     2026-12-21-les-generations.txt, 2026-12-21-la-terre-et-les-annees.txt.
   - Reste, a decider avec lui : « qui mange d'abord », l'ecran du village.
@@ -1900,7 +1900,22 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
     9. Metiers et echanges : des textes l'un sur l'autre ; « pas de filon
        d'argent » pour des matieres qui n'en sont pas ;
     10. l'ecran Peuples change d'ordre apres un clic ; le nom du village n'est
-        pas sur la carte ; un clic sur l'eau ne repond rien.
+        pas sur la carte ; un clic sur l'eau ne repond rien ;
+    (le quatrieme testeur, 2026-12-22)
+    11. la liste des cartes garde un trou quand une ligne s'en va : le clic
+        tombe sur la carte et envoie le clan au loin (vecu cinq fois ; des
+        ordres groupes, une main le verrait mieux) ;
+    12. deux familles « furieuses » quittent le village (10 sur 66), un raid
+        frappe : aucune alerte avant ; le message d'un raid n'a pas de bilan ;
+    13. un clan retenu (15 de prestige, attachement 80) est a 19 cinq mois
+        apres ; honorer ne tient que quelques mois ;
+    14. de l'an 4 a l'an 9, peu a faire ; le but « 120 personnes » attend a 119 ;
+    15. la premiere etape du chemin du village change de nom en route ;
+    16. le clic droit ne fait rien et rien ne l'apprend ; Reunir appelle toutes
+        les bandes proches sans demander ;
+    17. « Donner une fete : il faut 124 vivres au grenier du chef », avec 1279 au
+        grenier : deux greniers ; le tribut exige ne dit pas son montant ;
+    18. un « grand hiver » commence et finit en quatre semaines, en automne.
   Refuse (ne pas le reproposer sans raison neuve) :
   - signer l'exe (SignPath) ; la mini-carte de l'arbre ; l'eclairage de la
     chaine d'un savoir ; "dresser une pierre" ; une FIN de partie ("je ne

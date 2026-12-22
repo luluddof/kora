@@ -800,3 +800,33 @@ jeu pilote (tools/partie_pilotee.py), des images regardees.
   « Héritier : aucun (son clan d'abord) » : la regle (chiefs.candidates).
 12.7 Peu de naissances ? La regle en attend 52 pour mille et par an chez les
   nomades (47 pour l'IA, 59 au village) : 3 a 8 par an pour 100 personnes. GARDE.
+12.8 LE PARTAGE VA DANS LES DEUX SENS (sites.surplus, givers, feed_village). Le
+  quatrieme testeur : 32 morts de faim a l'an 19, le grenier a 0, 1 600 vivres
+  chez les clans d'a cote, qui mangeaient, eux, a son grenier. Un village au
+  grenier vide mange chez ses clans, a six lieues au plus. Un clan ne donne que
+  CE QU'IL A DE TROP POUR PASSER SON HIVER (sa prevision au plus bas, deux
+  semaines gardees). Mesure, l'an 20, trois ans sans rien faire : 93 perdus,
+  100 sans partage ; avec « tout au-dela de quatre semaines », 141 (les clans
+  donnaient au printemps et mouraient l'hiver).
+12.9 « Deposer » suit la meme regle : au grenier, ce qu'il a de trop, pas plus. Le
+  testeur : les cinq clans versent, l'alerte s'eteint, 22 morts chez eux l'annee
+  d'apres. Rejoue (l'an 20, trois ans) : la deuxieme annee, 0 perdu au lieu de 9.
+  LA TROISIEME, UNE ANNEE TERRIBLE, EN PREND 90 A 130 SUR 380 QUOI QU'ON VERSE :
+  verser sauve une annee, pas deux.
+12.10 S'ELOIGNER DU VILLAGE DIT SON PRIX (situations._apart_cost) : « loin du
+  village, attachement −32 » dans les conseils Scinder, Au repere et Fuir. Le
+  testeur a perdu deux clans en suivant « Scinder ». Fuir : a 20 lieues au plus
+  (« 42 lieues » a un clan sans un vivre). « Honorez-le dans 10 sem. ».
+12.11 Le graphe des recoltes montre LA RECOLTE QU'IL FAUT, la chasse et la
+  cueillette comptees (villages.crop_needed) : sous « ce que mange le village en
+  un an », huit ans de suite, le testeur croyait son village perdu. Les champs :
+  « 1 pour 25 habitants ».
+12.12 « Manger les semences ? » s'en va des qu'on a verse, meme en pause
+  (events.recheck) : la carte disait « sera vide », et dessous « il restera 32 sem. ».
+12.13 LES ANNEES TERRIBLES, mesure (trois parties) : 2 a 5 % des gens les vivent ;
+  elles prennent 165 personnes sur mille au village, 350 chez les nomades (la
+  moitie s'en va). GARDE : rares et dures, comme les grandes famines. A decider
+  avec lui si c'est trop.
+Pas repris (a decider avec lui) : un clan retenu a prix de prestige revient a 19
+d'attachement en cinq mois si la faim et l'ecart durent ; des familles
+furieuses quittent le village sans alerte (le Journal seul).

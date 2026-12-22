@@ -13,7 +13,8 @@ Des retours, un bug, une idée ? **Le Discord du jeu** : https://discord.gg/94E9
   (« Printemps sec »). On peut partir vers une meilleure terre, ou rationner à temps.
 - **La faim se dit en gens** : « La faim dans 14 sem. : environ 70 perdus (morts ou partis) », et ce que change le geste
   qui sauve. La moitié part chercher à manger ailleurs au lieu de mourir. Le nombre annoncé est plutôt trop sombre.
-- **Déposer nourrit le village** : un clan à six lieues au plus verse ses vivres au grenier ; un clan qui a faim y mange.
+- **Le village et ses clans partagent** : à six lieues au plus, un clan qui a faim mange au grenier, et un grenier vide est
+  nourri par les clans. *Déposer* verse au grenier. Un clan ne donne que ce qu'il a de trop pour passer son hiver.
 - **Un clan fidèle ne part plus.** Son attachement décide de tout, et la fiche dit pourquoi il baisse et jusqu'où.
 - **Le choix pris d'office est le plus prudent** : celui qui perd le moins de gens, puis le moins de vivres. Le Journal dit
   pourquoi. Une carte dit aussi ce qu'une marche coûte à un clan.
