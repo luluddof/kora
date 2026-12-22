@@ -1,0 +1,85 @@
+L'INFLUENCE QUI S'ETEND COMME UNE FLAQUE                                        2026-12-22
+Essai a cote du jeu (aucune ligne du jeu changee). Vraies parties, vrais robots, vrai rendu.
+
+LA REGLE, POUR UN JOUEUR
+ 1. Vos gens apportent de l'influence la ou ils vivent ; elle coule de proche en proche, vite en terrain
+    facile et sur les sentiers, mal a travers un fleuve, une foret ou une montagne.
+ 2. Chaque terre tenue coute un peu chaque mois : la zone grandit tant que vos gens apportent plus que ce
+    cout, et elle recule par le bord quand ils apportent moins.
+ 3. Ou deux peuples se touchent, ils se partagent les gens du lieu : le plus present gagne du terrain.
+
+LES QUATRE SITUATIONS (cases tenues : aujourd'hui / avec la regle)
+ Le clan   Un clan part a 13 lieues ; en 2 ans, une bande le relie au village le long de la riviere.
+           Apres 5 ans : 117 / 225. (Au depart deja 114 / 181 : la regle donne plus aux peuples a clans.)
+ La faim   Le village perd la moitie de ses gens et a faim deux ans ; la zone recule jusqu'aux rivieres,
+           puis revient un peu. Apres 3 ans : 85 / 47. Aujourd'hui, elle ne bouge pas du tout.
+ L'an 20   Un village seul remplit la terre entre ses rivieres. Apres 20 ans : 85 / 79.
+ L'an 48   Quatre villages se touchent et partagent une bande rayee. Kamuba apres 10 ans : 74 / 100.
+ Moyenne de tous les peuples : an 20 + 20 ans, 65 / 61. An 48 + 10 ans, 67 / 77 ; + 20 ans, 66 / 87.
+
+CE QUE LE JOUEUR DECIDE
+ Il gagne du terrain : envoyer un clan camper (il tire la zone vers lui), nourrir ses gens, garder une
+ route de commerce, s'installer dans une vallee, faire la paix avec un voisin.
+ Il en perd : la faim, un depart, une guerre au bord, un clan rappele (son sentier s'efface de moitie en
+ 2 ans). Il choisit donc ou il pousse ; aujourd'hui il choisit seulement ou il pose un village.
+
+LA FICHE D'UN LIEU (vrais nombres : Kamuba, village Wanyonyo, 436 gens)
+ Zone : 100 cases, 101 un an plus tard.
+ Chaque mois : gens +162, sentiers et commerce +26, terres tenues -129, bord -27, voisins -20 = +13.
+ Un lieu a 3 cases au nord : Kamuba 46 sur 100, Mundi 28 (en baisse), Mukase 13 (en hausse), personne 13.
+ A l'ecran, je montrerais seulement : le total, sa fleche, et la cause la plus forte.
+
+LA FAIM S'EMBALLE-T-ELLE ?
+ Non dans mes parties ou la regle conduit le jeu (5 parties, contre 5 temoins) :
+ semaines de faim, an 20 : 1,1 % / 1,2 % ; an 48 : 1,2 % / 1,1 %. Pas d'emballement avant le plancher non plus.
+ Raison : etre chez soi ne donne que 5 a 13 % de nourriture, et le tour du village reste a lui : toutes les
+ cases a 2 pas, 84 % des cases a 3 pas au pire moment.
+ Mais l'ancien reglage etait trop dur (la zone tombait a 23). J'ai mis le plancher : la faim ne fait jamais
+ descendre sous la moitie de ce que les memes gens, nourris, tiendraient. Le creux est maintenant a 47.
+ PAS PROUVE : une longue faim quand la regle conduit. La faim de deux ans est imposee a la main. Dans l'autre
+ essai (12 villages prives de la moitie des gens et de tous les vivres), la faim n'a dure que 1 a 2 semaines.
+
+LES VILLAGES RONDS EN PLAINE
+ Pour le flux seul, c'est juste : le sol est le meme partout (longueur / largeur 1,15 ; aujourd'hui 1,09).
+ Avec tout, la moyenne monte a 1,57, mais grace aux villages relies par une route. Un village isole reste
+ rond, et a l'oeil les sentiers se voient trop peu. Mon avis : une plaine n'est pas vraiment pareille partout.
+ Les champs et les patures devraient couter moins et tirer la zone. Idee NON essayee.
+
+LES MESURES                                         aujourd'hui     avec la regle
+ Valeur juste dedans / juste dehors (an 48 + 10)     0,89 / 0,00     0,27 / 0,03
+ La taille suit le nombre de gens (1 = tout a fait)  0,55            0,75
+ Zone d'un village neuf a 1 an / 5 ans (an 20)       59 / 60         13 / 36 cases
+ Annees ou une zone ne bouge pas du tout             90 a 93 %       24 a 30 %
+ Avance du bord : mediane / les plus rapides         0 / 0,03        0,05 / 0,3 case par an
+ Bord pose sur une riviere, an 20 + 10 / an 48 + 10  5 % / 4 %       18 % / 7 %
+ Bord pose sur un relief ou la mer (memes dates)     4,5 % / 5,7 %   3,2 % / 5,4 % : RATE, pas mieux
+ Total des parts dans une meme case                  jusqu'a 3,0     jamais plus de 1
+ Prix par mois de jeu, Python pur, an 20 / an 48     13 / 20 ms      19 / 42 ms
+ (Machine partagee : temps non definitifs. A etaler sur les semaines, sinon l'image peut accrocher.)
+
+CE QUE CA CHANGE POUR LE RESTE DU JEU
+ Nourriture, defense   96 a 100 % des groupes sont chez eux (avant : 94 a 99). Un village neuf attend 1 a 2 ans :
+                       a l'an 20 + 10, 79 % des lieux de collecte sont chez soi, contre 86 %.
+ Attachement           Stable (97 / 97,5). Un clan lointain n'est vraiment chez lui qu'une fois relie.
+ Peages                Plus de routes traversent une zone : 23 / 31 sur 127 (an 48 + 20).
+ Diplomatie, guerre    ATTENTION : bien plus de voisins se chevauchent, 14 / 42 paires (an 48 + 20). Les seuils
+                       de querelle sont a refaire. Guerres en 10 ans : 51 / 44, trop peu de parties pour conclure.
+ Brouillard            Lit la meme carte ; effet non mesure. Sauvegarde : 8 000 / 13 000 nombres, plus les poids.
+
+CE QUE VALENT LES QUATRE IDEES
+ Le flux : c'est la base. Fisher seul n'a pas de limite (1 150 cases en moyenne apres 9 ans, reglage precedent) ; une perte en
+ pourcentage recule a peine. D'ou le cout fixe par terre tenue.
+ Les pas : les couloirs, donc le plus beau. C'est aussi plus de la moitie du prix.
+ Les gens du pays : trop peu nombreux. 270 foyers pour toute la terre, 1 a 2 personnes par zone. Ils servent de
+ relais (2 a 4 cases de plus), pas de compte. A garder pour plus tard, avec plus de foyers.
+ La rencontre : indispensable et presque gratuite.
+
+DEFAUTS ET RISQUES
+ A l'an 68, les zones sont 30 % trop grandes. Le relief n'arrete pas mieux qu'avant. Les couleurs de peuples
+ voisins se ressemblent trop pour lire la bande partagee. La zone est lente : il faut la fleche, sinon il
+ croira qu'elle est figee. Personne n'a joue avec cette regle : ce sont des robots et des images.
+
+LE TRAVAIL POUR DE VRAI
+ Le flux et la rencontre : moyen. Les sentiers : moyen. Le dessin fondu et la bande rayee : moyen. La fiche :
+ petit. Les gens du pays : moyen, plus tard. Les seuils, l'equilibre, les vieilles sauvegardes, puis jouer :
+ gros. Je commencerais par flux + rencontre + fiche, puis les sentiers.

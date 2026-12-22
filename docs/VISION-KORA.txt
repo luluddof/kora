@@ -1575,6 +1575,22 @@ lente, bandes dessinees petites a taille fixe.
     gens, les villages, les noms, la frontiere).
   - Attend encore SON choix : la piste d'interface.
 
+  2026-12-22 - UNE INFLUENCE ORGANIQUE, DES SAVOIRS QUI SE REPANDENT (propose)
+  - "maintenant braistorm sur comment rendre plus organique l'influence qui
+    s'etend" ; "aussi braistorm pour les tech [...] la diffusion d'une tech au
+    seins de la population [...] une fois cette tech bien connu et maitriser on
+    peut faire une nouvelle generation de cette tech encore meilleur (qui pourrais
+    avec plusieur generation ouvrir un chemin de technologie si combiner a
+    d'autre)". Deux essais a cote du jeu, images et mesures :
+    2026-12-22-influence-et-savoirs-propositions.txt. Attend SON choix.
+
+  2026-12-22 - UN AUDIT DU CODE ET DES ESSAIS (en cours)
+  - "envoie un agent en audit voire si le code est ameliorable refactorisable de
+    maniere a etendre plus rapidement le jeu sans trop se perdre, verifie si le
+    code est aussi optimisable et si on peut pas faire en sorte que les test ne
+    soit fait que selon les partie du code qu'on touche pour les test sur le code
+    et pas sur le jeu." Rien n'est change avant son choix.
+
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
 ----------------------------------------------------

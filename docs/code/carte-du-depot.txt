@@ -2370,6 +2370,9 @@ ETAGE -  l'interface (pygame)
   specs/2026-12-21-les-generations.txt
     Les generations : les ages et les familles du pays (premier morceau)
     Statut : EN COURS (branche essai/generations).
+  specs/2026-12-22-influence-et-savoirs-propositions.txt
+    L'influence qui coule, les savoirs qui se repandent (propositions)
+    Statut : PROPOSE, en attente de son choix. Aucune ligne du jeu
   specs/2026-12-22-interface-et-style-propositions.txt
     Une interface qu'un humain comprend, un style unique (propositions)
     Statut : STYLE CHOISI ("un style plus realiste pour simuler un

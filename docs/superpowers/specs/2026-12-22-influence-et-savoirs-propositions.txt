@@ -1,0 +1,72 @@
+Kora - L'influence qui coule, les savoirs qui se repandent (propositions)
+=========================================================================
+Date : 2026-12-22. Statut : PROPOSE, en attente de son choix. Aucune ligne du jeu
+n'est changee.
+
+0. SA DEMANDE (mot pour mot, le 2026-12-22)
+  - "maintenant braistorm sur comment rendre plus organique l'influence qui s'etend"
+  - "aussi braistorm pour les tech car j'ai vue des concept comme la diffusion d'une
+    tech au seins de la population(/ de la part concernee en prod de cette tech) ou
+    le fait qu'une fois cette tech bien connu et maitriser on peut faire une nouvelle
+    generation de cette tech encore meilleur (qui pourrais avec plusieur generation
+    ouvrir un chemin de technologie si combiner a d'autre) voila brainstorm bien."
+
+1. COMMENT ON A CHERCHE
+  Deux essais a cote du jeu, sur des copies de vraies parties (an 20, an 48) et deux
+  parties neuves : la regle calculee semaine apres semaine, le vrai rendu pour les
+  images. Un lecteur qui ne connait pas le jeu a lu les trois ecrans des savoirs (14
+  reponses sures sur 20) ; ils ont ete corriges ensuite, mais pas relus.
+  Images : docs/maquettes/influence_savoirs. Code et rapports : son dossier source.
+
+2. L'INFLUENCE : LA FLAQUE
+  Aujourd'hui : un disque pose par lieu. Juste dedans 0,89, juste dehors 0 ; la zone
+  d'un village neuf est entiere en un an ; elle ne bouge pas 9 annees sur 10.
+  La regle :
+   1. Les gens apportent l'influence la ou ils vivent ; elle coule de proche en proche,
+      vite en vallee et sur un sentier, mal a travers un fleuve, une foret, un mont.
+   2. Chaque terre tenue coute un peu chaque mois : la zone grandit ou recule par le bord.
+   3. Deux peuples au meme endroit se partagent les gens du lieu ; le plus present avance.
+  Mesure (aujourd'hui / la regle) : annees sans changement 90-93 % / 24-30 % ; un village
+  neuf a 5 ans 60 / 36 cases ; bord sur une riviere, an 20 + 10 : 5 % / 18 % ; prix par
+  mois de jeu 20 / 42 ms a l'an 48 (a etaler).
+  Le joueur decide : ou camper un clan, quelle route garder, qui nourrir, avec qui faire
+  la paix. La faim ne descend jamais sous la moitie de ce que les memes gens tiendraient.
+  Rate ou a refaire : le relief n'arrete pas mieux le bord ; les zones sont 30 % trop
+  grandes 20 ans apres l'an 48 ; 42 paires de voisins se touchent au lieu de 14 (les seuils
+  de querelle) ; un village isole en plaine reste rond (idee non essayee : les champs et
+  les patures tirent la zone) ; les foyers du pays sont trop peu nombreux pour compter.
+
+3. LES SAVOIRS : ILS VIVENT CHEZ LES GENS
+  Aujourd'hui : l'effet arrive entier, partout, pour toujours, a la derniere semaine.
+  La regle :
+   1. Un savoir commence chez deux ou trois personnes, puis gagne les gens concernes :
+      "74 des 91 adultes se servent du four". L'effet suit leur nombre.
+   2. Huit ans de pratique font un maitre. Un maitre meurt, part, ou passe a l'ennemi.
+   3. Trois maitres dans un village trouvent la generation suivante, avec parfois une
+      facon de faire a choisir (grandes jarres ou vases peints).
+   4. Des maitres de deux arts dans le meme village font une percee (lait + terre cuite =
+      fromage ; champs + boeufs = araire). Les 7 grands tournants deviennent des percees.
+  86 des 93 savoirs entrent dans 15 arts ; 7 savoirs a ajouter. A l'ecran on dit "les
+  arts" ("lignee" et "voie" veulent deja dire autre chose dans le jeu).
+  Mesure : la moitie des gens en 1,5 an, 90 % en 3,4 ans ; nourriture 92-95 % d'aujourd'hui
+  a l'an 5, 102 % a l'an 50 ; peuples vraiment differents a l'an 60 : 10-13 / 20-26.
+  Condition : la barre d'etude DEVIENT la diffusion (sinon il manque 13 a 26 % a l'an 10).
+  Limites : presque tous les peuples ont UN village, la diffusion se voit donc entre
+  peuples ; la perte n'arrive presque jamais ; les accords ne se comptent pas en gens ;
+  les robots choisissent mal (moins de greniers) ; l'habilete cachee (Tribe.efficiency)
+  des vieilles parties est a convertir, sinon une famine au chargement.
+
+4. LE CONSEIL : LES DEUX, EN QUATRE PAS, CHACUN JOUE AVANT LE SUIVANT
+   1. Les savoirs gagnent les gens (petit) : la barre devient des gens, 15 arts.
+   2. L'influence coule (moyen, puis un gros reglage) : flux, rencontre, fiche.
+   3. Maitres, generations, facons de faire, percees (moyen).
+   4. Les sentiers (gros) : l'influence et les savoirs y voyagent ; un village qui apprend
+      de vous penche vers vous. C'est le lien entre les deux sujets.
+  Pas prouve : personne n'a joue avec ces regles.
+
+5. SOURCES
+  Vague de l'agriculture, environ 1 km par an : arxiv.org/abs/q-bio/0505013.
+  Poterie et cuivre "cousins" a Vinca : uni-tuebingen.de (communique sur Did pottery making
+  influence the beginnings of metallurgy).
+  Perte de savoirs quand un peuple devient petit : Henrich, henrich.fas.harvard.edu ;
+  conteste : pmc.ncbi.nlm.nih.gov/articles/PMC4843435.

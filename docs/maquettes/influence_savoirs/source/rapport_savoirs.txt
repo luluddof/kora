@@ -1,0 +1,74 @@
+DES SAVOIRS QUI VIVENT CHEZ LES GENS : ce que donne l'essai
+22 décembre 2026. Quatre parties jouées par le vrai jeu avec les robots (deux neuves de l'an 1 à 60, les copies
+an 20 et an 48), la règle calculée à côté. Le jeu n'est pas modifié. Images : ecran_lignees, ecran_savoir, carte_diffusion.
+
+LE SYSTÈME CONSEILLÉ, EN QUATRE PHRASES
+1. Un savoir commence avec deux ou trois personnes, puis il gagne vos gens : « 74 des 91 adultes se servent du four ».
+2. Qui le pratique huit ans devient un maître ; un maître meurt, part, se marie, ou passe à l'ennemi avec son village.
+3. Trois maîtres dans un village trouvent la génération suivante, et parfois il faut choisir : de grandes jarres pour
+   garder, ou des vases peints pour vendre.
+4. Des maîtres de deux arts dans le même village font une percée : le lait et la terre cuite donnent le fromage.
+
+TROIS VERSIONS
+  Légère (petit travail)  : la barre d'étude devient des gens, l'effet suit leur nombre. L'arbre devient 15 cartes.
+  Moyenne (moyen, conseillée) : en plus les maîtres, les générations, 7 savoirs à ajouter, les choix de style, les percées.
+  Profonde (gros)         : en plus, des maîtres qui ont un nom, qu'on envoie, marie, vole ou garde secrets ; une carte par
+                            savoir ; un village qui apprend de vous penche vers vous (le lien avec l'influence).
+La moyenne peut se faire en deux fois : la légère d'abord, jouée, puis le reste.
+
+CE QUE LE JOUEUR DÉCIDE (sinon c'est une jauge qui monte seule)
+  L'art que le chef encourage. Des gens de métier. La façon de faire, à choisir. Chez qui apprendre, à qui montrer.
+  Où réunir deux arts. À Ilsen, l'an 58, le four gagne tout le monde en 2 ans et demi si on ne fait rien,
+  1 an et demi avec dix potiers, 1 an si le chef l'encourage, 7 mois avec les deux. Ce sont ces choix qui font le jeu.
+
+CE QUE ÇA REMPLACE
+  L'arbre actuel. L'habileté cachée par métier (Tribe.efficiency). La règle à part des grands tournants : ce sont des
+  percées, une seule règle suffit. Les croyances, tombes et calendriers tirés au sort : ils deviennent des choix.
+  86 savoirs entrent dans 15 arts, les 7 grands tournants sont entre les arts (lignees.txt).
+
+CE QUE J'AI MESURÉ
+  Diffusion. La moitié des gens 1,5 an après les premières mains (parties neuves), 90 % après 3,4 ans ; un savoir sur dix
+    met plus de 8 ans. L'étude d'aujourd'hui dure 1,2 à 1,3 an : on sent donc peu d'attente en plus.
+  Effet contre aujourd'hui, mêmes savoirs aux mêmes dates (part du bonus, parties neuves) :
+                          an 5        an 10       an 20       an 50
+      nourriture          92-95 %     95 %        97-98 %     102 %
+      combat              90-82 %     89-88 %     99-100 %    99 %
+      Rien à compenser, sauf la récolte : 7 à 10 % de bonus en trop vers l'an 50. Si la diffusion ne commençait
+      qu'APRÈS l'étude, il manquerait 13 à 26 % de ces bonus à l'an 10 : à éviter, les premiers hivers sont déjà durs.
+  Rythme avec la règle entière : 33 à 35 savoirs à l'an 50 (aujourd'hui 35-36), 66 à l'an 80 dans la copie an 48 (61).
+  Générations (peuples du premier jour) : la 2e vers l'an 33 en médiane, la 3e vers l'an 37 ; les plus vifs ont une 3e
+    dès l'an 5. Percées, première puis médiane : sédentarité an 7-9 / 13-15, araire 28-29 / 37-42, fromage 37-39 / 47-51.
+    Dans la copie an 48 : cité 57, roue 59, fonte 63, bronze 68, char 76.
+  Chaque année quelque chose bouge : cinq personnes de plus au moins dans 83 à 91 % des années ; 1,1 à 1,9 nouvelle par an.
+  Peuples vraiment différents (6 arts d'écart ou plus), l'an 60, dans les quatre parties :
+      aujourd'hui 12, 10, 11, 13 ; la règle seule 24, 20, 22, 26 ; la règle et un goût propre à chaque peuple 35, 29, 33, 39.
+      La règle double donc les profils. Le reste vient de ce goût, que j'ai tiré au hasard : le jeu ne l'a pas.
+  Impasses : aujourd'hui les robots n'étudient RIEN 14 à 24 % du temps. Avec la règle : 0,4 % au pire ; un seul
+    peuple reste bloqué longtemps (11 ans, partie an 20).
+  Un village rasé (112 villages, l'an 60) : le vainqueur qui garde les familles progresse dans 1,5 art en moyenne, 9 au
+    plus. La moitié n'apporte qu'un art ou rien. Prendre Ilsen n'apporterait que l'art de la guerre à Taane.
+  Prix en Python pur, 120 peuples : 7 ms par mois de jeu pour les gens et les maîtres, 47 ms pour chercher ce qui devient
+    possible (à ne refaire que quand quelque chose change). Machine partagée : à remesurer.
+
+CE QUE L'IDÉE DE DÉPART A DE MAUVAIS
+  « De village en village » dans un peuple : presque tous les peuples n'ont qu'UN village. La diffusion se voit ENTRE peuples.
+  La perte des savoirs n'arrive presque jamais (0 à 3 fois par partie). Elle ne vaut que pour une catastrophe ou une prise.
+  Les accords ne se pratiquent pas : « 34 personnes savent faire un serment » ne veut rien dire. Ils s'ouvrent d'un coup.
+  La maîtrise ne rend PAS les peuples différents. Sans elle, le rythme est le même et les profils sont aussi nombreux, souvent plus
+    (partie neuve : 40 au lieu de 35). Avec 5 maîtres au lieu de 3, elle étouffe. Elle sert à donner des gens à perdre, à prendre, à réunir.
+  « Lignée » et « voie » veulent déjà dire autre chose dans le jeu : à l'écran, dire « les arts ».
+
+LES RISQUES ET CE QUI EST RATÉ
+  Les robots de l'essai choisissent mal : moins de greniers (45 peuples sur 74, contre 56) et de palissades (55 contre 73).
+    Leurs réserves tombent à 56-70 % de celles d'aujourd'hui vers l'an 30. Il faut leur apprendre à prévoir.
+  Dans SA partie l'habileté cachée est déjà haute (+20 % de cueillette et chasse en moyenne) : la retirer sans la changer en
+    maîtres ferait une famine au chargement.
+  J'ai essayé une vingtaine de réglages sur les parties mesurées ici, puis gardé les meilleurs. La copie an 20 n'a pas
+    servi aux derniers réglages, et elle dit la même chose. Les nombres restent sans doute un peu flatteurs.
+  L'essai ne rejoue pas le monde : moins de blé ne fait pas moins d'enfants. Il faut le jouer pour savoir.
+  Les copies an 20 et an 48 ne disent pas quand leurs savoirs sont venus : j'ai supposé « un par un, dans l'ordre ».
+  Une percée regarde la génération, pas le savoir exact : avec du lait mais sans bœufs, on trouve l'araire. À corriger.
+  Le jeu n'a pas de bergers : je compte les chasseurs et les cueilleurs, et les nombres des bêtes sont donc fragiles.
+  La carte lève le brouillard, et trois causes seulement sont chiffrées (le chef, les potiers, les voisins).
+  Histoire vérifiée en ligne : fromage, fonte, roue, laine, bœufs, voile, effet Tasmanie (contesté). De mémoire :
+    tournette, jetons, arc composite, char, four à étage. À Vinča, céramique au graphite et fonte sont cousines.

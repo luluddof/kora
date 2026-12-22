@@ -1,0 +1,200 @@
+LES 93 SAVOIRS EN 15 LIGNEES
+
+93 savoirs du jeu : 86 dans une lignée, 7 grands tournants entre les lignées.
+7 générations à ajouter (marquées +). « ou » : un choix à faire.
+
+LA CHASSE  (les chasseurs ; un geste qui se pratique)
+  Chasse à l'épieu  >  Propulseur  >  Arc et flèches  >  Chiens de chasse ou Grandes chasses collectives  >  L'arc composite
+    1. Chasse à l'épieu               les chasseurs                    pousse : le gros gibier, la faim                    freine : rien : une journée de travail
+    2. Propulseur                     les chasseurs                    pousse : les plaines ouvertes                       freine : des années pour viser juste
+    3. Arc et flèches                 les chasseurs                    pousse : la forêt, les raids                        freine : un bon bois, une longue pratique
+    4. Chiens de chasse               les chasseurs                    pousse : les louveteaux, la nuit                    freine : un chien mange aussi   [avec des chiens]
+    4. Grandes chasses collectives    les chasseurs                    pousse : de grands troupeaux, plusieurs clans       freine : il faut beaucoup de monde   [à cent chasseurs]
+    5. L'arc composite                les chasseurs                    pousse : la steppe, la guerre                       freine : corne, tendon, colle : un an par arc
+
+CUEILLETTE ET CHAMPS  (les gens des champs ; un geste qui se pratique)
+  Cueillette  >  Brûlis du sous-bois  >  Premières semailles  >  Champs cultivés  >  Jachère ou Rigoles d'irrigation  >  Araire  >  Canaux
+    1. Cueillette                     ceux qui cueillent               pousse : la faim, la forêt                          freine : rien
+    2. Brûlis du sous-bois            ceux qui cueillent               pousse : un sous-bois épais                         freine : le feu fait peur
+    3. Premières semailles            ceux qui cueillent               pousse : des graines sauvages, la faim              freine : il faut attendre la récolte
+    4. Champs cultivés                les gens des champs              pousse : un village, plus de bouches                freine : un travail dur, toute l'année
+    5. Jachère                        les gens des champs              pousse : des champs fatigués                        freine : laisser une terre vide fait peur   [laisser reposer]
+    5. Rigoles d'irrigation           les gens des champs              pousse : les années sèches, une rivière             freine : creuser, puis curer chaque année   [amener l'eau]
+    6. Araire                         les gens des champs              pousse : des bœufs, de grandes plaines              freine : nourrir deux bœufs tout l'hiver
+    7. Canaux                         les gens des champs              pousse : la sécheresse, beaucoup de bras            freine : cent bras et un chef qui décide
+
+LES BÊTES  (ceux qui gardent les bêtes ; un geste qui se pratique)
+  Garde des troupeaux  >  Chèvres et moutons  >  Bœufs et vaches ou Lait et laine  >  Fromages et laitages  >  Le cheval monté  >  Transhumance
+    1. Garde des troupeaux            ceux qui gardent les bêtes       pousse : la steppe, le gibier qui part              freine : on ne tue plus quand on a faim
+    2. Chèvres et moutons             ceux qui gardent les bêtes       pousse : des collines, les hivers durs              freine : les bêtes mangent les champs
+    3. Bœufs et vaches                ceux qui gardent les bêtes       pousse : l'herbe, les champs à fumer                freine : une vache coûte cher à perdre   [la viande et la force]
+    3. Lait et laine                  ceux qui gardent les bêtes       pousse : la fin de l'hiver                          freine : le lait frais rend malade l'adulte   [le lait et la laine]
+    4. Fromages et laitages           ceux qui gardent les bêtes       pousse : trop de lait en été                        freine : il faut des passoires d'argile
+    5. Le cheval monté                ceux qui gardent les bêtes       pousse : la steppe, la guerre                       freine : rare, dangereux, long à dresser
+    6. Transhumance                   ceux qui gardent les bêtes       pousse : l'herbe sèche en été                       freine : partir des mois loin des siens
+
+LES RÉSERVES  (tous les adultes ; un geste qui se pratique)
+  Fumage et séchage  >  Salaison  >  Greniers  >  Calendrier des lunes  >  Le grenier du temple
+    1. Fumage et séchage              tous les adultes                 pousse : l'hiver                                    freine : rien
+    2. Salaison                       tous les adultes                 pousse : du sel tout près, ou par l'échange         freine : le sel est rare
+    3. Greniers                       tous les adultes                 pousse : la récolte, les rats                       freine : un bâtiment à faire et à garder
+    4. Calendrier des lunes           tous les adultes                 pousse : des semailles manquées                     freine : il faut des nuits et des anciens   [compter les lunes]
+    5. Le grenier du temple           tous les adultes                 pousse : un temple, la peur de la disette           freine : donner son grain à d'autres
+
+FEU ET TERRE CUITE  (tous les adultes ; un geste qui se pratique)
+  Feu  >  Poterie  >  +Grandes jarres ou +Vases peints  >  +Le four à étage  >  +La tournette
+    1. Poterie                        tous les adultes                 pousse : du grain à garder, l'argile                freine : des pots qui cassent en route
+    2. +Grandes jarres                tous les adultes                 pousse : de grosses récoltes                        freine : lourdes, longues à sécher   [de grandes jarres]
+    2. +Vases peints                  tous les adultes                 pousse : des voisins qui en veulent                 freine : des couleurs rares   [des vases peints]
+    3. +Le four à étage               tous les adultes                 pousse : du bois, des potiers à plein temps         freine : un four à bâtir, des fournées ratées
+    4. +La tournette                  tous les adultes                 pousse : beaucoup de pots à faire                   freine : réapprendre tous ses gestes
+
+PIERRE ET MÉTAL  (les hommes ; un geste qui se pratique)
+  Outils de pierre  >  +Lames fines  >  Haches polies  >  Le cuivre martelé  >  La fonte du cuivre  >  Le bronze
+    1. +Lames fines                   les hommes                       pousse : un bon silex                               freine : des années de main
+    2. Haches polies                  les hommes                       pousse : la forêt à ouvrir                          freine : des jours de polissage
+    3. Le cuivre martelé              les hommes                       pousse : du cuivre à portée, le prestige            freine : rare, mou, cher
+    4. La fonte du cuivre             les hommes                       pousse : un four chaud, du minerai                  freine : la fumée, des fournées perdues
+    5. Le bronze                      les hommes                       pousse : la guerre, le prestige                     freine : l'étain vient de très loin
+
+L'EAU  (les pêcheurs ; un geste qui se pratique)
+  Pêche au harpon  >  Pirogue  >  Filets et nasses  >  +La voile
+    1. Pêche au harpon                les pêcheurs                     pousse : un rivage, la faim                         freine : rien
+    2. Pirogue                        les pêcheurs                     pousse : une île ou une rive en vue                 freine : un grand arbre, un mois de travail
+    3. Filets et nasses               les pêcheurs                     pousse : le poisson en bancs                        freine : des fibres, des mains patientes
+    4. +La voile                      les pêcheurs                     pousse : un vent régulier, des échanges             freine : la mer prend ceux qui se trompent
+
+PEAUX ET ÉTOFFES  (tous les adultes ; un geste qui se pratique)
+  Vêtements de peau  >  Tissage  >  +La laine filée  >  Le feutre
+    1. Vêtements de peau              tous les adultes                 pousse : le froid                                   freine : rien
+    2. Tissage                        tous les adultes                 pousse : le lin, le froid                           freine : un métier à bâtir, des mois par habit
+    3. +La laine filée                tous les adultes                 pousse : des moutons à toison                       freine : des moutons à trier pendant des années
+    4. Le feutre                      tous les adultes                 pousse : la steppe, la vie en marche                freine : beaucoup de laine
+
+LES MAISONS  (tous les adultes ; un geste qui se pratique)
+  Huttes et campements  >  Camp permanent  >  Maisons de terre  >  Briques crues
+    1. Huttes et campements           tous les adultes                 pousse : l'hiver, la pluie                          freine : rien
+    2. Camp permanent                 tous les adultes                 pousse : un lieu riche toute l'année                freine : on aime partir
+    3. Maisons de terre               tous les adultes                 pousse : un village, les naissances                 freine : une saison de travail par maison
+    4. Briques crues                  tous les adultes                 pousse : peu de bois, beaucoup de monde             freine : beaucoup de bras
+
+GUERRE ET DÉFENSE  (les hommes en âge de se battre ; un geste qui se pratique)
+  Guetteurs et signaux  >  Palissades  >  Enceintes et fossés ou Torches et brandons  >  L'art du siège  >  Le char léger
+    1. Guetteurs et signaux           les hommes en âge de se battre   pousse : un raid, une peur                          freine : des nuits sans dormir
+    2. Palissades                     les hommes en âge de se battre   pousse : un raid, un voisin fort                    freine : des centaines de troncs
+    3. Enceintes et fossés            les hommes en âge de se battre   pousse : un siège, un voisin fort                   freine : des mois de terre à porter   [se défendre]
+    3. Torches et brandons            les hommes en âge de se battre   pousse : une guerre voulue                          freine : on brûle aussi ce qu'on veut prendre   [attaquer]
+    4. L'art du siège                 les hommes en âge de se battre   pousse : une longue guerre                          freine : personne ne s'exerce en paix
+    5. Le char léger                  les hommes en âge de se battre   pousse : la steppe, un rival à chars                freine : deux chevaux, un charron, un pilote
+
+CHEMINS ET ÉCHANGES  (ceux qui vont sur les routes ; un geste qui se pratique)
+  Raquettes et portage  >  Pistes et repères  >  Échanges lointains  >  Routes du sel et du silex  >  Droits de passage  >  La roue  >  Chariots à quatre roues  >  Les routes de l'étain
+    1. Raquettes et portage           les hommes                       pousse : la neige, la forêt                         freine : rien
+    2. Pistes et repères              les hommes                       pousse : plusieurs clans, un grand pays             freine : il faut revenir souvent
+    3. Échanges lointains             ceux qui vont sur les routes     pousse : un voisin ami, un bien rare                freine : la peur de l'étranger
+    4. Routes du sel et du silex      ceux qui vont sur les routes     pousse : du sel, du silex, des accords              freine : une guerre coupe la route
+    5. Droits de passage              ceux qui vont sur les routes     pousse : des convois qui passent                    freine : les voisins se fâchent
+    6. La roue                        ceux qui vont sur les routes     pousse : des bœufs, des charges lourdes             freine : des chemins, un bon charpentier
+    7. Chariots à quatre roues        ceux qui vont sur les routes     pousse : la steppe, vivre en marche                 freine : quatre roues, deux bœufs
+    8. Les routes de l'étain          ceux qui vont sur les routes     pousse : le bronze                                  freine : un an de marche
+
+LES NOMBRES  (ceux qui comptent ; un geste qui se pratique)
+  Comptage par bâtons  >  Nombres additifs  >  Valeurs d'échange  >  Jetons d'argile ou Argent pesé  >  Bulles et sceaux
+    1. Comptage par bâtons            ceux qui comptent                pousse : des bêtes et des jours à suivre            freine : rien
+    2. Nombres additifs               ceux qui comptent                pousse : des réserves à partager                    freine : on se fie à sa mémoire
+    3. Valeurs d'échange              ceux qui comptent                pousse : des échanges                               freine : on préfère donner que vendre
+    4. Jetons d'argile                ceux qui comptent                pousse : de grands greniers, de l'argile            freine : un jeton se vole   [avec de l'argile]
+    4. Argent pesé                    ceux qui comptent                pousse : un filon, des échanges                     freine : le métal est rare   [avec du métal]
+    5. Bulles et sceaux               ceux qui comptent                pousse : le temple, les convois                     freine : il faut des scribes
+
+LES RITES  (tous les adultes ; une coutume qui se partage)
+  Rites et sépultures  >  Peintures des cavernes  >  Chamanes et esprits animaux ou La Grande Mère  >  Culte des ancêtres  >  Pierres levées  >  Tumulus des chefs ou Tombes collectives  >  Calendrier des pierres levées  >  Le temple
+    1. Rites et sépultures            tous les adultes                 pousse : la mort des proches                        freine : rien
+    2. Peintures des cavernes         tous les adultes                 pousse : une grotte, de l'ocre                      freine : peu de gens savent peindre
+    3. Chamanes et esprits animaux    tous les adultes                 pousse : la forêt, la maladie                       freine : un chaman contredit le chef   [les esprits des bêtes]
+    3. La Grande Mère                 tous les adultes                 pousse : les naissances, les champs                 freine : les chasseurs n'y croient pas   [la Grande Mère]
+    4. Culte des ancêtres             tous les adultes                 pousse : un village, des tombes                     freine : l'ancien lieu des morts
+    5. Pierres levées                 tous les adultes                 pousse : un grand village, un chef                  freine : cent bras pour une pierre
+    6. Tumulus des chefs              tous les adultes                 pousse : un grand chef mort                         freine : tant de travail pour un seul   [un tertre pour le chef]
+    6. Tombes collectives             tous les adultes                 pousse : un village uni                             freine : la même tombe pour tous   [une tombe pour tous]
+    7. Calendrier des pierres levées  tous les adultes                 pousse : des semailles manquées                     freine : des années de guet   [suivre le soleil]
+    8. Le temple                      tous les adultes                 pousse : une ville, un clergé                       freine : nourrir ceux qui prient
+
+LA PAROLE  (tous les adultes ; une coutume qui se partage)
+  Dons et palabres  >  Mariages entre clans  >  Messagers et serments  >  Confédération  >  Villages frères  >  Otages et serments
+    1. Dons et palabres               tous les adultes                 pousse : un premier voisin                          freine : rien
+    2. Mariages entre clans           tous les adultes                 pousse : un voisin ami                              freine : laisser partir ses enfants
+    3. Messagers et serments          tous les adultes                 pousse : une guerre, un voisin fort                 freine : un serment se trahit
+    4. Confédération                  tous les adultes                 pousse : des alliés, une menace                     freine : chacun veut son chef
+    5. Villages frères                tous les adultes                 pousse : des villages nés du vôtre                  freine : la distance
+    6. Otages et serments             tous les adultes                 pousse : des tributaires                            freine : la rancune
+
+LES CHEFS  (tous les adultes ; une coutume qui se partage)
+  Récits autour du feu  >  Chefferie  >  Festins de prestige ou Biens de prestige  >  Chef des chefs  >  Le palais, La horde
+    1. Récits autour du feu           tous les adultes                 pousse : les longs hivers                           freine : rien
+    2. Chefferie                      tous les adultes                 pousse : beaucoup de clans                          freine : les clans sont fiers
+    3. Festins de prestige            tous les adultes                 pousse : des greniers pleins                        freine : une mauvaise récolte   [nourrir]
+    3. Biens de prestige              tous les adultes                 pousse : des biens rares, des voisins               freine : on envie celui qui montre   [montrer]
+    4. Chef des chefs                 tous les adultes                 pousse : des voisins faibles                        freine : ils se révoltent
+    5. Le palais                      tous les adultes                 pousse : une ville, des scribes                     freine : nourrir une cour
+    5. La horde                       tous les adultes                 pousse : des chars, des cavaliers                   freine : elle meurt avec son chef
+
+LES 12 PERCEES (des maîtres de chaque parent dans le MEME village)
+
+  La sédentarité  =  Les maisons (génération 1)  +  Cueillette et champs (génération 3)
+      ouvre : fonder un village   [tournant du jeu]
+      histoire : Vraie dans les deux sens : au Levant, les Natoufiens vivent dans des maisons bien avant de semer. Les deux arts s'aident.
+  L'araire  =  Cueillette et champs (génération 5)  +  Les bêtes (génération 3)
+      ouvre : +15 % de récolte ; la roue, la cité   [existe]
+      histoire : Des bœufs tirent déjà des charges vers 6000 dans les Balkans (os de pattes) ; les traces d'araire viennent un millénaire après.
+  Le fromage  =  Les bêtes (génération 3)  +  Feu et terre cuite (génération 1)
+      ouvre : le lait se garde   [existe, sans lien avec la poterie]
+      histoire : Des passoires d'argile de Pologne, 6e millénaire, gardent du gras de lait. Le lien le mieux prouvé de la liste.
+  Les jetons d'argile  =  Les nombres (génération 3)  +  Feu et terre cuite (génération 1)
+      ouvre : l'impôt, puis les sceaux   [existe]
+      histoire : De petits jetons d'argile partout au Proche-Orient dès le 8e millénaire ; qu'ils mènent à l'écriture reste discuté.
+  La laine filée  =  Les bêtes (génération 3)  +  Peaux et étoffes (génération 2)
+      ouvre : des habits chauds ; le feutre   [à ajouter]
+      histoire : Il faut des moutons triés pour leur toison : tissus sûrs au 4e millénaire. Une date au 7e est défendue par peu de gens.
+  Le calendrier des pierres  =  Les rites (génération 5)  +  Cueillette et champs (génération 4)
+      ouvre : +5 % de récolte   [existe (tiré)]
+      histoire : Des pierres alignées sur le soleil, oui ; un vrai calendrier des semailles, on le suppose.
+  La fonte du cuivre  =  Feu et terre cuite (génération 3)  +  Pierre et métal (génération 3)
+      ouvre : le métal coulé ; le bronze   [existe, avec haches + poterie]
+      histoire : À Vinča, vers 5000 : céramique au graphite et fonte naissent en même temps, des cousines, pas l'une avant l'autre. Ici, chacun des deux arts peut donc mûrir d'abord.
+  La roue  =  Les bêtes (génération 3)  +  Cueillette et champs (génération 6)  +  Les maisons (génération 3)
+      ouvre : les chariots, des charges lourdes   [existe]
+      histoire : Vers 3600-3300 en plusieurs lieux à la fois. Une étude de 2024 défend les mines de cuivre des Carpates : possible, pas prouvé.
+  Le bronze  =  Pierre et métal (génération 4)  +  Chemins et échanges (génération 4)
+      ouvre : les armes, les routes de l'étain   [existe]
+      histoire : Sans échange lointain, pas d'étain. Les premiers bronzes sont souvent à l'arsenic, sans étain.
+  L'arc composite  =  La chasse (génération 3)  +  Les bêtes (génération 3)
+      ouvre : l'arme de la steppe   [existe]
+      histoire : Bois, corne et tendon : il faut un archer et un éleveur. Steppe et Proche-Orient, 3e et 2e millénaires.
+  Le char léger  =  Chemins et échanges (génération 6)  +  Les bêtes (génération 5)  +  Guerre et défense (génération 2)
+      ouvre : la guerre rapide   [existe]
+      histoire : Sintashta (Oural), vers 2000 : le cheval domestique d'aujourd'hui s'est répandu à partir de 2200.
+  La cité  =  Cueillette et champs (génération 6)  +  Les maisons (génération 3)  +  Les réserves (génération 3)
+      ouvre : la voie des cités   [tournant du jeu]
+      histoire : Uruk, 4e millénaire : des canaux, des réserves tenues, des quartiers.
+
+LES 7 GENERATIONS A AJOUTER
+
+  Lames fines : Des lames de silex débitées à la pression, montées en série : fin du Paléolithique et Mésolithique.
+  Grandes jarres : Les jarres de stockage de Mésopotamie et d'Anatolie, aux 7e et 6e millénaires.
+  Vases peints : Les vases de Samarra et de Halaf (6e millénaire) voyagent loin : on les échange, on les offre.
+  Le four à étage : Le feu en bas, les pots en haut : des fours de potier à Yarim Tepe (Irak) vers 6000 av. J.-C.
+  La tournette : Le plateau qui tourne à la main : Proche-Orient, 5e et 4e millénaires ; le tour rapide vient plus tard.
+  La voile : Un disque peint d'as-Sabiyah (Koweït, vers 5500-5000) montre peut-être un mât : c'est discuté.
+  La laine filée : Les premiers tissus de laine sûrs sont du 4e millénaire (Caucase, Iran) ; avant, on tissait le lin.
+
+CE QUI ENTRE MAL
+
+  feu, outils : connus de tous dès le départ : la génération zéro, jamais affichée.
+  clan, domestication, sédentarité, terre des ancêtres, don, cité, steppe : les 7 grands tournants : ils ont déjà deux parents et ils se répandent déjà chez les voisins. Ce SONT les premières percées. Une seule règle pour les deux.
+  messagers, frères, otages, confédération, grand chef : des accords, pas des gestes : « 34 personnes savent faire un serment » ne veut rien dire. Ils s'ouvrent d'un coup, dès que le conseil l'accepte.
+  nombres, valeurs, argent pesé : ils ouvrent un autre écran (la base, le trésor) : l'effet est ouvert ou fermé, pas à moitié.
+  péages : un droit du chef, pas un savoir : il serait mieux dans les lois.
+  siège : ne se pratique qu'en guerre : en paix, ses maîtres vieillissent et meurent.
+  transhumance, chariots, feutre, horde : réservés à la voie des steppes : la ligne s'arrête là pour les autres.
+  les calendriers : le soleil va aux rites, la lune aux réserves : une seule des deux naît dans le monde, comme aujourd'hui.
