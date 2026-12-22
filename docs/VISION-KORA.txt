@@ -1532,7 +1532,7 @@ lente, bandes dessinees petites a taille fixe.
     trouve aussi un arret brutal, deja dans la 0.36.1 (la souris sur un
     village hors de vue). Ce qui reste : DEFAUTS-0.37.
 
-  2026-12-20 - UNE POPULATION PLUS VRAIE (en cours)
+  2026-12-20 - UNE POPULATION PLUS VRAIE (deux morceaux sur trois faits, 0.38.0)
   - "je trouve que la dynamique demographique est pas assez realiste envois
     des agent pour reflechir a la rework" : mesure (le monde double en 3 ans,
     personne ne meurt de vieillesse, tout s'efface en 3 ans), compare a la
@@ -1541,7 +1541,16 @@ lente, bandes dessinees petites a taille fixe.
     2026-12-20-population-generations-propositions.txt.
   - 2026-12-21, son choix : "vitesse normal je pense c'est bien car le jeu se
     voudra realiste suffisament" : des ages REELS (une annee fait vieillir d'un
-    an). Premier morceau : 2026-12-21-les-generations.txt.
+    an).
+  - Fait : chacun a un age, nait, meurt petit, malade ou vieux ; des familles
+    vivent dans le pays et rejoignent qui les nourrit en paix ; le depart en
+    deux camps ; de bonnes et de mauvaises annees par region, dites par le nom
+    de la saison ; la faim fait partir la moitie de ceux qu'elle prendrait, et
+    s'annonce en gens ; un clan verse ses vivres au grenier et y mange ; un clan
+    fidele ne part plus ; le choix d'office est le plus prudent. Le monde : 2 000
+    gens a l'an 10, 12 000 a l'an 50 (56 000 avant).
+    2026-12-21-les-generations.txt, 2026-12-21-la-terre-et-les-annees.txt.
+  - Reste, a decider avec lui : « qui mange d'abord », l'ecran du village.
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
@@ -1755,10 +1764,10 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
                 2026-11-12-rework-interfaces-serie1.txt).
 
   DEMANDE, A FAIRE ENSUITE :
-  - GENERATIONS  la population, EN COURS (ages reels, son choix) : 1. les ages
-                et les familles du pays ; 2. la terre, les mauvaises annees, la
-                faim par etapes ; 3. qui mange d'abord, l'ecran du village :
-                2026-12-21-les-generations.txt.
+  - GENERATIONS  la population : 1. les ages et les familles du pays, 2. la
+                terre, les mauvaises annees, la faim par etapes : FAITS (0.38.0).
+                Reste 3. qui mange d'abord, l'ecran du village, a decider avec
+                lui : 2026-12-21-les-generations.txt.
   - PERSONNAGES  "des conflits de succession, ou des unions" : l'age, la
                 famille, les heritiers, des mariages qui font des epoux et
                 des enfants, des decisions qui s'y rattachent
