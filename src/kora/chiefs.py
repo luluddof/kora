@@ -712,9 +712,13 @@ def _clan_view(state, band) -> dict:
 
 def win_back(state, band) -> str:
     """Le geste qui ramene un clan indocile : le chef d'un peuple fixe vit au
-    village, il ne va plus le chercher."""
+    village, il ne va plus le chercher. Un chef nomade deja a portee
+    (« Loin du chef » n'est pas une de ses raisons) n'y change rien non plus
+    (2026-12-22, le quatrieme testeur : a une lieue, « rapprochez le chef »)."""
     heart = chief_band(state, band.tribe_id)
-    if heart is not None and heart.village and gains_autonomy(state, band):
+    if heart is not None and gains_autonomy(state, band) and (
+        heart.village or points.lieux(state.world, band, heart) <= tech.bonuses(state.tribes[band.tribe_id]).chief_reach
+    ):
         return "honorez-le"
     return "rapprochez le chef ou honorez-le"
 
