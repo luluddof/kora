@@ -2536,7 +2536,7 @@ def _said(state, inst, effect, chip: bool = False) -> str:
         if target is not None:
             # Le prix de la marche (bands.forecast "dead_walk") : une pastille a
             # part (summary_chips), ici dans la phrase du detail.
-            cost = f", environ {francais.nombre(target['dead_walk'], 'mort')} en route" if target.get("dead_walk") and not chip else ""
+            cost = f", environ {francais.nombre(target['dead_walk'], 'perdu')} en route" if target.get("dead_walk") and not chip else ""
             # Un clan, une troupe : leur mot (bands.unit_word ; joue le
             # 2026-12-10, tour 7 : "la bande part" pour le clan d'Urraur).
             heart = "" if chip else heart_words(state, inst, target)
@@ -2620,7 +2620,7 @@ def march_chips(target: dict, kind: str) -> list:
     juste apres la marche."""
     out = [Chip(f"marche {target['walk']} sem.", "neutre", cap=target["cap"])]
     if target.get("dead_walk"):
-        out.append(Chip(f"−{target['dead_walk']} morts en route", "perte", "danger"))
+        out.append(Chip(f"−{francais.nombre(target['dead_walk'], 'perdu')} en route", "perte", "danger"))
     out.extend(winter_chips(target))
     return out
 

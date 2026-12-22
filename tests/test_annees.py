@@ -478,6 +478,16 @@ def test_the_rationing_sheet_says_the_same_people_as_the_alert():
     assert "perdus" not in " ".join(decisions.DECISIONS["rationner"].effects(st, 1, None))
 
 
+def test_a_hunger_to_come_never_says_only_the_dead():
+    """2026-12-22, joue : la bulle annoncait « 12 morts », et la moitie s'en
+    va (sim.famine_leave). Une troupe, elle, meurt."""
+    from types import SimpleNamespace as NS
+    clan, troop = NS(kind="bande"), NS(kind="armee")
+    assert population.lost_words(12, clan) == "12 morts ou partis"
+    assert population.lost_words(1, clan) == "1 mort ou parti"
+    assert population.lost_words(12, troop) == "12 morts"
+
+
 def test_the_founding_says_where_the_food_goes():
     """Le troisieme testeur : 728 vivres, 368 au grenier, le reste sans un mot."""
     st = _village_state()

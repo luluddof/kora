@@ -23,7 +23,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 import pygame
 
-from src.kora import bands, learning, objectifs, partie, partie_carte, render, render_objectifs, sim, sites, theme
+from src.kora import bands, francais, learning, objectifs, partie, partie_carte, render, render_objectifs, sim, sites, theme
 from src.kora.gamestate import screen_held
 from src.kora.sim import band_lines, band_summary, hex_inspect, inspect_lines
 from src.kora.types import Hex, Season, Terrain, stay_order
@@ -1629,9 +1629,9 @@ def test_the_sun_option_says_the_march_cost_like_the_card(monkeypatch):
     inst = Instance(uid=1, event_id="hiver_rude", tribe_id=st.viewer, band_id=band.id)
     opt = next(o for o in EVENTS["hiver_rude"].options if o.label == "Partir vers le soleil")
     chips = events.summary_chips(st, inst, opt)
-    assert (f"−{target['dead_walk']} morts en route", "perte") in chips, chips
+    assert (f"−{francais.nombre(target['dead_walk'], 'perdu')} en route", "perte") in chips, chips
     detail = events._said(st, inst, opt.effects[0])
-    assert f"environ {target['dead_walk']} morts en route" in detail or "environ 1 mort en route" in detail, detail
+    assert f"environ {francais.nombre(target['dead_walk'], 'perdu')} en route" in detail, detail
 
 
 def test_leaving_a_camp_lifts_it_and_says_what_becomes_of_its_food():
@@ -2833,7 +2833,7 @@ def test_after_split_on_advice_the_half_that_stays_says_what_the_plan_gives():
     assert view["note"] == "passe si l'autre part" and view["tone"] == "info", view["note"]
     assert view["rows"][0] == ("Passe l'hiver quand la bande d'Ilta aura suivi sa fiche", "bon"), view["rows"]
     chips = [c[1] for c in view["rows"][1][0].chips]
-    assert "sinon −127 vivres, 7 morts" in chips, chips
+    assert "sinon −127 vivres, 7 morts ou partis" in chips, chips
     assert not any(t.startswith(("Conseil", "Aucun geste")) for t, _tone in view["rows"]), view["rows"]
     assert any(c[1].startswith("sinon −7") for c in view["chips"]), view["chips"]
     assert not any(a["key"] == f"faim:{band.id}" for a in objectifs.alertes(st)), "le plan la fait passer : aucune alerte"
@@ -2954,7 +2954,7 @@ def test_a_march_says_which_winter_it_compares():
     assert [c[0] for c in herd] == ["marche 3 sem.", "hiver de 8 sem., comme ici", "collecte d'hiver 20/sem. (ici 24)"], herd
     assert herd[2][1] == "perte" and herd[2].arrow == "bas" and herd[2].icon == "vivres"
     sun = events.march_chips(dict(base, walk=7, weeks=10, food=22, here_food=13, dead_walk=3), "goto_warm")
-    assert [c[0] for c in sun] == ["marche 7 sem.", "−3 morts en route", "hiver plus court : 10 sem. (ici 12)", "collecte d'hiver 22/sem. (ici 13)"], sun
+    assert [c[0] for c in sun] == ["marche 7 sem.", "−3 perdus en route", "hiver plus court : 10 sem. (ici 12)", "collecte d'hiver 22/sem. (ici 13)"], sun
     assert sun[2][1] == "gain" and theme._chip_marks(sun[2], "gain")[1] is None, "un hiver plus court : vert, sans pointe"
     assert sun[3][1] == "gain" and sun[3].arrow == "haut"
     cold = events.march_chips(dict(base, weeks=14, food=8, here_food=13, dead_walk=12), "split")

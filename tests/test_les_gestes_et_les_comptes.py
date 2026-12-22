@@ -263,7 +263,7 @@ def test_the_food_arrow_is_never_green_beside_a_famine():
     drawn = acc.get("trend_color") or (C.bon if (acc["trend"] > 0) == acc["good_up"] else C.mauvais)
     assert drawn != C.bon, "pointe verte à côté d'une famine"
     text = " ".join(t for t, _c, _r in acc["tip_all"])
-    assert "D'ici un mois : en hausse" in text and "morts annoncés" in text, text
+    assert "D'ici un mois : en hausse" in text and "perdus annoncés" in text, text
     # La bulle courte aussi : la hausse jamais sans les morts a cote.
     short = " ".join(t for t, _c, _r in acc["tip"])
     assert "en hausse d'ici un mois" in short and f"−{prov['dead']} " in short, short

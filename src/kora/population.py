@@ -76,6 +76,15 @@ def famine_loss(population: int, missing_share: float) -> int:
     return min(population, max(1, round(population * missing_share * FAMINE_RATE)))
 
 
+def lost_words(n: int, band=None) -> str:
+    """CE QU'UNE FAIM PREDITE PREND : « 12 morts ou partis » (2026-12-22, joue :
+    la bulle disait « 12 morts », et la moitie s'en va, sim.famine_leave) ; une
+    troupe, elle, meurt : « 12 morts »."""
+    if band is not None and band.kind == "armee":
+        return francais.nombre(n, "mort")
+    return francais.nombre(n, "mort ou parti", "morts ou partis")
+
+
 CLASSES = ("enfants", "hommes", "femmes", "anciens")
 NAMES = {"enfants": "Enfants", "hommes": "Hommes", "femmes": "Femmes", "anciens": "Anciens", "blesses": "Blessés"}
 # Les bornes des classes ; la derniere case (99) garde les plus vieux.

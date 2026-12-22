@@ -651,7 +651,7 @@ def food_account(state, tid: int, rows_max: int = 8) -> dict:
     warn = sense > 0 and (danger or dead > 0)
     tone = food["tone"] if danger else "alerte"
     if warn:
-        but = f"mais {francais.nombre(dead, 'mort annoncé', 'morts annoncés')}" if dead else "mais l'hiver sera juste"
+        but = f"mais {francais.nombre(dead, 'perdu annoncé', 'perdus annoncés')}" if dead else "mais l'hiver sera juste"
         lines.append((f"D'ici un mois : en hausse (la collecte), {but}.", tone))
     else:
         lines.append((f"D'ici un mois : {word}.", "total"))
@@ -1583,7 +1583,7 @@ def food_rows(state, band, prov, verdict, tips, record="") -> list:
         chips.append(("printemps", f"printemps maigre {prov['lean_end']} sem.", "alerte"))
     if short >= 1 and dead > dead_walk and verdict != "faim":
         other = "sinon " if wait is not None else ""
-        chips.append(("danger", f"{other}−{short} vivres, {francais.nombre(dead - dead_walk, 'mort')}", sense))
+        chips.append(("danger", f"{other}−{short} vivres, {population.lost_words(dead - dead_walk, band)}", sense))
     elif verdict == "faim" and dead:
         # QUAND (2026-12-12, tour 8 ter, le testeur A : « −2 morts » dans la
         # bulle de l'alerte, « −2 au printemps » sur la fiche) : le moment de la

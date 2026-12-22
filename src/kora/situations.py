@@ -2482,7 +2482,7 @@ def _where(world, band, land) -> str:
     """"au repère (3 lieues à l'ouest, 1 semaine de marche, environ 2 morts
     en route)" : le repere est sur la carte (render.draw_advice_marks)."""
     weeks = francais.nombre(max(1, land["weeks"]), "semaine")
-    cost = f", environ {francais.nombre(land['dead'], 'mort')} en route" if land.get("dead") else ""
+    cost = f", environ {francais.nombre(land['dead'], 'perdu')} en route" if land.get("dead") else ""
     return f"au repère ({francais.lieues(land['lieues'])} {land['cap']}, {weeks} de marche{cost})"
 
 
@@ -2799,7 +2799,7 @@ def food_warning_text(state, band, prov: dict) -> str:
     else:
         what = f"vide dans environ {francais.nombre(out, 'semaine')}{when_empty(prov, clan, short=True)}"
     dead = prov.get("dead", 0)
-    cost = f" (environ {francais.nombre(dead, 'mort')})" if dead else ""
+    cost = f" (environ {population.lost_words(dead, band)})" if dead else ""
     tips = winter_tips(state, band, prov)
     todo = f" Conseil : {tip_head(tips[0])}." if tips else ""
     return francais.relire(f"{who} : {what}{cost}.{todo}")
