@@ -10,7 +10,7 @@ la memoire d'un choix pour plus tard.
 
 Declencheurs :
   - tirage mensuel par peuple (avec un delai minimum entre deux) ;
-  - crochets de la simulation : hook("contact"), hook("clan_part"),
+  - crochets de la simulation : hook("contact"), hook("clan_depart"),
     hook("succession"), hook("cache_trouvee"), propositions de l'IA...
 Le joueur voit une carte "A decider" ; le temps continue (partie.
 PAUSE_DEFAULT), sauf pendant qu'il la lit (Play.window_hold) ; a

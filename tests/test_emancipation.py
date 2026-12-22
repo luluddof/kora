@@ -38,26 +38,23 @@ def _part(st, band_id, label):
 
 def test_after_the_first_village_nomad_clans_drift_away_and_their_attachment_says_it():
     nomads = _tribe(settled=False)
-    assert _part(nomads, 3, "Le chef vit au village") is None
-    # Avant le village, la meme regle (le troisieme testeur : deux echelles
-    # pour une jauge) : sous FAITHFUL, il prepare son depart.
-    assert chiefs.autonomy_rate(nomads, nomads.bands[3], chiefs.FAITHFUL) < 0 < chiefs.autonomy_rate(nomads, nomads.bands[3], 50.0)
+    assert _part(nomads, 3, "Chef loin, au village") is None
+    assert chiefs.autonomy_rate(nomads, nomads.bands[3]) == 0.0
     st = _tribe()
     assert st.tribes[1].settled_at == 0
     far, near, village = st.bands[3], st.bands[2], st.bands[1]
-    # Une seule raison, qui grandit avec les annees, moins pres du village ;
-    # BORNEE comme les autres (le troisieme testeur : -54 a l'an 20).
-    assert _part(st, 3, "Le chef vit au village") == -chiefs.HEART_BASE
-    st.tick_count = 52 * 2
-    now = -(chiefs.HEART_BASE + 2 * chiefs.HEART_YEAR)
-    assert _part(st, 3, "Le chef vit au village depuis 2 ans") == now
+    # Une seule raison, qui grandit avec les annees, moins pres du village.
+    assert _part(st, 3, "Chef loin, au village") == -chiefs.HEART_BASE
     st.tick_count = 52 * 5
-    now = -chiefs.HEART_MAX
-    assert _part(st, 3, "Le chef vit au village depuis 5 ans") == now
-    assert _part(st, 2, "Le chef vit au village depuis 5 ans") == round(now * chiefs.HEART_NEAR, 1)
+    now = -(chiefs.HEART_BASE + 5 * chiefs.HEART_YEAR)
+    assert _part(st, 3, "Chef loin, au village (5 ans, au plus") == now
+    assert _part(st, 2, "Chef loin, au village (5 ans, au plus") == round(now * chiefs.HEART_NEAR, 1)
+    # BORNEE, et la borne se dit (le troisieme testeur : -54 a l'an 20, il
+    # croyait qu'elle ne s'arretait jamais).
     st.tick_count = 52 * 30
-    assert _part(st, 3, "Le chef vit au village depuis 30 ans") == now
-    assert _part(st, 1, "Le chef vit au village") is None
+    assert _part(st, 3, "Chef loin, au village (30 ans, au plus") == -chiefs.HEART_MAX
+    assert _part(st, 3, f"au plus −{chiefs.HEART_MAX:.0f})") == -chiefs.HEART_MAX
+    assert _part(st, 1, "Chef loin, au village") is None
     # Fidele, il ne prepare rien ; detache, d'autant plus qu'il l'est.
     assert chiefs.autonomy_rate(st, far, chiefs.FAITHFUL) < 0
     assert 0 < chiefs.autonomy_rate(st, far, 50.0) < chiefs.autonomy_rate(st, far, 10.0)
@@ -435,39 +432,13 @@ def test_clans_leave_one_by_one_not_all_the_same_month():
     assert all(b.tribe_id != 1 for b in (st.bands[2], st.bands[3]))
 
 
-def _kin_villages(st, cols=(40, 50, 70, 30, 45)) -> None:
-    """Des villages freres (des peuples de la meme civilisation) : chacun
-    eloigne les clans restes nomades (HEART_VILLAGE)."""
-    for k, col in enumerate(cols):
-        bid = 20 + k
-        st.bands[bid] = Band(bid, 1, offset_to_axial(col, 5), 40, 800.0)
-        new = chiefs.secede(st, bid, independence=True)
-        assert new
-        st.tribes[new].knowledge |= set(st.tribes[1].knowledge)
-        sites.make_camp(st, bid)
-        assert villages.found(st, bid) is not None
-
-
 def test_a_clan_we_care_for_stays_a_generation_and_an_angry_one_leaves_in_three_years():
     """DES AGES REELS (2026-12-21) : apres la fondation, les clans ne partent
-    plus tous ensemble ; l'attachement fait le rythme, et la fiche le dit.
-    « Le chef vit au village » est borne (le troisieme testeur) : pres d'un
-    seul village, un clan reste ; ce sont les villages de la civilisation
-    (HEART_VILLAGE) qui l'eloignent a la longue (la vision, P3)."""
-    lone = _tribe()
-    for month in range(1, 13 * 30):
-        lone.tick_count = 4 * month
-        lone.tribes[1].prestige = max(lone.tribes[1].prestige, 40)
-        influence.note_presence(lone)
-        influence.update(lone)
-        chiefs.monthly(lone)
-    assert lone.bands[2].tribe_id == 1 and lone.bands[2].loyalty >= chiefs.FAITHFUL
-    assert chiefs.departure_months(lone, lone.bands[2]) is None
+    plus tous ensemble ; l'attachement fait le rythme, et la fiche le dit."""
 
     def stays(cared: bool) -> int:
         st = _tribe()
         st.story = True
-        _kin_villages(st)
         near = st.bands[2]
         for month in range(1, 13 * 40):
             st.tick_count = 4 * month

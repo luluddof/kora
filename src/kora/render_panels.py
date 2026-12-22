@@ -130,10 +130,11 @@ def _loyalty_bar(r, x, y, w, value, tint):
     theme.bar(r.screen, (x, y, w, 9), max(0.0, min(100.0, value)) / 100.0, tint, marks=(chiefs.OBEY / 100.0, chiefs.FAITHFUL / 100.0))
 
 
-# La regle, au bas de l'onglet : UNE SEULE, avant comme apres le premier
+# La regle, au bas de l'onglet : UNE ECHELLE, avant comme apres le premier
 # village (2026-12-21, le troisieme testeur : « sous 20, le clan peut partir »
 # avant, « sous 60, il prepare son depart » apres, deux echelles pour une
-# jauge) ; avant le village, le chef court encore les clans.
+# jauge) ; avant le village, ce qui vaut maintenant d'abord, et le chef court
+# encore les clans.
 # Pas « à 60 et plus, il ne part pas » (2026-12-21, le deuxieme testeur : a cote
 # de « attachement 65 : il part dans 9 mois », deux verites qui se contredisent :
 # l'attachement baisse). Ce qui se passe SOUS chaque borne ; le reste, le but
@@ -143,8 +144,8 @@ RULE_SETTLED = (
     f"sous {chiefs.OBEY:.0f}, il n'obéit plus."
 )
 RULE = (
-    f"Sous {chiefs.FAITHFUL:.0f}, un clan prépare son départ · sous {chiefs.OBEY:.0f}, il n'obéit plus · "
-    f"le chef à {francais.lieues(chiefs.VISIT_RANGE)} d'un clan : +{chiefs.VISIT_GAIN:.0f} par mois."
+    f"Sous {chiefs.OBEY:.0f}, un clan n'obéit plus · sous {chiefs.FAITHFUL:.0f}, dès votre premier village, il prépare "
+    f"son départ · chef à {francais.lieues(chiefs.VISIT_RANGE)} : +{chiefs.VISIT_GAIN:.0f}/mois."
 )
 
 

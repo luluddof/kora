@@ -254,17 +254,23 @@ def test_a_card_never_promises_a_far_land_that_its_choice_does_not_give():
 
 
 def test_the_chief_in_the_village_weighs_no_more_than_the_other_reasons():
-    """D6 (N0200, N0248, N0340, N0391) : -28 a l'an 11, -54 a l'an 20 ; tous les
-    clans glissaient vers le depart. Borne comme « Loin du chef » (-40 au
-    plus), atteint en quelques annees ; un clan bien tenu pres du village
-    reste."""
+    """D6 (N0200, N0248, N0340, N0391) : -28 a l'an 11, -54 a l'an 20 ; le
+    testeur croyait que cela ne s'arretait jamais. La raison a sa borne
+    (HEART_MAX ; HEART_NEAR fois cela pres d'un village), elle la dit toujours
+    (« au plus −90 ») et dit pourquoi (le chef vit loin, au village). Elle
+    reste forte : ce sont les clans partis des peuples fixes qui font les
+    villages du monde (la mesure, spec 9.7)."""
     st = _settled_tribe()
-    st.tick_count = 52 * 30
-    label, value = next((lab, v) for lab, v in chiefs.loyalty_parts(st, st.bands[3]) if lab.startswith("Le chef vit au village"))
-    assert value == -chiefs.HEART_MAX and chiefs.HEART_MAX <= 40 and "au plus" not in label
-    st.tick_count = 52
-    label = next(lab for lab, _v in chiefs.loyalty_parts(st, st.bands[3]) if lab.startswith("Le chef vit au village"))
-    assert f"au plus −{chiefs.HEART_MAX:.0f}" in label, label
+    bounds = (chiefs.HEART_MAX, chiefs.HEART_MAX * chiefs.HEART_NEAR)
+    for years in (1, 5, 30):
+        st.tick_count = 52 * years
+        for bid in (2, 3):
+            label, value = next((lab, v) for lab, v in chiefs.loyalty_parts(st, st.bands[bid]) if lab.startswith("Chef loin, au village"))
+            most = float(label.split("au plus −")[1].rstrip(")"))
+            assert any(abs(most - b) < 0.5 for b in bounds), label
+            assert -most <= value < 0, (label, value)
+            if years == 30:
+                assert abs(value + most) < 0.5, (label, value)
 
 
 def test_a_clan_said_to_leave_is_said_to_go_down():
@@ -282,27 +288,37 @@ def test_a_clan_said_to_leave_is_said_to_go_down():
 
 def test_one_rule_for_the_attachment_before_and_after_the_village():
     """D6 (S0045, N0340) : avant le village « sous 20, le clan peut partir »,
-    apres « sous 60, un clan prépare son départ ». Une regle : les textes, la
-    fiche, le lexique ; et le jeu la suit (avant le village, un clan sous 60
-    prepare son depart ; pret, il pose sa question)."""
+    apres « sous 60, un clan prépare son départ ». Une echelle : les textes,
+    la fiche, le lexique disent les memes seuils ; et le jeu la suit. Avant le
+    premier village, aucun clan ne prepare son depart (la mesure du monde :
+    sinon 5 peuples de plus aux ans 5 a 8, et ses villages en retard) ; apres,
+    sous 60, il le prepare ; pret, il pose sa question."""
     for rule in (render_panels.RULE, render_panels.RULE_SETTLED, lexique.define("attachement")):
         assert f"ous {chiefs.FAITHFUL:.0f}" in rule and f"ous {chiefs.OBEY:.0f}" in rule and "ous 20" not in rule, rule
+    assert "premier village" in render_panels.RULE
     nomads = _tribe(settled=False)
     nomads.story = True
     far = nomads.bands[3]
+    for month in range(1, 13 * 3):
+        far.loyalty = 50.0
+        nomads.tick_count = 4 * month
+        chiefs.monthly(nomads)
+    assert far.tribe_id == 1 and far.autonomy == 0.0
+    assert chiefs.departure_months(nomads, far) is None and chiefs.mood(nomads, far) != "distant"
+    st = _tribe()
+    st.story = True
+    far = st.bands[3]
     far.loyalty = 50.0
-    assert chiefs.departure_months(nomads, far) is not None
+    assert chiefs.departure_months(st, far) is not None and chiefs.mood(st, far) == "distant"
     far.autonomy = 100.0
-    nomads.tick_count = 52
-    chiefs.monthly(nomads)
-    card = next(c for c in events.pending(nomads) if c.event_id == "clan_part")
-    assert chiefs.departure_text(nomads, far) == "attend votre réponse pour partir"
+    st.tick_count = 52
+    chiefs.monthly(st)
+    assert next(c for c in events.pending(st) if c.event_id == "clan_depart")
+    assert chiefs.departure_text(st, far) == "attend votre réponse pour partir"
     # Joue (2026-12-22) : la carte posee, sa ligne de Tribu disait « 1 mois »
     # et la colonne la redisait (« Diansen attend votre réponse pour… »).
-    assert chiefs.clan_view(nomads, far)["short"] == ""
-    assert not [a for a in objectifs.alertes(nomads) if a["key"].startswith("part")]
-    events.choose(nomads, card.uid, 1)
-    assert far.tribe_id == 1 and far.autonomy == 0.0
+    assert chiefs.clan_view(st, far)["short"] == ""
+    assert not [a for a in objectifs.alertes(st) if a["key"].startswith("part")]
 
 
 def test_the_card_says_since_when_the_clan_lives_apart_and_which_village_it_would_join():
