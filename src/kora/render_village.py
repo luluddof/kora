@@ -352,7 +352,9 @@ def draw_found(r, state, ui) -> None:
     gains = [
         "Des champs sur les meilleures terres alentour, semés au printemps",
         f"Un grenier : {villages.STORE_WEEKS} semaines de réserve de plus",
-        "La population croît plus vite (x1,4)",
+        # La regle elle-meme (2026-12-22, joue : « x1,4 », le nombre d'avant
+        # les ages).
+        f"Plus de naissances (x{population.BIRTHS_VILLAGE / population.BIRTHS_NOMAD:.1f})".replace(".", ","),
         "Des bâtiments à construire au village",
         "Des guerriers à lever : les premières armées",
     ]
