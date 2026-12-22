@@ -311,15 +311,15 @@ ETAGE 4  les savoirs, les gens
 
   population.py
     Qui sont les gens d'une bande : LES AGES (2026-12-21, les generations).
-    fonctions : famine_loss, yearly_risk, ordinary, people, change_people,
-      bury, sweep, year_row, year_of, year_months, death_causes, year_line,
-      camp_out, camped, camp_lost, camp_back, counts, shares, fit_men,
-      fit_women, men_force, women_force, workers, labor_pop, levable, mothers,
-      month_drift, deaths_due, ordinary_rates, grow, add, together, size,
-      leave, join, split, take_men, mix, vanish, settle, sized, kill,
-      record_famine, famine_left, famine_gone, famine_dead, famine_line,
-      kill_fighters, wound, lose_wounded, die_at, new_year, monthly,
-      monthly_steps, from_shares, old_classes, lines
+    fonctions : famine_loss, lost_words, yearly_risk, ordinary, people,
+      change_people, bury, sweep, year_row, year_of, year_months,
+      death_causes, year_line, camp_out, camped, camp_lost, camp_back, counts,
+      shares, fit_men, fit_women, men_force, women_force, workers, labor_pop,
+      levable, mothers, month_drift, deaths_due, ordinary_rates, grow, add,
+      together, size, leave, join, split, take_men, mix, vanish, settle,
+      sized, kill, record_famine, famine_left, famine_gone, famine_dead,
+      famine_line, kill_fighters, wound, lose_wounded, die_at, new_year,
+      monthly, monthly_steps, from_shares, old_classes, lines
     constantes : FAMINE_RATE, CLASSES, NAMES, ADULT, ELDER, AGES, MOTHER_END,
       MONTHS, BIRTHS_NOMAD, BIRTHS_VILLAGE, WIVES, BOYS, DEATHS, MILLION,
       INFANT_DRAWS, LEVY_MAX, LEVY_YOUNG, ACTIVE_NORM, HEAL, WOUND_DEATH,

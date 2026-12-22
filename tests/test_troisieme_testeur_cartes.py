@@ -98,6 +98,28 @@ def test_with_food_the_office_choice_is_the_planned_one_when_it_risks_nothing():
     assert events.default_index(st, inst) == 1
 
 
+def test_a_well_fed_clan_welcomes_the_family_by_default():
+    """2026-12-22, joue : un clan de 30, 406 vivres et le double de sa collecte,
+    renvoyait la famille d'office : le calcul comptait 7 bouches pendant 46
+    semaines, sans rien de ce qu'elles cueillent (12 morts annonces, aucun en
+    vrai). Le risque est celui de la prevision avec eux."""
+    st, _me, _site = _fever(stock=30.0)
+    clan = Band(2, 1, offset_to_axial(24, 15), 30, 400.0)
+    st.bands[2] = clan
+    chiefs.ensure(st)
+    inst = _inst(st, "visiteurs", clan)
+    room = events.food_room(st, inst)
+    with_them = events.food_room(st, inst, 7)
+    assert room["spare"] > with_them["spare"] > 0, (room, with_them)
+    # l'ancien compte : 7 bouches jusqu'au creux depassaient cette marge
+    assert events.option_risk(st, inst, EVENTS["visiteurs"].options[0], room)["dead"] == 0
+    assert events.default_index(st, inst) == 0
+    assert clan.population == 30, "la prevision compte sur une copie"
+    # et s'ils font manquer de plus, c'est un risque, meme quand on manque deja
+    assert events.hunger_dead({"spare": -80.0}, 0.0, {"spare": -50.0}) >= 1
+    assert events.hunger_dead({"spare": -50.0}, 0.0, {"spare": -50.0}) == 0
+
+
 def test_the_village_fever_in_a_dearth_sends_campers_and_says_why():
     """V0006 : le choix 3 coutait 4 morts et aucun vivre. La carte annonce le
     choix, le jeu le fait, et le Journal dit pourquoi pas le prevu."""

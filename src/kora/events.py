@@ -3305,26 +3305,31 @@ def option_toll(state, inst, opt: Option) -> tuple[float, float, float, float]:
     return base[0] + worst, base[0] + mean[0], base[1] + mean[1], base[2] + mean[2]
 
 
-def food_room(state, inst) -> dict | None:
+def food_room(state, inst, more: int = 0) -> dict | None:
     """CE QUE LA BANDE DE LA CARTE PEUT DEPENSER SANS MANQUER : {"spare" : les
     vivres au-dessus de TIGHT_WEEKS semaines au plus bas d'ici la recolte (un
     village : villages.food_low) ou la fin de sa saison maigre (une bande :
-    bands.forecast) ; negatif : il en manque deja ; "weeks" : les semaines
-    jusqu'a ce creux ; "eat" : ce qu'une personne mange par semaine} ; None :
-    pas de bande."""
+    bands.forecast) ; negatif : il en manque deja ; "more" : more} ; None : pas
+    de bande. more : AVEC TANT DE GENS DE PLUS, qui mangent ET qui cueillent
+    (2026-12-22, joue : on les comptait comme des bouches seules jusqu'au creux ;
+    un clan de 30 avec 406 vivres et le double de sa collecte « perdrait 12
+    personnes » a en accueillir 7, et le jeu renvoyait toute famille d'office ;
+    la vraie prevision : 8 semaines de marge)."""
     band = _band(state, inst)
     if band is None or band.population <= 0 or band.kind == "armee":
         return None
+    if more > 0:
+        band = population.sized(copy.copy(band), band.population + more)
     tight = _bands.TIGHT_WEEKS
     if band.village:
         site = places.site_of(state, band)
         if site is None:
             return None
-        at, low = villages.food_low(state, site, band)
-        return {"spare": (low - tight) * band.population, "weeks": max(1, at), "eat": 1.0}
+        _at, low = villages.food_low(state, site, band)
+        return {"spare": (low - tight) * band.population, "more": more}
     prov = _bands.forecast(state, band)
     need = max(1.0, prov["need"])
-    return {"spare": (_bands.margin_weeks(prov) - tight) * need, "weeks": max(1, prov.get("low_at") or 1), "eat": need / max(1, band.population)}
+    return {"spare": (_bands.margin_weeks(prov) - tight) * need, "more": more}
 
 
 def _spent(band, effect) -> float:
@@ -3343,14 +3348,17 @@ def _mouths(effect) -> int:
     return max(a) if kind == "pop" and a and a[0] > 0 else 0
 
 
-def hunger_dead(room: dict | None, spent: float, mouths: int = 0) -> float:
+def hunger_dead(room: dict | None, spent: float, before: dict | None = None) -> float:
     """LES MORTS QUE DES VIVRES DEPENSES FERAIENT : ce qui passe sous ce qu'il
     faut (room["spare"]) compte comme la faim le compte (population.
-    FAMINE_RATE par vivre qui manque, un mort au moins) ; ceux qui arrivent
-    mangent jusqu'au creux."""
+    FAMINE_RATE par vivre qui manque, un mort au moins) ; before : la marge
+    sans ceux qui arrivent (room : avec eux) : ce qu'ils font manquer de plus
+    compte aussi."""
     if room is None:
         return 0.0
-    over = spent + mouths * room["weeks"] * room["eat"] - max(0.0, room["spare"])
+    over = spent - max(0.0, room["spare"])
+    if before is not None and room["spare"] < 0.0:
+        over += max(0.0, min(0.0, before["spare"]) - room["spare"])
     if over < 1.0:
         return 0.0
     return max(1.0, population.FAMINE_RATE * over)
@@ -3435,7 +3443,11 @@ def option_risk(state, inst, opt: Option, room: dict | None = None, march: dict 
         dead = base[0] + sum(t[0] for t in tolls) + march["walk"]
         gone = base[1] + sum(t[1] for t in tolls) + march["drift"]
         more = sum(_spent(band, e) for e in extra) if band is not None else 0.0
-        hunger = hunger_dead(room, spent + more, mouths + sum(_mouths(e) for e in extra))
+        guests = mouths + sum(_mouths(e) for e in extra)
+        if room is not None and guests:
+            hunger = hunger_dead(food_room(state, inst, guests), spent + more, room)
+        else:
+            hunger = hunger_dead(room, spent + more)
         dead += hunger
         worst["lost"] = max(worst["lost"], dead + gone)
         worst["dead"] = max(worst["dead"], dead)
