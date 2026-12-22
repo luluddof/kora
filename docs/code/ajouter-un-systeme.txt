@@ -846,7 +846,7 @@ La carte du depot (section 4) donne cet ordre en detail.
     textes (render_panels.RULE, le lexique) sont faits avec elles ; ce qui ne
     vaut qu'apres le village le dit (« sous 60, dès votre premier village, il
     prépare son départ »). CHAQUE RAISON D'UNE JAUGE A SA BORNE, ET LA DIT, avec
-    sa cause (« Chef loin, au village (11 ans, au plus −54) » :
+    sa cause (« À l'écart du village (11 ans, au plus −54) » :
     chiefs.HEART_MAX). UNE REGLE DE CLAN SE MESURE SUR LE MONDE avant d'etre
     gardee (2026-12-22 : le malus abaisse a 40 et les departs avant le village
     retardaient les villages du monde, 43 a l'an 30 au lieu de 70 : la sonde

@@ -57,7 +57,7 @@ def define(key: str) -> str:
             f"Sous {chiefs.OBEY:.0f}, il n'obéit plus. Dès votre premier village, sous {chiefs.FAITHFUL:.0f}, "
             "il prépare son départ, d'autant plus vite qu'il est bas. "
             f"L'honorer le monte de {chiefs.HONOR_GAIN:.0f} (contre {chiefs.HONOR_COST} de prestige) et recule son départ. "
-            f"Le chef vit loin, au village : un clan resté nomade s'en éloigne, jusqu'à −{chiefs.HEART_MAX:.0f} en "
+            f"Votre peuple vit au village : un clan resté nomade s'en éloigne, jusqu'à −{chiefs.HEART_MAX:.0f} en "
             f"{round((chiefs.HEART_MAX - chiefs.HEART_BASE) / chiefs.HEART_YEAR)} ans environ "
             f"(−{chiefs.HEART_MAX * chiefs.HEART_NEAR:.0f} près d'un village)."
         )

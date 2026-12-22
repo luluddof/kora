@@ -78,8 +78,8 @@ def test_an_old_game_does_not_lose_its_clans_at_once():
         row.pop("apart")
     old, _v = loads_game(json.dumps(raw), st.world)
     assert old.bands[3].apart == st.tick_count and old.bands[1].apart == -1
-    heart = [(lab, v) for lab, v in chiefs.loyalty_parts(old, old.bands[3]) if lab.startswith("Chef loin, au village")]
-    assert heart == [(f"Chef loin, au village (au plus −{chiefs.HEART_MAX:.0f})", -chiefs.HEART_BASE)], heart
+    heart = [(lab, v) for lab, v in chiefs.loyalty_parts(old, old.bands[3]) if lab.startswith("À l'écart du village")]
+    assert heart == [(f"À l'écart du village (au plus −{chiefs.HEART_MAX:.0f})", -chiefs.HEART_BASE)], heart
 
 
 # --- 2. Honorer -------------------------------------------------------------------------

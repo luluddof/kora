@@ -318,7 +318,7 @@ def draw_tribe(r, state, layout, ui) -> None:
         if effects:
             _text(r, r.tiny, r._fit(r.tiny, "  ;  ".join(effects), bw - 80), SOFT, bx + 44, y + 44)
     heir_band = next((b for b in bands if b.leader is not None and b.leader.pid == tribe.heir), None)
-    heir = f"Héritier : {heir_band.leader.name} (clan de {heir_band.population})" if heir_band else "Héritier : aucun (le plus renommé succédera)"
+    heir = f"Héritier : {heir_band.leader.name} (clan de {heir_band.population})" if heir_band else "Héritier : aucun (son clan d'abord)"
     hw = r.tiny.size(heir)[0]
     _text(r, r.tiny, heir, NOTE, bx + bw - 24 - hw, y + 8)
     reach = know.chief_reach

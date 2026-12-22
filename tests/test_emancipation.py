@@ -38,23 +38,23 @@ def _part(st, band_id, label):
 
 def test_after_the_first_village_nomad_clans_drift_away_and_their_attachment_says_it():
     nomads = _tribe(settled=False)
-    assert _part(nomads, 3, "Chef loin, au village") is None
+    assert _part(nomads, 3, "À l'écart du village") is None
     assert chiefs.autonomy_rate(nomads, nomads.bands[3]) == 0.0
     st = _tribe()
     assert st.tribes[1].settled_at == 0
     far, near, village = st.bands[3], st.bands[2], st.bands[1]
     # Une seule raison, qui grandit avec les annees, moins pres du village.
-    assert _part(st, 3, "Chef loin, au village") == -chiefs.HEART_BASE
+    assert _part(st, 3, "À l'écart du village") == -chiefs.HEART_BASE
     st.tick_count = 52 * 5
     now = -(chiefs.HEART_BASE + 5 * chiefs.HEART_YEAR)
-    assert _part(st, 3, "Chef loin, au village (5 ans, au plus") == now
-    assert _part(st, 2, "Chef loin, au village (5 ans, au plus") == round(now * chiefs.HEART_NEAR, 1)
+    assert _part(st, 3, "À l'écart du village (5 ans, au plus") == now
+    assert _part(st, 2, "À l'écart du village (5 ans, au plus") == round(now * chiefs.HEART_NEAR, 1)
     # BORNEE, et la borne se dit (le troisieme testeur : -54 a l'an 20, il
     # croyait qu'elle ne s'arretait jamais).
     st.tick_count = 52 * 30
-    assert _part(st, 3, "Chef loin, au village (30 ans, au plus") == -chiefs.HEART_MAX
+    assert _part(st, 3, "À l'écart du village (30 ans, au plus") == -chiefs.HEART_MAX
     assert _part(st, 3, f"au plus −{chiefs.HEART_MAX:.0f})") == -chiefs.HEART_MAX
-    assert _part(st, 1, "Chef loin, au village") is None
+    assert _part(st, 1, "À l'écart du village") is None
     # Fidele, il ne prepare rien ; detache, d'autant plus qu'il l'est.
     assert chiefs.autonomy_rate(st, far, chiefs.FAITHFUL) < 0
     assert 0 < chiefs.autonomy_rate(st, far, 50.0) < chiefs.autonomy_rate(st, far, 10.0)

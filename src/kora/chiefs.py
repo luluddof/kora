@@ -68,8 +68,10 @@ ZONE_PART = 10.0
 # montait meme a 100 d'attachement : un clan « 100 fidele » s'en allait.
 # LA RAISON A SA BORNE, ET ELLE EST DITE (2026-12-21, le troisieme testeur :
 # « Le chef vit au village depuis N ans », -28 a l'an 11, -54 a l'an 20, sans
-# fin visible ; tous les clans glissaient vers le depart) : « Chef loin, au
-# village (11 ans, au plus −54) ». HEART_MAX (90, -54 pres
+# fin visible ; tous les clans glissaient vers le depart) : « À l'écart du
+# village (11 ans, au plus −54) ». C'EST LA VIE DU CLAN, PAS LE LIEU DU CHEF
+# (2026-12-22, le quatrieme testeur : un chef nomade a une lieue du clan, et
+# « Chef loin, au village »). HEART_MAX (90, -54 pres
 # d'un village) atteint en neuf ans. Elle reste forte : c'est elle qui fait
 # partir les clans des peuples fixes, et leurs villages font ceux du monde
 # (la vision, P3). Mesure (2026-12-22, graines 11 et 23, 30 ans) : a 40, 43
@@ -386,7 +388,7 @@ def _apart_parts(state, band, near=None, months: int = 0) -> list[tuple[str, flo
     # target_later) ; elle se dit toujours, atteinte ou non (le testeur :
     # -54 a l'an 20, il croyait qu'elle ne s'arretait jamais). Courte : la
     # colonne de Tribu coupait « (au plus » (joue, 2026-12-22).
-    parts.append((f"Chef loin, au village ({since}au plus −{most:.0f})", -away))
+    parts.append((f"À l'écart du village ({since}au plus −{most:.0f})", -away))
     if near:
         parts.append((f"Près {francais.de(places.name(near))}", NEAR_VILLAGE))
     own = len(sites.of_tribe(state, band.tribe_id, "village"))
@@ -926,8 +928,13 @@ def honor_text(state, band) -> str:
     text = f"{HONOR_COST} de prestige : attachement {e['before']:.0f} → {e['after']:.0f}"
     if e["leaves"] is None:
         return text + "."
-    then = "il ne part plus" if e["then"] is None else f"dans {when_short(e['then'])}"
-    now = f"dans {when_short(e['leaves'])}" if e["leaves"] else "maintenant"
+    # Deux delais qui s'arrondissent au meme nombre d'annees se disent en mois
+    # (2026-12-22, le quatrieme testeur : « 3 ans → 3 ans »).
+    short = when_short
+    if e["then"] is not None and e["then"] != e["leaves"] and when_short(e["then"]) == when_short(e["leaves"]):
+        short = lambda n: f"{max(1, n)} mois"  # noqa: E731
+    then = "il ne part plus" if e["then"] is None else f"dans {short(e['then'])}"
+    now = f"dans {short(e['leaves'])}" if e["leaves"] else "maintenant"
     return f"{text} ; départ : {now} → {then}."
 
 

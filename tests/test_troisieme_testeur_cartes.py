@@ -279,7 +279,7 @@ def test_the_chief_in_the_village_weighs_no_more_than_the_other_reasons():
     """D6 (N0200, N0248, N0340, N0391) : -28 a l'an 11, -54 a l'an 20 ; le
     testeur croyait que cela ne s'arretait jamais. La raison a sa borne
     (HEART_MAX ; HEART_NEAR fois cela pres d'un village), elle la dit toujours
-    (« au plus −90 ») et dit pourquoi (le chef vit loin, au village). Elle
+    (« au plus −90 ») et dit pourquoi (il vit a l'ecart du village). Elle
     reste forte : ce sont les clans partis des peuples fixes qui font les
     villages du monde (la mesure, spec 9.7)."""
     st = _settled_tribe()
@@ -287,7 +287,7 @@ def test_the_chief_in_the_village_weighs_no_more_than_the_other_reasons():
     for years in (1, 5, 30):
         st.tick_count = 52 * years
         for bid in (2, 3):
-            label, value = next((lab, v) for lab, v in chiefs.loyalty_parts(st, st.bands[bid]) if lab.startswith("Chef loin, au village"))
+            label, value = next((lab, v) for lab, v in chiefs.loyalty_parts(st, st.bands[bid]) if lab.startswith("À l'écart du village"))
             most = float(label.split("au plus −")[1].rstrip(")"))
             assert any(abs(most - b) < 0.5 for b in bounds), label
             assert -most <= value < 0, (label, value)

@@ -3838,7 +3838,7 @@ def over_reason(state, inst) -> str:
         if band is None or not chiefs.gains_autonomy(state, band):
             return "ce clan n'est plus à part"
         if band.autonomy < 100.0 or _bands.going_home(state, band):
-            return "le clan reste"
+            return "le clan reste, pour l'instant"
     if kind == "semences":
         band = state.bands.get(inst.band_id)
         site = places.site_of(state, band)
