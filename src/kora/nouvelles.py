@@ -49,7 +49,7 @@ RULES: tuple = (
     (r"a été pillée par les ", GRAVE, "une réserve perdue"),
     (r"établit un campement|proches? vien(t|nent) vous rejoindre", ECRAN, "la réponse à votre geste : le repère est caché sous la bande, les autres partent au loin"),
     (r"^(Campement|Cache) (levé|abandonné)|campement oublié", JOURNAL, "ce que vous venez de faire ; le repère sur la carte"),
-    (r" (met|reprend) .* vivres ", JOURNAL, "ce que vous venez de faire ; la fiche"),
+    (r" (met|reprend) .* vivres | verse .* vivres au grenier ", JOURNAL, "ce que vous venez de faire ; la fiche (la jauge du clan, le grenier du village)"),
     # --- vos bandes, vos clans, vos chefs ------------------------------------------------
     (r"^Des familles du pays ont rejoint ", JOURNAL, "la bulle de la bande ou du village : les familles à portée, ce qu'il en vient par an"),
     (r" se scinde : ", ECRAN, "la réponse à votre geste (S coupe aussi un village)"),
