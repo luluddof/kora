@@ -775,3 +775,28 @@ au grenier » n'existait pas, et l'alerte disait un creux en semaines, pas des v
   decisions.grain_possible, que lisent aussi les conseils de la section 10).
 Essais : tests/test_annees.py (le grenier, la faim en gens, la fondation),
 tests/test_grain.py (le conseil du grain).
+
+
+12. JOUE PAR MOI, PUIS LE QUATRIEME TESTEUR (2026-12-22)
+========================================================
+Une partie neuve jusqu'au village (an 12, 175 gens), l'an 48, sa partie : le
+jeu pilote (tools/partie_pilotee.py), des images regardees.
+12.1 Une faim a venir se dit « 12 morts ou partis » (population.lost_words) : la
+  moitie s'en va, et la bulle d'un clan disait « 12 morts ». Une troupe : « morts ».
+12.2 « Rationner » (Decisions) dit les gens, sans et avec : « environ 70 perdus
+  avant la récolte sans rationner, personne en rationnant ».
+12.3 UNE FAMILLE ETAIT TOUJOURS RENVOYEE D'OFFICE : le risque comptait 7 bouches
+  pendant 46 semaines, sans ce qu'elles cueillent (12 morts annonces ; la vraie
+  prevision : 8 semaines de marge). events.food_room(more) : la prevision avec eux.
+12.4 Verser au grenier dit ce qu'il restera avant la recolte. Mesure (deux
+  parties, 2 et 3 ans) : un village a moins de 2 semaines de marge a faim 4 fois
+  sur 55, et y perd une ou deux personnes : l'alerte a raison de s'eteindre, le
+  message dit « c'est juste ».
+12.5 L'ecran de fondation disait « La population croît plus vite (x1,4) » : le
+  nombre d'avant les ages. Il lit la regle (x1,2).
+12.6 « Chef loin, au village » devient « À l'écart du village » : un chef elu
+  chez les nomades, a une lieue, n'y changeait rien. « Rapprochez le chef »
+  seulement s'il est loin. Honorer dit des mois quand les annees se confondent.
+  « Héritier : aucun (son clan d'abord) » : la regle (chiefs.candidates).
+12.7 Peu de naissances ? La regle en attend 52 pour mille et par an chez les
+  nomades (47 pour l'IA, 59 au village) : 3 a 8 par an pour 100 personnes. GARDE.
