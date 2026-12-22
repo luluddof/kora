@@ -1582,7 +1582,13 @@ lente, bandes dessinees petites a taille fixe.
     peut faire une nouvelle generation de cette tech encore meilleur (qui pourrais
     avec plusieur generation ouvrir un chemin de technologie si combiner a
     d'autre)". Deux essais a cote du jeu, images et mesures :
-    2026-12-22-influence-et-savoirs-propositions.txt. Attend SON choix.
+    2026-12-22-influence-et-savoirs-propositions.txt.
+  - SON CHOIX (le meme jour) : "oui une influence qui progresse pas par
+    pseudocase comme la mais qui coule et evolue plus fluidement et sans ses
+    semblant de case arbitraire me semble avec ta description bonne, (pour les
+    recherche on reviendra dessus plus tard)". L'influence est EN COURS (branches
+    essai/influence : la regle ; essai/influence-dessin : le dessin) ; les
+    savoirs sont MIS DE COTE.
 
   2026-12-22 - UN AUDIT DU CODE ET DES ESSAIS (en cours)
   - "envoie un agent en audit voire si le code est ameliorable refactorisable de

@@ -1,7 +1,7 @@
 Kora - L'influence qui coule, les savoirs qui se repandent (propositions)
 =========================================================================
-Date : 2026-12-22. Statut : PROPOSE, en attente de son choix. Aucune ligne du jeu
-n'est changee.
+Date : 2026-12-22. Statut : L'INFLUENCE EST CHOISIE (section 2), sans cases visibles, en
+cours sur des branches. LES SAVOIRS SONT MIS DE COTE ("on reviendra dessus plus tard").
 
 0. SA DEMANDE (mot pour mot, le 2026-12-22)
   - "maintenant braistorm sur comment rendre plus organique l'influence qui s'etend"
