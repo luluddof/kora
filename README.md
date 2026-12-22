@@ -256,7 +256,16 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   annoncée (« Risque : … ») avec le moyen de l'éviter.
 - Une **bataille** dure des jours : chaque jour on tue, on blesse, on démoralise. Le général, le terrain, les armes et
   la fortune du jour comptent ; quand une bataille vous touche, le temps passe en jours. Vous pouvez vous replier.
-- Vos gens sont des **enfants, des hommes, des femmes, des anciens, des blessés** : seule une part des hommes valides
+- **Vos gens ont un âge**, et une année les fait vieillir d'un an : des enfants naissent, grandissent, et l'on meurt
+  petit, malade ou vieux. Un peuple grandit surtout par les **familles du pays** : des gens qui vivent autour de vous et
+  rejoignent une bande ou un village nourri et en paix. La bulle du nombre de gens, en haut, dit combien sont nés,
+  morts (et de quoi), arrivés et partis depuis un an.
+- **Les années ne se valent pas** : le nom de la saison dit une année maigre ou généreuse (« Printemps sec »), région
+  par région. Quand les vivres manquent, la moitié de ceux que la faim prendrait s'en va chercher à manger ailleurs.
+- **Nourrir le village** : l'alerte « Disette en vue » dit quand la faim viendra et combien de gens elle prendrait, avec
+  et sans le geste qui sauve. Un clan à six lieues au plus d'un de vos villages y **verse ses vivres** avec *Déposer* ;
+  s'il a faim, il mange au grenier de ce village.
+- Il y a des **enfants, des hommes, des femmes, des anciens, des blessés** : seule une part des hommes valides
   part en guerre. Un village pris n'est pas massacré : vous le **soumettez** (il devient tributaire) ou le pillez.
 - La **milice** : chaque homme du village se bat comme il vit. Les chasseurs tirent (l'arc, sinon la fronde) ou
   pistent, les gens des champs et des métiers vont à la mêlée, tirent un peu, tiennent les boucliers. On ne choisit
@@ -410,7 +419,7 @@ village peut aussi y entrer quand vous le voulez (**F**, Réunir).
 | **Alt** (tenu) | Tout le détail de ce qui est sous la souris : la carte, une bulle |
 | **Flèches** | Déplacer la vue |
 | **+** / **−** | Zoomer, dézoomer |
-| **C** | Poser un campement · **K** : y déposer des vivres (ses vivres finis, une bande mange ceux du campement où elle se tient) ; une troupe : **ravager** les champs d'un village ennemi |
+| **C** | Poser un campement · **K** : y déposer des vivres ; à six lieues d'un de vos villages, à son grenier (ses vivres finis, une bande mange ceux du campement où elle se tient) ; une troupe : **ravager** les champs d'un village ennemi |
 | **H** | Honorer un clan (il reste fidèle) · une troupe de suzerain : appeler l'ost |
 | **W** | Vos guerres (le même écran, onglet *Guerre*) |
 | **D** | Les décisions (rationner, acheter du grain, une razzia, piller une route, une fête...) |

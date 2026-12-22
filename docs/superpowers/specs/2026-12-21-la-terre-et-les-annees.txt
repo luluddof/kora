@@ -84,7 +84,8 @@ different, qu'on voit venir, et auxquelles on repond.
     lui restent au creux d'avant la recolte (villages.spare).
   - Les deux le prevoient : la fiche du clan (« Au grenier : ... »), et le creux du
     village, qui compte ses hotes.
-  - Dans un seul sens : un village affame ne prend pas les vivres d'un clan.
+  - Un village affame ne prend pas SEUL les vivres d'un clan : le joueur les verse
+    (Deposer, depuis le troisieme testeur : sites.granary_for ; les generations, 11.1).
 
 
 4. LES SECOURS ARRIVENT A TEMPS

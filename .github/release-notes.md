@@ -1,6 +1,26 @@
 Des retours, un bug, une idée ? **Le Discord du jeu** : https://discord.gg/94E9w2aest
 
-## Nouveau dans la 0.37 : un écran léger, et c'est vous qui tenez le temps
+## Nouveau dans la 0.38 : un peuple qui naît, vieillit et s'en va
+
+- **Vos gens ont un âge.** Une année les fait vieillir d'un an : des enfants naissent et grandissent, on meurt petit,
+  malade ou vieux. Le monde ne double plus en trois ans : comptez environ 2 000 personnes sur la planète à l'an 10,
+  12 000 à l'an 50.
+- **Des familles vivent autour de vous.** Elles rejoignent une bande ou un village nourri et en paix ; la guerre, la
+  faim ou le manque de toits les retiennent. La bulle du nombre de gens dit combien sont nés, morts (et de quoi),
+  arrivés, partis.
+- **Un nouveau départ** : votre peuple commence en deux camps de 40 personnes, à quelques lieues l'un de l'autre.
+- **Les années ne se valent plus** : une région a de bonnes et de mauvaises années, et le nom de la saison le dit
+  (« Printemps sec »). On peut partir vers une meilleure terre, ou rationner à temps.
+- **La faim se dit en gens** : « La faim dans 14 sem. : environ 70 perdus (morts ou partis) », et ce que change le geste
+  qui sauve. La moitié part chercher à manger ailleurs au lieu de mourir. Le nombre annoncé est plutôt trop sombre.
+- **Déposer nourrit le village** : un clan à six lieues au plus verse ses vivres au grenier ; un clan qui a faim y mange.
+- **Un clan fidèle ne part plus.** Son attachement décide de tout, et la fiche dit pourquoi il baisse et jusqu'où.
+- **Le choix pris d'office est le plus prudent** : celui qui perd le moins de gens, puis le moins de vivres. Le Journal dit
+  pourquoi. Une carte dit aussi ce qu'une marche coûte à un clan.
+- **La fiche du village ne se contredit plus** : le grenier dit ce qu'il restera au plus bas, avant la récolte.
+- Vos anciennes parties s'ouvrent : leurs gens reçoivent un âge à l'ouverture.
+
+## Dans la 0.37 : un écran léger, et c'est vous qui tenez le temps
 
 - **Le temps ne s'arrête plus jamais seul.** Ni pour une carte, ni pour la faim, ni pour un grand écran : quand tout va
   vite, c'est vous qui faites la pause (*Espace*). Rien ne s'ouvre tout seul non plus. Une fenêtre que **vous** ouvrez

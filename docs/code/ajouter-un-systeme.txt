@@ -2138,9 +2138,9 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   layout.py              ~1600 lignes
   chiefs.py              ~1500 lignes
   events_data.py         ~1500 lignes
+  decisions.py           ~1500 lignes
   render_village.py      ~1500 lignes
   battle.py              ~1500 lignes
-  decisions.py           ~1500 lignes
   world.py               ~1400 lignes
   partie_ecrans.py       ~1400 lignes
   goods.py               ~1400 lignes
