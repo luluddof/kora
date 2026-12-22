@@ -850,7 +850,9 @@ def collect_food_steps(state: GameState):
             # le grenier de son village tout proche (sites.larder ; tous les
             # peuples, la meme regle).
             deficit -= sites.eat_larder(state, band, deficit)
-            if deficit <= 0:
+            # Un village au grenier vide mange chez ses clans proches.
+            deficit -= sites.feed_village(state, band, deficit)
+            if deficit <= 1e-9:
                 continue
             loss = famine_loss(band.population, deficit / need)
             know = bonus_of(state, band.tribe_id)

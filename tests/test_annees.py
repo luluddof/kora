@@ -10,11 +10,11 @@ import json
 
 import pytest
 
-from src.kora import ai, annees, bands, chiefdom, decisions, draws, events, familles, nouvelles, objectifs, orders, persist, planets, population, sim, sites, situations, systems, villages
+from src.kora import ai, annees, bands, chiefdom, chiefs, decisions, draws, events, familles, nouvelles, objectifs, orders, persist, planets, population, sim, sites, situations, systems, villages
 from src.kora import log as gamelog
 from src.kora.clock import Clock
 from src.kora.gamestate import GameState
-from src.kora.types import Season, Terrain
+from src.kora.types import Band, Season, Terrain
 from src.kora.world import MOVE_COST, make_filled_world, offset_to_axial
 from test_hivers import _state as _camp_state, _winter
 from test_ost_siege import _state as _village_state, _village
@@ -438,6 +438,54 @@ def test_a_hungry_clan_eats_at_the_granary_of_its_village():
     assert band.stock < stock
 
 
+def test_a_village_with_an_empty_granary_eats_with_its_clans():
+    """2026-12-22, le quatrieme testeur : 32 morts de faim a l'an 19, 1 600
+    vivres chez les clans d'a cote, qui mangeaient, eux, a son grenier."""
+    st, site, band, clan = _village_and_clan(stock=0.0, clan_stock=2000.0)
+    pop = band.population
+    lost = villages.hunger_toll(st, site, band)[1]
+    sim.collect_food(st)
+    assert band.population == pop and not band.famine_dead
+    assert clan.stock < 2000.0 and site.data.fed == st.tick_count
+    assert any("vos clans proches le nourrissent" in e.text for e in st.log.entries)
+    # La prevision les compte : sans eux, elle annonce plus de pertes.
+    clan.stock = 0.0
+    assert villages.hunger_toll(st, site, band)[1] > lost
+    # Un clan garde de quoi vivre : 4 semaines, 10 quand le froid vient.
+    clan.stock = sites.KEEP_WEEKS * clan.population
+    assert sites.givers(st, site) == []
+    clan.stock = 2000.0
+    assert sites.givers(st, site)
+    st, site, _band, clan = _village_and_clan(far=sites.GRANARY_REACH + 2, clan_stock=2000.0)
+    assert sites.givers(st, site) == []
+
+
+def test_the_harvest_graph_counts_the_hunt_and_the_gathering():
+    """2026-12-22, le quatrieme testeur : huit ans sous « ce que mange le
+    village en un an » ; la chasse et la cueillette n'y etaient pas."""
+    st, site, band, _clan = _village_and_clan()
+    site.data.forage = {s.value: 60.0 for s in Season}
+    assert villages.crop_needed(st, site, band) == pytest.approx(52 * (band.population - 60.0))
+    site.data.forage = {s.value: 500.0 for s in Season}
+    assert villages.crop_needed(st, site, band) == 0.0
+
+
+def test_going_far_from_the_village_says_what_it_costs():
+    """2026-12-22, le quatrieme testeur : « Scinder : une moitie a chaque
+    repere », suivi ; l'attachement tombe de 65 a 21 et les deux s'en vont."""
+    st, site, _band, clan = _village_and_clan()
+    st.bands[8] = Band(8, 1, clan.position, 30, 500.0)
+    st.tribes[1].chief_band = 8
+    st.tribes[1].settled_at = 0
+    st.tick_count = 52 * 5
+    far, near = {"hex": offset_to_axial(20 + 14, 15)}, {"hex": offset_to_axial(20 + 5, 15)}
+    lost = chiefs.heart_away(52 * 5, False) - chiefs.heart_away(52 * 5, True)
+    assert situations._apart_cost(st, clan, [far]) == f" ; loin du village, attachement −{lost:.0f}"
+    assert situations._apart_cost(st, clan, [near]) == ""
+    st.tribes[1].settled_at = -1
+    assert situations._apart_cost(st, clan, [far]) == ""
+
+
 def test_a_clan_near_the_village_pours_its_food_into_the_granary():
     """2026-12-21, le troisieme testeur : le village mourait de faim (23 morts)
     a cote d'un clan qui portait 727 vivres ; Deposer creusait une cache."""
@@ -448,7 +496,7 @@ def test_a_clan_near_the_village_pours_its_food_into_the_granary():
     assert "Verse au grenier" in orders.hints(st, clan.id)["deposit"]
     # La bulle de l'alerte le dit, le bouton s'allume.
     assert villages.food_low(st, site, band)[1] < villages.GUEST_KEEP
-    assert "peuvent verser" in objectifs.village_way_out(st, site, band)["tip"]
+    assert "vos clans proches le nourriront (1840 vivres de trop)" in objectifs.village_way_out(st, site, band)["tip"]
     assert objectifs.deposit_now(st, clan)
     before, low = band.stock, villages.food_low(st, site, band)[1]
     given = sites.deposit(st, clan.id)

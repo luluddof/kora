@@ -38,6 +38,7 @@ RULES: tuple = (
     (r"^La fièvre est passée", JOURNAL, "ils reviennent comme prévu ; le nombre d'habitants"),
     (r"^Année (maigre|terrible) ", ECRAN, "une fois l'an, quand elle s'annonce ; ensuite la saison de la barre la dit (« Printemps sec »)"),
     (r"^Famine : ", JOURNAL, "l'alerte de la bande (la faim tue) et sa fiche"),
+    (r"^Le grenier .* est vide : vos clans proches", ECRAN, "une fois par famine : pourquoi les vivres des clans baissent"),
     (r"^(Disette : |Risque : )", JOURNAL, "l'alerte de la bande ; un médaillon dans la barre"),
     (r"^La (disette s'aggrave|faim : )", JOURNAL, "l'alerte et le médaillon de la crise"),
     (r"pas de semences, les champs restent vides", GRAVE, "rien d'autre ne le dit avant la récolte"),

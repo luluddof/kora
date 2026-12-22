@@ -2486,6 +2486,22 @@ def _where(world, band, land) -> str:
     return f"au repère ({francais.lieues(land['lieues'])} {land['cap']}, {weeks} de marche{cost})"
 
 
+def _apart_cost(state, b, lands) -> str:
+    """CE QUE S'ELOIGNER DU VILLAGE COUTE A UN CLAN (2026-12-22, le quatrieme
+    testeur : le conseil suivi, l'attachement tombe de 65 a 21 et les deux
+    moities s'en vont ; rien ne l'avait dit) : ce que chiefs.heart_away
+    ajoute, un repere hors de portee d'un village (villages.NEAR). ""  sinon."""
+    if not chiefs.gains_autonomy(state, b) or not villages.nearest_village(state, b, villages.NEAR):
+        return ""
+    world = state.world
+    homes = [s for s in state.sites.values() if s.kind == "village" and s.tribe_id == b.tribe_id]
+    if all(any(hex_distance_wrapped(land["hex"], s.hex, world.width, world.wrap_x) <= villages.NEAR for s in homes) for land in lands):
+        return ""
+    weeks = max(0, state.tick_count - chiefs.apart_since(state, b))
+    lost = chiefs.heart_away(weeks, False) - chiefs.heart_away(weeks, True)
+    return f" ; loin du village, attachement −{lost:.0f}" if lost >= 1 else ""
+
+
 def _land_tip(state, b, land) -> dict:
     _who, it, she = _name(state, b)
     weeks = francais.nombre(max(1, land["weeks"]), "semaine")
@@ -2497,7 +2513,7 @@ def _land_tip(state, b, land) -> dict:
         text = text.replace(" de marche) ;", " de marche ;").replace(" en route) ;", " en route ;")
         kind = "site"
     else:
-        text = f"menez-{it} {_where(state.world, b, land)} : {she} y passerait l'hiver"
+        text = f"menez-{it} {_where(state.world, b, land)} : {she} y passerait l'hiver{_apart_cost(state, b, [land])}"
         kind = "lieu"
     goes = f"ramenez-{it} {where}" if land.get("site") else f"menez-{it} au repère"
     return {"kind": kind, "icon": "camp" if kind == "site" else "pas", "marks": [mark], "put": [walker], "land": land,
@@ -2653,7 +2669,7 @@ def _split_words(state, b, it: str, halves, one, fates: dict, subs: dict) -> dic
         end = "celle qui part passerait l'hiver" if tight else "les deux passeraient l'hiver"
         short = "Scinder : une moitié à chaque repère" if len(lands) > 1 else "Scinder : une moitié au repère"
         line = f"scindez-{it} : une moitié au repère" + (", l'autre à l'autre" if len(lands) > 1 else ", l'autre reste ici")
-        return {"text": f"scindez-{it} : {', '.join(parts)} ; {end}", "short": short, "line": line}
+        return {"text": f"scindez-{it} : {', '.join(parts)} ; {end}{_apart_cost(state, b, lands)}", "short": short, "line": line}
     # SCINDER EN TROIS OU EN QUATRE : les moities a scinder encore d'abord.
     parts = []
     groups = 0
@@ -2669,10 +2685,11 @@ def _split_words(state, b, it: str, halves, one, fates: dict, subs: dict) -> dic
     word = "trois" if groups == 3 else "quatre"
     again = "une moitié" if len(subs) == 1 else "chaque moitié"
     end = "les autres passeraient l'hiver" if tight else "toutes passeraient l'hiver"
+    away = [f for f in [fates[i] for i in order if i not in subs] + [f for sub in subs.values() for f in sub["fates"]] if isinstance(f, dict)]
     stays = any(fates[i] in ("reste", "limite") for i in order if i not in subs) or any(
         f in ("reste", "limite") for sub in subs.values() for f in sub["fates"])
     return {
-        "text": f"scindez-{it} en {word} (Scinder, puis Scinder encore {again}) : {', '.join(parts)} ; {end}",
+        "text": f"scindez-{it} en {word} (Scinder, puis Scinder encore {again}) : {', '.join(parts)} ; {end}{_apart_cost(state, b, away)}",
         "short": f"Scinder en {word} : " + (f"{many} repères" if many > 1 else "un repère"),
         "line": f"scindez-{it} en {word} : " + ("une part à chaque repère" if many > 1 else "une part au repère") + (", une reste ici" if stays else ""),
     }

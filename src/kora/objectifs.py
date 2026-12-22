@@ -1988,14 +1988,9 @@ def _empty_words(prov: dict) -> str:
 
 
 def _clan_food(state, site) -> float:
-    """Les vivres que les clans de ce peuple peuvent verser au grenier de ce
-    village (sites.granary_for, deposit_block) : au-dela de ce qu'ils gardent."""
-    return sum(
-        b.stock - sites.KEEP_WEEKS * b.population
-        for b in state.bands.values()
-        if b.tribe_id == site.tribe_id and not b.village and b.kind != "armee"
-        and sites.granary_for(state, b) is site and not sites.deposit_block(state, b.id)
-    )
+    """Les vivres que ses clans proches donneront a ce village, son grenier
+    vide (sites.givers, feed_village)."""
+    return sum(more for more, _b in sites.givers(state, site))
 
 
 def village_way_out(state, site, band) -> dict:
@@ -2020,9 +2015,10 @@ def village_way_out(state, site, band) -> dict:
     else:
         tip = f"Au plus bas {'dès maintenant' if at <= 0 else f'dans {at} sem.'}, {villages.weeks_left(low)}."
     # LES VIVRES DES CLANS (meme testeur : 4 769 vivres chez les clans, le
-    # grenier a 0) : ce qu'ils peuvent verser au grenier (sites.granary_for).
+    # grenier a 0) : ses clans proches le nourriront (sites.feed_village ;
+    # hunger_toll les compte deja).
     clans = _clan_food(state, site)
-    pour = f" Vos clans à portée peuvent verser {round(clans)} vivres au grenier (Déposer)." if clans >= band.population else ""
+    pour = f" Grenier vide, vos clans proches le nourriront ({round(clans)} vivres de trop)." if clans >= band.population else ""
     if decisions.status(state, site.tribe_id, "rationner")[0] == "possible":
         _e, saved_lost = villages.hunger_toll(state, site, band, villages.ration_weeks(state, site, band))
         saved = villages.low_if_rationed(state, site, band)

@@ -404,7 +404,7 @@ def weeks_left(low: float) -> str:
 
 
 def _low(state, site, band, ration: int | None = None, guests=()) -> tuple[int, float]:
-    at, low, _empty, _lost = _walk(state, site, band, ration, guests)
+    at, low, _empty, _lost = _walk(state, site, band, ration, guests, toll=False)
     return at, low
 
 
@@ -418,7 +418,7 @@ def hunger_toll(state, site, band, ration: int | None = None) -> tuple[int, int]
     return empty, lost
 
 
-def _walk(state, site, band, ration: int | None = None, guests=()) -> tuple[int, float, int, int]:
+def _walk(state, site, band, ration: int | None = None, guests=(), toll: bool = True) -> tuple[int, float, int, int]:
     """LE CREUX avant la recolte : (semaines jusqu'au point le plus bas du
     grenier, semaines de vivres qui resteront alors ; negatif : il en
     manquera, la faim). food_outlook dit ce qui restera LE JOUR de la
@@ -434,7 +434,8 @@ def _walk(state, site, band, ration: int | None = None, guests=()) -> tuple[int,
     viendraient y vivre. Rend aussi la premiere semaine ou le grenier ne
     suffit plus (-1 : jamais) et les gens que la faim prendrait (hunger_toll :
     le grenier vide ne se creuse pas, il se vide ; chaque semaine qui manque
-    prend sa part, comme la vraie). Ceux qui DECIDENT le lisent (rationnement, achat de grain, secours du chef, metiers, chantiers et
+    prend sa part, comme la vraie ; toll False : personne ne le lit, on ne le
+    calcule pas). Ceux qui DECIDENT le lisent (rationnement, achat de grain, secours du chef, metiers, chantiers et
     levees de l'IA, croissance, la disette en vue de grain.shortfall)."""
     pop = max(1, band.population)
     now = state.world.hex_season(site.hex)
@@ -458,6 +459,8 @@ def _walk(state, site, band, ration: int | None = None, guests=()) -> tuple[int,
     # testeur : 39 partis camper, et l'alerte s'eteignait).
     away, home = population.camped(band), band.away_until - state.tick_count
     real, alive, lost, empty = food, float(pop), 0, -1
+    # Ce que ses clans proches lui donneraient, le grenier vide.
+    given = sum(more for more, _b in sites.givers(state, site)) if toll else 0.0
     for season, weeks in _to_harvest(state, site):
         if week >= meals:
             break
@@ -471,14 +474,18 @@ def _walk(state, site, band, ration: int | None = None, guests=()) -> tuple[int,
                 mouths, pop, cap, away = mouths + away, pop + away, cap * (pop + away) / pop, 0
             eat = RATION if rationed > 0 else 1.0
             food += gain - mouths * eat
-            # Le grenier reel : vide, il ne se creuse pas ; ce qui manque tue.
-            need = alive * eat
-            real += gain - need
-            if real < 0 and need > 0:
-                gone = population.famine_loss(round(alive), -real / need)
-                lost, alive, real = lost + gone, alive - gone, 0.0
-                if empty < 0:
-                    empty = week
+            if toll:
+                # Le grenier reel : vide, il ne se creuse pas ; ce qui manque tue.
+                need = alive * eat
+                real += gain - need
+                if real < 0 and given > 0:
+                    part = min(given, -real)
+                    real, given = real + part, given - part
+                if real < 0 and need > 0:
+                    gone = population.famine_loss(round(alive), -real / need)
+                    lost, alive, real = lost + gone, alive - gone, 0.0
+                    if empty < 0:
+                        empty = week
             if (state.tick_count + week) % 4 == 0:
                 mouths += mouths * drift
                 alive += alive * drift
@@ -1083,6 +1090,17 @@ def expected_harvest(state, site, band=None) -> float:
     # L'ANNEE DE LA REGION (annees.crop) : connue des le printemps, comptee
     # par qui prevoit comme par la moisson (harvest).
     return total * FIELD_FOOD * ratio * yield_mult(state, site) * burned * field_hands_mult(site, band) * annees.crop(state, site.hex)
+
+
+def crop_needed(state, site, band) -> float:
+    """LA RECOLTE QU'IL FAUT A CE VILLAGE : ce qu'il mange en un an, moins ce
+    que la chasse, la cueillette et la peche lui donnent (note_forage, une
+    annee ordinaire). Le graphe des recoltes montrait ce qu'il mange, et sous
+    cette ligne huit ans de suite, le quatrieme testeur croyait son village
+    perdu (2026-12-22)."""
+    memo = site.data.forage if isinstance(site.data.forage, dict) else {}
+    wild = sum(memo.values()) / len(memo) if memo else float(band.population)
+    return max(0.0, 52.0 * (band.population - wild - goods.output(state, site, "pecheurs")))
 
 
 def crop_weeks(state, band) -> tuple | None:

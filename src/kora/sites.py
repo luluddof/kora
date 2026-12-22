@@ -19,7 +19,7 @@ from typing import Optional
 from src.kora import francais
 from src.kora import diplo, events, places, points, records, systems, tech, villages
 from src.kora.log import LogKind, terrain_fr
-from src.kora.types import Hex, Terrain
+from src.kora.types import Hex, Season, Terrain
 from src.kora.gamestate import PLAYER_TRIBE_ID, note
 from src.kora.places import (  # noqa: F401
     Site,
@@ -354,6 +354,50 @@ def eat_larder(state, band, missing: float) -> float:
         here.data.guests += took
     else:
         here.store -= took
+    return took
+
+
+# LE VILLAGE MANGE AUSSI CHEZ SES CLANS (2026-12-22, le quatrieme testeur : 32
+# morts de faim a l'an 19, le grenier a 0, 1 600 vivres chez les clans d'a
+# cote ; « il faut penser a deposer a la main, clan par clan », alors que ces
+# clans mangeaient seuls a son grenier) : le partage va dans les deux sens. Un
+# clan donne ce qu'il a au-dela de KEEP_WEEKS semaines ; en automne et en hiver,
+# de WINTER_KEEP (il n'est pas nourri pour mourir a son tour).
+WINTER_KEEP = 10
+
+
+def givers(state, site) -> list[tuple[float, object]]:
+    """[(ce qu'il peut donner, le clan)] a GRANARY_REACH lieues au plus de ce
+    village, le plus riche d'abord."""
+    out = []
+    for b in state.bands.values():
+        if b.tribe_id != site.tribe_id or b.village or b.kind == "armee" or b.population <= 0:
+            continue
+        cold = state.world.hex_season(b.position) in (Season.AUTOMNE, Season.HIVER)
+        more = b.stock - (WINTER_KEEP if cold else KEEP_WEEKS) * b.population
+        if more >= 1 and points.lieux(state.world, site, b) <= GRANARY_REACH:
+            out.append((more, b))
+    return sorted(out, key=lambda g: (-g[0], g[1].id))
+
+
+def feed_village(state, band, missing: float) -> float:
+    """Ce qui manque a la semaine d'un village au grenier vide, pris chez ses
+    clans proches (givers ; sim.collect_food_steps, avant la faim) ; rend ce
+    qu'ils ont donne."""
+    site = villages.site_of(state, band) if band.village else None
+    if site is None or missing <= 0:
+        return 0.0
+    took = 0.0
+    for more, clan in givers(state, site):
+        part = min(more, missing - took)
+        clan.stock -= part
+        took += part
+        if took >= missing:
+            break
+    if took > 0:
+        if state.tick_count - site.data.fed > 13:
+            _note(state, LogKind.SURVIE, f"Le grenier {francais.de(place_name(site))} est vide : vos clans proches le nourrissent.", site.hex, to=band.tribe_id)
+        site.data.fed = state.tick_count
     return took
 
 

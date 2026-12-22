@@ -56,6 +56,8 @@ class VillageData:
     # Ce que les clans affames d'alentour ont mange au grenier cette semaine
     # (sites.eat_larder) : le village le compte dans ses vivres a venir.
     guests: float = 0.0
+    # La derniere semaine ou ses clans l'ont nourri (sites.feed_village).
+    fed: int = -1000
     # Equipes de metier (goods.py) : metier -> equipes.
     teams: dict[str, int] = field(default_factory=dict)
     # Derniere alerte au joueur, derniere annee ou il a ete sollicite.

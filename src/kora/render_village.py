@@ -993,7 +993,7 @@ def _draw_lands(r, state, site, band, lay) -> None:
     soil = villages.soil_avg(site)
     step, left = villages.next_step(state, site)
     rows = [
-        (f"{len(fields)} champ{'s' if len(fields) > 1 else ''} semé{'s' if len(fields) > 1 else ''} · {good} bonnes terres autour du village", INK),
+        (f"{len(fields)} champ{'s' if len(fields) > 1 else ''} semé{'s' if len(fields) > 1 else ''} (1 pour {villages.FIELD_WORKERS} habitants) · {good} bonnes terres", INK),
         (f"Sol des champs : {100 * soil:.0f} % (la jachère le refait)", GOOD if soil >= 0.7 else WARN if soil < 0.45 else SOFT),
         (f"Semences au grenier : {site.data.seed:.0f}", SOFT),
         (f"Prochaine étape : {step} (dans environ {left} sem.)", SOFT),
@@ -1007,8 +1007,8 @@ def _draw_lands(r, state, site, band, lay) -> None:
     _section(r, gx, gy - 24, gw, "Récoltes des dernières années")
     screen.blit(_gradient_card(gw, gh, (30, 23, 18), (20, 16, 12), 6), (gx, gy))
     history = site.data.history
-    need = band.population * 52
-    top = max([c for _y, c in history] + [need * 0.6, 100])
+    need = villages.crop_needed(state, site, band)
+    top = max([c for _y, c in history] + [need, 100])
     base_y = gy + gh - 18
     for k in range(1, 4):
         yy = int(base_y - (gh - 30) * k / 3)
@@ -1027,10 +1027,10 @@ def _draw_lands(r, state, site, band, lay) -> None:
         pygame.draw.rect(screen, (217, 164, 65) if last else (150, 126, 72), bar, border_radius=2)
         lab = r.tiny.render(f"{year}", True, NOTE)
         screen.blit(lab, (x0 + (int(slot) - lab.get_width()) // 2, base_y + 3))
-    # Ce que mange le village en un an : la recolte n'y suffit pas (encore).
+    # La recolte qu'il faut, la chasse et la cueillette deja comptees.
     eat_y = int(base_y - (gh - 30) * min(1.0, need / top))
     pygame.draw.line(screen, (200, 110, 90), (gx + 30, eat_y), (gx + gw - 8, eat_y), 1)
-    tag = r.tiny.render("ce que mange le village en un an", True, (200, 110, 90))
+    tag = r.tiny.render("ce qu'il faut, avec la chasse et la cueillette", True, (200, 110, 90))
     screen.blit(tag, (gx + gw - 10 - tag.get_width(), max(gy + 2, eat_y - 15)))
 
 
