@@ -719,8 +719,15 @@ def win_back(state, band) -> str:
     if heart is not None and gains_autonomy(state, band) and (
         heart.village or points.lieux(state.world, band, heart) <= tech.bonuses(state.tribes[band.tribe_id]).chief_reach
     ):
-        return "honorez-le"
-    return "rapprochez le chef ou honorez-le"
+        return _honor_when(state, band)
+    return f"rapprochez le chef ou {_honor_when(state, band)}"
+
+
+def _honor_when(state, band) -> str:
+    """« honorez-le », et quand, si c'est encore trop tot (2026-12-22, le
+    quatrieme testeur : le conseil, et le bouton gris)."""
+    wait = HONOR_EVERY - (state.tick_count - band.honored)
+    return f"honorez-le dans {wait} sem." if wait > 0 else "honorez-le"
 
 
 def when_text(months: int | None) -> str:

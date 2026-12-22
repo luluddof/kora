@@ -400,6 +400,12 @@ def forecast(state: GameState, band: Band, pending: bool = False) -> dict:
     return _provisions(state, band, pending)
 
 
+def own_forecast(state: GameState, band: Band, pending: bool = False) -> dict:
+    """La prevision de SES vivres seuls, sans la reserve du lieu (dry) : ce
+    qu'un clan peut donner (sites.givers)."""
+    return _provisions(state, band, pending, dry=True)
+
+
 def forecast_steps(state: GameState, band: Band, pending: bool = False):
     """forecast en morceaux (FORECAST_SLICE) ; sa valeur de retour est la
     prevision."""

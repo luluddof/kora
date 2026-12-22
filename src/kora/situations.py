@@ -2389,18 +2389,24 @@ def _band_plan_steps(state, vs, b, prov, reserved, moves, prefer=()):
     return tips, vs
 
 
+# Au plus loin, en lieues, d'un pays ou fuir (2026-12-22, le quatrieme testeur :
+# « menez-le à 42 lieues » a un clan sans un vivre : treize semaines de marche,
+# et l'attachement perdu en route).
+FLEE_REACH = 20
+
+
 def _flee_tips(state, b) -> list:
     """FUIR UNE MAUVAISE ANNEE (2026-12-21, annees.better) : la region la plus
     proche ou elle est meilleure, sa distance et son cap ; sans promettre que
     cela suffit."""
     found = annees.better(state, b.position)
-    if found is None:
+    if found is None or found[1] > FLEE_REACH:
         return []
     _who, it, _she = _name(state, b)
     where = f"à {francais.environ(found[1], 'lieue')} {francais.au_cap(points.heading8(state.world, b, found[0]))}"
     return [{
         "kind": "aide", "icon": "pas", "marks": [],
-        "text": f"menez-{it} {where} : l'année y est meilleure", "short": f"Fuir l'{annees.word(state, b.position)}",
+        "text": f"menez-{it} {where} : l'année y est meilleure{_apart_cost(state, b, [{'hex': found[0]}])}", "short": f"Fuir l'{annees.word(state, b.position)}",
         "line": f"menez-{it} {where}",
     }]
 

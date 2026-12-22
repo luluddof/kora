@@ -460,7 +460,7 @@ def _walk(state, site, band, ration: int | None = None, guests=(), toll: bool = 
     away, home = population.camped(band), band.away_until - state.tick_count
     real, alive, lost, empty = food, float(pop), 0, -1
     # Ce que ses clans proches lui donneraient, le grenier vide.
-    given = sum(more for more, _b in sites.givers(state, site)) if toll else 0.0
+    given = None
     for season, weeks in _to_harvest(state, site):
         if week >= meals:
             break
@@ -478,6 +478,8 @@ def _walk(state, site, band, ration: int | None = None, guests=(), toll: bool = 
                 # Le grenier reel : vide, il ne se creuse pas ; ce qui manque tue.
                 need = alive * eat
                 real += gain - need
+                if real < 0 and given is None:
+                    given = sum(more for more, _b in sites.givers(state, site))
                 if real < 0 and given > 0:
                     part = min(given, -real)
                     real, given = real + part, given - part

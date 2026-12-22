@@ -3851,6 +3851,15 @@ def over_reason(state, inst) -> str:
     return ""
 
 
+def recheck(state) -> None:
+    """Un geste vient de changer la raison d'une carte, en pause (2026-12-22,
+    le quatrieme testeur : les clans ont verse, « Manger les semences ? Le
+    grenier sera vide », et dessous « il restera 32 sem. ») : elle s'en va tout
+    de suite, pas la semaine d'apres."""
+    if state.events is not None:
+        _withdraw_over(state, state.events)
+
+
 def _withdraw_over(state, book) -> None:
     for inst in list(book.pending):
         why = over_reason(state, inst)

@@ -410,14 +410,15 @@ def test_famine_lines_add_up_in_the_journal():
 # --- 3. un clan affame mange au grenier de son village ----------------------------------------------
 
 
-def _village_and_clan(far=4, stock=8000.0, clan_stock=0.0):
-    """Un village et un clan de son peuple a `far` lieues, sur un pays use."""
+def _village_and_clan(far=4, stock=8000.0, clan_stock=0.0, pop=40):
+    """Un village et un clan de son peuple a `far` lieues, sur un pays use
+    (il y nourrit 20 personnes, pas 40)."""
     st = _village_state()
     band, site = _village(st, 1, 1, pop=120)
     band.stock = stock
     from src.kora.types import Band
 
-    clan = Band(7, 1, offset_to_axial(20 + far, 15), 40, clan_stock)
+    clan = Band(7, 1, offset_to_axial(20 + far, 15), pop, clan_stock)
     st.bands[7] = clan
     for h in st.world.hexes_in_radius(clan.position, 6):
         st.world.set_exhaustion(h, 0.1)
@@ -441,8 +442,10 @@ def test_a_hungry_clan_eats_at_the_granary_of_its_village():
 def test_a_village_with_an_empty_granary_eats_with_its_clans():
     """2026-12-22, le quatrieme testeur : 32 morts de faim a l'an 19, 1 600
     vivres chez les clans d'a cote, qui mangeaient, eux, a son grenier."""
-    st, site, band, clan = _village_and_clan(stock=0.0, clan_stock=2000.0)
+    st, site, band, clan = _village_and_clan(stock=40.0, clan_stock=2000.0, pop=20)
     pop = band.population
+    spare = sum(more for more, _b in sites.givers(st, site))
+    assert 0 < spare <= bands.own_forecast(st, clan)["low"] - sites.GIVER_KEEP * clan.population
     lost = villages.hunger_toll(st, site, band)[1]
     sim.collect_food(st)
     assert band.population == pop and not band.famine_dead
@@ -451,13 +454,31 @@ def test_a_village_with_an_empty_granary_eats_with_its_clans():
     # La prevision les compte : sans eux, elle annonce plus de pertes.
     clan.stock = 0.0
     assert villages.hunger_toll(st, site, band)[1] > lost
-    # Un clan garde de quoi vivre : 4 semaines, 10 quand le froid vient.
+    # Un clan garde de quoi vivre : 4 semaines, et son hiver (40 personnes sur
+    # ce pays use n'ont rien de trop : mesure, il donnait au printemps et
+    # mourait l'hiver d'apres).
     clan.stock = sites.KEEP_WEEKS * clan.population
     assert sites.givers(st, site) == []
-    clan.stock = 2000.0
-    assert sites.givers(st, site)
+    st2, site2, _band2, _clan2 = _village_and_clan(clan_stock=2000.0)
+    assert sites.givers(st2, site2) == []
     st, site, _band, clan = _village_and_clan(far=sites.GRANARY_REACH + 2, clan_stock=2000.0)
     assert sites.givers(st, site) == []
+
+
+def test_the_seed_card_leaves_as_soon_as_the_food_is_poured():
+    """2026-12-22, le quatrieme testeur, en pause : la carte disait « Le
+    grenier sera vide », et son choix « il restera 32 semaines »."""
+    st, site, band, clan = _village_and_clan(stock=300.0, clan_stock=2000.0, pop=20)
+    site.data.forage = {s.value: 115.0 for s in Season}
+    site.data.seed = 600.0
+    band.stock = 0.0
+    before = villages.food_low(st, site, band)[1]
+    inst = events._new_instance(st, events.EVENTS["semences"], 1, band.id, {"tribe_id": 1, "band_id": band.id})
+    st.events.pending.append(inst)
+    assert before < 0 and not events.over_reason(st, inst)
+    assert sites.deposit(st, clan.id) > 0
+    assert villages.food_low(st, site, band)[1] >= 0
+    assert inst not in st.events.pending
 
 
 def test_the_harvest_graph_counts_the_hunt_and_the_gathering():
@@ -489,18 +510,21 @@ def test_going_far_from_the_village_says_what_it_costs():
 def test_a_clan_near_the_village_pours_its_food_into_the_granary():
     """2026-12-21, le troisieme testeur : le village mourait de faim (23 morts)
     a cote d'un clan qui portait 727 vivres ; Deposer creusait une cache."""
-    st, site, band, clan = _village_and_clan(stock=300.0, clan_stock=2000.0)
+    st, site, band, clan = _village_and_clan(stock=300.0, clan_stock=2000.0, pop=20)
     site.data.forage = {s.value: 60.0 for s in Season}
     assert sites.granary_for(st, clan) is site
     assert not sites.deposit_block(st, clan.id)
     assert "Verse au grenier" in orders.hints(st, clan.id)["deposit"]
     # La bulle de l'alerte le dit, le bouton s'allume.
     assert villages.food_low(st, site, band)[1] < villages.GUEST_KEEP
-    assert "vos clans proches le nourriront (1840 vivres de trop)" in objectifs.village_way_out(st, site, band)["tip"]
     assert objectifs.deposit_now(st, clan)
     before, low = band.stock, villages.food_low(st, site, band)[1]
+    # Ce qu'il a de trop pour son hiver, pas plus (2026-12-22, le quatrieme
+    # testeur : cinq clans versent tout, 22 y meurent de faim l'annee d'apres).
+    more = sites.surplus(st, clan)
+    assert 0 < more <= bands.own_forecast(st, clan)["low"] - sites.GIVER_KEEP * clan.population
     given = sites.deposit(st, clan.id)
-    assert given == pytest.approx(2000.0 - sites.KEEP_WEEKS * clan.population)
+    assert given == pytest.approx(more) and bands.own_forecast(st, clan)["out"] is None
     assert band.stock == pytest.approx(before + given) and not sites.of_tribe(st, 1, "cache")
     assert villages.food_low(st, site, band)[1] > low
     said = next(e.text for e in st.log.entries if "verse" in e.text and "au grenier" in e.text)

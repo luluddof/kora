@@ -1436,7 +1436,7 @@ def deposit_now(state, band, tips=None) -> bool:
     le premier conseil de la bande dit Deposer, sa reserve est pleine (a un
     vivre pres) et le geste est possible ici (sites.deposit_block)."""
     granary = sites.granary_for(state, band)
-    if granary is not None and not sites.deposit_block(state, band.id):
+    if granary is not None and not sites.deposit_block(state, band.id, shown=True):
         # Le village tout proche manquera avant la recolte (2026-12-21).
         host = villages.band_of(state, granary)
         return villages.food_low(state, granary, host)[1] < villages.GUEST_KEEP
@@ -1444,7 +1444,7 @@ def deposit_now(state, band, tips=None) -> bool:
         tips = situations.plan_of(state, band)
     if not tips or "(Déposer)" not in tips[0]["text"] or "(Camper)" in tips[0]["text"]:
         return False
-    return band.stock >= stock_max(band, state) - 1 and not sites.deposit_block(state, band.id)
+    return band.stock >= stock_max(band, state) - 1 and not sites.deposit_block(state, band.id, shown=True)
 
 
 def deposit_words(state, band, tip) -> str:

@@ -186,7 +186,7 @@ def band_actions(state, band_id: int) -> dict[str, str]:
             out["camp"] = ""
         else:
             out["camp"] = sites.camp_block(state, band_id)
-        out["deposit"] = sites.deposit_block(state, band_id)
+        out["deposit"] = sites.deposit_block(state, band_id, shown=True)
         out["withdraw"] = sites.withdraw_block(state, band_id)
     out["honor"] = chiefs.can_honor(state, band_id)
     return out
@@ -246,7 +246,7 @@ def hints(state, band_id: int) -> dict:
     granary = sites.granary_for(state, band)
     if granary is not None:
         # Pres du village, au grenier (sites.granary_for ; 2026-12-21).
-        out["deposit"] = f"Verse au grenier {francais.de(villages.name(granary))} tout sauf {sites.KEEP_WEEKS} semaines de vivres."
+        out["deposit"] = f"Verse au grenier {francais.de(villages.name(granary))} ce qu'{'elle' if fem else 'il'} a de trop pour passer l'hiver ({sites.surplus(state, band, shown=True):.0f} vivres)."
     here = sites.own_site_at(state, band)
     if here is not None and granary is None:
         # QUI MANGE AUSSI LA (2026-12-12, tour 8 quater, le testeur B : apres

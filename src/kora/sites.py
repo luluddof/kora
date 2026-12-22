@@ -19,7 +19,7 @@ from typing import Optional
 from src.kora import francais
 from src.kora import diplo, events, places, points, records, systems, tech, villages
 from src.kora.log import LogKind, terrain_fr
-from src.kora.types import Hex, Season, Terrain
+from src.kora.types import Hex, Terrain
 from src.kora.gamestate import PLAYER_TRIBE_ID, note
 from src.kora.places import (  # noqa: F401
     Site,
@@ -27,7 +27,7 @@ from src.kora.places import (  # noqa: F401
     _village_data,
 )
 from src.kora.places import name as place_name
-from src.kora.bands import stock_max, unit_word
+from src.kora.bands import _shown_key, own_forecast, stock_max, unit_word
 from src.kora import guerre
 
 CAMP_STORE = 600
@@ -201,7 +201,9 @@ def granary_for(state, band) -> Site | None:
     return best[1] if best is not None else None
 
 
-def deposit_block(state, band_id: int) -> str:
+def deposit_block(state, band_id: int, shown: bool = False) -> str:
+    """Pourquoi ce clan ne peut pas deposer ("" : il peut) ; shown : l'ecran
+    (surplus)."""
     band = state.bands.get(band_id)
     if band is None:
         return "Pas de bande"
@@ -211,7 +213,9 @@ def deposit_block(state, band_id: int) -> str:
     granary = granary_for(state, band)
     if granary is not None:
         host = villages.band_of(state, granary)
-        return "Le grenier est plein" if host.stock >= stock_max(host, state) - 1 else ""
+        if host.stock >= stock_max(host, state) - 1:
+            return "Le grenier est plein"
+        return "" if surplus(state, band, shown=shown) >= 1 else "Ce clan a besoin de ses vivres pour passer l'hiver"
     here = own_site_at(state, band)
     if here is not None:
         if here.store >= capacity(state, here) - 1:
@@ -228,16 +232,18 @@ def deposit_block(state, band_id: int) -> str:
 
 
 def deposit(state, band_id: int) -> float:
-    """Tout sauf KEEP_WEEKS semaines de vivres va au grenier du village tout
-    proche (granary_for), sinon dans le lieu de la case (campement ou cache) ;
-    sans lieu, une cache est creusee."""
+    """Ce qu'il a de trop pour passer son hiver (surplus) va au grenier du
+    village tout proche (granary_for ; 2026-12-22, le quatrieme testeur : les
+    cinq clans versent tout sauf quatre semaines, l'alerte s'eteint, et l'annee
+    d'apres 22 y meurent de faim) ; sinon tout sauf KEEP_WEEKS semaines dans le
+    lieu de la case (campement ou cache) ; sans lieu, une cache est creusee."""
     if deposit_block(state, band_id):
         return 0.0
     band = state.bands[band_id]
     granary = granary_for(state, band)
     if granary is not None:
         host = villages.band_of(state, granary)
-        amount = min(stock_max(host, state) - host.stock, band.stock - KEEP_WEEKS * band.population)
+        amount = min(stock_max(host, state) - host.stock, surplus(state, band))
         if amount <= 0:
             return 0.0
         band.stock -= amount
@@ -254,6 +260,7 @@ def deposit(state, band_id: int) -> float:
                 f"Avant la récolte, {villages.weeks_left(low)}{tight}.",
                 granary.hex, to=band.tribe_id,
             )
+            events.recheck(state)
         return amount
     here = own_site_at(state, band)
     if here is None:
@@ -361,21 +368,44 @@ def eat_larder(state, band, missing: float) -> float:
 # morts de faim a l'an 19, le grenier a 0, 1 600 vivres chez les clans d'a
 # cote ; « il faut penser a deposer a la main, clan par clan », alors que ces
 # clans mangeaient seuls a son grenier) : le partage va dans les deux sens. Un
-# clan donne ce qu'il a au-dela de KEEP_WEEKS semaines ; en automne et en hiver,
-# de WINTER_KEEP (il n'est pas nourri pour mourir a son tour).
-WINTER_KEEP = 10
+# clan ne donne que ce qu'il a DE TROP POUR PASSER SON HIVER : sa reserve au
+# plus bas (bands.forecast), GIVER_KEEP semaines gardees. Mesure, partie de
+# l'an 20 : « tout au-dela de 4 semaines » sauvait 17 personnes au printemps et
+# en tuait 42 de plus dans les clans l'hiver d'apres.
+GIVER_KEEP = 2
 
 
-def givers(state, site) -> list[tuple[float, object]]:
+def surplus(state, band, pending: bool = False, shown: bool = False) -> float:
+    """CE QU'UN CLAN A DE TROP POUR PASSER SON HIVER (GIVER_KEEP), au-dela de
+    KEEP_WEEKS semaines : ce qu'il donne (givers) et ce qu'il verse (deposit).
+    shown : l'ecran, qui le lit a chaque image, garde le nombre tant que rien
+    n'a change (la simulation ne lit jamais cette memoire)."""
+    if band.stock <= KEEP_WEEKS * band.population:
+        return 0.0
+    if shown:
+        now = _shown_key(state, band)
+        box = state.__dict__.setdefault("_surplus_shown", {})
+        hit = box.get(band.id)
+        if hit is None or hit[0] != now:
+            hit = box[band.id] = (now, surplus(state, band))
+        return hit[1]
+    prov = own_forecast(state, band, pending)
+    more = min(band.stock - KEEP_WEEKS * band.population, prov["low"] - GIVER_KEEP * band.population)
+    return max(0.0, more) if prov["out"] is None else 0.0
+
+
+def givers(state, site, pending: bool = False) -> list[tuple[float, object]]:
     """[(ce qu'il peut donner, le clan)] a GRANARY_REACH lieues au plus de ce
-    village, le plus riche d'abord."""
+    village, le plus riche d'abord. pending : au milieu de la semaine du monde
+    (bands.forecast)."""
     out = []
     for b in state.bands.values():
         if b.tribe_id != site.tribe_id or b.village or b.kind == "armee" or b.population <= 0:
             continue
-        cold = state.world.hex_season(b.position) in (Season.AUTOMNE, Season.HIVER)
-        more = b.stock - (WINTER_KEEP if cold else KEEP_WEEKS) * b.population
-        if more >= 1 and points.lieux(state.world, site, b) <= GRANARY_REACH:
+        if b.stock <= KEEP_WEEKS * b.population or points.lieux(state.world, site, b) > GRANARY_REACH:
+            continue
+        more = surplus(state, b, pending)
+        if more >= 1:
             out.append((more, b))
     return sorted(out, key=lambda g: (-g[0], g[1].id))
 
@@ -388,7 +418,7 @@ def feed_village(state, band, missing: float) -> float:
     if site is None or missing <= 0:
         return 0.0
     took = 0.0
-    for more, clan in givers(state, site):
+    for more, clan in givers(state, site, pending=True):
         part = min(more, missing - took)
         clan.stock -= part
         took += part
