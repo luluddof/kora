@@ -464,6 +464,20 @@ def test_a_clan_near_the_village_pours_its_food_into_the_granary():
     assert sites.granary_for(st, clan) is None
 
 
+def test_the_rationing_sheet_says_the_same_people_as_the_alert():
+    """2026-12-22, joue : l'alerte disait « environ 46 perdus », la decision
+    « Moins de morts de faim » sans un nombre."""
+    st, band, site = _short_village(14)
+    lost = villages.hunger_toll(st, site, band)[1]
+    kept = villages.hunger_toll(st, site, band, villages.ration_weeks(st, site, band))[1]
+    line = decisions.DECISIONS["rationner"].effects(st, 1, None)[1]
+    assert f"environ {lost} perdus avant la récolte sans rationner, environ {kept} en rationnant" in line, line
+    assert f"environ {lost} perdus" in objectifs.village_way_out(st, site, band)["tip"]
+    st, band, site = _short_village(14)
+    site.data.forage = {s.value: 400.0 for s in Season}  # la terre nourrit tout le monde
+    assert "perdus" not in " ".join(decisions.DECISIONS["rationner"].effects(st, 1, None))
+
+
 def test_the_founding_says_where_the_food_goes():
     """Le troisieme testeur : 728 vivres, 368 au grenier, le reste sans un mot."""
     st = _village_state()

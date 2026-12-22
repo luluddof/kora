@@ -379,6 +379,23 @@ def _ration_take(state, tid, _t):
     return "Le rationnement commence."
 
 
+def _ration_effects(state, tid, _t) -> list:
+    """CE QUE CA FAIT, EN GENS (2026-12-22, joue : l'alerte disait « environ
+    46 perdus », et la decision seulement « Moins de morts de faim ») : ce que
+    la faim prendra d'ici la recolte sans et avec (villages.hunger_toll, le
+    compte de l'alerte)."""
+    out = ["Chacun mange les trois quarts de sa part : le grenier dure un tiers de plus"]
+    site, band = _village(state, tid)
+    if band is None or rationing(state, tid):
+        return out + ["Moins de morts de faim avant la récolte"]
+    lost = villages.hunger_toll(state, site, band)[1]
+    kept = villages.hunger_toll(state, site, band, villages.ration_weeks(state, site, band))[1]
+    if not lost:
+        return out + ["Plus de vivres au grenier à la récolte"]
+    after = f"environ {kept}" if kept else "personne"
+    return out + [f"Moins de morts de faim : environ {francais.nombre(lost, 'perdu')} avant la récolte sans rationner, {after} en rationnant"]
+
+
 def _ration_ai(state, tid):
     site, band = _village(state, tid)
     return 1.0 if band is not None and _low(state, site, band) < 0 else 0.0
@@ -1180,7 +1197,7 @@ def _build() -> dict:
             "rationner", "Les vivres", "grenier", "Rationner jusqu'à la récolte",
             "Quand le grenier ne tiendra pas jusqu'à la moisson : chacun mange moins, mais tout le monde voit l'été.",
             _ration_needs, _const(f"Naissances −{100 - round(100 * RATION_GROWTH)} % et stabilité −{-RATION_STABILITY}, jusqu'à la récolte"),
-            _lines("Chacun mange les trois quarts de sa part : le grenier dure un tiers de plus", "Moins de morts de faim avant la récolte"),
+            _ration_effects,
             _ration_take, ai=_ration_ai,
         ),
         Decision(
