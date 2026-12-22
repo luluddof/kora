@@ -580,8 +580,11 @@ un compteur a part). Ici, chaque texte lit la regle.
     La carte dit « il manquera 2 sem. de vivres avant la récolte » (effet muet lean),
     et « Manger » dit « +600 vivres · pas de champs au printemps ».
 9.3 Les clans (D6)
-  - « Le chef vit au village » a une borne : chiefs.HEART_MAX 40 (90 avant ; 24 pres
-    d'un village), dite tant qu'elle grandit : « (au plus −40) ». Avant : -54 a l'an 20.
+  - « Le chef vit au village » a une borne, et la dit toujours, avec la raison :
+    « Chef loin, au village (11 ans, au plus −54) ». chiefs.HEART_MAX
+    reste 90 (−54 pres d'un village, HEART_NEAR), atteint en neuf ans environ : c'est
+    elle qui fait partir les clans des peuples fixes, et leurs villages font ceux du
+    monde (9.7). Le lexique le dit aussi.
   - Un clan qui part est dit baisser : la tendance lit la cible a la longue
     (chiefs.target_later, render_panels.clan_trend) : plus de « monte vers 100 ; il
     part dans environ 12 ans ».
@@ -589,12 +592,16 @@ un compteur a part). Ici, chaque texte lit la regle.
     scission), chiefs.apart_words.
   - « 9 lieues de marche » : la pastille nomme le village (« Anmae : 116 → 166
     habitants », « 9 lieues d'ici »).
-  - Une regle avant et apres le village : sous 60 il prepare son depart, sous 40 il
-    n'obeit plus (chiefs.LEAVE, 20, supprime) ; avant le village, pret, il pose « Le
-    clan veut partir » ; sans reponse, il reste. L'IA honore ses clans des qu'ils
-    preparent leur depart (chiefs.AI_HONOR_READY 10). La carte posee, sa ligne de
-    Tribu ne dit plus « 1 mois », et la colonne ne la redit pas (chiefs.asked).
-9.4 Mesure : le monde (graine 23, joueur immobile, 20 ans), gens / peuples / villages
+  - Une echelle avant et apres le village (chiefs.LEAVE, 20, supprime) : sous 40 il
+    n'obeit plus, partout ; sous 60, a partir du premier village du peuple, il
+    prepare son depart (chiefs.gains_autonomy). Avant le village, aucun clan ne le
+    prepare (9.7) ; la ligne de Tribu le dit : « Sous 40, un clan n'obéit plus · sous
+    60, dès votre premier village, il prépare son départ · le chef à 3 lieues : +10
+    par mois. » Avant son village, l'IA honore un clan qui n'obeit plus (il ne
+    fonderait pas). La carte posee, sa ligne de Tribu ne dit plus « 1 mois », et la
+    colonne ne la redit pas (chiefs.asked).
+9.4 Premiere mesure (graine 23, joueur immobile, 20 ans), gens / peuples / villages,
+  AVANT la correction de 9.7 (le malus borne a 40, la regle avant le village)
                  an 8           an 14          an 18          an 20          an 21
     avant      1570/18/0     2658/23/7     3379/37/22     3888/49/38     4208/50/44
     1er essai  1541/24/0     2793/30/3     3547/32/13     3967/40/19     4191/45/24
@@ -616,10 +623,14 @@ un compteur a part). Ici, chaque texte lit la regle.
     dans environ 3 ans ») ; « Manger les semences ? » ; et une partie avant le village
     faite pour l'essai (an 4, un clan a 45) : l'alerte, la ligne de Tribu, la carte
     « Le clan veut partir », son choix d'office, « Les retenir par des présents » :
-    « le clan reste », 88 fidele, baisse vers 69.
+    « le clan reste », 88 fidele, baisse vers 69. (Depuis 9.7, ce clan ne prepare plus
+    son depart avant le village : cette carte ne vient plus que d'un affront.)
   - Pas joue : l'exe ; un testeur qui ne connait pas le code.
 9.6 Ce qui reste imparfait
-  - Le monde : 29 villages a l'an 20 (38 avant) a la graine 23 ; 33 (29) a la 11.
+  - Le monde : voir 9.7.
+  - Le malus du chef au village reste fort (−90, −54 pres d'un village) : garder un
+    clan nomade apres le village demande de l'honorer ou de le faire venir ; c'est
+    voulu (la vision, P3), et maintenant dit.
   - Le choix d'office compte les morts qu'un choix AJOUTE, pas la faim qu'il evite
     (manger les semences) ; le cout de demain n'y est que par son prix.
   - Joue : Anmae a eu 6 morts de faim a l'an 21, semences gardees d'office (le grenier :
@@ -628,3 +639,31 @@ un compteur a part). Ici, chaque texte lit la regle.
   - Carte tenue : les lieux promis restent ceux de l'ouverture ; seul le choix d'office
     est relu.
   - Une carte grave dure 4 s a la vitesse 5 (non traite ici).
+
+9.7 Les villages du monde en retard (2026-12-22, la mesure de la reunion)
+  La sonde du monde en mode robot (le joueur mene par test_balance._robot), 30 ans :
+  avec cette branche, 5 peuples de plus aux ans 5 a 8, puis les villages tres en
+  retard (graine 11 : 19 villages a l'an 20 et 43 a l'an 30, contre 33 et 70 ; le
+  monde de l'an 30 : 6 544 contre 7 477).
+  La cause, mesuree (les departs comptes an par an, graine 11) : deux choix faits
+  pour D6.
+  - La regle unique avant le village : un clan de l'IA sous 60 preparait son depart
+    et partait (5 clans, 119 personnes, des ans 5 a 8 ; aucun avant).
+  - HEART_MAX abaisse a 40 : les clans des peuples fixes partaient moins (8 a l'an 20
+    contre 23) ; ce sont eux qui fondent les villages du monde.
+  Ni « sous 40, il n'obeit plus » (la fondation attend Premieres semailles, des deux
+  cotes) ni les honneurs de l'IA n'y sont pour rien. Essaye aussi : l'IA repondant a
+  « Le clan veut partir » comme le choix d'office du joueur (8 de prestige) ; trop peu
+  de prestige aux ans 5 a 8, les clans partaient encore (graine 11, monde de l'an 30
+  a -5,4 %).
+  Retenu (avec le coordinateur) : HEART_MAX 90, borne dite ; avant le premier village,
+  aucun depart prepare ; les seuils les memes partout, jamais « sous 20 ».
+  Villages aux ans 20 et 30, monde de l'an 30 (sonde de la reunion, robot) :
+                     an 20   an 30   monde an 30
+    graine 11 avant     33      70      7 477
+              branche   19      43      6 544
+              retenu    35      65      7 670
+    graine 23 avant     32      70      7 529
+              retenu    33      65      7 473
+  Ecarts : villages +6 % et -7 % (graine 11), +3 % et -7 % (graine 23) ; monde +2,6 %
+  et -0,7 %. Les peuples : 18 jusqu'a l'an 12, comme avant.
