@@ -455,7 +455,9 @@ def test_a_clan_near_the_village_pours_its_food_into_the_granary():
     assert given == pytest.approx(2000.0 - sites.KEEP_WEEKS * clan.population)
     assert band.stock == pytest.approx(before + given) and not sites.of_tribe(st, 1, "cache")
     assert villages.food_low(st, site, band)[1] > low
-    assert any("verse" in e.text and "au grenier" in e.text for e in st.log.entries)
+    said = next(e.text for e in st.log.entries if "verse" in e.text and "au grenier" in e.text)
+    # ce que cela donne (le quatrieme testeur : l'alerte s'eteint, puis 3 morts)
+    assert villages.weeks_left(villages.food_low(st, site, band)[1]) in said and "Avant la récolte" in said, said
     # Plein, il le dit ; trop loin, une cache comme avant.
     band.stock = bands.stock_max(band, st)
     clan.stock = 2000.0

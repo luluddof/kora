@@ -243,9 +243,15 @@ def deposit(state, band_id: int) -> float:
         band.stock -= amount
         host.stock += amount
         if state.tribes[band.tribe_id].is_player:
+            # CE QUE CELA DONNE (2026-12-22, le quatrieme testeur : il verse,
+            # l'alerte s'eteint, et trois personnes meurent de faim : il ne
+            # restait presque rien au creux) : la marge d'avant la recolte.
+            low = villages.food_low(state, granary, host)[1]
+            tight = " : c'est juste" if 0.5 <= low < 2.0 else ""
             _note(
                 state, LogKind.SURVIE,
-                f"{_who(state, band)} verse {amount:.0f} vivres au grenier {francais.de(place_name(granary))} (grenier {host.stock:.0f}/{stock_max(host, state):.0f}).",
+                f"{_who(state, band)} verse {amount:.0f} vivres au grenier {francais.de(place_name(granary))} (grenier {host.stock:.0f}/{stock_max(host, state):.0f}). "
+                f"Avant la récolte, {villages.weeks_left(low)}{tight}.",
                 granary.hex, to=band.tribe_id,
             )
         return amount
