@@ -20,3 +20,8 @@ docs/maquettes/esthetique/
 docs/maquettes/interface/
 docs/maquettes/interface2/
 docs/maquettes/styles2/
+
+# Le code du mode debug en clair (tools/code_debug.py) : jamais dans git
+code-debug.txt
+# Les signalements « ca cloche » d'une partie lancee du source (cloche.py)
+signalements/

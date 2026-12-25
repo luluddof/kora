@@ -19,7 +19,7 @@ import math
 import numpy as np
 import pygame
 
-from src.kora import __version__, fenetres, globe, net, planets, reel, session, tech, theme
+from src.kora import __version__, cloche, fenetres, globe, net, planets, reel, session, tech, theme
 from src.kora.render_tech import (
     GOLD,
     GOLD_DEEP,
@@ -213,6 +213,12 @@ def title_veil(w: int, h: int) -> pygame.Surface:
     return veil
 
 
+def message_box(w: int, h: int) -> tuple:
+    """La place du message sous les boutons du menu (draw_title)."""
+    x, y, _bw, bh = title_layout(w, h)["buttons"]["quitter"]
+    return (x, y + bh + 16, 560, 22)
+
+
 def draw_title(r, scene, save_info: dict | None, t: float, message: str = "", saves: int = 0) -> None:
     """Le menu de demarrage. `scene` : un objet avec .world (la planete),
     dessinee sans brouillard et qui tourne lentement."""
@@ -255,8 +261,8 @@ def draw_title(r, scene, save_info: dict | None, t: float, message: str = "", sa
         else:
             theme.button(screen, rect, label, "second", on, hover, role="h3")
     if message:
-        x, y, bw, bh = lay["buttons"]["quitter"]
-        theme.text(screen, message, "petit_gras", C.alerte, (x, y + bh + 16), 560)
+        x, y, bw, _bh = message_box(w, h)
+        theme.text(screen, message, "petit_gras", C.alerte, (x, y), bw)
     theme.text(screen, f"version {__version__}", "mini", C.cendre, (14, h - 24))
     theme.text(screen, "Icônes : game-icons.net (CC BY 3.0) · Polices : Alegreya (OFL)", "mini", (92, 80, 68), (w - 420, h - 24))
 
@@ -623,6 +629,8 @@ def draw_setup(r, setup: dict, t: float, save_info: dict | None, hint: str = "")
             screen.blit(r.small.render("ex. 192.168.1.20", True, (130, 113, 96)), (ax + 10, ay + 8))
         else:
             theme.text(screen, shown, r.small, INK, (ax + 10, ay + 8), aw - 16)
+        # Une image gardee par le mode debug ne montre pas cette adresse.
+        cloche.cacher(lay["address"])
         if hint:
             theme.text(screen, hint, r.tiny, (236, 170, 90), (ax + aw + 14, ay + 9), lay["back"][0] - ax - aw - 30)
     else:
@@ -971,6 +979,9 @@ def draw_lobby(r, mp, t: float, chat_text, hint: str = "", status: str = "") -> 
         line1 = status or "Vous êtes dans le salon. L'hôte lancera la partie quand tout le monde sera prêt."
         line2 = "Cliquez sur une place libre pour changer de pays de départ." if not resume else "Vous retrouvez votre peuple ; l'hôte lance quand tout le monde est la."
     theme.text(screen, line1, r.small, INK, (bx + 32, by + 58), bw - 60)
+    if host:
+        # Les adresses de ce PC : jamais sur une image du mode debug.
+        cloche.cacher((bx + 32, by + 56, bw - 60, 22))
     theme.text(screen, line2, r.tiny, NOTE, (bx + 32, by + 80), bw - 60)
     me = mp.me
     for tid, rect in lay["seats"].items():

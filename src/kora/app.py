@@ -32,7 +32,7 @@ import pygame
 
 from src.kora.cadence import Cadence
 
-from src.kora import decisions, music, net, partie, partie_carte, planets, reel, render_gens, render_menu, session, tech, theme
+from src.kora import cloche, decisions, music, net, partie, partie_carte, planets, reel, render_gens, render_menu, session, tech, theme
 from src.kora.globe import dist_from_zoom, look_at_hex
 from src.kora.layout import focus_zoom_for, max_zoom_for, min_zoom_for
 from src.kora.persist import (
@@ -222,14 +222,20 @@ def _loading(renderer, text: str, part: float | None = None) -> None:
         if fill > 0:
             pygame.draw.rect(screen, (214, 180, 104), (bx, by, fill, bh), border_radius=4)
     pygame.display.flip()
+    cloche.charge(text)
 
 
-def run() -> None:
+def run(args=()) -> None:
+    """Le jeu. args : ceux de la ligne de commande (main.py) ; --debug, seul
+    connu, ouvre le mode debug (cloche.py) ; les autres sont ignores."""
     pygame.init()
     pygame.display.set_caption("Kora")
     screen = pygame.display.set_mode((1280, 720), pygame.RESIZABLE)
     clock = pygame.time.Clock()
     renderer = Renderer(screen)
+    if not cloche.entrer(renderer, clock, args):
+        pygame.quit()
+        return
     _loading(renderer, "Kora : la carte du monde se prépare...")
     worlds = _Worlds()
     # L'eau et les nuages bougent-ils (Reglages) ; la planete du menu se lit
@@ -312,6 +318,15 @@ def _prefilled(setup: dict) -> dict:
     return setup
 
 
+def _menu_shown(page: str, setup, settings) -> str:
+    """L'ecran du menu qui est ouvert, en mots (cloche.py : un signalement)."""
+    if settings.open:
+        return "réglages (menu)"
+    if setup is not None:
+        return {"host": "créer un peuple (héberger)", "join": "créer un peuple (rejoindre)"}.get(setup.get("mode", "solo"), "créer un peuple")
+    return {"title": "écran titre", "mp": "menu multijoueur", "load": "charger une partie"}.get(page, page)
+
+
 def title_screen(renderer, clock, worlds, message: str = "", director=None):
     """Le menu de demarrage, la creation du peuple, les sauvegardes, le menu
     du multijoueur. Rend ("continue",), ("load", fichier), ("new", setup),
@@ -334,15 +349,19 @@ def title_screen(renderer, clock, worlds, message: str = "", director=None):
     director = director or music.Director(load_prefs())
     settings = partie.Settings(director)
     cadence = Cadence()
+    # Le mode debug (cloche.py) : ce que dit cet ecran. On ecrit dans la
+    # creation du peuple (son nom, l'adresse de l'hote).
+    lieu = cloche.Lieu(lambda: {"ecran": _menu_shown(page, setup, settings)}, saisie=lambda: setup is not None)
     while True:
         dt = cadence.tick(clock) / 1000.0
-        t += dt
+        if not cloche.tient():
+            t += dt
         director.update(None, dt)
         if wanted is not None:
             world = worlds.preview(wanted)
             if world is not None:
                 scene.world, wanted = world, None
-        for event in pygame.event.get():
+        for event in cloche.trier(pygame.event.get(), lieu):
             if event.type == pygame.QUIT:
                 return ("quit",)
             if event.type == pygame.VIDEORESIZE:
@@ -456,6 +475,9 @@ def title_screen(renderer, clock, worlds, message: str = "", director=None):
                     message = ""
                 elif hit == "quitter":
                     return ("quit",)
+        if cloche.tient():
+            cloche.image_tenue()
+            continue
         if page == "mp":
             render_menu.draw_mp_menu(renderer, scene, multi, t, message)
         elif page == "load":
@@ -465,6 +487,7 @@ def title_screen(renderer, clock, worlds, message: str = "", director=None):
         if setup is not None:
             render_menu.draw_setup(renderer, setup, t, info if setup.get("mode", "solo") == "solo" else None, hint)
         settings.draw(renderer)
+        cloche.poser(renderer.screen)
         theme.end_frame(renderer.screen)
         pygame.display.flip()
 
@@ -508,6 +531,8 @@ def _multiplayer(renderer, clock, worlds, choice):
     hint = ""
     t = 0.0
     cadence = Cadence()
+    # Le mode debug : le salon vit derriere la fiche (les amis arrivent).
+    lieu = cloche.Lieu(lambda: {"ecran": "salon du multijoueur"}, saisie=lambda: True, vivant=True)
     while True:
         t += cadence.tick(clock) / 1000.0
         if connecting is not None:
@@ -533,7 +558,7 @@ def _multiplayer(renderer, clock, worlds, choice):
                         mp.close()
                         return ("back", mp.ended)
                     return ("play", mp, state)
-        for event in pygame.event.get():
+        for event in cloche.trier(pygame.event.get(), lieu):
             if event.type == pygame.QUIT:
                 if mp is not None:
                     mp.close()
@@ -588,9 +613,11 @@ def _multiplayer(renderer, clock, worlds, choice):
                         mp.want_slot(tid)
         if mp is None:
             render_menu.draw_title(renderer, scene, None, t, status)
+            cloche.cacher(render_menu.message_box(*renderer.screen.get_size()))
         else:
             render_menu.draw_title(renderer, scene, None, t, "")
             render_menu.draw_lobby(renderer, mp, t, chat_text, hint, status)
+        cloche.poser(renderer.screen)
         theme.end_frame(renderer.screen)
         pygame.display.flip()
 

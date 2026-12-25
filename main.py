@@ -1,3 +1,4 @@
+import sys
 import traceback
 
 if __name__ == "__main__":
@@ -9,7 +10,9 @@ if __name__ == "__main__":
         if not essai.from_env():
             from src.kora.app import run
 
-            run()
+            # --debug (cloche.py) : le mode debug, avec son code ; tout autre
+            # argument est ignore.
+            run(sys.argv[1:])
     except Exception:
         # L'exe n'a pas de console : l'erreur est ecrite a cote des sauvegardes
         # (%APPDATA%\Kora\kora_erreur.txt), pour qu'on sache pourquoi il s'est ferme.

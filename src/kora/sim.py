@@ -1976,10 +1976,26 @@ class TickRunner:
         son image sans ordre applique) : elle se defait TOUT DE SUITE, avant
         que l'ecran ne relise la partie (Play._frame ; frame le fait aussi).
         Rend True si elle s'est defaite."""
-        if self.state.clock.paused and self.steps is not None and (self._job_done is None or (self._in_tail and self._keep)):
+        if self.state.clock.paused and self._can_undo():
             self._undo()
             return True
         return False
+
+    def _can_undo(self) -> bool:
+        """Une semaine est commencee, et elle peut encore se defaire (son pas,
+        ou son image sans ordre applique)."""
+        return self.steps is not None and (self._job_done is None or (self._in_tail and bool(self._keep)))
+
+    def rest(self) -> None:
+        """LA PARTIE ENTRE DEUX SEMAINES, TOUT DE SUITE, le temps marche ou non
+        (2026-12-25 : la touche « ca cloche » garde la partie que l'ecran
+        montre ; cloche.py, Play.debug_text) : la semaine commencee se defait
+        (elle se refera, la meme, des que le temps avance), ce qui ne se defait
+        plus se finit. La pause et la vitesse ne changent pas."""
+        if self._can_undo():
+            self._undo()
+        if self.busy:
+            self.finish()
 
     def _undo(self) -> None:
         """LA SEMAINE COMMENCEE SE DEFAIT (le temps s'arrete au milieu : son

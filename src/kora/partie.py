@@ -31,6 +31,7 @@ from src.kora.cadence import Cadence
 
 from src.kora import bands as _bands
 from src.kora import (
+    cloche,
     fenetres,
     glisse,
     tutoriel,
@@ -760,7 +761,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         if self.mp is not None and self.mp.role != "host":
             return
         self.last_auto_time = time.perf_counter()
-        view = view_dict(self.camera_x, self.camera_y, self.zoom, self.selected, self.globe_yaw, self.globe_pitch, self.renderer.map_mode)
+        view = self._save_view()
         paths = [self.save_path] + ([also] if also is not None else [])
         if now:
             # jamais une partie a moitie de sa semaine
@@ -789,6 +790,29 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 self.saver.start(paths, text, ok)
 
         self.runner.job(self._save_steps(view), done)
+
+    def _save_view(self) -> dict:
+        """La vue d'une sauvegarde : la camera, la bande et la carte choisies."""
+        return view_dict(self.camera_x, self.camera_y, self.zoom, self.selected, self.globe_yaw, self.globe_pitch, self.renderer.map_mode)
+
+    def debug_text(self) -> str:
+        """La partie que l'ecran montre, en texte (la touche « ca cloche » :
+        cloche.py). RIEN NE S'ECRIT : la sauvegarde du joueur n'est pas
+        touchee. Seul, la semaine commencee se defait d'abord (sim.TickRunner.
+        rest) ; a plusieurs, la partie est toujours entre deux semaines ici."""
+        if self.mp is None:
+            self.runner.rest()
+        return save_text(self.state, self._save_view())
+
+    def let_go(self) -> None:
+        """Rien ne reste tenu, ni a la souris ni au clavier (une fiche prend la
+        suite des evenements : cloche.py) : comme la fenetre qui perd la main."""
+        self._on_event(pygame.event.Event(pygame.WINDOWFOCUSLOST))
+        self.slider_drag = None
+        self.slider_sent = None
+        self.tech_drag = 0
+        self.ui["people_drag"] = None
+        self.settings.drag = False
 
     def _save_steps(self, view):
         """Le texte de la sauvegarde, en morceaux (TickRunner.job) ; None si
@@ -1985,21 +2009,28 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             r.side_hits = hits
 
     def run(self) -> tuple[str, str]:
+        lieu = cloche.lieu_de_la_partie(self)
         while True:
             dt = self.cadence.tick(self.clock) / 1000.0
             # Le debut du travail de l'image (les evenements compris) : la
             # simulation prend ce qui reste apres le dessin (_frame).
             self.frame_t0 = time.perf_counter()
-            self.now += dt
+            if not cloche.tient():
+                self.now += dt
             self.sw, self.sh = self.screen.get_size()
             # L'ecran ne fait jamais le plan d'hiver d'un coup (_plan_frame).
             self.state.__dict__["_plan_later"] = True
-            for event in pygame.event.get():
+            for event in cloche.trier(pygame.event.get(), lieu):
                 out = self._on_event(event)
                 if out is not None:
                     return out
             # La musique de guerre : elle monte quand la guerre vous touche.
             self.director.update(self.state, dt)
+            if cloche.tient():
+                # La fiche « ca cloche » (mode debug), seul : la partie entiere
+                # attend, et reprend au meme point.
+                cloche.image_tenue()
+                continue
             out = self._frame(dt)
             if out is not None:
                 return out
@@ -2828,6 +2859,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.frame_ms = (time.perf_counter() - frame_start) * 1000.0
         self.frame_times = (self.frame_times + [self.frame_ms])[-60:]
         self.frame_gaps = (self.frame_gaps + [dt * 1000.0])[-60:]
+        # Le mode debug (cloche.py) : sa marque, sa fiche. Sans lui, rien.
+        cloche.poser(self.renderer.screen, self.renderer)
         # Un texte coupe sous la souris : sa bulle, par-dessus tout (theme.end_frame).
         theme.end_frame(self.renderer.screen)
         self._remember_shields()

@@ -17,8 +17,10 @@ Sa partie n'est jamais touchee : une COPIE dans le dossier de l'essai, et les
 sauvegardes du jeu vont dans ce dossier (persist.default_save_path detourne).
 
 usage :
-  python tools/partie_pilotee.py lancer DOSSIER [PARTIE.json] [--taille 1536x864] [--fenetre]
-      (a lancer en arriere-plan : le jeu tourne jusqu'a l'ordre "quitter")
+  python tools/partie_pilotee.py lancer DOSSIER [PARTIE.json] [--taille 1536x864] [--fenetre] [--debug]
+      (a lancer en arriere-plan : le jeu tourne jusqu'a l'ordre "quitter" ;
+      --debug, --debug=CODE : comme Kora.exe --debug, la touche F8 « ca
+      cloche », cloche.py ; ses signalements vont dans le dossier de l'essai)
   python tools/partie_pilotee.py envoyer DOSSIER "ORDRE" ["ORDRE" ...]
       (attend que chaque ordre soit joue ; dit l'image et le temps des images)
 
@@ -41,7 +43,8 @@ les ordres (les coordonnees sont celles de l'image, en pixels) :
                          plus, moins, une lettre, un chiffre, f1... ; tenir N images
   tenir alt | lacher alt   garder une touche Alt, Maj ou Ctrl enfoncee pendant
                          les ordres qui suivent (Alt : le detail d'une bulle)
-  ecrire TEXTE        taper du texte (un nom)
+  ecrire TEXTE        taper du texte (un nom), comme au clavier : hors d'un
+                      champ, chaque lettre est une touche du jeu
   attendre S          laisser le jeu tourner S secondes
                       ATTENTION : LE JEU TOURNE AUSSI ENTRE DEUX ORDRES, en temps
                       reel, pendant que le testeur reflechit (le temps qui
@@ -283,9 +286,17 @@ class Pilot:
         yield from self.idle(20)
 
     def write(self, text):
+        # UN VRAI CLAVIER ENVOIE LES DEUX (2026-12-25) : la touche, et la
+        # lettre. Le texte seul ne s'ecrivait pas dans les champs du jeu (ils
+        # lisent la touche), et ne montrait pas un raccourci qui se declenche.
         for ch in text:
-            yield [self.ev(self.pg.TEXTINPUT, text=ch)]
-            yield from self.idle(2)
+            try:
+                code = self.pg.key.key_code(ch.lower())
+            except ValueError:
+                code = 0
+            yield [self.ev(self.pg.KEYDOWN, key=code, mod=self.mods, unicode=ch, scancode=0), self.ev(self.pg.TEXTINPUT, text=ch)]
+            yield [self.ev(self.pg.KEYUP, key=code, mod=self.mods, unicode=ch, scancode=0)]
+            yield from self.idle(1)
         yield from self.idle(10)
 
     def parse(self, order: str):
@@ -311,6 +322,7 @@ class Pilot:
             return self.wheel(num(0), num(1), int(num(2)))
         if verb == "touche":
             hold = int(args[2]) if len(args) >= 3 and args[1].lower() == "tenir" else 2
+            self.keycode(args[0])  # une touche inconnue : l'ordre est refuse, le jeu continue
             return self.key(args[0], hold)
         if verb in ("tenir", "lacher"):
             mod = {"alt": self.pg.KMOD_LALT, "maj": self.pg.KMOD_LSHIFT, "ctrl": self.pg.KMOD_LCTRL}[args[0].lower()]
@@ -442,7 +454,7 @@ class _Clock:
         return getattr(self.real, name)
 
 
-def serve(folder: Path, game: Path | None, w: int, h: int, window: bool) -> int:
+def serve(folder: Path, game: Path | None, w: int, h: int, window: bool, args=()) -> int:
     folder.mkdir(parents=True, exist_ok=True)
     for old in ("ordres.jsonl", "erreur.txt"):
         (folder / old).unlink(missing_ok=True)
@@ -510,7 +522,7 @@ def serve(folder: Path, game: Path | None, w: int, h: int, window: bool) -> int:
     pygame.display.flip = flip
     (folder / "en_marche").write_text(str(os.getpid()), encoding="utf-8")
     try:
-        app.run()
+        app.run(args)
     except SystemExit:
         pass
     except Exception:
@@ -535,17 +547,19 @@ def main(argv) -> int:
     if argv[0] == "envoyer":
         return send(folder, argv[2:])
     rest = argv[2:]
-    size, window, game = "1536x864", False, None
+    size, window, game, args = "1536x864", False, None, []
     i = 0
     while i < len(rest):
         if rest[i] == "--taille":
             size, i = rest[i + 1], i + 2
         elif rest[i] == "--fenetre":
             window, i = True, i + 1
+        elif rest[i].startswith("--debug"):
+            args, i = args + [rest[i]], i + 1
         else:
             game, i = Path(rest[i]), i + 1
     w, h = (int(v) for v in size.lower().split("x"))
-    return serve(folder, game, w, h, window)
+    return serve(folder, game, w, h, window, args)
 
 
 if __name__ == "__main__":

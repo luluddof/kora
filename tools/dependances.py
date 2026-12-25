@@ -23,7 +23,7 @@ PRESENTATION = {
     "app", "partie", "partie_carte", "partie_ecrans", "tutoriel", "render", "theme", "look", "globe", "globe_draw", "screens",
     "layout", "tree_graph", "music", "glisse", "objectifs", "cadence", "globe_gpu", "lexique", "fenetres", "nouvelles",
     "figures", "render_gens", "rive",
-    "reel", "reel_eau", "reel_gl", "nappe", "nappe_gl", "influence_dite",
+    "reel", "reel_eau", "reel_gl", "nappe", "nappe_gl", "influence_dite", "cloche",
 }
 
 # LES ETAGES, du plus bas au plus haut. Un module n'importe en tete que des
@@ -56,7 +56,7 @@ LAYERS = (
     # 8. les ordres des joueurs
     ("commands",),
     # 9. la sauvegarde, le multijoueur, les essais
-    ("persist", "session", "essai"),
+    ("persist", "session", "essai", "signalement"),
 )
 PRESENTATION_LAYER = len(LAYERS)
 

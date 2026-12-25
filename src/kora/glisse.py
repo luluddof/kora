@@ -123,6 +123,15 @@ def _moment(state, now: float | None = None) -> float:
     return now
 
 
+def hold(state) -> None:
+    """L'ecran entier attend (la fiche « ca cloche », cloche.py), le temps
+    marche : les glissements se figent, et repartent d'ou ils etaient a
+    l'image suivante (_moment), comme apres une pause."""
+    pause = _books(state)[2]
+    if not state.clock.paused and pause["at"] is None:
+        pause["at"] = _clock()
+
+
 def _points(world, spots) -> list:
     """Les points (colonne, rangee a virgule) d'un chemin - des lieux ou des
     points fins (points.py) -, deroules autour du monde."""
