@@ -20,6 +20,9 @@ from src.kora.world import offset_to_axial
 from test_influence import HOME, _live, _riviere, _state
 from test_terres import _clan, _ici, _two
 
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
+
 
 def _pays(clan_at=(33, 20), gens=60, **more):
     """Un village, son chef, et un clan tout pres ; le pays connu alentour."""

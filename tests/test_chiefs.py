@@ -1,6 +1,6 @@
 """Chefs, clans, emprise : un clan loin du chef se detache, puis part."""
 
-from src.kora import chiefs, diplo, influence, orders, tech
+from src.kora import batiments, chiefs, diplo, influence, orders, sites, tech, villages
 from src.kora.clock import Clock
 from src.kora.persist import load_game, save_game
 from src.kora.sim import new_game
@@ -85,6 +85,34 @@ def test_a_clan_living_among_a_prestigious_people_may_join_them():
     st.bands[2] = far
     assert chiefs.secede(st, far.id) == 2
     assert far.tribe_id == 2
+
+
+def test_an_unsettled_village_weighs_on_the_loyalty_of_its_clan():
+    """Un village dont le chef est ailleurs : sa stabilite compte dans son
+    attachement (2026-12-25 : la ligne retiree, aucun essai ne le voyait).
+    La foule sans toit, les champs brules le detachent, et la fiche le dit
+    (« Stabilité du village ») ; un village soude l'attache."""
+    st, heart, far = _state(known=("huttes", "semis", "sedentarite"))
+    sites.make_camp(st, far.id)
+    site = villages.found(st, far.id)
+    # Le chef vivait au village ; il meurt, son heritier est dans l'autre clan.
+    chiefs.set_heir(st, heart.id)
+    chiefs.leader_dies(st, far, "de vieillesse")
+    assert far.village == site.id and chiefs.chief_band(st, 1) is heart
+
+    def said():
+        return next((v for label, v in chiefs.loyalty_parts(st, far) if label == "Stabilité du village"), 0.0)
+
+    site.data.buildings.update(autel=2, conseil=1, pierre=1, puits=1)
+    calm, held = said(), chiefs.loyalty_target(st, far)
+    assert villages.stability(st, site, far) > villages.STABILITY_BASE and calm > 0, calm
+    for bid in ("autel", "conseil", "pierre", "puits"):
+        site.data.buildings.pop(bid)
+    far.population = batiments.housing(site) + 200
+    site.data.burned = 1.0
+    assert villages.stability(st, site, far) < villages.UNREST, "un village agité"
+    assert said() <= -5, "il pèse sur l'attachement"
+    assert chiefs.loyalty_target(st, far) <= held - calm + said() + 0.5, "la cible baisse d'autant"
 
 
 def test_when_the_chief_dies_the_heir_succeeds():

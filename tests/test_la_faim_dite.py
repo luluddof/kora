@@ -30,6 +30,9 @@ from src.kora.situations import drain
 from test_les_gestes_et_les_comptes import _camp_with_a_mate, _fresh, _plan_done, _resize
 from test_nombres import _frames, _played, _savanna, _shown, _starving_next_to_the_chief
 
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
+
 
 def _only_small_lands(monkeypatch, most: int) -> None:
     """Aucune terre a portee pour une bande de plus de `most` personnes (le

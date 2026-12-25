@@ -19,6 +19,7 @@ import os
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 import pygame
+import pytest
 
 import test_pause_et_saison as tp
 from src.kora import objectifs, partie, partie_carte, render, render_situations, situations, theme
@@ -26,6 +27,9 @@ from src.kora.bands import split_band
 from src.kora.situations import drain
 from test_les_gestes_et_les_comptes import _fresh
 from test_nombres import _frames, _starving_next_to_the_chief
+
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
 
 
 def _two_bands(monkeypatch):

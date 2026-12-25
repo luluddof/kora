@@ -128,6 +128,24 @@ def test_demolish_gives_the_ground_back():
     assert batiments.demolish_block(st, site, "foyer") and batiments.demolish_block(st, site, "monument")
 
 
+def test_a_roof_too_many_can_be_torn_down_level_by_level():
+    """On abat UN niveau : il suffit que les autres toits logent tout le monde
+    (2026-12-25 : compter deux niveaux au lieu d'un ne cassait aucun essai, et
+    le bouton « − » serait resté éteint sans raison)."""
+    st, site, band = _village(ALL, pop=100, stock=1e6)
+    for bid in ("huttes", "maisons", "maison_longue"):
+        site.data.buildings = {bid: 3}
+        band.population = batiments.housing(site)
+        assert "toit" in batiments.demolish_block(st, site, bid), "tous les toits servent"
+        assert not batiments.demolish(st, site, bid) and places.level(site, bid) == 3
+        site.data.buildings[bid] = 2
+        band.population = batiments.housing(site)
+        site.data.buildings[bid] = 3
+        assert batiments.demolish_block(st, site, bid) == "", "un niveau de trop : il s'abat"
+        band.population += 1
+        assert "toit" in batiments.demolish_block(st, site, bid), "une personne de plus n'aurait plus de toit"
+
+
 def test_a_new_village_has_a_roof_for_everyone():
     st, site, band = _village(pop=180)
     assert batiments.housing(site) >= 180

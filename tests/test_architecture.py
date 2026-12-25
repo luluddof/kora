@@ -13,6 +13,8 @@ import subprocess
 import sys
 import typing
 
+import pytest
+
 from src.kora import records, screens, systems, tech
 from src.kora.places import Site, VillageData
 from src.kora.types import Band, Hex, Order, OrderKind, Person, Tribe
@@ -104,6 +106,7 @@ def test_modules_in_a_circle_import_each_other_whole():
     assert not bad, f"noms importés à l'intérieur d'un cercle : {bad}"
 
 
+@pytest.mark.chargement
 def test_every_module_loads_on_its_own():
     """Chaque module se charge seul, en premier (aucun ordre d'import cache)."""
     code = """

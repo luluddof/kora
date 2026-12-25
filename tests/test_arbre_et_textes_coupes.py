@@ -48,6 +48,9 @@ from src.kora.layout import HUD_HEIGHT
 from src.kora.world import offset_to_axial
 from test_corrections_testeur import _frames, _play
 
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
+
 SRC = pathlib.Path(__file__).resolve().parent.parent / "src" / "kora"
 SIZES = ((1024, 768), (1280, 720), (1536, 864), (1920, 1080))
 
@@ -954,6 +957,40 @@ def test_the_tree_keeps_its_canvas_and_stays_quick():
     # L'arbre seul (sans la carte ni la barre) : bien moins qu'une image a 60
     # par seconde (3 a 4 ms ici, 9,5 avant la toile).
     assert statistics.median(times) < 17, times
+
+
+def test_the_tree_dragged_past_its_canvas_is_painted_to_the_edges():
+    """La toile de l'arbre deborde la vue de CANVAS_MARGIN. Deplace plus loin
+    qu'elle, l'arbre se repeint : a chaque pas, la toile couvre toute la vue,
+    et ce que l'ecran montre est ce qu'une toile neuve montrerait (2026-12-25 :
+    la toile posee trop loin laissait une bande vide, aucun essai ne la
+    voyait)."""
+    from src.kora import layout
+    st, play = _tree((1536, 864))
+    lay = play.renderer.side_hits["tech"]
+    vx, vy, vw, vh = lay["view"]
+    x0, y0, z = layout.clamp_cam((0.0, 0.0, 1.0), lay["view"], lay["world"])
+    far = max(0.6 * vw, 0.6 * vh)
+    moved = 0
+    for dx, dy in ((0, 0), (far, 0), (far, far), (0, far), (2 * far, 2 * far), (0, 0)):
+        cam = layout.clamp_cam((x0 + dx, y0 + dy, z), lay["view"], lay["world"])
+        play.ui["tech_cam"] = cam
+        _frames(play, 2)
+        placed = render_tech._CANVAS["toile"]
+        ox, oy, _z = placed["wcam"]
+        now = play.renderer.side_hits["tech"]["cam"]
+        left, top = placed["cam"][0] - (now[0] - ox) * z, placed["cam"][1] - (now[1] - oy) * z
+        w, h = placed["surf"].get_size()
+        assert left <= vx + 1 and top <= vy + 1 and left + w >= vx + vw - 1 and top + h >= vy + vh - 1, ("la toile couvre la vue", now, (left, top, w, h))
+        shown = play.screen.subsurface((vx, vy, vw, vh)).copy()
+        render_tech.forget()
+        _frames(play, 1)
+        fresh = play.screen.subsurface((vx, vy, vw, vh)).copy()
+        spots = [(px, py) for px in range(0, vw, 23) for py in range(0, vh, 23)]
+        differ = sum(max(abs(p - q) for p, q in zip(shown.get_at(s)[:3], fresh.get_at(s)[:3])) > 40 for s in spots)
+        assert differ / len(spots) < 0.03, ("la même image qu'une toile neuve", (dx, dy), differ, len(spots))
+        moved += abs(now[0] - x0) + abs(now[1] - y0) > 100
+    assert moved >= 3, "l'arbre s'est bien déplacé"
 
 
 def test_the_time_step_stops_the_time_at_its_end_and_closing_says_so():

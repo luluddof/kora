@@ -9,12 +9,16 @@ import socket
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 import pygame
+import pytest
 
 from src.kora import app, net, session
 from src.kora.render import Renderer
 from src.kora.types import Terrain
 from src.kora.world import make_filled_world
 from src.kora import partie, partie_carte
+
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
 
 HOST = {"name": "Aroha", "color": (220, 70, 70), "bonuses": ["bonus:conteurs", "bonus:froid"]}
 FRIEND = {"name": "Tahu", "color": (60, 190, 190), "bonuses": ["bonus:guerriers", "bonus:fertiles"]}

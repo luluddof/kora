@@ -28,6 +28,9 @@ from src.kora.layout import BAND_BUTTONS, HUD_HEIGHT, MAP_BUTTON_H, band_card_bo
 from test_corrections_testeur import H, W, _click, _frames
 from test_donnees_et_etiquettes import _pawn, _pawn_at, _two_bands
 
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
+
 FREE = (W // 2 + 320, 150)  # un point de la carte, loin de tout
 
 

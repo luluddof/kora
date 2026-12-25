@@ -31,6 +31,9 @@ from src.kora.layout import HUD_HEIGHT, LABEL_DIST
 from src.kora.world import axial_to_offset, offset_to_axial
 from test_corrections_testeur import W, H, _frames, _play
 
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
+
 
 # --- les marches promises : montrees, tenues, jamais chez une autre de vos bandes ---------
 

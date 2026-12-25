@@ -3,7 +3,12 @@ toile, journal et filtres, menu Echap, une fiche ne cache jamais son bouton."""
 
 import os
 
+import pytest
+
 from src.kora.layout import HUD_HEIGHT, FILTER_BY_HIT, fight_panel_layout, hud_hit, hud_layout, menu_hit, menu_layout, side_hit, side_layout
+
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
 
 
 def test_speed_squares_are_five_and_ordered():

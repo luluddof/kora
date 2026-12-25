@@ -92,3 +92,69 @@ def _own_settings(tmp_path, monkeypatch):
     path.write_text(json.dumps({}), encoding="utf-8")
     monkeypatch.setattr(persist, "prefs_path", lambda: path)
     yield
+
+
+# --- LA PLANETE SIMPLE (2026-12-25) ------------------------------------------------
+# Quatre secondes sur cinq de la suite repeignaient la planete entiere par le
+# processeur, pour des essais qui jugent un bouton, une fiche ou le temps. Un
+# fichier qui porte `pytestmark = pytest.mark.planete_simple` recoit, par la
+# porte de la carte graphique (Renderer._gpu_globe), un disque d'une seule
+# couleur ; le reste de l'image (jetons, chemins, noms, panneaux) est le vrai.
+# Un essai qui juge la carte elle-meme (ses pixels, ce qu'elle montre du pays,
+# sa facon de se peindre) porte `vraie_planete` ; un fichier sans marque a
+# toujours la vraie planete.
+#   KORA_PLANETE=vraie : la vraie planete partout (GitHub Actions) ;
+#   KORA_PLANETE=bruit : du hasard, neuf a chaque image ; KORA_PLANETE=noir :
+#   rien, le noir.
+# AVANT DE MARQUER UN FICHIER, le lancer des quatre facons (le disque, le bruit,
+# le noir, la vraie). Un essai qui compte sur la carte echoue avec le disque
+# (« la carte change »), avec le bruit (« la carte ne change pas ») ou dans le
+# noir (« il y a quelque chose ici ») : il porte vraie_planete.
+class PlaneteSimple:
+    """Ce que Renderer._paint_gpu demande a la carte graphique."""
+
+    mail_at = None
+    COLOR = (96, 112, 72)
+    grain = None
+
+    def __init__(self, kind: str = "simple") -> None:
+        self.kind, self.noise, self.beats = kind, kind == "bruit", 0
+
+    def beat(self) -> int:
+        # Le bruit : une image neuve a chaque fois ; le disque ne bouge pas.
+        self.beats += self.noise
+        return self.beats
+
+    def prepare(self, planet, size) -> None:
+        pass
+
+    def draw(self, layer, planet, yaw, pitch, roll, cx, cy, focal, dist, top, later=False) -> None:
+        import pygame
+
+        if self.kind == "noir":
+            layer.fill((0, 0, 0))
+            return
+        layer.fill((14, 11, 9))
+        limb = focal / max(1e-6, dist * dist - 1.0) ** 0.5
+        pygame.draw.circle(layer, self.COLOR, (int(cx), int(cy)), int(min(limb, 6000)))
+        if self.noise:
+            # Une grande image de hasard, prise a un autre endroit a chaque fois.
+            w, h = layer.get_size()
+            if self.grain is None or self.grain.get_width() < w + 512 or self.grain.get_height() < h + 512:
+                import numpy as np
+
+                dots = np.random.default_rng(1).integers(0, 256, (w + 512, h + 512, 3), dtype=np.uint8)
+                PlaneteSimple.grain = pygame.surfarray.make_surface(dots)
+            layer.blit(self.grain, (0, 0), (self.beats * 193 % 512, self.beats * 317 % 512, w, h))
+
+
+@pytest.fixture(autouse=True)
+def _planete_simple(request, monkeypatch):
+    kind = os.environ.get("KORA_PLANETE", "simple")
+    node = request.node
+    if kind != "vraie" and node.get_closest_marker("planete_simple") and not node.get_closest_marker("vraie_planete"):
+        from src.kora.render import Renderer
+
+        simple = PlaneteSimple(kind)
+        monkeypatch.setattr(Renderer, "_gpu_globe", lambda self: simple)
+    yield

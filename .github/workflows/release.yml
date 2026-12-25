@@ -23,12 +23,23 @@ permissions:
   contents: write
 
 jobs:
-  windows:
+  # TOUTE LA SUITE, toujours : le dernier garde-fou (sur le PC de l'auteur,
+  # tools/essais.py ne lance que les tests touches). En quatre parts, sur quatre
+  # machines, trois programmes de tests chacune : elle prenait 25 des 26 minutes
+  # d'une publication, un test a la fois.
+  tests:
     runs-on: windows-latest
+    strategy:
+      # Une part qui echoue n'arrete pas les autres : on voit tous les echecs.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     env:
       # Les tests dessinent des ecrans sans fenetre.
       SDL_VIDEODRIVER: dummy
       SDL_AUDIODRIVER: dummy
+      # La vraie planete partout (tests/conftest.py) : ici, rien n'est simplifie.
+      KORA_PLANETE: vraie
     steps:
       - uses: actions/checkout@v4
 
@@ -36,9 +47,6 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-
-      - name: Installer les dependances
-        run: python -m pip install -r requirements.txt
 
       - name: La version du jeu correspond a l'etiquette
         if: startsWith(github.ref, 'refs/tags/')
@@ -50,8 +58,32 @@ jobs:
             exit 1
           fi
 
-      - name: Tests
-        run: python -m pytest -q
+      - name: Installer les dependances
+        run: python -m pip install -r requirements.txt
+
+      # Le nombre apres la barre est celui des parts de la matrice.
+      - name: Tests (part ${{ matrix.part }} sur 4)
+        run: python tools/essais.py tout --part ${{ matrix.part }}/4 -n 3
+
+      - name: Le detail des echecs
+        if: failure()
+        shell: bash
+        run: cat .essais/dernier.log || true
+
+  # L'exe et la version : seulement si TOUTES les parts des tests ont reussi.
+  windows:
+    needs: tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Installer les dependances
+        run: python -m pip install -r requirements.txt
 
       - name: Construire l'exe (dossier)
         run: python -m PyInstaller Kora.spec --noconfirm

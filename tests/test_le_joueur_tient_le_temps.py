@@ -21,6 +21,8 @@ import os
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
+from types import SimpleNamespace
+
 import pygame
 import pytest
 
@@ -29,6 +31,9 @@ from src.kora.render import Renderer
 from src.kora.sim import new_game
 from src.kora.types import Terrain
 from src.kora.world import make_filled_world
+
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
 
 W, H = 1536, 864
 FAR = (700, 500)  # la souris sur la carte, loin des boutons
@@ -389,9 +394,12 @@ def test_the_last_card_asked_is_the_one_that_opens():
     assert play.ui["event_open"] is None and not st.clock.paused
 
 
-def test_a_card_gone_before_it_opens_lets_the_time_go():
+def test_a_card_gone_before_it_opens_lets_the_time_go(monkeypatch):
     """La carte demandee n'est plus la avant que sa lecture soit faite : rien
-    ne s'ouvre, et le temps n'est plus tenu."""
+    ne s'ouvre, et le temps n'est plus tenu. (L'horloge des calculs faits
+    d'avance est celle de l'essai, arretee : sur une machine chargee, les
+    autres calculs prenaient tout le temps des deux images ; 2026-12-25.)"""
+    monkeypatch.setattr(partie, "time", SimpleNamespace(perf_counter=lambda: 0.0))
     st, play = _play()
     inst = _fire(st)
     assert events.reading_heavy(st, inst)

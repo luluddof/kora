@@ -36,6 +36,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 from types import SimpleNamespace
 
 import pygame
+import pytest
 
 from src.kora import app, learning, objectifs, partie, partie_carte, persist, render_tech, screens, theme
 from src.kora.bands import set_goto
@@ -46,6 +47,9 @@ from src.kora.render import Renderer
 from src.kora.sim import _default_world, new_game, tick
 from src.kora.types import Terrain
 from src.kora.world import axial_to_offset, make_filled_world, offset_to_axial
+
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
 
 W, H = 1536, 864
 FAR = (5, 5)  # la souris loin des boutons (pas de survol)
@@ -438,6 +442,7 @@ def test_arrows_move_the_view_from_far_away():
         assert math.hypot(after[0] - before[0], after[1] - before[1]) > 100, (key, before, after)
 
 
+@pytest.mark.vraie_planete
 def test_far_away_the_arrows_stop_with_known_land_still_drawn():
     """La butee tient toujours (le testeur du 2026-12-02 : la fleche tenue
     partait loin dans le noir) : tenue dix secondes, de tout loin, la vue
@@ -468,7 +473,9 @@ def test_far_away_the_arrows_stop_with_known_land_still_drawn():
         r, g, b = shot.get_at((int(x), int(y)))[:3]
         if max(r, g, b) > 30:
             lit += 1
-    assert lit > 0, "et ils sont dessinés (pas le noir de l'inconnu)"
+    # (2026-12-25 : une carte toute noire en laissait 165 sur 436, les jetons et
+    # les noms ; la vraie, 358.)
+    assert lit > 0.6 * len(inside), ("et ils sont dessinés (pas le noir de l'inconnu)", lit, len(inside))
 
 
 def test_the_chosen_map_comes_back_with_the_game(monkeypatch, tmp_path):

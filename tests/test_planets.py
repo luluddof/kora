@@ -3,7 +3,11 @@ au hasard sur les continents, courant des rivieres, sols, ressources
 cachees, champs au bord de l'eau, nouveaux metiers."""
 
 import functools
+import pathlib
 import random
+import sys
+
+import pytest
 
 from src.kora import goods, planets, villages
 from src.kora.path import astar
@@ -22,6 +26,9 @@ from src.kora.world import (
     pick_spawn_continents,
     step_cost,
 )
+
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tools"))
 
 
 @functools.lru_cache(maxsize=None)
@@ -80,6 +87,19 @@ def test_every_people_starts_at_random_on_a_continent():
         assert all(world.distance(a, b) >= 40 for i, a in enumerate(spots) for b in spots[i + 1:])
         seen.add(mass(spots[0]))
     assert len(seen) >= 2, "le joueur part toujours sur le même continent"
+
+
+@pytest.mark.parametrize("pid", planets.ids())
+def test_the_menu_says_the_truth_about_each_planet(pid):
+    """Le menu dit, sous le nom d'une planete, ses continents et ses sols
+    (index.json) : comptes sur la planete elle-meme, comme a la cuisson
+    (2026-12-25 : « 9 continents » pour cinq ne cassait aucun essai)."""
+    import cuire_planetes
+
+    problems, facts = cuire_planetes.check(planets.load(pid))
+    assert not problems, problems
+    row = planets.info(pid)
+    assert {k: row[k] for k in ("continents", "traits", "rivers")} == {k: facts[k] for k in ("continents", "traits", "rivers")}
 
 
 def _river_world():
