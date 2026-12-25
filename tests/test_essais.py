@@ -141,6 +141,75 @@ def test_a_constant_starts_its_readers_even_through_another(depot):
     assert depot("src/kora/regles.py", "BORD = 4", "BORD = 5") == {"test_fiche"}
 
 
+OTHERS = '''from . import regles
+from .regles import SEUIL as BAS
+
+INSCRITS = {}
+for k in range(3):
+    INSCRITS[k] = k
+
+
+def inscrire():
+    INSCRITS["x"] = 1
+
+
+inscrire()
+
+
+def bas():
+    return BAS
+
+
+def haut():
+    return regles.DOUBLE
+
+
+def loin(module):
+    return module.DOUBLE
+
+
+def texte(module):
+    return getattr(module, "DOUBLE")
+
+
+def inscrits():
+    return INSCRITS
+
+
+def autre(n):
+    return n
+'''
+
+
+@pytest.mark.parametrize("rel, old, new, want", [
+    ("src/kora/regles.py", "SEUIL = 3", "SEUIL = 4", {"bas", "haut", "loin", "texte"}),
+    ("src/kora/regles.py", "DOUBLE = SEUIL * 2", "DOUBLE = SEUIL * 3", {"haut", "loin", "texte"}),
+    ("src/kora/autres.py", "range(3)", "range(4)", {"bas", "haut", "loin", "texte", "inscrits", "autre"}),
+    ("src/kora/autres.py", '["x"] = 1', '["x"] = 2', {"inscrits"}),
+    ("tools/outil.py", "DOUBLE = 1", "DOUBLE = 2", set()),
+    ("src/kora/regles.py", "def seule():", "BAS = n = 5\n\n\ndef seule():", set()),
+], ids=("importe", "deux chemins", "boucle", "inscription", "outil", "même nom"))
+def test_a_name_belongs_to_its_file(depot, rel, old, new, want):
+    """Une constante se suit par ses imports (« as » aussi), par le nom de son
+    module, par un attribut dont on ne sait rien, par un nom ecrit en texte, et
+    par la fonction qui remplit un tableau au chargement ; jamais jusqu'a une
+    variable du meme nom ailleurs."""
+    root = depot.root
+    (root / "src/kora/autres.py").write_text(OTHERS, encoding="utf-8")
+    (root / "tools").mkdir()
+    (root / "tools/outil.py").write_text("DOUBLE = 1\n", encoding="utf-8")
+    names = ("bas", "haut", "loin", "texte", "inscrits", "autre")
+    (root / "tests/test_autres.py").write_text("".join(f"def test_{n}():\n    pass\n\n\n" for n in names), encoding="utf-8")
+    carte = essais.Carte(root, root / ".essais")
+    for n in names:
+        bits = carte.pack([f"src/kora/autres.py:{n}", f"tests/test_autres.py:test_{n}"])
+        carte.d["tests"][f"tests/test_autres.py::test_{n}"] = {"fonctions": f"{bits:x}", "fichiers": [], "dossiers": [], "duree": 1.0, "etat": "ok"}
+    carte.d.update(index=carte.index(), **{"import": ["src/kora/autres.py:inscrire"]})
+    carte.save()
+    got = {t.removeprefix("test_") for t in depot(rel, old, new)}
+    assert got & set(names) == want
+
+
 def test_a_test_of_the_loading_waits_for_a_change_that_loads(depot):
     """Un test qui lance un autre programme part a chaque changement ; marque
     « chargement » (il ne fait que charger les modules), seulement si ce qui

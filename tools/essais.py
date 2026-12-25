@@ -47,7 +47,8 @@ ICI = Path(__file__).resolve().parent
 sys.path.insert(0, str(ICI))
 import essais_code as code  # noqa: E402
 
-VERSION = 1
+# (l'index du code a change de forme : tout se relance une fois aussi).
+VERSION = f"1.{code.VERSION}"
 FOLDERS = ("src/kora", "tools", "tests")
 # LES TESTS DU JEU : ils jugent le jeu (l'equilibre, de longues parties), pas une
 # fonction. Aussi : tout test marque « slow ».
@@ -202,7 +203,8 @@ class Carte:
             # Une donnee neuve ou retiree (un autre fichier lu depuis peu n'a pas d'« avant »).
             moved |= {f for f in files.keys() ^ was.keys() if f.startswith(DONNEES) and files.get(f, "") != was.get(f, "")}
         # Une fonction du chargement (un tableau bati a l'import) : ce qu'elle fait passe par des noms.
-        names |= {f.rsplit(":", 1)[1].rsplit(".", 1)[-1] for f in funcs if f in imports}
+        for f in funcs & imports:
+            names |= code.au_chargement(old, f) | code.au_chargement(new, f)
         for idx in (old, new):
             for rel, gone in imps.items():
                 for k, (_e, reads) in idx.get(rel, {"f": {}})["f"].items():
@@ -221,7 +223,7 @@ class Carte:
                 if g in touched or not touched.keys().isdisjoint(inside) or not moved.isdisjoint(read):
                     touched.setdefault(g, "garde un calcul changé")
                     if kinds.get(g) == "cache":
-                        names.add(g.rsplit(":", 1)[1].rsplit(".", 1)[-1])
+                        names.add(code.nom(g))
         mask = self.pack(touched)
         # Ce qui a change et dont tous les tests n'ont pas encore reussi (le mode vite).
         d["en_cours"] = sorted(set(d["en_cours"]) | set(touched))
@@ -310,7 +312,7 @@ class Carte:
         for t in ids:
             rel, _s, k = fonction(t).partition(":")
             row = idx.get(rel, {"f": {}})["f"].get(k)
-            reads[t] = set(row[1]) if row else set()
+            reads[t] = {r.lstrip(".").rsplit(":", 1)[-1] for r in row[1]} if row else set()
         rows, left = [], []
         for f in self.d["en_cours"]:
             i = self.at.get(f)
@@ -651,6 +653,11 @@ def main(argv: list) -> int:
     carte.compare()
     carte.save()
     tests = carte.d["tests"]
+    if what != "verifier":
+        # Un test saute n'a rien prouve (la carte graphique etait prise) : il se retente.
+        for r in tests.values():
+            if r.get("etat") == "saute":
+                r.setdefault("a_lancer", "sauté la dernière fois")
     due = [t for t, r in tests.items() if r.get("a_lancer")]
     fam = {k: [t for t in due if famille(t, tests[t]) == k] for k in ("code", "notes", "jeu")}
     cost = {k: sum(tests[t].get("duree", INCONNU) for t in v) for k, v in fam.items()}
