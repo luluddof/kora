@@ -187,6 +187,7 @@ def pytest_runtest_protocol(item, nextitem):
         rec["dossiers"] = sorted(_dirs)
         rec["sous_processus"] = _sub[0]
         rec["lent"] = item.get_closest_marker("slow") is not None
+        rec["chargement"] = item.get_closest_marker("chargement") is not None
 
 
 def pytest_runtest_logreport(report):

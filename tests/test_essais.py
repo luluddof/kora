@@ -90,7 +90,7 @@ def test_cas(n):
 @pytest.fixture
 def depot(tmp_path, monkeypatch):
     """Un depot de papier et sa carte : tout a reussi."""
-    monkeypatch.setattr(essais, "_git", lambda root, *args: "la meme histoire")
+    monkeypatch.setattr(essais, "_git", lambda root, *args: "la même histoire")
     for rel, text in {"src/kora/regles.py": RULES, "tests/test_regles.py": TESTS, "tests/conftest.py": "", "pytest.ini": "[pytest]\n", "requirements.txt": "", "data/image.png": "abc"}.items():
         p = tmp_path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -139,6 +139,20 @@ def test_a_function_starts_the_tests_that_ran_it_and_what_kept_its_result(depot)
 def test_a_constant_starts_its_readers_even_through_another(depot):
     assert depot("src/kora/regles.py", "SEUIL = 3", "SEUIL = 4") == {"test_assez"}
     assert depot("src/kora/regles.py", "BORD = 4", "BORD = 5") == {"test_fiche"}
+
+
+def test_a_test_of_the_loading_waits_for_a_change_that_loads(depot):
+    """Un test qui lance un autre programme part a chaque changement ; marque
+    « chargement » (il ne fait que charger les modules), seulement si ce qui
+    s'execute au chargement a change, pas le corps d'une fonction."""
+    p = depot.root / ".essais" / "carte.json"
+    d = json.loads(p.read_text(encoding="utf-8"))
+    d["tests"]["tests/test_regles.py::test_image"].update(sous_processus=True)
+    d["tests"]["tests/test_regles.py::test_fiche"].update(sous_processus=True, chargement=True)
+    p.write_text(json.dumps(d), encoding="utf-8")
+    assert depot("src/kora/regles.py", "return n + 1", "return n + 2") >= {"test_image"}
+    assert depot("src/kora/regles.py", "return n + 2", "return n + 3").isdisjoint({"test_fiche"})
+    assert "test_fiche" in depot("src/kora/regles.py", "def compte(n)", "def compte(n=0)")
 
 
 def test_what_loads_with_the_module_starts_all_who_use_it(depot):

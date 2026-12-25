@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 
 # A changer quand l'index change de forme : l'ancien se refait.
-VERSION = 2
+VERSION = 3
 
 
 def _h(text: str) -> str:
@@ -109,7 +109,8 @@ def _keeps(fn, top: set) -> str:
 def index_source(text: str) -> dict:
     """{"f": {fonction: [empreinte, noms lus]}, "m": {nom du module: [empreinte,
     noms lus]}, "i": {nom importe: empreinte}, "g": {fonction qui garde un
-    resultat: "cache" ou "memo"}, "x": empreinte du reste}"""
+    resultat: "cache" ou "memo"}, "x": empreinte du reste, "c": empreinte de ce
+    qui s'execute au chargement (tout, sans le corps des fonctions)}"""
     tree = _strip(ast.parse(text))
     f: dict = {}
     m: dict = {}
@@ -153,7 +154,10 @@ def index_source(text: str) -> dict:
                     put(m, prefix + b, ast.dump(s), _names(s) - {b})
 
     walk(tree.body, "")
-    return {"f": f, "m": m, "i": imports, "g": keep, "x": _h("".join(rest)) if rest else ""}
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            n.body = []
+    return {"f": f, "m": m, "i": imports, "g": keep, "x": _h("".join(rest)) if rest else "", "c": _h(ast.dump(tree))}
 
 
 def index_tree(root: Path, folders: tuple, cache: Path | None = None) -> dict:
@@ -178,7 +182,7 @@ def index_tree(root: Path, folders: tuple, cache: Path | None = None) -> dict:
             try:
                 hit = [key, index_source(raw.decode("utf-8"))]
             except (SyntaxError, ValueError):
-                hit = [key, {"f": {}, "m": {}, "i": {}, "g": {}, "x": key}]
+                hit = [key, {"f": {}, "m": {}, "i": {}, "g": {}, "x": key, "c": key}]
         now[rel] = hit
         out[rel] = hit[1]
     if cache is not None and now != kept:
@@ -187,7 +191,7 @@ def index_tree(root: Path, folders: tuple, cache: Path | None = None) -> dict:
     return out
 
 
-_NONE = {"f": {}, "m": {}, "i": {}, "g": {}, "x": ""}
+_NONE = {"f": {}, "m": {}, "i": {}, "g": {}, "x": "", "c": ""}
 
 
 def changed(old: dict, new: dict) -> tuple[set, set, set, dict]:

@@ -249,6 +249,7 @@ class Carte:
         # tout le fichier de tests de son premier lecteur.
         cached = {t.split("::")[0] for f in moved if f.startswith(DONNEES) for t in readers_of.get(f, ())}
         source = old != new
+        loading = bool(funcs & imports) or {f: t.get("c") for f, t in old.items()} != {f: t.get("c") for f, t in new.items()}
         for t, r in tests.items():
             bits = int(r.get("fonctions") or "0", 16)
             hit = bits & mask
@@ -261,7 +262,7 @@ class Carte:
                 why[t] = touched[n] if n in funcs else f"{n.split('/')[-1].replace('.py:', '.')} {touched[n]}"
             elif bits & whole_mask:
                 why[t] = f"le corps d'un module a changé ({sorted(whole)[0]})"
-            elif r.get("sous_processus") and (source or moved):
+            elif r.get("sous_processus") and (loading if r.get("chargement") else source or moved):
                 why[t] = "lance un autre programme (on ne voit pas ce qu'il lit)"
             elif seen:
                 why[t] = f"lit {sorted(seen)[0]}"
@@ -364,7 +365,7 @@ class Carte:
                 files |= set(was.get("fichiers", ()))
                 dirs |= set(was.get("dossiers", ()))
             rec = {"fonctions": f"{bits:x}", "fichiers": sorted(files), "dossiers": sorted(dirs), "duree": r["duree"], "etat": r.get("etat", "echec")}
-            for k in ("lent", "sous_processus"):
+            for k in ("lent", "sous_processus", "chargement"):
                 if r.get(k):
                     rec[k] = True
             if rec["etat"] not in ("ok", "saute"):
@@ -570,10 +571,12 @@ def tout(carte: Carte, n: int, part: str) -> int:
     if part:
         k, of = (int(x) for x in part.split("/"))
         files = parts(root, files, of)[k - 1]
-        print(f"La part {k} sur {of} de la suite : {len(files)} fichiers, {n} programmes à la fois.", flush=True)
+        print(f"La part {k} sur {of} de la suite : {len(files)} fichiers, {n} programmes à la fois.")
         done = lancer(carte, files, n, set(files), greffon=False)
         done.dire(log)
         return 0 if done.ok() and done.ran else 1
+    # Les plus gros d'abord (sans durees connues, l'ordre d'arrivee est garde).
+    files = parts(root, files, 1)[0]
     old = {t: r.get("duree", INCONNU) for t, r in carte.d["tests"].items()}
     carte.vide()
     carte.d.update(index=carte.index(), machine=_machine(), git=carte.git())
@@ -705,5 +708,5 @@ def main(argv: list) -> int:
 
 if __name__ == "__main__":
     for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(encoding="utf-8", errors="replace")
+        stream.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     raise SystemExit(main(sys.argv[1:]))

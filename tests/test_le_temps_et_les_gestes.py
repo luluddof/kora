@@ -473,7 +473,9 @@ def test_far_away_the_arrows_stop_with_known_land_still_drawn():
         r, g, b = shot.get_at((int(x), int(y)))[:3]
         if max(r, g, b) > 30:
             lit += 1
-    assert lit > 0, "et ils sont dessinés (pas le noir de l'inconnu)"
+    # (2026-12-25 : une carte toute noire en laissait 165 sur 436, les jetons et
+    # les noms ; la vraie, 358.)
+    assert lit > 0.6 * len(inside), ("et ils sont dessinés (pas le noir de l'inconnu)", lit, len(inside))
 
 
 def test_the_chosen_map_comes_back_with_the_game(monkeypatch, tmp_path):
