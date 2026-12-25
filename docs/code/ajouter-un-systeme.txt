@@ -2266,6 +2266,7 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   render_menu.py         ~1100 lignes
   population.py          ~1100 lignes
   learning.py            ~1100 lignes
+  cloche.py              ~1000 lignes
 <<< fin auto >>>
 
   - Les systemes de l'etage 5 forment encore un cercle (ils s'importent en

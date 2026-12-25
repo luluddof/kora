@@ -11,8 +11,8 @@ L'auteur est francophone : répondre en français.
    jamais faire). Les grandes notes se cherchent par mot, elles ne se relisent plus en entier à chaque session
    (son accord, 2026-12-25) : `python tools/notes.py demandes MOT` (ce qu'il a déjà demandé, docs/VISION-KORA.txt)
    et `python tools/notes.py regles MOT` (les règles du code, docs/code/ajouter-un-systeme.txt).
-2. Lire la dernière spec (celle que donne `notes.py status`) et la fin de la section 5 de la VISION.
-3. Trois skills du projet (.claude/skills) : **ajouter-a-kora** avant d'ajouter ou de changer quelque chose,
+2. Lire la dernière spec (celle que donne `notes.py status`), puis `python tools/notes.py suite` (ce qui attend).
+3. Quatre skills du projet (.claude/skills) : **comprendre-un-signalement** pour un défaut signalé, **ajouter-a-kora** avant d'ajouter ou de changer quelque chose,
    **jouer-kora** avant de dire « fait », **publier-kora** pour une version, itch.io et ses exe.
 
 ## Exigence de l'auteur (2026-09-25)

@@ -7,7 +7,9 @@ fonctions qu'elles citent, et leurs parties tirees du code.
     python tools/notes.py check             tout verifier ; sortie 1 si une note ment
     python tools/notes.py write             refaire les parties automatiques
     python tools/notes.py regles            les themes des regles du code, et leur taille
-    python tools/notes.py regles MOT...     les seules regles qui parlent de ces mots
+    python tools/notes.py regles MOT...     les seules regles qui parlent de ces mots, les plus
+                                            proches d'abord (--tout : sans limite)
+    python tools/notes.py suite             ou en est le jeu et ce qui attend (la fin de la VISION)
     python tools/notes.py demandes MOT...   ce que l'auteur a demande sur ces mots (VISION, section 3)
 
 LES NOTES VIVANTES disent ce qui est vrai AUJOURD'HUI : CLAUDE.md,
@@ -715,18 +717,46 @@ def demandes() -> list[tuple[str, str]]:
     return _paquets(vision_sections(_read(VISION)).get(3, ""), r"\s*\d{4}-\d{2}-\d{2}", r"  - ")
 
 
-def chercher(paquets: list[tuple[str, str]], mots: list[str]) -> str:
-    """Les paquets qui contiennent tous les mots (sans accents ni majuscules)."""
+MONTRE = 9000   # caracteres : ce qu'une recherche montre d'office
+
+
+def chercher(paquets: list[tuple[str, str]], mots: list[str], tout: bool = False) -> str:
+    """Les paquets qui parlent de ces mots (sans accents ni majuscules), les
+    plus proches d'abord : tous les mots, puis le plus de mots, puis un mot des
+    la premiere ligne (son titre). Au-dela de MONTRE, il ne reste que ces
+    premieres lignes, pour choisir."""
     voulus = [_plat(m) for m in mots]
-    trouves = [(t, p) for t, p in paquets if all(m in _plat(t + " " + p) for m in voulus)]
-    out, avant = [], None
-    for t, p in trouves:
-        if t != avant:
-            out.append(f"\n{t}")
-            avant = t
-        out.append(p)
-    out.append(f"\n{len(trouves)} sur {len(paquets)}." + ("" if trouves else " Essayer un seul mot, ou sa racine (« influenc »)."))
-    return "\n".join(out).lstrip("\n")
+    notes = []
+    for n, (t, p) in enumerate(paquets):
+        plat, tete = _plat(p), _plat(p.split("\n", 1)[0] + " " + t)
+        score = (sum(m in plat or m in tete for m in voulus), sum(m in tete for m in voulus), sum(plat.count(m) for m in voulus))
+        if score[0]:
+            notes.append((score, -n, t, p))
+    notes.sort(reverse=True)
+    complets = [x for x in notes if x[0][0] == len(voulus)]
+    choisis = complets or notes
+    out, pris, coupes = [], 0, []
+    for _s, _n, t, p in choisis:
+        if tout or pris + len(p) <= MONTRE or not pris:
+            out.append(f"[{t}]\n{p}")
+            pris += len(p)
+        else:
+            coupes.append("  " + p.split("\n", 1)[0].strip()[:110])
+    if coupes:
+        out.append(f"Et {len(coupes)} autres (un mot de plus, ou --tout) :\n" + "\n".join(coupes[:25]) + ("\n  ..." if len(coupes) > 25 else ""))
+    fin = f"{len(choisis)} sur {len(paquets)}."
+    if not choisis:
+        fin += " Essayer la racine du mot (« influenc »)."
+    elif not complets:
+        fin += " Aucune ne contient TOUS les mots : voici les plus proches."
+    return "\n\n".join([*out, fin])
+
+
+def suite() -> str:
+    """La fin de la VISION : les dernieres versions, et ce qui attend."""
+    sec = vision_sections(_read(VISION)).get(5, "")
+    faits = [m.start() for m in re.finditer(r"^Fait (?:les?|du) ", sec, re.M)]
+    return "(section 5 de la VISION, ses deux derniers « Fait » et la suite)\n" + sec[faits[-2] if len(faits) >= 2 else 0:].strip()
 
 
 def themes() -> str:
@@ -739,6 +769,7 @@ def themes() -> str:
 
 
 def main(argv: list[str]) -> int:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # redirigee, la sortie de Windows refuse « − »
     cmd = argv[0] if argv else "status"
     if cmd == "status":
         try:
@@ -757,10 +788,14 @@ def main(argv: list[str]) -> int:
         print("refait :", ", ".join(changed) if changed else "rien (deja a jour)")
         return 0
     if cmd == "regles":
-        print(chercher(regles(), argv[1:]) if argv[1:] else themes())
+        mots = [a for a in argv[1:] if a != "--tout"]
+        print(chercher(regles(), mots, "--tout" in argv) if mots else themes())
         return 0
     if cmd == "demandes" and argv[1:]:
-        print(chercher(demandes(), argv[1:]))
+        print(chercher(demandes(), [a for a in argv[1:] if a != "--tout"], "--tout" in argv))
+        return 0
+    if cmd == "suite":
+        print(suite())
         return 0
     print(__doc__)
     return 2

@@ -38,7 +38,8 @@ par theme).
                        les fichiers d'une Release deja faite
   empreinte.json       l'empreinte du jeu (tools/empreinte.py)
   .claude/settings.json   le crochet de debut de session (notes.py status)
-  .claude/skills/      trois gestes : ajouter-a-kora, jouer-kora, publier-kora
+  .claude/skills/      quatre gestes : comprendre-un-signalement,
+                       ajouter-a-kora, jouer-kora, publier-kora
   docs/COMMENCER.txt   deux pages a lire d'abord ; le reste se cherche par mot
                        (notes.py regles, notes.py demandes)
   code-debug.txt       le code du mode debug en clair, sur le PC de l'auteur
@@ -945,8 +946,8 @@ ETAGE -  l'interface (pygame)
       coller, png, contenu, lieu_de_la_partie, fiche_de_la_partie, allumer,
       eteindre, entrer
     constantes : MODE, TOUCHE, AVANT_CHAQUE, AVANT_IMAGES, AVANT_TAILLE,
-      GESTES, JOURNAL, CADENCE_S, PHRASE_MAX, MOT_VIE, GLISSER_PX, QUESTION,
-      EXEMPLE
+      GESTES, JOURNAL, CADENCE_S, PHRASE_MAX, MOT_VIE, BROUILLON_MOTS,
+      BROUILLON_LETTRES, OMBRE, TITRE_H, GLISSER_PX, QUESTION, EXEMPLE
 
   fenetres.py
     LES FENETRES DEPLACABLES (2026-12-09 ; une idee d'un ami du joueur, apres
@@ -957,7 +958,8 @@ ETAGE -  l'interface (pygame)
     fonctions : title_bar, shift, bounds, clamp, right_edge, place,
       frame_start, pointer, hold_still, still, release_still, still_box,
       still_click, drawn, apart, is_moved, under, home, covers, backdrop,
-      grabbable_keys, grab_at, forget, release, grip_rect, draw_grips, cursor
+      grabbable_keys, grab_at, forget, release, grip_rect, grip, draw_grips,
+      cursor
     constantes : BAR_H, VEILED, KEPT, SKIP, FAR, STILL_PX, STILL_SEEN,
       STILL_GONE, STILL_NOTE, STILL_NOTES, IMAGE_MOST, STALL_MOST
 
@@ -1971,6 +1973,9 @@ ETAGE -  l'interface (pygame)
     Recupere les polices et les icones du jeu (une fois ; elles sont dans le
     depot ensuite) :
         .venv/Scripts/python.exe tools/recuperer_assets.py
+  tools/rejouer.py
+    REJOUER UNE PARTIE PAR LE CODE, sans fenetre : la partie d'un signalement
+    (partie.json, tools/signalements.py ouvrir) ou une copie d'une sauvegarde.
   tools/signalements.py
     LES SIGNALEMENTS « CA CLOCHE » (la touche F8 du mode debug : cloche.py),
     relus par une session de travail.
@@ -2155,6 +2160,8 @@ ETAGE -  l'interface (pygame)
                               tributaires, ou freres), les
   test_ost_siege.py           L'ost (les troupes des tributaires rejoignent
                               celle du suzerain) et le
+  test_outils_de_travail.py   Les outils des sessions de travail : la
+                              recherche dans les notes
   test_panels.py              Mise en page des nouveaux panneaux (sans
                               fenetre).
   test_path.py                Les chemins (path.py) : A* en ligne droite,

@@ -36,20 +36,22 @@ qui reste imparfait.
 ---------------------
   1. python tools/notes.py status : la vraie date, la version, la derniere
      spec, et si une note ment. Un probleme se corrige d'abord.
-  2. La derniere spec, et la fin de la section 5 de la VISION (ou en est le
-     jeu, ce qui attend sa reponse).
+  2. La derniere spec, et python tools/notes.py suite (ou en est le jeu, ce
+     qui attend sa reponse).
   3. python tools/signalements.py liste : ce qu'il a signale en jouant avec
      la touche « ca cloche » (mode debug). C'est la meilleure source.
   4. Puis SEULEMENT ce qui touche la tache :
        python tools/notes.py demandes MOT    ce qu'il a deja demande la-dessus
        python tools/notes.py regles MOT      les regles du code la-dessus
        python tools/notes.py regles          la liste des themes
-     Un mot sans resultat : essayer sa racine (« influenc », « recolt »).
+     Deux mots donnent moins et mieux qu'un seul (« vivres prevision »). Un
+     mot sans resultat : essayer sa racine (« influenc », « recolt »).
      Ou est quoi : docs/code/carte-du-depot.txt, section 5 (« ou changer X »).
 
 
-4. LES TROIS GESTES (des skills : .claude/skills/)
---------------------------------------------------
+4. LES QUATRE GESTES (des skills : .claude/skills/)
+---------------------------------------------------
+  - comprendre-un-signalement : un defaut signale par lui ou un testeur.
   - ajouter-a-kora : avant d'ajouter ou de changer quelque chose.
   - jouer-kora : avant de dire « fait ». Fini veut dire JOUE.
   - publier-kora : pour une version, itch.io et ses exe.
