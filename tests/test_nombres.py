@@ -22,6 +22,7 @@ import re
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 import pygame
+import pytest
 
 from src.kora import bands, francais, learning, objectifs, partie, partie_carte, render, render_objectifs, sim, sites, theme
 from src.kora.gamestate import screen_held
@@ -29,6 +30,9 @@ from src.kora.sim import band_lines, band_summary, hex_inspect, inspect_lines
 from src.kora.types import Hex, Season, Terrain, stay_order
 from src.kora.world import local_winter_weeks, make_filled_world
 from test_corrections_testeur import _center, _click, _frames, _play
+
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
 
 
 def _stay(st):

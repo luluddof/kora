@@ -2,12 +2,17 @@
 une fourche (la cite ou la steppe : deux grands tournants exclusifs PAR
 PEUPLE), le marqueur d'age, les evenements de la fourche, l'IA."""
 
+import pytest
+
 from src.kora import chiefs, diplo, draws, events, learning, tech, tree_graph, turning
 from src.kora.clock import Clock
 from src.kora.gamestate import GameState
 from src.kora.tech import Cond
 from src.kora.types import Band, Terrain, Tribe
 from src.kora.world import make_filled_world, offset_to_axial
+
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
 
 # Ce qu'il faut pour les deux tournants de la fourche.
 FORK = {"troupeau", "chevres", "lait", "bovins", "maisons", "araire", "sedentarite", "champs"}

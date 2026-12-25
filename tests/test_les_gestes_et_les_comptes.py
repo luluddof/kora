@@ -21,9 +21,14 @@ import os
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
+import pytest
+
 from src.kora import bands, objectifs, population, sites, tech
 from src.kora.types import Hex
 from test_nombres import _autumn, _frames, _starving_next_to_the_chief
+
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
 
 
 def _fresh(st) -> None:

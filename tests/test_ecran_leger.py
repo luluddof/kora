@@ -35,6 +35,9 @@ from src.kora.sim import hover_lines, new_game
 from src.kora.types import Season, Terrain
 from src.kora.world import axial_to_offset, make_filled_world, offset_to_axial
 
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
+
 W, H = 1536, 864
 SRC = Path(__file__).resolve().parents[1] / "src" / "kora"
 

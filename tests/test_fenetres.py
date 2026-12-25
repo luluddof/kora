@@ -36,6 +36,9 @@ from src.kora.situations import SPECS
 from src.kora.types import FightMark, Terrain
 from src.kora.world import make_filled_world
 
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
+
 W, H = 1536, 864
 AWAY = (-40, -40)  # la souris hors de l'ecran : aucun survol
 

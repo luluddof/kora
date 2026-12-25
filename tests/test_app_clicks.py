@@ -8,11 +8,15 @@ import os
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 import pygame
+import pytest
 
 from src.kora import app, money, tech
 from src.kora.render import Renderer
 from test_goods import _village
 from src.kora import partie, partie_carte
+
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
 
 W, H = 1280, 720
 

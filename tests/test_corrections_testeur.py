@@ -38,6 +38,9 @@ from src.kora.sim import new_game
 from src.kora.types import Terrain
 from src.kora.world import make_filled_world
 
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
+
 W, H = 1536, 864
 
 

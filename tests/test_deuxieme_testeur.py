@@ -9,6 +9,7 @@ la croissance d'un village dit ses causes."""
 import re
 
 import pygame
+import pytest
 
 from src.kora import ai, bands, chiefs, events, learning, objectifs, orders, points, population, render, render_fiche, render_village, sim, sites, tech, theme, villages
 from src.kora.events import EVENTS
@@ -20,6 +21,9 @@ from test_corrections_contenu import _plain_state
 from test_ecran_leger import _frames, _mine, _play, _state, mouse  # noqa: F401
 from test_emancipation import _tribe
 from test_ost_siege import _village
+
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
 
 
 def _inst(st, event_id, band, **names):

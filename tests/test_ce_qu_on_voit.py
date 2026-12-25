@@ -29,6 +29,9 @@ from src.kora.log import LogEntry, LogKind
 from test_corrections_testeur import W, H, _frames
 from test_donnees_et_etiquettes import _pawn, _pawn_at, _two_bands
 
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
+
 
 def _ev(play, kind, at, button=1):
     pygame.mouse.set_pos(at)

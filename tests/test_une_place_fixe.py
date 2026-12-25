@@ -26,10 +26,14 @@ import time
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 import pygame
+import pytest
 
 from src.kora import events, fenetres, figures, layout, theme
 from test_corrections_testeur import W, H, _frames
 from test_donnees_et_etiquettes import _pawn, _pawn_at, _two_bands
+
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
 
 
 def _buttons(r):

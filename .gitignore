@@ -15,6 +15,9 @@ dist-unfichier/
 sauvegarde-partie-*.json
 saves/
 
+# La carte des tests (tools/essais.py)
+.essais/
+
 # Les grandes images des maquettes (docs/maquettes/comparer/img en garde les copies legeres)
 docs/maquettes/esthetique/
 docs/maquettes/interface/

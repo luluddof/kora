@@ -33,6 +33,9 @@ from src.kora.theme import C
 from test_corrections_testeur import W, H, _frames
 from test_donnees_et_etiquettes import _pawn, _pawn_at, _two_bands
 
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
+
 
 def _put(play, band, spot):
     """La bande posee a l'ecran en `spot`, la camera immobile (son point fin

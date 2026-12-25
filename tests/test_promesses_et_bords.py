@@ -31,6 +31,9 @@ from src.kora.world import axial_to_offset, local_winter_weeks, make_filled_worl
 from test_arbre_et_textes_coupes import _event
 from test_corrections_testeur import _frames, _play
 
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
+
 
 # --- partir vers le soleil -----------------------------------------------------------------
 

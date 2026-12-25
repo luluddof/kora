@@ -37,6 +37,9 @@ from test_ce_qu_on_voit import _click, _ev, _middle
 from test_corrections_testeur import W, H, _frames, _play
 from test_donnees_et_etiquettes import _pawn, _pawn_at, _two_bands
 
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
+
 
 def _march(st, band, dcol=0, drow=6):
     from src.kora.world import axial_to_offset, offset_to_axial

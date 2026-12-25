@@ -128,6 +128,7 @@ def test_a_band_off_its_camp_does_not_eat_it():
 # --- ce que l'ecran en dit, et si c'est vrai (le jeu entier) ------------------------------
 
 import pygame  # noqa: E402
+import pytest
 
 from src.kora import learning, objectifs, orders, render, situations, sim  # noqa: E402
 from src.kora.sim import hex_inspect, inspect_lines  # noqa: E402
@@ -135,6 +136,9 @@ from src.kora.types import stay_order  # noqa: E402
 from src.kora.world import local_winter_weeks  # noqa: E402
 from test_corrections_testeur import _frames  # noqa: E402
 from test_nombres import _autumn, _grown, _no_events, _shown, _slot_rows, _stay, _two_lands  # noqa: E402
+
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
 
 
 def _said(st, band) -> str:

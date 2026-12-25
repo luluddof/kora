@@ -27,6 +27,7 @@ import re
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 import pygame
+import pytest
 
 from src.kora import (
     bands, decisions, francais, learning, objectifs, partie_carte, points, render, render_objectifs,
@@ -37,6 +38,9 @@ from src.kora.layout import HUD_HEIGHT, band_screen_positions
 from src.kora.types import Terrain
 from src.kora.world import make_filled_world, offset_to_axial
 from test_corrections_testeur import W, H, _center, _click, _frames, _play
+
+# La planete n'est qu'un fond pour ces essais (conftest._planete_simple).
+pytestmark = pytest.mark.planete_simple
 
 SRC = pathlib.Path(__file__).resolve().parent.parent / "src" / "kora"
 
