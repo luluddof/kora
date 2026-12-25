@@ -7,6 +7,10 @@
     python tools/rejouer.py PARTIE.json 8 --voir "st.clock.speed" --voir "len(st.bands)"
                                                         ces valeurs, chaque semaine
 
+    python tools/rejouer.py DOSSIER                     un signalement deplie : sa partie d'AVANT le
+                                                        dernier choix, puis ses ordres, semaine par
+                                                        semaine, jusqu'au moment de F8
+
 Le fichier n'est JAMAIS ecrit. Dans --voir (une expression de Python, ecrite par
 celui qui lance l'outil, jamais tiree d'un signalement) : st (la partie), moi (le
 peuple regarde), miennes (ses bandes), et tout module du jeu par son nom
@@ -49,6 +53,35 @@ def semaine(st, n: int = 1) -> None:
         sim.tick(st)
 
 
+def signalement(dossier):
+    """(la partie d'avant, ses ordres [(semaine, ordre)], la semaine de F8) d'un
+    signalement deplie."""
+    dossier = Path(dossier)
+    fiche = json.loads((dossier / "signalement.json").read_text(encoding="utf-8"))
+    avant = fiche.get("partie_avant")
+    if not avant or not (dossier / "partie_avant.json").is_file():
+        raise SystemExit("Ce signalement n'a pas de partie d'avant (aucun choix ni ordre recent) : rejouer partie.json.")
+    ordres = [(o["semaine"], o["ordre"]) for o in fiche.get("ordres", ()) if o["secondes"] >= avant["secondes"]]
+    return ouvrir(dossier / "partie_avant.json"), ordres, fiche["semaine_absolue"]
+
+
+def rejouer_signalement(dossier, dire=lambda st, quoi: None):
+    """Refait ce que le joueur a vecu ; rend la partie au moment de F8.
+    dire(st, "") apres chaque semaine, dire(st, texte) apres chaque ordre."""
+    from src.kora import commands
+
+    st, ordres, fin = signalement(dossier)
+    dire(st, "")
+    while True:
+        while ordres and ordres[0][0] <= st.tick_count:
+            ordre = ordres.pop(0)[1]
+            dire(st, f"ordre {ordre} : {commands.apply(st, ordre).get('msg') or 'fait'}")
+        if st.tick_count >= fin:
+            return st
+        semaine(st)
+        dire(st, "")
+
+
 class _Noms(dict):
     """Les noms d'une expression : ceux qu'on donne, sinon un module du jeu."""
 
@@ -83,6 +116,12 @@ def main(argv: list[str]) -> int:
         else:
             reste.append(argv[i])
             i += 1
+    if reste and Path(reste[0]).is_dir():
+        def dire(st, quoi):
+            print(("  " + quoi + "\n" if quoi else "") + ligne(st, st.viewer if peuple is None else peuple, voir))
+
+        rejouer_signalement(reste[0], dire)
+        return 0
     if not reste or not Path(reste[0]).is_file():
         print(__doc__)
         return 2

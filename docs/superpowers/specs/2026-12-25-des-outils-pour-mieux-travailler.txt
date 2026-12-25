@@ -22,11 +22,21 @@ plus tard ce soir".
   - F8, ou la marque en bas a droite : l'image de l'ecran est prise D'ABORD,
     puis une fiche demande une phrase. Seul, la partie entiere attend, et
     reprend au meme point ; a plusieurs, le monde continue.
-  - Garde : UN zip de 1 a 1,5 Mo (%APPDATA%\Kora\signalements) : l'image, 15
-    images des 5 secondes d'avant, la partie, la phrase, les gestes, le
+  - Garde : UN zip de 4 Mo au plus (%APPDATA%\Kora\signalements) : l'image, 15
+    images des 5 secondes d'avant, l'ecran juste avant chacun des 12 derniers
+    gestes et le nom de la chose cliquee, les bulles, la partie, la partie
+    d'AVANT le dernier choix et les ordres donnes depuis, la phrase, le
     journal. Rien n'est envoye. Ni chemin, ni nom d'utilisateur, ni adresse.
-  - tools/signalements.py liste, puis ouvrir NOM. Un zip d'inconnu est verifie
-    avant d'etre deplie.
+  - tools/signalements.py liste, puis ouvrir NOM (un bout du nom suffit). Un
+    zip d'inconnu est verifie avant d'etre deplie. tools/rejouer.py DOSSIER
+    refait ce que le joueur a vecu ; tools/rejouer.py PARTIE.json 8, la suite.
+  - Un testeur neuf (29 signalements, 3 parties) l'a trouvee seul. Il a vu :
+    le message « On garde... » bloque 5 fois sur 29 (un resultat perdu entre
+    deux fils : une file, 0 perdu sur 518), un message qui couvrait des
+    boutons (il tient maintenant a la place de la marque), des images d'avant
+    qui manquaient au second signalement (corrige).
+  - Un agent neuf, avec les seuls zips, a trouve la cause de trois defauts du
+    jeu. De la : l'ecran avant chaque geste, la partie d'avant, rejouer.py.
 
 2. NE LANCER QUE LES TESTS UTILES (tools/essais.py)
 ===================================================
@@ -37,7 +47,12 @@ plus tard ce soir".
   - Avant : 450 000 caracteres a lire a chaque session. Maintenant
     docs/COMMENCER.txt (deux pages), puis par mot : notes.py regles MOT, et
     notes.py demandes MOT.
-  - Trois skills (.claude/skills) : ajouter-a-kora, jouer-kora, publier-kora.
+  - notes.py suite : ce qui attend (la fin de la VISION). Une recherche rend
+    les regles les plus proches d'abord, 9 000 caracteres au plus.
+  - Quatre skills (.claude/skills) : comprendre-un-signalement,
+    ajouter-a-kora, jouer-kora, publier-kora.
+  - Essaye : un agent neuf a lu 25 000 caracteres de notes, puis trouve trois
+    causes dans le code.
 
 4. BLENDER ET FFMPEG (installes sur son PC, 2026-12-25)
 =======================================================

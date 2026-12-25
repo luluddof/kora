@@ -1433,6 +1433,12 @@ La carte du depot (section 4) donne cet ordre en detail.
     nouvelles (ce qui vient d'arriver et que rien d'autre ne montre), les
     onglets (ils ne brillent que pour ce qu'aucun autre endroit ne dit). Le
     Journal garde tout.
+  - UN FIL REND SES RESULTATS PAR UNE FILE (deque) JAMAIS REMPLACEE
+    (2026-12-25 : « On garde tout cela... » restait a l'ecran 5 fois sur 29).
+    Une liste que le jeu echange contre une vide perd ce que le fil y ajoute
+    au meme instant (signalement.Depot).
+  - UN ECRAN NEUF QUI A SA TABLE DE PLACES se nomme dans cloche.
+    sous_la_souris : un signalement dit alors ce qu'on a clique.
   - UN ECRAN QUI LIT LES EVENEMENTS PASSE PAR cloche.trier (2026-12-25, la
     touche « ca cloche » du mode debug) : for event in cloche.trier(
     pygame.event.get(), lieu) ; if cloche.tient() : cloche.image_tenue() puis
@@ -2260,13 +2266,13 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   partie_ecrans.py       ~1400 lignes
   goods.py               ~1400 lignes
   world.py               ~1300 lignes
+  cloche.py              ~1300 lignes
   influence.py           ~1300 lignes
   render_panels.py       ~1300 lignes
   ai.py                  ~1200 lignes
   render_menu.py         ~1100 lignes
   population.py          ~1100 lignes
   learning.py            ~1100 lignes
-  cloche.py              ~1000 lignes
 <<< fin auto >>>
 
   - Les systemes de l'etage 5 forment encore un cercle (ils s'importent en

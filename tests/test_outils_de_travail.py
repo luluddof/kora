@@ -2,6 +2,7 @@
 (tools/notes.py regles, demandes, suite) et rejouer une partie par le code
 (tools/rejouer.py)."""
 
+import json
 import os
 import subprocess
 import sys
@@ -12,9 +13,9 @@ sys.path.insert(0, str(ROOT / "tools"))
 import notes  # noqa: E402
 import rejouer  # noqa: E402
 
-from src.kora import objectifs, persist, planets, sim  # noqa: E402
+from src.kora import commands, objectifs, persist, planets, sim  # noqa: E402
 
-PAQUETS = [("4.1 Le temps", "  - LA PAUSE ne vient jamais seule.\n    Elle se dit."), ("4.10 L'ecran", "  - LA BULLE dit la pause."), ("4.10 L'ecran", "  - Une fenêtre se ferme.")]
+PAQUETS = [("4.1 Le temps", "  - LA PAUSE ne vient jamais seule.\n    Elle se dit."), ("4.10 L'écran", "  - LA BULLE dit la pause."), ("4.10 L'écran", "  - Une fenêtre se ferme.")]
 
 
 def test_a_search_puts_the_closest_rules_first():
@@ -27,10 +28,10 @@ def test_a_search_puts_the_closest_rules_first():
 
 
 def test_a_common_word_stays_short_and_hides_nothing():
-    longs = [("4.1", f"  - REGLE {i} sur la bulle " + "x" * 2000) for i in range(12)]
+    longs = [("4.1", f"  - RÈGLE {i} sur la bulle " + "x" * 2000) for i in range(12)]
     court, tout = notes.chercher(longs, ["bulle"]), notes.chercher(longs, ["bulle"], tout=True)
     assert len(court) < notes.MONTRE + 3000 < len(tout)
-    assert all(f"REGLE {i} " in court for i in range(12)), "une regle coupee garde sa premiere ligne"
+    assert all(f"RÈGLE {i} " in court for i in range(12)), "une règle coupée garde sa première ligne"
 
 
 def test_the_real_notes_answer():
@@ -57,3 +58,26 @@ def test_a_kept_game_replays_the_same_weeks(tmp_path):
     assert persist.save_text(a) == persist.save_text(b) and chemin.read_bytes() == avant
     dit = rejouer.ligne(a, a.viewer, ['objectifs.food_account(st, moi)["head"]'])
     assert objectifs.food_account(a, a.viewer)["head"] in dit
+
+
+def test_a_report_replays_what_the_player_lived(tmp_path):
+    """La partie d'avant et ses ordres, jusqu'a la semaine de F8 : les ordres
+    plus vieux que la partie d'avant ne se refont pas."""
+    jeu = sim.new_game(planets.load(planets.default_id()), setup={"seed": 3})
+    bande = next(b for b in jeu.bands.values() if b.tribe_id == jeu.viewer)
+    ordre = [jeu.viewer, "split", bande.id]
+    (tmp_path / "partie_avant.json").write_text(persist.save_text(jeu), encoding="utf-8")
+    debut = jeu.tick_count
+    fiche = {
+        "semaine_absolue": debut + 2,
+        "partie_avant": {"secondes": -9.0, "semaine": debut, "ordre": ordre},
+        "ordres": [{"secondes": -20.0, "semaine": debut, "ordre": ordre}, {"secondes": -9.0, "semaine": debut, "ordre": ordre}],
+    }
+    (tmp_path / "signalement.json").write_text(json.dumps(fiche), encoding="utf-8")
+    dits = []
+    fini = rejouer.rejouer_signalement(tmp_path, lambda st, quoi: dits.append(quoi))
+    temoin = rejouer.ouvrir(tmp_path / "partie_avant.json")
+    commands.apply(temoin, ordre)
+    rejouer.semaine(temoin, 2)
+    assert persist.save_text(fini) == persist.save_text(temoin)
+    assert sum(bool(d) for d in dits) == 1 and len(dits) == 4

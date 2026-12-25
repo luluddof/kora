@@ -854,6 +854,7 @@ def test_the_zip_keeps_its_weight(monkeypatch, tmp_path):
     partie restent entiers."""
     import numpy as np
 
+    monkeypatch.setattr(cloche, "POIDS_MAX", 2_500_000)
     monkeypatch.setattr(cloche, "AVANT_CHAQUE", 0.0)
     cloche.allumer()
     screen = pygame.display.set_mode((W, H))

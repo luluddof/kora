@@ -868,7 +868,7 @@ ETAGE 8  la semaine du monde
       remove_dead_bands, resolve_joins, apply_movement, apply_movement_steps,
       update_population, update_population_steps, update_influence,
       player_home_hex, fight_at, fight_lines, fight_out, update_prestige,
-      snapshot, snapshot_steps, new_game, add_minor_peoples,
+      snapshot, snapshot_steps, state_of, new_game, add_minor_peoples,
       apply_season_spread, tick, tick_steps, consume_ticks
     constantes : RIVER_NAME_FR, WINTER_TAIL_WEEK, HUNGER_STOCK_WEEKS,
       HUNGER_TEXT, FAMINE_RECENT_WEEKS, HEXES_PER_PIECE, FAMINE_LEAVE,
@@ -942,12 +942,15 @@ ETAGE -  l'interface (pygame)
     de quoi comprendre sans deviner (signalement.py : un zip a cote des
     sauvegardes ; rien n'est envoye).
     classes : Lieu, Champ, Cloche
-    fonctions : trier, tient, image_tenue, poser, charge, cacher, couper,
-      coller, png, contenu, lieu_de_la_partie, fiche_de_la_partie, allumer,
+    fonctions : trier, tient, image_tenue, poser, charge, cacher, ordre,
+      avant_l_ordre, couper, coller, png, dans_une_page, bulles, contenu,
+      lieu_de_la_partie, sous_la_souris, fiche_de_la_partie, allumer,
       eteindre, entrer
     constantes : MODE, TOUCHE, AVANT_CHAQUE, AVANT_IMAGES, AVANT_TAILLE,
-      GESTES, JOURNAL, CADENCE_S, PHRASE_MAX, MOT_VIE, BROUILLON_MOTS,
-      BROUILLON_LETTRES, OMBRE, TITRE_H, GLISSER_PX, QUESTION, EXEMPLE
+      GESTES_VUS, SANS_VUE, POIDS_MAX, PETITES, PAREILLES, ORDRES, CHOIX,
+      CHOIX_VIE, COPIE_CHAQUE, GESTES, JOURNAL, CADENCE_S, PHRASE_MAX,
+      MOT_VIE, BROUILLON_MOTS, BROUILLON_LETTRES, OMBRE, TITRE_H, GLISSER_PX,
+      QUESTION, EXEMPLE
 
   fenetres.py
     LES FENETRES DEPLACABLES (2026-12-09 ; une idee d'un ami du joueur, apres

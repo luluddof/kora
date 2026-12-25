@@ -85,7 +85,7 @@ SANS_VUE = (*PAN_KEYS, *(getattr(pygame, f"K_{k}") for k in ("LSHIFT", "RSHIFT",
 # de ces paliers qui tient (la taille ; une image d'avant sur tant ; les
 # derniers gestes qui gardent la leur). Le dernier part meme s'il deborde :
 # un zip un peu lourd, plutot que sans rien de ce qui a precede.
-POIDS_MAX = 2_500_000
+POIDS_MAX = 4_000_000
 PETITES = (
     ((768, 432), 1, 12), ((640, 360), 1, 12), ((640, 360), 2, 12), ((512, 288), 2, 12), ((416, 234), 2, 12),
     ((416, 234), 4, 12), ((416, 234), 4, 6), ((416, 234), 5, 3),
