@@ -3,6 +3,7 @@ DU VILLAGE POUR SES CLANS, LES SECOURS A TEMPS (la spec 2026-12-21, la terre
 et les annees)."""
 
 import os
+import re
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
@@ -500,8 +501,10 @@ def test_going_far_from_the_village_says_what_it_costs():
     st.tribes[1].settled_at = 0
     st.tick_count = 52 * 5
     far, near = {"hex": offset_to_axial(20 + 14, 15)}, {"hex": offset_to_axial(20 + 5, 15)}
-    lost = chiefs.heart_away(52 * 5, False) - chiefs.heart_away(52 * 5, True)
-    assert situations._apart_cost(st, clan, [far]) == f" ; loin du village, attachement −{lost:.0f}"
+    # (2026-12-25 : ou il tombe a la longue et quand il part, les mots de la
+    # bulle du lieu, au lieu du seul ecart d'aujourd'hui)
+    assert situations._apart_cost(st, clan, [far]) == f" ; {chiefs.far_words(st, clan, far['hex'])}"
+    assert re.search(r"trop loin .+ : attachement \d+ → \d+, départ en \d+ mois$", situations._apart_cost(st, clan, [near, far]))
     assert situations._apart_cost(st, clan, [near]) == ""
     st.tribes[1].settled_at = -1
     assert situations._apart_cost(st, clan, [far]) == ""

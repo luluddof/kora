@@ -2,13 +2,13 @@
 
 Des MOTIFS naissent (guerre.set_casus ; ils durent CASUS_WEEKS et se
 renouvellent chaque mois tant que la cause dure) :
-  - LA TERRE : deux peuples a villages dont les zones se chevauchent sur
-    LAND_CELLS cases ou plus : le plus nombreux, a l'etroit, a un motif
+  - LA TERRE : deux peuples a villages qui se partagent LAND_SHARED terres
+    ou plus (state.overlap) : le plus nombreux, a l'etroit, a un motif
     ("Terres disputées").
   - UNE RESSOURCE : un peuple qui connait un metier (silex, sel, argile,
     argent) sans gisement sur ses terres, quand il y en a un a RES_RADIUS
-    cases de son village dans la zone d'un voisin ("Le silex de leurs
-    terres").
+    lieues de son village, au coeur des terres d'un voisin (CLAIM_PART des
+    gens d'ici le suivent ; "Le silex de leurs terres").
   - UNE SUCCESSION : un chef meurt ; les peuples dont les chefs sont lies
     au sien par des mariages (une alliance, des mariages passes) peuvent
     reclamer, un sur deux ("Succession disputée", SUCCESSION_WEEKS).
@@ -38,8 +38,10 @@ from src.kora import guerre
 
 CASUS_WEEKS = 56
 SUCCESSION_WEEKS = 104
-LAND_CELLS = 12
+# Des terres partagees (state.overlap, continu) : assez pour se les disputer.
+LAND_SHARED = 2.0
 RES_RADIUS = 8
+CLAIM_PART = 0.75
 # Les ressources qu'on se dispute (les betes et le poisson vont et viennent).
 CLAIM_RES = {
     "silex": "Le silex de leurs terres",
@@ -85,12 +87,24 @@ def _rivals(state, a: int, b: int) -> bool:
     return a != b and diplo.in_contact(state, a, b) and b not in chiefdom.country(state, a)
 
 
-def _land_claims(state) -> None:
-    owners = _villagers(state)
+def _disputes(state) -> list:
+    """[(celui que les terres partagees serrent, l'autre)] : le plus nombreux
+    des deux y trouve un motif."""
+    owners, out = _villagers(state), []
     for (a, b), n in sorted(getattr(state, "overlap", {}).items()):
-        if n < LAND_CELLS or a not in owners or b not in owners or not _rivals(state, a, b):
-            continue
-        presser, other = (a, b) if diplo.pop_of(state, a) >= diplo.pop_of(state, b) else (b, a)
+        if n >= LAND_SHARED and a in owners and b in owners and _rivals(state, a, b):
+            out.append((a, b) if diplo.pop_of(state, a) >= diplo.pop_of(state, b) else (b, a))
+    return out
+
+
+def terres_disputees(state, tid: int) -> list:
+    """[(voisin, est-ce lui qui y trouve un motif)] : les terres partagees de
+    ce peuple (l'ecran : influence_dite)."""
+    return [(a, True) if b == tid else (b, False) for a, b in _disputes(state) if tid in (a, b)]
+
+
+def _land_claims(state) -> None:
+    for presser, other in _disputes(state):
         _claim(state, presser, other, CASUS_WEEKS, "Terres disputées")
 
 
@@ -126,7 +140,7 @@ def _resource_claims_steps(state):
             for res in wanted:
                 for h in _deposits_near(world, site.hex, res):
                     owner, v = influence.dominant(world, h)
-                    if owner in owners and v >= influence.ZONE_MIN and _rivals(state, tribe.id, owner):
+                    if owner in owners and v >= CLAIM_PART and _rivals(state, tribe.id, owner):
                         _claim(state, tribe.id, owner, CASUS_WEEKS, CLAIM_RES[res])
                         break
 

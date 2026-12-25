@@ -13,6 +13,10 @@ Etage des systemes (tools/dependances.py). N'importe pas pygame.
 """
 
 from __future__ import annotations
+
+import heapq
+import math
+
 from src.kora import francais
 from src.kora.gamestate import note
 from src.kora.log import LogKind
@@ -40,11 +44,10 @@ from src.kora.tech import (
     tick_memo,
     voie_of,
 )
-from src.kora.types import Season, Terrain
-from src.kora.world import axial_to_offset, is_inshore, offset_to_axial
+from src.kora.types import Hex, Season, Terrain
+from src.kora.world import NEIGHBOR_DELTAS, axial_to_offset, cost_pct, is_inshore, offset_to_axial, river_pct
 from src.kora import chiefdom, chiefs, diplo, draws, sites, systems, turning
 from src.kora import points
-from src.kora.influence import VILLAGE_RADIUS, projection
 from src.kora.places import influence_radius, site_of
 from src.kora.resources import NAMES as RESOURCE_NAMES, PRESENT as RESOURCE_PRESENT
 from src.kora.villages import land_profile
@@ -517,12 +520,112 @@ def preferred_voie(state, tribe) -> str:
 SCAN_MEMO_MAX = 100_000
 
 
+# LA PORTEE D'UN VILLAGE : jusqu'ou vont ses chasseurs, ses betes, son bois.
+VILLAGE_RADIUS = 5
+# Un pas en biais (deux lieux en escalier, en ligne droite) : racine de 3 sur 2
+# du cout des deux pas.
+DIAGONAL = math.sqrt(3.0) / 2.0
+# Ce que coute a la portee d'un village chaque lieu traverse (une plaine : 1).
+RANGE_COST = {
+    Terrain.PLAINE: 1.0,
+    Terrain.VALLEE: 1.0,
+    Terrain.COTE: 1.1,
+    Terrain.STEPPE: 1.3,
+    Terrain.FORET: 1.7,
+    Terrain.COLLINE: 1.7,
+    Terrain.EAU: 1.5,
+    Terrain.DESERT: 2.3,
+    Terrain.MONTAGNE: 2.3,
+    Terrain.SOMMET: 3.0,
+    Terrain.SAVANE: 1.2,
+    Terrain.TOUNDRA: 1.6,
+    Terrain.MARAIS: 2.0,
+    Terrain.JUNGLE: 2.0,
+    Terrain.GLACE: 3.0,
+}
+
+
+def hunting_range(world, center, radius: int) -> tuple[list, list]:
+    """Les lieux ou vont les chasseurs d'un village, et ce qu'il en coute pour
+    y arriver (somme des RANGE_COST des lieux traverses, le centre compte 0) :
+    le chemin le moins cher, dans le disque du rayon, sans depasser `radius` ;
+    comme la marche, plus loin en descendant le cours d'une riviere, moins en
+    le remontant ou en la passant (world.river_pct). Le sol ne change pas."""
+    origin = world.canonicalize(center)
+    if origin is None:
+        return [], []
+    around, _dists = world.hexes_and_distances(origin, radius)
+    inside = set(around)
+    best = {origin: 0.0}
+    heap = [(0.0, 0, origin)]
+    n = 0
+    rivers = bool(world._flow)
+    pct = cost_pct(world)
+
+    memo: dict = {}
+
+    def edge(h, k):
+        """Le pas de h vers sa voisine k : (voisine, cout) ou None (garde :
+        les biais repassent par les memes pas)."""
+        key = (h, k)
+        if key in memo:
+            return memo[key]
+        memo[key] = out = _edge(h, k)
+        return out
+
+    def _edge(h, k):
+        dq, dr = NEIGHBOR_DELTAS[k]
+        nb = world.canonicalize(Hex(h.q + dq, h.r + dr))
+        if nb is None or nb not in inside:
+            return None
+        # Le sol, et sa variation sur un meme sol (world.cost_pct, comme la
+        # marche).
+        (c0, r0), (c1, r1) = world._index(h), world._index(nb)
+        step = RANGE_COST.get(world.terrain(nb), 1.0) * pct[r1][c1] / 100.0
+        if rivers:
+            step = step * river_pct(world, c0, r0, c1, r1, k) / 100.0
+        return nb, step
+
+    while heap:
+        cost, _k, h = heapq.heappop(heap)
+        if cost > best.get(h, 1e9):
+            continue
+        steps = [edge(h, k) for k in range(6)]
+        moves = [s_ for s_ in steps if s_ is not None]
+        # EN BIAIS (le monde sans grille) : la case a deux pas en escalier
+        # se rejoint en ligne droite (1,73 au lieu de 2), au cout du moins
+        # cher des deux escaliers : la portee rayonne en rond.
+        for k in range(6):
+            a, b = steps[k], steps[(k + 1) % 6]
+            options = []
+            if a is not None:
+                nxt = edge(a[0], (k + 1) % 6)
+                if nxt is not None:
+                    options.append((nxt[0], a[1] + nxt[1]))
+            if b is not None:
+                nxt = edge(b[0], k)
+                if nxt is not None:
+                    options.append((nxt[0], b[1] + nxt[1]))
+            if options:
+                far, two = min(options, key=lambda o: o[1])
+                moves.append((far, two * DIAGONAL))
+        for nb, step in moves:
+            c = cost + step
+            if c <= radius + 1e-9 and c < best.get(nb, 1e9):
+                best[nb] = c
+                n += 1
+                heapq.heappush(heap, (c, n, nb))
+    hexes = [h for h in around if h in best]
+    costs = [best[h] for h in hexes]
+    return hexes, costs
+
+
 def range_profile(world, site) -> tuple:
-    """Les sols et les ressources (0,4 et plus) de la ZONE d'un village : la
-    ou portent sa chasse, son bois, ses betes (influence.projection, au rayon
-    de sa zone : VILLAGE_RADIUS, plus avec la pierre levee). Plus large que
-    ses champs (villages.land_profile) : un village vit de tout son pays. La
-    carte ne change pas : memorise sur le monde, par lieu et par rayon."""
+    """Les sols et les ressources (0,4 et plus) du PAYS d'un village : la ou
+    portent sa chasse, son bois, ses betes (hunting_range, a VILLAGE_RADIUS,
+    plus avec la pierre levee). Plus large que ses champs
+    (villages.land_profile) : un village vit de tout son pays. La carte ne
+    change pas : memorise sur le monde, par lieu et par rayon."""
     radius = influence_radius(site, VILLAGE_RADIUS)
     memo = world.__dict__.get("_range_lands")
     if memo is None:
@@ -531,7 +634,7 @@ def range_profile(world, site) -> tuple:
     hit = memo.get(key)
     if hit is not None:
         return hit
-    hexes, _costs = projection(world, site.hex, radius)
+    hexes, _costs = hunting_range(world, site.hex, radius)
     terrains, found = set(), set()
     for x in hexes:
         terrains.add(world.terrain(x))

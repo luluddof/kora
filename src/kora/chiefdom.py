@@ -35,6 +35,7 @@ from src.kora import points
 from src.kora.log import LogKind
 from src.kora.gamestate import is_human, note
 from src.kora.peoples import civ_of, culture_of, make_name
+from src.kora.vision import vision_of
 from src.kora import approach, chiefs, confed, diplo, events, familles, places, sites, situations, systems, tech, villages
 from src.kora.bands import gain_prestige, stock_max
 from src.kora import guerre
@@ -463,6 +464,34 @@ def country(state, tid: int) -> set:
     return followers(state, top_lord(state, tid))
 
 
+def countries(state) -> dict[int, list]:
+    """{peuple: les peuples de son pays, tries} pour tous les peuples lies a
+    d'autres, en une passe (country pour chacun relit tous les pactes)."""
+    lords: dict[int, int] = {}
+    for (a, b), pacts in state.diplo.pacts.items():
+        for p in pacts:
+            if p.kind == "vassal" and p.payer in (a, b):
+                lords.setdefault(p.payer, b if a == p.payer else a)
+    folk: dict[int, list] = {}
+    for vassal, lord in lords.items():
+        folk.setdefault(lord, []).append(vassal)
+    out: dict[int, list] = {}
+    allies = confed.groups(state)
+    for tid in sorted(set(folk) | set(allies)):
+        if tid in lords or tid in out:
+            continue
+        got, todo = set(), list(allies.get(tid, (tid,)))
+        while todo:
+            t = todo.pop()
+            if t not in got:
+                got.add(t)
+                todo += folk.get(t, ())
+        group = sorted(got)
+        for t in group:
+            out[t] = group
+    return out
+
+
 def sight_partners(state, tid: int) -> list[int]:
     """Ceux dont tid partage la vue (systems.SIGHT) : ses suzerains et ses
     tributaires (eux voient aussi ce qu'il voit)."""
@@ -516,6 +545,8 @@ def make_vassal(state, lord: int, vassal: int, how: str = "force") -> None:
         else:
             d.pacts.pop(k, None)
 
+    # Ceux que cela regarde (lu avant : les guerres d'un pays neuf tombent).
+    told = _tied_to(state, lord, vassal)
     drop(lord, vassal, ("tribut", "treve", "vassal"))
     # Le vaincu change de suzerain : il quitte l'ancien (il garde ses propres
     # tributaires).
@@ -546,6 +577,34 @@ def make_vassal(state, lord: int, vassal: int, how: str = "force") -> None:
     lname, vname = state.tribes[lord].name, state.tribes[vassal].name
     _note(state, lord, LogKind.POLITIQUE, f"Les {vname} sont vos tributaires : ils paieront chaque mois et vous suivront à la guerre.")
     _note(state, vassal, LogKind.POLITIQUE, f"Vous voilà tributaires des {lname} : vous leur paierez chaque mois une part de vos réserves.")
+    for me, what in told:
+        who = f"des {lname}" if lord in diplo.contacts_of(state, me) else "d'un peuple inconnu"
+        _note(state, me, LogKind.POLITIQUE, f"Les {vname}, {what}, sont maintenant tributaires {who}.")
+
+
+def _on_map(state, me: int, other: int) -> bool:
+    """Son pays est sur la carte de ce joueur (vu, ou de memoire)."""
+    vis = vision_of(state, me)
+    return any(other in z[::2] for z in getattr(vis, "zones", {}).values())
+
+
+def _tied_to(state, lord: int, vassal: int) -> list[tuple[int, str]]:
+    """Les joueurs a qui dire que ce peuple change de pays : ses allies, ses
+    ennemis, ses partenaires (2026-12-25 : un allie devenait tributaire sans un
+    mot, et son pays prenait la couleur d'un autre)."""
+    out = []
+    for me in sorted(state.tribes):
+        if me in (lord, vassal) or not is_human(state, me):
+            continue
+        if diplo.allied(state, me, vassal):
+            out.append((me, "vos alliés"))
+        elif guerre.declared_war(state, me, vassal):
+            out.append((me, "que vous combattez"))
+        elif diplo.has_pact(state, me, vassal, "commerce"):
+            out.append((me, "avec qui vous commercez"))
+        elif vassal in diplo.of(state).neighbors.get(me, ()) or _on_map(state, me, vassal):
+            out.append((me, "que vous connaissez"))
+    return out
 
 
 def village_taken(state, winner, loser, site_id: int) -> str:

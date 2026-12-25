@@ -158,7 +158,7 @@ def test_a_unit_never_starts_a_line_alone():
     pygame.display.set_mode((10, 10))
     f = theme.font("petit")
     texts = (
-        "Défense dans votre zone d'influence : +10 %",
+        "Défense sur vos terres (votre influence) : +10 %",
         "Marche : 9 (ordinaire pour ce terrain, -1 %)",
         "Réserves : 14 semaines de stock par personne (au départ 10)",
         "Vue : 11 lieues autour de vos bandes",

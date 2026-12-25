@@ -17,7 +17,7 @@ import pygame
 
 from src.kora import fenetres, francais
 from src.kora import diplo, goods, tech, theme
-from src.kora.peoples import color_of
+from src.kora.look import country_color
 from src.kora.layout import HUD_HEIGHT, backdrop_rect
 from src.kora.render_tech import BAD, GOLD, GOLD_DEEP, GOLD_DIM, GOOD, INK, NOTE, SOFT, _button, _fit
 from src.kora.theme import _gradient_card
@@ -203,7 +203,7 @@ def draw_trade(r, state, ui) -> None:
     fenetres.backdrop(r, backdrop_rect(*r.screen.get_size()))
     _frame(r, lay["box"])
     bx, by, bw, bh = lay["box"]
-    pygame.draw.rect(screen, color_of(tribe), (bx + 22, by + 18, 6, 34), border_radius=2)
+    pygame.draw.rect(screen, country_color(state, state.viewer), (bx + 22, by + 18, 6, 34), border_radius=2)
     screen.blit(title_font.render(f"Le commerce {francais.du_peuple(tribe.name)}", True, GOLD), (bx + 36, by + 12))
     used, cap = goods.convoys_used(state, state.viewer), goods.convoys(state, state.viewer)
     sub = f"Accords commerciaux : {len(partners)}  ·  convois de porteurs {used}/{cap} (1, +1 par village, +2 par Place d'échange)"
@@ -315,7 +315,7 @@ def _draw_routes(r, state, lay, routes, ui, tips, mx, my) -> None:
         pygame.draw.rect(screen, GOLD_DEEP, row["card"], 1, border_radius=6)
         pygame.draw.circle(screen, goods.GOOD_COLORS[route.good], (cx + 12, cy + 12), 6)
         if o is not None:
-            _dot(r, color_of(o), cx + 26, cy + 12, 4)
+            _dot(r, country_color(state, other), cx + 26, cy + 12, 4)
         head = goods.route_text(state, state.viewer, route)
         theme.text(screen, head, r.small, INK, (cx + 36, cy + 3), cw - 50)
         mine = route.by == state.viewer
@@ -423,7 +423,7 @@ def _draw_new(r, state, lay, ui, partners, cands, head_font, tips, mx, my) -> No
             if ry + rh > y + h:
                 break
             t = state.tribes[tid]
-            _dot(r, color_of(t), rx + 6, ry + 11, 5)
+            _dot(r, country_color(state, tid), rx + 6, ry + 11, 5)
             dist = goods.trade_distance(state, state.viewer, tid)
             rel = diplo.relation(state, state.viewer, tid)
             theme.text(screen, f"{t.name} · {francais.lieues(dist)} · relation {rel:+.0f}", r.tiny, SOFT, (rx + 16, ry + 5), rw_ - 110)

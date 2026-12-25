@@ -19,7 +19,7 @@ import math
 import numpy as np
 import pygame
 
-from src.kora import __version__, fenetres, globe, net, planets, session, tech, theme
+from src.kora import __version__, fenetres, globe, net, planets, reel, session, tech, theme
 from src.kora.render_tech import (
     GOLD,
     GOLD_DEEP,
@@ -293,6 +293,8 @@ PAUSE_ROWS = (
 )
 
 PAUSE_FOOT = "À non, vous seul arrêtez le temps (Espace). Sans effet à plusieurs."
+# Le monde realiste (reel.moves) : l'eau et les nuages de l'inconnu.
+MOVES_LABEL = "L'eau et les nuages de la carte bougent"
 
 
 def settings_layout(width: int, height: int) -> dict:
@@ -303,20 +305,21 @@ def settings_layout(width: int, height: int) -> dict:
     plus = (minus[0] + 52, by + 118, 44, 34)
     toggle = (bx + 40, by + 176, 210, 36)
     listen = (bx + bw - 40 - 210, by + 176, 210, 36)
-    pause_decision = (bx + bw - 40 - 130, by + 262, 130, 34)
-    pause_famine = (bx + bw - 40 - 130, by + 324, 130, 34)
-    pause_ecran = (bx + bw - 40 - 130, by + 386, 130, 34)
-    pause_recherche = (bx + bw - 40 - 130, by + 448, 130, 34)
+    pause_decision = (bx + bw - 40 - 130, by + 256, 130, 34)
+    pause_famine = (bx + bw - 40 - 130, by + 311, 130, 34)
+    pause_ecran = (bx + bw - 40 - 130, by + 366, 130, 34)
+    pause_recherche = (bx + bw - 40 - 130, by + 421, 130, 34)
+    monde = (bx + bw - 40 - 130, by + 508, 130, 34)
     close = (bx + (bw - 180) // 2, by + bh - 56, 180, 38)
     return {"box": (bx, by, bw, bh), "track": track, "minus": minus, "plus": plus, "toggle": toggle, "listen": listen,
             "pause_decision": pause_decision, "pause_famine": pause_famine, "pause_ecran": pause_ecran,
-            "pause_recherche": pause_recherche, "close": close}
+            "pause_recherche": pause_recherche, "monde": monde, "close": close}
 
 
 def settings_hit(lay: dict, mx: int, my: int):
     if not lay:
         return None
-    for key in ("minus", "plus", "toggle", "listen", "pause_decision", "pause_famine", "pause_ecran", "pause_recherche", "close"):
+    for key in ("minus", "plus", "toggle", "listen", "pause_decision", "pause_famine", "pause_ecran", "pause_recherche", "monde", "close"):
         if _hover(lay[key], mx, my):
             return key
     x, y, w, h = lay["track"]
@@ -360,14 +363,18 @@ def draw_settings(r, volume: float, on: bool, listening: bool, pauses: dict | No
     # Les arrets qu'il peut demander (partie.Play._week_done) : une ligne
     # chacun, son bouton dit ce qui est choisi ; un clic change.
     pauses = pauses or {}
-    theme.text(screen, "Arrêter le temps tout seul quand (non par défaut) :", "petit_gras", C.os, (bx + 30, by + 232))
+    theme.text(screen, "Arrêter le temps tout seul quand (non par défaut) :", "petit_gras", C.os, (bx + 30, by + 228))
     for key, kind, label, always in PAUSE_ROWS:
         rect = lay[key]
         yes = bool(pauses.get(kind))
         theme.text(screen, label, "petit", C.lin if yes else C.cendre, (bx + 40, rect[1] + 8), rect[0] - bx - 52)
         theme.button(screen, rect, "Oui" if yes else "Non", "principal" if yes else "second", True, _hover(rect, mx, my))
         theme.text(screen, always, "mini", C.cendre, (bx + 40, rect[1] + rect[3] + 3), bw - 80)
-    theme.text(screen, PAUSE_FOOT, "mini", C.cendre, (bx + 30, by + 516), bw - 60)
+    theme.text(screen, PAUSE_FOOT, "mini", C.cendre, (bx + 30, by + 480), bw - 60)
+    if reel.on():
+        yes = reel.moves()
+        theme.text(screen, MOVES_LABEL, "petit_gras", C.os, (bx + 30, lay["monde"][1] + 8), lay["monde"][0] - bx - 42)
+        theme.button(screen, lay["monde"], "Oui" if yes else "Non", "principal" if yes else "second", True, _hover(lay["monde"], mx, my))
     theme.button(screen, lay["close"], "Fermer [Échap]", "second", True, _hover(lay["close"], mx, my))
 
 

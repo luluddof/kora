@@ -194,6 +194,20 @@ from src.kora.population import FAMINE_RATE, famine_loss  # noqa: F401
 WINTER_TAIL_WEEK = 49
 
 
+def zone_said(state: GameState, h: Hex, point: tuple[int, int] | None = None) -> list[str]:
+    """A qui sont les gens d'ici, au point exact (le milieu du lieu sans lui) ;
+    hors de vue : ce qu'on en a vu la derniere fois (memory.py)."""
+    me = state.viewer
+    if is_visible(state, h, me):
+        return influence.zone_lines(state, points.center(h) if point is None else point)
+    vis = vision_of(state, me)
+    mem = vis.zones.get(state.world._index(h)) if vis is not None else None
+    if not mem or mem[1] < influence.ZONE_MIN or mem[0] not in state.tribes:
+        return []
+    owner = "vous" if mem[0] == me else state.tribes[mem[0]].name
+    return [f"Influence : {owner} (à votre dernière visite)"]
+
+
 def hex_inspect(state: GameState, h: Hex) -> dict | None:
     """Ce que le joueur de cet ecran (state.viewer) sait d'une case."""
     me = state.viewer
@@ -254,8 +268,7 @@ def hex_inspect(state: GameState, h: Hex) -> dict | None:
     elif site is None:
         owner = villages.field_site(state, placed)
         if owner is not None and (visible or owner.tribe_id == me):
-            site_info = [f"Champ de {places.name(owner)}"]
-    zone = influence.zone_lines(state, placed)
+            site_info = [_field_words(state, owner, me)]
     if not visible:
         # Le brouillard : ce qu'on en a vu la derniere fois (memory.py).
         seen = memory.site_at(state, placed, me)
@@ -270,14 +283,6 @@ def hex_inspect(state: GameState, h: Hex) -> dict | None:
             # Utopie", son propre peuple, comme un etranger).
             head = f"Votre {word.lower()}" if tid == me else f"{word} des {who}"
             site_info = [head, "Vu la dernière fois : il a pu changer depuis."]
-        vis = vision_of(state, me)
-        mem = vis.zones.get(state.world._index(placed)) if vis is not None else None
-        # Les memes mots que sous les yeux (influence.zone_lines).
-        if mem and mem[0] in state.tribes:
-            owner = "Vous" if mem[0] == me else state.tribes[mem[0]].name
-            zone = [f"Influence : {owner} (à votre dernière visite)"]
-        else:
-            zone = []
     return {
         "hex": placed,
         "terrain": terrain,
@@ -293,7 +298,7 @@ def hex_inspect(state: GameState, h: Hex) -> dict | None:
         "band": band_info,
         "bands": bands_info,
         "winter_weeks": local_winter_weeks(state.world, placed),
-        "zone": zone,
+        "zone": zone_said(state, placed),
         "site": site_info,
         "resources": state.world.resource_lines(placed, hidden_for(state.tribes.get(me))) if getattr(state.world, "resources", None) else [],
         "walk": walk_line(state, placed),
@@ -690,6 +695,21 @@ def inspect_lines(info: dict) -> list[str]:
     return lines
 
 
+def _field_words(state, owner, me: int) -> str:
+    """A QUI EST CE CHAMP, avec les noms que le joueur connait (2026-12-25, le
+    deuxieme joueur neuf : « Champ de Taane » chez les Rail, dont il n'avait vu
+    aucun village) : le village s'il l'a vu, sinon le peuple."""
+    name, tid = places.name(owner), owner.tribe_id
+    if tid == me:
+        return f"Champ {francais.de(name)}"
+    vis = vision_of(state, me)
+    seen = vis.sites if vis is not None else {}
+    if owner.id not in seen and tid not in diplo.contacts_of(state, me) and tid not in seen_of(state, me) and all(rec[3] != tid for rec in seen.values()):
+        return "Champ d'un peuple inconnu"
+    people = state.tribes[tid].name
+    return f"Champ {francais.de(name)} (les {people})" if owner.id in seen else f"Champ des {people}"
+
+
 def hover_lines(info: dict) -> list[str]:
     """LA BULLE DU SOL, EN DEUX LIGNES (2026-12-20, le joueur : « les pop up
     prennent trop de place, on s'y perd » ; avant, huit lignes a chaque arret
@@ -725,7 +745,7 @@ def hover_lines(info: dict) -> list[str]:
         more = site[1][:1].lower() + site[1][1:] if len(site) > 1 and " : " in site[1] and info.get("visible") else ""
         rows.append(f"{site[0]} · {more}" if more else site[0])
     if not rows:
-        rows = list(info.get("zone") or [])[:1]
+        rows = list(info.get("zone") or [])[: info.get("zone_court", 1)]
     if (info.get("families") or (0,))[0] > 0:
         rows.append(families_line(info))
     return [head] + rows[:2]
@@ -1119,16 +1139,8 @@ def update_population_steps(state: GameState):
 
 
 def update_influence(state: GameState) -> None:
-    """Presence de la semaine ; toutes les 4 semaines, la zone d'influence
-    s'use puis s'etend (influence.py)."""
-    systems.drive(update_influence_steps(state))
-
-
-def update_influence_steps(state: GameState):
-    """update_influence en morceaux (influence.update_steps)."""
-    influence.note_presence(state)
-    if state.tick_count % 4 == 0:
-        yield from influence.update_steps(state)
+    """La semaine de l'influence, d'une traite (influence.week_steps)."""
+    systems.drive(influence.week_steps(state))
 
 
 def player_home_hex(state: GameState) -> Hex | None:
@@ -1210,7 +1222,6 @@ class _Snap:
     vision: object
     exhaustion: dict
     influence: dict
-    influence_cells: set
     hex_season: list
     aimed_season: object
     season_frontier: list
@@ -1222,6 +1233,11 @@ class _Snap:
     story_rng: random.Random
     next_tribe_id: int
     presence: dict
+    poids: dict
+    sentiers: dict
+    voies: dict
+    suivi: dict
+    foyers: dict
     overlap: dict
     sites: dict
     next_site_id: int
@@ -1282,9 +1298,8 @@ def snapshot_steps(state: GameState):
         last_pressure=dict(state.last_pressure),
         vision=None,
         exhaustion=state.world.exhaustion_snapshot(),
-        # influence.update reconstruit la carte : garder la reference suffit.
+        # La carte du mois est remplacee, jamais modifiee : la reference suffit.
         influence=state.world._influence,
-        influence_cells=state.world._influence_cells,
         # Les rangees de saison sont remplacees, jamais modifiees sur place.
         hex_season=list(state.world._hex_season),
         aimed_season=state.world._aimed_season,
@@ -1296,7 +1311,12 @@ def snapshot_steps(state: GameState):
         next_band_id=state.next_band_id,
         story_rng=copy.deepcopy(state.story_rng),
         next_tribe_id=state.next_tribe_id,
-        presence={k: dict(v) for k, v in state.presence.items()},
+        presence=dict(state.presence),
+        poids=dict(state.poids),
+        sentiers=dict(state.sentiers),
+        voies=dict(state.voies),
+        suivi=dict(state.suivi),
+        foyers=dict(state.foyers),
         overlap=dict(state.overlap),
         sites=places_,
         next_site_id=state.next_site_id,
@@ -1334,8 +1354,10 @@ def _restore(state: GameState, saved: _Snap) -> None:
     state.player_dead = saved.player_dead
     state.last_pressure = saved.last_pressure
     state.world.exhaustion_restore(saved.exhaustion)
+    if state.world._influence is not saved.influence:
+        # Une autre carte : un autre numero (ce qui se garde par lui se refait).
+        state.world._influence_gen += 1
     state.world._influence = saved.influence
-    state.world._influence_cells = saved.influence_cells
     state.world._hex_season = saved.hex_season
     state.world._aimed_season = saved.aimed_season
     state.world._season_frontier = saved.season_frontier
@@ -1347,6 +1369,11 @@ def _restore(state: GameState, saved: _Snap) -> None:
     state.story_rng = saved.story_rng
     state.next_tribe_id = saved.next_tribe_id
     state.presence = saved.presence
+    state.poids = saved.poids
+    state.sentiers = saved.sentiers
+    state.voies = saved.voies
+    state.suivi = saved.suivi
+    state.foyers = saved.foyers
     state.overlap = saved.overlap
     state.sites = saved.sites
     state.next_site_id = saved.next_site_id
@@ -1645,7 +1672,7 @@ def _week_steps(state: GameState, battle_days: int):
         yield from update_population_steps(state)
         population.sweep(state)
         yield
-    yield from update_influence_steps(state)
+    yield from influence.week_steps(state)
     yield
     if monthly:
         # Le mois de chaque systeme, dans l'ordre du tableau (systems.py).

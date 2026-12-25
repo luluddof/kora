@@ -42,7 +42,7 @@ import time
 import numpy as np
 import pygame
 
-from src.kora import globe
+from src.kora import globe, reel, reel_gl
 from src.kora.globe import HEX_ROW_SHIFT, HEX_ROW_SQUASH
 from src.kora.globe_draw import (
     BEACH_COAST,
@@ -65,6 +65,11 @@ from src.kora.types import Terrain
 # Les bords lisses (ss x ss points par pixel) si la carte graphique dessine
 # la planete en moins de tant de secondes ; sinon un point par pixel.
 SS_BUDGET = 0.004
+# Une image envoyee sans attendre (GpuGlobe._send) se prend apres tant de
+# secondes (au moins, au plus) : l'attente s'allonge quand la prendre a fait
+# attendre le jeu (une carte graphique au repos tourne au ralenti).
+MAIL_LEAST, MAIL_MOST = 0.016, 0.110
+MAIL_LATE = 0.0028
 # Le bord du brouillard et des champs : la cloche du pochoir monte d'environ
 # tant par case en travers d'un bord ; le bord net tient sur un pixel.
 EDGE_SLOPE = 0.8
@@ -569,6 +574,12 @@ class GpuGlobe:
         # Les points par pixel, choisis par taille d'ecran (_calibrate).
         self.ss: dict = {}
         self.draw_s = 0.0
+        # Le style realiste (reel_gl), prepare a sa premiere image ; l'image
+        # qu'on n'attend pas (_send, take) et l'heure de son depart.
+        self.realistic = None
+        self.mail = None
+        self.mail_at = None
+        self.mail_wait = 0.045
 
     def _set(self, name: str, value) -> None:
         """Une variable du programme (absente si le programme ne s'en sert
@@ -762,16 +773,20 @@ class GpuGlobe:
         out[..., 1] = np.where(best >= 0.15, 0.25 + 0.55 * best, 0.0)
         return out
 
-    def draw(self, layer: pygame.Surface, planet, yaw, pitch, roll, cx, cy, focal, dist, hud: int) -> None:
+    def draw(self, layer: pygame.Surface, planet, yaw, pitch, roll, cx, cy, focal, dist, hud: int, later: bool = False) -> None:
         """La planete et le fond de l'espace dans `layer` (toute la surface) :
         les memes couleurs que globe_draw et Renderer._paint_background, le
         brouillard net. Les rivieres, le lisere et l'atlas se posent apres.
         Son contexte est rendu courant le temps du dessin (deux cartes
-        graphiques ouvertes, les tests : chacune dessine dans le sien)."""
+        graphiques ouvertes, les tests : chacune dessine dans le sien).
+        later (le style realiste, au repos : l'eau, les nuages, une saison qui
+        glisse) : l'image se fait pendant que le jeu continue, `layer` ne
+        change pas ; take() la prend quand elle est arrivee."""
+        self.mail_at = None
         with self.ctx:
-            self._draw(layer, planet, yaw, pitch, roll, cx, cy, focal, dist, hud)
+            self._draw(layer, planet, yaw, pitch, roll, cx, cy, focal, dist, hud, later)
 
-    def _draw(self, layer: pygame.Surface, planet, yaw, pitch, roll, cx, cy, focal, dist, hud: int) -> None:
+    def _draw(self, layer: pygame.Surface, planet, yaw, pitch, roll, cx, cy, focal, dist, hud: int, later: bool = False) -> None:
         w, h = layer.get_size()
         self._bind(planet)
         px = hex_screen_px(planet.world, focal, dist)
@@ -808,6 +823,15 @@ class GpuGlobe:
                 self.fbo.release()
             self.fbo = self.ctx.simple_framebuffer((w, h), components=4)
             self.fbo_size = (w, h)
+        if reel.on():
+            start = time.perf_counter()
+            self._draw_realistic(planet, (w, h), yaw, pitch, roll, cx, cy, focal, dist, hud, limb, trade, res_on, int(direct and masks[0] == 0xFF0000))
+            if later and direct:
+                self._send(w, h)
+            else:
+                self._read(layer, direct, w, h)
+            self.draw_s = time.perf_counter() - start
+            return
         ss = self.ss.get((w, h))
         if ss is None:
             ss = self.ss[(w, h)] = self._calibrate()
@@ -815,6 +839,65 @@ class GpuGlobe:
         start = time.perf_counter()
         self.fbo.use()
         self.vao.render(self.mgl.TRIANGLE_STRIP)
+        self._read(layer, direct, w, h)
+        self.draw_s = time.perf_counter() - start
+
+    def _send(self, w: int, h: int) -> None:
+        """L'image part vers la memoire sans qu'on l'attende (`take` la prend
+        quelques images plus tard)."""
+        if self.mail is None or self.mail.size != w * h * 4:
+            if self.mail is not None:
+                self.mail.release()
+            self.mail = self.ctx.buffer(reserve=w * h * 4, dynamic=True)
+        self.fbo.read_into(self.mail, components=4, alignment=1)
+        self.mail_at = time.perf_counter()
+
+    def take(self, layer) -> bool:
+        """L'image envoyee par draw(later=True), dans la surface : vrai si
+        elle a eu le temps d'arriver (mail_wait)."""
+        start = time.perf_counter()
+        if self.mail_at is None or start - self.mail_at < self.mail_wait:
+            return False
+        view = layer.get_view("2")
+        with self.ctx:
+            self.mail.read_into(view)
+        del view
+        self.mail_at = None
+        late = time.perf_counter() - start > MAIL_LATE
+        self.mail_wait = min(MAIL_MOST, self.mail_wait + 0.016) if late else max(MAIL_LEAST, self.mail_wait - 0.0004)
+        return True
+
+    def beat(self) -> int:
+        """Le mouvement du style realiste (reel_gl.Realistic.beat) ; 0 : rien
+        ne bouge."""
+        return self.realistic.beat() if self.realistic is not None and reel.on() else 0
+
+    def prepare(self, planet, size) -> None:
+        """SOUS L'ECRAN DE CHARGEMENT (app.play) : le style realiste lit sa
+        planete et mesure la carte graphique, sur une foret vue de pres."""
+        if not reel.wanted():
+            return
+        w, h = size
+        with self.ctx:
+            self._bind(planet)
+            if self.realistic is None:
+                self._realistic()
+            # L'essai se fait a decouvert (les nuages coutent peu) : le vrai
+            # brouillard se renvoie au premier dessin.
+            self._upload("fogt", np.full((planet.height, planet.width), 2, dtype=np.uint8), "u1")
+            self.gens.pop("fogt", None)
+            fbo = self.ctx.simple_framebuffer((w, h), components=4)
+            try:
+                self.realistic.prepare(planet, fbo, (w, h))
+            finally:
+                fbo.release()
+
+    def _realistic(self) -> None:
+        colors = [(0.0, 0.0, 0.0)] + [tuple(float(v) for v in COLORS[n]) for n in NAMES]
+        self.realistic = reel_gl.Realistic(self, len(colors), colors)
+
+    def _read(self, layer, direct: bool, w: int, h: int) -> None:
+        """L'image de la carte graphique dans la surface pygame."""
         if direct:
             view = layer.get_view("2")
             self.fbo.read_into(view, components=4, alignment=1)
@@ -822,7 +905,22 @@ class GpuGlobe:
         else:
             data = self.fbo.read(components=4, alignment=1)
             layer.blit(pygame.image.frombuffer(data, (w, h), "RGBA"), (0, 0))
-        self.draw_s = time.perf_counter() - start
+
+    def _draw_realistic(self, planet, size, yaw, pitch, roll, cx, cy, focal, dist, hud, limb, trade, res_on, swap) -> None:
+        """Le style realiste (reel_gl) : les memes cartes de la partie, un
+        autre dessin."""
+        if self.realistic is None:
+            self._realistic()
+        camera = {
+            "yaw": float(yaw), "pitch": float(pitch), "roll": float(roll), "cx": float(cx), "cy": float(cy),
+            "focal": float(focal), "dist": float(dist), "hud": float(hud), "limb": float(limb),
+        }
+        modes = {
+            "trade": int(trade), "resm": int(not trade and res_on),
+            "grey": int(not trade and not res_on and planet.zones_on and (planet.realm_on or bool(planet.turn_pick))),
+            "plain": int(planet.zones_on and not trade and not res_on), "has_fields": int(bool(planet._fields_key)), "swap": swap,
+        }
+        self.realistic.draw(planet, self.fbo, size, camera, modes)
 
     def _calibrate(self) -> int:
         """Deux points par cote (des bords lisses) si la carte graphique les

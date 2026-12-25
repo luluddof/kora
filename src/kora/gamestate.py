@@ -50,9 +50,20 @@ class GameState:
     # ajouter une histoire ne change pas les choix de marche des bandes.
     story_rng: random.Random = field(default_factory=lambda: random.Random(7))
     next_tribe_id: int = 0
-    # Zone d'influence : presences de la semaine (influence.py), cases
-    # partagees entre deux peuples (recalcule chaque mois).
+    # L'INFLUENCE (influence.py) : les points de chaque bande depuis son
+    # dernier mois {bande: (points)} ; le poids de chaque peuple, lieu par
+    # lieu {peuple: {lieu: poids}} ; ses sentiers (la meme forme, 0 a 1) ; les
+    # chemins deja cherches {(lieu, lieu): (derniere fois, lieux)} ; les comptes
+    # de l'annee {peuple: [mois]} et ou vivent les gens des joueurs {peuple:
+    # [foyer]} (terres.py) ; les terres que deux peuples se partagent,
+    # {(a, b): etendue}. Rien n'y est modifie sur place : ce qui change est
+    # remplace (sim.snapshot garde l'ancien sans le recopier).
     presence: dict = field(default_factory=dict)
+    poids: dict = field(default_factory=dict)
+    sentiers: dict = field(default_factory=dict)
+    voies: dict = field(default_factory=dict)
+    suivi: dict = field(default_factory=dict)
+    foyers: dict = field(default_factory=dict)
     overlap: dict = field(default_factory=dict)
     # Caches, campements, villages (sites.py).
     sites: dict = field(default_factory=dict)

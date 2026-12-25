@@ -41,7 +41,7 @@ from src.kora.bands import (
 from src.kora import bands as _bands
 from src.kora.path import astar_steps, search_limits
 from src.kora.world import hex_distance_wrapped
-from src.kora.gamestate import between, held_hit, log_of, screen_held
+from src.kora.gamestate import between, held_hit, log_of, screen_held, shown_between_weeks
 from src.kora.sim import band_hunger, famine_recent, hunger_line
 from src.kora.log import season_fr
 from src.kora.types import Season
@@ -1289,11 +1289,35 @@ def march_chips_steps(state, band, goal, aim=None):
     return chips
 
 
+def marked_tip(state, band) -> dict | None:
+    """LE CONSEIL DONT LA CARTE MONTRE LES REPERES pour cette bande (un seul a
+    la fois) : le premier du plan d'hiver qui nomme des lieux ; sinon celui
+    d'agrandir le pays que le joueur a demande a voir (state "_grow_tip" :
+    influence_dite.montrer, Play.show_grow), tant qu'elle n'est pas partie."""
+    tip = next((t for t in situations.plan_of(state, band) if t["marks"]), None)
+    if tip is None:
+        grow = state.__dict__.get("_grow_tip")
+        if grow is not None and grow["band"] == band.id and not band.path and band.position == grow["from"] and state.tick_count < grow["until"]:
+            return grow
+    return tip
+
+
+def far_lines(state, band, goal) -> tuple[str, str]:
+    """AVANT DE L'Y ENVOYER : la bande choisie se detacherait-elle la-bas ?
+    (chiefs.far_words, dit avec la marche : « Trop loin d'Anmae : attachement
+    70 → 9, départ en 10 mois », et la regle, sous Alt) ; ("", "") : non."""
+    goal = state.world.canonicalize(goal) if goal is not None else None
+    if goal is None or band.tribe_id != state.viewer or goal == band.position:
+        return "", ""
+    half = advice_mark(state, band, goal) is not None
+    said = shown_between_weeks(state, f"loin:{band.id}:{goal.q}:{goal.r}:{half}", lambda: francais.maj(chiefs.far_words(state, band, goal, 1 if half else 0)))
+    return said, chiefs.FAR_RULE if said and chiefs.gains_autonomy(state, band) else ""
+
+
 def advice_mark(state, band, goal) -> dict | None:
     """Le repere du conseil de scinder de cette bande sur ce lieu (celui que
-    la carte montre : le premier conseil du plan qui nomme des lieux,
-    render.draw_advice_marks), ou None."""
-    tip = next((t for t in situations.plan_of(state, band) if t["marks"]), None)
+    la carte montre : marked_tip, render.draw_advice_marks), ou None."""
+    tip = marked_tip(state, band)
     if tip is None or tip["kind"] != "scinder":
         return None
     goal = state.world.canonicalize(goal)
@@ -1318,7 +1342,8 @@ def advice_chips(state, band, goal) -> list | None:
         chips.append(("hiver", "à la limite là-bas", "alerte"))
     else:
         chips.append(("hiver", "passe l'hiver là-bas", "gain"))
-    chips.append(("scinder", "scinder deux fois d'abord" if mark.get("quarter") else "scinder d'abord", "conseil"))
+    # Un clic sur le repere scinde et l'y envoie (partie_carte.click_map).
+    chips.append(("scinder", "clic : scinder (deux fois)" if mark.get("quarter") else "clic : scinder", "conseil"))
     return chips
 
 

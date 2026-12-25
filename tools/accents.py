@@ -175,9 +175,9 @@ def main(argv) -> None:
         files = sorted((ROOT / "src" / "kora").glob("*.py")) + sorted((ROOT / "tests").glob("*.py"))
     total = 0
     for p in files:
-        # globe_gpu.py : ses chaines sont le programme de la carte graphique
-        # (GLSL, des lettres sans accents), pas des textes affiches.
-        if p.name in ("accents.py", "francais.py", "globe_gpu.py"):
+        # globe_gpu.py, reel_gl.py, nappe_gl.py : leurs chaines sont le programme de la
+        # carte graphique (GLSL, sans accents), pas des textes affiches.
+        if p.name in ("accents.py", "francais.py", "globe_gpu.py", "reel_gl.py", "nappe_gl.py"):
             continue
         edits = process(p, dry)
         total += len(edits)
@@ -185,7 +185,7 @@ def main(argv) -> None:
             for _a, _b, old, new, ln in edits:
                 print(f"{p.name}:{ln}: {old[:120]!r}\n{'':>{len(p.name) + len(str(ln)) + 3}}{new[:120]!r}")
     if dry:
-        shown = [p for p in files if p.parent.name == "kora" and p.name not in ("francais.py", "globe_gpu.py")]
+        shown = [p for p in files if p.parent.name == "kora" and p.name not in ("francais.py", "globe_gpu.py", "reel_gl.py", "nappe_gl.py")]
         doubt = suspects(shown)
         for name, ln, w, forms in doubt:
             print(f"suspect {name}:{ln}: « {w} » (ailleurs : {', '.join(forms)})")

@@ -18,7 +18,7 @@ from __future__ import annotations
 import pygame
 
 from src.kora import diplo, fenetres, objectifs, situations, tech, theme
-from src.kora.peoples import color_of
+from src.kora.look import country_color
 from src.kora.situations import CRISE, SPECS
 from src.kora.theme import C
 from src.kora.gamestate import seen_of, shown_tick
@@ -372,7 +372,7 @@ def draw_window(r, state, ui) -> None:
         ranked = situations.ranking(inst)
         best = max((p["score"] for _t, p in ranked), default=0.0) or 1.0
         for k, (tid, p) in enumerate(ranked[:5]):
-            colr = color_of(state.tribes.get(tid)) if tid in state.tribes else C.cendre
+            colr = country_color(state, tid) if tid in state.tribes else C.cendre
             pygame.draw.polygon(r.screen, colr, theme.chamfer((rx, ry + 2, 6, 16), 1))
             label = people_name(state, tid)
             mine = tid == me
@@ -423,7 +423,7 @@ def draw_window(r, state, ui) -> None:
     fy = by + bh - 44
     x = bx + 32
     for tid in sorted(inst.participants)[:7]:
-        colr = color_of(state.tribes.get(tid)) if tid in state.tribes else C.cendre
+        colr = country_color(state, tid) if tid in state.tribes else C.cendre
         x += theme.chip(r.screen, x, fy + 6, people_name(state, tid), colr) + 6
         if x > bx + bw - 260:
             break

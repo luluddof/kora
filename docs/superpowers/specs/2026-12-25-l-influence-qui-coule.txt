@@ -1,0 +1,90 @@
+Kora - L'influence qui coule, sans cases
+========================================
+Date : 2026-12-25. Statut : FAIT (0.39.0, publiee le 2026-12-25 avec la carte
+realiste ; a "la carte realiste te plait-elle ?", il a repondu "Oui, publie").
+Suite de 2026-12-22-influence-et-savoirs-propositions.txt.
+
+Ses mots (2026-12-22) : "oui une influence qui progresse pas par pseudocase
+comme la mais qui coule et evolue plus fluidement et sans ses semblant de case
+arbitraire me semble avec ta description bonne, (pour les recherche on
+reviendra dessus plus tard)".
+
+1. LA REGLE (src/kora/influence.py)
+===================================
+  - L'influence part des gens (un village, un clan, un campement), coule un mois
+    a la fois vers les terres voisines, et chaque terre tenue coute. Elle passe
+    bien en vallee et en plaine, mal en foret et en colline, presque pas en
+    montagne ; elle suit l'eau et les sentiers ; un fleuve l'arrete.
+  - LE NOMBRE DES GENS COMPTE (2026-12-25) : VILLAGE x (gens + 40) ^ 0,40. Un
+    village seul, en plaine : 37 lieues carrees a 30 personnes, 46 a 100, 63 a
+    400, 73 a 800. A 0,17 (le premier reglage), 42 et 54 pour 30 et 400 :
+    grandir ne servait a rien. Essaye aussi : 0,50 (les pays du debut trop
+    petits). Mesure sur quatre mondes et 20 ans : la faim ne bouge pas, les
+    guerres 39 au lieu de 36 dans le monde de l'an 48, la taille moyenne de -8
+    a +5 pour cent.
+  - La planete est ronde : tout ce qui se repand compte la vraie largeur d'une
+    colonne (points.largeur), sinon un rond devient un oeuf debout.
+  - UN CLAN QUI CHANGE DE PEUPLE emmene les gens d'autour de lui
+    (influence.suivre) : le village d'un peuple neuf restait trois mois au
+    milieu de la couleur de ceux qu'il avait quittes.
+  - UNE PARTIE D'AVANT s'ouvre deja sur les formes de la regle : 24 mois coulent
+    sans que le temps passe (influence.depart ; 2,4 s dans le plus gros monde,
+    une seule fois), et la memoire du joueur est redessinee (memory.redessiner).
+    Sans cela on voyait l'ancienne carte en cases : un bord droit, un rond de
+    terre sans personne, et chez les voisins vus de memoire, des hexagones pour
+    toujours. C'etait la vraie cause des hexagones que voyait le testeur.
+
+2. LE DESSIN (nappe.py, nappe_gl.py, look.py, reel_gl.py)
+=========================================================
+  - Une nappe de couleur continue, dense au bord (un lisere) et legere au
+    coeur ; de loin, une tache pleine. Le bord glisse, suit la pente et se pose
+    sur les rivieres. Des rayures la ou deux peuples partagent une terre.
+  - Deux voisins ont des couleurs qui se distinguent (look._apart) ; aussi deux
+    pays qu'on voit ensemble sans qu'ils se touchent (nappe.SIGHT, look.SIGHTED).
+    Une couleur deja montree reste (look.HOLD), et revient avec la partie
+    sauvee ; elle ne change que si le peuple change de suzerain, et le Journal
+    le dit. Un tributaire garde une vraie nuance de son suzerain, loin de celle
+    d'un voisin. Un pays vu de memoire garde sa couleur (il devenait gris).
+  - Le nom d'un pays s'ecrit DANS ce pays, hors des villages ; s'il est trop
+    petit, tout pres, jamais sur le pays d'un autre
+    (render_gens.place_dans_le_pays).
+  - Sur la neige, la couleur reste legere (pleine, elle passait pour un lac
+    gele).
+
+3. CE QUE L'ECRAN DIT (terres.py, influence_dite.py)
+====================================================
+  - « Votre pays : 139 lieues carrées », la tendance sur trois mois et sa cause,
+    comptees sur ce que l'ecran montre (dans le bord dessine).
+  - La bulle : a quoi il sert, comment l'agrandir, seulement ce qui est possible
+    aujourd'hui.
+
+4. COMMENT C'EST VERIFIE
+========================
+  - Trois joueurs qui ne connaissent pas le code (sa partie, l'an 20, l'an 48).
+    Leurs rapports : .claude/worktrees/_testeurs/influence1/ (RAPPORT_TESTEUR.txt,
+    2 et 3). Le troisieme n'a plus trouve de case dans les pays, ni de saut du
+    bord. Ses gestes ont ete rejoues apres les corrections (r3/).
+  - La vitesse, dans le monde de l'an 48 (137 bandes) : 268 ms par semaine, 274
+    dans la version publiee.
+  - La suite complete : 2 013 essais passent. Deux joueurs en reseau, deux ans,
+    avec l'exe : identiques. L'exe demarre et tourne ; il n'a PAS ete joue a la
+    souris (il faut l'ecran de l'auteur) : les joueurs ont joue la meme version
+    par le pilote.
+  - Des images regardees : six clans au bord des rivieres, les deux grandes
+    parties a l'ouverture, de pres et de loin.
+
+5. CE QUI RESTE IMPARFAIT
+=========================
+  - La taille seule d'un pays ne rapporte rien : seul « etre chez soi » compte.
+    A decider avec lui.
+  - Un pays change lentement : apres une chute du nombre de gens, plus d'un an.
+  - Un village voisin qui rejoint un peuple par l'influence : plus tard, avec
+    lui. Les savoirs qui se repandent : mis de cote par lui.
+  - Deux tributaires d'un meme suzerain peuvent avoir la meme nuance.
+  - Un village seul en plaine a un pays en forme d'oeuf, le long de sa riviere ;
+    deux clans proches font un haltere.
+  - Un village seul n'a aucun geste rapide pour s'agrandir (nourrir, cultiver,
+    attendre). Un village qu'un clan vient de fonder est au bord de son pays.
+  - Le bord du brouillard a encore des coins droits.
+  - Un essai instable, vu une fois sur trois passages et pas reproduit :
+    test_les_premiers_morts, test_the_hunger_of_two_bands_is_said_by_their_alerts.

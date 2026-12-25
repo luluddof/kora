@@ -381,8 +381,7 @@ class ScreenClicks(WindowDrag):
         if route:
             out.append(glisse._points(world, route)[-1])
         if not band.village and band.kind != "armee":
-            tip = next((t for t in situations.plan_of(self.state, band) if t["marks"]), None)
-            for mark in (tip or {}).get("marks", ()):
+            for mark in (objectifs.marked_tip(self.state, band) or {}).get("marks", ()):
                 out.append(points.to_colrow(*points.center(mark["hex"])))
         return out
 
@@ -996,7 +995,7 @@ class ScreenClicks(WindowDrag):
             # attend qu'elle bouge (2026-12-12, tour 8 quater, le testeur A :
             # ouverte par E, un choix allume, le clic sans bouger pris).
             self.ui["event_still"] = pygame.mouse.get_pos()
-            self.ui["event_still_told"] = False
+            self.ui["event_still_told"] = None
         self.ui["event_open"] = uid
         # Ouverte au moins une fois (Play.cards_opened : TROP DE CARTES, la
         # plus ancienne jamais ouverte se montre).

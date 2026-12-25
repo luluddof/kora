@@ -2,7 +2,7 @@
 
 import os
 
-from src.kora import chiefs, influence, orders, places, sites, tech, villages
+from src.kora import chiefs, learning, orders, places, sites, tech, villages
 from src.kora.clock import Clock
 from src.kora.sim import update_prestige
 from src.kora.bands import stock_max
@@ -107,7 +107,7 @@ def test_altar_tower_and_stone_reach_beyond_the_village():
     st.bands[5] = clan
     assert any("autel" in label for label, _v in chiefs.loyalty_parts(st, clan))
     assert villages.winter_prestige(st, 1) == 3
-    assert villages.influence_radius(site, influence.VILLAGE_RADIUS) == influence.VILLAGE_RADIUS + 1
+    assert villages.influence_radius(site, learning.VILLAGE_RADIUS) == learning.VILLAGE_RADIUS + 1
     from src.kora.vision import recompute_vision
 
     far = offset_to_axial(30, 15)

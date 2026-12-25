@@ -32,8 +32,8 @@ import pygame
 
 from src.kora.cadence import Cadence
 
-from src.kora import decisions, music, net, partie, partie_carte, planets, render_menu, session, tech, theme
-from src.kora.globe import look_at_hex
+from src.kora import decisions, music, net, partie, partie_carte, planets, reel, render_gens, render_menu, session, tech, theme
+from src.kora.globe import dist_from_zoom, look_at_hex
 from src.kora.layout import focus_zoom_for, max_zoom_for, min_zoom_for
 from src.kora.persist import (
     latest_save,
@@ -232,6 +232,10 @@ def run() -> None:
     renderer = Renderer(screen)
     _loading(renderer, "Kora : la carte du monde se prépare...")
     worlds = _Worlds()
+    # L'eau et les nuages bougent-ils (Reglages) ; la planete du menu se lit
+    # et la carte graphique se mesure sous cet ecran.
+    reel.set_moves(load_prefs().get(reel.MOVES_PREF, True))
+    renderer.prepare_globe(render_menu.title_planet(renderer, worlds.shown))
     message = ""
     # La musique (music.py) : une pour tout le programme, menu et parties.
     director = music.Director(load_prefs())
@@ -597,9 +601,13 @@ def play(renderer, clock, boot, mp=None, save_path=None, director=None, tuto: bo
     save_path : sa sauvegarde (par defaut kora.json) ; director : la musique ;
     map_mode : la carte choisie (celle de la partie chargee)."""
     game = partie.Play(renderer, clock, boot, mp, save_path, director, tuto=tuto, map_mode=map_mode)
-    # Sous l'ecran de chargement (« La carte se dessine... ») : l'arbre des
+    # Sous l'ecran de chargement (« La carte se dessine... ») : la planete
+    # (le relief, les rivieres, la mesure de la carte graphique), puis l'arbre des
     # savoirs se peint d'avance (Play.warm_screens ; tour 8 bis).
+    renderer.prepare_globe(renderer._planet_for(boot[0].world))
     game.warm_screens()
+    # Et les gens de la carte, a la couleur de leur peuple.
+    render_gens.preparer(renderer, game.state, dist_from_zoom(game.zoom))
     # LA PARTIE S'OUVRE SOUS UNE SOURIS RESTEE LA (2026-12-12, tour 8 ter, le
     # testeur B : la souris laissee sur « Continuer », la bulle « Fonder le
     # village [V] » de la colonne, ou celle du lieu, couvrait la fiche des la

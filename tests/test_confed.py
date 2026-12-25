@@ -1,6 +1,7 @@
 """La confederation (confed.py) : deux peuples, un seul pays au dehors."""
 
 from src.kora import battle, chiefdom, confed, diplo, events, tech
+from src.kora.vision import PlayerVision
 from src.kora.world import offset_to_axial
 from test_approach import _state
 from src.kora import guerre
@@ -60,6 +61,26 @@ def test_vassalage_breaks_the_confederation():
     chiefdom.make_vassal(st, 1, 3, "force")
     assert confed.members(st, 3) == (3,)
     assert "tributaire" in confed.block(st, 2, 3)
+
+
+def test_the_player_hears_that_an_ally_becomes_a_tributary():
+    """2026-12-25 : un allie devenait tributaire sans un mot, et son pays
+    prenait la couleur d'un autre."""
+    st = _pair()
+    said = lambda: [e.text for e in st.log.entries if "maintenant tributaires" in e.text]
+    chiefdom.make_vassal(st, 2, 3, "force")
+    assert said() == [], "un peuple loin, qu'on n'à jamais vu sur la carte : rien"
+    st = _pair()
+    st.vision = PlayerVision()
+    st.vision.zones = {(60, 20): [3, 0.6]}
+    chiefdom.make_vassal(st, 2, 3, "force")
+    (line,) = said()
+    assert line.startswith(f"Les {st.tribes[3].name}, que vous connaissez, sont maintenant tributaires "), "son pays change de couleur sous vos yeux"
+    st = _pair()
+    diplo.add_pact(st, 1, 3, "alliance", 0)
+    chiefdom.make_vassal(st, 2, 3, "force")
+    (line,) = said()
+    assert line.startswith(f"Les {st.tribes[3].name}, vos alliés, sont maintenant tributaires ")
 
 
 def test_the_proposal_needs_the_knowledge_and_friendship():

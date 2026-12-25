@@ -220,7 +220,7 @@ def update_contacts_steps(state):
         for b in tids[i + 1 :]:
             if (a, b) in d.contacts:
                 continue
-            if getattr(state, "overlap", {}).get((a, b), 0) > 0 or any(
+            if influence.touchent(state, a, b) or any(
                 points.lieux(world, x, y) <= CONTACT_RANGE
                 for x in by_tribe[a]
                 for y in by_tribe[b]
@@ -283,7 +283,7 @@ def _base(state, a: int, b: int) -> list[tuple[str, float]]:
         out.append((label, m.value))
     shared = getattr(state, "overlap", {}).get(pair(a, b), 0)
     if shared and not allied(state, a, b):
-        out.append(("Terres qui se chevauchent", -min(25.0, shared / 6.0)))
+        out.append(("Terres qui se chevauchent", -min(25.0, shared / 3.0)))
     for p in pacts_between(state, a, b):
         if p.kind == guerre.WAR:
             out.append(("En guerre", -20.0))
@@ -790,7 +790,7 @@ def _update_neighbors_steps(state):
                 continue
             if (
                 allied(state, tid, other)
-                or getattr(state, "overlap", {}).get(pair(tid, other), 0)
+                or influence.touchent(state, tid, other)
                 or (tid, other) in traders
                 or _close(state, bands.get(tid, []), bands.get(other, []), NEIGHBOR_RANGE)
             ):
@@ -1309,7 +1309,7 @@ def invitable(state, actor: int, target: int) -> list:
             continue
         if state.tribes[actor].is_player and not is_visible(state, band.position, actor):
             continue
-        near = influence.in_zone(state.world, band.position, actor) or any(
+        near = influence.part_au_point(state.world, points.point_of(state.world, band), actor) >= influence.ZONE_MIN or any(
             points.lieux(state.world, band, p) <= INVITE_RANGE for p in mine
         )
         if near:
@@ -1335,6 +1335,7 @@ def invite(state, actor: int, band_id: int) -> str:
     tribe.prestige -= INVITE_COST
     who = band.leader.name if band.leader else "ce clan"
     if state.story_rng.random() < invite_chance(state, actor, band):
+        influence.suivre(state, band, actor)
         population.change_people(state, band, actor)
         band.loyalty = 55.0
         band.order = stay_order()
@@ -1362,6 +1363,7 @@ def absorb(state, actor: int, target: int) -> None:
     partie de ses savoirs."""
     for band in state.bands.values():
         if band.tribe_id == target:
+            influence.suivre(state, band, actor)
             population.change_people(state, band, actor)
             band.order = stay_order()
             band.path = []

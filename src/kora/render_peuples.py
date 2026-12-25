@@ -26,10 +26,10 @@ from __future__ import annotations
 import pygame
 
 from src.kora import francais
-from src.kora import approach, chiefdom, chiefs, confed, diplo, fenetres, guerre, money, sites, tech, theme
+from src.kora import approach, chiefdom, chiefs, confed, diplo, fenetres, guerre, influence_dite, money, sites, tech, theme
 from src.kora.layout import PEOPLE_FILTERS, backdrop_rect, people_rows, people_thumb, peoples_layout, clamp_people_top
 from src.kora.look import country_color
-from src.kora.peoples import civ_name, civ_of, color_of, label_of, living_tribe_ids
+from src.kora.peoples import civ_name, civ_of, label_of, living_tribe_ids
 from src.kora.theme import C
 
 # La couleur de chaque approche des chefs (approach.py).
@@ -370,7 +370,8 @@ def _draw_card(r, state, lay, items, pick: int, known: set, tips: list) -> None:
     rad = 30 if hh < 100 else 34
     token(s, t.name, country_color(state, pick), hx + 16 + rad, hy + hh // 2, rad)
     tx = hx + 2 * rad + 34
-    theme.text(s, t.name, "titre", C.os, (tx, hy + 6))
+    nx = tx + theme.text(s, t.name, "titre", C.os, (tx, hy + 6)) + 22
+    influence_dite.draw(s, state, pick, nx, hy + 16, hx + hw - 190 - nx)
     homes = sites.of_tribe(state, pick, "village")
     pop = diplo.pop_of(state, pick)
     approx = max(10, int(round(pop / 10.0)) * 10)
@@ -465,7 +466,7 @@ def _draw_card(r, state, lay, items, pick: int, known: set, tips: list) -> None:
     theirs = diplo.power(state, pick)
     mine_power = diplo.power(state, me)
     peak = max(mine_power, theirs, 1.0)
-    for i, (who, v, col) in enumerate((("Eux", theirs, color_of(t)), ("Vous", mine_power, C.braise))):
+    for i, (who, v, col) in enumerate((("Eux", theirs, country_color(state, pick)), ("Vous", mine_power, C.braise))):
         by_ = y + 38 + i * 28
         theme.text(s, who, "petit_gras", C.lin, (x + 16, by_ - 4))
         theme.bar(s, (x + 70, by_, w - 150, 12), v / peak, col)

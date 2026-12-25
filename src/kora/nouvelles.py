@@ -37,6 +37,8 @@ RULES: tuple = (
     (r"^(Le printemps|L'été|L'automne|L'hiver|Printemps|Été|Automne|Hiver)\b.* commence", JOURNAL, "la barre dit la saison"),
     (r"^La fièvre est passée", JOURNAL, "ils reviennent comme prévu ; le nombre d'habitants"),
     (r"^Année (maigre|terrible) ", ECRAN, "une fois l'an, quand elle s'annonce ; ensuite la saison de la barre la dit (« Printemps sec »)"),
+    (r"n'est plus isolé : vos terres le rejoignent", JOURNAL, "la carte le montre : vos terres vont jusqu'à lui"),
+    (r"^Les .* gagnent du terrain : ", JOURNAL, "la carte le montre ; une fois en cinq ans par voisin"),
     (r"^Famine : ", JOURNAL, "l'alerte de la bande (la faim tue) et sa fiche"),
     (r"^Le grenier .* est vide : vos clans proches", ECRAN, "une fois par famine : pourquoi les vivres des clans baissent"),
     (r"^(Disette : |Risque : )", JOURNAL, "l'alerte de la bande ; un médaillon dans la barre"),

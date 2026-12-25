@@ -1,5 +1,5 @@
 """Le monde sans grille, premiere version (0.27.0) : la vraie distance (des
-cercles, plus des hexagones), l'influence qui rayonne en rond, la carte
+cercles, plus des hexagones), les chasseurs qui rayonnent en rond, la carte
 dessinee en formes (plus de polygones de case), le glissement des unites et
 le chemin en courbe."""
 
@@ -11,7 +11,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import numpy as np
 import pygame
 
-from src.kora import glisse, influence
+from src.kora import glisse, learning
 from src.kora.globe_draw import Planet, TERRAINS
 from src.kora.types import Hex, Terrain
 from src.kora.world import make_filled_world, offset_to_axial, true_distance
@@ -34,10 +34,10 @@ def test_the_true_distance_is_a_circle():
     assert world.distance(a, b) == 3
 
 
-def test_influence_spreads_round_and_follows_the_ground():
+def test_the_hunters_range_is_round():
     world = make_filled_world(60, 40, Terrain.PLAINE, wrap_x=True)
     c = offset_to_axial(30, 20)
-    hexes, costs = influence.projection(world, c, 8)
+    hexes, costs = learning.hunting_range(world, c, 8)
     reach = {world.distance(h, c) for h in hexes}
     assert max(reach) == 8
     # Rond : dans toutes les directions la meme portee (a une case pres).

@@ -18,7 +18,7 @@ mois, son BUDGET (Tribe.budget) :
                        les deux peuples ont l'argent et que l'acheteur le veut
     le tribut          10 % du tresor de ses tributaires
     les peages         Droits de passage : les convois etrangers qui
-                       traversent son pays (sa zone d'influence) paient un
+                       traversent son pays (son influence) paient un
                        demi-sicle par convoi et 10 % de leur charge
   DEPENSES
     la solde           payer les troupes levees : moral +5, deux fois moins de

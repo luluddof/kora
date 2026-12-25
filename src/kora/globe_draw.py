@@ -57,6 +57,7 @@ from src.kora.vision import vision_of
 from src.kora.world import NEIGHBOR_DELTAS, axial_to_offset
 from src.kora.resources import COLORS, NAMES
 from src.kora.influence import CORE_MIN, ZONE_MIN
+from src.kora.nappe import Nappe
 
 FOG_UNEXPLORED = (8, 8, 10)
 TERRAINS = tuple(Terrain)
@@ -534,6 +535,8 @@ class Planet:
         self.realm_on = False
         # La carte des grands tournants : le tournant montre (None : autre carte).
         self.turn_pick = None
+        # Le style realiste : la nappe d'influence (nappe.py), sans vote de case.
+        self.nappe = Nappe(self.width, self.height)
         self._zone_key = None
         self.zone_owner = np.full((self.height, self.width), -1, dtype=np.int16)
         self.zone_alpha = np.zeros((self.height, self.width), dtype=np.float32)
@@ -1433,8 +1436,8 @@ class Planet:
             seen_owner = np.full((self.height, self.width), -1, dtype=np.int16)
             seen_value = np.zeros((self.height, self.width), dtype=np.float32)
             mr, mc = [], []
-            for (col, row), (t, v) in vis.zones.items():
-                if t in index and (shown is None or t in shown) and 0 <= row < self.height:
+            for (col, row), (t, v, *_others) in vis.zones.items():
+                if v >= ZONE_MIN and t in index and (shown is None or t in shown) and 0 <= row < self.height:
                     seen_owner[row, col % self.width] = index[t]
                     seen_value[row, col % self.width] = v
                     mr.append(row)

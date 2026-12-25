@@ -54,7 +54,7 @@ isole=isolé jachere=jachère jalonnes=jalonnés lancees=lancées legendaire=lé
 levees=levées libere=libéré liberer=libérer lisiere=lisière lumiere=lumière maitriser=maîtriser marie=marié
 massacres=massacrés mefiants=méfiants melee=mêlée meme=même memes=mêmes mene=mène menera=mènera
 menerait=mènerait menes=menés metier=métier metiers=métiers moitie=moitié neolithique=néolithique nes=nés
-noue=noué obeiront=obéiront obeit=obéit ocean=océan ornee=ornée oublie=oublié pale=pâle partagee=partagée
+noue=noué obeiront=obéiront obeit=obéit ocean=océan ornee=ornée pale=pâle partagee=partagée
 peche=pêche pecheurs=pêcheurs percants=perçants pieges=pièges pille=pillé pillee=pillée prepare=prépare
 preparer=préparer pres=près present=présent presents=présents pret=prêt prets=prêts prevoyants=prévoyants
 prive=privé premiere=première premieres=premières prosperes=prospères qualite=qualité reussi=réussi
@@ -87,7 +87,7 @@ HOMOGRAPHES = set("""
 des votre chasse chasses garde gardes reste marche arrive cache porte portes donne parle mange monte touche touches
 ravage commence ferme gagne charge charges tombe attaque change montre tue quitte laisse traverse refuse emporte
 fonde trouve cesse propose tourne comptes use fosses double tranche chauffe serre creuse plantes vise adopte taches
-tire oblige fume vole voile sur mur cote bat train sauve annonce repousse
+tire oblige fume vole voile sur mur cote bat train sauve annonce repousse isole oublie
 """.split())
 # Tournures : (motif sur mots ASCII, remplacement), avant le dictionnaire.
 PHRASES = [

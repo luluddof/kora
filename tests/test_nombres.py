@@ -1158,7 +1158,7 @@ def test_the_split_marker_hover_says_what_the_advice_promises():
         winter = "à la limite là-bas" if mark["verdict"] == "juste" else "passe l'hiver là-bas"
         assert winter in texts and "pire que rester" not in texts, chips
         assert not any(label.endswith("là-bas") and label.startswith("−") for label in texts), chips
-        assert ("scinder", "scinder d'abord", "conseil") in chips, chips
+        assert ("scinder", "clic : scinder", "conseil") in chips, chips
         # La bande entiere sur ce chemin (l'ancien survol) : ce qu'il disait.
         whole.append([label for _i, label, _t in objectifs.systems.drive(objectifs._march_chips_steps(st, clan, mark["hex"]))])
     assert any("pire que rester" in w or any(lb.startswith("−") for lb in w) for w in whole), whole

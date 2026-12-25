@@ -197,23 +197,32 @@ def _fmt(x: float) -> str:
 # --- ce que chaque camp apporte ------------------------------------------------------
 
 
-def cover_parts(state, band: Band, h, by: int = 0) -> list[tuple[str, float]]:
+def cover_parts(state, band: Band, h, by: int = 0, spot=None) -> list[tuple[str, float]]:
     """Abri du defenseur : terrain, pays connu (Guetteurs), palissade... ;
-    by : le peuple qui attaque (les torches, siege.py)."""
+    by : le peuple qui attaque (les torches, siege.py) ; spot : la ou l'on se
+    bat, au point exact (une bande, une bataille ; sans lui, la bande)."""
     out = []
     terrain = state.world.terrain(h)
     c = COVER.get(terrain)
     if c:
         out.append((terrain_fr(terrain), c))
     know = bonus_of(state, band.tribe_id)
-    if know.home_defense != 1.0 and influence.is_home(state.world, h, band.tribe_id):
+    if know.home_defense != 1.0 and _at_home(state, band, h, spot):
         out.append(("Pays connu (guetteurs)", know.home_defense))
     if band.village:
         out.extend(villages.defense_parts(state, band, by))
     return out
 
 
-def start_morale(state, band: Band, attacker: bool, h) -> tuple[float, list[tuple[str, float]]]:
+def _at_home(state, band: Band, h, spot=None) -> bool:
+    """Se bat-elle chez elle, au point du combat (influence.chez_soi) ? Sans
+    `spot` : a son point si elle est sur ce lieu, sinon au milieu du lieu."""
+    if spot is None:
+        spot = band if band.position == h else h
+    return influence.chez_soi(state.world, points.where(state.world, spot), band.tribe_id)
+
+
+def start_morale(state, band: Band, attacker: bool, h, spot=None) -> tuple[float, list[tuple[str, float]]]:
     parts: list[tuple[str, float]] = []
     tribe = state.tribes[band.tribe_id]
     if band.kind == "armee":
@@ -228,7 +237,7 @@ def start_morale(state, band: Band, attacker: bool, h) -> tuple[float, list[tupl
             s = round((villages.stability(state, site, band) - villages.STABILITY_BASE) / 5.0)
             if s:
                 parts.append(("Village stable" if s > 0 else "Village agité", s))
-    if influence.is_home(state.world, h, band.tribe_id):
+    if _at_home(state, band, h, spot):
         parts.append(("Sur ses terres", HOME_MORALE))
     # Le prestige compte deja dans la valeur des combattants : ici, un peu.
     p = max(-5.0, min(8.0, (tribe.prestige - 40) / 6.0))
@@ -257,7 +266,7 @@ def fighters_in(band: Band, attacker: bool) -> float:
     return fighters_now(band, attacker)
 
 
-def _side(state, main: Band, attacker: bool, h, by: int = 0, foe: int = 0, skip=()) -> Side:
+def _side(state, main: Band, attacker: bool, h, by: int = 0, foe: int = 0, skip=(), spot=None) -> Side:
     """Un camp : la bande et ses renforts (helpers_of contre foe), sauf ceux
     de `skip` et ceux qui livrent deja une autre bataille."""
     bands = [main] + [b for b in helpers_of(state, main, foe) if b.id not in skip and not in_battle(state, b)]
@@ -266,10 +275,10 @@ def _side(state, main: Band, attacker: bool, h, by: int = 0, foe: int = 0, skip=
     mods: list[tuple[str, str]] = []
     cover = 1.0
     if not attacker:
-        for label, mult in cover_parts(state, main, h, by):
+        for label, mult in cover_parts(state, main, h, by, spot):
             cover *= mult
             mods.append((f"{label} x{_fmt(mult)}", "+" if mult >= 1.0 else "-"))
-    morale, parts = start_morale(state, main, attacker, h)
+    morale, parts = start_morale(state, main, attacker, h, spot)
     for label, v in parts:
         mods.append((f"{label} {'+' if v >= 0 else ''}{v:.0f} moral", "+" if v >= 0 else "-"))
     helpers = len(bands) - 1
@@ -461,7 +470,7 @@ def _now(state, bt, attacker: bool) -> Side:
     cover = 1.0
     if not attacker and bands:
         foes = _alive(state, bt.attackers)
-        for _label, mult in cover_parts(state, bands[0], h, foes[0].tribe_id if foes else 0):
+        for _label, mult in cover_parts(state, bands[0], h, foes[0].tribe_id if foes else 0, bt):
             cover *= mult
     attack, guard, ranged = {}, {}, {}
     for b in bands:
@@ -479,8 +488,9 @@ def start(state, attacker: Band, defender: Band, h, hunted: bool = False) -> Bat
     moral, leurs generaux. Les bandes sur la case ne marchent plus. Une
     bande n'est jamais dans les deux camps : le defenseur et ses renforts
     d'abord, l'attaquant ne prend que les autres."""
-    d = _side(state, defender, False, h, attacker.tribe_id, foe=attacker.tribe_id, skip={attacker.id})
-    a = _side(state, attacker, True, h, foe=defender.tribe_id, skip={b.id for b in d.bands})
+    # On se bat au point du defenseur : c'est la que chacun est chez soi, ou pas.
+    d = _side(state, defender, False, h, attacker.tribe_id, foe=attacker.tribe_id, skip={attacker.id}, spot=defender)
+    a = _side(state, attacker, True, h, foe=defender.tribe_id, skip={b.id for b in d.bands}, spot=defender)
     for side in (a, d):
         for b in side.bands:
             side.start[b.id] = fighters_now(b, side.attacker)

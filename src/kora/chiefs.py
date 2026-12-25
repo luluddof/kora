@@ -105,6 +105,8 @@ AI_HOME_FOOD = 8.0
 HONOR_AUTONOMY = 15.0
 
 NEAR_VILLAGE = 5.0
+# « Beaucoup de clans » : tant par clan de plus que CLANS_FREE, a chacun.
+CLANS_FREE, CLAN_COST = 4, 2.0
 # Un depart se prevoit a tant de mois au plus (departure_months) ; plus loin,
 # il ne se dit pas. LEAVING : il part bientot (sa couleur, son alerte).
 FORESEE = 13 * 15
@@ -380,7 +382,8 @@ def _apart_parts(state, band, near=None, months: int = 0) -> list[tuple[str, flo
         near = villages.nearest_village(state, band, villages.NEAR) or 0
     parts = []
     weeks = max(0, state.tick_count - apart_since(state, band)) + 4 * months
-    years = weeks // 52
+    # (un clan ne depuis n'a pas vecu ces annees : il les tient de sa bande)
+    years = weeks // 52 if band.born <= apart_since(state, band) else 0
     since = f"{francais.nombre(years, 'an')}, " if years else ""
     away = heart_away(weeks, bool(near))
     most = heart_away(4 * HEART_MONTHS, bool(near))
@@ -416,12 +419,13 @@ def loyalty_parts(state, band, near=None, months: int = 0) -> list[tuple[str, fl
             parts.append((f"Loin du chef ({francais.lieues(d)}, emprise {reach})", -min(40.0, 0.8 * (d - reach))))
         if band.population > heart.population:
             parts.append(("Plus nombreux que le clan du chef", -10.0))
-    world = state.world
-    if influence.in_core(world, band.position, band.tribe_id):
-        parts.append(("Au cœur de vos terres", CORE_PART))
-    elif influence.in_zone(world, band.position, band.tribe_id):
-        parts.append(("Dans vos terres", ZONE_PART))
-    other = influence.foreign_zone(world, band.position, band.tribe_id)
+    world, here = state.world, points.point_of(state.world, band)
+    ours = influence.part_au_point(world, here, band.tribe_id)
+    if ours >= influence.CORE_MIN:
+        parts.append(("Ici, on vous suit", CORE_PART))
+    elif ours >= influence.ZONE_MIN:
+        parts.append(("Ici, on vous suit un peu", ZONE_PART))
+    other = influence.chez_un_autre(world, here, band.tribe_id)
     if other and other in state.tribes:
         parts.append((f"Chez les {state.tribes[other].name}", -10.0))
     parts.append(("Prestige de la tribu", (tribe.prestige - 40) * PRESTIGE_WEIGHT))
@@ -442,9 +446,9 @@ def loyalty_parts(state, band, near=None, months: int = 0) -> list[tuple[str, fl
         if "ambitieux" in notable.traits:
             parts.append((f"Un ancien ambitieux ({notable.name})", AMBITIOUS_NOTABLE))
             break
-    count = sum(1 for b in state.bands.values() if b.tribe_id == band.tribe_id and b.population > 0 and b.kind != "armee")
-    if count > 4:
-        parts.append(("Tribu très étendue", -2.0 * (count - 4)))
+    count = clans(state, band.tribe_id)
+    if count > CLANS_FREE:
+        parts.append((f"Beaucoup de clans ({count})", -CLAN_COST * (count - CLANS_FREE)))
     if bonus.loyalty:
         parts.append(("Savoirs (rites, chefferie...)", float(bonus.loyalty)))
     if band.village and state.sites:
@@ -493,27 +497,97 @@ def steady_at(state, band, h) -> float:
     meme un clan de 10 y depasse CORE_MIN) : compte comme tel (joue, le
     troupeau : la carte disait « vers 44 », le clan s'est tenu a 59, le coeur
     des terres en plus)."""
+    spot, extra = _there(state, band, h)
+    return steady(state, spot, extra)
+
+
+def _there(state, band, h) -> tuple:
+    """(ce clan s'il vivait en `h`, ce que ses terres y ajouteront : steady_at)."""
     spot = copy.copy(band)
     spot.position = h
     spot.fu = spot.fv = -1
     spot.aim_u = spot.aim_v = -1
     spot.path = []
-    world = state.world
-    extra = 0.0
-    if not influence.in_core(world, h, band.tribe_id):
-        extra = CORE_PART - (ZONE_PART if influence.in_zone(world, h, band.tribe_id) else 0.0)
-    return steady(state, spot, extra)
+    ours = influence.part_au_point(state.world, points.center(h), band.tribe_id)
+    if ours >= influence.CORE_MIN:
+        return spot, 0.0
+    return spot, CORE_PART - (ZONE_PART if ours >= influence.ZONE_MIN else 0.0)
+
+
+# Un lieu n'explique un depart que s'il coute au moins tant d'attachement.
+FAR_COST = 5.0
+# La regle, en mots (sous Alt) : ses vrais nombres.
+FAR_RULE = f"À plus de {places.NEAR} lieues d'un village, un clan perd peu à peu {HEART_MAX:.0f} d'attachement ({HEART_MAX * HEART_NEAR:.0f} plus près)"
+
+
+def lives_at(state, band, h, more: int = 0) -> dict:
+    """CE QUE DEVIENDRAIT SON ATTACHEMENT S'IL VIVAIT EN `h`, AVANT DE L'Y
+    ENVOYER (2026-12-25, le deuxieme joueur neuf : le conseil « envoyez-le
+    vivre plus loin » suivi, un clan a 2 semaines du village perd 90
+    d'attachement et part dans l'annee ; la bulle du lieu ne disait que la
+    marche et l'hiver) : la regle elle-meme (steady_at, departure_months), pas
+    une autre. more : des clans de plus (une scission : -2 chacun, passe
+    quatre). {"now", "then" : a la longue la-bas, "leaves" : il s'y detachera
+    (sous FAITHFUL chez un peuple fixe, sous OBEY sinon), "months" : il part
+    (None : non), "why" : ce qui l'y detache, en mots ; "" si ce n'est pas le
+    lieu}."""
+    spot, extra = _there(state, band, h)
+    if more:
+        extra -= CLAN_COST * more if clans(state, band.tribe_id) >= CLANS_FREE else 0.0
+    then = steady(state, spot, extra)
+    fixed = gains_autonomy(state, band)
+    out = {"now": band.loyalty, "then": then, "leaves": False, "months": None, "why": ""}
+    if is_chief_band(state, band) or band.village or band.kind == "armee" or then >= (FAITHFUL if fixed else OBEY):
+        return out
+    out["leaves"] = True
+    out["months"] = departure_months(state, spot, extra=extra)
+    # Ce que ce lieu lui coute, la plus grande raison.
+    costs = []
+    homes = sites.of_tribe(state, band.tribe_id, "village")
+    if fixed and homes and villages.nearest_village(state, spot, villages.NEAR) is None:
+        near = min(homes, key=lambda s: (points.lieux(state.world, s, spot), s.id))
+        costs.append((HEART_MAX * (1.0 - HEART_NEAR), f"trop loin {francais.de(places.name(near))}"))
+    heart = chief_band(state, band.tribe_id)
+    if heart is not None:
+        over = points.lieux(state.world, spot, heart) - tech.bonuses(state.tribes[band.tribe_id]).chief_reach
+        costs.append((min(40.0, 0.8 * over), "trop loin du chef"))
+    other = influence.chez_un_autre(state.world, points.center(h), band.tribe_id)
+    if other and other in state.tribes:
+        costs.append((10.0, f"chez les {state.tribes[other].name}"))
+    cost, why = max(costs, default=(0.0, ""))
+    out["why"] = why if cost >= FAR_COST else ""
+    return out
+
+
+def far_words(state, band, h, more: int = 0) -> str:
+    """AVANT L'ENVOI, CE LIEU LE DETACHE (lives_at) : « trop loin d'Anmae :
+    attachement 70 → 9, départ en 10 mois » ; "" : il y reste fidele, ou ce
+    n'est pas ce lieu. Les memes mots partout : la bulle du lieu, les conseils
+    de vivres (situations)."""
+    got = lives_at(state, band, h, more)
+    if not got["leaves"] or not got["why"] or got["then"] >= got["now"]:
+        return ""
+    end = f", départ en {when_short(got['months'])}" if got["months"] is not None else "" if gains_autonomy(state, band) else ", il n'obéira plus"
+    return f"{got['why']} : attachement {got['now']:.0f} → {got['then']:.0f}{end}"
+
+
+def clans(state, tid: int) -> int:
+    """Les bandes d'un peuple qui comptent dans « Beaucoup de clans »."""
+    return sum(1 for b in state.bands.values() if b.tribe_id == tid and b.population > 0 and b.kind != "armee")
 
 
 def apart_words(state, band) -> str:
-    """Depuis quand ce clan vit a l'ecart du village : « 10 ans », « 6 mois » ;
-    un clan ne d'une scission, depuis sa naissance (2026-12-21, le troisieme
-    testeur : « vit à l'écart du village depuis 10 ans » pour un clan ne 27
-    semaines plus tot)."""
-    weeks = max(0, state.tick_count - max(apart_since(state, band), band.born))
-    if weeks >= 52:
-        return francais.nombre(weeks // 52, "an")
-    return francais.nombre(max(1, weeks // 4), "mois")
+    """Ou vit ce clan qui veut son village : « à 14 lieues d'Anmae », « tout
+    près d'Anmae ». Plus de duree (2026-12-21, « depuis 10 ans » pour un clan ne
+    27 semaines plus tot ; 2026-12-25, « depuis 12 ans » pour un clan qu'on
+    venait de scinder : le compte part du premier village du peuple, personne
+    ne l'a vecu ainsi) ; la distance se voit, et elle est la cause."""
+    homes = sites.of_tribe(state, band.tribe_id, "village")
+    if not homes:
+        return "loin de tout"
+    near = min(homes, key=lambda s: (points.lieux(state.world, s, band), s.id))
+    d = points.lieux(state.world, near, band)
+    return f"{francais.a_lieues(d) if d > 1 else 'tout près'} {francais.de(places.name(near))}"
 
 
 def monthly(state) -> None:
@@ -604,13 +678,13 @@ def _autonomy_rate(loyalty: float) -> float:
     return AUTONOMY_MONTH + AUTONOMY_GAP * (FAITHFUL - loyalty)
 
 
-def departure_months(state, band, loyalty: float | None = None, autonomy: float | None = None, back: int = 0, spent: int = 0) -> int | None:
+def departure_months(state, band, loyalty: float | None = None, autonomy: float | None = None, back: int = 0, spent: int = 0, extra: float = 0.0) -> int | None:
     """DANS COMBIEN DE MOIS CE CLAN PARTIRA SI RIEN NE CHANGE (None : il ne
     part pas, ou pas avant FORESEE mois) : les memes mois que la simulation
     (monthly_steps, _grow_autonomy_steps), joues d'avance avec les raisons
     d'aujourd'hui et le temps qui passe. loyalty, autonomy, back (des
-    semaines d'eloignement oubliees), spent (le prestige que le geste coute) :
-    et si (honor_effect, _chips_stay)."""
+    semaines d'eloignement oubliees), spent (le prestige que le geste coute),
+    extra (une raison de plus : lives_at) : et si (honor_effect, _chips_stay)."""
     if not gains_autonomy(state, band) or bands.going_home(state, band):
         return None
     mine = band.loyalty if loyalty is None else loyalty
@@ -631,7 +705,7 @@ def departure_months(state, band, loyalty: float | None = None, autonomy: float 
         return heart_away(weeks + 4 * months, bool(near)) if fixed else 0.0
 
     base = sum(v for _l, v in loyalty_parts(state, band, near=near)) + (heart_away(apart, bool(near)) if fixed else 0.0)
-    base -= PRESTIGE_WEIGHT * spent
+    base += extra - PRESTIGE_WEIGHT * spent
     visit = VISIT_GAIN if _visited(state, band, chief_band(state, band.tribe_id)) else 0.0
     steady = HEART_MONTHS if fixed else 0
     for month in range(1, FORESEE + 1):
@@ -1052,7 +1126,7 @@ def secede(state, band_id: int, hostile: bool = False, independence: bool = Fals
         # Un peuple fixe : le clan qui part fonde le sien, de la meme
         # civilisation ; il ne passe pas chez un voisin.
         independence = True
-    host = 0 if independence else influence.foreign_zone(state.world, band.position, band.tribe_id)
+    host = 0 if independence else influence.chez_un_autre(state.world, points.point_of(state.world, band), band.tribe_id)
     joined = 0
     civ = civ_of(state, parent)
     joins = bool(
@@ -1075,6 +1149,7 @@ def secede(state, band_id: int, hostile: bool = False, independence: bool = Fals
     band.waits_since = -1
     if joins:
         joined = host
+        influence.suivre(state, band, host)
         population.change_people(state, band, host)
         band.loyalty = 60.0
         diplo.add_mod(state, host, parent.id, "debauchage", -20, actor=host)
@@ -1106,6 +1181,7 @@ def secede(state, band_id: int, hostile: bool = False, independence: bool = Fals
             civ=civ,
         )
         state.tribes[tid] = tribe
+        influence.suivre(state, band, tid)
         population.change_people(state, band, tid)
         tribe.chief_band = band.id
         band.loyalty = 100.0

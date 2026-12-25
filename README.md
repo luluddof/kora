@@ -128,9 +128,9 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
 - **Les planètes** sont grandes (1536 × 768 cases, quatre fois l'ancienne carte) : glace aux pôles, toundra, forêts,
   steppes, savanes, jungles, marais, déserts, montagnes, et des **rivières** qui coulent jusqu'à la mer. Le long d'une
   rivière, on marche plus vite **dans le sens du courant** (x0,7) et moins vite à **contre-courant** (x1,3) ; la
-  traverser ailleurs, c'est passer un gué. L'**influence** suit le même courant : elle descend le cours plus loin
-  qu'elle ne le remonte, et une rivière à traverser (un fleuve surtout) fait **frontière**. Les champs au bord de l'eau
-  donnent plus (+25 %, davantage avec les Rigoles d'irrigation). Survolez une case : on voit vers où coule sa rivière.
+  traverser ailleurs, c'est passer un gué. L'**influence** suit l'eau elle aussi : un pays s'allonge le long de son
+  cours, et une rivière à traverser (un fleuve surtout) fait **frontière**. Les champs au bord de l'eau donnent plus
+  (+25 %, davantage avec les Rigoles d'irrigation). Survolez une case : on voit vers où coule sa rivière.
 - **Les ressources** : les êtres vivants (céréales, racines, fruits, miel, bois, aurochs, chevaux, chèvres, rennes,
   poisson) vivent dans des aires ; les matières (silex, argile, sel, ocre, obsidienne, ambre, argent, cuivre, étain)
   sont des **gisements**. Le cuivre ne se reconnaît qu'avec *Le cuivre martelé* ; l'étain attend l'âge du bronze. De
@@ -192,16 +192,23 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   moitié de ce qui passe, et ils s'en souviennent), organiser une grande chasse. Et aussi : la grande fête, le
   conseil des clans, les éclaireurs, la fête des morts, les récits des anciens, un mariage, devenir le chef des
   chefs. Les autres peuples prennent aussi leurs décisions. L'onglet s'allume quand la soudure arrive.
+- **Une carte réaliste** (0.39) : le vrai relief de chaque planète (montagnes, vallées creusées par l'eau, plages, fonds
+  marins), des saisons qu'on voit (l'herbe jaunit, la neige tombe et fond), l'inconnu sous les nuages ; vos gens sont de
+  petites scènes (une bande, un camp, un village qui grandit, une troupe), et un clic sur leur nom les choisit. Un
+  ordinateur trop lent garde l'ancienne carte (le jeu le mesure à l'ouverture d'une partie). *Réglages* : l'eau et les
+  nuages bougent, ou non.
+- **Votre pays** (0.39) : la ligne du bas dit sa surface, sa tendance sur trois mois et sa cause (un clan qui
+  s'installe, un clan qui part…) ; sa bulle dit comment l'agrandir et montre le lieu sur la carte.
 - **Le monde sans cases** (0.27) : la carte est dessinée en formes à tous les zooms (côtes, sols, plages, zones
   d'influence et frontières en courbes) ; les distances sont les vraies (une portée, une vue, une zone sont des
-  cercles) ; l'influence rayonne en rond en suivant le relief, et même un même sol, plus ou moins rude, la porte
-  plus ou moins loin ; les unités sont à un point (pas au centre d'une case), marchent en continu (elles
-  s'arrêtent où leur élan s'arrête) et vont au point cliqué ; les champs des villages sont des surfaces dorées,
-  les rivières des courbes. Depuis la 0.31, toute proximité se mesure de point à point (une unité au bord de
-  son lieu n'est plus comptée à son centre) et les chemins cherchés vont aussi en biais. Depuis la 0.30 : une unité marche **tout droit** quand ça ne coûte pas plus (elle
-  contourne sinon), et le chemin tracé est celui qu'elle fera ; deux bandes se **rencontrent à la distance** (à
-  trois quarts de lieu), et deux troupes qui se croisent en chemin se battent ; un camp, une cache, un village
-  sont **là où la bande était**, plus au centre d'un lieu.
+  cercles) ; l'influence coule depuis vos gens, le long de l'eau et des chemins, et change un peu chaque mois ; les
+  unités sont à un point (pas au centre d'une case), marchent en continu (elles s'arrêtent où leur élan s'arrête) et
+  vont au point cliqué ; les champs des villages sont des surfaces dorées, les rivières des courbes. Depuis la 0.31,
+  toute proximité se mesure de point à point (une unité au bord de son lieu n'est plus comptée à son centre) et les
+  chemins cherchés vont aussi en biais. Depuis la 0.30 : une unité marche **tout droit** quand ça ne coûte pas plus
+  (elle contourne sinon), et le chemin tracé est celui qu'elle fera ; deux bandes se **rencontrent à la distance** (à
+  trois quarts de lieu), et deux troupes qui se croisent en chemin se battent ; un camp, une cache, un village sont
+  **là où la bande était**, plus au centre d'un lieu.
 - Chaque partie a **sa sauvegarde** : *Continuer* reprend la plus récente, *Charger une partie* les montre toutes
   (jouer, supprimer) ; dans la partie, *Échap* puis *Sauvegarder une copie*.
 - La **musique de guerre** (*Casus bellis*) part de son début quand vous entrez dans une **guerre déclarée** (pas
@@ -298,10 +305,13 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   aussi abattre un niveau pour reprendre son terrain.
 - Avec les villages vient la **chefferie** (écran du village, *Le chef et les familles*) : le grenier du chef (sa part
   des récoltes), les fêtes, les familles qui comptent et leurs charges ; trop prendre mène à la révolte.
-- L'**influence** d'un peuple se projette autour de ses bandes et de ses villages, loin en plaine, à peine en
-  montagne. Avec les villages, le **savoir-faire** (chasse, agriculture, pêche, chaque métier) grandit doucement
-  quand il faut produire plus ; trop produire sans acheteurs mène à la **surproduction**, puis à l'effondrement du
-  commerce chez vos partenaires.
+- L'**influence** d'un peuple coule comme de l'eau : elle part de ses gens (les villages, les clans, les champs, les
+  ateliers), va vite dans une vallée, le long d'une rivière et des **chemins** où l'on passe souvent (un clan et son
+  village, une route de commerce), mal à travers une forêt ou un fleuve, et s'arrête aux montagnes. Chaque terre tenue
+  coûte un peu : le pays grandit avec les gens, et recule par le bord quand ils partent ou ont faim. Là où deux
+  peuples se rencontrent, ils se partagent les gens, et y tenir coûte plus aux deux. Avec les villages, le
+  **savoir-faire** (chasse, agriculture, pêche, chaque métier) grandit doucement quand il faut produire plus ; trop
+  produire sans acheteurs mène à la **surproduction**, puis à l'effondrement du commerce chez vos partenaires.
 - Les **chefs des autres peuples** ont chacun leur **approche** : conquérant, protecteur, marchand, paisible,
   méfiant, aux abois (ou, s'ils sont tributaires, soumis ou rétifs). Elle vient de leur caractère et de la situation
   de leur pays, change avec elle, et décide de leurs raids, de leurs tributs, de leurs dons, et de ce qu'ils

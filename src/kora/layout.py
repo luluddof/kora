@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 
-from src.kora import glisse, numbers, points, tech, tree_graph
+from src.kora import glisse, numbers, points, rive, tech, tree_graph
 from src.kora.globe import DIST_FAR, FOCUS_ZOOM, hex_to_globe_screen, limb_radius, point_to_globe_screen, zoom_from_dist
 from src.kora.log import FILTER_ALL, LogKind
 from src.kora.types import Hex, OrderKind
@@ -1411,6 +1411,8 @@ def band_screen_positions(state, yaw, pitch, roll, gcx, gcy, focal, dist) -> dic
     held = glisse.held(state)
     then = glisse.shown_ids(state) if held else None
     seen = []
+    case = rive.case_px(state.world, focal, dist)
+    vrais, secs, poses, tailles = {}, {}, {}, {}
     for band in sorted(state.bands.values(), key=lambda b: b.id):
         if then is not None:
             if band.id not in then:
@@ -1423,6 +1425,13 @@ def band_screen_positions(state, yaw, pitch, roll, gcx, gcy, focal, dist) -> dic
         glisse.observe(state, band)
         # Son point (points.py) : n'importe ou, plus le centre d'une case.
         moving, still = glisse.spot(state, band)
+        # Un camp, un village, au bord de l'eau et pas dedans (rive.py, le
+        # style reel ; rien dans l'ancien).
+        part, rc, rr = rive.suivre(state, band.id, moving[0], moving[1], still and (bool(band.village) or shown_heading(state, band) is None))
+        point = moving
+        if part > 0.0:
+            dc, dr = rive.ecart(state, rc, rr, rive.rayon(bool(band.village), band.population, dist), case, dist)
+            moving = (moving[0] + dc * part, moving[1] + dr * part)
         pos = point_to_globe_screen(moving[0], moving[1], state.world, yaw, pitch, roll, gcx, gcy, focal, dist)
         if pos is None:
             continue
@@ -1440,9 +1449,21 @@ def band_screen_positions(state, yaw, pitch, roll, gcx, gcy, focal, dist) -> dic
         radius = band_radius(band.population, dist)
         shift = max(STACK_SHIFT, radius * 1.3)
         out[band.id] = (pos[0] + k * shift, pos[1] + k * shift * 0.45, radius)
+        base = pos if point is moving else point_to_globe_screen(point[0], point[1], state.world, yaw, pitch, roll, gcx, gcy, focal, dist)
+        vrais[band.id], secs[band.id] = (base or pos)[:2], (pos[0], pos[1], radius)
+        poses[band.id] = 1.0 if band.village else part
+        taille = rive.rayon(bool(band.village), band.population, dist) if dist < rive.POINTS else radius + 4.0
+        tailles[band.id] = -taille if band.village else taille
     if not held:
         glisse.keep_shown(state, seen)
     spread = spread_tokens(out, dist <= LABEL_DIST)
+    if rive.actif(state):
+        # Le style reel : ce qui est pose se range du cote ou il est vraiment ;
+        # ce qui marche garde sa place, et glisse vers l'autre en s'arretant.
+        rangs = rive.ecarter(vrais, secs, poses, tailles)
+        for bid, (x, y, radius) in spread.items():
+            q, (gx, gy, _r) = poses[bid], rangs[bid]
+            spread[bid] = (x + (gx - x) * q, y + (gy - y) * q, radius)
     # SUR LE DISQUE, OU PAS DU TOUT (2026-12-08, deuxieme tour : au bord de la
     # planete, le jeton, sa couronne et son nombre flottaient a moitie dans
     # le vide) : un jeton qui deborde du disque (son point a l'horizon, ou

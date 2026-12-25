@@ -37,6 +37,7 @@ from src.kora import (
     units as _units,
     villages,
 )
+from src.kora.look import country_color
 from src.kora.peoples import color_of
 from src.kora.layout import HUD_HEIGHT, backdrop_rect, fight_panel_hit
 from src.kora.render_tech import (
@@ -971,7 +972,7 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
         if yy + 30 > sy + sh - 34:
             break
         o = state.tribes[other]
-        pygame.draw.circle(screen, color_of(o), (sx + 6, yy + 8), 5)
+        pygame.draw.circle(screen, country_color(state, other), (sx + 6, yy + 8), 5)
         far = goods.trade_distance(state, tid, other) > goods.trade_range(state, tid, other)
         theme.text(screen, o.name, r.small, INK, (sx + 18, yy), sw - 20)
         done = goods.summary(state, tid, other)

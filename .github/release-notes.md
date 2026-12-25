@@ -1,6 +1,26 @@
 Des retours, un bug, une idée ? **Le Discord du jeu** : https://discord.gg/94E9w2aest
 
-## Nouveau dans la 0.38 : un peuple qui naît, vieillit et s'en va
+## Nouveau dans la 0.39 : un monde plus vrai, des pays qui coulent
+
+- **Une carte réaliste.** Chaque planète a son vrai relief : montagnes, vallées creusées par l'eau, plages, fonds marins.
+  L'herbe jaunit, la forêt change de couleur, la neige tombe et fond. L'inconnu est caché sous des nuages.
+- **On voit vos gens.** Une bande, un camp, un village, une troupe : de petites scènes éclairées comme la carte. Un
+  village grandit avec ses habitants, sa fumée monte, la neige se pose sur ses toits.
+- **Votre pays coule, sans cases.** Son influence part de vos gens, suit l'eau, les vallées et les chemins, s'arrête aux
+  montagnes et aux fleuves, et change un peu chaque mois. Son bord glisse. Là où deux peuples se partagent une terre, on
+  voit des rayures.
+- **Une ligne dit où en est votre pays** : « Votre pays : 139 lieues carrées », sa tendance et sa cause. Sa bulle dit où
+  envoyer un clan pour l'agrandir, en combien de temps, et ce que ce clan en pensera.
+- **Un clan qui part emmène sa terre**, et le jeu le dit. Avant d'envoyer un clan trop loin, une bulle prévient :
+  « Trop loin d'Anmae : attachement 70 → 14, départ en 12 mois ».
+- **Un peuple garde sa couleur.** Elle change seulement s'il change de suzerain, et le Journal le dit. Deux voisins ont
+  des couleurs qui se distinguent, et le nom d'un pays s'écrit chez lui.
+- **Cliquer sur un nom choisit** la bande ou le village. *Scinder* coupe vraiment le clan en deux.
+- Votre ordinateur est trop lent pour cette carte ? Le jeu le mesure et reprend seul l'ancienne. Dans les *Réglages*, on
+  peut aussi arrêter le mouvement de l'eau et des nuages.
+- Vos anciennes parties s'ouvrent : leurs pays prennent tout de suite les nouvelles formes.
+
+## Dans la 0.38 : un peuple qui naît, vieillit et s'en va
 
 - **Vos gens ont un âge.** Une année les fait vieillir d'un an : des enfants naissent et grandissent, on meurt petit,
   malade ou vieux. Le monde ne double plus en trois ans : comptez environ 2 000 personnes sur la planète à l'an 10,

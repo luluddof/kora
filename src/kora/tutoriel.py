@@ -301,7 +301,7 @@ STEPS = (
     Step(
         "cartes", "Les cartes",
         "Le petit bouton en bas à gauche change ce que montre la planète : le relief, l'influence de "
-        "chaque peuple, les ressources, plus tard le commerce et les suzerains.",
+        "chaque peuple (elle part de ses gens, suit l'eau et les chemins, s'arrête aux montagnes), les ressources, plus tard le commerce et les suzerains.",
         "Choisissez une autre carte (ce bouton, ou les touches Z et R).",
         _other_map,
         "carte",

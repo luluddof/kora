@@ -15,7 +15,7 @@ import pygame
 
 from src.kora import francais
 from src.kora import battle, fenetres, points, theme
-from src.kora.peoples import color_of
+from src.kora.look import country_color
 from src.kora.theme import C
 from src.kora.battle import fighters_now
 from src.kora.vision import is_visible
@@ -81,7 +81,7 @@ def _sides(state, bt):
 def _column(r, state, bt, x, y, w, bands, attacker, mine_side) -> None:
     main = bands[0] if bands else None
     tribe = state.tribes.get(main.tribe_id) if main is not None else None
-    col = color_of(tribe) if tribe is not None else C.cendre
+    col = country_color(state, main.tribe_id) if tribe is not None else C.cendre
     pygame.draw.polygon(r.screen, col, theme.chamfer((x, y + 2, 6, 22), 1))
     who = "Vous" if mine_side else (tribe.name if tribe else "?")
     role = "attaquent" if attacker else "défendent"

@@ -4,7 +4,7 @@ Cache (savoir Fumage et sechage) : des vivres laisses sur une case ; ils
 se gatent lentement, et une bande etrangere qui passe a cote peut les
 trouver.
 Campement (savoir Huttes et campements) : la ou la bande se tient.
-Abri l'hiver, reserve plus grande, ancre de la zone d'influence, lieu de
+Abri l'hiver, reserve plus grande, ancre de l'influence, lieu de
 repli. Des que plus aucune bande du peuple n'y est, il est leve : ce qui
 reste de sa reserve devient une cache (qu'un ennemi peut trouver). C'est
 la graine du village.

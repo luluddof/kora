@@ -525,7 +525,7 @@ def test_no_shown_word_lacks_an_accent_the_game_writes_elsewhere(tmp_path):
     from src.kora import francais
     tool = _accents_tool()
     src = pathlib.Path(events.__file__).parent
-    files = [p for p in sorted(src.glob("*.py")) if p.name not in ("francais.py", "globe_gpu.py")]
+    files = [p for p in sorted(src.glob("*.py")) if p.name not in ("francais.py", "globe_gpu.py", "reel_gl.py", "nappe_gl.py")]
     assert tool.suspects(files) == [], tool.suspects(files)[:10]
     # Les mots fautifs en morceaux : tools/accents.py, passe sur les tests,
     # ne doit pas les corriger ici.

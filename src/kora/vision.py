@@ -44,7 +44,7 @@ class PlayerVision:
     key: tuple | None = None
     # La memoire du brouillard (memory.py) : les lieux tels qu'on les a vus
     # (id -> [q, r, genre, peuple, palissade, suzerain]), les zones ((col, ligne) ->
-    # [peuple, influence]) ; mem_gen change quand elle change.
+    # [peuple, sa part, peuple, sa part...]) ; mem_gen change quand elle change.
     sites: dict = field(default_factory=dict)
     zones: dict = field(default_factory=dict)
     mem_gen: int = 0

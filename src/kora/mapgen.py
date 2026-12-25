@@ -606,6 +606,9 @@ def _generate(seed: int, width: int, height: int, v2: bool = True):
     climate = {
         "temp": temp, "wet": rain / max(1e-6, mid), "flow": flow, "p": p, "lat": lat,
         "rivers": rivers, "hgt": hgt, "uplift": uplift, "rough": rough, "lake": lake,
+        # Le relief sans la coupe du niveau de la mer (les fonds marins) :
+        # tools/cuire_relief.py.
+        "elev": elev - sea,
     }
     return grid, climate
 

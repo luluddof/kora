@@ -248,7 +248,13 @@ def pointer() -> tuple:
 # ouverte : seule (sa derniere semaine, la suivante d'une chaine), par une
 # touche (E, T, J...), ou par un clic ailleurs qui l'ouvre sous la souris
 # (l'alerte « Aucun savoir à l'étude » ouvre l'arbre par-dessus elle).
+# MAIS UNE FENETRE QU'ON A EU LE TEMPS DE VOIR SE CLIQUE (2026-12-24 : l'arbre
+# ouvert par T, la souris deja sur « Apprendre » ; le clic, onze secondes plus
+# tard, etait refuse, et un an et demi de recherche perdu) : STILL_SEEN
+# secondes a l'ecran, et la garde tombe. Ici seulement (une fenetre, un menu,
+# la fiche) ; une carte ouverte seule a la sienne (Play.event_still_click).
 STILL_PX = 6
+STILL_SEEN = 1.0
 # Une fenetre absente de l'ecran depuis tant de secondes, revenue : ouverte
 # de nouveau (place).
 STILL_GONE = 0.25
@@ -257,7 +263,8 @@ STILL_NOTE = "Ouverte sous la souris : bougez-la un peu pour choisir."
 # elle (Play.still_start : un second clic sur « Continuer » aurait fait
 # marcher la bande choisie, ou pris l'alerte dessous).
 STILL_NOTES = {"start": "La partie s'est ouverte sous la souris : bougez-la un peu pour jouer."}
-# cle -> [(x, y) de la souris a l'ouverture, la boite (x, y, w, h) ou None]
+# cle -> [(x, y) de la souris a l'ouverture, la boite (x, y, w, h) ou None,
+# l'instant de l'ouverture (_now)]
 _STILL: dict = {}
 # cle -> l'instant ou la fenetre a ete dessinee la derniere fois (place).
 _SEEN: dict = {}
@@ -295,7 +302,7 @@ def hold_still(key: str, pos=None, box=None) -> None:
     at = tuple(pos) if pos is not None else tuple(pygame.mouse.get_pos())
     if box is not None and not _inside(box, *at):
         return
-    _STILL[key] = [at, tuple(box) if box is not None else None]
+    _STILL[key] = [at, tuple(box) if box is not None else None, _now()]
     theme.hold_tips(at, STILL_PX)
 
 
@@ -305,12 +312,13 @@ def _moved(at, x: float, y: float) -> bool:
 
 def still(key: str, pos=None) -> bool:
     """`key` attend-il encore que la souris bouge ? Elle s'est eloignee de
-    plus de STILL_PX pixels du point d'ouverture : c'est fini, pour de bon."""
+    plus de STILL_PX pixels du point d'ouverture, ou on a eu le temps de le
+    voir (STILL_SEEN) : c'est fini, pour de bon."""
     held = _STILL.get(key)
     if held is None:
         return False
     x, y = pos if pos is not None else pygame.mouse.get_pos()
-    if _moved(held[0], x, y):
+    if _moved(held[0], x, y) or _now() - held[2] > STILL_SEEN:
         _STILL.pop(key, None)
         return False
     return True
@@ -332,8 +340,8 @@ def still_box(x: float, y: float) -> str | None:
     mx, my = pygame.mouse.get_pos()
     now = _now()
     for key in list(_STILL):
-        at, box = _STILL[key]
-        if _moved(at, mx, my) or (key in _SEEN and now - _SEEN[key] > STILL_GONE):
+        at, box, opened = _STILL[key]
+        if _moved(at, mx, my) or now - opened > STILL_SEEN or (key in _SEEN and now - _SEEN[key] > STILL_GONE):
             _STILL.pop(key, None)
             continue
         if box is None or _inside(box, x, y):

@@ -100,6 +100,15 @@ def cell_of(world, u: int, v: int) -> Hex:
     return offset_to_axial(c, r)
 
 
+def largeur(width: int, height: int, row: float) -> float:
+    """SUR LA PLANETE : la vraie largeur d'une colonne a cette rangee, en
+    hauteurs de rangee. La carte deroule une boule : une rangee est partout
+    aussi haute, une colonne se resserre vers les poles (a 40 degres, trois
+    quarts de sa largeur de l'equateur). Arrondie : la meme sur chaque
+    machine."""
+    return round(2.0 * (height - 1) / width * max(0.0, math.sin(math.pi * row / (height - 1))), 4)
+
+
 def delta(world, a: tuple[int, int], b: tuple[int, int]) -> tuple[int, int]:
     """b - a, le plus court autour du monde."""
     du = b[0] - a[0]
@@ -494,6 +503,12 @@ class _Walker:
         self.path = list(path)
         self.fu, self.fv = point if point is not None else (-1, -1)
         self.aim_u, self.aim_v = aim if aim is not None else (-1, -1)
+
+
+def straight(world, start, path, water_ok: bool = False, costs=None) -> list:
+    """Le trajet redresse (route) d'une unite quelconque qui suivrait ce
+    chemin depuis le centre de `start` : des points fins."""
+    return route(world, _Walker(world.canonicalize(start) or start, path, None, None), water_ok, costs)
 
 
 def weeks_along(world, start, path, budget: int, water_ok, costs, point=None, aim=None) -> int:

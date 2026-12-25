@@ -261,6 +261,18 @@ def test_a_window_opening_under_a_still_mouse_lights_nothing(monkeypatch):
     pygame.mouse.set_pos((at[0] + 12, at[1]))
     _frames(play, 2)
     assert fenetres.pointer() != fenetres.FAR, "la souris bougée : elle vise"
+    # Fermee, rouverte, et regardee une seconde sans bouger : on l'a vue, le
+    # clic est pour elle (2026-12-24 : « Apprendre » refuse onze secondes apres).
+    play.side_panel = None
+    _frames(play, 3)
+    clock[0] += 1.0
+    pygame.mouse.set_pos(at)
+    play.side_panel = "tribu"
+    _frames(play, 3)
+    assert fenetres.still_click(at), "rouverte à l'instant"
+    clock[0] += fenetres.STILL_SEEN + 0.1
+    _frames(play, 2)
+    assert not fenetres.still_click(at) and fenetres.pointer() != fenetres.FAR, "vue depuis une seconde : le clic vise"
 
 
 def test_the_game_opening_under_a_still_mouse_lights_no_alert_and_takes_no_click():

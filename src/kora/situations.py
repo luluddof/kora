@@ -2492,20 +2492,15 @@ def _where(world, band, land) -> str:
     return f"au repère ({francais.lieues(land['lieues'])} {land['cap']}, {weeks} de marche{cost})"
 
 
-def _apart_cost(state, b, lands) -> str:
-    """CE QUE S'ELOIGNER DU VILLAGE COUTE A UN CLAN (2026-12-22, le quatrieme
-    testeur : le conseil suivi, l'attachement tombe de 65 a 21 et les deux
-    moities s'en vont ; rien ne l'avait dit) : ce que chiefs.heart_away
-    ajoute, un repere hors de portee d'un village (villages.NEAR). ""  sinon."""
-    if not chiefs.gains_autonomy(state, b) or not villages.nearest_village(state, b, villages.NEAR):
-        return ""
-    world = state.world
-    homes = [s for s in state.sites.values() if s.kind == "village" and s.tribe_id == b.tribe_id]
-    if all(any(hex_distance_wrapped(land["hex"], s.hex, world.width, world.wrap_x) <= villages.NEAR for s in homes) for land in lands):
-        return ""
-    weeks = max(0, state.tick_count - chiefs.apart_since(state, b))
-    lost = chiefs.heart_away(weeks, False) - chiefs.heart_away(weeks, True)
-    return f" ; loin du village, attachement −{lost:.0f}" if lost >= 1 else ""
+def _apart_cost(state, b, lands, more: int = 0) -> str:
+    """CE QUE S'ELOIGNER COUTE A UN CLAN (2026-12-22, le quatrieme testeur : le
+    conseil suivi, l'attachement tombe de 65 a 21 et les deux moities s'en
+    vont ; rien ne l'avait dit) : le repere qui l'eloigne le plus, les mots et
+    les nombres de la bulle du lieu (chiefs.far_words ; 2026-12-25 : elle ne
+    disait que l'ecart au village, « attachement −44 », ni ou il tomberait, ni
+    le depart). more : les clans de plus d'une scission. "" : aucun."""
+    said = [(chiefs.lives_at(state, b, land["hex"], more)["then"], chiefs.far_words(state, b, land["hex"], more)) for land in lands]
+    return min(((then, f" ; {text}") for then, text in said if text), default=(0.0, ""))[1]
 
 
 def _land_tip(state, b, land) -> dict:
@@ -2523,6 +2518,7 @@ def _land_tip(state, b, land) -> dict:
         kind = "lieu"
     goes = f"ramenez-{it} {where}" if land.get("site") else f"menez-{it} au repère"
     return {"kind": kind, "icon": "camp" if kind == "site" else "pas", "marks": [mark], "put": [walker], "land": land,
+            "gain": f"{she} y passerait l'hiver{_apart_cost(state, b, [land])}",
             "text": text, "short": f"Au repère : {weeks}",
             "line": f"{goes} ({francais.lieues(land['lieues'])} {land['cap']}, {weeks})"}
 
@@ -2675,7 +2671,8 @@ def _split_words(state, b, it: str, halves, one, fates: dict, subs: dict) -> dic
         end = "celle qui part passerait l'hiver" if tight else "les deux passeraient l'hiver"
         short = "Scinder : une moitié à chaque repère" if len(lands) > 1 else "Scinder : une moitié au repère"
         line = f"scindez-{it} : une moitié au repère" + (", l'autre à l'autre" if len(lands) > 1 else ", l'autre reste ici")
-        return {"text": f"scindez-{it} : {', '.join(parts)} ; {end}{_apart_cost(state, b, lands)}", "short": short, "line": line}
+        gain = f"{end}{_apart_cost(state, b, lands, 1)}"
+        return {"text": f"scindez-{it} : {', '.join(parts)} ; {gain}", "gain": gain, "short": short, "line": line}
     # SCINDER EN TROIS OU EN QUATRE : les moities a scinder encore d'abord.
     parts = []
     groups = 0
@@ -2694,8 +2691,10 @@ def _split_words(state, b, it: str, halves, one, fates: dict, subs: dict) -> dic
     away = [f for f in [fates[i] for i in order if i not in subs] + [f for sub in subs.values() for f in sub["fates"]] if isinstance(f, dict)]
     stays = any(fates[i] in ("reste", "limite") for i in order if i not in subs) or any(
         f in ("reste", "limite") for sub in subs.values() for f in sub["fates"])
+    gain = f"{end}{_apart_cost(state, b, away, groups - 1)}"
     return {
-        "text": f"scindez-{it} en {word} (Scinder, puis Scinder encore {again}) : {', '.join(parts)} ; {end}{_apart_cost(state, b, away)}",
+        "text": f"scindez-{it} en {word} (Scinder, puis Scinder encore {again}) : {', '.join(parts)} ; {gain}",
+        "gain": gain,
         "short": f"Scinder en {word} : " + (f"{many} repères" if many > 1 else "un repère"),
         "line": f"scindez-{it} en {word} : " + ("une part à chaque repère" if many > 1 else "une part au repère") + (", une reste ici" if stays else ""),
     }

@@ -74,7 +74,7 @@ def test_a_shared_war_keeps_the_alliance_alive():
 
 def test_disputed_land_gives_the_crowded_people_a_motive():
     st = _three()
-    st.overlap = {(1, 2): casus.LAND_CELLS + 3}
+    st.overlap = {(1, 2): casus.LAND_SHARED + 3}
     casus._land_claims(st)
     assert guerre.casus_of(st, 1, 2) == "Terres disputées" and not guerre.casus_of(st, 2, 1)
     v = diplo.evaluate(st, 1, 2, "guerre")

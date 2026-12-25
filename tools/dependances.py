@@ -22,6 +22,8 @@ SRC = ROOT / "src" / "kora"
 PRESENTATION = {
     "app", "partie", "partie_carte", "partie_ecrans", "tutoriel", "render", "theme", "look", "globe", "globe_draw", "screens",
     "layout", "tree_graph", "music", "glisse", "objectifs", "cadence", "globe_gpu", "lexique", "fenetres", "nouvelles",
+    "figures", "render_gens", "rive",
+    "reel", "reel_eau", "reel_gl", "nappe", "nappe_gl", "influence_dite",
 }
 
 # LES ETAGES, du plus bas au plus haut. Un module n'importe en tete que des
@@ -42,7 +44,7 @@ LAYERS = (
     # 5. LES SYSTEMES : ils se parlent entre eux (en tete s'il n'y a pas de
     #    cercle, sinon dans la fonction), de preference par systems.py
     (
-        "learning", "bands", "chiefs", "sites", "influence", "production", "diplo", "guerre", "goods", "money", "approach",
+        "learning", "bands", "chiefs", "sites", "influence", "terres", "production", "diplo", "guerre", "goods", "money", "approach",
         "numbers", "laws", "chiefdom", "confed", "memory", "draws", "turning", "villages", "batiments", "troupes", "battle", "siege", "ravage", "ost", "grain", "casus", "situations", "events", "decisions",
         "releve", "events_data", "familles", "annees",
     ),

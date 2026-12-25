@@ -636,7 +636,7 @@ def test_your_own_zone_in_the_fog_says_you():
     assert not is_visible(st, h, me)
     vis.zones[st.world._index(h)] = [me, 5.0]
     info = sim.hex_inspect(st, h)
-    assert info["zone"] == ["Influence : Vous (à votre dernière visite)"], info["zone"]
+    assert info["zone"] == ["Influence : vous (à votre dernière visite)"], info["zone"]
 
 
 def test_the_event_card_says_which_choice_will_be_made():

@@ -5,7 +5,9 @@ carte montre le monde tel qu'il l'a laisse :
   - les lieux (villages, campements, caches) qu'il sait exister, a la
     couleur du peuple qui les tenait (et de son suzerain d'alors) ; un village pris, brule ou abandonne
     depuis reste tel qu'il l'a vu jusqu'a ce qu'il revienne ;
-  - les zones d'influence, telles qu'il les a vues.
+  - les zones d'influence, telles qu'il les a vues : LA PART DE CHACUN
+    (2026-12-22 : le plus present seul donnait un bord en marches a la nappe
+    d'influence, nappe.py, et cachait les lieux partages).
 La memoire ne change que sous ses yeux (update, chaque semaine, apres la
 vue : sim._week). Elle vit dans sa vue (vision.PlayerVision : sites, zones,
 mem_gen) et se sauve avec elle (persist). Elle ne change rien a la partie.
@@ -14,10 +16,11 @@ N'importe pas pygame.
 
 from __future__ import annotations
 
-from src.kora import chiefdom, influence
+from src.kora import chiefdom
 from src.kora.gamestate import humans
 from src.kora.types import Hex
 from src.kora.vision import vision_of
+from src.kora.world import offset_to_axial
 from src.kora import points
 
 KINDS = ("village", "camp", "cache")
@@ -37,6 +40,22 @@ def point(entry) -> tuple[int, int]:
     if len(entry) >= 8 and entry[6] >= 0 and entry[7] >= 0:
         return int(entry[6]), int(entry[7])
     return points.center(Hex(entry[0], entry[1]))
+
+
+# Une part plus petite que cela ne se retient pas.
+PART_MIN = 0.02
+
+
+def parts(cell: dict) -> list:
+    """Ce qu'on retient d'un lieu : [peuple, part, peuple, part...], le plus
+    present d'abord (ses deux premiers : ce que retenait la memoire d'avant)."""
+    if len(cell) == 1:
+        ((t, v),) = cell.items()
+        return [t, round(v, 2)] if v >= PART_MIN else []
+    out: list = []
+    for v, t in sorted((-v, t) for t, v in cell.items() if v >= PART_MIN):
+        out += (t, round(-v, 2))
+    return out
 
 
 def update(state, cells=None) -> None:
@@ -67,9 +86,9 @@ def update(state, cells=None) -> None:
             idx = world._index(h)
             if idx is None:
                 continue
-            tid_, value = influence.dominant(world, h)
-            if tid_ and value >= influence.ZONE_MIN:
-                entry = [tid_, round(value, 2)]
+            cell = world._influence.get(idx)
+            entry = parts(cell) if cell else None
+            if entry:
                 if vis.zones.get(idx) != entry:
                     vis.zones[idx] = entry
                     changed = True
@@ -86,6 +105,26 @@ def seed(state) -> None:
         vis = vision_of(state, tid)
         if vis is not None and vis.explored and not vis.sites and not vis.zones:
             update(state, vis.explored)
+
+
+def redessiner(state) -> None:
+    """Une partie d'avant l'influence qui coule (influence.depart) : les pays
+    qu'il connait gardaient dans sa memoire leur ancienne carte en cases. Les
+    memes pays, tels que la regle les dessine, la ou il a explore ; aucun
+    peuple de plus."""
+    world = state.world
+    for tid in humans(state):
+        vis = vision_of(state, tid)
+        if vis is None or not vis.zones:
+            continue
+        known = {int(t) for entry in vis.zones.values() for t in entry[::2]}
+        zones = {}
+        for (col, row), cell in world._influence.items():
+            entry = parts({t: v for t, v in cell.items() if t in known})
+            if entry and offset_to_axial(col, row) in vis.explored:
+                zones[col, row] = entry
+        vis.zones = dict(sorted(zones.items()))
+        vis.mem_gen += 1
 
 
 def site_at(state, h, tid: int):

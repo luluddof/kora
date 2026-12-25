@@ -43,7 +43,7 @@ from src.kora.ai_war import (
     unsafe_spots,
     wins,
 )
-from src.kora import annees, approach, chiefdom, chiefs, diplo, goods, ost, places, ravage, siege, sites, situations, systems, villages
+from src.kora import annees, approach, chiefdom, chiefs, diplo, goods, influence, ost, places, ravage, siege, sites, situations, systems, villages
 from src.kora.peoples import culture_of
 from src.kora.battle import band_force, band_quality, defense_force
 from src.kora.bands import (
@@ -195,11 +195,26 @@ def _pick_hex_steps(
         liking = val - food_production(
             state.world, h, state.world.hex_season(h), herd=herd, bonus=know
         )
-        refined.append((_site_food(state, band, h, herd, know) + liking * 4, h))
+        refined.append((_site_food(state, band, h, herd, know) + liking * 4 + _pays_bonus(state, band, h), h))
     refined.sort(key=lambda it: it[0], reverse=True)
     best = refined[0][0]
     pool = [h for val, h in refined[:6] if val >= best - 2.0]
     return state.rng.choice(pool)
+
+
+# CAMPER POUR SON PAYS (influence.py) : a nourriture presque egale, une bande
+# de l'IA prefere le bord de ses terres (ou un clan installe les etend, relie
+# aux siens) et evite d'aller vivre chez un autre peuple.
+AI_BORD = 1.5
+AI_CHEZ_EUX = 3.0
+
+
+def _pays_bonus(state: GameState, band: Band, h) -> float:
+    here = influence.parts_au_point(state.world, points.center(h))
+    mine = here.get(band.tribe_id, 0.0)
+    if any(v > mine and v >= influence.ZONE_MIN for v in here.values()):
+        return -AI_CHEZ_EUX
+    return AI_BORD if influence.ZONE_MIN / 2 <= mine < influence.CORE_MIN else 0.0
 
 
 def _site_food(state: GameState, band: Band, h, herd: bool, know=None) -> float:

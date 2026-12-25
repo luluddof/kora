@@ -397,6 +397,10 @@ def test_mid_week_the_token_the_card_the_hover_and_the_tribe_say_the_same_people
             rows.append(text)
         return real_row(r, font, text, *args, **kwargs)
 
+    # En figures (2026-12-22) : le nombre est sur une plaque (figures.etiquette).
+    from src.kora import figures
+    plate = figures.etiquette
+    monkeypatch.setattr(figures, "etiquette", lambda number, *args, **kwargs: (drawn.append(number), plate(number, *args, **kwargs))[1])
     monkeypatch.setattr(render.Renderer, "_outlined_text", spy)
     monkeypatch.setattr(render_panels, "_text", spy_row)
     st, play, band = _autumn()

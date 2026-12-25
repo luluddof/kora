@@ -77,6 +77,19 @@ def set_pace(state, paces: dict | None) -> None:
     _books(state)[2]["paces"] = paces
 
 
+def week_seconds(state) -> float:
+    """La duree d'une semaine a l'ecran, a la vitesse choisie (meme en pause :
+    ce qui glisse attend la relance) ; son pas vrai quand elle ne tient pas
+    celui qu'elle veut (set_pace). Les unites et la nappe (nappe.py) glissent
+    au meme pas."""
+    speed = getattr(state.clock, "speed", None)
+    rate = WEEKS_PER_SECOND.get(speed, 2) if speed is not None else state.clock.ticks_per_second()
+    got = (_books(state)[2].get("paces") or {}).get(speed)
+    if got is not None and 0 < got < rate:
+        rate = got
+    return min(MAX_SECONDS, 1.0 / rate) if rate > 0 else 0.4
+
+
 def held(state) -> bool:
     """L'ecran dessine une semaine pas encore montree : son pas (state
     "_mid_step", sim.TickRunner) ou son image qui se prend (state
@@ -205,12 +218,7 @@ def observe(state, band, now: float | None = None) -> None:
             # La duree d'une semaine a la vitesse choisie, meme en pause (le
             # glissement attend la relance : _moment) : son pas VRAI quand
             # elle ne tient pas celui qu'elle veut (set_pace).
-            speed = getattr(state.clock, "speed", None)
-            rate = WEEKS_PER_SECOND.get(speed, 2) if speed is not None else state.clock.ticks_per_second()
-            got = (_books(state)[2].get("paces") or {}).get(speed)
-            if got is not None and 0 < got < rate:
-                rate = got
-            dur = min(MAX_SECONDS, 1.0 / rate) if rate > 0 else 0.4
+            dur = week_seconds(state)
             now = _moment(state, now)
             curve = smooth(_points(world, trail))
             going = glides.get(key)

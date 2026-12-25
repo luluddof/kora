@@ -98,9 +98,8 @@ def sync_digest(state) -> str:
     data["clock"] = clock
     # Ce qui vient d'ensembles (cases explorees, terres qui se refont...) n'a
     # pas d'ordre : une partie rechargee les range autrement. On trie.
-    for key in ("explored", "exhaustion", "influence", "pressure", "overlap"):
+    for key in ("explored", "exhaustion", "pressure", "overlap"):
         data[key] = sorted(data.get(key, []), key=lambda it: (it[0], it[1]))
-    data["presence"] = sorted([tid, sorted(spots)] for tid, spots in data.get("presence", []))
     for _tid, pov in data.get("povs", []):
         pov["explored"] = sorted(pov.get("explored", []))
     text = json.dumps(data, sort_keys=True, separators=(",", ":"), default=str)

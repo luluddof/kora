@@ -27,7 +27,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 import pygame
 
-from src.kora import events, fenetres, layout, theme
+from src.kora import events, fenetres, figures, layout, theme
 from test_corrections_testeur import W, H, _frames
 from test_donnees_et_etiquettes import _pawn, _pawn_at, _two_bands
 
@@ -89,9 +89,14 @@ def test_the_band_card_never_moves_whatever_happens():
 
 
 def _band_color_near(r, play, band, pawn):
-    """Le pixel au centre du jeton a-t-il la couleur du peuple ?"""
+    """Le pixel au centre du jeton a-t-il la couleur du peuple ? (En figures,
+    2026-12-22 : un pixel des etoffes ou de l'anneau, autour de ce centre ; au
+    centre meme, il y a des tentes.)"""
     color = r._people_color(play.state, band.tribe_id)
-    got = r.screen.get_at((int(pawn[0]), int(pawn[1])))[:3]
+    x, y = int(pawn[0]), int(pawn[1])
+    around = [(dx, dy) for dx in range(-30, 31) for dy in range(-30, 31)] if figures.actif() else [(0, 0)]
+    pixels = [r.screen.get_at((x + dx, y + dy))[:3] for dx, dy in around if r.screen.get_rect().collidepoint(x + dx, y + dy)]
+    got = min(pixels, key=lambda p: sum(abs(a - b) for a, b in zip(p, color[:3])))
     return sum(abs(a - b) for a, b in zip(got, color[:3])) < 60, got, color
 
 

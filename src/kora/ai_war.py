@@ -81,7 +81,7 @@ def odds_at(state: GameState, band: Band, prey: Band) -> tuple[float, str]:
     l'IA le compte (wins) : la force la ou le combat aura lieu, avec les
     renforts et le moral, contre la defense de la proie (abri, renforts,
     moral). (rapport, mot)."""
-    morale, _parts = battle.start_morale(state, band, attacker=True, h=prey.position)
+    morale, _parts = battle.start_morale(state, band, attacker=True, h=prey.position, spot=prey)
     mine = force_at(state, [band], prey.position, prey.tribe_id) * min(1.1, morale / battle.MORALE_BASE)
     ratio = mine / max(0.1, defense_force(state, prey, band.tribe_id))
     if ratio >= 2.0:
@@ -98,7 +98,7 @@ def odds_at(state: GameState, band: Band, prey: Band) -> tuple[float, str]:
 def wins(state: GameState, bands: list[Band], prey: Band, edge: float = AI_RAID_EDGE) -> bool:
     # Moral de l'attaquant (battle.py) : des affames ou des etrangers au
     # pays se battent moins bien ; une troupe, mieux.
-    morale, _parts = battle.start_morale(state, bands[0], attacker=True, h=prey.position)
+    morale, _parts = battle.start_morale(state, bands[0], attacker=True, h=prey.position, spot=prey)
     # Prudente : un bon moral ne lui fait pas oublier sa marge.
     mine = force_at(state, bands, prey.position, prey.tribe_id) * min(1.1, morale / battle.MORALE_BASE)
     return mine > edge * defense_force(state, prey, bands[0].tribe_id)

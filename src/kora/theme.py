@@ -71,6 +71,10 @@ FONT_FILES = {
     "sans-black": "AlegreyaSans-ExtraBold.ttf",
     "sans-italic": "AlegreyaSans-Italic.ttf",
     "sans-medium-italic": "AlegreyaSans-MediumItalic.ttf",
+    # Les memes lettres, avec leurs chiffres DROITS (tous de la hauteur d'une
+    # capitale) : les nombres de la carte (figures.etiquette).
+    "chiffres": "KoraChiffres-Bold.ttf",
+    "chiffres-gras": "KoraChiffres-ExtraBold.ttf",
 }
 # role -> (police, taille) : l'echelle de la charte (section 3).
 ROLES = {
@@ -947,7 +951,7 @@ def glue(words: list[str]) -> list[str]:
     out: list[str] = []
     for word in words:
         if out and word and (word.startswith(GLUE_BEFORE) or out[-1].endswith("«")
-                             or (word in UNITS and out[-1][-1:].isdigit())):
+                             or (word.rstrip("),;") in UNITS and out[-1][-1:].isdigit())):
             out[-1] += " " + word
         else:
             out.append(word)
@@ -1699,11 +1703,20 @@ def fit_clauses(font, text: str, width: int) -> str:
     text = text.strip()
     while font.size(text)[0] > width:
         body = text.rstrip(" .")
-        cut = max(body.rfind(", "), body.rfind(" ("), body.rfind(" ; "))
+        cut = max(_cut_at(body, mark) for mark in (", ", " (", " ; "))
         if cut <= 0:
             return fit(font, text, width)
         text = body[:cut].rstrip(" ,;:") + "."
     return text
+
+
+def _cut_at(body: str, mark: str) -> int:
+    """La derniere place de `mark` ou l'on peut couper cette phrase : hors
+    d'une parenthese ouverte (-1 : aucune)."""
+    cut = body.rfind(mark)
+    while cut > 0 and body.count("(", 0, cut) > body.count(")", 0, cut):
+        cut = body.rfind(mark, 0, cut)
+    return cut
 
 
 def fit_wrap(font, text: str, width: int, rows: int = 2) -> list[str]:
@@ -1716,8 +1729,10 @@ def fit_wrap(font, text: str, width: int, rows: int = 2) -> list[str]:
         lines = wrap(font, text, width)
         if len(lines) <= rows:
             return lines
+        # (jamais dans une parenthese ouverte : 2026-12-25, le deuxieme joueur
+        # neuf : « scindez-le en quatre (Scinder. »)
         body = text.rstrip(" .")
-        cut = max(body.rfind(mark) for mark in (", ", " (", " ; ", ". "))
+        cut = max(_cut_at(body, mark) for mark in (", ", " (", " ; ", ". "))
         if cut <= 0:
             return lines[: rows - 1] + [fit(font, " ".join(lines[rows - 1:]), width)]
         text = body[:cut].rstrip(" ,;:.") + "."

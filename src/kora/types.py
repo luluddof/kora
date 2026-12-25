@@ -156,9 +156,12 @@ class Band:
     autonomy: float = 0.0
     waits_since: int = -1
     apart: int = -1
+    # La semaine depuis laquelle ce clan vit hors des terres qui touchent un
+    # village des siens (influence._tournants ; -1 : il y est).
+    isole: int = -1
     # La semaine ou ce clan est ne d'une scission (chiefs.on_split ; -1 : un
     # clan du debut, ou d'une ancienne partie) : « vit à l'écart du village
-    # depuis 6 mois », pas depuis l'age de son pere (chiefs.apart_words).
+    # depuis 6 mois », pas depuis l'age de son pere (chiefs._apart_parts).
     born: int = -1
     # QUI SONT SES GENS (population.py, la seule porte) : combien par age
     # (males[a], females[a] : ceux de a ans, donc nes la meme annee) ; vides :

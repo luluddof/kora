@@ -237,8 +237,7 @@ class World:
             [1.0 for _ in range(self.width)] for _ in range(self.height)
         ]
         self._influence: dict[tuple[int, int], dict[int, float]] = {}
-        self._influence_cells: set[tuple[int, int]] = set()
-        # Compteur de mises a jour de la zone d'influence (cache du rendu).
+        # Compteur des cartes de l'influence, une par mois (cache du rendu).
         self._influence_gen = 0
         # Ressources du pays : nom -> octets 0..255 (voir resources.py) ;
         # _rich : bonus de collecte de chaque case (vide sans ressources).
@@ -618,31 +617,6 @@ class World:
         if not cell:
             return 0.0
         return cell.get(tribe_id, 0.0)
-
-    def add_influence(self, h: Hex, tribe_id: int, delta: float) -> None:
-        idx = self._index(h)
-        if idx is None:
-            return
-        cell = self._influence.setdefault(idx, {})
-        cell[tribe_id] = min(1.0, cell.get(tribe_id, 0.0) + delta)
-        self._influence_cells.add(idx)
-
-    def scale_all_influence(self, factor: float) -> None:
-        empty: list[tuple[int, int]] = []
-        for key in list(self._influence_cells):
-            cell = self._influence.get(key)
-            if not cell:
-                empty.append(key)
-                continue
-            for tid in list(cell):
-                cell[tid] *= factor
-                if cell[tid] < 0.0001:
-                    del cell[tid]
-            if not cell:
-                empty.append(key)
-        for key in empty:
-            self._influence.pop(key, None)
-            self._influence_cells.discard(key)
 
     def hex_season(self, h: Hex) -> Season:
         idx = self._index(h)

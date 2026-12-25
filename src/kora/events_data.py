@@ -371,7 +371,7 @@ EVENTS: dict[str, Event] = {
         Event(
             "clan_depart",
             "Un clan veut son village",
-            "Le clan de {leader} ({pop} personnes) vit hors de vos villages depuis {depuis}. Il veut fonder le sien.",
+            "Le clan de {leader} ({pop} personnes) vit hors de vos villages : {depuis}. Il veut fonder le sien.",
             trigger="clan_depart",
             mood="peuple",
             deadline=10,

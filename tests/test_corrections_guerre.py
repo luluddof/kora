@@ -254,7 +254,6 @@ def _norm(st) -> dict:
     d.pop("view", None)
     for key in _SETS:
         d[key] = sorted(d.get(key, []), key=json.dumps)
-    d["presence"] = sorted([t, sorted(spots)] for t, spots in d.get("presence", []))
     for _t, pov in d.get("povs", []):
         pov["explored"] = sorted(pov.get("explored", []))
     return d

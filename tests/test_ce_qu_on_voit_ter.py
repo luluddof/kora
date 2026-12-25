@@ -120,25 +120,42 @@ def test_a_card_reopened_under_a_still_mouse_waits_for_the_mouse_to_move():
     nouveau (elle s'est decidee d'office). La garde ne durait que 1,5 s. Une
     souris immobile depuis l'ouverture n'a pas vise la carte, quel que soit
     le temps : son bouton ne s'allume pas, le clic ne la touche pas, une
-    nouvelle dit de bouger la souris ; bougee, le clic est pour elle."""
+    nouvelle dit de bouger la souris ; bougee, le clic est pour elle. (Et
+    2026-12-24 : prevenu, il reclique au meme endroit, c'est voulu ; voir le
+    test suivant.)"""
     st, play, band, other = _two_bands()
     uid, at = _card_under_mouse(play, band)
-    for wait in (1.5, 30.0):
-        play.now += wait
-        _frames(play, 3)
-        _still_click(play, at)
-        assert play.ui["event_open"] == uid, f"un clic sans bouger, {wait} s apres : la carte reste"
+    play.now += 30.0
+    _frames(play, 3)
+    _still_click(play, at)
+    assert play.ui["event_open"] == uid, "un clic sans bouger, 30 s apres : la carte reste"
     # DEPUIS LE TOUR 8 QUATER (le testeur A : la nouvelle arrivait a 500
     # pixels de la carte) : une note a la souris, la ou on regarde.
     from src.kora import theme as theme_
     _frames(play, 1)
-    assert theme_.mouse_note_shown() and "bougez" in theme_._NOTE["text"], "une note, à la souris, dit pourquoi"
+    assert theme_.mouse_note_shown() and "Cliquez encore" in theme_._NOTE["text"], "une note, à la souris, dit pourquoi"
     assert theme_._gap(theme_.mouse_note_rect(), *at) <= 40
     # La souris bougee (au-dela de quelques pixels), puis revenue : le clic est pour elle.
     _ev(play, "move", (at[0] + 20, at[1] + 4))
     _frames(play, 2)
     _click(play, at)
     assert play.ui["event_open"] != uid, "la souris bougee : « Plus tard » la ferme"
+
+
+def test_a_second_click_on_a_card_opened_under_the_mouse_is_wanted():
+    """2026-12-24 (le testeur du pays qui coule : un clic voulu, refuse sans
+    qu'il le voie, lui a coute un an et demi de recherche) : le premier clic
+    previent ; le second, au meme endroit, compte (jamais la fin d'un double
+    clic : STILL_AGAIN)."""
+    st, play, band, other = _two_bands()
+    uid, at = _card_under_mouse(play, band)
+    _still_click(play, at)
+    play.now += 0.2
+    _still_click(play, at)
+    assert play.ui["event_open"] == uid, "un double clic : la carte reste"
+    play.now += 0.9
+    _still_click(play, at)
+    assert play.ui["event_open"] != uid, "prevenu, il reclique : c'est voulu"
 
 
 def test_a_card_reopened_under_a_still_mouse_lights_nothing_under_it():
@@ -323,14 +340,14 @@ def test_an_advice_marker_off_screen_is_a_tab_at_the_screen_edge_not_a_marker_on
     l'a pris pour un troisieme repere. Le repere hors de l'ecran est un onglet
     AU BORD DE L'ECRAN, dans sa direction, qui dit ce que fait son clic
     (« Voir le repère ») ; jamais contre la fiche ; un clic mene la camera."""
-    from src.kora import render
+    from src.kora import situations
     from src.kora.world import axial_to_offset, offset_to_axial
     from test_ce_qu_on_voit import _Plan
     st, play, band, other = _two_bands()
     r = play.renderer
     col, row = axial_to_offset(band.position)
     where = offset_to_axial(col, row + 14)
-    monkeypatch.setattr(render, "_situations", _Plan(band.id, where))
+    monkeypatch.setattr(situations, "plan_of", _Plan(band.id, where).plan_of)
     pygame.mouse.set_pos((W // 2 + 300, 160))
     _frames(play, 3)
     box = r.band_hits["box"]

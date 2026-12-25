@@ -53,7 +53,7 @@ from src.kora.globe_draw import (
     hex_screen_px,
     reproject_plan,
 )
-from src.kora import fenetres, globe_gpu
+from src.kora import fenetres, globe_gpu, reel
 from src.kora.log import FILTER_ALL, KIND_RULE, SEASON_FROM, SEASON_THE, GameLog, LogKind, group_repeats, log_span
 from src.kora.places import site_of
 from src.kora.path import travel_weeks
@@ -72,8 +72,10 @@ from src.kora import (
     confed,
     diplo,
     draws,
+    figures,
     goods,
     guerre,
+    influence_dite,
     laws,
     learning,
     look,
@@ -81,12 +83,14 @@ from src.kora import (
     money,
     places,
     render_battle,
+    render_gens,
     render_numbers,
     render_panels,
     render_peuples,
     render_situations,
     render_tech,
     render_village,
+    rive,
     screens,
     tech,
     turning,
@@ -224,6 +228,8 @@ SEASON_FR = {
 
 
 def _draw_camp(surf: pygame.Surface, cx: int, cy: int, color, size: int) -> None:
+    if figures.actif():
+        return render_gens.lieu(surf, "campement", cx, cy - size, color, figures.recul)
     pts = [(cx, cy - size), (cx - size, cy + size * 0.7), (cx + size, cy + size * 0.7)]
     pygame.draw.polygon(surf, color, pts)
     pygame.draw.polygon(surf, (24, 20, 16), pts, 1)
@@ -231,6 +237,8 @@ def _draw_camp(surf: pygame.Surface, cx: int, cy: int, color, size: int) -> None
 
 
 def _draw_cache(surf: pygame.Surface, cx: int, cy: int, color, size: int) -> None:
+    if figures.actif():
+        return render_gens.lieu(surf, "cache", cx, cy - size, color, figures.recul)
     rect = (cx - size, cy - size // 2, size * 2, size + 1)
     pygame.draw.rect(surf, (150, 110, 70), rect, border_radius=2)
     pygame.draw.rect(surf, (40, 28, 18), rect, 1, border_radius=2)
@@ -411,6 +419,7 @@ class Renderer:
         # dessin par le processeur, plus bas, prend le relais).
         self._gpu = None
         self._gpu_key = None
+        self._gpu_beat = 0   # le mouvement deja peint (globe_gpu.GpuGlobe.beat)
         # La cle du fond net (_base) : (vue, planet.base_key()) ; None : a refaire.
         self._layer_key = None
         self._dyn_key = None
@@ -542,6 +551,15 @@ class Renderer:
             self._layer_key = None
         return self._planet
 
+    def nappe_shown(self, state):
+        """La nappe d'influence que la carte montre en ce moment, ou None (un
+        autre mode de carte, la carte sans carte graphique) : ce que la bulle
+        d'un lieu lit (influence_dite)."""
+        planet = self._planet
+        if planet is None or planet.world is not state.world or not planet.zones_on or planet.nappe.key is None:
+            return None
+        return planet.nappe
+
     def _draw_sphere(self, state: GameState, yaw: float, pitch: float, zoom: float, roll: float = 0.0) -> None:
         # La planete est peinte dans un calque (_layer), recopie a chaque image.
         # LA CAMERA QUI BOUGE (ou que le joueur tient) : L'IMAGE QUI SUIT LA
@@ -580,8 +598,8 @@ class Renderer:
         else:
             planet.fog_grow = not self._fog_undone
             fog_gen = planet.sync_fog(state)
-            if planet.zones_on:
-                planet.sync_zones(state)
+            self._sync_zones(state, planet)
+        planet.nappe.advance(state)
         view_key = (sw, sh, yaw, pitch, roll, dist)
         fields_gen = planet.sync_fields(self._seen_fields(state))
         layer = self._layer
@@ -662,11 +680,37 @@ class Renderer:
             self.screen.blit(surf, (0, 0))
             self._fade = (surf, left - 1) if left > 1 else None
 
+    def _sync_zones(self, state, planet) -> None:
+        """L'influence des peuples, prise entre deux semaines : la nappe
+        (nappe.py) pour le style realiste, le vote des cases pour la carte
+        d'avant (Planet.sync_zones)."""
+        if not planet.zones_on:
+            # Un autre mode de carte : a son retour, la nappe sera celle du
+            # moment, sans glisser depuis une vieille.
+            planet.nappe.key = None
+        elif reel.on() and self._gpu_globe() is not None:
+            planet.nappe.sync(state, planet)
+        else:
+            planet.sync_zones(state)
+
     def _gpu_globe(self):
         """La planete par la carte graphique (globe_gpu.shared), ou None."""
         if self._gpu is None:
             self._gpu = globe_gpu.shared() or False
         return self._gpu or None
+
+    def prepare_globe(self, planet) -> None:
+        """Sous l'ecran de chargement : la carte graphique lit cette planete
+        et se mesure (globe_gpu.GpuGlobe.prepare) ; la premiere image de la
+        partie ne la fait plus attendre."""
+        gpu = self._gpu_globe()
+        if gpu is None:
+            return
+        try:
+            gpu.prepare(planet, self.screen.get_size())
+        except Exception as exc:
+            globe_gpu.REASON = f"{type(exc).__name__}: {exc}"
+            self._gpu = False
 
     def _paint_gpu(self, gpu, layer, state, planet, yaw, pitch, roll, cx, cy, focal, dist, here, fog_gen, fields_gen) -> bool:
         """LA PLANETE PAR LA CARTE GRAPHIQUE : toute l'image nette d'un coup
@@ -675,17 +719,31 @@ class Renderer:
         puis le lisere, les rivieres et l'atlas par-dessus. False : la carte
         graphique a echoue (le processeur reprend, pour toute la partie)."""
         key = (here, cx, cy, focal, fog_gen, planet.zone_key(), fields_gen, planet.mode_key(), planet.season_gen())
-        if key != self._gpu_key:
-            try:
+        fresh = key != self._gpu_key
+        try:
+            beat = (gpu.beat(), planet.nappe.beat() if planet.zones_on and reel.on() else None)
+            if fresh:
                 gpu.draw(layer, planet, yaw, pitch, roll, cx, cy, focal, dist, HUD_HEIGHT)
-            except Exception as exc:
-                globe_gpu.REASON = f"{type(exc).__name__}: {exc}"
-                self._gpu = False
-                self._gpu_key = None
-                self._shown = None
-                return False
-            self._limb_line(layer, cx, cy, focal, dist)
-            planet.draw_rivers(layer, state, yaw, pitch, roll, cx, cy, focal, dist)
+                self._gpu_beat = beat
+            elif gpu.mail_at is not None:
+                # L'image du mouvement (l'eau, les nuages, une saison qui
+                # glisse) s'est faite pendant que le jeu continuait.
+                fresh = gpu.take(layer)
+            elif beat != self._gpu_beat:
+                gpu.draw(layer, planet, yaw, pitch, roll, cx, cy, focal, dist, HUD_HEIGHT, later=True)
+                self._gpu_beat = beat
+                fresh = gpu.mail_at is None   # prise tout de suite : les noms par-dessus
+        except Exception as exc:
+            globe_gpu.REASON = f"{type(exc).__name__}: {exc}"
+            self._gpu = False
+            self._gpu_key = None
+            self._shown = None
+            return False
+        if fresh:
+            if not reel.on():
+                # Le style realiste dessine lui-meme ses rivieres et son bord.
+                self._limb_line(layer, cx, cy, focal, dist)
+                planet.draw_rivers(layer, state, yaw, pitch, roll, cx, cy, focal, dist)
             if dist >= 1.72:
                 self._draw_atlas_globe(layer, state, planet, yaw, pitch, roll, cx, cy, focal, dist)
             self._gpu_key = key
@@ -1251,6 +1309,7 @@ class Renderer:
         # La vue de cette image (le lieu promis d'une carte se marque au
         # survol de son option : render_panels.draw_event_modal).
         self.globe_view = (globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
+        figures.recul = dist
         if self.map_mode == "commerce":
             self.draw_trade_routes(state, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
         self.draw_sites(state, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
@@ -1299,7 +1358,10 @@ class Renderer:
         # Vers ou marche chaque unite (la pointe et le chemin partent de ce
         # cote du jeton : son nombre se pose de l'autre).
         marching = {}
-        for band_id, (bx, by, radius) in spots.items():
+        # LE STYLE REEL (figures.py, render_gens.py) : des gens et des lieux a la
+        # place des jetons, aux memes places ; KORA_STYLE=ancien les garde.
+        reel = figures.actif()
+        for band_id, (bx, by, radius) in ({} if reel else spots).items():
             band = state.bands[band_id]
             if bx < -40 or by < -40 or bx > w + 40 or by > h + 40:
                 continue
@@ -1355,12 +1417,14 @@ class Renderer:
                 # (shown_people ; 2026-12-08, tour 5 : 65 sur le jeton, 75
                 # sur la fiche, au milieu d'une semaine de famine).
                 tags.append((str(shown_count(state, band)), bx, by, radius, band.id, band.tribe_id == state.viewer or band.id == selected_id))
+        gens = render_gens.pose(self, state, spots, selected_id, hunger, hostile, marching, pawns, self.globe_view, shown_count, _draw_beacon) if reel else []
         self.label_board = [rect for _bid, rect in pawns]
         # Les jetons et leurs nombres, a cette image (les fenetres des dalles :
         # _my_things ; le chemin ne se dessine pas sur eux : draw_path).
         self.pawn_boxes = dict(pawns)
         self.tag_rects = {}
         tags = self._place_tags(tags, pawns, marching)
+        plaques = render_gens.nombres(self, gens, dist)
         self.draw_fight_marks(state, globe_yaw, globe_pitch, zoom, open_fight, globe_roll)
         render_situations.draw_on_map(self, state, globe_yaw, globe_pitch, zoom, globe_roll)
         render_battle.draw_on_map(self, state, globe_yaw, globe_pitch, zoom, globe_roll)
@@ -1378,10 +1442,15 @@ class Renderer:
                 globe_roll,
             )
             self.draw_advice_marks(state, state.bands[selected_id], spots, zoom, globe_yaw, globe_pitch, globe_roll)
+        grow = getattr(self, "grow_hover", None)
+        if grow is not None and grow["band"] in state.bands and (selected_id != grow["band"] or _objectifs.marked_tip(state, state.bands[selected_id]) is None):
+            # La souris sur « Votre pays » : le lieu que sa bulle conseille.
+            self.draw_advice_marks(state, state.bands[grow["band"]], spots, zoom, globe_yaw, globe_pitch, globe_roll, grow)
         # Les noms des peuples apres le chemin : ils evitent sa duree.
         self.draw_polity_labels(state, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
         for tag, cx_, cy_ in tags:
             self._outlined_text(self.tiny, tag, (250, 246, 232), cx_, cy_)
+        render_gens.finir(self, gens, plaques, dist)
         for head in heads:
             _draw_heading(self.screen, *head)
         for mark in hungry:
@@ -1478,6 +1547,9 @@ class Renderer:
             self.draw_engine(engine)
         if self.finder_tip is not None and not veiled:
             theme.tooltip(self.screen, self.finder_tip[0], self.finder_tip[1][0] + 30, self.finder_tip[1][1], 300, avoid=self.finder_tip[1])
+        if self.pays_rect is not None and not veiled and not big:
+            # Pourquoi votre pays bouge, ce qu'il donne, comment l'agrandir.
+            influence_dite.tip(self.screen, state, self.pays_rect, pygame.mouse.get_pos())
         edge_tip = getattr(self, "advice_edge_tip", None) or getattr(self, "under_tab_tip", None)
         if edge_tip is not None and not veiled:
             theme.tooltip(self.screen, edge_tip[0], edge_tip[1][0] + 30, edge_tip[1][1], 320, avoid=edge_tip[1])
@@ -1823,12 +1895,13 @@ class Renderer:
             return
         rail = fenetres.right_edge(self)
         area = (6, HUD_HEIGHT + 6, (rail if rail is not None else w) - 6, h - 6)
-        avoid = panels + [tuple(r) for r in (getattr(self, "keep_rects", None) or ())]
-        for extra in (getattr(self, "finder", None), getattr(self, "advice_edge", None)):
-            if extra:
-                avoid.append(tuple(extra[0]))
-        modes = getattr(self, "mode_hits", None) or {}
-        avoid += [r for r in [modes.get("button"), getattr(self, "pin_rect", None), getattr(self, "engine_box", None)] if r]
+        # TOUTE L'INTERFACE POSEE SUR LA CARTE (cover_rects), pas une liste ecrite
+        # ici (2026-12-25, le deuxieme joueur neuf : l'onglet d'un clan sur la
+        # ligne « Votre pays », son nombre cache ; les legendes aussi y
+        # manquaient).
+        avoid = panels + [tuple(r) for r in (getattr(self, "keep_rects", None) or ())] + [tuple(r) for r in self.cover_rects()]
+        if getattr(self, "finder", None):
+            avoid.append(tuple(self.finder[0]))
         placed = under_tabs([sl for sl, _n in slabs], things, area, avoid)
         names = {sl: name for sl, name in slabs}
         mx, my = fenetres.pointer()
@@ -2053,8 +2126,34 @@ class Renderer:
                 homes.setdefault(root, []).append(site_hex)
                 continue
             homes.setdefault(tribe_id, []).append(site_hex)
+        with_village = frozenset(homes)
+        if self.map_mode == "zones" and self._planet is not None:
+            # Un pays qu'on voit sans en connaitre le village : son nom y est
+            # aussi, si on a rencontre ce peuple (2026-12-25 : les plus proches
+            # voisins n'avaient pas de nom).
+            for tid, (col, row) in self._planet.nappe.coeurs().items():
+                if tid not in with_village and tid != state.viewer and tid in state.tribes and influence_dite._known(state, tid):
+                    homes[tid] = [offset_to_axial(int(col), int(row))]
         font = self.small if dist <= LABEL_DIST else self.tiny
         placed: list = []
+        boxes: dict = {}
+        self.label_board.extend(self.__dict__.get("_souvenirs", ()))
+        if figures.actif() and self.map_mode == "zones" and self._planet is not None:
+            # L'etendue de chaque pays a l'ecran : son nom reste chez lui.
+            for tid, hexes in homes.items():
+                spots = [axial_to_offset(h) for h in hexes]
+                mid = [sum(v) / len(spots) for v in zip(*spots)]
+                col, row = min(spots, key=lambda s: ((s[0] - mid[0]) ** 2 + (s[1] - mid[1]) ** 2, s))
+                reach = self._planet.nappe.etendue(tid, col, row)
+                if reach is None:
+                    continue
+                top, low, left, right = reach
+                pts = [project_xyz(*rotate_xyz(*offset_to_xyz(c, r_, world.width, world.height), yaw, pitch, roll), gcx, gcy, focal, dist)
+                       for c, r_ in ((col, top - 0.5), (col, low + 0.5), (left - 0.5, row), (right + 0.5, row), (col, row))]
+                if None in pts:
+                    continue
+                xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+                boxes[tid] = (min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)), pts[4]
         for tid, hexes in sorted(homes.items()):
             tribe = state.tribes.get(tid)
             if tribe is None:
@@ -2072,13 +2171,27 @@ class Renderer:
             label = " ".join(tribe.name.upper())
             if self.map_mode == "suzerains" and confed.members(state, tid)[1:]:
                 label = " ".join(confed.name(state, tid).upper())
-            color = _lighten(country_color(state, tid), 0.35)
+            # Clair sur le pays peint (le style reel) : un turquoise sombre s'y
+            # perdait (2026-12-22, le testeur).
+            color = _lighten(country_color(state, tid), 0.62 if figures.actif() else 0.35)
             lx, ly = pos[0], pos[1] - (22 if dist <= LABEL_DIST else 12)
             # Ni sur un autre nom, ni sur un jeton, son nombre ou la duree du
             # chemin (label_spot) : au-dessus de ses villages, sinon plus haut
             # ou dessous.
             lw, fh = font.size(label)[0], font.get_height()
             spots = [(lx - lw / 2, ly - fh / 2 + k * fh) for k in (0, -1, 1, -2, 2, -3, 3)]
+            if figures.actif():
+                # En figures : une place vraiment libre, ou rien.
+                high = ly - fh * 1.5 if tid in with_village else pos[1] - fh / 2
+                if tid in boxes:
+                    box, (hx, hy) = boxes[tid]
+                    others = [b for t, (b, _at) in boxes.items() if t != tid]
+                    at = render_gens.place_dans_le_pays(self, tid, hx, hy + high - pos[1], lw, fh, box, others, dist)
+                else:
+                    at = render_gens.place_du_pays(self, tid, lx, high, lw, fh)
+                if at is None:
+                    continue
+                spots = [at]
             rect = self.label_spot(spots, lw, fh, what=label)
             placed.append(rect)
             self._outlined_text(font, label, color, rect[0] + lw / 2, rect[1] + fh / 2)
@@ -2174,6 +2287,7 @@ class Renderer:
         autres seulement sous les yeux de vos bandes."""
         w, h = self.screen.get_size()
         size = 7 if dist <= LABEL_DIST else 4
+        case = rive.case_px(state.world, focal, dist)
         vis = vision_of(state, state.viewer)
         # LE CAMPEMENT SOUS SA BANDE (2026-12-08, troisieme tour, le testeur :
         # « S'y installer pour l'hiver », et le campement etait introuvable) :
@@ -2190,8 +2304,9 @@ class Renderer:
             seen = is_explored(state, site.hex, state.viewer) if mine else is_visible(state, site.hex, state.viewer)
             if not seen:
                 continue
-            # Un lieu est a son point (points.site_point), plus au centre.
-            pos = _site_pos(site, state.world, yaw, pitch, roll, gcx, gcy, focal, dist)
+            # Un lieu est a son point (points.site_point), plus au centre ; en
+            # figures, au bord de l'eau et pas dedans (rive.py).
+            pos = point_to_globe_screen(*rive.lieu(state, *points.to_colrow(*points.site_point(site)), 18.0, case, dist), state.world, yaw, pitch, roll, gcx, gcy, focal, dist)
             if pos is None:
                 continue
             x, y = int(pos[0]), int(pos[1])
@@ -2199,8 +2314,11 @@ class Renderer:
                 continue
             covered = on_site.get((site.tribe_id, site.hex), 0)
             if covered and site.kind in ("camp", "cache"):
-                x -= covered + size + 3
+                # En figures : a gauche de l'anneau de la bande, pas dessous.
+                x -= (30 + covered) if figures.actif() else covered + size + 3
             color = self._people_color(state, site.tribe_id)
+            if figures.actif() and dist < 1.5:
+                figures.neige = render_gens.neige_a(self, state, *points.to_colrow(*points.site_point(site)))
             if site.kind == "cache":
                 _draw_cache(self.screen, x, y + size, color, max(3, size - 2))
             elif site.kind == "camp":
@@ -2209,13 +2327,15 @@ class Renderer:
         if vis is None:
             return
         # Le brouillard : les lieux des autres tels qu'on les a vus la
-        # derniere fois (memory.py), un peu eteints.
+        # derniere fois (memory.py), un peu eteints. Leur place est prise : un
+        # nom ne s'y ecrit pas (draw_polity_labels).
+        self._souvenirs = []
         for _sid, entry in sorted(vis.sites.items()):
             q, r_, kind, tid, walled, lord = entry[:6]
             h_ = Hex(q, r_)
             if tid == state.viewer or h_ in vis.visible:
                 continue
-            col_, row_ = points.to_colrow(*memory.point(entry))
+            col_, row_ = rive.lieu(state, *points.to_colrow(*memory.point(entry)), rive.rayon(kind == "village", 0, dist), case, dist)
             pos = point_to_globe_screen(col_, row_, state.world, yaw, pitch, roll, gcx, gcy, focal, dist)
             if pos is None:
                 continue
@@ -2223,7 +2343,11 @@ class Renderer:
             if x < -20 or y < HUD_HEIGHT or x > w + 20 or y > h + 20:
                 continue
             color = _darken(self._seen_color(state, tid, lord), 0.8)
-            if kind == "village":
+            if figures.actif() and dist < 1.5:
+                figures.neige = render_gens.neige_a(self, state, col_, row_)
+            if kind == "village" and figures.actif():
+                self._souvenirs.append(render_gens.lieu(self.screen, "village", x, y, color, dist, walled, 1.0, _sid))
+            elif kind == "village":
                 self._draw_village_box(x, y, color, max(6, size + 2), walled)
             elif kind == "camp":
                 _draw_camp(self.screen, x, y + size, color, size)
@@ -2273,6 +2397,7 @@ class Renderer:
         w, h = self.screen.get_size()
         layout = map_mode_layout(w, h, self.mode_menu_open)
         self.mode_hits = layout
+        self.pays_rect = self.grow_hover = None
         mx, my = fenetres.pointer()
         names = dict(MAP_MODES)
         current, _hint = split_hint(names.get(self.map_mode, "Relief"))
@@ -2287,6 +2412,19 @@ class Renderer:
         ax, ay = bx + bw - 13, by + bh // 2
         tip = -4 if not self.mode_menu_open else 4
         pygame.draw.polygon(self.screen, C.ocre_jaune, [(ax - 5, ay - tip // 2), (ax + 5, ay - tip // 2), (ax, ay + tip)])
+        if self.map_mode == "zones" and state is not None and state.viewer in state.tribes and not self.mode_menu_open:
+            # Ou en est votre pays : une ligne, a cote du bouton.
+            room = min(620, w - bx - bw - TAB_W - 60)
+            line = pygame.Surface((room, 24), pygame.SRCALPHA)
+            wide = influence_dite.draw(line, state, state.viewer, 0, 2, room, "petit")
+            self.pays_rect = (bx + bw + 8, by, wide + 24, bh)
+            theme.panel(self.screen, self.pays_rect, "carte_survol" if _contains(self.pays_rect, mx, my) else "carte")
+            self.cover.append(self.pays_rect)
+            self.screen.blit(line, (bx + bw + 20, by + (bh - 22) // 2))
+            # (cherche d'avance, en morceaux : la bulle s'ouvre sans attendre)
+            grow = influence_dite.montrer(state)
+            if _contains(self.pays_rect, mx, my):
+                self.grow_hover = grow
         if self.map_mode == "commerce":
             self._draw_trade_legend(layout, w)
         if self.map_mode == "suzerains":
@@ -2575,6 +2713,9 @@ class Renderer:
         # passaient sur « 14 » et « 15 » des moitiees restees).
         boxes += [r for bid, r in (getattr(self, "tag_rects", None) or {}).items() if bid != band.id]
         own_r = (token[2] + 3) if token is not None else 0
+        if token is not None and figures.actif():
+            # En figures : le chemin part devant les gens et leur signe de marche.
+            own_r = max(own_r, (getattr(self, "pawn_boxes", None) or {}).get(band.id, (0, 0, 0))[2] // 2 + 20)
         # IL CONTOURNE LES AUTRES JETONS, DE LOIN (2026-12-12, tour 8 quater, le
         # testeur A : le chemin de la moitie qui part frolait le jeton de
         # celle qui reste, a deux pixels) : un point d'os a moins de
@@ -2695,8 +2836,7 @@ class Renderer:
         if planet is not None and planet.world is state.world:
             planet.fog_grow = True
             planet.sync_fog(state)
-            if planet.zones_on:
-                planet.sync_zones(state)
+            self._sync_zones(state, planet)
             # Et ses saisons (2026-12-11, tour 8 : la pause changeait la
             # couleur de la carte ; globe_draw.Planet.keep_seasons).
             planet.keep_seasons()
@@ -2710,18 +2850,20 @@ class Renderer:
         sim.snapshot) ne se montre pas avant qu'elle se refasse."""
         self._fog_undone = True
 
-    def draw_advice_marks(self, state, band, spots, zoom, globe_yaw, globe_pitch, globe_roll) -> None:
+    def draw_advice_marks(self, state, band, spots, zoom, globe_yaw, globe_pitch, globe_roll, tip=None) -> None:
         """LE REPERE DU CONSEIL SUR LA CARTE (2026-12-09, le joueur : "un
         visuel et une UI clairs" ; pour un lieu conseille, un repere plutot que
         la phrase "Menez-le a 4 lieues au sud-est") : le premier conseil du
         plan d'hiver de la bande choisie (situations.plan_of) qui nomme des
         lieux ; une ligne pointillee de la bande au lieu, un anneau, et la
         marche ("1 sem.", et "-2" avec une tete de mort si la prevision compte
-        des morts en chemin). Un clic dessus y mene la bande (clic : aller)."""
-        if band.tribe_id != state.viewer or band.village or band.kind == "armee" or band.id not in spots:
+        des morts en chemin). Un clic dessus y mene la bande (clic : aller) ;
+        "½" : il la scinde, et la moitie y va. Sans conseil pour l'hiver, celui
+        d'agrandir le pays (objectifs.marked_tip) ; tip : celui-la, montre d'un
+        survol, la bande choisie ou non."""
+        if band.tribe_id != state.viewer or band.kind == "armee" or band.id not in spots:
             return
-        tips = _situations.plan_of(state, band)
-        tip = next((t for t in tips if t["marks"]), None)
+        tip = _objectifs.marked_tip(state, band) if tip is None else tip
         if tip is None:
             return
         world = state.world
@@ -2982,6 +3124,13 @@ class Renderer:
             (ex - tw // 2, ey + 13 + th),
             (ex - tw // 2, ey - 16 - 2 * th),
         )
+        if figures.actif():
+            # Le but dans un camp ou un village (rejoindre une bande) : a cote
+            # de la figure, plus large que le jeton d'avant.
+            for bx, by, bw, bh in (getattr(self, "pawn_boxes", None) or {}).values():
+                if bx <= ex <= bx + bw and by <= ey <= by + bh:
+                    mid = by + bh // 2 - th // 2
+                    spots += ((bx + bw + 4, mid), (bx - tw - 4, mid), (ex - tw // 2, by + bh + 25), (ex - tw // 2, by - th - 4), (ex - tw // 2, by - th - 26))
         # Ni sur un jeton ni sur une etiquette deja posee (label_board : les
         # nombres des bandes), puis inscrite au tableau.
         board = list(getattr(self, "label_board", ()))
@@ -3509,22 +3658,38 @@ class Renderer:
     def _short_card(self, info, at=None) -> tuple[int, int]:
         """La bulle courte d'un lieu (sim.hover_lines) : deux ou trois lignes,
         ce que couterait d'y aller en deux pastilles, « Alt : détail » au bout
-        de la derniere. Sa taille (largeur, hauteur) ; at (x, y) : dessinee
-        la."""
+        de la derniere. Une ligne trop longue passe a la suivante, et le
+        renvoi descend sous elle s'il n'a plus sa place (2026-12-22 : il coupait
+        « 50 suivent Kamuba, 28 Mundi »). Sa taille (largeur, hauteur) ;
+        at (x, y) : dessinee la."""
         title, *rest = hover_lines(info)
         chips = hover_chips(info.get("go"))
         f0, f1 = theme.font("petit_gras"), theme.font("mini")
+        # Un titre trop long : sa fin passe dessous (2026-12-25, le troisieme
+        # joueur neuf : « année maigre · à cult... »).
+        end: list = []
+        while " · " in title and f0.size(title)[0] > INSPECT_MAX_W - 22:
+            title, last = title.rsplit(" · ", 1)
+            end.insert(0, last)
+        if end:
+            rest.insert(0, " · ".join(end).capitalize())
         more = "" if info.get("join") else HOVER_MORE
         tail = f1.size(more)[0] if more else -14
+        if not info.get("join"):
+            rest = [part for line in rest for part in theme.wrap(f1, line, INSPECT_MAX_W - 22)]
+        # Ce lieu detacherait la bande choisie (objectifs.far_lines) : dit avant l'envoi.
+        far = theme.wrap(f1, info["loin"], INSPECT_MAX_W - 22) if info.get("loin") else []
+        rest = rest + far
+        under = bool(more and rest and not chips and f1.size(rest[-1])[0] + tail + 14 > INSPECT_MAX_W - 22)
         widths = [f0.size(title)[0]] + [f1.size(line)[0] for line in rest]
         if chips:
             widths.append(sum(theme.font("mini_gras").size(label)[0] + 36 for _i, label, _t in chips) - 6)
         if len(widths) == 1:
             # Le sol seul, rien ni personne : le renvoi sous lui.
             widths.append(-14)
-        widths[-1] += tail + 14
+        widths[-1] += 0 if under else tail + 14
         w = min(INSPECT_MAX_W, max(widths) + 22)
-        h = 12 + 19 + 17 * len(rest) + (22 if chips else 0) + (17 if len(rest) + len(chips) == 0 else 0)
+        h = 12 + 19 + 17 * (len(rest) + under) + (22 if chips else 0) + (17 if len(rest) + len(chips) == 0 else 0)
         if at is None:
             return w, h
         x, y = at
@@ -3532,9 +3697,9 @@ class Renderer:
         theme.text(self.screen, title, "petit_gras", C.os, (x + 11, y + 6), w - 18)
         yy = y + 6 + 19
         for k, line in enumerate(rest):
-            last = k == len(rest) - 1 and not chips
+            last = k == len(rest) - 1 and not chips and not under
             # Maj sur le village : le grenier qui manquera, en rouge (join_lines).
-            tone = C.mauvais if info.get("join") and "récolte, il manquera" in line else C.lin
+            tone = C.mauvais if k >= len(rest) - len(far) or info.get("join") and "récolte, il manquera" in line else C.lin
             theme.text(self.screen, line, "mini", tone, (x + 11, yy), w - 22 - (tail + 10 if last else 0))
             yy += 17
         if chips:
@@ -3582,8 +3747,19 @@ class Renderer:
             head_w = fg.size(info.get("go_head", "Y aller"))[0] + 10
             chips_w = head_w + sum(fg.size(label)[0] + 36 for _i, label, _t in go)
             tw = max(tw, min(INSPECT_MAX_W + 120, chips_w + 30))
-            th += 24 + 22 * (len(chip_rows(go, tw - 28 - head_w)) - 1)
+            th += 24 + 22 * (len(chip_rows(go, tw - 28 - head_w)) - 1) + 18 * len(self._far_rows(info, tw))
         return tw, th
+
+    def _far_rows(self, info, width: int) -> list:
+        """Sous Alt, sous le prix de la marche : ce lieu detacherait la bande
+        choisie (objectifs.far_lines), et la regle : [(ligne, couleur)]."""
+        if not info.get("loin"):
+            return []
+        font = theme.font("petit")
+        rows = [(row, C.mauvais) for row in theme.wrap(font, info["loin"], width - 26)]
+        if info.get("loin_regle"):
+            rows += [(row, C.cendre) for row in theme.wrap(font, info["loin_regle"], width - 26)]
+        return rows
 
     def _draw_pin_close(self, rect) -> None:
         """La croix de la fiche epinglee, et ce qui l'ote (un clic, Echap)."""
@@ -3705,6 +3881,9 @@ class Renderer:
                         yy += 22 if k else 0
                         draw_chips(self.screen, row, x + 14 + lw + 10, yy, bw - 38 - lw)
                     yy += 24
+                    for row, tone in self._far_rows(info, bw):
+                        theme.text(self.screen, row, "petit", tone, (x + 14, yy), bw - 26)
+                        yy += 18
             else:
                 theme.text(self.screen, line, "petit", C.lin, (x + 14, yy), bw - 26)
                 yy += 18
@@ -4982,6 +5161,8 @@ def _draw_beacon(surf: pygame.Surface, cx: int, cy: int, radius: int) -> None:
 
 def _draw_token(surf: pygame.Surface, cx: int, cy: int, color, radius: int) -> None:
     """Une bande : un jeton peint, ombre portee, reflet en haut, bord sombre."""
+    if figures.actif():
+        return figures.point(surf, cx, cy, radius, color)
     pygame.draw.circle(surf, (0, 0, 0), (cx + 1, cy + 2), radius + 1)
     pygame.draw.circle(surf, _darken(color, 0.55), (cx, cy), radius + 1)
     pygame.draw.circle(surf, color, (cx, cy), radius)

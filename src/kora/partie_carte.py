@@ -39,6 +39,7 @@ from src.kora import (
     events,
     guerre,
     influence,
+    influence_dite,
     laws,
     memory,
     money,
@@ -46,7 +47,9 @@ from src.kora import (
     render_battle,
     render_tutoriel,
     render_decisions,
+    render_gens,
     render_wars,
+    rive,
     screens,
     sites,
     tutoriel,
@@ -227,25 +230,39 @@ def look_band(state, band):
     return look_at_offset(col, row, state.world.width, state.world.height)
 
 
-def token_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, globe_roll, sw, sh):
-    """Le jeton sous la souris (a 16 pixels au plus) : (la bande, le centre
-    du jeton a l'ecran), ou None. Le centre est le point de la bande : la
-    fiche du lieu y lit le sol (2026-12-03 : un jeton pres du bord de sa
-    case, ou deux jetons serres, mettaient la souris sur la case voisine)."""
+# Aucune figure n'est plus large (le plus gros village, de pres).
+TOUCHE_MAX = 120.0
+
+
+def token_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, globe_roll, sw, sh, plaques=None):
+    """L'unite sous la souris : (la bande, sa place a l'ecran), ou None. LA
+    SOURIS VISE CE QU'ELLE VOIT (2026-12-22, le style reel) : la figure (son
+    ellipse au sol et son corps : render_gens.touche), et toujours 16 pixels
+    au moins autour de sa place (un jeton ; une figure de loin). Deux figures
+    qui se touchent : la plus proche de la souris ; la petite se vise donc a
+    cote de la grosse. Les places sont celles du dessin (2026-12-03 : un
+    jeton pres du bord de sa case, ou deux jetons serres, mettaient la souris
+    sur la case voisine). SON NOM, SON NOMBRE SONT ELLE AUSSI (plaques :
+    Renderer.tag_rects ; 2026-12-22, le testeur : un clic sur le nom d'une
+    bande envoyait la bande choisie marcher dessous) : la plaque, dessinee
+    par-dessus tout, passe avant les figures."""
     hit = None
-    best = 16.0
+    best = TOUCHE_MAX
     gcx, gcy, focal, dist = view_params(zoom, sw, sh, HUD_HEIGHT)
     spots = band_screen_positions(state, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
+    for band_id, (px, py, pw, ph) in (plaques or {}).items():
+        if band_id in spots and px <= x < px + pw and py <= y < py + ph:
+            return state.bands[band_id], spots[band_id][:2]
     for band_id, (bx, by, _radius) in spots.items():
         d = ((bx - x) ** 2 + (by - y) ** 2) ** 0.5
-        if d < best:
+        if d < best and (d < 16.0 or render_gens.touche(state, state.bands[band_id], bx, by, dist, x, y)):
             best = d
             hit = (state.bands[band_id], (bx, by))
     return hit
 
 
-def band_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, globe_roll, sw, sh):
-    hit = token_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, globe_roll, sw, sh)
+def band_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, globe_roll, sw, sh, plaques=None):
+    hit = token_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, globe_roll, sw, sh, plaques)
     return hit[0] if hit is not None else None
 
 
@@ -260,8 +277,9 @@ def seen_village_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, globe_roll,
     if vis is None:
         return 0
     gcx, gcy, focal, dist = view_params(zoom, sw, sh, HUD_HEIGHT)
-    best, hit = 14.0, 0
-    for _sid, entry in sorted(vis.sites.items()):
+    best, hit = TOUCHE_MAX, 0
+    case = rive.case_px(state.world, focal, dist)
+    for sid, entry in sorted(vis.sites.items()):
         q, r, kind, tid = entry[:4]
         if kind != "village" or tid == state.viewer:
             continue
@@ -269,12 +287,12 @@ def seen_village_at_pixel(state, x, y, zoom, globe_yaw, globe_pitch, globe_roll,
         if h in vis.visible:
             continue
         # La ou il est dessine : a son point (memory.point).
-        col, row = points.to_colrow(*memory.point(entry))
+        col, row = rive.lieu(state, *points.to_colrow(*memory.point(entry)), rive.rayon(True, 0, dist), case, dist)
         pos = point_to_globe_screen(col, row, state.world, globe_yaw, globe_pitch, globe_roll, gcx, gcy, focal, dist)
         if pos is None:
             continue
         d = ((pos[0] - x) ** 2 + (pos[1] - y) ** 2) ** 0.5
-        if d < best:
+        if d < best and (d < 14.0 or render_gens.touche_lieu(sid, pos[0], pos[1], dist, entry[4], x, y)):
             best, hit = d, tid
     return hit
 
@@ -923,7 +941,7 @@ class MapInput:
         # encore ("again") est choisie ; son conseil suit (le plan refait).
         goes = advice = None
         if action == "split" and band_id is None:
-            tip = next(iter(situations.plan_of(self.state, band)), None) if band.kind != "armee" else None
+            tip = objectifs.marked_tip(self.state, band) if band.kind != "armee" else None
             if tip is not None and tip.get("kind") == "scinder" and (tip.get("goes") or tip.get("again") is not None):
                 goes, advice = (tip["again"] if tip.get("again") is not None else tip["goes"][0]), tip
 
@@ -944,12 +962,44 @@ class MapInput:
                     pair = (target, res["sel"])
                     self.selected = pair[goes]
                     self.split_follow = (pair, situations.plan_rev(self.state))
+                    self.state.__dict__.pop("_grow_tip", None)
                     for bid, hx in situations.split_orders(self.state, advice, pair):
                         b = self.state.bands[bid]
                         to = (b.position.q, b.position.r, *points.point_of(self.state.world, b)) if hx is None else (hx.q, hx.r)
                         self.issue(commands.make(self.me(), "goto", bid, *to))
 
         self.issue(commands.make(self.me(), "band", target, action), done)
+
+    def show_grow(self) -> None:
+        """UN CLIC SUR « VOTRE PAYS » MONTRE LE LIEU QUE SA BULLE CONSEILLE
+        (influence_dite.montrer ; 2026-12-25) : la bande qui part est choisie,
+        le lieu est un repere de conseil comme un autre (objectifs.marked_tip :
+        un clic dessus donne l'ordre), la camera montre les deux. Rien a
+        montrer : rien."""
+        tip = influence_dite.montrer(self.state)
+        if tip is None:
+            return
+        self.state.__dict__["_grow_tip"] = tip
+        self.selected = tip["band"]
+        self.look_advice_free(tip["band"], tip["marks"][0]["hex"])
+
+    def do_advice(self, tip: dict) -> None:
+        """LE GESTE D'UN CONSEIL, FAIT (la pastille du conseil sur la fiche ;
+        2026-12-25, le deuxieme joueur neuf : « Scinder : une moitié au repère »
+        ne scindait rien, la carte glissait, et trois personnes sont mortes de
+        faim) : elle fait ce qu'elle dit, puis la camera montre ou."""
+        kind, marks = tip["kind"], tip["marks"]
+        band = self.selected
+        if kind == "scinder":
+            self.band_action("split")
+        elif kind == "reunir":
+            self.band_action("merge")
+        elif kind == "arreter":
+            self.halt_band()
+        elif marks:
+            self.order_move(marks[0]["hex"])
+        if marks:
+            self.look_advice_free(band, marks[0]["hex"])
 
     def camp_lift(self, band) -> bool:
         """LEVER LE CAMP SE CONFIRME (2026-12-11, tour 8 bis, le testeur A : un
@@ -1156,30 +1206,35 @@ class MapInput:
             self.preview_cache = {"key": key, "value": orders.attack_preview(self.state, band.id, prey.id)}
         return self.preview_cache["value"]
 
+    def plaques(self) -> dict:
+        """Les plaques de la derniere image (le nom et le nombre des bandes) :
+        la souris les vise comme la bande (token_at_pixel)."""
+        return getattr(self.renderer, "tag_rects", None) or {}
+
     def _foe_under(self, mx: int, my: int):
         """La bande etrangere sous la souris, si une de vos bandes est
         choisie (le clic droit l'attaquera) ; None sinon."""
         mine = self.state.bands.get(self.selected) if self.selected is not None else None
         if mine is None or mine.tribe_id != self.state.viewer:
             return None
-        hit = band_at_pixel(self.state, mx, my, self.zoom, *self.cam(), self.sw, self.sh)
+        hit = band_at_pixel(self.state, mx, my, self.zoom, *self.cam(), self.sw, self.sh, self.plaques())
         return hit.id if hit is not None and hit.tribe_id != self.state.viewer else None
 
-    def _country_at(self, h) -> int:
-        """Le peuple etranger dont on voit le village sur la case, ou dans la
-        zone duquel elle est (0 : aucun, ou un peuple qu'on ne connait pas)."""
+    def _country_at(self, h, point=None) -> int:
+        """Le peuple etranger dont on voit le village la, ou chez qui l'on est
+        au point clique (0 : aucun, ou un peuple qu'on ne connait pas)."""
         me = self.state.viewer
         h = self.state.world.canonicalize(h) or h
         if not is_explored(self.state, h, me):
             return 0
         if is_visible(self.state, h, me):
             site = sites.site_on_hex(self.state, h)
-            tid = site.tribe_id if site is not None and site.tribe_id != me else influence.foreign_zone(self.state.world, h, me)
+            tid = site.tribe_id if site is not None and site.tribe_id != me else influence.chez_un_autre(self.state.world, points.center(h) if point is None else point, me)
         else:
             # Le brouillard : ce dont on se souvient (memory.py).
             seen = memory.site_at(self.state, h, me)
             zone = vision_of(self.state, me).zones.get(self.state.world._index(h))
-            tid = seen[1][3] if seen is not None else (zone[0] if zone else 0)
+            tid = seen[1][3] if seen is not None else (zone[0] if zone and zone[1] >= influence.ZONE_MIN else 0)
             tid = 0 if tid == me else tid
         return tid if tid and tid in diplo.contacts_of(self.state, me) else 0
 
@@ -1521,6 +1576,10 @@ class MapInput:
                 # Un clic ailleurs referme la liste des modes.
                 self.renderer.mode_menu_open = False
                 return None
+            line = getattr(self.renderer, "pays_rect", None)
+            if line is not None and in_rect(line, mx, my):
+                self.show_grow()
+                return None
             # La colonne de gauche (render_objectifs) : une alerte mene ou agir ;
             # le titre du chemin du premier village le replie ou le deplie.
             act = render_objectifs.alert_hit(self.renderer, mx, my)
@@ -1621,12 +1680,9 @@ class MapInput:
             return True
         advice = (self.renderer.band_hits or {}).get("advice")
         if advice is not None and in_rect(advice[0], mx, my):
-            # La pastille du conseil : la camera glisse jusqu'a son repere
-            # (render.draw_advice_marks), sans rien ordonner ; la bande et
-            # son repere ensemble dans la carte libre (2026-12-11, huitieme
-            # tour, le testeur A : le repere colle au bord bas, son trait
-            # sous la fiche).
-            self.look_advice_free(self.selected, advice[1])
+            # La pastille du conseil : son geste (do_advice).
+            if not self.card_twice():
+                self.do_advice(advice[1])
             return True
         card = band_card_hit(self.renderer.band_hits, mx, my)
         if (card in ("halt", "fold") or card in orders.ACTIONS) and self.card_twice():
@@ -1654,10 +1710,15 @@ class MapInput:
             return None
         advice = None if shift else self.advice_at(mx, my)
         if advice is not None:
-            self.order_move(advice["hex"])
+            band = self.state.bands.get(self.selected)
+            if band is not None and objectifs.advice_mark(self.state, band, advice["hex"]) is not None:
+                # « ½ » : la moitie y va, pas la bande entiere (2026-12-25).
+                self.band_action("split")
+            else:
+                self.order_move(advice["hex"])
             self.hover_quiet = (mx, my)
             return None
-        hit = band_at_pixel(self.state, mx, my, self.zoom, *self.cam(), self.sw, self.sh)
+        hit = band_at_pixel(self.state, mx, my, self.zoom, *self.cam(), self.sw, self.sh, self.plaques())
         if hit is not None and hit.tribe_id == self.state.viewer and hit.village and not shift:
             # Un clic sur un de vos villages ouvre son ecran.
             self.selected = hit.id
@@ -1713,7 +1774,7 @@ class MapInput:
                     # (2026-12-03, deux testeurs : un encadre "Vallee" restait
                     # en bas a gauche apres chaque ordre, sans dire pourquoi).
                     return None
-                other = self._country_at(hx)
+                other = self._country_at(hx, aim)
                 if other:
                     self.open_diplomacy(other)
                     return None

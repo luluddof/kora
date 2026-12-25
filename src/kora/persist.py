@@ -38,7 +38,7 @@ import time
 from pathlib import Path
 
 from src.kora import __version__
-from src.kora import batiments, battle, chiefs, diplo, draws, events, familles, memory, planets, population, records, sites, situations, systems, tech, turning, villages
+from src.kora import batiments, battle, chiefs, diplo, draws, events, familles, influence, memory, planets, population, records, sites, situations, systems, tech, turning, villages
 from src.kora.clock import Clock
 from src.kora.log import GameLog, LOG_CAP, LogEntry, LogKind
 from src.kora.gamestate import GameState, Pov
@@ -274,7 +274,7 @@ def _log_from_json(data) -> GameLog:
     return log
 
 
-def _view_to_json(view: dict | None) -> dict:
+def _view_to_json(view: dict | None, colors: dict | None = None) -> dict:
     view = view or {}
     return {
         "camera_x": float(view.get("camera_x", 0.0)),
@@ -286,6 +286,9 @@ def _view_to_json(view: dict | None) -> dict:
         # La carte choisie (partie.view_dict ; 2026-12-04) : de l'ecran, pas
         # du jeu (session.sync_digest ignore la vue).
         "map_mode": str(view.get("map_mode") or "zones"),
+        # Les couleurs montrees (look._apart) : un peuple garde la sienne d'une
+        # partie ouverte a l'autre.
+        "couleurs": [[int(t), *own, *shown] for t, (own, shown) in sorted((colors or {}).items())],
     }
 
 
@@ -453,7 +456,7 @@ def _memory_to_json(vis) -> dict:
         return {}
     return {
         "sites": [[sid, *e] for sid, e in sorted(vis.sites.items())],
-        "zones": [[c, r, t, v] for (c, r), (t, v) in sorted(vis.zones.items())],
+        "zones": [[c, r, *parts] for (c, r), parts in sorted(vis.zones.items())],
     }
 
 
@@ -468,7 +471,8 @@ def _memory_from_json(vis, data) -> None:
         ]
         for r in data.get("sites", [])
     }
-    vis.zones = {(int(r[0]), int(r[1])): [int(r[2]), float(r[3])] for r in data.get("zones", [])}
+    # (un peuple et sa part, puis les suivants ; un seul dans une vieille partie)
+    vis.zones = {(int(r[0]), int(r[1])): [int(v) if k % 2 == 0 else float(v) for k, v in enumerate(r[2:])] for r in data.get("zones", [])}
     vis.mem_gen += 1
 
 
@@ -499,9 +503,8 @@ def _season_line(row) -> str:
     return raw.translate(_DIGITS).decode("ascii")
 
 
-# Les rangees, les cellules ecrites par morceau (game_to_json_steps).
+# Les rangees ecrites par morceau (game_to_json_steps).
 ROWS_PER_PIECE = 120
-CELLS_PER_PIECE = 4000
 
 
 def game_to_json(state: GameState, view: dict | None = None) -> dict:
@@ -520,11 +523,9 @@ def game_to_json_steps(state: GameState, view: dict | None = None):
     for col, row in state.world._recovering:
         exhaustion.append([col, row, state.world._exhaustion[row][col]])
     yield
-    influence = []
-    for n, ((col, row), cell) in enumerate(list(state.world._influence.items())):
-        if n % CELLS_PER_PIECE == CELLS_PER_PIECE - 1:
-            yield
-        influence.append([col, row, {str(tid): val for tid, val in cell.items()}])
+    # La carte du mois, les poids, les sentiers (influence.py).
+    flux = yield from influence.to_json_steps(state)
+    yield
     hex_season = []
     for n, row in enumerate(list(state.world._hex_season)):
         if n % ROWS_PER_PIECE == ROWS_PER_PIECE - 1:
@@ -559,9 +560,6 @@ def game_to_json_steps(state: GameState, view: dict | None = None):
         "next_site_id": state.next_site_id,
         "sites": [sites.to_json(s) for s in state.sites.values()],
         "diplo": diplo.to_json(state.diplo),
-        "presence": [
-            [tid, [[h.q, h.r, w] for h, w in spots.items()]] for tid, spots in state.presence.items()
-        ],
         "overlap": [[a, b, n] for (a, b), n in state.overlap.items()],
         # Pression de cueillette de la derniere semaine : l'epuisement des
         # terres de la semaine suivante en depend (sans elle, recharger
@@ -574,13 +572,13 @@ def game_to_json_steps(state: GameState, view: dict | None = None):
         "explored": explored,
         "memory": _memory_to_json(vis),
         "exhaustion": exhaustion,
-        "influence": influence,
+        **flux,
         "hex_season": hex_season,
         "aimed_season": state.world._aimed_season.value,
         "log": _log_to_json(state.log),
         "seen_enemy_tribes": sorted(state.seen_enemy_tribes),
         "fights": [_fight_to_json(m) for m in state.fights],
-        "view": _view_to_json(view),
+        "view": _view_to_json(view, state.__dict__.get("_couleurs")),
         # Multijoueur : journal, carte exploree, peuples apercus des autres
         # joueurs (le joueur solo : log, explored, seen_enemy_tribes).
         "povs": [[tid, _pov_to_json(pov)] for tid, pov in sorted(state.povs.items()) if tid in state.tribes],
@@ -729,10 +727,7 @@ def game_from_json(data, world: World | None) -> tuple[GameState, dict] | None:
             for tid in state.seen_enemy_tribes:
                 if tid in tribes:
                     state.diplo.contacts.add(diplo.pair(1, tid))
-        state.presence = {}
-        for tid, spots in data.get("presence", []):
-            state.presence[int(tid)] = {Hex(int(q), int(r)): float(w) for q, r, w in spots}
-        state.overlap = {(int(a), int(b)): int(n) for a, b, n in data.get("overlap", [])}
+        state.overlap = {(int(a), int(b)): n for a, b, n in data.get("overlap", [])}
         state.events = events.from_json(data.get("events"))
         state.story = True
         # Un village est au point de son lieu (points.py) : sa bande aussi
@@ -754,18 +749,11 @@ def game_from_json(data, world: World | None) -> tuple[GameState, dict] | None:
             batiments.house_old_villages(state)
         world._exhaustion = [[1.0 for _ in range(world.width)] for _ in range(world.height)]
         world._recovering = set()
-        world._influence = {}
-        world._influence_cells = set()
         for col, row, value in data.get("exhaustion", []):
             if 0 <= row < world.height and 0 <= col < world.width:
                 hx = offset_to_axial(int(col), int(row))
                 world.set_exhaustion(hx, float(value))
-        for col, row, cell in data.get("influence", []):
-            key = (int(col), int(row))
-            parsed = {int(tid): float(val) for tid, val in cell.items()}
-            if parsed:
-                world._influence[key] = parsed
-                world._influence_cells.add(key)
+        redrawn = influence.from_json(state, data)
         raw_seasons = data.get("hex_season")
         if isinstance(raw_seasons, list) and len(raw_seasons) == world.height:
             grid = []
@@ -799,6 +787,10 @@ def game_from_json(data, world: World | None) -> tuple[GameState, dict] | None:
             if isinstance(pov_vis, PlayerVision):
                 pov_vis.explored |= {_hex_from_list(h) for h in cells}
                 _memory_from_json(pov_vis, memory_of.get(tid))
+        if redrawn:
+            memory.redessiner(state)
+        for row in (data.get("view") or {}).get("couleurs", []):
+            state.__dict__.setdefault("_couleurs", {})[int(row[0])] = tuple(row[1:4]), tuple(row[4:7])
         # Une vieille partie sans memoire du brouillard : ce qu'il a explore,
         # tel qu'il est aujourd'hui ; puis ce qu'il voit.
         memory.seed(state)

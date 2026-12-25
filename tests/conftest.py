@@ -16,6 +16,10 @@ os.environ["SDL_AUDIODRIVER"] = "dummy"
 # du serveur de tests de GitHub) ; test_carte_graphique.py teste la carte
 # graphique elle-meme (son propre contexte).
 os.environ.setdefault("KORA_GPU", "0")
+# LE STYLE REALISTE (reel, 2026-12-22) : la suite compare la carte graphique
+# au processeur, qui ne connait que le style d'avant ; test_reel.py essaie le
+# style realiste.
+os.environ.setdefault("KORA_STYLE", "ancien")
 
 
 import pytest

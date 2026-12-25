@@ -1,7 +1,7 @@
 KORA - LA VISION DU JEU (document de reference)
 ===============================================
 Tenu a jour a chaque chantier. A LIRE EN ENTIER avant de toucher au jeu.
-Derniere mise a jour : 2026-12-22.
+Derniere mise a jour : 2026-12-25.
 
 Ce document dit CE QUE LE JOUEUR (l'auteur du jeu) VEUT. Les specs de
 docs/superpowers/specs/ disent comment chaque chantier a ete fait ; la
@@ -1570,9 +1570,10 @@ lente, bandes dessinees petites a taille fixe.
     d'interface (le nombre, son sens, sa cause) jugees par des questions, et huit
     autres styles. Conseil : la maquette sur la table, le village que l'on voit.
   - SON CHOIX DE STYLE (le meme jour) : "un style plus realiste pour simuler un
-    vrai monde". EN COURS sur deux branches (essai/reel : le terrain, d'apres la
-    vraie hauteur, temperature et humidite de chaque planete ; essai/gens : les
-    gens, les villages, les noms, la frontiere).
+    vrai monde". FAIT (0.39.0, publiee le 2026-12-25 : "Oui, publie") : le
+    terrain, d'apres la vraie hauteur, temperature et humidite de chaque planete ;
+    les gens, les villages, les noms, la frontiere. KORA_STYLE=ancien garde la
+    carte d'avant ; une carte graphique trop lente aussi.
   - Attend encore SON choix : la piste d'interface.
 
   2026-12-22 - UNE INFLUENCE ORGANIQUE, DES SAVOIRS QUI SE REPANDENT (propose)
@@ -1586,11 +1587,16 @@ lente, bandes dessinees petites a taille fixe.
   - SON CHOIX (le meme jour) : "oui une influence qui progresse pas par
     pseudocase comme la mais qui coule et evolue plus fluidement et sans ses
     semblant de case arbitraire me semble avec ta description bonne, (pour les
-    recherche on reviendra dessus plus tard)". L'influence est EN COURS (branches
-    essai/influence : la regle ; essai/influence-dessin : le dessin) ; les
-    savoirs sont MIS DE COTE.
+    recherche on reviendra dessus plus tard)". L'influence qui coule est FAITE (0.39.0,
+    publiee le 2026-12-25) : elle part des gens et
+    coule chaque mois selon le sol, l'eau et les chemins ; ni la regle ni le
+    dessin ne montrent une case ; une vieille partie s'ouvre deja ainsi ; la ligne
+    « Votre pays » dit la surface vraie, sa tendance et sa cause.
+    2026-12-25-l-influence-qui-coule.txt. Les savoirs sont MIS DE COTE.
+  - A decider avec lui : ce que rapporte un grand pays ; un village voisin qui
+    passe chez vous par l'influence.
 
-  2026-12-22 - UN AUDIT DU CODE ET DES ESSAIS (en cours)
+  2026-12-22 - UN AUDIT DU CODE ET DES ESSAIS (fini, attend son choix)
   - "envoie un agent en audit voire si le code est ameliorable refactorisable de
     maniere a etendre plus rapidement le jeu sans trop se perdre, verifie si le
     code est aussi optimisable et si on peut pas faire en sorte que les test ne
@@ -1667,7 +1673,7 @@ lente, bandes dessinees petites a taille fixe.
 (Tenu a jour a la fin de chaque chantier. Les REGLES DU CODE nees des
 chantiers sont dans docs/code/ajouter-un-systeme.txt, section 4.)
 
-Version du jeu : 0.38.0
+Version du jeu : 0.39.0
 
 Fait le 2026-10-16 (0.21.0) : notes justes et tenues (tools/notes.py),
 decoupage (troupes, batiments, guerre, partie*), moteur du temps (semaine en
@@ -1770,6 +1776,13 @@ publiee jusqu'a ce que rien ne soit pire (sa consigne du 2026-12-12 :
 publier ce qui corrige sans rien ajouter). Reste (deja en 0.35.0) : le voile
 du globe du menu apres une partie, F3 sur l'arbre, un double clic sur
 Passer qui saute deux etapes, des touches qui passent sous l'arbre.
+
+Fait du 2026-12-22 au 25 (0.39.0, publiee le 2026-12-25) : la carte realiste
+et l'influence qui coule sans cases (2026-12-25-l-influence-qui-coule.txt).
+Un joueur neuf sur la carte, trois sur l'influence. Reste dessous : la section 5
+de cette spec ; de tout pres, la montagne ressemble a du poil et la mer a du
+camouflage ; la carte des ressources a trois jaunes trop proches ; a mi-distance
+les noms des bandes s'effacent.
 
 LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
 

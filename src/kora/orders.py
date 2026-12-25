@@ -513,7 +513,7 @@ def attack_preview(state, band_id: int, prey_id: int) -> dict | None:
     cover = battle.cover_parts(state, prey, prey.position, me)
     if cover:
         rows.append(("Leur abri : " + " · ".join(f"{label} x{_fmt(m)}" for label, m in cover), "note"))
-    m_me, _p = battle.start_morale(state, band, attacker=True, h=prey.position)
+    m_me, _p = battle.start_morale(state, band, attacker=True, h=prey.position, spot=prey)
     m_them, _p2 = battle.start_morale(state, prey, attacker=False, h=prey.position)
     rows.append((f"Moral : le vôtre {m_me:.0f}, le leur {m_them:.0f}", "note"))
     # Le trajet et les vivres.

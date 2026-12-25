@@ -23,7 +23,7 @@ a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
-    datas=[('data/kora_map.json', 'data'), ('data/planetes', 'data/planetes'), ('data/fonts', 'data/fonts'), ('data/icons', 'data/icons'), ('data/music', 'data/music')],
+    datas=[('data/kora_map.json', 'data'), ('data/planetes', 'data/planetes'), ('data/fonts', 'data/fonts'), ('data/figures', 'data/figures'), ('data/icons', 'data/icons'), ('data/music', 'data/music')],
     # La planete par la carte graphique (globe_gpu) : moderngl ouvre son
     # contexte par glcontext, choisi a l'execution (wgl sous Windows).
     hiddenimports=KORA_MODULES + ['moderngl', 'glcontext', 'glcontext.wgl', 'glcontext.empty'],

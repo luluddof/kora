@@ -343,10 +343,12 @@ def test_one_rule_for_the_attachment_before_and_after_the_village():
     assert not [a for a in objectifs.alertes(st) if a["key"].startswith("part")]
 
 
-def test_the_card_says_since_when_the_clan_lives_apart_and_which_village_it_would_join():
+def test_the_card_says_where_the_clan_lives_and_which_village_it_would_join():
     """D6 (N0377, N0382) : « vit à l'écart du village depuis 10 ans » pour un
-    clan ne d'une scission 27 semaines plus tot ; le choix 2 disait « 9 lieues
-    de marche » sans dire quel village."""
+    clan ne d'une scission 27 semaines plus tot (2026-12-25, un autre joueur :
+    « depuis 12 ans » pour celui qu'il venait de scinder ; elle dit ou il vit,
+    plus depuis quand) ; le choix 2 disait « 9 lieues de marche » sans dire
+    quel village."""
     st = _settled_tribe()
     old = st.bands[2]
     old.population = 60
@@ -358,8 +360,8 @@ def test_the_card_says_since_when_the_clan_lives_apart_and_which_village_it_woul
     card = next(c for c in events.pending(st) if c.event_id == "clan_depart")
     assert card.band_id == young.id
     text = events.text_for(st, card)
-    assert "depuis 6 mois" in text, text
     home = villages.name(villages.site_of(st, st.bands[1]))
+    assert " ans" not in text and " mois" not in text and "vit hors de vos villages : à " in text and home in text, text
     chips = [c[0] for c in events.summary_chips(st, card, EVENTS["clan_depart"].options[1])]
     assert chips[0].startswith(f"{home} : ") and any(c.endswith("d'ici") for c in chips), chips
 

@@ -37,6 +37,7 @@ from src.kora import (
     commands,
     events,
     globe_gpu,
+    influence_dite,
     learning,
     music,
     nouvelles,
@@ -49,6 +50,7 @@ from src.kora import (
     render_objectifs,
     render_panels,
     render_tech,
+    reel,
     render_treasury,
     render_tutoriel,
     screens,
@@ -108,7 +110,10 @@ HOVER_QUIET_PX = 6
 # rien ne s'allume sous elle et un clic ne la touche pas (Play._on_event) ;
 # une nouvelle dit de bouger la souris. Juge sur la position, jamais sur un
 # evenement de mouvement (un mouvement de distance nulle ne la leve pas).
-STILL_CARD_NOTE = "La carte s'est ouverte sous la souris : bougez-la un peu pour choisir."
+STILL_CARD_NOTE = "La carte s'est ouverte sous la souris. C'est bien ce que vous voulez ? Cliquez encore."
+# Le second clic compte s'il vient tant de secondes apres le premier (un
+# double clic n'est pas un second choix).
+STILL_AGAIN = 0.5
 MAX_TOASTS = 2
 # UNE NOUVELLE QUI DIT UN ETAT NE MENT PAS (2026-12-08, cinquieme tour, le
 # testeur : "Risque : la disette" a cote de "La crise est surmontée ... Tout
@@ -505,6 +510,9 @@ class Settings:
                 d.listening = not d.listening
             elif hit in ("pause_decision", "pause_famine", "pause_ecran", "pause_recherche"):
                 self.toggle_pause(hit.split("_", 1)[1])
+            elif hit == "monde" and reel.on():
+                reel.set_moves(not reel.moves())
+                save_prefs(load_prefs() | {reel.MOVES_PREF: reel.moves()})
             elif hit == "track":
                 self.drag = True
                 self._set(render_menu.settings_value(lay, event.pos[0]))
@@ -554,6 +562,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # Ce que couterait d'y aller, en train de se chercher ((partie,
         # morceaux) ; objectifs.march_chips_steps, demande par le survol).
         self._go_job = None
+        # Le lieu ou agrandir le pays ((partie, morceaux, moment) ;
+        # influence_dite.gestes_steps).
+        self._grow_job = None
         # La lecture d'une carte, d'avance ((partie, carte, morceaux, memo,
         # moment) ; _card_reading_frame).
         self._card_job = None
@@ -2013,7 +2024,8 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         libere pour de bon (sa position, pas un evenement de mouvement : un
         mouvement de distance nulle ne compte pas). Un clic gauche sur la
         carte avant cela n'a pas vise la carte : True (il ne fait rien ; une
-        nouvelle, une fois, dit de bouger la souris)."""
+        note a la souris le dit). Prevenu, il reclique au meme endroit : c'est
+        voulu (2026-12-24 ; STILL_AGAIN : pas la fin d'un double clic)."""
         still = self.ui.get("event_still")
         if still is None or not hasattr(event, "pos"):
             return False
@@ -2028,7 +2040,11 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         # LA OU ON REGARDE (2026-12-12, tour 8 quater, le testeur A : la
         # nouvelle arrivait en bas a droite, a 500 pixels de la carte) : une
         # note collee a la souris (theme.mouse_note), a chaque clic perdu.
-        self.ui["event_still_told"] = True
+        told = self.ui.get("event_still_told")
+        if told is not None and self.now - told > STILL_AGAIN:
+            self.ui["event_still"] = None
+            return False
+        self.ui["event_still_told"] = self.now
         theme.mouse_note(STILL_CARD_NOTE, event.pos)
         return True
 
@@ -2349,6 +2365,24 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 self._go_job = job
             except StopIteration:
                 self._go_job = None
+        while self._grow_job is not None or state.__dict__.get("_grandir_wanted"):
+            # LE LIEU OU AGRANDIR LE PAYS (influence_dite.gestes_steps : un
+            # tour des lieux proches, un chemin et une prevision par essai).
+            if time.perf_counter() - start >= budget:
+                return
+            job = self._grow_job
+            if job is not None and (job[0] is not state or job[2] != self._job_moment()):
+                self._grow_job = None
+                state.__dict__["_grandir_wanted"] = True
+                continue
+            if job is None:
+                state.__dict__.pop("_grandir_wanted", None)
+                job = (state, influence_dite.gestes_steps(state), self._job_moment())
+            try:
+                next(job[1])
+                self._grow_job = job
+            except StopIteration:
+                self._grow_job = None
         if not self._card_reading_frame(start, budget):
             return
         job = self._plan_job
@@ -2603,7 +2637,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         elif gesture and self._pin_seen is not None and self._pin_seen[0] == self.pinned_hex:
             pin_info = self._pin_seen[1]
         else:
-            pin_info = shown_inspect(self.state, self.pinned_hex)
+            pin_info = influence_dite.mettre(self.state, shown_inspect(self.state, self.pinned_hex), None, self.renderer.nappe_shown(self.state))
             self._pin_seen = (self.pinned_hex, pin_info)
         if self.ui["village_open"] is not None:
             vsite = self.state.sites.get(self.ui["village_open"])
@@ -2638,7 +2672,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             # dessine a son point, parfois pres du bord de sa case, et deux
             # jetons serres s'ecartent ; la fiche du chef decrivait la case
             # voisine, sans "Vous").
-            token = partie_carte.token_at_pixel(self.state, mx, my, self.zoom, *self.cam(), self.sw, self.sh)
+            token = partie_carte.token_at_pixel(self.state, mx, my, self.zoom, *self.cam(), self.sw, self.sh, self.plaques())
             go_hex, go_aim = hx, None
             advice = self.advice_at(mx, my)
             if advice is not None:
@@ -2661,12 +2695,18 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             if hx is not None:
                 hover_info = shown_inspect(self.state, hx)
             if hover_info is not None:
+                # Qui suit qui ici, au point sous la souris (le bord dessine
+                # passe entre deux points d'un meme lieu).
+                hover_info = influence_dite.mettre(self.state, hover_info, go_aim, self.renderer.nappe_shown(self.state))
                 # CE QUE COUTERAIT D'Y ALLER (objectifs.march_chips ; 2026-12-09,
                 # tour 6) : une de vos bandes choisie, la souris sur un lieu ;
                 # cherche une fois la souris posee (HOVER_GO_REST : un chemin et
                 # une prevision, pas a chaque case traversee).
                 hover_info["go"] = self._march_hover(go_hex if token is None else None, go_aim)
                 hover_info["join"] = self._join_hover(token[0] if token is not None else None)
+                if hover_info["go"]:
+                    # Et si elle s'y detachait du peuple (2026-12-25) : avant l'envoi.
+                    hover_info["loin"], hover_info["loin_regle"] = objectifs.far_lines(self.state, self.state.bands[self.selected], go_hex)
                 if hover_info["go"] and objectifs.advice_mark(self.state, self.state.bands[self.selected], go_hex) is not None:
                     hover_info["go_head"] = "Une moitié"
         quiet = getattr(self, "hover_quiet", None)

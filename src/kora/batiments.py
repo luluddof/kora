@@ -233,7 +233,7 @@ LINES = {
     "compagnies": lambda v: f"{_num(v)} compagnie{'s' if v > 1 else ''} de plus sous les armes",
     "attachement": lambda v: f"Attachement +{_num(v)} des clans à {NEAR} lieues ou moins",
     "prestige": lambda v: f"+{_num(v)} prestige à chaque fin d'hiver",
-    "influence": lambda v: f"Zone d'influence du village +{_num(v)}",
+    "influence": lambda v: f"Le village tient {_num(10 * v)} % de terres en plus",
     "metiers": lambda v: f"Métiers du village : production x{_num(v)}",
     "convois": lambda v: f"+{_num(v)} convois de porteurs (routes commerciales)",
     "prix": lambda v: f"Vos ventes : prix +{round((v - 1) * 100)} %",

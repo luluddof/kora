@@ -54,8 +54,10 @@ BASE_MOVE_COST = MOVE_COST
 # Emprise du chef : distance (cases) jusqu'a laquelle ses clans restent
 # attaches sans effort (voir chiefs.py).
 BASE_CHIEF_REACH = 12
-# Rayon de la zone d'influence autour d'une bande (voir influence.py).
+# Les pas de l'influence (influence.py) : chaque pas au-dela du premier rayon
+# fait tenir INFLUENCE_STEP de terres en plus aux memes gens.
 BASE_INFLUENCE_RADIUS = 2
+INFLUENCE_STEP = 0.05
 # Combien de fois plus fort il faut etre pour prendre un peuple sous sa
 # protection (chiefdom.protect_ratio).
 BASE_PROTECT_RATIO = 2.5
@@ -1538,7 +1540,7 @@ def effect_lines(tech: Tech, base: "Bonuses | None" = None, known: bool = False)
     if e.get("combat"):
         out.append(f"Force au combat : {_pct(e['combat'])}")
     if e.get("home_defense"):
-        out.append(f"Défense dans votre zone d'influence : {_pct(e['home_defense'])}")
+        out.append(f"Défense sur vos terres (votre influence) : {_pct(e['home_defense'])}")
     if e.get("winter_famine"):
         out.append(f"Famine pendant l'hiver local : {_pct(e['winter_famine'])} de morts")
     if e.get("stock_weeks"):
@@ -1565,9 +1567,9 @@ def effect_lines(tech: Tech, base: "Bonuses | None" = None, known: bool = False)
     if e.get("reinforce"):
         out.append(f"Renforts : vos bandes s'entraident jusqu'à {francais.nombre(b.reinforce + e['reinforce'], 'lieue')}" + was(b.reinforce))
     if e.get("influence_radius"):
-        out.append(f"Zone d'influence : {francais.nombre(b.influence_radius + e['influence_radius'], 'lieue')} autour de vos bandes et camps" + was(b.influence_radius))
+        out.append(f"Influence : les mêmes gens tiennent {round(100 * INFLUENCE_STEP * e['influence_radius'])} % de terres en plus")
     if e.get("home_food"):
-        out.append(f"Dans votre zone d'influence : {_pct(e['home_food'])} de nourriture")
+        out.append(f"Sur vos terres (votre influence) : {_pct(e['home_food'])} de nourriture")
     if e.get("recovery"):
         out.append("Terres épuisées autour de vos camps : se refont 2 fois plus vite")
     if e.get("growth"):

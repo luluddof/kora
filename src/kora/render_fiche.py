@@ -103,8 +103,14 @@ OPEN_HINT = "Les gens, le chef, le lieu, la prévision."
 FOLD_HINT = "Une petite fiche : les jauges et les ordres."
 # La pastille d'une fiche : sa couleur selon son sens.
 CHIP_COLORS = {"perte": C.mauvais, "gain": C.bon, "alerte": C.alerte, "conseil": C.savoir, "neutre": C.lin}
-# L'aide de la pastille du conseil (un clic : la carte montre son repere).
-ADVICE_HINT = "Clic : la carte montre le repère du conseil."
+# CE QUE FAIT UN CLIC SUR LA PASTILLE DU CONSEIL (partie_carte.do_advice ;
+# 2026-12-25 : elle ressemblait a un bouton, « Scinder : une moitié au repère »,
+# et ne faisait que glisser la carte). Un conseil sans geste n'en a pas.
+ADVICE_HINTS = {
+    "scinder": "Clic : scinder ; la part qui s'en va marche au repère.",
+    "lieu": "Clic : aller au repère.", "site": "Clic : y aller.",
+    "arreter": "Clic : arrêter ici.", "reunir": "Clic : réunir.",
+}
 
 
 # --- les pastilles (la fiche de la bande, la fiche d'un lieu) --------------------------
@@ -578,20 +584,27 @@ def _slot(r, state, got, lay, tips, mx, my) -> None:
         tip = _food(rows[2:4] or rows[:TIP_ROWS])
     if chips:
         chips = fit_chips(chips, w + 4)
-        mark = next((t["marks"][0]["hex"] for t in situations.plan_of(state, band) if t["marks"]), None)
+        # (la pastille dit le premier conseil du plan : objectifs.food_view)
+        advised = next(iter(situations.plan_of(state, band)), None)
         food = objectifs.band_food(state, band) or {}
         for (_icon, _label, tone), rect in zip(chips, draw_chips(r.screen, chips, x - 2, y + 1, w + 4)):
             if tone != "conseil" or rect is None:
                 continue
             advice = render_objectifs.food_tip_rows(food.get("advice_rows") or [])
-            hint = [(ADVICE_HINT, C.cendre, "mini")] if mark is not None else []
-            if not open_:
-                advice = [(row[0],) + tuple(advice[0][1:]) for row in _lines(advice[0][0], C.lin, TIP_ROWS - len(hint))] if advice else []
+            act = ADVICE_HINTS.get(advised["kind"]) if advised is not None else None
+            hint = [(act, C.cendre, "mini")] if act else []
+            if not open_ and advice:
+                # Repliee : ce que la pastille ne dit pas, le gain et le prix.
+                gain = (advised or {}).get("gain")
+                text = francais.maj(gain) + "." if gain else advice[0][0]
+                advice = [(row[0],) + tuple(advice[0][1:]) for row in _lines(text, C.lin, TIP_ROWS)]
+                # Deux lignes : le prix passe avant ce que fait le clic (elle en a l'air).
+                hint = hint[: TIP_ROWS - len(advice)]
             if advice or hint:
                 # Le conseil, a sa pastille : avant la bulle de la ligne.
                 tips.insert(0, (rect, advice + hint))
-            if mark is not None:
-                r.band_hits["advice"] = (rect, mark)
+            if act:
+                r.band_hits["advice"] = (rect, advised)
                 if _contains(rect, mx, my):
                     pygame.draw.rect(r.screen, C.savoir, rect, 1, border_radius=3)
         y += CHIP_ROW

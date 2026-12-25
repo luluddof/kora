@@ -280,19 +280,16 @@ def test_an_event_card_opening_under_the_mouse_takes_no_reflex_click():
 
 
 class _Plan:
-    """situations, vu du dessin (render._situations), avec un conseil qui
-    nomme un lieu pour la bande donnee (le repere « ½ · 3 sem. »)."""
+    """situations.plan_of, avec un conseil qui nomme un lieu pour la bande
+    donnee (le repere « ½ · 3 sem. »), lu par tout l'ecran."""
 
     def __init__(self, band_id, where):
-        self.band_id, self.where = band_id, where
+        self.band_id, self.where, self.real = band_id, where, situations.plan_of
 
     def plan_of(self, state, b):
         if b.id == self.band_id:
-            return [{"kind": "scinder", "goes": [1], "marks": [{"hex": self.where, "weeks": 3, "half": True}]}]
-        return situations.plan_of(state, b)
-
-    def __getattr__(self, name):
-        return getattr(situations, name)
+            return [{"kind": "scinder", "icon": "scinder", "goes": [1], "marks": [{"hex": self.where, "weeks": 3, "half": True}], "short": "Scinder", "text": "Scinder"}]
+        return self.real(state, b)
 
 
 def test_the_advice_marker_at_the_screen_edge_comes_inside_and_a_click_goes_there(monkeypatch):
@@ -300,14 +297,13 @@ def test_the_advice_marker_at_the_screen_edge_comes_inside_and_a_click_goes_ther
     repere « ½ · 3 sem. » colle au bord bas, son rond coupe par l'ecran. Un
     repere dont le rond sortirait se pose en dedans, sa pointe vers le lieu ;
     un clic dessus mene la camera, sans ordre."""
-    from src.kora import render
     from src.kora.globe import hex_to_globe_screen
     from src.kora.world import axial_to_offset, offset_to_axial
     st, play, band, other = _two_bands()
     r = play.renderer
     col, row = axial_to_offset(band.position)
     where = offset_to_axial(col + 1, row + 3)
-    monkeypatch.setattr(render, "_situations", _Plan(band.id, where))
+    monkeypatch.setattr(situations, "plan_of", _Plan(band.id, where).plan_of)
     pygame.mouse.set_pos((W // 2, 160))
     # Le lieu du conseil juste au-dessus du bord bas (son rond coupe).
     _pawn_at(play, band, (W // 2 + 200, H // 2))

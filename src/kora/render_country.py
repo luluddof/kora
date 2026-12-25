@@ -14,7 +14,7 @@ from __future__ import annotations
 import pygame
 
 from src.kora import fenetres, francais
-from src.kora import chiefdom, confed, laws, numbers, tech, theme
+from src.kora import chiefdom, confed, influence_dite, laws, numbers, tech, theme
 from src.kora.layout import HUD_HEIGHT, backdrop_rect
 from src.kora.look import country_color
 from src.kora.render_tech import GOLD, INK, NOTE, SOFT
@@ -104,6 +104,8 @@ def draw_country(r, state, ui) -> None:
     pygame.draw.rect(screen, country_color(state, tid), (bx + 22, by + 18, 6, 34), border_radius=2)
     screen.blit(title_font.render(f"Le pays {francais.du_peuple(tribe.name)}", True, GOLD), (bx + 36, by + 12))
     theme.text(screen, _ties(state, tid), r.tiny, NOTE, (bx + 38, by + 42), bw - 240)
+    lx = bx + 24 + 150 * len(TABS) + 10
+    land = (lx - 4, by + 72, influence_dite.draw(screen, state, tid, lx, by + 76, bw - 220 - 150 * len(TABS)) + 8, 26)
     theme.button(screen, lay["close"], "Fermer [Échap]", "second", True, _hover(lay["close"], mx, my))
     for key, label in TABS:
         rect = lay["tabs"][key]
@@ -181,5 +183,6 @@ def draw_country(r, state, ui) -> None:
             elif hover and on:
                 hint = "Un second clic confirme : la base est presque définitive." if law.id == "base" else "La loi change tout de suite."
                 tips.append(([(opt.name, C.os, "petit_gras"), (opt.text, C.lin)] + [(e, GREEN) for e in eff] + [(hint, C.cendre)], btn))
+    influence_dite.tip(screen, state, land, (mx, my))
     for lines, avoid in tips:
         _tip(r, lines, mx, my, avoid)

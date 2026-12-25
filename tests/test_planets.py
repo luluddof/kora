@@ -132,12 +132,12 @@ def test_copper_and_tin_hide_until_known():
 
 
 def test_new_soils_have_every_rule():
-    from src.kora import battle, influence, look
+    from src.kora import battle, influence, learning, look
     from src.kora.world import BIOME_INDEX
 
     for soil in (Terrain.TOUNDRA, Terrain.MARAIS, Terrain.JUNGLE, Terrain.SAVANE):
         assert soil in MOVE_COST and soil in BIOME_INDEX and soil in look.BIOME_COLORS
-        assert soil in influence.PROJECTION and soil in battle.PLACE
+        assert soil in influence.AISE and soil in influence.TENIR and soil in learning.RANGE_COST and soil in battle.PLACE
     assert Terrain.GLACE not in MOVE_COST, "la glace ne se traverse pas"
 
 
@@ -166,21 +166,21 @@ def test_rivers_feed_the_fields_and_new_crafts_have_effects():
     assert NEIGHBOR_DELTAS and Hex(0, 0)
 
 
-def test_influence_follows_the_current_and_stops_at_the_river():
-    """L'influence descend la riviere plus loin qu'elle ne la remonte, et
-    une riviere a traverser fait frontiere (0.20.1)."""
-    from src.kora.influence import projection
+def test_the_hunters_follow_the_current_and_stop_at_the_river():
+    """Les chasseurs d'un village descendent la riviere plus loin qu'ils ne la
+    remontent, et la passent mal (0.20.1)."""
+    from src.kora.learning import hunting_range
 
     world = _river_world()
     center = offset_to_axial(9, 5)
-    hexes, costs = projection(world, center, 6)
+    hexes, costs = hunting_range(world, center, 6)
     cost = dict(zip(hexes, costs))
     down, up = offset_to_axial(13, 5), offset_to_axial(5, 5)
-    assert cost[down] < cost[up], "en aval, l'influence porte plus loin"
+    assert cost[down] < cost[up], "en aval, ils vont plus loin"
     # Sans riviere, la meme plaine : aval et amont pareils.
     flat = World([[Terrain.PLAINE for _ in range(20)] for _ in range(11)])
     flat._cost_pct = [[100] * 20 for _ in range(11)]
-    h2, c2 = projection(flat, center, 6)
+    h2, c2 = hunting_range(flat, center, 6)
     plain = dict(zip(h2, c2))
     assert plain[down] == plain[up]
     # De l'autre cote de la riviere (traversee a gue) : plus cher qu'en plaine.
@@ -192,6 +192,6 @@ def test_influence_follows_the_current_and_stops_at_the_river():
         layer[6 * 20 + col] = 1 | (3 << 3)  # un fleuve vers l'est, rangee 6
     side.set_rivers(bytes(layer))
     side._cost_pct = [[100] * 20 for _ in range(11)]
-    h3, c3 = projection(side, offset_to_axial(9, 4), 6)
+    h3, c3 = hunting_range(side, offset_to_axial(9, 4), 6)
     over = dict(zip(h3, c3))
     assert over.get(across, 99) > plain[near], "le fleuve fait frontiere"

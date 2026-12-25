@@ -327,7 +327,9 @@ def test_a_threat_adds_one_line_and_moves_no_button(top):
 
 def test_the_hunger_line_says_the_loss_and_the_advice(monkeypatch):
     """La faim annoncee : les morts et le conseil, deux pastilles entieres ;
-    un clic sur le conseil mene la camera a son repere."""
+    un clic sur le conseil FAIT le conseil (2026-12-25, le deuxieme joueur neuf :
+    « Scinder : une moitié au repère » glissait la carte, rien n'etait scinde),
+    puis la camera montre son repere."""
     st, play, band, other = _game()
     r = play.renderer
     hx = other.position
@@ -344,10 +346,11 @@ def test_the_hunger_line_says_the_loss_and_the_advice(monkeypatch):
     assert [c[2] for c in render_fiche.short(st, band)["threat"]["chips"]] == ["perte", "perte", "conseil"]
     assert r.band_hits["advice"] is not None and not [t for t in cut if "Scinder" in t or "−" in t], cut
     play.now += 2.0
-    went = []
+    went, done = [], []
     monkeypatch.setattr(play, "look_advice_free", lambda *a: went.append(a))
+    monkeypatch.setattr(play, "band_action", lambda *a, **k: done.append(a))
     _click(play, _mid(r.band_hits["advice"][0]))
-    assert went == [(band.id, hx)]
+    assert went == [(band.id, hx)] and done == [("split",)]
 
 
 def test_a_march_to_a_deadly_place_is_told_folded(monkeypatch):

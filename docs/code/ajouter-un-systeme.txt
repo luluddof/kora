@@ -33,11 +33,11 @@ bas au plus haut :
   4  les savoirs, les gens
        tech, units, vision, population
   5  LES SYSTEMES
-       learning, bands, chiefs, sites, influence, production, diplo, guerre,
-       goods, money, approach, numbers, laws, chiefdom, confed, memory, draws,
-       turning, villages, batiments, troupes, battle, siege, ravage, ost,
-       grain, casus, situations, events, decisions, releve, events_data,
-       familles, annees
+       learning, bands, chiefs, sites, influence, terres, production, diplo,
+       guerre, goods, money, approach, numbers, laws, chiefdom, confed,
+       memory, draws, turning, villages, batiments, troupes, battle, siege,
+       ravage, ost, grain, casus, situations, events, decisions, releve,
+       events_data, familles, annees
   6  l'IA des bandes, les ordres
        ai_war, orders, wars
   7  l'IA
@@ -49,13 +49,15 @@ bas au plus haut :
   10  la sauvegarde, le reseau, les essais
        persist, session, essai
   -  l'interface (pygame)
-       app, cadence, fenetres, glisse, globe, globe_draw, globe_gpu, layout,
-       lexique, look, music, nouvelles, objectifs, partie, partie_carte,
-       partie_ecrans, render, render_batiments, render_battle, render_country,
-       render_decisions, render_fiche, render_menu, render_numbers,
-       render_objectifs, render_panels, render_peuples, render_situations,
-       render_tech, render_trade, render_treasury, render_tutoriel,
-       render_village, render_wars, screens, theme, tree_graph, tutoriel
+       app, cadence, fenetres, figures, glisse, globe, globe_draw, globe_gpu,
+       influence_dite, layout, lexique, look, music, nappe, nappe_gl,
+       nouvelles, objectifs, partie, partie_carte, partie_ecrans, reel,
+       reel_eau, reel_gl, render, render_batiments, render_battle,
+       render_country, render_decisions, render_fiche, render_gens,
+       render_menu, render_numbers, render_objectifs, render_panels,
+       render_peuples, render_situations, render_tech, render_trade,
+       render_treasury, render_tutoriel, render_village, render_wars, rive,
+       screens, theme, tree_graph, tutoriel
 <<< fin auto >>>
 
   - Les systemes (etage 5) s'appellent entre eux : ils s'importent alors
@@ -215,9 +217,9 @@ La carte du depot (section 4) donne cet ordre en detail.
     chargement (None), et le memo ne sert jamais (0.25.2).
   - LA DISTANCE EST LA VRAIE (0.27.0) : World.distance et hexes_in_radius
     sont a vol d'oiseau (world.true_distance, en entiers) ; un rayon est un
-    cercle. Jamais un "nombre de pas" a la main (|dq| + |dr|...). Ce qui se
-    propage en suivant le sol (influence.projection) va aussi en biais
-    (douze voisins) : sinon il redevient un hexagone.
+    cercle. Jamais un "nombre de pas" a la main (|dq| + |dr|...). Une
+    portee qui suit le sol (learning.hunting_range) va aussi en biais
+    (douze voisins) : sinon elle redevient un hexagone.
   - LA CARTE SE DESSINE EN FORMES (globe_draw : _stencil, _vote, tuiles
     cuites) : jamais un polygone de case ; un calque nouveau (une couleur
     par lieu) vote avec les neuf centres voisins, ou se lit par une tuile
@@ -228,7 +230,7 @@ La carte du depot (section 4) donne cet ordre en detail.
     world.distance(a.position, b.hex) ; le cercle autour d'une unite ou
     d'un lieu, points.around(world, x, r), jamais hexes_in_radius(x.position,
     r). world.distance et hexes_in_radius restent pour le releve (de lieu a
-    lieu : l'influence qui se propage, un champ autour d'un lieu donne).
+    lieu : l'influence qui coule, un champ autour d'un lieu donne).
   - UNE MEMOIRE PARTAGEE SE RANGE SUR SON OBJET (le monde, la partie),
     jamais selon id(...) : une adresse se reprend, un autre monde lirait la
     memoire d'un mort (le multijoueur se desynchronisait, 0.31.0).
@@ -270,11 +272,32 @@ La carte du depot (section 4) donne cet ordre en detail.
     (KORA_GPU=0, pas d'OpenGL 3.3, une erreur), le processeur prend le relais
     (render.Renderer._draw_sphere) : son FOND ne se refait qu'avec la vue, le
     reste est un calque refait a part (Planet.fog_steps, Planet.zone_steps).
+  - L'INFLUENCE NE MONTRE JAMAIS UNE CASE (2026-12-22, sa demande : « une
+    influence qui coule, sans semblants de cases ») : le style realiste
+    dessine la part de chacun AU POINT (nappe.part_au_point, le meme calcul
+    dans nappe_gl.CAMPS), jamais le peuple d'une case. Le bord peut suivre le
+    vrai pays (la crete, le vallon, la riviere), de nappe_gl.NEAR rangee au
+    plus et selon la force de la pente (nappe_gl.FALLS : un sol presque plat
+    ne le pousse pas, sinon il se taille en facettes), jamais un bruit. La
+    carte neuve du mois se rejoint en glissant (Nappe.advance : au pas de la
+    vitesse, arrete en pause) ; un peuple disparu se retire. Une couleur de peuple a l'ecran : look.country_color
+    (deux voisins ecartes de look.APART, celle du joueur jamais touchee) ;
+    ce que l'influence dit en mots : influence_dite, qui lit ce que la nappe
+    montre (Nappe.autour) (tests/test_nappe.py, tests/test_terres.py).
   - Ce qui se propage selon le sol lit aussi sa variation sur un meme sol
     (world.cost_pct) : la marche et l'influence le font.
   - Une unite qui bouge GLISSE a l'ecran (glisse.py, l'interface) ; une
     position a l'ecran se lit par layout.band_screen_positions (qui fait
     glisser), jamais par hex_to_globe_screen(band.position) direct.
+  - LES FIGURES (figures.py, render_gens.py, rive.py) : la souris touche ce
+    qu'on voit (figures.touche), jamais moins que les 16 px du jeton ; tout
+    ce qui deplace un dessin (la rive) passe par la meme position que le
+    clic. Une figure nouvelle se decrit et se cuit dans tools/cuire_figures.py
+    (rien ne se telecharge), et son nom doit pouvoir sortir de figure_bande,
+    figure_troupe ou figure_village (test_figures : toutes, et aucune de
+    trop). Une image nouvelle a l'ecran compte dans figures.NEUVES : une
+    foule qui arrive ne fige pas le jeu. Un nom ne s'ecrit sur la carte que
+    pour nos bandes et pour les villages, de pres (figures.NOMS).
   - La saison locale ne dure pas 13 semaines : le front avance par
     latitudes (World.season_lag) ; le temps jusqu'a la recolte se lit par
     villages.harvest_in, jamais "13 - semaines depuis le debut de la
@@ -766,7 +789,7 @@ La carte du depot (section 4) donne cet ordre en detail.
     un style dans render_tech (ERA_STYLE, BRANCH_ICONS) ; la banniere et
     le marqueur suivent seuls (0.25.0).
 
-  - Un peuple fixe vit de toute sa zone d'influence (learning.range_profile)
+  - Un peuple fixe vit de tout son pays (learning.range_profile)
     et une condition de lieu est remplie quand un voisin sait le savoir : un
     savoir ne doit jamais etre a jamais hors d'atteinte d'un village ; un
     point de progres ne contourne ni le sort ni un grand tournant
@@ -1049,6 +1072,19 @@ La carte du depot (section 4) donne cet ordre en detail.
     croit qu'il donne. Le plus simple d'abord : une bande en marche vers la
     faim qui passerait l'hiver arretee se voit conseiller « Arrêter ici [Q] »
     (situations._halt_tip).
+  - LA PASTILLE D'UN CONSEIL FAIT LE CONSEIL (2026-12-25, le deuxieme joueur
+    neuf : « Scinder : une moitié au repère » avait l'air d'un bouton, et
+    glissait la carte) : un clic sur elle, ou sur son repere, donne l'ordre
+    qu'elle nomme (MapInput.do_advice), puis la camera montre ou. Repliee, sa
+    bulle dit le gain et le prix (la cle "gain" du conseil), jamais le geste
+    une seconde fois ; render_fiche.ADVICE_HINTS dit ce que fait le clic.
+  - UN CONSEIL QUI ELOIGNE UN CLAN DIT CE QU'IL COUTE (2026-12-25, le meme :
+    « envoyez-le vivre plus loin (un an) » ; il l'a fait, le clan est parti).
+    chiefs.lives_at compte l'attachement et le depart d'un clan A UN LIEU,
+    par la regle elle-meme ; chiefs.far_words les dit (« trop loin d'Anmae :
+    attachement 70 → 14, départ en 12 mois ») dans la bulle du lieu, avant
+    l'ordre, et dans les conseils d'hiver (situations._apart_cost). Qui change
+    l'attachement change loyalty_target, pas ces mots.
   - LE PLAN CHERCHE JUSQU'AU BOUT, ET NE LAISSE SUR PLACE QU'UNE BANDE QUI
     PASSE AVEC SA MARGE (2026-12-12, tour 8 quater ; le testeur B : une
     bande de 79, « −55 en hiver », quinze semaines sans un conseil, alors que
@@ -1291,9 +1327,68 @@ La carte du depot (section 4) donne cet ordre en detail.
     (0.20.0).
   - Un tableau numpy pleine planete se justifie (1,18 million de cases) :
     calculer pour l'ecran, pas pour la planete (0.20.0).
-  - La propagation de l'influence (influence.projection) suit le courant
-    comme la marche (world.river_pct) ; une recuisson des planetes garde
-    plusieurs types de rivieres (ruisseau, riviere, fleuve) (0.20.1).
+  - Une recuisson des planetes garde plusieurs types de rivieres
+    (ruisseau, riviere, fleuve) (0.20.1).
+  - L'INFLUENCE COULE (influence.py, 2026-12-22) : des poids par lieu
+    (state.poids), un mois a la fois : ce que les gens apportent, le flux
+    entre voisins, le cout de chaque terre. Pour la changer, changer une de
+    ces trois choses (_sources ; AISE, GUE, LE_LONG, les sentiers ; TENIR,
+    PRES_DE_L_EAU, POUSSE), jamais ecrire dans world._influence : la carte
+    s'en deduit une fois par mois (_publier_steps).
+  - UN LIEU N'EST PAS UN HEXAGONE REGULIER (2026-12-25) : la carte deroule
+    une boule. Une rangee est partout aussi haute, une colonne se resserre
+    vers les poles : points.largeur donne sa vraie largeur. Ce qui se repand
+    ou se mesure autour d'un point, et se voit, compte avec elle
+    (influence._rond, _pres ; nappe.part_au_point ; nappe_gl.CAMPS), sinon
+    un rond devient un oeuf debout. Un chemin qui se voit est redresse comme
+    la marche (points.straight), jamais de lieu en lieu.
+  - « SUIS-JE CHEZ MOI ? » SE DEMANDE AU POINT (influence.part_au_point,
+    chez_soi, chez_un_autre, dominant_au_point, avec points.point_of ou
+    points.where) pour tout ce qu'un joueur voit : une unite, un village,
+    une bataille, la souris. Lire le releve d'un lieu (is_home, dominant)
+    reste permis pour ce qui parcourt des lieux (la recolte, les peages, la
+    memoire du brouillard, un gisement dispute).
+  - Rien ne compte les lieux tenus : une surface est continue (terres,
+    state.overlap), sinon elle saute quand le bord bouge.
+  - UN NOMBRE A L'ECRAN SE COMPTE SUR CE QUE L'ECRAN MONTRE (terres.py,
+    2026-12-25 ; un testeur : la ligne « Votre pays » disait 111 pour 127
+    dessines, « en hausse » pendant que le pays baissait) : la surface DANS LE
+    BORD dessine, a l'instant du glissement ; une fleche dit toujours la meme
+    duree (terres.SAISON) et l'ecart des deux nombres lus ; une cause est ce
+    qu'on voit A L'ENDROIT ou la terre se gagne ou se perd (le clan qui vit la,
+    ou qui n'y vit plus, la faim, les champs, un voisin nomme), et ne se dit
+    seule que si elle fait la moitie du changement (influence_dite.cause) ;
+    sinon, ce qui est vrai (« en plusieurs endroits »). Un conseil ne propose
+    que ce qui est possible aujourd'hui, et il nomme le lieu : qui, ou, en
+    combien de semaines, a quel prix (influence_dite.gestes : une terre neuve
+    a portee du village, essayee avec chiefs.lives_at et la prevision des
+    vivres, ou le clan reste) ; la ligne « Votre pays » montre ce lieu au
+    survol et au clic. Sans lieu, il ne nomme pas de clan. Ce qui compte
+    (influence_dite.COMPTE_D_ABORD : le temps, le sol, puis le nombre) se
+    mesure dans tests/test_conseils_du_pays.py.
+  - UNE PHRASE DU BORD DIT DE QUEL COTE ON EST (« Chez vous, tout au bord »,
+    « Juste hors de votre pays : ... il en faut 12 »), et une cause en vert ne
+    contredit pas une alerte rouge (« mieux nourris » se tait tant que la
+    reserve est a la limite : influence_dite._en_alerte).
+  - UNE REGLE NEUVE QUI SE VOIT CHANGE AUSSI LES VIEILLES PARTIES, ET LA
+    MEMOIRE DU JOUEUR (2026-12-25) : les pays vus de memoire gardaient
+    l'ancienne carte en cases, et un testeur y voyait des hexagones que la
+    regle ne faisait plus. A la lecture d'une partie d'avant, la regle coule
+    quelques mois (influence.depart) et la memoire se redessine
+    (memory.redessiner). Toujours juger sur une partie D'AVANT, a l'ouverture.
+  - UN PEUPLE GARDE SA COULEUR (2026-12-25 : un testeur a cru un voisin
+    conquis, il passait du rouge au bleu) : ce qui est deja montre se place
+    d'abord et ne bouge que si deux pays se confondent (look.HOLD) ; un
+    changement de suzerain, le seul qui se voie, se dit au Journal
+    (chiefdom._tied_to). Un nom reste dans son pays (render_gens.place_dans_le_pays).
+  - Un clan ou un village change de peuple par population.change_people, juste
+    apres influence.suivre (la terre d'autour de lui le suit).
+  - Un reglage de l'influence se juge sur une IMAGE (un village en plaine,
+    deux voisins, une montagne, un clan qui part), pas seulement sur une
+    moyenne.
+  - state.poids, state.sentiers, state.suivi, state.foyers, state.presence : leurs
+    dictionnaires interieurs se REMPLACENT, jamais ne se modifient
+    (sim.snapshot garde les anciens sans les copier).
   - LE MONDE SANS GRILLE (sa decision du 2026-11-09) : un systeme nouveau se
     pense en POINTS et en FORMES (formes.py), jamais en cases ; la grille
     d'aujourd'hui s'en va chantier apres chantier
@@ -1842,7 +1937,7 @@ La carte du depot (section 4) donne cet ordre en detail.
     des icones et ce qui menace, en moins de 5 % de la carte ; le detail se
     deplie. Pas de phrase de mode d'emploi, pas de ligne vide. UNE BULLE FAIT
     DEUX LIGNES (theme.fit_wrap : l'essentiel d'abord, elle peut laisser les
-    precisions de la fin) et n'est jamais large comme ce qu'elle explique.
+    precisions de la fin, jamais une parenthese ouverte) et n'est jamais large comme ce qu'elle explique.
     L'aide d'un bouton (orders.hints) ne redit pas son nom.
   - LA SOURIS D'UN DESSIN SE LIT PAR fenetres.pointer(), jamais par
     pygame.mouse.get_pos() : ce qu'une fenetre couvre ne s'allume pas et ne
@@ -2006,7 +2101,8 @@ La carte du depot (section 4) donne cet ordre en detail.
     Renderer.under_slabs / draw_under_tabs) : vos bandes (jeton et nombre),
     le bout d'une marche, le repere du conseil, sous la fiche, une nouvelle,
     la colonne, la fiche du tutoriel ou une fenetre ouverte (Tribu) ; un
-    onglet hors de toute dalle, pointe vers la chose ; un clic y mene la
+    onglet hors de toute dalle (la ligne « Votre pays » et le bouton des
+    cartes en sont : Renderer.cover_rects), pointe vers la chose ; un clic y mene la
     camera (et choisit la bande), jamais un ordre. LA BANDE CHOISIE NE RESTE
     JAMAIS SOUS SA FICHE : choisie la, la camera la pose dans la place
     libre comme Tab (Play._chosen_band_free) ; si elle y marche ensuite, son
@@ -2130,7 +2226,7 @@ Les plus gros modules (a decouper quand un chantier y touche, et
 seulement si le decoupage rend le systeme plus simple a changer) :
 
 <<< auto : gros-modules >>>
-  render.py              ~5000 lignes
+  render.py              ~5200 lignes
   events.py              ~4000 lignes
   situations.py          ~3500 lignes
   partie.py              ~3000 lignes
@@ -2141,8 +2237,8 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   villages.py            ~1900 lignes
   render_tech.py         ~1900 lignes
   bands.py               ~1800 lignes
+  partie_carte.py        ~1800 lignes
   tech.py                ~1700 lignes
-  partie_carte.py        ~1700 lignes
   diplo.py               ~1600 lignes
   layout.py              ~1600 lignes
   chiefs.py              ~1600 lignes
@@ -2150,13 +2246,16 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   render_village.py      ~1500 lignes
   decisions.py           ~1500 lignes
   battle.py              ~1500 lignes
-  world.py               ~1400 lignes
+  reel_gl.py             ~1500 lignes
   partie_ecrans.py       ~1400 lignes
   goods.py               ~1400 lignes
+  world.py               ~1300 lignes
+  influence.py           ~1300 lignes
   render_panels.py       ~1300 lignes
   ai.py                  ~1200 lignes
   render_menu.py         ~1100 lignes
   population.py          ~1100 lignes
+  learning.py            ~1100 lignes
 <<< fin auto >>>
 
   - Les systemes de l'etage 5 forment encore un cercle (ils s'importent en
