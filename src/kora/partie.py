@@ -906,10 +906,16 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
                 # tour 8 quater : 193 ms figees au clic), a la fin de la semaine
                 # en cours si le temps passe (2026-12-20). Aucun ordre n'attend
                 # devant lui : les ordres restent dans l'ordre.
-                self.runner.job(commands.apply_steps(state, cmd), answer)
+                self.runner.job(cloche.avant_l_ordre(state, cmd, commands.apply_steps(state, cmd)), answer)
                 return
-            self.runner.after(lambda: answer(commands.apply(state, cmd)))
+
+            def now() -> None:
+                cloche.ordre(state, cmd)
+                answer(commands.apply(state, cmd))
+
+            self.runner.after(now)
         else:
+            cloche.ordre(self.state, cmd)
             self.mp.issue(cmd, answer)
             self.state.__dict__.pop("_objectifs", None)
 

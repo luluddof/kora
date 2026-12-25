@@ -246,15 +246,40 @@ def test_the_code_screen(monkeypatch):
 # --- l'appui ------------------------------------------------------------------------
 
 
+def _le_jeu_seul(monkeypatch) -> list:
+    """L'ecran de chaque image, juste avant que le mode debug y dessine."""
+    vues = []
+    vrai = cloche.Cloche.poser
+
+    def poser(self, screen, renderer=None):
+        vues.append(_pixels(screen))
+        vrai(self, screen, renderer)
+
+    monkeypatch.setattr(cloche.Cloche, "poser", poser)
+    return vues
+
+
+def _image(chemin, nom="image.png"):
+    with zipfile.ZipFile(chemin) as z:
+        return pygame.image.load(io.BytesIO(z.read(nom)), nom)
+
+
+def _sans_perte(surf) -> bytes:
+    sortie = io.BytesIO()
+    pygame.image.save(surf, sortie, "a.png")
+    return sortie.getvalue()
+
+
 def test_the_picture_is_the_screen_before_the_sheet(monkeypatch, tmp_path):
     """L'image gardee est celle que le joueur voyait a l'appui, au pixel
-    pres : ni la fiche, ni son voile."""
+    pres : ni la fiche, ni son voile, ni la marque."""
     cloche.allumer()
-    vues = {}
+    vues, jeu = {}, _le_jeu_seul(monkeypatch)
 
     def voir(nom):
         def etape():
             vues[nom] = _pixels(pygame.display.get_surface())
+            vues.setdefault("jeu", jeu[-1])
             return [F8] if nom == "avant" else []
 
         return etape
@@ -265,9 +290,10 @@ def test_the_picture_is_the_screen_before_the_sheet(monkeypatch, tmp_path):
         image = pygame.image.load(io.BytesIO(z.read("image.png")), "image.png")
         fiche = json.loads(z.read("signalement.json"))
         assert sorted(z.namelist())[-3:] == ["image.png", "partie.json", "signalement.json"]
+        assert "partie_avant.json" not in z.namelist(), "aucun ordre : pas de partie d'avant"
         assert z.testzip() is None
     assert image.get_size() == (W, H)
-    assert _pixels(image) == vues["avant"] != vues["fiche"]
+    assert _pixels(image) == vues["jeu"] != vues["avant"] != vues["fiche"]
     assert fiche["phrase"] == "La carte a sauté, là-bas"
     assert fiche["taille_de_l_ecran"] == [W, H] and fiche["ecran"] == "la carte"
     assert fiche["date_du_jeu"].startswith("an ") and fiche["moteur"] and "journal" in fiche
@@ -404,6 +430,11 @@ def test_the_world_is_the_same_with_or_without_a_report(monkeypatch, tmp_path):
     assert len(communes) >= 8
     assert all(sans[n] == avec[n] for n in communes)
     assert len(_zips(tmp_path)) == 12, "un fichier par signalement, même dans la même seconde"
+    for chemin in _zips(tmp_path):
+        with zipfile.ZipFile(chemin) as z:
+            fiche, garde = json.loads(z.read("signalement.json")), json.loads(z.read("partie.json"))
+        assert fiche["semaine_absolue"] == garde["tick_count"], "la fiche parle de la partie gardée, pas de la semaine à moitié faite"
+        assert fiche["date_du_jeu"] == f"an {garde['clock']['year']}, semaine {garde['clock']['week']}"
 
 
 def test_a_running_week_is_undone_for_the_report():
@@ -568,18 +599,466 @@ def test_a_refused_disk_is_told(monkeypatch, tmp_path):
         cloche.MODE.depot.wait()
 
     def lire():
-        dits.append(cloche.MODE.mot["texte"])
+        dits.append((cloche.MODE.dit, (cloche.MODE.raison or ("",))[0]))
+
+    def bouton():
+        return _clic(_centre(cloche.MODE.places["bouton"]))
 
     def reessayer():
-        lire()
         bloc.unlink()
-        cloche.MODE.places["mot_bouton"]
-        return _clic(_centre(cloche.MODE.places["mot_bouton"]))
+        return bouton()
 
-    _jouer(monkeypatch, _rien(3) + [[F8], _texte("le disque"), [ENTREE], attendre, [], reessayer, attendre, [], lire])
-    assert "pas pu être écrit" in dits[0] and "C'est gardé" in dits[1]
-    assert signalements.lire(_zips(tmp_path)[0])["phrase"] == "le disque"
+    un = [[F8], _texte("le disque"), [ENTREE], attendre, [], lire]
+    deux = [[F8], _texte("encore lui"), [ENTREE], attendre, [], lire]
+    _jouer(monkeypatch, _rien(3) + un + deux + [bouton, attendre, [], lire, reessayer, attendre, [], lire])
+    for dit, raison in dits[:3]:
+        assert dit == "Pas gardé Réessayer" and "n'a pas pu être écrit (" in raison
+    assert dits[3] == ("C'est gardé Ouvrir le dossier", "")
+    assert sorted(signalements.lire(z)["phrase"] for z in _zips(tmp_path)) == ["encore lui", "le disque"], "les deux, chacun une fois"
     assert not list(bloc.glob("*.tmp"))
+
+
+@pytest.mark.parametrize("disque", [True, False], ids=["garde", "refuse"])
+def test_every_report_is_told(monkeypatch, tmp_path, disque):
+    """Un testeur (2026-12-25) : « On garde tout cela... » restait a l'ecran 5
+    fois sur 29, le zip ecrit. Le jeu lit ce que le fil a fini a chaque
+    image ; ici, il le lit entre CHAQUE instruction du fil : le resultat
+    arrive quand meme."""
+    import threading
+
+    cloche.allumer()
+    mode = cloche.MODE
+    if not disque:
+        (tmp_path / "Kora").mkdir()
+        (tmp_path / "Kora" / "signalements").write_text("un fichier", encoding="utf-8")
+    lectures = []
+
+    def espion(frame, event, arg):
+        if frame.f_code.co_name != "work" or not frame.f_code.co_filename.endswith("signalement.py"):
+            return None
+        frame.f_trace_opcodes = True
+        lectures.append(event)
+        mode._fini()
+        return espion
+
+    screen = pygame.display.set_mode((W, H))
+    lieu = cloche.Lieu(lambda: {"ecran": "essai"})
+    threading.settrace(espion)
+    try:
+        list(cloche.trier([F8, ENTREE], lieu))
+        mode.depot.wait()
+    finally:
+        threading.settrace(None)
+    assert lectures.count("opcode") > 10
+    cloche.poser(screen)
+    assert mode.dit == ("C'est gardé Ouvrir le dossier" if disque else "Pas gardé Réessayer")
+
+
+def test_nothing_waits_for_the_disk(monkeypatch, tmp_path):
+    """Trois signalements coup sur coup : aucun n'attend l'ecriture du
+    precedent, et la marque dit qu'on garde tant que tout n'est pas ecrit."""
+    import threading
+
+    cloche.allumer()
+    feu, vrai = threading.Event(), signalement.ecrire
+    monkeypatch.setattr(signalement, "ecrire", lambda *a, **k: (feu.wait(10), vrai(*a, **k))[1])
+    screen = pygame.display.set_mode((W, H))
+    lieu = cloche.Lieu(lambda: {"ecran": "essai"})
+    dits = []
+    for phrase in ("un", "deux", "trois"):
+        list(cloche.trier([F8, *_texte(phrase), ENTREE], lieu))
+        cloche.poser(screen)
+        dits.append(cloche.MODE.dit)
+    feu.set()
+    cloche.MODE.depot.wait()
+    cloche.poser(screen)
+    assert dits == ["On garde..."] * 3 and cloche.MODE.dit.startswith("C'est gardé")
+    assert sorted(signalements.lire(z)["phrase"] for z in _zips(tmp_path)) == ["deux", "trois", "un"]
+
+
+def test_a_sheet_that_cannot_be_made_is_told(monkeypatch, tmp_path):
+    """Ce qui casse avant l'ecriture (une image illisible) : dit, et a
+    refaire ; le jeu continue."""
+    cloche.allumer()
+    screen = pygame.display.set_mode((W, H))
+    lieu = cloche.Lieu(lambda: {"ecran": "essai"})
+    vrai = cloche.contenu
+    monkeypatch.setattr(cloche, "contenu", lambda *a: 1 / 0)
+    list(cloche.trier([F8, *_texte("cassée"), ENTREE], lieu))
+    cloche.poser(screen)
+    assert cloche.MODE.dit == "Pas gardé Réessayer" and "ZeroDivisionError" in cloche.MODE.raison[0]
+    monkeypatch.setattr(cloche, "contenu", vrai)
+    list(cloche.trier(_clic(_centre(cloche.MODE.places["bouton"])), lieu))
+    cloche.MODE.depot.wait()
+    assert signalements.lire(_zips(tmp_path)[0])["phrase"] == "cassée"
+
+
+@pytest.mark.parametrize("taille", [(1280, 720), (1536, 864), (1920, 1080)])
+def test_what_the_mark_says_covers_nothing(monkeypatch, tmp_path, taille):
+    """« C'est gardé » a la place de la marque : dans la colonne des onglets,
+    sous le dernier, meme avec neuf onglets ; il part tout seul, ou d'un clic
+    a cote de son bouton."""
+    from src.kora import layout
+
+    cloche.allumer()
+    mode = cloche.MODE
+    screen = pygame.display.set_mode(taille)
+    lieu = cloche.Lieu(lambda: {"ecran": "essai"})
+    onglets = layout.side_layout(*taille, army=True, commerce=True, treasury=True, country=True, wars=True, decide=True)["tabs"].values()
+    assert len(onglets) == 9
+    pygame.mouse.set_pos((400, 300))
+
+    def garder():
+        list(cloche.trier([F8, ENTREE], lieu))
+        mode.depot.wait()
+        cloche.poser(screen)
+        assert mode.dit == "C'est gardé Ouvrir le dossier" and list(mode.places) == ["bouton"]
+
+    garder()
+    x, y, w, h = mode.marque
+    assert (x, w) == (min(o[0] for o in onglets), layout.TAB_W) and y + h <= taille[1]
+    assert y > max(o[1] + o[3] for o in onglets)
+    montres = []
+    monkeypatch.setattr(signalement, "montrer_dossier", lambda: montres.append(1) or True)
+    assert list(cloche.trier(_clic(_centre(mode.places["bouton"])), lieu)) == [] and montres == [1]
+    list(cloche.trier(_clic((x + 30, y + 8)), lieu))
+    cloche.poser(screen)
+    assert mode.dit == "Debug · F8" and mode.prise is None
+    garder()
+    pygame.mouse.set_pos((400, 300))
+    mode.garde["t"] -= cloche.MOT_VIE + 0.1
+    cloche.poser(screen)
+    assert mode.dit == "Debug · F8" and not mode.places
+
+
+def test_a_second_report_shows_the_game_alone(monkeypatch, tmp_path):
+    """Un signalement juste apres un autre (2026-12-25, un testeur) : ni
+    l'ancien message, ni la marque, ni la fiche sur ses images ; celles
+    d'avant couvrent aussi ce qui precede la premiere fiche, et le disent."""
+    monkeypatch.setattr(cloche, "AVANT_CHAQUE", 0.0)
+    monkeypatch.setattr(cloche, "POIDS_MAX", 10**9)
+    monkeypatch.setattr(cloche, "_jpg", _sans_perte)
+    cloche.allumer()
+    vues, dits = _le_jeu_seul(monkeypatch), []
+    voir = lambda: dits.append((cloche.MODE.dit, vues[-1])) or [F8]  # noqa: E731
+    attendre = lambda: cloche.MODE.depot.wait()  # noqa: E731
+    st = _monde(11)
+    st.clock.paused = True
+    _jouer(monkeypatch, _rien(20) + [[F8], _texte("un"), [ENTREE], attendre, [], [], voir, _texte("deux"), [ENTREE]], st)
+    assert dits[0][0].startswith("C'est gardé")
+    second = next(z for z in _zips(tmp_path) if signalements.lire(z)["phrase"] == "deux")
+    assert _pixels(_image(second)) == dits[0][1]
+    fiche = signalements.lire(second)
+    assert len(fiche["avant"]) == cloche.AVANT_IMAGES
+    vieilles = [a.get("avant_la_fiche_precedente", False) for a in fiche["avant"]]
+    assert vieilles == sorted(vieilles, reverse=True) and True in vieilles and False in vieilles
+    (avant,) = fiche["fiches_precedentes"]
+    assert avant["gardee"] is True and avant["ouverte"] < avant["fermee"] < 0
+    for a in fiche["avant"]:
+        assert (a["secondes"] <= avant["ouverte"]) if a.get("avant_la_fiche_precedente") else (a["secondes"] >= avant["fermee"])
+    # Le coin de la marque, sur les petites images : celui du jeu seul.
+    jeu = pygame.transform.smoothscale(pygame.image.frombytes(dits[0][1], (W, H), "RGB"), cloche.AVANT_TAILLE)
+    coin = pygame.Rect(cloche.AVANT_TAILLE[0] - 45, cloche.AVANT_TAILLE[1] - 50, 45, 50)
+    temoin = pygame.surfarray.array3d(jeu.subsurface(coin)).astype(int)
+    for a in fiche["avant"][-3:]:
+        ici = pygame.surfarray.array3d(_image(second, a["image"]).subsurface(coin)).astype(int)
+        assert abs(ici - temoin).mean() < 1.5, "ni marque, ni message"
+
+
+@pytest.mark.parametrize("vivant", [False, True], ids=["seul", "a-plusieurs"])
+def test_two_presses_in_one_frame(monkeypatch, tmp_path, vivant):
+    """« Garder » puis F8 lus dans la meme image (un clavier rapide, une
+    image lente) : l'ecran montre encore la fiche, l'image gardee non."""
+    cloche.allumer()
+    screen = pygame.display.set_mode((W, H))
+    lieu = cloche.Lieu(lambda: {"ecran": "essai"}, vivant=vivant)
+
+    def image(couleur):
+        if cloche.tient():
+            return cloche.image_tenue()
+        screen.fill(couleur)
+        cloche.poser(screen)
+
+    image((10, 90, 40))
+    list(cloche.trier([F8], lieu))
+    image((90, 10, 40))
+    list(cloche.trier([ENTREE, F8, ENTREE], lieu))
+    cloche.MODE.depot.wait()
+    couleurs = [{tuple(im.get_at((x, y))[:3]) for x in range(0, W, 7) for y in range(0, H, 7)} for im in map(_image, _zips(tmp_path))]
+    assert {(10, 90, 40)} in couleurs and len(couleurs) == 2 and all(len(c) == 1 for c in couleurs)
+    assert ({(90, 10, 40)} in couleurs) is vivant
+
+
+def test_the_frames_per_second_leave_the_sheet_out(monkeypatch, tmp_path):
+    """Ecrire vingt secondes n'est ni une image de vingt secondes, ni zero
+    image par seconde : les chiffres du signalement suivant sont ceux du
+    jeu."""
+    cloche.allumer()
+    mode = cloche.MODE
+    lieu = cloche.Lieu(lambda: {"ecran": "essai"})
+    pygame.display.set_mode((W, H))
+    heure = [1000.0]
+    monkeypatch.setattr(cloche.time, "perf_counter", lambda: heure[0])
+
+    def images(n):
+        for _ in range(n):
+            heure[0] += 0.1
+            list(cloche.trier([], lieu))
+
+    images(50)
+    mode.ouvrir(lieu)
+    images(200)
+    mode.annuler()
+    images(30)
+    mode.ouvrir(lieu)
+    dit = mode.prise["cadence"]
+    assert dit["pire_image_ms"] < 210 and sum(dit["images_par_seconde"]) in range(78, 82)
+
+
+# --- pour trouver la cause ----------------------------------------------------------------
+
+
+def test_the_last_gestures_keep_their_picture(monkeypatch, tmp_path):
+    """L'ecran juste avant chacun des derniers clics et touches ; pas un
+    glisser, pas ce qui bouge la vue ; le zip ne depasse pas son poids."""
+    monkeypatch.setattr(cloche, "POIDS_MAX", 10**9)
+    monkeypatch.setattr(cloche, "_jpg", _sans_perte)
+    cloche.allumer()
+    screen = pygame.display.set_mode((W, H))
+    lieu = cloche.Lieu(lambda: {"ecran": "essai"}, sous=lambda x, y: {"dans": "la carte"})
+
+    def image(n, evenements):
+        screen.fill((n * 10, 0, 0))
+        cloche.poser(screen)
+        list(cloche.trier(evenements, lieu))
+
+    for n in range(20):
+        image(n, _clic((100 + n, 50)) if n % 2 else [_key(pygame.K_t)])
+    image(20, [_key(pygame.K_LEFT), _key(pygame.K_LSHIFT)])
+    image(21, [_souris(pygame.MOUSEBUTTONDOWN, (300, 300)), _souris(pygame.MOUSEBUTTONUP, (600, 500))])
+    image(22, [F8])
+    list(cloche.trier([ENTREE], lieu))
+    cloche.MODE.depot.wait()
+    (chemin,) = _zips(tmp_path)
+    fiche = signalements.lire(chemin)
+    vus = [g for g in fiche["gestes"] if "image" in g]
+    assert len(vus) == cloche.GESTES_VUS == len({g["image"] for g in vus})
+    assert [_image(chemin, g["image"]).get_at((50, 50))[0] for g in vus] == [n * 10 for n in range(8, 20)], "l'écran d'avant chaque geste"
+    assert {g["geste"] for g in vus} == {"clic gauche", "touche"} and vus[-1]["sur"] == {"dans": "la carte"}
+    cible = signalements.deplier(chemin, tmp_path / "ouvert")[0]
+    assert all((cible / g["image"]).exists() for g in vus)
+
+
+def test_the_zip_keeps_its_weight(monkeypatch, tmp_path):
+    """Un ecran tres charge : les petites images rapetissent, l'ecran et la
+    partie restent entiers."""
+    import numpy as np
+
+    monkeypatch.setattr(cloche, "AVANT_CHAQUE", 0.0)
+    cloche.allumer()
+    screen = pygame.display.set_mode((W, H))
+    lieu = cloche.Lieu(lambda: {"ecran": "essai", "partie": "{}"})
+    # Un sol dont le PNG pese comme celui de la carte (1,5 Mo), et plus.
+    grain = np.random.default_rng(5).integers(0, 10, (W // 2, H // 2, 3), dtype=np.uint8).repeat(2, axis=0).repeat(2, axis=1) * 9
+    for n in range(20):
+        pygame.surfarray.blit_array(screen, np.roll(grain, n, axis=0))
+        cloche.poser(screen)
+        list(cloche.trier(_clic((100 + n, 50)), lieu))
+    list(cloche.trier([F8, ENTREE], lieu))
+    cloche.MODE.depot.wait()
+    (chemin,) = _zips(tmp_path)
+    with zipfile.ZipFile(chemin) as z:
+        poids = {i.filename: i.compress_size for i in z.infolist()}
+    assert poids["image.png"] > 600_000 and chemin.stat().st_size <= cloche.POIDS_MAX
+    petite = _image(chemin, signalements.lire(chemin)["gestes"][-1]["image"]).get_size()
+    assert petite[0] < cloche.AVANT_TAILLE[0] and petite[0] / petite[1] == pytest.approx(16 / 9, abs=0.02)
+
+
+def test_the_same_picture_is_kept_once(monkeypatch, tmp_path):
+    """En pause, quinze images d'avant sont la meme : un fichier, que chacune
+    nomme avec son moment ; un seul bouton de plus en fait une autre ; un
+    ecran deja vu reprend la sienne."""
+    monkeypatch.setattr(cloche, "AVANT_CHAQUE", 0.0)
+    cloche.allumer()
+    screen = pygame.display.set_mode((W, H))
+    lieu = cloche.Lieu(lambda: {"ecran": "essai"})
+    for n in range(13):
+        screen.fill((40, 60, 80))
+        if 5 <= n < 9:
+            pygame.draw.rect(screen, (90, 60, 80), (300, 300, 12, 12))
+        cloche.poser(screen)
+        list(cloche.trier([_key(pygame.K_t)] if n == 7 else [], lieu))
+    list(cloche.trier([F8, ENTREE], lieu))
+    cloche.MODE.depot.wait()
+    (chemin,) = _zips(tmp_path)
+    fiche = signalements.lire(chemin)
+    noms = [a["image"] for a in fiche["avant"]]
+    assert len(noms) == 14 and len(set(noms)) == 2 and noms[0] == noms[4] == noms[9] != noms[5] == noms[8]
+    assert [g["image"] for g in fiche["gestes"]] == [noms[7]]
+    with zipfile.ZipFile(chemin) as z:
+        assert sum(n.endswith(".jpg") for n in z.namelist()) == 2
+
+
+def test_a_click_says_what_it_was_on(monkeypatch, tmp_path):
+    """Un geste dit la chose, pas seulement la place : la fenetre, le bouton,
+    ce qu'on y viserait ; la bulle ouverte a l'appui est gardee."""
+    from src.kora import layout, theme
+
+    cloche.allumer()
+    boite = _la_partie(monkeypatch)
+    st = _monde(11)
+    st.clock.paused = True
+    onglet = lambda: _clic(_centre(boite[0].renderer.side_hits["tabs"]["journal"]))  # noqa: E731
+    bouton = lambda: _clic(_centre(cloche.MODE.boutons[-1][0]))  # noqa: E731
+    fenetre = lambda: _clic((boite[0].renderer.windows["panel:savoirs"].box[0] + 200, boite[0].renderer.windows["panel:savoirs"].box[1] + 12))  # noqa: E731
+    bulle = lambda: monkeypatch.setattr(theme, "tips_seen", lambda: [((1, 2, 3, 4), ["Un savoir", [("vivres", "+7", 1), ("gens", "3", 0)]])])  # noqa: E731
+    _jouer(monkeypatch, _rien(4) + [onglet, *_rien(4), [_key(pygame.K_j)], *_rien(3), [_key(pygame.K_t)], *_rien(4), fenetre, [], bouton, *_rien(3), _clic((620, 40)), [], bulle, [F8], [ENTREE]], st)
+    fiche = signalements.lire(_zips(tmp_path)[0])
+    clics = [g["sur"] for g in fiche["gestes"] if g["geste"] == "clic gauche"]
+    assert clics[0]["dans"] == "le bord droit" and clics[0]["vise"] == "tab_journal"
+    assert clics[1]["dans"] == "le panneau savoirs"
+    assert clics[2]["bouton"], clics[2]
+    assert clics[3]["dans"] == "la barre du haut" and 40 < layout.HUD_HEIGHT
+    assert fiche["bulles"] == [{"place": [1, 2, 3, 4], "texte": ["Un savoir", "+7 · 3"]}]
+    assert theme.button is cloche._bouton
+    cloche.eteindre()
+    assert theme.button is cloche._vrai_bouton, "sans le mode, le bouton du jeu, sans détour"
+
+
+def test_the_game_before_the_order_replays_the_defect(monkeypatch, tmp_path):
+    """partie_avant.json : la partie juste avant le dernier ordre (ou le
+    dernier choix sur une carte) ; les ordres donnes depuis, rejoues sur
+    elle, semaine par semaine, refont partie.json."""
+    from src.kora import commands
+
+    cloche.allumer()
+    boite = _la_partie(monkeypatch)
+    avant = []
+
+    def regler():
+        ck = boite[0].state.clock
+        ck.paused, ck.speed = False, 5
+
+    def ordonner(*quoi):
+        def etape():
+            p = boite[0]
+            if not avant:
+                p.runner.after(lambda: avant.append(_monde_dit(p.state)))
+            p.issue(commands.make(p.me(), *quoi))
+
+        return etape
+
+    st = _monde(5)
+    bande = partie_carte.first_player_band(st)
+    x, y = st.bands[bande].position.q, st.bands[bande].position.r
+    # Le premier ordre est « un choix sur une carte » pour l'outil : sa copie
+    # reste, meme quand d'autres ordres suivent.
+    monkeypatch.setattr(cloche, "CHOIX", ("learn",))
+    etapes = _rien(3) + [regler, *_rien(30), ordonner("learn", "pierre_taillee"), *_rien(45), ordonner("goto", bande, x + 1, y), *_rien(45), ordonner("goto", bande, x, y + 1), *_rien(30), [F8], [ENTREE]]
+    _jouer(monkeypatch, etapes, st)
+    cible, fiche = signalements.deplier(_zips(tmp_path)[0], tmp_path / "ouvert")
+    assert [o["ordre"][1] for o in fiche["ordres"]] == ["learn", "goto", "goto"]
+    assert fiche["partie_avant"]["ordre"][1] == "learn" and fiche["partie_avant"]["secondes"] < 0
+
+    def sans_vue(dit):
+        # Ni la camera, ni la vitesse, ni le brouillard (la copie d'une
+        # semaine ne l'a pas : il ne change pas la suite).
+        return {k: v for k, v in dit.items() if k not in ("view", "clock", "explored", "memory")}
+
+    rejoue = load_game(cible / "partie_avant.json", _sol())[0]
+    assert sans_vue(_monde_dit(rejoue)) == sans_vue(json.loads(json.dumps(avant[0]))), "la partie d'avant, exactement"
+    ordres = list(fiche["ordres"])
+    assert ordres[-1]["semaine"] > ordres[0]["semaine"], "des semaines entre eux"
+    while rejoue.tick_count < fiche["semaine_absolue"] or ordres:
+        while ordres and ordres[0]["semaine"] == rejoue.tick_count:
+            commands.apply(rejoue, ordres.pop(0)["ordre"])
+        if rejoue.tick_count < fiche["semaine_absolue"]:
+            tick(rejoue)
+    apres = load_game(cible / "partie.json", _sol())[0]
+    assert sans_vue(_monde_dit(rejoue)) == sans_vue(_monde_dit(apres))
+
+
+def test_a_burst_of_orders_makes_one_copy(monkeypatch):
+    """Un curseur qu'on tire donne un ordre par cran : une copie de la partie
+    par seconde au plus, la premiere ; et rien d'une autre partie."""
+    from src.kora import sim
+
+    faites = []
+    vrai = sim.snapshot
+    monkeypatch.setattr(sim, "snapshot", lambda st: faites.append(1) or vrai(st))
+    st, autre = _monde(5), _monde(6)
+    cloche.ordre(st, [0, "budget", "x", 1])
+    assert not faites, "sans le mode, rien"
+    steps = iter(())
+    assert cloche.avant_l_ordre(st, [0, "event", 1, 0], steps) is steps
+    cloche.allumer()
+    for k in range(30):
+        cloche.ordre(st, [0, "budget", "x", k])
+    assert len(faites) == 1 and cloche.MODE.copie_d_avant(st)["ordre"][3] == 0 and len(cloche.MODE.ordres) == 30
+    assert cloche.MODE.copie_d_avant(autre) is None
+
+
+# --- la fiche se deplace, et ne perd pas une phrase --------------------------------------
+
+
+def _souris(kind, at, boutons=(1, 0, 0)):
+    if kind == pygame.MOUSEMOTION:
+        return pygame.event.Event(kind, pos=at, rel=(0, 0), buttons=boutons)
+    return pygame.event.Event(kind, pos=at, button=1)
+
+
+def test_the_sheet_moves_by_its_title(monkeypatch, tmp_path):
+    """Prise par son titre, elle suit la souris, reste a l'ecran, et le
+    jeu n'en sait rien ; la suivante s'ouvre a sa place de depart."""
+    cloche.allumer()
+    boite = _la_partie(monkeypatch)
+    m = lambda: cloche.MODE  # noqa: E731
+    places, vues = [], []
+
+    def lire():
+        places.append(m().places["boite"])
+        p = boite[0]
+        vues.append((p.globe_yaw, p.globe_pitch, p.selected))
+
+    def prendre(dx, dy, lacher=True):
+        def etape():
+            x, y, *_ = m().places["boite"]
+            out = [_souris(pygame.MOUSEBUTTONDOWN, (x + 40, y + 20)), _souris(pygame.MOUSEMOTION, (x + 40 + dx, y + 20 + dy))]
+            return out + ([_souris(pygame.MOUSEBUTTONUP, (x + 40 + dx, y + 20 + dy))] if lacher else [])
+
+        return etape
+
+    seule = lambda: [_souris(pygame.MOUSEMOTION, (700, 600), (0, 0, 0))]  # noqa: E731
+    en_haut = lambda: pygame.mouse.set_pos((700, 100))  # noqa: E731
+    lache = lambda: [_souris(pygame.MOUSEBUTTONUP, (900, 500))]  # noqa: E731
+    _jouer(
+        monkeypatch,
+        _rien(3) + [en_haut, [F8], [], lire, prendre(-150, -60), [], lire, seule, [], lire, prendre(-3000, 3000), [], lire, prendre(200, -100, False), [], lire, lache, seule, [], lire, [ECHAP], [], en_haut, [F8], [], lire],
+    )
+    (x0, y0, w, h) = places[0]
+    assert places[1] == places[2] == (x0 - 150, y0 - 60, w, h)
+    assert places[3] == (0, H - h, w, h), "au bord : toute entière"
+    assert places[4] == places[5] == (200, H - h - 100, w, h)
+    assert places[6] == places[0]
+    assert len(set(vues)) == 1, "la carte n'a pas glissé"
+
+
+def test_a_phrase_is_not_lost_by_one_key(monkeypatch, tmp_path):
+    """Echap sur une phrase : elle revient au prochain F8 (« Effacer » la
+    vide), et part une fois gardee ; deux mots ne reviennent pas ; un texte
+    vide se garde."""
+    cloche.allumer()
+    textes = []
+    m = lambda: cloche.MODE  # noqa: E731
+    lire = lambda: textes.append((m().champ.texte, "effacer" in m().places))  # noqa: E731
+    longue = "la carte saute quand je zoome"
+    effacer = lambda: _clic(_centre(m().places["effacer"]))  # noqa: E731
+    bouger = lambda: setattr(m(), "prise", m().prise | {"bouge": True})  # noqa: E731
+    etapes = [[F8], _texte("bof"), [ECHAP], [], [F8], [], lire, _texte(longue), [ECHAP], [], [F8], [], lire, _texte(" !"), [ECHAP], [], [F8], [], lire, bouger, effacer, [], lire, [ECHAP], []]
+    etapes += [[F8], [], lire, _texte(longue), [ECHAP], [], [F8], [], [ENTREE], [], [F8], [], lire, [ENTREE]]
+    _jouer(monkeypatch, _rien(3) + etapes)
+    assert textes == [("", False), (longue, True), (longue + " !", True), ("", False), ("", False), ("", False)]
+    assert sorted(signalements.lire(z)["phrase"] for z in _zips(tmp_path)) == ["", longue]
 
 
 def test_a_broken_game_is_still_reported(monkeypatch, tmp_path):
@@ -623,11 +1102,13 @@ def test_the_title_screen_too(monkeypatch, tmp_path):
     cloche.allumer()
     renderer = Renderer(pygame.display.set_mode((W, H)))
     worlds = app._Worlds()
-    _scenario(monkeypatch, _rien(3) + [[F8], _texte("le titre est trop haut"), [ENTREE], *_rien(2)])
+    reglages = lambda: _clic(_centre(renderer.title_hits["buttons"]["reglages"]))  # noqa: E731
+    _scenario(monkeypatch, _rien(3) + [reglages, [], [ECHAP], [], [F8], _texte("le titre est trop haut"), [ENTREE], *_rien(2)])
     assert app.title_screen(renderer, _Clock(), worlds) == ("quit",)
     cloche.MODE.depot.wait()
     fiche = signalements.lire(_zips(tmp_path)[0])
     assert fiche["ecran"] == "écran titre" and fiche["partie"] is False and fiche["phrase"] == "le titre est trop haut"
+    assert fiche["gestes"][0]["sur"]["dans"] == "écran titre" and fiche["gestes"][0]["sur"]["vise"] == "reglages"
 
 
 @pytest.mark.parametrize("cote", ["hote", "ami"])
@@ -759,6 +1240,8 @@ def _lien():
         [BON, ("lance.exe", b"x")],
         [BON, ("image.png\n", b"x")],
         [BON, (_lien(), b"/etc/passwd")],
+        [BON, ("souris/image.png", b"x")],
+        [BON, ("gestes/../partie.json", b"x")],
         [BON, *((f"avant/{k:02d}.jpg", b"x") for k in range(99))],
         [("image.png", b"x")],
         [("signalement.json", b"[" * 200_000)],
@@ -766,7 +1249,7 @@ def _lien():
         [("signalement.json", b"\xff\xfe pas du json")],
         [("signalement.json", b'{"phrase": "' + b"a" * (signalements.FICHE_MAX + 10) + b'"}')],
     ],
-    ids=["parent", "parent-windows", "disque", "racine", "avant-parent", "flux", "exe", "retour", "lien", "trop-de-fichiers", "sans-fiche", "json-profond", "json-liste", "pas-json", "fiche-geante"],
+    ids=["parent", "parent-windows", "disque", "racine", "avant-parent", "flux", "exe", "retour", "lien", "souris", "gestes-parent", "trop-de-fichiers", "sans-fiche", "json-profond", "json-liste", "pas-json", "fiche-geante"],
 )
 def test_a_trapped_zip_is_refused(tmp_path, fichiers):
     chemin = _zip(tmp_path / "piege.zip", fichiers)
@@ -804,6 +1287,82 @@ def test_the_list_is_newest_first_and_clean(tmp_path, capsys):
     assert "envers" in dit and dit.index("\nb\n") < dit.index("\na\n") and "\x1b" not in dit and "\u202e" not in dit
     assert signalements.main(["ouvrir", "a", str(tmp_path / "la"), "--de", str(tmp_path)]) == 0
     assert "« ok »" in capsys.readouterr().out and (tmp_path / "la" / "a" / "signalement.json").exists()
+
+
+def _jpeg(w, h) -> bytes:
+    sortie = io.BytesIO()
+    surf = pygame.Surface((w, h))
+    surf.fill((0, 60, 90))
+    pygame.image.save(surf, sortie, "a.jpg")
+    return sortie.getvalue()
+
+
+def test_the_mouse_and_the_clicks_are_drawn_on_a_copy(tmp_path):
+    """ouvrir : souris/ montre ou etait la souris et ou il a clique, sur
+    l'ecran, les images d'avant et celles des gestes ; les originales ne
+    bougent pas d'un octet."""
+    images = {"image.png": _sans_perte(pygame.Surface((800, 400))), "avant/01.jpg": _jpeg(400, 200), "avant/02.jpg": _jpeg(400, 200), "gestes/01.jpg": _jpeg(400, 200)}
+    fiche = {
+        "taille_de_l_ecran": [800, 400], "souris": [700, 300],
+        "avant": [{"image": "avant/01.jpg", "secondes": -9.0, "souris": [40, 40]}, {"image": "avant/02.jpg", "secondes": -1.0, "souris": [600, 100]}],
+        "gestes": [
+            {"secondes": -1.5, "geste": "clic gauche", "place": [200, 100], "sur": {"dans": "la carte à décider", "bouton": "Voir"}, "image": "gestes/01.jpg"},
+            {"secondes": -0.5, "geste": "glissé gauche", "de": [100, 300], "place": [500, 300]},
+        ],
+    }
+    chemin = _zip(tmp_path / "signalement-2026-12-25_20h57m57.zip", [("signalement.json", json.dumps(fiche).encode()), *images.items()])
+    assert signalements.main(["ouvrir", "20h57m57", str(tmp_path / "ici"), "--de", str(tmp_path)]) == 0
+    cible = tmp_path / "ici" / chemin.stem
+    assert all((cible / nom).read_bytes() == octets for nom, octets in images.items())
+    assert sorted(f.name for f in (cible / "souris").iterdir()) == ["avant-01.png", "avant-02.png", "geste-01.png", "image.png"]
+
+    def vif(nom, x, y):
+        im = pygame.image.load(cible / "souris" / nom)
+        return [tuple(im.get_at((x + dx, y + dy))[:3]) for dx in range(-16, 17) for dy in range(-16, 25)]
+
+    rose, jaune = (255, 60, 200), (255, 255, 0)
+    assert rose in vif("image.png", 200, 100) and rose in vif("image.png", 300, 300) and jaune in vif("image.png", 700, 300)
+    # Les petites (la moitie de l'ecran) se relisent agrandies deux fois.
+    assert rose in vif("avant-02.png", 200, 100) and jaune in vif("avant-02.png", 600, 100) and rose not in vif("avant-02.png", 500, 300), "le glissé est venu après"
+    assert jaune in vif("avant-01.png", 40, 40) and rose not in vif("avant-01.png", 200, 100)
+    assert rose in vif("geste-01.png", 200, 100)
+
+
+def test_marking_a_picture_from_a_stranger(tmp_path, monkeypatch):
+    """Une image qui annonce des milliards de points ne se decode pas ; une
+    fiche aux places folles ne fait rien tomber : le signalement s'ouvre,
+    sans l'image marquee."""
+    bombe = bytearray(_sans_perte(pygame.Surface((8, 8))))
+    bombe[16:24] = struct.pack(">II", 60_000, 60_000)
+    lus = []
+    vrai = pygame.image.load
+    monkeypatch.setattr(pygame.image, "load", lambda *a: lus.append(1) or vrai(*a))
+    folle = {
+        "taille_de_l_ecran": [800, 400], "souris": ["x", None],
+        "avant": [{"image": "../../dehors.jpg", "secondes": 1, "souris": [1e300, float("nan")]}, {"image": "avant/01.jpg", "secondes": "hier"}, {"image": "avant/02.jpg", "secondes": -1, "souris": [10**9, 5]}],
+        "gestes": [{"secondes": -1, "geste": "clic", "place": [float("inf"), 2]}, {"secondes": -1, "geste": ["clic"], "place": [1, 2], "sur": "rien"}, {"secondes": -1, "geste": "clic", "place": [-9e5, 9e5], "de": {}, "sur": {"dans": {"a": 1}}}],
+    }
+    for k, fiche in enumerate((folle, folle | {"taille_de_l_ecran": [0, 0]}, folle | {"taille_de_l_ecran": None, "bulles": [{"texte": 3}, 4], "ordres": {"a": 1}, "partie_avant": []})):
+        chemin = _zip(tmp_path / f"f{k}.zip", [("signalement.json", json.dumps(fiche).encode()), ("image.png", bytes(bombe)), ("avant/01.jpg", b"pas une image"), ("avant/02.jpg", _jpeg(40, 20))])
+        assert signalements.main(["ouvrir", str(chemin), str(tmp_path / "ici")]) == 0
+        assert not (tmp_path / "ici" / f"f{k}" / "souris" / "image.png").exists()
+    assert len(lus) == 1, "la seule vraie image"
+    assert not list(tmp_path.rglob("dehors*"))
+
+
+def test_a_piece_of_the_name_is_enough_but_never_a_guess(tmp_path, capsys):
+    """« 20h57m57 » ouvre le bon ; un bout que deux noms portent les liste,
+    et n'ouvre rien."""
+    for nom in ("signalement-2026-12-25_20h57m25", "signalement-2026-12-25_20h57m57", "signalement-2026-12-25_20h57m57-2"):
+        _zip(tmp_path / f"{nom}.zip", [BON])
+    ici = tmp_path / "ici"
+    assert signalements.main(["ouvrir", "20h57m", str(ici), "--de", str(tmp_path)]) == 1
+    dit = capsys.readouterr().out
+    assert dit.count("signalement-2026-12-25_20h57m") == 3 and "« ok »" in dit and not ici.exists()
+    assert signalements.main(["ouvrir", "20h57m25", str(ici), "--de", str(tmp_path)]) == 0
+    assert signalements.main(["ouvrir", "signalement-2026-12-25_20h57m57", str(ici), "--de", str(tmp_path)]) == 0, "un nom entier : lui"
+    assert [d.name for d in sorted(ici.iterdir())] == ["signalement-2026-12-25_20h57m25", "signalement-2026-12-25_20h57m57"]
+    assert signalements.main(["ouvrir", "21h", str(ici), "--de", str(tmp_path)]) == 1
 
 
 # --- le code n'est pas dans le depot ---------------------------------------------------------------

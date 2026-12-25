@@ -1393,6 +1393,24 @@ def _restore(state: GameState, saved: _Snap) -> None:
     recompute_vision(state)
 
 
+def state_of(state: GameState, saved: _Snap) -> GameState:
+    """La partie telle que la copie `saved` (snapshot) l'a gardee, A COTE de
+    celle qui continue : pour la lire ou l'ecrire en texte (persist.
+    save_text), pas pour la jouer. Rien de `state` ne bouge ; ce que la
+    copie n'a pas (la memoire du brouillard) est celui de maintenant."""
+    old, world = copy.copy(state), copy.copy(state.world)
+    old.world = world
+    for name in _Snap.__dataclass_fields__:
+        if name in GameState.__dataclass_fields__ and name != "vision":
+            setattr(old, name, getattr(saved, name))
+    # L'epuisement : une grille a elle (celle du monde se change sur place).
+    world._exhaustion, world._recovering = {}, list(saved.exhaustion)
+    for (col, row), value in saved.exhaustion.items():
+        world._exhaustion.setdefault(row, {})[col] = value
+    world._influence, world._hex_season, world._aimed_season = saved.influence, saved.hex_season, saved.aimed_season
+    return old
+
+
 def _default_world(pid: str | None = None) -> World:
     """La planete d'une partie : pid (planets.py), sinon la planete par
     defaut (la premiere livree ; l'ancienne carte si aucune)."""

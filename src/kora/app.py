@@ -351,7 +351,11 @@ def title_screen(renderer, clock, worlds, message: str = "", director=None):
     cadence = Cadence()
     # Le mode debug (cloche.py) : ce que dit cet ecran. On ecrit dans la
     # creation du peuple (son nom, l'adresse de l'hote).
-    lieu = cloche.Lieu(lambda: {"ecran": _menu_shown(page, setup, settings)}, saisie=lambda: setup is not None)
+    def sous(x, y) -> dict:
+        nom = "" if settings.open else "setup_hits" if setup is not None else {"title": "title_hits", "mp": "mp_menu_hits", "load": "load_hits"}.get(page, "")
+        return cloche.dans_une_page(_menu_shown(page, setup, settings), getattr(renderer, nom, None), x, y)
+
+    lieu = cloche.Lieu(lambda: {"ecran": _menu_shown(page, setup, settings)}, saisie=lambda: setup is not None, sous=sous)
     while True:
         dt = cadence.tick(clock) / 1000.0
         if not cloche.tient():
@@ -532,7 +536,10 @@ def _multiplayer(renderer, clock, worlds, choice):
     t = 0.0
     cadence = Cadence()
     # Le mode debug : le salon vit derriere la fiche (les amis arrivent).
-    lieu = cloche.Lieu(lambda: {"ecran": "salon du multijoueur"}, saisie=lambda: True, vivant=True)
+    lieu = cloche.Lieu(
+        lambda: {"ecran": "salon du multijoueur"}, saisie=lambda: True,
+        sous=lambda x, y: cloche.dans_une_page("salon du multijoueur", getattr(renderer, "lobby_hits", None), x, y), vivant=True,
+    )
     while True:
         t += cadence.tick(clock) / 1000.0
         if connecting is not None:

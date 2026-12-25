@@ -28,6 +28,7 @@ import sys
 import threading
 import time
 import zipfile
+from collections import deque
 from pathlib import Path
 
 from src.kora import persist
@@ -186,40 +187,56 @@ def ecrire(contenu: dict, ou: Path | None = None, quand=None) -> Path:
 
 
 class Depot:
-    """Ecrit un signalement dans un fil a part (l'image ne se fige pas).
-    take() rend, une fois, ce qui s'est passe : (chemin, octets, "") ou
-    (None, 0, pourquoi)."""
+    """Ecrit les signalements dans un fil a part (l'image ne se fige pas), l'un
+    apres l'autre. Un paquet : {"contenu" : une fonction, faite dans le fil,
+    qui rend {nom : octets} ; "quand"}. take() rend ce qui s'est fini depuis
+    l'appel d'avant : (paquet, chemin, "") ou (paquet, None, pourquoi) ;
+    chaque paquet donne UN resultat, toujours.
+
+    LA FILE NE SE REMPLACE JAMAIS (2026-12-25 : un testeur, « On garde tout
+    cela... » reste a l'ecran 5 fois sur 29, le zip pourtant ecrit). C'etait
+    une liste que take echangeait contre une vide, a chaque image ; le fil
+    faisait self._finis.append((chemin, chemin.stat()...)) : Python lit la
+    liste, PUIS demande la taille du fichier au disque et laisse alors tourner
+    le jeu, qui echange la liste ; le resultat s'ajoutait a l'ancienne, que
+    personne ne relit (mesure : 29 perdus sur 200)."""
 
     def __init__(self) -> None:
         self._fil: threading.Thread | None = None
-        self._finis: list = []
+        self._finis: deque = deque()
+
+    def occupe(self) -> bool:
+        """Un signalement s'ecrit encore."""
+        return self._fil is not None and self._fil.is_alive()
 
     def wait(self) -> None:
         if self._fil is not None:
             self._fil.join()
-            self._fil = None
 
-    def start(self, contenu, quand) -> None:
-        """contenu : une fonction (faite dans le fil) qui rend {nom : octets}."""
-        self.wait()
+    def start(self, paquet: dict) -> None:
+        avant = self._fil
 
         def work() -> None:
+            if avant is not None:
+                avant.join()
+            fini = (paquet, None, "l'écriture s'est arrêtée")
             try:
-                chemin = ecrire(contenu(), quand=quand)
-                self._finis.append((chemin, chemin.stat().st_size, ""))
+                fini = (paquet, ecrire(paquet["contenu"](), quand=paquet["quand"]), "")
             except OSError as err:
-                self._finis.append((None, 0, propre(err.strerror or type(err).__name__, noms=True)))
+                fini = (paquet, None, propre(err.strerror or type(err).__name__, noms=True))
             except Exception as err:  # noqa: BLE001 : un signalement rate ne casse pas le jeu, il le dit
-                self._finis.append((None, 0, propre(f"{type(err).__name__} : {err}", noms=True)))
+                fini = (paquet, None, propre(f"{type(err).__name__} : {err}", noms=True))
+            finally:
+                self._finis.append(fini)
 
         # Pas un fil "daemon" : quitter le jeu juste apres « Garder » attend la
         # fin de l'ecriture.
-        self._fil = threading.Thread(target=work, name="kora-signalement")
-        self._fil.start()
+        fil = threading.Thread(target=work, name="kora-signalement")
+        fil.start()
+        self._fil = fil
 
     def take(self) -> list:
-        finis, self._finis = self._finis, []
-        return finis
+        return [self._finis.popleft() for _ in range(len(self._finis))]
 
 
 def montrer_dossier() -> bool:

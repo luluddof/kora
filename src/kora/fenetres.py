@@ -557,6 +557,14 @@ def grip_rect(win, width: int) -> tuple:
     return ((x0 + x1 - gw) // 2, win.bar[1] + 4, gw, gh)
 
 
+def grip(surf, gx: int, gy: int, lit: bool) -> None:
+    """Ses points ; sous la souris ou tenue (lit), elle s'eclaire."""
+    col = C.braise if lit else theme._mix(C.cendre, C.charbon, 0.25)
+    for row in range(GRIP_ROWS):
+        for c in range(GRIP_COLS):
+            pygame.draw.rect(surf, col, (gx + c * GRIP_GAP, gy + row * GRIP_GAP, 2, 2))
+
+
 def draw_grips(r) -> None:
     """Les poignees des fenetres dessinees depuis l'appel d'avant (chacune
     juste apres sa fenetre : une fenetre posee dessus la cache). Sous la
@@ -572,12 +580,8 @@ def draw_grips(r) -> None:
         if key in done:
             continue
         done.add(key)
-        gx, gy, gw, gh = grip_rect(win, width)
-        lit = key == hot
-        col = C.braise if lit else theme._mix(C.cendre, C.charbon, 0.25)
-        for row in range(GRIP_ROWS):
-            for c in range(GRIP_COLS):
-                pygame.draw.rect(r.screen, col, (gx + c * GRIP_GAP, gy + row * GRIP_GAP, 2, 2))
+        gx, gy, _gw, _gh = grip_rect(win, width)
+        grip(r.screen, gx, gy, key == hot)
 
 
 _CURSOR = {"kind": None}

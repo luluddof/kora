@@ -6,8 +6,17 @@ relus par une session de travail.
         ecran, sa phrase
     python tools/signalements.py ouvrir NOM [OU] [--de DOSSIER]
         le deplie dans OU/NOM (par defaut : le dossier temporaire de la
-        machine) et dit l'essentiel ; NOM : un nom de la liste (ou son
-        debut), ou le chemin d'un zip
+        machine) et dit l'essentiel ; NOM : un nom de la liste, un bout de
+        ce nom (20h57m57 ; s'il en designe plusieurs, l'outil les liste et
+        n'ouvre rien), ou le chemin d'un zip
+
+CE QU'IL Y A DEDANS : image.png (l'ecran a l'appui), avant/ (les secondes
+d'avant), gestes/ (l'ecran juste avant chacun des derniers clics et touches),
+partie.json (la partie a l'appui), partie_avant.json (celle d'avant le dernier
+choix ou le dernier ordre : les "ordres" de signalement.json, rejoues dessus,
+refont le defaut), signalement.json. Et, fait ici : souris/, les memes images
+avec la place de la souris et des clics (1 : le dernier) ; les originales ne
+sont pas touchees.
 
 DOSSIER : %APPDATA%\\Kora\\signalements par defaut (ceux du joueur). On lit, on
 n'y ecrit jamais.
@@ -22,20 +31,25 @@ python tools/partie_pilotee.py lancer DOSSIER .../partie.json
 
 from __future__ import annotations
 
+import io
 import json
+import math
 import os
 import re
+import struct
 import sys
 import tempfile
 import zipfile
 from pathlib import Path
 
-PERMIS = re.compile(r"(?:image\.png|partie\.json|signalement\.json|avant/\d{2}\.jpg)\Z")
+PERMIS = re.compile(r"(?:image\.png|partie(?:_avant)?\.json|signalement\.json|(?:avant|gestes)/\d{2}\.jpg)\Z")
 FICHIERS_MAX = 40
 ZIP_MAX = 64 * 1024 * 1024
 FICHIER_MAX = 64 * 1024 * 1024
 TOTAL_MAX = 160 * 1024 * 1024
 FICHE_MAX = 4 * 1024 * 1024
+# Une image a marquer : tant de points au plus (elle se lit en entier).
+POINTS_MAX = 24_000_000
 
 
 class Refus(Exception):
@@ -134,6 +148,150 @@ def deplier(chemin: Path, ou: Path) -> tuple[Path, dict]:
     return cible, fiche
 
 
+# --- la souris et les clics, sur une copie des images ------------------------------------
+
+
+def _taille(octets: bytes) -> tuple[int, int] | None:
+    """La taille qu'annonce un PNG ou un JPEG, sans le decoder."""
+    if octets[:8] == b"\x89PNG\r\n\x1a\n" and len(octets) > 24:
+        return struct.unpack(">II", octets[16:24])
+    i = 2
+    while octets[:2] == b"\xff\xd8" and i + 9 < len(octets) and octets[i] == 0xFF:
+        if octets[i + 1] in (0xC0, 0xC1, 0xC2):
+            h, w = struct.unpack(">HH", octets[i + 5: i + 9])
+            return w, h
+        i += 2 + struct.unpack(">H", octets[i + 2: i + 4])[0]
+    return None
+
+
+def _nombre(v) -> float | None:
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and abs(v) < 1e6 else None
+
+
+def _point(v) -> tuple[float, float] | None:
+    if not isinstance(v, list) or len(v) != 2:
+        return None
+    x, y = _nombre(v[0]), _nombre(v[1])
+    return (x, y) if x is not None and y is not None else None
+
+
+def _dire_le_geste(g: dict) -> str:
+    sur = g.get("sur") if isinstance(g.get("sur"), dict) else {}
+    chose = [f"bouton « {sur['bouton']} »"] if sur.get("bouton") else []
+    chose += [str(sur[k]) for k in ("vise", "dans") if sur.get(k)]
+    touche = f" {g['touche']}" if g.get("touche") else ""
+    return dit(f"{g.get('geste', '?')}{touche}{' : ' + ', '.join(chose) if chose else ''}", 110)
+
+
+def marquer(octets: bytes, echelle: tuple, souris, clics: list, note: str) -> bytes | None:
+    """Une copie de l'image (PNG) : une fleche a la place de la souris, un
+    rond numerote par clic (1 : le dernier ; un trait pour un glisser), et
+    dessous, hors de l'image, ce que chacun etait. None : une image qui ne se
+    lit pas. souris : (x, y) ou None ; clics : [(x, y, de ou None, mots)]."""
+    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+    os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+    import pygame
+
+    taille = _taille(octets)
+    if taille is None or min(taille) < 1 or taille[0] * taille[1] > POINTS_MAX:
+        return None
+    pygame.font.init()
+    try:
+        image = pygame.image.load(io.BytesIO(octets), "image.png" if octets[:1] == b"\x89" else "image.jpg")
+    except pygame.error:
+        return None
+    w, h = image.get_size()
+    if w < 800:  # une petite image : agrandie, les marques cachent moins
+        image, echelle = pygame.transform.smoothscale(image, (w * 2, h * 2)), (echelle[0] * 2, echelle[1] * 2)
+        w, h = image.get_size()
+    police, gras = pygame.font.Font(None, 20), pygame.font.Font(None, 22)
+    lignes = [note, *(f"{k + 1} : {mots}" for k, (_x, _y, _de, mots) in enumerate(clics))]
+    out = pygame.Surface((max(w, 900), h + 8 + 18 * len(lignes)))
+    out.fill((20, 20, 24))
+    out.blit(image, (0, 0))
+    out.set_clip((0, 0, w, h))
+    vif, noir = (255, 60, 200), (0, 0, 0)
+    a = lambda x, y: (round(x * echelle[0]), round(y * echelle[1]))  # noqa: E731
+    for k in reversed(range(len(clics))):
+        x, y, de, _mots = clics[k]
+        px, py = a(x, y)
+        if de is not None:
+            pygame.draw.line(out, noir, a(*de), (px, py), 4)
+            pygame.draw.line(out, vif, a(*de), (px, py), 2)
+        for rayon, epais, teinte in ((14, 4, noir), (13, 2, vif)):
+            pygame.draw.circle(out, teinte, (px, py), rayon, epais)
+        mot = gras.render(str(k + 1), True, (255, 255, 255), noir)
+        out.blit(mot, (px + 12, py - 24))
+    if souris is not None:
+        px, py = a(*souris)
+        fleche = [(px, py), (px, py + 20), (px + 5, py + 16), (px + 9, py + 24), (px + 12, py + 22), (px + 9, py + 15), (px + 15, py + 15)]
+        pygame.draw.polygon(out, (255, 255, 0), fleche)
+        pygame.draw.polygon(out, noir, fleche, 2)
+    out.set_clip(None)
+    for k, texte in enumerate(lignes):
+        out.blit(police.render(texte, True, (235, 235, 235)), (6, h + 6 + 18 * k))
+    sortie = io.BytesIO()
+    pygame.image.save(out, sortie, "a.png")
+    return sortie.getvalue()
+
+
+CLICS_VUS = 6
+
+
+def marquer_tout(cible: Path, fiche: dict) -> int:
+    """souris/ : image.png, avant-NN.png et geste-NN.png (dans l'ordre de
+    signalement.json), chacune avec la
+    souris a son moment et les clics faits juste avant (sur une image d'avant :
+    ceux des deux secondes d'avant elle ; sur celle d'un geste : ce geste).
+    Rend le nombre d'images faites."""
+    ecran = _point(fiche.get("taille_de_l_ecran"))
+    if ecran is None or min(ecran) < 1:
+        return 0
+    clics = []
+    for g in _liste(fiche.get("gestes")):
+        place, t = _point(g.get("place")), _nombre(g.get("secondes"))
+        if place is not None and t is not None and str(g.get("geste", "")).startswith(("clic", "glissé")):
+            clics.append((t, g, place))
+    clics.sort(key=lambda c: -c[0])
+
+    def _avant(t: float) -> str:
+        return f"{max(0.0, -t):.1f} s avant l'appui"
+
+    def ronds(ceux) -> list:
+        return [(*place, _point(g.get("de")), f"{_avant(t)} : {_dire_le_geste(g)}") for t, g, place in ceux[:CLICS_VUS]]
+
+    souris = _point(fiche.get("souris"))
+    faire = [("image.png", "image", souris, ronds(clics), "L'écran à l'appui sur F8. Flèche : la souris.")]
+    for a in _liste(fiche.get("avant")):
+        t = _nombre(a.get("secondes"))
+        if t is not None:
+            ceux = [c for c in clics if t - 2.0 <= c[0] <= t]
+            faire.append((str(a.get("image")), "avant", _point(a.get("souris")), ronds(ceux), _avant(t)))
+    for g in _liste(fiche.get("gestes")):
+        t, place = _nombre(g.get("secondes")), _point(g.get("place"))
+        if g.get("image") and t is not None:
+            faire.append((str(g["image"]), "geste", None, ronds([(t, g, place)]) if place else [], f"L'écran juste avant ce geste, {_avant(t)} : {_dire_le_geste(g)}"))
+    faites, compte = 0, {}
+    for nom, sorte, fleche, ceux, note in faire[: FICHIERS_MAX]:
+        # Deux moments peuvent partager un fichier (un ecran qui n'a pas
+        # change) : chacun a son image marquee, numerotee dans son ordre.
+        compte[sorte] = compte.get(sorte, 0) + 1
+        source = cible / nom
+        if not PERMIS.match(nom) or nom.endswith(".json") or not source.is_file():
+            continue
+        octets = source.read_bytes()
+        taille = _taille(octets)
+        if taille is None:
+            continue
+        marquee = marquer(octets, (taille[0] / ecran[0], taille[1] / ecran[1]), fleche, ceux, note)
+        if marquee is not None:
+            fichier = cible / "souris" / (f"{sorte}.png" if sorte == "image" else f"{sorte}-{compte[sorte]:02d}.png")
+            fichier.parent.mkdir(exist_ok=True)
+            fichier.write_bytes(marquee)
+            faites += 1
+    return faites
+
+
 # --- dire -----------------------------------------------------------------------------
 
 
@@ -179,10 +337,24 @@ def resume(fiche: dict) -> str:
     ):
         if fiche.get(cle) not in (None, "", {}, []):
             out.append(f"{mot} : {dit(fiche[cle], 300)}")
+    for b in _liste(fiche.get("bulles"))[:3]:
+        lignes = b.get("texte") if isinstance(b.get("texte"), list) else []
+        out.append(f"La bulle ouverte : {dit(' / '.join(str(x) for x in lignes), 600)}")
+    for f in _liste(fiche.get("fiches_precedentes"))[-1:]:
+        out.append(f"Une autre fiche F8 était ouverte de {dit(f.get('ouverte'), 12)} à {dit(f.get('fermee'), 12)} s ({'gardée' if f.get('gardee') else 'annulée'}) : les images d'avant elle le disent.")
+    avant = fiche.get("partie_avant")
+    if isinstance(avant, dict):
+        out.append(f"partie_avant.json : {dit(avant.get('secondes'), 12)} s, semaine {dit(avant.get('semaine'), 12)}, juste avant l'ordre {dit(avant.get('ordre'), 120)}")
+    ordres = _liste(fiche.get("ordres"))
+    if ordres:
+        out += ["", f"Les derniers ordres (semaine {dit(fiche.get('semaine_absolue'), 12)} à l'appui) :"]
+        out += [f"  {dit(o.get('secondes'), 12)} s  semaine {dit(o.get('semaine'), 12)}  {dit(o.get('ordre'), 160)}" for o in ordres[-12:]]
     out += ["", "Les derniers gestes (secondes avant l'appui) :"]
     for g in _liste(fiche.get("gestes"))[-15:]:
-        reste = ", ".join(str(v) if cle == "touche" else f"{cle} {v}" for cle, v in g.items() if cle not in ("secondes", "geste"))
-        out.append(f"  {dit(g.get('secondes'), 12)} s  {dit(g.get('geste'), 60)}{'  ' + dit(reste, 160) if reste else ''}")
+        sur = g.get("sur") if isinstance(g.get("sur"), dict) else {}
+        reste = ", ".join(str(v) if cle in ("touche", "image") else f"{cle} {v}" for cle, v in g.items() if cle not in ("secondes", "geste", "sur"))
+        reste += "".join(f" | {cle} : {v}" for cle, v in sur.items())
+        out.append(f"  {dit(g.get('secondes'), 12)} s  {dit(g.get('geste'), 60)}{'  ' + dit(reste, 420) if reste else ''}")
     out += ["", "Le journal :"]
     out += [f"  {dit(e.get('date'), 40)} : {dit(e.get('texte'), 300)}" for e in _liste(fiche.get("journal"))[-10:]]
     erreur = fiche.get("derniere_erreur")
@@ -192,11 +364,15 @@ def resume(fiche: dict) -> str:
     return "\n".join(out)
 
 
-def trouver(nom: str, dossier: Path) -> Path | None:
+def trouver(nom: str, dossier: Path) -> list:
+    """Les zips que ce nom designe, le plus recent d'abord : le chemin d'un
+    zip, un nom entier, sinon un bout du nom."""
     direct = Path(nom)
     if direct.suffix == ".zip" and direct.is_file():
-        return direct
-    return next((c for c in sorted(Path(dossier).glob("*.zip"), reverse=True) if c.stem == nom or c.stem.startswith(nom) or c.name == nom), None)
+        return [direct]
+    tous = sorted(Path(dossier).glob("*.zip"), reverse=True)
+    exacts = [c for c in tous if nom in (c.stem, c.name)]
+    return exacts or [c for c in tous if nom and nom.lower() in c.stem.lower()]
 
 
 def main(argv) -> int:
@@ -213,15 +389,25 @@ def main(argv) -> int:
         print("\n\n".join(ligne(*r) for r in rangs))
         return 0
     if args[:1] == ["ouvrir"] and len(args) in (2, 3):
-        chemin = trouver(args[1], dossier)
-        if chemin is None:
+        trouves = trouver(args[1], dossier)
+        if not trouves:
             print(f"Pas de signalement « {args[1]} » dans {dossier}")
             return 1
+        if len(trouves) > 1:
+            print(f"{len(trouves)} signalements répondent à « {args[1]} », rien n'est ouvert. Lequel ?\n")
+            for c in trouves:
+                try:
+                    print(ligne(c, lire(c), ""))
+                except Refus as err:
+                    print(ligne(c, None, str(err)))
+            return 1
+        (chemin,) = trouves
         try:
             cible, fiche = deplier(chemin, Path(args[2]) if len(args) == 3 else Path(tempfile.gettempdir()) / "kora-signalements")
         except Refus as err:
             print(f"REFUSÉ, rien n'est déplié : {dit(err, 200)}")
             return 1
+        marquer_tout(cible, fiche)
         print(resume(fiche))
         print(f"\nDéplié dans : {cible}")
         for f in sorted(p for p in cible.rglob("*") if p.is_file()):
