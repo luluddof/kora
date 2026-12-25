@@ -1603,6 +1603,15 @@ lente, bandes dessinees petites a taille fixe.
     soit fait que selon les partie du code qu'on touche pour les test sur le code
     et pas sur le jeu." Rien n'est change avant son choix.
 
+  2026-12-25 - LA 0.39.0 ET LA PAGE ITCH.IO (fait)
+  - "Oui, publie" : la 0.39.0 (carte realiste, influence qui coule).
+  - "(oui mais met les maj non pas la ou tu les met actuelement mais au bonne
+    endroit)" : FAIT. Les mises a jour ne sont plus dans la description : elles
+    sont dans le journal de developpement de la page (devlog, docs/itch/devlog.md),
+    deux articles (la 0.39 ; le chemin de la 0.1 a la 0.38). Images refaites.
+  - "aussi remplace l'ancienne version partout dans mes fichier" : FAIT (dist/Kora,
+    dist/Kora.exe, dist-unfichier, dist/Kora-realiste, le zip des Telechargements).
+
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
 ----------------------------------------------------

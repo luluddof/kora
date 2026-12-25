@@ -1,9 +1,10 @@
 # La page itch.io de Kora (luluddof.itch.io/kora)
 
-La source du texte de la page. Les notes de mise à jour de la page ne suivent
-pas chaque version de développement : elles se complètent à chaque GRAND PAS
-(son choix, 2026-12-02). Le détail version par version reste dans les
-Releases GitHub (.github/release-notes.md).
+La source du texte de la page. LES MISES À JOUR NE VONT PAS DANS LA
+DESCRIPTION : elles vont dans le JOURNAL DE DÉVELOPPEMENT de la page, le
+devlog (sa demande, 2026-12-25), un article à chaque GRAND PAS (son choix,
+2026-12-02) : docs/itch/devlog.md. Le détail version par version reste dans
+les Releases GitHub (.github/release-notes.md).
 
 ---
 
@@ -26,9 +27,9 @@ grand-strategy, historical, simulation, multiplayer, singleplayer (genre : Strat
 
 - `couverture.png` (630 x 500) : l'image de couverture (la planète qui se lève, « Kora », « Du premier feu aux
   premières cités »).
-- Les captures, dans l'ordre de la page (1600 x 900, sur une partie, le brouillard levé) : `1-la-planete.png`,
-  `2-un-village.png`, `3-le-village.png`, `4-les-peuples.png`, `5-un-evenement.png`. L'ordre se règle sur la page
-  d'édition (les captures se glissent).
+- Les captures, dans l'ordre de la page (1600 x 900, sur une partie d'essai, avec son brouillard ; refaites le
+  2026-12-25 pour la carte réaliste) : `1-la-planete.jpg`, `2-un-village.jpg`, `3-un-pays.jpg`, `4-les-peuples.jpg`,
+  `5-un-evenement.jpg`. L'ordre se règle sur la page d'édition (Move up, Move down).
 - `icone-discord.png` (512 x 512) : l'image du serveur Discord (le médaillon de feu).
 
 ## Le Discord
@@ -63,8 +64,10 @@ farm, trade, raise warriors, and watch your clans leave to found peoples of thei
 
 ### What makes Kora
 
-- **A globe without tiles.** Coasts, rivers, soils and areas of influence are curves; distances are real; each land
-  feeds more or fewer people depending on the season.
+- **A true-looking world, without tiles.** Real mountains, valleys carved by water, seasons you can see, clouds over the
+  unknown; distances are real; each land feeds more or fewer people depending on the season.
+- **A country that flows.** Your influence starts from your people and follows rivers, valleys and paths, a little every
+  month.
 - **You learn by living.** Knowledge is earned: you must have survived winters, hunted in the forest, met
   neighbours… Fate rules some discoveries out in each game, and great turning points travel from people to people.
 - **A living people.** A chief with traits, clans more or less loyal who may break away, families that matter,
@@ -86,19 +89,9 @@ In **active development**: new versions come out often. There is no end of game 
 Join the **game's Discord**: https://discord.gg/94E9w2aest. Bugs, ideas, stories of your games: everything helps. If
 the game crashes, please send the file `%APPDATA%\Kora\kora_erreur.txt` (and the save, in `%APPDATA%\Kora\saves`).
 
-### Milestones
+### What's new
 
-(Les mêmes grandes étapes que la version française ci-dessous, traduites : « time that obeys (0.35) » : « Nothing
-happens while paused, and time is in your hands: nothing stops it for you, unless you ask for it in the Settings.
-The camera never moves on its own, windows can be moved,
-winter is prepared with a plan and honest advice for your whole people, and numbers read at a glance (chips and
-gauges instead of paragraphs). », puis « smooth controls (0.34) » : « The planet
-stays under your mouse when you drag it (a small gesture used to send it spinning up to 20 times too fast); the
-wheel zooms toward the mouse, the arrow keys move the view, the camera glides to your units instead of jumping, and
-your band can be seen from afar. Time runs twice as fast at speed 5 (the map no longer redraws for nothing); a full
-world no longer blocks your clans; disputed successions finally happen. », puis « a big review (0.33) », « interfaces you
-can read (0.32) », « a world without tiles (0.27 to 0.31) », « wars that end, and decisions (0.26, 0.29) », « the
-Bronze Age and the council of peoples (0.21 to 0.25) », « the foundations (0.1 to 0.20) ».)
+Every big step is told in the [development log](https://luluddof.itch.io/kora/devlog).
 
 ## La description en français (sous l'anglais)
 
@@ -115,8 +108,11 @@ partir fonder leurs propres peuples. Seul, ou **à plusieurs** (jusqu'à 4 joueu
 
 ### Ce qui fait Kora
 
-- **Une planète en globe, sans cases.** Côtes, rivières, sols et zones d'influence sont des courbes ; les distances
-  sont les vraies ; chaque terre porte plus ou moins de monde selon la saison.
+- **Un monde qui a l'air vrai, sans cases.** De vraies montagnes, des vallées creusées par l'eau, des saisons qu'on
+  voit, l'inconnu sous les nuages ; les distances sont les vraies ; chaque terre porte plus ou moins de monde selon la
+  saison.
+- **Un pays qui coule.** Votre influence part de vos gens et suit les rivières, les vallées et les chemins, un peu
+  chaque mois.
 - **On apprend en vivant.** Un savoir se mérite : il faut avoir traversé des hivers, chassé en forêt, rencontré des
   voisins… Le sort écarte certains savoirs à chaque partie, et de grands tournants voyagent d'un peuple à l'autre.
 - **Un peuple qui vit.** Un chef avec ses traits, des clans plus ou moins attachés qui peuvent prendre leur
@@ -149,42 +145,6 @@ Rejoignez le **Discord du jeu** : https://discord.gg/94E9w2aest
 Bugs, idées, récits de vos parties : tout aide. Si le jeu plante, envoyez le fichier `%APPDATA%\Kora\kora_erreur.txt`
 (et la sauvegarde de la partie, dans `%APPDATA%\Kora\saves`).
 
-### Les grandes étapes
+### Les nouveautés
 
-**Décembre 2026 : le temps qui obéit (0.35)**
-En pause, rien ne passe, et le temps est à vous : rien ne l'arrête à votre place, sauf si vous le demandez dans les
-Réglages. La caméra ne bouge plus seule, les fenêtres se déplacent,
-l'hiver se prépare avec un plan et des conseils vrais pour tout votre peuple, et les chiffres se lisent d'un coup
-d'œil (des pastilles et des jauges, plus des pavés).
-
-**Décembre 2026 : des contrôles fluides (0.34)**
-La planète reste sous la souris quand on la fait glisser (avant, un petit geste la faisait filer jusqu'à 20 fois
-trop vite) ; la molette zoome vers la souris, les flèches déplacent la vue, la caméra glisse jusqu'à vos unités au
-lieu de sauter, et votre bande se voit de loin. Le temps file deux fois plus vite à la vitesse 5 (la carte ne se
-redessine plus pour rien) ; le monde plein ne bloque plus vos clans ; les successions disputées naissent enfin.
-
-**Novembre 2026 : une grande revue (0.33)**
-Six relecteurs ont passé le jeu au crible. Les ordres de marche ne se perdent plus, les clics ne traversent plus
-l'interface, la durée des trajets est juste ; trois fois moins de faim dans les villages (on récolte avant de
-manger, la prévision voit le creux de l'hiver) ; une seule paix, qui lie les deux pays ; les cartes de la vie
-nomade sur tous les sols ; une partie rechargée continue exactement comme avant.
-
-**Novembre 2026 : des interfaces qui se lisent (0.32)**
-Le grave se voit (une perte en rouge, un gain en vert, des jauges), la barre du haut nomme vos comptes, des alertes
-cliquables, et le chemin du premier village pour guider les premières années.
-
-**Novembre 2026 : le monde sans cases (0.27 à 0.31)**
-La carte n'a plus de cases : tout se dessine en courbes, les unités sont à un point et marchent en continu, les
-distances sont les vraies, l'influence rayonne en rond en suivant le relief et les rivières.
-
-**Novembre 2026 : la guerre qui aboutit et les décisions (0.26, 0.29)**
-On ravage les champs de l'ennemi, il sort se battre, paie un tribut ou ouvre ses portes ; l'onglet Décisions
-(rationner, acheter du grain, une razzia, une grande chasse, un mariage…).
-
-**Octobre 2026 : l'âge du bronze et le conseil des peuples (0.21 à 0.25)**
-Un tutoriel, le conseil des peuples, des bâtiments à niveaux, l'âge du bronze et ses deux voies (la cité ou la
-steppe).
-
-**Septembre et octobre 2026 : les fondations (0.1 à 0.20)**
-La bande, les saisons, les savoirs, les villages, les chefs et les clans, la diplomatie, les tributaires et les
-pays, les guerres déclarées, le commerce, la musique de guerre, le multijoueur, et cinq planètes.
+Chaque grande étape est racontée dans le [journal de développement](https://luluddof.itch.io/kora/devlog).
