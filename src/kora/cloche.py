@@ -81,10 +81,15 @@ AVANT_TAILLE = (768, 432)
 GESTES_VUS = 12
 SANS_VUE = (*PAN_KEYS, *(getattr(pygame, f"K_{k}") for k in ("LSHIFT", "RSHIFT", "LCTRL", "RCTRL", "LALT", "RALT", "LSUPER", "RSUPER", "CAPSLOCK")))
 # Le zip entier, au plus (Discord, et vingt signalements a lire) : l'ecran et
-# les parties d'abord ; les petites images se partagent le reste, a la
-# premiere de ces tailles qui tient (la taille ; une image d'avant sur tant).
+# les parties d'abord ; les petites images se partagent le reste, au premier
+# de ces paliers qui tient (la taille ; une image d'avant sur tant ; les
+# derniers gestes qui gardent la leur). Le dernier part meme s'il deborde :
+# un zip un peu lourd, plutot que sans rien de ce qui a precede.
 POIDS_MAX = 2_500_000
-PETITES = (((768, 432), 1), ((640, 360), 1), ((640, 360), 2), ((512, 288), 2), ((416, 234), 2))
+PETITES = (
+    ((768, 432), 1, 12), ((640, 360), 1, 12), ((640, 360), 2, 12), ((512, 288), 2, 12), ((416, 234), 2, 12),
+    ((416, 234), 4, 12), ((416, 234), 4, 6), ((416, 234), 5, 3),
+)
 # Deux petites images pareilles (le jeu en pause : quinze fois la meme) ne se
 # gardent qu'une fois. L'eau qui scintille et la lueur d'une alerte ne font pas
 # une autre image (mesure, l'an 48 en pause : 4 points de plus de 24, 1,5 % de
@@ -1011,15 +1016,15 @@ def _pareilles(surfs: list) -> list:
 
 def _petites_images(prise: dict, reste: int) -> tuple[list, list, dict]:
     """(les images d'avant et leur fichier, les gestes et leur fichier,
-    {fichier : octets}) : en JPEG, les pareilles une seule fois, a la premiere
-    taille de PETITES qui tient dans `reste`."""
+    {fichier : octets}) : en JPEG, les pareilles une seule fois, au premier
+    palier de PETITES qui tient dans `reste`."""
     tout = [(a[0], "avant", a, a[1]) for a in prise["avant"]]
     tout += [(g["t"], "gestes", g, g["vue"]) for g in [g for g in prise["gestes"] if "vue" in g][-GESTES_VUS:]]
     tout.sort(key=lambda e: e[0])
     meme = _pareilles([e[3] for e in tout])
-    dates = [n for n, e in enumerate(tout) if e[1] == "avant"]
-    for taille, une_sur in PETITES:
-        sautees = set(dates) - set(dates[::-1][::une_sur])
+    dates, clics = ([n for n, e in enumerate(tout) if e[1] == sorte] for sorte in ("avant", "gestes"))
+    for taille, une_sur, gestes in PETITES:
+        sautees = set(dates) - set(dates[::-1][::une_sur]) | set(clics[:-gestes])
         noms, fichiers = {}, {}
         for n, (_t, sorte, _quoi, _surf) in enumerate(tout):
             m = meme[n]

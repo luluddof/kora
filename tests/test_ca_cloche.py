@@ -874,6 +874,33 @@ def test_the_zip_keeps_its_weight(monkeypatch, tmp_path):
     assert petite[0] < cloche.AVANT_TAILLE[0] and petite[0] / petite[1] == pytest.approx(16 / 9, abs=0.02)
 
 
+def test_the_last_moments_stay_when_the_room_is_short(monkeypatch, tmp_path):
+    """Un grand ecran et une vieille partie ne laissent presque rien : les
+    images les plus vieilles s'en vont, jamais les dernieres."""
+    import numpy as np
+
+    monkeypatch.setattr(cloche, "AVANT_CHAQUE", 0.0)
+    cloche.allumer()
+    screen = pygame.display.set_mode((W, H))
+    lieu = cloche.Lieu(lambda: {"ecran": "essai"})
+    de = np.random.default_rng(6)
+    for n in range(20):
+        pygame.surfarray.blit_array(screen, de.integers(0, 90, (W // 8, H // 8, 3), dtype=np.uint8).repeat(8, axis=0).repeat(8, axis=1))
+        cloche.poser(screen)
+        list(cloche.trier(_clic((100 + n, 50)), lieu))
+    avant = [(a[0], "", a, a[1]) for a in cloche.MODE.avant]
+    prise = {"avant": [a[2] for a in avant], "gestes": [dict(g) for g in cloche.MODE.gestes]}
+    entier = sum(map(len, cloche._petites_images(prise, 10**9)[2].values()))
+    vus = []
+    for reste in (entier, entier // 4, entier // 8, 0):
+        images, gestes, fichiers = cloche._petites_images(prise, reste)
+        assert {nom for _quoi, nom in images + gestes} == set(fichiers)
+        assert images[-1][0] is prise["avant"][-1] and gestes[-1][0] is prise["gestes"][-1]
+        assert reste == 0 or sum(map(len, fichiers.values())) <= reste
+        vus.append((len(images), len(gestes)))
+    assert vus[0] == (cloche.AVANT_IMAGES, cloche.GESTES_VUS) and vus[-1] == (3, 3) and vus == sorted(vus, reverse=True)
+
+
 def test_the_same_picture_is_kept_once(monkeypatch, tmp_path):
     """En pause, quinze images d'avant sont la meme : un fichier, que chacune
     nomme avec son moment ; un seul bouton de plus en fait une autre ; un
