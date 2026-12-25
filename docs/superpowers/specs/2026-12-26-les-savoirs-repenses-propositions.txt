@@ -1,0 +1,160 @@
+Kora - Les savoirs repenses : des besoins, des arts, des generations
+====================================================================
+Date : 2026-12-26. Statut : PROPOSITIONS (rien n'est code dans le jeu ; attend son choix).
+Remplace la partie « savoirs » de 2026-12-22-influence-et-savoirs-propositions.txt, qui
+prenait « generation » pour « le savoir suivant ». Il veut autre chose : LE MEME savoir,
+refait en mieux, et plusieurs generations qui en ouvrent un autre.
+
+0. SES MOTS
+  "le systeme de generation pour rendre repetable un technologie et devellopper des
+  derivee (a partir de plusieur generation d'arc on peu deverouiller la tech de l'arc long
+  etc) le systeme de tech qui apparaissent ou non qui force a changer de gameplay est
+  aussi bien mais faudrais que ce sois bien mis en place car ces idee sont un peu
+  brouillonnne dans le jeu".
+
+1. CE QUI NE VA PAS AUJOURD'HUI (mesure, parties an 20 et an 48)
+  - DIX REGLES A LA FOIS : prerequis, conditions vecues, barre d'etude, grands tournants
+    qui « arrivent », tirages par peuple, tirages par monde, groupes exclusifs, voies,
+    savoir-faire cache par metier, aide des voisins. Chacune a son mot et son dessin.
+  - 69 savoirs sur 93 ne donnent QUE des pourcentages ; 24 ouvrent une action.
+  - LE HASARD NE FAIT PAS JOUER AUTREMENT : 15 savoirs sont tires ; aucun n'est le
+    prerequis d'un autre (tech.py : « Un savoir tire n'est le prerequis d'aucun savoir
+    sur »). Tous ensemble ils pesent (combat 1,39 -> 1,75 a l'an 48), mais en avoir ou non
+    ne change aucun geste.
+  - LES PEUPLES NE SONT PAS DIFFERENTS, ILS SONT EN AVANCE OU EN RETARD. Deux peuples de
+    l'an 20 : 4 savoirs d'avance, 1 seul vraiment a soi. An 48 : 6 d'avance, 4 a soi (sur 39).
+  - LA CARTE EST DEJA INEGALE, LES SAVOIRS L'IGNORENT. A 15 lieues d'un village de l'an 48 :
+    argile 94 %, cereales 53 %, chevaux 30 %, cuivre 17 %, etain 4 %. Mais la fonte et le
+    bronze ne demandent ni cuivre ni etain : 250 et 300 personnes, et quatre contacts.
+
+2. L'IDEE (version 2 ; la premiere est corrigee, section 9)
+  1. Un peuple a des BESOINS. Plusieurs ARTS repondent a chacun, et font vivre autrement.
+  2. Un art pratique se REFAIT : trois generations, chacune avec un nom et un objet neuf.
+  3. A chaque generation, vos gens apportent DEUX TROUVAILLES ; vous en gardez une.
+  4. Deux trouvailles qui vont ensemble, et la bonne matiere, ouvrent un DERIVE.
+  5. Un derive prend la PLACE de l'ancien art : un seul vivant par art. Il demande quelque
+     chose tous les jours, et c'est cela qui change la facon de jouer.
+
+3. LES REGLES
+  3.1 LES MOTS du joueur, cinq : art, generation, trouvaille, matiere, « ce que ca demande ».
+  3.2 LA GENERATION SUIVANTE vient de l'usage : la PART des gens qui pratiquent (40 des 60
+      chasseurs), jamais leur nombre (sinon qui mange le mieux gagne tout). Plus vite avec un
+      vrai besoin, un voisin qui fait mieux, ou le chef qui encourage (un art a la fois).
+  3.3 TROIS GENERATIONS. La premiere fait la chose ; la deuxieme la change ; la troisieme la
+      finit. Une generation qui n'ajoute qu'un chiffre n'entre pas dans le jeu.
+  3.4 LES TROUVAILLES : ce qui vient ou non. Deux, tirees parmi celles que la terre permet et
+      que la partie a donnees (la graine). Celle qu'on laisse peut revenir, ou arriver par un
+      voisin qui l'a gardee. Sans reponse, l'usage choisit : le temps ne s'arrete pas.
+  3.5 LE DERIVE : une recette qu'on lit (deux trouvailles, une matiere, parfois un autre art).
+      Quand il ne manque qu'une chose, le jeu la nomme et dit ou elle est.
+      Il part d'une valeur FIXE pour tous : le vieux maitre perd beaucoup en changeant, le
+      jeune presque rien. Les gens passent peu a peu ; ceux qui apprennent ne servent plus.
+  3.6 UN SEUL VIVANT PAR ART. Changer d'avis est permis, et coute des annees.
+  3.7 CE QUE CA DEMANDE ne finit jamais (des bras, rester, bouger, une route, obeir). Un
+      derive qui ne change aucun geste n'entre pas dans le jeu.
+  3.8 LA MATIERE vient du sol, d'une route ou d'une prise. Route coupee : on garde ce qu'on a,
+      on n'en refait plus.
+
+4. L'EXEMPLE ENTIER : TIRER DE LOIN
+  I. L'arc.   II. L'arc bien fait : 2 trouvailles sur 4.   III. Le maitre archer : 2 sur 4.
+    Trouvailles : LE GRAND BOIS (tire loin), LE BOIS COLLE DE TENDON (court et fort), LA CORDE
+    CIREE (sous la pluie), LE GESTE SIMPLE (un enfant en fait un).
+  Derives (un seul vivant) :
+    L'ARC LONG       grand bois + corde ciree, bon bois. La moitie des hommes tirent de loin.
+                     Demande : l'exercice, un quart des bras en moins a la moisson.
+    L'ARC COMPOSITE  tendon + corde ciree, des betes a corne. Tire en marchant, puis d'un char.
+                     Demande : deux ans par arc ; vingt archers, pas cent.
+    L'ARC DE TOUS    geste simple deux fois. Le village se defend sans lever de troupe.
+                     Demande : aucun archer ne part en guerre au loin.
+  Sans bon bois ni corne : LA FRONDE et ses derives (des pierres partout, des bergers).
+
+4 bis. QUATRE AUTRES CHAINES (le reste a ecrire : l'eau, se defendre, tenir ensemble)
+  LA TERRE CUITE   I le pot, II le four, III le grand feu.
+    Trouvailles : la grande jarre, la pate fine, le tirage de l'air, le tour.
+    LES GRANDES JARRES  jarre + tour.  On garde deux ans.  Demande : des potiers a plein temps.
+    LES VASES DE PRIX   pate fine + tour.  Tous en achetent.  Demande : des routes en paix.
+    LE METAL            tirage + jarre (creuset), et du minerai.  Un art neuf commence.
+  LE METAL (ne de la terre cuite)   I la fonte, II l'alliage, III le moule.
+    Trouvailles : le minerai gris (arsenic), l'etain, le moule a deux faces, l'ecrouissage.
+    LE BRONZE           etain + moule.  Les meilleures armes.  Demande : la route de l'etain
+                        ouverte ; coupee, on ne refait plus une lame.
+    LE CUIVRE DUR       minerai gris + ecrouissage.  Sans etain, sans route.  Demande : des
+                        forgerons, qui meurent jeunes (la fumee).
+    LA PARURE           moule + ecrouissage.  Pas d'armes : du rang, des serments, des allies.
+  LES CHAMPS   I les semis, II les champs, III le terroir.
+    Trouvailles : la rigole, le fumier, le muret, la graine triee.
+    L'ARAIRE            fumier + graine triee, des boeufs.  Peu de bras, de grands champs.
+                        Demande : de la terre, toujours plus (les voisins).
+    LES CANAUX          rigole + muret, une riviere.  La recolte ne depend plus de la pluie.
+                        Demande : tout le monde au curage chaque annee, un chef qu'on ecoute.
+    LES TERRASSES       muret + graine triee, des collines.  Une guerre ne les brule pas.
+                        Demande : beaucoup de bras ; on ne part plus.
+  LES BETES   I la garde, II l'elevage, III le troupeau choisi.
+    Trouvailles : le lait, la toison, le joug, le dressage.
+    LE FROMAGE          lait + toison (la presure, le linge), de la terre cuite II.  L'ete se
+                        mange l'hiver.  Demande : des bergers, de l'herbe.
+    LE JOUG             joug + dressage, des boeufs.  Porte, laboure (ouvre l'araire, le chariot).
+                        Demande : nourrir les boeufs l'hiver.
+    LA MONTE            dressage + lait, des chevaux, de l'herbe.  La bande va deux fois plus
+                        loin.  Demande : suivre l'herbe ; un village fixe la perd.
+
+5. CE QUI VIENT OU NON : DEUX HASARDS, TOUS LES DEUX VISIBLES
+  a. LE MONDE : ou sont les chevaux, l'etain, les boeufs, le cuivre. Dit AVANT de fonder le
+     village (« ici : bons arcs, pas de metal ») et par la rumeur (« de l'etain, loin a l'est »).
+  b. LES TROUVAILLES : ce que vos gens ont trouve cette fois.
+  UN MANQUE DONNE AUSSI QUELQUE CHOSE que les autres n'ont pas, aussi fort mais autrement :
+      pas de metal   -> l'obsidienne : des lames que tous veulent acheter
+      pas de boeufs  -> les terrasses : plus de bras, mais une guerre ne les brule pas
+      pas de cereales-> les racines en terre : ni grenier a piller, ni reserve pour le chef
+      pas de chevaux -> les coureurs et les relais : le pays tient de plus loin
+  Le socle (feu, manger, s'abriter, garder) n'est jamais tire.
+  Le test : sans l'arc, le joueur dit « alors je fais des pieges et des lances ». S'il dit
+  « j'attends », c'est rate.
+
+6. LA PROGRESSION D'UNE CIVILISATION
+  - CHAQUE REUSSITE CREE LE BESOIN SUIVANT : bien manger fait un village ; un village attire
+    les raids ; trop de monde ne tient plus sur la parole ; trop de greniers, sur la memoire.
+  - Ses derives vivants font LE NOM du peuple, ses troupes, ses maisons (« le peuple du grand
+    arc »). Ce n'est pas une regle : c'est ce qu'on lit. La cite et la steppe en sont deux.
+  - Un age n'est plus un palier de l'arbre : c'est ce que pratique la moitie du monde connu.
+
+7. CE QUE CELA REMPLACE (dix regles deviennent une)
+  tirages -> le monde et les trouvailles ; tournants -> des derives de deux arts ; voies ->
+  les derives vivants ; savoir-faire cache -> les generations ; aide des voisins -> « ils font
+  mieux » ; conditions vecues -> le besoin et l'usage ; paliers -> les generations.
+  A decider : le siege, les lois, l'argent, les nombres (ils restent comme ils sont ?).
+
+8. A L'ECRAN : TROIS ARTS, PAS VINGT-CINQ
+  Celui que le chef encourage ; celui qui est mur ; celui a qui il ne manque qu'une chose. Le
+  reste est range par besoin, au clic, toujours a la meme place. Un passage ne s'annonce que
+  s'il ouvre un choix.
+
+8 bis. CE QUE DIT L'HISTOIRE (recherche du 2026-12-26 ; dates a reverifier avant affichage)
+  - L'arc long ne vient pas de plusieurs generations d'arc : de grands arcs d'orme existent
+    des l'age de la pierre (Danemark). C'est l'ARBRE qui change l'arc (orme, puis if). Donc :
+    generations + matiere, jamais generations seules.
+  - Les grands sauts croisent DEUX METIERS (en Chine : bronziers + potiers = fonte de fer).
+  - Un manque n'arrete pas un peuple, il le tourne : Andes sans ecriture ni roue (noeuds,
+    coureurs, greniers) ; Mexique sans bete de trait (porteurs, tribut, obsidienne) ; Hawai
+    sans metal (de vrais royaumes) ; Scandinavie sans metal (le chef a les bateaux) ; Afrique
+    au sud du Sahara (le fer presque sans bronze).
+  - Un savoir meurt avec ceux qui le tiennent, et un voisin le rend (Inughuit : le kayak et
+    l'arc perdus, rendus vers 1861). La Tasmanie et le fusil japonais : contestes, a ne pas citer.
+8 ter. CE QUE DISENT LES AUTRES JEUX
+  - Master of Orion 1, Against the Storm : une absence plait quand le besoin garde d'autres
+    reponses. Terra Invicta : le hasard cache et l'attente sans fin fatiguent.
+  - Shadow Empire : l'usage ameliore la version suivante ; il faut montrer la cause du gain.
+  - Des repetables qui n'ajoutent qu'un chiffre ennuient (Stellaris, Factorio).
+  - Aucun jeu trouve ne fait « plusieurs generations ouvrent un derive » : l'idee est a lui.
+
+9. CE QUE LA CRITIQUE A CASSE DANS LA VERSION 1 (un joueur exigeant, 2026-12-26)
+  - le nombre de gens faisait avancer les arts : la nourriture gagnait toujours -> la part ;
+  - le derive partait a 80 % de l'ancien : le vieux maitre etait AIDE, et l'on passait
+    toujours -> une valeur fixe, et une demande qui ne finit pas ;
+  - tout le monde finissait par tout avoir -> un seul vivant par art ;
+  - cinq generations, dont deux pour presque rien -> trois ;
+  - un manque ne faisait que punir -> il donne aussi ;
+  - vingt-cinq arts a suivre -> trois a l'ecran.
+
+10. LES MESURES
+  (a completer : essai a cote du jeu, version 1 contre version 2)

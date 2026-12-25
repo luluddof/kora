@@ -1623,6 +1623,19 @@ lente, bandes dessinees petites a taille fixe.
     les 5 s d'avant, la partie, sa phrase, ses gestes).
   - "sauf la souris tu y aura acces plus tard ce soir (quand je vais me coucher)".
 
+  2026-12-25 au soir - REPENSER LES SAVOIRS ET LA PROGRESSION (en reflexion ;
+  2026-12-26-les-savoirs-repenses-propositions.txt)
+  - "la j'aimerais qu'on reflechisse plus serieusement au systeme de technologie
+    et de progression des civilisation qui est actuelement avec de bonne idee mais
+    mal pensee, le systeme de generation pour rendre repetable un technologie et
+    devellopper des derivee (a partir de plusieur generation d'arc on peu
+    deverouiller la tech de l'arc long etc) le systeme de tech qui apparaissent ou
+    non qui force a changer de gameplay est aussi bien mais faudrais que ce sois
+    bien mis en place car ces idee sont un peu brouillonnne dans le jeu, brainstorm".
+    Il veut donc : des GENERATIONS (le meme savoir, refait, meilleur), des DERIVES
+    (plusieurs generations en ouvrent un autre), des ABSENCES qui obligent a jouer
+    autrement ; et un seul systeme clair a la place de plusieurs idees melangees.
+
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
 ----------------------------------------------------
@@ -1995,6 +2008,26 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
     17. « Donner une fete : il faut 124 vivres au grenier du chef », avec 1279 au
         grenier : deux greniers ; le tribut exige ne dit pas son montant ;
     18. un « grand hiver » commence et finit en quatre semaines, en automne.
+  - DEFAUTS-0.39 trouves par un testeur neuf le 2026-12-25 avec la touche « ca
+    cloche » ; il a dit : "garde les pour les corriger quand on fera la prochaine
+    session de correction". Les trois premiers ont leur CAUSE :
+    1. la bulle des vivres dit « stable d'ici un mois » pour tout village, meme
+       en famine, et pour les troupes (objectifs.food_account compare la reserve
+       d'aujourd'hui a elle-meme ; villages._walk sait deja la suite) ;
+    2. « Une famille errante » annonce 22 vivres et en prend 28 ; « Le grand
+       troupeau » aussi (events.resolve : appliquer d'abord les vivres, FOOD_KINDS) ;
+    3. « Voir » d'une offre (alliance, treve, paix, echanges, tribut...) montre son
+       propre village (events.place_of ne regarde pas l'autre peuple) ;
+    4. « Disette en vue » : meme titre et meme couleur pour une fausse alerte et un
+       vrai danger ; le graphique du village dit le contraire ;
+    5. une offre d'alliance ne dit rien de l'autre peuple ; sans reponse, c'est oui ;
+    6. un clan change de nom avec son chef ; le village ne se renomme pas ;
+    7. le clic droit ne fait rien ; la carte glisse seule, et un clic donne alors un
+       ordre non voulu ; un ordre donne (camp, rationnement) ne se voit pas ;
+    8. des messages passent trop vite ; revenir au menu ne dit pas que c'est garde ;
+    9. le chemin du village : toutes les lignes vertes, mais « Pas encore » ;
+    10. des textes obscurs : l'inondation, un petit rond sans nom, « Il manque : Pas
+        deja en rationnement ».
   Refuse (ne pas le reproposer sans raison neuve) :
   - signer l'exe (SignPath) ; la mini-carte de l'arbre ; l'eclairage de la
     chaine d'un savoir ; "dresser une pierre" ; une FIN de partie ("je ne
