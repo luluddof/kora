@@ -1,0 +1,46 @@
+Kora - Des outils pour mieux travailler
+=======================================
+Date : 2026-12-25. Statut : EN COURS.
+
+Ses mots : "dit moi avec honnetete quel skills en plus ou quel outils tu
+pourrais avoir besoin pour faire un travail encore meilleur" ; puis "je te
+donne mon accord pour tout (pour le sa cloche il sera que si on lance le jeu
+en mode debug (dispo sur n'importe quel exe) mais necessite un code et le mode
+--debug si c'est possible) pour le reste vas y sauf la souris tu y aura acces
+plus tard ce soir".
+
+1. LA TOUCHE « CA CLOCHE » (src/kora/cloche.py, src/kora/signalement.py)
+========================================================================
+  - Pourquoi : il voit un defaut, le raconte, et on devine. Un defaut a
+    souvent disparu quand on regarde, et une IA ne voit que des images fixes.
+  - Kora.exe --debug (les deux exe, et python main.py --debug) demande un code
+    avant l'ecran titre ; --debug=CODE evite la saisie. Sans --debug : rien.
+  - Le depot est public : le source ne garde qu'un sel et une empreinte lente.
+    Le code en clair est dans code-debug.txt, sur son PC. Un code nouveau
+    (tools/code_debug.py) vaut a la construction suivante de l'exe. C'est un
+    rideau, pas un coffre : qui modifie le source peut l'ouvrir.
+  - F8, ou la marque en bas a droite : l'image de l'ecran est prise D'ABORD,
+    puis une fiche demande une phrase. Seul, la partie entiere attend, et
+    reprend au meme point ; a plusieurs, le monde continue.
+  - Garde : UN zip de 1 a 1,5 Mo (%APPDATA%\Kora\signalements) : l'image, 15
+    images des 5 secondes d'avant, la partie, la phrase, les gestes, le
+    journal. Rien n'est envoye. Ni chemin, ni nom d'utilisateur, ni adresse.
+  - tools/signalements.py liste, puis ouvrir NOM. Un zip d'inconnu est verifie
+    avant d'etre deplie.
+
+2. NE LANCER QUE LES TESTS UTILES (tools/essais.py)
+===================================================
+  (a completer a la fin du chantier)
+
+3. LIRE PEU, MAIS JUSTE
+=======================
+  - Avant : 450 000 caracteres a lire a chaque session. Maintenant
+    docs/COMMENCER.txt (deux pages), puis par mot : notes.py regles MOT, et
+    notes.py demandes MOT.
+  - Trois skills (.claude/skills) : ajouter-a-kora, jouer-kora, publier-kora.
+
+4. BLENDER ET FFMPEG (installes sur son PC, 2026-12-25)
+=======================================================
+  - Blender 5.3 dessine sans fenetre (essaye : une hutte, 10 s). Pas encore
+    utilise dans le jeu.
+  - ffmpeg 9.1 decoupe une video d'OBS en images (essaye).

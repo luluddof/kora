@@ -38,6 +38,13 @@ par theme).
                        les fichiers d'une Release deja faite
   empreinte.json       l'empreinte du jeu (tools/empreinte.py)
   .claude/settings.json   le crochet de debut de session (notes.py status)
+  .claude/skills/      trois gestes : ajouter-a-kora, jouer-kora, publier-kora
+  docs/COMMENCER.txt   deux pages a lire d'abord ; le reste se cherche par mot
+                       (notes.py regles, notes.py demandes)
+  code-debug.txt       le code du mode debug en clair, sur le PC de l'auteur
+                       seulement (jamais dans git ; tools/code_debug.py)
+  signalements/        ce que garde F8 quand le jeu tourne du source (l'exe :
+                       %APPDATA%\Kora\signalements ; tools/signalements.py)
 
   Le Python du projet : .venv/Scripts/python.exe (pygame-ce ; le Python du
   systeme a un autre pygame). Les tests : .venv/Scripts/python.exe -m pytest -q
@@ -905,6 +912,16 @@ ETAGE 10  la sauvegarde, le reseau, les essais
     Chacun ecrit ses empreintes (session.sync_digest) dans un fichier JSON.
     fonctions : robot, host_run, client_run, compare, from_env
 
+  signalement.py
+    LE SIGNALEMENT (« ça cloche », 2026-12-25) : ce que garde la touche F8 du
+    mode debug, et le code qui ouvre ce mode. L'ecran (la marque, la fiche, les
+    images) est dans cloche.py ; ici, rien n'importe pygame.
+    classes : Depot
+    fonctions : demande, code_ecrit, empreinte, code_bon, propre, propre_tout,
+      derniere_erreur, dossier, ecrire, montrer_dossier, machine
+    constantes : CODE_SEL, CODE_EMPREINTE, CODE_TOURS, CODE_LETTRES,
+      CODE_LONGUEUR, CODE_MAX, CHEMIN, ADRESSE, NOM, ERREUR_LIGNES
+
 
 ETAGE -  l'interface (pygame)
 
@@ -917,6 +934,19 @@ ETAGE -  l'interface (pygame)
     LA CADENCE (2026-12-03) : 60 images par seconde, pour de vrai.
     classes : Cadence
     constantes : FPS
+
+  cloche.py
+    « CA CLOCHE » (2026-12-25) : le mode debug, a l'ecran. Quand l'auteur ou un
+    testeur voit un defaut, il appuie sur F8, ecrit une phrase, et le jeu garde
+    de quoi comprendre sans deviner (signalement.py : un zip a cote des
+    sauvegardes ; rien n'est envoye).
+    classes : Lieu, Champ, Cloche
+    fonctions : trier, tient, image_tenue, poser, charge, cacher, couper,
+      coller, png, contenu, lieu_de_la_partie, fiche_de_la_partie, allumer,
+      eteindre, entrer
+    constantes : MODE, TOUCHE, AVANT_CHAQUE, AVANT_IMAGES, AVANT_TAILLE,
+      GESTES, JOURNAL, CADENCE_S, PHRASE_MAX, MOT_VIE, GLISSER_PX, QUESTION,
+      EXEMPLE
 
   fenetres.py
     LES FENETRES DEPLACABLES (2026-12-09 ; une idee d'un ami du joueur, apres
@@ -946,7 +976,7 @@ ETAGE -  l'interface (pygame)
     LE GLISSEMENT (le monde sans grille, 0.27.0 ; sa demande du 2026-11-09 :
     "le mouvement glisserait au lieu d'aller de case en case", et "pas forcement
     en ligne droite").
-    fonctions : set_pace, week_seconds, held, smooth, play_out, observe,
+    fonctions : set_pace, week_seconds, held, hold, smooth, play_out, observe,
       note_stack, lift, shown_stack, place, spot, shown_point, shown_ids,
       keep_shown, gliding
     constantes : MAX_SECONDS, MAX_JUMP, STEPS
@@ -1258,9 +1288,9 @@ ETAGE -  l'interface (pygame)
     Les *_layout et *_hit sont purs (tests) ; draw_* dessinent.
     classes : TitleScene
     fonctions : title_layout, title_hit, cover_title, draw_title_backdrop,
-      title_shift, title_veil, draw_title, settings_layout, settings_hit,
-      settings_value, draw_settings, saved_when, load_layout, load_hit,
-      draw_load, setup_layout, setup_hit, draw_setup, planet_lines,
+      title_shift, title_veil, message_box, draw_title, settings_layout,
+      settings_hit, settings_value, draw_settings, saved_when, load_layout,
+      load_hit, draw_load, setup_layout, setup_hit, draw_setup, planet_lines,
       random_name, tuto_setup, new_setup, planet_choices, setup_click,
       setup_key, setup_missing, setup_for_game, setup_ready, title_planet,
       mp_menu_layout, mp_menu_hit, draw_mp_menu, lobby_layout, lobby_hit,
@@ -1897,6 +1927,8 @@ ETAGE -  l'interface (pygame)
     Faire d'un morceau une BOUCLE sans couture (la musique de guerre).
   tools/carte_couverte.py
     LA CARTE COUVERTE : combien de la carte l'interface cache (2026-12-20).
+  tools/code_debug.py
+    LE CODE DU MODE DEBUG (Kora.exe --debug : cloche.py, signalement.py).
   tools/cuire_figures.py
     LES FIGURES DE LA CARTE : les decrire et les cuire (outil : data/figures).
   tools/cuire_planetes.py
@@ -1939,6 +1971,9 @@ ETAGE -  l'interface (pygame)
     Recupere les polices et les icones du jeu (une fois ; elles sont dans le
     depot ensuite) :
         .venv/Scripts/python.exe tools/recuperer_assets.py
+  tools/signalements.py
+    LES SIGNALEMENTS « CA CLOCHE » (la touche F8 du mode debug : cloche.py),
+    relus par une session de travail.
 <<< fin auto >>>
 
 
@@ -1979,6 +2014,8 @@ ETAGE -  l'interface (pygame)
                               la refonte demandee par le
   test_battle.py              Batailles simulees : passes d'armes, moral,
                               poursuite, aneantissement.
+  test_ca_cloche.py           « CA CLOCHE » (2026-12-25) : le mode debug
+                              (--debug et un code), sa touche
   test_cabotage.py            Le cabotage (la pirogue) : ses conditions
                               (peche, population, semaines sur
   test_camps_caches.py        Campements leves au depart, caches prises par
@@ -2504,6 +2541,9 @@ ETAGE -  l'interface (pygame)
   specs/2026-12-22-interface-et-style-propositions.txt
     Une interface qu'un humain comprend, un style unique (propositions)
     Statut : STYLE CHOISI ("un style plus realiste pour simuler un
+  specs/2026-12-25-des-outils-pour-mieux-travailler.txt
+    Des outils pour mieux travailler
+    Statut : EN COURS.
   specs/2026-12-25-l-influence-qui-coule.txt
     L'influence qui coule, sans cases
     Statut : FAIT (0.39.0, publiee le 2026-12-25 avec la carte

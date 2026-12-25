@@ -6,9 +6,12 @@ fonctions qu'elles citent, et leurs parties tirees du code.
     python tools/notes.py status --court    en quelques lignes (crochet SessionStart)
     python tools/notes.py check             tout verifier ; sortie 1 si une note ment
     python tools/notes.py write             refaire les parties automatiques
+    python tools/notes.py regles            les themes des regles du code, et leur taille
+    python tools/notes.py regles MOT...     les seules regles qui parlent de ces mots
+    python tools/notes.py demandes MOT...   ce que l'auteur a demande sur ces mots (VISION, section 3)
 
 LES NOTES VIVANTES disent ce qui est vrai AUJOURD'HUI : CLAUDE.md,
-docs/VISION-KORA.txt (sauf sa section 3, l'histoire), docs/code/*.txt,
+docs/COMMENCER.txt, docs/VISION-KORA.txt (sauf sa section 3, l'histoire), docs/code/*.txt,
 docs/charte-graphique.txt, README.md, et les docstrings des modules (la
 carte du depot les recopie). Tout nom "module.fonction" ou "Classe.champ"
 qu'elles citent doit exister, tout fichier aussi. Les specs et la section
@@ -36,6 +39,7 @@ import re
 import subprocess
 import sys
 import textwrap
+import unicodedata
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "kora"
@@ -50,11 +54,12 @@ CARTE = DOCS / "code" / "carte-du-depot.txt"
 RECETTE = DOCS / "code" / "ajouter-un-systeme.txt"
 CHARTE = DOCS / "charte-graphique.txt"
 CLAUDE = ROOT / "CLAUDE.md"
+COMMENCER = DOCS / "COMMENCER.txt"
 README = ROOT / "README.md"
 # Les notes de chaque version publiee (GitHub Releases) : release.yml les joint.
 RELEASE_NOTES = ROOT / ".github" / "release-notes.md"
 # Les notes vivantes (elles disent ce qui est vrai aujourd'hui).
-LIVING = (CLAUDE, VISION, CARTE, RECETTE, CHARTE, README)
+LIVING = (CLAUDE, COMMENCER, VISION, CARTE, RECETTE, CHARTE, README)
 
 sys.path.insert(0, str(TOOLS))
 import dependances  # noqa: E402
@@ -671,8 +676,66 @@ def status(short: bool = False) -> str:
     else:
         lines.append("  Les notes disent vrai (check : 0 probleme).")
     if short:
-        lines.append("  A faire : lire CLAUDE.md, docs/VISION-KORA.txt, la derniere spec ; en fin de chantier : notes.py write puis check.")
+        lines.append("  A faire : lire docs/COMMENCER.txt (deux pages : la suite y est) ; en fin de chantier : notes.py write puis check.")
     return "\n".join(lines)
+
+
+# --- lire peu, mais juste ---------------------------------------------------------------
+
+
+def _plat(s: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if unicodedata.category(c) != "Mn")
+
+
+def _paquets(text: str, titre: str, puce: str) -> list[tuple[str, str]]:
+    """(titre, paquet) : un paquet commence a une puce et va jusqu'a la suivante."""
+    out: list[tuple[str, str]] = []
+    theme, cur = "", []
+    for line in text.splitlines():
+        head = re.match(titre, line)
+        if head or re.match(puce, line):
+            if cur:
+                out.append((theme, "\n".join(cur).rstrip()))
+            cur = [] if head else [line]
+            if head:
+                theme = line.strip()
+        elif cur:
+            cur.append(line)
+    if cur:
+        out.append((theme, "\n".join(cur).rstrip()))
+    return out
+
+
+def regles() -> list[tuple[str, str]]:
+    text = _read(RECETTE)
+    return _paquets(text[text.index("\n4. LES REGLES"): text.index("\n5. CE QUI RESTE")], r"4\.\d+ ", r"  - ")
+
+
+def demandes() -> list[tuple[str, str]]:
+    return _paquets(vision_sections(_read(VISION)).get(3, ""), r"\s*\d{4}-\d{2}-\d{2}", r"  - ")
+
+
+def chercher(paquets: list[tuple[str, str]], mots: list[str]) -> str:
+    """Les paquets qui contiennent tous les mots (sans accents ni majuscules)."""
+    voulus = [_plat(m) for m in mots]
+    trouves = [(t, p) for t, p in paquets if all(m in _plat(t + " " + p) for m in voulus)]
+    out, avant = [], None
+    for t, p in trouves:
+        if t != avant:
+            out.append(f"\n{t}")
+            avant = t
+        out.append(p)
+    out.append(f"\n{len(trouves)} sur {len(paquets)}." + ("" if trouves else " Essayer un seul mot, ou sa racine (« influenc »)."))
+    return "\n".join(out).lstrip("\n")
+
+
+def themes() -> str:
+    tailles: dict[str, list[int]] = {}
+    for t, p in regles():
+        tailles.setdefault(t, [0, 0])
+        tailles[t][0] += 1
+        tailles[t][1] += len(p)
+    return "\n".join(f"  {t} : {n} regles, {c // 1000} 000 caracteres" for t, (n, c) in tailles.items())
 
 
 def main(argv: list[str]) -> int:
@@ -692,6 +755,12 @@ def main(argv: list[str]) -> int:
     if cmd == "write":
         changed = write()
         print("refait :", ", ".join(changed) if changed else "rien (deja a jour)")
+        return 0
+    if cmd == "regles":
+        print(chercher(regles(), argv[1:]) if argv[1:] else themes())
+        return 0
+    if cmd == "demandes" and argv[1:]:
+        print(chercher(demandes(), argv[1:]))
         return 0
     print(__doc__)
     return 2

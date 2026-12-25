@@ -1612,6 +1612,17 @@ lente, bandes dessinees petites a taille fixe.
   - "aussi remplace l'ancienne version partout dans mes fichier" : FAIT (dist/Kora,
     dist/Kora.exe, dist-unfichier, dist/Kora-realiste, le zip des Telechargements).
 
+  2026-12-25 - DE MEILLEURS OUTILS DE TRAVAIL (2026-12-25-des-outils-pour-mieux-travailler.txt)
+  - "dit moi avec honnetete quel skills en plus ou quel outils tu pourrais avoir
+    besoin pour faire un travail encore meilleur", puis "je te donne mon accord
+    pour tout" : la touche « ca cloche », le choix des tests, trois skills et des
+    notes courtes, Blender et ffmpeg.
+  - "pour le sa cloche il sera que si on lance le jeu en mode debug (dispo sur
+    n'importe quel exe) mais necessite un code et le mode --debug si c'est
+    possible" : FAIT. Kora.exe --debug, un code, puis F8 garde un zip (l'image,
+    les 5 s d'avant, la partie, sa phrase, ses gestes).
+  - "sauf la souris tu y aura acces plus tard ce soir (quand je vais me coucher)".
+
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
 ----------------------------------------------------

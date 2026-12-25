@@ -7,12 +7,13 @@ L'auteur est francophone : répondre en français.
 0. `python tools/notes.py status` (le crochet de début de session l'affiche déjà) : la
    **vraie date du jour**, la version, la dernière spec, et si une note ment. Un problème
    signalé se corrige AVANT le reste.
-1. Lire **docs/VISION-KORA.txt** en entier : la vision, les principes non négociables,
-   toutes ses demandes dans l'ordre et leur état, les règles de travail, les pistes ouvertes.
-2. Lire la dernière spec (celle que donne `notes.py status`) et
-   docs/code/carte-du-depot.txt (où est quoi, qui appelle qui).
-3. Avant d'ajouter ou de changer une fonctionnalité : docs/code/ajouter-un-systeme.txt
-   (la recette, et toutes les règles du code par thème ; tests/test_architecture.py les vérifie).
+1. Lire **docs/COMMENCER.txt** en entier (deux pages : ce qu'il veut, par quoi commencer, ce qu'il ne faut
+   jamais faire). Les grandes notes se cherchent par mot, elles ne se relisent plus en entier à chaque session
+   (son accord, 2026-12-25) : `python tools/notes.py demandes MOT` (ce qu'il a déjà demandé, docs/VISION-KORA.txt)
+   et `python tools/notes.py regles MOT` (les règles du code, docs/code/ajouter-un-systeme.txt).
+2. Lire la dernière spec (celle que donne `notes.py status`) et la fin de la section 5 de la VISION.
+3. Trois skills du projet (.claude/skills) : **ajouter-a-kora** avant d'ajouter ou de changer quelque chose,
+   **jouer-kora** avant de dire « fait », **publier-kora** pour une version, itch.io et ses exe.
 
 ## Exigence de l'auteur (2026-09-25)
 Il a été mécontent qu'on fasse « le minimum ». Il attend le maximum : chaque demande

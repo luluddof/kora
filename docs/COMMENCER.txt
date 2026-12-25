@@ -1,0 +1,66 @@
+KORA - COMMENCER ICI (deux pages ; le reste se lit a la demande)
+================================================================
+Ecrit le 2026-12-25, avec son accord : relire toutes les notes coutait
+450 000 caracteres a chaque session. Rien n'est perdu : tout est dans les
+grandes notes, et se cherche par mot.
+
+
+1. LE JEU ET SON AUTEUR
+-----------------------
+Kora : un jeu de grande strategie en temps reel avec pause, du feu jusqu'aux
+civilisations. Python, pygame-ce, moderngl. L'auteur est francophone. Il fait
+construire le jeu par des IA, joue SES parties dans l'exe, et juge la-dessus,
+pas sur les tests. Il aime ajouter ; pas de fin de partie ; il garde Python.
+
+Lui parler : francais simple, phrases courtes, aucun code ni nom interne nu.
+Dire d'abord le resultat, puis comment chaque point a ete verifie, puis ce
+qui reste imparfait.
+
+
+2. CE QU'IL VEUT TOUJOURS (le texte entier : docs/VISION-KORA.txt, section 2)
+-----------------------------------------------------------------------------
+  - Un monde qui parait VRAI et GRAND : pas de cases visibles, peu de vue,
+    marche lente, partie longue.
+  - Un ecran LEGER : la carte d'abord ; une chose a UN endroit ; le detail en
+    bulle. Des DONNEES (un chiffre, sa tendance, sa cause), pas des paves.
+  - Le temps ne s'arrete JAMAIS seul ; la camera ne saute jamais.
+  - Tout passe par les savoirs ; un peuple n'est jamais sans savoir possible.
+  - En cet age, un peuple = un village ; les autres sont tributaires ou freres.
+  - Ce qu'il demande est livre en ENTIER : regles, ecran, IA, carte,
+    evenements, equilibre, sauvegarde.
+  - On corrige la CAUSE, jamais un pansement.
+  - Optimiser ne change pas le jeu (tools/empreinte.py).
+
+
+3. PAR QUOI COMMENCER
+---------------------
+  1. python tools/notes.py status : la vraie date, la version, la derniere
+     spec, et si une note ment. Un probleme se corrige d'abord.
+  2. La derniere spec, et la fin de la section 5 de la VISION (ou en est le
+     jeu, ce qui attend sa reponse).
+  3. python tools/signalements.py liste : ce qu'il a signale en jouant avec
+     la touche « ca cloche » (mode debug). C'est la meilleure source.
+  4. Puis SEULEMENT ce qui touche la tache :
+       python tools/notes.py demandes MOT    ce qu'il a deja demande la-dessus
+       python tools/notes.py regles MOT      les regles du code la-dessus
+       python tools/notes.py regles          la liste des themes
+     Un mot sans resultat : essayer sa racine (« influenc », « recolt »).
+     Ou est quoi : docs/code/carte-du-depot.txt, section 5 (« ou changer X »).
+
+
+4. LES TROIS GESTES (des skills : .claude/skills/)
+--------------------------------------------------
+  - ajouter-a-kora : avant d'ajouter ou de changer quelque chose.
+  - jouer-kora : avant de dire « fait ». Fini veut dire JOUE.
+  - publier-kora : pour une version, itch.io et ses exe.
+
+
+5. CE QU'IL NE FAUT JAMAIS FAIRE
+--------------------------------
+  - Toucher a ses parties (%APPDATA%\Kora\saves) : les copier.
+  - Reconstruire un exe pendant que Kora tourne.
+  - Publier, ou parler en son nom, sans son accord.
+  - Mettre un e-mail, un chemin personnel, un vrai nom ou le code du mode
+    debug dans le depot : il est PUBLIC.
+  - Inventer une date.
+  - Dire « fait » pour ce qui n'a ete que teste.

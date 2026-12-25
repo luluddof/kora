@@ -440,6 +440,7 @@ village peut aussi y entrer quand vous le voulez (**F**, Réunir).
 | **F1** | La fiche du tutoriel (l'ouvrir, la fermer ; le tutoriel se lance de l'écran titre) |
 | **F3** | La fiche du moteur : ce que coûtent l'image et la semaine, la vitesse vraiment tenue |
 | **F5** | Sauvegarder (le jeu sauvegarde aussi tout seul) |
+| **F8** | « Ça cloche », en mode debug seulement : garder l'image, la partie et votre phrase (voir plus bas) |
 | **Entrée** | À plusieurs : écrire aux autres joueurs |
 | **Échap** | Fermer ce qui est ouvert · désélectionner la bande · menu (Reprendre, Sauvegarder, Menu principal, Quitter) |
 
@@ -485,6 +486,12 @@ toute seule.
   envoyez-moi ce fichier (et la sauvegarde de la partie si possible). La version du jeu est écrite en bas du menu (**Échap**).
 
 ---
+
+### Signaler un défaut
+Lancez `Kora.exe --debug` et donnez le code que l'auteur vous a confié. Quand quelque chose cloche, appuyez sur
+**F8** (ou cliquez sur la marque en bas à droite), écrivez une phrase, puis **Entrée**. Le jeu garde un fichier zip dans
+`%APPDATA%\Kora\signalements` : l'image de l'écran, les cinq secondes d'avant, la partie et ce que vous veniez de faire.
+Rien n'est envoyé tout seul : c'est vous qui l'envoyez.
 
 ## Pour les développeurs
 
