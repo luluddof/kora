@@ -2028,6 +2028,34 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
     9. le chemin du village : toutes les lignes vertes, mais « Pas encore » ;
     10. des textes obscurs : l'inondation, un petit rond sans nom, « Il manque : Pas
         deja en rationnement ».
+    AJOUTES LA NUIT DU 2026-12-26 (l'exe joue a la souris dans deux de ses parties
+    copiees, le tutoriel et une partie neuve), du plus grave au plus petit :
+    11. une troupe laissee AU VILLAGE meurt de faim a cote du grenier plein (9
+        guerriers : 6 apres 12 semaines, aucun apres 26, 2882 vivres au village) :
+        elle cueille comme une bande, sur la terre que le village cueille deja, et
+        personne ne la nourrit ; en marche dans la plaine, elle fait le plein ;
+    12. sans reponse, « Ils exigent un tribut » paie d'office (on devient tributaire
+        sans l'avoir decide) et « La fievre » fuit vers un lieu plus pauvre pendant
+        une famine : un choix d'office ne devrait jamais engager le peuple ;
+    13. sa partie de l'an 44 perd un tiers de ses gens (213 -> 145) dans les 17
+        premieres semaines apres le chargement, puis la recolte rend 7693 vivres ;
+    14. un village ennemi connu mais hors de vue ne s'attaque pas : clic droit muet,
+        clic gauche = la fiche du peuple ; il faut viser la terre d'a cote ;
+    15. lever une troupe fait MONTER les vivres du haut (le grenier du chef n'y est
+        pas compte, les vivres de la troupe si) ;
+    16. le message « un grand tournant est a votre portee : La steppe » ouvre
+        l'arbre sur un autre savoir ;
+    17. la carte de fondation promet 1431 vivres, l'ecran du village en dit 1208 ;
+        l'objectif du village promet le bonus du berceau deja pris par un autre ;
+    18. en guerre contre plus fort, deux ans et demi sans une attaque du village ;
+    19. l'ecran du village : titres gris sombre presque illisibles ; la ligne rouge
+        du graphique passe sur les barres ; des textes coupes ou colles (Peuples) ;
+    20. « 2 clans vont partir » dit pourquoi, pas quoi faire ; « Les deux chemins »
+        annonce un grand choix et donne deux fois +25 % ; relation -36, cause -13 ;
+    21. le bord de la terre connue est coupe droit, en angles ; des villages gris
+        flottent sur les nuages au chargement d'une vieille partie.
+    Vu bon : la touche « ca cloche » de bout en bout, le tutoriel, la carte qui
+    suit la souris, les Decisions, la fiche de fondation, l'ecran des bonus.
   Refuse (ne pas le reproposer sans raison neuve) :
   - signer l'exe (SignPath) ; la mini-carte de l'arbre ; l'eclairage de la
     chaine d'un savoir ; "dresser une pierre" ; une FIN de partie ("je ne
