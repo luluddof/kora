@@ -31,7 +31,7 @@ description: Ajouter ou changer quelque chose dans le jeu Kora (une règle, un s
 
 ## 4. Pendant et après
 
-    python tools/essais.py vite                          pendant le travail
+    python tools/essais.py vite                          pendant le travail (30 s ; rate environ une erreur sur cinq)
     python tools/essais.py                               avant un commit : les tests touchés
     python tools/empreinte.py check empreinte.json       une optimisation ne change rien au jeu
 

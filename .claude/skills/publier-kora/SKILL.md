@@ -11,7 +11,9 @@ Règle : publier dès que la version corrige sans rien rendre pire que la versio
 ## 1. Avant
 
 1. Le jeu a été joué (skill `jouer-kora`). Ce qui ne l'a pas été se dit.
-2. `python tools/essais.py verifier`, puis toute la suite, avec carte graphique et sans (GitHub n'en a pas).
+2. `python tools/essais.py tout` (10 à 16 minutes), puis `python tools/essais.py verifier` : il refuse s'il reste un test
+   pas réussi. Sur GitHub, les tests sont quatre tâches, « tests (1) » à « tests (4) », sans carte graphique et avec la
+   vraie planète ; l'exe attend les quatre. Le détail d'un échec est à la dernière étape de sa part.
 3. `python tools/empreinte.py check empreinte.json` ; `python tools/accents.py` (0).
 4. La version : `src/kora/__init__.py` ; `.github/release-notes.md` (ce que le joueur voit, en mots simples) ; README ;
    VISION (sections 3 et 5) ; la spec ; « A jour pour la version » dans la carte du dépôt ; `notes.py write` et `check`.

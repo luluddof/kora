@@ -498,7 +498,7 @@ Rien n'est envoyé tout seul : c'est vous qui l'envoyez.
 ```
 python -m pip install -r requirements.txt
 python main.py                      # lancer le jeu
-python -m pytest -q                 # les tests
+python tools/essais.py              # les tests que touche un changement (tout : toute la suite)
 python -m PyInstaller Kora.spec     # l'exe en dossier, dans dist/Kora
 python -m PyInstaller Kora-unfichier.spec --distpath dist-unfichier   # l'exe en un seul fichier
 ```

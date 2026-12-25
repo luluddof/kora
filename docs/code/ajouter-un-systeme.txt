@@ -177,11 +177,12 @@ bas au plus haut :
   j) Les regles du jeu a respecter partout : section 4.
 
   k) Les verifications (dans cet ordre) :
-       - ses tests (tests/test_<nom>.py) et la suite : python -m pytest -q
-         (test_architecture verifie les regles du code, test_notes les
-         notes) ;
-       - la souris : ajouter l'ecran a tests/test_ui_hover.py ; un scenario
-         de clics dans tests/test_app_clicks.py (la vraie boucle, sans
+       - ses tests (tests/test_<nom>.py), puis python tools/essais.py : les
+         tests que touche le changement. Dans le doute il en lance plus, et
+         dit pourquoi (test_architecture verifie les regles du code,
+         test_notes les notes) ; avant de publier : essais.py tout ;
+       - la souris : une ligne dans SCREENS (tests/test_ui_hover.py) pour un
+         ecran nouveau ; un scenario de clics dans tests/test_app_clicks.py (la vraie boucle, sans
          fenetre) ;
        - un essai long (30-50 ans, IA seules et sur une COPIE de la partie
          du joueur) : le systeme ne doit pas s'emballer (tresors, plafonds,
@@ -403,6 +404,17 @@ La carte du depot (section 4) donne cet ordre en detail.
     (Play._week_done), jamais en attendant une image : aux vitesses 3 a 5,
     les images ne tombent presque jamais entre deux semaines (6 a 43 %
     mesures ; "C'est l'hiver" ne venait jamais a la vitesse 5).
+  - LA PLANETE SIMPLE (2026-12-25) : un fichier de tests qui juge un bouton,
+    une fiche ou le temps porte « pytestmark = pytest.mark.planete_simple » :
+    la planete y est un disque (tests/conftest.py). Le poser seulement si le
+    fichier passe aussi avec KORA_PLANETE=bruit, noir et vraie. Un test qui
+    juge la carte garde la vraie : @pytest.mark.vraie_planete. GitHub dessine
+    toujours la vraie.
+  - UN TEST NE DEPEND PAS DE LA VITESSE DU PC : trois programmes tournent a la
+    fois. Il donne son horloge au code qu'il juge (monkeypatch de
+    partie.time). S'il lance un autre programme, il repart a chaque
+    changement ; s'il ne fait que charger les modules : @pytest.mark.
+    chargement.
   - LES TESTS NE LISENT JAMAIS LES REGLAGES DU JOUEUR (tests/conftest.py :
     un reglages.json a eux, vide : une partie neuve ; un test qui veut un
     arret le demande, test_pause_et_saison._prefs).

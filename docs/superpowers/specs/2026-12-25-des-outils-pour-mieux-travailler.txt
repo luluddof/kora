@@ -40,7 +40,22 @@ plus tard ce soir".
 
 2. NE LANCER QUE LES TESTS UTILES (tools/essais.py)
 ===================================================
-  (a completer a la fin du chantier)
+  - L'outil sait quelles fonctions chaque test a VRAIMENT executees, et ne
+    relance que les tests touches. Dans le doute, il en lance plus et dit
+    pourquoi. GitHub relance toujours tout.
+  - Trois commandes : vite (pendant le travail), rien (avant un commit), tout
+    (avant de publier), puis verifier.
+  - Mesure, sur son PC : toute la suite, 870 s avant, 701 s apres ; un petit
+    changement, 23 s ; un petit commit, 167 s ; un gros, 405 s. Pres de 600
+    tests dessinent l'ecran entier : un changement de l'ecran en relance
+    encore beaucoup.
+  - Preuve : 24 erreurs mises expres. Le choix normal voit les 14 que voit
+    toute la suite ; vite en voit 11. Dix ne sont vues par PERSONNE, meme pas
+    toute la suite (des constantes, des pixels) : jouer reste la preuve.
+  - LA PLANETE SIMPLE : 30 fichiers de tests qui jugent un bouton ou une fiche
+    dessinent un disque au lieu de la planete, en local seulement.
+  - GitHub : quatre parts en meme temps, 4 a 6 minutes attendues au lieu de
+    25. PAS ENCORE MESURE (il faut une publication).
 
 3. LIRE PEU, MAIS JUSTE
 =======================

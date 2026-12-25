@@ -48,7 +48,8 @@ par theme).
                        %APPDATA%\Kora\signalements ; tools/signalements.py)
 
   Le Python du projet : .venv/Scripts/python.exe (pygame-ce ; le Python du
-  systeme a un autre pygame). Les tests : .venv/Scripts/python.exe -m pytest -q
+  systeme a un autre pygame). Les tests :
+  .venv/Scripts/python.exe tools/essais.py (section 9)
 
 
 2. LES DEUX MONDES : LA SIMULATION ET L'INTERFACE
@@ -1955,6 +1956,16 @@ ETAGE -  l'interface (pygame)
     hachage Python differentes), la vraie carte, un robot par joueur qui ne
     passe que par des ordres (src/kora/essai.py). A la fin, les deux parties
     doivent etre identiques, sans resynchronisation.
+  tools/essais.py
+    NE LANCER QUE LES TESTS QUE TOUCHE UN CHANGEMENT (2026-12-25).
+  tools/essais_code.py
+    LE CODE EN MORCEAUX (une fonction, une constante, une classe), chacun avec
+    son empreinte : deux etats du code se comparent morceau par morceau. Un
+    commentaire, une docstring, une ligne deplacee ne changent aucune empreinte.
+  tools/essais_greffon.py
+    GREFFON PYTEST DE tools/essais.py : pour chaque test, les fonctions du jeu
+    qu'il a VRAIMENT executees, les fichiers et les dossiers qu'il a lus, sa duree
+    et son resultat.
   tools/figures_moteur.py
     LE PETIT MOTEUR 3D DES FIGURES (outil : le jeu ne l'importe pas).
   tools/machine_rapide.py
@@ -1987,9 +1998,12 @@ ETAGE -  l'interface (pygame)
 
 9. LES TESTS (tire des docstrings)
 ----------------------------------
-  Tout : .venv/Scripts/python.exe -m pytest -q (environ 5 minutes ;
-  test_balance juge l'equilibrage sur 4 graines). Sans les lents :
-  -m "not slow" --ignore=tests/test_mapgen.py.
+  Les tests touches : python tools/essais.py (vite, liste, jeu, tout,
+  verifier). Il sait ce que chaque test a vraiment execute
+  (tools/essais_greffon.py) et compare le code morceau par morceau
+  (tools/essais_code.py). Sa carte : .essais/, jamais dans git. Tout : python
+  tools/essais.py tout (10 a 16 minutes ; test_balance juge l'equilibrage sur
+  4 graines). A la main, sans outil : python -m pytest -q.
 
 <<< auto : tests >>>
   conftest.py                 (SANS DOCSTRING)
@@ -2079,6 +2093,8 @@ ETAGE -  l'interface (pygame)
                               pop up et interface de
   test_emancipation.py        Apres le premier village, les clans errants
                               s'eloignent et partent fonder
+  test_essais.py              tools/essais.py (ne lancer que les tests
+                              touches, 2026-12-25) : il choisit
   test_events.py              Evenements en chaines : bien formes, choisis,
                               suivis (ou pas).
   test_familles.py            LES FAMILLES DU PAYS (familles.py ; la spec
@@ -2119,6 +2135,8 @@ ETAGE -  l'interface (pygame)
                               images figees (tour 8 quater,
   test_la_faim_dite.py        Ce que le jeu dit de la faim, et ses conseils
                               (tour 8 quater, 2026-12-12, les
+  test_la_semaine_montree.py  La semaine MONTREE : au milieu d'une semaine (le
+                              calcul a deja avance),
   test_le_joueur_tient_le_temps.pyLE JOUEUR TIENT LE TEMPS (2026-12-20 ; lui :
                               « au final la pause par event
   test_le_temps_et_les_gestes.pyLe temps et les gestes (2026-12-04, ce que des
