@@ -156,5 +156,93 @@ refait en mieux, et plusieurs generations qui en ouvrent un autre.
   - un manque ne faisait que punir -> il donne aussi ;
   - vingt-cinq arts a suivre -> trois a l'ecran.
 
-10. LES MESURES
-  (a completer : essai a cote du jeu, version 1 contre version 2)
+10. LES MESURES DE LA VERSION 2 (essai a cote du jeu, cent ans, 32 et 120 peuples de vraies
+    parties ; _testeurs/idees/savoirs2/essai/RAPPORT.txt)
+  - Meilleure que la version 1, mais SES CHOIX NE PESENT PRESQUE RIEN : des trouvailles prises
+    au hasard reussissent autant que des trouvailles bien choisies. Passer a un derive : -3 %
+    d'abord, +3 % ensuite.
+  - Le dilemme du vieux maitre n'existe pas : tout le monde passe a la generation III.
+  - La nourriture d'abord : ce n'est pas la regle de la part qui l'arrete, c'est combien un bon
+    repas fait d'enfants (dans le jeu : presque rien, +100 % de vivres = +0,3 % de gens par an).
+  - Les manques sont a egalite (chevaux 1,01, boeufs 1,02, cereales 1,06, metal 0,95), sauf
+    L'ARGILE (0,51) : « garder » n'a qu'un seul art.
+  - Jusqu'a l'an 25, tous les peuples se ressemblent. Apres l'an 40, plus rien : un choix par
+    dix ans, et des silences de 25 ans.
+  - Un manque qui donne marche (82 % des peuples changent, contre 32 %).
+
+11. LA VERSION 3 (ce que les mesures obligent a changer)
+  a. CE QUE CA DEMANDE EST UN GESTE OBLIGE OU INTERDIT, jamais un pourcentage. C'est le coeur.
+       arc long       les hommes s'exercent : pas de grande chasse au printemps
+       arc de tous    le village se defend seul, mais aucun archer ne part en guerre
+       canaux         on ne deplace plus le village ; le curage arrete les autres chantiers
+       araire         il faut une nouvelle terre tous les dix ans : s'etendre ou se battre
+       terrasses      la guerre ne les brule pas ; on ne part plus
+       bronze         une route ouverte vers l'etain ; coupee, on ne refait plus d'armes
+       la monte       le peuple suit l'herbe : pas de village fixe de plus de cent personnes
+       les noeuds     des greniers et des coureurs au lieu de l'ecriture : on ne traite qu'avec
+                      ceux qu'un coureur atteint
+  b. TROIS MOMENTS au lieu d'un, pour que l'histoire ne s'arrete pas :
+       vers l'an 10   UN PLI : la generation II ouvre un petit derive avec UNE trouvaille et une
+                      matiere (la premiere difference entre deux peuples)
+       vers l'an 25   LE DERIVE : generation III, deux trouvailles et une matiere
+       apres l'an 40  LES CROISEMENTS : deux derives vivants de deux METIERS differents en
+                      ouvrent un troisieme (la monte + l'arc composite = les archers montes ; les
+                      grandes jarres + les noeuds = les greniers d'Etat ; le grand feu + le moule
+                      = la fonte ; les canaux + les comptes = la cite). C'est la que les
+                      civilisations se separent, et l'histoire dit la meme chose.
+  c. « GARDER » A DEUX ARTS : la terre cuite, et la fumee et le sel (ou le froid). Tout besoin a
+     au moins deux arts dont un sans matiere rare : une regle, verifiee par un test.
+  d. LA PART se compte sur les bras qu'il FAUT a l'art (un tiers des bras pour manger, quelques
+     bergers pour les betes), pas sur tout le peuple.
+  e. LA TROUVAILLE LAISSEE REVIENT ; toutes sont possibles si la terre le permet (la graine
+     choisit l'ordre et les paires, elle n'interdit rien).
+  f. ON ENLEVE : le voisin qui accelere, « ceux qui apprennent ne servent plus », « le vieux
+     maitre perd plus ». Presque rien ne bougeait.
+  g. TIRER DE LOIN et TENIR DE PRES sont deux besoins.
+
+12. LES MESURES DE LA VERSION 3 (reglee sur la partie de l'an 20, jugee sur celle de l'an 48 ;
+    cent ans ; _testeurs/idees/savoirs2/essai/RAPPORT3.txt). « Reussite » = les gens, la force et
+    les ouvrages ensemble, une mesure inventee pour l'essai.
+  CE QUI MARCHE
+  - LES CHOIX PESENT ENFIN : au hasard, un peuple fait 77 a 79 % de la reussite de celui qui
+    choisit bien (en version 2 : autant). Mais surtout en force et en ouvrages : en gens
+    seuls, 92 a 97 %. Et le monde de l'essai a aussi ete rendu plus dur.
+  - LES PEUPLES DEVIENNENT DIFFERENTS : a l'an 50, deux gestes d'ecart avec le voisin, et 40 a
+    71 % des peuples sont seuls a vivre comme ils vivent.
+  - L'argile qui manque : 0,79 a 0,80 (0,51 a 0,60 avant). Boeufs, chevaux : 0,88 a 1,02.
+  CE QUI NE MARCHE PAS ENCORE
+  - A L'AN 25, TOUS VIVENT ENCORE PAREIL : le pli de l'an 10 n'etait qu'un pourcentage.
+  - LE DESERT EST TOUJOURS LA : 21 a 22 ans sans choix au milieu (29 a 34 pour un sur dix) ; six
+    choix par dix ans entre 11 et 30 ans, un seul apres 60. Les croisements viennent a 50 ou 69
+    ans ; 6 a 25 % des peuples n'en voient jamais.
+  - UNE DEMANDE SUR CE QU'ON NE FAIT PAS EST GRATUITE : « aucun archer ne part en guerre » ne
+    coute rien a qui n'attaque pas (l'arc de tous gagne 76 fois sur 100) ; une demande lointaine
+    (« la foret recule ») non plus (haches polies : 82) ; un croisement sans demande est un
+    cadeau (archers montes : 8 sur 8).
+  - LE METAL ne nait presque jamais (1 peuple sur 64, puis 0 sur 120) : il ne rapporte rien avant
+    longtemps. Donc rien n'est prouve sur le metal.
+  - Changer d'avis : jamais, en cent ans.
+  CE QUE CES NOMBRES NE PROUVENT PAS : que c'est amusant ; que le jeu donnera les memes ecarts.
+
+13. LA VERSION 4, CELLE QUE JE CONSEILLE (la 3, corrigee par ces mesures ; pas essayee)
+  a. UNE DEMANDE TOUCHE UN GESTE QUE LE PEUPLE FAIT DEJA. Elle s'ecrit « vous ne pourrez plus... »
+     avec quelque chose que le joueur a fait dans les deux dernieres annees. Sinon le derive
+     n'est pas propose. L'arc de tous : tous s'exercent, donc plus de grande chasse d'automne.
+  b. LE PLI DE L'AN 10 DONNE UN GESTE (poser des pieges qui travaillent seuls, tirer sous la
+     pluie, garder un hiver de plus), jamais un pourcentage.
+  c. DES CHOIX ETALES : jamais deux la meme saison, quatre au plus par dix ans ; les croisements
+     possibles des l'an 35, et chaque derive vivant en a au moins un a sa portee.
+  d. UN CROISEMENT DEMANDE AUSSI : les archers montes, un troupeau que tout le peuple suit.
+  e. LE METAL RAPPORTE DES LE CREUSET (le cuivre battu se vend et se donne), et la carte dit ce
+     qui vient ensuite.
+  f. CHANGER D'AVIS n'est pas un bouton : on prend un autre derive, l'ancien s'en va.
+
+14. LE PREMIER MORCEAU, S'IL DIT OUI : L'ARC SEUL, DANS UNE VRAIE PARTIE
+  - L'arc I, II, III ; quatre trouvailles ; l'arc long, l'arc de tous, la fronde (sans bon bois) ;
+    une carte ; chaque derive change la levee ET la chasse.
+  - Reussi si, apres vingt minutes jouees deux fois : le joueur dit ce qu'il a fait autrement ; il
+    hesite avant de choisir ; aucun des deux departs ne gagne plus de six combats sur dix.
+  - Rate : on n'a perdu que l'arc, pas les 93 savoirs.
+  DEUX AUTRES VOIES, si la sienne ne lui plait plus :
+    L'ATELIER   on commande un essai, on recoit trois objets, on en garde un, on en combine deux.
+    LA MEMOIRE  un peuple n'a que six places pour ses arts ; un derive prend la place de son parent.

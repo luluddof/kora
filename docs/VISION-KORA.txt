@@ -2008,6 +2008,13 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
     17. « Donner une fete : il faut 124 vivres au grenier du chef », avec 1279 au
         grenier : deux greniers ; le tribut exige ne dit pas son montant ;
     18. un « grand hiver » commence et finit en quatre semaines, en automne.
+  - LES SAVOIRS REPENSES (2026-12-26), il a dit : "j'aimerais qu'on reflechisse plus
+    serieusement au systeme de technologie et de progression des civilisation qui est
+    actuelement avec de bonne idee mais mal pensee, le systeme de generation pour rendre
+    repetable un technologie et devellopper des derivee [...] le systeme de tech qui
+    apparaissent ou non qui force a changer de gameplay est aussi bien mais faudrais que ce
+    sois bien mis en place". Rien n'est code : la proposition attend son choix (spec
+    2026-12-26-les-savoirs-repenses-propositions, sections 13 et 14).
   - DEFAUTS-0.39 trouves par un testeur neuf le 2026-12-25 avec la touche « ca
     cloche » ; il a dit : "garde les pour les corriger quand on fera la prochaine
     session de correction". Les trois premiers ont leur CAUSE :
