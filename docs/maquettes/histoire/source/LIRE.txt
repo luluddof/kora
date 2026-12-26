@@ -1,0 +1,18 @@
+Le moteur d'histoire (proposition du 2026-12-26, pas dans le jeu)
+=================================================================
+Le document : docs/superpowers/specs/2026-12-26-le-moteur-d-histoire.txt. La page : ../histoires-possibles.html.
+
+  moteur.py        le moteur (Python simple, sans pygame ni numpy)
+  monde_reel.py    les quatorze regions, et les corrections faites aux donnees
+  donnees/         filieres, techniques, phenomenes, armes, idees, regions et vraies dates ; gestes.py dit
+                   ce que chaque chose change dans le jeu, les generations, les manques, les gens
+  final.json       le reglage gele (le premier de la liste)
+  portes.py, juge.py, premiers.py, regularites.py, etsi.py, change.py, hasard.py, bilan_hasard.py : les mesures
+  recit.py         raconte la chaine des causes d'une chose
+  mesures/         les resultats cites dans le document
+  CRITIQUE.txt     la lecture d'un critique qui n'avait rien construit (avant les corrections)
+
+Depuis ce dossier, avec le Python du projet :
+  python recit.py final.json 0 91 croissant_fertile:bronze_etain
+  python hasard.py final.json 0 5000 50 hasard.json   puis   python bilan_hasard.py hasard.json
+  python export.py final.json 0 mondes.json temoin:91 sans_argile:91   puis   python page/assemble.py mondes.json page.html

@@ -1,0 +1,8 @@
+entre deux temoins : 23% des peuples vivent autrement (4 traits sur 8), ecart moyen 2.1
+sans_contact           vivent autrement 88%, ecart moyen 5.8 ; gens x0.59 (pire dixieme x0.11) ; techniques connues x0.46
+sans_cheval            vivent autrement 23%, ecart moyen 2.4 ; gens x0.90 (pire dixieme x0.52) ; techniques connues x0.98
+sans_etain             vivent autrement 23%, ecart moyen 2.4 ; gens x1.02 (pire dixieme x0.65) ; techniques connues x0.95
+sans_betes_de_trait    vivent autrement 49%, ecart moyen 3.4 ; gens x0.76 (pire dixieme x0.49) ; techniques connues x0.87
+sans_croissant         vivent autrement 45%, ecart moyen 3.4 ; gens x0.68 (pire dixieme x0.39) ; techniques connues x0.83
+sans_argile            vivent autrement 59%, ecart moyen 3.6 ; gens x0.58 (pire dixieme x0.40) ; techniques connues x0.67
+sans_charbon           vivent autrement 23%, ecart moyen 2.0 ; gens x0.95 (pire dixieme x0.70) ; techniques connues x0.99

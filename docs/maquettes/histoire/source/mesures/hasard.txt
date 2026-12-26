@@ -1,0 +1,47 @@
+200 mondes, 1800 peuples
+                      mondes  peuples   premiere fois : milieu (9 fois sur 10 entre)
+vivre des champs        100%      88%   -6660 (-7840 a -5400)
+Etat                    100%      80%   -2520 (-3800 a -1000)
+ecriture                100%      81%   -3080 (-4280 a -1480)
+ville                    99%      59%   -3860 (-5120 a -1440)
+troupeaux                98%      46%   -4040 (-6440 a -1200)
+cuivre fondu             95%      79%   -1180 (-2920 a 560)
+voile                    92%      56%   -560 (-2360 a 1080)
+haute mer                88%      30%   -2320 (-4560 a -120)
+bronze                   80%      46%   40 (-1280 a 1440)
+fer                      78%      41%   400 (-1120 a 1520)
+alphabet                 64%      33%   600 (-840 a 1720)
+chariot                  63%      20%   320 (-1040 a 1600)
+loi ecrite               52%      33%   320 (-1480 a 1720)
+moulin a eau             46%      29%   600 (-840 a 1560)
+cordes a noeuds          44%      15%   360 (-1240 a 1640)
+fonte                    21%       8%   1280 (560 a 1760)
+cavalerie                20%       3%   200 (-1760 a 1640)
+papier                   19%      10%   1220 (160 a 1720)
+empire                   14%       3%   1220 (-680 a 1800)
+livre imprime            12%       6%   1520 (640 a 1880)
+boussole                 10%       4%   1160 (520 a 1720)
+rouet                     8%       4%   1000 (280 a 1640)
+inoculation               6%       3%   1500 (720 a 1880)
+char de guerre            6%       1%   900 (-160 a 1720)
+armes a poudre            6%       1%   1520 (840 a 1800)
+horloge                   4%       1%   1640 (1480 a 1880)
+monnaie                   3%       1%   1380 (720 a 1760)
+etrier                    3%       0%   1000 (240 a 1880)
+billet de banque          0%       0%   280 (280 a 280)
+vapeur                    0%       0%   None
+chariot : avec bete de trait 33% (1096) | sans, nulle part dans le monde 0% (0)
+bronze : etain dans le monde 48% (1719) | sans etain 0% (81)
+fer sans avoir eu le bronze : 27%
+Etat : champs de grain 95% (1439) | racines seulement 98% (59)
+qui commande en 1850 : roi_juste 54%, ligue_des_feux 14%, chef_qui_donne 11%, nul_au_dessus 8%, mandat_du_ciel 6%, cite_sans_roi 6%, loi_du_prince 1%, cite_des_citoyens 0%
+19 suites de matieres differentes ; les plus courantes :
+   23.0% pierre taillée > pierre polie > cuivre
+   21.4% pierre taillée > pierre polie
+   18.6% pierre taillée > pierre polie > cuivre > fer
+   15.6% pierre taillée > pierre polie > cuivre > bronze > fer
+   14.2% pierre taillée > pierre polie > cuivre > bronze
+    2.8% pierre taillée > pierre polie > cuivre > fer > fonte
+    2.0% pierre taillée > pierre polie > cuivre > bronze > fer > fonte
+chutes de grands pouvoirs : 12159 ; duree moyenne 355 ans ; mediane 280
+dans un meme monde, le peuple le plus savant connait 1.6 fois plus de techniques que le moins savant

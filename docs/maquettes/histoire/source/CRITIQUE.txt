@@ -1,0 +1,308 @@
+CRITIQUE DU MOTEUR D'HISTOIRE
+(2026-12-26 ; un critique qui n'a rien construit ; lecture seule du dépôt)
+==============================================================================================
+
+CE QUE J'AI FAIT, ET CE QUE JE N'AI PAS FAIT
+  Lu : spec_a, spec_b, MODELE, le moteur, les études, une bonne part des données, COMMENCER, et la
+       proposition du même jour que celle-ci remplace.
+  Compté, sans lancer le moteur : les données, et le récit d'UN monde témoin déjà enregistré, dans ses
+       deux versions (page/essai.json, 12 h 02 puis 12 h 06 : le réglage tourne encore). Je donne les
+       deux chiffres quand ils diffèrent. Je ne juge pas les dates. Je juge ce qui vient de la construction.
+  Pas fait : jouer. Rien n'est jouable. Mes « dix minutes » sont une projection, faite avec
+       l'horloge du jeu (2 à 10 semaines par seconde) et ce monde témoin.
+
+----------------------------------------------------------------------------------------------
+0. LE VERDICT
+----------------------------------------------------------------------------------------------
+  La MATIÈRE est assez profonde. Le JEU ne l'est pas encore.
+  Comme simulation : c'est un vrai saut. Demander une capacité et non une technique, dire qui gagne
+  et qui perd, garder les causes, marquer « discuté » : peu de jeux le font.
+  Comme jeu : tout ce travail finit, dans la section 10, en quatre nombres (vivres, force, vitesse,
+  zone). L'auteur jouera la même partie avec de meilleures explications. Il dira : « c'est profond,
+  mais je ne fais rien de différent ».
+  Et l'idée qu'il aime le plus, les générations, est devenue un compteur automatique.
+  Je ne lancerais pas les six morceaux. Je ferais d'abord une petite tranche jouée (section 5).
+
+  CE QUI EST BON, À GARDER
+  - Le réseau par capacités. Le bon remplaçant de l'arbre.
+  - « Qui y gagne, qui y perd ». C'est la meilleure idée de Victoria 3, et elle est mieux placée ici.
+  - Les phrases « ce qui disparaît » et « ce que font ceux qui ne l'ont pas ». Elles sont excellentes.
+  - Les générations OUVRENT vraiment la suite dans les données : sur 337 techniques et armes, on peut
+    en atteindre 90 sans aucune génération, 127 avec une, 336 avec trois. Le joueur doit le savoir :
+    aujourd'hui, la conception ne le montre nulle part.
+  - Trois choses au plus à l'écran, et un écran « pourquoi ? ». C'est ce qu'il demande.
+
+----------------------------------------------------------------------------------------------
+1. EST-CE ASSEZ PROFOND ? LES CINQ TROUS QUI FERAIENT DIRE « C'EST ENCORE BASIQUE »
+----------------------------------------------------------------------------------------------
+  TROU 1. UNE TECHNIQUE NE CHANGE PAS LA FAÇON DE JOUER.  (le plus grave)
+    Il a dit aimer les techniques « qui obligent à changer de façon de jouer ». Ici, la charrue, la
+    rizière et la terrasse donnent du travail en moins et de la récolte en plus. Les idées donnent
+    huit pourcentages. Le « geste ouvert » et le « geste fermé » de chaque idée sont de belles
+    phrases, mais aucune n'est reliée à un ordre du jeu.
+    La proposition précédente avait déjà trouvé ce défaut (69 savoirs sur 93 ne donnent que des
+    pourcentages) et sa réponse : « ce que ça demande est un geste obligé ou interdit, jamais un
+    pourcentage ; c'est le cœur ». Cette leçon a disparu. C'est un recul.
+
+  TROU 2. LES GÉNÉRATIONS SONT DEVENUES UN COMPTEUR.
+    - Trois pour tout le monde, dans le même ordre, sans choix. Une génération = 9 % de travail en
+      moins. 135 techniques sur 262 n'y gagnent rien d'autre.
+    - Elles tombent en paquets. Dans le Croissant fertile du monde témoin : 38 générations la même
+      année, puis 35 la même année (le sentier, le bois mort, la pagaie, l'ocre...). Près de la moitié
+      des 553 générations arrivent par paquets. Le second enregistrement ne garde que la troisième
+      génération : encore 27 la même année. Ce n'est pas un réglage : toutes les techniques de départ
+      commencent au même niveau et montent à la même vitesse.
+    - Aucun des cinq gestes ne les touche. Aucune des deux vues ne les montre.
+    - Pour les armes, le texte dit « N générations de X OUVRENT Y ». Dans le moteur, elles
+      n'ouvrent pas : elles rendent Y trois à douze fois plus probable. On peut avoir l'arc long sans avoir
+      jamais amélioré l'arc. C'est son exemple à lui.
+
+  TROU 3. LES GENS NE PORTENT PAS LEURS TECHNIQUES.
+    Tout passe par une distance entre voisins. Or, dans l'histoire, une grande part voyage avec des
+    gens qui partent : paysans, fondeurs, épouses, captifs, réfugiés. Dans les données, le mot
+    « migration » n'existe pas. Et Kora est justement un jeu de bandes qui marchent et de clans qui
+    s'en vont. C'est le meilleur moteur d'histoires différentes, et il n'est pas utilisé.
+
+  TROU 4. LES FILIÈRES NE SONT PAS DE VRAIES CHAÎNES.
+    « Le fil manque : il faut cinq fileuses pour un tisserand. » Dans le moteur, rien ne manque
+    jamais. Il n'y a ni fil, ni toile, ni stock : il y a une part du travail, et une étiquette écrite
+    à la main (« cette technique met le fil en retard »). L'écran dirait donc une chose fausse.
+    L'auteur ne supporte pas un nombre qui ment. La section 10 reconnaît qu'il faut de vraies
+    chaînes, mais aucun des six morceaux ne les construit.
+
+  TROU 5. UN MANQUE NE CHANGE PRESQUE RIEN, ET LES PEUPLES SE RESSEMBLENT.
+    La promesse : « un monde sans bœuf, sans étain ou sans argile cherche un autre chemin, ou n'arrive
+    jamais ». J'ai retiré chaque richesse et compté ce qui devient impossible (sur 337) :
+        étain 4 | cheval 17 | toutes les bêtes de trait et de bât 28 | argile 35 | fer 101 | forêt 112
+    Sans aucune bête, AUCUNE capacité ne baisse : on arrive quand même à la vapeur.
+    Limite de ce compte : il dit ce qui est possible, pas la vitesse. Mais c'est un signe net : le
+    réseau a tant de portes que rien ne ferme.
+    Dans le monde témoin, après -1200, sur ce que sait le moins avancé de deux peuples, l'autre sait
+    déjà environ 90 %. (En savoir ; l'usage peut différer plus.) C'est mot pour mot le défaut noté la
+    veille : « les peuples ne sont pas différents, ils sont en avance ou en retard ».
+    Et rien ne chasse rien : dans le Croissant, les jardins sur l'eau, le brûlis, la houe et l'araire
+    gardent chacun 10 à 50 % des champs pendant trois mille ans. Tout le monde a un peu de tout.
+
+  Ce que je ne compte PAS comme un trou : le nombre. 262 techniques et 70 idées, c'est assez, et même
+  trop pour commencer. 103 techniques existent avant -3300 ; la bande en sait déjà 47 ; il en reste 56 à
+  trouver du départ au bronze. Kora en a aujourd'hui environ 75 pour la même période. Le morceau
+  qu'il joue vraiment serait donc PLUS PAUVRE qu'avant (les armes et les idées comblent une partie).
+  Le feutre, la transhumance, les dolmens, les raquettes, les peintures : zéro ligne.
+
+----------------------------------------------------------------------------------------------
+2. EST-CE JOUABLE ? DIX MINUTES AU DÉBUT, DIX MINUTES AU BRONZE
+----------------------------------------------------------------------------------------------
+  Un an de Kora dure 26 secondes à la vitesse 1, et 5 secondes à la vitesse 5. Dix minutes sans pause font
+  donc 23 ans à la vitesse la plus lente. Avec « un an = un siècle », 23 siècles.
+
+  A. LE DÉBUT : UNE BANDE DE 20 PERSONNES (12 adultes)
+    Minute 0 à 1.  J'ouvre la chaîne « Manger » : deux étapes, « trouver » et « préparer ». Une façon de
+        faire connue par étape. Rien à répartir. La chaîne du tissu montre cinq étapes pour douze adultes : une
+        personne vaut 8 %. Les pourcentages n'ont pas de sens.
+    Minute 1.  CHERCHER. Un seul problème : passer l'hiver. Je le choisis. Rien ne me dit quand j'aurai
+        une réponse, ni si j'en aurai une.
+    Minute 3.  « Une famine. » Puis « Hama a vu le bois noir qui brûle sans fumée ». C'est joli. Je mets
+        des gens dessus ? Je ne sais pas ce que cela coûte ni à quoi cela sert.
+    Minute 4.  Le filet. POUSSER ? Oui, évidemment : il est meilleur. FREINER ? Pourquoi ?
+    Minute 5 à 9.  Un filet, un piège, une bête de bât. Une idée d'un voisin : « la maison de la mère ». TRANCHER ?
+        Personne ne se dispute. ARMER ? Tout le monde a un javelot et une massue.
+    Minute 10.  Quatre ou cinq inventions, une à cinq famines, quarante « générations » en paquet. Je vis
+        comme à la première minute. (C'est le récit de l'Europe dans le monde témoin, de l'an 0 à l'an 23.
+        Dans le Croissant fertile, premier enregistrement, les gens cueillent et pêchent à
+        moitié-moitié, sans changement, pendant 25 ans de jeu.)
+    BILAN : trois gestes sur cinq sont vides. Le jeu d'aujourd'hui, avec ses choix de savoirs, est plus
+    riche à ce moment. Or c'est le moment que tout joueur neuf voit en premier.
+
+  B. VERS LE BRONZE (an 60, un village et ses voisins)
+    Le défaut est l'inverse. De -3300 à -1000, le Croissant fertile du monde témoin écrit 463 événements
+    en 23 ans de jeu : un toutes les 1,3 seconde à la vitesse 1. Sans les générations, il en reste 243 ou
+    281 : un toutes les deux secondes. Pendant ces dix minutes, le pouvoir s'écroule huit fois.
+    - CHERCHER : le jeu sait déjà ce qui coince et va le chercher seul.
+    - POUSSER : le moteur a déjà calculé l'avantage de chaque façon de faire, et les gens y vont. Si je
+      pousse la bonne, je gagne du temps. Si je freine, je me punis. Ce n'est pas un choix, c'est
+      le bouton « moderniser » que votre propre étude reproche à Victoria 3.
+    - ACCUEILLIR : le geste le plus vivant. Il a un lieu, un visage, un prix.
+    - TRANCHER : bon, s'il est rare. Ici les idées vont et viennent trop vite : « nul au-dessus des
+      autres » arrive 24 fois dans la même région (au second enregistrement, une autre idée, 22 fois).
+    - ARMER : le moteur équipe d'abord le meilleur, jusqu'où l'on peut payer. S'il sait faire le bon
+      mélange, le joueur recopie. S'il ne le montre pas, le joueur devine.
+
+  OÙ LE JEU JOUE À SA PLACE : l'adoption, la recherche, les générations, le mélange de l'armée.
+  OÙ IL NE COMPREND PAS : combien de temps dure une recherche ; ce que vaut une chose « remarquée ».
+  OÙ IL S'ENNUIE : les 25 premières années.
+  RISQUE AVEC SES RÈGLES : « un savoir commencé se finit » et « jamais sans savoir possible ». Chercher un
+  problème sans promesse les casse toutes les deux.
+
+----------------------------------------------------------------------------------------------
+3. CE QUI SERA FAUX OU CHOQUANT POUR QUI CONNAÎT L'HISTOIRE
+----------------------------------------------------------------------------------------------
+  1. UN HOMME NÉ AU BRONZE MEURT APRÈS LA VAPEUR. « Un an de jeu = un siècle pour les techniques, un an
+     pour les gens. » Du bronze à la vapeur il y a 5 100 ans, donc 51 ans de jeu : 22 minutes à la
+     vitesse 1, moins de 5 à la vitesse 5. Le fer, l'écriture, Rome, l'imprimerie et l'usine dans une seule
+     vie. Et un grand pouvoir (220 à 240 ans au milieu, dans le monde témoin) tient un peu plus de
+     deux ans de jeu : une minute. Le roi, lui, vit trente ans. Les deux horloges se contredisent à l'écran.
+  2. L'ÉCRAN « POURQUOI ? » RACONTE DES CAUSES ABSURDES. Relevé dans les deux enregistrements :
+       « le cuivre tiré de la pierre verte, grâce à SOUFFLER LE VERRE » (14 fois, puis 8 ; le four du
+         potier : 13, puis 11)
+       « couler dans un moule, grâce à SOUFFLER LE VERRE » (5 fois, puis 12)
+       « le mouton à laine, grâce au PONT DE CORDE » (3 fois, puis 2)
+       « cuire le maïs à la chaux, grâce à LA FONTE AU COKE » (5 fois, puis plus)
+     Deux raisons, toutes deux dans la construction. Une capacité comme « contenir » mélange la jarre,
+     la bouteille et le creuset. Et le moteur cite le meilleur fournisseur DU MOMENT, pas celui qui a
+     ouvert la porte. L'écran du plaisir deviendrait l'écran des moqueries.
+  3. L'ARC LONG DEMANDE DU FER ET PRESQUE UN ÉTAT. C'est l'exemple de l'auteur. Or Ötzi (vers -3300)
+     portait un arc d'if de plus de 1,80 m, et le Danemark a de grands arcs d'orme bien avant. Votre
+     proposition précédente l'écrivait elle-même. L'arc long GALLOIS et ses troupes sont tardifs ; l'arc
+     long, non. Avec ces données, il ne l'aurait qu'au tout dernier morceau du chantier.
+  4. LES CHAMPS VOYAGENT SANS LES PAYSANS. En Europe, l'agriculture est surtout venue AVEC des gens
+     (l'ADN ancien est clair là-dessus). Même chose pour les peuples de la steppe, plus tard.
+  5. « LE ROUET NOURRIT LES MARCHANDS, 40 FILEUSES N'ONT PLUS D'OUVRAGE. » Le rouet a plutôt donné du
+     travail aux fileuses. C'est la machine à seize broches qui les ruine : vos données le disent.
+  6. DES THÈSES DISCUTÉES SONT DITES COMME DES LOIS. « La lance de fer rend le pouvoir aux villages » :
+     l'Assyrie a fait l'inverse. « L'arbalète demande un État qui compte ses paysans » : des
+     montagnards d'Asie du Sud-Est et des mercenaires génois s'en servent sans cela, et vos données ne
+     demandent même pas d'État. Les fichiers marquent « discuté » ; la conception l'a perdu.
+  7. LES FEMMES NE SONT NULLE PART DANS LE MOTEUR. Filer, moudre, faire le pot, tenir le jardin, puis
+     perdre ces métiers au profit des hommes : c'est une des grandes histoires des techniques. Les
+     textes la racontent, aucune règle ne la compte. Kora compte pourtant déjà hommes et femmes.
+  8. LA STEPPE EST LE PARENT PAUVRE. Trois façons de mener les bêtes en tout. Dans le monde témoin, la steppe
+     n'a ni bronze, ni char, ni cavalerie ; elle oublie et réapprend le fumier 80 fois (puis, au second
+     enregistrement, la jachère 105 fois). Le réglage y est peut-être pour une part. Mais la steppe est une voie entière du jeu d'aujourd'hui.
+  9. LE FER N'EST PAS « PLUS TRANCHANT » QUE LE BRONZE au début. Il est plus répandu. L'échelle éclat,
+     cuivre, bronze, fer, acier est l'ancien arbre sous un autre nom : 49 techniques demandent un
+     tranchant que seul le fer donne. « Jamais une technique par son nom » n'est donc vrai qu'à moitié.
+  Moins sûr : la « pierre verte qui saigne dans le four du potier » est une belle histoire. Le lien entre
+  potiers et fondeurs est sérieux ; l'accident dans le four ne l'est pas autant. La dire « peut-être ».
+
+----------------------------------------------------------------------------------------------
+4. LES CORRECTIONS (une par défaut grave, avec un exemple pris dans Kora)
+----------------------------------------------------------------------------------------------
+  C1. CHAQUE FAÇON DE FAIRE IMPORTANTE CHANGE UN ORDRE DU JEU. (trou 1)
+      Une façon de faire qui ne change aucun geste reste dans le moteur et ne s'annonce pas.
+      Exemple, garder à manger pour l'hiver :
+        le fumé et le séché   la bande l'emporte ; elle marche comme avant.
+        la fosse à grain      on ne part plus sans la perdre ; les voisins viennent la piller ; le chef
+                              peut lever plus d'hommes, puisqu'il peut les nourrir.
+        la racine en terre    rien à piller ; mais aussi rien à prendre : pas de longue guerre au loin.
+        le troupeau           la réserve marche ; il faut suivre l'herbe, et on se la fait voler.
+      Quatre réponses, quatre parties. Tout existe déjà dans vos données et dans les ordres de Kora.
+
+  C2. LE CHEF ET LES MAISONS NE VEULENT PAS LA MÊME CHOSE. (section 2 : le faux choix)
+      Les gens vont vers le moindre effort. Le chef veut ce qui se compte et ce qui l'arme.
+      Exemple : les maisons préfèrent la racine. Vous voulez du grain. L'imposer coûte de l'emprise, et un
+      clan peut partir : cette règle est déjà dans Kora. Alors pousser et freiner deviennent des choix.
+
+  C3. LES GÉNÉRATIONS REVIENNENT AU JOUEUR. (trou 2)
+      a. Rien pour les gestes de tous les jours (le sentier, le bois mort). Une vingtaine de techniques
+         à générations, pas 262.
+      b. Chaque génération a un nom, un objet, et un trait parmi deux. Exemple, l'arc : II « corde
+         cirée » (tire sous la pluie) ou « grand bois » (tire loin). III dépend du trait gardé.
+      c. Le passage est une vraie porte. Pas de grand bois, pas d'arc long.
+      d. Un sixième geste : PERFECTIONNER, un seul métier à la fois. Ou bien on le met dans CHERCHER.
+      Séparer aussi deux arcs longs : celui de chasse (pierre, bon bois) et celui de guerre (fer, exercice).
+
+  C4. LES GENS EMPORTENT LEURS GESTES. (trou 3)
+      Un clan qui part garde ce que SES gens savent faire, et perd le reste. Exemple : le seul potier est
+      dans le clan qui s'en va. Votre village n'a plus de pots neufs. Le clan, lui, fonde la lignée des
+      potiers à dix lieues. Une épouse, un captif, un réfugié apportent un geste. À vingt personnes, le
+      savoir se compte en personnes nommées (« deux potiers »), pas en parts. La part ne sert qu'au
+      village de plus de cent personnes.
+
+  C5. UNE SEULE CHAÎNE VRAIE, MAIS VRAIE. (trou 4)
+      Commencer par trois biens qui entrent l'un dans l'autre et se comptent : bois, charbon, métal.
+      Exemple : le fondeur s'arrête parce qu'il n'y a plus de charbon, et la carte montre la forêt
+      coupée. Tant qu'une filière n'a pas de stock, écrire « filer prend la moitié du travail » (c'est vrai), pas
+      « le fil manque » (c'est faux).
+
+  C6. MOINS DE PORTES, ET DES MANQUES QUI DONNENT. (trou 5)
+      Un test écrit avant le code : retirer une richesse doit changer la façon de vivre de la moitié des
+      peuples, sans les tuer. Exemple : sans bêtes de trait, pas de grands champs au labour ; mais
+      des terrasses qu'une guerre ne brûle pas, et des porteurs qui passent la montagne.
+      Et une façon dominante chasse les autres du même sol : pas de jardins sur l'eau partout.
+
+  C7. DEUX HORLOGES DITES CLAIREMENT. (faux n° 1)
+      Horloge des gens (ans vrais) : une façon de faire se répand, un pouvoir tombe, une dette, une famine.
+      Horloge des découvertes (siècles) : trouver, et rien d'autre.
+      Exemple : l'araire du voisin met 10 à 15 ans à gagner la moitié de vos maisons ; un grand pouvoir
+      tient 30 à 80 ans. Après le bronze, ralentir : à 25 ans d'histoire par an de jeu, le
+      chemin jusqu'à la vapeur prend 200 ans de jeu (une heure et demie à la vitesse 1). C'est à l'auteur
+      de choisir : lui montrer les deux durées en minutes.
+      Quatre annonces par an au plus. Le reste va dans l'écran d'histoire.
+
+  C8. DES CAUSES VRAIES. (faux n° 2)
+      Noter la cause au moment où la porte s'ouvre, et la première qui l'ouvre. Couper les capacités
+      trop larges : « contenir » devient garder le sec, garder l'eau, tenir le métal fondu. Puis relire à
+      la main les cinquante causes les plus fréquentes. Tant que ce n'est pas fait, ne pas montrer « pourquoi ? ».
+
+  C9. CHERCHER PROMET QUELQUE CHOSE. (section 2)
+      « Réponse dans 2 à 4 hivers ; ici, trois pistes possibles ; il manque : de l'argile. » À la fin, toujours
+      une trouvaille, parfois pas celle qu'on voulait.
+
+  C10. ARMER, C'EST CHOISIR QUI SE BAT, pas doser un mélange. Tous les hommes, les compagnons du chef, ou
+      des gens payés. Le jeu équipe seul. Exemple : armer les compagnons gagne la guerre, et trois
+      hivers plus tard ils réclament leur part du grenier.
+
+----------------------------------------------------------------------------------------------
+5. L'ORDRE DU CHANTIER
+----------------------------------------------------------------------------------------------
+  NON, il n'est pas bon tel quel.
+  - Le premier morceau (« le moteur à blanc ») ne se joue pas. Il peut occuper longtemps, donner de beaux
+    chiffres, et ne rien dire du plaisir. C'est exactement ce que LA MÉTHODE interdit.
+  - Le réglage actuel porte sur 14 grandes régions et 12 000 ans. Kora a des villages de 20 à
+    300 personnes. Et le jeu a déjà sa population, ses famines, ses guerres et ses vassaux. Le moteur a
+    les siens. Lequel dit vrai ? La conception ne le dit pas. Il faut que Kora garde les siens, et donc une
+    bonne part du réglage sera à refaire. Je n'y passerais plus de temps maintenant.
+  - « Se battre » (3e) promet « qui gagne du pouvoir », mais les groupes n'arrivent qu'au 4e. Il demande
+    les armes et les idées DANS le même système : l'ordre les sépare.
+  - La carte des richesses et les vraies chaînes de biens ne sont dans aucun morceau.
+  - Le temple, le palais, les sceaux, la roue, les chariots existent déjà dans son jeu au bronze. Ils ne
+    reviendraient qu'au 5e morceau. Entre les deux, ancien arbre et nouveau moteur vivent ensemble : une règle
+    de plus, pas dix de moins. Et supprimer d'un coup les voies et les tirages enlève des choses qu'il
+    a demandées et aimées.
+  - 113 des 262 techniques viennent après -1200, donc après le bronze : le dernier morceau. À ma
+    connaissance ses parties n'y vont pas. Ne plus écrire de données au-delà du bronze.
+
+  UN PIÈGE À ÉVITER. Il vient de refuser « l'arc seul d'abord » : trop simple. Une tranche jouée ne doit
+  donc pas être UN besoin ou UNE arme. Elle doit être étroite en NOMBRE et entière en SORTES : un moyen de
+  produire qui change, une filière qui naît, une arme, une idée, deux histoires possibles, tout ensemble.
+  Et elle se présente comme la preuve du grand modèle, pas comme le projet. Le modèle entier reste ce
+  qu'on lui promet et ce qu'on lui montre.
+
+  L'ORDRE QUE JE PROPOSE
+   1. LA TRANCHE JOUÉE : « LE GRENIER ». Dans une copie de sa partie et dans une partie neuve. Environ
+      vingt-cinq façons de faire, trois groupes (maisons, guerriers, chef), une grande question.
+        moyen qui change    cueillir, puis la houe, puis le brûlis ou les bêtes (C1, C2)
+        filière qui naît    l'argile : le pot, puis la jarre fermée, qui garde un hiver de plus
+        générations         la fosse et l'arc, avec un trait à choisir (C3) ; l'arc long est une vraie porte
+        arme                le grenier attire les pillards ; donc la palissade, l'arc, et qui le tient
+        idée                « on partage » contre « le chef qui donne » : à qui est le grenier ?
+        histoire possible   la même bande sans céréales : la racine ou le troupeau, et un autre pouvoir
+        gens                un clan part avec son geste (C4)
+        cause               un « pourquoi ? » relu à la main (C8)
+      Pas de moteur complet, pas de carte des trente richesses.
+      RÉUSSI SI, après vingt minutes jouées deux fois sur deux terres, un joueur qui ne connaît pas le code :
+        - dit ce qu'il a fait autrement la seconde fois, sans qu'on l'aide ;
+        - a hésité au moins deux fois, et raconte pourquoi ;
+        - explique pourquoi c'est arrivé, et ne rit pas de la cause.
+      RATÉ SI les deux parties se jouent avec les mêmes gestes. Alors le reste ne sauvera rien.
+   2. LES DEUX HORLOGES ET LE BRANCHEMENT : Kora donne les gens, les guerres et les famines ; le
+      moteur donne les façons de faire. Mesurer là la vitesse (le texte dit encore « COUT_ICI »).
+   3. DU DÉPART AU BRONZE, entier : les richesses de la carte, la chaîne bois-charbon-métal, les groupes,
+      les armes et les idées de cette période ENSEMBLE. La cité ET la steppe, sinon il perd une voie.
+   4. LE MARCHÉ, L'ÉCRIT, LA MER : les villes, et la chute des grands pouvoirs.
+   5. APRÈS LE BRONZE, quand ses parties y vont.
+  Autrement dit : couper par ÉPOQUE, pas par thème. Couper par thème (manger, puis se battre, puis croire)
+  sépare justement ce qu'il demande de réunir.
+
+----------------------------------------------------------------------------------------------
+6. CE DONT JE NE SUIS PAS SÛR
+----------------------------------------------------------------------------------------------
+  - Un seul monde témoin, deux enregistrements, réglage en cours. Les paquets de générations, les fausses
+    causes et les étiquettes viennent du code : sûr. Les oublis de la steppe et les retours d'une même
+    idée : vus deux fois, mais un réglage peut les réduire.
+  - Le compte « sans telle richesse » dit ce qui reste possible, pas ce qui arrivera.
+  - « Deux inventions sur trois viennent des voisins » : dans ce monde témoin, 45 à 47 %. C'est un but du
+    réglage, pas encore un résultat. Ne pas l'écrire comme un fait.
+  - Je ne sais pas si la tranche « le grenier » sera amusante. C'est justement pourquoi elle passe en premier.
+  - Le mot « basique » vient peut-être aussi de ce qu'on lui MONTRE. Une chaîne qui bouge et une histoire vraie à lire
+    peuvent le convaincre plus vite que cent règles. Lui montrer une histoire vraie, relue, vaut l'essai.

@@ -1,0 +1,23 @@
+18 regularites tenues sur 22
+ oui  metal_ordre            regions qui inventent le bronze avant le cuivre (attendu 0) : 0
+ oui  feu_metier             sans argile, regions avec cuivre fondu (temoin 10.5) : 0.0
+ oui  etat_recolte           Etats nes sur une recolte qui se garde (> 85 %) : 100%
+ oui  etat_tard              des champs a l'Etat, sans modele voisin, mediane (1500 a 5000 ans) : 3080.0
+ oui  champs_foyers          coupees du monde, regions qui trouvent les champs seules (5 a 12 sur 14) : [12, 9, 9, 10]
+ oui  nombre_relie           techniques connues : coupees 81, reliees : 159
+ oui  ecriture_besoin        entente la ou l'ecriture est inventee, minimum (>= 3) : 3.2
+ oui  emprunt                part des techniques venues d'un voisin (60 a 80 %) : 65%
+ NON  foyers_ecriture        foyers de l'ecriture par partie (1 a 4) : [10, 11, 11, 11]
+ oui  courbe_s               plus grand saut d'usage en 80 ans (jamais 0 puis 100 %) : 0.39
+ oui  connu_pas_utilise      techniques connues mais peu utilisees, dans un pays avance, mediane (>= 5) : 88
+ oui  empires_mortels        duree d'un Etat avant sa chute, moyenne (150 a 350 ans), 561 chutes : 321
+ oui  roue_bete              sans bete de trait, regions avec chariot (< 10 %) ; Etats quand meme : 11.0 : 0%
+ oui  fer_sans_bronze        sans etain, regions qui ont le fer : [9, 7]
+ oui  empire_sans_ecriture   regions avec un Etat sans ecriture : 10 ; un empire sans ecriture : 0
+ oui  fonte_ou_forge         routes du fer en 1850 : {'fonte': 24, 'forge': 3, 'creuset': 6}
+ oui  ordre_neolithique      ordres differents (champs, troupeaux, village) par partie (>= 3) : [4, 4, 5, 6]
+ NON  monnaie_facultative    temps d'Etat vecu sans monnaie (10 a 60 %) : 84%
+ oui  ville_sans_roi         villes nees avant tout Etat, dans tous les mondes : 18
+ NON  vapeur_rare            mondes avec la vapeur avant 1850 (5 a 30 %) : 0/4
+ oui  foi_apres_etat         mondes ou la premiere foi pour tous vient apres le premier Etat (> 80 %) : 4/4
+ NON  autres_chemins         deux regions de meme niveau jamais rencontrees : techniques communes (< 60 %) : 82%

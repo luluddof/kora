@@ -1,0 +1,334 @@
+Kora - Le moteur d'histoire : comment les techniques, les armes et les idees changent un monde
+================================================================================================
+Date : 2026-12-26. Statut : PROPOSITIONS (rien n'est code dans le jeu ; attend son choix).
+Remplace 2026-12-26-les-savoirs-repenses-propositions.txt (« l'arc seul d'abord »), qu'il a trouvee
+trop simple. Le moteur et ses donnees tournent a part (.claude/worktrees/_testeurs/histoire1, hors
+de git) ; la page a explorer : docs/maquettes/histoire/histoires-possibles.html.
+
+0. SES MOTS
+« je suis pas sur que ca modelise suffisamment bien la complexite de l'evolution technologique a
+travers les ages, et certaines techs changent les moyens de production d'une filiere et d'autres
+font creer de nouvelles filieres etc, pareil pour l'armement et les ideaux, j'aimerais vraiment
+quelque chose de profond et complexe qui a pour but de faire une simulation de l'histoire et de
+possibilites alternatives. C'est un tres gros chantier donc je voudrais plus que tes propositions
+tres basiques. »
+
+1. L'IDEE
+Il n'y a plus d'arbre. Il y a un RESEAU, et l'histoire est ce qui y circule.
+  - Une FILIERE est une chaine d'operations : pour le tissu, avoir la fibre, la nettoyer, filer,
+    tisser, finir. Chaque operation a plusieurs FACONS de faire, qui se partagent les gens.
+  - Une facon de faire ne demande JAMAIS une autre technique par son nom. Elle demande des
+    CAPACITES : un feu a 1 100 degres, un fil solide, une force qui tourne, assez d'entente pour
+    lever mille personnes. Un monde sans boeuf, sans etain ou sans argile cherche donc un autre
+    chemin, ou n'arrive jamais. C'est de la que viennent les histoires differentes.
+  - Une seule exception, voulue : pour les armes, 32 passages disent « tant de generations de l'une ouvrent
+    l'autre » (l'arc simple refait trois fois mene a l'arc long). C'est son idee des derivees.
+  - Chaque solution cree un probleme. On tisse plus vite : filer prend la moitie du travail. On fond
+    le metal : la foret disparait. On stocke le grain : quelqu'un le garde, et commande.
+  - Celui qui tient l'outil gagne du poids. L'arme decide qui se bat, donc qui commande.
+  - Les idees naissent des problemes ; elles poussent ou bloquent des facons de faire.
+  - Tout evenement garde ses CAUSES. On peut remonter la chaine du bronze jusqu'au pot.
+  - Et la regle qui compte le plus pour le jeu (section 7) : UNE FACON DE FAIRE IMPORTANTE CHANGE CE
+    QUE LE JOUEUR PEUT FAIRE, DOIT FAIRE OU RISQUE. Sinon elle reste dans le moteur, sans bruit.
+
+2. LES CINQ SORTES DE PROGRES (ce qu'il a demande, une par une)
+  a. REFAIRE MIEUX (ses generations). On apprend en faisant : 1re, 2e, 3e generation, plus si l'on
+     sait mesurer. Chaque generation monte les capacites de l'outil (un four plus chaud), et c'est
+     cela qui ouvre la suite : sur 337 techniques et armes, 85 sont possibles sans generation, 126
+     avec une, 335 avec deux. A la deuxieme, le joueur choisit un TRAIT (section 8).
+  b. CHANGER LE MOYEN DE PRODUCTION. Meme besoin, autre outil, autres gens : la charrue prend la
+     place de la houe, et le champ passe des femmes aux hommes ; la machine a seize broches prend
+     la place du rouet, et les fileuses perdent leur gagne-pain.
+  c. SUPPRIMER DES ETAPES. L'ecorce battue ne se file pas ; la caravane n'a pas besoin de route.
+  d. OUVRIR UNE FILIERE. Le four du potier est assez chaud pour le minerai vert : le metal nait. Le
+     salpetre des remedes ouvre la poudre. Ouvrir une filiere donne d'un coup ses gestes les plus
+     simples, puis chacun de ces gestes vit sa vie.
+  e. ENTRER PARTOUT. La roue et l'axe, l'engrenage, l'ecriture, l'usine changent plusieurs filieres
+     a la fois.
+
+3. LES PIECES
+  25 filieres, 262 techniques, 63 phenomenes, 18 capacites, 75 armes et manieres de se battre,
+  109 duels, 32 passages, 10 groupes de gens, 17 tensions, 9 grandes questions, 70 idees.
+  Tout est dans des fichiers de donnees, chacun avec sa source ou la mention « ordre de grandeur ».
+  - LES PHENOMENES. On ne trouve pas ce qu'on n'a jamais vu. Le fil qui casse, la pierre qui coule,
+    l'eau qui refuse de monter plus haut que dix metres se remarquent en travaillant. Un phenomene
+    vu est une porte : c'est la part de hasard, et elle est visible.
+  - LES GROUPES. Maisons, anciens, guerriers, pretres, palais, marchands, maitres d'atelier,
+    dependants, ouvriers, savants. Leur poids vient de ce qu'ils tiennent, pas d'un reglage.
+  - LES TENSIONS. Trop de monde, quelques-uns ont tout, le bois manque, la dette, la guerre qui
+    dure, la maladie, le doute... Elles montent et baissent seules, et chacune a sa cause.
+  - LES QUESTIONS. Qui commande ? A qui est la terre ? Qui travaille, et pour qui ? Qui sommes-
+    nous ? Que veut le ciel ? Qu'est-ce qui est vrai ? Que faire de l'etranger ? Qui se bat ? Que
+    doit-on au pauvre ? Plusieurs reponses vivent ensemble ; l'une l'emporte, jamais pour toujours.
+
+4. CE QUI FAIT AVANCER, CE QUI FREINE
+  - L'attention est limitee : un peuple ne cherche pas tout. Il cherche la ou cela coince.
+  - Un niveau de plus est toujours plus dur que le precedent.
+  - Un pays qui lit et qui commerce trouve, apprend et change plus vite.
+  - Une chose de grande echelle (un canal, un haut fourneau) demande assez de gens pour la nourrir.
+  - Connaitre n'est pas utiliser : une facon meilleure ailleurs peut etre mauvaise ICI (bras peu
+    chers, bois rare, bete absente, groupe qui y perd).
+  - On apprend de ses voisins autant qu'on trouve soi-meme (65 % de ce que sait un
+    peuple, mesure) ; la distance, la mer et la mefiance ralentissent.
+  - Les grands pouvoirs tombent quand trois maux viennent ensemble. Ce que chaque maison sait faire
+    reste ; ce qui dependait de l'Etat se perd (l'ecriture, les grands canaux).
+
+5. LES ARMES, ET QUI COMMANDE
+  Une arme vaut selon l'ennemi qu'on a vraiment (109 duels), le terrain, l'ordre que l'on sait tenir et
+  la generation. Le moteur equipe seul : il arme d'abord les mieux places, jusqu'ou la societe peut
+  payer. Le joueur, lui, choisit QUI SE BAT : tous les hommes, les compagnons du chef, ou des gens
+  payes. C'est ce choix qui change le pays. Armer les compagnons gagne la guerre, et trois hivers
+  plus tard ils reclament leur part du grenier. Le char, cher, penche vers le palais. La lance de fer,
+  bon marche, peut armer les villages (discute : l'Assyrie en a fait l'inverse).
+  Quatorze enchainements complets (l'arme, la reponse, ce que la societe devient) sont dans les donnees.
+
+6. UNE CHAINE COMPLETE, RACONTEE PAR LE MOTEUR (rien n'est ecrit d'avance)
+Pourquoi le Croissant fertile a-t-il le bronze ? (« Notre terre, histoire 1 » dans la page ; dates du moteur)
+  9800 av. J.-C.  En Chine du Nord, on remarque que le bois noir du feu garde brule sans fumee.
+  8400            La hache polie y coupe assez de bois : on invente la meule du charbonnier.
+  6400            Dans l'Indus, ce charbon et la terre devenue pierre sous le foyer donnent le four a deux etages.
+  5800            En Chine du Nord, le charbon rend le feu assez chaud : on invente le soufflet.
+  5080            Par la grande steppe, le soufflet arrive dans le Croissant fertile.
+  4760            En Chine du Sud, un potier voit du metal saigner d'une pierre verte, dans son four.
+  3200            Le bon minerai y durcit : premier cuivre dur. Il passe par l'Indus.
+  2920            Le Croissant fertile l'apprend.
+  2840            On y voit un melange plus dur que ses deux parts.
+  2240            LE BRONZE : le feu vient du soufflet, l'etain vient du don qu'il faudra rendre.
+Le bronze sort donc d'un foyer, d'un four, d'une hache, d'un charbonnier et de cinq peuples. Aucune de
+ces lignes n'est ecrite dans les donnees : elles disent seulement ce que chaque chose demande. Dans un
+autre monde mesure, le meme bronze passe par l'Afrique de l'Ouest et l'Egee, et vient en 1880.
+
+7. CE QUE CHAQUE CHOSE CHANGE DANS LE JEU (la regle qui compte le plus)
+  Une technique ne vaut pas « +10 % ». Elle OBLIGE a quelque chose, elle OUVRE une action, elle EXPOSE a un
+  danger, et quelqu'un la VEUT pendant que quelqu'un la CRAINT. 70 choses sont ecrites ainsi (40
+  techniques, 14 armes, 16 idees), avec l'endroit du code ou l'action existe deja. Toutes se lisent dans la
+  page, partie « Ce que cela changerait dans ta partie ». Cinq qui changent le plus une partie :
+    LA FOSSE A GRAIN       oblige : partir, c'est perdre la reserve. ouvre : lever des hommes l'hiver.
+                           expose : les voisins savent ou elle est. Le chef la veut ; les maisons la
+                           craignent, car on ne peut plus s'en aller quand le chef deplait.
+    LA RACINE EN TERRE     rien a piller, rien a saisir ; mais pas de longue guerre au loin.
+    LE TROUPEAU            la reserve marche, et le peuple avec elle. Ni mur, ni grenier. On se le fait
+                           voler.
+    LE BRONZE              une route a tenir. Le voisin qui a l'etain, on ne peut plus l'attaquer.
+    LES COMPAGNONS A L'EPEE  la guerre sans demander au conseil ; puis des hommes armes qui reclament
+                           leur part.
+  Dans 56 cas sur 70, le chef et les maisons s'opposent : c'est la que nait le choix.
+  Ce qu'il faut coder : 14 choses ne demandent rien (l'action existe), 28 un petit ajout, 24 un moyen, 4
+  un gros (le troupeau, la vie en chariot, le fer, les captifs).
+  Les faux choix connus, a corriger en jouant : l'arc (personne ne le refuse : le choix vient au trait) ; la
+  pirogue ; l'arme de fer pour tous ; effacer les dettes ; le barrage sans voisin.
+
+8. LES GENERATIONS, LES MANQUES, LES GENS
+  a. LES GENERATIONS (son idee, gardee). Une vingtaine de choses seulement, celles qui comptent ; le reste
+     progresse sans bruit. A la deuxieme generation, on choisit UN TRAIT parmi deux. La troisieme depend du trait
+     garde, et elle ouvre une vraie porte.
+       L'ARC  I   l'arc simple.
+              II  « corde ciree » : il tire sous la pluie. OU « grand bois » : il tire loin (Otzi, vers
+                  -3300, portait deja un arc d'if plus haut que lui).
+              III apres « grand bois » : L'ARC LONG. Apres « corde ciree » : l'arc court des bois, puis,
+                  la ou il y a de la corne et des betes, l'arc compose, puis l'archer a cheval.
+              Il faut un bon bois (if, orme). Sans lui, la porte de l'arc long est fermee : on
+              l'achete, on marie, on prend le bois du voisin, ou on suit l'autre chemin.
+     L'arc long DE GUERRE (des troupes entieres) vient bien plus tard : il demande des hommes entraines
+     des l'enfance, donc un pouvoir qui l'exige.
+     23 choses ont ainsi leurs deux traits. Quelques-unes :
+       GARDER LE GRAIN   « cachee sous la maison » (chacun la sienne) OU « debout sur la place » (le chef
+                         compte, et tout le monde voit).
+       LABOURER          « boeufs de la maison » OU « attelages du chef ».
+       L'EAU MENEE       « le tour d'eau » (on s'entend) OU « le maitre de l'eau » (il commande).
+       LE CUIVRE         « objets qui brillent » (on donne, on s'allie) OU « outils » (on travaille).
+       LA LAINE          « le tissu des maisons » OU « l'atelier du chef ».
+       LE TROUPEAU       « race de lait » OU « race de trait et de laine ».
+     Un trait ne DONNE pas la suite : il change ce que l'outil sait faire, et la suite devient possible. Il
+     faut encore la matiere, l'entente et le besoin.
+  b. CE QUI MANQUE FAIT UNE AUTRE PARTIE. Dix manques sont ecrits (cereales, racines, betes de trait, cheval,
+     etain, cuivre, argile, bon bois, sel, eau). Chacun ferme des portes, en ouvre d'autres et DONNE quelque
+     chose. Sans cereales : pas de grand grenier ni de longue armee ; mais personne ne peut t'affamer en
+     brulant ta reserve, et une troupe ennemie ne trouve rien a manger chez toi.
+  c. LES GENS PORTENT LEURS GESTES.
+       - Jusqu'a cent personnes, un metier a des noms : « Deux potieres : Mael et sa fille. »
+       - Un clan qui part emporte ses gestes ; ce qu'il etait seul a savoir manque a ceux qui restent.
+         Aujourd'hui, il emporte TOUS les savoirs (chiefs.py, secede) : c'est la premiere ligne a changer.
+       - Une epouse, un captif, un refugie, un marchand apportent un geste. On met un jeune aupres d'eux.
+       - Un geste que plus personne ne fait se perd quand les vieux meurent.
+       - Filer, moudre, faire le pot, tenir le jardin : ce sont d'abord des metiers de femmes. Le tour
+         et l'araire les font souvent passer aux hommes. Le jeu le montre comme une habitude forte, que
+         chaque peuple peut inverser.
+
+
+9. COMMENT LE JOUEUR LE VIT (l'ecran reste leger : c'est la regle)
+Le moteur est profond, l'ecran ne l'est pas. Le joueur ne voit jamais un reseau de 262 boites. Il
+voit SON pays, et trois choses au plus :
+  - CE QUI COINCE, avec le nombre et la cause. « Filer prend la moitie du travail des femmes. »
+  - CE QUE L'ON A REMARQUE. « Hama a vu du metal couler du minerai vert. » On peut mettre des gens
+    dessus, ou laisser passer.
+  - QUI Y GAGNE, QUI Y PERD. « Le grain nourrit le chef. Les maisons preferent les racines. »
+Le chef et les maisons ne veulent PAS la meme chose. Les maisons vont vers le moindre effort ; le chef
+veut ce qui se compte et ce qui arme. Le moteur suit les maisons. Aller contre elles coute de
+l'emprise, et un clan peut partir : cette regle existe deja dans Kora. C'est ce qui fait de chaque
+geste un vrai choix, et pas un bouton « moderniser ».
+SIX GESTES, toujours les memes, du feu a la vapeur :
+  a. CHERCHER un PROBLEME, jamais un resultat. Le jeu promet : « reponse dans 2 a 4 hivers ; trois
+     pistes possibles ici ; il manque de l'argile. » A la fin, toujours une trouvaille, parfois pas
+     celle qu'on voulait. (Ses regles : un savoir commence se finit ; jamais sans piste.)
+  b. PERFECTIONNER un metier a la fois : la generation suivante, et le trait a choisir.
+  c. IMPOSER ou INTERDIRE une facon de faire, contre l'avis des maisons, et payer en emprise.
+  d. ACCUEILLIR, ENVOYER : un artisan etranger, un mariage, un marchand, un captif. Un visage, un
+     lieu, un prix.
+  e. TRANCHER : quand deux reponses a une grande question se disputent. Rare, et cela compte.
+  f. CHOISIR QUI SE BAT (section 5).
+A VINGT PERSONNES, le savoir se compte en gens nommes (« deux potieres : Hama et sa fille »), jamais en
+parts. Au-dessus de cent personnes, il devient une part du village.
+DEUX VUES a la place de l'arbre :
+  - LA CHAINE (une filiere a la fois) : ses etapes en ligne, qui fait comment, l'etape qui prend le plus
+    de travail en couleur. C'est l'ecran de tous les jours.
+  - L'HISTOIRE : ce qui est arrive, et « pourquoi ? » qui remonte les causes. C'est l'ecran du
+    plaisir : on y lit SON histoire. Quatre annonces par an au plus ; tout le reste attend ici.
+LES AGES ne sont plus des paliers : leur nom vient de ce que les gens font (« le bronze et les
+scribes, sous un palais »). Deux peuples voisins peuvent vivre deux ages differents.
+
+10. CE QUI EST MESURE (moteur a part, 14 regions du monde, de -10 000 a 1850)
+  Tout est mesure sur des mondes qui n'ont PAS servi au reglage. Le moteur ne recoit que la terre, les
+  plantes, les betes, les minerais et les voisins de chaque region.
+  a. L'ORDRE ET LES DATES. Combien de regions ont la chose, parmi celles qui l'ont vraiment eue, et l'ecart
+     avec la vraie date (region du milieu, moyenne de 4 mondes) :
+       champs          11,2 regions sur 12     360 ans trop tot
+       village         11,2 sur 12             400 ans trop tard
+       cuivre           9,5 sur 12             530 ans trop tard
+       bronze           9,5 sur 12             730 ans trop tard
+       Etat            10,8 sur 12             840 ans trop tot
+       ville            9,5 sur 11             540 ans trop tot
+       fer              7,0 sur 10             530 ans trop tot
+       cavalerie        8,2 sur 10             160 ans trop tot
+       papier           8,5 sur 9              640 ans trop tot
+       imprimerie       6,2 sur 8              980 ans trop tot
+       ecriture        10,0 sur 11           1 980 ans trop tot
+       empire           6,2 sur 11           1 220 ans trop tard
+       monnaie          5,5 sur 9              530 ans trop tard
+       poudre           4,8 sur 10              90 ans trop tot
+       vapeur           0   sur 2             jamais
+     Ces dates disent quand BEAUCOUP de gens s'en servent. La premiere trouvaille vient avant.
+     Par epoque : le moteur retrouve neuf choses sur dix jusqu'a l'an 700, deux sur trois de 700 a 1300,
+     puis il CALE : une sur sept de 1300 a 1650, presque rien ensuite.
+  b. LES REGULARITES DE L'HISTOIRE. 22 phrases vraies de l'histoire, ecrites avec leur seuil AVANT le
+     reglage. 18 sont tenues, 4 ratees.
+       tenues : aucune region n'invente le bronze avant le cuivre ; pas de metal sans argile ; dans ces 14
+         regions, tout Etat nait sur une recolte qui se garde (mais voir 14e) ; environ 3 000 ans des
+         champs a l'Etat ; un peuple coupe des autres connait moitie moins de choses (81 contre 159) ;
+         deux tiers de ce qu'on sait vient des voisins ; un grand pouvoir tient 320 ans en moyenne ; pas de
+         chariot sans bete de trait, mais des Etats quand meme ; du fer sans avoir eu l'etain ; un Etat
+         sans ecriture, jamais un empire ; la foi pour tous vient apres l'Etat.
+       ratees : l'ecriture inventee 10 ou 11 fois par monde au lieu de 1 a 4 ; la monnaie trop rare ; la
+         vapeur jamais ; deux regions sans lien partagent 82 % de leurs techniques (il fallait moins de 60).
+  c. CHANGER LE MONDE CHANGE L'HISTOIRE. On enleve une chose, et on compte les peuples qui vivent
+     autrement (au moins 4 grands traits sur 8). Le hasard seul en change deja 23 % : c'est le bruit.
+       chacun seul                88 %   moitie moins de techniques, quatre dixiemes de gens en moins
+       pas d'argile               59 %   ni metal ni roue ; quatre dixiemes de gens en moins
+       pas de betes de trait      49 %   ni roue ni cavalerie ; un quart de gens en moins
+       pas de Croissant fertile   45 %   un tiers de gens en moins, un sixieme de techniques en moins
+       pas de cheval, pas d'etain, pas de charbon de terre : 23 % chacun, donc rien de plus que le bruit.
+         Le monde trouve un autre chemin (sans etain, le fer vient quand meme dans 7 a 9 regions).
+  d. DES MONDES TIRES AU SORT
+     200 mondes, 1 800 peuples, avec des terres, des betes et des minerais au hasard. En 1850 :
+       toujours         les champs, l'Etat, l'ecriture, la ville, les troupeaux (98 a 100 % des mondes)
+       presque toujours le cuivre 95 %, la voile 92 %, la haute mer 88 %
+       souvent          le bronze 80 %, le fer 78 %, l'alphabet 64 %, le chariot 63 %
+       parfois          le moulin a eau 46 %, les cordes a noeuds 44 %, la fonte 21 %, la cavalerie 20 %, le
+                        papier 19 %, l'empire 14 %, le livre imprime 12 %
+       rarement         le char de guerre 6 %, les armes a poudre 6 %, la monnaie 3 %
+       jamais           la vapeur
+     Les peuples ont suivi 19 suites de matieres differentes. La plus proche de nos livres (pierre, cuivre,
+     bronze, fer) ne vaut que pour 16 % d'entre eux. 27 % des peuples qui ont le fer n'ont jamais eu le
+     bronze. Aucun peuple d'un monde sans etain n'a de bronze. Le bronze vient entre 1280 av. J.-C. et l'an
+     1440 selon le monde (huit fois sur dix).
+     A noter : ces mondes ont 9 peuples au lieu de 14, donc ils avancent plus lentement que la vraie Terre.
+
+11. COMMENT CELA ENTRE DANS KORA
+  - QUI DIT VRAI. Kora garde ses gens, ses famines, ses guerres, ses vassaux et sa carte. Le moteur
+    donne seulement les facons de faire, les capacites, les groupes, les tensions et les idees. Les
+    parties du moteur qui comptent les gens ne servent qu'a l'essai. Son reglage sur de grandes
+    regions sera donc a refaire pour des villages de 20 a 300 personnes : c'est le premier risque.
+  - DEUX HORLOGES. Les GENS vivent en annees vraies : une facon de faire gagne la moitie des
+    maisons en 10 a 15 ans, un grand pouvoir tient 30 a 80 ans. Les DECOUVERTES vont plus vite :
+    environ un siecle d'histoire par an de jeu jusqu'au bronze (le bronze vient deja vers l'an 60),
+    puis elles ralentissent. Du bronze (vers 3000 av. J.-C.) a 1850, il y a 4 850 ans : a 25 ans
+    d'histoire par an de jeu, cela dure environ 190 ans de jeu, donc une heure vingt a la vitesse 1 ;
+    a 40 ans, environ 120 ans de jeu, donc une cinquantaine de minutes. C'est a lui de choisir.
+  - LE MOTEUR est du Python simple : ni pygame ni numpy, le hasard de la partie seulement, des champs
+    simples qui se sauvent seuls. Il respecte donc les regles du code.
+  - LE COUT, MESURE : un pas du moteur (40 ans d'histoire) coute 1 ms par peuple au debut, 2 ms
+    au bronze, 3 ms apres. Avec 120 peuples, le plus que Kora fasse vivre, cela fait 0,5 seconde de calcul
+    par an de jeu jusqu'au bronze, puis 0,2 seconde. Un an de jeu en demande aujourd'hui 2,3 a 3,8. Donc 12 a 21 %
+    de calcul en plus avant le bronze, 6 a 9 % apres. A repartir sur les semaines pour ne rien figer.
+  - LA PORTE D'ENTREE : systems.EFFECT_FIELDS et EFFECT_SPECS recoivent aujourd'hui les effets des
+    93 savoirs. Piege connu : tech.py garde les effets en memoire par savoir ; un effet qui varie chaque
+    mois doit passer a cote.
+  - LES BIENS. Aujourd'hui aucun bien n'entre dans un autre. Une premiere chaine vraie : le bois fait le
+    charbon, le charbon fait le metal, et la carte montre la foret coupee. Tant qu'une filiere n'a pas
+    de reserve comptee, le jeu dit « filer prend la moitie du travail » (vrai), pas « le fil manque ».
+  - LA CARTE. Elle devra porter une trentaine de richesses (argile, etain, sel, bon bois) au lieu de
+    quelques-unes. C'est ce qui rend chaque depart different.
+  - LES AUTRES PEUPLES suivent le meme moteur que le joueur. Il n'y a pas de regle a part pour eux.
+  - SES PARTIES. Les 93 savoirs deviennent des facons de faire deja connues : une vieille partie s'ouvre
+    donc. A essayer sur des copies, jamais sur les vraies.
+
+12. LE CHANTIER, COUPE PAR EPOQUES (chaque morceau a TOUTES les sortes : metier, arme, idee, gens)
+  1. LE GRENIER (une vingtaine de minutes de jeu, environ 25 facons de faire). Etroit en nombre, entier
+     en sortes. C'est la PREUVE du grand modele, pas le projet :
+       le moyen change      cueillir, puis la houe, puis le brulis ou les betes
+       une filiere nait     l'argile : le pot, puis la jarre fermee, qui garde un hiver de plus
+       des generations      la fosse et l'arc, avec un trait a choisir ; l'arc long est une vraie porte
+       une arme             le grenier attire les pillards : la palissade, l'arc, et qui les tient
+       une idee             « on partage » contre « le chef qui donne » : a qui est le grenier ?
+       une autre histoire   la meme bande sans cereales : la racine ou le troupeau, un autre pouvoir
+       des gens             un clan part avec son geste, et le village n'a plus de potiere
+       une cause            « pourquoi ? », relu a la main
+     REUSSI si un joueur neuf, apres deux parties de vingt minutes sur deux terres, dit sans aide ce
+     qu'il a fait autrement, a hesite au moins deux fois et explique la cause. RATE si les deux
+     parties se jouent avec les memes gestes : alors on revoit le modele avant d'ecrire la suite.
+  2. DU DEPART AU BRONZE, entier : les richesses de la carte, bois-charbon-metal, les groupes, les
+     armes et les idees de l'epoque ensemble ; la cite ET la steppe.
+  3. LE MARCHE, L'ECRIT, LA MER : les villes, et la chute des grands pouvoirs.
+  4. LE FER ET LES EMPIRES.
+  5. DU MOULIN A LA VAPEUR, si le monde la permet.
+
+13. CE QUE CELA REMPLACE
+  L'arbre des 93 savoirs, les familles de savoirs, les tirages, la pratique et la diffusion d'aujourd'hui
+  deviennent un seul moteur. LES VOIES (cite, steppe...) et LES GRANDS TOURNANTS restent : il les a
+  demandes et aimes ; ils deviennent des NOMS que l'on gagne par ce que l'on fait, au lieu de
+  conditions a cocher. Le reste du jeu (carte, bandes, influence, diplomatie, population) ne bouge pas.
+
+14. CE QUI N'EST PAS SUR, CE QUI EST FAUX
+  a. LE JEU N'EXISTE PAS ENCORE. Tout ce qui precede tourne a part, sur 14 grandes regions. Personne
+     n'y a joue. Rien ne prouve que c'est amusant : c'est pour cela que « le grenier » passe en premier.
+  b. LES DATES NE SONT PAS UNE PREUVE. Le moteur ne recoit aucune date. Mais les exigences d'une vingtaine
+     de techniques venues trop tot ont ete corrigees EN REGARDANT les vraies dates (toujours par une raison
+     materielle, jamais par une regle pour une region). Un accord sur les dates est donc un indice faible.
+     Ce qui juge vraiment, ce sont les regularites, ecrites AVANT le reglage, et les mondes changes.
+  c. CE QUI RATE, clairement :
+       - APRES 1300, LE MOTEUR CALE. L'arquebuse, le canon de bronze et le laminoir ne viennent jamais, la
+         vapeur non plus. Le moteur rend chaque niveau bien plus dur que le precedent. Il manque la regle
+         qui dit que MESURER ET ESSAYER rend le difficile faisable (la science). C'est a ecrire au dernier
+         morceau du chantier, pas avant ;
+       - LES AMERIQUES dependent trop de la chance : une ville vient dans 3 mondes sur 4, mais un Etat a temps
+         dans 1 sur 4 seulement. Leurs vrais empires n'apparaissent pas ;
+       - l'ecriture vient trop tot et trop souvent, l'imprimerie mille ans trop tot ; la monnaie vient trop
+         rarement ;
+       - la voile et la haute mer viennent trop tot, les empires trop tard ;
+       - deux regions coupees l'une de l'autre se ressemblent trop dans leurs techniques ;
+       - quelques armes simples viennent bien trop tot (la massue a lames d'obsidienne, l'armure de coton).
+  d. LES NOMBRES SONT DES ORDRES DE GRANDEUR. « Filer coute quatre a dix fois plus que tisser » est
+     solide. « Le brulis rend 1,6 fois moins a la terre » ne l'est pas. Chaque nombre a sa source ou la
+     mention « ordre de grandeur » dans les donnees.
+  e. DES IDEES DISCUTEES PAR LES HISTORIENS : le grain fait l'Etat, le fer arme le peuple, la
+     charrue change la place des femmes. Le jeu les montre comme des pentes, jamais comme des lois.
+     Le moteur lui-meme en doute : dans les mondes au hasard, les rares peuples qui n'ont que des racines
+     (59) font un Etat aussi souvent que les peuples du grain.
+  f. LES FEMMES sont dans les donnees et dans les regles ecrites en 8c, pas encore dans le moteur.
+  g. LE REGLAGE EST A REFAIRE pour des villages de 20 a 300 personnes.
+  h. LE CHEF CONTRE LES MAISONS, 56 fois sur 70 : si c'est toujours le meme bras de fer, on le devine
+     d'avance. Il faudra d'autres lignes de partage (guerriers contre anciens, marchands contre maitres,
+     femmes contre hommes, un clan contre un autre). A travailler des « le grenier ».
+  i. LA PAGE a ete critiquee par un lecteur neuf. Corrige depuis : les « pourquoi » faux, la reglette, trop
+     de listes, la poudre qui sortait d'une teinture, le trebuchet d'avant les villes. Le lecteur n'a pas
+     relu la version corrigee.

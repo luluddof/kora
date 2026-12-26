@@ -1,6 +1,7 @@
 Kora - Les savoirs repenses : des besoins, des arts, des generations
 ====================================================================
-Date : 2026-12-26. Statut : PROPOSITIONS (rien n'est code dans le jeu ; attend son choix).
+Date : 2026-12-26. Statut : REFUSE (« je voudrais plus que tes proposition tres basique ») ;
+remplace par 2026-12-26-le-moteur-d-histoire.txt. Garde pour ses mesures du jeu actuel (1, 10, 12).
 Remplace la partie « savoirs » de 2026-12-22-influence-et-savoirs-propositions.txt, qui
 prenait « generation » pour « le savoir suivant ». Il veut autre chose : LE MEME savoir,
 refait en mieux, et plusieurs generations qui en ouvrent un autre.
