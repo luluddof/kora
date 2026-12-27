@@ -1,0 +1,1281 @@
+{
+ "fleuve": {
+  "nom": "Les gens du fleuve",
+  "resume": "une vallee a grain, un fleuve, des barques, des palissades ; ni metal, ni ecriture, ni roue",
+  "lieu": {
+   "cultivable": 0.35,
+   "territoire": 30000,
+   "relief": 0.15,
+   "terre_libre": 0.25,
+   "cavaliers": 0,
+   "betes": 0.9,
+   "opacite": 0.35,
+   "reserve_nature": 600,
+   "eau": 0.6
+  },
+  "cuisine": 0.3,
+  "savoir": 120,
+  "force": 9000,
+  "terre_a_gagner": {
+   "terre": 150,
+   "roche": 12,
+   "gain": 1.8,
+   "part_max": 0.5
+  },
+  "gisement": 0.4,
+  "profondeur": 1,
+  "S": {
+   "nourrir": [
+    {
+     "nom": "grain",
+     "part": 0.8,
+     "kcal_ha": 2600,
+     "repos": 0.5,
+     "jours_ha": 95,
+     "moisson": 1,
+     "visible": 1,
+     "dense": 3400,
+     "garde": 10,
+     "force": 0.45,
+     "alea": 0.25,
+     "ancre": 0.6,
+     "humide": false,
+     "sol": 1.2
+    },
+    {
+     "nom": "poisson et jardin",
+     "part": 0.2,
+     "kcal_ha": 3000,
+     "repos": 0.8,
+     "jours_ha": 160,
+     "moisson": 8,
+     "visible": 0.6,
+     "dense": 900,
+     "garde": 0.3,
+     "force": 0.3,
+     "alea": 0.15,
+     "ancre": 0.4,
+     "humide": true,
+     "sol": 1.0
+    }
+   ],
+   "garder": [
+    {
+     "nom": "fosse et jarre",
+     "sec": 14,
+     "humide": 1
+    }
+   ],
+   "porter_terre": [
+    {
+     "nom": "dos",
+     "charge": 23,
+     "hommes": 1,
+     "vitesse": 25,
+     "capital": 0,
+     "bete": 0
+    }
+   ],
+   "porter_eau": [
+    {
+     "nom": "barque",
+     "charge": 800,
+     "hommes": 2,
+     "vitesse": 25,
+     "capital": 40
+    }
+   ],
+   "dire": [
+    {
+     "nom": "coureur",
+     "vitesse": 45,
+     "mots": 80
+    }
+   ],
+   "creuser": [
+    {
+     "nom": "pic de pierre et feu",
+     "terre": 0.5,
+     "roche": 12
+    }
+   ],
+   "frapper": [
+    {
+     "nom": "lance et bouclier",
+     "prix": 8,
+     "annees": 0.2,
+     "nombre": 1.0,
+     "puissance": 1
+    },
+    {
+     "nom": "arc",
+     "prix": 10,
+     "annees": 1.0,
+     "nombre": 1.4,
+     "puissance": 1.0
+    }
+   ],
+   "murer": [
+    {
+     "nom": "palissade et fosse",
+     "batir": 300,
+     "tenue": 900,
+     "contact": true
+    }
+   ],
+   "ouvrir": [
+    {
+     "nom": "hache et feu",
+     "force": 1,
+     "mise": 600
+    }
+   ],
+   "captif": [
+    {
+     "nom": "razzia",
+     "prix": 350
+    }
+   ],
+   "noter": [
+    {
+     "nom": "memoire et entailles",
+     "prix": 90
+    }
+   ],
+   "copier": [
+    {
+     "nom": "redire",
+     "prix": 200
+    }
+   ],
+   "lire": [
+    {
+     "nom": "aucune",
+     "jours": 3000
+    }
+   ],
+   "mesurer": [
+    {
+     "nom": "pas, panier",
+     "err": 0.1
+    }
+   ],
+   "verifier": [
+    {
+     "nom": "oeil et parole",
+     "prix": 0.15
+    }
+   ],
+   "eclairer": [
+    {
+     "nom": "feu et graisse",
+     "prix": 0.1
+    }
+   ],
+   "abriter": [
+    {
+     "nom": "natte et fourrure",
+     "perdus": 0.14
+    }
+   ],
+   "boire": [
+    {
+     "nom": "fleuve",
+     "sale": 0.45
+    }
+   ],
+   "espacer": [
+    {
+     "nom": "allaiter",
+     "ecart": 31,
+     "choix": 0
+    }
+   ],
+   "rassembler": [
+    {
+     "nom": "voix",
+     "foule": 2500
+    }
+   ],
+   "danger": [
+    {
+     "nom": "feu, crue",
+     "morts": 60
+    }
+   ],
+   "ouvrer": [
+    {
+     "nom": "maison",
+     "part": 0.85,
+     "gens": 2,
+     "outil": 12,
+     "visible": 7,
+     "force": 0.35
+    },
+    {
+     "nom": "corvee des digues",
+     "part": 0.15,
+     "gens": 60,
+     "outil": 3,
+     "visible": 20,
+     "force": 0.7
+    }
+   ]
+  }
+ },
+ "collines": {
+  "nom": "Les gens des collines",
+  "resume": "des racines que l'on laisse en terre, une foret pluvieuse, des hameaux qui se deplacent",
+  "lieu": {
+   "cultivable": 0.35,
+   "territoire": 30000,
+   "relief": 0.65,
+   "terre_libre": 0.7,
+   "cavaliers": 0,
+   "betes": 0.3,
+   "opacite": 0.8,
+   "reserve_nature": 200,
+   "eau": 0.15
+  },
+  "cuisine": 0.3,
+  "savoir": 60,
+  "force": 7000,
+  "terre_a_gagner": {
+   "terre": 300,
+   "roche": 60,
+   "gain": 2.2,
+   "part_max": 0.3
+  },
+  "gisement": 0.3,
+  "profondeur": 1,
+  "S": {
+   "nourrir": [
+    {
+     "nom": "racine en terre",
+     "part": 0.8,
+     "kcal_ha": 6500,
+     "repos": 0.12,
+     "jours_ha": 290,
+     "moisson": 9,
+     "visible": 0.35,
+     "dense": 1200,
+     "garde": 0.3,
+     "force": 0.35,
+     "alea": 0.15,
+     "ancre": 0.15,
+     "humide": true,
+     "sol": 1.0
+    },
+    {
+     "nom": "gibier et cueillette",
+     "part": 0.2,
+     "kcal_ha": 120,
+     "repos": 1,
+     "jours_ha": 12,
+     "moisson": 12,
+     "visible": 0.2,
+     "dense": 1500,
+     "garde": 0.1,
+     "force": 0.5,
+     "alea": 0.25,
+     "ancre": 0.0,
+     "humide": true,
+     "sol": 1.0
+    }
+   ],
+   "garder": [
+    {
+     "nom": "laisser en terre",
+     "sec": 8,
+     "humide": 4
+    }
+   ],
+   "porter_terre": [
+    {
+     "nom": "dos",
+     "charge": 23,
+     "hommes": 1,
+     "vitesse": 20,
+     "capital": 0,
+     "bete": 0
+    }
+   ],
+   "porter_eau": [
+    {
+     "nom": "pirogue",
+     "charge": 250,
+     "hommes": 1,
+     "vitesse": 20,
+     "capital": 25
+    }
+   ],
+   "dire": [
+    {
+     "nom": "coureur",
+     "vitesse": 35,
+     "mots": 80
+    }
+   ],
+   "creuser": [
+    {
+     "nom": "pic de pierre et feu",
+     "terre": 0.6,
+     "roche": 12
+    }
+   ],
+   "frapper": [
+    {
+     "nom": "lance et bouclier",
+     "prix": 8,
+     "annees": 0.2,
+     "nombre": 1.0,
+     "puissance": 1
+    },
+    {
+     "nom": "arc",
+     "prix": 8,
+     "annees": 0.6,
+     "nombre": 1.3,
+     "puissance": 0.9
+    }
+   ],
+   "murer": [
+    {
+     "nom": "palissade sur la crete",
+     "batir": 250,
+     "tenue": 900,
+     "contact": true
+    }
+   ],
+   "ouvrir": [
+    {
+     "nom": "hache et feu",
+     "force": 1,
+     "mise": 500
+    }
+   ],
+   "captif": [
+    {
+     "nom": "razzia",
+     "prix": 300
+    }
+   ],
+   "noter": [
+    {
+     "nom": "memoire",
+     "prix": 150
+    }
+   ],
+   "copier": [
+    {
+     "nom": "redire",
+     "prix": 200
+    }
+   ],
+   "lire": [
+    {
+     "nom": "aucune",
+     "jours": 3000
+    }
+   ],
+   "mesurer": [
+    {
+     "nom": "pas, panier",
+     "err": 0.15
+    }
+   ],
+   "verifier": [
+    {
+     "nom": "oeil et parole",
+     "prix": 0.15
+    }
+   ],
+   "eclairer": [
+    {
+     "nom": "feu",
+     "prix": 0.12
+    }
+   ],
+   "abriter": [
+    {
+     "nom": "feuilles",
+     "perdus": 0.24
+    }
+   ],
+   "boire": [
+    {
+     "nom": "ruisseau",
+     "sale": 0.3
+    }
+   ],
+   "espacer": [
+    {
+     "nom": "allaiter",
+     "ecart": 33,
+     "choix": 0
+    }
+   ],
+   "rassembler": [
+    {
+     "nom": "voix",
+     "foule": 1200
+    }
+   ],
+   "danger": [
+    {
+     "nom": "arbre, bete",
+     "morts": 5
+    }
+   ],
+   "ouvrer": [
+    {
+     "nom": "maison",
+     "part": 1,
+     "gens": 2,
+     "outil": 8,
+     "visible": 3,
+     "force": 0.35
+    }
+   ]
+  }
+ },
+ "herbe": {
+  "nom": "Les gens de l'herbe",
+  "resume": "des troupeaux, des tentes, presque pas de terre a soi ; des chevaux montes",
+  "lieu": {
+   "cultivable": 0.85,
+   "territoire": 1200000,
+   "relief": 0.15,
+   "terre_libre": 0.8,
+   "cavaliers": 1,
+   "betes": 1,
+   "opacite": 0.7,
+   "reserve_nature": 400,
+   "eau": 0.0
+  },
+  "cuisine": 0.25,
+  "savoir": 120,
+  "force": 12000,
+  "terre_a_gagner": {
+   "terre": 400,
+   "roche": 0,
+   "gain": 1.5,
+   "part_max": 0.02
+  },
+  "gisement": 0.4,
+  "profondeur": 1,
+  "S": {
+   "nourrir": [
+    {
+     "nom": "lait, sang et viande",
+     "part": 1,
+     "kcal_ha": 17,
+     "repos": 1,
+     "jours_ha": 0.75,
+     "moisson": 10,
+     "visible": 0.95,
+     "dense": 2200,
+     "garde": 8,
+     "force": 0.55,
+     "alea": 0.32,
+     "ancre": 0.05,
+     "humide": false,
+     "sol": 1.0
+    }
+   ],
+   "garder": [
+    {
+     "nom": "viande sechee, fromage",
+     "sec": 12,
+     "humide": 5
+    }
+   ],
+   "porter_terre": [
+    {
+     "nom": "bete de bat",
+     "charge": 90,
+     "hommes": 0.35,
+     "vitesse": 28,
+     "capital": 15,
+     "bete": 1.2,
+     "herbe": true
+    }
+   ],
+   "porter_eau": [],
+   "dire": [
+    {
+     "nom": "cavalier",
+     "vitesse": 110,
+     "mots": 100
+    }
+   ],
+   "creuser": [
+    {
+     "nom": "pic de pierre et feu",
+     "terre": 0.6,
+     "roche": 12
+    }
+   ],
+   "frapper": [
+    {
+     "nom": "arc a cheval",
+     "prix": 60,
+     "annees": 0.1,
+     "nombre": 1.4,
+     "puissance": 1.6
+    }
+   ],
+   "murer": [
+    {
+     "nom": "cercle de chariots",
+     "batir": 60,
+     "tenue": 60,
+     "contact": true
+    }
+   ],
+   "ouvrir": [
+    {
+     "nom": "corde et feu",
+     "force": 1,
+     "mise": 1500
+    }
+   ],
+   "captif": [
+    {
+     "nom": "razzia montee",
+     "prix": 150
+    }
+   ],
+   "noter": [
+    {
+     "nom": "memoire, marques des betes",
+     "prix": 80
+    }
+   ],
+   "copier": [
+    {
+     "nom": "redire",
+     "prix": 200
+    }
+   ],
+   "lire": [
+    {
+     "nom": "aucune",
+     "jours": 3000
+    }
+   ],
+   "mesurer": [
+    {
+     "nom": "pas, oeil",
+     "err": 0.15
+    }
+   ],
+   "verifier": [
+    {
+     "nom": "oeil et parole",
+     "prix": 0.12
+    }
+   ],
+   "eclairer": [
+    {
+     "nom": "feu de bouse",
+     "prix": 0.15
+    }
+   ],
+   "abriter": [
+    {
+     "nom": "feutre",
+     "perdus": 0.2
+    }
+   ],
+   "boire": [
+    {
+     "nom": "puits et riviere",
+     "sale": 0.25
+    }
+   ],
+   "espacer": [
+    {
+     "nom": "allaiter",
+     "ecart": 34,
+     "choix": 0
+    }
+   ],
+   "rassembler": [
+    {
+     "nom": "voix",
+     "foule": 3000
+    }
+   ],
+   "danger": [
+    {
+     "nom": "gel, bete",
+     "morts": 10
+    }
+   ],
+   "ouvrer": [
+    {
+     "nom": "tente",
+     "part": 1,
+     "gens": 3,
+     "outil": 150,
+     "visible": 3,
+     "force": 0.5
+    }
+   ]
+  }
+ },
+ "iles": {
+  "nom": "Les gens des iles",
+  "resume": "des pecheurs et des jardins, des pirogues a voile, des iles que l'on se dispute",
+  "lieu": {
+   "cultivable": 0.25,
+   "territoire": 9000,
+   "relief": 0.7,
+   "terre_libre": 0.2,
+   "cavaliers": 0,
+   "betes": 0.2,
+   "opacite": 0.45,
+   "reserve_nature": 250,
+   "eau": 0.8
+  },
+  "cuisine": 0.27,
+  "savoir": 130,
+  "force": 8000,
+  "terre_a_gagner": {
+   "terre": 250,
+   "roche": 40,
+   "gain": 2.0,
+   "part_max": 0.4
+  },
+  "gisement": 0.6,
+  "profondeur": 1,
+  "S": {
+   "nourrir": [
+    {
+     "nom": "racines d'eau et fruits",
+     "part": 0.7,
+     "kcal_ha": 6000,
+     "repos": 0.55,
+     "jours_ha": 300,
+     "moisson": 7,
+     "visible": 0.7,
+     "dense": 1200,
+     "garde": 0.6,
+     "force": 0.35,
+     "alea": 0.15,
+     "ancre": 0.6,
+     "humide": true,
+     "sol": 1.0
+    },
+    {
+     "nom": "peche",
+     "part": 0.3,
+     "kcal_ha": 900,
+     "repos": 1,
+     "jours_ha": 30,
+     "moisson": 11,
+     "visible": 0.4,
+     "dense": 1200,
+     "garde": 0.1,
+     "force": 0.6,
+     "alea": 0.3,
+     "ancre": 0.1,
+     "humide": true,
+     "sol": 1.0
+    }
+   ],
+   "garder": [
+    {
+     "nom": "pate fermentee",
+     "sec": 10,
+     "humide": 5
+    }
+   ],
+   "porter_terre": [
+    {
+     "nom": "dos",
+     "charge": 23,
+     "hommes": 1,
+     "vitesse": 20,
+     "capital": 0,
+     "bete": 0
+    }
+   ],
+   "porter_eau": [
+    {
+     "nom": "pirogue a voile",
+     "charge": 1500,
+     "hommes": 4,
+     "vitesse": 70,
+     "capital": 90
+    }
+   ],
+   "dire": [
+    {
+     "nom": "pirogue",
+     "vitesse": 60,
+     "mots": 80
+    }
+   ],
+   "creuser": [
+    {
+     "nom": "pic de pierre et feu",
+     "terre": 0.6,
+     "roche": 12
+    }
+   ],
+   "frapper": [
+    {
+     "nom": "lance et massue",
+     "prix": 8,
+     "annees": 0.3,
+     "nombre": 1.0,
+     "puissance": 1
+    }
+   ],
+   "murer": [
+    {
+     "nom": "fort de crete",
+     "batir": 400,
+     "tenue": 1200,
+     "contact": true
+    }
+   ],
+   "ouvrir": [
+    {
+     "nom": "assaut",
+     "force": 1,
+     "mise": 6000
+    }
+   ],
+   "captif": [
+    {
+     "nom": "razzia",
+     "prix": 300
+    }
+   ],
+   "noter": [
+    {
+     "nom": "memoire",
+     "prix": 120
+    }
+   ],
+   "copier": [
+    {
+     "nom": "redire",
+     "prix": 200
+    }
+   ],
+   "lire": [
+    {
+     "nom": "aucune",
+     "jours": 3000
+    }
+   ],
+   "mesurer": [
+    {
+     "nom": "etoiles, pas",
+     "err": 0.1
+    }
+   ],
+   "verifier": [
+    {
+     "nom": "oeil et parole",
+     "prix": 0.15
+    }
+   ],
+   "eclairer": [
+    {
+     "nom": "huile",
+     "prix": 0.08
+    }
+   ],
+   "abriter": [
+    {
+     "nom": "natte",
+     "perdus": 0.18
+    }
+   ],
+   "boire": [
+    {
+     "nom": "source",
+     "sale": 0.25
+    }
+   ],
+   "espacer": [
+    {
+     "nom": "allaiter",
+     "ecart": 32,
+     "choix": 0
+    }
+   ],
+   "rassembler": [
+    {
+     "nom": "voix et tambour",
+     "foule": 2500
+    }
+   ],
+   "danger": [
+    {
+     "nom": "tempete",
+     "morts": 40
+    }
+   ],
+   "ouvrer": [
+    {
+     "nom": "maison",
+     "part": 0.8,
+     "gens": 2,
+     "outil": 15,
+     "visible": 6,
+     "force": 0.4
+    },
+    {
+     "nom": "grande pirogue",
+     "part": 0.2,
+     "gens": 20,
+     "outil": 40,
+     "visible": 12,
+     "force": 0.7
+    }
+   ]
+  }
+ },
+ "plateau": {
+  "nom": "Les gens du plateau",
+  "resume": "un haut pays froid la nuit, des tubercules, des betes de bat, des pentes",
+  "lieu": {
+   "cultivable": 0.2,
+   "territoire": 300000,
+   "relief": 0.8,
+   "terre_libre": 0.35,
+   "cavaliers": 0,
+   "betes": 0.25,
+   "opacite": 0.45,
+   "reserve_nature": 500,
+   "eau": 0.05
+  },
+  "cuisine": 0.27,
+  "savoir": 110,
+  "force": 9000,
+  "terre_a_gagner": {
+   "terre": 200,
+   "roche": 90,
+   "gain": 2.0,
+   "part_max": 0.5
+  },
+  "gisement": 0.3,
+  "profondeur": 1,
+  "S": {
+   "nourrir": [
+    {
+     "nom": "tubercules",
+     "part": 0.85,
+     "kcal_ha": 5200,
+     "repos": 0.25,
+     "jours_ha": 210,
+     "moisson": 4,
+     "visible": 0.6,
+     "dense": 800,
+     "garde": 4,
+     "force": 0.45,
+     "alea": 0.28,
+     "ancre": 0.4,
+     "humide": true,
+     "sol": 1.0
+    },
+    {
+     "nom": "troupeau de bat",
+     "part": 0.15,
+     "kcal_ha": 30,
+     "repos": 1,
+     "jours_ha": 1.2,
+     "moisson": 11,
+     "visible": 0.9,
+     "dense": 2000,
+     "garde": 3,
+     "force": 0.5,
+     "alea": 0.2,
+     "ancre": 0.1,
+     "humide": true,
+     "sol": 1.0
+    }
+   ],
+   "garder": [
+    {
+     "nom": "cave",
+     "sec": 10,
+     "humide": 5
+    }
+   ],
+   "porter_terre": [
+    {
+     "nom": "bete de bat",
+     "charge": 30,
+     "hommes": 0.12,
+     "vitesse": 18,
+     "capital": 8,
+     "bete": 0.15,
+     "herbe": true
+    }
+   ],
+   "porter_eau": [],
+   "dire": [
+    {
+     "nom": "coureur",
+     "vitesse": 45,
+     "mots": 80
+    }
+   ],
+   "creuser": [
+    {
+     "nom": "pic de pierre et feu",
+     "terre": 0.6,
+     "roche": 12
+    }
+   ],
+   "frapper": [
+    {
+     "nom": "fronde et massue",
+     "prix": 6,
+     "annees": 0.3,
+     "nombre": 1.2,
+     "puissance": 1
+    }
+   ],
+   "murer": [
+    {
+     "nom": "fort de pierre seche",
+     "batir": 500,
+     "tenue": 1800,
+     "contact": true
+    }
+   ],
+   "ouvrir": [
+    {
+     "nom": "assaut",
+     "force": 1,
+     "mise": 1500
+    }
+   ],
+   "captif": [
+    {
+     "nom": "razzia",
+     "prix": 400
+    }
+   ],
+   "noter": [
+    {
+     "nom": "memoire, cailloux",
+     "prix": 90
+    }
+   ],
+   "copier": [
+    {
+     "nom": "redire",
+     "prix": 200
+    }
+   ],
+   "lire": [
+    {
+     "nom": "aucune",
+     "jours": 3000
+    }
+   ],
+   "mesurer": [
+    {
+     "nom": "pas",
+     "err": 0.12
+    }
+   ],
+   "verifier": [
+    {
+     "nom": "oeil et parole",
+     "prix": 0.15
+    }
+   ],
+   "eclairer": [
+    {
+     "nom": "feu",
+     "prix": 0.14
+    }
+   ],
+   "abriter": [
+    {
+     "nom": "laine",
+     "perdus": 0.18
+    }
+   ],
+   "boire": [
+    {
+     "nom": "torrent",
+     "sale": 0.2
+    }
+   ],
+   "espacer": [
+    {
+     "nom": "allaiter",
+     "ecart": 33,
+     "choix": 0
+    }
+   ],
+   "rassembler": [
+    {
+     "nom": "voix",
+     "foule": 2000
+    }
+   ],
+   "danger": [
+    {
+     "nom": "eboulement",
+     "morts": 30
+    }
+   ],
+   "ouvrer": [
+    {
+     "nom": "maison",
+     "part": 0.9,
+     "gens": 2,
+     "outil": 15,
+     "visible": 6,
+     "force": 0.4
+    },
+    {
+     "nom": "terrasse commune",
+     "part": 0.1,
+     "gens": 40,
+     "outil": 4,
+     "visible": 18,
+     "force": 0.7
+    }
+   ]
+  }
+ },
+ "cites": {
+  "ecrite": 0.4,
+  "nom": "Les gens des cites",
+  "resume": "des villes murees, le fer, l'ecriture sur rouleaux, la piece de monnaie, des ports",
+  "lieu": {
+   "cultivable": 0.4,
+   "territoire": 400000,
+   "relief": 0.5,
+   "terre_libre": 0.15,
+   "cavaliers": 0.2,
+   "betes": 1,
+   "opacite": 0.55,
+   "reserve_nature": 500,
+   "eau": 0.55
+  },
+  "cuisine": 0.26,
+  "savoir": 900,
+  "force": 20000,
+  "terre_a_gagner": {
+   "terre": 250,
+   "roche": 40,
+   "gain": 1.7,
+   "part_max": 0.3
+  },
+  "gisement": 0.5,
+  "profondeur": 3,
+  "S": {
+   "nourrir": [
+    {
+     "nom": "ble et fourrage",
+     "part": 0.85,
+     "kcal_ha": 2900,
+     "repos": 0.5,
+     "jours_ha": 60,
+     "moisson": 1.2,
+     "visible": 1,
+     "dense": 3400,
+     "garde": 10,
+     "force": 0.55,
+     "alea": 0.22,
+     "ancre": 0.55,
+     "humide": false,
+     "sol": 1.2
+    },
+    {
+     "nom": "jardin, huile, betes",
+     "part": 0.15,
+     "kcal_ha": 1500,
+     "repos": 0.8,
+     "jours_ha": 70,
+     "moisson": 5,
+     "visible": 0.7,
+     "dense": 2500,
+     "garde": 8,
+     "force": 0.4,
+     "alea": 0.2,
+     "ancre": 0.6,
+     "humide": false,
+     "sol": 1.0
+    }
+   ],
+   "garder": [
+    {
+     "nom": "grenier",
+     "sec": 16,
+     "humide": 2
+    }
+   ],
+   "porter_terre": [
+    {
+     "nom": "chariot",
+     "charge": 450,
+     "hommes": 1,
+     "vitesse": 14,
+     "capital": 30,
+     "bete": 1.6
+    }
+   ],
+   "porter_eau": [
+    {
+     "nom": "navire",
+     "charge": 40000,
+     "hommes": 8,
+     "vitesse": 50,
+     "capital": 700
+    }
+   ],
+   "dire": [
+    {
+     "nom": "cavalier du roi",
+     "vitesse": 80,
+     "mots": 2000
+    }
+   ],
+   "creuser": [
+    {
+     "nom": "pic de fer et feu",
+     "terre": 0.35,
+     "roche": 5
+    }
+   ],
+   "frapper": [
+    {
+     "nom": "pique et bouclier",
+     "prix": 35,
+     "annees": 0.2,
+     "nombre": 1.2,
+     "puissance": 1.3
+    },
+    {
+     "nom": "cavalier en armure",
+     "prix": 500,
+     "annees": 7,
+     "nombre": 1.0,
+     "puissance": 6
+    }
+   ],
+   "murer": [
+    {
+     "nom": "mur de pierre",
+     "batir": 8000,
+     "tenue": 60000,
+     "contact": false
+    }
+   ],
+   "ouvrir": [
+    {
+     "nom": "tour, belier, machine",
+     "force": 2.2,
+     "mise": 60000
+    }
+   ],
+   "captif": [
+    {
+     "nom": "guerre",
+     "prix": 400
+    }
+   ],
+   "noter": [
+    {
+     "nom": "encre et rouleau",
+     "prix": 6
+    }
+   ],
+   "copier": [
+    {
+     "nom": "copiste",
+     "prix": 9
+    }
+   ],
+   "lire": [
+    {
+     "nom": "lettres",
+     "jours": 260
+    }
+   ],
+   "mesurer": [
+    {
+     "nom": "balance, equerre",
+     "err": 0.02
+    }
+   ],
+   "verifier": [
+    {
+     "nom": "piece et pierre de touche",
+     "prix": 0.05
+    }
+   ],
+   "eclairer": [
+    {
+     "nom": "huile",
+     "prix": 0.03
+    }
+   ],
+   "abriter": [
+    {
+     "nom": "laine tissee",
+     "perdus": 0.13
+    }
+   ],
+   "boire": [
+    {
+     "nom": "puits de ville",
+     "sale": 0.75
+    }
+   ],
+   "espacer": [
+    {
+     "nom": "allaiter",
+     "ecart": 31,
+     "choix": 0.1,
+     "ecart_voulu": 45
+    }
+   ],
+   "rassembler": [
+    {
+     "nom": "theatre",
+     "foule": 8000
+    }
+   ],
+   "danger": [
+    {
+     "nom": "incendie",
+     "morts": 500
+    }
+   ],
+   "ouvrer": [
+    {
+     "nom": "maison et boutique",
+     "part": 0.93,
+     "gens": 4,
+     "outil": 70,
+     "visible": 6,
+     "force": 0.5
+    },
+    {
+     "nom": "mine et chantier",
+     "part": 0.07,
+     "gens": 60,
+     "outil": 60,
+     "visible": 20,
+     "force": 0.9
+    }
+   ]
+  }
+ }
+}

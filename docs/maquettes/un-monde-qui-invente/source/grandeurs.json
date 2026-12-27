@@ -1,0 +1,1436 @@
+{
+ "note": "valeurs.reperes : [lu] texte lu ; [resume] resume ou page secondaire lus ; [memoire] connu, non relu ; [ordre] ordre de grandeur ; [idee]. valeurs.estimations : MES estimations pour 18 societes, a 40 % pres, pour regler et eprouver le calcul ; ce ne sont pas des mesures.",
+ "grandeurs": [
+  {
+   "id": "bras_nourriture",
+   "nom": "Les bras pris par la nourriture",
+   "groupe": "nourrir",
+   "unite": "part des bras, 0 a 1",
+   "definition": "part du travail total qui sert a manger : semer, recolter, moudre, cuire",
+   "formule": "cuisine + somme sur les aliments de (part x 850 000 kcal / rendement x jours par ha x pic de moisson) / jours utiles de l'annee. Les jours utiles viennent de l'abri (pluie, froid) et de la lumiere.",
+   "valeurs": {
+    "reperes": [
+     "Angleterre 1700 : 0,4 a 0,55 selon les auteurs [memoire]",
+     "societes agraires ordinaires : 0,7 a 0,8 [memoire]",
+     "!Kung : quelques heures par jour de collecte, le double avec la cuisine [memoire, Lee ; discute]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 0.55,
+     "Village d'ignames, foret d'Afrique (1700)": 0.68,
+     "Sumer, Ur III (-2050)": 0.72,
+     "Egypte, Ancien Empire (-2500)": 0.72,
+     "Athenes (-430)": 0.62,
+     "Rome (100)": 0.68,
+     "Chine des Han (100)": 0.74,
+     "France (1100)": 0.76,
+     "Mongols (1250)": 0.55,
+     "Incas (1500)": 0.72,
+     "Mexicas (1500)": 0.7,
+     "Angleterre (1700)": 0.48,
+     "Haudenosaunee (1600)": 0.6,
+     "Hawaii (1778)": 0.65,
+     "Japon (1720)": 0.74,
+     "Venise (1400)": 0.45,
+     "Islande (1000)": 0.75,
+     "Angkor (1150)": 0.72
+    }
+   },
+   "deplace": "les bras libres : villes, metiers, troupes, ecoles",
+   "source": [
+    "Angleterre 1700 : 0,4 a 0,55 selon les auteurs [memoire]",
+    "societes agraires ordinaires : 0,7 a 0,8 [memoire]",
+    "!Kung : quelques heures par jour de collecte, le double avec la cuisine [memoire, Lee ; discute]"
+   ],
+   "confiance": "forte",
+   "niveau": "coeur"
+  },
+  {
+   "id": "terre_par_bouche",
+   "nom": "La terre qu'il faut par bouche",
+   "groupe": "nourrir",
+   "unite": "ha par personne, jacheres comprises",
+   "definition": "surface occupee pour nourrir une personne un an",
+   "formule": "somme sur les aliments de part x 850 000 / (kcal par ha x part de l'annee ou la terre porte). Un gibier maigre compte un dixieme : il vit hors des champs.",
+   "valeurs": {
+    "reperes": [
+     "Japon 1720 : 0,1 a 0,2 ha [memoire]",
+     "France 1100, trois soles : environ 1 ha [ordre]",
+     "!Kung : environ 1 000 ha [memoire, Lee]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 1500,
+     "Village d'ignames, foret d'Afrique (1700)": 1.3,
+     "Sumer, Ur III (-2050)": 0.7,
+     "Egypte, Ancien Empire (-2500)": 0.35,
+     "Athenes (-430)": 0.9,
+     "Rome (100)": 0.95,
+     "Chine des Han (100)": 0.55,
+     "France (1100)": 1.0,
+     "Mongols (1250)": 60,
+     "Incas (1500)": 0.7,
+     "Mexicas (1500)": 0.5,
+     "Angleterre (1700)": 0.95,
+     "Haudenosaunee (1600)": 1.0,
+     "Hawaii (1778)": 0.5,
+     "Japon (1720)": 0.2,
+     "Venise (1400)": 0.9,
+     "Islande (1000)": 15,
+     "Angkor (1150)": 0.35
+    }
+   },
+   "deplace": "le nombre de gens par km2, et par la presque tout",
+   "source": [
+    "Japon 1720 : 0,1 a 0,2 ha [memoire]",
+    "France 1100, trois soles : environ 1 ha [ordre]",
+    "!Kung : environ 1 000 ha [memoire, Lee]"
+   ],
+   "confiance": "forte",
+   "niveau": "coeur"
+  },
+  {
+   "id": "recolte_saisissable",
+   "nom": "La recolte qui se voit et se saisit",
+   "groupe": "nourrir",
+   "unite": "0 a 1",
+   "definition": "un collecteur peut-il voir la recolte, venir au bon moment, la garder et l'emporter ?",
+   "formule": "moyenne geometrique de quatre notes : visible, groupee dans l'annee, gardable, transportable (kcal par kg). Une seule note nulle fait tomber le tout.",
+   "valeurs": {
+    "reperes": [
+     "cereale : proche de 1 [ordre]",
+     "tubercule frais : 0,3, il contient environ 70 % d'eau [lu, Mayshar et al. 2022]",
+     "tubercule gele et seche : proche de 1 ; garde 2 a 4 ans [resume, Huanuco Pampa, Mantaro]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 0.1,
+     "Village d'ignames, foret d'Afrique (1700)": 0.3,
+     "Sumer, Ur III (-2050)": 0.95,
+     "Egypte, Ancien Empire (-2500)": 0.95,
+     "Athenes (-430)": 0.9,
+     "Rome (100)": 0.95,
+     "Chine des Han (100)": 0.95,
+     "France (1100)": 0.92,
+     "Mongols (1250)": 0.65,
+     "Incas (1500)": 0.88,
+     "Mexicas (1500)": 0.88,
+     "Angleterre (1700)": 0.92,
+     "Haudenosaunee (1600)": 0.85,
+     "Hawaii (1778)": 0.32,
+     "Japon (1720)": 0.97,
+     "Venise (1400)": 0.9,
+     "Islande (1000)": 0.6,
+     "Angkor (1150)": 0.95
+    }
+   },
+   "deplace": "les chefs, l'impot, le pillage, le besoin de compter",
+   "source": [
+    "cereale : proche de 1 [ordre]",
+    "tubercule frais : 0,3, il contient environ 70 % d'eau [lu, Mayshar et al. 2022]",
+    "tubercule gele et seche : proche de 1 ; garde 2 a 4 ans [resume, Huanuco Pampa, Mantaro]"
+   ],
+   "confiance": "forte",
+   "niveau": "coeur"
+  },
+  {
+   "id": "mois_reserve",
+   "nom": "Les mois de reserve",
+   "groupe": "nourrir",
+   "unite": "mois",
+   "definition": "combien de temps la nourriture tient dans la meilleure reserve en usage",
+   "formule": "maximum, sur les facons de garder, de la duree de garde de chaque aliment, pondere par sa part",
+   "valeurs": {
+    "reperes": [
+     "grain en silo : 12 a 24 [memoire]",
+     "chuno : 24 a 48 [resume]",
+     "racine fraiche hors de terre : quelques jours ; laissee en terre : des mois [memoire]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 0.3,
+     "Village d'ignames, foret d'Afrique (1700)": 5,
+     "Sumer, Ur III (-2050)": 18,
+     "Egypte, Ancien Empire (-2500)": 18,
+     "Athenes (-430)": 14,
+     "Rome (100)": 18,
+     "Chine des Han (100)": 16,
+     "France (1100)": 12,
+     "Mongols (1250)": 10,
+     "Incas (1500)": 30,
+     "Mexicas (1500)": 14,
+     "Angleterre (1700)": 16,
+     "Haudenosaunee (1600)": 12,
+     "Hawaii (1778)": 2,
+     "Japon (1720)": 14,
+     "Venise (1400)": 12,
+     "Islande (1000)": 8,
+     "Angkor (1150)": 14
+    }
+   },
+   "deplace": "la mauvaise annee, l'armee qui part loin, le partage entre voisins",
+   "source": [
+    "grain en silo : 12 a 24 [memoire]",
+    "chuno : 24 a 48 [resume]",
+    "racine fraiche hors de terre : quelques jours ; laissee en terre : des mois [memoire]"
+   ],
+   "confiance": "forte",
+   "niveau": "coeur"
+  },
+  {
+   "id": "alea_recolte",
+   "nom": "Le hasard de la recolte",
+   "groupe": "nourrir",
+   "unite": "ecart d'une annee a l'autre, en part",
+   "definition": "ecart-type de la recolte divise par sa moyenne",
+   "formule": "ecart de chaque aliment, reduit si l'on en melange plusieurs et si l'on arrose",
+   "valeurs": {
+    "reperes": [
+     "ble en climat sec : 0,25 a 0,35 [ordre]",
+     "riz arrose : 0,1 a 0,15 [ordre]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 0.3,
+     "Village d'ignames, foret d'Afrique (1700)": 0.18,
+     "Sumer, Ur III (-2050)": 0.25,
+     "Egypte, Ancien Empire (-2500)": 0.2,
+     "Athenes (-430)": 0.28,
+     "Rome (100)": 0.2,
+     "Chine des Han (100)": 0.22,
+     "France (1100)": 0.25,
+     "Mongols (1250)": 0.3,
+     "Incas (1500)": 0.22,
+     "Mexicas (1500)": 0.25,
+     "Angleterre (1700)": 0.15,
+     "Haudenosaunee (1600)": 0.2,
+     "Hawaii (1778)": 0.15,
+     "Japon (1720)": 0.18,
+     "Venise (1400)": 0.2,
+     "Islande (1000)": 0.3,
+     "Angkor (1150)": 0.2
+    }
+   },
+   "deplace": "la dette, la colere, les interdits, les conseils (Ahmed et Stasavage 2020 [resume])",
+   "source": [
+    "ble en climat sec : 0,25 a 0,35 [ordre]",
+    "riz arrose : 0,1 a 0,15 [ordre]"
+   ],
+   "confiance": "moyenne",
+   "niveau": "conseillee"
+  },
+  {
+   "id": "cout_tonne_km",
+   "nom": "Le cout de porter",
+   "groupe": "porter",
+   "unite": "journees par tonne et par km",
+   "definition": "journees de travail (hommes, betes, materiel) pour porter une tonne sur un km",
+   "formule": "(hommes + materiel / 250 + bete) / (charge x vitesse x 0,6), corrige du mauvais temps ; moyenne ponderee terre et eau",
+   "valeurs": {
+    "reperes": [
+     "terre / mer : environ 52 a 1 dans l'Edit de Diocletien [resume, Scheidel]",
+     "porteur de 23 kg : environ 3 journees [calcul]",
+     "chariot : 0,3 a 0,7 [calcul]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 3.0,
+     "Village d'ignames, foret d'Afrique (1700)": 3.0,
+     "Sumer, Ur III (-2050)": 0.35,
+     "Egypte, Ancien Empire (-2500)": 0.12,
+     "Athenes (-430)": 0.15,
+     "Rome (100)": 0.2,
+     "Chine des Han (100)": 0.5,
+     "France (1100)": 0.9,
+     "Mongols (1250)": 0.6,
+     "Incas (1500)": 1.6,
+     "Mexicas (1500)": 0.7,
+     "Angleterre (1700)": 0.3,
+     "Haudenosaunee (1600)": 2.2,
+     "Hawaii (1778)": 1.0,
+     "Japon (1720)": 0.6,
+     "Venise (1400)": 0.08,
+     "Islande (1000)": 1.8,
+     "Angkor (1150)": 0.5
+    }
+   },
+   "deplace": "villes, marche, portee du grain, maladies, tetes reliees",
+   "source": [
+    "terre / mer : environ 52 a 1 dans l'Edit de Diocletien [resume, Scheidel]",
+    "porteur de 23 kg : environ 3 journees [calcul]",
+    "chariot : 0,3 a 0,7 [calcul]"
+   ],
+   "confiance": "forte",
+   "niveau": "coeur"
+  },
+  {
+   "id": "rayon_vivres",
+   "nom": "Le rayon des vivres",
+   "groupe": "porter",
+   "unite": "km",
+   "definition": "distance qu'une troupe fait avant d'avoir mange ce qu'elle porte",
+   "formule": "jours de vivres portes x 11 km ; x4 si les betes mangent l'herbe et suivent",
+   "valeurs": {
+    "reperes": [
+     "betes de somme sans fourrage : 8 a 10 jours [resume, Engels]",
+     "armee azteque : environ 8 jours [resume, Hassig]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 60,
+     "Village d'ignames, foret d'Afrique (1700)": 60,
+     "Sumer, Ur III (-2050)": 250,
+     "Egypte, Ancien Empire (-2500)": 300,
+     "Athenes (-430)": 250,
+     "Rome (100)": 700,
+     "Chine des Han (100)": 350,
+     "France (1100)": 160,
+     "Mongols (1250)": 1500,
+     "Incas (1500)": 250,
+     "Mexicas (1500)": 170,
+     "Angleterre (1700)": 500,
+     "Haudenosaunee (1600)": 160,
+     "Hawaii (1778)": 200,
+     "Japon (1720)": 300,
+     "Venise (1400)": 900,
+     "Islande (1000)": 100,
+     "Angkor (1150)": 300
+    }
+   },
+   "deplace": "la taille tenue par la force, la longueur des guerres",
+   "source": [
+    "betes de somme sans fourrage : 8 a 10 jours [resume, Engels]",
+    "armee azteque : environ 8 jours [resume, Hassig]"
+   ],
+   "confiance": "forte",
+   "niveau": "coeur"
+  },
+  {
+   "id": "vitesse_nouvelle",
+   "nom": "La vitesse d'une vraie nouvelle",
+   "groupe": "dire",
+   "unite": "km par jour",
+   "definition": "vitesse du meilleur moyen qui porte assez de mots",
+   "formule": "moyen qui maximise vitesse x min(1 ; (mots/100)^1,5)",
+   "valeurs": {
+    "reperes": [
+     "coureurs incas : environ 240 [resume]",
+     "relais mongol : 200 a 300 [resume]",
+     "poste romaine : environ 80 [resume]",
+     "Chappe : Strasbourg-Paris en 2 heures [resume]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 40,
+     "Village d'ignames, foret d'Afrique (1700)": 35,
+     "Sumer, Ur III (-2050)": 40,
+     "Egypte, Ancien Empire (-2500)": 60,
+     "Athenes (-430)": 50,
+     "Rome (100)": 80,
+     "Chine des Han (100)": 90,
+     "France (1100)": 45,
+     "Mongols (1250)": 250,
+     "Incas (1500)": 240,
+     "Mexicas (1500)": 120,
+     "Angleterre (1700)": 120,
+     "Haudenosaunee (1600)": 100,
+     "Hawaii (1778)": 60,
+     "Japon (1720)": 150,
+     "Venise (1400)": 100,
+     "Islande (1000)": 40,
+     "Angkor (1150)": 60
+    }
+   },
+   "deplace": "la taille gouvernee sans delegue",
+   "source": [
+    "coureurs incas : environ 240 [resume]",
+    "relais mongol : 200 a 300 [resume]",
+    "poste romaine : environ 80 [resume]",
+    "Chappe : Strasbourg-Paris en 2 heures [resume]"
+   ],
+   "confiance": "forte",
+   "niveau": "coeur"
+  },
+  {
+   "id": "mots_nouvelle",
+   "nom": "Les mots par nouvelle",
+   "groupe": "dire",
+   "unite": "mots",
+   "definition": "combien de mots passent en un message",
+   "formule": "donnee du procede",
+   "valeurs": {
+    "reperes": [
+     "balises byzantines : 12 messages convenus [resume]",
+     "lettre : des centaines [ordre]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 80,
+     "Village d'ignames, foret d'Afrique (1700)": 80,
+     "Sumer, Ur III (-2050)": 500,
+     "Egypte, Ancien Empire (-2500)": 500,
+     "Athenes (-430)": 1000,
+     "Rome (100)": 2000,
+     "Chine des Han (100)": 1500,
+     "France (1100)": 500,
+     "Mongols (1250)": 300,
+     "Incas (1500)": 150,
+     "Mexicas (1500)": 200,
+     "Angleterre (1700)": 3000,
+     "Haudenosaunee (1600)": 100,
+     "Hawaii (1778)": 100,
+     "Japon (1720)": 2000,
+     "Venise (1400)": 3000,
+     "Islande (1000)": 200,
+     "Angkor (1150)": 500
+    }
+   },
+   "deplace": "decide si un signal vaut un ordre",
+   "source": [
+    "balises byzantines : 12 messages convenus [resume]",
+    "lettre : des centaines [ordre]"
+   ],
+   "confiance": "forte",
+   "niveau": "facultative"
+  },
+  {
+   "id": "vitesse_alerte",
+   "nom": "La vitesse de l'alerte",
+   "groupe": "dire",
+   "unite": "km par jour",
+   "definition": "vitesse d'un seul mot : ils arrivent",
+   "formule": "maximum des vitesses, sans regarder le nombre de mots",
+   "valeurs": {
+    "reperes": [
+     "balises byzantines : 720 km en moins d'une heure [resume]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 40,
+     "Village d'ignames, foret d'Afrique (1700)": 45,
+     "Sumer, Ur III (-2050)": 60,
+     "Egypte, Ancien Empire (-2500)": 70,
+     "Athenes (-430)": 90,
+     "Rome (100)": 90,
+     "Chine des Han (100)": 150,
+     "France (1100)": 60,
+     "Mongols (1250)": 250,
+     "Incas (1500)": 240,
+     "Mexicas (1500)": 120,
+     "Angleterre (1700)": 250,
+     "Haudenosaunee (1600)": 100,
+     "Hawaii (1778)": 60,
+     "Japon (1720)": 200,
+     "Venise (1400)": 150,
+     "Islande (1000)": 40,
+     "Angkor (1150)": 70
+    }
+   },
+   "deplace": "les bras reunis en un jour, donc le pillage",
+   "source": [
+    "balises byzantines : 720 km en moins d'une heure [resume]"
+   ],
+   "confiance": "forte",
+   "niveau": "coeur"
+  },
+  {
+   "id": "prix_combattant",
+   "nom": "Le prix d'un combattant",
+   "groupe": "se battre",
+   "unite": "journees de travail",
+   "definition": "arme, protection, monture",
+   "formule": "somme des pieces de l'equipement le plus efficace pour le groupe",
+   "valeurs": {
+    "reperes": [
+     "hoplite : 30 drachmes, un mois de salaire (decret du VIe siecle) [resume]",
+     "cavalier franc complet : environ 23 boeufs [resume, Lex Ribuaria]",
+     "haubert : 75 jours et plus [resume]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 3,
+     "Village d'ignames, foret d'Afrique (1700)": 8,
+     "Sumer, Ur III (-2050)": 15,
+     "Egypte, Ancien Empire (-2500)": 12,
+     "Athenes (-430)": 45,
+     "Rome (100)": 60,
+     "Chine des Han (100)": 20,
+     "France (1100)": 450,
+     "Mongols (1250)": 70,
+     "Incas (1500)": 12,
+     "Mexicas (1500)": 15,
+     "Angleterre (1700)": 20,
+     "Haudenosaunee (1600)": 5,
+     "Hawaii (1778)": 10,
+     "Japon (1720)": 40,
+     "Venise (1400)": 40,
+     "Islande (1000)": 60,
+     "Angkor (1150)": 15
+    }
+   },
+   "deplace": "qui se bat, donc qui parle",
+   "source": [
+    "hoplite : 30 drachmes, un mois de salaire (decret du VIe siecle) [resume]",
+    "cavalier franc complet : environ 23 boeufs [resume, Lex Ribuaria]",
+    "haubert : 75 jours et plus [resume]"
+   ],
+   "confiance": "forte",
+   "niveau": "conseillee"
+  },
+  {
+   "id": "annees_combattant",
+   "nom": "Les annees pour former un combattant",
+   "groupe": "se battre",
+   "unite": "annees",
+   "definition": "temps pris au travail pour savoir se battre",
+   "formule": "donnee du procede ; comptee 250 journees par an",
+   "valeurs": {
+    "reperes": [
+     "pique ou mousquet : quelques semaines a mois [memoire]",
+     "arc long, cavalier lourd : des annees [memoire]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 0.2,
+     "Village d'ignames, foret d'Afrique (1700)": 0.3,
+     "Sumer, Ur III (-2050)": 0.3,
+     "Egypte, Ancien Empire (-2500)": 0.3,
+     "Athenes (-430)": 0.05,
+     "Rome (100)": 0.6,
+     "Chine des Han (100)": 0.3,
+     "France (1100)": 8,
+     "Mongols (1250)": 0.1,
+     "Incas (1500)": 0.3,
+     "Mexicas (1500)": 0.3,
+     "Angleterre (1700)": 0.15,
+     "Haudenosaunee (1600)": 0.3,
+     "Hawaii (1778)": 0.5,
+     "Japon (1720)": 5,
+     "Venise (1400)": 0.5,
+     "Islande (1000)": 0.4,
+     "Angkor (1150)": 0.3
+    }
+   },
+   "deplace": "soldats de metier ou peuple en armes",
+   "source": [
+    "pique ou mousquet : quelques semaines a mois [memoire]",
+    "arc long, cavalier lourd : des annees [memoire]"
+   ],
+   "confiance": "forte",
+   "niveau": "facultative"
+  },
+  {
+   "id": "avantage_nombre",
+   "nom": "Ce que vaut le nombre",
+   "groupe": "se battre",
+   "unite": "1 (corps a corps) a 2 (feu)",
+   "definition": "exposant : deux fois plus de bras donnent 2 ou 4 fois plus de force",
+   "formule": "part des combattants qui peuvent frapper en meme temps",
+   "valeurs": {
+    "reperes": [
+     "Lanchester 1916 : 1 au corps a corps, 2 au tir [memoire] ; discute sur les batailles reelles"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 1.0,
+     "Village d'ignames, foret d'Afrique (1700)": 1.0,
+     "Sumer, Ur III (-2050)": 1.1,
+     "Egypte, Ancien Empire (-2500)": 1.0,
+     "Athenes (-430)": 1.3,
+     "Rome (100)": 1.1,
+     "Chine des Han (100)": 1.5,
+     "France (1100)": 0.9,
+     "Mongols (1250)": 1.4,
+     "Incas (1500)": 1.1,
+     "Mexicas (1500)": 1.0,
+     "Angleterre (1700)": 1.7,
+     "Haudenosaunee (1600)": 1.0,
+     "Hawaii (1778)": 1.0,
+     "Japon (1720)": 1.5,
+     "Venise (1400)": 1.3,
+     "Islande (1000)": 1.0,
+     "Angkor (1150)": 1.1
+    }
+   },
+   "deplace": "armees de masse ou d'elite, conseils",
+   "source": [
+    "Lanchester 1916 : 1 au corps a corps, 2 au tir [memoire] ; discute sur les batailles reelles"
+   ],
+   "confiance": "moyenne",
+   "niveau": "facultative"
+  },
+  {
+   "id": "mur_contre_assaut",
+   "nom": "Le mur contre l'assaut",
+   "groupe": "se battre",
+   "unite": "rapport des couts",
+   "definition": "ce que l'attaquant paie pour un mur, divise par ce que le mur a coute",
+   "formule": "tenue du mur / (prix du mur x force des outils d'ouverture x sape)",
+   "valeurs": {
+    "reperes": [
+     "Caernarfon : 20 000 a 25 000 livres [resume]",
+     "Mongols contre villes murees : moins de 1 avec ingenieurs [ordre]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 1,
+     "Village d'ignames, foret d'Afrique (1700)": 2,
+     "Sumer, Ur III (-2050)": 4,
+     "Egypte, Ancien Empire (-2500)": 2,
+     "Athenes (-430)": 6,
+     "Rome (100)": 1.5,
+     "Chine des Han (100)": 2.5,
+     "France (1100)": 8,
+     "Mongols (1250)": 0.6,
+     "Incas (1500)": 2,
+     "Mexicas (1500)": 3,
+     "Angleterre (1700)": 3,
+     "Haudenosaunee (1600)": 2,
+     "Hawaii (1778)": 1.2,
+     "Japon (1720)": 3,
+     "Venise (1400)": 8,
+     "Islande (1000)": 1.5,
+     "Angkor (1150)": 2
+    }
+   },
+   "deplace": "beaucoup de petits Etats, ou peu de grands",
+   "source": [
+    "Caernarfon : 20 000 a 25 000 livres [resume]",
+    "Mongols contre villes murees : moins de 1 avec ingenieurs [ordre]"
+   ],
+   "confiance": "moyenne",
+   "niveau": "coeur"
+  },
+  {
+   "id": "mise_decisive",
+   "nom": "La mise de la force decisive",
+   "groupe": "se battre",
+   "unite": "journees de travail",
+   "definition": "prix du plus petit outil de guerre qui change une bataille (train de siege, flotte, elephants)",
+   "formule": "mise de fonds du meilleur moyen d'ouverture",
+   "valeurs": {
+    "reperes": [
+     "l'argent decide plus de batailles apres 1650 (374 batailles) [resume, Gennaioli et Voth 2015]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 10,
+     "Village d'ignames, foret d'Afrique (1700)": 500,
+     "Sumer, Ur III (-2050)": 30000,
+     "Egypte, Ancien Empire (-2500)": 40000,
+     "Athenes (-430)": 60000,
+     "Rome (100)": 300000,
+     "Chine des Han (100)": 200000,
+     "France (1100)": 100000,
+     "Mongols (1250)": 60000,
+     "Incas (1500)": 60000,
+     "Mexicas (1500)": 30000,
+     "Angleterre (1700)": 2000000,
+     "Haudenosaunee (1600)": 500,
+     "Hawaii (1778)": 10000,
+     "Japon (1720)": 400000,
+     "Venise (1400)": 150000,
+     "Islande (1000)": 1000,
+     "Angkor (1150)": 150000
+    }
+   },
+   "deplace": "la taille minimale d'un Etat qui reste libre",
+   "source": [
+    "l'argent decide plus de batailles apres 1650 (374 batailles) [resume, Gennaioli et Voth 2015]"
+   ],
+   "confiance": "moyenne",
+   "niveau": "coeur"
+  },
+  {
+   "id": "atelier_min",
+   "nom": "Le plus petit atelier qui marche",
+   "groupe": "ouvrer",
+   "unite": "personnes",
+   "definition": "nombre de gens sans lesquels le procede ne tourne pas",
+   "formule": "maximum sur les metiers qui pesent plus de 2 % du travail",
+   "valeurs": {
+    "reperes": [
+     "potier : 1 ; four a fer : 5 a 10 ; filature hydraulique : 100 et plus [ordre]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 1,
+     "Village d'ignames, foret d'Afrique (1700)": 2,
+     "Sumer, Ur III (-2050)": 60,
+     "Egypte, Ancien Empire (-2500)": 60,
+     "Athenes (-430)": 30,
+     "Rome (100)": 60,
+     "Chine des Han (100)": 40,
+     "France (1100)": 8,
+     "Mongols (1250)": 3,
+     "Incas (1500)": 60,
+     "Mexicas (1500)": 25,
+     "Angleterre (1700)": 60,
+     "Haudenosaunee (1600)": 1,
+     "Hawaii (1778)": 10,
+     "Japon (1720)": 8,
+     "Venise (1400)": 500,
+     "Islande (1000)": 1,
+     "Angkor (1150)": 40
+    }
+   },
+   "deplace": "le maitre d'atelier, le salariat",
+   "source": [
+    "potier : 1 ; four a fer : 5 a 10 ; filature hydraulique : 100 et plus [ordre]"
+   ],
+   "confiance": "moyenne",
+   "niveau": "facultative"
+  },
+  {
+   "id": "outil_par_tete",
+   "nom": "L'outil par tete",
+   "groupe": "ouvrer",
+   "unite": "journees de travail",
+   "definition": "valeur des outils, betes et machines par actif",
+   "formule": "moyenne ponderee des metiers",
+   "valeurs": {
+    "reperes": [
+     "richesse materielle transmise de 0,36 a 0,67 chez eleveurs et agriculteurs [lu, Borgerhoff Mulder et al. 2009]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 3,
+     "Village d'ignames, foret d'Afrique (1700)": 8,
+     "Sumer, Ur III (-2050)": 40,
+     "Egypte, Ancien Empire (-2500)": 40,
+     "Athenes (-430)": 70,
+     "Rome (100)": 90,
+     "Chine des Han (100)": 70,
+     "France (1100)": 110,
+     "Mongols (1250)": 160,
+     "Incas (1500)": 20,
+     "Mexicas (1500)": 15,
+     "Angleterre (1700)": 180,
+     "Haudenosaunee (1600)": 8,
+     "Hawaii (1778)": 25,
+     "Japon (1720)": 40,
+     "Venise (1400)": 120,
+     "Islande (1000)": 120,
+     "Angkor (1150)": 45
+    }
+   },
+   "deplace": "l'heritage, l'ecart entre riches et pauvres, la lignee",
+   "source": [
+    "richesse materielle transmise de 0,36 a 0,67 chez eleveurs et agriculteurs [lu, Borgerhoff Mulder et al. 2009]"
+   ],
+   "confiance": "forte",
+   "niveau": "conseillee"
+  },
+  {
+   "id": "savoir_a_porter",
+   "nom": "Le savoir a porter",
+   "groupe": "ouvrer",
+   "unite": "annees d'apprentissage",
+   "definition": "annees qu'il faudrait pour rapprendre tous les metiers en usage",
+   "formule": "somme des apprentissages ; chaque nouveau procede ajoute les siens",
+   "valeurs": {
+    "reperes": [
+     "scribe mesopotamien : environ 12 ans d'ecole [resume]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 20,
+     "Village d'ignames, foret d'Afrique (1700)": 50,
+     "Sumer, Ur III (-2050)": 400,
+     "Egypte, Ancien Empire (-2500)": 350,
+     "Athenes (-430)": 900,
+     "Rome (100)": 1300,
+     "Chine des Han (100)": 1200,
+     "France (1100)": 700,
+     "Mongols (1250)": 250,
+     "Incas (1500)": 400,
+     "Mexicas (1500)": 450,
+     "Angleterre (1700)": 3000,
+     "Haudenosaunee (1600)": 60,
+     "Hawaii (1778)": 120,
+     "Japon (1720)": 1800,
+     "Venise (1400)": 2000,
+     "Islande (1000)": 150,
+     "Angkor (1150)": 500
+    }
+   },
+   "deplace": "la perte des techniques quand les gens manquent",
+   "source": [
+    "scribe mesopotamien : environ 12 ans d'ecole [resume]"
+   ],
+   "confiance": "moyenne",
+   "niveau": "conseillee"
+  },
+  {
+   "id": "qui_peut_faire",
+   "nom": "Le travail que tous peuvent faire",
+   "groupe": "ouvrer",
+   "unite": "part, 0 a 1",
+   "definition": "part du travail compatible avec un petit enfant et sans grande force",
+   "formule": "1 - (0,55 x force des champs + 0,45 x force des metiers)",
+   "valeurs": {
+    "reperes": [
+     "charrue : participation des femmes aux champs environ un ecart-type plus bas [lu, Alesina, Giuliano, Nunn]",
+     "185 societes et leurs metiers [memoire, Murdock et Provost 1973]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 0.7,
+     "Village d'ignames, foret d'Afrique (1700)": 0.6,
+     "Sumer, Ur III (-2050)": 0.45,
+     "Egypte, Ancien Empire (-2500)": 0.45,
+     "Athenes (-430)": 0.42,
+     "Rome (100)": 0.42,
+     "Chine des Han (100)": 0.42,
+     "France (1100)": 0.38,
+     "Mongols (1250)": 0.45,
+     "Incas (1500)": 0.55,
+     "Mexicas (1500)": 0.55,
+     "Angleterre (1700)": 0.45,
+     "Haudenosaunee (1600)": 0.75,
+     "Hawaii (1778)": 0.5,
+     "Japon (1720)": 0.55,
+     "Venise (1400)": 0.45,
+     "Islande (1000)": 0.5,
+     "Angkor (1150)": 0.55
+    }
+   },
+   "deplace": "le rang des femmes, la lignee, la dot",
+   "source": [
+    "charrue : participation des femmes aux champs environ un ecart-type plus bas [lu, Alesina, Giuliano, Nunn]",
+    "185 societes et leurs metiers [memoire, Murdock et Provost 1973]"
+   ],
+   "confiance": "forte",
+   "niveau": "conseillee"
+  },
+  {
+   "id": "travail_visible",
+   "nom": "Le travail qui se surveille",
+   "groupe": "ouvrer",
+   "unite": "personnes par surveillant",
+   "definition": "combien de travailleurs un seul regard tient",
+   "formule": "moyenne ponderee des metiers ; un canal se surveille, un verger non",
+   "valeurs": {
+    "reperes": [
+     "travail d'effort contre travail de soin [resume, Fenoaltea 1984]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 1,
+     "Village d'ignames, foret d'Afrique (1700)": 2,
+     "Sumer, Ur III (-2050)": 20,
+     "Egypte, Ancien Empire (-2500)": 18,
+     "Athenes (-430)": 8,
+     "Rome (100)": 10,
+     "Chine des Han (100)": 10,
+     "France (1100)": 6,
+     "Mongols (1250)": 3,
+     "Incas (1500)": 25,
+     "Mexicas (1500)": 8,
+     "Angleterre (1700)": 7,
+     "Haudenosaunee (1600)": 2,
+     "Hawaii (1778)": 15,
+     "Japon (1720)": 5,
+     "Venise (1400)": 8,
+     "Islande (1000)": 3,
+     "Angkor (1150)": 20
+    }
+   },
+   "deplace": "la corvee, le travail force",
+   "source": [
+    "travail d'effort contre travail de soin [resume, Fenoaltea 1984]"
+   ],
+   "confiance": "moyenne",
+   "niveau": "facultative"
+  },
+  {
+   "id": "force_par_tete",
+   "nom": "La force par tete",
+   "groupe": "ouvrer",
+   "unite": "kcal par jour",
+   "definition": "energie captee par personne : nourriture, feu, betes, eau, vent",
+   "formule": "somme",
+   "valeurs": {
+    "reperes": [
+     "Occident : 4 000 (-14000), 12 000 (-3000), 31 000 (an 1), 38 000 (1800), 230 000 (2000) [lu, Morris 2010 ; tres discute]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 4500,
+     "Village d'ignames, foret d'Afrique (1700)": 9000,
+     "Sumer, Ur III (-2050)": 15000,
+     "Egypte, Ancien Empire (-2500)": 14000,
+     "Athenes (-430)": 20000,
+     "Rome (100)": 25000,
+     "Chine des Han (100)": 20000,
+     "France (1100)": 20000,
+     "Mongols (1250)": 12000,
+     "Incas (1500)": 10000,
+     "Mexicas (1500)": 12000,
+     "Angleterre (1700)": 32000,
+     "Haudenosaunee (1600)": 8000,
+     "Hawaii (1778)": 8000,
+     "Japon (1720)": 17000,
+     "Venise (1400)": 24000,
+     "Islande (1000)": 14000,
+     "Angkor (1150)": 13000
+    }
+   },
+   "deplace": "peu de chose ici : candidate a l'abandon",
+   "source": [
+    "Occident : 4 000 (-14000), 12 000 (-3000), 31 000 (an 1), 38 000 (1800), 230 000 (2000) [lu, Morris 2010 ; tres discute]"
+   ],
+   "confiance": "faible",
+   "niveau": "facultative"
+  },
+  {
+   "id": "gisement_rare",
+   "nom": "Le gisement rare",
+   "groupe": "ouvrer",
+   "unite": "0 a 1",
+   "definition": "part de l'equipement vital qui vient d'un endroit que l'on peut tenir",
+   "formule": "rarete du gisement, corrigee par le cout de creuser",
+   "valeurs": {
+    "reperes": [
+     "etain du bronze : gisements tres rares [memoire]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 0.0,
+     "Village d'ignames, foret d'Afrique (1700)": 0.3,
+     "Sumer, Ur III (-2050)": 0.7,
+     "Egypte, Ancien Empire (-2500)": 0.4,
+     "Athenes (-430)": 0.6,
+     "Rome (100)": 0.5,
+     "Chine des Han (100)": 0.4,
+     "France (1100)": 0.2,
+     "Mongols (1250)": 0.4,
+     "Incas (1500)": 0.3,
+     "Mexicas (1500)": 0.6,
+     "Angleterre (1700)": 0.3,
+     "Haudenosaunee (1600)": 0.1,
+     "Hawaii (1778)": 0.2,
+     "Japon (1720)": 0.2,
+     "Venise (1400)": 0.5,
+     "Islande (1000)": 0.6,
+     "Angkor (1150)": 0.3
+    }
+   },
+   "deplace": "les rois qui tiennent une route",
+   "source": [
+    "etain du bronze : gisements tres rares [memoire]"
+   ],
+   "confiance": "moyenne",
+   "niveau": "facultative"
+  },
+  {
+   "id": "prix_noter",
+   "nom": "Le prix de noter",
+   "groupe": "dire",
+   "unite": "journees",
+   "definition": "journees pour garder 1 000 comptes un an, sans erreur",
+   "formule": "temps d'ecriture + support + formation du scribe",
+   "valeurs": {
+    "reperes": [
+     "memoire et entailles : 90 a 200 [ordre]",
+     "tablette : 15 a 25 [ordre]",
+     "papier et encre : 3 a 6 [ordre]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 200,
+     "Village d'ignames, foret d'Afrique (1700)": 150,
+     "Sumer, Ur III (-2050)": 15,
+     "Egypte, Ancien Empire (-2500)": 8,
+     "Athenes (-430)": 8,
+     "Rome (100)": 6,
+     "Chine des Han (100)": 6,
+     "France (1100)": 25,
+     "Mongols (1250)": 40,
+     "Incas (1500)": 20,
+     "Mexicas (1500)": 25,
+     "Angleterre (1700)": 4,
+     "Haudenosaunee (1600)": 100,
+     "Hawaii (1778)": 100,
+     "Japon (1720)": 4,
+     "Venise (1400)": 3,
+     "Islande (1000)": 60,
+     "Angkor (1150)": 20
+    }
+   },
+   "deplace": "l'impot, l'Etat sans delegue",
+   "source": [
+    "memoire et entailles : 90 a 200 [ordre]",
+    "tablette : 15 a 25 [ordre]",
+    "papier et encre : 3 a 6 [ordre]"
+   ],
+   "confiance": "moyenne",
+   "niveau": "coeur"
+  },
+  {
+   "id": "prix_copie",
+   "nom": "Le prix d'une copie",
+   "groupe": "dire",
+   "unite": "journees par livre",
+   "definition": "journees pour refaire un livre de 200 pages",
+   "formule": "ecriture ou presse + support",
+   "valeurs": {
+    "reperes": [
+     "copie a la main : 40 a 60 [ordre]",
+     "presse vers 1700 : environ 1 [ordre]",
+     "livres : doublement en 43 ans au lieu de 104 [resume, AI Impacts]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 200,
+     "Village d'ignames, foret d'Afrique (1700)": 200,
+     "Sumer, Ur III (-2050)": 20,
+     "Egypte, Ancien Empire (-2500)": 12,
+     "Athenes (-430)": 7,
+     "Rome (100)": 6,
+     "Chine des Han (100)": 10,
+     "France (1100)": 45,
+     "Mongols (1250)": 60,
+     "Incas (1500)": 200,
+     "Mexicas (1500)": 40,
+     "Angleterre (1700)": 1.2,
+     "Haudenosaunee (1600)": 200,
+     "Hawaii (1778)": 200,
+     "Japon (1720)": 1.0,
+     "Venise (1400)": 20,
+     "Islande (1000)": 80,
+     "Angkor (1150)": 40
+    }
+   },
+   "deplace": "lecteurs, idees rivales, science",
+   "source": [
+    "copie a la main : 40 a 60 [ordre]",
+    "presse vers 1700 : environ 1 [ordre]",
+    "livres : doublement en 43 ans au lieu de 104 [resume, AI Impacts]"
+   ],
+   "confiance": "forte",
+   "niveau": "conseillee"
+  },
+  {
+   "id": "temps_lire",
+   "nom": "Le temps pour apprendre a lire",
+   "groupe": "dire",
+   "unite": "journees",
+   "definition": "journees d'etude jusqu'a la lecture utile",
+   "formule": "nombre de signes a savoir",
+   "valeurs": {
+    "reperes": [
+     "alphabet : 200 a 300 [ordre]",
+     "mille signes et plus : 1 200 a 3 000 [ordre]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 3000,
+     "Village d'ignames, foret d'Afrique (1700)": 3000,
+     "Sumer, Ur III (-2050)": 3000,
+     "Egypte, Ancien Empire (-2500)": 2500,
+     "Athenes (-430)": 250,
+     "Rome (100)": 250,
+     "Chine des Han (100)": 1200,
+     "France (1100)": 300,
+     "Mongols (1250)": 400,
+     "Incas (1500)": 2000,
+     "Mexicas (1500)": 2000,
+     "Angleterre (1700)": 250,
+     "Haudenosaunee (1600)": 3000,
+     "Hawaii (1778)": 3000,
+     "Japon (1720)": 900,
+     "Venise (1400)": 250,
+     "Islande (1000)": 300,
+     "Angkor (1150)": 1500
+    }
+   },
+   "deplace": "qui lit",
+   "source": [
+    "alphabet : 200 a 300 [ordre]",
+    "mille signes et plus : 1 200 a 3 000 [ordre]"
+   ],
+   "confiance": "moyenne",
+   "niveau": "facultative"
+  },
+  {
+   "id": "precision_mesure",
+   "nom": "La finesse des mesures",
+   "groupe": "ouvrer",
+   "unite": "erreur relative",
+   "definition": "erreur ordinaire de la meilleure mesure courante",
+   "formule": "erreur du meilleur instrument repandu",
+   "valeurs": {
+    "reperes": [
+     "pas et panier : 0,10 a 0,20 [ordre]",
+     "balance antique : 0,01 a 0,05 [ordre]",
+     "2 274 poids anciens : des normes nees des marchands, sans Etat [resume, Ialongo 2021]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 0.2,
+     "Village d'ignames, foret d'Afrique (1700)": 0.1,
+     "Sumer, Ur III (-2050)": 0.04,
+     "Egypte, Ancien Empire (-2500)": 0.03,
+     "Athenes (-430)": 0.02,
+     "Rome (100)": 0.02,
+     "Chine des Han (100)": 0.02,
+     "France (1100)": 0.05,
+     "Mongols (1250)": 0.08,
+     "Incas (1500)": 0.05,
+     "Mexicas (1500)": 0.05,
+     "Angleterre (1700)": 0.002,
+     "Haudenosaunee (1600)": 0.15,
+     "Hawaii (1778)": 0.1,
+     "Japon (1720)": 0.02,
+     "Venise (1400)": 0.01,
+     "Islande (1000)": 0.08,
+     "Angkor (1150)": 0.03
+    }
+   },
+   "deplace": "la science, la crainte de ce qu'on ne comprend pas",
+   "source": [
+    "pas et panier : 0,10 a 0,20 [ordre]",
+    "balance antique : 0,01 a 0,05 [ordre]",
+    "2 274 poids anciens : des normes nees des marchands, sans Etat [resume, Ialongo 2021]"
+   ],
+   "confiance": "moyenne",
+   "niveau": "facultative"
+  },
+  {
+   "id": "prix_verifier",
+   "nom": "Le prix de la confiance",
+   "groupe": "echanger",
+   "unite": "part de la valeur",
+   "definition": "ce que coute de verifier l'honnetete, le poids, la qualite",
+   "formule": "temps d'epreuve + pertes par fraude",
+   "valeurs": {
+    "reperes": [
+     "inconnus sans temoin : 0,10 a 0,20 [ordre]",
+     "piece frappee et pierre de touche : 0,02 a 0,05 [ordre]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 0.1,
+     "Village d'ignames, foret d'Afrique (1700)": 0.15,
+     "Sumer, Ur III (-2050)": 0.12,
+     "Egypte, Ancien Empire (-2500)": 0.15,
+     "Athenes (-430)": 0.05,
+     "Rome (100)": 0.05,
+     "Chine des Han (100)": 0.07,
+     "France (1100)": 0.1,
+     "Mongols (1250)": 0.1,
+     "Incas (1500)": 0.2,
+     "Mexicas (1500)": 0.1,
+     "Angleterre (1700)": 0.03,
+     "Haudenosaunee (1600)": 0.15,
+     "Hawaii (1778)": 0.15,
+     "Japon (1720)": 0.06,
+     "Venise (1400)": 0.02,
+     "Islande (1000)": 0.12,
+     "Angkor (1150)": 0.15
+    }
+   },
+   "deplace": "marche, monnaie, dette, impot en argent",
+   "source": [
+    "inconnus sans temoin : 0,10 a 0,20 [ordre]",
+    "piece frappee et pierre de touche : 0,02 a 0,05 [ordre]"
+   ],
+   "confiance": "moyenne",
+   "niveau": "coeur"
+  },
+  {
+   "id": "part_ecrite",
+   "nom": "La part du savoir qui est ecrite",
+   "groupe": "dire",
+   "unite": "0 a 1",
+   "definition": "part des gestes qu'un texte ou un dessin suffit a retrouver",
+   "formule": "part des metiers decrits",
+   "valeurs": {
+    "reperes": [
+     "presque nulle avant les traites techniques [ordre]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 0.0,
+     "Village d'ignames, foret d'Afrique (1700)": 0.0,
+     "Sumer, Ur III (-2050)": 0.3,
+     "Egypte, Ancien Empire (-2500)": 0.3,
+     "Athenes (-430)": 0.4,
+     "Rome (100)": 0.45,
+     "Chine des Han (100)": 0.45,
+     "France (1100)": 0.25,
+     "Mongols (1250)": 0.1,
+     "Incas (1500)": 0.15,
+     "Mexicas (1500)": 0.2,
+     "Angleterre (1700)": 0.6,
+     "Haudenosaunee (1600)": 0.0,
+     "Hawaii (1778)": 0.0,
+     "Japon (1720)": 0.5,
+     "Venise (1400)": 0.4,
+     "Islande (1000)": 0.05,
+     "Angkor (1150)": 0.25
+    }
+   },
+   "deplace": "la perte et la renaissance",
+   "source": [
+    "presque nulle avant les traites techniques [ordre]"
+   ],
+   "confiance": "faible",
+   "niveau": "facultative"
+  },
+  {
+   "id": "eau_sale",
+   "nom": "L'eau sale",
+   "groupe": "vivre",
+   "unite": "0 a 1",
+   "definition": "part des gens qui boivent une eau souillee",
+   "formule": "meilleur moyen de boire en usage",
+   "valeurs": {
+    "reperes": [
+     "villes anciennes : tres haut ; mort des villes superieure aux naissances [memoire]",
+     "moringa : 90 a 99,99 % de bacteries en moins, en laboratoire [resume]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 0.15,
+     "Village d'ignames, foret d'Afrique (1700)": 0.4,
+     "Sumer, Ur III (-2050)": 0.7,
+     "Egypte, Ancien Empire (-2500)": 0.6,
+     "Athenes (-430)": 0.7,
+     "Rome (100)": 0.75,
+     "Chine des Han (100)": 0.6,
+     "France (1100)": 0.55,
+     "Mongols (1250)": 0.2,
+     "Incas (1500)": 0.3,
+     "Mexicas (1500)": 0.3,
+     "Angleterre (1700)": 0.8,
+     "Haudenosaunee (1600)": 0.25,
+     "Hawaii (1778)": 0.2,
+     "Japon (1720)": 0.45,
+     "Venise (1400)": 0.7,
+     "Islande (1000)": 0.3,
+     "Angkor (1150)": 0.5
+    }
+   },
+   "deplace": "la ville qui mange ses gens, la croissance",
+   "source": [
+    "villes anciennes : tres haut ; mort des villes superieure aux naissances [memoire]",
+    "moringa : 90 a 99,99 % de bacteries en moins, en laboratoire [resume]"
+   ],
+   "confiance": "forte",
+   "niveau": "coeur"
+  },
+  {
+   "id": "prix_captif",
+   "nom": "Le prix d'un captif",
+   "groupe": "se battre",
+   "unite": "journees de travail",
+   "definition": "ce que coute de prendre et de garder une personne",
+   "formule": "guerre ou razzia, garde, transport",
+   "valeurs": {
+    "reperes": [
+     "bas pres des frontieres de guerre, haut loin d'elles [memoire]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 2000,
+     "Village d'ignames, foret d'Afrique (1700)": 300,
+     "Sumer, Ur III (-2050)": 300,
+     "Egypte, Ancien Empire (-2500)": 600,
+     "Athenes (-430)": 150,
+     "Rome (100)": 400,
+     "Chine des Han (100)": 900,
+     "France (1100)": 800,
+     "Mongols (1250)": 150,
+     "Incas (1500)": 600,
+     "Mexicas (1500)": 300,
+     "Angleterre (1700)": 2000,
+     "Haudenosaunee (1600)": 300,
+     "Hawaii (1778)": 800,
+     "Japon (1720)": 3000,
+     "Venise (1400)": 600,
+     "Islande (1000)": 300,
+     "Angkor (1150)": 300
+    }
+   },
+   "deplace": "le travail force. Ajoutee APRES l'epreuve",
+   "source": [
+    "bas pres des frontieres de guerre, haut loin d'elles [memoire]"
+   ],
+   "confiance": "faible",
+   "niveau": "facultative"
+  },
+  {
+   "id": "ecart_naissances",
+   "nom": "L'ecart entre naissances",
+   "groupe": "vivre",
+   "unite": "mois",
+   "definition": "mois entre deux naissances",
+   "formule": "allaitement, plus le choix : ecart + part des femmes qui choisissent x (ecart voulu - ecart)",
+   "valeurs": {
+    "reperes": [
+     "!Kung : environ 44 mois [memoire]",
+     "agriculteurs : 30 a 36 [memoire]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 44,
+     "Village d'ignames, foret d'Afrique (1700)": 30,
+     "Sumer, Ur III (-2050)": 30,
+     "Egypte, Ancien Empire (-2500)": 30,
+     "Athenes (-430)": 30,
+     "Rome (100)": 30,
+     "Chine des Han (100)": 30,
+     "France (1100)": 30,
+     "Mongols (1250)": 34,
+     "Incas (1500)": 31,
+     "Mexicas (1500)": 30,
+     "Angleterre (1700)": 34,
+     "Haudenosaunee (1600)": 36,
+     "Hawaii (1778)": 32,
+     "Japon (1720)": 40,
+     "Venise (1400)": 32,
+     "Islande (1000)": 32,
+     "Angkor (1150)": 30
+    }
+   },
+   "deplace": "la croissance, le rang des femmes, le manque de bras",
+   "source": [
+    "!Kung : environ 44 mois [memoire]",
+    "agriculteurs : 30 a 36 [memoire]"
+   ],
+   "confiance": "forte",
+   "niveau": "conseillee"
+  },
+  {
+   "id": "cout_partir",
+   "nom": "Ce que l'on perd en partant",
+   "groupe": "vivre",
+   "unite": "0 a 1",
+   "definition": "part de ses biens et de ses droits qu'une famille laisse si elle s'en va",
+   "formule": "ancrage des cultures + terre amenagee + reserves, moins les terres libres autour",
+   "valeurs": {
+    "reperes": [
+     "vallee fermee : le Nil [resume, Mayoral et Olsson 2024]",
+     "Hawaii et les vallees irriguees [resume]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 0.05,
+     "Village d'ignames, foret d'Afrique (1700)": 0.25,
+     "Sumer, Ur III (-2050)": 0.75,
+     "Egypte, Ancien Empire (-2500)": 0.9,
+     "Athenes (-430)": 0.5,
+     "Rome (100)": 0.65,
+     "Chine des Han (100)": 0.65,
+     "France (1100)": 0.55,
+     "Mongols (1250)": 0.12,
+     "Incas (1500)": 0.7,
+     "Mexicas (1500)": 0.6,
+     "Angleterre (1700)": 0.4,
+     "Haudenosaunee (1600)": 0.15,
+     "Hawaii (1778)": 0.75,
+     "Japon (1720)": 0.8,
+     "Venise (1400)": 0.7,
+     "Islande (1000)": 0.35,
+     "Angkor (1150)": 0.75
+    }
+   },
+   "deplace": "les chefs, l'impot, la fin des conseils",
+   "source": [
+    "vallee fermee : le Nil [resume, Mayoral et Olsson 2024]",
+    "Hawaii et les vallees irriguees [resume]"
+   ],
+   "confiance": "moyenne",
+   "niveau": "coeur"
+  },
+  {
+   "id": "usure_nature",
+   "nom": "L'usure de la nature",
+   "groupe": "vivre",
+   "unite": "prelevement / repousse",
+   "definition": "au-dessus de 1, on mange le capital",
+   "formule": "moyenne des cultures, moins l'effet des terrasses",
+   "valeurs": {
+    "reperes": [
+     "labour : environ 1 mm de sol par an ; nature : 0,1 au plus [resume, Montgomery 2007]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 0.6,
+     "Village d'ignames, foret d'Afrique (1700)": 0.9,
+     "Sumer, Ur III (-2050)": 1.3,
+     "Egypte, Ancien Empire (-2500)": 1.0,
+     "Athenes (-430)": 1.2,
+     "Rome (100)": 1.1,
+     "Chine des Han (100)": 1.1,
+     "France (1100)": 0.9,
+     "Mongols (1250)": 0.9,
+     "Incas (1500)": 0.8,
+     "Mexicas (1500)": 1.1,
+     "Angleterre (1700)": 1.05,
+     "Haudenosaunee (1600)": 1.1,
+     "Hawaii (1778)": 1.0,
+     "Japon (1720)": 1.1,
+     "Venise (1400)": 1.1,
+     "Islande (1000)": 1.3,
+     "Angkor (1150)": 1.1
+    }
+   },
+   "deplace": "le compte a rebours",
+   "source": [
+    "labour : environ 1 mm de sol par an ; nature : 0,1 au plus [resume, Montgomery 2007]"
+   ],
+   "confiance": "forte",
+   "niveau": "conseillee"
+  },
+  {
+   "id": "foule_unie",
+   "nom": "La foule qui entend la meme chose",
+   "groupe": "dire",
+   "unite": "personnes",
+   "definition": "combien de gens vivent le meme moment ensemble",
+   "formule": "portee de la voix ou du lieu",
+   "valeurs": {
+    "reperes": [
+     "theatre d'Epidaure : environ 14 000 [resume]",
+     "petites communautes : rupture vers 127 [resume, Alberti 2014]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 40,
+     "Village d'ignames, foret d'Afrique (1700)": 1500,
+     "Sumer, Ur III (-2050)": 4000,
+     "Egypte, Ancien Empire (-2500)": 4000,
+     "Athenes (-430)": 6000,
+     "Rome (100)": 14000,
+     "Chine des Han (100)": 5000,
+     "France (1100)": 1500,
+     "Mongols (1250)": 3000,
+     "Incas (1500)": 5000,
+     "Mexicas (1500)": 8000,
+     "Angleterre (1700)": 6000,
+     "Haudenosaunee (1600)": 1000,
+     "Hawaii (1778)": 3000,
+     "Japon (1720)": 2000,
+     "Venise (1400)": 4000,
+     "Islande (1000)": 4000,
+     "Angkor (1150)": 5000
+    }
+   },
+   "deplace": "les rites, les idees, les assemblees",
+   "source": [
+    "theatre d'Epidaure : environ 14 000 [resume]",
+    "petites communautes : rupture vers 127 [resume, Alberti 2014]"
+   ],
+   "confiance": "moyenne",
+   "niveau": "conseillee"
+  },
+  {
+   "id": "pire_accident",
+   "nom": "Le pire accident",
+   "groupe": "vivre",
+   "unite": "morts",
+   "definition": "ce que le procede le plus dangereux tue le mauvais jour",
+   "formule": "maximum sur les procedes en usage",
+   "valeurs": {
+    "reperes": [
+     "tabous de la mer plus que de la lagune [resume, Malinowski ; Poggie et Pollnac]"
+    ],
+    "estimations": {
+     "Chasseurs !Kung (1960)": 2,
+     "Village d'ignames, foret d'Afrique (1700)": 5,
+     "Sumer, Ur III (-2050)": 60,
+     "Egypte, Ancien Empire (-2500)": 80,
+     "Athenes (-430)": 60,
+     "Rome (100)": 120,
+     "Chine des Han (100)": 300,
+     "France (1100)": 60,
+     "Mongols (1250)": 20,
+     "Incas (1500)": 60,
+     "Mexicas (1500)": 40,
+     "Angleterre (1700)": 400,
+     "Haudenosaunee (1600)": 5,
+     "Hawaii (1778)": 20,
+     "Japon (1720)": 1000,
+     "Venise (1400)": 1000,
+     "Islande (1000)": 10,
+     "Angkor (1150)": 100
+    }
+   },
+   "deplace": "les interdits, donc ce que l'on ose chercher",
+   "source": [
+    "tabous de la mer plus que de la lagune [resume, Malinowski ; Poggie et Pollnac]"
+   ],
+   "confiance": "faible",
+   "niveau": "conseillee"
+  }
+ ]
+}

@@ -1,0 +1,312 @@
+{
+ "poudre_a_creuser": {
+  "nom": "Une poudre qui ne sert qu'a creuser",
+  "fiche": "bourree dans un trou bouche, elle fend la pierre ; trop lente pour lancer quoi que ce soit",
+  "peuples": [
+   "plateau",
+   "cites"
+  ],
+  "procedes": {
+   "creuser": [
+    {
+     "nom": "trou bourre",
+     "terre": 0.35,
+     "roche": 2.2
+    }
+   ],
+   "danger": [
+    {
+     "nom": "eboulement et trou qui part trop tot",
+     "morts": 150
+    }
+   ]
+  }
+ },
+ "feux_de_crete": {
+  "nom": "Un signal optique avant l'ecriture",
+  "fiche": "des miroirs et des feux de crete en crete ; quatre mots convenus, pas un de plus",
+  "peuples": [
+   "fleuve",
+   "plateau"
+  ],
+  "procedes": {
+   "dire": [
+    {
+     "nom": "miroir et feu",
+     "vitesse": 2500,
+     "mots": 4
+    }
+   ]
+  }
+ },
+ "langue_des_feux": {
+  "nom": "Le meme signal, quand il devient une langue",
+  "fiche": "soixante gestes appris : on dit une phrase entiere",
+  "peuples": [
+   "fleuve",
+   "plateau"
+  ],
+  "procedes": {
+   "dire": [
+    {
+     "nom": "bras et miroirs",
+     "vitesse": 1500,
+     "mots": 60
+    }
+   ]
+  }
+ },
+ "toile_impermeable": {
+  "nom": "Un tissu impermeable avant la roue",
+  "fiche": "une seve cuite sur une toile : ni pluie ni eau ne passent",
+  "peuples": [
+   "collines",
+   "fleuve"
+  ],
+  "procedes": {
+   "abriter": [
+    {
+     "nom": "cape et tente",
+     "perdus": 0.07
+    }
+   ],
+   "porter_eau": [
+    {
+     "nom": "coque de toile",
+     "charge": 450,
+     "hommes": 1,
+     "vitesse": 24,
+     "capital": 9
+    }
+   ],
+   "garder": [
+    {
+     "nom": "sac et bache",
+     "sec": 17,
+     "humide": 4
+    }
+   ],
+   "boire": [
+    {
+     "nom": "outre et citerne",
+     "sale": 0.2
+    }
+   ]
+  }
+ },
+ "froid_bon_marche": {
+  "nom": "Un froid bon marche avant le metal",
+  "fiche": "geler la nuit, secher le jour : une racine d'eau devient legere et tient trois ans",
+  "peuples": [
+   "plateau",
+   "collines"
+  ],
+  "procedes": {
+   "garder": [
+    {
+     "nom": "geler et secher",
+     "sec": 36,
+     "humide": 30,
+     "seche": true
+    }
+   ]
+  }
+ },
+ "plante_des_naissances": {
+  "nom": "Une plante qui choisit les naissances, avant l'Etat",
+  "fiche": "une tisane sure ; les femmes la cultivent",
+  "peuples": [
+   "collines",
+   "fleuve"
+  ],
+  "procedes": {
+   "espacer": [
+    {
+     "nom": "tisane",
+     "ecart": 99,
+     "choix": 0.85,
+     "ecart_voulu": 52
+    }
+   ]
+  }
+ },
+ "marque_infalsifiable": {
+  "nom": "Une marque que personne ne peut imiter, avant la monnaie",
+  "fiche": "un vernis vivant : chaque souche a son dessin, on le reconnait d'un coup d'oeil",
+  "peuples": [
+   "iles",
+   "fleuve"
+  ],
+  "procedes": {
+   "verifier": [
+    {
+     "nom": "vernis",
+     "prix": 0.02
+    }
+   ],
+   "noter": [
+    {
+     "nom": "jeton marque",
+     "prix": 25
+    }
+   ]
+  }
+ },
+ "fumee_qui_endort": {
+  "nom": "Une fumee qui endort",
+  "fiche": "une nuit de vent faible, et la place dort ; on la prend sans tuer",
+  "peuples": [
+   "iles",
+   "cites"
+  ],
+  "procedes": {
+   "ouvrir": [
+    {
+     "nom": "pots a fumee",
+     "force": 12,
+     "mise": 3000
+    }
+   ],
+   "captif": [
+    {
+     "nom": "prendre des dormeurs",
+     "prix": 45
+    }
+   ],
+   "danger": [
+    {
+     "nom": "le vent tourne",
+     "morts": 300
+    }
+   ]
+  }
+ },
+ "lumiere_froide": {
+  "nom": "Une lumiere qui ne brule pas",
+  "fiche": "un champignon en bocal, qui luit huit heures",
+  "peuples": [
+   "cites",
+   "plateau"
+  ],
+  "procedes": {
+   "eclairer": [
+    {
+     "nom": "bocal",
+     "prix": 0.004
+    }
+   ]
+  }
+ },
+ "grain_sans_saison": {
+  "nom": "Un grain qui murit neuf mois par an",
+  "fiche": "une herbe vivace ; cueilli tendre, il rancit en un mois : on le laisse sur pied",
+  "peuples": [
+   "fleuve",
+   "cites"
+  ],
+  "procedes": {
+   "nourrir": [
+    {
+     "nom": "grain qui murit neuf mois par an",
+     "part": null,
+     "kcal_ha": 2200,
+     "repos": 0.9,
+     "jours_ha": 45,
+     "moisson": 9,
+     "visible": 1,
+     "dense": 3400,
+     "garde": 3,
+     "force": 0.15,
+     "alea": 0.12,
+     "ancre": 0.45,
+     "humide": true,
+     "sol": 0.4
+    }
+   ]
+  }
+ },
+ "voix_portee": {
+  "nom": "Une voix qui porte a huit kilometres",
+  "fiche": "des conques jumelles et des murs courbes ; un crieur parle a une ville entiere",
+  "peuples": [
+   "fleuve",
+   "iles"
+  ],
+  "procedes": {
+   "rassembler": [
+    {
+     "nom": "mur parlant",
+     "foule": 60000
+    }
+   ],
+   "dire": [
+    {
+     "nom": "relais de voix",
+     "vitesse": 700,
+     "mots": 70
+    }
+   ]
+  }
+ },
+ "fil_tres_fort": {
+  "nom": "Un fil cinq fois plus fort que le chanvre, avant le metal",
+  "fiche": "une toile d'araignee que l'on eleve ; arcs, voiles, ponts, machines a cordes",
+  "peuples": [
+   "iles",
+   "collines"
+  ],
+  "procedes": {
+   "frapper": [
+    {
+     "nom": "grand arc et veste de fil",
+     "prix": 30,
+     "annees": 0.6,
+     "nombre": 1.6,
+     "puissance": 1.7
+    }
+   ],
+   "ouvrir": [
+    {
+     "nom": "machine a cordes",
+     "force": 5,
+     "mise": 9000
+    }
+   ],
+   "porter_eau": [
+    {
+     "nom": "grande voile de fil",
+     "charge": 9000,
+     "hommes": 8,
+     "vitesse": 95,
+     "capital": 260
+    }
+   ],
+   "ouvrer": [
+    {
+     "nom": "filature",
+     "part": 0.08,
+     "gens": 3,
+     "outil": 12,
+     "visible": 5,
+     "force": 0.05
+    }
+   ]
+  }
+ },
+ "poudre_a_eau": {
+  "nom": "Une poudre qui lave l'eau",
+  "fiche": "une graine pilee : la boue tombe, et la fievre avec elle",
+  "peuples": [
+   "cites",
+   "fleuve"
+  ],
+  "procedes": {
+   "boire": [
+    {
+     "nom": "eau lavee",
+     "sale": 0.12
+    }
+   ]
+  }
+ }
+}

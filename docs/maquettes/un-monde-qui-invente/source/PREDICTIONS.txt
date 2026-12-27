@@ -1,0 +1,12 @@
+DIX FAITS CHANGES, ET CE QUE J'ATTENDS. Ecrit le 2026-12-27 AVANT de lancer la mesure (mesures_tout.py). Graines 11 a 13,
+jamais regardees avant. Un seul fait change dans un seul pays ; on regarde l'an 6000.
+ 1 Steppe sans chevaux ni chameaux            la Steppe ne se bat plus montee ; Bambou se protege moins contre les cavaliers
+ 2 Bambou sans aucun minerai                  Bambou a moins de metaux, et un feu moins chaud
+ 3 Grand-Fleuve pluvieux (.7 au lieu de .02)  la reserve de grain change de forme
+ 4 Chenes sans riviere                        ce qui fait tourner n'est plus l'eau
+ 5 Chenes sans bois (feu 4 fois plus cher)    un autre combustible au four ou au foyer
+ 6 Bambou seul au monde                       moins d'objets connus, metal plus tard
+ 7 Archipel sans mer (plus d'eau pour porter)  porter sur terre compte plus ; ville plus petite
+ 8 Foret froide chaude (froid .1, chaud .8)   chauffer la maison compte moins ; la viande se garde autrement
+ 9 Volcans sans pluie                         murs ou maisons de terre
+10 Hautes-Terres reliees a Bambou             plus d'objets, plus tot

@@ -1,0 +1,185 @@
+Kora - Un monde qui invente : les techniques naissent du pays, des gens et des voisins
+================================================================================================
+Date : 2026-12-27. Statut : PROPOSITION, avec un moteur qui tourne A PART. Rien n'est code dans le jeu.
+Remplace, pour l'idee, 2026-12-26-le-moteur-d-histoire.txt et l'essai du grenier (branche essai/grenier) : il a
+refuse les deux. La page a explorer et le moteur : docs/maquettes/un-monde-qui-invente/.
+
+0. SES MOTS
+« je veut faire un jeu qui simule l'histoire de maniere realiste et qui selon le contexte varie [...] avoir une
+simulation de l'histoire qui imite pas la reel mais ce qui se passerais dans un contexte different (par exemple les
+arme a feu plus tard ou sous une forme differente si la poudre est invente dans un autre contexte) »
+« j'aimerais eviter les chose ou on doit choisir nous entre l'un ou l'autre c'est pas realiste dans une simulation un
+etat ne choisie pas il s'adapte et adapte ses technique et technologie »
+
+1. CE QUI N'ALLAIT PAS AVANT
+  - Une liste fermee de vraies inventions. Un monde different ne pouvait que les avoir plus tot, plus tard, ou jamais.
+  - Des consequences ecrites a la main, technique par technique. Une chose jamais vue n'avait donc aucun effet.
+  - Un reglage sur nos dates. Le moteur cherchait a retrouver notre histoire.
+  - Des cartes « A ou B ». Un pays n'est pas un joueur devant un menu.
+
+2. L'IDEE EN NEUF PHRASES
+  1. LA NATURE EST LA MEME PARTOUT. 144 matieres avec leurs proprietes (durete, poids, ce qu'elles tiennent, a quel feu
+     elles fondent) et 87 facons d'en changer une en une autre.
+  2. ON VOIT UN PRINCIPE EN FAISANT AUTRE CHOSE. « Le bol qui tourne se creuse tout rond » : seul un potier peut le voir.
+  3. UNE INVENTION EST UN PRINCIPE, REMPLI AVEC CE QUE LE PAYS DONNE : des matieres, des tailles, des tours de main. Ses
+     effets se CALCULENT. Son nom vient apres.
+  4. ON CHANGE UNE SEULE CHOSE A LA FOIS. C'est son idee des generations : chaque version part de la precedente, et
+     l'arc long vient d'arcs de plus en plus longs, s'il y a le bon bois et un ennemi qui le demande.
+  5. LES GENS CHERCHENT LA OU CELA FAIT MAL. Ce mal se calcule : ce que la situation demande, moins ce que l'on sait faire.
+  6. ILS GARDENT CE QUI MARCHE ICI. La meme chose vaut beaucoup dans un pays et rien dans l'autre.
+  7. CELA CHANGE LA SOCIETE par des nombres simples : le prix de l'outil, le temps pour l'apprendre, combien il faut de
+     gens, si on peut le cacher ou le saisir. Ces nombres disent qui se bat, qui commande, qui paie, ce que l'on croit.
+  8. CELA CHANGE AUSSI LES VOISINS. Ils copient avec leurs matieres, ou ils trouvent une reponse. Et tout recommence.
+  9. CELA CHANGE LE SORT DES PEUPLES. Un pays perd une part de sa terre parce qu'il n'a rien contre ce que l'autre porte ;
+     un pouvoir tombe ; une terre s'use ; un metier nait d'un outil et disparait avec lui.
+
+  LE JOUEUR N'A PAS DE CARTE DE TECHNIQUE. Il agit sur la SITUATION, par le jeu ordinaire : ou il s'installe, qui il
+  combat, avec qui il echange, ce qu'il batit, ce qu'il preleve. Son peuple s'adapte, avec du retard et des perdants.
+
+3. LE MOTEUR (a part du jeu, Python, sans pygame)
+  Huit pays inventes, de l'an 0 (des villages qui sement deja) a l'an 8000, par pas de 20 ans. Un monde se calcule en
+  12 secondes environ. Memes graines, meme monde. Aucune date reelle n'a servi au reglage.
+     nature.py        reunit matieres, procedes et principes
+     matieres.py      144 matieres ; procedes.py : 87 procedes
+     schemas_vie.py   les objets de la vie ; schemas_guerre.py : ceux de la guerre ; poudre.py : la poudre en notes de jeu
+     monde.py         voir un principe, essayer, garder, copier, oublier
+     voisins.py       la guerre entre voisins : ce que l'on a en face, ce qui fait mal
+     calcul.py        la societe : 35 grandeurs, et les lois qui les relient a qui commande
+     destin.py        la terre prise ou reprise, les pouvoirs qui tombent, la terre qui s'use, les metiers, ce que l'on accuse
+     tout.py          les huit pays, tout reuni. `tout.py recit GRAINE FIN` raconte un monde.
+  CHAQUE CHANGEMENT DIT SA RAISON, ET ELLE EST CALCULEE. On remet la situation « au milieu », un trait a la fois. Si
+  l'ancien objet redevient le meilleur, ce trait est la raison. Jamais une cause ecrite apres coup. Quand rien
+  n'explique, le moteur dit « on ne sait pas pourquoi ».
+  CE QU'UN OBJET CHANGE SE MESURE AUSSI (tout.py, ce_que_cela_change). Le jour ou un objet l'emporte, on compare le meme
+  pays, le meme jour, avec lui puis avec ce que l'on avait avant, sur 22 nombres. « Charrette tiree par un chameau : porter
+  coute 3,3 fois moins cher, 8 personnes de plus sur cent vivent a la ville. » Aucun effet n'est ecrit par technique.
+  Verifie : cette mesure ne change rien au monde (memes gens, meme histoire, avec et sans elle).
+  LA COLERE A UNE ORIGINE, elle aussi calculee : ce qui a change en trois cents ans, sinon ce qui distingue ce pays des
+  autres. Et « l'ennemi » a un nom : le voisin qui pese le plus, ou les chefs du pays entre eux, avec leur arme.
+
+  LE DESTIN, EN REGLES (destin.py ; aucune ne nomme une technique)
+   - La guerre : ce que l'un sait porter chez l'autre (armes, vivres qui suivent, chefs qui unissent) contre ce que
+     l'autre sait tenir. Une arme ne compte que contre ce qu'elle vise. Au-dela d'un seuil, il perd de la TERRE
+     et des gens, peu a peu. Il se libere quand l'avantage fond, ou quand le pouvoir du vainqueur tombe. Qui peut partir avec ses betes se laisse mal gouverner.
+   - Le pouvoir : la colere, les mauvaises annees, l'ennemi et une terre qui baisse usent un Etat. Quand il tombe, les
+     vieux arrangements sont a refaire, le marche se ferme, et ce que seuls quelques maitres savaient faire se perd.
+   - La terre : trop cultivee ou trop brulee, elle porte moins de gens ; laissee en repos, elle revient lentement.
+   - Les metiers : un objet trop cher ou trop long a apprendre pour une maison fait naitre un metier. Il freine ce qui le
+     remplacerait. S'il perd, ses gens vont a la terre, a la ville ou a la guerre, et la colere monte.
+   - Les idees : apres un malheur, on accuse une chose arrivee juste avant, a tort ou a raison ; elle recule cent ans.
+     Apres une victoire, on honore l'arme qui a gagne, et l'on ne change plus.
+
+4. SON EXEMPLE : LA MEME POUDRE, QUARANTE-HUIT FOIS
+  Un jour, un melange brule au temple avec un grand bruit. Vingt-quatre cas (huit pays ; tot, presque sans metal ; tard, en
+  se battant leger ; tard, en armure), deux tirages chacun, 2 500 ans de suite. La poudre n'est qu'une note de 0 a 5.
+  CE QU'ELLE DEVIENT dans le pays ou elle est nee (ce dont au moins la moitie des gens se servent) :
+     27 suites : la peur ou la fete, et rien d'autre
+     16 suites : ouvrir la roche, sans jamais en faire une arme
+      5 suites : une arme, toujours un tube que l'on porte a la main. Dans 3 autres, quelques-uns seulement en essaient une.
+      0 suite  : le grand canon contre les murs. Trois fois, quelques-uns l'essaient, et presque personne ne les suit.
+  LE MEME PAYS, DEUX TIRAGES : parfois pareil, parfois non, et rarement notre canon de metal.
+     - Bambou, an 3000, sans metal : une fois un tube a main de PIN, porte par la moitie des gens d'armes ; l'autre fois, la
+       peur seulement.
+     - Chenes, an 7000 : une fois un tube a main de PIN, l'autre fois de CUIVRE.
+     - Volcans, an 3000 : la peur, et rien d'autre, dans les deux.
+  Partout, on s'en sert d'abord pour faire peur : la premiere poudre est trop faible pour autre chose. L'arme vient tard,
+  ou jamais.
+  CE QU'ELLE CHANGE. Chaque cas rejoue douze fois (six avec, six sans) : les murs protegent 14 % de moins contre un assaut,
+  dans 23 cas sur 24. Rien d'autre de sur. Et ce n'est pas le canon : la poudre qui ouvre la roche sert aussi a
+  creuser sous les murs. Avec deux suites seulement, le moteur « montrait » un Etat 4 fois plus grand : c'etait le hasard
+  d'un pouvoir qui venait de tomber. UNE SI GRANDE CHOSE DEVRAIT PESER PLUS : c'est a corriger.
+
+5. LES MESURES, SUR UNE SEULE VERSION DU MOTEUR (rien n'a ete regle apres les avoir lues)
+  a. LE SORT DES PEUPLES. Six mondes, contre trois ou personne n'invente rien, an 8000, en milliers de gens :
+       pays            sans invention   avec (six mondes)       plus grande ville, sans -> avec
+       Grand-Fleuve         679         1492 a 1961               7 830 -> 7 600 et 10 600 (deux mondes), 45 000 a 68 000
+       Hautes-Terres       1196         1666 a 2327                  86 -> 100 a 630
+       Bambou               595          853 a 1058               5 566 -> 12 000 (un monde), 27 000 a 39 000 (cinq)
+       Chenes               256          344 a  428                  92 -> 110 a 6 300
+       Foret froide         182          227 a  244                  15 -> 25 a 1 200
+       Steppe               233          223 a  330                   4 -> 180 a 4 800
+       Volcans              272          219 a  390               8 400 -> 1 600 a 18 000
+       Archipel             194          141 a  193               6 750 -> 570 a 13 400
+     L'Archipel perd presque toujours : le Grand-Fleuve lui prend une part du pays.
+     Part de l'histoire vecue (le tirage) contre le pays : nombre de gens 2 %, grande ville 29 %, chefs 33 %, lecteurs 80 %.
+  b. DIX PREDICTIONS ecrites avant (PREDICTIONS.txt), comptees strictement : 4 justes, 4 a moitie, 2 fausses. Je visais 7.
+     (Deja comptees deux fois avant les corrections : 4, 3, 3 puis 4, 4, 2. Aucune correction ne visait une prediction.)
+       justes : 3 (pluie -> grenier au lieu de la fosse ou de la jarre enterree), 4 (sans riviere -> manege ou roue a vent),
+                6 (Bambou seul : le cuivre 600 ans plus tard en moyenne, 46 objets au lieu de 68), 10 (Hautes-Terres reliees :
+                62 objets au lieu de 42)
+       a moitie : 1 (la Steppe quitte la selle ; Bambou se garde autant des cavaliers), 2 (moins de metaux, un feu a peine
+                moins chaud), 8 (la viande se garde autrement une fois sur trois), 9 (maisons de terre deux fois sur trois,
+                contre une)
+       fausses : 5 (le bois cher ne change presque pas le combustible), 7 (sans mer, la ville de l'Archipel n'est pas plus petite)
+  c. LE MEME PAYS, DEUX MONDES. Memes objets entiers : 28 % ; deux pays differents : 13 %. Memes sortes d'objets : 86 % et
+     75 %. Le pays compte, mais pas assez : beaucoup de besoins n'ont encore qu'une sorte de reponse possible.
+  d. AUCUN OBJET NE REGNE : le plus courant prend 2,5 % des usages, sur 465 formes vues.
+  e. LES CAUSES : 0 objet sans cause sur 3134 ; 50 faits de societe sur 733 disent « on ne sait pas pourquoi ».
+  f. LES CONSEQUENCES : dans les trois mondes de la page, 548 changements d'objet sur 1821 changent la vie du pays d'une
+     facon qui se mesure. Les autres sont une autre matiere ou une autre taille.
+  CE QUI EST ENCORE FAUX OU FAIBLE
+   - Le nombre de gens depend presque seulement du pays.
+   - La poudre change trop peu la vie des pays (section 4).
+   - Le metal vient tard : en l'an 6000, 30 peuples sur 48 n'ont ni cuivre ni bronze.
+   - La Steppe ne prend des voisins que dans 2 mondes sur 6 (6 prises sur 75).
+   - Les idees sont pauvres : on accuse, on honore, et c'est tout. Ni croyance, ni interdit, ni mode.
+   - Encore 2 % de bois des pays chauds dans les pays froids (7 % avant).
+   - La cause la plus frequente d'une conquete reste « ils ont toujours ete plus nombreux » : vrai, mais pauvre.
+   - Les regles de la guerre ont ete ajustees quatre fois en regardant des mondes : elles sont plausibles, pas prouvees.
+   - Personne n'y a JOUE. On a lu des histoires ; on ne sait pas si c'est amusant.
+
+6. LA CRITIQUE (quelqu'un qui n'avait rien construit a cherche a casser le moteur)
+  Son verdict : « La partie objets tient. La partie histoire ne tient pas encore. » Cinq defauts graves, et ce que j'en ai fait :
+   a. LES INVENTIONS NE CHANGEAIENT PAS LE SORT DES GENS (Chenes : 572 000 sans rien, 573 000 avec tout). La guerre prend
+      maintenant de la terre, la colere fait tomber les pouvoirs, la terre s'use, chaque usage entre dans une loi.
+   b. TOUT LE MONDE FINISSAIT PAREIL (29 peuples sur 32 « scientifiques »). La copie d'un livre coute son poids et sa
+      planche ; un livre n'a d'acheteurs que s'il y a des lecteurs ; la science a d'autres causes et des ennemis.
+   c. DES CAUSES FAUSSES (« contre les cavaliers » quand il n'y a pas de cavaliers). Corrige pour toute la famille : une
+      arme ne compte que contre ce qu'elle vise. Un belier ne vaut rien devant un village sans mur. La cause d'une conquete
+      est ce qui a vraiment CHANGE en trois cents ans : on remet chaque nombre a son ancienne valeur, un seul a la fois.
+   d. DEUX CALCULS DIFFERENTS POUR LA MEME CHOSE (porter) ruinaient un pays. Il n'y en a plus qu'un.
+   e. LE METAL NE SERVAIT PAS A LA GUERRE, ET DES OBJETS IMPOSSIBLES (masse enorme, pont de platre). Limites physiques ajoutees.
+  Trouve ensuite en regardant la page, et corrige : du bois de palmier dans la Foret froide (on copiait l'objet AVEC le bois
+  du voisin ; on copie maintenant la forme, avec le bois d'ici) ; une Steppe toujours soumise (une armee a pied a faim
+  dans un pays vide ; des eleveurs montes partent presque tous a la guerre).
+
+  UN LECTEUR NEUF a ensuite lu la page, sans rien connaitre du projet. Il a trouve, et c'est corrige :
+   f. ON NE VOYAIT PAS LES CONSEQUENCES DES TECHNIQUES, seulement une suite d'objets. D'ou la mesure « ce que cela change »
+      (section 3), trois recits courts en haut de la page, et les tournants a la place d'une liste de cent lignes.
+   g. DES CAUSES ENCORE FAUSSES : « le pouvoir venait de tomber » pour une chute vieille de mille ans ; une colere sans origine.
+   h. DES OBJETS IMPOSSIBLES : trompe d'osier, pot de sable qui eclate, jarre de terre battue, tablette de suif.
+
+  UN SECOND LECTEUR NEUF a relu la page corrigee. Il a repondu seul a nos quatre questions, et il a trouve, corrige aussi :
+   i. UN RECIT FAUX : il sautait une liberation. Une histoire s'arrete maintenant quand le pays se libere, et ce qui etait
+      deja arrive sans l'objet pese peu dans le choix des recits.
+   j. « MEILLEUR » DONNAIT « PIRE ». La societe et les gens jugeaient le meme mur de deux facons. Il n'y a plus qu'une valeur.
+      Meme famille, corrigee ailleurs : un pays qui changeait de mur semblait sans mur ; un bouclier seul comptait comme un
+      combattant (« 12 fois plus long », puis « 12 fois plus court ») ; un feu sur la colline portait un ordre entier d'un
+      coup, sans epeler. Ces erreurs ecrasaient les differences : apres correction, l'histoire vecue pese 29 % sur la grande
+      ville (13 % avant) et 33 % sur les chefs (12 % avant).
+   k. LE VERDICT DE LA POUDRE comptait comme « une arme » ce que dix personnes sur cent essayaient. Il faut la moitie.
+   l. ENCORE DES OBJETS IMPOSSIBLES : petards de paille, traineau a patins de coquille, planche d'ebene au pays du froid.
+   m. ON NE SAVAIT PAS POURQUOI UN VOISIN VIENT. Le moteur le calculait deja ; il le dit : sa terre est pleine, ou il y a ici
+      des chefs riches a prendre.
+  Personne n'a relu la page depuis ces dernieres corrections.
+
+7. CE QUE CELA DONNERAIT DANS UNE PARTIE (propose, pas essaye)
+  Tout arrive seul. Le joueur lit trois choses : ce qui fait mal, ce que ses gens essaient, ce qui change chez les voisins.
+  - TON PEUPLE CHANGE PARCE QUE TU VIS AILLEURS. Tu t'installes en pays de pluie : les arcs colles tiennent mal, donc
+    tes gens reviennent au bois. Tu bats des cavaliers chaque printemps : dans vingt ans, tout le village sait la pique.
+  - L'AVANCE FOND. « Vos voisins ont vu vos tubes. Les premiers copies sortent chez eux. »
+  - LA BEQUILLE. « Sans l'etain du nord : 900 hommes bien armes, puis 60. » Une bonne chose cree une dependance.
+  - LES PERDANTS PARTENT. Ceux que le neuf ruine s'en vont, avec leur savoir, parfois chez l'ennemi.
+  - UN OUTIL FAIT NAITRE UN GROUPE. Ceux qui tiennent les moulins, les chevaux ou les fours finissent par peser.
+  - LE MONDE D'A COTE. A la fin : « Meme pays, mais sans chevaux : voici ce qui serait arrive. » Le moteur sait deja le
+    faire (memes debuts, un seul fait change).
+  Une chose neuve ne se montre que si elle change un geste, un risque ou un allie. Sinon elle vit sans bruit.
+  Il faut la relier a la carte (ce que l'on voit) et aux ordres deja dans le jeu, pas ajouter des fenetres.
+
+8. LE CHEMIN PROPOSE, EN MORCEAUX QUI SE JOUENT
+  a. LE COMBAT ET LES MURS D'ABORD : tuer de loin, se couvrir, arreter les cavaliers, tenir et prendre un lieu. C'est la
+     ou l'on voit le mieux un ennemi qui repond, et Kora a deja les bandes, les armes et les palissades. Le reste du jeu
+     ne bouge pas. Une partie de vingt minutes doit deja donner deux peuples armes autrement, et dire pourquoi.
+  b. Puis nourrir, garder, porter. c. Puis le feu et le metal. d. Puis la societe et les idees.
+  Avant (a) : regler le moteur pour un village de 20 a 300 personnes et des semaines, pas pour des pays et vingt ans. Il
+  est fait aujourd'hui pour des centaines de milliers de gens. C'est le plus gros risque.

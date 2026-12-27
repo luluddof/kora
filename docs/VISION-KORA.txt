@@ -1649,6 +1649,25 @@ lente, bandes dessinees petites a taille fixe.
     filieres dont les techniques changent le moyen de production, des filieres qui
     naissent, les armes et les idees dans le meme systeme, des histoires possibles.
 
+  2026-12-27 - UN MONDE QUI INVENTE (en reflexion ;
+  2026-12-27-un-monde-qui-invente.txt)
+  - Il a refuse le moteur d'histoire et l'essai du grenier : "l'idee est pas si
+    mal mais je ne l'aime pas tels qu'elle car ne simule pas tant et suffisament
+    l'avancee technologique et ses consequence sur le reste j'en attend bien
+    bien plus [...] avoir une simulation de l'histoire qui imite pas la reel
+    mais ce qui se passerais dans un contexte different (par exemple les arme a
+    feu plus tard ou sous une forme differente si la poudre est invente dans un
+    autre contexte )". L'idee d'un pourcentage de chance "etait une version
+    maladroite" : ce qu'il veut, c'est que les Etats n'aient pas tous le meme
+    chemin.
+  - REGLE (meme jour) : "j'aimerais eviter les chose ou on doit choisir nous
+    entre l'un ou l'autre c'est pas realiste dans une simulation un etat ne
+    choisie pas il s'adapte et adapte ses technique et technologie". Donc aucune
+    carte "A ou B" sur les techniques : tout glisse avec la situation.
+  - Reponse : un moteur A PART (rien dans le jeu) ou une invention est un
+    principe rempli avec les matieres du pays, et ou elle change le sort des
+    peuples. Une page a explorer : docs/maquettes/un-monde-qui-invente/.
+
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
 ----------------------------------------------------
@@ -2021,7 +2040,11 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
     17. « Donner une fete : il faut 124 vivres au grenier du chef », avec 1279 au
         grenier : deux greniers ; le tribut exige ne dit pas son montant ;
     18. un « grand hiver » commence et finit en quatre semaines, en automne.
-  - LE MOTEUR D'HISTOIRE (2026-12-26), il a dit, apres une premiere proposition : "je
+  - UN MONDE QUI INVENTE (2026-12-27) : la proposition attend SON avis (la page et
+    le document 2026-12-27-un-monde-qui-invente). Elle remplace le moteur
+    d'histoire ci-dessous, qu'il a refuse, et l'essai du grenier (branche
+    essai/grenier, jamais publie).
+  - LE MOTEUR D'HISTOIRE (2026-12-26, REFUSE), il a dit, apres une premiere proposition : "je
     suis pas sur que ca modelise suffisament bien la complexite de l'evolution
     technologique a travers les age [...] j'aimerais vraiment quelque chose de profond et
     complexe qui a pour but de faire une simulation de l'histoire et de possibilite

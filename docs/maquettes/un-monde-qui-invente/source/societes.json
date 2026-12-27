@@ -1,0 +1,1588 @@
+{
+ "note": "lot reglage : a servi a regler les formules. lot epreuve : ecrit avant tout calcul, juge une seule fois.",
+ "lieu": {
+  "cultivable": "part de la terre que l'on peut semer",
+  "territoire": "km2 que l'on peut atteindre sans mer ni desert",
+  "relief": "0 plaine, 1 montagne",
+  "terre_libre": "part de bonne terre encore vide autour",
+  "cavaliers": "0 a 1 : pays ou menace de cavaliers",
+  "betes": "0 a 1 : betes d'elevage qui donnent leurs maladies",
+  "opacite": "0 a 1 : la richesse se cache du chef",
+  "reserve_nature": "sol, bois, eau en reserve, en annees d'usage",
+  "eau": "part des transports qui peut aller par eau (peuples inventes)",
+  "ordre": "0 a 1 : le pouvoir tient, ou vient de tomber",
+  "colere": "ce qui reste d'une injustice",
+  "melange": "0 a 1 : des gens differents se rencontrent"
+ },
+ "societes": [
+  {
+   "nom": "Chasseurs !Kung (1960)",
+   "lot": "reglage",
+   "grandeurs": {
+    "bras_nourriture": 0.55,
+    "terre_par_bouche": 1500,
+    "recolte_saisissable": 0.1,
+    "mois_reserve": 0.3,
+    "alea_recolte": 0.3,
+    "cout_tonne_km": 3.0,
+    "rayon_vivres": 60,
+    "vitesse_nouvelle": 40,
+    "mots_nouvelle": 80,
+    "vitesse_alerte": 40,
+    "prix_combattant": 3,
+    "annees_combattant": 0.2,
+    "avantage_nombre": 1.0,
+    "mur_contre_assaut": 1,
+    "mise_decisive": 10,
+    "atelier_min": 1,
+    "outil_par_tete": 3,
+    "savoir_a_porter": 20,
+    "qui_peut_faire": 0.7,
+    "travail_visible": 1,
+    "force_par_tete": 4500,
+    "gisement_rare": 0.0,
+    "prix_noter": 200,
+    "prix_copie": 200,
+    "temps_lire": 3000,
+    "precision_mesure": 0.2,
+    "prix_verifier": 0.1,
+    "part_ecrite": 0.0,
+    "eau_sale": 0.15,
+    "prix_captif": 2000,
+    "ecart_naissances": 44,
+    "cout_partir": 0.05,
+    "usure_nature": 0.6,
+    "foule_unie": 40,
+    "pire_accident": 2
+   },
+   "lieu": {
+    "cultivable": 0.8,
+    "territoire": 60000,
+    "relief": 0.2,
+    "terre_libre": 0.9,
+    "cavaliers": 0,
+    "betes": 0.1,
+    "opacite": 0.8,
+    "reserve_nature": 300
+   }
+  },
+  {
+   "nom": "Village d'ignames, foret d'Afrique (1700)",
+   "lot": "reglage",
+   "grandeurs": {
+    "bras_nourriture": 0.68,
+    "terre_par_bouche": 1.3,
+    "recolte_saisissable": 0.3,
+    "mois_reserve": 5,
+    "alea_recolte": 0.18,
+    "cout_tonne_km": 3.0,
+    "rayon_vivres": 60,
+    "vitesse_nouvelle": 35,
+    "mots_nouvelle": 80,
+    "vitesse_alerte": 45,
+    "prix_combattant": 8,
+    "annees_combattant": 0.3,
+    "avantage_nombre": 1.0,
+    "mur_contre_assaut": 2,
+    "mise_decisive": 500,
+    "atelier_min": 2,
+    "outil_par_tete": 8,
+    "savoir_a_porter": 50,
+    "qui_peut_faire": 0.6,
+    "travail_visible": 2,
+    "force_par_tete": 9000,
+    "gisement_rare": 0.3,
+    "prix_noter": 150,
+    "prix_copie": 200,
+    "temps_lire": 3000,
+    "precision_mesure": 0.1,
+    "prix_verifier": 0.15,
+    "part_ecrite": 0.0,
+    "eau_sale": 0.4,
+    "prix_captif": 300,
+    "ecart_naissances": 30,
+    "cout_partir": 0.25,
+    "usure_nature": 0.9,
+    "foule_unie": 1500,
+    "pire_accident": 5
+   },
+   "lieu": {
+    "cultivable": 0.35,
+    "territoire": 30000,
+    "relief": 0.5,
+    "terre_libre": 0.7,
+    "cavaliers": 0,
+    "betes": 0.8,
+    "opacite": 0.8,
+    "reserve_nature": 300
+   }
+  },
+  {
+   "nom": "Sumer, Ur III (-2050)",
+   "lot": "reglage",
+   "grandeurs": {
+    "bras_nourriture": 0.72,
+    "terre_par_bouche": 0.7,
+    "recolte_saisissable": 0.95,
+    "mois_reserve": 18,
+    "alea_recolte": 0.25,
+    "cout_tonne_km": 0.35,
+    "rayon_vivres": 250,
+    "vitesse_nouvelle": 40,
+    "mots_nouvelle": 500,
+    "vitesse_alerte": 60,
+    "prix_combattant": 15,
+    "annees_combattant": 0.3,
+    "avantage_nombre": 1.1,
+    "mur_contre_assaut": 4,
+    "mise_decisive": 30000,
+    "atelier_min": 60,
+    "outil_par_tete": 40,
+    "savoir_a_porter": 400,
+    "qui_peut_faire": 0.45,
+    "travail_visible": 20,
+    "force_par_tete": 15000,
+    "gisement_rare": 0.7,
+    "prix_noter": 15,
+    "prix_copie": 20,
+    "temps_lire": 3000,
+    "precision_mesure": 0.04,
+    "prix_verifier": 0.12,
+    "part_ecrite": 0.3,
+    "eau_sale": 0.7,
+    "prix_captif": 300,
+    "ecart_naissances": 30,
+    "cout_partir": 0.75,
+    "usure_nature": 1.3,
+    "foule_unie": 4000,
+    "pire_accident": 60
+   },
+   "lieu": {
+    "cultivable": 0.25,
+    "territoire": 40000,
+    "relief": 0.05,
+    "terre_libre": 0.1,
+    "cavaliers": 0.2,
+    "betes": 0.9,
+    "opacite": 0.3,
+    "reserve_nature": 300
+   }
+  },
+  {
+   "nom": "Egypte, Ancien Empire (-2500)",
+   "lot": "reglage",
+   "grandeurs": {
+    "bras_nourriture": 0.72,
+    "terre_par_bouche": 0.35,
+    "recolte_saisissable": 0.95,
+    "mois_reserve": 18,
+    "alea_recolte": 0.2,
+    "cout_tonne_km": 0.12,
+    "rayon_vivres": 300,
+    "vitesse_nouvelle": 60,
+    "mots_nouvelle": 500,
+    "vitesse_alerte": 70,
+    "prix_combattant": 12,
+    "annees_combattant": 0.3,
+    "avantage_nombre": 1.0,
+    "mur_contre_assaut": 2,
+    "mise_decisive": 40000,
+    "atelier_min": 60,
+    "outil_par_tete": 40,
+    "savoir_a_porter": 350,
+    "qui_peut_faire": 0.45,
+    "travail_visible": 18,
+    "force_par_tete": 14000,
+    "gisement_rare": 0.4,
+    "prix_noter": 8,
+    "prix_copie": 12,
+    "temps_lire": 2500,
+    "precision_mesure": 0.03,
+    "prix_verifier": 0.15,
+    "part_ecrite": 0.3,
+    "eau_sale": 0.6,
+    "prix_captif": 600,
+    "ecart_naissances": 30,
+    "cout_partir": 0.9,
+    "usure_nature": 1.0,
+    "foule_unie": 4000,
+    "pire_accident": 80
+   },
+   "lieu": {
+    "cultivable": 1.0,
+    "territoire": 22000,
+    "relief": 0.05,
+    "terre_libre": 0.1,
+    "cavaliers": 0.1,
+    "betes": 0.9,
+    "opacite": 0.15,
+    "reserve_nature": 2000
+   }
+  },
+  {
+   "nom": "Athenes (-430)",
+   "lot": "reglage",
+   "grandeurs": {
+    "bras_nourriture": 0.62,
+    "terre_par_bouche": 0.9,
+    "recolte_saisissable": 0.9,
+    "mois_reserve": 14,
+    "alea_recolte": 0.28,
+    "cout_tonne_km": 0.15,
+    "rayon_vivres": 250,
+    "vitesse_nouvelle": 50,
+    "mots_nouvelle": 1000,
+    "vitesse_alerte": 90,
+    "prix_combattant": 45,
+    "annees_combattant": 0.05,
+    "avantage_nombre": 1.3,
+    "mur_contre_assaut": 6,
+    "mise_decisive": 60000,
+    "atelier_min": 30,
+    "outil_par_tete": 70,
+    "savoir_a_porter": 900,
+    "qui_peut_faire": 0.42,
+    "travail_visible": 8,
+    "force_par_tete": 20000,
+    "gisement_rare": 0.6,
+    "prix_noter": 8,
+    "prix_copie": 7,
+    "temps_lire": 250,
+    "precision_mesure": 0.02,
+    "prix_verifier": 0.05,
+    "part_ecrite": 0.4,
+    "eau_sale": 0.7,
+    "prix_captif": 150,
+    "ecart_naissances": 30,
+    "cout_partir": 0.5,
+    "usure_nature": 1.2,
+    "foule_unie": 6000,
+    "pire_accident": 60
+   },
+   "lieu": {
+    "cultivable": 0.3,
+    "territoire": 2500,
+    "relief": 0.7,
+    "terre_libre": 0.3,
+    "cavaliers": 0.1,
+    "betes": 1,
+    "opacite": 0.7,
+    "reserve_nature": 500
+   }
+  },
+  {
+   "nom": "Rome (100)",
+   "lot": "reglage",
+   "grandeurs": {
+    "bras_nourriture": 0.68,
+    "terre_par_bouche": 0.95,
+    "recolte_saisissable": 0.95,
+    "mois_reserve": 18,
+    "alea_recolte": 0.2,
+    "cout_tonne_km": 0.2,
+    "rayon_vivres": 700,
+    "vitesse_nouvelle": 80,
+    "mots_nouvelle": 2000,
+    "vitesse_alerte": 90,
+    "prix_combattant": 60,
+    "annees_combattant": 0.6,
+    "avantage_nombre": 1.1,
+    "mur_contre_assaut": 1.5,
+    "mise_decisive": 300000,
+    "atelier_min": 60,
+    "outil_par_tete": 90,
+    "savoir_a_porter": 1300,
+    "qui_peut_faire": 0.42,
+    "travail_visible": 10,
+    "force_par_tete": 25000,
+    "gisement_rare": 0.5,
+    "prix_noter": 6,
+    "prix_copie": 6,
+    "temps_lire": 250,
+    "precision_mesure": 0.02,
+    "prix_verifier": 0.05,
+    "part_ecrite": 0.45,
+    "eau_sale": 0.75,
+    "prix_captif": 400,
+    "ecart_naissances": 30,
+    "cout_partir": 0.65,
+    "usure_nature": 1.1,
+    "foule_unie": 14000,
+    "pire_accident": 120
+   },
+   "lieu": {
+    "cultivable": 0.35,
+    "territoire": 4000000,
+    "relief": 0.4,
+    "terre_libre": 0.25,
+    "cavaliers": 0.2,
+    "betes": 1,
+    "opacite": 0.45,
+    "reserve_nature": 800
+   }
+  },
+  {
+   "nom": "Chine des Han (100)",
+   "lot": "reglage",
+   "grandeurs": {
+    "bras_nourriture": 0.74,
+    "terre_par_bouche": 0.55,
+    "recolte_saisissable": 0.95,
+    "mois_reserve": 16,
+    "alea_recolte": 0.22,
+    "cout_tonne_km": 0.5,
+    "rayon_vivres": 350,
+    "vitesse_nouvelle": 90,
+    "mots_nouvelle": 1500,
+    "vitesse_alerte": 150,
+    "prix_combattant": 20,
+    "annees_combattant": 0.3,
+    "avantage_nombre": 1.5,
+    "mur_contre_assaut": 2.5,
+    "mise_decisive": 200000,
+    "atelier_min": 40,
+    "outil_par_tete": 70,
+    "savoir_a_porter": 1200,
+    "qui_peut_faire": 0.42,
+    "travail_visible": 10,
+    "force_par_tete": 20000,
+    "gisement_rare": 0.4,
+    "prix_noter": 6,
+    "prix_copie": 10,
+    "temps_lire": 1200,
+    "precision_mesure": 0.02,
+    "prix_verifier": 0.07,
+    "part_ecrite": 0.45,
+    "eau_sale": 0.6,
+    "prix_captif": 900,
+    "ecart_naissances": 30,
+    "cout_partir": 0.65,
+    "usure_nature": 1.1,
+    "foule_unie": 5000,
+    "pire_accident": 300
+   },
+   "lieu": {
+    "cultivable": 0.3,
+    "territoire": 4500000,
+    "relief": 0.4,
+    "terre_libre": 0.2,
+    "cavaliers": 0.7,
+    "betes": 1,
+    "opacite": 0.4,
+    "reserve_nature": 900
+   }
+  },
+  {
+   "nom": "France (1100)",
+   "lot": "reglage",
+   "grandeurs": {
+    "bras_nourriture": 0.76,
+    "terre_par_bouche": 1.0,
+    "recolte_saisissable": 0.92,
+    "mois_reserve": 12,
+    "alea_recolte": 0.25,
+    "cout_tonne_km": 0.9,
+    "rayon_vivres": 160,
+    "vitesse_nouvelle": 45,
+    "mots_nouvelle": 500,
+    "vitesse_alerte": 60,
+    "prix_combattant": 450,
+    "annees_combattant": 8,
+    "avantage_nombre": 0.9,
+    "mur_contre_assaut": 8,
+    "mise_decisive": 100000,
+    "atelier_min": 8,
+    "outil_par_tete": 110,
+    "savoir_a_porter": 700,
+    "qui_peut_faire": 0.38,
+    "travail_visible": 6,
+    "force_par_tete": 20000,
+    "gisement_rare": 0.2,
+    "prix_noter": 25,
+    "prix_copie": 45,
+    "temps_lire": 300,
+    "precision_mesure": 0.05,
+    "prix_verifier": 0.1,
+    "part_ecrite": 0.25,
+    "eau_sale": 0.55,
+    "prix_captif": 800,
+    "ecart_naissances": 30,
+    "cout_partir": 0.55,
+    "usure_nature": 0.9,
+    "foule_unie": 1500,
+    "pire_accident": 60
+   },
+   "lieu": {
+    "cultivable": 0.5,
+    "territoire": 530000,
+    "relief": 0.45,
+    "terre_libre": 0.4,
+    "cavaliers": 0.1,
+    "betes": 1,
+    "opacite": 0.55,
+    "reserve_nature": 800
+   }
+  },
+  {
+   "nom": "Mongols (1250)",
+   "lot": "reglage",
+   "grandeurs": {
+    "bras_nourriture": 0.55,
+    "terre_par_bouche": 60,
+    "recolte_saisissable": 0.65,
+    "mois_reserve": 10,
+    "alea_recolte": 0.3,
+    "cout_tonne_km": 0.6,
+    "rayon_vivres": 1500,
+    "vitesse_nouvelle": 250,
+    "mots_nouvelle": 300,
+    "vitesse_alerte": 250,
+    "prix_combattant": 70,
+    "annees_combattant": 0.1,
+    "avantage_nombre": 1.4,
+    "mur_contre_assaut": 0.6,
+    "mise_decisive": 60000,
+    "atelier_min": 3,
+    "outil_par_tete": 160,
+    "savoir_a_porter": 250,
+    "qui_peut_faire": 0.45,
+    "travail_visible": 3,
+    "force_par_tete": 12000,
+    "gisement_rare": 0.4,
+    "prix_noter": 40,
+    "prix_copie": 60,
+    "temps_lire": 400,
+    "precision_mesure": 0.08,
+    "prix_verifier": 0.1,
+    "part_ecrite": 0.1,
+    "eau_sale": 0.2,
+    "prix_captif": 150,
+    "ecart_naissances": 34,
+    "cout_partir": 0.12,
+    "usure_nature": 0.9,
+    "foule_unie": 3000,
+    "pire_accident": 20
+   },
+   "lieu": {
+    "cultivable": 0.8,
+    "territoire": 2500000,
+    "relief": 0.15,
+    "terre_libre": 0.8,
+    "cavaliers": 1,
+    "betes": 1,
+    "opacite": 0.7,
+    "reserve_nature": 800
+   }
+  },
+  {
+   "nom": "Incas (1500)",
+   "lot": "reglage",
+   "grandeurs": {
+    "bras_nourriture": 0.72,
+    "terre_par_bouche": 0.7,
+    "recolte_saisissable": 0.88,
+    "mois_reserve": 30,
+    "alea_recolte": 0.22,
+    "cout_tonne_km": 1.6,
+    "rayon_vivres": 250,
+    "vitesse_nouvelle": 240,
+    "mots_nouvelle": 150,
+    "vitesse_alerte": 240,
+    "prix_combattant": 12,
+    "annees_combattant": 0.3,
+    "avantage_nombre": 1.1,
+    "mur_contre_assaut": 2,
+    "mise_decisive": 60000,
+    "atelier_min": 60,
+    "outil_par_tete": 20,
+    "savoir_a_porter": 400,
+    "qui_peut_faire": 0.55,
+    "travail_visible": 25,
+    "force_par_tete": 10000,
+    "gisement_rare": 0.3,
+    "prix_noter": 20,
+    "prix_copie": 200,
+    "temps_lire": 2000,
+    "precision_mesure": 0.05,
+    "prix_verifier": 0.2,
+    "part_ecrite": 0.15,
+    "eau_sale": 0.3,
+    "prix_captif": 600,
+    "ecart_naissances": 31,
+    "cout_partir": 0.7,
+    "usure_nature": 0.8,
+    "foule_unie": 5000,
+    "pire_accident": 60
+   },
+   "lieu": {
+    "cultivable": 0.2,
+    "territoire": 1500000,
+    "relief": 0.85,
+    "terre_libre": 0.25,
+    "cavaliers": 0,
+    "betes": 0.15,
+    "opacite": 0.25,
+    "reserve_nature": 2000
+   }
+  },
+  {
+   "nom": "Mexicas (1500)",
+   "lot": "reglage",
+   "grandeurs": {
+    "bras_nourriture": 0.7,
+    "terre_par_bouche": 0.5,
+    "recolte_saisissable": 0.88,
+    "mois_reserve": 14,
+    "alea_recolte": 0.25,
+    "cout_tonne_km": 0.7,
+    "rayon_vivres": 170,
+    "vitesse_nouvelle": 120,
+    "mots_nouvelle": 200,
+    "vitesse_alerte": 120,
+    "prix_combattant": 15,
+    "annees_combattant": 0.3,
+    "avantage_nombre": 1.0,
+    "mur_contre_assaut": 3,
+    "mise_decisive": 30000,
+    "atelier_min": 25,
+    "outil_par_tete": 15,
+    "savoir_a_porter": 450,
+    "qui_peut_faire": 0.55,
+    "travail_visible": 8,
+    "force_par_tete": 12000,
+    "gisement_rare": 0.6,
+    "prix_noter": 25,
+    "prix_copie": 40,
+    "temps_lire": 2000,
+    "precision_mesure": 0.05,
+    "prix_verifier": 0.1,
+    "part_ecrite": 0.2,
+    "eau_sale": 0.3,
+    "prix_captif": 300,
+    "ecart_naissances": 30,
+    "cout_partir": 0.6,
+    "usure_nature": 1.1,
+    "foule_unie": 8000,
+    "pire_accident": 40
+   },
+   "lieu": {
+    "cultivable": 0.45,
+    "territoire": 200000,
+    "relief": 0.6,
+    "terre_libre": 0.2,
+    "cavaliers": 0,
+    "betes": 0.1,
+    "opacite": 0.45,
+    "reserve_nature": 800
+   }
+  },
+  {
+   "nom": "Angleterre (1700)",
+   "lot": "reglage",
+   "grandeurs": {
+    "bras_nourriture": 0.48,
+    "terre_par_bouche": 0.95,
+    "recolte_saisissable": 0.92,
+    "mois_reserve": 16,
+    "alea_recolte": 0.15,
+    "cout_tonne_km": 0.3,
+    "rayon_vivres": 500,
+    "vitesse_nouvelle": 120,
+    "mots_nouvelle": 3000,
+    "vitesse_alerte": 250,
+    "prix_combattant": 20,
+    "annees_combattant": 0.15,
+    "avantage_nombre": 1.7,
+    "mur_contre_assaut": 3,
+    "mise_decisive": 2000000,
+    "atelier_min": 60,
+    "outil_par_tete": 180,
+    "savoir_a_porter": 3000,
+    "qui_peut_faire": 0.45,
+    "travail_visible": 7,
+    "force_par_tete": 32000,
+    "gisement_rare": 0.3,
+    "prix_noter": 4,
+    "prix_copie": 1.2,
+    "temps_lire": 250,
+    "precision_mesure": 0.002,
+    "prix_verifier": 0.03,
+    "part_ecrite": 0.6,
+    "eau_sale": 0.8,
+    "prix_captif": 2000,
+    "ecart_naissances": 34,
+    "cout_partir": 0.4,
+    "usure_nature": 1.05,
+    "foule_unie": 6000,
+    "pire_accident": 400
+   },
+   "lieu": {
+    "cultivable": 0.6,
+    "territoire": 150000,
+    "relief": 0.3,
+    "terre_libre": 0.05,
+    "cavaliers": 0,
+    "betes": 1,
+    "opacite": 0.7,
+    "reserve_nature": 900
+   }
+  },
+  {
+   "nom": "Haudenosaunee (1600)",
+   "lot": "epreuve",
+   "grandeurs": {
+    "bras_nourriture": 0.6,
+    "terre_par_bouche": 1.0,
+    "recolte_saisissable": 0.85,
+    "mois_reserve": 12,
+    "alea_recolte": 0.2,
+    "cout_tonne_km": 2.2,
+    "rayon_vivres": 160,
+    "vitesse_nouvelle": 100,
+    "mots_nouvelle": 100,
+    "vitesse_alerte": 100,
+    "prix_combattant": 5,
+    "annees_combattant": 0.3,
+    "avantage_nombre": 1.0,
+    "mur_contre_assaut": 2,
+    "mise_decisive": 500,
+    "atelier_min": 1,
+    "outil_par_tete": 8,
+    "savoir_a_porter": 60,
+    "qui_peut_faire": 0.75,
+    "travail_visible": 2,
+    "force_par_tete": 8000,
+    "gisement_rare": 0.1,
+    "prix_noter": 100,
+    "prix_copie": 200,
+    "temps_lire": 3000,
+    "precision_mesure": 0.15,
+    "prix_verifier": 0.15,
+    "part_ecrite": 0.0,
+    "eau_sale": 0.25,
+    "prix_captif": 300,
+    "ecart_naissances": 36,
+    "cout_partir": 0.15,
+    "usure_nature": 1.1,
+    "foule_unie": 1000,
+    "pire_accident": 5
+   },
+   "lieu": {
+    "cultivable": 0.15,
+    "territoire": 40000,
+    "relief": 0.4,
+    "terre_libre": 0.9,
+    "cavaliers": 0,
+    "betes": 0,
+    "opacite": 0.8,
+    "reserve_nature": 15
+   }
+  },
+  {
+   "nom": "Hawaii (1778)",
+   "lot": "epreuve",
+   "grandeurs": {
+    "bras_nourriture": 0.65,
+    "terre_par_bouche": 0.5,
+    "recolte_saisissable": 0.32,
+    "mois_reserve": 2,
+    "alea_recolte": 0.15,
+    "cout_tonne_km": 1.0,
+    "rayon_vivres": 200,
+    "vitesse_nouvelle": 60,
+    "mots_nouvelle": 100,
+    "vitesse_alerte": 60,
+    "prix_combattant": 10,
+    "annees_combattant": 0.5,
+    "avantage_nombre": 1.0,
+    "mur_contre_assaut": 1.2,
+    "mise_decisive": 10000,
+    "atelier_min": 10,
+    "outil_par_tete": 25,
+    "savoir_a_porter": 120,
+    "qui_peut_faire": 0.5,
+    "travail_visible": 15,
+    "force_par_tete": 8000,
+    "gisement_rare": 0.2,
+    "prix_noter": 100,
+    "prix_copie": 200,
+    "temps_lire": 3000,
+    "precision_mesure": 0.1,
+    "prix_verifier": 0.15,
+    "part_ecrite": 0.0,
+    "eau_sale": 0.2,
+    "prix_captif": 800,
+    "ecart_naissances": 32,
+    "cout_partir": 0.75,
+    "usure_nature": 1.0,
+    "foule_unie": 3000,
+    "pire_accident": 20
+   },
+   "lieu": {
+    "cultivable": 0.12,
+    "territoire": 10400,
+    "relief": 0.9,
+    "terre_libre": 0.15,
+    "cavaliers": 0,
+    "betes": 0.1,
+    "opacite": 0.3,
+    "reserve_nature": 1000
+   }
+  },
+  {
+   "nom": "Japon (1720)",
+   "lot": "epreuve",
+   "grandeurs": {
+    "bras_nourriture": 0.74,
+    "terre_par_bouche": 0.2,
+    "recolte_saisissable": 0.97,
+    "mois_reserve": 14,
+    "alea_recolte": 0.18,
+    "cout_tonne_km": 0.6,
+    "rayon_vivres": 300,
+    "vitesse_nouvelle": 150,
+    "mots_nouvelle": 2000,
+    "vitesse_alerte": 200,
+    "prix_combattant": 40,
+    "annees_combattant": 5,
+    "avantage_nombre": 1.5,
+    "mur_contre_assaut": 3,
+    "mise_decisive": 400000,
+    "atelier_min": 8,
+    "outil_par_tete": 40,
+    "savoir_a_porter": 1800,
+    "qui_peut_faire": 0.55,
+    "travail_visible": 5,
+    "force_par_tete": 17000,
+    "gisement_rare": 0.2,
+    "prix_noter": 4,
+    "prix_copie": 1.0,
+    "temps_lire": 900,
+    "precision_mesure": 0.02,
+    "prix_verifier": 0.06,
+    "part_ecrite": 0.5,
+    "eau_sale": 0.45,
+    "prix_captif": 3000,
+    "ecart_naissances": 40,
+    "cout_partir": 0.8,
+    "usure_nature": 1.1,
+    "foule_unie": 2000,
+    "pire_accident": 1000
+   },
+   "lieu": {
+    "cultivable": 0.15,
+    "territoire": 290000,
+    "relief": 0.8,
+    "terre_libre": 0.05,
+    "cavaliers": 0,
+    "betes": 0.6,
+    "opacite": 0.3,
+    "reserve_nature": 300
+   }
+  },
+  {
+   "nom": "Venise (1400)",
+   "lot": "epreuve",
+   "grandeurs": {
+    "bras_nourriture": 0.45,
+    "terre_par_bouche": 0.9,
+    "recolte_saisissable": 0.9,
+    "mois_reserve": 12,
+    "alea_recolte": 0.2,
+    "cout_tonne_km": 0.08,
+    "rayon_vivres": 900,
+    "vitesse_nouvelle": 100,
+    "mots_nouvelle": 3000,
+    "vitesse_alerte": 150,
+    "prix_combattant": 40,
+    "annees_combattant": 0.5,
+    "avantage_nombre": 1.3,
+    "mur_contre_assaut": 8,
+    "mise_decisive": 150000,
+    "atelier_min": 500,
+    "outil_par_tete": 120,
+    "savoir_a_porter": 2000,
+    "qui_peut_faire": 0.45,
+    "travail_visible": 8,
+    "force_par_tete": 24000,
+    "gisement_rare": 0.5,
+    "prix_noter": 3,
+    "prix_copie": 20,
+    "temps_lire": 250,
+    "precision_mesure": 0.01,
+    "prix_verifier": 0.02,
+    "part_ecrite": 0.4,
+    "eau_sale": 0.7,
+    "prix_captif": 600,
+    "ecart_naissances": 32,
+    "cout_partir": 0.7,
+    "usure_nature": 1.1,
+    "foule_unie": 4000,
+    "pire_accident": 1000
+   },
+   "lieu": {
+    "cultivable": 0.35,
+    "territoire": 20000,
+    "relief": 0.8,
+    "terre_libre": 0.05,
+    "cavaliers": 0,
+    "betes": 1,
+    "opacite": 0.85,
+    "reserve_nature": 300
+   }
+  },
+  {
+   "nom": "Islande (1000)",
+   "lot": "epreuve",
+   "grandeurs": {
+    "bras_nourriture": 0.75,
+    "terre_par_bouche": 15,
+    "recolte_saisissable": 0.6,
+    "mois_reserve": 8,
+    "alea_recolte": 0.3,
+    "cout_tonne_km": 1.8,
+    "rayon_vivres": 100,
+    "vitesse_nouvelle": 40,
+    "mots_nouvelle": 200,
+    "vitesse_alerte": 40,
+    "prix_combattant": 60,
+    "annees_combattant": 0.4,
+    "avantage_nombre": 1.0,
+    "mur_contre_assaut": 1.5,
+    "mise_decisive": 1000,
+    "atelier_min": 1,
+    "outil_par_tete": 120,
+    "savoir_a_porter": 150,
+    "qui_peut_faire": 0.5,
+    "travail_visible": 3,
+    "force_par_tete": 14000,
+    "gisement_rare": 0.6,
+    "prix_noter": 60,
+    "prix_copie": 80,
+    "temps_lire": 300,
+    "precision_mesure": 0.08,
+    "prix_verifier": 0.12,
+    "part_ecrite": 0.05,
+    "eau_sale": 0.3,
+    "prix_captif": 300,
+    "ecart_naissances": 32,
+    "cout_partir": 0.35,
+    "usure_nature": 1.3,
+    "foule_unie": 4000,
+    "pire_accident": 10
+   },
+   "lieu": {
+    "cultivable": 0.25,
+    "territoire": 100000,
+    "relief": 0.7,
+    "terre_libre": 0.5,
+    "cavaliers": 0,
+    "betes": 0.6,
+    "opacite": 0.8,
+    "reserve_nature": 200
+   }
+  },
+  {
+   "nom": "Angkor (1150)",
+   "lot": "epreuve",
+   "grandeurs": {
+    "bras_nourriture": 0.72,
+    "terre_par_bouche": 0.35,
+    "recolte_saisissable": 0.95,
+    "mois_reserve": 14,
+    "alea_recolte": 0.2,
+    "cout_tonne_km": 0.5,
+    "rayon_vivres": 300,
+    "vitesse_nouvelle": 60,
+    "mots_nouvelle": 500,
+    "vitesse_alerte": 70,
+    "prix_combattant": 15,
+    "annees_combattant": 0.3,
+    "avantage_nombre": 1.1,
+    "mur_contre_assaut": 2,
+    "mise_decisive": 150000,
+    "atelier_min": 40,
+    "outil_par_tete": 45,
+    "savoir_a_porter": 500,
+    "qui_peut_faire": 0.55,
+    "travail_visible": 20,
+    "force_par_tete": 13000,
+    "gisement_rare": 0.3,
+    "prix_noter": 20,
+    "prix_copie": 40,
+    "temps_lire": 1500,
+    "precision_mesure": 0.03,
+    "prix_verifier": 0.15,
+    "part_ecrite": 0.25,
+    "eau_sale": 0.5,
+    "prix_captif": 300,
+    "ecart_naissances": 30,
+    "cout_partir": 0.75,
+    "usure_nature": 1.1,
+    "foule_unie": 5000,
+    "pire_accident": 100
+   },
+   "lieu": {
+    "cultivable": 0.3,
+    "territoire": 700000,
+    "relief": 0.15,
+    "terre_libre": 0.3,
+    "cavaliers": 0.1,
+    "betes": 0.9,
+    "opacite": 0.25,
+    "reserve_nature": 400
+   }
+  }
+ ],
+ "attendus": {
+  "Chasseurs !Kung (1960)": {
+   "hierarchie": [
+    0,
+    0.5
+   ],
+   "urbain": [
+    0,
+    0.05
+   ],
+   "conseil": "haut",
+   "contrainte": "bas",
+   "gini": [
+    0.15,
+    0.27
+   ],
+   "monnaie": [
+    0,
+    0.4
+   ],
+   "maladie_installee": [
+    0,
+    0.3
+   ],
+   "besoin_de_compter": [
+    0,
+    0.4
+   ],
+   "rang_femmes": [
+    0.5,
+    1
+   ],
+   "patrilineaire": [
+    0,
+    0.5
+   ]
+  },
+  "Village d'ignames, foret d'Afrique (1700)": {
+   "hierarchie": [
+    0,
+    1.3
+   ],
+   "urbain": [
+    0,
+    0.08
+   ],
+   "conseil": "haut",
+   "gini": [
+    0.18,
+    0.32
+   ],
+   "monnaie": [
+    0,
+    0.5
+   ],
+   "maladie_installee": [
+    0,
+    0.4
+   ],
+   "besoin_de_compter": [
+    0,
+    0.4
+   ],
+   "rang_femmes": [
+    0.45,
+    1
+   ],
+   "plusieurs": "haut"
+  },
+  "Sumer, Ur III (-2050)": {
+   "hierarchie": [
+    2,
+    4
+   ],
+   "urbain": [
+    0.1,
+    0.6
+   ],
+   "plus_grande_ville": [
+    15000,
+    120000
+   ],
+   "impot": [
+    "nature",
+    "corvee"
+   ],
+   "conseil": "bas",
+   "gini": [
+    0.3,
+    0.55
+   ],
+   "besoin_de_compter": [
+    0.6,
+    1
+   ],
+   "lecteurs": [
+    0.003,
+    0.03
+   ],
+   "patrilineaire": [
+    0.5,
+    1
+   ]
+  },
+  "Egypte, Ancien Empire (-2500)": {
+   "hierarchie": [
+    2.5,
+    5
+   ],
+   "urbain": [
+    0.03,
+    0.18
+   ],
+   "plus_grande_ville": [
+    10000,
+    120000
+   ],
+   "impot": [
+    "nature",
+    "corvee"
+   ],
+   "conseil": "bas",
+   "plusieurs": "bas",
+   "besoin_de_compter": [
+    0.6,
+    1
+   ],
+   "monnaie": [
+    0,
+    0.5
+   ],
+   "lecteurs": [
+    0.003,
+    0.03
+   ],
+   "gini": [
+    0.35,
+    0.6
+   ]
+  },
+  "Athenes (-430)": {
+   "hierarchie": [
+    0.8,
+    2.5
+   ],
+   "urbain": [
+    0.15,
+    0.5
+   ],
+   "plus_grande_ville": [
+    15000,
+    120000
+   ],
+   "impot": [
+    "argent"
+   ],
+   "conseil": "haut",
+   "plusieurs": "haut",
+   "contrainte": "haut",
+   "monnaie": [
+    0.6,
+    1
+   ],
+   "lecteurs": [
+    0.05,
+    0.2
+   ],
+   "gini": [
+    0.3,
+    0.45
+   ],
+   "patrilineaire": [
+    0.5,
+    1
+   ]
+  },
+  "Rome (100)": {
+   "hierarchie": [
+    2,
+    4
+   ],
+   "urbain": [
+    0.08,
+    0.25
+   ],
+   "plus_grande_ville": [
+    300000,
+    1500000
+   ],
+   "impot": [
+    "argent",
+    "nature"
+   ],
+   "conseil": "bas",
+   "plusieurs": "bas",
+   "contrainte": "haut",
+   "monnaie": [
+    0.6,
+    1
+   ],
+   "lecteurs": [
+    0.05,
+    0.2
+   ],
+   "gini": [
+    0.35,
+    0.5
+   ],
+   "maladie_installee": [
+    0.6,
+    1
+   ],
+   "part_armee": [
+    0,
+    0.6
+   ]
+  },
+  "Chine des Han (100)": {
+   "hierarchie": [
+    2,
+    4
+   ],
+   "urbain": [
+    0.04,
+    0.18
+   ],
+   "plus_grande_ville": [
+    80000,
+    600000
+   ],
+   "impot": [
+    "corvee",
+    "nature"
+   ],
+   "conseil": "bas",
+   "plusieurs": "bas",
+   "contrainte": "bas",
+   "monnaie": [
+    0.5,
+    1
+   ],
+   "lecteurs": [
+    0.02,
+    0.1
+   ],
+   "gini": [
+    0.35,
+    0.55
+   ]
+  },
+  "France (1100)": {
+   "hierarchie": [
+    1.5,
+    3
+   ],
+   "urbain": [
+    0.03,
+    0.12
+   ],
+   "plus_grande_ville": [
+    10000,
+    60000
+   ],
+   "impot": [
+    "corvee",
+    "nature"
+   ],
+   "conseil": "bas",
+   "plusieurs": "haut",
+   "contrainte": "haut",
+   "part_armee": [
+    0,
+    0.1
+   ],
+   "lecteurs": [
+    0.005,
+    0.05
+   ],
+   "gini": [
+    0.35,
+    0.6
+   ]
+  },
+  "Mongols (1250)": {
+   "hierarchie": [
+    1,
+    3
+   ],
+   "part_armee": [
+    0.6,
+    1
+   ],
+   "conseil": "haut",
+   "plusieurs": "bas",
+   "rayon_direct": [
+    2000,
+    6000
+   ],
+   "patrilineaire": [
+    0.6,
+    1
+   ],
+   "gini": [
+    0.25,
+    0.5
+   ],
+   "densite": [
+    0.2,
+    3
+   ],
+   "maladie_installee": [
+    0,
+    0.4
+   ]
+  },
+  "Incas (1500)": {
+   "hierarchie": [
+    2.5,
+    5
+   ],
+   "urbain": [
+    0.02,
+    0.12
+   ],
+   "plus_grande_ville": [
+    15000,
+    150000
+   ],
+   "impot": [
+    "corvee"
+   ],
+   "conseil": "bas",
+   "plusieurs": "bas",
+   "contrainte": "haut",
+   "monnaie": [
+    0,
+    0.4
+   ],
+   "lecteurs": [
+    0,
+    0.01
+   ],
+   "maladie_installee": [
+    0,
+    0.3
+   ],
+   "besoin_de_compter": [
+    0.6,
+    1
+   ]
+  },
+  "Mexicas (1500)": {
+   "hierarchie": [
+    2,
+    4
+   ],
+   "urbain": [
+    0.08,
+    0.35
+   ],
+   "plus_grande_ville": [
+    80000,
+    250000
+   ],
+   "conseil": "bas",
+   "plusieurs": "haut",
+   "contrainte": "haut",
+   "maladie_installee": [
+    0,
+    0.3
+   ],
+   "lecteurs": [
+    0,
+    0.03
+   ],
+   "besoin_de_compter": [
+    0.6,
+    1
+   ],
+   "monnaie": [
+    0.2,
+    0.7
+   ]
+  },
+  "Angleterre (1700)": {
+   "hierarchie": [
+    1.5,
+    3.5
+   ],
+   "urbain": [
+    0.13,
+    0.3
+   ],
+   "plus_grande_ville": [
+    300000,
+    700000
+   ],
+   "impot": [
+    "argent"
+   ],
+   "conseil": "haut",
+   "plusieurs": "bas",
+   "contrainte": "bas",
+   "monnaie": [
+    0.7,
+    1
+   ],
+   "lecteurs": [
+    0.3,
+    0.6
+   ],
+   "verites": "haut",
+   "science": "haut",
+   "maladie_installee": [
+    0.6,
+    1
+   ],
+   "gini": [
+    0.35,
+    0.6
+   ]
+  },
+  "Haudenosaunee (1600)": {
+   "hierarchie": [
+    0.3,
+    1.6
+   ],
+   "urbain": [
+    0,
+    0.08
+   ],
+   "conseil": "haut",
+   "contrainte": "bas",
+   "plusieurs": "haut",
+   "gini": [
+    0.15,
+    0.3
+   ],
+   "monnaie": [
+    0,
+    0.4
+   ],
+   "maladie_installee": [
+    0,
+    0.3
+   ],
+   "besoin_de_compter": [
+    0,
+    0.5
+   ],
+   "rang_femmes": [
+    0.55,
+    1
+   ],
+   "patrilineaire": [
+    0,
+    0.45
+   ],
+   "part_armee": [
+    0.7,
+    1
+   ]
+  },
+  "Hawaii (1778)": {
+   "hierarchie": [
+    2,
+    4
+   ],
+   "urbain": [
+    0,
+    0.08
+   ],
+   "impot": [
+    "corvee",
+    "nature"
+   ],
+   "conseil": "bas",
+   "contrainte": "haut",
+   "plusieurs": "haut",
+   "gini": [
+    0.3,
+    0.55
+   ],
+   "monnaie": [
+    0,
+    0.4
+   ],
+   "maladie_installee": [
+    0,
+    0.3
+   ],
+   "besoin_de_compter": [
+    0,
+    0.5
+   ],
+   "lecteurs": [
+    0,
+    0.01
+   ]
+  },
+  "Japon (1720)": {
+   "hierarchie": [
+    2.5,
+    4
+   ],
+   "urbain": [
+    0.1,
+    0.18
+   ],
+   "plus_grande_ville": [
+    500000,
+    1300000
+   ],
+   "impot": [
+    "nature"
+   ],
+   "conseil": "bas",
+   "contrainte": "bas",
+   "plusieurs": "bas",
+   "monnaie": [
+    0.6,
+    1
+   ],
+   "lecteurs": [
+    0.15,
+    0.35
+   ],
+   "maladie_installee": [
+    0.5,
+    1
+   ],
+   "patrilineaire": [
+    0.55,
+    1
+   ],
+   "part_armee": [
+    0,
+    0.25
+   ]
+  },
+  "Venise (1400)": {
+   "hierarchie": [
+    1.2,
+    3
+   ],
+   "urbain": [
+    0.2,
+    0.5
+   ],
+   "plus_grande_ville": [
+    60000,
+    180000
+   ],
+   "impot": [
+    "argent"
+   ],
+   "conseil": "haut",
+   "contrainte": "bas",
+   "plusieurs": "haut",
+   "monnaie": [
+    0.7,
+    1
+   ],
+   "lecteurs": [
+    0.12,
+    0.4
+   ],
+   "maladie_installee": [
+    0.6,
+    1
+   ],
+   "gini": [
+    0.35,
+    0.6
+   ]
+  },
+  "Islande (1000)": {
+   "hierarchie": [
+    0,
+    1.3
+   ],
+   "urbain": [
+    0,
+    0.05
+   ],
+   "conseil": "haut",
+   "contrainte": "haut",
+   "plusieurs": "haut",
+   "gini": [
+    0.2,
+    0.4
+   ],
+   "monnaie": [
+    0,
+    0.5
+   ],
+   "maladie_installee": [
+    0,
+    0.3
+   ],
+   "patrilineaire": [
+    0.5,
+    1
+   ],
+   "plus_grande_ville": [
+    0,
+    1500
+   ],
+   "lecteurs": [
+    0,
+    0.05
+   ]
+  },
+  "Angkor (1150)": {
+   "hierarchie": [
+    2.5,
+    4
+   ],
+   "urbain": [
+    0.05,
+    0.3
+   ],
+   "plus_grande_ville": [
+    200000,
+    1000000
+   ],
+   "impot": [
+    "corvee",
+    "nature"
+   ],
+   "conseil": "bas",
+   "contrainte": "haut",
+   "plusieurs": "bas",
+   "monnaie": [
+    0,
+    0.4
+   ],
+   "lecteurs": [
+    0.003,
+    0.03
+   ],
+   "besoin_de_compter": [
+    0.6,
+    1
+   ],
+   "patrilineaire": [
+    0,
+    0.5
+   ]
+  }
+ }
+}

@@ -1,0 +1,865 @@
+{
+ "note": "Une institution = des pieces. Les formules des liens donnent une force de 0 a 1 a l'echelle N ; tient(R) = 1/(1+racine(N/R)). Formules : mon idee, eprouvees une seule fois.",
+ "a_remplir": {
+  "probleme": "un ou deux des 13 problemes",
+  "liens": "un a trois liens, du plus fort au plus faible",
+  "porteur": "qui le fait vivre et de quoi il mange",
+  "echelle": "combien de gens",
+  "entree": "comment on entre : naissance, choix, epreuve, achat, prise",
+  "decision": "tous, un, un conseil, le sort, la regle",
+  "partage": "egal, selon le rang, selon la mise, selon le besoin",
+  "interdit": "ce que le lien ne supporte pas",
+  "objet": "la chose sacree ou gardee",
+  "sortie": "ce qui arrive a celui qui part"
+ },
+ "problemes": [
+  {
+   "id": "mauvaise annee",
+   "quoi": "passer une annee sans recolte",
+   "pression": "choc et partage_vivres"
+  },
+  {
+   "id": "inconnus",
+   "quoi": "faire tenir parole a quelqu'un que l'on ne reverra pas",
+   "pression": "prix_verifier et marche"
+  },
+  {
+   "id": "defense",
+   "quoi": "ne pas etre pille",
+   "pression": "pillage"
+  },
+  {
+   "id": "grand ouvrage",
+   "quoi": "faire venir cent bras le meme mois : digue, mur, route",
+   "pression": "terre a gagner et atelier_min"
+  },
+  {
+   "id": "commun",
+   "quoi": "ne pas ruiner le pre, l'eau, le bois, le poisson",
+   "pression": "usure_nature"
+  },
+  {
+   "id": "querelle",
+   "quoi": "arreter une vengeance",
+   "pression": "densite et gini"
+  },
+  {
+   "id": "suite du chef",
+   "quoi": "changer de chef sans guerre",
+   "pression": "hierarchie et duree_etat"
+  },
+  {
+   "id": "prelever",
+   "quoi": "prendre une part sans tout casser",
+   "pression": "recolte_saisissable et cout_partir"
+  },
+  {
+   "id": "savoir",
+   "quoi": "faire passer un metier a ceux qui ne sont pas nes",
+   "pression": "savoir_a_porter"
+  },
+  {
+   "id": "droit",
+   "quoi": "savoir a qui est la terre, l'epoux, le rang",
+   "pression": "terre_par_bouche et outil_par_tete"
+  },
+  {
+   "id": "malheur",
+   "quoi": "donner un sens a la mort et a l'accident",
+   "pression": "pire_accident et alea_recolte"
+  },
+  {
+   "id": "grosse mise",
+   "quoi": "reunir ce qu'aucune famille n'a, et partager la perte",
+   "pression": "atelier_min x outil_par_tete"
+  },
+  {
+   "id": "surveiller le chef",
+   "quoi": "l'empecher de tout prendre",
+   "pression": "p_conseil"
+  }
+ ],
+ "liens": [
+  {
+   "id": "parente",
+   "fait_tenir": "on ne trahit pas les siens",
+   "casse_si": "les gens se dispersent, les biens se vendent",
+   "interdit": "epouser hors regle ; vendre la terre des anciens",
+   "calcul": "tient(300*(1+20*patrilineaire**2))"
+  },
+  {
+   "id": "don rendu",
+   "fait_tenir": "celui qui a recu doit",
+   "casse_si": "le grain se garde : donner coute, garder paie",
+   "interdit": "refuser un don ; compter tout haut",
+   "calcul": "tient(300*(1+5*alea_recolte))*(0.4+partage_vivres)"
+  },
+  {
+   "id": "reputation",
+   "fait_tenir": "tout le monde saura",
+   "casse_si": "trop de gens, trop d'inconnus",
+   "interdit": "mentir devant temoins",
+   "calcul": "tient(1500*(1+8*compte*marche))*(1-0.15*hierarchie)"
+  },
+  {
+   "id": "serment devant l'invisible",
+   "fait_tenir": "un temoin voit partout et punit",
+   "casse_si": "les lecteurs, les foules melangees, un parjure qui reste impuni",
+   "interdit": "jurer faux ; toucher l'objet du serment",
+   "calcul": "tient(1000*10**(3.3*dieu_juge))*(0.4+0.8*interdits)*(1-lecteurs)"
+  },
+  {
+   "id": "otage et mariage",
+   "fait_tenir": "ton fils mange a ma table",
+   "casse_si": "la guerre rapporte plus que l'otage",
+   "interdit": "toucher a un hote",
+   "calcul": "0.55*min(1,hierarchie/2.5)*(1-0.6*compte)*(1-0.4*part_armee)+0.15*plusieurs"
+  },
+  {
+   "id": "epreuve partagee",
+   "fait_tenir": "nous avons souffert ensemble",
+   "casse_si": "le groupe depasse quelques centaines",
+   "interdit": "parler de l'epreuve a ceux du dehors",
+   "calcul": "tient(400)*(0.4+interdits)"
+  },
+  {
+   "id": "petits groupes emboites",
+   "fait_tenir": "dix repondent pour un, cent pour dix",
+   "casse_si": "le marche melange les gens et les fait partir",
+   "interdit": "changer de groupe sans accord",
+   "calcul": "0.8*min(1,hierarchie/2.2)*(1-0.6*marche)"
+  },
+  {
+   "id": "juge tiers",
+   "fait_tenir": "quelqu'un qui n'a rien a gagner decide",
+   "casse_si": "le juge depend d'une partie",
+   "interdit": "se venger soi-meme",
+   "calcul": "0.75*(0.45+0.55*conseil)*(0.45+0.55*compte)"
+  },
+  {
+   "id": "ecrit compte",
+   "fait_tenir": "la trace reste",
+   "casse_si": "le scribe est paye par un seul maitre, et ce maitre tombe",
+   "interdit": "gratter un compte",
+   "calcul": "compte**0.6*(0.4+0.6*recolte_saisissable)"
+  },
+  {
+   "id": "gage",
+   "fait_tenir": "tu perds ta terre si tu mens",
+   "casse_si": "la terre est libre plus loin, ou le peuple est arme",
+   "interdit": "vendre un gage",
+   "calcul": "0.75*cout_partir*(1-part_armee)*(1-0.4*compte)"
+  },
+  {
+   "id": "prix",
+   "fait_tenir": "chacun y gagne tout de suite",
+   "casse_si": "la monnaie trompe, la route se coupe",
+   "interdit": "se faire payer un devoir sacre",
+   "calcul": "monnaie*(1-4*prix_verifier)"
+  },
+  {
+   "id": "tirage et tour de role",
+   "fait_tenir": "demain ce sera toi",
+   "casse_si": "il faut savoir plus que tous",
+   "interdit": "garder la place deux fois",
+   "calcul": "0.95*part_armee*(0.3+0.7*conseil)*tient(60000)"
+  },
+  {
+   "id": "examen",
+   "fait_tenir": "la place va a celui qui sait",
+   "casse_si": "les places manquent : les recales se revoltent",
+   "interdit": "aider son fils a l'epreuve",
+   "calcul": "0.9*lecteurs**0.4*compte*(1-0.6*conseil)"
+  },
+  {
+   "id": "force",
+   "fait_tenir": "on punit",
+   "casse_si": "le peuple s'arme, ou la solde manque",
+   "interdit": "porter une arme",
+   "calcul": "0.85*(1-part_armee)*min(1,hierarchie/2.5)"
+  },
+  {
+   "id": "exclusion d'un acces",
+   "fait_tenir": "tu n'auras plus l'eau, le col, le port",
+   "casse_si": "un autre acces s'ouvre",
+   "interdit": "prendre hors de son tour",
+   "calcul": "0.5*cout_partir**0.5*tient(5000)+0.2*gisement_rare"
+  }
+ ],
+ "porteurs": [
+  "les anciens d'une lignee",
+  "les voisins egaux",
+  "les freres jures",
+  "le chef et sa maison",
+  "les pretres",
+  "les scribes",
+  "les marchands",
+  "les guerriers",
+  "les gens d'un metier",
+  "les meres"
+ ],
+ "reelles": [
+  {
+   "nom": "le hxaro",
+   "ou": "!Kung",
+   "probleme": "mauvaise annee",
+   "liens": [
+    "don rendu",
+    "reputation"
+   ],
+   "porteur": "chaque adulte",
+   "echelle": 500,
+   "entree": "naissance et choix",
+   "decision": "personne",
+   "partage": "selon le besoin",
+   "interdit": "rendre trop vite",
+   "nait_quand": "recolte incertaine, rien ne se garde",
+   "casse_quand": "la nourriture se garde ou s'achete",
+   "source": "[memoire, Wiessner]"
+  },
+  {
+   "nom": "la tontine",
+   "ou": "Afrique, Asie",
+   "probleme": "grosse mise",
+   "liens": [
+    "reputation",
+    "tirage et tour de role"
+   ],
+   "porteur": "les voisins egaux",
+   "echelle": 20,
+   "entree": "choix",
+   "decision": "le sort ou l'accord",
+   "partage": "egal",
+   "interdit": "partir apres son tour",
+   "nait_quand": "argent rare, voisins stables",
+   "casse_quand": "les gens demenagent",
+   "source": "[memoire]"
+  },
+  {
+   "nom": "le tribunal des eaux",
+   "ou": "Valence",
+   "probleme": "commun",
+   "liens": [
+    "exclusion d'un acces",
+    "juge tiers"
+   ],
+   "porteur": "les voisins egaux",
+   "echelle": 10000,
+   "entree": "terre arrosee",
+   "decision": "un conseil elu",
+   "partage": "selon la terre",
+   "interdit": "prendre l'eau hors de son tour",
+   "nait_quand": "canal, terre rare, usagers connus",
+   "casse_quand": "une pompe rend chacun libre",
+   "source": "[memoire, Ostrom 1990]"
+  },
+  {
+   "nom": "l'althing",
+   "ou": "Islande",
+   "probleme": "querelle",
+   "liens": [
+    "juge tiers",
+    "reputation"
+   ],
+   "porteur": "les chefs de district",
+   "echelle": 50000,
+   "entree": "naissance",
+   "decision": "assemblee de l'ete",
+   "partage": "selon le rang",
+   "interdit": "se venger avant le jugement",
+   "nait_quand": "pas de roi, tous armes, terre ouverte",
+   "casse_quand": "quelques familles prennent tous les districts",
+   "source": "[memoire]"
+  },
+  {
+   "nom": "la ligue des Haudenosaunee",
+   "ou": "Amerique du Nord",
+   "probleme": "defense",
+   "liens": [
+    "parente",
+    "serment devant l'invisible",
+    "don rendu"
+   ],
+   "porteur": "les meres de clan",
+   "echelle": 12000,
+   "entree": "naissance ou adoption",
+   "decision": "accord de tous",
+   "partage": "egal",
+   "interdit": "verser le sang d'un allie",
+   "nait_quand": "peuple arme, terre libre, femmes maitresses des reserves",
+   "casse_quand": "guerres du castor, epidemies",
+   "source": "[memoire]"
+  },
+  {
+   "nom": "la mit'a",
+   "ou": "Andes",
+   "probleme": "grand ouvrage",
+   "liens": [
+    "petits groupes emboites",
+    "ecrit compte",
+    "don rendu"
+   ],
+   "porteur": "l'Etat et les chefs locaux",
+   "echelle": 10000000,
+   "entree": "naissance",
+   "decision": "les chefs",
+   "partage": "selon le besoin, puis le rang",
+   "interdit": "manquer son tour",
+   "nait_quand": "travail visible, peu de marche, comptes de noeuds",
+   "casse_quand": "la tete tombe, les groupes restent",
+   "source": "[resume, memoire]"
+  },
+  {
+   "nom": "le tirage au sort athenien",
+   "ou": "Athenes",
+   "probleme": "surveiller le chef",
+   "liens": [
+    "tirage et tour de role",
+    "reputation"
+   ],
+   "porteur": "les citoyens",
+   "echelle": 40000,
+   "entree": "naissance",
+   "decision": "le sort",
+   "partage": "egal",
+   "interdit": "garder la place",
+   "nait_quand": "le peuple tient la rame et la pique",
+   "casse_quand": "une armee etrangere",
+   "source": "[memoire, Hansen]"
+  },
+  {
+   "nom": "le serment et le fief",
+   "ou": "France du XIe siecle",
+   "probleme": "defense",
+   "liens": [
+    "serment devant l'invisible",
+    "gage",
+    "otage et mariage"
+   ],
+   "porteur": "les guerriers",
+   "echelle": 2000,
+   "entree": "ceremonie",
+   "decision": "le seigneur",
+   "partage": "selon le rang",
+   "interdit": "frapper son seigneur",
+   "nait_quand": "combattant tres cher, argent rare, murs forts",
+   "casse_quand": "la solde en argent",
+   "source": "[memoire]"
+  },
+  {
+   "nom": "le decompte par dix",
+   "ou": "Mongols",
+   "probleme": "defense",
+   "liens": [
+    "petits groupes emboites",
+    "serment devant l'invisible"
+   ],
+   "porteur": "les guerriers",
+   "echelle": 100000,
+   "entree": "naissance",
+   "decision": "le chef",
+   "partage": "selon le rang",
+   "interdit": "changer de dizaine",
+   "nait_quand": "tous cavaliers, clans rivaux a melanger",
+   "casse_quand": "les fils se partagent l'empire",
+   "source": "[memoire]"
+  },
+  {
+   "nom": "le sejour force",
+   "ou": "Japon des Tokugawa",
+   "probleme": "suite du chef",
+   "liens": [
+    "otage et mariage",
+    "ecrit compte"
+   ],
+   "porteur": "le chef et sa maison",
+   "echelle": 260,
+   "entree": "rang",
+   "decision": "la regle",
+   "partage": "selon le rang",
+   "interdit": "sortir les femmes, entrer les fusils",
+   "nait_quand": "beaucoup de seigneurs, une route",
+   "casse_quand": "une flotte etrangere",
+   "source": "[memoire]"
+  },
+  {
+   "nom": "le concours",
+   "ou": "Chine",
+   "probleme": "surveiller le chef",
+   "liens": [
+    "examen",
+    "ecrit compte"
+   ],
+   "porteur": "les scribes",
+   "echelle": 1000000,
+   "entree": "epreuve",
+   "decision": "l'examinateur",
+   "partage": "selon le rang",
+   "interdit": "aider son fils",
+   "nait_quand": "copie bon marche, grand Etat",
+   "casse_quand": "trop de recales",
+   "source": "[memoire]"
+  },
+  {
+   "nom": "les enfants pris",
+   "ou": "Empire ottoman",
+   "probleme": "defense",
+   "liens": [
+    "force",
+    "epreuve partagee"
+   ],
+   "porteur": "le chef et sa maison",
+   "echelle": 30000,
+   "entree": "prise",
+   "decision": "le chef",
+   "partage": "selon le rang",
+   "interdit": "se marier, heriter",
+   "nait_quand": "le chef craint ses propres nobles",
+   "casse_quand": "ils se marient et heritent",
+   "source": "[memoire]"
+  },
+  {
+   "nom": "la coalition des Maghribis",
+   "ou": "Mediterranee, XIe siecle",
+   "probleme": "inconnus",
+   "liens": [
+    "reputation",
+    "ecrit compte"
+   ],
+   "porteur": "les marchands",
+   "echelle": 300,
+   "entree": "naissance et parrain",
+   "decision": "tous",
+   "partage": "selon la mise",
+   "interdit": "employer un tricheur",
+   "nait_quand": "lettres rapides, pas de juge commun",
+   "casse_quand": "trop de nouveaux venus",
+   "source": "[memoire, Greif ; discute par Edwards et Ogilvie]"
+  },
+  {
+   "nom": "la Hanse",
+   "ou": "mers du Nord",
+   "probleme": "inconnus",
+   "liens": [
+    "exclusion d'un acces",
+    "juge tiers"
+   ],
+   "porteur": "les marchands",
+   "echelle": 100000,
+   "entree": "ville membre",
+   "decision": "une diete",
+   "partage": "selon la mise",
+   "interdit": "commercer avec une ville exclue",
+   "nait_quand": "beaucoup de petits Etats, mer bon marche",
+   "casse_quand": "de grands Etats avec une flotte",
+   "source": "[memoire]"
+  },
+  {
+   "nom": "l'abbaye cistercienne",
+   "ou": "Europe, XIIe siecle",
+   "probleme": "grand ouvrage",
+   "liens": [
+    "serment devant l'invisible",
+    "epreuve partagee",
+    "ecrit compte"
+   ],
+   "porteur": "les pretres",
+   "echelle": 100,
+   "entree": "choix",
+   "decision": "la regle",
+   "partage": "egal",
+   "interdit": "posseder, parler",
+   "nait_quand": "terre vide, bras rares, foi commune",
+   "casse_quand": "elle devient riche",
+   "source": "[memoire]"
+  },
+  {
+   "nom": "l'annulation des dettes",
+   "ou": "Mesopotamie",
+   "probleme": "mauvaise annee",
+   "liens": [
+    "force",
+    "serment devant l'invisible"
+   ],
+   "porteur": "le chef et sa maison",
+   "echelle": 500000,
+   "entree": "tous",
+   "decision": "le roi",
+   "partage": "egal",
+   "interdit": "faire valoir une vieille tablette",
+   "nait_quand": "interet plus rapide que la recolte",
+   "casse_quand": "les preteurs tiennent le roi",
+   "source": "[resume, Hudson]"
+  },
+  {
+   "nom": "la fondation pieuse",
+   "ou": "pays d'Islam",
+   "probleme": "droit",
+   "liens": [
+    "serment devant l'invisible",
+    "ecrit compte"
+   ],
+   "porteur": "les pretres",
+   "echelle": 5000,
+   "entree": "don",
+   "decision": "la regle du mort",
+   "partage": "selon le besoin",
+   "interdit": "vendre le bien donne",
+   "nait_quand": "le chef confisque les fortunes",
+   "casse_quand": "l'Etat saisit les fondations",
+   "source": "[memoire, Kuran]"
+  },
+  {
+   "nom": "la compagnie par actions",
+   "ou": "Provinces-Unies, 1602",
+   "probleme": "grosse mise",
+   "liens": [
+    "ecrit compte",
+    "prix",
+    "juge tiers"
+   ],
+   "porteur": "les marchands",
+   "echelle": 1800,
+   "entree": "achat",
+   "decision": "des directeurs",
+   "partage": "selon la mise",
+   "interdit": "reprendre sa mise avant terme",
+   "nait_quand": "voyage long et cher, juge fiable, part qui se revend",
+   "casse_quand": "les directeurs volent",
+   "source": "[memoire]"
+  },
+  {
+   "nom": "la dette votee",
+   "ou": "Angleterre apres 1688",
+   "probleme": "surveiller le chef",
+   "liens": [
+    "ecrit compte",
+    "prix",
+    "juge tiers"
+   ],
+   "porteur": "les marchands et l'assemblee",
+   "echelle": 5000000,
+   "entree": "achat",
+   "decision": "l'assemblee",
+   "partage": "selon la mise",
+   "interdit": "ne pas payer",
+   "nait_quand": "guerre chere, riches qui votent",
+   "casse_quand": "l'Etat fait defaut",
+   "source": "[memoire, North et Weingast ; discute]"
+  },
+  {
+   "nom": "la societe savante",
+   "ou": "Londres, 1660",
+   "probleme": "savoir",
+   "liens": [
+    "reputation",
+    "ecrit compte",
+    "epreuve partagee"
+   ],
+   "porteur": "les curieux",
+   "echelle": 200,
+   "entree": "parrain",
+   "decision": "tous",
+   "partage": "egal (l'honneur au premier)",
+   "interdit": "croire sur parole",
+   "nait_quand": "presse, poste, mesures fines",
+   "casse_quand": "le secret d'Etat, le brevet",
+   "source": "[memoire]"
+  }
+ ],
+ "inventees": [
+  {
+   "nom": "La banque des jours",
+   "monde": {
+    "peuple": "collines",
+    "techniques": [
+     "marque_infalsifiable"
+    ]
+   },
+   "probleme": "mauvaise annee",
+   "liens": [
+    "ecrit compte",
+    "reputation",
+    "tirage et tour de role"
+   ],
+   "echelle": 3000,
+   "porteur": "les voisins egaux",
+   "comment": "On depose des journees de travail, pas du grain : les racines ne se gardent pas. On les retire vieux, malade, ou pour batir. Un jeton ne se revend pas hors de la vallee.",
+   "interdit": "vendre la journee d'un autre",
+   "nait_quand": "recolte qui ne se garde pas + comptes bon marche",
+   "casse_quand": "la recolte se garde : le grain remplace la journee",
+   "source": "Des banques de temps existent depuis 1973 environ [memoire]. Jamais comme base d'un pays."
+  },
+  {
+   "nom": "L'Etat recite",
+   "monde": {
+    "peuple": "fleuve",
+    "techniques": [
+     "voix_portee"
+    ]
+   },
+   "probleme": "querelle",
+   "liens": [
+    "serment devant l'invisible",
+    "juge tiers",
+    "petits groupes emboites"
+   ],
+   "echelle": 60000,
+   "porteur": "les crieurs du mur",
+   "comment": "Soixante mille personnes entendent la loi a chaque lune. Une loi que l'on n'a pas dite depuis un an est morte. On ne peut donc pas en avoir plus que ce qui tient en une nuit.",
+   "interdit": "parler plus haut que le mur",
+   "nait_quand": "voix portee, pas d'ecriture",
+   "casse_quand": "l'ecriture, ou une ville trop grande pour le mur",
+   "source": "Le diseur de loi islandais recitait un tiers de la loi par an [memoire]."
+  },
+  {
+   "nom": "Les gardiens du gel",
+   "monde": {
+    "peuple": "plateau",
+    "techniques": [
+     "froid_bon_marche"
+    ]
+   },
+   "probleme": "prelever",
+   "liens": [
+    "exclusion d'un acces",
+    "petits groupes emboites",
+    "ecrit compte"
+   ],
+   "echelle": 20000,
+   "porteur": "les gens du col",
+   "comment": "Seuls les cols gelent assez. Qui tient le col seche la recolte des autres et en garde un dixieme. Le pouvoir vient de l'altitude, pas du champ.",
+   "interdit": "faire secher chez le voisin",
+   "nait_quand": "froid bon marche + relief",
+   "casse_quand": "un autre moyen de secher ; un climat plus doux",
+   "source": "mon idee"
+  },
+  {
+   "nom": "La ligue des dormeurs",
+   "monde": {
+    "peuple": "iles",
+    "techniques": [
+     "fumee_qui_endort"
+    ]
+   },
+   "probleme": "defense",
+   "liens": [
+    "otage et mariage",
+    "juge tiers"
+   ],
+   "echelle": 150000,
+   "porteur": "les chefs des cites",
+   "comment": "Aucun mur ne tient contre la fumee. Alors chaque ile loge un dixieme des enfants des autres. Endormir une ville, c'est endormir ses propres fils.",
+   "interdit": "fermer la maison des enfants",
+   "nait_quand": "murs qui tombent + beaucoup de petits Etats",
+   "casse_quand": "une ile se sent assez forte pour perdre ses fils",
+   "source": "otages reels ailleurs [memoire] ; reseau complet : mon idee"
+  },
+  {
+   "nom": "La maison des souches",
+   "monde": {
+    "peuple": "iles",
+    "techniques": [
+     "marque_infalsifiable"
+    ]
+   },
+   "probleme": "inconnus",
+   "liens": [
+    "prix",
+    "ecrit compte",
+    "epreuve partagee"
+   ],
+   "echelle": 20000,
+   "porteur": "les gardiens de la souche",
+   "comment": "Le vernis est vivant. Quand la souche meurt, vers quarante ans, tous ses contrats meurent avec elle. L'annulation des dettes n'est plus un acte du roi : c'est une mort.",
+   "interdit": "nourrir la souche d'un autre",
+   "nait_quand": "marque vivante + marche",
+   "casse_quand": "un vernis qui ne meurt pas",
+   "source": "mon idee"
+  },
+  {
+   "nom": "Le conseil des ecarts",
+   "monde": {
+    "peuple": "iles",
+    "techniques": [
+     "plante_des_naissances"
+    ]
+   },
+   "probleme": "commun",
+   "liens": [
+    "exclusion d'un acces",
+    "reputation",
+    "serment devant l'invisible"
+   ],
+   "echelle": 2000,
+   "porteur": "les meres",
+   "comment": "Le conseil fixe combien d'enfants la vallee peut nourrir. Il tient l'eau : qui depasse perd son tour. L'aisance reste, le rang des femmes monte.",
+   "interdit": "semer la plante hors du jardin commun",
+   "nait_quand": "naissances choisies + vallee fermee",
+   "casse_quand": "un voisin plus nombreux",
+   "source": "Tikopia limitait ses naissances [memoire, Firth]. Conseil de meres : mon idee"
+  },
+  {
+   "nom": "Les ecoles de crete",
+   "monde": {
+    "peuple": "fleuve",
+    "techniques": [
+     "langue_des_feux"
+    ]
+   },
+   "probleme": "savoir",
+   "liens": [
+    "epreuve partagee",
+    "petits groupes emboites",
+    "ecrit compte"
+   ],
+   "echelle": 2000,
+   "porteur": "les gens des feux",
+   "comment": "Ils sont les seuls a savoir une langue que tout le royaume voit. Ils deviennent son ecole, puis son administration. L'Etat est une ligne de cretes, pas une ville.",
+   "interdit": "allumer un feu sans etre du corps",
+   "nait_quand": "signal riche + pas d'ecriture",
+   "casse_quand": "une autre langue rapide, ou une greve des feux",
+   "source": "mon idee"
+  },
+  {
+   "nom": "La ville a deux peuples",
+   "monde": {
+    "peuple": "cites",
+    "techniques": [
+     "lumiere_froide"
+    ]
+   },
+   "probleme": "grosse mise",
+   "liens": [
+    "prix",
+    "ecrit compte",
+    "juge tiers"
+   ],
+   "echelle": 100000,
+   "porteur": "les ateliers",
+   "comment": "L'outil coute plus que l'ouvrier. Il sert donc nuit et jour. Les gens de la nuit et ceux du jour partagent les murs, les lits, les outils, et ont deux conseils.",
+   "interdit": "travailler dans l'heure de l'autre",
+   "nait_quand": "lumiere presque gratuite + outils chers",
+   "casse_quand": "des outils moins chers que les maisons",
+   "source": "le travail de nuit existe ; la citoyennete de nuit, non : mon idee"
+  },
+  {
+   "nom": "La confrerie des sapeurs",
+   "monde": {
+    "peuple": "plateau",
+    "techniques": [
+     "poudre_a_creuser"
+    ]
+   },
+   "probleme": "defense",
+   "liens": [
+    "epreuve partagee",
+    "exclusion d'un acces",
+    "reputation"
+   ],
+   "echelle": 3000,
+   "porteur": "les gens d'un metier",
+   "comment": "Seuls ceux qui creusent ouvrent les murs. Ils vendent leur neutralite : jamais sous une ville qui loge leur maison. Chaque ville veut donc une loge.",
+   "interdit": "creuser sous une loge",
+   "nait_quand": "la poudre creuse et ne tire pas",
+   "casse_quand": "une arme qui ouvre un mur de loin",
+   "source": "mineurs libres et mercenaires suisses y ressemblent [memoire]"
+  },
+  {
+   "nom": "La garde du champ",
+   "monde": {
+    "peuple": "fleuve",
+    "techniques": [
+     "grain_sans_saison"
+    ]
+   },
+   "probleme": "mauvaise annee",
+   "liens": [
+    "tirage et tour de role",
+    "don rendu",
+    "parente"
+   ],
+   "echelle": 400,
+   "porteur": "les voisins egaux",
+   "comment": "Le grain reste sur pied neuf mois. Il n'y a plus rien a garder dans un coffre, mais il faut veiller le champ. La garde du champ devient le seul impot, et le seul rang.",
+   "interdit": "couper avant le signal",
+   "nait_quand": "recolte etalee, chefs affaiblis",
+   "casse_quand": "un grain qui se garde de nouveau",
+   "source": "mon idee"
+  }
+ ],
+ "gestes_interdits": [
+  {
+   "geste": "ouvrir un corps mort",
+   "touche": "soin, chirurgie, regles des epidemies",
+   "cout_multiplie_par": 3,
+   "detour": "on apprend par les betes et les blessures de guerre"
+  },
+  {
+   "geste": "ouvrir la terre",
+   "touche": "puits, mine, cave, fondation",
+   "cout_multiplie_par": 2.5,
+   "detour": "on ramasse au lieu de creuser ; on batit au-dessus"
+  },
+  {
+   "geste": "faire couler le sang",
+   "touche": "soin, elevage, guerre",
+   "cout_multiplie_par": 2,
+   "detour": "on endort, on etouffe, on noue"
+  },
+  {
+   "geste": "meler deux especes",
+   "touche": "greffe, elevage, alliage",
+   "cout_multiplie_par": 2,
+   "detour": "on choisit parmi les semblables"
+  },
+  {
+   "geste": "allumer la nuit",
+   "touche": "verre, four, signaux, etude",
+   "cout_multiplie_par": 1.5,
+   "detour": "on travaille au soleil : miroirs, lentilles"
+  },
+  {
+   "geste": "tuer de loin",
+   "touche": "arc, machine, tir",
+   "cout_multiplie_par": 1.5,
+   "detour": "armure, mur, filet, fumee"
+  },
+  {
+   "geste": "preter avec interet",
+   "touche": "banque, commerce lointain",
+   "cout_multiplie_par": 1.3,
+   "detour": "association, vente a terme, change"
+  },
+  {
+   "geste": "montrer un visage",
+   "touche": "dessin, portrait, sceau",
+   "cout_multiplie_par": 1.3,
+   "detour": "ecriture, geometrie, motif"
+  },
+  {
+   "geste": "compter les gens",
+   "touche": "impot, armee, medecine des foules",
+   "cout_multiplie_par": 2,
+   "detour": "on compte les maisons, les feux, les jarres"
+  },
+  {
+   "geste": "copier un texte sacre par machine",
+   "touche": "presse",
+   "cout_multiplie_par": 2,
+   "detour": "la presse sert aux comptes et aux jeux d'abord"
+  },
+  {
+   "geste": "arreter ou detourner l'eau",
+   "touche": "moulin, canal, barrage",
+   "cout_multiplie_par": 2,
+   "detour": "vent, betes, puits"
+  },
+  {
+   "geste": "toucher ce qui pourrit",
+   "touche": "levure, engrais, tannage, encre",
+   "cout_multiplie_par": 2,
+   "detour": "une caste le fait, et garde le secret"
+  }
+ ]
+}

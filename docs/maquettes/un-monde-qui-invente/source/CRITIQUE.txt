@@ -1,0 +1,134 @@
+CRITIQUE DU MODÈLE « UN MONDE QUI INVENTE » (27 décembre 2026)
+Un critique qui n'a rien construit. Lu : quatre récits (graines 21 à 24, 8000 ans, huit peuples), tout.py, monde.py, les
+schémas, societe/calcul.py et lois.json. Mesuré : les mêmes mondes, relancés et photographiés par mes scripts (dans ce
+dossier), plus un monde témoin où personne n'essaie rien. Rien n'a été changé dans le prototype.
+
+VERDICT
+La partie « objets » tient : les matières et les lieux donnent de vraies différences, et personne ne choisit à la place des
+gens. La partie « histoire » ne tient pas encore : les inventions changent peu le sort des peuples, presque tous
+finissent dans la même société, et beaucoup de causes écrites sont fausses.
+
+================================================================ LES CINQ DÉFAUTS LES PLUS GRAVES
+
+1. LE PAYS DÉCIDE TOUT ; LES INVENTIONS NE CHANGENT NI LE NOMBRE DES GENS NI LEURS CHEFS
+   Témoin : graine 21, an 8000, un monde où aucun essai n'a lieu (0 objet) contre le monde normal (45 à 75 objets).
+       population (milliers)   sans rien   avec tout        population (milliers)   sans rien   avec tout
+       Chênes                     572         573           Archipel                   288         326
+       Forêt froide               572         575           Bambou                    1158        1259
+       Volcans                    288         296           Grand-Fleuve              1158        1825
+       Steppe                    1025         968 (moins !) Hautes-Terres             3372        3844
+   Seuls les villes, la lecture et la « science » bougent (part des villes : 0,02 à 0,09 sans rien, 0,05 à 0,42 avec tout).
+   La force des chefs : écart de 0,08 entre deux tirages, de 0,71 entre deux pays. À chaque partie, Grand-Fleuve et Bambou
+   ont les grands chefs (2,4 à 2,8), les Chênes jamais (0,7 à 0,9). Population des Chênes en 8000 : 573, 577, 573, 573.
+   Aucun peuple ne tombe, ne part, n'est pris. La menace vaut 1,00 sur les Chênes (graine 21, an 8000) : rien n'arrive.
+   CAUSE. lois.json : densité = 60 x terre cultivable / terre par bouche. Dans tout.py, _societe ne touche cette terre que
+   par « cultiver » (35 % au plus) et « monter l'eau ». Les chefs viennent de la récolte, qui vient du modèle de pays. Huit pays,
+   mais cinq modèles seulement : Bambou et Grand-Fleuve ont les mêmes nombres sans objets. La menace n'est lue par
+   aucune loi de la société (elle ne guide que les essais). La colère (« tension ») et la durée des États sont calculées, puis jamais lues. Quatorze usages n'entrent dans
+   aucune loi : chauffer la maison, passer la mer, passer la rivière, voir au loin, voir de haut, garder le froid, presser...
+   CORRECTION. Brancher ce qui est déjà calculé : la menace prend des gens et de la terre, la tension fait tomber l'État.
+   Donner à chaque usage un effet en nombres (la mer ouvre la pêche au large et des voisins, le poêle épargne du bois).
+
+2. TOUT LE MONDE FINIT PAREIL, ET PAR LE MÊME CHEMIN
+   En 8000, 29 peuples sur 32 « discutent des causes et essaient pour voir » ; le curseur est à 1,00 presque partout.
+   L'ordre est fixe : on copie les signes, le commun lit, puis on discute des causes 40 à 240 ans plus tard (60 à 80 ans le plus souvent).
+   30 peuples sur 32 impriment sur de l'ARGILE, avant le cuivre dans certains pays : graine 21, an 2180, Forêt froide, « Des gens
+   du commun savent lire. [le prix d'une copie : planche à copier de bouleau, sur argile] » ; son cuivre vient en 3460.
+   Même parcours pour la monnaie et les villes : graine 21, Bambou, monnaie en 460, un quart des gens en ville en 620.
+   Sur 44 usages, 27 ont le même genre d'objet chez au moins 28 peuples sur 32. C'est normal : 25 usages n'ont
+   qu'UN schéma possible. Une nouveauté y change la matière ou la taille, pas l'idée.
+   Matières voyageuses : pique de grès sur BAMBOU chez Steppe, Chênes, Forêt froide et Archipel dès 700 à 1700 (graine 21).
+   CAUSE. schemas_vie.py : copier_les_signes compte les heures, pas le poids du support (un livre d'argile pèse
+   plus de cent kilos, ordre de grandeur) ; le principe n'exige ni lecteurs ni écriture. lois.json : lecteurs, vérités et science lisent tous
+   le même nombre, le prix d'une copie. tout.py, venu_d_ailleurs : une matière passe si elle coûte moins de 400 heures le kilo.
+   CORRECTION. Compter le poids et la place du support ; demander assez de lecteurs pour payer l'atelier. Donner à la science
+   une autre cause (rivaux, artisans, marins) et des ennemis. Écrire deux ou trois principes de plus là où il n'y en a qu'un.
+
+3. DES CAUSES DITES QUI SONT FAUSSES (c'est ce que le joueur lira en premier)
+   a) Des défenses contre des cavaliers qui n'existent pas. Sur 126 faits « Arrêter les cavaliers », 64 arrivent quand il y a
+      moins d'un cavalier pour mille en face. Graine 21, an 840, Bambou : « Arrêter les cavaliers : fosse sec borde de terre
+      damée (avant : fosse sec). Décidé par : la pluie. » Cavaliers en face : zéro. Les premiers viennent vers 2340.
+      Graine 23, an 6840, Hautes-Terres : aucun voisin au monde, et une fosse neuve contre les cavaliers.
+      Cause : le souvenir des cavaliers baisse sans jamais atteindre zéro (1e-135), et domine() parle dès que la valeur est > 0.
+   b) « Les gens sont plus nombreux » : dit 18 fois, 9 fois avec moins de 2 % de gens en plus sur 300 ans. Graine 24,
+      an 6620, Steppe : « Le chef doit écouter un conseil. [les gens sont plus nombreux] » ; 968 000 avant, 968 000 après.
+      Cause : _raconter écrit cette phrase quand il n'a trouvé AUCUNE cause.
+   c) Le même objet cause une chose et son contraire. Graine 21, Volcans : an 420 « Le chef doit écouter un conseil. [le nombre
+      compte : petit arc de bambou] » ; an 820 « Le chef décide seul. [le nombre compte : petit arc de bambou] ».
+      Pareil chez Bambou, 1080 et 1300, avec « tronc sous toit de roseau ». Cause : _raconter nomme l'objet le plus RÉCENT de
+      la famille, pas celui qui a bougé, et ne dit pas dans quel sens.
+   d) « L'armure de l'ennemi » fait 97 des 214 « Décidé par ». Cette armure est surtout un bouclier d'osier. Et l'ennemi peut être
+      soi-même : Hautes-Terres, sans voisin, 21/3260 : « Rompre une ligne : bouclier long d'if. Décidé par : l'armure de l'ennemi. »
+      Cause : face() compte son propre peuple pour 0,5, et le texte ne le dit pas.
+   e) Des villes sans gens. Graine 23, an 680, Chênes : « Une ville : des gens qui ne sèment plus. » La plus grande a 5
+      habitants. Graine 21, an 960, Steppe : 36 habitants. Huit cas sous 100. Cause : SIGNES lit la part « urbain », jamais
+      la taille de la ville, et les deux lois ne se parlent pas.
+   f) 68 % des remplacements (1404 sur 2052) ne disent aucune raison.
+   CORRECTION. Seuil réel avant de parler (pas de cavalier, pas de fait) ; « on ne sait pas pourquoi » plutôt qu'une phrase par
+   défaut ; nommer l'objet dont le retrait annule le changement, avec son sens (« les arcs ne suffisent plus »).
+
+4. UN PROGRÈS QUI RUINE, PARCE QUE DEUX FORMULES JUGENT LE MÊME OBJET
+   Graine 21, Hautes-Terres, an 6160 : « Porter par la terre : bât de paille sur lama (avant : brouette [...] à voile). Vaut 1,2
+   fois l'ancien. » Puis 6280 « Les villes maigrissent », « On troque de nouveau », 6340 « Seuls quelques-uns lisent encore »,
+   6420 « La ville se vide ». C'est la plus belle chute des quatre mondes, et c'est une erreur de calcul.
+       les gens jugent (heures par tonne et par km)     : lama 2,97, brouette 4,19 -> le lama gagne
+       la société compte (journées par tonne et par km) : lama 5,24, brouette 0,68 -> tout le pays s'effondre
+   La plus grande ville passe de 6156 à 566 habitants. Même source : Volcans, île chaude sans neige, passe au « traîneau à
+   patins de bambou, tiré par des chiens » dans les quatre graines (21/3020, 22/3420, 23/1280, 24/2500).
+   CAUSE. tout.py, _societe, lit t.mes["charge"], la charge du catalogue (pour un traîneau, celle sur la NEIGE). Le choix passe
+   par schemas_vie._tkm_terre, qui lit le chemin, la pente et la neige d'ici. En plus, un objet sort du calcul d'un coup sous
+   12 % d'usage.
+   CORRECTION. Une seule formule : la société reprend la valeur déjà calculée pour CE pays, pesée par la part d'usage, sans seuil.
+
+5. LE MÉTAL NE SERT PRESQUE PAS À SE BATTRE, ET DES MATIÈRES SONT IMPOSSIBLES
+   En 8000, les 32 peuples ont du bronze, 21 ont du fer. Leurs armes principales : 59 de pierre, 16 de métal.
+   Graine 21, Forêt froide, an 7620 : « Rompre une ligne : grande masse de granit (avant : grande masse de roseau). »
+   Objets à refuser :
+     - grenier « sur pieds de sable, scellé de poix » : 12 peuples sur 32 gardent leur grain dans du sable en 4000 ;
+     - « grande masse de ROSEAU » pour rompre une ligne (21/4160, 22/1000, 22/2440) ;
+     - « scie de granit à deux bras » : 25 peuples sur 32 en 4000 ;
+     - « pont en arc de gypse de 9 m » (graine 21, Grand-Fleuve, avant 5260) ; soufflet « outre à souffler d'argile » ;
+     - « puits percé à 1000 m, tête de bronze sur tige de corde d'herbe » : cinq peuples, sans rien y chercher.
+   CAUSE. schemas_guerre._masse : la tête compte par son poids, la dureté plafonne à 4, la casse et le volume ne comptent pas ;
+   granit, fer et acier percent pareil (2,34), le bronze moins (2,30), le roseau 1,85. schemas_vie : la place « paroi » du
+   grenier n'a qu'un test de densité. percer_la_terre vaut la profondeur au carré, sans demander ce que l'on cherche.
+   CORRECTION. Mettre la casse, le volume et la vie de l'arme dans _masse et _hampe ; exiger une tenue minimale pour toute
+   paroi ; donner au puits un but (eau salée, eau douce) et s'arrêter quand il est atteint.
+
+================================================================ LE RESTE
+
+CE QUI CLIGNOTE : peu de chose. 21 retours en arrière sur 2649 usages. Le pire est « Prendre un lieu muré » (8) : graine 21,
+Chênes, échelle, tronc (1980), échelle (2060), tronc (2080), échelle (2140). Cause : voisins._voisins ne regarde qu'UN mur, celui du
+voisin le plus facile, et ce voisin change d'un coup. Correction : la moyenne des murs d'en face, comme pour l'armure.
+
+CE QUI MANQUE
+  - Des métiers neufs. Les douze métiers sont écrits au départ (METIERS) ; aucun ne naît, aucun ne meurt. Pas d'imprimeurs,
+    pas de meuniers, pas de marins.
+  - Des perdants. 750 à 850 fois par monde « Plus personne ne fait : ... », mais jamais qui a perdu sa place, ni ce qu'il
+    a fait ensuite. La fonction « qui perd se défend » existe dans societe/calcul.py ; tout.py ne l'appelle pas.
+  - Des idées : pas de croyance, pas d'interdit, pas de mode, pas de refus.
+  - Des événements : 5 à 10 faits « monde » en 8000 ans, tous sur l'armure, les montures ou les armes d'en face.
+  - Le métal tardif et groupé : cuivre entre 3300 et 5800, fer rarement avant 6600, après l'imprimerie dans plusieurs pays.
+    Je ne le juge pas sur nos dates, mais sur l'ordre. Je n'en ai pas cherché la cause.
+
+COMME JOUEUR
+  Est-ce que cela donne envie ? Les phrases sur la matière, oui : « la soupe de peaux colle aux doigts, puis durcit ». Les
+  usages, non : 50 à 110 par peuple, et la plupart disent « petit, puis grand » ou « 2 bêtes, puis 4 bêtes ».
+  Est-ce que je comprends pourquoi un peuple change ? Parfois (la roue à vent « Décidé par : le vent »). Souvent non, ou à tort.
+  Qu'est-ce que je ferais de différent d'une partie à l'autre ? Aujourd'hui, choisir un autre pays. Le reste revient au même :
+  en 8000 ans, un peuple reçoit 2 à 14 faits de société, et ce sont presque toujours les mêmes, dans le même ordre.
+
+CE QUI EST BON, À GARDER
+  - Aucun choix « A ou B » ; tout glisse. La règle de l'auteur est tenue.
+  - La matière du pays se voit : rails de bambou descendus par la pente (Volcans, 21/6780), feuille de teck, écorce battue.
+  - Le milieu décide parfois vraiment : Volcans passe à la roue à vent « Décidé par : le vent » (21/4260), puis à la grande roue
+    d'eau quand les villes achètent beaucoup (21/5820). C'est ce qu'il faut partout.
+  - Les pays isolés avancent autrement : Hautes-Terres, sans voisins, a 45 objets contre 53 à 75 ailleurs (graine 21).
+  - L'idée de CALCULER la cause en remettant la situation d'avant est la bonne. Il faut la rendre honnête.
+  - Rapide : 15 secondes pour 8000 ans et huit peuples. Peu de clignotements.
+
+PAS VÉRIFIÉ : les changements d'un seul fait (mesures_tout.py) refaits par moi ; plus de quatre graines ; l'effet de mes
+corrections ; la justesse des nombres physiques un par un ; le témoin sans essais sur une autre graine que 21 ; rien dans le
+jeu lui-même. La poudre est restée hors de cette critique.
+POUR REFAIRE LES NOMBRES : fin.py GRAINE 8000 puis lire2.py et lire3.py ; suivi.py GRAINE 8000 1 (et 21 8000 0 pour le témoin) puis
+lire4.py et lire5.py ; lire.py pour les récits ; porter.py pour les deux formules du transport.

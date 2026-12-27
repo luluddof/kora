@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kora : un monde qui invente</title>
+<style>
+:root{color-scheme:dark;--fond:#16130f;--carte:#201c17;--trait:#3a332a;--encre:#efe6d6;--doux:#b3a68f;--accent:#e0a84a;--k0:#d28e05;--k1:#e24d8b;--k2:#00a888;--k3:#338ced;--k4:#e76624;--k5:#9887ef}
+*{box-sizing:border-box}body{margin:0;background:var(--fond);color:var(--encre);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:26px 16px 80px}h1{font:600 30px/1.15 Georgia,serif;margin:0 0 6px;text-wrap:balance}h2{font:600 21px/1.25 Georgia,serif;margin:0 0 4px}h3{font:600 15px/1.3 "Segoe UI",sans-serif;margin:12px 0 4px}
+p{margin:0 0 10px;max-width:72ch}.doux{color:var(--doux)}section{background:var(--carte);border:1px solid var(--trait);border-radius:10px;padding:18px;margin-top:18px;min-width:0}
+.rang{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}button,select{font:inherit;color:var(--encre);background:var(--carte);border:1px solid var(--trait);border-radius:7px;padding:6px 11px;cursor:pointer;text-align:left}
+button:hover{border-color:var(--accent)}button[aria-pressed=true]{background:var(--accent);color:#1d1406;border-color:var(--accent);font-weight:600}button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--doux);margin:8px 0}.leg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.li{display:grid;grid-template-columns:128px minmax(0,1fr);gap:10px;align-items:center;width:100%;border:0;background:transparent;padding:0 4px;border-radius:6px}.li:hover{background:#2b251d}.li[aria-pressed=true]{background:#33291a;color:var(--encre);font-weight:400;outline:1px solid var(--accent)}
+svg{display:block;width:100%;height:30px;overflow:visible}.ax{display:grid;grid-template-columns:128px minmax(0,1fr);gap:10px;font-size:12px;color:var(--doux);padding:0 4px}.ax div{display:flex;justify-content:space-between}
+.deux{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}.deux>*{min-width:0}
+.fait{display:grid;grid-template-columns:74px 1fr;gap:10px;padding:6px 8px;border-radius:6px;width:100%;border:0;background:transparent}.fait:hover{background:#2b251d}.fait[aria-pressed=true]{background:#33291a;color:var(--encre);font-weight:400;outline:1px solid var(--accent)}.fait time{color:var(--doux);font-variant-numeric:tabular-nums}.fait small{display:block;color:var(--accent)}
+.liste{max-height:560px;overflow:auto}.cause{border-left:2px solid var(--accent);margin-left:8px;padding:2px 0 10px 16px;position:relative}.cause:before{content:"";position:absolute;left:-6px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--accent)}.cause small{color:var(--doux);display:block}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:6px 8px;border-bottom:1px solid var(--trait);text-align:left;vertical-align:top}th{color:var(--doux);font-weight:600}.tab{overflow-x:auto}td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+#bulle{position:fixed;pointer-events:none;background:#0d0b08;border:1px solid var(--accent);border-radius:7px;padding:8px 10px;font-size:13px;max-width:320px;display:none;z-index:5}
+ul{margin:0;padding-left:20px;max-width:76ch}li{margin:3px 0}@media(max-width:640px){.li,.ax{grid-template-columns:92px minmax(0,1fr)}}
+.petits{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:10px}.petit{border:1px solid var(--trait);border-radius:8px;padding:9px 10px;min-width:0;width:100%}.petit svg{height:84px;margin-top:4px}.petit small{color:var(--doux);display:block}.petit b{font-weight:600}.trait{display:inline-block;width:18px;height:0;border-top:2px solid var(--accent);margin-right:5px;vertical-align:4px}.trait.gris{border-top:2px dashed #8d8270}
+.recits{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:10px}.recit{border:1px solid var(--trait);border-radius:8px;padding:12px;min-width:0;display:flex;flex-direction:column;align-items:flex-start}.recit h3{margin:0 0 6px;font:600 17px/1.25 Georgia,serif}.pas{border-left:2px solid var(--trait);padding:0 0 10px 12px;margin-left:4px}.pas:last-of-type{padding-bottom:4px}.pas small{display:block;color:var(--doux)}.effet{color:#8fd0a4}.pas .effet,.fait .effet{display:block;font-size:13.5px}.recit button{margin-top:auto}.recit .pas:last-of-type{margin-bottom:10px}
+.petit .gros{font:600 20px/1.2 Georgia,serif;display:block;margin:2px 0}.fait .plus{display:block;color:var(--doux);font-size:13px}.effets{margin:0 0 8px;padding-left:18px;color:#8fd0a4}details summary{cursor:pointer;color:var(--doux);margin:6px 0}
+</style></head><body><main>
+<h1>Un monde qui invente</h1>
+<p>Huit pays inventés. La nature est la même partout : la pierre casse, le bois brûle, l'eau tombe. Le reste vient des gens. Personne ne choisit une technique dans une liste : on essaie, on garde ce qui marche ici, on copie le voisin, on oublie.</p>
+<p class="doux">C'est un essai à part. Rien de tout cela n'est dans Kora. L'an 0, ce sont des villages qui sèment déjà. Les années ne sont pas celles de notre histoire.</p>
+<section><h2>Un objet, puis tout le reste</h2>
+<p>Personne n'a écrit ces histoires. Le moteur les a produites, et il a calculé chaque cause. En vert : ce que l'objet change ce jour-là, dans ce pays.</p><div class="recits" id="recits"></div></section>
+<section><h2>Le sort des peuples</h2>
+<p>Combien de personnes vivent dans chaque pays, de l'an 0 à l'an 8000. La ligne grise est le même monde, mais où personne n'invente rien. Clique sur un pays pour lire son histoire.</p>
+<div class="rang" id="mondes"></div><div class="leg"><span><i class="trait" style="border-radius:0;height:0;width:18px"></i>avec les inventions</span><span><i class="trait gris" style="border-radius:0;height:0;width:18px"></i>sans aucune invention</span><span><i style="background:var(--k4)"></i>le pouvoir tombe</span><span><i style="background:var(--k3)"></i>un voisin prend une part du pays</span></div><div class="petits" id="petits"></div>
+<p class="doux" style="margin-top:10px">Chaque dessin a sa propre hauteur : compare les nombres, pas les courbes entre elles. «&nbsp;Moins de gens&nbsp;» veut dire que les guerres et les chutes ont coûté plus que les inventions n'ont donné.</p></section>
+<section id="histoire"><h2>L'histoire d'un pays</h2><p>Voici les tournants : ce qui a le plus changé la vie du pays. Choisis une ligne : à côté, ce qu'elle a changé, puis d'où elle vient.</p>
+<div class="rang"><label>Monde <select id="monde"></select></label><label>Pays <select id="pays"></select></label><label>Sujet <select id="sujet"></select></label></div><div class="rang" id="vue"></div>
+<div class="deux"><div class="liste" id="faits"></div><div id="causes"></div></div></section>
+<section><h2>La même poudre, quarante-huit fois</h2>
+<p>Un jour, un mélange brûle au temple avec un grand bruit. On garde le passé du pays, puis on regarde les 2 500 ans d’après, deux fois. Trois situations, huit pays, deux tirages : quarante-huit suites. Ce ne sont pas les trois mondes du haut.</p>
+<p>Elle commence partout par le bruit : la première poudre est trop faible pour autre chose. Après, les chemins se séparent.</p>
+<div class="rang" id="quand"></div><div class="leg" id="leg"></div><div id="poudre"></div><div class="ax"><span></span><div><span>le jour même</span><span>+500 ans</span><span>+1 000</span><span>+1 500</span><span>+2 000</span><span>+2 500 ans</span></div></div>
+<p class="doux" style="margin-top:6px">Un point : cinq personnes sur cent s'en servent pour cela. En haut de la ligne, le premier tirage ; en bas, l'autre.</p>
+<div id="dpoudre"></div>__VIE__</section>
+<section><h2>Le même besoin, huit réponses</h2><p>Ce que la plupart des gens utilisent. Les besoins sont rangés : d'abord ceux où les pays trouvent les idées les plus différentes. En bas de la liste, tous les pays font presque pareil.</p>
+<div class="rang"><label>Besoin <select id="besoin"></select></label><label>Année <select id="annee"></select></label></div><div class="tab"><table id="rep"></table></div></section>
+<section><h2>Ce que cela vaut aujourd'hui</h2>__BILAN__</section>
+</main><div id="bulle"></div>
+<script>const D=__DONNEES__;
+const $=i=>document.getElementById(i),el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a)k=="on"?e.addEventListener("click",a[k]):k=="html"?e.innerHTML=a[k]:e.setAttribute(k,a[k]);c.forEach(x=>e.append(x));return e};
+const K=["Fêter","Faire peur","Ouvrir la roche","Tirer à cheval ou en marche","Contre les hommes d'en face","Contre les murs"],bulle=$("bulle");
+K.forEach((k,i)=>$("leg").append(el("span",{html:`<i style="background:var(--k${i})"></i>${k}`})));
+function b(e,t){bulle.innerHTML=t;bulle.style.display="block";bulle.style.left=Math.min(innerWidth-335,e.clientX+14)+"px";bulle.style.top=(e.clientY+14)+"px"}
+const maj=t=>t?t[0].toUpperCase()+t.slice(1):t;
+function coupe(t){t=maj(t);const m=t.match(/^(.*?)( Décidé par : .*| Vaut .*| Bien meilleur.*| L'ancien ne.*| On n'en voulait.*| À peine différent.*| On ne sait pas pourquoi.*| \[.*\].*)$/);if(!m)return[t,""];const q=m[2].trim().match(/^\[(.*)\]\s*(.*)$/);return q?[m[1]+(q[2]?" "+q[2]:""),maj(q[1])]:[m[1],m[2].trim()]}
+const aller=(w,p,n)=>{if(W0!=w){W0=+w;sort()}$("monde").value=w;$("pays").value=p;$("sujet").value="Tout";F=String(n||"");tout=false;if(F&&!lignes().some(l=>l[0]==F||l[1].includes(+F)))tout=true;faits(true);$("histoire").scrollIntoView({behavior:"smooth"})};
+// --- les recits
+$("recits").append(...D.recits.map(r=>el("div",{class:"recit"},el("h3",{},r.titre),...r.pas.map(([an,p,t,e,c])=>el("div",{class:"pas"},el("small",{},`an ${an}, ${p}`),t,...e.map(x=>el("span",{class:"effet"},maj(x))),...(c?[el("small",{},"Cause : "+c)]:[]))),el("button",{on(){aller(r.monde,r.pays,r.n)}},"Voir dans l'histoire du pays"))));
+// --- le sort des peuples
+let W0=0;const nb=v=>v>=1000?(v/1000).toFixed(1).replace(".",",")+" million"+(v>=2000?"s":"")+" de personnes":v+" 000 personnes";
+function sort(){$("mondes").replaceChildren(...D.mondes.map((m,i)=>el("button",{"aria-pressed":W0==i,on(){W0=i;sort();$("monde").value=i;F=null;faits(true)}},"Monde n° "+(i+1))));
+ const m=D.mondes[W0],X=250,Y=80,G=Object.values(m.faits).filter(f=>f[2]=="destin"),fois=p=>m.cours[p].at(-1)/m.temoin[p].at(-1);
+ $("petits").replaceChildren(...[...D.pays].sort((a,b)=>fois(b)-fois(a)).map(p=>{const a=m.cours[p],z=m.temoin[p],h=Math.max(...a,...z)*1.08,x=i=>i/(a.length-1)*X,y=v=>Y-v/h*(Y-12),l=v=>v.map((q,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(q).toFixed(1)).join("");const r=fois(p);
+  const dit=r>=1.15?r.toFixed(1).replace(".",",").replace(",0","")+" fois plus de gens":r<=.87?Math.round((1-r)*100)+" % de gens en moins":"presque autant de gens";
+  const bt=el("button",{class:"petit",on(){aller(W0,p)}},el("b",{},p),el("span",{class:"gros"},dit),el("small",{},`${nb(a.at(-1))} en l'an 8000 ; ${nb(z.at(-1))} sans invention`));
+  const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox",`0 0 ${X} ${Y}`);s.setAttribute("preserveAspectRatio","none");
+  s.innerHTML=`<line x1="0" x2="${X}" y1="${Y}" y2="${Y}" stroke="#3a332a"/><path d="${l(z)}" fill="none" stroke="#8d8270" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/><path d="${l(a)}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>`+G.filter(f=>f[1]==p&&(f[3].startsWith("Le pouvoir tombe")||/ tiennent une part/.test(f[3]))).map(f=>`<line x1="${f[0]/8000*X}" x2="${f[0]/8000*X}" y1="0" y2="9" stroke="var(--k${f[3][0]=="L"?4:3})" stroke-width="3" vector-effect="non-scaling-stroke"/>`).join("");
+  s.addEventListener("mousemove",e=>{const q=s.getBoundingClientRect(),i=Math.max(0,Math.min(a.length-1,Math.round((e.clientX-q.left)/q.width*(a.length-1)))),an=(i+1)*100,n=G.filter(f=>f[1]==p&&Math.abs(f[0]-an)<=100).map(f=>{const[t,c]=coupe(f[3]);return`an ${f[0]} : ${t}${c?" ("+c+")":""}`});b(e,`<b>an ${an}</b><br>${nb(a[i])} ; ${nb(z[i])} sans invention${n.length?"<br>"+n.join("<br>"):""}`)});s.addEventListener("mouseleave",()=>bulle.style.display="none");bt.append(s);return bt}))}
+// --- l'histoire d'un pays : les tournants, ou tout
+const opt=(s,L)=>s.replaceChildren(...L.map(([v,t])=>el("option",{value:v},t)));
+opt($("monde"),D.mondes.map((m,i)=>[i,"n° "+(i+1)]));opt($("pays"),D.pays.map(p=>[p,p]));opt($("sujet"),["Tout",...D.sujets].map(s=>[s,s]));let F=null,tout=false;{const r=D.recits[0];$("monde").value=r.monde;$("pays").value=r.pays;F=String(r.n);W0=r.monde}
+const M=()=>D.mondes[$("monde").value];
+function lignes(){const m=M(),p=$("pays").value,s=$("sujet").value;return tout||s!="Tout"?Object.entries(m.faits).filter(([n,f])=>f[6]&&f[1]==p&&(s=="Tout"||f[5]==s)).sort((a,b)=>a[1][0]-b[1][0]).map(([n])=>[n,[],[]]):m.tour[p].map(([n,v,q])=>[String(n),v,q])}
+function suites(n){const m=M(),f=m.faits[n],R=new Set([+n]);if(f[2]=="usage"&&f[4].length)R.add(f[4][0]);return Object.entries(m.faits).filter(([k,g])=>k!=n&&g[6]&&g[2]!="usage"&&g[0]>=f[0]&&g[4].some(c=>R.has(c))).sort((a,b)=>a[1][0]-b[1][0])}
+function faits(vers){const m=M(),X=lignes(),s=$("sujet").value;if(!X.some(x=>x[0]==F)){const g=X.find(x=>x[1].includes(+F));F=g?g[0]:X.length?X[0][0]:null}
+ $("vue").replaceChildren(...(s=="Tout"?[["Les tournants",false],["Tout voir",true]].map(([t,v])=>el("button",{"aria-pressed":tout==v,on(){tout=v;faits(true)}},t)):[]));
+ $("faits").replaceChildren(...(X.length?X.map(([n,v,q])=>{const f=m.faits[n],[a,c]=coupe(f[3]),d=v.length?m.faits[v[v.length-1]]:null;return el("button",{class:"fait","aria-pressed":n==F,on(){F=n;const y=$("faits").scrollTop;faits();$("faits").scrollTop=y}},el("time",{},"an "+f[0]),el("span",{},(q.length?q.join(", ")+" : "+a.split(" : ").slice(1).join(" : "):a),...(c?[el("small",{},c)]:[]),...(f[7].length?[el("span",{class:"effet"},maj(f[7][0]))]:[]),...(d?[el("span",{class:"plus"},`Puis ${v.length>1?v.length+" autres formes":"une autre forme"} ; en l'an ${d[0]} : ${coupe(d[3])[0].split(" : ").slice(1).join(" : ").replace(/ \(avant.*/,"")}`)]:[])))}):[el("p",{class:"doux"},"Rien à dire sur ce sujet dans ce pays : rien n'y a passé le seuil où le moteur en parle.")]));
+ if(vers){const z=$("faits").querySelector("[aria-pressed=true]");$("faits").scrollTop=z?z.offsetTop-$("faits").offsetTop-60:0}
+ const C=$("causes");C.replaceChildren();if(!F)return;const f0=m.faits[F],E=f0[7],S=suites(F);
+ C.append(el("h3",{},"Ce que cela a changé"));if(E.length)C.append(el("ul",{class:"effets"},...E.map(x=>el("li",{},maj(x)))));
+ S.slice(0,6).forEach(([k,g])=>{const[a,c]=coupe(g[3]);C.append(el("div",{class:"cause"},el("small",{},`an ${g[0]}, ${g[1]}`),a))});if(S.length>6)C.append(el("p",{class:"doux"},`Et ${S.length-6} autres suites.`));
+ if(!E.length&&!S.length)C.append(el("p",{class:"doux"},f0[2]=="usage"?"Rien de mesurable dans la vie du pays : une autre matière, ou une autre taille.":"Le moteur n'a relevé aucune suite directe."));
+ C.append(el("h3",{},"D'où cela vient"));let n=F,vu=new Set(),k=0;while(n&&m.faits[n]&&!vu.has(n)&&k<9){vu.add(n);k++;const f=m.faits[n],[a,c]=coupe(f[3]);C.append(el("div",{class:"cause"},el("small",{},`an ${f[0]}, ${f[1]}`),a,...(c?[el("small",{},(c.startsWith("Décidé")||c.startsWith("Vaut")||c.startsWith("À peine")||c.startsWith("Bien")?"":"Cause : ")+c)]:[])));n=f[4].find(c=>m.faits[c]&&!vu.has(String(c)));n=n&&String(n)}}
+["monde","pays","sujet"].forEach(i=>$(i).addEventListener("change",()=>{F=null;if(i=="monde"){W0=+$("monde").value;sort()}faits(true)}));
+// --- la poudre
+let Q="lourd",L=0;const FIN=["la fête","la peur","la mine","une arme légère, que l'on porte en marchant","une arme contre les hommes","une arme contre les murs"];
+const finit=(t,p)=>{const U=t.usages.filter(u=>u[1]==p),g=new Set(U.filter(u=>u[4]>=.5).map(u=>u[2])),a=[5,4,3].filter(i=>g.has(i)),peu=!a.length&&U.some(u=>u[2]>2)?" ; quelques-uns seulement en font une arme":"";return!U.length?"personne n'en fait rien d'utile":!g.size?"elle reste rare"+peu:a.length?"elle finit en "+a.map(i=>FIN[i].replace(/^une /,"")).join(", et en ")+(g.has(2)?", et sert à la mine":""):fin0(g)+peu};
+const fin0=g=>g.has(2)?"elle finit à la mine":g.has(0)&&g.has(1)?"elle reste une fête et une peur":g.has(0)?"elle reste une fête":"elle ne sert qu'à faire peur";
+{let best=-1;for(const q in D.poudre)D.poudre[q].forEach((z,i)=>{const G=z.tirages.map(t=>new Set(t.usages.filter(u=>u[1]==z.pays).map(u=>u[2])));const d=[...G[0]].filter(x=>!G[1].has(x)).concat([...G[1]].filter(x=>!G[0].has(x))).reduce((a,x)=>a+(x>2?2:1),0)+(z.change.length?.5:0);if(d>best){best=d;Q=q;L=i}})}
+function poudre(){$("quand").replaceChildren(...[["tot","Tôt, en l’an 3000 : presque aucun métal"],["leger","Tard, en l’an 7000 : on se bat léger"],["lourd","Tard, en l’an 7000 : on se bat en armure"]].map(([k,t])=>el("button",{"aria-pressed":Q==k,on(){Q=k;poudre()}},t)));
+ const P=$("poudre");P.replaceChildren();D.poudre[Q].forEach((z,i)=>{const bt=el("button",{class:"li","aria-pressed":i==L,on(){L=i;poudre()}},el("span",{},z.pays));const s=document.createElementNS("http://www.w3.org/2000/svg","svg");let h='<line x1="0" x2="100%" y1="15" y2="15" stroke="#3a332a"/>';
+ z.tirages.forEach((t,j)=>t.usages.filter(u=>u[1]==z.pays).forEach(u=>{h+=`<circle cx="${u[0]/25}%" cy="${j?22:8}" r="5.5" fill="var(--k${u[2]})" stroke="#201c17" stroke-width="1.5" data-t="${j?"Autre tirage":"Premier tirage"}, ${u[0]} ans après : ${u[3].replace(/"/g,"&quot;")}"/>`}));s.innerHTML=h;s.addEventListener("mousemove",e=>{const t=e.target.dataset.t;t?b(e,t):bulle.style.display="none"});s.addEventListener("mouseleave",()=>bulle.style.display="none");bt.append(s);P.append(bt)});
+ const z=D.poudre[Q][L],d=$("dpoudre");d.replaceChildren(el("h3",{},`${z.pays}, an ${z.an}`),el("p",{class:"doux"},`Le pays ce jour-là : ${z.metaux.length?"connaît "+z.metaux.join(", "):"aucun métal"} ; ${z.pluie}.`));const g=el("div",{class:"deux"});
+ const li=(u,q)=>el("div",{class:"fait"},el("time",{},"+"+u[0]+" ans"),el("span",{},(q?u[1]+" : ":"")+u[3]));
+ z.tirages.forEach((t,j)=>{const x=el("div",{},el("h3",{},`${j?"Autre tirage":"Premier tirage"} : ${finit(t,z.pays)}.`)),A=t.usages.filter(u=>u[1]==z.pays),V=t.usages.filter(u=>u[1]!=z.pays);A.forEach(u=>x.append(li(u)));if(V.length)x.append(el("details",{},el("summary",{},`Chez les voisins (${V.length})`),...V.map(u=>li(u,true))));g.append(x)});d.append(g);
+ if(z.change.length)d.append(el("h3",{},"Ce qui change à la fin, contre le même pays sans la poudre (six suites de chaque côté)"),el("ul",{},...z.change.map(c=>el("li",{},c))))}
+// --- le meme besoin
+const idees=f=>new Set(D.mondes.flatMap(m=>D.pays.map(p=>((m.dom[8000][p]||{})[f]||[])[1]).filter(Boolean))).size,BES=D.besoins.map(([f,t])=>[f,t,idees(f)]).filter(x=>x[2]).sort((a,b)=>b[2]-a[2]||a[1].localeCompare(b[1]));
+opt($("besoin"),BES.map(([f,t,n])=>[f,`${t} (${n} idée${n>1?"s":""})`]));opt($("annee"),D.annees.map(a=>[a,"an "+a]));$("annee").value=D.annees[D.annees.length-1];
+function rep(){const f=$("besoin").value,a=$("annee").value;$("rep").innerHTML="<tr><th>Pays</th>"+D.mondes.map((m,i)=>`<th>Monde n° ${i+1}</th>`).join("")+"</tr>"+D.pays.map(p=>`<tr><td>${p}</td>`+D.mondes.map(m=>`<td>${maj(((m.dom[a][p]||{})[f]||[])[0])||'<span class="doux">rien encore</span>'}</td>`).join("")+"</tr>").join("")}
+["besoin","annee"].forEach(i=>$(i).addEventListener("change",rep));sort();poudre();faits(true);rep();
+</script></body></html>

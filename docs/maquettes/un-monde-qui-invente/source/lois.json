@@ -1,0 +1,992 @@
+{
+ "note": "l_xxx : le lieu (societes.json, champ lieu). Les nombres des formules sont MES reglages : le sens vient des preuves, la pente vient du reglage sur 12 societes.",
+ "memoire": 0.7,
+ "retard_impot": 40,
+ "curseurs": [
+  {
+   "id": "plusieurs",
+   "score": "p_plusieurs",
+   "largeur": 0.3,
+   "retard": 60,
+   "bas": "un seul pouvoir",
+   "haut": "beaucoup de petits pouvoirs",
+   "pousse": "murs, relief ; contre : mise de guerre, cavaliers"
+  },
+  {
+   "id": "conseil",
+   "score": "p_conseil",
+   "largeur": 0.35,
+   "retard": 80,
+   "bas": "le chef commande",
+   "haut": "le chef doit ecouter",
+   "pousse": "richesse cachee, depart facile, peuple arme ; contre : bons comptes"
+  },
+  {
+   "id": "contrainte",
+   "score": "p_contrainte",
+   "largeur": 0.3,
+   "retard": 80,
+   "bas": "bras libres",
+   "haut": "bras forces",
+   "pousse": "terre libre, travail visible, captifs bon marche ; contre : villes, peuple arme"
+  },
+  {
+   "id": "verites",
+   "score": "p_verites",
+   "largeur": 0.35,
+   "retard": 120,
+   "bas": "une verite",
+   "haut": "plusieurs verites",
+   "pousse": "copies, lecteurs, Etats rivaux ; contre : une seule voix pour tous"
+  },
+  {
+   "id": "science",
+   "score": "p_science",
+   "largeur": 0.3,
+   "retard": 80,
+   "bas": "on croit le maitre",
+   "haut": "on essaie et on mesure",
+   "pousse": "mesures, copies, lecteurs, marche"
+  }
+ ],
+ "ordre_de_calcul": [
+  "la_terre_borne_les_gens",
+  "lecart_des_naissances_fait_la_croissance",
+  "le_confort_est_mange",
+  "les_bras_libres",
+  "la_part_des_villes",
+  "la_portee_dun_bien",
+  "le_marche_ou_le_grenier",
+  "ce_qui_se_saisit_fait_les_chefs",
+  "qui_peut_payer_son_arme",
+  "le_nombre_ou_la_valeur",
+  "lalerte_rassemble",
+  "le_grenier_attire_le_voleur",
+  "compter_coute",
+  "la_taille_que_lon_gouverne",
+  "lempire_qui_ne_tient_que_le_tribut",
+  "un_empire_ou_vingt_etats",
+  "les_gens_sous_un_meme_pouvoir",
+  "la_plus_grande_ville",
+  "il_faut_des_echelons",
+  "la_part_prise",
+  "la_forme_de_limpot",
+  "le_seuil_de_la_force_decisive",
+  "qui_doit_etre_ecoute",
+  "le_travail_force",
+  "latelier_choisit_son_maitre",
+  "ce_qui_se_transmet_fait_lecart",
+  "la_place_des_femmes",
+  "la_lignee",
+  "dot_ou_prix_de_la_fiancee",
+  "les_maladies_des_foules",
+  "la_ville_mange_ses_gens",
+  "la_mauvaise_annee",
+  "partager_ou_garder",
+  "la_dette_va_plus_vite_que_le_ble",
+  "il_faut_noter",
+  "la_monnaie",
+  "qui_lit",
+  "une_verite_ou_plusieurs",
+  "le_danger_quon_ne_comprend_pas",
+  "le_dieu_qui_juge",
+  "le_rite_rare_ou_le_rite_de_chaque_semaine",
+  "les_tetes_reliees_trouvent",
+  "trop_peu_de_maitres",
+  "essayer_et_mesurer",
+  "la_colere_monte",
+  "les_etats_meurent",
+  "le_compte_a_rebours",
+  "la_route_tient_les_rois"
+ ],
+ "lois": [
+  {
+   "id": "la_terre_borne_les_gens",
+   "nom": "La terre borne les gens",
+   "famille": "gens",
+   "entrees": [
+    "l_cultivable",
+    "terre_par_bouche"
+   ],
+   "sortie": "densite",
+   "relation": "gens par km2 = 60 x part cultivable / ha par bouche. La population tend vers ce plafond.",
+   "calcul": "60*l_cultivable/terre_par_bouche",
+   "force": "tres forte",
+   "preuves": "Malthus ; Ashraf et Galor 2011 : la technique donne plus de gens, pas plus de revenu [resume] ; pomme de terre : 25 a 26 % de la croissance 1700-1900 [resume, Nunn et Qian 2011]",
+   "contre_exemples": "apres 1800 ; pays vides par la peste ou la traite",
+   "confiance": "forte"
+  },
+  {
+   "id": "lecart_des_naissances_fait_la_croissance",
+   "nom": "L'ecart des naissances fait la croissance",
+   "famille": "gens",
+   "entrees": [
+    "eau_sale",
+    "ecart_naissances"
+   ],
+   "sortie": "croissance",
+   "relation": "plus l'ecart est long, moins on croit ; l'eau sale retire des survivants",
+   "calcul": "100*log((1+160/ecart_naissances)*(0.45-0.06*eau_sale)/2)/28",
+   "force": "forte",
+   "preuves": "!Kung : 4,69 naissances et des ecarts longs [resume] ; agriculteurs plus fertiles [memoire]",
+   "contre_exemples": "choix sociaux de mariage tardif (Europe du Nord-Ouest)",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "le_confort_est_mange",
+   "nom": "Le confort est mange",
+   "famille": "gens",
+   "entrees": [
+    "croissance"
+   ],
+   "sortie": "annees_de_confort",
+   "relation": "annees d'aisance apres une trouvaille = 30 / croissance (en % par an)",
+   "calcul": "30/max(0.1,croissance)",
+   "force": "forte",
+   "preuves": "Ashraf et Galor 2011 [resume] ; trois cavaliers : guerre, ville, peste gardent un revenu plus haut [resume, Voigtlander et Voth 2013]",
+   "contre_exemples": "naissances choisies : l'aisance reste",
+   "confiance": "forte"
+  },
+  {
+   "id": "la_part_des_villes",
+   "nom": "La part des villes",
+   "famille": "villes",
+   "entrees": [
+    "bras_libres",
+    "cout_tonne_km"
+   ],
+   "sortie": "urbain",
+   "relation": "bras libres x 0,62, reduits par le cout de porter",
+   "calcul": "min(0.6,bras_libres*0.62*exp(-cout_tonne_km/1.5))",
+   "force": "forte",
+   "preuves": "transport terre et mer 52 a 1 [resume, Scheidel] ; pomme de terre : 27 a 34 % de l'urbanisation 1700-1900 [resume]",
+   "contre_exemples": "villes de rites sans marche",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "le_marche_ou_le_grenier",
+   "nom": "Le marche ou le grenier",
+   "famille": "echange",
+   "entrees": [
+    "bras_libres",
+    "cout_tonne_km",
+    "prix_verifier",
+    "l_ordre"
+   ],
+   "sortie": "marche",
+   "relation": "le marche grandit quand porter et verifier coutent peu ; sinon on redistribue par un grenier",
+   "calcul": "(0.45+0.55*l_ordre)*0.8*exp(-0.5*cout_tonne_km)*exp(-4*prix_verifier)*min(1,0.4+1.5*bras_libres)",
+   "force": "forte",
+   "preuves": "villages de marche tous les 2 a 10 jours [resume, Skinner] ; echange entre inconnus et registres vont ensemble [resume, Basu, Kirk, Waymire 2009]",
+   "contre_exemples": "Incas : grand Etat, peu de marche ; l'interdit peut tenir",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "ce_qui_se_saisit_fait_les_chefs",
+   "nom": "Ce qui se saisit fait les chefs",
+   "famille": "pouvoir",
+   "entrees": [
+    "cout_partir",
+    "densite",
+    "l_cavaliers",
+    "recolte_saisissable",
+    "l_ordre"
+   ],
+   "sortie": "hierarchie",
+   "relation": "etages de chefs : + 1,3 par point de recolte saisissable, + 1,2 par point de cout de partir, + densite, + cavaliers",
+   "calcul": "l_ordre*borne(0.3+1.3*(recolte_saisissable-0.2)+1.2*(cout_partir-0.3)+0.7*max(0,log10(densite/5))+0.5*l_cavaliers,0,5)",
+   "force": "forte",
+   "preuves": "952 societes : cereales +0,7 a +1,2 etage ; la productivite seule ne fait rien [lu, Mayshar, Moav, Pascali 2022] ; terre irriguee qui s'eloigne : un Etat nait pour cooperer [resume, Allen et al. 2023]",
+   "contre_exemples": "Hawaii et royaumes de racines : l'enfermement suffit. Mon calcul les sous-estime",
+   "confiance": "forte"
+  },
+  {
+   "id": "qui_peut_payer_son_arme",
+   "nom": "Qui peut payer son arme",
+   "famille": "guerre",
+   "entrees": [
+    "annees_combattant",
+    "bras_libres",
+    "prix_combattant"
+   ],
+   "sortie": "part_armee",
+   "relation": "part des hommes armes = 1 / (1 + (prix tout compris / surplus d'un foyer)^1,2)",
+   "calcul": "1/(1+((prix_combattant+250*annees_combattant)/(616*bras_libres))**1.2)",
+   "force": "forte",
+   "preuves": "hoplite un mois de salaire, cavalier franc 23 boeufs [resume] ; Andreski 1954 [memoire]",
+   "contre_exemples": "Japon apres 1588 : l'arme ne coute rien, la LOI la retire. Mon calcul se trompe la",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "le_nombre_ou_la_valeur",
+   "nom": "Le nombre ou la valeur",
+   "famille": "guerre",
+   "entrees": [
+    "avantage_nombre",
+    "part_armee"
+   ],
+   "sortie": "nombre_decide",
+   "relation": "poids du peuple au combat = part armee x (avantage du nombre - 0,6)",
+   "calcul": "part_armee*borne(avantage_nombre-0.6,0,1)",
+   "force": "moyenne",
+   "preuves": "Lanchester [memoire] ; rail et armees de masse [resume, Onorato, Scheve, Stasavage 2014]",
+   "contre_exemples": "petites armees de metier longtemps victorieuses",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "lalerte_rassemble",
+   "nom": "L'alerte rassemble",
+   "famille": "guerre",
+   "entrees": [
+    "densite",
+    "vitesse_alerte"
+   ],
+   "sortie": "defenseurs_un_jour",
+   "relation": "bras reunis en un jour = gens dans le rayon que l'alerte ET la marche couvrent",
+   "calcul": "densite*0.2*3.14*(25*vitesse_alerte/(vitesse_alerte+25))**2",
+   "force": "forte",
+   "preuves": "balises byzantines [resume] ; geometrie",
+   "contre_exemples": "alerte connue mais personne n'obeit",
+   "confiance": "forte"
+  },
+  {
+   "id": "le_grenier_attire_le_voleur",
+   "nom": "Le grenier attire le voleur",
+   "famille": "guerre",
+   "entrees": [
+    "defenseurs_un_jour",
+    "recolte_saisissable"
+   ],
+   "sortie": "pillage",
+   "relation": "pillage = recolte saisissable / (1 + defenseurs / 2 000)",
+   "calcul": "recolte_saisissable/(1+defenseurs_un_jour/2000)",
+   "force": "moyenne",
+   "preuves": "Mayshar et al. 2022 : ce qui nourrit le chef nourrit aussi le voleur [lu]",
+   "contre_exemples": "tribut regulier : le voleur devient roi (Olson 1993 [memoire])",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "la_taille_que_lon_gouverne",
+   "nom": "La taille que l'on gouverne",
+   "famille": "pouvoir",
+   "entrees": [
+    "hierarchie",
+    "mois_reserve",
+    "mots_nouvelle",
+    "rayon_vivres",
+    "vitesse_nouvelle"
+   ],
+   "sortie": "rayon_direct",
+   "relation": "rayon = le plus petit de : 15 jours de nouvelles, 3 rayons de vivres",
+   "calcul": "min(15*vitesse_nouvelle*min(1,(mots_nouvelle/100)**1.5),3*rayon_vivres*(1+0.8*min(1,mois_reserve/12)*min(1,hierarchie/3)))",
+   "force": "forte",
+   "preuves": "meilleurs moteurs de taille : agriculture et guerre (fer, cheval), plus de 100 000 modeles [resume, Turchin et al. 2022]",
+   "contre_exemples": "empires maritimes ; Eglise sans armee",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "lempire_qui_ne_tient_que_le_tribut",
+   "nom": "L'empire qui ne tient que le tribut",
+   "famille": "pouvoir",
+   "entrees": [
+    "mots_nouvelle",
+    "rayon_vivres",
+    "vitesse_nouvelle"
+   ],
+   "sortie": "rayon_tribut",
+   "relation": "rayon du tribut = 15 jours de nouvelles, 8 rayons de vivres : on punit, on n'administre pas",
+   "calcul": "min(15*vitesse_nouvelle*min(1,(mots_nouvelle/100)**1.5),8*rayon_vivres)",
+   "force": "moyenne",
+   "preuves": "Mexicas : tribut sans garnison [resume, Hassig] ; steppe [resume, Turchin et al. 2013]",
+   "contre_exemples": "tributaires devenus provinces (Rome)",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "un_empire_ou_vingt_etats",
+   "nom": "Un empire ou vingt Etats",
+   "famille": "pouvoir",
+   "entrees": [
+    "l_cavaliers",
+    "l_relief",
+    "mise_decisive",
+    "mur_contre_assaut"
+   ],
+   "sortie": "p_plusieurs",
+   "relation": "curseur : murs forts et relief morcellent ; mise de guerre chere et cavaliers rassemblent",
+   "calcul": "0.8*log10(mur_contre_assaut)+0.8*(l_relief-0.5)-0.35*log10(mise_decisive/20000)-0.6*(l_cavaliers-0.3)",
+   "force": "forte",
+   "preuves": "relief et terres : Europe morcelee, Chine unie [resume, Fernandez-Villaverde et al. 2023] ; canon et regroupement [memoire] ; steppe : 65 % des grands Etats retrouves [resume, Turchin et al. 2013]",
+   "contre_exemples": "Incas : un empire en montagne ; mon calcul se trompe la",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "les_gens_sous_un_meme_pouvoir",
+   "nom": "Les gens sous un meme pouvoir",
+   "famille": "pouvoir",
+   "entrees": [
+    "densite",
+    "hierarchie",
+    "l_territoire",
+    "plusieurs",
+    "rayon_direct"
+   ],
+   "sortie": "pop_etat",
+   "relation": "densite x surface tenue x force des chefs ; divise par 33 quand tout est morcele",
+   "calcul": "densite*min(l_territoire,3.14*rayon_direct**2*0.03**plusieurs)*min(1,max(0.02,hierarchie/2)**2)",
+   "force": "forte",
+   "preuves": "consequence des trois lois precedentes",
+   "contre_exemples": "confederations sans chef",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "la_plus_grande_ville",
+   "nom": "La plus grande ville",
+   "famille": "villes",
+   "entrees": [
+    "densite",
+    "hierarchie",
+    "l_territoire",
+    "marche",
+    "pop_etat",
+    "portee_grain"
+   ],
+   "sortie": "plus_grande_ville",
+   "relation": "bornee par le grain qui arrive, et par ce que le pouvoir et le marche attirent",
+   "calcul": "min(0.15*densite*min(4*l_territoire,3.14*portee_grain**2),max(0.3*min(pop_etat,60000),0.7*marche*pop_etat**0.85))*min(1,hierarchie/1.5)",
+   "force": "moyenne",
+   "preuves": "Rome nourrie par mer [resume] ; Ades et Glaeser 1995 [memoire]",
+   "contre_exemples": "villes a un facteur 3 a 10 pres dans mon calcul : la loi la plus fausse",
+   "confiance": "faible"
+  },
+  {
+   "id": "il_faut_des_echelons",
+   "nom": "Il faut des echelons",
+   "famille": "pouvoir",
+   "entrees": [
+    "pop_etat"
+   ],
+   "sortie": "echelons",
+   "relation": "un chef de plus a chaque fois que les gens sont six fois plus nombreux",
+   "calcul": "max(0,1+log(max(1,pop_etat/500))/log(6))",
+   "force": "forte",
+   "preuves": "Johnson 1982 ; seuil de tension vers 127 [resume, Alberti 2014]",
+   "contre_exemples": "groupes egalitaires qui se scindent",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "la_part_prise",
+   "nom": "La part prise",
+   "famille": "impot",
+   "entrees": [
+    "compte",
+    "cout_partir",
+    "recolte_saisissable"
+   ],
+   "sortie": "prelevement",
+   "relation": "prelevement = 0,42 x saisissable x racine(cout de partir) x qualite des comptes",
+   "calcul": "0.42*recolte_saisissable*sqrt(cout_partir)*compte",
+   "force": "forte",
+   "preuves": "Mayshar et al. 2022 [lu] ; capacite fiscale [resume, Karaman et Pamuk 2010]",
+   "contre_exemples": "predation courte : on prend tout une fois",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "la_forme_de_limpot",
+   "nom": "La forme de l'impot",
+   "famille": "impot",
+   "entrees": [
+    "cout_tonne_km",
+    "marche",
+    "prix_verifier",
+    "rayon_direct",
+    "recolte_saisissable",
+    "travail_visible"
+   ],
+   "sortie": "impot",
+   "relation": "trois parts qui glissent. Corvee si le travail se surveille ; nature si porter coute peu ; argent si verifier coute peu et si le marche est grand",
+   "calcul": "melange(corvee=1.25-0.5*log(max(1,travail_visible))/log(30),nature=0.3+cout_tonne_km*min(600,rayon_direct)/400+(1-recolte_saisissable),argent=4*prix_verifier+1.2*(1-marche))",
+   "force": "forte",
+   "preuves": "passage au numeraire en Chine de 1522 a 1619, en Angleterre du XIVe au XVe siecle, avec retour en arriere [resume]",
+   "contre_exemples": "Japon : impot en riz avec un grand marche ; mon calcul se trompe",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "le_seuil_de_la_force_decisive",
+   "nom": "Le seuil de la force decisive",
+   "famille": "guerre",
+   "entrees": [
+    "mise_decisive",
+    "prelevement"
+   ],
+   "sortie": "pop_min_souveraine",
+   "relation": "gens qu'il faut pour payer la mise = mise / (100 x prelevement)",
+   "calcul": "mise_decisive/(100*max(0.01,prelevement))",
+   "force": "forte",
+   "preuves": "374 batailles : apres 1650 l'argent decide, les faibles disparaissent ou s'allient [resume, Gennaioli et Voth 2015]",
+   "contre_exemples": "petits Etats proteges par la rivalite des grands",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "qui_doit_etre_ecoute",
+   "nom": "Qui doit etre ecoute",
+   "famille": "pouvoir",
+   "entrees": [
+    "compte",
+    "cout_partir",
+    "l_opacite",
+    "nombre_decide",
+    "rayon_direct"
+   ],
+   "sortie": "p_conseil",
+   "relation": "curseur : le chef ecoute quand il ne voit pas la richesse, quand les gens peuvent partir, quand le peuple fait la force ; il ecoute moins quand les comptes sont bons",
+   "calcul": "0.9*(l_opacite-0.5)+0.9*(0.5-cout_partir)+1.2*(nombre_decide-0.4)-0.9*(compte-0.4)-0.3*log10(max(1,rayon_direct/50))",
+   "force": "forte",
+   "preuves": "recoltes imprevisibles d'un lieu a l'autre : plus de conseils ; bureaucratie : moins [resume, Ahmed et Stasavage 2020]",
+   "contre_exemples": "Venise : riche, comptee, et conseil. Mon calcul se trompe : il ne voit pas la fortune qui navigue",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "le_travail_force",
+   "nom": "Le travail force",
+   "famille": "travail",
+   "entrees": [
+    "aise",
+    "hierarchie",
+    "l_terre_libre",
+    "nombre_decide",
+    "prix_captif",
+    "travail_visible",
+    "urbain"
+   ],
+   "sortie": "p_contrainte",
+   "relation": "curseur : monte avec la terre libre, le travail visible, les captifs bon marche, le manque de bras a la campagne ; baisse avec les villes et le peuple arme",
+   "calcul": "1.0*(l_terre_libre-0.35)+0.7*(log(max(1,travail_visible))/log(30)-0.5)+1.0*(0.5-nombre_decide)+0.5*(hierarchie/3-0.6)+0.3*log10(500/prix_captif)+0.8*(aise-0.1)*(1-4*urbain)",
+   "force": "moyenne",
+   "preuves": "Domar 1970 ; Boheme, 11 670 villages [resume, Klein et Ogilvie 2017] ; deux effets opposes de la rarete [resume, Acemoglu et Wolitzky 2011] ; effort et soin [resume, Fenoaltea 1984]",
+   "contre_exemples": "apres la peste : servage fini a l'ouest, durci a l'est. Meme choc, deux fins",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "latelier_choisit_son_maitre",
+   "nom": "L'atelier fait son maitre",
+   "famille": "travail",
+   "entrees": [
+    "atelier_min",
+    "outil_par_tete"
+   ],
+   "sortie": "mise_atelier",
+   "relation": "mise = gens de l'atelier x outils. Au-dessus de dix ans de travail d'un homme, il faut un riche, une guilde ou l'Etat",
+   "calcul": "atelier_min*max(10,outil_par_tete)",
+   "force": "moyenne",
+   "preuves": "deduction ; filature et moulin [memoire]",
+   "contre_exemples": "cooperatives, monasteres",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "ce_qui_se_transmet_fait_lecart",
+   "nom": "Ce qui se transmet fait l'ecart",
+   "famille": "travail",
+   "entrees": [
+    "cout_partir",
+    "outil_par_tete",
+    "terre_par_bouche"
+   ],
+   "sortie": "gini",
+   "relation": "Gini = 0,17 + outils + terre rare que l'on ne quitte pas",
+   "calcul": "0.17+0.12*min(1,outil_par_tete/150)+0.42*cout_partir/(1+terre_par_bouche)",
+   "force": "forte",
+   "preuves": "Gini 0,25 chasseurs, 0,42 eleveurs, 0,48 agriculteurs [lu, Borgerhoff Mulder et al. 2009] ; maisons 0,17 puis plus haut avec les betes de trait [resume, Kohler et al. 2017]",
+   "contre_exemples": "chasseurs riches et inegaux (cote nord-ouest)",
+   "confiance": "forte"
+  },
+  {
+   "id": "la_place_des_femmes",
+   "nom": "La place des femmes",
+   "famille": "famille",
+   "entrees": [
+    "ecart_naissances",
+    "hierarchie",
+    "qui_peut_faire"
+   ],
+   "sortie": "rang_femmes",
+   "relation": "rang = travail qu'elles peuvent faire - etages de chefs + naissances choisies",
+   "calcul": "borne(0.2+0.65*qui_peut_faire-0.12*min(1,hierarchie/3)+borne(0.006*(ecart_naissances-32),0,0.12),0,1)",
+   "force": "forte",
+   "preuves": "charrue [lu, Alesina, Giuliano, Nunn] ; pilule et etudes longues [resume, Goldin et Katz 2002]",
+   "contre_exemples": "normes qui durent mille ans apres la charrue",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "la_lignee",
+   "nom": "La lignee",
+   "famille": "famille",
+   "entrees": [
+    "outil_par_tete",
+    "qui_peut_faire"
+   ],
+   "sortie": "patrilineaire",
+   "relation": "la lignee des peres monte avec les biens que l'on herite et la force au travail",
+   "calcul": "sig(-1.0+2.0*min(1,outil_par_tete/150)+3.0*(0.6-qui_peut_faire))",
+   "force": "forte",
+   "preuves": "betail : fin de la lignee des meres, 68 peuples bantous [resume, Holden et Mace 2003]",
+   "contre_exemples": "eleveurs matrilineaires",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "dot_ou_prix_de_la_fiancee",
+   "nom": "Dot ou prix de la fiancee",
+   "famille": "famille",
+   "entrees": [
+    "qui_peut_faire"
+   ],
+   "sortie": "sens_du_mariage",
+   "relation": "si les femmes produisent beaucoup, on paie pour les avoir ; sinon leur famille paie",
+   "calcul": "qui_peut_faire-0.55",
+   "force": "moyenne",
+   "preuves": "Boserup 1970 ; Goody [memoire]",
+   "contre_exemples": "les deux a la fois",
+   "confiance": "faible"
+  },
+  {
+   "id": "les_maladies_des_foules",
+   "nom": "Les maladies des foules",
+   "famille": "sante",
+   "entrees": [
+    "cout_tonne_km",
+    "densite",
+    "l_betes"
+   ],
+   "sortie": "maladie_installee",
+   "relation": "une maladie s'installe quand les gens relies depassent environ 250 000 a 500 000 ; il faut des betes pour la donner",
+   "calcul": "l_betes*sig(4*(log10(max(1,densite*3.14*(40/sqrt(cout_tonne_km))**2))-5.4))",
+   "force": "forte",
+   "preuves": "rougeole : 250 000 a 500 000 [resume, Bartlett ; Black 1966 ; Keeling et Grenfell]",
+   "contre_exemples": "maladies d'eau et de moustique : pas de seuil de foule",
+   "confiance": "forte"
+  },
+  {
+   "id": "la_ville_mange_ses_gens",
+   "nom": "La ville mange ses gens",
+   "famille": "sante",
+   "entrees": [
+    "eau_sale"
+   ],
+   "sortie": "solde_ville",
+   "relation": "solde (pour mille et par an) = 6 - 18 x eau sale",
+   "calcul": "6-18*eau_sale",
+   "force": "forte",
+   "preuves": "villes d'avant 1850 : plus de morts que de naissances [memoire] ; effet cavalier des villes [resume, Voigtlander et Voth]",
+   "contre_exemples": "Edo, plus propre [memoire]",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "la_mauvaise_annee",
+   "nom": "La mauvaise annee",
+   "famille": "gens",
+   "entrees": [
+    "alea_recolte",
+    "mois_reserve"
+   ],
+   "sortie": "choc",
+   "relation": "choc = 1 + 0,14 x hasard / 0,15 x (1 - 0,7 x reserve / 18)",
+   "calcul": "1+0.14*(alea_recolte/0.15)*(1-0.7*min(1,mois_reserve/18))",
+   "force": "moyenne",
+   "preuves": "un ecart-type de climat : +14 % de conflits entre groupes, revise a 11 % [lu, Hsiang, Burke, Miguel 2013 ; critique]",
+   "contre_exemples": "reserve prise par le chef : elle ne sert a personne",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "partager_ou_garder",
+   "nom": "Partager ou garder",
+   "famille": "echange",
+   "entrees": [
+    "alea_recolte",
+    "mois_reserve"
+   ],
+   "sortie": "partage_vivres",
+   "relation": "on partage quand la recolte est incertaine et ne se garde pas",
+   "calcul": "borne(2.5*alea_recolte*(1-min(1,mois_reserve/12)),0,1)",
+   "force": "forte",
+   "preuves": "Wiessner, hxaro [memoire] ; stockage et partage [memoire, Testart 1982]",
+   "contre_exemples": "partage maintenu par la foi",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "la_dette_va_plus_vite_que_le_ble",
+   "nom": "La dette va plus vite que le ble",
+   "famille": "echange",
+   "entrees": [
+    "alea_recolte",
+    "prix_verifier"
+   ],
+   "sortie": "annees_de_ruine",
+   "relation": "annees pour qu'une dette soit multipliee par 4, selon le risque et le prix de la confiance",
+   "calcul": "log(4)/log(1+0.05+0.5*alea_recolte+0.5*prix_verifier)",
+   "force": "forte",
+   "preuves": "Mesopotamie : 33 % sur l'orge, 20 % sur l'argent ; edits d'annulation de 2400 a 1700 avant J.-C. [resume, Hudson]",
+   "contre_exemples": "interdit de l'interet, avec detours",
+   "confiance": "forte"
+  },
+  {
+   "id": "il_faut_noter",
+   "nom": "Il faut noter",
+   "famille": "idees",
+   "entrees": [
+    "mois_reserve",
+    "pop_etat",
+    "recolte_saisissable"
+   ],
+   "sortie": "besoin_de_compter",
+   "relation": "besoin de compter = saisissable x reserve x taille",
+   "calcul": "sig(2.2*(recolte_saisissable*min(1,mois_reserve/12)*log10(max(1,pop_etat/2000))-1.2))",
+   "force": "forte",
+   "preuves": "l'ecriture vient dans les societes a impot, et le grain le prevoit [resume, Opie et Atkinson 2025] ; Uruk [memoire]",
+   "contre_exemples": "empires sans ecriture : noeuds, memoire de metier",
+   "confiance": "forte"
+  },
+  {
+   "id": "la_monnaie",
+   "nom": "La monnaie",
+   "famille": "echange",
+   "entrees": [
+    "marche",
+    "rayon_direct"
+   ],
+   "sortie": "monnaie",
+   "relation": "monte vite quand le marche depasse environ 40 % des echanges, plus tot si l'Etat est grand",
+   "calcul": "sig(9*(marche+0.12*min(1,rayon_direct/300)-0.42))",
+   "force": "moyenne",
+   "preuves": "poids normes nes des marchands [resume, Ialongo 2021]",
+   "contre_exemples": "Egypte : grand Etat, peu de monnaie ; mon calcul en met trop",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "qui_lit",
+   "nom": "Qui lit",
+   "famille": "idees",
+   "entrees": [
+    "marche",
+    "prix_copie",
+    "temps_lire",
+    "urbain"
+   ],
+   "sortie": "lecteurs",
+   "relation": "lecteurs = 1/(1 + temps/300) x 1/(1 + prix d'une copie/4) x besoin de lire",
+   "calcul": "0.95/(1+temps_lire/300)/(1+prix_copie/4)*min(1,0.05+1.6*marche+0.5*urbain)",
+   "force": "forte",
+   "preuves": "Attique 5 a 10 %, Rome 15 % au plus [resume, Harris] ; Dittmar 2011 [resume]",
+   "contre_exemples": "ecoles religieuses pour tous (Scandinavie)",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "une_verite_ou_plusieurs",
+   "nom": "Une verite ou plusieurs",
+   "famille": "idees",
+   "entrees": [
+    "foule_unie",
+    "hierarchie",
+    "lecteurs",
+    "plusieurs",
+    "prix_copie"
+   ],
+   "sortie": "p_verites",
+   "relation": "curseur : monte avec les copies, les lecteurs, les Etats rivaux ; baisse si un seul lieu parle a tous",
+   "calcul": "0.5*log10(20/prix_copie)+1.2*(lecteurs-0.2)+0.3*plusieurs-0.3*(hierarchie/3-0.6)-0.3*log10(foule_unie/3000)",
+   "force": "moyenne",
+   "preuves": "ville avec presse avant 1500 : +29 points de passage au protestantisme [resume, Rubin 2014]",
+   "contre_exemples": "presse tenue par l'Etat",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "le_danger_quon_ne_comprend_pas",
+   "nom": "Le danger qu'on ne comprend pas",
+   "famille": "idees",
+   "entrees": [
+    "alea_recolte",
+    "pire_accident",
+    "precision_mesure"
+   ],
+   "sortie": "interdits",
+   "relation": "interdits = 0,25 x log(1 + pire accident) + hasard - finesse des mesures",
+   "calcul": "borne(0.25*log10(1+pire_accident)+0.8*alea_recolte-0.12*(-log10(precision_mesure)-1),0,1)",
+   "force": "moyenne",
+   "preuves": "peche en mer et en lagune [resume, Malinowski ; Poggie et Pollnac]",
+   "contre_exemples": "dangers connus sans interdit (route)",
+   "confiance": "faible"
+  },
+  {
+   "id": "le_dieu_qui_juge",
+   "nom": "Le dieu qui juge",
+   "famille": "idees",
+   "entrees": [
+    "force_par_tete",
+    "marche",
+    "pop_etat"
+   ],
+   "sortie": "dieu_juge",
+   "relation": "vient avec les grands Etats et l'echange entre inconnus",
+   "calcul": "sig(1.3*(log10(max(10,pop_etat))-5.7)+1.5*(marche-0.3)+0.8*(force_par_tete/20000-1))",
+   "force": "moyenne",
+   "preuves": "309 societes : la taille vient d'abord, le dieu ensuite [resume, version 2022 apres le retrait de 2019] ; seuil de 20 000 kcal [resume, Baumard 2015, conteste]",
+   "contre_exemples": "grands Etats a dieux indifferents",
+   "confiance": "faible"
+  },
+  {
+   "id": "le_rite_rare_ou_le_rite_de_chaque_semaine",
+   "nom": "Rite rare ou rite de chaque semaine",
+   "famille": "idees",
+   "entrees": [
+    "foule_unie",
+    "pop_etat"
+   ],
+   "sortie": "rite_frequent",
+   "relation": "le rite devient frequent et calme quand les gens depassent de loin une foule qui s'entend",
+   "calcul": "sig(1.2*(log10(max(1,pop_etat/foule_unie))-1.5))",
+   "force": "moyenne",
+   "preuves": "74 cultures [resume, Atkinson et Whitehouse 2011]",
+   "contre_exemples": "les deux dans la meme religion",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "les_tetes_reliees_trouvent",
+   "nom": "Les tetes reliees trouvent",
+   "famille": "savoir",
+   "entrees": [
+    "cout_tonne_km",
+    "densite",
+    "part_ecrite",
+    "urbain"
+   ],
+   "sortie": "trouvailles",
+   "relation": "trouvailles = (1 + log des gens relies) x (1 + 2 x part ecrite) x (1 + villes/2)",
+   "calcul": "(1+log10(max(1,densite*3.14*(40/sqrt(cout_tonne_km))**2/1000)))*(1+2*part_ecrite)*(1+0.5*urbain)",
+   "force": "moyenne",
+   "preuves": "10 iles d'Oceanie [resume, Kline et Boyd 2010] ; laboratoire [resume, Derex 2013]",
+   "contre_exemples": "critiques : Vaesen, Collard, Andersson et Read [resume]",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "essayer_et_mesurer",
+   "nom": "Essayer et mesurer",
+   "famille": "savoir",
+   "entrees": [
+    "precision_mesure",
+    "prix_copie",
+    "lecteurs",
+    "plusieurs",
+    "l_melange",
+    "marche",
+    "interdits",
+    "hierarchie"
+   ],
+   "sortie": "p_science",
+   "relation": "curseur : mesures fines, copies bon marche, lecteurs, Etats rivaux, marche",
+   "calcul": "0.35*(-log10(precision_mesure)-2)+0.25*log10(10/prix_copie)+0.7*(lecteurs-0.3)+0.45*(plusieurs-0.4)+0.6*(l_melange-0.5)+0.6*(marche-0.45)-0.8*(interdits-0.25)-0.25*(hierarchie/3-0.6)",
+   "force": "moyenne",
+   "preuves": "Mokyr ; Wootton [memoire]",
+   "contre_exemples": "aucun essai independant : un seul cas complet dans l'histoire",
+   "confiance": "faible"
+  },
+  {
+   "id": "la_colere_monte",
+   "nom": "La colere monte",
+   "famille": "pouvoir",
+   "entrees": [
+    "aise",
+    "alea_recolte",
+    "conseil",
+    "gini",
+    "nombre_decide",
+    "l_colere"
+   ],
+   "sortie": "tension",
+   "relation": "tension = ecart de richesse x (1,1 + hasard) x moins si l'on ecoute x moins si l'on vit bien",
+   "calcul": "borne(gini*(1.1+alea_recolte)*(1-0.3*conseil)*(1+0.5*max(0,0.5-nombre_decide))*(1.1/(1+aise))+l_colere,0,2)",
+   "force": "moyenne",
+   "preuves": "indice de pression : peuple x elites x tresor [resume, Goldstone ; Turchin et Nefedov]",
+   "contre_exemples": "peuples tres inegaux et calmes",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "les_etats_meurent",
+   "nom": "Les Etats meurent",
+   "famille": "pouvoir",
+   "entrees": [
+    "tension"
+   ],
+   "sortie": "duree_etat",
+   "relation": "duree moyenne = 110 / tension",
+   "calcul": "borne(110/tension,60,800)",
+   "force": "moyenne",
+   "preuves": "environ 220 ans en moyenne [resume, Arbesman 2011] ; 324 Etats : le risque monte deux siecles puis plafonne [resume, Scheffer et al. 2023]",
+   "contre_exemples": "Egypte ; dynasties qui changent sans que l'Etat meure",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "le_compte_a_rebours",
+   "nom": "Le compte a rebours",
+   "famille": "nature",
+   "entrees": [
+    "l_reserve_nature",
+    "usure_nature"
+   ],
+   "sortie": "annees_avant_la_fin",
+   "relation": "annees = reserve / (usure - 1)",
+   "calcul": "(l_reserve_nature/(usure_nature-1)) if usure_nature>1.02 else 9999",
+   "force": "forte",
+   "preuves": "sols laboures : 10 fois plus vite que la nature [resume, Montgomery 2007]",
+   "contre_exemples": "terrasses, fumure, depart",
+   "confiance": "forte"
+  },
+  {
+   "id": "la_route_tient_les_rois",
+   "nom": "La route tient les rois",
+   "famille": "pouvoir",
+   "entrees": [
+    "gisement_rare",
+    "hierarchie"
+   ],
+   "sortie": "verrou_de_route",
+   "relation": "verrou = rarete du gisement x chefs",
+   "calcul": "gisement_rare*min(1,hierarchie/2)",
+   "force": "moyenne",
+   "preuves": "etain et palais du bronze [memoire]",
+   "contre_exemples": "matiere remplacee (fer)",
+   "confiance": "moyenne"
+  }
+ ],
+ "etapes": [
+  {
+   "id": "les_bras_libres",
+   "nom": "Les bras libres",
+   "entrees": [
+    "bras_nourriture"
+   ],
+   "sortie": "bras_libres",
+   "relation": "ce qui reste quand on a mange",
+   "calcul": "1-bras_nourriture"
+  },
+  {
+   "id": "la_portee_dun_bien",
+   "nom": "La portee du grain",
+   "entrees": [
+    "cout_tonne_km"
+   ],
+   "sortie": "portee_grain",
+   "relation": "km ou porter le grain coute la moitie de sa valeur, environ",
+   "calcul": "min(1500,40/cout_tonne_km)"
+  },
+  {
+   "id": "compter_coute",
+   "nom": "La qualite des comptes",
+   "entrees": [
+    "prix_noter"
+   ],
+   "sortie": "compte",
+   "relation": "de 0 a 1 ; la moitie quand 1 000 comptes coutent 30 journees par an",
+   "calcul": "1/(1+prix_noter/30)"
+  },
+  {
+   "id": "trop_peu_de_maitres",
+   "nom": "Les maitres par metier",
+   "entrees": [
+    "bras_libres",
+    "pop_etat",
+    "savoir_a_porter"
+   ],
+   "sortie": "maitres_par_metier",
+   "relation": "gens libres divises par les metiers a tenir ; sert a la perte du savoir",
+   "calcul": "0.3*max(150,pop_etat)*bras_libres/max(1,savoir_a_porter/4)"
+  }
+ ],
+ "boucles_lentes": [
+  {
+   "id": "lusage_grandit_en_s",
+   "nom": "L'usage grandit en S",
+   "calcul": "1/(1+exp(-(t-t50)/(t50/3.5)))",
+   "avec": "t50 = (25 + 45/(0,5+marche)) x (1 + freins) / (1 + 2 x menace)",
+   "preuves": "retard moyen de 47 ans pour 15 techniques et 166 pays [resume, Comin et Hobijn 2010] ; mousquets chez les Maoris : de 1807 aux annees 1830 [resume]",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "qui_perd_se_defend",
+   "nom": "Qui perd se defend",
+   "calcul": "somme de sept freins, voir la fonction frein de calcul.py",
+   "avec": "chaque frein est une grandeur qui baisse x le pouvoir de celui qui en vivait ; divise par deux si un voisin accueille la trouvaille",
+   "preuves": "elites qui bloquent si elles risquent leur place [resume, Acemoglu et Robinson 2006] ; imprimerie ottomane : le « ban » de 1485 est conteste [resume, Schwartz 2017]",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "la_rente_bloque_au_milieu",
+   "nom": "La rente bloque au milieu",
+   "calcul": "4*m*(1-m)*rente",
+   "avec": "m = chance de l'elite de garder sa place. Tres sure ou deja perdue, elle laisse faire. Au milieu, elle bloque.",
+   "preuves": "Acemoglu et Robinson 2006 [resume]",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "le_verrou",
+   "nom": "Le verrou",
+   "calcul": "gain*horizon > capital*part_restante + apprentissage + reseau*part_des_autres",
+   "avec": "tout en journees de travail. Le verrou s'ouvre seul quand l'outil est vieux.",
+   "preuves": "ecartement des rails [memoire] ; clavier : exemple conteste [resume, Liebowitz et Margolis]",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "lentretien",
+   "nom": "L'entretien",
+   "calcul": "K(t+1) = K(t)*(1-usure) + travail",
+   "avec": "usure 2 a 5 % par an. En dessous, le reseau casse par morceaux ; le transport remonte, l'impot baisse, l'entretien baisse encore.",
+   "preuves": "ordre de grandeur ; routes romaines [memoire]",
+   "confiance": "forte"
+  },
+  {
+   "id": "le_savoir_se_perd",
+   "nom": "Le savoir se perd",
+   "calcul": "patron + (1-patron)*(1-q)**n",
+   "avec": "n maitres, q chance de former un successeur, patron = chance que le seul employeur tombe dans la generation",
+   "preuves": "lineaire B : quelques dizaines de mains par palais, ecriture perdue trois a quatre siecles [resume] ; Tasmanie [resume, Henrich 2004 ; discute]",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "refaire_coute_moins",
+   "nom": "Refaire coute moins que trouver",
+   "calcul": "(1-.35*ruine)*(1-.3*texte)*(1-.6*voisin)*(1-.8*maitre)",
+   "avec": "part du premier cout. Savoir que c'est possible est deja la moitie du chemin.",
+   "preuves": "papier, porcelaine de Saxe [memoire] ; nombres : mon idee",
+   "confiance": "faible"
+  },
+  {
+   "id": "le_sol_se_mange",
+   "nom": "Le sol se mange",
+   "calcul": "reserve/(usure-1)",
+   "avec": "usure 1,2 et reserve 600 : 3 000 ans. Usure 3 : 300 ans.",
+   "preuves": "1 mm par an contre 0,1 [resume, Montgomery 2007]",
+   "confiance": "forte"
+  },
+  {
+   "id": "le_commun_tient",
+   "nom": "Le commun tient ou se ruine",
+   "calcul": "sig(1.5*(1-log10(usagers/150))+2*(cout_partir-.4)+1.5*(1-prix_de_voir*10))",
+   "avec": "usagers connus, sortie chere, triche visible",
+   "preuves": "Ostrom 1990 [memoire] ; formule : mon idee",
+   "confiance": "moyenne"
+  },
+  {
+   "id": "copier_sans_savoir",
+   "nom": "Copier sans savoir refaire",
+   "calcul": "part_refaite = min(1,maitres/maitres_voulus)*min(1,gens_reunis/atelier_min)*(1-matiere_du_dehors)",
+   "avec": "ce que l'on ne refait pas, on l'achete. Le vendeur peut fermer la porte : l'adaptation etait ratee, et on ne le voit que ce jour-la.",
+   "preuves": "mousquets maoris : les achats ont pese sur les vivres [resume, Te Ara] ; formule : mon idee",
+   "confiance": "faible"
+  },
+  {
+   "id": "les_voisins_trient",
+   "nom": "Les voisins trient",
+   "calcul": "(densite_v*part_armee_v*force_v)/(densite*part_armee*force)",
+   "avec": "au-dessus de 2, le voisin prend la terre en une a trois generations ; ou bien l'on adapte",
+   "preuves": "Turchin et al. 2013 [resume] ; Gennaioli et Voth 2015 [resume]",
+   "confiance": "moyenne"
+  }
+ ]
+}

@@ -1,0 +1,24 @@
+Un monde qui invente (proposition du 2026-12-27, PAS dans le jeu)
+=================================================================
+Le document : docs/superpowers/specs/2026-12-27-un-monde-qui-invente.txt. La page : ../un-monde-qui-invente.html.
+
+  matieres.py, procedes.py       la nature : 144 matieres, 87 facons d'en changer une en une autre
+  schemas_vie.py, schemas_guerre.py   les principes et les formes d'objets ; poudre.py : la poudre en simples notes de jeu
+  base.py, nature.py             ce qui reunit tout cela
+  monde.py                       voir un principe, essayer, garder, copier, oublier
+  voisins.py                     ce que l'on a en face, ce qui fait mal
+  destin.py                      la terre prise, les pouvoirs qui tombent, la terre qui s'use, les metiers, ce que l'on accuse
+  calcul.py + lois.json, grandeurs.json, societes.json, techniques.json, grammaire.json   la societe
+  tout.py                        les huit pays, tout reuni
+  essai_adaptation.py, essai_matiere.py, essai_vie.py, guerre_matieres.py   pieces plus anciennes que tout.py lit encore
+
+Avec le Python du projet, depuis ce dossier :
+  python tout.py recit 21 8000        raconte un monde (12 secondes)
+  python temoin.py 6                  six mondes, contre trois ou personne n'invente rien
+  python causes_guerre.py 4           pourquoi les conquetes
+  python mesures_tout.py              les dix mesures et les dix predictions (PREDICTIONS.txt)
+  python memes_poudres.py tot         (puis leger, puis lourd) : la meme poudre, quarante-huit fois
+  python confirmer_poudre.py          chaque cas douze fois : ce que la poudre change vraiment
+  python export.py 21,22,23           puis, dans l'ordre : page/bilan_ecrire.py et page/assemble.py
+                                      (recits.py choisit les trois recits, tournants.py les lignes qui comptent)
+CRITIQUE.txt : la lecture d'un critique qui n'avait rien construit, AVANT les corrections.
