@@ -11,6 +11,10 @@ os.environ.setdefault("KORA_BIND", "127.0.0.1")
 # La musique de guerre (music.py) ne sort jamais des haut-parleurs pendant
 # les tests.
 os.environ["SDL_AUDIODRIVER"] = "dummy"
+# AUCUN ESSAI N'OUVRE DE FENETRE : pytest lance seul (sans tools/essais.py) en
+# montrait de noires, "pygame window", a celui qui travaille sur le meme PC
+# (2026-12-28). Pose avant tout import de pygame.
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 # LA PLANETE PAR LA CARTE GRAPHIQUE (globe_gpu, 2026-12-03) : la suite teste
 # le dessin par le processeur, le secours des machines sans OpenGL 3.3 (et
 # du serveur de tests de GitHub) ; test_carte_graphique.py teste la carte
