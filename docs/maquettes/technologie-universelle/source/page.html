@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Une technologie universelle — la carte des possibles</title>
+<style>
+:root{--fond:#16130f;--carte:#201c17;--noir:#0f0d0a;--trait:#3a332a;--encre:#efe6d6;--doux:#b3a68f;--pale:#8a7f6d;--accent:#e0a84a;--or:#d28e05;--bleu:#338ced;--bleuclair:#8fc0f5;--rose:#e24d8b;--roseclair:#f09abd}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--fond);color:var(--encre);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1400px;margin:0 auto;padding:26px 28px 80px}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:normal;margin:0}
+h1{font-size:34px;line-height:1.2}
+h2{font-size:25px;margin-bottom:4px}
+h3{font-size:16px;margin:0;font-weight:600}
+p{margin:0}
+.sous{color:var(--doux);max-width:860px;margin-top:6px}
+section{margin-top:64px}
+button,select{font:inherit;color:var(--encre);background:var(--carte);border:1px solid var(--trait);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover,select:hover{border-color:var(--accent)}
+button:focus-visible,select:focus-visible,input:focus-visible,.bloc:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.oui{background:var(--accent);border-color:var(--accent);color:#1b1610}
+.rang{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pousse{margin-left:auto}
+label{color:var(--doux)}
+/* la carte */
+#boite-carte{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;margin-top:10px;align-items:start}
+#carte{display:block;width:100%;height:auto;background:var(--noir);border:1px solid var(--trait);border-radius:12px}
+#carte text{font-family:"Segoe UI",system-ui,sans-serif}
+.axe{fill:var(--doux);font-size:12px}
+.axenom{fill:var(--encre);font-size:13px;font-weight:600}
+.grille{stroke:#2a251e;stroke-width:1}
+.eclaire{fill:url(#lueur);stroke:var(--accent);stroke-width:1.6}
+.halo{fill:var(--accent);opacity:.17;filter:url(#flou)}
+.brume{fill:#a39a89;opacity:.13;fill-rule:evenodd;filter:url(#flou)}
+.voisin{fill:none;stroke:#7d7466;stroke-width:1}
+.nomvoisin{fill:#a59a86;font-size:11.5px;paint-order:stroke;stroke:#1c1915;stroke-width:3px;stroke-linejoin:round}
+.pt{cursor:pointer}
+.pt circle.v{transition:fill .25s,stroke .25s}
+.pt.su circle.v{fill:var(--or);stroke:var(--noir);stroke-width:1.5}
+.pt.neuf circle.v{stroke:#fff;stroke-width:1.6}
+.pt.bord circle.v{fill:none;stroke:var(--bleu);stroke-width:2}
+.pt.pret circle.v{fill:var(--bleu);stroke:var(--noir);stroke-width:1.5}
+.pt.pret circle.a{fill:var(--bleu);opacity:.25;animation:bat 2.2s ease-in-out infinite}
+.pt.perdu circle.v{fill:none;stroke:var(--rose);stroke-width:2;stroke-dasharray:3 2.4}
+.pt.loin circle.v{fill:#4b4337}
+.pt:hover circle.v,.pt.choisi circle.v{stroke:#fff;stroke-width:2.2;stroke-dasharray:none}
+@keyframes bat{50%{opacity:.05}}
+@media (prefers-reduced-motion:reduce){.pt.pret circle.a{animation:none}html{scroll-behavior:auto}}
+.etiq{fill:var(--encre);font-size:12px;paint-order:stroke;stroke:var(--noir);stroke-width:3.5px;stroke-linejoin:round;pointer-events:none}
+.etiq.b{fill:var(--bleuclair)}
+.etiq.r{fill:var(--roseclair)}
+.legende{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:10px;color:var(--doux);font-size:13px}
+.legende svg{vertical-align:-3px;margin-right:6px}
+#temps{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 20px;align-items:center;margin-top:12px}
+#an{font-family:Georgia,serif;font-size:27px;width:190px;font-variant-numeric:tabular-nums}
+#an small{font:12px "Segoe UI",sans-serif;color:var(--doux);display:block;margin-top:-4px}
+input[type=range]{width:100%;accent-color:var(--accent);height:24px;margin:0;cursor:pointer}
+#marques{height:12px;width:100%;display:block;overflow:visible}
+#moment{min-height:66px;margin-top:10px;padding:9px 14px;background:var(--carte);border-radius:8px}
+.chaine{color:var(--doux)}
+.chaine i{color:var(--accent);font-style:normal;padding:0 6px}
+#fiche{background:var(--carte);border:1px solid var(--trait);border-radius:12px;padding:18px;min-height:420px}
+#fiche h3{font-family:Georgia,serif;font-weight:normal;font-size:22px;line-height:1.25}
+#fiche h4{margin:16px 0 4px;font-size:12.5px;font-weight:600;color:var(--accent)}
+#fiche .etat{display:inline-block;margin-top:8px;padding:2px 10px;border-radius:20px;font-size:13px;border:1px solid}
+.etat.su{color:var(--accent);border-color:var(--or)}
+.etat.pret,.etat.bord{color:var(--bleuclair);border-color:var(--bleu)}
+.etat.perdu{color:var(--roseclair);border-color:var(--rose)}
+.etat.loin{color:var(--doux);border-color:var(--trait)}
+.besoin{display:flex;gap:8px;margin:3px 0}
+.besoin b{flex:none;width:16px;font-weight:700}
+.besoin.ok b{color:var(--accent)}
+.besoin.non b{color:var(--bleuclair)}
+.besoin em{font-style:normal;color:var(--doux);display:block;font-size:13px}
+.liens{display:flex;flex-wrap:wrap;gap:6px}
+.liens button{padding:2px 9px;font-size:13px;border-radius:20px}
+details{margin-top:12px;color:var(--doux);font-size:14px}
+summary{cursor:pointer}
+/* la boîte */
+.bloc{border:1px solid var(--trait);border-radius:10px;padding:8px 12px;background:rgba(224,168,74,.035);margin:6px 0}
+.bloc.ouvert{border-color:#6d5a35}
+.bloc>.tete{display:flex;align-items:center;gap:9px;cursor:pointer;background:none;border:0;padding:0;text-align:left;width:100%}
+.bloc>.tete .fois{margin-left:auto;color:var(--doux);font-size:13px;white-space:nowrap}
+.bloc .phrase{color:var(--doux);font-size:13.5px;margin:2px 0 6px 29px}
+.dedans{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:6px}
+.dedans>.bloc{margin:0}
+.dedans>.bloc.ouvert{flex-basis:100%}
+.dedans>.bloc:not(.ouvert) .fois{display:none}
+.brut{border-style:dashed;color:var(--doux)}
+.brut>.tete{color:var(--doux);cursor:default}
+.compte{display:flex;flex-wrap:wrap;gap:10px 34px;margin:16px 0 12px}
+.compte div{min-width:90px}
+.compte b{display:block;font-family:Georgia,serif;font-weight:normal;font-size:29px;line-height:1.15;color:var(--accent)}
+.compte span{color:var(--doux);font-size:13.5px}
+/* trois mondes */
+table{border-collapse:collapse;width:100%;margin-top:14px;table-layout:fixed}
+th,td{text-align:left;padding:8px 14px 8px 0;vertical-align:top;border-top:1px solid #2b2620;font-weight:normal}
+thead th{border-top:0;padding-bottom:12px}
+thead th b{font-family:Georgia,serif;font-weight:normal;font-size:19px;display:block}
+thead th span,tbody th{color:var(--doux);font-size:13.5px}
+tbody th{width:19%}
+td.pareil{color:var(--pale)}
+tr.coupe th{color:var(--accent);padding-top:18px;border-top:0;font-size:13px}
+td .barre{display:block;height:5px;border-radius:3px;background:var(--or);margin-top:5px;min-width:3px}
+/* trois futurs */
+.trois{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:18px}
+.futur{background:var(--carte);border:1px solid var(--trait);border-radius:12px;overflow:hidden}
+.futur svg{display:block;width:100%;height:auto;background:var(--noir)}
+.futur .t{padding:16px 18px 18px}
+.futur h3{font-family:Georgia,serif;font-weight:normal;font-size:21px;margin-bottom:8px;line-height:1.25}
+.futur p+p{margin-top:9px}
+.futur dl{margin:12px 0 0;display:grid;grid-template-columns:1fr;gap:5px;font-size:13.5px}
+.futur dt{color:var(--doux);display:inline}
+.futur dd{margin:0;display:inline}
+.deux{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 44px;margin-top:16px}
+.deux>div{padding-left:42px;position:relative}
+.deux>div>svg{position:absolute;left:0;top:2px}
+.deux p{color:var(--doux)}
+.deux h3{margin-bottom:2px}
+@media (max-width:1040px){#boite-carte{grid-template-columns:1fr}.trois,.deux{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>Une seule règle, du premier feu aux étoiles</h1>
+<p class="sous">Personne n'a écrit d'arbre des techniques. La nature cache des effets, comme une grotte cache du fer. Un peuple relie ce qu'il a à ce qui lui manque, par le chemin le moins cher. Tout ce que vous voyez ici a été trouvé par un petit moteur d'essai.</p>
+
+<section id="s1" style="margin-top:26px">
+<div class="rang"><h2>La carte des possibles</h2>
+<span class="pousse"></span><label for="ax">De gauche à droite</label><select id="ax"></select><label for="ay">de bas en haut</label><select id="ay"></select></div>
+<div class="rang" id="peuples" style="margin-top:12px"></div>
+<div id="temps"><div id="an"></div><div><input id="curseur" type="range" min="0" step="10" aria-label="L'année"><svg id="marques" viewBox="0 0 1000 12" preserveAspectRatio="none"></svg></div>
+<div class="rang"><button id="moins" title="Découverte d'avant" aria-label="Découverte d'avant">◀</button><button id="jouer">Avancer le temps</button><button id="plus" title="Découverte suivante" aria-label="Découverte suivante">▶</button></div></div>
+<div id="boite-carte">
+<div>
+<svg id="carte" viewBox="0 0 900 470" role="img" aria-label="La carte des possibles d'un peuple"></svg>
+<div id="moment"></div>
+<div class="legende">
+<span><svg width="14" height="14"><circle cx="7" cy="7" r="5.5" fill="#d28e05"/></svg>on sait le faire</span>
+<span><svg width="14" height="14"><circle cx="7" cy="7" r="5.5" fill="#338ced"/></svg>rien ne le retient plus : on l'essaie</span>
+<span><svg width="14" height="14"><circle cx="7" cy="7" r="5" fill="none" stroke="#338ced" stroke-width="2"/></svg>une lueur au bord : il manque une ou deux choses</span>
+<span><svg width="14" height="14"><circle cx="7" cy="7" r="5" fill="none" stroke="#e24d8b" stroke-width="2" stroke-dasharray="3 2.4"/></svg>oublié : une ruine</span>
+<span><svg width="14" height="14"><circle cx="7" cy="7" r="3" fill="#4b4337"/></svg>dans le brouillard</span>
+<span><svg width="22" height="14"><path d="M1 3H19V13" fill="none" stroke="#7d7466"/></svg>jusqu'où vont les voisins</span>
+</div>
+<details id="liste"><summary>La même carte en liste</summary><p id="listetexte" style="margin-top:8px"></p></details>
+</div>
+<aside id="fiche" aria-live="polite"></aside>
+</div>
+</section>
+
+<section id="s2">
+<h2>Ouvrir une invention comme une boîte</h2>
+<p class="sous">Une chaîne bien tenue devient un bloc, et ce bloc entre dans la chaîne suivante. Cliquez sur un bloc pour voir ce qu'il y a dedans.</p>
+<div class="rang" id="choixboite" style="margin-top:14px"></div>
+<div class="compte" id="compte"></div>
+<div id="laboite"></div>
+</section>
+
+<section id="s3">
+<h2>Trois mondes, la même année</h2>
+<p class="sous">Mêmes règles, autres pays, autres voisins. En clair : ce qui diffère. En gris : ce qui est pareil dans deux mondes au moins.</p>
+<div id="temps3" class="rang" style="margin-top:14px"><b id="an3" style="font:24px Georgia,serif;min-width:130px"></b><input id="curseur3" type="range" style="flex:1" aria-label="L'année pour les trois mondes"></div>
+<table id="mondes"></table>
+</section>
+
+<section id="s4">
+<h2>Trois futurs lointains</h2>
+<p class="sous">Au-delà de ce que nous connaissons, la nature de chaque monde est tirée de sa graine. Personne ne sait d'avance ce qui y brille. Trait plein : un monde encore lié à la Terre. Pointillé : il est devenu un autre peuple.</p>
+<div class="trois" id="futurs"></div>
+</section>
+
+<section id="s5">
+<h2>Ce que ferait le joueur</h2>
+<div class="deux" id="joueur"></div>
+</section>
+
+<section id="s6">
+<h2>Ce qui ne marche pas encore</h2>
+<div class="deux" id="rate"></div>
+</section>
+</main>
+<script id="donnees" type="application/json">/*DONNEES*/</script>
+<script>
+"use strict";
+const D=JSON.parse(document.getElementById("donnees").textContent),G=D.grand,E=G.effets;
+const NS="http://www.w3.org/2000/svg",$=i=>document.getElementById(i);
+function h(t,a,...k){const n=document.createElement(t);for(const x in a||{}){if(x==="on")for(const y in a.on)n.addEventListener(y,a.on[y]);else if(x==="cls")n.className=a[x];else n.setAttribute(x,a[x])}for(const c of k.flat())if(c!=null)n.append(c);return n}
+function s(t,a,...k){const n=document.createElementNS(NS,t);for(const x in a||{}){if(x==="on")for(const y in a.on)n.addEventListener(y,a.on[y]);else n.setAttribute(x,a[x])}for(const c of k.flat())if(c!=null)n.append(c);return n}
+const maj=t=>t[0].toUpperCase()+t.slice(1);
+/* ---- des nombres qui ont un sens */
+function nb(x){if(x<10)return String(Math.round(x*10)/10).replace(".",",");
+ for(const [l,m] of [[1e12,"mille milliards"],[1e9,"milliard"],[1e6,"million"]])if(x>=l*.9995){const y=x/l;return(y<10?String(Math.round(y*10)/10).replace(".",","):esp(Math.round(y)))+" "+m+(y>=2&&!m.endsWith("s")?"s":"")}
+ const e=Math.max(0,String(Math.floor(x)).length-2),p=10**e;return esp(Math.round(x/p)*p)}
+const esp=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g," ");
+const nde=x=>{const t=nb(x);return t+(t.includes("mill")?" de":"")};
+const DEG=[20,600,900,1100,1300,1550,2000,3500,1e4,1e6,1e7,1e8,1e9];
+const FIN=["au centimètre","au millimètre","au dixième de millimètre","au centième de millimètre","au millième de millimètre","au dix-millième de millimètre","au cent-millième de millimètre","à dix atomes","à un atome","sous l'atome"];
+function dire(a,n){n=Math.max(0,n);
+ if(a==="chaleur"){const i=Math.min(11,Math.floor(n)),f=n-i;if(DEG[i]<1e4)return esp(Math.round((DEG[i]+(DEG[i+1]-DEG[i])*f)/50)*50)+" °C";const t=DEG[i]*(DEG[i+1]/DEG[i])**f;return nb(t)+(t>=1e6?" de":"")+" degrés"}
+ if(a==="force")return n<.15?"deux bras":nde(10**n)+" paires de bras";
+ if(a==="finesse")return FIN[Math.min(9,Math.floor(n+.35))]+" près";
+ if(a==="vitesse"){const k=5*10**n;return k>9.5e8?"la vitesse de la lumière":k>1.05e7?Math.round(k/1.08e7)+" % de la vitesse de la lumière":nde(k)+" km à l'heure"}
+ if(a==="purete")return n<.3?"tel qu'on le trouve":"1 grain étranger sur "+nb(10**n);
+ if(a==="signes")return n<.3?"la mémoire d'un ancien":("la mémoire de "+nde(10**n)+" anciens").replace("de anciens","d'anciens");
+ return nde(30*10**n)+" personnes"}
+const AX=[["chaleur","Chaleur",[[1,"600°"],[3,"1 100°"],[5,"1 550°"],[7,"3 500°"],[9,"1 million°"],[11,"100 millions°"]],"plus de chaleur"],
+["force","Force",[[0,"1 homme"],[1,"10"],[2,"100"],[3,"1 000"],[4,"10 000"],[5,"100 000"],[6,"1 million"]],"plus de force"],
+["finesse","Finesse du geste",[[0,"1 cm"],[2,"0,1 mm"],[4,"0,001 mm"],[6,"100 atomes"],[8,"1 atome"]],"un geste plus fin"],
+["vitesse","Vitesse",[[0,"5 km/h"],[1,"50"],[2,"500"],[4,"50 000"],[6,"5 millions"],[8,"la moitié de la lumière"]],"plus de vitesse"],
+["purete","Pureté",[[0,"brut"],[2,"1 sur 100"],[4,"1 sur 10 000"],[6,"1 sur 1 million"],[8,"1 sur 100 millions"]],"une matière plus pure"],
+["signes","Signes gardés",[[0,"1 ancien"],[2,"100"],[4,"10 000"],[6,"1 million"],[8,"100 millions"],[10,"10 milliards"]],"plus de signes gardés"],
+["ensemble","Gens qui s'entendent",[[0,"30"],[2,"3 000"],[4,"300 000"],[6,"30 millions"],[8,"3 milliards"]],"plus de gens ensemble"]];
+const AID={};AX.forEach((a,i)=>AID[a[0]]=i);
+/* ---- l'état d'un peuple à une date */
+const der=(L,t)=>{let r=null;if(!L)return r;let a=0,b=L.length-1;while(a<=b){const m=(a+b)>>1;if(L[m][0]<=t){r=L[m];a=m+1}else b=m-1}return r};
+const haut=(p,port,t)=>{const x=der((G.hauts[p]||{})[port],t);return x?x[1]:-9};
+const sait=(p,e,t)=>{const L=(G.sus[p]||{})[e];if(!L)return 0;let av=0;for(const [a,b] of L){if(a<=t&&(b===null||b>t))return a||1;if(a<=t)av=-1}return av};
+const front=(p,t)=>AX.map(a=>Math.max(0,haut(p,a[0],t)));
+function etat(p,e,t){const k=sait(p,e,t);if(k>0)return["su",0,[]];
+ const man=E[e].d.filter(([port,n])=>haut(p,port,t)<n-1e-9).map(([port,n])=>[port,n,haut(p,port,t)]);
+ const loin=man.reduce((z,[,n,x])=>z+(x>-9?n-Math.max(x,0):1.2),0);
+ if(k<0)return["perdu",loin,man];
+ if(!man.length)return["pret",0,man];
+ return[man.length<=2&&loin<=1.6?"bord":"loin",loin,man]}
+const dit=(port,n)=>port in AID?({chaleur:"une chaleur de ",force:"la force de ",finesse:"un geste précis ",vitesse:"une vitesse de ",purete:"une pureté de ",signes:"",ensemble:""}[port]+dire(port,n)+(port==="ensemble"?" qui s'entendent":"")):(D.ports[port]||port);
+/* ---- la carte */
+let LIGNE="",P=D.debut.peuple,T=D.debut.an,ix=D.debut.x,iy=D.debut.y,CH=D.debut.effet,pts=[];
+const W=900,H=470,mg={l:74,r:18,b:46,t:18};
+let mx=1,my=1;
+const X=v=>mg.l+v/mx*(W-mg.l-mg.r),Y=v=>H-mg.b-v/my*(H-mg.t-mg.b);
+const svg=$("carte");let couche={},LOIN=0;
+/* la carte s'agrandit avec ce que le monde sait : on ne voit jamais très loin devant soi */
+function cadre(){const F=G.peuples.map((_,i)=>vivant(i,T)?front(i,T):null).filter(Boolean);
+ return[ix,iy].map(a=>{const plein=Math.max(...Object.values(E).filter(e=>!e.o&&e.p[a]!=null).map(e=>e.p[a]))+.7,f=Math.max(0,...F.map(x=>x[a]));return Math.min(plein,Math.max(2.4,Math.ceil(f)+1.4))})}
+function placer(){
+ const tous=Object.keys(E).filter(e=>!E[e].o&&E[e].p[ix]!=null&&E[e].p[iy]!=null);
+ [mx,my]=cadre();
+ const ids=tous.filter(e=>E[e].p[ix]<=mx-.12&&E[e].p[iy]<=my-.12);LOIN=tous.length-ids.length;
+ pts=ids.map((e,i)=>({e,x0:X(E[e].p[ix]),y0:Y(E[e].p[iy]),x:X(E[e].p[ix])+((i*37)%11-5)*.7,y:Y(E[e].p[iy])+((i*53)%11-5)*.7}));
+ for(let t=0;t<220;t++){for(let i=0;i<pts.length;i++)for(let j=0;j<i;j++){const a=pts[i],b=pts[j];let dx=a.x-b.x,dy=a.y-b.y;const d=Math.hypot(dx,dy)||.1;if(d<15.5){const f=(15.5-d)/d*.5;dx*=f;dy*=f;a.x+=dx;a.y+=dy;b.x-=dx;b.y-=dy}}
+  for(const a of pts){a.x+=(a.x0-a.x)*.03;a.y+=(a.y0-a.y)*.03;a.x=Math.max(mg.l+8,Math.min(W-mg.r-8,a.x));a.y=Math.max(mg.t+8,Math.min(H-mg.b-8,a.y))}}
+ svg.replaceChildren(s("defs",{},s("radialGradient",{id:"lueur",cx:"0",cy:"1",r:"1.25"},s("stop",{offset:"0","stop-color":"#e0a84a","stop-opacity":".30"}),s("stop",{offset:"1","stop-color":"#e0a84a","stop-opacity":".10"})),s("filter",{id:"flou",x:"-20%",y:"-20%",width:"140%",height:"140%"},s("feGaussianBlur",{stdDeviation:"20"}))));
+ for(const [v,t] of AX[ix][2])if(v<=mx)svg.append(s("line",{x1:X(v),x2:X(v),y1:mg.t,y2:H-mg.b,class:"grille"}),s("text",{x:X(v),y:H-mg.b+17,class:"axe","text-anchor":v===0?"start":"middle"},t));
+ for(const [v,t] of AX[iy][2])if(v<=my)svg.append(s("line",{x1:mg.l,x2:W-mg.r,y1:Y(v),y2:Y(v),class:"grille"}),s("text",{x:mg.l-8,y:Y(v)+4,class:"axe","text-anchor":"end"},t.length>11?t.slice(0,11)+"…":t));
+ svg.append(s("text",{x:W-mg.r,y:H-9,class:"axenom","text-anchor":"end"},AX[ix][1]+" →"),s("text",{x:mg.l+6,y:mg.t+6,class:"axenom"},"↑ "+AX[iy][1]));
+ if(LOIN)svg.append(s("text",{x:W-mg.r-6,y:mg.t+6,class:"axe","text-anchor":"end"},`plus loin : ${LOIN} effets que personne ne devine`));
+ couche={brume:s("path",{class:"brume"}),halo:s("path",{class:"halo"}),zone:s("path",{class:"eclaire"}),vois:s("g"),pts:s("g"),et:s("g")};
+ svg.append(couche.brume,couche.halo,couche.zone,couche.vois,couche.pts,couche.et);
+ for(const q of pts){q.n=s("g",{class:"pt",role:"button","aria-label":E[q.e].n,on:{click:()=>choisir(q.e),pointerenter:()=>survol(q),pointerleave:()=>survol(null)}},s("circle",{cx:q.x,cy:q.y,r:12,fill:"transparent"}),s("circle",{class:"a",cx:q.x,cy:q.y,r:10,fill:"none"}),s("circle",{class:"v",cx:q.x,cy:q.y,r:5}));couche.pts.append(q.n)}
+}
+let vol=null;function survol(q){vol=q;etiquettes()}
+const vivant=(p,t)=>{const x=der(G.hist[p],t);return !!x&&G.peuples[p].ne<=t&&t-x[0]<400};
+function rectangle(f){return`M${X(0)} ${Y(0)}V${Y(Math.min(my,f[iy]))}H${X(Math.min(mx,f[ix]))}V${Y(0)}Z`}
+function dessiner(){
+ const c=cadre();if(c[0]!==mx||c[1]!==my)placer();
+ const f=front(P,T);couche.zone.setAttribute("d",rectangle(f));couche.halo.setAttribute("d",rectangle(f));couche.brume.setAttribute("d",`M${mg.l} ${mg.t}H${W-mg.r}V${H-mg.b}H${mg.l}Z`+rectangle(f));
+ couche.vois.replaceChildren();const gr=[];
+ G.peuples.forEach((q,i)=>{if(i===P||!vivant(i,T))return;const g=front(i,T),x=g[ix],y=g[iy];const z=gr.find(o=>Math.abs(o.x-x)<.16&&Math.abs(o.y-y)<.16);if(z)z.n.push(q.n);else gr.push({x,y,n:[q.n]})});
+ const pris=[];
+ for(const z of gr){const x=X(z.x),y=Y(z.y);couche.vois.append(s("path",{class:"voisin",d:`M${X(0)} ${y}H${x}V${Y(0)}`}));
+  if(Math.abs(z.x-f[ix])<.16&&Math.abs(z.y-f[iy])<.16)continue;
+  const t=z.n.length>2?z.n[0]+" et "+(z.n.length-1)+" autres":z.n.join(", ");let yy=y-6;while(pris.some(p=>Math.abs(p[0]-x)<170&&Math.abs(p[1]-yy)<13))yy-=13;pris.push([x,yy]);
+  if(yy>mg.t+16)couche.vois.append(s("text",{x:x,y:yy,class:"nomvoisin","text-anchor":x>300?"end":"start"},t))}
+ let nsu=0,nl=0;const li={su:[],pret:[],bord:[],perdu:[]};
+ for(const q of pts){const [k,l]=etat(P,q.e,T);q.k=k;q.l=l;q.a=k==="su"?sait(P,q.e,T):0;if(k==="su")nsu++;if(k==="pret"||k==="bord")nl++;if(li[k])li[k].push(E[q.e].n);
+  q.n.setAttribute("class","pt "+k+(k==="su"&&T-q.a<=150?" neuf":"")+(q.e===CH?" choisi":""));q.n.lastChild.setAttribute("r",k==="loin"?2.8:k==="su"?5.5:5)}
+ etiquettes();
+ const x=der(G.hist[P],T);
+ $("an").replaceChildren("an "+esp(T),h("small",{},T<100?"le premier feu":age(P,T)));
+  LIGNE=x?`${nde(x[1])} personnes · ${nsu} savoirs trouvés · ${nl} lueurs au bord`:"";
+ $("listetexte").textContent=`On sait : ${li.su.join(", ")||"rien de plus que le feu"}. On essaie : ${li.pret.join(", ")||"rien"}. Au bord : ${li.bord.join(", ")||"rien"}.`+(li.perdu.length?` Oublié : ${li.perdu.join(", ")}.`:"");
+ moment();fiche();
+}
+function age(p,t){const L=(G.faits[p]||[]).filter(x=>x[1]==="age"&&x[0]<=t);return L.length?L[L.length-1][2].replace("L'âge","l'âge"):"avant les âges"}
+function etiquettes(){
+ couche.et.replaceChildren();const b=[];
+ const met=(q,c,force)=>{const t=E[q.e].n,w=t.length*6.3,g=q.x+12+w>W-mg.r;const x=g?q.x-10:q.x+10,r=[g?x-w:x,q.y-8,w,15];
+  if(!force&&(b.some(o=>r[0]<o[0]+o[2]&&o[0]<r[0]+r[2]&&r[1]<o[1]+o[3]&&o[1]<r[1]+r[3])))return false;b.push(r);couche.et.append(s("text",{x,y:q.y+4,class:"etiq "+c,"text-anchor":g?"end":"start"},t));return true};
+ const cl=q=>q.k==="su"?"":q.k==="perdu"?"r":"b";
+ if(vol)met(vol,cl(vol),true);
+ const ch=pts.find(q=>q.e===CH&&q.k!=="loin");if(ch&&ch!==vol)met(ch,cl(ch),true);
+ let n=0;for(const q of pts.filter(q=>q.k==="pret").concat(pts.filter(q=>q.k==="bord").sort((a,b)=>a.l-b.l)))if(n<7&&met(q,"b"))n++;
+ n=0;for(const q of pts.filter(q=>q.k==="su").sort((a,b)=>b.a-a.a))if(n<5&&met(q,""))n++;
+}
+/* ---- ce qui arrive */
+function fil(p){const L=(G.faits[p]||[]).map(x=>[x[0],x[2],x[3],null,x[1]]);for(const e in G.causes[p]||{})for(const c of G.causes[p][e])L.push([c[0],maj(E[e].n)+(c[1].some(z=>/^(les anciens|on s'en souvenait)/.test(z))?", de nouveau":""),c[1],e,"trouve"]);return L.sort((a,b)=>a[0]-b[0])}
+const FIL={};const lefil=p=>FIL[p]=FIL[p]||fil(p);
+function chaine(L){const c=h("span",{cls:"chaine"});L.forEach((x,i)=>{if(i)c.append(h("i",{},"←"));c.append(x)});return c}
+function moment(){const L=lefil(P).filter(x=>x[0]<=T&&x[4]!=="age");const x=L[L.length-1];
+ $("moment").replaceChildren(...(x?[h("b",{},`An ${esp(x[0])} : ${x[1]}`)," ",chaine(x[2].filter(Boolean))]:["Un feu, une bande, des mains. Tout le reste est dans le brouillard."]),h("br"),h("span",{cls:"chaine"},LIGNE))}
+function marques(){const m=$("marques");m.replaceChildren();for(const x of G.faits[P]||[]){const k=x[1];if(k==="chute")m.append(s("path",{d:`M${x[0]/G.fin*1000-3} 3h6l-3 9z`,fill:"#e24d8b"},s("title",{},`An ${x[0]} : ${x[2]}`)));if(k==="separe"||k==="monde")m.append(s("circle",{cx:x[0]/G.fin*1000,cy:7,r:3,fill:"#b3a68f"},s("title",{},`An ${x[0]} : ${x[2]}`)))}}
+/* ---- la fiche */
+function choisir(e){CH=e;dessiner()}
+const lien=(e,t)=>h("button",{on:{click:()=>choisir(e)}},t||E[e].n);
+function fiche(){
+ const e=CH,d=E[e],F=$("fiche");if(!d){F.replaceChildren("Cliquez sur un point.");return}
+ const [k,,man]=etat(P,e,T),a=sait(P,e,T),nom=G.peuples[P].n;
+ const cs=((G.causes[P]||{})[e]||[]).filter(c=>c[0]<=T),c=cs[cs.length-1];
+ const out=[h("h3",{},maj(d.n)),h("p",{cls:"chaine",style:"margin-top:4px"},d.f),h("span",{cls:"etat "+k},{su:"connu depuis l'an "+esp(a),pret:"à portée : on l'essaie",bord:"une lueur au bord",loin:"dans le brouillard",perdu:"oublié : il reste des ruines"}[k])];
+ if(c&&k==="su"){out.push(h("h4",{},"Pourquoi à ce moment-là"));c[1].forEach((x,i)=>out.push(h("div",{cls:"besoin"},h("b",{style:"color:var(--doux)"},String(i+1)),maj(x))))}
+ else if(k==="su")out.push(h("h4",{},"Pourquoi à ce moment-là"),h("p",{},G.peuples[P].mere!=null?"Apporté du pays d'où l'on vient.":"On l'a toujours su."));
+ out.push(h("h4",{},k==="su"?"Ce qui retenait":"Ce qui retient"));
+ const M=new Set(man.map(m=>m[0]));
+ for(const [port,n] of d.d){const non=M.has(port),x=haut(P,port,T),neuf=k==="su"&&c&&c[3]===port;
+  out.push(h("div",{cls:"besoin "+(non?"non":"ok")},h("b",{},non?"✗":"✓"),h("span",{},maj(dit(port,n)),non?h("em",{},x<=-9?"on n'en a pas":port in AID?(port==="finesse"?"on sait faire ":"on en est à ")+dire(port,x):"ce que l'on a ne suffit pas"):neuf?h("em",{},"le dernier verrou"):null)))}
+ if(!d.d.length)out.push(h("p",{cls:"chaine"},"Rien."));
+ const pm=[];for(const x in G.causes[P]||{})for(const z of G.causes[P][x])if(z[2]===e&&z[0]<=T&&!pm.some(o=>o[0]===x))pm.push([x,z[0]]);
+ const der=pm.length;for(const x in G.pieces[P]||{})if(G.pieces[P][x].includes(e)&&x!==e&&!pm.some(o=>o[0]===x)){const z=sait(P,x,T);if(z>1)pm.push([x,1e5+z])}
+ out.push(h("h4",{},"Ce qu'il a permis"),pm.length?h("div",{cls:"liens"},pm.sort((a,b)=>a[1]-b[1]).slice(0,8).map(([x])=>lien(x)),pm.length>8?h("span",{cls:"chaine"},"et "+(pm.length-8)+" autres"):null):h("p",{cls:"chaine"},k==="su"?"Rien encore chez "+nom+".":"Rien : on ne l'a pas."));
+ if(k==="su"&&T-a>=0&&(d.p[ix]>haut(P,AX[ix][0],T)+.05||d.p[iy]>haut(P,AX[iy][0],T)+.05))out.push(h("p",{cls:"chaine",style:"margin-top:12px"},"Hors de la lumière sur la carte : un voisin vend ce que l'on ne sait pas encore faire."));
+ const ici=G.peuples.filter((q,i)=>i!==P&&vivant(i,T)&&sait(i,e,T)>0).map(q=>q.n);
+ if(k!=="su"&&ici.length)out.push(h("h4",{},"Déjà connu chez"),h("p",{},ici.slice(0,4).join(", ")+(ici.length>4?" et "+(ici.length-4)+" autres":"")));
+ if(d.k)out.push(h("h4",{},"Ce qu'il laisse"),h("p",{},maj(d.k)));
+ F.replaceChildren(...out)}
+/* ---- les commandes */
+function peuples(){$("peuples").replaceChildren(...G.peuples.map((p,i)=>{const v=vivant(i,T);const b=h("button",{on:{click:()=>{P=i;if(!vivant(i,T))T=Math.min(G.fin,G.peuples[i].ne+200);$("curseur").value=T;tout()}}},maj(p.n));if(i===P)b.className="oui";return v||i===P?b:""}))}
+function tout(){marques();peuples();dessiner()}
+/* une puissance que presque rien ne demande ne fait pas une carte */
+AX.forEach((a,i)=>{if(Math.max(...Object.values(E).map(e=>e.p[a[0]]||e.p[i]||0))<1.5)return;for(const w of["ax","ay"])$(w).append(h("option",{value:i},a[1]))});
+$("ax").value=ix;$("ay").value=iy;
+$("ax").onchange=v=>{const n=+v.target.value;if(n===iy){iy=ix;$("ay").value=iy}ix=n;placer();dessiner()};
+$("ay").onchange=v=>{const n=+v.target.value;if(n===ix){ix=iy;$("ax").value=ix}iy=n;placer();dessiner()};
+$("curseur").max=G.fin;$("curseur").value=T;
+let dernier="";function bouge(t){T=Math.max(0,Math.min(G.fin,Math.round(t/10)*10));$("curseur").value=T;
+ while(T<G.peuples[P].ne&&G.peuples[P].mere!=null)P=G.peuples[P].mere;                  // pas encore né : on regarde le peuple dont il vient
+ dessiner();const c=P+":"+G.peuples.map((_,i)=>vivant(i,T)?1:0).join("");if(c!==dernier){dernier=c;peuples()}}
+$("curseur").oninput=v=>{arret();bouge(+v.target.value)};
+let marche=null;function arret(){if(marche){clearInterval(marche);marche=null;$("jouer").textContent="Avancer le temps";$("jouer").className=""}}
+$("jouer").onclick=()=>{if(marche)return arret();if(T>=G.fin)bouge(0);$("jouer").textContent="Arrêter";$("jouer").className="oui";marche=setInterval(()=>{if(T>=G.fin)return arret();bouge(T+20)},70)};
+function saute(d){arret();const L=lefil(P).filter(x=>x[3]&&(d>0?x[0]>T:x[0]<T-9));const x=d>0?L[0]:L[L.length-1];if(x){CH=x[3];bouge(Math.ceil(x[0]/10)*10)}}
+$("plus").onclick=()=>saute(1);$("moins").onclick=()=>saute(-1);
+placer();tout();
+/* ---- les petits dessins */
+const IC={matière:"M3 7l7-4 7 4v7l-7 4-7-4zM3 7l7 4 7-4M10 11v7",mouvement:"M3 10h12M11 5l5 5-5 5",chaleur:"M10 2c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-3 2-6 2 1 3 2 3 4",lumière:"M10 6.5a3.5 3.5 0 1 0 .01 0M10 1v3M10 16v3M1 10h3M16 10h3M4 4l2 2M14 14l2 2M4 16l2-2M14 6l2-2",courant:"M11 2L5 11h5l-1 7 6-9h-5z",vivant:"M10 18V9M10 11C4 11 3 7 3 4c5 0 7 2 7 7M10 9c0-4 2-6 7-6 0 4-2 6-7 6",signes:"M4 4h12M4 8h9M4 12h12M4 16h7",gens:"M10 3a3 3 0 1 0 .01 0M4 18c0-5 2-7 6-7s6 2 6 7"};
+const icone=(c,t=20,k="#e0a84a")=>s("svg",{width:t,height:t,viewBox:"0 0 20 20",fill:"none",stroke:k,"stroke-width":1.5,"stroke-linecap":"round","stroke-linejoin":"round",style:"flex:none"},s("path",{d:IC[c]||IC.matière}));
+/* ---- la boîte */
+let AR=null;
+function bloc(i,ouvert){const [nom,sorte,enf,id,ph,n]=AR.blocs[i],plein=enf.length>0;
+ const b=h("div",{cls:"bloc"+(plein?"":" brut")}),t=h(plein?"button":"div",{cls:"tete"},icone(sorte==="e"?E[id].c:"matière",20,plein?"#e0a84a":"#8a7f6d"),h("span",{},maj(nom)),h("span",{cls:"fois"},n>1?`sert ${esp(n)} fois en tout`:""));b.append(t);
+ if(plein){const inn=h("div",{hidden:""});b.append(inn);let fait=false;const va=(o)=>{b.classList.toggle("ouvert",o);inn.hidden=!o;t.setAttribute("aria-expanded",o);if(o&&!fait){fait=true;if(ph)inn.append(h("p",{cls:"phrase"},ph));inn.append(h("div",{cls:"dedans"},[...new Set(enf)].map(j=>bloc(j,false))))}};t.onclick=()=>va(!b.classList.contains("ouvert"));b.va=va;if(ouvert)va(true)}
+ b.num=i;return b}
+function boite(k){AR=G.arbres[k];const B=Object.values(AR.blocs),c=x=>(B.find(b=>b[3]===x)||[0,0,0,0,0,0])[5];
+ [...$("choixboite").children].forEach(b=>b.className=b.dataset.k===k?"oui":"");
+ const cp=[[esp(AR.total),"pièces, une fois tout déplié"],[AR.sortes,"sortes de blocs seulement"],[AR.profondeur,"boîtes l'une dans l'autre"]];
+ for(const [x,t] of [["roue","fois la roue"],["roue_eau","roues à eau"],["feu","feux"]])if(c(x))cp.push([esp(c(x)),t]);
+ $("compte").replaceChildren(...cp.map(([a,b])=>h("div",{},h("b",{},String(a)),h("span",{},b))));
+ $("laboite").replaceChildren(bloc(AR.racine,true))}
+const niv={};function etage(i){if(niv[AR.nom+i])return niv[AR.nom+i];return niv[AR.nom+i]=1+Math.max(0,...AR.blocs[i][2].map(etage))}
+Object.keys(G.arbres).forEach(k=>$("choixboite").append(h("button",{"data-k":k,on:{click:()=>boite(k)}},maj(G.arbres[k].nom))));
+$("choixboite").append(h("span",{cls:"pousse"}),h("button",{id:"fond",on:{click:()=>{$("laboite").replaceChildren(bloc(AR.racine,true));let b=$("laboite").firstChild;for(let z=0;z<40;z++){const L=[...b.lastChild.lastChild.children].filter(x=>x.va);if(!L.length)break;b=L.sort((x,y)=>etage(y.num)-etage(x.num))[0];b.va(true)}}}},"Ouvrir jusqu'au fond"));
+boite("sortir_ciel");
+/* ---- trois mondes */
+const TM=D.trois,FAIRE=[["force","D'où vient la force"],["S:nourrir","Se nourrir"],["S:outil","Façonner"],["S:travail","Moudre, pomper, scier"],["S:charge","Porter les charges"],["S:dire","Se parler de loin"],["S:chaud","Se chauffer"],["S:abri","S'abriter"]];
+const NOM=[[0,"La même terre nourrit",x=>nb(Math.max(1,10**x))+" fois plus que la cueillette",0,3.6],[1,"Bras libres",x=>Math.round(100*x)+" sur 100",0,1],[2,"La plus grande force",x=>dire("force",x),0,8],[5,"Une nouvelle voyage à",x=>dire("vitesse",x),0,8.3],[3,"Gens qui s'entendent",x=>dire("ensemble",x),0,9]];
+const L3=TM[0].lignes.length;$("curseur3").min=0;$("curseur3").max=L3-1;$("curseur3").value=D.debut.trois;
+function mondes(){const i=+$("curseur3").value,R=TM.map(m=>m.lignes[i]);$("an3").textContent="an "+esp(R[0][0]);
+ const t=$("mondes");t.replaceChildren(h("thead",{},h("tr",{},h("th",{style:"width:19%"}),TM.map((m,j)=>h("th",{},h("b",{},m.titre),h("span",{},`${maj(R[j][1])}, le plus peuplé : ${nde(R[j][2])} personnes`))))));
+ const b=h("tbody");b.append(h("tr",{cls:"coupe"},h("th",{colspan:4},"Ce qu'ils font")));
+ for(const [k,n] of FAIRE){const v=R.map(r=>(k==="force"?r[6]:r[5][k])||"—");b.append(h("tr",{},h("th",{},n),v.map(x=>h("td",{cls:v.filter(y=>y===x).length>1?"pareil":""},maj(x)))))}
+ b.append(h("tr",{cls:"coupe"},h("th",{colspan:4},"Ce que cela change")));
+ for(const [k,n,f,a,z] of NOM)b.append(h("tr",{},h("th",{},n),R.map(r=>{const x=r[4][k];return h("td",{},f(x),h("span",{cls:"barre",style:`width:${Math.max(1,100*(x-a)/(z-a)).toFixed(1)}%`}))})));
+ t.append(b)}
+$("curseur3").oninput=mondes;mondes();
+/* ---- trois futurs */
+function ciel(f){const g=s("svg",{viewBox:"0 0 400 190",role:"img","aria-label":"Les mondes habités"});let r=7;for(let i=0;i<46;i++){r=(r*73+41)%997;g.append(s("circle",{cx:r%400,cy:(r*7)%190,r:.7,fill:"#6d6557"}))}
+ const B=[70,95],L=f.ciel;g.append(s("circle",{cx:B[0],cy:B[1],r:26,fill:"#25415c",stroke:"#8fc0f5"}),s("text",{x:B[0],y:B[1]+44,"text-anchor":"middle",fill:"#efe6d6","font-size":12},"la Terre"));
+ const OU={"la Lune grise":[140,138],"la Planète rouge":[196,38],"les Pierres errantes":[232,138],"la Lune de glace":[286,62],"la Terre sœur":[352,128],"le Monde sombre":[356,44]};
+ L.forEach(m=>{const [x,y]=OU[m.n];const d=m.lien;
+  g.append(s("line",{x1:B[0]+27,y1:B[1],x2:x-m.r-3,y2:y,stroke:d?"#e0a84a":"#8a7f6d","stroke-width":d?1.6:1,"stroke-dasharray":d?"":"2 5"}),s("circle",{cx:x,cy:y,r:m.r,fill:m.c,stroke:d?"#e0a84a":"#b3a68f"}),s("text",{x,y:y+m.r+15,"text-anchor":"middle",fill:"#b3a68f","font-size":11},m.n))});return g}
+for(const f of D.futurs)$("futurs").append(h("div",{cls:"futur"},ciel(f),h("div",{cls:"t"},h("h3",{},f.titre),f.texte.map(p=>h("p",{},p)),h("dl",{},f.lois.map(([q,r])=>h("div",{},h("dt",{},q+" "),h("dd",{},r)))))));
+/* ---- pour finir */
+for(const [w,L] of [["joueur",D.joueur],["rate",D.rate]])for(const [c,t,x] of L)$(w).append(h("div",{},icone(c,26,w==="joueur"?"#e0a84a":"#f09abd"),h("h3",{},t),h("p",{},x)));
+</script>
+</body>
+</html>

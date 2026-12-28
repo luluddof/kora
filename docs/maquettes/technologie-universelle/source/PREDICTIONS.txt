@@ -1,0 +1,33 @@
+DIX PREDICTIONS, ecrites le 2026-12-28 a 00:41:03, AVANT de lancer la moindre mesure sur ces graines.
+Graines deja regardees pour regler le moteur : 1, 2, 3, 4, 5. Graines neuves : 101 et suivantes (1001 a 1200 pour les lois dures).
+Une prediction est juste seulement si TOUT ce qu'elle dit est vrai.
+Empreinte du moteur a ce moment : 9d87f70329ab
+
+ 1. (a) Pays comme les notres, 12 mondes neufs : au moins 17 paires sur 20 dans l'ordre de notre histoire, dans la majorite des mondes.
+ 2. (a) Seuils deplaces au hasard de 0,4 echelon et prix multiplies ou divises jusqu'a 2,5 : encore au moins 75 % de paires justes.
+ 3. (b) An 8000 : deux pays differents d'un meme monde sont au moins 1,5 fois plus loin l'un de l'autre que le meme pays dans deux mondes.
+ 4. (b) An 16000 : c'est l'inverse, le rapport passe sous 1 (le monde compte plus que le pays).
+ 5. (c) Deux mondes n'ont en commun que 60 % au plus des savoirs profonds qu'ils ont trouves.
+ 6. (c) 200 mondes neufs : aucune boucle de force gratuite, et moins de 3 % d'effets profonds dont la porte est muree.
+ 7. (c) 16 mondes : au moins 13 suites d'ages profonds differentes ; et au moins un monde, mais pas plus de la moitie, atteint une autre etoile.
+ 8. (d) 16 mondes : entre 10 et 45 chutes par monde en moyenne ; entre 30 % et 70 % des peuples ne tombent jamais ; au moins une chute de l'age planetaire dans la moitie des mondes.
+ 9. (d) Au moins 90 % des savoirs perdus sont repris un jour, et un peuple tombe se releve en moins de 600 ans (mediane).
+10. (e) On retire la cause annoncee : dans au moins 80 % des cas l'invention vient plus tard (30 ans ou plus), et le retard median vaut au moins 3 fois celui d'une cause prise au hasard.
+
+----------------------------------------------------------------------
+SECONDE SERIE, ecrite le 2026-12-28 a 01:17:10, AVANT de mesurer.
+Pourquoi : en lisant les mondes 101 a 116, j'ai vu des moulins a eau en l'an 16000. Deux choses gratuites etaient cachees dans le moteur :
+une riviere servait tout le monde sans jamais manquer, et acheter du bois ou du metal ne vidait pas la terre de celui qui vend.
+Corrige a la cause : une riviere et le vent ont un debit ; ce que l'on achete use la terre du vendeur. Rien d'autre ne change dans le moteur.
+MEMES dix predictions, mot pour mot, sur des graines jamais regardees : 201 et suivantes (2001 a 2200 pour les lois dures).
+Empreinte du moteur a ce moment : 8c7ea7486047
+   -> arretee le 2026-12-28 vers 01:21 : 16 mondes regardes, 52 chutes par monde en moyenne (jusqu'a 104). La prediction 8 etait deja fausse.
+      Rendre les choses rares avait enferme les pays pauvres dans une chute tous les 230 ans.
+
+----------------------------------------------------------------------
+TROISIEME SERIE, ecrite le 2026-12-28 a 01:24:17, AVANT de mesurer.
+Corrige a la cause : une famine apprend quelque chose (on garde des vivres, on a moins d'enfants, pendant mille ans environ) ;
+quand les metiers manquent, un peuple prend la chose plus simple. Reste connu avant de mesurer : le pays le plus pauvre est encore bloque dans un monde sur deux.
+MEMES dix predictions, mot pour mot, sur des graines jamais regardees : 301 et suivantes (3001 a 3200 pour les lois dures).
+Empreinte du moteur a ce moment : f01cc0d856be
+   -> mesuree de 01:27 a 01:38 : neuf predictions justes sur dix, la 5 est fausse (voir RESULTATS.txt).

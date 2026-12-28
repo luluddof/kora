@@ -1,0 +1,194 @@
+UNE SEULE REGLE, DU PREMIER FEU AUX ETOILES : UNE TECHNOLOGIE UNIVERSELLE
+2026-12-27. DES IDEES, pas un chantier : rien de ceci n'entre dans le prochain exe (sa demande).
+
+Sa demande, mot pour mot : « aussi reflechis a une approche plus universelle de la technologie et son évolution (tout comme no
+mans sky ou minecraft l'ont fait pour l'exploration) par pour tester dans le prochain exe mais pour des idée pour rendre general
+le concept et l'évolution tecnologique a travers les age du debut de la civilisation a non pas l'ère moderne mais un futur
+loitaint. »
+
+
+1. CE QUE MINECRAFT ET NO MAN'S SKY ONT VRAIMENT TROUVE
+-------------------------------------------------------
+Ils n'ont pas dessine des mondes. Ils ont ecrit les LOIS d'un monde, et le monde en sort.
+  - Un petit alphabet : quelques blocs, quelques pieces. La richesse vient des combinaisons.
+  - Un lieu se calcule. La meme graine donne le meme lieu ; rien n'est range, tout se retrouve.
+  - Des couches qui se commandent : le climat donne le relief, le relief donne les grottes, les grottes donnent les minerais.
+    C'est pour cela qu'un lieu jamais vu semble vrai.
+  - Le joueur apprend les lois, pas la liste. Il sait que le diamant est profond, sans l'avoir vu.
+Et leur echec, aussi utile : a sa sortie, No Man's Sky avait des milliards de planetes, et beaucoup semblaient pareilles. Des
+formes differentes ne suffisent pas. Un lieu est different quand il OBLIGE a jouer autrement.
+
+Dans presque tous les jeux de civilisation, la technologie est restee une liste : c'est comme si Minecraft avait une seule carte,
+dessinee a la main. La question est donc : quel est le TERRAIN de la technologie, et quelles sont ses lois ?
+
+
+2. L'IDEE CENTRALE : LA CARTE DES POSSIBLES
+-------------------------------------------
+Sous la carte du monde, il y en a une seconde. On n'y marche pas avec les pieds, mais avec ce que l'on sait atteindre.
+Ses directions sont des PUISSANCES. Elles sont les memes au premier feu et au dernier vaisseau ; seul le nombre change :
+
+  puissance            le debut               l'age des machines          tres loin
+  CHALEUR              600 degres, un feu     1 500, le fer coule         100 millions, le feu des etoiles
+  FORCE par personne   un bras                cent chevaux                une montagne deplacee par jour
+  FINESSE du geste     un centimetre          un centieme de millimetre   un atome a la fois
+  VITESSE              un marcheur            un train                    une part de la vitesse de la lumiere
+  PURETE               un dixieme de saletes  un millieme                 un milliardieme
+  SIGNES gardes        une memoire d'ancien   une bibliotheque            tout ce qu'un peuple a jamais vecu
+  ENSEMBLE             30 qui s'entendent     un pays                     des mondes separes par des annees
+
+Chaque pas vaut dix fois le precedent. C'est ce qui rend la carte sans fin : du feu de camp aux etoiles, il y a une douzaine de pas.
+
+Sur cette carte, il y a des GISEMENTS : les effets de la nature. Chacun attend a un endroit precis.
+  « Au-dessus de 1 080 degres, sans air, la pierre verte devient du cuivre. »
+  « Un fil qui tourne pres d'un aimant pousse quelque chose dans le fil. »
+Personne ne les invente : on les atteint. Un peuple tient un FRONT : tout ce qu'il sait atteindre. Le reste est dans le brouillard.
+
+La boucle, toujours la meme :
+  on atteint un effet  ->  on s'en sert  ->  cela repousse le front  ->  d'autres effets deviennent proches.
+  Le four du potier chauffe plus fort -> le cuivre coule -> l'outil est plus dur -> le geste est plus fin -> le four ferme mieux.
+C'est de l'EXPLORATION, au sens de Minecraft : on creuse, et ce que l'on trouve donne de quoi creuser plus loin.
+
+
+3. L'ALPHABET : HUIT CHOSES, NEUF VERBES
+----------------------------------------
+Une technique, quelle que soit l'epoque, fait UN VERBE sur UNE CHOSE.
+  Les choses : matiere, mouvement, chaleur, lumiere, courant, vivant, signes, gens.
+  Les verbes : prendre, separer, changer, assembler, garder, porter, mesurer, copier, commander.
+
+La meme case traverse toute l'histoire :
+  garder la nourriture     fosse -> jarre -> grenier -> boite fermee -> froid -> ne plus en avoir besoin en voyage
+  porter des signes        messager -> relais de chevaux -> fil -> onde -> lumiere entre deux etoiles (et la reponse vient dans 9 ans)
+  copier des signes        un eleve -> un copiste -> une presse -> un signal
+  copier des outils        un artisan -> un moule -> une usine -> une machine qui fait des machines comme elle
+  commander des gens       un chef -> une loi ecrite -> un bureau -> un calcul : et alors, qui commande ?
+
+Un BLOC prend une chose et en rend une autre :  bois -> [foyer] -> chaleur ;  riviere -> [roue] -> mouvement.
+Deux blocs s'emboitent si ce que rend l'un est ce que prend l'autre. Il n'y a donc AUCUNE recette ecrite : l'emboitement suffit.
+Et UNE CHAINE QUE L'ON MAITRISE DEVIENT UN BLOC a son tour. « Moulin » est un seul mot, mais il contient une roue, un axe et deux
+pierres. Le vaisseau contient dix mille moulins. C'est ce qui permet d'aller tres loin avec un petit alphabet.
+
+
+4. LA LOI DE L'INVENTION
+------------------------
+UNE INVENTION EST LE CHEMIN LE MOINS CHER ENTRE CE QUE L'ON A ET CE QUI MANQUE, avec les blocs que l'on connait.
+Le moteur fait le meme calcul pour un village et pour un empire d'etoiles. Six temps :
+  1. LE MANQUE. Dans une chaine, l'etape la plus faible fait mal. On tisse vite, donc le fil manque. On lance des vaisseaux,
+     donc ce qui les pousse manque. L'effort va la.
+  2. LA PISTE. Au bord du front, on voit une chose etrange : « au fond du four, le sable a coule ». On ne sait pas a quoi cela sert.
+  3. L'ESSAI. Des gens relient ce qu'ils ont. Le chemin depend du pays : pas de riviere, pas de roue ; du vent, donc des voiles.
+  4. LA LIGNEE. L'objet s'ameliore a chaque generation (son idee), vite, puis de moins en moins : chaque effet a sa LIMITE. Quand
+     une lignee plafonne et que le besoin monte, on cherche un autre effet. La nouvelle lignee commence PLUS MAL que l'ancienne :
+     les premiers ne la prennent que la ou l'ancienne ne peut rien.
+  5. LE BLOC. Bien maitrisee et bon marche, elle sert de piece a d'autres, souvent pour un usage que personne n'avait prevu.
+  6. LA SUITE. Ses nombres deplacent le travail, le pouvoir, les dependances. Un autre manque apparait. Retour a 1.
+
+Les armes inventees (l'essai en cours) sont deja un petit coin de cette carte, avec les temps 1, 3, 4 et 6.
+
+
+5. POURQUOI DEUX MONDES NE SE RESSEMBLENT PAS (sans pourcentage)
+----------------------------------------------------------------
+  - Le depart : un pays d'argile et de bois monte par la CHALEUR ; des iles montent par la VITESSE et les SIGNES (les etoiles pour se
+    diriger) ; une steppe par la FORCE des betes. Ils n'arrivent pas aux memes effets dans le meme ordre.
+  - Ce qui suffit deja bloque. Un pays plein d'esclaves ou de rivieres ne cherche pas de moteur : son manque est ailleurs.
+  - L'ordre compte. L'imprimerie avant les grands etats ne fait pas la meme chose qu'apres.
+  - Les voisins : une technique passe avec ses blocs. Sans les blocs, on a l'objet, on ne sait pas le refaire.
+  - Un AGE n'est plus une liste : c'est l'effet qui porte le plus de vie a ce moment-la. Le jeu le nomme : « l'age des fours »,
+    « l'age du vent ». Un monde peut avoir un age du vent de mille ans, et ne jamais connaitre la vapeur.
+
+
+6. LE FUTUR LOINTAIN : LA PARTIE PROFONDE DE LA CARTE
+-----------------------------------------------------
+Pres du bord, les effets sont les vrais, ceux de notre nature. Plus loin que ce que nous savons, il faut faire comme Minecraft :
+LES TIRER DE LA GRAINE DU MONDE. Chaque monde a donc ses propres profondeurs, et personne, meme l'auteur, ne les connait.
+  Exemples de questions que la graine tranche : le courant peut-il passer sans perte a l'air libre ? Le feu des etoiles tient-il dans
+  une maison, ou seulement dans une ville ? Une machine peut-elle comprendre, et a quel prix ? Peut-on dormir cent ans ?
+Des lois que rien ne peut violer, sinon tout devient magique et sans gout :
+  - on ne cree jamais de force : chaque bloc rend moins qu'il ne prend ;
+  - rien ne va plus vite que la lumiere : la distance reste une vraie distance ;
+  - tout effet a un seuil, un prix, un dechet et une limite ;
+  - plus une chaine est longue, plus elle demande de gens differents, et plus elle casse facilement.
+
+Trois choses changent l'echelle, pas la regle :
+  a) LE LIEU GRANDIT : village, pays, planete, orbite, autres planetes, autres etoiles. Le globe du jeu est deja la premiere marche.
+  b) LES GENS CHANGENT : des machines travaillent, puis conseillent, puis decident. La question reste celle de la lance et du bronze :
+     qui tient la chose rare tient le pouvoir.
+  c) LA FIN RESSEMBLE AU DEBUT. Entre les etoiles, un message met des annees. Un monde lointain ne peut plus obeir : il change de
+     langue, de lois, d'objets. C'est exactement le clan qui se separe de la bande, en l'an 8. Le jeu se referme sur sa premiere regle.
+
+LA CHUTE est dans la regle : si trop de metiers manquent, les blocs du dessus tombent. Il reste des RUINES. Un peuple plus tard y trouve
+un objet qu'il ne sait pas faire : une piste, venue du passe. C'est la grotte de Minecraft, avec une histoire dedans.
+
+
+7. CE QUE LE JOUEUR FAIT
+------------------------
+Il ne choisit jamais « A ou B ». Il explore, avec tout son peuple.
+  - Il voit la CARTE DES POSSIBLES : son front eclaire, le brouillard autour, des lueurs au bord (les pistes), les fronts des voisins.
+  - Trois phrases suffisent a tout moment : CE QUI NOUS MANQUE ; CE QU'ON A VU D'ETRANGE ; CE QUI NOUS RETIENT (« il faudrait 200 degres
+    de plus »).
+  - Ses gestes sont ceux du jeu : ou vivre, qui nourrir sans qu'il cultive, qui accueillir, quelle route ouvrir, quelle ruine fouiller,
+    quel effort soutenir (« se preparer contre un voisin » est le premier de ces gestes).
+  - Il apprend les LOIS : « si je pousse la chaleur, quelque chose finit toujours par couler ». Il peut donc deviner, et avoir raison.
+
+
+8. LE PIEGE A EVITER, ET COMMENT ON LE MESURE
+---------------------------------------------
+Le piege est celui des milliards de planetes pareilles. Deux inventions ne sont DIFFERENTES que si elles changent ce que le joueur fait.
+Chaque objet a une SIGNATURE : ce qu'il change dans dix nombres (nourriture, bras libres, qui commande, distance, dependance, bruit de
+guerre...). Deux signatures proches = une seule invention aux yeux du joueur, meme avec deux noms. On compte les signatures, jamais les
+objets. Autres dangers : l'abstraction (il faut un DESSIN et un nom pour chaque chaine ; les dessins des armes montrent que c'est
+possible), les causes trop longues (trois maillons au plus, le reste sur demande), et le calcul (un mois doit rester a 5 %).
+
+
+9. CE QUE CELA DEMANDERAIT, DANS L'ORDRE
+----------------------------------------
+Aucune mecanique neuve a chaque etape : seulement des effets et des matieres de plus.
+  1. Les armes et les murs (en cours) : apprendre ce qui est amusant.
+  2. LA CHALEUR seule, du feu au metal : la premiere carte des possibles, une seule direction. C'est l'essai qui dira si l'idee tient.
+  3. La FORCE et le mouvement : betes, eau, vent ; les metiers qui naissent et meurent.
+  4. Les SIGNES et l'ENSEMBLE : ecrire, compter, gouverner ; les idees.
+  5. Les machines, puis le courant : la carte entiere, les longues chaines, les chutes.
+  6. Au-dela du globe : les profondeurs tirees de la graine.
+
+L'ordre de grandeur a verifier par un petit moteur a part : environ 100 effets reels, 40 matieres, 30 blocs de depart, et le reste calcule.
+
+
+10. LE PETIT MOTEUR A PART (preuve, hors du jeu)
+------------------------------------------------
+docs/maquettes/technologie-universelle/ : voir RESULTATS.txt quand il existe. Il doit repondre a cinq questions, sans complaisance :
+  a) avec un pays comme les notres, retrouve-t-il l'ORDRE de notre histoire (four, metal, roue a eau, vapeur, courant) sans une date ecrite ?
+  b) deux pays differents donnent-ils des signatures differentes, et pas seulement d'autres noms ?
+  c) les profondeurs tirees de la graine restent-elles coherentes (jamais de force gratuite), et different-elles d'un monde a l'autre ?
+  d) voit-on des chutes, des ruines, des reprises ?
+  e) un lecteur neuf comprend-il pourquoi une chose est arrivee ?
+
+
+11. CE QUE LE PETIT MOTEUR A MONTRE (2026-12-28)
+------------------------------------------------
+Tout est dans docs/maquettes/technologie-universelle/ (la page a ouvrir, RESULTATS.txt, source/). 120 effets reels, 38 matieres, 26 a 32
+effets profonds tires de la graine de chaque monde ; 16 mondes jamais regardes avant, du premier feu a l'an 16 000.
+
+CE QUI TIENT
+  - L'ordre de notre histoire revient sans une seule date ecrite : 18 paires sur 20 (« le cuivre avant le fer »...). En secouant tous les
+    seuils au hasard, encore 83 sur 100.
+  - Le pourquoi est VRAI : si l'on enleve la cause annoncee et que l'on rejoue le monde, l'invention vient plus tard 91 fois sur 100 (34 fois
+    sur 100 pour une cause prise au hasard).
+  - Aucune force gratuite sur 200 mondes. Deux mondes n'ont que 36 % de leurs profondeurs en commun. Un monde sur 16 atteint une autre etoile.
+  - Des chutes avec leur cause, et des reprises : 96 % des savoirs perdus reviennent.
+
+CE QUI NE TIENT PAS ENCORE, ET CE QUE J'EN TIRE
+  a) A la fin, deux pays d'un meme monde partagent 98 % de leurs savoirs : on voit le voisin, donc on sait faire. C'est faux dans la vraie vie.
+     -> L'OBJET voyage vite, le SAVOIR lentement : il lui faut un artisan qui part, un mariage, une prise, des annees d'essais, et les blocs du
+     dessous. Celui qui a un secret le garde. C'est aussi plus interessant a jouer : l'artisan devient une personne que l'on accueille ou que l'on perd.
+  b) « On essayait, pour voir » : 45 decouvertes sur 100 a la fin. -> Chaque essai part de quelque chose que l'on a sous la main : un dechet, un
+     accident du four, un jouet, un usage detourne. (La colle du charbonnier, le sable coule au fond du four.)
+  c) Les pays du futur peuvent tous tout faire. -> Des matieres lointaines rares et inegales, comme l'etain au temps du bronze.
+  d) Le pays le plus pauvre tombe trente fois. -> Il doit pouvoir partir, vivre d'un passage, ou entrer dans un autre peuple.
+  e) Une cinquantaine de formes profondes sont ecrites a la main : des dizaines de futurs, pas l'infini. -> Les composer par deux et par trois
+     (chose prise, chose rendue, lieu, prix), et ne compter que les SIGNATURES differentes.
+  f) La poterie vient apres l'ecriture : le moteur ne voit pas qu'un pot sert a cuire. -> Un objet a plusieurs usages, trouves un par un.
+
+CE QUE JE PROPOSE
+  1. D'abord finir les armes : elles disent deja si une invention est amusante a VIVRE, pas seulement a regarder.
+  2. Puis un essai sans risque dans Kora : la CARTE DES POSSIBLES a la place de l'ecran des savoirs, en lecture seule, avec les savoirs actuels :
+     ce que l'on sait, les lueurs au bord, ce qui retient. Aucune regle ne change ; on voit si cette carte donne envie d'explorer.
+  3. Puis la CHALEUR (du foyer au bronze) avec les vraies regles, corrigees de a) et b).

@@ -1,0 +1,138 @@
+UNE TECHNOLOGIE UNIVERSELLE : CE QUE LE PETIT MOTEUR A MONTRÉ
+2026-12-28. Des idées : rien n'est entré dans le jeu.
+
+La page à ouvrir : technologie-universelle.html (à côté de ce fichier). Le moteur : source/.
+
+
+EN CINQ LIGNES
+- L'idée tient pour ce qui compte le plus : personne n'a écrit d'arbre, et l'histoire se tient, avec ses causes.
+- L'ordre de notre histoire revient à 18 paires sur 20, sans aucune date écrite.
+- Les pays différents vivent autrement jusque vers l'an 10 000. Après, tout le monde se ressemble : c'est le plus gros défaut.
+- Les futurs lointains diffèrent d'un monde à l'autre. Mais on y arrive trop souvent « pour voir », ou en regardant le voisin.
+- Tout tient sur deux freins : le nombre de gens libres pour un métier, et ce que la terre peut donner. Sans eux, chacun trouve tout.
+
+
+LE MOTEUR
+120 effets de la nature et des sociétés, 38 matières, 31 savoirs de départ. Au-delà : 26 à 32 effets profonds par monde,
+tirés de la graine. 8 pays, puis 12 ou 13 peuples avec les autres mondes, du premier feu à l'an 16 000.
+Une invention est le chemin le moins cher entre ce que l'on a et ce qui manque. Aucune chance tirée en route : cinq mondes
+rejoués trois fois ont donné exactement la même histoire.
+
+
+LES CINQ QUESTIONS (graines 301 à 316, jamais regardées avant)
+
+a) L'ORDRE DE NOTRE HISTOIRE REVIENT-IL ? Oui, presque.
+   12 mondes au pays comme le nôtre : 18 paires sur 20 justes dans la majorité des mondes ; 92 % en moyenne ;
+   87 % si l'on regarde chaque peuple seul. Dans des pays différents du nôtre : 19 sur 20.
+   Seuils et prix secoués au hasard (0,4 échelon, prix jusqu'à 2,5 fois) : encore 83 %. L'ordre ne tient donc pas à un réglage fin.
+   Toujours faux : la poterie vient APRÈS l'écriture (12 mondes sur 12). Une fois sur deux : l'aile avant la voiture.
+
+b) DES PAYS DIFFÉRENTS, DES VIES DIFFÉRENTES ? Oui au milieu de l'histoire, non à la fin.
+   Écart entre deux pays d'un même monde, comparé à l'écart entre deux mondes pour un même pays (dix nombres : terre, bras libres...) :
+      an 3 000 : 2,1 fois    5 000 : 2,2    6 000 : 1,4    7 000 : 1,1    8 000 : 1,6    10 000 : 1,3    13 000 : 0,7    16 000 : 0,6
+   Jusqu'à l'an 10 000, c'est le pays qui compte ; ensuite, c'est le monde.
+   122 suites d'âges différentes pour 126 peuples. Mais à la fin, deux pays d'un même monde partagent 98 % de leurs savoirs.
+
+c) LES PROFONDEURS SE TIENNENT-ELLES ? Oui. Donnent-elles des futurs différents ? Oui entre deux mondes, peu à l'intérieur d'un monde.
+   200 mondes neufs : aucune force gratuite (la meilleure boucle rend moins qu'elle ne prend) ; 1,1 % d'effets profonds dont
+   la porte est murée ; un effet tricheur glissé exprès a bien été vu.
+   Deux mondes partagent 36 % de leurs savoirs profonds en moyenne (de 15 % à 68 %). 16 suites d'âges profonds différentes sur 16.
+   Un monde sur 16 atteint une autre étoile. Les trois futurs racontés sont sur la page :
+   - monde 304 : le feu des étoiles ne tient que dans le ciel ; une voile poussée par la lumière ; la Terre sœur habitée en 14 420, à 39 ans de voyage ;
+   - monde 311 : un monde sec qui manquait de bras ; calcul d'atomes, poussière qui travaille, villes sous la roche ; personne ne part ;
+   - monde 301 : 6 savoirs profonds, puis plus rien pendant 3 400 ans : 18 effets sont à portée, mais personne n'est libre pour les essayer.
+
+d) DES CHUTES, DES RUINES, DES REPRISES ? Oui, avec leur cause. Pas trop, sauf pour le pays le plus pauvre.
+   23,6 chutes par monde (de 10 à 44). 54 % des peuples ne tombent jamais. Chaque monde a au moins une chute de l'âge planétaire.
+   Causes : trop de bouches 206, guerres 56, trop de métiers 48, sécheresse 45, terre usée 12, voisin tombé 8, pauvreté 3.
+   Une chute fait perdre 6 savoirs. 96 % sont repris un jour, souvent en 40 ans. 90 % des peuples se relèvent, en 400 ans environ.
+   Raté : dans 7 mondes sur 16, un même pays tombe dix fois ou plus (jusqu'à 35).
+
+e) CHAQUE CHOSE DIT-ELLE POURQUOI, ET EST-CE VRAI ? Oui. Trois maillons au plus, toujours.
+   Essai : on enlève la cause annoncée, et on rejoue le monde. 208 essais.
+      le besoin annoncé enlevé : plus tard dans 94 % des cas (retard médian 800 ans)
+      ce qui l'a permis enlevé : 98 % (900 ans ou plus)
+      le voisin enlevé         : 76 % (60 ans)
+      le vendeur enlevé        : 3 cas sur 5 (100 ans)
+      une chose prise au hasard : 34 % (0 an)
+   Le voisin est la cause la plus faible : souvent, un autre voisin aurait montré la même chose.
+
+
+LES DIX PRÉDICTIONS, COMPTÉES STRICTEMENT
+Écrites avant chaque mesure, datées dans source/PREDICTIONS.txt.
+   1. 17 paires sur 20 au moins, dans la majorité des mondes ............ JUSTE (18)
+   2. Seuils secoués : 75 % au moins .................................... JUSTE (83 %)
+   3. An 8 000 : les pays 1,5 fois plus loin ............................ JUSTE (1,61, de peu)
+   4. An 16 000 : l'inverse ............................................. JUSTE (0,62)
+   5. Deux mondes : 60 % de profondeurs communes au plus ................ FAUX (2 couples de mondes sur 120 dépassent, jusqu'à 68 %)
+   6. Aucune force gratuite, moins de 3 % de portes murées .............. JUSTE (0 et 1,1 %)
+   7. 13 suites différentes au moins ; une étoile dans 1 à 8 mondes ..... JUSTE (16 ; 1 monde, le strict minimum)
+   8. 10 à 45 chutes ; 30 à 70 % jamais ; âge planétaire ................ JUSTE (23,6 ; 54 % ; 16 mondes sur 16)
+   9. 90 % des savoirs repris ; relevés en moins de 600 ans ............. JUSTE (96 % ; 396 ans)
+  10. Cause enlevée : plus tard dans 80 % des cas, et 3 fois le hasard .. JUSTE (91 %)
+   Neuf sur dix. À lire avec prudence, pour deux raisons.
+   - C'est la TROISIÈME série. La première (graines 101 à 116) donnait aussi neuf sur dix, avec le même échec. Mais en lisant ses
+     histoires, j'ai vu des moulins à eau en l'an 16 000. La cause : une rivière servait tout le monde sans fin, et acheter du bois ne
+     vidait pas la forêt du vendeur. Corrigé. La deuxième série (201 à 216) a alors échoué : 52 chutes par monde. Corrigé encore
+     (une famine apprend à garder des vivres ; quand les bras manquent, on prend la chose plus simple), puis la troisième série.
+   - J'avais vu les nombres de la première série avant d'écrire la troisième. Elle prouve que le résultat est stable, plus
+     qu'elle ne prouve que l'idée est juste.
+
+
+OÙ J'AI TRICHÉ
+ 1. L'échelle de la chaleur est faite à la main (600, 1 100, 1 550 degrés...). Les autres vont de dix en dix.
+ 2. Les seuils de signes et de personnes qui s'entendent sont pesés à la main : aucune loi de la nature ne les donne. Ils font une part de l'ordre.
+ 3. Les 15 besoins et leur poids sont une table écrite.
+ 4. Un peuple « tire » vers un effet qu'il n'a pas encore vu : le moteur sait ce que l'effet donne. C'est un raccourci pour « on cherchait ».
+ 5. Les formes des effets profonds (une cinquantaine) et leurs noms sont écrits à la main. La graine choisit lesquels, et leurs nombres.
+    Un joueur qui rejoue beaucoup finira par les connaître. Ce n'est pas l'infini.
+ 6. Le champ, le troupeau et les effets profonds ont une difficulté fixée à la main, pour ne pas venir trop tôt.
+ 7. La guerre est un nombre. Personne ne conquiert personne.
+ 8. Les quatre mondes voisins sont les mêmes partout, et on les atteint presque dans le même ordre.
+ 9. Le débit des rivières et du vent, ce qu'une famine apprend, ce que coûte le manque de bras : réglés en regardant les graines 1 à 8.
+10. Quand je secoue les seuils, 2 à 9 effets sur 120 se retrouvent murés : l'essai les remet à leur place avant de compter.
+
+
+CE QUI EST RATÉ (en lisant une quinzaine d'histoires de peuples, ligne par ligne)
+- « On essayait, pour voir » : 45 % des découvertes entre l'an 8 000 et 12 000. Le peuple n'avait pas de raison ; le joueur n'apprend rien.
+- « On l'a vu chez... » : 84 % après l'an 8 000. Le savoir passe trop vite d'un pays à l'autre, et personne ne garde un secret.
+- La poterie, trop tard, partout. Le moteur ne voit pas à quoi sert un pot tant que l'on ne garde pas de grain.
+- Des causes vraies mais indirectes : « il y avait trop de bouches », et l'on trouve le verre d'étoile. Trois maillons ne suffisent pas à le comprendre.
+- Des noms d'âge sans allure : « l'âge de la matière d'huile », « l'âge du pot de terre cuite » juste avant le bronze.
+- Un peuple qui achète son métal connaît la machine à vapeur avant de savoir forger le fer. Possible, mais étrange à lire.
+- La vitesse n'est presque jamais une porte : je l'ai retirée des axes de la carte. Six puissances sur sept servent vraiment.
+- Le rythme : tout se bouscule entre 6 500 et 8 000, puis de longs silences.
+
+
+MON AVIS FRANC
+L'idée tient, et je la garderais. La preuve la plus forte n'est pas le 18 sur 20 : c'est que l'on peut enlever la cause annoncée : une fois
+sur deux, l'invention ne vient plus du tout en 900 ans ; sinon, elle vient bien plus tard. Un arbre de techniques ne sait pas faire cela. Le pays sec qui fond son fer avec un miroir, personne ne l'a écrit.
+
+Mais ce n'est pas encore un jeu, et voici ce que je changerais avant d'aller plus loin :
+ 1. RALENTIR LE SAVOIR QUI VOYAGE. Voir un objet ne suffit pas : il faut un artisan, un mariage, une ruine, des années. Sans cela,
+    tous les pays finissent pareils, et la variété promise disparaît au moment le plus intéressant.
+ 2. DONNER UNE RAISON À CHAQUE ESSAI. Remplacer « pour voir » par ce que l'on a sous la main : un déchet, un accident du four, un jouet.
+ 3. RENDRE LES RESSOURCES LOINTAINES RARES ET INÉGALES, pour que deux pays du futur ne puissent pas tout faire tous les deux.
+ 4. UNE SORTIE POUR LE PAYS PAUVRE : partir, se faire absorber, vivre d'un péage. Aujourd'hui, il tourne en rond.
+ 5. GARDER LE CONTRÔLE AUTOMATIQUE (portes murées, force gratuite) dès le premier jour. Un seuil déplacé d'un rien peut arrêter un monde.
+ 6. NE PAS PROMETTRE L'INFINI. Avec une cinquantaine de formes profondes, on a des dizaines de futurs, pas des milliards.
+Fragile : chaque correction honnête a bousculé les chutes. Dans le jeu, il faudrait remesurer après chaque ajout.
+À essayer d'abord dans le jeu, si l'auteur le veut : la carte des possibles en lecture seule, sur les savoirs que Kora a déjà. Elle montre
+ce qui manque et ce qui retient, sans rien changer aux règles.
+
+
+COMMENT C'EST VÉRIFIÉ
+- Mesuré : tout ce qui porte un nombre ci-dessus (source/mesures.py, source/verifier.py).
+- Après les mesures, une seule retouche du moteur : quand deux métiers aussi lourds ont fait tomber un peuple, le nom affiché changeait
+  d'un lancement à l'autre. On nomme maintenant le plus neuf. Cinq mondes comparés avant et après : mêmes événements, mêmes dates.
+- Lu ligne par ligne : une quinzaine d'histoires, dont quatre avec le moteur final ; les autres avec des versions d'avant.
+- La page : ouverte dans un navigateur sans fenêtre, à 1 280 et 1 536 de large ; images regardées à sept dates
+  (de 900 à 14 800) ; 12 500 clics faits par un programme (effets, peuples, puissances, boîtes, curseurs) : aucune erreur.
+- PAS vérifié : personne d'autre que moi n'a lu la page. Aucun joueur ne l'a essayée à la souris.
+
+
+REFAIRE
+   python source/page.py calcul      recalcule les mondes (une minute) et réécrit la page
+   python source/mesures.py a 301 12 une question (a, b, c, d ou e), première graine, nombre de mondes
+   python source/verifier.py 200 3001 les lois dures
+   python source/lire.py 313 nôtre 0 16000   l'histoire d'un peuple
