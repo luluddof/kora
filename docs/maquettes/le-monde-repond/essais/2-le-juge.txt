@@ -1,0 +1,245 @@
+LE JUGEMENT DES SIX MODÈLES
+===========================
+lois = Le maillon | jeux = Le truc et le trou | vivant = L'ombre et la main | gens = Les gestes qui voyagent | physique = Huit organes | joueur = Entre deux feux
+
+COMMENT J'AI JUGÉ. J'ai lu les six MODELE.txt en entier, puis leurs programmes. J'ai relancé les programmes sur des copies (juge/copies) et j'ai changé une pièce à
+la fois. « Mesuré par moi » veut dire : un petit programme juge_*.py le montre. Le reste est fait à la main, avec leurs règles écrites.
+Pour les épreuves, j'ai compté les nombres qui décident et qui ne sont PAS dans la partie B du modèle. Aucun : 3. Un ou deux : 2. Trois ou plus, ou une étape
+affirmée : 1. Rien, ou le contraire : 0.
+Ce que mon jugement ne vaut pas : je suis un seul lecteur. Les programmes sont de petits essais, pas les modèles entiers.
+
+
+PARTIE 1. LES DOUZE ÉPREUVES, RENOTÉES
+--------------------------------------
+             1    2    3    4    5    6    7    8    9    10   11   12  | total sur 36 | les auteurs se donnent
+           arc métal signe eau poudre vap. oubli fil. idéal autre futur joueur
+ lois        1    2    1    2    2    2    3    1    1    1    1    1   |     18       | 8 PASSE, 3 BOÎTE, 1 partagé
+ jeux        2    2    1    2    2    1    2    2    1    1    1    2   |     19       | 9 PASSE, 3 BOÎTE
+ vivant      1    2    1    2    2    2    2    3    2    1    2    2   |     22       | 7 PASSE, 4 BOÎTE, 1 partagé
+ gens        2    2    1    2    1    1    2    2    2    1    1    2   |     19       | 9 PASSE, 3 BOÎTE
+ physique    2    3    2    2    1    2    3    2    2    1    2    1   |     23       | 8 PASSE, 1 BOÎTE, 3 partagés
+ joueur      1    2    1    2    2    1    2    1    1    1    1    2   |     17       | 9 PASSE, 3 BOÎTE
+Sur 72 notes, les auteurs disent 50 fois PASSE. Je trouve 4 fois « la règle seule donne le résultat ». 30 fois, c'est surtout un récit.
+
+LES NOTES DE 1 : le nombre ou le fait choisi en connaissant la fin
+ lois 1     La règle dit « un objet vaut sa PIRE pièce ». Le calcul fait une MULTIPLICATION (ressort x longueur). La règle n'est pas employée.
+ lois 3     40 têtes, 30 scribes, 50 copies : posés. Le passage du compte au récit manque (l'auteur le dit).
+ lois 8     La liste des inventions du tissu et leur gain sont écrits dans verif.py. Et la règle de la révolte (porter 30 % de la peine) n'est pas remplie : ils en portent 6.
+ lois 9     Les cinq jugements (honorer, partager, réclamer, unir, oser) sont exactement les cinq exemples du cadre.
+ lois 10    Tout est déroulé à la main (l'auteur le dit, mais il écrit PASSE).
+ lois 11    « Peu de têtes », « dix mille stations » : ce sont les deux mondes voulus, pas deux mondes calculés.
+ lois 12    L'écran montre l'anneau rouge. Dans son propre essai, viser l'anneau rouge RALENTIT. Le vrai levier est « flâner », et son meilleur réglage est toujours : à fond.
+ jeux 3     « La marque qui sonne » est écrite pour cela. L'auteur l'avoue et se donne PASSE.
+ jeux 6     Une seule lettre décide (mesuré par moi) : si la « corde courante » ne descend pas dans la mine, la vapeur sert dans 177 mondes sur 180, et non dans 16.
+            Et « elle change tout » n'arrive pas : à la fin elle tient 12 places de mine et 2 autres, dans 180 mondes.
+ jeux 9     Deux réponses (qui commande, qui reçoit) ne font pas une croyance. L'auteur le dit.
+ jeux 10    « Les bassins qui comptent » sont une ligne écrite dans la liste, permise seulement s'il y a de l'eau. « 21 contre 0 » ne prouve donc rien.
+ jeux 11    La « liste de ce qui compte » et les deux sociétés sont inventées pour l'épreuve.
+ vivant 1   Le « nerf » change sans règle (0,6 ; 0,7 ; 0,8 ; 0,95). Et par sa loi, la corne gagne AUSSI en forêt : 214 pas contre 180. La pluie n'est dans aucune règle.
+ vivant 3   Les deux lois qui ouvrent la porte ont été écrites en sachant la fin (l'auteur le dit).
+ vivant 10  Déroulé de tête, « en choisissant » (l'auteur le dit).
+ gens 3     Chaque pas est un voyage choisi. La matière qui « laisse passer la force » est prévue d'avance.
+ gens 5     Au moins quatre nombres par cas, tous estimés à la main : 0,5 et 0,7 ici, 0,05 là. Un produit de petits nombres est petit.
+ gens 6     Dix nombres estimés (0,02 contre 0,15 ; 0,10 contre 0,80...). Juste : l'écart tient même si chacun est faux du double (mesuré par moi). Mais il vient de l'auteur.
+ gens 10    La règle donne trois voyages ; les images sont de l'auteur (il le dit).
+ gens 11    Une machine ou mille machines : choisi. La prise 0,81 contre 0,05 vient de là.
+ physique 5 « 200 pièces par an pour la fête : génération 1. » Sa règle 4 donne la génération 5 au bout de 273 ans. L'empire en paix serait aussi avancé que les autres.
+ physique 10 Le programme n'a TROUVÉ que le moulin de marée, que nous avons eu. Les trois choses « jamais eues » sont composées à la main. La corde n'est même pas dans ses essais.
+ physique 12 Le jeu donne la réponse avant l'essai. Aucun nombre ne dit ce que change la main du joueur.
+ joueur 1   En ville, « la main plafonne à 2 ». Sa règle R2 ne parle pas des jours d'exercice : la milice arrive au niveau 5 en 40 ans, et l'arbalète n'a plus de raison de naître.
+ joueur 3   « La plus solide », dit l'auteur. Mais presser le raisin puis presser la page est raconté, pas calculé.
+ joueur 6   Dix artisans gardent le jouet 1 500 ans. Sa règle R9 dit : sous 12 mains, un niveau perdu par génération. Le jouet meurt en 75 ans environ.
+ joueur 8   Aucune règle ne fait naître une ville ni une révolte. R14 parle seulement de refuser une rencontre.
+ joueur 9   La table des 20 nombres qui fait bouger les idées n'est pas donnée.
+ joueur 10  « Il faut écrire (b) », dit l'auteur. Et il se donne PASSE.
+ joueur 11  « La machine n'invente pas la différence » est posé (l'auteur le dit).
+
+UNE REMARQUE SUR UN 2. physique 6 : le texte dit « mine posée sur le charbon ». Dans le programme, le prix du MÉTAL est aussi divisé par 6. Avec le charbon seul, la première
+machine coûte 0,099 contre 0,048 pour la bête : elle ne paie pas, et le piège ne s'ouvre jamais (mesuré par moi).
+
+LES QUATRE 3 (les seuls résultats que les règles donnent seules)
+ lois 7 et physique 7 (l'oubli : peu de nombres, et le résultat tient si on les double) ; physique 2 (la chaleur des métaux sort des six nombres d'un grain) ;
+ vivant 8 (pousser x 1,9 et guider x 2,6 donnent x 5 ; la ville à 5 métiers ; le métier neuf à 3 corps ; - 5 % par an : tout était écrit avant).
+
+LA PREUVE LA PLUS FORTE QUE C'EST SOUVENT L'AUTEUR QUI PARLE
+ Six règles très différentes donnent la même histoire dans les épreuves ouvertes :
+ - monde d'eau (épreuve 10) : de l'eau qui calcule, 6 modèles sur 6 ; des villes qui flottent ou se déplacent, 4 ; des nœuds ou un tissu qui sert de livre, 4 ; du verre et des
+   signaux de lumière, 4. Peut-être que l'eau l'impose. Mais aucun modèle ne l'a TROUVÉ par calcul : l'accord vient d'abord des auteurs.
+ - poudre (épreuve 5) : dans les îles, des signaux ou des lignes lancées, 6 sur 6 ; dans l'empire en paix, des fêtes, 6 sur 6, puis la roche des canaux, 4 sur 6.
+ - Et au contraire : « sans étain », le fer vient PLUS TÔT (gens, physique) ou PLUS TARD (lois, vivant, jeux). Les cinq se donnent PASSE.
+ Les six auteurs savent les mêmes livres. Leur accord ne prouve rien.
+
+
+PARTIE 2. CINQ HISTOIRES NEUVES
+-------------------------------
+                 A brouette   B nuit      C ville     D victoire   E voix     | total sur 15 | trous
+ lois              1 (3)       1 (4)       2 (2)       2 (2)       2 (2)      |      8       |  13
+ jeux              2 (3)       2 (3)       2 (2)       2 (2)       1 (3)      |      9       |  13
+ vivant            1 (3)       2 (3)       2 (2)       2 (3)       2 (3)      |      9       |  14
+ gens              2 (5)       2 (3)       3 (2)       3 (2)       1 (3)      |     11       |  15
+ physique          0 (2)       2 (2)       2 (2)       1 (3)       2 (2)      |      7       |  11
+ joueur            1 (2)       1 (4)       3 (1)       2 (2)       1 (3)      |      8       |  12
+Entre parenthèses : les trous (un nombre ou une règle que j'ai dû inventer).
+
+A. LA BROUETTE. Pourquoi ne vient-elle pas ? Que faut-il ?
+ lois      Il faut changer deux pièces à la fois : un essai sur dix. Avec 3 000 personnes, 2 100 ans d'attente : elle ne vient pas. Avec 30 000 : 210 ans, elle vient. Un vrai
+           pays l'aurait donc. Il faut que « porter » devienne le pire maillon. Son dossier LOIS.txt cite ce cas et avoue : « Le compte n'explique pas tout. »
+           Trous : l'effet « rouler », le nombre de pièces maniées, combien de pièces changer.
+ jeux      Bonne raison : du jouet à la charge, le métier et la taille changent, il manque 2 crans, cela tient mal, donc cela reste un jouet. Il faut comprendre la roue, ou qu'un métier
+           plus proche (le potier) la porte. Trous : la manière, son niveau, le défaut « veut un chemin plat ». Dans son programme, le char EXIGE des bêtes : c'est écrit à la main.
+ vivant    Tout dépend du prix des bras. À 0,4 elle vient en 125 ans. À 0,05 elle a une chance sur trois de ne pas venir en mille ans. Il faut des bras chers.
+           Trous : aucun courant pour « transporter », pas de loi du roulement, le prix.
+ gens      La formule donne quatre raisons claires : peu de mains font le jouet, il ne ressemble pas à une hotte, les bras ne coûtent rien, les porteurs perdraient. 1 800 ans avec
+           mes nombres, 15 ans avec d'autres. Trous : les quatre facteurs, et la réponse de la roue. Très bon pour EXPLIQUER, nul pour PRÉDIRE.
+ physique  Le contraire sort. Le dos porte 0,63 tonne-km par jour, la roue 3,15 (mesuré). Cinq fois mieux, brique connue : elle vient en quelques dizaines d'années.
+           Trous : le sentier (la roue est comptée sur une route), et l'essai « du dos à la roue », absent du programme.
+ joueur    « Tourner » sert la vitesse ; « porter » demande de la taille. Donc jamais, même si le joueur rapproche les deux feux. Ou tout de suite, si la 2e mesure du geste est la bonne
+           (R6 essaie chaque objet une fois l'an). Trous : cette 2e mesure, le niveau voulu.
+
+B. SIX MOIS DE NUIT. Trois mille ans plus tard ; trois choses que nous n'avons pas eues.
+ lois      Seuls, 700 habitants ne décollent jamais (sa mesure). S'ils sont 3 000 à se parler : greniers pleins, nuit libre, un essai sur deux est libre. 1) l'hiver-atelier : un peuple
+           entier essaie pendant six mois ; 2) un calendrier d'étoiles en nœuds ; 3) un chef de la lampe, car il garde la graisse. Trous : la nuit, voir, les matières, combien de gens.
+ jeux      Entre tel quel : deux matières extrêmes (tendon, graisse), deux manques (bois, argile). Pas de chaleur 5, pas de métal. 1) un code de lampes parlé la moitié de l'an ; 2) tout se
+           coud, même la maison ; 3) des outils à ressort de tendon. Trous : la nuit, la place « voir », la glace.
+ vivant    La clé de la mer du large est « un signe de 1 000 étoiles ». La longue nuit montre les étoiles : ils l'ouvrent avant tous. 1) on voyage la nuit ; 2) l'écriture naît du
+           ciel, pas des sacs ; 3) la grande lampe devient un lieu. C'est la seule surprise venue d'une règle. Trous : la nuit, combien de gens, l'ombre de la lampe.
+ gens      La matière est pauvre, l'idée est forte : le soleil part et revient, personne ne l'explique, on passe sa vie à GARDER. « Le monde garde le soleil, et le rend. »
+           1) le dépôt est la loi : on rend au printemps ; 2) montrer est une faute ; 3) la coque se découd l'hiver. Trous : la nuit, les heures, les matières du froid.
+ physique  Le seul où la nature me dit NON : je voulais garder la force dans du tendon ; une tonne garde 6 à 18 heures d'un homme. 1) des murs et des lentilles de glace ; 2) des relais de
+           lampes tous les 11 km ; 3) le vent dans des roues de peau. Trous : les nombres de la glace et de la graisse, une nuit qui dure une saison.
+ joueur    Peu de feux, qui se ressemblent : peu de rencontres, et des gestes sous 12 mains. Presque rien. Les trois choses seraient de moi. Trous : nuit, voir, graisse, glace.
+
+C. LA VILLE SANS TERRE
+ lois      Pires maillons : porter, échanger, se souvenir, s'accorder avec l'étranger. Donc grues, contrats, mesures communes. Le maître du port commande. Le port s'ensable : son poids tombe,
+           il commande encore une génération. Trous : comment le commerce nourrit, le sable.
+ jeux      Beaucoup de rencontres avec l'étranger. Un seul homme tient le port, donc le pain et la dette. Après : les métiers sans maîtres s'effacent, les signes restent. Trous : les mêmes.
+ vivant    Le port est un LIEU : ce qui y vit meurt avec lui. C'est net. Mais ses contacts apportent des objets, des envies et des maîtres, jamais du BLÉ. Trous : le blé, le sable.
+ gens      La meilleure réponse. Le corps des marchands gouverne et « échange » : il invente le crédit, la monnaie, le juge. Le port meurt ; la prise tombe ; l'idée reste (31 sur 100 un siècle
+           après, dans son calcul). Une ville pauvre qui se croit encore le marché du monde. Trous : les prises, le sable.
+ physique  Le pouvoir du port = ce que coûterait de vivre sans lui = tout. Dépendance 100 %. Après, rien ne reste : pas de champ, pas de maîtres. Trous : le commerce, le sable.
+ joueur    Presque écrit d'avance : presque tous les besoins passent là, il commande (R15) ; il voit les plus différents, il apprend vite (R4) ; le chemin coupé, il perd les matières des autres
+           (R11). Trou : le sable.
+
+D. LA VICTOIRE QUI RUINE
+ lois      Oui, à moitié : après la victoire, « se défendre » pèse peu, mais les guerriers commandent encore une génération et ferment la porte au neuf. Trous : la guerre, ce que mange l'arme.
+ jeux      Oui, par les défauts : l'arme ouvre des places neuves (un chef, des années d'exercice, du bois), et un seul homme en tient de plus en plus. Le gain, lui, se perd : un besoin rempli
+           demande un cran de plus. Trous : la guerre, le butin.
+ vivant    Oui, par le terrain : l'arme mange des bras et de l'accord, et laisse foule et dettes. Trous : la guerre, le butin, l'ombre de l'arme.
+ gens      Oui, par les règles seules : l'arme fait un corps, le corps prend l'État, met son pli dans la loi, refuse la suite ; colère x entente dépasse 30. Trous : la guerre, ce qu'il prend.
+ physique  Peu : les petits seigneurs perdent leur pouvoir vite, donc colère. Rien ne ruine le roi. Trous : la guerre, le butin, ce que devient le vaincu.
+ joueur    Oui, et c'est beau : creuser devient bas (main x 0,6), les champs baissent ; les feux vaincus se fondent, l'écart tombe, plus rien de neuf. Trous : la guerre, la table des idées.
+
+E. GARDER UNE VOIX, sans courant
+ lois      Possible : « l'empreinte reste » existe, il faut une finesse 5. Un temple le fait, pour garder un ancêtre. Le scribe n'est plus seul à tenir la mémoire. Trous : le son, son seuil.
+ jeux      Seulement si quelqu'un a écrit la manière « sillon » dans la case « garder les signes ». Sinon jamais. Trous : la manière, son niveau, qui la veut.
+ vivant    Possible, et c'est son meilleur terrain : le sillon du potier est une ombre. Il faut que quelqu'un en ait faim. La main « se souvenir » est lâchée. Trous : le son, la faim, la mémoire
+           d'une voix.
+ gens      Non pour la matière : aucun des 12 nombres ne parle du son. Oui pour le reste : qui perd, qui refuse, quelle phrase naît. Trous : le son, la réponse, les prises.
+ physique  Possible dans l'alphabet : voix > peau > marquer > garder, puis « retourner », qui est un de ses essais. Mais marquer sans pouvoir relire ne rapporte rien, et chaque pas doit
+           rapporter 3 % : la recherche n'y va pas. Trous : la force d'une voix, ce que vaut une voix.
+ joueur    Une voix n'est pas une matière ni un geste. Il ne reste que des potiers près des conteurs. Trous : le son, le seuil, le besoin.
+
+LES TROUS QUE PRESQUE TOUS ONT : qui gagne une guerre (6 sur 6) ; une saison, une nuit qui dure (6 sur 6) ; le son (aucun ne le cite) ; comment une ville achète son pain (4 sur 6).
+
+
+PARTIE 3. LES TROIS MURS
+------------------------
+MUR 1. LES MONDES SE RESSEMBLENT-ILS ?
+ Leurs chiffres ne se comparent PAS tels quels : « 26 à 36 % de places différentes » (jeux), « 30 % de façons communes » (lois) et « 28 % de forêt commune » (vivant) comptent
+ trois choses. J'ai donc mesuré la même chose partout où un programme le permet : la ressemblance AU-DELÀ DU HASARD (0 = sans rapport, 100 = pareils).
+                autre terre, même nature      ce que donne le pur hasard      ressemblance au-delà du hasard     même terre, autre chance
+   jeux              73 % pareil                       50 %                              46                              84
+   lois              45 %                              20 %                              31                              49
+   vivant            28 %                              13 %                              17                              32
+   physique          45 %                              20 %                              31                              -     (UN besoin, 200 mondes tirés par moi, 5 formes)
+   gens, joueur      rien n'a été mesuré sur les mondes
+ Pour jeux et physique, « le hasard » est un tirage dans la liste des formes ; pour lois et vivant, c'est une autre nature. C'est proche, ce n'est pas identique.
+ POURQUOI, dans tous : la nature est la même, donc la meilleure réponse à une question est la même ; et CHAQUE ANNÉE tout est recalculé et la meilleure gagne. Le passé ne pèse rien.
+  - jeux : en plus, la liste est courte. 4 places sur 16 n'ont qu'UNE manière possible ; en moyenne la liste ne permet que 50 % de différence.
+  - vivant se ressemble le moins. C'est aussi le seul où « la place est prise » : une ancienne mûre bat une neuve 2,25 fois. Je crois que c'est la cause ; ce n'est pas prouvé.
+  - lois : l'oubli et le prix local séparent un peu ; la même nature ramène tout.
+ ET C'EST UN BON CAS. Presque tous ces peuples sont SEULS. Quand joueur relie neuf feux et laisse circuler les matières, leur différence tombe de 0,63 à 0,2 environ. Avec le commerce, tout
+ se ressemblera plus.
+
+MUR 2. LE JOUEUR QUI RÉFLÉCHIT FAIT-IL MIEUX QUE LE HASARD ?
+ Un seul l'a mesuré : joueur. Gain à l'an 100 : 0,48 en lisant, 0,32 au hasard. À l'an 400, l'avance n'est plus que de 10 % environ. Cause : plus d'un essai sur deux échoue parce que « la
+ matière manque ici ». Le LIEU fixe le plafond ; le joueur ne change que la date.
+ lois a mesuré un levier : flâner. 0 % : 1 pays sur 24 décolle. 100 % : 23 sur 24, et deux fois plus tôt qu'à 25 %. Le meilleur réglage est toujours « à fond ». Ce n'est pas un choix.
+ jeux, vivant, gens, physique : aucune mesure.
+ LE FAIT LE PLUS IMPORTANT DE CE JUGEMENT : viser le maillon rouge n'aide pas. Trois programmes le disent.
+   lois    toujours le maillon faible : 1 pays sur 24 décolle. Au hasard : 23 sur 24.
+   jeux    toujours le plus gros trou : 1,46 bras par bras utile à la fin. Place au hasard : 1,06. Sa règle (pesée par les trous) : 1,07, pareil que le hasard (mesuré par moi).
+   joueur  des rencontres au hasard gagnent 0,40 sans viser le rouge, 0,27 si tous les essais le visent (mesuré par moi). Le joueur qui voit le rouge et prend le plus fort fait PIRE que
+           le hasard (0,24 contre 0,32). Celui qui gagne regarde autre chose : ce qui peut marcher ICI.
+ Raison probable : le pire maillon est souvent celui qu'on ne PEUT PAS encore réparer ; tous les essais s'y perdent.
+ Or lois, jeux, gens et joueur mettent le rouge au centre de l'écran. Ils montrent au joueur la consigne qui ne paie pas.
+
+MUR 3. LE MOTEUR S'ÉPUISE-T-IL ?
+   lois     Oui. Après 5 200 ans il reste 4,3 % du travail ; à 12 000 ans, 4,3 %. On retrouve surtout ce qu'on a oublié.
+   jeux     Oui. Sur 25 manières à trouver, un monde en trouve 19 environ, presque toutes en 1 000 ans. Après 2 000 ans, il ne se passe presque plus rien.
+   joueur   Oui, vers l'an 200 à 400. De l'an 400 à l'an 1 600 : 0,17 niveau de plus.
+   vivant   Les naissances continuent (33 par 1 500 ans au début, 51 à la fin). Mais ce qui COMPTE s'arrête : 8 grandes au début, 1 ensuite. Et 2 mondes sur 18
+            s'emballent (92 milliards de gens, et bien plus).
+   physique Pas mesuré. La recherche s'arrête au premier sommet, après 360 à 660 calculs pour un besoin.
+   gens     Pas mesuré. Aucun monde n'a tourné.
+ Donc : aucun des six n'a montré un moteur qui va du feu aux étoiles.
+ À savoir aussi : le programme de jeux ne donne pas deux fois le même résultat avec la même graine (il parcourt des ensembles). Le jeu, lui, doit être déterministe.
+
+
+PARTIE 4. CE QUI EST LE MÊME, CE QUI SE CONTREDIT
+-------------------------------------------------
+LA MÊME PIÈCE SOUS SIX NOMS
+ - Ce qui limite, c'est le plus faible : pire maillon (lois), trou (jeux), aliment le plus rare (vivant), maillon qui coûte (gens), première question qui dit non (physique), plafond (joueur).
+ - Le pouvoir est à celui dont on ne peut se passer : fermeture, places tenues, porte, prise, coût de s'en passer, part des besoins. physique et joueur le CALCULENT sans nouveau
+   nombre ; seul physique dit combien vaut la menace.
+ - Il faut assez de mains : 6 modèles, 6 formules. Une seule suffit.
+ - Un coin où l'inutile survit : s'émerveiller (lois), briller (jeux), abri (vivant), fêter (joueur). C'est la même chose que « flâner ».
+ - L'essai raté apprend une chose vraie : lois, jeux, joueur, et physique par sa cause affichée.
+ - La main du joueur fait se rencontrer des gens : porter, rapprocher, réunir, poser. Quatre modèles sur six y arrivent sans se copier.
+ - Une création devient la pièce d'une autre : organe avalé (vivant), brique scellée (physique).
+
+CE QUI SE CONTREDIT VRAIMENT
+ 1. D'où vient le neuf ? De la douleur (gens : sans manque, rien, car on multiplie par lui), du temps libre (lois, par sa mesure), de la différence entre gens (joueur). Il faut choisir.
+ 2. Relier ou séparer ? lois et gens : il faut 3 000 personnes qui se parlent. joueur : il faut des îles. Sa propre mesure donne peu aux îles.
+ 3. D'où vient une idée ? De ce que les mains font chaque jour (gens, jeux), ou du pouvoir qu'on vient de perdre (physique, lois) ? Un seigneur ruiné hier : physique lui donne une idée tout de
+    suite ; gens lui en donne une dans une génération.
+ 4. Comprendre fait-il avancer ? jeux : c'est LA distance que parcourt un truc. gens : mesurer ne fait passer que de 22 à 30 réussites sur 100, et une raison fausse aide.
+ 5. Sans étain, le fer vient-il plus tôt ou plus tard ? Et le tissu : lois commence par le fil et dit que l'exemple de la navette est contesté ; les autres commencent par la navette.
+
+LA QUESTION QU'AUCUN DES SIX NE POSE
+ QUI GAGNE UNE GUERRE, ET QUE DEVIENT LE SAVOIR DU VAINCU ? Kora est un jeu de stratégie. Le cadre dit : « pareil pour l'armement ». Les six font naître des arcs et des tubes. Aucun n'a de
+ règle pour dire ce qu'une arme change à une bataille, ce que prend le vainqueur, qui est avalé. Plusieurs ont une règle de copie ; aucun n'a fait tourner deux PEUPLES ensemble. Or c'est
+ ce qui fera se ressembler les mondes (la copie, la conquête), ou les séparera (le secret, le chemin coupé). C'est aussi là que le joueur agit le plus.
+ Deuxième question absente : comment cela se pose sur le Kora d'aujourd'hui (ses savoirs, ses lois, son commerce, ses villages de l'an 50) ? Presque
+ rien : une molette de vitesse (vivant), et « il faudra compter les voisins dès le premier jour » (lois).
+
+
+PARTIE 5. MON VERDICT
+---------------------
+CINQ PIÈCES À GARDER, PAS UNE DE PLUS
+ 1. LA NATURE QUI RÉPOND (physique) : la force, les matières en six nombres, et la première question qui dit non. C'est la seule pièce qui a contredit son auteur, et qui m'a contredit.
+    Elle marche aussi sur un autre monde. À corriger : le terrain, le son, la glace, et une recherche qui sait faire deux pas.
+ 2. LE POUVOIR = CE QUE COÛTE DE SE PASSER DE TOI (physique, règle 9). Un seul calcul, aucun nombre nouveau. Il remplace les formules réglées à la main.
+ 3. LE PLI, ET L'IDÉE QUI DURE PLUS QUE SA CAUSE (gens). La même roue sous deux formes, « du seigneur » ou « à tour de rôle » : c'est son mot, « un état ne choisit pas, il s'adapte ». Condition :
+    figer les tables AVANT. Des tables tirées au hasard ne redonnent l'histoire du moulin que 18 fois sur 100 : c'est donc bien la table qui parle.
+ 4. LES PORTEURS, L'ÂGE MÛR ET L'ABRI (vivant). Une technique a des gens, une place prise, et un coin où l'inutile attend. C'est la pièce qui donne un passé, donc des mondes différents.
+    L'abri contient déjà « flâner ».
+ 5. LA MAIN QUI FAIT SE RENCONTRER (joueur), avec les trous d'un objet étranger et le fil qui remonte à l'origine. C'est le seul geste qui reste le même de la bande aux étoiles.
+ Avec ces cinq pièces, il manque encore : la guerre et la copie entre peuples, et la preuve que cela ne s'épuise pas.
+
+LA BELLE IDÉE À JETER : LE MAILLON ROUGE COMME MOTEUR ET COMME CONSIGNE.
+ C'est la plus belle phrase des six (« une chaîne vaut son pire maillon »), et la plus partagée. Trois programmes disent qu'elle ne fait pas avancer l'histoire. Au centre de l'écran, elle fait du
+ joueur un réparateur : il voit du rouge, il clique dessus. Gardez-la pour la chronique, APRÈS coup : « on manquait de fil ». Montrez plutôt ce qui pourrait marcher ici.
+ Juste derrière : « séparer pour inventer » (joueur) : trois versions du calcul pour un gain de 0,15 ; et l'ombre comme source de grandes choses (vivant) : 14 grandes avec, 14 sans.
+
+CE QUE DIRAIT L'AUTEUR DU JEU
+ lois      « Le besoin qui voyage d'un métier à l'autre, oui. Mais 110 effets et cinq jugements, c'est encore une liste. »
+ jeux      « L'arc de Nema, je veux y jouer. Mais vapeur, rail, voile, sceau sont déjà dans ta liste : c'est ma liste de 262, en plus court. »
+ vivant    « Enfin quelque chose de vivant, et des filières qui naissent seules. Mais un monde sur quatre ne se réveille jamais, et je ne comprendrai pas pourquoi. »
+ gens      « Les idéaux avec les techniques, c'est ce que je demandais. Mais je lis des phrases, je ne vois pas mon monde changer. »
+ physique  « Voilà le No Man's Sky de la technique, avec les autres planètes. Mais où sont les gens ? »
+ joueur    « Les scènes sont les meilleures. Mais si je fais le même geste pendant cinq mille ans, et si le hasard marche presque aussi bien, je m'ennuie. »
+
+AVANT D'ÉCRIRE UNE LIGNE DANS LE JEU : un seul essai. Deux peuples voisins, pièces 1, 2 et 4, avec copie, commerce et guerre. Les tables sont écrites par quelqu'un qui n'a pas lu les épreuves.
+ Trois mesures : la ressemblance au-delà du hasard (sous 20), un joueur contre le hasard (deux fois mieux, et encore à l'an 400), des grandes nouveautés encore à l'an 5 000.
+ Si l'une rate, on ne construit pas.

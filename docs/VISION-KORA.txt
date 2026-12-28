@@ -1680,7 +1680,18 @@ lente, bandes dessinees petites a taille fixe.
     civilisation a non pas l'ere moderne mais un futur loitaint".
   - Reponse : la carte des possibles (des puissances en echelle de dix, les effets
     de la nature comme des gisements), un petit moteur a part et une page :
-    docs/maquettes/technologie-universelle/. Pas encore son avis.
+    docs/maquettes/technologie-universelle/. Il a demande mieux (ci-dessous).
+
+  2026-12-28 - LE MEME SUJET, SERIEUSEMENT (en reflexion ;
+  2026-12-28-le-monde-repond.txt)
+  - "j'aimerais donc un brainstorming pour une approche plus generale et
+    universaliste de la technologie pour simuler l'evolution a travers les ages.
+    et cette fois fait un brainstorming serieux".
+  - Fait : six chercheurs separes, un juge, quatre idees essayees avec des
+    predictions ecrites avant (trois fausses, une a moitie vraie), un critique, des faits
+    verifies ; puis l'assemblage des pieces qui ont tenu : "le monde repond" (la
+    nature, la terre, les gens, la taille). Page : docs/maquettes/le-monde-repond/.
+    Le trou qui reste : les grands pays se ressemblent trop. Pas encore son avis.
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
@@ -2077,7 +2088,14 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
     un clic sur le village d'un tributaire ouvre la fiche de son suzerain, et la
     phrase qui le dit est cachee derriere l'ecran ; declarer la guerre annonce
     « Relation -30 » et en retire 65 (7 -> -58).
-  - UNE TECHNOLOGIE UNIVERSELLE (2026-12-27) : des idees et une page, attend SON avis.
+  - LE MONDE REPOND (2026-12-28) : le modele general de la technique, assemble apres
+    six recherches et quatre essais ; attend SON avis. Premier morceau conseille :
+    porter, avec l'origine de chaque geste (partie 8 du document ; pas la
+    « bonne taille d'un village » : elle ne compte qu'apres 500 a 900 personnes).
+    NE PAS commencer par les lois et les croyances : tous les pays y prennent la
+    meme reponse (mesure, partie 7).
+  - UNE TECHNOLOGIE UNIVERSELLE (2026-12-27) : la premiere idee sur ce sujet, remplacee
+    par la precedente.
   - UN MONDE QUI INVENTE (2026-12-27) : la proposition d'ou vient l'essai des armes (la page
     et le document 2026-12-27-un-monde-qui-invente). Elle remplace le moteur
     d'histoire ci-dessous, qu'il a refuse, et l'essai du grenier (branche

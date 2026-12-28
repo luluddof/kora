@@ -1,0 +1,231 @@
+LA QUESTION D'APRES  (noyau de la synthese ; 2026-12-28 ; ecrit AVANT tout calcul)
+=================================================================================
+
+0. D'OU CELA VIENT
+Six modeles faits sans se voir. Tous butent sur le meme mur : au bout d'un moment, des pays differents se ressemblent. Et j'ai trouve la meme
+cause dans leur code et dans nos deux anciens moteurs : TOUS LES PAYS RECOIVENT LA MEME LISTE DE BESOINS. Seize places ici, quinze besoins la.
+Les memes questions donnent les memes reponses. Changer les matieres, la chance ou les prix n'y peut presque rien.
+Dans la vraie histoire, ce ne sont pas d'abord les reponses qui different. Ce sont les QUESTIONS. Un peuple de radeaux ne s'est jamais demande
+comment faire une route. Un peuple sans grenier ne s'est jamais demande qui a pris le grain.
+
+1. L'IDEE
+  1. Un peuple vit avec des QUESTIONS : ce qui lui coute des journees ou lui fait peur. Au premier jour, il n'en a que sept : celles du corps.
+  2. Une technique est une REPONSE. Une loi aussi, un rite aussi.
+  3. CHAQUE REPONSE POSE LA QUESTION D'APRES. Le four repond au froid et demande du bois. Le canal repond a la soif et demande qui ouvre la vanne.
+  4. Deux peuples se separent le jour ou ils n'ont plus les memes questions. Apres, meme leurs inventions ne se comprennent plus.
+  5. Un jouet est une reponse sans question. Une misere est une question sans reponse. L'histoire est la rencontre des deux.
+  6. LE JOUEUR NE CHOISIT JAMAIS UNE REPONSE. Par sa vie ordinaire, il choisit QUELLES QUESTIONS son peuple aura a se poser.
+
+2. LES PIECES
+QUESTION = un geste, sur une chose, avec des EXIGENCES (combien, jusqu'ou, a quelle chaleur, a quelle finesse, combien de temps, et ou : a la main, sur
+  place, au fond, sur l'eau), un POIDS (journees par an) et un PARENT (qui l'a posee). « Porter du bois, deux jours de marche, 40 charges par mois ;
+  posee par le four ; 1 900 journees par an. » Elle n'est JAMAIS ecrite a la main, sauf les sept du corps (manger, boire, avoir chaud, dormir a l'abri,
+  ne pas etre tue, elever ses enfants, compter pour les autres).
+REPONSE = une chaine d'organes (prendre, garder, porter, echanger, changer, ouvrir, tenir, faconner) faite avec les matieres d'ici ; ou un geste
+  sur des gens (regler, compter, unir, former, partager, punir). Ses nombres se CALCULENT : ce qu'elle donne, ce qu'elle mange, ce qu'elle laisse, combien de
+  mains ensemble, combien d'annees pour l'apprendre, le prix de l'outil, ce qui casse, qui la tient.
+
+3. LES SEPT PORTES (d'ou sort la question d'apres ; une porte = un nombre de la reponse qui depasse ce que le pays ou les gens ont)
+  1. ELLE MANGE      plus que le pays ne rend        -> prendre / porter / remplacer cette chose
+  2. ELLE LAISSE     sel, souches, boue, foule       -> que faire de cela, ou comment vivre avec
+  3. ELLE REUNIT     plus de mains qu'on ne s'entend -> qui decide, qui a droit a quoi
+  4. ELLE BUTE       sur un mur (chaleur, tenue...)  -> plus chaud, plus fin, plus solide
+  5. ELLE OUVRE      un lieu ferme (le fond de la mine, le large) -> comment vivre et travailler la
+  6. ELLE LIBERE     des bras ou du temps, ou elle ruine un metier -> que faire de ces gens
+  7. ELLE MENACE     les voisins                     -> chez EUX : comment tenir contre cela
+  Une question disparait quand sa source disparait. Deux sources de la meme question s'additionnent.
+
+4. LA RENCONTRE (inventer)
+  Une question rencontre un savoir-faire : un geste fait AILLEURS (un autre metier, un autre village, un voisin, une ruine) qui ressemble. Chance = poids de
+  la question x contact (se voir travailler) x ressemblance (meme geste ; meme chose ; a l'oeil, donc parfois a tort) x passage (qui y perd, qui decide).
+  La nature repond vrai : ca tient, ca tient mal, ou ca rate, et un rate DIT ce qui manque (la main, la matiere, la force) : une question plus precise.
+  FLANER : une part des essais se fait SANS question. Elle donne des reponses sans question : un jouet, une parure, un tour de fete. Elles dorment, tenues par peu
+  de mains, tant qu'un lieu les nourrit (temple, cour, fete). Le jour ou une question vient, elles sont la.
+  LA MAIN : on garde ce qui epargne des journees ICI. On fait mieux en faisant (les generations), jusqu'au mur. Une reponse bien connue devient une
+  PIECE pour d'autres. Un organe quitte la main : outil, machine, ce qui se regle seul, ce qui choisit seul.
+  L'OUBLI : une reponse dont la question a disparu n'est plus commandee, donc plus apprise. Une ruine est une reponse dont on a oublie la question.
+
+5. LES IDEAUX (meme systeme)
+  Un ideal dit QUELLES QUESTIONS ON A LE DROIT DE POSER, et ce que pese chacune. Il sort de la facon dont le travail range les gens (200 sous un chef ; seul avec
+  sa houe ; chacun son tour ; tous pareils ; un maitre et ses secrets). « Comment tirer sans dix ans d'exercice ? » : au pays de l'honneur, cette question
+  est une honte ; personne ne la pose, donc personne ne trouve. Un ideal est aussi une reponse (a « qui decide ? ») : il pose donc sa question d'apres.
+
+6. LES AGES, ET LE FUTUR
+  Un age porte le nom de la question la plus lourde : l'age du bois, l'age du fil, l'age du sel. Aucun n'est ecrit.
+  Au loin, les machines repondent a tout ce qu'on leur demande. Les reponses ne valent plus rien ; ce qui est rare, c'est la question, et le droit de la poser.
+  Une colonie a dix ans de message a ses propres questions : elle vous envoie des reponses que vous ne comprenez pas. On est de nouveau une bande
+  devant la nuit, avec plus de questions que de reponses.
+
+7. LE JOUEUR
+  Il voit TROIS questions, avec leur poids et qui les a posees. Il voit ce que font les gens autour (les autres villages, les voisins, les ruines).
+  Ses mains font ce que Kora sait deja faire : aller vivre quelque part, approcher ou separer des gens, accueillir, defendre, batir, interdire.
+  Chacun de ces gestes AJOUTE ou ENLEVE une question. Interdire de couper la foret ne donne pas une technique : cela pose la question du feu.
+  Devant une chose etrangere, il lit : « Nous ne savons pas a quoi cela leur sert. » C'est une reponse a une question qu'il n'a pas encore.
+
+8. MES PREDICTIONS, ECRITES AVANT (elles se comptent strictement, aucune regle ne change apres les avoir lues)
+  Meme nature, memes savoir-faire possibles, deux moteurs : FIXE (la meme liste de questions pour tous) et NEE (sept questions du corps, le reste ne
+  des reponses).
+  P1. An 3 000, deux pays differents : reponses communes, en part des journees de travail : FIXE au moins 50 %, NEE 30 % au plus.
+  P2. NEE : la part commune BAISSE entre l'an 1 000 et l'an 3 000. FIXE : elle ne baisse pas.
+  P3. Nouveautes adoptees : dans FIXE, le dernier tiers de 6 000 ans en donne moins du tiers du premier. Dans NEE, au moins les deux tiers.
+  P4. Une main qui lit (elle amene la question chez ceux qui font un geste semblable) contre une main au hasard : le hasard donne 40 % du gain au plus.
+  P5. Meme pays, autre chance : entre 45 et 75 % de reponses communes (le pays compte, le hasard aussi).
+  P6. Un lecteur neuf lit dix suites « question -> reponse -> question » par pays, sans le nom : il retrouve le pays au moins 3 fois sur 5, et trouve au
+      plus 1 suite sur 10 absurde.
+  P7. Sans la flanerie, au moins deux fois moins de grandes reponses. Avec les ideaux, au moins 20 % des reponses (ou leur forme) changent.
+SI P1 ET P2 SONT FAUSSES, LE NOYAU EST FAUX : il faut le dire, et chercher autre chose.
+LA QUESTION D'APRES : CE QUE LE MOTEUR D'ESSAI DIT                                              (2026-12-28)
+
+EN TROIS LIGNES
+  Le noyau, tel qu'il est ecrit, est FAUX dans ce moteur : les predictions 1 et 2 echouent, deux fois.
+  Les pays se separent beaucoup, mais ils se separent AUSSI avec la meme liste de questions pour tous. C'est la terre qui separe.
+  Ce qui aide un peu : le POIDS local des questions. Le fait qu'une question soit « nee » n'ajoute rien de mesurable.
+
+CE QUI A ETE CONSTRUIT
+  nature.py : 30 matieres, 6 pays, 101 tours de main (17 connus au depart, 84 a trouver). moteur.py : 491 lignes, un pas = 5 ans.
+  Trois moteurs, tout le reste est pareil :
+    FIXE  = 22 questions, les memes pour tous, le meme poids pour tous.
+    NEE   = 7 questions du corps ; les autres sortent des sept portes.
+    POIDS = un temoin que j'ai ajoute : la liste de FIXE, mais le poids vient des portes du pays.
+  Version 1 : figee a 13 h 25, mesuree sur les graines 101 a 130. Version 2 : figee a 13 h 55, mesuree sur les graines 201 a 230.
+  La version 2 change une seule chose : ce que les portes demandent pese 3 fois plus. En version 1, les questions hors du corps
+  ne prenaient que 10 jours de travail sur 100. J'ai choisi 3 pour DONNER SA CHANCE au noyau (graines 1 a 10, voir GEL.txt).
+
+LES SEPT PREDICTIONS (part commune = part des journees de travail que deux peuples passent aux memes tours)
+                                                      VERSION 1                         VERSION 2
+  P1 an 3000, deux pays : FIXE 50 % ou plus,          FAUX : FIXE 23,9 ; NEE 25,8       FAUX : FIXE 27,4 ; NEE 23,0
+     NEE 30 % ou moins
+  P2 an 1000 -> 3000 : NEE baisse, FIXE non           FAUX : NEE 31,4 -> 25,8           FAUX : NEE 33,0 -> 23,0
+                                                             FIXE 32,5 -> 23,9                 FIXE 38,4 -> 27,4
+  P3 nouveautes, dernier tiers / premier tiers :      FAUX : FIXE 0,09 ; NEE 0,13       FAUX : FIXE 0,03 ; NEE 0,10
+     FIXE moins de 0,33 ; NEE 0,67 ou plus
+  P4 main au hasard : 40 % du gain au plus, an 1000   JUSTE : 35 %                      JUSTE : 4 %
+  P5 meme pays, autre chance : 45 a 75 % communs      FAUX : 77,4 (FIXE 71,0)           JUSTE : 65,7 (FIXE 68,7)
+  P6 un lecteur retrouve le pays                      A LIRE par une autre personne     A LIRE par une autre personne
+  P7 sans flanerie : 2 fois moins de grandes reponses FAUX : rapport 0,94               FAUX : rapport 0,98
+     sans ideaux : 20 % des reponses changent         JUSTE en brut : 22,1              JUSTE en brut : 33,3
+                                                      FAUX sans le bruit : 14,2         FAUX sans le bruit : 12,6
+  P7 demande les deux : elle est FAUSSE. Le bruit = ce qui change si l'on ajoute une seule personne au depart (7,9 et 20,7).
+  La moitie de P1 qui parle de NEE est juste dans 30 mondes sur 30. Mais celle de FIXE est fausse dans 30 mondes sur 30.
+
+POURQUOI P1 ET P2 ECHOUENT
+  - « Manger » prend 52 a 74 % des journees. La reponse a « manger » vient de la terre : le fleuve seme, le nord peche. Pas besoin de
+    questions differentes pour cela.
+  - Dans NEE, deux pays ont en fait presque les memes questions : 88 % des journees (72 % en version 2). Sans les sept du corps : 37 %.
+  - En version 1, 84 % des questions nees sont a UN pas du corps (61 % en version 2). La longue chaine de questions n'existe presque pas.
+  - Le temoin POIDS fait aussi bien ou mieux que NEE : 22,7 contre 25,8 en version 1 ; 22,6 contre 23,0 en version 2.
+POURQUOI P3 ECHOUE
+  Les peuples n'ont pas tout trouve : 18 a 26 reponses adoptees sur 84. Ils s'arretent quand chaque question a une reponse assez bonne.
+  Le monde ne change plus, donc rien de neuf ne fait mal. En comptant les couples question-reponse, NEE donne 0,15 : c'est encore faux.
+POURQUOI LA FLANERIE NE SERT A RIEN ICI
+  Tous les tours repondent a au moins une question que l'on rencontre (83 sur 84, puis 84). On les trouve donc aussi en cherchant.
+  La flanerie prend alors des essais a la recherche. Elle n'aurait un sens que si des tours restaient hors de toute question.
+
+LE PIEGE : UNE VRAIE DIFFERENCE, OU UN NOM ? (an 3000, part commune en %)
+                                            version 1 : FIXE  NEE  POIDS      version 2 : FIXE  NEE  POIDS
+  toutes les journees                                   23,9  25,8  22,7                  27,4  23,0  22,6
+  les 12 questions les plus lourdes de chacun           23,5  25,6  22,5                  26,0  21,5  21,7
+  sans « manger »                                       30,2  33,8  25,7                  32,4  26,5  24,3
+  sans les sept questions du corps                      27,3  24,9  18,7                  31,8  20,7  20,9
+  tour + forme sociale                                  23,2  24,9  21,1                  27,1  21,5  21,7
+  AU-DELA DU HASARD (0 = pur hasard, 100 = pareils)
+    entre pays                                          14,7  17,0  14,2                  17,0  11,0  12,5
+    meme pays, autre chance                             66,9  73,6  65,4                  63,0  59,3  54,0
+  En version 2, NEE gagne 4 points sur FIXE, dans 27 mondes sur 30. C'est reel, c'est petit, et POIDS le fait aussi.
+
+LES SIGNATURES, an 3000, version 2 (F = FIXE, N = NEE)
+                          gens/lieu  cultive  en ville  force/pers.  plus grand groupe  porter   garder  signes (0 a 4)
+  fleuve sec           F     1156      56 %     22 %       2,3            115 900        9,7 %    5,3 %     4,0
+                       N     1121      45 %     29 %       1,8            129 800       11,5 %    5,5 %     4,0
+  forêt à collines     F      842      55 %     21 %       3,9            103 400        7,7 %    4,0 %     4,0
+                       N      704      44 %     22 %       3,1             44 700        8,8 %    4,7 %     3,8
+  steppe               F      250      22 %      8 %       2,1             94 500       15,2 %    4,7 %     3,8
+                       N      151      11 %      4 %       1,2             19 400       17,5 %    3,4 %     1,5
+  archipel             F      743      45 %     23 %       1,2            139 300        7,7 %    4,6 %     4,0
+                       N      676      42 %     21 %       1,1             60 400       12,1 %    6,0 %     3,8
+  grand nord           F      486       1 %     15 %       1,7            125 000        8,7 %    4,4 %     4,0
+                       N      427       1 %     10 %       1,1             40 300        7,3 %    4,9 %     3,8
+  hautes terres sèches F      527      45 %     15 %       1,4            127 100       10,1 %    4,1 %     4,0
+                       N      387      44 %      9 %       1,1             50 900       10,7 %    5,1 %     3,8
+  Ecart moyen entre pays (en ecarts-types)  : version 1  FIXE 1,26  NEE 1,47  POIDS 1,45 ; version 2  FIXE 1,12  NEE 1,57  POIDS 1,53.
+  Meme pays, autre chance                   : version 1  FIXE 0,71  NEE 0,76  POIDS 0,77 ; version 2  FIXE 0,59  NEE 0,91  POIDS 0,92.
+  Lire ainsi : avec NEE, les VIES different plus (+17 %, puis +40 %), pas seulement les noms. Avec FIXE, tout le monde finit par ecrire et
+  par former de grands Etats, meme la steppe et le nord. Mais POIDS fait pareil. Et la chance ecarte aussi plus les peuples : par rapport
+  a la chance, l'ecart entre pays ne monte pas (1,78 -> 1,92 en version 1 ; 1,89 -> 1,73 en version 2).
+
+VISER OU NON (graines de mesure ; population comparee a la recherche pesee)
+                       an 1000 : reponses, population            an 3000 : reponses, population
+  la plus lourde       v1 4,8  x1,17 ; v2 4,8  x1,26             v1  8,3  x0,87 ; v2  9,6  x0,70
+  pesee (le noyau)     v1 5,9  x1    ; v2 6,4  x1                v1 14,6  x1    ; v2 22,0  x1
+  au hasard            v1 5,6  x0,44 ; v2 5,9  x0,44             v1 19,6  x0,99 ; v2 25,0  x0,87
+  Viser la plus lourde aide au debut, puis fait PIRE. Les trois autres programmes ont donc raison, mais seulement a la longue.
+
+LE JOUEUR DANS LA DUREE (gain de population contre « personne »)
+             an 100     an 400     an 1000    an 2000    an 3000
+  v1 lit      0 %        +6 %       +26 %      +14 %      +10 %        au hasard :   0 %   +4 %   +8 %   +8 %   +7 %
+  v2 lit     +1 %        +7 %       +33 %      +17 %       +4 %        au hasard :  -1 %   -5 %   +1 %  +10 %   +4 %
+  Lire sert, mais au milieu seulement. A l'an 3000, la main au hasard vaut 72 %, puis 112 %, de la main qui lit. P4 est juste a l'an 1000 ;
+  jugee a l'an 3000, elle serait fausse. L'avance fond, comme dans l'autre essai. Les autres peuples trouvent les memes reponses plus tard.
+
+SANTE
+  Temps : 0,60 ms (v1) et 0,84 ms (v2) par peuple et par compte ; 40 peuples, un compte par an : 2,0 et 2,8 ms par mois de jeu. C'est bon.
+  Nombre de questions a l'an 3000 : 22 (v1) et 35 (v2) ; au plus 34 et 54. Il n'explose pas.
+  Boucles dans la chaine des causes : 0,0 % et 0,3 % des questions. MAIS une meme question revient en moyenne 2,5 et 3,2 fois ; au pire 26 et 88.
+  Mondes endormis : aucun sur 60. Au moins une chute de moitie : 2,8 % et 9,4 % des peuples ; quatre chutes ou plus : 0,6 % et 1,7 %.
+  Vu chez un voisin et pas compris : 3,7 % et 5,9 % des choses vues. C'est bien moins que ce que le noyau raconte.
+
+TROIS HISTOIRES (version 2 ; prises parmi les couples que le programme classe comme tres separes, donc pas des cas moyens)
+  1. LE FLEUVE ET LA GLACE. Graine 202, fleuve sec et grand nord. A l'an 3000 : 5 % de journees communes.
+     Le fleuve prend la houe (645), puis les champs d'eau (905). Ses questions : qui decide de l'eau ? que faire du sel ? que faire de la boue ?
+     Il repond : un chef (1060), des fosses de sortie (1130), des nœuds pour compter (1140), puis des registres.
+     Le nord prend les parcs a maree et la chasse sur la glace (540). Ses questions : ne pas geler, y voir, retrouver sa route.
+     Il repond : le tour de role pour la peche (810), la lampe (1035), la maison de neige (1235), la peche au large (1435), les etoiles (1520).
+     A l'an 3000, le fleuve a 344 000 personnes, des fosses contre le sel et la corvee. Au nord, aucune question n'appelle ces deux tours.
+     Le nord a 86 000 personnes, des maisons de neige et la route par les etoiles. Le fleuve ne les connait pas.
+  2. DEUX FORETS, UNE SERVITUDE. Graine 214, meme pays, deux peuples. 34 % communs.
+     Le premier repond par la servitude a « ou prendre de l'herbe ? » (575). Elle lui sert ensuite pour l'eau, la pierre, le bois, la FORCE (1170),
+     les fibres et le charbon. L'autre fait un feu plus chaud avec une charbonniere (1370). Le bois manque : comment le faire venir, qui en donne,
+     comment le faire durer ? Il n'emploie pas la servitude pour la force : il prend les betes attelees (2090), puis la corde qui court (2140).
+     A l'an 3000 : 90 000 personnes, un chef et la houe d'un cote ; 220 000, des registres, du verre et des broches a force de l'autre.
+     Le premier ne connait ni les registres ni les broches. Il a eu le verre (1360) et l'a oublie. Personne n'a ecrit « la servitude freine
+     les machines » ; mais c'est UN cas, pas une loi : je ne l'ai pas compte sur les autres mondes.
+  3. LA STEPPE MANGEE PAR SES BETES. Graine 221, meme pays, deux peuples. 19 % communs.
+     Le premier prend le troupeau (310) et reste simple : 49 000 personnes a l'an 3000, 116 par lieu. L'autre vit d'abord de l'arc (520), puis attelle
+     des betes (1575) et laboure (2480). Les betes mangent l'herbe. Pour faire venir l'herbe, il attelle plus de betes (2815).
+     « Faire venir de l'herbe » passe de 63 a 223 journees par an. Il tombe de 77 000 a 15 000 personnes (3000), puis a 5 000 (3100) ; il remonte.
+     Il a eu l'ecrit et le marche ; le premier ne les connait pas. Vrai dans l'idee, trop fort dans les nombres.
+
+DIX HISTOIRES LUES EN ENTIER (graine 101 : les six pays ; graine 201 : fleuve, foret, archipel, hautes terres)
+  BETE     Une foret trouve 15 fois « maison de bois » et ne s'en sert jamais : 6000 ans dans des huttes. Le fleuve trouve l'ecrit 30 fois.
+  BETE     « Que faire des bras libres ? » nait et meurt tous les 5 ans pendant des siecles (61 fois en foret). C'est un defaut du moteur.
+  BETE     Le filet et le foyer changent de matiere tous les 5 ans pendant 90 ans (lin, fer, lin...). Defaut aussi.
+  BETE     Un essai rate (champs sous verre, an 1120) fait demander 101 journees d'herbe par an. Un essai ne devrait pas couter une vie.
+  FAUX     La steppe porte a dos pendant 5800 ans. Elle trouve 22 fois les betes de bat ou attelees et 7 fois les cavaliers.
+  FAUX     Une foret decouvre l'arc en 1270, apres le tissage et la houe. Une route pavee dans le grand nord. Des peaux cousues oubliees au froid.
+  FAUX     Un archipel sans metal se demande 11 fois « qui nous donnera du cuivre ? ». La premiere fois est belle, la onzieme est vide.
+  ENNUYEUX « Ce que mes mains font est a moi » grandit a l'an 125 dans les dix histoires. Mon passage est trop simple.
+  ENNUYEUX Apres l'an 3000, presque rien : 1 a 12 reponses en 3000 ans dans neuf histoires sur dix. Mais 230 a 420 lignes « trouve ».
+  BON      Les suites courtes se comprennent : eau -> sel -> fosses ; glace -> nuit -> lampe ; verre -> cendres ; radeau -> qui decide de la peche.
+
+ECRIT A LA MAIN
+  Les 101 tours, leurs nombres, les 6 pays, les 30 matieres, les 7 questions du corps, les 15 sortes de questions generales, les seuils des portes,
+  les sept ideaux. Aucun tour ne dit « ouvre tel autre ». Mais je sais ou mene chaque appetit : j'ai choisi ce que chaque tour mange.
+OU J'AI TRICHE, OU PRESQUE
+  - 84 tours a trouver au lieu d'une soixantaine. J'ai regle des chances, des seuils et des capacites a l'œil sur les graines 1 a 10.
+  - Les poids de FIXE sont la moyenne de NEE : FIXE est donc tres bon. C'est voulu, mais cela rapproche les deux.
+  - Avant le premier gel, j'ai vu quelques nombres sur les graines 1 et 2. Rien n'a change apres. Avant le second, j'ai vu P1 sur 1 a 10.
+  - La version 2 a ete choisie pour aider le noyau. Il echoue quand meme.
+  - P6 : je connais la cle de la version 1, je n'ai rien juge. LECTEUR.txt et version2/LECTEUR.txt sont tires au sort (deux tirages differents).
+    Des noms trahissent le pays (« chasse sur la glace »). P6 mesurera donc surtout la terre, pas le noyau.
+LIMITES
+  Un seul moteur, une seule nature. Si « manger » prenait moins de journees, l'ecart serait peut-etre plus grand ; la version 2 va dans ce sens,
+  et le verdict reste le meme. A force 5, les peuples de FIXE meurent : on ne peut plus comparer.
+
+MON AVIS FRANC : LE NOYAU TIENT-IL ?
+  Non, pas comme il est ecrit. Sa propre regle dit : « si P1 et P2 sont fausses, le noyau est faux ». Elles sont fausses deux fois.
+  Une nature vraie et des pays vraiment differents font deja presque tout le travail. Une liste fixe et courte de questions suffit pour cela.
+  A GARDER : la nature sans « ouvre tel autre » ; ce que chaque tour mange et laisse ; le poids local des questions (+15 a +37 % d'ecart de vie,
+    et moins de chutes que les questions nees : 5,6 % des peuples contre 9,4 % en version 2) ; la recherche pesee, jamais « la plus lourde ».
+  A GARDER POUR LE RECIT SEULEMENT : la phrase « cette reponse vous a pose cette question ». Elle explique bien. Elle ne cree pas la difference.
+  A JETER : l'idee que le monde invente sans fin tout seul. Ici, il s'endort vers l'an 3000. Il faut que le monde lui-meme change (climat,
+    voisins, manque, guerre) pour que de nouvelles questions fassent mal. Je ne l'ai pas essaye : c'est la prochaine chose a eprouver.

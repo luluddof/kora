@@ -1,0 +1,198 @@
+SECOND ESSAI : QU'EST-CE QUI EMPECHE L'HISTOIRE DE S'ENDORMIR ?        (2026-12-28 ; ecrit AVANT tout calcul)
+=====================================================================
+
+CE QUE LE PREMIER ESSAI A TRANCHE (moteur/RESULTATS.txt)
+  - « Chaque reponse pose la question d'apres » n'est PAS ce qui separe les pays. Le noyau est faux comme moteur. Il reste bon pour le recit.
+  - Ce qui separe les pays : une nature vraie, ce que chaque tour mange et laisse, et le POIDS local de chaque question. Entre deux pays, il reste 11 a 17
+    de ressemblance au-dela du hasard (les six modeles : 17 a 46). Ce mur-la est presque passe.
+  - Deux murs restent. L'HISTOIRE S'ENDORT : le dernier tiers donne 3 a 15 % des nouveautes du premier ; 18 a 26 reponses adoptees sur 84. Et LA MAIN DU
+    JOUEUR S'EFFACE : +33 % a l'an 1 000, +4 % a l'an 3 000.
+CE QUE J'AI VU DANS LE CODE : les douze peuples se VOIENT, mais ne se prennent jamais rien. Pas de terre disputee, pas de guerre, pas de peuple avale, pas de refugies.
+  Le ciel ne change pas. Rien n'est jamais perdu pour toujours. Une reponse « assez bonne » le reste donc toujours.
+
+L'IDEE A EPROUVER : « ASSEZ BON » NE DURE PAS
+  Une reponse suffit jusqu'a ce que quelque chose deplace la barre. Cinq choses peuvent la deplacer. On les allume UNE PAR UNE.
+  A. LE VOISIN. La terre d'un pays est partagee entre ses peuples. On commerce, on copie, on se bat, on absorbe, on fuit. Une arme ou un grenier meilleurs chez lui, et le
+     mien ne suffit plus.
+  B. LA TERRE QUI S'USE. Un filon, une foret, un sol s'epuisent et reviennent plus ou moins vite. Il faut aller plus profond, plus loin, ou changer.
+  C. LE CIEL. Des siecles plus secs, plus froids, plus humides ; des annees sans recolte.
+  D. LE DESIR. Ce que tout le monde a n'honore plus personne. « Compter pour les autres » demande toujours une chose rare, donc neuve.
+  E. LES LIEUX FERMES. Le fond de la mine, le large, la haute montagne, le grand froid : fermes sans une cle (de la force, de la chaleur, un signe, une coque). Derriere la porte,
+     d'autres matieres.
+LA GUERRE (la question que personne n'avait posee : que devient le savoir du vaincu ?)
+  - Une guerre a une CAUSE calculee : une question lourde ici, dont la reponse est sur la terre du voisin. Jamais un tirage au sort seul.
+  - Force = gens qui se battent x ce que leurs tours donnent x le lieu tenu. Se battre coute des bras et des vivres, au vainqueur aussi.
+  - LE SAVOIR EST DANS DES MAINS. Le vainqueur prend une part de la terre et des GENS : captifs et maries emmenent leurs tours. Les refugies portent les leurs chez les autres.
+    Ce que peu de mains tenaient peut disparaitre de la region. Le vaincu garde ses gestes, et parfois sa langue de travail et ses ideaux, a l'interieur du vainqueur.
+  - Un peuple trop grand, ou dont une partie porte tout et ne recoit rien, se partage en deux. Le nombre de peuples ne tombe donc pas a un.
+
+LES SEPT PREDICTIONS (comptees strictement ; point de depart = le temoin POIDS de la version 2, defauts connus corriges)
+  R1. Sans rien d'allume : nouveautes adoptees, dernier tiers / premier tiers de 6 000 ans : 0,15 au plus (on retrouve le premier essai).
+  R2. LE VOISIN seul : 0,35 au moins. Chacun des quatre autres seul : moins de 0,30. Tout allume : 0,50 au moins.
+  R3. Tout allume, an 3 000 et an 6 000 : la ressemblance entre pays, au-dela du hasard, reste sous 20. Mais le voisin seul la fait MONTER de 3 points au moins (on copie).
+  R4. La main qui lit, an 3 000, contre « personne » : +30 % au moins quand le voisin est allume (la terre prise le reste) ; +10 % au plus quand il est eteint. La main au
+      hasard : la moitie de ce gain au plus.
+  R5. Dans une conquete sur quatre au moins, le vainqueur prend dans les cent ans un tour venu des gens du vaincu, qu'il n'avait pas. Dans une sur dix au moins, un tour disparait
+      de la region.
+  R6. Sante, tout allume : 10 a 40 % des peuples perdent la moitie de leurs gens au moins une fois ; moins d'un monde sur dix finit avec moins de quatre peuples.
+  R7. Tout allume, le plus long silence (aucune nouveaute adoptee dans un pays) : 1 200 ans au plus dans la moitie des mondes.
+SI « TOUT ALLUME » NE PASSE PAS 0,50 (R2), L'IDEE EST FAUSSE : l'histoire ne reste pas eveillee par ses seuls malheurs, et il faut le dire.
+SECOND ESSAI : « ASSEZ BON NE DURE PAS ». CE QUE LE MOTEUR A DONNÉ. 28 décembre 2026.
+Rien n'entre dans le jeu. Règles et définitions figées avant la mesure : GEL.txt (à 14 h 54), copie dans gel/.
+
+LA RÉPONSE COURTE
+  L'idée est FAUSSE. Avec tous les malheurs allumés, l'histoire s'endort quand même : le dernier tiers a 8 % des nouveautés du premier. Il en fallait 50 %.
+  J'ai ensuite donné à l'idée le réglage le plus favorable que j'ai trouvé. Elle échoue encore : 24 %, et c'est même MOINS que sans aucun malheur (30 %).
+  Les malheurs frappent toutes les réponses de la même façon. Ils ne changent pas leur classement. La meilleure réponse reste la meilleure.
+  Le voisin est pourtant utile, mais pour autre chose : il fait venir plus de savoirs, et plus tôt ; il donne des guerres lisibles et une vraie place au joueur.
+
+MOTS. VOISIN : terre partagée et guerre. USURE : ce qu'on prend s'épuise. CIEL : climat et années sans récolte. DÉSIR : on veut le rare. LIEUX : des endroits fermés s'ouvrent.
+  Nouveauté : un tour que ce PAYS n'avait jamais pris (15 % d'une question chez un de ses peuples), ou une question nouvelle qui pèse 3 journées sur 100.
+  Un tour oublié puis repris n'est JAMAIS une nouveauté. Il est compté à part.
+  Première mesure : graines 301 à 320 (20 mondes, 21 variantes, 420 parties de 6 000 ans). Je n'ai pas fait 321 à 330, faute de temps.
+
+A. LES DÉFAUTS RÉPARÉS, ET CE QUE CELA CHANGE (graines 1 à 3)
+  Le tour le plus souvent retrouvé par un peuple : 22 fois, puis 7 (le pire cas : 32, puis 16). Lignes « trouvé » : 365, puis 75. Changements de matière : 9, puis 1.
+  La vraie cause du tour « retrouvé 15 à 30 fois sans servir » : une réponse neuve entrait avec moins de 0,6 % des gens, et le ménage du moteur l'effaçait aussitôt.
+  Un essai raté coûte au plus une journée par an. « Bras libres » ne naît plus tous les cinq ans.
+  Sur 20 mondes : dernier tiers / premier tiers passe de 0,04 à 0,06. Les réparations rendent l'histoire lisible. Elles ne la réveillent pas.
+
+B. LES SEPT PRÉDICTIONS (première mesure)
+  R1. Rien d'allumé : 0,15 au plus.               JUSTE. 0,06 (entre 0,05 et 0,07).
+  R2. VOISIN seul 0,35 ; tout allumé 0,50.         FAUX. VOISIN seul 0,07. Tout allumé 0,08 (entre 0,06 et 0,09). Les quatre autres sont bien sous 0,30 : 0,05 à 0,07.
+  R3. Tout allumé, ressemblance sous 20.           FAUX. 24,9 à l'an 3000 et 24,1 à l'an 6000. La seconde moitié est juste : le voisin seul la fait monter de 5,6 et 7,4 points.
+  R4. La main, an 3000.                            FAUX de peu. VOISIN allumé : +294 % (il fallait +30) : juste. VOISIN éteint : +16 % (il fallait 10 au plus) : faux.
+                                                   La main au hasard fait 44 % du gain (50 au plus) : juste.
+  R5. Le savoir du vaincu.                         FAUX (une moitié sur deux). Le vainqueur se sert d'un tour du vaincu dans 37,6 % des conquêtes (il fallait 25) : juste.
+                                                   Un tour disparaît de la région dans 2,4 % (il fallait 10) : faux. Sans conquête, c'est déjà 1,5 %.
+  R6. Santé, 10 à 40 % des peuples chutent.        FAUX selon ma définition figée : 71,9 %, car 70 % des peuples finissent avalés. À la lettre (perdre la moitié de ses gens) : 14,0 %, juste.
+                                                   Mondes à moins de quatre peuples : 0. Mais le moteur garde toujours un peuple par pays : cela ne prouve rien.
+  R7. Plus long silence, 1 200 ans au plus.        FAUX. 0 monde sur 20. Le pire pays d'un monde se tait 2 525 ans (médiane). Un pays ordinaire : 1 475 ans.
+  Bilan : une JUSTE, six FAUSSES. R2 est la prédiction qui décide : elle échoue de très loin.
+
+C. LE TABLEAU (première mesure). Nouveautés par pays et par tranche de 1 000 ans ; ressemblance entre pays au-delà du hasard ; chutes.
+  « Écart après 3000 » : nouveautés en plus que « rien », même graine contre même graine, avec l'intervalle.
+                     0-1  1-2  2-3  3-4  4-5  5-6 mille | rapport | écart après 3000      | repris après 3000 | ressemblance 3000 / 6000 | ont perdu la moitié / avalés
+    ancien moteur   21,2 18,0  5,3  1,5  0,8  0,5       |  0,04   |                       |  1,8              |  15,5 / 17,0             |   7 % /  0 %
+    rien            17,5 13,7  3,9  2,0  1,1  0,8       |  0,06   |                       |  2,1              |  13,9 / 14,8             |   3 % /  0 %
+    VOISIN          21,8 17,1  4,0  2,4  1,6  1,0       |  0,07   | +1,1 [+0,4 à +1,7]    |  4,7              |  19,5 / 22,2             |  13 % / 67 %
+    USURE           18,7 12,0  3,9  1,8  1,0  0,7       |  0,05   | -0,4 [-0,9 à -0,0]    |  2,5              |  16,5 / 16,7             |   2 % /  0 %
+    CIEL            16,2 15,0  4,7  2,4  1,4  0,8       |  0,07   | +0,7 [+0,1 à +1,2]    |  3,6              |  14,0 / 14,5             |   3 % /  0 %
+    DÉSIR           18,3 15,0  4,8  1,9  1,2  0,8       |  0,06   | -0,1 [-0,6 à +0,5]    |  2,1              |  15,1 / 16,1             |   2 % /  0 %
+    LIEUX           17,5 14,0  4,2  2,0  1,1  0,7       |  0,06   | -0,1 [-0,7 à +0,5]    |  2,1              |  13,6 / 16,0             |   3 % /  0 %
+    tout sauf V.    16,7 16,0  5,5  2,3  1,3  1,0       |  0,07   | +0,7 [+0,2 à +1,3]    |  3,9              |  18,2 / 16,4             |   2 % /  0 %
+    TOUT            19,7 21,0  4,8  3,0  2,0  1,1       |  0,08   | +2,1 [+1,5 à +2,7]    |  5,6              |  24,9 / 24,1             |  14 % / 70 %
+    témoin secoué   17,7 19,5  3,8  2,1  1,2  0,7       |  0,05   | +0,0 [-0,5 à +0,6]    |  4,2              |  23,3 / 25,2             |  27 % /  0 %
+    témoin au sort  20,1 21,2  5,5  3,2  2,3  1,7       |  0,10   | +3,2 [+2,6 à +3,8]    |  6,1              |  23,3 / 21,6             |  17 % / 41 %
+  Témoin secoué : rien d'allumé, mais autant de morts et de déplacés que « tout », chez n'importe qui.
+  Témoin au sort : tout allumé, autant de guerres aux mêmes dates, mais l'attaquant, la victime et le vainqueur sont tirés au sort.
+  Le classement des cinq interrupteurs est après la seconde mesure (D) : la première seule trompe.
+
+D. LA SEULE VERSION CORRIGÉE (graines 401 à 420). Voir version2/GEL.txt.
+  Une seule chose change : on cherche six fois moins souvent, pour que les pays n'aient pas tout pris avant l'an 2000. 10 variantes, 20 mondes, sans les mains.
+  Frapper deux ou trois fois plus fort était pire (rapport 0,04 et 0,03 sur les graines 1 à 6) : plus de chocs vident plus vite la réserve d'idées.
+                     0-1  1-2  2-3  3-4  4-5  5-6 mille | rapport | écart après 3000      | repris après 3000 | ressemblance 3000 / 6000 | ont perdu la moitié / avalés
+    rien             4,8  6,5  4,3  2,6  2,0  1,5       |  0,30   |                       |  0,5              |  25,7 / 19,7             |   2 % /  0 %
+    VOISIN           6,3 10,9  7,6  2,5  1,7  1,0       |  0,16   | -0,7 [-1,3 à -0,1]    |  1,7              |  24,7 / 23,4             |  19 % / 70 %
+    USURE            5,1  6,7  4,4  2,6  1,9  1,6       |  0,29   | +0,1 [-0,2 à +0,4]    |  0,8              |  27,3 / 23,4             |   3 % /  0 %
+    CIEL             4,5  6,4  4,5  2,8  2,0  1,4       |  0,32   | +0,3 [-0,2 à +0,8]    |  1,4              |  24,7 / 19,4             |   5 % /  0 %
+    DÉSIR            4,8  6,5  4,3  2,7  2,2  1,8       |  0,36   | +0,8 [+0,4 à +1,2]    |  0,4              |  24,8 / 19,4             |   2 % /  0 %
+    LIEUX            4,8  6,4  4,1  2,6  2,0  1,5       |  0,31   | +0,1 [-0,1 à +0,4]    |  0,6              |  25,2 / 20,1             |   2 % /  0 %
+    tout sauf V.     4,5  6,8  4,3  2,9  2,6  1,8       |  0,39   | +1,3 [+0,7 à +1,9]    |  0,9              |  28,0 / 23,8             |   4 % /  0 %
+    TOUT             6,3  9,6  8,7  3,6  2,4  1,5       |  0,24   | +1,6 [+0,8 à +2,3]    |  2,3              |  27,0 / 26,9             |  24 % / 74 %
+    témoin secoué    5,1 12,3  7,8  2,1  1,3  1,0       |  0,13   | -1,6 [-2,3 à -0,9]    |  4,0              |  27,6 / 26,9             |  56 % /  0 %
+    témoin au sort   7,1 10,3  8,0  4,4  2,7  1,7       |  0,25   | +2,9 [+1,9 à +3,8]    |  2,5              |  26,5 / 25,5             |  24 % / 51 %
+  R1 devient FAUX (0,30). R2 reste FAUX (VOISIN 0,16 ; TOUT 0,24 ; et CIEL, DÉSIR, LIEUX passent 0,30). R3 FAUX (27,0 et 26,9). R5 FAUX (20,7 % et 0,7 %).
+  R6 : 24,3 % à la lettre, 76,0 % avec les avalés. R7 FAUX (0 monde sur 20 ; 1 825 ans). R4 n'a pas été refait.
+  Leçon : le rapport monte de 0,06 à 0,30 par la seule lenteur, sans aucun malheur. Il mesure surtout la vitesse à laquelle on vide la réserve.
+  Le prix est lourd : 16 tours pris par pays en 6 000 ans au lieu de 32. Avec tout allumé, personne ne coule le métal, dans aucun des 20 mondes.
+  Une réserve, par honnêteté : si l'on compte les tours seuls, sans les questions, le rapport est plus haut (rien 0,48 ; TOUT 0,40 ; tout sauf VOISIN 0,65).
+  Même ainsi, TOUT reste sous 0,50 et sous « rien ». Les quatre autres ensemble étalent mieux les trouvailles que le VOISIN, mais sur 16 tours en 6 000 ans, pas un de plus que « rien ».
+
+  CLASSEMENT DES CINQ (les deux mesures ensemble)
+    1. VOISIN. 7 tours de plus par pays en 6 000 ans, dans les DEUX mesures. Mais ils arrivent tôt. À la fin, il aide un peu (+1,1) ou il nuit un peu (-0,7).
+    2. DÉSIR et CIEL. Un petit plus tardif, sûr dans une mesure sur deux seulement (DÉSIR -0,1 puis +0,8 ; CIEL +0,7 puis +0,3).
+    4. LIEUX. Zéro, deux fois.
+    5. USURE. Zéro ou un peu moins, et elle enlève 33 à 42 % des gens.
+    Aucun des cinq, seul, ne réveille l'histoire dans les deux mesures. Ensemble, ils font +2,1 puis +1,6 nouveautés par pays en 3 000 ans : c'est sûr, et c'est très peu.
+
+E. LES PIÈGES, UN PAR UN
+  1. Vraies nouveautés ? Oui dans mes nombres, car un tour repris est compté à part. Après l'an 3000, avec tout : 6,0 nouveautés et 5,6 reprises par pays.
+     Près de la moitié du mouvement tardif est donc du vieux qui revient.
+  2. Le bruit ? Secouer des gens au hasard ne réveille pas la fin : +0,0 puis -1,6 nouveauté, mais deux à huit fois plus de reprises. Le petit gain de « tout » n'est donc pas du bruit.
+     Attention pourtant. En 6 000 ans, secouer au hasard donne 5 puis 7 tours de plus par pays : presque autant que le VOISIN (7 et 7). Ce qui sert, c'est de mélanger les gens.
+     Et tirer les guerres au sort fait MIEUX que mes guerres calculées, dans les deux mesures (+1,1 puis +1,3 après l'an 3000). La cause de la guerre ne réveille rien.
+     Quand la force décide, le fort mange le faible, et le faible a peu à lui apprendre. Au sort, le vainqueur prend un tour du vaincu dans 58,9 % des cas, contre 37,6 %.
+  3. Des peuples qui meurent et recommencent ? C'est le plus gros piège. Compté peuple par peuple, « tout » donne 24,1 tours pris après l'an 3000, contre 5,4 sans rien.
+     On crierait victoire. Compté pays par pays, c'est 5,1 contre 3,3. Les quatre cinquièmes sont des peuples neufs, ou des voisins du même pays, qui refont le chemin.
+  4. La nature est-elle à sec ? Pas tout à fait. Par pays, sur 84 tours : 15 à 16 impossibles, 68 ou 69 possibles. Sans rien : 56 trouvés, 32 pris un jour. Avec tout : 68 et 42.
+     Restent 27 tours possibles et jamais pris. Pourquoi ? À l'an 6000, avec tout (pourquoi.py, 4 mondes), les 84 tours se rangent ainsi : 17 ou 18 en service, 17 impossibles ici,
+     31 moins bons que ce qu'on fait déjà, 11 qui attendent une capacité (surtout « assez dur »), 2 à peine meilleurs, et 5 ou 6 seulement nettement meilleurs.
+     Le puits n'est pas vide : il est presque inutile d'y puiser.
+     Jamais pris nulle part avec tout : outres huilées, char à roues, rail, arbalète, chaîne de port. Presque jamais : machine à feu, bateau à voile, rang serré, pierre et chaux.
+  5. Même graine, même partie ? Oui. Trois parties de 6 000 ans, deux processus, deux semences : identiques. Vérifié aussi pour la version corrigée. Sans rien d'allumé ni réparé, on retrouve l'ancien moteur au nombre près.
+
+F. LA MARQUE DU JOUEUR (une seule main dans le monde). Part des journées du monde qui changent, contre « une personne de plus au départ » (le bruit).
+                 an 3000 : main / bruit      an 6000 : main / bruit      gens de son peuple, an 3000 : main (bruit)     an 6000
+    rien         19,5 / 9,8  (18 mondes/20)  18,6 / 12,4 (16/20)         +17 % (+7 %)                                    0 % (-6 %)
+    VOISIN       25,2 / 20,6 (15/20)         22,7 / 22,2 (13/20)         +255 % (+4 %)                                   +216 % (-4 %)
+    tout         19,9 / 17,2 (14/20)         22,3 / 19,7 (17/20)         +259 % (+18 %)                                  +285 % (+24 %)
+  Dans SON pays, avec tout : 26,6 contre 23,5 à l'an 3000 ; 29,3 contre 23,8 à l'an 6000.
+  Le joueur existe par la terre qu'il garde et par son peuple qui vit : avec le voisin, 97 peuples tenus sur 120 vivent à l'an 3000, contre 35 sans la main (six mains par monde).
+  Mais ce que le monde FAIT ne porte presque pas sa trace. Avec le voisin, une seule personne de plus au départ change le monde presque autant que lui : 20,6 contre 25,2, puis 22,2 contre 22,7. À l'an 6000, sa trace ne dépasse plus le bruit.
+
+G. TROIS HISTOIRES VRAIES (tout allumé). Toutes les trois sont CHOISIES, dans 6 mondes gardés en entier. Je dis à chaque fois si le cas est rare.
+  1. LE VAINCU NOURRIT LE VAINQUEUR. Graine 304, l'archipel. Le peuple 20 vit de parcs à marée et de filets. La terre lui manque : 19 journées perdues par an.
+     En 1175 il attaque le peuple 6, deux fois plus nombreux que lui, et prend 42 % de sa terre. 8 600 vaincus restent chez lui. Il ne savait rien de leurs champs flottants.
+     Vingt-cinq ans après, les jardins sur radeaux prennent 17 % de ses journées, et il est gouverné à tour de rôle, comme les vaincus. L'écrit, lui, se perd la même année : trop peu de mains. Il le retrouve en 1490.
+     Il passe de 17 000 à 72 000 personnes en 1500. En l'an 6000, il vit encore de ces jardins (27 % des journées).
+     RARE à ce point : un tour du vaincu prend 10 % des journées trois cents ans après dans 4 % des conquêtes ; 3 % des journées dans 17 %.
+  2. LE FEU LAISSÉ DERRIÈRE. Graine 301, la steppe. En 2675, 5 200 personnes descendent des hautes terres (le peuple 59). Elles apportent le four et les champs sous verre.
+     Dans l'herbe, le troupeau nourrit mieux : 33 % des journées en 2750, 54 % en 3000. Plus personne n'a besoin d'un grand feu. Le four s'éteint. Ce peuple n'y reviendra jamais.
+     Les champs sous verre partent avec lui, puis les jarres scellées (oubliées en 3475). Des vaincus lui rapportent un four soufflé en 2925 : oublié en 3125.
+     Sur le moment, il ne perd rien : avec les terres de deux voisins, il passe de 15 000 à 44 000 personnes.
+     En 4825 il avale un peuple venu de la forêt, qui sait couler le métal et labourer avec des bêtes. Son feu n'est plus assez chaud. Il ne s'en sert pas une seule fois.
+     PEU COURANT : perdre un tour est banal, mais une capacité qui tombe et emporte au moins deux tours, je l'ai vu cinq fois dans six mondes.
+  3. LA STEPPE SE RÉVEILLE. Même monde. De 3225 à 4825, aucune nouveauté dans la steppe : 1 600 ans. On mène des troupeaux et on se bat pour l'herbe.
+     En 4800 le peuple 3 de la forêt (190 000 personnes) prend 37 % des terres du peuple 59. Un peuple neuf de 9 400 personnes y naît, moitié colons, moitié vaincus.
+     Il a le métal et la charrue. Vingt-cinq ans après, deux peuples de la steppe l'avalent. Le peuple 53 leur prend des gens en 4850. Lui avait gardé un grand feu :
+     il laboure, puis il forge en 4860, le premier de la steppe.
+     Puis tout se rendort : une seule nouveauté ensuite (5225), et la forêt avale le peuple 53 en 5350. Le réveil a duré cinquante ans.
+     La cause est RARE : sur 89 longs silences finis (900 ans ou plus), 8 % finissent dans les cinquante ans après une conquête entre deux pays. C'est quatre fois plus que le
+     hasard (2 %), mais c'est peu. 21 % finissent par un tour venu avec des gens (captifs, mariés, réfugiés). Les autres finissent sans événement à raconter.
+     La suite est TYPIQUE : dans 70 % des réveils, il n'y a qu'UNE nouveauté en trois cents ans. Et 57 pays sur 120 dorment encore à la fin.
+
+H. HUIT HISTOIRES LUES EN ENTIER : ce qui est bête, faux, ennuyeux
+  Lues : graine 1 (forêt), 2 (grand nord, archipel), 301 (steppe), 302 (grand nord), 304 (archipel), 305 (fleuve sec), 306 (hautes terres).
+  BIEN. Les guerres se lisent : une cause, un prix, des captifs. Les colonies aussi. Les mille cinq cents premières années sont riches et différentes d'un pays à l'autre.
+  ENNUYEUX. Après l'an 2500, il n'y a presque plus que « années sans récolte », « oublié » et « attaque ratée ». Dans la graine 304, le peuple 20 n'a qu'une réponse neuve (saler) après l'an 2130.
+  ENNUYEUX. La cause d'une guerre est « de la terre » 92 fois sur 100. « Trop nombreux pour s'entendre » revient tel quel à chaque partage.
+  BÊTE. On « oublie » vingt tours que l'on n'a jamais pratiqués : ils sont venus avec des captifs. Après l'an 3000, « oublié » fait plus d'une ligne sur trois (1 788 sur 4 926).
+  BÊTE. La steppe (peuple 59) est pillée huit fois par la même forêt entre 5300 et 5950. Elle ne change rien à sa défense : la sienne est déjà « la meilleure ».
+  FAUX. Un peuple des hautes terres a des leviers « en acier » en 2615 sans avoir jamais forgé (un voisin en a, donc lui aussi), et revient au lin treize siècles après.
+  FAUX. Un lieu s'ouvre et se referme (« le sec » : 4875, 4925, 5050, 5100) comme une porte qui bat.
+  FAUX. Un peuple du grand nord apprend à forger en 4375 et l'oublie en 4500. Le récit ne dit pas pourquoi.
+
+I. CE QUI EST ÉCRIT À LA MAIN
+  Les 101 tours et leurs nombres, les 22 questions générales, les 6 pays, la table des 9 lieux fermés (ce qu'il faut pour entrer, ce qu'il y a derrière), les durées de l'usure
+  (filon 1 500 ans, sol 400 ans), la part de terre prise, 65 % des vaincus qui restent, le seuil d'une guerre (9 journées), quatre peuples au plus par pays.
+
+J. OÙ J'AI TRICHÉ, OU PRESQUE
+  Le plafond de quatre peuples par pays fait la bonne santé de R6. Un pays ne peut pas se vider : le dernier peuple n'est jamais avalé par un peuple d'un autre pays sans qu'une
+  colonie y naisse. La dose de la version corrigée a été choisie en regardant R2 sur les graines 1 à 6, et non la santé : c'est contraire à la règle, c'est écrit dans le gel,
+  et je l'ai fait dans le sens de l'idée. La « main qui lit » voit les nombres du moteur : aucun joueur ne lit aussi bien. J'ai vu la longueur de deux nombres avant le gel.
+
+K. CE QUI EST RATÉ
+  La guerre a une seule vraie cause, la terre. L'herbe compte pour 8 %. Le métal, le sel, la chose rare : jamais.
+  Le voisin rapproche les pays (+7 points à l'an 6000 dans la première mesure, +4 dans la seconde) : la conquête copie. Il efface une part des différences qui font l'intérêt du jeu.
+  L'usure ne pousse pas à inventer : elle rend seulement tout le monde plus pauvre. Trois tours naissent et meurent encore 13 à 16 fois (culte commun, tour à archet, bêtes attelées).
+
+L. MON AVIS FRANC
+  Qu'est-ce qui garde l'histoire éveillée ? Rien ici. Le plus utile est le mélange des gens : des captifs, des mariés, des réfugiés arrivent avec un savoir que le pays n'a pas.
+  Un long silence finit quatre fois plus souvent juste après une conquête entre deux pays. Mais cela arrive trop peu, et surtout cela vide la réserve plus tôt.
+  Qu'est-ce qui ne sert à rien pour l'éveil ? LIEUX, USURE, et la cause calculée des guerres. CIEL donne des drames, pas d'idées. DÉSIR mérite un doute, pas plus.
+  Pourquoi l'idée échoue : « assez bon » dure, parce que rien ne rend MAUVAISE une bonne réponse à elle seule. La sécheresse frappe le champ, le troupeau et le filet ensemble,
+  puis elle s'en va. On reprend alors une vieille réponse. Pour faire du neuf, il faudrait que la réponse gagnante crée elle-même ce qui la défait (son succès fait son problème),
+  et que la solution ouvre des réponses qui n'existaient pas avant. Avec une liste fermée de 101 tours, un pays finit toujours par avoir pris ce qui lui va.
+  Je déconseille un troisième réglage des malheurs. Ce qui mérite d'entrer un jour dans le jeu, c'est le savoir porté par des mains : captifs, mariés, réfugiés, colons.
+  Il fait de bonnes histoires et il donne sa place au joueur, même s'il ne tient pas l'histoire éveillée.

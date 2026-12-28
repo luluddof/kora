@@ -1,0 +1,247 @@
+LES GESTES QUI VOYAGENT
+=======================
+(les nombres marques * sortent de verif.py, dans ce dossier ; les sources et ce qui est discute : SOURCES.txt ; les pistes ecartees : PISTES.txt)
+
+A. L'IDEE
+---------
+Tout ce que les hommes savent est fait d'une seule piece : UN GESTE, sur UNE CHOSE, tenu par DES GENS, pour UNE RAISON.
+Cuire un pot, lever un impot, prier la pluie : la meme piece ; seule change la chose (une matiere, des gens, ou le monde qu'on ne voit pas).
+On invente quand un geste qu'on fait tous les jours voyage vers une chose qui lui ressemble, a tort ou a raison ; la chose, elle, repond toujours vrai.
+Quand un geste remplit la vie de beaucoup de gens, il quitte son metier : ils s'en servent pour dire comment est le monde et ce qui est juste. C'est un ideal.
+L'ideal ouvre ou ferme la route aux gestes suivants, et un jour les gestes voyagent des mains vers les machines, qui gardent pour toujours nos vieux ideaux.
+
+B. DE QUOI C'EST FAIT
+---------------------
+B1. LA PIECE : L'HABITUDE. Sept cases et trois nombres. Outil, metier, loi, rite et ideal ont exactement ces cases-la.
+   GESTE (un des 21) | CHOSE | MOYEN (outil et force ; l'outil est lui-meme le fruit d'une autre habitude) | GENS (quel corps de metier)
+   PLI (comment ce travail range les gens) | PART (qui garde quoi) | RAISON (« cette chose est comme celle-la »)
+   Nombres : porteurs (combien savent la refaire), maitrise (0 a 5), fruit (ce qu'elle donne, compte par la reponse de la chose).
+   Elle se lit comme une phrase, ecrite toute seule : « Les potiers CUISENT la pierre verte au four, parce qu'elle est comme l'argile. »
+   « Le maitre de l'eau COMPTE le grain de chacun avec des jetons, parce que l'eau est a tous ; il en garde un dixieme. »
+
+B2. LES 21 GESTES (ecrits a la main ; la liste est fermee, comme les blocs de Minecraft ; ce qu'on en fait ne l'est pas).
+   De la main  : PRENDRE, COUPER, FACONNER, LIER, MELANGER, EMPILER, GARDER.
+   De la force : CHAUFFER, TENDRE, TOURNER, CONDUIRE, FAIRE POUSSER, EQUILIBRER, ENCHAINER (mettre bout a bout).
+   Du signe    : TRIER, MOULER (faire pareil), MARQUER, COMPTER, MONTRER, ECHANGER, CONFIER (faire faire par un autre, ou par une chose).
+   Chaque geste a TROIS vies. Exemples :
+     geste         sur une matiere            sur des gens                     sur le monde (la phrase d'un ideal)
+     MOULER        brique, sceau, monnaie     ecole, exercice en rang          « tous du meme moule » : tous egaux
+     CONDUIRE      betail, eau, voile         commander                        « un seul berger » : un seul dieu, un seul roi
+     EMPILER       mur, digue                 etages, chefs de chefs           « demain se pose sur hier » : le progres
+     CHAUFFER      cuire, fondre, tremper     l'epreuve, l'initiation          « un homme se juge au feu, comme une lame » : l'honneur
+     FACONNER      poterie, houe, forge       former un apprenti               « ce que mes mains ont fait est a moi » : la terre a qui la travaille
+     TOURNER       roue, meule, fuseau        chacun son tour                  « tout revient » : le temps en rond
+     EQUILIBRER    levier, balance            juge, contre-pouvoir             « la juste mesure »
+   Contraires (11, ecrits) : prendre/echanger, faconner/garder (mon outil / l'outil du maitre), melanger/trier, mouler/trier, chauffer/mouler (l'epreuve / la copie),
+   empiler/tourner, garder/montrer, conduire/lier (un chef / entre nous), conduire/equilibrer, conduire/faire pousser, enchainer/faire pousser.
+   Cousins (6) : faconner/lier, conduire/garder, mouler/compter, echanger/montrer, trier/garder, empiler/enchainer.
+
+B3. LES CHOSES.
+   Matieres : 70 au depart, 12 nombres de 0 a 10. Cinq SE VOIENT (dur, souple, lourd, fin, coulant), sept sont CACHES (degre ou elle change, durete
+   apres le feu, ressort, etanche, grain, force enfermee, laisse passer la force). Tout ce qu'on fabrique est une chose neuve, aux nombres CALCULES.
+   Gens : un groupe a cinq nombres (combien, entente, besoin des autres, colere, instruction). Eux aussi REPONDENT.
+   Le monde (ciel, morts, avenir) n'a aucun nombre et ne repond JAMAIS. Voila pourquoi une croyance fausse peut durer : rien ne la dement. Son seul effet est
+   sur ceux qui y croient (entente +), et parfois sur ce qu'elle leur fait faire ensemble (temples de l'eau de Bali : le rite regle les ecluses).
+   Le fruit d'une habitude se compte en 12 BESOINS : manger, s'abriter, se vetir, couper, porter, frapper, se proteger, garder, avoir de la force, se souvenir, s'accorder, esperer.
+
+B4. OU LA MATIERE ENTRE : QUATRE PORTES, ET AUCUNE AUTRE.
+   1. PRESENCE : la chose est sur la carte, ou s'achete. Pas d'etain, pas de bronze.  2. REPONSE : la formule du geste lit les nombres de la chose.
+   3. FORCE : le travail demande tant de mains (bras, betes, eau, feu) ; on les a ou non.  4. USURE : la foret, la veine, la terre baissent quand on s'en sert.
+   REGLE DURE : aucun ideal, aucune loi, aucun prestige ne change un nombre d'une matiere. Les gens decident QUI essaie, COMBIEN et POUR QUI ; la chose dit OUI, NON, TANT.
+
+B5. LES REPONSES (42 formules ecrites a la main : 21 sur les matieres, 21 sur les gens). Modeles :
+   CHAUFFER : si le feu (foyer 3, four 6, four souffle 8, haut four 10) atteint le degre cache, la chose change et prend sa durete d'apres-feu ; deux degres de trop, gatee.
+   MELANGER : durete = la plus dure des deux + 3 si leurs grains different de 2, + 1 si de 1 ou 3, sinon - 1. TENDRE : force = ressort x longueur, sous la limite de casse.
+   ENCHAINER : le tout vaut le PLUS FAIBLE des maillons. CONFIER : il faut une maitrise de 4 (on sait dire le geste pas a pas) et une force reguliere.
+   CONDUIRE des gens : on obtient les mains ensemble ; COMPTER des gens : impot juste, colere + 1. Pour toute regle sur des gens :
+   contentement = ce qu'elle leur rend - ce qu'elle leur prend, + ou - l'accord avec leurs ideaux. En dessous de 0, la colere monte ; colere x entente > 30 : revolte.
+
+B6. LA REGLE UNIQUE : LE VOYAGE. Chaque annee, un geste voyage avec la chance :
+        ESSAIS  x  HABITUDE  x  RESSEMBLANCE  x  MANQUE  x  PASSAGE        (les quatre derniers entre 0 et 1)
+     voyage                   HABITUDE                RESSEMBLANCE                      MANQUE                          PASSAGE
+     chose -> autre chose     heures passees a ce     la chose neuve ressemble a        le maillon qui coute le plus :  les corps qui gagnent contre
+      (INVENTER)              geste, x maitrise       l'ancienne, a l'oeil ou mesuree   sa part du prix x prix des bras ceux qui perdent, et les ideaux
+     main -> main             on le voit faire        on a deja un metier voisin        idem                            secret, droit d'apprendre
+      (APPRENDRE)             (contact, distance)
+     matiere -> gens          le geste du corps       le travail demande des mains      desordre, part a defendre       les autres corps cedent ou non
+      (LA LOI)                qui a la prise          ensemble comme lui
+     metier -> monde          part de la vie passee   le malheur ou l'etonnement        ce que personne n'explique :    ceux qui parlent au nom de tous
+      (L'IDEAL)               a ce geste              ressemble a ce geste              secheresse, injustice, etranger
+     main -> machine          maitrise 4 ou 5         geste regulier                    bras chers ou absents           le metier concerne
+      (CONFIER)
+   Puis la chose repond (B5). Puis on GARDE l'habitude si ceux qui decident y gagnent. C'est tout.
+   PASSAGE = r / (1 + r), avec r = (prise des gagnants x gain + peur du voisin / 2) / (1,5 x prise des perdants x perte) x 2^(4 x accord).
+   (0,02 ajoute en haut et en bas.) En mots : perdre crie une fois et demie plus fort que gagner, et 25 points d'accord doublent le rapport. Moins de 0,20 : defendu. 0,20 a 0,50 : cache, ou parti a l'etranger.
+
+B7. LA PRISE (le pouvoir). Des qu'une habitude a 30 porteurs ou garde 3 % des richesses, elle fait un CORPS (3 a 10 par pays).
+   PRISE = ce qui s'arrete s'il s'arrete x mal a le remplacer x entente. Ecluses 0,42 ; mineurs 0,24 ; esclaves 0,015 (tout s'arreterait, mais l'entente leur est
+   interdite) *. Qui a la plus grande prise gouverne, et fait aux gens le geste qu'il fait chaque jour : l'Etat des bergers CONDUIT, celui des marchands ECHANGE, celui des scribes TRIE.
+
+B8. LE PLI : LA CHARNIERE ENTRE L'OUTIL ET L'IDEAL. Toute technique range les gens d'une certaine facon. On le CALCULE, avec huit petites regles :
+   20 mains ensemble ou plus -> CONDUIRE (il faut un chef) ; entraide a tour de role -> LIER ; long a apprendre et peu de gens le savent -> TRIER ;
+   outil qui vaut plus d'un an de travail -> GARDER (un maitre et des ouvriers) ; seul avec son outil et il fabrique -> FACONNER ; pieces pareilles -> MOULER ;
+   vendu loin -> ECHANGER ; la force n'est plus celle des bras -> CONFIER.
+   Le meme moulin peut avoir plusieurs plis : « du seigneur » (GARDER, CONDUIRE) ou « a tour de role » (LIER). Un ideal dit rarement non a la roue : il dit A QUI EST LA ROUE.
+
+B9. L'IDEAL : un geste qui a quitte son metier, avec une force F de 0 a 100 (la part des gens qui y croient). Un pays en a 3 a 6 vivants.
+   Il nait au moment d'un malheur ou d'un etonnement que personne n'explique. Le geste : le plus present dans la vie. La cible : le malheur la donne
+   (injustice -> LES GENS ; faim -> LA TERRE ; ciel -> LE MONDE ; un vieux qui a vu la vie changer deux fois -> LE TEMPS ; etrangers, machines -> LES AUTRES).
+   Chaque annee, F fait 3 % du chemin (10 % l'annee d'un grand malheur) vers : 40 x VIE + 25 x INTERET + 35 x TRANSMISSION, ou
+     VIE = 2,5 x la part des heures passees a ce geste ou sous ce pli (1 au plus) ; INTERET = part du pouvoir tenue par ceux qu'il arrange ;
+     TRANSMISSION = va lentement (2 % par an) vers : rite 0,4, temple 0,8, ecole et livre 0,9, si l'ideal est deja fort.
+   L'accord d'une habitude avec un ideal : + F si son geste OU un de ses plis est le meme, - F si c'est le contraire, + F/2 si c'est un cousin, 0 sinon (le pli le plus fort compte).
+   Il agit a DEUX endroits seulement : le PASSAGE, et la DIRECTION des essais (on essaie d'abord dans le sens de ce qu'on croit : essais de ce geste x (1 + F/50)).
+   21 gestes x 5 cibles = 105 phrases ecrites d'avance ; deux ideaux forts peuvent se MELANGER (« un seul berger » + « tous du meme moule » : tous egaux devant un seul dieu).
+
+B10. LA RAISON, VRAIE OU FAUSSE. A l'oeil, on compare les nombres qui se voient ; seule la mesure montre les nombres caches. Sur 100 essais * : au hasard 8 reussissent,
+   a l'oeil 22, mesures 30. Et sur les essais rates « a l'oeil », 11 sur 100 donnent AUTRE CHOSE d'utile. Une raison fausse fait donc essayer ; la matiere corrige.
+   (Carnot a trouve une loi juste des machines a feu avec une idee fausse de la chaleur.) Mais une raison bien transmise ferme aussi : hors d'elle, essais x 0,5.
+
+B11. INVENTER LA MANIERE D'INVENTER. ESSAIS = quatre questions, et chaque reponse vient d'une habitude deja la :
+   Qui essaie ? par accident x1, un maitre x3, des gens payes pour cela x30, des machines x1000. Garde-t-on les rates ? de tete x1, ecrits x2, classes x4.
+   Mesure-t-on ? non x1, oui x2 et l'on voit les nombres caches. Montre-t-on ? secret x1, publie x racine du nombre de peuples qui lisent.
+   Atelier, ecole, science, laboratoire ne sont donc pas des paliers : ce sont des combinaisons, et un pays peut avoir l'une sans l'autre (mesurer en secret ; payer sans ecrire).
+
+B12. GENERATIONS, OUBLI. La maitrise monte d'un cran a chaque fois que le travail deja fait est multiplie par 4. A chaque cran le jeu dit CE QUI COINCE (le nombre le plus faible).
+   Une NOUVELLE GENERATION est un petit voyage qui remplace le maillon qui coince. A maitrise 4, le geste peut partir vers un autre metier (x2) ou vers une machine.
+   Une habitude de difficulte D (0 a 14) demande 2^D porteurs, voisins compris ; 4 fois moins si elle est ecrite. En dessous, la maitrise baisse jusqu'a 0 et il ne reste que l'objet.
+
+B13. LES MACHINES ET LA DISTANCE. Une machine est une chose a qui l'on a confie un geste. Elle fait un corps, avec sa prise. Ses ideaux sont GELES au jour de sa construction.
+   On peut confier tous les gestes, meme COMPTER, TRIER, ESSAYER, CONFIER. Un savoir sans porteur humain est ORPHELIN : parfait tant que la machine tourne, perdu le jour ou elle s'arrete.
+   Contact entre deux mondes = 1 / (1 + annees de message). Il regle le voyage de main a main, et la derive des ideaux.
+
+B14. LE JOUEUR ne choisit jamais une technique. Il a trois COUPS DE MAIN par saison, toujours sur des gens : REUNIR deux metiers (ils se voient travailler : habitude x5),
+   PROMETTRE un prix (manque + 0,3), DONNER ou RETIRER UN DROIT a un corps (passage), FAIRE APPRENDRE (porteurs), REPETER une phrase deja nee chez lui (transmission).
+   Il ne peut faire aux gens que les gestes que son peuple connait : personne ne recense dans un pays qui ne compte pas. Les autres peuples suivent la meme regle, sans lui.
+
+ECRIT A LA MAIN : 21 gestes, 42 formules, 70 matieres x 12 nombres, 12 besoins, 11 contraires, 6 cousins, 8 regles de pli, 105 phrases, 200 noms d'usage (« arc », « moulin ») qui ne sont
+que des etiquettes. CALCULE : quelles techniques, lois et ideaux existent, dans quel ordre, chez qui, sous quelle forme, qui gouverne, ce qui se perd.
+COUT : 40 essais par peuple et par an, etales sur 12 mois ; 40 peuples = 133 essais par mois = 1 a 2 millisecondes * (les essais seuls ; corps et ideaux non mesures).
+
+C. POURQUOI C'EST UNIVERSEL
+---------------------------
+La regle ne nomme ni matiere, ni epoque, ni homme : un geste, une chose, un porteur, une raison. LES AGES SE CALCULENT : l'age d'un pays, c'est celui des quatre nombres qui est
+le plus petit. D'abord l'HABITUDE (trop peu de mains). Puis la RESSEMBLANCE (on n'a que ses yeux). Puis le MANQUE (on saurait, mais les bras ne coutent rien). Enfin le PASSAGE :
+tout est possible, et la question n'est plus « peut-on ? » mais « qui l'accepte ? ». Le joueur vit quatre jeux differents avec une seule regle, et l'ordre peut changer.
+Cela cesse d'etre vrai : avant la parole (on imite sans raison : la case RAISON est vide) ; et si une machine ecrivait elle-meme ses ideaux, il faudrait lui donner une vie
+et des heures comme a un peuple : la regle marche encore, mais je ne sais pas si elle veut encore dire quelque chose.
+
+D. LES DOUZE EPREUVES
+---------------------
+A savoir avant de lire : les nombres d'ENTREE (heures, prises, ressemblances, manques) sont estimes par moi, a la main ; seul ce qui en sort (*) est calcule. Aucun monde entier n'a tourne.
+1. L'ARC. Manque : frapper de loin. TENDRE sur du bois, LIER une corde. Une branche : ressort 3 x 1,1 m = 3,3. Ce qui coince differe selon la vie :
+   Foret, gens a pied : ce qui coince est la longueur. Bois au ressort 6, taille a hauteur d'homme (1,9 m) : 11,4. Dix ans d'exercice, mais le dimanche et pour tous : l'arc long.
+   Steppe, a cheval : 1,2 m au plus, et le bois du pays vaut 3 : cela plafonne a 3,6. Mais ils passent 25 heures sur 100 a LIER (selles, tentes) : LIER voyage vers la corne et
+   le tendon, ressort 10 x 1,1 = 11. C'est l'arc compose. Ville de metiers : le bois va bien, c'est l'HOMME qui coince (pas dix ans a donner). On CONFIE « tenir la corde » a un
+   cran : ressort 22 x 0,7 = 15, trois semaines pour apprendre, un coup quand l'arc en tire six. C'est l'arbalete. Trois reponses, parce que trois maillons faibles. PASSE
+2. DU FOUR AU METAL. Le four (6) est la pour les pots. A l'oeil, la pierre verte ressemble a un pigment : les potiers la cuisent. A 6, rien de bon. Le souffle (voyage de CONDUIRE :
+   mener l'air comme l'eau) donne 8 : le cuivre coule (degre 7), durete 3. Raison donnee : « la pierre murit au feu comme le pot ». Fausse, et utile. MELANGER vient des potiers
+   (terre et sable) : avec l'etain, grains 4 et 6, ecart de 2, durete 6 : le bronze. Fer : pateux a 8, durete 5, MOINS bon que le bronze ; il gagne parce que sa pierre est partout.
+   SANS ETAIN : la porte 1 est fermee, quoi qu'on croie. Cuivre martele (4), ou etain de tres loin : le corps des marchands prend une prise de 0,3 et gouverne. Le fer y vient PLUS TOT,
+   car le manque est plus grand. SANS METAL : le feu continue vers la ceramique dure et le verre, LIER vers les fibres collees. Ni mineurs ni forgerons : deux corps de moins, un autre Etat. PASSE
+3. LES SIGNES. Greniers communs : COMPTER avec des cailloux. MOULER (le sceau) voyage vers eux : on presse le caillou dans l'argile, la trace le remplace, on ecrit. Pli : dix ans a
+   apprendre, peu de gens, donc TRIER : les scribes font corps (prise 0,25) et l'Etat se met a ranger les gens. Imprimer = MOULER qui voyage vers la lettre. Passage * : 0,11 la ou les scribes
+   tiennent (« des taches sur du papier »), 0,46 si le voisin imprime, 0,82 dans une ville de briques ou l'on croit « tous du meme moule ». Reseaux = CONDUIRE les signes, par relais,
+   miroirs ou fil selon la matiere. Machines : des salles de calculateurs font le meme petit geste (maitrise 5, bras chers), ENCHAINER vient de l'atelier et du tissage a cartes : on confie.
+   Le passage au fil demande une matiere qui « laisse passer la force » : je l'ai prevue dans les 12 nombres, le jeu ne la decouvre pas seul. PASSE, un peu BOITE sur les reseaux
+4. L'EAU ET LE POUVOIR. Conduire l'eau demande 200 mains ensemble : pli CONDUIRE. Les maitres de l'ecluse prennent 0,75 x 0,8 x 0,7 = 0,42 de prise * : ils gouvernent. Le ciel s'explique
+   par « un seul berger », F = 75 vers l'an 150 *. Le sel monte d'un quart de point par an (porte 4). Vers l'an 120 la recolte baisse ; elle perd 45 % en 300 ans, la prise tombe a 0,20 *
+   et les marchands la depassent. Mais F est encore a 65 * : l'ideal DIRIGE les essais, donc on conduit PLUS d'eau, et la terre empire. Les bergers des bords, qui changent de pature, ont
+   une autre image (TOURNER : « chacun son tour, meme la terre ») ; si le joueur les REUNIT aux paysans, la jachere voyage. Sinon la vallee se vide. PASSE
+5. LA POUDRE. CHAUFFER une chose a la force enfermee 5 : elle part d'un coup. La suite depend de ce que les mains savent et du manque. *
+   Forts et fondeurs : MOULER de grosses cloches est une habitude, prendre un fort est le manque (0,7), le voisin fait peur : passage 0,60, trois ans d'attente. Le tube coute dix ans de
+   travail : pli GARDER ; seul le roi le paie ; les seigneurs des forts perdent leur prise ; les murs deviennent bas et epais. Une arme qui fait un Etat.
+   Iles sans metal : le bambou et la terre cuite tiennent 2 sur 5 : le tube dit NON. Mais on CONDUIT des bateaux et l'on LIE des cordes : lancer un filin d'un pont a l'autre, parler
+   d'ile en ile la nuit. Quatre ans. Chaque bateau peut le faire, donc aucun roi n'y gagne : une technique de marins, qui unit les iles sans les soumettre.
+   Empire en paix : le manque de frapper vaut 0,05, les gardes perdraient leur rang : passage 0,16, 620 ans d'attente. La fete, elle, vient en 3 ans : un corps du palais,
+   puis « couper la roche » sur les canaux. Le jour ou un voisin arme parait, la peur monte, l'attente tombe a quelques annees, et la question est de savoir s'il les a. PASSE
+6. LA VAPEUR. Le jouet du temple : essais 4, habitude 0,02 (trente pretres), ressemblance 0,2 (une boule qui tourne ne ressemble pas a une pompe), manque 0,10 (les bras ne coutent rien),
+   passage 0,15 (secret). Attente : 4 200 ans *. Et la matiere aussi dit non : au metal de maitrise 2, la machine rend 1 main pour 3 mains de bucherons. Rien pendant 1 500 ans : 7 chances sur 10.
+   La mine noyee : fondeurs et pompes sur place, la pompe a deja la forme, manque 0,80 (le puits ferme sinon), le combustible est au bord du trou, passage 0,8. Attente : 3 ans *. Meme regle. PASSE
+7. L'OUBLI. * Feu porte (D 3, 8 porteurs) : tient a 300 isoles, perdu en 240 ans a 60. Aiguille d'os (D 5, 32 porteurs, une personne sur vingt la fait) et bateau de mer (D 6, 64) :
+   perdus en un siecle a 300 isoles ; gardes si trois iles voisines se parlent. Beton de l'empire (D 9, 512 porteurs) : il faut l'Etat qui commande, la cendre qui vient d'un seul port et
+   les equipes. L'Etat tombe, 60 macons restent : perdu en 56 ans, 93 avec un livre. Le livre ne suffit pas, il rend le retour cinq fois plus rapide mille ans plus tard.
+   Survit ce que chaque maison fait (pain, charrue, chaux), ce qu'un rite repete, et les IDEAUX : la ville est morte, on se croit encore son heritier. PASSE (les D sont ecrits a la main)
+8. LA FILIERE. Mille personnes dans le tissu : 800 filent, 200 tissent. Une filiere est une chaine d'habitudes ; le manque va au maillon qui coute le plus. *
+   Bras chers. An 5 : la navette double le tisserand. Elle change le MOYEN de tisser : meme tissu, 200 -> 131 tisserands, paie 0,46, premiere revolte (an 20). Filer coute maintenant 89 % du prix : tous les
+   essais y vont ; TOURNER une broche devient en TOURNER huit. An 17 : la machine a filer. Le fil deborde, le tissu manque de bras : paie du tisserand x 2,2 (an 30), ils passent de 131 a 855 (an 85).
+   Leur paie elevee fait venir la machine qui les remplace : metier mecanique, an 74. Tissu x 19 a l'an 110, prix divise par 5,5.
+   Les fileuses, elles, ont tout perdu les premieres et rien n'a bouge : dispersees dans les fermes, entente 0,1, colere x entente < 30.
+   La ville : le metier mecanique demande une chute d'eau ou du charbon (porte 3). Mille personnes d'usine se posent la ou est la force : une ville nait a un endroit que personne n'avait choisi.
+   La filiere NEUVE nait de l'abondance : fil presque gratuit -> teinture, vetement coupe d'avance, vieux chiffons -> papier, et des monteurs de machines (un corps neuf, qui ne sait pas tisser).
+   Bras bon marche (0,35) : la meme machine est connue mais ne paie pas ; installee a l'an 89 seulement, a la deuxieme generation *. Bras chers mais marche ferme : on n'achete pas plus, le metier
+   mecanique prend le pain de quelqu'un, deuxieme revolte (an 153) *. Ce que je n'avais pas prevu : ce n'est pas la machine qui fait la revolte, c'est la machine ET le marche. PASSE
+9. LES IDEAUX. Personne ne les distribue : ils sortent des heures et du pli *. Eleveurs : CONDUIRE 60 %. Canaux du roi : CONDUIRE 48. Petits champs a la houe : FACONNER 65. Riz a
+   l'entraide : LIER 35. Ville de briques et de soldats en rang : MOULER 50. Ville de metiers : ECHANGER 33, FACONNER 28, TRIER 23. Usines : ENCHAINER 25, ECHANGER 23.
+   UN CAS EN ENTIER : LE MOULIN. Des colons des collines ont chacun leur houe et leur terrasse. Une annee de faim, un seigneur prend la recolte : injustice sans explication. Le geste de
+   leur vie est FACONNER, la cible est la terre : « ce que mes mains ont fait est a moi ». F = 15 a 10 ans, 48 a 60 ans, 58 a 100 ans *. Dans la vallee des canaux, « un seul berger » : 63.
+   Arrive le moulin a eau. Meme bois, meme riviere, meme rendement (12 mains pour une) : la matiere dit OUI aux deux. Voici le PASSAGE * :
+                                          moulin du seigneur      moulin a tour de role
+        collines, sans aucun ideal               0,48                     0,50
+        collines, avec leurs ideaux              0,18 (defendu)           0,64 (ouvert)
+        vallee, sans aucun ideal                 0,81                     0,19
+        vallee, avec leurs ideaux                0,95 (ouvert)            0,05 (defendu)
+   (Le moulin du seigneur : pli GARDER, contraire de FACONNER. Le moulin a tour de role : pli LIER, son cousin.)
+   Un siecle apres (deduit, pas simule) : collines, quarante petits moulins et cent vingt meuniers-charpentiers : ENCHAINER devient une habitude, les engrenages et l'horloge viendront d'ici ; mais personne n'y batira
+   de grand barrage. Vallee : cinq moulins geants, douze maitres, un barrage, et des villages qui n'ont jamais vu une roue de pres. L'ideal est ne d'un outil, et il choisit la forme du suivant.
+   Les cinq ideaux de l'epreuve, par la meme regle :
+     TOUS EGAUX (MOULER, les gens) : nait de la brique, de la monnaie, du rang. Pousse l'ecole, l'imprimerie, la mesure unique, l'arme facile. Freine le secret de metier, l'arme de dix ans.
+     UN SEUL DIEU (CONDUIRE, le monde) : nait du troupeau et de l'ecluse. Pousse les grands travaux, la loi unique. Freine l'essai qui « corrige » le ciel. Survit en ville par le livre (0,9).
+     LE PROGRES (EMPILER, le temps) : exige qu'un vieux ait VU la vie changer deux fois ; presque impossible avant l'an de la mesure. Essais x 2 ; aveugle a l'usure (porte 4).
+     L'HONNEUR (CHAUFFER, les gens) : nait de l'epreuve d'une elite. A F = 70, l'arme facile passe a 0,03 ; a 0,15 si le voisin l'a ; a 0,95 dans une ville de milices *. Il bloque jusqu'a la defaite,
+       puis ne meurt pas : il voyage vers le duel, le sport, l'examen.
+     LA TERRE A QUI LA TRAVAILLE (FACONNER, la terre) : ci-dessus. Pousse la houe, la petite forge, le petit moteur a soi. Freine le grand domaine, puis l'usine (l'outil y est a un maitre : GARDER).
+   UN IDEAL SE RETOURNE contre ceux qui l'ont porte : les maitres de metier crient « tous egaux » contre les nobles ; leurs apprentis le reprennent contre eux, car leur pli est TRIER.
+   IL DURE PLUS QUE SA CAUSE : les canaux ferment en l'an 200, le berger est a 76 ; trente ans apres, 50 ; un siecle, 31 ; trois siecles, 12 *. Un pays pense avec les mains de ses grands-parents.
+   UN BLOCAGE COMPLET : un corps ne d'une technique (les scribes) prend la prise, met son pli dans la loi, son geste dans l'ideal, et refuse la suivante. Seuls l'ouvrent la peur du voisin,
+   l'exil de l'inventeur, ou la ruine de ce qui faisait la prise. PASSE
+10. UN MONDE AUTRE (ni betes, ni metal, beaucoup d'eau). Heures : LIER, CONDUIRE l'eau, EQUILIBRER, TOURNER. An 5 000, 4 mains de force par personne (courant, vent, maree) :
+   a) DES VILLES AU MOUILLAGE. La force est le courant ; on va ou il est. La terre ferme ne vaut guere : on possede un TOUR D'AMARRE, pas un champ. Donc pas de seigneurs de la terre, jamais.
+   b) L'EAU QUI CALCULE. COMPTER ne va pas vers la roue dentee (ENCHAINER sans metal casse) mais vers ce qu'on sait conduire : bassins, siphons, flotteurs. L'impot se regle seul au niveau d'un
+      bassin public : une loi que personne n'applique et que tout le monde voit. Leur science est celle des flux ; ils n'ont pas d'idee nette de la « piece detachee ». (Chez nous : deux machines a eau, 1936 et 1949.)
+   c) LE TEXTE TISSE. MARQUER ne va pas vers la plume mais vers le noeud ; le metier a tisser est a la fois l'imprimerie et la machine a suivre des ordres. Scribe, tisserand et programmeur : un seul
+      corps, la plus forte prise du monde. Ideal : « tout a son tour ». Le mot progres n'existe pas.
+   Et un plafond vrai : sans metal, pas de haute pression, pas d'orbite. Ils ne sont pas en retard, ils sont AILLEURS, et ils n'iront pas partout. Ce qui est BOITE : la regle donne bien les
+   trois voyages et leurs plis ; les images (la ville qui derive) et les noms, c'est moi qui les ecris. BOITE
+11. LE FUTUR LOINTAIN. La force ne manque plus, les machines font mille fois plus d'essais, tout est mesure : HABITUDE et RESSEMBLANCE valent presque 1. Restent le MANQUE (s'accorder, esperer, etre
+   reconnu ne se comblent jamais) et le PASSAGE. Inventer devient facile ; ce qui est rare, c'est l'accord, et des humains qui savent encore.
+   MONDE A (venu des collines : FACONNER, MONTRER) : mille petites machines, une par village, reparables. Leur prise : 0,05 *. Les humains decident, lentement, en desaccord ; peu de savoirs
+   orphelins ; ses colonies sont des cousins bruyants. MONDE B (venu des canaux : CONDUIRE, CONFIER) : une seule grande machine, prise 0,81 *. Elle gouverne de fait, bien, avec les ideaux du jour de sa
+   construction. Trois siecles apres, les gens ont bouge et elle non : 28 points d'ecart *. Neuf savoirs sur dix sont orphelins. La refondre ? Il faut l'arreter ; et qui sait encore le faire ?
+   La colonie a dix ans de message s'ecarte de 19 points en un siecle et de 22 en trois *, contre 8 pour une ville voisine. Le vaisseau parti avec des machines anciennes est plus fidele au vieux
+   monde que le vieux monde. Il reste a jouer : qui apprend encore, quoi confier, quand refondre, que dire a des gens qui repondront dans vingt ans. BOITE : juste, mais la matiere y raconte moins.
+12. LE JOUEUR. L'ecran a les memes trois lignes a tous les ages : CE QUI MANQUE (et ce que cela coute), CE QUI S'ESSAIE (la phrase, et pourquoi ils y croient), CE QUI SE DIT (l'ideal, et d'ou il vient).
+   La bande : le vieux qui porte le feu est malade, « 7 porteurs, il en faut 8 ». Je lui donne deux enfants (FAIRE APPRENDRE). La tanneuse et le tailleur de pierre campent loin : je les REUNIS.
+   Au printemps : « Ona LIE la pierre au manche, comme on lie la peau. » Je m'en souviens : c'est moi qui les ai assis au meme feu.
+   Le royaume : « Le tissu manque de fil : 89 % du prix. » « Les fileurs essaient huit broches. Passage 0,31 : les maitres fileurs perdraient tout. » Je promets un prix, je retire aux maitres le droit de
+   refuser un apprenti ; leur colere monte de 12. L'an d'apres la machine tourne, dans la vallee d'a cote, chez un meunier. Je n'ai pas choisi la machine, j'ai choisi qui avait le droit d'essayer.
+   Le monde de machines : « 71 savoirs sur 80 n'ont plus un seul porteur. » « L'intendante refuse la greve des ponts : elle croit encore ce que tes ancetres croyaient. » J'ouvre une ecole ou l'on refait
+   a la main ; douze ans plus tard, une panne, et une ville sur trois sait repartir : les miennes. PASSE pour la bande et le royaume, sur le papier ; pour la troisieme, BOITE. Rien n'est joue.
+
+NOTES : 1 PASSE, 2 PASSE, 3 PASSE, 4 PASSE, 5 PASSE, 6 PASSE, 7 PASSE, 8 PASSE, 9 PASSE, 10 BOITE, 11 BOITE, 12 BOITE.
+
+E. CE QUI EST NEUF, CE QUI EST EMPRUNTE
+---------------------------------------
+Emprunte : une pratique = matiere + savoir-faire + sens (Shove, Pantzar, Watson) ; une regle est une phrase a cases (Crawford et Ostrom) ; institutions = techniques sociales (Nelson et Sampat) ;
+traiter les gens comme on traite les betes ou les plantes (Haudricourt) ; l'horloge et le roi (Mayr) ; la prise de qui peut tout arreter (Mitchell) ; le corps qui bloque et le voisin qui debloque
+(Mokyr, loi de Cardwell) ; bras chers, donc machine (Allen) ; porteurs et oubli (Henrich) ; mieux sans comprendre (Derex). Des jeux : les groupes d'interet de Victoria 3, les blocs de Minecraft.
+Neuf, a ma connaissance, dans un jeu : (1) outil, loi et ideal sont le MEME objet et suivent la MEME formule ; (2) un ideal n'est pas dans une liste de bonus, il SORT d'un metier, avec sa phrase et sa cause ;
+(3) on ne refuse pas une technique, on refuse son PLI : la meme roue existe sous des formes sociales differentes ; (4) les ages se calculent, c'est le facteur le plus faible ;
+(5) les machines ont des ideaux geles ; (6) le joueur gouverne avec les gestes que son peuple connait.
+
+F. LES TROIS PLUS GROSSES FAIBLESSES
+------------------------------------
+1. LE LIEN METIER -> IDEAL EST LE COEUR, ET C'EST LE PLUS FRAGILE. Les huit regles de pli, les onze contraires et les six cousins sont de moi. J'en ai corrige deux APRES avoir vu un resultat
+   qui me genait (PISTES.txt), et j'ai retouche la table des contraires en ecrivant le cas du moulin.
+   On peut regler ainsi jusqu'a retrouver ce que l'on croit deja. Et l'histoire derriere est discutee : Haudricourt parlait lui-meme d'intuition, le riz et l'entraide sont contestes, l'egalite nee du rang aussi.
+2. LA MATIERE EST PLUS PAUVRE QUE LES GENS. Douze nombres, 21 formules : assez pour dire oui ou non, pas pour faire sentir la difference entre deux forges. Et une physique inconnue ne peut pas surgir :
+   ce que les nombres caches ne contiennent pas n'existera jamais. Il faudrait marier ce modele a un moteur de matieres plus riche ; il a une prise prete pour cela (la REPONSE, B5).
+3. LE JOUEUR PEUT NE VOIR QUE DES PHRASES. « Le geste CONDUIRE voyage vers... » lasse a la vingtieme fois. Sans dessins, noms et consequences sur la carte, c'est un beau tableur.
+J'ABANDONNERAIS si, en coupant les ideaux (tous les F a 0), moins d'un cinquieme des techniques ou de leurs formes changeait au bout de 500 ans : les ideaux ne seraient qu'un decor.
+
+G. LE PLUS PETIT ESSAI QUI PEUT ME DONNER TORT (4 a 6 heures)
+-------------------------------------------------------------
+Trois pays (canaux, collines, ville), dix gestes, vingt matieres, les huit regles de pli, 300 ans, vingt graines ; chaque graine jouee AVEC et SANS ideaux. J'ai tort si l'une des trois mesures echoue :
+  a) moins de 20 % des techniques, ou de leur pli, different entre AVEC et SANS ; ou les trois pays finissent avec le meme ideal en tete dans plus d'une graine sur trois ;
+  b) un lecteur neuf lit dix phrases sur la vie d'un pays (sans l'ideal) et doit le deviner parmi cinq : moins de 12 bonnes reponses sur 20, et le lien metier -> ideal n'est clair que pour moi ;
+  c) le meme lecteur, devant un moulin refuse, ne sait pas dire en une phrase QUI le refuse et POURQUOI. Il faut fixer les huit regles AVANT de lancer, et ne plus y toucher.

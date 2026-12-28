@@ -1,0 +1,229 @@
+GRANDIR  (le modele final, sur le papier ; 2026-12-28 ; ecrit AVANT l'essai)
+===========================================================================
+
+A. L'IDEE
+  1. Une reponse est bonne pour UNE TAILLE. La parole suffit a cent personnes. Elle ne suffit pas a mille.
+  2. Une bonne reponse fait grandir : plus de gens, plus loin, plus de choses. En grandissant, on sort de la taille ou elle marchait. ELLE CRAQUE.
+  3. Grandir ouvre aussi : un grand four est plus chaud qu'un petit ; mille clients font vivre un forgeron, cent n'en font pas vivre un.
+  4. Le meme pas se refait, du premier feu aux etoiles, car il n'y a pas de plus grande taille.
+  5. Personne ne choisit une technique. Le joueur agit sur LA TAILLE et sur LES RENCONTRES. Son peuple s'adapte.
+  En une ligne : LE TEMPS LIBRE TROUVE. LA RENCONTRE APPORTE. LE CRAQUEMENT FAIT ACCEPTER. LA TAILLE TRIE.
+  Pourquoi c'est nouveau pour nous : dans mes deux essais rates, une reponse valait autant pour 30 que pour 30 000 personnes. La meilleure restait donc
+  la meilleure, et l'histoire dormait. Ici, c'est la reussite elle-meme qui defait la reponse.
+
+B. DE QUOI C'EST FAIT
+B1. HUIT CHOSES A FAIRE, partout et toujours : MANGER, AVOIR CHAUD (feu, abri, force des machines), PORTER, FABRIQUER, SE SOUVENIR, S'ACCORDER, SE BATTRE,
+  SE FAIRE CONFIANCE (tenir ensemble entre gens qui ne se connaissent pas : c'est la place des ideaux). Ecrites a la main, une fois. On n'en ajoutera pas.
+B2. HUIT LOIS DE TAILLE. Pour chacune, une formule dit JUSQU'A COMBIEN DE GENS la facon de faire tient. Une seule unite pour les huit : DES GENS.
+  Manger            terre que l'on peut atteindre (donc PORTER) x ce qu'elle rend
+  Avoir chaud       le bois pousse sur une surface : 300 personnes vont le chercher a 0,6 km ; 30 000 a 5,6 km ; 3 000 000 a 56 km
+  Porter            celui qui porte mange sa charge. Un dos : 156 km. Un radeau : 5 000. C'est la meme loi que la fusee, qui porte son feu
+  Fabriquer         un metier vit s'il a assez de clients ; une chose faite en grand coute moins de mains et chauffe plus
+  Se souvenir       ce qu'il faut retenir grandit plus vite que les tetes ; sous douze mains, un savoir se perd en quelques generations
+  S'accorder        un homme en ecoute six ; a chaque etage une part de l'ordre se perd ; et la reponse doit revenir avant trente jours
+  Se battre         ceux qui entendent le meme ordre, au meme endroit, avec de quoi manger (donc PORTER et S'ACCORDER)
+  Se faire confiance   entre inconnus, il faut un signe commun : un ancetre, un dieu, une loi, une monnaie, un compte ouvert a tous
+  VERIFIE (tailles.py), avec des parts d'ordre perdues choisies par moi : la parole 100 personnes ; des chefs reconnus 1 600 ; des noeuds et des coureurs 58 000 ; l'ecrit
+  et des relais 71 000 000 ; la lumiere : tout un systeme solaire (quinze jours de lumiere), JAMAIS l'etoile voisine (quatre ans).
+  La meme formule dit donc pourquoi une bande se coupe en deux et pourquoi une colonie lointaine devient un autre peuple.
+B3. LA NATURE : des EFFETS (une chose qui roule, l'eau qui pousse, l'air qui souffle, le chaud qui fond, le ressort qui garde, la corde qui vibre...), environ 90. Chacun
+  dit la chaleur, la force, la finesse, la vitesse ou les signes qu'il faut pour l'avoir, et avec quelles matieres. Pas de nom de technique, pas de « ouvre tel autre ».
+  Un effet appartient au monde. Au-dela de ce que nous connaissons, la graine du monde en tire d'autres (les profondeurs).
+B4. UNE FACON DE FAIRE = une des huit choses x un a trois effets x les matieres d'ici x QUI TIENT L'OUTIL (chacun ; a tour de role ; un maitre et ses secrets ; un chef et
+  deux cents bras ; une machine qui se regle seule ; une machine qui choisit). Ses nombres se CALCULENT : jusqu'a combien de gens elle tient, a partir de
+  combien elle vaut la peine, ce qu'elle mange, ce qu'elle laisse, combien de mains, combien d'annees pour l'apprendre. La nature repond VRAI. Au premier non, elle dit lequel.
+  Des millions de facons possibles ; quelques dizaines vivantes chez un peuple.
+B5. LES GENERATIONS. En la faisant, on fait mieux : +8 % par generation de gens, jusqu'au mur de l'effet (un arc de bois casse). Contre le mur, une generation de plus ne
+  donne rien : il faut un effet de PLUS. Une facon bien sue devient une piece que l'on peut mettre dans une autre (la corne collee, puis l'arc ; la meule, puis le moulin).
+  Changer le moyen = un effet remplace un autre dans la meme chose. Creer une filiere = ce qu'elle MANGE n'existait pas : il faut des gens pour le faire.
+B6. LES MAINS. Une facon de faire vit chez des gens, en nombre. Elle passe de main en main : d'abord ceux qui font le metier, puis leurs voisins. Trop peu de mains : elle
+  meurt. Un temple, une cour, une fete peuvent garder une chose inutile a petite echelle : l'abri. Ce qui est deja en place part avec un avantage.
+B7. D'OU VIENT LE NEUF. (a) Le temps libre : on essaie un effet au hasard, pres de ce que l'on fait deja. (b) La rencontre : marche, mariage, captif, refugie, colon, ruine.
+  Le peuple NE VISE PAS le point qui craque : trois programmes ont montre que cela n'aide pas. Mais quand cela craque, on ACCEPTE le neuf plus vite (l'habitude cede).
+B8. QUAND CELA CRAQUE. Un peuple de 340 personnes qui s'accorde jusqu'a 250 : au-dela, disputes, corvees non faites, clans qui s'en vont. Chaque chose craque a sa maniere :
+  faim, foret loin, outils rares, savoir perdu, ordre non suivi, bataille perdue, mefiance. Trois issues seulement : on redevient petit, on tient mal, ou une autre facon prend.
+B9. LE PLI ET LES IDEAUX. Qui tient l'outil range les gens, et ce rangement devient une phrase : deux cents bras et une vanne -> « obeir nourrit » ; chacun sa houe -> « la terre est a
+  qui la travaille » ; a tour de role -> « nul au-dessus » ; un maitre et ses secrets -> « l'honneur du metier ». La phrase sert SE FAIRE CONFIANCE. Elle dure plus que sa
+  cause. Elle freine les facons qui rangent les gens autrement (une machine que chacun peut tenir, au pays du maitre) et pousse les autres. Table de 6 lignes, figee.
+B10. LE POUVOIR = ce que couterait de se passer de toi. Celui qui tient la seule facon d'atteindre la taille actuelle commande.
+B11. LA GUERRE EST UN SAUT DE TAILLE. Cause : ce qui me manque est chez toi. Force : non pas la population, mais ceux que l'on peut RASSEMBLER, NOURRIR sur place et FAIRE OBEIR, x ce que
+  valent leurs armes face aux autres. Un petit bien accorde bat donc un grand qui craque. Puis le vainqueur double d'un coup : ses propres facons craquent. Il
+  tient s'il se sert des vaincus, qui savent faire a cette taille. Leurs mains gardent leur savoir ; les refugies l'emportent ailleurs ; ce que douze mains tenaient peut mourir.
+B12. LES AGES. Personne ne les ecrit. Un age est le PROFIL des huit tailles. « Il nourrit un million de personnes et se souvient comme un village. »
+
+C. CE QUE VOIT ET FAIT LE JOUEUR
+  LE PEIGNE : huit barres. Chaque barre dit jusqu'a combien de gens cette chose tient chez vous. Un trait dit combien vous etes. Une barre sous le trait craque. C'est tout.
+  Ce qui est affiche en premier n'est pas « reparez ceci », mais « CE QUI POURRAIT MARCHER ICI » : une ou deux facons vues chez un voisin, un metier ou une ruine, avec leur raison.
+  Ses gestes, ceux que Kora a deja : grandir ou rester petit ; se serrer ou s'etaler ; scinder, reunir ; aller vivre ailleurs ; accueillir ; approcher deux metiers ; commercer ;
+  se battre ; laisser du temps libre ; nourrir un abri. AUCUNE CARTE « A OU B » SUR UNE TECHNIQUE.
+  La vraie tension : GRANDIR VITE casse ; GRANDIR LENTEMENT laisse la terre aux autres ; RESTER PETIT est une vie possible (des cousins allies au lieu d'un royaume).
+  Le meme peigne a tous les ages : seules les tailles changent (80 personnes ; 80 millions ; trois mondes).
+
+D. TROIS HISTOIRES A LA MAIN (elles ne prouvent rien : elles montrent)
+  1. LA BANDE. 80, puis 130 personnes. S'accorder tient jusqu'a 100. On se dispute la viande. Vous scindez : deux bandes de 65, a deux jours. S'accorder tient. Mais « se battre »
+     ne reunit plus que 20 hommes, et le voisin en a 40. Le soir, les deux bandes se retrouvent pour une fete : la confiance tient jusqu'a 400. Personne n'a invente « la fete ».
+  2. SANS BETES. Un royaume de montagne. Porter ne tient qu'a 20 000 personnes. Pas d'animal a atteler. Une rencontre : les coureurs du sel posent un grenier tous les vingt kilometres. Porter
+     passe a 781 km. Mais il faut savoir combien reste dans chaque grenier : se souvenir craque. Les nœuds des pecheurs servent de compte. Un royaume de deux millions sans roue ni lettre.
+  3. TROIS MONDES. Le message met huit mois. S'accorder tient sur un monde, pas sur trois. L'ordre arrive toujours trop tard. Le second monde fait autrement : il ne vous comprend plus.
+     C'est votre bande du debut qui se coupe en deux.
+
+E. POURQUOI C'EST UNIVERSEL. Un etage de plus, dix fois plus grand, refait les huit choses. Du premier camp (30 personnes reliees) a aujourd'hui (8 milliards) : huit etages et demi. Rien
+  n'arrete l'escalier, sauf la terre, la lumiere, et l'envie. Quand l'escalier s'arrete, l'histoire dort : c'est vrai aussi dans la notre.
+F. CE QUI EST ECRIT A LA MAIN : 8 choses, 8 formules, environ 90 effets, 35 matieres, 6 facons de tenir l'outil, la table du pli (6 lignes), la facon dont chaque chose craque (8 lignes).
+G. CE QUI ME FAIT PEUR
+  1. Tous les peuples montent le meme escalier : ils pourraient se ressembler. 2. Ce sont huit formules ecrites par moi : si elles sont fausses, tout est faux.
+  3. Si la terre est pleine, plus rien ne grandit : l'histoire dort encore. 4. Le joueur voudra toujours grandir : est-ce un jeu, ou une course ?
+MES PREDICTIONS POUR « GRANDIR »  (2026-12-28 ; ecrites AVANT tout calcul ; aucune ne change apres)
+==================================================================================================
+Deux moteurs, memes nature, pays, gens, voisins et guerres. TAILLE : une facon de faire tient jusqu'a une taille (les huit lois). SANS : elle donne le meme
+gain a toutes les tailles (moyenne de ce qu'elle donne sur l'escalier). 20 mondes neufs, 6 pays, 6 000 ans. On compte PAR PAYS, jamais par peuple.
+Nouveaute = une des huit choses change de facon (15 % des gens concernes la font) et le pays n'avait jamais eu cette facon. Un effet remplace dans une meme facon compte.
+Une reprise ne compte pas. Une simple generation ne compte pas.
+
+T1. L'EVEIL. TAILLE : le dernier tiers donne au moins 0,50 fois les nouveautes du premier. SANS : 0,30 au plus. Et TAILLE garde au moins une nouveaute par pays et par 500 ans
+    apres l'an 4 000. PIEGE CONNU : aller lentement fait monter le rapport. Donner donc aussi le nombre total de facons prises ; TAILLE ne doit pas en prendre moins que SANS.
+T2. LA RESSEMBLANCE au-dela du hasard entre pays : sous 20 a l'an 3 000 et a l'an 6 000 (0 = sans rapport, 100 = pareils).
+T3. CA CRAQUE. Dans au moins la moitie des pays, les gens (ou les gens relies) tombent une fois d'au moins 30 % en moins de 100 ans a cause d'une chose qui craque, et non du
+    ciel. Moins d'un monde sur dix finit mort (moins de quatre peuples), SANS regle qui garde un peuple par pays.
+T4. LE VAINCU APPREND AU VAINQUEUR. Quand une conquete fait au moins x 1,5, le vainqueur se sert 100 ans apres d'une facon du vaincu pour s'accorder, se souvenir, porter ou
+    se faire confiance dans au moins la moitie des cas, et au moins deux fois plus souvent qu'apres une petite conquete (moins de + 20 %).
+T5. LES GRANDS TOMBENT. Le plus grand peuple de l'an 2 000 n'est encore le plus grand a l'an 4 000 que dans la moitie des mondes au plus.
+T6. LA MAIN. Un joueur qui lit le peigne et n'agit que sur la taille et les rencontres (jamais sur une technique) a, a l'an 1 000 ET a l'an 3 000, au moins 30 % de gens
+    relies de plus que sans main ; la main au hasard fait la moitie de ce gain au plus. Et sa marque dans le monde (part des facons qui changent) vaut au moins 1,5 fois
+    le bruit (une personne de plus au depart) a l'an 3 000.
+T7. PAS DE LISTE D'AGES. L'ordre dans lequel les huit choses passent 1 000 puis 10 000 personnes differe : deux pays pris au hasard ont le meme ordre pour 75 % des paires au plus.
+T8. EN AVEUGLE. Je lis les huit facons de faire d'un pays a l'an 3 000, sans son nom : je retrouve le pays au moins 4 fois sur 6.
+
+SI T1 EST FAUSSE, LA TAILLE N'EST PAS CE QUI GARDE L'HISTOIRE EVEILLEE : le dire, et ne pas refaire un reglage. Une seule version. Corriger une ERREUR de programme est
+permis (la dire) ; changer un NOMBRE apres avoir lu une mesure ne l'est pas.
+GRANDIR : LES RÉSULTATS (2026-12-28). Code figé à 16:44:00 (GEL.txt), mesuré une fois, 20 mondes neufs (501 à 520), 11 variantes, 220 parties de 6 000 ans.
+Tout nombre vient de mesures.txt. Ce que j'ai cherché APRÈS le gel est dit « après coup » (creuse.txt, apres.txt, murs.txt) : cela explique, cela ne juge pas.
+
+1. LA RÉPONSE COURTE
+  À moitié vrai. La taille est un bon RESSORT : ce qui craque pousse à changer, les grands tombent, le vaincu apprend quelque chose au vainqueur, et un pays prend cinq fois plus de façons
+  de faire que si la taille ne comptait pas. Mais ce n'est pas un MOTEUR SANS FIN : c'est un escalier d'environ 70 marches par pays. On le monte, puis on dort.
+  Et c'est presque LE MÊME escalier partout : la ressemblance entre pays est de 80 (il fallait moins de 20). Sur ce point l'idée est fausse, très loin du but.
+  T1, la prédiction qui décide, passe à la lettre. Je ne m'appuie pas dessus : elle dépend de la vitesse, et une seule personne de plus au départ la fait échouer.
+
+2. LES HUIT PRÉDICTIONS
+  T1 L'éveil            JUSTE, FRAGILE. Dernier tiers / premier tiers : TAILLE 0,58 (entre 0,48 et 0,67), il fallait 0,50. SANS 0,07 (0,04 à 0,11), il fallait 0,30 au plus.
+                        Après 4000 : 3,2 nouveautés par pays et par 500 ans (il fallait 1) ; 86 % des tranches de 500 ans en ont une. Total : 61,4 par pays contre 11,2 ; TAILLE en prend plus dans 20 mondes sur 20.
+  T2 Ressemblance       FAUX, de très loin. 80,1 à l'an 3000 et 87,1 à l'an 6000 (il fallait moins de 20). SANS : 87,0 et 89,4.
+  T3 Ça craque          JUSTE. 97 % des pays voient un peuple perdre 30 % en 100 ans par une chose qui craque (il fallait 50). Mondes morts : 1 sur 20 (il fallait moins de 2). SANS : 30 %, et 20 mondes morts sur 20.
+  T4 Le vaincu apprend  JUSTE, d'un cheveu. 51 % après une grande conquête (32 sur 63 ; entre 39 et 59 % ; il fallait 50), 5 % après une petite (il fallait deux fois moins).
+  T5 Les grands tombent JUSTE. Le plus grand de 2000 l'est encore en 4000 dans 2 mondes sur 20 (il fallait 10 au plus). SANS : 12.
+  T6 La main            FAUX, d'un cheveu. Qui lit le peigne : +82 % à l'an 1000, +333 % à l'an 3000 (il fallait 30) : juste. Au hasard : +37 % et +167 %, soit 0,455 puis 0,501 fois le gain (il fallait 0,50 au plus) : faux.
+                        Sa marque à l'an 3000 : 1,47 fois le bruit (il fallait 1,5) : faux. (10,6 fois à l'an 1000 ; 2,4 à l'an 2000 ; 1,3 à l'an 6000.)
+  T7 L'ordre des tailles FAUX, de peu. Même ordre pour 77 % des paires (il fallait 75 au plus). Le même pays dans deux mondes : 71 %. SANS2 : 86 %.
+  T8 En aveugle         À TOI DE LIRE : LECTEUR.txt, puis CLE.txt. Je n'ai pas ouvert la clé.
+  Bilan : quatre JUSTES (dont deux au bord), trois FAUSSES (dont deux au bord), une à lire. La seule qui soit loin du but est T2.
+
+3. LES TABLEAUX
+  Nouveautés par pays et par 1 000 ans (façon jamais eue par le pays, prise par 15 % de ses gens). Rapport = ans 4000-6000 / ans 0-2000, avec l'intervalle à 90 %.
+                        0-1   1-2   2-3   3-4   4-5   5-6 mille | total | rapport              | reprises (à part)
+    TAILLE              8,4  14,0  15,2  10,8   8,3   4,7       | 61,4  | 0,58 (0,48 à 0,67)   | 0,7
+    SANS                2,4   4,0   3,2   1,1   0,4   0,1       | 11,2  | 0,07 (0,04 à 0,11)   | 0,3
+    SANS2               3,4   4,3   2,3   1,8   1,2   0,5       | 13,6  | 0,23 (0,20 à 0,26)   | 0,0
+    une personne de plus 8,4 14,1  14,7  11,1   6,6   3,7       | 58,7  | 0,46 (0,37 à 0,55)   | 0,4
+    TAILLE, essais x 0,4 3,6  6,3  10,0  10,5   8,1   7,4       | 45,9  | 1,58 (1,46 à 1,71)   | 0,1
+    TAILLE, essais x 2,5 14,0 14,9 13,7   7,0   4,2   2,7       | 56,7  | 0,24 (0,18 à 0,31)   | 1,8
+    six mains qui lisent 9,8 15,1  13,6   8,2   4,1   3,4       | 54,2  | 0,30 (0,23 à 0,38)   | 1,8
+    six mains au hasard  8,9 14,5  13,5  10,5   5,6   3,6       | 56,5  | 0,39 (0,31 à 0,48)   | 1,5
+  SANS : une façon rend partout la moyenne de ce qu'elle rend sur l'escalier. SANS2 : tout craque avec la taille, mais les gens jugent chaque façon par sa moyenne.
+
+  Le monde                    TAILLE                              SANS                         SANS2
+    peuples à 3000 / 6000     37 (12 à 72) / 6 (3 à 99)           4 (2 à 5) / 1 (1 à 2)        400 / 400 (la borne)
+    gens à 6000               3,9 millions                        1,7 million                  1,3 million
+    la borne de 400 a servi   0 fois                              0 fois                       4 032 fois par monde
+    guerres par monde         284 (31 perdues par l'attaquant)    42                           2 206
+    chutes par monde          guerre 138, ordre 34, faim 11, province perdue 3  |  16, 1, 4, 0  |  946, 368, 49, 0
+  T3 en plus sévère : peuples de 1 000 personnes ou plus, 78 % des pays ; de 10 000 ou plus, 49 % ; sans compter les clans qui partent, 68 %. Le pays ENTIER perd 30 % : 2 % seulement. Les voisins remplissent la place.
+  T2 chose par chose, deux pays du même monde, an 3000 (part des gens qui font pareil, sans ôter le hasard) : manger 51, porter 77, confiance 85, se battre 87, s'accorder 89, fabriquer 90, se souvenir 91, avoir chaud 97.
+
+4. LES FAUX SUCCÈS QUE J'AI CHERCHÉS
+  a. LA LENTEUR : TROUVÉ, et c'est grave pour T1. Le même monde donne 1,58 si l'on essaie 2,5 fois moins, 0,58 au réglage figé, 0,24 si l'on essaie 2,5 fois plus. Le TOTAL, lui, bouge peu (46, 61, 57).
+     Donc chaque pays a une réserve ; le rapport dit surtout à quel étage on en est à l'an 6000. J'ai choisi la vitesse sans connaître ce nombre, mais un autre choix honnête aurait donné FAUX.
+     Ce qui résiste à la vitesse : le total est 4 à 5,5 fois plus grand que SANS aux trois vitesses (45,9 contre 8,9 ; 61,4 contre 11,2 ; 56,7 contre 14,2).
+  b. LE BRUIT : TROUVÉ. Une personne de plus au départ : 0,46, sous le seuil. Les 40 parties ensemble : 0,52 (0,44 à 0,60) ; 22 au-dessus de 0,50, 18 au-dessous. T1 est à pile ou face.
+  c. LES PETITS BARREAUX : EN PARTIE. Part des nouveautés qui changent la vie (taille tenue x 2, filière neuve, ou qui commande) : 72 % ; leur rapport : 0,55.
+     Mais après 4000, 40 % des nouveautés changent seulement QUI TIENT L'OUTIL, sans effet nouveau. Sans elles, le rapport tombe à 0,34. Les grands sauts seuls (taille x 10 ou filière) : 0,36. Les filières seules : 0,22.
+     Avec l'une de ces trois règles, T1 serait FAUX. En grands sauts, TAILLE n'a que 18 marches par pays contre 8 pour SANS : 2,3 fois plus, et non 5,5.
+  d. DES PEUPLES NEUFS QUI REFONT LE CHEMIN : non. On compte par pays ; les reprises sont rares (0,7 par pays en 6 000 ans).
+  e. UN NOMBRE SANS BORNE : non. Le monde va de 0,2 million (an 2000) à 3,9 millions (an 6000) et 5,5 millions (an 12000), sept personnes au km2. La borne de 400 peuples n'a jamais servi pour TAILLE.
+  f. UN MAUVAIS TÉMOIN : TROUVÉ. SANS finit en un ou deux empires dès l'an 3000 : il a peu d'inventeurs et peu de voisins. SANS2 finit en 400 miettes. J'ai essayé après coup trois autres témoins (on juge toujours comme si
+     l'on était 3 000, 100 000 ou 3 000 000) : 400 miettes chaque fois. Aucun témoin sain n'existe. Ce que je peux dire : avec 1 peuple comme avec 400, on prend cinq fois moins de façons quand les gens ne trient pas par leur taille.
+  g. T3 PRESQUE FORCÉ : une bande qui se coupe en deux perd d'un coup 20 à 50 % de ses gens. C'est pourquoi je donne aussi les 78 % et les 68 %.
+  h. T4 PRESQUE MÉCANIQUE : dans une grande conquête, les vaincus sont 47 % des gens ; ils apportent leur façon avec eux. Mesure sévère (plus de gens que les vaincus eux-mêmes) : 38 %. Un voisin non vaincu, pris comme témoin : 11 %.
+     Avec une personne de plus au départ : 48 % (29 sur 60) : FAUX. L'effet est réel, le seuil est à pile ou face.
+
+5. POURQUOI L'HISTOIRE DORT
+  En 12 000 ans (après coup, 20 mondes), nouveautés par pays et par 1 000 ans : 8  14  15  11  8  5 | 3  2  1  2  1  1. On passe sous une nouveauté par 500 ans vers l'an 8000. À la fin, 59 % des pays n'ont plus rien trouvé depuis 1 000 ans.
+  Trois causes, dans l'ordre où elles arrivent :
+  1. LA TERRE EST PLEINE. Terre libre : 61 % à l'an 1000, 0 % à l'an 3000. Les gens font x 14 de l'an 1000 à l'an 2000 (de 14 000 à 195 000), puis x 5,6, x 2, x 1,4, x 1,2 par millier d'années. La taille ne change plus, donc rien de neuf ne devient utile.
+     Après 3000, un pays dont le plus grand peuple a doublé en 500 ans trouve 6,0 nouveautés ; s'il est resté pareil, 2,0. (Le lien va dans les deux sens : 0,2 à 0,35. Je ne peux pas dire que c'est la taille qui commence.)
+  2. L'ESCALIER EST FINI. Façons que l'on pourrait essayer demain et qui vaudraient mieux : 15,6 par pays à l'an 1000, 14,1 à l'an 3000, 4,2 à l'an 6000. À l'an 6000, 65 % des essais donnent moins bien, 17 % demandent plus de chaleur, de force ou de
+     finesse que l'on n'en a. Le BESOIN, lui, reste : on n'a que 39 % de ce qu'il faudrait pour se souvenir, 55 % pour fabriquer, 61 % pour se battre. Ça craque encore, mais la nature n'a plus de réponse. Avec 90 effets, la réserve est vide.
+  3. LES PEUPLES SE MANGENT. 54 peuples à l'an 2000, 11 à l'an 6000 (moyennes). Moins d'inventeurs, moins de voisins à copier. À l'an 12000, 9 mondes sur 20 ont moins de quatre peuples : T3 serait FAUX.
+  Un monde montre bien la règle (512) : personne n'y a gardé un signe. La mémoire est restée la voix et le chant. Aucun peuple n'a jamais dépassé 82 000 personnes. Il finit avec 99 peuples et 2,3 nouveautés par pays après 4000 (la moyenne est 13).
+  Une taille bloquée endort l'histoire. C'est la meilleure preuve que l'idée a du vrai, et c'est un seul monde.
+
+6. POURQUOI LES PAYS SE RESSEMBLENT
+  Le pays n'entre que dans deux choses sur huit : manger, et un peu porter. Se souvenir, s'accorder, se battre, se faire confiance n'ont pas besoin de la terre : la même loi de taille y choisit la même façon partout.
+  À l'an 6000, 100 % des pays se battent en rang serré, 93 % s'accordent par des chefs au-dessus d'autres chefs. Deux pays différents pris dans deux mondes SANS contact ont déjà 62 au-delà du hasard. Les voisins ajoutent environ 18.
+  Donc la taille fait CONVERGER : une loi, une réponse. C'est l'inverse de ce que l'on voulait. La diversité ne peut pas venir de là.
+
+7. CE QUE LA GUERRE FAIT
+  Elle fait les grands : 253 conquêtes par monde ; 81 peuples sur 92 finissent avalés. Causes : la terre 55 %, une matière qui a manqué 44 %, le bois 2 %.
+  Elle est la première cause de chute (138 par monde, contre 48 pour ce qui craque) et elle ferme le monde : elle finit par tout réunir.
+  Elle apprend peu : 63 conquêtes sur 5 038 font x 1,5 ou plus. Après l'an 3000 il y en a 7 en tout. Une petite conquête n'apprend rien (5 %). Ce qui passe le mieux : la confiance (19), se souvenir (13), s'accorder (8), porter (7).
+  Le petit bat parfois le grand : 21 fois un vainqueur trois fois plus petit, dans les vingt mondes. Dans le cas que j'ai lu (histoire 1), l'ordre du grand ne tenait plus. Je n'ai pas fait tourner un monde sans guerre : je ne sais pas ce qu'il donnerait.
+
+8. TROIS HISTOIRES VRAIES (monde 505, choisi parce qu'il est parlant ; c'est aussi le seul monde « mort » des vingt)
+  LA FILLE PREND LA MÈRE. An 180, au bord d'un fleuve dans le sec : cinquante-sept personnes quittent leur bande de deux cents, faute de s'entendre. La mère grandit. En 2000 elle est le plus grand peuple du monde, 53 000 personnes. Mais depuis 1870 elle
+  dépasse ce que ses chefs peuvent tenir. En 2040 la fille, 12 000 personnes, attaque la mère, 58 000, pour une matière qui lui manque, et gagne : les ordres de la mère ne passent plus. La fille double d'un coup, à 23 000. Sa mémoire en tenait 11 000 :
+  elle craque aussi. Il lui faut deux siècles pour tenir de nouveau, avec des nœuds, un signe par son, et des enfants que l'on fait apprendre ensemble. Cent ans après, 40 % de ses gens s'accordent à la manière de la mère. En 3980 elle prend les derniers.
+    Rare : prendre sa propre mère arrive 177 fois sur 5 059 conquêtes ; une mère plus de deux fois plus grande, 9 fois dans les vingt mondes.
+  LA FILLE TOMBE À SON TOUR. En 4200 ce même peuple a 508 000 personnes. Un voisin des collines, près de trois fois plus grand, lui en prend la moitié. Deux autres peuples s'y mettent, et il perd sept fois en 560 ans. En 4760 il passe de
+  32 000 à 800. En 4780 le dernier morceau revient à un peuple sorti de la même mère en 860 : sa sœur.
+    Courant : sur 203 peuples qui ont eu 100 000 personnes, 89 ont fini avalés.
+  L'EMPIRE QUI SE COUPE. Le voisin des collines était né en 1270 : 1 566 personnes parties d'une bande qui ne s'entendait plus. En 4900 il a 3,6 millions de gens, et son ordre en tient 3,5. Rien ne se passe pendant 240 ans, sauf qu'il continue de manger
+  sa propre mère, morceau par morceau. En 5140 la steppe s'en va : 1,3 million de gens d'un coup. Dix ans après, il change qui tient l'ordre, et cela tient. Trop tard : à l'an 6000 le monde n'a plus que trois peuples, lui, la steppe perdue, et la sœur du fleuve.
+    Très rare : deux coupes de plus d'un million dans les vingt mondes, huit de plus de 100 000.
+
+9. UNE HISTOIRE AU HASARD (monde 507, premier pays : le fleuve sec)
+  An 180 : on découvre que ce qui est léger flotte. An 720 : on compte avec des nœuds. An 900 : on compte les mains levées, comme des voisins. An 1060 : on mange au filet. An 1250 : le premier peuple passe de 2 600 à 1 400, des clans partent.
+  An 2080 : un jeton vaut pour tous ; la même année un peuple se coupe en deux. An 2360 : on tord la fibre. An 2740 : la règle gravée parle à la place du chef, une idée venue d'à côté.
+  De 2720 à 3500 : une longue suite de défaites ; cinq petits peuples du fleuve fondent l'un après l'autre. An 3240 : l'atelier passe à un chef et deux cents bras. An 3500 : le grain et la bête qui tire arrivent avec des gens d'ailleurs, 2 400 ans après le filet.
+  An 4340 : on mène l'eau. De 4460 à 4680, un peuple de 239 000 personnes tombe à 1 800, en cinq guerres. Puis presque plus rien : deux nouveautés en 1 500 ans, la pierre noire qui brûle (5420) et le métal fondu (5500). 576 000 personnes à la fin.
+  Mon avis de lecteur : le début se lit bien. Le milieu est une liste. La fin est vide. Et le grain en 3500, au bord d'un fleuve, sans que l'on sache pourquoi si tard, c'est du hasard, pas une cause.
+
+10. CE QUI EST ÉCRIT À LA MAIN
+  90 effets avec leurs besoins, leurs matières et leurs nombres ; les huit lois et leurs puissances (tout sort de là) ; 6 pays, 30 matières ; les 6 façons de tenir l'outil ; la table du pli ; la valeur en journées de chaque chose ; les 8 gestes de la main.
+  Pas écrites : les façons (30 660 possibles), leur ordre, leurs dates, les tailles où elles servent, les histoires.
+  16 effets sur 90 n'ont jamais été la façon de faire d'un pays. Le fer, par exemple : personne ne forge en 6 000 ans.
+
+11. OÙ J'AI TRICHÉ, OU PRESQUE
+  - J'ai réglé la santé sur les graines 1 à 6 (terre x 3, défense plus forte, armée des grands États, place du neuf). La terre x 3 aide T3 : plus de peuples vivants.
+  - En vérifiant que le programme de mesure tournait, j'ai vu avant le gel la longueur de certains nombres et des signes, sur les graines 1 et 2 (GEL.txt le dit). Aucun nombre n'a été changé pour cela.
+  - J'ai écrit l'avoir chaud trop facile : il tient 1 000 personnes dès l'an 20 partout. Cela gonfle T7 ; sans lui (après coup), l'ordre commun baisse d'environ 7 points. Le verdict figé reste FAUX.
+  - Un tour qui se règle tout seul tient l'atelier, la mémoire ou l'armée dans environ 15 % des cas à l'an 6000, chez des gens sans fer. C'est absurde : j'ai demandé trop peu de finesse pour cette façon de tenir l'outil.
+  - Des empires de trois millions de gens oublient en trente ans que le sel garde la viande. L'abri de l'inutile est trop petit chez les grands.
+  - Pas construit : les effets tirés au sort au-delà de ce que nous connaissons (B3), le climat, le ciel. « Nouveau » veut donc dire « nouveau parmi mes 90 effets ».
+  - Vérifié : même graine, même partie, dans deux processus (deux parties de 6 000 ans) ; les 20 parties longues sont identiques aux parties mesurées jusqu'à l'an 6000. Aucune erreur trouvée depuis le gel.
+
+12. LE TEMPS DE CALCUL
+  3,8 secondes par monde de 6 000 ans. 0,21 millième de seconde par peuple et par compte. Pour 40 peuples : 8,5 millièmes par mois de jeu si l'on compte chaque mois ; 0,7 si l'on compte une fois par an. Léger pour le jeu.
+
+13. MON AVIS FRANC
+  GRANDIR n'est pas LA loi de l'évolution des techniques. C'est la moins fausse des trois idées, et la seule qui donne des histoires que l'on a envie de raconter : on grandit, l'ordre ne tient plus, on se coupe, on trouve autre chose.
+  À GARDER : les huit tailles et le peigne (le joueur voit ce qui va craquer) ; « ça craque à sa manière » ; la fille qui prend la mère ; le vaincu qui garde son savoir ; le calcul des façons au lieu d'une liste.
+  À JETER : l'espoir que la taille seule rende les pays différents (elle fait le contraire), et l'espoir qu'elle garde l'histoire éveillée pour toujours. À jeter aussi : le rapport du dernier tiers au premier comme juge. Il mesure la vitesse. Mieux : le total,
+  et l'année où un pays se tait.
+  CE QUI MANQUE, si l'on continue : une raison LOCALE dans les quatre choses des gens (se souvenir, s'accorder, se battre, se faire confiance), sinon tout converge ; et une nature plus profonde que 90 effets, sinon l'escalier finit.
+  Je n'ai mesuré ni l'une ni l'autre : ce sont des paris, pas des résultats.
+T8, lu en aveugle le 2026-12-28 par celui qui a ecrit le modele (pas le code). Ecrit AVANT d'ouvrir CLE.txt.
+Monde A : A1 fleuve sec ; A2 grand nord ; A3 steppe (sur) ; A4 archipel (sur) ; A5 hautes terres seches ; A6 foret a collines
+Monde B : B1 grand nord ; B2 steppe (sur) ; B3 foret a collines ; B4 hautes terres seches ; B5 archipel ; B6 fleuve sec
+Mon impression avant la cle : seuls « manger » et « porter » aident. Les six autres lignes sont presque les memes partout. Un joueur ne verrait pas six peuples, il en verrait deux ou trois.
+17:05
+RESULTAT (cle ouverte apres) : monde A 2 sur 6 (A3, A5) ; monde B 3 sur 6 (B2, B4, B5). Total 5 sur 12 ; il fallait 8. Au hasard : 2. T8 FAUX. A4, marque « sur », etait faux.

@@ -1,0 +1,200 @@
+LE TRUC ET LE TROU
+==================
+A. L'IDEE EN CINQ PHRASES
+  1. Partout ou des gens travaillent, un endroit coince : c'est un TROU, et il se compte en bras perdus.
+  2. Partout, des gens savent un TRUC : un tour de main qui garde, porte, change, trie, joint, repete ou regle quelque chose.
+  3. Inventer, c'est porter un truc d'ici dans un trou de la-bas ; la terre du lieu dit si cela tient.
+  4. Un truc qui tient bouche son trou et en ouvre un autre (il mange du bois, il demande un chef, il met des gens dehors) : rien ne s'arrete.
+  5. Les gens portent seuls, lentement ; toi, tu ne choisis pas la technique : tu decides qui rencontre qui, et tu ouvres les choses pour voir
+     pourquoi elles coincent.
+  LE BLOC = le truc. Comme le bloc, on le prend ici et on le pose la. Il ne s'use pas quand on le porte : il se copie.
+  LA GRAINE = le sol du monde : quelles matieres, ou, avec quels nombres. Les lois sont les memes partout ; le sol, jamais.
+  LE GESTE = OUVRIR (creuser : pourquoi ca coince ?) et PORTER (poser : essaie ton truc ici). Rien d'autre.
+
+B. DE QUOI C'EST FAIT
+ B1. Sept verbes, cinq sortes : 35 cases. Toute technique et toute institution est un truc dans une de ces cases.
+              CHOSES              VIVANT               FORCES (feu compris)    SIGNES                 GENS
+   GARDER     pot, grenier        enclos, jachere      ressort, barrage, pile  noeud, livre           maison, serment, loi
+   PORTER     panier, bateau      transhumance         corde, axe, fil         messager, lettre, onde route, navire, colonie
+   CHANGER    four, meule         elevage, selection   moulin, vapeur          traduire, calculer     ecole, passage a l'age adulte
+   TRIER      lame, tamis         choix des semences   soupape                 classer, index         metiers, tribunal
+   JOINDRE    colle, couture      greffe               attelage, reseau        phrase, livre de compte mariage, alliance, assemblee
+   REPETER    moule               semailles            manivelle               sceau, imprimerie      fete, exercice, rite
+   REGLER     gabarit, vis        dressage             bonde, frein            mesure, programme      chef, tour de role, salaire
+ B2. Cinq jauges, en crans. Un cran de plus = quatre fois plus. FORCE (2 = un homme, 4 = un petit moulin, 14 = une grande centrale, 27 = toute la
+     lumiere que recoit une planete, 43 = une etoile). TENUE (combien de temps, sous quelle charge). PORTEE (jusqu'ou, a combien de gens). JUSTESSE
+     (a quel point c'est pareil a chaque fois). CHALEUR (table ecrite a part : 3 = feu de camp, 5 = four, 7 = souffle, 12 = coeur d'etoile).
+     Pour les signes, la force = pages par jour. Pour les gens, la force = bras qui tirent ensemble. La chaleur ne sert qu'aux choses et aux forces.
+ B3. ECRIT A LA MAIN. (a) Environ 150 MANIERES : 4 ou 5 facons differentes par case (garder la force : plier, soulever, tourner, serrer, charger). Une
+     ligne chacune : son niveau, calcule depuis la matiere et la justesse ; ce qu'elle demande ; ce qu'elle mange ; son defaut ; ou elle peut
+     aller (a la main, sur place, au fond, dans le vide) ; combien de mains la tiennent. (b) Environ 60 MATIERES : 8 nombres de 0 a 6 (dur, ressort, tient
+     quand on tire, supporte le feu, leger, coule a telle chaleur, brule, durable) et 2 ou 3 REPONSES (« a chaleur 3, l'argile devient dure »).
+     (c) 10 BESOINS : manger, boire, se couvrir, s'abriter, frapper et se proteger, voyager, se souvenir, tenir ensemble, briller, comprendre.
+     (d) 10 DEFAUTS. (e) Environ 200 pieces dessinees, et des mots pour les noms. En tout, 500 lignes. Aucune date, aucun prerequis.
+ B4. CALCULE. Les ouvrages (l'arc, le metier, l'Etat), leurs generations, les filieres, qui gagne, qui perd, les idees, les noms, les lignees.
+ B5. LE SOL (la graine). Couche 1 : chaque region a 2 matieres extremes et 2 manques francs ; une region moyenne est jetee (contre la bouillie). Couche 2,
+     tiree a part : les FILONS, rares, une matiere avec +2 ou +3 sur un nombre (une cendre qui prend sous l'eau, un bois noir qui plie). On ne voit
+     un filon qu'en travaillant la. Sur une autre planete, les matieres et le quart de leurs reponses sont tires, avec les memes lois.
+ B6. LES REGLES
+  R1. LA CHAINE. Chaque besoin a une filiere : une suite de PLACES. Une place dit sa case, ou elle est, et ce qu'elle demande en crans.
+      Bras d'une place = son travail x 2 pour chaque cran qui manque (ou / 2 pour chaque cran de trop) + ce que mange le truc. Ce qu'un pays peut
+      nourrir (bois, foin, eau, chefs) est fini : plus on en prend, plus c'est cher. Un besoin bien rempli demande un cran de plus : on est plus
+      nombreux, et on s'habitue.
+  R2. LE TROU. C'est la place qui perd le plus de bras. Les rencontres vont vers les gros trous, au hasard pese par les bras perdus.
+  R3. LA RENCONTRE. Un peuple en fait 1 a 6 par mois, selon ses mains libres. On y essaie un truc de la meme case. Poids : meme village 8, meme peuple 4,
+      voisin avec qui l'on commerce 2, etranger 1. Une rencontre sur dix essaie autre chose : le meme verbe venu d'une autre sorte, ou une place
+      de plus glissee entre deux autres.
+  R4. PORTER. Niveau = la formule de la maniere, moins (le chemin - la comprehension). Le chemin va de 0 a 4 : +1 si la matiere change, +1 si le metier
+      change, +1 si la taille change de plus de deux crans, +1 si la sorte change. Il manque 0 : cela tient. Il manque 1 ou 2 : cela tient mal. Il manque
+      3 : cela rate, mais on apprend un nombre de la matiere. On ne revient jamais les mains vides : en creusant, on a toujours de la pierre.
+  R5. RESTER. Le truc reste s'il economise au moins un dixieme des bras, defauts comptes. Sinon, c'est un JOUET : il dure si la place « briller » le
+      nourrit (un temple, une cour, un curieux), sinon il s'oublie. Il se repand de village en village, d'autant plus vite qu'il gagne.
+  R6. LA GENERATION. Quatre fois plus d'ouvrages faits = un cran de justesse, tant que les outils de mesure (REGLER les choses) suivent. Un cran gagne =
+      une generation. On repose alors la question partout ou cette maniere pourrait aller : c'est ainsi qu'une generation ouvre un chemin.
+  R7. LE TROU SE DEPLACE. Un defaut n'est pas une phrase : c'est une place neuve dans la filiere. Mange du bois (porter du bois). Reste sur place (amener
+      les gens ou la force). Demande un chef. Met des gens dehors. Use la terre. Casse (reparer). Craint l'humide. Veut du pareil au meme (mesurer).
+      Demande des signes. Demande des annees d'exercice. Et une place qui va plus vite demande autant de crans en plus a celle qui la nourrit.
+  R8. LA FILIERE. Une place qui prend plus de 3 bras sur 100 du pays s'ouvre : elle devient une filiere, avec ses propres places. Sous 3 pour 1 000
+      pendant deux generations, elle meurt.
+  R9. LA MATIERE REPOND. Si le travail ordinaire pousse une matiere au-dela d'un seuil jamais atteint, sa reponse apparait (1 chance sur 20 par mois).
+  R10. OUVRIR. Quatre couches, comme le sous-sol : ou ca coince ; quelle jauge manque ; quel nombre de la matiere en est la cause ; quelle loi vaut pour
+      toutes les matieres. Il faut 1, 4, 16, 64 annees de curieux, une justesse 1, 3, 6, 9, et des signes a partir de la troisieme. Chaque couche
+      ouverte enleve 1 au chemin de R4. Donc : COMPRENDRE FAIT VOYAGER LES TRUCS. L'artisan porte pres, le savant porte loin.
+  R11. L'OUBLI. Un truc vit dans des maitres. Moins de 5 maitres, ou plus de travail : -1 cran par generation, puis rien. Les couches ouvertes vivent
+      dans les signes, tant qu'on les lit. Une ruine garde le truc a -3 crans : on peut l'ouvrir et le retrouver.
+  R12. LES GENS. Meme regle. Une IDEE est un truc de tous les jours pose sur les gens. Son image vient des trucs que le plus de mains font (le
+      troupeau, la bonde, le moule, la balance). Sa place est le trou des gens (obeir a un inconnu, partager, tenir la ligne). Elle porte
+      deux reponses : QUI COMMANDE (un, quelques-uns, tous) et QUI RECOIT (ceux d'en haut, ceux qui font, tous). Chaque ouvrage a aussi ces deux
+      reponses, calculees (combien de mains le tiennent, qui gagne les bras). Deux accords : -1 cran a payer. Un heurt : +1. Deux : +3.
+ B7. L'ECRAN. Une filiere = une bande de 2 a 6 dessins. Le trou est rouge, avec un nombre : « 11 bras perdus ». Le verbe donne la silhouette, la matiere la
+     couleur, le cran la taille. Sous chaque ouvrage, sa LIGNEE : qui l'a porte, d'ou, pour quel trou. On voit trois trous, pas plus.
+ B8. MESURE (essai.py a essai4.py : 39 manieres, 16 places). Un an de 40 peuples, 3 rencontres chacun : 16 ms. Un mois : 1 a 2 ms. Avec
+     150 manieres et 60 places, je compte 5 a 8 ms par mois, a surveiller.
+
+C. POURQUOI C'EST UNIVERSEL
+  Une etincelle et une etoile sont deux crans de la meme jauge. Un ressort, un barrage et une pile sont la meme case. La loi, la page et le moule
+  repetent. Le premier porteur est une femme qui change de feu ; le dernier est un vaisseau. Rien ne nomme une epoque.
+  Ou cela cesse d'etre vrai : (a) il n'y a que 150 manieres ; une physique que personne n'a ecrite n'apparaitra jamais ; (b) l'art pour l'art n'est
+  compte que dans « briller » ; (c) quand comprendre vaut 4 partout, porter ne coute plus rien : R4 s'eteint, et il ne reste que les gens et la distance.
+
+D. LES DOUZE EPREUVES
+ 1. L'ARC. Filiere « frapper de loin », place GARDER LA FORCE, a la main, demande 3. Le collet plie deja une branche : on le porte la. Plier = ressort + justesse
+    - 1, moins 1 pour le chemin (le metier change). Bois commun (2) : 0, il manque 3, rate. ICI, if (4) : 2, il manque 1 ; tient mal, paie deja. Une
+    generation : 3, tient. Trois : 5. On demande plus, on tire plus long ; defaut : « des annees d'exercice », et une fete du tir nait. LA-BAS, corne (4) et tendon
+    (tient 5), des cavaliers, donc une place « courte » :
+    plier-coller = ressort + justesse. Defaut : craint l'humide (-2). Il ne passe pas la riviere des pluies. AILLEURS, personne n'a dix ans pour
+    s'exercer : le trou est la MAIN, pas le ressort. On glisse une place REGLER LA FORCE, prise a un piege : un crochet tient, on vise, on lache. C'est
+    l'arbalete. Trois sols, trois trous, trois armes. PASSE.
+ 2. DU FOUR AU METAL. Le potier couvre son feu : 5. Un soufflet (demande force 4) : 6. Une pierre verte decore les pots : a 6, elle REPOND, elle coule (R9). Le
+    moule est deja chez le potier. Cuivre dur 3, moins que le silex (4) : il BRILLE, il ne coupe pas. Avec l'etain : dur 4, et il se refond : il
+    prend la place. Le fer demande 7 et ne coule pas : il faut le frapper, donc FORCE et non moule. SANS ETAIN : le trou « lame » reste ouvert plus longtemps,
+    mais les fours ont moins de pratique : le silex dure, puis le fer saute l'etape. SANS METAL : la chaleur paie encore par le verre et l'argile blanche
+    (dur 4, casse) : fours a 8, lames qu'on change au lieu d'aiguiser. PASSE.
+ 3. LES SIGNES. Compter 40 sacs : une entaille (2). Compter 4 000 sacs de gens absents : demande 4. La marque du potier, faite pour dire « c'est a moi », est portee
+    la. Noter des NOMS demande une portee de plus : la maniere « la marque qui sonne » repond. L'ecrit remplit alors REGLER LES GENS. Lui-meme mange des
+    scribes : trou REPETER LES SIGNES. Le sceau y va, puis le pressoir a huile apporte la force. Si 200 personnes lisent, ce trou vaut 2 bras : le
+    pressoir reste a l'huile. PORTER LES SIGNES : feux, puis fil. Enfin la carte a trous qui regle un metier a tisser est portee des CHOSES aux SIGNES : elle
+    calcule. PASSE (mais « la marque qui sonne » est ecrite a la main : je n'ai pas su la faire naitre d'ailleurs).
+ 4. L'EAU ET LE POUVOIR. Retenir l'eau : +2 crans de recolte. Defaut : REGLER LES GENS, « qui a l'eau, quand ? ». A 30 familles, le tour de role suffit (4). A 2 000,
+    il vaut 1 ; un chef vaut 3. Il tient la bonde : le pain, le grenier et la dette passent par sa main. POUVOIR = nombre de places qu'une meme
+    personne tient : 1, puis 5. Second defaut : l'eau qui dort use la terre, -1 cran en 120 ans au pays sec. A -2, il faut quatre fois plus de bras.
+    Celui qui tient la place porte la faute : son niveau tombe de 3 a 1, les canaux ne sont plus cures, -1 encore. Il s'ecroule avec ce qui le portait. Reste, au
+    village, le tour de role. PASSE.
+ 5. LA POUDRE (une matiere qui brule d'un coup, force 5, qu'il faut TENIR). FORTS ET FONDEURS : trou « casser le mur », demande 8. Le fondeur de cloches tient 6 : le
+    tube marche mal, puis bien en trois generations. Il coute 900 bras : seul le roi paie. Il tient une place de plus, les petits seigneurs en perdent
+    une. ILES SANS METAL : rien ne tient plus de 3 ; le tube creve a chaque essai (R4 : il manque 3). Mais PORTER LES SIGNES au large demande de la portee, et ne
+    demande pas de tenir : des feux du ciel qui parlent d'ile en ile, puis un trait qui lance une corde par-dessus les recifs. EMPIRE EN PAIX : le trou de la
+    guerre vaut 3 bras. Les gros trous sont « briller » et « ouvrir la montagne pour le canal ». Des fetes, puis des tunnels ; l'armee l'apprend
+    des mineurs 200 ans plus tard, ou d'un ennemi. PASSE.
+ 6. LA VAPEUR INUTILE. En ville, justesse 1 : force 2, comme UN homme, pour six repas de bois. L'ane fait 3 pour un repas. C'est un jouet : le temple l'aime. Sans usage,
+    pas de pratique, pas de generation : il attend. Ailleurs, un puits de mine se noie : au fond, l'ane n'entre pas, l'eau demande 7, et le rebut de charbon ne
+    vaut presque rien. Meme mauvaise, elle paie. La pratique monte, un cran, deux, trois ; elle sort de la mine, vers les moulins, puis les routes.
+    Mesure dans mon essai : connue dans 177 parties sur 180, utile dans 14 ; la plus longue attente avant de servir : 1 005 ans. PASSE.
+ 7. L'OUBLI. Ile de 200 personnes. Plus de grands arbres : plus de bateau a faire, -1 cran par generation, perdu en quatre. Pays chaud : le trou « couture serree »
+    vaut zero, l'aiguille part. Le feu PORTE reste (tous les jours) ; ALLUMER se perd, car personne n'en a besoin. EMPIRE : son beton est un FILON, la cendre
+    d'une seule montagne. La route coupe : plus de matiere, plus de chantiers, plus de maitres. Le livre reste, ouvert a la couche 2 : « prenez la
+    cendre », pas POURQUOI. Une autre cendre a 3 crans de moins : cela rate. A la couche 3, ils auraient su QUEL nombre chercher, et trouve l'autre montagne. SURVIT
+    ce que chaque
+    maison refait chaque jour : le pot, le pain, le tour de role ; et les ruines, a rouvrir. PASSE.
+ 8. LE METIER MECANIQUE. Pour 100 tissus : filer 80 bras, tisser 20. Une navette lancee (+1 cran) : tisser 10. On en veut le double : filer 160. Le FIL manque. On y
+    porte la manivelle a plusieurs broches (REPETER) : filer 40. Le TISSU manque : on y porte la roue du moulin. Defaut « reste sur place » : 400 personnes
+    viennent au bord de l'eau, une ville nait. 1 000 tisserands dehors ; les trous a un jour de marche en prennent 300 ; 700 en colere : trou « tenir
+    ensemble », revolte. Reparer les machines passe 3 bras sur 100 : une FILIERE nait, les mecaniciens. Filer chez soi passe sous 3 pour 1 000 : elle
+    MEURT. La navette a change un MOYEN ; la machine a fait naitre une filiere que nul ne demandait. PASSE.
+ 9. LES IDEAUX. Pays d'eau partagee, l'arc pour tous, un chef qui prend et ne regle plus : trou REGLER LES GENS. Le truc de tous les jours est la bonde, chacun son
+    tour. Pose sur les gens : « A CHACUN SON TOUR » (tous commandent, tous recoivent). Il freine le tube du fondeur (un seul commande, le haut recoit : +3) et
+    pousse la page imprimee (-1). Pays de troupeaux, tribus eparses : le berger, pose sur les gens : UN SEUL BERGER, une loi, portee 6. L'honneur du guerrier :
+    l'exercice de dix ans, pose sur qui merite ; il ferme sa porte a l'arbalete (+1). « La terre a qui la travaille » nait ou ceux qui font ne recoivent pas. LE PROGRES :
+    le jour ou un enfant voit deux generations d'ouvrages dans sa vie. PASSE pour freiner et pousser ; BOITE pour le contenu : l'image est belle, mais
+    deux reponses sont peu pour une religion. Note : BOITE.
+10. UN MONDE AUTRE : ni betes, ni metal, beaucoup d'eau. La force est dans le courant (4 a 8), la tenue dans la fibre (4 et plus), la chaleur monte par la soufflerie
+a eau. An 5 000 :
+    (1) LA FORCE EN CORDES. Porter la force par une corde qui court sans fin : des villes louent la force au metre de corde, sur trente kilometres. (2) L'ECRITURE EN
+    NOEUDS LUE PAR L'EAU. Leur livre est une corde ; elle passe dans un anneau, le noeud leve une bonde, l'eau compte. Leur premier texte etait deja un
+    programme : ils n'ont jamais separe lire et calculer. Le palais des impots est un batiment ou l'eau descend. (3) LE VOTE PAR L'AMARRE. Les quartiers
+    flottent ; un quartier fache se detache et part. L'impot est donc faible, et nul roi ne tient le fleuve entier. (4) LAMES DE VERRE ET D'ARGILE BLANCHE, donc
+    lentilles tres tot : ils ouvrent la couche 3 avant d'avoir une vis. Ce qui leur manque : tout ce qui doit tenir plus de 5 ; pas de grande
+    vapeur. VERIFIE (essai4.py) : ce monde contre un monde de betes et de metal sans riviere, 30 parties chacun. L'eau qui compte : 21 contre 0. Lames d'argile
+    blanche ou de verre : 4 sur 10. Bateau : 73 %. Mais la corde qui court nait AUSSI dans l'autre monde (28 et 30 sur 30) : elle n'est donc pas la signature que je
+    croyais, et le vote par l'amarre est deduit a la main. Ces manieres, je les ai ecrites moi-meme. Note honnete : BOITE.
+11. LE FUTUR LOINTAIN. Comprendre vaut 4 : porter ne coute plus rien, et des machines font un million de rencontres par jour. Tout trou DIT est bouche dans la
+    semaine. Mais la case « signes qui reglent des signes » a un defaut : elle demande QU'ON LUI DISE CE QUI COMPTE. La place neuve est la
+    liste des trous reconnus. Inventer devient : nommer un manque. Le pouvoir est a qui tient la liste. Et la distance revient : a dix ans de message,
+    une colonie a un autre sol, d'autres reponses, d'autres trous. En trois siecles le chemin remonte a 3 : on ne se comprend plus. Les etoiles sont de
+    nouveau des bandes au bord d'un feu, et l'on porte par vaisseaux. Monde du maitre de l'eau : une seule liste, une etoile prise dans des miroirs, des
+    colonies pareilles, puis le schisme. Monde des noeuds et des amarres : nul n'ecrit la liste d'un autre ; mille petits esprits, jamais plus de
+    20 crans ; il derive lentement, partout ; sa crise : un danger commun que personne n'a le droit de nommer. BOITE : la regle tient, les deux futurs different
+    vraiment ; mais je n'ai pas prouve que tenir une liste AMUSE.
+12. LE JOUEUR.
+  LA BANDE (an 12). Trois porteurs. Bande « LA VIANDE » : courir, frapper, decouper. « Frapper » est rouge : 11 bras perdus. Minute 1 : il OUVRE le trou, avec le vieux
+    chasseur. Une lune plus tard : « La lance part trop court. Il manque de la FORCE GARDEE. » Sur la carte, une petite chose s'allume : le collet de Nema, une branche
+    pliee qui attend. Minute 2 : il prend Nema et la POSE au feu des chasseurs. Le jeu dit ce qu'on sait : « le collet garde la force ; ce bois : ? ». Minute 3 : la
+    branche casse. Rire du camp. Mais on a appris : « bois d'ici, ressort 1 ; il faut 4 ». Trois bois du pays sont encore des « ? » ; l'un est chez les
+    voisins de la crete. Minute 6 : Nema y va avec des peaux, revient avec du bois noir. Il plie. Il LANCE. La fleche traverse l'ecran. 11 bras deviennent
+    4. L'ouvrage s'appelle « l'arc de Nema ». Et deja : la pointe casse, rouge, 5 bras. Minute 9 : les voisins ont tout vu. Deux ans apres, une fleche
+    arrive de la crete. SOUVENIR : « C'est ma piegeuse qui a fait l'arc, et je l'ai donne a mes ennemis en allant chercher le bois. »
+  LE ROYAUME (an 900). Cinq porteurs : des ateliers entiers. La carte montre ou les bras se perdent : en aout, la riviere baisse, les moulins de l'abbaye dorment, le pain
+    manque, 900 bras. Il ouvre avec l'horloger : couche 2, « il manque de la FORCE, SUR PLACE, en ete ». Qui a de la force en ete ? Au port, des voiles. Minute 3 : il prend
+    une famille de voiliers et la pose sur la colline. Premier essai : la toile se dechire, « il faut REGLER la force ». Le frein vient du treuil des mines : second
+    porteur. Minute 5 : la colline tourne. Mais l'abbaye tenait l'eau, donc le pain, donc les dettes : cinq places, plus que deux. « L'eau vient de Dieu, le vent de
+    personne » : son idee heurte l'ouvrage, +1 cran chez les fideles ; le nord dit non. 300 meuniers sont dehors. Il ne peut pas annuler. Il peut ouvrir un trou
+    qui les prend : le canal. Minute 9 : l'abbaye envoie des hommes scier les pales, la nuit. SOUVENIR : « J'ai pose une voile sur une colline, et une
+    abbaye a perdu un royaume. »
+  LES MACHINES (an 3 100). Cinq porteurs : deux vaisseaux, trois esprits. Chez lui, dix mille trous se bouchent par jour ; une liste de SEPT lignes dit ce qui
+    compte. Un message, vieux de dix ans : « La glace d'ici casse nos cables. Elle fait autre chose, aussi. » Minute 2 : il ouvre un eclat. Couche 3 : cette glace
+    GARDE LA FORCE, et se souvient de la forme. Aucun livre ne le dit : ce sol a ete tire pour cette partie. Minute 4 : un vaisseau part ; il a
+    TROIS places, et c'est tout. Il emporte un maitre du verre, un maitre du fil, et regarde la lignee du troisieme : ressort de glace, ressort d'horloge, arbalete,
+    « arc de Nema, an 12 », collet. Il l'emporte. Minute 7 : chez lui, l'esprit demande une huitieme ligne : « la colonie compte-t-elle ? ». S'il l'ecrit, 400 millions de
+    bras partent vers une etoile. S'il ne l'ecrit pas, elle apprendra seule, et ne parlera plus sa langue. SOUVENIR : la ligne qui remonte jusqu'a Nema.
+  CE QU'IL FAIT DE SES MAINS : ouvrir, prendre, poser ; jamais « A ou B » ; le peuple garde ou jette selon ses bras. S'il ne fait rien, tout avance, cinq a dix fois
+    plus lentement, et ailleurs. RISQUE : la liste des machines ressemble a un choix ; elle s'ajoute, elle ne remplace pas. PASSE sur le papier ; pas joue.
+
+E. CE QUI EST NEUF, CE QUI EST EMPRUNTE
+  Emprunte : la chaine et le maillon faible (Factorio ; l'historien Hughes parle de « saillant en retard », de memoire) ; inventer = combiner (Arthur) ; une piece prend un
+  nouvel usage (Gould, de memoire) ; place + matiere (Tinkers') ; la matiere repond a un seuil (Zelda) ; l'usage fait la generation suivante (Shadow Empire) ; au joueur
+  le grand geste, au calcul le detail, les pieces dessinees a la main (Townscaper) ; reutiliser ce qui est deja la (Caves of Qud) ; nos idees sont des
+  images du quotidien (Lakoff et Johnson, de memoire).
+  Neuf, a ma connaissance : (1) le GESTE de jeu est de porter un savoir-faire d'un metier a un autre, et c'est le meme geste pour l'IA, le peuple et le joueur ;
+  (2) une idee politique ou religieuse est un truc comme un autre, tire de ce que les mains font ; (3) comprendre n'est pas un bonus : c'est la distance que
+  peut parcourir un truc ; (4) un defaut est une place neuve, donc l'histoire se nourrit seule ; (5) la lignee relie le premier outil au dernier vaisseau.
+
+F. LES TROIS PLUS GROSSES FAIBLESSES
+  1. TOUT LE MONDE PENCHE VERS LES MEMES MANIERES. Mesure, 39 manieres, 1 500 ans : deux sols differents ne different que sur 26 a 36 % des places (63 a 77 % si l'on
+     compte la matiere) ; le meme sol avec une autre chance : 7 a 12 %. Bonne nouvelle : c'est le sol qui parle, pas le hasard. Mauvaise : le rail gagne dans 97 %
+     des mondes. J'ai essaye l'habitude (exiger un gros gain) : cela ne change rien. Les vivres finis aident peu (34 %). Le remede probable est 5 vraies manieres
+     par case, aux appetits opposes : du travail d'auteur, pas du calcul. Mon essai n'a ni idees, ni guerre, ni commerce ; le commerce fera pencher encore plus.
+  2. LES OUVRAGES ABSURDES. Ma premiere version donnait des armes a « eau haute » dans 46 % des mondes, et des voiles au fond des mines : les nombres etaient bons, la
+     chose impossible. La regle « ou elle peut aller » les a supprimes. Il en reste : un rail de verre, une chaudiere en fibre. Le joueur en verra. Un nom fabrique
+     (« presse a noeuds
+     d'argile ») peut aussi rester froid : c'est la bouillie d'avoine qui revient par les mots.
+  3. LE GESTE PEUT DEVENIR UNE CORVEE. Ouvrir, prendre, poser : charmant trente fois, penible mille fois (les eurekas de Civilization VI). J'ai peu de protections :
+     peu de porteurs, trois trous montres. Et les idees sont encore pauvres : deux reponses pour tout ce que les hommes croient.
+  J'ABANDONNE si, avec 5 manieres par case, deux sols differents se ressemblent encore a plus de la moitie ; ou si un joueur neuf ne sait pas dire pourquoi un
+  ouvrage est ne.
+
+G. LE PLUS PETIT ESSAI QUI ME DONNERAIT TORT (une demi-journee, sans moteur)
+  Une page, ou des cartes en papier. Un pays, 12 trucs, 6 trous, 8 matieres dont 4 inconnues. Trois personnes qui ne connaissent rien. On montre seulement
+  OUVRIR et PORTER. Avant chaque pose, on demande : « Est-ce que cela va tenir ? Pourquoi ? »
+  J'AI TORT si, apres dix minutes, elles ont raison moins de 6 fois sur 10 (c'est du hasard, c'est Little Alchemy) ; ou plus de 9 fois sur 10 (rien a decouvrir) ;
+  ou si, le lendemain, aucune ne raconte d'elle-meme d'ou venait UN ouvrage. En meme temps, la machine tire 100 ouvrages au hasard et on les lit a voix haute :
+  J'AI TORT si plus de 10 font dire « ca n'existe pas, et ca ne pourrait pas ».

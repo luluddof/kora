@@ -1,0 +1,175 @@
+ENTRE DEUX FEUX
+===============
+(Les sept scenes d'ou vient ce modele : SCENES.txt. Les douze pistes : PISTES.txt. Le petit calcul : essai_verbe.py, mesures_*.txt.)
+
+A. L'IDEE
+---------
+1. Une technique n'est pas une case que l'on ouvre : c'est une suite de gestes que des gens savent faire.
+2. Une chose neuve nait surtout quand un geste passe d'un groupe de gens (un FEU) a un autre, qui en avait besoin pour une autre raison.
+3. Vos mains font deux choses, de la bande aux etoiles : RAPPROCHER des feux, ou les SEPARER.
+4. Ce que vos mains refont devient une coutume de votre peuple, et elle vous survit cinq mille ans.
+5. A la fin, quand plus rien ne manque, une seule chose est rare : des gens encore differents de vous.
+Il n'y a pas d'ecran des technologies. L'arbre des techniques, c'est la carte.
+
+B. DE QUOI C'EST FAIT
+---------------------
+ECRIT A LA MAIN (la nature et les mains ; aucune technique n'est ecrite) :
+  7 MESURES : chaleur, force, finesse, vitesse, taille (combien d'un coup, choses ou gens), tenue (combien de temps cela dure seul), suite
+    (combien d'etapes sans erreur). Un niveau de plus = trois fois plus. Aucun plafond : la braise est a 2, une etoile vers 14.
+  28 GESTES, quatre par mesure ; chacun sert aussi une 2e mesure, un niveau moins bien. Chaleur : chauffer, souffler, etouffer, rassembler la
+    lumiere. Force : frapper, presser, tirer, tordre. Finesse : couper, polir, trier, percer. Vitesse : lancer, tourner, faire couler, plier et
+    lacher. Taille : creuser, empiler, faire pousser, rassembler des gens. Tenue : lier, secher, fermer, couler en couches. Suite : marquer,
+    compter, montrer, regler. Chaque geste a sa PART DE MAIN (0,1 a 0,9) : ce qui ne peut pas se dire avec des mots.
+  9 MOTEURS (qui pousse), avec leur plafond par mesure et leur prix en heures. Un maillon peut en avoir deux : un pousse, un guide.
+                 chaleur force finesse vitesse taille tenue suite | heures          nait quand un feu atteint
+      bras          3      2      6       1      2      3     3   | 1               -
+      bete          3      3      2       2      4      4     2   | 0,5             le pays en a
+      chose tendue  1      4      3       4      1      2     3   | 0,6             tenue 2
+      vent          5      3      2       4      3      3     3   | 0,3             le lieu en a
+      eau           6      5      3       4      6      6     5   | 0,2             le lieu en a
+      feu           7      7      4       7      7      5     5   | 0,15 au bord du combustible, +0,3 par jour de portage   fermer 4 et chaleur 4
+      courant       9      7      9       9      7      6     8   | 0,05            finesse 6, vitesse 5, une matiere qui conduit
+      ce qui decide -      -      9       9      9      9    12   | 0,02            suite 8, finesse 7
+      etoile       14     14      9      14     14     12     8   | 0,01            taille 9, force 8
+  60 MATIERES : 7 plafonds chacune, plus : brule, pousse, conduit (la chaleur, la lumiere, le courant). La « poudre » est une ligne de cette
+    table : « brule d'un coup », force 0 a 5, finesse 0. 120 PASSAGES de la nature : (matiere, mesure, seuil) -> matiere neuve. 10 BESOINS.
+CALCULE : les chaines, leur prix, qui les fait, les matieres neuves, les filieres, les idees, les coutumes, le pouvoir, les noms, les dessins.
+
+LES REGLES
+R1  LA CHAINE. Une technique = 2 a 7 maillons (geste, matiere, moteur) qui servent un besoin. Niveau d'un maillon = le plus petit de TROIS plafonds :
+    la MAIN de ces gens, la MATIERE, le MOTEUR. Prix = somme des [heures de base x heures du moteur x 1,7 puissance (niveau voulu - niveau)].
+    LE MAILLON ROUGE est celui ou un niveau de plus epargne le plus d'heures. On peut en vouloir plus : le niveau voulu monte quand un besoin est comble.
+R2  LA MAIN monte toute seule en faisant : 3 x 1,5^niveau annees par niveau. Arrivee au plafond, la chose est « bien connue » : ces gens essaient
+    alors une autre matiere ou un autre moteur de leur pays (1,2 % par an et par maillon). C'est une GENERATION. Lent, et borne par le lieu.
+R3  L'ECART entre deux feux = 1 - (gestes, matieres, moteurs communs) / (tous ceux des deux). Il se calcule ; personne ne le regle.
+R4  LA RENCONTRE a un SUJET : la chaine des gens que l'on envoie. Essais par an = 16 x ecart x (1,1 - ecart), donc le plus a moitie differents. Sept
+    essais sur dix visent leur maillon rouge. Duree : un hiver (bandes), 2 ans (villages), 5 a 9 (villes, pays), 40 (mondes). Prix : 4 % du travail des
+    deux feux. L'autre apprend AUSSI de vous, a moitie. Deux ou trois rencontres a la fois au plus : c'est le surplus de vivres qui le dit.
+R5  UN ESSAI prend un maillon de l'autre feu qui sert la meme mesure, et le met dans la chaine, avec la matiere et le moteur D'ICI s'il le faut. Quatre
+    fins : reussi (la main part un niveau sous celle du maitre) ; la matiere manque ici ; le moteur manque ici ; pas mieux. C'est la perle, et sa raison. Rate, il dit pour toujours ce qui plafonne.
+R6  DETOURNER. Une fois l'an, chaque feu essaie un de SES objets sur sa plus grosse peine. Un objet que rien n'emploie dort : il ne vit que si le besoin
+    « feter, honorer » le garde (un collier, un jouet de temple).
+R7  LE PASSAGE. Quand un maillon atteint le seuil cache d'une matiere, une matiere neuve sort. Ses plafonds : ceux du parent, -2 a +3, tires par la
+    graine. Un melange : la moyenne des deux, plus 0 a 2 selon la paire. Chaque monde decale les seuils d'un niveau au plus : on ne sait pas par coeur.
+R8  LA FILIERE. Un objet ou une matiere qui sert un besoin mal servi, ou moins cher, ouvre une chaine de plus. Prix divise par 2 : on en use 2 a 3 fois
+    plus. Ceux d'avant dans la chaine manquent alors, leur prix monte, leur maillon devient rouge. Ceux que l'on n'achete plus partent, 5 % par an.
+R9  L'USURE ET L'OUBLI. Chaque chaine mange son lieu (bois, terre, eau, gibier, air) ; au-dela de ce qui repousse, le plafond de cette matiere baisse.
+    Un geste tenu par moins de 12 mains perd un niveau par generation ; par moins de 3, il est perdu. Ecrit, sa part de mots reste.
+R10 LES TROUS. Un objet dont on n'a pas les gestes se voit avec des trous : chez l'etranger, dans une ruine a soi, sur un autre monde. Meme regle.
+R11 LE CHEMIN est lui-meme une chaine. Il laisse passer les CHOSES, les MOTS (vite, loin), ou les MAINS (des gens, lentement). Couper le chemin, c'est
+    aussi perdre les matieres des autres : on s'arrange alors avec ce que l'on a. (Regle ajoutee APRES mesure ; voir G.)
+R12 LA COUTUME. Trois fois le meme geste du joueur (memes gens, meme sorte de partenaire) : un noeud. Il se refait seul, a son rythme, sur la part de
+    vivres qu'il avait. Sa force = age / (age + 50). La defaire coute sa force x 20 % de l'emprise. Un feu qui se coupe l'emporte.
+R13 LES IDEES sont des chaines (rassembler - raconter - marquer) qui servent le besoin « s'entendre ». Leur TAILLE dit combien de gens elles tiennent.
+    Chacune porte cinq reglages, de -2 a +2 : LA PORTE (qui peut venir vivre chez nous) ; L'HONNEUR (quel geste est noble, lequel est bas : main x1,5
+    ou x0,6) ; LA PART (a celui qui fait, a celui qui tient, a tous) ; LE TEMPS LIBRE (garder, feter, essayer : essais x0,5 a x2) ; L'ANCIEN (le garder,
+    le refaire). Chaque annee, chacun glisse d'un cinquantieme vers ce que le travail demande : une petite table de 20 nombres lit les chaines (combien
+    ensemble, combien d'annees pour apprendre, le prix de l'outil, y a-t-il un seul point de passage). Une idee passe dans une rencontre comme un geste,
+    part de main 0,1 : par les mots, donc vite.
+R14 LE REFUS. Un feu refuse si la rencontre lui prendrait plus du tiers de son travail, si une coutume plus forte que votre emprise la ferme, ou si sa
+    porte est a -2. On peut forcer (prix en emprise), ou trouver un autre LIEU, qui n'a pas cette coutume.
+R15 LE POUVOIR va au feu par ou passe la plus grande part des besoins des autres. Au-dela de 40 %, il commande : les refus se jugent chez lui.
+R16 NEUF FEUX au plus sous la main. Au dixieme, les deux qui se ressemblent le plus se fondent ; leur dedans vit de ses coutumes. L'ecran l'annonce.
+R17 LE FIL. Chaque maillon garde d'ou il vient (feu, lieu, annee, raison). « D'ou vient ce geste ? » remonte jusqu'au premier.
+R18 LE TEMPS. Vitesse 1 a 5, pas (semaine, saison, an, dix ans, siecle) : seul le joueur les change. Un grand feu apprend lentement, on le regarde avec un
+    grand pas : du geste a la premiere perle, 5 a 15 secondes ; au resultat, 20 a 60 ; aux suites (la foret, le pouvoir), 2 a 10 minutes ; au regret, des heures.
+UN MOIS DE JEU : une rencontre = quelques essais, un essai = un calcul de prix. Mon essai, non optimise : 6 ms par mois pour 40 peuples de 9 feux.
+LES AUTRES PEUPLES jouent avec le meme geste : ils envoient des gens chez vous, ferment leur porte, copient, coupent un chemin.
+
+C. POURQUOI C'EST UNIVERSEL
+---------------------------
+La regle ne parle que de gens, de gestes, de matieres et de distance. « Une chose pliee pousse a la place du bras » vaut pour un piege a lievre et pour
+une voile grande comme une lune. Le joueur garde le meme geste ; seul change ce qu'il tient : vingt personnes, une ville, un monde.
+Ce qui est rare change SEUL, sans l'ecrire : d'abord les vivres (R4), puis les bras (R1), puis le combustible (R9), puis la place des gens (R14), enfin
+la difference (R3). ELLE CESSE D'ETRE VRAIE : a) avant le deuxieme feu, il n'y a que R2 ; b) si 28 gestes et 7 mesures ne suffisent plus : ce sont des
+listes fermees, comme les lettres d'un alphabet, et je ne sais pas prouver qu'il est complet ; c) si une machine fabrique seule de la difference.
+
+D. LES DOUZE EPREUVES
+---------------------
+1. L'ARC : PASSE. Le piege (plier et lacher, 3) entre dans la chaine de la viande : LANCER 1 -> 3. Sept ans plus tard, la main est au plafond. Trois pays
+   butent sur trois plafonds. Pays d'ifs : la matiere monte a 5, le baton s'allonge, le bras forme dix ans : arc long. Steppe sans grand bois : MATIERE a
+   3 ; chez ceux qui collent la corne et le tendon (lier), un melange donne 5 en petit : arc compose. Ville : le bois est la, mais on s'exerce douze jours
+   par an : c'est la MAIN qui plafonne a 2 ; le geste « regler » d'un loquet tient la corde a la place de l'homme : arbalete.
+2. DU FOUR AU METAL : PASSE. CHAUFFER 3 (souffle), 5 avec le vent, 6 avec une roue a eau. A 5, une pierre verte passe : cuivre. Cuivre + etain : moyenne,
+   +2 : bronze. A 6 et FRAPPER 4 : fer. Sans etain : la matiere est rouge, donc un chemin ou une guerre pour l'etain ; ou bien le cuivre reste une parure et
+   l'on va droit a 6 : le fer sans age du bronze. Sans metal : la meme chaleur mene au verre et a la terre tres dure ; lames de pierre et de verre.
+3. LES SIGNES : PASSE, la plus solide. SUITE 3 : des encoches pour des sacs. Un feu de 5 000 personnes veut SUITE 5 : marquer + compter + montrer,
+   appris de guetteurs ou de potiers qui signent. Ecrire = rencontrer un absent, ou un mort (R9 perd moins). Administrer = la TAILLE que l'on tient monte.
+   Imprimer = le geste « presser » du raisin passe dans « marquer » : mille rencontres de mots pour le prix d'une. Reseau = tous, toujours. Ce qui decide
+   = regler (l'ecluse) + compter, SUITE 8. A chaque pas le joueur rapproche de plus loin, et l'ECART de tous fond : le progres mange son propre pain.
+4. L'EAU ET LE POUVOIR : PASSE. Le canal veut TAILLE 5, 400 personnes ensemble. 70 % des besoins passent par les vannes : elles commandent (R15). L'idee
+   glisse : LA PART vers « celui qui tient », L'ANCIEN vers « garder ». L'usure monte le sel : le plafond de la terre 5 -> 2 en trois siecles. Le grain
+   passe alors par les collines ; le signe du pouvoir y va. Les vannes refusent toute rencontre qui l'accelererait : elles tombent avec leur coutume.
+5. LA POUDRE : PASSE. Forts et fondeurs : la peine est un mur ; tube = FERMER avec le metal des cloches, tenue 5 ; LANCER lourd 5 ; les murs tombent et
+   le pouvoir va a qui possede la fonte (dix villes, pas mille). Iles sans metal : tubes de roseau, tenue 2 : ils cedent ; essais gris a la guerre ; mais
+   « savoir de loin » est rouge entre des iles : signaux de nuit et lance-cordes. Empire en paix : la peine « se defendre » vaut 0,05 : presque aucun essai ;
+   « feter » la garde, la main y monte a 5. Le jour de l'invasion, il a les plus belles fetes de lumiere du monde et aucun tube : le joueur a une rencontre a faire.
+6. LA VAPEUR INUTILE : PASSE. Heures = moteur x 1,7^manque. Monde A : bois a 5 jours, FERMER manque de 3 : 1,65 x 4,9 = 8,1, contre 1 pour un bras a un
+   puits de 5 metres. Huit fois trop cher. Le temple garde le jouet ; dix artisans, donc la main n'avance pas ; a chaque essai la meme perle grise pendant
+   1 500 ans. Monde B : mine de 40 metres, combustible sur place : 0,15 x 4,9 = 0,74, contre 4,9 pour des bras. Elle est mauvaise et on la garde ; chez les
+   perceurs de cloches FERMER gagne 2 : 0,26. Une generation, et le moteur « feu » entre partout. Le joueur de A peut le hater de siecles, pas le decreter.
+7. L'OUBLI : PASSE. Soixante personnes : le bateau est tenu par 4 mains : un niveau perdu par generation, plus rien en 75 ans ; le feu, tenu par tous,
+   reste. Empire : la voute n'est plus commandee, les macons partent (5 % par an), moins de 12 mains en un demi-siecle. Restent le batiment, a trous, et la
+   part de mots si on l'a ecrite : elle epargne un tiers des essais. Survit ce que chaque village fait : pot, semence, petite voute du four a pain.
+8. LA FILIERE : PASSE. Tissu : 20 heures (battre 1, filer 5, tendre 1, passer 11, teindre 2). La navette poussee par l'eau : 9,8. On en use deux fois plus :
+   FILER est rouge, le fil manque ; filer a l'eau : 5,3. 3 100 familles sans geste : refus, puis colere (R14). La ville nait au pied de la chute, ou personne
+   ne tissait. Voila le MOYEN qui change. La FILIERE neuve : ces mains fines posees chez les verriers font de la toile de verre, un besoin que nul n'avait.
+9. LES IDEAUX : BOITE. « La terre est a celui qui la travaille » nait ou l'outil est bon marche et s'apprend vite : LA PART +2 ; la main monte plus vite aux
+   champs, mais ces gens refusent d'etre deplaces et de creuser le grand canal. « Un seul dieu » tient TAILLE 7 : porte ouverte entre fideles, fermee
+   dehors. « L'honneur du guerrier » : creuser est bas, les guerriers refusent les fondeurs, l'epee stagne. « Le progres » nait quand une generation a vu trois
+   choses neuves ; il relie tout, et use l'ecart. « Tous egaux » entre par les ports. Meme systeme, oui. Mais ses cinq reglages et ses 20 nombres sont
+   ecrits a la main, et une idee reduite a cinq curseurs perd sa chair. C'est la partie la plus pauvre.
+10. UN MONDE AUTRE : PASSE. Beaucoup d'eau, ni betes ni metal, an 5 000. a) DES VILLES QUI SE REMANIENT : deplacer un quartier flottant ne coute rien, donc
+   on se rapproche dix fois plus ; chaque printemps la ville se redessine, et une adresse est une personne, pas un lieu. b) L'EAU QUI PARLE ET QUI COMPTE : un
+   coup de pression court dans des tuyaux de terre cuite ; les vannes qui decident calculent avec les marees. c) LA LUMIERE TISSEE : pas de fil qui conduit,
+   donc jamais le courant ; la toile de verre porte la lumiere, et les messages. d) DES COQUES QUE L'ON FAIT POUSSER en couches. En face : ni routes a roue,
+   ni cavaliers, ni pieces ; et peu de chose au-dela de chaleur 7. En avance sur nous en verre et en signes, en retard en force. Il faut ecrire (b).
+11. LE FUTUR LOINTAIN : BOITE. Une heure ne coute plus rien (0,01) ; les niveaux qui manquent encore (11 et plus) ne s'achetent pas. Les machines font
+   des millions d'essais, mais des essais de ce que l'on connait : R4 les multiplie par un ecart presque nul. Inventer devient « faire des gens differents, et
+   les retrouver ». Monde relie : ecart 0,04, riche, doux, immobile ; une seule faute s'y repand le jour meme. Archipel de cinq mondes : ecart 0,6 ; les mots
+   mettent dix ans, les mains vingt-cinq ; des langues, des machines qui refusent, des guerres de malentendu, et du neuf. BOITE, car « la machine n'invente pas
+   la difference » est MA regle, pas un resultat ; et dans mon calcul, le gain des iles est petit (voir G).
+12. LE JOUEUR : BOITE (tient sur le papier, jamais joue). Bande : il coupe, pose ses jeunes chez ceux du saule, quatre perles, un arc, cinq mariages.
+   Royaume : il lit une chaine a trous, donne son verre pour apprendre des signes, se trompe de trou. Machines : il ETEINT un coin du monde et tient bon
+   soixante-dix secondes. Il predit avant, lit la raison apres, et se souvient d'un noeud. Un geste toutes les vingt a quarante secondes. Mesure : la main qui lit
+   gagne une fois et demie ce que gagne le hasard. C'est un jeu, mais le hasard y gagne encore trop.
+
+E. CE QUI EST NEUF, CE QUI EST EMPRUNTE
+---------------------------------------
+NEUF, a ma connaissance : la carte EST l'arbre des techniques ; le geste repete du joueur devient l'institution des ages suivants ; la meme chaine a trous
+pour l'etranger, la ruine et l'autre monde ; separer comme acte de progres ; remonter le fil d'un geste jusqu'a la premiere bande.
+EMPRUNTE : des groupes a demi relies trouvent mieux que des groupes tout relies (Derex et Boyd, 2016, PNAS, pmc.ncbi.nlm.nih.gov/articles/PMC4801235). La
+perte chez les petits peuples isoles : Henrich ; DISCUTE (Vaesen et autres, 2016, PMC5098611) : je le prends comme regle de jeu, pas comme verite.
+Une technique est faite d'autres techniques : W. B. Arthur (de memoire). Peu de regles qui se multiplient : l'equipe de Zelda (engadget.com/2017/03/12/breath-of-the-wild-gdc-talk).
+CE QUE D'AUTRES JEUX M'ONT FAIT EVITER : Spore, cinq jeux en un, d'autres verbes a chaque etape, donc peu profonds (S. Johnson, designer-notes.com/
+spore-my-view-of-the-elephant ; il previent AUSSI qu'un geste garde de force partout s'affadit). Autonauts montre une tache a ses robots : c'est
+mes coutumes, et des joueurs y trouvent la repetition lassante (vaporlens.app/app/979120/autonauts) : d'ou trois fois, pas cent. Distant Worlds 2 : « joue tout
+seul », disent des joueurs (steamcommunity.com/app/1531540) : une coutume ne fait donc JAMAIS un geste neuf. Doodle God : les melanges deviennent des devinettes
+(mygamer.com/doodle-god-pc-review) : d'ou le rouge, le plafond et la bulle AVANT le geste.
+DIT PAR HONNETETE : en cherchant ses demandes, j'ai vu deux lignes sur une proposition d'avant (des niveaux en echelle, des effets de la nature caches comme des
+gisements). Mes niveaux et R7 y ressemblent. Je n'ai pas lu cette proposition.
+
+F. LES TROIS PLUS GROSSES FAIBLESSES
+------------------------------------
+1. LE HASARD MARCHE TROP BIEN. Cent ans, 24 mondes neufs, gain du aux rencontres : la main qui lit 0,48 niveau ; au hasard 0,32 ; la main distraite, qui
+   prend le plus fort sans regarder si sa matiere existe ici, 0,24. Un joueur presse aura les deux tiers du plaisir sans penser. Il faut des rencontres
+   plus rares et plus lourdes, sinon c'est une machine a sous polie.
+2. « LA DIFFERENCE EST LA VRAIE RICHESSE » EST PRESQUE UNE CROYANCE. Voir G. Les scenes 5 et 6, les plus belles, reposent dessus. Et mon calcul CALE vers
+   l'an 200 a 400 : sa nature est trop pauvre. Rien ne prouve encore que ce moteur va jusqu'aux etoiles.
+3. TROP DE LECTURE. Une chaine, un rouge, un plafond, un cercle, des perles, des noeuds : c'est beaucoup pour un ecran leger. Et un joueur qui n'aime pas
+   deplacer des gens n'a RIEN d'autre a faire avec la technique. L'histoire vraie a aussi des inventions nees d'un seul feu, sans rencontre : ici, peu.
+J'ABANDONNE CE MODELE si, a l'essai, des joueurs disent « j'essaie tout et je regarde », ou si le meme geste les ennuie au troisieme age.
+
+G. LE PLUS PETIT ESSAI QUI PROUVERAIT QUE J'AI TORT
+---------------------------------------------------
+DEJA FAIT, en petit : neuf feux, 400 ans, mondes tires au sort ; seulement les regles 1 a 5, 7 et 11 (ni refus, ni coutume, ni idee, ni pouvoir, ni oubli),
+avec une table de moteurs un peu differente. Le SUJET de R4 a ete ajoute apres une premiere mesure (defaut compris) ou lire servait peu. Sur des mondes
+neufs : lire bat le hasard dans 23 mondes sur 24 a l'an 50, 24 a l'an 100, 21 a l'an 400 (l'avantage fond). Le cercle seul est un MAUVAIS guide : aller
+toujours vers le plus different fait pire que le hasard. Tout relier bat la lecture au debut (0 monde sur 24 pour elle a l'an 100), au prix de dix-huit fois
+plus de rencontres.
+SEPARER : trois versions. 1) les iles gagnaient (31 a 38 mondes sur 40) : c'etait un DEFAUT de mon calcul. 2) corrige, elles perdaient (7 mondes sur 24
+gagnes). 3) avec R11 (couper le chemin coupe les matieres), sur des mondes neufs a la nature riche : pendant la separation on perd (1 a 3 mondes sur 24
+gagnes) ; apres le retour on gagne un peu, 17 mondes sur 24 a l'an 800 : +0,15 niveau, et une matiere neuve de plus (2,8 contre 1,8). Le bon sens, trop faible.
+A FAIRE (un apres-midi, sans programme) : la scene 2 sur table. Une feuille : quatre feux, leurs gestes, une chaine, un rouge. Dix personnes. On note : la
+premiere rencontre choisie ET LA RAISON DITE AVANT ; puis, apres l'echec, la deuxieme. J'AI TORT si moins de six sur dix donnent une raison tiree de l'ecran,
+ou si, apres une perle grise, moins de sept sur dix changent d'avis pour la bonne cause. Ensuite seulement, un programme.

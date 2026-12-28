@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le monde répond</title>
+<style>
+:root{color-scheme:light;--fond:#f7f5f1;--carte:#ffffff;--encre:#1d1b18;--encre2:#5f5a52;--trait:#e2ddd3;--grille:#ece8df;--vif:#257de0;--avant:#a8a196;
+--c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--c5:#ee7fac;--c6:#008a17;--choisi:#1d1b18;--choisi-encre:#ffffff}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--fond:#141312;--carte:#1d1c1a;--encre:#efece6;--encre2:#a8a298;--trait:#35322d;--grille:#2a2825;--vif:#338ced;--avant:#77716a;
+--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b;--c6:#0aac23;--choisi:#efece6;--choisi-encre:#141312}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--encre);font:17px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1060px;margin:0 auto;padding:36px 22px 80px}
+h1{font:600 34px/1.15 Georgia,"Times New Roman",serif;margin:0 0 6px}
+h2{font:600 23px/1.25 Georgia,"Times New Roman",serif;margin:0 0 4px}
+p{margin:0 0 12px;max-width:68ch}
+.doux{color:var(--encre2)}
+section{background:var(--carte);border:1px solid var(--trait);border-radius:10px;padding:24px 24px 20px;margin-top:24px}
+.reglages{display:flex;flex-wrap:wrap;gap:20px 34px;margin:14px 0 6px}
+.groupe>span{display:block;font-size:14px;color:var(--encre2);margin-bottom:6px}
+.boutons{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:16px;color:var(--encre);background:transparent;border:1px solid var(--trait);border-radius:8px;padding:7px 13px;cursor:pointer}
+button:hover{border-color:var(--encre2)}
+button:focus-visible{outline:2px solid var(--vif);outline-offset:2px}
+button[aria-pressed=true]{background:var(--choisi);color:var(--choisi-encre);border-color:var(--choisi)}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{fill:var(--encre);font:15px "Segoe UI",system-ui,sans-serif}
+svg text.d{fill:var(--encre2);font-size:14px}
+.ligne{cursor:pointer}
+.ligne:hover rect.fondl{fill:var(--grille)}
+.phrase{font-size:19px;line-height:1.45;margin:12px 0 4px;max-width:62ch}
+#bulle{position:fixed;pointer-events:none;background:var(--carte);border:1px solid var(--trait);border-radius:8px;padding:10px 12px;font-size:14.5px;line-height:1.45;box-shadow:0 4px 18px #0002;opacity:0;transition:opacity .1s;max-width:300px}
+#bulle b{font-weight:600}
+.cle{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.legende{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:15px;color:var(--encre2);margin-top:8px}
+.defile{overflow-x:auto}.kg{width:100%;font-size:17px;margin-top:12px}.kg td,.kg th{padding:9px 16px 9px 0}.kg td:nth-child(n+2),.kg th:nth-child(n+2){text-align:right;width:17%;padding-right:18px}.kg td.gagne{background:var(--vif);color:#fff;font-weight:600;border-radius:6px}.kg td.rien{color:var(--encre2)}
+details{margin-top:16px}summary{cursor:pointer;color:var(--encre2)}
+table{border-collapse:collapse;margin-top:8px;font-size:15px}td,th{border-bottom:1px solid var(--trait);padding:5px 16px 5px 0;text-align:left;font-weight:400}th{color:var(--encre2)}
+td:nth-child(n+2){font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<main>
+<h1>Le monde répond</h1>
+<p class="doux">Personne ne choisit une technique. Des gens essaient une façon de faire, et le monde répond : oui ici, non là-bas. Les nombres de cette page sont calculés, sur des pays inventés. Ils sont arrondis : leur ordre est solide, leur valeur exacte ne l'est pas.</p>
+
+<section>
+<h2>La même roue, cinq sols</h2>
+<p>Ce qu'un homme transporte en poussant une roue, sur du plat. Sur son dos, il porte 25 kg.</p>
+<div id="roue"></div>
+<p class="doux" style="margin-top:10px">Dans la boue, la roue est une mauvaise idée. Un chemin rend le sol dur : le jour où l'on en fait un, la vieille idée devient bonne.</p>
+</section>
+
+<section>
+<h2>Avec quoi porte-t-on ici ?</h2>
+<p>Ce qu'un homme (ou une bête) emporte, en kg, dans six pays, avec leurs pentes. En bleu : ce qui porte le plus ici. La barque est la même partout : 700 kg.</p>
+<div class="reglages">
+<div class="groupe"><span>Qui tire ?</span><div class="boutons" id="qui"></div></div>
+<div class="groupe"><span>Le sol</span><div class="boutons" id="sol"></div></div>
+</div>
+<div class="defile"><table class="kg" id="kg"></table></div>
+<p class="phrase" id="ditkg"></p>
+</section>
+
+<section>
+<h2>Plus tard, quand un pays grandit</h2>
+<p>Jusqu'à combien de personnes vit-on bien au même endroit ? Ce calcul commence à compter vers 700 personnes : c'est l'histoire des villes, pas celle d'un village. Change ce que l'on sait, ou les voisins, et regarde quels pays bougent.</p>
+<div class="reglages">
+<div class="groupe"><span>Ce que l'on trouve dans ces pays</span><div class="boutons" id="sait"></div></div>
+<div class="groupe"><span>Les voisins</span><div class="boutons" id="danger"></div></div>
+</div>
+<div id="pays"></div>
+<div class="legende"><span><span class="cle" style="background:none;border:2px solid var(--avant);border-radius:50%"></span>la limite avant ton dernier geste</span><span><span class="cle" style="background:var(--vif);border-radius:50%"></span>la limite maintenant</span><span><span class="cle" style="background:var(--vif);opacity:.25;height:6px;width:22px;vertical-align:2px"></span>on y vit bien</span></div>
+<p class="phrase" id="dit"></p>
+</section>
+
+<section>
+<h2 id="titre2"></h2>
+<p>Les journées de travail que chacun doit donner par an, selon le nombre de personnes. Plus la ligne est basse, mieux on vit. La zone bleue : à cinq journées du mieux, au plus. En pointillé : avant ton dernier geste. </p>
+<div class="boutons" id="choix" style="margin:12px 0 14px"></div>
+<div id="courbe"></div>
+<p class="phrase" id="pese"></p>
+<details><summary>Les nombres</summary><div id="table"></div></details>
+</section>
+
+<section>
+<h2>Pourquoi il y a une limite</h2>
+<p>Quand on est dix fois plus nombreux, chaque chose change de prix selon sa forme. Pour les trois premières lignes, c'est de la géométrie : c'est vrai pour un camp, une ville ou un monde lointain. Le métier vient de faits (210 villes romaines). S'entendre est une supposition sur les gens.</p>
+<table>
+<tr><th>La forme</th><th>Par exemple</th><th>Dix fois plus de gens, par personne</th></tr>
+<tr><td>Autour</td><td>chercher le grain et le bois</td><td>3 fois plus cher : on va plus loin</td></tr>
+<tr><td>La peau</td><td>un mur, un four, une coque, un dôme</td><td>2 à 3 fois moins cher</td></tr>
+<tr><td>Pour tous</td><td>un pont, un calendrier, un livre</td><td>10 fois moins cher</td></tr>
+<tr><td>Le métier</td><td>forger, tisser, tourner des pots</td><td>un peu moins cher : deux fois plus de métiers</td></tr>
+<tr><td>Entre tous</td><td>s'entendre, chacun avec chacun</td><td>10 fois plus cher, sauf avec des chefs</td></tr>
+</table>
+<p class="doux" style="margin-top:14px">Ce qui manque à ce calcul : le passé, les idées, les voisins qui apprennent, et ceux qui partent quand la vallée d'à côté est libre. Et « bien vivre » est ma règle : à cinq journées de travail du mieux, au plus. Avec trois ou huit journées, les limites bougent, et l'ordre des pays presque pas.</p>
+</section>
+</main>
+<div id="bulle"></div>
+<script>
+/*DONNEES*/
+const $=i=>document.getElementById(i), NS='http://www.w3.org/2000/svg';
+function el(p,n,a,t){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;p.appendChild(e);return e}
+function toile(b,w,h){b.innerHTML='';const s=el(b,'svg',{viewBox:`0 0 ${w} ${h}`,role:'img'});return s}
+const css=v=>`var(--${v})`;
+function rond(n){let p=Math.pow(10,Math.floor(Math.log10(n)));if(n/p<1.95)p/=10;return Math.round(n/p)*p}
+const fr=n=>n.toLocaleString('fr-FR');
+const mot=n=>fr(rond(n)), jusqua=n=>n>=950000?'1 000 000 et plus':mot(n), XM=n=>Math.min(n,1000000);
+/* --- la roue --- */
+(function(){const w=960,h=250,s=toile($('roue'),w,h),x0=150,k=(w-x0-90)/300;
+ D.roue.forEach(([n,v],i)=>{const y=14+i*42;el(s,'text',{x:x0-12,y:y+19,'text-anchor':'end'},n);const l=Math.max(4,v*k);
+  el(s,'path',{d:`M${x0} ${y}h${l-4}a4 4 0 0 1 4 4v18a4 4 0 0 1 -4 4h${-(l-4)}z`,fill:v>25?css('vif'):css('avant')});el(s,'text',{x:x0+Math.max(l,25*k)+9,y:y+19},v+' kg')});
+ const xd=x0+25*k;el(s,'line',{x1:xd,x2:xd,y1:4,y2:222,stroke:css('encre'),'stroke-width':1.5,'stroke-dasharray':'4 4'});el(s,'text',{x:xd,y:243,'text-anchor':'middle',class:'d'},'sur le dos : 25')})();
+/* --- avec quoi porte-t-on --- */
+let kg={bete:0,chemin:0};
+[['qui',['un homme','une bête'],'bete'],['sol',['tel quel','un chemin fait'],'chemin']].forEach(([id,l,c])=>l.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{kg[c]=i;charges()};b.dataset.c=c;b.dataset.i=i;$(id).appendChild(b)}));
+function charges(){document.querySelectorAll('#qui button,#sol button').forEach(b=>b.setAttribute('aria-pressed',kg[b.dataset.c]==b.dataset.i));
+ const G={};let h='<tr><th></th><th>sur le dos</th><th>en glissant</th><th>en roulant</th><th>sur l\'eau</th></tr>';
+ D.charge.forEach(p=>{let v=p.kg[kg.bete][kg.chemin],sans=!v;if(sans)v=p.kg[0][kg.chemin];const l=[...v,p.eau?700:0],m=Math.max(...l);
+  l.forEach((x,i)=>{if(x>=.93*m)(G[i]=G[i]||[]).push(p.nom)});
+  h+=`<tr><td>${p.nom}${sans?' <span class="doux">(aucune bête à atteler)</span>':''}</td>`+l.map((x,i)=>i===3&&!x?'<td class="rien">pas de rivière</td>':`<td class="${x>=.93*m?'gagne':''}">${x<3?'rien':x}</td>`).join('')+'</tr>'});
+ $('kg').innerHTML=h;
+ $('ditkg').textContent=kg.chemin?(kg.bete?"Avec un chemin et une bête, la roue bat même la barque dans la vallée. Cinq pays sur six roulent : le chemin a presque effacé la terre.":"Un chemin change la réponse : la roue gagne partout, sauf là où l'eau porte mieux. Mais il faut assez de bras pour faire ce chemin."):(kg.bete?"Avec une bête, l'écart grandit : 597 kg dans la neige, 385 dans la steppe, 71 en forêt.":"Personne n'a choisi. Dans la neige, le traîneau reste ; dans l'herbe, la charrette ; sur l'eau, la barque. En forêt, rien ne bat le dos.")}
+charges();
+/* --- l'etat --- */
+const SAIT=[['chefs','des chefs reconnus'],['chemin','faire des chemins'],['roue','la roue'],['canal','creuser des canaux']];
+const DANGER=[['En paix',.15],['Tendus',.5],['Dangereux',1]];
+let etat={chefs:false,chemin:false,roue:false,betes:false,canal:false,danger:.15}, avant=null, choisi=0;
+function serie(p,e){let k=0;D.sait.forEach((s,i)=>{if(e[s])k+=1<<i});const q=D.pays[p];
+ return D.ns.map((n,i)=>{const c={grain:q.g[k][i],bois:q.b[k][i],accord:(e.chefs?D.chefs:D.parole)[i],mur:D.mur[i]*e.danger,faire:D.faire[i],commun:D.commun[i]};
+  c.total=c.grain+c.bois+c.accord+c.mur+c.faire+c.commun;c.f=D.facons[q.f[k][i]];c.n=n;return c})}
+function creux(p,e){const s=serie(p,e);let m=0;s.forEach((c,i)=>{if(c.total<s[m].total)m=i});const b=s.filter(c=>c.total<=s[m].total+5).map(c=>c.n);return{creux:s[m],n:Math.max(...b),de:Math.min(...b),a:Math.max(...b),c:s.find(c=>c.n===Math.max(...b)),s}}
+const L0=Math.log10(30),L1=6;
+/* --- boutons --- */
+SAIT.forEach(([k,n])=>{const b=document.createElement('button');b.textContent=n;b.dataset.k=k;b.onclick=()=>{avant={...etat};etat[k]=!etat[k];geste=[k,etat[k],n];dessine()};$('sait').appendChild(b)});
+DANGER.forEach(([n,v])=>{const b=document.createElement('button');b.textContent=n;b.dataset.v=v;b.onclick=()=>{if(etat.danger===v)return;avant={...etat};etat.danger=v;geste=['danger',v,n];dessine()};$('danger').appendChild(b)});
+let geste=null;
+function dessine(){
+ document.querySelectorAll('#sait button').forEach(b=>b.setAttribute('aria-pressed',etat[b.dataset.k]));
+ document.querySelectorAll('#choix button').forEach((b,i)=>b.setAttribute('aria-pressed',i===choisi));
+ document.querySelectorAll('#danger button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===etat.danger));
+ /* les six pays */
+ const w=960,h=330,s=toile($('pays'),w,h),x0=215,x1=w-120,X=n=>x0+(Math.log10(n)-L0)/(L1-L0)*(x1-x0);
+ [100,1000,10000,100000,1000000].forEach(n=>{el(s,'line',{x1:X(n),x2:X(n),y1:8,y2:290,stroke:css('grille')});el(s,'text',{x:X(n),y:314,'text-anchor':'middle',class:'d'},fr(n)+(n===100?' personnes':''))});
+ const bouge=[],peu=[],fixe=[];
+ D.pays.forEach((p,i)=>{const y=32+i*46,c=creux(i,etat),g=el(s,'g',{class:'ligne',tabindex:0,role:'button','aria-label':p.nom});
+  el(g,'rect',{class:'fondl',x:0,y:y-21,width:w,height:42,rx:6,fill:i===choisi?css('grille'):'transparent'});
+  el(g,'text',{x:14,y:y+5,'font-weight':i===choisi?600:400},p.nom);
+  const a=X(c.de),b=X(Math.min(c.a,1000000));el(g,'rect',{x:a,y:y-4,width:Math.max(6,b-a),height:8,rx:4,fill:css('vif'),opacity:.25});
+  if(avant){const v=creux(i,avant);const r=c.n/v.n;if(r>=1.15||r<=.87){(r>=2.5||r<=.4?bouge:peu).push(p.nom);el(g,'line',{x1:X(XM(v.n)),x2:X(XM(c.n)),y1:y,y2:y,stroke:css('vif'),'stroke-width':2});el(g,'circle',{cx:X(XM(v.n)),cy:y,r:6,fill:css('carte'),stroke:css('avant'),'stroke-width':2})}else fixe.push(p.nom)}
+  if(avant&&geste&&geste[0]==='danger'){const v=creux(i,avant);if(v.de!==c.de){el(g,'line',{x1:X(v.de),x2:X(c.de),y1:y,y2:y,stroke:css('vif'),'stroke-width':2});el(g,'circle',{cx:X(v.de),cy:y,r:6,fill:css('carte'),stroke:css('avant'),'stroke-width':2});el(g,'circle',{cx:X(c.de),cy:y,r:7.5,fill:css('vif'),stroke:css('carte'),'stroke-width':2})}}
+  el(g,'circle',{cx:X(XM(c.n)),cy:y,r:7.5,fill:css('vif'),stroke:css('carte'),'stroke-width':2});
+  el(g,'text',{x:w-14,y:y+5,'text-anchor':'end'},jusqua(c.n));
+  const va=()=>{choisi=i;dessine()};g.onclick=va;g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();va()}}});
+ if(geste&&geste[0]==='danger'){const l=D.pays.map((p,i)=>creux(i,etat).de);$('dit').textContent=etat.danger<.2?`En paix, le mur ne coûte presque rien : on vit bien dès ${mot(Math.min(...l))} personnes environ.`:`C'est le bout gauche qui bouge. Un mur coûte trop cher à chacun quand on est peu : pour vivre bien, il faut maintenant être au moins ${mot(Math.min(...l))} à ${mot(Math.max(...l))}, selon le pays.`;courbe();return}
+ const noms=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' et '+l[l.length-1];
+ let t='Appuie sur « des chefs reconnus » pour commencer.';
+ if(geste){const debut=`${geste[1]?'Avec':'Sans'} « ${geste[2]} » :`;
+  t=debut+' '+(bouge.length===0?(etat.chefs?(peu.length?'cela bouge, mais moins de trois fois.':'rien ne bouge.'):"rien ne bouge, ou presque. Sans chefs, ce qui arrête les gens n'est pas le transport : ce sont les disputes."):bouge.length===6?'les six limites bougent.':`${bouge.length===1?'un seul pays bouge':bouge.length+' pays bougent'} (${noms(bouge.map(b=>b.toLowerCase()))}).${peu.length?` ${peu.length===1?'Un autre bouge':peu.length+' autres bougent'} moins de trois fois.`:''}${fixe.length?' Le reste ne bouge pas.':''}`)}
+ $('dit').textContent=t; courbe()}
+/* --- la courbe --- */
+const FAC={'porter a la main':"à dos d'homme",'porter a la main, sur un chemin fait':"à dos d'homme, par un chemin",'rouler a la main, sur un chemin fait':'en charrette, par un chemin','flotter a la main':"sur l'eau",'flotter a la main, dans un canal creuse':'par un canal','rouler a la main':'en charrette','glisser a la main':'en traîneau'};
+const MOTS={grain:'aller chercher le grain',bois:'aller chercher le bois',accord:"s'entendre",mur:'le mur et les guetteurs',faire:'fabriquer',commun:'le travail commun, partagé entre tous'};
+function courbe(){
+ const c=creux(choisi,etat),P=c.s.filter(x=>x.n<=1000000),w=960,h=360,s=toile($('courbe'),w,h),x0=56,x1=w-24,y0=18,y1=300,M=125,X=n=>x0+(Math.log10(n)-L0)/(L1-L0)*(x1-x0),Y=v=>y1-Math.min(v,M)/M*(y1-y0);
+ $('titre2').textContent=D.pays[choisi].nom+' : ce que coûte la vie à chacun';
+ [0,25,50,75,100,125].forEach(v=>{el(s,'line',{x1:x0,x2:x1,y1:Y(v),y2:Y(v),stroke:css('grille')});el(s,'text',{x:x0-10,y:Y(v)+5,'text-anchor':'end',class:'d'},v)});
+ [100,1000,10000,100000,1000000].forEach(n=>el(s,'text',{x:X(n),y:y1+24,'text-anchor':n===1000000?'end':'middle',class:'d'},fr(n)+(n===100?' personnes':'')));
+ el(s,'text',{x:x0,y:y1+48,class:'d'},'Journées par personne et par an. Au-dessus de 125, on ne peut plus vivre là.');
+ el(s,'rect',{x:X(c.de),y:y0,width:Math.max(4,X(Math.min(c.a,1000000))-X(c.de)),height:y1-y0,fill:css('vif'),opacity:.09});
+ const chemin=l=>l.filter((x,i)=>x.total<=M||(i&&l[i-1].total<=M)).map((x,i)=>(i?'L':'M')+X(x.n).toFixed(1)+' '+Y(x.total).toFixed(1)).join('');
+ if(avant){el(s,'path',{d:chemin(creux(choisi,avant).s.filter(x=>x.n<=1000000)),fill:'none',stroke:css('avant'),'stroke-width':2,'stroke-dasharray':'5 5'})}
+ el(s,'path',{d:chemin(P),fill:'none',stroke:css('vif'),'stroke-width':2.5,'stroke-linejoin':'round'});
+ el(s,'circle',{cx:X(XM(c.n)),cy:Y(c.c.total),r:7,fill:css('vif'),stroke:css('carte'),'stroke-width':2});
+ el(s,'text',{x:X(XM(c.n)),y:Y(c.c.total)+28,'text-anchor':c.n>400000?'end':'middle','font-weight':600},`jusqu'à ${jusqua(c.n)}`);
+ const v=el(s,'line',{y1:y0,y2:y1,stroke:css('encre2'),opacity:0}),z=el(s,'rect',{x:x0,y:y0,width:x1-x0,height:y1-y0,fill:'transparent'}),B=$('bulle');
+ z.onmousemove=e=>{const r=s.getBoundingClientRect(),x=(e.clientX-r.left)*w/r.width;let m=P[0];P.forEach(q=>{if(Math.abs(X(q.n)-x)<Math.abs(X(m.n)-x))m=q});v.setAttribute('x1',X(m.n));v.setAttribute('x2',X(m.n));v.setAttribute('opacity',.6);
+  const l=Object.keys(MOTS).sort((a,b)=>m[b]-m[a]).slice(0,4).map(k=>`${MOTS[k]} : ${Math.round(m[k])>999?'bien trop':Math.round(m[k])}`).join('<br>');
+  B.innerHTML=`<b>${mot(m.n)} personnes</b><br>${m.total>999?'impossible':Math.round(m.total)+' journées chacun'}<br><span style="color:var(--encre2)">${l}<br>le grain vient : ${FAC[m.f]||m.f}</span>`;
+  B.style.opacity=1;const k=r.width/w;B.style.left=(r.left+(X(m.n)<330?w-24-300/k:x0+8)*k)+'px';B.style.top=(r.top+(X(m.n)<330?4:4)*k)+'px'};
+ z.onmouseleave=()=>{B.style.opacity=0;v.setAttribute('opacity',0)};
+ const dix=P.reduce((a,b)=>Math.abs(b.n-c.n*5)<Math.abs(a.n-c.n*5)?b:a),mm=k=>dix[k]-c.c[k],pire=Object.keys(MOTS).sort((a,b)=>mm(b)-mm(a))[0];
+ $('pese').textContent=c.n>=950000?`On y vit bien jusqu'à un million de personnes, et sans doute plus.`:`On y vit bien jusqu'à ${mot(c.n)} personnes environ. Plus nombreux, ce qui pèse surtout, c'est ${MOTS[pire].replace("s'entendre",'de s’entendre').replace(/^aller/,"d'aller").replace(/^fabriquer/,'de fabriquer')}.`;
+ $('table').innerHTML='<table><tr><th>Personnes</th>'+Object.values(MOTS).map(m=>`<th>${m}</th>`).join('')+'<th>total</th></tr>'+[30,100,300,1000,3000,10000,30000,100000,300000].map(n=>{const m=P.reduce((a,b)=>Math.abs(b.n-n)<Math.abs(a.n-n)?b:a);return`<tr><td>${mot(m.n)}</td>`+Object.keys(MOTS).map(k=>`<td>${fr(Math.round(m[k]))}</td>`).join('')+`<td>${fr(Math.round(m.total))}</td></tr>`}).join('')+'</table>'}
+D.pays.forEach((p,i)=>{const b=document.createElement('button');b.textContent=p.nom;b.onclick=()=>{choisi=i;dessine()};$('choix').appendChild(b)});
+dessine();
+</script>
+</body>
+</html>

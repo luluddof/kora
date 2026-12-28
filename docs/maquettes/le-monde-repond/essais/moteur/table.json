@@ -1,0 +1,70 @@
+{
+  "manger": {
+    "cueillir des plantes sauvages": {"GARDE": 0.2, "PARTIR": 0.85, "raison": "Les noix et graines se gardent, le reste pourrit ; on cueille aussi bien ailleurs."},
+    "guetter et chasser le gibier": {"GARDE": 0.1, "PARTIR": 0.9, "raison": "La viande se garde mal ; le chasseur suit le gibier avec ses armes."},
+    "pêcher au filet": {"GARDE": 0.3, "PARTIR": 0.55, "raison": "Le poisson séché tient quelques mois ; le filet se porte, mais il faut une eau."},
+    "semer et récolter du grain": {"GARDE": 0.9, "PARTIR": 0.1, "raison": "Le grain sec tient un an au grenier ; partir, c'est perdre le champ."},
+    "élever des bêtes qui marchent": {"GARDE": 0.35, "PARTIR": 0.9, "raison": "La réserve vit sur pied, mais ne s'enferme pas bien ; elle marche avec nous."},
+    "des bassins que la marée remplit": {"GARDE": 0.25, "PARTIR": 0.1, "raison": "Le poisson reste vivant, mais peu de temps ; les murets ne se déplacent pas."},
+    "des jardins posés sur l'eau": {"GARDE": 0.4, "PARTIR": 0.15, "raison": "Une partie se sèche, le reste se mange frais ; des années de travail restent là."}
+  },
+  "se souvenir": {
+    "la voix répète": {"GARDE": -1, "PARTIR": 1, "SERRES": 1, "ETRANGERS": -1, "OUVERT": 0, "EAU": 0, "raison": "Rien à porter ; il faut s'entendre souvent ; elle se perd dans les comptes de réserves."},
+    "le nœud compte": {"GARDE": 2, "PARTIR": 1, "SERRES": 0, "ETRANGERS": -1, "OUVERT": 0, "EAU": 1, "raison": "Il compte les réserves, se porte, craint peu l'eau ; il faut connaître son code."},
+    "le trait reste": {"GARDE": 2, "PARTIR": -1, "SERRES": 1, "ETRANGERS": 1, "OUVERT": 0, "EAU": 0, "raison": "Les réserves demandent des comptes ; un tas d'argile ne voyage pas."},
+    "la pierre levée rappelle": {"GARDE": 0, "PARTIR": -2, "SERRES": 1, "ETRANGERS": 0, "OUVERT": 1, "EAU": -1, "raison": "Elle reste quand on part ; il faut des bras pour la lever ; visible en plaine."},
+    "le chant tient les mots": {"GARDE": -1, "PARTIR": 2, "SERRES": 1, "ETRANGERS": -1, "OUVERT": 0, "EAU": 1, "raison": "Il ne pèse rien, rythme marche et rame ; le chœur corrige ; il compte mal."},
+    "un signe vaut un son": {"GARDE": 1, "PARTIR": 0, "SERRES": 1, "ETRANGERS": 2, "OUVERT": 0, "EAU": 0, "raison": "Peu de signes à apprendre ; il écrit les noms et les langues des inconnus."},
+    "la feuille légère se plie": {"GARDE": 1, "PARTIR": 2, "SERRES": 1, "ETRANGERS": 1, "OUVERT": 0, "EAU": -1, "raison": "Mille pages dans un sac ; elle va loin, mais l'humidité la détruit."},
+    "la marque se presse mille fois": {"GARDE": 1, "PARTIR": -1, "SERRES": 2, "ETRANGERS": 1, "OUVERT": 0, "EAU": 0, "raison": "L'atelier est lourd et doit manger ; mille copies veulent mille lecteurs proches."},
+    "la place du chiffre change sa valeur": {"GARDE": 2, "PARTIR": 0, "SERRES": 1, "ETRANGERS": 1, "OUVERT": 0, "EAU": 1, "raison": "Elle sert pour les grands nombres : greniers, foules, échanges, cargaisons."},
+    "les petits apprennent ensemble": {"GARDE": 1, "PARTIR": -1, "SERRES": 2, "ETRANGERS": 1, "OUVERT": 0, "EAU": 0, "raison": "Il faut beaucoup d'enfants au même lieu, et nourrir un maître qui ne produit pas."},
+    "le trou dit oui ou non": {"GARDE": 1, "PARTIR": -1, "SERRES": 2, "ETRANGERS": 2, "OUVERT": 0, "EAU": 0, "raison": "Il trie des foules que personne ne connaît ; ses machines sont lourdes et fixes."},
+    "le courant se souvient": {"GARDE": 1, "PARTIR": -1, "SERRES": 2, "ETRANGERS": 2, "OUVERT": 0, "EAU": -1, "raison": "Il faut un réseau et beaucoup de spécialistes ; l'eau et le sel le tuent."}
+  },
+  "s'accorder": {
+    "le cercle se parle": {"GARDE": -1, "PARTIR": 1, "SERRES": -1, "ETRANGERS": -2, "OUVERT": 0, "EAU": 0, "raison": "Il faut peu de gens, connus ; qui peut partir doit être convaincu, pas forcé."},
+    "chacun a un dessus et un dessous": {"GARDE": 2, "PARTIR": -2, "SERRES": 2, "ETRANGERS": 1, "OUVERT": 1, "EAU": 0, "raison": "Le chef tient par la clé du grenier ; on lui échappe si l'on peut partir."},
+    "on compte les mains levées": {"GARDE": 0, "PARTIR": -1, "SERRES": 2, "ETRANGERS": 1, "OUVERT": 0, "EAU": 0, "raison": "Il faut être réunis ; la minorité qui peut partir part au lieu d'obéir."},
+    "le serment lie": {"GARDE": 0, "PARTIR": 1, "SERRES": 0, "ETRANGERS": -1, "OUVERT": 0, "EAU": 1, "raison": "Il tient celui que rien ne retient, et un équipage ; un inconnu risque peu."},
+    "la fête rassemble": {"GARDE": 1, "PARTIR": 1, "SERRES": -1, "ETRANGERS": 0, "OUVERT": 0, "EAU": 0, "raison": "Des réserves nourrissent les invités ; les familles dispersées n'ont que ce moment pour décider."},
+    "la règle gravée parle à la place du chef": {"GARDE": 1, "PARTIR": -1, "SERRES": 2, "ETRANGERS": 2, "OUVERT": 0, "EAU": 0, "raison": "Un seul texte sert une foule d'inconnus ; il ne suit pas celui qui part."},
+    "un coureur prend le relais du coureur": {"GARDE": 1, "PARTIR": -1, "SERRES": 1, "ETRANGERS": 0, "OUVERT": 1, "EAU": -2, "raison": "Il faut des postes fixes, nourris, un sol facile ; on ne court pas sur l'eau."},
+    "le feu se voit de loin": {"GARDE": 0, "PARTIR": 0, "SERRES": -1, "ETRANGERS": 0, "OUVERT": 1, "EAU": 2, "raison": "Rien ne cache le feu sur l'eau ; les arbres le cachent ; proches, on crie."},
+    "la même mesure pour tous": {"GARDE": 2, "PARTIR": -1, "SERRES": 1, "ETRANGERS": 2, "OUVERT": 1, "EAU": 1, "raison": "Grain, champs plats et cargaisons se mesurent ; les bêtes se comptent ; l'inconnu peut vérifier."},
+    "le fil porte un battement": {"GARDE": 0, "PARTIR": -1, "SERRES": 0, "ETRANGERS": 0, "OUVERT": 1, "EAU": -1, "raison": "Le fil est fixe ; les poteaux se plantent bien en plaine, mal dans l'eau."},
+    "un même ancêtre": {"GARDE": 0, "PARTIR": 1, "SERRES": -1, "ETRANGERS": -2, "OUVERT": 0, "EAU": 0, "raison": "La parenté voyage avec nous ; elle ne dit rien à une foule d'inconnus."}
+  },
+  "se battre": {
+    "la lance frappe": {"GARDE": 0, "PARTIR": 1, "SERRES": -1, "ETRANGERS": 0, "OUVERT": -1, "EAU": 0, "raison": "Bonne pour peu d'hommes, en terrain couvert, qui frappent et partent ; faible face au nombre."},
+    "la corde tendue lance": {"GARDE": 0, "PARTIR": 1, "SERRES": 0, "ETRANGERS": 0, "OUVERT": 1, "EAU": 0, "raison": "L'arme est légère, on tire et on s'éloigne ; les arbres arrêtent les flèches."},
+    "le rang serré ne plie pas": {"GARDE": 1, "PARTIR": -1, "SERRES": 2, "ETRANGERS": -1, "OUVERT": 2, "EAU": -2, "raison": "Il faut du nombre, un sol plat, un voisin sûr, un lieu à tenir."},
+    "la bête court plus vite que l'homme": {"GARDE": 0, "PARTIR": 2, "SERRES": -1, "ETRANGERS": 0, "OUVERT": 2, "EAU": -2, "raison": "Qui vit avec ses bêtes monte bien ; il faut de l'herbe et de l'espace."},
+    "le mur arrête": {"GARDE": 2, "PARTIR": -2, "SERRES": 2, "ETRANGERS": 1, "OUVERT": 1, "EAU": -1, "raison": "Il garde des réserves et une foule ; qui peut partir n'en a pas besoin."},
+    "ce qui est tendu se relâche d'un coup": {"GARDE": 1, "PARTIR": -1, "SERRES": 1, "ETRANGERS": 0, "OUVERT": 1, "EAU": 0, "raison": "La machine est lourde, veut des artisans, des vivres pour attendre, un tir dégagé."},
+    "la plaque roule et protège": {"GARDE": 1, "PARTIR": -1, "SERRES": 1, "ETRANGERS": 0, "OUVERT": 2, "EAU": -2, "raison": "Elle veut des ateliers et du ravitaillement ; arbres, pentes et eau l'arrêtent."},
+    "ce qui flotte porte des hommes": {"GARDE": 1, "PARTIR": 1, "SERRES": 0, "ETRANGERS": 0, "OUVERT": -1, "EAU": 2, "raison": "Marins et vivres sont prêts ; un pays fermé donne du bois et peu de chemins."},
+    "un dépôt attend tous les vingt kilomètres": {"GARDE": 2, "PARTIR": -1, "SERRES": 1, "ETRANGERS": 0, "OUVERT": 1, "EAU": -1, "raison": "Il faut des vivres qui durent et des gens pour remplir ; un bateau s'en passe."},
+    "ce qui est rond roule": {"GARDE": 1, "PARTIR": 0, "SERRES": 0, "ETRANGERS": 0, "OUVERT": 2, "EAU": -2, "raison": "La roue veut un sol plat et ferme ; l'attelage et le charron mangent des réserves."}
+  },
+  "se faire confiance": {
+    "on se fie au visage connu": {"GARDE": 0, "PARTIR": -1, "SERRES": -1, "ETRANGERS": -2, "OUVERT": 0, "EAU": 0, "raison": "On ne retient pas une foule de visages ; qui part facilement craint peu sa réputation."},
+    "un même ancêtre": {"GARDE": 0, "PARTIR": 1, "SERRES": -1, "ETRANGERS": -1, "OUVERT": 0, "EAU": 0, "raison": "Un cousin lointain accueille le voyageur ; en foule, la plupart ne sont pas cousins."},
+    "un même ciel au-dessus de tous": {"GARDE": 0, "PARTIR": 1, "SERRES": 1, "ETRANGERS": 2, "OUVERT": 0, "EAU": 0, "raison": "La croyance suit le voyageur ; elle rend proche un inconnu ; les rites communs l'entretiennent."},
+    "le jeton vaut pour tous": {"GARDE": 1, "PARTIR": 0, "SERRES": 2, "ETRANGERS": 2, "OUVERT": 0, "EAU": 1, "raison": "Il évite de connaître l'autre ; il veut beaucoup d'échanges, des marchandises stockées, des escales."},
+    "chacun vaut un": {"GARDE": -2, "PARTIR": 1, "SERRES": 0, "ETRANGERS": 1, "OUVERT": 0, "EAU": 0, "raison": "Qui tient la clé du grenier vaut plus ; qui peut partir reste un égal."},
+    "la même loi pour l'inconnu": {"GARDE": 1, "PARTIR": -1, "SERRES": 1, "ETRANGERS": 2, "OUVERT": 0, "EAU": 0, "raison": "Elle remplace la connaissance ; il faut un juge proche, un coupable qui reste."},
+    "le compte est ouvert à tous": {"GARDE": 2, "PARTIR": 0, "SERRES": 1, "ETRANGERS": 1, "OUVERT": 0, "EAU": 0, "raison": "Une réserve commune crée le soupçon ; chacun, même inconnu, peut venir vérifier."},
+    "le serment lie": {"GARDE": 0, "PARTIR": 1, "SERRES": 0, "ETRANGERS": 0, "OUVERT": 0, "EAU": 0, "raison": "La peur du parjure suit celui qui part ; avec un inconnu total, l'effet est incertain."},
+    "la fête rassemble": {"GARDE": 1, "PARTIR": 1, "SERRES": -1, "ETRANGERS": 1, "OUVERT": 0, "EAU": 0, "raison": "Manger ensemble rapproche ; les dispersés s'y marient ; il faut de quoi nourrir les invités."},
+    "le chant tient les mots": {"GARDE": 0, "PARTIR": 1, "SERRES": 0, "ETRANGERS": -1, "OUVERT": 0, "EAU": 0, "raison": "Au loin, le même chant fait reconnaître les siens ; l'inconnu ne le sait pas."},
+    "la pierre levée rappelle": {"GARDE": 1, "PARTIR": -2, "SERRES": 0, "ETRANGERS": 1, "OUVERT": 1, "EAU": -1, "raison": "La borne limite les champs et parle au passant ; elle ne suit pas qui part."},
+    "le nœud compte": {"GARDE": 1, "PARTIR": 1, "SERRES": 0, "ETRANGERS": -1, "OUVERT": 0, "EAU": 0, "raison": "La dette comptée se porte sur soi ; qui ignore le code ne peut pas vérifier."},
+    "le trait reste": {"GARDE": 2, "PARTIR": -1, "SERRES": 1, "ETRANGERS": 2, "OUVERT": 0, "EAU": 0, "raison": "Un prêt de grain rendu dans un an s'écrit ; la trace remplace la connaissance."}
+  },
+  "peu_sur": [
+    "se faire confiance, chacun vaut un, ETRANGERS (+1) : l'égalité protège l'inconnu, mais elle naît plutôt entre gens qui se connaissent.",
+    "se faire confiance, le serment lie, ETRANGERS (0) : il crée un lien sans parenté, mais un inconnu total ne perd rien à le trahir.",
+    "la fête rassemble, SERRES (-1, dans les deux usages) : les dispersés en ont plus besoin, mais les gens proches se réunissent plus facilement."
+  ]
+}

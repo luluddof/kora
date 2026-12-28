@@ -1,0 +1,150 @@
+GRANDIR : CE QUE DISENT LES SOURCES   (vérification du 2026-12-28 ; MODELE.txt et tailles.py n'ont pas été touchés)
+=================================================================================================================
+Comment lire. [lu] = page ouverte (le plus souvent par un lecteur automatique qui m'a rendu les passages demandés). [lu+] = j'ai lu moi-même les passages dans le texte.
+[résumé] = seul le résumé savant a été ouvert. [extrait] = vu seulement dans une page de recherche, PAS ouvert : à ne pas citer comme sûr. « De mémoire » = non vérifié.
+
+EN BREF
+  SOLIDE    : quand un groupe grandit, sa façon de s'organiser change. Porter coûte de plus en plus avec la distance. L'eau porte bien mieux que la terre.
+  DISCUTÉ   : des seuils précis ; la taille qui fait des chefs ; la taille qui fait des outils ; les grands qui tombent PARCE QU'ils sont grands ; la crise qui fait accepter.
+  FAUX      : un nombre magique (150) ; « il faut une réponse en trente jours » ; « un grand four est plus chaud » sans condition ; « le temps libre trouve » comme fait établi.
+  LE PLUS GÊNANT : la taille ne dit pas QUELLE organisation vient. Elle permet, elle ne décide pas. Et on peut grandir sans que rien ne craque, en s'EMBOÎTANT (groupes de groupes).
+
+1. TAILLE D'UN GROUPE ET ORGANISATION
+-------------------------------------
+  SOLIDE    La taille et l'organisation montent ensemble. Un village trop grand se coupe souvent en deux.
+  DISCUTÉ   « Six » (Johnson). Il vient d'études de petits groupes au travail. Il compte des UNITÉS qui décident (une famille, un clan), pas des personnes. Critique : l'idée oublie
+            que les gens choisissent. Test sur la base Seshat : la population compte pour les petites et moyennes sociétés ; pour les grandes, c'est la capitale et le territoire.
+  DISCUTÉ   Un seuil de coupure. Un seul bon jeu de données : des colonies religieuses fermées. Une chance sur deux de se couper à 127 personnes, presque sûr à 158. L'auteur dit
+            lui-même que ces gens ne représentent pas tout le monde. Votre « 100 » est donc raisonnable, mais c'est une bande large (100 à 300), pas une ligne.
+  FAUX      Le nombre de Dunbar comme limite. Refait avec de bonnes méthodes, l'intervalle va de 2 à 520 personnes. Les auteurs : on ne peut pas le calculer ainsi.
+  DISCUTÉ   Seshat, « taille, puis information, puis taille ». 285 pays, 414 points. Les deux seuils sont lus À L'OEIL sur une courbe. Les auteurs disent eux-mêmes que la base est petite. Ils ne
+            donnent AUCUN nombre d'habitants. Le Nouveau Monde ne suit pas la courbe. Appui réel à votre idée, mais faible.
+  CONTRE    a) 40 cas, 31 pays (2026) : la population explique 11 % seulement du pouvoir concentré ; le nombre d'étages, 17 %. Ce qui l'explique le mieux (54 %) : d'où vient l'argent du
+            chef. S'il vit de mines, de butin, de routes, il se passe des gens. Teotihuacan (environ 100 000 habitants), Monte Albán (plus de mille ans), Mohenjo-daro, les
+            Haudenosaunee : grands ou durables, SANS maître unique. Phrase des auteurs : grandir « may raise the potential », ce n'est pas « determinative ».
+            b) Trypillia : environ 10 000 habitants sur 320 hectares, maisons presque égales, des maisons d'assemblée à PLUSIEURS niveaux. Vers -3800 les petites assemblées disparaissent, les
+            écarts remontent, puis on s'en va. Autre lecture : ces sites étaient à moitié vides ou de saison [extrait]. C'est le meilleur exemple : la parole tient à 10 000 si on l'EMBOÎTE.
+            c) Mohenjo-daro sans rois : contesté : un fouilleur n'y croit pas (les quartiers fouillés seraient ceux des riches).
+            d) Göbekli Tepe : MAUVAIS exemple. On y trouve aussi des maisons ; sa population n'est pas connue [extrait]. Ne pas le citer comme « très grand sans chef ».
+            e) Des chefferies ont grandi sans devenir des États (Hurons, Iroquois) ; des États sont nés sans grandir (cités grecques et de Mésopotamie).
+  AUTRE CAMP 1 100 sites, 47 000 maisons (2025) : la croissance de la population va avec plus d'inégalité, surtout quand la terre manque. La taille n'est donc pas « rien ».
+  LU        journals.plos.org/plosone/article?id=10.1371/journal.pone.0091510 [lu] ; phys.org/news/2022-03-tied-emergence-hierarchy-human-societies.html [lu] ; PMC7224170 (Seshat ; tous
+            les « PMC » : europepmc.org/articles/ + le numéro) [lu] ; su.se/english/news/articles/2021-05-05-new-study-deconstructs-dunbars-number---yes-you-can-have-more-than-150-friends [lu] ;
+            eprints.whiterose.ac.uk/id/eprint/241524/1/sciadv.aec1426.pdf [lu+] ; cambridge.org/core/product/A0048EA63DA8D0B00A513BFD7C24A679/core-reader (Trypillia) [lu] ;
+            nationalgeographic.com/history/article/indus-valley-egalitarian-ancient-society-mohenjo-daro [lu] ; sociostudies.org/journal/articles/143120 [lu] ; « Economic inequality is
+            fueled by population scale », PNAS 2025 [résumé]. Le texte de Johnson et celui de Carneiro (1967) : PAS ouverts.
+
+2. TAILLE D'UN ÉTAT ET VITESSE DES MESSAGES
+-------------------------------------------
+  FAIBLE    La règle des « quatorze jours » : je n'ai trouvé qu'un livret de deux auteurs, qui l'explique par les hormones [extrait, page refusée]. Pas une loi reconnue.
+  FAUX      « La réponse doit revenir avant trente jours. » Rome : ses camps d'Europe étaient à 5 à 11 semaines de marche ; ceux d'Asie à 16 à 19 semaines par terre. Un courrier normal fait 67 km
+            par jour : la Bretagne est à environ 33 jours, ALLER seul (mon calcul). L'Espagne : six mois pour une réponse au Mexique, trois à cinq ans avec les Philippines [extrait].
+  SOLIDE    La distance ne coupe pas net. Elle oblige à DÉLÉGUER. Et elle dessine les coupures : la frontière de 395 entre les deux moitiés de Rome tombe à égale distance des deux capitales.
+  À AJOUTER Un seuil bien plus petit : dans six régions, l'État apparaît quand on tient des terres à plus d'UNE JOURNÉE aller et retour. (Ordre des causes contesté.)
+  VITESSES  Perses : 2 700 km en 9 jours, soit 300 km/jour (90 jours à pied). Romains : 67 en temps normal, bien plus en urgence. Mongols : 200 à 300. Incas : jusqu'à 300 (chroniqueurs).
+            Vos 60, 200 et 250 km/jour sont BONS. C'est « trente jours » et « passe » qui ne le sont pas.
+  LU        ltrr.arizona.edu/~rtouchan/Mediterranean_publications/scheidel.pdf [lu+] ; cambridge.org, « The speed of the Roman Imperial Post » [lu] ; en.wikipedia.org : Royal_Road, Chasqui,
+            Yam_(route), Inca_Empire [lu] ; Spencer 2010, PNAS, PMC2867764 [résumé] ; eurekalert.org/news-releases/814965 [lu].
+
+3. PORTER
+---------
+  SOLIDE    « Celui qui porte mange sa charge. » Et la limite existe même avec des relais (Cowgill). Contesté : le seuil de « la moitié » ; en temps de faim, on accepte bien pire.
+  156 km (un dos)       RAISONNABLE. Népal : 100 à 150 km en régulier, plus loin parfois [extrait]. Mexique : 275 km, maximum absolu [extrait]. Chaco : 85 km étudiés, 18 à 27 km par jour, 20 à 50 kg.
+  781 km (greniers)     FAUX tel quel. La nourriture des greniers est comptée comme gratuite. Avec vos nombres, livrer 12,5 kg fait manger 62,5 kg, dont 50 pris aux greniers. Cela
+                        marche seulement si les pays traversés remplissent eux-mêmes les greniers. C'est donc une affaire de POUVOIR, pas de portage.
+  141 km (charrette)    BON NOMBRE, MAUVAISE LEÇON. Édit de Dioclétien : le transport en char mange la moitié du prix du blé vers 143 km (mon calcul). Allemagne vers 1800 : 150 livres mangées sur
+                        2 400 en 23 miles, soit la moitié vers 300 km. Mais la charrette ne « perd » pas contre le dos : elle livre vingt fois plus par voyage. Il faut montrer COMBIEN ARRIVE.
+  5 000 et 112 500 km   TROP GRANDS. Prix romains : mer 1, fleuve en descendant 5, en remontant 10, char 52. Angleterre du XVIIIe : 1, 5, 23. Angleterre médiévale : mer 1, char 8 [extrait]. Le bateau vaut
+                        donc 8 à 50 fois la charrette ; chez vous, 800 fois. La formule compte le pain, mais pas le bateau, l'attente ni le vent ; et un radeau ne remonte pas. Mettre : descente 1 500, remontée 700, mer 7 000.
+  VILLES SANS TERRE     Solide. Blé d'Alexandrie à Rome : 16 deniers de transport pour 100 deniers de blé. Londres, vers 1300, vit du bassin de la Tamise et ne va plus loin que les mauvaises années.
+  LU        PMC6002086 (Chaco) [lu en partie] ; cambridge.org/core/books/path-to-sustained-growth/transport/E72DD989691638AE8FBF78A681A5EF66 [lu] ; cambridge.org, « Comments on Andrew
+            Sluyter » [résumé] ; imperiumromanum.pl/en/article/edict-of-diocletian-on-maximum-prices-from-301-ce/ [lu] ; Scheidel, plus haut [lu+] ; Londres, au 4 [lu+].
+
+4. LE BOIS ET LES FOURS
+-----------------------
+  SOLIDE    Le bois va mal en charrette. Londres vers 1300 : 18 à 20 km par la route, pas plus ; le charbon de bois, plus de 40 km ; le reste par la rivière.
+  DISCUTÉ   Le manque de bois. Londres : le problème était « moins » la rareté que le coût d'aller le chercher. Europe : pas de manque général avant la fin du XVIIIe siècle [extrait]. Monde
+            antique : épisodes de déboisement réels, mais les historiens se disputent sur leur ampleur. Donc : le bois ne « finit » pas, il devient CHER.
+  VOS KM    Trop courts. Vous supposez 100 % de forêt autour. Avec 22 % de bois : 300 personnes, 1,2 km ; 30 000, 12 km ; 3 000 000, 120 km. À 20 km, la charrette s'arrête : une ville de
+            plus de 80 000 personnes environ a besoin d'une rivière, de charbon de bois ou d'autre chose (mon calcul). C'est un bon craquement, appuyé sur Londres.
+  MOITIÉ FAUX « Un grand four est plus chaud. » Le plafond vient du feu et de l'air : environ 2 000 degrés pour du carbone, 1 600 pour du bon bois sec. La taille baisse les PERTES : on
+            approche mieux du plafond et on brûle moins. Et un grand four sans gros soufflet ne chauffe pas : l'air manque. La taille demande donc une AUTRE technique : le souffle.
+  ÉCONOME   Oui. Fer en petit bas fourneau : 30 kg de charbon pour les 1 ou 2 premiers kg, 60 kg pour 10 kg ; 3 pour 1 au mieux dans un four déjà chaud. (Un seul forgeron amateur, à prendre ainsi.)
+  LU        archaeologydataservice.ac.uk/catalogue/adsdata/arch-4072-1/dissemination/pdf/ (fichier LAMAS_Vol50_91-97) [lu+] ; Hughes 2011 [résumé] ; tf.uni-kiel.de/matwis/amat/iss/kap_a/illustr/sa_2_1a.html [lu] ;
+            warehamforgeblog.blogspot.com/2009/01/charcoal-to-bar-in-colonial-furnaces.html [lu].
+
+5. MÉTIERS, CLIENTS, OUTILS
+---------------------------
+  SOLIDE    Plus de gens, plus de métiers ; mais LENTEMENT. 210 villes romaines : dix fois plus d'habitants, deux fois plus de métiers organisés (exposant 0,33) ; et la taille n'explique qu'un tiers.
+  ASSEZ BON Bassin de Mexico : dix fois plus d'habitants, maisons 1,5 fois plus grandes (0,19). Prudence : les habitants sont estimés par la surface, ce qui aide le résultat.
+  FORGERON  « Mille le font vivre, cent non » : BON ordre de grandeur. Québec, fin XIXe : un pour cent familles (500 à 600 personnes). À cent, il forge sans doute à temps partiel (ma déduction).
+  DISCUTÉ   Taille et outils : rien à changer à la loi 17. La dispute de 2016 reste ouverte (attaque du modèle, réponse, réponse à la réponse). Ouest américain : c'est le RISQUE qui compte, pas le
+            nombre. « Douze mains » : je n'ai trouvé aucune source pour ce nombre.
+  LU        PMC5721147 [lu] ; PMC4644079 [lu] ; thecanadianencyclopedia.ca/fr/article/blacksmithing [lu] ; Vaesen et autres 2016 et Collard et autres 2012, 2013 [résumés].
+
+6. LE VAINCU APPREND-IL AU VAINQUEUR ?   DISCUTÉ : vrai parfois, jamais une règle
+--------------------------------------------------------------------------------
+  POUR      Arabes en Syrie : bureaux en grec des années 630 à l'an 700 ; ensuite la langue change, le système byzantin RESTE. Normands en Angleterre : ils gardent le gouvernement anglo-saxon.
+  MOITIÉ    Khitans (947) : DEUX administrations, la leur au nord, une à la chinoise au sud. Mandchous : dispute ouverte ; ils gardent leur langue de cour et des bureaux à part, et l'emprunt
+            commence AVANT la conquête, comme voisins [extrait]. Mongols : un conseiller khitan fait l'impôt en 1229, puis perd son influence ; les examens s'arrêtent après 1238 [extrait].
+  CONTRE    Aztèques : le roi vaincu reste chez lui et paie. Le vainqueur n'apprend rien, car il n'administre pas. Incas : l'INVERSE ; les enfants des chefs vaincus vont à Cuzco apprendre
+            l'administration inca. Akkad : la langue et les mesures du vainqueur [extrait]. Premiers États : ils inventent leur administration EN conquérant, sans maître à copier.
+  PLUS FRÉQUENT APRÈS UN GRAND SAUT ? Personne ne l'a mesuré, à ma connaissance (une recherche). Ce qui semble compter : le vaincu a-t-il DÉJÀ des gens qui font tourner cette taille ?
+  Il faut donc QUATRE issues : laisser faire le vaincu ; deux systèmes côte à côte ; prendre le sien ; imposer le nôtre.
+  LU        en.wikipedia.org : Sulayman_ibn_Sa'd_al-Khushani, Yelü_Chucai, New_Qing_History, Administrative_divisions_of_the_Liao_dynasty [lu] ; Berdan : sociostudies.org/upload/socionauki.ru/book/files/globalistics_and_globalization_studies_7_en/Berdan.pdf [lu+] ;
+            cambridge.org, « The Myth of Norman Administrative Efficiency » [début lu ; son titre annonce que l'auteur conteste l'efficacité normande].
+
+7. LA CRISE : INVENTER OU ACCEPTER ?   DISCUTÉ
+----------------------------------------------
+  ACCEPTER, OUI  Maïs hybride : il existait déjà ; la sécheresse de 1936 montre qu'il résiste ; plus la perte est forte, plus on l'adopte vite. PUIS l'argent des ventes paie la recherche : l'invention
+            vient APRÈS. Votre phrase tient, avec deux conditions : la crise doit MONTRER que le neuf marche, et il faut les moyens de l'essayer.
+  ACCEPTER, NON  Pomme de terre : la belle histoire (la famine la fait accepter) est rejetée ; les pauvres en mangeaient depuis longtemps ; c'est l'État qui a changé d'avis.
+  INVENTER  Contre : crise de 1930, les inventeurs seuls déposent 13 % de brevets de moins là où les banques ferment, pendant des décennies ; les grandes firmes un peu plus. Pour : outils plus
+            riches, chez des chasseurs, là où la saison sèche est dure ; plantes domestiquées en Amérique du Nord après mille ans de hausse du nombre. (Un autre camp dit : dans l'abondance.)
+  « LE TEMPS LIBRE TROUVE »  NON PROUVÉ. Singes : pas plus d'outils quand la nourriture manque ; c'est l'OCCASION (des noix à casser) qui compte. Test direct sur 19 macaques : ni le temps libre ni
+            le besoin ne prédisent (petit essai). Dire « l'occasion trouve » serait plus juste.
+  LU        economics.ucr.edu/papers/papers10/10-02.pdf [lu+] ; cambridge.org/core/product/2469660530148990247DA2DA543F8989/core-reader [lu] ; insight.kellogg.northwestern.edu/article/
+            innovation-during-economic-crisis [lu] ; cam.ac.uk/research/news/opportunity-and-not-necessity-is-the-mother-of-invention [lu] ; PMC7067846 [lu] ; PMC5108960 [résumé].
+
+8. LES GRANDS TOMBENT-ILS PARCE QU'ILS ONT GRANDI ?   DISCUTÉ
+-------------------------------------------------------------
+  LE MIEUX ÉTABLI, c'est l'ÂGE, pas la taille : 324 États, 5 000 ans ; le risque de finir monte pendant 200 ans, puis reste plat. L'étude n'a PAS testé la taille. Une étude plus petite
+            (41 empires, 2011) disait le contraire : la chute ne dépend pas de l'âge.
+  TAINTER   Idée forte, peu mesurée. Critique ancienne et dure : raisonnement en rond, cas choisis. Il a répondu. TURCHIN : « élite » se définit après coup, disent des critiques [extrait].
+  LU        PMC10691336 [lu] ; gwern.net/doc/history/2011-arbesman.pdf [lu+, en partie] ; lrb.co.uk/v10/n20/edmund-leach/sudden-losses-of-complexity [lu].
+
+9. LES JEUX   (surtout des avis de forum : des plaintes, pas un sondage)
+------------------------------------------------------------------------
+  Je n'ai PAS trouvé de jeu où toute façon de faire a une taille maximum, en gens, pour tous les besoins. (Une quinzaine de recherches : ce n'est pas une preuve.) Les plus proches :
+  King of Dragon Pass     clan trop grand = ingouvernable ; le remède connu est de le COUPER. C'est votre histoire 1, déjà faite, en récit. [lu]
+  Europa Universalis V    le contrôle baisse avec le temps de route depuis la capitale ; un vassal rapporte alors plus qu'une terre tenue de loin. Un historien aime [lu]. Un joueur : la distance n'amuse jamais [extrait].
+  Field of Glory: Empires décadence avec l'âge et la taille. Aimé : la fin de partie reste vivante [extrait]. Un critique déteste : un jeton arbitraire, très frustrant [lu].
+  Factorio                la grande ligne centrale sature ; on passe aux trains. Accepté sans colère : on VOIT le tapis plein, et la solution est dans la main du joueur. [lu]
+  Aussi : Songs of Syx (administration), Stellaris (étendue), Victoria 3 (bureaucratie) et Crusader Kings 3 (domaine) [extraits], Humankind et Civilization VII (nombre de villes).
+  CE QUI EST DÉTESTÉ, ET POURQUOI
+  a) Punir sans remède. Civilization III : une ville lointaine ne produit rien, quoi que l'on y bâtisse. [lu]          b) Un mur sans raison visible. Humankind : comme une boîte de
+     briques dont on n'a droit qu'à trois ; et le plafond ne suit pas la taille de la carte. [lu]
+  c) Une faute locale, une punition partout. Civilization V : une ville prise rend tout l'empire malheureux. [lu]  d) Retirer le levier. Stellaris 3.3 : plus moyen d'augmenter
+     l'administration [extrait] ; un joueur voit le prix de ses savoirs passer de 375 000 à 8 millions. [lu]
+  e) Le réglage tout nu. Civilization VII : une « limite » affichée, sans histoire autour. [lu]                    f) La crise sans avertissement ni prise. Même jeu. [lu]
+  g) Une seule bonne taille : tout le monde joue pareil (Civilization V, peu de villes). [lu]                      h) Changer d'échelle et perdre les gens. Frostpunk 2 : une ville trop abstraite. [lu]
+  DÉFENSE   Sans frein, le premier en tête gagne toujours, et la fin est morte : beaucoup de joueurs l'admettent.
+  LU        a-sharp.com/kodp/tips.html ; acoup.blog/2025/10/31/miscellania-europa-universalis-v-confirmed-first-impressions/ ; gamewatcher.com/field-of-glory-empires/review ;
+            slitherine.com/news/field-of-glory-empires-dev-diary-6-culture-and-decadence18-03-19 ; shamusyoung.com/twentysidedtale/?p=52204 ; pcgamer.com/games/city-builder/frostpunk-2-review ;
+            forums.civfanatics.com/threads/ n° 15568, 563766, 699768 (page 3) ; steamcommunity.com/app/1124300/discussions/0/3421063428086001089 et app/1162750/discussions/0/4031350196526307127 ;
+            gog.com/forum/stellaris/stellaris_has_been_destroyed_in_332 ; franklantz.substack.com/p/ai-games-and-civilization.
+
+PHRASES DE MODELE.txt À CORRIGER
+--------------------------------
+  A3, B2    « un grand four est plus chaud » -> « un grand four perd moins ; il chauffe mieux SI on sait lui donner de l'air ».
+  A, ligne  « LE TEMPS LIBRE TROUVE » -> « L'OCCASION TROUVE ». « LE CRAQUEMENT FAIT ACCEPTER » -> garder, avec : si le neuf a déjà fait ses preuves sous leurs yeux.
+  B2        « la réponse doit revenir avant trente jours » -> « au-delà, on ne commande plus : on délègue ». Ajouter le premier seuil : une journée aller et retour.
+  B2 VERIFIE Le mot est trop fort : ce sont des nombres choisis. De 0,90 à 0,93 (huit voix), 71 millions deviennent 250 MILLIARDS ; de 0,85 à 0,88 (sept voix), 58 000 deviennent 1,1 million.
+            La formule donne un ORDRE, pas des nombres. Et « 58 000 avec des nœuds et des coureurs » est démenti par les Incas (6 à 14 millions, sans écriture) ET par votre histoire 2 (deux millions).
+  B8        « trois issues seulement » -> en ajouter une quatrième, la plus oubliée : S'EMBOÎTER (quartiers, ligues, vassaux). Sinon le modèle interdit Teotihuacan et Trypillia.
+  B9, B10   Bien vus : ce qui fait le chef, c'est ce qu'il tient et d'où vient son revenu, pas le nombre de gens. Ne jamais écrire « grand, donc chef ».
+  B11       « le vainqueur double d'un coup : ses façons craquent » -> pas s'il laisse les vaincus se gouverner. Mettre les quatre issues du 6.
+  T4        Juger le SYSTÈME, pas la langue : en Syrie elle change au bout de 65 ans. Aucun fait ne soutient « deux fois plus souvent après un grand saut » : c'est un pari du modèle.
+  T5        Trop facile. Un État dure environ deux siècles : en deux mille ans, le premier change presque toujours. Demander cela sur 300 ans.
+NOMBRES DE tailles.py  greniers : payer la nourriture qu'ils donnent. Radeau 1 500 / 700. Bateau 7 000. Bois : x 2,1. Four : plafond x (1 - perte / taille), et un besoin d'air qui monte.
+DÉSACCORD AVEC LOIS.txt  Un seul. Loi 14 cite le maïs hybride comme preuve solide que « la vitesse suit le gain ». Selon Sutch, il ne payait pas en année normale avant 1937 : la sécheresse a tout lancé.

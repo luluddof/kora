@@ -1,0 +1,205 @@
+HUIT ORGANES — un seul langage pour toutes les machines, du bâton au vaisseau
+(les nombres marqués [calculé] sortent de essai.py ; les autres sont posés à la main et je le dis)
+
+A. L'IDÉE EN CINQ PHRASES
+-------------------------
+Presque rien ne cède si l'on ne pousse pas assez fort : la pierre, le métal froid, la nuit, la distance.
+Une technique est une petite chaîne d'organes qui prend une force faible et longue, et en fait une poussée assez forte au bon endroit.
+Il n'y a que huit organes, et au début c'est le corps humain qui les tient tous ; l'histoire, c'est chaque organe qui quitte le corps.
+Le jeu ne connaît aucune technique : il calcule ce que donne une chaîne avec les matières et le ciel de CE monde, et les gens gardent ce qui paie.
+Celui qui tient l'organe dont les autres ne peuvent pas se passer a le pouvoir ; quand la machine change, le pouvoir change de main.
+
+B. DE QUOI C'EST FAIT
+---------------------
+B1. TROIS CHOSES PASSENT
+  La FORCE, la MATIÈRE, le SIGNE. La force porte cinq habits : élan, chaleur, courant, lumière, réserve (ce qui se mange ou se brûle).
+  Toute force = une POUSSÉE x un DÉBIT. (Newtons x vitesse ; degrés ; volts ; hauteur d'eau.) Un signe est une force minuscule qui ne vaut que
+  par ce qu'elle ouvre.
+B2. HUIT ORGANES (écrits à la main : huit formules, leurs murs, leur départ)
+  organe      ce qu'il fait                                  le mur que rien ne passe                     ce qui casse
+  PRENDRE     tire du monde (corps, bête, vent, eau, feu,    vent 59 % ; eau : poids x chute ;            la source manque
+              soleil)                                        étoile : ce qui tombe sur la surface
+  GARDER      pour plus tard, ou pour lâcher d'un coup       ressort et roue : tenue de la matière ;      lâche tout d'un coup (danger)
+              (ressort, roue, poids, grenier, livre)         ce qui brûle : 50 millions de J/kg
+  PORTER      plus loin (canal, corde, fil, route, rayon)    se perd avec la distance ; lumière : une     la ligne coupée
+                                                             tache qui s'élargit ; jamais plus vite qu'elle
+  ÉCHANGER    de la poussée contre de la vitesse (levier,    poussée x débit ne monte jamais              la dent
+              rouage, tuyère, bobine)
+  CHANGER     un habit pour un autre (piston, dynamo, lampe, chaleur vers élan : 1 - froid/chaud ;        la surchauffe
+              oeil)                                          le reste : 100 %, une plaque au soleil : 33 %
+  OUVRIR      laisse passer ou non (main, vanne, gâchette,   main : 1 geste/s ; un signe coûte au moins   le mauvais moment
+              battement, crochet)                            2,8 millièmes de milliardième de milliardième de J ici
+  TENIR       garde dedans et dehors séparés (pot, four,     pression x volume / tenue = le poids de la   éclate, fuit, fond
+              coque, chaudière, habit, mur)                  peau ; une peau qui ne plie pas éclate
+  FAÇONNER    touche la chose (couper, moudre, cuire,        le seuil de la chose                         s'use
+              lancer, marquer, élever)
+  Trois façons de lier : PUIS ; DEUX CHEMINS ; LA BOUCLE (la fin commande le début : la machine se règle seule).
+  Une personne est une brique toute faite : 75 W, 1 geste par seconde, 7 choses en tête, un oeil, 25 kg sur le dos.
+B3. LES MATIÈRES : six nombres, le reste se calcule
+  Lien (force entre deux grains), place d'un grain, poids d'un grain, attache à la roche, plie ou casse, part dans le minerai.
+  Vivantes (bois, tendon, lin) : deux de plus, plein ou troué, peigné ou en vrac. Alliage : deux grains de tailles différentes se gênent, donc durcissent.
+    densité = poids / place ; raideur = 3,3 x lien / place ; fonte = 370 degrés x lien ; tenue = raideur x soin / densité ;
+    chaleur où le minerai cède = (attache - 221) / 0,36 ; prix en jours = fouiller (1 / part) + chauffer.
+  La TENUE (J/kg) sert partout : ressort, roue, pont, chaudière, corde, fronde. [calculé] acier 100 000, bambou 233 000, lin 467 000.
+  Matière d'un autre monde : on tire les six nombres dans les limites vues chez nous. Elle a aussitôt sa fonte, son prix, ses usages.
+B4. UN MONDE : dix nombres
+  Pesanteur, poids de l'air, part de l'air qui fait brûler, froid, vent, eau et chute, lumière, taille de la planète, bêtes ou non, matières présentes.
+B5. LES RÈGLES (douze, les mêmes à tous les âges)
+  1. LE SEUIL. Sous la poussée qu'il faut : rien. Au-dessus : quantité = force / prix de la chose par kilo.
+  2. LES SIX QUESTIONS, toutes des rapports, donc vraies de la fourmi à la planète. Tient-elle ? (tenue / pesanteur x taille.) Pousse-t-elle assez ?
+     Chauffe-t-elle assez ? (ce qu'on brûle grandit comme le carré ou le cube, ce qui fuit comme la peau.) Obéit-elle à temps ? (délai du signe /
+     délai de la chose.) Se lit-elle ? (signe / bruit.) Rapporte-t-elle ? (jours / jours de ce qu'on fait déjà.) La première qui répond non est LA cause affichée.
+  3. LA TAILLE. On essaie la chaîne à plusieurs tailles. La plus petite qui réponde six fois oui est son PLANCHER. Le plancher décide qui peut l'avoir.
+  4. LES GÉNÉRATIONS. Chaque organe perd plus ou moins ; à chaque génération, (perdu / gagné) est divisé par deux. Il faut 40 x 4^n machines faites
+     pour finir la génération n. Près du mur, on ne gagne plus : il faut changer d'organe. Un grand peuple avance donc plus vite qu'un petit.
+     Vapeur, part du possible : la règle donne 3, 6, 12, 21, 35, 52, 68 % ; les vraies (de mémoire) 3 en 1712, 13 chez Watt, 50 vers 1900, 68 aujourd'hui.
+     Environ 600 pompes faites vers 1775 (Wikipédia) ; la règle en demande 640 pour la génération 2.
+  5. LA GÊNE. On n'invente pas en général. Le corps a sept besoins (manger, boire, avoir chaud, porter, se défendre, se souvenir, se montrer). Chaque
+     entrée qui manque à une chaîne en service (fil, charbon, minerai, papier) devient un besoin de plus : c'est ainsi qu'une FILIÈRE naît.
+  6. L'ESSAI. Sur la chaîne en service, on change UNE chose : grossir, autre matière, autre source, ajouter, ôter, répéter, retourner (faire tourner
+     à l'envers), greffer une brique vue ailleurs, boucler. Puis on RÈGLE taille et levier. On calcule. Moins cher de 3 % : elle est proposée.
+  7. LA BRIQUE. 40 pareilles pendant dix ans : la chaîne est scellée en UNE pièce avec ses nombres (entre, sort, perd, coûte, plancher). Jamais plus de
+     sept pièces dans une chaîne, mais une pièce peut en cacher sept autres. On la rouvre si une matière manque, ou si mieux existe dedans (20 %).
+  8. L'ADOPTION. Coût en jours, pour la demande qu'on a VRAIMENT (pas la capacité). Adoption par mois = 0,08 x gain x part qui l'a x part qui ne l'a
+     pas, dans la limite de ceux qui peuvent payer le plancher.
+  9. QUI TIENT QUOI. Chaque organe a son tenant. Son pouvoir = les jours que les autres perdraient s'il le lâchait, donc : coût de la meilleure
+     chaîne sans lui - coût actuel. Le calcul est le même que l'essai. Un pouvoir qui tombe d'un tiers en moins de 25 ans : la colère.
+ 10. L'IDÉE. Une idée est une phrase dans le même alphabet : « [qui] doit, ou ne doit pas, tenir [quel organe], pour [quel besoin] », avec une part
+     de croyants. Elle ajoute des jours de honte au coût des chaînes qui la contredisent, en ôte à celles qui l'honorent (croyants x 0 à 60 %).
+     Elle naît chez ceux dont le pouvoir vient de monter ou de tomber : c'est la phrase qui leur rend l'organe.
+ 11. L'OUBLI. Risque de perdre une brique par génération d'hommes = exp(- maîtres / organes). Un écrit garde la chaîne, pas la main : on repart à la
+     génération 0. Une brique perdue emporte celles qui la contiennent.
+ 12. LA TRACE. Ce qui se perd va quelque part : souches, sel, cendre, chaleur. Chaque lieu a un plafond ; passé le plafond, la source baisse.
+B6. CE QUE LA MACHINE FAIT AUX GENS : SEPT NOMBRES, TOUS CALCULÉS
+  BRAS : organes marqués d'une main. PRIX : jours. TENUE PAR : prix / 40 jours de côté par foyer (un foyer, des voisins, un village ou un riche,
+  un seigneur ou une ville, un État). DANGER : force lâchée d'un coup, en jours de bras. DÉPENDANCE : part du prix qui vient d'à plus de dix jours.
+  SECRET : organes qu'on ne voit pas de dehors + réglages (les voisins copient vite si c'est 0 ou 1). ORDRE : jusqu'où celui qui ouvre est obéi.
+B7. NOMMER ET DESSINER
+  Le but donne le nom de famille (moulin, pompe, métier, horloge...). L'organe le plus RARE chez ce peuple donne le surnom. [calculé] « moulin à vent »,
+  « moulin à courant à fil », « métier d'eau qui se règle seul ». Quand un tiers des gens l'a, le peuple lui donne un mot de sa langue ou d'un lieu.
+  Dessin : un signe par organe, toujours de gauche (d'où vient la force) à droite (ce qu'elle touche) ; TENIR est un trait qui entoure ; un petit
+  bonhomme se tient sous chaque organe encore tenu par quelqu'un. Sur la carte : trois signes, la source, l'organe rare, l'outil. Voir dessins.svg
+  (essai : les signes et les noms y sont, pas encore les bonshommes).
+  Quand un organe quitte le corps, le bonhomme s'en va du dessin. Le joueur VOIT le métier disparaître.
+B8. LE TEMPS DE CALCUL (mesuré, Python simple, PC chargé) : 40 à 115 millionièmes de seconde par machine. Régler une machine neuve : 30 calculs.
+  Budget : 60 calculs par mois pour tout le monde connu, soit 2 à 7 millièmes de seconde ; chaque peuple essaie une machine neuve tous les deux ans.
+B9. ÉCRIT À LA MAIN : 8 organes, 15 murs de changement, 20 à 40 matières, 7 besoins, le seuil d'une trentaine de choses (grain, sol, bois, nuit...),
+  10 nombres du corps, 30 signes à dessiner, les mots de famille. CALCULÉ : quelles machines existent, leur ordre, leurs effets, leurs noms, leurs tenants.
+
+C. POURQUOI C'EST UNIVERSEL, ET OÙ CELA CESSE
+---------------------------------------------
+Les murs sont ceux de la nature, pas ceux d'un âge. Le même calcul donne l'arc et la voile de lumière. On change d'échelle sans changer de règle, car
+les six questions sont des rapports. Un autre monde ne change que dix nombres. [calculé] :
+  Terre : flèche 321 m, horizon 11 km, 12 kg de fusée pour 1 kg là-haut, un pont d'acier se porte sur 10 km.
+  Monde lourd (pesanteur 2, air x3) : 136 m, 15 km, 104 kg, 5 km : on y voit loin, on y tire court, on n'en part presque jamais.
+  Monde léger (0,38) : 535 m, 8 km, 3 kg, 27 km : on y bâtit haut, on en part tôt, il faut plus de tours pour se parler.
+Cela cesse d'être vrai : (1) pour la VALEUR d'un signe : je calcule ce qu'il coûte, pas ce qu'une bonne idée rapporte ; règle de secours : un signe
+vaut le gaspillage qu'il évite. (2) Pour les choses qui poussent et se réparent seules : elles tiennent dans l'alphabet, mais mal en sept pièces.
+(3) Pour le beau et le sacré : le besoin « se montrer » est posé, son contenu ne se calcule pas.
+
+D. LES DOUZE ÉPREUVES
+---------------------
+1. L'ARC. Départ : bras > ressort > doigts > flèche. Un corps ne met que 210 J dans un geste. [calculé] 800 g d'if gardent 270 J : le mur
+   n'est donc plus le bois, c'est le corps. Trois sorties. Le tendon garde cinq fois plus par kilo (4 900 J contre 1 000) : branches
+   légères, même flèche à 79 m/s au lieu de 70 ; mais il faut des troupeaux et un air sec (nombre posé : craint l'eau) : arc composé dans la steppe. Forêt humide
+   avec if : on allonge, 321 m. Pays de métal et de murs : ÉCHANGER (un treuil) avant GARDER, la limite du corps saute, mais 2 coups par minute au
+   lieu de 10 : bon derrière un mur, mauvais en plaine : arbalète. PASSE. (Les années pour former un archer : posées, pas calculées.)
+2. DU FOUR AU MÉTAL. [calculé] feu ouvert 620 degrés, four 920, soufflé 1 600. Pour cuire un pot : 900. Le four naît de la gêne « pots cassés, bois
+   loin ». Dedans, la roche de cuivre cède (dès 50 degrés dans mon calcul, trop facile) mais ne coule qu'à 1 020 : il faut le soufflet. L'étain,
+   grain deux fois plus gros, durcit le cuivre : bronze. Le fer cède à 620 mais ne coule qu'à 1 310 (vrai : 1 540) : on l'arrache en éponge et on le
+   martèle. Il coûte 0,8 jour/kg, l'étain 2,4 et vient de loin. SANS ÉTAIN : la dépendance du bronze est de moitié, le pays passe au fer deux ou
+   trois générations plus tôt, avec de mauvais outils au début. SANS MÉTAL : par kilo, le lin et le bambou tiennent mieux que l'acier. Ce peuple
+   devient maître des cordes, des voiles, des ponts ; il n'aura ni chaudière (sa peau ne plie pas), ni courant. PASSE.
+3. LES SIGNES. Une tête garde 7 choses. Passé 150 foyers qui se doivent du grain, les disputes coûtent des jours : GARDER signes quitte la tête
+   (cailloux, puis marques). Celui qui tient la tablette tient la vanne du grenier : l'administration est la chaîne « récolte > porter > grenier >
+   scribe qui ouvre ». Son ORDRE = vitesse du signe x 30 jours, aller et retour : 600 km à pied, 3 000 à cheval relayé. Presse : composer coûte 2
+   copies, la presse 100 jours : elle paie après quelque 2 000 pages lues, donc il faut des lecteurs : un pays sans lecteurs la connaît et la laisse.
+   Tours : 230 km en 9,7 minutes [calculé, vrai 9 à 10]. Machine qui calcule : quand OUVRIR obéit à un signe, puis mille fois. PASSE pour le
+   prix et la portée, BOITE pour ce qu'on écrit et pourquoi on veut lire.
+4. L'EAU ET LE POUVOIR. Canal de 5 km : 5 000 jours, donc 125 foyers : nul ne le fait seul, on s'entend. Il a UNE vanne. Sans elle, 150 kg de grain
+   par tête ; avec, 600 : le pouvoir de celui qui l'ouvre est les trois quarts de la récolte. Voilà un chef, sans que « chef » soit écrit. Chaque
+   mètre cube séché laisse 300 g de sel ; neuf dixièmes repartent si l'on draine ; plafond de la terre en 100 à 200 ans. La récolte tombe à 200 :
+   l'écart avec le champ sec passe de 450 à 50, le pouvoir de la vanne est divisé par neuf. Colère, puis départ. La vanne a ruiné celui qu'elle avait fait. PASSE.
+5. LA POUDRE (matière de jeu : lâche tout d'un coup, force 0 à 5). C'est un GARDER sans ressort : il lui faut un TENIR. Peau = force x volume / tenue.
+   Forts et fondeurs : la peau existe déjà (cloches, marmites), la gêne est le mur d'en face, haut seuil : gros tube. Plancher : un seigneur. Les
+   petits seigneurs perdent leurs murs, un roi reste. Îles sans métal : le bambou tient bien par kilo mais brûle à 330 degrés : une peau pour UN coup.
+   Donc des traits qui filent et des lignes lancées de bateau à bateau, à un foyer pièce : personne ne les confisque, pas de roi. Empire en paix :
+   pas de gêne de guerre ; on fend la roche des canaux et on fait la fête ; 200 pièces par an, sans murs à vaincre : génération 1, quand ses voisins
+   en sont à 5. Trois destins, un calcul. PASSE.
+6. LA VAPEUR INUTILE. [calculé] Le jouet : 0,03 % du feu devient élan (mesuré sur une réplique : 0,007 à 0,08 %). Il souffle dans l'air chaud ; la
+   pompe a un côté FROID : dix fois mieux, 0,3 %, sans meilleure matière. Coût d'un million de joules, en jours : bêtes 0,05, bras 0,46.
+     ville antique (petite demande) : jouet 5,55, pompe 5,77 : inutile, et encore inutile quatre générations plus tard (2,38).
+     grande mine, feu de bois : 0,43, puis 0,18, puis 0,06 : toujours derrière la bête. Personne n'en construit, donc pas de génération : c'est le piège.
+     mine posée sur le charbon : 0,03 dès la première, mauvaise : elle paie. On en fait 640 en 60 ans, elle s'améliore, elle sort de la mine.
+     grande mine dans un monde SANS BÊTES : son rival est le bras : 0,43 contre 0,46, elle passe de justesse, sans charbon.
+   Et le jouet n'est pas rien : c'est une brique connue. Sans elle, le moulin à feu ne se trouve pas ; avec elle, il se trouve [calculé]. PASSE.
+7. L'OUBLI. Île de 400. Bateau : 5 organes, 4 maîtres : 45 % de risque par génération d'hommes. Aiguille : 1 organe, 100 mains : jamais, sauf si l'on ne
+   coud plus. Feu porté : 2 organes, tous le font : gardé, sauf si un mauvais hiver laisse 3 familles. Le grand béton : sa cendre vient de 1 000 km, son
+   chantier d'un État. Les routes tombent : zéro chantier, donc zéro maître en 40 ans. Le livre reste : on saura QUOI, à la génération 0. Survit : ce
+   qu'un village paie et trouve chez lui (moulin, four, charrue). PASSE.
+8. LA FILIÈRE QUI NAÎT, CELLE QUI MEURT. Main : 0,63 m2 par heure. Navette plus vive : 1,3 ; il faut deux fois plus de fil, une fileuse n'en fait pas plus : le FIL
+   est la gêne. Essai « répéter » : huit broches sur une roue. Trop de fil : le TISSU est la gêne. OUVRIR quitte la main : [calculé] 9,5 m2 par personne
+   (vrai en 1823 : 3,5 fois la main ; je dis 15 fois, faux). Le tisserand tenait OUVRIR ; son pouvoir, c'était le coût de se passer de lui : il tombe
+   de 80 % en 15 ans, sous les 25 : colère, il casse les métiers. L'élan se perd en 100 m d'arbre : les métiers se serrent contre la roue, les gens aussi :
+   une ville au bord de l'eau. Le jour du fil (60 km), elle s'étale. Le métier change le MOYEN ; roue, broches, charbon ouvrent des FILIÈRES. PASSE.
+9. LES IDÉAUX, dans le même alphabet. « La terre est à celui qui la travaille » : qui tient FAÇONNER doit tenir PRENDRE ; naît quand les deux sont en des
+   mains différentes. « Tous égaux » : nul organe utile à tous dans une seule main ; pousse les machines de plancher « un foyer », freine le grand canal.
+   « L'honneur du guerrier » : PRENDRE doit être un bras. L'arbalète à treuil le contredit : 60 % de croyants, +36 % de coût, elle attend la défaite.
+   « Un seul dieu » : une seule mémoire de signes pour tous ; elle rend 30 % moins cher un livre copié pareil, donc la presse. « Le progrès » : la brique
+   neuve vaut mieux que l'ancienne ; naît après trois générations gagnées dans une vie. PASSE pour freiner et pousser, BOITE pour la foi : cinq mots
+   ne font pas une croyance.
+10. UN MONDE AUTRE (ni bêtes, ni métal, beaucoup d'eau), an 5 000. [calculé] la machine trouvée est le moulin de marée, 0,04 jour pour 100 kg, deux
+   fois mieux que nos rivières. Trois choses jamais eues : LA RUE QUI TIRE (263 bras au bout de 2 km de corde, la ville est un ruban) ; LE CALCULEUR
+   D'EAU en porcelaine (6 additions par seconde, 50 W, sans courant : ils calculent AVANT d'avoir un moteur) ; LES PONTS DE BAMBOU qui se portent deux
+   fois plus loin que l'acier, donc des îles cousues ensemble. Ce qu'ils n'auront pas : chaudière, fil, départ vers le ciel. Leur pouvoir : la roue de
+   marée, et l'heure de la marée. Ni en avance ni en retard : ailleurs. PASSE.
+11. LE FUTUR LOINTAIN. Les machines essaient, on est près des murs : les générations ne donnent plus rien. Restent rares : la place où jeter sa chaleur,
+   le délai, l'accord sur QUI TIENT OUVRIR (des machines tiennent des vannes). [calculé] Monde près de l'étoile : 90 000 fois plus de force par mètre
+   que loin, mais chaque signe coûte 17 fois plus : peuple de forgerons, qui déplace des lunes et pense peu. Monde loin et froid : force rare, signes
+   presque gratuits : peuple d'archives, lent, qui calcule tout avant de bouger. Colonie à dix ans : rien de lourd ne voyage, un message oui : on vend
+   des CHAÎNES écrites. Mais une chaîne réglée pour leur pesanteur arrive déréglée : il faut la rerégler ici, et l'ordre de la mère arrive 10 ans trop
+   tard : chaque colonie devient un peuple. Inventer = traduire, et trouver des matières que l'on n'a pas chez soi. BOITE : les lois sont là, le
+   plaisir d'y jouer n'est pas prouvé, et « qui commande aux machines » repose sur la règle 9, faite pour des hommes.
+12. LE JOUEUR. L'écran : la chaîne dessinée (7 signes au plus), en dessous UNE phrase : la question qui répond non. « Il manque 100 degrés. »
+   Ses mains, jamais « A ou B » : donner des bras à une gêne ; toucher un organe pour demander « et autrement ? » (le calcul répond tout de suite :
+   prix, bras, tenue par qui) ; faire venir une matière ou un maître ; protéger les derniers qui savent ; dire par une loi qui a le droit de tenir.
+   Bande : les arcs cassent, il touche le ressort, voit « le tendon garde cinq fois plus », envoie échanger des peaux contre des tendons ; il se souvient
+   du premier arc. Royaume : la vanne du nord fait un homme trop puissant ; il aide un moulin à vent, que chaque village peut payer. Monde de machines : une
+   colonie envoie une chaîne ; trois organes sont faux ici ; il trouve la source qui la fait vivre. PASSE pour les deux premiers, BOITE au troisième.
+
+E. NEUF, ET EMPRUNTÉ
+--------------------
+Neuf (à ma connaissance) : tirer les gens de la machine (pouvoir = ce que coûte de se passer d'un organe ; idée = phrase sur qui tient quel organe) ;
+nommer par l'organe rare ; la cause affichée est la première des six questions qui dit non ; les prix sortent des atomes.
+Emprunté : poussée x débit et les pièces de base, aux « bond graphs » (cours du MIT, ocw.mit.edu 2-141) ; force, matière, signe et l'idée d'une base de fonctions, à
+Hirtz, Stone et d'autres (nist.gov, 2002) ; moteur, transmission, outil, commande, à TRIZ (Wikipédia, « laws of technical systems evolution ») ; les cartes
+de matières, à Ashby ; les briques qui s'emboîtent, à Arthur et Polak (Santa Fe) et à Simon ; l'organe qui quitte le corps, à Leroi-Gourhan ; l'oubli
+des petits peuples, à Henrich. Jeux : Dwarf Fortress, Oxygen Not Included, Kerbal (vraies lois, objets écrits à la main).
+Nombres vérifiés sur la toile : arc Mary Rose 328 et 249 m (Wikipédia) ; moulins de Barbegal 4,5 à 25 t/jour, thèses opposées ; réplique du jouet à vapeur
+(herosteamengine) ; métiers de 1823 (Guest, fordham.edu) ; tours Chappe (Wikipédia ; 15 ou 22 tours selon les sources) ; Q des horloges (nist.gov) ; voile
+IKAROS 1,12 mN (jaxa.jp) ; prix d'un signe (Wikipédia, Landauer) ; fusées et mondes lourds (Hippke, arXiv 1804.04727) ; chaleur perdue d'une planète
+(Balbi et Lingam, arXiv 2409.06737) ; maquette à jets de 1964 (FLODAC, gwern.net). De mémoire, pas revérifiés : 0,5 % de la pompe de 1712, fontes, raideurs.
+
+F. LES TROIS PLUS GROSSES FAIBLESSES
+------------------------------------
+1. LA RECHERCHE TRICHE DÈS QU'IL MANQUE UNE LOI. En une heure d'essai, elle a trouvé quatre trous : un moulin à vent minuscule, sans meunier et gratuit ;
+   la lumière qui moud le grain toute seule ; un levier qui multiplie la chaleur ; une chaudière en pierre. J'ai bouché chaque trou par une loi juste
+   (le meunier, le seuil, la peau qui plie). Avec trente choses à façonner au lieu d'une, il y en aura des dizaines. C'est le vrai coût du modèle.
+2. DES NOMBRES JUSTES PARCE QUE RÉGLÉS. Calculés sans aide : fours, moulin à eau, arc, jouet, ordre des métaux. Réglés ou posés : la presse, le métier
+   à la main, la finesse des battements, le départ de chaque organe. Gros écarts : étain (fond à 890 degrés, vrai 232), métier mécanique x4,5,
+   vanne de poussière x35, charrette x2,8, fusée x1,9.
+3. LES GENS SONT MAIGRES. Le pouvoir vient de ce qui manque ; la peur, la parenté, le sacré, la mode n'y sont pas. Seul, ce modèle ferait une histoire
+   d'ingénieurs. Il lui faut un voisin qui sache les gens, et il lui donne sept nombres par machine.
+Et un aveu : le petit programme ne couvre que les matières, les organes, le seuil, les générations, l'essai, la greffe, les noms et les dessins. Adoption,
+tenants, idées, oubli et trace (règles 7 à 12) sont calculés ici à la main ; personne ne les a encore vus tourner ensemble.
+J'ABANDONNERAIS si, après vingt heures de trous bouchés, plus d'une machine proposée sur dix était absurde ; ou si deux mondes très différents
+donnaient la même chaîne pour plus de la moitié des besoins ; ou si un joueur ne reconnaissait pas les dessins.
+
+G. LE PLUS PETIT ESSAI QUI PROUVERAIT QUE J'AI TORT (une journée au plus)
+------------------------------------------------------------------------
+Déjà fait (une partie) : un seul besoin, moudre, dans huit mondes, depuis la meule à bras. Rivières : roue et rouages. Plaine : vent, rouages x12. Rivière trop
+loin : rien, puis le fil si la brique existe. Marée : roue sans rouages. Ni vent ni eau : les bras, puis le feu si le jouet est connu. Je n'ai écrit
+aucune de ces réponses ; 4 142 machines calculées. Mais huit mondes et un seul besoin, choisis par moi, ne prouvent pas grand-chose.
+À faire : 1) six besoins (moudre, élever l'eau, lancer, cuire, tisser, prévenir au loin) x cinq vrais pays d'autrefois décrits par quelqu'un d'AUTRE, sans me
+dire la réponse. La machine que l'histoire a donnée doit être dans les trois premières au moins 18 fois sur 30, et moins de 3 machines absurdes. 2) Montrer
+dix dessins, sans texte, à cinq personnes : 8 buts reconnus sur 10. Sous l'un de ces nombres, le modèle est faux ou illisible : on le jette.

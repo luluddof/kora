@@ -1,0 +1,239 @@
+LE MONDE RÉPOND : UN MODÈLE GÉNÉRAL DE LA TECHNIQUE, DU PREMIER FEU À UN FUTUR LOINTAIN
+======================================================================================
+2026-12-28. Sa demande : « j'aimerais donc un brainstorming pour une approche plus générale et universaliste de la
+technologie pour simuler l'évolution a travers les ages. et cette fois fait un brainstorming sérieux ».
+C'est une réflexion. Rien n'est dans le jeu normal ; une seule pièce, « se battre », est dans un essai à part (dist/Kora-armes). Chaque chose dit d'où elle vient : [CALCULÉ] un petit programme le montre ;
+[FAITS] des études le disent ; [PENSÉ] c'est une idée, pas encore essayée.
+
+
+1. L'IDÉE, EN UNE MINUTE
+------------------------
+  Une technique n'est pas une case à débloquer. C'est UNE FAÇON DE FAIRE que des gens essaient, et LE MONDE RÉPOND.
+  Quatre voix répondent, toujours les mêmes, du premier camp aux étoiles :
+    LA NATURE    est-ce que cela marche ici, et combien ?
+    LA TERRE     qu'est-ce que cela mange, et qu'est-ce que cela laisse ?
+    LES GENS     qui tient l'outil, qui y gagne, qui y perd, et que se met-on à croire ?
+    LA TAILLE    pour combien de personnes est-ce une bonne façon de vivre ?
+  On garde ce qui répond oui. Et ce que l'on garde change la terre, les gens et la taille : alors les réponses changent.
+  Personne ne choisit une technique. Le joueur change la SITUATION : où l'on vit, combien l'on est, qui rencontre qui.
+
+  UN EXEMPLE [CALCULÉ]. Ce que porte un homme avec la même roue, sur du plat, comparé à son dos (25 kg) :
+      dans la boue 12 kg     en forêt 26     dans la neige 31     dans l'herbe 115     sur un sol dur 295
+  Donc la roue n'est ni « découverte » ni « en retard ». Dans la boue, la nature dit non. Sur un sol dur, elle dit oui. Et un
+  chemin rend le sol dur : le jour où l'on fait des chemins, une vieille idée inutile devient bonne.
+
+  UN DEUXIÈME [CALCULÉ]. Six villages, les mêmes gens, aucun chemin, et cette fois les pentes de chaque pays. Ce qu'un homme emporte de mieux :
+      dans la neige : un traîneau, 132 kg     dans l'herbe : une charrette, 87     sur le fleuve ou la mer : une barque, 700 (nombre posé, le même partout)
+      en montagne : une charrette, 23, à peine mieux que le dos (18)             en forêt : rien ne bat le dos, 24
+  Personne n'a choisi. [PENSÉ] Au bout de trente ans, ces villages ne vivent plus pareil : l'un fait venir son grain de loin, l'autre reste près de ses champs.
+  Une page pour essayer soi-même : docs/maquettes/le-monde-repond/le-monde-repond.html
+
+
+2. COMMENT JE SUIS ARRIVÉ LÀ
+----------------------------
+  SIX CHERCHEURS, sans se voir, partis de six côtés : les lois de l'histoire, les jeux, le vivant, les gens, la physique, le joueur.
+  Tous passent les mêmes douze épreuves (la vapeur connue mais inutile pendant 1 500 ans, la poudre dans trois pays, un monde sans métal...), puis cinq histoires
+  surprises. UN JUGE, qui n'avait rien construit, donne de 0 à 3 points à chacune : 51 au plus.
+      le vivant 31 · les gens 30 · la physique 30 · les jeux 28 · les lois 26 · le joueur 25
+  Aucun ne gagne partout. Le juge garde le meilleur de chacun, et il a trouvé un trou commun : aucun ne disait qui gagne une guerre, ni ce que
+  devient le savoir du vaincu. Plus tard, UN CRITIQUE a essayé de casser mon propre modèle, puis UN LECTEUR NEUF a lu ce document. Les deux ont trouvé de vraies erreurs.
+  Tous les rapports : docs/maquettes/le-monde-repond/essais/.
+  QUATRE IDÉES À MOI, essayées avec des prédictions écrites avant le calcul :
+    « Chaque réponse pose la question d'après »   FAUX comme moteur. Des pays se séparent autant sans cela.
+    « Assez bon ne dure pas » (sécheresse, terre usée, envie du rare...)   FAUX. Un malheur frappe toutes les réponses pareil.
+    « Grandir » : une façon de faire tient jusqu'à une taille   À MOITIÉ VRAI. Avec la taille, un pays prend cinq fois plus de façons de faire que sans elle ; les grands
+      tombent ; parfois, une colonie conquiert le pays d'où elle vient. Mais c'est un escalier : on le monte, puis l'histoire s'endort. Et c'est presque LE MÊME escalier dans
+      tous les pays. J'ai lu douze pays sans leur nom : je n'en ai retrouvé que cinq. (Huit prédictions : quatre justes, dont deux au bord ; quatre fausses.)
+    « Ce que l'on mange et comment on bouge décident de ce qui marche entre les gens »   FAUX, de très loin. J'avais prédit que la ressemblance entre pays tomberait de 89 à 55.
+      Elle est tombée à 87. L'idée donne de belles histoires, mais rares : six fois sur cent.
+  Ce que j'en ai retenu : ne plus chercher UNE idée qui fait tout. Assembler les pièces qui ont tenu. Voici l'assemblage.
+
+
+3. LES PIÈCES
+-------------
+3.1 UNE FAÇON DE FAIRE EST UNE PHRASE À CINQ TROUS
+    POUR QUOI       une des neuf choses que tout groupe doit faire : manger, garder, avoir chaud, porter, fabriquer, se souvenir, s'accorder,
+                    se battre, se faire confiance. (Écrites une fois. Elles ne changent pas entre le camp et les étoiles.)
+    PAR QUEL EFFET  un à trois effets de la nature : ce qui roule, ce qui flotte, ce qui plie et se détend, le chaud qui fond, l'eau qui pousse...
+    AVEC QUOI       les matières d'ici, ou celles que l'on échange.
+    PAR QUELLES MAINS   chacun ; chacun son tour ; un maître et ses secrets ; un chef et deux cents bras ; une machine qui se règle ; une machine qui choisit.
+    POUR COMBIEN    ce trou-là, personne ne le remplit : il se CALCULE.
+  « Porter / en roulant / sur du bois et un chemin dur / chacun son tour / jusqu'à quelques milliers de personnes. »
+  Un outil, une arme, une loi, une fête, un idéal : la même phrase. « Se faire confiance / par une histoire répétée / avec la voix / tous ensemble. »
+  Il n'y a donc pas de liste de techniques. Il y a une centaine d'effets, une trentaine de matières, et des dizaines de milliers de phrases possibles ; un peuple en vit quelques dizaines.
+  Le nom vient APRÈS : le but donne la famille, ce qui est rare ici donne le surnom, puis le peuple l'use à sa façon.
+
+3.2 LA NATURE RÉPOND  (pièce « physique » ; elle marche déjà dans l'essai des armes et des murs)
+  Une matière a six nombres (ce qui la tient, son poids, si elle plie ou casse...) ; le reste se calcule. Un sol a un frottement et une pente. Un effet a
+  un seuil : assez chaud, assez fort, assez fin. La réponse est « non », « un peu », ou « tant ». Au premier « non », le jeu dit LEQUEL : « il manque du souffle ».
+  Pas d'étain : pas de bronze, et aucune règle ne l'a écrit. Pas de bêtes et des pentes raides : la roue porte à peine plus qu'un dos.
+
+3.3 CHAQUE FAÇON LAISSE QUATRE TRACES  (ses conséquences sur le reste ; jamais écrites chose par chose)
+    CE QU'ELLE MANGE     du bois, du fil, de l'eau, des bras. Si personne ne fait ce qu'elle mange, il faut des gens pour le faire : UNE FILIÈRE NAÎT.
+                         Si elle fait la même chose avec un autre effet, elle CHANGE LE MOYEN : des gens perdent leur métier.
+    CE QU'ELLE LAISSE    des souches, du sel, une foule, du temps libre. C'est une situation neuve pour toutes les autres façons.
+    QUI ELLE RANGE       deux cents bras derrière une vanne, ou chacun avec sa houe. De là viennent le pouvoir et les idéaux (3.6).
+    LA TAILLE            elle change jusqu'à combien de gens on vit bien ici (3.4).
+
+3.4 JUSQU'À COMBIEN VIT-ON BIEN ICI ?  (pour les villes, pas pour un village) [CALCULÉ]
+  Quand on est dix fois plus nombreux, chaque chose change de prix PAR PERSONNE, selon sa FORME :
+    AUTOUR       aller chercher le grain, le bois            environ 3 fois plus cher : on va plus loin              (géométrie)
+    LA PEAU      un mur, un four, une coque, un dôme         2 à 3 fois moins cher                                  (géométrie)
+    POUR TOUS    un pont, un calendrier, un livre            10 fois moins cher : un seul sert à tous               (géométrie)
+    LE MÉTIER    forger, tisser                              deux fois plus de métiers                              (FAITS : 210 villes romaines)
+    ENTRE TOUS   s'entendre                                  10 fois plus cher ; bien moins avec des chefs          (supposition sur les gens)
+  On additionne, et on regarde jusqu'à combien de personnes chacun reste à cinq journées de travail du mieux. (Cinq est posé à la main.)
+      jusqu'à combien, en paix                    sans rien     des chefs     + chemins et roue     + canaux
+      forêt ouverte                                  700         1 300             30 000            30 000
+      vallée du fleuve                               900        50 000             60 000           600 000
+      steppe                                         500           500             19 000            19 000
+      hautes terres, sans bêtes                      700         1 100              4 000             4 000
+      grand nord                                     700         2 000              5 000             5 000
+      îles                                           900        19 000             19 000            19 000
+  À LIRE AINSI. Sans chefs, tout le monde bute au même endroit, vers 500 à 900 personnes : sur les disputes. Avec des chefs, c'est la terre qui décide : la même
+  invention permet une ville au bord du fleuve, et rien dans la steppe tant qu'elle n'a ni chemin ni roue.
+  CE QUI EST SOLIDE : l'ordre. Avec tous mes nombres faux d'un tiers au plus, sept phrases comme celle-là restent vraies 84 à 97 fois sur 100.
+  CE QUI NE L'EST PAS : les nombres. La courbe est presque plate, donc la limite bouge beaucoup si l'on demande trois ou huit journées au lieu de cinq.
+  LA TAILLE PERMET, ELLE NE DÉCIDE PAS [FAITS]. Le passé, le voisin, et la vallée libre d'à côté tranchent.
+
+3.5 QUAND ON EST TROP NOMBREUX
+  Rien n'explose. Chacun perd des journées, et l'on dit pourquoi : « on va chercher le grain à deux jours ». Cinq suites, et C'EST LA CARTE ET LE PASSÉ qui trient :
+    PARTIR           s'il y a de la bonne terre libre. On obtient cent villages libres et aucun roi. Si la vallée est fermée entre deux déserts, on ne peut pas partir,
+                     et un État naît. (Idée de Carneiro, 1970.)
+    S'EMBOÎTER       des quartiers, des ligues, des cousins alliés : beaucoup de petits accords au lieu d'un grand.
+    UN ÉTAGE DE PLUS des chefs, des comptes, un écrit. Cela coûte des gens qui ne cultivent plus.
+    FAIRE AUTREMENT  une façon déjà vue marcher chez un voisin ou un métier est acceptée plus vite. On n'invente pas mieux sous le malheur ; on ACCEPTE mieux [FAITS, discuté].
+    SUPPORTER        parce que le voisin est dangereux, ou que le chef tient le grenier.
+  Ceux qui vivent mal partent d'eux-mêmes. Toi, tu peux les faire partir avant, là où tu veux ; ou changer ce qui pèse.
+  Ce n'est pas une punition cachée : la cause est visible, locale, lente, et il y a toujours un geste. (Ce que les joueurs détestent dans les limites de taille
+  des autres jeux : un mur sans raison, une faute locale punie partout, aucun remède.)
+
+3.6 LES GENS : QUI TIENT L'OUTIL, QUI COMMANDE, CE QUE L'ON CROIT  (pièces « gens » et « physique »)
+  LE POUVOIR = ce que coûterait aux autres de se passer de toi. Qui tient la vanne tient la vallée. Un gibier, personne ne le tient. [FAITS : une étude de 40 cas dans 31 pays, Science Advances, 2026 ;
+  d'où vient le revenu du chef explique cinq fois mieux le pouvoir concentré que le nombre de gens.] C'est un seul calcul, sans nombre à régler.
+  LE PLI [PENSÉ] : la façon dont le travail range les gens devient une phrase que l'on croit. Deux cents bras et une vanne : « obéir nourrit ». Chacun sa houe : « la terre est à qui
+  la travaille ». Chacun son tour : « personne au-dessus ». Un maître et ses secrets : « l'honneur du métier ». Des pièces toutes pareilles : « tous du même moule ».
+  La phrase aide des inconnus à se faire confiance. Elle DURE PLUS QUE SA CAUSE, et elle accueille ou refuse la suite. On dit rarement non à un moulin ; on
+  dit À QUI il est. Le même moulin existe donc « du seigneur » ici, et « à tour de rôle » là-bas.
+
+3.7 UNE FAÇON DE FAIRE VIT, VOYAGE ET MEURT  (pièces « vivant », « lois » et « joueur »)
+    NAÎTRE      par L'OCCASION : on a cela sous les mains, on essaie à côté. Ou par LA RENCONTRE : une marche, un mariage, un captif, un réfugié, une ruine. Mêler des gens
+                apporte environ 7 techniques de plus par pays en 6 000 ans, dans deux mesures [CALCULÉ]. Un peuple ne vise PAS son plus gros problème : trois programmes montrent que cela n'aide pas.
+    SE RÉPANDRE elle vit dans des MAINS, comptées. D'abord ceux du métier, puis leurs voisins. C'est la diffusion que tu demandais. Ce qui est en place garde un avantage.
+    LES GÉNÉRATIONS   en faisant, on fait mieux, mais de moins en moins (à chaque fois, la moitié de ce qui se perdait ; règle à moi). Puis on touche LE MUR de l'effet : un arc de bois plié trop fort casse.
+                Contre le mur, refaire ne sert plus : il faut UN AUTRE EFFET (coller de la corne, allonger, bander avec une manivelle). Lequel ? Celui que donnent les matières d'ici.
+    DEVENIR UNE PIÈCE   bien connue, elle entre toute faite dans d'autres phrases. La meule entre dans le moulin, le moulin dans la scie. Voilà tes « générations qui ouvrent un chemin si
+                on les combine ».
+    DORMIR      un temple, une cour, une fête nourrissent l'inutile : le jouet attend 1 500 ans que le monde change autour de lui.
+    MOURIR      trop peu de mains, ou plus assez de clients. Un pays qui rétrécit oublie. La ruine reste, avec ses trous : « nous ne savons pas à quoi cela leur servait ».
+
+3.8 LA GUERRE EST UNE RENCONTRE PAR LA FORCE
+  CAUSE : ce qui me manque est chez toi. FORCE : non pas la population, mais ceux que l'on peut rassembler, nourrir là-bas (porter !) et faire obéir ; fois ce que valent leurs armes
+  contre les autres (l'essai des armes le calcule déjà). LE SAVOIR EST DANS DES MAINS : les captifs gardent le leur, les réfugiés l'emportent ailleurs, ce que douze
+  mains tenaient peut disparaître. [CALCULÉ : le vainqueur se sert d'un savoir du vaincu dans 2 à 4 conquêtes sur 10.]
+  Et le vainqueur change de taille d'un coup. Quatre suites, toutes vues dans l'histoire [FAITS] : laisser le vaincu se gouverner et payer ; deux façons côte à côte ; prendre la
+  sienne ; imposer la nôtre. Celui qui avale tout sans rien changer se retrouve trop grand pour sa façon de vivre.
+
+
+4. TES DEMANDES, UNE PAR UNE
+----------------------------
+  « Une fois maîtrisée, une nouvelle génération, qui ouvre un chemin si on la combine »   3.7 : les générations, le mur, la pièce.
+  « La diffusion au sein de la population »                      3.7 : des mains comptées, le métier d'abord.
+  « Certaines changent le moyen, d'autres créent une filière »   3.3 : la même règle, selon ce qu'elle mange.
+  « Pareil pour l'armement et les idéaux »                       3.1 : la même phrase à cinq trous ; 3.6 pour les idéaux ; l'essai des armes pour l'armement.
+  « Des techs qui apparaissent ou non et forcent à changer de façon de jouer »   3.2 : la nature dit non ; et l'on vit donc autrement. Aucun pourcentage.
+  « Un état ne choisit pas, il s'adapte »                        aucune carte « A ou B » : on agit sur le lieu, la taille, les rencontres.
+  « Ce qui se passerait dans un contexte différent »             À MOITIÉ. Oui pour ce que la terre interdit ou permet (manger, porter, les armes selon les matières).
+      Pas encore pour les lois, la mémoire et les croyances : voir la faiblesse 1, partie 7.
+  « La poudre plus tard ou sous une autre forme »                une matière du jeu qui « brûle d'un coup, force 0 à 5 ». Pour faire une arme, il faut encore TENIR cette force : une peau
+      de métal, donc des fondeurs, donc des clients. [PENSÉ] Un pays de forts et de fondeurs en fait un brise-mur. Des îles sans métal en font des signaux. Un empire en paix en fait une fête,
+      et l'idée dort. Le jour où un voisin arrive avec autre chose, l'idée qui dormait compte.
+
+
+5. LA MÊME RÈGLE À QUATRE ÂGES  [PENSÉ, sauf les nombres de 3.4]
+------------------------------
+  LA BANDE, 80 PERSONNES. On s'entend à la voix. Une sève colle un fil au fond d'un panier : occasion. Elle grandit. Vers quelques centaines, les disputes
+  prennent trop de journées. La vallée d'à côté est libre : un clan part. Elle ne l'est pas : on se met à compter les tours de garde.
+  LA VILLE DU FLEUVE, 20 000. Le grain arrive en radeau, les bras sont derrière la vanne, donc quelqu'un la tient. La terre se sale : ce qu'elle laisse. La ville doit aller plus loin,
+  donc écrire. Les bergers d'à côté n'ont ni vanne ni roi, et ils sont plus difficiles à prendre.
+  LE PAYS DES MACHINES. La force ne vient plus des bras : ceux qui les vendaient perdent leur pouvoir, et une phrase naît chez eux. « Autour » devient « le long du rail » : les villes
+  peuvent grandir d'un coup. Un autre pays, sans roche qui brûle mais avec du vent toute l'année, a des machines lentes, partout, à personne.
+  DES MONDES LOINTAINS. Un dôme est une PEAU : à dix mille personnes, il coûte à chacun près de cinq fois moins qu'à cent. Une colonie est donc une bande devant la nuit. Il faut
+  des clients pour garder un métier : mille colons ne gardent pas les métiers d'un milliard ; ils emportent des machines qui savent, et un jour plus personne ne sait pourquoi. La
+  lumière met quatre ans jusqu'à l'étoile voisine : on ne commande plus, on délègue ; puis ils croient autre chose. C'est la bande du début qui se coupe en deux.
+  Au-delà de ce que nous connaissons, chaque monde tire ses effets de sa graine : personne ne les connaît d'avance, même toi. Deux lois ne bougent jamais : pas de force gratuite, rien de
+  plus rapide que la lumière.
+  LES ÂGES N'ONT PAS DE NOM ÉCRIT. Un âge est ce que l'on sait faire de mieux, chose par chose : « il nourrit une ville et se souvient comme un village ».
+
+
+6. CE QUE TU VOIS ET CE QUE TU FAIS
+-----------------------------------
+  DIX MINUTES DE JEU [PENSÉ ; les charges sont calculées]
+    Ta bande de soixante vit au bord de la forêt. Tout se porte à dos : 24 kg par homme. Quand tu pars pour le camp d'hiver, tu laisses la moitié des réserves.
+    Tu vois une ligne : « Nema a traîné une peau chargée sur la neige. Cela glisse. » C'est tout. Personne ne te demande de choisir.
+    Tu décides d'aller plus au nord cet hiver, pour le gibier. Là-bas il neige cinq mois : le traîneau sert tous les jours. L'an d'après, douze familles en ont un, et ta bande
+    emporte tout.
+    L'hiver suivant, tu redescends. La neige est mince : on se remet au dos. Trois familles gardent le leur. Si tu restes ici vingt ans, plus personne ne saura le faire.
+    Alors tu maries Nema chez tes cousins du nord. Quand tu y reviendras, ils sauront encore. Et le jour où tu les attaques, c'est eux qui ont les traîneaux.
+  TROIS LIGNES, PAS PLUS, et chacune s'ouvre si l'on veut savoir :
+    CE QUI POURRAIT MARCHER ICI   « Vos cousins du lac portent sur l'eau. Vous avez un fleuve. »   (une ou deux choses VUES, avec leur raison)
+    CE QUE CELA CHANGE            « Avec un traîneau : 132 kg au lieu de 24, tant qu'il y a de la neige. »
+    D'OÙ VIENT CE GESTE           « Le traîneau : une peau que Nema a tirée sur la neige, l'an 7. »
+  TES GESTES : aller vivre ailleurs, scinder, réunir, accueillir, marier, commercer, ouvrir une route, faire un chemin, faire la guerre. À toutes les tailles.
+  QUI DÉCIDE ? Les gens essaient et gardent, seuls. Toi, tu décides où ils vivent et qui ils rencontrent.
+
+
+7. CE QUI NE MARCHE PAS ENCORE  (à lire avant de dire oui)
+------------------------------
+  1. LES GRANDS PAYS SE RESSEMBLENT TROP. C'est le trou le plus grave, car tu veux justement que tout change selon le contexte. Je ne sais pas encore le boucher.
+     Ce qui est mesuré, sur 100 (100 = deux pays font tout pareil), à l'an 3000 :   manger 51 · porter 77 · les six autres choses 85 à 97.   (« Garder » n'était pas dans cet essai.)
+     Donc LA TERRE SÉPARE LES PAYS LÀ OÙ ELLE PEUT DIRE NON (pas de champ dans la glace, pas de bateau dans la steppe). Là où elle ne fait que PESER un peu, tout le monde finit par
+     copier la même façon, celle qui tient le plus de gens. Même en rendant cette raison dix fois plus forte, rien ne change.
+     Deux paris, PAS mesurés : une raison qui INTERDIT (pas de rang serré sans terre ouverte) ; et une copie qui coûte (il faut des gens qui viennent, et une phrase que l'on
+     croit peut dire non).
+     Limite de cet essai : j'y ai oublié la moitié des usages. Le résultat est si loin du but que cela ne l'explique sans doute pas, mais je n'en suis pas sûr.
+     Pour Kora aujourd'hui, c'est moins grave : ses villages ont quelques centaines de gens, et pour porter, c'est la terre qui décide (partie 1).
+  2. L'HISTOIRE FINIT PAR S'ENDORMIR. Dans l'essai le plus long (12 000 ans), six pays sur dix n'ont plus rien trouvé pendant le dernier millénaire. Trois causes mesurées : la terre
+     est pleine, la nature écrite n'a plus de réponse (90 effets), et les peuples se mangent (54 à l'an 2000, 11 à l'an 6000). Ce qui devrait aider, pas encore mesuré : beaucoup
+     plus d'effets, des effets tirés de la graine au-delà de ce que nous connaissons, et des empires qui se coupent.
+  3. LE MODÈLE ASSEMBLÉ N'A JAMAIS TOURNÉ EN ENTIER. Chaque pièce a été essayée à part. Ensemble, elles peuvent se gêner.
+  4. LES NOMBRES SONT MOUS. L'ordre des réponses est solide, pas les tailles exactes. Le jeu doit dire « quelques centaines », jamais « 317 ».
+  5. LA NATURE DOIT ÊTRE RICHE, ET SANS TROU. S'il manque une loi, la recherche triche : un essai a donné des machines qui se règlent seules à des gens sans fer.
+  6. CE QUI RESTE ÉCRIT À LA MAIN : neuf choses à faire, une centaine d'effets, une trentaine de matières, six façons de tenir l'outil, la table des plis, la forme de chaque chose.
+     C'est bien moins qu'une liste de techniques (les effets se combinent en dizaines de milliers de façons), mais ce n'est pas rien, et une erreur là se voit partout.
+  7. TA TRACE S'EFFACE. Dans l'essai, un geste du joueur se voit beaucoup à l'an 1000, encore à l'an 2000, presque plus à l'an 3000. Les ruines, les noms et les phrases que l'on croit
+     devraient la garder plus longtemps [PENSÉ].
+  8. LE FUTUR LOINTAIN EST UNE IDÉE. Rien n'y est mesuré, sauf la géométrie du dôme.
+
+
+8. LE POSER DANS KORA, UN MORCEAU À LA FOIS
+-------------------------------------------
+  La règle : un seul morceau, jouable, que tu essaies avant le suivant. Un domaine passe au nouveau modèle ; les autres gardent les savoirs actuels jusqu'à leur tour.
+  « Se battre » est déjà fait ainsi, dans l'essai des armes et des murs.
+
+  1. PORTER, AVEC L'ORIGINE DE CHAQUE GESTE   (mon conseil pour commencer)
+     CE QUE L'ON VOIT   la scène de la partie 6. Tes gens essaient sur le dos, en glissant, en roulant, sur l'eau, avec une bête, sur un chemin.
+                        Le sol, la pente, la neige, l'eau et les matières d'ici répondent.
+     CE QUE CELA CHANGE ce que Kora sait déjà compter : ce qu'une bande emporte quand elle part, sa marche selon le terrain, la charge des convois d'échange,
+                        et jusqu'où va une troupe.
+     CE QUI DISPARAÎT   dans l'essai seulement, quatre savoirs de l'arbre : raquettes et portage, pirogue, roue, chariots. Tout ce qu'ils permettent reste possible, mais il faut le trouver.
+     ET EN FORÊT ?      rien n'y bat le dos : un joueur qui y reste ne verrait rien. Donc la forêt a son chemin à elle : une bête chargée porte 70 kg au lieu de 24 ; et vers
+                        150 personnes, faire un chemin devient rentable : une charrette y porte 165 kg [CALCULÉ]. En forêt, l'invention n'est pas la roue, c'est le chemin.
+     POURQUOI LUI       c'est là que la terre dit vraiment oui ou non dès le premier village ; cela se voit sur la carte ; et l'atelier des armes sait déjà faire la boucle
+                        (essayer, garder, apprendre, oublier).
+     LE TRAVAIL         moins que l'essai des armes, car sa boucle existe déjà. Un mode à part au menu, dans un exe à part : tes parties ne changent pas.
+     ON S'ARRÊTE SI     un joueur neuf ne sait pas dire pourquoi ses gens ont gardé ce geste ; ou si deux villages, l'un dans la neige, l'autre en forêt, vivent pareil au bout
+                        de trente ans.
+     CE QUE JE NE METS PAS DEDANS   la règle « jusqu'à combien vit-on bien ». J'avais d'abord conseillé de commencer par elle. Un lecteur neuf a montré que c'était une erreur : elle ne
+                        compte qu'à partir de 500 à 900 personnes, et les villages de Kora en ont 143 en général, 369 au plus, à l'an 50.
+  2. GARDER. Sécher, fumer, saler, enterrer, geler, cuire un pot. Je n'ai pas encore calculé pour quels pays c'est oui ou non : je te montrerai le même tableau avant de coder.
+  3. LES VILLES. Quand Kora aura des peuples de plus de mille personnes : jusqu'à combien vit-on bien ici, et la porte de sortie (3.4 et 3.5).
+  4. APRÈS LA GUERRE. Ce que devient le savoir du vaincu, et le vainqueur devenu trop grand d'un coup.
+  5. MANGER, puis FABRIQUER. Le gros morceau : il touche toute l'économie. Manger est là où la terre sépare le mieux les pays. À faire quand le reste tient.
+  6. S'ACCORDER, SE SOUVENIR, CROIRE. Qui tient le grenier ou la vanne, et la phrase que l'on se met à croire. EN DERNIER, et seulement si l'on a trouvé comment ces choses peuvent
+     être vraiment différentes d'un pays à l'autre (faiblesse 1). Sinon tous les peuples auraient les mêmes lois.
+  Le bronze, les machines et la suite viennent en AJOUTANT des effets et des matières, pas en écrivant un nouveau système.
+
+9. CE QUE J'ATTENDS DE TOI
+--------------------------
+  Une seule réponse : est-ce que je prépare l'essai jouable « porter » ? Tu peux aussi répondre « non, l'idée ne me plaît pas », et dire ce qui manque.

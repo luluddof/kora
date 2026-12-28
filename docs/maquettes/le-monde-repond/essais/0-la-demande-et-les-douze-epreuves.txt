@@ -1,0 +1,86 @@
+LE CADRE COMMUN (a lire en entier avant de reflechir)
+=====================================================
+Kora est un jeu video de grande strategie (Python, un auteur francophone qui y joue lui-meme). On commence en l'an 1 avec une bande de 80
+personnes ; aujourd'hui le jeu va jusqu'aux premiers villages et aux premiers pays (vers l'an 50). Il doit un jour aller TRES loin.
+
+
+1. CE QU'IL DEMANDE, MOT POUR MOT
+---------------------------------
+  - (aujourd'hui) « j'aimerais donc un brainstorming pour une approche plus générale et universaliste de la technologie pour simuler
+    l'évolution a travers les ages. et cette fois fait un brainstorming sérieux »
+  - « une approche plus universelle de la technologie et son évolution (tout comme no mans sky ou minecraft l'ont fait pour l'exploration)
+    [...] pour rendre general le concept et l'évolution tecnologique a travers les age du debut de la civilisation a non pas l'ère
+    moderne mais un futur loitaint »
+  - « certaine tech change les moyen de production d'un fillière et d'autre font crée de nouvelle fillière etc pareille pour l'armement et
+    les idéaux, j'aimerais vraiment quelque chose de profond et complexe qui a pour but de faire une simulation de l'histoire et de
+    possibilité alternative »
+  - « une simulation de l'histoire qui imite pas la réel mais ce qui se passerais dans un contexte différent (par exemple les arme a feu
+    plus tard ou sous une forme différente si la poudre est inventé dans un autre contexte) »
+  - « le fait qu'une fois cette tech bien connu et maitriser on peut faire une nouvelle generation de cette tech encore meilleur (qui
+    pourrais avec plusieur generation ouvrir un chemin de technologie si combiner a d'autre) » ; « la diffusion d'une tech au seins de la
+    population »
+  - « j'aimerais éviter les chose ou on doit choisir nous entre l'un ou l'autre c'est pas réaliste dans une simulation un état ne choisie
+    pas il s'adapte et adapte ses technique et technologie »
+
+
+2. CE QU'IL A DEJA REFUSE, ET POURQUOI (ne pas refaire)
+-------------------------------------------------------
+  - Une liste fermee de techniques, meme longue (262 ecrites a la main) : « ne simule pas tant et suffisamment l'avancee technologique et
+    ses consequences sur le reste ». Un arbre, un reseau de prerequis, un pourcentage de techniques absentes : pareil.
+  - Des consequences ecrites chose par chose.
+  - Des cartes « choisir A ou B » sur une technique.
+  - Des propositions « tres basiques », ou une seule idee vite construite.
+
+
+3. LES CONTRAINTES DURES
+------------------------
+  - Le jeu est deterministe (meme graine, meme monde), hors ligne, SANS IA generative pendant la partie (en preparer du contenu a l'avance est
+    permis, si on dit ce que cela vaut).
+  - Un mois de jeu doit rester rapide : quelques millisecondes pour tout le systeme, avec 10 a 40 peuples.
+  - Le joueur doit COMPRENDRE : ce qui arrive, pourquoi, ce qu'il peut y faire. Ecran leger, des nombres avec leur cause, pas de paves.
+  - Du feu a un futur lointain (d'autres planetes, puis d'autres etoiles), avec LA MEME REGLE.
+  - HORS SUJET, n'en parle pas du tout : maladies, medecine, poisons, drogues, microbes, acides, explosifs et leur composition, armes
+    chimiques ou nucleaires. Aucune recette reelle de fabrication dangereuse. La « poudre » n'est qu'une matiere de jeu qui « brule d'un
+    coup, avec une force de 0 a 5 » ; on ne dit jamais ce que c'est ni comment on l'obtient.
+
+
+4. LES DOUZE EPREUVES (les memes pour tout le monde)
+----------------------------------------------------
+Fais-les passer A LA MAIN par ton modele, une par une : ce que ton modele fait, etape par etape, avec ses propres mots et ses propres
+nombres ; puis une note franche : PASSE / BOITE / CASSE. Une epreuve ratee et dite vaut mieux qu'une epreuve maquillee.
+   1. L'ARC : arc simple -> plusieurs generations -> arc long ici, arc compose la-bas, arbalete ailleurs. Pourquoi differents ?
+   2. DU FOUR AU METAL : poterie -> four -> cuivre -> bronze -> fer. Et dans un pays sans etain ? sans aucun metal ?
+   3. LES SIGNES : compter des sacs -> ecrire -> administrer -> imprimer -> reseaux -> machines qui calculent.
+   4. L'EAU ET LE POUVOIR : irriguer demande de s'entendre, cree des chefs, puis use la terre. Une technique qui change qui commande, puis
+      qui detruit ce qui la portait.
+   5. LA POUDRE dans trois contextes : un pays de forts et de fondeurs ; des iles sans metal ; un empire en paix. Trois destins differents,
+      calcules et non ecrits.
+   6. LA VAPEUR CONNUE ET INUTILE : un jouet qui tourne a la vapeur existe, et rien ne se passe pendant 1 500 ans ; ailleurs, elle change tout.
+      Ton modele doit donner les DEUX.
+   7. L'OUBLI : un petit peuple isole perd ce qu'il savait (le bateau, le feu porte, l'aiguille) ; un grand empire tombe et l'on ne sait plus
+      faire son beton. Et ce qui survit.
+   8. LA FILIERE QUI NAIT ET CELLE QUI MEURT : le metier a tisser mecanique. Le fil manque, puis le tissu, puis les tisserands se revoltent,
+      puis une ville nait. Une technique qui change le MOYEN de produire, une autre qui cree une FILIERE entiere.
+   9. LES IDEAUX : une idee (tous egaux, un seul dieu, le progres, l'honneur du guerrier, « la terre est a celui qui la travaille ») nait,
+      s'accorde ou se heurte a des techniques, et les freine ou les pousse. Meme systeme, pas un systeme a cote.
+  10. UN MONDE AUTRE : pas de betes a atteler, pas de metal, beaucoup d'eau. A quoi ressemble son « an 5 000 » ? Il ne doit PAS etre notre
+      histoire en retard : montre au moins trois choses que NOUS n'avons jamais eues et qui se tiennent.
+  11. LE FUTUR LOINTAIN : l'energie n'est plus rare, des machines travaillent et decident, une colonie est a dix ans de message. Que devient
+      « inventer » ? Pourquoi reste-t-il quelque chose a jouer ? Deux mondes doivent avoir deux futurs vraiment differents.
+  12. LE JOUEUR : dix minutes de jeu a trois ages (bande, royaume, monde de machines). Que voit-il, que fait-il de ses mains, que comprend-il,
+      de quoi se souvient-il ? S'il ne fait que regarder, c'est CASSE.
+
+
+5. CE QUE TU RENDS
+------------------
+Un fichier MODELE.txt dans ton dossier, en francais simple (phrases courtes, mots de tous les jours, aucun code interne), 250 lignes au plus :
+   A. L'IDEE en cinq phrases qu'un joueur de 15 ans comprend. Un nom.
+   B. DE QUOI C'EST FAIT : les pieces (combien, lesquelles, qui les ecrit), les regles (toutes, avec leurs nombres ou leurs formules en mots).
+      Assez precis pour qu'un programmeur commence demain. Dis ce qui est ECRIT A LA MAIN et ce qui est CALCULE.
+   C. POURQUOI C'EST UNIVERSEL : la meme regle au premier feu et dans dix mille ans. Ou cela cesse d'etre vrai.
+   D. LES DOUZE EPREUVES.
+   E. CE QUI EST NEUF par rapport aux jeux et aux idees connues. Ce qui est emprunte, a qui.
+   F. LES TROIS PLUS GROSSES FAIBLESSES, sans complaisance, et ce qui te ferait abandonner ce modele.
+   G. LE PLUS PETIT ESSAI (quelques heures) qui prouverait que tu as TORT, s'il echouait.
+Explore d'abord : note AU MOINS HUIT pistes vraiment differentes dans PISTES.txt (deux a cinq lignes chacune, avec ce qui les tue), puis
+prends la meilleure ou marie-en deux. Ne garde pas ta premiere idee parce qu'elle est la premiere.

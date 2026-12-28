@@ -1,0 +1,93 @@
+LA RAISON LOCALE. Predictions ecrites le 2026-12-28 a 17:06, AVANT tout calcul et avant de lire la table.
+POURQUOI : dans moteur3, quatre choses sur huit (se souvenir, s'accorder, se battre, se faire confiance) ne regardent jamais comment on vit. Resultat : 80 de ressemblance a l'an 3000,
+et ma lecture en aveugle n'a retrouve que 5 pays sur 12.
+L'IDEE : CE QUE L'ON MANGE ET COMMENT ON BOUGE DECIDENT DE CE QUI MARCHE ENTRE LES GENS. Six nombres de 0 a 1 se CALCULENT sur chaque peuple a chaque compte, sans nom de pays :
+   GARDE     la part de ce qui nourrit qui se garde un an et peut se mettre sous cle
+   PARTIR    peut-on s'en aller avec ce qui nous nourrit (le troupeau marche, le champ non), et reste-t-il de la terre libre a cote
+   SERRES    vit-on les uns sur les autres (gens au km2, echelle en puissances de dix)
+   ETRANGERS combien de ceux que l'on croise ne sont pas des notres (jusqu'ou l'on porte, combien de voisins)
+   OUVERT    la terre ou l'on vit est-elle ouverte (herbe, peu de bois, peu de pente)
+   EAU       quelle part des transports et du manger passe par l'eau
+Une TABLE dit, pour chaque effet des quatre choses, s'il marche mieux ou moins bien quand chaque nombre est haut (de -2 a +2). ELLE EST ECRITE PAR QUELQU'UN QUI NE CONNAIT NI LES PAYS NI LE BUT.
+LA REGLE : accord de l'effet avec la vie = moyenne des notes non nulles x (2 x nombre - 1) / 2, donc entre -1 et +1. La taille que tient l'effet est multipliee par 10 puissance cet accord.
+   (10 : un accord parfait vaut un etage de taille. Un seul nombre, choisi ici. On montrera aussi 3 et 30, qui ne jugent pas.) Pour les armes : la valeur x 1,5 puissance cet accord.
+   Une facon a un corps et des ajouts : la moyenne des accords, le corps comptant double.
+LES VARIANTES : LOCAL (la table) ; BROUILLE (la meme table, les lignes melangees au hasard entre effets de la meme chose) ; TAILLE (sans rien, deja mesure). 20 mondes neufs (601 a 620), 6 000 ans.
+ L1. RESSEMBLANCE sur ces quatre choses seulement, entre deux pays du meme monde : 55 ou moins a l'an 3000, 65 ou moins a l'an 6000 (TAILLE : environ 88).
+ L2. LE CONTEXTE, PAS LE HASARD : le meme pays dans deux mondes se ressemble plus que deux pays differents pris dans deux mondes : 15 points d'ecart au moins, sur ces quatre choses, a l'an 3000.
+ L3. EN AVEUGLE : on ne lit que ces quatre lignes. Quatre mondes, deux LOCAL et deux BROUILLE, dans le desordre. LOCAL : 7 pays retrouves sur 12 au moins. BROUILLE : 4 au plus.
+     (Si BROUILLE se lit aussi bien, la table n'est pas une RAISON, seulement une difference.)
+ L4. L'HISTOIRE NE S'ETEINT PAS POUR AUTANT : 50 nouveautes par pays au moins en 6 000 ans (TAILLE : 61), et 18 mondes vivants sur 20.
+CE QUE J'ATTENDS SANS LE JUGER : la ressemblance remonte de 3000 a 6000, parce que la guerre reunit les peuples et que les grands refont leur pays.
+SI L1 OU L2 EST FAUX : la terre ne separe pas les grands peuples. Le dire dans le document. Pas d'autre essai, pas de reglage. Corriger une ERREUR de programme est permis (la dire).
+LA RAISON LOCALE : LES RÉSULTATS (2026-12-28). Code figé à 17:14:43 (GEL.txt), mesuré une fois : 20 mondes neufs (601 à 620), 6 000 ans, 100 parties.
+Les nombres qui jugent viennent de mesures.txt. « Après coup » = cherché après le gel ; cela explique, cela ne juge pas.
+
+LA RÉPONSE COURTE
+  Non. La raison locale, avec cette règle, ne sépare pas les pays. La ressemblance passe de 88,9 à 86,6 (il fallait 55), et savoir le pays n'aide presque pas à deviner ses façons : 1,6 point d'écart (il fallait 15).
+  La règle agit, mais elle est cinq à dix fois trop faible devant la taille, et la table répète souvent la loi de la taille : ce qui tient plus de gens y aime aussi la foule et les inconnus.
+
+LES QUATRE PRÉDICTIONS
+  L1 Ressemblance       FAUX, de très loin. 86,6 à l'an 3000 (entre 84,7 et 88,5 ; il fallait 55 au plus) ; 93,9 à l'an 6000 (93,0 à 94,9 ; il fallait 65 au plus).
+  L2 Contexte ou hasard FAUX, de très loin. Même pays dans deux mondes : 70,8. Deux pays différents dans deux mondes : 69,1. Écart 1,6 (entre 1,0 et 2,2 ; il fallait 15).
+  L3 En aveugle         À TOI DE LIRE : LECTEUR4.txt, puis CLE4.txt. Je n'ai pas ouvert la clé. Vu L2, je m'attends à un échec.
+  L4 Pas éteinte        JUSTE, au bord. 53,0 nouveautés par pays (entre 50,1 et 55,9 ; il fallait 50) ; 20 mondes vivants sur 20.
+
+LE TABLEAU                    TAILLE              LOCAL               BROUILLE            LOCAL avec 3    LOCAL avec 30
+  L1 an 3000                  88,9                86,6                88,5                87,5            88,0
+  L1 an 6000                  94,9                93,9                95,0                95,7            93,1
+     se souvenir (3000 / 6000) 91 / 96            92 / 92             93 / 95             93 / 97         93 / 92
+     s'accorder                91 / 94            91 / 95             92 / 94             88 / 96         92 / 96
+     se battre                 88 / 94            79 / 92             83 / 95             84 / 94         81 / 92
+     se faire confiance        86 / 96            85 / 97             86 / 96             85 / 96         85 / 92
+  L2 écart, an 3000           0,4 (0,0 à 0,8)     1,6 (1,0 à 2,2)     0,8 (0,4 à 1,2)     0,4             1,3
+     se souvenir, s'accorder, se battre, confiance :  0, 0, +1, +1  |  0, 0, +6, 0  |  0, 0, +3, +1  |  0, 0, +2, 0  |  0, 0, +5, 0
+  L4 nouveautés par pays      61,0                53,0                59,7                59,7            55,3
+  mondes vivants              20                  20                  19                  20              20
+  peuples à 3000 / 6000       41 / 6              126 / 14            53 / 8              48 / 6          225 / 19
+  guerres par monde           331                 912                 464                 362             1 213
+  Une seule chose bouge : se battre. Dans l'herbe on tire à l'arc (10 steppes sur 20 ; 3 fleuves sur 20), dans les îles on garde la lance ou le rang. À l'an 6000, 98 % des pays sont en rang serré : c'est fini.
+
+POURQUOI (après coup)
+  1. L'ACCORD EST TROP PETIT. Entre toutes les façons qu'un peuple pourrait prendre, la taille propre s'écarte de la moyenne de x 2 à x 9 (écart type) ; l'accord, de x 1,2 seulement. Un accord parfait vaut un étage, mais personne ne s'en approche : on fait la moyenne des notes,
+     puis la moyenne des morceaux, et les six nombres sont souvent près du milieu. Passer de 10 à 30 n'y change rien.
+  2. MÊME DES GENS PARFAITS SE RESSEMBLERAIENT. Si chaque pays avait sa meilleure façon, la ressemblance serait de 62 à l'an 3000 et de 82 à l'an 6000 (façons principales, 6 mondes). Elle est aujourd'hui de 56 et 71, car les gens n'ont pas fini de chercher. Si on donne à un peuple la vie d'un autre pays,
+     sa meilleure façon reste exactement la même 68 fois sur 100 à l'an 3000, 91 fois à l'an 6000.
+  3. LA TABLE RÉPÈTE LA TAILLE. Les corps qui tiennent le plus de gens sont aussi ceux que la table aime quand on vit serrés (lien 0,66 à 0,67) et, sauf pour se battre, quand on croise des inconnus (0,73 à 0,83). Le grand gagne donc deux fois, partout.
+     Et 47 usages d'effets sur 93 n'ont pas de note : la liste donnée à l'autre agent ne les avait pas. Je n'ai changé aucune note ; aucune ne m'a paru absurde.
+  4. LES VIES SE RAPPROCHENT. Écart moyen entre deux pays sur les six nombres : 0,20 à l'an 3000, 0,10 à l'an 6000. ÉTRANGERS vaut environ 0,7 partout dès l'an 3000. PARTIR tombe à 0,1 partout : on sème, ou l'on vit de la marée.
+
+LES FAUX SUCCÈS (il n'y a pas de succès, mais voici ce que j'ai cherché)
+  - Petits peuples figés ? Non. LOCAL a trois fois plus de peuples à l'an 3000 (126 contre 41), car la règle rapetisse souvent ce que l'on tient. Mais le nombre de peuples et la ressemblance n'ont aucun lien (0,00).
+  - La mesure ? Si l'on ne compare que la façon principale du plus grand peuple : TAILLE 65, BROUILLE 60, LOCAL 56 à l'an 3000. Là, on frôle 55. C'est surtout du désordre : deux peuples du MÊME pays ne se ressemblent que de 62.
+  - Effets jamais essayés ? 25 usages sur 93 ne servent jamais, contre 24 pour TAILLE. Rien de neuf.
+  - Un seul nombre ? Enlevés un par un (six fois 20 mondes) : L1 reste entre 86,5 et 89,2, L2 entre 0,4 et 2,7. Aucun ne porte la différence. Sans ÉTRANGERS, L2 tombe à 0,4 ; sans PARTIR, il monte à 2,7 : cela reste minuscule devant 15.
+  - La ressemblance remonte de 86,6 à 93,9. PAS à cause de la taille : entre deux mondes sans lien, elle ne monte pas (69,1 puis 67,6). C'est ce qui se passe à l'intérieur d'un même monde. Un même peuple tenant deux pays (4 % des paires, puis 15 %)
+    n'explique que 0,3 point sur 7,3. Le reste vient sans doute de ce que l'on se copie, et des gens déplacés par la guerre ; je n'ai pas su séparer ces deux-là.
+    En gros, à l'an 3000 : 69 vient de la même nature et de la même loi, 2 du pays, 16 du même monde.
+
+DEUX HISTOIRES DU MÊME SIÈCLE (monde 618 ; la chose : se faire confiance ; après coup)
+  AU BORD DU FLEUVE, an 2480. 6 800 personnes sur 3 600 km2. Neuf dixièmes de ce qui les nourrit est du grain sous clé ; tout ce que l'on transporte flotte, et plus de huit personnes croisées sur dix ne sont pas des leurs.
+  On ne se fiait qu'aux visages connus. Chez un voisin on voit un jeton qui vaut pour tous, et on le prend. Ici le jeton tiendrait 220 000 personnes. « Chacun vaut un » en tiendrait 181 000 : qui a la clé du grenier vaut plus que les autres.
+  DANS LA STEPPE, an 2520. 19 400 personnes sur 34 000 km2, derrière leurs bêtes. Depuis 2230 la confiance craque : les liens du sang ne tiennent plus 6 500 personnes. Chez un voisin aussi, on voit une autre façon : chacun vaut un, et le serment lie.
+  Qui peut partir reste un égal. Ici cela tiendrait 875 000 personnes, et le jeton 42 000. Avec la vie du fleuve, ce peuple aurait pris le jeton. Le peuple du fleuve, lui, aurait gardé le jeton même dans la steppe.
+    Rare : dans les 20 mondes, 125 fois deux pays prennent dans le même siècle deux chemins pour la même chose. Sur les 114 que l'on peut comparer, l'accord a poussé chacun vers le meilleur des deux pour lui 6 fois. Le reste vient de la taille, ou du hasard des essais et des rencontres.
+
+CE QUI EST FRAGILE
+  L4 passe de 3 points. Le verdict de L1 et de L2 ne l'est pas : ils ratent d'une trentaine de points et de 13 points, avec 3, 10 ou 30, et sans chacun des six nombres.
+  Mes choix, dits dans GEL.txt : la formule des six nombres (ÉTRANGERS est la plus faible : elle ne distingue presque plus rien après l'an 3000) ; un effet sans note compte zéro ; quatre mélanges pour BROUILLE.
+  L'essai juge CETTE règle (une moyenne douce), pas toute raison locale possible. Une raison qui INTERDIT (pas de rang serré sans terre ouverte), au lieu de peser un peu, n'a pas été essayée. C'est un pari, pas un résultat.
+
+VÉRIFIÉ : sans table, le moteur 4 rejoue le moteur 3 au bit près (2 parties) ; même graine, même partie, dans deux processus ; L1 rend 87,9 sur les anciennes parties TAILLE. La borne de 400 peuples a servi 24 fois par monde en moyenne pour LOCAL, 0 pour TAILLE.
+  Aucune erreur trouvée depuis le gel. Temps : 14 s par monde (LOCAL), 4 s (TAILLE), avec sept parties à la fois.
+
+MON AVIS FRANC
+  Comme promis dans PREDICTIONS.txt : la terre ne sépare pas les grands peuples, pas ainsi. Deux idées restent bonnes pour le jeu : la raison se raconte très bien (la clé du grenier, qui peut partir reste un égal), et elle se calcule sans nom de pays.
+  Mais elle colore six histoires sur cent vingt-cinq ; elle ne fait pas des pays différents. Ce qui efface tout, c'est que l'on se copie sans frein et qu'une seule façon finit par être la plus grande. Tant que la plus grande gagne partout, un petit poids local ne suffit pas.
+L3, lu en aveugle le 2026-12-28, ecrit AVANT d'ouvrir CLE4.txt. (J'avais lu RESULTATS4 : je sais que l'arc va plutot avec la steppe et la lance avec les iles. Cela m'aide.)
+A : A1 steppe ; A2 hautes terres ; A3 grand nord ; A4 fleuve sec ; A5 archipel ; A6 foret
+B : B1 steppe ; B2 archipel ; B3 foret ; B4 fleuve sec ; B5 hautes terres ; B6 grand nord
+C : C1 foret ; C2 hautes terres ; C3 steppe ; C4 grand nord ; C5 archipel ; C6 fleuve sec
+D : D1 fleuve sec ; D2 steppe ; D3 archipel ; D4 foret ; D5 hautes terres ; D6 grand nord
+RESULTAT : LOCAL 6 sur 12 (B 4, D 2) ; il fallait 7 : FAUX, d'un cheveu. BROUILLE 3 sur 12 (A 1, C 2). Le signal vient presque seulement de « se battre » (l'arc de la steppe, retrouve 2 fois sur 2).
+MON ERREUR : ma liste donnee a l'auteur de la table oubliait 47 usages d'effets sur 93.

@@ -1,0 +1,237 @@
+L'OMBRE ET LA MAIN  (les techniques sont un monde vivant)
+=========================================================
+
+A. L'IDEE EN CINQ PHRASES
+-------------------------
+ 1. Chaque technique est une creature qui vit chez un peuple : elle mange (des bras, du bois, de la chaleur, de l'entente), elle rend quelque
+    chose, et elle a autant de vie que de gens qui la pratiquent.
+ 2. Elle fait aussi des choses que personne n'a voulues, c'est son OMBRE ; le jour ou quelqu'un a faim de cette ombre, une creature neuve nait.
+ 3. Deux creatures qui vivent longtemps l'une de l'autre finissent dans un seul corps : l'une devient l'ORGANE de l'autre.
+ 4. Au debut des MAINS tiennent tout (pousser, guider, se souvenir, choisir) ; chaque fois qu'une creature prend la place d'une main, un seuil
+    est passe : l'outil, la machine, puis ce qui se fabrique tout seul.
+ 5. Toi, tu ne choisis jamais une technique : tu soignes le terrain, et la foret qui pousse chez toi ne ressemble a aucune autre.
+
+
+B. DE QUOI C'EST FAIT
+---------------------
+B1. ECRIT A LA MAIN, une fois, avant la partie (rien d'autre ne l'est)
+  - 8 COURANTS, ce qui circule. Chacun a une quantite et un niveau, sans plafond : MAINS (journees de travail) ; MATIERE ; FORCE (en hommes) ;
+    CHALEUR (en degres) ; CHAMP (lumiere, aimant, etincelle) ; SIGNE (nombre de choses gardees sans erreur) ; ACCORD (nombre de gens qui
+    agissent comme un seul) ; ENVIE (ce que les gens tiennent pour haut, et leur attention : 4 heures libres par personne et par jour).
+  - 40 MATIERES naturelles, decrites par 12 qualites (dur, souple, lourd, coupe, etanche, fond a, tient au feu, nourrit, brule, brule d'un
+    coup 0 a 5, conduit, dure tant d'annees). Les matieres suivantes (alliage, verre, papier) sont calculees.
+  - 45 LOIS : 30 de la nature, 15 des gens. Une loi dit : « avec ces courants a ces niveaux, on obtient ceci, ET AUSSI cela ». Exemples :
+      foyer    : chaleur = 600 + 200 par mur ferme + 150 si l'air tire + 250 par souffle ;     fondre : au-dela de « fond a », ca coule ;
+      branche  : portee = force tiree x course / 20 x nerf ; elle casse si la course depasse 45 % de la longueur (65 % si corne et tendon) ;
+      vapeur   : eau qui bout dans un creux ferme -> force ;      eau sur terre chaude -> grain, ET sel ;
+      visage   : on s'entend sans regle jusqu'a 150 personnes ;   tete : on retient 150 choses, au-dela il faut des signes ;
+      porte    : qui tient un passage oblige commande ceux qui passent ;   son : un signe qu'on prononce sert pour un mot qui sonne pareil.
+  - 25 SORTES DE SOL. Les uns sont OUVERTS (cueillir). Les autres sont FERMES et ont une CLE : la mine profonde s'ouvre a 20 hommes de force
+    jour et nuit, la terre lourde a une traction de 6, la mer du large a un signe de 1 000 etoiles, un autre monde a une boucle fermee.
+  - 70 racines de mots pour les noms. Le nom dit ce qui a change (« four a souffle »), puis le peuple l'use et le lieu ou le maitre reste.
+B2. CALCULE : les creatures, leurs organes, leurs ombres, les besoins, les lieux, les idees et ce qu'elles aiment, les seuils, les oublis.
+B3. UNE CREATURE, sa fiche : CORPS (1 a 7 organes ; un organe est une loi dans une matiere et une taille, ou une creature avalee ; au-dela de
+    7, la plus vieille alliance se referme et compte pour un) ; MANGE ; REND ; OMBRE (tout ce que ses lois font d'autre) ; QUATRE MAINS ;
+    PORTEURS (les gens qui la pratiquent ici) ; MATURITE (40 a 100 %) ; DIFFICULTE (organes + niveaux exiges) ; PARENTS.
+    Son heredite n'est pas en elle : elle est dans des tetes, des objets, des livres, des moules. Ce support est lui-meme une creature.
+
+B4. LES DOUZE REGLES
+  1 MANGER. Sa sante = son aliment le plus rare (offert / demande, au plus 1). Prix d'une chose = demande / offre, de 0,05 a 6 : c'est la FAIM.
+    Gain d'une main = ce qu'elle rend x maturite x sante x prix, moins ce qu'elle mange.
+  2 GRANDIR. Par an : porteurs x (1 + 8 % x (gain / gain moyen - 1)), jamais plus de 5 % en plus ou en moins. Les gens changent de metier seuls.
+  3 MURIR. Maturite + 0,4 % x log(1 + porteurs) par an, de moins en moins. Trois « generations » visibles : 40, 60, 80 %. A 90 % : LE MUR.
+    Le mur dit quel organe a faim (« il casse », « pas assez chaud ») : cette faim monte, et la recherche va la.
+  4 TRANSMETTRE. Maitres necessaires = 1,2 x 1,4 puissance difficulte, divise par la memoire : geste 1, parole 1,5, ecrit 4, imprime 10, moule ou
+    machine 30, copie seule 1 000. En dessous : 5 % de perte par an.
+  5 L'OMBRE VOULUE (une FONCTION neuve). Chance par an = 0,35 % x faim x (temoins / 80) puissance 0,4, x 4 si on en a vu une trace ou un objet.
+    La creature nait avec 4 porteurs et 40 % de maturite. Sans faim, la curiosite vaut 0,05 : le jouet nait quand meme, tres rarement.
+  6 L'ALLIANCE (un CORPS neuf). Si l'une mange ce que l'autre rend, dans le meme lieu : 0,1 % x log(1 + porteurs du plus petit) x faim par an.
+    Il faut que la chaine tienne : chaque organe donne au suivant le niveau qu'il exige. Les parents continuent de vivre. L'organe avale
+    amene ses propres reglages : on peut desormais raffiner sur un axe qui n'existait pas, et le mur recule d'un coup.
+  7 L'ENVOL. Un organe present dans 3 corps, pour 20 porteurs au moins, devient un metier a lui seul (la roue, la vis, le moteur, l'alphabet).
+    Son prix baisse de moitie ; tous ses hotes grandissent.
+  8 LES QUATRE MAINS. Pousser, guider, retenir, choisir. Une creature prend une place si son niveau suffit et si elle coute moins que la main.
+    Pousser : rendement x 1,9. Guider : x 2,6. Retenir : maitres necessaires divises par la memoire. Choisir : les essais vont x 10.
+    0 main lachee : outil. Pousser : machine. + Guider : automate. + Retenir : se refait seule. + Choisir : SAUVAGE.
+    Si le nouveau tenant manque un jour, la creature s'arrete : les mains ont oublie. C'est la DEPENDANCE, et elle s'affiche.
+  9 LE TERRAIN. Ce qui est rejete reste (sel, coupe, cendre, foule, dettes). Un sol se vide et repousse a sa vitesse. Un sol ferme s'ouvre quand
+    la cle a ete la 20 ans, se referme 20 ans apres sa perte. Une creature qui nourrit pour moitie 5 autres devient un LIEU
+    (canal, ville, reseau, anneau dans le ciel) : d'autres y naissent, et meurent avec lui.
+ 10 MOURIR. Sous 1 porteur : morte. Restent des FOSSILES : objets (tant que dure la matiere), textes (tant que quelqu'un les lit), mots, rites,
+    organes encore vivants dans d'autres corps. Une trace multiplie par 4 la chance de renaitre.
+ 11 LES IDEES ET LES INSTITUTIONS sont des creatures : memes regles 1 a 10. Elles mangent de l'attention, des signes, et une PLAINTE ou une
+    FIERTE ; elles rendent de l'ACCORD et deplacent l'ENVIE. Leur POSTURE se calcule : haut (+) ce que leur porteur donne chaque jour,
+    bas (-) ce qu'on lui prend. HEURT avec une technique = somme de (posture x ce qu'elle change), sur les 8 courants et les 4 mains.
+    Le gain de la technique est multiplie par 1 + (heurt / 10) x part des gens qui tiennent l'idee, entre 0,3 et 1,7.
+ 12 VOYAGER. Un contact apporte trois choses separees : l'objet (« ca se peut », x 4), l'envie (une faim neuve), les maitres (la creature elle-meme).
+    Elle arrive sur un autre sol : elle meurt, reste un luxe, ou change de corps.
+B5. LES GESTES DU JOUEUR (jamais « rechercher X », jamais A ou B) : NOURRIR un metier (bras, grain) ; ABRITER (un lieu ou jusqu'a 6 % des gens
+    vivent hors de la regle du gain : temple, cour, chantier) ; RAPPROCHER deux metiers (chance d'alliance x 3) ; TRANSMETTRE (apprentis, ecole,
+    ecrire) ; OUVRIR ou GARDER (routes, hotes, secrets) ; PARLER pour ou contre une idee (coute de l'accord). Tout se paie en mains libres.
+B6. COUT. Mesure sur mon essai : 20 a 50 millioniemes de seconde par creature. 40 peuples x 40 creatures, revus une fois par an chacun, par
+    douziemes : 3 a 7 ms par mois. C'est juste ; les petits peuples lointains passeront un an sur deux. Et une seule molette, « vitesse du
+    monde », multiplie les chances de naitre : les annees de Kora sont plus serrees que les notres.
+
+
+C. POURQUOI C'EST UNIVERSEL, ET OU CELA CESSE
+---------------------------------------------
+  Le premier feu : corps = frotter + bois sec ; mange 2 mains ; rend 600 degres ; ombre : cendre, argile durcie autour, gens assis en rond
+  la nuit (ACCORD). La machine du futur : corps de 7 organes dont 6 avales ; mange du CHAMP ; ombre : chaleur perdue, gens sans role. Memes
+  12 regles. Ce qui change, c'est QUI TIENT les quatre mains et D'OU vient la nourriture (du sol, ou d'autres creatures).
+  Pourquoi pas la meme foret partout : (1) les cles des sols different ; (2) la place est prise : une ancienne a 90 % bat une neuve a 40 %, il faut
+  etre 2,25 fois meilleur, ou abrite ; (3) les ombres ne sont pas les memes (pas de poterie, pas de cuivre) ; (4) les idees penchent le gain.
+  Cela cesse d'etre vrai :
+   - Les lois sont finies et ecrites par nous. Un courant que personne n'imagine n'arrivera jamais. Le lointain aura 5 lois supposees, dites telles.
+   - Des qu'on dessine, puis qu'on calcule, on trie AVANT de fabriquer. La regle 5 a donc un multiplicateur d'essais : main 1, plan 3,
+     laboratoire 10, machine qui choisit 100. C'est la quatrieme main ; sans elle le modele serait faux apres l'imprimerie.
+   - Le jour ou les creatures choisissent seules, « faim » ne veut plus dire « faim des gens ». La regle marche ; son sens a change de camp.
+  OU LA COMPARAISON AVEC LE VIVANT EST FAUSSE (et ce que j'en ai tire)
+   1. Rien n'interdit de croiser un moulin et une horloge : pas de barriere entre especes. L'arbre des parents est un filet (Eldredge l'a vu sur
+      des cornets a pistons). Donc la regle 6 n'a aucune barriere de parente.
+   2. Les gens cherchent. La variation n'est pas aveugle, et l'acquis se transmet. Donc la faim commande les naissances (regles 3 et 5).
+   3. Une technique morte peut revenir par une ruine ou un livre. Un animal, non. Donc les fossiles servent.
+   4. On copie en voyant l'objet, sans sa recette ; un animal ne nait pas de la vue d'un autre.
+   5. Une foret est bornee par son soleil ; les techniques ouvrent d'autres soleils. Mon essai montre que c'est LA difference qui compte.
+   6. Une technique ne veut rien et ne merite rien. Les porteurs souffrent, votent, cassent. Et JAMAIS cette regle ne s'applique aux peuples :
+      un peuple n'est pas une espece, « le plus fort survit » n'est pas une loi de ce jeu.
+
+
+D. LES DOUZE EPREUVES (a la main, sauf mention du petit programme)
+------------------------------------------------------------------
+1. L'ARC. Depart, loi de la branche : 25 kg x 55 cm / 20 x nerf 0,6 = 41 pas. Avec 30 porteurs il murit : 35 x 65 / 20 x 0,7 = 80 pas.
+   Le mur : le bras ne tire que 60 kg, la branche casse a 45 %. Trois faims differentes.
+     Foret a longs bois : on allonge (180 cm) : 60 x 75 / 20 x 0,8 = 180 pas. Aucun organe neuf : une TAILLE. C'est l'arc long.
+     Steppe a cheval : 110 cm au plus. En bois : 60 x 50 / 20 x 0,6 = 90. Or le tanneur a une ombre : la colle. Tanneur + arc, faim 4, vingt
+     porteurs : 0,1 % x 3 x 4 = 1,2 % par an, 80 ans. Corne et tendon colles : 60 x 71 / 20 x 0,95 = 202 pas. Un ORGANE neuf : l'arc compose.
+     Ville muree : difficulte 9, il faut 25 maitres et des annees ; la ville n'a pas les mains. Mais elle a des pieges a cran. Le cran prend la main
+     « guider » : 200 kg (au levier) x 20 / 20 x 0,5 = 100 pas, appris en deux semaines. L'arbalete gagne la ou les mains sont rares.     PASSE
+2. DU FOUR AU METAL. Pot au feu : 600, il fuit. Faim d'etanche. Deux murs + tirage : 1 150. Ombre : sur les pierres vertes du decor, des perles
+   rouges (cuivre, fond a 1 085). Faim de parure 3, 200 temoins : 0,35 x 3 x 1,44 = 1,5 % par an, 66 ans. Le cuivre nait bijou (dur 3), pas outil.
+   Avec etain : melange calcule, fond a 950, dur 6 : arme et outil ; il mange de l'etain, donc une route, donc de l'ACCORD au loin. Fer :
+   fond trop haut ; mais four + souffle = 1 400, l'ombre est une eponge a battre (dur 5, puis 8 en murissant) ; son sol est partout.
+     Sans etain : le cuivre reste bijou, peu de fondeurs (15 au lieu de 200), donc moins de temoins (x 0,35) : le fer vient, trois fois plus
+     lentement, sans age du bronze ni ses rois des routes. Sans metal : le four monte quand meme pour les pots ; son ombre est le verre et la
+     terre dure (dur 8, cassante) : lames, tuyaux, puis lentilles. La branche de la LUMIERE s'ouvre a la place.                         PASSE
+3. LES SIGNES. 800 foyers au grenier, la tete garde 150 : faim de SIGNE 5. Des jetons dans une boule d'argile ; ombre du jeton : sa marque.
+   0,35 x 5 x 2,5 = 4,4 % par an, 23 ans : on garde la marque, plus le jeton (1 000 choses). La loi du son donne l'ecriture (memoire 4 : TOUTES les
+   creatures difficiles vivent mieux). La liste de sacs a une ombre : une liste de GENS. L'impot nait, il mange du signe et rend un ACCORD de
+   100 000. Imprimer = sceau + presse a huile + papier, faim 4 seulement si beaucoup lisent : la main « retenir » est lachee (10).
+   Reseau : le signe monte sur le CHAMP, il devient un LIEU. Calculer : le metier a tisser suit des trous (« guider ») ; compter +
+   guider par signes = un signe qui commande des signes. FRANCHISE : la loi du son et celle du signe qui commande, je les ai ecrites en
+   sachant la fin. Le chemin est calcule, les deux portes sont de moi.                                                                BOITE
+4. L'EAU ET LE POUVOIR. Un canal, 300 personnes, 120 bras a la fois : le visage suffit (150). Grain x 2,5, le peuple monte a 900, le canal aussi :
+   faim d'ACCORD 5. L'ombre du canal est sa vanne (loi de la porte). 0,35 x 5 x 2,6 = 4,6 % par an, 22 ans : le maitre de l'eau nait. Il mange
+   du grain, rend un accord de 1 000. Le canal devient un LIEU : maconnerie, mesure, impot y vivent. Autre ombre : le sel, 0,5 % de la terre
+   par an. 120 ans plus tard, 60 % salee, grain - 45 %. Le maitre mange du grain : sante 0,55, son accord tombe a 550 ; il en faut 900 pour curer ;
+   le canal s'envase ; en 30 ans tout meurt, avec les cinq metiers qui en vivaient. Fossiles : fosses secs, le mot « maitre de l'eau », la
+   mesure (vivante ailleurs). Ou une crue lave le sel, la meme creature vit 3 000 ans.                                                  PASSE
+5. LA POUDRE (elle brule d'un coup, force 4). Une loi : dans un creux, elle pousse ; le creux doit tenir deux fois sa force, donc 8.
+     Forts et fondeurs : les cloches donnent un creux de metal (tient 10). Faim : « ce mur resiste », 5. Alliance en 60 ans : un tube lourd, qui use
+     les murs, puis les chateaux, puis les seigneurs (leur ACCORD vivait du mur). Il mange fonte, charroi, impot : seul un roi le nourrit.
+     Iles sans metal : creux de roseau ou de terre (tient 3) : force utile 1,5. Aucune arme n'est viable (gain negatif). Mais la faim
+     de SIGNE au loin vaut 4 (des voiles, la nuit). Elle devient une langue de feux de couleur, puis un reseau, une guilde, une loi de la mer.
+     Empire en paix : faim de force 0,2, faim de fete 3. Un metier de cour, abrite, 200 ans mur a 95 %. Quand un tube etranger arrive, la place
+     est prise et la posture des lettres (main du soldat : bas) coupe son gain a 0,6 : il reste rare, malgre les meilleurs artisans.     PASSE
+6. LA VAPEUR INUTILE. Le jouet : 5 kg de bois pour 0,1 homme. Faim de force 0,4 (des bras partout), bois cher 2 : gain negatif. Mais il est abrite au
+   temple : difficulte 6, 9 maitres, livre (4) : 2,3 suffisent ; le temple en nourrit 4. Personne ne mange sa force : aucune alliance. 1 500 ans.
+   Il meurt si l'on ferme le temple. Ailleurs, une mine de charbon noyee : sol ferme, cle 20 hommes jour et nuit, faim 5 ; au fond du puits le
+   combustible vaut 0,05. Une machine bien pire qu'un bon moulin (5 hommes pour 100 kg) gagne 5 x 5 - 100 x 0,05 = 20 : elle vit. Elle murit,
+   mange 4 fois moins, SORT de la mine quand elle vit avec un charbon a 1 ; elle prend alors la main « pousser » de tous les corps.
+   Le programme donne les deux : 25 % des corps devenus grands etaient connus et petits depuis plus de 500 ans, 16 % depuis plus de 1 500.
+   Avec les lois seules, sans ombre, alliance ni mains : 4 %.                                                                        PASSE
+7. L'OUBLI. 60 personnes sur une ile. Le bateau : difficulte 9, 25 maitres, parole 1,5 : il en faut 17, ils sont 12. Moins 5 % par an : 48 ans, fini.
+   L'aiguille (4) demande 3 maitres : elle meurt seulement s'il fait doux (faim d'habit 0,3). Allumer (5) demande 4 maitres, PORTER le feu un seul : on
+   ne sait plus allumer, on porte, et une nuit de pluie on n'a plus rien. Le beton de l'empire : difficulte 14, 133 maitres, ecrit 4 : 33. Il
+   mange des chantiers d'Etat. L'Etat tombe : 2 000 porteurs, - 5 % par an, 82 ans. Le livre reste, mais il dit « la bonne cendre » a qui n'a plus de
+   maitre. Survivent : le moulin (8 maitres, la faim de farine ne tombe pas), la voute (sa forme se VOIT), les mots. Un debat existe sur le role
+   du nombre de gens (Henrich ; Vaesen) : je compte les maitres RELIES entre eux, pas la foule.                                      PASSE
+8. LA FILIERE. 1 000 tisserands mangent le fil de 4 000 fileuses. La navette revient seule (« guider » a moitie) : tissu x 2, il faut 8 000 fileuses,
+   le fil vaut 2 puis 4. Filer lache « pousser » a l'eau et « guider » : x 5 ; le fil tombe a 0,5, c'est le tissage qui manque ; il lache a son
+   tour ses deux mains. Le MOYEN a change deux fois. Le tisserand a la main gagne un cinquieme de la moyenne : - 5 % par an, 640 foyers sur
+   1 000 en 20 ans. Leur plainte fait naitre une idee (mains + 5, guider par machine - 5) : on casse, le gain local passe a 0,5, la machine
+   part dans la vallee voisine. La chute d'eau nourrit filature, teinture, savon, roulage, auberges : 5 creatures, un LIEU : la ville. Et les
+   rouages, presents dans 3 corps, s'envolent (regle 7) : faire des machines devient un metier : FILIERE neuve.                        PASSE
+9. LES IDEAUX. « La terre a qui la travaille » : portee par 40 % de gens qui donnent leurs MAINS et a qui l'on prend le grain. Posture calculee : mains
+   + 4, accord d'en haut - 4. Face a la moissonneuse (mains - 3) : heurt - 12, gain x (1 - 1,2 x 0,4) = 0,52 : freinee. Face a la charrue
+   qu'on partage a huit (accord entre egaux + 2) : poussee. « L'honneur du guerrier » : guider DE SA MAIN + 5 : arbalete et tube a 0,6, bon
+   acier a 1,4. « Le progres » nait la ou l'on voit deux generations d'une technique dans une vie ; il eleve la curiosite de 0,05 a 0,5 : dix fois
+   plus de jouets. « Un seul dieu » se porte par le livre : la copie de livres monte ; il ferme les temples : le jouet a vapeur meurt.
+   FRANCHISE : l'effet est calcule, la naissance d'une plainte aussi. Mais « un seul dieu » plutot que « douze » ne sort pas de mes regles :
+   le modele connait les penchants d'une idee, pas sa beaute.                                                                       BOITE
+10. UN MONDE AUTRE. Pas de betes, pas de metal, beaucoup d'eau. An 5 000. (a) L'eau tient les mains : elle pousse, puis elle GUIDE (flotteurs,
+   siphons, vannes de terre cuite). Alliee aux comptes de crue, elle calcule : des ecluses-calculatrices grandes comme un village, une decision par
+   heure, qui partagent l'eau d'un pays. Nous n'avons jamais laisse un fleuve gouverner. (b) L'ecriture est tissee (cordes a noeuds) ; le
+   metier pousse par l'eau copie donc les livres : l'imprimerie nait du TISSU, sans encre ; une bibliotheque se porte, une loi se lit du doigt, un
+   traite est une voile. (c) Villes de radeaux qui suivent la crue : on ne possede pas un champ mais des HEURES D'EAU ; impot, heritage, dette,
+   guerre portent sur des heures. (d) Le four, sans metal, donne le verre : des signaux de lumiere de tour en tour, et tres tot des lentilles.
+   Manque : aucun creux ne tient la force, donc ni vapeur ni tube ; le ciel est regarde, jamais atteint. Cela se tient. FRANCHISE : je l'ai
+   deroule de tete, en choisissant ; mon programme montre que des terres differentes donnent des forets differentes, pas qu'elles sont belles. BOITE
+11. LE FUTUR LOINTAIN. Les MAINS et la FORCE valent 0,05. La sante suit toujours l'aliment le plus rare, il a change : l'attention (4 heures), l'accord
+   au loin, l'evacuation de la chaleur. « Inventer » n'est plus trouver, c'est APPRIVOISER : des creatures sauvages naissent chaque jour, qui en fait
+   entrer une chez soi ? Une colonie est un bocal : chaque ombre doit etre la nourriture de quelqu'un, sinon elle s'accumule. A dix ans de
+   message, deux forets s'ecartent. Compte : la ou les mains choisissent encore, une generation dure 5 ans, 1 % de derive : 2 generations, 98 %
+   d'organes communs, un seul monde. La ou les machines choisissent, une generation par mois : 120 generations, 30 % en commun. Sous 50 % (a 69
+   mois) plus aucune alliance : leurs machines sont devenues une AUTRE espece. Deux futurs : le Verger (lent, uni, fragile, tout tenu par des
+   gens) ; la Lande (rapide, riche, etranger a lui-meme, des gens heureux ou inutiles). C'est la posture sur « choisir », nee des siecles
+   plus tot chez des tisserands, qui penche. FRANCHISE : ces lois-la, personne ne les a verifiees ; et le rythme fou doit etre resume.    BOITE
+12. LE JOUEUR. Ecran unique : LE TERRAIN. Les creatures sont posees dans leurs lieux ; taille = porteurs ; un fil = qui nourrit qui ; quatre petites
+   mains, pleines ou lachees ; une ombre grise a son pied, qui rougit quand quelqu'un en a faim. On montre les 12 qui comptent, le reste en brume.
+     Bande : 3 porteurs du bateau, « il en faut 5 ». Tu mets deux jeunes avec la vieille : une saison de peche en moins. Tu poses le feu pres du
+     potier. Souvenir : « Tala est morte, et le bateau avec elle » ; ou bien ils sont partis sur l'eau.
+     Royaume : le canal nourrit six metiers, le sel gagne (- 0,5 % par an, cause affichee). Tu ne peux pas « arreter le sel » : tu nourris un metier de
+     fosses qui depend d'un village rival, tu paries sur la crue, ou tu prepares l'apres. Le moine au jouet qui tourne coute 4 bouches.
+     Le gardes-tu ? Souvenir : « je l'ai chasse, et trois siecles plus tard ils sont venus avec des pompes ».
+     Monde de machines : une creature a lache trois mains, la quatrieme tremble. Qui en depend ? 31 metiers, 2 millions de gens ne savent plus
+     faire. Tu ouvres des ecoles (cher), tu l'enfermes dans un lieu, ou tu laisses. Tu choisis sept creatures pour un vaisseau : le bocal se ferme ?
+   Les gestes existent aux trois ages et ont un prix. Risque reel : au royaume, le terrain bouge en siecles et le joueur attend.   PASSE, PASSE, BOITE
+
+
+E. CE QUI EST NEUF, CE QUI EST EMPRUNTE
+---------------------------------------
+  Emprunte : techniques faites de techniques, et « vents de destruction » (Arthur ; Arthur et Polak, leurs besoins sont une liste donnee) ; les besoins
+  doivent evoluer aussi, sinon tout s'arrete (Winters et Charbonneau) ; le possible voisin et les boucles (Kauffman) ; crises internes (Jain et
+  Krishna) ; l'usage detourne (Gould) ; les corps avales (Margulis) ; changer qui porte l'heredite (Maynard Smith et Szathmary) ; batir sa niche
+  (Odling-Smee) ; l'abri des nouveautes (Geels) ; les maitres necessaires (Henrich) ; trois sortes de nouveau (Taylor).
+  Neuf, a ma connaissance, dans un jeu : (1) une technique n'est pas « sue » ou « pas sue », elle a des porteurs, un lieu, une faim ; (2) l'ombre calculee,
+  d'ou vient la fonction neuve ; (3) les quatre mains, une seule jauge du silex a la machine sauvage ; (4) la ville et le reseau sont des creatures
+  devenues sol ; (5) les idees dans les memes regles, leurs penchants calcules a partir de qui les porte.
+
+
+F. LES TROIS PLUS GROSSES FAIBLESSES
+------------------------------------
+  Ce que montre mon programme (foret.py, 176 lignes, lois tirees AU HASARD, 36 mondes de 6 000 ans, un seul peuple, pas d'idees ni d'envol) :
+     Essai 1 : desert. Une technique neuve naissait sous son seuil de survie. J'ai change ses nombres de depart (4 porteurs, seuil plus bas, abri a 6 %).
+     Essai 2 : bruine. Des nouveautes regulieres, un peuple bloque a 160. NI silence NI explosion : tort sur toute la ligne.
+     Essai 3, avec les SOLS FERMES : des plateaux puis des bonds de peuple, x 4 a x 49 en 500 ans, partis entre l'an 0 et l'an 5 400 selon les mondes
+     (l'un reste sous 270 habitants pendant 2 800 ans, en a 400 000 vers l'an 4 400, et 24 000 a la fin). Sans ces sols, un bond de x 10
+     arrive dans 5 mondes sur 36 au lieu de 19. Mais les NAISSANCES restent une pluie reguliere (indice de rafales 1,18, ou 1 = pluie).
+     L'explosion n'est pas dans ce qui nait, elle est dans ce qui se met a vivre.
+     En coupant une piece a la fois (« grands » = pratiques un jour par 4 % des gens) : complet 97 corps neufs dont 14 grands ; sans ombres 66 et
+     14 ; sans alliances 37 et 10 ; sans mains lachees 68 et 8 ; lois seules 22 et 6. Donc les mains et les alliances comptent ; l'OMBRE, ma
+     fierte, donne plus de vie (84 creatures contre 34) mais PAS plus de corps qui comptent. (La, elle est tiree au hasard, pas calculee.)
+     Mondes reveilles : meme terre et autre hasard, 41 % de foret commune ; autre terre, 28 %. Si la faim commande plus fort : rafales 1,43, mais les
+     terres differentes se ressemblent plus (37 %), et il y a moins de grands (11). Sans sols fermes : 160 habitants a la fin contre 4 700.
+     L'abri : sans lui, 40 creatures vivantes au lieu de 84, 11 grands au lieu de 14. Il aide, il n'est pas vital ; je croyais le contraire.
+  1. LA LISTE FERMEE EST DESCENDUE D'UN ETAGE. 45 lois et 25 sols, ecrits par des gens qui connaissent la fin. Les corps sont sans limite, pas les
+     genres de fonctions. Et les grands bonds viennent des sols fermes, donc de cles posees a la main. C'est la vraie limite du modele.
+  2. IL EST NERVEUX. 10 mondes sur 36 ne se reveillent jamais ; un monde typique perd un jour 62 % de son peuple en 300 ans ; les 7 sols se
+     sont ouverts et refermes 250 fois en tout (d'ou les 20 ans de la regle 9, pas encore essayes). Un ou deux mondes, reglages coupes, s'emballent
+     sans frein (des milliards de gens). Un joueur dira « injuste » avant de dire « vivant ». L'equilibrage sera long.
+  3. SIX CORPS NEUFS SUR SEPT SONT SANS INTERET. Il faut les taire, nommer les bons, et que le nom fasse image. Un « four a souffle a cran » que
+     personne ne se represente vaut moins qu'une ligne de liste bien ecrite. Le tri est un second metier, je ne l'ai pas prouve.
+  J'ABANDONNERAIS si, avec de VRAIES lois, l'ombre calculee ne donnait toujours aucun « grand » de plus, ou si les joueurs ne pouvaient pas dire pourquoi
+  une creature est nee. Il ne resterait qu'une economie avec des betes dessinees dessus.
+
+
+G. LE PLUS PETIT ESSAI QUI PROUVERAIT QUE J'AI TORT
+---------------------------------------------------
+  15 vraies lois (foyer, fondre, branche, creux, eau qui tombe, sel, visage, tete, porte...), 20 matieres, 3 terres (etain ; fer seul ; iles sans metal),
+  20 hasards, regles 1 a 6 et 10. Pas d'ecran : dix fiches de trois lignes par terre (« ne de l'ombre de..., mange..., rend... »). Trois couperets :
+   1. Le lecteur, sans aide, dit a quoi sert la creature et pourquoi elle est nee : moins de 6 fiches sur 10 = echec.
+   2. On melange les fiches des trois terres : s'il ne les remet pas dans leur terre 7 fois sur 10 = tout se ressemble, echec.
+   3. On coupe l'ombre : si le nombre de grands corps ne baisse pas d'un tiers = mon idee centrale est une decoration, echec.
+  Le troisieme est celui que je crains : le programme, avec des ombres au hasard, l'a deja rate.
+
+SOURCES  Arthur et Polak 2006 : sites.santafe.edu/~wbarthur/Papers/AP-Complexity.pdf | Winters et Charbonneau : arxiv.org/abs/2508.04828 | Jain et Krishna
+2002 : pmc.ncbi.nlm.nih.gov/articles/PMC122318 | Taylor : arxiv.org/abs/1806.01883 | Vaesen 2016 : PMC4843435, reponse de Henrich : PMC5098611 (a
+verifier) | Eldredge, cornets : fibreculturejournal.org (entretien), doi 10.1007/s12052-011-0356-z | Les autres noms : de memoire, non relus.
