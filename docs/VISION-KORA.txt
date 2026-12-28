@@ -1667,6 +1667,20 @@ lente, bandes dessinees petites a taille fixe.
   - Reponse : un moteur A PART (rien dans le jeu) ou une invention est un
     principe rempli avec les matieres du pays, et ou elle change le sort des
     peuples. Une page a explorer : docs/maquettes/un-monde-qui-invente/.
+  - 2026-12-27, au soir : "Oui, prepare-le" : un premier essai JOUABLE, les armes et
+    les murs seulement (branche essai/armes ; 2026-12-27-armes-et-murs-regles.txt).
+    Un essai a lui donner, pas une version a publier.
+
+  2026-12-27 - UNE TECHNOLOGIE UNIVERSELLE (des idees ;
+  2026-12-27-une-technologie-universelle.txt)
+  - "aussi reflechis a une approche plus universelle de la technologie et son
+    evolution (tout comme no mans sky ou minecraft l'ont fait pour l'exploration)
+    par pour tester dans le prochain exe mais pour des idee pour rendre general le
+    concept et l'evolution tecnologique a travers les age du debut de la
+    civilisation a non pas l'ere moderne mais un futur loitaint".
+  - Reponse : la carte des possibles (des puissances en echelle de dix, les effets
+    de la nature comme des gisements), un petit moteur a part et une page :
+    docs/maquettes/technologie-universelle/. Pas encore son avis.
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
@@ -2040,8 +2054,32 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
     17. « Donner une fete : il faut 124 vivres au grenier du chef », avec 1279 au
         grenier : deux greniers ; le tribut exige ne dit pas son montant ;
     18. un « grand hiver » commence et finit en quatre semaines, en automne.
-  - UN MONDE QUI INVENTE (2026-12-27) : la proposition attend SON avis (la page et
-    le document 2026-12-27-un-monde-qui-invente). Elle remplace le moteur
+  - L'ESSAI DES ARMES QUI S'INVENTENT (2026-12-28) : jouable, branche essai/armes, un
+    mode a part au menu ; il attend SON avis apres y avoir joue. Trois testeurs neufs.
+    Ce qui reste a decider ou a finir :
+    1. seul contre un village, on perd presque toujours (27 hommes contre 41 a 112) :
+       faire venir les allies, ou lever plus d'hommes ;
+    2. la chance affichee lit les vraies armes du voisin, meme non revues : elle peut
+       bouger sans raison visible ;
+    3. la partie de l'an 12 n'a aucun voisin connu avant l'an 22 : l'essai n'y a
+       personne en face ;
+    4. l'arc reste trop frequent la ou le gibier est petit ;
+    5. un peu trop de guerres : +19 % de combats, +22 % de morts (24 mondes), car
+       l'IA assiege des villages trop forts pour elle (regles, partie 15 i).
+    Defauts du jeu ordinaire vus par ces testeurs, pour la prochaine correction : le
+    cadeau en sicles promet +70 et la relation tombe ; une guerre en ouvre trois,
+    l'avertissement etait coupe dans la bulle ; une razzia part d'un clic ; les
+    allies sont absents de la guerre sans raison dite ; la couleur de l'ennemi dans
+    le rapport de bataille est trop proche de la notre ; « en guerre contre le pays
+    des X » sans moyen de demander la paix ; « les eclaireurs sont revenus » sans
+    rien dire ; la liste des alertes bouge sous la souris ; celui qui sort de son
+    village est note « attaque », et le combat perdu ne retire pas les 10 promis ;
+    un clic sur le village d'un tributaire ouvre la fiche de son suzerain, et la
+    phrase qui le dit est cachee derriere l'ecran ; declarer la guerre annonce
+    « Relation -30 » et en retire 65 (7 -> -58).
+  - UNE TECHNOLOGIE UNIVERSELLE (2026-12-27) : des idees et une page, attend SON avis.
+  - UN MONDE QUI INVENTE (2026-12-27) : la proposition d'ou vient l'essai des armes (la page
+    et le document 2026-12-27-un-monde-qui-invente). Elle remplace le moteur
     d'histoire ci-dessous, qu'il a refuse, et l'essai du grenier (branche
     essai/grenier, jamais publie).
   - LE MOTEUR D'HISTOIRE (2026-12-26, REFUSE), il a dit, apres une premiere proposition : "je

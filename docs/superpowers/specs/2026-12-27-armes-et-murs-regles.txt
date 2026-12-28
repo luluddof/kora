@@ -1,0 +1,228 @@
+DES ARMES ET DES MURS QUI S'INVENTENT : LES REGLES DU PREMIER ESSAI JOUABLE
+===========================================================================
+2026-12-27. Sa demande : « Oui, prépare-le » (un premier essai jouable, les combats et les murs), apres
+« je veut faire un jeu qui simule l'histoire de manière réaliste et qui selon le contexte varie » et
+« j'aimerais éviter les chose ou on doit choisir nous entre l'un ou l'autre [...] un état ne choisie pas il
+s'adapte et adapte ses technique et technologie ». Le grand modele : 2026-12-27-un-monde-qui-invente.txt.
+Etat : EN COURS, branche essai/armes. Rien n'est publie.
+
+1. CE QUE C'EST
+---------------
+Un mode a part. Au menu : « L'essai : des armes qui s'inventent ». Le jeu ordinaire ne change pas d'un nombre
+(tools/empreinte.py check : identique). arsenal.on(state) dit si l'on est dans l'essai.
+Dans l'essai, personne n'etudie une arme ni un mur dans l'arbre. Un peuple :
+  VOIT un principe dans sa vie (une branche pliee fouette) ; ESSAIE avec les matieres de son pays ; GARDE ce qui
+  marche ici, contre CET ennemi et CE gibier ; COPIE ou PREND chez les autres ; OUBLIE ce qui ne sert plus.
+Un objet = un principe, des matieres, des dimensions. Ses effets se CALCULENT ; son nom vient apres.
+Les savoirs de guerre de l'arbre deviennent une CONSEQUENCE : un peuple « sait » l'arc quand assez de gens s'en
+servent. Tout ce qui lit « arc » dans le jeu (evenements, autres savoirs) marche donc sans changer.
+
+2. CE QUI EST INTERDIT
+----------------------
+  - Une carte ou un bouton « A ou B » sur une technique. Le joueur n'invente pas, il change la SITUATION.
+  - Un effet ecrit pour un objet par son nom. Tout passe par les nombres de l'objet.
+  - Une date, un ordre ou un taux copie sur notre histoire.
+  - Une cause affichee qui n'est pas celle du calcul. Sinon : « on ne sait pas pourquoi ».
+  - La poudre, le poison, les maladies, les soins : pas dans cet essai.
+
+3. LA BOUCLE D'UN PEUPLE (arsenal.py, chaque mois)
+--------------------------------------------------
+  LE PAYS      les matieres : le terrain et les ressources la ou ses gens vivent (bandes, villages, terres), les
+               biens que le commerce apporte, les metaux si l'on sait les travailler. Chaque matiere a un prix en
+               heures. Une matiere perdue (route coupee, terre perdue) fait remonter le prix, et l'usage glisse.
+  CE QUI FAIT MAL   les « peines », chacune un nombre de 0 a 1, qui s'efface de moitie en six ans :
+               traits (des morts par le tir), choc (des morts de pres), rebond (nos coups ne passent pas leurs
+               protections), rempart (nos assauts cassent sur un mur), breche (notre mur a cede : feu, echelle,
+               belier, faim), cavaliers, fuite (l'ennemi nous echappe), chasse (le gibier nous echappe et l'on manque).
+               Elles viennent de ce qui est VRAIMENT arrive (combats, faim), et un peu de la peur (voisin fort et hostile).
+  LES ESSAIS   on essaie surtout la ou cela fait mal, et plus si l'on est nombreux. UN changement a la fois.
+  LES USAGES   chasser, tirer, frapper, se_proteger, tenir_un_mur, prendre_un_mur, poursuivre. Dans chaque usage, les
+               objets se partagent les gens ; ce qui vaut mieux ICI gagne, lentement (quatre a dix ans pour la moitie :
+               une arme dure quelques annees, on refait la nouvelle a la place).
+               On chasse tous les jours : une arme arrive souvent par la chasse, puis passe a la guerre.
+  LA MAIN      une chose neuve est mal faite (maitrise 0,35) ; elle se fait mieux avec l'usage. S'exercer aide.
+  LES AUTRES   on copie une forme avec SES matieres. Apres un combat, on ramasse les armes de l'autre : le principe
+               passe, meme vers un ennemi. C'est ainsi que l'ennemi S'ADAPTE a nous.
+  L'OUBLI      ce que personne ne fait se perd ; un tout petit peuple perd plus vite.
+
+4. LE COMBAT (arsenal_combat.py)
+--------------------------------
+Les jours de bataille restent ceux du jeu (battle.py). Seuls les nombres changent de source :
+  attaque de pres   ce que nos armes font a LEURS protections, sur CE terrain (une longue pique ne sert pas en foret)
+  tir               volume, portee (la vue du terrain), ce qui passe leurs protections
+  tenue             ce que nos protections arretent de LEURS armes
+L'equipement de depart contre lui-meme donne exactement les nombres d'aujourd'hui (attaque 1, tenue 1, tir 0 pour un
+clan) : le jeu reste equilibre au debut. Un avantage reste entre x0,5 et x2,5.
+Chaque bataille compte ses morts PAR CAUSE (tir, de pres, mur, poursuite) et ce qui a ete arrete. Le rapport les dit ;
+les peines des deux camps en sortent. C'est la meme mesure pour l'ecran, le combat et l'adaptation.
+
+5. LES MURS
+-----------
+Le joueur ordonne toujours un mur a son village, comme aujourd'hui. CE QUI SE BATIT est ce que ses gens savent faire de
+mieux ici, contre ceux qui menacent : pieux nus, pieux enduits d'argile, talus, fosse, mur de terre, mur de pierre.
+Le prix se compte en travail (heures par metre x tour du village / bras). Un mur vieillit ; le bois pourrit.
+Contre un mur, l'attaquant prend le meilleur moyen qu'il a : rien, le feu, l'echelle, le belier, la faim. Un mur vaut
+selon CE moyen. Le bouton dit : contre qui, ce qui manque, le temps, et le nombre avant -> apres.
+Un mur est a UN village ; les gens d'un autre pays murent autrement.
+
+6. CE QUE CELA CHANGE HORS DU COMBAT (le plus important pour lui)
+-----------------------------------------------------------------
+Chaque effet lit les nombres des objets en usage :
+  a. QUI SE BAT    les jours pour apprendre et le prix disent combien d'hommes peuvent porter l'arme. Une arme simple
+                   arme tout le village ; une arme chere, dix hommes. La levee, la milice et la fiche le montrent.
+  b. QUI COMMANDE  si la force est dans peu de mains, le chef tient mieux et les autres sont mecontents ; si tous sont
+                   armes, il doit ecouter (attachement des clans, stabilite).
+  c. LE TRAVAIL    fabriquer et s'exercer prend des bras a la cueillette et aux champs.
+  d. LA CHASSE     la portee et la force de l'arme de chasse changent les vivres trouves, et le gibier s'epuise plus vite.
+  e. LA MATIERE    un peuple qui depend d'une pierre ou d'un metal d'ailleurs veut le commerce, ou la terre ; route coupee,
+                   ses armes baissent.
+  f. LA GUERRE     l'IA attaque ce qu'elle PEUT battre avec ses moyens (elle a vu que ce mur brule), evite le reste, et
+                   mure ses villages quand on lui en prend un.
+Rien ici ne doit etre plus fort que la terre, la faim et le nombre : ce sont des glissements de 3 a 25 %.
+
+7. CE QUE FAIT LE JOUEUR
+------------------------
+  Il choisit ou vivre (les matieres), avec qui commercer, qui combattre, quand lever, ou murer, ou il porte la guerre.
+  Il regle « s'exercer » (0 a 3) dans son peuple : la main vient plus vite, cela coute du travail. Un curseur, pas un choix.
+  Tout le reste arrive par ses gens. L'ecran lui dit ce qui change, pourquoi, et ce que cela lui fait.
+
+8. LES DONNEES (types.py)
+-------------------------
+  Tribe.arsenal : Optional[Arsenal] (None : le jeu ordinaire). VillageData.mur : Optional[Mur].
+  Arme, Arsenal, Mur, FaitArme : voir types.py. Les mesures d'un objet ne se sauvent pas : elles se recalculent.
+
+9. LE CONTRAT (ce que chaque module offre ; les noms ne changent pas sans le dire)
+----------------------------------------------------------------------------------
+  arsenal_nature.py (pur : aucun etat, aucun hasard)
+    MATIERES, PRINCIPES, SCHEMAS ; mesures(arme, prix) -> dict ; nom(arme) -> str ; famille(arme) -> str (l'icone)
+    valeur(usage, mesures, face) -> float : ce que vaut un objet pour cet usage, contre cette situation
+    FACE : les cles d'une situation et leur valeur de fond (armure, perce, coup, cavaliers, terrain, pluie, mur...)
+  arsenal.py (l'etat, le mois)
+    on(state) ; commencer(state) : tout peuple recoit son arsenal, tire de ses savoirs et de son pays (une partie
+      ordinaire peut donc entrer dans l'essai) ; naitre(state, tribe, parent) : un peuple qui se separe emporte le sien
+    monthly(state) (systems.MONTHLY)
+    armes_de(tribe, usage) -> [(Arme, part)] la plus portee d'abord ; mes(arme) -> dict (memoire, jamais sauvee)
+    kit(state, tribe) -> Kit : les mesures moyennes portees au combat (le seul objet que lit arsenal_combat)
+    blesser(state, tid, peine, force, contre, texte) : arsenal_combat dit ce qui a fait mal
+    ramasser(state, tid, autre) : apres un combat, les principes et les formes passent
+    dire(state, tribe, sorte, texte, causes, cle) -> n ; pourquoi(tribe, n) -> [FaitArme]
+    exercer(state, tid, niveau) (l'ordre « exercer » de commands.py)
+    travail(state, tribe) -> 0..0.12 ; chasse_mult(state, band) ; portent(state, tribe) -> part des hommes armes
+    peu(state, tribe) -> 0..1 : la force est-elle dans peu de mains ?
+    resume(state, tribe) -> list[Ligne] : tout ce que l'ecran montre, deja en mots et en nombres
+  arsenal_combat.py
+    camp(state, bands, terrain, foes, attaquant) -> par bande : attaque, tenue, tir, et les phrases
+    mur_vaut(state, site, by) -> (multiplicateur, moyen employe, phrase) ; mur_projet(state, site) -> Projet
+      (ce que l'on batirait maintenant : nom, contre quoi, semaines, prix, avant, apres) ; mur_batir(state, site)
+    apres(state, bt, resultat) : les morts par cause -> arsenal.blesser et arsenal.ramasser
+    force(state, band, contre) : ce que lit l'IA
+
+10. QUI TOUCHE QUOI (jamais le meme fichier)
+--------------------------------------------
+  le moteur   arsenal.py, arsenal_nature.py, types.py, systems.py, tech.py, learning.py, bands.py, goods.py, sim.py,
+              commands.py, tests/test_arsenal.py, tools/essai_armes.py
+  le combat   arsenal_combat.py, battle.py, units.py, troupes.py, villages.py, batiments.py, siege.py, ravage.py, ai.py,
+              ai_war.py, chiefs.py, casus.py, places.py, tests/test_arsenal_combat.py
+  les ecrans  render_arsenal.py et tous les render_*, layout.py, screens.py, partie*.py, app.py, tutoriel.py, objectifs.py
+  Un besoin dans le fichier d'un autre : le demander, ne pas le faire.
+
+11. REUSSI, RATE (a mesurer sur des mondes que personne n'a regardes avant)
+---------------------------------------------------------------------------
+  a. En soixante ans, un peuple change au moins trois fois son arme principale ou sa protection, et l'histoire dit
+     pourquoi. Une nouvelle importante tous les trois a six ans, jamais dix la meme annee.
+  b. Deux peuples de pays differents se battent autrement ; le meme pays, deux parties : pareil en gros, pas en detail.
+  c. L'ennemi s'adapte : dans la plupart des mondes, on voit une chaine d'au moins trois reponses (tir -> protection ->
+     tir qui perce ; pieux -> feu -> argile ou talus -> echelle ou belier -> fosse) dont personne n'a ecrit l'ordre.
+  d. A nombre egal, le peuple mieux arme contre CET ennemi gagne 65 a 80 fois sur 100. Trois fois plus nombreux gagne encore.
+  e. Le monde tient : gens, villages et guerres a 15 % pres du jeu ordinaire ; aucun peuple n'avale tout.
+  f. Dix predictions ecrites AVANT (un fait du pays change) : au moins sept justes.
+  g. Le mois ne coute pas plus de 5 % de plus.
+  h. Un joueur neuf dit, sans aide, pourquoi il a perdu un combat et ce que son peuple a change depuis.
+  RATE : le joueur ne voit pas la difference entre deux parties, ou il lit une cause fausse.
+
+12. CE QUE LE JOUEUR VOIT (l'agent des ecrans)
+----------------------------------------------
+La carte d'abord ; une chose a UN endroit ; des nombres avec leur sens, leur pente et leur cause ; le detail sur demande.
+Rien n'arrete le temps, rien ne s'ouvre seul. Aucun mot du moteur (part, principe, schema, maitrise, peine, kit).
+  NOS ARMES : dans l'ecran Guerre, a moitie vide aujourd'hui. A gauche, une carte « Nos armes » sous « Votre armee ». A
+    droite, quand on la choisit : une ligne par usage qui existe (chasser, tirer, frapper, se proteger, prendre un mur,
+    poursuivre), six au plus. Une ligne : le DESSIN de l'objet, son nom, combien d'hommes sur combien le portent, la pente
+    d'un an, un ou deux nombres qui comptent contre ce que l'on affronte. Un clic ouvre le detail : ce qu'il a remplace,
+    quand, POURQUOI (la chaine des causes, trois faits au plus, avec l'an), les autres objets encore portes.
+    En haut : combien d'hommes sont armes, ce que s'armer coute de travail, et le curseur « S'exercer » (0 a 3) avec ce
+    qu'il coute et donne. En bas : ce qui nous a fait mal ces dernieres annees, une ligne, avec le nombre.
+  EN FACE : le peuple contre qui l'on s'est battu, ou que l'on frequente : ce que l'on SAIT de ses armes, a cote des
+    notres. On ne montre jamais ce que l'on n'a pas vu.
+  LE DESSIN : chaque objet se dessine d'apres ses vraies dimensions et ses matieres (la longueur et la courbe d'un arc, la
+    couleur de son bois, la pointe de silex ou d'os, la taille d'un bouclier). Deux objets differents se voient differents.
+    Un mur se dessine EN COUPE, a l'echelle, avec quelqu'un a cote : la fosse, le talus, les pieux, l'enduit.
+  LE VILLAGE : la milice et les troupes disent ce que chacun porte vraiment. Le mur : son dessin, ce qu'il vaut contre
+    celui qui menace et par quel moyen (« le feu »), et, s'il y a mieux, le bouton de chantier avec le dessin d'apres, les
+    semaines, le prix, le nombre avant et apres. La jauge Defense du village dit la meme chose, au meme nombre.
+  LA BATAILLE : le rapport dit de quoi les gens sont morts (une barre par cause) et une a trois phrases vraies.
+  LES NOUVELLES : seulement les faits importants (FaitArme.fort), avec un clic vers le detail. Pas plus d'une par saison.
+  L'ARBRE DES SAVOIRS : les savoirs d'armes et de murs n'y sont plus dans l'essai ; une ligne dit ou les trouver.
+  LE MENU : « L'essai : des armes qui s'inventent » ; puis une nouvelle partie comme d'habitude, ou UNE COPIE d'une de ses
+    parties qui entre dans l'essai. La partie d'origine n'est jamais ecrite.
+
+13. LA GUERRE EST RARE : LES ACCROCHAGES (mesure du 2026-12-27, dans trois de ses parties copiees)
+--------------------------------------------------------------------------------------------------
+Mesure (_testeurs/armes1/qui_se_bat.py) : an 26, 45 peuples, 11 combats en 8 ans ; an 44, 120 peuples, 23 combats en 5,7
+ans ; an 48, 120 peuples, 10 combats en 5,1 ans. Presque tous en rase campagne (3 contre un village sur 44), 10 a 60
+combattants par camp. Quelques paires se battent 3 a 6 fois ; un peuple ordinaire, une fois en trente ans ou plus. Le
+joueur qui n'attaque pas : zero. Avant l'an 12 environ : aucun contact. Donc :
+  a) LES DOUZE A VINGT PREMIERES ANNEES viennent de la CHASSE et de ce que l'on voit dans la vie. Elles ne sont pas vides :
+     c'est la que naissent les premieres armes.
+  b) LES ACCROCHAGES (nouveau, dans l'essai seulement ; module accrochages.py, a l'agent du combat). Deux peuples qui
+     partagent un terrain de chasse (state.overlap) et qui s'aiment mal, ou qui sont en guerre, ont de petites rencontres :
+     quelques hommes de chaque cote, un ou deux blesses, rarement un mort. Une fois tous les un a trois ans pour une paire
+     tendue ; jamais entre allies ni entre gens d'un meme pays. Pas une bataille : pas de rapport, pas de camera, pas de
+     pause ; une ligne au journal au plus, et seulement pour le joueur. Ils APPRENNENT comme un combat (blesser, ramasser),
+     en petit : on voit l'arme de l'autre. Ils pesent un peu sur les relations, sans rendre la guerre plus frequente.
+     Le hasard : une graine tiree de la semaine et des deux peuples.
+  c) CE QUE L'ON VOIT CHEZ L'AUTRE compte aussi : un voisin hostile et mieux arme fait peur sans avoir frappe (force()
+     compare, plus petit que ce qu'un vrai coup apprend). C'est au moteur.
+  d) Le compte des morts du monde reste a 15 % pres de celui du jeu ordinaire, et le nombre de guerres aussi.
+  e) SECTION 11 : les chaines de reponses (c) se cherchent d'abord entre voisins qui se disputent une terre. Si elles
+     restent rares apres reglage, le dire ; ne pas gonfler les nombres pour les obtenir.
+
+14. LE JOUEUR JOUE AVEC SES ARMES (apres le premier testeur neuf : « je regarde les armes arriver, je ne joue pas avec »)
+------------------------------------------------------------------------------------------------------------------------
+Toujours aucune carte « A ou B » et aucun choix de technique : le joueur change la SITUATION de ses gens.
+  a) SE PREPARER CONTRE UN PEUPLE (ordre « preparer » : un voisin que l'on connait, ou personne). Ses gens s'exercent contre CE
+     peuple-la : ils ont devant eux ses armes, ses protections et son mur TELS QU'ON LES A VUS (arsenal.connus). Ils cherchent la
+     ou ils perdraient. Un peuple jamais vu n'apprend rien : il faut l'approcher, commercer, ou s'accrocher avec lui.
+     L'effort est celui de « s'exercer » (et son cout). Une reponse utilisable demande deux a quatre ans, si le pays donne la
+     matiere et si l'idee a ete vue ; sinon le jeu DIT ce qui manque. Rien n'est promis. Le voisin, s'il est en contact, le voit
+     et s'en mefie (une petite perte de relation). L'IA s'en sert aussi : contre celui qu'elle craint, ou qu'elle veut prendre.
+  b) LA MATIERE QUI MANQUE : arsenal.manque(state, tribe) rend au plus deux lignes : la matiere, ce qu'elle changerait en nombre
+     (« des pointes qui passent 7 fois sur 10, au lieu de 4 »), et qui l'a parmi ceux que l'on connait. Le joueur echange, ou va la
+     chercher : le commerce et les terres du jeu, sans regle neuve.
+  c) LE NOMBRE QUI DIT OU L'ON EN EST : contre un peuple connu, « a nombre egal, vos gens gagnent N fois sur 10 », en rase
+     campagne et devant son mur. Le meme calcul que la bataille. C'est ce nombre que l'on voit monter en se preparant, et
+     descendre quand l'autre repond.
+
+
+15. QU'UN MUR PUISSE TOMBER (2026-12-28, apres deux testeurs neufs : « je veux qu'un mur puisse tomber »)
+------------------------------------------------------------------------------------------------------------------------
+Le jeu montrait des chances « a nombre egal », alors que c'est LE NOMBRE qui decide ; et un outil contre un mur comptait comme une
+part du peuple. Les regles qui en sortent :
+  a) UNE QUESTION, UN NOMBRE. « 27 des votres contre environ 97 : 0 fois sur 10 », avec les hommes que l'on peut vraiment envoyer
+     (arsenal_combat.face_a_face). « A nombre egal » se lit au survol. « Il faudrait environ N hommes » seulement si N les depasse.
+     Mesure sur 300 batailles : dit 0, 0 % de victoires ; 2, 22 % ; 5, 58 % ; 8, 91 %.
+  b) L'OUTIL SE COMPTE EN OUTILS : « il faut un belier et 6 hommes, ou 5 echelles, ou 17 torches ». A nombre egal contre des pieux :
+     42 % sans rien, 60 au feu, 69 a l'echelle, 74 au belier ; la sape n'y fait rien, et la fiche le dit.
+  c) UNE SEULE MESURE du mur pour celui qui se prepare et pour celui qui se bat (arsenal_nature.mur_ouvre). Deux mesures : un peuple
+     a passe trois ans a faire des pics de sape contre des pieux.
+  d) LE SIEGE est ouvert a tous dans l'essai : rester devant, un homme pour 18 metres de tour, et des vivres ; la faim ouvre les
+     portes apres six semaines ; une semaine donne 1 d'avantage. LES ASSIEGES SORTENT quand ils gagneraient, et la fiche de la troupe
+     dit d'avance : « s'ils sortent, 24 contre environ 30 : victoire 3 fois sur 10 ». Ceux dont on ravage les champs aussi.
+  e) UNE TROUPE DANS SON VILLAGE mange a son grenier.
+  f) CE QUI EST GRAVE S'ANNONCE, avec l'avant, l'apres et la cause : un mur releve, une arme neuve chez un voisin qui compte, une matiere
+     perdue. Sans cause sure, on ne dit rien.
+  g) LE FILET, LE COLLET, LES BOLAS : pour chasser seulement. Un peuple qui vit du filet n'a pas de tireurs a la guerre.
+  h) LES BONNES ET LES MAUVAISES ANNEES font partir et revenir les grosses betes : un peuple sans voisin change aussi.
+  i) CE QUI RESTE FAUX : L'IA s'installe devant des villages d'ou l'on peut sortir plus fort qu'elle, et y perd sa troupe. Sur 24
+     mondes : combats +19 % (+-17), morts +22 % (+-19) par rapport au jeu ordinaire ; la limite voulue etait 15 %. Trois essais de la
+     regle « tiendrait-elle contre la sortie ? » : la plus proche donne -23 % de combats et -22 % de morts (12 mondes). Pas garde.
+     Piste : l'IA qui renonce a ravager cherche une troupe a sa mesure au lieu de rentrer.
