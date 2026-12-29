@@ -19,7 +19,7 @@ import math
 import random
 from dataclasses import replace
 
-from src.kora import chiefs, diplo, goods, guerre, learning, tech, turning, villages
+from src.kora import chiefs, diplo, goods, guerre, learning, noms, tech, turning, villages
 from src.kora import inventer as iv
 from src.kora.gamestate import is_human, note
 from src.kora.gestes import GESTES, SOURCES, USAGES
@@ -171,12 +171,22 @@ def voisins_de(state, tribe) -> tuple:
     return tuple((state.tribes[t].savoir, f) for f, t in lot[:4])
 
 
+def ennemi_de(state, tribe):
+    """CONTRE QUI l'on s'arme : le plus fort de ceux qui nous font la guerre, sinon le voisin qui nous aime le moins (None : personne)."""
+    guerres = [t for t in guerre.wars_of(state, tribe.id) if state.tribes[t].savoir is not None]
+    if guerres:
+        return state.tribes[max(guerres, key=lambda t: (gens_de(state, t), -t))]
+    lot = [(diplo.relation(state, tribe.id, t), t) for t in sorted(state.diplo.neighbors.get(tribe.id, ())) if t in state.tribes and state.tribes[t].savoir is not None and not diplo.allied(state, tribe.id, t)]
+    return state.tribes[min(lot)[1]] if lot else None
+
+
 def contexte(state, tribe, direction: dict | None = None, voisins: bool = False) -> iv.Contexte:
     pays = pays_de(state, tribe)
     s = tribe.savoir
     d = direction or (s.direction if s is not None and s.direction else direction_de(state, tribe))
     g = max(20, gens_de(state, tribe.id))
-    return iv.Contexte(g, d, pays, iv.matieres_de(pays), voisins_de(state, tribe) if voisins else (), iv.vie_de(d, g))
+    autre = ennemi_de(state, tribe)
+    return iv.Contexte(g, d, pays, iv.matieres_de(pays), voisins_de(state, tribe) if voisins else (), iv.vie_de(d, g), contre=iv.en_face(autre.savoir) if autre is not None else {})
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -344,8 +354,8 @@ def semer(s: iv.Savoir, c: iv.Contexte, tid: str, date: int, maitrise: float = 1
 
 # Ce que rend un metier au premier jour, puis a l'an 60 (tools/essai_universel.py etalon : la mediane) : 0 et 1 du progres. Les aides se
 # multiplient, donc le progres se lit sur l'echelle des rapports (log).
-ETALON = {"chasser": (1.39, 21.5), "pecher": (1.19, 9.7), "cultiver": (1.48, 25.9), "elever": (1.23, 22.0), "garder": (1.34, 15.7), "vetir": (1.11, 12.5), "batir": (1.51, 18.2),
-          "porter": (1.22, 19.6), "frapper": (1.44, 21.3), "proteger": (0.87, 22.3), "echanger": (1.24, 30.0), "retenir": (1.23, 16.4), "accorder": (1.24, 24.3), "croire": (1.21, 32.4)}
+ETALON = {"chasser": (1.42, 8.8), "pecher": (1.19, 6.7), "cultiver": (1.52, 13.7), "elever": (1.24, 10.2), "garder": (1.34, 12.4), "vetir": (1.12, 6.1), "batir": (1.50, 13.4), "porter": (1.23, 12.0),
+          "frapper": (1.47, 11.2), "proteger": (0.88, 15.4), "echanger": (1.26, 17.7), "retenir": (1.23, 10.9), "accorder": (1.26, 14.7), "croire": (1.24, 17.9)}
 LOIN = 1.6  # au-dela de 1, le progres continue de moins en moins vite, jusque-la
 
 
@@ -516,7 +526,7 @@ def avancer(state, tribe) -> list:
     faits = iv.quinzaine(s, c, rng, date, elan)
     s.rend = {u: iv.force(s, c, u) for u in USAGES}
     for genre, x in faits:
-        if genre in ("nee", "facon", "refait"):
+        if genre in ("nee", "facon", "refait", "specialite"):
             x.effet = iv.change(s, c, x)
     if date % AN == 0:
         iv.elague(s)
@@ -528,18 +538,24 @@ def avancer(state, tribe) -> list:
     return faits
 
 
+def deja(s: iv.Savoir, x) -> bool:
+    """Ce peuple faisait-il deja cette chose-la, pour un autre metier ?"""
+    ch = iv.plat(x.chaine)
+    return any(y.n != x.n and y.ne <= x.ne and iv.plat(y.chaine)[: len(ch)] == ch for y in s.techniques + s.passees + [f for lot in s.facons.values() for f in lot.values()])
+
+
 def _dire(state, tribe, s, faits, marques) -> None:
     """Le journal : ce qui l'emporte (« reine ») et ce qui change un metier ; pas chaque essai."""
-    from src.kora import noms
-
     c = contexte(state, tribe)
     for genre, x in faits:
         if genre == "reine":
             note(state, LogKind.DECOUVERTE, f"{USAGES[x.usage].nom} : {noms.technique(x, s, c.matieres)} l'emporte. {noms.effet(x, c.matieres)}.", to=tribe.id)
-        elif genre == "facon":
+        elif genre == "facon" and not deja(s, x):  # la meme chose, dans un metier de plus : l'arbre le montre, le journal l'a deja dit
             note(state, LogKind.DECOUVERTE, f"Invention : {noms.facon(x, c.matieres)}. {noms.effet(x, c.matieres)}.", to=tribe.id)
         elif genre == "refait" and x.effet:
             note(state, LogKind.DECOUVERTE, f"{noms.generation(x)}. {noms.effet(x, c.matieres)}.", to=tribe.id)
+        elif genre == "specialite":
+            note(state, LogKind.DECOUVERTE, f"Un métier naît : {noms.specialite(x).replace('Les m', 'les m')}. {noms.effet(x, c.matieres)}.", to=tribe.id)
     for tid in marques:
         t = tech.TECHS[tid]
         if not t.turning:

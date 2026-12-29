@@ -8,10 +8,11 @@ plus joli selon la chose nommee : PLUS. Fonctions pures, sans hasard ; module de
 """
 from __future__ import annotations
 
+from copy import copy
 from typing import NamedTuple
 
 from src.kora.gestes import APRES, GESTES, GRANDEURS, SOURCES, USAGES
-from src.kora.inventer import Facon, Generation, Technique, rend
+from src.kora.inventer import Facon, Generation, Specialite, Technique, plat, rend
 
 LARGE, LARGE_FACON, LARGE_EFFET = 30, 36, 90
 
@@ -27,7 +28,7 @@ class Mot(NamedTuple):
     inf: str  # pour ..., sans ...
 
 
-# {betes} : boeufs, chevaux... ; {dur} : de silex... ; {metal} : de cuivre... ; {laine} : de laine, de lin ; {e} {s} : l'accord.
+# {troupeau} : boeufs, chevaux... ; {dur} : de silex... ; {metal} : de cuivre... ; {laine} : de laine, de lin ; {e} {s} : l'accord.
 _M = Mot
 MOTS = {
     "tailler": _M("la pierre taillée", "lames {dur}", "fp", "lame taillée", "taille une lame {dur}", "tailler la pierre"),
@@ -70,7 +71,7 @@ MOTS = {
     "moudre": _M("la farine", "farine", "F", "farine", "moud le grain en farine", "moudre le grain"),
     "engranger": _M("le grenier", "grain du grenier", "M", "grenier", "remplit un grenier", "remplir le grenier"),
     "lever": _M("le levier", "leviers", "mp", "levier", "soulève au levier", "soulever"),
-    "atteler": _M("l'attelage", "{betes} attelé{e}{s}", "b", "attelage", "attelle les bêtes", "atteler les bêtes"),
+    "atteler": _M("l'attelage", "{troupeau} attelé{e}{s}", "b", "attelage", "attelle les bêtes", "atteler les bêtes"),
     "corvee": _M("la corvée", "corvée", "f", "corvée", "tire tous ensemble", "la corvée"),
     "treuil": _M("le treuil", "treuils", "mp", "treuil", "tire au treuil", "tirer la corde"),
     "tourner": _M("la roue", "roue", "f", "roue", "fait tourner une roue", "faire tourner la roue"),
@@ -95,7 +96,7 @@ MOTS = {
     "greer": _M("la voile", "bateaux à voile", "mp", "voile", "avance à la voile", "avancer à la voile"),
     "gouverner": _M("le gouvernail", "bateaux à gouvernail", "mp", "gouvernail", "tient le cap avec un gouvernail", "tenir le cap"),
     "trainer": _M("le traîneau", "traîneaux", "mp", "traîneau", "tire un traîneau", "tirer le traîneau"),
-    "bater": _M("la bête à sacoches", "{betes} à sacoches", "b", "sacoches", "charge des sacoches sur les bêtes", "charger les bêtes"),
+    "bater": _M("la bête à sacoches", "{troupeau} à sacoches", "b", "sacoches", "charge des sacoches sur les bêtes", "charger les bêtes"),
     "rouler": _M("le chariot", "chariots", "mp", "roues", "met la charge sur des roues", "faire rouler le chariot"),
     "aplanir": _M("la route", "routes", "fp", "route", "aplanit une route", "faire la route"),
     "rail": _M("le chemin de fer", "wagons sur rails", "mp", "rails", "pose des rails", "poser les rails"),
@@ -111,11 +112,11 @@ MOTS = {
     "reposer": _M("le repos de la terre", "champ au repos", "m", "repos", "laisse le champ se reposer", "laisser reposer la terre"),
     "bon_jour": _M("le calendrier des semailles", "champ semé au bon jour", "m", "calendrier", "sème au bon jour", "trouver le bon jour"),
     "planter": _M("le verger", "verger", "m", "arbres", "plante des arbres à fruits", "planter des arbres"),
-    "suivre": _M("la marche avec les troupeaux", "{betes} suivi{e}{s}", "b", "marche", "suit les troupeaux", "suivre les troupeaux"),
-    "apprivoiser": _M("l'apprivoisement", "{betes} apprivoisé{e}{s}", "b", "dressage", "apprivoise les petits des bêtes", "apprivoiser les bêtes"),
-    "parquer": _M("l'enclos", "{betes} en enclos", "b", "enclos", "garde les bêtes dans un enclos", "garder dans l'enclos"),
-    "affourager": _M("le foin d'hiver", "{betes} au foin", "b", "foin", "nourrit les bêtes au foin l'hiver", "nourrir les bêtes"),
-    "choisir": _M("le choix des portées", "{betes} de race", "b", "choix des petits", "élève les petits des plus belles bêtes", "choisir les petits"),
+    "suivre": _M("la marche avec les troupeaux", "{troupeau} suivi{e}{s}", "b", "marche", "suit les troupeaux", "suivre les troupeaux"),
+    "apprivoiser": _M("l'apprivoisement", "{troupeau} apprivoisé{e}{s}", "b", "dressage", "apprivoise les petits des bêtes", "apprivoiser les bêtes"),
+    "parquer": _M("l'enclos", "{troupeau} en enclos", "b", "enclos", "garde les bêtes dans un enclos", "garder dans l'enclos"),
+    "affourager": _M("le foin d'hiver", "{troupeau} au foin", "b", "foin", "nourrit les bêtes au foin l'hiver", "nourrir les bêtes"),
+    "choisir": _M("le choix des portées", "{troupeau} de race", "b", "choix des petits", "élève les petits des plus belles bêtes", "choisir les petits"),
     "monter": _M("l'art de monter à cheval", "cavaliers", "mp", "cavaliers", "monte à cheval", "monter à cheval"),
     "pieux": _M("le mur de pieux", "murs de pieux", "mp", "pieux", "plante des pieux", "planter des pieux"),
     "fosse": _M("le fossé", "fossés", "mp", "fossé", "creuse un fossé", "creuser le fossé"),
@@ -271,7 +272,7 @@ assert all(u in USAGES and not set(x) - set(GESTES) for u, x in TETES.items())
 
 # LE COMPLEMENT, selon la sorte de chose que l'on nomme : {sorte: {geste: du plus long au plus court}}. Seuls ces gestes parlent d'eux-memes ;
 # les autres ne servent qu'a separer deux noms egaux (distingue).
-_PEINE = {"lever": ("au levier",), "atteler": ("avec des {betes}", "avec {betes}"), "corvee": ("par corvée",), "treuil": ("au treuil",), "vapeur": ("à la vapeur",), "moteur": ("au moteur",), "regler_seul": ("à la machine",)}
+_PEINE = {"lever": ("au levier",), "atteler": ("avec des {troupeau}", "avec {troupeau}"), "corvee": ("par corvée",), "treuil": ("au treuil",), "vapeur": ("à la vapeur",), "moteur": ("au moteur",), "regler_seul": ("à la machine",)}
 PLUS = {
     "pousse": {
         "bruler_champ": ("sur brûlis",), "labourer": ("avec {labour}", "et {labour}"), "arroser": ("avec irrigation", "et irrigation", "m:irrigué"), "fumer_terre": ("avec fumier", "et fumier"),
@@ -290,7 +291,7 @@ PLUS = {
         "pieux": ("sur pieux",), "terre_crue": ("de terre",), "dresser": ("de pierre",), "charpente": ("à charpente",), "briques": ("de briques",), "ajuster": ("de pierre ajustée",),
         "vouter": ("à voûte",), "tente": ("sous la tente",), "four": ("au four",), "charbon": ("au charbon",), "souffler": ("au soufflet",),
     },
-    "siege": {"vapeur": ("à vapeur",), "moteur": ("à moteur",), "lever": ("à levier",), "atteler": ("à {betes}",), "corvee": ("par corvée",), "treuil": ("à treuil",)},
+    "siege": {"vapeur": ("à vapeur",), "moteur": ("à moteur",), "lever": ("à levier",), "atteler": ("à {troupeau}",), "corvee": ("par corvée",), "treuil": ("à treuil",)},
     "signe": {
         "reciter": ("par cœur",), "marquer": ("gravé{e}{s}",), "peindre": ("peint{e}{s}",), "cordelettes": ("en nœuds",), "guetter_ciel": ("des astres",), "feux": ("par signaux",),
         "sceller": ("scellé{e}{s}",), "compter": ("et comptes",), "mesurer": ("et mesures",), "ecrire": ("écrit{e}{s}",), "imprimer": ("imprimé{e}{s}",),
@@ -473,7 +474,7 @@ def _dit(texte: str, genre: str, mat, ch=(), s=None) -> str:
     b, gb, _lait = _betes(mat, ch)
     if genre == "b":
         genre = gb
-    x = texte.replace("{betes}", b).replace("{dur}", _de(m.get("dur", (0, "pierre"))[1])).replace("{nu_metal}", _metal(mat, ch)).replace("{metal}", _de(_metal(mat, ch)))
+    x = texte.replace("{troupeau}", b).replace("{dur}", _de(m.get("dur", (0, "pierre"))[1])).replace("{nu_metal}", _metal(mat, ch)).replace("{metal}", _de(_metal(mat, ch)))
     x = x.replace("{laine}", _de(laine)).replace("{la_laine}", "la laine" if laine == "laine" else "le " + laine)
     x = x.replace("{labour}", "charrue" if _tire(s) else "labour")
     return x.replace("{e}", "e" if genre in ("f", "fp", "F") else "").replace("{s}", "s" if genre.endswith("p") else "")
@@ -793,8 +794,21 @@ def _nus(noms) -> str:
     return next((x for x in noms if len(x) <= LARGE), "") or noms[-1][:LARGE].rsplit(" ", 1)[0]
 
 
+def _ouvre(x):
+    """La meme chose, geste par geste : une specialite (« semer+labourer ») se nomme par ses gestes."""
+    avant = getattr(x, "avant", ())
+    if not any("+" in l for l in x.chaine + tuple(avant)):
+        return x
+    y = copy(x)
+    y.chaine = plat(x.chaine)
+    if avant:
+        y.avant = plat(avant)
+    return y
+
+
 def technique(t: Technique, s=None, matieres=None) -> str:
     """LE NOM D'UNE TECHNIQUE, 30 caracteres au plus : « Charrue à bœufs et fumier »."""
+    t = _ouvre(t)
     ch = t.chaine
     noms, g, dit = _tete(t.usage, ch, s, matieres)
     for l in _ordre(t):
@@ -858,6 +872,7 @@ def _cle(nom: str) -> frozenset:
 
 def distingue(techniques: list, s=None, matieres=None) -> list:
     """LES NOMS D'UNE LISTE affichee ensemble : deux noms egaux recoivent ce qui les separe."""
+    techniques = [_ouvre(t) for t in techniques]
     noms = [technique(t, s, matieres) for t in techniques]
     par: dict = {}
     for i, x in enumerate(noms):
@@ -915,6 +930,7 @@ def _moyen(f: Facon, mat) -> tuple:
 
 def facon(f: Facon, matieres=None) -> str:
     """LE NOM D'UNE FACON, 36 caracteres au plus : « Bœufs attelés à la charrue »."""
+    f = _ouvre(f)
     noms, meme = _moyen(f, matieres)
     mot = FACONS.get((f.hote, f.sorte, f.chaine[-1]))
     if mot:
@@ -1028,12 +1044,31 @@ def effet(x, matieres=None) -> str:
     """Une phrase : ce que les gens font autrement."""
     if isinstance(x, Generation):
         return _TRAITS[x.trait][2].rstrip(".")
+    if isinstance(x, Specialite):
+        m = x.geste.split("+")
+        a, b = (_on(_dit(MOTS[l].on, "m", matieres, (l,))) for l in (m[-2], m[-1]))
+        return f"Des gens ne vivent plus que de cela : {a}, puis {b}"
+    x = _ouvre(x)
     return _effet_facon(x, matieres) if isinstance(x, Facon) else _effet_technique(x, matieres)
+
+
+def _maitres(savoir: str) -> str:
+    """« le labour » : « du labour »."""
+    for a, b in (("le ", "du "), ("les ", "des ")):
+        if savoir.startswith(a):
+            return b + savoir[len(a):]
+    return "de " + savoir
+
+
+def specialite(x) -> str:
+    """« Les maîtres du labour et du fumier » : le nom d'un geste neuf dit d'ou il vient."""
+    m = (x if isinstance(x, str) else x.geste).split("+")
+    return f"Les maîtres {_maitres(MOTS[m[0]].savoir)} et {_maitres(MOTS[m[-1]].savoir)}"
 
 
 def geste(l: str) -> str:
     """Le savoir-faire, avec son article : « le labour »."""
-    return MOTS[l].savoir
+    return specialite(l).replace("Les m", "les m") if "+" in l else MOTS[l].savoir
 
 
 def grandeur(g: str) -> str:

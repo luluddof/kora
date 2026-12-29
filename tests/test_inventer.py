@@ -5,7 +5,7 @@ import random
 import pytest
 
 from src.kora import inventer as iv
-from src.kora.gestes import APRES, GESTES, SOURCES, USAGES
+from src.kora.gestes import APRES, CONTRE, GESTES, JAMAIS, PAS_POUR, SOURCES, USAGES
 from tools.essai_universel import AN, PLUS, TERRES, direction
 
 
@@ -39,20 +39,24 @@ def test_les_chaines_se_tiennent(mondes):
     for s, c, _f in mondes.values():
         for t in s.techniques:
             assert t.chaine[0] in SOURCES and len(t.chaine) <= iv.LONG + 1
-            assert len(set(t.chaine)) == len(t.chaine), t.chaine
+            ch = iv.plat(t.chaine)  # les specialites, geste par geste
+            assert len(set(ch)) == len(ch), ch
             assert iv.rend(t.chaine) in USAGES[t.usage].prend, t.chaine
             q = SOURCES[t.chaine[0]].sort
-            for l in t.chaine[1:]:
-                assert q in GESTES[l].prend, (t.chaine, l)
+            for l in ch[1:]:
+                assert q in GESTES[l].prend, (ch, l)
                 q = GESTES[l].rend
 
 
 def test_un_geste_ne_vient_pas_avant_ce_qu_il_demande(mondes):
     for s, _c, _f in mondes.values():
         for t in s.techniques:
-            for k, l in enumerate(t.chaine):
+            ch = iv.plat(t.chaine)
+            for k, l in enumerate(ch):
                 if l in APRES:
-                    assert set(APRES[l]) & set(t.chaine[:k]), (l, t.chaine)
+                    assert set(APRES[l]) & set(ch[:k]), (l, ch)
+                assert not set(JAMAIS.get(l, ())) & set(ch[:k]), (l, ch)
+            assert not set(ch) & PAS_POUR.get(t.usage, set()), (t.usage, ch)
 
 
 def test_les_parts_d_un_metier_font_un(mondes):
@@ -117,3 +121,43 @@ def test_plusieurs_generations_ouvrent_un_chemin():
     avant = iv.grandeurs(s)["fin"]
     s.refaits["polir"] = [iv.Generation(k, "polir", k + 1, "precis", "chasser", k) for k in range(1, 5)]
     assert iv.grandeurs(s)["fin"] > 1.3 * avant
+
+
+def test_des_gestes_naissent_pendant_la_partie(mondes):
+    """Une specialite : deux gestes que l'on fait toujours l'un apres l'autre. Son nom dit ses morceaux, et rien d'autre n'est a sauver."""
+    par = [set(s.specialites) for s, _c, _f in mondes.values()]
+    nees = set.union(*par)
+    assert len(nees) > 10
+    for l in nees:
+        m = l.split("+")
+        assert 2 <= len(m) <= iv.MORCEAUX and len(set(m)) == len(m) and all(x in GESTES for x in m)
+        assert all(GESTES[a].rend in GESTES[b].prend for a, b in zip(m, m[1:])), l
+        assert iv.rend((l,)) == GESTES[m[-1]].rend
+    assert len(nees) > 1.8 * max(map(len, par))  # chacun a les siennes
+
+
+def test_les_nombres_ne_s_envolent_pas():
+    """Les aides s'aident en rond : sans borne, ce que rend un metier atteignait dix puissance 39 en 120 ans."""
+    s, c, _f = vie("fleuve", "paysans", 8, 120, 300, 1500)
+    assert max(iv.force(s, c, u) for u in USAGES) < 80
+
+
+def test_la_vie_dit_ce_qui_vaut_la_peine_pas_combien_on_produit():
+    for d in ("guerriers", "paysans", "pasteurs"):
+        vie = iv.vie_de(direction(d, frozenset(TERRES["steppe"])), 300)
+        assert abs(sum(iv.convient(l, vie) for l in GESTES) / len(GESTES) - 1.0) < 1e-9
+
+
+def test_on_s_arme_contre_quelqu_un(mondes):
+    """Une muraille en face, et les machines valent plus ; des guerriers en metal, et la fleche vaut moins."""
+    s, _c, _f = next(iter(mondes.values()))
+    t = iv.reine(s, "proteger")
+    face = iv.en_face(s)
+    assert ("frapper" in face) == (iv.rend(t.chaine) in CONTRE["frapper"])
+    assert all(q in USAGES[u].prend for u, d in CONTRE.items() for x in d.values() for q in x)
+
+
+def test_changer_de_vie_se_voit():
+    s, c, _f = vie("fleuve", "paysans", 4, 20)
+    assert iv.mue(s, c) < 0.1
+    assert iv.mue(s, c._replace(vie=iv.vie_de(direction("guerriers", c.pays), 600))) > 0.5

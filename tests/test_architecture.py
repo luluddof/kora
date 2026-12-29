@@ -15,7 +15,7 @@ import typing
 
 import pytest
 
-from src.kora import records, screens, systems, tech
+from src.kora import inventer, records, screens, systems, tech
 from src.kora.places import Site, VillageData
 from src.kora.types import Band, Hex, Order, OrderKind, Person, Tribe
 
@@ -143,6 +143,8 @@ def _sample(hint, i: int):
         return f"x{i}"
     if hint is typing.Any:
         return 3
+    if hint is inventer.Savoir:
+        return inventer.Savoir(suivant=5 + i, maitrise={"tailler": 1.5}, coutume={"mobile": 0.25})
     if hint is Hex:
         return Hex(4, i)
     if hint is Order:
@@ -192,7 +194,8 @@ def _mutables(obj, seen=None):
             out += _mutables(v, seen)
     elif dataclasses.is_dataclass(obj) and not isinstance(obj, type):
         for f in dataclasses.fields(obj):
-            out += _mutables(getattr(obj, f.name), seen)
+            if not (f.metadata or {}).get("fige"):  # jamais modifie sur place, remplace en entier : la copie peut le partager
+                out += _mutables(getattr(obj, f.name), seen)
     return out
 
 
