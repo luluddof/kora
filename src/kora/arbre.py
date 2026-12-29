@@ -516,7 +516,7 @@ def avancer(state, tribe) -> list:
     faits = iv.quinzaine(s, c, rng, date, elan)
     s.rend = {u: iv.force(s, c, u) for u in USAGES}
     for genre, x in faits:
-        if genre in ("nee", "facon"):
+        if genre in ("nee", "facon", "refait"):
             x.effet = iv.change(s, c, x)
     if date % AN == 0:
         iv.elague(s)
