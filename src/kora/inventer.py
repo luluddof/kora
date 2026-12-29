@@ -1435,10 +1435,16 @@ def elague(s: Savoir) -> None:
 
 # Une invention se sauve en rang, sans repeter ses mots ; la sauvegarde dit UNE fois l'ordre de ces mots (« champs ») : une version qui en ajoute ou en
 # retire un relit les vieilles parties. (2026-12-29 : un champ retire, et tout l'arbre du monde disparaissait sans un mot.)
-_T = ("n", "usage", "chaine", "parent", "ne", "d_ou", "quoi", "venu", "part", "pic", "gen", "morte", "jouet", "effet", "nom", "dit", "ici")
-_F = ("n", "hote", "sorte", "chaine", "avant", "usage", "ne", "d_ou", "quoi", "venu", "part", "gen", "fin", "effet", "nom", "dit", "ici", "sur")
-_R = ("n", "geste", "gen", "trait", "usage", "ne", "sur", "d_ou", "effet")
-_S = ("n", "geste", "usage", "ne", "sur", "d_ou", "effet")
+def _tous(cls, *noms) -> tuple:
+    """TOUS les champs, dans cet ordre, et a la suite ceux que l'on aurait oublies (2026-12-30 : une partie rouverte ne savait plus pourquoi on avait
+    laisse une chose, Facon.laisse manquait ici)."""
+    return (*noms, *(k for k in cls.__dataclass_fields__ if k not in noms))
+
+
+_T = _tous(Technique, "n", "usage", "chaine", "parent", "ne", "d_ou", "quoi", "venu", "part", "pic", "gen", "morte", "jouet", "effet", "nom", "dit", "ici")
+_F = _tous(Facon, "n", "hote", "sorte", "chaine", "avant", "usage", "ne", "d_ou", "quoi", "venu", "part", "gen", "fin", "effet", "nom", "dit", "ici", "sur")
+_R = _tous(Generation, "n", "geste", "gen", "trait", "usage", "ne", "sur", "d_ou", "effet")
+_S = _tous(Specialite, "n", "geste", "usage", "ne", "sur", "d_ou", "effet")
 _D = ("maitrise", "mains", "apport", "appris", "direction", "avant", "rend", "hier", "acquis", "coutume", "voulu", "prets", "juges")
 
 

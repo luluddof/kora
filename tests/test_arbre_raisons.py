@@ -105,3 +105,12 @@ def test_les_semaines_en_cote_disent_la_case():
     t = st.tribes[1]
     cond = next(c for c in tech.TECHS["pirogue"].conds if c.kind == "weeks")
     assert "case Côte" in learning.cond_progress(st, t, cond, False)[2]
+
+
+def test_une_partie_rouverte_sait_encore_pourquoi(jouee):
+    """Un champ ajoute et oublie de la sauvegarde : l'ecran disait la raison, puis ne la disait plus, une fois la partie rouverte."""
+    s = iv.copie(jouee.tribes[1].savoir)
+    s.passees.append(iv.Facon(8001, "tailler", "bete", ("*main", "lancer"), usage="frapper", ne=1, fin=9, effet=(("frapper", 7),), nom="Cavalerie", laisse="-mobile"))
+    assert iv.de_json(iv.en_json(s)) == s
+    for cls, noms in ((iv.Technique, iv._T), (iv.Facon, iv._F), (iv.Generation, iv._R), (iv.Specialite, iv._S)):
+        assert set(noms) == set(cls.__dataclass_fields__), cls
