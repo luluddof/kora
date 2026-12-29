@@ -16,7 +16,7 @@ from __future__ import annotations
 import pygame
 
 from src.kora import fenetres, francais
-from src.kora import diplo, goods, learning, theme
+from src.kora import diplo, goods, learning, tech, theme
 from src.kora.look import country_color
 from src.kora.layout import HUD_HEIGHT, backdrop_rect
 from src.kora.render_tech import BAD, GOLD, GOLD_DEEP, GOLD_DIM, GOOD, INK, NOTE, SOFT, _button, _fit
@@ -347,9 +347,9 @@ def _draw_new(r, state, lay, ui, partners, cands, head_font, tips, mx, my) -> No
     x, y, w, h = lay["right"]
     _section(r, x, y, w, "OUVRIR UNE ROUTE")
     if not partners:
-        hint = "Il faut un accord commercial (Peuples [P], il faut Échanges lointains) avec un peuple qui a un village."
+        hint = "Il faut un accord commercial (Peuples [P]) avec un peuple qui a un village."
         if not tech.bonuses(state.tribes[state.viewer]).commerce:
-            hint = "Il faut connaître Échanges lointains pour conclure des accords commerciaux."
+            hint = f"{learning.il_faut(state, 'echanges')}, pour conclure des accords commerciaux."
         yy = y + 26
         yy += 16 * len(theme.lines(screen, hint, r.tiny, NOTE, (x, yy), w, 3, 16))
     else:

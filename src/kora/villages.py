@@ -1444,7 +1444,7 @@ def found_preview(state, band_id: int) -> dict:
     if world.terrain(center) is _T.VALLEE:
         risks.append("Vallée : les crues du printemps peuvent noyer les champs")
     if forest and not _bonus(state, band.tribe_id).clearing:
-        risks.append(f"{francais.nombre(forest, 'lieu')} de forêt à défricher (il faut Haches polies)")
+        risks.append(f"{francais.nombre(forest, 'lieu')} de forêt à défricher (il faut {systems.fn('learning.nom_exige')(state, 'haches')})")
     foes = {
         b.tribe_id
         for b in state.bands.values()

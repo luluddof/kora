@@ -26,7 +26,7 @@ from __future__ import annotations
 import pygame
 
 from src.kora import francais
-from src.kora import batiments, fenetres, learning, places, tech, theme, villages
+from src.kora import batiments, fenetres, learning, places, theme, villages
 from src.kora.theme import C
 from src.kora.gamestate import shown_between_weeks
 
@@ -471,7 +471,3 @@ def _detail(r, state, site, band, lay, pick: str, ui) -> None:
     armed = confirm is not None and confirm[0] == pick
     no = batiments.demolish_block(state, site, pick)
     theme.button(s, lay["demo"], "Confirmer ?" if armed else "Démolir un niveau", "second", on=not no, hover=not no and _hover(lay["demo"]), active=armed)
-
-
-def tech_name(tid: str) -> str:
-    return tech.TECHS[tid].name if tid in tech.TECHS else tid
