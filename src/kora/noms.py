@@ -149,6 +149,13 @@ MOTS = {
     "peser": _M("le paiement au poids", "paiement au poids", "m", "métal pesé", "pèse le métal pour payer", "peser le métal"),
     "tirer_sort": _M("le tour de rôle", "tour de rôle", "m", "tour de rôle", "chacun commande à son tour", "changer de chef"),
     "loi": _M("la loi", "loi", "f", "loi", "suit la même loi pour tous", "faire la loi"),
+    "adopter": _M("l'étranger adopté", "étrangers adoptés", "mp", "parents adoptés", "fait de l'étranger un parent", "adopter l'étranger"),
+    "juger": _M("le conseil des anciens", "conseil des anciens", "m", "conseil", "laisse les anciens juger les querelles", "juger les querelles"),
+    "heriter": _M("la charge héritée", "charges héritées", "fp", "lignée", "passe la charge de parent à enfant", "hériter d'une charge"),
+    "sacrer": _M("le chef sacré", "chef sacré", "m", "chef sacré", "écoute un chef qui parle au nom du ciel", "sacrer un chef"),
+    "confrerie": _M("la confrérie", "confréries", "fp", "confrérie", "s'entraide entre gens du même métier", "s'entraider"),
+    "solder": _M("le serviteur nourri", "serviteurs nourris", "mp", "serviteurs", "nourrit ceux qui servent", "nourrir ceux qui servent"),
+    "voter": _M("l'assemblée qui décide", "assemblée qui décide", "f", "assemblée", "décide tous ensemble", "décider ensemble"),
     "ambre": _M("l'électricité", "électricité", "F", "électricité", "tire de l'électricité d'un aimant qui tourne", "faire de l'électricité"),
     "moteur": _M("le moteur électrique", "moteurs électriques", "mp", "moteur", "fait tourner un moteur électrique", "faire tourner le moteur"),
     "fil_parlant": _M("le téléphone", "téléphones", "mp", "téléphone", "se parle au loin par un fil", "se parler au loin"),
@@ -168,7 +175,7 @@ MOTS_SOURCES = {
     "*bras": ("bras", "mp", "la force des bras", "des bras", "à bras"),
     "*main": ("mains", "fp", "les mains", "des mains", "à la main"),
     "*voix": ("voix", "fp", "la voix", "de la voix", "de vive voix"),
-    "*feu": ("feu de bois", "m", "un feu de bois", "d'un feu de bois", "au feu de bois"),
+    "*feu": ("feu", "m", "un feu", "d'un feu", "au feu"),
     "*soleil": ("soleil", "m", "le soleil", "du soleil", "au soleil"),
     "*gibier": ("bêtes sauvages", "fp", "des bêtes sauvages", "des bêtes sauvages", "de bêtes sauvages"),
     "*sol": ("terre", "f", "la terre", "de la terre", "en pleine terre"),
@@ -236,11 +243,15 @@ TETES = {
         "jurer": ("m", "Serment de défense"), "chanter": ("mp", "Chants de garde"), "festoyer": ("m", "Festin des gardes"), "donner_betes": ("fp", "Bêtes données aux gardes"),
         "rassembler": ("f", "Place où l'on se replie", "Place de repli"), "garder_feu": ("m", "Feu de garde"), "ranger": ("f", "Garde par groupes"), "part_due": ("f", "Garde obligatoire"),
         "peser": ("mp", "Gardes payés en métal"), "tirer_sort": ("f", "Garde à tour de rôle"), "loi": ("f", "Loi de défense"),
+        "adopter": ("mp", "Frères de garde"), "juger": ("f", "Paix des anciens"), "heriter": ("fp", "Familles de gardes"), "sacrer": ("f", "Garde sacrée"), "confrerie": ("f", "Confrérie de gardes"),
+        "solder": ("mp", "Gardes nourris par tous", "Gardes nourris"), "voter": ("f", "Garde voulue par tous", "Garde de tous"),
     },
     "echanger": {
         "jurer": ("m", "Troc sur parole"), "chanter": ("m", "Marché avec chants"), "festoyer": ("m", "Festin de marché"), "donner_betes": ("mp", "Échange de bêtes"),
         "rassembler": ("f", "Place du marché"), "garder_feu": ("m", "Feu du marché"), "ranger": ("mp", "Marchands par groupes", "Marchands groupés"), "part_due": ("f", "Taxe du marché"),
         "peser": ("m", "Paiement en métal pesé"), "tirer_sort": ("m", "Marché à tour de rôle"), "loi": ("f", "Loi du marché"),
+        "adopter": ("mp", "Parents chez les voisins"), "juger": ("mp", "Juges du marché"), "heriter": ("fp", "Familles de marchands"), "sacrer": ("m", "Marché sacré"),
+        "confrerie": ("f", "Confrérie de marchands"), "solder": ("mp", "Marchands du chef"), "voter": ("mp", "Prix fixés ensemble"),
         "reciter": ("mp", "Messages par cœur"), "marquer": ("fp", "Marques de marchand"), "peindre": ("fp", "Enseignes peintes"), "cordelettes": ("fp", "Dettes en nœuds"),
         "feux": ("mp", "Signaux aux marchands"), "guetter_ciel": ("fp", "Foires à date fixe"), "compter": ("mp", "Comptes de marchand"), "sceller": ("m", "Sceau de marchand"),
         "ecrire": ("mp", "Contrats écrits"), "mesurer": ("fp", "Mesures de marchand"), "imprimer": ("mp", "Billets imprimés"),
@@ -255,11 +266,15 @@ TETES = {
         "jurer": ("m", "Serment"), "chanter": ("mp", "Chants de l'assemblée"), "festoyer": ("m", "Festin commun"), "donner_betes": ("mp", "Dons de bêtes"),
         "rassembler": ("f", "Place de l'assemblée"), "garder_feu": ("m", "Feu commun"), "ranger": ("mp", "Chefs de groupe"), "part_due": ("m", "Impôt commun"),
         "peser": ("fp", "Amendes en métal pesé"), "tirer_sort": ("mp", "Chefs à tour de rôle"), "loi": ("f", "Loi pour tous"),
+        "adopter": ("mp", "Étrangers adoptés"), "juger": ("m", "Conseil des anciens"), "heriter": ("f", "Lignée de chefs"), "sacrer": ("m", "Chef sacré"), "confrerie": ("fp", "Confréries de métier", "Confréries"),
+        "solder": ("mp", "Serviteurs du chef"), "voter": ("f", "Assemblée de tous"),
     },
     "croire": {
         "jurer": ("m", "Serment sacré"), "chanter": ("mp", "Chants sacrés"), "festoyer": ("m", "Festin sacré"), "donner_betes": ("f", "Offrande de bêtes"),
         "rassembler": ("f", "Place de prière"), "garder_feu": ("m", "Feu sacré"), "ranger": ("m", "Chef des prêtres"), "part_due": ("f", "Offrande obligatoire", "Offrande due"),
         "peser": ("f", "Offrande de métal pesé"), "tirer_sort": ("mp", "Prêtres à tour de rôle"), "loi": ("f", "Loi sacrée"),
+        "adopter": ("mp", "Ancêtres communs"), "juger": ("m", "Jugement sacré"), "heriter": ("f", "Lignée de prêtres"), "sacrer": ("m", "Grand prêtre"), "confrerie": ("f", "Confrérie de prière"),
+        "solder": ("mp", "Prêtres nourris par tous", "Prêtres nourris"), "voter": ("fp", "Fêtes voulues par tous", "Fêtes de tous"),
         "pieux": ("m", "Cercle de pieux sacré"), "fosse": ("m", "Fossé sacré"), "terre_crue": ("m", "Autel de terre"), "dresser": ("fp", "Pierres sacrées"),
         "charpente": ("m", "Temple de bois"), "briques": ("m", "Temple de briques"), "ajuster": ("m", "Temple de pierre"), "vouter": ("m", "Temple à voûte"),
         "reciter": ("fp", "Prières par cœur"), "marquer": ("mp", "Signes sacrés gravés"), "peindre": ("fp", "Peintures sacrées"), "cordelettes": ("fp", "Cordes à prières"),
@@ -281,7 +296,8 @@ PLUS = {
     "accord": {
         "loi": ("selon la loi", "et loi"), "part_due": ("avec impôt", "et impôt"), "ranger": ("par groupes",), "tirer_sort": ("à tour de rôle",), "jurer": ("sur serment", "et serment"),
         "chanter": ("avec chants", "et chants"), "festoyer": ("avec festin", "et festin"), "donner_betes": ("et don de bêtes", "et dons"), "rassembler": ("sur la place",),
-        "garder_feu": ("autour du feu",), "peser": ("en métal pesé",),
+        "garder_feu": ("autour du feu",), "peser": ("en métal pesé",), "adopter": ("entre parents",), "juger": ("et conseil",), "heriter": ("avec une lignée", "et lignée"), "sacrer": ("au nom du ciel",),
+        "confrerie": ("et confréries",), "solder": ("et serviteurs",), "voter": ("et assemblée",),
     },
     "ouvrage": {
         **_PEINE, "pieux": ("sur pieux",), "fosse": ("et fossé",), "terre_crue": ("et murs de terre", "et terre"), "dresser": ("et murs de pierre", "et pierre"), "briques": ("et briques",),
@@ -321,6 +337,7 @@ REMARQUE = {
     "labourer": 3.0, "arroser": 3.4, "fumer_terre": 1.6, "bruler_champ": 2.4, "trier": 1.2, "reposer": 2.0, "bon_jour": 1.8, "planter": 3.0, "semer": 0.0,
     "suivre": 0.0, "apprivoiser": 1.0, "parquer": 1.4, "affourager": 1.2, "choisir": 2.0, "monter": 3.0,
     "jurer": 0.8, "chanter": 0.8, "festoyer": 2.0, "donner_betes": 1.2, "rassembler": 1.6, "garder_feu": 1.8, "ranger": 1.5, "part_due": 1.8, "tirer_sort": 1.7,
+    "adopter": 1.6, "juger": 1.8, "heriter": 1.9, "sacrer": 2.2, "confrerie": 2.0, "solder": 2.2, "voter": 2.3,
     "corvee": 1.6, "atteler": 2.4, "treuil": 2.6, "lever": 1.0, "pieux": 1.2, "fosse": 1.0, "dresser": 1.4, "tente": 0.6, "terre_crue": 1.2,
     "reciter": 1.4, "marquer": 1.6, "peindre": 1.6, "cordelettes": 1.6, "guetter_ciel": 1.8, "feux": 1.5,
 }
@@ -354,7 +371,11 @@ FACONS.update({
     ("fouler", "force", "*bras"): "Feutre foulé à bras", ("fouler", "force", "corvee"): "Feutre foulé en corvée", ("batir", "force", "*bras"): "Chantier à bras", ("batir", "force", "lever"): "Chantier aux leviers",
     ("batir", "force", "corvee"): "Chantier en corvée", ("echanger", "charroi", "aplanir"): "Routes du marché", ("proteger", "flot", "barrer"): "Douves derrière une digue",
     ("frapper", "signe", "feux"): "Signaux de guerre", ("proteger", "signe", "feux"): "Signaux d'alarme", ("chasser", "signe", "feux"): "Signaux de chasse", ("porter", "signe", "feux"): "Signaux sur les chemins",
-    ("elever", "accord", "donner_betes"): "Bergers payés en bêtes", ("rassembler", "signe", "feux"): "Signaux d'assemblée", ("retenir", "signe", "feux"): "Signaux de loin",
+    ("elever", "accord", "donner_betes"): "Bergers payés en bêtes", ("elever", "accord", "solder"): "Bergers payés en vivres", ("elever", "accord", "heriter"): "Familles de bergers",
+    ("elever", "accord", "confrerie"): "Confrérie de bergers", ("frapper", "accord", "solder"): "Guerriers nourris par tous", ("frapper", "accord", "heriter"): "Familles de guerriers",
+    ("frapper", "accord", "confrerie"): "Confréries de guerriers", ("frapper", "accord", "sacrer"): "Guerre au nom du ciel", ("frapper", "accord", "adopter"): "Frères de guerre",
+    ("proteger", "accord", "adopter"): "Frères de garde", ("proteger", "accord", "heriter"): "Familles de gardes", ("proteger", "accord", "confrerie"): "Confrérie de gardes",
+    ("retenir", "accord", "heriter"): "Savoir de parent à enfant", ("retenir", "accord", "confrerie"): "Secrets de confrérie", ("cultiver", "accord", "adopter"): "Champs partagés entre parents", ("rassembler", "signe", "feux"): "Signaux d'assemblée", ("retenir", "signe", "feux"): "Signaux de loin",
 })
 # LE NOM D'UNE PLACE, dit comme on parle : {(hote, sorte): tournure} ; {Nom} et {nom} : le moyen, au pluriel le plus souvent.
 NOM_PLACE = {
@@ -374,7 +395,8 @@ NOM_PLACE = {
 ENSEMBLE = {"chasser": "Grande chasse", "cultiver": "Travail des champs", "elever": "Garde des bêtes", "frapper": "Service de guerre", "proteger": "Garde", "retenir": "Enseignement", "dresser": "Levée des pierres"}
 ENTENTE = {
     "jurer": "sous serment", "chanter": "en chantant", "festoyer": "avec festin", "donner_betes": "payé{e} en bêtes", "rassembler": "en commun", "garder_feu": "autour du feu", "ranger": "par groupes", "part_due": "obligatoire",
-    "peser": "payé{e} en métal", "tirer_sort": "à tour de rôle", "loi": "selon la loi",
+    "peser": "payé{e} en métal", "tirer_sort": "à tour de rôle", "loi": "selon la loi", "adopter": "entre parents", "juger": "selon les anciens", "heriter": "de parent à enfant", "sacrer": "au nom du ciel",
+    "confrerie": "en confrérie", "solder": "payé{e} en vivres", "voter": "décidé{e} ensemble",
 }
 # CE QUE L'ON RETIENT : « Mémoire des dettes », « Compte du gibier », « Registre des offrandes ».
 RETENU = {
@@ -388,7 +410,9 @@ assert not {l for l, _q in NOM_PLACE} - set(MOTS) - set(MOTS_USAGES) and not (se
 COMMENT = {
     "jurer": "après avoir prêté serment", "chanter": "en chantant ensemble", "festoyer": "après un festin", "donner_betes": "en se donnant des bêtes", "rassembler": "en se réunissant sur la place",
     "garder_feu": "autour d'un feu toujours allumé", "ranger": "par groupes avec un chef", "part_due": "grâce à la part que chacun doit", "peser": "en payant au poids du métal",
-    "tirer_sort": "en commandant à tour de rôle", "loi": "selon une même loi",
+    "tirer_sort": "en commandant à tour de rôle", "loi": "selon une même loi", "adopter": "en faisant de l'étranger un parent", "juger": "en écoutant le conseil des anciens",
+    "heriter": "avec une charge qui passe de parent à enfant", "sacrer": "derrière un chef qui parle au nom du ciel", "confrerie": "entre gens du même métier",
+    "solder": "en nourrissant ceux qui servent", "voter": "en décidant tous ensemble",
 }
 COMMENT.update({"corvee": "tous ensemble, à la corvée", "guetter_ciel": "en lisant le ciel", "reciter": "grâce aux récits appris par cœur"})
 # CE QUE FAIT L'HOTE, dans la phrase d'une facon, quand la phrase de MOTS dit deja un moyen.

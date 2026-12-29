@@ -430,6 +430,12 @@ def aide(s: Savoir, c: Contexte, hote: str) -> float:
     return v
 
 
+def _porte(s: Savoir, c: Contexte, l: str) -> float:
+    """CE QU'AJOUTE UN GESTE, avec ses aides. Un geste qui ne va pas a la vie que l'on mene tire peu de ses aides : sans cela, un peuple de guerriers
+    gardait le conseil des anciens pour ses beaux comptes (2026-12-29)."""
+    return _seul(s, c, l) + aide(s, c, l) * (1.0 if l in _MORCEAUX else min(1.0, convient(l, c.vie)))
+
+
 def peine(s: Savoir, gestes, h: float) -> float:
     """TENIR CES GESTES : presque rien s'ils sont deja dans les mains de tous, cher s'il faut les entretenir pour cela seul."""
     return sum(LOURD + PEINE / (1.0 + max(h, s.mains.get(l, 0.0)) / (MAINS * monde(s, l))) for l in gestes)
@@ -527,7 +533,7 @@ def pratiquer(s: Savoir, c: Contexte) -> None:
             s.refaits.pop(l, None)  # ce que l'on ne fait plus se perd, ses generations avec
             if s.specialites.pop(l, None):
                 _defait(s, l)
-    neuf = {l: _seul(s, c, l) + aide(s, c, l) for l in s.maitrise}
+    neuf = {l: _porte(s, c, l) for l in s.maitrise}
     s.apport = neuf
 
 
@@ -662,7 +668,7 @@ def _refaire(s: Savoir, c: Contexte, rng, par: dict, date: int, l: str = "", tra
     x = Generation(_n(s), l, len(deja) + 2, trait, usage, date, n, d_ou)
     s.refaits[l] = deja + [x]
     if l in s.apport:
-        s.apport[l] = _seul(s, c, l) + aide(s, c, l)
+        s.apport[l] = _porte(s, c, l)
     return "refait", x
 
 
@@ -1181,7 +1187,7 @@ def change(s: Savoir, c: Contexte, x) -> tuple:
             else:
                 del z.facons[x.hote][x.sorte]
         for _ in range(2):
-            z.apport = {l: _seul(z, c, l) + aide(z, c, l) for l in z.maitrise}
+            z.apport = {l: _porte(z, c, l) for l in z.maitrise}
         return {u: force(z, c, u) for u in USAGES if c.direction.get(u, 0.0) > 0}
     a, b = rend_tout(False), rend_tout(True)
     lot = [(u, round(100.0 * (b[u] / a[u] - 1.0))) for u in b if a.get(u, 0.0) > 0]

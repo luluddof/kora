@@ -32,7 +32,7 @@ SOURCES = {
     "*bras": Source("force", 1.0, "", "les bras"),
     "*main": Source("adresse", 1.0, "", "la main"),
     "*voix": Source("parole", 1.0, "", "la voix"),
-    "*feu": Source("chaud", 1.0, "bois", "le feu"),
+    "*feu": Source("chaud", 1.0, "", "le feu"),  # partout (la steppe brule la bouse seche) ; c'est le charbon qui veut du bois
     "*soleil": Source("chaud", 0.7, "sec", "le soleil"),
     "*gibier": Source("sauvage", 1.0, "gibier", "les bêtes sauvages"),
     "*sol": Source("sol", 1.0, "terre", "la terre"),
@@ -193,7 +193,15 @@ GESTES = {
     "part_due": G("accord", "accord", 0.4, {"signe": 0.45, "vivres": 0.2}, {"nombre": 1.4}, {"nombre": 3.2}, "", "chacun doit sa part", "signe"),
     "peser": G("metal", "accord", 0.6, {"signe": 0.4}, {"memoire": 2.0}, {"nombre": 3.0, "memoire": 2.8}, "", "on le pèse pour payer", "signe"),
     "tirer_sort": G("accord", "accord", 0.6, {}, {"nombre": 1.4}, {"nombre": 3.0}, "", "chacun commande à son tour"),
-    "loi": G("accord", "accord", 0.6, {"signe": 0.5}, {"memoire": 3.4, "nombre": 2.4}, {"nombre": 4.4}, "", "la règle est la même pour tous", "signe"),
+    "loi": G("accord", "accord", 0.5, {"signe": 0.4}, {"memoire": 3.4, "nombre": 2.4}, {"nombre": 4.4}, "", "la règle est la même pour tous", "signe"),
+    # D'autres facons de vivre ensemble (2026-12-29) : sans elles, tous finissaient a 600 habitants avec « la loi et l'impot ».
+    "adopter": G("parole|accord", "accord", 0.5, {"vivres": 0.2}, {}, {"nombre": 2.0}, "", "l'étranger devient un parent"),
+    "juger": G("parole|accord", "accord", 0.6, {"signe": 0.35}, {"memoire": 1.4}, {"nombre": 2.8, "memoire": 1.8}, "", "les anciens jugent les querelles", "signe"),
+    "heriter": G("accord", "accord", 0.6, {"signe": 0.2}, {"nombre": 1.4}, {"nombre": 3.0}, "", "la charge passe de parent à enfant"),
+    "sacrer": G("accord", "accord", 0.7, {"signe": 0.3, "ouvrage": 0.2}, {"nombre": 1.6}, {"nombre": 3.4}, "", "un chef parle au nom du ciel"),
+    "confrerie": G("accord", "accord", 0.6, {"vivres": 0.2, "signe": 0.2}, {"nombre": 1.8}, {"nombre": 3.6}, "", "ceux du même métier s'entraident"),
+    "solder": G("accord", "accord", 0.7, {"metal": 0.35, "vivres": 0.3}, {"nombre": 2.2}, {"nombre": 4.0}, "", "on nourrit ceux qui servent"),
+    "voter": G("accord", "accord", 0.7, {"signe": 0.35}, {"nombre": 2.0, "memoire": 2.0}, {"nombre": 4.0}, "", "tous décident ensemble"),
     # --- plus tard : les memes regles, plus loin
     "ambre": G("tour", "ambre", 1.2, {"metal": 0.4}, {"fin": 4.8, "dur": 4.0}, {"fin": 6.0}, "fusible", "le fil de cuivre s'éveille près de l'aimant", "metal"),
     "moteur": G("ambre", "tour", 1.0, {"metal": 0.3}, {"fin": 5.6}, {"fort": 8.0}, "fusible", "il fait tourner sans feu"),
@@ -277,8 +285,10 @@ APRES = {
 }
 # CE QUI NE VIENT JAMAIS APRES (la fumee ne parle pas mieux au sortir d'un four), et CE QUI NE SERT PAS A CELA.
 _FOYER = ("four", "charbon", "souffler", "roche_noire")
-JAMAIS = {"feux": _FOYER, "garder_feu": _FOYER, "brandon": _FOYER}
-PAS_POUR = {"pecher": {"brandon", "contrepoids"}, "croire": {"fosse", "pieux"}, "chasser": {"brandon"}, "vetir": {"corvee"}, "retenir": {"fosse", "pieux", "tente"}, "porter": {"fosse"},
+JAMAIS = {"feux": _FOYER, "garder_feu": _FOYER, "brandon": _FOYER,
+          # on commande a son tour, ou de parent a enfant ; tous decident, ou un seul parle pour le ciel
+          "heriter": ("tirer_sort", "voter"), "tirer_sort": ("heriter", "sacrer"), "voter": ("heriter", "sacrer"), "sacrer": ("voter", "tirer_sort")}
+PAS_POUR = {"pecher": {"brandon", "contrepoids"}, "croire": {"fosse", "pieux"}, "chasser": {"brandon", "sacrer", "solder"}, "vetir": {"corvee"}, "retenir": {"fosse", "pieux", "tente"}, "porter": {"fosse"},
             "contrepoids": {"vouter", "briques", "fosse", "terre_crue", "ajuster", "dresser"}, "mesurer": {"fosse"}, "labourer": {"treuil"}, "fosse": {"loi"}}
 # CE QUI NE SERT A CELA QU'AVEC CECI : a la guerre, une bete porte, tire ou se monte.
 SEULEMENT = {("frapper", "bete"): {"monter", "atteler", "bater"}}
@@ -306,7 +316,7 @@ CONTRE = {
 # qu'a qui reste). Cinq penchants, de -1 a 1 (inventer.vie_de) : bouger, se battre, echanger, prier et apprendre, vivre en foule.
 VIES = {"mobile": "la vie en marche", "guerre": "la guerre", "echange": "l'échange", "sacre": "le sacré", "foule": "la foule"}
 PENCHANTS = {
-    "os_pointe": {"mobile": 0.2}, "polir": {"mobile": -0.4}, "denteler": {"mobile": -0.4}, "aiguiser": {"guerre": 0.3},
+    "os_pointe": {"mobile": 0.2}, "emmancher": {"guerre": 0.6}, "polir": {"mobile": -0.4}, "denteler": {"mobile": -0.4}, "aiguiser": {"guerre": 0.3},
     "marteler": {"echange": 0.3, "sacre": 0.2}, "fondre": {"mobile": -0.4, "guerre": 0.2}, "mouler": {"echange": 0.3}, "allier": {"echange": 0.4, "guerre": 0.3}, "tremper": {"guerre": 0.5},
     "ecorcher": {"mobile": 0.3}, "tanner": {"mobile": 0.3, "guerre": 0.2}, "coudre": {"mobile": 0.3}, "filer": {"mobile": -0.2, "echange": 0.2}, "fouler": {"mobile": 0.8},
     "tisser": {"mobile": -0.4, "echange": 0.3}, "teindre": {"echange": 0.5, "sacre": 0.4},
@@ -326,7 +336,9 @@ PENCHANTS = {
     "briques": {"mobile": -0.6, "foule": 0.5}, "ajuster": {"guerre": 0.3, "sacre": 0.4, "mobile": -0.5}, "vouter": {"sacre": 0.5, "foule": 0.4, "mobile": -0.6},
     "reciter": {"mobile": 0.4}, "peindre": {"sacre": 0.5}, "cordelettes": {"echange": 0.4}, "feux": {"guerre": 0.5}, "guetter_ciel": {"sacre": 0.6, "mobile": 0.2}, "compter": {"echange": 0.5},
     "sceller": {"echange": 0.6}, "ecrire": {"sacre": 0.4, "echange": 0.2, "foule": 0.3}, "mesurer": {"mobile": -0.4, "sacre": 0.2}, "imprimer": {"foule": 0.5},
-    "jurer": {"guerre": 0.2}, "chanter": {"sacre": 0.4}, "donner_betes": {"mobile": 0.7}, "rassembler": {"sacre": 0.5, "mobile": -0.3}, "garder_feu": {"sacre": 0.6}, "ranger": {"guerre": 0.6},
-    "part_due": {"foule": 0.5, "mobile": -0.4}, "peser": {"echange": 0.7}, "tirer_sort": {"echange": 0.3, "guerre": -0.3, "foule": -0.4}, "loi": {"foule": 0.6, "echange": 0.3},
+    "jurer": {"guerre": 0.2}, "chanter": {"sacre": 0.4}, "donner_betes": {"mobile": 0.7}, "rassembler": {"sacre": 0.5, "mobile": -0.3}, "garder_feu": {"sacre": 0.6}, "ranger": {"guerre": 0.8, "echange": -0.2},
+    "part_due": {"foule": 0.5, "mobile": -0.4}, "peser": {"echange": 0.7}, "tirer_sort": {"echange": 0.3, "guerre": -0.3, "foule": -0.4}, "loi": {"foule": 0.6, "echange": 0.4, "guerre": -0.5, "sacre": -0.3, "mobile": -0.5},
+    "adopter": {"mobile": 0.6, "foule": -0.4}, "juger": {"echange": 0.2, "mobile": 0.2, "guerre": -0.8}, "heriter": {"guerre": 0.7, "mobile": 0.2, "echange": -0.5}, "sacrer": {"sacre": 0.9, "echange": -0.3},
+    "confrerie": {"echange": 0.4, "foule": 0.5, "mobile": -0.5}, "solder": {"guerre": 0.6, "foule": 0.5, "mobile": -0.4}, "voter": {"echange": 0.6, "guerre": -0.3, "foule": -0.3, "sacre": -0.2},
 }
 assert not set(PENCHANTS) - set(GESTES)

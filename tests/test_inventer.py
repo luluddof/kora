@@ -161,3 +161,14 @@ def test_changer_de_vie_se_voit():
     s, c, _f = vie("fleuve", "paysans", 4, 20)
     assert iv.mue(s, c) < 0.1
     assert iv.mue(s, c._replace(vie=iv.vie_de(direction("guerriers", c.pays), 600))) > 0.5
+
+
+def test_un_geste_qui_ne_convient_pas_tire_peu_de_ses_aides():
+    """Des guerriers gardaient le conseil des anciens pour ses beaux comptes : l'aide ne vaut que si le geste va a la vie que l'on mene (2026-12-29)."""
+    vie = iv.vie_de({"frapper": 0.4, "proteger": 0.2, "chasser": 0.4}, 300)
+    assert iv.convient("juger", vie) < 0.5 < 1.0 < iv.convient("ranger", vie)
+
+
+def test_le_feu_est_partout():
+    """La steppe n'avait pas de feu du tout, faute de bois : elle brule la bouse seche. C'est le charbon qui veut du bois."""
+    assert not iv.SOURCES["*feu"].pays and iv.GESTES["charbon"].mat == "bois"
