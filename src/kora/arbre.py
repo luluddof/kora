@@ -471,6 +471,11 @@ MARQUES = {
 assert set(MARQUES) == set(tech.TECHS) - set(tech.START_KNOWLEDGE)
 _GROUPES = {k: tuple(tuple(g.split("|")) for g in m[0].split("+")) for k, m in MARQUES.items()}
 assert all(l in GESTES for gs in _GROUPES.values() for g in gs for l in g)
+# CES MARQUES-LA DISENT « CE METIER EST BIEN FAIT », pas « ce geste-la est connu » : ce que les gens y font vraiment compte, quel que soit le geste. « Mon
+# progrès détruit mon autel » (le neuvieme joueur neuf, 2026-12-29) : l'autel demandait des chants, ils priaient avec des colliers, et la barre reculait ; dans
+# six mondes, 99 % des peuples priaient d'une facon que la liste ne connaissait pas (sous une tente, dans une maison).
+LARGES = frozenset(("epieu", "peche", "huttes", "campement", "rites", "ancetres", "terre_ancetres", "palabres", "clan", "freres", "conte", "reperes", "troupeau"))
+assert all(len(_GROUPES[k]) == 1 for k in LARGES)
 
 
 # Au-dela de huit savoirs, chacun demande 17 % de maitrise de plus que le premier : l'histoire garde l'allure de l'ancien jeu. Au-dela de vingt-deux, 4 %
@@ -520,6 +525,15 @@ def il_faut(s: iv.Savoir, tid: str, geste: str, e: Elan) -> float:
     return barre * (faut / barre) ** VITE if geste in e.jours else faut
 
 
+def groupes(s: iv.Savoir | None, tid: str) -> tuple:
+    """Les gestes qui donnent cette marque A CE PEUPLE : ceux de la liste, et, pour un metier entier (LARGES), ceux par lesquels il le fait."""
+    if s is None or tid not in LARGES:
+        return _GROUPES[tid]
+    g = _GROUPES[tid][0]
+    siens = dict.fromkeys(iv.plat(t.chaine)[-1] for t in s.techniques if t.usage == MARQUES[tid][2] and not t.morte and t.part >= 0.1)
+    return (g + tuple(l for l in siens if l in GESTES and l not in g),)
+
+
 def ou_en_est(s: iv.Savoir, tid: str, geste: str, e: Elan) -> float:
     """Ce geste, assez bien fait pour cette marque ? (1 : oui.)"""
     return s.maitrise.get(geste, 0.0) / il_faut(s, tid, geste, e)
@@ -539,7 +553,7 @@ def etape(s: iv.Savoir, tid: str, k: int, e: Elan) -> float:
     j'encourage les maisons, les graines retombent » (le huitieme joueur neuf, 2026-12-29 : 77, 74, 92, 90, puis 84 % en trois ans)."""
     if tid in s.tenus or f"{tid}:{k}" in s.tenus:
         return 1.0
-    return max((ou_en_est(s, tid, l, e) for l in _GROUPES[tid][k]), default=0.0)
+    return max((ou_en_est(s, tid, l, e) for l in groupes(s, tid)[k]), default=0.0)
 
 
 LOIN_DEVANT = 12  # annees : au-dela, le conseil ne donne plus de date
@@ -1141,7 +1155,7 @@ OUVRE = "Vos gens le font assez bien, maintenant : "  # « maitrisent enfin la t
 
 def tient(s, tid: str) -> str:
     """Le geste par lequel ce peuple tient un ancien savoir : le mieux su de ceux qui le donnent."""
-    return max((l for g in _GROUPES[tid] for l in g), key=lambda l: s.maitrise.get(l, 0.0))
+    return max((l for g in groupes(s, tid) for l in g), key=lambda l: s.maitrise.get(l, 0.0))
 
 
 def ouvre_mots(t, tribe=None) -> str:

@@ -1,4 +1,5 @@
 """L'arbre qui pousse dans la partie (src/kora/arbre.py, arbre_lu.py) : il remplace la recherche."""
+import dataclasses
 import copy
 import types
 
@@ -493,7 +494,7 @@ def test_une_idee_neuve_nourrit_l_arbre(jouee):
     assert events._void_idee(st, moi) == "" and events._said(st, inst, ("learn_boost", 0.3)) == f"vos gens apprennent {noms.geste(l)}"
     avant = {x.n for x in arbre_lu.lire(st, 1).noeuds.values()}
     events._eff_learn_boost(st, inst, moi, None, 0.3)
-    assert inst.data["savoir"] == noms.geste(l) and moi.savoir.maitrise[l] >= 1.0
+    assert inst.data["savoir"].startswith(f"{noms.geste(l)} (") and moi.savoir.maitrise[l] >= 1.0
     neufs = [x for n, x in arbre_lu.lire(st, 1).noeuds.items() if n not in avant]  # l'arbre le montre le jour meme
     assert len(neufs) == 1 and neufs[0].metier == usage and neufs[0].nom and dict(neufs[0].effet)[USAGES[usage].nom] > 0
     for _ in range(26):
@@ -567,6 +568,8 @@ def test_un_geste_que_l_on_attendait_se_dit():
     autre = next(g for g in arbre.GESTES if g not in t.savoir.maitrise and all(noms.geste(g) != h.geste for h in vus))
     s = iv.copie(t.savoir)
     s.maitrise.update({l: 0.2, autre: 0.2})
+    r = iv.reine(s, "vetir")
+    s.techniques = [*s.techniques, dataclasses.replace(r, n=max(x.n for x in s.techniques) + 1000, quoi=l, part=0.1)]  # l'invention qui l'a mis dans leurs mains
     assert arbre._attendus(st, t, s, date) == [l], "un geste que l'écran ne montrait pas ne se dit pas"
     n = len(st.log.entries)
     arbre._dire(st, t, s, [], [], [l])
@@ -575,6 +578,10 @@ def test_un_geste_que_l_on_attendait_se_dit():
     arbre_lu._GARDE.clear()
     h = arbre_lu.horizon(st, 1, 4)[0]
     assert h.geste == noms.geste(l) and h.ouvert and h.monte
+    s.techniques[-1].morte = date
+    arbre_lu._GARDE.clear()
+    assert all(not h.ouvert for h in arbre_lu.horizon(st, 1, 30)), "ce que l'on a laisse ne se dit plus « c'est appris » (le huitieme joueur neuf)"
+    s.techniques[-1].morte = 0
     s.ouverts = ((l, date - arbre.AN),)
     arbre_lu._GARDE.clear()
     assert all(not h.ouvert for h in arbre_lu.horizon(st, 1, 30)), "un an plus tard, c'est connu"
@@ -679,7 +686,7 @@ def test_encourager_un_metier_fait_essayer_ce_qui_y_servirait():
 
 def test_un_moyen_pousse_sur_ce_qui_s_en_sert(jouee):
     """« Radeau lié à la corde tressée », pousse sur la pirogue de 65 % des pecheurs (le septieme joueur neuf) : la pirogue n'a plus de troncs a lier."""
-    assert iv.pieces(("*bras", "radeau", "coque", "balancier")) == ["coque", "balancier"] and iv.pieces(("*bras", "radeau")) == ["radeau"]
+    assert iv.pieces(("*bras", "radeau", "coque", "balancier")) == ("coque", "balancier") and iv.pieces(("*bras", "radeau")) == ("radeau",)
     for t in jouee.tribes.values():
         v = arbre_lu.lire(jouee, t.id)
         for x in v.noeuds.values() if v is not None else ():

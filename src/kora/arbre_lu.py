@@ -1106,7 +1106,7 @@ def ancien(state, tribe_id: int, tid: str) -> Ancien | None:
     s = tribe.savoir
     e = arbre.elan_de(s) if s is not None else None
     out = []
-    for k, g in enumerate(arbre._GROUPES[tid]):
+    for k, g in enumerate(arbre.groupes(s, tid)):
         ou = {l: arbre.ou_en_est(s, tid, l, e) if s is not None else 0.0 for l in g}
         a = max(ou.values(), default=0.0)
         # Le geste le mieux tenu d'abord : c'est par lui que cela vient.
@@ -1126,7 +1126,7 @@ def ancien(state, tribe_id: int, tid: str) -> Ancien | None:
     geste = geste[:1].upper() + geste[1:]
     # Le metier qui fait vraiment avancer le geste qui manque : c'est lui qu'il faut encourager.
     metier, avance, ans = arbre.MARQUES[tid][2] if s is None else "", "", math.inf
-    for g, (_mot, ok, _a) in zip(arbre._GROUPES[tid], out):
+    for g, (_mot, ok, _a) in zip(arbre.groupes(s, tid), out):
         if not ok and s is not None:
             metier, avance, ans = arbre.qui_y_mene(state, tribe, s, tid, g)
             avance = avance or max(g, key=lambda l: arbre.ou_en_est(s, tid, l, e))
@@ -1194,7 +1194,7 @@ def manque(state, tribe_id: int, tid: str) -> str:
     a = ancien(state, tribe_id, tid)
     if a is None:
         return ""
-    for (dit, fait, x), g in zip(a.besoins, arbre._GROUPES[tid]):
+    for (dit, fait, x), g in zip(a.besoins, arbre.groupes(state.tribes[tribe_id].savoir, tid)):
         if not fait:
             tribe = state.tribes[tribe_id]
             e = arbre.elan_de(tribe.savoir) if tribe.savoir is not None else None
