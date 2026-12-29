@@ -278,8 +278,8 @@ def voie_of(tribe) -> str:
 
 def closed(tribe, t: "Tech") -> bool:
     """Ce savoir est-il d'une autre voie que celle du peuple (fermee pour
-    l'age) ?"""
-    if not t.voie:
+    l'age) ? Quand l'arbre pousse, une voie est la vie que l'on mene (arbre.vit) : rien ne se ferme, on peut en changer."""
+    if not t.voie or getattr(tribe, "savoir", None) is not None:
         return False
     mine = voie_of(tribe)
     return bool(mine) and mine != t.voie
