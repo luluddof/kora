@@ -48,7 +48,7 @@ LAYERS = (
     (
         "learning", "bands", "chiefs", "sites", "influence", "terres", "production", "diplo", "guerre", "goods", "money", "approach",
         "numbers", "laws", "chiefdom", "confed", "memory", "draws", "turning", "villages", "batiments", "troupes", "battle", "siege", "ravage", "ost", "grain", "casus", "situations", "events", "decisions",
-        "releve", "events_data", "familles", "annees", "arbre", "arbre_lu",
+        "releve", "events_data", "familles", "annees", "arbre", "arbre_lu", "arbre_passe",
     ),
     # 6. l'IA et les ordres des bandes
     ("ai_war", "orders", "wars"),

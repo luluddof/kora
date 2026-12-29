@@ -150,7 +150,7 @@ def _continue_boot(worlds, sw: int, sh: int, path=None, say=None):
     state, view = loaded
     state.clock.paused = True
     if not arbre.allume(state):
-        arbre.allumer(state)  # une partie d'avant : son arbre part de ce que chacun sait deja
+        arbre.allumer(state, say)  # une partie d'avant : son passe se rejoue, ses nombres ne bougent pas
     boot = _start_view(state, partie_carte.refresh_selection(state, view.get("selected")), sw, sh)
     return boot, view.get("map_mode") or partie.DEFAULT_MAP_MODE
 

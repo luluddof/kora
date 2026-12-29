@@ -1,7 +1,7 @@
 """L'arbre qui pousse dans la partie (src/kora/arbre.py, arbre_lu.py) : il remplace la recherche."""
 import pytest
 
-from src.kora import approach, arbre, arbre_lu, batiments, chiefs, commands, inventer as iv, learning, persist, planets, sim, tech
+from src.kora import approach, arbre, arbre_lu, batiments, chiefs, commands, diplo, inventer as iv, learning, persist, planets, sim, systems, tech
 from src.kora.gestes import USAGES
 
 
@@ -284,3 +284,73 @@ def test_une_voie_se_vit_et_se_quitte(jouee):
     moi.knowledge.add("steppe")
     assert arbre.quitter_sa_voie(st, moi, s) == "" and "steppe" in moi.knowledge
     assert not tech.closed(moi, tech.TECHS["cite"])  # rien ne se ferme : on peut changer de vie
+
+
+def test_la_direction_paie(jouee):
+    """Donner quatre fois plus d'efforts aux armes n'y gagnait rien : +47 % contre +50 %."""
+    s = iv.copie(jouee.tribes[1].savoir)
+    for u in arbre.NOMBRES:
+        s.direction = {**s.direction, u: arbre.ORDINAIRE[u]}
+        ordinaire = arbre.progres(s, u)
+        s.direction[u] = 3 * arbre.ORDINAIRE[u]
+        fort = arbre.progres(s, u)
+        s.direction[u] = 0.3 * arbre.ORDINAIRE[u]
+        assert ordinaire == 0 or fort > 1.4 * ordinaire and arbre.progres(s, u) < 0.75 * ordinaire
+    # et la bulle dit pourquoi le nombre a bouge
+    c = arbre.contexte(jouee, jouee.tribes[1])
+    s.direction["chasser"] = arbre.ORDINAIRE["chasser"]
+    s.rend["chasser"] = 5.0
+    s.avant = {**s.direction, "chasser": 0.1}
+    s.hier = {"rend": dict(s.rend), "pays": sorted(c.pays), "vie": dict(c.vie), "maitrise": dict(s.maitrise), "reines": {}}
+    sens, _hier, cause = arbre_lu.tendance(s, c, "chasser")
+    assert sens == 1 and cause == "vos gens s'y donnent davantage"
+
+
+def test_recharger_une_partie_ne_donne_rien(jouee):
+    """Chaque chargement donnait « la cite » ou « la steppe » a qui savait un de leurs suivants : une partie rechargee n'etait plus la meme."""
+    st, _ = persist.loads_game(persist.dumps_game(jouee), planets.load("ondesie"))
+    pan = next(t.id for t in tech.TECHS.values() if tech.VOIES["cite"].tournant in t.prereqs)
+    for t in st.tribes.values():
+        t.knowledge.discard("cite")
+        t.knowledge.add(pan)
+    avant = {i: set(t.knowledge) for i, t in st.tribes.items()}
+    st, _ = persist.loads_game(persist.dumps_game(st), planets.load("ondesie"))
+    assert {i: set(t.knowledge) for i, t in st.tribes.items()} == avant
+
+
+def test_le_passe_d_une_vieille_partie(tmp_path):
+    """Une partie de 44 ans tenait en un point au bord de l'arbre, et ses voisins avaient tous le meme. Ses nombres, eux, ne bougent pas."""
+    st = sim.new_game(planets.load("ondesie"), setup={"seed": 5})
+    st.tick_count, st.clock.year = 30 * 52, 31  # une partie d'avant l'arbre, trente ans plus tard
+    for t in st.tribes.values():
+        t.knowledge |= {"epieu", "arc", "peaux", "huttes", "semis", "poterie", "troupeau", "rites", "palabres"}
+    enfant = next(t for t in st.tribes.values() if t.id != 1)
+    enfant.origin, enfant.founded = 1, 20
+    tech.invalidate()
+    diplo.of(st).contacts.add((1, enfant.id))
+    veille = {}
+    fait = systems.fn("arbre_passe.raconter")
+    systems._FN["arbre_passe.raconter"] = lambda state, say=None: None
+    try:
+        arbre.allumer(st)
+        veille = {u: arbre.progres(st.tribes[1].savoir, u) for u in arbre.NOMBRES}
+    finally:
+        systems._FN["arbre_passe.raconter"] = fait
+    dits = []
+    fait(st, lambda texte, part: dits.append(texte))
+    s = st.tribes[1].savoir
+    assert dits and "31 ans" in dits[0]
+    assert all(abs(arbre.progres(s, u) - x) < 0.02 for u, x in veille.items())  # ouvrir sa partie ne la change pas
+    dates = sorted(t.ne for t in s.techniques) + sorted(f.ne for f in s.passees)
+    assert dates and max(dates) <= arbre.date_de(st) and len({d // (5 * arbre.AN) for d in dates}) >= 4  # une vraie histoire, sur trente ans
+    assert set(s.semes) >= st.tribes[1].knowledge - {"feu", "outils"}
+    # celui qui est parti a l'an 20 a le meme passe jusque-la, et sa vie a lui ensuite
+    z = st.tribes[enfant.id].savoir
+    parti = 19 * arbre.AN
+    assert {(t.n, t.chaine) for t in z.techniques if t.ne < parti - 20} <= {(t.n, t.chaine) for t in s.techniques}
+    assert iv.empreinte(z) != iv.empreinte(s)
+    # les inconnus : un par semaine
+    restent = list(st.research["a_raconter"])
+    for _ in systems.fn("arbre_passe.semaine_steps")(st):
+        pass
+    assert st.research["a_raconter"] == restent[1:]

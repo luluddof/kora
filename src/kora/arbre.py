@@ -20,7 +20,7 @@ import random
 import re
 from dataclasses import replace
 
-from src.kora import approach, batiments, chiefs, diplo, goods, guerre, learning, noms, tech, turning, villages
+from src.kora import approach, batiments, chiefs, diplo, goods, guerre, learning, noms, systems, tech, turning, villages
 from src.kora import inventer as iv
 from src.kora.gamestate import is_human, note
 from src.kora.gestes import GESTES, PENCHANTS, SOURCES, USAGES
@@ -347,12 +347,15 @@ _GROUPES = {k: tuple(tuple(g.split("|")) for g in m[0].split("+")) for k, m in M
 assert all(l in GESTES for gs in _GROUPES.values() for g in gs for l in g)
 
 
-LIBRES, FREIN = 8, 0.12  # au-dela de huit savoirs, chacun demande 12 % de maitrise de plus que le premier : l'histoire garde l'allure de l'ancien jeu
+# Au-dela de huit savoirs, chacun demande 12 % de maitrise de plus que le premier : l'histoire garde l'allure de l'ancien jeu. Au-dela de vingt-deux, 4 %
+# seulement : a 40 savoirs (une partie de 44 ans), il en fallait plus que des mains n'en ont jamais (5), et plus rien ne venait.
+LIBRES, FREIN, MURS, FREIN_MUR = 8, 0.12, 22, 0.04
 
 
 def besoin(s: iv.Savoir, tid: str) -> float:
     """La maitrise qu'il faut dans chaque geste pour porter cette marque : plus un peuple en porte, plus la suivante demande de metier."""
-    return MARQUES[tid][1] * (1.0 + FREIN * max(0, len(s.semes) - LIBRES))
+    n = len(s.semes)
+    return MARQUES[tid][1] * (1.0 + FREIN * max(0, min(n, MURS) - LIBRES) + FREIN_MUR * max(0, n - MURS))
 
 
 def sait_faire(s: iv.Savoir, tid: str) -> bool:
@@ -458,18 +461,33 @@ ETALON = {"chasser": (1.42, 8.8), "pecher": (1.19, 6.7), "cultiver": (1.52, 13.7
 LOIN = 1.6  # au-dela de 1, le progres continue de moins en moins vite, jusque-la
 
 
+# LA DIRECTION PAIE. Savoir faire et le faire tous les jours sont deux choses : un peuple qui donne quatre fois plus d'efforts aux armes que les autres n'y
+# gagnait rien (mesure le 2026-12-29 sur deux mondes : +47 % contre +50 %), et le joueur neuf l'a senti : ses paysans recoltaient a peine mieux que ses
+# nomades. ORDINAIRE : la part moyenne de chaque metier, sur 180 peuples de 6 a 21 ans.
+ORDINAIRE = {"chasser": 0.287, "pecher": 0.110, "cultiver": 0.061, "elever": 0.067, "garder": 0.059, "vetir": 0.048, "batir": 0.045, "porter": 0.061, "frapper": 0.035, "proteger": 0.024,
+             "echanger": 0.021, "retenir": 0.039, "accorder": 0.051, "croire": 0.091}
+SOIN, SOIN_MIN, SOIN_MAX = 0.45, 0.65, 1.5
+
+
+def soin(direction: dict, usage: str) -> float:
+    """Ce que valent les efforts d'un peuple dans un metier : 1 pour un peuple ordinaire, plus pour qui s'y donne, moins pour qui le delaisse."""
+    if usage not in direction:
+        return 1.0
+    return max(SOIN_MIN, min(SOIN_MAX, (direction[usage] / ORDINAIRE[usage]) ** SOIN))
+
+
 def progres(s: iv.Savoir, usage: str) -> float:
     """Ou en est un metier : 0 au premier jour, 1 ou menait tout l'ancien arbre, jusqu'a LOIN apres."""
-    return progres_de(s, s.rend, usage)
+    return progres_de(s, s.rend, usage, s.direction)
 
 
-def progres_de(s: iv.Savoir, rend: dict, usage: str) -> float:
-    """rend : ce que rendait chaque metier (s.rend, ou s.hier["rend"] : au debut de l'annee)."""
+def progres_de(s: iv.Savoir, rend: dict, usage: str, direction: dict) -> float:
+    """rend, direction : ce que rendait chaque metier et les efforts qu'on y mettait (aujourd'hui, ou au debut de l'annee : s.hier["rend"], s.avant)."""
     if usage not in rend:
         return 0.0
     a, b = ETALON[usage]
-    x = max(0.0, math.log(max(a, rend[usage]) / a) / math.log(b / a))
-    x += s.acquis.get(usage, 0.0) * (1.0 - min(1.0, x))
+    x = max(0.0, math.log(max(a, rend[usage]) / a) / math.log(b / a)) * soin(direction, usage)
+    x = max(0.0, x + s.acquis.get(usage, 0.0) * (1.0 - min(1.0, x)))
     return x if x <= 1.0 else 1.0 + (LOIN - 1.0) * (1.0 - math.exp(-(x - 1.0) / 0.8))
 
 
@@ -769,10 +787,11 @@ def semaine_steps(state):
             yield
             if state.tribes.get(tribe.id) is not tribe:
                 continue
+    yield from systems.fn("arbre_passe.semaine_steps")(state)
 
 
-def allumer(state) -> None:
-    """Une partie neuve, ou une vieille partie que l'on ouvre : l'arbre commence avec ce que chacun sait deja."""
+def allumer(state, say=None) -> None:
+    """Une partie neuve, ou une vieille partie que l'on ouvre : l'arbre commence avec ce que chacun sait deja, et son passe se rejoue (arbre_passe)."""
     state.research["vivant"] = True
     for tribe in state.tribes.values():
         tribe.learning = None
@@ -786,6 +805,7 @@ def allumer(state) -> None:
     for tribe in state.tribes.values():
         if tribe.savoir is None and gens_de(state, tribe.id):
             naitre(state, tribe)
+    systems.fn("arbre_passe.raconter")(state, say)
 
 
 def encourager(state, tribe_id: int, usage: str) -> bool:
