@@ -189,13 +189,15 @@ def _pose(mo: dict, z: float) -> dict:
             for a, b in zip(reversed(ns[:-1]), reversed(ns)):
                 points[a][0] = min(points[a][0], points[b][0] - points[a][2] - points[b][2] - 2)
     noms: dict = {}
+    metiers: list = []  # les metiers qui naissent, nommes : [(rectangle, mot, l'invention)]
     polices = _polices()
     w_max = mo["size"][0] * kx
     # Les encoches des generations : apres le depart de leur branche, avant aujourd'hui.
     coches = [(min(max(x * kx, points[h][0] + points[h][2] + 4), bord), y * ky, n, g) for x, y, n, h, g in mo["coches"]]
     for m in vue.metiers:
         ry, rh = (v * ky for v in mo["rangs"][m.id])
-        pris = [(points[n][0] - points[n][2] - 1, points[n][1] - points[n][2] - 1, 2 * points[n][2] + 2, 2 * points[n][2] + 2) for n in m.noeuds] + [(x - 2, y - 5, 5, 11) for x, y, n, _g in coches if lot[n].metier == m.id]
+        pris = [(points[n][0] - points[n][2] - 1, points[n][1] - points[n][2] - 1, 2 * points[n][2] + 2, 2 * points[n][2] + 2) for n in m.noeuds]
+        pris += [(x - 2, y - 17, 15, 23) if g.trait == MAITRES else (x - 2, y - 5, 5, 11) for x, y, n, g in coches if lot[n].metier == m.id]
         lignes_y = sorted({points[n][1] for n in m.noeuds if lot[n].genre == "filiere"})
         force = {"reine": 3000, "vive": 2000, "essai": 1000, "abandonnee": 0}
         rang = sorted(m.noeuds, key=lambda n: (-force[lot[n].etat] - 400 * (lot[n].genre == "filiere") - (lot[n].effet[0][1] if lot[n].effet else 0), -n))
@@ -214,9 +216,20 @@ def _pose(mo: dict, z: float) -> dict:
             if choix:
                 noms[n] = min(choix)[2]
                 pris.append(noms[n])
+        # Un metier qui nait dit son nom s'il reste de la place (les derniers nes d'abord) ; sinon, au survol de son fanion.
+        f = polices["vive"]
+        for x, y, n, g in sorted((e for e in coches if e[3].trait == MAITRES and lot[e[2]].metier == m.id and lot[e[2]].etat != "abandonnee"), key=lambda e: -e[0]):
+            mot = g.nom.removeprefix("Les ")
+            w, h = f.size(mot)[0], f.get_height() - 3
+            for lx, ly in ((x + 14, y - h - 3), (x + 3, y + 6), (x - 5 - w, y - h - 3)):
+                rc = (lx, ly, w, h)
+                if ry + 1 <= ly <= ry + rh - h - 1 and 2 <= lx <= w_max - 2 - w and not any(_touche(rc, o, 3) for o in pris):
+                    metiers.append((rc, mot, n))
+                    pris.append(rc)
+                    break
     if len(garde) > 12:
         garde.clear()
-    hit = garde[z] = {"points": {n: tuple(p) for n, p in points.items()}, "noms": noms, "coches": coches, "taille": (w_max, mo["size"][1] * ky)}
+    hit = garde[z] = {"points": {n: tuple(p) for n, p in points.items()}, "noms": noms, "metiers": metiers, "coches": coches, "taille": (w_max, mo["size"][1] * ky)}
     return hit
 
 
@@ -323,16 +336,16 @@ def _rappels(surf, lay, bx: int, by: int) -> None:
 
 def _fanion(surf, x: int, y: int, col) -> None:
     """DES GENS NE FONT PLUS QUE CELA (une specialite : un geste neuf, ne pendant la partie) : l'encoche porte un fanion."""
-    pygame.draw.polygon(surf, FOND, [(x - 2, y - 9), (x + 11, y - 4), (x - 2, y + 2)])
-    pygame.draw.line(surf, col, (x, y - 7), (x, y + 2), 2)
-    pygame.draw.polygon(surf, col, [(x, y - 7), (x + 8, y - 4), (x, y)])
+    pygame.draw.polygon(surf, FOND, [(x - 2, y - 12), (x + 15, y - 5), (x - 2, y + 2)])
+    pygame.draw.line(surf, col, (x, y - 10), (x, y + 2), 2)
+    pygame.draw.polygon(surf, _lerp(col, C.braise, 0.85), [(x + 1, y - 10), (x + 12, y - 5), (x + 1, y)])
 
 
 def coche(lay: dict, mx: float, my: float):
     """La generation sous la souris : (l'invention, Refait), ou None."""
     view, (cx, cy, z) = lay["view"], lay["cam"]
     x, y = mx - view[0] + cx * z, my - view[1] + cy * zy(z)
-    lot = [(abs(a - x), n, g) for a, b, n, g in _pose(lay["world"], z)["coches"] if (-4 <= x - a <= 10 and -16 <= y - b <= 8 if g.trait == MAITRES else abs(a - x) <= 4 and abs(b - y) <= 8)]
+    lot = [(abs(a - x), n, g) for a, b, n, g in _pose(lay["world"], z)["coches"] if (-4 <= x - a <= 14 and -18 <= y - b <= 8 if g.trait == MAITRES else abs(a - x) <= 4 and abs(b - y) <= 8)]
     return min(lot, key=lambda e: e[:2])[1:] if lot else None
 
 
@@ -547,6 +560,10 @@ def _peindre(surf, mo, po, z: float, coin) -> None:
         gauche, droite = (6, 2) if x > po["points"][n][0] else (2, 6)  # la branche s'ouvre jusqu'au point
         pygame.draw.rect(surf, fonds[nd.metier], (round(x + dx) - gauche, round(y + dy) + 1, w + gauche + droite, h - 1))
         surf.blit(polices[nd.etat].render(nd.nom, True, NOM[nd.etat]), (round(x + dx), round(y + dy) - 1))
+    for (x, y, w, h), mot, n in po["metiers"]:
+        if x + dx + w >= 0 and x + dx <= sw and y + dy + h >= 0 and y + dy <= sh:
+            pygame.draw.rect(surf, fonds[lot[n].metier], (round(x + dx) - 2, round(y + dy) + 1, w + 4, h - 1))
+            surf.blit(polices["vive"].render(mot, True, _lerp(C.lin, C.braise, 0.45)), (round(x + dx), round(y + dy) - 1))
     for x, y, n, _g in po["coches"]:
         x, y, h = round(x + dx), round(y + dy), 4 + _epais(lot[n], z) // 2
         col = _lerp(FOND, C.os, 0.85 if lot[n].etat != "abandonnee" else 0.35)
@@ -684,7 +701,7 @@ def _legende(surf, lay, vue, ox: int, oy: int) -> None:
             if genre in ("coche", "fanion"):
                 pygame.draw.line(surf, C.os, (x + 11, cy - 5), (x + 11, cy + 5), 2)
                 if genre == "fanion":
-                    _fanion(surf, x + 11, cy - 3, C.os)
+                    _fanion(surf, x + 11, cy + 1, C.os)
             else:
                 _noeud(surf, nd, x + 11, cy, 5, BAS_FOND)
         x += 28

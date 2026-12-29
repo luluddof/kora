@@ -55,14 +55,15 @@ class Noeud:
 
 @dataclass
 class Refait:
-    """Un geste de cette invention, bien connu, refait meilleur : une encoche sur sa branche."""
+    """Un geste de cette invention, bien connu, refait meilleur : une encoche sur sa branche. trait « maitres » : un GESTE NEUF est ne (des gens
+    ne font plus que cela), il compte plus qu'une generation : gen vaut 0."""
 
     n: int
     an: int
     gen: int  # la 2e, la 3e...
     nom: str  # « L'arc plus fort, 3e génération »
     dit: str
-    trait: str  # puissant, leger, simple, precis
+    trait: str  # puissant, leger, simple, precis, maitres
     copie: bool
     effet: list  # [(nom du metier, %)]
     quand: float = 0.0  # l'annee, avec sa part (comme Noeud.quand)
@@ -117,7 +118,6 @@ _MOTS = {
 
 
 def _effet_jeu(usage: str, x: float) -> str:
-
     nombre, mot = _MOTS[usage]
     plein = arbre.PLEINS[nombre]
     if usage == "chasser":
@@ -137,9 +137,9 @@ def _effet_jeu(usage: str, x: float) -> str:
 
 def _source(items: list, x) -> int:
     """D'ou vient ce qu'elle emprunte : l'invention d'un autre metier dont la chaine commence la sienne."""
-    ch = x.chaine
+    ch = iv.plat(x.chaine)
     for k in range(len(ch), 1, -1):
-        lot = [i for i in items if i.n != x.n and i.ne <= x.ne and i.chaine[:k] == ch[:k] and i.usage != x.usage]
+        lot = [i for i in items if i.n != x.n and i.ne <= x.ne and i.usage != x.usage and iv.plat(i.chaine)[:k] == ch[:k]]
         if lot:
             return max(lot, key=lambda i: (i.usage == x.venu, -len(i.chaine), i.ne)).n
     return 0
@@ -172,7 +172,7 @@ def _lire(state, tribe) -> Vue:
             if not f.effet and f.d_ou != "exige":
                 caches += 1
                 continue
-            avant = next((g.n for g in s.passees if g.hote == f.hote and g.sorte == f.sorte and g.chaine == f.avant), 0) if f.avant else 0
+            avant = next((g.n for g in s.passees if g.hote == f.hote and g.sorte == f.sorte and iv.plat(g.chaine) == iv.plat(f.avant)), 0) if f.avant else 0
             etat = "abandonnee" if f.fin else "essai" if f.part < PIC else "vive"
             noeuds[f.n] = Noeud(f.n, "moyen", u, noms.facon(f, c.matieres), noms.effet(f, c.matieres), arbre.an_de(state, f.ne) if f.ne > 0 else 0, etat, 0.0 if f.fin else f.part, f.gen, avant or _porte(s, f), _source(items, f),
                                 f.d_ou == "copie", [(USAGES[a].nom, b) for a, b in f.effet], _quand(state, f.ne) if f.ne > 0 else 0.0, _quand(state, f.fin) if f.fin else 0.0)
@@ -185,17 +185,23 @@ def _lire(state, tribe) -> Vue:
     for nd in noeuds.values():
         nd.parent = nd.parent if nd.parent in noeuds else _ancetre(s, nd.parent, noeuds)
         nd.vient = nd.vient if nd.vient in noeuds and nd.vient != nd.parent else 0
+    for x in s.specialites.values():
+        n = x.sur if x.sur in noeuds else _ancetre(s, x.sur, noeuds)
+        if n:
+            noeuds[n].refaits.append(Refait(x.n, arbre.an_de(state, x.ne), 0, noms.specialite(x), noms.effet(x, c.matieres), "maitres", x.d_ou == "copie", [(USAGES[a].nom, b) for a, b in x.effet], _quand(state, x.ne)))
     for x in sorted((x for lot in s.refaits.values() for x in lot), key=lambda x: x.n):
         n = x.sur if x.sur in noeuds else _ancetre(s, x.sur, noeuds)
         if n:
             noeuds[n].refaits.append(Refait(x.n, arbre.an_de(state, x.ne), x.gen, noms.generation(x), noms.effet(x, c.matieres), x.trait, x.d_ou == "copie", [(USAGES[a].nom, b) for a, b in x.effet], _quand(state, x.ne)))
+    for nd in noeuds.values():
+        nd.refaits.sort(key=lambda x: x.n)
     return Vue(metiers, noeuds, caches, arbre.an_de(state, debut) if debut else state.clock.year, state.clock.year, [(VIES[k], round(v, 2)) for k, v in c.vie.items()],
                _quand(state, arbre.date_de(state)))
 
 
 def _porte(s, f) -> int:
     """La technique qui se sert du geste que cette facon aide."""
-    lot = [t for t in s.techniques if t.usage == f.usage and t.ne <= f.ne and (f.hote in t.chaine or f.hote == t.usage)]
+    lot = [t for t in s.techniques if t.usage == f.usage and t.ne <= f.ne and (f.hote in iv.plat(t.chaine) or f.hote == t.usage)]
     # Celle que l'on faisait encore ce jour-la d'abord : un moyen ne pousse pas sur une branche morte.
     return max(lot, key=lambda t: (not t.morte or t.morte > f.ne, t.part, t.ne)).n if lot else 0
 
@@ -238,16 +244,16 @@ def _detail(state, tribe, vue: Vue, n: int) -> Fiche:
     s, nd = tribe.savoir, vue.noeuds[n]
     x = next(i for i in s.techniques + s.passees + [f for lot in s.facons.values() for f in lot.values()] if i.n == n)
     c = arbre.contexte(state, tribe)
-    aides = [(noms.geste(l), noms.facon(f, c.matieres)) for l in x.chaine[1:] for f in s.facons.get(l, {}).values()]
+    aides = [(noms.geste(l), noms.facon(f, c.matieres)) for l in iv.plat(x.chaine)[1:] for f in s.facons.get(l, {}).values()]
     raison = _NEE.get(x.d_ou, "")
     if x.venu and x.venu in USAGES and x.venu != x.usage:
         raison += f" ({USAGES[x.venu].nom.lower()})"
     chez = []
     for t in diplo.contacts_of(state, tribe.id):
         autre = state.tribes.get(t)
-        if autre is not None and autre.savoir is not None and any(o.chaine == x.chaine and not getattr(o, "morte", 0) for o in autre.savoir.techniques + [f for lot in autre.savoir.facons.values() for f in lot.values()]):
+        if autre is not None and autre.savoir is not None and any(iv.plat(o.chaine) == iv.plat(x.chaine) and not getattr(o, "morte", 0) for o in autre.savoir.techniques + [f for lot in autre.savoir.facons.values() for f in lot.values()]):
             chez.append(autre.name)
-    return Fiche(nd, [SOURCES[x.chaine[0]].dit] + [GESTES[l].dit for l in x.chaine[1:]], aides[:6], raison, [o.n for o in vue.noeuds.values() if o.parent == n or o.vient == n], sorted(chez))
+    return Fiche(nd, [SOURCES[x.chaine[0]].dit] + [GESTES[l].dit for l in iv.plat(x.chaine)[1:]], aides[:6], raison, [o.n for o in vue.noeuds.values() if o.parent == n or o.vient == n], sorted(chez))
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -318,7 +324,7 @@ def ailleurs(state, tribe_id: int, combien: int = 4) -> list:
         for u in USAGES:
             a, b = tribe.savoir.rend.get(u, 0.0), o.savoir.rend.get(u, 0.0)
             x, y = iv.reine(o.savoir, u), iv.reine(tribe.savoir, u)
-            if a > 0 and b > 1.15 * a and x is not None and y is not None and x.chaine != y.chaine:
+            if a > 0 and b > 1.15 * a and x is not None and y is not None and iv.plat(x.chaine) != iv.plat(y.chaine):
                 out.append((-(b / a), o.name, USAGES[u].nom, noms.technique(x, o.savoir), noms.technique(y, tribe.savoir), round(100 * (b / a - 1))))
     out.sort()
     vus, lot = set(), []

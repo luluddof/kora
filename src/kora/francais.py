@@ -22,9 +22,9 @@ import re
 
 MOTS = """
 abandonne=abandonné abandonnee=abandonnée achete=acheté achetent=achètent achevee=achevée affichee=affichée
-affames=affamés age=âge agite=agité aiguise=aiguisé alle=allé allie=allié allies=alliés ancetres=ancêtres
+affames=affamés age=âge agite=agité alle=allé allie=allié allies=alliés ancetres=ancêtres
 aneantie=anéantie aneantis=anéantis annee=année annees=années apaise=apaisé apercu=aperçu apercus=aperçus
-apparait=apparaît apprivoise=apprivoisé armee=armée armees=armées arriere=arrière attaques=attaqués
+apparait=apparaît armee=armée armees=armées arriere=arrière attaques=attaqués
 bati=bâti batiment=bâtiment batiments=bâtiments batir=bâtir batisseurs=bâtisseurs beni=béni betes=bêtes
 blesse=blessé blesses=blessés boeufs=bœufs brule=brûle brules=brûlés ca=ça cachee=cachée cedera=cédera
 celebre=célèbre celebrer=célébrer celebres=célèbres cereales=céréales chevres=chèvres coeur=cœur
@@ -54,7 +54,7 @@ isole=isolé jachere=jachère jalonnes=jalonnés lancees=lancées legendaire=lé
 levees=levées libere=libéré liberer=libérer lisiere=lisière lumiere=lumière maitriser=maîtriser marie=marié
 massacres=massacrés mefiants=méfiants melee=mêlée meme=même memes=mêmes mene=mène menera=mènera
 menerait=mènerait menes=menés metier=métier metiers=métiers moitie=moitié neolithique=néolithique nes=nés
-noue=noué obeiront=obéiront obeit=obéit ocean=océan ornee=ornée pale=pâle partagee=partagée
+obeiront=obéiront obeit=obéit ocean=océan ornee=ornée pale=pâle partagee=partagée
 peche=pêche pecheurs=pêcheurs percants=perçants pieges=pièges pille=pillé pillee=pillée prepare=prépare
 preparer=préparer pres=près present=présent presents=présents pret=prêt prets=prêts prevoyants=prévoyants
 prive=privé premiere=première premieres=premières prosperes=prospères qualite=qualité reussi=réussi
@@ -87,7 +87,7 @@ HOMOGRAPHES = set("""
 des votre chasse chasses garde gardes reste marche arrive cache porte portes donne parle mange monte touche touches
 ravage commence ferme gagne charge charges tombe attaque change montre tue quitte laisse traverse refuse emporte
 fonde trouve cesse propose tourne comptes use fosses double tranche chauffe serre creuse plantes vise adopte taches
-tire oblige fume vole voile sur mur cote bat train sauve annonce repousse isole oublie saute
+tire oblige fume vole voile sur mur cote bat train sauve annonce repousse isole oublie saute aiguise apprivoise noue
 """.split())
 # Tournures : (motif sur mots ASCII, remplacement), avant le dictionnaire.
 PHRASES = [
@@ -122,7 +122,7 @@ A_APRES = set("jusqu grace grâce face quant pret prêt prets prêts prete prêt
 A_VERBE = set("y il elle on qui ce cela ça ca chacun personne rien".split())
 # Apres coup : les « à » qui etaient des verbes.
 APRES = [
-    (r"\bpeuple à son\b", "peuple a son"),
+    (r"\bpeuple à son\b", "peuple a son"), (r"\bgroupe à son\b", "groupe a son"),
     (r"\bà une idée\b", "a une idée"), (r"\bà un nom\b", "a un nom"), (r"\bclan à son chef\b", "clan a son chef"),
     (r"\bà tout emporte\b", "a tout emporté"), (r"\bà tout pris\b", "a tout pris"), (r"\ba tourne\b", "a tourné"),
     (r"([lL]\\?')honoré\b", r"\1honore"),

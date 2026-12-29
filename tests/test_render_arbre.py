@@ -105,7 +105,7 @@ def test_l_ecran_se_dessine_a_tous_les_ages(agee, pose, textes, taille):
 def test_aucun_nom_n_en_touche_un_autre(agee, pose, z):
     _r, lay = pose(agee)
     po = render_arbre._pose(lay["world"], z)
-    noms = sorted(po["noms"].items())
+    noms = sorted([*po["noms"].items(), *((-1 - i, rc) for i, (rc, _mot, _n) in enumerate(po["metiers"]))])
     for i, (n, a) in enumerate(noms):
         for m, b in noms[i + 1:]:
             assert not render_arbre._touche(a, b), (n, m)
