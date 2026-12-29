@@ -78,7 +78,7 @@ METIER = {"potiers": "garder", "sauniers": "garder", "tisserands": "vetir", "pel
           "mineurs": "echanger", "bucherons": "batir", "teinturiers": "croire", "obsidiennes": "echanger", "ambriers": "croire", "fondeurs": "frapper"}
 # CE QU'UN PEUPLE A CHOISI POUSSE AUSSI : ce qu'il a bati (par village), l'approche de son chef envers les autres, le caractere de ce chef.
 BATI = {
-    "maisons": (("batir", 0.03),), "maison_longue": (("batir", 0.05),), "fosses": (("garder", 0.03),), "sechoir": (("garder", 0.02), ("chasser", 0.01)), "grenier": (("garder", 0.05),),
+    "huttes": (("batir", 0.02),), "maisons": (("batir", 0.03),), "maison_longue": (("batir", 0.05),), "fosses": (("garder", 0.03),), "sechoir": (("garder", 0.02), ("chasser", 0.01)), "grenier": (("garder", 0.05),),
     "enclos": (("elever", 0.08),), "puits": (("cultiver", 0.02),), "palissade": (("proteger", 0.06),), "tour": (("proteger", 0.04), ("retenir", 0.01)), "guerriers": (("frapper", 0.09),),
     "foyer": (("accorder", 0.03),), "autel": (("croire", 0.05),), "pierre": (("croire", 0.05), ("retenir", 0.01)), "conseil": (("accorder", 0.06),), "monument": (("croire", 0.07), ("batir", 0.03)),
     "atelier": (("vetir", 0.02), ("garder", 0.02), ("batir", 0.02)), "place": (("echanger", 0.07), ("porter", 0.02)),
