@@ -46,6 +46,8 @@ SOUDE, HAUT, RARE = 0.55, 0.16, 0.8  # ce que vaut le tour de main, le cran de p
 MORCEAUX = 5  # gestes d'une specialite, au plus
 SIMPLE = 0.80  # combien de mains il faut encore quand on l'a rendu plus simple a faire
 COPIE = 4.0  # les choses que l'on voit faire chez un voisin en deux semaines, si l'on vivait avec lui
+COUTUME = 0.006  # par quinzaine : la coutume suit la vie que l'on mene (six ou sept ans)
+MUER, QUITTE = 2.5, 0.5  # ce qu'un peuple qui change de vie essaie en plus ; combien vite il quitte ce qui ne lui va plus
 PASSE = 0.35  # ce qui passe de la qualite d'une chose a la suivante (de belles betes ne font pas une meilleure loi)
 LOURD = 0.06  # ce que pese chaque geste d'une chaine : l'inutile s'en va
 USURE = 0.75  # chaque geste de plus dans une chaine rapporte moins que le precedent
@@ -212,6 +214,7 @@ class Savoir:
     acquis: dict = field(default_factory=dict)  # {metier: ce qu'il avait deja, dans une partie d'avant l'arbre}
     refaits: dict = field(default_factory=dict)  # {geste: [Generation, ...]}
     specialites: dict = field(default_factory=dict)  # {geste neuf: Specialite}, dans l'ordre ou elles sont nees
+    coutume: dict = field(default_factory=dict)  # {penchant: -1 a 1} : la vie que l'on mene depuis des annees
     semes: list = field(default_factory=list)  # les savoirs recus d'ailleurs, deja mis dans les mains
 
 
@@ -526,6 +529,26 @@ def pratiquer(s: Savoir, c: Contexte) -> None:
     s.apport = neuf
 
 
+def mue(s: Savoir, c: Contexte) -> float:
+    """COMBIEN CE PEUPLE CHANGE DE VIE en ce moment (0 : il vit comme avant ; 1 : tout a change)."""
+    return min(1.5, sum(abs(x - s.coutume.get(p, x)) for p, x in c.vie.items() if p != "foule") / 2.0)
+
+
+def _quitter(s: Savoir, c: Contexte, rng, date: int, m: float) -> None:
+    """CHANGER DE VIE, C'EST AUSSI LAISSER : ce qui allait avec l'ancienne vie et qui va mal avec la nouvelle n'est plus entretenu."""
+    avant = {**c.vie, **s.coutume}
+    lot = []
+    for hote, fs in s.facons.items():
+        for q, f in fs.items():
+            perd = sum(max(0.0, 1.0 - convient(l, c.vie) / convient(l, avant)) for l in plat(f.chaine)[1:])
+            lot.append((max(0.0, perd - 0.25), (hote, q)))
+    x = _tire(rng, [y for y in lot if y[0] > 0]) if rng.random() < QUITTE * m else None
+    if x:
+        f = s.facons[x[0]].pop(x[1])
+        f.fin = date
+        s.passees.append(f)
+
+
 def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list:
     """DEUX SEMAINES. Rend [(genre, Technique ou Facon)] : « nee », « reine » (la premiere de son metier), « facon », « perdue »."""
     faits: list = []
@@ -573,8 +596,14 @@ def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list
                     f.part, f.avant = 1.0, ()
     for a, b in partages:
         _partage(s, a, b)
+    # CHANGER DE VIE : on laisse ce qui ne va plus, et on essaie beaucoup plus de choses neuves.
+    m = mue(s, c)
+    if m > 0.1:
+        _quitter(s, c, rng, date, m)
+    for q, x in c.vie.items():
+        s.coutume[q] = s.coutume.get(q, x) + COUTUME * (x - s.coutume.get(q, x))
     # INVENTER : plus il y a de mains a un metier, plus on y essaie.
-    essais = elan * ESSAIS * (min(c.gens, 2400.0) / 150.0) ** 0.5
+    essais = elan * ESSAIS * (1.0 + MUER * m) * (min(c.gens, 2400.0) / 150.0) ** 0.5
     n = int(essais) + (rng.random() < essais % 1.0)
     metiers = [(c.direction[u] * (1.0 + c.bras(u)) ** FOULE, u) for u in sorted(par) if c.direction.get(u, 0.0) > 0]
     etabli = None
@@ -745,6 +774,7 @@ class Etabli:
     """L'ETABLI : ce que ce peuple a sous la main et les gestes qu'il peut faire (calcule une fois, lu par toutes les idees)."""
 
     def __init__(self, s: Savoir, c: Contexte, gr: dict):
+        self.mue = mue(s, c)
         self.bouts = bouts_de(s, c)
         self.pese = {q: [(_pese(h), (b, u)) for b, (h, u) in d.items()] for q, d in self.bouts.items()}
         self.ok = {l: 0.5 + min(1.0, s.mains.get(l, 0.0) / 10.0) for l, x in [*GESTES.items(), *((l, _G[l]) for l in s.specialites)] if peut(s, c, gr, l) and (not x.exige or x.exige in self.bouts)}
@@ -884,9 +914,9 @@ def _garde(c: Contexte, rng, v: float, mieux: float, d_ou: str) -> str:
     return "jouet" if d_ou != "moins" and v > mieux - PERTE and rng.random() < curiosite(c) else ""
 
 
-def _vue(s: Savoir, cle: tuple, date: int) -> bool:
+def _vue(s: Savoir, cle: tuple, date: int, mue: float = 0.0) -> bool:  # qui change de vie juge tout de nouveau
     cle = zlib.crc32(repr(cle).encode())
-    if date - s.vues.get(cle, -9999) < OUBLI_IDEE:
+    if date - s.vues.get(cle, -9999) < OUBLI_IDEE / (1.0 + 8.0 * mue):
         return True
     s.vues[cle] = date
     if len(s.vues) > 500:
@@ -914,7 +944,7 @@ def _filiere(s, c, gr, rng, t: Technique, got: tuple, lot: list, date: int, e: E
     ch = ordonne(ch)
     if set(plat(ch)) & PAS_POUR.get(t.usage, _RIEN):
         return None
-    if any(x.chaine == ch for x, _v in lot) or _vue(s, (t.usage, "", ch), date) or not tient(s, c, gr, ch):
+    if any(x.chaine == ch for x, _v in lot) or _vue(s, (t.usage, "", ch), date, e.mue) or not tient(s, c, gr, ch):
         return None
     ex = _exige(s, c, gr, ch, e)
     if ex is None:
@@ -942,7 +972,7 @@ def _moyen(s, c, gr, t: Technique, hote: str, h: float, q: str, f: Facon | None,
     """UN METIER CHANGE DE MOYEN : cette place, mieux remplie."""
     ch, d_ou, quoi, venu = got
     ch = ordonne(ch)
-    if f and f.chaine == ch or f and f.part < 1.0 or hote in plat(ch) or _vue(s, (hote, q, ch), date) or not tient(s, c, gr, ch):
+    if f and f.chaine == ch or f and f.part < 1.0 or hote in plat(ch) or _vue(s, (hote, q, ch), date, e.mue) or not tient(s, c, gr, ch):
         return None
     ex = _exige(s, c, gr, ch, e)
     if ex is None or any(hote in plat(b) for _l, _q, b in ex):
@@ -1020,7 +1050,7 @@ def copie(s: Savoir) -> Savoir:
     out = _copy.copy(s)
     out.techniques = [_copy.copy(t) for t in s.techniques]
     out.facons = {h: {q: _copy.copy(f) for q, f in lot.items()} for h, lot in s.facons.items()}
-    for nom in ("maitrise", "mains", "apport", "appris", "vues", "direction", "avant", "rend", "acquis"):
+    for nom in ("maitrise", "mains", "apport", "appris", "vues", "direction", "avant", "rend", "acquis", "coutume"):
         setattr(out, nom, dict(getattr(s, nom)))
     out.passees, out.semes = list(s.passees), list(s.semes)
     out.specialites = dict(s.specialites)
@@ -1041,7 +1071,7 @@ _T = ("n", "usage", "chaine", "parent", "ne", "d_ou", "quoi", "venu", "part", "p
 _F = ("n", "hote", "sorte", "chaine", "avant", "usage", "ne", "d_ou", "quoi", "venu", "part", "gen", "fin", "effet")
 _R = ("n", "geste", "gen", "trait", "usage", "ne", "sur", "d_ou", "effet")
 _S = ("n", "geste", "usage", "ne", "sur", "d_ou", "effet")
-_D = ("maitrise", "mains", "apport", "appris", "direction", "avant", "rend", "acquis")
+_D = ("maitrise", "mains", "apport", "appris", "direction", "avant", "rend", "acquis", "coutume")
 
 
 def _rang(x, noms) -> list:
