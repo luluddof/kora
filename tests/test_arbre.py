@@ -1,7 +1,9 @@
 """L'arbre qui pousse dans la partie (src/kora/arbre.py, arbre_lu.py) : il remplace la recherche."""
+import types
+
 import pytest
 
-from src.kora import approach, arbre, arbre_lu, batiments, chiefs, commands, diplo, inventer as iv, learning, persist, planets, sim, systems, tech
+from src.kora import approach, arbre, arbre_lu, batiments, chiefs, commands, diplo, events, inventer as iv, learning, persist, planets, sim, systems, tech
 from src.kora.gestes import USAGES
 
 
@@ -184,7 +186,7 @@ def test_le_passe_ne_change_pas():
             if (t.id, x.n) in avant:
                 nom, _dit, chaine = avant[t.id, x.n]
                 vus += 1
-                assert x.nom == nom or chaine != x.chaine and x.ancien, (nom, x.nom)
+                assert x.nom == nom, (nom, x.nom, chaine, x.chaine)
     assert vus > 20
 
 
@@ -230,9 +232,15 @@ def test_le_journal_ne_dit_plus_les_anciens_noms():
 
 
 def test_les_armes_de_l_arbre_sont_celles_des_guerriers(jouee):
-    dit = arbre_lu.armes(jouee, 1)
-    reine = iv.reine(jouee.tribes[1].savoir, "frapper")
-    assert dit.startswith(reine.nom) and "%" in dit
+    assert arbre_lu.arme(jouee, 1) == iv.reine(jouee.tribes[1].savoir, "frapper").nom
+
+
+def test_un_nombre_du_village_ne_se_dit_qu_a_qui_en_a_un(jouee):
+    """« Naissances au village +19 % », chez des nomades ; et « défense +15 % » dans l'arbre, x1,43 dans la fiche du village."""
+    dit = {m.id: m.effet for m in arbre_lu._lire(jouee, jouee.tribes[1]).metiers}
+    village = any(x.kind == "village" and x.tribe_id == 1 for x in jouee.sites.values())
+    assert village or not any("village" in x for x in dit.values())
+    assert arbre_lu._effet_jeu("proteger", 1.0) == "défense du village +43 %" and arbre_lu._effet_jeu("proteger", 1.0, village=False) == "défense chez soi +15 %"
 
 
 def test_un_nombre_qui_bouge_dit_pourquoi(jouee):
@@ -354,3 +362,28 @@ def test_le_passe_d_une_vieille_partie(tmp_path):
     for _ in systems.fn("arbre_passe.semaine_steps")(st):
         pass
     assert st.research["a_raconter"] == restent[1:]
+
+
+def test_ce_que_tout_le_monde_fait_ouvre_ce_qui_en_depend(jouee):
+    """L'impot etait la facon principale de s'accorder, et la maison du conseil restait fermee : « il faut savoir faire l'impot »."""
+    s = iv.copie(jouee.tribes[1].savoir)
+    s.tenus, s.semes = [], [f"x{k}" for k in range(20)]
+    s.maitrise = {"jurer": 1.0, "part_due": 0.65}
+    s.techniques = [iv.Technique(9001, "accorder", ("*voix", "jurer", "part_due"), 0, 1, "geste", part=0.63)]
+    assert arbre.sait_faire(s, "chefferie")
+    s.techniques[0].part = 0.3  # quelques-uns seulement : il faut mieux le savoir
+    assert not arbre.sait_faire(s, "chefferie") and arbre.ou_en_est(s, "chefferie", "part_due", arbre.de_chaque_jour(s)) < 0.5
+
+
+def test_une_idee_neuve_nourrit_l_arbre(jouee):
+    """« Une idee neuve » demandait un savoir a l'etude : avec l'arbre, l'evenement n'arrivait plus jamais, et disait « choisissez-en un (touche T) »."""
+    st = persist.loads_game(persist.dumps_game(jouee), planets.load("ondesie"))[0]
+    moi = st.tribes[1]
+    assert events._cond_learning(st, None, moi, None)
+    tid = arbre_lu.idee(st, 1)
+    assert tid and not tech.TECHS[tid].turning and tid not in moi.knowledge
+    inst = types.SimpleNamespace(tribe_id=1, data={}, other=0, band_id=None)
+    geste = arbre_lu.exemple(st, 1, tid)[0]
+    assert events._void_idee(st, moi) == "" and events._said(st, inst, ("learn_boost", 0.3)) == f"vos gens apprennent {geste}"
+    events._eff_learn_boost(st, inst, moi, None, 0.3)
+    assert inst.data["savoir"] == geste and moi.progress[tid] >= 0.45 * tech.TECHS[tid].cost

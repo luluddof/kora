@@ -119,7 +119,7 @@ CE QU'UN JOUEUR NEUF A TROUVE (2026-12-29, trois parties : 13 ans, puis la meme 
   IL A AIME : la chaine « barque de peau, peche a la voile, barque a voile », les metiers qui naissent, la flamme des champs qui a fait passer ses recoltes de +7 % a +56 %, et « comment ils vivent »
     (eux / vous) dans la fiche d'un peuple. L'ecran a change une de ses decisions.
   LE PASSE CHANGEAIT. « Harpon de silex » (premier jour) devenait « d'obsidienne » quand le chef partait vivre ailleurs : les noms se refaisaient a chaque lecture. CORRIGE : le nom de
-    NAISSANCE est garde (Technique.nom, arbre.nommer), avec sa raison (Technique.ici) ; quand ses pieces changent, l'ancien se lit encore ; une fronde ne devient plus un crochet (_partage).
+    NAISSANCE est garde (Technique.nom, arbre.nommer), avec sa raison (Technique.ici) ; il ne change plus jamais, meme si ses pieces changent (en dix ans, 19 noms sur 3 023 changeaient encore) ; une fronde ne devient plus un crochet (_partage).
   DEUX LISTES : le journal et les textes parlaient encore des 93 savoirs d'avant. CORRIGE : le journal dit ce qu'un geste OUVRE, « il faut... » dit ou en est CE peuple (arbre_lu.manque).
   « FAIT » REDEVENAIT « 97 % » : le besoin monte avec le nombre de savoirs. CORRIGE : ce que les mains ont tenu une fois reste tenu (Savoir.tenus).
   LES NOMBRES BAISSAIENT SANS UN MOT. CORRIGE : chaque metier dit s'il monte ou baisse depuis le debut de l'annee, sa valeur d'alors, et la cause (arbre_lu.tendance : on refait le compte
@@ -132,3 +132,20 @@ CE QU'UN JOUEUR NEUF A TROUVE (2026-12-29, trois parties : 13 ans, puis la meme 
     (avant : 65) ; terre reconnue 67 % ; sans metal -7 %.
   PAS CORRIGE (jeu ordinaire, pour la prochaine seance) : la bulle de la saison a douze lignes ; « 20 semaines pres de cereales sauvages » ne dit pas ou elles sont ; un evenement se
     decide seul en huit secondes a la vitesse 2.
+
+LA SUITE DU MEME JOUR : CE QUE LA PARTIE LONGUE ET LE RAPPORT FINAL DU JOUEUR ONT MONTRE
+  LA DIRECTION NE PAYAIT PAS. Un peuple qui mettait quatre fois plus d'efforts aux armes gagnait 3 points de force. CORRIGE : arbre.soin (SOIN 0,45, borne entre 0,65 et 1,5) multiplie le
+    progres d'un metier par ce qu'on y met de plus ou de moins qu'un peuple ordinaire (arbre.ORDINAIRE, la moyenne de 180 peuples). La bulle du metier et la tendance le disent.
+  ENCOURAGER UN METIER, mesure (la meme partie, cinq ans, avec et sans la flamme) : force +82 % contre +44 % ; recoltes +29 % contre +19 % ; peche +46 % contre +39 % ; prestige +5 contre +3 ;
+    morts de l'hiver -62 % contre -51 % ; voyage -12 % contre -9 %.
+  UNE VIEILLE PARTIE N'AVAIT PAS DE PASSE : 44 ans d'histoire en un point, et ses voisins n'avaient que deux arbres. CORRIGE : arbre_passe.py rejoue ces annees-la au chargement (le joueur
+    et ceux qu'il connait ; un peuple inconnu par semaine ensuite). Les nombres du jeu ne bougent pas ce jour-la (arbre_passe._comme_avant).
+  RECHARGER DONNAIT « LA CITE » OU « LA STEPPE » a qui savait un de leurs descendants (turning._ensure_pans). CORRIGE : rien, quand l'arbre pousse.
+  CE QUE TOUT LE MONDE FAIT CHAQUE JOUR n'ouvrait rien : l'impot etait la facon principale de s'accorder, et la maison du conseil restait fermee. CORRIGE : un geste fait par 60 % d'un metier
+    n'attend que sa barre de base (arbre.de_chaque_jour, ou_en_est).
+  UNE IDEE NEUVE (l'evenement) demandait un savoir a l'etude : il n'arrivait plus. CORRIGE : un des votres prend le geste le plus proche de ce a quoi vous vous appliquez (arbre_lu.idee).
+  LES MAINS N'ETAIENT PAS DES GENS : « peche 8 % » quand personne ne pechait. C'est la part des EFFORTS, l'ecran le dit.
+  « x3,07 » : la bulle de la recolte dit chaque cause (villages.yield_parts, la regle meme).
+  LE CALCUL : inventer.change refaisait tous les comptes d'un peuple pour chaque nouveaute, la moitie du temps de l'arbre. Il ne refait que ce qu'elle touche (2,6 ms -> 0,6 ms, memes nombres).
+  Le monde sur 45 ans, avec l'arbre et sans : 9 938 et 9 428 personnes, 87 et 73 peuples, 41 et 33 savoirs (mediane). Sa vieille partie, dix ans de plus : 30 776 et 27 719 personnes, 42 et 47
+    savoirs.

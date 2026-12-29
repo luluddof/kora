@@ -347,9 +347,10 @@ _GROUPES = {k: tuple(tuple(g.split("|")) for g in m[0].split("+")) for k, m in M
 assert all(l in GESTES for gs in _GROUPES.values() for g in gs for l in g)
 
 
-# Au-dela de huit savoirs, chacun demande 12 % de maitrise de plus que le premier : l'histoire garde l'allure de l'ancien jeu. Au-dela de vingt-deux, 4 %
+# Au-dela de huit savoirs, chacun demande 15 % de maitrise de plus que le premier : l'histoire garde l'allure de l'ancien jeu. Au-dela de vingt-deux, 4 %
 # seulement : a 40 savoirs (une partie de 44 ans), il en fallait plus que des mains n'en ont jamais (5), et plus rien ne venait.
-LIBRES, FREIN, MURS, FREIN_MUR = 8, 0.12, 22, 0.04
+LIBRES, FREIN, MURS, FREIN_MUR = 8, 0.15, 22, 0.04
+CHAQUE_JOUR = 0.6  # la part d'un metier qui fait ainsi : tout le monde ou presque
 
 
 def besoin(s: iv.Savoir, tid: str) -> float:
@@ -358,13 +359,24 @@ def besoin(s: iv.Savoir, tid: str) -> float:
     return MARQUES[tid][1] * (1.0 + FREIN * max(0, min(n, MURS) - LIBRES) + FREIN_MUR * max(0, n - MURS))
 
 
-def sait_faire(s: iv.Savoir, tid: str) -> bool:
+def de_chaque_jour(s: iv.Savoir) -> set:
+    """Les gestes par lesquels presque tout un metier finit son travail : le peuple en vit."""
+    return {iv.plat(t.chaine)[-1] for t in s.techniques if not t.morte and t.part >= CHAQUE_JOUR}
+
+
+def ou_en_est(s: iv.Savoir, tid: str, geste: str, jours: set) -> float:
+    """Ce geste, assez bien fait pour cette marque ? (1 : oui.) CE QUE TOUT LE MONDE FAIT CHAQUE JOUR n'attend pas : l'impot etait la facon
+    principale de s'accorder, et la maison du conseil disait encore « il faut savoir faire l'impot » (le joueur neuf, 2026-12-29)."""
+    return s.maitrise.get(geste, 0.0) / (MARQUES[tid][1] if geste in jours else besoin(s, tid))
+
+
+def sait_faire(s: iv.Savoir, tid: str, jours: set | None = None) -> bool:
     """Ses mains en tiennent tous les gestes. Une fois tenus, ils le restent (Savoir.tenus) : le besoin monte avec le nombre de savoirs, et le
     joueur neuf voyait « Les semailles : fait » devenir « 99 % » vingt-huit semaines apres."""
     if tid in s.tenus:
         return True
-    x = besoin(s, tid)
-    return all(any(s.maitrise.get(l, 0.0) >= x for l in g) for g in _GROUPES[tid])
+    jours = de_chaque_jour(s) if jours is None else jours
+    return all(any(ou_en_est(s, tid, l, jours) >= 1.0 for l in g) for g in _GROUPES[tid])
 
 
 # LES DEUX VOIES DU BRONZE SE VIVENT, elles ne se choisissent pas : des annees derriere les betes, ou des annees dans la meme ville. Le joueur neuf
@@ -404,8 +416,9 @@ def _penche(state, tribe, s: iv.Savoir, tid: str, vie: dict) -> bool:
 def marquer(state, tribe, s: iv.Savoir, vie: dict) -> list:
     """Les marques gagnees aujourd'hui (rend leurs ids)."""
     out = []
+    jours = de_chaque_jour(s)
     for tid, t in tech.TECHS.items():
-        if tid in tribe.knowledge or tid not in MARQUES or not sait_faire(s, tid):
+        if tid in tribe.knowledge or tid not in MARQUES or not sait_faire(s, tid, jours):
             continue
         if tid not in s.tenus:
             s.tenus.append(tid)
@@ -521,7 +534,7 @@ NOMBRES = {
     "croire": ("winter_prestige", "prestige_gain", "growth"),
 }
 MENE = frozenset(n for ns in NOMBRES.values() for n in ns)
-_AU_PLUS = {"stability": 45, "loyalty": 28, "field_yield": 2.9, "combat": 2.4, "home_defense": 1.5, "village_defense": 1.5, "vision": 7}
+_AU_PLUS = {"village_growth": 1.10, "stability": 45, "loyalty": 28, "field_yield": 2.9, "combat": 2.4, "home_defense": 1.5, "village_defense": 1.5, "vision": 7}
 
 
 def _pleins() -> dict:
@@ -658,14 +671,14 @@ def avancer(state, tribe) -> list:
             x.effet = iv.change(s, c, x)
     if date % AN == 0:
         iv.elague(s)
-    renommees = nommer(s, c)
+    nommer(s, c)
     avant = tech.age_of(tribe)
     quittee = quitter_sa_voie(state, tribe, s) if an_neuf else ""
     marques = marquer(state, tribe, s, c.vie)
     tribe.savoir = s
     tech.invalidate()
     if is_human(state, tribe.id):
-        _dire(state, tribe, s, faits, marques, renommees)
+        _dire(state, tribe, s, faits, marques)
         if quittee:
             note(state, LogKind.DECOUVERTE, f"Vos gens ne vivent plus comme avant : ils quittent {tech.VOIES[quittee].name.lower()}. Leurs gestes, eux, restent.", to=tribe.id)
         if tech.age_of(tribe) > avant:
@@ -679,24 +692,20 @@ def deja(s: iv.Savoir, x) -> bool:
     return any(y.n != x.n and y.ne <= x.ne and iv.plat(y.chaine)[: len(ch)] == ch for y in s.techniques + s.passees + [f for lot in s.facons.values() for f in lot.values()])
 
 
-def nommer(s: iv.Savoir, c: iv.Contexte) -> list:
-    """LE NOM DE NAISSANCE de ce qui n'en a pas encore, et sa phrase. Rend les techniques qui viennent d'en changer (leurs pieces ont change).
+def nommer(s: iv.Savoir, c: iv.Contexte) -> None:
+    """LE NOM DE NAISSANCE de ce qui n'en a pas encore, et sa phrase. Il ne change plus jamais, meme si ses pieces changent (inventer._partage).
     Le joueur neuf (2026-12-29) : « GRAVE : LE PASSE CHANGE. Chasse avec des rennes s'appelle un an plus tard Chasse avec des chevaux »."""
-    out = []
     for u in USAGES:
         lot = [t for t in s.techniques if t.usage == u]
         for t in [t for t in lot if not t.nom]:
             t.nom = noms.distingue([x for x in lot if x.nom] + [t], s, c.matieres)[-1]
             t.dit = noms.effet(t, c.matieres)
             t.ici = t.ici or _ici(t, c)
-            if t.ancien and t.ancien != t.nom:
-                out.append(t)
     for f in [f for lot in s.facons.values() for f in lot.values()] + s.passees:
         if not f.nom:
             f.dit = noms.effet(f, c.matieres)
             f.nom = noms.facon(f, c.matieres)
             f.ici = f.ici or _ici(f, c)
-    return out
 
 
 # Les matieres que tout le monde n'a pas : celles qui expliquent pourquoi une chose est nee ICI.
@@ -713,7 +722,7 @@ def _ici(x, c: iv.Contexte) -> str:
     return f"{ici}|{('+' if c.vie[k] > 0 else '-') + k if fort >= 0.12 else ''}"
 
 
-def _dire(state, tribe, s, faits, marques, renommees=()) -> None:
+def _dire(state, tribe, s, faits, marques) -> None:
     """Le journal : ce qui l'emporte (« reine ») et ce qui change un metier ; pas chaque essai."""
     c = contexte(state, tribe)
     for genre, x in faits:
@@ -722,12 +731,12 @@ def _dire(state, tribe, s, faits, marques, renommees=()) -> None:
         elif genre == "facon" and not deja(s, x):  # la meme chose, dans un metier de plus : l'arbre le montre, le journal l'a deja dit
             note(state, LogKind.DECOUVERTE, f"Invention : {noms.facon(x, c.matieres)}. {noms.effet(x, c.matieres)}.", to=tribe.id)
         elif genre == "refait" and x.effet:
-            note(state, LogKind.DECOUVERTE, f"{noms.generation(x)}. {noms.effet(x, c.matieres)}.", to=tribe.id)
+            # Par le nom que l'arbre lui donne (le joueur neuf : « ce ne sont pas les noms de l'arbre, un troisieme vocabulaire »).
+            ou = next((y.nom for y in [*s.techniques, *(f for h in s.facons.values() for f in h.values())] if y.n == x.sur and y.nom), "")
+            mieux = noms.generation(x)
+            note(state, LogKind.DECOUVERTE, f"{ou} : {mieux[:1].lower() + mieux[1:]}." if ou else f"{mieux}. {noms.effet(x, c.matieres)}.", to=tribe.id)
         elif genre == "specialite":
             note(state, LogKind.DECOUVERTE, f"Un métier naît : {noms.specialite(x).replace('Les m', 'les m')}. {noms.effet(x, c.matieres)}.", to=tribe.id)
-    for t in renommees:
-        if not t.morte and t is iv.reine(s, t.usage):
-            note(state, LogKind.DECOUVERTE, f"{USAGES[t.usage].nom} : {t.ancien} devient {t.nom}.", to=tribe.id)
     for tid in marques:
         t = tech.TECHS[tid]
         ouvre = ouvre_mots(t, tribe)

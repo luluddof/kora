@@ -2912,7 +2912,10 @@ def _risk_rouille(self, state, tid):
     if not 10 <= state.clock.week <= 26 or "jachere" in state.tribes[tid].knowledge:
         return ""
     if any(len(s.data.fields) >= 3 and not annees.dry(state, s.hex) for s in _villages(state, tid)):
-        return "Beaucoup de champs sans jachère : la rouille des blés guette (le savoir Jachère l'éloigne)."
+        remede = "le savoir Jachère l'éloigne"
+        if systems.fn("arbre.allume")(state):
+            remede = "ce qui l'éloigne : " + (systems.fn("arbre_lu.vient_de")("jachere") or "laisser reposer la terre")
+        return f"Beaucoup de champs jamais mis au repos : la rouille des blés guette ({remede})."
     return ""
 
 

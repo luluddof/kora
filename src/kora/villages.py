@@ -641,7 +641,12 @@ def growth_causes(state, band) -> dict:
         weigh(f"stabilité {stability(state, site, band):.0f}", "la stabilité (sa bulle dit comment)", soft=soft / calm)
     helps = fixed / know.births
     if helps != 1.0:
-        weigh("savoirs, maison longue, stabilité" + (" (au plus)" if helps >= BIRTH_HELP else ""), fixed=know.births)
+        # Seulement ce qui y est (le joueur neuf, 2026-12-29 : « maison longue », et il n'en avait pas).
+        dits = [mot for mot, oui in (
+            ("vos inventions" if systems.fn("arbre.allume")(state) else "savoirs", know.growth * know.village_growth > 1.004),
+            ("maison longue", batiments.value(site, "maison_longue", "croissance", 1.0) > 1.0), ("village stable", calm > 1.0), ("serment des champs", oath_of(site) == "champs"),
+        ) if oui]
+        weigh((", ".join(dits) or "savoirs") + (" (au plus)" if helps >= BIRTH_HELP else ""), fixed=know.births)
     usual_mothers, usual_deaths = population.ordinary_rates()
     _kids, men, women, _elders = (population.counts(band)[k] for k in population.CLASSES)
     if population.WIVES * men < women:
@@ -756,11 +761,20 @@ def winter_famine_mult(state, band) -> float:
     return goods.winter_famine(state, band.tribe_id) if band.village else 1.0
 
 
+def yield_parts(state, site) -> list[tuple[str, float]]:
+    """D'OU VIENT LA RECOLTE (le joueur neuf, 2026-12-29 : « x3,07 est juste, mais il faut trois ecrans et une calculette ») : [(la cause, fois)]."""
+    tid = site.tribe_id
+    pousse = systems.fn("arbre.allume")(state)
+    return [
+        ("vos inventions aux champs" if pousse else "vos savoirs", _bonus(state, tid).field_yield), ("vos haches", goods.yield_mult(state, tid)),
+        ("l'habitude des champs", production.of(state, tid, "agriculture")), ("le serment des champs", 1.1 if oath_of(site) == "champs" else 1.0),
+    ]
+
+
 def yield_mult(state, site) -> float:
-    mult = _bonus(state, site.tribe_id).field_yield * goods.yield_mult(state, site.tribe_id)
-    mult *= production.of(state, site.tribe_id, "agriculture")
-    if oath_of(site) == "champs":
-        mult *= 1.1
+    mult = 1.0
+    for _dit, m in yield_parts(state, site):
+        mult *= m
     return systems.apply_mult(mult, systems.VILLAGE_FOOD, state, site)
 
 

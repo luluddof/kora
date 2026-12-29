@@ -468,6 +468,17 @@ def test_the_growth_of_a_village_says_its_causes_by_the_same_rule():
     assert [row[0] for row in theme._short_rows(lines, 360, True, theme.TIP_ROWS)] == [text for text, _col in lines]
 
 
+def test_la_recolte_dit_d_ou_elle_vient():
+    """« Récolte x3,07 » : trois ecrans et une calculette pour la retrouver (2026-12-29). La bulle dit chaque cause, par la regle meme."""
+    st, _me, site = _fever(stock=30.0)
+    tout = 1.0
+    for _dit, m in villages.yield_parts(st, site):
+        tout *= m
+    assert abs(tout - villages.yield_mult(st, site)) < 1e-9
+    rows = render_village.yield_rows(st, site)
+    assert f"{tout:.2f}".replace(".", ",") in rows[0][0] and len(rows) == 1 + sum(abs(m - 1.0) >= 0.005 for _d, m in villages.yield_parts(st, site))
+
+
 def test_the_rationing_and_the_crowd_are_named_when_they_brake():
     st, me, site = _fever(stock=30.0)
     st.tribes[1].player = True

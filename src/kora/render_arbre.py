@@ -813,7 +813,7 @@ def _colonnes(surf, lay, vue, vise: str, ox: int, oy: int) -> list:
         if m.sens:  # mieux ou moins bien qu'au debut de l'annee ; la bulle dit combien, et pourquoi
             theme._arrow(surf, dx + 10 + vw_ + 4, ty + mini.get_height() // 2 - 3, m.sens > 0, C.bon if m.sens > 0 else C.mauvais)
             vw_ += 13
-        _ecrit(surf, mini, mot if val else arbre_lu.change(m.id), C.lin if val and m.part >= 0.04 else C.cendre, dx + 10 + vw_ + 6, ty, dw - 20 - vw_ - 6, bulles=bulles)
+        _ecrit(surf, mini, mot if val else m.mot, C.lin if val and m.part >= 0.04 else C.cendre, dx + 10 + vw_ + 6, ty, dw - 20 - vw_ - 6, bulles=bulles)
         if deux and m.fait:
             _ecrit(surf, mini, m.fait, C.cendre, dx + 10, ty + 17, dw - 16, bulles=bulles)
     surf.set_clip(None)
@@ -1098,8 +1098,6 @@ def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict, de: int | None =
         ne += ", " + _reprise(nd)
     if nd.fin:
         ne += f", abandonnée l'an {int(nd.fin)}"
-    if fi.ancien:
-        ne += f"  ·  d'abord : {fi.ancien}"
     _ecrit(surf, mini, f"{metier.nom}  ·  {ne}", C.cendre, 14, 34, a - 26, bulles=bul)
     y = 56
     for ligne in _lignes(mini, nd.dit[:1].upper() + nd.dit[1:], a - 30, 2 if h < 150 else 3):
@@ -1268,7 +1266,7 @@ def bulle_metier(m, eux: bool = False) -> list:
     out = [(m.nom, C.os, "petit_gras"), (s, C.lin, "mini")]
     if d:
         out.append((f"C'était {round(100 * m.avant)} % au début de l'année.", C.cendre, "mini"))
-    out.append((f"{francais.maj(m.effet)}" if m.effet else f"{francais.maj(arbre_lu.change(m.id))} : 0", C.bon if m.effet else C.lin, "mini"))
+    out.append((f"{francais.maj(m.effet)}" if m.effet else f"{francais.maj(m.mot)} : 0", C.bon if m.effet else C.lin, "mini"))
     if m.sens:
         out.append((f"Au début de l'année : {m.hier}." + (f" {francais.maj(m.cause)}." if m.cause else ""), C.bon if m.sens > 0 else C.alerte, "mini"))
     if not m.effet:

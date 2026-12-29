@@ -323,8 +323,9 @@ def _chemin(state, tribe) -> dict | None:
     sow_ok = know.villages > 0
     want = SETTLE_TECH if VILLAGE_TECH in tribe.knowledge else VILLAGE_TECH
     name = tech.TECHS[want].name
+    pousse = "Savoir vivre au même endroit" if want == SETTLE_TECH else "Savoir semer"  # l'arbre pousse : rien ne s'adopte ni ne s'apprend
     steps.append({
-        "title": f"Adopter {name[:1].lower()}{name[1:]}" if want == SETTLE_TECH else "Savoir semer" if arbre.allume(state) else f"Apprendre {name}",
+        "title": pousse if arbre.allume(state) else f"Adopter {name[:1].lower()}{name[1:]}" if want == SETTLE_TECH else f"Apprendre {name}",
         "done": sow_ok,
         "lines": [] if sow_ok else _tech_detail(state, tribe, want),
         "tech": want,
