@@ -278,8 +278,12 @@ APRES = {
 # CE QUI NE VIENT JAMAIS APRES (la fumee ne parle pas mieux au sortir d'un four), et CE QUI NE SERT PAS A CELA.
 _FOYER = ("four", "charbon", "souffler", "roche_noire")
 JAMAIS = {"feux": _FOYER, "garder_feu": _FOYER, "brandon": _FOYER}
-PAS_POUR = {"pecher": {"brandon", "contrepoids"}, "croire": {"fosse", "pieux"}, "chasser": {"brandon"}, "vetir": {"corvee"}}
-assert not (set(APRES) | set(JAMAIS) | set().union(*PAS_POUR.values())) - set(GESTES)
+PAS_POUR = {"pecher": {"brandon", "contrepoids"}, "croire": {"fosse", "pieux"}, "chasser": {"brandon"}, "vetir": {"corvee"}, "retenir": {"fosse", "pieux", "tente"}, "porter": {"fosse"},
+            "contrepoids": {"vouter", "briques", "fosse", "terre_crue", "ajuster", "dresser"}, "mesurer": {"fosse"}, "labourer": {"treuil"}, "fosse": {"loi"}}
+# CE QUI NE SERT A CELA QU'AVEC CECI : a la guerre, une bete porte, tire ou se monte.
+SEULEMENT = {("frapper", "bete"): {"monter", "atteler", "bater"}}
+assert not (set(APRES) | set(JAMAIS) | set().union(*PAS_POUR.values(), *SEULEMENT.values())) - set(GESTES)
+assert not set(PAS_POUR) - set(GESTES) - set(USAGES)
 
 # L'UN CONTRE L'AUTRE : ce que vaut une arme contre la defense d'en face, et une defense contre son arme ({chez eux: {chez nous: fois}}).
 # Rien n'est bon en soi : on s'arme contre quelqu'un, et il s'adapte.

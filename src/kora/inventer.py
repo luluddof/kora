@@ -12,13 +12,12 @@ Module de simulation : jamais pygame, aucun hasard hors du rng donne.
 """
 from __future__ import annotations
 
-import copy as _copy
 import math
 import zlib
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-from src.kora.gestes import APRES, CONTRE, GESTES, JAMAIS, MATIERES, NU, PAS_POUR, PENCHANTS, SOURCES, USAGES, Geste
+from src.kora.gestes import APRES, CONTRE, GESTES, JAMAIS, MATIERES, NU, PAS_POUR, PENCHANTS, SEULEMENT, SOURCES, USAGES, Geste
 
 LONG = 9  # gestes d'une chaine, au plus
 MONTE, OUBLIE = 0.05, 0.010  # par quinzaine : la maitrise suit les mains (vite a la hausse, lentement a la baisse)
@@ -273,12 +272,14 @@ def convient(l: str, vie: dict) -> float:
     """Ce que vaut ce geste pour la vie que l'on mene (1 : ni plus ni moins). La vie dit CE QUI vaut la peine, pas COMBIEN on produit : on
     divise par la moyenne de tous les gestes pour cette vie (sans quoi la vie sur place rend meilleur en tout)."""
     cle = tuple(vie.values())
-    m = _MOYEN.get(cle)
-    if m is None:
-        if len(_MOYEN) > 500:
+    v = _MOYEN.get(cle)
+    if v is None:
+        if len(_MOYEN) > 300:
             _MOYEN.clear()
-        m = _MOYEN[cle] = sum(_brut(g, vie) for g in GESTES) / len(GESTES)
-    return _brut(l, vie) / m
+        v = {g: _brut(g, vie) for g in GESTES}
+        m = sum(v.values()) / len(v)
+        v = _MOYEN[cle] = {g: x / m for g, x in v.items()}
+    return v[l]
 
 
 def _brut(l: str, vie: dict) -> float:
@@ -968,11 +969,17 @@ def _pose(s: Savoir, ex: list, usage: str, date: int) -> None:
         _apprend(s, b, usage)
 
 
+def _sert(hote: str, q: str, ch: tuple) -> bool:
+    """Cette chose peut-elle servir a cela, pour quelqu'un qui lit la ligne ?"""
+    p = set(plat(ch))
+    return not p & PAS_POUR.get(hote, _RIEN) and ((hote, q) not in SEULEMENT or bool(p & SEULEMENT[hote, q]))
+
+
 def _moyen(s, c, gr, t: Technique, hote: str, h: float, q: str, f: Facon | None, got: tuple, date: int, e: Etabli):
     """UN METIER CHANGE DE MOYEN : cette place, mieux remplie."""
     ch, d_ou, quoi, venu = got
     ch = ordonne(ch)
-    if f and f.chaine == ch or f and f.part < 1.0 or hote in plat(ch) or _vue(s, (hote, q, ch), date, e.mue) or not tient(s, c, gr, ch):
+    if f and f.chaine == ch or f and f.part < 1.0 or hote in plat(ch) or not _sert(hote, q, ch) or _vue(s, (hote, q, ch), date, e.mue) or not tient(s, c, gr, ch):
         return None
     ex = _exige(s, c, gr, ch, e)
     if ex is None or any(hote in plat(b) for _l, _q, b in ex):
@@ -1046,10 +1053,17 @@ def _copie(s, autre: Savoir, c, gr, rng, par, date, e: Etabli):
 VIEILLES = 90  # ce que l'on garde des techniques et des facons abandonnees
 
 
+def _double(x):
+    """copy.copy, cinq fois plus vite (un peuple en copie 150 toutes les deux semaines)."""
+    y = object.__new__(type(x))
+    y.__dict__.update(x.__dict__)
+    return y
+
+
 def copie(s: Savoir) -> Savoir:
-    out = _copy.copy(s)
-    out.techniques = [_copy.copy(t) for t in s.techniques]
-    out.facons = {h: {q: _copy.copy(f) for q, f in lot.items()} for h, lot in s.facons.items()}
+    out = _double(s)
+    out.techniques = [_double(t) for t in s.techniques]
+    out.facons = {h: {q: _double(f) for q, f in lot.items()} for h, lot in s.facons.items()}
     for nom in ("maitrise", "mains", "apport", "appris", "vues", "direction", "avant", "rend", "acquis", "coutume"):
         setattr(out, nom, dict(getattr(s, nom)))
     out.passees, out.semes = list(s.passees), list(s.semes)
