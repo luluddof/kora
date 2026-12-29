@@ -2301,7 +2301,7 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   cloche.py              ~1300 lignes
   influence.py           ~1300 lignes
   render_panels.py       ~1300 lignes
-  inventer.py            ~1200 lignes
+  inventer.py            ~1300 lignes
   ai.py                  ~1200 lignes
   noms.py                ~1200 lignes
   render_menu.py         ~1100 lignes

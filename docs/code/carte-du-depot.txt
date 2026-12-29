@@ -132,8 +132,8 @@ ETAGE 0  les inventions
     fonctions : existe, plat, ordonne, rend, matieres_de, vie_de, convient,
       grandeurs, sans, manque, droit, peut, tient, monde, niveau, aide, peine,
       valeur, en_face, origine, pratiquer, mue, quinzaine, bouts_de,
-      curiosite, copie, elague, en_json, de_json, reine, force, change,
-      dit_chaine, dit, empreinte
+      curiosite, copie, elague, en_json, de_json, reine, force_si, force,
+      change, dit_chaine, dit, empreinte
     constantes : LONG, NEUVE, MORTE, PENTE, GAGNE, PEINE, MAINS, SEUIL,
       CURIEUX, PERTE, OUBLI_IDEE, AIDE, ESSAIS, PROMET, PLEIN, FOULE, REFAIRE,
       MUR, SOUDER, MORCEAUX, SIMPLE, COPIE, COUTUME, PASSE, LOURD, USURE, VIE,
@@ -850,20 +850,20 @@ ETAGE 6  LES SYSTEMES
     L'ARBRE QUI POUSSE, dans la partie (2026-12-29) : il REMPLACE la recherche.
     fonctions : allume, vu, pays_de, situation, direction_de, gens_de,
       voisins_de, ennemi_de, contexte, besoin, sait_faire, marquer, semer,
-      progres, menes, cran, sources, applique, date_de, an_de, naitre,
-      avancer, deja, nommer, fait, age, tient, ouvre_mots, semaine_steps,
-      allumer, encourager
+      progres, progres_de, menes, cran, sources, applique, date_de, an_de,
+      naitre, avancer, deja, nommer, fait, age, tient, ouvre_mots,
+      semaine_steps, allumer, encourager
     constantes : PAS, AN, MEMOIRE, ENCOURAGE, ALLURE, HABITUDE, DONNE,
       RESSOURCE, SERRES, FOND, METIER, BATI, APPROCHE, CHEF, SOUVENIR, QUETE,
-      MARQUES, ETALON, LOIN, NOMBRES, MENE, PLEINS, OUVRE
+      MARQUES, ETALON, LOIN, NOMBRES, MENE, PLEINS, RARES, OUVRE
 
   arbre_lu.py
     L'ARBRE QUI POUSSE, LU : ce que l'ecran Savoirs montre d'un peuple (arbre.py fait, ici on ne fait que lire).
     classes : Metier, Noeud, Refait, Vue, Fiche, Horizon, Resume, Ecart,
       Ancien
-    fonctions : lire, change, dans_le_jeu, effet_en_deux, detail, horizon,
-      ailleurs, resume, phrase, connu, ecarts, a_eux, derniere, ancien,
-      vient_de, armes, porteur, nommee, manque, exemple
+    fonctions : lire, change, dans_le_jeu, effet_en_deux, detail, tendance,
+      horizon, ailleurs, resume, phrase, connu, ecarts, a_eux, derniere,
+      ancien, vient_de, armes, porteur, nommee, manque, exemple
     constantes : PIC, MONTE, TOUJOURS
 
 

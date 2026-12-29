@@ -23,7 +23,7 @@ from dataclasses import replace
 from src.kora import approach, batiments, chiefs, diplo, goods, guerre, learning, noms, tech, turning, villages
 from src.kora import inventer as iv
 from src.kora.gamestate import is_human, note
-from src.kora.gestes import GESTES, SOURCES, USAGES
+from src.kora.gestes import GESTES, PENCHANTS, SOURCES, USAGES
 from src.kora.log import LogKind
 from src.kora.places import site_of
 
@@ -266,7 +266,7 @@ MARQUES = {
     "reperes": ("marquer|feux|guetter_ciel|reciter", 0.9, "retenir", "*main marquer"),
     "conte": ("reciter|peindre", 1.0, "retenir", "*voix reciter"),
     "mariages": ("donner_betes|jurer|festoyer|adopter", 1.1, "accorder", "*voix jurer"),
-    "guetteurs": ("feux|monter|guetter_ciel|marquer", 1.0, "retenir", "*feu feux"),
+    "guetteurs": ("feux|charpente|guetter_ciel|marquer", 1.0, "retenir", "*feu feux"),
     "semis": ("semer", 0.7, "cultiver", "*sol semer"),
     "poterie": ("cuire", 0.6, "garder", "*main modeler cuire"),
     "filets": ("nouer", 0.6, "pecher", "*main tresser nouer"),
@@ -432,10 +432,15 @@ LOIN = 1.6  # au-dela de 1, le progres continue de moins en moins vite, jusque-l
 
 def progres(s: iv.Savoir, usage: str) -> float:
     """Ou en est un metier : 0 au premier jour, 1 ou menait tout l'ancien arbre, jusqu'a LOIN apres."""
-    if usage not in s.rend:
+    return progres_de(s, s.rend, usage)
+
+
+def progres_de(s: iv.Savoir, rend: dict, usage: str) -> float:
+    """rend : ce que rendait chaque metier (s.rend, ou s.hier["rend"] : au debut de l'annee)."""
+    if usage not in rend:
         return 0.0
     a, b = ETALON[usage]
-    x = max(0.0, math.log(max(a, s.rend[usage]) / a) / math.log(b / a))
+    x = max(0.0, math.log(max(a, rend[usage]) / a) / math.log(b / a))
     x += s.acquis.get(usage, 0.0) * (1.0 - min(1.0, x))
     return x if x <= 1.0 else 1.0 + (LOIN - 1.0) * (1.0 - math.exp(-(x - 1.0) / 0.8))
 
@@ -584,7 +589,8 @@ def avancer(state, tribe) -> list:
     date = date_de(state)
     vise = direction_de(state, tribe)
     s.direction = {u: (1.0 - HABITUDE) * s.direction.get(u, vise[u]) + HABITUDE * vise[u] for u in USAGES} if s.direction else vise
-    if date % AN == 0 or not s.avant:
+    an_neuf = date % AN == 0 or not s.avant
+    if an_neuf:
         s.avant = dict(s.direction)
     c = contexte(state, tribe, s.direction, voisins=True)
     for tid in sorted(tribe.knowledge - set(s.semes)):
@@ -598,6 +604,9 @@ def avancer(state, tribe) -> list:
     elan = ALLURE * math.sqrt(tech.bonuses(tribe).learn) * chiefs.learn_mult(state, tribe.id)
     faits = iv.quinzaine(s, c, rng, date, elan)
     s.rend = {u: iv.force(s, c, u) for u in USAGES}
+    if an_neuf:
+        s.hier = {"rend": {u: round(x, 4) for u, x in s.rend.items()}, "pays": sorted(c.pays), "vie": {k: round(x, 2) for k, x in c.vie.items()},
+                  "maitrise": {l: round(x, 2) for l, x in s.maitrise.items()}, "reines": {u: x.n for u in USAGES if (x := iv.reine(s, u))}}
     for genre, x in faits:
         if genre in ("nee", "facon", "refait", "specialite"):
             x.effet = iv.change(s, c, x)
@@ -627,13 +636,29 @@ def nommer(s: iv.Savoir, c: iv.Contexte) -> list:
         for t in [t for t in lot if not t.nom]:
             t.nom = noms.distingue([x for x in lot if x.nom] + [t], s, c.matieres)[-1]
             t.dit = noms.effet(t, c.matieres)
+            t.ici = t.ici or _ici(t, c)
             if t.ancien and t.ancien != t.nom:
                 out.append(t)
     for f in [f for lot in s.facons.values() for f in lot.values()] + s.passees:
         if not f.nom:
             f.dit = noms.effet(f, c.matieres)
             f.nom = noms.facon(f, c.matieres)
+            f.ici = f.ici or _ici(f, c)
     return out
+
+
+# Les matieres que tout le monde n'a pas : celles qui expliquent pourquoi une chose est nee ICI.
+RARES = {"laine", "chevaux", "rennes", "bœufs", "argile", "silex", "obsidienne", "sel", "ocre", "cuivre", "étain", "fer", "roche noire", "sable", "cornes"}
+
+
+def _ici(x, c: iv.Contexte) -> str:
+    """Ce qui, chez eux, a fait naitre cette chose : « chevaux +mobile ». Garde le jour de sa naissance : la terre et la vie changent, le passe non."""
+    if x.ne <= 0:
+        return ""
+    gestes = iv.plat(x.chaine)[1:]
+    ici = next((m for l in gestes if GESTES[l].mat for m in [c.matieres.get(GESTES[l].mat, (0.0, ""))[1]] if m in RARES), "")
+    fort, k = max(((v * c.vie.get(k, 0.0), k) for l in gestes for k, v in PENCHANTS.get(l, {}).items()), default=(0.0, ""))
+    return f"{ici}|{('+' if c.vie[k] > 0 else '-') + k if fort >= 0.12 else ''}"
 
 
 def _dire(state, tribe, s, faits, marques, renommees=()) -> None:
