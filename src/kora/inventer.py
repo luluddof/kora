@@ -239,6 +239,7 @@ class Contexte(NamedTuple):
     vie: dict = {}  # le genre de vie, {penchant: -1 a 1} (vie_de)
     nature: dict = {}  # {geste: ce que la planete en fait, autour de 1}
     contre: dict = {}  # {usage: {sorte: fois}} : ce que valent mes armes contre SES defenses, mes defenses contre SES armes (en_face)
+    habitude: dict = {}  # la vie que l'on mene depuis des annees (Savoir.coutume) ; vide : la meme (sied)
 
     def bras(self, usage: str) -> float:
         return 0.5 * self.gens * self.direction.get(usage, 0.0)
@@ -300,6 +301,20 @@ def convient(l: str, vie: dict) -> float:
         v = _MOYEN[cle] = {g: x / m for g, x in v.items()}
     _DERNIERE = (vie, v)
     return v[l]
+
+
+_SIED: tuple = ({}, {}, {})
+
+
+def sied(l: str, c: Contexte) -> float:
+    """CE QUE RAPPORTE CE GESTE A CES GENS : la vie d'aujourd'hui, ou celle dont ils ont l'habitude, la meilleure des deux. On n'oublie pas comment
+    secher la viande le jour ou l'on plante sa hutte : un peuple qui fondait son village perdait d'un coup 15 a 45 % de TOUS ses metiers, et les
+    reserves qu'il encourageait passaient de +8 a +3 semaines (le quatrieme joueur neuf, 2026-12-29). L'habitude suit la vie en six ou sept ans."""
+    global _SIED
+    if c.vie is not _SIED[0] or c.habitude is not _SIED[1]:
+        a, b = ({g: convient(g, v) for g in GESTES} for v in (c.vie, c.habitude or c.vie))
+        _SIED = (c.vie, c.habitude, {g: max(x, b[g]) for g, x in a.items()})
+    return _SIED[2][l]
 
 
 def _brut(l: str, vie: dict) -> float:
@@ -402,12 +417,12 @@ def _seul(s: Savoir, c: Contexte, l: str, h: float = 0.0) -> float:
     if l in _MORCEAUX:  # le tour de main de ceux qui ne font plus que cela
         n = len(_MORCEAUX[l])
         m = max(s.maitrise.get(l, 0.0), 0.8, PROMET * min(3.0, math.log2(1.0 + h / (3.0 * MONDE[l]))))
-        return SOUDE * (n - 1) * sum(convient(x, c.vie) for x in _MORCEAUX[l]) / n * (0.35 + 0.65 * min(1.0, m / 3.0) + 0.08 * max(0.0, m - 3.0))
+        return SOUDE * (n - 1) * sum(sied(x, c) for x in _MORCEAUX[l]) / n * (0.35 + 0.65 * min(1.0, m / 3.0) + 0.08 * max(0.0, m - 3.0))
     x = GESTES[l]
     q = 1.0 if not x.mat else c.matieres[x.mat][0] if x.mat in c.matieres else 0.0
     m = max(s.maitrise.get(l, 0.0), 0.8, PROMET * min(3.0, math.log2(1.0 + h / (3.0 * monde(s, l)))))
     k = _refait(s.refaits[l], c.vie) if l in s.refaits else 1.0
-    return k * x.gain * c.nature.get(l, 1.0) * convient(l, c.vie) * (0.35 + 0.65 * min(1.0, m / 3.0) + 0.08 * max(0.0, m - 3.0)) * (0.25 + 0.75 * q)
+    return k * x.gain * c.nature.get(l, 1.0) * sied(l, c) * (0.35 + 0.65 * min(1.0, m / 3.0) + 0.08 * max(0.0, m - 3.0)) * (0.25 + 0.75 * q)
 
 
 def niveau(s: Savoir, c: Contexte, ch: tuple, h: float = 0.0) -> float:
@@ -452,7 +467,7 @@ def aide(s: Savoir, c: Contexte, hote: str) -> float:
 def _porte(s: Savoir, c: Contexte, l: str) -> float:
     """CE QU'AJOUTE UN GESTE, avec ses aides. Un geste qui ne va pas a la vie que l'on mene tire peu de ses aides : sans cela, un peuple de guerriers
     gardait le conseil des anciens pour ses beaux comptes (2026-12-29)."""
-    return _seul(s, c, l) + aide(s, c, l) * (1.0 if l in _MORCEAUX else min(1.0, convient(l, c.vie)))
+    return _seul(s, c, l) + aide(s, c, l) * (1.0 if l in _MORCEAUX else min(1.0, sied(l, c)))
 
 
 def peine(s: Savoir, gestes, h: float) -> float:

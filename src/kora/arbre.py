@@ -253,7 +253,9 @@ def contexte(state, tribe, direction: dict | None = None, voisins: bool = False)
     d = direction or (s.direction if s is not None and s.direction else direction_de(state, tribe))
     g = max(20, gens_de(state, tribe.id))
     autre = ennemi_de(state, tribe)
-    return iv.Contexte(g, d, pays, iv.matieres_de(pays, s or iv.Savoir()), voisins_de(state, tribe) if voisins else (), iv.vie_de(d, g), contre=iv.en_face(autre.savoir) if autre is not None else {})
+    vie = iv.vie_de(d, g)
+    return iv.Contexte(g, d, pays, iv.matieres_de(pays, s or iv.Savoir()), voisins_de(state, tribe) if voisins else (), vie, contre=iv.en_face(autre.savoir) if autre is not None else {},
+                       habitude={k: s.coutume.get(k, x) for k, x in vie.items()} if s is not None else {})
 
 
 # ----------------------------------------------------------------------------------------------------------------------

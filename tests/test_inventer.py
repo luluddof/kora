@@ -223,3 +223,18 @@ def test_retirer_un_geste_ne_fait_jamais_moins_bien(mondes):
         for t in s.techniques:
             if t.d_ou == "moins" and t.effet:
                 assert dict(t.effet).get(t.usage, 0) >= 0, (t.chaine, t.effet)
+
+
+def test_se_fixer_ne_fait_pas_oublier_ce_que_l_on_savait():
+    """Le quatrieme joueur neuf (2026-12-29) a fonde son village : TOUS ses metiers ont perdu 15 a 45 % le jour meme, et les reserves qu'il
+    encourageait sont passees de +8 a +3 semaines. L'habitude tient, le temps que la nouvelle vie la remplace ; et le neuf paie tout de suite."""
+    marche = {"mobile": 0.7, "guerre": 0.0, "echange": 0.0, "sacre": 0.0, "foule": 0.0}
+    assis = {**marche, "mobile": -0.5}
+    c = iv.Contexte(150, {u: 1 / len(iv.USAGES) for u in iv.USAGES}, frozenset(), iv.matieres_de(frozenset()), vie=marche, habitude=dict(marche))
+    fonde = c._replace(vie=assis)  # le jour ou l'on plante sa hutte
+    for l in ("secher", "tente", "suivre", "ecorcher"):
+        assert iv.sied(l, fonde) == iv.sied(l, c) == iv.convient(l, marche), l
+        assert iv.sied(l, fonde._replace(habitude=dict(assis))) < iv.sied(l, c), "des annees apres, si"
+    for l in ("engranger", "labourer", "terre_crue"):
+        assert iv.sied(l, fonde) > iv.sied(l, c), "ce qui va au village rapporte des le premier jour"
+    assert iv.sied("secher", c._replace(habitude={})) == iv.convient("secher", marche), "sans habitude connue, la vie d'aujourd'hui"
