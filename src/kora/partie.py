@@ -403,6 +403,7 @@ def fresh_ui() -> dict:
         "era": 0,
         "tribe_pick": None,
         "people_pick": None,
+        "arbre_de": None,  # l'arbre d'un autre peuple, a lire (render_arbre) ; None : le votre
         "people_scroll": 0,
         "people_filter": "tous",
         "demolish_confirm": None,

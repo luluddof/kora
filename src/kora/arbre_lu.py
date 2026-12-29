@@ -2,6 +2,7 @@
 
     v = lire(state, tribe_id)      tout ce qu'il faut pour dessiner ; garde tant que l'arbre du peuple n'a pas change (rapide a rappeler)
     detail(state, tribe_id, n)     la fiche d'une invention
+    ecarts(state, moi, autre)      en quoi un autre peuple n'est pas vous, metier par metier
 Rien ici ne change la partie. N'importe pas pygame.
 """
 from __future__ import annotations
@@ -115,6 +116,14 @@ _MOTS = {
     "frapper": ("combat", "force au combat"), "proteger": ("home_defense", "défense chez vous"), "echanger": ("trade_price", "prix de vos ventes"), "retenir": ("chief_reach", "portée des ordres du chef"),
     "accorder": ("loyalty", "attachement des clans"), "croire": ("winter_prestige", "prestige par an"),
 }
+
+
+def effet_en_deux(s: str) -> tuple:
+    """« récoltes +28 % » : (« récoltes », « +28 % »)."""
+    for k, ch in enumerate(s):
+        if ch in "+-−" and s[k + 1:k + 2].isdigit():
+            return s[:k].strip(), s[k:].strip()
+    return s, ""
 
 
 def _effet_jeu(usage: str, x: float) -> str:
@@ -359,6 +368,104 @@ def resume(vue: Vue) -> Resume:
     ecart = sorted(((m, m.part - m.avant) for m in vue.metiers), key=lambda e: (-e[1], e[0].id))
     return Resume(surtout, [(m, round(100 * d)) for m, d in ecart if d >= MONTE][:2], [(m, round(100 * d)) for m, d in reversed(ecart) if d <= -MONTE][:2],
                   [nom for nom, v in sorted(vue.vie, key=lambda e: -e[1]) if v >= 0.35][:2])
+
+
+def _minuscule(nom: str) -> str:
+    return nom[:1].lower() + nom[1:]
+
+
+def phrase(vue: Vue, qui: str = "Vos gens") -> str:
+    """OU VA CE PEUPLE, en une ligne. qui : « Vos gens », « Les Maeil », « Ils »."""
+    rs = resume(vue)
+    s = f"{qui} font surtout : " + ", ".join(f"{_minuscule(m.nom)} {round(100 * m.part)} %" for m in rs.surtout)
+    if rs.monte:
+        s += "  ·  monte : " + ", ".join(f"{_minuscule(m.nom)} +{d}" for m, d in rs.monte)
+    if rs.baisse:
+        s += "  ·  baisse : " + ", ".join(f"{_minuscule(m.nom)} −{-d}" for m, d in rs.baisse)
+    return s
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# UN AUTRE PEUPLE : ce qu'il est devenu, et en quoi il n'est pas vous (2026-12-29 : « l'évolution technologique du monde »)
+# ----------------------------------------------------------------------------------------------------------------------
+
+
+def connu(state, tribe_id: int, autre: int) -> bool:
+    """Peut-on savoir comment ce peuple vit ? Il faut l'avoir rencontre : la meme regle que « Ailleurs, on fait mieux » et que leur force."""
+    o = state.tribes.get(autre)
+    return o is not None and o.savoir is not None and autre != tribe_id and autre in diplo.contacts_of(state, tribe_id)
+
+
+@dataclass
+class Ecart:
+    """Un metier ou un autre peuple ne fait pas comme vous : sa facon principale, la votre."""
+
+    usage: str
+    metier: str  # « Les armes »
+    eux: str  # « Arc à corne »
+    nous: str
+    dit_eux: str  # une phrase
+    dit_nous: str
+    n: int  # l'invention, dans LEUR arbre
+    mot: str  # ce que ce metier change dans le jeu (« récoltes ») : les memes nombres que la colonne de droite des deux arbres
+    val: str  # chez eux : « +28 % » ("" : rien encore)
+    val_nous: str
+    loin: float  # 0 : les memes gestes ; 1 : rien de commun
+
+
+TOUJOURS = "frapper"  # les armes : ce que l'on veut savoir d'un peuple avant tout
+
+
+def ecarts(state, tribe_id: int, autre: int, combien: int = 4) -> list:
+    """EN QUOI IL N'EST PAS VOUS : les metiers ou sa facon principale est la plus loin de la votre (les gestes de la chaine), le plus loin
+    d'abord ; ses armes toujours, si elles different."""
+    moi, lui = state.tribes.get(tribe_id), state.tribes.get(autre)
+    if moi is None or moi.savoir is None or not connu(state, tribe_id, autre):
+        return []
+    boite = _garde(state, lui, ("ecarts", tribe_id), lambda: [None, []])  # [mon savoir quand on a compare, les ecarts]
+    if boite[0] is not moi.savoir:
+        boite[:] = [moi.savoir, _ecarts(state, moi, lui)]
+    tous = boite[1]
+    lot = tous[:combien]
+    armes = next((e for e in tous if e.usage == TOUJOURS), None)
+    if armes is not None and armes not in lot and lot:
+        lot = [*lot[:-1], armes]
+    return lot
+
+
+def _ecarts(state, moi, lui) -> list:
+    nous, eux = lire(state, moi.id), lire(state, lui.id)
+    lot = []
+    for m in eux.metiers:
+        x, y = iv.reine(lui.savoir, m.id), iv.reine(moi.savoir, m.id)
+        if x is None or y is None or x.n not in eux.noeuds or y.n not in nous.noeuds:
+            continue
+        a, b, nx, ny = set(iv.plat(x.chaine)), set(iv.plat(y.chaine)), eux.noeuds[x.n], nous.noeuds[y.n]
+        if a == b or nx.nom == ny.nom:
+            continue
+        (mot, val), (mot_nous, val_nous) = effet_en_deux(a_eux(m.effet)), effet_en_deux(next(o.effet for o in nous.metiers if o.id == m.id))
+        lot.append((m.part, Ecart(m.id, m.nom, nx.nom, ny.nom, nx.dit, ny.dit, x.n, mot or a_eux(mot_nous), val, val_nous, 1 - len(a & b) / len(a | b))))
+    lot = [e for _p, e in sorted(lot, key=lambda pe: (-pe[1].loin, -pe[0], pe[1].usage))]
+    # UNE CHOSE, UNE LIGNE : leur arc sert a la chasse, a la peche et a la guerre ; il se dit une fois (la guerre d'abord), le reste apres.
+    noms_: dict = {}
+    for e in lot:
+        if e.eux not in noms_ or e.usage == TOUJOURS:
+            noms_[e.eux] = e
+    return list(noms_.values()) + [e for e in lot if noms_[e.eux] is not e]
+
+
+# Ce que l'arbre dit a « vous » (arbre.situation, _NEE, _MOTS), dit d'un autre peuple.
+_EUX = (
+    ("vous nourrissent", "les nourrissent"), ("vous menace", "les menace"), ("vous êtes", "ils sont"), ("près de vous", "près d'eux"), ("chez vous", "chez eux"),
+    ("autres vous l'ont apporté", "autres le leur ont apporté"), ("Votre peuple", "Ce peuple"), ("votre ", "leur "), ("vos ", "leurs "),
+)
+
+
+def a_eux(s: str) -> str:
+    """« vos gens vivent près de l'eau » : « leurs gens vivent près de l'eau »."""
+    for vous, eux in _EUX:
+        s = s.replace(vous, eux)
+    return s
 
 
 def derniere(vue: Vue) -> Noeud | None:

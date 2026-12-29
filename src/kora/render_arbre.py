@@ -8,19 +8,24 @@ De gauche a droite, une seule phrase :
   CE QUE CA CHANGE       l'effet d'aujourd'hui dans le jeu
 En bas, ce qui approche et ce que d'autres font mieux ; ou la fiche de l'invention cliquee ; ou ce qui donne un savoir que le jeu demande.
 
-Tout vient de arbre_lu (lire, detail, horizon, ailleurs, ancien) : ici, aucune regle du jeu, seulement des places et des traits.
+L'ARBRE D'UN AUTRE PEUPLE (ui["arbre_de"], ouvert de sa fiche, render_peuples) est le meme ecran, a lire : pas de flamme, son jeton et son nom
+dans le titre, en bas ce qui le distingue de vous ; deux boutons (sa fiche, votre arbre), Echap revient a sa fiche.
+
+Tout vient de arbre_lu (lire, detail, horizon, ailleurs, ecarts, ancien) : ici, aucune regle du jeu, seulement des places et des traits.
 Trois etages, gardes chacun tant que rien ne change : monde (ou sont les rangees et les branches), _pose (les points et les noms a un zoom :
 deux noms ne se touchent jamais, celui qui n'a pas la place se lit au survol), puis les surfaces (la toile, le bas, la page).
 """
 from __future__ import annotations
 
+import dataclasses
 import math
 
 import pygame
 import pygame.gfxdraw
 
-from src.kora import arbre, arbre_lu, diplo, fenetres, francais, layout, render_numbers, theme
+from src.kora import arbre, arbre_lu, diplo, fenetres, francais, layout, render_numbers, render_peuples, theme
 from src.kora.layout import HUD_HEIGHT, clamp_cam, page_layout
+from src.kora.look import country_color
 from src.kora.theme import C, _gradient_card, _lerp
 
 # --- les mesures -----------------------------------------------------------------------------------------------------------
@@ -71,6 +76,9 @@ def cadre(width: int, height: int, rail: int = 70, aside: int = 0) -> dict:
     }
 
 
+PIED = 3  # le vide sous la derniere rangee : ses noms ne touchent pas le cadre
+
+
 def monde(vue, vw: int, vh: int) -> dict:
     """Ou sont les rangees, les branches et les inventions, au zoom 1 (l'arbre tient alors en hauteur, et en largeur tant que PX_AN le permet)."""
     hit = _GARDE.get("monde")
@@ -82,7 +90,7 @@ def monde(vue, vw: int, vh: int) -> dict:
     tout = sum(m.part for m in vue.metiers) or 1.0
     rangs, y = {}, 0.0
     for m in vue.metiers:
-        h = mini + (vh - mini * len(vue.metiers)) * m.part / tout
+        h = mini + (vh - PIED - mini * len(vue.metiers)) * m.part / tout + PIED * (m is vue.metiers[-1])
         rangs[m.id] = (y, h)
         y += h
     # LE TEMPS : du premier jour a la fin de la saison en cours (l'echelle ne bouge que quatre fois par an).
@@ -163,7 +171,29 @@ def _touche(a, b, air: float = 0.0) -> bool:
     return a[0] < b[0] + b[2] + air and b[0] < a[0] + a[2] + air and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
 
 
-_TROP = {"abandonnee": (1, 2, 3, 4, 5), "essai": (1, 2, 4, 5)}  # les noms de ce qui compte peu : a leur droite, ou au survol
+def _plus_loin(w: int, r: float, h: int, x: float, y: float, fin: float, rang: tuple, pris: list) -> tuple | None:
+    """LA FACON PRINCIPALE SE NOMME AVANT TOUT LE RESTE : s'il n'y a pas de place a cote de son point, juste avant lui, un peu plus haut ou plus
+    bas ; sinon plus loin sur sa branche, dans un vide (et loin des losanges, pour ne pas se lire comme leur nom). None : nulle part."""
+    ry, rh = rang
+    if h > rh - 1:
+        return None
+    hauteurs = [min(max(ly, ry + 1), ry + rh - h - 1) for ly in (y - h / 2, y + r + 2, y - r - h - 2)]
+    for ly in hauteurs:
+        avant = (x - r - 5 - w, ly, w, h)
+        if avant[0] >= 2 and not any(_touche(avant, o, 3) for o in pris):
+            return avant
+    for vide in (26, 8):
+        for ly in hauteurs:
+            lx = x + r + 4
+            while lx + w <= fin:
+                gene = max((o[0] + o[2] for o in pris if _touche((lx, ly, w, h), o, vide)), default=None)
+                if gene is None:
+                    return (lx, ly, w, h)
+                lx = max(lx + 1, gene + vide)
+    return None
+
+
+_TROP = {"abandonnee": (1, 2, 3, 4, 5), "essai": (1, 2, 4, 5)}  # les noms de ce qui compte peu : a leur droite, ou au survol (de pres, partout)
 
 
 PRES = 1.5  # le zoom d'ou se voient les petites choses (les moyens que l'on a laisses, les generations d'une branche morte)
@@ -218,6 +248,7 @@ def _pose(mo: dict, z: float) -> dict:
     coches = [(min(max(x * kx, points[h][0] + points[h][2] + 4), bord), y * ky, n, g) for x, y, n, h, g in mo["coches"] if z >= PRES or lot[n].etat != "abandonnee"]
     for m in vue.metiers:
         ry, rh = (v * ky for v in mo["rangs"][m.id])
+        rh -= PIED * (m is vue.metiers[-1])
         pris = [(points[n][0] - points[n][2] - 1, points[n][1] - points[n][2] - 1, 2 * points[n][2] + 2, 2 * points[n][2] + 2) for n in m.noeuds if not _cache(lot[n], z)]
         pris += [(x - 2, y - 17, 15, 23) if g.trait == MAITRES else (x - 2, y - 5, 5, 11) for x, y, n, g in coches if lot[n].metier == m.id]
         lignes_y = sorted({points[n][1] for n in m.noeuds if lot[n].genre == "filiere"})
@@ -234,10 +265,12 @@ def _pose(mo: dict, z: float) -> dict:
             for k, (lx, ly) in enumerate(((x + r + 4, y - h / 2), (x + r + 1, y - r - h - 2), (x + r + 1, y + r + 2), (x - r - 4 - w, y - h / 2), (x - r - 1 - w, y - r - h - 2), (x - r - 1 - w, y + r + 2))):
                 ly = min(max(ly, ry + 1), ry + rh - h - 1)
                 rc = (lx, ly, w, h)
-                if k in _TROP.get(nd.etat, ()) or h > rh - 1 or lx < 2 or lx + w > w_max - 2 or any(_touche(rc, o, 3) for o in pris):
+                if (z < PRES and k in _TROP.get(nd.etat, ())) or h > rh - 1 or lx < 2 or lx + w > w_max - 2 or any(_touche(rc, o, 3) for o in pris):
                     continue
                 barre = sum(1 for ly_ in lignes_y if rc[1] + 2 < ly_ < rc[1] + h - 2 and abs(ly_ - y) > 1)
                 choix.append((2 * barre + 0.5 * k + (3 if k >= 3 else 0), k, rc))
+            if not choix and nd.etat == "reine" and (loin := _plus_loin(w, r, h, x, y, w_max - 2, (ry, rh), pris)):
+                choix.append((0, 0, loin))
             if choix:
                 noms[n] = min(choix)[2]
                 pris.append(noms[n])
@@ -266,11 +299,23 @@ def bout(mo: dict, po: dict, n: int) -> float:
     return max(po["points"][n][0], (mo["x_de"](nd.fin) if nd.fin else mo["x_jour"]) * po["zx"])
 
 
-def panneau(state, width: int, height: int, rail: int, cam=None, tab: str = "arbre", aside: int = 0) -> dict:
-    """L'ecran place, cette image (layout.side_layout le range et en fait ses clics ; fenetres.place peut le deplacer d'un bloc)."""
+def _leur_vue(state, de: int):
+    """L'arbre d'un autre peuple, dit de lui (« leurs champs »), garde tant qu'il ne change pas."""
+    vue = arbre_lu.lire(state, de)
+    hit = _GARDE.get("eux")
+    if hit is None or hit[0] is not vue:
+        dit = [dataclasses.replace(m, pourquoi=[arbre_lu.a_eux(s) for s in m.pourquoi], effet=arbre_lu.a_eux(m.effet)) for m in vue.metiers]
+        hit = _GARDE["eux"] = (vue, dataclasses.replace(vue, metiers=dit))
+    return hit[1]
+
+
+def panneau(state, width: int, height: int, rail: int, cam=None, tab: str = "arbre", aside: int = 0, de: int | None = None) -> dict:
+    """L'ecran place, cette image (layout.side_layout le range et en fait ses clics ; fenetres.place peut le deplacer d'un bloc). de : un autre
+    peuple que l'on connait, a lire."""
+    tab = tab if de is None else "arbre"
     c = cadre(width, height, rail, aside if tab != "nombres" else 0)
     bx, by, bw, bh = c["box"]
-    vue = arbre_lu.lire(state, state.viewer)
+    vue = arbre_lu.lire(state, state.viewer) if de is None else _leur_vue(state, de)
     vx, vy, vw, vh = c["view"]
     mo = monde(vue, vw, vh)
     cam = clamp_cam(cam if cam is not None else depart(mo, c["view"]), c["view"], mo)
@@ -279,10 +324,11 @@ def panneau(state, width: int, height: int, rail: int, cam=None, tab: str = "arb
     centre = (droite - 96, by + 14, 96, 26)
     plus, moins = (centre[0] - 34, by + 14, 28, 26), (centre[0] - 66, by + 14, 28, 26)
     nombres = (moins[0] - 14 - 118, by + 14, 118, 26)
-    tabs = {"arbre": (nombres[0] - 6 - 92, by + 14, 92, 26), "nombres": nombres}
+    tabs = {"arbre": (nombres[0] - 6 - 92, by + 14, 92, 26), "nombres": nombres} if de is None else {}
+    retours = {} if de is None else {"arbre_fiche": (nombres[0] - 6 - 110, by + 14, 110, 26), "arbre_moi": nombres}
     feux = {}
     gx, _gy, _gw, _gh = c["gauche"]
-    for m in vue.metiers:
+    for m in vue.metiers if de is None else ():
         ry, rh = mo["rangs"][m.id]
         y0, h = _vu(vy, vh, ry, rh, cam[1], z)
         t = min(22, int(rh * zy(z)) - 1)
@@ -290,7 +336,7 @@ def panneau(state, width: int, height: int, rail: int, cam=None, tab: str = "arb
         if cy - t / 2 >= vy - 1 and cy + t / 2 <= vy + vh + 1:
             feux[m.id] = (int(gx + 4), int(cy - t / 2), 22, t)
     lay = dict(c, tab=tab, tabs=tabs, numbers=page_layout((bx + 14, by + 8 + TETE + 6, bw - 28, bh - TETE - 32)) if tab == "nombres" else None,
-               cam=cam, world=mo, zoom_in=plus, zoom_out=moins, center=centre, feux=feux, arbre=True, nodes={}, visible={})
+               cam=cam, world=mo, zoom_in=plus, zoom_out=moins, center=centre, feux=feux, arbre=True, nodes={}, visible={}, de=de, retours=retours, qui=None if de is None else (state.tribes[de].name, country_color(state, de)))
     return lay
 
 
@@ -648,12 +694,13 @@ def _colonnes(surf, lay, vue, vise: str, ox: int, oy: int) -> list:
         d = m.part - m.avant
         if abs(d) >= arbre_lu.MONTE:
             theme._arrow(surf, gx + gw - 17, ty + mini.get_height() // 2 - 3, d > 0, C.braise if d > 0 else C.cendre)
-        _ecrit(surf, gras if fort else mini, m.nom, col, gx + 32, ty, gw - 32 - 22 - pw - 8, bulles=bulles)
+        nx = gx + (32 if lay["de"] is None else 10)
+        _ecrit(surf, gras if fort else mini, m.nom, col, nx, ty, gx + gw - 22 - pw - 8 - nx, bulles=bulles)
         # Ce qui y pousse ; pas ce que le nom du metier vient de dire (« la chasse vous nourrit »).
         pousse = next((s for s in m.pourquoi if not s.startswith(_petit(m.nom))), "")
         if deux and pousse:
-            _ecrit(surf, mini, pousse, C.cendre, gx + 32, ty + 17, gw - 40, bulles=bulles)
-        mot, val = _effet(m.effet)
+            _ecrit(surf, mini, pousse, C.cendre, nx, ty + 17, gx + gw - 8 - nx, bulles=bulles)
+        mot, val = arbre_lu.effet_en_deux(m.effet)
         if val:
             vw_ = _ecrit(surf, gras, val, C.bon, dx + 10, ty)
             _ecrit(surf, mini, mot, C.lin if m.part >= 0.04 else C.cendre, dx + 10 + vw_ + 6, ty, dw - 20 - vw_ - 6, bulles=bulles)
@@ -663,33 +710,14 @@ def _colonnes(surf, lay, vue, vise: str, ox: int, oy: int) -> list:
     return bulles
 
 
-def _effet(s: str) -> tuple:
-    """« récoltes +28 % » : (« récoltes », « +28 % »)."""
-    for k, ch in enumerate(s):
-        if ch in "+-−" and s[k + 1:k + 2].isdigit():
-            return s[:k].strip(), s[k:].strip()
-    return s, ""
-
-
 # --- le haut et la legende --------------------------------------------------------------------------------------------------
-
-
-def phrase(vue) -> str:
-    """OU VA CE PEUPLE, en une ligne."""
-    rs = arbre_lu.resume(vue)
-    s = "Vos gens font surtout : " + ", ".join(f"{_petit(m.nom)} {round(100 * m.part)} %" for m in rs.surtout)
-    if rs.monte:
-        s += "  ·  monte : " + ", ".join(f"{_petit(m.nom)} +{d}" for m, d in rs.monte)
-    if rs.baisse:
-        s += "  ·  baisse : " + ", ".join(f"{_petit(m.nom)} −{-d}" for m, d in rs.baisse)
-    return s
 
 
 def _petit(nom: str) -> str:
     return nom[:1].lower() + nom[1:]
 
 
-def compte(vue) -> str:
+def compte(vue, chez: str = "chez vous") -> str:
     """Ce qui sert aujourd'hui, et les metiers nes chez ce peuple."""
     nees = [n for n in vue.noeuds.values() if n.quand > 0]
     if not nees:
@@ -697,7 +725,7 @@ def compte(vue) -> str:
     s = f"{francais.nombre(sum(1 for n in nees if n.etat != 'abandonnee'), 'invention')} en service"
     metiers = sum(1 for n in vue.noeuds.values() for g in n.refaits if g.trait == MAITRES and not g.copie)
     if metiers:
-        s += f"  ·  {francais.nombre(metiers, 'métier')} {'nés' if metiers > 1 else 'né'} chez vous"
+        s += f"  ·  {francais.nombre(metiers, 'métier')} {'nés' if metiers > 1 else 'né'} {chez}"
     return s
 
 
@@ -750,7 +778,7 @@ def _legende(surf, lay, vue, ox: int, oy: int) -> None:
                 _noeud(surf, nd, x + 11, cy, 5, BAS_FOND)
         x += 28
         x += _ecrit(surf, f, mot, C.cendre, x, cy - f.get_height() // 2) + 18
-    aide = "molette : zoomer  ·  glisser : se déplacer"
+    aide = "molette : zoomer  ·  glisser : se déplacer" + ("  ·  Échap : leur fiche" if lay["de"] else "")
     if x + f.size(aide)[0] < bord:
         _ecrit(surf, f, aide, C.cendre, bord, cy - f.get_height() // 2, droite=True)
 
@@ -760,10 +788,14 @@ def _haut(surf, lay, vue, ox: int, oy: int) -> list:
     bulles: list = []
     x, y, _w, _h = lay["tete"]
     x, y = x - ox, y - oy
-    tw = _ecrit(surf, "titre", "Savoirs", C.ocre_jaune, x, y)
-    tx, fin = x + tw + 22, lay["tabs"]["arbre"][0] - ox - 16
-    _ecrit(surf, "texte_gras", phrase(vue), C.os, tx, y + 1, fin - tx, bulles=bulles)
-    cw = _ecrit(surf, "mini", compte(vue), C.cendre, tx, y + 22, fin - tx)
+    eux = lay["qui"]
+    if eux is not None:
+        render_peuples.token(surf, eux[0], eux[1], x + 14, y + 20, 17)
+        x += 42
+    tw = _ecrit(surf, "titre", eux[0] if eux else "Savoirs", C.ocre_jaune, x, y)
+    tx, fin = x + tw + 22, min(rc[0] for rc in (lay["tabs"] or lay["retours"]).values()) - ox - 16
+    _ecrit(surf, "texte_gras", arbre_lu.phrase(vue, f"Les {eux[0]}" if eux else "Vos gens"), C.os, tx, y + 1, fin - tx, bulles=bulles)
+    cw = _ecrit(surf, "mini", compte(vue, "chez eux" if eux else "chez vous"), C.cendre, tx, y + 22, fin - tx)
     if tout := compte_tout(vue):
         bulles.append(((tx, y + 22, cw, 18), tout))
     if lay["tab"] == "nombres":
@@ -773,11 +805,11 @@ def _haut(surf, lay, vue, ox: int, oy: int) -> list:
     ax, ay = ax - ox, ay - oy
     vx, _vy, vw, _vh = lay["view"]
     vx -= ox
-    _ecrit(surf, f, "Ce que font vos gens", C.ocre_jaune, ax + 4, ay)
+    _ecrit(surf, f, "Ce que font leurs gens" if eux else "Ce que font vos gens", C.ocre_jaune, ax + 4, ay)
     _ecrit(surf, mini, "la part des mains", C.cendre, vx - 22, ay + 16, droite=True)
-    ic = theme.icon("feu", 13, C.cendre)
-    surf.blit(ic, (ax + 8, ay + 18))
-    _ecrit(surf, mini, "encourager", C.cendre, ax + 32, ay + 16)
+    if eux is None:
+        surf.blit(theme.icon("feu", 13, C.cendre), (ax + 8, ay + 18))
+        _ecrit(surf, mini, "encourager", C.cendre, ax + 32, ay + 16)
     _ecrit(surf, f, "Ce qui en est né", C.ocre_jaune, vx + 4, ay)
     _ecrit(surf, f, "Ce que ça change", C.ocre_jaune, vx + vw + 10, ay)
     _ecrit(surf, mini, "aujourd'hui, dans le jeu", C.cendre, vx + vw + 10, ay + 16, lay["droite"][2] - 12)
@@ -813,8 +845,9 @@ def _titre(surf, s: str, x: int, y: int) -> None:
     _ecrit(surf, "etiquette", s, C.ocre_jaune, x, y)
 
 
-def _bas(r, state, vue, pick, size) -> dict:
-    """La fiche du bas, sur sa surface : {"surf", "liens" [(rect, clic)], "bulles" [(rect, lignes)]} (en pixels de la fiche)."""
+def _bas(r, state, vue, pick, size, de: int | None = None) -> dict:
+    """La fiche du bas, sur sa surface : {"surf", "liens" [(rect, clic)], "bulles" [(rect, lignes)]} (en pixels de la fiche). de : l'arbre
+    d'un autre peuple."""
     cle = (vue, pick, size)
     hit = _GARDE.get("bas")
     if hit is not None and hit["cle"][0] is vue and hit["cle"][1:] == cle[1:]:
@@ -825,7 +858,9 @@ def _bas(r, state, vue, pick, size) -> dict:
     out = {"cle": cle, "surf": surf, "liens": [], "bulles": []}
     n = noeud_de(pick)
     if n in vue.noeuds:
-        _fiche(surf, state, vue, n, w, h, out)
+        _fiche(surf, state, vue, n, w, h, out, de)
+    elif de is not None:
+        _contraste(surf, state, vue, de, w, h, out)
     elif pick and (savoir := arbre_lu.ancien(state, state.viewer, pick)) is not None:
         _ancien(surf, vue, savoir, w, h, out)
     else:
@@ -886,6 +921,30 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
         _ecrit(surf, mini, f"vous : {nous}", C.cendre, x + ew + 14, y + 18, w - x - 28 - ew, bulles=out["bulles"])
 
 
+def _contraste(surf, state, vue, de: int, w: int, h: int, out: dict) -> None:
+    """Sous l'arbre d'un autre peuple, rien de choisi : en quoi il n'est pas vous, metier par metier."""
+    mini, gras, bul = theme.font("mini"), theme.font("mini_gras"), out["bulles"]
+    pas = 25
+    lot = arbre_lu.ecarts(state, state.viewer, de, max(3, (h - 34) // pas))
+    _titre(surf, "Ce qui les distingue de vous", 14, 9)
+    if not lot:
+        _ecrit(surf, mini, "Ils ont les mêmes façons de faire que vous.", C.lin, 14, 34, w - 28)
+        return
+    c1, c2, c3 = 14 + int(w * 0.21), 14 + int(w * 0.48), 14 + int(w * 0.75)
+    for x, mot in ((c1, "eux"), (c2, "vous"), (c3, "ce que ça change")):
+        _ecrit(surf, theme.font_file("sans", 14), mot, C.cendre, x, 9)
+    for i, e in enumerate(lot):
+        y = 30 + i * pas
+        _ecrit(surf, gras, e.metier, C.os, 14, y, c1 - 26, bulles=bul)
+        _lien(surf, vue, e.n, c1, y, c2 - c1 - 14, out)
+        _ecrit(surf, mini, e.nous, C.cendre, c2, y, c3 - c2 - 14, bulles=bul)
+        if e.mot:
+            x = c3 + (_ecrit(surf, gras, e.val, C.bon, c3, y) + 6 if e.val else 0)
+            x += _ecrit(surf, mini, e.mot if e.val else f"{e.mot} : rien encore", C.lin, x, y, w - x - 90, bulles=bul) + 12
+            _ecrit(surf, mini, f"vous : {e.val_nous or 'rien'}", C.cendre, x, y, w - x - 12, bulles=bul)
+        bul.append(((10, y - 3, w - 20, pas), render_peuples.bulle_ecart(e)))
+
+
 def _lien(surf, vue, n: int, x: int, y: int, w: int, out: dict, color=None) -> int:
     """Une autre invention, nommee : un clic y va."""
     nd = vue.noeuds[n]
@@ -897,8 +956,16 @@ def _lien(surf, vue, n: int, x: int, y: int, w: int, out: dict, color=None) -> i
     return lw
 
 
-def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict) -> None:
-    fi = arbre_lu.detail(state, state.viewer, n)
+def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict, de: int | None = None) -> None:
+    me = state.viewer
+    fi = arbre_lu.detail(state, me if de is None else de, n)
+    if de is not None:
+        # Dit d'eux ; et, de ceux qui la font aussi, ceux que VOUS connaissez.
+        amis = {state.tribes[t].name for t in diplo.contacts_of(state, me)}
+        vous = state.tribes[me].name in fi.chez
+        fi = dataclasses.replace(fi, raison=arbre_lu.a_eux(fi.raison), chez=[c for c in fi.chez if c in amis])
+    else:
+        vous = False
     nd = fi.noeud
     metier = next(m for m in vue.metiers if m.id == nd.metier)
     mini, gras = theme.font("mini"), theme.font("mini_gras")
@@ -975,8 +1042,9 @@ def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict) -> None:
             pw = _ecrit(surf, mini, f"+{len(fi.sert) - 1}", C.cendre, x + dw + lw2 + 6, y)
             bul.append(((x + dw + lw2 + 2, y, pw + 10, 18), [("En sont nées aussi", C.os, "petit_gras")] + [(vue.noeuds[s].nom, C.lin, "petit") for s in reversed(fi.sert[:-1])]))
         y += 20
-    if fi.chez and y + 18 <= h - 2:
-        _ecrit(surf, mini, "La font aussi : les " + ", les ".join(fi.chez), C.cendre, x, y, lw, bulles=bul)
+    chez = ["vous"] * vous + [f"les {c}" for c in fi.chez]
+    if chez and y + 18 <= h - 2:
+        _ecrit(surf, mini, "La font aussi : " + ", ".join(chez), C.cendre, x, y, lw, bulles=bul)
 
 
 def _lignes(f, s: str, w: int, most: int) -> list:
@@ -1096,7 +1164,7 @@ def _page(r, state, lay, vue, pick) -> dict:
             surf.set_clip(None)
         vise = arbre.MARQUES[pick][2] if pick in arbre.MARQUES else ""
         bulles += _colonnes(surf, lay, vue, vise, bx, by)
-        if not any(n.quand > 0 for n in vue.noeuds.values()):
+        if lay["de"] is None and not any(n.quand > 0 for n in vue.noeuds.values()):
             _conseil(surf, lay, bx, by)
         gx, gy, gw, gh = lay["gauche"]
         pygame.draw.rect(surf, C.bois, (gx - bx, gy - by, gw + vw + lay["droite"][2], gh), 1)
@@ -1104,7 +1172,7 @@ def _page(r, state, lay, vue, pick) -> dict:
             pygame.draw.line(surf, C.bois, (x, vy - by), (x, vy - by + vh))
         _legende(surf, lay, vue, bx, by)
         px, py, pw, ph = lay["detail"]
-        bas = _bas(r, state, vue, pick, (pw, ph))
+        bas = _bas(r, state, vue, pick, (pw, ph), lay["de"])
         surf.blit(bas["surf"], (px - bx, py - by))
         liens = [((x + px - bx, y + py - by, w, h), k) for (x, y, w, h), k in bas["liens"]]
         bulles += [((x + px - bx, y + py - by, w, h), s) for (x, y, w, h), s in bas["bulles"]]
@@ -1143,39 +1211,55 @@ def _allume(screen, lay, n: int, fort: bool, ex: int = 0, ey: int = 0) -> None:
     if n not in pts:
         return
     dx, dy = vx - ex - round(cx * z), vy - ey - round(cy * zy(z))
+    # Les traits se comptent d'abord : les noms les evitent, puis se posent par-dessus (2026-12-29 : un nom coupe par une branche et par un autre).
+    lies: list = []
+    traits: list = []  # [(les points, la couleur, l'epaisseur)]
 
-    def ici(ps):
-        return [(x + dx, y + dy) for x, y in ps]
+    def relie(c: list, de: int, col, col_c=None) -> None:
+        px, py, _r = pts[de]
+        if c[0][0] > px:
+            traits.append(([(px, py), (c[0][0], py)], col, 2))
+        traits.append((c, col_c or col, 2))
 
-    lies = []
     k, vus = n, set()
     while k in pts and k not in vus:
         vus.add(k)
         nd = lot[k]
         if (c := _fourche(mo, po, nd)) and nd.parent not in vus:
-            _trait(screen, ici(c), C.os if k == n else C.ocre_jaune, 2)
-            px, py, _r = pts[nd.parent]
-            if c[0][0] > px:
-                pygame.draw.line(screen, C.ocre_jaune, (px + dx, py + dy), (c[0][0] + dx, py + dy), 2)
+            relie(c, nd.parent, C.ocre_jaune, C.os if k == n else None)
             lies.append((nd.parent, C.ocre_jaune))
         k = nd.parent
     for nd, but in [(lot[n], lot[n].vient)] + [(o, n) for o in lot.values() if o.vient == n]:
         c = _emprunt(mo, po, nd) if but else None
         if c:
-            _trait(screen, ici(c), CROISE, 2)
-            px, py, _r = pts[but]
-            if c[0][0] > px:
-                pygame.draw.line(screen, CROISE, (px + dx, py + dy), (c[0][0] + dx, py + dy), 2)
+            relie(c, but, CROISE)
             lies.append((but if nd.n == n else nd.n, CROISE))
+    noms: list = []
     if fort:
         for o in lot.values():
             if o.parent == n and (c := _fourche(mo, po, o)):
-                _trait(screen, ici(c), C.ocre_jaune, 2)
+                traits.append((c, C.ocre_jaune, 2))
                 lies.append((o.n, C.ocre_jaune))
         # Elle vit encore : sa branche, jusqu'a aujourd'hui.
         if lot[n].genre == "filiere" and bout(mo, po, n) > pts[n][0]:
-            pygame.draw.line(screen, TRAIT[lot[n].etat], (pts[n][0] + dx, pts[n][1] + dy), (bout(mo, po, n) + dx, pts[n][1] + dy), max(2, _epais(lot[n], z)))
-        _noms_allumes(screen, mo, po, [n] + [k for k, _c in lies], z, dx, dy, lay["view"][2] + round(cx * z))
+            traits.append(([(pts[n][0], pts[n][1]), (bout(mo, po, n), pts[n][1])], TRAIT[lot[n].etat], max(2, _epais(lot[n], z))))
+        noms = _noms_allumes(mo, po, list(dict.fromkeys([n] + [k for k, _c in lies])), lay["view"][2] + round(cx * z), [c for c, _col, _w in traits])
+
+    def efface(q) -> None:
+        pygame.draw.rect(screen, _teinte(0.0), (round(q[0] + dx) - 3, round(q[1] + dy) + 1, q[2] + 6, q[3]))
+
+    for _mot, _f, _col, _rc, la in noms:
+        if la is not None:
+            efface(la)
+    for c, col, w in traits:
+        ps = [(x + dx, y + dy) for x, y in c]
+        if len(ps) == 2:
+            pygame.draw.line(screen, col, *ps, w)
+        else:
+            _trait(screen, ps, col, w)
+    for mot, f, col, rc, _la in noms:
+        efface(rc)
+        screen.blit(f.render(mot, True, col), (round(rc[0] + dx), round(rc[1] + dy) - 1))
     for k, col in reversed(lies + [(n, C.os)]):
         x, y, r = pts[k]
         x, y = round(x + dx), round(y + dy)
@@ -1186,25 +1270,38 @@ def _allume(screen, lay, n: int, fort: bool, ex: int = 0, ey: int = 0) -> None:
         pygame.gfxdraw.aacircle(screen, x, y, ri - 1, col)
 
 
-def _noms_allumes(surf, mo, po, qui: list, z: float, dx: int, dy: int, droite: int) -> None:
-    """Les noms de l'histoire allumee, par-dessus le voile : le sien toujours, les autres s'ils ont la place."""
+def _coupe(rc, pts: list) -> bool:
+    """Ce trait passe-t-il sur ce nom ? (Une ligne droite, non : c'est la branche ou il est pose.)"""
+    r = pygame.Rect(round(rc[0]) - 2, round(rc[1]) - 1, round(rc[2]) + 4, round(rc[3]) + 2)
+    return len(pts) > 2 and any(r.clipline(a, b) for a, b in zip(pts, pts[1:]))
+
+
+def _noms_allumes(mo, po, qui: list, droite: int, traits: list) -> list:
+    """Les noms de l'histoire allumee, par-dessus le voile : le sien toujours, les autres s'ils ont la place ; de preference la ou aucun trait
+    allume ne passe. Rend [(le mot, la police, la couleur, sa place, son ancienne place ou None)]."""
+    out: list = []
     lot, pts, polices = mo["noeuds"], po["points"], _polices()
-    pris = [(pts[k][0] - pts[k][2] - 6, pts[k][1] - pts[k][2] - 6, 2 * pts[k][2] + 12, 2 * pts[k][2] + 12) for k in dict.fromkeys(qui)]
-    for i, k in enumerate(dict.fromkeys(qui)):
+    pris = [(pts[k][0] - pts[k][2] - 6, pts[k][1] - pts[k][2] - 6, 2 * pts[k][2] + 12, 2 * pts[k][2] + 12) for k in qui]
+    for i, k in enumerate(qui):
         nd, (x, y, r) = lot[k], pts[k]
         f = theme.font("mini_gras") if i == 0 else polices["vive"]
         w, h = f.size(nd.nom)[0], f.get_height() - 3
         # Le nom reste ou il etait (son ombre, sous le voile, ne se lit pas a cote) ; ailleurs, s'il n'y a pas la place.
         la = po["noms"].get(k)
         ici = [] if la is None else [(la[0] + (5 if la[0] > x else la[2] - w - 5 if la[0] + la[2] < x else 0), la[1])]
-        for a, b in (*ici, (x + r + 9, y - h / 2), (x + r + 4, y - r - h - 7), (x + r + 4, y + r + 7), (x - r - 9 - w, y - h / 2), (x - r - 4 - w, y - r - h - 7), (x - r - 4 - w, y + r + 7)):
+        choix = []
+        places = [*ici, (x + r + 9, y - h / 2), (x + r + 4, y - r - h - 7), (x + r + 4, y + r + 7), (x - r - 9 - w, y - h / 2), (x - r - 4 - w, y - r - h - 7), (x - r - 4 - w, y + r + 7)]
+        if i == 0:  # le sien se dit toujours : serre entre les points de son histoire, un peu plus loin d'elle
+            places += [(a, y + s * (r + 7 + p * (h + 4)) - (h if s < 0 else 0)) for p in (0, 1, 2, 3) for s in (-1, 1) for a in (x + r + 4, x - w / 2, x - r - 4 - w)]
+        for rang, (a, b) in enumerate(places):
             rc = (a, b, w, h)
-            if a >= 2 and a + w <= max(droite, po["taille"][0]) - 2 and 0 <= b <= po["taille"][1] - h and not any(_touche(rc, o, 3) for o in pris):
-                pris.append(rc)
-                for q in (rc, la) if la is not None else (rc,):
-                    pygame.draw.rect(surf, _teinte(0.0), (round(q[0] + dx) - 3, round(q[1] + dy) + 1, q[2] + 6, h))
-                surf.blit(f.render(nd.nom, True, C.os if i == 0 else C.lin), (round(a + dx), round(b + dy) - 1))
-                break
+            if a >= 2 and a + w <= max(droite, po["taille"][0]) - 2 and 0 <= b <= po["taille"][1] - h and not any(_touche((a, b - 2, w, h + 4), o, 3) for o in pris):
+                choix.append((sum(_coupe(rc, t) for t in traits), rang, rc))
+        if choix:
+            rc = min(choix)[2]
+            pris.append(rc)
+            out.append((nd.nom, f, C.os if i == 0 else C.lin, rc, la))
+    return out
 
 
 def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> dict:
@@ -1228,8 +1325,10 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> dict:
     def dans(rect) -> bool:
         return rect[0] <= mx < rect[0] + rect[2] and rect[1] <= my < rect[1] + rect[3]
 
-    for key, mot in (("arbre", "L'arbre"), ("nombres", "Les nombres")):
+    for key, mot in (("arbre", "L'arbre"), ("nombres", "Les nombres")) if lay["tabs"] else ():
         theme.button(screen, lay["tabs"][key], mot, "second", True, dans(lay["tabs"][key]), icon_key="abaque" if key == "nombres" else "savoir", active=lay["tab"] == key)
+    for key, mot, icone in (("arbre_fiche", "Leur fiche", "peuples"), ("arbre_moi", "Votre arbre", "savoir")) if lay["retours"] else ():
+        theme.button(screen, lay["retours"][key], mot, "second", True, dans(lay["retours"][key]), icon_key=icone)
     if lay["tab"] == "nombres":
         render_numbers.draw(r, state, lay, ui)
         return {}
@@ -1254,20 +1353,25 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> dict:
         pygame.draw.polygon(screen, C.braise if m.encourage or sur else (84, 64, 47), theme.chamfer(rect, 3), 1)
         t = max(11, min(16, h - 3))
         screen.blit(theme.icon("feu", t, C.os if m.encourage else C.braise if sur else (122, 98, 74)), (x + (w - t) // 2, y + (h - t) // 2))
-    # UNE BULLE : ce que dit la souris.
+    # UNE BULLE : ce que dit la souris ; jamais sous les onglets de droite, dessines apres.
+    sw, sh = screen.get_size()
+    rail = ((sw - layout.TAB_W - 8, 0, layout.TAB_W + 8, sh),)
     if feu:
         theme.tooltip(screen, bulle_feu(metiers[feu]), mx + 16, my + 18, 340, avoid=lay["feux"][feu])
     elif vise == n != 0 and coche(lay, mx, my) is None:
         pass  # sa fiche est ouverte, dessous
     elif vise:
         g = coche(lay, mx, my)
-        theme.tooltip(screen, bulle_generation(vue, *g) if g is not None and g[0] == vise else bulle(vue, vise), mx + 16, my + 18, 440, near=(mx, my), terms=False)
+        theme.tooltip(screen, bulle_generation(vue, *g) if g is not None and g[0] == vise else bulle(vue, vise), mx + 16, my + 18, 440, near=(mx, my), terms=False, keep=rail)
     else:
         mo, (_cx, cy, z) = lay["world"], lay["cam"]
         gx, gy, gw, gh = lay["gauche"]
         for (x, y, w, h), lignes in page["bulles"]:
             if not (gx <= mx < gx + gw and gy <= my < gy + gh) and dans((x + bx, y + by, w, h)):
-                theme.tooltip(screen, lignes, mx + 16, my + 18, 460, avoid=(x + bx, y + by, w, h), terms=False)
+                if x + bx >= lay["droite"][0] and y + by < gy + gh:
+                    theme.tooltip(screen, lignes, mx + 16, my + 18, 460, near=(mx, my), terms=False, keep=rail)
+                else:
+                    theme.tooltip(screen, lignes, mx + 16, my + 18, 460, avoid=(x + bx, y + by, w, h), terms=False)
                 break
         else:
             dx, _dy, dw, _dh = lay["droite"]
@@ -1275,7 +1379,7 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> dict:
                 for u, (ry, rh) in mo["rangs"].items():
                     y0 = gy + (ry - cy) * zy(z)
                     if y0 <= my < y0 + rh * zy(z):
-                        theme.tooltip(screen, bulle_metier(metiers[u]), mx + 16, my + 18, 400, near=(mx, my), terms=False)
+                        theme.tooltip(screen, bulle_metier(metiers[u]), mx + 16, my + 18, 400, near=(mx, my), terms=False, keep=rail)
                         break
     return {k: (x + bx, y + by, w, h) for (x, y, w, h), k in page["liens"]}
 

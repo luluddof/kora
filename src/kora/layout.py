@@ -100,7 +100,8 @@ PEOPLE_FILTERS = (("tous", "Tous"), ("cordiaux", "Cordiaux"), ("mefiants", "Méf
 PEOPLE_ROW = 54
 
 
-def peoples_layout(box: tuple) -> dict:
+def peoples_layout(box: tuple, vivant: bool = False) -> dict:
+    """vivant : l'arbre pousse tout seul ; « Comment ils vivent » (render_peuples) prend deux lignes de plus, une dans une petite fenetre."""
     bx, by, bw, bh = box
     filters = {key: (bx + 200 + i * 112, by + 22, 104, 26) for i, (key, _l) in enumerate(PEOPLE_FILTERS)}
     lw = 300 if bw >= 1300 else 262
@@ -117,12 +118,13 @@ def peoples_layout(box: tuple) -> dict:
     cw3 = (fw - 24) // 3
     cards = [(fx + i * (cw3 + 12), cards_y, cw3, card_h) for i in range(3)]
     know_y = cards_y + card_h + 10
-    acts_y = know_y + 32
+    know_h = 26 if not vivant else 48 if short else 68
+    acts_y = know_y + know_h + 6
     gw = (fw - 36) // 4
     cols = [(fx + i * (gw + 12), acts_y, gw, by + bh - 14 - acts_y) for i in range(4)]
     return {
         "box": box, "filters": filters, "list": (lx, ly, lw, lh), "visible": visible, "track": track,
-        "head": head, "cards": cards, "know": (fx, know_y, fw, 26), "cols": cols,
+        "head": head, "cards": cards, "know": (fx, know_y, fw, know_h), "cols": cols,
     }
 
 
@@ -1215,9 +1217,10 @@ def side_layout(width: int, height: int, panel: str | None = None, era: int = 0,
     if panel == "savoirs" and tree is not None:
         tech_panel = tree
         box = tree["box"]
-        priority = ("ttab:arbre", "ttab:nombres")
+        priority = ("ttab:arbre", "ttab:nombres", "arbre_fiche", "arbre_moi")
         for key, rect in tree["tabs"].items():
             items["ttab:" + key] = rect
+        items.update(tree["retours"])  # l'arbre d'un autre peuple : revenir
         if tree["numbers"] is not None:
             items.update(numbers_items(tree["numbers"]))
         else:

@@ -44,12 +44,12 @@ def pose(monkeypatch):
     pygame.init()
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (3, 500))
 
-    def dessine(st, taille=TAILLES[0], pick=None, cam=None, tab="arbre"):
+    def dessine(st, taille=TAILLES[0], pick=None, cam=None, tab="arbre", de=None):
         r = Renderer(pygame.display.set_mode(taille))
         fenetres.frame_start(r)
         r.windows = {}
         r.draw_hud(st)
-        r.draw_side(st, "savoirs", tech_pick=pick, ui={"tech_tab": tab, "tech_cam": cam})
+        r.draw_side(st, "savoirs", tech_pick=pick, ui={"tech_tab": tab, "tech_cam": cam, "arbre_de": de})
         return r, r.side_hits["tech"]
     return dessine
 
@@ -128,6 +128,14 @@ def test_de_loin_l_ecran_reste_leger(agee, pose):
                 assert nd.n not in loin["noms"] and nd.n not in pres["noms"]
                 assert render_arbre._cache(nd, 1.0) and not render_arbre._cache(nd, 3.0)
     assert len(pres["noms"]) >= len(loin["noms"]), "de près, davantage de noms"
+
+
+def test_la_facon_principale_a_toujours_un_nom(agee, pose):
+    """Ce qu'un metier fait surtout se lit de loin, meme serre entre deux losanges (Manteau de peau, 2026-12-29)."""
+    _r, lay = pose(agee)
+    vue, noms = lay["world"]["vue"], render_arbre._pose(lay["world"], 1.0)["noms"]
+    for nd in vue.noeuds.values():
+        assert nd.etat != "reine" or nd.genre != "filiere" or nd.n in noms, (nd.metier, nd.nom)
 
 
 def test_le_compte_du_titre_est_simple(agee):
@@ -237,9 +245,6 @@ def test_a_la_souris_encourager_cliquer_fermer(monkeypatch, tmp_path):
         x, y, _r = render_arbre._pose(lay["world"], z)["points"][max(lay["world"]["noeuds"])]
         return _clic(vx + x - cx * z, vy + y - cy * render_arbre.zy(z))
 
-    def fiche(r):
-        vu.append(r.side_hits["tech"].get("pick", None))
-        return []
     pas = iter([
         lambda r: [], lambda r: [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t, mod=0, unicode="t", scancode=0)], lambda r: [],
         lambda r: flamme(r, "garder"), lambda r: vu.append(st.tribes[1].encourage) or [],
