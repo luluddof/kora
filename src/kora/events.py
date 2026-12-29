@@ -356,7 +356,7 @@ def _cond_chief_trait(state, inst, tribe, band, *args) -> bool:
 
 
 def _cond_learning(state, inst, tribe, band, *args) -> bool:
-    return bool(tribe.learning)
+    return bool(tribe.learning) or systems.fn("arbre.allume")(state)  # l'arbre pousse toujours : une idee neuve y a sa place
 
 
 def _cond_season(state, inst, tribe, band, *args) -> bool:
@@ -782,12 +782,17 @@ def _montre(state, tribe, tid: str, share: float) -> None:
     tribe.progress[tid] = min(cost - 1.0, tribe.progress.get(tid, 0.0) + cost * share)
 
 
+def _son_nom(state, tid: str) -> str:
+    """Son nom pour le joueur : le savoir, ou le geste dont il vient quand l'arbre pousse tout seul."""
+    return systems.fn("arbre_lu.vient_de")(tid, 1) if systems.fn("arbre.allume")(state) else tech.TECHS[tid].name
+
+
 def _eff_tech_progress(state, inst, tribe, band, *args) -> None:
     pool = _teach_pool(state, tribe, state.tribes.get(inst.other))
     if pool:
         tid = state.story_rng.choice(pool)
         _montre(state, tribe, tid, args[0])
-        inst.data["savoir"] = tech.TECHS[tid].name
+        inst.data["savoir"] = _son_nom(state, tid)
 
 
 def _eff_tech_progress_id(state, inst, tribe, band, *args) -> None:
@@ -808,7 +813,11 @@ def _eff_crown(state, inst, tribe, band, *args) -> None:
 
 def _eff_learn_boost(state, inst, tribe, band, *args) -> None:
     tid = tribe.learning
-    if tid and tid in tech.TECHS:
+    if systems.fn("arbre.allume")(state):
+        if tid := systems.fn("arbre_lu.idee")(state, tribe.id):
+            _montre(state, tribe, tid, args[0])
+            inst.data["savoir"] = systems.fn("arbre_lu.exemple")(state, tribe.id, tid)[0]
+    elif tid and tid in tech.TECHS:
         cost = tech.TECHS[tid].cost
         tribe.progress[tid] = min(cost - 1.0, tribe.progress.get(tid, 0.0) + cost * args[0])
         inst.data["savoir"] = tech.TECHS[tid].name
@@ -1200,8 +1209,14 @@ def _void_far(state, inst, tribe, band, *args) -> str:
     return f"aucun lieu praticable à {args[0]} à {args[1]} lieues{_mates_said(state, band)}"
 
 
+def _void_idee(state, tribe) -> str:
+    if systems.fn("arbre.allume")(state):
+        return "" if systems.fn("arbre_lu.idee")(state, tribe.id) else "vos gens savent déjà faire tout ce qui est à leur portée"
+    return "" if tribe.learning in tech.TECHS else "aucun savoir en cours"
+
+
 VOID = {
-    "learn_boost": lambda state, inst, tribe, band, *a: "" if tribe.learning in tech.TECHS else "aucun savoir en cours",
+    "learn_boost": lambda state, inst, tribe, band, *a: _void_idee(state, tribe),
     "tech_progress": _void_teach,
     "tech_progress_id": _void_tech_id,
     "craft_bonus": _void_crafts,
@@ -1253,7 +1268,7 @@ def _void_chips(state, inst, opt) -> list:
     """Les pastilles d'une option sans objet (_void_option) : « sans effet
     aujourd'hui », puis son pourquoi."""
     kind = opt.effects[0][0]
-    make = VOID_CHIPS.get(kind)
+    make = VOID_CHIPS.get(kind) if kind != "learn_boost" or not systems.fn("arbre.allume")(state) else None
     why = make(opt.effects[0][1:]) if make is not None else [(void_reason(state, inst, opt.effects[0]), "neutre")]
     return [("sans effet aujourd'hui", "perte")] + why
 
@@ -1266,7 +1281,7 @@ def _void_option(state, inst, opt) -> str:
     reasons = [void_reason(state, inst, e) for e in opt.effects]
     if not all(reasons):
         return ""
-    hint = VOID_HINT.get(opt.effects[0][0])
+    hint = VOID_HINT.get(opt.effects[0][0]) if not systems.fn("arbre.allume")(state) else None  # rien ne s'y choisit
     return hint(opt.effects[0][1:]) if hint is not None else f"Sans effet aujourd'hui : {reasons[0]}."
 
 
@@ -2575,6 +2590,9 @@ def _said(state, inst, effect, chip: bool = False) -> str:
             return "vos gens prennent un geste qu'ils font"
         geste = systems.fn("arbre_lu.exemple")(state, inst.tribe_id, effect[1])[0]
         return f"vos gens apprennent {geste}" if geste else ""
+    if kind == "learn_boost" and systems.fn("arbre.allume")(state):
+        tid = systems.fn("arbre_lu.idee")(state, inst.tribe_id)
+        return f"vos gens apprennent {systems.fn('arbre_lu.exemple')(state, inst.tribe_id, tid)[0]}" if tid else ""
     if kind == "learn_boost":
         tribe = state.tribes.get(inst.tribe_id)
         if tribe is not None and tribe.learning in tech.TECHS:

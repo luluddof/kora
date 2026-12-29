@@ -742,3 +742,13 @@ def exemple(state, tribe_id: int, tid: str) -> tuple:
     if SOURCES[ch[0]].pays and SOURCES[ch[0]].pays not in c.pays or any(iv.sans(l, c) for l in ch[1:]):
         return "", "votre terre n'a pas ce qu'il faut"
     return noms.geste(ch[-1]), ""
+
+
+def idee(state, tribe_id: int) -> str:
+    """UNE IDEE NEUVE CHEZ VOUS (l'evenement « enfant_prodige ») : le savoir dont un des votres prend le geste, dans le metier ou vos gens s'appliquent le
+    plus ("" : aucun)."""
+    tribe = state.tribes.get(tribe_id)
+    if tribe is None or tribe.savoir is None:
+        return ""
+    lot = [t for t in arbre.MARQUES if arbre.MARQUES[t][3] and not tech.TECHS[t].turning and exemple(state, tribe_id, t)[0]]
+    return max(lot, key=lambda t: (tribe.savoir.direction.get(arbre.MARQUES[t][2], 0.0), -tech.TECHS[t].cost, t), default="")

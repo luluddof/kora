@@ -28,7 +28,7 @@ from __future__ import annotations
 import pygame
 
 from src.kora import francais
-from src.kora import approach, arbre, arbre_lu, chiefdom, chiefs, confed, diplo, fenetres, guerre, influence_dite, money, sites, tech, theme
+from src.kora import approach, arbre, arbre_lu, chiefdom, chiefs, confed, diplo, fenetres, guerre, influence_dite, learning, money, sites, tech, theme
 from src.kora.layout import PEOPLE_FILTERS, backdrop_rect, people_rows, people_thumb, peoples_layout, clamp_people_top
 from src.kora.look import country_color
 from src.kora.peoples import civ_name, civ_of, label_of, living_tribe_ids
@@ -609,7 +609,7 @@ def _draw_actions(r, state, lay, items, pick: int, tips: list) -> None:
                 continue
             if act == "present":
                 if not money.has_money(state, me):
-                    locks.append(("Offrir des sicles", tech.TECHS["argent_pese"].name, True))
+                    locks.append(("Offrir des sicles", learning.nom_exige(state, "argent_pese", me), True))
                 else:
                     yy = _presents(r, state, items, pick, x, yy, w, tips)
                 continue

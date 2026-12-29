@@ -1,7 +1,9 @@
 """L'arbre qui pousse dans la partie (src/kora/arbre.py, arbre_lu.py) : il remplace la recherche."""
+import types
+
 import pytest
 
-from src.kora import approach, arbre, arbre_lu, batiments, chiefs, commands, diplo, inventer as iv, learning, persist, planets, sim, systems, tech
+from src.kora import approach, arbre, arbre_lu, batiments, chiefs, commands, diplo, events, inventer as iv, learning, persist, planets, sim, systems, tech
 from src.kora.gestes import USAGES
 
 
@@ -371,3 +373,17 @@ def test_ce_que_tout_le_monde_fait_ouvre_ce_qui_en_depend(jouee):
     assert arbre.sait_faire(s, "chefferie")
     s.techniques[0].part = 0.3  # quelques-uns seulement : il faut mieux le savoir
     assert not arbre.sait_faire(s, "chefferie") and arbre.ou_en_est(s, "chefferie", "part_due", arbre.de_chaque_jour(s)) < 0.5
+
+
+def test_une_idee_neuve_nourrit_l_arbre(jouee):
+    """« Une idee neuve » demandait un savoir a l'etude : avec l'arbre, l'evenement n'arrivait plus jamais, et disait « choisissez-en un (touche T) »."""
+    st = persist.loads_game(persist.dumps_game(jouee), planets.load("ondesie"))[0]
+    moi = st.tribes[1]
+    assert events._cond_learning(st, None, moi, None)
+    tid = arbre_lu.idee(st, 1)
+    assert tid and not tech.TECHS[tid].turning and tid not in moi.knowledge
+    inst = types.SimpleNamespace(tribe_id=1, data={}, other=0, band_id=None)
+    geste = arbre_lu.exemple(st, 1, tid)[0]
+    assert events._void_idee(st, moi) == "" and events._said(st, inst, ("learn_boost", 0.3)) == f"vos gens apprennent {geste}"
+    events._eff_learn_boost(st, inst, moi, None, 0.3)
+    assert inst.data["savoir"] == geste and moi.progress[tid] >= 0.45 * tech.TECHS[tid].cost

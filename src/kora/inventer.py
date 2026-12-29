@@ -280,11 +280,15 @@ def vie_de(direction: dict, gens: float) -> dict:
 
 
 _MOYEN: dict = {}
+_DERNIERE: tuple = ({}, {})  # la derniere vie demandee, et sa table : un peuple pose mille fois la meme question
 
 
 def convient(l: str, vie: dict) -> float:
     """Ce que vaut ce geste pour la vie que l'on mene (1 : ni plus ni moins). La vie dit CE QUI vaut la peine, pas COMBIEN on produit : on
     divise par la moyenne de tous les gestes pour cette vie (sans quoi la vie sur place rend meilleur en tout)."""
+    global _DERNIERE
+    if vie is _DERNIERE[0]:
+        return _DERNIERE[1][l]
     cle = tuple(vie.values())
     v = _MOYEN.get(cle)
     if v is None:
@@ -293,6 +297,7 @@ def convient(l: str, vie: dict) -> float:
         v = {g: _brut(g, vie) for g in GESTES}
         m = sum(v.values()) / len(v)
         v = _MOYEN[cle] = {g: x / m for g, x in v.items()}
+    _DERNIERE = (vie, v)
     return v[l]
 
 
@@ -1196,16 +1201,34 @@ def force(s: Savoir, c: Contexte, usage: str) -> float:
     return sum(t.part * USAGES[usage].prend[rend(t.chaine)] * niveau(s, c, t.chaine) for t in s.techniques if t.usage == usage and not t.morte) + aide(s, c, usage)
 
 
+def _touches(s: Savoir, gestes: set) -> set:
+    """Les gestes dont une aide est faite de ceux-la."""
+    return {h for h, lot in s.facons.items() if h in s.maitrise and any(gestes.intersection(ch) or gestes.intersection(plat(ch)) for f in lot.values() for ch in (f.chaine, f.avant))}
+
+
 def change(s: Savoir, c: Contexte, x) -> tuple:
-    """CE QUE CHANGE UNE INVENTION quand tous s'y sont mis, metier par metier : ((usage, %), ...), le plus grand d'abord (trois au plus)."""
+    """CE QUE CHANGE UNE INVENTION quand tous s'y sont mis, metier par metier : ((usage, %), ...), le plus grand d'abord (trois au plus).
+    On ne refait que les comptes qu'elle touche (son geste, ceux qu'il aide, leurs metiers) : tout refaire prenait la moitie du temps de l'arbre."""
+    seul = {x.geste} if isinstance(x, (Generation, Specialite)) else {x.hote} & s.maitrise.keys() if isinstance(x, Facon) else set()
+    par_aide = _touches(s, seul) if seul else set()
+    bouge = seul | par_aide
+
     def rend_tout(avec: bool) -> dict:
-        z = copie(s)
+        if isinstance(x, Specialite):
+            z = copie(s)
+        else:  # ne copier que ce que l'on va changer : c'etait le plus long
+            z = _double(s)
+            z.apport, z.refaits = dict(s.apport), dict(s.refaits)
+            if isinstance(x, Technique):
+                z.techniques = [_double(t) if t.usage == x.usage else t for t in s.techniques]
+            elif isinstance(x, Facon) and x.hote in s.facons:
+                z.facons = {**s.facons, x.hote: {q: _double(f) for q, f in s.facons[x.hote].items()}}
         if isinstance(x, Generation):
             if not avec:
                 z.refaits[x.geste] = [y for y in z.refaits.get(x.geste, []) if y.n != x.n]
         elif isinstance(x, Specialite):
             if not avec:
-                z.specialites.pop(x.geste, None), z.maitrise.pop(x.geste, None)
+                z.specialites.pop(x.geste, None), z.maitrise.pop(x.geste, None), z.apport.pop(x.geste, None)
                 _defait(z, x.geste)
         elif isinstance(x, Technique):
             lot = [t for t in z.techniques if t.usage == x.usage and not t.morte]
@@ -1222,9 +1245,13 @@ def change(s: Savoir, c: Contexte, x) -> tuple:
                 f.chaine, f.avant, f.part = f.avant, (), 1.0
             else:
                 del z.facons[x.hote][x.sorte]
-        for _ in range(2):
-            z.apport = {l: _porte(z, c, l) for l in z.maitrise}
-        return {u: force(z, c, u) for u in USAGES if c.direction.get(u, 0.0) > 0}
+        for lot in (seul, bouge):
+            z.apport.update({l: _porte(z, c, l) for l in sorted(lot) if l in z.maitrise})
+        return {u: force(z, c, u) for u in metiers}
+    metiers = [u for u in USAGES if c.direction.get(u, 0.0) > 0 and (
+        u == x.usage or isinstance(x, Facon) and x.hote == u
+        or any(not t.morte and t.usage == u and (bouge.intersection(t.chaine) or bouge.intersection(plat(t.chaine))) for t in s.techniques)
+        or any(bouge.intersection(ch) or bouge.intersection(plat(ch)) for f in s.facons.get(u, {}).values() for ch in (f.chaine, f.avant)))]
     a, b = rend_tout(False), rend_tout(True)
     lot = [(u, round(100.0 * (b[u] / a[u] - 1.0))) for u in b if a.get(u, 0.0) > 0]
     return tuple(sorted((e for e in lot if abs(e[1]) >= 1), key=lambda e: (-abs(e[1]), e[0]))[:3])
