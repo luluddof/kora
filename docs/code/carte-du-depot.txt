@@ -145,9 +145,8 @@ ETAGE 0  les inventions
     fonctions : technique, distingue, facon, generation, effet, specialite,
       geste, grandeur
     constantes : MOTS, MOTS_SOURCES, MOTS_USAGES, MOTS_GRANDEURS, TETES, PLUS,
-      PLUS_APRES, PLUS_USAGE, REMARQUE, NEUF, BETES, LIEUX, FACONS, NOM_PLACE,
-      ENSEMBLE, ENTENTE, RETENU, TRACE, SELON_LE_CIEL, COMMENT, FAIT,
-      TOURNURES, PUIS
+      PLUS_APRES, PLUS_USAGE, REMARQUE, NEUF, BETES, PLACES, DIRE, AVEC,
+      POUSSE, ENSEMBLE, ENTENTE, TRACE, RETENU, PUIS
 
 
 ETAGE 1  les briques
@@ -855,9 +854,9 @@ ETAGE 6  LES SYSTEMES
       avancer, deja, nommer, fait, age, tient, ouvre_mots, semaine_steps,
       allumer, encourager
     constantes : PAS, AN, MEMOIRE, ENCOURAGE, ALLURE, HABITUDE, DONNE,
-      RESSOURCE, SERRES, FOND, METIER, BATI, APPROCHE, CHEF, SOUVENIR, QUETE,
-      MARQUES, CHAQUE_JOUR, ETALON, LOIN, ORDINAIRE, NOMBRES, MENE, PLEINS,
-      RARES, AGES, OUVRE
+      RESSOURCE, SERRES, FOND, METIER, BATI, APPROCHE, CHEF, ANNEE_AUX_CHAMPS,
+      SOUVENIR, QUETE, MARQUES, CHAQUE_JOUR, ETALON, LOIN, ORDINAIRE, NOMBRES,
+      MENE, PLEINS, RARES, AGES, OUVRE
 
   arbre_lu.py
     L'ARBRE QUI POUSSE, LU : ce que l'ecran Savoirs montre d'un peuple (arbre.py fait, ici on ne fait que lire).
@@ -867,7 +866,7 @@ ETAGE 6  LES SYSTEMES
       tendance, horizon, ailleurs, resume, phrase, connu, ecarts, a_eux,
       derniere, ancien, vient_de, arme, au_village, porteur, nommee, manque,
       exemple, idee
-    constantes : PIC, MIEUX, MONTE, TOUJOURS
+    constantes : PIC, PROCHE, MIEUX, MONTE, TOUJOURS
 
   arbre_passe.py
     LE PASSE D'UNE VIEILLE PARTIE : on rejoue l'histoire des techniques de ses peuples (arbre.py), en quelques secondes, au chargement.
