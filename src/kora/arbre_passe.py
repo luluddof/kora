@@ -7,7 +7,7 @@ ou il vit et ce qu'il fait. On rejoue donc sa vie, a grands pas, du premier jour
   - ses gens passent de quarante a ce qu'ils sont, et de la vie d'un peuple ordinaire a la leur ;
   - ce qu'il savait deja (Tribe.knowledge) lui vient en route, dans l'ordre des ages ;
   - et comme dans une vraie partie, le reste s'invente (inventer.quinzaine).
-LES NOMBRES DU JEU NE BOUGENT PAS le jour du chargement (Savoir.acquis) : ouvrir sa partie ne la change pas.
+LES NOMBRES DU JOUEUR NE BOUGENT PAS le jour du chargement (Savoir.acquis) : ouvrir sa partie ne la change pas ; ceux des autres, a moitie (A_EUX).
 
 Les peuples que le joueur connait sont racontes tout de suite (raconter) ; les autres, un par semaine (semaine_steps)."""
 
@@ -79,7 +79,7 @@ def _un(state, tribe, pas: int, depart=None, enfants=()):
     s.semes = sorted(k for k in tribe.knowledge if k in tech.TECHS)
     c = c0._replace(vie=iv.vie_de(vers, c0.gens))
     s.direction, s.avant = vers, dict(vers)
-    arbre.nommer(s, c)
+    arbre.nommer(s, c, lambda d: d // arbre.AN + 1)
     s.rend = {u: iv.force(s, c, u) for u in USAGES}
     yield
     # Ce que change chaque invention, dit dans l'arbre : ce qui sert encore ; et ce qui a servi, pour l'arbre du joueur.
@@ -102,10 +102,20 @@ def _comme_avant(s, valeurs: dict) -> None:
             s.acquis[u] = round(arbre.acquis_pour(x, valeurs[u]), 4)
 
 
+# LES AUTRES PEUPLES d'une vieille partie (le joueur neuf, 2026-12-29 : « trois peuples de ma civilisation, trois arbres differents, UN seul
+# resultat, quatorze nombres egaux aux miens ») : leur ancien nombre, et l'ecart de leur arbre a celui d'un peuple moyen. En moyenne, rien ne
+# bouge ; et les nombres d'un joueur ne bougent pas du tout.
+A_EUX = 0.8
+
+
 def _raconte(state, tribe, pas: int, depart=None, enfants=()):
     veille = {u: arbre.progres(tribe.savoir, u) for u in USAGES}
     s, laisses = yield from _un(state, tribe, pas, depart, enfants)
-    _comme_avant(s, veille)
+    s.acquis = {}
+    if tribe.id in humans(state):
+        _comme_avant(s, veille)
+    elif moyenne := state.research.get("moyenne_arbre"):
+        _comme_avant(s, {u: max(0.0, veille[u] + A_EUX * (arbre.progres(s, u) - moyenne[u])) for u in USAGES})
     tribe.savoir = s
     tech.invalidate()
     return laisses
@@ -122,6 +132,7 @@ def raconter(state, say=None) -> None:
             while t in vivants and t not in voulus:
                 voulus.add(t)
                 t = state.tribes[t].origin
+    veille = {t: {u: arbre.progres(vivants[t].savoir, u) for u in USAGES} for t in voulus}
     ordre = sorted((vivants[t] for t in voulus), key=lambda t: (t.founded, t.id))
     partis: dict = {}
     for k, tribe in enumerate(ordre):
@@ -135,6 +146,16 @@ def raconter(state, say=None) -> None:
             except StopIteration as fini:
                 partis.update(fini.value)
                 break
+    eux = [t for t in ordre if t.id not in humans(state)]
+    if eux:
+        nus = {t.id: {u: arbre.progres(t.savoir, u) for u in USAGES} for t in eux}
+        moyenne = {u: round(sum(x[u] for x in nus.values()) / len(eux), 4) for u in USAGES}
+        for t in eux:
+            s = iv.copie(t.savoir)
+            _comme_avant(s, {u: max(0.0, veille[t.id][u] + A_EUX * (nus[t.id][u] - moyenne[u])) for u in USAGES})
+            t.savoir = s
+        state.research["moyenne_arbre"] = moyenne
+        tech.invalidate()
     state.research["a_raconter"] = sorted(set(vivants) - voulus)
 
 

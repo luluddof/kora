@@ -141,8 +141,8 @@ def _tech_detail(state, tribe, tid: str) -> list[tuple[str, bool]]:
     if arbre.allume(state):
         # L'arbre pousse tout seul : les gestes qui le donnent, ou l'on en est.
         savoir = arbre_lu.ancien(state, tribe.id, tid)
-        # Un geste dit ou l'on en est ; le vecu (« 1 hiver traverse : 0 sur 1 ») le dit deja.
-        return [(mot if " : " in mot else mot[:1].upper() + mot[1:] + (" : fait" if ok else f" : {round(100 * a)} %"), ok) for mot, ok, a in savoir.besoins] if savoir is not None else []
+        # Un geste dit ou l'on en est (jamais « 100 % » de ce qui manque encore) ; le vecu (« 1 hiver traverse : 0 sur 1 ») le dit deja.
+        return [(mot if " : " in mot else mot[:1].upper() + mot[1:] + " : connu" if ok else f"À mieux connaître : {mot} ({min(99, round(100 * a))} %)", ok) for mot, ok, a in savoir.besoins] if savoir is not None else []
     status = learning.status(state, tribe.id, tid)
     if status == "en_cours":
         weeks = learning.weeks_left(state, tribe.id, tid)
@@ -323,7 +323,7 @@ def _chemin(state, tribe) -> dict | None:
     sow_ok = know.villages > 0
     want = SETTLE_TECH if VILLAGE_TECH in tribe.knowledge else VILLAGE_TECH
     name = tech.TECHS[want].name
-    pousse = "Savoir vivre au même endroit" if want == SETTLE_TECH else "Savoir semer"  # l'arbre pousse : rien ne s'adopte ni ne s'apprend
+    pousse = arbre_lu.BUTS[want]  # l'arbre pousse : rien ne s'adopte ni ne s'apprend
     steps.append({
         "title": pousse if arbre.allume(state) else f"Adopter {name[:1].lower()}{name[1:]}" if want == SETTLE_TECH else f"Apprendre {name}",
         "done": sow_ok,

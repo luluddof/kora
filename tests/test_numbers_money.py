@@ -187,7 +187,7 @@ def test_paid_craftsmen_work_better():
 def test_silver_miners_need_silver_veins_and_fill_the_treasury():
     st, site, band = _village(MONEY + ("argent_pese",), pop=200)
     assert goods.craft_status(st, site, "mineurs") == "absent"
-    assert "filon" in goods.add_block(st, site, "mineurs")
+    assert "Pas d'argent" in goods.add_block(st, site, "mineurs")
     st, site, band = _village(MONEY + ("argent_pese",), pop=200, res={"argent": (230, 3)})
     assert not goods.add_block(st, site, "mineurs")
     goods.set_teams(st, site, "mineurs", 1)

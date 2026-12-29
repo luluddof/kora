@@ -792,7 +792,8 @@ def wall_parts(state, band) -> list[tuple[str, float]]:
         out.append(("Serment des pieux", 1.15))
     wall = _bonus(state, band.tribe_id).village_defense
     if wall != 1.0:
-        out.append((systems.fn("arbre.fait")(state.tribes[band.tribe_id], "proteger") or "Enceintes et fossés", wall))
+        # Pas le nom de l'invention : « Palissade x1,60, Palissade x1,43 », le batiment et le savoir-faire (le joueur neuf, 2026-12-29).
+        out.append(("savoir-faire de vos gens" if systems.fn("arbre.fait")(state.tribes[band.tribe_id], "proteger") else "Enceintes et fossés", wall))
     return out
 
 

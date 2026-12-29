@@ -358,6 +358,10 @@ def test_le_passe_d_une_vieille_partie(tmp_path):
     parti = 19 * arbre.AN
     assert {(t.n, t.chaine) for t in z.techniques if t.ne < parti - 20} <= {(t.n, t.chaine) for t in s.techniques}
     assert iv.empreinte(z) != iv.empreinte(s)
+    # trois peuples, trois arbres, et quatorze nombres egaux : chacun a les siens, et la moyenne ne bouge pas
+    eux = [t for t in st.tribes.values() if t.id != 1 and t.savoir is not None and t.id not in st.research["a_raconter"]]
+    if len(eux) > 1:
+        assert len({tuple(round(arbre.progres(t.savoir, u), 2) for u in arbre.NOMBRES) for t in eux}) > 1
     # les inconnus : un par semaine
     restent = list(st.research["a_raconter"])
     for _ in systems.fn("arbre_passe.semaine_steps")(st):

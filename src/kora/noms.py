@@ -212,6 +212,16 @@ MOTS_GRANDEURS = {
     "memoire": "la mémoire du peuple", "nombre": "l'art d'agir à beaucoup",
 }
 assert not set(GRANDEURS) - set(MOTS_GRANDEURS)
+# CE QUI LES FAIT MONTER, en une phrase (le joueur neuf : « la precision des mains, la memoire du peuple : rien ne dit comment les faire avancer »).
+MONTE = {
+    "chaud": "Elle monte quand vos gens font de meilleurs feux : un four, un soufflet, du charbon de bois.",
+    "fin": "Elle monte quand vos gens font bien des gestes fins : filer, tisser, polir, coudre.",
+    "fort": "Elle monte quand autre chose que les bras fait le travail : un levier, des bêtes, un moulin.",
+    "dur": "Elle monte avec de meilleurs outils : la pierre polie, puis le métal.",
+    "memoire": "Elle monte quand vos gens gardent mieux ce qu'ils savent : des comptes, des marques, des signes écrits.",
+    "nombre": "Il monte quand vos gens savent agir ensemble : un chef, un conseil, une corvée, un impôt.",
+}
+assert not set(GRANDEURS) - set(MONTE)
 
 # LE MOT PRINCIPAL, selon l'usage : {usage: {dernier geste: (genre, nom, nom plus court...)}}. Rien ici : le mot de MOTS et celui de l'usage.
 TETES = {
@@ -260,7 +270,7 @@ TETES = {
     },
     "retenir": {
         "reciter": ("mp", "Récits par cœur"), "marquer": ("fp", "Marques gravées"), "peindre": ("mp", "Récits peints"), "cordelettes": ("fp", "Cordes à nœuds"),
-        "guetter_ciel": ("f", "Lecture du ciel"), "compter": ("mp", "Comptes du peuple", "Comptes"), "sceller": ("mp", "Sceaux sur les jarres"),
+        "guetter_ciel": ("f", "Lecture du ciel"), "feux": ("mp", "Signaux de fumée"), "compter": ("mp", "Comptes du peuple", "Comptes"), "sceller": ("mp", "Sceaux sur les jarres"),
         "ecrire": ("f", "Écriture"), "mesurer": ("fp", "Mesures communes à tous", "Mesures"), "imprimer": ("mp", "Livres imprimés"), "fil_parlant": ("m", "Téléphone"), "lentille": ("f", "Longue-vue"), "calculer": ("f", "Machine à calculer"),
     },
     "accorder": {
@@ -296,7 +306,7 @@ PLUS = {
         "bon_jour": ("semé au bon jour", "et calendrier"), "planter": ("et verger",),
     },
     "accord": {
-        "loi": ("selon la loi", "et loi"), "part_due": ("avec impôt", "et impôt"), "ranger": ("et chefs de groupe", "par groupes"), "tirer_sort": ("à tour de rôle",), "jurer": ("sous serment", "et serment"),
+        "loi": ("selon la loi", "et loi"), "part_due": ("avec impôt", "et impôt"), "ranger": ("et chefs de groupe", "et ses chefs"), "tirer_sort": ("à tour de rôle",), "jurer": ("sous serment", "et serment"),
         "chanter": ("avec chants", "et chants"), "festoyer": ("avec festin", "et festin"), "donner_betes": ("et don de bêtes", "et dons"), "rassembler": ("sur la place",),
         "garder_feu": ("autour du feu",), "peser": ("et métal pesé",), "adopter": ("avec des étrangers", "et étrangers"), "juger": ("et conseil d'anciens", "et conseil"), "heriter": ("et charges héritées", "et lignée"),
         "sacrer": ("au nom du ciel",), "confrerie": ("et confréries",), "solder": ("et serviteurs",), "voter": ("et assemblée",),
@@ -956,12 +966,18 @@ def _ouvre(x):
     return y
 
 
+# CE QUE L'ON SAIT AU PREMIER JOUR n'est pas ce que l'on fera plus tard (le joueur neuf : « Champ seme » chez 80 nomades, et « Savoir semer » a faire).
+AU_DEBUT = {("cultiver", ("*sol", "semer")): "Graines semées près du camp"}
+
+
 def technique(t: Technique, s=None, matieres=None) -> str:
     """LE NOM D'UNE TECHNIQUE, 30 caracteres au plus : « Charrue à bœufs et fumier » ; celui de sa naissance, si elle en a un (arbre.nommer)."""
     if t.nom:
         return t.nom
     t = _ouvre(t)
     ch = t.chaine
+    if t.ne <= 0 and (t.usage, ch) in AU_DEBUT:
+        return AU_DEBUT[t.usage, ch]
     noms, g, dit = _tete(t.usage, ch, s, matieres)
     for l in _ordre(t):
         if l not in dit:
@@ -976,7 +992,7 @@ def technique(t: Technique, s=None, matieres=None) -> str:
 # UNE LISTE : jamais deux fois le meme nom
 # ----------------------------------------------------------------------------------------------------------------------
 
-def _separe(t: Technique, nu: Technique, s, mat):
+def _separe(t: Technique, nu: Technique, s, mat, an=None):
     """Les noms qui disent en quoi t n'est pas les autres, du meilleur au dernier recours, sans fin. nu : celle qui garde le nom tout court."""
     ch, sorte = t.chaine, rend(t.chaine)
     noms, g, _dit_ = _tete(t.usage, ch, s, mat)
@@ -998,8 +1014,11 @@ def _separe(t: Technique, nu: Technique, s, mat):
             yield _tient(noms[-1:], ("sans " + bref(l),), g, mat, ch)
     if "corvee" in ch and (sorte != "vivres" or ch[-1] == "engranger"):
         yield from (_tient(noms, _OUVRIERS[l], g, mat, ch) for l in _ordre(t) if l in _OUVRIERS)
-    # Rien qui se dise en un mot : son rang.
+    # Rien qui se dise en un mot : l'annee ou elle est nee, puis son rang.
     noms = [x.replace("|", "") for x in (technique(t, s, mat), *noms)]
+    if an is not None and t.ne > 0:
+        jour = f" de l'an {an(t.ne)}"
+        yield from (x + jour for x in dict.fromkeys(noms + [_court(noms[-1], LARGE - len(jour))]))
     for k in count(2):
         rang = f", {k}e {_RANG.get(ch[-1]) or _RANG.get(sorte, 'modèle')}"
         for x in dict.fromkeys(noms + [_court(noms[-1], LARGE - len(rang))]):
@@ -1011,7 +1030,7 @@ def _cle(nom: str) -> frozenset:
     return frozenset(nom.casefold().replace(",", " ").replace("'", " ").split())
 
 
-def distingue(techniques: list, s=None, matieres=None) -> list:
+def distingue(techniques: list, s=None, matieres=None, an=None) -> list:
     """LES NOMS D'UNE LISTE affichee ensemble : deux noms egaux recoivent ce qui les separe."""
     techniques = [_ouvre(t) for t in techniques]
     noms = [technique(t, s, matieres) for t in techniques]
@@ -1029,7 +1048,7 @@ def distingue(techniques: list, s=None, matieres=None) -> list:
         nu = techniques[lot[0]]
         for i in lot[1:]:
             t = techniques[i]
-            noms[i] = x = next(x for x in _separe(t, nu, s, matieres) if x and len(x) <= LARGE and _cle(x) not in pris)
+            noms[i] = x = next(x for x in _separe(t, nu, s, matieres, an) if x and len(x) <= LARGE and _cle(x) not in pris)
             pris.add(_cle(x))
     return noms
 

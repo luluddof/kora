@@ -239,7 +239,7 @@ def test_un_nombre_qui_bouge_a_sa_fleche_et_sa_raison(agee, pose, monkeypatch):
     droite = [(haut, col) for x, y, haut, col in vues if x >= lay["droite"][0] - lay["box"][0] and y > 60]  # (la barre du haut a les siennes)
     assert sorted(droite) == [(False, C.mauvais), (True, C.bon)]
     dits = [t for t, *_ in render_arbre.bulle_metier(metiers[8])]
-    assert "Au début de l'année : +66 %. Moins de mains y travaillent." in dits[:4]
+    assert "Au début de l'année : +66 %. Ce qui a changé : moins de mains y travaillent." in dits[:4]
     assert "Au début de l'année : +2." in [t for t, *_ in render_arbre.bulle_metier(metiers[4])]
     assert "Ce métier ne dépasse pas encore ce que tout le monde sait faire." in [t for t, *_ in render_arbre.bulle_metier(metiers[2])]
 
@@ -260,7 +260,7 @@ def test_chaque_invention_se_clique_et_dit_sa_fiche(agee, pose, textes):
     points = {n: p for n, p in po["points"].items() if n not in po["caches"]}
     vus = {n: (vx + x - cx * z, vy + y - cy * render_arbre.zy(z)) for n, (x, y, _r) in points.items()}
     vus = {n: p for n, p in vus.items() if vx <= p[0] < vx + lay["view"][2] and vy <= p[1] < vy + lay["view"][3]}
-    assert len(vus) == len(points) and {n for n, nd in noeuds.items() if nd.genre == "filiere" or nd.etat != "abandonnee"} <= set(points), "de loin, l'arbre entier tient dans la vue"
+    assert len(vus) == len(points) and {n for n, nd in noeuds.items() if not render_arbre._discret(nd, z)} <= set(points), "de loin, l'arbre entier tient dans la vue"
     for n, p in vus.items():
         assert render_arbre.sous(lay, *p) == n
         assert side_hit(r.side_hits, *p) == "tview"

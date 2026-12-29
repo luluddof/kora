@@ -828,6 +828,9 @@ class ScreenClicks(WindowDrag):
         if choice.startswith(("bpick:", "vb:")):
             self.ui["village_pick"] = choice.split(":", 1)[1]
             return
+        if choice.startswith("btech:"):  # la pastille « le mur de pieux » : ce qu'il faut pour le savoir, dans l'arbre
+            self.open_tree(choice[6:])
+            return
         if choice.startswith(("bplus:", "bminus:", "bunq:")) or choice in ("bdo", "bdemo"):
             self.building_click(site, home, choice)
             return
@@ -1213,7 +1216,8 @@ class ScreenClicks(WindowDrag):
             lay = self.renderer.side_hits.get("tech")
             n = render_arbre.noeud_de(choice)
             self.tech_pick = None if not n or choice == self.tech_pick else choice
-            if n and lay and lay.get("arbre") and (cam := render_arbre.montrer(lay, n)) != lay["cam"]:
+            # Cliquee DANS l'arbre, elle est deja sous les yeux : la vue ne bouge pas (le joueur neuf : « 6 clics sur 11 perdus », un nom garde au bord).
+            if n and lay and lay.get("arbre") and not (self.tech_drag == 1 and self.tech_press["pick"] == choice) and (cam := render_arbre.montrer(lay, n)) != lay["cam"]:
                 self.ui["tech_cam"] = cam
             return True
         if choice == "arbre_leur":

@@ -252,7 +252,7 @@ def test_waiting_and_smallness_are_saved(tmp_path):
 def test_the_steppe_card_no_longer_promises_a_departure_that_never_comes():
     ev = events.EVENTS["voie_steppe"]
     assert "tout le peuple part" not in ev.text and "maisons. Derrière" not in ev.text
-    assert "Le village, lui, reste" in ev.text
+    assert "les ramènent" in ev.text  # les betes partent et reviennent ; un peuple sans village la recoit aussi (l'arbre qui pousse)
     # Ce qu'elle fait vraiment : du prestige et de l'attachement, ou des vivres.
     kinds = {eff[0] for opt in ev.options for eff in opt.effects}
     assert kinds == {"prestige", "loyalty_all", "stock_all"}

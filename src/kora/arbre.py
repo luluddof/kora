@@ -503,6 +503,16 @@ def soin(direction: dict, usage: str) -> float:
     return max(SOIN_MIN, min(SOIN_MAX, (direction[usage] / ORDINAIRE[usage]) ** SOIN))
 
 
+def poids(s: iv.Savoir, usage: str) -> float:
+    """Ce que vaut aujourd'hui, dans le jeu, un pas de plus dans ce metier : les efforts du peuple, et la pente du metier (LENT)."""
+    k = soin(s.direction, usage)
+    if usage not in LENT or usage not in s.rend:
+        return k
+    a, b = ETALON[usage]
+    x = max(0.02, math.log(max(a, s.rend[usage]) / a) / math.log(b / a) * k)
+    return k * LENT[usage] * x ** (LENT[usage] - 1.0)
+
+
 def progres(s: iv.Savoir, usage: str) -> float:
     """Ou en est un metier : 0 au premier jour, 1 ou menait tout l'ancien arbre, jusqu'a LOIN apres."""
     return progres_de(s, s.rend, usage, s.direction)
@@ -517,6 +527,9 @@ def progres_de(s: iv.Savoir, rend: dict, usage: str, direction: dict) -> float:
     d = s.acquis.get(usage, 0.0)
     x = x * (1.0 + d) if d < 0.0 else x + d * (1.0 - min(1.0, x))
     return x if x <= 1.0 else 1.0 + (LOIN - 1.0) * (1.0 - math.exp(-(x - 1.0) / 0.8))
+
+
+RETARD = 0.88  # ce qu'une vieille partie avait en moins : il en reste la moitie apres cinq ans
 
 
 def acquis_pour(x: float, voulu: float) -> float:
@@ -653,7 +666,7 @@ def naitre(state, tribe) -> None:
     for tid in sorted((k for k in tribe.knowledge if k in tech.TECHS), key=lambda k: (tech.TECHS[k].tier, k)):
         semer(s, c, tid, date)
     s.direction, s.avant = d, dict(d)
-    nommer(s, c)
+    nommer(s, c, lambda d: an_de(state, d))
     iv.pratiquer(s, c)
     s.rend = {u: iv.force(s, c, u) for u in USAGES}
     for u in USAGES:
@@ -672,6 +685,7 @@ def avancer(state, tribe) -> list:
     an_neuf = date % AN == 0 or not s.avant
     if an_neuf:
         s.avant = dict(s.direction)
+        s.acquis = {u: v * RETARD if v < 0.0 else v for u, v in s.acquis.items() if v > 0.0 or v < -0.03}
     c = contexte(state, tribe, s.direction, voisins=True)
     for tid in sorted(tribe.knowledge - set(s.semes)):
         semer(s, c, tid, date)
@@ -692,7 +706,7 @@ def avancer(state, tribe) -> list:
             x.effet = iv.change(s, c, x)
     if date % AN == 0:
         iv.elague(s)
-    nommer(s, c)
+    nommer(s, c, lambda d: an_de(state, d))
     avant = tech.age_of(tribe)
     quittee = quitter_sa_voie(state, tribe, s) if an_neuf else ""
     marques = marquer(state, tribe, s, c.vie)
@@ -713,13 +727,14 @@ def deja(s: iv.Savoir, x) -> bool:
     return any(y.n != x.n and y.ne <= x.ne and iv.plat(y.chaine)[: len(ch)] == ch for y in s.techniques + s.passees + [f for lot in s.facons.values() for f in lot.values()])
 
 
-def nommer(s: iv.Savoir, c: iv.Contexte) -> None:
+def nommer(s: iv.Savoir, c: iv.Contexte, an=None) -> None:
     """LE NOM DE NAISSANCE de ce qui n'en a pas encore, et sa phrase. Il ne change plus jamais, meme si ses pieces changent (inventer._partage).
-    Le joueur neuf (2026-12-29) : « GRAVE : LE PASSE CHANGE. Chasse avec des rennes s'appelle un an plus tard Chasse avec des chevaux »."""
+    Le joueur neuf (2026-12-29) : « GRAVE : LE PASSE CHANGE. Chasse avec des rennes s'appelle un an plus tard Chasse avec des chevaux ». an : date -> annee du jeu (« Semis au bon jour, 2e methode », et pas de 1re :
+    l'annee ne promet rien)."""
     for u in USAGES:
         lot = [t for t in s.techniques if t.usage == u]
         for t in [t for t in lot if not t.nom]:
-            t.nom = noms.distingue([x for x in lot if x.nom] + [t], s, c.matieres)[-1]
+            t.nom = noms.distingue([x for x in lot if x.nom] + [t], s, c.matieres, an)[-1]
             t.dit = noms.effet(t, c.matieres)
             t.ici = t.ici or _ici(t, c)
     for f in [f for lot in s.facons.values() for f in lot.values()] + s.passees:
@@ -784,7 +799,7 @@ def age(tribe) -> int:
     return 1 if k & {"sedentarite", "steppe", "champs", "messagers", "cite", "horde"} else 0
 
 
-OUVRE = "Un geste ouvre du nouveau : "
+OUVRE = "Vos gens maîtrisent : "
 
 
 def tient(s, tid: str) -> str:

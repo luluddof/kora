@@ -772,12 +772,20 @@ La carte du depot (section 4) donne cet ordre en detail.
     mains savent faire ET que les conditions vecues sont la ; ni etude, ni tirage.
   - UN GESTE NEUF = une ligne dans gestes.GESTES, ses penchants (PENCHANTS), une
     ligne dans noms.MOTS (l'assert la reclame) ; au besoin APRES, JAMAIS, PAS_POUR,
-    PAS_AU_BOUT, et un mot plus juste (noms.TETES, FACONS, NOM_PLACE). Puis LIRE
+    PAS_AU_BOUT, et un mot plus juste (noms.TETES, PLACES). Puis LIRE
     cent lignes au hasard : un indice ne voit pas « Cavaliers pour fumer le champ ».
   - LE JOUEUR NE CHOISIT JAMAIS UNE TECHNIQUE. Ce qu'il fait, batit et combat entre
     par arbre.situation ; il peut encourager UN metier. Un choix nouveau du jeu
     (un batiment, une loi, un rite) y ajoute sa ligne, sinon les peuples se
     ressemblent tous.
+  - UN METIER QUI NOURRIT se compare a l'ancien jeu, a la meme annee, dans les
+    MEMES peuples (ceux qui ont des champs) : la part moyenne de tous, nomades
+    compris, faisait de chaque village un laboureur acharne (recoltes x1,6 a
+    x2,7 a l'an 21, contre x1,0 a x1,4). arbre.ORDINAIRE, arbre.LENT.
+  - Ce qu'une vieille partie avait EN MOINS est une part, pas un retrait fixe
+    (arbre.acquis_pour) : en retrait, il s'effacait en trois ans.
+  - CE QUE L'ON LAISSE se repose cinq ans (inventer.REPOS), et une place qui ne
+    peut rester vide ne se quitte pas : « Champ engraisse » repris treize fois.
   - Savoir ne se modifie jamais en place : iv.copie, puis on remplace. L'ecran lit
     arbre_lu, jamais les tables du moteur.
   - Le reglage se juge sur de VRAIES parties (des peuples sur 21 ans), pas

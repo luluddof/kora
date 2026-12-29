@@ -107,7 +107,7 @@ RULES: tuple = (
     # L'arbre qui pousse tout seul (arbre._dire) : ce qui change un metier se dit ; le reste, la barre du haut (la derniere invention) et l'arbre.
     (r" l'emporte\. ", ECRAN, "tout un métier change de façon de faire ; un clic ouvre l'arbre"),
     (r"^Un métier naît : ", ECRAN, "des gens ne font plus que cela : moins d'une fois par an ; un clic ouvre l'arbre"),
-    (r"^Un geste ouvre du nouveau : ", ECRAN, "un bâtiment, un métier, un geste de plus dans le jeu"),
+    (r"^Vos gens maîtrisent : ", ECRAN, "un bâtiment, un métier, un geste de plus dans le jeu"),
     (r"^Vos gens ne vivent plus comme avant : |^Vos gens vivent depuis des années ainsi : |^Votre peuple entre dans un autre âge : ", ECRAN, "rare : une voie prise ou quittée, un âge qui s'ouvre ; un clic ouvre l'arbre"),
     (r"^[^:.]+ : [^:.]+ devient [^:.]+\.$", JOURNAL, "la même chose sous un nom neuf ; sa fiche dit l'ancien (« d'abord : »)"),
     (r"^Invention : |, \d+e génération\. ", JOURNAL, "la barre du haut dit la dernière invention ; l'arbre les montre toutes"),
@@ -208,7 +208,7 @@ def office_forms(result: str) -> list[str]:
 def action(text: str) -> str | None:
     """Ce qu'un clic sur cette nouvelle ouvre (partie_ecrans : les actions des
     alertes), None : il montre le lieu, s'il y en a un."""
-    if text.startswith((LEARNED, "Un geste ouvre du nouveau : ", "Un métier naît : ", "Vos gens ne vivent plus comme avant : ", "Vos gens vivent depuis des années ainsi : ", "Votre peuple entre dans un autre âge : ")) or "grand tournant" in text or " l'emporte. " in text:
+    if text.startswith((LEARNED, "Vos gens maîtrisent : ", "Un métier naît : ", "Vos gens ne vivent plus comme avant : ", "Vos gens vivent depuis des années ainsi : ", "Votre peuple entre dans un autre âge : ")) or "grand tournant" in text or " l'emporte. " in text:
         return "tab_savoirs"
     return None
 

@@ -108,6 +108,8 @@ def page_hit(lay: dict, mx: int, my: int):
     for i, rect in enumerate(lay["unq"]):
         if _in(rect, mx, my):
             return f"bunq:{i}"
+    if lay.get("savoir") and _in(lay["savoir"][0], mx, my):
+        return f"btech:{lay['savoir'][1]}"
     if _in(lay["build"], mx, my):
         return "bdo"
     if _in(lay["demo"], mx, my):
@@ -254,7 +256,7 @@ def draw_page(r, state, site, band, vlay, ui, tips: list) -> None:
     for bid, rects in lay["cards"].items():
         _card(r, state, site, bid, rects, bid == pick, job, ui, tips)
     _queue(r, state, site, band, lay, tips)
-    _detail(r, state, site, band, lay, pick, ui)
+    _detail(r, state, site, band, lay, pick, ui, tips)
 
 
 def _gauges(r, state, site, band, lay, tips) -> None:
@@ -415,7 +417,7 @@ def _queue(r, state, site, band, lay, tips) -> None:
             tips.append(([("Retirer de la file (rien n'était payé)", C.os)], unq[0] + unq[2] + 6, unq[1], unq))
 
 
-def _detail(r, state, site, band, lay, pick: str, ui) -> None:
+def _detail(r, state, site, band, lay, pick: str, ui, tips: list) -> None:
     s = r.screen
     b = batiments.BUILDINGS[pick]
     x, y, w, h = lay["detail"]
@@ -427,8 +429,16 @@ def _detail(r, state, site, band, lay, pick: str, ui) -> None:
     cx = x + 70
     cx += theme.chip(s, cx, y + 36, batiments.TIER_NAMES[b.tier], TIER_COLORS[b.tier]) + 6
     cx += theme.chip(s, cx, y + 36, f"terrain {b.size}", C.lin) + 6
+    lay["savoir"] = None
     if b.needs:
-        theme.chip(s, cx, y + 36, theme.fit(theme.font("mini"), learning.nom_exige(state, b.needs, site.tribe_id), x + w - cx - 44), C.savoir, icon_key="savoir")
+        dit = learning.nom_exige(state, b.needs, site.tribe_id)
+        puce = (cx, y + 36, theme.chip(s, cx, y + 36, theme.fit(theme.font("mini"), dit, x + w - cx - 44), C.savoir, icon_key="savoir"), 22)
+        if site.tribe_id == state.viewer:
+            # Le joueur neuf (2026-12-29) : « la pastille ne repond ni au survol ni au clic, je ne sais pas quoi faire pour l'avoir ».
+            lay["savoir"] = (puce, b.needs)
+            if _hover(puce):
+                su = b.needs in state.tribes[site.tribe_id].knowledge
+                tips.append(([(dit[:1].upper() + dit[1:], C.os, "petit_gras"), ("Vos gens savent le faire." if su else learning.il_faut(state, b.needs, site.tribe_id) + ".", C.bon if su else C.lin), ("Clic : le voir dans les Savoirs", C.braise)], puce[0], puce[1] + 26, puce))
     yy = y + 64
     if not lay["compact"]:
         yy += 18 * len(theme.lines(s, b.text, "recit_petit", C.lin, (x + 14, yy), w - 28, 2, 18))

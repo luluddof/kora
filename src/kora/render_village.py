@@ -894,11 +894,15 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
             word = "riche" if best >= 0.7 else "correct" if best >= 0.55 else "maigre"
             info = f"{src.capitalize()} : {count} gisement{'s' if count > 1 else ''}, {word} · {_pop.SEX_WORD[_pop.CRAFT_SEX.get(cid, '')]}"
             tint = SOFT
-        theme.text(screen, info, r.tiny, tint, (cx + 50, cy + (28 if ch >= 74 else 20)), right - cx - 52)
+        # Ce qu'il faut savoir faire prend toute la largeur ; ce que l'on produit ne couvre plus la phrase du metier (le joueur neuf, 2026-12-29).
+        haut, bas = (info, tint), (craft.text, NOTE)
+        if st == "verrouille" and ch >= 74:
+            haut, bas = bas, haut
+        theme.text(screen, haut[0], r.tiny, haut[1], (cx + 50, cy + (28 if ch >= 74 else 20)), right - cx - 52)
         eff = " · ".join(craft.lines)
         green = (178, 205, 140) if st != "verrouille" else (130, 113, 96)
         if ch >= 74:
-            theme.text(screen, craft.text, r.tiny, NOTE, (cx + 50, cy + 44), cw_ - 62)
+            theme.text(screen, bas[0], r.tiny, bas[1], (cx + 50, cy + 44), cw_ - 62 - (r.tiny.size(what)[0] + 12 if what else 0))
             theme.text(screen, eff, r.tiny, green, (cx + 50, cy + min(ch - 16, 60)), cw_ - 62)
         elif not compact:
             # Petite fenetre : les effets seulement.
@@ -967,7 +971,7 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
         )
         if not tech.bonuses(state.tribes[tid]).commerce:
             hint = f"{learning.il_faut(state, 'echanges', tid)}, pour conclure des accords commerciaux (Peuples [P])."
-        theme.lines(screen, hint, r.tiny, NOTE, (sx, yy), sw, 4, 16)
+        theme.lines(screen, hint, r.tiny, NOTE, (sx, yy), sw, max(1, min(4, (lay["trade_btn"][1] - 2 - yy) // 16)), 16)
         return
     for other in partners:
         if yy + 30 > sy + sh - 34:
