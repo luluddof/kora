@@ -34,6 +34,9 @@ MEMOIRE = 52  # semaines ou l'on se sert encore de ce qu'une terre donnait
 # Ce que vaut un metier encourage (les autres y perdent d'autant : les mains sont les memes), et ce qui s'y ajoute : un petit metier (5 % des
 # efforts) n'en recevait que 9 %, et trois ans de champs encourages ne menaient a aucun village (le joueur neuf, 2026-12-29).
 ENCOURAGE, ENCOURAGE_PLUS = 1.7, 0.04
+# UNE DIRECTION TENUE PESE DE PLUS EN PLUS : onze ans de champs encourages ne donnaient que 7 % des efforts, et deux parties jouees l'une vers la mer,
+# l'autre vers les champs, se ressemblaient comme deux jumelles (le cinquieme joueur neuf, 2026-12-29 ; mesure : 1,07 fois l'ecart du hasard).
+TENU, TENU_ANS = 0.12, 7.0
 ALLURE = 0.8  # la vitesse de l'histoire (1 : celle des mesures de tools/essai_universel.py)
 HABITUDE = 0.10  # combien vite les habitudes suivent la vie
 
@@ -202,16 +205,25 @@ def _pres(tribe) -> set:
     return {k[4:] for k in tribe.practice if k.startswith("res:")}
 
 
-def direction_de(state, tribe, encourage: str | None = None) -> dict:
-    """{usage: la part des mains} ; ce que la vie demande maintenant (les habitudes suivent : HABITUDE). encourage : et si le chef encourageait celui-la ?"""
+def depuis_quand(state, tribe) -> float:
+    """Depuis combien d'annees le chef encourage le meme metier."""
+    s = tribe.savoir
+    return max(0, date_de(state) - s.vise[3]) / AN if s is not None and len(s.vise) > 3 and s.vise[0] == tribe.encourage else 0.0
+
+
+def direction_de(state, tribe, encourage: str | None = None, ans: float | None = None) -> dict:
+    """{usage: la part des mains} ; ce que la vie demande maintenant (les habitudes suivent : HABITUDE). encourage : et si le chef encourageait
+    celui-la, depuis tant d'annees ?"""
     vise = tribe.encourage if encourage is None else encourage
+    if ans is None:
+        ans = depuis_quand(state, tribe) if vise == tribe.encourage else 0.0
     d = dict(FOND)
     if "rive" in pays_de(state, tribe):
         d["pecher"] = 0.02
     for u, x, _pourquoi in situation(state, tribe):
         d[u] += x
     if d.get(vise, 0.0) > 0:
-        d[vise] = d[vise] * ENCOURAGE + ENCOURAGE_PLUS
+        d[vise] = d[vise] * ENCOURAGE + ENCOURAGE_PLUS + TENU * min(1.0, ans / TENU_ANS)
     t = sum(d.values())
     return {u: d[u] / t for u in USAGES}
 
@@ -385,20 +397,20 @@ def elan_de(s: iv.Savoir) -> Elan:
     jours = {iv.plat(t.chaine)[-1] for t in s.techniques if not t.morte and t.part >= CHAQUE_JOUR}
     if not s.vise:
         return Elan(frozenset(jours), frozenset())
-    metier, _n, tenus = s.vise
+    metier, _n, tenus = s.vise[:3]
     return Elan(frozenset(jours.union(tenus)), frozenset(iv.gestes_du_metier(s, metier)))
 
 
-def _tenir_la_barre(s: iv.Savoir, metier: str) -> None:
+def _tenir_la_barre(s: iv.Savoir, metier: str, date: int = 0) -> None:
     """CE QUE L'ON ENCOURAGE GARDE SA BARRE : le nombre de savoirs de ce jour-la, et les gestes que tous y ont faits chaque jour depuis (quand les gens
     passaient de l'impot a une facon plus neuve de s'accorder, « Les accords commerciaux » tombait de 86 a 57 % en une saison)."""
     if not metier:
         s.vise = ()
         return
     if not s.vise or s.vise[0] != metier:
-        s.vise = (metier, len(s.semes), ())
+        s.vise = (metier, len(s.semes), (), date)
     e = elan_de(s)
-    s.vise = (*s.vise[:2], tuple(sorted(e.jours & e.vises | set(s.vise[2]))))
+    s.vise = (*s.vise[:2], tuple(sorted(e.jours & e.vises | set(s.vise[2]))), s.vise[3] if len(s.vise) > 3 else date)
 
 
 def il_faut(s: iv.Savoir, tid: str, geste: str, e: Elan) -> float:
@@ -442,14 +454,17 @@ def chemin(state, tribe, s: iv.Savoir, buts: dict, attendu: str = "") -> tuple:
         d = direction_de(state, tribe, u) if siens else {}
         if d.get(u, 0.0) <= 0.0:
             continue
-        apres = iv.mains_de(s, c._replace(direction=d))
+        apres, tard = (iv.mains_de(s, c._replace(direction=x)) for x in (d, direction_de(state, tribe, u, TENU_ANS)))
         deja = s.vise and s.vise[0] == u
+        ans = depuis_quand(state, tribe) if deja else 0.0
         for l in siens:
             faut, x, k = buts[l][0 if deja else 1], s.maitrise[l], 0
             while x < faut and k < LOIN_DEVANT * AN:
                 k += 1
                 part = (1.0 - HABITUDE) ** k  # les habitudes suivent
-                but = iv.tiendra(s, l, {l: part * avant.get(l, 0.0) + (1.0 - part) * apres.get(l, 0.0)})
+                tenu = min(1.0, k / AN / max(0.1, TENU_ANS - ans))  # de l'encouragement d'aujourd'hui a celui que l'on tient depuis sept ans
+                la = (1.0 - tenu) * apres.get(l, 0.0) + tenu * tard.get(l, 0.0)
+                but = iv.tiendra(s, l, {l: part * avant.get(l, 0.0) + (1.0 - part) * la})
                 x += max(0.0, iv.MONTE / (1.0 + iv.DUR[l]) * (but - x))
             lot.append((k / AN if x >= faut else math.inf, -x / faut, USAGES_RANG[u], u, l))
     if not lot:
@@ -771,7 +786,7 @@ def avancer(state, tribe) -> list:
     date = date_de(state)
     vise = direction_de(state, tribe)
     s.direction = {u: (1.0 - HABITUDE) * s.direction.get(u, vise[u]) + HABITUDE * vise[u] for u in USAGES} if s.direction else vise
-    _tenir_la_barre(s, tribe.encourage)
+    _tenir_la_barre(s, tribe.encourage, date)
     an_neuf = date % AN == 0 or not s.avant
     if an_neuf:
         s.avant = dict(s.direction)

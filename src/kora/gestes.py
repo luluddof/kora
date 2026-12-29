@@ -134,6 +134,15 @@ GESTES = {
     "border": G("nage", "nage", 0.9, {"piece": 0.35, "metal": 0.2}, {"fin": 2.4, "dur": 2.0}, {"fin": 3.0}, "bois", "on la borde de planches"),
     "greer": G("nage", "nage", 0.8, {"toile": 0.5}, {}, {}, "bois", "une voile prend le vent", "toile", "vent"),
     "gouverner": G("nage", "nage", 0.6, {"signe": 0.4}, {"fin": 2.6}, {}, "bois", "on tient le cap"),
+    "balancier": G("nage", "nage", 0.9, {"fil": 0.35}, {"fin": 1.2}, {}, "bois", "un flotteur la tient droite"),
+    # --- CE QUI PREND TOUT SEUL (2026-12-29, le cinquieme joueur neuf : quinze ans de peche, et plus une invention de peche apres l'an 5)
+    "collet": G("fil", "piege", 0.8, {}, {}, {}, "", "un nœud se resserre sur la bête"),
+    "trappe": G("ouvrage", "piege", 0.8, {"piece": 0.25}, {}, {}, "", "la bête tombe dedans"),
+    "hamecon": G("piece", "piege", 0.8, {"fil": 0.4}, {"fin": 1.2}, {"fin": 1.8}, "", "on la courbe au bout d'une ligne", "fil", "rive"),
+    "nasse": G("vase", "piege", 0.9, {"fil": 0.2, "nage": 0.25}, {}, {}, "fibre", "le poisson y entre et n'en sort plus", "", "rive"),
+    "claies": G("ouvrage", "piege", 1.1, {"accord": 0.3, "fil": 0.2}, {"nombre": 1.2}, {"nombre": 1.8}, "bois", "elle retient le poisson dans le courant", "", "rive"),
+    "appater": G("piege", "piege", 0.6, {"vivres": 0.35}, {"memoire": 1.0}, {"memoire": 1.4}, "", "un appât l'attire"),
+    "vivier": G("piege|flot", "vivres", 0.9, {"accord": 0.2}, {"memoire": 1.2}, {"memoire": 1.8}, "", "on y garde le poisson vivant", "", "rive"),
     # --- ce qui roule, ce que l'on charge
     "trainer": G("force", "charroi", 0.4, {"fil": 0.2}, {}, {}, "bois", "on le traîne"),
     "bater": G("bete", "charroi", 0.9, {"peau": 0.25, "fil": 0.2, "vase": 0.15}, {"fin": 0.8}, {}, "", "on les charge"),
@@ -168,6 +177,7 @@ GESTES = {
     "tente": G("peau|toile", "ouvrage", 0.6, {}, {}, {}, "bois", "on la tend sur des perches"),
     "dresser": G("force", "ouvrage", 0.7, {"accord": 0.35}, {}, {"fort": 2.0, "nombre": 1.6}, "dur", "on dresse des pierres"),
     "charpente": G("ouvrage", "ouvrage", 0.6, {"piece": 0.35}, {"fin": 1.6}, {"fin": 2.2}, "bois", "on assemble une charpente"),
+    "pilotis": G("ouvrage", "ouvrage", 0.8, {"piece": 0.3}, {}, {}, "bois", "on la dresse au-dessus de l'eau", "", "rive"),
     "briques": G("ouvrage", "ouvrage", 0.6, {"chaud": 0.35}, {"nombre": 1.2}, {"nombre": 1.8}, "argile", "on moule des briques"),
     "ajuster": G("ouvrage", "ouvrage", 0.7, {"piece": 0.35, "force": 0.2}, {"dur": 2.0, "fin": 2.0}, {"fin": 2.8}, "dur", "on ajuste les pierres"),
     "vouter": G("ouvrage", "ouvrage", 0.9, {"signe": 0.35}, {"fin": 2.8, "memoire": 2.6}, {}, "", "on ferme une voûte"),
@@ -178,6 +188,8 @@ GESTES = {
     "cordelettes": G("fil", "signe", 0.6, {}, {"fin": 1.2}, {"memoire": 1.8}, "", "ses nœuds comptent"),
     "feux": G("chaud", "signe", 0.6, {"ouvrage": 0.25}, {}, {}, "", "sa fumée parle de loin"),
     "guetter_ciel": G("ciel", "signe", 0.7, {"ouvrage": 0.4}, {"memoire": 1.0}, {"memoire": 2.0}, "", "on suit les astres"),
+    "lire_eau": G("parole|signe", "signe", 0.8, {"nage": 0.4}, {"memoire": 0.8}, {"memoire": 2.2}, "", "on apprend les vents et les courants", "", "rive"),
+    "enfiler": G("adresse", "signe", 0.7, {"fil": 0.3}, {}, {"memoire": 1.2}, "", "on enfile des coquillages", "", "rive"),
     "compter": G("signe", "signe", 0.6, {}, {"memoire": 1.0}, {"memoire": 2.6}, "", "on compte"),
     "sceller": G("vase", "signe", 0.8, {}, {"fin": 1.8, "memoire": 1.6}, {"memoire": 3.0}, "argile", "un sceau le ferme"),
     "ecrire": G("signe", "signe", 1.0, {"peau": 0.25, "toile": 0.25}, {"memoire": 2.4, "nombre": 2.0}, {"memoire": 4.2}, "", "on écrit"),
@@ -229,8 +241,8 @@ class Usage(NamedTuple):
 
 
 USAGES = {
-    "chasser": Usage("La chasse et la cueillette", "chasser", {"elan": 1.0, "piece": 0.7, "fil": 0.8}, {"bete": 0.3, "fil": 0.2, "signe": 0.2, "vase": 0.15, "accord": 0.2}),
-    "pecher": Usage("La pêche", "pêcher", {"fil": 1.0, "elan": 0.8, "piece": 0.8, "nage": 0.7}, {"nage": 0.4, "piece": 0.2, "signe": 0.15}),
+    "chasser": Usage("La chasse et la cueillette", "chasser", {"elan": 1.0, "piece": 0.7, "fil": 0.8, "piege": 0.9}, {"bete": 0.3, "fil": 0.2, "signe": 0.2, "vase": 0.15, "accord": 0.2}),
+    "pecher": Usage("La pêche", "pêcher", {"fil": 1.0, "elan": 0.8, "piece": 0.8, "nage": 0.7, "piege": 1.0}, {"nage": 0.4, "piece": 0.2, "signe": 0.15}),
     "cultiver": Usage("Les champs", "cultiver", {"pousse": 1.0}, {"accord": 0.2, "charroi": 0.15, "metal": 0.15}),
     "elever": Usage("Les troupeaux", "élever", {"bete": 1.0}, {"accord": 0.15, "charroi": 0.2, "piece": 0.1}),
     "garder": Usage("Les réserves", "garder", {"vivres": 1.0, "vase": 0.8}, {"chaud": 0.35, "vase": 0.25, "signe": 0.25, "ouvrage": 0.2}),
@@ -283,19 +295,19 @@ APRES = {
     "mouler": ("fondre",), "allier": ("fondre",), "tremper": ("fondre",),
     "propulser": ("lancer",), "lamer": ("plier",), "allonger": ("plier",), "manivelle": ("plier",),
     "atteler": _GARDEES, "monter": _GARDEES, "bater": _GARDEES, "cailler": _GARDEES, "donner_betes": _GARDEES,
-    "border": ("coque", "coracle"), "gouverner": ("coque", "coracle"), "greer": ("coque", "coracle", "radeau"),
+    "border": ("coque", "coracle"), "balancier": ("coque",), "hamecon": ("os_pointe", "aiguiser"), "trappe": ("fosse",), "nasse": ("panier",), "claies": ("pieux",), "vivier": ("nasse", "claies", "rigole", "barrer"), "pilotis": ("pieux", "charpente"), "gouverner": ("coque", "coracle"), "greer": ("coque", "coracle", "radeau"),
     "briques": ("terre_crue",), "charpente": ("pieux", "tente", "terre_crue", "briques"), "ajuster": ("dresser", "fosse"), "vouter": ("ajuster", "briques"),
     "ecrire": ("marquer", "compter", "sceller", "cordelettes", "peindre"), "imprimer": ("ecrire",), "calculer": ("ecrire", "mesurer"), "nouer": ("tresser",), "teindre": ("tisser", "fouler", "coudre"),
     "denteler": ("tailler", "polir"), "rail": ("rouler",), "bouillir": ("secher", "engranger", "cailler", "enfouir"), "moudre": ("engranger", "enfouir", "secher"),
 }
 # CE QUI NE VIENT JAMAIS APRES (la fumee ne parle pas mieux au sortir d'un four), et CE QUI NE SERT PAS A CELA.
 _FOYER = ("four", "charbon", "souffler", "roche_noire")
-JAMAIS = {"feux": _FOYER, "garder_feu": _FOYER, "brandon": _FOYER,
+JAMAIS = {"hamecon": ("emmancher",), "collet": ("nouer",), "appater": ("claies",), "moudre": ("vivier",), "bouillir": ("vivier",), "saler": ("vivier",), "feux": _FOYER, "garder_feu": _FOYER, "brandon": _FOYER,
           # on commande a son tour, ou de parent a enfant ; tous decident, ou un seul parle pour le ciel
           "heriter": ("tirer_sort", "voter"), "tirer_sort": ("heriter", "sacrer"), "voter": ("heriter", "sacrer"), "sacrer": ("voter", "tirer_sort")}
 # Une cle (hote, sorte) : dans cette place seulement.
-PAS_POUR = {"pecher": {"brandon", "contrepoids", "fronder", "lamer", "allonger", "manivelle"}, "croire": {"fosse", "pieux", "feux"}, "chasser": {"brandon", "sacrer", "solder"}, "vetir": {"corvee", "nouer"}, "retenir": {"fosse", "pieux", "tente", "feux"}, "porter": {"fosse"},
-            "echanger": {"feux"}, "garder": {"souffler", "roche_noire"},  # la fumee ne tient pas les comptes ; le soufflet ne va qu'aux feux de metier ; la colle
+PAS_POUR = {"pecher": {"collet", "trappe", "brandon", "contrepoids", "fronder", "lamer", "allonger", "manivelle"}, "croire": {"fosse", "pieux", "feux", "lire_eau"}, "chasser": {"hamecon", "nasse", "claies", "brandon", "sacrer", "solder"}, "vetir": {"corvee", "nouer"}, "retenir": {"fosse", "pieux", "tente", "feux"}, "porter": {"fosse"},
+            "echanger": {"feux", "lire_eau"}, "garder": {"souffler", "roche_noire"},  # la fumee ne tient pas les comptes ; le soufflet ne va qu'aux feux de metier ; la colle
             # d'un arc a corne ne tient pas dans l'eau (il etait la facon principale de pecher : le joueur neuf, 2026-12-29) ; un filet n'habille pas
             "contrepoids": {"vouter", "briques", "fosse", "terre_crue", "ajuster", "dresser"}, "mesurer": {"fosse"}, "labourer": {"treuil"}, "fosse": {"loi"}}
 # CE QUI NE SERT A CELA QU'AVEC CECI : a la guerre, une bete porte, tire ou se monte.
@@ -322,6 +334,19 @@ _non("vase", "festoyer", "enduire")
 _non("vase", "chasser", "evider|cercler", True)
 # Le lien : un filet attrape, porte ou etale ; il ne coud pas et n'attache rien.
 _non("fil", "emmancher|coudre|outre|atteler|treuil|brandon|plier|radeau|coracle", "nouer")
+# Ce qui vient de l'eau ne sert que la ou cela a un sens : les coquillages comptent et se donnent, la lecture des courants mene la barque.
+def _seulement(sorte: str, geste: str, hotes: str) -> None:
+    for h, x in [*GESTES.items(), *USAGES.items()]:
+        if sorte in x.places and h not in hotes.split("|"):
+            _non(sorte, h, geste)
+
+
+_seulement("signe", "enfiler", "echanger|croire|accorder|peser|juger|heriter")
+_seulement("signe", "lire_eau", "pecher|porter|gouverner")
+_seulement("ouvrage", "pilotis", "garder|secher|porter|croire|accorder|rassembler|pale|retenir")
+_seulement("vivres", "vivier", "appater|part_due|solder")
+_non("fil", "hamecon|nasse|balancier|enfiler", "nouer")
+_non("vivres", "appater", "froid|engranger|bouillir|moudre")
 # La lame : une pointe d'os racle, creuse la terre et marque ; elle ne coupe rien. Une lame a dents scie et moissonne ; elle ne creuse pas.
 _non("piece", "evider|charbon|tourner|coque|border|bruler_champ|pieux|charpente|ajuster|lentille|elever", "os_pointe", True)
 _non("piece", "ecorcher|evider|tourner|coque|rigole|labourer|fosse|enfouir|ajuster|marquer|lentille", "denteler")
@@ -387,32 +412,34 @@ CONTRE = {
 }
 
 # LE GENRE DE VIE : ce qu'un geste vaut de plus ou de moins selon la vie que l'on mene (un pot casse quand on demenage ; une digue ne sert
-# qu'a qui reste). Cinq penchants, de -1 a 1 (inventer.vie_de) : bouger, se battre, echanger, prier et apprendre, vivre en foule.
-VIES = {"mobile": "la vie en marche", "guerre": "la guerre", "echange": "l'échange", "sacre": "le sacré", "foule": "la foule"}
+# qu'a qui reste). Cinq penchants, de -1 a 1 (inventer.vie_de) : bouger, se battre, echanger, prier et apprendre, vivre en foule ; et VIVRE DE L'EAU (de 0 a 1 : qui n'en vit pas n'est pas « contre »).
+VIES = {"mobile": "la vie en marche", "guerre": "la guerre", "echange": "l'échange", "sacre": "le sacré", "foule": "la foule", "eau": "l'eau"}
 PENCHANTS = {
-    "os_pointe": {"mobile": 0.2}, "emmancher": {"guerre": 0.6}, "polir": {"mobile": -0.4}, "denteler": {"mobile": -0.4}, "aiguiser": {"guerre": 0.3},
+    "os_pointe": {"mobile": 0.2, "eau": 0.3}, "emmancher": {"guerre": 0.6}, "polir": {"mobile": -0.4}, "denteler": {"mobile": -0.4}, "aiguiser": {"guerre": 0.3},
     "marteler": {"echange": 0.3, "sacre": 0.2}, "fondre": {"mobile": -0.4, "guerre": 0.2}, "mouler": {"echange": 0.3}, "allier": {"echange": 0.4, "guerre": 0.3}, "tremper": {"guerre": 0.5},
-    "ecorcher": {"mobile": 0.3}, "tanner": {"mobile": 0.3, "guerre": 0.2}, "coudre": {"mobile": 0.3}, "filer": {"mobile": -0.2, "echange": 0.2}, "fouler": {"mobile": 0.8},
+    "ecorcher": {"mobile": 0.3}, "tanner": {"mobile": 0.3, "guerre": 0.2}, "coudre": {"mobile": 0.3}, "filer": {"mobile": -0.2, "echange": 0.2}, "fouler": {"mobile": 0.8, "eau": -0.3},
     "tisser": {"mobile": -0.4, "echange": 0.3}, "teindre": {"echange": 0.5, "sacre": 0.4},
     "panier": {"mobile": 0.3}, "outre": {"mobile": 0.7}, "modeler": {"mobile": -0.7}, "cuire": {"mobile": -0.6}, "monter_tour": {"mobile": -0.5, "foule": 0.4, "echange": 0.3}, "cercler": {"echange": 0.5},
     "four": {"mobile": -0.5}, "roche_noire": {"foule": 0.5},
-    "secher": {"mobile": 0.4}, "saler": {"echange": 0.4}, "enfouir": {"mobile": -0.3}, "cailler": {"mobile": 0.6}, "moudre": {"mobile": -0.5}, "engranger": {"mobile": -0.7, "foule": 0.4},
-    "atteler": {"mobile": -0.2}, "corvee": {"foule": 0.6, "sacre": 0.4, "mobile": -0.3}, "treuil": {"foule": 0.2, "echange": 0.2},
+    "secher": {"mobile": 0.4, "eau": 0.2}, "saler": {"echange": 0.4, "eau": 0.5}, "enfouir": {"mobile": -0.3}, "cailler": {"mobile": 0.6, "eau": -0.4}, "moudre": {"mobile": -0.5}, "engranger": {"mobile": -0.7, "foule": 0.4},
+    "atteler": {"mobile": -0.2, "eau": -0.5}, "corvee": {"foule": 0.6, "sacre": 0.4, "mobile": -0.3}, "treuil": {"foule": 0.2, "echange": 0.2},
     "pale": {"mobile": -0.5}, "aile": {"mobile": -0.3}, "engrener": {"mobile": -0.3}, "vapeur": {"foule": 0.5},
-    "fronder": {"mobile": 0.3}, "brandon": {"guerre": 0.5}, "propulser": {"mobile": 0.3}, "lamer": {"mobile": 0.7}, "allonger": {"mobile": -0.5, "guerre": 0.2},
+    "fronder": {"mobile": 0.3}, "brandon": {"guerre": 0.5}, "propulser": {"mobile": 0.3, "eau": 0.2}, "lamer": {"mobile": 0.7}, "allonger": {"mobile": -0.5, "guerre": 0.2},
     "contrepoids": {"guerre": 0.6, "mobile": -0.6}, "manivelle": {"mobile": -0.4, "foule": 0.4},
-    "coracle": {"mobile": 0.4}, "ramer": {"guerre": 0.5}, "border": {"echange": 0.4, "guerre": 0.3}, "greer": {"echange": 0.7}, "gouverner": {"echange": 0.5},
-    "trainer": {"mobile": 0.3}, "bater": {"echange": 0.4, "mobile": 0.4}, "rouler": {"echange": 0.4}, "aplanir": {"mobile": -0.5, "foule": 0.4, "guerre": 0.2}, "rail": {"foule": 0.6, "echange": 0.5},
+    "coracle": {"mobile": 0.4, "eau": 0.5}, "ramer": {"guerre": 0.5, "eau": 0.5}, "border": {"echange": 0.4, "guerre": 0.3, "eau": 0.5}, "greer": {"echange": 0.7, "eau": 0.7}, "gouverner": {"echange": 0.5, "eau": 0.5},
+    "trainer": {"mobile": 0.3, "eau": -0.3}, "bater": {"echange": 0.4, "mobile": 0.4, "eau": -0.4}, "rouler": {"echange": 0.4, "eau": -0.4}, "aplanir": {"mobile": -0.5, "foule": 0.4, "guerre": 0.2}, "rail": {"foule": 0.6, "echange": 0.5},
     "rigole": {"mobile": -0.6}, "barrer": {"mobile": -0.7, "foule": 0.6}, "monter_eau": {"mobile": -0.5},
-    "bruler_champ": {"mobile": 0.4}, "labourer": {"mobile": -0.5}, "arroser": {"mobile": -0.5, "foule": 0.3}, "trier": {"mobile": -0.4}, "bon_jour": {"sacre": 0.6}, "planter": {"mobile": -0.7, "echange": 0.3},
-    "suivre": {"mobile": 0.5}, "parquer": {"mobile": -0.6}, "affourager": {"mobile": -0.6}, "choisir": {"mobile": 0.3}, "monter": {"mobile": 0.5, "guerre": 0.5},
-    "pieux": {"guerre": 0.4}, "fosse": {"guerre": 0.4, "mobile": -0.2}, "terre_crue": {"mobile": -0.6}, "tente": {"mobile": 0.9}, "dresser": {"sacre": 0.7}, "charpente": {"mobile": -0.4},
+    "bruler_champ": {"mobile": 0.4}, "labourer": {"mobile": -0.5, "eau": -0.4}, "arroser": {"mobile": -0.5, "foule": 0.3}, "trier": {"mobile": -0.4}, "bon_jour": {"sacre": 0.6}, "planter": {"mobile": -0.7, "echange": 0.3},
+    "suivre": {"mobile": 0.5, "eau": -0.4}, "parquer": {"mobile": -0.6, "eau": -0.4}, "affourager": {"mobile": -0.6, "eau": -0.4}, "choisir": {"mobile": 0.3, "eau": -0.3}, "monter": {"mobile": 0.5, "guerre": 0.5, "eau": -0.6},
+    "pieux": {"guerre": 0.4}, "fosse": {"guerre": 0.4, "mobile": -0.2, "eau": -0.2}, "terre_crue": {"mobile": -0.6}, "tente": {"mobile": 0.9}, "dresser": {"sacre": 0.7}, "charpente": {"mobile": -0.4},
     "briques": {"mobile": -0.6, "foule": 0.5}, "ajuster": {"guerre": 0.3, "sacre": 0.4, "mobile": -0.5}, "vouter": {"sacre": 0.5, "foule": 0.4, "mobile": -0.6},
-    "reciter": {"mobile": 0.4}, "peindre": {"sacre": 0.5}, "cordelettes": {"echange": 0.4}, "feux": {"guerre": 0.5}, "guetter_ciel": {"sacre": 0.6, "mobile": 0.2}, "compter": {"echange": 0.5},
+    "reciter": {"mobile": 0.4}, "peindre": {"sacre": 0.5}, "cordelettes": {"echange": 0.4, "eau": 0.2}, "feux": {"guerre": 0.5}, "guetter_ciel": {"sacre": 0.6, "mobile": 0.2, "eau": 0.3}, "compter": {"echange": 0.5},
     "sceller": {"echange": 0.6}, "ecrire": {"sacre": 0.4, "echange": 0.2, "foule": 0.3}, "mesurer": {"mobile": -0.4, "sacre": 0.2}, "imprimer": {"foule": 0.5},
-    "jurer": {"guerre": 0.2}, "chanter": {"sacre": 0.4}, "donner_betes": {"mobile": 0.7}, "rassembler": {"sacre": 0.5, "mobile": -0.3}, "garder_feu": {"sacre": 0.6}, "ranger": {"guerre": 0.8, "echange": -0.2},
+    "jurer": {"guerre": 0.2}, "chanter": {"sacre": 0.4}, "donner_betes": {"mobile": 0.7, "eau": -0.5}, "rassembler": {"sacre": 0.5, "mobile": -0.3}, "garder_feu": {"sacre": 0.6}, "ranger": {"guerre": 0.8, "echange": -0.2},
     "part_due": {"foule": 0.5, "mobile": -0.4}, "peser": {"echange": 0.7}, "tirer_sort": {"echange": 0.3, "guerre": -0.3, "foule": -0.4}, "loi": {"foule": 0.6, "echange": 0.4, "guerre": -0.5, "sacre": -0.3, "mobile": -0.5},
     "adopter": {"mobile": 0.6, "foule": -0.4}, "juger": {"echange": 0.2, "mobile": 0.2, "guerre": -0.8}, "heriter": {"guerre": 0.7, "mobile": 0.2, "echange": -0.5}, "sacrer": {"sacre": 0.9, "echange": -0.3},
     "confrerie": {"echange": 0.4, "foule": 0.5, "mobile": -0.5}, "solder": {"guerre": 0.6, "foule": 0.5, "mobile": -0.4}, "voter": {"echange": 0.6, "guerre": -0.3, "foule": -0.3, "sacre": -0.2},
+    # vivre de l'eau
+    "radeau": {"eau": 0.4}, "coque": {"eau": 0.8}, "balancier": {"eau": 1.0}, "nouer": {"eau": 0.4}, "hamecon": {"eau": 0.8}, "nasse": {"mobile": -0.2, "eau": 0.8}, "claies": {"mobile": -0.5, "eau": 0.8}, "vivier": {"mobile": -0.4, "eau": 1.0}, "pilotis": {"mobile": -0.3, "eau": 1.0}, "lire_eau": {"eau": 0.9}, "enfiler": {"echange": 0.4, "eau": 0.8}, "appater": {"eau": 0.3}, "apprivoiser": {"eau": -0.4}, "trappe": {"mobile": -0.4, "eau": -0.3},
 }
 assert not set(PENCHANTS) - set(GESTES)

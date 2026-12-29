@@ -82,9 +82,9 @@ def test_le_conseil_se_calcule_et_se_tient():
     fait = 0
     while "sedentarite" not in t.savoir.tenus and not arbre.sait_faire(t.savoir, "sedentarite") and fait < 2 * ans * arbre.AN + arbre.AN:
         s = iv.copie(t.savoir)
-        vise = arbre.direction_de(st, t)
+        vise = arbre.direction_de(st, t, ans=fait / arbre.AN)
         s.direction = {k: (1 - arbre.HABITUDE) * s.direction.get(k, vise[k]) + arbre.HABITUDE * vise[k] for k in arbre.USAGES}
-        arbre._tenir_la_barre(s, u)
+        arbre._tenir_la_barre(s, u, arbre.date_de(st))
         iv.pratiquer(s, arbre.contexte(st, t, s.direction))
         t.savoir = s
         fait += 1

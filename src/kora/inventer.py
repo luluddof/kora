@@ -30,7 +30,8 @@ MAINS = 6.0  # ...et combien de mains le rendent deux fois moins cher
 SEUIL = 0.08  # ce qu'il faut gagner pour qu'on s'y mette
 CURIEUX = 0.05  # la part des idees perdantes que l'on garde quand meme un temps : le jouet, l'ornement, le rite
 PERTE = 0.7  # jusqu'a combien elles peuvent perdre
-OUBLI_IDEE = 260  # quinzaines avant de reessayer la meme idee (dix ans)
+OUBLI_IDEE = 260  # quinzaines avant de reessayer la meme idee (dix ans, dans un petit metier ; UN_METIER : la part des mains au-dela de laquelle on y revient plus tot)
+UN_METIER, PRESQUE, BIENTOT = 0.08, 0.25, 52  # refusee de peu (a tant pres), elle revient dans deux ans
 APPRIS = 104  # quatre ans
 REPOS = 130  # ce que l'on vient de laisser ne revient pas avant cinq ans (un champ engraisse, repris treize fois en 44 ans)
 AIDE = 4.0  # une aide rend de moins en moins : sans cela les aides s'aident en rond et les nombres partent a l'infini (le critique, 2026-12-29)
@@ -225,7 +226,7 @@ class Savoir:
     coutume: dict = field(default_factory=dict)  # {penchant: -1 a 1} : la vie que l'on mene depuis des annees
     semes: list = field(default_factory=list)  # les savoirs recus d'ailleurs, deja mis dans les mains
     ouverts: tuple = ()  # ((ancien savoir, la date ou ses mains l'ont ouvert), ...) : les douze derniers
-    vise: tuple = ()  # (le metier que le chef encourage, combien de savoirs avait ce peuple ce jour-la, les gestes de chaque jour depuis) : arbre._tenir_la_barre
+    vise: tuple = ()  # (le metier que le chef encourage, combien de savoirs avait ce peuple ce jour-la, les gestes de chaque jour depuis, la date de ce jour-la) : arbre._tenir_la_barre
     tenus: list = field(default_factory=list)  # les anciens savoirs dont les mains ont deja tenu tous les gestes (arbre.marquer) : cela ne se defait pas
 
 
@@ -267,7 +268,7 @@ def matieres_de(pays, s=None) -> dict:
 
 
 def vie_de(direction: dict, gens: float) -> dict:
-    """LE GENRE DE VIE d'apres ce que font les gens : cinq penchants, de -1 a 1 (0 : comme tout le monde).
+    """LE GENRE DE VIE d'apres ce que font les gens : des penchants, de -1 a 1 (0 : comme tout le monde) ; « eau » va de 0 a 1.
     Les milieux et les largeurs sont ceux des peuples de deux vraies parties (ans 6 a 21, 2026-12-29)."""
     d = {u: direction.get(u, 0.0) for u in USAGES}
 
@@ -279,6 +280,7 @@ def vie_de(direction: dict, gens: float) -> dict:
         "echange": p(d["echanger"] + 0.7 * d["porter"], 0.08, 0.08),
         "sacre": p(d["croire"] + 0.7 * d["retenir"] + 0.4 * d["accorder"], 0.13, 0.07),
         "foule": p(math.log10(max(1.0, gens) / 300.0), 0.0, 0.7),
+        "eau": max(0.0, p(d["pecher"], 0.10, 0.10)),  # quinze ans de peche ne donnaient aucune invention de la mer (le cinquieme joueur neuf, 2026-12-29)
     }
 
 
@@ -1025,15 +1027,23 @@ def _garde(c: Contexte, rng, v: float, mieux: float, d_ou: str) -> str:
     return "jouet" if d_ou != "moins" and v > mieux - PERTE and rng.random() < curiosite(c) else ""
 
 
-def _vue(s: Savoir, cle: tuple, date: int, mue: float = 0.0) -> bool:  # qui change de vie juge tout de nouveau
-    cle = zlib.crc32(repr(cle).encode())
-    if date - s.vues.get(cle, -9999) < OUBLI_IDEE / (1.0 + 8.0 * mue):
-        return True
-    s.vues[cle] = date
+def _patience(c: Contexte, usage: str, e: Etabli) -> float:
+    """Combien de quinzaines une idee refusee attend : qui change de vie juge tout de nouveau, et un grand metier reprend plus tot ses vieilles idees."""
+    return OUBLI_IDEE / (1.0 + 8.0 * e.mue + max(0.0, c.direction.get(usage, 0.0) / UN_METIER - 1.0))
+
+
+def _vue(s: Savoir, cle: tuple, date: int, patience: float) -> bool:
+    """DEJA ESSAYEE, il n'y a pas longtemps ?"""
+    return date - s.vues.get(zlib.crc32(repr(cle).encode()), -9999) < patience
+
+
+def _retient(s: Savoir, cle: tuple, date: int) -> None:
+    """On l'a essayee, et jugee. (Une idee que l'on ne peut pas encore essayer ne compte pas : le bateau de planches attendait dix ans de plus parce
+    qu'on y avait pense un an trop tot, 2026-12-29.)"""
+    s.vues[zlib.crc32(repr(cle).encode())] = date
     if len(s.vues) > 500:
         for k in sorted(s.vues, key=lambda k: (s.vues[k], k))[:250]:
             del s.vues[k]
-    return False
 
 
 def _repose(s: Savoir, cle: tuple, date: int) -> None:
@@ -1056,18 +1066,23 @@ def _exige(s, c, gr, ch: tuple, e: Etabli) -> list | None:
 def _filiere(s, c, gr, rng, t: Technique, got: tuple, lot: list, date: int, e: Etabli):
     """UNE FILIERE NAIT, si elle rend plus que ce qu'ils font, ici, entre leurs mains."""
     ch, d_ou, quoi, venu = got
+    attend = _patience(c, t.usage, e)
     ch = ordonne(ch)
     if set(plat(ch)) & PAS_POUR.get(t.usage, _RIEN):
         return None
-    if any(x.chaine == ch for x, _v in lot) or _vue(s, (t.usage, "", ch), date, e.mue) or not tient(s, c, gr, ch):
+    if any(x.chaine == ch for x, _v in lot) or _vue(s, (t.usage, "", ch), date, attend) or not tient(s, c, gr, ch):
         return None
     ex = _exige(s, c, gr, ch, e)
     if ex is None:
         return None
+    _retient(s, (t.usage, "", ch), date)
     p = USAGES[t.usage].prend[rend(ch)] * (c.contre[t.usage].get(rend(ch), 1.0) if t.usage in c.contre else 1.0)
     v = valeur(s, c, t.usage, ch) + p * sum(HOTES[l][q] * niveau(s, c, b) for l, q, b in ex)
-    garde = _garde(c, rng, v, max(v for _x, v in lot), d_ou)
+    mieux = max(v for _x, v in lot)
+    garde = _garde(c, rng, v, mieux, d_ou)
     if not garde:
+        if v > mieux - PRESQUE:
+            _retient(s, (t.usage, "", ch), date - max(0, int(attend) - BIENTOT))
         return None
     x = Technique(_n(s), t.usage, ch, t.n, date, d_ou, quoi, venu if venu != t.usage else "", gen=t.gen + 1 if rend(ch) == rend(t.chaine) else 1, jouet=garde == "jouet")
     _pose(s, ex, t.usage, date)
@@ -1102,15 +1117,20 @@ def _sert(hote: str, q: str, ch: tuple) -> bool:
 def _moyen(s, c, gr, t: Technique, hote: str, h: float, q: str, f: Facon | None, got: tuple, date: int, e: Etabli):
     """UN METIER CHANGE DE MOYEN : cette place, mieux remplie."""
     ch, d_ou, quoi, venu = got
+    attend = _patience(c, t.usage, e)
     ch = ordonne(ch)
-    if f and f.chaine == ch or f and f.part < 1.0 or hote in plat(ch) or not _sert(hote, q, ch) or _vue(s, (hote, q, ch), date, e.mue) or not tient(s, c, gr, ch):
+    if f and f.chaine == ch or f and f.part < 1.0 or hote in plat(ch) or not _sert(hote, q, ch) or _vue(s, (hote, q, ch), date, attend) or not tient(s, c, gr, ch):
         return None
     ex = _exige(s, c, gr, ch, e)
     if ex is None or any(hote in plat(b) for _l, _q, b in ex):
         return None
+    _retient(s, (hote, q, ch), date)
     p = HOTES[hote][q]
     v = p * (niveau(s, c, ch, h * p) + sum(HOTES[l][x] * niveau(s, c, b) for l, x, b in ex)) - peine(s, ch[1:], h * p)
-    if v <= (p * niveau(s, c, f.chaine) - peine(s, f.chaine[1:], h * p) if f else 0.0) + (0.02 if d_ou == "moins" else SEUIL):
+    mieux = p * niveau(s, c, f.chaine) - peine(s, f.chaine[1:], h * p) if f else 0.0
+    if v <= mieux + (0.02 if d_ou == "moins" else SEUIL):
+        if v > mieux - PRESQUE:
+            _retient(s, (hote, q, ch), date - max(0, int(attend) - BIENTOT))
         return None
     _pose(s, ex, t.usage, date)
     x = Facon(_n(s), hote, q, ch, f.chaine if f else (), t.usage, date, d_ou if f else "place", quoi, venu if venu != t.usage else "", gen=f.gen + 1 if f else 1)

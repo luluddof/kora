@@ -419,6 +419,7 @@ def _pourquoi(metier: Metier, x, jeune: bool) -> list:
 _VIRAGE = {  # le penchant qui a le plus change : (il a baisse, il a monte). « Moins de marche » ne disait rien au quatrieme joueur neuf.
     "mobile": ("vos gens vivent davantage sur place", "vos gens vivent davantage en marche"), "guerre": ("vos gens se battent moins", "vos gens se battent plus"),
     "echange": ("vos gens échangent moins", "vos gens échangent plus"), "sacre": ("vos gens célèbrent moins de rites", "vos gens célèbrent plus de rites"), "foule": ("vous êtes moins nombreux", "vous êtes plus nombreux"),
+    "eau": ("vos gens vivent moins de l'eau", "vos gens vivent davantage de l'eau"),
 }
 
 
