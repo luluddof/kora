@@ -488,7 +488,7 @@ def epingles(lay: dict) -> dict:
                     out[n] = (gx, gy, w, h)
                     pris.append((n, out[n]))
                     break
-                gx = max(gx + 1, max(gene) + 5)
+                gx = max(gx + 1, max(gene) + 11)  # le nom d'avant garde sa derniere lettre
             if n in out:
                 continue
             gx = max(ox + 7, po["points"][n][0] + po["points"][n][2] + 5)
@@ -1063,7 +1063,9 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
             theme.bar(surf, (c1, y + 6, 62, 8), e.a, C.savoir)
         manque = e.manque.replace("pas encore assez : ", "").replace("il faut : ", "")
         _ecrit(surf, mini, manque[:1].upper() + manque[1:], C.alerte if not e.a else C.lin, c2, y, c3 - c2 - 12, bulles=out["bulles"])
-        _ecrit(surf, mini, ", ".join(e.mene), C.lin, c3, y, mid - c3 - 8, bulles=out["bulles"])
+        # A l'etroit, la premiere chose a faire, sans sa parenthese : une phrase entiere (le reste est dans la bulle).
+        dits = (", ".join(e.mene), e.mene[0] if e.mene else "", e.mene[0].split(" (")[0] if e.mene else "")
+        _ecrit(surf, mini, next((s for s in dits if mini.size(s)[0] <= mid - c3 - 8), dits[-1]), C.lin, c3, y, mid - c3 - 8, bulles=out["bulles"])
         if e.marque:
             out["liens"].append(((10, y - 3, mid - 14, pas), f"tech:{e.marque}"))
             out["bulles"].append(((10, y - 3, mid - 14, pas), [(nom, C.os, "petit_gras"), *((x[:1].upper() + x[1:], C.lin, "petit") for x in e.monte.split(" ; ")[:3]),
