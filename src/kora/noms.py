@@ -1,7 +1,8 @@
 """LES NOMS : dire en bon francais ce que le moteur invente (inventer.py), pour que le joueur comprenne du premier coup.
 
 Une technique est une suite de gestes. Le DERNIER geste donne le mot principal, selon l'usage (TETES) : « Impot commun » pour s'accorder,
-« Offrande due » pour croire. Le geste le plus remarquable avant lui donne le complement (PLUS). Les facons disent le moyen (« Charrue a boeufs »).
+« Offrande due » pour croire. Le geste le plus remarquable avant lui donne le complement (PLUS). Une facon dit la chose ou le travail de sa place
+(PLACES), et ce que le moyen y ajoute (« Labour aux bœufs », « Forge en briques ») ; sa phrase finit par ce que cela sert (_sert_a).
 
 UN GESTE NEUF dans gestes.py = une ligne dans MOTS, et c'est tout (l'assert le reclame). Un mot plus juste pour un usage : TETES. Un complement
 plus joli selon la chose nommee : PLUS. Fonctions pures, sans hasard ; module de simulation : jamais pygame.
@@ -9,9 +10,11 @@ plus joli selon la chose nommee : PLUS. Fonctions pures, sans hasard ; module de
 from __future__ import annotations
 
 from copy import copy
+from functools import lru_cache
+from itertools import count
 from typing import NamedTuple
 
-from src.kora.gestes import APRES, GESTES, GRANDEURS, SOURCES, USAGES
+from src.kora.gestes import APRES, GESTES, GRANDEURS, PAS_AU_BOUT, SOURCES, USAGES
 from src.kora.inventer import Facon, Generation, Specialite, Technique, plat, rend
 
 LARGE, LARGE_FACON, LARGE_EFFET = 30, 36, 90
@@ -213,8 +216,7 @@ assert not set(GRANDEURS) - set(MOTS_GRANDEURS)
 # LE MOT PRINCIPAL, selon l'usage : {usage: {dernier geste: (genre, nom, nom plus court...)}}. Rien ici : le mot de MOTS et celui de l'usage.
 TETES = {
     "chasser": {
-        "tresser": ("m", "Piège à corde"), "nouer": ("m", "Filet de chasse"), "filer": ("m", "Piège à fil {laine}", "Piège à fil"), "brandon": ("f", "Chasse à la torche"),
-        "suivre": ("m", "Gibier suivi à la trace"),
+        "tresser": ("m", "Piège à corde"), "nouer": ("m", "Filet de chasse"), "filer": ("m", "Piège à fil {laine}", "Piège à fil"), 
     },
     "pecher": {
         "tresser": ("f", "Ligne de pêche en corde", "Ligne de pêche"), "nouer": ("m", "Filet de pêche"), "filer": ("f", "Ligne de pêche en fil"), "brandon": ("f", "Pêche à la torche"),
@@ -226,45 +228,44 @@ TETES = {
     "elever": {"suivre": ("mp", "Troupeaux sauvages suivis")},
     "garder": {"froid": ("f", "Réserve au froid")},
     "vetir": {
-        "charbon": ("m", "Foyer à charbon"), "four": ("m", "Four de la maison", "Four"), "souffler": ("m", "Foyer à soufflet"), "roche_noire": ("m", "Foyer à roche noire"),
-        "tresser": ("m", "Habit de corde tressée"), "nouer": ("m", "Habit en filet"), "filer": ("m", "Habit de fil {laine}"),
+        "tresser": ("f", "Cape d'herbes tressées"), "filer": ("m", "Habit de fil {laine}"),
     },
     "batir": {
         "pieux": ("f", "Hutte de pieux"), "fosse": ("f", "Maison creusée"), "terre_crue": ("f", "Maison de terre"), "dresser": ("f", "Cabane de pierre"),
-        "charpente": ("f", "Maison à charpente"), "briques": ("f", "Maison de briques"), "ajuster": ("f", "Maison de pierre"), "vouter": ("f", "Maison à voûte"),
+        "charpente": ("f", "Maison de bois"), "briques": ("f", "Maison de briques"), "ajuster": ("f", "Maison de pierre"), "vouter": ("f", "Maison à voûte"),
     },
     "porter": {
-        "suivre": ("f", "Marche avec les troupeaux"), "rail": ("mp", "Wagons sur rails"), "portance": ("f", "Machine volante"),
+        "suivre": ("f", "Marche avec les troupeaux"), "portance": ("f", "Machine volante"),
     },
     "frapper": {"contrepoids": ("f", "Catapulte"), "brandon": ("fp", "Torches lancées")},
     "proteger": {
         "pieux": ("f", "Palissade"), "fosse": ("m", "Fossé de défense"), "terre_crue": ("m", "Mur de terre"), "dresser": ("m", "Mur de pierre"),
-        "charpente": ("f", "Tour de guet en bois"), "briques": ("m", "Rempart de briques"), "ajuster": ("m", "Rempart de pierre"), "vouter": ("m", "Fort à voûtes"),
+        "charpente": ("m", "Rempart de bois"), "briques": ("m", "Rempart de briques"), "ajuster": ("m", "Rempart de pierre"), "vouter": ("m", "Fort à voûtes"),
         "jurer": ("m", "Serment de défense"), "chanter": ("mp", "Chants de garde"), "festoyer": ("m", "Festin des gardes"), "donner_betes": ("fp", "Bêtes données aux gardes"),
         "rassembler": ("f", "Place où l'on se replie", "Place de repli"), "garder_feu": ("m", "Feu de garde"), "ranger": ("f", "Garde par groupes"), "part_due": ("f", "Garde obligatoire"),
         "peser": ("mp", "Gardes payés en métal"), "tirer_sort": ("f", "Garde à tour de rôle"), "loi": ("f", "Loi de défense"),
-        "adopter": ("mp", "Frères de garde"), "juger": ("f", "Paix des anciens"), "heriter": ("fp", "Familles de gardes"), "sacrer": ("f", "Garde sacrée"), "confrerie": ("f", "Confrérie de gardes"),
-        "solder": ("mp", "Gardes nourris par tous", "Gardes nourris"), "voter": ("f", "Garde voulue par tous", "Garde de tous"),
+        "adopter": ("mp", "Gardes venus d'ailleurs", "Gardes d'ailleurs"), "juger": ("f", "Paix jugée par les anciens", "Paix des anciens"), "heriter": ("fp", "Familles de gardes"), "sacrer": ("f", "Garde sacrée"), "confrerie": ("f", "Confrérie de gardes"),
+        "solder": ("mp", "Gardes nourris par tous", "Gardes nourris"), "voter": ("f", "Garde voulue par tous", "Garde votée"),
     },
     "echanger": {
         "jurer": ("m", "Troc sur parole"), "chanter": ("m", "Troc avec chants"), "festoyer": ("m", "Festin d'échange"), "donner_betes": ("mp", "Échange de bêtes"),
-        "rassembler": ("f", "Place du marché"), "garder_feu": ("m", "Feu des échanges"), "ranger": ("mp", "Marchands par groupes", "Marchands groupés"), "part_due": ("f", "Part due sur les échanges", "Taxe sur l'échange"),
+        "rassembler": ("f", "Place du marché"), "garder_feu": ("m", "Feu des échanges"), "ranger": ("mp", "Marchands par groupes", "Marchands groupés"), "part_due": ("f", "Taxe sur l'échange"),
         "peser": ("m", "Paiement en métal pesé"), "tirer_sort": ("mp", "Échanges à tour de rôle"), "loi": ("f", "Loi des échanges"),
-        "adopter": ("mp", "Parents chez les voisins"), "juger": ("mp", "Juges des échanges"), "heriter": ("fp", "Familles de marchands"), "sacrer": ("mp", "Échanges sacrés"),
+        "adopter": ("mp", "Parents chez les voisins", "Parents adoptés"), "juger": ("mp", "Juges des échanges"), "heriter": ("fp", "Familles de marchands"), "sacrer": ("mp", "Échanges sacrés"),
         "confrerie": ("f", "Confrérie de marchands"), "solder": ("mp", "Marchands du chef"), "voter": ("mp", "Prix fixés ensemble"),
         "reciter": ("mp", "Messages par cœur"), "marquer": ("fp", "Marques de marchand"), "peindre": ("fp", "Enseignes peintes"), "cordelettes": ("fp", "Dettes en nœuds"),
-        "feux": ("mp", "Signaux aux marchands"), "guetter_ciel": ("fp", "Foires à date fixe"), "compter": ("mp", "Comptes de marchand"), "sceller": ("m", "Sceau de marchand"),
+        "guetter_ciel": ("fp", "Foires à date fixe"), "compter": ("mp", "Comptes de marchand"), "sceller": ("m", "Sceau de marchand"),
         "ecrire": ("mp", "Contrats écrits"), "mesurer": ("fp", "Mesures de marchand"), "imprimer": ("mp", "Billets imprimés"),
         "fil_parlant": ("m", "Téléphone de marchand"), "lentille": ("f", "Longue-vue de marchand"), "calculer": ("m", "Calcul des prix à la machine"),
     },
     "retenir": {
         "reciter": ("mp", "Récits par cœur"), "marquer": ("fp", "Marques gravées"), "peindre": ("mp", "Récits peints"), "cordelettes": ("fp", "Cordes à nœuds"),
-        "feux": ("mp", "Signaux de fumée"), "guetter_ciel": ("f", "Lecture du ciel"), "compter": ("mp", "Comptes"), "sceller": ("mp", "Sceaux sur les jarres"),
-        "ecrire": ("f", "Écriture"), "mesurer": ("fp", "Mesures"), "imprimer": ("mp", "Livres imprimés"), "fil_parlant": ("m", "Téléphone"), "lentille": ("f", "Longue-vue"), "calculer": ("f", "Machine à calculer"),
+        "guetter_ciel": ("f", "Lecture du ciel"), "compter": ("mp", "Comptes du peuple", "Comptes"), "sceller": ("mp", "Sceaux sur les jarres"),
+        "ecrire": ("f", "Écriture"), "mesurer": ("fp", "Mesures communes à tous", "Mesures"), "imprimer": ("mp", "Livres imprimés"), "fil_parlant": ("m", "Téléphone"), "lentille": ("f", "Longue-vue"), "calculer": ("f", "Machine à calculer"),
     },
     "accorder": {
         "jurer": ("m", "Serment"), "chanter": ("mp", "Chants de l'assemblée"), "festoyer": ("m", "Festin commun"), "donner_betes": ("mp", "Dons de bêtes"),
-        "rassembler": ("f", "Place de l'assemblée"), "garder_feu": ("m", "Feu commun"), "ranger": ("mp", "Chefs de groupe"), "part_due": ("m", "Impôt commun"),
+        "rassembler": ("f", "Place de l'assemblée", "Place de réunion"), "garder_feu": ("m", "Feu commun"), "ranger": ("mp", "Chefs de groupe"), "part_due": ("m", "Impôt commun"),
         "peser": ("fp", "Amendes en métal pesé"), "tirer_sort": ("mp", "Chefs à tour de rôle"), "loi": ("f", "Loi pour tous"),
         "adopter": ("mp", "Étrangers adoptés"), "juger": ("m", "Conseil des anciens"), "heriter": ("f", "Lignée de chefs"), "sacrer": ("m", "Chef sacré"), "confrerie": ("fp", "Confréries de métier", "Confréries"),
         "solder": ("mp", "Serviteurs du chef"), "voter": ("f", "Assemblée de tous"),
@@ -274,63 +275,73 @@ TETES = {
         "rassembler": ("f", "Place de prière"), "garder_feu": ("m", "Feu sacré"), "ranger": ("m", "Chef des prêtres"), "part_due": ("f", "Offrande obligatoire", "Offrande due"),
         "peser": ("f", "Offrande de métal pesé"), "tirer_sort": ("mp", "Prêtres à tour de rôle"), "loi": ("f", "Loi sacrée"),
         "adopter": ("m", "Culte ouvert à l'étranger", "Culte ouvert"), "juger": ("m", "Jugement sacré"), "heriter": ("f", "Lignée de prêtres"), "sacrer": ("m", "Grand prêtre"), "confrerie": ("f", "Confrérie de prière"),
-        "solder": ("mp", "Prêtres nourris par tous", "Prêtres nourris"), "voter": ("fp", "Fêtes voulues par tous", "Fêtes de tous"),
-        "pieux": ("m", "Cercle de pieux sacré"), "fosse": ("m", "Fossé sacré"), "terre_crue": ("m", "Autel de terre"), "dresser": ("fp", "Pierres sacrées"),
+        "solder": ("mp", "Prêtres nourris par tous", "Prêtres nourris"), "voter": ("fp", "Fêtes voulues par tous", "Fêtes votées"),
+        "pieux": ("m", "Enclos sacré de pieux", "Enclos sacré"), "fosse": ("m", "Fossé sacré"), "terre_crue": ("m", "Autel de terre"), "dresser": ("fp", "Pierres sacrées"),
         "charpente": ("m", "Temple de bois"), "briques": ("m", "Temple de briques"), "ajuster": ("m", "Temple de pierre"), "vouter": ("m", "Temple à voûte"),
         "reciter": ("fp", "Prières par cœur"), "marquer": ("mp", "Signes sacrés gravés"), "peindre": ("fp", "Peintures sacrées"), "cordelettes": ("fp", "Cordes à prières"),
-        "feux": ("f", "Fumée sacrée"), "guetter_ciel": ("f", "Prière aux astres"), "compter": ("m", "Compte des jours sacrés"), "sceller": ("fp", "Jarres sacrées scellées"),
-        "ecrire": ("mp", "Livres sacrés"), "mesurer": ("fp", "Mesures sacrées"), "imprimer": ("mp", "Livres sacrés imprimés"), "fil_parlant": ("fp", "Prières au téléphone"),
-        "lentille": ("fp", "Astres vus à la lentille"), "calculer": ("fp", "Fêtes calculées en machine"),
+        "guetter_ciel": ("f", "Prière aux astres"), "compter": ("m", "Compte des jours sacrés"), "sceller": ("fp", "Jarres sacrées scellées"),
+        "ecrire": ("mp", "Livres sacrés"), "mesurer": ("fp", "Heures de prière mesurées"), "imprimer": ("mp", "Livres sacrés imprimés"), "fil_parlant": ("fp", "Prières au téléphone"),
+        "lentille": ("fp", "Astres vus à la lentille"), "calculer": ("fp", "Fêtes calculées à la machine"),
     },
 }
 assert all(u in USAGES and not set(x) - set(GESTES) for u, x in TETES.items())
 
 # LE COMPLEMENT, selon la sorte de chose que l'on nomme : {sorte: {geste: du plus long au plus court}}. Seuls ces gestes parlent d'eux-memes ;
-# les autres ne servent qu'a separer deux noms egaux (distingue).
-_PEINE = {"lever": ("au levier",), "atteler": ("avec des {troupeau}", "avec {troupeau}"), "corvee": ("par corvée",), "treuil": ("au treuil",), "vapeur": ("à la vapeur",), "moteur": ("au moteur",), "regler_seul": ("à la machine",)}
+# les autres se taisent (« Conseil des anciens et levier », « Bouillie de grain, serviteurs » : le joueur neuf, 2026-12-29). « = » : un nom entier.
+_PEINE = {"lever": ("bâti{e}{s} au levier", "au levier"), "atteler": ("bâti{e}{s} avec des {troupeau}", "et attelages"), "corvee": ("bâti{e}{s} à plusieurs", "bâti{e}{s} ensemble", "à plusieurs"), "treuil": ("bâti{e}{s} au treuil", "au treuil"),
+          "vapeur": (", grue à vapeur", "à la vapeur"), "moteur": (", grue à moteur", "au moteur"), "regler_seul": (", grue mécanique", "à la machine")}
 PLUS = {
     "pousse": {
-        "bruler_champ": ("sur brûlis",), "labourer": ("avec {labour}", "et {labour}"), "arroser": ("avec irrigation", "et irrigation", "m:irrigué"), "fumer_terre": ("avec fumier", "et fumier"),
-        "trier": ("de grain choisi", "et grain choisi", ", grain choisi"), "reposer": ("avec repos", "et repos"), "bon_jour": ("et calendrier",), "planter": ("avec arbres", "et arbres"),
+        "bruler_champ": ("sur brûlis",), "labourer": ("et labouré",), "arroser": ("et irrigué",), "fumer_terre": ("au fumier", "et fumier"), "trier": ("et grain choisi",), "reposer": (", puis repos",),
+        "bon_jour": ("semé au bon jour", "et calendrier"), "planter": ("et verger",),
     },
     "accord": {
-        "loi": ("selon la loi", "et loi"), "part_due": ("avec impôt", "et impôt"), "ranger": ("par groupes",), "tirer_sort": ("à tour de rôle",), "jurer": ("sur serment", "et serment"),
+        "loi": ("selon la loi", "et loi"), "part_due": ("avec impôt", "et impôt"), "ranger": ("et chefs de groupe", "par groupes"), "tirer_sort": ("à tour de rôle",), "jurer": ("sous serment", "et serment"),
         "chanter": ("avec chants", "et chants"), "festoyer": ("avec festin", "et festin"), "donner_betes": ("et don de bêtes", "et dons"), "rassembler": ("sur la place",),
-        "garder_feu": ("autour du feu",), "peser": ("en métal pesé",), "adopter": ("entre parents",), "juger": ("et conseil",), "heriter": ("avec une lignée", "et lignée"), "sacrer": ("au nom du ciel",),
-        "confrerie": ("et confréries",), "solder": ("et serviteurs",), "voter": ("et assemblée",),
+        "garder_feu": ("autour du feu",), "peser": ("et métal pesé",), "adopter": ("avec des étrangers", "et étrangers"), "juger": ("et conseil d'anciens", "et conseil"), "heriter": ("et charges héritées", "et lignée"),
+        "sacrer": ("au nom du ciel",), "confrerie": ("et confréries",), "solder": ("et serviteurs",), "voter": ("et assemblée",),
     },
     "ouvrage": {
-        **_PEINE, "pieux": ("sur pieux",), "fosse": ("et fossé",), "terre_crue": ("et murs de terre", "et terre"), "dresser": ("et murs de pierre", "et pierre"), "briques": ("et briques",),
-        "charpente": ("et charpente",), "ajuster": ("de pierre",), "vouter": ("à voûte",),
+        **_PEINE, "pieux": ("sur pieux",), "terre_crue": ("et de terre",), "dresser": ("et de pierre",), "briques": ("et de briques",), "charpente": ("et de bois",),
     },
-    "vivres": {  # le grenier : comment il est bati
-        "pieux": ("sur pieux",), "terre_crue": ("de terre",), "dresser": ("de pierre",), "charpente": ("à charpente",), "briques": ("de briques",), "ajuster": ("de pierre ajustée",),
-        "vouter": ("à voûte",), "tente": ("sous la tente",), "four": ("au four",), "charbon": ("au charbon",), "souffler": ("au soufflet",),
+    "vivres": {  # le grenier : comment il est bati ; les vivres : au-dessus de quoi ils sechent
+        "pieux": ("sur pieux",), "terre_crue": ("de terre",), "dresser": ("de pierre",), "charpente": ("de bois",), "briques": ("de briques",), "ajuster": ("de pierre taillée",),
+        "vouter": ("à voûte",), "tente": ("sous la tente",), "four": ("au four",), "charbon": ("au charbon de bois", "au charbon"),
     },
-    "siege": {"vapeur": ("à vapeur",), "moteur": ("à moteur",), "lever": ("à levier",), "atteler": ("à {troupeau}",), "corvee": ("par corvée",), "treuil": ("à treuil",)},
+    "siege": {"vapeur": ("à vapeur",), "moteur": ("à moteur",), "lever": ("à levier",), "atteler": ("tirée par des {troupeau}",), "corvee": ("tirée à plusieurs",), "treuil": ("à treuil",)},
     "signe": {
-        "reciter": ("par cœur",), "marquer": ("gravé{e}{s}",), "peindre": ("peint{e}{s}",), "cordelettes": ("en nœuds",), "guetter_ciel": ("des astres",), "feux": ("par signaux",),
-        "sceller": ("scellé{e}{s}",), "compter": ("et comptes",), "mesurer": ("et mesures",), "ecrire": ("écrit{e}{s}",), "imprimer": ("imprimé{e}{s}",),
+        "reciter": ("appris{e} par cœur",), "marquer": ("gravé{e}{s}",), "peindre": ("peint{e}{s}",), "cordelettes": ("à la corde à nœuds", "en nœuds"), "guetter_ciel": ("des astres",),
+        "sceller": ("sous sceau",), "compter": ("et comptes",), "mesurer": ("et mesures",), "ecrire": ("écrit{e}{s}",), "imprimer": ("imprimé{e}{s}",),
     },
-    "bete": {"apprivoiser": ("apprivoisé{e}{s}",), "parquer": ("en enclos",), "affourager": ("au foin",), "choisir": ("de race",), "monter": ("et cavaliers",)},
-    "chaud": {"four": ("et four",), "charbon": ("et charbon",), "souffler": ("et soufflet",), "roche_noire": ("et roche noire",)},
-    "nage": {"vapeur": ("à vapeur",), "moteur": ("à moteur",), "ramer": ("à rames", "et à rames"), "greer": ("à voile",), "gouverner": ("à gouvernail",), "border": ("de planches",)},
-    "charroi": {"aplanir": ("sur route",), "rouler": ("à roues",), "rail": ("sur rails",)},
-    "metal": {"mouler": ("moulé{e}{s}",)},
+    "bete": {"apprivoiser": ("apprivoisé{e}{s}",), "parquer": ("en enclos",), "affourager": ("nourri{e}{s} au foin", "et foin"), "choisir": ("de race",)},
+    "nage": {"vapeur": ("à vapeur",), "moteur": ("à moteur",), "ramer": ("à rames",), "greer": ("à voile",), "gouverner": ("à gouvernail",), "border": ("de planches",)},
+    "charroi": {"aplanir": ("sur route",), "choisir": ("de race",)},
 }
-PLUS["elan"] = {"four": ("au four",), "charbon": ("au charbon",), "souffler": ("au soufflet",), "roche_noire": ("à la roche noire",)}
-# Le meme geste, dit autrement apres un autre : {(dernier geste, geste)}. « ! » : avec le nom le plus court ; « m: » : si le nom est masculin.
+# Le meme geste, dit autrement apres un autre : {(dernier geste, geste)} ; () : cela va de soi, ou ne veut rien dire la.
 PLUS_APRES = {
-    ("four", "souffler"): ("!à soufflet",), ("four", "charbon"): ("!à charbon",), ("four", "roche_noire"): ("!à roche noire",), ("parquer", "affourager"): ("avec foin", "et foin"),
-    ("rail", "aplanir"): (), ("rail", "rouler"): (), ("monter", "parquer"): (), ("monter", "affourager"): (), ("monter", "apprivoiser"): (), ("ajuster", "dresser"): (), ("moudre", "charpente"): (), ("moudre", "vouter"): (), ("planter", "trier"): ("et grain choisi",),
+    ("reposer", "labourer"): ("=Champ labouré, puis au repos",), ("reposer", "arroser"): ("=Champ irrigué, puis au repos",), ("reposer", "fumer_terre"): ("=Champ au fumier, puis au repos",), ("reposer", "bruler_champ"): ("=Champ sur brûlis, puis repos",),
+    ("reposer", "trier"): ("=Grain choisi, champ au repos",), ("reposer", "bon_jour"): ("=Semis au bon jour, puis repos",), ("reposer", "planter"): ("=Verger et champ au repos",),
+    ("bon_jour", "labourer"): ("après labour",), ("semer", "bon_jour"): ("=Champ semé au bon jour",), **{(a, "fumer_terre"): ("et fumier",) for a in ("bon_jour", "labourer", "bruler_champ")}, ("bon_jour", "arroser"): ("irrigué",), ("bon_jour", "trier"): (", grain choisi",), ("bon_jour", "reposer"): ("après repos",),
+    ("planter", "labourer"): ("labouré",), ("planter", "arroser"): ("irrigué",), ("planter", "bon_jour"): ("planté au bon jour",), ("planter", "reposer"): ("et champ au repos",),
+    ("labourer", "arroser"): ("et irrigation",), ("labourer", "bon_jour"): ("et calendrier",), ("labourer", "reposer"): ("et repos",), ("trier", "labourer"): ("=Champ labouré, grain choisi",), ("trier", "arroser"): ("=Champ irrigué, grain choisi",),
+    ("parquer", "affourager"): ("=Enclos et foin pour {troupeau}",), ("affourager", "parquer"): ("=Enclos et foin pour {troupeau}",), ("monter", "parquer"): ("et enclos",), ("monter", "affourager"): ("et foin",), ("monter", "apprivoiser"): (), ("parquer", "apprivoiser"): (), ("affourager", "apprivoiser"): (),
+    ("vouter", "ajuster"): ("de pierre",), ("vouter", "dresser"): ("de pierre",), ("vouter", "briques"): ("de briques",), ("vouter", "terre_crue"): ("de terre",), ("vouter", "charpente"): (),
+    ("vouter", "pieux"): (), ("rail", "aplanir"): (), ("ajuster", "dresser"): (), ("fosse", "lever"): ("au levier",), ("fosse", "atteler"): ("et attelages",), ("fosse", "corvee"): ("à plusieurs",), ("fosse", "treuil"): ("au treuil",),
+    **{(a, b): (f", murs {x}", f", mur {x}", "et murs") for a in ("pieux", "fosse", "tente") for b, x in (("terre_crue", "de terre"), ("dresser", "de pierre"), ("charpente", "de bois"), ("briques", "de briques"))},
     ("rassembler", "dresser"): ("en pierre",), ("rassembler", "ajuster"): ("en pierre",), ("rassembler", "briques"): ("en briques",), ("rassembler", "terre_crue"): ("en terre",),
-    ("rassembler", "charpente"): ("couverte",), ("rassembler", "vouter"): ("sous voûte",), ("rassembler", "tente"): ("sous la tente",), ("rassembler", "pieux"): ("entre des pieux",), ("rassembler", "fosse"): ("et fossé",),
+    ("rassembler", "charpente"): ("couverte",), ("rassembler", "vouter"): ("sous voûte",), ("rassembler", "tente"): ("sous la tente",), ("rassembler", "pieux"): ("entre des pieux",),
+    ("compter", "reciter"): ("appris par cœur", "par cœur"), ("compter", "guetter_ciel"): ("=Compte des astres",), ("mesurer", "reciter"): ("apprises par cœur", "par cœur"), ("calculer", "guetter_ciel"): ("les astres",), **{(a, b): () for a in ("ecrire", "imprimer", "calculer") for b in ("marquer", "cordelettes", "sceller", "ecrire", "reciter")},
+    ("calculer", "peindre"): (), ("calculer", "compter"): (), ("calculer", "imprimer"): (), ("calculer", "mesurer"): (), ("ecrire", "peindre"): ("et images",), ("imprimer", "peindre"): ("et images",), ("imprimer", "guetter_ciel"): ("sur les astres",),
 }
 # Le meme geste, dit autrement dans un usage.
 PLUS_USAGE = {
-    ("croire", "part_due"): ("avec offrande", "et offrande"), ("proteger", "part_due"): ("obligatoire", "et impôt"), ("echanger", "part_due"): ("avec taxe", "et taxe"),
-    ("retenir", "feux"): ("des signaux",), ("echanger", "ranger"): ("par groupes",),
+    ("croire", "part_due"): ("avec offrande", "et offrande"), ("echanger", "part_due"): ("avec taxe", "et taxe"), ("echanger", "guetter_ciel"): (), ("proteger", "fosse"): ("et fossé",), ("batir", "fosse"): ("à cave",),
+    ("porter", "apprivoiser"): (), ("porter", "parquer"): (), ("porter", "affourager"): ("et foin",), ("croire", "peser"): ("et métal offert",), ("croire", "guetter_ciel"): ("sur les astres",),
 }
+_BREF_ICI = {("croire", "part_due"): "offrande", ("echanger", "part_due"): "taxe", ("proteger", "part_due"): "garde due", ("cultiver", "arroser"): "arrosage", ("cultiver", "planter"): "verger"}
+# CE QUI NE SE DISTINGUE PLUS PAR UN MOT : un rang, avec le mot de la chose (« Harpon de silex, 2e modele »).
+_RANG = {"engranger": "modèle", "accord": "manière", "signe": "manière", "bete": "méthode", "pousse": "méthode", "vivres": "recette"}
+_ATTEND = set("de du des à au aux en et sur par pour la le les chez un une avec sans puis tour bâti bâtie bâtis bâties nourris nourries tiré tirée semé planté".split())
 
 # CE QUI FAIT UN NOM : plus c'est haut, plus vite on le dit. Rien ici : le plus haut seuil que veut le geste.
 REMARQUE = {
@@ -359,7 +370,7 @@ PLACES = {
         "labourer": {"": ("Houe à {n}", "On ouvre la terre {y}"), "emmancher": ("Houe à manche", "On ouvre la terre avec une houe à manche")}, "pieux": ("Pieux taillés {x}", "On taille les pieux {y}"),
         "fosse": ("Fossé creusé {x}", "On creuse le fossé {y}"), "enfouir": ("Caves creusées {x}", "On creuse des caves pour les vivres {y}"), "charpente": ("Poutres taillées {x}", "On taille les poutres {y}"),
         "ajuster": ("Pierres taillées {x}", "On taille les pierres des murs {y}"), "marquer": ("Marques gravées {x}", "On grave les marques {y}"), "lentille": ("Verre taillé {x}", "On taille le verre {y}"),
-        "pecher": {"": ("Poisson ouvert {x}", "On ouvre et on vide le poisson {y}"), "os_pointe": ("Hameçons d'os", "On prend le poisson avec un hameçon d'os")},
+        "pecher": {"": ("Poisson ouvert {x}", "On ouvre et on vide le poisson {y}"), "os_pointe": ("Harpons et hameçons d'os", "On prend le poisson avec des pointes d'os")},
         "elever": ("Fourrage coupé {x}", "On coupe l'herbe des bêtes {y}"), "accorder": ("Lames polies en cadeau", "On offre une belle lame polie pour sceller l'accord"),
     },
     "fil": {
@@ -371,7 +382,7 @@ PLACES = {
         "trainer": {"": ("Traîneau tiré à la {c}", "On tire le traîneau avec de la {c}"), "nouer": ("Charge du traîneau sous un filet", "On tient la charge du traîneau sous un filet")},
         "bater": {"": ("Sacoches liées à la {c}", "On attache les sacoches avec de la {c}"), "nouer": ("Charge des bêtes sous un filet", "On tient la charge des bêtes sous un filet")},
         "apprivoiser": {"": ("Jeunes bêtes tenues en laisse", "On garde les jeunes bêtes en laisse"), "tresser": ("Jeunes bêtes prises à la corde", "On attrape les jeunes bêtes à la corde"), "nouer": ("Jeunes bêtes prises au filet", "On attrape les jeunes bêtes au filet")},
-        "chasser": ("Pièges à {n}", "On prend le gibier avec des pièges à {n}"),
+        "chasser": {"": ("Pièges en {c}", "On prend le gibier avec des pièges en {c}"), "nouer": ("Filets tendus pour le gibier", "On prend le gibier dans des filets")},
     },
     "metal": {
         "cercler": ("Cercles de tonneau {x}", "On serre les tonneaux dans des cercles {x}"), "engrener": ("Roues à dents {x}", "On fait les roues à dents {x}"), "vapeur": ("Chaudière {x}", "On fait la chaudière de la machine {x}"),
@@ -384,7 +395,7 @@ PLACES = {
         "echanger": ("Objets {x} à échanger", "On échange aussi des objets {x}"), "croire": ("Objets sacrés {x}", "On prie avec des objets sacrés {x}"),
     },
     "peau": {
-        "souffler": ("Soufflet {x}", "On fait le soufflet {x}"), "atteler": ("Harnais {x}", "On attelle les bêtes avec un harnais {x}"), "bater": ("Sacoches {x}", "On charge les bêtes avec des sacoches {x}"), "monter": ("Selles {x}", "On monte à cheval sur une selle {x}"),
+        "souffler": ("Soufflet {x}", "Un soufflet {x} donne plus d'air au feu"), "atteler": ("Harnais {x}", "On attelle les bêtes avec un harnais {x}"), "bater": ("Sacoches {x}", "On charge les bêtes avec des sacoches {x}"), "monter": ("Selles {x}", "On monte à cheval sur une selle {x}"),
         "ecrire": ("Rouleaux {x} pour écrire", "On écrit sur des rouleaux {x}"), "vetir": ("Couvertures {x}", "On a chaud sous des couvertures {x}"), "frapper": ("Boucliers {x}", "On se bat derrière des boucliers {x}"), "proteger": ("Cuirasses {x}", "On se défend sous des cuirasses {x}"),
     },
     "toile": {
@@ -402,11 +413,11 @@ PLACES = {
         "parquer": {"": ("Enclos {x}", "On garde les bêtes dans un enclos {x}"), "pieux": ("Enclos de pieux", "On garde les bêtes derrière des pieux"), "fosse": ("Enclos bordé d'un fossé", "Un fossé empêche les bêtes de partir"), "vouter": ("Étable à voûte", "On garde les bêtes dans une étable à voûte")},
         "peindre": {"": ("Peintures sur murs {x}", "On peint sur des murs {x}"), "pieux": ("Poteaux peints", "On peint de grands poteaux de bois"), "tente": ("Tentes peintes", "On peint les peaux et la toile des tentes"), "vouter": ("Voûtes peintes", "On peint le dessous des voûtes")},
         "feux": {"": ("Signaux du haut d'un mur {x}|Signaux du haut d'un mur", "On fait la fumée du haut d'un mur, pour qu'on la voie de loin"), "pieux": ("Signaux du haut d'une palissade", "On fait la fumée du haut d'une palissade"),
-                 "charpente": ("Signaux du haut d'une plate-forme", "On fait la fumée du haut d'une plate-forme de bois"), "vouter": ("Signaux du haut d'une voûte", "On fait la fumée du haut d'un toit à voûte")},
+                 "charpente": ("Signaux du haut d'une plate-forme", "On fait la fumée du haut d'une plate-forme de bois"), "vouter": ("Signaux du haut d'un toit voûté", "On fait la fumée du haut d'un toit en forme de voûte")},
         "guetter_ciel": {"": ("Observatoire {x}", "On regarde les astres du haut d'un observatoire {x}"), "pieux": ("Cercle de pieux face au ciel", "On suit les astres entre des pieux plantés en cercle"), "dresser": ("Pierres levées face au ciel", "On suit les astres entre de grandes pierres levées")},
         "garder_feu": {"": ("Abri du feu {x}", "Le feu ne s'éteint jamais, dans un abri {x}"), "tente": ("Feu gardé sous la tente", "Le feu ne s'éteint jamais, sous une tente")}, "sacrer": {"": ("Palais du chef {x}", "Le chef sacré reçoit dans un palais {x}"), "tente": ("Grande tente du chef", "Le chef sacré reçoit sous une grande tente")},
-        "garder": {"": ("Réserve {f}", "On garde les vivres dans une réserve {f}"), "pieux": ("Réserve sur pieux", "On garde les vivres au-dessus du sol, sur des pieux")}, "porter": ("Relais de voyage {x}", "On s'arrête en chemin dans un relais {x}"),
-        "retenir": ("École {f}", "On enseigne dans une école {f}"), "accorder": {"": ("Salle d'assemblée {f}", "On se réunit dans une salle {f}"), "tente": ("Assemblée sous la tente", "On se réunit sous une grande tente")}, "croire": ("Sanctuaire {x}", "On prie dans un sanctuaire {x}"),
+        "garder": {"": ("Réserve {f}", "On garde les vivres dans une réserve {f}"), "pieux": ("Réserve sur pieux", "On garde les vivres au-dessus du sol, sur des pieux")}, "porter": {"": ("Relais de voyage {x}", "On s'arrête en chemin dans un relais {x}"), "tente": ("Haltes sous la tente", "En chemin, on dort sous la tente")},
+        "retenir": ("École {f}", "On enseigne dans une école {f}"), "accorder": {"": ("Salle d'assemblée {f}", "On se réunit dans une salle {f}"), "tente": ("Assemblée sous la tente", "On se réunit sous une grande tente")}, "croire": {"": ("Sanctuaire {x}", "On prie dans un sanctuaire {x}"), "tente": ("Tente de prière", "On prie sous une grande tente")},
     },
     "charroi": {
         "roche_noire": ("Roche noire amenée {x}", "On amène la roche noire au feu {x}"), "cultiver": ("Récolte rentrée {x}", "On rentre la récolte {x}"), "elever": ("Fourrage amené {x}", "On amène à manger aux bêtes {x}"), "batir": ("Matériaux amenés {x}", "On amène le bois et la pierre {x}"),
@@ -425,19 +436,19 @@ PLACES = {
         "porter": ("Voyage avec des {n}", "On porte la charge dans des {n}"), "echanger": ("Marchandises en {n}|{N} à échanger", "On porte les marchandises dans des {n}"),
     },
     "force": {
-        "marteler": {"": ("Métal martelé {x}", "On bat le métal {x}"), "lever": ("Marteau à levier", "On bat le métal avec un gros marteau à levier")}, "tremper": {"": ("Fer forgé {x}", "On forge le fer {x}"), "lever": ("Fer forgé au marteau à levier", "On forge le fer avec un gros marteau à levier")},
-        "fouler": ("Laine foulée {x}", "On foule la laine {x} pour faire le feutre"), "moudre": {"": ("Grain moulu {x}", "On moud le grain {x}"), "lever": ("Grain pilé au levier", "On écrase le grain avec un pilon à levier"), "atteler": ("Meule tournée par des {b}", "Des {b} font tourner la meule à grain")},
-        "souffler": {"": ("Soufflet poussé {x}", "On pousse le soufflet {x}"), "lever": ("Soufflet à levier", "On pousse le soufflet avec un levier")},
-        "labourer": {"": ("Labour {x}", "On laboure la terre {x}"), "lever": ("Bâton à creuser la terre", "On ouvre la terre avec un bâton qui fait levier"), "atteler": ("{B} attelé{es} à la charrue", "On laboure la terre avec des {b} attelé{es}"), "regler_seul": ("Charrue automatique", "Une machine laboure la terre toute seule")},
-        "ajuster": ("Pierres déplacées {x}", "On met les pierres des murs en place {x}"), "batir": ("Poutres levées {x}", "On lève les poutres des maisons {x}"),
+        "marteler": {"": ("Métal martelé {x}", "On bat le métal {y}"), "lever": ("Marteau à levier", "On bat le métal avec un gros marteau à levier")}, "tremper": {"": ("Fer forgé {x}", "On forge le fer {y}"), "lever": ("Fer forgé au marteau à levier", "On forge le fer avec un gros marteau à levier")},
+        "fouler": ("Laine foulée {x}", "On foule la laine {y} pour faire le feutre"), "moudre": {"": ("Grain moulu {x}", "On moud le grain {y}"), "lever": ("Grain pilé au levier", "On écrase le grain avec un pilon à levier"), "atteler": ("Meule tournée par des {b}", "Des {b} font tourner la meule à grain")},
+        "souffler": {"": ("Soufflet poussé {x}", "On pousse le soufflet {y}"), "lever": ("Soufflet à levier", "On pousse le soufflet avec un levier")},
+        "labourer": {"": ("Labour {x}", "On laboure la terre {y}"), "lever": ("Bâton à creuser la terre", "On ouvre la terre avec un bâton qui fait levier"), "atteler": ("{B} attelé{es} à la charrue", "On laboure la terre avec des {b} attelé{es}"), "regler_seul": ("Charrue automatique", "Une machine laboure la terre toute seule")},
+        "ajuster": ("Pierres déplacées {x}", "On met les pierres des murs en place {y}"), "batir": ("Poutres levées {x}", "On lève les poutres des maisons {y}"),
     },
     "tour": {
-        "polir": {"": ("Lames polies {x}", "On polit les lames {x}"), "tourner": ("Lames polies à la meule", "On polit les lames sur une meule qui tourne")}, "aiguiser": {"": ("Métal aiguisé {x}", "On aiguise le métal {x}"), "tourner": ("Métal aiguisé à la meule", "On aiguise le métal sur une meule qui tourne")},
-        "filer": {"": ("Fil fait {x}", "On file {x}"), "tourner": ("Fil fait au rouet", "On file avec un rouet : une roue tord le fil")}, "tisser": {"": ("Toile tissée {x}", "On tisse la toile {x}"), "tourner": ("Toile tissée au métier à roue", "On tisse sur un métier qu'une roue fait marcher")},
-        "souffler": ("Soufflet {a}", "On fait marcher le soufflet {x}"), "treuil": ("Treuil {a}", "On enroule la corde du treuil {x}"), "imprimer": ("Presse {af}", "On fait marcher la presse {x}"),
-        "monter_tour": {"": ("Pots tournés {x}", "On fait tourner les pots {x}"), "tourner": ("Tour du potier", "Le potier forme les jarres sur une roue qui tourne")}, "moudre": {"": ("Grain moulu {x}", "On moud le grain {x}"), "tourner": ("Meule à grain qui tourne", "On écrase le grain sous une meule qui tourne")},
-        "rouler": {"": ("Chariot {a}", "On fait avancer le chariot {x}"), "tourner": ("Roues sous le chariot", "On met la charge sur des roues, au lieu de la traîner")}, "monter_eau": {"": ("Eau montée {x}", "On monte l'eau {x}"), "tourner": ("Roue pour monter l'eau", "Une roue monte les pots pleins d'eau")},
-        "lentille": {"": ("Verre taillé {x}", "On taille le verre {x}"), "tourner": ("Verre taillé à la meule", "On taille le verre sur une meule qui tourne")},
+        "polir": {"": ("Lames polies {x}", "On polit les lames {y}"), "tourner": ("Lames polies à la meule", "On polit les lames sur une meule qui tourne")}, "aiguiser": {"": ("Métal aiguisé {x}", "On aiguise le métal {y}"), "tourner": ("Métal aiguisé à la meule", "On aiguise le métal sur une meule qui tourne")},
+        "filer": {"": ("Fil fait {x}", "On file {y}"), "tourner": ("Fil fait au rouet", "On file avec un rouet : une roue tord le fil")}, "tisser": {"": ("Toile tissée {x}", "On tisse la toile {y}"), "tourner": ("Toile tissée au métier à roue", "On tisse sur un métier qu'une roue fait marcher")},
+        "souffler": ("Soufflet {a}", "On fait marcher le soufflet {y}"), "treuil": ("Treuil {a}", "On enroule la corde du treuil {y}"), "imprimer": ("Presse {af}", "On fait marcher la presse {y}"),
+        "monter_tour": {"": ("Pots tournés {x}", "On fait tourner les pots {y}"), "tourner": ("Tour du potier", "Le potier forme les jarres sur une roue qui tourne")}, "moudre": {"": ("Grain moulu {x}", "On moud le grain {y}"), "tourner": ("Meule à grain qui tourne", "On écrase le grain sous une meule qui tourne")},
+        "rouler": {"": ("Chariot {a}", "On fait avancer le chariot {y}"), "tourner": ("Roues sous le chariot", "On met la charge sur des roues, au lieu de la traîner")}, "monter_eau": {"": ("Eau montée {x}", "On monte l'eau {y}"), "tourner": ("Roue pour monter l'eau", "Une roue monte les pots pleins d'eau")},
+        "lentille": {"": ("Verre taillé {x}", "On taille le verre {y}"), "tourner": ("Verre taillé à la meule", "On taille le verre sur une meule qui tourne")},
     },
     "chaud": {
         "cuire": ("Jarres cuites {x}", "On cuit les jarres {x}"), "briques": {"": ("Briques cuites {x}", "On cuit les briques {x}"), "*soleil": ("Briques séchées au soleil", "On laisse sécher les briques au soleil")},
@@ -472,7 +483,7 @@ PLACES = {
         "batir": ("Fenêtres en verre", "On met du verre aux fenêtres"), "retenir": ("École aux fenêtres de verre", "On lit et on écrit à la lumière d'une fenêtre de verre"),
     },
     "ambre": {
-        "calculer": {"": ("Machine à calculer électrique", "L'électricité fait marcher la machine à calculer"), "capter": ("Machine à calculer au soleil", "Un panneau solaire fait marcher la machine à calculer")},
+        "calculer": {"": ("Machine à calculer électrique", "L'électricité fait marcher la machine à calculer"), "capter": ("Machine à calculer solaire", "Un panneau solaire fait marcher la machine à calculer")},
         "batir": {"": ("Maisons éclairées à l'électricité", "On éclaire les maisons à l'électricité"), "capter": ("Panneaux solaires sur les maisons", "Les maisons tirent leur électricité du soleil")},
         "retenir": {"": ("École éclairée à l'électricité", "On étudie le soir à la lumière électrique"), "capter": ("Panneaux solaires sur l'école", "L'école tire son électricité du soleil")},
         "croire": {"": ("Temple éclairé à l'électricité", "On prie à la lumière électrique"), "capter": ("Panneaux solaires sur le temple", "Le temple tire son électricité du soleil")},
@@ -480,7 +491,7 @@ PLACES = {
 }
 # CE QUE {x} DIT, par sorte et dernier geste ; « | » : le meme, plus court. Les autres sortes (la lame, le metal, le vase...) se lisent dans la chaine (_mots).
 DIRE = {
-    "force": {"*bras": "à bras", "lever": "au levier", "atteler": "par des {b}", "corvee": "tous ensemble", "treuil": "au treuil", "regler_seul": "par une machine"},
+    "force": {"*bras": "à bras", "lever": "au levier", "atteler": "par des {b}", "corvee": "à plusieurs", "treuil": "au treuil", "regler_seul": "par une machine"},
     "tour": {"tourner": "à la roue", "pale": "au moulin à eau", "aile": "au moulin à vent", "engrener": "avec un engrenage", "vapeur": "à la machine à vapeur|à la vapeur", "moteur": "au moteur électrique|au moteur"},
     "chaud": {"*feu": "au feu", "*soleil": "au soleil", "four": "au four", "charbon": "au charbon de bois", "souffler": "au feu du soufflet", "roche_noire": "à la roche noire"},
     "charroi": {"trainer": "en traîneau", "bater": "à dos de {b1}", "rouler": "en chariot", "aplanir": "par la route", "rail": "sur rails"},
@@ -488,6 +499,10 @@ DIRE = {
     "vivres": {"secher": "vivres séchés", "saler": "vivres salés", "enfouir": "vivres de réserve|vivres gardés", "cailler": "fromage", "bouillir": "repas chauds", "moudre": "farine", "engranger": "grain", "froid": "vivres froids"},
     "peau": {"ecorcher": "de peau", "tanner": "de cuir"},
     "fil": {"tresser": "à la corde", "nouer": "au filet", "filer": "au fil {laine}"},
+}
+AVEC = {  # le meme, dans une phrase
+    "lever": "avec un levier", "atteler": "avec des {b}", "treuil": "avec un treuil", "regler_seul": "avec une machine", "tourner": "avec une roue", "pale": "avec un moulin à eau", "aile": "avec un moulin à vent",
+    "vapeur": "avec une machine à vapeur", "moteur": "avec un moteur électrique",
 }
 # Ce qui tourne pousse une chose, au lieu de la faire : {a} : « Soufflet poussé par un moulin à eau ».
 POUSSE = {"tourner": "à roue", "pale": "poussé{e} par un moulin à eau", "aile": "poussé{e} par un moulin à vent", "engrener": "à engrenage", "vapeur": "à vapeur", "moteur": "à moteur"}
@@ -498,40 +513,40 @@ ENSEMBLE = {
     "frapper": ("Service de guerre", "m", "de guerriers", "va à la guerre"), "proteger": ("Garde", "f", "de gardes", "monte la garde"), "retenir": ("Enseignement", "m", "de conteurs", "enseigne"),
 }
 ENTENTE = {
-    "jurer": ("{T} sous serment", "après avoir prêté serment"), "chanter": ("{T} en chantant", "en chantant tous ensemble"), "festoyer": ("{T}, puis festin", "avant un grand festin"), "donner_betes": ("{T} payé{e} en bêtes", "contre un don de bêtes"),
-    "rassembler": ("{T} en commun", "tous ensemble, après une réunion"), "garder_feu": ("{T} autour du feu", "autour d'un feu que l'on garde allumé"), "ranger": ("{T} par groupes", "par groupes, chacun avec son chef"), "part_due": ("{T} obligatoire", "parce que chacun doit sa part"),
-    "peser": ("{T} payé{e} en métal", "contre du métal pesé"), "tirer_sort": ("{T} à tour de rôle", "à tour de rôle"), "loi": ("{T} réglé{e} par la loi", "selon une loi, la même pour tous"), "adopter": ("{T} avec des étrangers|{T} avec l'étranger", "avec des étrangers que l'on a adoptés"),
-    "juger": ("{T} selon les anciens", "en écoutant le conseil des anciens"), "heriter": ("Familles {gens}", "de parent à enfant, dans les mêmes familles"), "sacrer": ("{T} au nom du ciel", "derrière un chef qui parle au nom du ciel"),
-    "confrerie": ("Confrérie {gens}", "entre gens du même métier"), "solder": ("{T} payé{e} en vivres", "contre de quoi manger"), "voter": ("{T} décidé{e} ensemble", "après en avoir décidé tous ensemble"),
+    "jurer": ("{T} sous serment", "après avoir prêté serment"), "chanter": ("{T} en chantant", "en chantant tous ensemble"), "festoyer": ("{T}, puis festin", ", puis vient un grand festin"), "donner_betes": ("{T} payé{e} en bêtes", ", et l'on reçoit des bêtes"),
+    "rassembler": ("{T} en commun", "tous ensemble, après une réunion"), "garder_feu": ("{T} autour du feu", "autour d'un feu que l'on garde allumé"), "ranger": ("{T} par groupes", "par groupes, chacun avec son chef"), "part_due": ("{T} obligatoire", " : chacun doit sa part"),
+    "peser": ("{T} payé{e} en métal", ", et l'on est payé en métal pesé"), "tirer_sort": ("{T} à tour de rôle", "à tour de rôle"), "loi": ("{T} réglé{e} par la loi", "selon une loi, la même pour tous"), "adopter": ("{T} avec des étrangers|{T} avec l'étranger", "avec des étrangers que l'on a adoptés"),
+    "juger": ("{T} selon les anciens", "en écoutant le conseil des anciens"), "heriter": ("Familles {gens}", "de parent à enfant, dans les mêmes familles"), "sacrer": ("{T} au nom du ciel", "pour un chef qui parle au nom du ciel"),
+    "confrerie": ("Confrérie {gens}", "entre gens du même métier"), "solder": ("{T} payé{e} en vivres", ", et l'on est payé en vivres"), "voter": ("{T} décidé{e} ensemble", "après en avoir décidé tous ensemble"),
 }
 _ENTENTE_ICI = {
-    ("ramer", "chanter"): "Chants des rameurs", ("ramer", "ranger"): "Équipages avec leurs chefs", ("aplanir", "confrerie"): "Confrérie des routes", ("barrer", "confrerie"): "Confrérie de la digue", ("elever", "donner_betes"): "Bergers payés en bêtes", ("chasser", "garder_feu"): "Chasse décidée autour du feu", ("cultiver", "adopter"): "Champs partagés avec des étrangers", ("cultiver", "heriter"): "Champs hérités de parent à enfant",
+    ("ramer", "chanter"): "Chants des rameurs", ("ramer", "ranger"): "Équipages avec leurs chefs", ("aplanir", "confrerie"): "Confrérie des routes", ("barrer", "confrerie"): "Confrérie de la digue", ("elever", "donner_betes"): "Bergers payés en bêtes", ("chasser", "garder_feu"): ("Chasse décidée autour du feu", "On décide de la chasse le soir, autour du feu"), ("cultiver", "adopter"): "Champs partagés avec des étrangers", ("cultiver", "heriter"): "Champs hérités de parent à enfant",
     ("cultiver", "sacrer"): "Champs du chef sacré", ("frapper", "chanter"): "Chants de guerre", ("frapper", "festoyer"): "Festins de guerriers", ("frapper", "ranger"): "Troupes avec leurs chefs", ("frapper", "sacrer"): "Guerre au nom du ciel",
-    ("proteger", "sacrer"): "Garde du chef sacré", ("retenir", "festoyer"): "Récits contés au festin", ("retenir", "heriter"): "Savoir de parent à enfant", ("retenir", "confrerie"): "Secrets de confrérie",
+    ("proteger", "sacrer"): "Garde du chef sacré", ("retenir", "festoyer"): ("Récits contés au festin", "On raconte le passé pendant le festin"), ("retenir", "heriter"): "Savoir de parent à enfant", ("retenir", "confrerie"): ("Secrets de confrérie", "Ceux du même métier se passent leur savoir"),
 }
 # CE QUE L'ON RETIENT, et comment on le retient : « Mémoire des dettes », « Compte des pesées », « Registre des lois ».
 TRACE = {
-    "reciter": ("Mémoire {des}", "On retient {les} par cœur, mot pour mot"), "marquer": ("Marques gravées pour {les}|Marques pour {les}", "On grave des marques pour se souvenir {des}"), "peindre": ("Peintures {des}", "On peint des images pour se souvenir {des}"),
-    "cordelettes": ("Cordes à nœuds pour {les}|Nœuds pour {les}", "On fait des nœuds sur une corde pour compter {les}"), "feux": ("Fumée vue de loin", "On se prévient de loin par la fumée"), "guetter_ciel": ("Lecture du ciel", "On suit les astres pour choisir le bon moment"),
-    "compter": ("Compte {des}", "On tient le compte {des}"), "sceller": ("{Chose} sous sceau", "Un sceau d'argile montre que personne n'y a touché"), "ecrire": ("Registre {des}", "On écrit {les} dans un registre"),
+    "reciter": ("Mémoire {des}", "On apprend {les} par cœur"), "marquer": ("Marques gravées pour {les}|Marques pour {les}", "On grave des marques pour se souvenir {des}"), "peindre": ("Peintures {des}", "On peint des images pour se souvenir {des}"),
+    "cordelettes": ("Cordes à nœuds pour {les}|Nœuds pour {les}", "On fait des nœuds sur une corde pour tenir le compte {des}"), "feux": ("Fumée vue de loin", "On se prévient de loin par la fumée"), "guetter_ciel": ("Lecture du ciel", "On suit les astres pour choisir le bon moment"),
+    "compter": ("Compte {des}", "On tient le compte {des}"), "sceller": ("{Chose} sous sceau", "Un sceau d'argile montre que personne n'y a touché"), "ecrire": ("Registre {des}", "On tient par écrit le registre {des}"),
     "mesurer": ("Mesure {des}", "On mesure {les} toujours de la même façon"), "imprimer": ("Registre imprimé {des}", "On imprime le registre {des}, et chacun peut le lire"), "fil_parlant": ("Nouvelles par téléphone", "On se parle de loin par téléphone"),
-    "lentille": ("Longue-vue", "On voit de plus loin avec une lentille de verre"), "calculer": ("Machine qui compte {les}", "Une machine fait le compte {des}"),
+    "lentille": ("Longue-vue", "On voit de plus loin avec une lentille de verre"), "calculer": ("Machine qui compte {les}|Machine pour {les}", "Une machine fait le compte {des}"),
 }
 _CIEL_CAP = "On suit les étoiles pour garder la bonne direction"
 RETENU = {  # {hote: (ce que l'on retient, {geste: son nom ici, ou (nom, phrase)})}
     "engranger": ("le grain", {"sceller": "Grenier scellé", "lentille": ("Grain trié à la loupe", "On trie les plus beaux grains sous une lentille de verre")}), "garder": ("les réserves", {"sceller": "Sceaux sur les jarres"}),
-    "part_due": ("l'impôt", {"sceller": "Impôt en jarres scellées"}), "peser": ("les pesées", {"mesurer": ("Poids tous de même mesure", "On pèse avec des poids qui sont partout les mêmes"), "lentille": ("Métal pesé et vu à la loupe", "On regarde le métal de près avant de le peser")}),
+    "part_due": ("l'impôt", {"mesurer": ("Impôt mesuré, le même pour tous", "On mesure la part de chacun toujours de la même façon"), "sceller": "Impôt en jarres scellées"}), "peser": ("les pesées", {"mesurer": ("Poids tous de même mesure", "On pèse avec des poids qui sont partout les mêmes"), "lentille": ("Métal pesé et vu à la loupe", "On regarde le métal de près avant de le peser")}),
     "echanger": ("les dettes", {"peindre": ("Enseignes peintes de marchands", "Une enseigne peinte dit ce que chacun échange"), "sceller": "Marchandises sous sceau", "mesurer": ("Mesure des marchandises", "On mesure les marchandises toujours de la même façon"),
                                 "fil_parlant": ("Commandes par téléphone", "On commande les marchandises par téléphone"), "lentille": ("Marchandises vues à la loupe", "On regarde les marchandises de près avant d'échanger")}),
     "accorder": ("les promesses", {"fil_parlant": ("Accords par téléphone", "On se met d'accord de loin, par téléphone")}),
-    "loi": ("les lois", {"marquer": ("Lois gravées dans la pierre", "On grave les lois là où chacun peut les voir"), "peindre": ("Lois peintes sur un mur", "On peint les lois là où chacun peut les voir"), "compter": ("Compte des amendes", "On compte ce que doit celui qui ne suit pas la loi"),
+    "loi": ("les lois", {"sceller": ("Lois sous sceau", "Un sceau d'argile montre que la loi vient bien du chef"), "marquer": ("Lois gravées dans la pierre", "On grave les lois là où chacun peut les voir"), "peindre": ("Lois peintes sur un mur", "On peint les lois là où chacun peut les voir"), "compter": ("Compte des amendes", "On compte ce que doit celui qui ne suit pas la loi"),
                          "mesurer": ("Mesures fixées par la loi", "La loi dit la bonne mesure, la même pour tous"), "imprimer": ("Lois imprimées pour tous", "On imprime les lois, et chacun peut les lire")}),
-    "juger": ("les jugements", {}), "heriter": ("les lignées", {"peindre": ("Peintures des ancêtres", "On peint les ancêtres pour savoir qui hérite"), "compter": ("Compte des ancêtres", "On compte les ancêtres pour savoir qui hérite"), "sceller": "Sceau de famille"}),
-    "sacrer": ("les chefs sacrés", {"guetter_ciel": ("Sacre du chef selon les astres", "Les astres disent quel jour sacrer le chef"), "sceller": "Sceau du chef sacré"}), "voter": ("les votes", {"fil_parlant": ("Votes par téléphone", "On vote de loin, par téléphone")}),
-    "confrerie": ("la confrérie", {"compter": ("Caisse commune de la confrérie", "On compte ce que chacun donne à la confrérie"), "calculer": ("Caisse comptée par une machine", "Une machine compte ce que chacun donne à la confrérie"), "peindre": ("Enseigne peinte de la confrérie", "Une enseigne peinte montre qui est de la confrérie"), "sceller": "Sceau de la confrérie", "fil_parlant": ("Entraide par téléphone", "Ceux du même métier s'appellent quand il faut de l'aide")}),
-    "ranger": ("les ordres", {"compter": ("Compte de chaque groupe", "Chaque chef compte les gens de son groupe"), "fil_parlant": ("Ordres par téléphone", "Les chefs donnent leurs ordres par téléphone")}),
+    "juger": ("les jugements", {}), "heriter": ("les lignées", {"peindre": ("Peintures des ancêtres", "On peint les ancêtres pour savoir qui hérite"), "compter": ("Compte des ancêtres", "On compte les ancêtres pour savoir qui hérite"), "sceller": ("Sceau de famille", "Un sceau d'argile dit à quelle famille est chaque chose")}),
+    "sacrer": ("les chefs sacrés", {"marquer": ("Noms gravés des chefs sacrés", "On grave dans la pierre le nom des chefs sacrés"), "guetter_ciel": ("Sacre du chef selon les astres", "Les astres disent quel jour sacrer le chef"), "sceller": ("Sceau du chef sacré", "Un sceau d'argile montre que l'ordre vient bien du chef")}), "voter": ("les votes", {"fil_parlant": ("Votes par téléphone", "On vote de loin, par téléphone")}),
+    "confrerie": ("les confrères", {"reciter": ("Règles de la confrérie par cœur", "Chaque confrère apprend les règles par cœur"), "marquer": ("Marque de la confrérie", "Les confrères gravent leur marque sur ce qu'ils font"), "compter": ("Caisse commune de la confrérie", "On compte ce que chacun donne à la confrérie"), "calculer": ("Caisse comptée par une machine", "Une machine compte ce que chacun donne à la confrérie"), "peindre": ("Enseigne peinte de la confrérie", "Une enseigne peinte montre qui est de la confrérie"), "sceller": ("Sceau de la confrérie", "Un sceau d'argile dit qui a fait la chose"), "fil_parlant": ("Entraide par téléphone", "Ceux du même métier s'appellent quand il faut de l'aide")}),
+    "ranger": ("les ordres", {"sceller": ("Ordres sous sceau", "Un sceau d'argile montre que l'ordre vient bien du chef"), "cordelettes": ("Groupes comptés à la corde à nœuds", "Un nœud par personne : chaque chef sait combien sont les siens"), "compter": ("Compte de chaque groupe", "Chaque chef compte les gens de son groupe"), "fil_parlant": ("Ordres par téléphone", "Les chefs donnent leurs ordres par téléphone")}),
     "corvee": ("le travail dû", {}), "choisir": ("les portées", {"marquer": ("Marques sur les meilleures bêtes", "On marque les bêtes dont on veut garder les petits"), "peindre": ("Peintures des plus belles bêtes", "On peint les plus belles bêtes pour savoir quoi choisir")}),
-    "bon_jour": ("les saisons", {"guetter_ciel": ("Semailles selon le ciel", "On suit les astres pour savoir quand semer"), "lentille": ("Astres suivis à la longue-vue", "On suit les astres à la longue-vue pour savoir quand semer")}),
+    "bon_jour": ("les saisons", {"compter": ("Compte des jours de l'année", "On compte les jours pour savoir quand semer"), "cordelettes": ("Jours comptés à la corde à nœuds", "On fait un nœud par jour pour savoir quand semer"), "ecrire": ("Calendrier écrit", "On écrit quand semer et quand récolter"), "imprimer": ("Calendrier imprimé", "On imprime le calendrier, et chacun a le sien"), "mesurer": ("Ombre mesurée selon la saison", "On mesure l'ombre d'un bâton pour savoir quand semer"), "calculer": ("Calendrier calculé à la machine", "Une machine calcule quand semer"), "guetter_ciel": ("Semailles selon le ciel", "On suit les astres pour savoir quand semer"), "lentille": ("Astres suivis à la longue-vue", "On suit les astres à la longue-vue pour savoir quand semer")}),
     "gouverner": ("les rives", {"marquer": ("Repères gravés le long des rives", "Des pierres gravées sur la rive montrent où l'on est"), "peindre": ("Carte peinte des rives", "On peint les rives sur une carte pour trouver son chemin"), "cordelettes": ("Vitesse mesurée à la corde à nœuds", "On laisse filer une corde à nœuds pour connaître la vitesse"), "feux": ("Fumée pour guider les bateaux", "Un feu sur la rive montre où aller"),
                                 "guetter_ciel": ("Cap tenu d'après les étoiles", _CIEL_CAP), "compter": ("Compte des jours de mer", "On compte les jours pour savoir où l'on est"), "ecrire": ("Journal de bord", "On écrit chaque jour la route du bateau"),
                                 "mesurer": ("Mesure du cap", "On mesure la direction du bateau"), "imprimer": ("Cartes imprimées des rives", "On imprime les cartes des rives, et chaque bateau a la sienne"), "lentille": ("Cap tenu à la longue-vue", "On voit la rive de plus loin à la longue-vue"),
@@ -539,19 +554,19 @@ RETENU = {  # {hote: (ce que l'on retient, {geste: son nom ici, ou (nom, phrase)
     "vouter": ("la voûte", {"reciter": ("Règles de la voûte par cœur", "Les bâtisseurs savent par cœur comment fermer une voûte"), "marquer": ("Marques gravées sur les pierres", "Une marque sur chaque pierre dit où elle va"), "peindre": ("Voûte dessinée à l'avance", "On dessine la voûte avant de la bâtir"),
                             "cordelettes": ("Voûte tracée à la corde à nœuds", "Une corde à nœuds donne la bonne forme à la voûte"), "compter": ("Compte des pierres de la voûte", "On compte les pierres avant de bâtir la voûte"), "ecrire": ("Plans écrits de la voûte", "On écrit les plans avant de bâtir la voûte"),
                             "mesurer": ("Voûte mesurée avant de bâtir", "On mesure la voûte avant de la bâtir"), "imprimer": ("Plans imprimés de la voûte", "On imprime les plans, et chaque bâtisseur a les siens"), "calculer": ("Voûte calculée à la machine", "Une machine calcule la forme de la voûte")}),
-    "rassembler": ("les réunions", {"peindre": ("Place décorée de peintures", "On peint les murs autour de la place"), "feux": ("Fumée pour appeler à l'assemblée", "La fumée dit de loin que l'on se réunit"), "guetter_ciel": ("Assemblée à la pleine lune", "On suit la lune pour savoir quand se réunir"),
+    "rassembler": ("les réunions", {"compter": ("Compte de ceux qui viennent", "On compte ceux qui viennent à la réunion"), "cordelettes": ("Nœuds jusqu'au jour de la réunion", "On défait un nœud par jour, et l'on vient tous le même jour"), "reciter": ("Mémoire de ce qui est décidé", "On apprend par cœur ce que la réunion a décidé"), "marquer": ("Décisions gravées", "On grave ce que la réunion a décidé"), "ecrire": ("Décisions écrites", "On écrit ce que la réunion a décidé"), "imprimer": ("Décisions imprimées", "On imprime ce que la réunion a décidé, et chacun peut le lire"), "peindre": ("Place décorée de peintures", "On peint les murs autour de la place"), "feux": ("Fumée pour appeler à l'assemblée", "La fumée dit de loin que l'on se réunit"), "guetter_ciel": ("Assemblée à la pleine lune", "On suit la lune pour savoir quand se réunir"),
                                     "fil_parlant": ("Réunions par téléphone", "On se réunit de loin, par téléphone")}),
     "regler_seul": ("la machine", {"ecrire": ("Ordres écrits pour la machine", "La machine suit des ordres écrits"), "imprimer": ("Ordres imprimés pour la machine", "La machine suit des ordres imprimés sur des cartes"), "mesurer": ("Machine réglée par ses mesures", "La machine mesure son travail et se corrige"),
                                    "compter": ("Machine qui compte ses tours", "La machine compte ses tours et s'arrête seule"), "fil_parlant": ("Machine réglée par téléphone", "On règle la machine de loin, par téléphone"), "lentille": ("Machine qui voit par une lentille", "La machine voit son travail et se corrige"),
                                    "calculer": ("Machine réglée par le calcul", "Une machine à calculer règle l'autre machine")}),
-    "chasser": ("le gibier", {"feux": ("Fumée pour appeler les chasseurs", "La fumée dit de loin où est le gibier"), "guetter_ciel": ("Chasse selon le ciel", "Le ciel dit quand le gibier passe"), "lentille": ("Gibier vu à la longue-vue", "On voit le gibier de plus loin")}),
-    "pecher": ("les poissons", {"reciter": ("Mémoire des coins de pêche", "On retient par cœur où le poisson vient"), "ecrire": ("Registre de la pêche", "On écrit dans un registre ce que l'on pêche"), "guetter_ciel": ("Pêche selon la lune", "La lune dit quand le poisson vient")}),
-    "porter": ("les chemins", {"marquer": ("Bornes gravées sur les chemins", "Des pierres gravées montrent le chemin"), "peindre": ("Signes peints sur les chemins", "Des signes peints montrent le chemin"), "feux": ("Fumée pour guider les voyageurs", "La fumée montre de loin où aller"),
-                               "guetter_ciel": ("Marche d'après les étoiles", _CIEL_CAP), "compter": ("Compte des jours de marche", "On sait combien de jours dure chaque chemin"), "sceller": "Messages sous sceau", "imprimer": ("Cartes imprimées des chemins", "On imprime les cartes, et chaque voyageur a la sienne"),
+    "chasser": ("les pistes du gibier", {"reciter": ("Mémoire des pistes du gibier", "On apprend par cœur où le gibier passe"), "marquer": ("Marques sur les pistes du gibier", "Des marques sur les arbres montrent où le gibier passe"), "peindre": ("Peintures du gibier", "On peint le gibier pour apprendre à le reconnaître"), "compter": ("Partage compté du gibier", "On compte le gibier pour que chacun ait sa part"), "imprimer": ("Cartes imprimées des pistes", "On imprime des cartes qui disent où le gibier passe"), "feux": ("Fumée pour appeler les chasseurs", "La fumée dit de loin où est le gibier"), "guetter_ciel": ("Chasse selon le ciel", "Le ciel dit quand le gibier passe"), "lentille": ("Gibier vu à la longue-vue", "On voit le gibier de plus loin")}),
+    "pecher": ("les coins de pêche", {"reciter": ("Mémoire des coins de pêche", "On apprend par cœur où le poisson vient"), "marquer": ("Marques gravées aux coins de pêche", "Une pierre gravée montre où le poisson vient"), "peindre": ("Poissons peints pour les reconnaître", "On peint les poissons pour apprendre à les reconnaître"), "compter": ("Partage compté du poisson", "On compte les poissons pour que chacun ait sa part"), "imprimer": ("Cartes imprimées des coins de pêche", "On imprime des cartes qui disent où le poisson vient"), "guetter_ciel": ("Pêche selon la lune", "La lune dit quand le poisson vient")}),
+    "porter": ("les chemins", {"cordelettes": ("Nœuds pour les jours de marche", "Un nœud par jour de marche : on sait combien dure le chemin"), "sceller": ("Messages sous sceau", "Un sceau d'argile montre que personne n'a lu le message"), "mesurer": ("Distances mesurées des chemins", "On mesure les chemins, et l'on sait combien de vivres emporter"), "marquer": ("Bornes gravées sur les chemins", "Des pierres gravées montrent le chemin"), "peindre": ("Signes peints sur les chemins", "Des signes peints montrent le chemin"), "feux": ("Fumée pour guider les voyageurs", "La fumée montre de loin où aller"),
+                               "guetter_ciel": ("Marche d'après les étoiles", _CIEL_CAP), "compter": ("Compte des jours de marche", "On sait combien de jours dure chaque chemin"), "imprimer": ("Cartes imprimées des chemins", "On imprime les cartes, et chaque voyageur a la sienne"),
                                "fil_parlant": ("Voyageurs guidés par téléphone", "On demande son chemin par téléphone"), "lentille": ("Chemin vu à la longue-vue", "On voit le chemin de plus loin"), "calculer": ("Chemin calculé à la machine", "Une machine calcule le chemin le plus court")}),
-    "frapper": ("les guerriers", {"peindre": ("Peintures de guerre", "Les guerriers se peignent pour se reconnaître"), "feux": ("Fumée pour appeler les guerriers", "La fumée appelle de loin au combat"), "sceller": "Ordres de guerre sous sceau",
+    "frapper": ("les guerriers", {"reciter": ("Récits des vieilles batailles", "On raconte les batailles passées pour apprendre à se battre"), "marquer": ("Armes marquées par chacun", "Chaque guerrier grave sa marque sur ses armes"), "peindre": ("Peintures de guerre", "Les guerriers se peignent pour se reconnaître"), "feux": ("Fumée pour appeler les guerriers", "La fumée appelle de loin au combat"), "sceller": ("Ordres de guerre sous sceau", "Un sceau d'argile montre que l'ordre vient bien du chef"),
                                   "fil_parlant": ("Ordres de guerre par téléphone", "On donne de loin les ordres au combat"), "lentille": ("Ennemi vu à la longue-vue", "On voit l'ennemi venir de plus loin")}),
-    "proteger": ("les gardes", {"feux": ("Fumée pour donner l'alarme", "La fumée dit de loin que l'ennemi vient"), "fil_parlant": ("Alarme par téléphone", "On donne l'alarme par téléphone"), "lentille": ("Garde à la longue-vue", "Les gardes voient l'ennemi de plus loin")}),
+    "proteger": ("les tours de garde", {"feux": ("Fumée pour donner l'alarme", "La fumée dit de loin que l'ennemi vient"), "fil_parlant": ("Alarme par téléphone", "On donne l'alarme par téléphone"), "lentille": ("Garde à la longue-vue", "Les gardes voient l'ennemi de plus loin")}),
     "croire": ("les offrandes", {"peindre": ("Peintures du lieu sacré", "On peint les murs du lieu de prière"), "guetter_ciel": ("Prières selon les astres", "Les astres disent quand prier"), "imprimer": ("Prières imprimées", "On imprime les prières, et chacun peut les lire"),
                                  "lentille": ("Astres vus à la longue-vue", "On regarde les astres à la longue-vue avant de prier")}),
 }
@@ -602,20 +617,12 @@ def _haut(mot: str) -> str:
     return mot[:1].upper() + mot[1:]
 
 
-def _joint(tete: str, plus: str, bete: bool = False) -> str:
-    """Coller un complement ; « | » dans le nom : la place de ce qui se dit des betes (« Bœufs| à sacoches »)."""
+def _joint(tete: str, plus: str) -> str:
+    """Coller un complement ; « = » : il fait le nom entier ; « | » dans le nom : la place de ce qui se dit des betes (« Bœufs| à sacoches »)."""
+    if plus[:1] == "=":
+        return plus[1:]
     p = ("" if plus[:1] == "," else " ") + plus
-    return tete.replace("|", p) if bete else tete.replace("|", "") + p
-
-
-_ENCORE = {  # deux noms egaux que rien ne separe en un mot : le plus jeune, l'aine, un autre
-    "m": ("Nouveau", "Ancien", "Autre"), "f": ("Nouvelle", "Ancienne", "Autre"), "mp": ("Nouveaux", "Anciens", "Autres"), "fp": ("Nouvelles", "Anciennes", "Autres"),
-}
-
-
-def _encore(nom: str, genre: str, i: int) -> str:
-    mot = _ENCORE[{"M": "m", "F": "f"}.get(genre, genre)][i]
-    return ("Nouvel" if mot == "Nouveau" and _voyelle(nom) else mot) + " " + nom[:1].lower() + nom[1:]
+    return tete.replace("|", p) if plus == "de race" and "|" in tete else tete.replace("|", "") + p
 
 
 def _betes(mat, ch=()) -> tuple:
@@ -636,7 +643,7 @@ def _metal(mat, ch) -> str:
     return m.get("fusible" if "fondre" in ch else "malleable", (0, "métal"))[1]
 
 
-def _dit(texte: str, genre: str, mat, ch=(), s=None) -> str:
+def _dit(texte: str, genre: str, mat, ch=()) -> str:
     """Remplir un texte des tables : les betes, les matieres, l'accord."""
     if "{" not in texte:
         return texte
@@ -647,7 +654,6 @@ def _dit(texte: str, genre: str, mat, ch=(), s=None) -> str:
         genre = gb
     x = texte.replace("{troupeau}", b).replace("{dur}", _de(m.get("dur", (0, "pierre"))[1])).replace("{nu_metal}", _metal(mat, ch)).replace("{metal}", _de(_metal(mat, ch)))
     x = x.replace("{laine}", _de(laine)).replace("{la_laine}", "la laine" if laine == "laine" else "le " + laine)
-    x = x.replace("{labour}", "charrue" if _tire(s) else "labour")
     return x.replace("{e}", "e" if genre in ("f", "fp", "F") else "").replace("{s}", "s" if genre.endswith("p") else "")
 
 
@@ -655,11 +661,6 @@ def _place(s, hote: str, sorte: str) -> tuple:
     """Ce que ce peuple met dans cette place (la chaine, ou ())."""
     f = s.facons.get(hote, {}).get(sorte) if s else None
     return (f.chaine if f.part >= 0.5 or not f.avant else f.avant) if f else ()
-
-
-def _tire(s) -> bool:
-    """Laboure-t-on ici avec des betes ?"""
-    return "atteler" in _place(s, "labourer", "force")
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -710,32 +711,27 @@ def _tete_elan(usage: str, ch: tuple, mat):
         arc = "Arbalète" if "manivelle" in ch else ("Grand arc" if "allonger" in ch else "Arc")
         fin = " à corne" if "lamer" in ch else ""
         longues = "longues " if "emmancher" in ch else ""
-        fl = f" à {longues}flèches {fini + 's' if fini else de}"
+        fl = f"{',' if fin and ch[-1] in ('lamer', 'allonger', 'manivelle') else ' à'} {longues}flèches {fini + 's' if fini else de}"
         if len(ch) and GESTES[ch[-1]].prend == ("elan",):  # l'arc lui-meme a change : on le dit d'abord
             return [arc + pour + fin + fl, arc + fin + fl, arc + pour + fin, arc + fin], "f" if arc == "Arbalète" else "m", dit | {"plier", "lamer", "allonger", "manivelle"}
         return [arc + pour + fl, arc + fl, arc + pour + fl.replace("longues ", ""), arc + fl.replace("longues ", ""), arc + pour + fin], "m", dit | {"plier", "lamer", "allonger", "manivelle"}
     nom = ("Harpon lancé" if usage == "pecher" else ("Long javelot" if "emmancher" in ch else "Javelot") + pour)
     if "propulser" in ch:
-        return [f"{nom} à crochet et pointe {de}", f"{nom} à crochet"], "m", dit | {"propulser"}
+        return [f"{nom} à crochet et pointe {de}", f"{nom} à crochet", f"{nom} à crochet".replace("Long j", "J")], "m", dit | {"propulser"}
     pointe = f"pointe {fini or de}"
     return [f"{nom} à {pointe}", f"{nom} {_lame(ch, mat, bool(pour))}", nom], "m", dit
 
 
 def _tete_bete(usage: str, ch: tuple, mat):
     b, g, _lait = _betes(mat, ch)
-    l = ch[-1]
-    if usage == "chasser":
-        b, g = "gibier", "m"
-    elif usage == "porter":
-        b += " porteurs" if g == "mp" else " porteuses"
+    l, porte = ch[-1], usage == "porter"
     if l == "monter":
-        return [{"chasser": "Chasse à cheval|", "porter": "Voyage à cheval|"}.get(usage, "Bergers à cheval|")], {"chasser": "f", "porter": "m"}.get(usage, "mp"), {l}
-    court = " des porteurs" if usage == "porter" and g == "mp" else ""
+        return [("Voyage" if porte else "Bergers") + (f" sur {b} de race" if "choisir" in ch else " à cheval")], "m" if porte else "mp", {l, "choisir"}
+    b = _haut(b) + ((" porteurs" if g == "mp" else " porteuses") if porte else "")
     if l == "parquer":
-        return [f"Enclos à {b}|"] + ["Enclos" + court] * bool(court), "m", {l}
-    if l == "affourager":
-        return [f"Foin pour {b}|"] + ["Foin" + court] * bool(court), "m", {l}
-    return [_haut(b) + " " + _dit(PLUS["bete"].get(l, (MOTS[l].bref,))[0], g, mat, ch) + "|"], g, {l}
+        return [b + " bien gardé{e}s".replace("{e}", "e" if g == "fp" else "")] if porte else [f"Enclos à {b[:1].lower()}{b[1:]}"], g if porte else "m", {l}
+    plus = [_dit(x, g, mat, ch) for x in PLUS["bete"].get(l, (MOTS[l].bref,))]
+    return [b] if porte and l == "apprivoiser" else [f"{b}| {x}" if l == "affourager" else f"{b} {x}" for x in plus], g, {l}
 
 
 def _tete_pousse(usage: str, ch: tuple, mat, s):
@@ -744,60 +740,54 @@ def _tete_pousse(usage: str, ch: tuple, mat, s):
     f, p = _place(s, "labourer", "force"), _place(s, "labourer", "piece")
     if "atteler" in f:
         return ["Charrue à " + _betes(mat)[0]], "f", {"labourer"}
-    for l, x in _MACHINES.items():
+    for l, x in (*_MACHINES.items(), ("corvee", "tirée à plusieurs")):
         if l in f:
             return ["Charrue " + x], "f", {"labourer"}
-    if "treuil" in f:
-        return ["Charrue à treuil"], "f", {"labourer"}
-    if "corvee" in f:
-        return ["Charrue tirée par tous", "Charrue à bras"], "f", {"labourer"}
     return [f"Labour à la houe {_lame(p, mat)}" if p else "Labour à la houe", "Labour à la houe"], "m", {"labourer"}
 
 
-_VIVRES = {  # ce que l'on garde, d'apres le geste qui l'a fait : {geste: ((nom, genre), (cuit au pot), (en farine), (sale))}
-    "secher": (("Vivres séchés", "mp"), ("Vivres séchés cuits au pot", "mp"), ("Farine de grain séché", "f"), ("Vivres séchés et salés", "mp")),
-    "enfouir": (("Réserves enterrées", "fp"), ("Réserves cuites au pot", "fp"), ("Farine de grain enterré", "f"), ("Réserves enterrées et salées", "fp")),
-    "engranger": (("Grenier", "m"), ("Bouillie de grain", "f"), ("Farine du grenier", "f"), ("Grain salé au grenier", "m")),
-    "cailler": (("Fromage {lait}|", "m"), ("Fromage cuit {lait}|", "m"), ("Poudre de fromage {lait}|", "f"), ("Fromage salé {lait}|", "m")),
+# CE QUE L'ON GARDE : {le geste qui l'a fait : ((nom, genre) nu, sale, cuit au pot, sale et cuit, en farine, farine et sel, farine cuite, farine cuite et salee)}.
+_VIVRES = {
+    "secher": (("Vivres séchés", "mp"), ("Vivres séchés et salés", "mp"), ("Soupe de vivres séchés", "f"), ("Soupe de vivres salés", "f"), ("Farine de grain séché", "f"), ("Farine et vivres salés", "f"), ("Galettes de grain séché", "fp"), ("Galettes salées de grain séché", "fp")),
+    "enfouir": (("Vivres enterrés", "mp"), ("Vivres salés et enterrés", "mp"), ("Soupe de vivres enterrés", "f"), ("Soupe salée, vivres enterrés", "f"), ("Farine de grain enterré", "f"), ("Farine et sel enterrés", "f"), ("Galettes de grain enterré", "fp"), ("Galettes salées, grain enterré", "fp")),
+    "engranger": (("Grenier", "m"), ("Grenier et vivres salés", "m"), ("Bouillie du grenier", "f"), ("Bouillie salée du grenier", "f"), ("Farine du grenier", "f"), ("Farine et sel du grenier", "f"), ("Galettes du grenier", "fp"), ("Galettes salées du grenier", "fp")),
+    "cailler": (("Fromage", "m"), ("Fromage salé", "m"), ("Fromage cuit", "m"), ("Fromage salé et cuit", "m"), ("Fromage râpé", "m"), ("Fromage salé et râpé", "m"), ("Galettes au fromage", "fp"), ("Galettes au fromage salé", "fp")),
+    "": (("Vivres de réserve", "mp"), ("Vivres salés", "mp"), ("Plats cuits d'avance", "mp"), ("Plats salés cuits d'avance", "mp"), ("Farine de réserve", "f"), ("Farine et sel de réserve", "f"), ("Galettes de réserve", "fp"), ("Galettes salées de réserve", "fp")),
 }
 
 
 def _tete_vivres(usage: str, ch: tuple, mat, s):
-    l, base = ch[-1], next((x for x in reversed(ch) if x in _VIVRES), "")
-    if not base or l not in ("saler", "bouillir", "moudre", base):
+    base = next((x for x in reversed(ch) if x in _VIVRES), "")
+    if ch[-1] not in ("saler", "bouillir", "moudre", base):
         return None
-    nom, g = _VIVRES[base][{"bouillir": 1, "moudre": 2, "saler": 3}.get(l, 0)]
-    if base == "cailler":
+    nom, g = _VIVRES[base][("saler" in ch) + 2 * ("bouillir" in ch) + 4 * ("moudre" in ch)]
+    dit = {base, "saler", "bouillir", "moudre", "apprivoiser", "parquer", "affourager", "monter"}
+    if ch[-1] == "engranger" and "sceller" in _place(s, "engranger", "signe"):
+        nom = "Grenier scellé"
+    if base == "cailler" and _betes(mat, ch)[2]:
         lait = _betes(mat, ch)[2]
-        nom = nom.replace("{lait}", lait) if lait else nom.replace(" {lait}|", "")
-    noms, dit = [nom], {l, base}
-    if l == base == "engranger" and "sceller" in _place(s, "engranger", "signe"):
-        noms = ["Grenier scellé"]
-    if "saler" in ch and l != "saler":
-        noms = [nom.replace("cuit", "salé et cuit") if base == "cailler" else nom.replace("séchés", "salés") if base == "secher" and l == "bouillir" else nom + " et sel"]
-        dit.add("saler")
-        if base == "cailler" and l == "bouillir":
-            noms.append(nom.replace("cuit", "salé"))
-    if base == "secher" and l == "bouillir":
-        noms.append("Vivres cuits au pot")
-    return noms, g, dit
+        return [f"{nom} {lait}", nom] if "choisir" not in ch else [f"{nom} {lait} de race", f"{nom} {lait}", nom], g, dit | {"choisir"}
+    return [nom], g, dit
 
 
 def _tete_vase(usage: str, ch: tuple, mat):
     if "sceller" in ch:
         return None
-    nom, g = ("Tonneau", "m") if "cercler" in ch else ("Panier", "m") if "panier" in ch else ("Outre", "f") if "outre" in ch else ("Coffre de bois", "m") if "evider" in ch else ("Jarre", "f")
-    fin = [x for l, x in (("cuire", "cuite"), ("monter_tour", "faite au tour"), ("enduire", "étanche")) if l in ch]
-    if nom == "Jarre" and not fin:
-        fin = ["d'argile"]
-    court = f"{nom} de réserve {fin[-1]}" if fin else f"{nom} de réserve"
-    return [f"{nom} {fin[-1]}" if fin else nom if nom == "Coffre de bois" else court, court], g, set(ch[1:])
+    nom, fini = _vase(ch)
+    g = "m" if nom in ("tonneaux", "paniers", "coffres") else "f"
+    court = _haut(_UN_VASE[nom])
+    e = "e" if g == "f" else ""
+    fini = {"cuites": "cuit" + e, "faites au tour": f"fait{e} au tour", "étanches": "étanche"}.get(fini, fini)
+    return [f"{court} {fini} à vivres".replace("  ", " "), f"{court} à vivres"], g, set(ch[1:])
+
+
+_UN_VASE = {"tonneaux": "tonneau", "paniers": "panier", "outres": "outre", "coffres": "coffre", "jarres": "jarre"}
 
 
 def _etoffe(ch: tuple) -> str:
     x = "de feutre" if "fouler" in ch else "de toile" if "tisser" in ch else "de cuir" if "tanner" in ch else "de peau"
     if "coudre" in ch:
-        x += " cousu" if x == "de cuir" else " cousue"
+        x += " cousue" if x.endswith(("peau", "toile")) else " cousu"
     return x
 
 
@@ -831,12 +821,14 @@ _MACHINES = {"regler_seul": "automatique", "moteur": "à moteur", "vapeur": "à 
 
 def _tete_charroi(usage: str, ch: tuple, mat):
     b = _betes(mat, ch)[0]
-    tire = next((x for l, x in _MACHINES.items() if l in ch), "") or ("à " + b if "bater" in ch or "atteler" in ch else "à treuil" if "treuil" in ch else "par corvée" if "corvee" in ch else "à bras")
+    tire = next((x for l, x in _MACHINES.items() if l in ch), "") or ("à " + b if "bater" in ch or "atteler" in ch else "à treuil" if "treuil" in ch else "tiré à plusieurs" if "corvee" in ch else "à bras")
     l, dit = ch[-1], {"trainer", "bater", "atteler", "treuil", "corvee", "rouler", *_MACHINES}
     if "rail" in ch:
-        return ["Wagons sur rails"], "mp", dit | {"rail"}
+        tire = tire.replace("tiré ", "tirés ").replace("que", "ques") if tire not in ("à bras", "à treuil") else ""
+        return [f"Wagons {tire} sur rails".replace("  ", " "), "Wagons sur rails"], "mp", dit | {"rail", "aplanir"}
     if l == "aplanir":
-        return ["Route à chariots" if "rouler" in ch else f"Route pour {b}|" if "bater" in ch else "Route à traîneaux", "Route à chariots" if "rouler" in ch else "Route"], "f", dit | {"aplanir"}
+        quoi = ("chariots " + tire if tire.startswith("à ") and tire not in ("à bras", "à treuil") else "chariots") if "rouler" in ch else b if "bater" in ch else "traîneaux"
+        return [f"Route pour {quoi}|", f"Route pour {quoi.split(' ')[0]}"], "f", dit | {"aplanir"}
     if "rouler" in ch:
         return ["Chariot " + tire + "|"], "m", dit
     if "bater" in ch:
@@ -845,7 +837,7 @@ def _tete_charroi(usage: str, ch: tuple, mat):
 
 
 def _tete_metal(usage: str, ch: tuple, mat):
-    fini = " martelé" if ch[-1] == "marteler" else " moulé" if "mouler" in ch else ""
+    fini = " martelé" if ch[-1] == "marteler" else " moulé" if "mouler" in ch and "tremper" not in ch else ""
     return [f"Bouclier {_de(_metal(mat, ch))}{fini}"], "m", {"marteler", "fondre", "allier", "tremper", "mouler"}
 
 
@@ -866,7 +858,7 @@ def _tete(usage: str, ch: tuple, s, mat):
     mot = TETES.get(usage, {}).get(l)
     if mot and sorte != "elan":
         g, *noms = mot
-        return [_dit(x, g, mat, ch, s) for x in noms], g, {l}
+        return [_dit(x, g, mat, ch) for x in noms], g, {l}
     x = None
     if sorte == "piece":
         x = _tete_piece(usage, ch, mat)
@@ -894,7 +886,7 @@ def _tete(usage: str, ch: tuple, s, mat):
         return x
     # Un geste neuf : sa chose, et le mot de l'usage.
     m = MOTS[l]
-    nom = _haut(_dit(m.chose, m.genre, mat, ch, s))
+    nom = _haut(_dit(m.chose, m.genre, mat, ch))
     return [f"{nom} {MOTS_USAGES[usage][2]}", nom], _betes(mat, ch)[1] if m.genre == "b" else m.genre, {l}
 
 
@@ -918,17 +910,16 @@ def _ordre(t: Technique) -> list:
 def _complements(usage: str, ch: tuple, l: str) -> tuple:
     """Ce que ce geste ajoute au nom de cette chaine (rien : il ne parle pas de la chose nommee)."""
     dernier, sorte = ch[-1], rend(ch)
+    ici = PLUS_USAGE.get((usage, l))
+    if ici is not None and (not ici or GESTES[l].rend == sorte):
+        return ici
     if (dernier, l) in PLUS_APRES:
         return PLUS_APRES[dernier, l]
     if APRES.get(dernier) == (l,):  # cela va de soi : une brique est en terre
         return ()
-    if sorte == "vivres" and (dernier == "bouillir" or "engranger" not in ch and GESTES[l].rend == "ouvrage"):
+    if sorte == "vivres" and (GESTES[l].rend == "ouvrage" and "engranger" not in ch or GESTES[l].rend == "chaud" and "secher" not in ch):
         return ()
-    if "cailler" in ch and l in ("apprivoiser", "monter"):
-        return ()
-    if GESTES[l].rend == "bete":
-        return PLUS["bete"].get(l, ())
-    return (GESTES[l].rend == sorte and PLUS_USAGE.get((usage, l))) or PLUS.get(sorte, {}).get(l, ())
+    return PLUS.get(sorte, {}).get(l, ())
 
 
 def _support(ch: tuple, s) -> str:
@@ -941,20 +932,24 @@ def _support(ch: tuple, s) -> str:
     return ""
 
 
-def _tient(noms, plus, genre, mat, ch, s, l: str = "", gibier: bool = False) -> str:
-    """Le premier nom avec complement qui tient dans la ligne. l : le geste dit (une bete se dit pres de la bete)."""
-    bete = bool(l) and GESTES[l].rend == "bete"
+def _court(nom: str, large: int) -> str:
+    """Le meme nom, coupe avant un mot qui attend une suite (« Pirogue de pêche à gouvernail » : « Pirogue de pêche »)."""
+    mots = nom.split(" ")
+    if len(nom) > large:
+        while len(mots) > 1 and (len(" ".join(mots)) > large or mots[-1] in _ATTEND):
+            mots.pop()
+    return " ".join(mots).rstrip(",")
+
+
+def _tient(noms, plus, genre, mat, ch) -> str:
+    """Le premier nom avec complement qui tient dans la ligne."""
+    sorte = rend(ch)
     for p in plus:
-        court, p = p[:1] == "!", p.lstrip("!")
-        if p[:2] == "m:":
-            if genre != "m":
+        p = _dit(p, genre, mat, ch)
+        for nom in noms[-1:] if sorte in ("accord", "signe") else noms:  # « Comptes écrits », pas « Comptes du peuple écrits »
+            if p in nom or p == "de race" and sorte == "charroi" and "|" not in nom:  # « Bateau à voile à voile », « Route pour chariots de race »
                 continue
-            p = p[2:]
-        for nom in noms[-1:] if court else noms:
-            if bete and ("|" not in nom or not nom.endswith("|") and l in ("parquer", "affourager")):  # « Bœufs en enclos à sacoches » ne se lit pas
-                continue
-            g = ("m" if gibier or " à cheval" in nom else _betes(mat, ch)[1]) if bete else genre
-            x = _joint(nom, _dit(p, g, mat, ch, s), bete)
+            x = _joint(nom, "et " + p if sorte == "nage" and p[:2] == "à " and " à " in nom else p)
             if len(x) <= LARGE:
                 return x
     return ""
@@ -962,7 +957,7 @@ def _tient(noms, plus, genre, mat, ch, s, l: str = "", gibier: bool = False) -> 
 
 def _nus(noms) -> str:
     noms = [x.replace("|", "") for x in noms]
-    return next((x for x in noms if len(x) <= LARGE), "") or noms[-1][:LARGE].rsplit(" ", 1)[0]
+    return next((x for x in noms if len(x) <= LARGE), "") or _court(noms[-1], LARGE)
 
 
 def _ouvre(x):
@@ -986,56 +981,43 @@ def technique(t: Technique, s=None, matieres=None) -> str:
     noms, g, dit = _tete(t.usage, ch, s, matieres)
     for l in _ordre(t):
         if l not in dit:
-            x = _tient(noms, _complements(t.usage, ch, l), g, matieres, ch, s, l, t.usage == "chasser")
+            x = _tient(noms, _complements(t.usage, ch, l), g, matieres, ch)
             if x:
                 return x
     sur = _support(ch, s)
-    return sur and _tient(noms, (sur,), g, matieres, ch, s) or _nus(noms)
+    return sur and _tient(noms, (sur,), g, matieres, ch) or _nus(noms)
 
 
 # ----------------------------------------------------------------------------------------------------------------------
 # UNE LISTE : jamais deux fois le meme nom
 # ----------------------------------------------------------------------------------------------------------------------
 
-_RANGS = ("à l'ancienne", "autre façon", "troisième façon", "quatrième façon", "cinquième façon", "sixième façon", "septième façon", "huitième façon", "neuvième façon", "dixième façon")
-
-
-def _separe(t: Technique, nu: Technique, autres: list, s, mat):
-    """Les noms qui disent en quoi t n'est pas les autres, du meilleur au dernier recours. nu : celle qui garde le nom tout court."""
+def _separe(t: Technique, nu: Technique, s, mat):
+    """Les noms qui disent en quoi t n'est pas les autres, du meilleur au dernier recours, sans fin. nu : celle qui garde le nom tout court."""
     ch, sorte = t.chaine, rend(t.chaine)
-    noms, g, dit = _tete(t.usage, ch, s, mat)
-    ordre, gibier = _ordre(t), t.usage == "chasser"
-    siens = [l for l in ordre if l not in nu.chaine]
+    noms, g, _dit_ = _tete(t.usage, ch, s, mat)
+    ordre = [l for l in _ordre(t) if _complements(t.usage, ch, l)]
 
-    def dit_bien(l):
-        return _complements(t.usage, ch, l)
-    # Ce qu'il a, et pas les autres ; puis ce que les autres ont, et pas lui.
-    for l in siens:
-        yield _tient(noms, dit_bien(l), g, mat, ch, s, l, gibier)
+    def bref(l):
+        return _BREF_ICI.get((t.usage, l), MOTS[l].bref)
+    # Ce qu'il a, et pas les autres ; deux choses a la fois ; puis ce que les autres ont, et pas lui.
+    siens = [l for l in ordre if l not in nu.chaine]
+    for l in siens + [l for l in ordre if l not in siens]:
+        yield _tient(noms, _complements(t.usage, ch, l), g, mat, ch)
+    if sorte in ("accord", "signe", "pousse"):
+        for i, a in enumerate(ordre):
+            for b in ordre[i + 1:]:
+                for x in (noms[-1], _haut(bref(ch[-1]))):
+                    yield f"{x}, {bref(a)} et {bref(b)}"
     for l in nu.chaine[1:]:
-        if l not in ch and GESTES[l].rend == sorte and dit_bien(l):
-            yield _tient(noms, ("sans " + MOTS[l].bref,), g, mat, ch, s)
-    # Les memes gestes, dans un autre ordre.
-    if ch != nu.chaine and set(ch) == set(nu.chaine):
-        l = next(l for l, m in zip(ch, nu.chaine) if l != m)
-        if GESTES[l].rend == sorte:
-            yield _tient([x.replace("|", "") for x in noms], (f", {MOTS[l].bref} d'abord", f", {MOTS[l].bref} avant"), g, mat, ch, s)
-    # Rien qui se dise en un mot : la nouvelle, l'ancienne, une autre.
-    tout = technique(t, s, mat)
-    for i in ((0, 2) if t.ne > nu.ne else (1, 2)):
-        for x in [tout] + [n.replace("|", "") for n in noms]:
-            yield _encore(x, g, i)
-    # Un mot nu, a defaut de mieux.
-    for l in siens + [l for l in ordre if any(l not in x.chaine for x in autres)]:
-        yield _tient(noms, ("avec " + MOTS[l].bref, "et " + MOTS[l].bref, ", " + MOTS[l].bref), g, mat, ch, s)
-    if any(x.chaine[0] != ch[0] for x in autres):
-        yield _tient(noms, (MOTS_SOURCES[ch[0]][4],), g, mat, ch, s)
-    for i in (0, 1, 2):
-        for x in [tout] + [n.replace("|", "") for n in noms]:
-            yield _encore(x, g, i)
-    for l in ["", ch[-1]] + ordre:
-        for x in _RANGS:
-            yield _tient([MOTS[l].bref.capitalize()] if l else noms, (", " + x,), g, mat, ch, s)
+        if l not in ch and GESTES[l].rend == sorte != "signe" and _complements(t.usage, ch + (l,), l) and l != nu.chaine[-1]:
+            yield _tient(noms[-1:], ("sans " + bref(l),), g, mat, ch)
+    # Rien qui se dise en un mot : son rang.
+    noms = [x.replace("|", "") for x in (technique(t, s, mat), *noms)]
+    for k in count(2):
+        rang = f", {k}e {_RANG.get(ch[-1]) or _RANG.get(sorte, 'modèle')}"
+        for x in dict.fromkeys(noms + [_court(noms[-1], LARGE - len(rang))]):
+            yield x + rang
 
 
 def _cle(nom: str) -> frozenset:
@@ -1061,12 +1043,7 @@ def distingue(techniques: list, s=None, matieres=None) -> list:
         nu = techniques[lot[0]]
         for i in lot[1:]:
             t = techniques[i]
-            for x in _separe(t, nu, [techniques[j] for j in lot if j != i], s, matieres):
-                if x and len(x) <= LARGE and _cle(x) not in pris:
-                    break
-            else:  # une liste sans fin : le geste, et un rang
-                x = next(y for k in range(1, 10 ** 6) for y in [f"{MOTS[t.chaine[-1]].bref.capitalize()}, façon n° {k}"] if _cle(y) not in pris)
-            noms[i] = x
+            noms[i] = x = next(x for x in _separe(t, nu, s, matieres) if x and len(x) <= LARGE and _cle(x) not in pris)
             pris.add(_cle(x))
     return noms
 
@@ -1127,7 +1104,10 @@ def _mots(sorte: str, ch: tuple, mat) -> dict:
     elif sorte == "tour":
         a = POUSSE.get(l, "")
         out.update(a=[a.replace("{e}", "")], af=[a.replace("{e}", "e")])
+    if l in AVEC and "y" not in out:
+        out["y"] = [AVEC[l].replace("{b}", b)]
     out.setdefault("x", [y.replace("{e}", "") for y in x])
+    out.setdefault("y", out["x"])
     out.setdefault("f", [y.replace("{e}", "e") for y in x])
     for n in [n for n in ("n",) if n in out]:
         out["N"] = [_haut(y) for y in out[n]]
@@ -1154,7 +1134,7 @@ def _gabarits(f: Facon) -> tuple:
         travail, genre, gens, fait = ENSEMBLE[hote]
         nom, comment = ENTENTE[l]
         nom = _ENTENTE_ICI.get((hote, l)) or nom.replace("{T}", travail).replace("{e}", "e" if genre == "f" else "").replace("{gens}", gens)
-        return nom, f"On {fait} {comment}"
+        return nom if isinstance(nom, tuple) else (nom, f"On {fait}{'' if comment[0] in ', ' else ' '}{comment}")
     if f.sorte == "signe" and hote in RETENU and l in TRACE:
         les, ici = RETENU[hote]
         x = ici.get(l, TRACE[l])
@@ -1214,9 +1194,41 @@ def _premiere(*phrases) -> str:
     return next((x for x in phrases if x and len(x) <= LARGE_EFFET), "") or phrases[-1][:LARGE_EFFET].rsplit(" ", 1)[0]
 
 
+@lru_cache(maxsize=4096)
+def _sert_a(hote: str, usage: str) -> str:
+    """A QUOI SERT ICI UN GESTE D'AILLEURS (« Peaux raclées » chez les pecheurs : le joueur neuf, 2026-12-29) : « à faire la barque ». Le plus court
+    chemin, dans les regles, de ce que ce geste donne a ce que ce metier prend ; rien : il est chez lui, ou rien n'y mene."""
+    u = USAGES.get(usage)
+    if u is None or hote not in GESTES or hote == "monter" or GESTES[hote].rend in u.prend:
+        return ""
+    if GESTES[hote].rend in u.places:
+        return _a(MOTS_USAGES[usage][4][5:])
+    voie, vus = [(hote, "")], {hote}
+    while voie:
+        suite = []
+        for l, premier in voie:
+            q = GESTES[l].rend
+            for x, g in sorted(GESTES.items(), key=lambda y: -(1.0 if q in y[1].prend else y[1].places.get(q, 0.0))):
+                if x in vus or not (q in g.prend or q in g.places) or l in PAS_AU_BOUT.get((x, q), ()):
+                    continue
+                if g.rend in u.prend or g.rend in u.places:
+                    return _a(MOTS[premier or x].inf)
+                vus.add(x)
+                suite.append((x, premier or x))
+        voie = suite
+    return ""
+
+
+def _a(mot: str) -> str:
+    """« à faire la barque », « au festin », « à la corvée », « aux champs »."""
+    return "au " + mot[3:] if mot.startswith("le ") else "aux " + mot[4:] if mot.startswith("les ") else "à " + mot
+
+
 def _effet_facon(f: Facon, mat) -> str:
     """« On cuit les jarres au four ; avant : jarres cuites au feu » : le meme mot que sur la ligne d'avant."""
-    x = _phrase_facon(f, mat)
+    x, ici = _phrase_facon(f, mat), _sert_a(f.hote, f.usage)
+    if ici:
+        x = _premiere(f"{x} ; cela sert {ici}", x)
     if not f.avant:
         return x
     vieux = _nom_facon(_avant(f), mat)

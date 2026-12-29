@@ -293,8 +293,9 @@ JAMAIS = {"feux": _FOYER, "garder_feu": _FOYER, "brandon": _FOYER,
           # on commande a son tour, ou de parent a enfant ; tous decident, ou un seul parle pour le ciel
           "heriter": ("tirer_sort", "voter"), "tirer_sort": ("heriter", "sacrer"), "voter": ("heriter", "sacrer"), "sacrer": ("voter", "tirer_sort")}
 # Une cle (hote, sorte) : dans cette place seulement.
-PAS_POUR = {"pecher": {"brandon", "contrepoids", "fronder"}, "croire": {"fosse", "pieux", "feux"}, "chasser": {"brandon", "sacrer", "solder"}, "vetir": {"corvee"}, "retenir": {"fosse", "pieux", "tente", "feux"}, "porter": {"fosse"},
-            "echanger": {"feux"}, "garder": {"souffler", "roche_noire"},  # la fumee ne tient pas les comptes ; le soufflet ne va qu'aux feux de metier
+PAS_POUR = {"pecher": {"brandon", "contrepoids", "fronder", "lamer", "allonger", "manivelle"}, "croire": {"fosse", "pieux", "feux"}, "chasser": {"brandon", "sacrer", "solder"}, "vetir": {"corvee", "nouer"}, "retenir": {"fosse", "pieux", "tente", "feux"}, "porter": {"fosse"},
+            "echanger": {"feux"}, "garder": {"souffler", "roche_noire"},  # la fumee ne tient pas les comptes ; le soufflet ne va qu'aux feux de metier ; la colle
+            # d'un arc a corne ne tient pas dans l'eau (il etait la facon principale de pecher : le joueur neuf, 2026-12-29) ; un filet n'habille pas
             "contrepoids": {"vouter", "briques", "fosse", "terre_crue", "ajuster", "dresser"}, "mesurer": {"fosse"}, "labourer": {"treuil"}, "fosse": {"loi"}}
 # CE QUI NE SERT A CELA QU'AVEC CECI : a la guerre, une bete porte, tire ou se monte.
 SEULEMENT = {("frapper", "bete"): {"monter", "atteler", "bater"}}
@@ -336,12 +337,12 @@ _COMPTES, _REGLES = "engranger garder part_due peser", "loi juger heriter voter 
 _non("signe", f"{_COMPTES} {_REGLES} corvee choisir vouter ranger confrerie regler_seul frapper proteger echanger", "guetter_ciel")
 _non("signe", f"{_COMPTES} {_REGLES} corvee choisir vouter ranger confrerie regler_seul sacrer bon_jour pecher", "feux")
 _non("signe", f"{_COMPTES} juger voter accorder corvee ranger regler_seul proteger", "peindre")
-_non("signe", "loi sacrer confrerie regler_seul", "cordelettes")
+_non("signe", "loi sacrer confrerie regler_seul chasser pecher", "cordelettes")
 _non("signe", "chasser pecher gouverner bon_jour choisir vouter rassembler regler_seul corvee proteger", "sceller")
 _non("signe", "chasser pecher rassembler frapper proteger accorder juger heriter sacrer confrerie voter ranger choisir", "mesurer")
 _non("signe", f"{_COMPTES} chasser pecher gouverner bon_jour choisir vouter loi juger heriter sacrer croire corvee", "fil_parlant")
 _non("signe", "garder part_due pecher choisir vouter rassembler ranger loi juger heriter sacrer confrerie voter accorder corvee", "lentille")
-_non("signe", "rassembler ranger loi juger heriter sacrer accorder", "calculer")
+_non("signe", "rassembler ranger loi juger heriter sacrer accorder chasser pecher", "calculer")
 _non("signe", "sacrer", "compter")
 _non("signe", "regler_seul", "reciter marquer")
 # L'accord : on fait le feu la ou l'on se reunit ; un chef sacre n'a rien a faire a la rame.
