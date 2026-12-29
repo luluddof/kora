@@ -31,6 +31,7 @@ SEUIL = 0.08  # ce qu'il faut gagner pour qu'on s'y mette
 CURIEUX = 0.05  # la part des idees perdantes que l'on garde quand meme un temps : le jouet, l'ornement, le rite
 PERTE = 0.7  # jusqu'a combien elles peuvent perdre
 OUBLI_IDEE = 260  # quinzaines avant de reessayer la meme idee (dix ans)
+REPOS = 130  # ce que l'on vient de laisser ne revient pas avant cinq ans (un champ engraisse, repris treize fois en 44 ans)
 AIDE = 4.0  # une aide rend de moins en moins : sans cela les aides s'aident en rond et les nombres partent a l'infini (le critique, 2026-12-29)
 ESSAIS = 8.0  # idees essayees par quinzaine, pour un peuple de 150
 PROMET = 1.0  # a quel point on juge un geste neuf sur ce qu'il donnera (0 : sur le premier essai ; 1 : sur la main que ce metier aura)
@@ -564,6 +565,8 @@ def _quitter(s: Savoir, c: Contexte, rng, date: int, m: float) -> None:
     lot = []
     for hote, fs in s.facons.items():
         for q, f in fs.items():
+            if hote in GESTES and GESTES[hote].exige == q:  # une place qui ne reste pas vide : on ne la quitte pas, on y met autre chose (_moyen)
+                continue
             perd = sum(max(0.0, 1.0 - convient(l, c.vie) / convient(l, avant)) for l in plat(f.chaine)[1:])
             lot.append((max(0.0, perd - 0.25), (hote, q)))
     x = _tire(rng, [y for y in lot if y[0] > 0]) if rng.random() < QUITTE * m else None
@@ -571,6 +574,7 @@ def _quitter(s: Savoir, c: Contexte, rng, date: int, m: float) -> None:
         f = s.facons[x[0]].pop(x[1])
         f.fin = date
         s.passees.append(f)
+        _repose(s, (*x, f.chaine), date)
 
 
 def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list:
@@ -597,6 +601,7 @@ def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list
             t.pic = max(t.pic, t.part)
             if t.part < MORTE and len(lot) > 1:
                 t.morte = date
+                _repose(s, (t.usage, "", t.chaine), date)
                 lot.remove(x)
                 faits.append(("perdue", t))
         _norme(lot)
@@ -952,13 +957,17 @@ def _vue(s: Savoir, cle: tuple, date: int, mue: float = 0.0) -> bool:  # qui cha
     return False
 
 
+def _repose(s: Savoir, cle: tuple, date: int) -> None:
+    s.vues[zlib.crc32(repr(cle).encode())] = date + REPOS
+
+
 def _exige(s, c, gr, ch: tuple, e: Etabli) -> list | None:
     """Les places que cette chaine ne peut pas laisser vides, avec ce qu'on y met (None : on n'a rien)."""
     out = []
     for l in plat(ch)[1:]:
         q = GESTES[l].exige
         if q and q not in s.facons.get(l, {}):
-            lot = [b for b in e.bouts.get(q, {}) if l not in b and plat(b)[-1] not in PAS_AU_BOUT.get((l, q), _RIEN) and tient(s, c, gr, b)]
+            lot = [b for b in e.bouts.get(q, {}) if l not in b and _sert(l, q, b) and tient(s, c, gr, b)]
             if not lot:
                 return None
             out.append((l, q, max(lot, key=lambda b: (niveau(s, c, b), b))))
