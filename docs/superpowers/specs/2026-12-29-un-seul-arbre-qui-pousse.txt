@@ -88,3 +88,13 @@ DANS LA PARTIE (arbre.py ; allume par le menu, une vieille partie au chargement,
   Les 93 savoirs ne s'etudient plus : ce sont des MARQUES, donnees quand les mains savent le faire. Batiments, metiers et evenements les lisent comme avant.
   Les nombres du jeu suivent ce que rend chaque metier, sans palier (NOMBRES, PLEINS, ETALON).
   Le joueur ne choisit jamais une technique. Il change la situation, et il peut encourager UN metier.
+
+CE QUE LES VRAIES PARTIES ONT MONTRE (deux mondes, 21 ans, 18 a 46 peuples), et que l'essai a part ne montrait pas
+  TOUS LES PEUPLES FAISAIENT PRESQUE LA MEME CHOSE. La part des armes allait de 0,04 a 0,08 partout, celle de l'echange restait a 0,06 : le moteur separait bien des
+    directions ecrites a la main, mais la partie n'en donnait qu'une. CORRIGE (arbre.situation) : ce qu'un peuple a CHOISI pousse aussi son arbre :
+      ce qu'il a bati (BATI : la maison des guerriers pousse les armes, l'autel la croyance, la place l'echange...), l'approche de son chef envers les autres (APPROCHE),
+      le caractere de ce chef (CHEF), une bataille (trois ans de souvenir), la grande fete, la faim du dernier hiver, un voisin hostile.
+    Les armes et la defense vont maintenant de 0,04 a 0,20, l'echange de 0,02 a 0,30 ; les cinq penchants couvrent presque toute l'echelle (vie_de est regle sur ces peuples).
+  L'HISTOIRE S'EMBALLAIT apres l'an 12 : 26 a 30 savoirs a l'an 20 (l'ancien jeu : 18). CORRIGE (besoin) : au-dela de huit savoirs, chacun demande 12 % de maitrise de plus.
+  Mesures refaites apres ces corrections (50 peuples, 60 ans, graines neuves) : U1 1,74 ; direction reconnue 94 % ; rangs guerriers 1 2 | paysans 1 1 | marchands 3 1 |
+    pasteurs 2 1 | pretres 1 1 ; idee d'un autre metier 65 % ; terre reconnue 68 % (il fallait 80 : TOUJOURS FAUX) ; sans metal -5 % ; inventions par cinquieme 42, 27, 28, 31, 29.

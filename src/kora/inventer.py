@@ -251,16 +251,17 @@ def matieres_de(pays, valeurs=MATIERES) -> dict:
 
 
 def vie_de(direction: dict, gens: float) -> dict:
-    """LE GENRE DE VIE d'apres ce que font les gens : cinq penchants, de -1 a 1 (0 : comme tout le monde)."""
+    """LE GENRE DE VIE d'apres ce que font les gens : cinq penchants, de -1 a 1 (0 : comme tout le monde).
+    Les milieux et les largeurs sont ceux des peuples de deux vraies parties (ans 6 a 21, 2026-12-29)."""
     d = {u: direction.get(u, 0.0) for u in USAGES}
 
     def p(x, moyen, large):
         return math.tanh((x - moyen) / large)
     return {
-        "mobile": p(d["elever"] + 0.7 * d["chasser"] - d["cultiver"] - 0.5 * d["batir"] - 0.5 * d["garder"], -0.04, 0.12),
-        "guerre": p(d["frapper"] + d["proteger"], 0.11, 0.12),
-        "echange": p(d["echanger"] + 0.7 * d["porter"], 0.11, 0.10),
-        "sacre": p(d["croire"] + 0.7 * d["retenir"] + 0.4 * d["accorder"], 0.11, 0.10),
+        "mobile": p(d["elever"] + 0.7 * d["chasser"] - d["cultiver"] - 0.5 * d["batir"] - 0.5 * d["garder"], 0.05, 0.14),
+        "guerre": p(d["frapper"] + d["proteger"], 0.08, 0.08),
+        "echange": p(d["echanger"] + 0.7 * d["porter"], 0.08, 0.08),
+        "sacre": p(d["croire"] + 0.7 * d["retenir"] + 0.4 * d["accorder"], 0.13, 0.07),
         "foule": p(math.log10(max(1.0, gens) / 300.0), 0.0, 0.7),
     }
 

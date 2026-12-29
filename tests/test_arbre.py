@@ -1,7 +1,7 @@
 """L'arbre qui pousse dans la partie (src/kora/arbre.py, arbre_lu.py) : il remplace la recherche."""
 import pytest
 
-from src.kora import arbre, arbre_lu, commands, learning, persist, planets, sim, tech
+from src.kora import approach, arbre, arbre_lu, batiments, chiefs, commands, learning, persist, planets, sim, tech
 from src.kora.gestes import USAGES
 
 
@@ -39,6 +39,45 @@ def test_la_direction_vient_de_la_vie(jouee):
     apres = arbre.direction_de(jouee, moi)
     assert apres["garder"] > 1.3 * avant["garder"] and apres["chasser"] < avant["chasser"]
     assert arbre.encourager(jouee, 1, "garder") and moi.encourage == ""
+
+
+def test_ce_qu_un_peuple_choisit_pousse_son_arbre(jouee):
+    """Le caractere du chef, son approche des autres, la fete, une bataille recente : chacun deplace les mains, et dit pourquoi."""
+    st, _ = persist.loads_game(persist.dumps_game(jouee), planets.load("ondesie"))
+    t = next(t for t in st.tribes.values() if t.id != 1 and arbre.gens_de(st, t.id) > 20)
+    t.approach, t.feast_until = "", -1
+    t.terre.pop("combat", None)
+    chiefs.chief_of(st, t.id).traits = ()
+    avant = arbre.direction_de(st, t)
+    pays = arbre.pays_de(st, t)
+
+    t.approach = "conquerant"
+    assert arbre.direction_de(st, t)["frapper"] > 2 * avant["frapper"]
+    t.approach = "marchand"
+    assert arbre.direction_de(st, t)["echanger"] > 2 * avant["echanger"]
+    t.approach = ""
+
+    chiefs.chief_of(st, t.id).traits = ("sage",)
+    assert arbre.direction_de(st, t)["retenir"] > 1.5 * avant["retenir"]
+    chiefs.chief_of(st, t.id).traits = ()
+
+    t.feast_until = st.tick_count + 10
+    assert arbre.direction_de(st, t)["croire"] > avant["croire"]
+    t.feast_until = -1
+
+    t.terre["combat"] = st.tick_count  # une bataille d'aujourd'hui : on s'en souvient trois ans, puis plus
+    assert arbre.direction_de(st, t)["frapper"] > 1.5 * avant["frapper"]
+    assert arbre.pays_de(st, t) == pays, "un souvenir n'est pas une chose de la terre"
+    t.terre["combat"] = st.tick_count - arbre.SOUVENIR
+    assert arbre.direction_de(st, t) == avant
+
+
+def test_ce_que_l_on_batit_pousse_l_arbre():
+    """Tout batiment du jeu pousse un metier qui existe."""
+    assert set(arbre.BATI) == set(batiments.BUILDINGS)
+    assert all(u in USAGES for lot in (arbre.BATI, arbre.APPROCHE) for v in lot.values() for u, _x in v)
+    assert set(arbre.APPROCHE) == set(approach.APPROACHES)
+    assert all(u in USAGES and t in chiefs.TRAITS for t, (u, _x) in arbre.CHEF.items())
 
 
 def test_plus_rien_a_etudier(jouee):
@@ -108,3 +147,13 @@ def test_une_vieille_partie_garde_ce_qu_elle_savait():
     apres = tech.bonuses(moi)
     assert savait <= moi.knowledge
     assert apres.combat > 0.9 * avant.combat and apres.stock_weeks >= 0.7 * avant.stock_weeks
+
+
+def test_plus_on_porte_de_savoirs_plus_le_suivant_demande(jouee):
+    """L'allure de l'histoire : les huit premiers savoirs au prix ecrit, puis chacun demande plus de maitrise."""
+    s = arbre.iv.copie(jouee.tribes[1].savoir)
+    s.semes = ["x"] * arbre.LIBRES
+    prix = arbre.besoin(s, "poterie")
+    assert prix == arbre.MARQUES["poterie"][1]
+    s.semes = ["x"] * (arbre.LIBRES + 10)
+    assert arbre.besoin(s, "poterie") > 2 * prix

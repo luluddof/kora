@@ -19,7 +19,7 @@ import math
 import random
 from dataclasses import replace
 
-from src.kora import chiefs, diplo, goods, guerre, learning, noms, tech, turning, villages
+from src.kora import approach, batiments, chiefs, diplo, goods, guerre, learning, noms, tech, turning, villages
 from src.kora import inventer as iv
 from src.kora.gamestate import is_human, note
 from src.kora.gestes import GESTES, SOURCES, USAGES
@@ -30,7 +30,7 @@ PAS = 2  # semaines entre deux pas d'un peuple
 AN = 52 // PAS
 MEMOIRE = 52  # semaines ou l'on se sert encore de ce qu'une terre donnait
 ENCOURAGE = 1.7  # ce que vaut un metier encourage (les autres y perdent d'autant : les mains sont les memes)
-ALLURE = 0.9  # la vitesse de l'histoire (1 : celle des mesures de tools/essai_universel.py)
+ALLURE = 0.8  # la vitesse de l'histoire (1 : celle des mesures de tools/essai_universel.py)
 HABITUDE = 0.10  # combien vite les habitudes suivent la vie
 
 
@@ -64,7 +64,7 @@ def vu(tribe, terrains, ressources, tick: int) -> None:
 
 
 def pays_de(state, tribe) -> frozenset:
-    return frozenset(m for m, t in tribe.terre.items() if state.tick_count - t <= MEMOIRE)
+    return frozenset(m for m, t in tribe.terre.items() if state.tick_count - t <= MEMOIRE and m != "combat")
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -76,6 +76,23 @@ FOND = {"chasser": 0.02, "pecher": 0.0, "cultiver": 0.01, "elever": 0.01, "garde
         "proteger": 0.02, "echanger": 0.015, "retenir": 0.03, "accorder": 0.03, "croire": 0.04}
 METIER = {"potiers": "garder", "sauniers": "garder", "tisserands": "vetir", "pelletiers": "vetir", "tailleurs": "batir", "pecheurs": "pecher", "calculateurs": "retenir",
           "mineurs": "echanger", "bucherons": "batir", "teinturiers": "croire", "obsidiennes": "echanger", "ambriers": "croire", "fondeurs": "frapper"}
+# CE QU'UN PEUPLE A CHOISI POUSSE AUSSI : ce qu'il a bati (par village), l'approche de son chef envers les autres, le caractere de ce chef.
+BATI = {
+    "maisons": (("batir", 0.03),), "maison_longue": (("batir", 0.05),), "fosses": (("garder", 0.03),), "sechoir": (("garder", 0.02), ("chasser", 0.01)), "grenier": (("garder", 0.05),),
+    "enclos": (("elever", 0.08),), "puits": (("cultiver", 0.02),), "palissade": (("proteger", 0.06),), "tour": (("proteger", 0.04), ("retenir", 0.01)), "guerriers": (("frapper", 0.09),),
+    "foyer": (("accorder", 0.03),), "autel": (("croire", 0.05),), "pierre": (("croire", 0.05), ("retenir", 0.01)), "conseil": (("accorder", 0.06),), "monument": (("croire", 0.07), ("batir", 0.03)),
+    "atelier": (("vetir", 0.02), ("garder", 0.02), ("batir", 0.02)), "place": (("echanger", 0.07), ("porter", 0.02)),
+}
+APPROCHE = {
+    "conquerant": (("frapper", 0.10), ("proteger", 0.02)), "protecteur": (("accorder", 0.06), ("croire", 0.04), ("echanger", 0.02)), "marchand": (("echanger", 0.08), ("porter", 0.05)),
+    "paisible": (("croire", 0.04), ("batir", 0.03), ("cultiver", 0.02)), "mefiant": (("proteger", 0.09), ("frapper", 0.02)), "affame": (("chasser", 0.05), ("frapper", 0.05)),
+    "soumis": (("garder", 0.03),), "retif": (("frapper", 0.06), ("proteger", 0.03)),
+}
+CHEF = {
+    "chasseur": ("chasser", 0.05), "tueur_loups": ("chasser", 0.04), "guerrier": ("frapper", 0.06), "querelleur": ("frapper", 0.03), "sage": ("retenir", 0.05), "conteur": ("retenir", 0.04),
+    "rassembleur": ("accorder", 0.05), "genereux": ("echanger", 0.03), "prudent": ("garder", 0.04), "ambitieux": ("croire", 0.03),
+}
+SOUVENIR = 156  # semaines : une bataille marque un peuple trois ans
 QUETE = 0.62  # la part de la vie que prend la nourriture (le reste : FOND, et ce que la partie demande)
 
 
@@ -85,7 +102,8 @@ def situation(state, tribe) -> list:
     bandes = [b for b in state.bands.values() if b.tribe_id == tribe.id and b.population > 0]
     gens = max(1, sum(b.population for b in bandes))
     pays = pays_de(state, tribe)
-    chasse = cueille = champs = soldats = 0
+    chasse = cueille = champs = soldats = foyers = 0
+    bati: dict = {}
     metiers: dict = {}
     en_marche = chantier = 0
     for b in bandes:
@@ -95,8 +113,13 @@ def situation(state, tribe) -> list:
             metiers[cid] = metiers.get(cid, 0) + n
         if b.village:
             site = site_of(state, b)
-            if site is not None and (site.data.build or site.data.queue):
-                chantier += b.population
+            if site is not None:
+                foyers += 1
+                for k, n in site.data.buildings.items():
+                    if n:
+                        bati[k] = bati.get(k, 0) + 1
+                if site.data.build or site.data.queue:
+                    chantier += b.population
         elif b.kind != "armee":
             en_marche += b.population
     actifs = max(1, chasse + cueille + champs + soldats + sum(metiers.values()))
@@ -127,7 +150,27 @@ def situation(state, tribe) -> list:
     if chantier:
         out.append(("batir", 0.12 * chantier / gens, "un chantier"))
     if tribe.prestige > 0:
-        out.append(("croire", min(0.09, 0.0012 * tribe.prestige), "votre prestige et vos rites"))
+        out.append(("croire", min(0.06, 0.0005 * tribe.prestige), "votre prestige et vos rites"))
+    if state.tick_count < tribe.feast_until:
+        out.append(("croire", 0.05, "la grande fête"))
+    for k, n in sorted(bati.items()):
+        for u, x in BATI.get(k, ()):
+            out.append((u, x * n / foyers, batiments.BUILDINGS[k].name.lower()))
+    for u, x in APPROCHE.get(tribe.approach, ()):
+        out.append((u, x, f"votre chef : {approach.APPROACHES[tribe.approach][0].lower()}"))
+    chef = chiefs.chief_of(state, tribe.id)
+    for t in chef.traits if chef is not None else ():
+        if t in CHEF:
+            out.append((*CHEF[t], f"{chef.name}, votre chef : {chiefs.TRAITS[t].name.lower()}"))
+    depuis = state.tick_count - tribe.terre.get("combat", -9999)
+    if depuis < SOUVENIR and not guerres:
+        out.append(("frapper", 0.08 * (1.0 - depuis / SOUVENIR), "le souvenir des combats"))
+        out.append(("proteger", 0.06 * (1.0 - depuis / SOUVENIR), "le souvenir des combats"))
+    if tribe.famine_during_winter:
+        out.append(("garder", 0.06, "la faim du dernier hiver"))
+    menace = min((diplo.relation(state, tribe.id, t) for t in state.diplo.neighbors.get(tribe.id, ()) if t in state.tribes), default=0.0)
+    if menace < -15 and not guerres:
+        out.append(("proteger", min(0.06, -0.0012 * menace), "un voisin vous menace"))
     out.append(("accorder", min(0.10, 0.02 * math.log2(1.0 + gens / 60.0)), "il faut s'entendre à si nombreux"))
     out.append(("retenir", min(0.08, 0.012 * math.log2(1.0 + gens / 60.0)), "il y a plus à se rappeler"))
     return [x for x in out if x[1] > 0.0005]
@@ -293,9 +336,17 @@ _GROUPES = {k: tuple(tuple(g.split("|")) for g in m[0].split("+")) for k, m in M
 assert all(l in GESTES for gs in _GROUPES.values() for g in gs for l in g)
 
 
+LIBRES, FREIN = 8, 0.12  # au-dela de huit savoirs, chacun demande 12 % de maitrise de plus que le premier : l'histoire garde l'allure de l'ancien jeu
+
+
+def besoin(s: iv.Savoir, tid: str) -> float:
+    """La maitrise qu'il faut dans chaque geste pour porter cette marque : plus un peuple en porte, plus la suivante demande de metier."""
+    return MARQUES[tid][1] * (1.0 + FREIN * max(0, len(s.semes) - LIBRES))
+
+
 def sait_faire(s: iv.Savoir, tid: str) -> bool:
-    besoin = MARQUES[tid][1]
-    return all(any(s.maitrise.get(l, 0.0) >= besoin for l in g) for g in _GROUPES[tid])
+    x = besoin(s, tid)
+    return all(any(s.maitrise.get(l, 0.0) >= x for l in g) for g in _GROUPES[tid])
 
 
 def _penche(s: iv.Savoir, tid: str, vie: dict) -> bool:
@@ -328,13 +379,13 @@ def semer(s: iv.Savoir, c: iv.Contexte, tid: str, date: int, maitrise: float = 1
     s.semes.append(tid)
     if tid not in MARQUES or sait_faire(s, tid):
         return
-    _g, besoin, usage, suite = MARQUES[tid]
+    _g, barre, usage, suite = MARQUES[tid]
     ch = tuple(suite.split())
     p = SOURCES[ch[0]].pays if ch else ""
     if not ch or p and p not in c.pays or any(iv.sans(l, c) for l in ch[1:]):
         return
     for l in ch[1:]:
-        s.maitrise[l] = max(s.maitrise.get(l, 0.0), besoin + 0.2, maitrise)
+        s.maitrise[l] = max(s.maitrise.get(l, 0.0), barre + 0.2, maitrise)
         s.appris.setdefault(l, usage)
         q = GESTES[l].exige
         if q and q not in s.facons.get(l, {}):

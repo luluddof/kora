@@ -1244,6 +1244,9 @@ def prune_fight_marks(state: GameState) -> None:
 def add_fight_mark(state: GameState, mark: FightMark) -> None:
     state.fights = [m for m in state.fights if m.hex != mark.hex]
     state.fights.append(mark)
+    for tid in (mark.winner_tribe, mark.loser_tribe):
+        if tid in state.tribes:
+            state.tribes[tid].terre["combat"] = mark.tick  # un peuple s'en souvient trois ans (arbre.situation)
     prune_fight_marks(state)
 
 
