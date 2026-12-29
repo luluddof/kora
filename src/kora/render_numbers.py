@@ -48,7 +48,7 @@ def draw(r, state, lay: dict, ui: dict | None) -> None:
     # --- la base ---------------------------------------------------------------
     theme.title(screen, "La base des nombres", lx, ly, "h2", C.ocre_jaune)
     if not data["numbers"]:
-        sub = f"{learning.il_faut(state, 'nombres')} (âge des villages) pour choisir sa base."
+        sub = f"{learning.il_faut(state, 'nombres', tid)} (âge des villages) pour choisir sa base."
     elif not data["base"]:
         sub = "Choisissez-la une fois pour toutes : la changer plus tard est une lourde réforme."
     elif data["reform_weeks"]:
@@ -104,7 +104,7 @@ def draw(r, state, lay: dict, ui: dict | None) -> None:
     tx = cx + 58
     theme.text(screen, "Les calculateurs", "petit_gras", C.os, (tx, cy + 8), cw - 70)
     if not data["numbers"]:
-        rows = [(f"Un métier du village. {learning.il_faut(state, 'nombres')}.", C.cendre)]
+        rows = [(f"Un métier du village. {learning.il_faut(state, 'nombres', tid)}.", C.cendre)]
     else:
         n, pts = data["teams"], data["points"]
         rows = [

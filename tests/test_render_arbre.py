@@ -193,7 +193,7 @@ def test_un_savoir_d_avant_dit_ce_qui_le_donne(agee, pose, textes):
     """Une fiche du jeu renvoie a « Poterie » : l'arbre dit les gestes qui la donnent, et rien ne s'apprend."""
     r, _lay = pose(agee, pick="poterie")
     dits = " ".join(s for _f, s, _r in textes)
-    assert "Poterie" in dits and "poterie cuite" in dits
+    assert "La poterie cuite" in dits and "Poterie " not in dits  # jamais le nom d'une deuxieme liste
     assert not any(k.startswith(("learn", "tnode")) for k in r.side_hits["items"])
 
 

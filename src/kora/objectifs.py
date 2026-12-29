@@ -311,7 +311,7 @@ def _chemin(state, tribe) -> dict | None:
     # 1. Camper : le savoir des campements.
     camp_ok = know.camps > 0
     steps.append({
-        "title": f"Savoir camper ({tech.TECHS[CAMP_TECH].name})",
+        "title": "Savoir camper" if arbre.allume(state) else f"Savoir camper ({tech.TECHS[CAMP_TECH].name})",
         "done": camp_ok,
         "lines": [] if camp_ok else _tech_detail(state, tribe, CAMP_TECH),
         "tech": CAMP_TECH,
@@ -324,7 +324,7 @@ def _chemin(state, tribe) -> dict | None:
     want = SETTLE_TECH if VILLAGE_TECH in tribe.knowledge else VILLAGE_TECH
     name = tech.TECHS[want].name
     steps.append({
-        "title": f"Adopter {name[:1].lower()}{name[1:]}" if want == SETTLE_TECH else f"Savoir semer ({name})" if arbre.allume(state) else f"Apprendre {name}",
+        "title": f"Adopter {name[:1].lower()}{name[1:]}" if want == SETTLE_TECH else "Savoir semer" if arbre.allume(state) else f"Apprendre {name}",
         "done": sow_ok,
         "lines": [] if sow_ok else _tech_detail(state, tribe, want),
         "tech": want,

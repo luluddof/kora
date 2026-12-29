@@ -14,7 +14,7 @@ import math
 import pygame
 import pygame.gfxdraw
 
-from src.kora import annees, fenetres, francais, learning
+from src.kora import annees, arbre_lu, fenetres, francais, learning
 from src.kora import (
     points,
     render_batiments,
@@ -884,7 +884,7 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
         theme.text(screen, craft.name, head_font, text_c, (cx + 50, cy + (6 if ch >= 74 else 2)), name_w)
         count, best = goods.deposits(state, site, cid)
         if st == "verrouille":
-            info, tint = learning.il_faut(state, craft.needs), BAD
+            info, tint = learning.il_faut(state, craft.needs, site.tribe_id), BAD
         elif st == "absent":
             info, tint = goods.absent_text(cid), NOTE
         elif craft.special == "calcul":
@@ -965,7 +965,7 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
             "leurs biens viendront chez vous, le solde se paie en vivres."
         )
         if not tech.bonuses(state.tribes[tid]).commerce:
-            hint = "Il faut connaître Échanges lointains pour conclure des accords commerciaux (Peuples [P])."
+            hint = f"{learning.il_faut(state, 'echanges', tid)}, pour conclure des accords commerciaux (Peuples [P])."
         theme.lines(screen, hint, r.tiny, NOTE, (sx, yy), sw, 4, 16)
         return
     for other in partners:
@@ -1221,6 +1221,8 @@ def _draw_warriors(r, state, site, band, armies, lay, ui, mx, my) -> None:
     tribe = state.tribes[band.tribe_id]
     _section(r, x, y, w, f"GUERRIERS  ·  troupes {troupes.companies_of(state, site)}/{troupes.army_cap(state, site)}")
     text = "La milice : chacun se bat comme il vit (on ne choisit pas). Une levée prend la même part de chacun."
+    if armes := arbre_lu.armes(state, band.tribe_id):  # l'arbre pousse tout seul : ce que ces hommes ont en main
+        text = f"Leurs armes, aujourd'hui : {armes}."
     yy = y + 22
     yy += 15 * len(theme.lines(screen, text, r.tiny, SOFT, (x, yy), w, 2, 15))
     # La milice du village : les levables de chaque categorie.
@@ -1238,7 +1240,7 @@ def _draw_warriors(r, state, site, band, armies, lay, ui, mx, my) -> None:
             first = units.ages_of(rl)[0]
             _chip_off(r, rect, f"{units.ROLE_LABEL[rl]} : verrouillé")
             if _hover(rect, mx, my):
-                need = learning.il_faut(state, first.needs) if first.needs else "Il faut connaître ?"
+                need = learning.il_faut(state, first.needs, band.tribe_id) if first.needs else "Il faut connaître ?"
                 ui.setdefault("_vtips", []).append(([(first.name, INK), (need, BAD)], mx, my))
             continue
         n_r = pool.get(rl, 0)

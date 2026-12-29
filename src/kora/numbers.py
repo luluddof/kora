@@ -97,7 +97,7 @@ def choose_block(state, tid: int, base: int) -> str:
     if tribe is None or base not in BASES:
         return "?"
     if not tech.bonuses(tribe).numbers:
-        return systems.fn("learning.il_faut")(state, "nombres")
+        return systems.fn("learning.il_faut")(state, "nombres", tid)
     if tribe.base == base:
         return "C'est déjà votre base"
     if not tribe.base:

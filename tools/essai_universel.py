@@ -13,11 +13,11 @@ from src.kora import inventer as iv  # noqa: E402
 
 AN = 26  # quinzaines
 TERRES = {
-    "fleuve": {"bois", "eau", "eau_vive", "rive", "terre", "herbe", "gibier", "argile", "sec", "aurochs", "sable", "sel"},
-    "steppe": {"herbe", "gibier", "vent", "chevaux", "chevres", "terre", "silex", "cuivre", "ocre"},
-    "foret": {"bois", "gibier", "eau", "terre", "argile", "silex", "etain", "aurochs"},
-    "cote": {"bois", "eau", "rive", "vent", "gibier", "terre", "obsidienne", "chevres", "sable", "argile", "sel"},
-    "montagne": {"bois", "gibier", "chevres", "cuivre", "etain", "eau", "eau_vive", "herbe", "vent", "fer", "terre"},
+    "fleuve": {"voisins", "village", "bois", "eau", "eau_vive", "rive", "terre", "herbe", "gibier", "argile", "sec", "aurochs", "sable", "sel"},
+    "steppe": {"voisins", "village", "herbe", "gibier", "vent", "chevaux", "chevres", "terre", "silex", "cuivre", "ocre"},
+    "foret": {"voisins", "village", "bois", "gibier", "eau", "terre", "argile", "silex", "etain", "aurochs"},
+    "cote": {"voisins", "village", "bois", "eau", "rive", "vent", "gibier", "terre", "obsidienne", "chevres", "sable", "argile", "sel"},
+    "montagne": {"voisins", "village", "bois", "gibier", "chevres", "cuivre", "etain", "eau", "eau_vive", "herbe", "vent", "fer", "terre"},
 }
 BASE = {"chasser": 3, "pecher": 1, "cultiver": 3, "elever": 1.5, "garder": 1.5, "vetir": 1.5, "batir": 1.5, "porter": 1.5, "frapper": 1.5, "proteger": 1, "echanger": 1.5, "retenir": 1, "accorder": 1, "croire": 1.5}
 PLUS = {
@@ -48,9 +48,9 @@ def vie(terre, dire, graine, ans=60, sans=(), voisin=None, gens=(60, 600), tout_
     for m in range(ans * AN):
         if tout_a and m == tout_a * AN:  # l'echange lointain : toutes les matieres
             pays = pays.union(*TERRES.values(), {"roche_noire", "ocre", "sel"})
-            c = c._replace(pays=pays, matieres=iv.matieres_de(pays))
+            c = c._replace(pays=pays)
         g = gens[0] * (gens[1] / gens[0]) ** (m / (ans * AN))
-        c = c._replace(gens=g, vie=iv.vie_de(c.direction, g), voisins=((voisin[0], voisin[1]),) if voisin else ())
+        c = c._replace(gens=g, matieres=iv.matieres_de(pays, s), vie=iv.vie_de(c.direction, g), voisins=((voisin[0], voisin[1]),) if voisin else ())
         faits += [(m, k, t) for k, t in iv.quinzaine(s, c, rng, m)]
         if voisin:
             voisin[2](m)
@@ -71,7 +71,7 @@ def _paire(a):
     for m in range(ans * AN):
         q = 60 * 10 ** (m / (ans * AN))
         for i in (0, 1):
-            c = iv.Contexte(q, D[i], pays, mats, ((S[1 - i], force),) if force else (), iv.vie_de(D[i], q))
+            c = iv.Contexte(q, D[i], pays, iv.matieres_de(pays, S[i]), ((S[1 - i], force),) if force else (), iv.vie_de(D[i], q))
             n[i] += sum(k in ("nee", "facon") and x.d_ou == "copie" for k, x in iv.quinzaine(S[i], c, R[i], m))
     return force, cos(iv.empreinte(S[0]), iv.empreinte(S[1])), sum(n) / 2
 

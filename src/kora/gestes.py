@@ -79,7 +79,7 @@ GESTES = {
     "tresser": G("adresse", "fil", 0.7, {}, {}, {"fin": 1.2}, "fibre", "on tresse des fibres"),
     "nouer": G("fil", "fil", 0.6, {}, {"fin": 0.8}, {"fin": 1.5}, "fibre", "on noue des mailles"),
     "filer": G("adresse", "fil", 1.0, {"tour": 0.45}, {"fin": 1.4}, {"fin": 2.6}, "laine", "on file"),
-    "fouler": G("adresse", "toile", 1.1, {"force": 0.25, "bete": 0.15}, {"fin": 0.8}, {}, "laine", "on foule la laine en feutre"),
+    "fouler": G("adresse", "toile", 1.1, {"force": 0.25, "bete": 0.15}, {"fin": 0.8}, {}, "poil", "on foule la laine en feutre"),
     "tisser": G("fil", "toile", 0.9, {"ouvrage": 0.15, "tour": 0.35}, {"fin": 1.6}, {"fin": 3.0}, "", "on tisse"),
     "teindre": G("toile", "toile", 0.5, {"vase": 0.25}, {"memoire": 1.0}, {}, "ocre", "on la teint"),
     # --- le vase
@@ -190,17 +190,17 @@ GESTES = {
     "rassembler": G("ouvrage", "accord", 0.6, {"signe": 0.3}, {}, {"nombre": 2.2}, "", "on s'y rassemble"),
     "garder_feu": G("chaud", "accord", 0.6, {"ouvrage": 0.3}, {}, {}, "", "on ne le laisse jamais mourir"),
     "ranger": G("accord", "accord", 0.7, {"signe": 0.15}, {"nombre": 1.0}, {"nombre": 2.6}, "", "chaque groupe a son chef"),
-    "part_due": G("accord", "accord", 0.4, {"signe": 0.45, "vivres": 0.2}, {"nombre": 1.4}, {"nombre": 3.2}, "", "chacun doit sa part", "signe"),
+    "part_due": G("accord", "accord", 0.4, {"signe": 0.45, "vivres": 0.2}, {"nombre": 1.4}, {"nombre": 3.2}, "", "chacun doit sa part", "signe", "village"),
     "peser": G("metal", "accord", 0.6, {"signe": 0.4}, {"memoire": 2.0}, {"nombre": 3.0, "memoire": 2.8}, "", "on le pèse pour payer", "signe"),
     "tirer_sort": G("accord", "accord", 0.6, {}, {"nombre": 1.4}, {"nombre": 3.0}, "", "chacun commande à son tour"),
     "loi": G("accord", "accord", 0.5, {"signe": 0.4}, {"memoire": 3.4, "nombre": 2.4}, {"nombre": 4.4}, "", "la règle est la même pour tous", "signe"),
     # D'autres facons de vivre ensemble (2026-12-29) : sans elles, tous finissaient a 600 habitants avec « la loi et l'impot ».
-    "adopter": G("parole|accord", "accord", 0.5, {"vivres": 0.2}, {}, {"nombre": 2.0}, "", "l'étranger devient un parent"),
+    "adopter": G("parole|accord", "accord", 0.5, {"vivres": 0.2}, {}, {"nombre": 2.0}, "", "l'étranger devient un parent", pays="voisins"),
     "juger": G("parole|accord", "accord", 0.6, {"signe": 0.35}, {"memoire": 1.4}, {"nombre": 2.8, "memoire": 1.8}, "", "les anciens jugent les querelles", "signe"),
     "heriter": G("accord", "accord", 0.6, {"signe": 0.2}, {"nombre": 1.4}, {"nombre": 3.0}, "", "la charge passe de parent à enfant"),
     "sacrer": G("accord", "accord", 0.7, {"signe": 0.3, "ouvrage": 0.2}, {"nombre": 1.6}, {"nombre": 3.4}, "", "un chef parle au nom du ciel"),
     "confrerie": G("accord", "accord", 0.6, {"vivres": 0.2, "signe": 0.2}, {"nombre": 1.8}, {"nombre": 3.6}, "", "ceux du même métier s'entraident"),
-    "solder": G("accord", "accord", 0.7, {"metal": 0.35, "vivres": 0.3}, {"nombre": 2.2}, {"nombre": 4.0}, "", "on nourrit ceux qui servent"),
+    "solder": G("accord", "accord", 0.7, {"metal": 0.35, "vivres": 0.3}, {"nombre": 2.2}, {"nombre": 4.0}, "", "on nourrit ceux qui servent", pays="village"),
     "voter": G("accord", "accord", 0.7, {"signe": 0.35}, {"nombre": 2.0, "memoire": 2.0}, {"nombre": 4.0}, "", "tous décident ensemble"),
     # --- plus tard : les memes regles, plus loin
     "ambre": G("tour", "ambre", 1.2, {"metal": 0.4}, {"fin": 4.8, "dur": 4.0}, {"fin": 6.0}, "fusible", "le fil de cuivre s'éveille près de l'aimant", "metal"),
@@ -256,7 +256,8 @@ MATIERES = {
     "grain sauvage": ({"graine": 1.2}, "terre"),
     "peau": ({"peau": 1.0}, "gibier"),
     "argile": ({"argile": 1.0}, "argile"),
-    "laine": ({"laine": 1.2, "corne": 1.0}, "chevres"),
+    "laine": ({"laine": 1.2, "poil": 1.2}, "chevres"),
+    "cornes": ({"corne": 1.0}, "chevres"),
     "lin": ({"laine": 0.8, "fibre": 1.0}, "terre"),
     "bœufs": ({"trait": 1.0, "corne": 0.9}, "aurochs"),
     "chevaux": ({"trait": 1.0, "monture": 1.2}, "chevaux"),
@@ -272,6 +273,9 @@ MATIERES = {
 
 # CE QUI NE SE FAIT QU'APRES (l'un de ceux-la, plus tot dans la meme chaine) : on ne cuit que l'argile, on n'attelle qu'une bete gardee.
 _GARDEES = ("apprivoiser", "parquer", "affourager", "choisir")
+# LA MATIERE QUE DONNENT LES BETES QUE L'ON GARDE (l'un de ces gestes, tenu) : une chevre sauvage ne se tond pas. (2026-12-29 : 57 peuples
+# sur 69 portaient un manteau de feutre a l'an 21, et le joueur neuf, a l'an 1 : « on foule la laine : quelle laine ? »)
+TENUES = {"laine": _GARDEES}
 APRES = {
     "cuire": ("modeler",), "monter_tour": ("modeler",), "cercler": ("evider",), "sceller": ("modeler", "panier", "outre"),
     "four": ("*feu",), "charbon": ("*feu",), "souffler": ("*feu",), "roche_noire": ("*feu",), "garder_feu": ("*feu",), "feux": ("*feu",), "brandon": ("*feu",), "fondre": ("four", "charbon", "souffler"), "verre": ("four", "souffler"),
@@ -288,7 +292,7 @@ _FOYER = ("four", "charbon", "souffler", "roche_noire")
 JAMAIS = {"feux": _FOYER, "garder_feu": _FOYER, "brandon": _FOYER,
           # on commande a son tour, ou de parent a enfant ; tous decident, ou un seul parle pour le ciel
           "heriter": ("tirer_sort", "voter"), "tirer_sort": ("heriter", "sacrer"), "voter": ("heriter", "sacrer"), "sacrer": ("voter", "tirer_sort")}
-PAS_POUR = {"pecher": {"brandon", "contrepoids"}, "croire": {"fosse", "pieux"}, "chasser": {"brandon", "sacrer", "solder"}, "vetir": {"corvee"}, "retenir": {"fosse", "pieux", "tente"}, "porter": {"fosse"},
+PAS_POUR = {"pecher": {"brandon", "contrepoids", "fronder"}, "croire": {"fosse", "pieux"}, "chasser": {"brandon", "sacrer", "solder"}, "vetir": {"corvee"}, "retenir": {"fosse", "pieux", "tente"}, "porter": {"fosse"},
             "contrepoids": {"vouter", "briques", "fosse", "terre_crue", "ajuster", "dresser"}, "mesurer": {"fosse"}, "labourer": {"treuil"}, "fosse": {"loi"}}
 # CE QUI NE SERT A CELA QU'AVEC CECI : a la guerre, une bete porte, tire ou se monte.
 SEULEMENT = {("frapper", "bete"): {"monter", "atteler", "bater"}}
@@ -298,9 +302,12 @@ PAS_AU_BOUT = {
     ("accorder", "piece"): {"tailler", "os_pointe", "emmancher", "denteler", "aiguiser"},  # une belle lame polie s'offre ; un outil, non
     ("accorder", "signe"): _CIEL_FEU, ("garder", "signe"): _CIEL_FEU, ("engranger", "signe"): _CIEL_FEU, ("part_due", "signe"): _CIEL_FEU, ("echanger", "signe"): _CIEL_FEU,
     ("proteger", "signe"): {"guetter_ciel"}, ("pecher", "signe"): {"feux"}, ("bon_jour", "signe"): {"feux"}, ("croire", "signe"): {"feux"},
+    ("greer", "toile"): {"fouler"}, ("affourager", "pousse"): {"bruler_champ", "trier", "bon_jour", "semer", "planter"},  # le feutre ne prend pas le vent ; on ne fane pas une cendre
     ("accorder", "ouvrage"): {"fosse", "pieux"}, ("secher", "ouvrage"): {"fosse", "pieux"}, ("garder_feu", "ouvrage"): {"fosse", "pieux"}, ("feux", "ouvrage"): {"fosse", "tente"},
     ("parquer", "ouvrage"): {"tente"}, ("guetter_ciel", "ouvrage"): {"tente"}, ("proteger", "flot"): {"monter_eau", "rigole"}, ("part_due", "vivres"): {"bouillir"}, ("fumer_terre", "bete"): {"monter"},
 }
+# LE FEU TOUT NU N'Y EST PAS UNE INVENTION : le jeu commence avec lui (« Feu au foyer », ne l'an 7 : le joueur neuf, 2026-12-29).
+FOYERS = {"vetir", "batir"}
 assert not {h for h, _q in PAS_AU_BOUT} - set(GESTES) - set(USAGES) and not set().union(*PAS_AU_BOUT.values()) - set(GESTES)
 assert not (set(APRES) | set(JAMAIS) | set().union(*PAS_POUR.values(), *SEULEMENT.values())) - set(GESTES)
 assert not set(PAS_POUR) - set(GESTES) - set(USAGES)

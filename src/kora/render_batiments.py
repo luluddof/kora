@@ -428,7 +428,7 @@ def _detail(r, state, site, band, lay, pick: str, ui) -> None:
     cx += theme.chip(s, cx, y + 36, batiments.TIER_NAMES[b.tier], TIER_COLORS[b.tier]) + 6
     cx += theme.chip(s, cx, y + 36, f"terrain {b.size}", C.lin) + 6
     if b.needs:
-        theme.chip(s, cx, y + 36, theme.fit(theme.font("mini"), learning.nom_exige(state, b.needs), x + w - cx - 44), C.savoir, icon_key="savoir")
+        theme.chip(s, cx, y + 36, theme.fit(theme.font("mini"), learning.nom_exige(state, b.needs, site.tribe_id), x + w - cx - 44), C.savoir, icon_key="savoir")
     yy = y + 64
     if not lay["compact"]:
         yy += 18 * len(theme.lines(s, b.text, "recit_petit", C.lin, (x + 14, yy), w - 28, 2, 18))
@@ -446,7 +446,7 @@ def _detail(r, state, site, band, lay, pick: str, ui) -> None:
         text = gain_here(state, site, pick, k)
         line = f"{k}. {text}"
         if need and need not in state.tribes[site.tribe_id].knowledge:
-            line += f" (il faut {learning.nom_exige(state, need)})"
+            line += f" (il faut {learning.nom_exige(state, need, site.tribe_id)})"
         theme.text(s, line, "mini_gras" if k in (n, n + 1) else "mini", col, (x + 14, yy), w - 28)
         yy += 18
     if top > 5 and n + 3 < top and yy + 18 <= bottom:

@@ -12,10 +12,10 @@ from src.kora import noms
 from src.kora.gestes import GESTES, GRANDEURS, SOURCES, USAGES
 
 PAYS = {
-    "fleuve": {"bois", "eau", "eau_vive", "rive", "terre", "herbe", "gibier", "argile", "sec", "aurochs", "sable", "sel"},
-    "steppe": {"herbe", "gibier", "vent", "chevaux", "chevres", "terre", "silex", "cuivre", "ocre"},
-    "cote": {"bois", "eau", "rive", "vent", "gibier", "terre", "obsidienne", "chevres", "sable", "argile", "sel"},
-    "partout": {"bois", "eau", "eau_vive", "rive", "terre", "herbe", "gibier", "argile", "sable", "sel", "vent", "chevaux", "chevres", "cuivre", "etain", "fer", "roche_noire", "rennes"},
+    "fleuve": {"voisins", "village", "bois", "eau", "eau_vive", "rive", "terre", "herbe", "gibier", "argile", "sec", "aurochs", "sable", "sel"},
+    "steppe": {"voisins", "village", "herbe", "gibier", "vent", "chevaux", "chevres", "terre", "silex", "cuivre", "ocre"},
+    "cote": {"voisins", "village", "bois", "eau", "rive", "vent", "gibier", "terre", "obsidienne", "chevres", "sable", "argile", "sel"},
+    "partout": {"voisins", "village", "bois", "eau", "eau_vive", "rive", "terre", "herbe", "gibier", "argile", "sable", "sel", "vent", "chevaux", "chevres", "cuivre", "etain", "fer", "roche_noire", "rennes"},
 }
 MATS = {k: iv.matieres_de(p) for k, p in PAYS.items()}
 FAUTE = re.compile(r"\b(?:de|le|la|que|se) [aâàeéèêiîoôuûœ]|\b(?:du|au) [aâeéèêiîoôuœ]|\b[dl]'[^aâeéèêiîoôuœhy]|  |[{}|]|\b(?:de|à) les?\b|\bde des\b", re.I)

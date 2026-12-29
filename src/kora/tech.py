@@ -264,6 +264,8 @@ def era_of(tech: Tech) -> int:
 def age_of(tribe) -> int:
     """L'AGE d'un peuple (l'index dans ERAS) : celui de son savoir le plus
     avance (un seul savoir de l'age du bronze, et il y est entre)."""
+    if getattr(tribe, "savoir", None) is not None:
+        return systems.fn("arbre.age")(tribe)
     return max((era_of(TECHS[k]) for k in tribe.knowledge if k in TECHS), default=0)
 
 

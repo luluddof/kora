@@ -197,7 +197,7 @@ MOTS_USAGES = {
     "porter": ("transporte", "transporter", "de voyage", "sur les chemins", "pour les chemins"),
     "frapper": ("se bat", "se battre", "de guerre", "à la guerre", "pour la guerre"),
     "proteger": ("se défend", "se défendre", "de défense", "pour la défense", "pour la défense"),
-    "echanger": ("fait des échanges", "échanger", "de marché", "au marché", "pour le marché"),
+    "echanger": ("fait des échanges", "échanger", "d'échange", "pour l'échange", "pour l'échange"),
     "retenir": ("garde le savoir", "garder le savoir", "de mémoire", "pour le savoir", "pour le savoir"),
     "accorder": ("se met d'accord", "se mettre d'accord", "de l'assemblée", "à l'assemblée", "pour l'assemblée"),
     "croire": ("prie", "prier", "de prière", "pour la prière", "pour la prière"),
@@ -247,10 +247,10 @@ TETES = {
         "solder": ("mp", "Gardes nourris par tous", "Gardes nourris"), "voter": ("f", "Garde voulue par tous", "Garde de tous"),
     },
     "echanger": {
-        "jurer": ("m", "Troc sur parole"), "chanter": ("m", "Marché avec chants"), "festoyer": ("m", "Festin de marché"), "donner_betes": ("mp", "Échange de bêtes"),
-        "rassembler": ("f", "Place du marché"), "garder_feu": ("m", "Feu du marché"), "ranger": ("mp", "Marchands par groupes", "Marchands groupés"), "part_due": ("f", "Taxe du marché"),
-        "peser": ("m", "Paiement en métal pesé"), "tirer_sort": ("m", "Marché à tour de rôle"), "loi": ("f", "Loi du marché"),
-        "adopter": ("mp", "Parents chez les voisins"), "juger": ("mp", "Juges du marché"), "heriter": ("fp", "Familles de marchands"), "sacrer": ("m", "Marché sacré"),
+        "jurer": ("m", "Troc sur parole"), "chanter": ("m", "Troc avec chants"), "festoyer": ("m", "Festin d'échange"), "donner_betes": ("mp", "Échange de bêtes"),
+        "rassembler": ("f", "Place du marché"), "garder_feu": ("m", "Feu des échanges"), "ranger": ("mp", "Marchands par groupes", "Marchands groupés"), "part_due": ("f", "Part due sur les échanges", "Taxe sur l'échange"),
+        "peser": ("m", "Paiement en métal pesé"), "tirer_sort": ("mp", "Échanges à tour de rôle"), "loi": ("f", "Loi des échanges"),
+        "adopter": ("mp", "Parents chez les voisins"), "juger": ("mp", "Juges des échanges"), "heriter": ("fp", "Familles de marchands"), "sacrer": ("mp", "Échanges sacrés"),
         "confrerie": ("f", "Confrérie de marchands"), "solder": ("mp", "Marchands du chef"), "voter": ("mp", "Prix fixés ensemble"),
         "reciter": ("mp", "Messages par cœur"), "marquer": ("fp", "Marques de marchand"), "peindre": ("fp", "Enseignes peintes"), "cordelettes": ("fp", "Dettes en nœuds"),
         "feux": ("mp", "Signaux aux marchands"), "guetter_ciel": ("fp", "Foires à date fixe"), "compter": ("mp", "Comptes de marchand"), "sceller": ("m", "Sceau de marchand"),
@@ -273,7 +273,7 @@ TETES = {
         "jurer": ("m", "Serment sacré"), "chanter": ("mp", "Chants sacrés"), "festoyer": ("m", "Festin sacré"), "donner_betes": ("f", "Offrande de bêtes"),
         "rassembler": ("f", "Place de prière"), "garder_feu": ("m", "Feu sacré"), "ranger": ("m", "Chef des prêtres"), "part_due": ("f", "Offrande obligatoire", "Offrande due"),
         "peser": ("f", "Offrande de métal pesé"), "tirer_sort": ("mp", "Prêtres à tour de rôle"), "loi": ("f", "Loi sacrée"),
-        "adopter": ("mp", "Ancêtres communs"), "juger": ("m", "Jugement sacré"), "heriter": ("f", "Lignée de prêtres"), "sacrer": ("m", "Grand prêtre"), "confrerie": ("f", "Confrérie de prière"),
+        "adopter": ("m", "Culte ouvert à l'étranger", "Culte ouvert"), "juger": ("m", "Jugement sacré"), "heriter": ("f", "Lignée de prêtres"), "sacrer": ("m", "Grand prêtre"), "confrerie": ("f", "Confrérie de prière"),
         "solder": ("mp", "Prêtres nourris par tous", "Prêtres nourris"), "voter": ("fp", "Fêtes voulues par tous", "Fêtes de tous"),
         "pieux": ("m", "Cercle de pieux sacré"), "fosse": ("m", "Fossé sacré"), "terre_crue": ("m", "Autel de terre"), "dresser": ("fp", "Pierres sacrées"),
         "charpente": ("m", "Temple de bois"), "briques": ("m", "Temple de briques"), "ajuster": ("m", "Temple de pierre"), "vouter": ("m", "Temple à voûte"),
@@ -369,8 +369,10 @@ FACONS = {
 FACONS.update({
     ("croire", "bete", "monter"): "Cavaliers sacrés", ("labourer", "piece", "emmancher"): "Houe à manche", ("labourer", "force", "*bras"): "Labour à bras", ("labourer", "force", "lever"): "Bâton à fouir", ("labourer", "force", "corvee"): "Labour en corvée",
     ("fouler", "force", "*bras"): "Feutre foulé à bras", ("fouler", "force", "corvee"): "Feutre foulé en corvée", ("batir", "force", "*bras"): "Chantier à bras", ("batir", "force", "lever"): "Chantier aux leviers",
-    ("batir", "force", "corvee"): "Chantier en corvée", ("echanger", "charroi", "aplanir"): "Routes du marché", ("proteger", "flot", "barrer"): "Douves derrière une digue",
+    ("batir", "force", "corvee"): "Chantier en corvée", ("echanger", "charroi", "aplanir"): "Routes d'échange", ("proteger", "flot", "barrer"): "Douves derrière une digue",
     ("frapper", "signe", "feux"): "Signaux de guerre", ("proteger", "signe", "feux"): "Signaux d'alarme", ("chasser", "signe", "feux"): "Signaux de chasse", ("porter", "signe", "feux"): "Signaux sur les chemins",
+    ("affourager", "pousse", "reposer"): "Bêtes sur le champ au repos", ("affourager", "pousse", "arroser"): "Foin du pré arrosé",
+    ("affourager", "pousse", "fumer_terre"): "Foin du pré engraissé", ("affourager", "pousse", "labourer"): "Paille des champs",
     ("elever", "accord", "donner_betes"): "Bergers payés en bêtes", ("elever", "accord", "solder"): "Bergers payés en vivres", ("elever", "accord", "heriter"): "Familles de bergers",
     ("elever", "accord", "confrerie"): "Confrérie de bergers", ("frapper", "accord", "solder"): "Guerriers nourris par tous", ("frapper", "accord", "heriter"): "Familles de guerriers",
     ("frapper", "accord", "confrerie"): "Confréries de guerriers", ("frapper", "accord", "sacrer"): "Guerre au nom du ciel", ("frapper", "accord", "adopter"): "Frères de guerre",
@@ -379,15 +381,15 @@ FACONS.update({
 })
 # LE NOM D'UNE PLACE, dit comme on parle : {(hote, sorte): tournure} ; {Nom} et {nom} : le moyen, au pluriel le plus souvent.
 NOM_PLACE = {
-    ("fumer_terre", "bete"): "Champ fumé par des {nom}", ("chasser", "bete"): "Chasse avec des {nom}", ("parquer", "ouvrage"): "Enclos à {nom}", ("pecher", "nage"): "Pêche sur des {nom}",
+    ("fumer_terre", "bete"): "Champ engraissé par des {nom}", ("chasser", "bete"): "Chasse avec des {nom}", ("parquer", "ouvrage"): "Enclos à {nom}", ("pecher", "nage"): "Pêche sur des {nom}",
     ("croire", "bete"): "Sacrifice de {nom}", ("greer", "toile"): "Voile en {nom}", ("croire", "ouvrage"): "{Nom} du lieu sacré", ("croire", "toile"): "{Nom} du lieu sacré", ("croire", "chaud"): "{Nom} du lieu sacré",
     ("secher", "ouvrage"): "{Nom} du séchoir", ("accorder", "ouvrage"): "{Nom} de l'assemblée", ("garder", "ouvrage"): "{Nom} des réserves", ("garder", "chaud"): "{Nom} au fumoir", ("batir", "chaud"): "{Nom} dans la maison",
     ("fouler", "bete"): "Feutre foulé par des {nom}", ("fouler", "force"): "Feutre roulé par des {nom}", ("batir", "force"): "Chantier avec des {nom}",
-    ("proteger", "elan"): "Défense aux {nom}", ("guetter_ciel", "ouvrage"): "{Nom} face au ciel", ("porter", "ouvrage"): "{Nom} au relais", ("labourer", "piece"): "Houe à {nom}", ("pecher", "piece"): "Harpons à {nom}",
+    ("proteger", "elan"): "Défense aux {nom}", ("guetter_ciel", "ouvrage"): "{Nom} face au ciel", ("porter", "ouvrage"): "{Nom} au relais", ("labourer", "piece"): "Houe à {nom}", ("pecher", "piece"): "Poisson ouvert aux {nom}",
     ("bouillir", "vase"): "Cuisine en {nom}", ("ecorcher", "piece"): "Peaux raclées aux {nom}", ("vetir", "peau"): "Couvertures de {nom}", ("accorder", "piece"): "{Nom} en cadeau", ("garder_feu", "ouvrage"): "{Nom} du feu gardé",
     ("charbon", "piece"): "Bois coupé aux {nom}", ("cailler", "vase"): "Fromage dans des {nom}", ("elever", "piece"): "Tonte aux {nom}", ("part_due", "vivres"): "Impôt payé en {nom}", ("monter", "peau"): "Selles de {nom}",
     ("proteger", "peau"): "Cuirasses de {nom}", ("frapper", "peau"): "Boucliers de {nom}", ("retenir", "ouvrage"): "École à {nom}", ("coque", "piece"): "Pirogue creusée aux {nom}", ("pieux", "piece"): "Pieux taillés aux {nom}",
-    ("feux", "ouvrage"): "Signaux du haut des {nom}", ("echanger", "nage"): "Marchands sur des {nom}", ("echanger", "charroi"): "Marchands avec des {nom}", ("echanger", "toile"): "{Nom} au marché",
+    ("feux", "ouvrage"): "Signaux du haut des {nom}", ("echanger", "nage"): "Marchands sur des {nom}", ("echanger", "charroi"): "Marchands avec des {nom}", ("echanger", "toile"): "{Nom} à échanger",
     ("fosse", "piece"): "Fossé creusé aux {nom}", ("monter_eau", "vase"): "Eau montée dans des {nom}", ("enfouir", "vase"): "Fosses à {nom}", ("garder", "vase"): "Vivres dans des {nom}", ("enfouir", "piece"): "Fosses creusées aux {nom}",
     ("elever", "charroi"): "{Nom} des bergers", ("charpente", "piece"): "Charpente taillée aux {nom}", ("chasser", "fil"): "Pièges à {nom}", ("chasser", "vase"): "{Nom} de cueillette", ("apprivoiser", "fil"): "{Nom} pour attraper les petits",
 }
@@ -410,7 +412,7 @@ assert not {l for l, _q in NOM_PLACE} - set(MOTS) - set(MOTS_USAGES) and not (se
 COMMENT = {
     "jurer": "après avoir prêté serment", "chanter": "en chantant ensemble", "festoyer": "après un festin", "donner_betes": "en se donnant des bêtes", "rassembler": "en se réunissant sur la place",
     "garder_feu": "autour d'un feu toujours allumé", "ranger": "par groupes avec un chef", "part_due": "grâce à la part que chacun doit", "peser": "en payant au poids du métal",
-    "tirer_sort": "en commandant à tour de rôle", "loi": "selon une même loi", "adopter": "en faisant de l'étranger un parent", "juger": "en écoutant le conseil des anciens",
+    "tirer_sort": "en commandant à tour de rôle", "loi": "selon une même loi", "adopter": "en se traitant comme des parents", "juger": "en écoutant le conseil des anciens",
     "heriter": "avec une charge qui passe de parent à enfant", "sacrer": "derrière un chef qui parle au nom du ciel", "confrerie": "entre gens du même métier",
     "solder": "en nourrissant ceux qui servent", "voter": "en décidant tous ensemble",
 }
@@ -430,13 +432,13 @@ TOURNURES = {
     ("affourager", "pousse"): ("Foin {du}", "On nourrit les bêtes avec le foin {d_un}"), ("fumer_terre", "bete"): ("", "On laisse {un} sur le champ pour nourrir la terre"),
     ("rouler", "tour"): ("", "On met la charge sur des roues, au lieu de la traîner"), ("batir", "chaud"): ("{Nom} pour la maison", "On chauffe la maison avec {un}"),
     ("porter", "ouvrage"): ("", "On protège les chemins avec {un}"), ("retenir", "ouvrage"): ("", "On abrite le savoir derrière {un}"), ("croire", "nage"): ("", "On va prier sur l'eau avec {un}"),
-    ("croire", "bete"): ("", "On amène {un} à la prière"), ("frapper", "nage"): ("", "On va se battre sur l'eau avec {un}"), ("pecher", "nage"): ("", "On pêche loin de la rive avec {un}"),
-    ("frapper", "charroi"): ("", "On va à la guerre avec {un}"), ("echanger", "charroi"): ("", "On va au marché avec {un}"), ("echanger", "nage"): ("", "On va au marché par l'eau avec {un}"),
-    ("frapper", "peau"): ("", "On se protège des coups avec {un}"), ("chasser", "vase"): ("", "On rapporte la cueillette dans {un}"), ("echanger", "vase"): ("", "On porte les biens au marché dans {un}"),
+    ("croire", "bete"): ("", "On amène {un} à la prière"), ("chasser", "bete"): ("", "On s'approche du gibier derrière {un}, qui rapporte ensuite la viande"), ("frapper", "nage"): ("", "On va se battre sur l'eau avec {un}"), ("pecher", "nage"): ("", "On pêche loin de la rive avec {un}"), ("pecher", "piece"): ("", "On ouvre et on vide le poisson avec {un}"),
+    ("frapper", "charroi"): ("", "On va à la guerre avec {un}"), ("echanger", "charroi"): ("", "On va échanger au loin avec {un}"), ("echanger", "nage"): ("", "On va échanger par l'eau avec {un}"),
+    ("frapper", "peau"): ("", "On se protège des coups avec {un}"), ("chasser", "vase"): ("", "On rapporte la cueillette dans {un}"), ("echanger", "vase"): ("", "On porte les biens à échanger dans {un}"),
     ("croire", "vase"): ("", "On apporte les offrandes dans {un}"), ("cultiver", "charroi"): ("", "On rentre la récolte avec {un}"), ("elever", "charroi"): ("", "On suit les troupeaux avec {un}"),
     ("accorder", "piece"): ("", "On offre {un} pour sceller l'accord"), ("echanger", "metal"): ("", "On échange aussi {un}"), ("frapper", "signe"): ("", "On donne les ordres au combat grâce à {un}"),
     ("chasser", "signe"): ("", "On prépare la chasse grâce à {un}"), ("pecher", "signe"): ("", "On choisit où pêcher grâce à {un}"), ("proteger", "signe"): ("", "On prépare la défense grâce à {un}"),
-    ("accorder", "signe"): ("", "On garde la trace des accords grâce à {un}"), ("echanger", "signe"): ("", "On sait qui doit quoi au marché grâce à {un}"), ("ranger", "bete"): ("", "Chaque chef mène son groupe avec {un}"),
+    ("accorder", "signe"): ("", "On garde la trace des accords grâce à {un}"), ("echanger", "signe"): ("", "On sait qui doit quoi grâce à {un}"), ("ranger", "bete"): ("", "Chaque chef mène son groupe avec {un}"),
     ("croire", "toile"): ("", "On pare le lieu de prière avec {un}"), ("echanger", "toile"): ("", "On échange aussi {un}"), ("croire", "chaud"): ("", "On prie devant {un}"), ("elever", "piece"): ("", "On garde les bêtes avec {un} à la main"),
     ("parquer", "ouvrage"): ("", "On ferme l'enclos avec {un}"), ("engranger", "signe"): ("", "On sait ce que le grenier contient grâce à {un}"), ("garder", "ouvrage"): ("", "On met les vivres à l'abri derrière {un}"),
     ("garder", "signe"): ("", "On sait ce que l'on a en réserve grâce à {un}"), ("batir", "charroi"): ("", "On amène les matériaux avec {un}"), ("proteger", "peau"): ("", "On se couvre avec {un} pour se défendre"),
@@ -866,7 +868,9 @@ def _ouvre(x):
 
 
 def technique(t: Technique, s=None, matieres=None) -> str:
-    """LE NOM D'UNE TECHNIQUE, 30 caracteres au plus : « Charrue à bœufs et fumier »."""
+    """LE NOM D'UNE TECHNIQUE, 30 caracteres au plus : « Charrue à bœufs et fumier » ; celui de sa naissance, si elle en a un (arbre.nommer)."""
+    if t.nom:
+        return t.nom
     t = _ouvre(t)
     ch = t.chaine
     noms, g, dit = _tete(t.usage, ch, s, matieres)
@@ -941,7 +945,9 @@ def distingue(techniques: list, s=None, matieres=None) -> list:
         if len(lot) < 2:
             continue
         # La plus pratiquee garde le nom tout court ; les autres disent ce qui les en separe.
-        lot = sorted(lot, key=lambda i: (-techniques[i].part, techniques[i].n, i))
+        lot = sorted(lot, key=lambda i: (not techniques[i].nom, -techniques[i].part, techniques[i].n, i))
+        if techniques[lot[0]].nom:  # ceux qui ont deja leur nom de naissance le gardent
+            lot = [lot[0]] + [i for i in lot[1:] if not techniques[i].nom]
         nu = techniques[lot[0]]
         for i in lot[1:]:
             t = techniques[i]
@@ -988,7 +994,9 @@ def _moyen(f: Facon, mat) -> tuple:
 
 
 def facon(f: Facon, matieres=None) -> str:
-    """LE NOM D'UNE FACON, 36 caracteres au plus : « Bœufs attelés à la charrue »."""
+    """LE NOM D'UNE FACON, 36 caracteres au plus : « Bœufs attelés à la charrue » ; celui de sa naissance, si elle en a un."""
+    if f.nom:
+        return f.nom
     f = _ouvre(f)
     noms, meme = _moyen(f, matieres)
     bout = f.chaine[-1]
@@ -1108,6 +1116,8 @@ def generation(x: Generation) -> str:
 
 def effet(x, matieres=None) -> str:
     """Une phrase : ce que les gens font autrement."""
+    if getattr(x, "dit", ""):
+        return x.dit
     if isinstance(x, Generation):
         return _TRAITS[x.trait][2].rstrip(".")
     if isinstance(x, Specialite):
