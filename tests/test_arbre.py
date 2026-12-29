@@ -83,9 +83,9 @@ def test_le_conseil_se_calcule_et_se_tient():
     fait = 0
     while "sedentarite" not in t.savoir.tenus and not arbre.sait_faire(t.savoir, "sedentarite") and fait < 2 * ans * arbre.AN + arbre.AN:
         s = iv.copie(t.savoir)
-        vise = arbre.direction_de(st, t, ans=fait / arbre.AN)
+        vise = arbre.direction_de(st, t, dans=fait / arbre.AN)
         s.direction = {k: (1 - arbre.HABITUDE) * s.direction.get(k, vise[k]) + arbre.HABITUDE * vise[k] for k in arbre.USAGES}
-        arbre._tenir_la_barre(s, u, arbre.date_de(st))
+        arbre._tenir_la_barre(s, u)
         iv.pratiquer(s, arbre.contexte(st, t, s.direction))
         t.savoir = s
         fait += 1
@@ -536,14 +536,21 @@ def test_une_direction_tenue_pese_de_plus_en_plus():
     """Onze ans a encourager les champs : 7 % des efforts (le cinquieme joueur neuf, 2026-12-29 : « ma direction ne marque pas l'arbre »)."""
     st, t = _nomade_qui_seme()
     t.encourage = "cultiver"
-    parts = [arbre.direction_de(st, t, ans=a)["cultiver"] for a in (0.0, 2.0, 4.0, arbre.TENU_ANS, 30.0)]
+    parts = [arbre.direction_de(st, t, dans=a)["cultiver"] for a in (0.0, 2.0, 4.0, arbre.TENU_ANS, 30.0)]
     assert parts[0] < parts[1] < parts[2] < parts[3] == parts[4]
     assert parts[3] > parts[0] + 0.06
-    arbre._tenir_la_barre(t.savoir, "cultiver", arbre.date_de(st) - 3 * arbre.AN)
-    assert abs(arbre.depuis_quand(st, t) - 3.0) < 0.01
+    for _ in range(3 * arbre.AN):
+        arbre._vouloir(t.savoir, "cultiver")
+    assert abs(arbre.tenu_de(t) - 3.0) < 0.01 and arbre.direction_de(st, t)["cultiver"] > parts[1]
+    # Suivre six mois un autre conseil coute six mois, pas trois ans (le sixieme joueur neuf).
+    for _ in range(arbre.AN // 2):
+        arbre._vouloir(t.savoir, "elever")
+    assert abs(t.savoir.voulu["cultiver"] - 2.5) < 0.05 and abs(t.savoir.voulu["elever"] - 0.5) < 0.01
     t.encourage = "elever"
-    assert arbre.depuis_quand(st, t) == 0.0, "changer d'avis recommence"
-    assert arbre.direction_de(st, t)["elever"] < parts[3]
+    assert arbre.direction_de(st, t)["cultiver"] > arbre.direction_de(st, t, dans=3.0)["cultiver"], "l'ancienne direction s'efface peu a peu"
+    for _ in range(3 * arbre.AN):
+        arbre._vouloir(t.savoir, "")
+    assert t.savoir.voulu == {}
 
 
 def test_un_geste_que_l_on_attendait_se_dit():

@@ -495,6 +495,7 @@ class Horizon:
     monte: str = ""  # ce qui fait avancer ce qui manque, en une phrase
     marque: str = ""  # ce que le JEU ouvrira (« Les accords commerciaux ») : l'ancien savoir qui le tient ; "" : un geste de l'arbre
     ouvert: int = 0  # c'est fait : l'annee ou le jeu l'a ouvert (0 : pas encore)
+    pret: bool = False  # tout y est : il ne manque que l'idee (inventer._devenus_possibles)
 
 
 def horizon(state, tribe_id: int, combien: int = 5) -> list:
@@ -512,17 +513,19 @@ def _horizon(state, tribe, combien: int) -> list:
     gr = iv.grandeurs(s)
     bouts = iv.bouts_de(s, c)
     connus = [state.tribes[t] for t in diplo.contacts_of(state, tribe.id) if t in state.tribes and state.tribes[t].savoir is not None]
-    out = []
+    lot = []
     for l, g in GESTES.items():
-        ou_vont: list = []
-        if s.maitrise.get(l, 0.0) > 0.05 or not any(q in bouts for q in g.prend):
+        if s.maitrise.get(l, 0.0) > 0.05 or l in s.juges or not any(q in bouts for q in g.prend):
             continue
         dur = [(v - gr[k], k, v) for k, v in g.veut.items() if gr[k] < v]
         non, monte = iv.sans(l, c), ""
-        if not dur and not non or len(dur) > 1 or iv.convient(l, c.vie) < 0.8 or any(x >= 0.5 and c.vie.get(k, 0.0) < 0.0 for k, x in PENCHANTS.get(l, {}).items()):
+        pret = s.prets.get(l, 0) > 0 and iv.peut(s, c, gr, l)
+        if not pret and (not dur and not non or len(dur) > 1) or iv.convient(l, c.vie) < 0.8 or any(x >= 0.5 and c.vie.get(k, 0.0) < 0.0 for k, x in PENCHANTS.get(l, {}).items()):
             continue  # (« la catapulte approche », chez 83 paysans en paix)
         chez = sorted(o.name for o in connus if o.savoir.maitrise.get(l, 0.0) > 0.6)
-        if non.startswith("matiere:"):
+        if pret:
+            manque, a, mene = PRET, 1.0, []
+        elif non.startswith("matiere:"):
             if dur:
                 continue
             mat = [nom for nom, (props, _ou) in MATIERES.items() if props.get(g.mat, 0.0) >= 0.8]
@@ -544,24 +547,32 @@ def _horizon(state, tribe, combien: int) -> list:
                 deja = _chez_vous(state, tribe, [fait], metier=u)
                 manque, mene = f"{ENCORE}{deja}" if deja else f"savoir faire : {noms.geste(fait)}", [y_mener(u, ans)]
             else:
-                pas = [m for m, x in sorted(GESTES.items(), key=lambda e: -e[1].donne.get(k, 0.0)) if x.donne.get(k, 0.0) >= v and iv.peut(s, c, gr, m) and s.maitrise.get(m, 0.0) <= 0.05]
-                pas = [(m, qui) for m in pas if (qui := iv.a_qui(s, c, m))]
-                if not pas:
-                    continue
-                m, qui = pas[0]
-                manque, a, mene = f"{DABORD}{noms.geste(m)}", 0.0, [f"encourager : {_minuscule(USAGES[qui[0][1]].nom)}"]
-        ou_vont = iv.a_qui(s, c, l)
-        if not ou_vont:
-            continue
-        metier = ou_vont[0][1]
-        out.append((-(a if a else 0.7 if manque.startswith(DABORD) else 0.55 + 0.1 * bool(chez)) - 0.25 * g.gain * iv.convient(l, c.vie), l, Horizon(noms.geste(l), USAGES[metier].nom, manque, a, mene, chez, monte)))
+                manque, a, mene = DABORD, 0.0, []
+        lot.append((-(1.5 if pret else a if a else 0.7 if manque == DABORD else 0.55 + 0.1 * bool(chez)) - 0.25 * g.gain * iv.convient(l, c.vie), l, manque, a, mene, chez, monte, dur))
     # Ceux que l'on vient d'apprendre, un an durant, en tete.
-    for l, date in s.ouverts:
-        if l in GESTES and s.maitrise.get(l, 0.0) > 0.0 and arbre.date_de(state) - date < arbre.AN:
-            u = s.appris.get(l, "")
-            out.append((-9.0 - date / 1e6, l, Horizon(noms.geste(l), USAGES[u].nom if u in USAGES else "", "", 1.0, [], [], GESTES[l].dit, ouvert=arbre.an_de(state, date))))
-    out.sort(key=lambda e: e[:2])
-    return [h for _v, _l, h in out[:combien]]
+    out = [Horizon(noms.geste(l), USAGES[s.appris[l]].nom if s.appris.get(l) in USAGES else "", "", 1.0, [], [], GESTES[l].dit, ouvert=arbre.an_de(state, date))
+           for l, date in reversed(s.ouverts) if l in GESTES and s.maitrise.get(l, 0.0) > 0.0 and arbre.date_de(state) - date < arbre.AN]
+    # ON N'ANNONCE QUE CE QUI SERVIRAIT, juge par la regle meme (inventer.ou_sert) : le jour ou c'est possible, on l'essaie, et cela reste.
+    for _v, l, manque, a, mene, chez, monte, dur in sorted(lot, key=lambda e: e[:2]):
+        if len(out) >= combien:
+            break
+        g = GESTES[l]
+        ici = c if not g.mat or g.mat in c.matieres else c._replace(matieres={**c.matieres, g.mat: (1.0, "")})
+        sert = iv.ou_sert(s, ici, l, bouts)
+        if not sert:
+            continue
+        u = sert[0].usage
+        if manque == PRET:
+            mene = ["vos gens vont l'essayer (quelques mois)" if s.direction.get(u, 0.0) >= iv.UN_METIER else y_mener(u, 0.5)]
+        elif manque == DABORD:
+            _e, k, v = dur[0]
+            pas = [m for m, x in sorted(GESTES.items(), key=lambda e: -e[1].donne.get(k, 0.0)) if x.donne.get(k, 0.0) >= v and iv.peut(s, c, gr, m) and s.maitrise.get(m, 0.0) <= 0.05]
+            m, ou = next(((m, ou) for m in pas[:4] if (ou := iv.ou_sert(s, c, m, bouts))), ("", None))
+            if not m:
+                continue
+            manque, mene = f"{DABORD}{noms.geste(m)}", [f"encourager : {_minuscule(USAGES[ou[0].usage].nom)}"]
+        out.append(Horizon(noms.geste(l), USAGES[u].nom, manque, a, mene, chez, monte, pret=manque == PRET))
+    return out[:combien]
 
 
 def prochains(state, tribe_id: int, combien: int = 2) -> list:
@@ -820,6 +831,7 @@ def _gestes_mots(g) -> str:
 
 ENCORE = "faire encore mieux : "
 REPRENDRE = "reprendre : "  # ce peuple l'a fait, et l'a laisse
+PRET = "tout est prêt : l'idée peut venir"
 DABORD = "inventer d'abord : "
 
 

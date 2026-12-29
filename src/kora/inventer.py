@@ -35,6 +35,10 @@ UN_METIER, PRESQUE, BIENTOT = 0.08, 0.25, 52  # refusee de peu (a tant pres), el
 APPRIS = 104  # quatre ans
 REPOS = 130  # ce que l'on vient de laisser ne revient pas avant cinq ans (un champ engraisse, repris treize fois en 44 ans)
 AIDE = 4.0  # une aide rend de moins en moins : sans cela les aides s'aident en rond et les nombres partent a l'infini (le critique, 2026-12-29)
+# CE QUI DEVIENT POSSIBLE S'ESSAIE (le sixieme joueur neuf, 2026-12-29 : « j'ai suivi le conseil jusqu'a 100 %, et rien n'est venu »). Mesure : sur 304 gestes
+# annonces et devenus possibles, 18 % etaient sus un an apres, 26 % trois ans apres. ESSAYE : la chance par quinzaine, dans un grand metier (trois mois) ;
+# TENIR : ce qui a ete possible le reste, meme si l'on fait un peu moins bien ; REJUGE : quinzaines avant de juger de nouveau ; BOUTS : on regarde ce que l'on fait le plus.
+ESSAYE, TENIR, REJUGE, BOUTS = 0.16, 0.90, 130, 10
 ESSAIS = 8.0  # idees essayees par quinzaine, pour un peuple de 150
 PROMET = 1.0  # a quel point on juge un geste neuf sur ce qu'il donnera (0 : sur le premier essai ; 1 : sur la main que ce metier aura)
 PLEIN = 2.0  # la maitrise a partir de laquelle un geste donne toute sa grandeur
@@ -226,7 +230,10 @@ class Savoir:
     coutume: dict = field(default_factory=dict)  # {penchant: -1 a 1} : la vie que l'on mene depuis des annees
     semes: list = field(default_factory=list)  # les savoirs recus d'ailleurs, deja mis dans les mains
     ouverts: tuple = ()  # ((ancien savoir, la date ou ses mains l'ont ouvert), ...) : les douze derniers
-    vise: tuple = ()  # (le metier que le chef encourage, combien de savoirs avait ce peuple ce jour-la, les gestes de chaque jour depuis, la date de ce jour-la) : arbre._tenir_la_barre
+    vise: tuple = ()  # (le metier que le chef encourage, combien de savoirs avait ce peuple ce jour-la, les gestes de chaque jour depuis) : arbre._tenir_la_barre
+    voulu: dict = field(default_factory=dict)  # {metier: combien d'annees le chef l'a encourage ; elles s'effacent comme elles sont venues} (arbre.TENU)
+    prets: dict = field(default_factory=dict)  # {geste que personne ne fait encore: la date ou il est devenu possible}
+    juges: dict = field(default_factory=dict)  # {geste: la date ou on l'a essaye, sans suite}
     tenus: list = field(default_factory=list)  # les anciens savoirs dont les mains ont deja tenu tous les gestes (arbre.marquer) : cela ne se defait pas
 
 
@@ -366,14 +373,14 @@ def sans(l: str, c: Contexte) -> str:
     return ""
 
 
-def manque(l: str, c: Contexte, gr: dict) -> str:
+def manque(l: str, c: Contexte, gr: dict, marge: float = 1.0) -> str:
     """Pourquoi ce geste est impossible ici ("" : il ne l'est pas)."""
     non = sans(l, c)
     if non:
         return non
     for m in _MORCEAUX.get(l, (l,)):
         for g, v in GESTES[m].veut.items():
-            if gr[g] < v:
+            if gr[g] < marge * v:
                 return "grandeur:" + g
     return ""
 
@@ -394,7 +401,7 @@ def droit(ch: tuple) -> bool:
 
 def peut(s: Savoir, c: Contexte, gr: dict, l: str) -> bool:
     """Un geste que l'on fait deja n'a plus de seuil ; la terre, elle, peut toujours dire non."""
-    return not (sans(l, c) if s.maitrise.get(l, 0.0) > 0.3 else manque(l, c, gr))
+    return not (sans(l, c) if s.maitrise.get(l, 0.0) > 0.3 else manque(l, c, gr, TENIR if s.prets.get(l, 0) > 0 else 1.0))
 
 
 def tient(s: Savoir, c: Contexte, gr: dict, ch: tuple) -> bool:
@@ -723,6 +730,13 @@ def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list
         got = _idee(s, c, gr, rng, t, etabli, par[u], date)
         if got:
             faits.append(got)
+    # CE QUI DEVIENT POSSIBLE S'ESSAIE.
+    etabli = etabli or Etabli(s, c, gr)
+    for l in _devenus_possibles(s, etabli, date):
+        if rng.random() < elan * ESSAYE:
+            got = _essaie(s, c, gr, rng, l, etabli, par, date)
+            if got:
+                faits.append(got)
     # REFAIRE : un geste bien connu passe a la generation suivante.
     if rng.random() < elan * REFAIRE * (min(c.gens, 5000.0) / 150.0) ** 0.6:
         got = _refaire(s, c, rng, par, date)
@@ -980,6 +994,76 @@ def _idee(s, c, gr, rng, t: Technique, e: Etabli, lot, date):
     return got and _moyen(s, c, gr, t, hote, h, q, f, got, date, e)
 
 
+def _devenus_possibles(s: Savoir, e: Etabli, date: int) -> list:
+    """Les gestes que personne ne fait encore, possibles depuis peu, et que l'on n'a pas encore juges. (Le premier jour, tout l'est deja : rien de neuf.)"""
+    neufs = [l for l in e.ok if l in GESTES and s.maitrise.get(l, 0.0) <= 0.05]
+    deja = 0 if not s.prets else date
+    s.prets = {l: s.prets.get(l, deja) for l in neufs}
+    s.juges = {l: d for l, d in s.juges.items() if date - d < REJUGE and s.maitrise.get(l, 0.0) <= 0.05}
+    return [l for l, d in s.prets.items() if d > 0 and l not in s.juges]
+
+
+class Place(NamedTuple):
+    """Ou un geste servirait, et ce que l'on y gagnerait."""
+
+    gain: float
+    usage: str
+    hote: str  # "" : une nouvelle facon de faire ce metier
+    sorte: str
+    chaine: tuple
+    venu: str
+    t: object  # la facon de faire d'ou l'on part
+
+
+def ou_sert(s: Savoir, c: Contexte, l: str, bouts: dict | None = None) -> list:
+    """OU CE GESTE SERVIRAIT CHEZ EUX, le mieux d'abord, jugee par la regle meme (_filiere, _moyen) : sur ce qu'ils font le plus, et dans leurs metiers.
+    Rien ne dit ici s'il est deja possible : c'est aussi ce que « Ce qui approche » promet (arbre_lu)."""
+    x, out = GESTES[l], []
+    bouts = bouts_de(s, c) if bouts is None else bouts
+    chaines = []
+    for q in x.prend:
+        lot = sorted(((h, b, u) for b, (h, u) in bouts.get(q, {}).items() if l not in plat(b) and len(b) <= LONG), key=lambda e: (-e[0], e[1]))[:BOUTS]
+        chaines += [(ordonne(b + (l,)), u) for _h, b, u in lot if droit(b + (l,))]
+    if not chaines:
+        return []
+    for u in USAGES:
+        part = c.direction.get(u, 0.0)
+        siennes = [t for t in s.techniques if t.usage == u and not t.morte]
+        if part <= 0.0 or not siennes:
+            continue
+        t = max(siennes, key=lambda t: (t.part, -t.n))
+        poids = part ** 0.5
+        if x.rend in USAGES[u].prend:
+            mieux = max(valeur(s, c, u, y.chaine) for y in siennes)
+            out += [Place(poids * g, u, "", x.rend, ch, venu, t) for ch, venu in chaines if not set(plat(ch)) & PAS_POUR.get(u, _RIEN) and (g := valeur(s, c, u, ch) - mieux) > SEUIL]
+        for hote in (u, *plat(t.chaine)[1:]):
+            p = HOTES[hote].get(x.rend, 0.0)
+            f = s.facons.get(hote, {}).get(x.rend)
+            if not p or f and f.part < 1.0:
+                continue
+            h = p * (c.bras(u) if hote == u else s.mains.get(hote, 0.0))
+            mieux = p * niveau(s, c, f.chaine) - peine(s, f.chaine[1:], h) if f else 0.0
+            for ch, venu in chaines:
+                if hote not in plat(ch) and _sert(hote, x.rend, ch) and (g := p * niveau(s, c, ch, h) - peine(s, ch[1:], h) - mieux) > SEUIL:
+                    out.append(Place(poids * g, u, hote, x.rend, ch, venu, t))
+    return sorted(out, key=lambda e: (-e.gain, e.usage, e.hote, e.chaine))
+
+
+def _essaie(s, c, gr, rng, l: str, e: Etabli, par: dict, date: int):
+    """QUELQU'UN L'ESSAIE, la ou cela servirait le plus ; plus tot dans un grand metier. S'il n'y gagne rien, c'est juge (Savoir.juges)."""
+    lot = ou_sert(s, c, l, e.bouts)
+    if lot and rng.random() > c.direction.get(lot[0].usage, 0.0) / UN_METIER:
+        return None  # pas encore : peu de gens y travaillent
+    for x in lot[:4]:
+        got = (x.chaine, "naissance", l, x.venu)
+        fait = _moyen(s, c, gr, x.t, x.hote, s.mains.get(x.hote, 0.0) if x.hote in GESTES else c.bras(x.usage), x.sorte, s.facons.get(x.hote, {}).get(x.sorte), got, date, e) if x.hote else (
+            _filiere(s, c, gr, rng, x.t, got, par[x.usage], date, e) if x.usage in par else None)
+        if fait:
+            return fait
+    s.juges[l] = date
+    return None
+
+
 def _partage(s: Savoir, vieux: tuple, neuf: tuple) -> None:
     """CE QUE L'ON FAIT MIEUX ICI SE FAIT MIEUX PARTOUT : le meme debut change d'un coup dans toutes les chaines qui s'en servent."""
     a, b = vieux, neuf
@@ -1208,7 +1292,7 @@ def copie(s: Savoir) -> Savoir:
     out = _double(s)
     out.techniques = [_double(t) for t in s.techniques]
     out.facons = {h: {q: _double(f) for q, f in lot.items()} for h, lot in s.facons.items()}
-    for nom in ("maitrise", "mains", "apport", "appris", "vues", "direction", "avant", "rend", "hier", "acquis", "coutume"):
+    for nom in ("maitrise", "mains", "apport", "appris", "vues", "direction", "avant", "rend", "hier", "acquis", "coutume", "voulu", "prets", "juges"):
         setattr(out, nom, dict(getattr(s, nom)))
     out.passees, out.semes, out.tenus = list(s.passees), list(s.semes), list(s.tenus)
     out.specialites = dict(s.specialites)
@@ -1231,7 +1315,7 @@ _T = ("n", "usage", "chaine", "parent", "ne", "d_ou", "quoi", "venu", "part", "p
 _F = ("n", "hote", "sorte", "chaine", "avant", "usage", "ne", "d_ou", "quoi", "venu", "part", "gen", "fin", "effet", "nom", "dit", "ici")
 _R = ("n", "geste", "gen", "trait", "usage", "ne", "sur", "d_ou", "effet")
 _S = ("n", "geste", "usage", "ne", "sur", "d_ou", "effet")
-_D = ("maitrise", "mains", "apport", "appris", "direction", "avant", "rend", "hier", "acquis", "coutume")
+_D = ("maitrise", "mains", "apport", "appris", "direction", "avant", "rend", "hier", "acquis", "coutume", "voulu", "prets", "juges")
 
 
 def _rang(x, noms) -> list:
@@ -1270,8 +1354,9 @@ def de_json(d: dict | None) -> Savoir | None:
     s.maitrise = {l: x for l, x in s.maitrise.items() if existe(l)}
     s.mains = {l: x for l, x in s.mains.items() if existe(l)}
     s.apport = {l: x for l, x in s.apport.items() if existe(l)}
+    s.prets, s.juges = ({l: x for l, x in d.items() if l in GESTES} for d in (s.prets, s.juges))
     s.suivant, s.semes, s.vues = int(d.get("suivant", 1)), list(d.get("semes", [])), {int(k): int(v) for k, v in d.get("vues", [])}
-    s.tenus, s.vise = list(d.get("tenus", [])), tuple(tuple(x) if isinstance(x, list) else x for x in d.get("vise", ()))
+    s.tenus, s.vise = list(d.get("tenus", [])), tuple(tuple(x) if isinstance(x, list) else x for x in d.get("vise", ()))[:3]
     s.ouverts = tuple(tuple(x) for x in d.get("ouverts", ()))
     s.techniques = [t for t in (_fiche(Technique, t_, x) for x in d.get("techniques", [])) if _connue(t)]
     s.passees = [f for f in (_fiche(Facon, f_, x) for x in d.get("passees", [])) if _connue(f)]

@@ -1066,7 +1066,7 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
             out["bulles"].append(((10, y - 3, mid - 14, pas), [(nom, C.bon, "petit_gras"), (f"{'Ouvert' if e.marque else 'Appris'} l'an {e.ouvert}.", C.cendre, "petit"), *((x[:1].upper() + x[1:], C.lin, "petit") for x in e.monte.split(" ; ")[:3])]))
             continue
         if e.a:
-            theme.bar(surf, (c1, y + 6, 44, 8), e.a, C.savoir)
+            theme.bar(surf, (c1, y + 6, 44, 8), e.a, C.bon if e.pret else C.savoir)
             _ecrit(surf, mini, f"{round(100 * e.a)} %", C.lin, c1 + 50, y)
         manque = e.manque.replace("il faut : ", "")
         # « Faire encore mieux : Pêche en barque d... » (coupe) : le nom d'abord, quand la place manque.
@@ -1387,12 +1387,13 @@ def bulle_metier(m, eux: bool = False) -> list:
     return out
 
 
-def bulle_feu(m, ans: float = 0.0) -> list:
+def bulle_feu(m, ans: float = 0.0, laisse: str = "") -> list:
+    """ans : combien d'annees ce metier a ete encourage (elles s'effacent au meme pas). laisse : celui que l'on n'encouragerait plus."""
     if m.encourage:
         depuis = f", depuis {round(ans)} an{'s' if round(ans) > 1 else ''}" if ans >= 1.0 else ""
-        suite = "Vos gens s'y sont mis pour de bon : on ne peut pas les y pousser plus." if ans >= arbre.TENU_ANS else f"Plus vous tenez cette direction, plus ils s'y mettent : au plus fort dans {max(1, round(arbre.TENU_ANS - ans))} an{'s' if round(arbre.TENU_ANS - ans) > 1 else ''}."
+        suite = "Vos gens s'y sont mis pour de bon : on ne peut pas les y pousser plus." if ans >= arbre.TENU_ANS - 0.1 else f"Plus vous tenez cette direction, plus ils s'y mettent : au plus fort dans {max(1, round(arbre.TENU_ANS - ans))} an{'s' if round(arbre.TENU_ANS - ans) > 1 else ''}."
         return [(f"Vous encouragez : {_petit(m.nom)}{depuis}", C.braise, "petit_gras"), (suite, C.lin, "mini"), ("Clic : ne plus encourager.", C.cendre, "mini")]
-    return [(f"Encourager : {_petit(m.nom)}", C.os, "petit_gras"), ("Vos gens s'y appliquent peu à peu davantage, un peu moins ailleurs : on y invente plus, et il rend plus.", C.lin, "mini"), ("Un seul métier à la fois ; tenir la même direction des années compte de plus en plus.", C.cendre, "mini")]
+    return [(f"Encourager : {_petit(m.nom)}", C.os, "petit_gras"), ("Vos gens s'y appliquent peu à peu davantage, un peu moins ailleurs : on y invente plus, et il rend plus.", C.lin, "mini"), (f"À la place de : {laisse}. Ce que ces années ont donné s'effacera peu à peu, au même pas." if laisse else "Un seul métier à la fois ; tenir la même direction des années compte de plus en plus.", C.cendre, "mini")]
 
 
 def _page(r, state, lay, vue, pick) -> dict:
@@ -1643,7 +1644,7 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> dict:
     sw, sh = screen.get_size()
     rail = ((sw - layout.TAB_W - 8, 0, layout.TAB_W + 8, sh),)
     if feu:
-        theme.tooltip(screen, bulle_feu(metiers[feu], arbre.depuis_quand(state, state.tribes[state.viewer])), mx + 16, my + 18, 340, avoid=lay["feux"][feu])
+        theme.tooltip(screen, bulle_feu(metiers[feu], arbre.tenu_de(state.tribes[state.viewer], feu), next((_petit(m.nom) for m in vue.metiers if m.encourage and m.id != feu), "")), mx + 16, my + 18, 340, avoid=lay["feux"][feu])
     elif vise == n != 0 and coche(lay, mx, my) is None:
         pass  # sa fiche est ouverte, dessous
     elif vise:
