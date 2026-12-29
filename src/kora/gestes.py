@@ -312,8 +312,9 @@ PAS_POUR = {"pecher": {"collet", "trappe", "brandon", "contrepoids", "fronder", 
             "echanger": {"feux", "lire_eau"}, "garder": {"souffler", "roche_noire"},  # la fumee ne tient pas les comptes ; le soufflet ne va qu'aux feux de metier ; la colle
             # d'un arc a corne ne tient pas dans l'eau (il etait la facon principale de pecher : le joueur neuf, 2026-12-29) ; un filet n'habille pas
             "contrepoids": {"vouter", "briques", "fosse", "terre_crue", "ajuster", "dresser"}, "mesurer": {"fosse"}, "labourer": {"treuil"}, "fosse": {"loi"}}
-# CE QUI NE SERT A CELA QU'AVEC CECI : a la guerre, une bete porte, tire ou se monte.
-SEULEMENT = {("frapper", "bete"): {"monter", "atteler", "bater"}}
+# CE QUI NE SERT A CELA QU'AVEC CECI : a la guerre, une bete porte, tire ou se monte ; sur les chemins, seule une bete apprivoisee porte (« Pour
+# transporter, on suit les troupeaux, puis on les garde en enclos » : le huitieme joueur neuf).
+SEULEMENT = {("frapper", "bete"): {"monter", "atteler", "bater"}, ("porter", "bete"): {"apprivoiser", "monter", "atteler", "bater"}}
 # CE QUI NE REMPLIT PAS CETTE PLACE, s'il est le DERNIER geste (ce que l'on tient a la fin) : on ne gere pas un grenier en lisant le ciel.
 # Une regle par famille (2026-12-29 : le joueur neuf lisait « Paniers pour fondre le metal », « Enclos a charpentes », « Moulin a eau sous le chariot »).
 PAS_AU_BOUT: dict = {}
