@@ -275,3 +275,28 @@ LE SIXIEME JOUEUR NEUF (21 h ; le meme depart de l'an 7 vers la mer puis vers le
     ou naissent les inventions  1,92 ; 1,74 apres                    10 ; 10 apres
   LAISSE : des noms datent (« ... de l'an 12 ») ; une tente comptee comme defense ; « Memoire des jugements » qui sert aux champs ; les armes des voisins qui doublent en deux ans dans une
     vieille partie (vu une fois, pas reverifie).
+
+LE SEPTIEME JOUEUR NEUF (22 h ; une partie neuve, de l'an 1 a l'an 13, la peche puis les champs puis les croyances ; il ne connait pas le code)
+  SON VERDICT : « C'est un vrai systeme, pas une liste. » Surpris par la pirogue nee du radeau et par l'arbre des Arsen (chef conquerant, +103 % de force, lui +44 %). Deux decisions changees :
+    les champs l'an 8, les croyances l'an 11. Il demandait d'abord : ne rien effacer de l'arbre sans le dire, et une vraie fiche pour chaque annonce.
+  LA DIRECTION SE VOIT VITE : la peche passe de 10 a 21 % des efforts en 18 semaines, premiere l'an 3 ; ses vivres de +2 a +43 % en trois ans. PUIS ELLE PLAFONNE (+56 % l'an 8), sans un mot.
+  CE QUI A CHANGE
+    AVANT DE CHOISIR, la bulle de la flamme dit ce que ce metier attend (« En vue ici : la pirogue, et rien n'y manque ») ou qu'il plafonne (arbre_lu.en_vue). Ce que l'on encourage a toujours
+      sa suite en tete de liste, meme de loin (LOIN = 0,35), et ce qui la retient. Une direction plafonne pour de vrai : ce qui la relance vient d'un autre metier, d'une autre terre, d'un voisin.
+    UN CLIC SUR UNE ANNONCE OUVRE SA FICHE (inventer.ce_serait, arbre_lu.a_venir) : ce que ce serait, ce qu'il faut, ce que cela changerait. Une annonce dont le metier ne gagne rien ne se
+      montre plus. Une ligne verte ouvre l'invention qui l'a donnee. Ce que l'on a essaye en vain tient sur une ligne, toujours la.
+    CE QUE L'ARBRE A MONTRE Y RESTE, dix ans apres l'abandon (il cherchait l'arc, la fronde et le filet). Un moyen garde la branche ou il est ne (Facon.sur).
+    « UNE IDEE NEUVE » plante dans l'arbre un geste a leur portee (arbre.idee, arbre.enseigner) ; avant, elle poussait l'ancienne liste, et proposait le chariot l'an 3.
+    CE QUI EST DEPASSE NE SERT PLUS DE DEPART (inventer._DEPASSE, pieces) : plus de « Courants appris en radeau » chez des pecheurs en pirogue, ni de radeau lie sur une pirogue.
+    LA RAISON D'UNE NAISSANCE NOMME CE QUI S'EST AJOUTE (« Un geste de plus : le balancier », « Ce travail se faisait sans corde ni lien ») ; la meme phrase servait partout.
+    Echap ferme la fiche, pas l'ecran ; « Revenir a la liste » aussi.
+  L'ARBRE TIENT-IL PAROLE ? Quatre parties, six ans, en suivant ses conseils : 46 choses annoncees, 38 apprises, 3 essayees sans suite, 5 encore en attente (la laine absente des terres en est une).
+    Mais c'est parfois long : sur 22 conseils suivis, 4 ont demande un an et demi ou plus, et un (les pilotis) n'est pas venu en deux ans.
+  MESURE (tools/essai_directions.py ; la meme partie, douze ans, cinq directions, TROIS hasards, 15 parties ; 859d25c, puis 13c04de) :
+    les gestes sus              1,31 fois le hasard ; 1,34 apres     la partie la plus proche a la meme direction : 8 fois sur 15 ; 13 apres
+    les nombres du jeu          1,90 ; 1,69                          14 ; 14
+    ou naissent les inventions  1,27 ; 1,32                          8 ; 10
+    La mesure sur deux hasards etait trop belle ou trop dure selon le tirage : trois au moins.
+  L'ALLURE N'A PAS CHANGE (trois mondes neufs, l'an 21, c2e0eec) : 22, 22 et 21 savoirs au milieu des peuples ; 4 100 a 4 800 personnes.
+  LAISSE : a l'an 11, la vue entiere cache les noms de la plupart des inventions (la molette les montre, et l'ecran le dit) ; le javelot a crochet met sept ans a passer de la chasse aux armes ;
+    « Un camp de plus » recule sans dire pourquoi ; un conseil peut changer de metier en route.

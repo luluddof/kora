@@ -553,7 +553,7 @@ def test_une_direction_tenue_pese_de_plus_en_plus():
         arbre._vouloir(t.savoir, "elever")
     assert abs(t.savoir.voulu["cultiver"] - 2.5) < 0.05 and abs(t.savoir.voulu["elever"] - 0.5) < 0.01
     t.encourage = "elever"
-    assert arbre.direction_de(st, t)["cultiver"] > arbre.direction_de(st, t, dans=3.0)["cultiver"], "l'ancienne direction s'efface peu a peu"
+    assert arbre.direction_de(st, t)["cultiver"] > arbre.direction_de(st, t, dans=3.0)["cultiver"], "l'ancienne direction s'efface doucement"
     for _ in range(3 * arbre.AN):
         arbre._vouloir(t.savoir, "")
     assert t.savoir.voulu == {}
@@ -617,7 +617,7 @@ def test_chacun_cherche_a_manger_la_ou_il_est():
         assert ("pecher" in d) == arbre.pres_de_l_eau(st, b)
         assert d.get("cultiver", 0.0) > 0.0 and sum(d.values()) < 1.0
     lot[0].village = True
-    assert "cultiver" not in arbre.dehors(st, lot[0]), "un village a ses champs, comptes ailleurs"
+    assert "cultiver" not in arbre.dehors(st, lot[0]), "les champs du village se comptent ailleurs"
 
 
 def test_les_betes_et_les_semis_nourrissent_aussi_les_bandes():

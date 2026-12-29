@@ -178,6 +178,7 @@ class Facon:
     nom: str = ""  # SON NOM DE NAISSANCE, et sa phrase (arbre.nommer) : le passe ne change pas quand les betes ou les gens changent
     dit: str = ""
     ici: str = ""  # POURQUOI CHEZ EUX, le jour de sa naissance : « chevaux +mobile » (la matiere rare, le genre de vie)
+    sur: int = 0  # n de la technique ou elle est nee : le passe ne change pas de branche (le septieme joueur neuf : « Prières devant le feu » en a change)
 
 
 @dataclass
@@ -1279,7 +1280,7 @@ def _moyen(s, c, gr, t: Technique, hote: str, h: float, q: str, f: Facon | None,
             _retient(s, (hote, q, ch), date - max(0, int(attend) - BIENTOT))
         return None
     _pose(s, ex, t.usage, date)
-    x = Facon(_n(s), hote, q, ch, f.chaine if f else (), t.usage, date, d_ou if f else "place", quoi, venu if venu != t.usage else "", gen=f.gen + 1 if f else 1)
+    x = Facon(_n(s), hote, q, ch, f.chaine if f else (), t.usage, date, d_ou if f else "place", quoi, venu if venu != t.usage else "", gen=f.gen + 1 if f else 1, sur=t.n)
     if f:
         f.fin = date
         s.passees.append(f)
@@ -1374,7 +1375,7 @@ def elague(s: Savoir) -> None:
 # Une invention se sauve en rang, sans repeter ses mots ; la sauvegarde dit UNE fois l'ordre de ces mots (« champs ») : une version qui en ajoute ou en
 # retire un relit les vieilles parties. (2026-12-29 : un champ retire, et tout l'arbre du monde disparaissait sans un mot.)
 _T = ("n", "usage", "chaine", "parent", "ne", "d_ou", "quoi", "venu", "part", "pic", "gen", "morte", "jouet", "effet", "nom", "dit", "ici")
-_F = ("n", "hote", "sorte", "chaine", "avant", "usage", "ne", "d_ou", "quoi", "venu", "part", "gen", "fin", "effet", "nom", "dit", "ici")
+_F = ("n", "hote", "sorte", "chaine", "avant", "usage", "ne", "d_ou", "quoi", "venu", "part", "gen", "fin", "effet", "nom", "dit", "ici", "sur")
 _R = ("n", "geste", "gen", "trait", "usage", "ne", "sur", "d_ou", "effet")
 _S = ("n", "geste", "usage", "ne", "sur", "d_ou", "effet")
 _D = ("maitrise", "mains", "apport", "appris", "direction", "avant", "rend", "hier", "acquis", "coutume", "voulu", "prets", "juges")

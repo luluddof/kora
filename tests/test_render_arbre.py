@@ -1,5 +1,6 @@
 """L'ecran Savoirs quand l'arbre pousse tout seul (src/kora/render_arbre.py) : il se lit a tous les ages, chaque invention se clique,
 aucun texte n'en couvre un autre, son seul ordre est « encourager », et l'ancien ecran reste quand l'arbre est eteint."""
+import copy
 import dataclasses
 import os
 from types import SimpleNamespace
@@ -9,8 +10,8 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 import pytest
 
-from src.kora import app, arbre, arbre_lu, commands, fenetres, learning, objectifs, partie, partie_carte, planets, render_arbre, sim, tech, theme
-from src.kora.gestes import USAGES
+from src.kora import app, arbre, arbre_lu, commands, fenetres, inventer as iv, learning, objectifs, partie, partie_carte, planets, render_arbre, sim, tech, theme
+from src.kora.gestes import GESTES, USAGES
 from src.kora.layout import side_hit
 from src.kora.render import Renderer
 from src.kora.theme import C
@@ -467,3 +468,18 @@ def test_chaque_ligne_de_ce_qui_approche_ouvre_sa_fiche(agee, pose):
         r, _lay = pose(agee, pick=k)
         assert any(x.startswith("noeud:") for x in r.side_hits["items"]) or not e.avant
     pose(agee, pick="geste:tailler")  # deja su : la liste revient, sans erreur
+
+
+def test_une_ligne_verte_s_ouvre_aussi(agee, pose):
+    """« Une ligne verte n'ouvre rien » (le septieme joueur neuf) : ce que l'on vient d'apprendre mene a l'invention qui l'a donne."""
+    st = copy.deepcopy(agee)
+    t = st.tribes[1]
+    t.savoir = iv.copie(t.savoir)
+    vue = arbre_lu.lire(st, 1)
+    x = next((x for x in t.savoir.techniques if x.quoi in GESTES and x.n in vue.une and t.savoir.maitrise.get(x.quoi, 0.0) > 0.0), None)
+    if x is None:
+        return  # le premier jour, rien n'est encore ne
+    t.savoir.ouverts = ((x.quoi, arbre.date_de(st)),)
+    render_arbre.forget()
+    r, _lay = pose(st)
+    assert any(k.startswith("noeud:") for k in r.side_hits["items"])

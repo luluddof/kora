@@ -333,6 +333,8 @@ def _suivi(lot: list, f) -> float:
 
 def _porte(s, f) -> int:
     """La technique qui se sert du geste que cette facon aide."""
+    if f.sur:
+        return f.sur
     lot = [t for t in s.techniques if t.usage == f.usage and t.ne <= f.ne and (f.hote in iv.pieces(t.chaine) or f.hote == t.usage)]
     # Celle que l'on faisait encore ce jour-la d'abord : un moyen ne pousse pas sur une branche morte.
     if lot:
@@ -586,10 +588,15 @@ def en_vue(state, tribe_id: int, metier: str):
     return next((e for e in lot if e.metier == USAGES[metier].nom and not e.ouvert and not e.essaye), None)
 
 
+def _nee_de(s, l: str):
+    """L'invention qui a mis ce geste dans leurs mains (None : elle n'est plus la)."""
+    return next((x for x in [*s.techniques, *(f for h in s.facons.values() for f in h.values()), *s.passees] if x.quoi == l), None)
+
+
 def _dit_appris(s, l: str, c) -> str:
     """« Le salage : on sale » ne disait rien : la phrase de l'invention qu'il a donnee."""
-    x = next((x for x in [*s.techniques, *(f for h in s.facons.values() for f in h.values())] if x.quoi == l and not getattr(x, "morte", 0) and not getattr(x, "fin", 0)), None)
-    return noms.effet(x, c.matieres) if x is not None else GESTES[l].dit
+    x = _nee_de(s, l)
+    return noms.effet(x, c.matieres) if x is not None else noms.fait(l)
 
 
 def _horizon(state, tribe, combien: int, vers: str | None = None) -> list:
@@ -644,7 +651,7 @@ def _horizon(state, tribe, combien: int, vers: str | None = None) -> list:
                 manque, a, mene = DABORD, 0.0, []
         lot.append((-(1.5 if pret else a if a else 0.8 if manque == SUFFIT else 0.7 if manque == DABORD else 0.55 + 0.1 * bool(chez)) - 0.25 * g.gain * iv.convient(l, c.vie), l, manque, a, mene, chez, monte, dur))
     # Ceux que l'on vient d'apprendre, un an durant, en tete.
-    out = [Horizon(noms.geste(l), USAGES[s.appris[l]].nom if s.appris.get(l) in USAGES else "", "", 1.0, [], [], _dit_appris(s, l, c), ouvert=arbre.an_de(state, date))
+    out = [Horizon(noms.geste(l), USAGES[s.appris[l]].nom if s.appris.get(l) in USAGES else "", "", 1.0, [], [], _dit_appris(s, l, c), ouvert=arbre.an_de(state, date), avant=getattr(_nee_de(s, l), "n", 0))
            for l, date in reversed(s.ouverts) if l in GESTES and s.maitrise.get(l, 0.0) > 0.0 and arbre.date_de(state) - date < arbre.AN]
     # ON N'ANNONCE QUE CE QUI SERVIRAIT, juge par la regle meme (inventer.ou_sert) : le jour ou c'est possible, on l'essaie, et cela reste. Et CE QUI VA DANS LE
     # SENS DU PEUPLE d'abord : ce qu'il encourage, puis ses grands metiers (le sixieme joueur neuf : trois ans de champs, et le barrage a poissons en tete).

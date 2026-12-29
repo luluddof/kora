@@ -663,7 +663,7 @@ def _noeud(surf, nd, x: float, y: float, r: float, fond, vif: bool = False, muet
     x, y, col = int(round(x)), int(round(y)), TRAIT[nd.etat] if not vif else C.os
     if muet:
         ri, mort = max(2, int(round(r))), nd.etat == "abandonnee"
-        col = _lerp(fond, C.os, 0.3 if mort else 0.72)
+        col = _lerp(fond, C.os, 0.3) if mort else (206, 170, 112)  # gris, il ressemblait a une chose abandonnee (le septieme joueur neuf)
         if nd.genre == "filiere":
             pygame.gfxdraw.filled_circle(surf, x, y, ri + 1, fond)
             pygame.gfxdraw.aacircle(surf, x, y, ri, col)
@@ -1049,7 +1049,7 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     combien = max(3, (h - 34) // pas)
     # Ce que le JEU va ouvrir d'abord (le commerce, un village...) : deux lignes au plus, un clic dit tout ce qu'il y faut.
     # Deux reussites au plus (« quatre lignes vertes du passé sur cinq : je n'ai plus de choix à faire », le septieme joueur neuf).
-    faits, jeu = [], []
+    faits, jeu, une = [], [], getattr(arbre_lu.lire(state, me), "une", {})
     for e in arbre_lu.prochains(state, me, 6):
         (faits if e.ouvert else jeu).append(e)
     # Pas cinq fois la meme chose : deux au plus a qui il manque la meme chose, puis le reste.
@@ -1083,6 +1083,10 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
             _ecrit(surf, gras, "C'est ouvert" if e.marque else "C'est appris", C.bon, c1, y, c2 + 20 - c1)
             _ecrit(surf, mini, e.monte.split(" ; ")[0], C.lin, c2 + 24, y, mid - c2 - 32, bulles=out["bulles"])
             out["bulles"].append(((10, y - 3, mid - 14, pas), [(nom, C.bon, "petit_gras"), (f"{'Ouvert' if e.marque else 'Appris'} l'an {e.ouvert}.", C.cendre, "petit"), *((x[:1].upper() + x[1:], C.lin, "petit") for x in e.monte.split(" ; ")[:3])]))
+            # Une ligne verte s'ouvre aussi (le septieme joueur neuf : « elle n'ouvre rien ») : ce qui l'a donnee.
+            ou = f"tech:{e.marque}" if e.marque else f"noeud:{n}" if (n := une.get(e.avant, 0)) else ""
+            if ou:
+                out["liens"].append(((10, y - 3, mid - 14, pas), ou))
             continue
         if e.a:
             theme.bar(surf, (c1, y + 6, 44, 8), e.a, C.bon if e.pret else C.savoir)
@@ -1282,6 +1286,9 @@ def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict, de: int | None =
                 _ecrit(surf, mini, f"{nom} : un peu {'mieux' if pct > 0 else 'moins bien'}, trop peu encore pour compter", C.lin, x, y, lw, bulles=bul)
             bul.append(((x, y, lw, 18), [(f"{nom} : {pct:+d} % quand tous s'y seront mis".replace("-", "−"), C.os, "petit_gras"),
                                          (f"Dans le jeu : {mot} {val}" if val else "Dans le jeu : encore trop peu pour se voir", C.lin, "mini")]))
+            y += 18
+        if nd.part < 0.6 and y + 18 <= h - 24:  # la bulle seule le disait : le gain se lisait comme deja la (le septieme joueur neuf)
+            _ecrit(surf, mini, "Quand tous ceux du métier s'y seront mis.", C.cendre, x, y, lw, bulles=bul)
             y += 18
     elif nd.quand <= 0:
         # Ce qui etait la au premier jour : rien a comparer, mais ce que son metier donne.

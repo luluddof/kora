@@ -280,7 +280,8 @@ def test_ce_qui_devient_possible_s_essaie_et_reste():
     for g in (1, 2, 3):
         s, c, _f = vie(list(TERRES)[0], list(PLUS)[g % 3], g, ans=8)
         for l, date in s.prets.items():
-            if 0 < date < 8 * AN - 3 * AN and l not in s.juges and s.maitrise.get(l, 0.0) <= 0.05:
+            # (Juge il y a REJUGE quinzaines, il se rejuge ces jours-ci : son tour vient.)
+            if max(0, 8 * AN - iv.REJUGE) < date < 8 * AN - 3 * AN and l not in s.juges and s.maitrise.get(l, 0.0) <= 0.05:
                 assert iv.ou_sert(s, c, l), "ce qui ne sert nulle part est juge"
         vus["juge"] += len(s.juges)
         vus["essaye"] += sum(d_ou == "naissance" for d_ou in (t.d_ou for t in s.techniques + s.passees))

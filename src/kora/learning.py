@@ -223,7 +223,7 @@ def _cond_progress(state, tribe, cond: Cond, eased: bool = False) -> tuple[int, 
         n = len(chiefdom.vassals_of(state, tribe.id))
         return n, cond.need, f"{_plural(cond.need, 'tributaire')}"
     if kind == "kin_villages":
-        return chiefdom.kin_villages(state, tribe.id), cond.need, f"{_plural(cond.need, 'village frère')} (de votre civilisation, ou tributaire)"
+        return chiefdom.kin_villages(state, tribe.id), cond.need, f"{_plural(cond.need, 'village frère')} ou tributaire{'s' if cond.need > 1 else ''}"
     if kind == "tame":
         # Un evenement (le drapeau), ou le temps passe pres du gibier.
         flags = getattr(tribe, "flags", {}) or {}

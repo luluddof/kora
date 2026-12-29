@@ -2256,6 +2256,16 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
     - la carte des ressources : ocre, argile, aurochs et bois se ressemblent.
     Vu bon : la touche « ca cloche » de bout en bout, le tutoriel, la carte qui
     suit la souris, les Decisions, la fiche de fondation, l'ecran des bonus.
+    Trouves le meme soir par le SEPTIEME joueur neuf (une partie neuve, 13 ans) :
+    - la neige de l'hiver a des bords droits, comme des carreaux, sur la carte ;
+    - « Un clan veut son village : Aucun chemin ne mene au village », pour un clan
+      qui vient d'y passer a pied ;
+    - « Vous savez maintenant ce qu'il y a vers le soleil levant » : la fleche
+      montre un clan, pas la terre que l'on vient de voir ;
+    - le but du village recule (120 personnes, puis 140) ;
+    - « Risque : la crue. », sans dire quoi faire ;
+    - une douzaine de textes coupes dans les metiers du village et dans Peuples ;
+    - « Les nombres » : « 0 sur 5 connues », et six cartes montrees.
   Refuse (ne pas le reproposer sans raison neuve) :
   - signer l'exe (SignPath) ; la mini-carte de l'arbre ; l'eclairage de la
     chaine d'un savoir ; "dresser une pierre" ; une FIN de partie ("je ne

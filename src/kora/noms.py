@@ -580,7 +580,7 @@ TRACE = {
 _CIEL_CAP = "On suit les étoiles pour garder la bonne direction"
 RETENU = {  # {hote: (ce que l'on retient, {geste: son nom ici, ou (nom, phrase)})}
     "engranger": ("le grain", {"sceller": "Grenier scellé", "lentille": ("Grain trié à la loupe", "On trie les plus beaux grains sous une lentille de verre")}), "garder": ("les réserves", {"sceller": "Sceaux sur les jarres"}),
-    "part_due": ("la part de chacun", {"mesurer": ("Part de chacun mesurée", "On mesure la part de chacun toujours de la même façon"), "sceller": "Part de chacun en jarres scellées"}), "peser": ("les pesées", {"mesurer": ("Poids tous de même mesure", "On pèse avec des poids qui sont partout les mêmes"), "lentille": ("Métal pesé et vu à la loupe", "On regarde le métal de près avant de le peser")}),
+    "part_due": ("les parts dues", {"mesurer": ("Part de chacun mesurée", "On mesure la part de chacun toujours de la même façon"), "sceller": "Part de chacun en jarres scellées"}), "peser": ("les pesées", {"mesurer": ("Poids tous de même mesure", "On pèse avec des poids qui sont partout les mêmes"), "lentille": ("Métal pesé et vu à la loupe", "On regarde le métal de près avant de le peser")}),
     "echanger": ("les dettes", {"enfiler": ("Dettes payées en coquillages", "On paie ce que l'on doit avec des colliers de coquillages"), "peindre": ("Enseignes peintes de marchands", "Une enseigne peinte dit ce que chacun échange"), "sceller": "Marchandises sous sceau", "mesurer": ("Mesure des marchandises", "On mesure les marchandises toujours de la même façon"),
                                 "fil_parlant": ("Commandes par téléphone", "On commande les marchandises par téléphone"), "lentille": ("Marchandises vues à la loupe", "On regarde les marchandises de près avant d'échanger")}),
     "accorder": ("les promesses", {"fil_parlant": ("Accords par téléphone", "On se met d'accord de loin, par téléphone")}),
@@ -1411,6 +1411,11 @@ def _restes(m: list) -> list:
 def geste(l: str) -> str:
     """Le savoir-faire, avec son article : « le labour »."""
     return specialite(l).replace("Les m", "les m") if "+" in l else MOTS[l].savoir
+
+
+def fait(l: str) -> str:
+    """« On assemble une charpente » : le geste, en une phrase qui se tient seule (« On la dresse au-dessus de l'eau » : quoi ?)."""
+    return _haut(_on(_dit(MOTS[l].on, "m", None, (l,))))
 
 
 def grandeur(g: str) -> str:

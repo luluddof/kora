@@ -976,7 +976,7 @@ def _dire(state, tribe, s, faits, marques, sus=()) -> None:
     c = contexte(state, tribe)
     for l in sus:
         ou = next((x for _g, x in faits if l in iv.plat(getattr(x, "chaine", ()))), None)
-        note(state, LogKind.DECOUVERTE, f"Vos gens savent faire : {noms.geste(l)}{f' ({ou.nom[:1].lower() + ou.nom[1:]})' if ou is not None and ou.nom else ''}. {noms.effet(ou, c.matieres) if ou is not None and hasattr(ou, 'chaine') else GESTES[l].dit[:1].upper() + GESTES[l].dit[1:]}.", to=tribe.id)
+        note(state, LogKind.DECOUVERTE, f"Vos gens savent faire : {noms.geste(l)}{f' ({ou.nom[:1].lower() + ou.nom[1:]})' if ou is not None and ou.nom else ''}. {noms.effet(ou, c.matieres) if ou is not None and hasattr(ou, 'chaine') else noms.fait(l)}.", to=tribe.id)
     for genre, x in faits:
         if genre == "reine":
             note(state, LogKind.DECOUVERTE, f"{USAGES[x.usage].nom} : {noms.technique(x, s, c.matieres)} l'emporte. {noms.effet(x, c.matieres)}.", to=tribe.id)
