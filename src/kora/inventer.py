@@ -18,7 +18,7 @@ import zlib
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-from src.kora.gestes import APRES, CONTRE, GESTES, JAMAIS, MATIERES, NU, PAS_POUR, PENCHANTS, SOURCES, USAGES
+from src.kora.gestes import APRES, CONTRE, GESTES, JAMAIS, MATIERES, NU, PAS_POUR, PENCHANTS, SOURCES, USAGES, Geste
 
 LONG = 9  # gestes d'une chaine, au plus
 MONTE, OUBLIE = 0.05, 0.010  # par quinzaine : la maitrise suit les mains (vite a la hausse, lentement a la baisse)
@@ -38,8 +38,12 @@ PROMET = 1.0  # a quel point on juge un geste neuf sur ce qu'il donnera (0 : sur
 PLEIN = 2.0  # la maitrise a partir de laquelle un geste donne toute sa grandeur
 FOULE = 0.6  # un grand metier trouve plus que sa part (les idees se rencontrent) : part des mains x mains ** FOULE
 REFAIRE = 0.05  # generations nouvelles par quinzaine, pour un peuple de 150 (une ou deux par an)
+MUR = 1.6  # la maitrise qu'il faut aux deux gestes pour n'en faire qu'un
 MURE, PLUS_MURE = 1.3, 0.30  # la maitrise qu'il faut pour refaire un geste, et ce qu'il en faut de plus a chaque generation
 MIEUX, OUVRE = 0.13, 0.07  # ce qu'une generation ajoute a ce que le geste rend, et a la grandeur qu'il atteint
+SOUDER = 0.030  # specialites neuves par quinzaine, pour un peuple de 150 (moins d'une par an)
+SOUDE, HAUT, RARE = 0.55, 0.16, 0.8  # ce que vaut le tour de main, le cran de plus dans la grandeur atteinte, et le prix (des mains en plus)
+MORCEAUX = 5  # gestes d'une specialite, au plus
 SIMPLE = 0.80  # combien de mains il faut encore quand on l'a rendu plus simple a faire
 COPIE = 4.0  # les choses que l'on voit faire chez un voisin en deux semaines, si l'on vivait avec lui
 PASSE = 0.35  # ce qui passe de la qualite d'une chose a la suivante (de belles betes ne font pas une meilleure loi)
@@ -63,18 +67,45 @@ DUR = {l: max(0.0, max(x.veut.values(), default=0.0) - 1.0) for l, x in GESTES.i
 MONDE = {l: 2.0 ** (d / 1.6) for l, d in DUR.items()}  # combien de fois plus de mains
 HOTES = {**{g: x.places for g, x in GESTES.items()}, **{u: x.places for u, x in USAGES.items()}}
 assert len(HOTES) == len(GESTES) + len(USAGES)
-_PRENNENT: dict = {}
-_RENDENT: dict = {}
-for _g, _x in GESTES.items():
-    _RENDENT.setdefault(_x.rend, []).append(_g)
-    for _p in _x.prend:
-        _PRENNENT.setdefault(_p, []).append(_g)
-
-
 _REND = {**{g: x.sort for g, x in SOURCES.items()}, **{g: x.rend for g, x in GESTES.items()}}
-
-
 _RANG = {g: i for i, g in enumerate(GESTES)}
+
+# UNE SPECIALITE est un geste neuf, ne de deux gestes que l'on fait toujours l'un apres l'autre : son nom dit ses morceaux
+# (« charbon+souffler »), donc tout le reste s'en deduit et rien n'est a sauver. GESTES reste la liste ecrite ; _G y ajoute ce qui nait.
+_G: dict = dict(GESTES)
+_MORCEAUX: dict = {}
+
+
+def _forge(l: str) -> None:
+    """Range une specialite dans les tables (toujours la meme pour le meme nom)."""
+    m = tuple(l.split("+"))
+    a, b = GESTES[m[0]], GESTES[m[-1]]
+    _MORCEAUX[l] = m
+    _G[l] = Geste(a.prend, b.rend, 0.0, {}, {}, {}, "", ", ".join(GESTES[x].dit for x in m))
+    DUR[l] = max(DUR[x] for x in m) + RARE * (len(m) - 1)
+    MONDE[l] = 2.0 ** (DUR[l] / 1.6)
+    HOTES[l], _REND[l], _RANG[l] = {}, b.rend, _RANG[m[0]]
+
+
+def existe(l: str) -> bool:
+    if l not in _REND and "+" in l and all(x in GESTES for x in l.split("+")):
+        _forge(l)
+    return l in _REND
+
+
+_PLAT: dict = {}
+
+
+def plat(ch: tuple) -> tuple:
+    """La chaine, geste par geste : les specialites ouvertes."""
+    if not _MORCEAUX:
+        return ch
+    got = _PLAT.get(ch)
+    if got is None:
+        if len(_PLAT) > 40000:
+            _PLAT.clear()
+        got = _PLAT[ch] = tuple(x for l in ch for x in _MORCEAUX.get(l, (l,)))
+    return got
 
 
 def ordonne(ch: tuple) -> tuple:
@@ -151,6 +182,19 @@ class Generation:
 
 
 @dataclass
+class Specialite:
+    """UN GESTE NEUF, ne pendant la partie : des gens ne font plus que cela (inventer._souder)."""
+
+    n: int
+    geste: str  # « charbon+souffler »
+    usage: str
+    ne: int
+    sur: int = 0
+    d_ou: str = "mains"
+    effet: tuple = ()
+
+
+@dataclass
 class Savoir:
     techniques: list = field(default_factory=list)
     facons: dict = field(default_factory=dict)  # {hote: {sorte: Facon}}
@@ -167,6 +211,7 @@ class Savoir:
     rend: dict = field(default_factory=dict)
     acquis: dict = field(default_factory=dict)  # {metier: ce qu'il avait deja, dans une partie d'avant l'arbre}
     refaits: dict = field(default_factory=dict)  # {geste: [Generation, ...]}
+    specialites: dict = field(default_factory=dict)  # {geste neuf: Specialite}, dans l'ordre ou elles sont nees
     semes: list = field(default_factory=list)  # les savoirs recus d'ailleurs, deja mis dans les mains
 
 
@@ -238,12 +283,29 @@ def _brut(l: str, vie: dict) -> float:
     return max(0.15, 1.0 + VIE * sum(k * vie.get(p, 0.0) for p, k in x.items())) if x else 1.0
 
 
+_DONNE: dict = {}
+
+
+def _donne(l: str) -> dict:
+    """Jusqu'ou mene un geste. Une specialite va un cran plus loin que ses morceaux : c'est ce qui ouvre la suite."""
+    if l not in _MORCEAUX:
+        return GESTES[l].donne
+    got = _DONNE.get(l)
+    if got is None:
+        m = _MORCEAUX[l]
+        got = _DONNE[l] = {}
+        for x in m:
+            for g, v in GESTES[x].donne.items():
+                got[g] = max(got.get(g, 0.0), v * (1.0 + HAUT * (len(m) - 1)))
+    return got
+
+
 def grandeurs(s: Savoir) -> dict:
     """Jusqu'ou ce peuple va, grandeur par grandeur : ce que donnent les gestes qu'il tient vraiment."""
     out = dict(NU)
     for l, m in s.maitrise.items():
         k = 1.0 + OUVRE * sum(1.6 if x.trait == "precis" else 1.0 for x in s.refaits[l]) if l in s.refaits else 1.0
-        for g, v in GESTES[l].donne.items():
+        for g, v in _donne(l).items():
             v *= k * min(1.0, m / PLEIN)
             if v > out[g]:
                 out[g] = v
@@ -252,6 +314,8 @@ def grandeurs(s: Savoir) -> dict:
 
 def sans(l: str, c: Contexte) -> str:
     """Ce que la terre refuse a ce geste ("" : rien)."""
+    if l in _MORCEAUX:
+        return next((n for n in (sans(x, c) for x in _MORCEAUX[l]) if n), "")
     x = GESTES[l]
     if x.pays and x.pays not in c.pays:
         return "pays:" + x.pays
@@ -265,9 +329,10 @@ def manque(l: str, c: Contexte, gr: dict) -> str:
     non = sans(l, c)
     if non:
         return non
-    for g, v in GESTES[l].veut.items():
-        if gr[g] < v:
-            return "grandeur:" + g
+    for m in _MORCEAUX.get(l, (l,)):
+        for g, v in GESTES[m].veut.items():
+            if gr[g] < v:
+                return "grandeur:" + g
     return ""
 
 
@@ -280,7 +345,8 @@ def droit(ch: tuple) -> bool:
     if got is None:
         if len(_DROIT) > 40000:
             _DROIT.clear()
-        got = _DROIT[ch] = all((l not in APRES or any(x in APRES[l] for x in ch[:i])) and (l not in JAMAIS or not any(x in JAMAIS[l] for x in ch[:i])) for i, l in enumerate(ch))
+        cle, ch = ch, plat(ch)
+        got = _DROIT[cle] = len(set(ch)) == len(ch) and all((l not in APRES or any(x in APRES[l] for x in ch[:i])) and (l not in JAMAIS or not any(x in JAMAIS[l] for x in ch[:i])) for i, l in enumerate(ch))
     return got
 
 
@@ -309,6 +375,10 @@ def monde(s: Savoir, l: str) -> float:
 
 def _seul(s: Savoir, c: Contexte, l: str, h: float = 0.0) -> float:
     """Ce qu'ajoute un geste, places vides. Un geste neuf : la main d'un debutant (0,8), ou celle que h mains promettent d'avoir."""
+    if l in _MORCEAUX:  # le tour de main de ceux qui ne font plus que cela
+        n = len(_MORCEAUX[l])
+        m = max(s.maitrise.get(l, 0.0), 0.8, PROMET * min(3.0, math.log2(1.0 + h / (3.0 * MONDE[l]))))
+        return SOUDE * (n - 1) * sum(convient(x, c.vie) for x in _MORCEAUX[l]) / n * (0.35 + 0.65 * min(1.0, m / 3.0) + 0.08 * max(0.0, m - 3.0))
     x = GESTES[l]
     q = 1.0 if not x.mat else c.matieres[x.mat][0] if x.mat in c.matieres else 0.0
     m = max(s.maitrise.get(l, 0.0), 0.8, PROMET * min(3.0, math.log2(1.0 + h / (3.0 * monde(s, l)))))
@@ -321,11 +391,14 @@ def niveau(s: Savoir, c: Contexte, ch: tuple, h: float = 0.0) -> float:
     ap = s.apport
     v, sorte, lot = SOURCES[ch[0]].niveau, SOURCES[ch[0]].sort, []
     for l in ch[1:]:
-        x = ap[l] if l in ap else _seul(s, c, l, h)
-        if _REND[l] != sorte:
-            v, sorte, lot = 1.0 + PASSE * (v + _suite(lot) - 1.0), _REND[l], [x]
-        else:
-            lot.append(x)
+        for g in _MORCEAUX.get(l, (l,)):
+            x = ap[g] if g in ap else _seul(s, c, g, h)
+            if _REND[g] != sorte:
+                v, sorte, lot = 1.0 + PASSE * (v + _suite(lot) - 1.0), _REND[g], [x]
+            else:
+                lot.append(x)
+        if l in _MORCEAUX:
+            v += ap[l] if l in ap else _seul(s, c, l, h)
     return v + _suite(lot)
 
 
@@ -384,10 +457,11 @@ def _n(s: Savoir) -> int:
 
 
 def _apprend(s: Savoir, ch: tuple, usage: str) -> None:
-    for l in ch[1:]:
-        if s.maitrise.get(l, 0.0) <= 0.0:
-            s.maitrise[l] = 0.4
-            s.appris.setdefault(l, usage)
+    for x in ch[1:]:
+        for l in (x, *_MORCEAUX.get(x, ())):
+            if s.maitrise.get(l, 0.0) <= 0.0:
+                s.maitrise[l] = 0.4
+                s.appris.setdefault(l, usage)
 
 
 ORIGINE = {
@@ -428,14 +502,16 @@ def pratiquer(s: Savoir, c: Contexte) -> None:
     for t in s.techniques:
         if not t.morte:
             h = c.bras(t.usage) * t.part
-            for l in t.chaine[1:]:
-                mains[l] = mains.get(l, 0.0) + h
+            for x in t.chaine[1:]:
+                for l in (x, *_MORCEAUX.get(x, ())):
+                    mains[l] = mains.get(l, 0.0) + h
     for hote, lot in s.facons.items():
         h = s.mains.get(hote, 0.0) if hote in GESTES else c.bras(hote)
         for q, f in lot.items():
             for ch, p in ((f.chaine, f.part), (f.avant, 1.0 - f.part)):
-                for l in ch[1:]:
-                    mains[l] = mains.get(l, 0.0) + h * HOTES[hote][q] * p
+                for x in ch[1:]:
+                    for l in (x, *_MORCEAUX.get(x, ())):
+                        mains[l] = mains.get(l, 0.0) + h * HOTES[hote][q] * p
     s.mains = {l: mains[l] for l in sorted(mains)}
     for l, x in list(s.maitrise.items()):
         but = min(5.0, math.log2(1.0 + mains.get(l, 0.0) / (3.0 * monde(s, l))))
@@ -444,6 +520,8 @@ def pratiquer(s: Savoir, c: Contexte) -> None:
             del s.maitrise[l]
             s.facons.pop(l, None)
             s.refaits.pop(l, None)  # ce que l'on ne fait plus se perd, ses generations avec
+            if s.specialites.pop(l, None):
+                _defait(s, l)
     neuf = {l: _seul(s, c, l) + aide(s, c, l) for l in s.maitrise}
     s.apport = neuf
 
@@ -512,6 +590,11 @@ def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list
         got = _refaire(s, c, rng, par, date)
         if got:
             faits.append(got)
+    # UNE SPECIALITE NAIT : deux gestes que beaucoup font toujours l'un apres l'autre n'en font plus qu'un.
+    if rng.random() < elan * SOUDER * (min(c.gens, 5000.0) / 150.0) ** 0.6:
+        got = _souder(s, c, rng, par, date)
+        if got:
+            faits.append(got)
     # LE VOISIN : on copie ce dont on sait deja faire presque tout.
     for autre, force in c.voisins:
         vus = COPIE * force  # ce que l'on a l'occasion de voir faire en deux semaines
@@ -525,17 +608,17 @@ def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list
 
 def _ou(s: Savoir, par: dict, c: Contexte, l: str) -> tuple:
     """Ou ce geste sert le plus : (le n de la technique ou de la facon, le metier)."""
-    lot = [(c.bras(u) * t.part, t.n, u) for u, ts in par.items() for t, _v in ts if l in t.chaine]
+    lot = [(c.bras(u) * t.part, t.n, u) for u, ts in par.items() for t, _v in ts if l in t.chaine or l in plat(t.chaine)]
     for hote, fs in s.facons.items():
         h = s.mains.get(hote, 0.0) if hote in GESTES else c.bras(hote)
-        lot += [(h * HOTES[hote][q] * f.part, f.n, f.usage) for q, f in fs.items() if l in f.chaine]
+        lot += [(h * HOTES[hote][q] * f.part, f.n, f.usage) for q, f in fs.items() if l in f.chaine or l in plat(f.chaine)]
     return max(lot)[1:] if lot else (0, "")
 
 
 def _refaire(s: Savoir, c: Contexte, rng, par: dict, date: int, l: str = "", trait: str = "", d_ou: str = "mains"):
     """UNE GENERATION DE PLUS d'un geste que beaucoup de mains tiennent bien. Ce que l'on cherche a y gagner vient de la vie que l'on mene."""
     if not l:
-        lot = [((m - MURE - PLUS_MURE * len(s.refaits.get(g, ()))) * (1.0 + s.mains.get(g, 0.0)) ** 0.5, g) for g, m in s.maitrise.items()]
+        lot = [((m - MURE - PLUS_MURE * len(s.refaits.get(g, ()))) * (1.0 + s.mains.get(g, 0.0)) ** 0.5, g) for g, m in s.maitrise.items() if g not in _MORCEAUX]
         l = _tire(rng, [x for x in lot if x[0] > 0])
         if l is None:
             return None
@@ -550,6 +633,64 @@ def _refaire(s: Savoir, c: Contexte, rng, par: dict, date: int, l: str = "", tra
     if l in s.apport:
         s.apport[l] = _seul(s, c, l) + aide(s, c, l)
     return "refait", x
+
+
+def _souder(s: Savoir, c: Contexte, rng, par: dict, date: int):
+    """UN GESTE NEUF, que personne n'a ecrit : ces gens ne font plus que cela. Il gagne un tour de main, il va un cran plus loin, il libere de la
+    place dans la chaine ; mais il demande plus de mains. Deux peuples ne soudent pas les memes bouts : c'est ici qu'ils s'ecartent pour de bon."""
+    poids: dict = {}
+
+    def note(ch, h):
+        for a, b in zip(ch[1:], ch[2:]):
+            poids[(a, b)] = poids.get((a, b), 0.0) + h
+    for u, ts in par.items():
+        for t, _v in ts:
+            note(t.chaine, c.bras(u) * t.part)
+    for hote, fs in s.facons.items():
+        h = s.mains.get(hote, 0.0) if hote in GESTES else c.bras(hote)
+        for q, f in fs.items():
+            note(f.chaine, h * HOTES[hote][q] * f.part)
+    lot = []
+    for (a, b), h in poids.items():
+        l = a + "+" + b
+        if l in s.specialites or l.count("+") >= MORCEAUX or min(s.maitrise.get(a, 0.0), s.maitrise.get(b, 0.0)) < MUR or not existe(l) or h < 4.0 * MONDE[l]:
+            continue
+        lot.append((h / MONDE[l] * (convient(a.split("+")[-1], c.vie) + convient(b.split("+")[-1], c.vie)), l))
+    l = _tire(rng, lot)
+    if l is None:
+        return None
+    return "specialite", _specialise(s, c, l, date)
+
+
+def _specialise(s: Savoir, c: Contexte, l: str, date: int, d_ou: str = "mains") -> Specialite:
+    s.maitrise[l] = max(0.8, s.maitrise.get(l, 0.0))
+    m = _MORCEAUX[l]
+    for k in range(1, len(m)):  # partout ou ces gestes se suivent, on fait maintenant comme eux
+        avant, apres = "+".join(m[:k]), "+".join(m[k:])
+
+        def change(ch):
+            for i in range(1, len(ch) - 1):
+                if ch[i] == avant and ch[i + 1] == apres:
+                    return ch[:i] + (l,) + ch[i + 2:]
+            return ch
+        for t in s.techniques:
+            if not t.morte:
+                t.chaine = change(t.chaine)
+        for fs in s.facons.values():
+            for f in fs.values():
+                f.chaine = change(f.chaine)
+    s.apport[l] = _seul(s, c, l)
+    n, usage = _ou(s, {u: [(t, 0.0) for t in s.techniques if t.usage == u and not t.morte] for u in USAGES}, c, l)
+    x = Specialite(_n(s), l, usage, date, n, d_ou)
+    s.specialites[l] = x
+    return x
+
+
+def _defait(s: Savoir, l: str) -> None:
+    """Une specialite perdue : il reste ses gestes, faits l'un apres l'autre par tout le monde."""
+    m = _MORCEAUX[l]
+    for x in [t for t in s.techniques if not t.morte] + [f for fs in s.facons.values() for f in fs.values()]:
+        x.chaine = tuple(g for k in x.chaine for g in (m if k == l else (k,)))
 
 
 def _norme(lot: list) -> None:
@@ -606,7 +747,13 @@ class Etabli:
     def __init__(self, s: Savoir, c: Contexte, gr: dict):
         self.bouts = bouts_de(s, c)
         self.pese = {q: [(_pese(h), (b, u)) for b, (h, u) in d.items()] for q, d in self.bouts.items()}
-        self.ok = {l: 0.5 + min(1.0, s.mains.get(l, 0.0) / 10.0) for l, x in GESTES.items() if peut(s, c, gr, l) and (not x.exige or x.exige in self.bouts)}
+        self.ok = {l: 0.5 + min(1.0, s.mains.get(l, 0.0) / 10.0) for l, x in [*GESTES.items(), *((l, _G[l]) for l in s.specialites)] if peut(s, c, gr, l) and (not x.exige or x.exige in self.bouts)}
+        self.prennent: dict = {}  # {sorte: les gestes possibles qui la travaillent}, dans un ordre qui ne depend que de ce peuple
+        self.rendent: dict = {}
+        for l in self.ok:
+            self.rendent.setdefault(_REND[l], []).append(l)
+            for q in _G[l].prend:
+                self.prennent.setdefault(q, []).append(l)
         self.gen = {l: len(x) for l, x in s.refaits.items()}  # une chose refaite plusieurs fois appelle ses derivees
         self._nes: dict = {}
 
@@ -615,11 +762,10 @@ class Etabli:
         out = self._nes.get(q)
         if out is None:
             out = self._nes[q] = []
-            for l in _RENDENT.get(q, ()):
-                if l in self.ok:
-                    lot = [(w, (b + (l,), "naissance", l, u)) for p in GESTES[l].prend for w, (b, u) in self.pese.get(p, ()) if l not in b and len(b) <= LONG and droit(b + (l,))]
-                    tot = sum(w for w, _x in lot)
-                    out += [(w / tot, x) for w, x in lot]
+            for l in self.rendent.get(q, ()):
+                lot = [(w, (b + (l,), "naissance", l, u)) for p in _G[l].prend for w, (b, u) in self.pese.get(p, ()) if l not in b and len(b) <= LONG and droit(b + (l,))]
+                tot = sum(w for w, _x in lot)
+                out += [(w / tot, x) for w, x in lot]
         return out
 
 
@@ -639,20 +785,20 @@ def _change(rng, ch: tuple, accepte, e: Etabli) -> tuple | None:
             if j > len(ch):
                 break
             suite = ch[j:]
-            veut = GESTES[suite[0]].prend if suite else accepte
-            for l in _PRENNENT.get(_REND[ch[i]], ()):
-                if l in e.ok and _REND[l] in veut and l not in ch and droit(ch[: i + 1] + (l,) + suite):
+            veut = _G[suite[0]].prend if suite else accepte
+            for l in e.prennent.get(_REND[ch[i]], ()):
+                if _REND[l] in veut and l not in ch and droit(ch[: i + 1] + (l,) + suite):
                     choix.append((e.ok[l] * (1.0 + 0.5 * e.gen.get(ch[i], 0)), (ch[: i + 1] + (l,) + suite, "geste", l, "")))
     elif genre == "moins":
         # UN GESTE DE MOINS : l'inutile s'en va.
         for i in range(1, len(ch)):
             x = ch[:i] + ch[i + 1:]
-            if (_REND[ch[i - 1]] in GESTES[ch[i + 1]].prend if i + 1 < len(ch) else _REND[ch[i - 1]] in accepte) and droit(x):
+            if (_REND[ch[i - 1]] in _G[ch[i + 1]].prend if i + 1 < len(ch) else _REND[ch[i - 1]] in accepte) and droit(x):
                 choix.append((1.0, (x, "moins", ch[i], "")))
     elif genre == "source":
         # CE QUI LA POUSSE : un autre debut qui rend la meme chose (la bete au lieu du bras).
         for i in range(1, len(ch)):
-            for q in GESTES[ch[i]].prend:
+            for q in _G[ch[i]].prend:
                 for w, (b, u) in e.pese.get(q, ()):
                     if b != ch[:i] and len(b) + len(ch) - i <= LONG + 1 and not set(b).intersection(ch[i:]) and droit(b + ch[i:]):
                         choix.append((w, (b + ch[i:], "source", b[-1], u)))
@@ -669,14 +815,14 @@ def _idee(s, c, gr, rng, t: Technique, e: Etabli, lot, date):
         got = _change(rng, t.chaine, USAGES[t.usage].prend, e)
         return got and _filiere(s, c, gr, rng, t, got, lot, date, e)
     # Une place, au hasard des gestes de cette chaine, en descendant parfois chez ceux qui la fournissent.
-    hote, h = _tire(rng, [(1.5, (t.usage, c.bras(t.usage)))] + [(1.0, (l, s.mains.get(l, 0.0))) for l in t.chaine[1:]])
+    hote, h = _tire(rng, [(1.5, (t.usage, c.bras(t.usage)))] + [(1.0, (l, s.mains.get(l, 0.0))) for l in plat(t.chaine)[1:]])
     for _ in range(3):
         places = HOTES[hote]
         pleines = s.facons.get(hote, {})
         if not pleines or rng.random() < 0.6:
             break
         q = _tire(rng, [(places[x], x) for x in sorted(pleines)])
-        gestes = pleines[q].chaine[1:]
+        gestes = plat(pleines[q].chaine)[1:]
         if not gestes:
             break
         hote = gestes[int(rng.random() * len(gestes))]
@@ -708,14 +854,14 @@ def _partage(s: Savoir, vieux: tuple, neuf: tuple) -> None:
         if ch[:n] != a or ch[:len(b)] == b:
             return None
         x = b + ch[n:]
-        return ordonne(x) if len(x) <= LONG + 1 and len(set(x)) == len(x) and hote not in x and droit(x) else None
+        return ordonne(x) if len(x) <= LONG + 1 and len(set(x)) == len(x) and hote not in plat(x) and droit(x) else None
     par: dict = {}
     for t in s.techniques:
         if not t.morte:
             par.setdefault(t.usage, set()).add(t.chaine)
     for t in s.techniques:
         x = None if t.morte else change(t.chaine)
-        if x and x not in par[t.usage] and not set(x) & PAS_POUR.get(t.usage, _RIEN):
+        if x and x not in par[t.usage] and not set(plat(x)) & PAS_POUR.get(t.usage, _RIEN):
             par[t.usage].add(x)
             t.chaine = x
     for hote, lot in s.facons.items():
@@ -752,7 +898,7 @@ def _vue(s: Savoir, cle: tuple, date: int) -> bool:
 def _exige(s, c, gr, ch: tuple, e: Etabli) -> list | None:
     """Les places que cette chaine ne peut pas laisser vides, avec ce qu'on y met (None : on n'a rien)."""
     out = []
-    for l in ch[1:]:
+    for l in plat(ch)[1:]:
         q = GESTES[l].exige
         if q and q not in s.facons.get(l, {}):
             lot = [b for b in e.bouts.get(q, {}) if l not in b and tient(s, c, gr, b)]
@@ -766,7 +912,7 @@ def _filiere(s, c, gr, rng, t: Technique, got: tuple, lot: list, date: int, e: E
     """UNE FILIERE NAIT, si elle rend plus que ce qu'ils font, ici, entre leurs mains."""
     ch, d_ou, quoi, venu = got
     ch = ordonne(ch)
-    if set(ch) & PAS_POUR.get(t.usage, _RIEN):
+    if set(plat(ch)) & PAS_POUR.get(t.usage, _RIEN):
         return None
     if any(x.chaine == ch for x, _v in lot) or _vue(s, (t.usage, "", ch), date) or not tient(s, c, gr, ch):
         return None
@@ -796,10 +942,10 @@ def _moyen(s, c, gr, t: Technique, hote: str, h: float, q: str, f: Facon | None,
     """UN METIER CHANGE DE MOYEN : cette place, mieux remplie."""
     ch, d_ou, quoi, venu = got
     ch = ordonne(ch)
-    if f and f.chaine == ch or f and f.part < 1.0 or hote in ch or _vue(s, (hote, q, ch), date) or not tient(s, c, gr, ch):
+    if f and f.chaine == ch or f and f.part < 1.0 or hote in plat(ch) or _vue(s, (hote, q, ch), date) or not tient(s, c, gr, ch):
         return None
     ex = _exige(s, c, gr, ch, e)
-    if ex is None or any(hote in b for _l, _q, b in ex):
+    if ex is None or any(hote in plat(b) for _l, _q, b in ex):
         return None
     p = HOTES[hote][q]
     v = p * (niveau(s, c, ch, h * p) + sum(HOTES[l][x] * niveau(s, c, b) for l, x, b in ex)) - peine(s, ch[1:], h * p)
@@ -821,6 +967,14 @@ def _copie(s, autre: Savoir, c, gr, rng, par, date, e: Etabli):
         lot = [(1.0 + s.mains.get(l, 0.0), l) for l, x in autre.refaits.items() if s.maitrise.get(l, 0.0) > 0.8 and len(x) > len(s.refaits.get(l, ()))]
         l = _tire(rng, lot)
         return _refaire(s, c, rng, par, date, l, autre.refaits[l][len(s.refaits.get(l, ()))].trait, "copie") if l else None
+    if rng.random() < 0.15:  # une specialite de chez eux, dont on fait deja tous les gestes
+        lot = [(1.0 + s.mains.get(_MORCEAUX[l][0], 0.0), l) for l in autre.specialites if l not in s.specialites and all(s.maitrise.get(x, 0.0) > 1.0 for x in _MORCEAUX[l]) and s.mains.get(_MORCEAUX[l][0], 0.0) > 3.0 * MONDE[l]]
+        l = _tire(rng, lot)
+        got = _specialise(s, c, l, date, "copie") if l else None
+        if got and not got.sur:  # personne ici ne fait ces gestes l'un apres l'autre
+            del s.specialites[l], s.maitrise[l], s.apport[l]
+            return None
+        return got and ("specialite", got)
     choix = []
     a_moi = {t.chaine for t in s.techniques if not t.morte}
     for t in autre.techniques:
@@ -837,7 +991,8 @@ def _copie(s, autre: Savoir, c, gr, rng, par, date, e: Etabli):
     if got is None:
         return None
     usage, hote, q, ch = got
-    neufs = [l for l in ch[1:] if s.maitrise.get(l, 0.0) <= 0.3]
+    neufs = [l for l in plat(ch)[1:] if s.maitrise.get(l, 0.0) <= 0.3]
+    ch = tuple(g for l in ch for g in ((l,) if l in s.specialites else _MORCEAUX.get(l, (l,))))  # leurs specialites s'apprennent a part
     if len(neufs) > 1 or neufs and sans(neufs[0], c):
         return None
     if neufs:  # on l'a vue marcher : le seuil est presque passe
@@ -868,6 +1023,7 @@ def copie(s: Savoir) -> Savoir:
     for nom in ("maitrise", "mains", "apport", "appris", "vues", "direction", "avant", "rend", "acquis"):
         setattr(out, nom, dict(getattr(s, nom)))
     out.passees, out.semes = list(s.passees), list(s.semes)
+    out.specialites = dict(s.specialites)
     out.refaits = dict(s.refaits)  # ses listes ne se modifient jamais en place (_refaire en fait une autre)
     return out
 
@@ -883,7 +1039,8 @@ def elague(s: Savoir) -> None:
 
 _T = ("n", "usage", "chaine", "parent", "ne", "d_ou", "quoi", "venu", "part", "pic", "gen", "morte", "jouet", "effet")
 _F = ("n", "hote", "sorte", "chaine", "avant", "usage", "ne", "d_ou", "quoi", "venu", "part", "gen", "fin", "effet")
-_G = ("n", "geste", "gen", "trait", "usage", "ne", "sur", "d_ou", "effet")
+_R = ("n", "geste", "gen", "trait", "usage", "ne", "sur", "d_ou", "effet")
+_S = ("n", "geste", "usage", "ne", "sur", "d_ou", "effet")
 _D = ("maitrise", "mains", "apport", "appris", "direction", "avant", "rend", "acquis")
 
 
@@ -906,25 +1063,26 @@ def en_json(s: Savoir | None) -> dict | None:
     out = {k: dict(getattr(s, k)) for k in _D}
     out.update(suivant=s.suivant, semes=list(s.semes), vues=[[k, v] for k, v in s.vues.items()], techniques=[_rang(t, _T) for t in s.techniques],
                facons=[_rang(f, _F) for lot in s.facons.values() for f in lot.values()], passees=[_rang(f, _F) for f in s.passees],
-               refaits=[_rang(x, _G) for lot in s.refaits.values() for x in lot])
+               specialites=[_rang(x, _S) for x in s.specialites.values()], refaits=[_rang(x, _R) for lot in s.refaits.values() for x in lot])
     return out
 
 
 def _connue(x) -> bool:
-    return all(g in _REND for g in x.chaine + getattr(x, "avant", ()))
+    return all(existe(g) for g in x.chaine + getattr(x, "avant", ()))
 
 
 def de_json(d: dict | None) -> Savoir | None:
     if not isinstance(d, dict):
         return None
     s = Savoir(**{k: dict(d.get(k, {})) for k in _D})
-    s.maitrise = {l: x for l, x in s.maitrise.items() if l in GESTES}
-    s.mains = {l: x for l, x in s.mains.items() if l in GESTES}
-    s.apport = {l: x for l, x in s.apport.items() if l in GESTES}
+    s.maitrise = {l: x for l, x in s.maitrise.items() if existe(l)}
+    s.mains = {l: x for l, x in s.mains.items() if existe(l)}
+    s.apport = {l: x for l, x in s.apport.items() if existe(l)}
     s.suivant, s.semes, s.vues = int(d.get("suivant", 1)), list(d.get("semes", [])), {int(k): int(v) for k, v in d.get("vues", [])}
     s.techniques = [t for t in (_fiche(Technique, _T, x) for x in d.get("techniques", [])) if _connue(t)]
     s.passees = [f for f in (_fiche(Facon, _F, x) for x in d.get("passees", [])) if _connue(f)]
-    for x in (_fiche(Generation, _G, x) for x in d.get("refaits", [])):
+    s.specialites = {x.geste: x for x in (_fiche(Specialite, _S, x) for x in d.get("specialites", [])) if existe(x.geste)}
+    for x in (_fiche(Generation, _R, x) for x in d.get("refaits", [])):
         if x.geste in GESTES:
             s.refaits.setdefault(x.geste, []).append(x)
     for f in (_fiche(Facon, _F, x) for x in d.get("facons", [])):
@@ -955,6 +1113,10 @@ def change(s: Savoir, c: Contexte, x) -> tuple:
         if isinstance(x, Generation):
             if not avec:
                 z.refaits[x.geste] = [y for y in z.refaits.get(x.geste, []) if y.n != x.n]
+        elif isinstance(x, Specialite):
+            if not avec:
+                z.specialites.pop(x.geste, None), z.maitrise.pop(x.geste, None)
+                _defait(z, x.geste)
         elif isinstance(x, Technique):
             lot = [t for t in z.techniques if t.usage == x.usage and not t.morte]
             tot = sum(t.part for t in lot if t.n != x.n)
@@ -979,7 +1141,7 @@ def change(s: Savoir, c: Contexte, x) -> tuple:
 
 
 def dit_chaine(ch: tuple) -> str:
-    return " > ".join([SOURCES[ch[0]].dit] + [GESTES[l].dit for l in ch[1:]])
+    return " > ".join([SOURCES[ch[0]].dit] + [GESTES[l].dit for l in plat(ch)[1:]])
 
 
 def dit(x) -> str:
@@ -993,10 +1155,10 @@ def empreinte(s: Savoir) -> dict:
     out: dict = {}
     for t in s.techniques:
         if not t.morte:
-            for g in t.chaine:
+            for g in plat(t.chaine):
                 out[(t.usage, g)] = out.get((t.usage, g), 0.0) + t.part
     for hote, lot in s.facons.items():
         for q, f in lot.items():
-            for g in f.chaine:
+            for g in plat(f.chaine):
                 out[(hote, g)] = max(out.get((hote, g), 0.0), 0.5 * f.part)
     return out
