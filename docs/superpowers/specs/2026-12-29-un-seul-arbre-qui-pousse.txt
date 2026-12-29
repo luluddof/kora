@@ -54,6 +54,37 @@ CE QUE J'AI ESSAYE, ET CE QUI ETAIT FAUX (2026-12-29, 11 h 47 - 12 h 25 ; outil 
   JUSTE : LA QUALITE PASSE MAL d'une chose a l'autre (35 %) et certains gestes viennent apres d'autres (APRES). Avant, on pechait au trebuchet et on creusait avec la loi.
   JUSTE : LA CURIOSITE (garder un temps ce qui ne sert pas encore) traverse les creux. Sans : l'histoire s'endort a l'an 100, personne ne fond le fer.
   JUSTE : UN GESTE DIFFICILE veut du monde et du temps. Sans : l'electricite en 52 ans chez 500 montagnards.
-VALIDATION SUR DES HASARDS JAMAIS VUS (75 peuples, 60 ans, 60 a 600 gens)
-  U1 1,79 (but 1,5) JUSTE. U2 89 % (80) JUSTE. U3 69 % (80) FAUX. U4 84 % (25) JUSTE. U5 1,35 (0,5) JUSTE sur 60 ans, FAUX apres 150 ans (les gestes ecrits sont epuises).
-  U6 -5 % (25) JUSTE. U7 0,55 chacun chez soi, 0,57 voisins : JUSTE (la rencontre pese meme peu : 7 copies en 60 ans).
+PREMIERE VALIDATION (75 peuples, graines jamais vues) : U1 1,79 ; U2 89 % ; U3 69 % (FAUX, il fallait 80) ; U4, U5, U6, U7 « justes ». LE CRITIQUE A MONTRE QUE J'AVAIS
+  MAL MESURE : U4 ne prouvait rien (le hasard donne 96 %) ; U5 mesurait la hausse des gens ; U6 est vrai parce que le metal ne servait presque pas ; U7 : la rencontre ne faisait rien.
+
+LE CRITIQUE (un agent qui n'a pas construit la regle ; .claude/worktrees/_testeurs/universel3/critique/RAPPORT.txt, pas dans git) : QUATRE DEFAUTS BLOQUANTS
+  1. LES NOMBRES EXPLOSAIENT (10 puissance 39 a l'an 120) : les aides s'aident en rond. CORRIGE : une aide rend de moins en moins (AIDE).
+  2. LA DIRECTION DONNAIT L'INVERSE de ce qu'elle promet (les paysans meilleurs guerriers, les pasteurs pires eleveurs). CORRIGE : convient() est divise par la moyenne.
+  3. L'HISTOIRE S'ARRETAIT vers l'an 130 : 128 gestes ecrits, une liste fermee. CORRIGE PAR UNE REGLE, LES GESTES NEUFS (plus bas).
+  4. CHANGER DE VIE CHANGEAIT PEU. CORRIGE : la coutume (inventer.mue) ; un peuple qui tourne quitte ce qui ne lui va plus et essaie jusqu'a trois fois plus.
+  Et : l'ordre des gestes (ordonne), un meme debut refait partout d'un coup (_partage), ce qui ne sert pas a cela (JAMAIS, PAS_POUR, SEULEMENT), l'arc et la lame de metal.
+
+LES TROIS SORTES DE NOUVEAUTES (aucune n'est ecrite d'avance)
+  UNE CHAINE NEUVE (Technique, Facon) : une filiere nait, ou un metier change de moyen.
+  UNE GENERATION (Generation) : un geste que tous connaissent bien se refait meilleur. Plus fort, plus leger, plus simple ou plus soigne : la vie que l'on mene en decide.
+     Elle porte plus loin la grandeur que ce geste atteint : c'est elle qui ouvre la suite. (Son idee : « a partir de plusieurs generations d'arc on peut debloquer l'arc long ».)
+  UN GESTE NEUF (Specialite) : deux gestes que beaucoup font toujours l'un apres l'autre n'en font plus qu'un (« Les maitres du labour et du fumier »). Il gagne un tour de main,
+     il mene un cran plus loin, il libere de la place dans la chaine, il demande plus de mains. Il se soude a son tour (cinq gestes au plus). Son nom dit ses morceaux : rien n'est a sauver.
+  L'UN CONTRE L'AUTRE (gestes.CONTRE) : ce que vaut une arme depend de la defense de celui que l'on a en face (arbre.ennemi_de), et l'inverse.
+
+MESURES HONNETES APRES CORRECTION (tools/essai_universel.py ; graines jamais vues)
+  La direction : l'ecart entre deux directions = 1,8 a 2,2 fois celui du hasard (2 passages de 50 peuples) ; on la reconnait 88 a 96 fois sur 100.
+  Chaque direction est 1re ou 2e dans son premier metier.
+  L'idee vient d'un AUTRE metier : 63 a 67 % des inventions (la mesure honnete, a la place de U4).
+  La terre : reconnue 58 a 68 % (il fallait 80) : TOUJOURS FAUX. La matiere change le gain, pas assez la forme.
+  Sans metal : -1 a -4 % d'inventions. Le metal compte encore trop peu.
+  200 ans, 5000 gens, 20 peuples : l'ecart entre directions reste 1,5 fois celui du hasard (avant : 1,3). Gestes neufs par sixieme de l'histoire : 8, 11, 11, 7, 6, 8 (avant : 0 apres l'an 130).
+     458 gestes neufs differents, dont 275 chez un seul peuple.
+  Tourner a l'an 30 : la ressemblance a l'ancienne vie passe de 0,71 a 0,60 en dix ans, a la nouvelle de 0,48 a 0,52, puis 0,59 apres trente ans (deux peuples de meme vie : 0,68).
+  Lignes absurdes sur 100 tirees au hasard : 17 (le critique) -> environ 5 (moi, un seul lecteur ; cinq points de marge).
+
+DANS LA PARTIE (arbre.py ; allume par le menu, une vieille partie au chargement, et le jeu a plusieurs)
+  La direction vient de ce que font les gens (situation) ; la terre, de ce qu'ils ont vu depuis un an ; les voisins, des routes et des frontieres ; l'ennemi, des guerres.
+  Les 93 savoirs ne s'etudient plus : ce sont des MARQUES, donnees quand les mains savent le faire. Batiments, metiers et evenements les lisent comme avant.
+  Les nombres du jeu suivent ce que rend chaque metier, sans palier (NOMBRES, PLEINS, ETALON).
+  Le joueur ne choisit jamais une technique. Il change la situation, et il peut encourager UN metier.

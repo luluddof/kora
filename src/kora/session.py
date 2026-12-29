@@ -340,6 +340,7 @@ class HostSession(_Base):
             setup = dict(self.setup)
             # L'hote tire la graine du monde ; les amis recoivent la partie.
             setup.setdefault("seed", random.SystemRandom().randrange(1, 2 ** 30))
+            setup.setdefault("vivant", True)  # l'arbre qui pousse (arbre.py), comme seul
             base = new_game(world, setup=setup, others=others)
         text = dumps_game(base)
         state, _view = loads_game(text, base.world)

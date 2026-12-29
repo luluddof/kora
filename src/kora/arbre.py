@@ -30,6 +30,7 @@ PAS = 2  # semaines entre deux pas d'un peuple
 AN = 52 // PAS
 MEMOIRE = 52  # semaines ou l'on se sert encore de ce qu'une terre donnait
 ENCOURAGE = 1.7  # ce que vaut un metier encourage (les autres y perdent d'autant : les mains sont les memes)
+ALLURE = 0.9  # la vitesse de l'histoire (1 : celle des mesures de tools/essai_universel.py)
 HABITUDE = 0.10  # combien vite les habitudes suivent la vie
 
 
@@ -522,7 +523,8 @@ def avancer(state, tribe) -> list:
         if tid in MARQUES and tid not in tribe.knowledge and tid not in s.semes and points >= 0.45 * tech.TECHS[tid].cost:
             semer(s, c, tid, date, 1.0)
     rng = random.Random(f"{state.research.get('seed', 1)}:{tribe.id}:{date}")
-    elan = tech.bonuses(tribe).learn * chiefs.learn_mult(state, tribe.id)
+    # Ce que l'on retient aide a trouver, mais de moins en moins : sinon les inventions s'emballent avec le nombre (deux fois trop de savoirs a l'an 20).
+    elan = ALLURE * math.sqrt(tech.bonuses(tribe).learn) * chiefs.learn_mult(state, tribe.id)
     faits = iv.quinzaine(s, c, rng, date, elan)
     s.rend = {u: iv.force(s, c, u) for u in USAGES}
     for genre, x in faits:
