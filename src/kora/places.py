@@ -45,6 +45,8 @@ class VillageData:
     # Le travail en plus des batisseurs payes (money.build_speed), en semaines.
     build_extra: float = 0.0
     monument: int = 0
+    # Les champs des dernieres semailles : ils restent sus l'hiver, quand il n'y en a plus (la direction d'un peuple : arbre.situation).
+    champs: int = 0
     # Les recoltes : [annee, vivres] et la derniere.
     history: list[list] = field(default_factory=list)
     last_harvest: Optional[int] = None

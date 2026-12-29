@@ -463,6 +463,9 @@ def horizon(state, tribe_id: int, combien: int = 5) -> list:
     return _garde(state, tribe, ("horizon", combien), lambda: _horizon(state, tribe, combien))
 
 
+PROCHE = 0.6  # la part deja faite, a partir de laquelle une chose approche (« Le panneau solaire », a 20 %, chez des laboureurs)
+
+
 def _horizon(state, tribe, combien: int) -> list:
     s, c = tribe.savoir, arbre.contexte(state, tribe)
     gr = iv.grandeurs(s)
@@ -489,6 +492,8 @@ def _horizon(state, tribe, combien: int) -> list:
         else:
             ecart, k, v = dur[0]
             manque, a = f"pas encore assez : {noms.grandeur(k)}", max(0.0, min(0.99, gr[k] / v))
+            if a < PROCHE:
+                continue
             mene = [noms.geste(m) for m, x in sorted(GESTES.items(), key=lambda e: -e[1].donne.get(k, 0.0)) if x.donne.get(k, 0.0) > gr[k] and iv.peut(s, c, gr, m) and any(q in bouts for q in x.prend)][:3]
             if not mene:
                 continue

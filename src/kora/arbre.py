@@ -103,6 +103,7 @@ CHEF = {
     "chasseur": ("chasser", 0.05), "tueur_loups": ("chasser", 0.04), "guerrier": ("frapper", 0.06), "querelleur": ("frapper", 0.03), "sage": ("retenir", 0.05), "conteur": ("retenir", 0.04),
     "rassembleur": ("accorder", 0.05), "genereux": ("echanger", 0.03), "prudent": ("garder", 0.04), "ambitieux": ("croire", 0.03),
 }
+ANNEE_AUX_CHAMPS = 0.6  # des semailles a la recolte, puis plus rien : la part de l'annee ou les champs prennent des mains
 SOUVENIR = 156  # semaines : une bataille marque un peuple trois ans
 QUETE = 0.62  # la part de la vie que prend la nourriture (le reste : FOND, et ce que la partie demande)
 
@@ -126,6 +127,13 @@ def situation(state, tribe) -> list:
             site = site_of(state, b)
             if site is not None:
                 foyers += 1
+                # L'ANNEE ENTIERE, pas la saison : sans cela « Les champs » allaient de 12 % l'hiver a 34 % l'ete dans tous les villages du monde a la fois,
+                # et leurs recoltes avec (2026-12-29 ; le joueur neuf : « dix peuples montent aux champs ensemble »).
+                an = ANNEE_AUX_CHAMPS * max(site.data.champs, len(site.data.fields)) * villages.FIELD_HANDS * villages.ACTIVE_NORM
+                autres = o["chasse"] + o["cueillette"] + o["champs"]
+                an = min(an, autres)
+                reste = (autres - an) / max(1, o["chasse"] + o["cueillette"])
+                champs, chasse, cueille = champs + an - o["champs"], chasse + (reste - 1.0) * o["chasse"], cueille + (reste - 1.0) * o["cueillette"]
                 for k, n in site.data.buildings.items():
                     if n:
                         bati[k] = bati.get(k, 0) + 1

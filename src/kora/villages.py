@@ -1161,6 +1161,7 @@ def sow(state, site, band, late: bool = False) -> None:
         band.stock = min(stock_max(band, state), band.stock + site.data.seed)
         site.data.seed = 0.0
     site.data.fields = fields if sown > 0 else []
+    site.data.champs = len(site.data.fields)
     ratio = (sown / need) if need > 0 else 0.0
     site.data.sown_ratio = ratio * (LATE_SOW if late else 1.0)
     site.data.burned = False
