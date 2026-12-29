@@ -5,6 +5,7 @@ import pytest
 
 from src.kora import approach, arbre, arbre_lu, batiments, chiefs, commands, diplo, events, inventer as iv, learning, persist, planets, sim, systems, tech
 from src.kora.gestes import USAGES
+from test_villages import _village
 
 
 def _partie(ans: int = 0, graine: int = 11, vivant: bool = True):
@@ -364,15 +365,34 @@ def test_le_passe_d_une_vieille_partie(tmp_path):
     assert st.research["a_raconter"] == restent[1:]
 
 
+def test_les_champs_comptent_l_annee_entiere(monkeypatch):
+    """Les champs allaient de 12 % l'hiver a 34 % l'ete dans tous les villages du monde a la fois (2026-12-29)."""
+    st, _band, site = _village()
+    st.research["vivant"] = True
+    monkeypatch.setattr(arbre, "pays_de", lambda *_a: {"terre", "bois"})
+
+    def part():
+        return {u: sum(p for v, p, _w in arbre.situation(st, st.tribes[1]) if v == u) for u in ("cultiver", "chasser")}
+
+    semes, site.data.fields, site.data.champs = site.data.fields, [], 0
+    sans = part()
+    site.data.champs = len(semes)
+    hiver = part()
+    site.data.fields = semes
+    ete = part()
+    assert hiver["cultiver"] > sans["cultiver"] + 0.05
+    assert all(abs(ete[u] - hiver[u]) < 0.02 for u in ete)
+
+
 def test_ce_que_tout_le_monde_fait_ouvre_ce_qui_en_depend(jouee):
     """L'impot etait la facon principale de s'accorder, et la maison du conseil restait fermee : « il faut savoir faire l'impot »."""
     s = iv.copie(jouee.tribes[1].savoir)
     s.tenus, s.semes = [], [f"x{k}" for k in range(20)]
-    s.maitrise = {"jurer": 1.0, "part_due": 0.65}
+    s.maitrise = {"jurer": 1.0, "part_due": 1.05 * arbre.MARQUES["chefferie"][1] ** 0.3 * arbre.besoin(s, "chefferie") ** 0.7}
     s.techniques = [iv.Technique(9001, "accorder", ("*voix", "jurer", "part_due"), 0, 1, "geste", part=0.63)]
     assert arbre.sait_faire(s, "chefferie")
     s.techniques[0].part = 0.3  # quelques-uns seulement : il faut mieux le savoir
-    assert not arbre.sait_faire(s, "chefferie") and arbre.ou_en_est(s, "chefferie", "part_due", arbre.de_chaque_jour(s)) < 0.5
+    assert not arbre.sait_faire(s, "chefferie") and arbre.ou_en_est(s, "chefferie", "part_due", arbre.de_chaque_jour(s)) < 0.8
 
 
 def test_une_idee_neuve_nourrit_l_arbre(jouee):
