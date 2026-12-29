@@ -116,7 +116,40 @@ par theme).
 4. LES MODULES (tire des docstrings, par etage)
 -----------------------------------------------
 <<< auto : modules >>>
-ETAGE 0  les briques
+ETAGE 0  les inventions
+
+  gestes.py
+    LES GESTES : ce dont toute technique est faite (un seul arbre qui pousse, 2026-12-29 ; inventer.py en est le moteur).
+    classes : Source, Geste, Usage
+    constantes : GRANDEURS, NU, SOURCES, G, GESTES, USAGES, MATIERES, APRES,
+      JAMAIS, PAS_POUR, SEULEMENT, PAS_AU_BOUT, CONTRE, VIES, PENCHANTS
+
+  inventer.py
+    INVENTER : un seul arbre de techniques, qui pousse selon ce que chaque peuple fait (2026-12-29).
+    classes : Technique, Facon, Generation, Specialite, Savoir, Contexte,
+      Etabli
+    fonctions : existe, plat, ordonne, rend, matieres_de, vie_de, convient,
+      grandeurs, sans, manque, droit, peut, tient, monde, niveau, aide, peine,
+      valeur, en_face, origine, pratiquer, mue, quinzaine, bouts_de,
+      curiosite, copie, elague, en_json, de_json, reine, force, change,
+      dit_chaine, dit, empreinte
+    constantes : LONG, NEUVE, MORTE, PENTE, GAGNE, PEINE, MAINS, SEUIL,
+      CURIEUX, PERTE, OUBLI_IDEE, AIDE, ESSAIS, PROMET, PLEIN, FOULE, REFAIRE,
+      MUR, SOUDER, MORCEAUX, SIMPLE, COPIE, COUTUME, PASSE, LOURD, USURE, VIE,
+      STYLE, TRAITS, DUR, MONDE, HOTES, ORIGINE, VIEILLES
+
+  noms.py
+    LES NOMS : dire en bon francais ce que le moteur invente (inventer.py), pour que le joueur comprenne du premier coup.
+    classes : Mot
+    fonctions : technique, distingue, facon, generation, effet, specialite,
+      geste, grandeur
+    constantes : MOTS, MOTS_SOURCES, MOTS_USAGES, MOTS_GRANDEURS, TETES, PLUS,
+      PLUS_APRES, PLUS_USAGE, REMARQUE, NEUF, BETES, LIEUX, FACONS, NOM_PLACE,
+      ENSEMBLE, ENTENTE, RETENU, TRACE, SELON_LE_CIEL, COMMENT, FAIT,
+      TOURNURES, PUIS
+
+
+ETAGE 1  les briques
 
   types.py
     LES TYPES DU JEU : les briques que tout le reste partage.
@@ -150,7 +183,7 @@ ETAGE 0  les briques
       BAND_SPLIT, BAND_MERGE, MERGE_ALLOWED, SIGHT, EMANCIPATED
 
 
-ETAGE 1  le temps, les fiches
+ETAGE 2  le temps, les fiches
 
   clock.py
     L'HORLOGE de la partie : l'annee, la semaine (1 a 52), la pause et la
@@ -183,7 +216,7 @@ ETAGE 1  le temps, les fiches
     fonctions : json_copy, register, plan, to_json, from_json, copy
 
 
-ETAGE 2  la planete
+ETAGE 3  la planete
 
   world.py
     LA PLANETE en jeu : la grille des cases, ses sols, ses rivieres, ses
@@ -203,7 +236,7 @@ ETAGE 2  la planete
       SPAWN_SEP, SPAWN_CONTINENT_MIN, SPAWN_STEP
 
 
-ETAGE 3  ce qui s'y pose
+ETAGE 4  ce qui s'y pose
 
   path.py
     LES CHEMINS : A* sur le sol releve par lieux (astar) et la duree d'un
@@ -283,7 +316,7 @@ ETAGE 3  ce qui s'y pose
     constantes : LARDER_WORDS, RANKS, NEAR, STONE_INFLUENCE
 
 
-ETAGE 4  les savoirs, les gens
+ETAGE 5  les savoirs, les gens
 
   tech.py
     Savoirs : l'arbre, les conditions, l'apprentissage, les effets.
@@ -338,17 +371,17 @@ ETAGE 4  les savoirs, les gens
       CRAFT_SEX, CRAFT_WORKERS, SEX_WORD
 
 
-ETAGE 5  LES SYSTEMES
+ETAGE 6  LES SYSTEMES
 
   learning.py
     COMMENT UN PEUPLE APPREND : les conditions d'un savoir, son etat, le rythme.
     fonctions : missing_lines, settled, cond_progress, shown_progress,
       conditions_met, status, kept_points, available, base_rate,
       diffusion_bonus, learn_rate, weeks_left, food_advice, choose, shown,
-      why_not, auto_choose, town_pop, preferred_voie, hunting_range,
-      range_profile, update_practice, update_practice_steps, trade_goods_for,
-      count_winter, update_learning, update_learning_steps, voie_lines,
-      world_ages, age_lines, research_lines, detail_lines
+      il_faut, nom_exige, why_not, auto_choose, town_pop, preferred_voie,
+      hunting_range, range_profile, update_practice, update_practice_steps,
+      trade_goods_for, count_winter, update_learning, update_learning_steps,
+      voie_lines, world_ages, age_lines, research_lines, detail_lines
     constantes : PLACE_KINDS, SCAN_MEMO_MAX, VILLAGE_RADIUS, DIAGONAL,
       RANGE_COST, SIGHT_BLOCK
 
@@ -812,8 +845,25 @@ ETAGE 5  LES SYSTEMES
     constantes : CROP, WILD, FIRST_YEARS, SOFT_YEARS, RADIUS, COVER, LEVELS,
       KEEP, SIGNS, WORDS, LOOK, FLAG_WEEKS
 
+  arbre.py
+    L'ARBRE QUI POUSSE, dans la partie (2026-12-29) : il REMPLACE la recherche.
+    fonctions : allume, vu, pays_de, situation, direction_de, gens_de,
+      voisins_de, ennemi_de, contexte, besoin, sait_faire, marquer, semer,
+      progres, menes, cran, sources, applique, date_de, an_de, naitre,
+      avancer, deja, ouvre_mots, semaine_steps, allumer, encourager
+    constantes : PAS, AN, MEMOIRE, ENCOURAGE, ALLURE, HABITUDE, DONNE,
+      RESSOURCE, FOND, METIER, BATI, APPROCHE, CHEF, SOUVENIR, QUETE, MARQUES,
+      ETALON, LOIN, NOMBRES, MENE, PLEINS
 
-ETAGE 6  l'IA des bandes, les ordres
+  arbre_lu.py
+    L'ARBRE QUI POUSSE, LU : ce que l'ecran Savoirs montre d'un peuple (arbre.py fait, ici on ne fait que lire).
+    classes : Metier, Noeud, Refait, Vue, Fiche, Horizon, Resume, Ancien
+    fonctions : lire, detail, horizon, ailleurs, resume, derniere, ancien,
+      vient_de, exemple
+    constantes : PIC, MONTE
+
+
+ETAGE 7  l'IA des bandes, les ordres
 
   ai_war.py
     IA : quand attaquer, et avec qui.
@@ -836,7 +886,7 @@ ETAGE 6  l'IA des bandes, les ordres
     fonctions : fronts, others, score_text
 
 
-ETAGE 7  l'IA
+ETAGE 8  l'IA
 
   ai.py
     L'IA DES PEUPLES : ce que chaque bande, village et troupe d'un peuple
@@ -855,7 +905,7 @@ ETAGE 7  l'IA
       AI_SORTIE_EDGE, AI_RAVAGE_WATCH, AI_CACHE_SEEK
 
 
-ETAGE 8  la semaine du monde
+ETAGE 9  la semaine du monde
 
   sim.py
     LA SEMAINE DU MONDE : une partie neuve (new_game), un pas (tick), la
@@ -878,7 +928,7 @@ ETAGE 8  la semaine du monde
       RUNNER_SHARE_MAX, WEEK_COST_SMOOTH, PACE_WEEKS, PHASE_MEMOS
 
 
-ETAGE 9  les ordres des joueurs
+ETAGE 10  les ordres des joueurs
 
   commands.py
     Les ordres des joueurs, par un seul canal (multijoueur).
@@ -886,7 +936,7 @@ ETAGE 9  les ordres des joueurs
     constantes : KINDS, IN_BATTLE, NOT_YOURS
 
 
-ETAGE 10  la sauvegarde, le reseau, les essais
+ETAGE 11  la sauvegarde, le reseau, les essais
 
   persist.py
     LA SAUVEGARDE : une partie en JSON, et le dossier des sauvegardes.
@@ -1041,14 +1091,15 @@ ETAGE -  l'interface (pygame)
       fight_panel_layout, fight_panel_hit, halt_hint, can_halt, card_covers,
       pawn_rect, card_hides, band_card_box, band_card_height,
       band_card_layout, under_tabs, map_mode_layout, map_mode_hit, toast_box,
-      toast_hit, band_card_hit, set_tree_hidden, tech_world, tree_zoom_min,
-      clamp_cam, cam_on, zoom_at, pan, to_screen, backdrop_rect,
-      tech_panel_frame, tech_panel_layout, side_tabs, side_layout, side_hit,
-      col_pixel_width, row_pixel_height, world_pixel_size, min_zoom_for,
-      zoom_scale, max_zoom_for, focus_zoom_for, terrain_draw_mode,
-      wrap_camera, offset_to_pixel, hex_to_pixel, band_radius, shown_on_map,
-      remember_week, band_screen_positions, spread_tokens, shown_heading,
-      band_heading, fight_mark_screen_pos, hex_screen_positions, pixel_to_hex
+      toast_hit, band_card_hit, set_tree_hidden, tech_world, tree_scale_y,
+      tree_zoom_min, clamp_cam, cam_on, zoom_at, pan, to_screen,
+      backdrop_rect, tech_panel_frame, tech_panel_layout, side_tabs,
+      side_layout, side_hit, col_pixel_width, row_pixel_height,
+      world_pixel_size, min_zoom_for, zoom_scale, max_zoom_for,
+      focus_zoom_for, terrain_draw_mode, wrap_camera, offset_to_pixel,
+      hex_to_pixel, band_radius, shown_on_map, remember_week,
+      band_screen_positions, spread_tokens, shown_heading, band_heading,
+      fight_mark_screen_pos, hex_screen_positions, pixel_to_hex
     constantes : PEOPLES_MIN, PEOPLES_EMPTY, JOURNAL_EMPTY_H, PEOPLE_FILTERS,
       PEOPLE_ROW, TAB_W, TAB_H, HEX_SIZE, MIN_ZOOM, MAX_ZOOM, OVERVIEW_HEX_PX,
       HUD_HEIGHT, LABEL_DIST, JOURNAL_COLS, MENU_ITEMS, BAND_CARD_W,
@@ -1211,12 +1262,22 @@ ETAGE -  l'interface (pygame)
       TONE_COLORS, HOVER_MORE, PREVIEW_WHY, HUD_TREND_WEEKS, HUD_FOOD_ROWS,
       HUD_FOOD_W, YEAR_COLORS, JOURNAL_W
 
+  render_arbre.py
+    L'ECRAN DES SAVOIRS quand l'arbre pousse tout seul (arbre.py ; 2026-12-29) : il prend la place de render_tech dans le meme onglet.
+    fonctions : forget, cadre, monde, zy, bout, panneau, depart, montrer,
+      epingles, coche, sous, annees, phrase, compte, compte_tout, noeud_de,
+      bulle, bulle_generation, bulle_metier, bulle_feu, draw, barre,
+      barre_bulle
+    constantes : TETE, AXE, LEGENDE, BAS, RANG, DEBUT, PX_AN, ZOOM_MAX, FOND,
+      VIF, TRAIT, NOM, CROISE, MOT_ETAT, BAS_FOND, PRES, MAITRES, LEGENDES,
+      CONSEIL
+
   render_batiments.py
     LA PAGE "LES BATIMENTS" de la fenetre du village (2026-10-18 : la
     refonte demandee par le joueur, "une interface inspiree de Victoria 3 ou
     d'Europa Universalis 5").
     fonctions : shown_works, page_layout, page_hit, gain_text, gain_here,
-      next_level, why_short, draw_page, tech_name
+      next_level, why_short, draw_page
     constantes : COLUMNS, TIER_COLORS, STATE_RING, SHORT
 
   render_battle.py
@@ -1947,6 +2008,8 @@ ETAGE -  l'interface (pygame)
     imports caches (dans une fonction), les cercles, les etages.
   tools/empreinte.py
     Empreinte exacte d'une partie : prouve qu'un refactoring ne change pas le jeu.
+  tools/essai_arbre.py
+    L'ARBRE QUI POUSSE dans une VRAIE partie, sans ecran (jamais pygame).
   tools/essai_graines.py
     Une partie avancee se calcule-t-elle pareil sur deux machines ?
   tools/essai_joueur.py
@@ -1956,6 +2019,8 @@ ETAGE -  l'interface (pygame)
     hachage Python differentes), la vraie carte, un robot par joueur qui ne
     passe que par des ordres (src/kora/essai.py). A la fin, les deux parties
     doivent etre identiques, sans resynchronisation.
+  tools/essai_universel.py
+    LES MESURES DE L'ARBRE QUI POUSSE (docs/superpowers/specs/2026-12-29-un-seul-arbre-qui-pousse.txt) : U1 a U7, sans le jeu.
   tools/essais.py
     NE LANCER QUE LES TESTS QUE TOUCHE UN CHANGEMENT (2026-12-25).
   tools/essais_code.py
@@ -2019,6 +2084,9 @@ ETAGE -  l'interface (pygame)
                               de l'interface ne casse au
   test_approach.py            Les approches des dirigeants (approach.py) et
                               les grandes chefferies
+  test_arbre.py               L'arbre qui pousse dans la partie
+                              (src/kora/arbre.py, arbre_lu.py) : il remplace
+                              la recherche.
   test_arbre_et_textes_coupes.pyL'arbre de loin, les textes coupes, le voile
                               du titre et les mots du jeu
   test_architecture.py        Les REGLES DU CODE de Kora, verifiees
@@ -2131,6 +2199,9 @@ ETAGE -  l'interface (pygame)
                               touchent la terre se
   test_inspect.py             La fiche d'une case (sim.hex_inspect) selon le
                               brouillard : rien
+  test_inventer.py            Le moteur de l'arbre qui pousse
+                              (src/kora/inventer.py) : des regles, pas une
+                              liste.
   test_journal_savoirs_arrets.pyLe journal, les savoirs, les arrets et les
                               images figees (tour 8 quater,
   test_la_faim_dite.py        Ce que le jeu dit de la faim, et ses conseils
@@ -2171,6 +2242,9 @@ ETAGE -  l'interface (pygame)
                               influence_dite, 2026-12-22 ; sa
   test_nombres.py             Les nombres qui se contredisaient (les testeurs,
                               2026-12-04), chacun garde
+  test_noms.py                LES NOMS (src/kora/noms.py) : courts, en bon
+                              francais, et jamais deux fois le meme dans une
+                              liste.
   test_notes.py               Les NOTES que lisent les IA disent vrai
                               (tools/notes.py) : les dates, la
   test_numbers_money.py       Les nombres et l'argent (0.7.0) : comptage,
@@ -2213,6 +2287,9 @@ ETAGE -  l'interface (pygame)
                               2026-12-22 ; sa demande : « un
   test_regarder_les_poles.py  LA CAMERA QUI REGARDE LES POLES (2026-12-03 ; le
                               zoom « derapait » pres des
+  test_render_arbre.py        L'ecran Savoirs quand l'arbre pousse tout seul
+                              (src/kora/render_arbre.py) : il se lit a tous
+                              les ages, chaque invention se clique,
   test_render_math.py         La projection a l'ecran sans fenetre : pixel et
                               case aller-retour, colonnes
   test_research.py            La recherche refaite : les grands tournants
@@ -2598,6 +2675,8 @@ ETAGE -  l'interface (pygame)
   specs/2026-12-28-le-monde-repond.txt
     LE MONDE RÉPOND : UN MODÈLE GÉNÉRAL DE LA TECHNIQUE, DU PREMIER FEU À
     UN FUTUR LOINTAIN
+  specs/2026-12-29-un-seul-arbre-qui-pousse.txt
+    UN SEUL ARBRE QUI POUSSE : LA RECHERCHE DEVIENT PROCEDURALE
   plans/2026-08-14-proto-tribal-kora.txt
     PROTO TRIBAL KORA — PLAN D'IMPLEMENTATION
   plans/2026-08-15-cabotage.txt

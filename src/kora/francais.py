@@ -88,6 +88,7 @@ des votre chasse chasses garde gardes reste marche arrive cache porte portes don
 ravage commence ferme gagne charge charges tombe attaque change montre tue quitte laisse traverse refuse emporte
 fonde trouve cesse propose tourne comptes use fosses double tranche chauffe serre creuse plantes vise adopte taches
 tire oblige fume vole voile sur mur cote bat train sauve annonce repousse isole oublie saute aiguise apprivoise noue
+lance moule foule sale enterre trempe mesure coupe apporte groupes grave jure imprime fixe laboure soigne allume ajoute
 """.split())
 # Tournures : (motif sur mots ASCII, remplacement), avant le dictionnaire.
 PHRASES = [

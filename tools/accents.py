@@ -23,8 +23,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 # Un identifiant, ou une seule majuscule (les codes des sols de la carte :
-# "A" est la savane, pas un « À »).
-IDENT = re.compile(r"^([a-z0-9_:+\-./%{}\[\]#|]*|[A-Z])$")
+# "A" est la savane, pas un « À ») ; une chaine de gestes, qui commence par sa
+# source (« *feu secher saler », arbre.MARQUES), en est un aussi.
+IDENT = re.compile(r"^([a-z0-9_:+\-./%{}\[\]#|]*|[A-Z]|\*[a-z_]+( [a-z_]+)*)$")
+CASE = re.compile(r"\{[a-z_]+\}")  # une case a remplir : {metal}
 
 from src.kora.francais import HOMOGRAPHES, WORD, convert  # noqa: E402
 
@@ -150,7 +152,7 @@ def suspects(files) -> list:
     for p, ln, t in texts:
         if " " not in t.strip():
             continue
-        for w in WORD.findall(t):
+        for w in WORD.findall(CASE.sub(" ", t)):
             low = w.lower()
             if len(low) <= 2 or _bare(w) != w or low in HOMOGRAPHES:
                 continue
