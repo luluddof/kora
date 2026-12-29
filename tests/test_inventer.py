@@ -299,3 +299,14 @@ def test_recharger_ne_change_pas_l_ordre_des_places(mondes):
     for s, _c, _f in mondes.values():
         assert all(s.facons.values()), "aucune place vide ne reste"
         assert list(iv.de_json(json.loads(json.dumps(iv.en_json(s)))).facons) == list(s.facons)
+
+
+def test_on_ne_repart_pas_de_ce_qui_est_depasse(mondes):
+    """« Courants appris en radeau, l'an 11 », chez des pecheurs en pirogue depuis l'an 1 (le septieme joueur neuf)."""
+    s, c, _f = next(iter(mondes.values()))
+    s = iv.copie(s)
+    a, b = [t for t in s.techniques if not t.morte][:2]
+    a.chaine, b.chaine = ("*bras", "radeau"), ("*bras", "radeau")
+    assert ("*bras", "radeau") in iv.bouts_de(s, c)["nage"]
+    b.chaine = ("*bras", "radeau", "coque")
+    assert list(iv.bouts_de(s, c)["nage"]) == [("*bras", "radeau", "coque")]

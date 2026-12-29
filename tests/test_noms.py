@@ -215,3 +215,9 @@ def test_deux_remparts_pareils_disent_qui_les_fait():
     ch = [("*voix", "jurer", "corvee", "pieux", "charpente")] + [("*voix", "jurer", l, "corvee", "pieux", "charpente") for l in ("juger", "confrerie", "sacrer", "voter")]
     lot = noms.distingue([iv.Technique(i, "proteger", x) for i, x in enumerate(ch)], None, MATS["fleuve"])
     assert {"Rempart de bois des confréries", "Rempart de bois voulu par tous", "Rempart de bois du chef sacré"} <= set(lot), lot
+
+
+def test_des_maitres_de_ce_que_l_on_fait_encore():
+    """« Les maîtres du radeau et du balancier », chez des pecheurs en pirogue (le septieme joueur neuf)."""
+    assert noms.specialite("radeau+coque+balancier") == "Les maîtres de la pirogue et du balancier"
+    assert noms.specialite("radeau+coque") == "Les maîtres de la pirogue"

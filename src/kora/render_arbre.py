@@ -355,6 +355,11 @@ def _pose(mo: dict, z: float) -> dict:
                     lignes_y += [ligne[n]] if n in ligne else []
         caches |= {n for n in m.noeuds if n in attend}
         attend -= caches
+        # Un moyen dont la ligne n'est pas montree flotterait seul (« Mémoire des promesses », le septieme joueur neuf) : il attend le zoom avec elle.
+        seuls = {n for n in m.noeuds if n not in caches and lot[n].genre != "filiere" and lot[n].parent in caches}
+        caches |= seuls
+        for n in seuls:
+            noms.pop(n, None)
         muets |= {n for n in m.noeuds if n not in grands}
         # Un metier qui nait dit son nom s'il reste de la place (les derniers nes d'abord) ; sinon, au survol de son fanion.
         f, reste = polices["vive"], 1 if z < 1.3 else 99
@@ -933,7 +938,7 @@ def _legende(surf, lay, vue, ox: int, oy: int) -> None:
         x += 28
         x += _ecrit(surf, f, mot, C.cendre, x, cy - f.get_height() // 2) + 18
     plus = len(_pose(lay["world"], lay["cam"][2])["caches"])
-    aides = [f"molette : voir {francais.nombre(plus, 'invention')} de plus" if plus else "molette : zoomer", "glisser : se déplacer"] + ["Échap : leur fiche"] * (lay["de"] is not None)
+    aides = [f"molette : zoomer pour voir {francais.nombre(plus, 'petite invention')}" if plus else "molette : zoomer", "glisser : se déplacer"] + ["Échap : leur fiche"] * (lay["de"] is not None)
     while aides and x + f.size("  ·  ".join(aides))[0] >= bord:
         aides.pop()  # a l'etroit, le premier geste d'abord
     if aides:
@@ -1052,8 +1057,14 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     for e in tous:
         vus.setdefault(e.manque, []).append(e)
     faits += [e for e in tous if e.ouvert]
-    tous = [e for e in tous if not e.ouvert]
-    lot = sorted(faits, key=lambda e: -e.ouvert)[:2] + jeu[:2]
+    # ESSAYE SANS SUITE : une ligne pour tous, la derniere, toujours la (le septieme joueur neuf : « Le cuir : tout est prêt », puis plus un mot).
+    vains = [e for e in tous if e.essaye]
+    tous = [e for e in tous if not e.ouvert and not e.essaye]
+    vers = state.tribes[me].encourage
+    plafond = vers and arbre_lu.en_vue(state, me, vers) is None  # ce que l'on encourage n'attend plus de grand pas : cela se dit
+    combien -= bool(vains) + bool(plafond)
+    jeu = jeu[:2]
+    lot = sorted(faits, key=lambda e: -e.ouvert)[: max(1, min(2, combien - len(jeu) - 2))] + jeu
     lot += [e for e in tous if e in vus[e.manque][:2]][: combien - len(lot)]
     lot += [e for e in tous if e not in lot][: combien - len(lot)]
     _titre(surf, "Ce qui approche", 14, 9)
@@ -1072,10 +1083,6 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
             _ecrit(surf, gras, "C'est ouvert" if e.marque else "C'est appris", C.bon, c1, y, c2 + 20 - c1)
             _ecrit(surf, mini, e.monte.split(" ; ")[0], C.lin, c2 + 24, y, mid - c2 - 32, bulles=out["bulles"])
             out["bulles"].append(((10, y - 3, mid - 14, pas), [(nom, C.bon, "petit_gras"), (f"{'Ouvert' if e.marque else 'Appris'} l'an {e.ouvert}.", C.cendre, "petit"), *((x[:1].upper() + x[1:], C.lin, "petit") for x in e.monte.split(" ; ")[:3])]))
-            continue
-        if e.essaye:
-            _ecrit(surf, mini, e.manque[:1].upper() + e.manque[1:], C.cendre, c2, y, mid - c2 - 8, bulles=out["bulles"])
-            out["bulles"].append(((10, y - 3, mid - 14, pas), [(nom, C.os, "petit_gras"), (f"Essayé l'an {e.essaye}.", C.cendre, "petit"), (e.monte, C.lin, "petit")]))
             continue
         if e.a:
             theme.bar(surf, (c1, y + 6, 44, 8), e.a, C.bon if e.pret else C.savoir)
@@ -1102,6 +1109,16 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
             lignes.append(("Clic : ce que ce serait, ce que cela changerait", C.braise, "mini"))
             out["liens"].append(((10, y - 3, mid - 14, pas), f"geste:{e.cle}"))
         out["bulles"].append(((10, y - 3, mid - 14, pas), lignes))
+    if plafond:
+        y = 30 + len(lot) * pas
+        _ecrit(surf, gras, USAGES[vers].nom, C.os, 14, y, c1 - 24, bulles=out["bulles"])
+        _ecrit(surf, mini, next((x for x in (PLAFOND, "Rien de neuf en vue pour l'instant : l'idée peut venir d'ailleurs.") if mini.size(x)[0] <= mid - c1 - 8), "Rien de neuf en vue"), C.lin, c1, y, mid - c1 - 8, bulles=out["bulles"])
+        out["bulles"].append(((10, y - 3, mid - 14, pas), [(USAGES[vers].nom, C.os, "petit_gras"), (PLAFOND, C.lin, "petit"), ("Vos gens y font toujours mieux ce qu'ils savent déjà.", C.cendre, "petit")]))
+    if vains:
+        y = 30 + (len(lot) + bool(plafond)) * pas
+        _ecrit(surf, mini, "Essayé sans suite", C.cendre, 14, y)
+        _ecrit(surf, mini, ", ".join(e.geste for e in vains), C.cendre, c2, y, mid - c2 - 8, bulles=out["bulles"])
+        out["bulles"].append(((10, y - 3, mid - 14, pas), [("Essayé sans suite, depuis un an", C.os, "petit_gras"), *((f"{e.geste[:1].upper() + e.geste[1:]}, l'an {e.essaye}", C.lin, "petit") for e in vains), (vains[0].monte, C.cendre, "petit")]))
     pygame.draw.line(surf, C.bois, (mid, 12), (mid, h - 12))
     x = mid + 18
     _titre(surf, "Ailleurs, on fait mieux", x, 9)
@@ -1217,7 +1234,7 @@ def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict, de: int | None =
         for c in [" ; ".join(causes)] if mini.size(" ; ".join(causes))[0] <= lw - dw else causes[:2]:
             _ecrit(surf, mini, c, C.os, x + dw, y, lw - dw, bulles=bul)
             y += 20
-    for mot, k, col in (("S'ajoute à : " if nd.genre == "moyen" and nd.parent in vue.noeuds and vue.noeuds[nd.parent].genre == "filiere" else "Elle part de : ", nd.parent, C.ocre_jaune), (f"Partage {fi.commun} avec : " if fi.commun else "L'idée vient de : ", nd.vient, C.savoir)):
+    for mot, k, col in (("S'ajoute à : " if nd.genre == "moyen" and nd.parent in vue.noeuds and vue.noeuds[nd.parent].genre == "filiere" else "Elle part de : " if fi.suite else "Née à côté de : ", nd.parent, C.ocre_jaune), (f"Partage {fi.commun} avec : " if fi.commun else "L'idée vient de : ", nd.vient, C.savoir)):
         if k in vue.noeuds:
             dw = _ecrit(surf, mini, mot, C.cendre, x, y)
             _lien(surf, vue, k, x + dw, y, lw - dw, out, col)
@@ -1468,13 +1485,25 @@ def bulle_metier(m, eux: bool = False) -> list:
     return out
 
 
-def bulle_feu(m, ans: float = 0.0, laisse: str = "", manque: str = "") -> list:
+PLAFOND = "Rien de neuf en vue ici pour l'instant : l'idée peut venir d'un autre métier, d'une autre terre ou d'un voisin."
+
+
+def _en_vue(e) -> tuple:
+    """Ce que ce metier peut attendre : a lire AVANT de l'encourager."""
+    if e is None:
+        return PLAFOND, C.cendre, "mini"
+    qualite = next((e.manque[len(d):] for d in (arbre_lu.PLUS, arbre_lu.BEAUCOUP) if e.manque.startswith(d)), "")
+    suite = f" ; il y faut {'un peu' if e.manque.startswith(arbre_lu.PLUS) else 'beaucoup'} plus de : {qualite}" if qualite else f" ; {e.manque}" if e.manque.startswith((arbre_lu.DABORD, "il faut")) else ", et rien n'y manque"
+    return f"En vue ici : {e.geste}{suite}.", C.savoir, "mini"
+
+
+def bulle_feu(m, ans: float = 0.0, laisse: str = "", manque: str = "", vue=()) -> list:
     """ans : combien d'annees ce metier a ete encourage (elles s'effacent au meme pas). laisse : celui que l'on n'encouragerait plus."""
     if m.encourage:
         depuis = f", depuis {round(ans)} an{'s' if round(ans) > 1 else ''}" if ans >= 1.0 else ""
-        suite = "Vos gens s'y sont mis pour de bon : on ne peut pas les y pousser plus." if ans >= arbre.TENU_ANS - 0.1 else f"Plus vous tenez cette direction, plus ils s'y mettent : au plus fort dans {max(1, round(arbre.TENU_ANS - ans))} an{'s' if round(arbre.TENU_ANS - ans) > 1 else ''}."
-        return [(f"Vous encouragez : {_petit(m.nom)}{depuis}", C.braise, "petit_gras"), *([(manque, C.alerte, "mini")] if manque else []), (suite, C.lin, "mini"), ("Clic : ne plus encourager.", C.cendre, "mini")]
-    return [(f"Encourager : {_petit(m.nom)}", C.os, "petit_gras"), *([(manque, C.alerte, "mini")] if manque else []), ("Vos gens s'y appliquent peu à peu davantage, un peu moins ailleurs : on y invente plus, et il rend plus.", C.lin, "mini"), (f"À la place de : {laisse}. Ce que ces années ont donné s'effacera peu à peu, au même pas." if laisse else "Un seul métier à la fois ; tenir la même direction des années compte de plus en plus.", C.cendre, "mini")]
+        suite = "Vos gens s'y sont mis pour de bon : ils ne s'y mettront pas plus." if ans >= arbre.TENU_ANS - 0.1 else f"Plus vous tenez cette direction, plus ils s'y mettent : au plus fort dans {max(1, round(arbre.TENU_ANS - ans))} an{'s' if round(arbre.TENU_ANS - ans) > 1 else ''}."
+        return [(f"Vous encouragez : {_petit(m.nom)}{depuis}", C.braise, "petit_gras"), *([(manque, C.alerte, "mini")] if manque else []), *vue, (suite, C.lin, "mini"), ("Clic : ne plus encourager.", C.cendre, "mini")]
+    return [(f"Encourager : {_petit(m.nom)}", C.os, "petit_gras"), *([(manque, C.alerte, "mini")] if manque else []), *vue, ("Vos gens s'y appliquent peu à peu davantage, un peu moins ailleurs : on y invente plus, et il rend plus.", C.lin, "mini"), (f"À la place de : {laisse}. Ce que ces années ont donné s'effacera peu à peu, au même pas." if laisse else "Un seul métier à la fois ; vos gens s'y mettent davantage d'année en année.", C.cendre, "mini")]
 
 
 def _page(r, state, lay, vue, pick) -> dict:
@@ -1725,7 +1754,7 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> dict:
     sw, sh = screen.get_size()
     rail = ((sw - layout.TAB_W - 8, 0, layout.TAB_W + 8, sh),)
     if feu:
-        theme.tooltip(screen, bulle_feu(metiers[feu], arbre.tenu_de(state.tribes[state.viewer], feu), next((_petit(m.nom) for m in vue.metiers if m.encourage and m.id != feu), ""), arbre.il_manque(state, state.tribes[state.viewer], feu)), mx + 16, my + 18, 340, avoid=lay["feux"][feu])
+        theme.tooltip(screen, bulle_feu(metiers[feu], arbre.tenu_de(state.tribes[state.viewer], feu), next((_petit(m.nom) for m in vue.metiers if m.encourage and m.id != feu), ""), arbre.il_manque(state, state.tribes[state.viewer], feu), (_en_vue(arbre_lu.en_vue(state, state.viewer, feu)),)), mx + 16, my + 18, 340, avoid=lay["feux"][feu])
     elif vise == n != 0 and coche(lay, mx, my) is None:
         pass  # sa fiche est ouverte, dessous
     elif vise:

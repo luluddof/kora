@@ -903,6 +903,11 @@ def bouts_de(s: Savoir, c: Contexte) -> dict:
     for g, src in SOURCES.items():
         if not src.pays or src.pays in c.pays:
             out.setdefault(src.sort, {}).setdefault((g,), (0.3, ""))
+    # On ne repart pas de ce qui est depasse : « Courants appris en radeau, l'an 11 », chez des pecheurs en pirogue depuis l'an 1 (le septieme joueur neuf).
+    for d in out.values():
+        for b in [b for b in d if b[-1] in _DEPASSE]:
+            if any(not _DEPASSE[b[-1]].isdisjoint(plat(x)) for x in d):
+                del d[b]
     return out
 
 

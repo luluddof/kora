@@ -199,7 +199,7 @@ def test_l_ecran_lit_l_arbre(jouee):
         f = arbre_lu.detail(jouee, 1, n)
         assert f is not None and f.chaine and f.raison
     for h in arbre_lu.horizon(jouee, 1):
-        assert h.ouvert or h.manque and h.mene and 0.0 <= h.a < 1.0
+        assert h.ouvert or h.essaye or h.manque and h.mene and 0.0 <= h.a < 1.0
     assert arbre_lu.lire(jouee, 1) is vue  # garde tant que rien ne bouge
 
 
@@ -675,3 +675,29 @@ def test_encourager_un_metier_fait_essayer_ce_qui_y_servirait():
             break
     else:
         raise AssertionError(f"{dit.geste} : ni appris ni juge en dix-huit mois")
+
+
+def test_un_moyen_pousse_sur_ce_qui_s_en_sert(jouee):
+    """« Radeau lié à la corde tressée », pousse sur la pirogue de 65 % des pecheurs (le septieme joueur neuf) : la pirogue n'a plus de troncs a lier."""
+    assert iv.pieces(("*bras", "radeau", "coque", "balancier")) == ["coque", "balancier"] and iv.pieces(("*bras", "radeau")) == ["radeau"]
+    for t in jouee.tribes.values():
+        v = arbre_lu.lire(jouee, t.id)
+        for x in v.noeuds.values() if v is not None else ():
+            if x.genre == "moyen" and x.parent in v.noeuds and v.noeuds[x.parent].genre == "filiere":
+                f = next(f for f in t.savoir.passees + [f for lot in t.savoir.facons.values() for f in lot.values()] if f.n == x.n)
+                hote = next((o for o in t.savoir.techniques if o.n == x.parent), None)
+                assert hote is None or f.hote == hote.usage or f.hote in iv.pieces(hote.chaine) or f.hote in iv.plat(hote.chaine), (x.nom, hote.nom)
+
+
+def test_avant_de_choisir_une_direction_on_sait_ce_qu_elle_ouvre(jouee):
+    """La peche de 2 a 45 % en trois ans, puis trois ans de plat, sans un mot (le septieme joueur neuf) : ce qu'un metier attend se dit, et qu'il plafonne aussi."""
+    st = copy.deepcopy(jouee)
+    t = st.tribes[1]
+    dits = {u: arbre_lu.en_vue(st, 1, u) for u in USAGES}
+    assert any(dits.values()) and t.encourage == jouee.tribes[1].encourage  # demander n'encourage pas
+    for u, e in dits.items():
+        if e is None:
+            continue
+        assert e.metier == USAGES[u].nom and dict(e.effet)[e.metier] > 0, (u, e)
+        t.encourage = u
+        assert any(h.cle == e.cle for h in arbre_lu.horizon(st, 1, 14)), f"{u} : annonce avant de choisir, absent apres ({e.geste})"

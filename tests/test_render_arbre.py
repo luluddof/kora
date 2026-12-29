@@ -393,12 +393,21 @@ def test_a_la_souris_encourager_cliquer_fermer(monkeypatch, tmp_path):
         # La main hesite de cinq pixels en cliquant : c'est un clic, comme sur la carte (partie_carte.CLICK_SLOP), pas un glisser.
         return [bas, pygame.event.Event(pygame.MOUSEMOTION, pos=(bas.pos[0] + 4, bas.pos[1] + 3), rel=(4, 3), buttons=(1, 0, 0)), *reste]
 
+    def retour(r):
+        x, y, w, h = r.side_hits["items"]["arbre_liste"]
+        return _clic(x + w / 2, y + h / 2)
+
     pas = iter([
         lambda r: [], lambda r: [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t, mod=0, unicode="t", scancode=0)], lambda r: [],
         lambda r: flamme(r, "garder"), lambda r: vu.append(st.tribes[1].encourage) or [],
         lambda r: flamme(r, "porter"), lambda r: vu.append(st.tribes[1].encourage) or [],
         lambda r: flamme(r, "porter"), lambda r: vu.append(st.tribes[1].encourage) or [],
-        lambda r: point(r), lambda r: [], lambda r: [],
+        lambda r: point(r), lambda r: [],
+        # Echap ferme la fiche, pas l'ecran ; « Revenir à la liste » aussi (le septieme joueur neuf).
+        lambda r: vu.append(any(k == "arbre_liste" for k in r.side_hits["items"])) or [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode="", scancode=0)], lambda r: [],
+        lambda r: vu.append(("ttab:arbre" in r.side_hits["items"], "arbre_liste" in r.side_hits["items"])) or point(r), lambda r: [],
+        lambda r: retour(r), lambda r: [],
+        lambda r: vu.append(("ttab:arbre" in r.side_hits["items"], "arbre_liste" in r.side_hits["items"])) or [], lambda r: [],
     ])
     ouverte: list = []
     vraie = render_arbre._fiche
@@ -419,6 +428,7 @@ def test_a_la_souris_encourager_cliquer_fermer(monkeypatch, tmp_path):
     app.play(renderer, _Clock(), app._start_view(st, partie_carte.first_player_band(st), *taille))
     assert vu[:3] == ["garder", "porter", ""], vu
     assert ouverte, "un clic d'une main qui hésite ouvre la fiche"
+    assert vu[3:] == [True, (True, False), (True, False)], vu
 
 
 def test_la_barre_du_haut_dit_la_derniere_invention(agee):

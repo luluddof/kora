@@ -15,7 +15,7 @@ from itertools import count
 from typing import NamedTuple
 
 from src.kora.gestes import APRES, GESTES, GRANDEURS, PAS_AU_BOUT, SOURCES, USAGES
-from src.kora.inventer import Facon, Generation, Specialite, Technique, plat, rend
+from src.kora.inventer import Facon, Generation, Specialite, Technique, pieces, plat, rend
 
 LARGE, LARGE_FACON, LARGE_EFFET = 30, 36, 90
 
@@ -159,7 +159,8 @@ MOTS = {
     "rassembler": _M("la grande place", "réunions sur la place", "fp", "réunion", "se réunit sur la place", "se réunir"),
     "garder_feu": _M("le feu toujours allumé", "feu gardé", "m", "feu gardé", "ne laisse jamais mourir le feu", "garder le feu"),
     "ranger": _M("le chef de groupe", "chefs de groupe", "mp", "chefs de groupe", "chaque chef mène son groupe", "commander un groupe"),
-    "part_due": _M("l'impôt", "impôt", "m", "impôt", "chacun paie sa part", "lever l'impôt"),
+    # « Un impôt dans une tribu de 235 personnes » (le septieme joueur neuf) : la part que chacun donne, a tout age.
+    "part_due": _M("la part commune", "part commune", "f", "part commune", "chacun donne sa part", "mettre une part en commun"),
     "peser": _M("le paiement au poids", "paiement au poids", "m", "métal pesé", "pèse le métal pour payer", "peser le métal"),
     "tirer_sort": _M("le tour de rôle", "tour de rôle", "m", "tour de rôle", "chacun commande à son tour", "changer de chef"),
     "loi": _M("la loi", "loi", "f", "loi", "suit la même loi pour tous", "faire la loi"),
@@ -230,9 +231,14 @@ MONTE = {
     "fort": "Il y faut plus que la force des bras : un levier, des bêtes, un moulin.",
     "dur": "Il y faut des outils plus durs : la pierre polie, puis le métal.",
     "memoire": "Il y faut mieux garder ce que l'on sait : des comptes, des marques, des signes écrits.",
-    "nombre": "Il y faut savoir agir à beaucoup : un chef, un conseil, une corvée, un impôt.",
+    "nombre": "Il y faut savoir agir à beaucoup : un chef, un conseil, une corvée, une part commune.",
 }
-assert not set(GRANDEURS) - set(MONTE)
+# POURQUOI CE GESTE LA DEMANDE (« le cuir demande de la mémoire ? », le septieme joueur neuf).
+IL_Y_FAUT = {
+    "chaud": "Il y faut un feu plus chaud.", "fin": "Il y faut des mains plus précises.", "fort": "Il y faut plus que la force des bras.", "dur": "Il y faut des outils plus durs.",
+    "memoire": "C'est une longue suite de gestes à retenir.", "nombre": "Il faut s'y mettre à beaucoup.",
+}
+assert not set(GRANDEURS) - (set(MONTE) & set(IL_Y_FAUT))
 
 # LE MOT PRINCIPAL, selon l'usage : {usage: {dernier geste: (genre, nom, nom plus court...)}}. Rien ici : le mot de MOTS et celui de l'usage.
 TETES = {
@@ -286,7 +292,7 @@ TETES = {
     },
     "accorder": {
         "jurer": ("m", "Serment"), "chanter": ("mp", "Chants de l'assemblée"), "festoyer": ("m", "Festin commun"), "donner_betes": ("mp", "Dons de bêtes"),
-        "rassembler": ("f", "Place de l'assemblée", "Place de réunion"), "garder_feu": ("m", "Feu commun"), "ranger": ("mp", "Chefs de groupe"), "part_due": ("m", "Impôt commun"),
+        "rassembler": ("f", "Place de l'assemblée", "Place de réunion"), "garder_feu": ("m", "Feu commun"), "ranger": ("mp", "Chefs de groupe"), "part_due": ("f", "Part commune"),
         "peser": ("fp", "Amendes en métal pesé"), "tirer_sort": ("mp", "Chefs à tour de rôle"), "loi": ("f", "Loi pour tous"),
         "adopter": ("mp", "Étrangers adoptés"), "juger": ("m", "Conseil des anciens"), "heriter": ("f", "Lignée de chefs"), "sacrer": ("m", "Chef sacré"), "confrerie": ("fp", "Confréries de métier", "Confréries"),
         "solder": ("mp", "Serviteurs du chef"), "voter": ("f", "Assemblée de tous"),
@@ -317,7 +323,7 @@ PLUS = {
         "bon_jour": ("semé au bon jour", "et calendrier"), "planter": ("et verger",),
     },
     "accord": {
-        "loi": ("selon la loi", "et loi"), "part_due": ("avec impôt", "et impôt"), "ranger": ("et chefs de groupe", "avec des chefs", "et seconds"), "tirer_sort": ("à tour de rôle",), "jurer": ("sous serment", "et serment"),
+        "loi": ("selon la loi", "et loi"), "part_due": ("avec part commune", "et part commune"), "ranger": ("et chefs de groupe", "avec des chefs", "et seconds"), "tirer_sort": ("à tour de rôle",), "jurer": ("sous serment", "et serment"),
         "chanter": ("avec chants", "et chants"), "festoyer": ("avec festin", "et festin"), "donner_betes": ("et don de bêtes", "et dons"), "rassembler": ("sur la place",),
         "garder_feu": ("autour du feu",), "peser": ("et métal pesé",), "adopter": ("avec des étrangers", "et étrangers"), "juger": ("et conseil d'anciens", "et conseil"), "heriter": ("et charges héritées", "et lignée"),
         "sacrer": ("au nom du ciel",), "confrerie": ("et confréries",), "solder": ("et serviteurs",), "voter": ("et assemblée",),
@@ -469,7 +475,7 @@ PLACES = {
         "marteler": {"": ("Métal martelé {x}", "On bat le métal {y}"), "lever": ("Marteau à levier", "On bat le métal avec un gros marteau à levier")}, "tremper": {"": ("Fer forgé {x}", "On forge le fer {y}"), "lever": ("Fer forgé au marteau à levier", "On forge le fer avec un gros marteau à levier")},
         "fouler": ("Laine foulée {x}", "On foule la laine {y} pour faire le feutre"), "moudre": {"": ("Grain moulu {x}", "On moud le grain {y}"), "lever": ("Grain pilé au levier", "On écrase le grain avec un pilon à levier"), "atteler": ("Meule tournée par des {b}", "Des {b} font tourner la meule à grain")},
         "souffler": {"": ("Soufflet poussé {x}", "On pousse le soufflet {y}"), "lever": ("Soufflet à levier", "On pousse le soufflet avec un levier")},
-        "labourer": {"": ("Labour {x}", "On laboure la terre {y}"), "lever": ("Bâton à creuser la terre", "On ouvre la terre avec un bâton qui fait levier"), "atteler": ("{B} attelé{es} à la charrue", "On laboure la terre avec des {b} attelé{es}"), "regler_seul": ("Charrue automatique", "Une machine laboure la terre toute seule")},
+        "labourer": {"": ("Labour {x}", "On laboure la terre {y}"), "lever": ("Souches arrachées au levier", "On arrache les souches et les pierres du champ avec un levier"), "atteler": ("{B} attelé{es} à la charrue", "On laboure la terre avec des {b} attelé{es}"), "regler_seul": ("Charrue automatique", "Une machine laboure la terre toute seule")},
         "ajuster": ("Pierres déplacées {x}", "On met les pierres des murs en place {y}"), "batir": ("Poutres levées {x}", "On lève les poutres des maisons {y}"),
     },
     "tour": {
@@ -502,7 +508,7 @@ PLACES = {
     },
     "vivres": {
         "appater": ("Appâts en {x}", "On attire les bêtes avec des appâts en {x}"),
-        "part_due": ("Impôt payé en {x}", "Chacun paie sa part en {x}"), "solder": ("Service payé en {x}", "On paie ceux qui servent en {x}"),
+        "part_due": ("Part commune payée en {x}", "Chacun paie sa part en {x}"), "solder": ("Service payé en {x}", "On paie ceux qui servent en {x}"),
         "adopter": ("Étranger nourri de {x}", "On accueille l'étranger et on le nourrit de {x}"), "confrerie": ("Confrères nourris de {x}", "La confrérie nourrit les siens de {x}"),
     },
     "pousse": {"affourager": {
@@ -574,7 +580,7 @@ TRACE = {
 _CIEL_CAP = "On suit les étoiles pour garder la bonne direction"
 RETENU = {  # {hote: (ce que l'on retient, {geste: son nom ici, ou (nom, phrase)})}
     "engranger": ("le grain", {"sceller": "Grenier scellé", "lentille": ("Grain trié à la loupe", "On trie les plus beaux grains sous une lentille de verre")}), "garder": ("les réserves", {"sceller": "Sceaux sur les jarres"}),
-    "part_due": ("l'impôt", {"mesurer": ("Impôt mesuré, le même pour tous", "On mesure la part de chacun toujours de la même façon"), "sceller": "Impôt en jarres scellées"}), "peser": ("les pesées", {"mesurer": ("Poids tous de même mesure", "On pèse avec des poids qui sont partout les mêmes"), "lentille": ("Métal pesé et vu à la loupe", "On regarde le métal de près avant de le peser")}),
+    "part_due": ("la part de chacun", {"mesurer": ("Part de chacun mesurée", "On mesure la part de chacun toujours de la même façon"), "sceller": "Part de chacun en jarres scellées"}), "peser": ("les pesées", {"mesurer": ("Poids tous de même mesure", "On pèse avec des poids qui sont partout les mêmes"), "lentille": ("Métal pesé et vu à la loupe", "On regarde le métal de près avant de le peser")}),
     "echanger": ("les dettes", {"enfiler": ("Dettes payées en coquillages", "On paie ce que l'on doit avec des colliers de coquillages"), "peindre": ("Enseignes peintes de marchands", "Une enseigne peinte dit ce que chacun échange"), "sceller": "Marchandises sous sceau", "mesurer": ("Mesure des marchandises", "On mesure les marchandises toujours de la même façon"),
                                 "fil_parlant": ("Commandes par téléphone", "On commande les marchandises par téléphone"), "lentille": ("Marchandises vues à la loupe", "On regarde les marchandises de près avant d'échanger")}),
     "accorder": ("les promesses", {"fil_parlant": ("Accords par téléphone", "On se met d'accord de loin, par téléphone")}),
@@ -1296,6 +1302,10 @@ def _effet_facon(f: Facon, mat) -> str:
 _SAISONS = ("reposer", "bruler_champ", "labourer", "fumer_terre", "trier", "semer", "bon_jour", "planter", "arroser")  # l'annee du paysan
 
 
+# « Pour garder le savoir, on suit les vents et les courants » : aucun rapport (le septieme joueur neuf). Ici, le savoir est ce que l'on transmet.
+_S_ENSEIGNE = {"lire_eau": "Les anciens apprennent aux jeunes à lire les vents et les courants", "guetter_ciel": "Les anciens apprennent aux jeunes à lire le ciel"}
+
+
 def _effet_technique(t: Technique, mat) -> str:
     ch, sorte = t.chaine, rend(t.chaine)
     fait, pour = MOTS_USAGES[t.usage][:2]
@@ -1303,6 +1313,8 @@ def _effet_technique(t: Technique, mat) -> str:
 
     def dire(l):
         return _on(_dit(MOTS[l].on, "m", mat, ch))
+    if t.usage == "retenir" and b in _S_ENSEIGNE:
+        return _S_ENSEIGNE[b]
     if t.d_ou == "moins" and t.quoi in MOTS and t.quoi not in ch and GESTES[t.quoi].rend == sorte:
         return _premiere(f"Pour {pour}, {dire(b)}, sans {_dit(MOTS[t.quoi].inf, 'm', mat, ch)} : moins de peine", f"Pour {pour}, {dire(b)}, avec moins de peine")
     # La phrase dit la meme chose que le nom : le geste neuf s'il s'entend dans le nom, sinon le plus remarquable.
@@ -1371,9 +1383,8 @@ def effet(x, matieres=None) -> str:
     if isinstance(x, Generation):
         return _TRAITS[x.trait][2].rstrip(".")
     if isinstance(x, Specialite):
-        m = x.geste.split("+")
-        a, b = (_on(_dit(MOTS[l].on, "m", matieres, (l,))) for l in (m[-2], m[-1]))
-        return f"Des gens ne vivent plus que de cela : {a}, puis {b}"
+        m = _restes(x.geste.split("+"))
+        return f"Des gens ne vivent plus que de cela : {', puis '.join(_on(_dit(MOTS[l].on, 'm', matieres, (l,))) for l in m[-2:])}"
     x = _ouvre(x)
     return _effet_facon(x, matieres) if isinstance(x, Facon) else _effet_technique(x, matieres)
 
@@ -1388,8 +1399,13 @@ def _maitres(savoir: str) -> str:
 
 def specialite(x) -> str:
     """« Les maîtres du labour et du fumier » : le nom d'un geste neuf dit d'ou il vient."""
-    m = (x if isinstance(x, str) else x.geste).split("+")
-    return f"Les maîtres {_maitres(MOTS[m[0]].savoir)} et {_maitres(MOTS[m[-1]].savoir)}"
+    m = _restes((x if isinstance(x, str) else x.geste).split("+"))
+    return f"Les maîtres {_maitres(MOTS[m[0]].savoir)}" + (f" et {_maitres(MOTS[m[-1]].savoir)}" if len(m) > 1 else "")
+
+
+def _restes(m: list) -> list:
+    """« Les maîtres du radeau et du balancier », que plus personne n'assemble en radeau (le septieme joueur neuf) : ce qui reste dans la chose faite."""
+    return pieces(("", *m)) or m
 
 
 def geste(l: str) -> str:
