@@ -42,6 +42,9 @@ def test_ce_qui_distingue_un_peuple_de_vous(monde):
         x, y = iv.reine(a, e.usage), iv.reine(b, e.usage)
         assert e.eux != e.nous and iv.plat(x.chaine) != iv.plat(y.chaine) and e.n == x.n
         assert 0 < e.loin <= 1 and e.dit_eux and e.dit_nous
+        # Les nombres sont ceux que montrent les deux arbres.
+        chez = {t: next(m.effet for m in arbre_lu.lire(st, t).metiers if m.id == e.usage) for t in (1, lui)}
+        assert e.val in chez[lui] and e.val_nous in chez[1]
     # Le plus different d'abord ; la meme chose (leur arc a la chasse, a la peche) ne prend pas deux lignes avant les autres.
     loin = max(tous, key=lambda e: e.loin)
     assert loin.eux in [e.eux for e in lot]
@@ -55,8 +58,8 @@ def test_ce_qui_distingue_un_peuple_de_vous(monde):
 
 def test_leurs_armes_se_disent_toujours_si_elles_different(monde, monkeypatch):
     st, lui, _inconnu = monde
-    armes = arbre_lu.Ecart("frapper", "Les armes", "Arc", "Javelot", "a", "b", 1, 0, 0.1)
-    autres = [arbre_lu.Ecart(u, u, u, "x", "a", "b", 1, 0, 0.9) for u in ("chasser", "pecher", "cultiver", "elever", "garder")]
+    armes = arbre_lu.Ecart("frapper", "Les armes", "Arc", "Javelot", "a", "b", 1, "", "", "", 0.1)
+    autres = [arbre_lu.Ecart(u, u, u, "x", "a", "b", 1, "", "", "", 0.9) for u in ("chasser", "pecher", "cultiver", "elever", "garder")]
     arbre_lu._GARDE.clear()
     monkeypatch.setattr(arbre_lu, "_ecarts", lambda *_a: [*autres, armes])
     assert [e.usage for e in arbre_lu.ecarts(st, 1, lui)] == ["chasser", "pecher", "cultiver", "frapper"]

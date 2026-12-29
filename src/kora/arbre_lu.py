@@ -118,6 +118,14 @@ _MOTS = {
 }
 
 
+def effet_en_deux(s: str) -> tuple:
+    """« récoltes +28 % » : (« récoltes », « +28 % »)."""
+    for k, ch in enumerate(s):
+        if ch in "+-−" and s[k + 1:k + 2].isdigit():
+            return s[:k].strip(), s[k:].strip()
+    return s, ""
+
+
 def _effet_jeu(usage: str, x: float) -> str:
     nombre, mot = _MOTS[usage]
     plein = arbre.PLEINS[nombre]
@@ -399,7 +407,9 @@ class Ecart:
     dit_eux: str  # une phrase
     dit_nous: str
     n: int  # l'invention, dans LEUR arbre
-    rend: int  # ce que leur metier rend de plus (+) ou de moins (-) que le votre, en %
+    mot: str  # ce que ce metier change dans le jeu (« récoltes ») : les memes nombres que la colonne de droite des deux arbres
+    val: str  # chez eux : « +28 % » ("" : rien encore)
+    val_nous: str
     loin: float  # 0 : les memes gestes ; 1 : rien de commun
 
 
@@ -433,8 +443,8 @@ def _ecarts(state, moi, lui) -> list:
         a, b, nx, ny = set(iv.plat(x.chaine)), set(iv.plat(y.chaine)), eux.noeuds[x.n], nous.noeuds[y.n]
         if a == b or nx.nom == ny.nom:
             continue
-        r, s = lui.savoir.rend.get(m.id, 0.0), moi.savoir.rend.get(m.id, 0.0)
-        lot.append((m.part, Ecart(m.id, m.nom, nx.nom, ny.nom, nx.dit, ny.dit, x.n, round(100 * (r / s - 1)) if r > 0 and s > 0 else 0, 1 - len(a & b) / len(a | b))))
+        (mot, val), (mot_nous, val_nous) = effet_en_deux(a_eux(m.effet)), effet_en_deux(next(o.effet for o in nous.metiers if o.id == m.id))
+        lot.append((m.part, Ecart(m.id, m.nom, nx.nom, ny.nom, nx.dit, ny.dit, x.n, mot or a_eux(mot_nous), val, val_nous, 1 - len(a & b) / len(a | b))))
     lot = [e for _p, e in sorted(lot, key=lambda pe: (-pe[1].loin, -pe[0], pe[1].usage))]
     # UNE CHOSE, UNE LIGNE : leur arc sert a la chasse, a la peche et a la guerre ; il se dit une fois (la guerre d'abord), le reste apres.
     noms_: dict = {}

@@ -554,8 +554,8 @@ def _vivent(r, state, lay, items, pick: int, tips: list) -> None:
 def bulle_ecart(e) -> list:
     """Un metier ou ils ne font pas comme vous, au survol (la ligne dit deja le metier)."""
     out = [(f"Eux : {e.eux}", C.os, "petit_gras"), (francais.maj(e.dit_eux), C.lin, "mini"), (f"Vous : {e.nous}", C.os, "petit_gras"), (francais.maj(e.dit_nous), C.lin, "mini")]
-    if e.rend:
-        out.append((f"Leur métier rend {abs(e.rend)} % de {'plus' if e.rend > 0 else 'moins'} que le vôtre.", C.alerte if e.rend > 0 else C.bon, "mini"))
+    if e.mot:
+        out.append((f"{francais.maj(e.mot)} : {e.val or 'rien'} chez eux, {e.val_nous or 'rien'} chez vous", C.bon, "mini"))
     return out
 
 

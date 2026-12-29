@@ -700,7 +700,7 @@ def _colonnes(surf, lay, vue, vise: str, ox: int, oy: int) -> list:
         pousse = next((s for s in m.pourquoi if not s.startswith(_petit(m.nom))), "")
         if deux and pousse:
             _ecrit(surf, mini, pousse, C.cendre, nx, ty + 17, gx + gw - 8 - nx, bulles=bulles)
-        mot, val = _effet(m.effet)
+        mot, val = arbre_lu.effet_en_deux(m.effet)
         if val:
             vw_ = _ecrit(surf, gras, val, C.bon, dx + 10, ty)
             _ecrit(surf, mini, mot, C.lin if m.part >= 0.04 else C.cendre, dx + 10 + vw_ + 6, ty, dw - 20 - vw_ - 6, bulles=bulles)
@@ -708,14 +708,6 @@ def _colonnes(surf, lay, vue, vise: str, ox: int, oy: int) -> list:
             _ecrit(surf, mini, m.fait, C.cendre, dx + 10, ty + 17 if val else ty, dw - 16, bulles=bulles)
     surf.set_clip(None)
     return bulles
-
-
-def _effet(s: str) -> tuple:
-    """« récoltes +28 % » : (« récoltes », « +28 % »)."""
-    for k, ch in enumerate(s):
-        if ch in "+-−" and s[k + 1:k + 2].isdigit():
-            return s[:k].strip(), s[k:].strip()
-    return s, ""
 
 
 # --- le haut et la legende --------------------------------------------------------------------------------------------------
@@ -939,18 +931,17 @@ def _contraste(surf, state, vue, de: int, w: int, h: int, out: dict) -> None:
         _ecrit(surf, mini, "Ils ont les mêmes façons de faire que vous.", C.lin, 14, 34, w - 28)
         return
     c1, c2, c3 = 14 + int(w * 0.21), 14 + int(w * 0.48), 14 + int(w * 0.75)
-    for x, mot in ((c1, "eux"), (c2, "vous"), (c3, "ce que rend leur métier")):
+    for x, mot in ((c1, "eux"), (c2, "vous"), (c3, "ce que ça change")):
         _ecrit(surf, theme.font_file("sans", 14), mot, C.cendre, x, 9)
     for i, e in enumerate(lot):
         y = 30 + i * pas
         _ecrit(surf, gras, e.metier, C.os, 14, y, c1 - 26, bulles=bul)
         _lien(surf, vue, e.n, c1, y, c2 - c1 - 14, out)
         _ecrit(surf, mini, e.nous, C.cendre, c2, y, c3 - c2 - 14, bulles=bul)
-        if e.rend:
-            pw = _ecrit(surf, gras, f"{abs(e.rend)} %", C.alerte if e.rend > 0 else C.bon, c3, y)
-            _ecrit(surf, mini, "de plus que le vôtre" if e.rend > 0 else "de moins que le vôtre", C.lin, c3 + pw + 6, y, w - c3 - pw - 20, bulles=bul)
-        else:
-            _ecrit(surf, mini, "autant que le vôtre", C.lin, c3, y, w - c3 - 14, bulles=bul)
+        if e.mot:
+            x = c3 + (_ecrit(surf, gras, e.val, C.bon, c3, y) + 6 if e.val else 0)
+            x += _ecrit(surf, mini, e.mot if e.val else f"{e.mot} : rien encore", C.lin, x, y, w - x - 90, bulles=bul) + 12
+            _ecrit(surf, mini, f"vous : {e.val_nous or 'rien'}", C.cendre, x, y, w - x - 12, bulles=bul)
         bul.append(((10, y - 3, w - 20, pas), render_peuples.bulle_ecart(e)))
 
 
