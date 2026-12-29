@@ -1,0 +1,260 @@
+"""LES GESTES : ce dont toute technique est faite (un seul arbre qui pousse, 2026-12-29 ; inventer.py en est le moteur).
+
+Il n'y a PAS de liste de techniques ici. Il y a ce que le monde donne (SOURCES), ce qui change une chose en une autre (GESTES), ce dont
+les gens ont besoin (USAGES) et ce que valent les matieres (MATIERES). Une technique est un ARBRE de gestes, d'un usage jusqu'aux sources.
+
+Ajouter un geste = une ligne : ce qu'il prend, ce qu'il rend, ce qu'il gagne, ses PLACES (ce qui l'aide, et combien), ce qu'il veut, ce qu'il
+donne, la matiere, la phrase. Il sert aussitot a tous les metiers qui acceptent ce qu'il rend. Module de simulation : jamais pygame.
+"""
+from __future__ import annotations
+
+from typing import NamedTuple
+
+# LES GRANDEURS qu'un peuple atteint (0 a 10) : jusqu'ou il sait chauffer, travailler fin, pousser fort, entamer dur, retenir, agir ensemble.
+GRANDEURS = {
+    "chaud": "la chaleur", "fin": "la finesse", "fort": "la force", "dur": "la dureté", "memoire": "la mémoire", "nombre": "agir à beaucoup",
+}
+
+
+class Source(NamedTuple):
+    """CE QUE LE MONDE DONNE. pays : ce qu'il faut autour de soi ("" : partout)."""
+
+    sort: str
+    niveau: float
+    pays: str
+    dit: str
+
+
+SOURCES = {
+    "*bras": Source("force", 1.0, "", "les bras"),
+    "*main": Source("adresse", 1.0, "", "la main"),
+    "*voix": Source("parole", 1.0, "", "la voix"),
+    "*feu": Source("chaud", 1.0, "bois", "le feu"),
+    "*soleil": Source("chaud", 0.7, "sec", "le soleil"),
+    "*gibier": Source("sauvage", 1.0, "gibier", "les bêtes sauvages"),
+    "*sol": Source("sol", 1.0, "terre", "la terre"),
+    "*eau_vive": Source("courant", 1.3, "eau_vive", "l'eau qui court"),
+    "*vent": Source("souffle", 1.2, "vent", "le vent"),
+    "*ciel": Source("ciel", 1.0, "", "le ciel"),
+}
+
+
+class Geste(NamedTuple):
+    """CE QUI CHANGE UNE CHOSE EN UNE AUTRE."""
+
+    prend: tuple  # les sortes qu'il sait travailler
+    rend: str
+    gain: float
+    places: dict  # {sorte: ce que vaut une aide de cette sorte} ; vides, le geste marche quand meme
+    veut: dict  # {grandeur: seuil}
+    donne: dict  # {grandeur: ce qu'atteint un peuple qui le maitrise}
+    mat: str  # la propriete qu'il faut a une matiere ("" : aucune)
+    dit: str
+    exige: str = ""  # la place qui ne peut PAS rester vide
+    pays: str = ""
+
+
+G = Geste
+GESTES = {
+    # --- la chose dure et le tranchant
+    "tailler": G("adresse", "piece", 0.8, {}, {}, {"fin": 1.2, "dur": 1.2}, "dur", "on taille un tranchant"),
+    "os_pointe": G("adresse", "piece", 0.6, {}, {}, {"fin": 1.6}, "corne", "on tire une pointe d'un os"),
+    "emmancher": G("piece", "piece", 0.5, {"fil": 0.25}, {"fin": 0.8}, {"fort": 1.4}, "bois", "on lui met un manche"),
+    "polir": G("piece", "piece", 0.6, {"tour": 0.3}, {"fin": 1.0}, {"fin": 2.0, "dur": 2.0}, "dur", "on la polit"),
+    "denteler": G("piece", "piece", 0.5, {}, {"fin": 1.8}, {"fin": 2.4}, "dur", "on lui fait des dents"),
+    "aiguiser": G("metal", "piece", 0.7, {"tour": 0.3}, {"dur": 1.8}, {"fin": 2.6, "dur": 2.6}, "", "on en fait une lame"),
+    # --- le metal
+    "marteler": G("adresse", "metal", 1.1, {"force": 0.25}, {"dur": 1.8}, {"dur": 2.4, "fin": 2.0}, "malleable", "on martèle le métal"),
+    "fondre": G("chaud", "metal", 1.3, {"vase": 0.25}, {"chaud": 3.4}, {"dur": 3.0}, "fusible", "on fond la roche"),
+    "mouler": G("metal", "metal", 0.7, {"vase": 0.2}, {"chaud": 3.4, "fin": 1.8}, {"fin": 3.0}, "fusible", "on le coule dans un moule"),
+    "allier": G("metal", "metal", 0.9, {}, {"chaud": 3.8, "dur": 2.6}, {"dur": 4.0}, "alliage", "on mêle deux métaux"),
+    "tremper": G("metal", "metal", 1.2, {"force": 0.3}, {"chaud": 6.0, "dur": 3.0}, {"dur": 5.5}, "fer", "on le forge et on le trempe"),
+    # --- la peau, le fil, la toile
+    "ecorcher": G("adresse", "peau", 0.7, {"piece": 0.25}, {}, {"fin": 1.0}, "peau", "on prépare une peau"),
+    "tanner": G("peau", "peau", 0.6, {"vase": 0.25}, {"memoire": 0.8}, {}, "bois", "on la tanne à l'écorce"),
+    "coudre": G("peau", "toile", 0.6, {"piece": 0.25, "fil": 0.2}, {"fin": 0.8}, {"fin": 1.7}, "", "on la coud"),
+    "tresser": G("adresse", "fil", 0.7, {}, {}, {"fin": 1.2}, "fibre", "on tresse des fibres"),
+    "nouer": G("fil", "fil", 0.6, {}, {"fin": 0.8}, {"fin": 1.5}, "fibre", "on noue des mailles"),
+    "filer": G("adresse", "fil", 1.0, {"tour": 0.45}, {"fin": 1.4}, {"fin": 2.6}, "laine", "on file"),
+    "fouler": G("adresse", "toile", 1.1, {"force": 0.25, "bete": 0.15}, {"fin": 0.8}, {}, "laine", "on foule la laine en feutre"),
+    "tisser": G("fil", "toile", 0.9, {"ouvrage": 0.15, "tour": 0.35}, {"fin": 1.6}, {"fin": 3.0}, "", "on tisse"),
+    "teindre": G("toile", "toile", 0.5, {"vase": 0.25}, {"memoire": 1.0}, {}, "ocre", "on la teint"),
+    # --- le vase
+    "panier": G("fil", "vase", 0.4, {}, {}, {}, "fibre", "on en fait un panier"),
+    "outre": G("peau", "vase", 0.6, {"fil": 0.2}, {"fin": 0.8}, {}, "peau", "on en fait une outre"),
+    "evider": G("adresse", "vase", 0.5, {"piece": 0.35}, {}, {}, "bois", "on évide un tronc"),
+    "modeler": G("adresse", "vase", 0.5, {}, {}, {"fin": 1.0}, "argile", "on modèle l'argile"),
+    "cuire": G("vase", "vase", 0.6, {"chaud": 0.45}, {}, {"chaud": 2.6}, "argile", "on la cuit", "chaud"),
+    "enduire": G("vase", "vase", 0.5, {}, {}, {}, "resine", "on l'enduit"),
+    "monter_tour": G("vase", "vase", 0.4, {"tour": 0.45}, {"fin": 2.2}, {"fin": 2.8}, "argile", "on la monte au tour", "tour"),
+    "cercler": G("vase", "vase", 0.7, {"metal": 0.3}, {"fin": 2.8, "dur": 2.4}, {}, "bois", "on cercle des planches"),
+    # --- la chaleur
+    "four": G("chaud", "chaud", 0.7, {"ouvrage": 0.25}, {"chaud": 1.8}, {"chaud": 3.4}, "argile", "on l'enferme dans un four"),
+    "charbon": G("chaud", "chaud", 0.7, {"piece": 0.2}, {"chaud": 1.0}, {"chaud": 3.0}, "bois", "on brûle du charbon de bois"),
+    "souffler": G("chaud", "chaud", 0.7, {"force": 0.3, "tour": 0.4, "peau": 0.2}, {"chaud": 2.6}, {"chaud": 6.2}, "peau", "un soufflet l'attise"),
+    "roche_noire": G("chaud", "chaud", 1.0, {"charroi": 0.25}, {"chaud": 5.6}, {"chaud": 8.2}, "roche_noire", "on brûle la roche noire"),
+    # --- ce qui se garde et se mange
+    "secher": G("chaud", "vivres", 0.6, {"fil": 0.2, "ouvrage": 0.25}, {}, {}, "", "on sèche et on fume"),
+    "saler": G("vivres", "vivres", 0.7, {"vase": 0.3}, {}, {}, "sel", "on sale"),
+    "enfouir": G("force", "vivres", 0.4, {"vase": 0.4, "piece": 0.2}, {}, {}, "", "on enterre les réserves"),
+    "cailler": G("bete", "vivres", 0.7, {"vase": 0.35}, {"memoire": 1.0}, {}, "", "on fait cailler le lait"),
+    "bouillir": G("vivres", "vivres", 0.4, {"vase": 0.4}, {}, {}, "", "on cuit au pot", "vase"),
+    "moudre": G("vivres", "vivres", 0.4, {"tour": 0.5, "force": 0.2}, {"dur": 1.2}, {}, "dur", "on moud le grain"),
+    "engranger": G("ouvrage", "vivres", 0.7, {"signe": 0.35, "vase": 0.25}, {}, {"memoire": 1.6}, "", "on y serre la récolte"),
+    # --- la force
+    "lever": G("force", "force", 0.5, {}, {"fin": 0.8}, {"fort": 2.2}, "bois", "un levier la multiplie"),
+    "atteler": G("bete", "force", 1.2, {"peau": 0.25, "fil": 0.2}, {"fin": 1.2}, {"fort": 3.2}, "trait", "on les attelle"),
+    "corvee": G("accord", "force", 1.2, {"signe": 0.25}, {"nombre": 1.6}, {"fort": 4.0, "nombre": 2.2}, "", "tous tirent ensemble"),
+    "treuil": G("force", "force", 0.9, {"fil": 0.25, "tour": 0.3}, {"fin": 2.2}, {"fort": 3.8}, "fibre", "un treuil enroule la corde"),
+    # --- ce qui tourne
+    "tourner": G("force", "tour", 0.6, {"piece": 0.2}, {"fin": 1.4}, {"fin": 2.4}, "bois", "un axe la fait tourner"),
+    "pale": G("courant", "tour", 1.6, {"flot": 0.3, "ouvrage": 0.2}, {"fin": 2.4, "fort": 2.0}, {"fort": 5.0}, "bois", "elle pousse une roue"),
+    "aile": G("souffle", "tour", 1.4, {"toile": 0.4}, {"fin": 2.4, "fort": 2.0}, {"fort": 5.0}, "bois", "il pousse des ailes", "toile"),
+    "engrener": G("tour", "tour", 0.8, {"metal": 0.3}, {"fin": 3.0}, {"fin": 5.0}, "bois", "des dents se passent le mouvement"),
+    "vapeur": G("chaud", "tour", 1.8, {"metal": 0.45}, {"chaud": 7.0, "fin": 4.6, "dur": 5.0}, {"fort": 7.5}, "fer", "la vapeur pousse un piston", "metal"),
+    # --- l'elan
+    "lancer": G("piece", "elan", 0.5, {}, {}, {}, "bois", "on la lance"),
+    "fronder": G("adresse", "elan", 0.8, {}, {}, {}, "fibre", "une fronde jette la pierre"),
+    "brandon": G("chaud", "elan", 0.6, {"fil": 0.2}, {}, {}, "resine", "on jette le feu"),
+    "propulser": G("elan", "elan", 0.5, {}, {"fin": 1.0}, {}, "bois", "un crochet allonge le bras"),
+    "plier": G("piece", "elan", 1.0, {"fil": 0.25}, {"fin": 1.0}, {"fin": 1.6}, "souple", "un bois plié la fait partir"),
+    "lamer": G("elan", "elan", 0.8, {}, {"fin": 1.6}, {"fin": 2.4}, "corne", "on colle de la corne au bois"),
+    "allonger": G("elan", "elan", 0.6, {}, {"dur": 1.4}, {}, "souple", "on l'allonge"),
+    "contrepoids": G("force", "elan", 1.7, {"ouvrage": 0.3}, {"fort": 3.6, "fin": 2.8}, {"fort": 4.4}, "bois", "un grand poids tombe"),
+    "manivelle": G("elan", "elan", 0.8, {"metal": 0.3}, {"fin": 3.0, "dur": 2.4}, {}, "", "une manivelle le bande"),
+    # --- ce qui flotte
+    "radeau": G("force", "nage", 0.5, {"fil": 0.3}, {}, {}, "bois", "on assemble des troncs", "", "rive"),
+    "coracle": G("peau", "nage", 0.6, {"fil": 0.2}, {"fin": 0.8}, {}, "peau", "on tend la peau sur des branches", "", "rive"),
+    "coque": G("nage", "nage", 0.6, {"piece": 0.35}, {"dur": 1.0}, {}, "bois", "on creuse une coque"),
+    "ramer": G("nage", "nage", 0.5, {"accord": 0.3}, {}, {}, "bois", "on rame ensemble"),
+    "border": G("nage", "nage", 0.9, {"piece": 0.35, "metal": 0.2}, {"fin": 2.4, "dur": 2.0}, {"fin": 3.0}, "bois", "on la borde de planches"),
+    "greer": G("nage", "nage", 0.8, {"toile": 0.5}, {}, {}, "bois", "une voile prend le vent", "toile", "vent"),
+    "gouverner": G("nage", "nage", 0.6, {"signe": 0.4}, {"fin": 2.6}, {}, "bois", "on tient le cap"),
+    # --- ce qui roule, ce que l'on charge
+    "trainer": G("force", "charroi", 0.4, {"fil": 0.2}, {}, {}, "bois", "on le traîne"),
+    "bater": G("bete", "charroi", 0.9, {"peau": 0.25, "fil": 0.2, "vase": 0.15}, {"fin": 0.8}, {}, "", "on les charge"),
+    "rouler": G("charroi", "charroi", 0.6, {"tour": 0.45, "metal": 0.15}, {"fin": 1.8}, {}, "bois", "on le met sur des roues", "tour"),
+    "aplanir": G("charroi", "charroi", 0.6, {"ouvrage": 0.3, "accord": 0.2}, {"nombre": 1.4}, {"nombre": 2.0}, "", "on aplanit un chemin"),
+    "rail": G("charroi", "charroi", 0.8, {"metal": 0.5}, {"dur": 4.6, "nombre": 3.0}, {}, "", "on pose des rails", "metal"),
+    # --- l'eau menee
+    "rigole": G("force", "flot", 0.8, {"piece": 0.3}, {}, {"nombre": 1.4}, "", "on creuse une rigole", "", "eau"),
+    "barrer": G("flot", "flot", 0.8, {"ouvrage": 0.35, "accord": 0.25}, {"fort": 2.0, "nombre": 1.4}, {"nombre": 3.0}, "", "une digue barre l'eau"),
+    "monter_eau": G("force", "flot", 0.8, {"vase": 0.3, "tour": 0.4}, {"fin": 1.4}, {}, "", "on la monte", "vase", "eau"),
+    # --- la plante
+    "semer": G("sol", "pousse", 0.8, {}, {}, {"memoire": 1.0}, "graine", "on sème"),
+    "bruler_champ": G("pousse", "pousse", 0.5, {"piece": 0.2}, {}, {}, "bois", "on brûle le bois avant"),
+    "labourer": G("pousse", "pousse", 0.3, {"piece": 0.4, "force": 0.4}, {}, {}, "", "on ouvre la terre", "piece"),
+    "arroser": G("pousse", "pousse", 0.2, {"flot": 0.65}, {}, {}, "", "on mène l'eau au champ", "flot"),
+    "fumer_terre": G("pousse", "pousse", 0.3, {"bete": 0.45}, {}, {}, "", "les bêtes fument le champ", "bete"),
+    "trier": G("pousse", "pousse", 0.5, {}, {}, {"memoire": 1.2}, "graine", "on garde les plus beaux grains"),
+    "reposer": G("pousse", "pousse", 0.5, {}, {"memoire": 1.0}, {"memoire": 1.6}, "", "on laisse la terre se reposer"),
+    "bon_jour": G("pousse", "pousse", 0.3, {"signe": 0.45}, {}, {}, "", "on sème au bon jour", "signe"),
+    "planter": G("pousse", "pousse", 0.6, {}, {"memoire": 1.4}, {}, "bois", "on plante des arbres"),
+    # --- la bete
+    "suivre": G("sauvage", "bete", 0.4, {}, {}, {}, "", "on suit les troupeaux"),
+    "apprivoiser": G("bete", "bete", 0.7, {"fil": 0.2}, {}, {}, "", "on garde les petits"),
+    "parquer": G("bete", "bete", 0.4, {"ouvrage": 0.4}, {}, {}, "", "on les parque", "ouvrage"),
+    "affourager": G("bete", "bete", 0.4, {"pousse": 0.4}, {}, {}, "", "on les nourrit l'hiver", "pousse"),
+    "choisir": G("bete", "bete", 0.6, {"signe": 0.2}, {"memoire": 1.2}, {"memoire": 1.8}, "", "on choisit les portées"),
+    "monter": G("bete", "bete", 1.0, {"peau": 0.25, "metal": 0.2}, {"fin": 1.2}, {"fort": 2.4}, "monture", "on monte dessus"),
+    # --- l'ouvrage
+    "pieux": G("force", "ouvrage", 0.6, {"piece": 0.35}, {}, {}, "bois", "on plante des pieux"),
+    "fosse": G("force", "ouvrage", 0.5, {"piece": 0.3, "accord": 0.2}, {}, {}, "", "on creuse un fossé"),
+    "terre_crue": G("adresse", "ouvrage", 0.6, {}, {}, {"fin": 1.0}, "argile", "on bâtit en terre"),
+    "tente": G("peau|toile", "ouvrage", 0.6, {}, {}, {}, "bois", "on la tend sur des perches"),
+    "dresser": G("force", "ouvrage", 0.7, {"accord": 0.35}, {}, {"fort": 2.0, "nombre": 1.6}, "dur", "on dresse des pierres"),
+    "charpente": G("ouvrage", "ouvrage", 0.6, {"piece": 0.35}, {"fin": 1.6}, {"fin": 2.2}, "bois", "on assemble une charpente"),
+    "briques": G("ouvrage", "ouvrage", 0.6, {"chaud": 0.35}, {"nombre": 1.2}, {"nombre": 1.8}, "argile", "on moule des briques"),
+    "ajuster": G("ouvrage", "ouvrage", 0.7, {"piece": 0.35, "force": 0.2}, {"dur": 2.0, "fin": 2.0}, {"fin": 2.8}, "dur", "on ajuste les pierres"),
+    "vouter": G("ouvrage", "ouvrage", 0.9, {"signe": 0.35}, {"fin": 2.8, "memoire": 2.6}, {}, "", "on ferme une voûte"),
+    # --- le signe
+    "reciter": G("parole", "signe", 0.4, {}, {}, {"memoire": 1.2}, "", "on la répète mot pour mot"),
+    "marquer": G("adresse", "signe", 0.5, {"piece": 0.2}, {}, {"memoire": 1.6}, "", "on fait des marques"),
+    "peindre": G("adresse", "signe", 0.6, {"ouvrage": 0.25}, {}, {"memoire": 1.2}, "ocre", "on peint"),
+    "cordelettes": G("fil", "signe", 0.6, {}, {"fin": 1.2}, {"memoire": 1.8}, "", "ses nœuds comptent"),
+    "feux": G("chaud", "signe", 0.6, {"ouvrage": 0.25}, {}, {}, "", "sa fumée parle de loin"),
+    "guetter_ciel": G("ciel", "signe", 0.7, {"ouvrage": 0.4}, {"memoire": 1.0}, {"memoire": 2.0}, "", "on suit les astres"),
+    "compter": G("signe", "signe", 0.6, {"vase": 0.15}, {"memoire": 1.0}, {"memoire": 2.6}, "", "on compte"),
+    "sceller": G("vase", "signe", 0.8, {}, {"fin": 1.8, "memoire": 1.6}, {"memoire": 3.0}, "argile", "un sceau le ferme"),
+    "ecrire": G("signe", "signe", 1.0, {"peau": 0.25, "toile": 0.25, "vase": 0.15}, {"memoire": 2.4}, {"memoire": 4.2}, "", "on écrit"),
+    "mesurer": G("signe", "signe", 0.7, {"metal": 0.2, "lumiere": 0.4}, {"memoire": 2.2, "fin": 2.0}, {"fin": 4.0}, "", "on mesure"),
+    "imprimer": G("signe", "signe", 1.0, {"tour": 0.4, "metal": 0.3}, {"fin": 4.0, "memoire": 4.0}, {"memoire": 6.0}, "", "une presse le répète", "tour"),
+    # --- l'accord
+    "jurer": G("parole", "accord", 0.5, {}, {}, {"nombre": 1.2}, "", "on jure"),
+    "chanter": G("parole", "accord", 0.5, {}, {}, {"nombre": 1.6}, "", "on chante ensemble"),
+    "festoyer": G("vivres", "accord", 0.5, {"vase": 0.3}, {}, {"nombre": 1.8}, "", "on mange ensemble"),
+    "donner_betes": G("bete", "accord", 0.6, {}, {}, {"nombre": 1.8}, "", "on se donne des bêtes"),
+    "rassembler": G("ouvrage", "accord", 0.6, {"signe": 0.3}, {}, {"nombre": 2.2}, "", "on s'y rassemble"),
+    "garder_feu": G("chaud", "accord", 0.6, {"ouvrage": 0.3}, {}, {}, "", "on ne le laisse jamais mourir"),
+    "ranger": G("accord", "accord", 0.7, {"bete": 0.15}, {"nombre": 1.0}, {"nombre": 2.6}, "", "chaque groupe a son chef"),
+    "part_due": G("accord", "accord", 0.4, {"signe": 0.45, "vivres": 0.2}, {"nombre": 1.4}, {"nombre": 3.2}, "", "chacun doit sa part", "signe"),
+    "peser": G("metal", "accord", 0.6, {"signe": 0.4}, {"memoire": 2.0}, {"nombre": 3.0, "memoire": 2.8}, "", "on le pèse pour payer", "signe"),
+    "tirer_sort": G("accord", "accord", 0.6, {}, {"nombre": 1.4}, {"nombre": 3.0}, "", "chacun commande à son tour"),
+    "loi": G("accord", "accord", 0.6, {"signe": 0.5}, {"memoire": 3.4, "nombre": 2.4}, {"nombre": 4.4}, "", "la règle est la même pour tous", "signe"),
+    # --- plus tard : les memes regles, plus loin
+    "ambre": G("tour", "ambre", 1.2, {"metal": 0.4}, {"fin": 4.8, "dur": 4.0}, {"fin": 6.0}, "fusible", "le fil de cuivre s'éveille près de l'aimant", "metal"),
+    "moteur": G("ambre", "tour", 1.0, {"metal": 0.3}, {"fin": 5.6}, {"fort": 8.0}, "fusible", "il fait tourner sans feu"),
+    "fil_parlant": G("ambre", "signe", 1.8, {"metal": 0.3}, {"fin": 5.6, "memoire": 4.0}, {"memoire": 6.4, "nombre": 5.5}, "fusible", "il porte la parole au loin"),
+    "verre": G("chaud", "lumiere", 0.8, {"vase": 0.2}, {"chaud": 4.0}, {"fin": 3.4}, "sable", "le sable fondu laisse passer la lumière"),
+    "lentille": G("lumiere", "signe", 1.2, {"tour": 0.3, "piece": 0.2}, {"fin": 3.4}, {"fin": 5.6, "memoire": 3.6}, "sable", "elle montre le lointain et le minuscule"),
+    "portance": G("tour", "vol", 1.6, {"toile": 0.3, "metal": 0.3}, {"fort": 7.0, "fin": 5.6}, {}, "", "l'air le porte"),
+    "froid": G("tour", "vivres", 1.6, {"metal": 0.3}, {"fort": 7.0, "fin": 5.0}, {}, "", "une machine fait du froid"),
+    "calculer": G("signe", "signe", 1.6, {"ambre": 0.5, "lumiere": 0.3}, {"fin": 6.0, "memoire": 6.0}, {"memoire": 8.2, "fin": 8.0}, "sable", "une machine calcule", "ambre"),
+    "regler_seul": G("tour", "force", 1.6, {"signe": 0.6}, {"memoire": 8.0, "fort": 7.0}, {"fort": 9.0}, "", "la machine se règle seule", "signe"),
+    "capter": G("ciel", "ambre", 2.2, {"lumiere": 0.4}, {"fin": 7.6}, {"fort": 9.0}, "sable", "on capte la lumière du ciel"),
+}
+del G
+GESTES = {k: g._replace(prend=tuple(g.prend.split("|"))) for k, g in GESTES.items()}
+
+
+class Usage(NamedTuple):
+    """CE DONT LES GENS ONT BESOIN : ce qui peut le faire, et ce qui peut l'aider."""
+
+    nom: str
+    verbe: str
+    prend: dict  # {sorte: ce que cela y vaut}
+    places: dict
+
+
+USAGES = {
+    "chasser": Usage("La chasse et la cueillette", "chasser", {"elan": 1.0, "piece": 0.9, "bete": 0.6, "fil": 0.8}, {"bete": 0.3, "fil": 0.2, "signe": 0.2, "vase": 0.15, "accord": 0.2}),
+    "pecher": Usage("La pêche", "pêcher", {"fil": 1.0, "elan": 0.8, "piece": 0.8, "nage": 0.7}, {"nage": 0.4, "piece": 0.2, "signe": 0.15}),
+    "cultiver": Usage("Les champs", "cultiver", {"pousse": 1.0}, {"accord": 0.2, "charroi": 0.15}),
+    "elever": Usage("Les troupeaux", "élever", {"bete": 1.0}, {"accord": 0.15, "charroi": 0.2, "piece": 0.1}),
+    "garder": Usage("Les réserves", "garder", {"vivres": 1.0, "vase": 0.8}, {"vase": 0.25, "signe": 0.25, "ouvrage": 0.2}),
+    "vetir": Usage("Le vêtement et le foyer", "avoir chaud", {"peau": 0.8, "toile": 1.0, "fil": 0.6, "chaud": 0.7}, {"chaud": 0.25, "peau": 0.2, "metal": 0.1}),
+    "batir": Usage("Les maisons", "bâtir", {"ouvrage": 1.0}, {"chaud": 0.2, "charroi": 0.2, "force": 0.2}),
+    "porter": Usage("Les chemins", "porter", {"charroi": 1.0, "nage": 1.0, "vol": 1.5, "bete": 0.7}, {"vase": 0.2, "signe": 0.2, "ouvrage": 0.15}),
+    "frapper": Usage("Les armes", "se battre", {"elan": 1.0, "piece": 1.0}, {"bete": 0.35, "charroi": 0.25, "nage": 0.2, "accord": 0.3, "signe": 0.15}),
+    "proteger": Usage("Les défenses", "se protéger", {"ouvrage": 1.0, "peau": 0.8, "toile": 0.7, "metal": 0.9, "accord": 0.7}, {"peau": 0.2, "metal": 0.2, "elan": 0.25, "signe": 0.2, "flot": 0.25, "accord": 0.25}),
+    "echanger": Usage("L'échange", "échanger", {"accord": 1.0, "signe": 0.9}, {"charroi": 0.35, "nage": 0.35, "vase": 0.2, "metal": 0.25, "toile": 0.25, "signe": 0.3}),
+    "retenir": Usage("Le savoir", "se souvenir", {"signe": 1.0}, {"ouvrage": 0.2, "accord": 0.25, "lumiere": 0.3}),
+    "accorder": Usage("L'accord", "s'accorder", {"accord": 1.0}, {"signe": 0.3, "ouvrage": 0.25, "piece": 0.1}),
+    "croire": Usage("Les croyances", "croire", {"accord": 1.0, "ouvrage": 1.0, "signe": 1.0}, {"ouvrage": 0.3, "metal": 0.3, "bete": 0.3, "chaud": 0.25, "toile": 0.2, "nage": 0.25, "vase": 0.2, "signe": 0.3}),
+}
+
+# CE QUE VALENT LES MATIERES : {propriete: valeur}, et ou on les trouve ("" : partout).
+MATIERES = {
+    "pierre": ({"dur": 0.8}, ""),
+    "silex": ({"dur": 1.2}, "silex"),
+    "obsidienne": ({"dur": 1.4}, "obsidienne"),
+    "os": ({"corne": 0.8}, "gibier"),
+    "bois": ({"bois": 1.0, "souple": 0.8, "resine": 0.8}, "bois"),
+    "roseau": ({"bois": 0.5, "fibre": 1.0}, "eau"),
+    "herbes": ({"fibre": 0.8, "graine": 0.7}, "herbe"),
+    "grain sauvage": ({"graine": 1.2}, "terre"),
+    "peau": ({"peau": 1.0}, "gibier"),
+    "argile": ({"argile": 1.0}, "argile"),
+    "laine": ({"laine": 1.2, "corne": 1.0}, "chevres"),
+    "lin": ({"laine": 0.8, "fibre": 1.0}, "terre"),
+    "bœufs": ({"trait": 1.0, "corne": 0.9}, "aurochs"),
+    "chevaux": ({"trait": 1.0, "monture": 1.2}, "chevaux"),
+    "rennes": ({"trait": 0.7, "corne": 0.8, "peau": 1.1}, "rennes"),
+    "sel": ({"sel": 1.0}, "sel"),
+    "ocre": ({"ocre": 1.0}, "ocre"),
+    "cuivre": ({"malleable": 1.0, "fusible": 1.0}, "cuivre"),
+    "étain": ({"alliage": 1.0}, "etain"),
+    "fer": ({"fer": 1.0, "fusible": 0.5}, "fer"),
+    "roche noire": ({"roche_noire": 1.0}, "roche_noire"),
+    "sable": ({"sable": 1.0}, "sable"),
+}
