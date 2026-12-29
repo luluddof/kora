@@ -816,6 +816,13 @@ La carte du depot (section 4) donne cet ordre en detail.
   - CE QUE L'ARBRE A MONTRE N'EN DISPARAIT PAS SANS UN MOT, et le passe ne change pas
     de branche (Facon.sur). Une promesse se compte : suivre les conseils de l'ecran
     dans quatre parties, et dire combien de choses annoncees sont venues.
+  - L'ARBRE NE DEFAIT RIEN SANS LE DIRE (le huitieme joueur : « il defait mon travail
+    sans raison »). Une matiere qui s'epuise se nomme six mois avant (arbre.pertes) ;
+    ce qu'elle otait reprend quand elle revient (inventer._reprend) ; une etape faite
+    le reste (arbre.etape) ; un repli se dit comme un repli, jamais comme un progres ;
+    une chose abandonnee dit pourquoi (arbre_lu, Fiche.laissee).
+  - UNE REGLE D'USAGE VAUT POUR LE MOYEN ET POUR LA FACON DE FAIRE ENTIERE : passer
+    par inventer._va(usage, chaine) (PAS_POUR, SEULEMENT), jamais un test a part.
   - UN EVENEMENT QUI DONNE UN SAVOIR passe par l'arbre (arbre.enseigner), a la portee
     de ce peuple ; jamais par l'ancienne liste quand l'arbre pousse.
   - LA PART D'UN METIER EST CELLE DE L'ANNEE, pas de la saison (arbre.situation) :

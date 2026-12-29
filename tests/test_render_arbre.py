@@ -457,6 +457,19 @@ def test_ce_que_le_jeu_va_ouvrir_se_lit_dans_l_arbre(agee, pose):
         assert {f"tech:{e.marque}" for e in jeu} <= {a for _r, a in bas["liens"]}
 
 
+def test_le_nom_d_un_metier_se_clique(agee, pose):
+    """« Clic sur un nombre de droite, sur un nom de métier : rien ne s'ouvre » (le huitieme joueur neuf)."""
+    r, lay = pose(agee)
+    vus = 0
+    for cle, (x, y, w, h) in lay["rangees"].items():
+        assert (k := side_hit(r.side_hits, x + w // 2, y + h // 2)) == "metier:" + cle, (k, cle)
+        n = arbre_lu.principale(agee, 1, cle.split(":")[0])
+        vus += n in lay["world"]["noeuds"]
+    assert len(lay["rangees"]) >= 20 and vus >= 20
+    for u, (x, y, w, h) in lay["feux"].items():
+        assert side_hit(r.side_hits, x + w // 2, y + h // 2) == "enc:" + u
+
+
 def _sans(st, matiere: str, semaines: int):
     """La meme partie, chez un peuple qui n'a plus vu cette matiere depuis tant de semaines."""
     st = copy.deepcopy(st)

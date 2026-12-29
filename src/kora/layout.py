@@ -1227,6 +1227,8 @@ def side_layout(width: int, height: int, panel: str | None = None, era: int = 0,
             items["tview"] = tree["view"]
             for key in ("zoom_in", "zoom_out", "center"):
                 items["t" + key] = tree[key]
+            for cle, rect in tree["rangees"].items():
+                items["metier:" + cle] = rect
             for usage, rect in tree["feux"].items():
                 items["enc:" + usage] = rect
             priority += ("tzoom_in", "tzoom_out", "tcenter")

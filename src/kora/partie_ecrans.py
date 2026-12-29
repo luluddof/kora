@@ -1230,6 +1230,12 @@ class ScreenClicks(WindowDrag):
             if n and lay and lay.get("arbre") and not (self.tech_drag == 1 and self.tech_press["pick"] == choice) and (cam := render_arbre.montrer(lay, n)) != lay["cam"]:
                 self.ui["tech_cam"] = cam
             return True
+        if choice.startswith("metier:"):
+            # Le nom d'un metier, ou son nombre : ce que l'on y fait surtout.
+            lay = self.renderer.side_hits.get("tech") or {}
+            qui = lay["de"] if lay.get("de") is not None else self.state.viewer
+            n = arbre_lu.principale(self.state, qui, choice.split(":")[1])
+            return self.side_click(f"noeud:{n}") if n else True
         if choice == "arbre_leur":
             self.open_arbre_de(self.ui.get("people_pick"))
             return True

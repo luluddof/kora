@@ -454,7 +454,7 @@ def _detail(state, tribe, vue: Vue, n: int) -> Fiche:
     metier = next(m for m in vue.metiers if m.id == nd.metier)
     laissee, mieux = _laissee_pour(state, tribe, vue, x, c) if nd.etat == "abandonnee" else ("", 0)
     return Fiche(nd, [SOURCES[x.chaine[0]].dit] + [GESTES[l].dit for l in iv.pieces(x.chaine)], aides[:6], raison, [o.n for o in vue.noeuds.values() if o.vient == n or o.parent == n and o.genre == "filiere"],
-                 sorted(chez), commun, [o.n for o in vue.noeuds.values() if o.parent == n and o.vient != n and o.genre != "filiere"], _pourquoi(metier, x, arbre.date_de(state) - x.ne < arbre.AN), suite=suite, laissee=laissee, mieux=mieux)
+                 sorted(chez), commun, [o.n for o in vue.noeuds.values() if o.parent == n and o.vient != n and o.genre != "filiere"], _pourquoi(metier, x, nd.etat != "abandonnee" and arbre.date_de(state) - x.ne < arbre.AN), suite=suite, laissee=laissee, mieux=mieux)
 
 
 def _laissee_pour(state, tribe, vue: Vue, x, c) -> tuple:
@@ -636,8 +636,8 @@ def en_vue(state, tribe_id: int, metier: str):
 
 def _rend_mieux(s, l: str) -> str:
     """Ce qui vaut mieux que ce geste, chez eux, aujourd'hui : « Javelot de chasse rend mieux » (le huitieme joueur neuf : « essayé sans suite » : pourquoi ?)."""
-    lot = [(s.direction.get(u, 0.0), r.nom) for u, x in USAGES.items() if GESTES[l].rend in x.prend and (r := iv.reine(s, u)) is not None and r.nom]
-    return f"{max(lot)[1]} rend mieux" if lot else "ce que vos gens font déjà rend mieux"
+    lot = [(u == arbre.CHEZ_QUI.get(l), s.direction.get(u, 0.0), r.nom) for u, x in USAGES.items() if GESTES[l].rend in x.prend and (r := iv.reine(s, u)) is not None and r.nom]
+    return f"{max(lot)[-1]} rend mieux" if lot else "ce que vos gens font déjà rend mieux"
 
 
 def plus_en_vue(state, tribe_id: int, l: str) -> str:
@@ -1035,7 +1035,7 @@ def _ecarts(state, moi, lui) -> list:
 # Ce que l'arbre dit a « vous » (arbre.situation, _NEE, _MOTS), dit d'un autre peuple.
 _EUX = (("vous avez", "ils ont"), ("vous aviez", "ils avaient"), ("vos chèvres", "leurs chèvres"), 
     ("vous nourrissent", "les nourrissent"), ("vous menace", "les menace"), ("vous êtes", "ils sont"), ("près de vous", "près d'eux"), ("chez vous", "chez eux"),
-    ("Votre peuple", "Ce peuple"), ("votre ", "leur "), ("vos ", "leurs "),
+    ("Votre peuple", "Ce peuple"), ("votre ", "leur "), ("vos ", "leurs "), ("Vos ", "Leurs "),
 )
 
 

@@ -416,16 +416,23 @@ def panneau(state, width: int, height: int, rail: int, cam=None, tab: str = "arb
     tabs = {"arbre": (nombres[0] - 6 - 92, by + 14, 92, 26), "nombres": nombres} if de is None else {}
     retours = {} if de is None else {"arbre_fiche": (nombres[0] - 6 - 110, by + 14, 110, 26), "arbre_moi": nombres}
     feux = {}
-    gx, _gy, _gw, _gh = c["gauche"]
-    for m in vue.metiers if de is None else ():
+    gx, _gy, gw, _gh = c["gauche"]
+    dx, _dy, dw, _dh = c["droite"]
+    rangees = {}  # {« chasser:g », « chasser:d » : le nom du metier et son nombre} : un clic ouvre ce que l'on y fait surtout (le huitieme joueur neuf : « le nom ne répond pas au clic »)
+    for m in vue.metiers:
         ry, rh = mo["rangs"][m.id]
         y0, h = _vu(vy, vh, ry, rh, cam[1], z)
+        a, b = max(vy, y0), min(vy + vh, y0 + h - 1)
+        if b - a >= 8:
+            rangees[f"{m.id}:g"], rangees[f"{m.id}:d"] = (int(gx + 30), int(a), int(gw - 32), int(b - a)), (int(dx + 2), int(a), int(dw - 4), int(b - a))
+        if de is not None:
+            continue
         t = min(22, int(rh * zy(z)) - 1)
         cy = y0 + min(h / 2, 15)
         if cy - t / 2 >= vy - 1 and cy + t / 2 <= vy + vh + 1:
             feux[m.id] = (int(gx + 4), int(cy - t / 2), 22, t)
     lay = dict(c, tab=tab, tabs=tabs, numbers=page_layout((bx + 14, by + 8 + TETE + 6, bw - 28, bh - TETE - 32)) if tab == "nombres" else None,
-               cam=cam, world=mo, zoom_in=plus, zoom_out=moins, center=centre, feux=feux, arbre=True, nodes={}, visible={}, de=de, retours=retours, qui=None if de is None else (state.tribes[de].name, country_color(state, de)))
+               cam=cam, world=mo, zoom_in=plus, zoom_out=moins, center=centre, feux=feux, rangees=rangees, arbre=True, nodes={}, visible={}, de=de, retours=retours, qui=None if de is None else (state.tribes[de].name, country_color(state, de)))
     return lay
 
 
@@ -886,7 +893,8 @@ def compte(vue, chez: str = "chez vous") -> str:
     nees = [n for n in vue.noeuds.values() if n.quand > 0]
     if not nees:
         return "Aucune invention encore"
-    s = f"{francais.nombre(sum(1 for n in nees if n.etat != 'abandonnee'), 'invention')} en service"
+    # « 1 invention en service », et quatorze lignes dessinees : celles du premier jour ne comptent pas (le huitieme joueur neuf).
+    s = f"{francais.nombre(sum(1 for n in nees if n.etat != 'abandonnee'), 'invention neuve', 'inventions neuves')} en service"
     metiers = sum(1 for n in vue.noeuds.values() for g in n.refaits if g.trait == MAITRES and not g.copie)
     if metiers:
         s += f"  ·  {metiers} groupe{'s' if metiers > 1 else ''} de maîtres {chez}"  # « métier » dit deja les quatorze lignes (le quatrieme joueur neuf)
@@ -1426,7 +1434,7 @@ def _ancien(surf, state, vue, pick: str, savoir, w: int, h: int, out: dict) -> N
             _ecrit(surf, mini, "Il vous faut d'abord un village : cela attendra.", C.alerte, a + 16, 36 + 18 * len(lignes), w - a - 30)
         return
     if savoir.ouvre:
-        _ecrit(surf, mini, savoir.ouvre, C.lin, a + 16, h - 26, w - a - 30, bulles=out["bulles"])
+        _ecrit(surf, mini, "Ce jour-là : " + savoir.ouvre[:1].lower() + savoir.ouvre[1:], C.lin, a + 16, h - 26, w - a - 30, bulles=out["bulles"])
     y = 36
     for ligne in theme.wrap(mini, "Personne ne l'étudie : cela vient le jour où vos gens en ont les gestes, et l'ont vécu.", a - 30):
         _ecrit(surf, mini, ligne, C.lin, 14, y)

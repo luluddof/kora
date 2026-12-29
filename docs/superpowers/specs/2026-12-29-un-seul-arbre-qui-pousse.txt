@@ -300,3 +300,21 @@ LE SEPTIEME JOUEUR NEUF (22 h ; une partie neuve, de l'an 1 a l'an 13, la peche 
   L'ALLURE N'A PAS CHANGE (trois mondes neufs, l'an 21, c2e0eec) : 22, 22 et 21 savoirs au milieu des peuples ; 4 100 a 4 800 personnes.
   LAISSE : a l'an 11, la vue entiere cache les noms de la plupart des inventions (la molette les montre, et l'ecran le dit) ; le javelot a crochet met sept ans a passer de la chasse aux armes ;
     « Un camp de plus » recule sans dire pourquoi ; un conseil peut changer de metier en route.
+
+LE HUITIEME JOUEUR NEUF (22 h 30 ; une partie neuve, dix ans, la direction « les chemins » ; il ne connait pas le code)
+  SON VERDICT : « Un vrai systeme, pas une liste. Il m'a surpris (chariot, boeufs) et a change trois decisions. Mais je le subis : il defait mon travail sans raison. »
+    Le meilleur moment : explorer change ce que l'on invente (du bois, et la meule vient ; des boeufs, et le chariot ; des chevres, et le feutre).
+    La direction se voit en un an : les chemins de 8 a 15 % des efforts, le temps de voyage de -2 a -6 %. Les delais annonces etaient presque tous vrais.
+  LA CAUSE DE SA PLAINTE : ses bandes n'avaient plus vu de bois depuis un an. Sept inventions s'arretaient le meme mois, et l'ecran disait « d'autres terres », ou rien.
+  CE QUI A CHANGE
+    UNE MATIERE QUI S'EPUISE SE NOMME, SIX MOIS AVANT (arbre.pertes, SECHE = 26 semaines) : une ligne en tete de « Ce qui approche », ce que l'on y perd, et ou en retrouver.
+    CE QU'ELLE AVAIT OTE REPREND QUAND ELLE REVIENT (inventer._reprend, REPRISE) : la pirogue de quatre ans d'efforts n'est plus a refaire.
+    UNE ETAPE FAITE LE RESTE (arbre.etape) : le but du village reculait quand un geste baissait un peu.
+    UN REPLI SE DIT COMME UN REPLI : « plus de bois pour la pirogue, vos gens se rabattent sur : le traineau », et non « le traineau l'emporte ».
+    CHAQUE CHOSE ABANDONNEE DIT POURQUOI : une matiere perdue, une autre qui rend mieux (et laquelle), ou un appui que l'on a laisse. La croix se survole.
+    CE QUI ETAIT ANNONCE ET S'EN VA DE LA LISTE dit pourquoi, sur une ligne, pendant un an.
+    SUR LES CHEMINS, SEULE UNE BETE APPRIVOISEE PORTE (gestes.SEULEMENT, inventer._va) : « Pour transporter, on garde en enclos » n'existe plus.
+    LE NOM D'UN METIER ET SON NOMBRE SE CLIQUENT : ce que l'on y fait surtout. « Inventions neuves en service » : celles du premier jour ne comptent pas.
+    La savane a du bois.
+  LAISSE : « Colliers de memoire » et d'autres noms etranges ; les armes montent sans que l'on s'en occupe (+42 % pour 2 % des efforts) ; ce que promet une invention n'est atteint que lorsque tous
+    ceux du metier s'y sont mis (la fiche le dit). Il n'a pas essaye : l'arbre des voisins, le village, les vitesses 4 et 5.

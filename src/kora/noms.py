@@ -1422,12 +1422,12 @@ def fait(l: str) -> str:
 
 
 # CE QU'UNE TERRE DONNE : (« vos gens n'ont plus de bois », ou en trouver). Les cles sont celles de Tribe.terre (arbre.DONNE, arbre.RESSOURCE).
-_UN_LIEU = "un lieu qui en a (la carte des ressources)"
+_UN_LIEU = "une terre qui en porte (la carte des ressources)"
 DE_LA_TERRE = {
     "bois": ("de bois", "une forêt, une colline ou une vallée"), "eau": ("de rivière", "une vallée, une plaine ou une forêt"), "eau_vive": ("d'eau vive", "une colline, une montagne ou une vallée"),
     "rive": ("de rive", "une côte, une vallée ou un marais"), "herbe": ("d'herbe", "une plaine, une steppe ou une vallée"), "terre": ("de terre à semer", "une plaine, une vallée ou une forêt"),
     "vent": ("de vent", "une plaine, une steppe ou une côte"), "gibier": ("de gibier", "une forêt, une plaine ou une steppe"), "sable": ("de sable", "une côte ou un désert"),
-    "fer": ("de pierre de fer", "une colline, une montagne ou un marais"), "roche_noire": ("de roche noire", "une colline"), "sel": ("de sel", "une côte, ou un lieu qui en a"),
+    "fer": ("de pierre de fer", "une colline, une montagne ou un marais"), "roche_noire": ("de roche noire", "une colline"), "sel": ("de sel", "une côte, ou une terre qui en porte"),
     "argile": ("d'argile", _UN_LIEU), "chevres": ("de chèvres", _UN_LIEU), "aurochs": ("d'aurochs", _UN_LIEU), "chevaux": ("de chevaux", _UN_LIEU), "rennes": ("de rennes", _UN_LIEU),
     "ocre": ("d'ocre", _UN_LIEU), "cuivre": ("de cuivre", _UN_LIEU), "etain": ("d'étain", _UN_LIEU), "silex": ("de silex", _UN_LIEU), "obsidienne": ("d'obsidienne", _UN_LIEU),
     "cereales": ("de céréales sauvages", _UN_LIEU), "racines": ("de racines à manger", _UN_LIEU),

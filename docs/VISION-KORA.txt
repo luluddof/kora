@@ -2266,6 +2266,11 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
     - « Risque : la crue. », sans dire quoi faire ;
     - une douzaine de textes coupes dans les metiers du village et dans Peuples ;
     - « Les nombres » : « 0 sur 5 connues », et six cartes montrees.
+    Trouves le meme soir par le HUITIEME joueur neuf (une partie neuve, 10 ans) :
+    - deux nouvelles se posent l'une sur l'autre, sur la carte ;
+    - un marais colle a la cote ne compte pas comme une cote, sans un mot (treize
+      semaines perdues pour « Longer les rives ») ;
+    - la force au combat monte sans que l'on s'occupe des armes.
   Refuse (ne pas le reproposer sans raison neuve) :
   - signer l'exe (SignPath) ; la mini-carte de l'arbre ; l'eclairage de la
     chaine d'un savoir ; "dresser une pierre" ; une FIN de partie ("je ne
