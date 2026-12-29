@@ -363,7 +363,7 @@ def migrate(state) -> None:
         pan = {p.id for p in tech.pan_of(t.id)}
         for tribe_id in sorted(state.tribes):
             tribe = state.tribes[tribe_id]
-            if t.id in tribe.knowledge:
+            if t.id in tribe.knowledge or tribe.savoir is not None:
                 continue
             if tribe.knowledge & pan or (t.id == "sedentarite" and tribe_id in villages):
                 tech.grant(tribe, t.id)
@@ -385,6 +385,8 @@ def _ensure_pans(state) -> None:
     for t in tech.turnings():
         pan = {p.id for p in tech.pan_of(t.id)}
         for tribe in state.tribes.values():
+            if tribe.savoir is not None:
+                continue  # une voie se vit (arbre.vit) : recharger une partie donnait « la cite » a des nomades (2026-12-29)
             if t.id not in tribe.knowledge and tribe.knowledge & pan:
                 tech.grant(tribe, t.id)
                 changed = True

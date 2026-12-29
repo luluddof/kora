@@ -34,7 +34,9 @@ class Metier:
     noeuds: list = field(default_factory=list)  # les n de ses inventions, de la plus vieille a la plus neuve
     sens: int = 0  # depuis le debut de l'annee, son nombre va : -1 moins bien, 1 mieux (tendance)
     hier: str = ""  # sa valeur d'alors : « +66 % »
-    cause: str = ""  # pourquoi : « moins de mains y travaillent »
+    cause: str = ""  # pourquoi : « vos gens le délaissent »
+    soin: float = 1.0  # ce que valent ces efforts, a cote d'un peuple ordinaire (arbre.soin)
+    ordinaire: float = 0.0  # la part qu'y donne un peuple ordinaire
 
     def ids_vivants(self, noeuds: dict) -> list:
         return [n for n in self.noeuds if noeuds[n].etat in ("reine", "vive")]
@@ -215,7 +217,7 @@ def _lire(state, tribe) -> Vue:
         x = arbre.progres(s, u)
         nom = noeuds[reine.n].nom if reine is not None and reine.n in noeuds else ""
         metiers.append(Metier(u, us.nom, s.direction.get(u, 0.0), s.avant.get(u, 0.0), [m for m, _v in sorted(pousse.get(u, {}).items(), key=lambda e: (-e[1], e[0]))], x, _effet_jeu(u, x),
-                              tribe.encourage == u, [], nom, reine.part if reine is not None else 0.0, ids, *tendance(s, c, u)))
+                              tribe.encourage == u, [], nom, reine.part if reine is not None else 0.0, ids, *tendance(s, c, u), arbre.soin(s.direction, u), arbre.ORDINAIRE[u]))
     for nd in noeuds.values():
         nd.parent = nd.parent if nd.parent in noeuds else _ancetre(s, nd.parent, noeuds)
         nd.vient = nd.vient if nd.vient in noeuds and nd.vient != nd.parent else 0
@@ -362,7 +364,7 @@ def tendance(s, c, usage: str) -> tuple:
     h = s.hier
     if usage not in h.get("rend", {}):
         return 0, "", ""
-    x, y = arbre.progres_de(s, h["rend"], usage), arbre.progres(s, usage)
+    x, y = arbre.progres_de(s, h["rend"], usage, s.avant), arbre.progres(s, usage)
     hier, auj = (effet_en_deux(_effet_jeu(usage, v))[1] or "0" for v in (x, y))
     if hier == auj:
         return 0, "", ""
@@ -372,6 +374,10 @@ def tendance(s, c, usage: str) -> tuple:
         return math.log(ici / max(0.01, iv.force_si(s, cc, usage, maitrise)))
     lots = {"terre": pese(c._replace(pays=frozenset(h["pays"]), matieres=iv.matieres_de(frozenset(h["pays"]), s))), "vie": pese(c._replace(vie=h["vie"])), "mains": pese(c, h["maitrise"])}
     lots["idees"] = math.log(s.rend[usage] / max(0.01, h["rend"][usage])) - sum(lots.values())
+    # Tout se compare sur la meme echelle : celle du progres.
+    a, b = arbre.ETALON[usage]
+    lots = {k: v * arbre.soin(s.avant, usage) / math.log(b / a) for k, v in lots.items()}
+    lots["efforts"] = y - arbre.progres_de(s, s.rend, usage, s.avant)
     sens = 1 if y > x else -1
     quoi = max(lots, key=lambda k: sens * lots[k])
     if sens * lots[quoi] <= 0.0:
@@ -382,7 +388,9 @@ def tendance(s, c, usage: str) -> tuple:
         k = max(_VIRAGE, key=lambda k: abs(c.vie.get(k, 0.0) - h["vie"].get(k, 0.0)))
         cause = _VIRAGE[k][c.vie.get(k, 0.0) > h["vie"].get(k, 0.0)]
     elif quoi == "mains":
-        cause = "plus de mains y travaillent" if sens > 0 else "moins de mains y travaillent"
+        cause = "les gestes entrent dans les mains" if sens > 0 else "des gestes se perdent"
+    elif quoi == "efforts":
+        cause = "vos gens s'y donnent davantage" if sens > 0 else "vos gens le délaissent"
     elif sens > 0:
         cause = "vos inventions"
     else:
