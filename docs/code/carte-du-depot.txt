@@ -135,18 +135,18 @@ ETAGE 0  les inventions
       curiosite, copie, elague, en_json, de_json, reine, force_si, force,
       change, dit_chaine, dit, empreinte
     constantes : LONG, NEUVE, MORTE, PENTE, GAGNE, PEINE, MAINS, SEUIL,
-      CURIEUX, PERTE, OUBLI_IDEE, AIDE, ESSAIS, PROMET, PLEIN, FOULE, REFAIRE,
-      MUR, SOUDER, MORCEAUX, SIMPLE, COPIE, COUTUME, PASSE, LOURD, USURE, VIE,
-      STYLE, TRAITS, DUR, MONDE, HOTES, TENU, ORIGINE, VIEILLES
+      CURIEUX, PERTE, OUBLI_IDEE, REPOS, AIDE, ESSAIS, PROMET, PLEIN, FOULE,
+      REFAIRE, MUR, SOUDER, MORCEAUX, SIMPLE, COPIE, COUTUME, PASSE, LOURD,
+      USURE, VIE, STYLE, TRAITS, DUR, MONDE, HOTES, TENU, ORIGINE, VIEILLES
 
   noms.py
     LES NOMS : dire en bon francais ce que le moteur invente (inventer.py), pour que le joueur comprenne du premier coup.
     classes : Mot
     fonctions : technique, distingue, facon, generation, effet, specialite,
       geste, grandeur
-    constantes : MOTS, MOTS_SOURCES, MOTS_USAGES, MOTS_GRANDEURS, TETES, PLUS,
-      PLUS_APRES, PLUS_USAGE, REMARQUE, NEUF, BETES, PLACES, DIRE, AVEC,
-      POUSSE, ENSEMBLE, ENTENTE, TRACE, RETENU, PUIS
+    constantes : MOTS, MOTS_SOURCES, MOTS_USAGES, MOTS_GRANDEURS, MONTE,
+      TETES, PLUS, PLUS_APRES, PLUS_USAGE, REMARQUE, NEUF, BETES, PLACES,
+      DIRE, AVEC, POUSSE, ENSEMBLE, ENTENTE, TRACE, RETENU, PUIS, AU_DEBUT
 
 
 ETAGE 1  les briques
@@ -849,29 +849,30 @@ ETAGE 6  LES SYSTEMES
     L'ARBRE QUI POUSSE, dans la partie (2026-12-29) : il REMPLACE la recherche.
     fonctions : allume, vu, pays_de, situation, direction_de, gens_de,
       voisins_de, ennemi_de, contexte, besoin, de_chaque_jour, ou_en_est,
-      sait_faire, vit, quitter_sa_voie, marquer, semer, soin, progres,
-      progres_de, menes, cran, sources, applique, date_de, an_de, naitre,
-      avancer, deja, nommer, fait, age, tient, ouvre_mots, semaine_steps,
-      allumer, encourager
+      sait_faire, vit, quitter_sa_voie, marquer, semer, soin, poids, progres,
+      progres_de, acquis_pour, menes, cran, sources, applique, date_de, an_de,
+      naitre, avancer, deja, nommer, fait, contre_murs, age, tient,
+      ouvre_mots, semaine_steps, allumer, encourager
     constantes : PAS, AN, MEMOIRE, ENCOURAGE, ALLURE, HABITUDE, DONNE,
       RESSOURCE, SERRES, FOND, METIER, BATI, APPROCHE, CHEF, ANNEE_AUX_CHAMPS,
       SOUVENIR, QUETE, MARQUES, CHAQUE_JOUR, VITE, ETALON, LOIN, ORDINAIRE,
-      NOMBRES, MENE, PLEINS, RARES, AGES, OUVRE
+      LENT, RETARD, NOMBRES, MENE, PLEINS, RARES, CONTRE_MURS, AGES, OUVRIRA,
+      OUVRE
 
   arbre_lu.py
     L'ARBRE QUI POUSSE, LU : ce que l'ecran Savoirs montre d'un peuple (arbre.py fait, ici on ne fait que lire).
     classes : Metier, Noeud, Refait, Vue, Fiche, Horizon, Resume, Ecart,
       Ancien
     fonctions : lire, a_un_village, dans_le_jeu, effet_en_deux, detail,
-      tendance, horizon, ailleurs, resume, phrase, connu, ecarts, a_eux,
-      derniere, ancien, vient_de, arme, au_village, porteur, nommee, manque,
-      exemple, idee
-    constantes : PIC, PROCHE, MIEUX, MONTE, TOUJOURS
+      tendance, horizon, prochains, ailleurs, resume, phrase, connu, ecarts,
+      a_eux, derniere, ancien, vient_de, arme, au_village, porteur, nommee,
+      manque, exemple, idee
+    constantes : PIC, PROCHE, MIEUX, MONTE, TOUJOURS, BUTS
 
   arbre_passe.py
     LE PASSE D'UNE VIEILLE PARTIE : on rejoue l'histoire des techniques de ses peuples (arbre.py), en quelques secondes, au chargement.
     fonctions : raconter, semaine_steps
-    constantes : ELAN, AU_DEBUT
+    constantes : ELAN, AU_DEBUT, A_EUX
 
 
 ETAGE 7  l'IA des bandes, les ordres

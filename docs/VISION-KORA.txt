@@ -2200,7 +2200,14 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
     - « La crise est surmontee, tout redevient comme avant » apres avoir perdu les
       deux tiers du peuple ; une famille « furieuse » sans aucun message avant ;
     - vitesse 5 : « environ 0,9 par seconde (10 voulues) » sur un PC charge : a
-      remesurer au calme.
+      remesurer au calme ;
+    - LEVER PUIS RENVOYER une troupe, en pause, cree des vivres sans fin : le
+      grenier ne perd rien a la levee et gagne 144 au renvoi (8486, 8630, 8774...) ;
+    - apres la paix et un rechargement : « Les Easa, qui vous font la guerre,
+      exigent... » (faux : une treve de 104 semaines court) ;
+    - l'alerte « le mal des betes » disparait apres un rechargement ;
+    - « ventes (max 62) » passe sous les barres du graphique ;
+    - « Pas de poisson dans les terres du village », et la peche compte encore.
     Vu bon : la touche « ca cloche » de bout en bout, le tutoriel, la carte qui
     suit la souris, les Decisions, la fiche de fondation, l'ecran des bonus.
   Refuse (ne pas le reproposer sans raison neuve) :

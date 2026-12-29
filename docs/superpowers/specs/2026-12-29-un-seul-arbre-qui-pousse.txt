@@ -174,6 +174,18 @@ LE DEUXIEME JOUEUR NEUF (17 h ; une partie neuve de 30 ans, puis sa partie de l'
       qui s'effacait (arbre.acquis_pour, RETARD). Ses recoltes : x1,77 sans l'arbre, x1,67 a x1,85 avec.
     « Une idee que PERSONNE n'avait eue : le brulis », deux fois : seulement un geste jamais essaye (arbre_lu.idee).
     L'arbre bougeait sous le clic ; « Ce qui a change » dit la cause d'une fleche ; la page des metiers du village se couvrait elle-meme (deux textes, le bouton des routes).
+    « Une catapulte au Neolithique, faite avec les bras, que 68 % emploient pour −18 % de force » : elle veut un cadre et des mains plus fines (gestes « contrepoids » : exige un ouvrage) ;
+      et elle s'arme CONTRE des murs : elle les affaiblit vraiment dans la bataille (arbre.contre_murs, siege.defense_parts : « Catapultes contre les murs »).
+    « Foin du pre engraisse », range dans les defenses, 100 % s'en sert, rien de mesure : ce qu'une invention exigeait se lit une seule fois, la ou cela sert.
+    « Le dessin dit mort (une croix), la fiche dit : 100 % s'en sert » : un moyen dont on se sert encore se pose sur une branche vivante ; s'il n'y en a pas, sa ligne reprend sa couleur
+      jusqu'a aujourd'hui, sans croix (render_arbre.monde, « suite »).
+    « +43 %, surtout par +3, +2, +2 » : la bulle dit le reste, et ce que ces gens savaient deja avant l'arbre. « +43 %, vous : +43 % » : « comme vous ».
   REPRIS DE L'ESSAI « PORTER » : une crise dont le peuple a disparu n'arrete plus la semaine du monde entier (situations._finish).
+  LES AGES, MESURES SUR 200 ANS (60 a 2 000 personnes, cinq directions ; _testeurs/universel3/ages.py) : sans argile ou sans minerai sur ses terres, personne ne fond rien. Avec les deux,
+    le metal martele vient entre l'an 37 et l'an 107 ; le bronze entre l'an 40 et l'an 180 chez 5 peuples sur 10 (paysans et pretres d'abord), le fer chez 2 (an 40 et an 71), jamais chez
+    les guerriers. Certains ont l'ecriture et les engrenages avant le bronze. (Dans l'ancien jeu, le bronze venait vers l'an 60, chez tous ceux qui en avaient les conditions.) Dans sa
+    vieille partie, 29 peuples sur 120 ont du cuivre, et tous ceux-la ont de l'argile.
+  LE NOMBRE DE GENS : trois mondes de 20 ans, avec l'arbre et sans : 4 041 et 3 300 ; 3 894 et 3 980 ; 3 969 et 4 079. En moyenne, le meme monde (les « 15 a 20 % de plus » d'avant ne
+    tiennent plus). Savoirs (mediane) : 20 et 18, 22 et 19, 24 et 22.
   CE QUI RESTE IMPARFAIT : les cinq sortes de troupes ne changent pas avec l'arbre (des archers restent proposes a qui a laisse l'arc ; seule leur force suit) ; la terre compte moins que la
     direction ; le metal compte peu ; quelques noms lourds (« Bouillie du grenier sur pieux ») ; au plus loin, cinq a dix points n'ont pas la place de leur nom.

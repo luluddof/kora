@@ -6,6 +6,9 @@ echelles et les tours roulantes viendront avec le bronze et les villes).
     trois ans) : contre un village que ce peuple attaque, les palissades, la
     tour et les enceintes ne comptent plus qu'a moitie (tech.SIEGE_FIRE :
     une defense x1,6 devient x1,3).
+  Les catapultes nees dans l'arbre d'un peuple (arbre.contre_murs) : plus
+    faibles en plaine, elles ne laissent, prises par tous, que quatre
+    dixiemes de ce qu'ajoutent les murs d'en face.
   L'art du siege (palier 6 ; un village tenu six ans, un peuple de 300) : une troupe EN GUERRE qui se
     tient a cote d'un village ennemi (SIEGE_RANGE case, sans marcher)
     l'INVESTIT. Tant qu'elle reste :
