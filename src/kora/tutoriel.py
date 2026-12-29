@@ -262,7 +262,7 @@ STEPS = (
         "Ouvrez les Savoirs (T, ou l'onglet à droite).",
         _tree_open,
         "tab:savoirs",
-        look="C'est ouvert : une flamme, à gauche, encourage un métier. Puis Suivant.",
+        look="C'est ouvert : la flamme devant un métier l'encourage. Puis Suivant.",
     ),
     Step(
         "clans", "Les clans",

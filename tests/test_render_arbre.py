@@ -110,18 +110,43 @@ def test_aucun_nom_n_en_touche_un_autre(agee, pose, z):
         for m, b in noms[i + 1:]:
             assert not render_arbre._touche(a, b), (n, m)
         for m, (x, y, rayon) in po["points"].items():
-            assert m == n or not render_arbre._touche(a, (x - rayon, y - rayon, 2 * rayon, 2 * rayon)), (n, m)
+            assert m == n or render_arbre._cache(lay["world"]["noeuds"][m], z) or not render_arbre._touche(a, (x - rayon, y - rayon, 2 * rayon, 2 * rayon)), (n, m)
     reines = [n for n, nd in lay["world"]["noeuds"].items() if nd.etat == "reine"]
     assert sum(n in po["noms"] for n in reines) >= 0.8 * len(reines), "ce qu'un métier fait surtout se lit sans survol"
+
+
+def test_de_loin_l_ecran_reste_leger(agee, pose):
+    """Trois moyens nommes par rangee au plus, ceux qui changent le plus le metier ; un moyen laisse n'a jamais de nom, et ne se voit que de pres."""
+    _r, lay = pose(agee)
+    mo, vue = lay["world"], lay["world"]["vue"]
+    loin, pres = render_arbre._pose(mo, 1.0), render_arbre._pose(mo, 3.0)
+    for m in vue.metiers:
+        moyens = [vue.noeuds[n] for n in m.noeuds if vue.noeuds[n].genre != "filiere"]
+        assert sum(nd.n in loin["noms"] for nd in moyens) <= 3, m.nom
+        for nd in moyens:
+            if nd.etat == "abandonnee":
+                assert nd.n not in loin["noms"] and nd.n not in pres["noms"]
+                assert render_arbre._cache(nd, 1.0) and not render_arbre._cache(nd, 3.0)
+    assert len(pres["noms"]) >= len(loin["noms"]), "de pres, davantage de noms"
+
+
+def test_le_compte_du_titre_est_simple(agee):
+    vue = arbre_lu.lire(agee, 1)
+    vives = sum(1 for n in vue.noeuds.values() if n.quand > 0 and n.etat != "abandonnee")
+    s = render_arbre.compte(vue)
+    assert (s == "Aucune invention encore") if not any(n.quand > 0 for n in vue.noeuds.values()) else s.startswith(f"{vives} invention")
+    assert "abandonn" not in s and "sans suite" not in s
 
 
 def test_chaque_invention_se_clique_et_dit_sa_fiche(agee, pose, textes):
     r, lay = pose(agee)
     (vx, vy, _vw, _vh), (cx, cy, z) = lay["view"], lay["cam"]
     points = render_arbre._pose(lay["world"], z)["points"]
+    noeuds = arbre_lu.lire(agee, 1).noeuds
+    points = {n: p for n, p in points.items() if not render_arbre._cache(noeuds[n], z)}
     vus = {n: (vx + x - cx * z, vy + y - cy * render_arbre.zy(z)) for n, (x, y, _r) in points.items()}
     vus = {n: p for n, p in vus.items() if vx <= p[0] < vx + lay["view"][2] and vy <= p[1] < vy + lay["view"][3]}
-    assert len(vus) == len(points) == len(arbre_lu.lire(agee, 1).noeuds), "de loin, l'arbre entier tient dans la vue"
+    assert len(vus) == len(points) and {n for n, nd in noeuds.items() if nd.genre == "filiere" or nd.etat != "abandonnee"} <= set(points), "de loin, l'arbre entier tient dans la vue"
     for n, p in vus.items():
         assert render_arbre.sous(lay, *p) == n
         assert side_hit(r.side_hits, *p) == "tview"
@@ -135,8 +160,25 @@ def test_chaque_invention_se_clique_et_dit_sa_fiche(agee, pose, textes):
 def test_le_premier_jour_dit_quoi_faire(pose, textes):
     pose(_partie(0))
     dits = " ".join(s for _f, s, _r in textes)
-    assert "Aucune invention encore" in dits
+    assert "Aucune invention encore" in dits and "Rien de neuf encore." in dits
     assert "Ce qui approche" in dits or "CE QUI APPROCHE" in dits.upper()
+
+
+def test_la_fiche_du_tutoriel_ne_pousse_pas_le_conseil_sur_les_noms(monkeypatch):
+    """La fiche du tutoriel retrecit la vue : la carte « Rien de neuf encore » se serre a cote des noms, ou se tait."""
+    pygame.init()
+    ecran = pygame.display.set_mode(TAILLES[0])
+    st, cartes = _partie(0), []
+    monkeypatch.setattr(render_arbre.theme, "panel", lambda _s, rc, *_a: cartes.append(rc))
+    for cote in (0, 300, 422, 600):
+        cartes.clear()
+        lay = render_arbre.panneau(st, *TAILLES[0], 70, None, "arbre", cote)
+        render_arbre._conseil(ecran, lay, 0, 0)
+        (vx, vy, vw, _vh), (cx, cy, z) = lay["view"], lay["cam"]
+        noms = [(vx + x - cx * z, vy + y - cy * z, w, h) for x, y, w, h in render_arbre._pose(lay["world"], z)["noms"].values()]
+        assert cote or cartes
+        for rc in cartes:
+            assert rc[0] + rc[2] <= vx + vw and not any(_touchent(rc, n) for n in noms), (cote, rc)
 
 
 def test_un_savoir_d_avant_dit_ce_qui_le_donne(agee, pose, textes):
