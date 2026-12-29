@@ -36,6 +36,7 @@ ESSAIS = 8.0  # idees essayees par quinzaine, pour un peuple de 150
 PROMET = 1.0  # a quel point on juge un geste neuf sur ce qu'il donnera (0 : sur le premier essai ; 1 : sur la main que ce metier aura)
 PLEIN = 2.0  # la maitrise a partir de laquelle un geste donne toute sa grandeur
 FOULE = 0.6  # un grand metier trouve plus que sa part (les idees se rencontrent) : part des mains x mains ** FOULE
+COPIE = 4.0  # les choses que l'on voit faire chez un voisin en deux semaines, si l'on vivait avec lui
 PASSE = 0.35  # ce qui passe de la qualite d'une chose a la suivante (de belles betes ne font pas une meilleure loi)
 LOURD = 0.06  # ce que pese chaque geste d'une chaine : l'inutile s'en va
 USURE = 0.75  # chaque geste de plus dans une chaine rapporte moins que le precedent
@@ -419,7 +420,8 @@ def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list
             faits.append(got)
     # LE VOISIN : on copie ce dont on sait deja faire presque tout.
     for autre, force in c.voisins:
-        if rng.random() < 0.6 * force:
+        vus = COPIE * force  # ce que l'on a l'occasion de voir faire en deux semaines
+        for _ in range(int(vus) + (rng.random() < vus % 1.0)):
             etabli = etabli or Etabli(s, c, gr)
             got = _copie(s, autre, c, gr, rng, par, date, etabli)
             if got:
@@ -657,14 +659,16 @@ def _moyen(s, c, gr, t: Technique, hote: str, h: float, q: str, f: Facon | None,
 def _copie(s, autre: Savoir, c, gr, rng, par, date, e: Etabli):
     """On ne copie que ce dont on fait deja tout, sauf un geste ; et dans un metier que l'on a."""
     choix = []
+    a_moi = {t.chaine for t in s.techniques if not t.morte}
     for t in autre.techniques:
-        if not t.morte and t.part > 0.1 and t.usage in par:
+        if not t.morte and t.part > 0.1 and t.usage in par and t.chaine not in a_moi:
             choix.append((t.part * c.direction.get(t.usage, 0.0), ("", t.usage, "", t.chaine)))
     for hote, lot in autre.facons.items():
         h = s.mains.get(hote, 0.0) if hote in GESTES else c.bras(hote)
         if h > 0.5:
             for q, f in lot.items():
-                if f.part > 0.3 and f.usage in par:
+                mien = s.facons.get(hote, {}).get(q)
+                if f.part > 0.3 and f.usage in par and (mien is None or mien.chaine != f.chaine):
                     choix.append((0.3 * min(1.0, h / max(1.0, 0.5 * c.gens)), (f.usage, hote, q, f.chaine)))
     got = _tire(rng, choix)
     if got is None:
