@@ -486,10 +486,14 @@ LOIN = 1.6  # au-dela de 1, le progres continue de moins en moins vite, jusque-l
 
 # LA DIRECTION PAIE. Savoir faire et le faire tous les jours sont deux choses : un peuple qui donne quatre fois plus d'efforts aux armes que les autres n'y
 # gagnait rien (mesure le 2026-12-29 sur deux mondes : +47 % contre +50 %), et le joueur neuf l'a senti : ses paysans recoltaient a peine mieux que ses
-# nomades. ORDINAIRE : la part moyenne de chaque metier, dans trois mondes, de l'an 6 a l'an 21.
-ORDINAIRE = {"chasser": 0.283, "pecher": 0.112, "cultiver": 0.086, "elever": 0.055, "garder": 0.056, "vetir": 0.045, "batir": 0.046, "porter": 0.062, "frapper": 0.031, "proteger": 0.023,
+# nomades. ORDINAIRE : la part moyenne de chaque metier, dans trois mondes, de l'an 6 a l'an 21 ; pour les champs, celle des
+# peuples qui en ont (80 peuples a l'an 21) : un nomade qui seme trois graines ne fait pas d'un laboureur moyen un laboureur acharne.
+ORDINAIRE = {"chasser": 0.283, "pecher": 0.112, "cultiver": 0.250, "elever": 0.055, "garder": 0.056, "vetir": 0.045, "batir": 0.046, "porter": 0.062, "frapper": 0.031, "proteger": 0.023,
              "echanger": 0.018, "retenir": 0.040, "accorder": 0.051, "croire": 0.092}
 SOIN, SOIN_MIN, SOIN_MAX = 0.45, 0.65, 1.5
+# LES CHAMPS PAIENT TARD : a l'an 21, les villages recoltaient 1,6 a 2,7 fois la base, contre 1,0 a 1,4 dans l'ancien jeu, et 160 personnes avaient 47
+# semaines de grain. La moitie du chemin des gestes n'est qu'un quart de la recolte.
+LENT = {"cultiver": 1.8}
 
 
 def soin(direction: dict, usage: str) -> float:
@@ -509,9 +513,16 @@ def progres_de(s: iv.Savoir, rend: dict, usage: str, direction: dict) -> float:
     if usage not in rend:
         return 0.0
     a, b = ETALON[usage]
-    x = max(0.0, math.log(max(a, rend[usage]) / a) / math.log(b / a)) * soin(direction, usage)
-    x = max(0.0, x + s.acquis.get(usage, 0.0) * (1.0 - min(1.0, x)))
+    x = (max(0.0, math.log(max(a, rend[usage]) / a) / math.log(b / a)) * soin(direction, usage)) ** LENT.get(usage, 1.0)
+    d = s.acquis.get(usage, 0.0)
+    x = x * (1.0 + d) if d < 0.0 else x + d * (1.0 - min(1.0, x))
     return x if x <= 1.0 else 1.0 + (LOIN - 1.0) * (1.0 - math.exp(-(x - 1.0) / 0.8))
+
+
+def acquis_pour(x: float, voulu: float) -> float:
+    """Savoir.acquis pour que le progres x vaille « voulu » aujourd'hui. Ce qu'il avait en plus s'efface en avancant (0 a 1) ; ce qu'il avait en moins
+    reste une part (-1 a 0) : en retrait fixe, il s'effacait en trois ans, et les recoltes passaient de +77 % a +190 %."""
+    return 0.0 if x >= 1.0 and voulu >= x or x <= 0.0 and voulu <= 0.0 else (min(1.0, voulu) - x) / (1.0 - x) if voulu > x else voulu / x - 1.0
 
 
 def _deja(tribe, usage: str) -> float:
@@ -648,7 +659,7 @@ def naitre(state, tribe) -> None:
     for u in USAGES:
         x, deja = progres(s, u), _deja(tribe, u)
         if deja > x:
-            s.acquis[u] = (deja - x) / (1.0 - x) if x < 1.0 else 0.0
+            s.acquis[u] = acquis_pour(x, deja)
     tribe.savoir = s
 
 

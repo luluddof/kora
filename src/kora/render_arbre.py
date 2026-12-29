@@ -1262,7 +1262,7 @@ def bulle_metier(m, eux: bool = False) -> list:
     # Des EFFORTS, pas des gens au travail (le joueur neuf : « peche 8 %, et personne ne peche au village ») ; et ce qu'ils valent a cote d'un autre.
     s = f"{round(100 * m.part)} % de {'leurs' if eux else 'vos'} efforts"
     if abs(m.soin - 1.0) > 0.05:
-        s += f" (un peuple ordinaire : {round(100 * m.ordinaire)} %) : ce métier rend {'plus' if m.soin > 1 else 'moins'}"
+        s += f" ({'un peuple qui a des champs' if m.usage == 'cultiver' else 'un peuple ordinaire'} : {round(100 * m.ordinaire)} %) : ce métier rend {'plus' if m.soin > 1 else 'moins'}"
     out = [(m.nom, C.os, "petit_gras"), (s, C.lin, "mini")]
     if d:
         out.append((f"C'était {round(100 * m.avant)} % au début de l'année.", C.cendre, "mini"))

@@ -27,7 +27,7 @@ AU_DEBUT = 40.0  # gens, au premier jour
 
 def _debut() -> dict:
     """Ce que faisait tout le monde, au commencement : la vie d'un peuple ordinaire, sans champs ni marche."""
-    d = {u: x * (0.3 if u in ("cultiver", "echanger", "batir") else 1.0) for u, x in arbre.ORDINAIRE.items()}
+    d = {u: x * {"cultiver": 0.07, "echanger": 0.3, "batir": 0.3}.get(u, 1.0) for u, x in arbre.ORDINAIRE.items()}
     somme = sum(d.values())
     return {u: d[u] / somme for u in USAGES}
 
@@ -98,8 +98,8 @@ def _comme_avant(s, valeurs: dict) -> None:
     """Le meme nombre pour chaque metier que la veille du recit : ce que le passe rejoue y met en plus ou en moins est rendu (acquis)."""
     for u in USAGES:
         x = arbre.progres(s, u)
-        if x < 1.0 and abs(valeurs[u] - x) > 0.005:
-            s.acquis[u] = round((min(1.0, valeurs[u]) - x) / (1.0 - x), 4)
+        if abs(valeurs[u] - x) > 0.005:
+            s.acquis[u] = round(arbre.acquis_pour(x, valeurs[u]), 4)
 
 
 def _raconte(state, tribe, pas: int, depart=None, enfants=()):
