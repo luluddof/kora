@@ -266,7 +266,9 @@ MATIERES = {
     "bois": ({"bois": 1.0, "souple": 0.8, "resine": 0.8}, "bois"),
     "roseau": ({"bois": 0.5, "fibre": 1.0}, "eau"),
     "herbes": ({"fibre": 0.8, "graine": 0.7}, "herbe"),
-    "grain sauvage": ({"graine": 1.2}, "terre"),
+    "grain sauvage": ({"graine": 0.8}, "terre"),
+    "céréales": ({"graine": 1.3}, "cereales"),  # la ou la carte en montre (le sixieme joueur neuf : « des graines poussent ici », et aucune cereale sur la carte)
+    "racines": ({"graine": 1.1}, "racines"),
     "peau": ({"peau": 1.0}, "gibier"),
     "argile": ({"argile": 1.0}, "argile"),
     "laine": ({"laine": 1.2, "poil": 1.2}, "chevres"),

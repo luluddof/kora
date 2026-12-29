@@ -57,7 +57,9 @@ DONNE = {
     "toundra": ("gibier", "vent", "eau"), "marais": ("eau", "rive", "herbe", "bois", "terre", "fer"),
 }
 RESSOURCE = {k: (k,) for k in ("argile", "chevres", "aurochs", "chevaux", "rennes", "sel", "ocre", "cuivre", "etain", "silex", "obsidienne", "bois")}
-RESSOURCE.update(poisson=("rive",), cereales=("terre", "herbe"), racines=("terre",))
+RESSOURCE.update(poisson=("rive",), cereales=("terre", "herbe", "cereales"), racines=("terre", "racines"))
+SEMENCES = frozenset(("cereales", "racines"))
+BETES = ("aurochs", "chevres", "chevaux", "rennes")
 
 
 def vu(tribe, terrains, ressources, tick: int) -> None:
@@ -148,7 +150,7 @@ def situation(state, tribe) -> list:
         elif b.kind != "armee":
             en_marche += b.population
     actifs = max(1, chasse + cueille + champs + soldats + sum(metiers.values()))
-    betes = sum(1 for m in ("aurochs", "chevres", "chevaux", "rennes") if m in pays)
+    betes = sum(1 for m in BETES if m in pays)
     eau = 0.30 if "rive" in pays and "poisson" in _pres(tribe) else 0.16 if "rive" in pays else 0.0
     troupeau = min(0.45, 0.08 * betes + 0.10 * ("herbe" in pays and "bois" not in pays) + 0.10 * tribe.troupeau)
     dehors = QUETE * (chasse + cueille) / actifs
@@ -156,7 +158,7 @@ def situation(state, tribe) -> list:
     out.append(("pecher", dehors * eau, "vos gens vivent près de l'eau"))
     out.append(("elever", dehors * (1.0 - eau) * troupeau, "les troupeaux paissent près de vous"))
     if "terre" in pays:
-        out.append(("cultiver", QUETE * champs / actifs + (0.05 if "cereales" in _pres(tribe) else 0.02), "vos champs" if champs else "des graines sauvages poussent ici"))
+        out.append(("cultiver", QUETE * champs / actifs + (0.05 if SEMENCES & pays else 0.02), "vos champs" if champs else "des céréales ou des racines poussent ici" if SEMENCES & pays else "vos gens sèment un peu de ce qu'ils ramassent"))
     for cid, n in sorted(metiers.items()):
         out.append((METIER.get(cid, "echanger"), 0.9 * n / actifs, f"vos {goods.CRAFTS[cid].name.lower()}" if cid in goods.CRAFTS else "vos métiers"))
     guerres = guerre.wars_of(state, tribe.id)
@@ -201,13 +203,42 @@ def situation(state, tribe) -> list:
     return [x for x in out if x[1] > 0.0005]
 
 
-def a_la_peche(state, tribe_id: int) -> float:
-    """La part de ceux qui cherchent la nourriture dehors et qui pechent (0 : loin de l'eau, ou un peuple sans arbre)."""
-    t = state.tribes.get(tribe_id)
-    if t is None or t.savoir is None or not t.savoir.direction or "rive" not in pays_de(state, t):
-        return 0.0
-    d = t.savoir.direction
-    return d.get("pecher", 0.0) / max(0.01, d.get("pecher", 0.0) + d.get("chasser", 0.0) + d.get("elever", 0.0))
+def pres_de_l_eau(state, band) -> bool:
+    return any("rive" in DONNE.get(state.world.terrain(x).value, ()) for x in state.world.hexes_in_radius(band.position, 1)) or "poisson" in state.world.resources_near(band.position)
+
+
+def dehors(state, band) -> dict:
+    """{metier: la part} de ceux d'une bande qui cherchent la nourriture dehors et ne sont ni a la chasse ni a la cueillette : a la peche (si CETTE bande est pres de
+    l'eau : le sixieme joueur neuf voyait « 4 a la peche » dans la savane), pres des betes, aux semis (un village a ses champs, occupations). {} : un peuple sans arbre."""
+    t = state.tribes.get(band.tribe_id)
+    if t is None or t.savoir is None or not t.savoir.direction:
+        return {}
+    d, pays = t.savoir.direction, pays_de(state, t)
+    sienne = {u: d.get(u, 0.0) for u in ("chasser", "pecher", "elever", "cultiver")}
+    if any(b.village for b in state.bands.values() if b.tribe_id == t.id):
+        sienne["cultiver"] = 0.0
+    if not any(m in pays for m in BETES):
+        sienne["elever"] = 0.0
+    if sienne["pecher"]:
+        lot = [b for b in state.bands.values() if b.tribe_id == t.id and b.population > 0]
+        eau = sum(b.population for b in lot if pres_de_l_eau(state, b))
+        sienne["pecher"] = min(3.0 * sum(sienne.values()), sienne["pecher"] * sum(b.population for b in lot) / eau) if eau and pres_de_l_eau(state, band) else 0.0
+    tot = sum(sienne.values())
+    return {u: x / tot for u, x in sienne.items() if u != "chasser" and x > 0.0} if tot > 0 else {}
+
+
+def il_manque(state, tribe, usage: str) -> str:
+    """CE QUE LA TERRE NE DONNE PAS a ce metier ("" : rien) : la flamme des champs, trois ans allumee sans une cereale au pays, ne le disait pas (le sixieme joueur neuf)."""
+    pays = pays_de(state, tribe)
+    if usage == "cultiver" and not SEMENCES & pays:
+        return "Ni céréales ni racines sauvages près de vos gens : ils sèment peu, et sans elles pas de village de paysans."
+    if usage == "elever" and not any(m in pays for m in BETES):
+        return "Aucune bête à garder près de vos gens : ni chèvres, ni aurochs, ni chevaux, ni rennes."
+    if usage == "pecher" and "rive" not in pays:
+        return "Vos gens vivent loin de l'eau."
+    if usage == "echanger" and "voisins" not in pays:
+        return "Vous ne connaissez encore aucun peuple avec qui échanger."
+    return ""
 
 
 def _pres(tribe) -> set:
@@ -682,14 +713,14 @@ def _deja(tribe, usage: str) -> float:
 
 # Le metier dont depend chaque nombre du jeu. Ce que l'ancien arbre donnait en tout (PLEINS) est donne au progres 1.
 NOMBRES = {
-    "chasser": ("food", "home_food"), "pecher": ("water_food",), "cultiver": ("field_yield", "soil_loss"), "elever": ("village_food",),
+    "chasser": ("food", "home_food"), "pecher": ("water_food",), "cultiver": ("field_yield", "soil_loss", "camp_food"), "elever": ("village_food", "camp_food"),
     "garder": ("stock_weeks", "cache_cap", "cache_decay", "grain_rot", "granary"), "vetir": ("winter_famine", "winter_hills", "camp_shelter"),
     "batir": ("village_growth", "disease", "camp_growth"), "porter": ("move",), "frapper": ("combat",), "proteger": ("home_defense", "village_defense", "vision"),
     "echanger": ("trade_price", "gifts", "diplo", "diffusion"), "retenir": ("learn", "chief_reach"), "accorder": ("loyalty", "stability", "tax", "protect_ratio"),
     "croire": ("winter_prestige", "prestige_gain", "growth"),
 }
 MENE = frozenset(n for ns in NOMBRES.values() for n in ns)
-_AU_PLUS = {"village_growth": 1.10, "stability": 45, "loyalty": 28, "field_yield": 2.9, "combat": 2.4, "home_defense": 1.5, "village_defense": 1.5, "vision": 7}
+_AU_PLUS = {"village_growth": 1.10, "stability": 45, "loyalty": 28, "field_yield": 2.9, "combat": 2.4, "home_defense": 1.5, "village_defense": 1.5, "vision": 7, "camp_food": 1.35}  # camp_food : la direction paie aussi sans village (des bergers et des semeurs nomades n'y gagnaient rien)
 
 
 def _pleins() -> dict:
@@ -731,11 +762,9 @@ def sources(tribe, nombre: str) -> list:
     crans = cran(tribe)
     if crans is None or nombre not in MENE or nombre in ("food", "move"):
         return []
-    for u, x in zip(USAGES, crans):
-        if nombre in NOMBRES[u] and x > 0:
-            plein = PLEINS[nombre]
-            return [(USAGES[u].nom, plein ** x if nombre in tech._MULT else round(plein * x) if isinstance(plein, int) else plein * x)]
-    return []
+    plein = PLEINS[nombre]
+    return [(USAGES[u].nom, plein ** x if nombre in tech._MULT else round(plein * x) if isinstance(plein, int) else plein * x)
+            for u, x in zip(USAGES, crans) if nombre in NOMBRES[u] and x > 0]
 
 
 def applique(crans: tuple, acc: dict, food: dict, move: dict) -> None:
@@ -910,8 +939,8 @@ def _dire(state, tribe, s, faits, marques, sus=()) -> None:
         elif genre == "refait" and x.effet:
             # Par le nom que l'arbre lui donne (le joueur neuf : « ce ne sont pas les noms de l'arbre, un troisieme vocabulaire »).
             ou = next((y.nom for y in [*s.techniques, *(f for h in s.facons.values() for f in h.values())] if y.n == x.sur and y.nom), "")
-            mieux = noms.generation(x, s.refaits.get(x.geste, ()))
-            note(state, LogKind.DECOUVERTE, f"{ou}, {x.gen}e génération : {mieux[:1].lower() + mieux[1:].rsplit(',', 1)[0]}." if ou else f"{mieux}. {noms.effet(x, c.matieres)}.", to=tribe.id)
+            mieux = noms.generation(x, s.refaits.get(x.geste, ()))  # le rang est celui du geste : « Javelot, 5e », puis « Javelot, 3e » (le sixieme joueur neuf)
+            note(state, LogKind.DECOUVERTE, f"{ou} : {mieux[:1].lower() + mieux[1:]}." if ou else f"{mieux}. {noms.effet(x, c.matieres)}.", to=tribe.id)
         elif genre == "specialite":
             note(state, LogKind.DECOUVERTE, f"Des maîtres apparaissent : {noms.specialite(x).replace('Les m', 'les m')}. {noms.effet(x, c.matieres)}.", to=tribe.id)
     for tid in marques:
@@ -963,7 +992,7 @@ OUVRIRA = {
     "echanges": "Les accords commerciaux", "messagers": "La diplomatie", "haches": "Défricher la forêt", "tissage": "Les tisserands du village", "freres": "Des villages frères", "megalithes": "La pierre levée",
     "routes": "Un commerce plus lointain", "comptage": "Les nombres", "nombres": "Les calculateurs du village", "valeurs": "L'argent et le trésor", "argent_pese": "Les mineurs d'argent", "peages": "Les péages",
     "torches": "Brûler les palissades", "siege": "Le siège des villages", "festins": "La fête avec les voisins", "grand_chef": "Deux tributaires de plus", "otages": "Des tributaires plus calmes",
-    "biens_prestige": "Des dons qui obligent", "sedentarite": "Fonder un village", "palais": "Un tributaire de plus", "cuivre": "Les batteurs de cuivre",
+    "biens_prestige": "Des dons qui obligent", "sedentarite": "Fonder un village", "semis": "Les premières semailles", "palais": "Un tributaire de plus", "cuivre": "Les batteurs de cuivre",
 }
 
 OUVRE = "Vos gens le font assez bien, maintenant : "  # « maitrisent enfin la tente », a qui dormait dessous depuis quatorze ans (le cinquieme joueur neuf)

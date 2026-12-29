@@ -96,6 +96,7 @@ class Vue:
     a: int  # l'annee en cours
     vie: list  # [(« la vie en marche », -1 a 1)] : le genre de vie, qui change ce que vaut chaque geste
     jour: float = 0.0  # aujourd'hui, avec sa part d'annee (comme Noeud.quand)
+    village: bool = True  # ce peuple a un village : les mots de ce que change un metier (_AU_CAMP)
     une: dict = field(default_factory=dict)  # {n d'une technique ou d'une facon du moteur: n du Noeud qui la montre} (_lignees)
 
 
@@ -138,19 +139,21 @@ _MOTS = {
 
 # Sans village, le meme metier change autre chose (le joueur neuf : « naissances au village +19 % », chez des nomades ; et « +15 % défense chez soi »
 # chez lui, quand la fiche de son village disait x1,43).
-_AU_CAMP = {"batir": ("camp_growth", "naissances au camp"), "proteger": ("home_defense", "défense chez soi")}
+_AU_CAMP = {"batir": ("camp_growth", "naissances au camp"), "proteger": ("home_defense", "défense chez soi"), "cultiver": ("camp_food", "vivres des bandes"),
+            "elever": ("camp_food", "vivres des bandes")}
 
 
 def a_un_village(state, tribe_id: int) -> bool:
     return any(x.kind == "village" and x.tribe_id == tribe_id for x in state.sites.values())
 
 
-def dans_le_jeu(usage: str, pct: int, soin: float = 1.0) -> str:
+def dans_le_jeu(usage: str, pct: int, soin: float = 1.0, village: bool = True, tout: float = math.inf) -> str:
     """CE QU'UNE INVENTION CHANGE DANS LE JEU, quand tous s'y sont mis : son metier rend pct % de plus, donc (la meme regle que le progres du
     metier, arbre.progres) « prestige par an +1 ». Le joueur neuf (2026-12-29) : « +85 % les croyances : ca change quoi ? » "" : trop peu.
     soin : ce que valent les efforts du jour (« defense +2 %, surtout par des cuirasses : +4 % » : la partie depassait le tout)."""
     a, b = arbre.ETALON[usage]
-    return _effet_jeu(usage, math.log(max(0.01, 1.0 + pct / 100.0)) / math.log(b / a) * soin, fin=True)
+    # tout : le progres du metier. LA PART NE DEPASSE PAS LE TOUT : « Mur de terre +3 % », et la ligne des defenses +2 % (le sixieme joueur neuf).
+    return _effet_jeu(usage, min(max(0.0, tout), math.log(max(0.01, 1.0 + pct / 100.0)) / math.log(b / a) * soin), fin=True, village=village)
 
 
 def effet_en_deux(s: str) -> tuple:
@@ -289,14 +292,14 @@ def _lire(state, tribe) -> Vue:
         for nd in (noeuds[n] for n in m.ids_vivants(noeuds)):
             for nom, effet in [(nd.nom, nd.effet)] + [(g.nom, g.effet) for g in nd.refaits]:
                 pct = dict(effet).get(m.nom, 0)
-                if pct > 0 and (dit := dans_le_jeu(m.id, pct, m.poids)):
+                if pct > 0 and (dit := dans_le_jeu(m.id, pct, m.poids, village, m.progres)):
                     lot.append((pct, nom, dit))
         m.apports = [(nom, dit) for _p, nom, dit in sorted(lot, key=lambda e: (-e[0], e[1]))[:4]]
         m.combien = len(lot)
         d = s.acquis.get(m.id, 0.0)
         m.deja = effet_en_deux(_effet_jeu(m.id, d * (1.0 - min(1.0, max(0.0, x_sans(s, m.id)))), village=village))[1] if d > 0.02 else ""
     return Vue(metiers, noeuds, caches, arbre.an_de(state, debut) if debut else state.clock.year, state.clock.year, [(VIES[k], round(v, 2)) for k, v in c.vie.items()],
-               _quand(state, arbre.date_de(state)), une)
+               _quand(state, arbre.date_de(state)), village, une)
 
 
 def x_sans(s, usage: str) -> float:
@@ -350,8 +353,8 @@ def detail(state, tribe_id: int, n: int) -> Fiche | None:
 
 _NEE = {
     "geste": "On a ajouté un geste à ce que l'on faisait déjà", "moins": "On a retiré un geste qui ne servait plus", "naissance": "On a pris l'idée d'un autre métier, et on y a ajouté un geste",
-    "source": "On a fait le même travail en partant d'autre chose", "retour": "Il a fallu y revenir : votre terre ne donnait plus de quoi faire mieux", "ailleurs": "On a pris telle quelle l'idée d'un autre métier", "place": "Ce travail avait besoin d'aide : on a trouvé de quoi l'aider",
-    "copie": "On l'a vue faire chez un voisin", "origine": "Votre peuple le savait déjà au premier jour", "recu": "Quelqu'un l'a montrée à vos gens", "exige": "Il la fallait pour qu'une autre invention soit possible",
+    "source": "Le même ouvrage, commencé autrement", "retour": "Il a fallu y revenir : votre terre ne donnait plus de quoi faire mieux", "ailleurs": "On a pris telle quelle l'idée d'un autre métier", "place": "Ce travail avait besoin d'aide : on a trouvé de quoi l'aider",
+    "copie": "On l'a vue faire chez un voisin", "origine": "Votre peuple le savait déjà au premier jour", "recu": "Un événement l'a mise entre leurs mains", "exige": "Il la fallait pour qu'une autre invention soit possible",
 }
 
 
@@ -378,10 +381,12 @@ def _detail(state, tribe, vue: Vue, n: int) -> Fiche:
     c = arbre.contexte(state, tribe)
     aides = [(noms.geste(l), noms.facon(f, c.matieres)) for l in iv.plat(x.chaine)[1:] for f in s.facons.get(l, {}).values()]
     raison = _NEE.get(x0.d_ou, "")
-    if x0.d_ou == "source":
-        raison += f" : {_minuscule(SOURCES[x0.chaine[0]].dit)}"
+    if x0.d_ou == "source" and x0.chaine[0] in _FORCES:
+        raison = f"Ce sont maintenant {SOURCES[x0.chaine[0]].dit} qui font le travail" if x0.chaine[0] == "*gibier" else f"C'est maintenant {SOURCES[x0.chaine[0]].dit} qui fait le travail"
     elif (venu := vue.noeuds[nd.vient].metier if nd.vient in vue.noeuds else x0.venu) in USAGES and venu != x0.usage:  # le metier que le lien montre
-        raison += f" ({USAGES[venu].nom.lower()})"
+        # Le metier d'abord : « On a pris l'idee d'un autre metier, et on y a ajoute un geste (la chasse et la cuei... » etait coupe.
+        nom = USAGES[venu].nom.lower()
+        raison = {"naissance": f"Une idée venue d'un autre métier : {nom}", "ailleurs": f"Prise telle quelle à un autre métier : {nom}"}.get(x0.d_ou, f"{raison} ({nom})")
     if vieux := _laissee(s, x0):
         raison = f"On y revient : vos gens l'avaient laissée l'an {arbre.an_de(state, vieux)}"
     if x0.d_ou == "exige":  # pour quelle invention ?
@@ -398,6 +403,7 @@ def _detail(state, tribe, vue: Vue, n: int) -> Fiche:
                  sorted(chez), commun, [o.n for o in vue.noeuds.values() if o.parent == n and o.vient != n and o.genre != "filiere"], _pourquoi(metier, x, arbre.date_de(state) - x.ne < arbre.AN))
 
 
+_FORCES = ("*eau_vive", "*vent", "*soleil", "*feu", "*gibier")  # ce qui travaille a la place des bras ; « en partant d'autre chose : la main » ne disait rien
 _AVEC = {"guerre": "des gens prêts à se battre"}  # « la guerre » chez un peuple qui ne l'a jamais faite (le joueur neuf, 2026-12-29)
 _SANS = {"mobile": "la vie sur place", "guerre": "la paix", "foule": "la vie en petits groupes"}
 _DE_CHEZ_VOUS = {
@@ -537,42 +543,53 @@ def _horizon(state, tribe, combien: int) -> list:
         else:
             ecart, k, v = dur[0]
             monte = noms.MONTE[k]
-            manque, a = f"pas encore assez : {noms.grandeur(k)}", max(0.0, min(0.99, gr[k] / v))
+            a = max(0.0, min(0.99, gr[k] / v))
             if a < PROCHE:
                 continue
             # LE CONSEIL SE CALCULE, comme pour ce que le jeu ouvre : MIEUX FAIRE ce que l'on fait deja, si cela suffit ; sinon il faut INVENTER autre chose
             # d'abord, et la barre ne bougera pas d'ici la : on n'en montre pas (le quatrieme joueur neuf, 2026-12-29 : « Le cuir » a 99 % trois ans de suite).
-            u, fait, ans = arbre.chemin(state, tribe, s, {m: (x, x) for m, x in iv.pour_atteindre(s, k, v).items()})
+            # CE QUI MANQUE EST LA GRANDEUR, pas l'invention qui la porte : « La lecture des courants : faire encore mieux Graines semees pres du camp » et « Le
+            # cuir : faire encore mieux Graines semees » etaient justes et incomprehensibles (le sixieme joueur neuf). Ce qui la porte est dans la bulle.
+            u, fait, ans = arbre.chemin(state, tribe, s, {m: (x, x) for m, x in iv.pour_atteindre(s, k, v).items()}, _PORTE[k])
             if u and ans < math.inf:
                 deja = _chez_vous(state, tribe, [fait], metier=u)
-                manque, mene = f"{ENCORE}{deja}" if deja else f"savoir faire : {noms.geste(fait)}", [y_mener(u, ans)]
+                manque, mene = f"{PLUS}{noms.grandeur(k)}", [y_mener(u, ans)]
+                monte = f"Chez vous, elle vient surtout de : {deja}." if deja else monte
             else:
                 manque, a, mene = DABORD, 0.0, []
         lot.append((-(1.5 if pret else a if a else 0.7 if manque == DABORD else 0.55 + 0.1 * bool(chez)) - 0.25 * g.gain * iv.convient(l, c.vie), l, manque, a, mene, chez, monte, dur))
     # Ceux que l'on vient d'apprendre, un an durant, en tete.
     out = [Horizon(noms.geste(l), USAGES[s.appris[l]].nom if s.appris.get(l) in USAGES else "", "", 1.0, [], [], GESTES[l].dit, ouvert=arbre.an_de(state, date))
            for l, date in reversed(s.ouverts) if l in GESTES and s.maitrise.get(l, 0.0) > 0.0 and arbre.date_de(state) - date < arbre.AN]
-    # ON N'ANNONCE QUE CE QUI SERVIRAIT, juge par la regle meme (inventer.ou_sert) : le jour ou c'est possible, on l'essaie, et cela reste.
-    for _v, l, manque, a, mene, chez, monte, dur in sorted(lot, key=lambda e: e[:2]):
-        if len(out) >= combien:
-            break
+    # ON N'ANNONCE QUE CE QUI SERVIRAIT, juge par la regle meme (inventer.ou_sert) : le jour ou c'est possible, on l'essaie, et cela reste. Et CE QUI VA DANS LE
+    # SENS DU PEUPLE d'abord : ce qu'il encourage, puis ses grands metiers (le sixieme joueur neuf : trois ans de champs, et le barrage a poissons en tete).
+    juges = []
+    for v, l, manque, a, mene, chez, monte, dur in sorted(lot, key=lambda e: e[:2])[:3 * combien]:
         g = GESTES[l]
         ici = c if not g.mat or g.mat in c.matieres else c._replace(matieres={**c.matieres, g.mat: (1.0, "")})
         sert = iv.ou_sert(s, ici, l, bouts)
         if not sert:
             continue
-        u = sert[0].usage
+        u = next((x.usage for x in sert if x.usage == tribe.encourage and x.gain >= 0.5 * sert[0].gain), sert[0].usage)
+        juges.append((v - (0.6 if u == tribe.encourage else 0.0) - min(0.4, 1.5 * s.direction.get(u, 0.0)), l, u, manque, a, mene, chez, monte, dur))
+    for _v, l, u, manque, a, mene, chez, monte, dur in sorted(juges, key=lambda e: e[:2]):
+        if len(out) >= combien:
+            break
         if manque == PRET:
             mene = ["vos gens vont l'essayer (quelques mois)" if s.direction.get(u, 0.0) >= iv.UN_METIER else y_mener(u, 0.5)]
         elif manque == DABORD:
-            _e, k, v = dur[0]
-            pas = [m for m, x in sorted(GESTES.items(), key=lambda e: -e[1].donne.get(k, 0.0)) if x.donne.get(k, 0.0) >= v and iv.peut(s, c, gr, m) and s.maitrise.get(m, 0.0) <= 0.05]
+            _e, k, x = dur[0]
+            pas = [m for m, y in sorted(GESTES.items(), key=lambda e: -e[1].donne.get(k, 0.0)) if y.donne.get(k, 0.0) >= x and iv.peut(s, c, gr, m) and s.maitrise.get(m, 0.0) <= 0.05]
             m, ou = next(((m, ou) for m in pas[:4] if (ou := iv.ou_sert(s, c, m, bouts))), ("", None))
             if not m:
                 continue
             manque, mene = f"{DABORD}{noms.geste(m)}", [f"encourager : {_minuscule(USAGES[ou[0].usage].nom)}"]
         out.append(Horizon(noms.geste(l), USAGES[u].nom, manque, a, mene, chez, monte, pret=manque == PRET))
     return out[:combien]
+
+
+# Le metier ou l'on s'attend a voir monter chaque grandeur, s'il y mene presque aussi vite que le plus court (arbre.chemin).
+_PORTE = {"chaud": "garder", "fin": "vetir", "fort": "porter", "dur": "batir", "memoire": "retenir", "nombre": "accorder"}
 
 
 def prochains(state, tribe_id: int, combien: int = 2) -> list:
@@ -591,7 +608,7 @@ def _prochains(state, tribe, combien: int) -> list:
     for k, (tid, mot) in enumerate(arbre.OUVRIRA.items()):
         if tid in recent and tid in tribe.knowledge and (a := ancien(state, tribe.id, tid)) is not None and a.ouvre:
             # LA REUSSITE SE DIT LA OU L'ON REGARDAIT LA BARRE (le quatrieme joueur neuf : « Fonder un village disparait sans un mot »).
-            out.append((-1, -recent[tid], k, Horizon(mot, "", "", 1.0, [], [], a.ouvre, tid, arbre.an_de(state, recent[tid]))))
+            out.append((-1, 0, -recent[tid], k, Horizon(mot, "", "", 1.0, [], [], a.ouvre, tid, arbre.an_de(state, recent[tid]))))
             continue
         a = None if tid in tribe.knowledge else ancien(state, tribe.id, tid)
         if a is None or a.sait or not a.ouvre:
@@ -599,17 +616,21 @@ def _prochains(state, tribe, combien: int) -> list:
         n = len(arbre._GROUPES[tid])
         mains = min((x for _m, _ok, x in a.besoins[:n]), default=1.0)
         vecu = [m for m, ok, _x in a.besoins[n:] if not ok]
-        if mains < PROCHE or len(vecu) > 1:
+        # LE SENS DU PEUPLE D'ABORD (le sixieme joueur neuf : trois ans de champs, et rien sur les champs dans « Ce qui approche »).
+        sien = arbre.MARQUES[tid][2] == tribe.encourage
+        if mains < (0.3 if sien else PROCHE) or len(vecu) > 1:
             continue
         reste = [(g, b) for g, b in enumerate(a.besoins) if not b[1]]
-        g, (mot_manque, _ok, _x) = reste[0]
+        # LA PHRASE DIT CE QUI MANQUE LE PLUS, comme la barre : « 20 semaines pres de cereales : 0 sur 20 », et pas « semer mieux » a qui n'en a pas au pays.
+        g, (mot_manque, _ok, _x) = min(reste, key=lambda e: (e[1][2], e[0]))
         if g < n:
             deja = _chez_vous(state, tribe, [a.avance], metier=a.metier)
             mot_manque = f"{ENCORE}{deja}" if deja else mot_manque if mot_manque.startswith(REPRENDRE) else f"savoir faire : {noms.geste(a.avance)}"
         # LA BARRE EST CELLE DE CE QUI MANQUE LE PLUS (« Un camp de plus » : 96 %, puis 33 % le jour ou la deuxieme condition est sortie de l'ombre).
-        out.append((bool(vecu), -mains, k, Horizon(mot, USAGES[a.metier].nom if a.metier else "", mot_manque, min(0.99, *(b[2] for _g, b in reste)), [y_mener(a.metier, a.ans)], [], a.ouvre, tid)))
-    out.sort(key=lambda e: e[:3])
-    return [e[-1] for e in out[:combien]]
+        out.append((0 if sien else 1, bool(vecu), -mains, k, Horizon(mot, USAGES[a.metier].nom if a.metier else "", mot_manque, min(0.99, *(b[2] for _g, b in reste)), [y_mener(a.metier if g < n else "", a.ans)], [], a.ouvre, tid)))
+    out.sort(key=lambda e: e[:4])
+    faits, siens, autres = ([e[-1] for e in out if e[0] == k] for k in (-1, 0, 1))
+    return (faits + siens[:1] + autres + siens[1:])[:combien]
 
 
 def y_mener(metier: str, ans: float) -> str:
@@ -832,6 +853,7 @@ def _gestes_mots(g) -> str:
 ENCORE = "faire encore mieux : "
 REPRENDRE = "reprendre : "  # ce peuple l'a fait, et l'a laisse
 PRET = "tout est prêt : l'idée peut venir"
+PLUS = "un peu plus de : "
 DABORD = "inventer d'abord : "
 
 
@@ -925,8 +947,12 @@ def nommee(state, tribe_id: int, texte: str) -> int:
     vue = lire(state, tribe_id)
     if vue is None:
         return 0
-    if texte.startswith(arbre.OUVRE):  # « Vos gens maitrisent : la tente. Campements... »
-        geste = texte[len(arbre.OUVRE):].split(".")[0]
+    if "grand tournant" in texte:  # « Votre peuple a adopte le grand tournant La domestication » : l'invention par laquelle ce peuple y est venu
+        s = state.tribes[tribe_id].savoir
+        return next((_au_geste(state, tribe_id, vue, arbre.tient(s, tid)) for tid, t in tech.TECHS.items() if t.turning and tid in arbre.MARQUES and f"grand tournant {t.name} " in texte), 0)
+    debut = next((x for x in (arbre.OUVRE, "Vos gens savent faire : ") if texte.startswith(x)), "")
+    if debut:  # « Vos gens le font assez bien, maintenant : la tente. Campements... »
+        geste = texte[len(debut):].split(".")[0].split(" (")[0]
         return next((_au_geste(state, tribe_id, vue, l) for l in GESTES if noms.geste(l) == geste), 0)
     dits = [(len(nd.nom), n) for n, nd in vue.noeuds.items() if nd.nom.lower() in texte.lower()]
     return max(dits)[1] if dits else 0

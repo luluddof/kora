@@ -188,11 +188,12 @@ def test_des_efforts_pas_des_mains(agee, pose, textes):
     pose(agee)
     dits = [s for _f, s, _r in textes]
     assert "À quoi vos gens s'appliquent" in dits and "la part des efforts" in dits and any(s.startswith("Vos gens s'appliquent surtout à : ") for s in dits)
-    m = dataclasses.replace(arbre_lu.lire(agee, 1).metiers[2], part=0.15, avant=0.12, soin=1.35, ordinaire=0.06)
+    m = dataclasses.replace(arbre_lu.lire(agee, 1).metiers[3], part=0.15, avant=0.12, soin=1.35, ordinaire=0.06)
     lignes = [t for t, *_ in render_arbre.bulle_metier(m)]
     assert lignes[1] == "15 % de vos efforts (un peuple ordinaire : 6 %) : ce métier rend plus que chez lui" and lignes[2] == "C'était 12 % au début de l'année."
     assert render_arbre.bulle_metier(dataclasses.replace(m, soin=0.8), eux=True)[1][0].endswith("de leurs efforts (un peuple ordinaire : 6 %) : ce métier rend moins que chez lui")
     assert render_arbre.bulle_metier(dataclasses.replace(m, soin=1.03))[1][0] == "15 % de vos efforts"
+    assert "(un peuple qui a des champs : 6 %)" in render_arbre.bulle_metier(dataclasses.replace(m, id="cultiver"))[1][0]
     assert not any("mains" in t for x in (m, dataclasses.replace(m, encourage=True)) for t, *_ in render_arbre.bulle_feu(x) + render_arbre.bulle_metier(x))
 
 

@@ -1361,7 +1361,7 @@ def bulle_metier(m, eux: bool = False) -> list:
     # Des EFFORTS, pas des gens au travail (le joueur neuf : « peche 8 %, et personne ne peche au village ») ; et ce qu'ils valent a cote d'un autre.
     s = f"{round(100 * m.part)} % de {'leurs' if eux else 'vos'} efforts"
     if abs(m.soin - 1.0) > 0.05 and round(100 * m.part) != round(100 * m.ordinaire):  # « 2 % (un peuple ordinaire : 2 %) : ce metier rend moins »
-        s += f" ({'un peuple qui a des champs' if m.usage == 'cultiver' else 'un peuple ordinaire'} : {round(100 * m.ordinaire)} %)" + (f" : ce métier rend {'plus' if m.soin > 1 else 'moins'} que chez lui" if abs(m.soin - 1.0) > 0.15 else "")
+        s += f" ({'un peuple qui a des champs' if m.id == 'cultiver' else 'un peuple ordinaire'} : {round(100 * m.ordinaire)} %)" + (f" : ce métier rend {'plus' if m.soin > 1 else 'moins'} que chez lui" if abs(m.soin - 1.0) > 0.15 else "")
     out = [(m.nom, C.os, "petit_gras"), (s, C.lin, "mini")]
     if d:
         out.append((f"C'était {round(100 * m.avant)} % au début de l'année.", C.cendre, "mini"))
@@ -1387,13 +1387,13 @@ def bulle_metier(m, eux: bool = False) -> list:
     return out
 
 
-def bulle_feu(m, ans: float = 0.0, laisse: str = "") -> list:
+def bulle_feu(m, ans: float = 0.0, laisse: str = "", manque: str = "") -> list:
     """ans : combien d'annees ce metier a ete encourage (elles s'effacent au meme pas). laisse : celui que l'on n'encouragerait plus."""
     if m.encourage:
         depuis = f", depuis {round(ans)} an{'s' if round(ans) > 1 else ''}" if ans >= 1.0 else ""
         suite = "Vos gens s'y sont mis pour de bon : on ne peut pas les y pousser plus." if ans >= arbre.TENU_ANS - 0.1 else f"Plus vous tenez cette direction, plus ils s'y mettent : au plus fort dans {max(1, round(arbre.TENU_ANS - ans))} an{'s' if round(arbre.TENU_ANS - ans) > 1 else ''}."
-        return [(f"Vous encouragez : {_petit(m.nom)}{depuis}", C.braise, "petit_gras"), (suite, C.lin, "mini"), ("Clic : ne plus encourager.", C.cendre, "mini")]
-    return [(f"Encourager : {_petit(m.nom)}", C.os, "petit_gras"), ("Vos gens s'y appliquent peu à peu davantage, un peu moins ailleurs : on y invente plus, et il rend plus.", C.lin, "mini"), (f"À la place de : {laisse}. Ce que ces années ont donné s'effacera peu à peu, au même pas." if laisse else "Un seul métier à la fois ; tenir la même direction des années compte de plus en plus.", C.cendre, "mini")]
+        return [(f"Vous encouragez : {_petit(m.nom)}{depuis}", C.braise, "petit_gras"), *([(manque, C.alerte, "mini")] if manque else []), (suite, C.lin, "mini"), ("Clic : ne plus encourager.", C.cendre, "mini")]
+    return [(f"Encourager : {_petit(m.nom)}", C.os, "petit_gras"), *([(manque, C.alerte, "mini")] if manque else []), ("Vos gens s'y appliquent peu à peu davantage, un peu moins ailleurs : on y invente plus, et il rend plus.", C.lin, "mini"), (f"À la place de : {laisse}. Ce que ces années ont donné s'effacera peu à peu, au même pas." if laisse else "Un seul métier à la fois ; tenir la même direction des années compte de plus en plus.", C.cendre, "mini")]
 
 
 def _page(r, state, lay, vue, pick) -> dict:
@@ -1644,7 +1644,7 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> dict:
     sw, sh = screen.get_size()
     rail = ((sw - layout.TAB_W - 8, 0, layout.TAB_W + 8, sh),)
     if feu:
-        theme.tooltip(screen, bulle_feu(metiers[feu], arbre.tenu_de(state.tribes[state.viewer], feu), next((_petit(m.nom) for m in vue.metiers if m.encourage and m.id != feu), "")), mx + 16, my + 18, 340, avoid=lay["feux"][feu])
+        theme.tooltip(screen, bulle_feu(metiers[feu], arbre.tenu_de(state.tribes[state.viewer], feu), next((_petit(m.nom) for m in vue.metiers if m.encourage and m.id != feu), ""), arbre.il_manque(state, state.tribes[state.viewer], feu)), mx + 16, my + 18, 340, avoid=lay["feux"][feu])
     elif vise == n != 0 and coche(lay, mx, my) is None:
         pass  # sa fiche est ouverte, dessous
     elif vise:
@@ -1712,7 +1712,7 @@ def _jeu(nom: str, pct: int, vue=None) -> str:
     m = next((m for m in vue.metiers if m.id == u), None) if vue is not None else None
     if m is not None and not m.effet and pct > 0:
         return ""  # « récoltes +1 % », et la colonne de ce metier dit 0 : la part ne depasse pas le tout (le quatrieme joueur neuf)
-    return arbre_lu.dans_le_jeu(u, pct, m.poids if m is not None else 1.0)
+    return arbre_lu.dans_le_jeu(u, pct, m.poids if m is not None else 1.0, vue.village if vue is not None else True, m.progres if m is not None else math.inf)
 
 
 def _effets(lot: list, vue=None) -> str:

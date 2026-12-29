@@ -1248,6 +1248,7 @@ class Bonuses:
     camps: int = 0
     camp_shelter: float = 1.0
     camp_growth: float = 1.0
+    camp_food: float = 1.0  # ce que mangent les bandes sans village (arbre.NOMBRES : leurs betes, leurs semis)
     caches: int = 0
     cache_cap: int = 0
     cache_decay: float = 1.0
@@ -1338,6 +1339,7 @@ _MULT = {
     "winter_hills",
     "camp_shelter",
     "camp_growth",
+    "camp_food",
     "cache_decay",
     "home_food",
     "home_defense",
@@ -1583,6 +1585,8 @@ def effect_lines(tech: Tech, base: "Bonuses | None" = None, known: bool = False)
         out.append(f"En hiver au campement : {_pct(e['camp_shelter'])} de morts de faim")
     if e.get("camp_growth"):
         out.append(f"Naissances des bandes au campement : {_pct(e['camp_growth'])}{_HELP}")
+    if e.get("camp_food"):
+        out.append(f"Vivres des bandes sans village : {_pct(e['camp_food'])}")
     for terrain, cost in e.get("move", {}).items():
         now_cost = (b.move or BASE_MOVE_COST).get(terrain, BASE_MOVE_COST[terrain])
         before = 60 / now_cost

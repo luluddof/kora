@@ -841,6 +841,8 @@ def collect_food_steps(state: GameState):
             gained[band.id] *= annees.wild(state, band.position)
         if band.leader is not None and band.id in gained:
             gained[band.id] *= chiefs.band_food(band)
+        if not band.village and band.id in gained:
+            gained[band.id] *= bonus_of(state, band.tribe_id).camp_food
         if band.village and band.id in gained:
             yield
             # Chevres, boeufs, enclos : les troupeaux du village nourrissent aussi.

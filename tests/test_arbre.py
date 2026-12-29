@@ -522,7 +522,7 @@ def test_une_barre_que_rien_ne_fera_monter_ne_se_montre_pas():
         if h.manque.startswith(arbre_lu.DABORD):
             vus.add("inventer")
             assert not h.a and h.mene[0].startswith("encourager : ")
-        elif h.manque.startswith((arbre_lu.ENCORE, "savoir faire : ")):
+        elif h.manque.startswith(arbre_lu.PLUS):
             vus.add("mieux")
             assert arbre_lu.PROCHE <= h.a < 1.0 and "plus de gens" not in h.mene[0], "sa barre peut finir"
     assert vus

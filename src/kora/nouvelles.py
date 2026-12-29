@@ -110,7 +110,7 @@ RULES: tuple = (
     (r"^Vos gens (le font assez bien, maintenant|savent faire) : ", ECRAN, "ce que « Ce qui approche » annonçait est arrivé : un bâtiment, un métier, un geste de plus"),
     (r"^Vos gens ne vivent plus comme avant : |^Vos gens vivent depuis des années ainsi : |^Votre peuple entre dans un autre âge : ", ECRAN, "rare : une voie prise ou quittée, un âge qui s'ouvre ; un clic ouvre l'arbre"),
     (r"^[^:.]+ : [^:.]+ devient [^:.]+\.$", JOURNAL, "la même chose sous un nom neuf ; sa fiche dit l'ancien (« d'abord : »)"),
-    (r"^Invention : |, \w+e génération( : |\. )", JOURNAL, "la barre du haut dit la dernière invention ; l'arbre les montre toutes"),
+    (r"^Invention : |, \w+e génération\.", JOURNAL, "la barre du haut dit la dernière invention ; l'arbre les montre toutes"),
     (r"^Nouveau savoir : ", ECRAN, "une seule nouvelle, courte ; un clic ouvre l'arbre"),
     (r"s'arrête : il faut d'abord connaître", ECRAN, "la recherche s'est arrêtée"),
     (r"^Le sort (vous|ne vous)|^On raconte qu'au loin|ont découvert le grand tournant|^Vous prenez ", JOURNAL, "l'arbre des savoirs"),

@@ -730,6 +730,8 @@ def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list
         got = _idee(s, c, gr, rng, t, etabli, par[u], date)
         if got:
             faits.append(got)
+    for hote in [h for h, lot in s.facons.items() if not lot]:  # une place videe garderait son rang ici, et le perdrait dans une partie rechargee
+        del s.facons[hote]
     # CE QUI DEVIENT POSSIBLE S'ESSAIE.
     etabli = etabli or Etabli(s, c, gr)
     for l in _devenus_possibles(s, etabli, date):
@@ -1147,6 +1149,12 @@ def _exige(s, c, gr, ch: tuple, e: Etabli) -> list | None:
     return out
 
 
+def _meme(a: tuple, b: tuple) -> bool:
+    """La meme chose, a un geste pres (« Peche en pirogue a balancier » au-dessus de « Pirogue de peche a balancier » : le sixieme joueur neuf)."""
+    x, y = plat(a), plat(b)
+    return x[-1] == y[-1] and len(set(x) ^ set(y)) <= 1
+
+
 def _filiere(s, c, gr, rng, t: Technique, got: tuple, lot: list, date: int, e: Etabli):
     """UNE FILIERE NAIT, si elle rend plus que ce qu'ils font, ici, entre leurs mains."""
     ch, d_ou, quoi, venu = got
@@ -1154,7 +1162,7 @@ def _filiere(s, c, gr, rng, t: Technique, got: tuple, lot: list, date: int, e: E
     ch = ordonne(ch)
     if set(plat(ch)) & PAS_POUR.get(t.usage, _RIEN):
         return None
-    if any(x.chaine == ch for x, _v in lot) or _vue(s, (t.usage, "", ch), date, attend) or not tient(s, c, gr, ch):
+    if any(x.chaine == ch for x, _v in lot) or any(_meme(f.chaine, ch) for f in s.facons.get(t.usage, {}).values()) or _vue(s, (t.usage, "", ch), date, attend) or not tient(s, c, gr, ch):
         return None
     ex = _exige(s, c, gr, ch, e)
     if ex is None:
@@ -1203,7 +1211,7 @@ def _moyen(s, c, gr, t: Technique, hote: str, h: float, q: str, f: Facon | None,
     ch, d_ou, quoi, venu = got
     attend = _patience(c, t.usage, e)
     ch = ordonne(ch)
-    if f and f.chaine == ch or f and f.part < 1.0 or hote in plat(ch) or not _sert(hote, q, ch) or _vue(s, (hote, q, ch), date, attend) or not tient(s, c, gr, ch):
+    if f and f.chaine == ch or f and f.part < 1.0 or hote in USAGES and any(_meme(x.chaine, ch) for x in s.techniques if x.usage == hote and not x.morte) or hote in plat(ch) or not _sert(hote, q, ch) or _vue(s, (hote, q, ch), date, attend) or not tient(s, c, gr, ch):
         return None
     ex = _exige(s, c, gr, ch, e)
     if ex is None or any(hote in plat(b) for _l, _q, b in ex):

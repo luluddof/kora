@@ -1305,6 +1305,8 @@ def _effet_technique(t: Technique, mat) -> str:
         return _premiere(f"Pour {pour}, {dire(b)}, sans {_dit(MOTS[t.quoi].inf, 'm', mat, ch)} : moins de peine", f"Pour {pour}, {dire(b)}, avec moins de peine")
     # La phrase dit la meme chose que le nom : le geste neuf s'il s'entend dans le nom, sinon le plus remarquable.
     ordre = [l for l in _ordre(t) if l not in ("semer", "suivre") or len(ch) == 3]
+    if "coque" in ch:  # d'ou l'idee est venue, pas ce que l'on fait : « on assemble des troncs en radeau, on creuse une pirogue, puis on rame » (le sixieme joueur neuf)
+        ordre = [l for l in ordre if ch.index(l) >= ch.index("coque")]
     memes = {sorte, "bete"} if sorte == "vivres" or b == "bater" else {sorte}
     parle = [l for l in ordre if GESTES[l].rend in memes or GESTES[l].rend != "bete" and _complements(t.usage, ch, l)]
     phrases = []

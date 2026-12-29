@@ -1892,12 +1892,13 @@ def occupation_lines(state, band) -> list[str]:
     o = occupations(state, band)
     parts = []
     # Ceux qui pechent, quand l'arbre pousse : il disait 27 % des efforts, et cette ligne ne parlait que de chasse et de cueillette (2026-12-29).
-    k = systems.fn("arbre.a_la_peche")(state, band.tribe_id)
-    peche = round(k * (o["chasse"] + o["cueillette"]))
-    if peche:
-        m = min(o["chasse"], round(peche * o["chasse"] / (o["chasse"] + o["cueillette"])))
-        o = {**o, "chasse": o["chasse"] - m, "cueillette": o["cueillette"] - (peche - m)}
-        parts.append(f"{peche} à la pêche")
+    parts_dehors, tous = systems.fn("arbre.dehors")(state, band), o["chasse"] + o["cueillette"]
+    for u, mot in (("pecher", "à la pêche"), ("elever", "près des bêtes"), ("cultiver", "aux semis")):
+        n = round(parts_dehors.get(u, 0.0) * tous)
+        if n:
+            m = min(o["chasse"], round(n * o["chasse"] / max(1, o["chasse"] + o["cueillette"])))
+            o = {**o, "chasse": o["chasse"] - m, "cueillette": max(0, o["cueillette"] - (n - m))}
+            parts.append(f"{n} {mot}")
     if o["chasse"]:
         parts.append(f"{o['chasse']} à la chasse")
     if o["cueillette"]:
