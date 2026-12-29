@@ -16,7 +16,7 @@ from __future__ import annotations
 import pygame
 
 from src.kora import fenetres, francais
-from src.kora import diplo, goods, tech, theme
+from src.kora import diplo, goods, learning, tech, theme
 from src.kora.look import country_color
 from src.kora.layout import HUD_HEIGHT, backdrop_rect
 from src.kora.render_tech import BAD, GOLD, GOLD_DEEP, GOLD_DIM, GOOD, INK, NOTE, SOFT, _button, _fit
@@ -263,7 +263,7 @@ def _draw_market(r, state, lay, tips, mx, my) -> None:
                     (f"Réserve {have:.0f} (au plus {goods.CAP:.0f}) ; vos villages en font {made_s} et en usent {f'{need:.1f}'.replace('.', ',')} par semaine.", SOFT),
                     ("Pourvu : " + " · ".join(craft.lines), (178, 205, 140)),
                     (f"Valeur {goods.value(g):.0f} vivres la charge ; ici x{p / goods.value(g):.2f} (plus cher quand on en manque).".replace(".", ",", 1), SOFT),
-                    (f"Métier : {craft.name.lower()} ({goods.res_label(craft.id)}, savoir {tech.TECHS[craft.needs].name}).", NOTE)]
+                    (f"Métier : {craft.name.lower()} ({goods.res_label(craft.id)}, savoir : {learning.nom_exige(state, craft.needs)}).", NOTE)]
             tips.append((rows, mx, my))
     # Graphe : ventes (haut) et achats (bas) des derniers mois.
     gx, gy, gw, gh = lay["graph"]
@@ -347,9 +347,9 @@ def _draw_new(r, state, lay, ui, partners, cands, head_font, tips, mx, my) -> No
     x, y, w, h = lay["right"]
     _section(r, x, y, w, "OUVRIR UNE ROUTE")
     if not partners:
-        hint = "Il faut un accord commercial (Peuples [P], il faut Échanges lointains) avec un peuple qui a un village."
+        hint = "Il faut un accord commercial (Peuples [P]) avec un peuple qui a un village."
         if not tech.bonuses(state.tribes[state.viewer]).commerce:
-            hint = "Il faut connaître Échanges lointains pour conclure des accords commerciaux."
+            hint = f"{learning.il_faut(state, 'echanges')}, pour conclure des accords commerciaux."
         yy = y + 26
         yy += 16 * len(theme.lines(screen, hint, r.tiny, NOTE, (x, yy), w, 3, 16))
     else:

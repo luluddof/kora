@@ -44,6 +44,7 @@ from src.kora import (
     memory,
     money,
     orders,
+    render_arbre,
     render_battle,
     render_tutoriel,
     render_decisions,
@@ -1524,10 +1525,13 @@ class MapInput:
                     screens.close_all(self.ui)
                     return None
             choice = side_hit(self.renderer.side_hits, mx, my)
-            if self.side_panel == "savoirs" and isinstance(choice, str) and (choice.startswith("tech:") or choice == "tview"):
+            if choice == "tview" and (tree := self.renderer.side_hits.get("tech") or {}).get("arbre"):
+                # L'arbre qui pousse : l'invention sous la souris (0 : le vide).
+                choice = f"noeud:{render_arbre.sous(tree, mx, my)}"
+            if self.side_panel == "savoirs" and isinstance(choice, str) and (choice.startswith(("tech:", "noeud:")) or choice == "tview"):
                 self.tech_drag = 1
                 self.last_mouse = (mx, my)
-                self.tech_press.update({"at": (mx, my), "moved": False, "pick": choice if choice.startswith("tech:") else None})
+                self.tech_press.update({"at": (mx, my), "moved": False, "pick": choice if choice != "tview" else None})
                 return None
             if choice is not None:
                 self.side_click(choice)

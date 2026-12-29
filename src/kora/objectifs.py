@@ -31,7 +31,7 @@ rangees sur la partie elle-meme, jamais selon une adresse).
 
 from __future__ import annotations
 
-from src.kora import annees, francais, learning, places, points, sites, tech, villages
+from src.kora import annees, arbre, arbre_lu, francais, learning, places, points, sites, tech, villages
 from src.kora import chiefs, diplo, guerre, money, siege, situations
 from src.kora import decisions, events, goods, grain, population, systems, troupes
 from src.kora.bands import (
@@ -138,6 +138,11 @@ def _tech_detail(state, tribe, tid: str) -> list[tuple[str, bool]]:
     t = tech.TECHS.get(tid)
     if t is None:
         return []
+    if arbre.allume(state):
+        # L'arbre pousse tout seul : les gestes qui le donnent, ou l'on en est.
+        savoir = arbre_lu.ancien(state, tribe.id, tid)
+        # Un geste dit ou l'on en est ; le vecu (« 1 hiver traverse : 0 sur 1 ») le dit deja.
+        return [(mot if " : " in mot else mot[:1].upper() + mot[1:] + (" : fait" if ok else f" : {round(100 * a)} %"), ok) for mot, ok, a in savoir.besoins] if savoir is not None else []
     status = learning.status(state, tribe.id, tid)
     if status == "en_cours":
         weeks = learning.weeks_left(state, tribe.id, tid)
@@ -319,7 +324,7 @@ def _chemin(state, tribe) -> dict | None:
     want = SETTLE_TECH if VILLAGE_TECH in tribe.knowledge else VILLAGE_TECH
     name = tech.TECHS[want].name
     steps.append({
-        "title": f"Adopter {name[:1].lower()}{name[1:]}" if want == SETTLE_TECH else f"Apprendre {name}",
+        "title": f"Adopter {name[:1].lower()}{name[1:]}" if want == SETTLE_TECH else f"Savoir semer ({name})" if arbre.allume(state) else f"Apprendre {name}",
         "done": sow_ok,
         "lines": [] if sow_ok else _tech_detail(state, tribe, want),
         "tech": want,

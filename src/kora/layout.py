@@ -982,9 +982,16 @@ def tech_world() -> dict:
 
 
 
+def tree_scale_y(world, z: float) -> float:
+    """L'echelle en hauteur de la toile. L'arbre qui pousse (render_arbre, "etire") tient toujours en hauteur : de loin, seul le temps se resserre."""
+    return max(1.0, z) if world.get("etire") else z
+
+
 def tree_zoom_min(view, world) -> float:
     """Tout l'arbre tient dans la vue."""
     ww, wh = world["size"]
+    if world.get("etire"):
+        return min(1.0, view[2] / ww)
     return max(0.12, min(view[2] / ww, view[3] / wh))
 
 
@@ -993,9 +1000,9 @@ def clamp_cam(cam, view, world) -> tuple:
     la vue. On ne sort pas de la toile ; plus petite que la vue, elle est
     centree."""
     x, y, z = cam
-    z = max(tree_zoom_min(view, world), min(TREE_ZOOM_MAX, z))
+    z = max(tree_zoom_min(view, world), min(world.get("zoom_max", TREE_ZOOM_MAX), z))
     ww, wh = world["size"]
-    vw, vh = view[2] / z, view[3] / z
+    vw, vh = view[2] / z, view[3] / tree_scale_y(world, z)
     x = (ww - vw) / 2 if vw >= ww else max(0.0, min(ww - vw, x))
     y = (wh - vh) / 2 if vh >= wh else max(0.0, min(wh - vh, y))
     return (x, y, z)
@@ -1016,15 +1023,15 @@ def zoom_at(cam, view, world, mx: float, my: float, factor: float) -> tuple:
     sous la souris."""
     x, y, z = cam
     wx = x + (mx - view[0]) / z
-    wy = y + (my - view[1]) / z
-    nz = max(tree_zoom_min(view, world), min(TREE_ZOOM_MAX, z * factor))
-    return clamp_cam((wx - (mx - view[0]) / nz, wy - (my - view[1]) / nz, nz), view, world)
+    wy = y + (my - view[1]) / tree_scale_y(world, z)
+    nz = max(tree_zoom_min(view, world), min(world.get("zoom_max", TREE_ZOOM_MAX), z * factor))
+    return clamp_cam((wx - (mx - view[0]) / nz, wy - (my - view[1]) / tree_scale_y(world, nz), nz), view, world)
 
 
 def pan(cam, view, world, dx: float, dy: float) -> tuple:
     """Glisser la toile de (dx, dy) pixels."""
     x, y, z = cam
-    return clamp_cam((x - dx / z, y - dy / z, z), view, world)
+    return clamp_cam((x - dx / z, y - dy / tree_scale_y(world, z), z), view, world)
 
 
 def to_screen(cam, view, rect) -> tuple:
@@ -1184,8 +1191,10 @@ def side_tabs(army: bool = False, commerce: bool = False, treasury: bool = False
     )
 
 
-def side_layout(width: int, height: int, panel: str | None = None, era: int = 0, army: bool = False, commerce: bool = False, tech_cam=None, tech_tab: str = "arbre", treasury: bool = False, country: bool = False, wars: bool = False, decide: bool = False, tech_aside: int = 0, peoples_aside: int = 0, peoples_strip: int = 0, peoples_empty: bool = False, content_h: int | None = None) -> dict:
-    """Les onglets de droite et le panneau ouvert. content_h : la hauteur de
+def side_layout(width: int, height: int, panel: str | None = None, era: int = 0, army: bool = False, commerce: bool = False, tech_cam=None, tech_tab: str = "arbre", treasury: bool = False, country: bool = False, wars: bool = False, decide: bool = False, tech_aside: int = 0, peoples_aside: int = 0, peoples_strip: int = 0, peoples_empty: bool = False, content_h: int | None = None, tree: dict | None = None) -> dict:
+    """Les onglets de droite et le panneau ouvert. tree : les Savoirs quand
+    l'arbre pousse tout seul, deja places (render_arbre.panneau) ; un seul
+    ordre s'y donne (« enc:METIER »), aucun « learn ». content_h : la hauteur de
     ce que montre Tribu ou le Journal (la fenetre a sa taille, jamais plus
     grande que d'habitude ; 2026-12-10, septieme tour, le testeur : des
     fenetres presque vides)."""
@@ -1203,7 +1212,22 @@ def side_layout(width: int, height: int, panel: str | None = None, era: int = 0,
     tech_panel = None
     priority: tuple = ()
     rail = tab_w + 4
-    if panel == "savoirs":
+    if panel == "savoirs" and tree is not None:
+        tech_panel = tree
+        box = tree["box"]
+        priority = ("ttab:arbre", "ttab:nombres")
+        for key, rect in tree["tabs"].items():
+            items["ttab:" + key] = rect
+        if tree["numbers"] is not None:
+            items.update(numbers_items(tree["numbers"]))
+        else:
+            items["tview"] = tree["view"]
+            for key in ("zoom_in", "zoom_out", "center"):
+                items["t" + key] = tree[key]
+            for usage, rect in tree["feux"].items():
+                items["enc:" + usage] = rect
+            priority += ("tzoom_in", "tzoom_out", "tcenter")
+    elif panel == "savoirs":
         tech_panel = tech_panel_layout(width, height, rail, era, tech_cam, tech_tab, tech_aside)
         box = tech_panel["box"]
         for key, rect in tech_panel["tabs"].items():

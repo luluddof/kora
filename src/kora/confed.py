@@ -23,7 +23,7 @@ N'importe pas pygame.
 
 from __future__ import annotations
 
-from src.kora import approach, chiefdom, diplo, tech
+from src.kora import approach, chiefdom, diplo, systems, tech
 from src.kora.gamestate import is_human, note
 from src.kora.log import LogKind
 from src.kora import guerre
@@ -135,7 +135,7 @@ def sight_partners(state, tid: int) -> list[int]:
 def block(state, actor: int, target: int) -> str:
     """Pourquoi actor ne peut pas proposer la confederation a target ("" : il peut)."""
     if not tech.bonuses(state.tribes[actor]).union:
-        return "Il faut connaître Confédération"
+        return systems.fn("learning.il_faut")(state, "confederation")
     if not tech.bonuses(state.tribes[target]).union:
         return "Ils ne connaissent pas Confédération"
     if same(state, actor, target):

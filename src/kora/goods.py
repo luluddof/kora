@@ -376,7 +376,7 @@ def add_block(state, site, cid: str) -> str:
     if band is None:
         return "Le village est vide"
     if craft.needs not in state.tribes[site.tribe_id].knowledge:
-        return f"Il faut connaître {tech.TECHS[craft.needs].name}"
+        return systems.fn("learning.il_faut")(state, craft.needs)
     top = max_teams(state, site, cid)
     if top <= 0:
         return absent_text(cid)

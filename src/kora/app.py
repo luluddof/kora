@@ -237,6 +237,7 @@ def run(args=()) -> None:
     screen = pygame.display.set_mode((1280, 720), pygame.RESIZABLE)
     clock = pygame.time.Clock()
     renderer = Renderer(screen)
+    partie.Settings.recherche = False  # rien ne s'etudie : l'arbre pousse tout seul (arbre.py)
     if not cloche.entrer(renderer, clock, args):
         pygame.quit()
         return

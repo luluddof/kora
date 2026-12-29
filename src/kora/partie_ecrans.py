@@ -19,6 +19,7 @@ import math
 import pygame
 
 from src.kora import (
+    arbre,
     batiments,
     chiefdom,
     chiefs,
@@ -36,6 +37,7 @@ from src.kora import (
     partie_carte,
     persist,
     places,
+    render_arbre,
     render_fiche,
     render_panels,
     render_tech,
@@ -573,7 +575,11 @@ class ScreenClicks(WindowDrag):
         chemin, ou ce qui y mene), Apprendre allume (2026-12-08, deuxieme
         tour : le bouton "Choisir un savoir" ouvrait la fiche sur Premieres
         semailles, verrouillee, Apprendre eteint). Sinon comme avant (la
-        fiche : learning.shown)."""
+        fiche : learning.shown). L'arbre qui pousse tout seul s'ouvre entier,
+        aujourd'hui a droite, sans fiche : ce qui approche (render_arbre)."""
+        if arbre.allume(self.state):
+            self.tech_pick = self.ui["tech_cam"] = None
+            self.ui["tech_tab"] = "arbre"
         ready = objectifs.next_techs(self.state) if objectifs.research_idle(self.state) else []
         if ready:
             self.open_tree(ready[0])
@@ -589,6 +595,10 @@ class ScreenClicks(WindowDrag):
         self.side_panel = "savoirs"
         self.ui["tech_tab"] = "arbre"
         self.tech_pick = tid
+        if arbre.allume(self.state):
+            # Ce que ce savoir demande ici, et la rangee ou il nait.
+            self.ui["tech_cam"] = None
+            return
         w, h = self.screen.get_size()
         # La vue telle qu'elle sera : a cote de la fiche du tutoriel s'il est
         # ouvert (2026-12-10, septieme tour).
@@ -1118,7 +1128,10 @@ class ScreenClicks(WindowDrag):
                 return True
             mx, my = pygame.mouse.get_pos()
             view, world, cam = lay["view"], lay["world"], lay["cam"]
-            if choice == "tview":
+            if choice == "tcenter" and lay.get("arbre"):
+                # Tout l'arbre, aujourd'hui a droite : la vue de l'ouverture.
+                self.ui["tech_cam"] = None
+            elif choice == "tview":
                 # Glisser la toile (le clic gauche sur un savoir le choisit).
                 self.tech_drag = 1
                 self.last_mouse = (mx, my)
@@ -1171,6 +1184,19 @@ class ScreenClicks(WindowDrag):
         if choice.startswith("tech:"):
             self.tech_pick = choice[5:]
             return True
+        if choice.startswith("noeud:"):
+            # Une invention de l'arbre qui pousse : sa fiche ; la meme, ou le
+            # vide : ce qui approche. Un nom de la fiche l'amene dans la vue.
+            lay = self.renderer.side_hits.get("tech")
+            n = render_arbre.noeud_de(choice)
+            self.tech_pick = None if not n or choice == self.tech_pick else choice
+            if n and lay and lay.get("arbre") and (cam := render_arbre.montrer(lay, n)) != lay["cam"]:
+                self.ui["tech_cam"] = cam
+            return True
+        if choice.startswith("enc:"):
+            # Encourager un metier : le seul ordre de l'arbre qui pousse.
+            self.issue(commands.make(self.me(), "encourager", choice[4:]))
+            return True
         if choice.startswith("ttab:"):
             self.ui["tech_tab"] = choice[5:]
             self.ui["base_confirm"] = None
@@ -1183,7 +1209,7 @@ class ScreenClicks(WindowDrag):
             self.ui["era"] = int(choice[4:])
             self.tech_pick = None
             return True
-        if choice == "learn":
+        if choice == "learn" and not arbre.allume(self.state):
             # Le savoir que la FICHE montre (learning.shown : le clique, sinon
             # celui a l'etude, sinon le premier possible), pas seulement celui
             # qu'on a clique dans l'arbre ; s'il ne s'apprend pas, l'ordre le dit.

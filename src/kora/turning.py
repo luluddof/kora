@@ -225,7 +225,8 @@ def on_adopted(state, tribe, tid: str) -> None:
         events.hook(state, "voie_prise", tribe_id=tribe.id, band_id=band.id if band else 0)
     if born(state, tid):
         if is_human(state, tribe.id):
-            note(state, LogKind.DECOUVERTE, f"Votre peuple a adopté le grand tournant {t.name} : tout un pan de savoirs s'ouvre.", to=tribe.id)
+            suite = "vos gens ne vivent plus comme avant" if systems.fn("arbre.allume")(state) else "tout un pan de savoirs s'ouvre"
+            note(state, LogKind.DECOUVERTE, f"Votre peuple a adopté le grand tournant {t.name} : {suite}.", to=tribe.id)
         return
     state.research.setdefault("births", {})[tid] = [tribe.id, state.clock.year]
     gain_prestige(state, tribe, BIRTH_PRESTIGE)

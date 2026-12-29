@@ -61,9 +61,11 @@ from src.kora.peoples import color_of
 from src.kora.look import country_color
 from src.kora import (
     annees,
+    arbre,
     francais,
     glisse,
     points,
+    render_arbre,
     render_tutoriel,
     __version__,
     battle as _battle,
@@ -3227,13 +3229,17 @@ class Renderer:
         empty = panel == "peuples" and not render_peuples.has_peoples(state)
         aside = 0 if empty else render_tutoriel.panel_aside(ui, w, panel)
         strip = 0 if empty else render_tutoriel.panel_strip(ui, w, panel)
-        if panel == "savoirs" and ui.get("tech_cam") is None:
+        tree = None
+        if panel == "savoirs" and arbre.allume(state):
+            # L'arbre qui pousse tout seul : son ecran a la place de l'ancien.
+            tree = render_arbre.panneau(state, w, h, TAB_W + 4, ui.get("tech_cam"), ui.get("tech_tab", "arbre"), aside)
+        elif panel == "savoirs" and ui.get("tech_cam") is None:
             # Premiere ouverture : la vue se pose sur la recherche en cours.
             ui["tech_cam"] = render_tech.focus_cam(state, w, h, aside=aside)
         layout = side_layout(
             w, h, panel=panel, era=ui.get("era", 0), army=army, commerce=commerce,
             tech_cam=ui.get("tech_cam"), tech_tab=ui.get("tech_tab", "arbre"), treasury=treasury, country=country,
-            wars=at_war, decide=decide, tech_aside=aside if panel == "savoirs" else 0,
+            wars=at_war, decide=decide, tech_aside=aside if panel == "savoirs" else 0, tree=tree,
             peoples_aside=aside if panel == "peuples" else 0, peoples_strip=strip, peoples_empty=empty,
             content_h=render_panels.tribe_height(state) if panel == "tribu" else (journal_height(self, state, log_filter, log_newest) if panel == "journal" else None),
         )
@@ -3242,7 +3248,8 @@ class Renderer:
             # contient, l'arbre ; pas le rail des onglets (fixe).
             layout = fenetres.place(self, f"panel:{panel}", layout, hit=lambda x, y: side_hit(self.side_hits, x, y), only=("box", "items", "tech"))
         if layout.get("tech") is not None:
-            ui["tech_cam"] = layout["tech"]["cam"]
+            if tree is None or ui.get("tech_cam") is not None:
+                ui["tech_cam"] = layout["tech"]["cam"]  # l'arbre qui pousse : sa vue suit aujourd'hui tant qu'on ne la bouge pas
         self.side_hits = layout
         if panel == "savoirs":
             self.draw_savoirs(state, layout["tech"], tech_pick, ui)
@@ -3342,7 +3349,11 @@ class Renderer:
     }
 
     def draw_savoirs(self, state: GameState, lay: dict, pick: str | None, ui: dict | None = None) -> None:
-        # Ecran des savoirs a la maniere de Victoria 3 : voir render_tech.py.
+        # Ecran des savoirs a la maniere de Victoria 3 : voir render_tech.py ;
+        # l'arbre qui pousse tout seul (arbre.allume) : render_arbre.py.
+        if lay.get("arbre"):
+            self.side_hits["items"].update(render_arbre.draw(self, state, lay, pick, ui))
+            return
         render_tech.draw(self, state, lay, pick, ui)
 
     def _fit(self, font, text: str, width: int) -> str:
@@ -4330,8 +4341,25 @@ class Renderer:
             if over:
                 whole = theme.detail() and acc.get("tip_all")
                 tips = (acc["tip_all"] if whole else acc["tip"], rect, acc.get("tip_w", 300))
+        # L'arbre pousse tout seul (arbre.allume) : la derniere invention, son
+        # nom entier ou rien que l'icone ; un clic ouvre l'arbre.
+        invention = render_arbre.barre(state) if arbre.allume(state) else None
+        if invention is not None:
+            f = theme.font("mini_gras")
+            room = x - layout["time_end"] - 16
+            quand = f"dernière invention, an {invention.an}"
+            box_w = max(f.size(invention.nom)[0], lab.size(quand)[0]) + 34 if room >= 110 else 28
+            box_w = max(28, min(box_w, room, 250))
+            x -= box_w
+            layout["savoir"] = (x - 4, 4, box_w + 4, HUD_HEIGHT - 8)
+            if _contains(layout["savoir"], mx, my):
+                pygame.draw.polygon(self.screen, C.cuir_clair, theme.chamfer(layout["savoir"], 4))
+            self.screen.blit(theme.icon("savoir", 22, C.savoir), (x, 13))
+            if box_w >= 110:
+                self.screen.blit(f.render(theme.fit(f, invention.nom, box_w - 30), True, C.os), (x + 28, 7))
+                self.screen.blit(lab.render(theme.fit(lab, quand, box_w - 30), True, C.cendre), (x + 28, 28))
         # Le savoir en cours : son nom et sa barre.
-        if tribe.learning and tribe.learning in tech.TECHS:
+        elif tribe.learning and tribe.learning in tech.TECHS:
             t = tech.TECHS[tribe.learning]
             done = render_tech.shown_study(state, tribe.id, tribe.learning)[0]
             # Jamais sur les boutons du temps ni sur "En pause" (petites
@@ -4371,7 +4399,7 @@ class Renderer:
         # La recherche dit ce qu'elle est au survol (2026-12-08, le testeur :
         # la barre du savoir en cours ne disait rien) : learning.research_lines.
         if "savoir" in layout and _contains(layout["savoir"], mx, my):
-            tips = (render_tech.research_tip(state, True), layout["savoir"], 320)
+            tips = (render_arbre.barre_bulle(state) if invention is not None else render_tech.research_tip(state, True), layout["savoir"], 320)
         # La fiche d'un compte se dessine a la fin de l'image (draw_age_tip) :
         # sinon les legendes et les onglets passaient dessus.
         self.account_tip = tips
