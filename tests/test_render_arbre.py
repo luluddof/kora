@@ -112,7 +112,7 @@ def test_aucun_nom_n_en_touche_un_autre(agee, pose, z):
         for m, (x, y, rayon) in po["points"].items():
             assert m == n or not render_arbre._touche(a, (x - rayon, y - rayon, 2 * rayon, 2 * rayon)), (n, m)
     reines = [n for n, nd in lay["world"]["noeuds"].items() if nd.etat == "reine"]
-    assert sum(n in po["noms"] for n in reines) >= 0.8 * len(reines), "ce qu'un metier fait surtout se lit sans survol"
+    assert sum(n in po["noms"] for n in reines) >= 0.8 * len(reines), "ce qu'un métier fait surtout se lit sans survol"
 
 
 def test_chaque_invention_se_clique_et_dit_sa_fiche(agee, pose, textes):

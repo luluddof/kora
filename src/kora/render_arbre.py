@@ -871,8 +871,10 @@ def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict) -> None:
         _ecrit(surf, mini, ligne, C.lin, 14, y, a - 24)
         y += 18
     mot = "Une nouvelle façon de faire" if nd.genre == "filiere" else "Un nouveau moyen pour ce que l'on fait déjà"
-    if nd.refaits:
-        g = nd.refaits[-1]
+    # Le dernier metier ne d'elle (un geste neuf compte plus), puis sa derniere generation.
+    for g in [x for x in nd.refaits if x.trait == MAITRES][-1:] + [x for x in nd.refaits if x.trait != MAITRES][-1:]:
+        if y + 20 > h - 24:
+            break
         tw = _ecrit(surf, mini, f"Un métier naît l'an {g.an} : " if g.trait == MAITRES else f"Meilleure l'an {g.an} : ", C.cendre, 14, y + 2)
         gw = _ecrit(surf, gras, g.nom, C.os, 14 + tw, y + 2, a - 24 - tw)
         bul.append(((14, y + 2, tw + gw, 18), [("Ce qui l'a rendue meilleure", C.os, "petit_gras")] + [(f"an {x.an} : {x.nom}", C.lin, "mini") for x in nd.refaits[-8:]]))
@@ -1041,7 +1043,7 @@ def _page(r, state, lay, vue, pick) -> dict:
         if noeud_de(pick) in lay["world"]["noeuds"]:
             # Une invention choisie : son histoire s'allume, le reste s'efface.
             voile = pygame.Surface((vw, vh), pygame.SRCALPHA)
-            voile.fill((*FOND, 206))
+            voile.fill((*FOND, 218))
             surf.blit(voile, (vx - bx, vy - by))
             surf.set_clip((vx - bx, vy - by, vw, vh))
             _allume(surf, lay, noeud_de(pick), True, bx, by)
@@ -1142,11 +1144,15 @@ def _noms_allumes(surf, mo, po, qui: list, z: float, dx: int, dy: int, droite: i
         nd, (x, y, r) = lot[k], pts[k]
         f = theme.font("mini_gras") if i == 0 else polices["vive"]
         w, h = f.size(nd.nom)[0], f.get_height() - 3
-        for a, b in ((x + r + 9, y - h / 2), (x + r + 4, y - r - h - 7), (x + r + 4, y + r + 7), (x - r - 9 - w, y - h / 2), (x - r - 4 - w, y - r - h - 7), (x - r - 4 - w, y + r + 7)):
+        # Le nom reste ou il etait (son ombre, sous le voile, ne se lit pas a cote) ; ailleurs, s'il n'y a pas la place.
+        la = po["noms"].get(k)
+        ici = [] if la is None else [(la[0] + (5 if la[0] > x else la[2] - w - 5 if la[0] + la[2] < x else 0), la[1])]
+        for a, b in (*ici, (x + r + 9, y - h / 2), (x + r + 4, y - r - h - 7), (x + r + 4, y + r + 7), (x - r - 9 - w, y - h / 2), (x - r - 4 - w, y - r - h - 7), (x - r - 4 - w, y + r + 7)):
             rc = (a, b, w, h)
             if a >= 2 and a + w <= max(droite, po["taille"][0]) - 2 and 0 <= b <= po["taille"][1] - h and not any(_touche(rc, o, 3) for o in pris):
                 pris.append(rc)
-                pygame.draw.rect(surf, _teinte(0.0), (round(a + dx) - 3, round(b + dy) + 1, w + 6, h))
+                for q in (rc, la) if la is not None else (rc,):
+                    pygame.draw.rect(surf, _teinte(0.0), (round(q[0] + dx) - 3, round(q[1] + dy) + 1, q[2] + 6, h))
                 surf.blit(f.render(nd.nom, True, C.os if i == 0 else C.lin), (round(a + dx), round(b + dy) - 1))
                 break
 
@@ -1201,6 +1207,8 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> dict:
     # UNE BULLE : ce que dit la souris.
     if feu:
         theme.tooltip(screen, bulle_feu(metiers[feu]), mx + 16, my + 18, 340, avoid=lay["feux"][feu])
+    elif vise == n != 0 and coche(lay, mx, my) is None:
+        pass  # sa fiche est ouverte, dessous
     elif vise:
         g = coche(lay, mx, my)
         theme.tooltip(screen, bulle_generation(vue, *g) if g is not None and g[0] == vise else bulle(vue, vise), mx + 16, my + 18, 440, near=(mx, my), terms=False)
