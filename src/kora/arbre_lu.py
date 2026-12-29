@@ -893,7 +893,7 @@ def _chez_vous(state, tribe, gestes, combien: int = 1, metier: str = "", laisses
     fait (« faire encore mieux : Troc sur parole, encourager : l'accord », et ce troc est sur la ligne de l'echange). laisses : ce qu'il a laisse."""
     vue = lire(state, tribe.id) if tribe.savoir is not None else None
     lot = [vue.noeuds[n] for l in gestes if (n := _au_geste(state, tribe.id, vue, l, metier) or _au_geste(state, tribe.id, vue, l))] if vue is not None else []
-    return " ou ".join(list(dict.fromkeys(nd.nom for nd in lot if nd.etat in (("abandonnee",) if laisses else ("reine", "vive"))))[:combien])
+    return " ou ".join(list(dict.fromkeys(nd.nom for nd in lot if nd.etat in (("abandonnee",) if laisses else ("reine", "vive", "essai"))))[:combien])
 
 
 def ancien(state, tribe_id: int, tid: str) -> Ancien | None:

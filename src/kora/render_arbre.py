@@ -1085,14 +1085,14 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
             out["bulles"].append(((10, y - 3, mid - 14, pas), [(nom, C.os, "petit_gras"), *((x[:1].upper() + x[1:], C.lin, "petit") for x in e.monte.split(" ; ")[:3]),
                                                               (f"Il faut {manque} ({round(100 * e.a)} % du chemin)" if manque.startswith((arbre_lu.ENCORE, arbre_lu.REPRENDRE, "savoir")) else f"Il faut encore : {manque}", C.cendre, "petit"), ("Clic : tout ce qu'il faut", C.braise, "mini")]))
             continue
-        lignes = [(nom, C.os, "petit_gras"), (f"Servirait surtout à : {_petit(e.metier)}", C.lin, "petit"), (e.manque[:1].upper() + e.manque[1:] + (f" ({round(100 * e.a)} % du chemin)" if e.a else ""), C.lin, "petit"), (_y_mene(e), C.savoir, "petit")]
+        lignes = [(nom, C.os, "petit_gras"), (f"Servirait surtout à : {_petit(e.metier)}", C.lin, "petit"), ("Il ne manque " + e.manque if e.manque == arbre_lu.SUFFIT else e.manque[:1].upper() + e.manque[1:] + (f" ({round(100 * e.a)} % du chemin)" if e.a else ""), C.lin, "petit"), (_y_mene(e), C.savoir, "petit")]
         if e.monte:
             lignes.append((e.monte, C.lin, "petit"))
         if e.chez:
             lignes.append(("Le savent déjà : " + ", ".join(e.chez[:4]), C.cendre, "petit"))
         if e.vers:  # un clic montre d'ou cela viendra (le sixieme joueur neuf : « je clique sur Le soufflet, rien »)
             lignes.append((f"Clic : voir {arbre_lu.lire(state, me).noeuds[e.vers].nom}", C.braise, "petit"))
-            out["liens"].append(((10, y - 3, mid - 14, pas), f"noeud:{e.vers}"))
+            out["liens"].append(((10, y - 3, mid - 14, pas), f"vers:{i}:{e.vers}"))
         out["bulles"].append(((10, y - 3, mid - 14, pas), lignes))
     pygame.draw.line(surf, C.bois, (mid, 12), (mid, h - 12))
     x = mid + 18

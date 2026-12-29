@@ -1215,6 +1215,9 @@ class ScreenClicks(WindowDrag):
         if choice.startswith("tech:"):
             self.tech_pick = choice[5:]
             return True
+        if choice.startswith("vers:"):
+            # Une ligne de « Ce qui approche » : l'invention par laquelle cela viendra (plusieurs lignes peuvent mener a la meme).
+            choice = f"noeud:{choice.split(':')[2]}"
         if choice.startswith("noeud:"):
             # Une invention de l'arbre qui pousse : sa fiche ; la meme, ou le
             # vide : ce qui approche. Un nom de la fiche l'amene dans la vue.

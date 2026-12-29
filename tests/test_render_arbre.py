@@ -443,3 +443,15 @@ def test_ce_que_le_jeu_va_ouvrir_se_lit_dans_l_arbre(agee, pose):
     jeu = arbre_lu.prochains(agee, 1, 2)
     if not render_arbre.noeud_de(None) and jeu:
         assert {f"tech:{e.marque}" for e in jeu} <= {a for _r, a in bas["liens"]}
+
+
+def test_chaque_ligne_de_ce_qui_approche_s_ouvre(agee, pose, monkeypatch):
+    """« Je clique sur Le soufflet, rien » (le sixieme joueur neuf) ; et deux lignes qui menent a la meme invention gardaient un seul clic pour deux."""
+    render_arbre.forget()
+    n = next(iter(arbre_lu.lire(agee, 1).noeuds))
+    deux = [arbre_lu.Horizon(g, "Les réserves", arbre_lu.SUFFIT, 0.0, ["encourager : les réserves"], [], vers=n) for g in ("la farine", "le grenier")]
+    monkeypatch.setattr(arbre_lu, "horizon", lambda *_a: deux)
+    monkeypatch.setattr(arbre_lu, "prochains", lambda *_a: [])
+    r, _lay = pose(agee)
+    lignes = [rc for k, rc in r.side_hits["items"].items() if k.startswith("vers:") and k.endswith(f":{n}")]
+    assert len(lignes) == 2 and lignes[0][1] != lignes[1][1]
