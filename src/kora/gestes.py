@@ -62,10 +62,10 @@ GESTES = {
     "emmancher": G("piece", "piece", 0.5, {"fil": 0.25}, {"fin": 0.8}, {"fort": 1.4}, "bois", "on lui met un manche"),
     "polir": G("piece", "piece", 0.6, {"tour": 0.3}, {"fin": 1.0}, {"fin": 2.0, "dur": 2.0}, "dur", "on la polit"),
     "denteler": G("piece", "piece", 0.5, {}, {"fin": 1.8}, {"fin": 2.4}, "dur", "on lui fait des dents"),
-    "aiguiser": G("metal", "piece", 0.7, {"tour": 0.3}, {"dur": 1.8}, {"fin": 2.6, "dur": 2.6}, "", "on en fait une lame"),
+    "aiguiser": G("metal", "piece", 0.9, {"tour": 0.3}, {"dur": 1.8}, {"fin": 2.6, "dur": 2.6}, "", "on en fait une lame"),
     # --- le metal
-    "marteler": G("adresse", "metal", 1.1, {"force": 0.25}, {"dur": 1.8}, {"dur": 2.4, "fin": 2.0}, "malleable", "on martèle le métal"),
-    "fondre": G("chaud", "metal", 1.3, {"vase": 0.25}, {"chaud": 3.4}, {"dur": 3.0}, "fusible", "on fond la roche"),
+    "marteler": G("adresse", "metal", 1.2, {"force": 0.25}, {"dur": 1.8}, {"dur": 2.4, "fin": 2.0}, "malleable", "on martèle le métal"),
+    "fondre": G("chaud", "metal", 1.5, {"vase": 0.25}, {"chaud": 3.4}, {"dur": 3.0}, "fusible", "on fond la roche"),
     "mouler": G("metal", "metal", 0.7, {"vase": 0.2}, {"chaud": 3.4, "fin": 1.8}, {"fin": 3.0}, "fusible", "on le coule dans un moule"),
     "allier": G("metal", "metal", 0.9, {}, {"chaud": 3.8, "dur": 2.6}, {"dur": 4.0}, "alliage", "on mêle deux métaux"),
     "tremper": G("metal", "metal", 1.2, {"force": 0.3}, {"chaud": 6.0, "dur": 3.0}, {"dur": 5.5}, "fer", "on le forge et on le trempe"),
@@ -98,7 +98,7 @@ GESTES = {
     "saler": G("vivres", "vivres", 0.7, {"vase": 0.3}, {}, {}, "sel", "on sale"),
     "enfouir": G("force", "vivres", 0.4, {"vase": 0.4, "piece": 0.2}, {}, {}, "", "on enterre les réserves"),
     "cailler": G("bete", "vivres", 0.7, {"vase": 0.35}, {"memoire": 1.0}, {}, "", "on fait cailler le lait"),
-    "bouillir": G("vivres", "vivres", 0.4, {"vase": 0.4}, {}, {}, "", "on cuit au pot", "vase"),
+    "bouillir": G("vivres", "vivres", 0.2, {"vase": 0.6}, {}, {}, "", "on cuit au pot", "vase"),
     "moudre": G("vivres", "vivres", 0.4, {"tour": 0.5, "force": 0.2}, {"dur": 1.2}, {}, "dur", "on moud le grain"),
     "engranger": G("ouvrage", "vivres", 0.7, {"signe": 0.35, "vase": 0.25}, {}, {"memoire": 1.6}, "", "on y serre la récolte"),
     # --- la force
@@ -110,7 +110,7 @@ GESTES = {
     "tourner": G("force", "tour", 0.6, {"piece": 0.2}, {"fin": 1.4}, {"fin": 2.4}, "bois", "un axe la fait tourner"),
     "pale": G("courant", "tour", 1.6, {"flot": 0.3, "ouvrage": 0.2}, {"fin": 2.4, "fort": 2.0}, {"fort": 5.0}, "bois", "elle pousse une roue"),
     "aile": G("souffle", "tour", 1.4, {"toile": 0.4}, {"fin": 2.4, "fort": 2.0}, {"fort": 5.0}, "bois", "il pousse des ailes", "toile"),
-    "engrener": G("tour", "tour", 0.8, {"metal": 0.3}, {"fin": 3.0}, {"fin": 5.0}, "bois", "des dents se passent le mouvement"),
+    "engrener": G("tour", "tour", 0.8, {"metal": 0.3}, {"fin": 3.4}, {"fin": 5.0}, "bois", "des dents se passent le mouvement"),
     "vapeur": G("chaud", "tour", 1.8, {"metal": 0.45}, {"chaud": 7.0, "fin": 4.6, "dur": 5.0}, {"fort": 7.5}, "fer", "la vapeur pousse un piston", "metal"),
     # --- l'elan
     "lancer": G("piece", "elan", 0.5, {}, {}, {}, "bois", "on la lance"),
@@ -120,7 +120,7 @@ GESTES = {
     "plier": G("piece", "elan", 1.0, {"fil": 0.25}, {"fin": 1.0}, {"fin": 1.6}, "souple", "un bois plié la fait partir"),
     "lamer": G("elan", "elan", 0.8, {}, {"fin": 1.6}, {"fin": 2.4}, "corne", "on colle de la corne au bois"),
     "allonger": G("elan", "elan", 0.6, {}, {"dur": 1.4}, {}, "souple", "on l'allonge"),
-    "contrepoids": G("force", "elan", 1.7, {"ouvrage": 0.3}, {"fort": 3.6, "fin": 2.8}, {"fort": 4.4}, "bois", "un grand poids tombe"),
+    "contrepoids": G("force", "siege", 1.7, {"ouvrage": 0.3}, {"fort": 3.6, "fin": 2.8}, {"fort": 4.4}, "bois", "un grand poids tombe"),
     "manivelle": G("elan", "elan", 0.8, {"metal": 0.3}, {"fin": 3.0, "dur": 2.4}, {}, "", "une manivelle le bande"),
     # --- ce qui flotte
     "radeau": G("force", "nage", 0.5, {"fil": 0.3}, {}, {}, "bois", "on assemble des troncs", "", "rive"),
@@ -176,9 +176,9 @@ GESTES = {
     "guetter_ciel": G("ciel", "signe", 0.7, {"ouvrage": 0.4}, {"memoire": 1.0}, {"memoire": 2.0}, "", "on suit les astres"),
     "compter": G("signe", "signe", 0.6, {"vase": 0.15}, {"memoire": 1.0}, {"memoire": 2.6}, "", "on compte"),
     "sceller": G("vase", "signe", 0.8, {}, {"fin": 1.8, "memoire": 1.6}, {"memoire": 3.0}, "argile", "un sceau le ferme"),
-    "ecrire": G("signe", "signe", 1.0, {"peau": 0.25, "toile": 0.25, "vase": 0.15}, {"memoire": 2.4}, {"memoire": 4.2}, "", "on écrit"),
+    "ecrire": G("signe", "signe", 1.0, {"peau": 0.25, "toile": 0.25, "vase": 0.15}, {"memoire": 2.4, "nombre": 2.0}, {"memoire": 4.2}, "", "on écrit"),
     "mesurer": G("signe", "signe", 0.7, {"metal": 0.2, "lumiere": 0.4}, {"memoire": 2.2, "fin": 2.0}, {"fin": 4.0}, "", "on mesure"),
-    "imprimer": G("signe", "signe", 1.0, {"tour": 0.4, "metal": 0.3}, {"fin": 4.0, "memoire": 4.0}, {"memoire": 6.0}, "", "une presse le répète", "tour"),
+    "imprimer": G("signe", "signe", 1.0, {"tour": 0.4, "metal": 0.3}, {"fin": 4.4, "memoire": 4.0, "dur": 3.0}, {"memoire": 6.0}, "", "une presse le répète", "tour"),
     # --- l'accord
     "jurer": G("parole", "accord", 0.5, {}, {}, {"nombre": 1.2}, "", "on jure"),
     "chanter": G("parole", "accord", 0.5, {}, {}, {"nombre": 1.6}, "", "on chante ensemble"),
@@ -225,8 +225,8 @@ USAGES = {
     "vetir": Usage("Le vêtement et le foyer", "avoir chaud", {"peau": 0.8, "toile": 1.0, "fil": 0.6, "chaud": 0.7}, {"chaud": 0.25, "peau": 0.2, "metal": 0.1}),
     "batir": Usage("Les maisons", "bâtir", {"ouvrage": 1.0}, {"chaud": 0.2, "charroi": 0.2, "force": 0.2}),
     "porter": Usage("Les chemins", "porter", {"charroi": 1.0, "nage": 1.0, "vol": 1.5, "bete": 0.7}, {"vase": 0.2, "signe": 0.2, "ouvrage": 0.15}),
-    "frapper": Usage("Les armes", "se battre", {"elan": 1.0, "piece": 1.0}, {"bete": 0.35, "charroi": 0.25, "nage": 0.2, "accord": 0.3, "signe": 0.15}),
-    "proteger": Usage("Les défenses", "se protéger", {"ouvrage": 1.0, "peau": 0.8, "toile": 0.7, "metal": 0.9, "accord": 0.7}, {"peau": 0.2, "metal": 0.2, "elan": 0.25, "signe": 0.2, "flot": 0.25, "accord": 0.25}),
+    "frapper": Usage("Les armes", "se battre", {"elan": 1.0, "piece": 1.0, "siege": 0.8}, {"siege": 0.2, "metal": 0.2, "peau": 0.15, "bete": 0.35, "charroi": 0.25, "nage": 0.2, "accord": 0.3, "signe": 0.15}),
+    "proteger": Usage("Les défenses", "se protéger", {"ouvrage": 1.0, "peau": 0.8, "toile": 0.7, "metal": 0.9, "accord": 0.7}, {"peau": 0.2, "metal": 0.2, "elan": 0.25, "siege": 0.2, "signe": 0.2, "flot": 0.25, "accord": 0.25}),
     "echanger": Usage("L'échange", "échanger", {"accord": 1.0, "signe": 0.9}, {"charroi": 0.35, "nage": 0.35, "vase": 0.2, "metal": 0.25, "toile": 0.25, "signe": 0.3}),
     "retenir": Usage("Le savoir", "se souvenir", {"signe": 1.0}, {"ouvrage": 0.2, "accord": 0.25, "lumiere": 0.3}),
     "accorder": Usage("L'accord", "s'accorder", {"accord": 1.0}, {"signe": 0.3, "ouvrage": 0.25, "piece": 0.1}),
@@ -258,3 +258,47 @@ MATIERES = {
     "roche noire": ({"roche_noire": 1.0}, "roche_noire"),
     "sable": ({"sable": 1.0}, "sable"),
 }
+
+# CE QUI NE SE FAIT QU'APRES (l'un de ceux-la, plus tot dans la meme chaine) : on ne cuit que l'argile, on n'attelle qu'une bete gardee.
+_GARDEES = ("apprivoiser", "parquer", "affourager", "choisir")
+APRES = {
+    "cuire": ("modeler",), "monter_tour": ("modeler",), "cercler": ("evider",), "sceller": ("modeler", "panier", "outre"),
+    "four": ("*feu",), "charbon": ("*feu",), "souffler": ("*feu",), "roche_noire": ("*feu",), "garder_feu": ("*feu",), "feux": ("*feu",), "brandon": ("*feu",), "fondre": ("four", "charbon", "souffler"), "verre": ("four", "souffler"),
+    "mouler": ("fondre",), "allier": ("fondre",), "tremper": ("fondre",),
+    "propulser": ("lancer",), "lamer": ("plier",), "allonger": ("plier",), "manivelle": ("plier",),
+    "atteler": _GARDEES, "monter": _GARDEES, "bater": _GARDEES, "cailler": _GARDEES, "donner_betes": _GARDEES,
+    "border": ("coque", "coracle"), "gouverner": ("coque", "coracle"), "greer": ("coque", "coracle", "radeau"),
+    "briques": ("terre_crue",), "charpente": ("pieux", "tente", "terre_crue", "briques"), "ajuster": ("dresser", "fosse"), "vouter": ("ajuster", "briques"),
+    "ecrire": ("marquer", "compter", "sceller", "cordelettes", "peindre"), "imprimer": ("ecrire",), "calculer": ("ecrire", "mesurer"), "nouer": ("tresser",), "teindre": ("tisser", "fouler", "coudre"),
+    "denteler": ("tailler", "polir"), "rail": ("rouler",), "bouillir": ("secher", "engranger", "cailler", "enfouir"), "moudre": ("engranger", "enfouir", "secher"),
+}
+assert not set(APRES) - set(GESTES)
+
+# LE GENRE DE VIE : ce qu'un geste vaut de plus ou de moins selon la vie que l'on mene (un pot casse quand on demenage ; une digue ne sert
+# qu'a qui reste). Cinq penchants, de -1 a 1 (inventer.vie_de) : bouger, se battre, echanger, prier et apprendre, vivre en foule.
+VIES = {"mobile": "la vie en marche", "guerre": "la guerre", "echange": "l'échange", "sacre": "le sacré", "foule": "la foule"}
+PENCHANTS = {
+    "os_pointe": {"mobile": 0.2}, "polir": {"mobile": -0.4}, "denteler": {"mobile": -0.4}, "aiguiser": {"guerre": 0.3},
+    "marteler": {"echange": 0.3, "sacre": 0.2}, "fondre": {"mobile": -0.4, "guerre": 0.2}, "mouler": {"echange": 0.3}, "allier": {"echange": 0.4, "guerre": 0.3}, "tremper": {"guerre": 0.5},
+    "ecorcher": {"mobile": 0.3}, "tanner": {"mobile": 0.3, "guerre": 0.2}, "coudre": {"mobile": 0.3}, "filer": {"mobile": -0.2, "echange": 0.2}, "fouler": {"mobile": 0.8},
+    "tisser": {"mobile": -0.4, "echange": 0.3}, "teindre": {"echange": 0.5, "sacre": 0.4},
+    "panier": {"mobile": 0.3}, "outre": {"mobile": 0.7}, "modeler": {"mobile": -0.7}, "cuire": {"mobile": -0.6}, "monter_tour": {"mobile": -0.5, "foule": 0.4, "echange": 0.3}, "cercler": {"echange": 0.5},
+    "four": {"mobile": -0.5}, "roche_noire": {"foule": 0.5},
+    "secher": {"mobile": 0.4}, "saler": {"echange": 0.4}, "enfouir": {"mobile": -0.3}, "cailler": {"mobile": 0.6}, "moudre": {"mobile": -0.5}, "engranger": {"mobile": -0.7, "foule": 0.4},
+    "atteler": {"mobile": -0.2}, "corvee": {"foule": 0.6, "sacre": 0.4, "mobile": -0.3}, "treuil": {"foule": 0.2, "echange": 0.2},
+    "pale": {"mobile": -0.5}, "aile": {"mobile": -0.3}, "engrener": {"mobile": -0.3}, "vapeur": {"foule": 0.5},
+    "fronder": {"mobile": 0.3}, "brandon": {"guerre": 0.5}, "propulser": {"mobile": 0.3}, "lamer": {"mobile": 0.7}, "allonger": {"mobile": -0.5, "guerre": 0.2},
+    "contrepoids": {"guerre": 0.6, "mobile": -0.6}, "manivelle": {"mobile": -0.4, "foule": 0.4},
+    "coracle": {"mobile": 0.4}, "ramer": {"guerre": 0.5}, "border": {"echange": 0.4, "guerre": 0.3}, "greer": {"echange": 0.7}, "gouverner": {"echange": 0.5},
+    "trainer": {"mobile": 0.3}, "bater": {"echange": 0.4, "mobile": 0.4}, "rouler": {"echange": 0.4}, "aplanir": {"mobile": -0.5, "foule": 0.4, "guerre": 0.2}, "rail": {"foule": 0.6, "echange": 0.5},
+    "rigole": {"mobile": -0.6}, "barrer": {"mobile": -0.7, "foule": 0.6}, "monter_eau": {"mobile": -0.5},
+    "bruler_champ": {"mobile": 0.4}, "labourer": {"mobile": -0.5}, "arroser": {"mobile": -0.5, "foule": 0.3}, "trier": {"mobile": -0.4}, "bon_jour": {"sacre": 0.6}, "planter": {"mobile": -0.7, "echange": 0.3},
+    "suivre": {"mobile": 0.5}, "parquer": {"mobile": -0.6}, "affourager": {"mobile": -0.6}, "choisir": {"mobile": 0.3}, "monter": {"mobile": 0.5, "guerre": 0.5},
+    "pieux": {"guerre": 0.4}, "fosse": {"guerre": 0.4, "mobile": -0.2}, "terre_crue": {"mobile": -0.6}, "tente": {"mobile": 0.9}, "dresser": {"sacre": 0.7}, "charpente": {"mobile": -0.4},
+    "briques": {"mobile": -0.6, "foule": 0.5}, "ajuster": {"guerre": 0.3, "sacre": 0.4, "mobile": -0.5}, "vouter": {"sacre": 0.5, "foule": 0.4, "mobile": -0.6},
+    "reciter": {"mobile": 0.4}, "peindre": {"sacre": 0.5}, "cordelettes": {"echange": 0.4}, "feux": {"guerre": 0.5}, "guetter_ciel": {"sacre": 0.6, "mobile": 0.2}, "compter": {"echange": 0.5},
+    "sceller": {"echange": 0.6}, "ecrire": {"sacre": 0.4, "echange": 0.2, "foule": 0.3}, "mesurer": {"mobile": -0.4, "sacre": 0.2}, "imprimer": {"foule": 0.5},
+    "jurer": {"guerre": 0.2}, "chanter": {"sacre": 0.4}, "donner_betes": {"mobile": 0.7}, "rassembler": {"sacre": 0.5, "mobile": -0.3}, "garder_feu": {"sacre": 0.6}, "ranger": {"guerre": 0.6},
+    "part_due": {"foule": 0.5, "mobile": -0.4}, "peser": {"echange": 0.7}, "tirer_sort": {"echange": 0.3, "guerre": -0.3, "foule": -0.4}, "loi": {"foule": 0.6, "echange": 0.3},
+}
+assert not set(PENCHANTS) - set(GESTES)

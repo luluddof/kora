@@ -11,6 +11,7 @@ from concurrent.futures import ProcessPoolExecutor
 sys.path.insert(0, ".")
 from src.kora import inventer as iv  # noqa: E402
 
+AN = 26  # quinzaines
 TERRES = {
     "fleuve": {"bois", "eau", "eau_vive", "rive", "terre", "herbe", "gibier", "argile", "sec", "aurochs", "sable", "sel"},
     "steppe": {"herbe", "gibier", "vent", "chevaux", "chevres", "terre", "silex", "cuivre", "ocre"},
@@ -44,10 +45,10 @@ def vie(terre, dire, graine, ans=60, sans=(), voisin=None, gens=(60, 600), autre
     c = iv.Contexte(gens[0], direction(dire, pays), pays, mats)
     iv.origine(s, c)
     faits = []
-    for m in range(ans * 12):
-        g = gens[0] * (gens[1] / gens[0]) ** (m / (ans * 12))
-        c = c._replace(gens=g, voisins=((voisin[0], voisin[1]),) if voisin else ())
-        faits += [(m, k, t) for k, t in iv.mois(s, c, rng, m)]
+    for m in range(ans * AN):
+        g = gens[0] * (gens[1] / gens[0]) ** (m / (ans * AN))
+        c = c._replace(gens=g, vie=iv.vie_de(c.direction, g), voisins=((voisin[0], voisin[1]),) if voisin else ())
+        faits += [(m, k, t) for k, t in iv.quinzaine(s, c, rng, m)]
         if voisin:
             voisin[2](m)
     return s, faits, c
@@ -66,9 +67,9 @@ def _un(a):
     return a, iv.empreinte(s), nees, sum(bool(x) for _t, x in appris) / max(1, len(appris)), sum(not t.morte for t in s.techniques) + sum(map(len, s.facons.values())), iv.grandeurs(s)
 
 
-def mesures(n):
-    cas = [(t, d, g, ()) for t in TERRES for d in PLUS for g in range(n)]
-    sans = [(t, d, g, ("cuivre", "etain", "fer")) for t in ("steppe", "montagne") for d in PLUS for g in range(n)]
+def mesures(n, d0=500):
+    cas = [(t, d, g, ()) for t in TERRES for d in PLUS for g in range(d0, d0 + n)]
+    sans = [(t, d, g, ("cuivre", "etain", "fer")) for t in ("steppe", "montagne") for d in PLUS for g in range(d0, d0 + n)]
     with ProcessPoolExecutor(14) as ex:
         R = {r[0]: r[1:] for r in ex.map(_un, cas + sans, chunksize=2)}
     moy = lambda x: sum(x) / max(1, len(x))  # noqa: E731
@@ -105,7 +106,7 @@ def mesures(n):
     print(f"U3 : la terre retrouvee {b}/{t} ({100 * b / t:.0f} %)")
     print(f"U4 : techniques qui se servent d'un geste appris ailleurs : {100 * moy([v[2] for k, v in R.items() if not k[3]]):.0f} %")
     nees = [v[1] for k, v in R.items() if not k[3]]
-    tr = [moy([sum(1 for m in x if 144 * i <= m < 144 * (i + 1)) for x in nees]) for i in range(5)]
+    tr = [moy([sum(1 for m in x if 12 * AN * i <= m < 12 * AN * (i + 1)) for x in nees]) for i in range(5)]
     print(f"U5 : nees par cinquieme de l'histoire {[round(x, 1) for x in tr]} ; dernier / moyenne = {tr[-1] / moy(tr):.2f} ; techniques vivantes a la fin {moy([v[3] for k, v in R.items() if not k[3]]):.0f}")
     av = moy([len(v[1]) for k, v in R.items() if not k[3] and k[0] in ("steppe", "montagne")])
     ss = moy([len(v[1]) for k, v in R.items() if k[3]])
@@ -116,12 +117,80 @@ def mesures(n):
         print("  ", d, {x: round(moy([q[x] for q in g]), 1) for x in g[0]})
 
 
+BASE_REGLES = {n: getattr(iv, n) for n in ("PLEIN", "FOULE", "STYLE", "USURE", "PEINE", "VIE", "MAINS", "SEUIL", "ESSAIS", "PROMET")}
+
+
+def _regle(a):
+    k, regl, cas = a
+    for n, v in {**BASE_REGLES, **regl}.items():  # le meme processus sert a plusieurs reglages : tout remettre d'abord
+        setattr(iv, n, v)
+    a, e, nees, _ail, _viv, _gr = _un(cas)
+    return k, cas, e, len(nees)
+
+
+def grille(regls, n=3, terres=("fleuve", "montagne", "cote")):
+    """U1 et U2 en court, pour chaque reglage : une ligne chacun."""
+    cas = [(i, x, (t, d, g, ())) for i, x in enumerate(regls) for t in terres for d in PLUS for g in range(n)]
+    with ProcessPoolExecutor(14) as ex:
+        R = list(ex.map(_regle, cas, chunksize=3))
+    for i, x in enumerate(regls):
+        E = {c: e for k, c, e, _n in R if k == i}
+        nb = [z for k, _c, _e, z in R if k == i]
+        K = sorted(E)
+        moy = lambda v: sum(v) / max(1, len(v))  # noqa: E731
+        par = [cos(E[a], E[b]) for j, a in enumerate(K) for b in K[j + 1:] if a[:2] == b[:2]]
+        aut = [cos(E[a], E[b]) for j, a in enumerate(K) for b in K[j + 1:] if a[0] == b[0] and a[1] != b[1]]
+        bon = terre = 0
+        for k in K:
+            def pres(j):
+                return moy([cos(E[k], E[b]) for b in K if b != k and b[j[0]] == j[1] and b[1 - j[0]] == k[1 - j[0]]])
+            bon += max(PLUS, key=lambda d: pres((1, d))) == k[1]
+            terre += max(terres, key=lambda t: pres((0, t))) == k[0]
+        print(f"{str(x):75} meme {moy(par):.2f} autre {moy(aut):.2f}  U1 {(1 - moy(aut)) / (1 - moy(par)):.2f}  U2 {100 * bon // len(K):3} %  terre {100 * terre // len(K):3} % (hasard {100 // len(terres)})  inventions {moy(nb):.0f}", flush=True)
+
+
+CLES = ("modeler", "cuire", "polir", "plier", "labourer", "arroser", "tisser", "monter", "atteler", "tourner", "rouler", "marteler", "four", "charbon", "souffler", "fondre", "mouler", "allier", "compter", "ecrire", "part_due",
+        "briques", "ajuster", "vouter", "greer", "border", "pale", "aile", "engrener", "tremper", "imprimer", "vapeur", "ambre", "calculer", "capter")
+
+
+def _ages(a):
+    terre, dire, g, ans, regl = a
+    for n, v in {**BASE_REGLES, **regl}.items():
+        setattr(iv, n, v)
+    s, faits, c = vie(terre, dire, g, ans, gens=(60, 600) if ans <= 60 else (60, 60 * 10 ** (ans / 60)))
+    out = {}
+    for m, k, t in faits:
+        if k in ("nee", "facon"):
+            for l in t.chaine[1:]:
+                out.setdefault(l, m // AN)
+    return a, {l: y for l, y in out.items()}, {l for l, m in s.maitrise.items() if m > 1}, iv.grandeurs(s)
+
+
+def ages(ans, n=2, regl={}):
+    """A quel age chaque geste arrive : combien de peuples l'ont eu, l'an median, combien le tiennent a la fin."""
+    cas = [(t, d, g, ans, regl) for t in TERRES for d in PLUS for g in range(n)]
+    with ProcessPoolExecutor(14) as ex:
+        R = list(ex.map(_ages, cas))
+    if len(sys.argv) > 5:
+        eus = sorted(((sorted(o[l] for _a, o, _f, _g in R if l in o), l) for l in CLES), key=lambda x: -len(x[0]))
+        print(regl, " ".join(f"{l}:{100 * len(y) // len(R)}%@{y[len(y) // 2]}" for y, l in eus if y))
+        return
+    for l in CLES:
+        ys = sorted(o[l] for _a, o, _f, _g in R if l in o)
+        print(f"{l:10} {100 * len(ys) // len(R):3} % des peuples, an median {ys[len(ys) // 2] if ys else '-':>4}, tenu a la fin {100 * sum(l in f for _a, _o, f, _g in R) // len(R):3} %  ",
+              " ".join(f"{t[:4]}{sum(l in o for a, o, _f, _g in R if a[0] == t):2}" for t in TERRES), "|", " ".join(f"{d[:4]}{sum(l in o for a, o, _f, _g in R if a[1] == d):2}" for d in PLUS))
+
+
 if __name__ == "__main__":
-    if sys.argv[1] == "recit":
+    if sys.argv[1] == "grille":
+        grille([eval(x) for x in sys.argv[2:]])
+    elif sys.argv[1] == "ages":
+        ages(int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 2, eval(sys.argv[4]) if len(sys.argv) > 4 else {})
+    elif sys.argv[1] == "recit":
         s, faits, c = vie(sys.argv[2], sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else 1)
         for m, k, t in faits:
             if k in ("reine", "facon"):
-                print(f"an {m // 12:2} {k:6} {t.usage:9} g{t.gen:<2} {t.d_ou:8} {t.venu and "<" + t.venu:10} {iv.dit(t)}")
+                print(f"an {m // AN:2} {k:6} {t.usage:9} g{t.gen:<2} {t.d_ou:8} {t.venu and "<" + t.venu:10} {iv.dit(t)}")
         print(len(s.techniques), "filieres nees,", sum(not t.morte for t in s.techniques), "vivantes,", sum(map(len, s.facons.values())), "facons", {k: round(v, 1) for k, v in iv.grandeurs(s).items()})
     else:
         mesures(int(sys.argv[2]) if len(sys.argv) > 2 else 6)

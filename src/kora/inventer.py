@@ -6,7 +6,7 @@ et deux seulement : une chaine neuve (une FILIERE nait) ; une place remplie ou m
 Un peuple construit avec ce que ses mains savent deja (peine()) : ce qu'il fait beaucoup devient son style. Personne ne choisit dans une liste.
 
     s = Savoir()                       ce que sait un peuple
-    mois(s, contexte, rng, date)       un mois : pratiquer, repandre, inventer, copier, oublier ; rend les faits du mois
+    quinzaine(s, contexte, rng, date)  deux semaines : pratiquer, repandre, inventer, copier, oublier ; rend les faits
 
 Module de simulation : jamais pygame, aucun hasard hors du rng donne.
 """
@@ -16,30 +16,50 @@ import math
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-from .gestes import GESTES, GRANDEURS, MATIERES, SOURCES, USAGES
+from .gestes import APRES, GESTES, GRANDEURS, MATIERES, PENCHANTS, SOURCES, USAGES
 
 LONG = 9  # gestes d'une chaine, au plus
-MONTE, OUBLIE = 0.05, 0.010  # par mois : la maitrise suit les mains (vite a la hausse, lentement a la baisse)
+MONTE, OUBLIE = 0.05, 0.010  # par quinzaine : la maitrise suit les mains (vite a la hausse, lentement a la baisse)
 NEUVE = 0.03  # la part des mains qui essaient une chose neuve
 MORTE = 0.012  # en dessous, elle n'est plus pratiquee
-PENTE = 0.30  # combien vite la meilleure chaine se repand, par mois et par niveau d'ecart
-GAGNE = 0.12  # combien vite une facon gagne tout le metier, par mois
+PENTE = 0.30  # combien vite la meilleure chaine se repand, par quinzaine et par niveau d'ecart
+GAGNE = 0.12  # combien vite une facon gagne tout le metier, par quinzaine
 PEINE = 0.75  # ce que coute un geste que personne ne fait...
 MAINS = 6.0  # ...et combien de mains le rendent deux fois moins cher
-SEUIL = 0.04  # ce qu'il faut gagner pour qu'on s'y mette
-OUBLI_IDEE = 48  # mois avant de reessayer la meme idee
+SEUIL = 0.2  # ce qu'il faut gagner pour qu'on s'y mette
+OUBLI_IDEE = 52  # quinzaines avant de reessayer la meme idee
+ESSAIS = 5.0  # idees essayees par quinzaine, pour un peuple de 150
+PROMET = 1.0  # a quel point on juge un geste neuf sur ce qu'il donnera (0 : sur le premier essai ; 1 : sur la main que ce metier aura)
+PLEIN = 2.4  # la maitrise a partir de laquelle un geste donne toute sa grandeur
+FOULE = 0.6  # un grand metier trouve plus que sa part (les idees se rencontrent) : part des mains x mains ** FOULE
+PASSE = 0.35  # ce qui passe de la qualite d'une chose a la suivante (de belles betes ne font pas une meilleure loi)
+LOURD = 0.06  # ce que pese chaque geste d'une chaine : l'inutile s'en va
+USURE = 0.75  # chaque geste de plus dans une chaine rapporte moins que le precedent
+VIE = 2.0  # combien le genre de vie change ce que vaut un geste
+STYLE = 1.0  # combien on essaie d'abord ce que beaucoup de mains font deja
+
+
+def _pese(h: float) -> float:
+    """Le poids d'un bout tenu par h mains, quand on cherche quoi essayer."""
+    return min(3.0, 0.3 + h / 10.0) * (1.0 + h / 10.0) ** STYLE
+
 
 HOTES = {**{g: x.places for g, x in GESTES.items()}, **{u: x.places for u, x in USAGES.items()}}
 assert len(HOTES) == len(GESTES) + len(USAGES)
 _PRENNENT: dict = {}
+_RENDENT: dict = {}
 for _g, _x in GESTES.items():
+    _RENDENT.setdefault(_x.rend, []).append(_g)
     for _p in _x.prend:
         _PRENNENT.setdefault(_p, []).append(_g)
 
 
+_REND = {**{g: x.sort for g, x in SOURCES.items()}, **{g: x.rend for g, x in GESTES.items()}}
+
+
 def rend(ch: tuple) -> str:
     """Ce que donne une chaine (source, geste, geste...)."""
-    return GESTES[ch[-1]].rend if len(ch) > 1 else SOURCES[ch[0]].sort
+    return _REND[ch[-1]]
 
 
 @dataclass
@@ -51,7 +71,7 @@ class Technique:
     chaine: tuple
     parent: int = 0
     ne: int = 0
-    d_ou: str = "origine"  # geste, source, ailleurs, copie
+    d_ou: str = "origine"  # geste, moins, naissance, source, ailleurs, copie
     quoi: str = ""  # le geste ou la source qui est neuf ici
     venu: str = ""  # l'usage d'ou vient l'idee ("" : du metier meme)
     part: float = NEUVE
@@ -98,6 +118,7 @@ class Contexte(NamedTuple):
     pays: frozenset  # bois, eau_vive, vent, rive, terre, gibier...
     matieres: dict  # {propriete: (valeur, nom)}
     voisins: tuple = ()  # ((Savoir, force du contact 0 a 1), ...)
+    vie: dict = {}  # le genre de vie, {penchant: -1 a 1} (vie_de)
     nature: dict = {}  # {geste: ce que la planete en fait, autour de 1}
 
     def bras(self, usage: str) -> float:
@@ -121,12 +142,33 @@ def matieres_de(pays, valeurs=MATIERES) -> dict:
     return out
 
 
+def vie_de(direction: dict, gens: float) -> dict:
+    """LE GENRE DE VIE d'apres ce que font les gens : cinq penchants, de -1 a 1 (0 : comme tout le monde)."""
+    d = {u: direction.get(u, 0.0) for u in USAGES}
+
+    def p(x, moyen, large):
+        return math.tanh((x - moyen) / large)
+    return {
+        "mobile": p(d["elever"] + 0.7 * d["chasser"] - d["cultiver"] - 0.5 * d["batir"] - 0.5 * d["garder"], -0.04, 0.12),
+        "guerre": p(d["frapper"] + d["proteger"], 0.11, 0.12),
+        "echange": p(d["echanger"] + 0.7 * d["porter"], 0.11, 0.10),
+        "sacre": p(d["croire"] + 0.7 * d["retenir"] + 0.4 * d["accorder"], 0.11, 0.10),
+        "foule": p(math.log10(max(1.0, gens) / 300.0), 0.0, 0.7),
+    }
+
+
+def convient(l: str, vie: dict) -> float:
+    """Ce que vaut ce geste pour la vie que l'on mene (1 : ni plus ni moins)."""
+    x = PENCHANTS.get(l)
+    return max(0.15, 1.0 + VIE * sum(k * vie.get(p, 0.0) for p, k in x.items())) if x else 1.0
+
+
 def grandeurs(s: Savoir) -> dict:
     """Jusqu'ou ce peuple va, grandeur par grandeur : ce que donnent les gestes qu'il tient vraiment."""
     out = dict.fromkeys(GRANDEURS, 0.0)
     for l, m in s.maitrise.items():
         for g, v in GESTES[l].donne.items():
-            v *= min(1.0, m / 2.0)
+            v *= min(1.0, m / PLEIN)
             if v > out[g]:
                 out[g] = v
     return out
@@ -153,6 +195,19 @@ def manque(l: str, c: Contexte, gr: dict) -> str:
     return ""
 
 
+_DROIT: dict = {}
+
+
+def droit(ch: tuple) -> bool:
+    """Cette suite a-t-elle un sens ? (gestes.APRES)"""
+    got = _DROIT.get(ch)
+    if got is None:
+        if len(_DROIT) > 40000:
+            _DROIT.clear()
+        got = _DROIT[ch] = all(l not in APRES or any(x in APRES[l] for x in ch[:i]) for i, l in enumerate(ch))
+    return got
+
+
 def peut(s: Savoir, c: Contexte, gr: dict, l: str) -> bool:
     """Un geste que l'on fait deja n'a plus de seuil ; la terre, elle, peut toujours dire non."""
     return not (sans(l, c) if s.maitrise.get(l, 0.0) > 0.3 else manque(l, c, gr))
@@ -163,18 +218,36 @@ def tient(s: Savoir, c: Contexte, gr: dict, ch: tuple) -> bool:
     return (not p or p in c.pays) and all(peut(s, c, gr, l) for l in ch[1:])
 
 
-def _seul(s: Savoir, c: Contexte, l: str) -> float:
-    """Ce qu'ajoute un geste, places vides (un debutant : 0,8)."""
+def _seul(s: Savoir, c: Contexte, l: str, h: float = 0.0) -> float:
+    """Ce qu'ajoute un geste, places vides. Un geste neuf : la main d'un debutant (0,8), ou celle que h mains promettent d'avoir."""
     x = GESTES[l]
     q = 1.0 if not x.mat else c.matieres[x.mat][0] if x.mat in c.matieres else 0.0
-    m = max(s.maitrise.get(l, 0.0), 0.8)
-    return x.gain * c.nature.get(l, 1.0) * (0.35 + 0.65 * min(1.0, m / 3.0) + 0.08 * max(0.0, m - 3.0)) * (0.25 + 0.75 * q)
+    m = max(s.maitrise.get(l, 0.0), 0.8, PROMET * min(3.0, math.log2(1.0 + h / 3.0)))
+    return x.gain * c.nature.get(l, 1.0) * convient(l, c.vie) * (0.35 + 0.65 * min(1.0, m / 3.0) + 0.08 * max(0.0, m - 3.0)) * (0.25 + 0.75 * q)
 
 
-def niveau(s: Savoir, c: Contexte, ch: tuple) -> float:
+def niveau(s: Savoir, c: Contexte, ch: tuple, h: float = 0.0) -> float:
     """Ce que donne une chaine entre ces mains, ici."""
     ap = s.apport
-    return SOURCES[ch[0]].niveau + sum(ap[l] if l in ap else _seul(s, c, l) for l in ch[1:])
+    v, sorte, lot = SOURCES[ch[0]].niveau, SOURCES[ch[0]].sort, []
+    for l in ch[1:]:
+        x = ap[l] if l in ap else _seul(s, c, l, h)
+        if _REND[l] != sorte:
+            v, sorte, lot = 1.0 + PASSE * (v + _suite(lot) - 1.0), _REND[l], [x]
+        else:
+            lot.append(x)
+    return v + _suite(lot)
+
+
+def _suite(lot: list) -> float:
+    """Des gestes sur la meme chose : le meilleur compte en entier, les autres de moins en moins."""
+    if len(lot) < 2:
+        return lot[0] if lot else 0.0
+    v, k = 0.0, 1.0
+    for x in sorted(lot, reverse=True):
+        v += k * x
+        k *= USURE
+    return v
 
 
 def aide(s: Savoir, c: Contexte, hote: str) -> float:
@@ -191,16 +264,16 @@ def aide(s: Savoir, c: Contexte, hote: str) -> float:
 
 def peine(s: Savoir, gestes, h: float) -> float:
     """TENIR CES GESTES : presque rien s'ils sont deja dans les mains de tous, cher s'il faut les entretenir pour cela seul."""
-    return sum(PEINE / (1.0 + max(h, s.mains.get(l, 0.0)) / MAINS) for l in gestes)
+    return sum(LOURD + PEINE / (1.0 + max(h, s.mains.get(l, 0.0)) / MAINS) for l in gestes)
 
 
 def valeur(s: Savoir, c: Contexte, usage: str, ch: tuple) -> float:
     """Ce que vaut une chaine pour un usage (l'aide de l'usage est la meme pour toutes : elle n'y est pas)."""
-    return USAGES[usage].prend[rend(ch)] * niveau(s, c, ch) - peine(s, ch[1:], c.bras(usage))
+    return USAGES[usage].prend[rend(ch)] * niveau(s, c, ch, c.bras(usage)) - peine(s, ch[1:], c.bras(usage))
 
 
 # ----------------------------------------------------------------------------------------------------------------------
-# UN MOIS
+# DEUX SEMAINES
 # ----------------------------------------------------------------------------------------------------------------------
 
 
@@ -273,8 +346,8 @@ def pratiquer(s: Savoir, c: Contexte) -> None:
     s.apport = neuf
 
 
-def mois(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list:
-    """UN MOIS. Rend [(genre, Technique ou Facon)] : « nee », « reine » (la premiere de son metier), « facon », « perdue »."""
+def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list:
+    """DEUX SEMAINES. Rend [(genre, Technique ou Facon)] : « nee », « reine » (la premiere de son metier), « facon », « perdue »."""
     faits: list = []
     pratiquer(s, c)
     gr = grandeurs(s)
@@ -314,22 +387,22 @@ def mois(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list:
                 if f.part > 0.97:
                     f.part, f.avant = 1.0, ()
     # INVENTER : plus il y a de mains a un metier, plus on y essaie.
-    essais = elan * 2.0 * (c.gens / 150.0) ** 0.5
+    essais = elan * ESSAIS * (min(c.gens, 2400.0) / 150.0) ** 0.5
     n = int(essais) + (rng.random() < essais % 1.0)
-    metiers = [(c.direction[u], u) for u in sorted(par) if c.direction.get(u, 0.0) > 0]
-    bouts = None
+    metiers = [(c.direction[u] * (1.0 + c.bras(u)) ** FOULE, u) for u in sorted(par) if c.direction.get(u, 0.0) > 0]
+    etabli = None
     for _ in range(n):
         u = _tire(rng, metiers)
         t = _tire(rng, [(x.part, x) for x, _v in par[u]])
-        if bouts is None:
-            bouts = bouts_de(s, c)
-        got = _idee(s, c, gr, rng, t, bouts, par[u], date)
+        etabli = etabli or Etabli(s, c, gr)
+        got = _idee(s, c, gr, rng, t, etabli, par[u], date)
         if got:
             faits.append(got)
     # LE VOISIN : on copie ce dont on sait deja faire presque tout.
     for autre, force in c.voisins:
         if rng.random() < 0.6 * force:
-            got = _copie(s, autre, c, gr, rng, par, date)
+            etabli = etabli or Etabli(s, c, gr)
+            got = _copie(s, autre, c, gr, rng, par, date, etabli)
             if got:
                 faits.append(got)
     return faits
@@ -366,57 +439,90 @@ def bouts_de(s: Savoir, c: Contexte) -> dict:
     def note(ch, h, u):
         for i in range(1, len(ch) + 1):
             b = ch[:i]
-            d = out.setdefault(rend(b), {})
-            if b not in d or d[b][0] < h:
+            d = out.setdefault(_REND[ch[i - 1]], {})
+            x = d.get(b)
+            if x is None or x[0] < h:
                 d[b] = (h, u)
     for t in s.techniques:
         if not t.morte:
             note(t.chaine, 0.3 + c.bras(t.usage) * t.part, t.usage)
     for hote, lot in s.facons.items():
+        h = s.mains.get(hote, 0.0) if hote in GESTES else c.bras(hote)
         for q, f in lot.items():
-            note(f.chaine, 0.3 + (s.mains.get(hote, 0.0) if hote in GESTES else c.bras(hote)) * HOTES[hote][q] * f.part, f.usage)
+            note(f.chaine, 0.3 + h * HOTES[hote][q] * f.part, f.usage)
     for g, src in SOURCES.items():
         if not src.pays or src.pays in c.pays:
             out.setdefault(src.sort, {}).setdefault((g,), (0.3, ""))
     return out
 
 
-def _change(s: Savoir, c: Contexte, gr: dict, rng, ch: tuple, accepte, bouts: dict) -> tuple | None:
+class Etabli:
+    """L'ETABLI : ce que ce peuple a sous la main et les gestes qu'il peut faire (calcule une fois, lu par toutes les idees)."""
+
+    def __init__(self, s: Savoir, c: Contexte, gr: dict):
+        self.bouts = bouts_de(s, c)
+        self.pese = {q: [(_pese(h), (b, u)) for b, (h, u) in d.items()] for q, d in self.bouts.items()}
+        self.ok = {l: 0.5 + min(1.0, s.mains.get(l, 0.0) / 10.0) for l, x in GESTES.items() if peut(s, c, gr, l) and (not x.exige or x.exige in self.bouts)}
+        self._nes: dict = {}
+
+    def naissances(self, q: str) -> list:
+        """UNE FILIERE NAIT D'UN BOUT D'AILLEURS : un geste de plus sur ce qu'un autre metier tient deja (les betes que l'on garde, attelees)."""
+        out = self._nes.get(q)
+        if out is None:
+            out = self._nes[q] = []
+            for l in _RENDENT.get(q, ()):
+                if l in self.ok:
+                    lot = [(w, (b + (l,), "naissance", l, u)) for p in GESTES[l].prend for w, (b, u) in self.pese.get(p, ()) if l not in b and len(b) <= LONG and droit(b + (l,))]
+                    tot = sum(w for w, _x in lot)
+                    out += [(w / tot, x) for w, x in lot]
+        return out
+
+
+# Quelle sorte d'idee vient : ajouter un geste, en remplacer un, changer ce qui pousse, prendre a un autre metier, faire naitre.
+_GENRES = [(0.28, "plus"), (0.10, "moins"), (0.16, "place"), (0.16, "source"), (0.12, "ailleurs"), (0.22, "nait")]
+
+
+def _change(rng, ch: tuple, accepte, e: Etabli) -> tuple | None:
     """UNE CHAINE CHANGEE SUR UN POINT : (la chaine, d'ou, quoi, venu). accepte : les sortes que l'endroit prend."""
+    genre = _tire(rng, _GENRES)
     choix = []
-    flux = [rend(ch[: i + 1]) for i in range(len(ch))]
-    faits = set(ch)
-    if len(ch) <= LONG:
-        for i, f in enumerate(flux):
-            suite = ch[i + 1:]
-            for l in _PRENNENT.get(f, ()):
-                if l in faits or not peut(s, c, gr, l) or GESTES[l].exige and GESTES[l].exige not in bouts:
-                    continue
-                r = GESTES[l].rend
-                p = 0.5 + min(1.0, s.mains.get(l, 0.0) / 10.0)
-                if suite and r in GESTES[suite[0]].prend:
-                    choix.append((p, (ch[: i + 1] + (l,) + suite, "geste", l, "")))
-                elif r in accepte:
-                    choix.append((p, (ch[: i + 1] + (l,), "geste", l, "")))
-    # CE QUI LA POUSSE : un autre debut qui rend la meme chose (la bete au lieu du bras).
-    for i in range(1, len(ch)):
-        for q in GESTES[ch[i]].prend:
-            for b, (h, u) in bouts.get(q, {}).items():
-                if b != ch[:i] and len(b) + len(ch) - i <= LONG + 1 and not set(b) & set(ch[i:]):
-                    choix.append((0.12 * min(3.0, 0.3 + h / 10.0), (b + ch[i:], "source", b[-1], u)))
-    # LA CHAINE ENTIERE vient d'un autre metier.
-    for q in accepte:
-        for b, (h, u) in bouts.get(q, {}).items():
-            if b != ch and len(b) > 1:
-                choix.append((0.15 * min(3.0, 0.3 + h / 10.0), (b, "ailleurs", b[-1], u)))
+    if genre in ("plus", "place"):
+        if genre == "plus" and len(ch) > LONG:
+            return None
+        for i in range(len(ch)):  # apres le i-eme ; « place » : le suivant s'en va
+            j = i + 1 if genre == "plus" else i + 2
+            if j > len(ch):
+                break
+            suite = ch[j:]
+            veut = GESTES[suite[0]].prend if suite else accepte
+            for l in _PRENNENT.get(_REND[ch[i]], ()):
+                if l in e.ok and _REND[l] in veut and l not in ch and droit(ch[: i + 1] + (l,) + suite):
+                    choix.append((e.ok[l], (ch[: i + 1] + (l,) + suite, "geste", l, "")))
+    elif genre == "moins":
+        # UN GESTE DE MOINS : l'inutile s'en va.
+        for i in range(1, len(ch)):
+            x = ch[:i] + ch[i + 1:]
+            if (_REND[ch[i - 1]] in GESTES[ch[i + 1]].prend if i + 1 < len(ch) else _REND[ch[i - 1]] in accepte) and droit(x):
+                choix.append((1.0, (x, "moins", ch[i], "")))
+    elif genre == "source":
+        # CE QUI LA POUSSE : un autre debut qui rend la meme chose (la bete au lieu du bras).
+        for i in range(1, len(ch)):
+            for q in GESTES[ch[i]].prend:
+                for w, (b, u) in e.pese.get(q, ()):
+                    if b != ch[:i] and len(b) + len(ch) - i <= LONG + 1 and not set(b).intersection(ch[i:]) and droit(b + ch[i:]):
+                        choix.append((w, (b + ch[i:], "source", b[-1], u)))
+    elif genre == "ailleurs":
+        choix = [(w, (b, "ailleurs", b[-1], u)) for q in accepte for w, (b, u) in e.pese.get(q, ()) if b != ch and len(b) > 1]
+    else:
+        choix = [x for q in accepte for x in e.naissances(q) if x[1][0] != ch]
     return _tire(rng, choix)
 
 
-def _idee(s, c, gr, rng, t: Technique, bouts, lot, date):
+def _idee(s, c, gr, rng, t: Technique, e: Etabli, lot, date):
     """Une idee vient a quelqu'un qui fait t : sur la chaine, sur une place d'un de ses gestes, ou sur ce qui la remplit deja."""
     if rng.random() < 0.45:
-        got = _change(s, c, gr, rng, t.chaine, USAGES[t.usage].prend, bouts)
-        return got and _filiere(s, c, gr, t, got, lot, date)
+        got = _change(rng, t.chaine, USAGES[t.usage].prend, e)
+        return got and _filiere(s, c, gr, t, got, lot, date, e)
     # Une place, au hasard des gestes de cette chaine, en descendant parfois chez ceux qui la fournissent.
     hote, h = _tire(rng, [(1.5, (t.usage, c.bras(t.usage)))] + [(1.0, (l, s.mains.get(l, 0.0))) for l in t.chaine[1:]])
     for _ in range(3):
@@ -435,13 +541,13 @@ def _idee(s, c, gr, rng, t: Technique, bouts, lot, date):
         return None
     q = _tire(rng, [(p, x) for x, p in places.items()])
     f = s.facons.get(hote, {}).get(q)
-    got = _change(s, c, gr, rng, f.chaine, (q,), bouts) if f and rng.random() < 0.6 else None
-    if got is None:
-        b = _tire(rng, [(min(3.0, 0.3 + x / 10.0), (b, u)) for b, (x, u) in bouts.get(q, {}).items() if not f or b != f.chaine])
-        if b is None:
-            return None
-        got = (b[0], "ailleurs", b[0][-1], b[1])
-    return _moyen(s, c, gr, t, hote, h, q, f, got, date)
+    if f:
+        got = _change(rng, f.chaine, (q,), e)
+    elif rng.random() < 0.5:
+        got = _tire(rng, [(w, (b, "ailleurs", b[-1], u)) for w, (b, u) in e.pese.get(q, ())])
+    else:
+        got = _tire(rng, e.naissances(q))
+    return got and _moyen(s, c, gr, t, hote, h, q, f, got, date, e)
 
 
 def _vue(s: Savoir, cle: tuple, date: int) -> bool:
@@ -454,32 +560,30 @@ def _vue(s: Savoir, cle: tuple, date: int) -> bool:
     return False
 
 
-def _exige(s, c, gr, ch: tuple, usage: str, date: int) -> list | None:
+def _exige(s, c, gr, ch: tuple, e: Etabli) -> list | None:
     """Les places que cette chaine ne peut pas laisser vides, avec ce qu'on y met (None : on n'a rien)."""
     out = []
-    bouts = None
     for l in ch[1:]:
         q = GESTES[l].exige
         if q and q not in s.facons.get(l, {}):
-            bouts = bouts or bouts_de(s, c)
-            lot = [b for b in bouts.get(q, {}) if l not in b and tient(s, c, gr, b)]
+            lot = [b for b in e.bouts.get(q, {}) if l not in b and tient(s, c, gr, b)]
             if not lot:
                 return None
             out.append((l, q, max(lot, key=lambda b: (niveau(s, c, b), b))))
     return out
 
 
-def _filiere(s, c, gr, t: Technique, got: tuple, lot: list, date: int):
+def _filiere(s, c, gr, t: Technique, got: tuple, lot: list, date: int, e: Etabli):
     """UNE FILIERE NAIT, si elle rend plus que ce qu'ils font, ici, entre leurs mains."""
     ch, d_ou, quoi, venu = got
     if any(x.chaine == ch for x, _v in lot) or _vue(s, (t.usage, "", ch), date) or not tient(s, c, gr, ch):
         return None
-    ex = _exige(s, c, gr, ch, t.usage, date)
+    ex = _exige(s, c, gr, ch, e)
     if ex is None:
         return None
     p = USAGES[t.usage].prend[rend(ch)]
     v = valeur(s, c, t.usage, ch) + p * sum(HOTES[l][q] * niveau(s, c, b) for l, q, b in ex)
-    if v <= max(v for _x, v in lot) + SEUIL:
+    if v <= max(v for _x, v in lot) + (0.02 if d_ou == "moins" else SEUIL):
         return None
     x = Technique(_n(s), t.usage, ch, t.n, date, d_ou, quoi, venu if venu != t.usage else "", gen=t.gen + 1 if rend(ch) == rend(t.chaine) else 1)
     _pose(s, ex, t.usage, date)
@@ -495,17 +599,17 @@ def _pose(s: Savoir, ex: list, usage: str, date: int) -> None:
         _apprend(s, b, usage)
 
 
-def _moyen(s, c, gr, t: Technique, hote: str, h: float, q: str, f: Facon | None, got: tuple, date: int):
+def _moyen(s, c, gr, t: Technique, hote: str, h: float, q: str, f: Facon | None, got: tuple, date: int, e: Etabli):
     """UN METIER CHANGE DE MOYEN : cette place, mieux remplie."""
     ch, d_ou, quoi, venu = got
     if f and f.part < 1.0 or hote in ch or _vue(s, (hote, q, ch), date) or not tient(s, c, gr, ch):
         return None
-    ex = _exige(s, c, gr, ch, t.usage, date)
+    ex = _exige(s, c, gr, ch, e)
     if ex is None or any(hote in b for _l, _q, b in ex):
         return None
     p = HOTES[hote][q]
-    v = p * (niveau(s, c, ch) + sum(HOTES[l][x] * niveau(s, c, b) for l, x, b in ex)) - peine(s, ch[1:], h * p)
-    if v <= (p * niveau(s, c, f.chaine) - peine(s, f.chaine[1:], h * p) if f else 0.0) + SEUIL:
+    v = p * (niveau(s, c, ch, h * p) + sum(HOTES[l][x] * niveau(s, c, b) for l, x, b in ex)) - peine(s, ch[1:], h * p)
+    if v <= (p * niveau(s, c, f.chaine) - peine(s, f.chaine[1:], h * p) if f else 0.0) + (0.02 if d_ou == "moins" else SEUIL):
         return None
     _pose(s, ex, t.usage, date)
     x = Facon(_n(s), hote, q, ch, f.chaine if f else (), t.usage, date, d_ou if f else "place", quoi, venu if venu != t.usage else "", gen=f.gen + 1 if f else 1)
@@ -514,7 +618,7 @@ def _moyen(s, c, gr, t: Technique, hote: str, h: float, q: str, f: Facon | None,
     return "facon", x
 
 
-def _copie(s, autre: Savoir, c, gr, rng, par, date):
+def _copie(s, autre: Savoir, c, gr, rng, par, date, e: Etabli):
     """On ne copie que ce dont on fait deja tout, sauf un geste ; et dans un metier que l'on a."""
     choix = []
     for t in autre.techniques:
@@ -538,10 +642,10 @@ def _copie(s, autre: Savoir, c, gr, rng, par, date):
     quoi = neufs[0] if neufs else ch[-1]
     if not q:
         t = max(par[hote], key=lambda x: x[0].part)[0]
-        return _filiere(s, c, gr, t, (ch, "copie", quoi, ""), par[hote], date)
+        return _filiere(s, c, gr, t, (ch, "copie", quoi, ""), par[hote], date, e)
     t = max(par[usage], key=lambda x: x[0].part)[0]
     h = s.mains.get(hote, 0.0) if hote in GESTES else c.bras(hote)
-    got = _moyen(s, c, gr, t, hote, h, q, s.facons.get(hote, {}).get(q), (ch, "copie", quoi, ""), date)
+    got = _moyen(s, c, gr, t, hote, h, q, s.facons.get(hote, {}).get(q), (ch, "copie", quoi, ""), date, e)
     if got:
         got[1].d_ou = "copie"
     return got
