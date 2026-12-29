@@ -147,7 +147,6 @@ class Technique:
     effet: tuple = ()  # ((metier, %), ...) : ce qu'elle change quand tous s'y sont mis
     nom: str = ""  # SON NOM DE NAISSANCE, et sa phrase (arbre.nommer) : le passe ne change pas quand les betes ou les gens changent
     dit: str = ""
-    ancien: str = ""  # comment elle s'appelait avant que ses pieces changent (_partage)
     ici: str = ""  # POURQUOI CHEZ EUX, le jour de sa naissance : « chevaux +mobile » (la matiere rare, le genre de vie)
 
 
@@ -171,7 +170,6 @@ class Facon:
     effet: tuple = ()
     nom: str = ""  # SON NOM DE NAISSANCE, et sa phrase (arbre.nommer) : le passe ne change pas quand les betes ou les gens changent
     dit: str = ""
-    ancien: str = ""  # comment elle s'appelait avant que ses pieces changent (_partage)
     ici: str = ""  # POURQUOI CHEZ EUX, le jour de sa naissance : « chevaux +mobile » (la matiere rare, le genre de vie)
 
 

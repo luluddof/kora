@@ -1,16 +1,19 @@
 """L'ecran Savoirs quand l'arbre pousse tout seul (src/kora/render_arbre.py) : il se lit a tous les ages, chaque invention se clique,
 aucun texte n'en couvre un autre, son seul ordre est « encourager », et l'ancien ecran reste quand l'arbre est eteint."""
+import dataclasses
 import os
+from types import SimpleNamespace
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 import pygame
 import pytest
 
-from src.kora import app, arbre, arbre_lu, commands, fenetres, learning, objectifs, partie, partie_carte, planets, render_arbre, sim, tech
+from src.kora import app, arbre, arbre_lu, commands, fenetres, learning, objectifs, partie, partie_carte, planets, render_arbre, sim, tech, theme
 from src.kora.gestes import USAGES
 from src.kora.layout import side_hit
 from src.kora.render import Renderer
+from src.kora.theme import C
 
 pytestmark = pytest.mark.planete_simple
 
@@ -110,7 +113,7 @@ def test_aucun_nom_n_en_touche_un_autre(agee, pose, z):
         for m, b in noms[i + 1:]:
             assert not render_arbre._touche(a, b), (n, m)
         for m, (x, y, rayon) in po["points"].items():
-            assert m == n or render_arbre._cache(lay["world"]["noeuds"][m], z) or not render_arbre._touche(a, (x - rayon, y - rayon, 2 * rayon, 2 * rayon)), (n, m)
+            assert m == n or m in po["caches"] or not render_arbre._touche(a, (x - rayon, y - rayon, 2 * rayon, 2 * rayon)), (n, m)
     reines = [n for n, nd in lay["world"]["noeuds"].items() if nd.etat == "reine"]
     assert sum(n in po["noms"] for n in reines) >= 0.8 * len(reines), "ce qu'un métier fait surtout se lit sans survol"
 
@@ -128,6 +131,66 @@ def test_de_loin_l_ecran_reste_leger(agee, pose):
                 assert nd.n not in loin["noms"] and nd.n not in pres["noms"]
                 assert render_arbre._cache(nd, 1.0) and not render_arbre._cache(nd, 3.0)
     assert len(pres["noms"]) >= len(loin["noms"]), "de près, davantage de noms"
+    # Un joueur neuf devant 84 inventions : « une trentaine de points sans nom ». Ce qui ne sert plus, ou pas encore, se nomme ou attend le zoom.
+    assert not pres["caches"], "de pres, tout se voit"
+    portent = {mo["porte"].get(n) for n, nd in vue.noeuds.items() if nd.genre != "filiere" and nd.etat == "vive"}
+    for n, nd in vue.noeuds.items():
+        if nd.etat in ("essai", "abandonnee") and n not in portent:
+            assert (n in loin["noms"]) != (n in loin["caches"]), nd.nom
+
+
+def _nd(n: int, **k):
+    return dataclasses.replace(arbre_lu.Noeud(n, "filiere", "chasser", "Arc", "on tire", 1, "vive", 0.5, 1, 0, 0, False, []), **k)
+
+
+def test_une_chose_reprise_tient_sur_une_ligne(agee):
+    """« Voile en peaux cousues » abandonnee puis reprise quatre fois : une invention, ses reprises ; jamais deux points de meme nom."""
+    fois = [SimpleNamespace(n=k, ne=ne, morte=fin, nom=nom) for k, ne, fin, nom in ((1, 10, 20, "voile"), (2, 20, 26, "voile"), (3, 22, 0, "rame"), (4, 40, 0, "voile"), (5, 50, 0, "voile"))]
+    lignees = arbre_lu._lignees(fois, lambda x: x.nom, lambda x: x.morte)
+    assert [[x.n for x in xs] for xs in lignees] == [[3], [1, 2, 4], [5]], "deux que l'on fait en meme temps restent deux"
+    assert len(arbre_lu._reprises(agee, lignees[1], lambda x: x.morte)) == 1, "laissee et refaite le meme jour, elle ne s'est pas arretee"
+    for t in agee.tribes:
+        if (vue := arbre_lu.lire(agee, t)) is not None:
+            for m in vue.metiers:
+                noms = [vue.noeuds[n].nom for n in m.noeuds if vue.noeuds[n].genre != "filiere"]
+                assert len(noms) == len(set(noms)), (m.nom, sorted(noms))
+            for n, montre in vue.une.items():
+                assert montre in vue.noeuds and arbre_lu.detail(agee, t, montre).noeud.n == montre
+    assert render_arbre._reprise(_nd(1, quand=5.0, reprises=[(8.2, 11.4)])) == "laissée l'an 8, reprise l'an 11"
+    assert render_arbre._reprise(_nd(1, quand=5.0, reprises=[(8.2, 11.4), (12.0, 33.9)])) == "reprise 2 fois, la dernière l'an 33"
+
+
+def test_des_efforts_pas_des_mains(agee, pose, textes):
+    """« Peche 8 %, et personne ne peche au village » : ce nombre est la part des EFFORTS ; et la bulle dit ce qu'ils rendent."""
+    render_arbre.forget()
+    pose(agee)
+    dits = [s for _f, s, _r in textes]
+    assert "À quoi vos gens s'appliquent" in dits and "la part des efforts" in dits and any(s.startswith("Vos gens s'appliquent surtout à : ") for s in dits)
+    m = dataclasses.replace(arbre_lu.lire(agee, 1).metiers[2], part=0.15, avant=0.12, soin=1.35, ordinaire=0.06)
+    lignes = [t for t, *_ in render_arbre.bulle_metier(m)]
+    assert lignes[1] == "15 % de vos efforts (un peuple ordinaire : 6 %) : ce métier rend plus" and lignes[2] == "C'était 12 % au début de l'année."
+    assert render_arbre.bulle_metier(dataclasses.replace(m, soin=0.8), eux=True)[1][0].endswith("de leurs efforts (un peuple ordinaire : 6 %) : ce métier rend moins")
+    assert render_arbre.bulle_metier(dataclasses.replace(m, soin=1.03))[1][0] == "15 % de vos efforts"
+    assert not any("mains" in t for x in (m, dataclasses.replace(m, encourage=True)) for t, *_ in render_arbre.bulle_feu(x) + render_arbre.bulle_metier(x))
+
+
+@pytest.mark.parametrize("nom", ["Étrangers adoptés sur serment", "Écriture gravée", "Pêche groupée"])
+def test_un_lien_ne_mange_pas_son_nom(agee, nom):
+    """Les liens en « É » descendaient de deux pixels, et leur trait leur mangeait le bas : meme ligne que les autres, trait dessous, boite entiere."""
+    pygame.init()
+    pygame.display.set_mode((400, 100))
+    vue, boites = SimpleNamespace(noeuds={1: _nd(1, nom=nom)}, metiers=arbre_lu.lire(agee, 1).metiers), {"liens": [], "bulles": []}
+    surf = pygame.Surface((400, 60))
+    render_arbre._lien(surf, vue, 1, 10, 20, 380, boites, (255, 255, 255))
+    f = theme.font("mini_gras")
+    encre = f.render(nom, True, (255, 255, 255)).get_bounding_rect()
+    (x, y, w, h), _clic = boites["liens"][0]
+    haut = 20 - theme.monte(f, nom) + encre.top
+    trait = next(b for b in range(59, 0, -1) if surf.get_at((12, b))[:3] != (0, 0, 0))
+    assert y <= haut and trait < y + h and x <= 10 + encre.left and w >= encre.w
+    assert haut + encre.bottom - encre.top <= trait + 1, "le trait passe sous les lettres"
+    nu, dit = (f.render(s, True, (255, 255, 255)).get_bounding_rect().bottom - theme.monte(f, s) for s in ("Etg", "Étg"))
+    assert nu == dit, "la meme ligne, avec ou sans accent"
 
 
 def test_la_facon_principale_a_toujours_un_nom(agee, pose):
@@ -136,6 +199,49 @@ def test_la_facon_principale_a_toujours_un_nom(agee, pose):
     vue, noms = lay["world"]["vue"], render_arbre._pose(lay["world"], 1.0)["noms"]
     for nd in vue.noeuds.values():
         assert nd.etat != "reine" or nd.genre != "filiere" or nd.n in noms, (nd.metier, nd.nom)
+
+
+@pytest.mark.parametrize("taille", [(1536, 864), (1280, 720)], ids=lambda t: f"{t[0]}x{t[1]}")
+def test_un_nom_touche_son_point_et_un_point_sans_nom_est_un_grain(agee, pose, taille):
+    """Le joueur neuf (2026-12-29) : « beaucoup de points sans nom, noms poses loin de leur point ou a cheval sur deux lignes »."""
+    _r, lay = pose(agee, taille)
+    mo = lay["world"]
+    po, lot = render_arbre._pose(mo, 1.0), mo["noeuds"]
+    po["zx"] = 1.0
+    nommes = [po["points"][n][2] for n in po["noms"]]
+    for n, (x, y, r) in po["points"].items():
+        if n in po["caches"]:
+            continue
+        reine = lot[n].etat == "reine" and lot[n].genre == "filiere"
+        assert (n in po["muets"]) == (n not in po["noms"] and not reine)
+        if n in po["muets"]:
+            assert r < min(nommes), "un point sans nom est plus petit que tout point nomme"
+        elif n in po["noms"]:
+            a, b, w, h = po["noms"][n]
+            loin = max(a - x, x - a - w, 0, max(b - y, y - b - h, 0)) - r
+            assert loin <= 6 or reine and b < y < b + h, (lot[n].nom, loin)  # loin de son point : la facon principale seulement, sur sa branche
+            for o in lot.values():
+                yo = po["points"][o.n][1]
+                if not reine and o.genre == "filiere" and abs(yo - y) > 1 and po["points"][o.n][0] < a + w and a < render_arbre.bout(mo, po, o.n):
+                    assert not b + 1 < yo < b + h - 1, (lot[n].nom, "a cheval sur", o.nom)
+
+
+def test_un_nombre_qui_bouge_a_sa_fleche_et_sa_raison(agee, pose, monkeypatch):
+    """« Mes nombres baissent sans un mot » : une fleche a cote du nombre (rouge si c'est moins bien), la valeur d'avant et la cause au survol."""
+    vraie, vues = arbre_lu.lire(agee, 1), []
+    metiers = [dataclasses.replace(m, sens=0) for m in vraie.metiers]
+    metiers[8] = dataclasses.replace(metiers[8], effet="force au combat +47 %", sens=-1, hier="+66 %", cause="moins de mains y travaillent")
+    metiers[4] = dataclasses.replace(metiers[4], effet="semaines de réserve +4", sens=1, hier="+2", cause="")
+    metiers[2] = dataclasses.replace(metiers[2], effet="", sens=0)
+    monkeypatch.setattr(arbre_lu, "lire", lambda *_a, vue=dataclasses.replace(vraie, metiers=metiers): vue)
+    monkeypatch.setattr(render_arbre.theme, "_arrow", lambda _s, x, y, haut, col: vues.append((x, y, haut, col)))
+    _r, lay = pose(agee)
+    droite = [(haut, col) for x, y, haut, col in vues if x >= lay["droite"][0] - lay["box"][0] and y > 60]  # (la barre du haut a les siennes)
+    assert sorted(droite) == [(False, C.mauvais), (True, C.bon)]
+    dits = [t for t, *_ in render_arbre.bulle_metier(metiers[8])]
+    assert "Au début de l'année : +66 %. Moins de mains y travaillent." in dits[:4]
+    assert "Au début de l'année : +2." in [t for t, *_ in render_arbre.bulle_metier(metiers[4])]
+    assert "Ce métier ne dépasse pas encore ce que tout le monde sait faire." in [t for t, *_ in render_arbre.bulle_metier(metiers[2])]
 
 
 def test_le_compte_du_titre_est_simple(agee):
@@ -149,9 +255,9 @@ def test_le_compte_du_titre_est_simple(agee):
 def test_chaque_invention_se_clique_et_dit_sa_fiche(agee, pose, textes):
     r, lay = pose(agee)
     (vx, vy, _vw, _vh), (cx, cy, z) = lay["view"], lay["cam"]
-    points = render_arbre._pose(lay["world"], z)["points"]
+    po = render_arbre._pose(lay["world"], z)
     noeuds = arbre_lu.lire(agee, 1).noeuds
-    points = {n: p for n, p in points.items() if not render_arbre._cache(noeuds[n], z)}
+    points = {n: p for n, p in po["points"].items() if n not in po["caches"]}
     vus = {n: (vx + x - cx * z, vy + y - cy * render_arbre.zy(z)) for n, (x, y, _r) in points.items()}
     vus = {n: p for n, p in vus.items() if vx <= p[0] < vx + lay["view"][2] and vy <= p[1] < vy + lay["view"][3]}
     assert len(vus) == len(points) and {n for n, nd in noeuds.items() if nd.genre == "filiere" or nd.etat != "abandonnee"} <= set(points), "de loin, l'arbre entier tient dans la vue"
@@ -276,5 +382,5 @@ def test_la_barre_du_haut_dit_la_derniere_invention(agee):
     assert (nd is None) == (not nees)
     if nd is not None:
         bulle = render_arbre.barre_bulle(agee)
-        assert nd.nom in bulle[0][0] and any("Vos gens font surtout" in l[0] for l in bulle)
+        assert nd.nom in bulle[0][0] and any("Vos gens s'appliquent surtout à" in l[0] for l in bulle)
     tech.invalidate()

@@ -56,6 +56,20 @@ def test_ce_qui_distingue_un_peuple_de_vous(monde):
     assert not arbre_lu.connu(st, 1, 1)
 
 
+def test_ailleurs_on_fait_mieux_avec_les_nombres_du_jeu(monde):
+    """« +171 % » a cote de « +21 attachement des clans » : ce qu'un voisin fait mieux se dit avec les nombres que montrent les arbres."""
+    st, _lui, _inconnu = monde
+    vues = {t.name: arbre_lu.lire(st, t.id) for t in st.tribes.values() if t.savoir is not None}
+    trouve = 0
+    for moi in [t.id for t in st.tribes.values() if t.savoir is not None and diplo.contacts_of(st, t.id)]:
+        for qui, metier, eux, nous, mot, val, val_nous in arbre_lu.ailleurs(st, moi, 14):
+            la, ici = (next(m for m in v.metiers if m.nom == metier) for v in (vues[qui], arbre_lu.lire(st, moi)))
+            assert la.effet == f"{mot.replace('chez eux', 'chez vous').replace('leurs', 'vos').replace('leur ', 'votre ')} {val}" and ici.effet.endswith(val_nous)
+            assert val != val_nous and eux and nous and la.progres > ici.progres, "mieux dans le jeu, pas seulement au travail"
+            trouve += 1
+    assert trouve
+
+
 def test_leurs_armes_se_disent_toujours_si_elles_different(monde, monkeypatch):
     st, lui, _inconnu = monde
     armes = arbre_lu.Ecart("frapper", "Les armes", "Arc", "Javelot", "a", "b", 1, "", "", "", 0.1)
@@ -96,7 +110,7 @@ def test_l_arbre_d_un_autre_se_dessine_sans_ordre(monde, pose, textes, taille): 
     nom = st.tribes[lui].name
     r, lay = pose(st, taille, de=lui)
     dits = [s for _f, s, _r in textes]
-    assert nom in dits and any(s.startswith(f"Les {nom} font surtout") for s in dits) and "Savoirs" not in dits
+    assert nom in dits and any(s.startswith(f"Les {nom} s'appliquent surtout à") for s in dits) and "Savoirs" not in dits
     assert "Ce qui les distingue de vous" in dits and not any("encourager" in s for s in dits)
     items = r.side_hits["items"]
     assert not any(k.startswith(("enc:", "ttab:")) or k == "learn" for k in items) and {"arbre_moi", "arbre_fiche"} <= set(items)
