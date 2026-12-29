@@ -1026,9 +1026,9 @@ def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict, de: int | None =
         theme.bar(surf, (x + lw - 66, y + 6, 62, 8), nd.part, TRAIT["reine"])
         y += 20
     if nd.effet:
-        for nom, pct in nd.effet[:3]:
+        for i, (nom, pct) in enumerate(nd.effet[:3]):  # contre ce que le metier rendait sans elle : ce n'est pas le nombre de la colonne de droite
             pw = _ecrit(surf, gras, f"{pct:+d} %".replace("-", "−"), C.bon if pct > 0 else C.mauvais, x, y)
-            _ecrit(surf, mini, _petit(nom), C.lin, x + pw + 6, y, lw - pw - 6, bulles=bul)
+            _ecrit(surf, mini, f"sur {_petit(nom)}{', par rapport à avant' if i == 0 else ''}", C.lin, x + pw + 6, y, lw - pw - 6, bulles=bul)
             y += 18
     else:
         _ecrit(surf, mini, "Rien de mesuré : c'est un départ pour d'autres" if fi.sert else "Rien de plus que l'on puisse mesurer", C.cendre, x, y, lw, bulles=bul)
