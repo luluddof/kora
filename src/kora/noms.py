@@ -1011,11 +1011,14 @@ _TRAITS = {
 _NE_SE_PORTE_PAS = {"accord", "signe", "bete", "pousse", "vivres", "chaud", "flot", "force"}
 
 
+_AU_FEMININ = {"semer", "arroser", "ecrire", "imprimer"}  # l'article ne le dit pas, et la chose qu'ils donnent est au masculin
+
+
 def generation(x: Generation) -> str:
     """« L'arc plus fort, 3e génération »."""
     mot = MOTS[x.geste]
-    fem = mot.savoir.startswith("la ") or mot.savoir.startswith("l'") and mot.genre[:1] in "fF"
-    adj = _TRAITS[x.trait][rend((x.geste,)) in _NE_SE_PORTE_PAS][fem or mot.savoir.startswith("les ") and mot.genre[:1] in "fF"]
+    fem = mot.savoir.startswith("la ") or x.geste in _AU_FEMININ or mot.savoir.startswith("l'") and mot.genre[:1] in "fF"
+    adj = _TRAITS[x.trait][rend((x.geste,)) in _NE_SE_PORTE_PAS][fem]
     if mot.savoir.startswith("les "):
         adj += "s"
     return f"{_haut(mot.savoir)} {adj}, {x.gen}e génération"

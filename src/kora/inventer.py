@@ -18,7 +18,7 @@ import zlib
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-from src.kora.gestes import APRES, GESTES, MATIERES, NU, PENCHANTS, SOURCES, USAGES
+from src.kora.gestes import APRES, CONTRE, GESTES, JAMAIS, MATIERES, NU, PAS_POUR, PENCHANTS, SOURCES, USAGES
 
 LONG = 9  # gestes d'une chaine, au plus
 MONTE, OUBLIE = 0.05, 0.010  # par quinzaine : la maitrise suit les mains (vite a la hausse, lentement a la baisse)
@@ -31,7 +31,8 @@ MAINS = 6.0  # ...et combien de mains le rendent deux fois moins cher
 SEUIL = 0.08  # ce qu'il faut gagner pour qu'on s'y mette
 CURIEUX = 0.05  # la part des idees perdantes que l'on garde quand meme un temps : le jouet, l'ornement, le rite
 PERTE = 0.7  # jusqu'a combien elles peuvent perdre
-OUBLI_IDEE = 52  # quinzaines avant de reessayer la meme idee
+OUBLI_IDEE = 260  # quinzaines avant de reessayer la meme idee (dix ans)
+AIDE = 4.0  # une aide rend de moins en moins : sans cela les aides s'aident en rond et les nombres partent a l'infini (le critique, 2026-12-29)
 ESSAIS = 8.0  # idees essayees par quinzaine, pour un peuple de 150
 PROMET = 1.0  # a quel point on juge un geste neuf sur ce qu'il donnera (0 : sur le premier essai ; 1 : sur la main que ce metier aura)
 PLEIN = 2.0  # la maitrise a partir de laquelle un geste donne toute sa grandeur
@@ -71,6 +72,22 @@ for _g, _x in GESTES.items():
 
 
 _REND = {**{g: x.sort for g, x in SOURCES.items()}, **{g: x.rend for g, x in GESTES.items()}}
+
+
+_RANG = {g: i for i, g in enumerate(GESTES)}
+
+
+def ordonne(ch: tuple) -> tuple:
+    """Des gestes sur la MEME chose n'ont pas d'ordre qui compte (_suite) : toujours celui de GESTES, sinon le meme travail passe pour une invention."""
+    out, i = [ch[0]], 1
+    while i < len(ch):
+        j = i + 1
+        while j < len(ch) and _REND[ch[j]] == _REND[ch[i]]:
+            j += 1
+        k = i if _REND[ch[i - 1]] == _REND[ch[i]] else i + 1  # le premier fait naitre la chose : il reste devant
+        out += list(ch[i:k]) + sorted(ch[k:j], key=_RANG.get)
+        i = j
+    return tuple(out)
 
 
 def rend(ch: tuple) -> str:
@@ -163,6 +180,7 @@ class Contexte(NamedTuple):
     voisins: tuple = ()  # ((Savoir, force du contact 0 a 1), ...)
     vie: dict = {}  # le genre de vie, {penchant: -1 a 1} (vie_de)
     nature: dict = {}  # {geste: ce que la planete en fait, autour de 1}
+    contre: dict = {}  # {usage: {sorte: fois}} : ce que valent mes armes contre SES defenses, mes defenses contre SES armes (en_face)
 
     def bras(self, usage: str) -> float:
         return 0.5 * self.gens * self.direction.get(usage, 0.0)
@@ -200,8 +218,22 @@ def vie_de(direction: dict, gens: float) -> dict:
     }
 
 
+_MOYEN: dict = {}
+
+
 def convient(l: str, vie: dict) -> float:
-    """Ce que vaut ce geste pour la vie que l'on mene (1 : ni plus ni moins)."""
+    """Ce que vaut ce geste pour la vie que l'on mene (1 : ni plus ni moins). La vie dit CE QUI vaut la peine, pas COMBIEN on produit : on
+    divise par la moyenne de tous les gestes pour cette vie (sans quoi la vie sur place rend meilleur en tout)."""
+    cle = tuple(vie.values())
+    m = _MOYEN.get(cle)
+    if m is None:
+        if len(_MOYEN) > 500:
+            _MOYEN.clear()
+        m = _MOYEN[cle] = sum(_brut(g, vie) for g in GESTES) / len(GESTES)
+    return _brut(l, vie) / m
+
+
+def _brut(l: str, vie: dict) -> float:
     x = PENCHANTS.get(l)
     return max(0.15, 1.0 + VIE * sum(k * vie.get(p, 0.0) for p, k in x.items())) if x else 1.0
 
@@ -248,7 +280,7 @@ def droit(ch: tuple) -> bool:
     if got is None:
         if len(_DROIT) > 40000:
             _DROIT.clear()
-        got = _DROIT[ch] = all(l not in APRES or any(x in APRES[l] for x in ch[:i]) for i, l in enumerate(ch))
+        got = _DROIT[ch] = all((l not in APRES or any(x in APRES[l] for x in ch[:i])) and (l not in JAMAIS or not any(x in JAMAIS[l] for x in ch[:i])) for i, l in enumerate(ch))
     return got
 
 
@@ -316,7 +348,7 @@ def aide(s: Savoir, c: Contexte, hote: str) -> float:
         n = niveau(s, c, f.chaine)
         if f.part < 1.0:
             n = f.part * n + (1.0 - f.part) * (niveau(s, c, f.avant) if f.avant else 0.0)
-        v += places[q] * n
+        v += places[q] * AIDE * math.log(1.0 + n / AIDE)
     return v
 
 
@@ -327,7 +359,18 @@ def peine(s: Savoir, gestes, h: float) -> float:
 
 def valeur(s: Savoir, c: Contexte, usage: str, ch: tuple) -> float:
     """Ce que vaut une chaine pour un usage (l'aide de l'usage est la meme pour toutes : elle n'y est pas)."""
-    return USAGES[usage].prend[rend(ch)] * niveau(s, c, ch, c.bras(usage)) - peine(s, ch[1:], c.bras(usage))
+    q = rend(ch)
+    return USAGES[usage].prend[q] * (c.contre[usage].get(q, 1.0) if usage in c.contre else 1.0) * niveau(s, c, ch, c.bras(usage)) - peine(s, ch[1:], c.bras(usage))
+
+
+def en_face(autre: Savoir) -> dict:
+    """Contexte.contre, face a ce peuple-la : son arme et sa defense principales decident de ce que valent les notres."""
+    out = {}
+    for u, chez_lui in (("frapper", "proteger"), ("proteger", "frapper")):
+        t = reine(autre, chez_lui)
+        if t is not None and rend(t.chaine) in CONTRE[u]:
+            out[u] = CONTRE[u][rend(t.chaine)]
+    return out
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -414,6 +457,7 @@ def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list
     for t in s.techniques:
         if not t.morte:
             par.setdefault(t.usage, []).append([t, valeur(s, c, t.usage, t.chaine) if tient(s, c, gr, t.chaine) else -1.0])
+    partages: list = []
     # LA MEILLEURE SE REPAND, de main en main, dans les mains du metier.
     for lot in par.values():
         if len(lot) == 1:
@@ -434,6 +478,7 @@ def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list
         neuve = max(lot, key=lambda x: x[0].part)[0]
         if neuve is not reine:
             faits.append(("reine", neuve))
+            partages.append((reine.chaine, neuve.chaine))
     for hote, lot in s.facons.items():
         for q, f in list(lot.items()):
             if not tient(s, c, gr, f.chaine):  # la terre a change : on revient a ce que l'on faisait
@@ -445,7 +490,11 @@ def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list
             elif f.part < 1.0:
                 f.part += GAGNE * f.part * (1.0 - f.part) + 0.004
                 if f.part > 0.97:
+                    if f.avant:
+                        partages.append((f.avant, f.chaine))
                     f.part, f.avant = 1.0, ()
+    for a, b in partages:
+        _partage(s, a, b)
     # INVENTER : plus il y a de mains a un metier, plus on y essaie.
     essais = elan * ESSAIS * (min(c.gens, 2400.0) / 150.0) ** 0.5
     n = int(essais) + (rng.random() < essais % 1.0)
@@ -646,6 +695,37 @@ def _idee(s, c, gr, rng, t: Technique, e: Etabli, lot, date):
     return got and _moyen(s, c, gr, t, hote, h, q, f, got, date, e)
 
 
+def _partage(s: Savoir, vieux: tuple, neuf: tuple) -> None:
+    """CE QUE L'ON FAIT MIEUX ICI SE FAIT MIEUX PARTOUT : le meme debut change d'un coup dans toutes les chaines qui s'en servent."""
+    a, b = vieux, neuf
+    while len(a) > 2 and len(b) > 2 and a[-1] == b[-1]:
+        a, b = a[:-1], b[:-1]
+    if a == b or len(a) < 2 or len(b) < 2 or _REND[a[-1]] != _REND[b[-1]]:
+        return
+    n = len(a)
+
+    def change(ch, hote=""):
+        if ch[:n] != a or ch[:len(b)] == b:
+            return None
+        x = b + ch[n:]
+        return ordonne(x) if len(x) <= LONG + 1 and len(set(x)) == len(x) and hote not in x and droit(x) else None
+    par: dict = {}
+    for t in s.techniques:
+        if not t.morte:
+            par.setdefault(t.usage, set()).add(t.chaine)
+    for t in s.techniques:
+        x = None if t.morte else change(t.chaine)
+        if x and x not in par[t.usage] and not set(x) & PAS_POUR.get(t.usage, _RIEN):
+            par[t.usage].add(x)
+            t.chaine = x
+    for hote, lot in s.facons.items():
+        for f in lot.values():
+            f.chaine = change(f.chaine, hote) or f.chaine
+
+
+_RIEN: frozenset = frozenset()
+
+
 def curiosite(c: Contexte) -> float:
     """NOURRIR L'INUTILE : plus on est nombreux, plus on echange, plus on prie, plus on garde ce qui ne sert pas encore."""
     return CURIEUX * (min(c.gens, 5000.0) / 300.0) ** 0.5 * max(0.2, 1.0 + 0.6 * c.vie.get("sacre", 0.0) + 0.4 * c.vie.get("echange", 0.0))
@@ -685,12 +765,15 @@ def _exige(s, c, gr, ch: tuple, e: Etabli) -> list | None:
 def _filiere(s, c, gr, rng, t: Technique, got: tuple, lot: list, date: int, e: Etabli):
     """UNE FILIERE NAIT, si elle rend plus que ce qu'ils font, ici, entre leurs mains."""
     ch, d_ou, quoi, venu = got
+    ch = ordonne(ch)
+    if set(ch) & PAS_POUR.get(t.usage, _RIEN):
+        return None
     if any(x.chaine == ch for x, _v in lot) or _vue(s, (t.usage, "", ch), date) or not tient(s, c, gr, ch):
         return None
     ex = _exige(s, c, gr, ch, e)
     if ex is None:
         return None
-    p = USAGES[t.usage].prend[rend(ch)]
+    p = USAGES[t.usage].prend[rend(ch)] * (c.contre[t.usage].get(rend(ch), 1.0) if t.usage in c.contre else 1.0)
     v = valeur(s, c, t.usage, ch) + p * sum(HOTES[l][q] * niveau(s, c, b) for l, q, b in ex)
     garde = _garde(c, rng, v, max(v for _x, v in lot), d_ou)
     if not garde:
@@ -712,7 +795,8 @@ def _pose(s: Savoir, ex: list, usage: str, date: int) -> None:
 def _moyen(s, c, gr, t: Technique, hote: str, h: float, q: str, f: Facon | None, got: tuple, date: int, e: Etabli):
     """UN METIER CHANGE DE MOYEN : cette place, mieux remplie."""
     ch, d_ou, quoi, venu = got
-    if f and f.part < 1.0 or hote in ch or _vue(s, (hote, q, ch), date) or not tient(s, c, gr, ch):
+    ch = ordonne(ch)
+    if f and f.chaine == ch or f and f.part < 1.0 or hote in ch or _vue(s, (hote, q, ch), date) or not tient(s, c, gr, ch):
         return None
     ex = _exige(s, c, gr, ch, e)
     if ex is None or any(hote in b for _l, _q, b in ex):
