@@ -65,7 +65,7 @@ GESTES = {
     "emmancher": G("piece", "piece", 0.5, {"fil": 0.25}, {"fin": 0.8}, {"fort": 1.4}, "bois", "on lui met un manche"),
     "polir": G("piece", "piece", 0.6, {"tour": 0.3}, {"fin": 1.0}, {"fin": 2.0, "dur": 2.0}, "dur", "on la polit"),
     "denteler": G("piece", "piece", 0.5, {}, {"fin": 1.8}, {"fin": 2.4}, "dur", "on lui fait des dents"),
-    "aiguiser": G("metal", "piece", 0.9, {"tour": 0.3}, {"dur": 1.8}, {"fin": 2.6, "dur": 2.6}, "", "on en fait une lame"),
+    "aiguiser": G("metal", "piece", 1.6, {"tour": 0.3}, {"dur": 1.8}, {"fin": 2.6, "dur": 2.6}, "", "on en fait une lame"),
     # --- le metal
     "marteler": G("adresse", "metal", 1.2, {"force": 0.25}, {"dur": 1.8}, {"dur": 2.4, "fin": 2.0}, "malleable", "on martèle le métal"),
     "fondre": G("chaud", "metal", 1.5, {"vase": 0.25}, {"chaud": 3.4}, {"dur": 3.0}, "fusible", "on fond la roche"),
@@ -120,7 +120,7 @@ GESTES = {
     "fronder": G("adresse", "elan", 0.8, {}, {}, {}, "fibre", "une fronde jette la pierre"),
     "brandon": G("chaud", "elan", 0.6, {"fil": 0.2}, {}, {}, "resine", "on jette le feu"),
     "propulser": G("elan", "elan", 0.5, {}, {"fin": 1.0}, {}, "bois", "un crochet allonge le bras"),
-    "plier": G("piece", "elan", 1.0, {"fil": 0.25}, {"fin": 1.0}, {"fin": 1.6}, "souple", "un bois plié la fait partir"),
+    "plier": G("piece", "elan", 1.3, {"fil": 0.25}, {"fin": 1.0}, {"fin": 1.6}, "souple", "un bois plié la fait partir"),
     "lamer": G("elan", "elan", 0.8, {}, {"fin": 1.6}, {"fin": 2.4}, "corne", "on colle de la corne au bois"),
     "allonger": G("elan", "elan", 0.6, {}, {"dur": 1.4}, {}, "souple", "on l'allonge"),
     "contrepoids": G("force", "siege", 1.7, {"ouvrage": 0.3}, {"fort": 3.6, "fin": 2.8}, {"fort": 4.4}, "bois", "un grand poids tombe"),
@@ -177,9 +177,9 @@ GESTES = {
     "cordelettes": G("fil", "signe", 0.6, {}, {"fin": 1.2}, {"memoire": 1.8}, "", "ses nœuds comptent"),
     "feux": G("chaud", "signe", 0.6, {"ouvrage": 0.25}, {}, {}, "", "sa fumée parle de loin"),
     "guetter_ciel": G("ciel", "signe", 0.7, {"ouvrage": 0.4}, {"memoire": 1.0}, {"memoire": 2.0}, "", "on suit les astres"),
-    "compter": G("signe", "signe", 0.6, {"vase": 0.15}, {"memoire": 1.0}, {"memoire": 2.6}, "", "on compte"),
+    "compter": G("signe", "signe", 0.6, {}, {"memoire": 1.0}, {"memoire": 2.6}, "", "on compte"),
     "sceller": G("vase", "signe", 0.8, {}, {"fin": 1.8, "memoire": 1.6}, {"memoire": 3.0}, "argile", "un sceau le ferme"),
-    "ecrire": G("signe", "signe", 1.0, {"peau": 0.25, "toile": 0.25, "vase": 0.15}, {"memoire": 2.4, "nombre": 2.0}, {"memoire": 4.2}, "", "on écrit"),
+    "ecrire": G("signe", "signe", 1.0, {"peau": 0.25, "toile": 0.25}, {"memoire": 2.4, "nombre": 2.0}, {"memoire": 4.2}, "", "on écrit"),
     "mesurer": G("signe", "signe", 0.7, {"metal": 0.2, "lumiere": 0.4}, {"memoire": 2.2, "fin": 2.0}, {"fin": 4.0}, "", "on mesure"),
     "imprimer": G("signe", "signe", 1.0, {"tour": 0.4, "metal": 0.3}, {"fin": 4.4, "memoire": 4.0, "dur": 3.0}, {"memoire": 6.0}, "", "une presse le répète", "tour"),
     # --- l'accord
@@ -189,7 +189,7 @@ GESTES = {
     "donner_betes": G("bete", "accord", 0.6, {}, {}, {"nombre": 1.8}, "", "on se donne des bêtes"),
     "rassembler": G("ouvrage", "accord", 0.6, {"signe": 0.3}, {}, {"nombre": 2.2}, "", "on s'y rassemble"),
     "garder_feu": G("chaud", "accord", 0.6, {"ouvrage": 0.3}, {}, {}, "", "on ne le laisse jamais mourir"),
-    "ranger": G("accord", "accord", 0.7, {"bete": 0.15}, {"nombre": 1.0}, {"nombre": 2.6}, "", "chaque groupe a son chef"),
+    "ranger": G("accord", "accord", 0.7, {"signe": 0.15}, {"nombre": 1.0}, {"nombre": 2.6}, "", "chaque groupe a son chef"),
     "part_due": G("accord", "accord", 0.4, {"signe": 0.45, "vivres": 0.2}, {"nombre": 1.4}, {"nombre": 3.2}, "", "chacun doit sa part", "signe"),
     "peser": G("metal", "accord", 0.6, {"signe": 0.4}, {"memoire": 2.0}, {"nombre": 3.0, "memoire": 2.8}, "", "on le pèse pour payer", "signe"),
     "tirer_sort": G("accord", "accord", 0.6, {}, {"nombre": 1.4}, {"nombre": 3.0}, "", "chacun commande à son tour"),
@@ -220,12 +220,12 @@ class Usage(NamedTuple):
 
 
 USAGES = {
-    "chasser": Usage("La chasse et la cueillette", "chasser", {"elan": 1.0, "piece": 0.9, "bete": 0.6, "fil": 0.8}, {"bete": 0.3, "fil": 0.2, "signe": 0.2, "vase": 0.15, "accord": 0.2}),
+    "chasser": Usage("La chasse et la cueillette", "chasser", {"elan": 1.0, "piece": 0.7, "fil": 0.8}, {"bete": 0.3, "fil": 0.2, "signe": 0.2, "vase": 0.15, "accord": 0.2}),
     "pecher": Usage("La pêche", "pêcher", {"fil": 1.0, "elan": 0.8, "piece": 0.8, "nage": 0.7}, {"nage": 0.4, "piece": 0.2, "signe": 0.15}),
     "cultiver": Usage("Les champs", "cultiver", {"pousse": 1.0}, {"accord": 0.2, "charroi": 0.15, "metal": 0.15}),
     "elever": Usage("Les troupeaux", "élever", {"bete": 1.0}, {"accord": 0.15, "charroi": 0.2, "piece": 0.1}),
     "garder": Usage("Les réserves", "garder", {"vivres": 1.0, "vase": 0.8}, {"chaud": 0.35, "vase": 0.25, "signe": 0.25, "ouvrage": 0.2}),
-    "vetir": Usage("Le vêtement et le foyer", "avoir chaud", {"peau": 0.8, "toile": 1.0, "fil": 0.6, "chaud": 0.7}, {"chaud": 0.45, "peau": 0.2, "metal": 0.15}),
+    "vetir": Usage("Le vêtement et le foyer", "avoir chaud", {"peau": 0.8, "toile": 1.0, "fil": 0.6}, {"chaud": 0.45, "peau": 0.2, "metal": 0.15}),
     "batir": Usage("Les maisons", "bâtir", {"ouvrage": 1.0}, {"chaud": 0.3, "charroi": 0.2, "force": 0.2, "metal": 0.15, "lumiere": 0.2, "ambre": 0.35}),
     "porter": Usage("Les chemins", "porter", {"charroi": 1.0, "nage": 1.0, "vol": 1.5, "bete": 0.7}, {"vase": 0.2, "signe": 0.2, "ouvrage": 0.15}),
     "frapper": Usage("Les armes", "se battre", {"elan": 1.0, "piece": 1.0, "siege": 0.8}, {"siege": 0.2, "metal": 0.2, "peau": 0.15, "bete": 0.35, "charroi": 0.25, "nage": 0.2, "accord": 0.3, "signe": 0.15}),
@@ -233,7 +233,7 @@ USAGES = {
     "echanger": Usage("L'échange", "échanger", {"accord": 1.0, "signe": 0.9}, {"charroi": 0.35, "nage": 0.35, "vase": 0.2, "metal": 0.25, "toile": 0.25, "signe": 0.3}),
     "retenir": Usage("Le savoir", "se souvenir", {"signe": 1.0}, {"ouvrage": 0.2, "accord": 0.25, "lumiere": 0.3, "ambre": 0.3}),
     "accorder": Usage("L'accord", "s'accorder", {"accord": 1.0}, {"signe": 0.3, "ouvrage": 0.25, "piece": 0.1}),
-    "croire": Usage("Les croyances", "croire", {"accord": 1.0, "ouvrage": 1.0, "signe": 1.0}, {"ouvrage": 0.3, "metal": 0.3, "bete": 0.3, "chaud": 0.25, "toile": 0.2, "nage": 0.25, "vase": 0.2, "signe": 0.3, "ambre": 0.2}),
+    "croire": Usage("Les croyances", "croire", {"accord": 1.0, "ouvrage": 1.0, "signe": 1.0}, {"ouvrage": 0.3, "metal": 0.3, "bete": 0.3, "chaud": 0.25, "toile": 0.2, "signe": 0.3, "ambre": 0.2}),
 }
 
 # CE QUE VALENT LES MATIERES : {propriete: valeur}, et ou on les trouve ("" : partout).
@@ -275,7 +275,18 @@ APRES = {
     "ecrire": ("marquer", "compter", "sceller", "cordelettes", "peindre"), "imprimer": ("ecrire",), "calculer": ("ecrire", "mesurer"), "nouer": ("tresser",), "teindre": ("tisser", "fouler", "coudre"),
     "denteler": ("tailler", "polir"), "rail": ("rouler",), "bouillir": ("secher", "engranger", "cailler", "enfouir"), "moudre": ("engranger", "enfouir", "secher"),
 }
-assert not set(APRES) - set(GESTES)
+# CE QUI NE VIENT JAMAIS APRES (la fumee ne parle pas mieux au sortir d'un four), et CE QUI NE SERT PAS A CELA.
+_FOYER = ("four", "charbon", "souffler", "roche_noire")
+JAMAIS = {"feux": _FOYER, "garder_feu": _FOYER, "brandon": _FOYER}
+PAS_POUR = {"pecher": {"brandon", "contrepoids"}, "croire": {"fosse", "pieux"}, "chasser": {"brandon"}, "vetir": {"corvee"}}
+assert not (set(APRES) | set(JAMAIS) | set().union(*PAS_POUR.values())) - set(GESTES)
+
+# L'UN CONTRE L'AUTRE : ce que vaut une arme contre la defense d'en face, et une defense contre son arme ({chez eux: {chez nous: fois}}).
+# Rien n'est bon en soi : on s'arme contre quelqu'un, et il s'adapte.
+CONTRE = {
+    "frapper": {"ouvrage": {"siege": 1.7, "elan": 1.0, "piece": 0.7}, "peau": {"piece": 1.2, "elan": 0.9}, "toile": {"piece": 1.2, "elan": 0.9}, "metal": {"piece": 1.25, "elan": 0.75, "siege": 1.1}, "accord": {"elan": 1.3, "piece": 0.9}},
+    "proteger": {"elan": {"ouvrage": 1.15, "metal": 1.3, "accord": 0.7}, "piece": {"peau": 1.25, "metal": 1.2, "accord": 1.25}, "siege": {"ouvrage": 0.6, "accord": 1.3, "metal": 0.9}},
+}
 
 # LE GENRE DE VIE : ce qu'un geste vaut de plus ou de moins selon la vie que l'on mene (un pot casse quand on demenage ; une digue ne sert
 # qu'a qui reste). Cinq penchants, de -1 a 1 (inventer.vie_de) : bouger, se battre, echanger, prier et apprendre, vivre en foule.

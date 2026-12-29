@@ -93,8 +93,8 @@ def _un(a):
     terre, dire, g, sans = a
     s, faits, c = vie(terre, dire, g, sans=sans)
     nees = [m for m, k, _t in faits if k in ("nee", "facon")]
-    appris = [(t, [l for l in t.chaine[1:] if s.appris.get(l, t.usage) != t.usage]) for m, k, t in faits if k in ("nee", "facon")]
-    return a, iv.empreinte(s), nees, sum(bool(x) for _t, x in appris) / max(1, len(appris)), sum(not t.morte for t in s.techniques) + sum(map(len, s.facons.values())), iv.grandeurs(s)
+    appris = [(t, t.venu and t.venu != t.usage) for m, k, t in faits if k in ("nee", "facon")]
+    return a, iv.empreinte(s), nees, sum(bool(x) for _t, x in appris) / max(1, len(appris)), sum(not t.morte for t in s.techniques) + sum(map(len, s.facons.values())), iv.grandeurs(s), {u: frozenset(iv.reine(s, u).chaine[1:]) for u in iv.USAGES if iv.reine(s, u)}, {u: iv.force(s, c, u) for u in iv.USAGES}
 
 
 def mesures(n, d0=500):
@@ -132,9 +132,14 @@ def mesures(n, d0=500):
         return bon, tot
     b, t = devine(1, 0)
     print(f"U2 : la direction retrouvee {b}/{t} ({100 * b / t:.0f} %, le hasard : 20 %)")
+    # LE COEUR DU METIER : a-t-on, entre deux directions, la meme facon principale ? (1 : pareille) ; et chacun est-il bon dans ce qu'il fait ?
+    pres = {u: moy([len(x & y) / len(x | y) for i, a in enumerate(K) for b in K[i + 1:] if a[0] == b[0] and a[1] != b[1] for x, y in [(R[a][5].get(u), R[b][5].get(u))] if x and y]) for u in iv.USAGES}
+    print("coeur du metier, d'une direction a l'autre (1 : pareil) :", " ".join(f"{u} {x:.2f}" for u, x in pres.items()), f"; moyenne {moy(list(pres.values())):.2f}")
+    F = {d: {u: moy([R[k][6][u] for k in K if k[1] == d]) for u in iv.USAGES} for d in PLUS}
+    print("rang de chaque direction dans ses deux metiers :", " | ".join(f"{d} " + " ".join(str(1 + sum(F[o][u] > F[d][u] for o in PLUS)) for u in sorted(PLUS[d], key=lambda u: -PLUS[d][u])[:2]) for d in PLUS), "; le plus haut", round(max(max(x.values()) for x in F.values())))
     b, t = devine(0, 1)
     print(f"U3 : la terre retrouvee {b}/{t} ({100 * b / t:.0f} %)")
-    print(f"U4 : techniques qui se servent d'un geste appris ailleurs : {100 * moy([v[2] for k, v in R.items() if not k[3]]):.0f} %")
+    print(f"U4 : inventions dont l'idee vient d'un autre metier : {100 * moy([v[2] for k, v in R.items() if not k[3]]):.0f} %")
     nees = [v[1] for k, v in R.items() if not k[3]]
     tr = [moy([sum(1 for m in x if 12 * AN * i <= m < 12 * AN * (i + 1)) for x in nees]) for i in range(5)]
     print(f"U5 : nees par cinquieme de l'histoire {[round(x, 1) for x in tr]} ; dernier / moyenne = {tr[-1] / moy(tr):.2f} ; techniques vivantes a la fin {moy([v[3] for k, v in R.items() if not k[3]]):.0f}")
@@ -154,7 +159,7 @@ def _regle(a):
     k, regl, cas = a
     for n, v in {**BASE_REGLES, **regl}.items():  # le meme processus sert a plusieurs reglages : tout remettre d'abord
         setattr(iv, n, v)
-    a, e, nees, _ail, _viv, _gr = _un(cas)
+    _a, e, nees, *_ = _un(cas)
     return k, cas, e, len(nees)
 
 
