@@ -233,3 +233,36 @@ def test_les_armes_de_l_arbre_sont_celles_des_guerriers(jouee):
     dit = arbre_lu.armes(jouee, 1)
     reine = iv.reine(jouee.tribes[1].savoir, "frapper")
     assert dit.startswith(reine.nom) and "%" in dit
+
+
+def test_un_nombre_qui_bouge_dit_pourquoi(jouee):
+    """« Mes nombres baissent sans un mot : aucune fleche, aucune raison »."""
+    moi = jouee.tribes[1]
+    s = iv.copie(moi.savoir)
+    c = arbre.contexte(jouee, moi)
+    s.hier = {"rend": dict(s.rend), "pays": sorted(c.pays), "vie": dict(c.vie), "maitrise": dict(s.maitrise), "reines": {}}
+    assert arbre_lu.tendance(s, c, "chasser") == (0, "", "")
+    s.hier["maitrise"] = {l: x * 3 for l, x in s.maitrise.items()}  # l'an dernier, tout le monde chassait
+    s.hier["rend"]["chasser"] = iv.force_si(s, c, "chasser", s.hier["maitrise"]) * 2
+    s.rend["chasser"] = iv.force_si(s, c, "chasser")
+    sens, hier, cause = arbre_lu.tendance(s, c, "chasser")
+    assert sens == -1 and "%" in hier and cause
+    s.hier = {}
+    assert arbre_lu.tendance(s, c, "chasser") == (0, "", "")  # une vieille partie : rien a comparer encore
+
+
+def test_revenir_a_une_vieille_chose_n_est_pas_une_invention(jouee):
+    s = iv.copie(jouee.tribes[1].savoir)
+    t = iv.reine(s, "chasser")
+    s.techniques.append(iv.Technique(9000, "chasser", t.chaine, ne=t.ne, morte=max(1, t.ne + 4), nom="x"))
+    s.techniques.append(iv.Technique(9001, "chasser", t.chaine, ne=t.ne + 10, nom="y"))
+    assert arbre_lu._laissee(s, s.techniques[-1]) == max(1, t.ne + 4)
+    assert arbre_lu._laissee(s, s.techniques[-2]) == 0
+
+
+def test_partager_un_debut_ne_change_pas_l_invention(jouee):
+    """Une « Fronde de chasse » nee l'an 1 devenait « Javelot a crochet », a la meme date, chez le peuple parti."""
+    s = iv.Savoir()
+    s.techniques = [iv.Technique(1, "chasser", ("*main", "tailler", "lancer")), iv.Technique(2, "frapper", ("*main", "tailler", "emmancher", "lancer"))]
+    iv._partage(s, ("*main", "tailler", "lancer"), ("*main", "tailler", "propulser"))
+    assert s.techniques[0].chaine[-1] == "lancer"

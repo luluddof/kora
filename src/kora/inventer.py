@@ -148,6 +148,7 @@ class Technique:
     nom: str = ""  # SON NOM DE NAISSANCE, et sa phrase (arbre.nommer) : le passe ne change pas quand les betes ou les gens changent
     dit: str = ""
     ancien: str = ""  # comment elle s'appelait avant que ses pieces changent (_partage)
+    ici: str = ""  # POURQUOI CHEZ EUX, le jour de sa naissance : « chevaux +mobile » (la matiere rare, le genre de vie)
 
 
 @dataclass
@@ -171,6 +172,7 @@ class Facon:
     nom: str = ""  # SON NOM DE NAISSANCE, et sa phrase (arbre.nommer) : le passe ne change pas quand les betes ou les gens changent
     dit: str = ""
     ancien: str = ""  # comment elle s'appelait avant que ses pieces changent (_partage)
+    ici: str = ""  # POURQUOI CHEZ EUX, le jour de sa naissance : « chevaux +mobile » (la matiere rare, le genre de vie)
 
 
 @dataclass
@@ -216,6 +218,7 @@ class Savoir:
     direction: dict = field(default_factory=dict)
     avant: dict = field(default_factory=dict)
     rend: dict = field(default_factory=dict)
+    hier: dict = field(default_factory=dict)  # au debut de l'annee : {"rend", "pays", "vie", "gens", "maitrise", "reines"} : ce qui a monte, baisse, et pourquoi (arbre_lu)
     acquis: dict = field(default_factory=dict)  # {metier: ce qu'il avait deja, dans une partie d'avant l'arbre}
     refaits: dict = field(default_factory=dict)  # {geste: [Generation, ...]}
     specialites: dict = field(default_factory=dict)  # {geste neuf: Specialite}, dans l'ordre ou elles sont nees
@@ -601,11 +604,10 @@ def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list
     for hote, lot in s.facons.items():
         for q, f in list(lot.items()):
             if not tient(s, c, gr, f.chaine):  # la terre a change : on revient a ce que l'on faisait
+                f.fin = date
+                s.passees.append(lot.pop(q))
                 if f.avant and tient(s, c, gr, f.avant):
-                    f.chaine, f.avant, f.part = f.avant, (), 1.0
-                else:
-                    f.fin = date
-                    s.passees.append(lot.pop(q))
+                    lot[q] = Facon(_n(s), hote, q, f.avant, (), f.usage, date, "retour", f.avant[-1], "", 1.0, f.gen)
             elif f.part < 1.0:
                 f.part += GAGNE * f.part * (1.0 - f.part) + 0.004
                 if f.part > 0.97:
@@ -902,6 +904,8 @@ def _partage(s: Savoir, vieux: tuple, neuf: tuple) -> None:
         if ch[:n] != a or ch[:len(b)] == b:
             return None
         x = b + ch[n:]
+        if plat(x)[-1] != plat(ch)[-1]:  # une fronde ne devient pas un crochet : ce serait une AUTRE invention, a l'ancienne date (le joueur neuf)
+            return None
         return ordonne(x) if len(x) <= LONG + 1 and len(set(x)) == len(x) and hote not in plat(x) and droit(x) else None
     par: dict = {}
     for t in s.techniques:
@@ -1095,7 +1099,7 @@ def copie(s: Savoir) -> Savoir:
     out = _double(s)
     out.techniques = [_double(t) for t in s.techniques]
     out.facons = {h: {q: _double(f) for q, f in lot.items()} for h, lot in s.facons.items()}
-    for nom in ("maitrise", "mains", "apport", "appris", "vues", "direction", "avant", "rend", "acquis", "coutume"):
+    for nom in ("maitrise", "mains", "apport", "appris", "vues", "direction", "avant", "rend", "hier", "acquis", "coutume"):
         setattr(out, nom, dict(getattr(s, nom)))
     out.passees, out.semes, out.tenus = list(s.passees), list(s.semes), list(s.tenus)
     out.specialites = dict(s.specialites)
@@ -1112,11 +1116,11 @@ def elague(s: Savoir) -> None:
     s.passees = s.passees[-VIEILLES:]
 
 
-_T = ("n", "usage", "chaine", "parent", "ne", "d_ou", "quoi", "venu", "part", "pic", "gen", "morte", "jouet", "effet", "nom", "dit", "ancien")
-_F = ("n", "hote", "sorte", "chaine", "avant", "usage", "ne", "d_ou", "quoi", "venu", "part", "gen", "fin", "effet", "nom", "dit", "ancien")
+_T = ("n", "usage", "chaine", "parent", "ne", "d_ou", "quoi", "venu", "part", "pic", "gen", "morte", "jouet", "effet", "nom", "dit", "ancien", "ici")
+_F = ("n", "hote", "sorte", "chaine", "avant", "usage", "ne", "d_ou", "quoi", "venu", "part", "gen", "fin", "effet", "nom", "dit", "ancien", "ici")
 _R = ("n", "geste", "gen", "trait", "usage", "ne", "sur", "d_ou", "effet")
 _S = ("n", "geste", "usage", "ne", "sur", "d_ou", "effet")
-_D = ("maitrise", "mains", "apport", "appris", "direction", "avant", "rend", "acquis", "coutume")
+_D = ("maitrise", "mains", "apport", "appris", "direction", "avant", "rend", "hier", "acquis", "coutume")
 
 
 def _rang(x, noms) -> list:
@@ -1175,6 +1179,16 @@ def de_json(d: dict | None) -> Savoir | None:
 def reine(s: Savoir, usage: str) -> Technique | None:
     lot = [t for t in s.techniques if t.usage == usage and not t.morte]
     return max(lot, key=lambda t: t.part) if lot else None
+
+
+def force_si(s: Savoir, c: Contexte, usage: str, maitrise: dict | None = None) -> float:
+    """Ce que rendrait ce metier dans CETTE situation (ou avec ces mains-la) : de quoi dire pourquoi un nombre a bouge (arbre_lu.tendance)."""
+    z = copie(s)
+    if maitrise is not None:
+        z.maitrise = {l: maitrise.get(l, x) for l, x in z.maitrise.items()}
+    for _ in range(2):
+        z.apport = {l: _porte(z, c, l) for l in z.maitrise}
+    return force(z, c, usage)
 
 
 def force(s: Savoir, c: Contexte, usage: str) -> float:
