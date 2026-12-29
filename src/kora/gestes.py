@@ -292,25 +292,91 @@ _FOYER = ("four", "charbon", "souffler", "roche_noire")
 JAMAIS = {"feux": _FOYER, "garder_feu": _FOYER, "brandon": _FOYER,
           # on commande a son tour, ou de parent a enfant ; tous decident, ou un seul parle pour le ciel
           "heriter": ("tirer_sort", "voter"), "tirer_sort": ("heriter", "sacrer"), "voter": ("heriter", "sacrer"), "sacrer": ("voter", "tirer_sort")}
-PAS_POUR = {"pecher": {"brandon", "contrepoids", "fronder"}, "croire": {"fosse", "pieux"}, "chasser": {"brandon", "sacrer", "solder"}, "vetir": {"corvee"}, "retenir": {"fosse", "pieux", "tente"}, "porter": {"fosse"},
+# Une cle (hote, sorte) : dans cette place seulement.
+PAS_POUR = {"pecher": {"brandon", "contrepoids", "fronder", "lamer", "allonger", "manivelle"}, "croire": {"fosse", "pieux", "feux"}, "chasser": {"brandon", "sacrer", "solder"}, "vetir": {"corvee", "nouer"}, "retenir": {"fosse", "pieux", "tente", "feux"}, "porter": {"fosse"},
+            "echanger": {"feux"}, "garder": {"souffler", "roche_noire"},  # la fumee ne tient pas les comptes ; le soufflet ne va qu'aux feux de metier ; la colle
+            # d'un arc a corne ne tient pas dans l'eau (il etait la facon principale de pecher : le joueur neuf, 2026-12-29) ; un filet n'habille pas
             "contrepoids": {"vouter", "briques", "fosse", "terre_crue", "ajuster", "dresser"}, "mesurer": {"fosse"}, "labourer": {"treuil"}, "fosse": {"loi"}}
 # CE QUI NE SERT A CELA QU'AVEC CECI : a la guerre, une bete porte, tire ou se monte.
 SEULEMENT = {("frapper", "bete"): {"monter", "atteler", "bater"}}
 # CE QUI NE REMPLIT PAS CETTE PLACE, s'il est le DERNIER geste (ce que l'on tient a la fin) : on ne gere pas un grenier en lisant le ciel.
-_CIEL_FEU = {"guetter_ciel", "feux"}
-PAS_AU_BOUT = {
-    ("accorder", "piece"): {"tailler", "os_pointe", "emmancher", "denteler", "aiguiser"},  # une belle lame polie s'offre ; un outil, non
-    ("accorder", "signe"): _CIEL_FEU, ("garder", "signe"): _CIEL_FEU, ("engranger", "signe"): _CIEL_FEU, ("part_due", "signe"): _CIEL_FEU, ("echanger", "signe"): _CIEL_FEU,
-    ("proteger", "signe"): {"guetter_ciel"}, ("pecher", "signe"): {"feux"}, ("bon_jour", "signe"): {"feux"}, ("croire", "signe"): {"feux"},
-    ("greer", "toile"): {"fouler"}, ("affourager", "pousse"): {"bruler_champ", "trier", "bon_jour", "semer", "planter"},  # le feutre ne prend pas le vent ; on ne fane pas une cendre
-    ("accorder", "ouvrage"): {"fosse", "pieux"}, ("secher", "ouvrage"): {"fosse", "pieux"}, ("garder_feu", "ouvrage"): {"fosse", "pieux"}, ("feux", "ouvrage"): {"fosse", "tente"},
-    ("parquer", "ouvrage"): {"tente"}, ("guetter_ciel", "ouvrage"): {"tente"}, ("proteger", "flot"): {"monter_eau", "rigole"}, ("part_due", "vivres"): {"bouillir"}, ("fumer_terre", "bete"): {"monter"},
-}
+# Une regle par famille (2026-12-29 : le joueur neuf lisait « Paniers pour fondre le metal », « Enclos a charpentes », « Moulin a eau sous le chariot »).
+PAS_AU_BOUT: dict = {}
+
+
+def _non(sorte: str, hotes: str, gestes: str, partout: bool = False) -> None:
+    """Ces gestes ne remplissent pas cette place de ces hotes. partout : ni au bout, ni avant (une pointe d'os reste d'os sous son manche)."""
+    for h in hotes.split():
+        PAS_AU_BOUT.setdefault((h, sorte), set()).update(gestes.split())
+        if partout:
+            PAS_POUR.setdefault((h, sorte), set()).update(gestes.split())
+
+
+# Le vase : ce qui est tresse, cousu, en bois ou enduit de resine brule ; un panier ne tient ni la teinture, ni l'ecorce a tanner, ni l'eau.
+_non("vase", "fondre mouler verre bouillir", "panier outre evider enduire cercler", True)
+_non("vase", "mouler", "monter_tour")
+_non("vase", "tanner teindre", "panier outre", True)
+_non("vase", "monter_eau", "panier")
+_non("vase", "festoyer", "enduire")
+_non("vase", "chasser", "evider cercler", True)
+# Le lien : un filet attrape, porte ou etale ; il ne coud pas et n'attache rien.
+_non("fil", "emmancher coudre outre atteler treuil brandon plier radeau coracle", "nouer")
+# La lame : une pointe d'os racle, creuse la terre et marque ; elle ne coupe rien. Une lame a dents scie et moissonne ; elle ne creuse pas.
+_non("piece", "evider charbon tourner coque border bruler_champ pieux charpente ajuster lentille elever", "os_pointe", True)
+_non("piece", "ecorcher evider tourner coque rigole labourer fosse enfouir ajuster marquer lentille", "denteler")
+_non("piece", "coudre", "tailler emmancher polir denteler")  # on coud a l'aiguille, d'os ou de metal
+_non("piece", "accorder", "tailler os_pointe emmancher denteler aiguiser")  # une belle lame polie s'offre ; un outil, non
+# L'ouvrage : un fosse, une tente, des pieux seulement la ou cela a un sens.
+_non("ouvrage", "tisser secher pale peindre guetter_ciel garder_feu sacrer accorder barrer feux", "fosse")
+_non("ouvrage", "tisser four secher garder_feu accorder", "pieux")
+_non("ouvrage", "four pale contrepoids aplanir barrer parquer feux guetter_ciel", "tente")
+_non("ouvrage", "four", "charpente")
+_non("ouvrage", "aplanir", "terre_crue")
+# La trace. Le ciel : ce qui suit les saisons, le cap ou le sacre. La fumee : se prevenir de loin (inventer._sert : rien ne vient apres elle).
+_COMPTES, _REGLES = "engranger garder part_due peser", "loi juger heriter voter accorder"
+_non("signe", f"{_COMPTES} {_REGLES} corvee choisir vouter ranger confrerie regler_seul frapper proteger echanger", "guetter_ciel")
+_non("signe", f"{_COMPTES} {_REGLES} corvee choisir vouter ranger confrerie regler_seul sacrer bon_jour pecher", "feux")
+_non("signe", f"{_COMPTES} juger voter accorder corvee ranger regler_seul proteger", "peindre")
+_non("signe", "loi sacrer confrerie regler_seul chasser pecher", "cordelettes")
+_non("signe", "chasser pecher gouverner bon_jour choisir vouter rassembler regler_seul corvee proteger", "sceller")
+_non("signe", "chasser pecher rassembler frapper proteger accorder juger heriter sacrer confrerie voter ranger choisir", "mesurer")
+_non("signe", f"{_COMPTES} chasser pecher gouverner bon_jour choisir vouter loi juger heriter sacrer croire corvee", "fil_parlant")
+_non("signe", "garder part_due pecher choisir vouter rassembler ranger loi juger heriter sacrer confrerie voter accorder corvee", "lentille")
+_non("signe", "rassembler ranger loi juger heriter sacrer accorder chasser pecher", "calculer")
+_non("signe", "sacrer", "compter")
+_non("signe", "regler_seul", "reciter marquer")
+# L'accord : on fait le feu la ou l'on se reunit ; un chef sacre n'a rien a faire a la rame.
+_non("accord", "ramer aplanir barrer fosse dresser cultiver frapper", "garder_feu")
+_non("accord", "ramer aplanir barrer fosse elever", "sacrer")
+_non("accord", "ramer elever proteger", "festoyer")
+_non("accord", "ramer", "rassembler juger")
+_non("accord", "fosse", "heriter confrerie")
+_non("accord", "chasser", "donner_betes peser")  # on ne paie pas en betes celui qui en rapporte
+# La force et ce qui tourne : ni bœufs ni treuil pour battre, pas de moulin sous un chariot.
+_non("force", "marteler tremper fouler", "atteler")
+_non("force", "marteler tremper fouler souffler moudre", "treuil")
+_non("tour", "rouler", "pale aile engrener")
+# La chaleur : le soufflet et la roche noire sont des feux de metier ; le soleil seche, il ne chauffe pas.
+_non("chaud", "garder vetir batir croire", "souffler")
+_non("chaud", "garder croire", "roche_noire")
+_non("chaud", "cuire vetir batir", "*soleil")
+# La bete : on chasse avec des chiens ou a cheval, pas avec un enclos ; une bete sauvage ne fume pas le champ.
+_non("bete", "chasser", "parquer affourager")
+_non("bete", "fouler fumer_terre", "suivre")
+_non("bete", "fumer_terre", "monter")
+# Le reste.
+_non("metal", "rail", "marteler fondre mouler")  # trop mou
+_non("vivres", "part_due adopter confrerie solder", "froid")  # une machine ne se partage pas en portions
+_non("vivres", "part_due", "bouillir")
+_non("toile", "greer aile portance", "fouler teindre")  # le feutre ne prend pas le vent, la teinture n'y fait rien
+_non("toile", "ecrire", "coudre fouler teindre")
+_non("flot", "pale proteger", "monter_eau")  # le seau ne pousse pas une roue, ne remplit pas une douve
+_non("pousse", "affourager", "bruler_champ trier bon_jour semer planter")  # on ne fane pas une cendre
 # LE FEU TOUT NU N'Y EST PAS UNE INVENTION : le jeu commence avec lui (« Feu au foyer », ne l'an 7 : le joueur neuf, 2026-12-29).
 FOYERS = {"vetir", "batir"}
-assert not {h for h, _q in PAS_AU_BOUT} - set(GESTES) - set(USAGES) and not set().union(*PAS_AU_BOUT.values()) - set(GESTES)
+assert not {h for h, _q in PAS_AU_BOUT} - set(GESTES) - set(USAGES) and not set().union(*PAS_AU_BOUT.values()) - set(GESTES) - set(SOURCES)
 assert not (set(APRES) | set(JAMAIS) | set().union(*PAS_POUR.values(), *SEULEMENT.values())) - set(GESTES)
-assert not set(PAS_POUR) - set(GESTES) - set(USAGES)
+assert not {x if isinstance(x, str) else x[0] for x in PAS_POUR} - set(GESTES) - set(USAGES)
 
 # L'UN CONTRE L'AUTRE : ce que vaut une arme contre la defense d'en face, et une defense contre son arme ({chez eux: {chez nous: fois}}).
 # Rien n'est bon en soi : on s'arme contre quelqu'un, et il s'adapte.
