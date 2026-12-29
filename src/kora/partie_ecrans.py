@@ -1223,6 +1223,10 @@ class ScreenClicks(WindowDrag):
         if choice == "arbre_leur":
             self.open_arbre_de(self.ui.get("people_pick"))
             return True
+        if choice.startswith("arbre_de:"):
+            # Une ligne de « Ailleurs, on fait mieux » : l'arbre de ce peuple.
+            self.open_arbre_de(int(choice.split(":")[1]))
+            return True
         if choice == "arbre_moi":
             self.open_savoirs()
             return True

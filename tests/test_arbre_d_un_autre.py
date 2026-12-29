@@ -62,10 +62,11 @@ def test_ailleurs_on_fait_mieux_avec_les_nombres_du_jeu(monde):
     vues = {t.name: arbre_lu.lire(st, t.id) for t in st.tribes.values() if t.savoir is not None}
     trouve = 0
     for moi in [t.id for t in st.tribes.values() if t.savoir is not None and diplo.contacts_of(st, t.id)]:
-        for qui, metier, eux, nous, mot, val, val_nous in arbre_lu.ailleurs(st, moi, 14):
+        for qui, metier, eux, nous, mot, val, val_nous, tid in arbre_lu.ailleurs(st, moi, 14):
             la, ici = (next(m for m in v.metiers if m.nom == metier) for v in (vues[qui], arbre_lu.lire(st, moi)))
             assert la.effet == f"{mot.replace('chez eux', 'chez vous').replace('leurs', 'vos').replace('leur ', 'votre ')} {val}" and ici.effet.endswith(val_nous)
             assert val != val_nous and eux and nous and la.progres > ici.progres, "mieux dans le jeu, pas seulement au travail"
+            assert st.tribes[tid].name == qui, "un clic ouvre SON arbre"
             trouve += 1
     assert trouve
 
@@ -234,3 +235,18 @@ def test_un_peuple_dont_on_ne_sait_rien_le_dit(monde, monkeypatch):
     r.draw_side(st, "peuples", ui={"people_pick": lui})
     assert any(t.startswith("On ne le sait pas encore") for t in dits) and "arbre_leur" not in r.side_hits["items"]
     assert arbre_lu.ecarts(st, 1, lui) == [] and not arbre_lu.connu(st, 1, lui)
+
+
+def test_chaque_ligne_d_ailleurs_mene_a_son_arbre(monde, pose, monkeypatch):  # noqa: F811
+    """Le quatrieme joueur neuf (2026-12-29) a clique deux lignes de « Ailleurs, on fait mieux » : rien. Et le meme peuple peut y etre deux fois."""
+    st, lui, _inconnu = monde
+    ligne = ("Untel", "La pêche", "Filet", "Harpon", "vivres de la pêche", "+34 %", "+25 %", lui)
+    monkeypatch.setattr(arbre_lu, "ailleurs", lambda *_a: [ligne, (*ligne[:1], "Les armes", *ligne[2:])])
+    render_arbre._GARDE.clear()
+    surf, out = pygame.Surface((1300, 170)), {"liens": [], "bulles": []}
+    pose(st)
+    render_arbre._approche(surf, st, 1300, 170, out)
+    render_arbre._GARDE.clear()
+    lot = [(r, k) for r, k in out["liens"] if k.startswith("arbre_de:")]
+    assert [k.split(":")[1] for _r, k in lot] == [str(lui)] * 2 and len({k for _r, k in lot}) == 2, "une place chacune"
+    assert not pygame.Rect(lot[0][0]).colliderect(lot[1][0])

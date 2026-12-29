@@ -429,17 +429,23 @@ def qui_y_mene(state, tribe, s: iv.Savoir, tid: str, groupe) -> tuple:
     """(le metier a encourager, le geste qu'il fera avancer, dans combien d'annees : inf, jamais avec si peu de mains) pour ce qui manque a cette marque.
     LE CONSEIL SE CALCULE par la regle du jeu, il ne se devine pas : pour fonder un village, l'ecran disait « encourager les champs », et c'etaient
     les reserves qui y menaient (le troisieme joueur neuf, 2026-12-29 : 78 a 94 % en quatorze mois). ("", "", inf) : personne ne fait ces gestes."""
-    c, e, lot = contexte(state, tribe), elan_de(s), []
+    e = elan_de(s)
+    return chemin(state, tribe, s, {l: (il_faut(s, tid, l, e), il_faut(s, tid, l, Elan(e.jours, frozenset()))) for l in groupe if l in s.maitrise}, MARQUES[tid][2])
+
+
+def chemin(state, tribe, s: iv.Savoir, buts: dict, attendu: str = "") -> tuple:
+    """buts : {geste: (la maitrise qui suffit si son metier est deja encourage, celle qu'il faut sinon)}. Voir qui_y_mene."""
+    c, lot = contexte(state, tribe), []
     avant = iv.mains_de(s, c)
     for u in USAGES:
-        siens = [l for l in groupe if l in s.maitrise and l in iv.gestes_du_metier(s, u)]
+        siens = [l for l in buts if l in iv.gestes_du_metier(s, u)]
         d = direction_de(state, tribe, u) if siens else {}
         if d.get(u, 0.0) <= 0.0:
             continue
         apres = iv.mains_de(s, c._replace(direction=d))
         deja = s.vise and s.vise[0] == u
         for l in siens:
-            faut, x, k = il_faut(s, tid, l, e if deja else Elan(e.jours, frozenset())), s.maitrise[l], 0
+            faut, x, k = buts[l][0 if deja else 1], s.maitrise[l], 0
             while x < faut and k < LOIN_DEVANT * AN:
                 k += 1
                 part = (1.0 - HABITUDE) ** k  # les habitudes suivent
@@ -450,7 +456,7 @@ def qui_y_mene(state, tribe, s: iv.Savoir, tid: str, groupe) -> tuple:
         return "", "", math.inf
     # Le plus court chemin ; mais le metier ou l'on s'attend a voir ce geste, s'il y mene presque aussi vite (« la tente : encourager les croyances »).
     tot = min(lot)[0]
-    ans, _x, _r, u, l = min([v for v in lot if v[3] in (MARQUES[tid][2], CHEZ_QUI[v[4]]) and v[0] <= 1.5 * tot + 0.5 < math.inf] or lot)
+    ans, _x, _r, u, l = min([v for v in lot if v[3] in (attendu, CHEZ_QUI.get(v[4])) and v[0] <= 1.5 * tot + 0.5 < math.inf] or lot)
     return u, l, ans
 
 
@@ -522,6 +528,7 @@ def marquer(state, tribe, s: iv.Savoir, vie: dict) -> list:
         if not learning.conditions_met(state, tribe, t):
             continue
         s.semes.append(tid)  # elle vient de ses mains : rien a recevoir
+        s.ouverts = (*s.ouverts, (tid, date_de(state)))[-12:]
         tech.grant(tribe, tid)
         tech.invalidate()
         if t.turning:
@@ -855,9 +862,9 @@ def _dire(state, tribe, s, faits, marques) -> None:
             # Par le nom que l'arbre lui donne (le joueur neuf : « ce ne sont pas les noms de l'arbre, un troisieme vocabulaire »).
             ou = next((y.nom for y in [*s.techniques, *(f for h in s.facons.values() for f in h.values())] if y.n == x.sur and y.nom), "")
             mieux = noms.generation(x)
-            note(state, LogKind.DECOUVERTE, f"{ou} : {mieux[:1].lower() + mieux[1:]}." if ou else f"{mieux}. {noms.effet(x, c.matieres)}.", to=tribe.id)
+            note(state, LogKind.DECOUVERTE, f"{ou}, {x.gen}e génération : {mieux[:1].lower() + mieux[1:].rsplit(',', 1)[0]}." if ou else f"{mieux}. {noms.effet(x, c.matieres)}.", to=tribe.id)
         elif genre == "specialite":
-            note(state, LogKind.DECOUVERTE, f"Un métier naît : {noms.specialite(x).replace('Les m', 'les m')}. {noms.effet(x, c.matieres)}.", to=tribe.id)
+            note(state, LogKind.DECOUVERTE, f"Des maîtres apparaissent : {noms.specialite(x).replace('Les m', 'les m')}. {noms.effet(x, c.matieres)}.", to=tribe.id)
     for tid in marques:
         t = tech.TECHS[tid]
         ouvre = ouvre_mots(t, tribe)

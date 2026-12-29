@@ -299,6 +299,13 @@ def take_news(state) -> list:
     return out
 
 
+def _ou_en_est(state, tribe, tid: str) -> str:
+    """« : 84 % », apres l'etape : la meme barre que dans l'arbre (le quatrieme joueur neuf : l'objectif ne disait ni les 84 % ni quoi faire)."""
+    savoir = arbre_lu.ancien(state, tribe.id, tid)
+    reste = [x for _m, ok, x in savoir.besoins if not ok] if savoir is not None else []
+    return f" : {min(99, round(100 * min(reste)))} %" if reste else ""
+
+
 def _chemin(state, tribe) -> dict | None:
     tid = tribe.id
     if sites.of_tribe(state, tid, "village"):
@@ -311,7 +318,7 @@ def _chemin(state, tribe) -> dict | None:
     # 1. Camper : le savoir des campements.
     camp_ok = know.camps > 0
     steps.append({
-        "title": "Savoir camper" if arbre.allume(state) else f"Savoir camper ({tech.TECHS[CAMP_TECH].name})",
+        "title": f"Savoir camper{'' if camp_ok else _ou_en_est(state, tribe, CAMP_TECH)}" if arbre.allume(state) else f"Savoir camper ({tech.TECHS[CAMP_TECH].name})",
         "done": camp_ok,
         "lines": [] if camp_ok else _tech_detail(state, tribe, CAMP_TECH),
         "tech": CAMP_TECH,
@@ -325,7 +332,7 @@ def _chemin(state, tribe) -> dict | None:
     name = tech.TECHS[want].name
     pousse = arbre_lu.BUTS[want]  # l'arbre pousse : rien ne s'adopte ni ne s'apprend
     steps.append({
-        "title": pousse if arbre.allume(state) else f"Adopter {name[:1].lower()}{name[1:]}" if want == SETTLE_TECH else f"Apprendre {name}",
+        "title": f"{pousse}{'' if sow_ok else _ou_en_est(state, tribe, want)}" if arbre.allume(state) else f"Adopter {name[:1].lower()}{name[1:]}" if want == SETTLE_TECH else f"Apprendre {name}",
         "done": sow_ok,
         "lines": [] if sow_ok else _tech_detail(state, tribe, want),
         "tech": want,

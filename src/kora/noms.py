@@ -214,12 +214,12 @@ MOTS_GRANDEURS = {
 assert not set(GRANDEURS) - set(MOTS_GRANDEURS)
 # CE QUI LES FAIT MONTER, en une phrase (le joueur neuf : « la precision des mains, la memoire du peuple : rien ne dit comment les faire avancer »).
 MONTE = {
-    "chaud": "Elle monte quand vos gens font de meilleurs feux : un four, un soufflet, du charbon de bois.",
-    "fin": "Elle monte quand vos gens font bien des gestes fins : filer, tisser, polir, coudre.",
-    "fort": "Elle monte quand autre chose que les bras fait le travail : un levier, des bêtes, un moulin.",
-    "dur": "Elle monte avec de meilleurs outils : la pierre polie, puis le métal.",
-    "memoire": "Elle monte quand vos gens gardent mieux ce qu'ils savent : des comptes, des marques, des signes écrits.",
-    "nombre": "Il monte quand vos gens savent agir ensemble : un chef, un conseil, une corvée, un impôt.",
+    "chaud": "Il y faut de meilleurs feux : un four, un soufflet, du charbon de bois.",
+    "fin": "Il y faut des mains plus précises : filer, tisser, polir, coudre.",
+    "fort": "Il y faut plus que la force des bras : un levier, des bêtes, un moulin.",
+    "dur": "Il y faut des outils plus durs : la pierre polie, puis le métal.",
+    "memoire": "Il y faut mieux garder ce que l'on sait : des comptes, des marques, des signes écrits.",
+    "nombre": "Il y faut savoir agir à beaucoup : un chef, un conseil, une corvée, un impôt.",
 }
 assert not set(GRANDEURS) - set(MONTE)
 

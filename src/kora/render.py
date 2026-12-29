@@ -4356,7 +4356,7 @@ class Renderer:
         if invention is not None:
             f = theme.font("mini_gras")
             room = x - layout["time_end"] - 16
-            quand = f"dernière adoptée, an {invention.an}"
+            quand = f"dernière adoptée, née l'an {invention.an}"
             box_w = max(f.size(invention.nom)[0], lab.size(quand)[0]) + 34 if room >= 110 else 28
             box_w = max(28, min(box_w, room, 250))
             x -= box_w

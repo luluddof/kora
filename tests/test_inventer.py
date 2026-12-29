@@ -234,7 +234,7 @@ def test_se_fixer_ne_fait_pas_oublier_ce_que_l_on_savait():
     fonde = c._replace(vie=assis)  # le jour ou l'on plante sa hutte
     for l in ("secher", "tente", "suivre", "ecorcher"):
         assert iv.sied(l, fonde) == iv.sied(l, c) == iv.convient(l, marche), l
-        assert iv.sied(l, fonde._replace(habitude=dict(assis))) < iv.sied(l, c), "des annees apres, si"
+        assert iv.sied(l, fonde._replace(habitude=dict(assis))) < iv.sied(l, c), "des années apres, si"
     for l in ("engranger", "labourer", "terre_crue"):
-        assert iv.sied(l, fonde) > iv.sied(l, c), "ce qui va au village rapporte des le premier jour"
+        assert iv.sied(l, fonde) > iv.sied(l, c), "ce qui va au village rapporte dès le premier jour"
     assert iv.sied("secher", c._replace(habitude={})) == iv.convient("secher", marche), "sans habitude connue, la vie d'aujourd'hui"

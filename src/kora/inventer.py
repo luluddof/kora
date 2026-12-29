@@ -224,6 +224,7 @@ class Savoir:
     specialites: dict = field(default_factory=dict)  # {geste neuf: Specialite}, dans l'ordre ou elles sont nees
     coutume: dict = field(default_factory=dict)  # {penchant: -1 a 1} : la vie que l'on mene depuis des annees
     semes: list = field(default_factory=list)  # les savoirs recus d'ailleurs, deja mis dans les mains
+    ouverts: tuple = ()  # ((ancien savoir, la date ou ses mains l'ont ouvert), ...) : les douze derniers
     vise: tuple = ()  # (le metier que le chef encourage, combien de savoirs avait ce peuple ce jour-la, les gestes de chaque jour depuis) : arbre._tenir_la_barre
     tenus: list = field(default_factory=list)  # les anciens savoirs dont les mains ont deja tenu tous les gestes (arbre.marquer) : cela ne se defait pas
 
@@ -545,6 +546,43 @@ def gestes_du_metier(s: Savoir, usage: str) -> set:
     """Ce que font les mains de ce metier, et de ceux qui le fournissent."""
     lot = [t.chaine for t in s.techniques if t.usage == usage and not t.morte] + [f.chaine for h in s.facons.values() for f in h.values() if f.usage == usage]
     return {l for ch in lot for l in plat(ch)[1:]}
+
+
+def a_qui(s: Savoir, c: Contexte, l: str) -> list:
+    """OU CE GESTE NAITRAIT CHEZ EUX, le plus probable d'abord : [(poids, metier)]. Le meme tirage que _idee : un metier trouve en proportion de ses
+    efforts, sur sa chaine ou sur une place d'un de ses gestes. Le conseil disait « encourager la chasse » pour le four, le moulin et la charpente
+    (le quatrieme joueur neuf, 2026-12-29)."""
+    x = GESTES[l]
+    bouts = bouts_de(s, c)
+    chaines = [b + (l,) for q in x.prend for b in bouts.get(q, {}) if l not in plat(b)]
+    if not chaines:
+        return []
+    out = {}
+    for t in s.techniques:
+        if t.morte or not (mains := c.direction.get(t.usage, 0.0) * t.part):
+            continue
+        us, w = USAGES[t.usage], 0.0
+        if x.rend in us.prend and any(not set(plat(ch)) & PAS_POUR.get(t.usage, _RIEN) for ch in chaines):
+            w += 0.9 * us.prend[x.rend] / sum(us.prend.values())
+        siens = [(1.5, t.usage)] + [(1.0, g) for g in plat(t.chaine)[1:]]
+        for k, hote in siens:
+            p = HOTES[hote].get(x.rend, 0.0)
+            if p and any(hote not in plat(ch) and _sert(hote, x.rend, ch) for ch in chaines):
+                w += 0.3 * k / sum(e for e, _h in siens) * p / sum(HOTES[hote].values())
+        if w:
+            out[t.usage] = out.get(t.usage, 0.0) + mains * w
+    return sorted(((v, u) for u, v in out.items()), key=lambda e: (-e[0], e[1]))
+
+
+def pour_atteindre(s: Savoir, grandeur: str, v: float) -> dict:
+    """{geste que l'on fait deja: la maitrise qu'il faudrait pour aller jusque-la} : mieux faire, sans rien inventer (grandeurs)."""
+    out = {}
+    for l in s.maitrise:
+        k = 1.0 + OUVRE * sum(1.6 if x.trait == "precis" else 1.0 for x in s.refaits[l]) if l in s.refaits else 1.0
+        plein = k * _donne(l).get(grandeur, 0.0)
+        if plein >= v:
+            out[l] = PLEIN * v / plein
+    return out
 
 
 def mains_de(s: Savoir, c: Contexte) -> dict:
@@ -1194,7 +1232,7 @@ def en_json(s: Savoir | None) -> dict | None:
         return None
     out = {k: dict(getattr(s, k)) for k in _D}
     out["champs"] = [" ".join(x) for x in (_T, _F, _R, _S)]
-    out.update(suivant=s.suivant, semes=list(s.semes), tenus=list(s.tenus), vise=list(s.vise), vues=[[k, v] for k, v in s.vues.items()], techniques=[_rang(t, _T) for t in s.techniques],
+    out.update(suivant=s.suivant, semes=list(s.semes), tenus=list(s.tenus), vise=list(s.vise), ouverts=[list(x) for x in s.ouverts], vues=[[k, v] for k, v in s.vues.items()], techniques=[_rang(t, _T) for t in s.techniques],
                facons=[_rang(f, _F) for lot in s.facons.values() for f in lot.values()], passees=[_rang(f, _F) for f in s.passees],
                specialites=[_rang(x, _S) for x in s.specialites.values()], refaits=[_rang(x, _R) for lot in s.refaits.values() for x in lot])
     return out
@@ -1214,6 +1252,7 @@ def de_json(d: dict | None) -> Savoir | None:
     s.apport = {l: x for l, x in s.apport.items() if existe(l)}
     s.suivant, s.semes, s.vues = int(d.get("suivant", 1)), list(d.get("semes", [])), {int(k): int(v) for k, v in d.get("vues", [])}
     s.tenus, s.vise = list(d.get("tenus", [])), tuple(tuple(x) if isinstance(x, list) else x for x in d.get("vise", ()))
+    s.ouverts = tuple(tuple(x) for x in d.get("ouverts", ()))
     s.techniques = [t for t in (_fiche(Technique, t_, x) for x in d.get("techniques", [])) if _connue(t)]
     s.passees = [f for f in (_fiche(Facon, f_, x) for x in d.get("passees", [])) if _connue(f)]
     s.specialites = {x.geste: x for x in (_fiche(Specialite, s_, x) for x in d.get("specialites", [])) if existe(x.geste)}

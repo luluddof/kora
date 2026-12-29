@@ -493,3 +493,39 @@ def test_une_idee_neuve_nourrit_l_arbre(jouee):
     assert events._void_idee(st, moi) == "" and events._said(st, inst, ("learn_boost", 0.3)) == f"vos gens apprennent {geste}"
     events._eff_learn_boost(st, inst, moi, None, 0.3)
     assert inst.data["savoir"] == geste and moi.progress[tid] >= 0.45 * tech.TECHS[tid].cost
+
+
+def test_ce_qui_s_ouvre_se_dit_pendant_un_an():
+    """« Fonder un village » disparaissait de « Ce qui approche » le jour ou il devenait possible, sans un mot (le quatrieme joueur neuf, 2026-12-29)."""
+    st, _t = _nomade_qui_seme()
+    t = st.tribes[1]
+    tid = next(k for k in arbre.OUVRIRA if k not in t.knowledge and (a := arbre_lu.ancien(st, 1, k)) is not None and a.ouvre)
+    assert all(h.marque != tid or not h.ouvert for h in arbre_lu.prochains(st, 1, 9))
+    t.savoir.ouverts = ((tid, arbre.date_de(st)),)
+    t.knowledge = t.knowledge | {tid}
+    arbre_lu._GARDE.clear()
+    h = arbre_lu.prochains(st, 1, 9)[0]
+    assert h.marque == tid and h.ouvert == arbre.an_de(st, arbre.date_de(st)) and h.monte
+    t.savoir.ouverts = ((tid, arbre.date_de(st) - arbre.AN),)
+    arbre_lu._GARDE.clear()
+    assert all(h.marque != tid for h in arbre_lu.prochains(st, 1, 9)), "un an plus tard, c'est connu"
+    arbre_lu._GARDE.clear()
+
+
+def test_une_barre_que_rien_ne_fera_monter_ne_se_montre_pas():
+    """« Le cuir » : 99 % trois ans de suite (le quatrieme joueur neuf). S'il suffit de mieux faire, la barre et le metier se calculent ; s'il faut
+    d'abord inventer autre chose, on le dit, sans barre."""
+    st, _t = _nomade_qui_seme()
+    s, vus = st.tribes[1].savoir, set()
+    for h in arbre_lu.horizon(st, 1, 30):
+        if h.manque.startswith(arbre_lu.DABORD):
+            vus.add("inventer")
+            assert not h.a and h.mene[0].startswith("encourager : ")
+        elif h.manque.startswith((arbre_lu.ENCORE, "savoir faire : ")):
+            vus.add("mieux")
+            assert arbre_lu.PROCHE <= h.a < 1.0 and "plus de gens" not in h.mene[0], "sa barre peut finir"
+    assert vus
+    gr = iv.grandeurs(s)
+    for k in gr:
+        for l, m in iv.pour_atteindre(s, k, 1.05 * gr[k]).items():
+            assert s.maitrise[l] < m <= iv.PLEIN + 1e-9, "il ne la tient pas encore, et il peut la tenir"

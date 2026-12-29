@@ -879,7 +879,7 @@ def compte(vue, chez: str = "chez vous") -> str:
     s = f"{francais.nombre(sum(1 for n in nees if n.etat != 'abandonnee'), 'invention')} en service"
     metiers = sum(1 for n in vue.noeuds.values() for g in n.refaits if g.trait == MAITRES and not g.copie)
     if metiers:
-        s += f"  ·  {francais.nombre(metiers, 'métier')} {'nés' if metiers > 1 else 'né'} {chez}"
+        s += f"  ·  {metiers} groupe{'s' if metiers > 1 else ''} de maîtres {chez}"  # « métier » dit deja les quatorze lignes (le quatrieme joueur neuf)
     return s
 
 
@@ -900,12 +900,12 @@ def compte_tout(vue) -> list:
     for g in sorted(metiers, key=lambda g: -g.n)[:3]:
         out.append((f"an {g.an} : {g.nom}", C.lin, "mini"))
     if len(metiers) > 3:
-        out.append((f"et {francais.nombre(len(metiers) - 3, 'autre métier')}", C.cendre, "mini"))
+        out.append((f"et {francais.nombre(len(metiers) - 3, 'autre groupe')} de maîtres", C.cendre, "mini"))
     return out
 
 
 MAITRES = "maitres"  # Refait.trait : une specialite (inventer.Specialite)
-LEGENDES = (("filiere", "vive", "une façon de faire"), ("moyen", "vive", "un nouveau moyen"), ("coche", "vive", "refaite, meilleure"), ("fanion", "vive", "un métier naît"), ("filiere", "abandonnee", "abandonnée"), ("croise", "", "une idée prise à un autre métier"))
+LEGENDES = (("filiere", "vive", "une façon de faire"), ("moyen", "vive", "un nouveau moyen"), ("coche", "vive", "refaite, meilleure"), ("fanion", "vive", "des maîtres apparaissent"), ("filiere", "abandonnee", "abandonnée"), ("croise", "", "une idée prise à un autre métier"))
 
 
 def _legende(surf, lay, vue, ox: int, oy: int) -> None:
@@ -955,7 +955,7 @@ def _haut(surf, lay, vue, ox: int, oy: int) -> list:
     f = theme.font("texte_gras")
     dit = next((s for s in dits if f.size(s)[0] <= fin - tx), dits[-1])  # a l'etroit, moins de choses, jamais une phrase coupee
     _ecrit(surf, "texte_gras", dit, C.os, tx, y + 1, fin - tx, bulles=bulles)
-    cw = _ecrit(surf, "mini", compte(vue, "en chemin" if eux else "chez vous"), C.cendre, tx, y + 22, fin - tx)
+    cw = _ecrit(surf, "mini", compte(vue, "chez eux" if eux else "chez vous"), C.cendre, tx, y + 22, fin - tx)
     if tout := compte_tout(vue):
         bulles.append(((tx, y + 22, cw, 18), tout))
     if lay["tab"] == "nombres":
@@ -1049,7 +1049,7 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     lot = jeu + [e for e in tous if e in vus[e.manque][:2]][: combien - len(jeu)]
     lot += [e for e in tous if e not in lot][: combien - len(lot)]
     _titre(surf, "Ce qui approche", 14, 9)
-    c1, c2, c3 = 14 + int(mid * 0.31), 14 + int(mid * 0.31) + 76, 14 + int(mid * 0.69)
+    c1, c2, c3 = 14 + int(mid * 0.29), 14 + int(mid * 0.29) + 92, 14 + int(mid * 0.70)
     if lot:
         _ecrit(surf, theme.font_file("sans", 14), "ce qui manque", C.cendre, c2, 9)
         _ecrit(surf, theme.font_file("sans", 14), "ce qui y mène", C.cendre, c3, 9)
@@ -1058,18 +1058,28 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     for i, e in enumerate(lot):
         y = 30 + i * pas
         nom = e.geste[:1].upper() + e.geste[1:]
-        _ecrit(surf, gras, nom, C.ocre_jaune if e.marque else C.os, 14, y, c1 - 24, bulles=out["bulles"])
+        _ecrit(surf, gras, nom, C.bon if e.ouvert else C.ocre_jaune if e.marque else C.os, 14, y, c1 - 24, bulles=out["bulles"])
+        if e.ouvert:
+            # C'est fait : la ligne reste un an, et dit ou aller (le quatrieme joueur neuf : la reussite effacait la ligne sans un mot).
+            _ecrit(surf, gras, "C'est ouvert", C.bon, c1, y, c2 + 20 - c1)
+            _ecrit(surf, mini, e.monte.split(" ; ")[0], C.lin, c2 + 24, y, mid - c2 - 32, bulles=out["bulles"])
+            out["bulles"].append(((10, y - 3, mid - 14, pas), [(nom, C.bon, "petit_gras"), (f"Ouvert l'an {e.ouvert}.", C.cendre, "petit"), *((x[:1].upper() + x[1:], C.lin, "petit") for x in e.monte.split(" ; ")[:3])]))
+            continue
         if e.a:
-            theme.bar(surf, (c1, y + 6, 62, 8), e.a, C.savoir)
-        manque = e.manque.replace("pas encore assez : ", "").replace("il faut : ", "")
-        _ecrit(surf, mini, manque[:1].upper() + manque[1:], C.alerte if not e.a else C.lin, c2, y, c3 - c2 - 12, bulles=out["bulles"])
+            theme.bar(surf, (c1, y + 6, 44, 8), e.a, C.savoir)
+            _ecrit(surf, mini, f"{round(100 * e.a)} %", C.lin, c1 + 50, y)
+        manque = e.manque.replace("il faut : ", "")
+        # « Faire encore mieux : Pêche en barque d... » (coupe) : le nom d'abord, quand la place manque.
+        court = f"{manque[len(arbre_lu.ENCORE):]}, encore mieux" if manque.startswith(arbre_lu.ENCORE) else manque
+        manque_dit = next((s for s in (manque, court) if mini.size(s)[0] <= c3 - c2 - 12), court)
+        _ecrit(surf, mini, manque_dit[:1].upper() + manque_dit[1:], C.alerte if not e.a and not manque.startswith(arbre_lu.DABORD) else C.lin, c2, y, c3 - c2 - 12, bulles=out["bulles"])
         # A l'etroit, la premiere chose a faire, sans sa parenthese : une phrase entiere (le reste est dans la bulle).
-        dits = (", ".join(e.mene), e.mene[0] if e.mene else "", e.mene[0].split(" (")[0] if e.mene else "")
+        dits = (", ".join(e.mene), e.mene[0] if e.mene else "", *((e.mene[0].split(" (")[0], e.mene[0].split(", et plus")[0]) if e.mene else ("",)))
         _ecrit(surf, mini, next((s for s in dits if mini.size(s)[0] <= mid - c3 - 8), dits[-1]), C.lin, c3, y, mid - c3 - 8, bulles=out["bulles"])
         if e.marque:
             out["liens"].append(((10, y - 3, mid - 14, pas), f"tech:{e.marque}"))
             out["bulles"].append(((10, y - 3, mid - 14, pas), [(nom, C.os, "petit_gras"), *((x[:1].upper() + x[1:], C.lin, "petit") for x in e.monte.split(" ; ")[:3]),
-                                                              (f"Il faut {manque} ({round(100 * e.a)} % du chemin)" if manque.startswith((arbre_lu.ENCORE, "savoir")) else f"Il faut encore : {manque}", C.cendre, "petit"), ("Clic : tout ce qu'il faut", C.braise, "mini")]))
+                                                              (f"Il faut {manque} ({round(100 * e.a)} % du chemin)" if manque.startswith((arbre_lu.ENCORE, arbre_lu.REPRENDRE, "savoir")) else f"Il faut encore : {manque}", C.cendre, "petit"), ("Clic : tout ce qu'il faut", C.braise, "mini")]))
             continue
         lignes = [(nom, C.os, "petit_gras"), (f"Servirait surtout à : {_petit(e.metier)}", C.lin, "petit"), (e.manque[:1].upper() + e.manque[1:] + (f" ({round(100 * e.a)} % du chemin)" if e.a else ""), C.lin, "petit"), (_y_mene(e), C.savoir, "petit")]
         if e.monte:
@@ -1084,7 +1094,7 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     if not autres:
         mot = "Aucun peuple que vous connaissez ne fait mieux que vous." if diplo.contacts_of(state, me) else "Vous ne connaissez encore aucun autre peuple."
         _ecrit(surf, mini, mot, C.cendre, x, 34, w - x - 14, bulles=out["bulles"])
-    for i, (qui, metier, eux, nous, mot, val, val_nous) in enumerate(autres):
+    for i, (qui, metier, eux, nous, mot, val, val_nous, tid) in enumerate(autres):
         y, titre = 30 + i * 44, f"{metier}, chez les {qui}"
         pw = 0
         if gras.size(titre)[0] + gras.size(val)[0] + mini.size(mot)[0] + 40 <= w - x:
@@ -1092,8 +1102,13 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
         pw += _ecrit(surf, gras, val, C.alerte, w - 14 - pw, y, droite=True)
         _ecrit(surf, gras, titre, C.os, x, y, w - x - 24 - pw, bulles=out["bulles"])
         nw = _ecrit(surf, mini, f"vous : {val_nous or 'rien'}", C.cendre, w - 14, y + 18, droite=True) + 14
-        ew = _ecrit(surf, mini, eux, C.lin, x, y + 18, (w - x - 14 - nw) * 0.56, bulles=out["bulles"])
+        # Le nombre est celui de tout le metier, pas de cette facon-la (« Filet de pêche +34 % », et sa fiche dit +2 % : le quatrieme joueur neuf).
+        ew = _ecrit(surf, mini, f"surtout {eux}", C.lin, x, y + 18, (w - x - 14 - nw) * 0.56, bulles=out["bulles"])
         _ecrit(surf, mini, f"vous : {nous}", C.cendre, x + ew + 14, y + 18, w - x - 28 - ew - nw, bulles=out["bulles"])
+        # Un clic ouvre leur arbre (il a clique deux fois, rien ne venait).
+        out["liens"].append(((x - 6, y - 2, w - x - 4, 40), f"arbre_de:{tid}:{i}"))  # le meme peuple peut avoir deux lignes : une place chacune
+        out["bulles"].append(((x - 6, y - 2, w - x - 4, 40), [(titre, C.os, "petit_gras"), (f"Tout ce qu'ils y font : {mot} {val} ; vous : {val_nous or 'rien'}.", C.lin, "mini"), (f"Surtout {eux}. Vous : {nous}.", C.lin, "mini"),
+                                                              ("Clic : voir leur arbre", C.braise, "mini")]))
 
 
 def _contraste(surf, state, vue, de: int, w: int, h: int, out: dict) -> None:
@@ -1166,7 +1181,7 @@ def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict, de: int | None =
     for g in [x for x in nd.refaits if x.trait == MAITRES][-1:] + [x for x in nd.refaits if x.trait != MAITRES][-1:]:
         if y + 20 > h - 24:
             break
-        tw = _ecrit(surf, mini, f"Un métier naît l'an {g.an} : " if g.trait == MAITRES else f"Meilleure l'an {g.an} : ", C.cendre, 14, y + 2)
+        tw = _ecrit(surf, mini, f"Des maîtres, l'an {g.an} : " if g.trait == MAITRES else f"Meilleure l'an {g.an} : ", C.cendre, 14, y + 2)
         gw = _ecrit(surf, gras, g.nom, C.os, 14 + tw, y + 2, a - 24 - tw)
         bul.append(((14, y + 2, tw + gw, 18), [("Ce qui l'a rendue meilleure", C.os, "petit_gras")] + [(f"an {x.an} : {x.nom}", C.lin, "mini") for x in nd.refaits[-8:]]))
         y += 20
@@ -1209,7 +1224,15 @@ def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict, de: int | None =
         _ecrit(surf, mini, "du métier s'en sert", C.lin, x + pw + 6, y, lw - pw - 80, bulles=bul)
         theme.bar(surf, (x + lw - 66, y + 6, 62, 8), nd.part, TRAIT["reine"])
         y += 20
-    if nd.effet:
+    if nd.etat == "abandonnee":
+        # « Prestige −0,4 », sur une chose que plus personne ne fait (le quatrieme joueur neuf) : elle ne change plus rien.
+        plus = next((m for e in nd.effet if e[1] > 0 and (m := _jeu(*e, vue))), "")
+        _ecrit(surf, mini, "Plus rien : vos gens l'ont laissée." if de is None else "Plus rien : ils l'ont laissée.", C.cendre, x, y, lw, bulles=bul)
+        y += 18
+        if plus:
+            _ecrit(surf, mini, f"Elle donnait : {plus}", C.cendre, x, y, lw, bulles=bul)
+            y += 18
+    elif nd.effet:
         for nom, pct in nd.effet[:3]:
             if nd.genre == "filiere" and nom == metier.nom and pct < 0:
                 # « La facon principale (57 %) : −1 % vivres des troupeaux » (le joueur neuf) : elle se compare aux autres, qui ont grandi depuis.
@@ -1294,7 +1317,7 @@ def _ancien(surf, vue, savoir, w: int, h: int, out: dict) -> None:
 def _reprise(nd) -> str:
     """Laissee, puis reprise : « reprise l'an 11 », « reprise 4 fois, la dernière l'an 33 »."""
     fois, an = len(nd.reprises), int(nd.reprises[-1][1])
-    mot = "reprise" if nd.quand > 0 else "repris"
+    mot = "reprise"
     return f"laissée l'an {int(nd.reprises[0][0])}, reprise l'an {an}" if fois == 1 and nd.quand > 0 else f"{mot} l'an {an}" if fois == 1 else f"{mot} {fois} fois, la dernière l'an {an}"
 
 
@@ -1305,7 +1328,7 @@ def bulle(vue, n: int) -> list:
     ne = "su au premier jour" if nd.quand <= 0 else f"an {nd.an}"
     etat = "presque personne ne s'en sert" if nd.etat == "essai" and nd.part < 0.005 else MOT_ETAT[nd.etat] + (f", {round(100 * nd.part)} % du métier" if nd.etat != "abandonnee" else f" l'an {int(nd.fin)}" if nd.fin else "")
     out = [(nd.nom, C.os, "petit_gras"), (f"{metier}  ·  {ne}  ·  {etat}", C.cendre, "mini"), (nd.dit[:1].upper() + nd.dit[1:], C.lin, "mini")]
-    if nd.effet:
+    if nd.effet and nd.etat != "abandonnee":
         out.append((_effets(nd.effet, vue), C.bon if nd.effet[0][1] > 0 else C.alerte, "mini"))
     if nd.reprises:
         out.insert(2, (francais.maj(_reprise(nd)), C.cendre, "mini"))
@@ -1347,8 +1370,8 @@ def bulle_metier(m, eux: bool = False) -> list:
         # « +57 %, surtout par un javelot : +9 % » : d'ou vient le reste ? (le joueur neuf)
         reste = m.combien - min(3, len(m.apports))
         autres = f"{reste} autre{'s' if reste > 1 else ''} invention{'s' if reste > 1 else ''}, et des" if reste > 0 else "des"
-        deja = " Et ce qu'ils savaient déjà avant cet arbre." if m.deja else ""
-        out.append((f"Le reste : {autres} gestes que {'leurs' if eux else 'vos'} gens font de mieux en mieux.{deja}", C.cendre, "mini"))
+        gestes = f"{autres} gestes que {'leurs' if eux else 'vos'} gens font de mieux en mieux"
+        out.append((f"Le reste : {gestes}{", et ce que l'on sait ici depuis longtemps" if m.deja else ""}.", C.cendre, "mini"))
     if m.pourquoi:
         out.append(("Ce qui y pousse : " + ", ".join(m.pourquoi[:3]), C.lin, "mini"))
     if m.fait:
@@ -1484,12 +1507,15 @@ def _allume(screen, lay, n: int, fort: bool, ex: int = 0, ey: int = 0) -> None:
     for _mot, _f, _col, _rc, la in noms:
         if la is not None:
             efface(la)
+    dessus = [] if fort else _noms_sous(screen, po, traits, dx, dy)
     for c, col, w in traits:
         ps = [(x + dx, y + dy) for x, y in c]
         if len(ps) == 2:
             pygame.draw.line(screen, col, *ps, w)
         else:
             _trait(screen, ps, col, w)
+    for image, ou in dessus:
+        screen.blit(image, ou)
     for mot, f, col, rc, _la in noms:
         efface(rc)
         _nom(screen, f, mot, col, rc[0] + dx, rc[1] + dy)
@@ -1500,6 +1526,23 @@ def _allume(screen, lay, n: int, fort: bool, ex: int = 0, ey: int = 0) -> None:
         ri = int(r) + (7 if k == n else 5)
         pygame.gfxdraw.aacircle(screen, x, y, ri, col)
         pygame.gfxdraw.aacircle(screen, x, y, ri - 1, col)
+
+
+def _noms_sous(screen, po, traits: list, dx: int, dy: int) -> list:
+    """LES NOMS QUE CES TRAITS TRAVERSENT, tels qu'ils sont a l'ecran : on les repose par-dessus. Au survol, « Champ engraissé par des bœufs » se lisait
+    barre, donc abandonne (le quatrieme joueur neuf, 2026-12-29)."""
+    vue, out = screen.get_clip(), []
+    segs = [((a[0] + dx, a[1] + dy), (b[0] + dx, b[1] + dy)) for c, _col, _w in traits for a, b in zip(c, c[1:])]
+    if not segs:
+        return []
+    haut, bas = min(min(a[1], b[1]) for a, b in segs), max(max(a[1], b[1]) for a, b in segs)
+    for x, y, w, h in po["noms"].values():
+        r = pygame.Rect(round(x + dx) - 2, round(y + dy) + 2, round(w) + 4, max(4, round(h) - 3))
+        if r.bottom < haut or r.top > bas or not r.colliderect(vue) or not any(r.clipline(a, b) for a, b in segs):
+            continue
+        r = r.clip(vue)
+        out.append((screen.subsurface(r).copy(), r.topleft))
+    return out
 
 
 def _coupe(rc, pts: list) -> bool:
@@ -1640,7 +1683,7 @@ def barre_bulle(state) -> list:
         return []
     rs = arbre_lu.resume(vue)
     metier = next(m.nom for m in vue.metiers if m.id == nd.metier)
-    out = [(f"Adoptée la dernière : {nd.nom}", C.os, "petit_gras"), (f"{metier}, an {nd.an}", C.cendre, "mini"),
+    out = [(f"Adoptée la dernière : {nd.nom}", C.os, "petit_gras"), (f"{metier}, née l'an {nd.an}", C.cendre, "mini"),
            ("Vos gens s'appliquent surtout à : " + ", ".join(f"{_petit(m.nom)} {round(100 * m.part)} %" for m in rs.surtout[:2]), C.lin, "mini")]
     bouge = [f"{_petit(m.nom)} +{d}" for m, d in rs.monte[:1]] + [f"{_petit(m.nom)} −{-d}" for m, d in rs.baisse[:1]]
     if bouge:
@@ -1655,7 +1698,10 @@ _ID = {us.nom: u for u, us in USAGES.items()}
 def _jeu(nom: str, pct: int, vue=None) -> str:
     """Ce que le jeu y gagne : « prestige par an +1 » (nom : celui du metier, comme Noeud.effet le garde)."""
     u = _ID[nom]
-    return arbre_lu.dans_le_jeu(u, pct, next((m.poids for m in vue.metiers if m.id == u), 1.0) if vue is not None else 1.0)
+    m = next((m for m in vue.metiers if m.id == u), None) if vue is not None else None
+    if m is not None and not m.effet and pct > 0:
+        return ""  # « récoltes +1 % », et la colonne de ce metier dit 0 : la part ne depasse pas le tout (le quatrieme joueur neuf)
+    return arbre_lu.dans_le_jeu(u, pct, m.poids if m is not None else 1.0)
 
 
 def _effets(lot: list, vue=None) -> str:

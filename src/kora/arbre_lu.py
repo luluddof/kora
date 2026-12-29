@@ -266,7 +266,7 @@ def _lire(state, tribe) -> Vue:
         x = arbre.progres(s, u)
         nom = noeuds[une[reine.n]].nom if reine is not None and reine.n in une else ""
         metiers.append(Metier(u, us.nom, s.direction.get(u, 0.0), s.avant.get(u, 0.0), [m for m, _v in sorted(pousse.get(u, {}).items(), key=lambda e: (-e[1], e[0]))], x, _effet_jeu(u, x, village=village),
-                              tribe.encourage == u, [], nom, reine.part if reine is not None else 0.0, ids, *tendance(s, c, u, village), arbre.soin(s.direction, u), arbre.ORDINAIRE[u], (_MOTS[u] if village else _AU_CAMP.get(u, _MOTS[u]))[1]))
+                              tribe.encourage == u, [], nom, reine.part if reine is not None else 0.0, ids, *tendance(s, c, u, village, arbre.date_de(state)), arbre.soin(s.direction, u), arbre.ORDINAIRE[u], (_MOTS[u] if village else _AU_CAMP.get(u, _MOTS[u]))[1]))
     for nd in noeuds.values():
         nd.parent = _ancetre(s, nd.parent, une)
         nd.vient = une.get(nd.vient, 0) if une.get(nd.vient, 0) not in (nd.parent, nd.n) else 0
@@ -416,13 +416,19 @@ def _pourquoi(metier: Metier, x, jeune: bool) -> list:
 # CE QUI A MONTE, CE QUI A BAISSE, ET POURQUOI (le joueur neuf : « mes nombres baissent sans un mot : aucune fleche, aucune raison »)
 # ----------------------------------------------------------------------------------------------------------------------
 
-_VIRAGE = {  # le penchant qui a le plus change : (il a baisse, il a monte)
-    "mobile": ("moins de marche", "plus de marche"), "guerre": ("moins de combats", "plus de combats"), "echange": ("moins d'échanges", "plus d'échanges"), "sacre": ("moins de rites", "plus de rites"),
-    "foule": ("moins de gens", "plus de gens"),
+_VIRAGE = {  # le penchant qui a le plus change : (il a baisse, il a monte). « Moins de marche » ne disait rien au quatrieme joueur neuf.
+    "mobile": ("vos gens vivent davantage sur place", "vos gens vivent davantage en marche"), "guerre": ("vos gens se battent moins", "vos gens se battent plus"),
+    "echange": ("vos gens échangent moins", "vos gens échangent plus"), "sacre": ("vos gens célèbrent moins de rites", "vos gens célèbrent plus de rites"), "foule": ("vous êtes moins nombreux", "vous êtes plus nombreux"),
 }
 
 
-def tendance(s, c, usage: str, village: bool = True) -> tuple:
+def _laisses(s, usage: str, depuis: int) -> str:
+    """Ce que ce metier a laisse depuis : « Séchoir sous la tente » (« des moyens se sont perdus » : lesquels ? le quatrieme joueur neuf)."""
+    lot = [(f.part, f.nom) for f in s.passees if f.usage == usage and f.fin >= depuis and f.nom] + [(0.1, t.nom) for t in s.techniques if t.usage == usage and t.morte >= max(1, depuis) and t.nom]
+    return max(lot)[1] if lot else ""
+
+
+def tendance(s, c, usage: str, village: bool = True, date: int = 0) -> tuple:
     """(-1, 0 ou 1 depuis le debut de l'annee, la valeur d'alors « +66 % », la cause en mots). On refait le compte en remettant UNE chose a la
     fois comme au debut de l'annee : la terre, le genre de vie, ce que les mains savaient ; ce qui reste vient des inventions."""
     h = s.hier
@@ -460,7 +466,8 @@ def tendance(s, c, usage: str, village: bool = True) -> tuple:
     else:
         r = iv.reine(s, usage)
         autre = r is not None and r.n != h["reines"].get(usage)
-        cause = f"{r.nom} remplace peu à peu ce que l'on faisait" if autre else "des moyens se sont perdus"
+        perdu = _laisses(s, usage, date - date % arbre.AN)
+        cause = f"{r.nom} remplace peu à peu ce que l'on faisait" if autre else f"vos gens ont laissé {perdu}" if perdu else "ce que l'on y faisait sert moins"
     return sens, hier, cause
 
 
@@ -479,6 +486,7 @@ class Horizon:
     chez: list  # les peuples connus qui savent le faire
     monte: str = ""  # ce qui fait avancer ce qui manque, en une phrase
     marque: str = ""  # ce que le JEU ouvrira (« Les accords commerciaux ») : l'ancien savoir qui le tient ; "" : un geste de l'arbre
+    ouvert: int = 0  # c'est fait : l'annee ou le jeu l'a ouvert (0 : pas encore)
 
 
 def horizon(state, tribe_id: int, combien: int = 5) -> list:
@@ -498,6 +506,7 @@ def _horizon(state, tribe, combien: int) -> list:
     connus = [state.tribes[t] for t in diplo.contacts_of(state, tribe.id) if t in state.tribes and state.tribes[t].savoir is not None]
     out = []
     for l, g in GESTES.items():
+        ou_vont: list = []
         if s.maitrise.get(l, 0.0) > 0.05 or not any(q in bouts for q in g.prend):
             continue
         dur = [(v - gr[k], k, v) for k, v in g.veut.items() if gr[k] < v]
@@ -520,14 +529,24 @@ def _horizon(state, tribe, combien: int) -> list:
             manque, a = f"pas encore assez : {noms.grandeur(k)}", max(0.0, min(0.99, gr[k] / v))
             if a < PROCHE:
                 continue
-            pas = [m for m, x in sorted(GESTES.items(), key=lambda e: -e[1].donne.get(k, 0.0)) if x.donne.get(k, 0.0) > gr[k] and iv.peut(s, c, gr, m) and any(q in bouts for q in x.prend)]
-            if not pas:
-                continue
-            # Le metier a encourager, et ce qui en naitra (le joueur neuf : « le filage, la roue : ces mots ne sont nulle part, je ne peux rien en faire »).
-            u = arbre.CHEZ_QUI.get(pas[0]) or max(USAGES, key=lambda u: USAGES[u].prend.get(GESTES[pas[0]].rend, 0.0) * c.direction.get(u, 0.0))
-            mene = [f"encourager : {_minuscule(USAGES[u].nom)} ({noms.geste(pas[0])})"]
-        metier = max(USAGES, key=lambda u: USAGES[u].prend.get(g.rend, 0.0) * c.direction.get(u, 0.0))
-        out.append((-(a if a else 0.55 + 0.1 * bool(chez)) - 0.25 * g.gain * iv.convient(l, c.vie), l, Horizon(noms.geste(l), USAGES[metier].nom, manque, a, mene, chez, monte)))
+            # LE CONSEIL SE CALCULE, comme pour ce que le jeu ouvre : MIEUX FAIRE ce que l'on fait deja, si cela suffit ; sinon il faut INVENTER autre chose
+            # d'abord, et la barre ne bougera pas d'ici la : on n'en montre pas (le quatrieme joueur neuf, 2026-12-29 : « Le cuir » a 99 % trois ans de suite).
+            u, fait, ans = arbre.chemin(state, tribe, s, {m: (x, x) for m, x in iv.pour_atteindre(s, k, v).items()})
+            if u and ans < math.inf:
+                deja = _chez_vous(state, tribe, [fait], metier=u)
+                manque, mene = f"{ENCORE}{deja}" if deja else f"savoir faire : {noms.geste(fait)}", [y_mener(u, ans)]
+            else:
+                pas = [m for m, x in sorted(GESTES.items(), key=lambda e: -e[1].donne.get(k, 0.0)) if x.donne.get(k, 0.0) >= v and iv.peut(s, c, gr, m) and s.maitrise.get(m, 0.0) <= 0.05]
+                pas = [(m, qui) for m in pas if (qui := iv.a_qui(s, c, m))]
+                if not pas:
+                    continue
+                m, qui = pas[0]
+                manque, a, mene = f"{DABORD}{noms.geste(m)}", 0.0, [f"encourager : {_minuscule(USAGES[qui[0][1]].nom)}"]
+        ou_vont = iv.a_qui(s, c, l)
+        if not ou_vont:
+            continue
+        metier = ou_vont[0][1]
+        out.append((-(a if a else 0.7 if manque.startswith(DABORD) else 0.55 + 0.1 * bool(chez)) - 0.25 * g.gain * iv.convient(l, c.vie), l, Horizon(noms.geste(l), USAGES[metier].nom, manque, a, mene, chez, monte)))
     out.sort(key=lambda e: e[:2])
     return [h for _v, _l, h in out[:combien]]
 
@@ -543,7 +562,12 @@ def prochains(state, tribe_id: int, combien: int = 2) -> list:
 
 def _prochains(state, tribe, combien: int) -> list:
     out = []
+    recent = {tid: date for tid, date in tribe.savoir.ouverts if arbre.date_de(state) - date < arbre.AN} if tribe.savoir is not None else {}
     for k, (tid, mot) in enumerate(arbre.OUVRIRA.items()):
+        if tid in recent and tid in tribe.knowledge and (a := ancien(state, tribe.id, tid)) is not None and a.ouvre:
+            # LA REUSSITE SE DIT LA OU L'ON REGARDAIT LA BARRE (le quatrieme joueur neuf : « Fonder un village disparait sans un mot »).
+            out.append((-1, -recent[tid], k, Horizon(mot, "", "", 1.0, [], [], a.ouvre, tid, arbre.an_de(state, recent[tid]))))
+            continue
         a = None if tid in tribe.knowledge else ancien(state, tribe.id, tid)
         if a is None or a.sait or not a.ouvre:
             continue
@@ -552,22 +576,24 @@ def _prochains(state, tribe, combien: int) -> list:
         vecu = [m for m, ok, _x in a.besoins[n:] if not ok]
         if mains < PROCHE or len(vecu) > 1:
             continue
-        g, (mot_manque, _ok, x) = next((g, b) for g, b in enumerate(a.besoins) if not b[1])
+        reste = [(g, b) for g, b in enumerate(a.besoins) if not b[1]]
+        g, (mot_manque, _ok, _x) = reste[0]
         if g < n:
-            deja = _chez_vous(state, tribe, [a.avance])
-            mot_manque = f"{ENCORE}{deja}" if deja else f"savoir faire : {noms.geste(a.avance)}"
-        out.append((bool(vecu), -mains, k, Horizon(mot, USAGES[a.metier].nom if a.metier else "", mot_manque, min(0.99, x), [y_mener(a.metier, a.ans)], [], a.ouvre, tid)))
+            deja = _chez_vous(state, tribe, [a.avance], metier=a.metier)
+            mot_manque = f"{ENCORE}{deja}" if deja else mot_manque if mot_manque.startswith(REPRENDRE) else f"savoir faire : {noms.geste(a.avance)}"
+        # LA BARRE EST CELLE DE CE QUI MANQUE LE PLUS (« Un camp de plus » : 96 %, puis 33 % le jour ou la deuxieme condition est sortie de l'ombre).
+        out.append((bool(vecu), -mains, k, Horizon(mot, USAGES[a.metier].nom if a.metier else "", mot_manque, min(0.99, *(b[2] for _g, b in reste)), [y_mener(a.metier, a.ans)], [], a.ouvre, tid)))
     out.sort(key=lambda e: e[:3])
     return [e[-1] for e in out[:combien]]
 
 
 def y_mener(metier: str, ans: float) -> str:
-    """Ce que le joueur peut faire pour ce qui manque, et dans combien de temps, si rien d'autre ne change (arbre.qui_y_mene ; 0 : cela depend d'autre chose)."""
+    """Ce que le joueur peut faire pour ce qui manque, et dans combien de temps, si rien d'autre ne change (arbre.chemin)."""
     if metier not in USAGES:
         return "cela se vit : aucun métier à encourager"
     nom = _minuscule(USAGES[metier].nom)
-    if ans == math.inf or not ans:
-        return f"encourager : {nom}" + ", et plus de gens" * bool(ans)
+    if ans == math.inf:
+        return f"encourager : {nom}, et plus de gens"
     return f"encourager : {nom} ({'quelques mois' if ans < 0.75 else 'un an environ' if ans < 1.5 else f'{round(ans)} ans environ'})"
 
 
@@ -575,7 +601,7 @@ MIEUX = 0.05  # l'avance d'un voisin dans un metier (en progres), a partir de la
 
 
 def ailleurs(state, tribe_id: int, combien: int = 4) -> list:
-    """CE QUE FONT LES AUTRES : [(peuple, metier, leur facon, la votre, ce que ca change, chez eux, chez vous)] : ou un peuple connu
+    """CE QUE FONT LES AUTRES : [(peuple, metier, leur facon, la votre, ce que ca change, chez eux, chez vous, son id)] : ou un peuple connu
     est le plus en avance sur vous. Les nombres sont ceux de la colonne de droite des arbres (« force au combat », « +69 % », « +22 % »)."""
     tribe = state.tribes.get(tribe_id)
     if tribe is None or tribe.savoir is None:
@@ -596,7 +622,7 @@ def ailleurs(state, tribe_id: int, combien: int = 4) -> list:
             nous = "la même façon, moins bien" if eux == nous or iv.plat(x.chaine) == iv.plat(y.chaine) else nous
             (mot, val), (_mot, val_nous) = (effet_en_deux(_effet_jeu(u, v, village=village)) for v in (la, ici))
             if val != val_nous:
-                out.append((ici - la, o.name, USAGES[u].nom, eux, nous, a_eux(mot), val, val_nous))
+                out.append((ici - la, o.name, USAGES[u].nom, eux, nous, a_eux(mot), val, val_nous, t))
     out.sort()
     vus, lot = set(), []
     for _v, *rang in out:
@@ -739,7 +765,7 @@ def derniere(vue: Vue) -> Noeud | None:
 
 # CE QUE VEUT UN OBJECTIF, dans les memes mots partout (le joueur neuf : « Savoir semer » a faire, quand l'arbre montre un champ des le premier
 # jour ; et sa page s'appelait « Les semailles, et le mur de pieux »).
-BUTS = {"semis": "Semer chaque année", "sedentarite": "Rester toute l'année au même endroit", "huttes": "Savoir camper"}
+BUTS = {"semis": "Semer chaque année", "sedentarite": "Savoir vivre sur place", "huttes": "Savoir camper"}
 
 
 @dataclass
@@ -754,7 +780,7 @@ class Ancien:
     besoins: list  # [(ce qu'il faut, fait ?, ou l'on en est de 0 a 1)] : des gestes, puis ce qu'il faut avoir vecu
     titre: str = ""  # ce que le jeu ouvre, en quelques mots (OUVRIRA), sinon le geste
     avance: str = ""  # le geste que ce metier fera avancer, le premier qui manque ("" : les mains savent tout, il reste a vivre)
-    ans: float = math.inf  # dans combien d'annees il y sera, si on l'encourage (inf : jamais avec si peu de mains ; 0 : il manque aussi autre chose)
+    ans: float = math.inf  # dans combien d'annees il fera assez bien ce geste-la, si on l'encourage (inf : jamais avec si peu de mains)
 
 
 def _gestes_mots(g) -> str:
@@ -763,15 +789,18 @@ def _gestes_mots(g) -> str:
 
 
 ENCORE = "faire encore mieux : "
+REPRENDRE = "reprendre : "  # ce peuple l'a fait, et l'a laisse
+DABORD = "inventer d'abord : "
 
 
-def _chez_vous(state, tribe, gestes, combien: int = 1) -> str:
+def _chez_vous(state, tribe, gestes, combien: int = 1, metier: str = "", laisses: bool = False) -> str:
     """LES INVENTIONS DE L'ARBRE qui font deja ces gestes (« Vivres séchés ») ; "" : aucune. Le jeu demandait « le séchage des vivres », « l'impôt »,
     « l'art de monter » a qui avait Vivres sechés, Impôt commun et Bergers a cheval sous les yeux : cinq fois « contradiction » dans le rapport du
-    troisieme joueur neuf (2026-12-29). Il le fait, pas encore assez bien : on le dit, avec le nom qu'il connait."""
+    troisieme joueur neuf (2026-12-29). Il le fait, pas encore assez bien : on le dit, avec le nom qu'il connait. metier : dans ce metier-la, s'il l'y
+    fait (« faire encore mieux : Troc sur parole, encourager : l'accord », et ce troc est sur la ligne de l'echange). laisses : ce qu'il a laisse."""
     vue = lire(state, tribe.id) if tribe.savoir is not None else None
-    lot = [vue.noeuds[n] for l in gestes if (n := _au_geste(state, tribe.id, vue, l))] if vue is not None else []
-    return " ou ".join(list(dict.fromkeys(nd.nom for nd in lot if nd.etat in ("reine", "vive")))[:combien])
+    lot = [vue.noeuds[n] for l in gestes if (n := _au_geste(state, tribe.id, vue, l, metier) or _au_geste(state, tribe.id, vue, l))] if vue is not None else []
+    return " ou ".join(list(dict.fromkeys(nd.nom for nd in lot if nd.etat in (("abandonnee",) if laisses else ("reine", "vive"))))[:combien])
 
 
 def ancien(state, tribe_id: int, tid: str) -> Ancien | None:
@@ -791,7 +820,9 @@ def ancien(state, tribe_id: int, tid: str) -> Ancien | None:
         rang = sorted(g, key=lambda l: (-ou[l], g.index(l)))
         a = 1.0 if s is not None and tid in s.tenus else a
         deja = _chez_vous(state, tribe, [l for l in rang if ou[l] >= 0.5 * a], 2) if 0.05 <= a < 1.0 else ""
-        out.append((f"{ENCORE}{deja}" if deja else _gestes_mots(rang[:3]), a >= 1.0, min(1.0, a)))
+        # « Savoir faire : le mur de pierre (32 %) », a qui en a eu pendant vingt-neuf ans (le quatrieme joueur neuf) : il l'a laisse.
+        jadis = _chez_vous(state, tribe, [l for l in rang if ou[l] >= 0.5 * a], 1, laisses=True) if 0.05 <= a < 1.0 and not deja else ""
+        out.append((f"{ENCORE}{deja}" if deja else f"{REPRENDRE}{jadis}" if jadis else _gestes_mots(rang[:3]), a >= 1.0, min(1.0, a)))
     aide = bool(learning._neighbors_know(state, tribe_id, tid))
     for cond in t.conds:
         a, b, mot = learning.cond_progress(state, tribe, cond, aide)
@@ -806,7 +837,7 @@ def ancien(state, tribe_id: int, tid: str) -> Ancien | None:
         if not ok and s is not None:
             metier, avance, ans = arbre.qui_y_mene(state, tribe, s, tid, g)
             avance = avance or max(g, key=lambda l: arbre.ou_en_est(s, tid, l, e))
-            metier, ans = metier or arbre.CHEZ_QUI[avance], 0.0 if sum(not fait for _m, fait, _x in out) > 1 and ans < math.inf else ans
+            metier = metier or arbre.CHEZ_QUI[avance]
             break
     return Ancien(t.name, geste, arbre.ouvre_mots(t, tribe), tid in tribe.knowledge, metier, out, arbre.OUVRIRA.get(tid) or geste, avance, ans)
 
@@ -840,10 +871,10 @@ def porteur(state, tribe_id: int, tid: str) -> int:
     return _au_geste(state, tribe_id, vue, arbre.tient(state.tribes[tribe_id].savoir, tid))
 
 
-def _au_geste(state, tribe_id: int, vue: Vue, l: str) -> int:
+def _au_geste(state, tribe_id: int, vue: Vue, l: str, metier: str = "") -> int:
     s = state.tribes[tribe_id].savoir
     rang = {"reine": 3, "vive": 2, "essai": 1, "abandonnee": 0}
-    lot = [x for x in s.techniques + s.passees + [f for d in s.facons.values() for f in d.values()] if x.n in vue.une and l in iv.plat(x.chaine)]
+    lot = [x for x in s.techniques + s.passees + [f for d in s.facons.values() for f in d.values()] if x.n in vue.une and l in iv.plat(x.chaine) and (not metier or x.usage == metier)]
     return vue.une[max(lot, key=lambda x: (iv.plat(x.chaine)[-1] == l, rang[vue.noeuds[vue.une[x.n]].etat], -x.n)).n] if lot else 0
 
 
@@ -873,7 +904,7 @@ def manque(state, tribe_id: int, tid: str) -> str:
             mieux = max(g, key=lambda l: (arbre.ou_en_est(tribe.savoir, tid, l, e), -g.index(l))) if tribe.savoir is not None else ""
             if x < 0.05 or not mieux:
                 return f"savoir faire : {_gestes_mots(g[:2])}"
-            return f"{dit if dit.startswith(ENCORE) else f'savoir faire : {noms.geste(mieux)}'} ({max(1, min(99, round(100 * x)))} %)"
+            return f"{dit if dit.startswith((ENCORE, REPRENDRE)) else f'savoir faire : {noms.geste(mieux)}'} ({max(1, min(99, round(100 * x)))} %)"
     reste = [dit for dit, fait, _x in a.besoins if not fait]
     return f"encore : {reste[0][:1].lower() + reste[0][1:]}" if reste else ""
 
