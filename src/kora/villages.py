@@ -641,7 +641,12 @@ def growth_causes(state, band) -> dict:
         weigh(f"stabilité {stability(state, site, band):.0f}", "la stabilité (sa bulle dit comment)", soft=soft / calm)
     helps = fixed / know.births
     if helps != 1.0:
-        weigh("savoirs, maison longue, stabilité" + (" (au plus)" if helps >= BIRTH_HELP else ""), fixed=know.births)
+        # Seulement ce qui y est (le joueur neuf, 2026-12-29 : « maison longue », et il n'en avait pas).
+        dits = [mot for mot, oui in (
+            ("vos inventions" if systems.fn("arbre.allume")(state) else "savoirs", know.growth * know.village_growth > 1.004),
+            ("maison longue", batiments.value(site, "maison_longue", "croissance", 1.0) > 1.0), ("village stable", calm > 1.0), ("serment des champs", oath_of(site) == "champs"),
+        ) if oui]
+        weigh((", ".join(dits) or "savoirs") + (" (au plus)" if helps >= BIRTH_HELP else ""), fixed=know.births)
     usual_mothers, usual_deaths = population.ordinary_rates()
     _kids, men, women, _elders = (population.counts(band)[k] for k in population.CLASSES)
     if population.WIVES * men < women:

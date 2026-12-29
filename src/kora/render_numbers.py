@@ -46,7 +46,7 @@ def draw(r, state, lay: dict, ui: dict | None) -> None:
     lx, ly, lw, _lh = page["left"]
     rx, ry, rw, _rh = page["right"]
     # --- la base ---------------------------------------------------------------
-    theme.title(screen, "La base des nombres", lx, ly, "h2", C.ocre_jaune)
+    theme.title(screen, "La base des nombres", lx, ly, "h2", C.ocre_jaune, 0)
     if not data["numbers"]:
         sub = f"{learning.il_faut(state, 'nombres', tid)} (âge des villages) pour choisir sa base."
     elif not data["base"]:
@@ -127,7 +127,7 @@ def draw(r, state, lay: dict, ui: dict | None) -> None:
         theme.text(screen, text, "mini", col, (tx, yy), cw - 70)
         yy += 17
     # --- les operations --------------------------------------------------------
-    theme.title(screen, "Les opérations de la civilisation", rx, ry, "h2", C.ocre_jaune)
+    theme.title(screen, "Les opérations de la civilisation", rx, ry, "h2", C.ocre_jaune, 0)
     known = sum(1 for o in data["ops"] if o["state"] == "connue")
     theme.text(screen, f"{known} sur {len(data['ops'])} connues · les calculateurs trouvent les suivantes", "mini", C.cendre, (rx, ry + 30), rw)
     for op in data["ops"]:

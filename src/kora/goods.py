@@ -303,8 +303,8 @@ def wild_source(state, site, cid: str) -> str:
 
 def absent_text(cid: str) -> str:
     if cid in CRAFTS and any(r in FAR_RES for r in CRAFTS[cid].res):
-        far = max(FAR_RES[r] for r in CRAFTS[cid].res if r in FAR_RES)
-        return f"Pas de filon d'argent à moins de {far} lieues du village"
+        far, res = max((FAR_RES[r], r) for r in CRAFTS[cid].res if r in FAR_RES)
+        return f"Pas {de(LABELS.get(res, res))} à moins de {far} lieues du village"
     return f"Pas {de(res_label(cid))} dans les terres du village"
 
 

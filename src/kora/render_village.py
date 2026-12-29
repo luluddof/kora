@@ -938,7 +938,7 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
     occ = villages.occupation_lines(state, band)
     rows = [
         ((occ[0] if occ else f"{busy} aux métiers"), SOFT),
-        (f"Récolte rentrée : x{hands:.2f}".replace(".", ",") + ("" if hands >= 1 else " (il manque des bras)"), SOFT if hands >= 1 else WARN),
+        ("Assez de bras pour toute la moisson" if hands >= 1 else f"Moisson rentrée à {100 * hands:.0f} % : il manque des bras", SOFT if hands >= 1 else WARN),
         (f"Collecte du village : x{goods.forage_mult(site, band):.2f} (les gens de métier chassent moins)".replace(".", ","), SOFT),
     ]
     for text, color in rows:
@@ -996,7 +996,7 @@ def _draw_lands(r, state, site, band, lay) -> None:
     step, left = villages.next_step(state, site)
     rows = [
         (f"{len(fields)} champ{'s' if len(fields) > 1 else ''} semé{'s' if len(fields) > 1 else ''} (1 pour {villages.FIELD_WORKERS} habitants) · {good} bonnes terres", INK),
-        (f"Sol des champs : {100 * soil:.0f} % (la jachère le refait)", GOOD if soil >= 0.7 else WARN if soil < 0.45 else SOFT),
+        (f"Sol des champs : {100 * soil:.0f} %" + (" (laisser reposer la terre le refait)" if soil < 0.95 else ""), GOOD if soil >= 0.7 else WARN if soil < 0.45 else SOFT),
         (f"Semences au grenier : {site.data.seed:.0f}", SOFT),
         (f"Prochaine étape : {step} (dans environ {left} sem.)", SOFT),
     ]
@@ -1224,8 +1224,8 @@ def _draw_warriors(r, state, site, band, armies, lay, ui, mx, my) -> None:
     tribe = state.tribes[band.tribe_id]
     _section(r, x, y, w, f"GUERRIERS  ·  troupes {troupes.companies_of(state, site)}/{troupes.army_cap(state, site)}")
     text = "La milice : chacun se bat comme il vit (on ne choisit pas). Une levée prend la même part de chacun."
-    if armes := arbre_lu.armes(state, band.tribe_id):  # l'arbre pousse tout seul : ce que ces hommes ont en main
-        text = f"Leurs armes, aujourd'hui : {armes}."
+    if arme := arbre_lu.arme(state, band.tribe_id):  # l'arbre pousse tout seul : ce que ces hommes ont de mieux
+        text = f"Leur meilleure arme : {arme}."
     yy = y + 22
     yy += 15 * len(theme.lines(screen, text, r.tiny, SOFT, (x, yy), w, 2, 15))
     # La milice du village : les levables de chaque categorie.
