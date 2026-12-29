@@ -2208,6 +2208,21 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
     - l'alerte « le mal des betes » disparait apres un rechargement ;
     - « ventes (max 62) » passe sous les barres du graphique ;
     - « Pas de poisson dans les terres du village », et la peche compte encore.
+    Trouves le meme jour par le TROISIEME joueur neuf (de l'an 12 a l'an 27) :
+    - un clic entre deux avis, a gauche, passe a la carte : il a donne un ordre de
+      marche au chef et leve le camp en pleine famine (la liste avait bouge juste
+      avant le clic) ;
+    - le clic droit avec une bande campee affiche « 2 sem. » et rien ne part : il
+      faut « Lever le camp [C] », et aucun message ne le dit ;
+    - « Le clan d'Armae part ce mois-ci » : un an apres il est la, et son
+      attachement est passe de 37 a 65 ;
+    - le village propose « 3 Archers » a qui n'a pas encore l'arc ;
+    - Peuples : « +60 Amis » en tete, et les deux lignes dessous font +23 et +18 ;
+      un chef « Guerrier », un peuple « Paisible », sans un mot pour l'expliquer ;
+    - la legende des ressources reste ouverte sous l'ecran Peuples ;
+    - vitesse 5 : 155 semaines en 45 s au debut, 32 semaines en 32 s vers l'an 24
+      (PC charge ce soir-la : a remesurer au calme) ;
+    - personne rencontre en treize ans de jeu.
     Vu bon : la touche « ca cloche » de bout en bout, le tutoriel, la carte qui
     suit la souris, les Decisions, la fiche de fondation, l'ecran des bonus.
   Refuse (ne pas le reproposer sans raison neuve) :

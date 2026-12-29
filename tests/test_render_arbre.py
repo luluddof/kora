@@ -190,8 +190,8 @@ def test_des_efforts_pas_des_mains(agee, pose, textes):
     assert "À quoi vos gens s'appliquent" in dits and "la part des efforts" in dits and any(s.startswith("Vos gens s'appliquent surtout à : ") for s in dits)
     m = dataclasses.replace(arbre_lu.lire(agee, 1).metiers[2], part=0.15, avant=0.12, soin=1.35, ordinaire=0.06)
     lignes = [t for t, *_ in render_arbre.bulle_metier(m)]
-    assert lignes[1] == "15 % de vos efforts (un peuple ordinaire : 6 %) : ce métier rend plus" and lignes[2] == "C'était 12 % au début de l'année."
-    assert render_arbre.bulle_metier(dataclasses.replace(m, soin=0.8), eux=True)[1][0].endswith("de leurs efforts (un peuple ordinaire : 6 %) : ce métier rend moins")
+    assert lignes[1] == "15 % de vos efforts (un peuple ordinaire : 6 %) : ce métier rend plus que chez lui" and lignes[2] == "C'était 12 % au début de l'année."
+    assert render_arbre.bulle_metier(dataclasses.replace(m, soin=0.8), eux=True)[1][0].endswith("de leurs efforts (un peuple ordinaire : 6 %) : ce métier rend moins que chez lui")
     assert render_arbre.bulle_metier(dataclasses.replace(m, soin=1.03))[1][0] == "15 % de vos efforts"
     assert not any("mains" in t for x in (m, dataclasses.replace(m, encourage=True)) for t, *_ in render_arbre.bulle_feu(x) + render_arbre.bulle_metier(x))
 
@@ -223,6 +223,22 @@ def test_la_facon_principale_a_toujours_un_nom(agee, pose):
         assert nd.etat != "reine" or nd.genre != "filiere" or nd.n in noms, (nd.metier, nd.nom)
 
 
+def test_son_point_sorti_a_gauche_la_facon_principale_garde_son_nom(agee, pose):
+    """Le troisieme joueur neuf (2026-12-29) : « la ligne principale n'a plus de nom », douze ans apres son invention. Ou que l'on glisse."""
+    _r, lay = pose(agee)
+    mo, (cx, cy, z) = lay["world"], lay["cam"]
+    noms = render_arbre._pose(mo, z)["noms"]
+    for k in range(9):
+        ox = k / 8 * max(0.0, mo["size"][0] - lay["view"][2] / z)
+        la = {**lay, "cam": (ox, cy, z)}
+        coins = render_arbre.epingles(la)
+        for n, nd in mo["noeuds"].items():
+            if nd.etat == "reine" and nd.genre == "filiere" and mo["places"][n][0] < ox:
+                assert n in coins or n in noms and noms[n][0] >= ox * z - 1, (nd.nom, ox)
+        rects = list(coins.values())
+        assert not any(render_arbre._touche(a, b) for i, a in enumerate(rects) for b in rects[i + 1:])
+
+
 @pytest.mark.parametrize("taille", [(1536, 864), (1280, 720)], ids=lambda t: f"{t[0]}x{t[1]}")
 def test_un_nom_touche_son_point_et_un_point_sans_nom_est_un_grain(agee, pose, taille):
     """Le joueur neuf (2026-12-29) : « beaucoup de points sans nom, noms poses loin de leur point ou a cheval sur deux lignes »."""
@@ -236,6 +252,7 @@ def test_un_nom_touche_son_point_et_un_point_sans_nom_est_un_grain(agee, pose, t
             continue
         reine = lot[n].etat == "reine" and lot[n].genre == "filiere"
         assert (n in po["muets"]) == (n not in po["noms"] and not reine)
+        reine = reine or lot[n].genre == "filiere" and lot[n] == arbre_lu.derniere(mo["vue"])  # la derniere invention aussi se nomme, plus loin sur sa branche s'il le faut
         if n in po["muets"]:
             assert r < min(nommes), "un point sans nom est plus petit que tout point nomme"
         elif n in po["noms"]:

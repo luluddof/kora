@@ -21,14 +21,86 @@ def jouee():
     return _partie(1)
 
 
-def test_le_metier_a_encourager_est_celui_que_l_on_attend():
-    """« Fonder un village : mieux connaitre les semailles... encourager les troupeaux » (joue dans l'exe, 2026-12-29)."""
-    s = iv.Savoir(direction={"cultiver": 0.05, "elever": 0.10, "croire": 0.06, "batir": 0.03})
-    s.techniques = [iv.Technique(1, "cultiver", ("*sol", "semer"), part=1.0), iv.Technique(2, "elever", ("*sol", "semer", "affourager"), part=1.0)]
-    assert arbre_lu._ou_il_se_fait(s, "semer") == "cultiver" and arbre_lu._ou_il_se_fait(s, "semer", "elever") == "elever"
-    s.techniques.pop(0)
-    assert arbre_lu._ou_il_se_fait(s, "semer") == "elever", "les champs ne le font pas encore : le métier qui le fait"
-    assert arbre_lu._ou_il_se_fait(s, "tente") == ""
+def _nomade_qui_seme():
+    """Un peuple qui seme un peu et seche ses vivres, a qui il manque de quoi fonder un village."""
+    st = _partie(3)
+    t = st.tribes[1]
+    s = iv.copie(t.savoir)
+    s.semes = [k for k in arbre.MARQUES if k != "sedentarite"][:8]
+    s.techniques = [x for x in s.techniques if x.usage != "cultiver"] + [iv.Technique(9001, "cultiver", ("*sol", "semer"), part=0.5), iv.Technique(9002, "cultiver", ("*sol", "semer", "fumer_terre"), part=0.5)]
+    s.maitrise.update({"semer": 0.8 * arbre.besoin(s, "sedentarite"), "tente": 5.0})
+    s.maitrise.pop("secher", None), s.maitrise.pop("enfouir", None)
+    t.savoir = s
+    return st, t
+
+
+def test_ce_que_l_on_encourage_ne_recule_plus():
+    """Trois ans a suivre le conseil de l'ecran, et « Fonder un village » reculait de 84 a 78 % : d'autres savoirs relevaient la barre plus vite que
+    les mains n'apprenaient (le troisieme joueur neuf, 2026-12-29)."""
+    st, t = _nomade_qui_seme()
+    s = t.savoir
+    avant = arbre.ou_en_est(s, "sedentarite", "semer", arbre.elan_de(s))
+    arbre._tenir_la_barre(s, "cultiver")
+    s.semes = s.semes + ["roue", "cite", "steppe"]
+    assert arbre.ou_en_est(s, "sedentarite", "semer", arbre.elan_de(s)) == avant, "trois savoirs de plus : la barre de ce que l'on encourage reste"
+    s.vise = ()
+    assert arbre.ou_en_est(s, "sedentarite", "semer", arbre.elan_de(s)) < avant - 0.05, "sans encourager, elle monte comme les autres"
+    # Et ce que l'on encourage ne s'oublie pas, le temps que les mains arrivent.
+    c = arbre.contexte(st, t)._replace(direction={u: 0.0 for u in arbre.USAGES})
+    s.vise, x = ("cultiver", 16, ()), s.maitrise["semer"]
+    iv.pratiquer(s, c)
+    assert s.maitrise["semer"] == x
+    s.vise = ()
+    iv.pratiquer(s, c)
+    assert s.maitrise["semer"] < x
+
+
+def test_changer_de_facon_ne_fait_pas_reculer_ce_que_l_on_encourage():
+    """Ses gens passaient de l'impot a une facon plus neuve de s'accorder : ce que le chef encourageait tombait de 86 a 57 % en une saison."""
+    st, t = _nomade_qui_seme()
+    s = t.savoir
+    s.semes = [k for k in arbre.MARQUES if k != "sedentarite"][:18]  # assez de savoirs pour que la barre ait monte
+    s.techniques[-2].part, s.techniques[-1].part = 1.0, 0.0  # tous sement, comme leurs parents
+    arbre._tenir_la_barre(s, "cultiver")
+    avant = arbre.ou_en_est(s, "sedentarite", "semer", arbre.elan_de(s))
+    s.techniques[-2].part, s.techniques[-1].part = 0.2, 0.8  # la terre engraissee les gagne : « semer » n'est plus le dernier geste
+    arbre._tenir_la_barre(s, "cultiver")
+    assert arbre.ou_en_est(s, "sedentarite", "semer", arbre.elan_de(s)) == avant
+    relu = iv.de_json(iv.en_json(s))
+    assert relu.vise == s.vise and "semer" in relu.vise[2], "la partie rechargée dit pareil"
+    arbre._tenir_la_barre(s, "")
+    assert arbre.ou_en_est(s, "sedentarite", "semer", arbre.elan_de(s)) < avant
+
+
+def test_le_conseil_se_calcule_et_se_tient():
+    """L'ecran disait « encourager les champs », et c'etaient les reserves qui menaient au village. Le conseil suit la regle du jeu : le suivre y mene,
+    dans le temps annonce."""
+    st, t = _nomade_qui_seme()
+    u, l, ans = arbre.qui_y_mene(st, t, t.savoir, "sedentarite", arbre._GROUPES["sedentarite"][0])
+    assert (u, l) == ("cultiver", "semer") and 0.0 < ans < arbre.LOIN_DEVANT, (u, l, ans)
+    t.encourage = u
+    fait = 0
+    while "sedentarite" not in t.savoir.tenus and not arbre.sait_faire(t.savoir, "sedentarite") and fait < 2 * ans * arbre.AN + arbre.AN:
+        s = iv.copie(t.savoir)
+        vise = arbre.direction_de(st, t)
+        s.direction = {k: (1 - arbre.HABITUDE) * s.direction.get(k, vise[k]) + arbre.HABITUDE * vise[k] for k in arbre.USAGES}
+        arbre._tenir_la_barre(s, u)
+        iv.pratiquer(s, arbre.contexte(st, t, s.direction))
+        t.savoir = s
+        fait += 1
+    assert arbre.sait_faire(t.savoir, "sedentarite") and abs(fait / arbre.AN - ans) < 0.25 + 0.25 * ans, (fait / arbre.AN, ans)
+    # Personne ne fait ces gestes : aucun metier n'y mene encore.
+    assert arbre.qui_y_mene(st, t, t.savoir, "sedentarite", ("parquer",))[0] == ""
+
+
+def test_ce_que_l_arbre_montre_se_demande_par_son_nom():
+    """Le jeu demandait « les semailles » a qui avait un champ sous les yeux (le troisieme joueur neuf : cinq « contradictions »)."""
+    st, t = _nomade_qui_seme()
+    a = arbre_lu.ancien(st, 1, "sedentarite")
+    mot, fait, part = a.besoins[0]
+    assert not fait and mot.startswith(arbre_lu.ENCORE) and 0.7 < part < 1.0, a.besoins
+    assert arbre_lu.manque(st, 1, "sedentarite").startswith(arbre_lu.ENCORE)
+    assert "il faut" not in mot and "les semailles" not in mot, mot
 
 
 def test_eteint_rien_ne_change():
@@ -227,7 +299,7 @@ def test_il_faut_dit_ou_l_on_en_est(jouee):
     """Une croix rouge sur un geste que l'arbre montrait deja : le texte dit combien il en manque, ou ce qu'il reste a vivre."""
     moi = jouee.tribes[1]
     dits = {k: arbre_lu.manque(jouee, 1, k) for k in arbre.MARQUES if k not in moi.knowledge}
-    assert dits and all(d.startswith(("savoir faire", "mieux savoir faire", "encore")) or not d for d in dits.values()), dits
+    assert dits and all(d.startswith(("savoir faire", "faire encore mieux", "encore")) or not d for d in dits.values()), dits
     anciens = {tech.TECHS[k].name for k in arbre.MARQUES}
     for k, d in dits.items():
         assert tech.TECHS[k].name not in d or tech.TECHS[k].name in {arbre_lu.noms.geste(l) for g in arbre._GROUPES[k] for l in g}, (k, d)
@@ -406,7 +478,7 @@ def test_ce_que_tout_le_monde_fait_ouvre_ce_qui_en_depend(jouee):
     s.techniques = [iv.Technique(9001, "accorder", ("*voix", "jurer", "part_due"), 0, 1, "geste", part=0.63)]
     assert arbre.sait_faire(s, "chefferie")
     s.techniques[0].part = 0.3  # quelques-uns seulement : il faut mieux le savoir
-    assert not arbre.sait_faire(s, "chefferie") and arbre.ou_en_est(s, "chefferie", "part_due", arbre.de_chaque_jour(s)) < 0.8
+    assert not arbre.sait_faire(s, "chefferie") and arbre.ou_en_est(s, "chefferie", "part_due", arbre.elan_de(s)) < 0.8
 
 
 def test_une_idee_neuve_nourrit_l_arbre(jouee):

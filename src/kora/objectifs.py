@@ -142,7 +142,7 @@ def _tech_detail(state, tribe, tid: str) -> list[tuple[str, bool]]:
         # L'arbre pousse tout seul : les gestes qui le donnent, ou l'on en est.
         savoir = arbre_lu.ancien(state, tribe.id, tid)
         # Un geste dit ou l'on en est (jamais « 100 % » de ce qui manque encore) ; le vecu (« 1 hiver traverse : 0 sur 1 ») le dit deja.
-        return [(mot if " : " in mot else mot[:1].upper() + mot[1:] + " : connu" if ok else f"À mieux connaître : {mot} ({min(99, round(100 * a))} %)", ok) for mot, ok, a in savoir.besoins] if savoir is not None else []
+        return [(mot if " : " in mot else mot[:1].upper() + mot[1:] + " : connu" if ok else f"{mot[:1].upper() + mot[1:] if ' : ' in mot else f'À apprendre : {mot}'} ({min(99, round(100 * a))} %)", ok) for mot, ok, a in savoir.besoins] if savoir is not None else []
     status = learning.status(state, tribe.id, tid)
     if status == "en_cours":
         weeks = learning.weeks_left(state, tribe.id, tid)

@@ -19,6 +19,7 @@ import math
 import random
 import re
 from dataclasses import replace
+from typing import NamedTuple
 
 from src.kora import approach, batiments, chiefs, diplo, goods, guerre, learning, noms, systems, tech, turning, villages
 from src.kora import inventer as iv
@@ -30,7 +31,9 @@ from src.kora.places import band_of, site_of
 PAS = 2  # semaines entre deux pas d'un peuple
 AN = 52 // PAS
 MEMOIRE = 52  # semaines ou l'on se sert encore de ce qu'une terre donnait
-ENCOURAGE = 1.7  # ce que vaut un metier encourage (les autres y perdent d'autant : les mains sont les memes)
+# Ce que vaut un metier encourage (les autres y perdent d'autant : les mains sont les memes), et ce qui s'y ajoute : un petit metier (5 % des
+# efforts) n'en recevait que 9 %, et trois ans de champs encourages ne menaient a aucun village (le joueur neuf, 2026-12-29).
+ENCOURAGE, ENCOURAGE_PLUS = 1.7, 0.04
 ALLURE = 0.8  # la vitesse de l'histoire (1 : celle des mesures de tools/essai_universel.py)
 HABITUDE = 0.10  # combien vite les habitudes suivent la vie
 
@@ -199,15 +202,16 @@ def _pres(tribe) -> set:
     return {k[4:] for k in tribe.practice if k.startswith("res:")}
 
 
-def direction_de(state, tribe) -> dict:
-    """{usage: la part des mains} ; ce que la vie demande maintenant (les habitudes suivent : HABITUDE)."""
+def direction_de(state, tribe, encourage: str | None = None) -> dict:
+    """{usage: la part des mains} ; ce que la vie demande maintenant (les habitudes suivent : HABITUDE). encourage : et si le chef encourageait celui-la ?"""
+    vise = tribe.encourage if encourage is None else encourage
     d = dict(FOND)
     if "rive" in pays_de(state, tribe):
         d["pecher"] = 0.02
     for u, x, _pourquoi in situation(state, tribe):
         d[u] += x
-    if tribe.encourage in d and d[tribe.encourage] > 0:
-        d[tribe.encourage] = d[tribe.encourage] * ENCOURAGE + 0.02
+    if d.get(vise, 0.0) > 0:
+        d[vise] = d[vise] * ENCOURAGE + ENCOURAGE_PLUS
     t = sum(d.values())
     return {u: d[u] / t for u in USAGES}
 
@@ -362,31 +366,108 @@ CHAQUE_JOUR = 0.6  # la part d'un metier qui fait ainsi : tout le monde ou presq
 VITE = 0.7  # ce que vaut le frein pour un geste de chaque jour (1 : comme les autres ; 0 : il n'attend rien, et l'an 17 avait 28 savoirs au lieu de 17)
 
 
-def besoin(s: iv.Savoir, tid: str) -> float:
-    """La maitrise qu'il faut dans chaque geste pour porter cette marque : plus un peuple en porte, plus la suivante demande de metier."""
-    n = len(s.semes)
+def besoin(s: iv.Savoir, tid: str, n: int | None = None) -> float:
+    """La maitrise qu'il faut dans chaque geste pour porter cette marque : plus un peuple en porte (n), plus la suivante demande de metier."""
+    n = len(s.semes) if n is None else n
     return MARQUES[tid][1] * (1.0 + FREIN * max(0, min(n, MURS) - LIBRES) + FREIN_MUR * max(0, n - MURS))
 
 
-def de_chaque_jour(s: iv.Savoir) -> set:
-    """Les gestes par lesquels presque tout un metier finit son travail : le peuple en vit."""
-    return {iv.plat(t.chaine)[-1] for t in s.techniques if not t.morte and t.part >= CHAQUE_JOUR}
+class Elan(NamedTuple):
+    """Les gestes qui attendent moins que les autres pour porter une marque."""
+
+    jours: frozenset  # CE QUE TOUT LE MONDE FAIT CHAQUE JOUR : l'impot etait la facon principale de s'accorder, et la maison du conseil disait encore « il faut savoir faire l'impot »
+    vises: frozenset  # CE QUE LE CHEF ENCOURAGE : sa barre reste ou elle etait ce jour-la
 
 
-def ou_en_est(s: iv.Savoir, tid: str, geste: str, jours: set) -> float:
-    """Ce geste, assez bien fait pour cette marque ? (1 : oui.) CE QUE TOUT LE MONDE FAIT CHAQUE JOUR attend moins : l'impot etait la facon
-    principale de s'accorder, et la maison du conseil disait encore « il faut savoir faire l'impot » (le joueur neuf, 2026-12-29)."""
-    barre, faut = MARQUES[tid][1], besoin(s, tid)
-    return s.maitrise.get(geste, 0.0) / (barre * (faut / barre) ** VITE if geste in jours else faut)
+def elan_de(s: iv.Savoir) -> Elan:
+    jours = {iv.plat(t.chaine)[-1] for t in s.techniques if not t.morte and t.part >= CHAQUE_JOUR}
+    if not s.vise:
+        return Elan(frozenset(jours), frozenset())
+    metier, _n, tenus = s.vise
+    return Elan(frozenset(jours.union(tenus)), frozenset(iv.gestes_du_metier(s, metier)))
 
 
-def sait_faire(s: iv.Savoir, tid: str, jours: set | None = None) -> bool:
+def _tenir_la_barre(s: iv.Savoir, metier: str) -> None:
+    """CE QUE L'ON ENCOURAGE GARDE SA BARRE : le nombre de savoirs de ce jour-la, et les gestes que tous y ont faits chaque jour depuis (quand les gens
+    passaient de l'impot a une facon plus neuve de s'accorder, « Les accords commerciaux » tombait de 86 a 57 % en une saison)."""
+    if not metier:
+        s.vise = ()
+        return
+    if not s.vise or s.vise[0] != metier:
+        s.vise = (metier, len(s.semes), ())
+    e = elan_de(s)
+    s.vise = (*s.vise[:2], tuple(sorted(e.jours & e.vises | set(s.vise[2]))))
+
+
+def il_faut(s: iv.Savoir, tid: str, geste: str, e: Elan) -> float:
+    """La maitrise de ce geste qui suffit a cette marque. LA BARRE DE CE QUE L'ON ENCOURAGE NE MONTE PLUS (2026-12-29, le troisieme joueur neuf : trois
+    ans a suivre le conseil de l'ecran, et « Fonder un village » reculait de 84 a 78 %, parce que d'autres savoirs etaient venus entre-temps)."""
+    barre, faut = MARQUES[tid][1], besoin(s, tid, min(s.vise[1], len(s.semes)) if geste in e.vises else None)
+    return barre * (faut / barre) ** VITE if geste in e.jours else faut
+
+
+def ou_en_est(s: iv.Savoir, tid: str, geste: str, e: Elan) -> float:
+    """Ce geste, assez bien fait pour cette marque ? (1 : oui.)"""
+    return s.maitrise.get(geste, 0.0) / il_faut(s, tid, geste, e)
+
+
+def sait_faire(s: iv.Savoir, tid: str, e: Elan | None = None) -> bool:
     """Ses mains en tiennent tous les gestes. Une fois tenus, ils le restent (Savoir.tenus) : le besoin monte avec le nombre de savoirs, et le
     joueur neuf voyait « Les semailles : fait » devenir « 99 % » vingt-huit semaines apres."""
     if tid in s.tenus:
         return True
-    jours = de_chaque_jour(s) if jours is None else jours
-    return all(any(ou_en_est(s, tid, l, jours) >= 1.0 for l in g) for g in _GROUPES[tid])
+    e = elan_de(s) if e is None else e
+    return all(any(ou_en_est(s, tid, l, e) >= 1.0 for l in g) for g in _GROUPES[tid])
+
+
+LOIN_DEVANT = 12  # annees : au-dela, le conseil ne donne plus de date
+
+
+def qui_y_mene(state, tribe, s: iv.Savoir, tid: str, groupe) -> tuple:
+    """(le metier a encourager, le geste qu'il fera avancer, dans combien d'annees : inf, jamais avec si peu de mains) pour ce qui manque a cette marque.
+    LE CONSEIL SE CALCULE par la regle du jeu, il ne se devine pas : pour fonder un village, l'ecran disait « encourager les champs », et c'etaient
+    les reserves qui y menaient (le troisieme joueur neuf, 2026-12-29 : 78 a 94 % en quatorze mois). ("", "", inf) : personne ne fait ces gestes."""
+    c, e, lot = contexte(state, tribe), elan_de(s), []
+    avant = iv.mains_de(s, c)
+    for u in USAGES:
+        siens = [l for l in groupe if l in s.maitrise and l in iv.gestes_du_metier(s, u)]
+        d = direction_de(state, tribe, u) if siens else {}
+        if d.get(u, 0.0) <= 0.0:
+            continue
+        apres = iv.mains_de(s, c._replace(direction=d))
+        deja = s.vise and s.vise[0] == u
+        for l in siens:
+            faut, x, k = il_faut(s, tid, l, e if deja else Elan(e.jours, frozenset())), s.maitrise[l], 0
+            while x < faut and k < LOIN_DEVANT * AN:
+                k += 1
+                part = (1.0 - HABITUDE) ** k  # les habitudes suivent
+                but = iv.tiendra(s, l, {l: part * avant.get(l, 0.0) + (1.0 - part) * apres.get(l, 0.0)})
+                x += max(0.0, iv.MONTE / (1.0 + iv.DUR[l]) * (but - x))
+            lot.append((k / AN if x >= faut else math.inf, -x / faut, USAGES_RANG[u], u, l))
+    if not lot:
+        return "", "", math.inf
+    # Le plus court chemin ; mais le metier ou l'on s'attend a voir ce geste, s'il y mene presque aussi vite (« la tente : encourager les croyances »).
+    tot = min(lot)[0]
+    ans, _x, _r, u, l = min([v for v in lot if v[3] in (MARQUES[tid][2], CHEZ_QUI[v[4]]) and v[0] <= 1.5 * tot + 0.5 < math.inf] or lot)
+    return u, l, ans
+
+
+USAGES_RANG = {u: i for i, u in enumerate(USAGES)}
+
+
+def _chez_qui() -> dict:
+    """{geste: le metier ou l'on s'attend a le voir} : celui du savoir d'avant qui ne demande presque que lui (les semailles : les champs)."""
+    out: dict = {}
+    for tid, m in MARQUES.items():
+        for g in _GROUPES[tid]:
+            for l in g:
+                cout = (len(_GROUPES[tid]), len(g))
+                if l not in out or cout < out[l][0]:
+                    out[l] = (cout, m[2])
+    return {l: u for l, (_c, u) in out.items()}
+
+
+CHEZ_QUI = _chez_qui()
 
 
 # LES DEUX VOIES DU BRONZE SE VIVENT, elles ne se choisissent pas : des annees derriere les betes, ou des annees dans la meme ville. Le joueur neuf
@@ -426,9 +507,9 @@ def _penche(state, tribe, s: iv.Savoir, tid: str, vie: dict) -> bool:
 def marquer(state, tribe, s: iv.Savoir, vie: dict) -> list:
     """Les marques gagnees aujourd'hui (rend leurs ids)."""
     out = []
-    jours = de_chaque_jour(s)
+    e = elan_de(s)
     for tid, t in tech.TECHS.items():
-        if tid in tribe.knowledge or tid not in MARQUES or not sait_faire(s, tid, jours):
+        if tid in tribe.knowledge or tid not in MARQUES or not sait_faire(s, tid, e):
             continue
         if tid not in s.tenus:
             s.tenus.append(tid)
@@ -505,12 +586,11 @@ def soin(direction: dict, usage: str) -> float:
 
 def poids(s: iv.Savoir, usage: str) -> float:
     """Ce que vaut aujourd'hui, dans le jeu, un pas de plus dans ce metier : les efforts du peuple, et la pente du metier (LENT)."""
-    k = soin(s.direction, usage)
-    if usage not in LENT or usage not in s.rend:
-        return k
-    a, b = ETALON[usage]
-    x = max(0.02, math.log(max(a, s.rend[usage]) / a) / math.log(b / a) * k)
-    return k * LENT[usage] * x ** (LENT[usage] - 1.0)
+    k, d = soin(s.direction, usage), s.acquis.get(usage, 0.0)
+    if usage in LENT and usage in s.rend:
+        a, b = ETALON[usage]
+        k *= LENT[usage] * max(0.02, math.log(max(a, s.rend[usage]) / a) / math.log(b / a) * k) ** (LENT[usage] - 1.0)
+    return k * (1.0 - abs(d))  # « Champ au fumier : +4 % récoltes », et la colonne disait 0 (le troisieme joueur neuf, une partie d'avant l'arbre)
 
 
 def progres(s: iv.Savoir, usage: str) -> float:
@@ -682,6 +762,7 @@ def avancer(state, tribe) -> list:
     date = date_de(state)
     vise = direction_de(state, tribe)
     s.direction = {u: (1.0 - HABITUDE) * s.direction.get(u, vise[u]) + HABITUDE * vise[u] for u in USAGES} if s.direction else vise
+    _tenir_la_barre(s, tribe.encourage)
     an_neuf = date % AN == 0 or not s.avant
     if an_neuf:
         s.avant = dict(s.direction)
@@ -734,7 +815,8 @@ def nommer(s: iv.Savoir, c: iv.Contexte, an=None) -> None:
     for u in USAGES:
         lot = [t for t in s.techniques if t.usage == u]
         for t in [t for t in lot if not t.nom]:
-            t.nom = noms.distingue([x for x in lot if x.nom] + [t], s, c.matieres, an)[-1]
+            # La meme chose, laissee puis reprise, garde son nom (« Chants sacrés de l'an 7 », dessines au premier jour : le troisieme joueur neuf).
+            t.nom = next((x.nom for x in lot if x.nom and x.morte and iv.plat(x.chaine) == iv.plat(t.chaine)), "") or noms.distingue([x for x in lot if x.nom] + [t], s, c.matieres, an)[-1]
             t.dit = noms.effet(t, c.matieres)
             t.ici = t.ici or _ici(t, c)
     for f in [f for lot in s.facons.values() for f in lot.values()] + s.passees:
@@ -755,7 +837,8 @@ def _ici(x, c: iv.Contexte) -> str:
     gestes = iv.plat(x.chaine)[1:]
     ici = next((m for l in gestes if GESTES[l].mat for m in [c.matieres.get(GESTES[l].mat, (0.0, ""))[1]] if m in RARES), "")
     fort, k = max(((v * c.vie.get(k, 0.0), k) for l in gestes for k, v in PENCHANTS.get(l, {}).items()), default=(0.0, ""))
-    return f"{ici}|{('+' if c.vie[k] > 0 else '-') + k if fort >= 0.12 else ''}"
+    # A 0,12, presque toutes les fiches disaient « cela va avec la vie en marche », meme un champ engraisse (le troisieme joueur neuf).
+    return f"{ici}|{('+' if c.vie[k] > 0 else '-') + k if fort >= 0.45 and (x.usage, k) != ('cultiver', 'mobile') else ''}"
 
 
 def _dire(state, tribe, s, faits, marques) -> None:
@@ -825,7 +908,7 @@ OUVRIRA = {
     "biens_prestige": "Des dons qui obligent", "sedentarite": "Fonder un village", "palais": "Un tributaire de plus", "cuivre": "Les batteurs de cuivre",
 }
 
-OUVRE = "Vos gens maîtrisent : "
+OUVRE = "Vos gens maîtrisent enfin : "
 
 
 def tient(s, tid: str) -> str:

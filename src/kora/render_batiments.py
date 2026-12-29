@@ -189,7 +189,7 @@ def why_short(state, site, bid: str) -> str:
     for start in ("Il faut connaître ", "Il faut savoir faire : "):
         if why.startswith(start):
             return why.replace(start, "")
-    return why
+    return why.replace("Il faut faire encore mieux : ", "À faire mieux : ")
 
 
 # --- le dessin ------------------------------------------------------------------------------

@@ -31,6 +31,7 @@ SEUIL = 0.08  # ce qu'il faut gagner pour qu'on s'y mette
 CURIEUX = 0.05  # la part des idees perdantes que l'on garde quand meme un temps : le jouet, l'ornement, le rite
 PERTE = 0.7  # jusqu'a combien elles peuvent perdre
 OUBLI_IDEE = 260  # quinzaines avant de reessayer la meme idee (dix ans)
+APPRIS = 104  # quatre ans
 REPOS = 130  # ce que l'on vient de laisser ne revient pas avant cinq ans (un champ engraisse, repris treize fois en 44 ans)
 AIDE = 4.0  # une aide rend de moins en moins : sans cela les aides s'aident en rond et les nombres partent a l'infini (le critique, 2026-12-29)
 ESSAIS = 8.0  # idees essayees par quinzaine, pour un peuple de 150
@@ -223,6 +224,7 @@ class Savoir:
     specialites: dict = field(default_factory=dict)  # {geste neuf: Specialite}, dans l'ordre ou elles sont nees
     coutume: dict = field(default_factory=dict)  # {penchant: -1 a 1} : la vie que l'on mene depuis des annees
     semes: list = field(default_factory=list)  # les savoirs recus d'ailleurs, deja mis dans les mains
+    vise: tuple = ()  # (le metier que le chef encourage, combien de savoirs avait ce peuple ce jour-la, les gestes de chaque jour depuis) : arbre._tenir_la_barre
     tenus: list = field(default_factory=list)  # les anciens savoirs dont les mains ont deja tenu tous les gestes (arbre.marquer) : cela ne se defait pas
 
 
@@ -524,8 +526,14 @@ def origine(s: Savoir, c: Contexte, date: int = 0) -> None:
             break
 
 
-def pratiquer(s: Savoir, c: Contexte) -> None:
-    """LES MAINS ENTRAINENT LES GESTES, et ce que personne ne fait se perd. Un metier fait travailler ceux qui le fournissent (les facons)."""
+def gestes_du_metier(s: Savoir, usage: str) -> set:
+    """Ce que font les mains de ce metier, et de ceux qui le fournissent."""
+    lot = [t.chaine for t in s.techniques if t.usage == usage and not t.morte] + [f.chaine for h in s.facons.values() for f in h.values() if f.usage == usage]
+    return {l for ch in lot for l in plat(ch)[1:]}
+
+
+def mains_de(s: Savoir, c: Contexte) -> dict:
+    """{geste: combien de gens le font}. Un metier fait travailler ceux qui le fournissent (les facons)."""
     mains: dict = {}
     for t in s.techniques:
         if not t.morte:
@@ -540,9 +548,23 @@ def pratiquer(s: Savoir, c: Contexte) -> None:
                 for x in ch[1:]:
                     for l in (x, *_MORCEAUX.get(x, ())):
                         mains[l] = mains.get(l, 0.0) + h * HOTES[hote][q] * p
+    return mains
+
+
+def tiendra(s: Savoir, l: str, mains: dict) -> float:
+    """La maitrise ou menent tant de mains, a la longue."""
+    return min(5.0, math.log2(1.0 + mains.get(l, 0.0) / (3.0 * monde(s, l))))
+
+
+def pratiquer(s: Savoir, c: Contexte) -> None:
+    """LES MAINS ENTRAINENT LES GESTES, et ce que personne ne fait se perd."""
+    mains = mains_de(s, c)
     s.mains = {l: mains[l] for l in sorted(mains)}
+    # Ce que le chef encourage ne se perd pas, le temps que les mains arrivent (le joueur neuf : « j'encourage, et la barre baisse »).
+    gardes = gestes_du_metier(s, s.vise[0]) if s.vise else ()
     for l, x in list(s.maitrise.items()):
-        but = min(5.0, math.log2(1.0 + mains.get(l, 0.0) / (3.0 * monde(s, l))))
+        but = tiendra(s, l, mains)
+        but = max(but, x) if l in gardes else but
         s.maitrise[l] = x = x + (MONTE / (1.0 + DUR[l]) if but > x else OUBLIE) * (but - x)
         if x < 0.05:
             del s.maitrise[l]
@@ -595,6 +617,10 @@ def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list
         moyen = sum(t.part * v for t, v in lot)
         for t, v in lot:
             t.part *= math.exp(max(-1.0, min(1.0, PENTE * (v - moyen))))
+            # CE QUE L'ON VIENT D'ENSEIGNER A TOUS NE SE PERD PAS EN UN AN : « son idée fait son chemin : le filet avance », et le filet mourait
+            # l'annee d'apres (le troisieme joueur neuf, 2026-12-29). Quelques-uns s'y tiennent le temps que les mains le tiennent.
+            if t.d_ou == "recu" and date - t.ne < APPRIS and v >= 0.0:
+                t.part = max(t.part, 0.15)
         _norme(lot)
         for x in list(lot):
             t = x[0]
@@ -1153,7 +1179,7 @@ def en_json(s: Savoir | None) -> dict | None:
         return None
     out = {k: dict(getattr(s, k)) for k in _D}
     out["champs"] = [" ".join(x) for x in (_T, _F, _R, _S)]
-    out.update(suivant=s.suivant, semes=list(s.semes), tenus=list(s.tenus), vues=[[k, v] for k, v in s.vues.items()], techniques=[_rang(t, _T) for t in s.techniques],
+    out.update(suivant=s.suivant, semes=list(s.semes), tenus=list(s.tenus), vise=list(s.vise), vues=[[k, v] for k, v in s.vues.items()], techniques=[_rang(t, _T) for t in s.techniques],
                facons=[_rang(f, _F) for lot in s.facons.values() for f in lot.values()], passees=[_rang(f, _F) for f in s.passees],
                specialites=[_rang(x, _S) for x in s.specialites.values()], refaits=[_rang(x, _R) for lot in s.refaits.values() for x in lot])
     return out
@@ -1172,7 +1198,7 @@ def de_json(d: dict | None) -> Savoir | None:
     s.mains = {l: x for l, x in s.mains.items() if existe(l)}
     s.apport = {l: x for l, x in s.apport.items() if existe(l)}
     s.suivant, s.semes, s.vues = int(d.get("suivant", 1)), list(d.get("semes", [])), {int(k): int(v) for k, v in d.get("vues", [])}
-    s.tenus = list(d.get("tenus", []))
+    s.tenus, s.vise = list(d.get("tenus", [])), tuple(tuple(x) if isinstance(x, list) else x for x in d.get("vise", ()))
     s.techniques = [t for t in (_fiche(Technique, t_, x) for x in d.get("techniques", [])) if _connue(t)]
     s.passees = [f for f in (_fiche(Facon, f_, x) for x in d.get("passees", [])) if _connue(f)]
     s.specialites = {x.geste: x for x in (_fiche(Specialite, s_, x) for x in d.get("specialites", [])) if existe(x.geste)}

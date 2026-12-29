@@ -447,7 +447,7 @@ def shown(state, tribe_id: int, pick: str | None, goal: str | None = None) -> st
 def il_faut(state, tech_id: str, tribe_id: int = 0) -> str:
     """CE QUI MANQUE A UN BATIMENT, UN METIER, UNE TROUPE (un savoir exige) : « Il faut connaître Poterie » ; quand
     l'arbre pousse tout seul, personne ne l'apprend : les gestes qui le donnent, « Il faut savoir faire : la poterie cuite ».
-    tribe_id : ou en est CE peuple (« Il faut mieux savoir faire : le serment (45 %) »)."""
+    tribe_id : ou en est CE peuple (« Il faut faire encore mieux : Serment (45 %) »)."""
     if systems.fn("arbre.allume")(state):
         dit = systems.fn("arbre_lu.manque")(state, tribe_id, tech_id) if tribe_id else ""
         dit = dit or (f"savoir faire : {vient}" if (vient := systems.fn("arbre_lu.vient_de")(tech_id)) else "")

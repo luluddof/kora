@@ -189,3 +189,20 @@ LE DEUXIEME JOUEUR NEUF (17 h ; une partie neuve de 30 ans, puis sa partie de l'
     tiennent plus). Savoirs (mediane) : 20 et 18, 22 et 19, 24 et 22.
   CE QUI RESTE IMPARFAIT : les cinq sortes de troupes ne changent pas avec l'arbre (des archers restent proposes a qui a laisse l'arc ; seule leur force suit) ; la terre compte moins que la
     direction ; le metal compte peu ; quelques noms lourds (« Bouillie du grenier sur pieux ») ; au plus loin, cinq a dix points n'ont pas la place de leur nom.
+
+LE TROISIEME JOUEUR NEUF (18 h ; de l'an 12 a l'an 27 ; il ne connait pas le code)
+  SON VERDICT : « C'est un vrai systeme : il suit ma facon de vivre. Mais ses conseils sont parfois faux, et le reste du jeu ne reconnait pas ce que l'arbre montre. »
+  CE QUI ETAIT FAUX, ET CE QUI A CHANGE
+    LE CONSEIL ETAIT DEVINE. « Encourager les champs » pendant trois ans : « Fonder un village » reculait de 84 a 78 %. Deux causes. L'ecran devinait le metier a encourager ; et chaque
+      savoir de plus releve la barre des autres. CORRIGE : arbre.qui_y_mene suit la regle du jeu (habitudes, puis maitrise), metier par metier, et rend celui qui y mene le plus vite, et en
+      combien d'annees ; la barre de ce que l'on encourage ne monte plus (Savoir.vise, arbre.il_faut) ; ses gestes ne s'oublient plus. Suivi pour de vrai sur sa partie : « les reserves (un an
+      environ) » mene au village en 0,79 a 1,00 an (tools : _testeurs/universel3/promesses.py). Ce qui se vit (une cote, des hivers, un village) ne promet aucune date.
+    LE JEU DEMANDAIT CE QUE L'ARBRE MONTRAIT DEJA (« le sechage des vivres » a qui seche ses vivres) : il le nomme par son nom et dit « faire encore mieux : Vivres seches (84 %) »
+      (arbre_lu._chez_vous), dans la page, les objectifs, les ordres refuses et les batiments.
+    « Le filet avance », et le filet mourait en un an : ce qui vient d'etre enseigne a tous garde quelques mains quatre ans (inventer.APPRIS).
+    « Aucun peuple ne fait mieux que vous », et un voisin le faisait mieux de la meme facon : la ligne dit « la meme facon, moins bien ».
+    LA FACON PRINCIPALE N'AVAIT PLUS DE NOM a l'ecran quand son point etait sorti a gauche : son nom prend le premier vide de sa branche (render_arbre.epingles). 581 facons principales
+      dans trois mondes : 2 sans nom visible. La derniere invention passe avant les autres : 48 sur 56 ont leur nom, les 8 autres se lisent au survol.
+    LA PHRASE DU HAUT ETAIT COUPEE : a l'etroit, elle dit moins de choses, jamais une moitie.
+  LA FLAMME FAIT-ELLE INVENTER ? (il en doutait) Vingt peuples, quatre ans, metier par metier : deux fois plus d'inventions dans le metier encourage (146 sans la flamme, 300 avec).
+    Selon le metier : 1,5 fois a la peche et aux troupeaux, 1,7 aux maisons, 2,1 aux chemins, 2,2 aux armes, 2,6 aux croyances. (_testeurs/universel3/flamme.py)
