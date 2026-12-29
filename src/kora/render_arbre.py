@@ -251,6 +251,8 @@ def _pose(mo: dict, z: float) -> dict:
         rh -= PIED * (m is vue.metiers[-1])
         pris = [(points[n][0] - points[n][2] - 1, points[n][1] - points[n][2] - 1, 2 * points[n][2] + 2, 2 * points[n][2] + 2) for n in m.noeuds if not _cache(lot[n], z)]
         pris += [(x - 2, y - 17, 15, 23) if g.trait == MAITRES else (x - 2, y - 5, 5, 11) for x, y, n, g in coches if lot[n].metier == m.id]
+        # Un point au bord de la rangee voisine deborde un peu ici.
+        pris += [(px - r, py - r, 2 * r, 2 * r) for n, (px, py, r) in points.items() if lot[n].metier != m.id and ry < py + r and py - r < ry + rh and not _cache(lot[n], z)]
         lignes_y = sorted({points[n][1] for n in m.noeuds if lot[n].genre == "filiere"})
         force = {"reine": 3000, "vive": 2000, "essai": 1000, "abandonnee": 0}
         rang = sorted(m.noeuds, key=lambda n: (-force[lot[n].etat] - 400 * (lot[n].genre == "filiere") - min(399, _apport(vue, lot[n])), -n))
