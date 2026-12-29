@@ -107,10 +107,10 @@ RULES: tuple = (
     # L'arbre qui pousse tout seul (arbre._dire) : ce qui change un metier se dit ; le reste, la barre du haut (la derniere invention) et l'arbre.
     (r" l'emporte\. ", ECRAN, "tout un métier change de façon de faire ; un clic ouvre l'arbre"),
     (r"^Des maîtres apparaissent : ", ECRAN, "des gens ne font plus que cela : moins d'une fois par an ; un clic ouvre l'arbre"),
-    (r"^Vos gens maîtrisent enfin : ", ECRAN, "un bâtiment, un métier, un geste de plus dans le jeu"),
+    (r"^Vos gens (le font assez bien, maintenant|savent faire) : ", ECRAN, "ce que « Ce qui approche » annonçait est arrivé : un bâtiment, un métier, un geste de plus"),
     (r"^Vos gens ne vivent plus comme avant : |^Vos gens vivent depuis des années ainsi : |^Votre peuple entre dans un autre âge : ", ECRAN, "rare : une voie prise ou quittée, un âge qui s'ouvre ; un clic ouvre l'arbre"),
     (r"^[^:.]+ : [^:.]+ devient [^:.]+\.$", JOURNAL, "la même chose sous un nom neuf ; sa fiche dit l'ancien (« d'abord : »)"),
-    (r"^Invention : |, \d+e génération( : |\. )", JOURNAL, "la barre du haut dit la dernière invention ; l'arbre les montre toutes"),
+    (r"^Invention : |, \w+e génération( : |\. )", JOURNAL, "la barre du haut dit la dernière invention ; l'arbre les montre toutes"),
     (r"^Nouveau savoir : ", ECRAN, "une seule nouvelle, courte ; un clic ouvre l'arbre"),
     (r"s'arrête : il faut d'abord connaître", ECRAN, "la recherche s'est arrêtée"),
     (r"^Le sort (vous|ne vous)|^On raconte qu'au loin|ont découvert le grand tournant|^Vous prenez ", JOURNAL, "l'arbre des savoirs"),
@@ -208,7 +208,7 @@ def office_forms(result: str) -> list[str]:
 def action(text: str) -> str | None:
     """Ce qu'un clic sur cette nouvelle ouvre (partie_ecrans : les actions des
     alertes), None : il montre le lieu, s'il y en a un."""
-    if text.startswith((LEARNED, "Vos gens maîtrisent enfin : ", "Des maîtres apparaissent : ", "Vos gens ne vivent plus comme avant : ", "Vos gens vivent depuis des années ainsi : ", "Votre peuple entre dans un autre âge : ")) or "grand tournant" in text or " l'emporte. " in text:
+    if text.startswith((LEARNED, "Vos gens le font assez bien, maintenant : ", "Vos gens savent faire : ", "Des maîtres apparaissent : ", "Vos gens ne vivent plus comme avant : ", "Vos gens vivent depuis des années ainsi : ", "Votre peuple entre dans un autre âge : ")) or "grand tournant" in text or " l'emporte. " in text:
         return "tab_savoirs"
     return None
 

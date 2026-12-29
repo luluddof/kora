@@ -1,9 +1,10 @@
 """L'arbre qui pousse dans la partie (src/kora/arbre.py, arbre_lu.py) : il remplace la recherche."""
+import copy
 import types
 
 import pytest
 
-from src.kora import approach, arbre, arbre_lu, batiments, chiefs, commands, diplo, events, inventer as iv, learning, persist, planets, sim, systems, tech
+from src.kora import approach, arbre, arbre_lu, batiments, chiefs, commands, diplo, events, inventer as iv, learning, noms, persist, planets, sim, systems, tech
 from src.kora.gestes import USAGES
 from test_villages import _village
 
@@ -198,7 +199,7 @@ def test_l_ecran_lit_l_arbre(jouee):
         f = arbre_lu.detail(jouee, 1, n)
         assert f is not None and f.chaine and f.raison
     for h in arbre_lu.horizon(jouee, 1):
-        assert h.manque and h.mene and 0.0 <= h.a < 1.0
+        assert h.ouvert or h.manque and h.mene and 0.0 <= h.a < 1.0
     assert arbre_lu.lire(jouee, 1) is vue  # garde tant que rien ne bouge
 
 
@@ -438,7 +439,7 @@ def test_le_passe_d_une_vieille_partie(tmp_path):
     # celui qui est parti a l'an 20 a le meme passe jusque-la, et sa vie a lui ensuite
     z = st.tribes[enfant.id].savoir
     parti = 19 * arbre.AN
-    assert {(t.n, t.chaine) for t in z.techniques if t.ne < parti - 20} <= {(t.n, t.chaine) for t in s.techniques}
+    assert {(t.n, t.usage, t.ne) for t in z.techniques if t.ne < parti - 20} <= {(t.n, t.usage, t.ne) for t in s.techniques}  # (la chaine change, l'invention reste : _partage, _souder)
     assert iv.empreinte(z) != iv.empreinte(s)
     # trois peuples, trois arbres, et quatorze nombres egaux : chacun a les siens, et la moyenne ne bouge pas
     eux = [t for t in st.tribes.values() if t.id != 1 and t.savoir is not None and t.id not in st.research["a_raconter"]]
@@ -490,7 +491,7 @@ def test_une_idee_neuve_nourrit_l_arbre(jouee):
     assert tid and not tech.TECHS[tid].turning and tid not in moi.knowledge
     inst = types.SimpleNamespace(tribe_id=1, data={}, other=0, band_id=None)
     geste = arbre_lu.exemple(st, 1, tid)[0]
-    assert events._void_idee(st, moi) == "" and events._said(st, inst, ("learn_boost", 0.3)) == f"vos gens apprennent {geste}"
+    assert events._void_idee(st, moi) == "" and events._said(st, inst, ("learn_boost", 0.3)) == f"vos gens avancent vers {geste}"
     events._eff_learn_boost(st, inst, moi, None, 0.3)
     assert inst.data["savoir"] == geste and moi.progress[tid] >= 0.45 * tech.TECHS[tid].cost
 
@@ -529,3 +530,64 @@ def test_une_barre_que_rien_ne_fera_monter_ne_se_montre_pas():
     for k in gr:
         for l, m in iv.pour_atteindre(s, k, 1.05 * gr[k]).items():
             assert s.maitrise[l] < m <= iv.PLEIN + 1e-9, "il ne la tient pas encore, et il peut la tenir"
+
+
+def test_une_direction_tenue_pese_de_plus_en_plus():
+    """Onze ans a encourager les champs : 7 % des efforts (le cinquieme joueur neuf, 2026-12-29 : « ma direction ne marque pas l'arbre »)."""
+    st, t = _nomade_qui_seme()
+    t.encourage = "cultiver"
+    parts = [arbre.direction_de(st, t, ans=a)["cultiver"] for a in (0.0, 2.0, 4.0, arbre.TENU_ANS, 30.0)]
+    assert parts[0] < parts[1] < parts[2] < parts[3] == parts[4]
+    assert parts[3] > parts[0] + 0.06
+    arbre._tenir_la_barre(t.savoir, "cultiver", arbre.date_de(st) - 3 * arbre.AN)
+    assert abs(arbre.depuis_quand(st, t) - 3.0) < 0.01
+    t.encourage = "elever"
+    assert arbre.depuis_quand(st, t) == 0.0, "changer d'avis recommence"
+    assert arbre.direction_de(st, t)["elever"] < parts[3]
+
+
+def test_un_geste_que_l_on_attendait_se_dit():
+    """« Le cuir, le fromage, atteints en suivant le conseil : personne ne me dit que c'est arrive » (le cinquieme joueur neuf)."""
+    st, t = _nomade_qui_seme()
+    date, vus = arbre.date_de(st), arbre_lu.horizon(st, 1, 8)
+    l = next(g for g in arbre.GESTES if g not in t.savoir.maitrise and any(noms.geste(g) == h.geste for h in vus))
+    autre = next(g for g in arbre.GESTES if g not in t.savoir.maitrise and all(noms.geste(g) != h.geste for h in vus))
+    s = iv.copie(t.savoir)
+    s.maitrise.update({l: 0.2, autre: 0.2})
+    assert arbre._attendus(st, t, s, date) == [l], "un geste que l'écran ne montrait pas ne se dit pas"
+    n = len(st.log.entries)
+    arbre._dire(st, t, s, [], [], [l])
+    assert len(st.log.entries) == n + 1 and st.log.entries[-1].text.startswith(f"Vos gens savent faire : {noms.geste(l)}")
+    t.savoir = s
+    arbre_lu._GARDE.clear()
+    h = arbre_lu.horizon(st, 1, 4)[0]
+    assert h.geste == noms.geste(l) and h.ouvert and h.monte
+    s.ouverts = ((l, date - arbre.AN),)
+    arbre_lu._GARDE.clear()
+    assert all(not h.ouvert for h in arbre_lu.horizon(st, 1, 30)), "un an plus tard, c'est connu"
+    arbre_lu._GARDE.clear()
+
+
+def test_fonder_un_village_reste_annonce_tant_qu_il_n_est_pas_fonde():
+    st, t = _nomade_qui_seme()
+    t.knowledge = t.knowledge | {"sedentarite"}
+    t.savoir.ouverts = (("sedentarite", arbre.date_de(st) - 5 * arbre.AN),)
+    arbre_lu._GARDE.clear()
+    assert not arbre_lu.a_un_village(st, 1)
+    assert any(h.marque == "sedentarite" and h.ouvert for h in arbre_lu.prochains(st, 1, 9))
+    arbre_lu._GARDE.clear()
+
+
+def test_la_peche_se_dit_sur_la_fiche(jouee):
+    """27 % des efforts a la peche, et la fiche ne parlait que de chasse et de cueillette (le cinquieme joueur neuf)."""
+    from src.kora import villages
+    st = copy.deepcopy(jouee)
+    t = st.tribes[1]
+    band = next(b for b in st.bands.values() if b.tribe_id == 1 and b.population > 0)
+    t.savoir = iv.copie(t.savoir)
+    t.savoir.direction = {**t.savoir.direction, "pecher": 0.0}
+    sans = " ".join(villages.occupation_lines(st, band))
+    assert "à la pêche" not in sans
+    if "rive" in arbre.pays_de(st, t):
+        t.savoir.direction = {**t.savoir.direction, "pecher": 0.4, "chasser": 0.1, "elever": 0.0}
+        assert "à la pêche" in " ".join(villages.occupation_lines(st, band))

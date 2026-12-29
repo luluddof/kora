@@ -281,7 +281,7 @@ TETES = {
     },
     "retenir": {
         "reciter": ("mp", "Récits par cœur"), "marquer": ("fp", "Marques gravées"), "peindre": ("mp", "Récits peints"), "cordelettes": ("fp", "Cordes à nœuds"),
-        "enfiler": ("mp", "Colliers de mémoire"), "lire_eau": ("f", "Lecture des courants"), "guetter_ciel": ("f", "Lecture du ciel"), "feux": ("mp", "Signaux de fumée"), "compter": ("mp", "Comptes du peuple", "Comptes"), "sceller": ("mp", "Sceaux sur les jarres"),
+        "enfiler": ("mp", "Colliers de mémoire"), "lire_eau": ("f", "Lecture des courants", "Lecture de l'eau"), "guetter_ciel": ("f", "Lecture du ciel"), "feux": ("mp", "Signaux de fumée"), "compter": ("mp", "Comptes du peuple", "Comptes"), "sceller": ("mp", "Sceaux sur les jarres"),
         "ecrire": ("f", "Écriture"), "mesurer": ("fp", "Mesures communes à tous", "Mesures"), "imprimer": ("mp", "Livres imprimés"), "fil_parlant": ("m", "Téléphone"), "lentille": ("f", "Longue-vue"), "calculer": ("f", "Machine à calculer"),
     },
     "accorder": {
@@ -410,6 +410,7 @@ PLACES = {
         "hamecon": ("Hameçon au bout d'une {c}|Hameçon et sa ligne", "On attache l'hameçon au bout d'une {c}"), "nasse": ("Nasses liées à la {c}", "On lie les nasses avec de la {c}"),
         "claies": {"": ("Barrage lié à la {c}", "On lie le barrage à poissons avec de la {c}"), "nouer": ("Filets tendus sur le barrage", "On tend des filets en travers du barrage à poissons")},
         "balancier": ("Balancier lié à la {c}", "On lie le balancier à la pirogue avec de la {c}"), "enfiler": ("Coquillages sur une {c}|Coquillages enfilés", "On enfile les coquillages sur une {c}"),
+        "pecher": {"": ("Lignes de pêche en {c}", "On pêche aussi à la ligne, avec de la {c}"), "nouer": ("Filets jetés dans l'eau", "On jette des filets, et l'on prend plus de poissons d'un coup")},
         "chasser": {"": ("Pièges en {c}", "On prend le gibier avec des pièges en {c}"), "nouer": ("Filets tendus pour le gibier", "On prend le gibier dans des filets")},
     },
     "metal": {
@@ -492,6 +493,12 @@ PLACES = {
         "croire": {"": ("Sacrifice de {b}", "On offre des {b} au ciel"), "suivre": ("Sacrifice de gibier", "On offre au ciel une part de la chasse"), "choisir": ("Sacrifice des plus belles bêtes", "On offre au ciel les plus belles bêtes"), "monter": ("Fêtes sacrées à cheval", "On va à cheval aux fêtes sacrées")},
         "fouler": {"": ("Laine foulée par les bêtes", "On fait marcher les bêtes sur la laine pour faire le feutre"), "monter": ("Feutre roulé derrière un cheval", "Un cavalier traîne le rouleau de laine jusqu'à ce qu'il durcisse")},
         "fumer_terre": {"": ("Champ engraissé par des {b}", "On laisse des {b} sur le champ : leur fumier nourrit la terre"), "parquer": ("Fumier de l'enclos mis aux champs", "On porte au champ le fumier de l'enclos")},
+    },
+    "piege": {
+        "pecher": {"hamecon": ("Pêche à la ligne et à l'hameçon", "On pêche aussi à la ligne, avec un hameçon"), "nasse": ("Nasses laissées près de la rive", "On laisse des nasses dans l'eau : le poisson s'y prend seul"),
+                   "claies": ("Barrage en travers de la rivière", "Un barrage retient le poisson dans le courant"), "appater": ("Appâts pour le poisson", "On attire le poisson avec des appâts")},
+        "chasser": {"collet": ("Collets sur les pistes", "On tend des collets là où passe le petit gibier"), "trappe": ("Trappes sur les pistes", "On creuse des trappes là où passe le gros gibier"),
+                    "appater": ("Appâts pour le gibier", "On attire le gibier avec des appâts")},
     },
     "vivres": {
         "appater": ("Appâts en {x}", "On attire les bêtes avec des appâts en {x}"),
@@ -1284,6 +1291,9 @@ def _effet_facon(f: Facon, mat) -> str:
     return _premiere(f"{x} ; et maintenant, {_on(_dit(MOTS[neuf].on, 'm', mat, f.chaine))}" if neuf else "", f"{nu}, et c'est moins de peine{ici}", f"{nu}, et c'est moins de peine", x)
 
 
+_SAISONS = ("reposer", "bruler_champ", "labourer", "fumer_terre", "trier", "semer", "bon_jour", "planter", "arroser")  # l'annee du paysan
+
+
 def _effet_technique(t: Technique, mat) -> str:
     ch, sorte = t.chaine, rend(t.chaine)
     fait, pour = MOTS_USAGES[t.usage][:2]
@@ -1302,6 +1312,8 @@ def _effet_technique(t: Technique, mat) -> str:
     # phrase dit ni labour ni fumier »). Sans « Pour cultiver » s'il le faut : le metier se lit deja a cote.
     for k in range(min(4, len(parle)), 1, -1):
         suivis = sorted(parle[:k], key=ch.index) + [b]
+        if sorte == "pousse":  # aux champs, dans l'ordre ou on les fait (« on sème du grain et on brûle le bois du champ » : le cinquieme joueur neuf)
+            suivis = [l for l in sorted(suivis, key=lambda l: _SAISONS.index(l) if l in _SAISONS else -1) if l != "semer" or "bon_jour" not in suivis]
         dits = [dire(suivis[0])]
         for avant, l in zip(suivis, suivis[1:]):
             dits.append(_on(PUIS[l]) if l in PUIS and l != "monter" and GESTES[avant].rend in GESTES[l].prend else dire(l))
@@ -1310,6 +1322,12 @@ def _effet_technique(t: Technique, mat) -> str:
     for a in parle + [l for l in ordre if l not in parle and GESTES[l].rend in GESTES[b].prend]:
         suite = PUIS.get(b) if GESTES[a].rend in GESTES[b].prend and a != "monter" else None
         lien = "et" if sorte == "pousse" else "puis"
+        if sorte == "pousse" and a in _SAISONS and b in _SAISONS:
+            if {a, b} == {"semer", "bon_jour"}:
+                continue
+            x, y = sorted((a, b), key=_SAISONS.index)
+            phrases.append(f"Pour {pour}, {dire(x)} et {dire(y)}")
+            continue
         phrases.append(f"Pour {pour}, {dire(a)}{' ' if lien == 'et' else ', '}{lien} {_on(suite) if suite else dire(b)}")
     return _premiere(*phrases, f"Pour {pour}, {dire(b)}", _haut(dire(b)))
 
@@ -1327,13 +1345,15 @@ _NE_SE_PORTE_PAS = {"accord", "signe", "bete", "pousse", "vivres", "chaud", "flo
 _AU_FEMININ = {"semer", "arroser", "ecrire", "imprimer"}  # l'article ne le dit pas, et la chose qu'ils donnent est au masculin
 
 
-def generation(x: Generation) -> str:
-    """« L'arc plus fort, 3e génération »."""
+def generation(x: Generation, toutes=()) -> str:
+    """« L'arc plus fort, 3e génération » ; « encore plus fort », si une d'avant (toutes) l'avait deja rendu plus fort."""
     mot = MOTS[x.geste]
     fem = mot.savoir.startswith("la ") or x.geste in _AU_FEMININ or mot.savoir.startswith("l'") and mot.genre[:1] in "fF"
     adj = _TRAITS[x.trait][rend((x.geste,)) in _NE_SE_PORTE_PAS][fem]
     if mot.savoir.startswith("les "):
         adj += "s"
+    if any(y.trait == x.trait and y.gen < x.gen for y in toutes):
+        adj = "encore " + adj
     return f"{_haut(mot.savoir)} {adj}, {x.gen}e génération"
 
 

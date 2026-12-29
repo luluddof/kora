@@ -238,3 +238,36 @@ def test_se_fixer_ne_fait_pas_oublier_ce_que_l_on_savait():
     for l in ("engranger", "labourer", "terre_crue"):
         assert iv.sied(l, fonde) > iv.sied(l, c), "ce qui va au village rapporte dès le premier jour"
     assert iv.sied("secher", c._replace(habitude={})) == iv.convient("secher", marche), "sans habitude connue, la vie d'aujourd'hui"
+
+
+def test_une_idee_impossible_ne_compte_pas_comme_essayee():
+    """Le bateau de planches attendait dix ans de plus parce qu'on y avait pense un an trop tot (2026-12-29) ; ce qui a perdu de peu revient en deux ans."""
+    s, c, _f = vie(list(TERRES)[0], list(PLUS)[0], 1, ans=6)
+    par = {}
+    for t in s.techniques:
+        if not t.morte:
+            par.setdefault(t.usage, []).append(t)
+    gr = iv.grandeurs(s)
+    t = par["frapper"][0]
+    ch = next(x for x in (("*main", "marteler", "aiguiser"), ("*main", "marteler", "aiguiser", "emmancher")) if not iv.tient(s, c, gr, x))
+    vues = dict(s.vues)
+    assert iv._filiere(s, c, gr, random.Random(1), t, (ch, "essai", ch[-1], "frapper"), [[x, 1.0] for x in par["frapper"]], 500, iv.Etabli(s, c, gr)) is None
+    assert s.vues == vues, "on ne peut pas encore la faire : rien n'est juge"
+
+
+def test_vivre_de_l_eau_est_une_facon_de_vivre():
+    """La mer n'etait pas une vie : un peuple de pecheurs inventait comme les autres (le cinquieme joueur neuf)."""
+    d = {u: 0.05 for u in USAGES}
+    mer, terre = iv.vie_de({**d, "pecher": 0.35}, 150), iv.vie_de({**d, "cultiver": 0.35}, 150)
+    assert mer["eau"] > 0.8 and terre["eau"] == 0.0
+    c = iv.Contexte(150, d, frozenset(), {}, vie=mer)
+    assert iv.sied("nasse", c) > iv.sied("nasse", c._replace(vie=terre))
+    assert iv.sied("labourer", c) < iv.sied("labourer", c._replace(vie=terre))
+
+
+def test_un_grand_metier_reprend_plus_tot_ses_vieilles_idees():
+    s, c, _f = vie(list(TERRES)[0], list(PLUS)[0], 1, ans=2)
+    e = iv.Etabli(s, c, iv.grandeurs(s))
+    e.mue = 0.0
+    petit, grand = (iv._patience(c._replace(direction={**c.direction, "pecher": x}), "pecher", e) for x in (0.05, 0.40))
+    assert petit == iv.OUBLI_IDEE and grand < petit / 3

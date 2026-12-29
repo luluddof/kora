@@ -2590,10 +2590,10 @@ def _said(state, inst, effect, chip: bool = False) -> str:
         if kind == "tech_progress":
             return "vos gens prennent un geste qu'ils font"
         geste = systems.fn("arbre_lu.exemple")(state, inst.tribe_id, effect[1])[0]
-        return f"vos gens apprennent {geste}" if geste else ""
+        return f"vos gens avancent vers {geste}" if geste else ""
     if kind == "learn_boost" and systems.fn("arbre.allume")(state):
         tid = systems.fn("arbre_lu.idee")(state, inst.tribe_id)
-        return f"vos gens apprennent {systems.fn('arbre_lu.exemple')(state, inst.tribe_id, tid)[0]}" if tid else ""
+        return f"vos gens avancent vers {systems.fn('arbre_lu.exemple')(state, inst.tribe_id, tid)[0]}" if tid else ""
     if kind == "learn_boost":
         tribe = state.tribes.get(inst.tribe_id)
         if tribe is not None and tribe.learning in tech.TECHS:

@@ -1061,9 +1061,9 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
         _ecrit(surf, gras, nom, C.bon if e.ouvert else C.ocre_jaune if e.marque else C.os, 14, y, c1 - 24, bulles=out["bulles"])
         if e.ouvert:
             # C'est fait : la ligne reste un an, et dit ou aller (le quatrieme joueur neuf : la reussite effacait la ligne sans un mot).
-            _ecrit(surf, gras, "C'est ouvert", C.bon, c1, y, c2 + 20 - c1)
+            _ecrit(surf, gras, "C'est ouvert" if e.marque else "C'est appris", C.bon, c1, y, c2 + 20 - c1)
             _ecrit(surf, mini, e.monte.split(" ; ")[0], C.lin, c2 + 24, y, mid - c2 - 32, bulles=out["bulles"])
-            out["bulles"].append(((10, y - 3, mid - 14, pas), [(nom, C.bon, "petit_gras"), (f"Ouvert l'an {e.ouvert}.", C.cendre, "petit"), *((x[:1].upper() + x[1:], C.lin, "petit") for x in e.monte.split(" ; ")[:3])]))
+            out["bulles"].append(((10, y - 3, mid - 14, pas), [(nom, C.bon, "petit_gras"), (f"{'Ouvert' if e.marque else 'Appris'} l'an {e.ouvert}.", C.cendre, "petit"), *((x[:1].upper() + x[1:], C.lin, "petit") for x in e.monte.split(" ; ")[:3])]))
             continue
         if e.a:
             theme.bar(surf, (c1, y + 6, 44, 8), e.a, C.savoir)
@@ -1106,8 +1106,8 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
         ew = _ecrit(surf, mini, f"surtout {eux}", C.lin, x, y + 18, (w - x - 14 - nw) * 0.56, bulles=out["bulles"])
         _ecrit(surf, mini, f"vous : {nous}", C.cendre, x + ew + 14, y + 18, w - x - 28 - ew - nw, bulles=out["bulles"])
         # Un clic ouvre leur arbre (il a clique deux fois, rien ne venait).
-        out["liens"].append(((x - 6, y - 2, w - x - 4, 40), f"arbre_de:{tid}:{i}"))  # le meme peuple peut avoir deux lignes : une place chacune
-        out["bulles"].append(((x - 6, y - 2, w - x - 4, 40), [(titre, C.os, "petit_gras"), (f"Tout ce qu'ils y font : {mot} {val} ; vous : {val_nous or 'rien'}.", C.lin, "mini"), (f"Surtout {eux}. Vous : {nous}.", C.lin, "mini"),
+        out["liens"].append(((x - 6, y - 2, w - x - 4, 40), f"arbre_de:{tid}:{i}:{next(u for u, x in USAGES.items() if x.nom == metier)}"))  # le meme peuple peut avoir deux lignes : une place chacune
+        out["bulles"].append(((x - 6, y - 2, w - x - 4, 40), [(titre, C.os, "petit_gras"), (f"Tout ce qu'ils y font : {mot} {val} ; vous : {val_nous or 'rien'}.", C.lin, "mini"), (f"Surtout {eux}. Vous : {nous}.", C.lin, "mini"), (arbre_lu.comment_copier(state, me, tid), C.cendre, "mini"),
                                                               ("Clic : voir leur arbre", C.braise, "mini")]))
 
 
@@ -1195,10 +1195,12 @@ def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict, de: int | None =
     y = 50
     if fi.pourquoi:
         qui = "Pourquoi chez vous : " if de is None else "Pourquoi chez eux : "
-        cause = " ; ".join(arbre_lu.a_eux(p) if de is not None else p for p in fi.pourquoi)
+        causes = [arbre_lu.a_eux(p) if de is not None else p for p in fi.pourquoi]
         dw = _ecrit(surf, mini, qui, C.cendre, x, y)
-        _ecrit(surf, mini, cause, C.os, x + dw, y, lw - dw, bulles=bul)
-        y += 20
+        # Une cause par ligne quand la ligne est trop courte : c'est ce qu'il y a de plus interessant sur la fiche, et elle etait coupee.
+        for c in [" ; ".join(causes)] if mini.size(" ; ".join(causes))[0] <= lw - dw else causes[:2]:
+            _ecrit(surf, mini, c, C.os, x + dw, y, lw - dw, bulles=bul)
+            y += 20
     for mot, k, col in (("Elle part de : ", nd.parent, C.ocre_jaune), (f"Partage {fi.commun} avec : " if fi.commun else "L'idée vient de : ", nd.vient, C.savoir)):
         if k in vue.noeuds:
             dw = _ecrit(surf, mini, mot, C.cendre, x, y)
@@ -1366,12 +1368,15 @@ def bulle_metier(m, eux: bool = False) -> list:
     if not m.effet:
         out.append(("Ce métier ne dépasse pas encore ce que tout le monde sait faire.", C.cendre, "mini"))
     elif m.apports:
-        out.append(("Surtout par : " + ", ".join(f"{nom} ({arbre_lu.effet_en_deux(dit)[1]})" for nom, dit in m.apports[:3]), C.lin, "mini"))
+        # Le nombre d'une invention est celui du jour ou elle est nee (« accord +3, surtout par Dons de bêtes : +5,1 » : le cinquieme joueur neuf).
+        out.append(("Surtout par (ce que chacune a apporté à sa naissance) : " + ", ".join(f"{nom} ({arbre_lu.effet_en_deux(dit)[1]})" for nom, dit in m.apports[:3]), C.lin, "mini"))
         # « +57 %, surtout par un javelot : +9 % » : d'ou vient le reste ? (le joueur neuf)
         reste = m.combien - min(3, len(m.apports))
         autres = f"{reste} autre{'s' if reste > 1 else ''} invention{'s' if reste > 1 else ''}, et des" if reste > 0 else "des"
         gestes = f"{autres} gestes que {'leurs' if eux else 'vos'} gens font de mieux en mieux"
-        out.append((f"Le reste : {gestes}{", et ce que l'on sait ici depuis longtemps" if m.deja else ""}.", C.cendre, "mini"))
+        out.append((f"Le reste : {gestes}.", C.cendre, "mini"))
+    if m.effet and m.deja:  # « Palissade +43 %, Rempart de briques +8 % », sans un mot : la vieille partie savait deja batir
+        out.append((f"Dont {m.deja} que l'on savait déjà ici, avant l'arbre.", C.cendre, "mini"))
     if m.pourquoi:
         out.append(("Ce qui y pousse : " + ", ".join(m.pourquoi[:3]), C.lin, "mini"))
     if m.fait:
@@ -1379,10 +1384,12 @@ def bulle_metier(m, eux: bool = False) -> list:
     return out
 
 
-def bulle_feu(m) -> list:
+def bulle_feu(m, ans: float = 0.0) -> list:
     if m.encourage:
-        return [(f"Vous encouragez : {_petit(m.nom)}", C.braise, "petit_gras"), ("Clic : ne plus encourager.", C.lin, "mini")]
-    return [(f"Encourager : {_petit(m.nom)}", C.os, "petit_gras"), ("Vos gens s'y appliquent peu à peu davantage, un peu moins ailleurs : on y invente plus, et il rend plus.", C.lin, "mini"), ("Un seul métier à la fois.", C.cendre, "mini")]
+        depuis = f", depuis {round(ans)} an{'s' if round(ans) > 1 else ''}" if ans >= 1.0 else ""
+        suite = "Vos gens s'y sont mis pour de bon : on ne peut pas les y pousser plus." if ans >= arbre.TENU_ANS else f"Plus vous tenez cette direction, plus ils s'y mettent : au plus fort dans {max(1, round(arbre.TENU_ANS - ans))} an{'s' if round(arbre.TENU_ANS - ans) > 1 else ''}."
+        return [(f"Vous encouragez : {_petit(m.nom)}{depuis}", C.braise, "petit_gras"), (suite, C.lin, "mini"), ("Clic : ne plus encourager.", C.cendre, "mini")]
+    return [(f"Encourager : {_petit(m.nom)}", C.os, "petit_gras"), ("Vos gens s'y appliquent peu à peu davantage, un peu moins ailleurs : on y invente plus, et il rend plus.", C.lin, "mini"), ("Un seul métier à la fois ; tenir la même direction des années compte de plus en plus.", C.cendre, "mini")]
 
 
 def _page(r, state, lay, vue, pick) -> dict:
@@ -1633,7 +1640,7 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> dict:
     sw, sh = screen.get_size()
     rail = ((sw - layout.TAB_W - 8, 0, layout.TAB_W + 8, sh),)
     if feu:
-        theme.tooltip(screen, bulle_feu(metiers[feu]), mx + 16, my + 18, 340, avoid=lay["feux"][feu])
+        theme.tooltip(screen, bulle_feu(metiers[feu], arbre.depuis_quand(state, state.tribes[state.viewer])), mx + 16, my + 18, 340, avoid=lay["feux"][feu])
     elif vise == n != 0 and coche(lay, mx, my) is None:
         pass  # sa fiche est ouverte, dessous
     elif vise:

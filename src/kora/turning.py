@@ -212,6 +212,13 @@ def cradle_text(tid: str) -> str:
     return f"prestige +{BIRTH_PRESTIGE}" + ("" if not effects else ", et pour toujours : " + ", ".join(e[:1].lower() + e[1:] for e in effects))
 
 
+# Ce que l'arbre qui pousse vient de changer, vraiment (« La sedentarite : vos gens ne vivent plus comme avant », a des nomades sans village, 2026-12-29).
+_VECU = {
+    "sedentarite": "vos gens sauraient vivre toute l'année au même endroit", "domestication": "des bêtes naissent et grandissent près de vos feux",
+    "clan": "vos familles se tiennent par la parole donnée", "terre_ancetres": "vos morts et vos vivants partagent le même lieu",
+}
+
+
 def on_adopted(state, tribe, tid: str) -> None:
     """La recherche d'un tournant est terminee chez ce peuple : il l'a
     decouvert. Le premier du monde en est le berceau."""
@@ -228,7 +235,7 @@ def on_adopted(state, tribe, tid: str) -> None:
         events.hook(state, "voie_prise", tribe_id=tribe.id, band_id=band.id if band else 0)
     if born(state, tid):
         if is_human(state, tribe.id):
-            suite = "vos gens ne vivent plus comme avant" if vivant else "tout un pan de savoirs s'ouvre"
+            suite = _VECU.get(tid, "vos gens ne vivent plus comme avant") if vivant else "tout un pan de savoirs s'ouvre"
             note(state, LogKind.DECOUVERTE, f"Votre peuple a adopté le grand tournant {t.name} : {suite}.", to=tribe.id)
         return
     state.research.setdefault("births", {})[tid] = [tribe.id, state.clock.year]

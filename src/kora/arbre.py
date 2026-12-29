@@ -201,6 +201,15 @@ def situation(state, tribe) -> list:
     return [x for x in out if x[1] > 0.0005]
 
 
+def a_la_peche(state, tribe_id: int) -> float:
+    """La part de ceux qui cherchent la nourriture dehors et qui pechent (0 : loin de l'eau, ou un peuple sans arbre)."""
+    t = state.tribes.get(tribe_id)
+    if t is None or t.savoir is None or not t.savoir.direction or "rive" not in pays_de(state, t):
+        return 0.0
+    d = t.savoir.direction
+    return d.get("pecher", 0.0) / max(0.01, d.get("pecher", 0.0) + d.get("chasser", 0.0) + d.get("elever", 0.0))
+
+
 def _pres(tribe) -> set:
     return {k[4:] for k in tribe.practice if k.startswith("res:")}
 
@@ -331,7 +340,7 @@ MARQUES = {
     "biens_prestige": ("marteler|teindre|peindre|polir|fondre", 0.8, "croire", "*main peindre"),
     "clan": ("jurer|chanter|festoyer|donner_betes", 0.9, "accorder", "*voix jurer"),
     "sedentarite": ("semer|secher|enfouir|engranger|parquer+pieux|terre_crue|tente|fosse", 0.8, "batir", "*bras pieux"),
-    "domestication": ("suivre|apprivoiser|parquer", 0.9, "elever", "*gibier suivre apprivoiser"),
+    "domestication": ("apprivoiser|parquer", 0.9, "elever", "*gibier suivre apprivoiser"),  # suivre des betes sauvages n'est pas les apprivoiser
     "terre_ancetres": ("chanter|dresser|rassembler|garder_feu", 1.0, "croire", "*voix chanter"),
     "cite": ("part_due|ranger|loi|tirer_sort|voter|solder|confrerie+terre_crue|briques|charpente|ajuster", 1.0, "accorder", "*voix jurer part_due"),
     "steppe": ("monter|atteler|bater|cailler|fouler", 0.8, "elever", "*gibier suivre apprivoiser monter"),
@@ -814,11 +823,12 @@ def avancer(state, tribe) -> list:
     nommer(s, c, lambda d: an_de(state, d))
     avant = tech.age_of(tribe)
     quittee = quitter_sa_voie(state, tribe, s) if an_neuf else ""
+    sus = _attendus(state, tribe, s, date) if is_human(state, tribe.id) else []
     marques = marquer(state, tribe, s, c.vie)
     tribe.savoir = s
     tech.invalidate()
     if is_human(state, tribe.id):
-        _dire(state, tribe, s, faits, marques)
+        _dire(state, tribe, s, faits, marques, sus)
         if quittee:
             note(state, LogKind.DECOUVERTE, f"Vos gens ne vivent plus comme avant : ils quittent {tech.VOIES[quittee].name.lower()}. Leurs gestes, eux, restent.", to=tribe.id)
         if tech.age_of(tribe) > avant:
@@ -865,9 +875,24 @@ def _ici(x, c: iv.Contexte) -> str:
     return f"{ici}|{('+' if c.vie[k] > 0 else '-') + k if fort >= 0.45 and (x.usage, k) != ('cultiver', 'mobile') else ''}"
 
 
-def _dire(state, tribe, s, faits, marques) -> None:
+def _attendus(state, tribe, s: iv.Savoir, date: int) -> list:
+    """LES GESTES APPRIS AUJOURD'HUI que « Ce qui approche » montrait : la reussite se dit (le cinquieme joueur neuf, 2026-12-29 : « le cuir, le fromage,
+    la lecture du ciel, atteints en suivant le conseil ; personne ne me dit que c'est arrive »). Ils y restent un an (Savoir.ouverts)."""
+    neufs = [l for l in s.maitrise if l in GESTES and l not in tribe.savoir.maitrise]
+    if not neufs:
+        return []
+    montres = {h.geste for h in systems.fn("arbre_lu.horizon")(state, tribe.id, 8)}
+    out = [l for l in neufs if noms.geste(l) in montres]
+    s.ouverts = (*s.ouverts, *((l, date) for l in out))[-12:]
+    return out
+
+
+def _dire(state, tribe, s, faits, marques, sus=()) -> None:
     """Le journal : ce qui l'emporte (« reine ») et ce qui change un metier ; pas chaque essai."""
     c = contexte(state, tribe)
+    for l in sus:
+        ou = next((x for _g, x in faits if l in iv.plat(getattr(x, "chaine", ()))), None)
+        note(state, LogKind.DECOUVERTE, f"Vos gens savent faire : {noms.geste(l)}{f' ({ou.nom[:1].lower() + ou.nom[1:]})' if ou is not None and ou.nom else ''}. {GESTES[l].dit[:1].upper() + GESTES[l].dit[1:]}.", to=tribe.id)
     for genre, x in faits:
         if genre == "reine":
             note(state, LogKind.DECOUVERTE, f"{USAGES[x.usage].nom} : {noms.technique(x, s, c.matieres)} l'emporte. {noms.effet(x, c.matieres)}.", to=tribe.id)
@@ -876,7 +901,7 @@ def _dire(state, tribe, s, faits, marques) -> None:
         elif genre == "refait" and x.effet:
             # Par le nom que l'arbre lui donne (le joueur neuf : « ce ne sont pas les noms de l'arbre, un troisieme vocabulaire »).
             ou = next((y.nom for y in [*s.techniques, *(f for h in s.facons.values() for f in h.values())] if y.n == x.sur and y.nom), "")
-            mieux = noms.generation(x)
+            mieux = noms.generation(x, s.refaits.get(x.geste, ()))
             note(state, LogKind.DECOUVERTE, f"{ou}, {x.gen}e génération : {mieux[:1].lower() + mieux[1:].rsplit(',', 1)[0]}." if ou else f"{mieux}. {noms.effet(x, c.matieres)}.", to=tribe.id)
         elif genre == "specialite":
             note(state, LogKind.DECOUVERTE, f"Des maîtres apparaissent : {noms.specialite(x).replace('Les m', 'les m')}. {noms.effet(x, c.matieres)}.", to=tribe.id)
@@ -932,7 +957,7 @@ OUVRIRA = {
     "biens_prestige": "Des dons qui obligent", "sedentarite": "Fonder un village", "palais": "Un tributaire de plus", "cuivre": "Les batteurs de cuivre",
 }
 
-OUVRE = "Vos gens maîtrisent enfin : "
+OUVRE = "Vos gens le font assez bien, maintenant : "  # « maitrisent enfin la tente », a qui dormait dessous depuis quatorze ans (le cinquieme joueur neuf)
 
 
 def tient(s, tid: str) -> str:

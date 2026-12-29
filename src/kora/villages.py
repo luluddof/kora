@@ -1891,6 +1891,13 @@ def free_for_craft(state, band, cid: str) -> int:
 def occupation_lines(state, band) -> list[str]:
     o = occupations(state, band)
     parts = []
+    # Ceux qui pechent, quand l'arbre pousse : il disait 27 % des efforts, et cette ligne ne parlait que de chasse et de cueillette (2026-12-29).
+    k = systems.fn("arbre.a_la_peche")(state, band.tribe_id)
+    peche = round(k * (o["chasse"] + o["cueillette"]))
+    if peche:
+        m = min(o["chasse"], round(peche * o["chasse"] / (o["chasse"] + o["cueillette"])))
+        o = {**o, "chasse": o["chasse"] - m, "cueillette": o["cueillette"] - (peche - m)}
+        parts.append(f"{peche} à la pêche")
     if o["chasse"]:
         parts.append(f"{o['chasse']} à la chasse")
     if o["cueillette"]:

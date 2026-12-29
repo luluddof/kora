@@ -616,9 +616,11 @@ class ScreenClicks(WindowDrag):
         self.tech_pick = f"noeud:{n}"
         self.ui["arbre_vers"] = n
 
-    def open_arbre_de(self, tid) -> None:
+    def open_arbre_de(self, tid, metier: str = "") -> None:
         """L'arbre d'un AUTRE peuple que l'on connait, a lire (sa fiche,
-        « Voir leur arbre ») : le meme ecran, sans aucun ordre."""
+        « Voir leur arbre ») : le meme ecran, sans aucun ordre. metier : ouvert
+        sur ce qu'ils y font surtout (« Les croyances, chez les Senur » ouvrait
+        un tableau ou il n'y avait pas de croyances)."""
         if not arbre.allume(self.state) or not arbre_lu.connu(self.state, self.me(), tid):
             return
         screens.close_all(self.ui)
@@ -626,6 +628,9 @@ class ScreenClicks(WindowDrag):
         self.tech_pick = self.ui["tech_cam"] = None
         self.ui["tech_tab"] = "arbre"
         self.ui["arbre_de"] = tid
+        if metier and (n := arbre_lu.principale(self.state, tid, metier)):
+            self.tech_pick = f"noeud:{n}"
+            self.ui["arbre_vers"] = n
 
     def open_screen(self, name: str, toggle: bool = False) -> None:
         """Un grand ecran (screens.py) : les autres et les panneaux se ferment."""
@@ -1225,7 +1230,7 @@ class ScreenClicks(WindowDrag):
             return True
         if choice.startswith("arbre_de:"):
             # Une ligne de « Ailleurs, on fait mieux » : l'arbre de ce peuple.
-            self.open_arbre_de(int(choice.split(":")[1]))
+            self.open_arbre_de(int(choice.split(":")[1]), choice.split(":")[3])
             return True
         if choice == "arbre_moi":
             self.open_savoirs()

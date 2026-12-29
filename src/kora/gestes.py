@@ -241,8 +241,8 @@ class Usage(NamedTuple):
 
 
 USAGES = {
-    "chasser": Usage("La chasse et la cueillette", "chasser", {"elan": 1.0, "piece": 0.7, "fil": 0.8, "piege": 0.9}, {"bete": 0.3, "fil": 0.2, "signe": 0.2, "vase": 0.15, "accord": 0.2}),
-    "pecher": Usage("La pêche", "pêcher", {"fil": 1.0, "elan": 0.8, "piece": 0.8, "nage": 0.7, "piege": 1.0}, {"nage": 0.4, "piece": 0.2, "signe": 0.15}),
+    "chasser": Usage("La chasse et la cueillette", "chasser", {"elan": 1.0, "piece": 0.7, "fil": 0.8, "piege": 0.9}, {"bete": 0.3, "piege": 0.25, "fil": 0.2, "signe": 0.2, "vase": 0.15, "accord": 0.2}),
+    "pecher": Usage("La pêche", "pêcher", {"fil": 1.0, "elan": 0.8, "piece": 0.8, "nage": 0.7, "piege": 1.0}, {"nage": 0.4, "piege": 0.3, "fil": 0.25, "piece": 0.2, "signe": 0.15}),
     "cultiver": Usage("Les champs", "cultiver", {"pousse": 1.0}, {"accord": 0.2, "charroi": 0.15, "metal": 0.15}),
     "elever": Usage("Les troupeaux", "élever", {"bete": 1.0}, {"accord": 0.15, "charroi": 0.2, "piece": 0.1}),
     "garder": Usage("Les réserves", "garder", {"vivres": 1.0, "vase": 0.8}, {"chaud": 0.35, "vase": 0.25, "signe": 0.25, "ouvrage": 0.2}),

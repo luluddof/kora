@@ -40,7 +40,7 @@ class Metier:
     mot: str = ""  # le nombre du jeu que mene ce metier : « prestige par an »
     combien: int = 0  # les inventions et reprises vivantes qui le poussent
     poids: float = 1.0  # ce que vaut un pas de plus dans ce metier (arbre.poids)
-    deja: bool = False  # ce peuple en savait deja plus que son arbre (une vieille partie) : une part du nombre vient de la
+    deja: str = ""  # « +34 % » : ce peuple en savait deja plus que son arbre (une vieille partie) : une part du nombre vient de la
 
     def ids_vivants(self, noeuds: dict) -> list:
         return [n for n in self.noeuds if noeuds[n].etat in ("reine", "vive")]
@@ -279,7 +279,7 @@ def _lire(state, tribe) -> Vue:
     for x in sorted((x for lot in s.refaits.values() for x in lot), key=lambda x: x.n):
         n = _ancetre(s, x.sur, une)
         if n:
-            noeuds[n].refaits.append(Refait(x.n, arbre.an_de(state, x.ne), x.gen, noms.generation(x), noms.effet(x, c.matieres), x.trait, x.d_ou == "copie", [(USAGES[a].nom, b) for a, b in x.effet], _quand(state, x.ne)))
+            noeuds[n].refaits.append(Refait(x.n, arbre.an_de(state, x.ne), x.gen, noms.generation(x, s.refaits.get(x.geste, ())), noms.effet(x, c.matieres), x.trait, x.d_ou == "copie", [(USAGES[a].nom, b) for a, b in x.effet], _quand(state, x.ne)))
     for nd in noeuds.values():
         nd.refaits.sort(key=lambda x: x.n)
     for m in metiers:
@@ -293,9 +293,16 @@ def _lire(state, tribe) -> Vue:
                     lot.append((pct, nom, dit))
         m.apports = [(nom, dit) for _p, nom, dit in sorted(lot, key=lambda e: (-e[0], e[1]))[:4]]
         m.combien = len(lot)
-        m.deja = s.acquis.get(m.id, 0.0) > 0.02
+        d = s.acquis.get(m.id, 0.0)
+        m.deja = effet_en_deux(_effet_jeu(m.id, d * (1.0 - min(1.0, max(0.0, x_sans(s, m.id)))), village=village))[1] if d > 0.02 else ""
     return Vue(metiers, noeuds, caches, arbre.an_de(state, debut) if debut else state.clock.year, state.clock.year, [(VIES[k], round(v, 2)) for k, v in c.vie.items()],
                _quand(state, arbre.date_de(state)), une)
+
+
+def x_sans(s, usage: str) -> float:
+    """Ou en serait ce metier sans ce que ce peuple savait deja d'une vieille partie (arbre.progres_de)."""
+    a, b = arbre.ETALON[usage]
+    return max(0.0, math.log(max(a, s.rend.get(usage, a)) / a) / math.log(b / a)) * arbre.soin(s.direction, usage)
 
 
 def _suivi(lot: list, f) -> float:
@@ -548,6 +555,11 @@ def _horizon(state, tribe, combien: int) -> list:
             continue
         metier = ou_vont[0][1]
         out.append((-(a if a else 0.7 if manque.startswith(DABORD) else 0.55 + 0.1 * bool(chez)) - 0.25 * g.gain * iv.convient(l, c.vie), l, Horizon(noms.geste(l), USAGES[metier].nom, manque, a, mene, chez, monte)))
+    # Ceux que l'on vient d'apprendre, un an durant, en tete.
+    for l, date in s.ouverts:
+        if l in GESTES and s.maitrise.get(l, 0.0) > 0.0 and arbre.date_de(state) - date < arbre.AN:
+            u = s.appris.get(l, "")
+            out.append((-9.0 - date / 1e6, l, Horizon(noms.geste(l), USAGES[u].nom if u in USAGES else "", "", 1.0, [], [], GESTES[l].dit, ouvert=arbre.an_de(state, date))))
     out.sort(key=lambda e: e[:2])
     return [h for _v, _l, h in out[:combien]]
 
@@ -563,7 +575,8 @@ def prochains(state, tribe_id: int, combien: int = 2) -> list:
 
 def _prochains(state, tribe, combien: int) -> list:
     out = []
-    recent = {tid: date for tid, date in tribe.savoir.ouverts if arbre.date_de(state) - date < arbre.AN} if tribe.savoir is not None else {}
+    # « Fonder un village » reste tant qu'il n'est pas fonde (le cinquieme joueur neuf : « a disparu, alors que je ne l'ai pas fonde »).
+    recent = {tid: date for tid, date in tribe.savoir.ouverts if arbre.date_de(state) - date < arbre.AN or tid == "sedentarite" and not a_un_village(state, tribe.id)} if tribe.savoir is not None else {}
     for k, (tid, mot) in enumerate(arbre.OUVRIRA.items()):
         if tid in recent and tid in tribe.knowledge and (a := ancien(state, tribe.id, tid)) is not None and a.ouvre:
             # LA REUSSITE SE DIT LA OU L'ON REGARDAIT LA BARRE (le quatrieme joueur neuf : « Fonder un village disparait sans un mot »).
@@ -631,6 +644,22 @@ def ailleurs(state, tribe_id: int, combien: int = 4) -> list:
             vus.add(rang[1])
             lot.append(tuple(rang))
     return lot[:combien]
+
+
+def principale(state, tribe_id: int, usage: str) -> int:
+    """L'invention par laquelle ce peuple fait surtout ce metier (0 : aucune)."""
+    vue, r = lire(state, tribe_id), iv.reine(state.tribes[tribe_id].savoir, usage)
+    return vue.une.get(r.n, 0) if vue is not None and r is not None else 0
+
+
+def comment_copier(state, tribe_id: int, autre: int) -> str:
+    """Comment ce qu'ils savent vient chez nous (arbre.voisins_de : la regle meme)."""
+    f = next((f for s, f in arbre.voisins_de(state, state.tribes[tribe_id]) if s is state.tribes[autre].savoir), 0.0)
+    if f >= 0.35:
+        return "Vos échanges avec eux vous l'apprennent peu à peu."
+    if f:
+        return "Vous êtes voisins : cela s'apprend peu à peu ; une route d'échange irait plus vite."
+    return "Pour l'apprendre d'eux : une route d'échange, ou vivre à côté d'eux."
 
 
 # ----------------------------------------------------------------------------------------------------------------------
