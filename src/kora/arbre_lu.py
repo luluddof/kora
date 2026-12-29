@@ -349,9 +349,9 @@ def detail(state, tribe_id: int, n: int) -> Fiche | None:
 
 
 _NEE = {
-    "geste": "On a ajouté un geste à ce que l'on faisait déjà", "moins": "On a retiré un geste qui ne servait plus", "naissance": "On a pris ce qu'un autre métier avait sous la main, et on a fait un geste de plus",
-    "source": "On a fait le même travail en partant d'autre chose", "retour": "Il a fallu y revenir : votre terre ne donnait plus de quoi faire mieux", "ailleurs": "On a pris telle quelle l'idée d'un autre métier", "place": "On cherchait de quoi aider ce geste : on l'a trouvé",
-    "copie": "On l'a vue faire chez un voisin", "origine": "Votre peuple le savait déjà au premier jour", "recu": "Quelqu'un l'a montrée à vos gens", "exige": "Sans elle, une autre invention n'était pas possible",
+    "geste": "On a ajouté un geste à ce que l'on faisait déjà", "moins": "On a retiré un geste qui ne servait plus", "naissance": "On a pris l'idée d'un autre métier, et on y a ajouté un geste",
+    "source": "On a fait le même travail en partant d'autre chose", "retour": "Il a fallu y revenir : votre terre ne donnait plus de quoi faire mieux", "ailleurs": "On a pris telle quelle l'idée d'un autre métier", "place": "Ce travail avait besoin d'aide : on a trouvé de quoi l'aider",
+    "copie": "On l'a vue faire chez un voisin", "origine": "Votre peuple le savait déjà au premier jour", "recu": "Quelqu'un l'a montrée à vos gens", "exige": "Il la fallait pour qu'une autre invention soit possible",
 }
 
 

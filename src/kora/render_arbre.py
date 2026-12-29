@@ -1242,8 +1242,11 @@ def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict, de: int | None =
                 y += 18
                 continue
             mot, val = arbre_lu.effet_en_deux(_jeu(nom, pct, vue))
-            pw = _ecrit(surf, gras, val or f"{pct:+d} %".replace("-", "−"), C.bon if pct > 0 else C.mauvais, x, y)
-            _ecrit(surf, mini, mot or _petit(nom), C.lin, x + pw + 6, y, lw - pw - 6, bulles=bul)
+            if val:
+                pw = _ecrit(surf, gras, val, C.bon if pct > 0 else C.mauvais, x, y)
+                _ecrit(surf, mini, mot, C.lin, x + pw + 6, y, lw - pw - 6, bulles=bul)
+            else:  # « +32 % les croyances », et la colonne disait « 0 prestige par an » (le cinquieme joueur neuf)
+                _ecrit(surf, mini, f"{nom} : un peu {'mieux' if pct > 0 else 'moins bien'}, trop peu encore pour compter", C.lin, x, y, lw, bulles=bul)
             bul.append(((x, y, lw, 18), [(f"{nom} : {pct:+d} % quand tous s'y seront mis".replace("-", "−"), C.os, "petit_gras"),
                                          (f"Dans le jeu : {mot} {val}" if val else "Dans le jeu : encore trop peu pour se voir", C.lin, "mini")]))
             y += 18
@@ -1712,8 +1715,5 @@ def _jeu(nom: str, pct: int, vue=None) -> str:
 
 
 def _effets(lot: list, vue=None) -> str:
-    return ",  ".join(_jeu(*e, vue) or _pct(*e) for e in lot)
-
-
-def _pct(nom: str, pct: int) -> str:
-    return f"{_petit(nom)} {pct:+d} %".replace("-", "−")
+    """« prestige par an +1 » ; un changement trop petit pour le jeu se dit ainsi, jamais par un nombre que la colonne du metier dement."""
+    return ",  ".join(x for e in lot if (x := _jeu(*e, vue))) or f"{lot[0][0]} : un peu {'mieux' if lot[0][1] > 0 else 'moins bien'}, trop peu encore pour compter"

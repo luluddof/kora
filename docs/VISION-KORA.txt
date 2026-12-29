@@ -2231,6 +2231,16 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
     - une famine (213 a 152 personnes en 12 semaines, partie de l'an 44) : les
       ecrans ne disent pas assez tot ce qui va arriver, ni quoi faire ;
     - Peuples : « Il faut faire encore mieux : Troc sur p... » coupe, quatre fois.
+    Trouves le meme soir par le CINQUIEME joueur neuf (la meme partie vers la mer,
+    puis vers les champs, 19 ans) :
+    - la liste des avis raccourcit juste avant le clic, et le clic envoie une bande
+      a douze semaines de la (troisieme fois : la premiere a corriger) ;
+    - clic droit avec une bande choisie : rien, aucun mot ;
+    - personne rencontre en trois parties de 16 a 19 ans, 150 lieues de marche ;
+    - textes coupes : « Metier du village : pelletiers (gibier (aurochs... »,
+      « 2 villages freres (de votre civilisation, ou t... », « Aucune de vos bandes
+      a moins de 30 lie... » ;
+    - la fiche d'une bande ne dit pas combien de vivres viennent de la peche.
     Vu bon : la touche « ca cloche » de bout en bout, le tutoriel, la carte qui
     suit la souris, les Decisions, la fiche de fondation, l'ecran des bonus.
   Refuse (ne pas le reproposer sans raison neuve) :
