@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from .gestes import APRES, GESTES, GRANDEURS, SOURCES, USAGES
-from .inventer import Facon, Technique, rend
+from src.kora.gestes import APRES, GESTES, GRANDEURS, SOURCES, USAGES
+from src.kora.inventer import Facon, Generation, Technique, rend
 
 LARGE, LARGE_FACON, LARGE_EFFET = 30, 36, 90
 
@@ -1001,8 +1001,30 @@ def _effet_technique(t: Technique, mat) -> str:
     return _premiere(*phrases, f"Pour {pour}, {dire(b)}", _haut(dire(b)))
 
 
+# Une generation : ce qu'elle a de plus. Le deuxieme jeu de mots sert aux choses qui ne se portent pas (un semis, une loi).
+_TRAITS = {
+    "puissant": (("plus fort", "plus forte"), ("plus fort", "plus forte"), "On en tire plus qu'avant."),
+    "leger": (("plus léger", "plus légère"), ("plus rapide", "plus rapide"), "On va plus vite, surtout quand on se déplace."),
+    "simple": (("plus simple", "plus simple"), ("plus simple", "plus simple"), "Il faut moins de monde pour le faire."),
+    "precis": (("plus soigné", "plus soignée"), ("plus soigné", "plus soignée"), "Ce soin ouvre la porte à d'autres inventions."),
+}
+_NE_SE_PORTE_PAS = {"accord", "signe", "bete", "pousse", "vivres", "chaud", "flot", "force"}
+
+
+def generation(x: Generation) -> str:
+    """« L'arc plus fort, 3e génération »."""
+    mot = MOTS[x.geste]
+    fem = mot.savoir.startswith("la ") or mot.savoir.startswith("l'") and mot.genre[:1] in "fF"
+    adj = _TRAITS[x.trait][rend((x.geste,)) in _NE_SE_PORTE_PAS][fem or mot.savoir.startswith("les ") and mot.genre[:1] in "fF"]
+    if mot.savoir.startswith("les "):
+        adj += "s"
+    return f"{_haut(mot.savoir)} {adj}, {x.gen}e génération"
+
+
 def effet(x, matieres=None) -> str:
-    """UNE PHRASE D'UNE LIGNE, 90 caracteres au plus : ce que les gens font autrement."""
+    """Une phrase : ce que les gens font autrement."""
+    if isinstance(x, Generation):
+        return _TRAITS[x.trait][2].rstrip(".")
     return _effet_facon(x, matieres) if isinstance(x, Facon) else _effet_technique(x, matieres)
 
 

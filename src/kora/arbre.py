@@ -344,8 +344,8 @@ def semer(s: iv.Savoir, c: iv.Contexte, tid: str, date: int, maitrise: float = 1
 
 # Ce que rend un metier au premier jour, puis a l'an 60 (tools/essai_universel.py etalon : la mediane) : 0 et 1 du progres. Les aides se
 # multiplient, donc le progres se lit sur l'echelle des rapports (log).
-ETALON = {"chasser": (1.41, 14.1), "pecher": (1.19, 6.1), "cultiver": (1.48, 16.9), "elever": (1.23, 14.1), "garder": (1.34, 11.7), "vetir": (1.11, 8.0), "batir": (1.51, 10.6),
-          "porter": (1.22, 12.5), "frapper": (1.44, 14.0), "proteger": (0.87, 14.2), "echanger": (1.24, 20.1), "retenir": (1.23, 11.9), "accorder": (1.24, 16.6), "croire": (1.21, 23.2)}
+ETALON = {"chasser": (1.39, 21.5), "pecher": (1.19, 9.7), "cultiver": (1.48, 25.9), "elever": (1.23, 22.0), "garder": (1.34, 15.7), "vetir": (1.11, 12.5), "batir": (1.51, 18.2),
+          "porter": (1.22, 19.6), "frapper": (1.44, 21.3), "proteger": (0.87, 22.3), "echanger": (1.24, 30.0), "retenir": (1.23, 16.4), "accorder": (1.24, 24.3), "croire": (1.21, 32.4)}
 LOIN = 1.6  # au-dela de 1, le progres continue de moins en moins vite, jusque-la
 
 
@@ -535,9 +535,11 @@ def _dire(state, tribe, s, faits, marques) -> None:
     c = contexte(state, tribe)
     for genre, x in faits:
         if genre == "reine":
-            note(state, LogKind.DECOUVERTE, f"{USAGES[x.usage].nom} : {noms.technique(x, s, c.matieres)} l'emporte. {noms.effet(x)}.", to=tribe.id)
+            note(state, LogKind.DECOUVERTE, f"{USAGES[x.usage].nom} : {noms.technique(x, s, c.matieres)} l'emporte. {noms.effet(x, c.matieres)}.", to=tribe.id)
         elif genre == "facon":
-            note(state, LogKind.DECOUVERTE, f"Invention : {noms.facon(x, c.matieres)}. {noms.effet(x)}.", to=tribe.id)
+            note(state, LogKind.DECOUVERTE, f"Invention : {noms.facon(x, c.matieres)}. {noms.effet(x, c.matieres)}.", to=tribe.id)
+        elif genre == "refait" and x.effet:
+            note(state, LogKind.DECOUVERTE, f"{noms.generation(x)}. {noms.effet(x, c.matieres)}.", to=tribe.id)
     for tid in marques:
         t = tech.TECHS[tid]
         if not t.turning:

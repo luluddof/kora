@@ -94,3 +94,26 @@ def test_ce_qu_une_invention_change_ne_touche_pas_l_arbre(mondes):
     assert neuves
     assert any(iv.change(s, c, t) for t in neuves)
     assert json.dumps(iv.en_json(s), sort_keys=True) == avant
+
+
+def test_les_generations(mondes):
+    """Un geste bien connu se refait meilleur : ses generations se suivent, dans la main de gens qui le font, et valent quelque chose."""
+    vues = 0
+    for s, c, _f in mondes.values():
+        for l, lot in s.refaits.items():
+            assert [x.gen for x in lot] == list(range(2, len(lot) + 2)) and s.maitrise.get(l, 0.0) > 0
+            assert all(x.trait in iv.TRAITS and x.geste == l for x in lot)
+            z = iv.copie(s)
+            del z.refaits[l]
+            assert iv._seul(s, c, l) > iv._seul(z, c, l)
+            assert s.refaits[l] is lot  # la copie n'a pas touche l'original
+            vues += len(lot)
+    assert vues >= len(mondes)
+
+
+def test_plusieurs_generations_ouvrent_un_chemin():
+    """Refaire un geste pousse plus loin la grandeur qu'il donne : ce qui etait hors d'atteinte s'approche."""
+    s = iv.Savoir(maitrise={"polir": 3.0})
+    avant = iv.grandeurs(s)["fin"]
+    s.refaits["polir"] = [iv.Generation(k, "polir", k + 1, "precis", "chasser", k) for k in range(1, 5)]
+    assert iv.grandeurs(s)["fin"] > 1.3 * avant

@@ -47,6 +47,21 @@ class Noeud:
     vient: int  # n de l'invention d'un AUTRE metier dont elle se sert (0 : aucune) : le croisement
     copie: bool  # apprise d'un voisin
     effet: list  # [(nom du metier, %)] : ce qu'elle change quand tous s'y sont mis
+    refaits: list = field(default_factory=list)  # ses GENERATIONS : [Refait, ...], la plus vieille d'abord
+
+
+@dataclass
+class Refait:
+    """Un geste de cette invention, bien connu, refait meilleur : une encoche sur sa branche."""
+
+    n: int
+    an: int
+    gen: int  # la 2e, la 3e...
+    nom: str  # « L'arc plus fort, 3e génération »
+    dit: str
+    trait: str  # puissant, leger, simple, precis
+    copie: bool
+    effet: list  # [(nom du metier, %)]
 
 
 @dataclass
@@ -141,7 +156,7 @@ def _lire(state, tribe) -> Vue:
         ids = []
         for t, nom in zip(montre, noms_ici):
             etat = "abandonnee" if t.morte else "reine" if t is reine else "vive" if t.part >= PIC else "essai"
-            noeuds[t.n] = Noeud(t.n, "filiere", u, nom, noms.effet(t), arbre.an_de(state, t.ne) if t.ne > 0 else 0, etat, t.part if not t.morte else 0.0, t.gen, t.parent, 0 if t.ne <= 0 else _source(items, t),
+            noeuds[t.n] = Noeud(t.n, "filiere", u, nom, noms.effet(t, c.matieres), arbre.an_de(state, t.ne) if t.ne > 0 else 0, etat, t.part if not t.morte else 0.0, t.gen, t.parent, 0 if t.ne <= 0 else _source(items, t),
                                 t.d_ou == "copie", [(USAGES[a].nom, b) for a, b in t.effet])
             ids.append(t.n)
         for f in [f for f in s.passees + facons if f.usage == u]:
@@ -150,7 +165,7 @@ def _lire(state, tribe) -> Vue:
                 continue
             avant = next((g.n for g in s.passees if g.hote == f.hote and g.sorte == f.sorte and g.chaine == f.avant), 0) if f.avant else 0
             etat = "abandonnee" if f.fin else "essai" if f.part < PIC else "vive"
-            noeuds[f.n] = Noeud(f.n, "moyen", u, noms.facon(f, c.matieres), noms.effet(f), arbre.an_de(state, f.ne) if f.ne > 0 else 0, etat, 0.0 if f.fin else f.part, f.gen, avant or _porte(s, f), _source(items, f),
+            noeuds[f.n] = Noeud(f.n, "moyen", u, noms.facon(f, c.matieres), noms.effet(f, c.matieres), arbre.an_de(state, f.ne) if f.ne > 0 else 0, etat, 0.0 if f.fin else f.part, f.gen, avant or _porte(s, f), _source(items, f),
                                 f.d_ou == "copie", [(USAGES[a].nom, b) for a, b in f.effet])
             ids.append(f.n)
         ids.sort(key=lambda n: (noeuds[n].an, n))
@@ -161,6 +176,10 @@ def _lire(state, tribe) -> Vue:
     for nd in noeuds.values():
         nd.parent = nd.parent if nd.parent in noeuds else _ancetre(s, nd.parent, noeuds)
         nd.vient = nd.vient if nd.vient in noeuds and nd.vient != nd.parent else 0
+    for x in sorted((x for lot in s.refaits.values() for x in lot), key=lambda x: x.n):
+        n = x.sur if x.sur in noeuds else _ancetre(s, x.sur, noeuds)
+        if n:
+            noeuds[n].refaits.append(Refait(x.n, arbre.an_de(state, x.ne), x.gen, noms.generation(x), noms.effet(x, c.matieres), x.trait, x.d_ou == "copie", [(USAGES[a].nom, b) for a, b in x.effet]))
     from src.kora.gestes import VIES
     return Vue(metiers, noeuds, caches, arbre.an_de(state, debut) if debut else state.clock.year, state.clock.year, [(VIES[k], round(v, 2)) for k, v in c.vie.items()])
 
