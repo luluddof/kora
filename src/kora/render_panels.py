@@ -630,7 +630,7 @@ def draw_villages(r, state, layout, ui) -> None:
         names = ", ".join(state.tribes[o].name for o in partners[:4]) + ("..." if len(partners) > 4 else "")
         text = f"Accords commerciaux : {names}. Détail dans l'écran d'un village (Métiers et échanges)."
     else:
-        text = f"Aucun accord commercial : proposez-en un dans Peuples (il faut {learning.nom_exige(state, 'echanges')})."
+        text = f"Aucun accord commercial : proposez-en un dans Peuples (il faut {learning.nom_exige(state, 'echanges', state.viewer)})."
     _text(r, r.tiny, r._fit(r.tiny, text, bw - 36), SOFT, bx + 18, ty)
     _text(r, r.tiny, r._fit(r.tiny, f"Besoin : {need:.1f} de chaque bien par semaine (tous vos villages). Métiers : écran du village.".replace(".", ",", 1), bw - 36), NOTE, bx + 18, ty + 18)
     tip = "Plus de nomades : le peuple vit dans ses villages."

@@ -149,7 +149,7 @@ CRAFTS = {
         Craft(
             "pecheurs", "Pêcheurs", "", "Poisson séché", ("poisson",), "peche",
             "Nasses, harpons, claies de séchage : le poisson nourrit le village.",
-            ("12 vivres par équipe et par semaine", "Filets et nasses : x1,5"),
+            ("12 vivres par équipe et par semaine", "Avec des filets : x1,5"),
             food=12.0,
         ),
         Craft(
@@ -376,7 +376,7 @@ def add_block(state, site, cid: str) -> str:
     if band is None:
         return "Le village est vide"
     if craft.needs not in state.tribes[site.tribe_id].knowledge:
-        return systems.fn("learning.il_faut")(state, craft.needs)
+        return systems.fn("learning.il_faut")(state, craft.needs, site.tribe_id)
     top = max_teams(state, site, cid)
     if top <= 0:
         return absent_text(cid)

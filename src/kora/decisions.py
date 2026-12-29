@@ -286,13 +286,16 @@ def _feed(band, weeks: float) -> None:
     band.stock = max(0.0, band.stock - weeks * band.population)
 
 
-def _tech_need(state, tid: str) -> str:
+def _tech_need(state, tribe_id: int, tid: str) -> str:
     """Une condition qui est un savoir le dit (2026-12-03 : "Mariages entre
     clans", seul et barre de rouge, ne disait pas que c'est un savoir a
     apprendre)."""
     if systems.fn("arbre.allume")(state):
         # Personne ne l'apprend : les gestes qui le donnent (learning.nom_exige).
-        return f"Savoir faire : {systems.fn('learning.nom_exige')(state, tid)}"
+        if tid in state.tribes[tribe_id].knowledge:
+            return f"Savoir faire : {systems.fn('arbre_lu.vient_de')(tid, 1)}"
+        dit = systems.fn("learning.il_faut")(state, tid, tribe_id).removeprefix("Il faut ")
+        return dit[:1].upper() + dit[1:]
     return f"{tech.TECHS[tid].name} (savoir)"
 
 
@@ -1045,7 +1048,7 @@ def _scouts_take(state, tid, _t):
 def _dead_needs(state, tid, _t):
     known = state.tribes[tid].knowledge
     _site, band = _village(state, tid)
-    out = [(_tech_need(state, "ancetres"), "ancetres" in known), ("Un village", band is not None)]
+    out = [(_tech_need(state, tid, "ancetres"), "ancetres" in known), ("Un village", band is not None)]
     if band is not None:
         out.append(_food_need([band], DEAD_FEAST_FOOD_WEEKS))
     return out
@@ -1073,7 +1076,7 @@ def _tales_needs(state, tid, _t):
     tribe = state.tribes[tid]
     winters = tribe.practice.get("hivers", 0)
     return [
-        (_tech_need(state, "conte"), "conte" in tribe.knowledge),
+        (_tech_need(state, tid, "conte"), "conte" in tribe.knowledge),
         (f"Un peuple qui a traversé {TALES_WINTERS} hivers au moins ({winters})", winters >= TALES_WINTERS),
     ]
 
@@ -1105,7 +1108,7 @@ def _marriage_name(state, tid, o):
 def _marriage_needs(state, tid, o):
     _site, band = _seat(state, tid)
     out = [
-        (_tech_need(state, "mariages"), "mariages" in state.tribes[tid].knowledge),
+        (_tech_need(state, tid, "mariages"), "mariages" in state.tribes[tid].knowledge),
         (_cordial_text(state, tid), o is not None and o in _marriage_targets(state, tid)),
     ]
     if band is None:
@@ -1164,7 +1167,7 @@ def _chief_needs(state, tid, _t):
     tribe = state.tribes[tid]
     n = len(chiefdom.vassals_of(state, tid))
     return [
-        (_tech_need(state, "grand_chef"), "grand_chef" in tribe.knowledge),
+        (_tech_need(state, tid, "grand_chef"), "grand_chef" in tribe.knowledge),
         (f"{HIGH_CHIEF_VASSALS} tributaires au moins ({n})", n >= HIGH_CHIEF_VASSALS),
         (f"Prestige {HIGH_CHIEF_PRESTIGE} au moins ({tribe.prestige})", tribe.prestige >= HIGH_CHIEF_PRESTIGE),
         ("Pas déjà chef des chefs", "chef_des_chefs" not in tribe.decision_effects),

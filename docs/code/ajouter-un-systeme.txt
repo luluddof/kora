@@ -2294,7 +2294,7 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   render_village.py      ~1500 lignes
   battle.py              ~1500 lignes
   reel_gl.py             ~1500 lignes
-  render_arbre.py        ~1400 lignes
+  render_arbre.py        ~1500 lignes
   partie_ecrans.py       ~1400 lignes
   goods.py               ~1400 lignes
   world.py               ~1300 lignes
@@ -2303,8 +2303,8 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   render_panels.py       ~1300 lignes
   inventer.py            ~1200 lignes
   ai.py                  ~1200 lignes
+  noms.py                ~1200 lignes
   render_menu.py         ~1100 lignes
-  noms.py                ~1100 lignes
   population.py          ~1100 lignes
   learning.py            ~1100 lignes
 <<< fin auto >>>

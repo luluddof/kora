@@ -135,7 +135,7 @@ def sight_partners(state, tid: int) -> list[int]:
 def block(state, actor: int, target: int) -> str:
     """Pourquoi actor ne peut pas proposer la confederation a target ("" : il peut)."""
     if not tech.bonuses(state.tribes[actor]).union:
-        return systems.fn("learning.il_faut")(state, "confederation")
+        return systems.fn("learning.il_faut")(state, "confederation", actor)
     if not tech.bonuses(state.tribes[target]).union:
         return "Ils ne connaissent pas Confédération"
     if same(state, actor, target):

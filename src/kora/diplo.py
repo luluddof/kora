@@ -932,7 +932,7 @@ def evaluate(state, actor: int, target: int, action: str) -> Verdict:
         return Verdict(score=1, reasons=[("Un cadeau est toujours accepté", 1)])
     if action == "present":
         if not money.has_money(state, actor):
-            return Verdict(blocked=systems.fn("learning.il_faut")(state, "valeurs"))
+            return Verdict(blocked=systems.fn("learning.il_faut")(state, "valeurs", actor))
         if state.tribes[actor].money < PRESENT_SIZES[0]:
             return Verdict(blocked=f"Il faut {PRESENT_SIZES[0]} sicles au trésor")
         out = [("Un présent est toujours accepté", 1)]
@@ -991,7 +991,7 @@ def evaluate(state, actor: int, target: int, action: str) -> Verdict:
         out.extend(guerre.truce_mood(state, actor, target))
     elif action == "alliance":
         if not bonus.alliance:
-            return Verdict(blocked=systems.fn("learning.il_faut")(state, "mariages"))
+            return Verdict(blocked=systems.fn("learning.il_faut")(state, "mariages", actor))
         if allied(state, actor, target):
             return Verdict(blocked="Vous êtes déjà alliés")
         if rel < 20:
@@ -1008,7 +1008,7 @@ def evaluate(state, actor: int, target: int, action: str) -> Verdict:
             out.append(("Ils ont déjà deux alliés", -15))
     elif action == "commerce":
         if not bonus.commerce:
-            return Verdict(blocked=systems.fn("learning.il_faut")(state, "echanges"))
+            return Verdict(blocked=systems.fn("learning.il_faut")(state, "echanges", actor))
         if has_pact(state, actor, target, "commerce"):
             return Verdict(blocked="Un accord commercial est déjà en place")
         if not goods.has_village(state, actor):
@@ -1093,7 +1093,7 @@ def evaluate(state, actor: int, target: int, action: str) -> Verdict:
         out.extend(confed.reasons(state, actor, target))
     elif action == "union":
         if not bonus.union:
-            return Verdict(blocked=systems.fn("learning.il_faut")(state, "confederation"))
+            return Verdict(blocked=systems.fn("learning.il_faut")(state, "confederation", actor))
         if state.tribes[target].is_player:
             return Verdict(blocked="Un peuple mené par un joueur ne se fond pas dans un autre")
         if rel < 50:

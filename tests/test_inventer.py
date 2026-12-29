@@ -5,7 +5,7 @@ import random
 import pytest
 
 from src.kora import inventer as iv
-from src.kora.gestes import APRES, CONTRE, GESTES, JAMAIS, PAS_POUR, SOURCES, USAGES
+from src.kora.gestes import APRES, CONTRE, FOYERS, GESTES, JAMAIS, PAS_AU_BOUT, PAS_POUR, SOURCES, USAGES
 from tools.essai_universel import AN, PLUS, TERRES, direction
 
 
@@ -172,3 +172,43 @@ def test_un_geste_qui_ne_convient_pas_tire_peu_de_ses_aides():
 def test_le_feu_est_partout():
     """La steppe n'avait pas de feu du tout, faute de bois : elle brule la bouse seche. C'est le charbon qui veut du bois."""
     assert not iv.SOURCES["*feu"].pays and iv.GESTES["charbon"].mat == "bois"
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# CE QU'UN JOUEUR NEUF A TROUVE FAUX (2026-12-29)
+# ----------------------------------------------------------------------------------------------------------------------
+
+
+def test_la_laine_vient_des_betes_que_l_on_garde():
+    """57 peuples sur 69 portaient du feutre, sans un troupeau."""
+    pays = frozenset({"chevres"})
+    sans, avec = iv.Savoir(), iv.Savoir()
+    avec.maitrise["parquer"] = 1.0
+    assert "poil" not in iv.matieres_de(pays, sans) and "poil" in iv.matieres_de(pays, avec)
+
+
+def test_ce_qui_n_a_pas_de_sens_ne_nait_pas(mondes):
+    """« Voile en feutre », « Foin du champ sur brulis », « Enclos a tentes », « Feu au foyer » invente l'an 7, la peche a la fronde."""
+    for s, _c, _f in mondes.values():
+        for t in s.techniques:
+            assert not (t.usage == "pecher" and "fronder" in iv.plat(t.chaine))
+        for f in [f for lot in s.facons.values() for f in lot.values()] + s.passees:
+            assert f.chaine[-1] not in PAS_AU_BOUT.get((f.hote, f.sorte), ()), (f.hote, f.sorte, f.chaine)
+            assert not (f.hote in FOYERS and f.chaine == ("*feu",))
+
+
+def test_on_n_adopte_un_etranger_que_si_l_on_en_connait():
+    """Et l'impot commence chez ceux qui vivent serres."""
+    d = direction(list(PLUS)[0], frozenset())
+    seul = iv.Contexte(60, d, frozenset(), iv.matieres_de(frozenset()))
+    entoure = seul._replace(pays=frozenset({"voisins", "village"}))
+    for l in ("adopter", "part_due", "solder"):
+        assert iv.sans(l, seul) and not iv.sans(l, entoure), l
+
+
+def test_retirer_un_geste_ne_fait_jamais_moins_bien(mondes):
+    """« Couteau de silex » (-5 %) avait remplace « Couteau de silex poli »."""
+    for s, _c, _f in mondes.values():
+        for t in s.techniques:
+            if t.d_ou == "moins" and t.effet:
+                assert dict(t.effet).get(t.usage, 0) >= 0, (t.chaine, t.effet)

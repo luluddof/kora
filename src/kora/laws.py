@@ -121,7 +121,7 @@ def block(state, tid: int, law_id: str, option: str) -> str:
     if x is None or option not in {o.id for o in x.options}:
         return "?"
     if not known(state, tid, law_id):
-        return systems.fn("learning.il_faut")(state, x.needs)
+        return systems.fn("learning.il_faut")(state, x.needs, tid)
     tribe = state.tribes[tid]
     if get(tribe, law_id) == option:
         return "C'est déjà votre loi"

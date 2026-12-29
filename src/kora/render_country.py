@@ -118,7 +118,7 @@ def draw_country(r, state, ui) -> None:
         ok = laws.known(state, tid, law.id)
         yy = _section(r, x, y, rw, law.name.upper())
         cur = laws.get(tribe, law.id)
-        head = law.text if ok else f"{learning.il_faut(state, law.needs)}."
+        head = law.text if ok else f"{learning.il_faut(state, law.needs, tid)}."
         if ok and law.id == "base":
             reform = max(0, getattr(tribe, "base_reform_until", -1) - shown_tick(state))
             if not cur:
@@ -132,7 +132,7 @@ def draw_country(r, state, ui) -> None:
             rects = row["cards"][opt.id]
             cx, cy, cw, ch = rects["card"]
             mine = ok and cur == opt.id
-            why = laws.block(state, tid, law.id, opt.id) if ok else learning.il_faut(state, law.needs)
+            why = laws.block(state, tid, law.id, opt.id) if ok else learning.il_faut(state, law.needs, tid)
             if mine:
                 top, bot, edge = (78, 58, 30), (52, 38, 21), C.ocre_jaune
             elif ok and not why:

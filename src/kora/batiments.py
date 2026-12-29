@@ -446,7 +446,7 @@ def build_block_site(state, site, bid: str) -> str:
         return f"{b.name} : au plus haut ({b.top} niveau{'x' if b.top > 1 else ''})"
     need = needs_for(bid, n)
     if need and need not in state.tribes[site.tribe_id].knowledge:
-        return systems.fn("learning.il_faut")(state, need)
+        return systems.fn("learning.il_faut")(state, need, site.tribe_id)
     if works(site) and len(site.data.queue) >= QUEUE_MAX:
         return f"La file est pleine ({QUEUE_MAX} chantiers attendent)"
     if b.size and used_space(site, queued=True) + b.size > space(state, site):
@@ -618,7 +618,7 @@ def palisade_block(state, band_id: int) -> str:
     if site is None:
         return "Seul un village peut se fortifier"
     if not villages._bonus(state, band.tribe_id).palisade:
-        return systems.fn("learning.il_faut")(state, "palissade")
+        return systems.fn("learning.il_faut")(state, "palissade", band.tribe_id)
     if palisade_state(site) == "built":
         return "La palissade est debout"
     return build_block_site(state, site, "palissade")

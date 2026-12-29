@@ -121,8 +121,9 @@ ETAGE 0  les inventions
   gestes.py
     LES GESTES : ce dont toute technique est faite (un seul arbre qui pousse, 2026-12-29 ; inventer.py en est le moteur).
     classes : Source, Geste, Usage
-    constantes : GRANDEURS, NU, SOURCES, G, GESTES, USAGES, MATIERES, APRES,
-      JAMAIS, PAS_POUR, SEULEMENT, PAS_AU_BOUT, CONTRE, VIES, PENCHANTS
+    constantes : GRANDEURS, NU, SOURCES, G, GESTES, USAGES, MATIERES, TENUES,
+      APRES, JAMAIS, PAS_POUR, SEULEMENT, PAS_AU_BOUT, FOYERS, CONTRE, VIES,
+      PENCHANTS
 
   inventer.py
     INVENTER : un seul arbre de techniques, qui pousse selon ce que chaque peuple fait (2026-12-29).
@@ -136,7 +137,7 @@ ETAGE 0  les inventions
     constantes : LONG, NEUVE, MORTE, PENTE, GAGNE, PEINE, MAINS, SEUIL,
       CURIEUX, PERTE, OUBLI_IDEE, AIDE, ESSAIS, PROMET, PLEIN, FOULE, REFAIRE,
       MUR, SOUDER, MORCEAUX, SIMPLE, COPIE, COUTUME, PASSE, LOURD, USURE, VIE,
-      STYLE, TRAITS, DUR, MONDE, HOTES, ORIGINE, VIEILLES
+      STYLE, TRAITS, DUR, MONDE, HOTES, TENU, ORIGINE, VIEILLES
 
   noms.py
     LES NOMS : dire en bon francais ce que le moteur invente (inventer.py), pour que le joueur comprenne du premier coup.
@@ -850,17 +851,19 @@ ETAGE 6  LES SYSTEMES
     fonctions : allume, vu, pays_de, situation, direction_de, gens_de,
       voisins_de, ennemi_de, contexte, besoin, sait_faire, marquer, semer,
       progres, menes, cran, sources, applique, date_de, an_de, naitre,
-      avancer, deja, ouvre_mots, semaine_steps, allumer, encourager
+      avancer, deja, nommer, fait, age, tient, ouvre_mots, semaine_steps,
+      allumer, encourager
     constantes : PAS, AN, MEMOIRE, ENCOURAGE, ALLURE, HABITUDE, DONNE,
-      RESSOURCE, FOND, METIER, BATI, APPROCHE, CHEF, SOUVENIR, QUETE, MARQUES,
-      ETALON, LOIN, NOMBRES, MENE, PLEINS
+      RESSOURCE, SERRES, FOND, METIER, BATI, APPROCHE, CHEF, SOUVENIR, QUETE,
+      MARQUES, ETALON, LOIN, NOMBRES, MENE, PLEINS, OUVRE
 
   arbre_lu.py
     L'ARBRE QUI POUSSE, LU : ce que l'ecran Savoirs montre d'un peuple (arbre.py fait, ici on ne fait que lire).
     classes : Metier, Noeud, Refait, Vue, Fiche, Horizon, Resume, Ecart,
       Ancien
-    fonctions : lire, effet_en_deux, detail, horizon, ailleurs, resume,
-      phrase, connu, ecarts, a_eux, derniere, ancien, vient_de, exemple
+    fonctions : lire, change, dans_le_jeu, effet_en_deux, detail, horizon,
+      ailleurs, resume, phrase, connu, ecarts, a_eux, derniere, ancien,
+      vient_de, armes, porteur, nommee, manque, exemple
     constantes : PIC, MONTE, TOUJOURS
 
 

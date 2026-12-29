@@ -419,7 +419,7 @@ def war_pairs(state, actor: int, target: int) -> list[tuple[int, int]]:
 
 def war_verdict(state, actor: int, target: int) -> diplo.Verdict:
     if not diplomatic(state, actor):
-        return diplo.Verdict(blocked=systems.fn("learning.il_faut")(state, "messagers") + " (la diplomatie vient avec les villages)")
+        return diplo.Verdict(blocked=systems.fn("learning.il_faut")(state, "messagers", actor) + " (la diplomatie vient avec les villages)")
     if not diplomatic(state, target):
         return diplo.Verdict(blocked="Ils ne connaissent pas la diplomatie : attaquez-les au clic droit, sans déclaration")
     if declared_war(state, actor, target):

@@ -111,7 +111,7 @@ def camp_block(state, band_id: int) -> str:
         return "Pas de bande"
     allowed = _bonus(state, band.tribe_id).camps
     if allowed <= 0:
-        return "Il faut connaître Huttes et campements"
+        return systems.fn("learning.il_faut")(state, "huttes", band.tribe_id)
     if band.retreating:
         return f"{francais.maj(unit_word(state, band)[0])} est en repli"
     if not _land(state, band.position):
@@ -223,7 +223,7 @@ def deposit_block(state, band_id: int, shown: bool = False) -> str:
         return ""
     b = _bonus(state, band.tribe_id)
     if b.caches <= 0:
-        return "Il faut connaître Fumage et séchage"
+        return systems.fn("learning.il_faut")(state, "fumage", band.tribe_id)
     if not _land(state, band.position):
         return "Pas de cache sur l'eau"
     if len(of_tribe(state, band.tribe_id, "cache")) >= b.caches:

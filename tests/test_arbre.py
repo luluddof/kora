@@ -1,7 +1,7 @@
 """L'arbre qui pousse dans la partie (src/kora/arbre.py, arbre_lu.py) : il remplace la recherche."""
 import pytest
 
-from src.kora import approach, arbre, arbre_lu, batiments, chiefs, commands, learning, persist, planets, sim, tech
+from src.kora import approach, arbre, arbre_lu, batiments, chiefs, commands, inventer as iv, learning, persist, planets, sim, tech
 from src.kora.gestes import USAGES
 
 
@@ -157,3 +157,79 @@ def test_plus_on_porte_de_savoirs_plus_le_suivant_demande(jouee):
     assert prix == arbre.MARQUES["poterie"][1]
     s.semes = ["x"] * (arbre.LIBRES + 10)
     assert arbre.besoin(s, "poterie") > 2 * prix
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# CE QU'UN JOUEUR NEUF A TROUVE FAUX (2026-12-29)
+# ----------------------------------------------------------------------------------------------------------------------
+
+
+def _noms(st) -> dict:
+    return {(t.id, x.n): (x.nom, x.dit, x.chaine) for t in st.tribes.values() if t.savoir for x in t.savoir.techniques}
+
+
+def test_le_passe_ne_change_pas():
+    """« Chasse avec des rennes », nee l'an 1, s'appelait un an plus tard « Chasse avec des chevaux ». Un nom de naissance reste, sauf si ses pieces
+    ont change : alors l'ancien se lit encore."""
+    st = _partie(0.6)
+    avant = _noms(st)
+    assert avant and all(nom and dit for nom, dit, _ch in avant.values())
+    for t in st.tribes.values():
+        t.terre.clear()
+    for _ in range(40):
+        sim.tick(st)
+    vus = 0
+    for t in st.tribes.values():
+        for x in t.savoir.techniques if t.savoir else ():
+            if (t.id, x.n) in avant:
+                nom, _dit, chaine = avant[t.id, x.n]
+                vus += 1
+                assert x.nom == nom or chaine != x.chaine and x.ancien, (nom, x.nom)
+    assert vus > 20
+
+
+def test_ce_qui_est_fait_reste_fait(jouee):
+    """« Les semailles : fait », puis « 99 % » vingt-huit semaines apres : le besoin monte avec le nombre de savoirs, pas ce qui est acquis."""
+    moi = jouee.tribes[1]
+    s = iv.copie(moi.savoir)
+    tid = next(k for k in arbre.MARQUES if not arbre.sait_faire(s, k))
+    s.tenus.append(tid)
+    assert arbre.sait_faire(s, tid)
+    assert iv.de_json(iv.en_json(s)).tenus == s.tenus
+
+
+def test_l_age_se_lit_dans_ce_que_l_on_fait(jouee):
+    """« Age du bronze » chez 128 nomades sans village."""
+    st, _ = persist.loads_game(persist.dumps_game(jouee), planets.load("ondesie"))
+    moi = st.tribes[1]
+    moi.knowledge -= {"fonte", "bronze", "sedentarite", "steppe", "champs", "messagers", "cite", "horde"}
+    assert tech.age_of(moi) == 0
+    moi.knowledge.add("sedentarite")
+    assert tech.age_of(moi) == 1
+    moi.knowledge.add("fonte")
+    assert tech.age_of(moi) == 2
+
+
+def test_il_faut_dit_ou_l_on_en_est(jouee):
+    """Une croix rouge sur un geste que l'arbre montrait deja : le texte dit combien il en manque, ou ce qu'il reste a vivre."""
+    moi = jouee.tribes[1]
+    dits = {k: arbre_lu.manque(jouee, 1, k) for k in arbre.MARQUES if k not in moi.knowledge}
+    assert dits and all(d.startswith(("savoir faire", "mieux savoir faire", "encore")) or not d for d in dits.values()), dits
+    anciens = {tech.TECHS[k].name for k in arbre.MARQUES}
+    for k, d in dits.items():
+        assert tech.TECHS[k].name not in d or tech.TECHS[k].name in {arbre_lu.noms.geste(l) for g in arbre._GROUPES[k] for l in g}, (k, d)
+    assert anciens
+
+
+def test_le_journal_ne_dit_plus_les_anciens_noms():
+    """« DEUX LISTES » : la vieille liste ne se montre plus ; un geste dit ce qu'il ouvre, ou rien."""
+    st = _partie(2.5)
+    lignes = [e.text for e in st.log.entries if "un nouveau savoir" in e.text.lower() or e.text.startswith(arbre.OUVRE)]
+    assert not [x for x in lignes if "nouveau savoir" in x.lower()], lignes
+    assert all(len(x) > len(arbre.OUVRE) + 5 for x in lignes)
+
+
+def test_les_armes_de_l_arbre_sont_celles_des_guerriers(jouee):
+    dit = arbre_lu.armes(jouee, 1)
+    reine = iv.reine(jouee.tribes[1].savoir, "frapper")
+    assert dit.startswith(reine.nom) and "%" in dit

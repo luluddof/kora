@@ -114,7 +114,7 @@ def tax_stab(points: int) -> int:
 def set_budget(state, tid: int, key: str, value) -> str:
     tribe = state.tribes.get(tid)
     if tribe is None or not has_money(state, tid):
-        return systems.fn("learning.il_faut")(state, "valeurs")
+        return systems.fn("learning.il_faut")(state, "valeurs", tid)
     b = budget(tribe)
     if key == "impot":
         v = int(value)

@@ -17,7 +17,7 @@ import zlib
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-from src.kora.gestes import APRES, CONTRE, GESTES, JAMAIS, MATIERES, NU, PAS_AU_BOUT, PAS_POUR, PENCHANTS, SEULEMENT, SOURCES, USAGES, Geste
+from src.kora.gestes import APRES, CONTRE, FOYERS, GESTES, JAMAIS, MATIERES, NU, PAS_AU_BOUT, PAS_POUR, PENCHANTS, SEULEMENT, SOURCES, TENUES, USAGES, Geste
 
 LONG = 9  # gestes d'une chaine, au plus
 MONTE, OUBLIE = 0.05, 0.010  # par quinzaine : la maitrise suit les mains (vite a la hausse, lentement a la baisse)
@@ -145,6 +145,9 @@ class Technique:
     morte: int = 0
     jouet: bool = False  # gardee sans qu'elle serve encore
     effet: tuple = ()  # ((metier, %), ...) : ce qu'elle change quand tous s'y sont mis
+    nom: str = ""  # SON NOM DE NAISSANCE, et sa phrase (arbre.nommer) : le passe ne change pas quand les betes ou les gens changent
+    dit: str = ""
+    ancien: str = ""  # comment elle s'appelait avant que ses pieces changent (_partage)
 
 
 @dataclass
@@ -165,6 +168,9 @@ class Facon:
     gen: int = 1
     fin: int = 0  # quand une autre l'a remplacee (elle est alors dans Savoir.passees)
     effet: tuple = ()
+    nom: str = ""  # SON NOM DE NAISSANCE, et sa phrase (arbre.nommer) : le passe ne change pas quand les betes ou les gens changent
+    dit: str = ""
+    ancien: str = ""  # comment elle s'appelait avant que ses pieces changent (_partage)
 
 
 @dataclass
@@ -215,6 +221,7 @@ class Savoir:
     specialites: dict = field(default_factory=dict)  # {geste neuf: Specialite}, dans l'ordre ou elles sont nees
     coutume: dict = field(default_factory=dict)  # {penchant: -1 a 1} : la vie que l'on mene depuis des annees
     semes: list = field(default_factory=list)  # les savoirs recus d'ailleurs, deja mis dans les mains
+    tenus: list = field(default_factory=list)  # les anciens savoirs dont les mains ont deja tenu tous les gestes (arbre.marquer) : cela ne se defait pas
 
 
 class Contexte(NamedTuple):
@@ -238,11 +245,14 @@ class Contexte(NamedTuple):
 # ----------------------------------------------------------------------------------------------------------------------
 
 
-def matieres_de(pays, valeurs=MATIERES) -> dict:
-    """{propriete: (la meilleure valeur ici, la matiere)}."""
+TENU = 0.5  # la maitrise a partir de laquelle on tient assez de betes pour en tirer la laine
+
+
+def matieres_de(pays, s=None) -> dict:
+    """{propriete: (la meilleure valeur ici, la matiere)}. s : ce que ce peuple sait (la laine vient des betes que l'on garde : TENUES)."""
     out: dict = {}
-    for nom, (props, ou) in valeurs.items():
-        if ou and ou not in pays:
+    for nom, (props, ou) in MATIERES.items():
+        if ou and ou not in pays or s is not None and nom in TENUES and max(s.maitrise.get(l, 0.0) for l in TENUES[nom]) < TENU:
             continue
         for p, v in props.items():
             if v > out.get(p, (0.0, ""))[0]:
@@ -902,9 +912,15 @@ def _partage(s: Savoir, vieux: tuple, neuf: tuple) -> None:
         if x and x not in par[t.usage] and not set(plat(x)) & PAS_POUR.get(t.usage, _RIEN):
             par[t.usage].add(x)
             t.chaine = x
+            if t.nom:  # elle change de pieces, donc de nom : l'ancien reste dit
+                t.ancien, t.nom, t.dit = t.nom, "", ""
     for hote, lot in s.facons.items():
         for f in lot.values():
-            f.chaine = change(f.chaine, hote) or f.chaine
+            x = change(f.chaine, hote)
+            if x and _sert(hote, f.sorte, x):
+                f.chaine = x
+                if f.nom:
+                    f.ancien, f.nom, f.dit = f.nom, "", ""
 
 
 _RIEN: frozenset = frozenset()
@@ -939,7 +955,7 @@ def _exige(s, c, gr, ch: tuple, e: Etabli) -> list | None:
     for l in plat(ch)[1:]:
         q = GESTES[l].exige
         if q and q not in s.facons.get(l, {}):
-            lot = [b for b in e.bouts.get(q, {}) if l not in b and tient(s, c, gr, b)]
+            lot = [b for b in e.bouts.get(q, {}) if l not in b and plat(b)[-1] not in PAS_AU_BOUT.get((l, q), _RIEN) and tient(s, c, gr, b)]
             if not lot:
                 return None
             out.append((l, q, max(lot, key=lambda b: (niveau(s, c, b), b))))
@@ -966,6 +982,9 @@ def _filiere(s, c, gr, rng, t: Technique, got: tuple, lot: list, date: int, e: E
     _pose(s, ex, t.usage, date)
     s.techniques.append(x)
     _apprend(s, ch, t.usage)
+    if d_ou == "moins" and dict(change(s, c, x)).get(t.usage, 0) < 0:  # retirer un geste qui comptait : personne ne suit (un couteau que l'on ne polit plus)
+        s.techniques.remove(x)
+        return None
     lot.append([x, v])
     return "nee", x
 
@@ -982,6 +1001,8 @@ def _sert(hote: str, q: str, ch: tuple) -> bool:
     if l[-1] in PAS_AU_BOUT.get((hote, q), _RIEN):
         return False
     p = set(l)
+    if ch == ("*feu",) and hote in FOYERS:
+        return False
     return not p & PAS_POUR.get(hote, _RIEN) and ((hote, q) not in SEULEMENT or bool(p & SEULEMENT[hote, q]))
 
 
@@ -1076,7 +1097,7 @@ def copie(s: Savoir) -> Savoir:
     out.facons = {h: {q: _double(f) for q, f in lot.items()} for h, lot in s.facons.items()}
     for nom in ("maitrise", "mains", "apport", "appris", "vues", "direction", "avant", "rend", "acquis", "coutume"):
         setattr(out, nom, dict(getattr(s, nom)))
-    out.passees, out.semes = list(s.passees), list(s.semes)
+    out.passees, out.semes, out.tenus = list(s.passees), list(s.semes), list(s.tenus)
     out.specialites = dict(s.specialites)
     out.refaits = dict(s.refaits)  # ses listes ne se modifient jamais en place (_refaire en fait une autre)
     return out
@@ -1091,8 +1112,8 @@ def elague(s: Savoir) -> None:
     s.passees = s.passees[-VIEILLES:]
 
 
-_T = ("n", "usage", "chaine", "parent", "ne", "d_ou", "quoi", "venu", "part", "pic", "gen", "morte", "jouet", "effet")
-_F = ("n", "hote", "sorte", "chaine", "avant", "usage", "ne", "d_ou", "quoi", "venu", "part", "gen", "fin", "effet")
+_T = ("n", "usage", "chaine", "parent", "ne", "d_ou", "quoi", "venu", "part", "pic", "gen", "morte", "jouet", "effet", "nom", "dit", "ancien")
+_F = ("n", "hote", "sorte", "chaine", "avant", "usage", "ne", "d_ou", "quoi", "venu", "part", "gen", "fin", "effet", "nom", "dit", "ancien")
 _R = ("n", "geste", "gen", "trait", "usage", "ne", "sur", "d_ou", "effet")
 _S = ("n", "geste", "usage", "ne", "sur", "d_ou", "effet")
 _D = ("maitrise", "mains", "apport", "appris", "direction", "avant", "rend", "acquis", "coutume")
@@ -1115,7 +1136,7 @@ def en_json(s: Savoir | None) -> dict | None:
     if s is None:
         return None
     out = {k: dict(getattr(s, k)) for k in _D}
-    out.update(suivant=s.suivant, semes=list(s.semes), vues=[[k, v] for k, v in s.vues.items()], techniques=[_rang(t, _T) for t in s.techniques],
+    out.update(suivant=s.suivant, semes=list(s.semes), tenus=list(s.tenus), vues=[[k, v] for k, v in s.vues.items()], techniques=[_rang(t, _T) for t in s.techniques],
                facons=[_rang(f, _F) for lot in s.facons.values() for f in lot.values()], passees=[_rang(f, _F) for f in s.passees],
                specialites=[_rang(x, _S) for x in s.specialites.values()], refaits=[_rang(x, _R) for lot in s.refaits.values() for x in lot])
     return out
@@ -1133,6 +1154,7 @@ def de_json(d: dict | None) -> Savoir | None:
     s.mains = {l: x for l, x in s.mains.items() if existe(l)}
     s.apport = {l: x for l, x in s.apport.items() if existe(l)}
     s.suivant, s.semes, s.vues = int(d.get("suivant", 1)), list(d.get("semes", [])), {int(k): int(v) for k, v in d.get("vues", [])}
+    s.tenus = list(d.get("tenus", []))
     s.techniques = [t for t in (_fiche(Technique, _T, x) for x in d.get("techniques", [])) if _connue(t)]
     s.passees = [f for f in (_fiche(Facon, _F, x) for x in d.get("passees", [])) if _connue(f)]
     s.specialites = {x.geste: x for x in (_fiche(Specialite, _S, x) for x in d.get("specialites", [])) if existe(x.geste)}

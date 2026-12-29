@@ -599,13 +599,22 @@ class ScreenClicks(WindowDrag):
         self.ui["arbre_de"] = None
         self.tech_pick = tid
         if arbre.allume(self.state):
-            # Ce que ce savoir demande ici, et la rangee ou il nait.
+            # Vos gens le tiennent : l'invention qui le porte ; sinon ce qu'il demande ici, et la rangee ou il nait.
             self.ui["tech_cam"] = None
+            if n := arbre_lu.porteur(self.state, self.me(), tid):
+                self.montrer_invention(n)
             return
         w, h = self.screen.get_size()
         # La vue telle qu'elle sera : a cote de la fiche du tutoriel s'il est
         # ouvert (2026-12-10, septieme tour).
         self.ui["tech_cam"] = render_tech.focus_cam(self.state, w, h, focus=tid, aside=render_tutoriel.aside_width(self.ui, w))
+
+    def montrer_invention(self, n: int) -> None:
+        """L'arbre ouvert SUR cette invention, sa fiche en bas (2026-12-29, le joueur neuf : la barre du haut l'annoncait, un clic ouvrait
+        l'arbre, et rien ne la montrait)."""
+        self.open_savoirs()
+        self.tech_pick = f"noeud:{n}"
+        self.ui["arbre_vers"] = n
 
     def open_arbre_de(self, tid) -> None:
         """L'arbre d'un AUTRE peuple que l'on connait, a lire (sa fiche,

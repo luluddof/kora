@@ -444,17 +444,24 @@ def shown(state, tribe_id: int, pick: str | None, goal: str | None = None) -> st
     return next(iter(available(state, tribe_id)), None)
 
 
-def il_faut(state, tech_id: str) -> str:
+def il_faut(state, tech_id: str, tribe_id: int = 0) -> str:
     """CE QUI MANQUE A UN BATIMENT, UN METIER, UNE TROUPE (un savoir exige) : « Il faut connaître Poterie » ; quand
-    l'arbre pousse tout seul, personne ne l'apprend : les gestes qui le donnent, « Il faut savoir faire : la poterie cuite »."""
-    vient = systems.fn("arbre_lu.vient_de")(tech_id) if systems.fn("arbre.allume")(state) else ""
-    return f"Il faut savoir faire : {vient}" if vient else f"Il faut connaître {TECHS[tech_id].name}"
+    l'arbre pousse tout seul, personne ne l'apprend : les gestes qui le donnent, « Il faut savoir faire : la poterie cuite ».
+    tribe_id : ou en est CE peuple (« Il faut mieux savoir faire : le serment (45 %) »)."""
+    if systems.fn("arbre.allume")(state):
+        dit = systems.fn("arbre_lu.manque")(state, tribe_id, tech_id) if tribe_id else ""
+        dit = dit or (f"savoir faire : {vient}" if (vient := systems.fn("arbre_lu.vient_de")(tech_id)) else "")
+        if dit:
+            return f"Il faut {dit}"
+    return f"Il faut connaître {TECHS[tech_id].name}"
 
 
-def nom_exige(state, tech_id: str) -> str:
-    """Le meme, en un mot (une pastille, une parenthese) : « Poterie », ou « la poterie cuite »."""
-    vient = systems.fn("arbre_lu.vient_de")(tech_id) if systems.fn("arbre.allume")(state) else ""
-    return vient or (TECHS[tech_id].name if tech_id in TECHS else tech_id)
+def nom_exige(state, tech_id: str, tribe_id: int = 0) -> str:
+    """Le meme, en un mot (une pastille, une parenthese) : « Poterie », ou « la poterie cuite », « le serment (45 %) »."""
+    if tech_id not in TECHS:
+        return tech_id
+    dit = il_faut(state, tech_id, tribe_id)
+    return dit.split(" : ", 1)[1] if " : " in dit else TECHS[tech_id].name
 
 
 def why_not(state, tribe_id: int, tech_id: str) -> str:

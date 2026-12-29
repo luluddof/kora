@@ -30,6 +30,8 @@ import math
 import pygame
 
 from src.kora import (
+    arbre,
+    arbre_lu,
     battle as _battle,
     chiefs,
     fenetres,
@@ -1496,8 +1498,10 @@ class MapInput:
                 self.open_situation(sit_uid)
                 return None
             if ui_hit in ("age", "savoir"):
-                # Le marqueur d'age, le savoir en cours ou a choisir : l'arbre.
-                self.open_savoirs()
+                # Le marqueur d'age, le savoir en cours ou a choisir : l'arbre ;
+                # la derniere invention (l'arbre pousse tout seul) : elle, dans l'arbre.
+                nd = render_arbre.barre(self.state) if ui_hit == "savoir" and arbre.allume(self.state) else None
+                self.montrer_invention(nd.n) if nd is not None else self.open_savoirs()
                 return None
             if ui_hit == "season":
                 # La saison de la barre est celle d'une bande : on y va.
@@ -1641,7 +1645,10 @@ class MapInput:
             if self.open_fight is None:
                 hit_toast = toast_hit(self.renderer.toast_hits, mx, my)
                 if hit_toast is not None:
-                    if hit_toast.get("action"):
+                    n = arbre_lu.nommee(self.state, self.state.viewer, hit_toast["text"]) if hit_toast.get("action") == "tab_savoirs" and arbre.allume(self.state) else 0
+                    if n:
+                        self.montrer_invention(n)  # l'invention que nomme la nouvelle
+                    elif hit_toast.get("action"):
                         # La nouvelle de la recherche qui attend : l'arbre.
                         self.alert_click(hit_toast["action"])
                     else:

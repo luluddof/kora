@@ -120,7 +120,7 @@ def test_l_arbre_d_un_autre_se_dessine_sans_ordre(monde, pose, textes, taille): 
         textes.clear()
         pose(st, taille, pick=f"noeud:{n}", de=lui)
         assert any(arbre_lu.lire(st, lui).noeuds[n].nom[:10] in s for _f, s, _r in textes)
-        assert not any(A_VOUS.search(s) for _f, s, _r in textes if not s.startswith("La font aussi")), textes
+        assert [s for _f, s, _r in textes if A_VOUS.search(s) and not s.startswith("La font aussi")] == []
     # Un peuple que l'on ne connait pas : le votre s'ouvre.
     textes.clear()
     pose(st, taille, de=inconnu)

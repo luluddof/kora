@@ -3238,6 +3238,10 @@ class Renderer:
             if de is not None and not arbre_lu.connu(state, state.viewer, de):
                 de = ui["arbre_de"] = None
             tree = render_arbre.panneau(state, w, h, TAB_W + 4, ui.get("tech_cam"), ui.get("tech_tab", "arbre"), aside, de)
+            # Une invention demandee d'ailleurs (la barre du haut, une nouvelle, un but) : la vue l'amene.
+            if vers := ui.pop("arbre_vers", 0):
+                ui["tech_cam"] = render_arbre.montrer(tree, vers)
+                tree = render_arbre.panneau(state, w, h, TAB_W + 4, ui["tech_cam"], "arbre", aside, de)
         elif panel == "savoirs" and ui.get("tech_cam") is None:
             # Premiere ouverture : la vue se pose sur la recherche en cours.
             ui["tech_cam"] = render_tech.focus_cam(state, w, h, aside=aside)

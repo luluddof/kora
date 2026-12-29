@@ -778,7 +778,7 @@ def wall_parts(state, band) -> list[tuple[str, float]]:
         out.append(("Serment des pieux", 1.15))
     wall = _bonus(state, band.tribe_id).village_defense
     if wall != 1.0:
-        out.append(("Enceintes et fossés", wall))
+        out.append((systems.fn("arbre.fait")(state.tribes[band.tribe_id], "proteger") or "Enceintes et fossés", wall))
     return out
 
 
@@ -1244,7 +1244,7 @@ def found_block(state, band_id: int) -> str:
         # joue : « Il faut connaitre Premieres semailles », deja connu).
         known = "semis" in state.tribes[band.tribe_id].knowledge
         if systems.fn("arbre.allume")(state):
-            return "Il faut la sédentarité (Savoirs)" if known else systems.fn("learning.il_faut")(state, "semis")
+            return systems.fn("learning.il_faut")(state, "sedentarite" if known else "semis", band.tribe_id)
         return "Il faut adopter la sédentarité (Savoirs)" if known else "Il faut connaître Premières semailles"
     if not chiefs.obeys(state, band):
         return "Ce clan n'obéit plus"
@@ -1444,7 +1444,7 @@ def found_preview(state, band_id: int) -> dict:
     if world.terrain(center) is _T.VALLEE:
         risks.append("Vallée : les crues du printemps peuvent noyer les champs")
     if forest and not _bonus(state, band.tribe_id).clearing:
-        risks.append(f"{francais.nombre(forest, 'lieu')} de forêt à défricher (il faut {systems.fn('learning.nom_exige')(state, 'haches')})")
+        risks.append(f"{francais.nombre(forest, 'lieu')} de forêt à défricher (il faut {systems.fn('learning.nom_exige')(state, 'haches', band.tribe_id)})")
     foes = {
         b.tribe_id
         for b in state.bands.values()

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import math
 import random
+import re
 from dataclasses import replace
 
 from src.kora import approach, batiments, chiefs, diplo, goods, guerre, learning, noms, tech, turning, villages
@@ -63,8 +64,18 @@ def vu(tribe, terrains, ressources, tick: int) -> None:
             tribe.terre[m] = tick
 
 
+SERRES = 400  # gens : meme sans village, un grand peuple qui marche doit s'organiser
+
+
 def pays_de(state, tribe) -> frozenset:
-    return frozenset(m for m, t in tribe.terre.items() if state.tick_count - t <= MEMOIRE and m != "combat")
+    """Ce que la terre lui donne, et « voisins » s'il connait un autre peuple (on n'adopte personne quand on est seul au monde)."""
+    out = {m for m, t in tribe.terre.items() if state.tick_count - t <= MEMOIRE and m != "combat"}
+    if diplo.contacts_of(state, tribe.id):
+        out.add("voisins")
+    # Ce que chacun doit au chef commence quand on vit serre : un village, ou des centaines de gens (« Memoire de l'impot » chez 128 nomades).
+    if goods.has_village(state, tribe.id) or gens_de(state, tribe.id) >= SERRES:
+        out.add("village")
+    return frozenset(out)
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -230,7 +241,7 @@ def contexte(state, tribe, direction: dict | None = None, voisins: bool = False)
     d = direction or (s.direction if s is not None and s.direction else direction_de(state, tribe))
     g = max(20, gens_de(state, tribe.id))
     autre = ennemi_de(state, tribe)
-    return iv.Contexte(g, d, pays, iv.matieres_de(pays), voisins_de(state, tribe) if voisins else (), iv.vie_de(d, g), contre=iv.en_face(autre.savoir) if autre is not None else {})
+    return iv.Contexte(g, d, pays, iv.matieres_de(pays, s or iv.Savoir()), voisins_de(state, tribe) if voisins else (), iv.vie_de(d, g), contre=iv.en_face(autre.savoir) if autre is not None else {})
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -345,6 +356,10 @@ def besoin(s: iv.Savoir, tid: str) -> float:
 
 
 def sait_faire(s: iv.Savoir, tid: str) -> bool:
+    """Ses mains en tiennent tous les gestes. Une fois tenus, ils le restent (Savoir.tenus) : le besoin monte avec le nombre de savoirs, et le
+    joueur neuf voyait « Les semailles : fait » devenir « 99 % » vingt-huit semaines apres."""
+    if tid in s.tenus:
+        return True
     x = besoin(s, tid)
     return all(any(s.maitrise.get(l, 0.0) >= x for l in g) for g in _GROUPES[tid])
 
@@ -359,7 +374,11 @@ def marquer(state, tribe, s: iv.Savoir, vie: dict) -> list:
     """Les marques gagnees aujourd'hui (rend leurs ids)."""
     out = []
     for tid, t in tech.TECHS.items():
-        if tid in tribe.knowledge or tid not in MARQUES or not sait_faire(s, tid) or tech.closed(tribe, t) or not _penche(s, tid, vie):
+        if tid in tribe.knowledge or tid not in MARQUES or not sait_faire(s, tid):
+            continue
+        if tid not in s.tenus:
+            s.tenus.append(tid)
+        if tech.closed(tribe, t) or not _penche(s, tid, vie):
             continue
         if t.group and any(o.group == t.group and o.id in tribe.knowledge for o in tech.TECHS.values()):
             continue
@@ -549,6 +568,7 @@ def naitre(state, tribe) -> None:
     for tid in sorted((k for k in tribe.knowledge if k in tech.TECHS), key=lambda k: (tech.TECHS[k].tier, k)):
         semer(s, c, tid, date)
     s.direction, s.avant = d, dict(d)
+    nommer(s, c)
     iv.pratiquer(s, c)
     s.rend = {u: iv.force(s, c, u) for u in USAGES}
     for u in USAGES:
@@ -583,11 +603,12 @@ def avancer(state, tribe) -> list:
             x.effet = iv.change(s, c, x)
     if date % AN == 0:
         iv.elague(s)
+    renommees = nommer(s, c)
     marques = marquer(state, tribe, s, c.vie)
     tribe.savoir = s
     tech.invalidate()
     if is_human(state, tribe.id):
-        _dire(state, tribe, s, faits, marques)
+        _dire(state, tribe, s, faits, marques, renommees)
     return faits
 
 
@@ -597,7 +618,25 @@ def deja(s: iv.Savoir, x) -> bool:
     return any(y.n != x.n and y.ne <= x.ne and iv.plat(y.chaine)[: len(ch)] == ch for y in s.techniques + s.passees + [f for lot in s.facons.values() for f in lot.values()])
 
 
-def _dire(state, tribe, s, faits, marques) -> None:
+def nommer(s: iv.Savoir, c: iv.Contexte) -> list:
+    """LE NOM DE NAISSANCE de ce qui n'en a pas encore, et sa phrase. Rend les techniques qui viennent d'en changer (leurs pieces ont change).
+    Le joueur neuf (2026-12-29) : « GRAVE : LE PASSE CHANGE. Chasse avec des rennes s'appelle un an plus tard Chasse avec des chevaux »."""
+    out = []
+    for u in USAGES:
+        lot = [t for t in s.techniques if t.usage == u]
+        for t in [t for t in lot if not t.nom]:
+            t.nom = noms.distingue([x for x in lot if x.nom] + [t], s, c.matieres)[-1]
+            t.dit = noms.effet(t, c.matieres)
+            if t.ancien and t.ancien != t.nom:
+                out.append(t)
+    for f in [f for lot in s.facons.values() for f in lot.values()] + s.passees:
+        if not f.nom:
+            f.dit = noms.effet(f, c.matieres)
+            f.nom = noms.facon(f, c.matieres)
+    return out
+
+
+def _dire(state, tribe, s, faits, marques, renommees=()) -> None:
     """Le journal : ce qui l'emporte (« reine ») et ce qui change un metier ; pas chaque essai."""
     c = contexte(state, tribe)
     for genre, x in faits:
@@ -609,16 +648,49 @@ def _dire(state, tribe, s, faits, marques) -> None:
             note(state, LogKind.DECOUVERTE, f"{noms.generation(x)}. {noms.effet(x, c.matieres)}.", to=tribe.id)
         elif genre == "specialite":
             note(state, LogKind.DECOUVERTE, f"Un métier naît : {noms.specialite(x).replace('Les m', 'les m')}. {noms.effet(x, c.matieres)}.", to=tribe.id)
+    for t in renommees:
+        if not t.morte and t is iv.reine(s, t.usage):
+            note(state, LogKind.DECOUVERTE, f"{USAGES[t.usage].nom} : {t.ancien} devient {t.nom}.", to=tribe.id)
     for tid in marques:
         t = tech.TECHS[tid]
-        if not t.turning:
-            note(state, LogKind.DECOUVERTE, f"Vos gens savent assez pour : {t.name}. {ouvre_mots(t)}", to=tribe.id)
+        ouvre = ouvre_mots(t, tribe)
+        if ouvre and not t.turning:
+            note(state, LogKind.DECOUVERTE, f"{OUVRE}{noms.geste(tient(s, tid))}. {ouvre}.", to=tribe.id)
 
 
-def ouvre_mots(t) -> str:
-    """Ce qu'une marque OUVRE (les nombres, eux, viennent des metiers : MENE)."""
-    reste = replace(t, effects={n: v for n, v in t.effects.items() if n not in MENE})
-    return " ; ".join(tech.effect_lines(reste)) or t.about
+def fait(tribe, usage: str) -> str:
+    """Comment ce peuple fait ce metier, aujourd'hui : « Freres de garde » ("" : il n'a pas d'arbre)."""
+    s = getattr(tribe, "savoir", None)
+    x = iv.reine(s, usage) if s is not None else None
+    return x.nom if x is not None else ""
+
+
+def age(tribe) -> int:
+    """L'AGE d'un peuple dont l'arbre pousse (tech.ERAS) : le bronze quand il fond le metal, le neolithique quand il se fixe, garde un troupeau ou
+    fond son premier village. (Le joueur neuf : « Age du bronze » chez 128 nomades sans village.)"""
+    k = tribe.knowledge
+    if k & {"fonte", "bronze"}:
+        return 2
+    return 1 if k & {"sedentarite", "steppe", "champs", "messagers", "cite", "horde"} else 0
+
+
+OUVRE = "Un geste ouvre du nouveau : "
+
+
+def tient(s, tid: str) -> str:
+    """Le geste par lequel ce peuple tient un ancien savoir : le mieux su de ceux qui le donnent."""
+    return max((l for g in _GROUPES[tid] for l in g), key=lambda l: s.maitrise.get(l, 0.0))
+
+
+def ouvre_mots(t, tribe=None) -> str:
+    """Ce qu'une marque OUVRE dans le jeu (les nombres, eux, viennent des metiers : MENE) ; "" : rien, et le journal se tait. (2026-12-29, le
+    joueur neuf : « DEUX LISTES : une deuxieme liste de savoirs, cachee, avec d'autres noms ».)"""
+    lignes = tech.effect_lines(replace(t, effects={n: v for n, v in t.effects.items() if n not in MENE}), tech.bonuses_without(tribe, t.id) if tribe is not None else None)
+    lignes = [re.sub(r" \((?:au départ|aujourd'hui) [^)]*\)$", "", x) for x in lignes]
+    batir = [b.name[:1].lower() + b.name[1:] for b in batiments.BUILDINGS.values() if b.needs == t.id]
+    dits = " ".join(lignes).lower()
+    batir = [b for b in batir if b not in dits]
+    return " ; ".join(lignes + ([f"À bâtir au village : {', '.join(batir)}"] if batir else []))
 
 
 def semaine_steps(state):
