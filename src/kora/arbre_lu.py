@@ -7,6 +7,7 @@ Rien ici ne change la partie. N'importe pas pygame.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from src.kora import arbre, diplo, learning, noms, tech
 from src.kora import inventer as iv
@@ -398,8 +399,26 @@ def ancien(state, tribe_id: int, tid: str) -> Ancien | None:
     return Ancien(t.name, tid in tribe.knowledge, arbre.MARQUES[tid][2], out)
 
 
-def vient_de(tid: str) -> str:
-    """En une ligne, les gestes qui donnent un ancien savoir : « quand vos gens savent : on seme »."""
+@lru_cache(maxsize=512)
+def vient_de(tid: str, n: int = 2) -> str:
+    """En une ligne, les gestes qui donnent un ancien savoir (n choix au plus par groupe) : « le labour ou le choix du grain »."""
     if tid not in arbre.MARQUES:
         return ""
-    return " et ".join(_gestes_mots(g[:3]) for g in arbre._GROUPES[tid])
+    return ", et ".join(_gestes_mots(g[:n]) for g in arbre._GROUPES[tid])
+
+
+def exemple(state, tribe_id: int, tid: str) -> tuple:
+    """UN EXEMPLE SOUS LES YEUX (une carte : un fondeur de passage, un voisin qui montre) : (le geste que vos gens en prennent, pourquoi pas).
+    La meme regle qu'arbre.semer : il faut la matiere et le savoir-faire d'avant."""
+    tribe = state.tribes.get(tribe_id)
+    if tribe is None or tribe.savoir is None or tid not in arbre.MARQUES:
+        return "", "rien à en apprendre"
+    ch = tuple(arbre.MARQUES[tid][3].split())
+    if tid in tribe.knowledge or arbre.sait_faire(tribe.savoir, tid):
+        return "", "vos gens savent déjà le faire"
+    if not ch:
+        return "", "rien à en apprendre"
+    c = arbre.contexte(state, tribe)
+    if SOURCES[ch[0]].pays and SOURCES[ch[0]].pays not in c.pays or any(iv.sans(l, c) for l in ch[1:]):
+        return "", "votre terre n'a pas ce qu'il faut"
+    return noms.geste(ch[-1]), ""

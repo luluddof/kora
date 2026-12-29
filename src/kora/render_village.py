@@ -14,7 +14,7 @@ import math
 import pygame
 import pygame.gfxdraw
 
-from src.kora import annees, fenetres, francais
+from src.kora import annees, fenetres, francais, learning
 from src.kora import (
     points,
     render_batiments,
@@ -884,7 +884,7 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
         theme.text(screen, craft.name, head_font, text_c, (cx + 50, cy + (6 if ch >= 74 else 2)), name_w)
         count, best = goods.deposits(state, site, cid)
         if st == "verrouille":
-            info, tint = f"Il faut connaître {tech.TECHS[craft.needs].name}", BAD
+            info, tint = learning.il_faut(state, craft.needs), BAD
         elif st == "absent":
             info, tint = goods.absent_text(cid), NOTE
         elif craft.special == "calcul":
@@ -1238,8 +1238,8 @@ def _draw_warriors(r, state, site, band, armies, lay, ui, mx, my) -> None:
             first = units.ages_of(rl)[0]
             _chip_off(r, rect, f"{units.ROLE_LABEL[rl]} : verrouillé")
             if _hover(rect, mx, my):
-                need = tech.TECHS[first.needs].name if first.needs else "?"
-                ui.setdefault("_vtips", []).append(([(first.name, INK), (f"Il faut connaître {need}", BAD)], mx, my))
+                need = learning.il_faut(state, first.needs) if first.needs else "Il faut connaître ?"
+                ui.setdefault("_vtips", []).append(([(first.name, INK), (need, BAD)], mx, my))
             continue
         n_r = pool.get(rl, 0)
         pygame.draw.rect(screen, (40, 32, 25), rect, border_radius=3)

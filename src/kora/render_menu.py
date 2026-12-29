@@ -303,8 +303,10 @@ PAUSE_FOOT = "À non, vous seul arrêtez le temps (Espace). Sans effet à plusie
 MOVES_LABEL = "L'eau et les nuages de la carte bougent"
 
 
-def settings_layout(width: int, height: int) -> dict:
-    bw, bh = 520, 622
+def settings_layout(width: int, height: int, recherche: bool = True) -> dict:
+    """recherche : la ligne « Rien n'est à l'étude » ; non, l'arbre pousse tout seul (arbre.py) et le reste remonte."""
+    moins = 0 if recherche else 55
+    bw, bh = 520, 622 - moins
     bx, by = (width - bw) // 2, max(8, (height - bh) // 2)
     track = (bx + 40, by + 128, bw - 80 - 120, 14)
     minus = (track[0] + track[2] + 16, by + 118, 44, 34)
@@ -314,19 +316,19 @@ def settings_layout(width: int, height: int) -> dict:
     pause_decision = (bx + bw - 40 - 130, by + 256, 130, 34)
     pause_famine = (bx + bw - 40 - 130, by + 311, 130, 34)
     pause_ecran = (bx + bw - 40 - 130, by + 366, 130, 34)
-    pause_recherche = (bx + bw - 40 - 130, by + 421, 130, 34)
-    monde = (bx + bw - 40 - 130, by + 508, 130, 34)
+    pause_recherche = {"pause_recherche": (bx + bw - 40 - 130, by + 421, 130, 34)} if recherche else {}
+    monde = (bx + bw - 40 - 130, by + 508 - moins, 130, 34)
     close = (bx + (bw - 180) // 2, by + bh - 56, 180, 38)
     return {"box": (bx, by, bw, bh), "track": track, "minus": minus, "plus": plus, "toggle": toggle, "listen": listen,
             "pause_decision": pause_decision, "pause_famine": pause_famine, "pause_ecran": pause_ecran,
-            "pause_recherche": pause_recherche, "monde": monde, "close": close}
+            **pause_recherche, "foot": (bx + 30, by + 480 - moins), "monde": monde, "close": close}
 
 
 def settings_hit(lay: dict, mx: int, my: int):
     if not lay:
         return None
     for key in ("minus", "plus", "toggle", "listen", "pause_decision", "pause_famine", "pause_ecran", "pause_recherche", "monde", "close"):
-        if _hover(lay[key], mx, my):
+        if key in lay and _hover(lay[key], mx, my):
             return key
     x, y, w, h = lay["track"]
     if x - 6 <= mx <= x + w + 6 and y - 10 <= my <= y + h + 10:
@@ -343,10 +345,10 @@ def settings_value(lay: dict, mx: int) -> float:
     return round(v * 20) / 20
 
 
-def draw_settings(r, volume: float, on: bool, listening: bool, pauses: dict | None = None) -> None:
+def draw_settings(r, volume: float, on: bool, listening: bool, pauses: dict | None = None, recherche: bool = True) -> None:
     screen = r.screen
     w, h = screen.get_size()
-    lay = settings_layout(w, h)
+    lay = settings_layout(w, h, recherche)
     r.settings_hits = lay
     theme.veil(screen, 150)
     bx, by, bw, bh = lay["box"]
@@ -371,12 +373,14 @@ def draw_settings(r, volume: float, on: bool, listening: bool, pauses: dict | No
     pauses = pauses or {}
     theme.text(screen, "Arrêter le temps tout seul quand (non par défaut) :", "petit_gras", C.os, (bx + 30, by + 228))
     for key, kind, label, always in PAUSE_ROWS:
+        if key not in lay:
+            continue
         rect = lay[key]
         yes = bool(pauses.get(kind))
         theme.text(screen, label, "petit", C.lin if yes else C.cendre, (bx + 40, rect[1] + 8), rect[0] - bx - 52)
         theme.button(screen, rect, "Oui" if yes else "Non", "principal" if yes else "second", True, _hover(rect, mx, my))
         theme.text(screen, always, "mini", C.cendre, (bx + 40, rect[1] + rect[3] + 3), bw - 80)
-    theme.text(screen, PAUSE_FOOT, "mini", C.cendre, (bx + 30, by + 480), bw - 60)
+    theme.text(screen, PAUSE_FOOT, "mini", C.cendre, lay["foot"], bw - 60)
     if reel.on():
         yes = reel.moves()
         theme.text(screen, MOVES_LABEL, "petit_gras", C.os, (bx + 30, lay["monde"][1] + 8), lay["monde"][0] - bx - 42)

@@ -104,6 +104,10 @@ RULES: tuple = (
     (r"^Commerce du mois|achète .* vivres de grain", JOURNAL, "chaque mois ; l'écran Commerce"),
     (r"vous achètent .* vivres de grain", ECRAN, "rare : des vivres quittent votre grenier, contre des sicles"),
     # --- les savoirs, les nombres, l'argent ---------------------------------------------------
+    # L'arbre qui pousse tout seul (arbre._dire) : ce qui change un metier se dit ; le reste, la barre du haut (la derniere invention) et l'arbre.
+    (r" l'emporte\. ", ECRAN, "tout un métier change de façon de faire ; un clic ouvre l'arbre"),
+    (r"^Vos gens savent assez pour : ", ECRAN, "un bâtiment, un métier, un geste de plus dans le jeu"),
+    (r"^Invention : |, \d+e génération\. ", JOURNAL, "la barre du haut dit la dernière invention ; l'arbre les montre toutes"),
     (r"^Nouveau savoir : ", ECRAN, "une seule nouvelle, courte ; un clic ouvre l'arbre"),
     (r"s'arrête : il faut d'abord connaître", ECRAN, "la recherche s'est arrêtée"),
     (r"^Le sort (vous|ne vous)|^On raconte qu'au loin|ont découvert le grand tournant|^Vous prenez ", JOURNAL, "l'arbre des savoirs"),
@@ -201,7 +205,7 @@ def office_forms(result: str) -> list[str]:
 def action(text: str) -> str | None:
     """Ce qu'un clic sur cette nouvelle ouvre (partie_ecrans : les actions des
     alertes), None : il montre le lieu, s'il y en a un."""
-    if text.startswith(LEARNED) or "grand tournant" in text:
+    if text.startswith((LEARNED, "Vos gens savent assez pour : ")) or "grand tournant" in text or " l'emporte. " in text:
         return "tab_savoirs"
     return None
 

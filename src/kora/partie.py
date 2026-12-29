@@ -457,6 +457,8 @@ class Settings:
     reglages.json a chaque changement. Commune au menu de demarrage et au
     menu de la partie (chacune relit le fichier en s'ouvrant)."""
 
+    recherche = True  # l'arret « rien n'est a l'etude » ; app.run : non, l'arbre pousse tout seul (arbre.py)
+
     def __init__(self, director) -> None:
         self.director = director
         self.open = False
@@ -527,7 +529,7 @@ class Settings:
     def draw(self, renderer) -> None:
         if self.open:
             d = self.director
-            render_menu.draw_settings(renderer, d.volume, d.on, d.listening, self.pauses)
+            render_menu.draw_settings(renderer, d.volume, d.on, d.listening, self.pauses, self.recherche)
 
 
 class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):

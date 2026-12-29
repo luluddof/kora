@@ -768,23 +768,32 @@ def _teach_pool(state, tribe, other) -> list:
         t for t in pool
         if t in tech.TECHS and not tech.TECHS[t].turning and not tech.closed(tribe, tech.TECHS[t]) and not draws.absent(state, tribe.id, t)
     ]
+    if systems.fn("arbre.allume")(state):
+        # Ce que vos gens peuvent en prendre (la matiere, le savoir-faire d'avant).
+        return [t for t in pool if systems.fn("arbre_lu.exemple")(state, tribe.id, t)[0]]
     return [t for t in pool if not [p for p in tech.TECHS[t].prereqs if p not in tribe.knowledge]] or pool
+
+
+def _montre(state, tribe, tid: str, share: float) -> None:
+    """Un savoir avance de `share`. Quand l'arbre pousse tout seul (arbre.allume), rien ne s'etudie : c'est un exemple sous les yeux,
+    vos gens en prennent le geste a la quinzaine (arbre.avancer : a partir de 45 % ; arbre_lu.exemple dit lequel)."""
+    cost = tech.TECHS[tid].cost
+    share = max(share, 0.5) if systems.fn("arbre.allume")(state) else share
+    tribe.progress[tid] = min(cost - 1.0, tribe.progress.get(tid, 0.0) + cost * share)
 
 
 def _eff_tech_progress(state, inst, tribe, band, *args) -> None:
     pool = _teach_pool(state, tribe, state.tribes.get(inst.other))
     if pool:
         tid = state.story_rng.choice(pool)
-        cost = tech.TECHS[tid].cost
-        tribe.progress[tid] = min(cost - 1.0, tribe.progress.get(tid, 0.0) + cost * args[0])
+        _montre(state, tribe, tid, args[0])
         inst.data["savoir"] = tech.TECHS[tid].name
 
 
 def _eff_tech_progress_id(state, inst, tribe, band, *args) -> None:
     tid, share = args
     if tid in tech.TECHS and tid not in tribe.knowledge:
-        cost = tech.TECHS[tid].cost
-        tribe.progress[tid] = min(cost - 1.0, tribe.progress.get(tid, 0.0) + cost * share)
+        _montre(state, tribe, tid, share)
 
 
 def _eff_reveal(state, inst, tribe, band, *args) -> None:
@@ -1095,7 +1104,9 @@ def _void_tech_id(state, inst, tribe, band, *args) -> str:
     t = tech.TECHS.get(args[0])
     if t is None:
         return "ce savoir n'existe pas"
-    return f"{t.name} : déjà connu" if t.id in tribe.knowledge else ""
+    if t.id in tribe.knowledge:
+        return f"{t.name} : déjà connu"
+    return systems.fn("arbre_lu.exemple")(state, tribe.id, t.id)[1] if systems.fn("arbre.allume")(state) else ""
 
 
 def _void_crafts(state, inst, tribe, band, *args) -> str:
@@ -1489,7 +1500,7 @@ SHORT = {
     "loyalty_near": _short_loyalty_near,
     "prestige": _short_prestige,
     "learn_boost": lambda state, inst, tribe, band, *a: _tech_words(tribe, tribe.learning, a[0]) if tribe.learning else "",
-    "tech_progress_id": lambda state, inst, tribe, band, *a: _tech_words(tribe, a[0], a[1]),
+    "tech_progress_id": lambda state, inst, tribe, band, *a: "" if systems.fn("arbre.allume")(state) else _tech_words(tribe, a[0], a[1]),
     "split": _short_split,
     "pop_pct": _short_pop_pct,
 }
@@ -2559,6 +2570,11 @@ def _said(state, inst, effect, chip: bool = False) -> str:
             return (f"+{got[0]:.0f}" if got[0] >= 0 else f"−{-got[0]:.0f}") + f" vivres{whom}"
     if kind == "camp" and _band(state, inst) is not None:
         return francais.relire(f"un campement là où est {names(state, inst)['band']}")
+    if kind in ("tech_progress", "tech_progress_id") and systems.fn("arbre.allume")(state):
+        if kind == "tech_progress":
+            return "vos gens prennent un geste qu'ils font"
+        geste = systems.fn("arbre_lu.exemple")(state, inst.tribe_id, effect[1])[0]
+        return f"vos gens apprennent {geste}" if geste else ""
     if kind == "learn_boost":
         tribe = state.tribes.get(inst.tribe_id)
         if tribe is not None and tribe.learning in tech.TECHS:

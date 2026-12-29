@@ -257,13 +257,12 @@ STEPS = (
     ),
     Step(
         "savoirs", "Les savoirs",
-        "Votre peuple apprend en vivant : ce qu'il chasse, les terres qu'il traverse, les hivers qu'il "
-        "passe. Un savoir s'étudie quand ses conditions sont remplies : survolez-le pour savoir ce qu'il "
-        "lui faut, puis choisissez-le.",
+        "Rien ne s'achète : votre peuple invente tout seul, dans ce qu'il fait le plus. À gauche, ce que font "
+        "vos gens ; au milieu, ce qui en est né, année après année ; à droite, ce que ça change.",
         "Ouvrez les Savoirs (T, ou l'onglet à droite).",
         _tree_open,
         "tab:savoirs",
-        look="C'est ouvert : survolez un savoir pour lire ce qu'il demande, puis Suivant.",
+        look="C'est ouvert : une flamme, à gauche, encourage un métier. Puis Suivant.",
     ),
     Step(
         "clans", "Les clans",
@@ -309,7 +308,7 @@ STEPS = (
     ),
     Step(
         "village", "Vers le village",
-        "Après quelques années, les savoirs du néolithique (la sédentarité, les semailles) permettent de "
+        "Le jour où vos gens savent semer et se fixer (l'objectif, à gauche, dit où ils en sont), ils peuvent "
         "fonder un village (V, sur un campement) : un tournant. Vos clans nomades s'en éloigneront alors "
         "peu à peu, et viendront les champs, les métiers, le commerce, la guerre.",
     ),

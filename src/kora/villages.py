@@ -1243,6 +1243,8 @@ def found_block(state, band_id: int) -> str:
         # Le savoir connu, c'est le grand tournant qui manque (2026-12-21,
         # joue : « Il faut connaitre Premieres semailles », deja connu).
         known = "semis" in state.tribes[band.tribe_id].knowledge
+        if systems.fn("arbre.allume")(state):
+            return "Il faut la sédentarité (Savoirs)" if known else systems.fn("learning.il_faut")(state, "semis")
         return "Il faut adopter la sédentarité (Savoirs)" if known else "Il faut connaître Premières semailles"
     if not chiefs.obeys(state, band):
         return "Ce clan n'obéit plus"

@@ -446,7 +446,7 @@ def build_block_site(state, site, bid: str) -> str:
         return f"{b.name} : au plus haut ({b.top} niveau{'x' if b.top > 1 else ''})"
     need = needs_for(bid, n)
     if need and need not in state.tribes[site.tribe_id].knowledge:
-        return f"Il faut connaître {tech.TECHS[need].name}"
+        return systems.fn("learning.il_faut")(state, need)
     if works(site) and len(site.data.queue) >= QUEUE_MAX:
         return f"La file est pleine ({QUEUE_MAX} chantiers attendent)"
     if b.size and used_space(site, queued=True) + b.size > space(state, site):

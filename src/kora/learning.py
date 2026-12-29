@@ -444,6 +444,19 @@ def shown(state, tribe_id: int, pick: str | None, goal: str | None = None) -> st
     return next(iter(available(state, tribe_id)), None)
 
 
+def il_faut(state, tech_id: str) -> str:
+    """CE QUI MANQUE A UN BATIMENT, UN METIER, UNE TROUPE (un savoir exige) : « Il faut connaître Poterie » ; quand
+    l'arbre pousse tout seul, personne ne l'apprend : les gestes qui le donnent, « Il faut savoir faire : la poterie cuite »."""
+    vient = systems.fn("arbre_lu.vient_de")(tech_id) if systems.fn("arbre.allume")(state) else ""
+    return f"Il faut savoir faire : {vient}" if vient else f"Il faut connaître {TECHS[tech_id].name}"
+
+
+def nom_exige(state, tech_id: str) -> str:
+    """Le meme, en un mot (une pastille, une parenthese) : « Poterie », ou « la poterie cuite »."""
+    vient = systems.fn("arbre_lu.vient_de")(tech_id) if systems.fn("arbre.allume")(state) else ""
+    return vient or (TECHS[tech_id].name if tech_id in TECHS else tech_id)
+
+
 def why_not(state, tribe_id: int, tech_id: str) -> str:
     """Pourquoi ce savoir ne s'apprend pas maintenant ("" : il le peut) : le
     bouton Apprendre eteint le dit au clic (commands._learn)."""
@@ -460,6 +473,8 @@ def why_not(state, tribe_id: int, tech_id: str) -> str:
         return f"{t.name} est déjà à l'étude : encore {_plural(weeks, 'semaine')}."
     if st == "ferme":
         return f"{t.name} est fermé : votre peuple a pris une autre voie."
+    if systems.fn("arbre.allume")(state):
+        return f"Rien ne s'étudie : {t.name} vient tout seul, le jour où vos gens savent faire {systems.fn('arbre_lu.vient_de')(tech_id)}."
     if st == "absent":
         return f"{t.name} ne viendra pas : {draws.why_absent(state, tribe_id, tech_id)}"
     if st == "verrouille":
