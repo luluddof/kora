@@ -389,7 +389,8 @@ def ancien(state, tribe_id: int, tid: str) -> Ancien | None:
     if tribe is None or tid not in arbre.MARQUES or tid not in tech.TECHS:
         return None
     t = tech.TECHS[tid]
-    besoin, s = arbre.MARQUES[tid][1], tribe.savoir
+    s = tribe.savoir
+    besoin = arbre.besoin(s, tid) if s is not None else arbre.MARQUES[tid][1]
     out = []
     for g in arbre._GROUPES[tid]:
         a = max((s.maitrise.get(l, 0.0) for l in g), default=0.0) / besoin if s is not None else 0.0

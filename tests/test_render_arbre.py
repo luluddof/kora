@@ -127,7 +127,7 @@ def test_de_loin_l_ecran_reste_leger(agee, pose):
             if nd.etat == "abandonnee":
                 assert nd.n not in loin["noms"] and nd.n not in pres["noms"]
                 assert render_arbre._cache(nd, 1.0) and not render_arbre._cache(nd, 3.0)
-    assert len(pres["noms"]) >= len(loin["noms"]), "de pres, davantage de noms"
+    assert len(pres["noms"]) >= len(loin["noms"]), "de près, davantage de noms"
 
 
 def test_le_compte_du_titre_est_simple(agee):
