@@ -311,3 +311,37 @@ def test_on_ne_repart_pas_de_ce_qui_est_depasse(mondes):
     assert ("*bras", "radeau") in iv.bouts_de(s, c)["nage"]
     b.chaine = ("*bras", "radeau", "coque")
     assert list(iv.bouts_de(s, c)["nage"]) == [("*bras", "radeau", "coque")]
+
+
+def test_la_matiere_revient_on_reprend():
+    """Un an dans une terre sans bois, et la pirogue de quatre ans d'efforts etait perdue pour de bon (le huitieme joueur neuf, 2026-12-29)."""
+    s, c, _f = vie("foret", "marchands", 3, ans=8)
+    sec = c._replace(pays=c.pays - {"bois"})
+    sec = sec._replace(matieres=iv.matieres_de(sec.pays, s))
+    assert "bois" in c.pays
+    vives = {(t.usage, t.chaine) for t in s.techniques if not t.morte and t.part > 0.2 and iv.demande(t.chaine, c, sec)}
+    vives |= {(f.hote, f.chaine) for h in s.facons.values() for f in h.values() if f.part >= 1.0 and iv.demande(f.chaine, c, sec)}
+    assert vives, "rien, dans cette histoire, ne demande de bois"
+    rng, date = random.Random(5), 8 * AN
+    s.hier = {"pays": sorted(c.pays)}
+    for _ in range(AN):
+        date += 1
+        iv.quinzaine(s, sec, rng, date)
+    s.hier = {"pays": sorted(sec.pays)}
+
+    def tenues():
+        return {(t.usage, t.chaine) for t in s.techniques if not t.morte} | {(f.hote, f.chaine) for h in s.facons.values() for f in h.values()}
+    perdues = vives - tenues()
+    assert perdues, "sans bois, ce qui en demande se perd"
+    reprises = [x for g, x in iv.quinzaine(s, c, rng, date + 1) if g == "reprise"]
+    assert reprises and perdues & tenues(), perdues
+    # Une chose reprise n'est plus parmi les mortes, et elle se sauve.
+    assert all(not getattr(x, "morte", 0) and not getattr(x, "fin", 0) for x in reprises)
+    assert iv.de_json(json.loads(json.dumps(iv.en_json(s)))) == s
+
+
+def test_ce_qui_a_precede_un_geste_depasse_n_est_plus_dans_la_chose():
+    """« Pirogue : on prépare une peau, on la tend, on creuse une coque » (le huitieme joueur neuf)."""
+    assert iv.pieces(("*main", "ecorcher", "coracle", "coque")) == ("coque",)
+    assert iv.pieces(("*bras", "radeau", "coque", "voile")) == ("coque", "voile")
+    assert iv.pieces(("*main", "ecorcher", "coracle")) == ("ecorcher", "coracle")

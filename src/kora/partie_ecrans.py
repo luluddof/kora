@@ -1220,11 +1220,12 @@ class ScreenClicks(WindowDrag):
             self.tech_pick = None if choice == self.tech_pick else choice
             return True
         if choice.startswith("noeud:"):
-            # Une invention de l'arbre qui pousse : sa fiche ; la meme, ou le
-            # vide : ce qui approche. Un nom de la fiche l'amene dans la vue.
+            # Une invention de l'arbre qui pousse : sa fiche ; le vide : ce
+            # qui approche. Un nom de la fiche l'amene dans la vue.
             lay = self.renderer.side_hits.get("tech")
             n = render_arbre.noeud_de(choice)
-            self.tech_pick = None if not n or choice == self.tech_pick else choice
+            # (La meme, cliquee encore, reste ouverte : un clic sur son encoche la fermait. Echap, le vide ou « Revenir à la liste » la ferment.)
+            self.tech_pick = choice if n else None
             # Cliquee DANS l'arbre, elle est deja sous les yeux : la vue ne bouge pas (le joueur neuf : « 6 clics sur 11 perdus », un nom garde au bord).
             if n and lay and lay.get("arbre") and not (self.tech_drag == 1 and self.tech_press["pick"] == choice) and (cam := render_arbre.montrer(lay, n)) != lay["cam"]:
                 self.ui["tech_cam"] = cam

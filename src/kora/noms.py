@@ -221,7 +221,7 @@ assert not set(USAGES) - set(MOTS_USAGES)
 
 MOTS_GRANDEURS = {
     "chaud": "la chaleur des feux", "fin": "la précision des mains", "fort": "la force au travail", "dur": "la dureté des outils",
-    "memoire": "la mémoire du peuple", "nombre": "l'art d'agir à beaucoup",
+    "memoire": "ce que les anciens enseignent", "nombre": "l'art d'agir à beaucoup",
 }
 assert not set(GRANDEURS) - set(MOTS_GRANDEURS)
 # CE QUI LES FAIT MONTER, en une phrase (le joueur neuf : « la precision des mains, la memoire du peuple : rien ne dit comment les faire avancer »).
@@ -1354,7 +1354,7 @@ def _effet_technique(t: Technique, mat) -> str:
 # Une generation : ce qu'elle a de plus. Le deuxieme jeu de mots sert aux choses qui ne se portent pas (un semis, une loi).
 _TRAITS = {
     "puissant": (("plus fort", "plus forte"), ("plus fort", "plus forte"), "On en tire plus qu'avant."),
-    "leger": (("plus léger", "plus légère"), ("plus rapide", "plus rapide"), "On va plus vite, surtout quand on se déplace."),
+    "leger": (("plus léger", "plus légère"), ("plus rapide", "plus rapide"), "Il fatigue moins, et l'on s'en sert plus longtemps."),
     "simple": (("plus simple", "plus simple"), ("plus simple", "plus simple"), "Il faut moins de monde pour le faire."),
     "precis": (("plus soigné", "plus soignée"), ("plus soigné", "plus soignée"), "Ce soin ouvre la porte à d'autres inventions."),
 }
@@ -1386,7 +1386,10 @@ def effet(x, matieres=None) -> str:
         m = _restes(x.geste.split("+"))
         return f"Des gens ne vivent plus que de cela : {', puis '.join(_on(_dit(MOTS[l].on, 'm', matieres, (l,))) for l in m[-2:])}"
     x = _ouvre(x)
-    return _effet_facon(x, matieres) if isinstance(x, Facon) else _effet_technique(x, matieres)
+    s = _effet_facon(x, matieres) if isinstance(x, Facon) else _effet_technique(x, matieres)
+    if x.usage == "croire":  # « Pour prier, on s'en donne entre familles » (le huitieme joueur neuf) : au ciel
+        s = s.replace("on s'en donne entre familles", "on en offre au ciel").replace("on se donne des bêtes entre familles", "on offre des bêtes au ciel")
+    return s
 
 
 def _maitres(savoir: str) -> str:
@@ -1416,6 +1419,19 @@ def geste(l: str) -> str:
 def fait(l: str) -> str:
     """« On assemble une charpente » : le geste, en une phrase qui se tient seule (« On la dresse au-dessus de l'eau » : quoi ?)."""
     return _haut(_on(_dit(MOTS[l].on, "m", None, (l,))))
+
+
+# CE QU'UNE TERRE DONNE : (« vos gens n'ont plus de bois », ou en trouver). Les cles sont celles de Tribe.terre (arbre.DONNE, arbre.RESSOURCE).
+_UN_LIEU = "un lieu qui en a (la carte des ressources)"
+DE_LA_TERRE = {
+    "bois": ("de bois", "une forêt, une colline ou une vallée"), "eau": ("de rivière", "une vallée, une plaine ou une forêt"), "eau_vive": ("d'eau vive", "une colline, une montagne ou une vallée"),
+    "rive": ("de rive", "une côte, une vallée ou un marais"), "herbe": ("d'herbe", "une plaine, une steppe ou une vallée"), "terre": ("de terre à semer", "une plaine, une vallée ou une forêt"),
+    "vent": ("de vent", "une plaine, une steppe ou une côte"), "gibier": ("de gibier", "une forêt, une plaine ou une steppe"), "sable": ("de sable", "une côte ou un désert"),
+    "fer": ("de pierre de fer", "une colline, une montagne ou un marais"), "roche_noire": ("de roche noire", "une colline"), "sel": ("de sel", "une côte, ou un lieu qui en a"),
+    "argile": ("d'argile", _UN_LIEU), "chevres": ("de chèvres", _UN_LIEU), "aurochs": ("d'aurochs", _UN_LIEU), "chevaux": ("de chevaux", _UN_LIEU), "rennes": ("de rennes", _UN_LIEU),
+    "ocre": ("d'ocre", _UN_LIEU), "cuivre": ("de cuivre", _UN_LIEU), "etain": ("d'étain", _UN_LIEU), "silex": ("de silex", _UN_LIEU), "obsidienne": ("d'obsidienne", _UN_LIEU),
+    "cereales": ("de céréales sauvages", _UN_LIEU), "racines": ("de racines à manger", _UN_LIEU),
+}
 
 
 def grandeur(g: str) -> str:

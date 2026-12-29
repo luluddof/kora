@@ -51,7 +51,7 @@ def allume(state) -> bool:
 
 DONNE = {
     "plaine": ("herbe", "gibier", "terre", "vent", "eau"), "vallee": ("eau", "eau_vive", "rive", "terre", "herbe", "bois", "gibier"),
-    "steppe": ("herbe", "gibier", "vent", "terre"), "savane": ("herbe", "gibier", "terre", "vent"), "foret": ("bois", "gibier", "eau", "terre"),
+    "steppe": ("herbe", "gibier", "vent", "terre"), "savane": ("herbe", "gibier", "terre", "vent", "bois"), "foret": ("bois", "gibier", "eau", "terre"),
     "jungle": ("bois", "gibier", "eau", "terre"), "colline": ("bois", "gibier", "eau_vive", "eau", "herbe", "fer", "roche_noire"),
     "montagne": ("eau_vive", "eau", "vent", "gibier", "fer"), "cote": ("rive", "vent", "eau", "sable", "sel"), "desert": ("sable", "vent"),
     "toundra": ("gibier", "vent", "eau"), "marais": ("eau", "rive", "herbe", "bois", "terre", "fer"),
@@ -84,6 +84,58 @@ def pays_de(state, tribe) -> frozenset:
     if goods.has_village(state, tribe.id) or gens_de(state, tribe.id) >= SERRES:
         out.add("village")
     return frozenset(out)
+
+
+class Perte(NamedTuple):
+    """UNE MATIERE QUE LEUR TERRE NE DONNE PLUS, ou bientot plus."""
+
+    mat: str  # « bois » (noms.DE_LA_TERRE)
+    age: int  # semaines depuis qu'ils n'en ont plus vu ; au-dela de MEMOIRE, c'est perdu
+    touche: list  # les metiers qui y perdent, le plus touche d'abord
+
+
+SECHE = 26  # semaines sans en voir : on previent, il en reste autant pour y retourner
+
+
+def pertes(state, tribe, ages=None) -> list:
+    """CE QU'ILS VONT PERDRE, OU ONT PERDU, EN QUITTANT UNE TERRE. (Le huitieme joueur neuf, 2026-12-29 : partis dans une savane sans arbres, un an plus
+    tard cinq nombres tombaient le meme jour, le charbon « appris » etait « abandonné », et la seule raison dite etait « d'autres terres ».)
+    ages : (de, a) semaines ; sinon de SECHE jusqu'a un an apres la perte."""
+    s = tribe.savoir
+    if s is None:
+        return []
+    de, a = ages or (SECHE, 2 * MEMOIRE)
+    lot = [(m, state.tick_count - t) for m, t in sorted(tribe.terre.items()) if m != "combat" and de <= state.tick_count - t <= a]
+    if not lot:
+        return []
+    c, out = contexte(state, tribe), []
+    utiles = {GESTES[l].pays for l in s.maitrise if l in GESTES} | {x.pays for x in SOURCES.values()}
+    for m, age in lot:
+        avec, sans = (c._replace(pays=p, matieres=iv.matieres_de(p, s)) for p in (c.pays | {m}, c.pays - {m}))
+        if avec.matieres == sans.matieres and m not in utiles:
+            continue
+        perdu = []
+        for u in USAGES:
+            x, y = iv.force_si(s, avec, u), iv.force_si(s, sans, u)
+            if y < 0.97 * x:
+                perdu.append((y / x, u))
+        # Perdu depuis des mois, ce qui en vivait est deja laisse : ces metiers-la, dans l'annee.
+        if not perdu and age > MEMOIRE:
+            quand = date_de(state) - (age - MEMOIRE) // PAS - 2
+            morts = [x for x in s.techniques if x.morte >= max(1, quand)] + [f for f in s.passees if f.fin >= max(1, quand)]
+            perdu = [(1.0, x.usage) for x in morts if iv.demande(x.chaine, avec, sans)]
+        if perdu:
+            out.append(Perte(m, age, list(dict.fromkeys(u for _x, u in sorted(perdu)))))
+    return sorted(out, key=lambda p: (-len(p.touche), p.mat))
+
+
+def perdue(tribe, c, chaine) -> str:
+    """La matiere que cette chaine demande et que leur terre ne donne plus : « de bois » ("" : aucune)."""
+    for m in sorted(m for m in tribe.terre if m not in c.pays and m in noms.DE_LA_TERRE):
+        pays = c.pays | {m}
+        if iv.demande(chaine, c._replace(pays=pays, matieres=iv.matieres_de(pays, tribe.savoir)), c):
+            return noms.DE_LA_TERRE[m][0]
+    return ""
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -479,7 +531,15 @@ def sait_faire(s: iv.Savoir, tid: str, e: Elan | None = None) -> bool:
     if tid in s.tenus:
         return True
     e = elan_de(s) if e is None else e
-    return all(any(ou_en_est(s, tid, l, e) >= 1.0 for l in g) for g in _GROUPES[tid])
+    return all(etape(s, tid, k, e) >= 1.0 for k in range(len(_GROUPES[tid])))
+
+
+def etape(s: iv.Savoir, tid: str, k: int, e: Elan) -> float:
+    """OU EN EST L'ETAPE k DE CETTE MARQUE (1 : faite). UNE ETAPE FAITE LE RESTE. « Le village est un piège : j'encourage les champs, la maison retombe ;
+    j'encourage les maisons, les graines retombent » (le huitieme joueur neuf, 2026-12-29 : 77, 74, 92, 90, puis 84 % en trois ans)."""
+    if tid in s.tenus or f"{tid}:{k}" in s.tenus:
+        return 1.0
+    return max((ou_en_est(s, tid, l, e) for l in _GROUPES[tid][k]), default=0.0)
 
 
 LOIN_DEVANT = 12  # annees : au-dela, le conseil ne donne plus de date
@@ -581,10 +641,14 @@ def marquer(state, tribe, s: iv.Savoir, vie: dict) -> list:
     out = []
     e = elan_de(s)
     for tid, t in tech.TECHS.items():
-        if tid in tribe.knowledge or tid not in MARQUES or not sait_faire(s, tid, e):
+        if tid in tribe.knowledge or tid not in MARQUES:
+            continue
+        if len(_GROUPES[tid]) > 1 and tid not in s.tenus:
+            s.tenus.extend(k for i in range(len(_GROUPES[tid])) if (k := f"{tid}:{i}") not in s.tenus and etape(s, tid, i, e) >= 1.0)
+        if not sait_faire(s, tid, e):
             continue
         if tid not in s.tenus:
-            s.tenus.append(tid)
+            s.tenus[:] = [k for k in s.tenus if not k.startswith(tid + ":")] + [tid]
         if tech.closed(tribe, t) or not _penche(state, tribe, s, tid, vie):
             continue
         if t.group and any(o.group == t.group and o.id in tribe.knowledge for o in tech.TECHS.values()):
@@ -868,6 +932,12 @@ def avancer(state, tribe) -> list:
     tech.invalidate()
     if is_human(state, tribe.id):
         _dire(state, tribe, s, faits, marques, sus)
+        for p in pertes(state, tribe, (SECHE, SECHE + PAS - 1)) + pertes(state, tribe, (MEMOIRE + 1, MEMOIRE + PAS)):
+            y_perdent = ", ".join(USAGES[u].nom[:1].lower() + USAGES[u].nom[1:] for u in p.touche[:2])
+            if p.age > MEMOIRE:
+                note(state, LogKind.DECOUVERTE, f"Vos gens n'ont plus {noms.DE_LA_TERRE[p.mat][0]} : un an sans en voir. Y perdent : {y_perdent}.", to=tribe.id)
+            else:
+                note(state, LogKind.DECOUVERTE, f"Vos gens n'ont pas vu {noms.DE_LA_TERRE[p.mat][0]} depuis six mois. Dans six mois, y perdront : {y_perdent}. En donne : {noms.DE_LA_TERRE[p.mat][1]}.", to=tribe.id)
         if quittee:
             note(state, LogKind.DECOUVERTE, f"Vos gens ne vivent plus comme avant : ils quittent {tech.VOIES[quittee].name.lower()}. Leurs gestes, eux, restent.", to=tribe.id)
         if tech.age_of(tribe) > avant:
@@ -966,9 +1036,18 @@ def _attendus(state, tribe, s: iv.Savoir, date: int) -> list:
     if not neufs:
         return []
     montres = {h.geste for h in systems.fn("arbre_lu.horizon")(state, tribe.id, 8)}
-    out = [l for l in neufs if noms.geste(l) in montres]
+    # Et ce qui est neuf dans la direction que l'on tient (le huitieme : la premiere roue sur ses chemins, encourages cinq ans, « vue par hasard »).
+    out = [l for l in neufs if noms.geste(l) in montres or s.appris.get(l) == tribe.encourage]
     s.ouverts = (*s.ouverts, *((l, date) for l in out))[-12:]
     return out
+
+
+def _premier(s, x, sus=()) -> bool:
+    """Cette invention met-elle dans leurs mains un geste que rien n'avait encore ?"""
+    if x.quoi not in GESTES:
+        return False
+    autres = [y for y in [*s.techniques, *s.passees, *(f for h in s.facons.values() for f in h.values())] if y.n < x.n]
+    return not any(x.quoi in iv.plat(y.chaine) for y in autres)
 
 
 def _dire(state, tribe, s, faits, marques, sus=()) -> None:
@@ -979,9 +1058,23 @@ def _dire(state, tribe, s, faits, marques, sus=()) -> None:
         note(state, LogKind.DECOUVERTE, f"Vos gens savent faire : {noms.geste(l)}{f' ({ou.nom[:1].lower() + ou.nom[1:]})' if ou is not None and ou.nom else ''}. {noms.effet(ou, c.matieres) if ou is not None and hasattr(ou, 'chaine') else noms.fait(l)}.", to=tribe.id)
     for genre, x in faits:
         if genre == "reine":
-            note(state, LogKind.DECOUVERTE, f"{USAGES[x.usage].nom} : {noms.technique(x, s, c.matieres)} l'emporte. {noms.effet(x, c.matieres)}.", to=tribe.id)
+            # « Harpon lancé l'emporte », puis « Harpon de pierre l'emporte », le meme automne (le huitieme joueur neuf) : on y revient, et cela se dit.
+            vieux = any(t.usage == x.usage and t.ne > x.ne and date_de(state) - t.ne < 3 * AN and t.pic >= 0.4 for t in s.techniques)
+            quoi = f"vos gens reviennent à : {noms.technique(x, s, c.matieres)}" if vieux else f"{noms.technique(x, s, c.matieres)} l'emporte"
+            # « Bœufs porteurs l'emporte », et le voyage de -21 a -9 % : ce n'etait pas un progres, le bois manquait (le meme joueur).
+            avant = max((t for t in s.techniques if t.usage == x.usage and t.n != x.n and (not t.morte or t.morte == date_de(state))), key=lambda t: t.part, default=None)
+            if avant is not None and (mat := perdue(tribe, c, avant.chaine)):
+                quoi = f"plus {mat} pour {avant.nom[:1].lower() + avant.nom[1:]}, vos gens se rabattent sur : {noms.technique(x, s, c.matieres)}"
+            note(state, LogKind.DECOUVERTE, f"{USAGES[x.usage].nom} : {quoi}. {noms.effet(x, c.matieres)}.", to=tribe.id)
         elif genre == "facon" and not deja(s, x):  # la meme chose, dans un metier de plus : l'arbre le montre, le journal l'a deja dit
-            note(state, LogKind.DECOUVERTE, f"Invention : {noms.facon(x, c.matieres)}. {noms.effet(x, c.matieres)}.", to=tribe.id)
+            if not _premier(s, x, sus):
+                note(state, LogKind.DECOUVERTE, f"Invention : {noms.facon(x, c.matieres)}. {noms.effet(x, c.matieres)}.", to=tribe.id)
+            elif x.quoi not in sus:  # « Lames polies à la meule » : personne ne sait que la roue est arrivee
+                nom = noms.facon(x, c.matieres)
+                note(state, LogKind.DECOUVERTE, f"Invention : {noms.geste(x.quoi)} ({nom[:1].lower() + nom[1:]}). {noms.effet(x, c.matieres)}.", to=tribe.id)
+        elif genre == "nee" and x.quoi not in sus and _premier(s, x, sus):
+            nom = noms.technique(x, s, c.matieres)
+            note(state, LogKind.DECOUVERTE, f"Invention : {noms.geste(x.quoi)} ({nom[:1].lower() + nom[1:]}). {noms.effet(x, c.matieres)}.", to=tribe.id)
         elif genre == "refait" and x.effet:
             # Par le nom que l'arbre lui donne (le joueur neuf : « ce ne sont pas les noms de l'arbre, un troisieme vocabulaire »).
             ou = next((y.nom for y in [*s.techniques, *(f for h in s.facons.values() for f in h.values())] if y.n == x.sur and y.nom), "")
@@ -989,6 +1082,8 @@ def _dire(state, tribe, s, faits, marques, sus=()) -> None:
             note(state, LogKind.DECOUVERTE, f"{ou} : {mieux[:1].lower() + mieux[1:]}." if ou else f"{mieux}. {noms.effet(x, c.matieres)}.", to=tribe.id)
         elif genre == "specialite":
             note(state, LogKind.DECOUVERTE, f"Des maîtres apparaissent : {noms.specialite(x).replace('Les m', 'les m')}. {noms.effet(x, c.matieres)}.", to=tribe.id)
+    if repris := list(dict.fromkeys(x.nom for genre, x in faits if genre == "reprise" and x.nom)):
+        note(state, LogKind.DECOUVERTE, f"Vos gens reprennent : {', '.join(n[:1].lower() + n[1:] for n in repris[:3])}{f' et {len(repris) - 3} autres' if len(repris) > 4 else ''}. Leur terre donne de nouveau ce qu'il y faut.", to=tribe.id)
     for tid in marques:
         t = tech.TECHS[tid]
         ouvre = ouvre_mots(t, tribe)

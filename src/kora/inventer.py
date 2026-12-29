@@ -515,7 +515,9 @@ _DEPASSE = {"radeau": {"coque"}, "coracle": {"coque", "border"}}
 def pieces(ch: tuple) -> list:
     """Les gestes d'une chaine que l'on peut encore aider : ce qui reste dans la chose faite."""
     p = plat(ch)[1:]
-    return [l for l in p if l not in _DEPASSE or not _DEPASSE[l] & set(p)]
+    # Ce que l'on faisait avant le geste depasse ne servait qu'a lui (« Pirogue : on prépare une peau, on la tend, on creuse une coque » : le huitieme joueur).
+    k = max((i + 1 for i, l in enumerate(p) if l in _DEPASSE and _DEPASSE[l] & set(p)), default=0)
+    return p[k:]
 
 
 def _n(s: Savoir) -> int:
@@ -673,6 +675,49 @@ def _quitter(s: Savoir, c: Contexte, rng, date: int, m: float) -> None:
         _repose(s, (*x, f.chaine), date)
 
 
+def demande(ch: tuple, avec: Contexte, sans_elle: Contexte) -> bool:
+    """Cette chaine demande-t-elle ce que l'un de ces deux mondes n'a plus ?"""
+    p = SOURCES[ch[0]].pays
+    return bool(p) and p in avec.pays and p not in sans_elle.pays or any(sans(l, sans_elle) and not sans(l, avec) for l in plat(ch)[1:])
+
+
+REPRISE = 208  # quinzaines : apres huit ans, on ne sait plus refaire ce que la terre avait ote
+
+
+def _reprend(s: Savoir, c: Contexte, gr: dict, par: dict, date: int) -> list:
+    """LA MATIERE EST REVENUE : on reprend ce que l'on savait faire, on ne le reinvente pas. (Le huitieme joueur neuf, 2026-12-29 : un an dans une terre
+    sans bois, et la pirogue de quatre ans d'efforts etait perdue pour de bon ; le bois revenu, plus rien ne la ramenait.)"""
+    neuf = c.pays - set(s.hier.get("pays", c.pays))
+    if not neuf:
+        return []
+    avant = c._replace(pays=c.pays - neuf)
+    avant = avant._replace(matieres=matieres_de(avant.pays, s))
+
+    def revient(ch, fin) -> bool:
+        return 0 < fin and 0 < date - fin < REPRISE and demande(ch, c, avant) and all(s.maitrise.get(l, 0.0) > 0.1 for l in plat(ch)[1:]) and tient(s, c, gr, ch)
+    out: list = []
+    for f in list(s.passees):
+        ici = s.facons.get(f.hote, {}).get(f.sorte)
+        if f.fin and revient(f.chaine, f.fin) and (f.hote in USAGES or s.maitrise.get(f.hote, 0.0) > 0.1) and (ici is None or ici.part >= 1.0 and niveau(s, c, f.chaine) > niveau(s, c, ici.chaine)):
+            s.passees.remove(f)
+            if ici is not None:
+                ici.fin = date
+                s.passees.append(ici)
+            f.fin, f.part, f.avant = 0, 1.0, ()
+            s.facons.setdefault(f.hote, {})[f.sorte] = f
+            out.append(("reprise", f))
+    for t in s.techniques:
+        lot = par.get(t.usage)
+        if t.morte and lot and t.pic >= 0.1 and revient(t.chaine, t.morte) and not any(_meme(x.chaine, t.chaine) for x, _v in lot):
+            v = valeur(s, c, t.usage, t.chaine)
+            if v > sum(x.part * w for x, w in lot):
+                t.morte, t.part = 0, 0.15
+                lot.append([t, v])
+                _norme(lot)
+                out.append(("reprise", t))
+    return out
+
+
 def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list:
     """DEUX SEMAINES. Rend [(genre, Technique ou Facon)] : « nee », « reine » (la premiere de son metier), « facon », « perdue »."""
     faits: list = []
@@ -682,6 +727,7 @@ def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list
     for t in s.techniques:
         if not t.morte:
             par.setdefault(t.usage, []).append([t, valeur(s, c, t.usage, t.chaine) if tient(s, c, gr, t.chaine) else -1.0])
+    faits += _reprend(s, c, gr, par, date)
     partages: list = []
     # LA MEILLEURE SE REPAND, de main en main, dans les mains du metier.
     for lot in par.values():

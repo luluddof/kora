@@ -701,3 +701,16 @@ def test_avant_de_choisir_une_direction_on_sait_ce_qu_elle_ouvre(jouee):
         assert e.metier == USAGES[u].nom and dict(e.effet)[e.metier] > 0, (u, e)
         t.encourage = u
         assert any(h.cle == e.cle for h in arbre_lu.horizon(st, 1, 14)), f"{u} : annonce avant de choisir, absent apres ({e.geste})"
+
+
+def test_une_etape_faite_le_reste():
+    """« Le village est un piège : j'encourage les champs, la maison retombe ; j'encourage les maisons, les graines retombent » (le huitieme joueur neuf)."""
+    s = iv.Savoir()
+    e = arbre.elan_de(s)
+    a, b = arbre._GROUPES["sedentarite"]
+    s.maitrise = {a[0]: 2.0}
+    assert arbre.etape(s, "sedentarite", 0, e) >= 1.0 > arbre.etape(s, "sedentarite", 1, e)
+    s.tenus.append("sedentarite:0")  # arbre.marquer le note
+    s.maitrise = {b[-1]: 2.0}
+    assert arbre.etape(s, "sedentarite", 0, e) == 1.0 and arbre.sait_faire(s, "sedentarite", e)
+    assert not arbre.sait_faire(iv.Savoir(maitrise={b[-1]: 2.0}), "sedentarite", e)

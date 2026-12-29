@@ -191,8 +191,8 @@ def test_des_efforts_pas_des_mains(agee, pose, textes):
     assert "À quoi vos gens s'appliquent" in dits and "la part des efforts" in dits and any(s.startswith("Vos gens s'appliquent surtout à : ") for s in dits)
     m = dataclasses.replace(arbre_lu.lire(agee, 1).metiers[3], part=0.15, avant=0.12, soin=1.35, ordinaire=0.06)
     lignes = [t for t, *_ in render_arbre.bulle_metier(m)]
-    assert lignes[1] == "15 % de vos efforts (un peuple ordinaire : 6 %) : ce métier rend plus que chez lui" and lignes[2] == "C'était 12 % au début de l'année."
-    assert render_arbre.bulle_metier(dataclasses.replace(m, soin=0.8), eux=True)[1][0].endswith("de leurs efforts (un peuple ordinaire : 6 %) : ce métier rend moins que chez lui")
+    assert lignes[1] == "15 % de vos efforts (un peuple ordinaire : 6 %) : vos gens y donnent plus, il rend plus" and lignes[2] == "C'était 12 % au début de l'année."
+    assert render_arbre.bulle_metier(dataclasses.replace(m, soin=0.8), eux=True)[1][0].endswith("de leurs efforts (un peuple ordinaire : 6 %) : ils y donnent moins, il rend moins")
     assert render_arbre.bulle_metier(dataclasses.replace(m, soin=1.03))[1][0] == "15 % de vos efforts"
     assert "(un peuple qui a des champs : 6 %)" in render_arbre.bulle_metier(dataclasses.replace(m, id="cultiver"))[1][0]
     assert not any("mains" in t for x in (m, dataclasses.replace(m, encourage=True)) for t, *_ in render_arbre.bulle_feu(x) + render_arbre.bulle_metier(x))
@@ -282,7 +282,7 @@ def test_un_nombre_qui_bouge_a_sa_fleche_et_sa_raison(agee, pose, monkeypatch):
     dits = [t for t, *_ in render_arbre.bulle_metier(metiers[8])]
     assert "Au début de l'année : +66 %. Ce qui a changé : moins de mains y travaillent." in dits[:4]
     assert "Au début de l'année : +2." in [t for t, *_ in render_arbre.bulle_metier(metiers[4])]
-    assert "Ce métier ne dépasse pas encore ce que tout le monde sait faire." in [t for t, *_ in render_arbre.bulle_metier(metiers[2])]
+    assert "Vos gens n'y font pas mieux, aujourd'hui, que n'importe quel peuple." in [t for t, *_ in render_arbre.bulle_metier(metiers[2])]
 
 
 def test_le_compte_du_titre_est_simple(agee):
@@ -451,9 +451,50 @@ def test_ce_que_le_jeu_va_ouvrir_se_lit_dans_l_arbre(agee, pose):
         assert e.marque not in agee.tribes[1].knowledge and e.monte and e.manque and 0.0 <= e.a < 1.0
     r, lay = pose(agee)
     bas = render_arbre._GARDE["bas"]
-    jeu = arbre_lu.prochains(agee, 1, 2)
+    # Une terre qui s'epuise prend une ligne : ce que le jeu ouvre en garde une au moins.
+    jeu = arbre_lu.prochains(agee, 1, 1 if arbre_lu.epuise(agee, 1) else 2)
     if not render_arbre.noeud_de(None) and jeu:
         assert {f"tech:{e.marque}" for e in jeu} <= {a for _r, a in bas["liens"]}
+
+
+def _sans(st, matiere: str, semaines: int):
+    """La meme partie, chez un peuple qui n'a plus vu cette matiere depuis tant de semaines."""
+    st = copy.deepcopy(st)
+    t = st.tribes[1]
+    t.terre = {**t.terre, matiere: st.tick_count - semaines}
+    t.savoir = iv.copie(t.savoir)
+    render_arbre.forget()
+    return st
+
+
+def test_une_matiere_qui_s_epuise_se_dit_avant(agee, pose):
+    """Une bande partie dans une terre sans bois : un an plus tard, cinq nombres tombaient le meme jour, « d'autres terres » (le huitieme joueur neuf)."""
+    tot = _sans(agee, "bois", 10)
+    assert not [p for p in arbre.pertes(tot, tot.tribes[1]) if p.mat == "bois"]
+    st = _sans(agee, "bois", 30)
+    lot = [p for p in arbre.pertes(st, st.tribes[1]) if p.mat == "bois"]
+    assert lot and lot[0].touche, "le bois sert toujours a quelque chose"
+    st.tribes[1].terre = {m: (t if m == "bois" else st.tick_count) for m, t in st.tribes[1].terre.items()}  # lui seul s'epuise
+    render_arbre.forget()
+    pose(st)
+    bulles = [" ".join(t for t, *_ in lignes) for _r, lignes in render_arbre._GARDE["bas"]["bulles"]]
+    assert any("Bientôt plus de bois" in b and "Une seule de vos bandes suffit" in b for b in bulles), bulles
+
+
+def test_ce_que_l_ecran_a_montre_ne_s_en_va_pas_sans_un_mot(agee, pose):
+    """« La fronde : rien n'y manque », puis plus un mot pendant trois ans (le huitieme joueur neuf)."""
+    render_arbre.forget()
+    render_arbre._VUS.clear()
+    pose(agee)
+    vus = next(iter(render_arbre._VUS.values()))["vus"]
+    l = next((l for l in sorted(vus) if GESTES[l].mat == "bois" or GESTES[l].pays == "bois"), None)
+    if l is None:
+        return  # rien, a cet age-la, ne demande de bois
+    st = _sans(agee, "bois", arbre.MEMOIRE + 4)
+    st.tribes[1].terre.pop("bois")
+    if arbre_lu.plus_en_vue(st, 1, l):
+        pose(st)
+        assert l in next(iter(render_arbre._VUS.values()))["partis"]
 
 
 def test_chaque_ligne_de_ce_qui_approche_ouvre_sa_fiche(agee, pose):
@@ -476,7 +517,7 @@ def test_une_ligne_verte_s_ouvre_aussi(agee, pose):
     t = st.tribes[1]
     t.savoir = iv.copie(t.savoir)
     vue = arbre_lu.lire(st, 1)
-    x = next((x for x in t.savoir.techniques if x.quoi in GESTES and x.n in vue.une and t.savoir.maitrise.get(x.quoi, 0.0) > 0.0), None)
+    x = next((x for x in t.savoir.techniques if x.quoi in GESTES and not x.morte and arbre_lu._nee_de(t.savoir, x.quoi).n in vue.une and t.savoir.maitrise.get(x.quoi, 0.0) > 0.0), None)
     if x is None:
         return  # le premier jour, rien n'est encore ne
     t.savoir.ouverts = ((x.quoi, arbre.date_de(st)),)

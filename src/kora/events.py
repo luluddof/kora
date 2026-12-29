@@ -816,7 +816,9 @@ def _eff_learn_boost(state, inst, tribe, band, *args) -> None:
     tid = tribe.learning
     if systems.fn("arbre.allume")(state):
         if l := systems.fn("arbre.enseigner")(state, tribe):
-            inst.data["savoir"] = systems.fn("noms.geste")(l)
+            # « Vos gens apprennent le don de bêtes » : ni ce que c'est, ni a quoi il sert (le huitieme joueur neuf).
+            dit = systems.fn("noms.fait")(l)
+            inst.data["savoir"] = f"{systems.fn('noms.geste')(l)} ({dit[:1].lower() + dit[1:]})"
     elif tid and tid in tech.TECHS:
         cost = tech.TECHS[tid].cost
         tribe.progress[tid] = min(cost - 1.0, tribe.progress.get(tid, 0.0) + cost * args[0])

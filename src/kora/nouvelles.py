@@ -105,7 +105,9 @@ RULES: tuple = (
     (r"vous achètent .* vivres de grain", ECRAN, "rare : des vivres quittent votre grenier, contre des sicles"),
     # --- les savoirs, les nombres, l'argent ---------------------------------------------------
     # L'arbre qui pousse tout seul (arbre._dire) : ce qui change un metier se dit ; le reste, la barre du haut (la derniere invention) et l'arbre.
-    (r" l'emporte\. ", ECRAN, "tout un métier change de façon de faire ; un clic ouvre l'arbre"),
+    (r" l'emporte\. | : vos gens reviennent à : |, vos gens se rabattent sur : ", ECRAN, "tout un métier change de façon de faire ; un clic ouvre l'arbre"),
+    (r"^Vos gens reprennent : ", ECRAN, "la terre donne de nouveau : des métiers repartent d'un coup"),
+    (r"^Vos gens n'ont (plus|pas vu) ", ECRAN, "une terre quittée ne donne plus : des métiers y perdent, et l'on peut y retourner"),
     (r"^Des maîtres apparaissent : ", ECRAN, "des gens ne font plus que cela : moins d'une fois par an ; un clic ouvre l'arbre"),
     (r"^Vos gens (le font assez bien, maintenant|savent faire) : ", ECRAN, "ce que « Ce qui approche » annonçait est arrivé : un bâtiment, un métier, un geste de plus"),
     (r"^Vos gens ne vivent plus comme avant : |^Vos gens vivent depuis des années ainsi : |^Votre peuple entre dans un autre âge : ", ECRAN, "rare : une voie prise ou quittée, un âge qui s'ouvre ; un clic ouvre l'arbre"),
