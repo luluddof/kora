@@ -11,13 +11,15 @@ Toute la largeur, comme l'ecran du village :
   - a droite, la fiche : un en-tete (leur jeton, le chef et ses traits,
     l'approche), trois cartes - ENTRE VOUS (relation, ses raisons, vos
     accords), LEUR FORCE (eux / vous), LEURS LIENS (leurs guerres, leurs
-    accords, leur pays) -, leurs grands tournants et leurs savoirs ;
+    accords, leur pays) -, comment ils vivent et ce
+    qui les distingue de vous, leur arbre a lire (_vivent ; l'ancien arbre :
+    leurs grands tournants et leurs savoirs, _savent) ;
   - les actions en quatre familles : DONNER, PROPOSER, LES SOUMETTRE, LA
     GUERRE ; ce qu'on peut faire en boutons, avec la reponse attendue (le
     detail au survol) ; le reste replie sous "Pas encore" (un cadenas : le
     savoir qu'il faut ; un tiret : sans objet).
 Les clics : partie_ecrans.ScreenClicks.side_click ("people:", "pfilter:", "ptrack",
-"pthumb", "gift:", "present:", "diplo:", "invite:", "people_see",
+"pthumb", "gift:", "present:", "diplo:", "invite:", "people_see", "arbre_leur",
 "trade_with") ; la mise en page : layout.peoples_layout.
 """
 
@@ -26,7 +28,7 @@ from __future__ import annotations
 import pygame
 
 from src.kora import francais
-from src.kora import approach, chiefdom, chiefs, confed, diplo, fenetres, guerre, influence_dite, money, sites, tech, theme
+from src.kora import approach, arbre, arbre_lu, chiefdom, chiefs, confed, diplo, fenetres, guerre, influence_dite, money, sites, tech, theme
 from src.kora.layout import PEOPLE_FILTERS, backdrop_rect, people_rows, people_thumb, peoples_layout, clamp_people_top
 from src.kora.look import country_color
 from src.kora.peoples import civ_name, civ_of, label_of, living_tribe_ids
@@ -254,10 +256,20 @@ def _rel(state, a: int, b: int) -> float:
 
 
 def draw_peoples(r, state, layout, ui) -> None:
+    # Les bonus de chaque peuple se demandent des centaines de fois par image (relations, forces, reponses attendues) : une fois suffit
+    # (2026-12-29 : la moitie du temps de cet ecran). Le memo de la semaine, s'il y en a un, revient intact.
+    old = tech.swap_tick_memo({})
+    try:
+        _draw_peoples(r, state, layout, ui)
+    finally:
+        tech.swap_tick_memo(old)
+
+
+def _draw_peoples(r, state, layout, ui) -> None:
     _REL.clear()
     s = r.screen
     items = layout["items"]
-    lay = peoples_layout(layout["box"])
+    lay = peoples_layout(layout["box"], arbre.allume(state))
     bx, by, bw, bh = lay["box"]
     me = state.viewer
     peoples = known_peoples(state)
@@ -491,7 +503,65 @@ def _draw_card(r, state, lay, items, pick: int, known: set, tips: list) -> None:
             break
         s.blit(theme.icon(icon, 16, col), (x + 16, yy))
         yy += 16 * len(theme.lines(s, text, "mini", col, (x + 40, yy), w - 56, 2, 16)) + 8
-    # Leurs grands tournants, leurs savoirs.
+    if arbre.allume(state):
+        _vivent(r, state, lay, items, pick, tips)
+    else:
+        _savent(r, state, lay, pick, tips)
+    _draw_actions(r, state, lay, items, pick, tips)
+
+
+def _vivent(r, state, lay, items, pick: int, tips: list) -> None:
+    """COMMENT ILS VIVENT (2026-12-29 : « l'évolution technologique du monde ») : ce qu'ils font surtout ; puis ce qui les distingue de vous, un
+    metier, leur facon, la votre en gris ; et leur arbre, a lire (render_arbre)."""
+    s, me = r.screen, state.viewer
+    kx, ky, kw, kh = lay["know"]
+    mini, gras = theme.font("mini"), theme.font("mini_gras")
+    x = kx + 4 + theme.text(s, "Comment ils vivent", "etiquette", C.ocre_jaune, (kx + 4, ky + 3)) + 14
+    if not arbre_lu.connu(state, me, pick):
+        theme.text(s, "On ne le sait pas encore : c'est un peuple tout neuf.", "mini", C.cendre, (x, ky + 3), kx + kw - x)
+        return
+    bouton = (kx + kw - 176, ky - 1, 164, 26)
+    items["arbre_leur"] = bouton
+    _button(r, bouton, "Voir leur arbre", icon_key="savoir")
+    vue = arbre_lu.lire(state, pick)
+
+    def ligne(texte: str, f, col, x0: int, y0: int, w: int, bulle=None) -> int:
+        vu = theme.fit(f, texte, w)
+        s.blit(f.render(vu, True, col), (x0, y0))
+        lw = f.size(vu)[0]
+        if vu != texte and bulle is None:
+            bulle = [(texte, C.os)]
+        if bulle and _hover((x0, y0, lw, 18)):
+            tips.append((bulle, x0, y0 + 20, (x0, y0, lw, 18)))
+        return lw
+
+    ligne(arbre_lu.phrase(vue, "Ils"), mini, C.os, x, ky + 3, bouton[0] - 14 - x)
+    lot = arbre_lu.ecarts(state, me, pick, 2 * max(1, (kh - 26) // 20))
+    if not lot:
+        ligne("Ils ont les mêmes façons de faire que vous.", mini, C.cendre, kx + 4, ky + 28, kw)
+    large = (kw - 8) // 2
+    for i, e in enumerate(lot):
+        x0, y0 = kx + 4 + (i % 2) * large, ky + 28 + 20 * (i // 2)
+        w0 = max(mini.size(d.metier)[0] for d in lot[i % 2 :: 2]) + 14
+        rect = (x0, y0 - 1, large - 10, 20)
+        s.blit(mini.render(e.metier, True, C.cendre), (x0, y0))
+        ew = ligne(e.eux, gras, C.os, x0 + w0, y0, (large - w0 - 24) * 11 // 20, ())
+        ligne(f"vous : {e.nous}", mini, C.cendre, x0 + w0 + ew + 14, y0, large - w0 - ew - 26, ())
+        if _hover(rect):
+            tips.append((bulle_ecart(e), x0, y0 + 22, rect))
+
+
+def bulle_ecart(e) -> list:
+    """Un metier ou ils ne font pas comme vous, au survol."""
+    out = [(e.metier, C.ocre_jaune, "petit_gras"), (f"Eux : {e.eux}", C.os, "petit_gras"), (francais.maj(e.dit_eux), C.lin, "mini"), (f"Vous : {e.nous}", C.os, "petit_gras"), (francais.maj(e.dit_nous), C.lin, "mini")]
+    if e.rend:
+        out.append((f"Leur métier rend {abs(e.rend)} % de {'plus' if e.rend > 0 else 'moins'} que le vôtre.", C.alerte if e.rend > 0 else C.bon, "mini"))
+    return out
+
+
+def _savent(r, state, lay, pick: int, tips: list) -> None:
+    """L'ancien arbre des savoirs : leurs grands tournants, leurs savoirs que vous n'avez pas."""
+    s, me, t = r.screen, state.viewer, state.tribes[pick]
     kx, ky, kw, _kh = lay["know"]
     mine = state.tribes[me].knowledge
     # Les grands tournants d'abord (en or), puis les savoirs.
@@ -517,7 +587,6 @@ def _draw_card(r, state, lay, items, pick: int, known: set, tips: list) -> None:
                 tips.append(([(", ".join(rest), C.lin)], cx_, ky + 24, more))
             break
         cx_ += theme.chip(s, cx_, ky + 3, name, col, icon_key=icon) + 6
-    _draw_actions(r, state, lay, items, pick, tips)
 
 
 def _draw_actions(r, state, lay, items, pick: int, tips: list) -> None:

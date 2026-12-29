@@ -62,6 +62,7 @@ from src.kora.look import country_color
 from src.kora import (
     annees,
     arbre,
+    arbre_lu,
     francais,
     glisse,
     points,
@@ -3232,7 +3233,11 @@ class Renderer:
         tree = None
         if panel == "savoirs" and arbre.allume(state):
             # L'arbre qui pousse tout seul : son ecran a la place de l'ancien.
-            tree = render_arbre.panneau(state, w, h, TAB_W + 4, ui.get("tech_cam"), ui.get("tech_tab", "arbre"), aside)
+            # L'arbre d'un autre peuple (sa fiche, « Voir leur arbre »), tant qu'on le connait.
+            de = ui.get("arbre_de")
+            if de is not None and not arbre_lu.connu(state, state.viewer, de):
+                de = ui["arbre_de"] = None
+            tree = render_arbre.panneau(state, w, h, TAB_W + 4, ui.get("tech_cam"), ui.get("tech_tab", "arbre"), aside, de)
         elif panel == "savoirs" and ui.get("tech_cam") is None:
             # Premiere ouverture : la vue se pose sur la recherche en cours.
             ui["tech_cam"] = render_tech.focus_cam(state, w, h, aside=aside)

@@ -1295,6 +1295,9 @@ class MapInput:
                 # (ScreenClicks.show_place_free ; 2026-12-12, tour 8 quater).
                 self.pinned_hex = None
                 self.pin_over = None
+            elif self.side_panel == "savoirs" and self.ui.get("arbre_de") is not None:
+                # L'arbre d'un autre peuple : on revient a sa fiche.
+                self.side_click("arbre_fiche")
             elif self.side_panel:
                 self.side_panel = None
             elif self.pinned_hex is not None:
@@ -1366,8 +1369,8 @@ class MapInput:
             self.band_action(ACTION_KEYS[event.key])
         elif event.key in PANEL_KEYS:
             key = PANEL_KEYS[event.key]
-            if key == "savoirs" and self.side_panel != key:
-                self.open_savoirs()
+            if key == "savoirs" and (self.side_panel != key or self.ui.get("arbre_de") is not None):
+                self.open_savoirs()  # le votre, meme de l'arbre d'un autre
             else:
                 self.side_panel = None if self.side_panel == key else key
                 screens.close_all(self.ui)

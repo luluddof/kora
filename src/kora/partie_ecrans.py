@@ -20,6 +20,7 @@ import pygame
 
 from src.kora import (
     arbre,
+    arbre_lu,
     batiments,
     chiefdom,
     chiefs,
@@ -577,6 +578,7 @@ class ScreenClicks(WindowDrag):
         semailles, verrouillee, Apprendre eteint). Sinon comme avant (la
         fiche : learning.shown). L'arbre qui pousse tout seul s'ouvre entier,
         aujourd'hui a droite, sans fiche : ce qui approche (render_arbre)."""
+        self.ui["arbre_de"] = None
         if arbre.allume(self.state):
             self.tech_pick = self.ui["tech_cam"] = None
             self.ui["tech_tab"] = "arbre"
@@ -594,6 +596,7 @@ class ScreenClicks(WindowDrag):
         screens.close_all(self.ui)
         self.side_panel = "savoirs"
         self.ui["tech_tab"] = "arbre"
+        self.ui["arbre_de"] = None
         self.tech_pick = tid
         if arbre.allume(self.state):
             # Ce que ce savoir demande ici, et la rangee ou il nait.
@@ -603,6 +606,17 @@ class ScreenClicks(WindowDrag):
         # La vue telle qu'elle sera : a cote de la fiche du tutoriel s'il est
         # ouvert (2026-12-10, septieme tour).
         self.ui["tech_cam"] = render_tech.focus_cam(self.state, w, h, focus=tid, aside=render_tutoriel.aside_width(self.ui, w))
+
+    def open_arbre_de(self, tid) -> None:
+        """L'arbre d'un AUTRE peuple que l'on connait, a lire (sa fiche,
+        « Voir leur arbre ») : le meme ecran, sans aucun ordre."""
+        if not arbre.allume(self.state) or not arbre_lu.connu(self.state, self.me(), tid):
+            return
+        screens.close_all(self.ui)
+        self.side_panel = "savoirs"
+        self.tech_pick = self.ui["tech_cam"] = None
+        self.ui["tech_tab"] = "arbre"
+        self.ui["arbre_de"] = tid
 
     def open_screen(self, name: str, toggle: bool = False) -> None:
         """Un grand ecran (screens.py) : les autres et les panneaux se ferment."""
@@ -1156,8 +1170,8 @@ class ScreenClicks(WindowDrag):
                 # Commerce, Tresor : des onglets qui ouvrent un grand ecran.
                 self.open_screen(key, toggle=True)
                 return True
-            if key == "savoirs" and self.side_panel != key:
-                self.open_savoirs()
+            if key == "savoirs" and (self.side_panel != key or self.ui.get("arbre_de") is not None):
+                self.open_savoirs()  # le votre, meme de l'arbre d'un autre
                 return True
             self.side_panel = None if self.side_panel == key else key
             screens.close_all(self.ui)
@@ -1193,8 +1207,20 @@ class ScreenClicks(WindowDrag):
             if n and lay and lay.get("arbre") and (cam := render_arbre.montrer(lay, n)) != lay["cam"]:
                 self.ui["tech_cam"] = cam
             return True
+        if choice == "arbre_leur":
+            self.open_arbre_de(self.ui.get("people_pick"))
+            return True
+        if choice == "arbre_moi":
+            self.open_savoirs()
+            return True
+        if choice == "arbre_fiche":
+            # De l'arbre d'un autre peuple a sa fiche.
+            self.ui["people_pick"], self.ui["arbre_de"] = self.ui.get("arbre_de"), None
+            self.tech_pick = None
+            self.side_panel = "peuples"
+            return True
         if choice.startswith("enc:"):
-            # Encourager un metier : le seul ordre de l'arbre qui pousse.
+            # Encourager un metier : le seul ordre de l'arbre qui pousse (le votre).
             self.issue(commands.make(self.me(), "encourager", choice[4:]))
             return True
         if choice.startswith("ttab:"):
