@@ -357,7 +357,7 @@ def _cond_chief_trait(state, inst, tribe, band, *args) -> bool:
 
 def _cond_learning(state, inst, tribe, band, *args) -> bool:
     # L'arbre pousse toujours : une idee neuve y a sa place, s'il en reste une que personne n'a eue (demande pour un joueur : 9 ms par peuple).
-    return bool(tribe.learning) or systems.fn("arbre.allume")(state) and (not tribe.is_player or bool(systems.fn("arbre_lu.idee")(state, tribe.id)))
+    return bool(tribe.learning) or systems.fn("arbre.allume")(state) and (not tribe.is_player or bool(systems.fn("arbre.idee")(state, tribe)[0]))
 
 
 def _cond_season(state, inst, tribe, band, *args) -> bool:
@@ -815,9 +815,8 @@ def _eff_crown(state, inst, tribe, band, *args) -> None:
 def _eff_learn_boost(state, inst, tribe, band, *args) -> None:
     tid = tribe.learning
     if systems.fn("arbre.allume")(state):
-        if tid := systems.fn("arbre_lu.idee")(state, tribe.id):
-            _montre(state, tribe, tid, args[0])
-            inst.data["savoir"] = systems.fn("arbre_lu.exemple")(state, tribe.id, tid)[0]
+        if l := systems.fn("arbre.enseigner")(state, tribe):
+            inst.data["savoir"] = systems.fn("noms.geste")(l)
     elif tid and tid in tech.TECHS:
         cost = tech.TECHS[tid].cost
         tribe.progress[tid] = min(cost - 1.0, tribe.progress.get(tid, 0.0) + cost * args[0])
@@ -2592,8 +2591,8 @@ def _said(state, inst, effect, chip: bool = False) -> str:
         geste = systems.fn("arbre_lu.exemple")(state, inst.tribe_id, effect[1])[0]
         return f"vos gens avancent vers {geste}" if geste else ""
     if kind == "learn_boost" and systems.fn("arbre.allume")(state):
-        tid = systems.fn("arbre_lu.idee")(state, inst.tribe_id)
-        return f"vos gens avancent vers {systems.fn('arbre_lu.exemple')(state, inst.tribe_id, tid)[0]}" if tid else ""
+        geste = systems.fn("arbre_lu.idee")(state, inst.tribe_id)
+        return f"vos gens apprennent {geste}" if geste else ""
     if kind == "learn_boost":
         tribe = state.tribes.get(inst.tribe_id)
         if tribe is not None and tribe.learning in tech.TECHS:

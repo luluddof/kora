@@ -255,3 +255,23 @@ LE CINQUIEME JOUEUR NEUF (20 h ; la meme partie de l'an 7, une fois vers la mer,
     inventions, aux ans 5, 6, 7, 8, 9, 10, 12), au lieu de s'arreter a l'an 3.
     J'avais predit « plus de 1,5 » : juste pour deux regards sur trois, FAUX pour les gestes sus (1,37). Dix parties seulement : ces nombres bougent de 0,2 d'un essai a l'autre.
   L'ALLURE N'A PAS CHANGE : trois mondes neufs de vingt ans, mediane 21, 20 et 22 savoirs par peuple (avant : 20, 21, 23) ; 4 053, 4 292 et 4 058 personnes (avant : 3 880, 4 026, 4 169).
+
+LE SIXIEME JOUEUR NEUF (21 h ; le meme depart de l'an 7 vers la mer puis vers les champs, puis la vieille partie de l'an 44 ; il ne connait pas le code)
+  SON VERDICT : « Un vrai systeme dans les nombres, encore une liste dans beaucoup de noms. » La direction se voit « oui, mais tard » : la peche a 32 % des efforts (+51 % de vivres) chez
+    ceux de la mer ; 11 % chez ceux des champs, qui ont les champs a 28 % (+63 %). Avant le village, les champs restent entre 4 et 14 %. Il a change deux decisions (un chef conteur ; laisser
+    les champs pour les maisons, puis les reserves). La moitie des inventions se comprennent et se croient ; les autres lui semblent collees ensemble. Pas essaye : la guerre, l'echange, le pays.
+  CE QUI ETAIT FAUX, ET CE QUI A CHANGE
+    LES CONSEILS NE SUIVAIENT PAS LA DIRECTION, et les betes et les semis ne nourrissaient personne avant le village. Corrige : le conseil regarde d'abord le metier encourage ; ce que l'on
+      seme et garde nourrit aussi les bandes.
+    LES PARTS D'UN NOMBRE DEPASSAIENT LE NOMBRE. La bulle donne maintenant des parts qui tiennent dans le tout, puis « le reste », en nombre.
+    CE QUI ETAIT POSSIBLE S'ESSAYAIT EN VAIN SANS UN MOT : « essaye : cela ne sert pas encore ici » reste un an.
+    UNE LIGNE DE « CE QUI APPROCHE » NE S'OUVRAIT PAS : un clic montre l'invention par laquelle cela viendra.
+    CE QUI ETAIT POSSIBLE DEPUIS LE PREMIER JOUR (le grenier) N'ETAIT NI ANNONCE NI ESSAYE, meme avec son metier encourage. Corrige (inventer._devenus_possibles, VIEUX) : l'ecran dit « rien :
+      il suffit de s'y mettre », et encourager ce metier le fait essayer. Mesure sur quatre parties, onze metiers, treize gestes : dix appris et deux juges sans suite, entre un mois et neuf
+      mois ; un seul (le collier de coquillages) rien en trois ans. Les peuples de l'ordinateur n'encouragent pas : leur monde ne change pas.
+  MESURE (tools/essai_directions.py, meme methode ; avant ces corrections, puis apres la premiere partie d'entre elles, 859d25c) :
+    les gestes sus              1,37 fois le hasard ; 1,50 apres     la partie la plus proche a la meme direction : 7 fois sur 10 ; 9 apres
+    les nombres du jeu          1,85 ; 2,90 apres                    8 ; 10 apres
+    ou naissent les inventions  1,92 ; 1,74 apres                    10 ; 10 apres
+  LAISSE : des noms datent (« ... de l'an 12 ») ; une tente comptee comme defense ; « Memoire des jugements » qui sert aux champs ; les armes des voisins qui doublent en deux ans dans une
+    vieille partie (vu une fois, pas reverifie).

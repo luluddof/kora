@@ -806,6 +806,10 @@ La carte du depot (section 4) donne cet ordre en detail.
   - UNE IDEE QUE L'ON N'A PAS PU ESSAYER N'EST PAS ESSAYEE (inventer._retient) : sinon
     y penser trop tot la retarde de dix ans. UNE DIRECTION TENUE pese de plus en plus
     (arbre.TENU), et la flamme dit depuis quand.
+  - CE QUI EST POSSIBLE SE VOIT, ET S'ESSAIE quand son metier est encourage, meme
+    possible depuis le premier jour (inventer._devenus_possibles) ; ce que l'ecran
+    promet (« il suffit de s'y mettre ») se verifie en jouant la partie. Ce qui a
+    ete essaye en vain se dit un an ; les parts d'un nombre tiennent dans ce nombre.
   - LA PART D'UN METIER EST CELLE DE L'ANNEE, pas de la saison (arbre.situation) :
     sinon tous les villages du monde montent aux champs ensemble chaque ete.
   - UN NOM DONNE NE CHANGE PLUS, et une partie sauvee doit se relire quand un champ

@@ -2241,6 +2241,19 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
       « 2 villages freres (de votre civilisation, ou t... », « Aucune de vos bandes
       a moins de 30 lie... » ;
     - la fiche d'une bande ne dit pas combien de vivres viennent de la peche.
+    Trouves le meme soir par le SIXIEME joueur neuf (mer, champs, vieille partie) :
+    - les eclaireurs « sont revenus » sans dire ce qu'ils ont vu (personne ? des
+      cereales ?) ; le clic ouvre une carte « Cote » sans rapport ;
+    - rester sur la cote une mauvaise annee tue la moitie du peuple (163 a 90),
+      peche a +46 % ; et la case dit « Eau. Nourriture : 0 » a des pecheurs ;
+    - « Une famille errante » se decide seule pendant que l'on lit les Savoirs ;
+    - l'objectif reste dix ans sur « Semer chaque annee : 0 % » chez des pecheurs ;
+      un autre dit « la bande en compte 14 » sans dire laquelle (un clan de 42
+      pourrait fonder) ;
+    - « metier » a deux sens : les lignes de l'arbre, les potiers du village ;
+    - un bouton « Toutes (13) » couvre un sous-titre des Decisions ; un texte rouge
+      traverse les barres du village ; « Bras » n'a pas de bulle ;
+    - la carte des ressources : ocre, argile, aurochs et bois se ressemblent.
     Vu bon : la touche « ca cloche » de bout en bout, le tutoriel, la carte qui
     suit la souris, les Decisions, la fiche de fondation, l'ecran des bonus.
   Refuse (ne pas le reproposer sans raison neuve) :

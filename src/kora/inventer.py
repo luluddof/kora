@@ -506,6 +506,17 @@ def en_face(autre: Savoir) -> dict:
 # ----------------------------------------------------------------------------------------------------------------------
 
 
+# CE QUI N'EST PLUS DANS LA CHOSE : la pirogue est nee du radeau, elle n'a plus de troncs a lier (« Radeau lié à la corde tressée », 65 % de pecheurs en
+# pirogue : le septieme joueur neuf, 2026-12-29).
+_DEPASSE = {"radeau": {"coque"}, "coracle": {"coque", "border"}}
+
+
+def pieces(ch: tuple) -> list:
+    """Les gestes d'une chaine que l'on peut encore aider : ce qui reste dans la chose faite."""
+    p = plat(ch)[1:]
+    return [l for l in p if l not in _DEPASSE or not _DEPASSE[l] & set(p)]
+
+
 def _n(s: Savoir) -> int:
     s.suivant += 1
     return s.suivant - 1
@@ -970,7 +981,7 @@ def _idee(s, c, gr, rng, t: Technique, e: Etabli, lot, date):
         got = _change(rng, t.chaine, USAGES[t.usage].prend, e)
         return got and _filiere(s, c, gr, rng, t, got, lot, date, e)
     # Une place, au hasard des gestes de cette chaine, en descendant parfois chez ceux qui la fournissent.
-    hote, h = _tire(rng, [(1.5, (t.usage, c.bras(t.usage)))] + [(1.0, (l, s.mains.get(l, 0.0))) for l in plat(t.chaine)[1:]])
+    hote, h = _tire(rng, [(1.5, (t.usage, c.bras(t.usage)))] + [(1.0, (l, s.mains.get(l, 0.0))) for l in pieces(t.chaine)])
     for _ in range(3):
         places = HOTES[hote]
         pleines = s.facons.get(hote, {})
@@ -1059,7 +1070,7 @@ def ou_sert(s: Savoir, c: Contexte, l: str, bouts: dict | None = None, gr: dict 
             mieux = max(valeur(s, c, u, y.chaine) for y in siennes)
             k = USAGES[u].prend[x.rend] * (c.contre[u].get(x.rend, 1.0) if u in c.contre else 1.0)
             out += [Place(poids * g, u, "", x.rend, ch, venu, t) for ch, venu in chaines if not set(plat(ch)) & PAS_POUR.get(u, _RIEN) and (g := valeur(s, c, u, ch) + k * plus[ch] - mieux) > SEUIL]
-        for hote in (u, *plat(t.chaine)[1:]):
+        for hote in (u, *pieces(t.chaine)):
             p = HOTES[hote].get(x.rend, 0.0)
             f = s.facons.get(hote, {}).get(x.rend)
             if not p or f and f.part < 1.0:
@@ -1070,6 +1081,23 @@ def ou_sert(s: Savoir, c: Contexte, l: str, bouts: dict | None = None, gr: dict 
                 if hote not in plat(ch) and _sert(hote, x.rend, ch) and (g := p * (niveau(s, c, ch, h) + plus[ch]) - peine(s, ch[1:], h) - mieux) > SEUIL:
                     out.append(Place(poids * g, u, hote, x.rend, ch, venu, t))
     return sorted(out, key=lambda e: (-e.gain, e.usage, e.hote, e.chaine))
+
+
+def ce_serait(s: Savoir, c: Contexte, l: str, p: Place, date: int, bouts: dict, gr: dict, d_ou: str = "naissance") -> tuple:
+    """L'INVENTION QUE CE GESTE SERAIT, a cette place (ou_sert), et ce qu'elle changerait : posee sur une copie, comptee comme les vraies (change).
+    (la copie, l'invention, ce qu'elle change)"""
+    z = copie(s)
+    ex = _exige(z, c, gr, p.chaine, bouts) or []
+    f = z.facons.get(p.hote, {}).get(p.sorte) if p.hote else None
+    if p.hote:
+        x = Facon(_n(z), p.hote, p.sorte, ordonne(p.chaine), f.chaine if f else (), p.usage, date, d_ou, l)
+        z.facons.setdefault(p.hote, {})[p.sorte] = x
+    else:
+        x = Technique(_n(z), p.usage, p.chaine, p.t.n, date, d_ou, l)
+        z.techniques.append(x)
+    _pose(z, ex, p.usage, date)
+    _apprend(z, p.chaine, p.usage)
+    return z, x, change(z, c, x)
 
 
 def _essaie(s, c, gr, rng, l: str, e: Etabli, par: dict, date: int):

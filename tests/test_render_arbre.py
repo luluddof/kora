@@ -445,13 +445,15 @@ def test_ce_que_le_jeu_va_ouvrir_se_lit_dans_l_arbre(agee, pose):
         assert {f"tech:{e.marque}" for e in jeu} <= {a for _r, a in bas["liens"]}
 
 
-def test_chaque_ligne_de_ce_qui_approche_s_ouvre(agee, pose, monkeypatch):
-    """« Je clique sur Le soufflet, rien » (le sixieme joueur neuf) ; et deux lignes qui menent a la meme invention gardaient un seul clic pour deux."""
+def test_chaque_ligne_de_ce_qui_approche_ouvre_sa_fiche(agee, pose):
+    """« Je clique La fronde, la fiche du javelot s'ouvre, et le mot fronde a disparu de l'ecran » (le septieme joueur neuf)."""
     render_arbre.forget()
-    n = next(iter(arbre_lu.lire(agee, 1).noeuds))
-    deux = [arbre_lu.Horizon(g, "Les réserves", arbre_lu.SUFFIT, 0.0, ["encourager : les réserves"], [], vers=n) for g in ("la farine", "le grenier")]
-    monkeypatch.setattr(arbre_lu, "horizon", lambda *_a: deux)
-    monkeypatch.setattr(arbre_lu, "prochains", lambda *_a: [])
     r, _lay = pose(agee)
-    lignes = [rc for k, rc in r.side_hits["items"].items() if k.startswith("vers:") and k.endswith(f":{n}")]
-    assert len(lignes) == 2 and lignes[0][1] != lignes[1][1]
+    lignes = [k for k in r.side_hits["items"] if k.startswith("geste:")]
+    assert lignes, "aucun geste n'approche : la partie de l'essai ne montre rien"
+    for k in lignes:
+        e = arbre_lu.a_venir(agee, 1, k[6:])
+        assert e.dit and dict(e.effet)[e.metier] > 0  # ce que ce serait, et ce que son metier y gagne
+        r, _lay = pose(agee, pick=k)
+        assert any(x.startswith("noeud:") for x in r.side_hits["items"]) or not e.avant
+    pose(agee, pick="geste:tailler")  # deja su : la liste revient, sans erreur

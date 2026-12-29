@@ -1215,9 +1215,10 @@ class ScreenClicks(WindowDrag):
         if choice.startswith("tech:"):
             self.tech_pick = choice[5:]
             return True
-        if choice.startswith("vers:"):
-            # Une ligne de « Ce qui approche » : l'invention par laquelle cela viendra (plusieurs lignes peuvent mener a la meme).
-            choice = f"noeud:{choice.split(':')[2]}"
+        if choice.startswith("geste:"):
+            # Une ligne de « Ce qui approche » : la fiche de ce geste (arbre_lu.a_venir).
+            self.tech_pick = None if choice == self.tech_pick else choice
+            return True
         if choice.startswith("noeud:"):
             # Une invention de l'arbre qui pousse : sa fiche ; la meme, ou le
             # vide : ce qui approche. Un nom de la fiche l'amene dans la vue.
@@ -1234,6 +1235,9 @@ class ScreenClicks(WindowDrag):
         if choice.startswith("arbre_de:"):
             # Une ligne de « Ailleurs, on fait mieux » : l'arbre de ce peuple.
             self.open_arbre_de(int(choice.split(":")[1]), choice.split(":")[3])
+            return True
+        if choice == "arbre_liste":
+            self.tech_pick = None
             return True
         if choice == "arbre_moi":
             self.open_savoirs()

@@ -875,6 +875,51 @@ def avancer(state, tribe) -> list:
     return faits
 
 
+def _a_portee(state, tribe) -> tuple:
+    """(contexte, grandeurs, bouts, [gestes que ce peuple pourrait faire demain et ne fait pas])."""
+    s, c = tribe.savoir, contexte(state, tribe)
+    gr, bouts = iv.grandeurs(s), iv.bouts_de(s, c)
+    vus = {l for x in s.techniques + s.passees + [f for h in s.facons.values() for f in h.values()] for l in iv.plat(x.chaine)}
+    lot = [l for l, g in GESTES.items() if l not in vus and l not in s.juges and s.maitrise.get(l, 0.0) <= 0.05 and any(q in bouts for q in g.prend) and iv.sied(l, c) >= 0.7 and iv.peut(s, c, gr, l)]
+    return c, gr, bouts, lot
+
+
+def idee(state, tribe) -> tuple:
+    """UNE IDEE NEUVE CHEZ EUX : (le geste, le metier), a leur portee aujourd'hui, la ou ils s'appliquent le plus ; ("", "") : aucune.
+    Elle prenait un savoir de l'ancienne liste : « vos gens avancent vers le chariot », l'an 3, chez cent pecheurs (le septieme joueur neuf, 2026-12-29)."""
+    s = tribe.savoir
+    c, gr, bouts, lot = _a_portee(state, tribe)
+    mieux = (0.0, "", "")
+    for l in sorted(lot, key=lambda l: (-GESTES[l].gain * iv.sied(l, c), l))[:12]:
+        sert = iv.ou_sert(s, c, l, bouts, gr)
+        p = sert and (iv.pour_lui(sert, tribe.encourage) or sert[0])
+        if p and (gagne := dict(iv.ce_serait(s, c, l, p, date_de(state), bouts, gr)[2]).get(p.usage, 0)) > 0:
+            mieux = max(mieux, ((1.0 if p.usage == tribe.encourage else s.direction.get(p.usage, 0.0)) * min(gagne, 30), l, p.usage))
+    return mieux[1:]
+
+
+def enseigner(state, tribe) -> str:
+    """« QU'ELLE ENSEIGNE A TOUS » : l'idee entre dans l'arbre le jour meme, dans quelques mains (un sur trois), et s'y tient (inventer.APPRIS). Le geste."""
+    l, usage = idee(state, tribe)
+    if not l:
+        return ""
+    c, gr, bouts, _lot = _a_portee(state, tribe)
+    p = next(p for p in iv.ou_sert(tribe.savoir, c, l, bouts, gr) if p.usage == usage)
+    s, x, effet = iv.ce_serait(tribe.savoir, c, l, p, date_de(state), bouts, gr, "recu")
+    x.effet = effet
+    if p.hote:
+        x.part = 0.35
+    else:
+        for t in s.techniques:
+            t.part = 0.35 if t is x else t.part * 0.65 if t.usage == usage and not t.morte else t.part
+        x.pic = x.part
+    s.maitrise[l] = max(1.0, s.maitrise.get(l, 0.0))
+    nommer(s, c, lambda d: an_de(state, d))
+    tribe.savoir = s
+    tech.invalidate()
+    return l
+
+
 def deja(s: iv.Savoir, x) -> bool:
     """Ce peuple faisait-il deja cette chose-la, pour un autre metier ?"""
     ch = iv.plat(x.chaine)
@@ -931,7 +976,7 @@ def _dire(state, tribe, s, faits, marques, sus=()) -> None:
     c = contexte(state, tribe)
     for l in sus:
         ou = next((x for _g, x in faits if l in iv.plat(getattr(x, "chaine", ()))), None)
-        note(state, LogKind.DECOUVERTE, f"Vos gens savent faire : {noms.geste(l)}{f' ({ou.nom[:1].lower() + ou.nom[1:]})' if ou is not None and ou.nom else ''}. {GESTES[l].dit[:1].upper() + GESTES[l].dit[1:]}.", to=tribe.id)
+        note(state, LogKind.DECOUVERTE, f"Vos gens savent faire : {noms.geste(l)}{f' ({ou.nom[:1].lower() + ou.nom[1:]})' if ou is not None and ou.nom else ''}. {noms.effet(ou, c.matieres) if ou is not None and hasattr(ou, 'chaine') else GESTES[l].dit[:1].upper() + GESTES[l].dit[1:]}.", to=tribe.id)
     for genre, x in faits:
         if genre == "reine":
             note(state, LogKind.DECOUVERTE, f"{USAGES[x.usage].nom} : {noms.technique(x, s, c.matieres)} l'emporte. {noms.effet(x, c.matieres)}.", to=tribe.id)

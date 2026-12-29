@@ -1023,6 +1023,8 @@ def _bas(r, state, vue, pick, size, de: int | None = None) -> dict:
         _contraste(surf, state, vue, de, w, h, out)
     elif pick and (savoir := arbre_lu.ancien(state, state.viewer, pick)) is not None:
         _ancien(surf, vue, savoir, w, h, out)
+    elif isinstance(pick, str) and pick.startswith("geste:") and (e := arbre_lu.a_venir(state, state.viewer, pick[6:])) is not None:
+        _a_venir(surf, vue, e, w, h, out)
     else:
         _approche(surf, state, w, h, out)
     pygame.draw.rect(surf, C.bois, (0, 0, w, h), 1)
@@ -1041,12 +1043,18 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     pas = 25
     combien = max(3, (h - 34) // pas)
     # Ce que le JEU va ouvrir d'abord (le commerce, un village...) : deux lignes au plus, un clic dit tout ce qu'il y faut.
-    jeu = arbre_lu.prochains(state, me, 2)
+    # Deux reussites au plus (« quatre lignes vertes du passé sur cinq : je n'ai plus de choix à faire », le septieme joueur neuf).
+    faits, jeu = [], []
+    for e in arbre_lu.prochains(state, me, 6):
+        (faits if e.ouvert else jeu).append(e)
     # Pas cinq fois la meme chose : deux au plus a qui il manque la meme chose, puis le reste.
     tous, vus = arbre_lu.horizon(state, me, 14), {}
     for e in tous:
         vus.setdefault(e.manque, []).append(e)
-    lot = jeu + [e for e in tous if e in vus[e.manque][:2]][: combien - len(jeu)]
+    faits += [e for e in tous if e.ouvert]
+    tous = [e for e in tous if not e.ouvert]
+    lot = sorted(faits, key=lambda e: -e.ouvert)[:2] + jeu[:2]
+    lot += [e for e in tous if e in vus[e.manque][:2]][: combien - len(lot)]
     lot += [e for e in tous if e not in lot][: combien - len(lot)]
     _titre(surf, "Ce qui approche", 14, 9)
     c1, c2, c3 = 14 + int(mid * 0.29), 14 + int(mid * 0.29) + 92, 14 + int(mid * 0.70)
@@ -1090,9 +1098,9 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
             lignes.append((e.monte, C.lin, "petit"))
         if e.chez:
             lignes.append(("Le savent déjà : " + ", ".join(e.chez[:4]), C.cendre, "petit"))
-        if e.vers:  # un clic montre d'ou cela viendra (le sixieme joueur neuf : « je clique sur Le soufflet, rien »)
-            lignes.append((f"Clic : voir {arbre_lu.lire(state, me).noeuds[e.vers].nom}", C.braise, "petit"))
-            out["liens"].append(((10, y - 3, mid - 14, pas), f"vers:{i}:{e.vers}"))
+        if e.cle:
+            lignes.append(("Clic : ce que ce serait, ce que cela changerait", C.braise, "mini"))
+            out["liens"].append(((10, y - 3, mid - 14, pas), f"geste:{e.cle}"))
         out["bulles"].append(((10, y - 3, mid - 14, pas), lignes))
     pygame.draw.line(surf, C.bois, (mid, 12), (mid, h - 12))
     x = mid + 18
@@ -1192,8 +1200,9 @@ def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict, de: int | None =
         gw = _ecrit(surf, gras, g.nom, C.os, 14 + tw, y + 2, a - 24 - tw)
         bul.append(((14, y + 2, tw + gw, 18), [("Ce qui l'a rendue meilleure", C.os, "petit_gras")] + [(f"an {x.an} : {x.nom}", C.lin, "mini") for x in nd.refaits[-8:]]))
         y += 20
+    dw = _retour(surf, h, out, "Revenir à la liste" if de is None else "Revenir")
     if mot and y + 18 < h - 24:
-        _ecrit(surf, theme.font("recit_petit"), mot, C.cendre, 14, h - 26, a - 24, bulles=bul)
+        _ecrit(surf, theme.font("recit_petit"), mot, C.cendre, 34 + dw, h - 26, a - 44 - dw, bulles=bul)
     # 2. D'OU ELLE VIENT.
     pygame.draw.line(surf, C.bois, (a, 12), (a, h - 12))
     x, lw = a + 16, b - a - 30
@@ -1208,7 +1217,7 @@ def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict, de: int | None =
         for c in [" ; ".join(causes)] if mini.size(" ; ".join(causes))[0] <= lw - dw else causes[:2]:
             _ecrit(surf, mini, c, C.os, x + dw, y, lw - dw, bulles=bul)
             y += 20
-    for mot, k, col in (("Elle part de : ", nd.parent, C.ocre_jaune), (f"Partage {fi.commun} avec : " if fi.commun else "L'idée vient de : ", nd.vient, C.savoir)):
+    for mot, k, col in (("S'ajoute à : " if nd.genre == "moyen" and nd.parent in vue.noeuds and vue.noeuds[nd.parent].genre == "filiere" else "Elle part de : ", nd.parent, C.ocre_jaune), (f"Partage {fi.commun} avec : " if fi.commun else "L'idée vient de : ", nd.vient, C.savoir)):
         if k in vue.noeuds:
             dw = _ecrit(surf, mini, mot, C.cendre, x, y)
             _lien(surf, vue, k, x + dw, y, lw - dw, out, col)
@@ -1280,6 +1289,13 @@ def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict, de: int | None =
         _ecrit(surf, mini, "La font aussi : " + ", ".join(chez), C.cendre, x, y, lw, bulles=bul)
 
 
+def _retour(surf, h: int, out: dict, mot: str = "Revenir à la liste") -> int:
+    """Fermer la fiche : « il faut trouver un endroit vide de l'arbre où cliquer » (le septieme joueur neuf). Sa largeur."""
+    dw = _ecrit(surf, theme.font("mini"), mot, C.braise, 14, h - 26)
+    out["liens"].append(((8, h - 30, dw + 12, 24), "arbre_liste"))
+    return dw
+
+
 def _lignes(f, s: str, w: int, most: int) -> list:
     parts = theme.wrap(f, s, w)
     return parts if len(parts) <= most else parts[: most - 1] + [theme.fit(f, " ".join(parts[most - 1:]), w)]
@@ -1297,6 +1313,7 @@ def _ancien(surf, vue, savoir, w: int, h: int, out: dict) -> None:
     metier = next((m for m in vue.metiers if m.id == savoir.metier), None)
     a = int(w * 0.36)
     _ecrit(surf, "h3", savoir.titre or savoir.geste, C.os, 14, 9, a - 24, bulles=out["bulles"])
+    _retour(surf, h, out)
     if savoir.ouvre:
         _ecrit(surf, mini, savoir.ouvre, C.lin, a + 16, h - 26, w - a - 30, bulles=out["bulles"])
     if savoir.sait:
@@ -1321,6 +1338,58 @@ def _ancien(surf, vue, savoir, w: int, h: int, out: dict) -> None:
         dw = _ecrit(surf, gras, "fait" if ok else f"{min(99, round(100 * part))} %", C.bon if ok else C.lin, x + 72, y)
         _ecrit(surf, mini, mot[:1].upper() + mot[1:], C.cendre if ok else C.os, x + 72 + max(44, dw + 8), y, w - x - 130, bulles=out["bulles"])
         y += 23
+
+
+def _a_venir(surf, vue, e, w: int, h: int, out: dict) -> None:
+    """Un geste que l'on n'a pas : ce que c'est, ce qui manque, ce qu'il changerait."""
+    bul = out["bulles"]
+    mini, gras = theme.font("mini"), theme.font("mini_gras")
+    a, b = int(w * 0.36), int(w * 0.70)
+    _ecrit(surf, "h3", e.geste[:1].upper() + e.geste[1:], C.os, 14, 9, a - 28, bulles=bul)
+    _ecrit(surf, mini, f"{e.metier}  ·  vos gens ne le font pas encore", C.cendre, 14, 34, a - 26, bulles=bul)
+    y = 56
+    if e.dit:
+        for ligne in _lignes(mini, "Ce serait : " + e.dit[:1].lower() + e.dit[1:], a - 30, 3):
+            _ecrit(surf, mini, ligne, C.lin, 14, y, a - 24)
+            y += 18
+    if e.chez:
+        _ecrit(surf, mini, "Le savent déjà : " + ", ".join(e.chez[:4]), C.savoir, 14, y + 2, a - 24, bulles=bul)
+    _retour(surf, h, out)
+    pygame.draw.line(surf, C.bois, (a, 12), (a, h - 12))
+    x, lw = a + 16, b - a - 30
+    _titre(surf, "Ce qu'il faut", x, 9)
+    y = 32
+    if e.a:
+        theme.bar(surf, (x, y + 6, 62, 8), e.a, C.bon if e.pret else C.savoir)
+        _ecrit(surf, gras, f"{min(99, round(100 * e.a))} %" if not e.pret else "prêt", C.lin, x + 72, y)
+        y += 20
+    manque = e.manque.replace("il faut : ", "")
+    dits = [("Il ne manque " + manque if manque == arbre_lu.SUFFIT else manque[:1].upper() + manque[1:], C.os), (_y_mene(e), C.savoir)] + ([(e.monte, C.lin)] if e.monte else [])
+    for mot, col in dits:
+        for ligne in _lignes(mini, mot, lw, 2):
+            if y + 18 <= h - 4:
+                _ecrit(surf, mini, ligne, col, x, y, lw)
+                y += 18
+        y += 2
+    pygame.draw.line(surf, C.bois, (b, 12), (b, h - 12))
+    x, lw = b + 16, w - b - 30
+    _titre(surf, "Ce que cela changerait", x, 9)
+    y = 32
+    lot = [(m, dit) for u, pct in e.effet if (m := next((m for m in vue.metiers if m.nom == u), None)) is not None and (dit := arbre_lu.dans_le_jeu(m.id, pct, m.poids, vue.village))]
+    for m, dit in lot[:3]:
+        quoi, combien = arbre_lu.effet_en_deux(dit)
+        dw = _ecrit(surf, gras, combien, C.bon if not combien.startswith(("-", "−")) or m.id in ("porter", "vetir") else C.alerte, x, y)
+        _ecrit(surf, mini, quoi, C.lin, x + dw + 8, y, lw - dw - 8, bulles=bul)
+        y += 20
+    if not lot:
+        _ecrit(surf, mini, "Peu de chose au début. Il ouvre d'autres gestes.", C.lin, x, y, lw, bulles=bul)
+        y += 20
+    else:
+        _ecrit(surf, mini, "Quand tous ceux du métier s'y seront mis.", C.cendre, x, y, lw, bulles=bul)
+        y += 20
+    if e.avant in vue.noeuds:
+        dw = _ecrit(surf, mini, "Aujourd'hui, surtout : ", C.cendre, x, y + 2)
+        _lien(surf, vue, e.avant, x + dw, y + 2, lw - dw, out, C.ocre_jaune)
 
 
 # --- la page, et ce qui bouge -------------------------------------------------------------------------------------------------

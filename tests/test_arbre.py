@@ -487,13 +487,19 @@ def test_une_idee_neuve_nourrit_l_arbre(jouee):
     st = persist.loads_game(persist.dumps_game(jouee), planets.load("ondesie"))[0]
     moi = st.tribes[1]
     assert events._cond_learning(st, None, moi, None)
-    tid = arbre_lu.idee(st, 1)
-    assert tid and not tech.TECHS[tid].turning and tid not in moi.knowledge
+    l, usage = arbre.idee(st, moi)
+    assert l and moi.savoir.maitrise.get(l, 0.0) <= 0.05 and iv.peut(moi.savoir, arbre.contexte(st, moi), iv.grandeurs(moi.savoir), l)  # a leur portee : jamais « le chariot » l'an 3
     inst = types.SimpleNamespace(tribe_id=1, data={}, other=0, band_id=None)
-    geste = arbre_lu.exemple(st, 1, tid)[0]
-    assert events._void_idee(st, moi) == "" and events._said(st, inst, ("learn_boost", 0.3)) == f"vos gens avancent vers {geste}"
+    assert events._void_idee(st, moi) == "" and events._said(st, inst, ("learn_boost", 0.3)) == f"vos gens apprennent {noms.geste(l)}"
+    avant = {x.n for x in arbre_lu.lire(st, 1).noeuds.values()}
     events._eff_learn_boost(st, inst, moi, None, 0.3)
-    assert inst.data["savoir"] == geste and moi.progress[tid] >= 0.45 * tech.TECHS[tid].cost
+    assert inst.data["savoir"] == noms.geste(l) and moi.savoir.maitrise[l] >= 1.0
+    neufs = [x for n, x in arbre_lu.lire(st, 1).noeuds.items() if n not in avant]  # l'arbre le montre le jour meme
+    assert len(neufs) == 1 and neufs[0].metier == usage and neufs[0].nom and dict(neufs[0].effet)[USAGES[usage].nom] > 0
+    for _ in range(26):
+        sim.tick(st)
+    n = arbre_lu.lire(st, 1).noeuds.get(neufs[0].n)
+    assert n is not None and n.etat != "abandonnee", "six mois plus tard, on le fait encore"
 
 
 def test_ce_qui_s_ouvre_se_dit_pendant_un_an():
