@@ -10,7 +10,7 @@ from src.kora.types import Band, Terrain, Tribe
 from src.kora.world import make_filled_world, offset_to_axial
 from src.kora import troupes
 from src.kora import batiments
-from src.kora import guerre
+from src.kora import arbre, guerre, inventer as iv
 
 NEO = {"huttes", "semis", "sedentarite", "palissade", "arc", "palabres", "messagers"}
 
@@ -149,6 +149,27 @@ def test_torches_halve_the_walls_of_a_village_you_attack():
     # Sans torches chez l'attaquant : les murs tiennent.
     assert abs(villages.defense_mult(st, vb) - walls) < 1e-6
     assert any("palissades" in line for line in tech.effect_lines(tech.TECHS["torches"]))
+
+
+def test_les_catapultes_nees_dans_l_arbre_pesent_contre_les_murs():
+    """Une catapulte est plus faible en plaine : elle s'arme CONTRE des murs, et la bataille doit le dire (le deuxieme joueur neuf, 2026-12-29)."""
+    st = _state()
+    vb, vsite = _village(st, 3, 3)
+    vsite.data.buildings["palissade"] = 1
+    murs = villages.defense_mult(st, vb)
+    moi = st.tribes[1]
+    s = moi.savoir = iv.Savoir()
+
+    def reste(part: float) -> float:
+        s.techniques = [iv.Technique(1, "frapper", ("*main", "tailler", "lancer"), part=1.0 - part), iv.Technique(2, "frapper", ("*bras", "contrepoids"), part=part)]
+        out = 1.0
+        for _label, m in villages.defense_parts(st, vb, 1):
+            out *= m
+        return out
+    assert abs(reste(0.0) - murs) < 1e-6 and not any("Catapultes" in l for l, _m in villages.defense_parts(st, vb, 1))
+    assert abs(reste(1.0) - (1 + (murs - 1) * (1 - arbre.CONTRE_MURS))) < 2e-3
+    assert any("Catapultes" in l for l, _m in villages.defense_parts(st, vb, 1)) and murs > reste(0.5) > reste(1.0) > 1.0
+    assert iv.GESTES["contrepoids"].exige == "ouvrage", "pas de catapulte faite avec les seuls bras"
 
 
 def test_a_siege_starves_a_village_and_wears_its_defense_down():

@@ -123,7 +123,8 @@ GESTES = {
     "plier": G("piece", "elan", 1.3, {"fil": 0.25}, {"fin": 1.0}, {"fin": 1.6}, "souple", "un bois plié la fait partir"),
     "lamer": G("elan", "elan", 0.8, {}, {"fin": 1.6}, {"fin": 2.4}, "corne", "on colle de la corne au bois"),
     "allonger": G("elan", "elan", 0.6, {}, {"dur": 1.4}, {}, "souple", "on l'allonge"),
-    "contrepoids": G("force", "siege", 1.7, {"ouvrage": 0.3}, {"fort": 3.6, "fin": 2.8}, {"fort": 4.4}, "bois", "un grand poids tombe"),
+    # Un cadre d'abord, des bras et des mains fines : « une catapulte au Néolithique, faite avec les bras » (le deuxieme joueur neuf, 2026-12-29).
+    "contrepoids": G("force", "siege", 1.7, {"ouvrage": 0.3}, {"fort": 4.2, "fin": 3.2}, {"fort": 4.4}, "bois", "un grand poids tombe", "ouvrage"),
     "manivelle": G("elan", "elan", 0.8, {"metal": 0.3}, {"fin": 3.0, "dur": 2.4}, {}, "", "une manivelle le bande"),
     # --- ce qui flotte
     "radeau": G("force", "nage", 0.5, {"fil": 0.3}, {}, {}, "bois", "on assemble des troncs", "", "rive"),

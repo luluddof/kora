@@ -109,25 +109,29 @@ def monde(vue, vw: int, vh: int) -> dict:
     lignes: dict = {}  # n -> (metier, ligne)
     places: dict = {}
     porte: dict = {}  # un moyen -> la branche ou il est pose
+    suite: dict = {}  # une branche morte -> depuis quand elle porte un moyen DONT ON SE SERT ENCORE : de la, elle va jusqu'a aujourd'hui
     coches: list = []  # les generations : [(x, y, l'invention, Refait)]
     for m in vue.metiers:
         libre: dict = {}
         fil = sorted((lot[n] for n in m.noeuds if lot[n].genre == "filiere"), key=lambda n: (n.quand, n.n))
+        ici = [(n, _porteur(lot, fil, n, n.quand or t0)) for n in (lot[k] for k in m.noeuds if lot[k].genre != "filiere")]
+        for n, h in ici:
+            if h is not None and h.fin and n.etat in ("vive", "essai"):
+                suite[h.n] = min(suite.get(h.n, 1e9), n.quand)
         for n in fil:
             pere = lignes.get(n.parent)
             pres = pere[1] if pere is not None and pere[0] == m.id else 0
             for k in sorted(range(-9, 10), key=lambda k: (abs(k - pres), abs(k), k)):
                 if libre.get(k, -1.0) <= n.quand:
                     break
-            libre[k] = n.fin + 0.02 * (fin - t0) if n.fin else 1e9
+            libre[k] = n.fin + 0.02 * (fin - t0) if n.fin and n.n not in suite else 1e9
             lignes[n.n] = (m.id, k)
         rang = sorted(libre)
         ry, rh = rangs[m.id]
         rh -= 5 if m is vue.metiers[-1] else 0  # la derniere ligne ne touche pas le cadre
         for n in fil:
             places[n.n] = (x_de(n.quand), ry + rh * (rang.index(lignes[n.n][1]) + 0.5) / len(rang))
-        for n in (lot[k] for k in m.noeuds if lot[k].genre != "filiere"):
-            h = _porteur(lot, fil, n, n.quand or t0)
+        for n, h in ici:
             porte[n.n] = h.n if h is not None else 0
             places[n.n] = (x_de(n.quand), places[h.n][1] if h is not None else ry + rh / 2)
             lignes[n.n] = (m.id, lignes[h.n][1] if h is not None else 0)
@@ -139,7 +143,7 @@ def monde(vue, vw: int, vh: int) -> dict:
     par_ligne = {m.id: rangs[m.id][1] / max(1, len({lignes[n][1] for n in m.noeuds})) for m in vue.metiers}
     hit = {
         "vue": vue, "pour": (vw, vh), "size": (large, vh), "etire": True, "zoom_max": ZOOM_MAX, "rangs": rangs, "places": places, "lignes": lignes,
-        "ecart": par_ligne, "t0": t0, "fin": fin, "x_de": x_de, "jour": jour, "x_jour": x_de(jour), "nodes": {}, "noeuds": lot, "coches": coches, "porte": porte,
+        "ecart": par_ligne, "t0": t0, "fin": fin, "x_de": x_de, "jour": jour, "x_jour": x_de(jour), "nodes": {}, "noeuds": lot, "coches": coches, "porte": porte, "suite": suite,
     }
     _GARDE["monde"] = hit
     return hit
@@ -151,6 +155,11 @@ def _porteur(lot: dict, fil: list, n, t: float):
     while h is not None and h.genre != "filiere" and h.n not in vus:
         vus.add(h.n)
         h = lot.get(h.parent)
+    vivante = n.etat in ("vive", "essai")
+    if vivante and h is not None and h.genre == "filiere" and h.fin:
+        # On s'en sert encore, et sa branche est morte : une branche vivante qui etait deja la, s'il y en a une (le deuxieme joueur neuf,
+        # 2026-12-29 : « le dessin dit mort, le texte dit : 100 % du metier s'en sert »).
+        h = max((f for f in fil if f.quand <= t and not f.fin), key=lambda f: (f.etat == "reine", f.part, -f.n), default=h)
     if h is None or h.genre != "filiere" or h.metier != n.metier or h.quand > t or h.fin and h.fin < t:
         h = max((f for f in fil if f.quand <= t and (not f.fin or f.fin >= t)), key=lambda f: (f.etat == "reine", f.fin or 1e9, f.quand), default=None)
     return h
@@ -271,7 +280,7 @@ def _pose(mo: dict, z: float) -> dict:
         voisins = [(px - r, py - r, 2 * r, 2 * r) for n, (px, py, r) in points.items() if lot[n].metier != m.id and ry < py + r and py - r < ry + rh and n not in caches and n not in attend]
         ici = [n for n in m.noeuds if n not in caches and n not in attend]
         encoches = [((x - 2, y - 17, 15, 23) if g.trait == MAITRES else (x - 2, y - 5, 5, 11), g) for x, y, n, g in coches if lot[n].metier == m.id]
-        ligne = {n: (points[n][1], points[n][0], (mo["x_de"](lot[n].fin) if lot[n].fin else mo["x_jour"]) * kx) for n in m.noeuds if lot[n].genre == "filiere"}
+        ligne = {n: (points[n][1], points[n][0], (mo["x_de"](lot[n].fin) if lot[n].fin and n not in mo["suite"] else mo["x_jour"]) * kx) for n in m.noeuds if lot[n].genre == "filiere"}
         lignes_y = [q for n, q in ligne.items() if n not in attend]
         ecrits: list = []
 
@@ -355,7 +364,7 @@ def _pose(mo: dict, z: float) -> dict:
 def bout(mo: dict, po: dict, n: int) -> float:
     """Ou finit la branche d'une invention : aujourd'hui, ou le jour ou l'on a cesse."""
     nd = mo["noeuds"][n]
-    return max(po["points"][n][0], (mo["x_de"](nd.fin) if nd.fin else mo["x_jour"]) * po["zx"])
+    return max(po["points"][n][0], (mo["x_de"](nd.fin) if nd.fin and n not in mo["suite"] else mo["x_jour"]) * po["zx"])
 
 
 def _leur_vue(state, de: int):
@@ -728,7 +737,10 @@ def _peindre(surf, mo, po, z: float, coin, nommer: bool = True) -> None:
             x = max(x, b)
         if x1 > x:
             pygame.draw.line(surf, col, (round(x), round(y)), (round(x1), round(y)), w)
-        if nd.fin:
+        if nd.n in mo["suite"]:
+            # On ne fait plus ainsi, mais on se sert encore de ce qui y est ne : la ligne reprend sa couleur, sans croix.
+            pygame.draw.line(surf, TRAIT["vive"], (round(min(x1, max(x, mo["x_de"](mo["suite"][nd.n]) * z + dx))), round(y)), (round(x1), round(y)), 2)
+        elif nd.fin:
             # Une impasse : la branche s'arrete la.
             a, b = round(x1), round(y)
             pygame.draw.line(surf, _lerp(col, C.mauvais, 0.5), (a - 3, b - 3), (a + 3, b + 3), 1)
@@ -1067,7 +1079,7 @@ def _contraste(surf, state, vue, de: int, w: int, h: int, out: dict) -> None:
         if e.mot:
             x = c3 + (_ecrit(surf, gras, e.val, C.bon, c3, y) + 6 if e.val else 0)
             x += _ecrit(surf, mini, e.mot if e.val else f"{e.mot} : rien encore", C.lin, x, y, w - x - 90, bulles=bul) + 12
-            _ecrit(surf, mini, f"vous : {e.val_nous or 'rien'}", C.cendre, x, y, w - x - 12, bulles=bul)
+            _ecrit(surf, mini, "comme vous" if e.val == e.val_nous else f"vous : {e.val_nous or 'rien'}", C.cendre, x, y, w - x - 12, bulles=bul)
         bul.append(((10, y - 3, w - 20, pas), render_peuples.bulle_ecart(e)))
 
 
@@ -1290,7 +1302,8 @@ def bulle_metier(m, eux: bool = False) -> list:
         # « +57 %, surtout par un javelot : +9 % » : d'ou vient le reste ? (le joueur neuf)
         reste = m.combien - min(3, len(m.apports))
         autres = f"{reste} autre{'s' if reste > 1 else ''} invention{'s' if reste > 1 else ''}, et des" if reste > 0 else "des"
-        out.append((f"Le reste : {autres} gestes que {'leurs' if eux else 'vos'} gens font de mieux en mieux.", C.cendre, "mini"))
+        deja = " Et ce qu'ils savaient déjà avant cet arbre." if m.deja else ""
+        out.append((f"Le reste : {autres} gestes que {'leurs' if eux else 'vos'} gens font de mieux en mieux.{deja}", C.cendre, "mini"))
     if m.pourquoi:
         out.append(("Ce qui y pousse : " + ", ".join(m.pourquoi[:3]), C.lin, "mini"))
     if m.fait:

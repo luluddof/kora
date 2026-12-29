@@ -29,7 +29,7 @@ besieger : le peuple qui l'investit). N'importe pas pygame.
 from __future__ import annotations
 
 from src.kora import points
-from src.kora import diplo, places, tech, villages
+from src.kora import diplo, places, systems, tech, villages
 from src.kora.bands import is_shielded
 from src.kora.gamestate import is_human, note
 from src.kora.log import LogKind
@@ -80,6 +80,12 @@ def defense_parts(state, band, by: int = 0) -> list[tuple[str, float]]:
     if walls > 1.0 and any(tech.bonuses(state.tribes[t]).siege_fire for t in foes if t in state.tribes):
         kept = 1.0 + (walls - 1.0) * tech.SIEGE_FIRE
         out.append(("Torches contre les pieux", round(kept / walls, 3)))
+        walls = kept
+    if walls > 1.0:
+        # Les armes de siege nees dans leur arbre (la catapulte) : le plus arme de ceux qui attaquent.
+        reste = min((systems.fn("arbre.contre_murs")(state.tribes[t]) for t in foes if t in state.tribes), default=1.0)
+        if reste < 0.99:
+            out.append(("Catapultes contre les murs", round((1.0 + (walls - 1.0) * reste) / walls, 3)))
     weeks = getattr(site.data, "siege", 0)
     if weeks > 0:
         out.append((f"Assiégés depuis {weeks} sem.", erosion(weeks)))

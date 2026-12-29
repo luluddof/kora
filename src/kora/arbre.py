@@ -790,6 +790,18 @@ def fait(tribe, usage: str) -> str:
     return x.nom if x is not None else ""
 
 
+CONTRE_MURS = 0.6  # ce qu'une arme de siege, prise par tous, retire a ce qu'ajoutent les murs
+
+
+def contre_murs(tribe) -> float:
+    """CE QUI RESTE DES MURS D'EN FACE devant les armes de ce peuple (1 : tout). Une catapulte est plus faible en plaine et s'arme contre une
+    palissade (gestes.CONTRE) : sans cela, sa fiche ne montrait que « −18 % force au combat » (le deuxieme joueur neuf, 2026-12-29)."""
+    s = getattr(tribe, "savoir", None)
+    if s is None:
+        return 1.0
+    return 1.0 - CONTRE_MURS * min(1.0, sum(t.part for t in s.techniques if t.usage == "frapper" and not t.morte and iv.rend(t.chaine) == "siege"))
+
+
 AGES = ("", "Il se fixe, sème, ou vit de ses troupeaux.", "Il fait couler le métal.")
 
 

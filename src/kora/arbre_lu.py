@@ -40,6 +40,7 @@ class Metier:
     mot: str = ""  # le nombre du jeu que mene ce metier : « prestige par an »
     combien: int = 0  # les inventions et reprises vivantes qui le poussent
     poids: float = 1.0  # ce que vaut un pas de plus dans ce metier (arbre.poids)
+    deja: bool = False  # ce peuple en savait deja plus que son arbre (une vieille partie) : une part du nombre vient de la
 
     def ids_vivants(self, noeuds: dict) -> list:
         return [n for n in self.noeuds if noeuds[n].etat in ("reine", "vive")]
@@ -225,6 +226,9 @@ def _lire(state, tribe) -> Vue:
     debut = min((x.ne for x in items if x.ne > 0), default=0)
     metiers, noeuds, caches = [], {}, 0
     une: dict = {}  # l'invention du moteur -> celle qui la montre (sa premiere fois)
+    # CE QU'UNE INVENTION EXIGEAIT, et qui ne change rien au metier : une seule fois dans l'arbre, la ou cela sert (« Foin du pre engraisse »,
+    # range dans les defenses parce qu'un attelage portait le bois du rempart : le deuxieme joueur neuf, 2026-12-29).
+    dits_ailleurs = {iv.plat(f.chaine) for f in s.passees + facons if f.effet}
     for u, us in USAGES.items():
         lot = [t for t in s.techniques if t.usage == u]
         reine = iv.reine(s, u)
@@ -243,7 +247,8 @@ def _lire(state, tribe) -> Vue:
                                  reprises=_reprises(state, ts, lambda t: t.morte), dernier=t.n)
             ids.append(t0.n)
         moyens = [f for f in s.passees + facons if f.usage == u]
-        dits = [f for f in moyens if f.effet or f.d_ou == "exige"]
+        dits = [f for f in moyens if f.effet or f.d_ou == "exige" and iv.plat(f.chaine) not in dits_ailleurs]
+        dits_ailleurs |= {iv.plat(f.chaine) for f in dits}
         caches += len(moyens) - len(dits)
         for fs in _lignees(dits, lambda f: noms.facon(f, c.matieres), lambda f: f.fin):
             f0, f = fs[0], fs[-1]
@@ -287,6 +292,7 @@ def _lire(state, tribe) -> Vue:
                     lot.append((pct, nom, dit))
         m.apports = [(nom, dit) for _p, nom, dit in sorted(lot, key=lambda e: (-e[0], e[1]))[:4]]
         m.combien = len(lot)
+        m.deja = s.acquis.get(m.id, 0.0) > 0.02
     return Vue(metiers, noeuds, caches, arbre.an_de(state, debut) if debut else state.clock.year, state.clock.year, [(VIES[k], round(v, 2)) for k, v in c.vie.items()],
                _quand(state, arbre.date_de(state)), une)
 

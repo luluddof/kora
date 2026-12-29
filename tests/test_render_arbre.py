@@ -160,6 +160,28 @@ def test_une_chose_reprise_tient_sur_une_ligne(agee):
     assert render_arbre._reprise(_nd(1, quand=5.0, reprises=[(8.2, 11.4), (12.0, 33.9)])) == "reprise 2 fois, la dernière l'an 33"
 
 
+def test_ce_qui_sert_encore_ne_se_dessine_pas_mort(agee):
+    """« La branche finit par une croix, la fiche dit : 100 % du metier s'en sert » (le deuxieme joueur neuf, 2026-12-29)."""
+    pygame.init()
+    for t in agee.tribes:
+        vue = arbre_lu.lire(agee, t)
+        if vue is None:
+            continue
+        render_arbre._GARDE.pop("monde", None)
+        mo = render_arbre.monde(vue, 930, 500)
+        po = render_arbre._pose(mo, 1.0)
+        po["zx"] = 1.0
+        for n, nd in vue.noeuds.items():
+            h = mo["porte"].get(n)
+            if h and nd.etat in ("vive", "essai"):
+                assert render_arbre.bout(mo, po, h) >= mo["x_jour"] - 1, (nd.nom, vue.noeuds[h].nom)
+        assert all(vue.noeuds[h].fin for h in mo["suite"])
+        # Ce qu'une invention exigeait se lit une fois, la ou cela sert (« Foin du pre engraisse », range dans les defenses).
+        muets = [nd.nom for nd in vue.noeuds.values() if nd.genre != "filiere" and not nd.effet]
+        assert not set(muets) & {nd.nom for nd in vue.noeuds.values() if nd.genre != "filiere" and nd.effet}, muets
+    render_arbre._GARDE.pop("monde", None)
+
+
 def test_des_efforts_pas_des_mains(agee, pose, textes):
     """« Peche 8 %, et personne ne peche au village » : ce nombre est la part des EFFORTS ; et la bulle dit ce qu'ils rendent."""
     render_arbre.forget()
