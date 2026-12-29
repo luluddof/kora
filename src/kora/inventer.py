@@ -998,12 +998,14 @@ def _pose(s: Savoir, ex: list, usage: str, date: int) -> None:
 def _sert(hote: str, q: str, ch: tuple) -> bool:
     """Cette chose peut-elle servir a cela, pour quelqu'un qui lit la ligne ?"""
     l = plat(ch)
-    if l[-1] in PAS_AU_BOUT.get((hote, q), _RIEN):
-        return False
     p = set(l)
-    if ch == ("*feu",) and hote in FOYERS:
+    if ch == ("*bras",) or ch == ("*feu",) and hote in FOYERS:  # la force des bras n'est jamais une invention (2026-12-29)
         return False
-    return not p & PAS_POUR.get(hote, _RIEN) and ((hote, q) not in SEULEMENT or bool(p & SEULEMENT[hote, q]))
+    if "feux" in l[:-1]:  # la fumee parle de loin et s'en va : on ne la compte pas, on ne l'ecrit pas
+        return False
+    if l[-1] in PAS_AU_BOUT.get((hote, q), _RIEN) or p & PAS_POUR.get(hote, _RIEN) or p & PAS_POUR.get((hote, q), _RIEN):
+        return False
+    return (hote, q) not in SEULEMENT or bool(p & SEULEMENT[hote, q])
 
 
 def _moyen(s, c, gr, t: Technique, hote: str, h: float, q: str, f: Facon | None, got: tuple, date: int, e: Etabli):
