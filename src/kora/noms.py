@@ -221,7 +221,7 @@ assert not set(USAGES) - set(MOTS_USAGES)
 
 MOTS_GRANDEURS = {
     "chaud": "la chaleur des feux", "fin": "la précision des mains", "fort": "la force au travail", "dur": "la dureté des outils",
-    "memoire": "ce que les anciens enseignent", "nombre": "l'art d'agir à beaucoup",
+    "memoire": "la mémoire des anciens", "nombre": "l'art d'agir à beaucoup",
 }
 assert not set(GRANDEURS) - set(MOTS_GRANDEURS)
 # CE QUI LES FAIT MONTER, en une phrase (le joueur neuf : « la precision des mains, la memoire du peuple : rien ne dit comment les faire avancer »).
@@ -1364,10 +1364,13 @@ _NE_SE_PORTE_PAS = {"accord", "signe", "bete", "pousse", "vivres", "chaud", "flo
 _AU_FEMININ = {"semer", "arroser", "ecrire", "imprimer"}  # l'article ne le dit pas, et la chose qu'ils donnent est au masculin
 
 
-def generation(x: Generation, toutes=()) -> str:
-    """« L'arc plus fort, 3e génération » ; « encore plus fort », si une d'avant (toutes) l'avait deja rendu plus fort."""
-    mot = MOTS[x.geste]
-    fem = mot.savoir.startswith("la ") or x.geste in _AU_FEMININ or mot.savoir.startswith("l'") and mot.genre[:1] in "fF"
+def generation(x: Generation, toutes=(), chaine=()) -> str:
+    """« L'arc plus fort, 3e génération » ; « encore plus fort », si une d'avant (toutes) l'avait deja rendu plus fort. chaine : la chose que l'on a
+    refaite. « Pirogue de pêche : meilleure l'an 3, le radeau plus léger » (deux joueurs neufs) : une pirogue n'est plus un radeau, c'est elle qui l'est."""
+    reste = pieces(("", *(g for l in plat(chaine)[1:] for g in l.split("+")))) if chaine else [x.geste]
+    l = x.geste if x.geste in reste else next((y for y in reste if y in MOTS and GESTES[y].rend == GESTES[x.geste].rend), x.geste)
+    mot = MOTS[l]
+    fem = mot.savoir.startswith("la ") or l in _AU_FEMININ or mot.savoir.startswith("l'") and mot.genre[:1] in "fF"
     adj = _TRAITS[x.trait][rend((x.geste,)) in _NE_SE_PORTE_PAS][fem]
     if mot.savoir.startswith("les "):
         adj += "s"

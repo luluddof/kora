@@ -506,8 +506,9 @@ def test_ce_que_l_ecran_a_montre_ne_s_en_va_pas_sans_un_mot(agee, pose):
     st = _sans(agee, "bois", arbre.MEMOIRE + 4)
     st.tribes[1].terre.pop("bois")
     if arbre_lu.plus_en_vue(st, 1, l):
-        pose(st)
-        assert l in next(iter(render_arbre._VUS.values()))["partis"]
+        r, _lay = pose(st)
+        # Ou la ligne est encore la, et dit ce que la terre n'a plus.
+        assert l in next(iter(render_arbre._VUS.values()))["partis"] or f"geste:{l}" in r.side_hits["items"]
 
 
 def test_chaque_ligne_de_ce_qui_approche_ouvre_sa_fiche(agee, pose):

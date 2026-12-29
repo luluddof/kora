@@ -1,7 +1,8 @@
 """Ce que l'arbre dit de ce qui se perd, recule ou manque : de vraies raisons (le neuvieme joueur neuf, 2026-12-29)."""
 import pytest
 
-from src.kora import arbre, arbre_lu, events, inventer as iv, learning, nouvelles, persist, planets, sim, sites, tech, villages
+from src.kora.gestes import GESTES
+from src.kora import arbre, arbre_lu, events, inventer as iv, learning, noms, nouvelles, persist, planets, sim, sites, tech, villages
 from test_arbre import _partie
 from test_villages import _state
 
@@ -114,3 +115,31 @@ def test_une_partie_rouverte_sait_encore_pourquoi(jouee):
     assert iv.de_json(iv.en_json(s)) == s
     for cls, noms in ((iv.Technique, iv._T), (iv.Facon, iv._F), (iv.Generation, iv._R), (iv.Specialite, iv._S)):
         assert set(noms) == set(cls.__dataclass_fields__), cls
+
+
+def test_ce_qui_est_pret_passe_avant_ce_que_la_terre_n_a_pas():
+    """« La liste montre le feutre (pas de laine ici) et cache la corde, a qui rien ne manque » (le dixieme joueur neuf)."""
+    lot = [e for e in arbre_lu.horizon(_partie(0), 1, 14) if not e.ouvert and not e.essaye]
+    absents = [i for i, e in enumerate(lot) if "absent de vos terres" in e.manque]
+    prets = [i for i, e in enumerate(lot) if e.manque in (arbre_lu.SUFFIT, arbre_lu.PRET)]
+    assert prets and (not absents or max(prets) < min(absents))
+
+
+def test_une_pirogue_refaite_ne_s_appelle_pas_radeau():
+    """« Pirogue de pêche à balancier : meilleure l'an 3, le radeau encore plus léger » (deux joueurs neufs)."""
+    x = iv.Generation(1, "radeau", 2, "leger", "pecher", 1, 1)
+    assert noms.generation(x) == "Le radeau plus léger, 2e génération"
+    assert noms.generation(x, (), ("*bras", "radeau")) == "Le radeau plus léger, 2e génération"
+    assert noms.generation(x, (), ("*bras", "radeau+coque", "balancier")) == "La pirogue plus légère, 2e génération"
+
+
+def test_rien_ne_s_annonce_a_des_siecles_de_distance(jouee):
+    """« En vue ici : le panneau solaire », chez des gens en tentes de peaux (le dixieme joueur neuf)."""
+    for t in jouee.tribes.values():
+        if t.savoir is None:
+            continue
+        gr = iv.grandeurs(t.savoir)
+        for u in arbre.USAGES:
+            e = arbre_lu.en_vue(jouee, t.id, u)
+            if e is not None:
+                assert all(v - gr[k] <= max(arbre_lu.ECART, (1 - arbre_lu.PROCHE) * v) + 1e-9 for k, v in GESTES[e.cle].veut.items()), (t.name, u, e.geste)

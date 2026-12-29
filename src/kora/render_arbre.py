@@ -1081,7 +1081,8 @@ def _memoire(state, me: int, lot: list, tous: list, vains: list) -> tuple:
             m["partis_m"][k] = (date, mot, f"{round(100 * arbre_lu.chemin_fait(state, me, k))} % du chemin ; d'autres sont plus près de venir")
     m["marques"].update((e.marque, e.geste) for e in lot if e.marque and not e.ouvert)
     m["partis_m"] = {k: x for k, x in m["partis_m"].items() if k not in la and k not in connus and date - x[0] < arbre.AN}
-    ici = {e.cle for e in (*tous, *vains)}
+    # Ce que leur terre n'a plus passe apres le reste, hors de l'ecran : il est parti, et cela se dit.
+    ici = {e.cle for e in (*tous, *vains) if arbre_lu.ABSENT not in e.manque or e in lot}
     for l in sorted(m["vus"] - ici):
         if raison := arbre_lu.plus_en_vue(state, me, l):
             m["partis"][l] = (date, raison)
@@ -1107,6 +1108,11 @@ def _memoire(state, me: int, lot: list, tous: list, vains: list) -> tuple:
     return [(g, r) for _d, g, r in sorted(dits, key=lambda x: (-x[0], x[1]))], recule
 
 
+def _manque(e) -> str:
+    """Ce qui manque a chacun ; tout est pret : son metier (cinq choses pretes dans cinq metiers sont cinq choix, pas cinq fois la meme ligne)."""
+    return e.metier if e.manque == arbre_lu.SUFFIT else e.manque
+
+
 def _approche(surf, state, w: int, h: int, out: dict) -> None:
     me = state.viewer
     mini, gras = theme.font("mini"), theme.font("mini_gras")
@@ -1121,7 +1127,7 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     # Pas cinq fois la meme chose : deux au plus a qui il manque la meme chose, puis le reste.
     tous, vus = arbre_lu.horizon(state, me, 14), {}
     for e in tous:
-        vus.setdefault(e.manque, []).append(e)
+        vus.setdefault(_manque(e), []).append(e)
     faits += [e for e in tous if e.ouvert]
     # ESSAYE SANS SUITE : une ligne pour tous, la derniere, toujours la (le septieme joueur neuf : « Le cuir : tout est prêt », puis plus un mot).
     vains = [e for e in tous if e.essaye]
@@ -1137,7 +1143,7 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     jeu = sorted(jeu, key=lambda e: not any(e.marque and e.marque == x.marque for x in vise))[: 1 if faits and combien < 4 else 2]
     # Une ligne au moins pour chacun : ce qui vient d'arriver, ce que le jeu va ouvrir, ce que l'on peut attendre.
     lot = sorted(faits, key=lambda e: -e.ouvert)[: min(2, max(0, combien - len(jeu) - 1 - (combien > 4)))] + jeu
-    lot += [e for e in tous if e in vus[e.manque][:2]][: combien - len(lot)]
+    lot += [e for e in tous if e in vus[_manque(e)][:2]][: combien - len(lot)]
     lot += [e for e in tous if e not in lot][: combien - len(lot)]
     partis, recule = _memoire(state, me, lot, tous, vains)
     lot = lot[: combien - (bool(partis) and not vains and 30 + (len(lot) + bool(fin) + bool(plafond) + 1) * pas > h)]
@@ -1604,11 +1610,14 @@ def bulle_metier(m, eux: bool = False) -> list:
         if m.reste:
             out.append((f"Le reste ({m.reste}) : {gestes}.", C.cendre, "mini"))
     else:
-        debut = f"Le reste ({m.reste}) : des" if m.deja and m.reste else "Tout vient de" if not m.deja else ""
+        # « Le reste (+3 %) », sans rien avant (le reste de quoi ?), puis « avant l'arbre » : « des mots du programme » (le dixieme joueur neuf).
+        if m.deja:
+            out.append((f"{m.deja} : ce que l'on savait déjà ici, il y a longtemps.", C.cendre, "mini"))
+        debut = f"Et {m.reste} : des" if m.deja and m.reste else "Tout vient de" if not m.deja else ""
         if debut:
             out.append((f"{debut} gestes que {'leurs' if eux else 'vos'} gens font de mieux en mieux.", C.cendre, "mini"))
-    if m.effet and m.deja:  # « Palissade +43 %, Rempart de briques +8 % », sans un mot : la vieille partie savait deja batir
-        out.append((f"Dont {m.deja} que l'on savait déjà ici, avant l'arbre.", C.cendre, "mini"))
+    if m.effet and m.deja and m.apports:  # « Palissade +43 %, Rempart de briques +8 % », sans un mot : la vieille partie savait deja batir
+        out.append((f"Dont {m.deja} que l'on savait déjà ici, il y a longtemps.", C.cendre, "mini"))
     if m.pourquoi:
         out.append(("Ce qui y pousse : " + ", ".join(m.pourquoi[:3]), C.lin, "mini"))
     if m.fait:

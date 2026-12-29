@@ -301,7 +301,7 @@ def _lire(state, tribe) -> Vue:
     for x in sorted((x for lot in s.refaits.values() for x in lot), key=lambda x: x.n):
         n = _ancetre(s, x.sur, une)
         if n:
-            noeuds[n].refaits.append(Refait(x.n, arbre.an_de(state, x.ne), x.gen, noms.generation(x, s.refaits.get(x.geste, ())), noms.effet(x, c.matieres), x.trait, x.d_ou == "copie", [(USAGES[a].nom, b) for a, b in x.effet], _quand(state, x.ne)))
+            noeuds[n].refaits.append(Refait(x.n, arbre.an_de(state, x.ne), x.gen, noms.generation(x, s.refaits.get(x.geste, ()), chaines.get(x.sur, ())), noms.effet(x, c.matieres), x.trait, x.d_ou == "copie", [(USAGES[a].nom, b) for a, b in x.effet], _quand(state, x.ne)))
     for nd in noeuds.values():
         nd.refaits.sort(key=lambda x: x.n)
     for m in metiers:
@@ -639,8 +639,12 @@ def a_venir(state, tribe_id: int, l: str) -> Horizon | None:
 
 
 SUFFIT = "rien : il suffit de s'y mettre"
+ABSENT = "absent de vos terres"
 SANS_SUITE = "essayé : cela ne sert pas encore ici"
 LOIN = 0.25  # pour le seul metier que l'on encourage : sa suite se montre de plus loin (« Le panneau solaire » a 21 % : non ; a 35 %, la peche ne voyait plus rien venir pendant quatre ans : le neuvieme joueur neuf)
+# Et ce qui reste a faire tient dans un pas : a 35 %, le conseil des anciens est proche ; « En vue : le panneau solaire », a 35 % aussi, sous la tente (le
+# dixieme joueur neuf). La part faite ne dit pas la distance. (Six parties : le bateau de planches et l'arbalete manquent de 1,2 ; la catapulte de 2,7.)
+ECART = 1.5
 PROCHE = 0.6  # la part deja faite, a partir de laquelle une chose approche (« Le panneau solaire », a 20 %, chez des laboureurs)
 
 
@@ -673,7 +677,7 @@ def recule_par(state, tribe_id: int, e) -> str:
     a, groupes = ancien(state, tribe_id, e.marque), arbre.groupes(s, e.marque)
     k = min((k for k, b in enumerate(a.besoins) if not b[1]), key=lambda k: (a.besoins[k][2], k), default=0)
     if k >= len(groupes):
-        return f"il y en a moins qu'avant : {_minuscule(a.besoins[k][0])}"
+        return f"c'est moins qu'avant : {_minuscule(a.besoins[k][0])}"
     el = arbre.elan_de(s)
     l = max(groupes[k], key=lambda x: (arbre.ou_en_est(s, e.marque, x, el), x))
     c, date = arbre.contexte(state, tribe), arbre.date_de(state)
@@ -774,7 +778,7 @@ def _horizon(state, tribe, combien: int, vers: str | None = None) -> list:
             if dur:
                 continue
             mat = [nom for nom, (props, _ou) in MATIERES.items() if props.get(g.mat, 0.0) >= 0.8]
-            manque, a, mene = f"il faut : {' ou '.join(mat[:3])} (absent de vos terres)", 0.0, [*_ou_en_trouver(mat), "l'échange avec un peuple qui en a"]
+            manque, a, mene = f"il faut : {' ou '.join(mat[:3])} ({ABSENT})", 0.0, [*_ou_en_trouver(mat), "l'échange avec un peuple qui en a"]
             if any(m in TENUES and MATIERES[m][1] in c.pays for m in mat):  # les betes sont la, mais sauvages
                 manque, mene = f"il faut : {' ou '.join(mat[:3])}, de bêtes que l'on garde", [noms.geste("apprivoiser"), noms.geste("parquer")]
         elif non:
@@ -784,7 +788,7 @@ def _horizon(state, tribe, combien: int, vers: str | None = None) -> list:
             monte = noms.MONTE[k]
             a = max(0.0, min(0.99, gr[k] / v))
             if a < PROCHE:
-                if vers and a >= LOIN:
+                if vers and a >= LOIN and v - gr[k] <= ECART:
                     loin.append((-a, l, dur, chez))
                 continue
             # LE CONSEIL SE CALCULE, comme pour ce que le jeu ouvre : MIEUX FAIRE ce que l'on fait deja, si cela suffit ; sinon il faut INVENTER autre chose
@@ -816,6 +820,8 @@ def _horizon(state, tribe, combien: int, vers: str | None = None) -> list:
         _z, x, effet = iv.ce_serait(s, ici, l, p, arbre.date_de(state), bouts, gr)
         if dict(effet).get(u, 0) <= 0:
             continue  # la place le voulait, le metier n'y gagne rien (« Colliers de mémoire : le savoir −2 % », annonce, jamais venu)
+        # Ce que leur terre n'a pas passe apres le reste (« la liste montre le feutre, impossible ici, et cache la corde », le dixieme joueur neuf).
+        v += 2.0 if ABSENT in manque and u != vers else 0.0
         juges.append((v - (0.6 if u == vers else 0.0) - min(0.4, 1.5 * s.direction.get(u, 0.0)), l, u, manque, a, mene, chez, monte, dur, noms.effet(x, ici.matieres), [(USAGES[m].nom, y) for m, y in effet]))
     # CE QUE L'ON ENCOURAGE A TOUJOURS UNE SUITE EN VUE, meme loin, et ce qui la retient (le septieme joueur neuf : la peche de 2 a 45 % en trois ans, puis
     # plus rien pendant trois ans, et pas une ligne pour elle). Un metier plafonne : c'est ailleurs que l'on trouve ce qui le relance.

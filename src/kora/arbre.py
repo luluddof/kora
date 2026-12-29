@@ -1126,7 +1126,7 @@ def _dire(state, tribe, s, faits, marques, sus=()) -> None:
         elif genre == "refait" and x.effet:
             # Par le nom que l'arbre lui donne (le joueur neuf : « ce ne sont pas les noms de l'arbre, un troisieme vocabulaire »).
             ou = next((y.nom for y in [*s.techniques, *(f for h in s.facons.values() for f in h.values())] if y.n == x.sur and y.nom), "")
-            mieux = noms.generation(x, s.refaits.get(x.geste, ()))  # le rang est celui du geste : « Javelot, 5e », puis « Javelot, 3e » (le sixieme joueur neuf)
+            mieux = noms.generation(x, s.refaits.get(x.geste, ()), next((y.chaine for y in s.techniques if y.n == x.sur), ()))  # le rang est celui du geste : « Javelot, 5e », puis « Javelot, 3e » (le sixieme joueur neuf)
             note(state, LogKind.DECOUVERTE, f"{ou} : {mieux[:1].lower() + mieux[1:]}." if ou else f"{mieux}. {noms.effet(x, c.matieres)}.", to=tribe.id)
         elif genre == "specialite":
             note(state, LogKind.DECOUVERTE, f"Des maîtres apparaissent : {noms.specialite(x).replace('Les m', 'les m')}. {noms.effet(x, c.matieres)}.", to=tribe.id)
