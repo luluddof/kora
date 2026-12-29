@@ -761,11 +761,20 @@ def winter_famine_mult(state, band) -> float:
     return goods.winter_famine(state, band.tribe_id) if band.village else 1.0
 
 
+def yield_parts(state, site) -> list[tuple[str, float]]:
+    """D'OU VIENT LA RECOLTE (le joueur neuf, 2026-12-29 : « x3,07 est juste, mais il faut trois ecrans et une calculette ») : [(la cause, fois)]."""
+    tid = site.tribe_id
+    pousse = systems.fn("arbre.allume")(state)
+    return [
+        ("vos inventions aux champs" if pousse else "vos savoirs", _bonus(state, tid).field_yield), ("vos haches", goods.yield_mult(state, tid)),
+        ("l'habitude des champs", production.of(state, tid, "agriculture")), ("le serment des champs", 1.1 if oath_of(site) == "champs" else 1.0),
+    ]
+
+
 def yield_mult(state, site) -> float:
-    mult = _bonus(state, site.tribe_id).field_yield * goods.yield_mult(state, site.tribe_id)
-    mult *= production.of(state, site.tribe_id, "agriculture")
-    if oath_of(site) == "champs":
-        mult *= 1.1
+    mult = 1.0
+    for _dit, m in yield_parts(state, site):
+        mult *= m
     return systems.apply_mult(mult, systems.VILLAGE_FOOD, state, site)
 
 

@@ -1177,6 +1177,18 @@ def growth_rows(state, band) -> list:
     return rows
 
 
+def yield_rows(state, site) -> list:
+    """LA BULLE DE LA RECOLTE : ce que chaque cause y met ; le reste (un siege, une guerre), s'il y en a un, sur sa ligne."""
+    tout, vu, rows = villages.yield_mult(state, site), 1.0, []
+    for dit, m in villages.yield_parts(state, site):
+        vu *= m
+        if abs(m - 1.0) >= 0.005:
+            rows.append((f"x{m:.2f}".replace(".", ",") + f" : {dit}", GOOD if m > 1.0 else BAD))
+    if abs(tout / max(vu, 1e-9) - 1.0) >= 0.005:
+        rows.append((f"x{tout / max(vu, 1e-9):.2f}".replace(".", ",") + " : le siège", BAD))
+    return [(f"Un champ donne {tout:.2f}".replace(".", ",") + " fois ce que donne un premier champ", INK)] + rows
+
+
 def today_rows(state, site, band) -> list:
     """Les lignes du « village aujourd'hui » : [(texte, couleur)]. La guerre
     d'abord (assiege, ses champs ravages, son troupeau vole). NI LA STABILITE
@@ -1216,6 +1228,8 @@ def _today(r, state, site, band, rect, ui=None, mx=-1, my=-1) -> None:
         yy += 16 * len(theme.lines(screen, text, r.tiny, color, (x, yy), w, min(2, room), 16)) + 2
         if ui is not None and text.startswith("Croissance") and _hover((x, top, w, yy - top), mx, my):
             ui.setdefault("_vtips", []).append((growth_rows(state, band), mx, my))
+        if ui is not None and text.startswith("Récolte") and _hover((x, top, w, yy - top), mx, my):
+            ui.setdefault("_vtips", []).append((yield_rows(state, site), mx, my))
 
 
 def _draw_warriors(r, state, site, band, armies, lay, ui, mx, my) -> None:

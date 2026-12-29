@@ -920,16 +920,12 @@ def _partage(s: Savoir, vieux: tuple, neuf: tuple) -> None:
         x = None if t.morte else change(t.chaine)
         if x and x not in par[t.usage] and not set(plat(x)) & PAS_POUR.get(t.usage, _RIEN):
             par[t.usage].add(x)
-            t.chaine = x
-            if t.nom:  # elle change de pieces, donc de nom : l'ancien reste dit
-                t.ancien, t.nom, t.dit = t.nom, "", ""
+            t.chaine = x  # elle change de pieces, elle garde son nom : c'est celui de sa naissance (le joueur neuf : « le passe se reecrit »)
     for hote, lot in s.facons.items():
         for f in lot.values():
             x = change(f.chaine, hote)
             if x and _sert(hote, f.sorte, x):
                 f.chaine = x
-                if f.nom:
-                    f.ancien, f.nom, f.dit = f.nom, "", ""
 
 
 _RIEN: frozenset = frozenset()

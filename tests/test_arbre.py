@@ -186,7 +186,7 @@ def test_le_passe_ne_change_pas():
             if (t.id, x.n) in avant:
                 nom, _dit, chaine = avant[t.id, x.n]
                 vus += 1
-                assert x.nom == nom or chaine != x.chaine and x.ancien, (nom, x.nom)
+                assert x.nom == nom, (nom, x.nom, chaine, x.chaine)
     assert vus > 20
 
 

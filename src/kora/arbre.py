@@ -671,14 +671,14 @@ def avancer(state, tribe) -> list:
             x.effet = iv.change(s, c, x)
     if date % AN == 0:
         iv.elague(s)
-    renommees = nommer(s, c)
+    nommer(s, c)
     avant = tech.age_of(tribe)
     quittee = quitter_sa_voie(state, tribe, s) if an_neuf else ""
     marques = marquer(state, tribe, s, c.vie)
     tribe.savoir = s
     tech.invalidate()
     if is_human(state, tribe.id):
-        _dire(state, tribe, s, faits, marques, renommees)
+        _dire(state, tribe, s, faits, marques)
         if quittee:
             note(state, LogKind.DECOUVERTE, f"Vos gens ne vivent plus comme avant : ils quittent {tech.VOIES[quittee].name.lower()}. Leurs gestes, eux, restent.", to=tribe.id)
         if tech.age_of(tribe) > avant:
@@ -692,24 +692,20 @@ def deja(s: iv.Savoir, x) -> bool:
     return any(y.n != x.n and y.ne <= x.ne and iv.plat(y.chaine)[: len(ch)] == ch for y in s.techniques + s.passees + [f for lot in s.facons.values() for f in lot.values()])
 
 
-def nommer(s: iv.Savoir, c: iv.Contexte) -> list:
-    """LE NOM DE NAISSANCE de ce qui n'en a pas encore, et sa phrase. Rend les techniques qui viennent d'en changer (leurs pieces ont change).
+def nommer(s: iv.Savoir, c: iv.Contexte) -> None:
+    """LE NOM DE NAISSANCE de ce qui n'en a pas encore, et sa phrase. Il ne change plus jamais, meme si ses pieces changent (inventer._partage).
     Le joueur neuf (2026-12-29) : « GRAVE : LE PASSE CHANGE. Chasse avec des rennes s'appelle un an plus tard Chasse avec des chevaux »."""
-    out = []
     for u in USAGES:
         lot = [t for t in s.techniques if t.usage == u]
         for t in [t for t in lot if not t.nom]:
             t.nom = noms.distingue([x for x in lot if x.nom] + [t], s, c.matieres)[-1]
             t.dit = noms.effet(t, c.matieres)
             t.ici = t.ici or _ici(t, c)
-            if t.ancien and t.ancien != t.nom:
-                out.append(t)
     for f in [f for lot in s.facons.values() for f in lot.values()] + s.passees:
         if not f.nom:
             f.dit = noms.effet(f, c.matieres)
             f.nom = noms.facon(f, c.matieres)
             f.ici = f.ici or _ici(f, c)
-    return out
 
 
 # Les matieres que tout le monde n'a pas : celles qui expliquent pourquoi une chose est nee ICI.
@@ -726,7 +722,7 @@ def _ici(x, c: iv.Contexte) -> str:
     return f"{ici}|{('+' if c.vie[k] > 0 else '-') + k if fort >= 0.12 else ''}"
 
 
-def _dire(state, tribe, s, faits, marques, renommees=()) -> None:
+def _dire(state, tribe, s, faits, marques) -> None:
     """Le journal : ce qui l'emporte (« reine ») et ce qui change un metier ; pas chaque essai."""
     c = contexte(state, tribe)
     for genre, x in faits:
@@ -741,9 +737,6 @@ def _dire(state, tribe, s, faits, marques, renommees=()) -> None:
             note(state, LogKind.DECOUVERTE, f"{ou} : {mieux[:1].lower() + mieux[1:]}." if ou else f"{mieux}. {noms.effet(x, c.matieres)}.", to=tribe.id)
         elif genre == "specialite":
             note(state, LogKind.DECOUVERTE, f"Un métier naît : {noms.specialite(x).replace('Les m', 'les m')}. {noms.effet(x, c.matieres)}.", to=tribe.id)
-    for t in renommees:
-        if not t.morte and t is iv.reine(s, t.usage):
-            note(state, LogKind.DECOUVERTE, f"{USAGES[t.usage].nom} : {t.ancien} devient {t.nom}.", to=tribe.id)
     for tid in marques:
         t = tech.TECHS[tid]
         ouvre = ouvre_mots(t, tribe)
