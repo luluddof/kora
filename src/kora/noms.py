@@ -736,6 +736,8 @@ def _tete_elan(usage: str, ch: tuple, mat):
         fl = f"{',' if fin and ch[-1] in ('lamer', 'allonger', 'manivelle') else ' à'} {longues}flèches {fini + 's' if fini else de}"
         if len(ch) and GESTES[ch[-1]].prend == ("elan",):  # l'arc lui-meme a change : on le dit d'abord
             return [arc + pour + fin + fl, arc + fin + fl, arc + pour + fin, arc + fin], "f" if arc == "Arbalète" else "m", dit | {"plier", "lamer", "allonger", "manivelle"}
+        if usage == "pecher":  # « La pêche : Arc à flèches d'obsidienne », le meme nom que celui de la chasse (le sixieme joueur neuf)
+            return [arc + pour + fl, arc + pour + fl.replace("longues ", ""), arc + pour + fin], "m", dit | {"plier", "lamer", "allonger", "manivelle"}
         return [arc + pour + fl, arc + fl, arc + pour + fl.replace("longues ", ""), arc + fl.replace("longues ", ""), arc + pour + fin], "m", dit | {"plier", "lamer", "allonger", "manivelle"}
     nom = ("Harpon lancé" if usage == "pecher" else ("Long javelot" if "emmancher" in ch else "Javelot") + pour)
     if "propulser" in ch:
@@ -1142,7 +1144,7 @@ def _mots(sorte: str, ch: tuple, mat) -> dict:
         x = [pot.replace("{e}", "").replace("{s}", "")]
     elif sorte == "fil":
         n = {"tresser": "corde", "nouer": "filet"}.get(l, "fil " + _laine(mat))
-        out.update(n=[n.replace("corde", "cordes").replace("filet", "filets").replace("fil ", "fils ")], c=["corde tressée" if l == "tresser" else "corde " + _laine(mat)], y=["avec " + {"corde": "de la corde", "filet": "des filets"}.get(n, "du " + n)])
+        out.update(n=[n.replace("corde", "cordes").replace("filet", "filets").replace("fil ", "fils ")], c=["corde tressée" if l == "tresser" else "corde fine" if _laine(mat).endswith("laine") else "corde " + _laine(mat)], y=["avec " + {"corde": "de la corde", "filet": "des filets"}.get(n, "du " + n)])
         x = [y.replace("{laine}", _laine(mat)) for y in x]
     elif sorte == "toile":
         n = _etoffe(ch)[3:]
@@ -1310,6 +1312,9 @@ def _effet_technique(t: Technique, mat) -> str:
     memes = {sorte, "bete"} if sorte == "vivres" or b == "bater" else {sorte}
     parle = [l for l in ordre if GESTES[l].rend in memes or GESTES[l].rend != "bete" and _complements(t.usage, ch, l)]
     phrases = []
+    if b == "moudre" and (feu := next((l for l in ("four", "charbon", "souffler") if l in ch), "")):
+        # La farine d'abord, le four ensuite : « on enferme le feu dans un four, puis on moud le grain » mettait les gestes a l'envers (le sixieme joueur neuf).
+        phrases = [f"Pour {pour}, on moud le grain, puis on cuit les galettes {DIRE['chaud'][feu]}"]
     # Toute la suite des gestes quand elle tient, dans l'ordre ou on les fait (le joueur neuf, 2026-12-29 : « Calendrier, labour et fumier : la
     # phrase dit ni labour ni fumier »). Sans « Pour cultiver » s'il le faut : le metier se lit deja a cote.
     for k in range(min(4, len(parle)), 1, -1):

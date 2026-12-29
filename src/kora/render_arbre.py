@@ -319,7 +319,7 @@ def _pose(mo: dict, z: float) -> dict:
         reste = _combien(z)
         for n in rang:
             nd, (x, y, r) = lot[n], points[n]
-            if nd.genre != "filiere" and n != neuve and (nd.etat == "abandonnee" or reste <= 0):
+            if nd.genre != "filiere" and n != neuve and (nd.etat == "abandonnee" or reste <= 0 or z < PRES and nd.etat == "essai" and nd.part < 0.02):
                 continue
             f, reine = polices[nd.etat], n in grands
             w, h = f.size(nd.nom)[0], f.get_height() - 3
@@ -1065,6 +1065,10 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
             _ecrit(surf, mini, e.monte.split(" ; ")[0], C.lin, c2 + 24, y, mid - c2 - 32, bulles=out["bulles"])
             out["bulles"].append(((10, y - 3, mid - 14, pas), [(nom, C.bon, "petit_gras"), (f"{'Ouvert' if e.marque else 'Appris'} l'an {e.ouvert}.", C.cendre, "petit"), *((x[:1].upper() + x[1:], C.lin, "petit") for x in e.monte.split(" ; ")[:3])]))
             continue
+        if e.essaye:
+            _ecrit(surf, mini, e.manque[:1].upper() + e.manque[1:], C.cendre, c2, y, mid - c2 - 8, bulles=out["bulles"])
+            out["bulles"].append(((10, y - 3, mid - 14, pas), [(nom, C.os, "petit_gras"), (f"Essayé l'an {e.essaye}.", C.cendre, "petit"), (e.monte, C.lin, "petit")]))
+            continue
         if e.a:
             theme.bar(surf, (c1, y + 6, 44, 8), e.a, C.bon if e.pret else C.savoir)
             _ecrit(surf, mini, f"{round(100 * e.a)} %", C.lin, c1 + 50, y)
@@ -1072,7 +1076,7 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
         # « Faire encore mieux : Pêche en barque d... » (coupe) : le nom d'abord, quand la place manque.
         court = f"{manque[len(arbre_lu.ENCORE):]}, encore mieux" if manque.startswith(arbre_lu.ENCORE) else manque
         manque_dit = next((s for s in (manque, court) if mini.size(s)[0] <= c3 - c2 - 12), court)
-        _ecrit(surf, mini, manque_dit[:1].upper() + manque_dit[1:], C.alerte if not e.a and not manque.startswith(arbre_lu.DABORD) else C.lin, c2, y, c3 - c2 - 12, bulles=out["bulles"])
+        _ecrit(surf, mini, manque_dit[:1].upper() + manque_dit[1:], C.alerte if not e.a and not manque.startswith((arbre_lu.DABORD, arbre_lu.SUFFIT)) else C.lin, c2, y, c3 - c2 - 12, bulles=out["bulles"])
         # A l'etroit, la premiere chose a faire, sans sa parenthese : une phrase entiere (le reste est dans la bulle).
         dits = (", ".join(e.mene), e.mene[0] if e.mene else "", *((e.mene[0].split(" (")[0], e.mene[0].split(", et plus")[0]) if e.mene else ("",)))
         _ecrit(surf, mini, next((s for s in dits if mini.size(s)[0] <= mid - c3 - 8), dits[-1]), C.lin, c3, y, mid - c3 - 8, bulles=out["bulles"])
@@ -1086,6 +1090,9 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
             lignes.append((e.monte, C.lin, "petit"))
         if e.chez:
             lignes.append(("Le savent déjà : " + ", ".join(e.chez[:4]), C.cendre, "petit"))
+        if e.vers:  # un clic montre d'ou cela viendra (le sixieme joueur neuf : « je clique sur Le soufflet, rien »)
+            lignes.append((f"Clic : voir {arbre_lu.lire(state, me).noeuds[e.vers].nom}", C.braise, "petit"))
+            out["liens"].append(((10, y - 3, mid - 14, pas), f"noeud:{e.vers}"))
         out["bulles"].append(((10, y - 3, mid - 14, pas), lignes))
     pygame.draw.line(surf, C.bois, (mid, 12), (mid, h - 12))
     x = mid + 18
@@ -1377,7 +1384,12 @@ def bulle_metier(m, eux: bool = False) -> list:
         reste = m.combien - min(3, len(m.apports))
         autres = f"{reste} autre{'s' if reste > 1 else ''} invention{'s' if reste > 1 else ''}, et des" if reste > 0 else "des"
         gestes = f"{autres} gestes que {'leurs' if eux else 'vos'} gens font de mieux en mieux"
-        out.append((f"Le reste : {gestes}.", C.cendre, "mini"))
+        if m.reste:
+            out.append((f"Le reste ({m.reste}) : {gestes}.", C.cendre, "mini"))
+    else:
+        debut = f"Le reste ({m.reste}) : des" if m.deja and m.reste else "Tout vient de" if not m.deja else ""
+        if debut:
+            out.append((f"{debut} gestes que {'leurs' if eux else 'vos'} gens font de mieux en mieux.", C.cendre, "mini"))
     if m.effet and m.deja:  # « Palissade +43 %, Rempart de briques +8 % », sans un mot : la vieille partie savait deja batir
         out.append((f"Dont {m.deja} que l'on savait déjà ici, avant l'arbre.", C.cendre, "mini"))
     if m.pourquoi:

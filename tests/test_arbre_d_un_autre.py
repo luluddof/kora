@@ -129,7 +129,7 @@ def test_l_arbre_d_un_autre_se_dessine_sans_ordre(monde, pose, textes, taille): 
 
 
 def test_de_sa_fiche_a_son_arbre_et_retour(monkeypatch, tmp_path):
-    """La vraie boucle : P, sa fiche, « Voir leur arbre », un point, Échap (sa fiche), l'arbre encore, « Votre arbre » ; la partie n'a pas bouge."""
+    """La vraie boucle : P, sa fiche, « Voir leur arbre », un point, Échap (la fiche de l'invention), Échap (sa fiche), l'arbre encore, « Votre arbre » ; la partie n'a pas bouge."""
     pygame.init()
     st, taille = _partie(4), (1536, 864)
     lui = next(t.id for t in st.tribes.values() if t.savoir is not None and t.id != 1 and any(b.tribe_id == t.id and b.population > 0 for b in st.bands.values()))
@@ -156,7 +156,7 @@ def test_de_sa_fiche_a_son_arbre_et_retour(monkeypatch, tmp_path):
         return _clic(vx + x - cx * z, vy + y - cy * render_arbre.zy(z))
     pas = iter([
         lambda r: [], lambda r: touche(pygame.K_p), lambda r: [], lambda r: bouton(r, f"people:{lui}"), lambda r: [], lambda r: bouton(r, "arbre_leur"), lambda r: [], note,
-        point, lambda r: [], note, lambda r: touche(pygame.K_ESCAPE), lambda r: [], note, lambda r: bouton(r, "arbre_leur"), lambda r: [], note,
+        point, lambda r: [], note, lambda r: touche(pygame.K_ESCAPE), lambda r: [], note, lambda r: touche(pygame.K_ESCAPE), lambda r: [], note, lambda r: bouton(r, "arbre_leur"), lambda r: [], note,
         lambda r: bouton(r, "arbre_moi"), lambda r: [], note,
     ])
 
@@ -173,7 +173,7 @@ def test_de_sa_fiche_a_son_arbre_et_retour(monkeypatch, tmp_path):
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: pos["xy"])
     monkeypatch.setattr(partie, "default_save_path", lambda: tmp_path / "kora.json")
     app.play(renderer, _Clock(), app._start_view(st, partie_carte.first_player_band(st), *taille))
-    assert vu == [("savoirs", lui, False), ("savoirs", lui, False), ("peuples", None, False), ("savoirs", lui, False), ("savoirs", None, True)], vu
+    assert vu == [("savoirs", lui, False), ("savoirs", lui, False), ("savoirs", lui, False), ("peuples", None, False), ("savoirs", lui, False), ("savoirs", None, True)], vu
     assert st.tribes[1].encourage == avant
 
 

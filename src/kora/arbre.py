@@ -514,12 +514,13 @@ def chemin(state, tribe, s: iv.Savoir, buts: dict, attendu: str = "") -> tuple:
                 la = (1.0 - tenu) * apres.get(l, 0.0) + tenu * tard.get(l, 0.0)
                 but = iv.tiendra(s, l, {l: part * avant.get(l, 0.0) + (1.0 - part) * la})
                 x += max(0.0, iv.MONTE / (1.0 + iv.DUR[l]) * (but - x))
-            lot.append((k / AN if x >= faut else math.inf, -x / faut, USAGES_RANG[u], u, l))
+            # Aucun chemin : celui ou ils la tiendraient le mieux (« La palissade : encourager les champs », quand c'etaient les maisons).
+            lot.append((k / AN, 0.0, USAGES_RANG[u], u, l) if x >= faut else (math.inf, -iv.tiendra(s, l, tard) / faut, USAGES_RANG[u], u, l))
     if not lot:
         return "", "", math.inf
     # Le plus court chemin ; mais le metier ou l'on s'attend a voir ce geste, s'il y mene presque aussi vite (« la tente : encourager les croyances »).
     tot = min(lot)[0]
-    ans, _x, _r, u, l = min([v for v in lot if v[3] in (attendu, CHEZ_QUI.get(v[4])) and v[0] <= 1.5 * tot + 0.5 < math.inf] or lot)
+    ans, _x, _r, u, l = min([v for v in lot if v[3] in (attendu, CHEZ_QUI.get(v[4])) and (v[0] <= 1.5 * tot + 0.5 < math.inf or tot == math.inf)] or lot)
     return u, l, ans
 
 

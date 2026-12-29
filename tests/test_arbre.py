@@ -5,7 +5,7 @@ import types
 import pytest
 
 from src.kora import approach, arbre, arbre_lu, batiments, chiefs, commands, diplo, events, inventer as iv, learning, noms, persist, planets, sim, systems, tech
-from src.kora.gestes import USAGES
+from src.kora.gestes import GESTES, USAGES
 from test_villages import _village
 
 
@@ -598,3 +598,74 @@ def test_la_peche_se_dit_sur_la_fiche(jouee):
     if "rive" in arbre.pays_de(st, t):
         t.savoir.direction = {**t.savoir.direction, "pecher": 0.4, "chasser": 0.1, "elever": 0.0}
         assert "à la pêche" in " ".join(villages.occupation_lines(st, band))
+
+
+def test_chacun_cherche_a_manger_la_ou_il_est():
+    """« 4 à la pêche » dans la savane, « 0 aux champs » sous une flamme des champs (le sixieme joueur neuf, 2026-12-29) : la part de chaque bande suit SA terre."""
+    st, t = _nomade_qui_seme()
+    for u, x in (("pecher", 0.2), ("cultiver", 0.2), ("chasser", 0.3)):
+        t.savoir.direction[u] = x
+    lot = [b for b in st.bands.values() if b.tribe_id == t.id and b.population > 0]
+    for b in lot:
+        d = arbre.dehors(st, b)
+        assert ("pecher" in d) == arbre.pres_de_l_eau(st, b)
+        assert d.get("cultiver", 0.0) > 0.0 and sum(d.values()) < 1.0
+    lot[0].village = True
+    assert "cultiver" not in arbre.dehors(st, lot[0]), "un village a ses champs, comptes ailleurs"
+
+
+def test_les_betes_et_les_semis_nourrissent_aussi_les_bandes():
+    """Onze ans de flamme sur les champs, et rien a manger de plus tant qu'il n'y a pas de village (le sixieme joueur neuf) : une direction paie partout."""
+    st, t = _nomade_qui_seme()
+    avant = tech.bonuses(t).camp_food
+    t.savoir = iv.copie(t.savoir)
+    t.savoir.rend["cultiver"] = arbre.ETALON["cultiver"][1]
+    t.savoir.direction["cultiver"] = 0.3
+    tech.invalidate()
+    assert tech.bonuses(t).camp_food > avant
+    assert "vivres des bandes" in arbre_lu.dans_le_jeu("cultiver", 40, village=False) and "récoltes" in arbre_lu.dans_le_jeu("cultiver", 40)
+
+
+def test_la_part_d_une_invention_ne_depasse_pas_le_tout(jouee):
+    """« Force au combat +62 %, surtout par : Arc (+1261 %) » (le sixieme joueur neuf) : les parts, puis ce qui reste, font le tout."""
+    for t in jouee.tribes:
+        vue = arbre_lu.lire(jouee, t)
+        if vue is None:
+            continue
+        for m in vue.metiers:
+            tout = arbre_lu.effet_en_deux(m.effet)[1]
+            for _nom, dit in m.apports:
+                n = [float(x.strip("+−% ").replace(",", ".") or 0) for x in (arbre_lu.effet_en_deux(dit)[1], tout)]
+                assert not tout or n[0] <= n[1] + 0.6, (m.nom, dit, tout)
+
+
+def test_essaye_sans_suite_cela_se_dit(jouee):
+    st = copy.deepcopy(jouee)
+    t = st.tribes[1]
+    t.savoir = iv.copie(t.savoir)
+    l = next(l for l in ("rail", "vapeur", "loi") if t.savoir.maitrise.get(l, 0.0) <= 0.05)
+    t.savoir.juges = {l: arbre.date_de(st)}
+    dits = [h for h in arbre_lu.horizon(st, 1, 30) if h.essaye]
+    assert [h.manque for h in dits] == [arbre_lu.SANS_SUITE]
+    t.savoir.juges[l] -= arbre.AN + 1
+    st = copy.deepcopy(st)
+    assert not [h for h in arbre_lu.horizon(st, 1, 30) if h.essaye]
+
+
+def test_encourager_un_metier_fait_essayer_ce_qui_y_servirait():
+    """« Le grenier : rien ne manque », et des annees de flamme sur les reserves ne le faisaient essayer a personne : ce qui etait possible depuis toujours
+    attend que son metier soit encourage. L'ecran le dit, et cela arrive dans l'annee (ou c'est juge, et l'ecran le dit aussi)."""
+    st = _partie(3)
+    dit = next((h for h in arbre_lu.horizon(st, 1, 30) if h.manque == arbre_lu.SUFFIT), None)
+    assert dit is not None and dit.mene[0].startswith("encourager : ")
+    t = st.tribes[1]
+    l = next(l for l in GESTES if noms.geste(l) == dit.geste)
+    assert t.savoir.prets[l] == 0
+    t.encourage = next(u for u, x in USAGES.items() if x.nom == dit.metier)
+    for _ in range(78):
+        sim.tick(st)
+        s = st.tribes[1].savoir
+        if s.maitrise.get(l, 0.0) > 0.05 or l in s.juges:
+            break
+    else:
+        raise AssertionError(f"{dit.geste} : ni appris ni juge en dix-huit mois")

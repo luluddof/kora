@@ -271,3 +271,31 @@ def test_un_grand_metier_reprend_plus_tot_ses_vieilles_idees():
     e.mue = 0.0
     petit, grand = (iv._patience(c._replace(direction={**c.direction, "pecher": x}), "pecher", e) for x in (0.05, 0.40))
     assert petit == iv.OUBLI_IDEE and grand < petit / 3
+
+
+def test_ce_qui_devient_possible_s_essaie_et_reste():
+    """L'ecran annoncait un geste, il devenait possible, et 18 fois sur 100 seulement vos gens l'avaient dans l'annee (le sixieme joueur neuf : « le barrage a
+    poissons, 99 % trois ans de suite, puis plus rien »). Ce qui devient possible s'essaie la ou cela servirait ; sinon c'est juge, et cela se sait."""
+    vus = {"essaye": 0, "juge": 0}
+    for g in (1, 2, 3):
+        s, c, _f = vie(list(TERRES)[0], list(PLUS)[g % 3], g, ans=8)
+        for l, date in s.prets.items():
+            if 0 < date < 8 * AN - 3 * AN and l not in s.juges and s.maitrise.get(l, 0.0) <= 0.05:
+                assert iv.ou_sert(s, c, l), "ce qui ne sert nulle part est juge"
+        vus["juge"] += len(s.juges)
+        vus["essaye"] += sum(d_ou == "naissance" for d_ou in (t.d_ou for t in s.techniques + s.passees))
+        assert not set(s.juges) & {l for l, x in s.maitrise.items() if x > 0.05}
+    assert vus["essaye"] > 0
+
+
+def test_deux_inventions_a_un_geste_pres_n_en_font_qu_une():
+    a, b = ("*bras", "coque", "balancier"), ("*bras", "coque", "ramer", "balancier")
+    assert iv._meme(a, b) and iv._meme(b, a)
+    assert not iv._meme(a, ("*bras", "coque")) and not iv._meme(a, ("*bras", "radeau", "ramer", "balancier"))
+
+
+def test_recharger_ne_change_pas_l_ordre_des_places(mondes):
+    """Une place laissee vide gardait son rang dans la partie qui tourne et le perdait dans celle que l'on rouvre : deux histoires differentes."""
+    for s, _c, _f in mondes.values():
+        assert all(s.facons.values()), "aucune place vide ne reste"
+        assert list(iv.de_json(json.loads(json.dumps(iv.en_json(s)))).facons) == list(s.facons)

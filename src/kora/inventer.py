@@ -734,7 +734,7 @@ def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list
         del s.facons[hote]
     # CE QUI DEVIENT POSSIBLE S'ESSAIE.
     etabli = etabli or Etabli(s, c, gr)
-    for l in _devenus_possibles(s, etabli, date):
+    for l in _devenus_possibles(s, c, gr, etabli, date):
         if rng.random() < elan * ESSAYE:
             got = _essaie(s, c, gr, rng, l, etabli, par, date)
             if got:
@@ -996,12 +996,23 @@ def _idee(s, c, gr, rng, t: Technique, e: Etabli, lot, date):
     return got and _moyen(s, c, gr, t, hote, h, q, f, got, date, e)
 
 
-def _devenus_possibles(s: Savoir, e: Etabli, date: int) -> list:
-    """Les gestes que personne ne fait encore, possibles depuis peu, et que l'on n'a pas encore juges. (Le premier jour, tout l'est deja : rien de neuf.)"""
+def pour_lui(lot: list, usage: str):
+    """Parmi les places ou un geste servirait (ou_sert), celle de ce metier-la, si elle vaut presque la meilleure (None : aucune)."""
+    return next((x for x in lot if x.usage == usage and x.gain >= 0.5 * lot[0].gain), None)
+
+
+def _devenus_possibles(s: Savoir, c, gr, e: Etabli, date: int) -> list:
+    """Les gestes que personne ne fait encore, possibles depuis peu, et que l'on n'a pas encore juges. (Le premier jour, tout l'est deja : rien de neuf.)
+    CE QUI ETAIT POSSIBLE DEPUIS TOUJOURS attend que son metier soit encourage : le grenier servait, rien ne manquait, et des annees de flamme sur les
+    reserves ne le faisaient essayer a personne (2026-12-29). On en regarde deux par quinzaine."""
     neufs = [l for l in e.ok if l in GESTES and s.maitrise.get(l, 0.0) <= 0.05]
     deja = 0 if not s.prets else date
     s.prets = {l: s.prets.get(l, deja) for l in neufs}
     s.juges = {l: d for l, d in s.juges.items() if date - d < REJUGE and s.maitrise.get(l, 0.0) <= 0.05}
+    vieux = sorted(l for l, d in s.prets.items() if d == 0 and l not in s.juges) if s.vise else []
+    for l in {vieux[(2 * date + k) % len(vieux)]: 0 for k in (0, 1)} if vieux else ():
+        if pour_lui(ou_sert(s, c, l, e.bouts, gr), s.vise[0]):
+            s.prets[l] = date
     return [l for l, d in s.prets.items() if d > 0 and l not in s.juges]
 
 
@@ -1017,7 +1028,7 @@ class Place(NamedTuple):
     t: object  # la facon de faire d'ou l'on part
 
 
-def ou_sert(s: Savoir, c: Contexte, l: str, bouts: dict | None = None) -> list:
+def ou_sert(s: Savoir, c: Contexte, l: str, bouts: dict | None = None, gr: dict | None = None) -> list:
     """OU CE GESTE SERVIRAIT CHEZ EUX, le mieux d'abord, jugee par la regle meme (_filiere, _moyen) : sur ce qu'ils font le plus, et dans leurs metiers.
     Rien ne dit ici s'il est deja possible : c'est aussi ce que « Ce qui approche » promet (arbre_lu)."""
     x, out = GESTES[l], []
@@ -1028,6 +1039,12 @@ def ou_sert(s: Savoir, c: Contexte, l: str, bouts: dict | None = None) -> list:
         chaines += [(ordonne(b + (l,)), u) for _h, b, u in lot if droit(b + (l,))]
     if not chaines:
         return []
+    # Les places qu'il ne peut pas laisser vides comptent (le grenier sans son grain ne valait rien, et personne ne le voyait venir).
+    gr, aides = gr or grandeurs(s), {}
+    for ch, _u in chaines:
+        aides[ch] = _exige(s, c, gr, ch, bouts)
+    chaines = [e for e in chaines if aides[e[0]] is not None]
+    plus = {ch: sum(HOTES[g][q] * niveau(s, c, b) for g, q, b in aides[ch]) for ch, _u in chaines}
     for u in USAGES:
         part = c.direction.get(u, 0.0)
         siennes = [t for t in s.techniques if t.usage == u and not t.morte]
@@ -1037,7 +1054,8 @@ def ou_sert(s: Savoir, c: Contexte, l: str, bouts: dict | None = None) -> list:
         poids = part ** 0.5
         if x.rend in USAGES[u].prend:
             mieux = max(valeur(s, c, u, y.chaine) for y in siennes)
-            out += [Place(poids * g, u, "", x.rend, ch, venu, t) for ch, venu in chaines if not set(plat(ch)) & PAS_POUR.get(u, _RIEN) and (g := valeur(s, c, u, ch) - mieux) > SEUIL]
+            k = USAGES[u].prend[x.rend] * (c.contre[u].get(x.rend, 1.0) if u in c.contre else 1.0)
+            out += [Place(poids * g, u, "", x.rend, ch, venu, t) for ch, venu in chaines if not set(plat(ch)) & PAS_POUR.get(u, _RIEN) and (g := valeur(s, c, u, ch) + k * plus[ch] - mieux) > SEUIL]
         for hote in (u, *plat(t.chaine)[1:]):
             p = HOTES[hote].get(x.rend, 0.0)
             f = s.facons.get(hote, {}).get(x.rend)
@@ -1046,14 +1064,14 @@ def ou_sert(s: Savoir, c: Contexte, l: str, bouts: dict | None = None) -> list:
             h = p * (c.bras(u) if hote == u else s.mains.get(hote, 0.0))
             mieux = p * niveau(s, c, f.chaine) - peine(s, f.chaine[1:], h) if f else 0.0
             for ch, venu in chaines:
-                if hote not in plat(ch) and _sert(hote, x.rend, ch) and (g := p * niveau(s, c, ch, h) - peine(s, ch[1:], h) - mieux) > SEUIL:
+                if hote not in plat(ch) and _sert(hote, x.rend, ch) and (g := p * (niveau(s, c, ch, h) + plus[ch]) - peine(s, ch[1:], h) - mieux) > SEUIL:
                     out.append(Place(poids * g, u, hote, x.rend, ch, venu, t))
     return sorted(out, key=lambda e: (-e.gain, e.usage, e.hote, e.chaine))
 
 
 def _essaie(s, c, gr, rng, l: str, e: Etabli, par: dict, date: int):
     """QUELQU'UN L'ESSAIE, la ou cela servirait le plus ; plus tot dans un grand metier. S'il n'y gagne rien, c'est juge (Savoir.juges)."""
-    lot = ou_sert(s, c, l, e.bouts)
+    lot = ou_sert(s, c, l, e.bouts, gr)
     if lot and rng.random() > c.direction.get(lot[0].usage, 0.0) / UN_METIER:
         return None  # pas encore : peu de gens y travaillent
     for x in lot[:4]:
@@ -1136,13 +1154,13 @@ def _repose(s: Savoir, cle: tuple, date: int) -> None:
     s.vues[zlib.crc32(repr(cle).encode())] = date + REPOS
 
 
-def _exige(s, c, gr, ch: tuple, e: Etabli) -> list | None:
+def _exige(s, c, gr, ch: tuple, bouts: dict) -> list | None:
     """Les places que cette chaine ne peut pas laisser vides, avec ce qu'on y met (None : on n'a rien)."""
     out = []
     for l in plat(ch)[1:]:
         q = GESTES[l].exige
         if q and q not in s.facons.get(l, {}):
-            lot = [b for b in e.bouts.get(q, {}) if l not in b and _sert(l, q, b) and tient(s, c, gr, b)]
+            lot = [b for b in bouts.get(q, {}) if l not in b and _sert(l, q, b) and tient(s, c, gr, b)]
             if not lot:
                 return None
             out.append((l, q, max(lot, key=lambda b: (niveau(s, c, b), b))))
@@ -1164,7 +1182,7 @@ def _filiere(s, c, gr, rng, t: Technique, got: tuple, lot: list, date: int, e: E
         return None
     if any(x.chaine == ch for x, _v in lot) or any(_meme(f.chaine, ch) for f in s.facons.get(t.usage, {}).values()) or _vue(s, (t.usage, "", ch), date, attend) or not tient(s, c, gr, ch):
         return None
-    ex = _exige(s, c, gr, ch, e)
+    ex = _exige(s, c, gr, ch, e.bouts)
     if ex is None:
         return None
     _retient(s, (t.usage, "", ch), date)
@@ -1213,7 +1231,7 @@ def _moyen(s, c, gr, t: Technique, hote: str, h: float, q: str, f: Facon | None,
     ch = ordonne(ch)
     if f and f.chaine == ch or f and f.part < 1.0 or hote in USAGES and any(_meme(x.chaine, ch) for x in s.techniques if x.usage == hote and not x.morte) or hote in plat(ch) or not _sert(hote, q, ch) or _vue(s, (hote, q, ch), date, attend) or not tient(s, c, gr, ch):
         return None
-    ex = _exige(s, c, gr, ch, e)
+    ex = _exige(s, c, gr, ch, e.bouts)
     if ex is None or any(hote in plat(b) for _l, _q, b in ex):
         return None
     _retient(s, (hote, q, ch), date)

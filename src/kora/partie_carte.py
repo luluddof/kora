@@ -1297,6 +1297,9 @@ class MapInput:
                 # (ScreenClicks.show_place_free ; 2026-12-12, tour 8 quater).
                 self.pinned_hex = None
                 self.pin_over = None
+            elif self.side_panel == "savoirs" and isinstance(self.tech_pick, str) and self.tech_pick.startswith("noeud:") and self.ui.get("tech_tab") == "arbre":
+                # La fiche d'une invention, dans l'arbre : elle part la premiere (2026-12-29, le sixieme joueur neuf : Echap fermait tout l'ecran).
+                self.tech_pick = None
             elif self.side_panel == "savoirs" and self.ui.get("arbre_de") is not None:
                 # L'arbre d'un autre peuple : on revient a sa fiche.
                 self.side_click("arbre_fiche")
