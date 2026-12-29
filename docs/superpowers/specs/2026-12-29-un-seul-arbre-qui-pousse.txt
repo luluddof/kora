@@ -46,3 +46,14 @@ DEUXIEME REGLE (memes predictions, memes mesures)
      C'est la que « combiner deux techniques en ouvre une troisieme » devient vrai, sans l'ecrire.
   B. ON CONSTRUIT AVEC CE QUE SES MAINS SAVENT DEJA. Un geste neuf coute cher si personne ne le fait, presque rien si tout le monde le fait deja. Un peuple de bergers resout donc
      tout par la bete, un peuple de potiers par la terre et le feu. La direction devient un STYLE, et le style s'entretient seul.
+
+CE QUE J'AI ESSAYE, ET CE QUI ETAIT FAUX (2026-12-29, 11 h 47 - 12 h 25 ; outil : tools/essai_universel.py)
+  FAUX : « un geste de plus rapporte moins, donc les peuples se separent ». Mesure : U1 entre 1,1 et 1,3. Cela ne separe rien.
+  FAUX (mon outil) : deux grilles de reglages gardaient les nombres d'un essai dans le suivant. Refaites.
+  JUSTE : LE GENRE DE VIE. Ce qu'un geste vaut depend de la vie que l'on mene (un pot casse quand on demenage). Sans : 40 % des directions reconnues. Avec : 91 a 100 %.
+  JUSTE : LA QUALITE PASSE MAL d'une chose a l'autre (35 %) et certains gestes viennent apres d'autres (APRES). Avant, on pechait au trebuchet et on creusait avec la loi.
+  JUSTE : LA CURIOSITE (garder un temps ce qui ne sert pas encore) traverse les creux. Sans : l'histoire s'endort a l'an 100, personne ne fond le fer.
+  JUSTE : UN GESTE DIFFICILE veut du monde et du temps. Sans : l'electricite en 52 ans chez 500 montagnards.
+VALIDATION SUR DES HASARDS JAMAIS VUS (75 peuples, 60 ans, 60 a 600 gens)
+  U1 1,79 (but 1,5) JUSTE. U2 89 % (80) JUSTE. U3 69 % (80) FAUX. U4 84 % (25) JUSTE. U5 1,35 (0,5) JUSTE sur 60 ans, FAUX apres 150 ans (les gestes ecrits sont epuises).
+  U6 -5 % (25) JUSTE. U7 0,55 chacun chez soi, 0,57 voisins : JUSTE (la rencontre pese meme peu : 7 copies en 60 ans).
