@@ -23,6 +23,7 @@ au menu de demarrage et a la partie (reglages.json).
 from __future__ import annotations
 
 import gc
+import math
 import time
 
 import pygame
@@ -2288,7 +2289,7 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
             if tlay and self.side_panel == "savoirs":
                 mx, my = event.pos
                 ax, ay = self.tech_press["at"]
-                if self.tech_drag != 1 or self.tech_press["moved"] or abs(mx - ax) + abs(my - ay) > 4:
+                if self.tech_drag != 1 or self.tech_press["moved"] or math.hypot(mx - ax, my - ay) > partie_carte.CLICK_SLOP:  # la main hesite autant ici que sur la carte
                     self.tech_press["moved"] = True
                     self.ui["tech_cam"] = pan(tlay["cam"], tlay["view"], tlay["world"], mx - self.last_mouse[0], my - self.last_mouse[1])
                     self.renderer.side_hits["tech"]["cam"] = self.ui["tech_cam"]

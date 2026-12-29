@@ -556,8 +556,25 @@ def _prochains(state, tribe, combien: int) -> list:
     return [e[-1] for e in out[:combien]]
 
 
-def _ou_il_se_fait(s, l: str) -> str:
-    """Le metier de ce peuple qui fait le plus ce geste : l'encourager le fait progresser."""
+def _chez_qui() -> dict:
+    """{geste: le metier ou l'on s'attend a le voir} : celui du savoir d'avant qui ne demande presque que lui (les semailles : les champs)."""
+    out: dict = {}
+    for tid, m in arbre.MARQUES.items():
+        for g in arbre._GROUPES[tid]:
+            for l in g:
+                cout = (len(arbre._GROUPES[tid]), len(g))
+                if l not in out or cout < out[l][0]:
+                    out[l] = (cout, m[2])
+    return {l: u for l, (_c, u) in out.items()}
+
+
+_CHEZ_QUI = _chez_qui()
+
+
+def _ou_il_se_fait(s, l: str, sien: str = "") -> str:
+    """Le metier a encourager pour que ce geste progresse, parmi ceux qui le font chez ce peuple : celui du savoir cherche (sien), celui ou l'on
+    s'attend a le voir, sinon celui qui le fait le plus (joue dans l'exe, 2026-12-29 : « fonder un village : mieux connaitre les semailles...
+    encourager les troupeaux »)."""
     lot: dict = {}
     for t in s.techniques:
         if not t.morte and l in iv.plat(t.chaine):
@@ -565,7 +582,7 @@ def _ou_il_se_fait(s, l: str) -> str:
     for f in (f for h in s.facons.values() for f in h.values()):
         if l in iv.plat(f.chaine):
             lot[f.usage] = lot.get(f.usage, 0.0) + 0.5 * f.part * s.direction.get(f.usage, 0.0)
-    return max(sorted(lot), key=lot.get) if lot else ""
+    return next((u for u in (sien, _CHEZ_QUI.get(l, "")) if lot.get(u, 0.0) > 0.0), max(sorted(lot), key=lot.get) if lot else "")
 
 
 MIEUX = 0.05  # l'avance d'un voisin dans un metier (en progres), a partir de laquelle on le dit
@@ -784,7 +801,7 @@ def ancien(state, tribe_id: int, tid: str) -> Ancien | None:
     metier = arbre.MARQUES[tid][2]
     for g, (_mot, ok, _a) in zip(arbre._GROUPES[tid], out):
         if not ok and s is not None:
-            metier = _ou_il_se_fait(s, max(g, key=lambda l: arbre.ou_en_est(s, tid, l, jours))) or metier
+            metier = _ou_il_se_fait(s, max(g, key=lambda l: arbre.ou_en_est(s, tid, l, jours)), metier) or metier
             break
     return Ancien(t.name, geste, arbre.ouvre_mots(t, tribe), tid in tribe.knowledge, metier, out, arbre.OUVRIRA.get(tid) or geste)
 

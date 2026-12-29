@@ -371,15 +371,20 @@ def test_a_la_souris_encourager_cliquer_fermer(monkeypatch, tmp_path):
         lay = r.side_hits["tech"]
         (vx, vy, _w, _h), (cx, cy, z) = lay["view"], lay["cam"]
         x, y, _r = render_arbre._pose(lay["world"], z)["points"][max(lay["world"]["noeuds"])]
-        return _clic(vx + x - cx * z, vy + y - cy * render_arbre.zy(z))
+        bas, *reste = _clic(vx + x - cx * z, vy + y - cy * render_arbre.zy(z))
+        # La main hesite de cinq pixels en cliquant : c'est un clic, comme sur la carte (partie_carte.CLICK_SLOP), pas un glisser.
+        return [bas, pygame.event.Event(pygame.MOUSEMOTION, pos=(bas.pos[0] + 4, bas.pos[1] + 3), rel=(4, 3), buttons=(1, 0, 0)), *reste]
 
     pas = iter([
         lambda r: [], lambda r: [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t, mod=0, unicode="t", scancode=0)], lambda r: [],
         lambda r: flamme(r, "garder"), lambda r: vu.append(st.tribes[1].encourage) or [],
         lambda r: flamme(r, "porter"), lambda r: vu.append(st.tribes[1].encourage) or [],
         lambda r: flamme(r, "porter"), lambda r: vu.append(st.tribes[1].encourage) or [],
-        lambda r: point(r), lambda r: [], lambda r: vu.append(len(r.side_hits["items"])) or [],
+        lambda r: point(r), lambda r: [], lambda r: [],
     ])
+    ouverte: list = []
+    vraie = render_arbre._fiche
+    monkeypatch.setattr(render_arbre, "_fiche", lambda *a, **k: ouverte.append(1) or vraie(*a, **k))
 
     def get(*_a, **_k):
         try:
@@ -395,6 +400,7 @@ def test_a_la_souris_encourager_cliquer_fermer(monkeypatch, tmp_path):
     monkeypatch.setattr(partie, "default_save_path", lambda: tmp_path / "kora.json")
     app.play(renderer, _Clock(), app._start_view(st, partie_carte.first_player_band(st), *taille))
     assert vu[:3] == ["garder", "porter", ""], vu
+    assert ouverte, "un clic d'une main qui hésite ouvre la fiche"
 
 
 def test_la_barre_du_haut_dit_la_derniere_invention(agee):

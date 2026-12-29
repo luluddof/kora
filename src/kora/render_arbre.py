@@ -279,7 +279,8 @@ def _pose(mo: dict, z: float) -> dict:
         # Un point au bord de la rangee voisine deborde un peu ici.
         voisins = [(px - r, py - r, 2 * r, 2 * r) for n, (px, py, r) in points.items() if lot[n].metier != m.id and ry < py + r and py - r < ry + rh and n not in caches and n not in attend]
         ici = [n for n in m.noeuds if n not in caches and n not in attend]
-        encoches = [((x - 2, y - 17, 15, 23) if g.trait == MAITRES else (x - 2, y - 5, 5, 11), g) for x, y, n, g in coches if lot[n].metier == m.id]
+        # Un fanion depasse sur la rangee d'au-dessus : lui aussi prend sa place (joue dans l'exe, 2026-12-29 : un nom coupe par un fanion).
+        encoches = [((x - 2, y - 17, 15, 23) if g.trait == MAITRES else (x - 2, y - 5, 5, 11), g) for x, y, n, g in coches if lot[n].metier == m.id or g.trait == MAITRES]
         ligne = {n: (points[n][1], points[n][0], (mo["x_de"](lot[n].fin) if lot[n].fin and n not in mo["suite"] else mo["x_jour"]) * kx) for n in m.noeuds if lot[n].genre == "filiere"}
         lignes_y = [q for n, q in ligne.items() if n not in attend]
         ecrits: list = []

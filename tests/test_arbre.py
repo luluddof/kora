@@ -21,6 +21,16 @@ def jouee():
     return _partie(1)
 
 
+def test_le_metier_a_encourager_est_celui_que_l_on_attend():
+    """« Fonder un village : mieux connaitre les semailles... encourager les troupeaux » (joue dans l'exe, 2026-12-29)."""
+    s = iv.Savoir(direction={"cultiver": 0.05, "elever": 0.10, "croire": 0.06, "batir": 0.03})
+    s.techniques = [iv.Technique(1, "cultiver", ("*sol", "semer"), part=1.0), iv.Technique(2, "elever", ("*sol", "semer", "affourager"), part=1.0)]
+    assert arbre_lu._ou_il_se_fait(s, "semer") == "cultiver" and arbre_lu._ou_il_se_fait(s, "semer", "elever") == "elever"
+    s.techniques.pop(0)
+    assert arbre_lu._ou_il_se_fait(s, "semer") == "elever", "les champs ne le font pas encore : le métier qui le fait"
+    assert arbre_lu._ou_il_se_fait(s, "tente") == ""
+
+
 def test_eteint_rien_ne_change():
     st = _partie(0.1, vivant=False)
     assert not arbre.allume(st) and all(t.savoir is None for t in st.tribes.values())
