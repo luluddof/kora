@@ -38,9 +38,11 @@ class Metier:
     soin: float = 1.0  # ce que valent ces efforts, a cote d'un peuple ordinaire (arbre.soin)
     ordinaire: float = 0.0  # la part qu'y donne un peuple ordinaire
     mot: str = ""  # le nombre du jeu que mene ce metier : « prestige par an »
+    depuis: str = "au début de l'année"  # a quoi « avant » et « hier » se comparent : « il y a 8 mois » (depuis)
     combien: int = 0  # les inventions et reprises vivantes qui le poussent
     poids: float = 1.0  # ce que vaut un pas de plus dans ce metier (arbre.poids)
     reste: str = ""  # « +38 % » : ce que ni ses trois meilleures inventions ni ce que l'on savait deja n'expliquent
+    gros: bool = False  # ce reste pese plus que chacune des trois
     deja: str = ""  # « +34 % » : ce peuple en savait deja plus que son arbre (une vieille partie) : une part du nombre vient de la
 
     def ids_vivants(self, noeuds: dict) -> list:
@@ -146,6 +148,8 @@ _MOTS = {
 }
 
 
+BAISSE_BIEN = ("porter", "vetir")  # leur nombre s'ecrit en moins : le voyage plus court, moins de morts de faim. Mieux, c'est descendre.
+
 # Sans village, le meme metier change autre chose (le joueur neuf : « naissances au village +19 % », chez des nomades ; et « +15 % défense chez soi »
 # chez lui, quand la fiche de son village disait x1,43).
 _AU_CAMP = {"batir": ("camp_growth", "naissances au camp"), "proteger": ("home_defense", "défense chez soi"), "cultiver": ("camp_food", "vivres des bandes"),
@@ -176,6 +180,12 @@ def effet_en_deux(s: str) -> tuple:
         if ch in "+-−" and s[k + 1:k + 2].isdigit():
             return s[:k].strip(), s[k:].strip()
     return s, ""
+
+
+def nombre(s: str) -> float:
+    """« récoltes +28 % » : 28 ; « −3,5 » : -3,5 ; "" : 0."""
+    x = "".join(k for k in effet_en_deux(s)[1].replace("−", "-").replace(",", ".") if k in "+-.0123456789")
+    return float(x) if x else 0.0
 
 
 def _effet_jeu(usage: str, x: float, fin: bool = False, village: bool = True) -> str:
@@ -284,7 +294,7 @@ def _lire(state, tribe) -> Vue:
         x = arbre.progres(s, u)
         nom = noeuds[une[reine.n]].nom if reine is not None and reine.n in une else ""
         metiers.append(Metier(u, us.nom, s.direction.get(u, 0.0), s.avant.get(u, 0.0), [m for m, _v in sorted(pousse.get(u, {}).items(), key=lambda e: (-e[1], e[0]))], x, _effet_jeu(u, x, village=village),
-                              tribe.encourage == u, [], nom, reine.part if reine is not None else 0.0, ids, *tendance(s, c, u, village, arbre.date_de(state)), arbre.soin(s.direction, u), arbre.ORDINAIRE[u], (_MOTS[u] if village else _AU_CAMP.get(u, _MOTS[u]))[1]))
+                              tribe.encourage == u, [], nom, reine.part if reine is not None else 0.0, ids, *tendance(s, c, u, village, arbre.date_de(state)), arbre.soin(s.direction, u), arbre.ORDINAIRE[u], (_MOTS[u] if village else _AU_CAMP.get(u, _MOTS[u]))[1], depuis(state, s)))
     chaines = {x.n: iv.plat(x.chaine) for x in [*s.techniques, *s.passees, *(f for h in s.facons.values() for f in h.values())]}
     for nd in noeuds.values():
         nd.parent = _ancetre(s, nd.parent, une)
@@ -320,9 +330,13 @@ def _lire(state, tribe) -> Vue:
         d = s.acquis.get(m.id, 0.0)
         d *= 1.0 - min(1.0, max(0.0, x_sans(s, m.id)))
         m.deja = effet_en_deux(_effet_jeu(m.id, d, village=village))[1] if s.acquis.get(m.id, 0.0) > 0.02 else ""
-        # CE QUI RESTE, EN NOMBRE (le sixieme joueur neuf : « pêche +51 %, 38 points sans aucune cause écrite »).
-        x = m.progres - k * sum(sorted((p for p, _n in lot), reverse=True)[:3]) - d * bool(m.deja)
-        m.reste = effet_en_deux(_effet_jeu(m.id, x, fin=True, village=village))[1] if x > 0.02 else ""
+        # CE QUI RESTE, EN NOMBRE (le sixieme joueur neuf : « pêche +51 %, 38 points sans aucune cause écrite »). Compte sur les nombres ecrits : les parts
+        # se multiplient, et « 6 + 4 + 4 + 17 » ne faisait pas 40 (le dixieme).
+        total, dites = nombre(m.effet), [nombre(dit) for _nom, dit in m.apports[:3]]
+        x = total - sum(dites) - nombre(m.deja)
+        if x * total > 0.0 and abs(x) >= 0.1:
+            m.reste = f"{x:+.1f}".removesuffix(".0").replace(".", ",").replace("-", "−") + (" %" if "%" in m.effet else "")
+            m.gros = abs(x) > max(map(abs, dites), default=0.0)
     return Vue(metiers, noeuds, caches, arbre.an_de(state, debut) if debut else state.clock.year, state.clock.year, [(VIES[k], round(v, 2)) for k, v in c.vie.items()],
                _quand(state, arbre.date_de(state)), village, une)
 
@@ -482,7 +496,7 @@ def _laissee_pour(state, tribe, vue: Vue, x, c) -> tuple:
         autre = max(lot, key=lambda t: (t.part, t.pic, t.n), default=None)
     n = vue.une.get(autre.n, 0) if autre is not None else 0
     if not n and (mal := getattr(x, "laisse", "")):
-        return f"Vos gens ont changé de vie{f' : {arbre.CHANGE[mal]}' if mal in arbre.CHANGE else ''}.", 0
+        return f"Vos gens ont changé de vie{f' : {arbre.CHANGE[mal]}' if mal in arbre.CHANGE else ''}. Elle n'allait plus avec.", 0
     return ("Vos gens font mieux avec : " if n else "Vos gens s'en passent."), n
 
 
@@ -512,12 +526,6 @@ def _pourquoi(metier: Metier, x, jeune: bool) -> list:
 # CE QUI A MONTE, CE QUI A BAISSE, ET POURQUOI (le joueur neuf : « mes nombres baissent sans un mot : aucune fleche, aucune raison »)
 # ----------------------------------------------------------------------------------------------------------------------
 
-_VIRAGE = {  # le penchant qui a le plus change : (il a baisse, il a monte). « Moins de marche » ne disait rien au quatrieme joueur neuf.
-    "mobile": ("vos gens vivent davantage sur place", "vos gens vivent davantage en marche"), "guerre": ("vos gens se battent moins", "vos gens se battent plus"),
-    "echange": ("vos gens échangent moins", "vos gens échangent plus"), "sacre": ("vos gens célèbrent moins de rites", "vos gens célèbrent plus de rites"), "foule": ("vous êtes moins nombreux", "vous êtes plus nombreux"),
-    "eau": ("vos gens vivent moins de l'eau", "vos gens vivent davantage de l'eau"),
-}
-
 
 def _laisses(s, usage: str, depuis: int) -> str:
     """Ce que ce metier a laisse depuis : « Séchoir sous la tente » (« des moyens se sont perdus » : lesquels ? le quatrieme joueur neuf)."""
@@ -526,6 +534,43 @@ def _laisses(s, usage: str, depuis: int) -> str:
         return ""
     _part, nom, mal = max(lot)
     return f"{nom} ({arbre.CHANGE[mal]})" if mal in arbre.CHANGE else nom
+
+
+def depuis(state, s) -> str:
+    """A QUOI L'ON COMPARE : une photo de six mois a un an (arbre.avancer), et non le jour de l'an, ou tout s'effacait."""
+    if "date" not in s.hier:
+        return "au début de l'année"
+    n = max(1, round((arbre.date_de(state) - s.hier["date"]) * 12 / arbre.AN))
+    return "il y a un an" if n >= 12 else f"il y a {n} mois"
+
+
+def menaces(state, tribe_id: int) -> tuple | None:
+    """CE QU'ILS RISQUENT DE LAISSER SI LEUR VIE CONTINUE AINSI (« un avertissement avant l'abandon » : la premiere demande du dixieme joueur neuf) :
+    (ce qui change « plus de champs », [les choses, la plus menacee d'abord], [les metiers qui les garderaient]) ; None : rien qui compte."""
+    tribe = state.tribes.get(tribe_id)
+    if tribe is None or tribe.savoir is None:
+        return None
+    return _garde(state, tribe, "menaces", lambda: _menaces(state, tribe))
+
+
+def _menaces(state, tribe) -> tuple | None:
+    s, c, date = tribe.savoir, arbre.contexte(state, tribe), arbre.date_de(state)
+    if iv.mue(s, c) <= iv.VIRAGE:  # leur vie ne bouge plus assez : ils garderont tout
+        return None
+    avant, par = {**c.vie, **s.coutume}, {}
+    for _x, (hote, q) in sorted(iv.menacees(s, c, date), key=lambda e: (-e[0], e[1])):
+        f = s.facons[hote][q]
+        if f.nom and f.effet and f.effet[0][1] >= arbre.PESE:
+            par.setdefault(iv._ne_va_plus(f.chaine, c.vie, avant), []).append(f)
+    if not par:
+        return None
+    p, lot = max(par.items(), key=lambda e: (len(e[1]), e[0]))
+    if not p:
+        return None
+    signe = iv.ce_qui_change(p[1:], p[0] == "+", c.direction, s.avant) or p
+    fait = iv.FAIT_LA_VIE.get(p[1:], {})  # ce qui ramenerait cette vie : les metiers qui vont dans l'autre sens
+    garde = sorted((u for u, x in fait.items() if (x > 0.0) == (p[0] == "-")), key=lambda u: (-abs(fait[u]), -c.direction.get(u, 0.0), u))
+    return arbre.CHANGE[signe], lot, garde[:2]
 
 
 def tendance(s, c, usage: str, village: bool = True, date: int = 0) -> tuple:
@@ -555,8 +600,9 @@ def tendance(s, c, usage: str, village: bool = True, date: int = 0) -> tuple:
     if quoi == "terre":
         cause = _terres(s, c, h, usage, ici, sens)
     elif quoi == "vie":
-        k = max(_VIRAGE, key=lambda k: abs(c.vie.get(k, 0.0) - h["vie"].get(k, 0.0)))
-        cause = _VIRAGE[k][c.vie.get(k, 0.0) > h["vie"].get(k, 0.0)]
+        k = max(VIES, key=lambda k: abs(c.vie.get(k, 0.0) - h["vie"].get(k, 0.0)))
+        monte = c.vie.get(k, 0.0) > h["vie"].get(k, 0.0)
+        cause = f"votre vie change ({arbre.CHANGE[iv.ce_qui_change(k, monte, c.direction, s.avant) or ('+' if monte else '-') + k]})"
     elif quoi == "mains":
         cause = "les gestes entrent dans les mains" if sens > 0 else "des gestes se perdent"
     elif quoi == "efforts":
@@ -566,7 +612,7 @@ def tendance(s, c, usage: str, village: bool = True, date: int = 0) -> tuple:
     else:
         r = iv.reine(s, usage)
         autre = r is not None and r.n != h["reines"].get(usage)
-        perdu = _laisses(s, usage, date - date % arbre.AN)
+        perdu = _laisses(s, usage, h.get("date", date - date % arbre.AN))
         cause = f"{r.nom} remplace peu à peu ce que l'on faisait" if autre else f"vos gens ont laissé {perdu}" if perdu else "ce que l'on y faisait sert moins"
     return sens, hier, cause
 
@@ -691,7 +737,7 @@ def recule_par(state, tribe_id: int, e) -> str:
     if r is not None and r.n != x.n and l not in iv.plat(r.chaine):
         return f"« {r.nom} » prend la place de « {x.nom} »" if r.nom and x.nom else "une autre façon de faire prend la place"
     if m.part < m.avant - 0.003:
-        return f"{_minuscule(m.nom)}, {francais.decimal(100 * m.part)} % de vos efforts, contre {francais.decimal(100 * m.avant)} % au début de l'année"
+        return f"{_minuscule(m.nom)}, {francais.decimal(100 * m.part)} % de vos efforts, contre {francais.decimal(100 * m.avant)} % {m.depuis}"
     return "vos gens savent plus de choses qu'avant, et chacune se mérite un peu plus"
 
 
@@ -905,8 +951,8 @@ def _prochains(state, tribe, combien: int) -> list:
         # LA PHRASE DIT CE QUI MANQUE LE PLUS, comme la barre : « 20 semaines pres de cereales : 0 sur 20 », et pas « semer mieux » a qui n'en a pas au pays.
         g, (mot_manque, _ok, _x) = min(reste, key=lambda e: (e[1][2], e[0]))
         if g < n:
-            deja = _chez_vous(state, tribe, [a.avance], metier=a.metier)
-            mot_manque = f"{ENCORE}{deja}" if deja else mot_manque if mot_manque.startswith(REPRENDRE) else f"savoir faire : {noms.geste(a.avance)}"
+            # La meme chose que sa fiche (ancien) : « Jarre cuite à vivres » ici, « Cuir tanné » la-bas, pour la meme barre (le dixieme joueur neuf).
+            mot_manque = mot_manque.split(" ou ")[0] if mot_manque.startswith((ENCORE, REPRENDRE)) else f"savoir faire : {noms.geste(a.avance)}"
         # LA BARRE EST CELLE DE CE QUI MANQUE LE PLUS (« Un camp de plus » : 96 %, puis 33 % le jour ou la deuxieme condition est sortie de l'ombre).
         out.append((0 if sien else 1, bool(vecu), -mains, k, Horizon(mot, USAGES[a.metier].nom if a.metier else "", mot_manque, min(0.99, *(b[2] for _g, b in reste)), [y_mener(a.metier, a.ans) if g < n else f"cela se vit, puis : {_minuscule(USAGES[a.metier].nom)}" if a.metier in USAGES else SE_VIT], [], a.ouvre, tid)))
     out.sort(key=lambda e: e[:4])

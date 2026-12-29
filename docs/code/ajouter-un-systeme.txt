@@ -880,6 +880,15 @@ La carte du depot (section 4) donne cet ordre en detail.
     savoir ne doit jamais etre a jamais hors d'atteinte d'un village ; un
     point de progres ne contourne ni le sort ni un grand tournant
     (learning.status) (0.33.0).
+  - UNE CAUSE SE DIT PAR CE QUE LE JOUEUR VOIT (« plus de champs »), jamais par un
+    nombre interieur (« ils marchent moins », deduit des efforts et dit d'un
+    peuple en marche) ; et deux causes d'un meme ecran se comparent a la MEME
+    date (arbre.avancer : une photo de six mois a un an, s.hier). Ce qu'un peuple
+    va perdre se dit AVANT (inventer.menacees, arbre.pertes) (2026-12-30).
+  - LA PART DU CHEMIN FAITE NE DIT PAS LA DISTANCE : ce qui s'annonce est a un pas
+    (arbre_lu.ECART), sinon un village neolithique lit « le panneau solaire »
+    (2026-12-30).
+
 4.5 Les gens, les villages, les troupes
   - LES GENS ONT UN AGE ET UN SEXE (2026-12-21, les generations) :
     Band.males[a] et Band.females[a], ceux de a ans, en nombres entiers ;
@@ -2341,8 +2350,8 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   tech.py                ~1800 lignes
   layout.py              ~1700 lignes
   diplo.py               ~1600 lignes
-  chiefs.py              ~1600 lignes
   inventer.py            ~1600 lignes
+  chiefs.py              ~1600 lignes
   render_village.py      ~1500 lignes
   events_data.py         ~1500 lignes
   decisions.py           ~1500 lignes
@@ -2350,13 +2359,13 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   reel_gl.py             ~1500 lignes
   partie_ecrans.py       ~1500 lignes
   noms.py                ~1400 lignes
+  arbre_lu.py            ~1400 lignes
   goods.py               ~1400 lignes
   world.py               ~1300 lignes
   cloche.py              ~1300 lignes
-  arbre_lu.py            ~1300 lignes
   influence.py           ~1300 lignes
   render_panels.py       ~1300 lignes
-  arbre.py               ~1200 lignes
+  arbre.py               ~1300 lignes
   ai.py                  ~1200 lignes
   render_menu.py         ~1100 lignes
   population.py          ~1100 lignes

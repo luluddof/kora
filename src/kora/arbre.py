@@ -24,7 +24,7 @@ from typing import NamedTuple
 from src.kora import approach, batiments, chiefs, diplo, goods, guerre, learning, noms, systems, tech, turning, villages
 from src.kora import inventer as iv
 from src.kora.gamestate import is_human, note
-from src.kora.gestes import GESTES, PENCHANTS, SOURCES, USAGES
+from src.kora.gestes import GESTES, PENCHANTS, SOURCES, USAGES, VIES
 from src.kora.log import LogKind
 from src.kora.places import band_of, site_of
 
@@ -922,7 +922,6 @@ def avancer(state, tribe) -> list:
     _vouloir(s, tribe.encourage)
     an_neuf = date % AN == 0 or not s.avant
     if an_neuf:
-        s.avant = dict(s.direction)
         s.acquis = {u: v * RETARD if v < 0.0 else v for u, v in s.acquis.items() if v > 0.0 or v < -0.03}
     c = contexte(state, tribe, s.direction, voisins=True)
     for tid in sorted(tribe.knowledge - set(s.semes)):
@@ -936,9 +935,13 @@ def avancer(state, tribe) -> list:
     elan = ALLURE * math.sqrt(tech.bonuses(tribe).learn) * chiefs.learn_mult(state, tribe.id)
     faits = iv.quinzaine(s, c, rng, date, elan)
     s.rend = {u: iv.force(s, c, u) for u in USAGES}
-    if an_neuf:
-        s.hier = {"rend": {u: round(x, 4) for u, x in s.rend.items()}, "pays": sorted(c.pays), "vie": {k: round(x, 2) for k, x in c.vie.items()}, "coutume": {k: round(x, 3) for k, x in s.coutume.items()},
-                  "maitrise": {l: round(x, 2) for l, x in s.maitrise.items()}, "reines": {u: x.n for u in USAGES if (x := iv.reine(s, u))}}
+    # CE A QUOI ON COMPARE A ENTRE SIX MOIS ET UN AN. Au jour de l'an, tout repartait de zero : « les onze points perdus à l'automne ont disparu de l'écran »
+    # (le dixieme joueur neuf). Deux photos : la derniere attend six mois avant de servir.
+    if date % (AN // 2) == 0 or not s.hier:
+        photo = {"date": date, "avant": {u: round(x, 4) for u, x in s.direction.items()}, "rend": {u: round(x, 4) for u, x in s.rend.items()}, "pays": sorted(c.pays), "vie": {k: round(x, 2) for k, x in c.vie.items()},
+                 "coutume": {k: round(x, 3) for k, x in s.coutume.items()}, "maitrise": {l: round(x, 2) for l, x in s.maitrise.items()}, "reines": {u: x.n for u in USAGES if (x := iv.reine(s, u))}}
+        s.hier = {**(s.hier.get("demi") or s.hier or photo), "demi": photo}
+        s.avant = dict(s.hier.get("avant") or s.avant or s.direction)
     for genre, x in faits:
         if genre in ("nee", "facon", "refait", "specialite"):
             x.effet = iv.change(s, c, x)
@@ -975,10 +978,15 @@ def _a_portee(state, tribe) -> tuple:
     return c, gr, bouts, lot
 
 
-CHANGE = {  # Facon.laisse, en mots
-    "-mobile": "ils marchent moins", "+mobile": "ils marchent davantage", "-guerre": "ils se battent moins", "+guerre": "ils se battent plus", "-echange": "ils échangent moins", "+echange": "ils échangent plus",
-    "-sacre": "ils célèbrent moins de rites", "+sacre": "ils célèbrent plus de rites", "-foule": "ils sont moins nombreux", "+foule": "ils sont plus nombreux", "-eau": "ils vivent moins de l'eau", "+eau": "ils vivent davantage de l'eau",
+# CE QUI A CHANGE DANS LEUR VIE, en deux mots (Facon.laisse) : les efforts que l'on voit a gauche de l'ecran. « Ils marchent moins » : quatre fois en dix-huit
+# mois, chez un peuple dont un clan de cent personnes traversait le pays (le dixieme joueur neuf).
+_PLUS_DE = {
+    "chasser": "de chasse", "pecher": "de pêche", "cultiver": "de champs", "elever": "de troupeaux", "garder": "de réserves", "vetir": "de vêtements", "batir": "de maisons", "porter": "de voyages",
+    "frapper": "d'armes", "proteger": "de défenses", "echanger": "d'échanges", "retenir": "de savoir", "accorder": "d'assemblées", "croire": "de rites",
+    "mobile": "de chasse et de troupeaux", "guerre": "de combats", "echange": "d'échanges", "sacre": "de rites", "foule": "de monde", "eau": "de pêche",
 }
+assert set(_PLUS_DE) == set(USAGES) | set(VIES)
+CHANGE = {signe + k: f"{mot} {x}" for signe, mot in (("+", "plus"), ("-", "moins")) for k, x in _PLUS_DE.items()}
 
 
 def idee(state, tribe, gardee=()) -> tuple:
@@ -1089,11 +1097,16 @@ def _laisses_dits(s, date: int) -> str:
     lot = sorted((f for f in s.passees if f.laisse and date - AN // 2 < f.fin <= date and f.nom and f.effet and f.effet[0][1] >= PESE), key=lambda f: (-f.effet[0][1], f.n))
     if not lot:
         return ""
-    raisons = [CHANGE[f.laisse] for f in lot if f.laisse in CHANGE]
-    pourquoi = f" ({max(sorted(set(raisons)), key=raisons.count)})" if raisons else ""
-    noms_ = [f.nom[:1].lower() + f.nom[1:] for f in lot[:3]]
-    reste = f" et {len(lot) - 3} autres" if len(lot) > 4 else f", {lot[3].nom[:1].lower() + lot[3].nom[1:]}" if len(lot) == 4 else ""
-    return f"Vos gens changent de vie{pourquoi}. Ils laissent : {', '.join(noms_)}{reste}."
+    # Chaque raison avec ce qu'elle a fait laisser : la plus frequente servait pour tout (« marcher moins ferait oublier l'enseignement ? », le dixieme).
+    par: dict = {}
+    for f in lot:
+        par.setdefault(CHANGE.get(f.laisse, ""), []).append(f.nom[:1].lower() + f.nom[1:])
+    dits = []
+    for pourquoi, noms_ in sorted(par.items(), key=lambda e: (not e[0], -len(e[1]), e[0]))[:2]:
+        n = len(noms_) - 3
+        liste = ", ".join(noms_[:3] if n > 1 else noms_) + (f" et {n} autres" if n > 1 else "")
+        dits.append(f"{pourquoi[:1].upper() + pourquoi[1:]} : ils ont laissé {liste}" if pourquoi else f"Ils ont aussi laissé {liste}" if dits else f"Ils ont laissé {liste}")
+    return f"Vos gens ont changé de vie. {'. '.join(dits)}."
 
 
 def _dire(state, tribe, s, faits, marques, sus=()) -> None:
@@ -1131,7 +1144,7 @@ def _dire(state, tribe, s, faits, marques, sus=()) -> None:
         elif genre == "specialite":
             note(state, LogKind.DECOUVERTE, f"Des maîtres apparaissent : {noms.specialite(x).replace('Les m', 'les m')}. {noms.effet(x, c.matieres)}.", to=tribe.id)
     if date_de(state) % (AN // 2) == 0 and (dit := _laisses_dits(s, date_de(state))):
-        note(state, LogKind.DECOUVERTE, f"Vos gens changent de vie{dit.removeprefix('Vos gens changent de vie')}", to=tribe.id)
+        note(state, LogKind.DECOUVERTE, f"Vos gens ont changé de vie{dit.removeprefix('Vos gens ont changé de vie')}", to=tribe.id)
     if repris := list(dict.fromkeys(x.nom for genre, x in faits if genre == "reprise" and x.nom)):
         note(state, LogKind.DECOUVERTE, f"Vos gens reprennent : {', '.join(n[:1].lower() + n[1:] for n in repris[:3])}{f' et {len(repris) - 3} autres' if len(repris) > 4 else ''}. Leur terre donne de nouveau ce qu'il y faut.", to=tribe.id)
     for tid in marques:

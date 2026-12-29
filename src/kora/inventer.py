@@ -52,7 +52,9 @@ SOUDE, HAUT, RARE = 0.55, 0.16, 0.8  # ce que vaut le tour de main, le cran de p
 MORCEAUX = 5  # gestes d'une specialite, au plus
 SIMPLE = 0.80  # combien de mains il faut encore quand on l'a rendu plus simple a faire
 COPIE = 4.0  # les choses que l'on voit faire chez un voisin en deux semaines, si l'on vivait avec lui
+AN = 26  # quinzaines
 COUTUME = 0.006  # par quinzaine : la coutume suit la vie que l'on mene (six ou sept ans)
+VIRAGE = 0.1  # au-dela, un peuple change de vie, et laisse ce qui ne va plus avec (mue)
 MUER, QUITTE = 2.5, 0.5  # ce qu'un peuple qui change de vie essaie en plus ; combien vite il quitte ce qui ne lui va plus
 PASSE = 0.35  # ce qui passe de la qualite d'une chose a la suivante (de belles betes ne font pas une meilleure loi)
 LOURD = 0.06  # ce que pese chaque geste d'une chaine : l'inutile s'en va
@@ -178,7 +180,7 @@ class Facon:
     nom: str = ""  # SON NOM DE NAISSANCE, et sa phrase (arbre.nommer) : le passe ne change pas quand les betes ou les gens changent
     dit: str = ""
     ici: str = ""  # POURQUOI CHEZ EUX, le jour de sa naissance : « chevaux +mobile » (la matiere rare, le genre de vie)
-    laisse: str = ""  # POURQUOI ON L'A LAISSEE en changeant de vie : « -mobile » (ils marchent moins), « +guerre » (_quitter)
+    laisse: str = ""  # POURQUOI ON L'A LAISSEE en changeant de vie : « +cultiver » (plus de champs), « -foule » (ce_qui_change, arbre.CHANGE)
     sur: int = 0  # n de la technique ou elle est nee : le passe ne change pas de branche (le septieme joueur neuf : « Prières devant le feu » en a change)
 
 
@@ -276,6 +278,22 @@ def matieres_de(pays, s=None) -> dict:
     return out
 
 
+# CE QUI FAIT CHAQUE PENCHANT : la part des efforts, metier par metier (vie_de), et donc ce qui le change (ce_qui_change).
+FAIT_LA_VIE = {
+    "mobile": {"elever": 1.0, "chasser": 0.7, "cultiver": -1.0, "batir": -0.5, "garder": -0.5}, "guerre": {"frapper": 1.0, "proteger": 1.0},
+    "echange": {"echanger": 1.0, "porter": 0.7}, "sacre": {"croire": 1.0, "retenir": 0.7, "accorder": 0.4}, "eau": {"pecher": 1.0},
+}
+
+
+def ce_qui_change(penchant: str, monte: bool, direction: dict, avant: dict) -> str:
+    """« +cultiver » : le metier qui a le plus fait bouger ce penchant, dans ce sens ("" : aucun). « Ils marchent moins », dit d'un peuple qui vient
+    d'envoyer cent personnes au loin (le dixieme joueur neuf, 2026-12-30) : ce n'est pas la marche qui compte, c'est ce a quoi l'on s'applique ; et cela,
+    le joueur le voit a gauche de l'ecran."""
+    lot = [((x if monte else -x) * (direction.get(u, 0.0) - avant.get(u, 0.0)), u) for u, x in FAIT_LA_VIE.get(penchant, {}).items()]
+    x, u = max(lot, default=(0.0, ""))
+    return ("+" if direction.get(u, 0.0) > avant.get(u, 0.0) else "-") + u if x > 0.002 else ""
+
+
 def vie_de(direction: dict, gens: float) -> dict:
     """LE GENRE DE VIE d'apres ce que font les gens : des penchants, de -1 a 1 (0 : comme tout le monde) ; « eau » va de 0 a 1.
     Les milieux et les largeurs sont ceux des peuples de deux vraies parties (ans 6 a 21, 2026-12-29)."""
@@ -283,13 +301,14 @@ def vie_de(direction: dict, gens: float) -> dict:
 
     def p(x, moyen, large):
         return math.tanh((x - moyen) / large)
+    f = {k: sum(x * d[u] for u, x in lot.items()) for k, lot in FAIT_LA_VIE.items()}
     return {
-        "mobile": p(d["elever"] + 0.7 * d["chasser"] - d["cultiver"] - 0.5 * d["batir"] - 0.5 * d["garder"], 0.05, 0.14),
-        "guerre": p(d["frapper"] + d["proteger"], 0.08, 0.08),
-        "echange": p(d["echanger"] + 0.7 * d["porter"], 0.08, 0.08),
-        "sacre": p(d["croire"] + 0.7 * d["retenir"] + 0.4 * d["accorder"], 0.13, 0.07),
+        "mobile": p(f["mobile"], 0.05, 0.14),
+        "guerre": p(f["guerre"], 0.08, 0.08),
+        "echange": p(f["echange"], 0.08, 0.08),
+        "sacre": p(f["sacre"], 0.13, 0.07),
         "foule": p(math.log10(max(1.0, gens) / 300.0), 0.0, 0.7),
-        "eau": max(0.0, p(d["pecher"], 0.10, 0.10)),  # quinze ans de peche ne donnaient aucune invention de la mer (le cinquieme joueur neuf, 2026-12-29)
+        "eau": max(0.0, p(f["eau"], 0.10, 0.10)),  # quinze ans de peche ne donnaient aucune invention de la mer (le cinquieme joueur neuf, 2026-12-29)
     }
 
 
@@ -668,20 +687,33 @@ def _ne_va_plus(ch: tuple, vie: dict, avant: dict) -> str:
 
 def _quitter(s: Savoir, c: Contexte, rng, date: int, m: float) -> None:
     """CHANGER DE VIE, C'EST AUSSI LAISSER : ce qui allait avec l'ancienne vie et qui va mal avec la nouvelle n'est plus entretenu."""
-    avant = {**c.vie, **s.coutume}
+    if rng.random() >= QUITTE * m:
+        return
+    x = _tire(rng, menacees(s, c, date))
+    if x:
+        f = s.facons[x[0]].pop(x[1])
+        p = _ne_va_plus(f.chaine, c.vie, {**c.vie, **s.coutume})
+        f.fin, f.laisse = date, p and ce_qui_change(p[1:], p[0] == "+", c.direction, s.avant) or p or "?"
+        s.passees.append(f)
+        _repose(s, (*x, f.chaine), date)
+
+
+def menacees(s: Savoir, c: Contexte, date: int) -> list:
+    """CE QUI NE VA PLUS AVEC LEUR VIE, et qu'ils laisseront si elle continue ainsi : [(combien, (hote, sorte))]. L'ecran en previent (le dixieme joueur
+    neuf, 2026-12-30 : « un avertissement avant l'abandon »).
+    Pas ce qui vient de naitre (« Chasse à cheval : douze semaines de vie »), ni ce a quoi la vie REVIENT : ils laissaient leurs chants de bergers, faute
+    de troupeaux, l'annee meme ou ils y retournaient, et l'ecran disait les deux."""
+    avant, hier = {**c.vie, **s.coutume}, s.hier.get("vie", {})
+    revient = {p for p, x in c.vie.items() if (x - hier.get(p, x)) * (x - avant[p]) < 0.0 and abs(x - hier.get(p, x)) > 0.02}
     lot = []
     for hote, fs in s.facons.items():
         for q, f in fs.items():
-            if hote in GESTES and GESTES[hote].exige == q:  # une place qui ne reste pas vide : on ne la quitte pas, on y met autre chose (_moyen)
+            if date - f.ne < AN or hote in GESTES and GESTES[hote].exige == q:  # une place qui ne reste pas vide : on y met autre chose (_moyen)
                 continue
-            perd = sum(max(0.0, 1.0 - convient(l, c.vie) / convient(l, avant)) for l in plat(f.chaine)[1:])
-            lot.append((max(0.0, perd - 0.25), (hote, q)))
-    x = _tire(rng, [y for y in lot if y[0] > 0]) if rng.random() < QUITTE * m else None
-    if x:
-        f = s.facons[x[0]].pop(x[1])
-        f.fin, f.laisse = date, _ne_va_plus(f.chaine, c.vie, avant) or "?"
-        s.passees.append(f)
-        _repose(s, (*x, f.chaine), date)
+            perd = sum(max(0.0, 1.0 - convient(l, c.vie) / convient(l, avant)) for l in plat(f.chaine)[1:]) - 0.25
+            if perd > 0.0 and _ne_va_plus(f.chaine, c.vie, avant)[1:] not in revient:
+                lot.append((perd, (hote, q)))
+    return lot
 
 
 def demande(ch: tuple, avec: Contexte, sans_elle: Contexte) -> bool:
@@ -781,7 +813,7 @@ def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list
         _partage(s, a, b)
     # CHANGER DE VIE : on laisse ce qui ne va plus, et on essaie beaucoup plus de choses neuves.
     m = mue(s, c)
-    if m > 0.1:
+    if m > VIRAGE:
         _quitter(s, c, rng, date, m)
     for q, x in c.vie.items():
         s.coutume[q] = s.coutume.get(q, x) + COUTUME * (x - s.coutume.get(q, x))

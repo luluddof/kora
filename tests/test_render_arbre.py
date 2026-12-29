@@ -191,8 +191,8 @@ def test_des_efforts_pas_des_mains(agee, pose, textes):
     assert "À quoi vos gens s'appliquent" in dits and "la part des efforts" in dits and any(s.startswith("Vos gens s'appliquent surtout à : ") for s in dits)
     m = dataclasses.replace(arbre_lu.lire(agee, 1).metiers[3], part=0.15, avant=0.12, soin=1.35, ordinaire=0.06)
     lignes = [t for t, *_ in render_arbre.bulle_metier(m)]
-    assert lignes[1] == "15 % de vos efforts (un peuple ordinaire : 6 %) : vos gens y donnent plus, il rend plus" and lignes[2] == "C'était 12 % au début de l'année."
-    assert render_arbre.bulle_metier(dataclasses.replace(m, soin=0.8), eux=True)[1][0].endswith("de leurs efforts (un peuple ordinaire : 6 %) : ils y donnent moins, il rend moins")
+    assert lignes[1] == "15 % de vos efforts (un peuple ordinaire : 6 %) : vos gens y donnent plus que lui, ce métier rend plus" and lignes[2] == f"C'était 12 % {m.depuis}."
+    assert render_arbre.bulle_metier(dataclasses.replace(m, soin=0.8), eux=True)[1][0].endswith("de leurs efforts (un peuple ordinaire : 6 %) : ils y donnent moins que lui, ce métier rend moins")
     assert render_arbre.bulle_metier(dataclasses.replace(m, soin=1.03))[1][0] == "15 % de vos efforts"
     assert "(un peuple qui a des champs : 6 %)" in render_arbre.bulle_metier(dataclasses.replace(m, id="cultiver"))[1][0]
     assert not any("mains" in t for x in (m, dataclasses.replace(m, encourage=True)) for t, *_ in render_arbre.bulle_feu(x) + render_arbre.bulle_metier(x))
@@ -280,8 +280,9 @@ def test_un_nombre_qui_bouge_a_sa_fleche_et_sa_raison(agee, pose, monkeypatch):
     droite = [(haut, col) for x, y, haut, col in vues if x >= lay["droite"][0] - lay["box"][0] and y > 60]  # (la barre du haut a les siennes)
     assert sorted(droite) == [(False, C.mauvais), (True, C.bon)]
     dits = [t for t, *_ in render_arbre.bulle_metier(metiers[8])]
-    assert "Au début de l'année : +66 %. Ce qui a changé : moins de mains y travaillent." in dits[:4]
-    assert "Au début de l'année : +2." in [t for t, *_ in render_arbre.bulle_metier(metiers[4])]
+    quand = metiers[4].depuis[:1].upper() + metiers[4].depuis[1:]
+    assert f"{quand} : +66 %. Ce qui a changé : moins de mains y travaillent." in dits[:4]
+    assert f"{quand} : +2." in [t for t, *_ in render_arbre.bulle_metier(metiers[4])]
     assert "Vos gens n'y font pas mieux, aujourd'hui, que n'importe quel peuple." in [t for t, *_ in render_arbre.bulle_metier(metiers[2])]
 
 
@@ -538,3 +539,17 @@ def test_une_ligne_verte_s_ouvre_aussi(agee, pose):
     render_arbre.forget()
     r, _lay = pose(st)
     assert any(k.startswith("noeud:") for k in r.side_hits["items"])
+
+
+def test_ce_que_l_on_va_laisser_a_sa_ligne(agee, pose, textes, monkeypatch):
+    """« En danger », pourquoi, et la bulle dit que faire (le dixieme joueur neuf : « personne ne m'a prévenu »)."""
+    lot = [iv.Facon(8200 + k, "tailler", "bete", ("*main", "monter"), usage="frapper", ne=1, effet=(("frapper", 9 - k),), nom=f"Cavalerie {k}") for k in range(7)]
+    monkeypatch.setattr(arbre_lu, "epuise", lambda *a: [])
+    monkeypatch.setattr(arbre_lu, "menaces", lambda *a: ("plus de champs", lot, ["elever", "chasser"]))
+    render_arbre.forget()
+    pose(agee)
+    dits = [s for _f, s, _r in textes]
+    assert "En danger" in dits and "votre vie change : plus de champs" in dits
+    bulle = next([x for x, *_ in b] for _r, b in render_arbre._GARDE["bas"]["bulles"] if not isinstance(b, str) and b[0][0].startswith("Vos gens risquent"))
+    assert bulle[1].startswith(lot[0].nom + " : ") and bulle[-1].endswith("Pour le garder : encourager les troupeaux ou la chasse et la cueillette.")
+    render_arbre.forget()

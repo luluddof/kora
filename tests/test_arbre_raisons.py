@@ -56,7 +56,7 @@ def test_changer_de_vie_fait_laisser_et_cela_se_dit(jouee):
     f = iv.Facon(8001, "tailler", "bete", ("*main", "lancer"), usage="frapper", ne=1, fin=arbre.date_de(jouee), effet=(("frapper", 7),), nom="Cavalerie", laisse="-mobile")
     s.passees.append(f)
     dit = arbre._laisses_dits(s, arbre.date_de(jouee))
-    assert dit == "Vos gens changent de vie (ils marchent moins). Ils laissent : cavalerie."
+    assert dit == "Vos gens ont changé de vie. Moins de chasse et de troupeaux : ils ont laissé cavalerie."
     assert nouvelles.on_screen(dit)
     s.passees[-1] = f = iv.Facon(8001, "tailler", "bete", ("*main", "lancer"), usage="frapper", ne=1, fin=arbre.date_de(jouee) - arbre.AN, effet=(("frapper", 7),), nom="Cavalerie", laisse="-mobile")
     assert arbre._laisses_dits(s, arbre.date_de(jouee)) == "", "une seule fois"
@@ -66,7 +66,8 @@ def test_ce_qui_ne_va_plus_vient_de_ce_qui_a_change():
     avant, vie = {"mobile": 0.8, "guerre": 0.0}, {"mobile": -0.5, "guerre": 0.0}
     assert iv._ne_va_plus(("*main", "ecorcher"), vie, avant) == "-mobile"
     assert iv._ne_va_plus(("*main", "ecorcher"), avant, vie) == ""
-    assert {x + p for x in "+-" for p in iv.vie_de({u: 0.05 for u in arbre.USAGES}, 100.0)} == set(arbre.CHANGE)
+    assert {x + p for x in "+-" for p in (*iv.vie_de({u: 0.05 for u in arbre.USAGES}, 100.0), *arbre.USAGES)} == set(arbre.CHANGE)
+    assert set(iv.FAIT_LA_VIE) | {"foule"} == set(iv.vie_de({u: 0.05 for u in arbre.USAGES}, 100.0))
 
 
 def test_une_barre_qui_recule_dit_une_seule_cause(jouee):
@@ -143,3 +144,78 @@ def test_rien_ne_s_annonce_a_des_siecles_de_distance(jouee):
             e = arbre_lu.en_vue(jouee, t.id, u)
             if e is not None:
                 assert all(v - gr[k] <= max(arbre_lu.ECART, (1 - arbre_lu.PROCHE) * v) + 1e-9 for k, v in GESTES[e.cle].veut.items()), (t.name, u, e.geste)
+
+
+def test_une_cause_est_ce_que_l_on_voit_a_gauche():
+    """« Vos gens marchent moins », dit d'un peuple dont cent personnes traversent le pays (le dixieme joueur neuf, 2026-12-30)."""
+    avant = {u: 0.07 for u in arbre.USAGES}
+    assert iv.ce_qui_change("mobile", False, {**avant, "cultiver": 0.20, "chasser": 0.05}, avant) == "+cultiver"
+    assert iv.ce_qui_change("mobile", True, {**avant, "cultiver": 0.01}, avant) == "-cultiver"
+    assert iv.ce_qui_change("mobile", False, avant, avant) == "" == iv.ce_qui_change("foule", True, avant, avant)
+    assert arbre.CHANGE["+cultiver"] == "plus de champs" and not any("march" in x for x in arbre.CHANGE.values())
+
+
+def _aux_champs(jouee):
+    """Le premier peuple, qui se met tout entier aux champs apres une vie de chasse : (son savoir, sa situation, la date)."""
+    t = jouee.tribes[1]
+    s = iv.copie(t.savoir)
+    c = arbre.contexte(jouee, t)
+    d = {u: 0.02 for u in arbre.USAGES} | {"cultiver": 0.6, "garder": 0.14}
+    c = c._replace(direction=d, vie=iv.vie_de(d, c.gens))
+    s.coutume = {**c.vie, "mobile": 0.9}
+    s.hier = {**s.hier, "vie": {**c.vie, "mobile": 0.5}}
+    s.avant = {u: 0.07 for u in arbre.USAGES}
+    f = iv.Facon(8100, "tailler", "bete", ("*main", "monter", "suivre"), usage="frapper", ne=arbre.date_de(jouee) - 3 * iv.AN, effet=(("frapper", 7),), nom="Cavalerie")
+    s.facons["tailler"] = {**s.facons.get("tailler", {}), "bete": f}
+    return s, c, arbre.date_de(jouee)
+
+
+def test_ce_que_l_on_va_laisser_se_dit_avant(jouee):
+    """« Personne ne m'a prévenu » : la premiere demande du dixieme joueur neuf."""
+    s, c, date = _aux_champs(jouee)
+    assert ("tailler", "bete") in [x for _p, x in iv.menacees(s, c, date)]
+    s.facons["tailler"]["bete"].ne = date - 5
+    assert ("tailler", "bete") not in [x for _p, x in iv.menacees(s, c, date)], "ce qui vient de naitre se garde un an"
+    s.facons["tailler"]["bete"].ne = date - 3 * iv.AN
+    s.hier["vie"] = {**c.vie, "mobile": c.vie["mobile"] - 0.1}
+    assert ("tailler", "bete") not in [x for _p, x in iv.menacees(s, c, date)], "la vie y revient : on ne laisse pas cela maintenant"
+
+
+def test_l_avertissement_dit_quoi_pourquoi_et_que_faire(jouee, monkeypatch):
+    s, c, _date = _aux_champs(jouee)
+    t = jouee.tribes[1]
+    garde = t.savoir
+    t.savoir = s
+    monkeypatch.setattr(arbre, "contexte", lambda *a, **k: c)
+    try:
+        change, vont, metiers = arbre_lu._menaces(jouee, t)
+    finally:
+        t.savoir = garde
+    assert change == "plus de champs" and "Cavalerie" in [f.nom for f in vont]
+    assert metiers == ["elever", "chasser"]
+
+
+def test_la_comparaison_ne_repart_pas_de_zero_au_jour_de_l_an(jouee):
+    """« Les 11 points perdus a l'automne ont disparu de l'ecran en semaine 2 »."""
+    st = persist.loads_game(persist.dumps_game(jouee), planets.load("ondesie"))[0]
+    t, ages = st.tribes[1], []
+    for _ in range(60):
+        sim.tick(st)
+        ages.append(arbre.date_de(st) - t.savoir.hier["date"])
+    assert min(ages[30:]) >= iv.AN // 2 - 1 and max(ages[30:]) <= iv.AN + 1, ages
+    assert "il y a" in arbre_lu.depuis(st, t.savoir)
+
+
+def test_les_parts_d_un_nombre_font_le_nombre(jouee):
+    """« 6 + 4 + 4 + 17 = 31, pas 40 »."""
+    vus = 0
+    for t in jouee.tribes.values():
+        if t.savoir is None:
+            continue
+        for m in arbre_lu.lire(jouee, t.id).metiers:
+            if m.effet and m.apports:
+                somme = sum(arbre_lu.nombre(dit) for _nom, dit in m.apports[:3]) + arbre_lu.nombre(m.deja) + arbre_lu.nombre(m.reste)
+                total = arbre_lu.nombre(m.effet)
+                vus += 1
+                assert abs(somme - total) < 0.15 or not m.reste and abs(somme) > abs(total), (t.id, m.id, m.effet, m.apports, m.deja, m.reste)
+    assert vus

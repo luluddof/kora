@@ -2276,6 +2276,11 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
     - l'onglet Savoirs, clique une seconde fois, ferme l'ecran : le clic suivant
       part sur la carte et met une bande en route ;
     - les vitesses 4 et 5 se valent quand le PC est charge.
+    Trouves dans la nuit par le DIXIEME joueur neuf (an 1 a 8, puis an 27 a 29) :
+    - une faim tue la moitie du peuple (116 a 58) pendant que l'ecran Savoirs est
+      ouvert : seule une pastille rouge le dit, en haut ;
+    - le clic droit sur la carte ne fait rien, sans un mot (le gauche deplace) ;
+    - aucun autre peuple rencontre en huit ans, ni dans la partie de l'an 29.
   Refuse (ne pas le reproposer sans raison neuve) :
   - signer l'exe (SignPath) ; la mini-carte de l'arbre ; l'eclairage de la
     chaine d'un savoir ; "dresser une pierre" ; une FIN de partie ("je ne

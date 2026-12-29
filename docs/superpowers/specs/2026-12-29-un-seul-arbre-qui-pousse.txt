@@ -342,3 +342,24 @@ LE NEUVIEME JOUEUR NEUF (la nuit du 29 au 30 ; une partie neuve de l'an 1 a l'an
     et 4 863). Le peuple le plus savant : 43, 39 et 49 savoirs (avant : 50, 43 et 33).
   UNE PARTIE ROUVERTE OUBLIAIT POURQUOI UNE CHOSE AVAIT ETE LAISSEE (un essai l'a vu, pas le joueur : Facon.laisse manquait a la sauvegarde). Corrige a la cause : la liste des champs sauves se
     deduit de l'objet (inventer._tous).
+
+LE DIXIEME JOUEUR NEUF (le 30, minuit ; une partie neuve, huit ans, la peche ; une partie avancee de l'an 27 a l'an 29, les reserves puis les champs ; il ne connait pas le code)
+  SON VERDICT : « Un vrai systeme, pas une liste. » Surpris par la roue refusee chez un peuple de fleuve ; le grenier plein lui a fait choisir les reserves.
+    Il demandait d'abord : des causes vraies, et un avertissement avant l'abandon.
+    La direction se voit : la peche de 10 a 34 % des efforts, ses vivres de 0 a +54 % en huit ans ; revenir aux champs rend +34 a +57 % des recoltes en dix-neuf semaines.
+    Les annonces suivies etaient vraies (la corde, le radeau, l'arc, le lancer au crochet, les potiers).
+  CE QUI A CHANGE
+    LES CAUSES SONT CE QUE L'ON VOIT A GAUCHE DE L'ECRAN (inventer.ce_qui_change) : « plus de champs », « moins de chasse ». Il lisait « ils marchent moins » pendant qu'un clan de cent personnes
+      traversait le pays, et « davantage en marche » sur la ligne d'au-dessus. Dans le jeu, la marche se deduisait des efforts : le mot etait faux.
+    ON NE LAISSE PLUS CE A QUOI LA VIE REVIENT, NI CE QUI VIENT DE NAITRE (inventer.menacees) : la chasse a cheval vivait douze semaines.
+    « EN DANGER » : une ligne previent, dit pourquoi, et quel metier encourager pour garder la chose (arbre_lu.menaces). Mesure, trois parties, deux ans, une direction changee : 7 choses
+      laissees (avant : quatre listes en dix-huit mois), 6 annoncees de deux a dix semaines avant ; tout ce qui est en danger ne part pas.
+    LA COMPARAISON NE REPART PLUS DE ZERO AU JOUR DE L'AN (arbre.avancer, deux photos) : « il y a 8 mois : +51 % ». Onze points perdus a l'automne avaient disparu de l'ecran.
+    LES PARTS D'UN NOMBRE FONT LE NOMBRE, la plus grosse d'abord. « De mieux en mieux » ne se dit plus d'un nombre qui baisse. Un voyage plus court : la fleche descend, en vert.
+    CE QUI S'ANNONCE EST A UN PAS (arbre_lu.ECART) : « En vue : le panneau solaire », sous des tentes de peau. Ce qui est pret passe avant ce que la terre n'a pas (ABSENT).
+    LE JOURNAL dit, deux fois par an, chaque raison avec ce qu'elle a fait laisser ; la plus frequente servait pour tout. Une barre a UN texte, dans la liste et sur sa fiche.
+  LAISSE : le moulin a eau, range dans la chasse, demande d'encourager les reserves ; les etiquettes de l'arbre changent d'un regard a l'autre ; des noms datent (« Pirogue de peche de l'an 2 », 4 % des
+    noms) ; deux generations en deux semaines ; un an en savane avec la moitie des gens n'a rien change ; un conseil change de metier en route ; aucun peuple voisin rencontre en huit ans ni a
+    l'an 29 : la colonne « Ailleurs » reste vide. Il n'a pas essaye : la guerre, le commerce, l'exe.
+  L'ALLURE N'A PAS CHANGE (trois mondes neufs, vingt ans) : 23, 22 et 24 savoirs au milieu des peuples (avant : 24, 22 et 24) ; 4 616, 4 703 et 4 652 personnes (avant : 4 339, 4 476 et 4 855).
+    Le peuple le plus savant : 36, 41 et 40 savoirs (avant : 43, 39 et 49).

@@ -129,18 +129,18 @@ ETAGE 0  les inventions
     INVENTER : un seul arbre de techniques, qui pousse selon ce que chaque peuple fait (2026-12-29).
     classes : Technique, Facon, Generation, Specialite, Savoir, Contexte,
       Etabli, Place
-    fonctions : existe, plat, ordonne, rend, matieres_de, vie_de, convient,
-      sied, grandeurs, sans, manque, droit, peut, tient, monde, niveau, aide,
-      peine, valeur, en_face, pieces, origine, gestes_du_metier, a_qui,
-      pour_atteindre, mains_de, tiendra, pratiquer, mue, demande, quinzaine,
-      bouts_de, pour_lui, ou_sert, ce_serait, curiosite, copie, elague,
-      en_json, de_json, reine, force_si, force, change, dit_chaine, dit,
-      empreinte
+    fonctions : existe, plat, ordonne, rend, matieres_de, ce_qui_change,
+      vie_de, convient, sied, grandeurs, sans, manque, droit, peut, tient,
+      monde, niveau, aide, peine, valeur, en_face, pieces, origine,
+      gestes_du_metier, a_qui, pour_atteindre, mains_de, tiendra, pratiquer,
+      mue, menacees, demande, quinzaine, bouts_de, pour_lui, ou_sert,
+      ce_serait, curiosite, copie, elague, en_json, de_json, reine, force_si,
+      force, change, dit_chaine, dit, empreinte
     constantes : LONG, NEUVE, MORTE, PENTE, GAGNE, PEINE, MAINS, SEUIL,
       CURIEUX, PERTE, OUBLI_IDEE, APPRIS, REPOS, AIDE, ESSAIS, PROMET, PLEIN,
-      FOULE, REFAIRE, MUR, SOUDER, MORCEAUX, SIMPLE, COPIE, COUTUME, PASSE,
-      LOURD, USURE, VIE, STYLE, TRAITS, DUR, MONDE, HOTES, TENU, ORIGINE,
-      REPRISE, VIEUX, VIEILLES
+      FOULE, REFAIRE, MUR, SOUDER, MORCEAUX, SIMPLE, COPIE, AN, COUTUME,
+      VIRAGE, PASSE, LOURD, USURE, VIE, STYLE, TRAITS, DUR, MONDE, HOTES,
+      TENU, FAIT_LA_VIE, ORIGINE, REPRISE, VIEUX, VIEILLES
 
   noms.py
     LES NOMS : dire en bon francais ce que le moteur invente (inventer.py), pour que le joueur comprenne du premier coup.
@@ -872,14 +872,14 @@ ETAGE 6  LES SYSTEMES
     classes : Metier, Noeud, Refait, Vue, Fiche, Horizon, Resume, Ecart,
       Ancien
     fonctions : lire, a_un_village, part_du_jeu, dans_le_jeu, effet_en_deux,
-      x_sans, detail, tendance, horizon, a_venir, en_vue, recule_par,
-      raison_abandon, plus_en_vue, epuise, par_elle, prochains, chemin_fait,
-      y_mener, ailleurs, principale, comment_copier, resume, phrase, connu,
-      ecarts, a_eux, derniere, ancien, vient_de, arme, au_village, porteur,
-      nommee, manque, exemple, idee
-    constantes : RESTE, PIC, SUFFIT, SANS_SUITE, LOIN, PROCHE, SANS_VILLAGE,
-      SE_VIT, MIEUX, MONTE, TOUJOURS, BUTS, ENCORE, REPRENDRE, PRET, PLUS,
-      BEAUCOUP, DABORD
+      nombre, x_sans, detail, depuis, menaces, tendance, horizon, a_venir,
+      en_vue, recule_par, raison_abandon, plus_en_vue, epuise, par_elle,
+      prochains, chemin_fait, y_mener, ailleurs, principale, comment_copier,
+      resume, phrase, connu, ecarts, a_eux, derniere, ancien, vient_de, arme,
+      au_village, porteur, nommee, manque, exemple, idee
+    constantes : RESTE, PIC, BAISSE_BIEN, SUFFIT, ABSENT, SANS_SUITE, LOIN,
+      ECART, PROCHE, SANS_VILLAGE, SE_VIT, MIEUX, MONTE, TOUJOURS, BUTS,
+      ENCORE, REPRENDRE, PRET, PLUS, BEAUCOUP, DABORD
 
   arbre_passe.py
     LE PASSE D'UNE VIEILLE PARTIE : on rejoue l'histoire des techniques de ses peuples (arbre.py), en quelques secondes, au chargement.

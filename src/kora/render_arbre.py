@@ -878,7 +878,8 @@ def _colonnes(surf, lay, vue, vise: str, ox: int, oy: int) -> list:
         mot, val = arbre_lu.effet_en_deux(m.effet)
         vw_ = _ecrit(surf, gras if val else mini, val or "0", C.bon if val else C.cendre, dx + 10, ty)
         if m.sens:  # mieux ou moins bien qu'au debut de l'annee ; la bulle dit combien, et pourquoi
-            theme._arrow(surf, dx + 10 + vw_ + 4, ty + mini.get_height() // 2 - 3, m.sens > 0, C.bon if m.sens > 0 else C.mauvais)
+            # La fleche suit le NOMBRE, la couleur dit si c'est mieux : « −30 % ▼ temps de voyage », en rouge, se lisait comme un gain (le dixieme joueur neuf).
+            theme._arrow(surf, dx + 10 + vw_ + 4, ty + mini.get_height() // 2 - 3, (m.sens > 0) != (m.id in arbre_lu.BAISSE_BIEN), C.bon if m.sens > 0 else C.mauvais)
             vw_ += 13
         _ecrit(surf, mini, mot if val else m.mot, C.lin if val and m.part >= 0.04 else C.cendre, dx + 10 + vw_ + 6, ty, dw - 20 - vw_ - 6, bulles=bulles)
         if deux and m.fait:
@@ -1133,24 +1134,26 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     vains = [e for e in tous if e.essaye]
     tous = [e for e in tous if not e.ouvert and not e.essaye]
     vers = state.tribes[me].encourage
-    plafond = vers and arbre_lu.en_vue(state, me, vers) is None  # ce que l'on encourage n'attend plus de grand pas : cela se dit
+    vise = arbre_lu.par_elle(state, me, vers) if vers else []
+    # Ce que l'on encourage n'attend plus de grand pas : cela se dit. « Rien de neuf », et la flamme disait « mène à : les potiers » (le dixieme joueur neuf).
+    plafond = vers and arbre_lu.en_vue(state, me, vers) is None and not vise
     fin = arbre_lu.epuise(state, me)[:1]  # ce que leur terre ne donne plus : avant tout le reste, c'est la seule ligne qui presse
-    combien -= bool(vains or _VUS.get((state.research.get("seed"), me), {}).get("partis")) + bool(fin)
+    quitte = None if fin else arbre_lu.menaces(state, me)  # ce qu'ils vont laisser, si leur vie continue ainsi : on le dit AVANT
+    combien -= bool(vains or _VUS.get((state.research.get("seed"), me), {}).get("partis")) + bool(fin or quitte)
     plafond = plafond and combien >= 4
     combien -= bool(plafond)
     # « Fonder un village » cedait sa place pendant qu'on encourageait les maisons pour lui (le huitieme joueur neuf) : la direction que l'on tient d'abord.
-    vise = arbre_lu.par_elle(state, me, vers) if vers else []
     jeu = sorted(jeu, key=lambda e: not any(e.marque and e.marque == x.marque for x in vise))[: 1 if faits and combien < 4 else 2]
     # Une ligne au moins pour chacun : ce qui vient d'arriver, ce que le jeu va ouvrir, ce que l'on peut attendre.
     lot = sorted(faits, key=lambda e: -e.ouvert)[: min(2, max(0, combien - len(jeu) - 1 - (combien > 4)))] + jeu
     lot += [e for e in tous if e in vus[_manque(e)][:2]][: combien - len(lot)]
     lot += [e for e in tous if e not in lot][: combien - len(lot)]
     partis, recule = _memoire(state, me, lot, tous, vains)
-    lot = lot[: combien - (bool(partis) and not vains and 30 + (len(lot) + bool(fin) + bool(plafond) + 1) * pas > h)]
+    lot = lot[: combien - (bool(partis) and not vains and 30 + (len(lot) + bool(fin or quitte) + bool(plafond) + 1) * pas > h)]
     _titre(surf, "Ce qui approche", 14, 9)
     c1, c2, c3 = 14 + int(mid * 0.29), 14 + int(mid * 0.29) + 92, 14 + int(mid * 0.70)
-    haut = 30 + bool(fin) * pas
-    if lot or fin:
+    haut = 30 + bool(fin or quitte) * pas
+    if lot or fin or quitte:
         _ecrit(surf, theme.font_file("sans", 14), "ce qui manque", C.cendre, c2, 9)
         _ecrit(surf, theme.font_file("sans", 14), "ce qui y mène", C.cendre, c3, 9)
     else:
@@ -1165,6 +1168,16 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
         out["bulles"].append(((10, y - 3, mid - 14, pas), [(f"Plus {de}" if perdu else f"Bientôt plus {de}", C.alerte, "petit_gras"), (f"Vos gens n'en ont pas vu depuis {p.age} semaines. Après un an, ils n'en ont plus.", C.lin, "petit"),
                                                           (f"Y {'perdent' if perdu else 'perdront'} : {metiers}.", C.lin, "petit"), (f"Où en trouver : {ou}. Une seule de vos bandes suffit.", C.savoir, "petit"), ("Clic : la carte des ressources", C.braise, "mini")]))
         out["liens"].append(((10, y - 3, mid - 14, pas), "carte:ressources"))
+    if quitte:
+        change, vont, garde = quitte
+        y, r = 30, (10, 27, mid - 14, pas)
+        noms_ = [f.nom for f in vont]
+        dit = next((s for k in range(len(noms_), 0, -1) if mini.size(s := ", ".join(noms_[:k]) + (f" et {len(noms_) - k} autre{'s' if len(noms_) - k > 1 else ''}" if k < len(noms_) else ""))[0] <= c3 - c1 - 12), noms_[0])
+        _ecrit(surf, gras, "En danger", C.alerte, 14, y, c1 - 24, bulles=out["bulles"])
+        _ecrit(surf, mini, dit, C.lin, c1, y, c3 - c1 - 12, bulles=out["bulles"])
+        _ecrit(surf, mini, f"votre vie change : {change}", C.lin, c3, y, mid - c3 - 8, bulles=out["bulles"])
+        out["bulles"].append((r, [("Vos gens risquent de laisser cela", C.alerte, "petit_gras"), *((f"{f.nom} : {_effets([(USAGES[u].nom, x) for u, x in f.effet], arbre_lu.lire(state, me))}", C.lin, "petit") for f in vont[:5]),
+                                  (f"Votre vie change ({change}), et cela va mal avec : si elle continue ainsi, ils en laisseront une partie." + (f" Pour le garder : encourager {' ou '.join(_petit(USAGES[u].nom) for u in garde)}." if garde else ""), C.savoir, "petit")]))
     for i, e in enumerate(lot):
         y = haut + i * pas
         nom = e.geste[:1].upper() + e.geste[1:]
@@ -1582,6 +1595,9 @@ def bulle_generation(vue, n: int, g) -> list:
     return out
 
 
+_FONT = ("font de mieux en mieux", "savent faire")  # le nombre monte ou tient ; il baisse (« de mieux en mieux », sous un nombre qui tombait)
+
+
 def bulle_metier(m, eux: bool = False) -> list:
     """Un metier, au survol de sa rangee : son nombre d'abord, s'il monte ou baisse et pourquoi, ce qui le fait ; puis ce qui y pousse."""
     d = round(100 * (m.part - m.avant))
@@ -1591,31 +1607,36 @@ def bulle_metier(m, eux: bool = False) -> list:
     # Des EFFORTS, pas des gens au travail (le joueur neuf : « peche 8 %, et personne ne peche au village ») ; et ce qu'ils valent a cote d'un autre.
     s = f"{combien(m.part)} % de {'leurs' if eux else 'vos'} efforts"
     if abs(m.soin - 1.0) > 0.05 and round(100 * m.part) != round(100 * m.ordinaire):  # « 2 % (un peuple ordinaire : 2 %) : ce metier rend moins »
-        s += f" ({'un peuple qui a des champs' if m.id == 'cultiver' else 'un peuple ordinaire'} : {round(100 * m.ordinaire)} %)" + (f" : {'ils' if eux else 'vos gens'} y donnent {'plus' if m.soin > 1 else 'moins'}, il rend {'plus' if m.soin > 1 else 'moins'}" if abs(m.soin - 1.0) > 0.15 else "")
+        s += f" ({'un peuple qui a des champs' if m.id == 'cultiver' else 'un peuple ordinaire'} : {round(100 * m.ordinaire)} %)" + (f" : {'ils' if eux else 'vos gens'} y donnent {'plus' if m.soin > 1 else 'moins'} que lui, ce métier rend {'plus' if m.soin > 1 else 'moins'}" if abs(m.soin - 1.0) > 0.15 else "")
     out = [(m.nom, C.os, "petit_gras"), (s, C.lin, "mini")]
     if d:
-        out.append((f"C'était {combien(m.avant)} % au début de l'année.", C.cendre, "mini"))
+        out.append((f"C'était {combien(m.avant)} % {m.depuis}.", C.cendre, "mini"))
     out.append((f"{francais.maj(m.effet)}" if m.effet else f"{francais.maj(m.mot)} : 0", C.bon if m.effet else C.lin, "mini"))
     if m.sens:
-        out.append((f"Au début de l'année : {m.hier}." + (f" Ce qui a changé : {m.cause}." if m.cause else ""), C.bon if m.sens > 0 else C.alerte, "mini"))
+        out.append((f"{francais.maj(m.depuis)} : {m.hier}." + (f" Ce qui a changé : {m.cause}." if m.cause else ""), C.bon if m.sens > 0 else C.alerte, "mini"))
     if not m.effet:
         out.append((f"{'Leurs' if eux else 'Vos'} gens n'y font pas mieux, aujourd'hui, que n'importe quel peuple.", C.cendre, "mini"))
     elif m.apports:
         # Le nombre d'une invention est celui du jour ou elle est nee (« accord +3, surtout par Dons de bêtes : +5,1 » : le cinquieme joueur neuf).
-        out.append(("Surtout par (ce que chacune a apporté à sa naissance) : " + ", ".join(f"{nom} ({arbre_lu.effet_en_deux(dit)[1]})" for nom, dit in m.apports[:3]), C.lin, "mini"))
+        trois = ", ".join(f"{nom} ({arbre_lu.effet_en_deux(dit)[1]})" for nom, dit in m.apports[:3])
         # « +57 %, surtout par un javelot : +9 % » : d'ou vient le reste ? (le joueur neuf)
         reste = m.combien - min(3, len(m.apports))
         autres = f"{reste} autre{'s' if reste > 1 else ''} invention{'s' if reste > 1 else ''}, et des" if reste > 0 else "des"
-        gestes = f"{autres} gestes que {'leurs' if eux else 'vos'} gens font de mieux en mieux"
-        if m.reste:
-            out.append((f"Le reste ({m.reste}) : {gestes}.", C.cendre, "mini"))
+        gestes = f"{autres} gestes que {'leurs' if eux else 'vos'} gens {_FONT[m.sens < 0]}"
+        # « Surtout par un javelot (+1 %) », puis « le reste (+15 %) » : le plus gros d'abord (le dixieme joueur neuf).
+        if m.reste and m.gros:
+            out += [(f"Surtout ({m.reste}) : {gestes}.", C.lin, "mini"), (f"Et par (ce que chacune a apporté à sa naissance) : {trois}", C.lin, "mini")]
+        else:
+            out.append((f"Surtout par (ce que chacune a apporté à sa naissance) : {trois}", C.lin, "mini"))
+            if m.reste:
+                out.append((f"Le reste ({m.reste}) : {gestes}.", C.cendre, "mini"))
     else:
         # « Le reste (+3 %) », sans rien avant (le reste de quoi ?), puis « avant l'arbre » : « des mots du programme » (le dixieme joueur neuf).
         if m.deja:
             out.append((f"{m.deja} : ce que l'on savait déjà ici, il y a longtemps.", C.cendre, "mini"))
         debut = f"Et {m.reste} : des" if m.deja and m.reste else "Tout vient de" if not m.deja else ""
         if debut:
-            out.append((f"{debut} gestes que {'leurs' if eux else 'vos'} gens font de mieux en mieux.", C.cendre, "mini"))
+            out.append((f"{debut} gestes que {'leurs' if eux else 'vos'} gens {_FONT[m.sens < 0]}.", C.cendre, "mini"))
     if m.effet and m.deja and m.apports:  # « Palissade +43 %, Rempart de briques +8 % », sans un mot : la vieille partie savait deja batir
         out.append((f"Dont {m.deja} que l'on savait déjà ici, il y a longtemps.", C.cendre, "mini"))
     if m.pourquoi:
@@ -1955,7 +1976,7 @@ def barre_bulle(state) -> list:
            ("Vos gens s'appliquent surtout à : " + ", ".join(f"{_petit(m.nom)} {round(100 * m.part)} %" for m in rs.surtout[:2]), C.lin, "mini")]
     bouge = [f"{_petit(m.nom)} +{d}" for m, d in rs.monte[:1]] + [f"{_petit(m.nom)} −{-d}" for m, d in rs.baisse[:1]]
     if bouge:
-        out.append(("Depuis le début de l'année : " + ", ".join(bouge), C.lin, "mini"))
+        out.append((f"En {vue.metiers[0].depuis.removeprefix('il y a ')} : " + ", ".join(bouge), C.lin, "mini"))
     out.append(("Clic ou T : l'arbre des savoirs", C.braise, "mini"))
     return out
 

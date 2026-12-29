@@ -107,7 +107,7 @@ RULES: tuple = (
     # L'arbre qui pousse tout seul (arbre._dire) : ce qui change un metier se dit ; le reste, la barre du haut (la derniere invention) et l'arbre.
     (r" l'emporte\. | : vos gens reviennent à : |, vos gens se rabattent sur : ", ECRAN, "tout un métier change de façon de faire ; un clic ouvre l'arbre"),
     (r"^Vos gens reprennent : ", ECRAN, "la terre donne de nouveau : des métiers repartent d'un coup"),
-    (r"^Vos gens changent de vie", ECRAN, "deux fois par an au plus : ce qui s'en va avec l'ancienne vie ; un clic ouvre l'arbre"),
+    (r"^Vos gens ont changé de vie", ECRAN, "deux fois par an au plus : ce qui s'en va avec l'ancienne vie ; un clic ouvre l'arbre"),
     (r"^Vos gens n'ont (plus|pas vu) ", ECRAN, "une terre quittée ne donne plus : des métiers y perdent, et l'on peut y retourner"),
     (r"^Des maîtres apparaissent : ", ECRAN, "des gens ne font plus que cela : moins d'une fois par an ; un clic ouvre l'arbre"),
     (r"^Vos gens (le font assez bien, maintenant|savent faire) : ", ECRAN, "ce que « Ce qui approche » annonçait est arrivé : un bâtiment, un métier, un geste de plus"),
