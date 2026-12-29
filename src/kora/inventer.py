@@ -996,6 +996,9 @@ def _idee(s, c, gr, rng, t: Technique, e: Etabli, lot, date):
     return got and _moyen(s, c, gr, t, hote, h, q, f, got, date, e)
 
 
+VIEUX = 6
+
+
 def pour_lui(lot: list, usage: str):
     """Parmi les places ou un geste servirait (ou_sert), celle de ce metier-la, si elle vaut presque la meilleure (None : aucune)."""
     return next((x for x in lot if x.usage == usage and x.gain >= 0.5 * lot[0].gain), None)
@@ -1004,13 +1007,13 @@ def pour_lui(lot: list, usage: str):
 def _devenus_possibles(s: Savoir, c, gr, e: Etabli, date: int) -> list:
     """Les gestes que personne ne fait encore, possibles depuis peu, et que l'on n'a pas encore juges. (Le premier jour, tout l'est deja : rien de neuf.)
     CE QUI ETAIT POSSIBLE DEPUIS TOUJOURS attend que son metier soit encourage : le grenier servait, rien ne manquait, et des annees de flamme sur les
-    reserves ne le faisaient essayer a personne (2026-12-29). On en regarde deux par quinzaine."""
+    reserves ne le faisaient essayer a personne (2026-12-29). On en regarde quelques-uns par quinzaine (VIEUX) : tous en trois mois, sans quoi une autre idee prenait la place avant."""
     neufs = [l for l in e.ok if l in GESTES and s.maitrise.get(l, 0.0) <= 0.05]
     deja = 0 if not s.prets else date
     s.prets = {l: s.prets.get(l, deja) for l in neufs}
     s.juges = {l: d for l, d in s.juges.items() if date - d < REJUGE and s.maitrise.get(l, 0.0) <= 0.05}
     vieux = sorted(l for l, d in s.prets.items() if d == 0 and l not in s.juges) if s.vise else []
-    for l in {vieux[(2 * date + k) % len(vieux)]: 0 for k in (0, 1)} if vieux else ():
+    for l in dict.fromkeys(vieux[(VIEUX * date + k) % len(vieux)] for k in range(VIEUX)) if vieux else ():
         if pour_lui(ou_sert(s, c, l, e.bouts, gr), s.vise[0]):
             s.prets[l] = date
     return [l for l, d in s.prets.items() if d > 0 and l not in s.juges]
