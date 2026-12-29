@@ -37,7 +37,7 @@ def direction(nom, pays):
     return {u: v / t for u, v in d.items()}
 
 
-def vie(terre, dire, graine, ans=60, sans=(), voisin=None, gens=(60, 600), autres=()):
+def vie(terre, dire, graine, ans=60, sans=(), voisin=None, gens=(60, 600), tout_a=None):
     pays = frozenset(TERRES[terre] - set(sans))
     rng = random.Random(f"{terre}:{dire}:{graine}")
     mats = iv.matieres_de(pays)
@@ -46,12 +46,42 @@ def vie(terre, dire, graine, ans=60, sans=(), voisin=None, gens=(60, 600), autre
     iv.origine(s, c)
     faits = []
     for m in range(ans * AN):
+        if tout_a and m == tout_a * AN:  # l'echange lointain : toutes les matieres
+            pays = pays.union(*TERRES.values(), {"roche_noire", "ocre", "sel"})
+            c = c._replace(pays=pays, matieres=iv.matieres_de(pays))
         g = gens[0] * (gens[1] / gens[0]) ** (m / (ans * AN))
         c = c._replace(gens=g, vie=iv.vie_de(c.direction, g), voisins=((voisin[0], voisin[1]),) if voisin else ())
         faits += [(m, k, t) for k, t in iv.quinzaine(s, c, rng, m)]
         if voisin:
             voisin[2](m)
     return s, faits, c
+
+
+def _paire(a):
+    """Deux peuples d'une meme terre et de deux directions : voisins, ou chacun chez soi."""
+    terre, d1, d2, g, force, ans = a
+    pays = frozenset(TERRES[terre])
+    mats = iv.matieres_de(pays)
+    S = [iv.Savoir(), iv.Savoir()]
+    R = [random.Random(f"{terre}:{d}:{g}:p") for d in (d1, d2)]
+    D = [direction(d, pays) for d in (d1, d2)]
+    n = [0, 0]
+    for s, d in zip(S, D):
+        iv.origine(s, iv.Contexte(60, d, pays, mats))
+    for m in range(ans * AN):
+        q = 60 * 10 ** (m / (ans * AN))
+        for i in (0, 1):
+            c = iv.Contexte(q, D[i], pays, mats, ((S[1 - i], force),) if force else (), iv.vie_de(D[i], q))
+            n[i] += sum(k in ("nee", "facon") and x.d_ou == "copie" for k, x in iv.quinzaine(S[i], c, R[i], m))
+    return force, cos(iv.empreinte(S[0]), iv.empreinte(S[1])), sum(n) / 2
+
+
+def rencontre(n=2):
+    cas = [(t, a, b, g, f, 60) for t in ("fleuve", "montagne", "cote") for a, b in (("guerriers", "paysans"), ("marchands", "pasteurs"), ("pretres", "guerriers")) for g in range(700, 700 + n) for f in (0.0, 0.3)]
+    with ProcessPoolExecutor(14) as ex:
+        R = list(ex.map(_paire, cas))
+    a, b = ([x[1] for x in R if x[0] == f] for f in (0.0, 0.3))
+    print(f"U7 : ressemblance de deux directions, chacune chez soi {sum(a) / len(a):.2f} ; voisines {sum(b) / len(b):.2f} ; copies par peuple en 60 ans {sum(x[2] for x in R if x[0]) / len(b):.0f}")
 
 
 def cos(a, b):
@@ -117,7 +147,7 @@ def mesures(n, d0=500):
         print("  ", d, {x: round(moy([q[x] for q in g]), 1) for x in g[0]})
 
 
-BASE_REGLES = {n: getattr(iv, n) for n in ("PLEIN", "FOULE", "STYLE", "USURE", "PEINE", "VIE", "MAINS", "SEUIL", "ESSAIS", "PROMET")}
+BASE_REGLES = {n: getattr(iv, n) for n in ("PLEIN", "FOULE", "STYLE", "USURE", "PEINE", "VIE", "MAINS", "SEUIL", "ESSAIS", "PROMET", "CURIEUX")}
 
 
 def _regle(a):
@@ -181,7 +211,35 @@ def ages(ans, n=2, regl={}):
               " ".join(f"{t[:4]}{sum(l in o for a, o, _f, _g in R if a[0] == t):2}" for t in TERRES), "|", " ".join(f"{d[:4]}{sum(l in o for a, o, _f, _g in R if a[1] == d):2}" for d in PLUS))
 
 
+def _loin(a):
+    terre, dire, g, ans, gens = a
+    s, faits, c = vie(terre, dire, g, ans, gens=gens, tout_a=80)
+    trouve = {}
+    for m, k, t in faits:
+        if k in ("nee", "facon"):
+            for l in t.chaine[1:]:
+                trouve.setdefault(l, m // AN)
+    par = [sum(1 for m, k, _t in faits if k in ("nee", "facon") and i * ans <= 6 * (m / AN) < (i + 1) * ans) for i in range(6)]
+    return terre, dire, trouve, par, iv.grandeurs(s)
+
+
+def loin(ans=300, haut=1_000_000):
+    """TRES LOIN : l'histoire s'endort-elle ? Et de qui les techniques tardives viennent-elles ?"""
+    cas = [(t, d, 900, ans, (60, haut)) for t, d in (("fleuve", "paysans"), ("fleuve", "marchands"), ("fleuve", "pretres"), ("montagne", "guerriers"), ("montagne", "marchands"), ("montagne", "paysans"),
+                                                     ("cote", "marchands"), ("cote", "guerriers"), ("steppe", "pasteurs"), ("steppe", "guerriers"), ("foret", "paysans"), ("foret", "pretres"))]
+    with ProcessPoolExecutor(12) as ex:
+        for t, d, tr, par, gr in ex.map(_loin, cas):
+            print(f"{t:9}{d:10} par sixieme {par}  {({x: round(v, 1) for x, v in gr.items()})}\n          ",
+                  " ".join(f"{l}@{tr[l]}" for l in ("cuire", "marteler", "fondre", "allier", "tremper", "pale", "aile", "imprimer", "roche_noire", "vapeur", "verre", "lentille", "ambre", "moteur", "fil_parlant", "portance", "froid", "calculer", "regler_seul", "capter") if l in tr), flush=True)
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "rencontre":
+        rencontre(*map(int, sys.argv[2:]))
+        sys.exit()
+    if sys.argv[1] == "loin":
+        loin(*map(int, sys.argv[2:]))
+        sys.exit()
     if sys.argv[1] == "grille":
         grille([eval(x) for x in sys.argv[2:]])
     elif sys.argv[1] == "ages":

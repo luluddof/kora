@@ -15,6 +15,9 @@ GRANDEURS = {
     "chaud": "la chaleur", "fin": "la finesse", "fort": "la force", "dur": "la dureté", "memoire": "la mémoire", "nombre": "agir à beaucoup",
 }
 
+# Ce que des mains nues et un feu de camp atteignent deja.
+NU = {"chaud": 1.2, "fin": 0.8, "fort": 0.8, "dur": 0.8, "memoire": 0.6, "nombre": 0.8}
+
 
 class Source(NamedTuple):
     """CE QUE LE MONDE DONNE. pays : ce qu'il faut autour de soi ("" : partout)."""
@@ -89,10 +92,10 @@ GESTES = {
     "monter_tour": G("vase", "vase", 0.4, {"tour": 0.45}, {"fin": 2.2}, {"fin": 2.8}, "argile", "on la monte au tour", "tour"),
     "cercler": G("vase", "vase", 0.7, {"metal": 0.3}, {"fin": 2.8, "dur": 2.4}, {}, "bois", "on cercle des planches"),
     # --- la chaleur
-    "four": G("chaud", "chaud", 0.7, {"ouvrage": 0.25}, {"chaud": 1.8}, {"chaud": 3.4}, "argile", "on l'enferme dans un four"),
-    "charbon": G("chaud", "chaud", 0.7, {"piece": 0.2}, {"chaud": 1.0}, {"chaud": 3.0}, "bois", "on brûle du charbon de bois"),
-    "souffler": G("chaud", "chaud", 0.7, {"force": 0.3, "tour": 0.4, "peau": 0.2}, {"chaud": 2.6}, {"chaud": 6.2}, "peau", "un soufflet l'attise"),
-    "roche_noire": G("chaud", "chaud", 1.0, {"charroi": 0.25}, {"chaud": 5.6}, {"chaud": 8.2}, "roche_noire", "on brûle la roche noire"),
+    "four": G("chaud", "chaud", 1.0, {"ouvrage": 0.25}, {"chaud": 1.8}, {"chaud": 3.4}, "argile", "on l'enferme dans un four"),
+    "charbon": G("chaud", "chaud", 0.9, {"piece": 0.2}, {"chaud": 1.0}, {"chaud": 3.0}, "bois", "on brûle du charbon de bois"),
+    "souffler": G("chaud", "chaud", 1.2, {"force": 0.3, "tour": 0.4, "peau": 0.2}, {"chaud": 2.6}, {"chaud": 6.2}, "peau", "un soufflet l'attise"),
+    "roche_noire": G("chaud", "chaud", 1.8, {"charroi": 0.25}, {"chaud": 5.6}, {"chaud": 8.2}, "roche_noire", "on brûle la roche noire"),
     # --- ce qui se garde et se mange
     "secher": G("chaud", "vivres", 0.6, {"fil": 0.2, "ouvrage": 0.25}, {}, {}, "", "on sèche et on fume"),
     "saler": G("vivres", "vivres", 0.7, {"vase": 0.3}, {}, {}, "sel", "on sale"),
@@ -219,18 +222,18 @@ class Usage(NamedTuple):
 USAGES = {
     "chasser": Usage("La chasse et la cueillette", "chasser", {"elan": 1.0, "piece": 0.9, "bete": 0.6, "fil": 0.8}, {"bete": 0.3, "fil": 0.2, "signe": 0.2, "vase": 0.15, "accord": 0.2}),
     "pecher": Usage("La pêche", "pêcher", {"fil": 1.0, "elan": 0.8, "piece": 0.8, "nage": 0.7}, {"nage": 0.4, "piece": 0.2, "signe": 0.15}),
-    "cultiver": Usage("Les champs", "cultiver", {"pousse": 1.0}, {"accord": 0.2, "charroi": 0.15}),
+    "cultiver": Usage("Les champs", "cultiver", {"pousse": 1.0}, {"accord": 0.2, "charroi": 0.15, "metal": 0.15}),
     "elever": Usage("Les troupeaux", "élever", {"bete": 1.0}, {"accord": 0.15, "charroi": 0.2, "piece": 0.1}),
-    "garder": Usage("Les réserves", "garder", {"vivres": 1.0, "vase": 0.8}, {"vase": 0.25, "signe": 0.25, "ouvrage": 0.2}),
-    "vetir": Usage("Le vêtement et le foyer", "avoir chaud", {"peau": 0.8, "toile": 1.0, "fil": 0.6, "chaud": 0.7}, {"chaud": 0.25, "peau": 0.2, "metal": 0.1}),
-    "batir": Usage("Les maisons", "bâtir", {"ouvrage": 1.0}, {"chaud": 0.2, "charroi": 0.2, "force": 0.2}),
+    "garder": Usage("Les réserves", "garder", {"vivres": 1.0, "vase": 0.8}, {"chaud": 0.35, "vase": 0.25, "signe": 0.25, "ouvrage": 0.2}),
+    "vetir": Usage("Le vêtement et le foyer", "avoir chaud", {"peau": 0.8, "toile": 1.0, "fil": 0.6, "chaud": 0.7}, {"chaud": 0.45, "peau": 0.2, "metal": 0.15}),
+    "batir": Usage("Les maisons", "bâtir", {"ouvrage": 1.0}, {"chaud": 0.3, "charroi": 0.2, "force": 0.2, "metal": 0.15, "lumiere": 0.2, "ambre": 0.35}),
     "porter": Usage("Les chemins", "porter", {"charroi": 1.0, "nage": 1.0, "vol": 1.5, "bete": 0.7}, {"vase": 0.2, "signe": 0.2, "ouvrage": 0.15}),
     "frapper": Usage("Les armes", "se battre", {"elan": 1.0, "piece": 1.0, "siege": 0.8}, {"siege": 0.2, "metal": 0.2, "peau": 0.15, "bete": 0.35, "charroi": 0.25, "nage": 0.2, "accord": 0.3, "signe": 0.15}),
     "proteger": Usage("Les défenses", "se protéger", {"ouvrage": 1.0, "peau": 0.8, "toile": 0.7, "metal": 0.9, "accord": 0.7}, {"peau": 0.2, "metal": 0.2, "elan": 0.25, "siege": 0.2, "signe": 0.2, "flot": 0.25, "accord": 0.25}),
     "echanger": Usage("L'échange", "échanger", {"accord": 1.0, "signe": 0.9}, {"charroi": 0.35, "nage": 0.35, "vase": 0.2, "metal": 0.25, "toile": 0.25, "signe": 0.3}),
-    "retenir": Usage("Le savoir", "se souvenir", {"signe": 1.0}, {"ouvrage": 0.2, "accord": 0.25, "lumiere": 0.3}),
+    "retenir": Usage("Le savoir", "se souvenir", {"signe": 1.0}, {"ouvrage": 0.2, "accord": 0.25, "lumiere": 0.3, "ambre": 0.3}),
     "accorder": Usage("L'accord", "s'accorder", {"accord": 1.0}, {"signe": 0.3, "ouvrage": 0.25, "piece": 0.1}),
-    "croire": Usage("Les croyances", "croire", {"accord": 1.0, "ouvrage": 1.0, "signe": 1.0}, {"ouvrage": 0.3, "metal": 0.3, "bete": 0.3, "chaud": 0.25, "toile": 0.2, "nage": 0.25, "vase": 0.2, "signe": 0.3}),
+    "croire": Usage("Les croyances", "croire", {"accord": 1.0, "ouvrage": 1.0, "signe": 1.0}, {"ouvrage": 0.3, "metal": 0.3, "bete": 0.3, "chaud": 0.25, "toile": 0.2, "nage": 0.25, "vase": 0.2, "signe": 0.3, "ambre": 0.2}),
 }
 
 # CE QUE VALENT LES MATIERES : {propriete: valeur}, et ou on les trouve ("" : partout).
