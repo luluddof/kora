@@ -349,6 +349,41 @@ FACONS = {
     ("engranger", "signe", "sceller"): "Grenier scellé", ("frapper", "accord", "ranger"): "Troupes avec leurs chefs", ("frapper", "accord", "chanter"): "Chants de guerre",
     ("frapper", "accord", "part_due"): "Service de guerre obligatoire", ("frapper", "signe", "feux"): "Signaux de fumée à la guerre",
 }
+FACONS.update({
+    ("croire", "bete", "monter"): "Cavaliers sacrés", ("labourer", "piece", "emmancher"): "Houe à manche", ("labourer", "force", "*bras"): "Labour à bras", ("labourer", "force", "lever"): "Bâton à fouir", ("labourer", "force", "corvee"): "Labour en corvée",
+    ("fouler", "force", "*bras"): "Feutre foulé à bras", ("fouler", "force", "corvee"): "Feutre foulé en corvée", ("batir", "force", "*bras"): "Chantier à bras", ("batir", "force", "lever"): "Chantier aux leviers",
+    ("batir", "force", "corvee"): "Chantier en corvée", ("echanger", "charroi", "aplanir"): "Routes du marché", ("proteger", "flot", "barrer"): "Douves derrière une digue",
+    ("frapper", "signe", "feux"): "Signaux de guerre", ("proteger", "signe", "feux"): "Signaux d'alarme", ("chasser", "signe", "feux"): "Signaux de chasse", ("porter", "signe", "feux"): "Signaux sur les chemins",
+    ("elever", "accord", "donner_betes"): "Bergers payés en bêtes", ("rassembler", "signe", "feux"): "Signaux d'assemblée", ("retenir", "signe", "feux"): "Signaux de loin",
+})
+# LE NOM D'UNE PLACE, dit comme on parle : {(hote, sorte): tournure} ; {Nom} et {nom} : le moyen, au pluriel le plus souvent.
+NOM_PLACE = {
+    ("fumer_terre", "bete"): "Champ fumé par des {nom}", ("chasser", "bete"): "Chasse avec des {nom}", ("parquer", "ouvrage"): "Enclos à {nom}", ("pecher", "nage"): "Pêche sur des {nom}",
+    ("croire", "bete"): "Sacrifice de {nom}", ("greer", "toile"): "Voile en {nom}", ("croire", "ouvrage"): "{Nom} du lieu sacré", ("croire", "toile"): "{Nom} du lieu sacré", ("croire", "chaud"): "{Nom} du lieu sacré",
+    ("secher", "ouvrage"): "{Nom} du séchoir", ("accorder", "ouvrage"): "{Nom} de l'assemblée", ("garder", "ouvrage"): "{Nom} des réserves", ("garder", "chaud"): "{Nom} au fumoir", ("batir", "chaud"): "{Nom} dans la maison",
+    ("fouler", "bete"): "Feutre foulé par des {nom}", ("fouler", "force"): "Feutre roulé par des {nom}", ("batir", "force"): "Chantier avec des {nom}",
+    ("proteger", "elan"): "Défense aux {nom}", ("guetter_ciel", "ouvrage"): "{Nom} face au ciel", ("porter", "ouvrage"): "{Nom} au relais", ("labourer", "piece"): "Houe à {nom}", ("pecher", "piece"): "Harpons à {nom}",
+    ("bouillir", "vase"): "Cuisine en {nom}", ("ecorcher", "piece"): "Peaux raclées aux {nom}", ("vetir", "peau"): "Couvertures de {nom}", ("accorder", "piece"): "{Nom} en cadeau", ("garder_feu", "ouvrage"): "{Nom} du feu gardé",
+    ("charbon", "piece"): "Bois coupé aux {nom}", ("cailler", "vase"): "Fromage dans des {nom}", ("elever", "piece"): "Tonte aux {nom}", ("part_due", "vivres"): "Impôt payé en {nom}", ("monter", "peau"): "Selles de {nom}",
+    ("proteger", "peau"): "Cuirasses de {nom}", ("frapper", "peau"): "Boucliers de {nom}", ("retenir", "ouvrage"): "École à {nom}", ("coque", "piece"): "Pirogue creusée aux {nom}", ("pieux", "piece"): "Pieux taillés aux {nom}",
+    ("feux", "ouvrage"): "Signaux du haut des {nom}", ("echanger", "nage"): "Marchands sur des {nom}", ("echanger", "charroi"): "Marchands avec des {nom}", ("echanger", "toile"): "{Nom} au marché",
+    ("fosse", "piece"): "Fossé creusé aux {nom}", ("monter_eau", "vase"): "Eau montée dans des {nom}", ("enfouir", "vase"): "Fosses à {nom}", ("garder", "vase"): "Vivres dans des {nom}", ("enfouir", "piece"): "Fosses creusées aux {nom}",
+    ("elever", "charroi"): "{Nom} des bergers", ("charpente", "piece"): "Charpente taillée aux {nom}", ("chasser", "fil"): "Pièges à {nom}", ("chasser", "vase"): "{Nom} de cueillette", ("apprivoiser", "fil"): "{Nom} pour attraper les petits",
+}
+# UN METIER FAIT TOUS ENSEMBLE : ce que l'on fait, puis comment on s'entend : « Grande chasse par groupes », « Enseignement autour du feu ».
+ENSEMBLE = {"chasser": "Grande chasse", "cultiver": "Travail des champs", "elever": "Garde des bêtes", "frapper": "Service de guerre", "proteger": "Garde", "retenir": "Enseignement", "dresser": "Levée des pierres"}
+ENTENTE = {
+    "jurer": "sous serment", "chanter": "en chantant", "festoyer": "avec festin", "donner_betes": "payé{e} en bêtes", "rassembler": "en commun", "garder_feu": "autour du feu", "ranger": "par groupes", "part_due": "obligatoire",
+    "peser": "payé{e} en métal", "tirer_sort": "à tour de rôle", "loi": "selon la loi",
+}
+# CE QUE L'ON RETIENT : « Mémoire des dettes », « Compte du gibier », « Registre des offrandes ».
+RETENU = {
+    "chasser": "du gibier", "pecher": "des poissons", "garder": "des réserves", "engranger": "du grain", "frapper": "des guerriers", "proteger": "des gardes", "accorder": "des promesses", "part_due": "de l'impôt",
+    "rassembler": "des réunions", "croire": "des offrandes", "porter": "des chemins", "echanger": "des dettes", "bon_jour": "des saisons",
+}
+TRACE = {"reciter": "Mémoire", "compter": "Compte", "cordelettes": "Cordes à nœuds", "marquer": "Marques", "ecrire": "Registre", "sceller": "Sceaux", "peindre": "Peintures", "mesurer": "Mesures"}
+SELON_LE_CIEL = {"chasser": "Chasse", "pecher": "Pêche", "frapper": "Guerre", "porter": "Marche", "croire": "Prières", "bon_jour": "Semailles", "rassembler": "Réunions", "cultiver": "Champs"}
+assert not {l for l, _q in NOM_PLACE} - set(MOTS) - set(MOTS_USAGES) and not (set(ENTENTE) | set(TRACE)) - set(MOTS)
 # COMMENT ON FAIT, quand le moyen est une entente : « avec un serment » ne se dit pas.
 COMMENT = {
     "jurer": "après avoir prêté serment", "chanter": "en chantant ensemble", "festoyer": "après un festin", "donner_betes": "en se donnant des bêtes", "rassembler": "en se réunissant sur la place",
@@ -932,18 +967,25 @@ def facon(f: Facon, matieres=None) -> str:
     """LE NOM D'UNE FACON, 36 caracteres au plus : « Bœufs attelés à la charrue »."""
     f = _ouvre(f)
     noms, meme = _moyen(f, matieres)
-    mot = FACONS.get((f.hote, f.sorte, f.chaine[-1]))
+    bout = f.chaine[-1]
+    mot = FACONS.get((f.hote, f.sorte, bout))
+    if not mot and f.sorte == "accord" and f.hote in ENSEMBLE and bout in ENTENTE:
+        mot = f"{ENSEMBLE[f.hote]} {ENTENTE[bout]}".replace("{e}", "" if f.hote in ("cultiver", "frapper", "retenir") else "e")
+    if not mot and f.sorte == "signe" and f.hote in RETENU and bout in TRACE:
+        mot = f"{TRACE[bout]} {RETENU[f.hote]}"
+    if not mot and bout == "guetter_ciel" and f.hote in SELON_LE_CIEL:
+        mot = f"{SELON_LE_CIEL[f.hote]} selon le ciel"
     if mot:
-        return mot
+        return mot + ", en mieux" if meme and len(mot) + 10 <= LARGE_FACON else mot
     if f.hote in USAGES:
         lieu = MOTS_USAGES[f.hote][4 if rend(f.chaine) in ("accord", "ouvrage", "metal", "toile", "peau") else 3]
     else:
         lieu = LIEUX.get((f.hote, f.sorte)) or LIEUX.get(f.hote) or "pour " + _dit(MOTS[f.hote].inf, "m", matieres, f.chaine)
-    tour = TOURNURES.get((f.hote, f.sorte), ("", ""))[0] or "{Nom} " + lieu
+    tour = NOM_PLACE.get((f.hote, f.sorte)) or TOURNURES.get((f.hote, f.sorte), ("", ""))[0] or "{Nom} " + lieu
     if meme and len(noms) == 1:
         noms = [(_encore(noms[0][0], noms[0][1], 0), noms[0][1])] + noms
     for nom, g in noms:
-        x = tour.replace("{Nom}", _haut(nom)).replace("{du}", _du(nom, g))
+        x = tour.replace("{Nom}", _haut(nom)).replace("{nom}", nom).replace("{du}", _du(nom, g))
         if len(x) <= LARGE_FACON:
             return x
     x = _haut(noms[-1][0])

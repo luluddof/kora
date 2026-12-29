@@ -282,6 +282,16 @@ PAS_POUR = {"pecher": {"brandon", "contrepoids"}, "croire": {"fosse", "pieux"}, 
             "contrepoids": {"vouter", "briques", "fosse", "terre_crue", "ajuster", "dresser"}, "mesurer": {"fosse"}, "labourer": {"treuil"}, "fosse": {"loi"}}
 # CE QUI NE SERT A CELA QU'AVEC CECI : a la guerre, une bete porte, tire ou se monte.
 SEULEMENT = {("frapper", "bete"): {"monter", "atteler", "bater"}}
+# CE QUI NE REMPLIT PAS CETTE PLACE, s'il est le DERNIER geste (ce que l'on tient a la fin) : on ne gere pas un grenier en lisant le ciel.
+_CIEL_FEU = {"guetter_ciel", "feux"}
+PAS_AU_BOUT = {
+    ("accorder", "piece"): {"tailler", "os_pointe", "emmancher", "denteler", "aiguiser"},  # une belle lame polie s'offre ; un outil, non
+    ("accorder", "signe"): _CIEL_FEU, ("garder", "signe"): _CIEL_FEU, ("engranger", "signe"): _CIEL_FEU, ("part_due", "signe"): _CIEL_FEU, ("echanger", "signe"): _CIEL_FEU,
+    ("proteger", "signe"): {"guetter_ciel"}, ("pecher", "signe"): {"feux"}, ("bon_jour", "signe"): {"feux"}, ("croire", "signe"): {"feux"},
+    ("accorder", "ouvrage"): {"fosse", "pieux"}, ("secher", "ouvrage"): {"fosse", "pieux"}, ("garder_feu", "ouvrage"): {"fosse", "pieux"}, ("feux", "ouvrage"): {"fosse", "tente"},
+    ("parquer", "ouvrage"): {"tente"}, ("guetter_ciel", "ouvrage"): {"tente"}, ("proteger", "flot"): {"monter_eau", "rigole"}, ("part_due", "vivres"): {"bouillir"}, ("fumer_terre", "bete"): {"monter"},
+}
+assert not {h for h, _q in PAS_AU_BOUT} - set(GESTES) - set(USAGES) and not set().union(*PAS_AU_BOUT.values()) - set(GESTES)
 assert not (set(APRES) | set(JAMAIS) | set().union(*PAS_POUR.values(), *SEULEMENT.values())) - set(GESTES)
 assert not set(PAS_POUR) - set(GESTES) - set(USAGES)
 

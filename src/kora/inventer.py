@@ -17,7 +17,7 @@ import zlib
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-from src.kora.gestes import APRES, CONTRE, GESTES, JAMAIS, MATIERES, NU, PAS_POUR, PENCHANTS, SEULEMENT, SOURCES, USAGES, Geste
+from src.kora.gestes import APRES, CONTRE, GESTES, JAMAIS, MATIERES, NU, PAS_AU_BOUT, PAS_POUR, PENCHANTS, SEULEMENT, SOURCES, USAGES, Geste
 
 LONG = 9  # gestes d'une chaine, au plus
 MONTE, OUBLIE = 0.05, 0.010  # par quinzaine : la maitrise suit les mains (vite a la hausse, lentement a la baisse)
@@ -972,7 +972,10 @@ def _pose(s: Savoir, ex: list, usage: str, date: int) -> None:
 
 def _sert(hote: str, q: str, ch: tuple) -> bool:
     """Cette chose peut-elle servir a cela, pour quelqu'un qui lit la ligne ?"""
-    p = set(plat(ch))
+    l = plat(ch)
+    if l[-1] in PAS_AU_BOUT.get((hote, q), _RIEN):
+        return False
+    p = set(l)
     return not p & PAS_POUR.get(hote, _RIEN) and ((hote, q) not in SEULEMENT or bool(p & SEULEMENT[hote, q]))
 
 

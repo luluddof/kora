@@ -128,3 +128,22 @@ def test_une_liste_n_a_jamais_deux_fois_le_meme_nom():
 def test_la_simulation_sans_pygame():
     code = "import sys; import src.kora.noms; sys.exit('pygame' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode == 0
+
+
+def test_les_moyens_se_disent_comme_on_parle():
+    """Une entente, une trace, une bete : « Impôt pour la chasse » ne disait rien (vu en jouant, 2026-12-29)."""
+    m = MATS["fleuve"]
+
+    def nom(hote, sorte, *ch):
+        return noms.facon(iv.Facon(1, hote, sorte, ch, (), quoi=ch[-1]), m)
+    assert nom("chasser", "accord", "voix", "jurer", "part_due") == "Grande chasse obligatoire"
+    assert nom("retenir", "accord", "voix", "garder_feu") == "Enseignement autour du feu"
+    assert nom("cultiver", "accord", "voix", "donner_betes") == "Travail des champs payé en bêtes"
+    assert nom("echanger", "signe", "voix", "reciter") == "Mémoire des dettes"
+    assert nom("pecher", "signe", "voix", "guetter_ciel") == "Pêche selon le ciel"
+
+
+def test_ce_qui_ne_remplit_pas_une_place():
+    """On ne gere pas un grenier en lisant le ciel ; un couteau n'aide pas une assemblee, une belle lame polie s'offre."""
+    assert not iv._sert("engranger", "signe", ("ciel", "guetter_ciel")) and iv._sert("engranger", "signe", ("ciel", "guetter_ciel", "compter"))
+    assert not iv._sert("accorder", "piece", ("*main", "tailler")) and iv._sert("accorder", "piece", ("*main", "tailler", "polir"))
