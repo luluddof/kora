@@ -131,7 +131,7 @@ def _effet_jeu(usage: str, x: float) -> str:
         v = round(100 * (plein ** x - 1))
     else:
         v = round(plein * x)
-        return f"{mot} {v:+d}" if v else ""
+        return f"{mot if abs(v) > 1 else mot.replace('semaines', 'semaine')} {v:+d}" if v else ""
     return f"{mot} {v:+d} %".replace("+", "+").replace("-", "−") if v else ""
 
 

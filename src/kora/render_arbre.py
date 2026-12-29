@@ -113,6 +113,7 @@ def monde(vue, vw: int, vh: int) -> dict:
             lignes[n.n] = (m.id, k)
         rang = sorted(libre)
         ry, rh = rangs[m.id]
+        rh -= 5 if m is vue.metiers[-1] else 0  # la derniere ligne ne touche pas le cadre
         for n in fil:
             places[n.n] = (x_de(n.quand), ry + rh * (rang.index(lignes[n.n][1]) + 0.5) / len(rang))
         for n in (lot[k] for k in m.noeuds if lot[k].genre != "filiere"):
@@ -280,6 +281,46 @@ def montrer(lay: dict, n: int) -> tuple:
     return clamp_cam((cx, cy, z), view, mo)
 
 
+def epingles(lay: dict) -> dict:
+    """UNE BRANCHE DONT LE NOM EST SORTI A GAUCHE le garde au bord de la vue : {l'invention: son rectangle sur la toile}. Rien, s'il n'y a pas la place."""
+    mo, view, (cx, cy, z) = lay["world"], lay["view"], lay["cam"]
+    ox, oy = cx * z, cy * zy(z)
+    if ox < 1:
+        return {}
+    po = _pose(mo, z)
+    po["zx"] = z
+    polices, out = _polices(), {}
+    noms = {n: rc for n, rc in po["noms"].items() if rc[0] + rc[2] > ox and rc[0] < ox + view[2]}
+    libres = [n for n, nd in mo["noeuds"].items() if nd.genre == "filiere" and nd.etat != "abandonnee" and po["points"][n][0] < ox + 3 and noms.get(n, (0,))[0] < ox]
+    for n in sorted(libres, key=lambda n: ({"reine": 0, "vive": 1, "essai": 2}[mo["noeuds"][n].etat], n)):
+        f = polices[mo["noeuds"][n].etat]
+        w, h = f.size(mo["noeuds"][n].nom)[0], f.get_height() - 3
+        y = po["points"][n][1]
+        rc = (ox + 7, y - h / 2, w, h)
+        if y - 9 < oy or y + 9 > oy + view[3] or bout(mo, po, n) < ox + w + 20:
+            continue
+        # Le bout d'un nom deja coupe par le bord, sur cette branche : il cede la place.
+        pris = [o for m, o in noms.items() if m != n and not (o[0] < ox and o[0] + o[2] <= ox + w + 12 and abs(o[1] - rc[1]) < 2)] + list(out.values()) + [(x - r, b - r, 2 * r, 2 * r) for m, (x, b, r) in po["points"].items() if m != n and x + r > ox]
+        if not any(_touche(rc, o, 3) for o in pris):
+            out[n] = rc
+    return out
+
+
+def _rappels(surf, lay, bx: int, by: int) -> None:
+    """Ces noms-la, au bord gauche de la vue."""
+    mo, (vx, vy, _w, _h), (cx, cy, z) = lay["world"], lay["view"], lay["cam"]
+    parts = {m.id: m.part for m in mo["vue"].metiers}
+    coches = _pose(mo, z)["coches"]
+    for n, (x, y, w, h) in epingles(lay).items():
+        nd = mo["noeuds"][n]
+        # Une encoche a demi sous le nom s'efface avec la branche.
+        ici = [a for a, b, _n, _g in coches if abs(b - y - h / 2) < 1 and x <= a <= x + w + 10]
+        fin = round(max([x + w + 6] + [a + 4 for a in ici]) - cx * z) + vx - bx
+        x, y = round(x - cx * z) + vx - bx, round(y - cy * zy(z)) + vy - by
+        pygame.draw.rect(surf, _teinte(parts[nd.metier]), (vx - bx, y - 1, fin - (vx - bx), h + 3))
+        surf.blit(_polices()[nd.etat].render(nd.nom, True, NOM[nd.etat]), (x, y - 1))
+
+
 def _fanion(surf, x: int, y: int, col) -> None:
     """DES GENS NE FONT PLUS QUE CELA (une specialite : un geste neuf, ne pendant la partie) : l'encoche porte un fanion."""
     pygame.draw.polygon(surf, FOND, [(x - 2, y - 9), (x + 11, y - 4), (x - 2, y + 2)])
@@ -308,7 +349,7 @@ def sous(lay: dict, mx: float, my: float) -> int:
         return n
     if (g := coche(lay, mx, my)) is not None:
         return g[0]
-    for n, (a, b, w, h) in po["noms"].items():
+    for n, (a, b, w, h) in [*epingles(lay).items(), *po["noms"].items()]:
         if a <= x <= a + w and b <= y <= b + h:
             return n
     po["zx"] = z
@@ -562,8 +603,10 @@ def _colonnes(surf, lay, vue, vise: str, ox: int, oy: int) -> list:
         if abs(d) >= arbre_lu.MONTE:
             theme._arrow(surf, gx + gw - 17, ty + mini.get_height() // 2 - 3, d > 0, C.braise if d > 0 else C.cendre)
         _ecrit(surf, gras if fort else mini, m.nom, col, gx + 32, ty, gw - 32 - 22 - pw - 8, bulles=bulles)
-        if deux and m.pourquoi:
-            _ecrit(surf, mini, m.pourquoi[0], C.cendre, gx + 32, ty + 17, gw - 40, bulles=bulles)
+        # Ce qui y pousse ; pas ce que le nom du metier vient de dire (« la chasse vous nourrit »).
+        pousse = next((s for s in m.pourquoi if not s.startswith(_petit(m.nom))), "")
+        if deux and pousse:
+            _ecrit(surf, mini, pousse, C.cendre, gx + 32, ty + 17, gw - 40, bulles=bulles)
         mot, val = _effet(m.effet)
         if val:
             vw_ = _ecrit(surf, gras, val, C.bon, dx + 10, ty)
@@ -977,6 +1020,7 @@ def _page(r, state, lay, vue, pick) -> dict:
         toile, (ox, oy) = _toile(r, lay)
         cx, cy, z = lay["cam"]
         surf.blit(toile, (vx - bx, vy - by), area=pygame.Rect(round(cx * z) - ox, round(cy * zy(z)) - oy, vw, vh))
+        _rappels(surf, lay, bx, by)
         if noeud_de(pick) in lay["world"]["noeuds"]:
             # Une invention choisie : son histoire s'allume, le reste s'efface.
             voile = pygame.Surface((vw, vh), pygame.SRCALPHA)
