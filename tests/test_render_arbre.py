@@ -173,9 +173,9 @@ def test_un_nombre_qui_bouge_a_sa_fleche_et_sa_raison(agee, pose, monkeypatch):
     metiers[4] = dataclasses.replace(metiers[4], effet="semaines de réserve +4", sens=1, hier="+2", cause="")
     metiers[2] = dataclasses.replace(metiers[2], effet="", sens=0)
     monkeypatch.setattr(arbre_lu, "lire", lambda *_a, vue=dataclasses.replace(vraie, metiers=metiers): vue)
-    monkeypatch.setattr(render_arbre.theme, "_arrow", lambda _s, x, _y, haut, col: vues.append((x, haut, col)))
+    monkeypatch.setattr(render_arbre.theme, "_arrow", lambda _s, x, y, haut, col: vues.append((x, y, haut, col)))
     _r, lay = pose(agee)
-    droite = [(haut, col) for x, haut, col in vues if x >= lay["droite"][0] - lay["box"][0]]
+    droite = [(haut, col) for x, y, haut, col in vues if x >= lay["droite"][0] - lay["box"][0] and y > 60]  # (la barre du haut a les siennes)
     assert sorted(droite) == [(False, C.mauvais), (True, C.bon)]
     dits = [t for t, *_ in render_arbre.bulle_metier(metiers[8])]
     assert "Au début de l'année : +66 %. Moins de mains y travaillent." in dits[:4]
