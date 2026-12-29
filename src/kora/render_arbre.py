@@ -108,6 +108,7 @@ def monde(vue, vw: int, vh: int) -> dict:
     # LES BRANCHES : chaque facon de faire a sa ligne, pres de celle dont elle sort ; une ligne finie se reprend.
     lignes: dict = {}  # n -> (metier, ligne)
     places: dict = {}
+    porte: dict = {}  # un moyen -> la branche ou il est pose
     coches: list = []  # les generations : [(x, y, l'invention, Refait)]
     for m in vue.metiers:
         libre: dict = {}
@@ -127,6 +128,7 @@ def monde(vue, vw: int, vh: int) -> dict:
             places[n.n] = (x_de(n.quand), ry + rh * (rang.index(lignes[n.n][1]) + 0.5) / len(rang))
         for n in (lot[k] for k in m.noeuds if lot[k].genre != "filiere"):
             h = _porteur(lot, fil, n, n.quand or t0)
+            porte[n.n] = h.n if h is not None else 0
             places[n.n] = (x_de(n.quand), places[h.n][1] if h is not None else ry + rh / 2)
             lignes[n.n] = (m.id, lignes[h.n][1] if h is not None else 0)
         for n in (lot[k] for k in m.noeuds):
@@ -137,7 +139,7 @@ def monde(vue, vw: int, vh: int) -> dict:
     par_ligne = {m.id: rangs[m.id][1] / max(1, len({lignes[n][1] for n in m.noeuds})) for m in vue.metiers}
     hit = {
         "vue": vue, "pour": (vw, vh), "size": (large, vh), "etire": True, "zoom_max": ZOOM_MAX, "rangs": rangs, "places": places, "lignes": lignes,
-        "ecart": par_ligne, "t0": t0, "fin": fin, "x_de": x_de, "jour": jour, "x_jour": x_de(jour), "nodes": {}, "noeuds": lot, "coches": coches,
+        "ecart": par_ligne, "t0": t0, "fin": fin, "x_de": x_de, "jour": jour, "x_jour": x_de(jour), "nodes": {}, "noeuds": lot, "coches": coches, "porte": porte,
     }
     _GARDE["monde"] = hit
     return hit
@@ -172,29 +174,30 @@ def _touche(a, b, air: float = 0.0) -> bool:
     return a[0] < b[0] + b[2] + air and b[0] < a[0] + a[2] + air and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
 
 
-def _plus_loin(w: int, r: float, h: int, x: float, y: float, fin: float, rang: tuple, pris: list) -> tuple | None:
-    """LA FACON PRINCIPALE SE NOMME AVANT TOUT LE RESTE : s'il n'y a pas de place a cote de son point, juste avant lui, un peu plus haut ou plus
-    bas ; sinon plus loin sur sa branche, dans un vide (et loin des losanges, pour ne pas se lire comme leur nom). None : nulle part."""
-    ry, rh = rang
-    if h > rh - 1:
-        return None
-    hauteurs = [min(max(ly, ry + 1), ry + rh - h - 1) for ly in (y - h / 2, y + r + 2, y - r - h - 2)]
-    for ly in hauteurs:
-        avant = (x - r - 5 - w, ly, w, h)
-        if avant[0] >= 2 and not any(_touche(avant, o, 3) for o in pris):
-            return avant
-    for vide in (26, 8):
-        for ly in hauteurs:
-            lx = x + r + 4
-            while lx + w <= fin:
-                gene = max((o[0] + o[2] for o in pris if _touche((lx, ly, w, h), o, vide)), default=None)
-                if gene is None:
-                    return (lx, ly, w, h)
-                lx = max(lx + 1, gene + vide)
+def _autour(x: float, y: float, r: float, w: int, h: int) -> tuple:
+    """LES PLACES D'UN NOM QUI TOUCHE SON POINT (le joueur neuf, 2026-12-29 : « des noms poses loin de leur point ») : apres lui, au-dessus,
+    au-dessous, puis avant lui."""
+    return ((x + r + 4, y - h / 2), (x - 3, y - r - h), (x - 3, y + r + 1), (x - r - 4 - w, y - h / 2), (x + 3 - w, y - r - h), (x + 3 - w, y + r + 1))
+
+
+def _plus_loin(w: int, r: float, h: int, x: float, y: float, fin: float, rang: tuple, gene) -> tuple | None:
+    """LA FACON PRINCIPALE SE NOMME AVANT TOUT LE RESTE : s'il n'y a pas de place a cote de son point, plus loin SUR SA BRANCHE (c'est elle qui
+    la relie a son nom), dans un vide. None : nulle part. gene(rc, vide) : le bout droit de ce qui prend la place, ou None."""
+    ly = min(max(y - h / 2, rang[0] + 1), rang[0] + rang[1] - h - 1)
+    for vide in (18, 6) if h <= rang[1] - 1 and abs(ly + h / 2 - y) <= 4 else ():
+        lx = x + r + 4
+        while lx + w <= fin:
+            bout_ = gene((lx, ly, w, h), vide)
+            if bout_ is None:
+                return (lx, ly, w, h)
+            lx = max(lx + 1, bout_ + vide)
     return None
 
 
 _TROP = {"abandonnee": (1, 2, 3, 4, 5), "essai": (1, 2, 4, 5)}  # les noms de ce qui compte peu : a leur droite, ou au survol (de pres, partout)
+
+
+MUET = 2.0  # un point sans nom : un grain sur sa branche, pour que l'on voie d'abord ce qui se lit
 
 
 PRES = 1.5  # le zoom d'ou se voient les petites choses (les moyens que l'on a laisses, les generations d'une branche morte)
@@ -245,16 +248,41 @@ def _pose(mo: dict, z: float) -> dict:
     metiers: list = []  # les metiers qui naissent, nommes : [(rectangle, mot, l'invention)]
     polices = _polices()
     w_max = mo["size"][0] * kx
+    muet, muets = MUET * min(1.35, zy(z) ** 0.4), set()  # les points sans nom, a ce zoom
     # Les encoches des generations : apres le depart de leur branche, avant aujourd'hui.
     coches = [(min(max(x * kx, points[h][0] + points[h][2] + 4), bord), y * ky, n, g) for x, y, n, h, g in mo["coches"] if z >= PRES or lot[n].etat != "abandonnee"]
     for m in vue.metiers:
         ry, rh = (v * ky for v in mo["rangs"][m.id])
         rh -= PIED * (m is vue.metiers[-1])
-        pris = [(points[n][0] - points[n][2] - 1, points[n][1] - points[n][2] - 1, 2 * points[n][2] + 2, 2 * points[n][2] + 2) for n in m.noeuds if not _cache(lot[n], z)]
-        pris += [(x - 2, y - 17, 15, 23) if g.trait == MAITRES else (x - 2, y - 5, 5, 11) for x, y, n, g in coches if lot[n].metier == m.id]
+        # TOUT POINT EST D'ABORD UN GRAIN ; il ne prend sa taille que s'il a trouve la place de son nom (la facon principale, toujours).
+        grands = {n for n in m.noeuds if lot[n].etat == "reine" and lot[n].genre == "filiere"}
         # Un point au bord de la rangee voisine deborde un peu ici.
-        pris += [(px - r, py - r, 2 * r, 2 * r) for n, (px, py, r) in points.items() if lot[n].metier != m.id and ry < py + r and py - r < ry + rh and not _cache(lot[n], z)]
-        lignes_y = sorted({points[n][1] for n in m.noeuds if lot[n].genre == "filiere"})
+        voisins = [(px - r, py - r, 2 * r, 2 * r) for n, (px, py, r) in points.items() if lot[n].metier != m.id and ry < py + r and py - r < ry + rh and not _cache(lot[n], z)]
+        ici = [n for n in m.noeuds if not _cache(lot[n], z)]
+        encoches = [((x - 2, y - 17, 15, 23) if g.trait == MAITRES else (x - 2, y - 5, 5, 11), g) for x, y, n, g in coches if lot[n].metier == m.id]
+        lignes_y = [(points[n][1], points[n][0], (mo["x_de"](lot[n].fin) if lot[n].fin else mo["x_jour"]) * kx) for n in m.noeuds if lot[n].genre == "filiere"]
+        ecrits: list = []
+
+        def rond(n: int) -> tuple:
+            px, py, r = points[n]
+            r = r + 1 if n in grands else muet + 1
+            return (px - r, py - r, 2 * r, 2 * r)
+
+        def genent(rc, n: int, vide: float = 3.0, reine: bool = False):
+            """Le bout droit de ce qui prend cette place (None : elle est libre). Un point nomme juste avant ce nom le prendrait pour le sien."""
+            out = [o[0] + o[2] for o in ecrits + voisins if _touche(rc, o, max(vide, 4.0))]
+            for k in ici:
+                o = rond(k)
+                if k != n and _touche(rc, o, max(vide, 11.0) if k in grands and o[0] < rc[0] else vide):
+                    out.append(o[0] + o[2])
+            # De loin, le nom de la facon principale passe sur les petites encoches ; jamais sur un metier qui nait.
+            out += [o[0] + o[2] for o, g in encoches if (g.trait == MAITRES or not reine) and _touche(rc, o, min(vide, 3.0))]
+            return max(out, default=None)
+
+        def barre(rc, y: float) -> bool:
+            """Ce nom serait a cheval sur une autre branche."""
+            return any(rc[1] + 1 < b < rc[1] + rc[3] - 1 and abs(b - y) > 1 and x0 < rc[0] + rc[2] and rc[0] < x1 for b, x0, x1 in lignes_y)
+
         force = {"reine": 3000, "vive": 2000, "essai": 1000, "abandonnee": 0}
         rang = sorted(m.noeuds, key=lambda n: (-force[lot[n].etat] - 400 * (lot[n].genre == "filiere") - min(399, _apport(vue, lot[n])), -n))
         reste = _combien(z)
@@ -262,22 +290,27 @@ def _pose(mo: dict, z: float) -> dict:
             nd, (x, y, r) = lot[n], points[n]
             if nd.genre != "filiere" and (nd.etat == "abandonnee" or reste <= 0):
                 continue
-            f = polices[nd.etat]
+            f, reine = polices[nd.etat], n in grands
             w, h = f.size(nd.nom)[0], f.get_height() - 3
+            if h > rh - 1 or any(_touche((x - r, y - r, 2 * r + 7, 2 * r), o, 2) for o in ecrits):
+                continue  # a sa taille, il toucherait un nom deja ecrit
             choix = []
-            for k, (lx, ly) in enumerate(((x + r + 4, y - h / 2), (x + r + 1, y - r - h - 2), (x + r + 1, y + r + 2), (x - r - 4 - w, y - h / 2), (x - r - 1 - w, y - r - h - 2), (x - r - 1 - w, y + r + 2))):
+            for k, (lx, ly) in enumerate(_autour(x, y, r, w, h)):
                 ly = min(max(ly, ry + 1), ry + rh - h - 1)
                 rc = (lx, ly, w, h)
-                if (z < PRES and k in _TROP.get(nd.etat, ())) or h > rh - 1 or lx < 2 or lx + w > w_max - 2 or any(_touche(rc, o, 3) for o in pris):
+                if (z < PRES and k in _TROP.get(nd.etat, ())) or lx < 2 or lx + w > w_max - 2 or _touche(rc, (x - r, y - r, 2 * r, 2 * r)) or genent(rc, n, reine=reine) is not None:
                     continue
-                barre = sum(1 for ly_ in lignes_y if rc[1] + 2 < ly_ < rc[1] + h - 2 and abs(ly_ - y) > 1)
-                choix.append((2 * barre + 0.5 * k + (3 if k >= 3 else 0), k, rc))
-            if not choix and nd.etat == "reine" and (loin := _plus_loin(w, r, h, x, y, w_max - 2, (ry, rh), pris)):
+                if (croise := barre(rc, y)) and not reine:
+                    continue
+                choix.append((9 * croise + 0.5 * k + (3 if k >= 3 else 0), k, rc))
+            if not choix and reine and (loin := _plus_loin(w, r, h, x, y, w_max - 2, (ry, rh), lambda rc, vide: genent(rc, n, vide, True))):
                 choix.append((0, 0, loin))
             if choix:
                 noms[n] = min(choix)[2]
-                pris.append(noms[n])
+                ecrits.append(noms[n])
+                grands.add(n)
                 reste -= nd.genre != "filiere"
+        muets |= {n for n in m.noeuds if n not in grands}
         # Un metier qui nait dit son nom s'il reste de la place (les derniers nes d'abord) ; sinon, au survol de son fanion.
         f, reste = polices["vive"], 1 if z < 1.3 else 99
         for x, y, n, g in sorted((e for e in coches if e[3].trait == MAITRES and lot[e[2]].metier == m.id and lot[e[2]].etat != "abandonnee"), key=lambda e: -e[0]):
@@ -285,14 +318,17 @@ def _pose(mo: dict, z: float) -> dict:
             w, h = f.size(mot)[0], f.get_height() - 3
             for lx, ly in ((x + 14, y - h - 3), (x + 3, y + 6), (x - 5 - w, y - h - 3)) if reste else ():
                 rc = (lx, ly, w, h)
-                if ry + 1 <= ly <= ry + rh - h - 1 and 2 <= lx <= w_max - 2 - w and not any(_touche(rc, o, 3) for o in pris):
+                if ry + 1 <= ly <= ry + rh - h - 1 and 2 <= lx <= w_max - 2 - w and genent(rc, 0) is None and not barre(rc, y):
                     metiers.append((rc, mot, n))
                     reste -= 1
-                    pris.append(rc)
+                    ecrits.append(rc)
                     break
     if len(garde) > 12:
         garde.clear()
-    hit = garde[z] = {"points": {n: tuple(p) for n, p in points.items()}, "noms": noms, "metiers": metiers, "coches": coches, "taille": (w_max, mo["size"][1] * ky)}
+    # Une petite encoche sous le nom de la facon principale s'efface avec sa branche.
+    coches = [e for e in coches if e[3].trait == MAITRES or not any(_touche((e[0] - 2, e[1] - 5, 5, 11), rc) for n, rc in noms.items() if lot[n].metier == lot[e[2]].metier)]
+    pleins = {n: p[2] for n, p in points.items()}
+    hit = garde[z] = {"points": {n: (x, y, min(r, muet) if n in muets else r) for n, (x, y, r) in points.items()}, "pleins": pleins, "muets": muets, "noms": noms, "metiers": metiers, "coches": coches, "taille": (w_max, mo["size"][1] * ky)}
     return hit
 
 
@@ -385,11 +421,12 @@ def epingles(lay: dict) -> dict:
         f = polices[mo["noeuds"][n].etat]
         w, h = f.size(mo["noeuds"][n].nom)[0], f.get_height() - 3
         y = po["points"][n][1]
-        rc = (ox + 7, y - h / 2, w, h)
+        ry, rh = (v * zy(z) for v in mo["rangs"][mo["noeuds"][n].metier])
+        rc = (ox + 7, min(max(y - h / 2, ry + 1), ry + rh - h - 1), w, h)  # dans sa rangee, sur sa branche
         if y - 9 < oy or y + 9 > oy + view[3] or bout(mo, po, n) < ox + w + 20:
             continue
         # Le bout d'un nom deja coupe par le bord, sur cette branche : il cede la place.
-        pris = [o for m, o in noms.items() if m != n and not (o[0] < ox and o[0] + o[2] <= ox + w + 12 and abs(o[1] - rc[1]) < 2)] + list(out.values()) + [(x - r, b - r, 2 * r, 2 * r) for m, (x, b, r) in po["points"].items() if m != n and x + r > ox and not _cache(mo["noeuds"][m], z)]
+        pris = [o for m, o in noms.items() if m != n and not (o[0] < ox and o[0] + o[2] <= ox + w + 12 and abs(o[1] + h / 2 - y) < 6)] + list(out.values()) + [(x - r - 2, b - r - 1, 2 * r + 4, 2 * r + 2) for m, (x, b, r) in po["points"].items() if m != n and x + r > ox and not _cache(mo["noeuds"][m], z)]
         if not any(_touche(rc, o, 3) for o in pris):
             out[n] = rc
     return out
@@ -399,15 +436,29 @@ def _rappels(surf, lay, bx: int, by: int) -> None:
     """Ces noms-la, au bord gauche de la vue."""
     mo, (vx, vy, _w, _h), (cx, cy, z) = lay["world"], lay["view"], lay["cam"]
     parts = {m.id: m.part for m in mo["vue"].metiers}
-    coches = _pose(mo, z)["coches"]
+    po = _pose(mo, z)
+    coches, polices = po["coches"], _polices()
+    # LE BOUT D'UN NOM COUPE PAR LE BORD (« ufs ») ne dit rien : il s'efface, sa branche passe.
+    for n, (x, y, w, h) in [*po["noms"].items(), *((n, rc) for rc, _mot, n in po["metiers"])]:
+        if x < cx * z - 1 and x + w > cx * z:
+            nd, haut = mo["noeuds"][n], round(y - cy * zy(z)) + vy - by
+            fin = round(x + w - cx * z) + vx - bx + 3
+            pygame.draw.rect(surf, _teinte(parts[nd.metier]), (vx - bx, haut, fin - (vx - bx), h + 1))
+            b = mo["noeuds"].get(mo["porte"].get(n, n))
+            yb = po["points"][n][1]
+            if b is not None and y < yb < y + h:
+                po["zx"] = z
+                x1 = min(fin, round(bout(mo, po, b.n) - cx * z) + vx - bx)
+                if x1 > vx - bx:
+                    pygame.draw.line(surf, TRAIT[b.etat], (vx - bx, round(yb - cy * zy(z)) + vy - by), (x1, round(yb - cy * zy(z)) + vy - by), _epais(b, z))
     for n, (x, y, w, h) in epingles(lay).items():
         nd = mo["noeuds"][n]
         # Une encoche a demi sous le nom s'efface avec la branche.
-        ici = [a for a, b, _n, _g in coches if abs(b - y - h / 2) < 1 and x <= a <= x + w + 10]
+        ici = [a for a, b, _n, _g in coches if abs(b - po["points"][n][1]) < 1 and x <= a <= x + w + 10]
         fin = round(max([x + w + 6] + [a + 4 for a in ici]) - cx * z) + vx - bx
         x, y = round(x - cx * z) + vx - bx, round(y - cy * zy(z)) + vy - by
-        pygame.draw.rect(surf, _teinte(parts[nd.metier]), (vx - bx, y - 1, fin - (vx - bx), h + 3))
-        surf.blit(_polices()[nd.etat].render(nd.nom, True, NOM[nd.etat]), (x, y - 1))
+        pygame.draw.rect(surf, _teinte(parts[nd.metier]), (vx - bx, y + 1, fin - (vx - bx), h))
+        surf.blit(polices[nd.etat].render(nd.nom, True, NOM[nd.etat]), (x, y - 1))
 
 
 def _fanion(surf, x: int, y: int, col) -> None:
@@ -530,9 +581,22 @@ def _emprunt(mo, po, nd):
     return _bezier((a, sy), (a + 2, sy + 0.5 * (y - sy)), (x - 4, y - haut * min(40, 0.4 * abs(y - sy))), (x, y - haut * r), 22)
 
 
-def _noeud(surf, nd, x: float, y: float, r: float, fond, vif: bool = False) -> None:
-    """Rond : une nouvelle facon de faire. Losange : un nouveau moyen. Plein : on s'en sert ; creux : abandonne."""
+def _noeud(surf, nd, x: float, y: float, r: float, fond, vif: bool = False, muet: bool = False) -> None:
+    """Rond : une nouvelle facon de faire. Losange : un nouveau moyen. Plein : on s'en sert ; creux : abandonne. muet : sans nom, un grain."""
     x, y, col = int(round(x)), int(round(y)), TRAIT[nd.etat] if not vif else C.os
+    if muet:
+        ri, mort = max(2, int(round(r))), nd.etat == "abandonnee"
+        col = _lerp(fond, C.os, 0.3 if mort else 0.72)
+        if nd.genre == "filiere":
+            pygame.gfxdraw.filled_circle(surf, x, y, ri + 1, fond)
+            pygame.gfxdraw.aacircle(surf, x, y, ri, col)
+            if not mort:
+                pygame.gfxdraw.filled_circle(surf, x, y, ri, col)
+            return
+        p = [(x, y - ri - 1), (x + ri + 1, y), (x, y + ri + 1), (x - ri - 1, y)]
+        pygame.gfxdraw.aapolygon(surf, p, fond)
+        (pygame.gfxdraw.aapolygon if mort else pygame.gfxdraw.filled_polygon)(surf, [(x, y - ri), (x + ri, y), (x, y + ri), (x - ri, y)], col)
+        return
     ri = max(2, int(round(r)))
     if nd.genre == "filiere":
         pygame.gfxdraw.filled_circle(surf, x, y, ri + 1, fond)
@@ -653,7 +717,7 @@ def _peindre(surf, mo, po, z: float, coin) -> None:
         if _cache(nd, z):
             continue
         if -12 < x < sw + 12 and -12 < y < sh + 12:
-            _noeud(surf, nd, x, y, r, fonds[nd.metier])
+            _noeud(surf, nd, x, y, r, fonds[nd.metier], muet=nd.n in po["muets"])
 
 
 def annees(mo, z: float) -> list:
@@ -1291,8 +1355,7 @@ def _allume(screen, lay, n: int, fort: bool, ex: int = 0, ey: int = 0) -> None:
         efface(rc)
         screen.blit(f.render(mot, True, col), (round(rc[0] + dx), round(rc[1] + dy) - 1))
     for k, col in reversed(lies + [(n, C.os)]):
-        x, y, r = pts[k]
-        x, y = round(x + dx), round(y + dy)
+        x, y, r = round(pts[k][0] + dx), round(pts[k][1] + dy), po["pleins"][k]
         nd = lot[k]
         _noeud(screen, nd, x, y, r + (1 if k == n else 0), _teinte(next(m.part for m in mo["vue"].metiers if m.id == nd.metier)), vif=k == n)
         ri = int(r) + (7 if k == n else 5)
@@ -1311,7 +1374,8 @@ def _noms_allumes(mo, po, qui: list, droite: int, traits: list) -> list:
     allume ne passe. Rend [(le mot, la police, la couleur, sa place, son ancienne place ou None)]."""
     out: list = []
     lot, pts, polices = mo["noeuds"], po["points"], _polices()
-    pris = [(pts[k][0] - pts[k][2] - 6, pts[k][1] - pts[k][2] - 6, 2 * pts[k][2] + 12, 2 * pts[k][2] + 12) for k in qui]
+    pts = {k: (pts[k][0], pts[k][1], po["pleins"][k]) for k in qui}
+    pris = [(x - r - 6, y - r - 6, 2 * r + 12, 2 * r + 12) for x, y, r in pts.values()]
     for i, k in enumerate(qui):
         nd, (x, y, r) = lot[k], pts[k]
         f = theme.font("mini_gras") if i == 0 else polices["vive"]
