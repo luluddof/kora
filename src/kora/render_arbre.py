@@ -437,6 +437,7 @@ def epingles(lay: dict) -> dict:
     polices, out = _polices(), {}
     noms = {n: rc for n, rc in po["noms"].items() if ox - 1 <= rc[0] < ox + view[2]}  # un nom coupe par le bord s'efface (_rappels)
     fanions = sorted((a, b) for a, b, _n, g in po["coches"] if g.trait == MAITRES and ox - 14 < a < ox + 400)
+    pris = [*noms.items(), *((m, (x - r - 2, b - r - 1, 2 * r + 4, 2 * r + 2)) for m, (x, b, r) in po["points"].items() if ox < x + r and x - r < ox + 420 and m not in po["caches"])]
     libres = [n for n, nd in mo["noeuds"].items() if nd.genre == "filiere" and n not in po["caches"] and po["points"][n][0] < ox + 3 and n not in noms]
     for n in sorted(libres, key=lambda n: ({"reine": 0, "vive": 1, "essai": 2, "abandonnee": 3}[mo["noeuds"][n].etat], n)):
         f = polices[mo["noeuds"][n].etat]
@@ -450,32 +451,30 @@ def epingles(lay: dict) -> dict:
                 gx = a + 19
         if y - 9 < oy or y + 9 > oy + view[3] or bout(mo, po, n) < gx + w + 13:
             continue
-        pris = [o for m, o in noms.items() if m != n] + list(out.values()) + [(x - r - 2, b - r - 1, 2 * r + 4, 2 * r + 2) for m, (x, b, r) in po["points"].items() if m != n and m not in po["caches"] and x + r > ox and not _cache(mo["noeuds"][m], z)]
         for dy in (0, -3, 3):  # serre entre deux rangees, il glisse un peu ; toujours sur sa branche
             la = (gx, min(max(gy + dy, ry + 1), ry + rh - h - 1), w, h)
-            if not any(_touche(la, o, 3) for o in pris):
+            if not any(m != n and _touche(la, o, 3) for m, o in pris):
                 out[n] = la
+                pris.append((n, la))
                 break
     return out
 
 
-def _rappels(surf, lay, bx: int, by: int) -> None:
+def _rappels(r, surf, lay, bx: int, by: int) -> None:
     """Ces noms-la, au bord gauche de la vue."""
     mo, (vx, vy, _vw, vh), (cx, cy, z) = lay["world"], lay["view"], lay["cam"]
     parts = {m.id: m.part for m in mo["vue"].metiers}
     po = _pose(mo, z)
     coches, polices = po["coches"], _polices()
-    # LE BOUT D'UN NOM COUPE PAR LE BORD (« ufs ») ne dit rien : a sa place, l'arbre repeint sans lui.
+    # LE BOUT D'UN NOM COUPE PAR LE BORD (« ufs ») ne dit rien : a sa place, l'arbre sans les noms.
     ox, oy = round(cx * z), round(cy * zy(z))
-    coupes = [(0, y - oy - 1, x + w + 4 - ox, h + 3) for x, y, w, h in (*po["noms"].values(), *(rc for rc, _mot, _n in po["metiers"])) if x < cx * z - 1 and x + w + 2 > cx * z]
+    coupes = [(y - oy - 1, x + w + 4 - ox, h + 3) for x, y, w, h in (*po["noms"].values(), *(rc for rc, _mot, _n in po["metiers"])) if x < cx * z - 1 and x + w + 2 > cx * z]
     if coupes:
-        po["zx"] = z
-        bande = pygame.Surface((math.ceil(max(w for _x, _y, w, _h in coupes)), vh), 0, surf)
-        _peindre(bande, mo, po, z, (ox, oy), cx * z - 1)
-        for x, y, w, h in coupes:
+        nue, (tx, ty) = _toile(r, lay, "nue")
+        for y, w, h in coupes:
             haut, bas = max(0, math.floor(y)), min(vh, math.ceil(y + h))
             if bas > haut:
-                surf.blit(bande, (vx - bx, vy - by + haut), area=(0, haut, math.ceil(w), bas - haut))
+                surf.blit(nue, (vx - bx, vy - by + haut), area=(ox - tx, oy - ty + haut, math.ceil(w), bas - haut))
     for n, (x, y, w, h) in epingles(lay).items():
         nd = mo["noeuds"][n]
         # Une encoche a demi sous le nom s'efface avec la branche.
@@ -652,11 +651,12 @@ def _teinte(part: float) -> tuple:
     return _lerp(FOND, VIF, min(1.0, part / 0.28))
 
 
-def _toile(r, lay) -> tuple:
-    """L'arbre peint (la vue et une marge autour : on la glisse sans le repeindre) ; rend (surface, son coin sur la toile, en pixels)."""
+def _toile(r, lay, cle: str = "toile") -> tuple:
+    """L'arbre peint (la vue et une marge autour : on la glisse sans le repeindre) ; rend (surface, son coin sur la toile, en pixels).
+    cle « nue » : le meme, sans aucun nom (_rappels)."""
     mo, (cx, cy, z), view = lay["world"], lay["cam"], lay["view"]
     ox, oy = cx * z, cy * zy(z)
-    hit = _GARDE.get("toile")
+    hit = _GARDE.get(cle)
     if hit is not None and hit["cle"] == (z, view[2], view[3]) and hit["monde"] is mo:
         sx, sy = hit["coin"]
         sw, sh = hit["surf"].get_size()
@@ -669,13 +669,13 @@ def _toile(r, lay) -> tuple:
     size = (view[2] + 2 * mx, view[3] + 2 * my)
     surf = hit["surf"] if hit is not None and hit["surf"].get_size() == size else pygame.Surface(size, 0, r.screen)
     coin = (math.floor(ox) - mx, math.floor(oy) - my)
-    _peindre(surf, mo, po, z, coin)
-    _GARDE["toile"] = {"cle": (z, view[2], view[3]), "monde": mo, "surf": surf, "coin": coin}
+    _peindre(surf, mo, po, z, coin, cle != "nue")
+    _GARDE[cle] = {"cle": (z, view[2], view[3]), "monde": mo, "surf": surf, "coin": coin}
     return surf, coin
 
 
-def _peindre(surf, mo, po, z: float, coin, bord: float = -1.0) -> None:
-    """L'arbre, a partir de ce coin de la toile. bord : sans les noms qui commencent avant (_rappels)."""
+def _peindre(surf, mo, po, z: float, coin, nommer: bool = True) -> None:
+    """L'arbre, a partir de ce coin de la toile."""
     vue, lot = mo["vue"], mo["noeuds"]
     sw, sh = surf.get_size()
     dx, dy = -coin[0], -coin[1]
@@ -734,15 +734,15 @@ def _peindre(surf, mo, po, z: float, coin, bord: float = -1.0) -> None:
             pygame.draw.line(surf, _lerp(col, C.mauvais, 0.5), (a - 3, b - 3), (a + 3, b + 3), 1)
             pygame.draw.line(surf, _lerp(col, C.mauvais, 0.5), (a - 3, b + 3), (a + 3, b - 3), 1)
     polices = _polices()
-    for n, (x, y, w, h) in po["noms"].items():
+    for n, (x, y, w, h) in po["noms"].items() if nommer else ():
         nd = lot[n]
-        if x < bord or x + dx + w < 0 or x + dx > sw or y + dy + h < 0 or y + dy > sh:
+        if x + dx + w < 0 or x + dx > sw or y + dy + h < 0 or y + dy > sh:
             continue
         gauche, droite = (6, 2) if x > po["points"][n][0] else (2, 6)  # la branche s'ouvre jusqu'au point
         pygame.draw.rect(surf, fonds[nd.metier], (round(x + dx) - gauche, round(y + dy) + 1, w + gauche + droite, h - 1))
         _nom(surf, polices[nd.etat], nd.nom, NOM[nd.etat], x + dx, y + dy)
-    for (x, y, w, h), mot, n in po["metiers"]:
-        if x >= bord and x + dx + w >= 0 and x + dx <= sw and y + dy + h >= 0 and y + dy <= sh:
+    for (x, y, w, h), mot, n in po["metiers"] if nommer else ():
+        if x + dx + w >= 0 and x + dx <= sw and y + dy + h >= 0 and y + dy <= sh:
             pygame.draw.rect(surf, fonds[lot[n].metier], (round(x + dx) - 2, round(y + dy) + 1, w + 4, h - 1))
             _nom(surf, polices["vive"], mot, _lerp(C.lin, C.braise, 0.45), x + dx, y + dy)
     for x, y, n, _g in po["coches"]:
@@ -752,7 +752,7 @@ def _peindre(surf, mo, po, z: float, coin, bord: float = -1.0) -> None:
         pygame.draw.line(surf, FOND, (x - 1, y - h), (x - 1, y + h))
         pygame.draw.line(surf, col, (x, y - h), (x, y + h), 2)
         if _g.trait == MAITRES:
-            _fanion(surf, x, y - h, col)
+            _fanion(surf, x, max(y - h, round(dy) + 12), col)  # tout en haut de l'arbre, il descend au lieu d'etre coupe
     for nd in ordre:
         x, y, r = pos[nd.n]
         if nd.n in po["caches"]:
@@ -1309,7 +1309,7 @@ def _page(r, state, lay, vue, pick) -> dict:
         toile, (ox, oy) = _toile(r, lay)
         cx, cy, z = lay["cam"]
         surf.blit(toile, (vx - bx, vy - by), area=pygame.Rect(round(cx * z) - ox, round(cy * zy(z)) - oy, vw, vh))
-        _rappels(surf, lay, bx, by)
+        _rappels(r, surf, lay, bx, by)
         if noeud_de(pick) in lay["world"]["noeuds"]:
             # Une invention choisie : son histoire s'allume, le reste s'efface.
             voile = pygame.Surface((vw, vh), pygame.SRCALPHA)
