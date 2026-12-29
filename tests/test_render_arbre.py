@@ -1,5 +1,6 @@
 """L'ecran Savoirs quand l'arbre pousse tout seul (src/kora/render_arbre.py) : il se lit a tous les ages, chaque invention se clique,
 aucun texte n'en couvre un autre, son seul ordre est « encourager », et l'ancien ecran reste quand l'arbre est eteint."""
+import dataclasses
 import os
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -11,6 +12,7 @@ from src.kora import app, arbre, arbre_lu, commands, fenetres, learning, objecti
 from src.kora.gestes import USAGES
 from src.kora.layout import side_hit
 from src.kora.render import Renderer
+from src.kora.theme import C
 
 pytestmark = pytest.mark.planete_simple
 
@@ -136,6 +138,49 @@ def test_la_facon_principale_a_toujours_un_nom(agee, pose):
     vue, noms = lay["world"]["vue"], render_arbre._pose(lay["world"], 1.0)["noms"]
     for nd in vue.noeuds.values():
         assert nd.etat != "reine" or nd.genre != "filiere" or nd.n in noms, (nd.metier, nd.nom)
+
+
+@pytest.mark.parametrize("taille", [(1536, 864), (1280, 720)], ids=lambda t: f"{t[0]}x{t[1]}")
+def test_un_nom_touche_son_point_et_un_point_sans_nom_est_un_grain(agee, pose, taille):
+    """Le joueur neuf (2026-12-29) : « beaucoup de points sans nom, noms poses loin de leur point ou a cheval sur deux lignes »."""
+    _r, lay = pose(agee, taille)
+    mo = lay["world"]
+    po, lot = render_arbre._pose(mo, 1.0), mo["noeuds"]
+    po["zx"] = 1.0
+    nommes = [po["points"][n][2] for n in po["noms"]]
+    for n, (x, y, r) in po["points"].items():
+        if render_arbre._cache(lot[n], 1.0):
+            continue
+        reine = lot[n].etat == "reine" and lot[n].genre == "filiere"
+        assert (n in po["muets"]) == (n not in po["noms"] and not reine)
+        if n in po["muets"]:
+            assert r < min(nommes), "un point sans nom est plus petit que tout point nomme"
+        elif n in po["noms"]:
+            a, b, w, h = po["noms"][n]
+            loin = max(a - x, x - a - w, 0, max(b - y, y - b - h, 0)) - r
+            assert loin <= 6 or reine and b < y < b + h, (lot[n].nom, loin)  # loin de son point : la facon principale seulement, sur sa branche
+            for o in lot.values():
+                yo = po["points"][o.n][1]
+                if not reine and o.genre == "filiere" and abs(yo - y) > 1 and po["points"][o.n][0] < a + w and a < render_arbre.bout(mo, po, o.n):
+                    assert not b + 1 < yo < b + h - 1, (lot[n].nom, "a cheval sur", o.nom)
+
+
+def test_un_nombre_qui_bouge_a_sa_fleche_et_sa_raison(agee, pose, monkeypatch):
+    """« Mes nombres baissent sans un mot » : une fleche a cote du nombre (rouge si c'est moins bien), la valeur d'avant et la cause au survol."""
+    vraie, vues = arbre_lu.lire(agee, 1), []
+    metiers = [dataclasses.replace(m, sens=0) for m in vraie.metiers]
+    metiers[8] = dataclasses.replace(metiers[8], effet="force au combat +47 %", sens=-1, hier="+66 %", cause="moins de mains y travaillent")
+    metiers[4] = dataclasses.replace(metiers[4], effet="semaines de réserve +4", sens=1, hier="+2", cause="")
+    metiers[2] = dataclasses.replace(metiers[2], effet="", sens=0)
+    monkeypatch.setattr(arbre_lu, "lire", lambda *_a, vue=dataclasses.replace(vraie, metiers=metiers): vue)
+    monkeypatch.setattr(render_arbre.theme, "_arrow", lambda _s, x, _y, haut, col: vues.append((x, haut, col)))
+    _r, lay = pose(agee)
+    droite = [(haut, col) for x, haut, col in vues if x >= lay["droite"][0] - lay["box"][0]]
+    assert sorted(droite) == [(False, C.mauvais), (True, C.bon)]
+    dits = [t for t, *_ in render_arbre.bulle_metier(metiers[8])]
+    assert "Au début de l'année : +66 %. Moins de mains y travaillent." in dits[:4]
+    assert "Au début de l'année : +2." in [t for t, *_ in render_arbre.bulle_metier(metiers[4])]
+    assert "Ce métier ne dépasse pas encore ce que tout le monde sait faire." in [t for t, *_ in render_arbre.bulle_metier(metiers[2])]
 
 
 def test_le_compte_du_titre_est_simple(agee):

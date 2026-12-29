@@ -404,14 +404,19 @@ def _draw_card(r, state, lay, items, pick: int, known: set, tips: list) -> None:
     if t.is_player:
         bits.append("mené par un joueur")
     right_w = 330
-    theme.text(s, "  ·  ".join(bits), "petit", C.lin, (tx + 2, hy + 42), hw - (tx - hx) - right_w)
+    # Un vide avant la colonne du chef (« issus de votre peuple » touchait « Chef : ») ; coupee, la ligne se lit au survol.
+    gauche = hw - (tx - hx) - right_w - 24
+    if theme.text(s, "  ·  ".join(bits), "petit", C.lin, (tx + 2, hy + 42), gauche) and theme.font("petit").size("  ·  ".join(bits))[0] > gauche:
+        rect = (tx + 2, hy + 40, gauche, 22)
+        if _hover(rect):
+            tips.append(([(b, C.lin, "petit") for b in bits], rect[0], rect[1] + 24, rect))
     way = approach.of(state, pick)
     if way:
         label, about = approach.APPROACHES[way]
         tint = APPROACH_COLORS.get(way, C.lin)
         ax = tx + 2
         cw_ = theme.chip(s, ax, hy + hh - 30, label, tint)
-        theme.text(s, about, "mini", C.cendre, (ax + cw_ + 10, hy + hh - 28), hw - (ax + cw_ + 10 - hx) - right_w)
+        theme.text(s, about, "mini", C.cendre, (ax + cw_ + 10, hy + hh - 28), hw - (ax + cw_ + 10 - hx) - right_w - 16)
         arect = (ax, hy + hh - 32, cw_ + 10 + theme.font("mini").size(about)[0], 24)
         items["people_approach"] = arect
         if _hover(arect):

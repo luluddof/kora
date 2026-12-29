@@ -343,7 +343,7 @@ def _leur_vue(state, de: int):
     vue = arbre_lu.lire(state, de)
     hit = _GARDE.get("eux")
     if hit is None or hit[0] is not vue:
-        dit = [dataclasses.replace(m, pourquoi=[arbre_lu.a_eux(s) for s in m.pourquoi], effet=arbre_lu.a_eux(m.effet)) for m in vue.metiers]
+        dit = [dataclasses.replace(m, pourquoi=[arbre_lu.a_eux(s) for s in m.pourquoi], effet=arbre_lu.a_eux(m.effet), cause=arbre_lu.a_eux(m.cause)) for m in vue.metiers]
         hit = _GARDE["eux"] = (vue, dataclasses.replace(vue, metiers=dit))
     return hit[1]
 
@@ -458,6 +458,8 @@ def _rappels(surf, lay, bx: int, by: int) -> None:
         fin = round(max([x + w + 6] + [a + 4 for a in ici]) - cx * z) + vx - bx
         x, y = round(x - cx * z) + vx - bx, round(y - cy * zy(z)) + vy - by
         pygame.draw.rect(surf, _teinte(parts[nd.metier]), (vx - bx, y + 1, fin - (vx - bx), h))
+        for a in ici:
+            pygame.draw.rect(surf, _teinte(parts[nd.metier]), (round(a - cx * z) + vx - bx - 2, y - 2, 6, h + 5))
         surf.blit(polices[nd.etat].render(nd.nom, True, NOM[nd.etat]), (x, y - 1))
 
 
@@ -768,11 +770,11 @@ def _colonnes(surf, lay, vue, vise: str, ox: int, oy: int) -> list:
         if deux and pousse:
             _ecrit(surf, mini, pousse, C.cendre, nx, ty + 17, gx + gw - 8 - nx, bulles=bulles)
         mot, val = arbre_lu.effet_en_deux(m.effet)
-        if val:
-            vw_ = _ecrit(surf, gras, val, C.bon, dx + 10, ty)
-            _ecrit(surf, mini, mot, C.lin if m.part >= 0.04 else C.cendre, dx + 10 + vw_ + 6, ty, dw - 20 - vw_ - 6, bulles=bulles)
-        else:
-            _ecrit(surf, mini, f"0  {arbre_lu.change(m.id)}", C.cendre, dx + 10, ty, dw - 20, bulles=bulles)
+        vw_ = _ecrit(surf, gras if val else mini, val or "0", C.bon if val else C.cendre, dx + 10, ty)
+        if m.sens:  # mieux ou moins bien qu'au debut de l'annee ; la bulle dit combien, et pourquoi
+            theme._arrow(surf, dx + 10 + vw_ + 4, ty + mini.get_height() // 2 - 3, m.sens > 0, C.bon if m.sens > 0 else C.mauvais)
+            vw_ += 13
+        _ecrit(surf, mini, mot if val else arbre_lu.change(m.id), C.lin if val and m.part >= 0.04 else C.cendre, dx + 10 + vw_ + 6, ty, dw - 20 - vw_ - 6, bulles=bulles)
         if deux and m.fait:
             _ecrit(surf, mini, m.fait, C.cendre, dx + 10, ty + 17, dw - 16, bulles=bulles)
     surf.set_clip(None)
@@ -1203,18 +1205,20 @@ def bulle_generation(vue, n: int, g) -> list:
 
 
 def bulle_metier(m) -> list:
-    """Un metier, au survol de sa rangee."""
+    """Un metier, au survol de sa rangee : son nombre d'abord, s'il monte ou baisse et pourquoi, ce qui le fait ; puis ce qui y pousse."""
     d = round(100 * (m.part - m.avant))
     out = [(m.nom, C.os, "petit_gras"), (f"{round(100 * m.part)} % des mains" + (f"  ·  au début de l'année : {round(100 * m.avant)} %" if d else ""), C.lin, "mini")]
+    out.append((f"{francais.maj(m.effet)}" if m.effet else f"{francais.maj(arbre_lu.change(m.id))} : 0", C.bon if m.effet else C.lin, "mini"))
+    if m.sens:
+        out.append((f"Au début de l'année : {m.hier}." + (f" {francais.maj(m.cause)}." if m.cause else ""), C.bon if m.sens > 0 else C.alerte, "mini"))
+    if not m.effet:
+        out.append(("Ce métier ne dépasse pas encore ce que tout le monde sait faire.", C.cendre, "mini"))
+    elif m.apports:
+        out.append(("Surtout par : " + ", ".join(f"{nom} ({arbre_lu.effet_en_deux(dit)[1]})" for nom, dit in m.apports[:3]), C.lin, "mini"))
     if m.pourquoi:
         out.append(("Ce qui y pousse : " + ", ".join(m.pourquoi[:3]), C.lin, "mini"))
     if m.fait:
         out.append((f"On y fait surtout ainsi : {m.fait}", C.cendre, "mini"))
-    if m.effet:
-        out.append((m.effet[:1].upper() + m.effet[1:] + (", surtout par :" if m.apports else ""), C.bon, "mini"))
-        out += [(f"   {nom}  ({arbre_lu.effet_en_deux(dit)[1]})", C.lin, "mini") for nom, dit in m.apports]
-    else:
-        out.append((f"Ce métier change : {arbre_lu.change(m.id)}. Pas encore assez pour que cela compte.", C.cendre, "mini"))
     return out
 
 
@@ -1473,7 +1477,7 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> dict:
                 for u, (ry, rh) in mo["rangs"].items():
                     y0 = gy + (ry - cy) * zy(z)
                     if y0 <= my < y0 + rh * zy(z):
-                        theme.tooltip(screen, bulle_metier(metiers[u]), mx + 16, my + 18, 400, near=(mx, my), terms=False, keep=rail)
+                        theme.tooltip(screen, bulle_metier(metiers[u]), mx + 16, my + 18, 400, near=(mx, my), terms=False, keep=rail, most=9)
                         break
     return {k: (x + bx, y + by, w, h) for (x, y, w, h), k in page["liens"]}
 
