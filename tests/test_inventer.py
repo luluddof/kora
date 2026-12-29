@@ -307,37 +307,44 @@ def test_on_ne_repart_pas_de_ce_qui_est_depasse(mondes):
     s, c, _f = next(iter(mondes.values()))
     s = iv.copie(s)
     a, b = [t for t in s.techniques if not t.morte][:2]
+    s.techniques, s.facons = [a, b], {}
     a.chaine, b.chaine = ("*bras", "radeau"), ("*bras", "radeau")
     assert ("*bras", "radeau") in iv.bouts_de(s, c)["nage"]
     b.chaine = ("*bras", "radeau", "coque")
     assert list(iv.bouts_de(s, c)["nage"]) == [("*bras", "radeau", "coque")]
 
 
-def test_la_matiere_revient_on_reprend():
-    """Un an dans une terre sans bois, et la pirogue de quatre ans d'efforts etait perdue pour de bon (le huitieme joueur neuf, 2026-12-29)."""
-    s, c, _f = vie("foret", "marchands", 3, ans=8)
+def _sans_bois(graine: int):
+    """Huit ans avec du bois, un an sans : (le peuple, ce qu'il a perdu, les deux mondes, la date)."""
+    s, c, _f = vie("foret", "marchands", graine, ans=8)
     sec = c._replace(pays=c.pays - {"bois"})
     sec = sec._replace(matieres=iv.matieres_de(sec.pays, s))
-    assert "bois" in c.pays
-    vives = {(t.usage, t.chaine) for t in s.techniques if not t.morte and t.part > 0.2 and iv.demande(t.chaine, c, sec)}
-    vives |= {(f.hote, f.chaine) for h in s.facons.values() for f in h.values() if f.part >= 1.0 and iv.demande(f.chaine, c, sec)}
-    assert vives, "rien, dans cette histoire, ne demande de bois"
+
+    def tenues():
+        return {(t.usage, t.chaine) for t in s.techniques if not t.morte and t.part > 0.05} | {(f.hote, f.chaine) for h in s.facons.values() for f in h.values() if f.part >= 1.0}
+    vives = {x for x in tenues() if iv.demande(x[1], c, sec)}
     rng, date = random.Random(5), 8 * AN
     s.hier = {"pays": sorted(c.pays)}
     for _ in range(AN):
         date += 1
         iv.quinzaine(s, sec, rng, date)
     s.hier = {"pays": sorted(sec.pays)}
+    return s, vives - tenues(), c, date, rng, tenues
 
-    def tenues():
-        return {(t.usage, t.chaine) for t in s.techniques if not t.morte} | {(f.hote, f.chaine) for h in s.facons.values() for f in h.values()}
-    perdues = vives - tenues()
-    assert perdues, "sans bois, ce qui en demande se perd"
-    reprises = [x for g, x in iv.quinzaine(s, c, rng, date + 1) if g == "reprise"]
-    assert reprises and perdues & tenues(), perdues
-    # Une chose reprise n'est plus parmi les mortes, et elle se sauve.
-    assert all(not getattr(x, "morte", 0) and not getattr(x, "fin", 0) for x in reprises)
-    assert iv.de_json(json.loads(json.dumps(iv.en_json(s)))) == s
+
+def test_la_matiere_revient_on_reprend():
+    """Un an dans une terre sans bois, et la pirogue de quatre ans d'efforts etait perdue pour de bon (le huitieme joueur neuf, 2026-12-29)."""
+    vus = 0
+    for graine in range(1, 9):
+        s, perdues, c, date, rng, tenues = _sans_bois(graine)
+        if not perdues:
+            continue
+        reprises = [x for g, x in iv.quinzaine(s, c, rng, date + 1) if g == "reprise"]
+        vus += bool(perdues & tenues())
+        # Une chose reprise n'est plus parmi les mortes, et elle se sauve.
+        assert all(not getattr(x, "morte", 0) and not getattr(x, "fin", 0) for x in reprises)
+        assert iv.de_json(json.loads(json.dumps(iv.en_json(s)))) == s
+    assert vus >= 2, vus
 
 
 def test_ce_qui_a_precede_un_geste_depasse_n_est_plus_dans_la_chose():

@@ -585,7 +585,7 @@ def a_qui(s: Savoir, c: Contexte, l: str) -> list:
         if t.morte or not (mains := c.direction.get(t.usage, 0.0) * t.part):
             continue
         us, w = USAGES[t.usage], 0.0
-        if x.rend in us.prend and any(not set(plat(ch)) & PAS_POUR.get(t.usage, _RIEN) for ch in chaines):
+        if x.rend in us.prend and any(_va(t.usage, ch) for ch in chaines):
             w += 0.9 * us.prend[x.rend] / sum(us.prend.values())
         siens = [(1.5, t.usage)] + [(1.0, g) for g in plat(t.chaine)[1:]]
         for k, hote in siens:
@@ -1121,7 +1121,7 @@ def ou_sert(s: Savoir, c: Contexte, l: str, bouts: dict | None = None, gr: dict 
         if x.rend in USAGES[u].prend:
             mieux = max(valeur(s, c, u, y.chaine) for y in siennes)
             k = USAGES[u].prend[x.rend] * (c.contre[u].get(x.rend, 1.0) if u in c.contre else 1.0)
-            out += [Place(poids * g, u, "", x.rend, ch, venu, t) for ch, venu in chaines if not set(plat(ch)) & PAS_POUR.get(u, _RIEN) and (g := valeur(s, c, u, ch) + k * plus[ch] - mieux) > SEUIL]
+            out += [Place(poids * g, u, "", x.rend, ch, venu, t) for ch, venu in chaines if _va(u, ch) and (g := valeur(s, c, u, ch) + k * plus[ch] - mieux) > SEUIL]
         for hote in (u, *pieces(t.chaine)):
             p = HOTES[hote].get(x.rend, 0.0)
             f = s.facons.get(hote, {}).get(x.rend)
@@ -1189,7 +1189,7 @@ def _partage(s: Savoir, vieux: tuple, neuf: tuple) -> None:
             par.setdefault(t.usage, set()).add(t.chaine)
     for t in s.techniques:
         x = None if t.morte else change(t.chaine)
-        if x and x not in par[t.usage] and not set(plat(x)) & PAS_POUR.get(t.usage, _RIEN):
+        if x and x not in par[t.usage] and _va(t.usage, x):
             par[t.usage].add(x)
             t.chaine = x  # elle change de pieces, elle garde son nom : c'est celui de sa naissance (le joueur neuf : « le passe se reecrit »)
     for hote, lot in s.facons.items():
@@ -1261,7 +1261,7 @@ def _filiere(s, c, gr, rng, t: Technique, got: tuple, lot: list, date: int, e: E
     ch, d_ou, quoi, venu = got
     attend = _patience(c, t.usage, e)
     ch = ordonne(ch)
-    if set(plat(ch)) & PAS_POUR.get(t.usage, _RIEN):
+    if not _va(t.usage, ch):
         return None
     if any(x.chaine == ch for x, _v in lot) or any(_meme(f.chaine, ch) for f in s.facons.get(t.usage, {}).values()) or _vue(s, (t.usage, "", ch), date, attend) or not tient(s, c, gr, ch):
         return None
@@ -1292,6 +1292,12 @@ def _pose(s: Savoir, ex: list, usage: str, date: int) -> None:
     for l, q, b in ex:
         s.facons.setdefault(l, {})[q] = Facon(_n(s), l, q, b, (), usage, date, "exige", b[-1], "", 1.0)
         _apprend(s, b, usage)
+
+
+def _va(usage: str, ch: tuple) -> bool:
+    """Cette chaine peut-elle etre une facon de faire ce metier, pour quelqu'un qui lit la ligne ?"""
+    p = set(plat(ch))
+    return not p & PAS_POUR.get(usage, _RIEN) and ((usage, rend(ch)) not in SEULEMENT or bool(p & SEULEMENT[usage, rend(ch)]))
 
 
 def _sert(hote: str, q: str, ch: tuple) -> bool:
