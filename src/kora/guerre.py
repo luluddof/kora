@@ -32,7 +32,7 @@ attaque sera une bataille (battle._will_fight). Les pactes eux-memes
 from __future__ import annotations
 
 from src.kora import francais
-from src.kora import approach, battle, chiefdom, diplo, ost, tech, troupes, units
+from src.kora import approach, battle, chiefdom, diplo, ost, systems, tech, troupes, units
 from src.kora.bands import gain_prestige
 from src.kora.gamestate import note
 from src.kora.log import LogKind
@@ -419,7 +419,7 @@ def war_pairs(state, actor: int, target: int) -> list[tuple[int, int]]:
 
 def war_verdict(state, actor: int, target: int) -> diplo.Verdict:
     if not diplomatic(state, actor):
-        return diplo.Verdict(blocked="Il faut connaître Messagers et serments (la diplomatie vient avec les villages)")
+        return diplo.Verdict(blocked=systems.fn("learning.il_faut")(state, "messagers") + " (la diplomatie vient avec les villages)")
     if not diplomatic(state, target):
         return diplo.Verdict(blocked="Ils ne connaissent pas la diplomatie : attaquez-les au clic droit, sans déclaration")
     if declared_war(state, actor, target):

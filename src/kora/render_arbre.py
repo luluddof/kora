@@ -243,14 +243,21 @@ def panneau(state, width: int, height: int, rail: int, cam=None, tab: str = "arb
     gx, _gy, _gw, _gh = c["gauche"]
     for m in vue.metiers:
         ry, rh = mo["rangs"][m.id]
-        y0, h = vy + (ry - cam[1]) * zy(z), rh * zy(z)
-        t = min(22, int(h) - 1)
+        y0, h = _vu(vy, vh, ry, rh, cam[1], z)
+        t = min(22, int(rh * zy(z)) - 1)
         cy = y0 + min(h / 2, 15)
         if cy - t / 2 >= vy - 1 and cy + t / 2 <= vy + vh + 1:
             feux[m.id] = (int(gx + 4), int(cy - t / 2), 22, t)
     lay = dict(c, tab=tab, tabs=tabs, numbers=page_layout((bx + 14, by + 8 + TETE + 6, bw - 28, bh - TETE - 32)) if tab == "nombres" else None,
                cam=cam, world=mo, zoom_in=plus, zoom_out=moins, center=centre, feux=feux, arbre=True, nodes={}, visible={})
     return lay
+
+
+def _vu(vy: float, vh: float, ry: float, rh: float, cy: float, z: float) -> tuple:
+    """(le haut, la hauteur) de ce que l'on dit d'une rangee, a l'ecran : une grande rangee coupee par le haut de la vue garde son nom."""
+    y0, y1 = vy + (ry - cy) * zy(z), vy + (ry + rh - cy) * zy(z)
+    haut = y0 if y0 >= vy else max(y0, min(vy, y1 - 40))
+    return haut, y1 - haut
 
 
 def depart(mo: dict, view) -> tuple:
@@ -536,6 +543,7 @@ def _colonnes(surf, lay, vue, vise: str, ox: int, oy: int) -> list:
         if m.id == vise:
             pygame.draw.rect(surf, C.braise, (gx, y0, dx + dw - gx, h), 1)
         deux = h >= 38
+        y0 = round(_vu(gy, gh, ry, rh, cy, z)[0])
         ty = y0 + (max(0, min(h, 30) - mini.get_height()) // 2 if not deux else 6)
         fort = m.part >= 0.1
         col = C.braise if m.encourage or m.id == vise else C.os if fort else C.lin if m.part >= 0.04 else C.cendre
@@ -667,6 +675,8 @@ def _haut(surf, lay, vue, ox: int, oy: int) -> list:
         marques.append((vx + 15, "au début"))
     for px, s in marques:
         w = mini.size(s)[0]
+        if not vx <= px <= vx + vw:
+            continue
         a = max(vx + 2, px - w // 2)
         if all(a > q or a + w < p for p, q in pris):
             _ecrit(surf, mini, s, C.cendre, a, ay + 17)
@@ -1159,10 +1169,11 @@ def barre_bulle(state) -> list:
         return []
     rs = arbre_lu.resume(vue)
     metier = next(m.nom for m in vue.metiers if m.id == nd.metier)
-    out = [("Votre dernière invention", C.cendre, "mini"), (nd.nom, C.os, "petit_gras"), (f"{metier}, an {nd.an}" + (f"  ·  {_pct(*nd.effet[0])}" if nd.effet else ""), C.lin, "mini"),
-           ("Vos gens font surtout : " + ", ".join(f"{_petit(m.nom)} {round(100 * m.part)} %" for m in rs.surtout), C.lin, "mini")]
-    if rs.monte or rs.baisse:
-        out.append(("Depuis un an : " + ", ".join([f"{_petit(m.nom)} +{d}" for m, d in rs.monte] + [f"{_petit(m.nom)} −{-d}" for m, d in rs.baisse]), C.lin, "mini"))
+    out = [(f"Votre dernière invention : {nd.nom}", C.os, "petit_gras"), (f"{metier}, an {nd.an}", C.cendre, "mini"),
+           ("Vos gens font surtout : " + ", ".join(f"{_petit(m.nom)} {round(100 * m.part)} %" for m in rs.surtout[:2]), C.lin, "mini")]
+    bouge = [f"{_petit(m.nom)} +{d}" for m, d in rs.monte[:1]] + [f"{_petit(m.nom)} −{-d}" for m, d in rs.baisse[:1]]
+    if bouge:
+        out.append(("Depuis un an : " + ", ".join(bouge), C.lin, "mini"))
     out.append(("Clic ou T : l'arbre des savoirs", C.braise, "mini"))
     return out
 

@@ -618,7 +618,7 @@ def palisade_block(state, band_id: int) -> str:
     if site is None:
         return "Seul un village peut se fortifier"
     if not villages._bonus(state, band.tribe_id).palisade:
-        return "Il faut connaître Palissades"
+        return systems.fn("learning.il_faut")(state, "palissade")
     if palisade_state(site) == "built":
         return "La palissade est debout"
     return build_block_site(state, site, "palissade")

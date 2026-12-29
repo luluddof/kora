@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from src.kora import money, numbers, tech
+from src.kora import money, numbers, systems, tech
 
 
 @dataclass(frozen=True)
@@ -37,7 +37,7 @@ class Law:
     id: str
     name: str
     text: str
-    needs: str  # ce qu'il faut savoir (le texte)
+    needs: str  # ce qu'il faut savoir (un savoir de tech.py)
     options: tuple
     default: str
 
@@ -51,7 +51,7 @@ def _build() -> tuple:
             "paiement",
             "Paiement en argent",
             "Comment vos villages paient ce qu'ils achètent sur les routes.",
-            "Valeurs d'échange",
+            "valeurs",
             (
                 Option("vivres", "En vivres", "Le commerce se paie en vivres, pris au grenier des villages."),
                 Option(
@@ -67,7 +67,7 @@ def _build() -> tuple:
             "base",
             "La base des nombres",
             "Comment votre peuple compte : on choisit sa base une fois ; en changer est une réforme très lourde.",
-            "Nombres additifs",
+            "nombres",
             tuple(Option(str(b), numbers.BASES[b][0], numbers.BASES[b][1]) for b in numbers.BASE_ORDER),
             "",
         ),
@@ -121,7 +121,7 @@ def block(state, tid: int, law_id: str, option: str) -> str:
     if x is None or option not in {o.id for o in x.options}:
         return "?"
     if not known(state, tid, law_id):
-        return f"Il faut connaître {x.needs}"
+        return systems.fn("learning.il_faut")(state, x.needs)
     tribe = state.tribes[tid]
     if get(tribe, law_id) == option:
         return "C'est déjà votre loi"

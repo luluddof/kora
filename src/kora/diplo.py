@@ -932,7 +932,7 @@ def evaluate(state, actor: int, target: int, action: str) -> Verdict:
         return Verdict(score=1, reasons=[("Un cadeau est toujours accepté", 1)])
     if action == "present":
         if not money.has_money(state, actor):
-            return Verdict(blocked="Il faut connaître Valeurs d'échange")
+            return Verdict(blocked=systems.fn("learning.il_faut")(state, "valeurs"))
         if state.tribes[actor].money < PRESENT_SIZES[0]:
             return Verdict(blocked=f"Il faut {PRESENT_SIZES[0]} sicles au trésor")
         out = [("Un présent est toujours accepté", 1)]
@@ -991,7 +991,7 @@ def evaluate(state, actor: int, target: int, action: str) -> Verdict:
         out.extend(guerre.truce_mood(state, actor, target))
     elif action == "alliance":
         if not bonus.alliance:
-            return Verdict(blocked="Il faut connaître Mariages entre clans")
+            return Verdict(blocked=systems.fn("learning.il_faut")(state, "mariages"))
         if allied(state, actor, target):
             return Verdict(blocked="Vous êtes déjà alliés")
         if rel < 20:
@@ -1008,7 +1008,7 @@ def evaluate(state, actor: int, target: int, action: str) -> Verdict:
             out.append(("Ils ont déjà deux alliés", -15))
     elif action == "commerce":
         if not bonus.commerce:
-            return Verdict(blocked="Il faut connaître Échanges lointains")
+            return Verdict(blocked=systems.fn("learning.il_faut")(state, "echanges"))
         if has_pact(state, actor, target, "commerce"):
             return Verdict(blocked="Un accord commercial est déjà en place")
         if not goods.has_village(state, actor):
@@ -1093,7 +1093,7 @@ def evaluate(state, actor: int, target: int, action: str) -> Verdict:
         out.extend(confed.reasons(state, actor, target))
     elif action == "union":
         if not bonus.union:
-            return Verdict(blocked="Il faut connaître Confédération")
+            return Verdict(blocked=systems.fn("learning.il_faut")(state, "confederation"))
         if state.tribes[target].is_player:
             return Verdict(blocked="Un peuple mené par un joueur ne se fond pas dans un autre")
         if rel < 50:

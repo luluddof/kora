@@ -184,8 +184,9 @@ def why_short(state, site, bid: str) -> str:
     if st == "haut":
         return "Au plus haut"
     why = batiments.build_block_site(state, site, bid)
-    if why.startswith("Il faut connaître "):
-        return why.replace("Il faut connaître ", "")
+    for start in ("Il faut connaître ", "Il faut savoir faire : "):
+        if why.startswith(start):
+            return why.replace(start, "")
     return why
 
 

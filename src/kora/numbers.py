@@ -28,7 +28,7 @@ from __future__ import annotations
 from src.kora.log import LogKind
 from src.kora.gamestate import is_human, note
 from src.kora.peoples import culture_of
-from src.kora import goods, money, tech
+from src.kora import goods, money, systems, tech
 
 BASES = {
     10: ("Base dix", "On compte sur ses doigts : les nombres s'apprennent vite.", {"learn": 1.05}),
@@ -97,7 +97,7 @@ def choose_block(state, tid: int, base: int) -> str:
     if tribe is None or base not in BASES:
         return "?"
     if not tech.bonuses(tribe).numbers:
-        return "Il faut connaître Nombres additifs"
+        return systems.fn("learning.il_faut")(state, "nombres")
     if tribe.base == base:
         return "C'est déjà votre base"
     if not tribe.base:

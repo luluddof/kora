@@ -14,7 +14,7 @@ from __future__ import annotations
 import pygame
 
 from src.kora import francais
-from src.kora import fenetres, money, numbers, tech, theme
+from src.kora import fenetres, learning, money, numbers, tech, theme
 from src.kora.theme import C, _gradient_card
 # La mise en page de l'onglet (pure) : layout.py.
 from src.kora.layout import numbers_items as items, page_layout  # noqa: F401
@@ -48,7 +48,7 @@ def draw(r, state, lay: dict, ui: dict | None) -> None:
     # --- la base ---------------------------------------------------------------
     theme.title(screen, "La base des nombres", lx, ly, "h2", C.ocre_jaune)
     if not data["numbers"]:
-        sub = "Il faut connaître Nombres additifs (âge des villages) pour choisir sa base."
+        sub = f"{learning.il_faut(state, 'nombres')} (âge des villages) pour choisir sa base."
     elif not data["base"]:
         sub = "Choisissez-la une fois pour toutes : la changer plus tard est une lourde réforme."
     elif data["reform_weeks"]:
@@ -104,7 +104,7 @@ def draw(r, state, lay: dict, ui: dict | None) -> None:
     tx = cx + 58
     theme.text(screen, "Les calculateurs", "petit_gras", C.os, (tx, cy + 8), cw - 70)
     if not data["numbers"]:
-        rows = [("Un métier du village, avec Nombres additifs.", C.cendre)]
+        rows = [(f"Un métier du village. {learning.il_faut(state, 'nombres')}.", C.cendre)]
     else:
         n, pts = data["teams"], data["points"]
         rows = [
@@ -144,7 +144,7 @@ def draw(r, state, lay: dict, ui: dict | None) -> None:
         sign = theme.font("chiffre_grand").render(op["sign"], True, sign_c)
         screen.blit(sign, (x + 24 - sign.get_width() // 2, y + (h - sign.get_height()) // 2))
         tx = x + 52
-        status = {"connue": "Connue", "en_cours": "En recherche", "a_trouver": "À trouver"}[st]
+        status = {"connue": "Connue", "en_cours": "En cours", "a_trouver": "À trouver"}[st]
         if st == "en_cours" and op["cost"]:
             status += f" · {_num(data['progress'])}/{op['cost']} points"
         elif st == "a_trouver" and op["cost"]:
