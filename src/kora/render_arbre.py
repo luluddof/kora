@@ -1235,7 +1235,7 @@ def bulle(vue, n: int) -> list:
     etat = "presque personne ne s'en sert" if nd.etat == "essai" and nd.part < 0.005 else MOT_ETAT[nd.etat] + (f", {round(100 * nd.part)} % du métier" if nd.etat != "abandonnee" else f" l'an {int(nd.fin)}" if nd.fin else "")
     out = [(nd.nom, C.os, "petit_gras"), (f"{metier}  ·  {ne}  ·  {etat}", C.cendre, "mini"), (nd.dit[:1].upper() + nd.dit[1:], C.lin, "mini")]
     if nd.effet:
-        out.append((_effets(nd.effet), C.bon, "mini"))
+        out.append((_effets(nd.effet), C.bon if nd.effet[0][1] > 0 else C.alerte, "mini"))
     if nd.reprises:
         out.insert(2, (francais.maj(_reprise(nd)), C.cendre, "mini"))
     if nd.vient in vue.noeuds:
@@ -1250,7 +1250,7 @@ def bulle_generation(vue, n: int, g) -> list:
     """Une encoche : un geste refait meilleur, ou des gens qui ne font plus que cela."""
     out = [(g.nom, C.os, "petit_gras"), (f"{vue.noeuds[n].nom}  ·  an {g.an}", C.cendre, "mini"), (g.dit[:1].upper() + g.dit[1:], C.lin, "mini")]
     if g.effet:
-        out.append((_effets(g.effet), C.bon, "mini"))
+        out.append((_effets(g.effet), C.bon if g.effet[0][1] > 0 else C.alerte, "mini"))
     if g.copie:
         out.append(("Apprise d'un voisin", C.froid, "mini"))
     return out
