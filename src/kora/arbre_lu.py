@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from src.kora import arbre, diplo, noms
+from src.kora import arbre, diplo, learning, noms, tech
 from src.kora import inventer as iv
-from src.kora.gestes import GESTES, MATIERES, SOURCES, USAGES
+from src.kora.gestes import GESTES, MATIERES, SOURCES, USAGES, VIES
 
 
 @dataclass
@@ -49,6 +49,22 @@ class Noeud:
     effet: list  # [(nom du metier, %)] : ce qu'elle change quand tous s'y sont mis
     quand: float = 0.0  # l'annee, avec sa part (13.5 : au milieu de l'an 13) ; 0 : au premier jour
     fin: float = 0.0  # l'annee ou l'on a cesse de la faire (0 : on la fait encore)
+    refaits: list = field(default_factory=list)  # ses GENERATIONS : [Refait, ...], la plus vieille d'abord
+
+
+@dataclass
+class Refait:
+    """Un geste de cette invention, bien connu, refait meilleur : une encoche sur sa branche."""
+
+    n: int
+    an: int
+    gen: int  # la 2e, la 3e...
+    nom: str  # « L'arc plus fort, 3e génération »
+    dit: str
+    trait: str  # puissant, leger, simple, precis
+    copie: bool
+    effet: list  # [(nom du metier, %)]
+    quand: float = 0.0  # l'annee, avec sa part (comme Noeud.quand)
 
 
 @dataclass
@@ -100,7 +116,6 @@ _MOTS = {
 
 
 def _effet_jeu(usage: str, x: float) -> str:
-    from src.kora import tech
 
     nombre, mot = _MOTS[usage]
     plein = arbre.PLEINS[nombre]
@@ -149,7 +164,7 @@ def _lire(state, tribe) -> Vue:
         ids = []
         for t, nom in zip(montre, noms_ici):
             etat = "abandonnee" if t.morte else "reine" if t is reine else "vive" if t.part >= PIC else "essai"
-            noeuds[t.n] = Noeud(t.n, "filiere", u, nom, noms.effet(t), arbre.an_de(state, t.ne) if t.ne > 0 else 0, etat, t.part if not t.morte else 0.0, t.gen, t.parent, 0 if t.ne <= 0 else _source(items, t),
+            noeuds[t.n] = Noeud(t.n, "filiere", u, nom, noms.effet(t, c.matieres), arbre.an_de(state, t.ne) if t.ne > 0 else 0, etat, t.part if not t.morte else 0.0, t.gen, t.parent, 0 if t.ne <= 0 else _source(items, t),
                                 t.d_ou == "copie", [(USAGES[a].nom, b) for a, b in t.effet], _quand(state, t.ne) if t.ne > 0 else 0.0, _quand(state, t.morte) if t.morte else 0.0)
             ids.append(t.n)
         for f in [f for f in s.passees + facons if f.usage == u]:
@@ -158,7 +173,7 @@ def _lire(state, tribe) -> Vue:
                 continue
             avant = next((g.n for g in s.passees if g.hote == f.hote and g.sorte == f.sorte and g.chaine == f.avant), 0) if f.avant else 0
             etat = "abandonnee" if f.fin else "essai" if f.part < PIC else "vive"
-            noeuds[f.n] = Noeud(f.n, "moyen", u, noms.facon(f, c.matieres), noms.effet(f), arbre.an_de(state, f.ne) if f.ne > 0 else 0, etat, 0.0 if f.fin else f.part, f.gen, avant or _porte(s, f), _source(items, f),
+            noeuds[f.n] = Noeud(f.n, "moyen", u, noms.facon(f, c.matieres), noms.effet(f, c.matieres), arbre.an_de(state, f.ne) if f.ne > 0 else 0, etat, 0.0 if f.fin else f.part, f.gen, avant or _porte(s, f), _source(items, f),
                                 f.d_ou == "copie", [(USAGES[a].nom, b) for a, b in f.effet], _quand(state, f.ne) if f.ne > 0 else 0.0, _quand(state, f.fin) if f.fin else 0.0)
             ids.append(f.n)
         ids.sort(key=lambda n: (noeuds[n].an, n))
@@ -169,7 +184,10 @@ def _lire(state, tribe) -> Vue:
     for nd in noeuds.values():
         nd.parent = nd.parent if nd.parent in noeuds else _ancetre(s, nd.parent, noeuds)
         nd.vient = nd.vient if nd.vient in noeuds and nd.vient != nd.parent else 0
-    from src.kora.gestes import VIES
+    for x in sorted((x for lot in s.refaits.values() for x in lot), key=lambda x: x.n):
+        n = x.sur if x.sur in noeuds else _ancetre(s, x.sur, noeuds)
+        if n:
+            noeuds[n].refaits.append(Refait(x.n, arbre.an_de(state, x.ne), x.gen, noms.generation(x), noms.effet(x, c.matieres), x.trait, x.d_ou == "copie", [(USAGES[a].nom, b) for a, b in x.effet], _quand(state, x.ne)))
     return Vue(metiers, noeuds, caches, arbre.an_de(state, debut) if debut else state.clock.year, state.clock.year, [(VIES[k], round(v, 2)) for k, v in c.vie.items()],
                _quand(state, arbre.date_de(state)))
 
@@ -218,7 +236,8 @@ _NEE = {
 def _detail(state, tribe, vue: Vue, n: int) -> Fiche:
     s, nd = tribe.savoir, vue.noeuds[n]
     x = next(i for i in s.techniques + s.passees + [f for lot in s.facons.values() for f in lot.values()] if i.n == n)
-    aides = [(noms.geste(l), noms.facon(f)) for l in x.chaine[1:] for f in s.facons.get(l, {}).values()]
+    c = arbre.contexte(state, tribe)
+    aides = [(noms.geste(l), noms.facon(f, c.matieres)) for l in x.chaine[1:] for f in s.facons.get(l, {}).values()]
     raison = _NEE.get(x.d_ou, "")
     if x.venu and x.venu in USAGES and x.venu != x.usage:
         raison += f" ({USAGES[x.venu].nom.lower()})"
@@ -358,7 +377,6 @@ def _gestes_mots(g) -> str:
 
 def ancien(state, tribe_id: int, tid: str) -> Ancien | None:
     """Ce qui donne un ancien savoir a ce peuple : les gestes que ses mains doivent tenir (arbre.MARQUES), et ce qu'il doit avoir vecu."""
-    from src.kora import learning, tech
 
     tribe = state.tribes.get(tribe_id)
     if tribe is None or tid not in arbre.MARQUES or tid not in tech.TECHS:
