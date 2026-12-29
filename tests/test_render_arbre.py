@@ -132,7 +132,7 @@ def test_de_loin_l_ecran_reste_leger(agee, pose):
                 assert render_arbre._cache(nd, 1.0) and not render_arbre._cache(nd, 3.0)
     assert len(pres["noms"]) >= len(loin["noms"]), "de près, davantage de noms"
     # Un joueur neuf devant 84 inventions : « une trentaine de points sans nom ». Ce qui ne sert plus, ou pas encore, se nomme ou attend le zoom.
-    assert not pres["caches"], "de pres, tout se voit"
+    assert not pres["caches"], "de près, tout se voit"
     portent = {mo["porte"].get(n) for n, nd in vue.noeuds.items() if nd.genre != "filiere" and nd.etat == "vive"}
     for n, nd in vue.noeuds.items():
         if nd.etat in ("essai", "abandonnee") and n not in portent:
@@ -147,8 +147,8 @@ def test_une_chose_reprise_tient_sur_une_ligne(agee):
     """« Voile en peaux cousues » abandonnee puis reprise quatre fois : une invention, ses reprises ; jamais deux points de meme nom."""
     fois = [SimpleNamespace(n=k, ne=ne, morte=fin, nom=nom) for k, ne, fin, nom in ((1, 10, 20, "voile"), (2, 20, 26, "voile"), (3, 22, 0, "rame"), (4, 40, 0, "voile"), (5, 50, 0, "voile"))]
     lignees = arbre_lu._lignees(fois, lambda x: x.nom, lambda x: x.morte)
-    assert [[x.n for x in xs] for xs in lignees] == [[3], [1, 2, 4], [5]], "deux que l'on fait en meme temps restent deux"
-    assert len(arbre_lu._reprises(agee, lignees[1], lambda x: x.morte)) == 1, "laissee et refaite le meme jour, elle ne s'est pas arretee"
+    assert [[x.n for x in xs] for xs in lignees] == [[3], [1, 2, 4], [5]], "deux que l'on fait en même temps restent deux"
+    assert len(arbre_lu._reprises(agee, lignees[1], lambda x: x.morte)) == 1, "laissée et refaite le même jour, elle ne s'est pas arrêtée"
     for t in agee.tribes:
         if (vue := arbre_lu.lire(agee, t)) is not None:
             for m in vue.metiers:
@@ -190,7 +190,7 @@ def test_un_lien_ne_mange_pas_son_nom(agee, nom):
     assert y <= haut and trait < y + h and x <= 10 + encre.left and w >= encre.w
     assert haut + encre.bottom - encre.top <= trait + 1, "le trait passe sous les lettres"
     nu, dit = (f.render(s, True, (255, 255, 255)).get_bounding_rect().bottom - theme.monte(f, s) for s in ("Etg", "Étg"))
-    assert nu == dit, "la meme ligne, avec ou sans accent"
+    assert nu == dit, "la même ligne, avec ou sans accent"
 
 
 def test_la_facon_principale_a_toujours_un_nom(agee, pose):

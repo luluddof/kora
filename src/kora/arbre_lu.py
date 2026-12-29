@@ -240,8 +240,10 @@ def _lire(state, tribe) -> Vue:
             f0, f = fs[0], fs[-1]
             une.update((x.n, f0.n) for x in fs)
             avant = next((g.n for g in s.passees if g.hote == f0.hote and g.sorte == f0.sorte and iv.plat(g.chaine) == iv.plat(f0.avant) and g.ne <= f0.ne and une.get(g.n) != f0.n), 0) if f0.avant else 0
-            etat = "abandonnee" if f.fin else "essai" if f.part < PIC else "vive"
-            noeuds[f0.n] = Noeud(f0.n, "moyen", u, noms.facon(f, c.matieres), noms.effet(f, c.matieres), arbre.an_de(state, f0.ne) if f0.ne > 0 else 0, etat, 0.0 if f.fin else f.part * _suivi(lot, f), f.gen, avant or _porte(s, f0), _source(items, f0),
+            sert = 0.0 if f.fin else f.part * _suivi(lot, f)
+            # Un moyen que tous ont pris, pour un geste que presque personne ne fait plus : « on s'en sert, 0 % du métier » se contredisait.
+            etat = "abandonnee" if f.fin else "essai" if f.part < PIC or sert < 0.05 else "vive"
+            noeuds[f0.n] = Noeud(f0.n, "moyen", u, noms.facon(f, c.matieres), noms.effet(f, c.matieres), arbre.an_de(state, f0.ne) if f0.ne > 0 else 0, etat, sert, f.gen, avant or _porte(s, f0), _source(items, f0),
                                  f0.d_ou == "copie", [(USAGES[a].nom, b) for a, b in f.effet], _quand(state, f0.ne) if f0.ne > 0 else 0.0, _quand(state, f.fin) if f.fin else 0.0, _laissee(s, f0) > 0,
                                  reprises=_reprises(state, fs, lambda f: f.fin), dernier=f.n)
             ids.append(f0.n)
