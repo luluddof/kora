@@ -1,0 +1,37 @@
+UN SEUL ARBRE QUI POUSSE : LA RECHERCHE DEVIENT PROCEDURALE
+===========================================================
+2026-12-29. Sa demande (9 h 36, apres l'essai « porter », refuse) : « ca manque de generalite et c'est dans des sous menu sans lien avec la recherche (...)
+je veut un vrai systeme procedurale pour simuler l'evolution technologique du monde en fonction des direction que prennent les civilisation ».
+
+CE QUI ETAIT FAUX DANS MA METHODE
+  Trois essais (grenier, armes, porter) : un seul domaine a la fois, un moteur et une page a part, a cote des 93 savoirs ecrits d'avance.
+  Ici, c'est l'inverse : le systeme REMPLACE la recherche. Tous les domaines d'un coup, une seule regle, un seul ecran (celui des Savoirs), aucune page neuve.
+
+LA REGLE
+  1. UNE TECHNIQUE EST UNE CHAINE, de ce que le monde donne a ce dont les gens ont besoin :
+        vent -> toile qui tourne -> meule -> manger         bras -> bois plie -> trait -> frapper
+        parole -> serment -> bras de tous -> pierres dressees -> croire        signe -> compte -> part due -> s'accorder
+     Chaque MAILLON change une chose en une autre (force, tour, elan, chaleur, piece, fil, vase, eau menee, pousse, bete, ce qui flotte, signe, accord).
+     Une technique peut prendre une ou deux AIDES : d'autres chaines du meme peuple. (L'araire : des boeufs qui tirent, avec une piece de cuivre.)
+  2. UN PEUPLE MAITRISE DES MAILLONS, PAS DES TECHNIQUES. Le maillon « chauffer » du potier est celui du fondeur. Un progres ici ouvre un chemin la-bas.
+  3. LA DIRECTION = CE QUE LES GENS FONT (combien de mains a chaque chose). Les mains entrainent les maillons ; un maillon que plus personne ne fait s'oublie.
+     Les mains sont comptees : un peuple ne peut pas tout tenir. C'est la qu'il devient lui-meme.
+  4. INVENTER = MODIFIER UNE CHAINE QUE L'ON PRATIQUE : changer ce qui la pousse (la bete au lieu du bras), ajouter un maillon, greffer un bout venu d'un autre
+     metier, changer de matiere. Si cela rend plus, ICI et pour EUX, cela se repand de main en main ; sinon, cela dort ou se perd.
+  5. LA NATURE DIT NON : un maillon veut un seuil (assez chaud, assez fin, assez fort) et une matiere (ce qui fond, ce qui plie). Pas d'eau vive, pas de roue a eau.
+  6. LE CONTACT : on copie un voisin quand on sait deja faire toute la chaine sauf un maillon. Sinon on admire, et c'est tout.
+  7. LES EFFETS sont ceux du jeu (nourriture, combat, stabilite, commerce...) : une technique inventee agit partout, comme un savoir.
+
+CE QUE LE JOUEUR FAIT : il ne choisit pas dans une liste. Il vit : ou il s'installe, ce que font ses gens, qui il rencontre, a qui il fait la guerre. L'arbre suit.
+  Il peut encourager un metier (plus d'apprentis), jamais « A ou B ».
+
+PREDICTIONS, ECRITES AVANT DE MESURER (2026-12-29, 12 h)
+  U1. LA DIRECTION COMPTE. Meme terre, meme hasard, seule change la direction : deux peuples se ressemblent nettement moins que deux peuples de meme direction
+      tires avec un autre hasard (ressemblance divisee par 1,5 au moins).
+  U2. ON RECONNAIT LA DIRECTION A LA TECHNIQUE. Un programme qui ne voit que les techniques retrouve la direction (cinq possibles) 8 fois sur 10.
+  U3. LA TERRE COMPTE AUSSI : de meme, 8 fois sur 10 parmi cinq terres.
+  U4. LES METIERS SE NOURRISSENT : au moins une technique sur quatre se sert d'un maillon appris dans un autre metier.
+  U5. L'HISTOIRE NE S'ENDORT PAS : le dernier cinquieme du temps donne au moins la moitie de la moyenne.
+  U6. UN MONDE SANS METAL n'est pas un monde en retard : il invente autant (a 25 % pres), autre chose.
+  U7. LA RENCONTRE COMPTE SANS TOUT EGALISER : deux peuples voisins se ressemblent plus que deux peuples isoles, mais moins de deux fois plus.
+  ON ARRETE ET ON REFAIT LA REGLE SI U1 ou U2 est faux.
