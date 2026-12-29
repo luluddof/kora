@@ -369,7 +369,7 @@ def _draw_peoples(r, state, layout, ui) -> None:
             theme.text(s, text, "mini", C.cendre, (lay["list"][0] + lay["list"][2] - fm.size(text)[0], lay["list"][1] - 18))
     _draw_card(r, state, lay, items, pick, known, tips)
     for tip in tips:
-        theme.tooltip(s, tip[0], tip[1], tip[2], 360, avoid=tip[3] if len(tip) > 3 else None)
+        theme.tooltip(s, tip[0], tip[1], tip[2], tip[4] if len(tip) > 4 else 360, avoid=tip[3] if len(tip) > 3 else None)
 
 
 def _draw_card(r, state, lay, items, pick: int, known: set, tips: list) -> None:
@@ -548,12 +548,12 @@ def _vivent(r, state, lay, items, pick: int, tips: list) -> None:
         ew = ligne(e.eux, gras, C.os, x0 + w0, y0, (large - w0 - 24) * 11 // 20, ())
         ligne(f"vous : {e.nous}", mini, C.cendre, x0 + w0 + ew + 14, y0, large - w0 - ew - 26, ())
         if _hover(rect):
-            tips.append((bulle_ecart(e), x0, y0 + 22, rect))
+            tips.append((bulle_ecart(e), x0, y0 + 22, rect, 520))
 
 
 def bulle_ecart(e) -> list:
-    """Un metier ou ils ne font pas comme vous, au survol."""
-    out = [(e.metier, C.ocre_jaune, "petit_gras"), (f"Eux : {e.eux}", C.os, "petit_gras"), (francais.maj(e.dit_eux), C.lin, "mini"), (f"Vous : {e.nous}", C.os, "petit_gras"), (francais.maj(e.dit_nous), C.lin, "mini")]
+    """Un metier ou ils ne font pas comme vous, au survol (la ligne dit deja le metier)."""
+    out = [(f"Eux : {e.eux}", C.os, "petit_gras"), (francais.maj(e.dit_eux), C.lin, "mini"), (f"Vous : {e.nous}", C.os, "petit_gras"), (francais.maj(e.dit_nous), C.lin, "mini")]
     if e.rend:
         out.append((f"Leur métier rend {abs(e.rend)} % de {'plus' if e.rend > 0 else 'moins'} que le vôtre.", C.alerte if e.rend > 0 else C.bon, "mini"))
     return out

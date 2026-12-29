@@ -1362,20 +1362,25 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> dict:
         pygame.draw.polygon(screen, C.braise if m.encourage or sur else (84, 64, 47), theme.chamfer(rect, 3), 1)
         t = max(11, min(16, h - 3))
         screen.blit(theme.icon("feu", t, C.os if m.encourage else C.braise if sur else (122, 98, 74)), (x + (w - t) // 2, y + (h - t) // 2))
-    # UNE BULLE : ce que dit la souris.
+    # UNE BULLE : ce que dit la souris ; jamais sous les onglets de droite, dessines apres.
+    sw, sh = screen.get_size()
+    rail = ((sw - layout.TAB_W - 8, 0, layout.TAB_W + 8, sh),)
     if feu:
         theme.tooltip(screen, bulle_feu(metiers[feu]), mx + 16, my + 18, 340, avoid=lay["feux"][feu])
     elif vise == n != 0 and coche(lay, mx, my) is None:
         pass  # sa fiche est ouverte, dessous
     elif vise:
         g = coche(lay, mx, my)
-        theme.tooltip(screen, bulle_generation(vue, *g) if g is not None and g[0] == vise else bulle(vue, vise), mx + 16, my + 18, 440, near=(mx, my), terms=False)
+        theme.tooltip(screen, bulle_generation(vue, *g) if g is not None and g[0] == vise else bulle(vue, vise), mx + 16, my + 18, 440, near=(mx, my), terms=False, keep=rail)
     else:
         mo, (_cx, cy, z) = lay["world"], lay["cam"]
         gx, gy, gw, gh = lay["gauche"]
         for (x, y, w, h), lignes in page["bulles"]:
             if not (gx <= mx < gx + gw and gy <= my < gy + gh) and dans((x + bx, y + by, w, h)):
-                theme.tooltip(screen, lignes, mx + 16, my + 18, 460, avoid=(x + bx, y + by, w, h), terms=False)
+                if x + bx >= lay["droite"][0] and y + by < gy + gh:
+                    theme.tooltip(screen, lignes, mx + 16, my + 18, 460, near=(mx, my), terms=False, keep=rail)
+                else:
+                    theme.tooltip(screen, lignes, mx + 16, my + 18, 460, avoid=(x + bx, y + by, w, h), terms=False)
                 break
         else:
             dx, _dy, dw, _dh = lay["droite"]
@@ -1383,7 +1388,7 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> dict:
                 for u, (ry, rh) in mo["rangs"].items():
                     y0 = gy + (ry - cy) * zy(z)
                     if y0 <= my < y0 + rh * zy(z):
-                        theme.tooltip(screen, bulle_metier(metiers[u]), mx + 16, my + 18, 400, near=(mx, my), terms=False)
+                        theme.tooltip(screen, bulle_metier(metiers[u]), mx + 16, my + 18, 400, near=(mx, my), terms=False, keep=rail)
                         break
     return {k: (x + bx, y + by, w, h) for (x, y, w, h), k in page["liens"]}
 

@@ -201,3 +201,19 @@ def test_le_memo_de_la_semaine_revient_intact(monde, monkeypatch):
         finally:
             tech.swap_tick_memo(vieux)
     assert "arbre_leur" in r.side_hits["items"] and render_peuples.known_peoples(st) == [lui]
+
+
+def test_un_peuple_dont_on_ne_sait_rien_le_dit(monde, monkeypatch):
+    """Un peuple tout neuf n'a pas encore d'arbre : sa fiche le dit, sans bouton, et rien ne s'ouvre."""
+    st, lui, _inconnu = monde
+    dits, vrai = [], render_peuples.theme.text
+    monkeypatch.setattr(render_peuples.theme, "text", lambda s, t, *a, **k: dits.append(t) or vrai(s, t, *a, **k))
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (3, 500))
+    monkeypatch.setattr(st.tribes[lui], "savoir", None)
+    pygame.init()
+    r = Renderer(pygame.display.set_mode(TAILLES[0]))
+    fenetres.frame_start(r)
+    r.windows = {}
+    r.draw_side(st, "peuples", ui={"people_pick": lui})
+    assert any(t.startswith("On ne le sait pas encore") for t in dits) and "arbre_leur" not in r.side_hits["items"]
+    assert arbre_lu.ecarts(st, 1, lui) == [] and not arbre_lu.connu(st, 1, lui)
