@@ -183,12 +183,12 @@ def test_ce_qui_ne_peut_pas_servir_ne_nait_pas():
     for h, q, ch in _possibles():
         bouts.setdefault((h, q), set()).add(ch[-1])
     non = {
-        ("fondre", "vase"): "panier outre evider cercler", ("bouillir", "vase"): "evider cercler", ("teindre", "vase"): "panier", ("coudre", "fil"): "nouer", ("plier", "fil"): "nouer",
-        ("coudre", "piece"): "tailler", ("border", "piece"): "os_pointe", ("rigole", "piece"): "denteler", ("four", "ouvrage"): "tente charpente pieux", ("part_due", "signe"): "guetter_ciel feux",
-        ("ramer", "accord"): "garder_feu", ("rouler", "tour"): "pale aile", ("marteler", "force"): "atteler treuil *bras", ("garder", "chaud"): "souffler", ("part_due", "vivres"): "froid", ("greer", "toile"): "fouler",
+        ("fondre", "vase"): "panier|outre|evider|cercler", ("bouillir", "vase"): "evider|cercler", ("teindre", "vase"): "panier", ("coudre", "fil"): "nouer", ("plier", "fil"): "nouer",
+        ("coudre", "piece"): "tailler", ("border", "piece"): "os_pointe", ("rigole", "piece"): "denteler", ("four", "ouvrage"): "tente|charpente|pieux", ("part_due", "signe"): "guetter_ciel|feux",
+        ("ramer", "accord"): "garder_feu", ("rouler", "tour"): "pale|aile", ("marteler", "force"): "atteler|treuil|*bras", ("garder", "chaud"): "souffler", ("part_due", "vivres"): "froid", ("greer", "toile"): "fouler",
     }
     for k, x in non.items():
-        assert bouts[k] and not bouts[k] & set(x.split()), (k, bouts[k] & set(x.split()))
+        assert bouts[k] and not bouts[k] & set(x.split("|")), (k, bouts[k] & set(x.split("|")))
     assert not any(ch == ("*bras",) for _h, _q, ch in _possibles())
     # Un arc a corne ne va pas a l'eau ; et chaque place garde plus d'une facon de se remplir, sauf ce qui n'en a qu'une par nature.
     assert "lamer" in iv.PAS_POUR["pecher"]
@@ -208,3 +208,10 @@ def test_un_rang_plutot_qu_un_nom_vide():
         lot = noms.distingue([iv.Technique(i, u, ch) for i in range(9)], None, MATS["steppe"])
         assert len(set(lot)) == 9 and len({x.split(" ")[0].strip(",") for x in lot}) == 1, lot
         assert not any(x.endswith((" à", " de", " en", " et")) or "|" in x or x.startswith(("Pot", "Tour de")) for x in lot), lot
+
+
+def test_deux_remparts_pareils_disent_qui_les_fait():
+    """« Rempart de bois, 11e modèle » : seuls changeaient les gens qui le batissaient ; leur nom le dit avant de compter."""
+    ch = [("*voix", "jurer", "corvee", "pieux", "charpente")] + [("*voix", "jurer", l, "corvee", "pieux", "charpente") for l in ("juger", "confrerie", "sacrer", "voter")]
+    lot = noms.distingue([iv.Technique(i, "proteger", x) for i, x in enumerate(ch)], None, MATS["fleuve"])
+    assert {"Rempart de bois des confréries", "Rempart de bois voulu par tous", "Rempart de bois du chef sacré"} <= set(lot), lot

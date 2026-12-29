@@ -339,6 +339,8 @@ PLUS_USAGE = {
     ("porter", "apprivoiser"): (), ("porter", "parquer"): (), ("porter", "affourager"): ("et foin",), ("croire", "peser"): ("et métal offert",), ("croire", "guetter_ciel"): ("sur les astres",),
 }
 _BREF_ICI = {("croire", "part_due"): "offrande", ("echanger", "part_due"): "taxe", ("proteger", "part_due"): "garde due", ("cultiver", "arroser"): "arrosage", ("cultiver", "planter"): "verger"}
+# CE QUE L'ON FAIT TOUS ENSEMBLE : deux remparts pareils ne different que par les gens qui les font (« Rempart de bois des confréries »).
+_OUVRIERS = {"sacrer": ("du chef sacré",), "confrerie": ("des confréries",), "voter": ("voulu{e}{s} par tous",), "tirer_sort": ("à tour de rôle",), "juger": ("des anciens",), "heriter": ("des grandes familles", "des familles")}
 # CE QUI NE SE DISTINGUE PLUS PAR UN MOT : un rang, avec le mot de la chose (« Harpon de silex, 2e modele »).
 _RANG = {"engranger": "modèle", "accord": "manière", "signe": "manière", "bete": "méthode", "pousse": "méthode", "vivres": "recette"}
 _ATTEND = set("de du des à au aux en et sur par pour la le les chez un une avec sans puis tour bâti bâtie bâtis bâties nourris nourries tiré tirée semé planté".split())
@@ -542,14 +544,14 @@ RETENU = {  # {hote: (ce que l'on retient, {geste: son nom ici, ou (nom, phrase)
     "loi": ("les lois", {"sceller": ("Lois sous sceau", "Un sceau d'argile montre que la loi vient bien du chef"), "marquer": ("Lois gravées dans la pierre", "On grave les lois là où chacun peut les voir"), "peindre": ("Lois peintes sur un mur", "On peint les lois là où chacun peut les voir"), "compter": ("Compte des amendes", "On compte ce que doit celui qui ne suit pas la loi"),
                          "mesurer": ("Mesures fixées par la loi", "La loi dit la bonne mesure, la même pour tous"), "imprimer": ("Lois imprimées pour tous", "On imprime les lois, et chacun peut les lire")}),
     "juger": ("les jugements", {}), "heriter": ("les lignées", {"peindre": ("Peintures des ancêtres", "On peint les ancêtres pour savoir qui hérite"), "compter": ("Compte des ancêtres", "On compte les ancêtres pour savoir qui hérite"), "sceller": ("Sceau de famille", "Un sceau d'argile dit à quelle famille est chaque chose")}),
-    "sacrer": ("les chefs sacrés", {"marquer": ("Noms gravés des chefs sacrés", "On grave dans la pierre le nom des chefs sacrés"), "guetter_ciel": ("Sacre du chef selon les astres", "Les astres disent quel jour sacrer le chef"), "sceller": ("Sceau du chef sacré", "Un sceau d'argile montre que l'ordre vient bien du chef")}), "voter": ("les votes", {"fil_parlant": ("Votes par téléphone", "On vote de loin, par téléphone")}),
+    "sacrer": ("les chefs sacrés", {"marquer": ("Noms gravés des chefs sacrés", "On grave dans la pierre le nom des chefs sacrés"), "guetter_ciel": ("Chef sacré selon les astres", "Les astres disent quel jour sacrer le chef"), "sceller": ("Sceau du chef sacré", "Un sceau d'argile montre que l'ordre vient bien du chef")}), "voter": ("les votes", {"fil_parlant": ("Votes par téléphone", "On vote de loin, par téléphone")}),
     "confrerie": ("les confrères", {"reciter": ("Règles de la confrérie par cœur", "Chaque confrère apprend les règles par cœur"), "marquer": ("Marque de la confrérie", "Les confrères gravent leur marque sur ce qu'ils font"), "compter": ("Caisse commune de la confrérie", "On compte ce que chacun donne à la confrérie"), "calculer": ("Caisse comptée par une machine", "Une machine compte ce que chacun donne à la confrérie"), "peindre": ("Enseigne peinte de la confrérie", "Une enseigne peinte montre qui est de la confrérie"), "sceller": ("Sceau de la confrérie", "Un sceau d'argile dit qui a fait la chose"), "fil_parlant": ("Entraide par téléphone", "Ceux du même métier s'appellent quand il faut de l'aide")}),
     "ranger": ("les ordres", {"sceller": ("Ordres sous sceau", "Un sceau d'argile montre que l'ordre vient bien du chef"), "cordelettes": ("Groupes comptés à la corde à nœuds", "Un nœud par personne : chaque chef sait combien sont les siens"), "compter": ("Compte de chaque groupe", "Chaque chef compte les gens de son groupe"), "fil_parlant": ("Ordres par téléphone", "Les chefs donnent leurs ordres par téléphone")}),
     "corvee": ("le travail dû", {}), "choisir": ("les portées", {"marquer": ("Marques sur les meilleures bêtes", "On marque les bêtes dont on veut garder les petits"), "peindre": ("Peintures des plus belles bêtes", "On peint les plus belles bêtes pour savoir quoi choisir")}),
     "bon_jour": ("les saisons", {"compter": ("Compte des jours de l'année", "On compte les jours pour savoir quand semer"), "cordelettes": ("Jours comptés à la corde à nœuds", "On fait un nœud par jour pour savoir quand semer"), "ecrire": ("Calendrier écrit", "On écrit quand semer et quand récolter"), "imprimer": ("Calendrier imprimé", "On imprime le calendrier, et chacun a le sien"), "mesurer": ("Ombre mesurée selon la saison", "On mesure l'ombre d'un bâton pour savoir quand semer"), "calculer": ("Calendrier calculé à la machine", "Une machine calcule quand semer"), "guetter_ciel": ("Semailles selon le ciel", "On suit les astres pour savoir quand semer"), "lentille": ("Astres suivis à la longue-vue", "On suit les astres à la longue-vue pour savoir quand semer")}),
     "gouverner": ("les rives", {"marquer": ("Repères gravés le long des rives", "Des pierres gravées sur la rive montrent où l'on est"), "peindre": ("Carte peinte des rives", "On peint les rives sur une carte pour trouver son chemin"), "cordelettes": ("Vitesse mesurée à la corde à nœuds", "On laisse filer une corde à nœuds pour connaître la vitesse"), "feux": ("Fumée pour guider les bateaux", "Un feu sur la rive montre où aller"),
                                 "guetter_ciel": ("Cap tenu d'après les étoiles", _CIEL_CAP), "compter": ("Compte des jours de mer", "On compte les jours pour savoir où l'on est"), "ecrire": ("Journal de bord", "On écrit chaque jour la route du bateau"),
-                                "mesurer": ("Mesure du cap", "On mesure la direction du bateau"), "imprimer": ("Cartes imprimées des rives", "On imprime les cartes des rives, et chaque bateau a la sienne"), "lentille": ("Cap tenu à la longue-vue", "On voit la rive de plus loin à la longue-vue"),
+                                "mesurer": ("Mesure du cap", "On mesure la direction du bateau"), "imprimer": ("Cartes imprimées des rives", "On imprime les cartes des rives, et chaque bateau reçoit la sienne"), "lentille": ("Cap tenu à la longue-vue", "On voit la rive de plus loin à la longue-vue"),
                                 "calculer": ("Cap calculé à la machine", "Une machine calcule la direction du bateau")}),
     "vouter": ("la voûte", {"reciter": ("Règles de la voûte par cœur", "Les bâtisseurs savent par cœur comment fermer une voûte"), "marquer": ("Marques gravées sur les pierres", "Une marque sur chaque pierre dit où elle va"), "peindre": ("Voûte dessinée à l'avance", "On dessine la voûte avant de la bâtir"),
                             "cordelettes": ("Voûte tracée à la corde à nœuds", "Une corde à nœuds donne la bonne forme à la voûte"), "compter": ("Compte des pierres de la voûte", "On compte les pierres avant de bâtir la voûte"), "ecrire": ("Plans écrits de la voûte", "On écrit les plans avant de bâtir la voûte"),
@@ -562,7 +564,7 @@ RETENU = {  # {hote: (ce que l'on retient, {geste: son nom ici, ou (nom, phrase)
     "chasser": ("les pistes du gibier", {"reciter": ("Mémoire des pistes du gibier", "On apprend par cœur où le gibier passe"), "marquer": ("Marques sur les pistes du gibier", "Des marques sur les arbres montrent où le gibier passe"), "peindre": ("Peintures du gibier", "On peint le gibier pour apprendre à le reconnaître"), "compter": ("Partage compté du gibier", "On compte le gibier pour que chacun ait sa part"), "imprimer": ("Cartes imprimées des pistes", "On imprime des cartes qui disent où le gibier passe"), "feux": ("Fumée pour appeler les chasseurs", "La fumée dit de loin où est le gibier"), "guetter_ciel": ("Chasse selon le ciel", "Le ciel dit quand le gibier passe"), "lentille": ("Gibier vu à la longue-vue", "On voit le gibier de plus loin")}),
     "pecher": ("les coins de pêche", {"reciter": ("Mémoire des coins de pêche", "On apprend par cœur où le poisson vient"), "marquer": ("Marques gravées aux coins de pêche", "Une pierre gravée montre où le poisson vient"), "peindre": ("Poissons peints pour les reconnaître", "On peint les poissons pour apprendre à les reconnaître"), "compter": ("Partage compté du poisson", "On compte les poissons pour que chacun ait sa part"), "imprimer": ("Cartes imprimées des coins de pêche", "On imprime des cartes qui disent où le poisson vient"), "guetter_ciel": ("Pêche selon la lune", "La lune dit quand le poisson vient")}),
     "porter": ("les chemins", {"cordelettes": ("Nœuds pour les jours de marche", "Un nœud par jour de marche : on sait combien dure le chemin"), "sceller": ("Messages sous sceau", "Un sceau d'argile montre que personne n'a lu le message"), "mesurer": ("Distances mesurées des chemins", "On mesure les chemins, et l'on sait combien de vivres emporter"), "marquer": ("Bornes gravées sur les chemins", "Des pierres gravées montrent le chemin"), "peindre": ("Signes peints sur les chemins", "Des signes peints montrent le chemin"), "feux": ("Fumée pour guider les voyageurs", "La fumée montre de loin où aller"),
-                               "guetter_ciel": ("Marche d'après les étoiles", _CIEL_CAP), "compter": ("Compte des jours de marche", "On sait combien de jours dure chaque chemin"), "imprimer": ("Cartes imprimées des chemins", "On imprime les cartes, et chaque voyageur a la sienne"),
+                               "guetter_ciel": ("Marche d'après les étoiles", _CIEL_CAP), "compter": ("Compte des jours de marche", "On sait combien de jours dure chaque chemin"), "imprimer": ("Cartes imprimées des chemins", "On imprime les cartes, et chaque voyageur reçoit la sienne"),
                                "fil_parlant": ("Voyageurs guidés par téléphone", "On demande son chemin par téléphone"), "lentille": ("Chemin vu à la longue-vue", "On voit le chemin de plus loin"), "calculer": ("Chemin calculé à la machine", "Une machine calcule le chemin le plus court")}),
     "frapper": ("les guerriers", {"reciter": ("Récits des vieilles batailles", "On raconte les batailles passées pour apprendre à se battre"), "marquer": ("Armes marquées par chacun", "Chaque guerrier grave sa marque sur ses armes"), "peindre": ("Peintures de guerre", "Les guerriers se peignent pour se reconnaître"), "feux": ("Fumée pour appeler les guerriers", "La fumée appelle de loin au combat"), "sceller": ("Ordres de guerre sous sceau", "Un sceau d'argile montre que l'ordre vient bien du chef"),
                                   "fil_parlant": ("Ordres de guerre par téléphone", "On donne de loin les ordres au combat"), "lentille": ("Ennemi vu à la longue-vue", "On voit l'ennemi venir de plus loin")}),
@@ -593,24 +595,6 @@ def _voyelle(mot: str) -> bool:
 
 def _de(mot: str) -> str:
     return ("d'" if _voyelle(mot) else "de ") + mot
-
-
-def _un(mot: str, genre: str) -> str:
-    """« une loi », « des bœufs », « du bronze », « de l'eau »."""
-    if genre in "MF":
-        return "de l'" + mot if _voyelle(mot) else ("du " if genre == "M" else "de la ") + mot
-    return ("des " if genre.endswith("p") else "une " if genre == "f" else "un ") + mot
-
-
-def _du(mot: str, genre: str) -> str:
-    """« du champ », « de la toile », « de l'enclos », « des champs »."""
-    if genre.endswith("p"):
-        return "des " + mot
-    return "de l'" + mot if _voyelle(mot) else ("du " if genre in "mM" else "de la ") + mot
-
-
-def _au_lieu(mot: str, genre: str) -> str:
-    return "au lieu " + (_de(mot) if genre in "MF" or genre.endswith("p") else "d'" + _un(mot, genre))
 
 
 def _haut(mot: str) -> str:
@@ -1012,6 +996,8 @@ def _separe(t: Technique, nu: Technique, s, mat):
     for l in nu.chaine[1:]:
         if l not in ch and GESTES[l].rend == sorte != "signe" and _complements(t.usage, ch + (l,), l) and l != nu.chaine[-1]:
             yield _tient(noms[-1:], ("sans " + bref(l),), g, mat, ch)
+    if "corvee" in ch and (sorte != "vivres" or ch[-1] == "engranger"):
+        yield from (_tient(noms, _OUVRIERS[l], g, mat, ch) for l in _ordre(t) if l in _OUVRIERS)
     # Rien qui se dise en un mot : son rang.
     noms = [x.replace("|", "") for x in (technique(t, s, mat), *noms)]
     for k in count(2):
@@ -1226,16 +1212,16 @@ def _a(mot: str) -> str:
 
 def _effet_facon(f: Facon, mat) -> str:
     """« On cuit les jarres au four ; avant : jarres cuites au feu » : le meme mot que sur la ligne d'avant."""
-    x, ici = _phrase_facon(f, mat), _sert_a(f.hote, f.usage)
-    if ici:
-        x = _premiere(f"{x} ; cela sert {ici}", x)
+    nu, ici = _phrase_facon(f, mat), _sert_a(f.hote, f.usage)
+    ici = f" ; cela sert {ici}" if ici else ""
+    x = _premiere(nu + ici, nu)
     if not f.avant:
         return x
     vieux = _nom_facon(_avant(f), mat)
     if vieux != _nom_facon(f, mat):
         return _premiere(f"{x} ; avant : {vieux[:1].lower()}{vieux[1:]}", x)
     neuf = f.quoi if f.quoi in f.chaine[1:] and f.quoi not in f.avant else next((l for l in f.chaine[1:] if l not in f.avant), "")
-    return _premiere(f"{x} ; et maintenant, {_on(_dit(MOTS[neuf].on, 'm', mat, f.chaine))}" if neuf else "", x + " : moins de peine", x)
+    return _premiere(f"{x} ; et maintenant, {_on(_dit(MOTS[neuf].on, 'm', mat, f.chaine))}" if neuf else "", f"{nu}, et c'est moins de peine{ici}", f"{nu}, et c'est moins de peine", x)
 
 
 def _effet_technique(t: Technique, mat) -> str:
