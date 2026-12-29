@@ -306,7 +306,7 @@ PLUS = {
         "bon_jour": ("semé au bon jour", "et calendrier"), "planter": ("et verger",),
     },
     "accord": {
-        "loi": ("selon la loi", "et loi"), "part_due": ("avec impôt", "et impôt"), "ranger": ("et chefs de groupe", "et ses chefs"), "tirer_sort": ("à tour de rôle",), "jurer": ("sous serment", "et serment"),
+        "loi": ("selon la loi", "et loi"), "part_due": ("avec impôt", "et impôt"), "ranger": ("et chefs de groupe", "avec des chefs"), "tirer_sort": ("à tour de rôle",), "jurer": ("sous serment", "et serment"),
         "chanter": ("avec chants", "et chants"), "festoyer": ("avec festin", "et festin"), "donner_betes": ("et don de bêtes", "et dons"), "rassembler": ("sur la place",),
         "garder_feu": ("autour du feu",), "peser": ("et métal pesé",), "adopter": ("avec des étrangers", "et étrangers"), "juger": ("et conseil d'anciens", "et conseil"), "heriter": ("et charges héritées", "et lignée"),
         "sacrer": ("au nom du ciel",), "confrerie": ("et confréries",), "solder": ("et serviteurs",), "voter": ("et assemblée",),

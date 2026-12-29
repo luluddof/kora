@@ -993,11 +993,13 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     mid = int(w * 0.6)
     pas = 25
     combien = max(3, (h - 34) // pas)
+    # Ce que le JEU va ouvrir d'abord (le commerce, un village...) : deux lignes au plus, un clic dit tout ce qu'il y faut.
+    jeu = arbre_lu.prochains(state, me, 2)
     # Pas cinq fois la meme chose : deux au plus a qui il manque la meme chose, puis le reste.
     tous, vus = arbre_lu.horizon(state, me, 14), {}
     for e in tous:
         vus.setdefault(e.manque, []).append(e)
-    lot = [e for e in tous if e in vus[e.manque][:2]][:combien]
+    lot = jeu + [e for e in tous if e in vus[e.manque][:2]][: combien - len(jeu)]
     lot += [e for e in tous if e not in lot][: combien - len(lot)]
     _titre(surf, "Ce qui approche", 14, 9)
     c1, c2, c3 = 14 + int(mid * 0.31), 14 + int(mid * 0.31) + 76, 14 + int(mid * 0.69)
@@ -1009,12 +1011,17 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     for i, e in enumerate(lot):
         y = 30 + i * pas
         nom = e.geste[:1].upper() + e.geste[1:]
-        _ecrit(surf, gras, nom, C.os, 14, y, c1 - 24, bulles=out["bulles"])
+        _ecrit(surf, gras, nom, C.ocre_jaune if e.marque else C.os, 14, y, c1 - 24, bulles=out["bulles"])
         if e.a:
             theme.bar(surf, (c1, y + 6, 62, 8), e.a, C.savoir)
         manque = e.manque.replace("pas encore assez : ", "").replace("il faut : ", "")
         _ecrit(surf, mini, manque[:1].upper() + manque[1:], C.alerte if not e.a else C.lin, c2, y, c3 - c2 - 12, bulles=out["bulles"])
-        _ecrit(surf, mini, ", ".join(e.mene), C.lin, c3, y, mid - c3 - 8, bulles=out["bulles"])
+        _ecrit(surf, mini, f"encourager : {_petit(e.metier)}" if e.marque else ", ".join(e.mene), C.lin, c3, y, mid - c3 - 8, bulles=out["bulles"])
+        if e.marque:
+            out["liens"].append(((10, y - 3, mid - 14, pas), f"tech:{e.marque}"))
+            out["bulles"].append(((10, y - 3, mid - 14, pas), [(nom, C.os, "petit_gras"), *((x[:1].upper() + x[1:], C.lin, "petit") for x in e.monte.split(" ; ")[:3]),
+                                                              (f"Il faut {manque} ({round(100 * e.a)} % du chemin)" if manque.startswith("mieux") else f"Il faut encore : {manque}", C.cendre, "petit"), ("Clic : tout ce qu'il faut", C.braise, "mini")]))
+            continue
         lignes = [(nom, C.os, "petit_gras"), (f"Servirait surtout à : {_petit(e.metier)}", C.lin, "petit"), (e.manque[:1].upper() + e.manque[1:] + (f" ({round(100 * e.a)} % du chemin)" if e.a else ""), C.lin, "petit"), ("Ce qui y mène : " + ", ".join(e.mene), C.savoir, "petit")]
         if e.monte:
             lignes.append((e.monte, C.lin, "petit"))
@@ -1198,7 +1205,7 @@ def _ancien(surf, vue, savoir, w: int, h: int, out: dict) -> None:
     mini, gras = theme.font("mini"), theme.font("mini_gras")
     metier = next((m for m in vue.metiers if m.id == savoir.metier), None)
     a = int(w * 0.36)
-    _ecrit(surf, "h3", savoir.geste, C.os, 14, 9, a - 24, bulles=out["bulles"])
+    _ecrit(surf, "h3", savoir.titre or savoir.geste, C.os, 14, 9, a - 24, bulles=out["bulles"])
     if savoir.ouvre:
         _ecrit(surf, mini, savoir.ouvre, C.lin, a + 16, h - 26, w - a - 30, bulles=out["bulles"])
     if savoir.sait:
@@ -1209,7 +1216,7 @@ def _ancien(surf, vue, savoir, w: int, h: int, out: dict) -> None:
         _ecrit(surf, mini, ligne, C.lin, 14, y)
         y += 18
     if metier is not None:
-        _ecrit(surf, mini, f"Ses gestes naissent surtout ici : {_petit(metier.nom)}.", C.lin, 14, y + 4, a - 24, bulles=out["bulles"])
+        _ecrit(surf, mini, f"Ce métier y mène : {_petit(metier.nom)}.", C.lin, 14, y + 4, a - 24, bulles=out["bulles"])
         _ecrit(surf, mini, "Sa flamme, à gauche, l'encourage.", C.cendre, 14, y + 22, a - 24)
     pygame.draw.line(surf, C.bois, (a, 12), (a, h - 12))
     x = a + 16
@@ -1329,7 +1336,8 @@ def _page(r, state, lay, vue, pick) -> dict:
             surf.set_clip((vx - bx, vy - by, vw, vh))
             _allume(surf, lay, noeud_de(pick), True, bx, by)
             surf.set_clip(None)
-        vise = arbre.MARQUES[pick][2] if pick in arbre.MARQUES else ""
+        savoir = arbre_lu.ancien(state, state.viewer, pick) if pick in arbre.MARQUES else None
+        vise = savoir.metier if savoir is not None else ""
         bulles += _colonnes(surf, lay, vue, vise, bx, by)
         if lay["de"] is None and not any(n.quand > 0 for n in vue.noeuds.values()):
             _conseil(surf, lay, bx, by)

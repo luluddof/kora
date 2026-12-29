@@ -384,3 +384,16 @@ def test_la_barre_du_haut_dit_la_derniere_invention(agee):
         bulle = render_arbre.barre_bulle(agee)
         assert nd.nom in bulle[0][0] and any("Vos gens s'appliquent surtout à" in l[0] for l in bulle)
     tech.invalidate()
+
+
+def test_ce_que_le_jeu_va_ouvrir_se_lit_dans_l_arbre(agee, pose):
+    """Le joueur neuf (2026-12-29) : sa flamme ouvrait bientot le commerce, et l'arbre n'en disait rien."""
+    assert set(arbre_lu.OUVRIRA) <= set(arbre.MARQUES)
+    assert not {t for t in arbre.MARQUES if arbre.ouvre_mots(tech.TECHS[t])} - set(arbre_lu.OUVRIRA) - {"reperes", "conte", "semis", "horde", "kourganes"}
+    for e in arbre_lu.prochains(agee, 1, 9):
+        assert e.marque not in agee.tribes[1].knowledge and e.monte and e.manque and 0.0 <= e.a < 1.0
+    r, lay = pose(agee)
+    bas = render_arbre._GARDE["bas"]
+    jeu = arbre_lu.prochains(agee, 1, 2)
+    if not render_arbre.noeud_de(None) and jeu:
+        assert {f"tech:{e.marque}" for e in jeu} <= {a for _r, a in bas["liens"]}

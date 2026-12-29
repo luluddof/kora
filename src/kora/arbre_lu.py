@@ -468,6 +468,7 @@ class Horizon:
     mene: list  # ce qui y mene, faisable maintenant : ["le four", "le soufflet"]
     chez: list  # les peuples connus qui savent le faire
     monte: str = ""  # ce qui fait avancer ce qui manque, en une phrase
+    marque: str = ""  # ce que le JEU ouvrira (« Les accords commerciaux ») : l'ancien savoir qui le tient ; "" : un geste de l'arbre
 
 
 def horizon(state, tribe_id: int, combien: int = 5) -> list:
@@ -516,6 +517,60 @@ def _horizon(state, tribe, combien: int) -> list:
         out.append((-(a if a else 0.55 + 0.1 * bool(chez)) - 0.25 * g.gain * iv.convient(l, c.vie), l, Horizon(noms.geste(l), USAGES[metier].nom, manque, a, mene, chez, monte)))
     out.sort(key=lambda e: e[:2])
     return [h for _v, _l, h in out[:combien]]
+
+
+# CE QUE LE JEU OUVRE, en quelques mots, pour ce que l'arbre ne montre pas autrement.
+OUVRIRA = {
+    "fumage": "Les caches de vivres", "peche": "Les pêcheurs du village", "peaux": "Les pelletiers du village", "huttes": "Les campements", "rites": "L'autel des ancêtres", "troupeau": "La vie de la steppe",
+    "salaison": "Les sauniers du village", "pirogue": "Longer les rives", "mariages": "Les alliances par mariage", "guetteurs": "La tour de guet", "poterie": "Les potiers du village", "campement": "Un camp de plus",
+    "chefferie": "La maison du conseil", "confederation": "L'union avec un peuple ami", "palissade": "La palissade du village", "chevres": "L'enclos du village", "maisons": "Les maisons de terre",
+    "echanges": "Les accords commerciaux", "messagers": "La diplomatie", "haches": "Défricher la forêt", "tissage": "Les tisserands du village", "freres": "Des villages frères", "megalithes": "La pierre levée",
+    "routes": "Un commerce plus lointain", "comptage": "Les nombres", "nombres": "Les calculateurs du village", "valeurs": "L'argent et le trésor", "argent_pese": "Les mineurs d'argent", "peages": "Les péages",
+    "torches": "Brûler les palissades", "siege": "Le siège des villages", "festins": "La fête avec les voisins", "grand_chef": "Deux tributaires de plus", "otages": "Des tributaires plus calmes",
+    "biens_prestige": "Des dons qui obligent", "sedentarite": "Fonder un village", "palais": "Un tributaire de plus", "cuivre": "Les batteurs de cuivre",
+}
+
+
+def prochains(state, tribe_id: int, combien: int = 2) -> list:
+    """CE QUE LE JEU VA OUVRIR (2026-12-29, le joueur neuf : « ma flamme a fait monter le serment de 50 a 89 %, c'est ce qui m'ouvrira le commerce ;
+    c'est la bulle du commerce qui me l'a dit, pas l'arbre ») : les plus proches, en Horizon."""
+    tribe = state.tribes.get(tribe_id)
+    if tribe is None or tribe.savoir is None:
+        return []
+    return _garde(state, tribe, ("prochains", combien), lambda: _prochains(state, tribe, combien))
+
+
+def _prochains(state, tribe, combien: int) -> list:
+    out, jours = [], arbre.de_chaque_jour(tribe.savoir)
+    for k, (tid, mot) in enumerate(OUVRIRA.items()):
+        a = None if tid in tribe.knowledge else ancien(state, tribe.id, tid)
+        if a is None or a.sait or not a.ouvre:
+            continue
+        n = len(arbre._GROUPES[tid])
+        mains = min((x for _m, _ok, x in a.besoins[:n]), default=1.0)
+        vecu = [m for m, ok, _x in a.besoins[n:] if not ok]
+        if mains < PROCHE or len(vecu) > 1:
+            continue
+        g, (mot_manque, _ok, x) = next((g, b) for g, b in enumerate(a.besoins) if not b[1])
+        metier = a.metier
+        if g < n:
+            l = max(arbre._GROUPES[tid][g], key=lambda l: arbre.ou_en_est(tribe.savoir, tid, l, jours))
+            mot_manque = f"mieux connaître {noms.geste(l)}"
+        out.append((bool(vecu), -mains, k, Horizon(mot, USAGES[metier].nom, mot_manque, min(0.99, x), [], [], a.ouvre, tid)))
+    out.sort(key=lambda e: e[:3])
+    return [e[-1] for e in out[:combien]]
+
+
+def _ou_il_se_fait(s, l: str) -> str:
+    """Le metier de ce peuple qui fait le plus ce geste : l'encourager le fait progresser."""
+    lot: dict = {}
+    for t in s.techniques:
+        if not t.morte and l in iv.plat(t.chaine):
+            lot[t.usage] = lot.get(t.usage, 0.0) + t.part * s.direction.get(t.usage, 0.0)
+    for f in (f for h in s.facons.values() for f in h.values()):
+        if l in iv.plat(f.chaine):
+            lot[f.usage] = lot.get(f.usage, 0.0) + 0.5 * f.part * s.direction.get(f.usage, 0.0)
+    return max(sorted(lot), key=lot.get) if lot else ""
 
 
 MIEUX = 0.05  # l'avance d'un voisin dans un metier (en progres), a partir de laquelle on le dit
@@ -697,6 +752,7 @@ class Ancien:
     sait: bool
     metier: str  # le metier ou il pousse d'ordinaire
     besoins: list  # [(ce qu'il faut, fait ?, ou l'on en est de 0 a 1)] : des gestes, puis ce qu'il faut avoir vecu
+    titre: str = ""  # ce que le jeu ouvre, en quelques mots (OUVRIRA), sinon le geste
 
 
 def _gestes_mots(g) -> str:
@@ -728,7 +784,14 @@ def ancien(state, tribe_id: int, tid: str) -> Ancien | None:
     if tech.closed(tribe, t):
         out.append(("votre peuple a pris une autre voie", False, 0.0))
     geste = BUTS.get(tid) or vient_de(tid, 1)
-    return Ancien(t.name, geste[:1].upper() + geste[1:], arbre.ouvre_mots(t, tribe), tid in tribe.knowledge, arbre.MARQUES[tid][2], out)
+    geste = geste[:1].upper() + geste[1:]
+    # Le metier qui fait vraiment avancer le geste qui manque : c'est lui qu'il faut encourager.
+    metier = arbre.MARQUES[tid][2]
+    for g, (_mot, ok, _a) in zip(arbre._GROUPES[tid], out):
+        if not ok and s is not None:
+            metier = _ou_il_se_fait(s, max(g, key=lambda l: arbre.ou_en_est(s, tid, l, jours))) or metier
+            break
+    return Ancien(t.name, geste, arbre.ouvre_mots(t, tribe), tid in tribe.knowledge, metier, out, OUVRIRA.get(tid) or geste)
 
 
 @lru_cache(maxsize=512)

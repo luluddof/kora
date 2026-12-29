@@ -924,6 +924,9 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
     yy = _section(r, sx, sy, sw, "RÉSERVE DU PEUPLE (tous ses villages)")
     tid = band.tribe_id
     need = goods.need(state, tid)
+    # Les biens se serrent pour laisser leur place aux echanges : la phrase s'ecrivait sur le bouton « Routes commerciales » (le joueur neuf, 2026-12-29).
+    pas = max(33, min(40, (sh - 300) // max(1, len(goods.GOODS))))
+    nom_w = 12 + max(r.small.size(goods.GOOD_NAMES[g])[0] for g in goods.GOODS)
     for good in goods.GOODS:
         have = goods.stock(state, tid, good)
         made = goods.made(state, tid, good)
@@ -931,12 +934,12 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
         screen.blit(r.small.render(goods.GOOD_NAMES[good], True, INK if have > 0 or made > 0 else SOFT), (sx, yy))
         ts = r.tiny.render(f"{have:.0f} / {goods.CAP:.0f}", True, SOFT)
         screen.blit(ts, (sx + sw - ts.get_width(), yy + 3))
-        bar = (sx + 110, yy + 7, max(20, sw - 110 - ts.get_width() - 12), 6)
+        bar = (sx + nom_w, yy + 7, max(20, sw - nom_w - ts.get_width() - 12), 6)
         pygame.draw.rect(screen, (20, 16, 12), bar, border_radius=3)
         pygame.draw.rect(screen, GOLD if ok else (90, 80, 60), (bar[0], bar[1], int(bar[2] * min(1.0, have / goods.CAP)), bar[3]), border_radius=3)
         text = f"fait {_num(made)} · mange {_num(need)} par semaine · " + ("pourvu : l'effet joue" if ok else "en manque")
-        theme.text(screen, text, r.tiny, GOOD if ok else NOTE, (sx, yy + 20), sw)
-        yy += 40
+        theme.text(screen, text, r.tiny, GOOD if ok else NOTE, (sx, yy + (20 if pas >= 38 else 17)), sw)
+        yy += pas
     yy = _section(r, sx, yy + 4, sw, "BRAS")
     hands = villages.field_hands_mult(site, band)
     occ = villages.occupation_lines(state, band)
@@ -971,7 +974,11 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
         )
         if not tech.bonuses(state.tribes[tid]).commerce:
             hint = f"{learning.il_faut(state, 'echanges', tid)}, pour conclure des accords commerciaux (Peuples [P])."
-        theme.lines(screen, hint, r.tiny, NOTE, (sx, yy), sw, max(1, min(4, (lay["trade_btn"][1] - 2 - yy) // 16)), 16)
+        place = min(4, (lay["trade_btn"][1] - 2 - yy) // 16)
+        if place > 0:
+            theme.lines(screen, hint, r.tiny, NOTE, (sx, yy), sw, place, 16)
+        elif _hover(lay["trade_btn"], mx, my):
+            ui.setdefault("_vtips", []).append(([(hint, NOTE)], mx, my))
         return
     for other in partners:
         if yy + 30 > sy + sh - 34:
