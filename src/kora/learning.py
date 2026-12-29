@@ -188,7 +188,8 @@ def _cond_progress(state, tribe, cond: Cond, eased: bool = False) -> tuple[int, 
                 names = " ou ".join(_GOOD_NAMES[g] for g in by_trade)
                 return have, need, f"{need} sem. {cond.label}, ou en ayant {names} par l'échange"
             return have, need, f"{need} sem. {cond.label}"
-        return have, need, f"{need} sem. en {cond.label}"
+        # « 4 sem. en côte » : deux joueurs neufs ont campe des semaines dans un marais, au bord de la mer, sans que rien ne compte.
+        return have, need, f"{need} sem. sur une case Côte" if cond.label == "côte" else f"{need} sem. en {cond.label}"
     if kind == "winters":
         return tribe.practice.get("hivers", 0), cond.need, f"{_plural(cond.need, 'hiver')} traversé{'s' if cond.need > 1 else ''}"
     if kind == "prestige":

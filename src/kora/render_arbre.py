@@ -252,6 +252,7 @@ def _pose(mo: dict, z: float) -> dict:
     points: dict = {}
     par_ligne: dict = {}
     caches = {n for n in lot if _cache(lot[n], z)}  # ce que ce zoom ne montre pas
+    noyes: set = set()  # leur branche se voit, leur point est sous le nom d'une facon principale
     # Une branche morte qui porte un moyen dont on se sert encore reste : il ne flotte pas dans le vide.
     portent = {mo["porte"].get(n) for n, nd in lot.items() if nd.genre != "filiere" and nd.etat == "vive"}
     attend = {n for n in lot if n not in caches and n not in portent and _discret(lot[n], z)}  # n'a pas encore trouve la place de son nom
@@ -298,11 +299,12 @@ def _pose(mo: dict, z: float) -> dict:
 
         def genent(rc, n: int, vide: float = 3.0, reine: bool = False, serre: bool = False):
             """Le bout droit de ce qui prend cette place (None : elle est libre). Un point nomme juste avant ce nom le prendrait pour le sien.
-            serre : en dernier recours, le nom passe sur les grains des petits moyens et sur un fanion (ils reviennent de pres)."""
+            serre : en dernier recours, le nom passe sur les grains des petits moyens et sur un fanion (ils reviennent de pres) ; 2 : sur le point sans
+            nom d'une autre branche aussi (nee pres du bord droit, la facon principale restait sans nom : le neuvieme joueur neuf)."""
             out = [o[0] + o[2] for o in ecrits + voisins if _touche(rc, o, max(vide, 4.0))]
             for k in ici:
                 o = rond(k)
-                if serre and k not in grands and (lot[k].genre != "filiere" or not _touche(rc, (o[0], o[1] + 2, o[2], o[3] - 4))):
+                if serre and k not in grands and (serre == 2 or lot[k].genre != "filiere" or not _touche(rc, (o[0], o[1] + 2, o[2], o[3] - 4))):
                     continue
                 if k != n and _touche(rc, o, max(vide, 11.0) if k in grands and o[0] < rc[0] else vide):
                     out.append(o[0] + o[2])
@@ -315,7 +317,10 @@ def _pose(mo: dict, z: float) -> dict:
             return any(rc[1] + 1 < b < rc[1] + rc[3] - 1 and abs(b - y) > 1 and x0 < rc[0] + rc[2] and rc[0] < x1 for b, x0, x1 in lignes_y)
 
         force = {"reine": 3000, "vive": 2000, "essai": 1000, "abandonnee": 0}
-        rang = sorted(m.noeuds, key=lambda n: (-force[lot[n].etat] - 400 * (lot[n].genre == "filiere") - min(399, _apport(vue, lot[n])) - 9000 * (n == neuve), -n))  # neuve d'abord : la facon principale, elle, trouve sa place tout le long de sa branche
+        # La mere de ce que l'on fait surtout passe avant les autres branches mortes : sans elle, « Javelot à crochet » flottait sans origine (le
+        # neuvieme joueur neuf).
+        meres = {lot[n].parent for n in m.noeuds if lot[n].etat == "reine"}
+        rang = sorted(m.noeuds, key=lambda n: (-force[lot[n].etat] - 500 * (n in meres) - 400 * (lot[n].genre == "filiere") - min(399, _apport(vue, lot[n])) - 9000 * (n == neuve), -n))  # neuve d'abord : la facon principale, elle, trouve sa place tout le long de sa branche
         reste = _combien(z)
         for n in rang:
             nd, (x, y, r) = lot[n], points[n]
@@ -328,7 +333,7 @@ def _pose(mo: dict, z: float) -> dict:
             if n in attend and (any(_touche((x - r, y - r, 2 * r, 2 * r), o, 2) for o in noms.values()) or n in ligne and any(o[1] < y < o[1] + o[3] and _touche((x, o[1], ligne[n][2] - x, o[3]), o) for o in noms.values())):
                 continue  # il passerait sur un nom de ce qui sert encore
             choix = []
-            for serre in (False, True) if reine or n == neuve else (False,):
+            for serre in (0, 1, 2) if reine else (0, 1) if n == neuve else (0,):
                 for k, (lx, ly) in enumerate(_autour(x, y, r, w, h)):
                     ly = min(max(ly, ry + 1), ry + rh - h - 1)
                     rc = (lx, ly, w, h)
@@ -345,6 +350,7 @@ def _pose(mo: dict, z: float) -> dict:
                 noms[n] = min(choix)[2]
                 sous_ = {k for k in ici if k != n and k not in grands and lot[k].genre != "filiere" and _touche(noms[n], rond(k), 1.0)}
                 caches |= sous_
+                noyes |= {k for k in ici if k != n and k not in grands and _touche(noms[n], rond(k), 1.0)}
                 ici = [k for k in ici if k not in sous_]
                 ecrits.append(noms[n])
                 grands.add(n)
@@ -378,7 +384,7 @@ def _pose(mo: dict, z: float) -> dict:
     # Une petite encoche sous le nom de la facon principale s'efface avec sa branche.
     coches = [e for e in coches if e[2] not in caches and posees[e[2], e[3].n] not in caches and not any(_touche(_encoche(e[0], e[1], e[3]), rc) for n, rc in noms.items() if lot[n].metier == lot[e[2]].metier)]
     pleins = {n: p[2] for n, p in points.items()}
-    hit = garde[z] = {"points": {n: (x, y, min(r, muet) if n in muets else r) for n, (x, y, r) in points.items()}, "pleins": pleins, "muets": muets, "caches": caches, "noms": noms, "metiers": metiers, "coches": coches, "taille": (w_max, mo["size"][1] * ky)}
+    hit = garde[z] = {"points": {n: (x, y, min(r, muet) if n in muets else r) for n, (x, y, r) in points.items()}, "pleins": pleins, "muets": muets, "caches": caches, "noyes": noyes, "noms": noms, "metiers": metiers, "coches": coches, "taille": (w_max, mo["size"][1] * ky)}
     return hit
 
 
@@ -816,7 +822,7 @@ def _peindre(surf, mo, po, z: float, coin, nommer: bool = True) -> None:
             _fanion(surf, x, max(y - h, round(dy) + 12), col)  # tout en haut de l'arbre, il descend au lieu d'etre coupe
     for nd in ordre:
         x, y, r = pos[nd.n]
-        if nd.n in po["caches"]:
+        if nd.n in po["caches"] or nd.n in po["noyes"]:
             continue
         if -12 < x < sw + 12 and -12 < y < sh + 12:
             _noeud(surf, nd, x, y, r, fonds[nd.metier], muet=nd.n in po["muets"])
@@ -1064,8 +1070,17 @@ def _memoire(state, me: int, lot: list, tous: list, vains: list) -> tuple:
     cle = (state.research.get("seed"), me)
     m = _VUS.get(cle)
     if m is None or m["date"] > date:  # une autre partie, ou la meme, reprise plus tot
-        m = _VUS[cle] = {"date": date, "vus": set(), "partis": {}, "hauts": {}}
+        m = _VUS[cle] = {"date": date, "vus": set(), "partis": {}, "hauts": {}, "marques": {}, "partis_m": {}}
     m["date"] = date
+    # Une etape du jeu aussi (« Les potiers du village : 74 % », disparu le jour ou l'on a change de direction : le neuvieme joueur neuf).
+    la = {e.marque: e.geste for e in lot if e.marque}
+    connus = state.tribes[me].knowledge
+    for k in [k for k in m["marques"] if k not in la]:
+        mot = m["marques"].pop(k)
+        if k not in connus:
+            m["partis_m"][k] = (date, mot, f"{round(100 * arbre_lu.chemin_fait(state, me, k))} % du chemin ; d'autres sont plus près de venir")
+    m["marques"].update((e.marque, e.geste) for e in lot if e.marque and not e.ouvert)
+    m["partis_m"] = {k: x for k, x in m["partis_m"].items() if k not in la and k not in connus and date - x[0] < arbre.AN}
     ici = {e.cle for e in (*tous, *vains)}
     for l in sorted(m["vus"] - ici):
         if raison := arbre_lu.plus_en_vue(state, me, l):
@@ -1088,7 +1103,8 @@ def _memoire(state, me: int, lot: list, tous: list, vains: list) -> tuple:
             m["hauts"].setdefault(k, (quand, haut))
     for e in lot:
         m["hauts"].setdefault(e.cle or e.marque, (date, e.a))
-    return [(noms.geste(l), r) for l, (_d, r) in sorted(m["partis"].items(), key=lambda x: (-x[1][0], x[0]))], recule
+    dits = [(d, noms.geste(l), r) for l, (d, r) in m["partis"].items()] + [(d, mot[:1].lower() + mot[1:], r) for d, mot, r in m["partis_m"].values()]
+    return [(g, r) for _d, g, r in sorted(dits, key=lambda x: (-x[0], x[1]))], recule
 
 
 def _approche(surf, state, w: int, h: int, out: dict) -> None:
@@ -1141,14 +1157,15 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
         _ecrit(surf, mini, f"Y {'perdent' if perdu else 'perdront'} : {metiers}", C.lin, c2, y, c3 - c2 - 12, bulles=out["bulles"])
         _ecrit(surf, mini, f"vivre près de : {ou.split(' (')[0]}", C.lin, c3, y, mid - c3 - 8, bulles=out["bulles"])
         out["bulles"].append(((10, y - 3, mid - 14, pas), [(f"Plus {de}" if perdu else f"Bientôt plus {de}", C.alerte, "petit_gras"), (f"Vos gens n'en ont pas vu depuis {p.age} semaines. Après un an, ils n'en ont plus.", C.lin, "petit"),
-                                                          (f"Y {'perdent' if perdu else 'perdront'} : {metiers}.", C.lin, "petit"), (f"Où en trouver : {ou}. Une seule de vos bandes suffit.", C.savoir, "petit")]))
+                                                          (f"Y {'perdent' if perdu else 'perdront'} : {metiers}.", C.lin, "petit"), (f"Où en trouver : {ou}. Une seule de vos bandes suffit.", C.savoir, "petit"), ("Clic : la carte des ressources", C.braise, "mini")]))
+        out["liens"].append(((10, y - 3, mid - 14, pas), "carte:ressources"))
     for i, e in enumerate(lot):
         y = haut + i * pas
         nom = e.geste[:1].upper() + e.geste[1:]
         _ecrit(surf, gras, nom, C.bon if e.ouvert else C.ocre_jaune if e.marque else C.os, 14, y, c1 - 24, bulles=out["bulles"])
         if e.ouvert:
             # C'est fait : la ligne reste un an, et dit ou aller (le quatrieme joueur neuf : la reussite effacait la ligne sans un mot).
-            _ecrit(surf, gras, "C'est ouvert" if e.marque else "C'est appris", C.bon, c1, y, c2 + 20 - c1)
+            _ecrit(surf, gras, "C'est su" if e.monte.startswith(arbre_lu.SANS_VILLAGE) else "C'est ouvert" if e.marque else "C'est appris", C.bon, c1, y, c2 + 20 - c1)
             _ecrit(surf, mini, e.monte.split(" ; ")[0], C.lin, c2 + 24, y, mid - c2 - 32, bulles=out["bulles"])
             out["bulles"].append(((10, y - 3, mid - 14, pas), [(nom, C.bon, "petit_gras"), (f"{'Ouvert' if e.marque else 'Appris'} l'an {e.ouvert}.", C.cendre, "petit"), *((x[:1].upper() + x[1:], C.lin, "petit") for x in e.monte.split(" ; ")[:3])]))
             # Une ligne verte s'ouvre aussi (le septieme joueur neuf : « elle n'ouvre rien ») : ce qui l'a donnee.
@@ -1161,7 +1178,7 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
             pw = _ecrit(surf, mini, f"{round(100 * e.a)} %", C.lin, c1 + 50, y)
             if (e.cle or e.marque) in recule:
                 pygame.draw.polygon(surf, C.alerte, [(c1 + 53 + pw, y + 7), (c1 + 60 + pw, y + 7), (c1 + 56 + pw, y + 12)])
-                out["bulles"].append(((c1, y - 3, 90, pas), [(f"{nom} : {round(100 * e.a)} %", C.os, "petit_gras"), (f"C'était {round(100 * recule[e.cle or e.marque])} % dans l'année : vos gens s'y appliquent moins, ou ont moins de quoi le faire.", C.alerte, "petit")]))
+                out["bulles"].append(((c1, y - 3, 90, pas), [(f"{nom} : {round(100 * e.a)} %", C.os, "petit_gras"), (f"C'était {round(100 * recule[e.cle or e.marque])} % dans l'année : {arbre_lu.recule_par(state, me, e)}.", C.alerte, "petit")]))
         manque = e.manque.replace("il faut : ", "")
         # « Faire encore mieux : Pêche en barque d... » (coupe) : le nom d'abord, quand la place manque.
         court = f"Faire mieux : {manque[len(arbre_lu.ENCORE):]}" if manque.startswith(arbre_lu.ENCORE) else manque
@@ -1331,6 +1348,9 @@ def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict, de: int | None =
     pygame.draw.line(surf, C.bois, (b, 12), (b, h - 12))
     x, lw = b + 16, w - b - 30
     _titre(surf, "Ce qu'elle change", x, 9)
+    if nd.quand > 0 and nd.effet and nd.etat != "abandonnee":
+        # « Pirogue de l'an 2 (+10 %) l'emporte » sur une pirogue a +15 % : chaque nombre se compare a ce que l'on faisait le jour de sa naissance.
+        _ecrit(surf, theme.font_file("sans", 14), "de plus qu'avant elle", C.cendre, w - 14, 9, droite=True)
     y = 30
     if nd.etat != "abandonnee":
         part = f"{round(100 * nd.part)} %"
@@ -1518,8 +1538,8 @@ def _reprise(nd) -> str:
     return f"laissée l'an {int(nd.reprises[0][0])}, reprise l'an {an}" if fois == 1 and nd.quand > 0 else f"{mot} l'an {an}" if fois == 1 else f"{mot} {fois} fois, la dernière l'an {an}"
 
 
-def bulle(vue, n: int) -> list:
-    """Une invention, au survol."""
+def bulle(vue, n: int, raison: str = "") -> list:
+    """Une invention, au survol. raison : pourquoi on l'a laissee (« abandonnée l'an 3 », et il fallait cliquer : le neuvieme joueur neuf)."""
     nd = vue.noeuds[n]
     metier = next(m.nom for m in vue.metiers if m.id == nd.metier)
     ne = "su au premier jour" if nd.quand <= 0 else f"an {nd.an}"
@@ -1527,6 +1547,8 @@ def bulle(vue, n: int) -> list:
     out = [(nd.nom, C.os, "petit_gras"), (f"{metier}  ·  {ne}  ·  {etat}", C.cendre, "mini"), (nd.dit[:1].upper() + nd.dit[1:], C.lin, "mini")]
     if nd.effet and nd.etat != "abandonnee":
         out.append((_effets(nd.effet, vue), C.bon if nd.effet[0][1] > 0 else C.alerte, "mini"))
+    if raison:
+        out.append((francais.maj(raison), C.os, "mini"))
     if nd.reprises:
         out.insert(2, (francais.maj(_reprise(nd)), C.cendre, "mini"))
     if nd.vient in vue.noeuds:
@@ -1535,6 +1557,13 @@ def bulle(vue, n: int) -> list:
     if nd.copie:
         out.append(("Apprise d'un voisin", C.froid, "mini"))
     return out
+
+
+def _abandon(state, lay, vue, n: int) -> str:
+    if vue.noeuds[n].etat != "abandonnee":
+        return ""
+    mot = arbre_lu.raison_abandon(state, state.viewer if lay["de"] is None else lay["de"], n)
+    return mot if lay["de"] is None else arbre_lu.a_eux(mot)
 
 
 def bulle_generation(vue, n: int, g) -> list:
@@ -1550,13 +1579,16 @@ def bulle_generation(vue, n: int, g) -> list:
 def bulle_metier(m, eux: bool = False) -> list:
     """Un metier, au survol de sa rangee : son nombre d'abord, s'il monte ou baisse et pourquoi, ce qui le fait ; puis ce qui y pousse."""
     d = round(100 * (m.part - m.avant))
+    # « 4 % de vos efforts », et « vos gens s'y donnent moins » : que l'on voie le moins (le neuvieme joueur neuf).
+    fin = not d and "s'y donnent" in m.cause and abs(m.part - m.avant) >= 0.001
+    d, combien = d or fin, (lambda x: francais.decimal(100 * x)) if fin else (lambda x: str(round(100 * x)))
     # Des EFFORTS, pas des gens au travail (le joueur neuf : « peche 8 %, et personne ne peche au village ») ; et ce qu'ils valent a cote d'un autre.
-    s = f"{round(100 * m.part)} % de {'leurs' if eux else 'vos'} efforts"
+    s = f"{combien(m.part)} % de {'leurs' if eux else 'vos'} efforts"
     if abs(m.soin - 1.0) > 0.05 and round(100 * m.part) != round(100 * m.ordinaire):  # « 2 % (un peuple ordinaire : 2 %) : ce metier rend moins »
         s += f" ({'un peuple qui a des champs' if m.id == 'cultiver' else 'un peuple ordinaire'} : {round(100 * m.ordinaire)} %)" + (f" : {'ils' if eux else 'vos gens'} y donnent {'plus' if m.soin > 1 else 'moins'}, il rend {'plus' if m.soin > 1 else 'moins'}" if abs(m.soin - 1.0) > 0.15 else "")
     out = [(m.nom, C.os, "petit_gras"), (s, C.lin, "mini")]
     if d:
-        out.append((f"C'était {round(100 * m.avant)} % au début de l'année.", C.cendre, "mini"))
+        out.append((f"C'était {combien(m.avant)} % au début de l'année.", C.cendre, "mini"))
     out.append((f"{francais.maj(m.effet)}" if m.effet else f"{francais.maj(m.mot)} : 0", C.bon if m.effet else C.lin, "mini"))
     if m.sens:
         out.append((f"Au début de l'année : {m.hier}." + (f" Ce qui a changé : {m.cause}." if m.cause else ""), C.bon if m.sens > 0 else C.alerte, "mini"))
@@ -1865,7 +1897,7 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> dict:
         pass  # sa fiche est ouverte, dessous
     elif vise:
         g = coche(lay, mx, my)
-        theme.tooltip(screen, bulle_generation(vue, *g) if g is not None and g[0] == vise else bulle(vue, vise), mx + 16, my + 18, 440, near=(mx, my), terms=False, keep=rail)
+        theme.tooltip(screen, bulle_generation(vue, *g) if g is not None and g[0] == vise else bulle(vue, vise, _abandon(state, lay, vue, vise)), mx + 16, my + 18, 440, near=(mx, my), terms=False, keep=rail)
     else:
         mo, (_cx, cy, z) = lay["world"], lay["cam"]
         gx, gy, gw, gh = lay["gauche"]

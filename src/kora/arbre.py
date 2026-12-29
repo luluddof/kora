@@ -119,6 +119,10 @@ def pertes(state, tribe, ages=None) -> list:
             x, y = iv.force_si(s, avec, u), iv.force_si(s, sans, u)
             if y < 0.97 * x:
                 perdu.append((y / x, u))
+        # Ce qui se dira perdu se dit avant : un essai de 7 % (le salage) partait sans prevenir (le neuvieme joueur neuf).
+        if not perdu and age <= MEMOIRE:
+            vifs = [x for x in s.techniques if not x.morte and x.part >= 0.02] + [f for h in s.facons.values() for f in h.values()]
+            perdu = [(1.0, x.usage) for x in vifs if iv.demande(x.chaine, avec, sans)]
         # Perdu depuis des mois, ce qui en vivait est deja laisse : ces metiers-la, dans l'annee.
         if not perdu and age > MEMOIRE:
             quand = date_de(state) - (age - MEMOIRE) // PAS - 2
@@ -324,6 +328,9 @@ def direction_de(state, tribe, encourage: str | None = None, dans: float = 0.0) 
     for u in sorted({vise, *voulu}):
         if d.get(u, 0.0) > 0:
             d[u] += TENU * max(0.0, min(1.0, (voulu.get(u, 0.0) + (dans if u == vise else -dans)) / TENU_ANS))
+    # « Marchands en pirogue », chez un peuple qui ne connait personne (le neuvieme joueur neuf, 2026-12-29) : l'echange commence avec le premier voisin.
+    if "voisins" not in pays_de(state, tribe):
+        d["echanger"] = 0.0
     t = sum(d.values())
     return {u: d[u] / t for u in USAGES}
 
@@ -930,7 +937,7 @@ def avancer(state, tribe) -> list:
     faits = iv.quinzaine(s, c, rng, date, elan)
     s.rend = {u: iv.force(s, c, u) for u in USAGES}
     if an_neuf:
-        s.hier = {"rend": {u: round(x, 4) for u, x in s.rend.items()}, "pays": sorted(c.pays), "vie": {k: round(x, 2) for k, x in c.vie.items()},
+        s.hier = {"rend": {u: round(x, 4) for u, x in s.rend.items()}, "pays": sorted(c.pays), "vie": {k: round(x, 2) for k, x in c.vie.items()}, "coutume": {k: round(x, 3) for k, x in s.coutume.items()},
                   "maitrise": {l: round(x, 2) for l, x in s.maitrise.items()}, "reines": {u: x.n for u in USAGES if (x := iv.reine(s, u))}}
     for genre, x in faits:
         if genre in ("nee", "facon", "refait", "specialite"):
@@ -968,11 +975,20 @@ def _a_portee(state, tribe) -> tuple:
     return c, gr, bouts, lot
 
 
-def idee(state, tribe) -> tuple:
+CHANGE = {  # Facon.laisse, en mots
+    "-mobile": "ils marchent moins", "+mobile": "ils marchent davantage", "-guerre": "ils se battent moins", "+guerre": "ils se battent plus", "-echange": "ils échangent moins", "+echange": "ils échangent plus",
+    "-sacre": "ils célèbrent moins de rites", "+sacre": "ils célèbrent plus de rites", "-foule": "ils sont moins nombreux", "+foule": "ils sont plus nombreux", "-eau": "ils vivent moins de l'eau", "+eau": "ils vivent davantage de l'eau",
+}
+
+
+def idee(state, tribe, gardee=()) -> tuple:
     """UNE IDEE NEUVE CHEZ EUX : (le geste, le metier), a leur portee aujourd'hui, la ou ils s'appliquent le plus ; ("", "") : aucune.
     Elle prenait un savoir de l'ancienne liste : « vos gens avancent vers le chariot », l'an 3, chez cent pecheurs (le septieme joueur neuf, 2026-12-29)."""
     s = tribe.savoir
     c, gr, bouts, lot = _a_portee(state, tribe)
+    # Celle de la carte, tant qu'elle attend (« le conseil des anciens » en automne, « les pilotis » en hiver, la meme jeune fille : le neuvieme joueur neuf).
+    if len(gardee) == 2 and gardee[0] in lot and any(p.usage == gardee[1] for p in iv.ou_sert(s, c, gardee[0], bouts, gr)):
+        return tuple(gardee)
     mieux = (0.0, "", "")
     for l in sorted(lot, key=lambda l: (-GESTES[l].gain * iv.sied(l, c), l))[:12]:
         sert = iv.ou_sert(s, c, l, bouts, gr)
@@ -982,9 +998,9 @@ def idee(state, tribe) -> tuple:
     return mieux[1:]
 
 
-def enseigner(state, tribe) -> str:
+def enseigner(state, tribe, gardee=()) -> str:
     """« QU'ELLE ENSEIGNE A TOUS » : l'idee entre dans l'arbre le jour meme, dans quelques mains (un sur trois), et s'y tient (inventer.APPRIS). Le geste."""
-    l, usage = idee(state, tribe)
+    l, usage = idee(state, tribe, gardee)
     if not l:
         return ""
     c, gr, bouts, _lot = _a_portee(state, tribe)
@@ -1064,6 +1080,22 @@ def _premier(s, x, sus=()) -> bool:
     return not any(x.quoi in iv.plat(y.chaine) for y in autres)
 
 
+PESE = 3  # %, a sa naissance : un moyen laisse qui apportait moins ne se dit pas au journal
+
+
+def _laisses_dits(s, date: int) -> str:
+    """CHANGER DE VIE FAIT LAISSER, et cela se dit : une ligne par demi-annee, pas une par chose (douze en un an, le jour ou l'on fonde un village).
+    Le neuvieme joueur neuf (2026-12-29) : « personne ne m'a prevenu que des champs me couteraient ma cavalerie »."""
+    lot = sorted((f for f in s.passees if f.laisse and date - AN // 2 < f.fin <= date and f.nom and f.effet and f.effet[0][1] >= PESE), key=lambda f: (-f.effet[0][1], f.n))
+    if not lot:
+        return ""
+    raisons = [CHANGE[f.laisse] for f in lot if f.laisse in CHANGE]
+    pourquoi = f" ({max(sorted(set(raisons)), key=raisons.count)})" if raisons else ""
+    noms_ = [f.nom[:1].lower() + f.nom[1:] for f in lot[:3]]
+    reste = f" et {len(lot) - 3} autres" if len(lot) > 4 else f", {lot[3].nom[:1].lower() + lot[3].nom[1:]}" if len(lot) == 4 else ""
+    return f"Vos gens changent de vie{pourquoi}. Ils laissent : {', '.join(noms_)}{reste}."
+
+
 def _dire(state, tribe, s, faits, marques, sus=()) -> None:
     """Le journal : ce qui l'emporte (« reine ») et ce qui change un metier ; pas chaque essai."""
     c = contexte(state, tribe)
@@ -1079,6 +1111,8 @@ def _dire(state, tribe, s, faits, marques, sus=()) -> None:
             avant = max((t for t in s.techniques if t.usage == x.usage and t.n != x.n and (not t.morte or t.morte == date_de(state))), key=lambda t: t.part, default=None)
             if avant is not None and (mat := perdue(tribe, c, avant.chaine)):
                 quoi = f"plus {mat} pour {avant.nom[:1].lower() + avant.nom[1:]}, vos gens se rabattent sur : {noms.technique(x, s, c.matieres)}"
+            elif not vieux and x.ne > 0 and x.effet and dict(x.effet).get(x.usage, 0) < 2:
+                continue  # « Enclos et foin pour chevaux l'emporte », et sa fiche : « à peine mieux » (le neuvieme joueur neuf) : l'arbre le montre, cela suffit
             note(state, LogKind.DECOUVERTE, f"{USAGES[x.usage].nom} : {quoi}. {noms.effet(x, c.matieres)}.", to=tribe.id)
         elif genre == "facon" and not deja(s, x):  # la meme chose, dans un metier de plus : l'arbre le montre, le journal l'a deja dit
             if not _premier(s, x, sus):
@@ -1096,6 +1130,8 @@ def _dire(state, tribe, s, faits, marques, sus=()) -> None:
             note(state, LogKind.DECOUVERTE, f"{ou} : {mieux[:1].lower() + mieux[1:]}." if ou else f"{mieux}. {noms.effet(x, c.matieres)}.", to=tribe.id)
         elif genre == "specialite":
             note(state, LogKind.DECOUVERTE, f"Des maîtres apparaissent : {noms.specialite(x).replace('Les m', 'les m')}. {noms.effet(x, c.matieres)}.", to=tribe.id)
+    if date_de(state) % (AN // 2) == 0 and (dit := _laisses_dits(s, date_de(state))):
+        note(state, LogKind.DECOUVERTE, f"Vos gens changent de vie{dit.removeprefix('Vos gens changent de vie')}", to=tribe.id)
     if repris := list(dict.fromkeys(x.nom for genre, x in faits if genre == "reprise" and x.nom)):
         note(state, LogKind.DECOUVERTE, f"Vos gens reprennent : {', '.join(n[:1].lower() + n[1:] for n in repris[:3])}{f' et {len(repris) - 3} autres' if len(repris) > 4 else ''}. Leur terre donne de nouveau ce qu'il y faut.", to=tribe.id)
     for tid in marques:

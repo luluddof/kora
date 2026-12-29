@@ -815,7 +815,7 @@ def _eff_crown(state, inst, tribe, band, *args) -> None:
 def _eff_learn_boost(state, inst, tribe, band, *args) -> None:
     tid = tribe.learning
     if systems.fn("arbre.allume")(state):
-        if l := systems.fn("arbre.enseigner")(state, tribe):
+        if l := systems.fn("arbre.enseigner")(state, tribe, inst.data.get("idee", ())):
             # « Vos gens apprennent le don de bêtes » : ni ce que c'est, ni a quoi il sert (le huitieme joueur neuf).
             dit = systems.fn("noms.fait")(l)
             inst.data["savoir"] = f"{systems.fn('noms.geste')(l)} ({dit[:1].lower() + dit[1:]})"
@@ -2593,7 +2593,7 @@ def _said(state, inst, effect, chip: bool = False) -> str:
         geste = systems.fn("arbre_lu.exemple")(state, inst.tribe_id, effect[1])[0]
         return f"vos gens avancent vers {geste}" if geste else ""
     if kind == "learn_boost" and systems.fn("arbre.allume")(state):
-        geste = systems.fn("arbre_lu.idee")(state, inst.tribe_id)
+        geste = systems.fn("arbre_lu.idee")(state, inst.tribe_id, inst.data.get("idee", ()))
         return f"vos gens apprennent {geste}" if geste else ""
     if kind == "learn_boost":
         tribe = state.tribes.get(inst.tribe_id)
@@ -3022,6 +3022,8 @@ def fire(state, inst: Instance) -> bool:
             # Trop de cartes : on decide d'office la plus ancienne.
             decide_default(state, mine[0].uid)
         inst.deadline = state.tick_count + _waits(state, ev, inst)
+        if any(e[0] == "learn_boost" for o in ev.options for e in o.effects) and systems.fn("arbre.allume")(state):
+            inst.data["idee"] = list(systems.fn("arbre.idee")(state, tribe))  # la sienne, tant que la carte attend
         book.pending.append(inst)
         # La nouvelle mene ou se passe la carte (place_of, 2026-12-08) : un
         # clic sur elle, au journal, pose la camera sur la bande.

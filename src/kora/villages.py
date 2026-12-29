@@ -1352,6 +1352,10 @@ def found(state, band_id: int, oath: str = "", name_: str | None = None):
         gain_prestige(state, tribe, FIRST_VILLAGE_PRESTIGE)
     if tribe.settled_at < 0:
         tribe.settled_at = state.tick_count
+    if (state.research or {}).get("vivant"):
+        # Ses terres, des le premier jour : « Autour : céréales sauvages », puis, la semaine meme, « ni céréales ni racines près de vos gens » (le
+        # neuvieme joueur neuf, 2026-12-29).
+        systems.fn("arbre.vu")(tribe, *land_profile(state.world, camp.hex), state.tick_count)
     # Les familles montent leurs huttes : chacun a un toit (batiments.housing).
     batiments.house_everyone(state, camp)
     if first:

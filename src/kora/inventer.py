@@ -178,6 +178,7 @@ class Facon:
     nom: str = ""  # SON NOM DE NAISSANCE, et sa phrase (arbre.nommer) : le passe ne change pas quand les betes ou les gens changent
     dit: str = ""
     ici: str = ""  # POURQUOI CHEZ EUX, le jour de sa naissance : « chevaux +mobile » (la matiere rare, le genre de vie)
+    laisse: str = ""  # POURQUOI ON L'A LAISSEE en changeant de vie : « -mobile » (ils marchent moins), « +guerre » (_quitter)
     sur: int = 0  # n de la technique ou elle est nee : le passe ne change pas de branche (le septieme joueur neuf : « Prières devant le feu » en a change)
 
 
@@ -657,6 +658,14 @@ def mue(s: Savoir, c: Contexte) -> float:
     return min(1.5, sum(abs(x - s.coutume.get(p, x)) for p, x in c.vie.items() if p != "foule") / 2.0)
 
 
+def _ne_va_plus(ch: tuple, vie: dict, avant: dict) -> str:
+    """CE QUI A CHANGE DANS LEUR VIE, et qui n'allait qu'a cette chose : « -mobile ». (« Vos gens s'en passent », de la cavalerie d'un peuple devenu
+    paysan : ce n'etait pas une raison, dit le neuvieme joueur neuf, 2026-12-29.)"""
+    lot = [(k * (vie.get(p, 0.0) - avant.get(p, 0.0)), p) for l in plat(ch)[1:] for p, k in PENCHANTS.get(l, {}).items()]
+    x, p = min(lot, default=(0.0, ""))
+    return ("+" if vie[p] > avant.get(p, 0.0) else "-") + p if x < 0.0 else ""
+
+
 def _quitter(s: Savoir, c: Contexte, rng, date: int, m: float) -> None:
     """CHANGER DE VIE, C'EST AUSSI LAISSER : ce qui allait avec l'ancienne vie et qui va mal avec la nouvelle n'est plus entretenu."""
     avant = {**c.vie, **s.coutume}
@@ -670,7 +679,7 @@ def _quitter(s: Savoir, c: Contexte, rng, date: int, m: float) -> None:
     x = _tire(rng, [y for y in lot if y[0] > 0]) if rng.random() < QUITTE * m else None
     if x:
         f = s.facons[x[0]].pop(x[1])
-        f.fin = date
+        f.fin, f.laisse = date, _ne_va_plus(f.chaine, c.vie, avant) or "?"
         s.passees.append(f)
         _repose(s, (*x, f.chaine), date)
 
@@ -703,12 +712,12 @@ def _reprend(s: Savoir, c: Contexte, gr: dict, par: dict, date: int) -> list:
             if ici is not None:
                 ici.fin = date
                 s.passees.append(ici)
-            f.fin, f.part, f.avant = 0, 1.0, ()
+            f.fin, f.part, f.avant, f.laisse = 0, 1.0, (), ""
             s.facons.setdefault(f.hote, {})[f.sorte] = f
             out.append(("reprise", f))
     for t in s.techniques:
         lot = par.get(t.usage)
-        if t.morte and lot and t.pic >= 0.1 and revient(t.chaine, t.morte) and not any(_meme(x.chaine, t.chaine) for x, _v in lot):
+        if t.morte and lot and t.pic >= 0.02 and revient(t.chaine, t.morte) and not any(_meme(x.chaine, t.chaine) for x, _v in lot):
             v = valeur(s, c, t.usage, t.chaine)
             if v > sum(x.part * w for x, w in lot):
                 t.morte, t.part = 0, 0.15

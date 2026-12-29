@@ -1230,6 +1230,11 @@ class ScreenClicks(WindowDrag):
             if n and lay and lay.get("arbre") and not (self.tech_drag == 1 and self.tech_press["pick"] == choice) and (cam := render_arbre.montrer(lay, n)) != lay["cam"]:
                 self.ui["tech_cam"] = cam
             return True
+        if choice.startswith("carte:"):
+            # « Plus de sel » : ou il y en a (le neuvieme joueur neuf a clique la ligne, rien ne venait).
+            self.renderer.map_mode = choice.split(":")[1]
+            self.side_panel = None
+            return True
         if choice.startswith("metier:"):
             # Le nom d'un metier, ou son nombre : ce que l'on y fait surtout.
             lay = self.renderer.side_hits.get("tech") or {}
