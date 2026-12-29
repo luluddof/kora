@@ -889,9 +889,11 @@ def _legende(surf, lay, vue, ox: int, oy: int) -> None:
         x += 28
         x += _ecrit(surf, f, mot, C.cendre, x, cy - f.get_height() // 2) + 18
     plus = len(_pose(lay["world"], lay["cam"][2])["caches"])
-    aide = (f"molette : voir {francais.nombre(plus, 'invention')} de plus" if plus else "molette : zoomer") + "  ·  glisser : se déplacer" + ("  ·  Échap : leur fiche" if lay["de"] else "")
-    if x + f.size(aide)[0] < bord:
-        _ecrit(surf, f, aide, C.cendre, bord, cy - f.get_height() // 2, droite=True)
+    aides = [f"molette : voir {francais.nombre(plus, 'invention')} de plus" if plus else "molette : zoomer", "glisser : se déplacer"] + ["Échap : leur fiche"] * (lay["de"] is not None)
+    while aides and x + f.size("  ·  ".join(aides))[0] >= bord:
+        aides.pop()  # a l'etroit, le premier geste d'abord
+    if aides:
+        _ecrit(surf, f, "  ·  ".join(aides), C.cendre, bord, cy - f.get_height() // 2, droite=True)
 
 
 def _haut(surf, lay, vue, ox: int, oy: int) -> list:
@@ -1230,7 +1232,7 @@ def bulle(vue, n: int) -> list:
     nd = vue.noeuds[n]
     metier = next(m.nom for m in vue.metiers if m.id == nd.metier)
     ne = "su au premier jour" if nd.quand <= 0 else f"an {nd.an}"
-    etat = MOT_ETAT[nd.etat] + (f", {round(100 * nd.part)} % du métier" if nd.etat != "abandonnee" else f" l'an {int(nd.fin)}" if nd.fin else "")
+    etat = "presque personne ne s'en sert" if nd.etat == "essai" and nd.part < 0.005 else MOT_ETAT[nd.etat] + (f", {round(100 * nd.part)} % du métier" if nd.etat != "abandonnee" else f" l'an {int(nd.fin)}" if nd.fin else "")
     out = [(nd.nom, C.os, "petit_gras"), (f"{metier}  ·  {ne}  ·  {etat}", C.cendre, "mini"), (nd.dit[:1].upper() + nd.dit[1:], C.lin, "mini")]
     if nd.effet:
         out.append((_effets(nd.effet), C.bon, "mini"))

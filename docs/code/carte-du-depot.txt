@@ -632,10 +632,10 @@ ETAGE 6  LES SYSTEMES
       hunger_toll, granary_growth, growth_mult, births_due, year_due,
       month_drift, year_growth, growth_causes, crowd_share, fever_risk,
       fever_years, fever_line, crowd_growth, herd_mult, food_mult,
-      winter_famine_mult, yield_mult, wall_parts, defense_parts, defense_mult,
-      winter_prestige, loyalty_parts, nearest_village, stability_parts,
-      stability, stability_word, stability_growth, fertility, land_profile,
-      choose_fields, hands_mult, field_hands_mult, hands_gain,
+      winter_famine_mult, yield_parts, yield_mult, wall_parts, defense_parts,
+      defense_mult, winter_prestige, loyalty_parts, nearest_village,
+      stability_parts, stability, stability_word, stability_growth, fertility,
+      land_profile, choose_fields, hands_mult, field_hands_mult, hands_gain,
       expected_harvest, crop_needed, crop_weeks, sow, harvest, found_block,
       farmland_near, propose_name, found, seat_chiefs, ai_oath, found_preview,
       leave_block, leave, turn_seasons, turn_seasons_steps, update,
@@ -849,22 +849,30 @@ ETAGE 6  LES SYSTEMES
   arbre.py
     L'ARBRE QUI POUSSE, dans la partie (2026-12-29) : il REMPLACE la recherche.
     fonctions : allume, vu, pays_de, situation, direction_de, gens_de,
-      voisins_de, ennemi_de, contexte, besoin, sait_faire, vit,
-      quitter_sa_voie, marquer, semer, progres, progres_de, menes, cran,
-      sources, applique, date_de, an_de, naitre, avancer, deja, nommer, fait,
-      age, tient, ouvre_mots, semaine_steps, allumer, encourager
+      voisins_de, ennemi_de, contexte, besoin, de_chaque_jour, ou_en_est,
+      sait_faire, vit, quitter_sa_voie, marquer, semer, soin, progres,
+      progres_de, menes, cran, sources, applique, date_de, an_de, naitre,
+      avancer, deja, nommer, fait, age, tient, ouvre_mots, semaine_steps,
+      allumer, encourager
     constantes : PAS, AN, MEMOIRE, ENCOURAGE, ALLURE, HABITUDE, DONNE,
       RESSOURCE, SERRES, FOND, METIER, BATI, APPROCHE, CHEF, SOUVENIR, QUETE,
-      MARQUES, ETALON, LOIN, NOMBRES, MENE, PLEINS, RARES, AGES, OUVRE
+      MARQUES, CHAQUE_JOUR, ETALON, LOIN, ORDINAIRE, NOMBRES, MENE, PLEINS,
+      RARES, AGES, OUVRE
 
   arbre_lu.py
     L'ARBRE QUI POUSSE, LU : ce que l'ecran Savoirs montre d'un peuple (arbre.py fait, ici on ne fait que lire).
     classes : Metier, Noeud, Refait, Vue, Fiche, Horizon, Resume, Ecart,
       Ancien
-    fonctions : lire, change, dans_le_jeu, effet_en_deux, detail, tendance,
-      horizon, ailleurs, resume, phrase, connu, ecarts, a_eux, derniere,
-      ancien, vient_de, armes, au_village, porteur, nommee, manque, exemple
+    fonctions : lire, a_un_village, dans_le_jeu, effet_en_deux, detail,
+      tendance, horizon, ailleurs, resume, phrase, connu, ecarts, a_eux,
+      derniere, ancien, vient_de, arme, au_village, porteur, nommee, manque,
+      exemple, idee
     constantes : PIC, MIEUX, MONTE, TOUJOURS
+
+  arbre_passe.py
+    LE PASSE D'UNE VIEILLE PARTIE : on rejoue l'histoire des techniques de ses peuples (arbre.py), en quelques secondes, au chargement.
+    fonctions : raconter, semaine_steps
+    constantes : ELAN, AU_DEBUT
 
 
 ETAGE 7  l'IA des bandes, les ordres
@@ -1476,7 +1484,8 @@ ETAGE -  l'interface (pygame)
     Les *_layout sont des fonctions pures (tests) ; le reste dessine.
     fonctions : glyph, medal, found_layout, found_hit, draw_found,
       village_layout, village_hit, draw_village, numbers_mult, granary_view,
-      growth_line, growth_rows, today_rows, battle_layout, draw_battle
+      growth_line, growth_rows, yield_rows, today_rows, battle_layout,
+      draw_battle
     constantes : WARN, CARD, STATUS_LABEL, PAGES, CHARGE_ORDER, RATE_TEXT,
       CRAFT_CARD, GRANARY_SAFE, GROWTH_SAID
 
@@ -1516,7 +1525,7 @@ ETAGE -  l'interface (pygame)
   theme.py
     La charte graphique « Feu et ocre » (docs/charte-graphique.txt), en code.
     classes : C, Police
-    fonctions : changed_texts, data_dir, font_file, font, reset, icon,
+    fonctions : monte, changed_texts, data_dir, font_file, font, reset, icon,
       medallion, vgradient, grain, chamfer, panel_surface, panel, glow, pulse,
       dotted, stroke, terms_in, term_at, define_rows, cut_at, full_text,
       occlude, note_tip, cuts, end_frame, mouse_note, mouse_note_shown,

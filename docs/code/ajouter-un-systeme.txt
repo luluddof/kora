@@ -39,7 +39,7 @@ bas au plus haut :
        guerre, goods, money, approach, numbers, laws, chiefdom, confed,
        memory, draws, turning, villages, batiments, troupes, battle, siege,
        ravage, ost, grain, casus, situations, events, decisions, releve,
-       events_data, familles, annees, arbre, arbre_lu
+       events_data, familles, annees, arbre, arbre_lu, arbre_passe
   7  l'IA des bandes, les ordres
        ai_war, orders, wars
   8  l'IA
@@ -2289,9 +2289,9 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   layout.py              ~1700 lignes
   diplo.py               ~1600 lignes
   chiefs.py              ~1600 lignes
-  render_arbre.py        ~1500 lignes
-  events_data.py         ~1500 lignes
+  render_arbre.py        ~1600 lignes
   render_village.py      ~1500 lignes
+  events_data.py         ~1500 lignes
   decisions.py           ~1500 lignes
   battle.py              ~1500 lignes
   reel_gl.py             ~1500 lignes
@@ -2299,9 +2299,9 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   goods.py               ~1400 lignes
   world.py               ~1300 lignes
   cloche.py              ~1300 lignes
+  inventer.py            ~1300 lignes
   influence.py           ~1300 lignes
   render_panels.py       ~1300 lignes
-  inventer.py            ~1300 lignes
   ai.py                  ~1200 lignes
   noms.py                ~1200 lignes
   render_menu.py         ~1100 lignes
