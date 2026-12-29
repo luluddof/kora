@@ -21,43 +21,45 @@ Un module n'importe que son etage ou plus bas, EN TETE du fichier. Du plus
 bas au plus haut :
 
 <<< auto : etages >>>
-  0  les briques
+  0  les inventions
+       gestes, inventer, noms
+  1  les briques
        types, francais, net, systems
-  1  le temps, les fiches
+  2  le temps, les fiches
        clock, log, resources, records
-  2  la planete
+  3  la planete
        world
-  3  ce qui s'y pose
+  4  ce qui s'y pose
        path, points, atlas, mapgen, formes, planets, gamestate, peoples,
        places
-  4  les savoirs, les gens
+  5  les savoirs, les gens
        tech, units, vision, population
-  5  LES SYSTEMES
+  6  LES SYSTEMES
        learning, bands, chiefs, sites, influence, terres, production, diplo,
        guerre, goods, money, approach, numbers, laws, chiefdom, confed,
        memory, draws, turning, villages, batiments, troupes, battle, siege,
        ravage, ost, grain, casus, situations, events, decisions, releve,
-       events_data, familles, annees
-  6  l'IA des bandes, les ordres
+       events_data, familles, annees, arbre, arbre_lu
+  7  l'IA des bandes, les ordres
        ai_war, orders, wars
-  7  l'IA
+  8  l'IA
        ai
-  8  la semaine du monde
+  9  la semaine du monde
        sim
-  9  les ordres des joueurs
+  10  les ordres des joueurs
        commands
-  10  la sauvegarde, le reseau, les essais
+  11  la sauvegarde, le reseau, les essais
        persist, session, essai, signalement
   -  l'interface (pygame)
        app, cadence, cloche, fenetres, figures, glisse, globe, globe_draw,
        globe_gpu, influence_dite, layout, lexique, look, music, nappe,
        nappe_gl, nouvelles, objectifs, partie, partie_carte, partie_ecrans,
-       reel, reel_eau, reel_gl, render, render_batiments, render_battle,
-       render_country, render_decisions, render_fiche, render_gens,
-       render_menu, render_numbers, render_objectifs, render_panels,
-       render_peuples, render_situations, render_tech, render_trade,
-       render_treasury, render_tutoriel, render_village, render_wars, rive,
-       screens, theme, tree_graph, tutoriel
+       reel, reel_eau, reel_gl, render, render_arbre, render_batiments,
+       render_battle, render_country, render_decisions, render_fiche,
+       render_gens, render_menu, render_numbers, render_objectifs,
+       render_panels, render_peuples, render_situations, render_tech,
+       render_trade, render_treasury, render_tutoriel, render_village,
+       render_wars, rive, screens, theme, tree_graph, tutoriel
 <<< fin auto >>>
 
   - Les systemes (etage 5) s'appellent entre eux : ils s'importent alors
@@ -2259,30 +2261,33 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   situations.py          ~3500 lignes
   partie.py              ~3000 lignes
   globe_draw.py          ~2400 lignes
-  objectifs.py           ~2200 lignes
+  objectifs.py           ~2300 lignes
   theme.py               ~2200 lignes
   sim.py                 ~2200 lignes
   villages.py            ~1900 lignes
   render_tech.py         ~1900 lignes
   bands.py               ~1800 lignes
   partie_carte.py        ~1800 lignes
-  tech.py                ~1700 lignes
+  tech.py                ~1800 lignes
+  layout.py              ~1700 lignes
   diplo.py               ~1600 lignes
-  layout.py              ~1600 lignes
   chiefs.py              ~1600 lignes
   events_data.py         ~1500 lignes
-  render_village.py      ~1500 lignes
   decisions.py           ~1500 lignes
+  render_village.py      ~1500 lignes
   battle.py              ~1500 lignes
   reel_gl.py             ~1500 lignes
   partie_ecrans.py       ~1400 lignes
   goods.py               ~1400 lignes
   world.py               ~1300 lignes
   cloche.py              ~1300 lignes
+  render_arbre.py        ~1300 lignes
   influence.py           ~1300 lignes
   render_panels.py       ~1300 lignes
+  inventer.py            ~1200 lignes
   ai.py                  ~1200 lignes
   render_menu.py         ~1100 lignes
+  noms.py                ~1100 lignes
   population.py          ~1100 lignes
   learning.py            ~1100 lignes
 <<< fin auto >>>
