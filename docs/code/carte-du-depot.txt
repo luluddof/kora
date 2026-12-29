@@ -864,7 +864,7 @@ ETAGE 6  LES SYSTEMES
     fonctions : lire, change, dans_le_jeu, effet_en_deux, detail, tendance,
       horizon, ailleurs, resume, phrase, connu, ecarts, a_eux, derniere,
       ancien, vient_de, armes, au_village, porteur, nommee, manque, exemple
-    constantes : PIC, MONTE, TOUJOURS
+    constantes : PIC, MIEUX, MONTE, TOUJOURS
 
 
 ETAGE 7  l'IA des bandes, les ordres
@@ -1272,7 +1272,7 @@ ETAGE -  l'interface (pygame)
       epingles, coche, sous, annees, compte, compte_tout, noeud_de, bulle,
       bulle_generation, bulle_metier, bulle_feu, draw, barre, barre_bulle
     constantes : TETE, AXE, LEGENDE, BAS, RANG, DEBUT, PX_AN, ZOOM_MAX, FOND,
-      VIF, TRAIT, NOM, CROISE, MOT_ETAT, BAS_FOND, PIED, PRES, MAITRES,
+      VIF, TRAIT, NOM, CROISE, MOT_ETAT, BAS_FOND, PIED, MUET, PRES, MAITRES,
       LEGENDES, CONSEIL
 
   render_batiments.py
