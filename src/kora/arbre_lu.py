@@ -670,6 +670,13 @@ def armes(state, tribe_id: int, combien: int = 2) -> str:
     return ", ".join(f"{t.nom} ({round(100 * t.part)} %)" for t in lot[:combien])
 
 
+def au_village(state, tribe_id: int) -> str:
+    """Ce que l'arbre donne a un village : « récoltes +56 %, naissances au village +6 % » (le joueur neuf : « la fiche du village ne dit rien des savoirs »)."""
+    vue = lire(state, tribe_id)
+    lot = [m.effet for m in vue.metiers if m.id in ("cultiver", "elever", "batir", "garder") and m.effet] if vue is not None else []
+    return ", ".join(lot)
+
+
 def porteur(state, tribe_id: int, tid: str) -> int:
     """L'invention de l'arbre par laquelle ce peuple tient un ancien savoir (0 : il ne le tient pas) : c'est elle que l'on montre, jamais le nom
     d'une deuxieme liste."""

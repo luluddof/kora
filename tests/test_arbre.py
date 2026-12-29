@@ -266,3 +266,21 @@ def test_partager_un_debut_ne_change_pas_l_invention(jouee):
     s.techniques = [iv.Technique(1, "chasser", ("*main", "tailler", "lancer")), iv.Technique(2, "frapper", ("*main", "tailler", "emmancher", "lancer"))]
     iv._partage(s, ("*main", "tailler", "lancer"), ("*main", "tailler", "propulser"))
     assert s.techniques[0].chaine[-1] == "lancer"
+
+
+def test_une_voie_se_vit_et_se_quitte(jouee):
+    """Un paysan recevait « la voie des steppes », pour tout l'age ; des nomades sans village, celle des cites."""
+    st, _ = persist.loads_game(persist.dumps_game(jouee), planets.load("ondesie"))
+    moi = st.tribes[1]
+    s = iv.copie(moi.savoir)
+    moi.savoir = s
+    s.direction["elever"], s.coutume["mobile"] = 0.15, 0.8
+    assert arbre.vit(st, moi, s, "steppe") == 1 and arbre.vit(st, moi, s, "cite") == -1
+    s.coutume["mobile"] = 0.2
+    assert arbre.vit(st, moi, s, "steppe") == 0 and not arbre._penche(st, moi, s, "steppe", {})
+    s.coutume["mobile"] = 0.8
+    moi.knowledge.add("cite")  # des nomades « citadins »
+    assert arbre.quitter_sa_voie(st, moi, s) == "cite" and "cite" not in moi.knowledge
+    moi.knowledge.add("steppe")
+    assert arbre.quitter_sa_voie(st, moi, s) == "" and "steppe" in moi.knowledge
+    assert not tech.closed(moi, tech.TECHS["cite"])  # rien ne se ferme : on peut changer de vie

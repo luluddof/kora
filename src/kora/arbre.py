@@ -25,7 +25,7 @@ from src.kora import inventer as iv
 from src.kora.gamestate import is_human, note
 from src.kora.gestes import GESTES, PENCHANTS, SOURCES, USAGES
 from src.kora.log import LogKind
-from src.kora.places import site_of
+from src.kora.places import band_of, site_of
 
 PAS = 2  # semaines entre deux pas d'un peuple
 AN = 52 // PAS
@@ -364,10 +364,38 @@ def sait_faire(s: iv.Savoir, tid: str) -> bool:
     return all(any(s.maitrise.get(l, 0.0) >= x for l in g) for g in _GROUPES[tid])
 
 
-def _penche(s: iv.Savoir, tid: str, vie: dict) -> bool:
-    """Deux facons de croire ou d'enterrer ses morts : celle qui va a la vie que l'on mene."""
+# LES DEUX VOIES DU BRONZE SE VIVENT, elles ne se choisissent pas : des annees derriere les betes, ou des annees dans la meme ville. Le joueur neuf
+# (2026-12-29) vivait en paysan et recevait « la voie des steppes », pour tout l'age ; et des nomades sans village prenaient celle des cites.
+STEPPE_MARCHE, STEPPE_BETES, VILLE = 0.4, 0.06, 150
+
+
+def vit(state, tribe, s: iv.Savoir, voie: str) -> int:
+    """Ce peuple vit-il ainsi ? 1 : oui, depuis des annees ; -1 : il vit le contraire ; 0 : entre les deux."""
+    mobile = s.coutume.get("mobile", 0.0)
+    villages = [b.population for x in state.sites.values() if x.kind == "village" and x.tribe_id == tribe.id and (b := band_of(state, x)) is not None]
+    if voie == "steppe":
+        return 1 if mobile >= STEPPE_MARCHE and s.direction.get("elever", 0.0) >= STEPPE_BETES else -1 if villages and mobile < 0.0 else 0
+    return 1 if mobile <= 0.1 and max(villages, default=0) >= VILLE else -1 if not villages and mobile > 0.3 else 0
+
+
+def quitter_sa_voie(state, tribe, s: iv.Savoir) -> str:
+    """Chaque annee : qui vit le contraire de sa voie depuis des annees la quitte ("" : personne). Ses gestes, eux, restent."""
+    mine = tech.voie_of(tribe)
+    if not mine or vit(state, tribe, s, mine) >= 0:
+        return ""
+    tid = tech.VOIES[mine].tournant
+    tribe.knowledge.discard(tid)
+    s.semes = [k for k in s.semes if k != tid]
+    tech.invalidate()
+    return mine
+
+
+def _penche(state, tribe, s: iv.Savoir, tid: str, vie: dict) -> bool:
+    """Deux facons de croire ou d'enterrer ses morts : celle qui va a la vie que l'on mene. Et les voies : celle que l'on vit."""
+    if tid in ("steppe", "cite"):
+        return vit(state, tribe, s, tid) > 0 and tech.voie_of(tribe) in ("", tid)
     bouge = vie.get("mobile", 0.0) + 0.5 * vie.get("guerre", 0.0)
-    return {"chamanes": bouge > 0, "deesse": bouge <= 0, "kourganes": bouge > 0, "dolmens": bouge <= 0, "steppe": bouge > 0.1, "cite": bouge < 0.3}.get(tid, True)
+    return {"chamanes": bouge > 0, "deesse": bouge <= 0, "kourganes": bouge > 0, "dolmens": bouge <= 0}.get(tid, True)
 
 
 def marquer(state, tribe, s: iv.Savoir, vie: dict) -> list:
@@ -378,7 +406,7 @@ def marquer(state, tribe, s: iv.Savoir, vie: dict) -> list:
             continue
         if tid not in s.tenus:
             s.tenus.append(tid)
-        if tech.closed(tribe, t) or not _penche(s, tid, vie):
+        if tech.closed(tribe, t) or not _penche(state, tribe, s, tid, vie):
             continue
         if t.group and any(o.group == t.group and o.id in tribe.knowledge for o in tech.TECHS.values()):
             continue
@@ -613,11 +641,17 @@ def avancer(state, tribe) -> list:
     if date % AN == 0:
         iv.elague(s)
     renommees = nommer(s, c)
+    avant = tech.age_of(tribe)
+    quittee = quitter_sa_voie(state, tribe, s) if an_neuf else ""
     marques = marquer(state, tribe, s, c.vie)
     tribe.savoir = s
     tech.invalidate()
     if is_human(state, tribe.id):
         _dire(state, tribe, s, faits, marques, renommees)
+        if quittee:
+            note(state, LogKind.DECOUVERTE, f"Vos gens ne vivent plus comme avant : ils quittent {tech.VOIES[quittee].name.lower()}. Leurs gestes, eux, restent.", to=tribe.id)
+        if tech.age_of(tribe) > avant:
+            note(state, LogKind.DECOUVERTE, f"Votre peuple entre dans un autre âge : {tech.ERAS[tech.age_of(tribe)][0].lower()}. {AGES[tech.age_of(tribe)]}", to=tribe.id)
     return faits
 
 
@@ -688,6 +722,9 @@ def fait(tribe, usage: str) -> str:
     s = getattr(tribe, "savoir", None)
     x = iv.reine(s, usage) if s is not None else None
     return x.nom if x is not None else ""
+
+
+AGES = ("", "Il se fixe, sème, ou vit de ses troupeaux.", "Il fait couler le métal.")
 
 
 def age(tribe) -> int:

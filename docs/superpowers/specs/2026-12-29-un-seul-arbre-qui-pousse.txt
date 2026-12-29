@@ -114,3 +114,21 @@ APRES-MIDI DU 2026-12-29 : CE QUE J'AI VU EN LISANT CE QUE FONT LES PEUPLES, ET 
   Mesures refaites (150 peuples, 60 ans) : U1 1,90 (avant : 1,76) ; direction reconnue 97 % (avant : 92) ; coeur du metier semblable d'une direction a l'autre 0,33 (avant : 0,41) ;
     l'histoire ne ralentit plus (dernier cinquieme / moyenne : 0,90) ; terre reconnue 67 % ; sans metal -6 %.
   L'ARBRE DES AUTRES : la fiche d'un peuple dit comment il vit et ce qui le distingue de nous ; « Voir leur arbre » ouvre le meme ecran, a lire.
+
+CE QU'UN JOUEUR NEUF A TROUVE (2026-12-29, trois parties : 13 ans, puis la meme en paysan et en guerrier ; il ne connait pas le code)
+  IL A AIME : la chaine « barque de peau, peche a la voile, barque a voile », les metiers qui naissent, la flamme des champs qui a fait passer ses recoltes de +7 % a +56 %, et « comment ils vivent »
+    (eux / vous) dans la fiche d'un peuple. L'ecran a change une de ses decisions.
+  LE PASSE CHANGEAIT. « Harpon de silex » (premier jour) devenait « d'obsidienne » quand le chef partait vivre ailleurs : les noms se refaisaient a chaque lecture. CORRIGE : le nom de
+    NAISSANCE est garde (Technique.nom, arbre.nommer), avec sa raison (Technique.ici) ; quand ses pieces changent, l'ancien se lit encore ; une fronde ne devient plus un crochet (_partage).
+  DEUX LISTES : le journal et les textes parlaient encore des 93 savoirs d'avant. CORRIGE : le journal dit ce qu'un geste OUVRE, « il faut... » dit ou en est CE peuple (arbre_lu.manque).
+  « FAIT » REDEVENAIT « 97 % » : le besoin monte avec le nombre de savoirs. CORRIGE : ce que les mains ont tenu une fois reste tenu (Savoir.tenus).
+  LES NOMBRES BAISSAIENT SANS UN MOT. CORRIGE : chaque metier dit s'il monte ou baisse depuis le debut de l'annee, sa valeur d'alors, et la cause (arbre_lu.tendance : on refait le compte
+    en remettant une chose a la fois, la terre, la vie, les mains ; le reste vient des inventions).
+  UN PAYSAN RECEVAIT « LA VOIE DES STEPPES », POUR TOUT L'AGE ; des nomades sans village, celle des cites. CORRIGE : une voie se VIT (arbre.vit : la coutume des annees passees, les betes, la
+    ville), elle se quitte si l'on vit le contraire, et rien ne se ferme plus quand l'arbre pousse. L'age se lit dans ce que l'on fait (« age du bronze » chez 128 nomades sans metal).
+  LES NOMS ABSURDES (« Foin du champ sur brulis », « Voile en feutre », « Enclos a tentes », « Paniers pour fondre le metal ») : les 1425 noms possibles des moyens ont ete lus un par un ;
+    ce qui ne peut pas servir ne nait plus (gestes.PAS_AU_BOUT, SEULEMENT), le reste porte un nom de lieu ou d'objet.
+  Mesures refaites (100 peuples, 60 ans) : U1 1,89 ; direction reconnue 97 % ; rangs guerriers 1 2 | paysans 1 1 | marchands 2 1 | pasteurs 2 1 | pretres 1 1 ; idee d'un autre metier 59 %
+    (avant : 65) ; terre reconnue 67 % ; sans metal -7 %.
+  PAS CORRIGE (jeu ordinaire, pour la prochaine seance) : la bulle de la saison a douze lignes ; « 20 semaines pres de cereales sauvages » ne dit pas ou elles sont ; un evenement se
+    decide seul en huit secondes a la vitesse 2.

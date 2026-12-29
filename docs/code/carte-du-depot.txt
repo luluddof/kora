@@ -849,13 +849,13 @@ ETAGE 6  LES SYSTEMES
   arbre.py
     L'ARBRE QUI POUSSE, dans la partie (2026-12-29) : il REMPLACE la recherche.
     fonctions : allume, vu, pays_de, situation, direction_de, gens_de,
-      voisins_de, ennemi_de, contexte, besoin, sait_faire, marquer, semer,
-      progres, progres_de, menes, cran, sources, applique, date_de, an_de,
-      naitre, avancer, deja, nommer, fait, age, tient, ouvre_mots,
-      semaine_steps, allumer, encourager
+      voisins_de, ennemi_de, contexte, besoin, sait_faire, vit,
+      quitter_sa_voie, marquer, semer, progres, progres_de, menes, cran,
+      sources, applique, date_de, an_de, naitre, avancer, deja, nommer, fait,
+      age, tient, ouvre_mots, semaine_steps, allumer, encourager
     constantes : PAS, AN, MEMOIRE, ENCOURAGE, ALLURE, HABITUDE, DONNE,
       RESSOURCE, SERRES, FOND, METIER, BATI, APPROCHE, CHEF, SOUVENIR, QUETE,
-      MARQUES, ETALON, LOIN, NOMBRES, MENE, PLEINS, RARES, OUVRE
+      MARQUES, ETALON, LOIN, NOMBRES, MENE, PLEINS, RARES, AGES, OUVRE
 
   arbre_lu.py
     L'ARBRE QUI POUSSE, LU : ce que l'ecran Savoirs montre d'un peuple (arbre.py fait, ici on ne fait que lire).
@@ -863,7 +863,7 @@ ETAGE 6  LES SYSTEMES
       Ancien
     fonctions : lire, change, dans_le_jeu, effet_en_deux, detail, tendance,
       horizon, ailleurs, resume, phrase, connu, ecarts, a_eux, derniere,
-      ancien, vient_de, armes, porteur, nommee, manque, exemple
+      ancien, vient_de, armes, au_village, porteur, nommee, manque, exemple
     constantes : PIC, MONTE, TOUJOURS
 
 
