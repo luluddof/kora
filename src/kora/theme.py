@@ -239,6 +239,14 @@ class Police(pygame.font.Font):
         return hit
 
 
+def monte(f, s: str) -> int:
+    """UNE CAPITALE ACCENTUEE (« Étrangers adoptés ») depasse le haut de la police : tout le texte descend d'autant. Le poser de ce nombre de
+    pixels plus haut le garde sur sa ligne (2026-12-29 : le trait d'un lien lui mangeait le bas)."""
+    if not any(c in "ÀÂÄÇÉÈÊËÎÏÔÖÙÛÜ" for c in s):
+        return 0
+    return max(0, max(m[3] for m in f.metrics(s) if m) - f.get_ascent())
+
+
 def _forget_texts() -> None:
     """Les plus anciens textes s'en vont, jusqu'aux deux tiers de la borne."""
     for key in list(_TEXTS):

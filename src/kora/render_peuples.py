@@ -532,7 +532,7 @@ def _vivent(r, state, lay, items, pick: int, tips: list) -> None:
 
     def ligne(texte: str, f, col, x0: int, y0: int, w: int, bulle=None) -> int:
         vu = theme.fit(f, texte, w)
-        s.blit(f.render(vu, True, col), (x0, y0))
+        s.blit(f.render(vu, True, col), (x0, y0 - theme.monte(f, vu)))
         lw = f.size(vu)[0]
         if vu != texte and bulle is None:
             bulle = [(texte, C.os)]

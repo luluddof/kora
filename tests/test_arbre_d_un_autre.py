@@ -110,7 +110,7 @@ def test_l_arbre_d_un_autre_se_dessine_sans_ordre(monde, pose, textes, taille): 
     nom = st.tribes[lui].name
     r, lay = pose(st, taille, de=lui)
     dits = [s for _f, s, _r in textes]
-    assert nom in dits and any(s.startswith(f"Les {nom} font surtout") for s in dits) and "Savoirs" not in dits
+    assert nom in dits and any(s.startswith(f"Les {nom} s'appliquent surtout à") for s in dits) and "Savoirs" not in dits
     assert "Ce qui les distingue de vous" in dits and not any("encourager" in s for s in dits)
     items = r.side_hits["items"]
     assert not any(k.startswith(("enc:", "ttab:")) or k == "learn" for k in items) and {"arbre_moi", "arbre_fiche"} <= set(items)
