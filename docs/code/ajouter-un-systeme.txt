@@ -800,8 +800,8 @@ La carte du depot (section 4) donne cet ordre en detail.
   - UN CONSEIL SE CALCULE PAR LA REGLE DU JEU (arbre.qui_y_mene, arbre.chemin,
     inventer.a_qui), jamais par une table « ce savoir, ce metier » ; et une barre ne
     se montre que si ce qu'elle dit de faire peut la finir.
-  - LA DIRECTION SE MESURE CONTRE LE HASARD : la meme partie, cinq directions, deux
-    hasards ; l'ecart entre directions, divise par l'ecart entre hasards. Des peuples
+  - LA DIRECTION SE MESURE CONTRE LE HASARD (tools/essai_directions.py) : la meme
+    partie, cinq directions, deux hasards ; l'ecart entre directions, divise par l'ecart entre hasards. Des peuples
     qui different entre eux ne prouvent rien (leur terre et leur passe different).
   - UNE IDEE QUE L'ON N'A PAS PU ESSAYER N'EST PAS ESSAYEE (inventer._retient) : sinon
     y penser trop tot la retarde de dix ans. UNE DIRECTION TENUE pese de plus en plus
@@ -2324,17 +2324,18 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   battle.py              ~1500 lignes
   reel_gl.py             ~1500 lignes
   partie_ecrans.py       ~1400 lignes
+  noms.py                ~1400 lignes
   inventer.py            ~1400 lignes
   goods.py               ~1400 lignes
   world.py               ~1300 lignes
   cloche.py              ~1300 lignes
-  noms.py                ~1300 lignes
   influence.py           ~1300 lignes
   render_panels.py       ~1300 lignes
   ai.py                  ~1200 lignes
   render_menu.py         ~1100 lignes
   population.py          ~1100 lignes
   learning.py            ~1100 lignes
+  arbre.py               ~1000 lignes
 <<< fin auto >>>
 
   - Les systemes de l'etage 5 forment encore un cercle (ils s'importent en

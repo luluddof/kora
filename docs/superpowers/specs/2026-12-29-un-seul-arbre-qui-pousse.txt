@@ -230,7 +230,7 @@ LE QUATRIEME JOUEUR NEUF (19 h ; de l'an 12 a l'an 17, puis une vieille partie d
 LE CINQUIEME JOUEUR NEUF (20 h ; la meme partie de l'an 7, une fois vers la mer, une fois vers les champs, jusqu'a l'an 19 ; il ne connait pas le code)
   SON VERDICT : les conseils sont justes a chaque fois (village en 41 semaines, les autres en 11 semaines au plus), la fiche d'un autre peuple est tres claire. Mais « l'arbre change beaucoup,
     pas dans le sens de ma direction » : quinze ans de mer, aucune invention de peche apres l'an 5 ; onze ans de champs encourages, 7 % des efforts.
-  IL AVAIT RAISON, ET C'ETAIT LE COEUR DE LA DEMANDE. Mesure (_testeurs/universel3/directions.py : cinq directions, deux hasards, douze ans) : deux directions differentes s'ecartaient a peine
+  IL AVAIT RAISON, ET C'ETAIT LE COEUR DE LA DEMANDE. Mesure (tools/essai_directions.py : cinq directions, deux hasards, douze ans) : deux directions differentes s'ecartaient a peine
     plus que deux hasards de la meme (0,323 contre 0,301 : rapport 1,07). Mon ancienne mesure (des peuples entre eux) ne le voyait pas : leurs terres et leurs passes differaient aussi.
   TROIS CAUSES, TROIS REGLES
     UNE IDEE IMPOSSIBLE COMPTAIT COMME ESSAYEE : on pensait au bateau un an trop tot, il attendait dix ans. Maintenant, seule une idee que l'on a pu juger attend ; celle qui a perdu de peu
@@ -247,3 +247,11 @@ LE CINQUIEME JOUEUR NEUF (20 h ; la meme partie de l'an 7, une fois vers la mer,
     « +32 % les croyances », et la colonne disait 0 : trop petit pour compter, et c'est ecrit ainsi.
     « On seme du grain et on brule le bois du champ » : les travaux des champs se disent dans l'ordre de l'annee.
     « Les croyances, chez les Senur » ouvre leur arbre sur leurs croyances, et la bulle dit comment cela s'apprend d'eux. « Pourquoi chez vous » n'est plus coupe.
+  MESURE APRES (tools/essai_directions.py ; la meme partie, douze ans, cinq directions, deux hasards ; le hasard et la direction se comparent entre parties de hasards differents) :
+    les gestes sus              1,10 fois le hasard avant ; 1,37 apres     la partie la plus proche a la meme direction : 2 fois sur 10 avant ; 7 apres (au hasard : 2)
+    les nombres du jeu          1,20 avant ; 1,85 apres                    5 avant ; 8 apres
+    ou naissent les inventions  1,09 avant ; 1,92 apres                    4 avant ; 10 apres
+    Part des efforts : la peche 28 % -> 33 % ; les champs 7 % -> 15 % ; les troupeaux 10 % -> 18 % ; les armes 9 % -> 15 %. La peche invente jusqu'a la fin (deux parties : 8 et 14
+    inventions, aux ans 5, 6, 7, 8, 9, 10, 12), au lieu de s'arreter a l'an 3.
+    J'avais predit « plus de 1,5 » : juste pour deux regards sur trois, FAUX pour les gestes sus (1,37). Dix parties seulement : ces nombres bougent de 0,2 d'un essai a l'autre.
+  L'ALLURE N'A PAS CHANGE : trois mondes neufs de vingt ans, mediane 21, 20 et 22 savoirs par peuple (avant : 20, 21, 23) ; 4 053, 4 292 et 4 058 personnes (avant : 3 880, 4 026, 4 169).
