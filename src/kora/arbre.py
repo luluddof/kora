@@ -355,10 +355,11 @@ _GROUPES = {k: tuple(tuple(g.split("|")) for g in m[0].split("+")) for k, m in M
 assert all(l in GESTES for gs in _GROUPES.values() for g in gs for l in g)
 
 
-# Au-dela de huit savoirs, chacun demande 15 % de maitrise de plus que le premier : l'histoire garde l'allure de l'ancien jeu. Au-dela de vingt-deux, 4 %
+# Au-dela de huit savoirs, chacun demande 17 % de maitrise de plus que le premier : l'histoire garde l'allure de l'ancien jeu. Au-dela de vingt-deux, 4 %
 # seulement : a 40 savoirs (une partie de 44 ans), il en fallait plus que des mains n'en ont jamais (5), et plus rien ne venait.
-LIBRES, FREIN, MURS, FREIN_MUR = 8, 0.15, 22, 0.04
+LIBRES, FREIN, MURS, FREIN_MUR = 8, 0.17, 22, 0.04
 CHAQUE_JOUR = 0.6  # la part d'un metier qui fait ainsi : tout le monde ou presque
+VITE = 0.7  # ce que vaut le frein pour un geste de chaque jour (1 : comme les autres ; 0 : il n'attend rien, et l'an 17 avait 28 savoirs au lieu de 17)
 
 
 def besoin(s: iv.Savoir, tid: str) -> float:
@@ -373,9 +374,10 @@ def de_chaque_jour(s: iv.Savoir) -> set:
 
 
 def ou_en_est(s: iv.Savoir, tid: str, geste: str, jours: set) -> float:
-    """Ce geste, assez bien fait pour cette marque ? (1 : oui.) CE QUE TOUT LE MONDE FAIT CHAQUE JOUR n'attend pas : l'impot etait la facon
+    """Ce geste, assez bien fait pour cette marque ? (1 : oui.) CE QUE TOUT LE MONDE FAIT CHAQUE JOUR attend moins : l'impot etait la facon
     principale de s'accorder, et la maison du conseil disait encore « il faut savoir faire l'impot » (le joueur neuf, 2026-12-29)."""
-    return s.maitrise.get(geste, 0.0) / (MARQUES[tid][1] if geste in jours else besoin(s, tid))
+    barre, faut = MARQUES[tid][1], besoin(s, tid)
+    return s.maitrise.get(geste, 0.0) / (barre * (faut / barre) ** VITE if geste in jours else faut)
 
 
 def sait_faire(s: iv.Savoir, tid: str, jours: set | None = None) -> bool:
@@ -484,9 +486,9 @@ LOIN = 1.6  # au-dela de 1, le progres continue de moins en moins vite, jusque-l
 
 # LA DIRECTION PAIE. Savoir faire et le faire tous les jours sont deux choses : un peuple qui donne quatre fois plus d'efforts aux armes que les autres n'y
 # gagnait rien (mesure le 2026-12-29 sur deux mondes : +47 % contre +50 %), et le joueur neuf l'a senti : ses paysans recoltaient a peine mieux que ses
-# nomades. ORDINAIRE : la part moyenne de chaque metier, sur 180 peuples de 6 a 21 ans.
-ORDINAIRE = {"chasser": 0.287, "pecher": 0.110, "cultiver": 0.061, "elever": 0.067, "garder": 0.059, "vetir": 0.048, "batir": 0.045, "porter": 0.061, "frapper": 0.035, "proteger": 0.024,
-             "echanger": 0.021, "retenir": 0.039, "accorder": 0.051, "croire": 0.091}
+# nomades. ORDINAIRE : la part moyenne de chaque metier, dans trois mondes, de l'an 6 a l'an 21.
+ORDINAIRE = {"chasser": 0.283, "pecher": 0.112, "cultiver": 0.086, "elever": 0.055, "garder": 0.056, "vetir": 0.045, "batir": 0.046, "porter": 0.062, "frapper": 0.031, "proteger": 0.023,
+             "echanger": 0.018, "retenir": 0.040, "accorder": 0.051, "croire": 0.092}
 SOIN, SOIN_MIN, SOIN_MAX = 0.45, 0.65, 1.5
 
 

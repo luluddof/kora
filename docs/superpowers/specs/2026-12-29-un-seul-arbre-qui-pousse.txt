@@ -149,3 +149,13 @@ LA SUITE DU MEME JOUR : CE QUE LA PARTIE LONGUE ET LE RAPPORT FINAL DU JOUEUR ON
   LE CALCUL : inventer.change refaisait tous les comptes d'un peuple pour chaque nouveaute, la moitie du temps de l'arbre. Il ne refait que ce qu'elle touche (2,6 ms -> 0,6 ms, memes nombres).
   Le monde sur 45 ans, avec l'arbre et sans : 9 938 et 9 428 personnes, 87 et 73 peuples, 41 et 33 savoirs (mediane). Sa vieille partie, dix ans de plus : 30 776 et 27 719 personnes, 42 et 47
     savoirs.
+
+LE SOIR : LA REUNION DES TROIS BRANCHES, ET CE QUE QUATRE MONDES ONT DIT
+  L'ARBRE D'UNE PARTIE DISPARAISSAIT SANS UN MOT : un champ retire du code (« ancien ») decalait tout ce que la sauvegarde avait ecrit ; la relecture rendait un peuple sans arbre.
+    CORRIGE : la sauvegarde ecrit l'ordre de ses champs ; un champ inconnu est saute, un champ neuf prend sa valeur par defaut.
+  LES CHAMPS SUIVAIENT LA SAISON : 12 % des efforts l'hiver, 34 % l'ete, dans tous les villages a la fois, et les recoltes avec. CORRIGE : les champs semes comptent sur l'annee entiere
+    (places.VillageData.champs, arbre.ANNEE_AUX_CHAMPS). Mesure sur quatre mondes : 14 a 15 % toute l'annee.
+  L'HISTOIRE ALLAIT TROP VITE : « un geste de chaque jour n'attend que sa barre de base » donnait 28 savoirs a l'an 17 (17 dans l'ancien jeu). CORRIGE : il attend moins, sans etre
+    dispense (arbre.VITE 0,7 ; FREIN 0,17). Trois mondes : 20 a 22 savoirs a l'an 20 et 21, contre 18 a 21 sans l'arbre. Quand un peuple fait la chose sans la tenir encore, l'ecran dit
+    « mieux savoir faire : l'impot (45 %) », pas « savoir faire ».
+  « LE PANNEAU SOLAIRE » APPROCHAIT chez des laboureurs, a 20 % du chemin. CORRIGE : une chose approche a partir de 60 % (arbre_lu.PROCHE).

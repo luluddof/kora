@@ -28,7 +28,10 @@ sys.path.insert(0, str(ROOT))
 IDENT = re.compile(r"^([a-z0-9_:+\-./%{}\[\]#|]*|[A-Z]|\*[a-z_]+( [a-z_]+)*)$")
 CASE = re.compile(r"\{[a-z_]+\}")  # une case a remplir : {metal}
 
+from src.kora import gestes  # noqa: E402
 from src.kora.francais import HOMOGRAPHES, WORD, convert  # noqa: E402
+
+GESTES = set(gestes.GESTES) | set(gestes.USAGES) | {b for g in gestes.GESTES.values() for b in (g.rend, *g.prend)}
 
 
 def docstring_lines(src: str) -> set:
@@ -42,7 +45,8 @@ def docstring_lines(src: str) -> set:
 
 
 def prose(inner: str) -> bool:
-    return not IDENT.match(inner) and bool(WORD.search(inner))
+    mots = inner.split()  # une liste de gestes ou de metiers (gestes.SEULEMENT) : des noms de code
+    return not IDENT.match(inner) and bool(WORD.search(inner)) and not (len(mots) > 1 and all(m.lstrip("*") in GESTES for m in mots))
 
 
 def process(path: Path, dry: bool) -> list:

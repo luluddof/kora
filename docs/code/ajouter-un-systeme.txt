@@ -783,6 +783,14 @@ La carte du depot (section 4) donne cet ordre en detail.
   - Le reglage se juge sur de VRAIES parties (des peuples sur 21 ans), pas
     seulement avec tools/essai_universel.py : le moteur separait bien des
     directions que la partie ne donnait pas.
+  - L'ALLURE SE REMESURE A CHAQUE REGLE QUI OUVRE : trois mondes sur 21 ans, avec
+    et sans l'arbre (mediane des savoirs par peuple). « Ce que l'on fait chaque
+    jour n'attend pas » donnait 28 savoirs a l'an 17 au lieu de 17 (arbre.VITE).
+  - LA PART D'UN METIER EST CELLE DE L'ANNEE, pas de la saison (arbre.situation) :
+    sinon tous les villages du monde montent aux champs ensemble chaque ete.
+  - UN NOM DONNE NE CHANGE PLUS, et une partie sauvee doit se relire quand un champ
+    du moteur disparait (inventer.en_json ecrit « champs ») : ouvrir une partie
+    d'hier et compter les peuples qui ont encore leur arbre.
   - Un savoir qui ne vient que d'un evenement ne vient a personne : lui
     donner aussi un chemin par la vie du peuple (la condition "tame" : le
     drapeau de l'evenement OU des semaines pres d'une ressource) ; verifier
@@ -2299,11 +2307,11 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   goods.py               ~1400 lignes
   world.py               ~1300 lignes
   cloche.py              ~1300 lignes
+  noms.py                ~1300 lignes
   inventer.py            ~1300 lignes
   influence.py           ~1300 lignes
   render_panels.py       ~1300 lignes
   ai.py                  ~1200 lignes
-  noms.py                ~1200 lignes
   render_menu.py         ~1100 lignes
   population.py          ~1100 lignes
   learning.py            ~1100 lignes
