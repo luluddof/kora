@@ -94,7 +94,7 @@ def _un(a):
     s, faits, c = vie(terre, dire, g, sans=sans)
     nees = [m for m, k, _t in faits if k in ("nee", "facon")]
     appris = [(t, t.venu and t.venu != t.usage) for m, k, t in faits if k in ("nee", "facon")]
-    return a, iv.empreinte(s), nees, sum(bool(x) for _t, x in appris) / max(1, len(appris)), sum(not t.morte for t in s.techniques) + sum(map(len, s.facons.values())), iv.grandeurs(s), {u: frozenset(iv.reine(s, u).chaine[1:]) for u in iv.USAGES if iv.reine(s, u)}, {u: iv.force(s, c, u) for u in iv.USAGES}
+    return a, iv.empreinte(s), nees, sum(bool(x) for _t, x in appris) / max(1, len(appris)), sum(not t.morte for t in s.techniques) + sum(map(len, s.facons.values())), iv.grandeurs(s), {u: frozenset(iv.plat(iv.reine(s, u).chaine)[1:]) for u in iv.USAGES if iv.reine(s, u)}, {u: iv.force(s, c, u) for u in iv.USAGES}
 
 
 def mesures(n, d0=500):
