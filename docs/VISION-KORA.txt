@@ -2177,6 +2177,30 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
         annonce un grand choix et donne deux fois +25 % ; relation -36, cause -13 ;
     21. le bord de la terre connue est coupe droit, en angles ; des villages gris
         flottent sur les nuages au chargement d'une vieille partie.
+    Trouves le 2026-12-29 par les deux joueurs neufs de « l'arbre qui pousse », et
+    qui ne viennent PAS de l'arbre (a corriger a la meme seance) :
+    - la fiche d'un peuple dit « 2,1 fois plus forts » (175 contre 82) ; devant son
+      village, la meme troupe lit « 0,2 contre 1 » : la fiche compte tout le peuple,
+      la bataille une troupe de 22 ; elle pousse a une guerre perdue d'avance ;
+    - la liste des peuples et celle des accords se retrient apres un clic : le clic
+      suivant tombe sur un autre peuple (une troupe partie chez le mauvais voisin) ;
+    - une troupe aneantie : deux messages pour la meme chose, aucun recit ;
+    - prestige 87 -> 100 en cinq semaines apres une armee perdue ;
+    - le meme peuple « las de la guerre » et qui « exige la soumission » a la fois ;
+    - apres « Rationner », la decision dit « Il manque 1 : Pas deja en rationnement » ;
+    - « Poteries : pourvu, 0 en reserve » ; « 1 archers » ; un bouton gris dont la
+      bulle tarde ; « La fievre : les anciens ne se levent plus » sans un ancien ;
+    - l'ecran Village dit 183 personnes et le bandeau 229 (46 campent au loin) ;
+    - la couleur d'un peuple change quand on s'en approche ;
+    - une carte ou le choix 2 dit deux fois « sans effet » ; le titre d'une carte
+      passe sous le bouton « Voir » ;
+    - la carte « Une idee neuve » change de place quand l'objectif perd une ligne :
+      un clic a fait partir un clan ; le clic droit avec une bande, parfois muet ;
+    - l'objectif « 20 sem. pres de cereales sauvages » ne dit pas ou ;
+    - « La crise est surmontee, tout redevient comme avant » apres avoir perdu les
+      deux tiers du peuple ; une famille « furieuse » sans aucun message avant ;
+    - vitesse 5 : « environ 0,9 par seconde (10 voulues) » sur un PC charge : a
+      remesurer au calme.
     Vu bon : la touche « ca cloche » de bout en bout, le tutoriel, la carte qui
     suit la souris, les Decisions, la fiche de fondation, l'ecran des bonus.
   Refuse (ne pas le reproposer sans raison neuve) :

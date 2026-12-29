@@ -42,6 +42,17 @@ def test_every_situation_with_its_effects_known_to_the_tech_tree():
         assert spec.name and spec.about and spec.actions, spec.id
 
 
+def test_a_crisis_whose_people_is_gone_ends_quietly():
+    """La disette a tue le peuple qui la vivait : la semaine s'arretait la (2026-12-28, un petit monde de steppe)."""
+    for sid, spec in SPECS.items():
+        if spec.kind == "crise":
+            st = _state()
+            inst = _start(st, sid)
+            inst.participants.clear()
+            for fin in ("ratee", "finie"):
+                situations._finish(st, inst, fin)
+
+
 def test_a_crisis_applies_its_stage_and_a_resolved_crisis_restores_everything():
     st = _state()
     me = st.tribes[PLAYER_TRIBE_ID]

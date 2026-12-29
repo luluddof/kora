@@ -388,8 +388,8 @@ def test_la_barre_du_haut_dit_la_derniere_invention(agee):
 
 def test_ce_que_le_jeu_va_ouvrir_se_lit_dans_l_arbre(agee, pose):
     """Le joueur neuf (2026-12-29) : sa flamme ouvrait bientot le commerce, et l'arbre n'en disait rien."""
-    assert set(arbre_lu.OUVRIRA) <= set(arbre.MARQUES)
-    assert not {t for t in arbre.MARQUES if arbre.ouvre_mots(tech.TECHS[t])} - set(arbre_lu.OUVRIRA) - {"reperes", "conte", "semis", "horde", "kourganes"}
+    assert set(arbre.OUVRIRA) <= set(arbre.MARQUES)
+    assert not {t for t in arbre.MARQUES if arbre.ouvre_mots(tech.TECHS[t])} - set(arbre.OUVRIRA) - {"reperes", "conte", "semis", "horde", "kourganes"}
     for e in arbre_lu.prochains(agee, 1, 9):
         assert e.marque not in agee.tribes[1].knowledge and e.monte and e.manque and 0.0 <= e.a < 1.0
     r, lay = pose(agee)

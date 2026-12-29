@@ -356,7 +356,8 @@ def _cond_chief_trait(state, inst, tribe, band, *args) -> bool:
 
 
 def _cond_learning(state, inst, tribe, band, *args) -> bool:
-    return bool(tribe.learning) or systems.fn("arbre.allume")(state)  # l'arbre pousse toujours : une idee neuve y a sa place
+    # L'arbre pousse toujours : une idee neuve y a sa place, s'il en reste une que personne n'a eue (demande pour un joueur : 9 ms par peuple).
+    return bool(tribe.learning) or systems.fn("arbre.allume")(state) and (not tribe.is_player or bool(systems.fn("arbre_lu.idee")(state, tribe.id)))
 
 
 def _cond_season(state, inst, tribe, band, *args) -> bool:

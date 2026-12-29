@@ -259,7 +259,7 @@ TETES = {
     },
     "echanger": {
         "jurer": ("m", "Troc sur parole"), "chanter": ("m", "Troc avec chants"), "festoyer": ("m", "Festin d'échange"), "donner_betes": ("mp", "Échange de bêtes"),
-        "rassembler": ("f", "Place du marché"), "garder_feu": ("m", "Feu des échanges"), "ranger": ("mp", "Marchands par groupes", "Marchands groupés"), "part_due": ("f", "Taxe sur l'échange"),
+        "rassembler": ("f", "Place du marché"), "garder_feu": ("m", "Feu des échanges"), "ranger": ("mp", "Marchands par groupes", "Marchands groupés"), "part_due": ("f", "Caisse des marchands"),
         "peser": ("m", "Paiement en métal pesé"), "tirer_sort": ("mp", "Échanges à tour de rôle"), "loi": ("f", "Loi des échanges"),
         "adopter": ("mp", "Parents chez les voisins", "Parents adoptés"), "juger": ("mp", "Juges des échanges"), "heriter": ("fp", "Familles de marchands"), "sacrer": ("mp", "Échanges sacrés"),
         "confrerie": ("f", "Confrérie de marchands"), "solder": ("mp", "Marchands du chef"), "voter": ("mp", "Prix fixés ensemble"),
@@ -306,7 +306,7 @@ PLUS = {
         "bon_jour": ("semé au bon jour", "et calendrier"), "planter": ("et verger",),
     },
     "accord": {
-        "loi": ("selon la loi", "et loi"), "part_due": ("avec impôt", "et impôt"), "ranger": ("et chefs de groupe", "avec des chefs"), "tirer_sort": ("à tour de rôle",), "jurer": ("sous serment", "et serment"),
+        "loi": ("selon la loi", "et loi"), "part_due": ("avec impôt", "et impôt"), "ranger": ("et chefs de groupe", "avec des chefs", "et seconds"), "tirer_sort": ("à tour de rôle",), "jurer": ("sous serment", "et serment"),
         "chanter": ("avec chants", "et chants"), "festoyer": ("avec festin", "et festin"), "donner_betes": ("et don de bêtes", "et dons"), "rassembler": ("sur la place",),
         "garder_feu": ("autour du feu",), "peser": ("et métal pesé",), "adopter": ("avec des étrangers", "et étrangers"), "juger": ("et conseil d'anciens", "et conseil"), "heriter": ("et charges héritées", "et lignée"),
         "sacrer": ("au nom du ciel",), "confrerie": ("et confréries",), "solder": ("et serviteurs",), "voter": ("et assemblée",),
@@ -345,7 +345,7 @@ PLUS_APRES = {
 }
 # Le meme geste, dit autrement dans un usage.
 PLUS_USAGE = {
-    ("croire", "part_due"): ("avec offrande", "et offrande"), ("echanger", "part_due"): ("avec taxe", "et taxe"), ("echanger", "guetter_ciel"): (), ("proteger", "fosse"): ("et fossé",), ("batir", "fosse"): ("à cave",),
+    ("croire", "part_due"): ("avec offrande", "et offrande"), ("echanger", "part_due"): ("avec caisse commune", "et caisse"), ("echanger", "guetter_ciel"): (), ("proteger", "fosse"): ("et fossé",), ("batir", "fosse"): ("à cave",),
     ("porter", "apprivoiser"): (), ("porter", "parquer"): (), ("porter", "affourager"): ("et foin",), ("croire", "peser"): ("et métal offert",), ("croire", "guetter_ciel"): ("sur les astres",),
 }
 _BREF_ICI = {("croire", "part_due"): "offrande", ("echanger", "part_due"): "taxe", ("proteger", "part_due"): "garde due", ("cultiver", "arroser"): "arrosage", ("cultiver", "planter"): "verger", ("retenir", "imprimer"): "livres"}
@@ -941,7 +941,7 @@ def _tient(noms, plus, genre, mat, ch) -> str:
     for p in plus:
         p = _dit(p, genre, mat, ch)
         for nom in noms[-1:] if sorte in ("accord", "signe") else noms:  # « Comptes écrits », pas « Comptes du peuple écrits »
-            if p in nom or p == "de race" and sorte == "charroi" and "|" not in nom:  # « Bateau à voile à voile », « Route pour chariots de race »
+            if p in nom or "chef" in p and "hef" in nom or p == "de race" and sorte == "charroi" and "|" not in nom:  # « Bateau à voile à voile », « Route pour chariots de race »
                 continue
             x = _joint(nom, "et " + p if sorte == "nage" and p[:2] == "à " and " à " in nom else p)
             if len(x) <= LARGE:
@@ -1257,6 +1257,15 @@ def _effet_technique(t: Technique, mat) -> str:
     memes = {sorte, "bete"} if sorte == "vivres" or b == "bater" else {sorte}
     parle = [l for l in ordre if GESTES[l].rend in memes or GESTES[l].rend != "bete" and _complements(t.usage, ch, l)]
     phrases = []
+    # Toute la suite des gestes quand elle tient, dans l'ordre ou on les fait (le joueur neuf, 2026-12-29 : « Calendrier, labour et fumier : la
+    # phrase dit ni labour ni fumier »). Sans « Pour cultiver » s'il le faut : le metier se lit deja a cote.
+    for k in range(min(4, len(parle)), 1, -1):
+        suivis = sorted(parle[:k], key=ch.index) + [b]
+        dits = [dire(suivis[0])]
+        for avant, l in zip(suivis, suivis[1:]):
+            dits.append(_on(PUIS[l]) if l in PUIS and l != "monter" and GESTES[avant].rend in GESTES[l].prend else dire(l))
+        texte = f"{', '.join(dits[:-1])}{' et ' if sorte == 'pousse' else ', puis '}{dits[-1]}"
+        phrases += [f"Pour {pour}, {texte}", _haut(texte)]
     for a in parle + [l for l in ordre if l not in parle and GESTES[l].rend in GESTES[b].prend]:
         suite = PUIS.get(b) if GESTES[a].rend in GESTES[b].prend and a != "monter" else None
         lien = "et" if sorte == "pousse" else "puis"

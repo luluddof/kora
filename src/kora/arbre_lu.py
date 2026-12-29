@@ -382,6 +382,7 @@ def _detail(state, tribe, vue: Vue, n: int) -> Fiche:
     return Fiche(nd, [SOURCES[x.chaine[0]].dit] + [GESTES[l].dit for l in iv.plat(x.chaine)[1:]], aides[:6], raison, [o.n for o in vue.noeuds.values() if o.parent == n or o.vient == n], sorted(chez), commun, _pourquoi(metier, x, arbre.date_de(state) - x.ne < arbre.AN))
 
 
+_AVEC = {"guerre": "des gens prêts à se battre"}  # « la guerre » chez un peuple qui ne l'a jamais faite (le joueur neuf, 2026-12-29)
 _SANS = {"mobile": "la vie sur place", "guerre": "la paix", "foule": "la vie en petits groupes"}
 _DE_CHEZ_VOUS = {
     "laine": "la laine de vos chèvres", "chevaux": "des chevaux", "rennes": "des rennes", "bœufs": "des bœufs", "argile": "de l'argile", "silex": "du silex", "obsidienne": "de l'obsidienne", "sel": "du sel",
@@ -396,7 +397,7 @@ def _pourquoi(metier: Metier, x, jeune: bool) -> list:
     out = [m for m in metier.pourquoi if not m.startswith(_minuscule(metier.nom))][:2] if jeune else []
     mat, _, vie = x.ici.partition("|")
     if vie and (vie[0] == "+" or vie[1:] in _SANS):
-        out.append(f"cela va avec {VIES[vie[1:]] if vie[0] == '+' else _SANS[vie[1:]]}")
+        out.append(f"cela va avec {_AVEC.get(vie[1:]) or VIES[vie[1:]] if vie[0] == '+' else _SANS[vie[1:]]}")
     if mat in _DE_CHEZ_VOUS:
         out.append(f"vous avez {_DE_CHEZ_VOUS[mat]}" if jeune else f"vous aviez {_DE_CHEZ_VOUS[mat]}")
     return out
@@ -519,18 +520,6 @@ def _horizon(state, tribe, combien: int) -> list:
     return [h for _v, _l, h in out[:combien]]
 
 
-# CE QUE LE JEU OUVRE, en quelques mots, pour ce que l'arbre ne montre pas autrement.
-OUVRIRA = {
-    "fumage": "Les caches de vivres", "peche": "Les pêcheurs du village", "peaux": "Les pelletiers du village", "huttes": "Les campements", "rites": "L'autel des ancêtres", "troupeau": "La vie de la steppe",
-    "salaison": "Les sauniers du village", "pirogue": "Longer les rives", "mariages": "Les alliances par mariage", "guetteurs": "La tour de guet", "poterie": "Les potiers du village", "campement": "Un camp de plus",
-    "chefferie": "La maison du conseil", "confederation": "L'union avec un peuple ami", "palissade": "La palissade du village", "chevres": "L'enclos du village", "maisons": "Les maisons de terre",
-    "echanges": "Les accords commerciaux", "messagers": "La diplomatie", "haches": "Défricher la forêt", "tissage": "Les tisserands du village", "freres": "Des villages frères", "megalithes": "La pierre levée",
-    "routes": "Un commerce plus lointain", "comptage": "Les nombres", "nombres": "Les calculateurs du village", "valeurs": "L'argent et le trésor", "argent_pese": "Les mineurs d'argent", "peages": "Les péages",
-    "torches": "Brûler les palissades", "siege": "Le siège des villages", "festins": "La fête avec les voisins", "grand_chef": "Deux tributaires de plus", "otages": "Des tributaires plus calmes",
-    "biens_prestige": "Des dons qui obligent", "sedentarite": "Fonder un village", "palais": "Un tributaire de plus", "cuivre": "Les batteurs de cuivre",
-}
-
-
 def prochains(state, tribe_id: int, combien: int = 2) -> list:
     """CE QUE LE JEU VA OUVRIR (2026-12-29, le joueur neuf : « ma flamme a fait monter le serment de 50 a 89 %, c'est ce qui m'ouvrira le commerce ;
     c'est la bulle du commerce qui me l'a dit, pas l'arbre ») : les plus proches, en Horizon."""
@@ -542,7 +531,7 @@ def prochains(state, tribe_id: int, combien: int = 2) -> list:
 
 def _prochains(state, tribe, combien: int) -> list:
     out, jours = [], arbre.de_chaque_jour(tribe.savoir)
-    for k, (tid, mot) in enumerate(OUVRIRA.items()):
+    for k, (tid, mot) in enumerate(arbre.OUVRIRA.items()):
         a = None if tid in tribe.knowledge else ancien(state, tribe.id, tid)
         if a is None or a.sait or not a.ouvre:
             continue
@@ -791,7 +780,7 @@ def ancien(state, tribe_id: int, tid: str) -> Ancien | None:
         if not ok and s is not None:
             metier = _ou_il_se_fait(s, max(g, key=lambda l: arbre.ou_en_est(s, tid, l, jours))) or metier
             break
-    return Ancien(t.name, geste, arbre.ouvre_mots(t, tribe), tid in tribe.knowledge, metier, out, OUVRIRA.get(tid) or geste)
+    return Ancien(t.name, geste, arbre.ouvre_mots(t, tribe), tid in tribe.knowledge, metier, out, arbre.OUVRIRA.get(tid) or geste)
 
 
 @lru_cache(maxsize=512)
@@ -859,7 +848,7 @@ def manque(state, tribe_id: int, tid: str) -> str:
     return f"encore : {reste[0][:1].lower() + reste[0][1:]}" if reste else ""
 
 
-def exemple(state, tribe_id: int, tid: str) -> tuple:
+def exemple(state, tribe_id: int, tid: str, c=None) -> tuple:
     """UN EXEMPLE SOUS LES YEUX (une carte : un fondeur de passage, un voisin qui montre) : (le geste que vos gens en prennent, pourquoi pas).
     La meme regle qu'arbre.semer : il faut la matiere et le savoir-faire d'avant."""
     tribe = state.tribes.get(tribe_id)
@@ -870,7 +859,7 @@ def exemple(state, tribe_id: int, tid: str) -> tuple:
         return "", "vos gens savent déjà le faire"
     if not ch:
         return "", "rien à en apprendre"
-    c = arbre.contexte(state, tribe)
+    c = c or arbre.contexte(state, tribe)
     if SOURCES[ch[0]].pays and SOURCES[ch[0]].pays not in c.pays or any(iv.sans(l, c) for l in ch[1:]):
         return "", "votre terre n'a pas ce qu'il faut"
     return noms.geste(ch[-1]), ""
@@ -878,9 +867,13 @@ def exemple(state, tribe_id: int, tid: str) -> tuple:
 
 def idee(state, tribe_id: int) -> str:
     """UNE IDEE NEUVE CHEZ VOUS (l'evenement « enfant_prodige ») : le savoir dont un des votres prend le geste, dans le metier ou vos gens s'appliquent le
-    plus ("" : aucun)."""
+    plus ("" : aucun). Jamais une chose deja essayee puis laissee (le joueur neuf, 2026-12-29 : « une idee que PERSONNE n'avait eue : le brulis »,
+    en l'an 46, puis encore en l'an 49)."""
     tribe = state.tribes.get(tribe_id)
     if tribe is None or tribe.savoir is None:
         return ""
-    lot = [t for t in arbre.MARQUES if arbre.MARQUES[t][3] and not tech.TECHS[t].turning and exemple(state, tribe_id, t)[0]]
+    s = tribe.savoir
+    vus = {l for x in s.techniques + s.passees + [f for h in s.facons.values() for f in h.values()] for l in iv.plat(x.chaine)}
+    c = arbre.contexte(state, tribe)  # une fois : il coute, et l'on demande quatre-vingt-dix savoirs
+    lot = [t for t in arbre.MARQUES if arbre.MARQUES[t][3] and not tech.TECHS[t].turning and arbre.MARQUES[t][3].split()[-1] not in vus and exemple(state, tribe_id, t, c)[0]]
     return max(lot, key=lambda t: (tribe.savoir.direction.get(arbre.MARQUES[t][2], 0.0), -tech.TECHS[t].cost, t), default="")

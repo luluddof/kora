@@ -159,3 +159,21 @@ LE SOIR : LA REUNION DES TROIS BRANCHES, ET CE QUE QUATRE MONDES ONT DIT
     dispense (arbre.VITE 0,7 ; FREIN 0,17). Trois mondes : 20 a 22 savoirs a l'an 20 et 21, contre 18 a 21 sans l'arbre. Quand un peuple fait la chose sans la tenir encore, l'ecran dit
     « mieux savoir faire : l'impot (45 %) », pas « savoir faire ».
   « LE PANNEAU SOLAIRE » APPROCHAIT chez des laboureurs, a 20 % du chemin. CORRIGE : une chose approche a partir de 60 % (arbre_lu.PROCHE).
+
+LE DEUXIEME JOUEUR NEUF (17 h ; une partie neuve de 30 ans, puis sa partie de l'an 44, 470 ordres a la souris ; il ne connait pas le code)
+  CE QU'IL A VECU, dans ses mots : « decision de jeu changee par l'arbre : j'ai encourage l'accord POUR pouvoir commercer » ; « l'arbre suit ce que je fais, et le dit (vos
+    pelletiers, vos calculateurs) » ; « la force des Maeil passe de 115 a 177 en deux ans apres leur hache d'obsidienne polie : j'ai cesse de les croire egaux » ; « apres ma
+    declaration de guerre, les Easa montent aux armes » ; « leur rempart de bois sur pieux compte dans la bataille et le dit ».
+  CE QUI ETAIT FAUX, ET CE QUI A CHANGE
+    « Ma flamme ouvre le commerce, et c'est la bulle du commerce qui me l'a dit, pas l'arbre » : « Ce qui approche » dit d'abord ce que LE JEU va ouvrir (les accords commerciaux, fonder
+      un village, le siege...), le geste qui manque et le metier a encourager (arbre.OUVRIRA, arbre_lu.prochains) ; le journal dit « C'est ouvert : les accords commerciaux ».
+    « Calendrier, labour et fumier : la phrase ne dit ni labour ni fumier » : la phrase dit la suite des gestes, dans l'ordre, jusqu'a quatre (noms._effet_technique).
+    « Trois peuples, trois arbres, quatorze nombres egaux aux miens » dans une vieille partie : chacun garde son ancien niveau, plus l'ecart de son arbre a l'arbre moyen (arbre_passe.A_EUX).
+    Une chose laissee revenait jusqu'a 13 fois : cinq ans de repos (inventer.REPOS) ; 259 reprises avant, 62 apres, sur une vieille partie.
+    Les recoltes des villages : +190 % en trois ans. Deux causes : « un peuple ordinaire » melait les nomades (arbre.ORDINAIRE), et le retard d'une vieille partie etait une soustraction
+      qui s'effacait (arbre.acquis_pour, RETARD). Ses recoltes : x1,77 sans l'arbre, x1,67 a x1,85 avec.
+    « Une idee que PERSONNE n'avait eue : le brulis », deux fois : seulement un geste jamais essaye (arbre_lu.idee).
+    L'arbre bougeait sous le clic ; « Ce qui a change » dit la cause d'une fleche ; la page des metiers du village se couvrait elle-meme (deux textes, le bouton des routes).
+  REPRIS DE L'ESSAI « PORTER » : une crise dont le peuple a disparu n'arrete plus la semaine du monde entier (situations._finish).
+  CE QUI RESTE IMPARFAIT : les cinq sortes de troupes ne changent pas avec l'arbre (des archers restent proposes a qui a laisse l'arc ; seule leur force suit) ; la terre compte moins que la
+    direction ; le metal compte peu ; quelques noms lourds (« Bouillie du grenier sur pieux ») ; au plus loin, cinq a dix points n'ont pas la place de leur nom.

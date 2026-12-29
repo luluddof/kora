@@ -777,7 +777,10 @@ def _dire(state, tribe, s, faits, marques) -> None:
         t = tech.TECHS[tid]
         ouvre = ouvre_mots(t, tribe)
         if ouvre and not t.turning:
-            note(state, LogKind.DECOUVERTE, f"{OUVRE}{noms.geste(tient(s, tid))}. {ouvre}.", to=tribe.id)
+            # Ce qui s'ouvre d'abord (le joueur neuf, 2026-12-29 : « il ne dit pas que le commerce est ouvert »).
+            mot = OUVRIRA.get(tid, "")
+            neuf = f"C'est ouvert : {mot[:1].lower() + mot[1:]}. " if mot else ""
+            note(state, LogKind.DECOUVERTE, f"{OUVRE}{noms.geste(tient(s, tid))}. {neuf}{ouvre}.", to=tribe.id)
 
 
 def fait(tribe, usage: str) -> str:
@@ -798,6 +801,17 @@ def age(tribe) -> int:
         return 2
     return 1 if k & {"sedentarite", "steppe", "champs", "messagers", "cite", "horde"} else 0
 
+
+# CE QUE LE JEU OUVRE, en quelques mots, pour ce que l'arbre ne montre pas autrement.
+OUVRIRA = {
+    "fumage": "Les caches de vivres", "peche": "Les pêcheurs du village", "peaux": "Les pelletiers du village", "huttes": "Les campements", "rites": "L'autel des ancêtres", "troupeau": "La vie de la steppe",
+    "salaison": "Les sauniers du village", "pirogue": "Longer les rives", "mariages": "Les alliances par mariage", "guetteurs": "La tour de guet", "poterie": "Les potiers du village", "campement": "Un camp de plus",
+    "chefferie": "La maison du conseil", "confederation": "L'union avec un peuple ami", "palissade": "La palissade du village", "chevres": "L'enclos du village", "maisons": "Les maisons de terre",
+    "echanges": "Les accords commerciaux", "messagers": "La diplomatie", "haches": "Défricher la forêt", "tissage": "Les tisserands du village", "freres": "Des villages frères", "megalithes": "La pierre levée",
+    "routes": "Un commerce plus lointain", "comptage": "Les nombres", "nombres": "Les calculateurs du village", "valeurs": "L'argent et le trésor", "argent_pese": "Les mineurs d'argent", "peages": "Les péages",
+    "torches": "Brûler les palissades", "siege": "Le siège des villages", "festins": "La fête avec les voisins", "grand_chef": "Deux tributaires de plus", "otages": "Des tributaires plus calmes",
+    "biens_prestige": "Des dons qui obligent", "sedentarite": "Fonder un village", "palais": "Un tributaire de plus", "cuivre": "Les batteurs de cuivre",
+}
 
 OUVRE = "Vos gens maîtrisent : "
 

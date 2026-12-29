@@ -3284,6 +3284,11 @@ def _finish(state, inst, outcome: str) -> None:
     for t in inst.participants:
         last[f"{inst.sid}:{t}"] = state.tick_count
     last[f"{inst.sid}:0"] = state.tick_count
+    if spec.kind == CRISE and not inst.participants:
+        # Le peuple qui la vivait a disparu (la disette l'a tue) : plus
+        # personne a qui rendre ses comptes, et end lisait son premier peuple
+        # (2026-12-28, un petit monde de steppe : la semaine s'arretait la).
+        return
     spec.end(state, inst)
     if spec.kind == CRISE:
         text = {"resolue": f"La crise est surmontée : {spec.name.lower()} est derrière vous. Tout redevient comme avant.", "ratee": f"{spec.name} : la crise n'a pas été surmontée à temps."}.get(outcome, f"{spec.name} : c'est fini.")
