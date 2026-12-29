@@ -81,6 +81,17 @@ def test_la_sauvegarde_rend_le_meme_arbre(mondes):
         assert iv.de_json(json.loads(json.dumps(iv.en_json(s)))) == s
 
 
+def test_une_autre_version_relit_l_arbre(mondes):
+    """Un champ retire du code, et tout l'arbre du monde disparaissait sans un mot (2026-12-29)."""
+    s, _c, _f = next(iter(mondes.values()))
+    d = json.loads(json.dumps(iv.en_json(s)))
+    d["champs"][0] = "vieux " + d["champs"][0].removesuffix(" ici")  # un champ d'avant, que cette version ne connait plus ; un autre, qu'elle a en plus
+    d["techniques"] = [["x"] + t[:-1] for t in d["techniques"]]
+    lu = iv.de_json(d)
+    assert [(t.n, t.chaine, t.nom) for t in lu.techniques] == [(t.n, t.chaine, t.nom) for t in s.techniques] and all(t.ici == "" for t in lu.techniques)
+    assert lu.facons == s.facons
+
+
 def test_copier_ne_touche_pas_l_original(mondes):
     s, c, _f = next(iter(mondes.values()))
     avant = json.dumps(iv.en_json(s), sort_keys=True)

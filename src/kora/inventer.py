@@ -1115,8 +1115,10 @@ def elague(s: Savoir) -> None:
     s.passees = s.passees[-VIEILLES:]
 
 
-_T = ("n", "usage", "chaine", "parent", "ne", "d_ou", "quoi", "venu", "part", "pic", "gen", "morte", "jouet", "effet", "nom", "dit", "ancien", "ici")
-_F = ("n", "hote", "sorte", "chaine", "avant", "usage", "ne", "d_ou", "quoi", "venu", "part", "gen", "fin", "effet", "nom", "dit", "ancien", "ici")
+# Une invention se sauve en rang, sans repeter ses mots ; la sauvegarde dit UNE fois l'ordre de ces mots (« champs ») : une version qui en ajoute ou en
+# retire un relit les vieilles parties. (2026-12-29 : un champ retire, et tout l'arbre du monde disparaissait sans un mot.)
+_T = ("n", "usage", "chaine", "parent", "ne", "d_ou", "quoi", "venu", "part", "pic", "gen", "morte", "jouet", "effet", "nom", "dit", "ici")
+_F = ("n", "hote", "sorte", "chaine", "avant", "usage", "ne", "d_ou", "quoi", "venu", "part", "gen", "fin", "effet", "nom", "dit", "ici")
 _R = ("n", "geste", "gen", "trait", "usage", "ne", "sur", "d_ou", "effet")
 _S = ("n", "geste", "usage", "ne", "sur", "d_ou", "effet")
 _D = ("maitrise", "mains", "apport", "appris", "direction", "avant", "rend", "hier", "acquis", "coutume")
@@ -1127,7 +1129,7 @@ def _rang(x, noms) -> list:
 
 
 def _fiche(cls, noms, rang):
-    d = dict(zip(noms, rang))
+    d = {k: v for k, v in zip(noms, rang) if k in cls.__dataclass_fields__}
     for k in ("chaine", "avant"):
         if k in d:
             d[k] = tuple(d[k].split())
@@ -1139,6 +1141,7 @@ def en_json(s: Savoir | None) -> dict | None:
     if s is None:
         return None
     out = {k: dict(getattr(s, k)) for k in _D}
+    out["champs"] = [" ".join(x) for x in (_T, _F, _R, _S)]
     out.update(suivant=s.suivant, semes=list(s.semes), tenus=list(s.tenus), vues=[[k, v] for k, v in s.vues.items()], techniques=[_rang(t, _T) for t in s.techniques],
                facons=[_rang(f, _F) for lot in s.facons.values() for f in lot.values()], passees=[_rang(f, _F) for f in s.passees],
                specialites=[_rang(x, _S) for x in s.specialites.values()], refaits=[_rang(x, _R) for lot in s.refaits.values() for x in lot])
@@ -1153,18 +1156,19 @@ def de_json(d: dict | None) -> Savoir | None:
     if not isinstance(d, dict):
         return None
     s = Savoir(**{k: dict(d.get(k, {})) for k in _D})
+    t_, f_, r_, s_ = (tuple(x.split()) for x in d.get("champs") or (" ".join(x) for x in (_T, _F, _R, _S)))
     s.maitrise = {l: x for l, x in s.maitrise.items() if existe(l)}
     s.mains = {l: x for l, x in s.mains.items() if existe(l)}
     s.apport = {l: x for l, x in s.apport.items() if existe(l)}
     s.suivant, s.semes, s.vues = int(d.get("suivant", 1)), list(d.get("semes", [])), {int(k): int(v) for k, v in d.get("vues", [])}
     s.tenus = list(d.get("tenus", []))
-    s.techniques = [t for t in (_fiche(Technique, _T, x) for x in d.get("techniques", [])) if _connue(t)]
-    s.passees = [f for f in (_fiche(Facon, _F, x) for x in d.get("passees", [])) if _connue(f)]
-    s.specialites = {x.geste: x for x in (_fiche(Specialite, _S, x) for x in d.get("specialites", [])) if existe(x.geste)}
-    for x in (_fiche(Generation, _R, x) for x in d.get("refaits", [])):
+    s.techniques = [t for t in (_fiche(Technique, t_, x) for x in d.get("techniques", [])) if _connue(t)]
+    s.passees = [f for f in (_fiche(Facon, f_, x) for x in d.get("passees", [])) if _connue(f)]
+    s.specialites = {x.geste: x for x in (_fiche(Specialite, s_, x) for x in d.get("specialites", [])) if existe(x.geste)}
+    for x in (_fiche(Generation, r_, x) for x in d.get("refaits", [])):
         if x.geste in GESTES:
             s.refaits.setdefault(x.geste, []).append(x)
-    for f in (_fiche(Facon, _F, x) for x in d.get("facons", [])):
+    for f in (_fiche(Facon, f_, x) for x in d.get("facons", [])):
         if _connue(f) and f.sorte in HOTES.get(f.hote, {}):
             s.facons.setdefault(f.hote, {})[f.sorte] = f
     return s
