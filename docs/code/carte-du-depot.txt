@@ -130,10 +130,11 @@ ETAGE 0  les inventions
     classes : Technique, Facon, Generation, Specialite, Savoir, Contexte,
       Etabli
     fonctions : existe, plat, ordonne, rend, matieres_de, vie_de, convient,
-      grandeurs, sans, manque, droit, peut, tient, monde, niveau, aide, peine,
-      valeur, en_face, origine, gestes_du_metier, mains_de, tiendra,
-      pratiquer, mue, quinzaine, bouts_de, curiosite, copie, elague, en_json,
-      de_json, reine, force_si, force, change, dit_chaine, dit, empreinte
+      sied, grandeurs, sans, manque, droit, peut, tient, monde, niveau, aide,
+      peine, valeur, en_face, origine, gestes_du_metier, a_qui,
+      pour_atteindre, mains_de, tiendra, pratiquer, mue, quinzaine, bouts_de,
+      curiosite, copie, elague, en_json, de_json, reine, force_si, force,
+      change, dit_chaine, dit, empreinte
     constantes : LONG, NEUVE, MORTE, PENTE, GAGNE, PEINE, MAINS, SEUIL,
       CURIEUX, PERTE, OUBLI_IDEE, APPRIS, REPOS, AIDE, ESSAIS, PROMET, PLEIN,
       FOULE, REFAIRE, MUR, SOUDER, MORCEAUX, SIMPLE, COPIE, COUTUME, PASSE,
@@ -851,10 +852,10 @@ ETAGE 6  LES SYSTEMES
     classes : Elan
     fonctions : allume, vu, pays_de, situation, direction_de, gens_de,
       voisins_de, ennemi_de, contexte, besoin, elan_de, il_faut, ou_en_est,
-      sait_faire, qui_y_mene, vit, quitter_sa_voie, marquer, semer, soin,
-      poids, progres, progres_de, acquis_pour, menes, cran, sources, applique,
-      date_de, an_de, naitre, avancer, deja, nommer, fait, contre_murs, age,
-      tient, ouvre_mots, semaine_steps, allumer, encourager
+      sait_faire, qui_y_mene, chemin, vit, quitter_sa_voie, marquer, semer,
+      soin, poids, progres, progres_de, acquis_pour, menes, cran, sources,
+      applique, date_de, an_de, naitre, avancer, deja, nommer, fait,
+      contre_murs, age, tient, ouvre_mots, semaine_steps, allumer, encourager
     constantes : PAS, AN, MEMOIRE, ALLURE, HABITUDE, DONNE, RESSOURCE, SERRES,
       FOND, METIER, BATI, APPROCHE, CHEF, ANNEE_AUX_CHAMPS, SOUVENIR, QUETE,
       MARQUES, CHAQUE_JOUR, VITE, LOIN_DEVANT, USAGES_RANG, CHEZ_QUI, ETALON,
@@ -869,7 +870,8 @@ ETAGE 6  LES SYSTEMES
       tendance, horizon, prochains, y_mener, ailleurs, resume, phrase, connu,
       ecarts, a_eux, derniere, ancien, vient_de, arme, au_village, porteur,
       nommee, manque, exemple, idee
-    constantes : PIC, PROCHE, MIEUX, MONTE, TOUJOURS, BUTS, ENCORE
+    constantes : PIC, PROCHE, MIEUX, MONTE, TOUJOURS, BUTS, ENCORE, REPRENDRE,
+      DABORD
 
   arbre_passe.py
     LE PASSE D'UNE VIEILLE PARTIE : on rejoue l'histoire des techniques de ses peuples (arbre.py), en quelques secondes, au chargement.

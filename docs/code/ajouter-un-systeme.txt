@@ -794,6 +794,12 @@ La carte du depot (section 4) donne cet ordre en detail.
   - L'ALLURE SE REMESURE A CHAQUE REGLE QUI OUVRE : trois mondes sur 21 ans, avec
     et sans l'arbre (mediane des savoirs par peuple). « Ce que l'on fait chaque
     jour n'attend pas » donnait 28 savoirs a l'an 17 au lieu de 17 (arbre.VITE).
+  - UNE GRANDE DECISION NE DOIT PAS PUNIR LE JOUR MEME : une facon de faire vaut par
+    la vie que l'on mene ou par celle que l'on a menee longtemps (inventer.sied).
+    Se fixer retirait 15 a 45 % a tous les metiers a la fois.
+  - UN CONSEIL SE CALCULE PAR LA REGLE DU JEU (arbre.qui_y_mene, arbre.chemin,
+    inventer.a_qui), jamais par une table « ce savoir, ce metier » ; et une barre ne
+    se montre que si ce qu'elle dit de faire peut la finir.
   - LA PART D'UN METIER EST CELLE DE L'ANNEE, pas de la saison (arbre.situation) :
     sinon tous les villages du monde montent aux champs ensemble chaque ete.
   - UN NOM DONNE NE CHANGE PLUS, et une partie sauvee doit se relire quand un champ
@@ -2312,11 +2318,11 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   battle.py              ~1500 lignes
   reel_gl.py             ~1500 lignes
   partie_ecrans.py       ~1400 lignes
+  inventer.py            ~1400 lignes
   goods.py               ~1400 lignes
   world.py               ~1300 lignes
   cloche.py              ~1300 lignes
   noms.py                ~1300 lignes
-  inventer.py            ~1300 lignes
   influence.py           ~1300 lignes
   render_panels.py       ~1300 lignes
   ai.py                  ~1200 lignes

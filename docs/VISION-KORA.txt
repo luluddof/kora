@@ -2223,6 +2223,14 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
     - vitesse 5 : 155 semaines en 45 s au debut, 32 semaines en 32 s vers l'an 24
       (PC charge ce soir-la : a remesurer au calme) ;
     - personne rencontre en treize ans de jeu.
+    Trouves le meme soir par le QUATRIEME joueur neuf (an 12 a 17, puis l'an 44) :
+    - un clic dans le trou laisse par un avis replie passe a la carte et donne un
+      ordre de marche (la meme famille que le premier point du troisieme joueur) ;
+    - « Tout est pret : Village [V] sur la fiche de la bande » ne dit pas laquelle ;
+    - le village propose « 1 Archers » quand l'arbre n'a que des javelots ;
+    - une famine (213 a 152 personnes en 12 semaines, partie de l'an 44) : les
+      ecrans ne disent pas assez tot ce qui va arriver, ni quoi faire ;
+    - Peuples : « Il faut faire encore mieux : Troc sur p... » coupe, quatre fois.
     Vu bon : la touche « ca cloche » de bout en bout, le tutoriel, la carte qui
     suit la souris, les Decisions, la fiche de fondation, l'ecran des bonus.
   Refuse (ne pas le reproposer sans raison neuve) :

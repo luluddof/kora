@@ -206,3 +206,23 @@ LE TROISIEME JOUEUR NEUF (18 h ; de l'an 12 a l'an 27 ; il ne connait pas le cod
     LA PHRASE DU HAUT ETAIT COUPEE : a l'etroit, elle dit moins de choses, jamais une moitie.
   LA FLAMME FAIT-ELLE INVENTER ? (il en doutait) Vingt peuples, quatre ans, metier par metier : deux fois plus d'inventions dans le metier encourage (146 sans la flamme, 300 avec).
     Selon le metier : 1,5 fois a la peche et aux troupeaux, 1,7 aux maisons, 2,1 aux chemins, 2,2 aux armes, 2,6 aux croyances. (_testeurs/universel3/flamme.py)
+
+LE QUATRIEME JOUEUR NEUF (19 h ; de l'an 12 a l'an 17, puis une vieille partie de l'an 44 ; il ne connait pas le code)
+  SON VERDICT : l'arbre se lit, le premier conseil etait juste (un village en 41 semaines pour « un an environ »), la feuille « Ce qu'il faut » est la meilleure partie, et l'arbre a change une de ses decisions.
+  CE QUI ETAIT FAUX, ET CE QUI A CHANGE
+    FONDER UN VILLAGE FAISAIT PERDRE 15 A 45 % DE TOUS LES METIERS, D'UN COUP. Une facon de faire n'etait jugee que par la vie d'aujourd'hui : le jour ou l'on se fixe, tout ce qui servait
+      a marcher ne valait plus rien, et ce qui le remplace n'existe pas encore. Le jeu punissait donc la plus grande decision de la partie. CORRIGE (inventer.sied) : une facon vaut par la vie que
+      l'on mene OU par celle que l'on a menee longtemps (Savoir.coutume, qui suit la vie en six ou sept ans). Mesure sur sa partie : reserves 0,20 -> 0,30, armes 0,39 -> 0,43, maisons 0,16 -> 0,24
+      le jour de la fondation. Trois mondes de vingt ans : meme allure (mediane 23, 20, 21 savoirs ; avant 24, 20, 22), meme monde (4169, 3880, 4026 personnes ; avant 3969, 4041, 3894) ; seuls les
+      metiers des plus faibles montent (premier decile de l'attachement 0,09 -> 0,22).
+      Rejoue apres : du camp de l'an 12 au village de l'an 13, puis quatre ans : aucun nombre ne baisse.
+    UNE BARRE A 99 % TROIS ANS DE SUITE (« Le cuir »). Mieux faire ce que l'on fait deja ne suffisait pas : il fallait inventer autre chose. CORRIGE : l'ecran calcule s'il suffit de mieux faire
+      (arbre.chemin, inventer.pour_atteindre) ; sinon il dit « inventer d'abord : le filage », sans barre, et le metier ou ce geste naitrait le plus surement (inventer.a_qui : juste deux fois
+      sur trois, quatre fois sur cinq dans les deux premiers ; 640 gestes nes, trois mondes, regle reglee sur les memes donnees).
+    CE QUI S'OUVRAIT DISPARAISSAIT SANS UN MOT. CORRIGE : la ligne reste un an, en vert, « C'est ouvert », avec ce que l'on peut faire maintenant (Savoir.ouverts).
+    « METIER » DISAIT DEUX CHOSES : les quatorze lignes, et ce qui nait de deux gestes toujours faits ensemble. Le second se dit maintenant « des maitres apparaissent ».
+    « Rester toute l'annee au meme endroit » faisait croire qu'il ne fallait plus bouger : « Savoir vivre sur place : 84 % ».
+    LES BARRES ONT LEUR NOMBRE ; une facon abandonnee ne montre plus d'effet ; « reprendre : Mur de pierre » pour ce que l'on a laisse ; une ligne de « Ailleurs, on fait mieux » se clique
+      (l'arbre de ce peuple) ; le survol ne raye plus les noms.
+  CE QUE J'AI LAISSE, EXPRES : dans une VIEILLE partie les peuples ont des nombres proches (ils ont partage la meme liste fermee pendant quarante-quatre ans) ; une partie neuve montre mieux les directions.
+  « Une famine tue un quart du village sans un mot de l'arbre » : mesure sans l'arbre, la meme famine (213 -> 145 personnes) : c'est le jeu ordinaire, note dans VISION, section 5.
