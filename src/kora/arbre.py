@@ -20,12 +20,12 @@ import random
 import re
 from dataclasses import replace
 
-from src.kora import approach, batiments, chiefs, diplo, goods, guerre, learning, noms, tech, turning, villages
+from src.kora import approach, batiments, chiefs, diplo, goods, guerre, learning, noms, systems, tech, turning, villages
 from src.kora import inventer as iv
 from src.kora.gamestate import is_human, note
-from src.kora.gestes import GESTES, SOURCES, USAGES
+from src.kora.gestes import GESTES, PENCHANTS, SOURCES, USAGES
 from src.kora.log import LogKind
-from src.kora.places import site_of
+from src.kora.places import band_of, site_of
 
 PAS = 2  # semaines entre deux pas d'un peuple
 AN = 52 // PAS
@@ -266,7 +266,7 @@ MARQUES = {
     "reperes": ("marquer|feux|guetter_ciel|reciter", 0.9, "retenir", "*main marquer"),
     "conte": ("reciter|peindre", 1.0, "retenir", "*voix reciter"),
     "mariages": ("donner_betes|jurer|festoyer|adopter", 1.1, "accorder", "*voix jurer"),
-    "guetteurs": ("feux|monter|guetter_ciel|marquer", 1.0, "retenir", "*feu feux"),
+    "guetteurs": ("feux|charpente|guetter_ciel|marquer", 1.0, "retenir", "*feu feux"),
     "semis": ("semer", 0.7, "cultiver", "*sol semer"),
     "poterie": ("cuire", 0.6, "garder", "*main modeler cuire"),
     "filets": ("nouer", 0.6, "pecher", "*main tresser nouer"),
@@ -347,12 +347,15 @@ _GROUPES = {k: tuple(tuple(g.split("|")) for g in m[0].split("+")) for k, m in M
 assert all(l in GESTES for gs in _GROUPES.values() for g in gs for l in g)
 
 
-LIBRES, FREIN = 8, 0.12  # au-dela de huit savoirs, chacun demande 12 % de maitrise de plus que le premier : l'histoire garde l'allure de l'ancien jeu
+# Au-dela de huit savoirs, chacun demande 12 % de maitrise de plus que le premier : l'histoire garde l'allure de l'ancien jeu. Au-dela de vingt-deux, 4 %
+# seulement : a 40 savoirs (une partie de 44 ans), il en fallait plus que des mains n'en ont jamais (5), et plus rien ne venait.
+LIBRES, FREIN, MURS, FREIN_MUR = 8, 0.12, 22, 0.04
 
 
 def besoin(s: iv.Savoir, tid: str) -> float:
     """La maitrise qu'il faut dans chaque geste pour porter cette marque : plus un peuple en porte, plus la suivante demande de metier."""
-    return MARQUES[tid][1] * (1.0 + FREIN * max(0, len(s.semes) - LIBRES))
+    n = len(s.semes)
+    return MARQUES[tid][1] * (1.0 + FREIN * max(0, min(n, MURS) - LIBRES) + FREIN_MUR * max(0, n - MURS))
 
 
 def sait_faire(s: iv.Savoir, tid: str) -> bool:
@@ -364,10 +367,38 @@ def sait_faire(s: iv.Savoir, tid: str) -> bool:
     return all(any(s.maitrise.get(l, 0.0) >= x for l in g) for g in _GROUPES[tid])
 
 
-def _penche(s: iv.Savoir, tid: str, vie: dict) -> bool:
-    """Deux facons de croire ou d'enterrer ses morts : celle qui va a la vie que l'on mene."""
+# LES DEUX VOIES DU BRONZE SE VIVENT, elles ne se choisissent pas : des annees derriere les betes, ou des annees dans la meme ville. Le joueur neuf
+# (2026-12-29) vivait en paysan et recevait « la voie des steppes », pour tout l'age ; et des nomades sans village prenaient celle des cites.
+STEPPE_MARCHE, STEPPE_BETES, VILLE = 0.4, 0.06, 150
+
+
+def vit(state, tribe, s: iv.Savoir, voie: str) -> int:
+    """Ce peuple vit-il ainsi ? 1 : oui, depuis des annees ; -1 : il vit le contraire ; 0 : entre les deux."""
+    mobile = s.coutume.get("mobile", 0.0)
+    villages = [b.population for x in state.sites.values() if x.kind == "village" and x.tribe_id == tribe.id and (b := band_of(state, x)) is not None]
+    if voie == "steppe":
+        return 1 if mobile >= STEPPE_MARCHE and s.direction.get("elever", 0.0) >= STEPPE_BETES else -1 if villages and mobile < 0.0 else 0
+    return 1 if mobile <= 0.1 and max(villages, default=0) >= VILLE else -1 if not villages and mobile > 0.3 else 0
+
+
+def quitter_sa_voie(state, tribe, s: iv.Savoir) -> str:
+    """Chaque annee : qui vit le contraire de sa voie depuis des annees la quitte ("" : personne). Ses gestes, eux, restent."""
+    mine = tech.voie_of(tribe)
+    if not mine or vit(state, tribe, s, mine) >= 0:
+        return ""
+    tid = tech.VOIES[mine].tournant
+    tribe.knowledge.discard(tid)
+    s.semes = [k for k in s.semes if k != tid]
+    tech.invalidate()
+    return mine
+
+
+def _penche(state, tribe, s: iv.Savoir, tid: str, vie: dict) -> bool:
+    """Deux facons de croire ou d'enterrer ses morts : celle qui va a la vie que l'on mene. Et les voies : celle que l'on vit."""
+    if tid in ("steppe", "cite"):
+        return vit(state, tribe, s, tid) > 0 and tech.voie_of(tribe) in ("", tid)
     bouge = vie.get("mobile", 0.0) + 0.5 * vie.get("guerre", 0.0)
-    return {"chamanes": bouge > 0, "deesse": bouge <= 0, "kourganes": bouge > 0, "dolmens": bouge <= 0, "steppe": bouge > 0.1, "cite": bouge < 0.3}.get(tid, True)
+    return {"chamanes": bouge > 0, "deesse": bouge <= 0, "kourganes": bouge > 0, "dolmens": bouge <= 0}.get(tid, True)
 
 
 def marquer(state, tribe, s: iv.Savoir, vie: dict) -> list:
@@ -378,7 +409,7 @@ def marquer(state, tribe, s: iv.Savoir, vie: dict) -> list:
             continue
         if tid not in s.tenus:
             s.tenus.append(tid)
-        if tech.closed(tribe, t) or not _penche(s, tid, vie):
+        if tech.closed(tribe, t) or not _penche(state, tribe, s, tid, vie):
             continue
         if t.group and any(o.group == t.group and o.id in tribe.knowledge for o in tech.TECHS.values()):
             continue
@@ -430,13 +461,33 @@ ETALON = {"chasser": (1.42, 8.8), "pecher": (1.19, 6.7), "cultiver": (1.52, 13.7
 LOIN = 1.6  # au-dela de 1, le progres continue de moins en moins vite, jusque-la
 
 
+# LA DIRECTION PAIE. Savoir faire et le faire tous les jours sont deux choses : un peuple qui donne quatre fois plus d'efforts aux armes que les autres n'y
+# gagnait rien (mesure le 2026-12-29 sur deux mondes : +47 % contre +50 %), et le joueur neuf l'a senti : ses paysans recoltaient a peine mieux que ses
+# nomades. ORDINAIRE : la part moyenne de chaque metier, sur 180 peuples de 6 a 21 ans.
+ORDINAIRE = {"chasser": 0.287, "pecher": 0.110, "cultiver": 0.061, "elever": 0.067, "garder": 0.059, "vetir": 0.048, "batir": 0.045, "porter": 0.061, "frapper": 0.035, "proteger": 0.024,
+             "echanger": 0.021, "retenir": 0.039, "accorder": 0.051, "croire": 0.091}
+SOIN, SOIN_MIN, SOIN_MAX = 0.45, 0.65, 1.5
+
+
+def soin(direction: dict, usage: str) -> float:
+    """Ce que valent les efforts d'un peuple dans un metier : 1 pour un peuple ordinaire, plus pour qui s'y donne, moins pour qui le delaisse."""
+    if usage not in direction:
+        return 1.0
+    return max(SOIN_MIN, min(SOIN_MAX, (direction[usage] / ORDINAIRE[usage]) ** SOIN))
+
+
 def progres(s: iv.Savoir, usage: str) -> float:
     """Ou en est un metier : 0 au premier jour, 1 ou menait tout l'ancien arbre, jusqu'a LOIN apres."""
-    if usage not in s.rend:
+    return progres_de(s, s.rend, usage, s.direction)
+
+
+def progres_de(s: iv.Savoir, rend: dict, usage: str, direction: dict) -> float:
+    """rend, direction : ce que rendait chaque metier et les efforts qu'on y mettait (aujourd'hui, ou au debut de l'annee : s.hier["rend"], s.avant)."""
+    if usage not in rend:
         return 0.0
     a, b = ETALON[usage]
-    x = max(0.0, math.log(max(a, s.rend[usage]) / a) / math.log(b / a))
-    x += s.acquis.get(usage, 0.0) * (1.0 - min(1.0, x))
+    x = max(0.0, math.log(max(a, rend[usage]) / a) / math.log(b / a)) * soin(direction, usage)
+    x = max(0.0, x + s.acquis.get(usage, 0.0) * (1.0 - min(1.0, x)))
     return x if x <= 1.0 else 1.0 + (LOIN - 1.0) * (1.0 - math.exp(-(x - 1.0) / 0.8))
 
 
@@ -584,7 +635,8 @@ def avancer(state, tribe) -> list:
     date = date_de(state)
     vise = direction_de(state, tribe)
     s.direction = {u: (1.0 - HABITUDE) * s.direction.get(u, vise[u]) + HABITUDE * vise[u] for u in USAGES} if s.direction else vise
-    if date % AN == 0 or not s.avant:
+    an_neuf = date % AN == 0 or not s.avant
+    if an_neuf:
         s.avant = dict(s.direction)
     c = contexte(state, tribe, s.direction, voisins=True)
     for tid in sorted(tribe.knowledge - set(s.semes)):
@@ -598,17 +650,26 @@ def avancer(state, tribe) -> list:
     elan = ALLURE * math.sqrt(tech.bonuses(tribe).learn) * chiefs.learn_mult(state, tribe.id)
     faits = iv.quinzaine(s, c, rng, date, elan)
     s.rend = {u: iv.force(s, c, u) for u in USAGES}
+    if an_neuf:
+        s.hier = {"rend": {u: round(x, 4) for u, x in s.rend.items()}, "pays": sorted(c.pays), "vie": {k: round(x, 2) for k, x in c.vie.items()},
+                  "maitrise": {l: round(x, 2) for l, x in s.maitrise.items()}, "reines": {u: x.n for u in USAGES if (x := iv.reine(s, u))}}
     for genre, x in faits:
         if genre in ("nee", "facon", "refait", "specialite"):
             x.effet = iv.change(s, c, x)
     if date % AN == 0:
         iv.elague(s)
     renommees = nommer(s, c)
+    avant = tech.age_of(tribe)
+    quittee = quitter_sa_voie(state, tribe, s) if an_neuf else ""
     marques = marquer(state, tribe, s, c.vie)
     tribe.savoir = s
     tech.invalidate()
     if is_human(state, tribe.id):
         _dire(state, tribe, s, faits, marques, renommees)
+        if quittee:
+            note(state, LogKind.DECOUVERTE, f"Vos gens ne vivent plus comme avant : ils quittent {tech.VOIES[quittee].name.lower()}. Leurs gestes, eux, restent.", to=tribe.id)
+        if tech.age_of(tribe) > avant:
+            note(state, LogKind.DECOUVERTE, f"Votre peuple entre dans un autre âge : {tech.ERAS[tech.age_of(tribe)][0].lower()}. {AGES[tech.age_of(tribe)]}", to=tribe.id)
     return faits
 
 
@@ -627,13 +688,29 @@ def nommer(s: iv.Savoir, c: iv.Contexte) -> list:
         for t in [t for t in lot if not t.nom]:
             t.nom = noms.distingue([x for x in lot if x.nom] + [t], s, c.matieres)[-1]
             t.dit = noms.effet(t, c.matieres)
+            t.ici = t.ici or _ici(t, c)
             if t.ancien and t.ancien != t.nom:
                 out.append(t)
     for f in [f for lot in s.facons.values() for f in lot.values()] + s.passees:
         if not f.nom:
             f.dit = noms.effet(f, c.matieres)
             f.nom = noms.facon(f, c.matieres)
+            f.ici = f.ici or _ici(f, c)
     return out
+
+
+# Les matieres que tout le monde n'a pas : celles qui expliquent pourquoi une chose est nee ICI.
+RARES = {"laine", "chevaux", "rennes", "bœufs", "argile", "silex", "obsidienne", "sel", "ocre", "cuivre", "étain", "fer", "roche noire", "sable", "cornes"}
+
+
+def _ici(x, c: iv.Contexte) -> str:
+    """Ce qui, chez eux, a fait naitre cette chose : « chevaux +mobile ». Garde le jour de sa naissance : la terre et la vie changent, le passe non."""
+    if x.ne <= 0:
+        return ""
+    gestes = iv.plat(x.chaine)[1:]
+    ici = next((m for l in gestes if GESTES[l].mat for m in [c.matieres.get(GESTES[l].mat, (0.0, ""))[1]] if m in RARES), "")
+    fort, k = max(((v * c.vie.get(k, 0.0), k) for l in gestes for k, v in PENCHANTS.get(l, {}).items()), default=(0.0, ""))
+    return f"{ici}|{('+' if c.vie[k] > 0 else '-') + k if fort >= 0.12 else ''}"
 
 
 def _dire(state, tribe, s, faits, marques, renommees=()) -> None:
@@ -663,6 +740,9 @@ def fait(tribe, usage: str) -> str:
     s = getattr(tribe, "savoir", None)
     x = iv.reine(s, usage) if s is not None else None
     return x.nom if x is not None else ""
+
+
+AGES = ("", "Il se fixe, sème, ou vit de ses troupeaux.", "Il fait couler le métal.")
 
 
 def age(tribe) -> int:
@@ -707,10 +787,11 @@ def semaine_steps(state):
             yield
             if state.tribes.get(tribe.id) is not tribe:
                 continue
+    yield from systems.fn("arbre_passe.semaine_steps")(state)
 
 
-def allumer(state) -> None:
-    """Une partie neuve, ou une vieille partie que l'on ouvre : l'arbre commence avec ce que chacun sait deja."""
+def allumer(state, say=None) -> None:
+    """Une partie neuve, ou une vieille partie que l'on ouvre : l'arbre commence avec ce que chacun sait deja, et son passe se rejoue (arbre_passe)."""
     state.research["vivant"] = True
     for tribe in state.tribes.values():
         tribe.learning = None
@@ -724,6 +805,7 @@ def allumer(state) -> None:
     for tribe in state.tribes.values():
         if tribe.savoir is None and gens_de(state, tribe.id):
             naitre(state, tribe)
+    systems.fn("arbre_passe.raconter")(state, say)
 
 
 def encourager(state, tribe_id: int, usage: str) -> bool:

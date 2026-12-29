@@ -944,12 +944,13 @@ def _draw_crafts(r, state, site, band, lay, ui, head_font, mx, my) -> None:
     for text, color in rows:
         theme.text(screen, text, r.tiny, color, (sx, yy), sw)
         yy += 16
-    # Le savoir-faire (production.py) : il monte quand il faut produire plus.
-    yy = _section(r, sx, yy + 8, sw, "SAVOIR-FAIRE  ·  il grandit quand il faut produire plus")
+    # Le rythme (production.py) : il monte quand il faut produire plus. Pas « savoir-faire : debutants » : l'arbre fete au meme moment les
+    # maitres du lancer (le joueur neuf, 2026-12-29 : « un TROISIEME systeme »).
+    yy = _section(r, sx, yy + 8, sw, "RYTHME DE TRAVAIL  ·  il monte quand il faut produire plus")
     for name_, eff, why in production.lines(state, tid):
         pct = round(100 * (eff - 1.0))
         col = GOLD if pct > 0 else SOFT
-        label = f"{name_} : +{pct} %" if pct > 0 else f"{name_} : débutants"
+        label = f"{name_} : +{pct} %" if pct > 0 else f"{name_} : rythme ordinaire"
         lw_ = r.tiny.size(label)[0]
         theme.text(screen, label, r.tiny, col, (sx, yy), sw)
         if why:
@@ -1190,6 +1191,8 @@ def today_rows(state, site, band) -> list:
         ("Défense : " + (", ".join(f"{lab} x{m:.2f}".replace(".", ",") for lab, m in parts) if parts else "aucune"), SOFT),
         (f"Troupes : {troupes.army_cap(state, site)} au plus", SOFT),
     ]
+    if dons := arbre_lu.au_village(state, band.tribe_id):
+        rows.append((f"Vos inventions, ici : {dons}", SOFT))
     oath = villages.OATHS.get(places.oath_of(site))
     if oath is not None:
         rows.append((f"Serment : {oath.name}", GOLD_DIM))

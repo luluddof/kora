@@ -216,7 +216,10 @@ def on_adopted(state, tribe, tid: str) -> None:
     """La recherche d'un tournant est terminee chez ce peuple : il l'a
     decouvert. Le premier du monde en est le berceau."""
     t = tech.TECHS[tid]
-    if t.voie and is_human(state, tribe.id):
+    vivant = systems.fn("arbre.allume")(state)
+    if t.voie and vivant and is_human(state, tribe.id):
+        note(state, LogKind.DECOUVERTE, f"Vos gens vivent depuis des années ainsi : c'est {tech.VOIES[t.voie].name.lower()}. S'ils changent de vie, ils la quitteront.", to=tribe.id)
+    elif t.voie and is_human(state, tribe.id):
         others = ", ".join(v.name.lower() for v in tech.VOIES.values() if v.id != t.voie)
         note(state, LogKind.DECOUVERTE, f"Vous prenez {tech.VOIES[t.voie].name.lower()} : {others} vous est fermée pour tout l'âge du bronze.", to=tribe.id)
     if t.voie:
@@ -225,7 +228,7 @@ def on_adopted(state, tribe, tid: str) -> None:
         events.hook(state, "voie_prise", tribe_id=tribe.id, band_id=band.id if band else 0)
     if born(state, tid):
         if is_human(state, tribe.id):
-            suite = "vos gens ne vivent plus comme avant" if systems.fn("arbre.allume")(state) else "tout un pan de savoirs s'ouvre"
+            suite = "vos gens ne vivent plus comme avant" if vivant else "tout un pan de savoirs s'ouvre"
             note(state, LogKind.DECOUVERTE, f"Votre peuple a adopté le grand tournant {t.name} : {suite}.", to=tribe.id)
         return
     state.research.setdefault("births", {})[tid] = [tribe.id, state.clock.year]
@@ -360,7 +363,7 @@ def migrate(state) -> None:
         pan = {p.id for p in tech.pan_of(t.id)}
         for tribe_id in sorted(state.tribes):
             tribe = state.tribes[tribe_id]
-            if t.id in tribe.knowledge:
+            if t.id in tribe.knowledge or tribe.savoir is not None:
                 continue
             if tribe.knowledge & pan or (t.id == "sedentarite" and tribe_id in villages):
                 tech.grant(tribe, t.id)
@@ -382,6 +385,8 @@ def _ensure_pans(state) -> None:
     for t in tech.turnings():
         pan = {p.id for p in tech.pan_of(t.id)}
         for tribe in state.tribes.values():
+            if tribe.savoir is not None:
+                continue  # une voie se vit (arbre.vit) : recharger une partie donnait « la cite » a des nomades (2026-12-29)
             if t.id not in tribe.knowledge and tribe.knowledge & pan:
                 tech.grant(tribe, t.id)
                 changed = True

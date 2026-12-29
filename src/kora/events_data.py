@@ -689,19 +689,20 @@ EVENTS: dict[str, Event] = {
             # ne bougeait (2026-12-02). Il dit ce que fait la voie : les
             # troupeaux vont loin, le village reste, la steppe nourrit et se
             # marche mieux (le camp qui suit les saisons, c'est B6, a venir).
-            "Les premiers chariots",
-            "Des roues sous les chariots, des chevaux dressés : pour la première fois, les bergers mènent les troupeaux "
-            "à plusieurs jours de marche, bien au-delà de la vue des maisons, et les ramènent gras. Le village, lui, reste "
-            "où il est ; mais la steppe n'est plus un pays qu'on traverse : on y marche plus vite et on y vit mieux.",
+            # (2026-12-29 : ni chariot, ni cheval, ni village dans le texte : l'arbre qui pousse ne les donne pas a tous.)
+            "Derrière les troupeaux",
+            "Pour la première fois, les bergers mènent les bêtes à plusieurs jours de marche, bien au-delà de ce que l'on "
+            "voit du camp, et les ramènent grasses. La steppe n'est plus un pays que l'on traverse : on y marche plus vite, "
+            "et on y vit mieux.",
             scope="tribe",
             trigger="voie_prise",
             conds=(("knows", "steppe"),),
             mood="chance",
             options=(
-                Option("Une course de chevaux pour les bergers", effects=(("prestige", 5), ("loyalty_all", 3)),
-                       text="Les jeunes cavaliers volent sur l'herbe : on en parlera dans tous les camps.", ai=1.2),
-                Option("Remplir les chariots", effects=(("stock_all", 1),),
-                       text="Lait caillé, viande séchée, grain : les chariots plient sous les vivres."),
+                Option("Une grande course pour les bergers", effects=(("prestige", 5), ("loyalty_all", 3)),
+                       text="Les plus jeunes filent sur l'herbe : on en parlera dans tous les camps.", ai=1.2),
+                Option("Faire des réserves pour la route", effects=(("stock_all", 1),),
+                       text="Lait caillé, viande séchée : les sacs plient sous les vivres."),
             ),
         ),
         # --- la conquete (battle.py, chiefdom.py) ------------------------------
