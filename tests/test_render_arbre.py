@@ -1,0 +1,233 @@
+"""L'ecran Savoirs quand l'arbre pousse tout seul (src/kora/render_arbre.py) : il se lit a tous les ages, chaque invention se clique,
+aucun texte n'en couvre un autre, son seul ordre est « encourager », et l'ancien ecran reste quand l'arbre est eteint."""
+import os
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+
+import pygame
+import pytest
+
+from src.kora import app, arbre, arbre_lu, commands, fenetres, learning, objectifs, partie, partie_carte, planets, render_arbre, sim, tech
+from src.kora.gestes import USAGES
+from src.kora.layout import side_hit
+from src.kora.render import Renderer
+
+pytestmark = pytest.mark.planete_simple
+
+TAILLES = [(1536, 864), (1920, 1080), (1280, 720)]
+
+
+def _partie(ans: float = 0, graine: int = 11, vivant: bool = True):
+    """Une partie neuve ; puis ses arbres seuls vieillissent (le monde, lui, attend : c'est l'ecran que l'on juge ici)."""
+    st = sim.new_game(planets.load("ondesie"), setup={"seed": graine, "vivant": vivant})
+    gens = [t for t in st.tribes.values() if t.savoir is not None][:4]
+    if st.tribes[1] not in gens and vivant:
+        gens.append(st.tribes[1])
+    for _ in range(round(26 * ans)):
+        for _s in range(arbre.PAS):
+            st.clock.advance_week()
+            st.tick_count += 1
+        for t in gens:
+            arbre.avancer(st, t)
+    st.clock.paused = True
+    return st
+
+
+@pytest.fixture(scope="module", params=[0, 1, 5, 15], ids=lambda a: f"an{a}")
+def agee(request):
+    return _partie(request.param)
+
+
+@pytest.fixture
+def pose(monkeypatch):
+    """dessine(st, taille, pick, cam) : l'ecran Savoirs dessine ; la souris loin."""
+    pygame.init()
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (3, 500))
+
+    def dessine(st, taille=TAILLES[0], pick=None, cam=None, tab="arbre"):
+        r = Renderer(pygame.display.set_mode(taille))
+        fenetres.frame_start(r)
+        r.windows = {}
+        r.draw_hud(st)
+        r.draw_side(st, "savoirs", tech_pick=pick, ui={"tech_tab": tab, "tech_cam": cam})
+        return r, r.side_hits["tech"]
+    return dessine
+
+
+def _coupe(rc, clip):
+    x, y = max(rc[0], clip[0]), max(rc[1], clip[1])
+    return x, y, min(rc[0] + rc[2], clip[0] + clip[2]) - x, min(rc[1] + rc[3], clip[1] + clip[3]) - y
+
+
+def _touchent(a, b) -> bool:
+    return min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]) > 1 and min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]) > 5
+
+
+@pytest.fixture
+def textes(monkeypatch):
+    """Tout ce que l'ecran ecrit, sauf les noms de la toile : [(la surface, le texte, son rectangle visible)]."""
+    lot = []
+    vrai = render_arbre._ecrit
+
+    def ecrit(surf, f, s, color, x, y, w=None, droite=False, bulles=None):
+        large = vrai(surf, f, s, color, x, y, w, droite, bulles)
+        haut = (render_arbre.theme.font(f) if isinstance(f, str) else f).get_height()
+        rc = _coupe((int(x - large) if droite else int(x), int(y), large, haut), surf.get_clip())
+        if s.strip() and rc[2] > 0 and rc[3] > 0:
+            lot.append((id(surf), s, rc))
+        return large
+    monkeypatch.setattr(render_arbre, "_ecrit", ecrit)
+    return lot
+
+
+def _rien_ne_se_couvre(lot) -> None:
+    for i, (sa, a, ra) in enumerate(lot):
+        for sb, b, rb in lot[i + 1:]:
+            assert sa != sb or not _touchent(ra, rb), (a, ra, b, rb)
+
+
+@pytest.mark.parametrize("taille", TAILLES, ids=lambda t: f"{t[0]}x{t[1]}")
+def test_l_ecran_se_dessine_a_tous_les_ages(agee, pose, textes, taille):
+    r, lay = pose(agee, taille)
+    vue = arbre_lu.lire(agee, 1)
+    assert lay["arbre"] and [m.id for m in vue.metiers] == list(USAGES) == list(lay["world"]["rangs"])
+    hauts = [lay["world"]["rangs"][u][0] for u in USAGES]
+    assert hauts == sorted(hauts), "l'ordre des rangees ne change jamais"
+    parts = sorted(vue.metiers, key=lambda m: m.part)
+    assert lay["world"]["rangs"][parts[-1].id][1] >= lay["world"]["rangs"][parts[0].id][1], "ce qu'ils font beaucoup prend de la place"
+    dits = " ".join(s for _f, s, _r in textes)
+    for m in vue.metiers:
+        assert m.nom[:6] in dits and f"{round(100 * m.part)} %" in dits
+    _rien_ne_se_couvre(textes)
+
+
+@pytest.mark.parametrize("z", [1.0, 1.7, 3.0])
+def test_aucun_nom_n_en_touche_un_autre(agee, pose, z):
+    _r, lay = pose(agee)
+    po = render_arbre._pose(lay["world"], z)
+    noms = sorted(po["noms"].items())
+    for i, (n, a) in enumerate(noms):
+        for m, b in noms[i + 1:]:
+            assert not render_arbre._touche(a, b), (n, m)
+        for m, (x, y, rayon) in po["points"].items():
+            assert m == n or not render_arbre._touche(a, (x - rayon, y - rayon, 2 * rayon, 2 * rayon)), (n, m)
+    reines = [n for n, nd in lay["world"]["noeuds"].items() if nd.etat == "reine"]
+    assert sum(n in po["noms"] for n in reines) >= 0.8 * len(reines), "ce qu'un metier fait surtout se lit sans survol"
+
+
+def test_chaque_invention_se_clique_et_dit_sa_fiche(agee, pose, textes):
+    r, lay = pose(agee)
+    (vx, vy, _vw, _vh), (cx, cy, z) = lay["view"], lay["cam"]
+    points = render_arbre._pose(lay["world"], z)["points"]
+    vus = {n: (vx + x - cx * z, vy + y - cy * render_arbre.zy(z)) for n, (x, y, _r) in points.items()}
+    vus = {n: p for n, p in vus.items() if vx <= p[0] < vx + lay["view"][2] and vy <= p[1] < vy + lay["view"][3]}
+    assert len(vus) == len(points) == len(arbre_lu.lire(agee, 1).noeuds), "de loin, l'arbre entier tient dans la vue"
+    for n, p in vus.items():
+        assert render_arbre.sous(lay, *p) == n
+        assert side_hit(r.side_hits, *p) == "tview"
+    for n in list(vus)[:: max(1, len(vus) // 12)]:
+        textes.clear()
+        r, lay = pose(agee, pick=f"noeud:{n}")
+        assert any(arbre_lu.lire(agee, 1).noeuds[n].nom[:12] in s for _f, s, _r in textes)
+        _rien_ne_se_couvre(textes)
+
+
+def test_le_premier_jour_dit_quoi_faire(pose, textes):
+    pose(_partie(0))
+    dits = " ".join(s for _f, s, _r in textes)
+    assert "Aucune invention encore" in dits
+    assert "Ce qui approche" in dits or "CE QUI APPROCHE" in dits.upper()
+
+
+def test_un_savoir_d_avant_dit_ce_qui_le_donne(agee, pose, textes):
+    """Une fiche du jeu renvoie a « Poterie » : l'arbre dit les gestes qui la donnent, et rien ne s'apprend."""
+    r, _lay = pose(agee, pick="poterie")
+    dits = " ".join(s for _f, s, _r in textes)
+    assert "Poterie" in dits and "poterie cuite" in dits
+    assert not any(k.startswith(("learn", "tnode")) for k in r.side_hits["items"])
+
+
+def test_l_ancien_ecran_reste_quand_l_arbre_est_eteint(pose):
+    r, lay = pose(_partie(0, vivant=False))
+    assert not lay.get("arbre") and render_arbre.barre(_partie(0, vivant=False)) is None
+
+
+def test_personne_n_etudie_plus(agee):
+    """L'ordre « learn » (une vieille touche, un ami en ligne) : refuse, avec une phrase ; rien ne le reclame non plus."""
+    for tid in ("poterie", "semis", "feu"):
+        assert commands.apply(agee, commands.make(1, "learn", tid))["msg"]
+    assert agee.tribes[1].learning is None and not objectifs.research_idle(agee, 1)
+    assert "Il faut savoir faire : " in learning.il_faut(agee, "poterie") and "connaître" in learning.il_faut(_partie(0, vivant=False), "poterie")
+
+
+def test_l_ecran_ne_change_rien_a_la_partie(agee, pose):
+    avant = repr(agee.tribes[1].savoir)
+    for pick in (None, "noeud:1", "semis"):
+        pose(agee, pick=pick)
+    pose(agee, tab="nombres")
+    assert repr(agee.tribes[1].savoir) == avant
+
+
+class _Clock:
+    def tick(self, fps=0) -> int:
+        return 16
+
+
+def _clic(x, y):
+    return [pygame.event.Event(k, pos=(int(x), int(y)), button=1) for k in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP)]
+
+
+def test_a_la_souris_encourager_cliquer_fermer(monkeypatch, tmp_path):
+    """La vraie boucle : T ouvre l'arbre, une flamme encourage (la recliquer l'arrete), un point ouvre sa fiche, le vide la ferme."""
+    pygame.init()
+    st, taille = _partie(3), (1536, 864)
+    renderer = Renderer(pygame.display.set_mode(taille))
+    pos = {"xy": (700, 700)}
+    vu: list = []
+
+    def flamme(r, u):
+        x, y, w, h = r.side_hits["items"][f"enc:{u}"]
+        return _clic(x + w / 2, y + h / 2)
+
+    def point(r):
+        lay = r.side_hits["tech"]
+        (vx, vy, _w, _h), (cx, cy, z) = lay["view"], lay["cam"]
+        x, y, _r = render_arbre._pose(lay["world"], z)["points"][max(lay["world"]["noeuds"])]
+        return _clic(vx + x - cx * z, vy + y - cy * render_arbre.zy(z))
+
+    def fiche(r):
+        vu.append(r.side_hits["tech"].get("pick", None))
+        return []
+    pas = iter([
+        lambda r: [], lambda r: [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t, mod=0, unicode="t", scancode=0)], lambda r: [],
+        lambda r: flamme(r, "garder"), lambda r: vu.append(st.tribes[1].encourage) or [],
+        lambda r: flamme(r, "porter"), lambda r: vu.append(st.tribes[1].encourage) or [],
+        lambda r: flamme(r, "porter"), lambda r: vu.append(st.tribes[1].encourage) or [],
+        lambda r: point(r), lambda r: [], lambda r: vu.append(len(r.side_hits["items"])) or [],
+    ])
+
+    def get(*_a, **_k):
+        try:
+            ev = next(pas)(renderer) or []
+        except StopIteration:
+            return [pygame.event.Event(pygame.QUIT)]
+        for e in ev:
+            if hasattr(e, "pos"):
+                pos["xy"] = e.pos
+        return ev
+    monkeypatch.setattr(pygame.event, "get", get)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: pos["xy"])
+    monkeypatch.setattr(partie, "default_save_path", lambda: tmp_path / "kora.json")
+    app.play(renderer, _Clock(), app._start_view(st, partie_carte.first_player_band(st), *taille))
+    assert vu[:3] == ["garder", "porter", ""], vu
+
+
+def test_la_barre_du_haut_dit_la_derniere_invention(agee):
+    nd = render_arbre.barre(agee)
+    vue = arbre_lu.lire(agee, 1)
+    nees = [x for x in vue.noeuds.values() if x.quand > 0]
+    assert (nd is None) == (not nees)
+    if nd is not None:
+        bulle = render_arbre.barre_bulle(agee)
+        assert nd.nom in bulle[0][0] and any("Vos gens font surtout" in l[0] for l in bulle)
+    tech.invalidate()

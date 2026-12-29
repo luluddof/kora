@@ -280,11 +280,18 @@ def montrer(lay: dict, n: int) -> tuple:
     return clamp_cam((cx, cy, z), view, mo)
 
 
+def _fanion(surf, x: int, y: int, col) -> None:
+    """DES GENS NE FONT PLUS QUE CELA (une specialite : un geste neuf, ne pendant la partie) : l'encoche porte un fanion."""
+    pygame.draw.polygon(surf, FOND, [(x - 2, y - 9), (x + 11, y - 4), (x - 2, y + 2)])
+    pygame.draw.line(surf, col, (x, y - 7), (x, y + 2), 2)
+    pygame.draw.polygon(surf, col, [(x, y - 7), (x + 8, y - 4), (x, y)])
+
+
 def coche(lay: dict, mx: float, my: float):
     """La generation sous la souris : (l'invention, Refait), ou None."""
     view, (cx, cy, z) = lay["view"], lay["cam"]
     x, y = mx - view[0] + cx * z, my - view[1] + cy * zy(z)
-    lot = [(abs(a - x), n, g) for a, b, n, g in _pose(lay["world"], z)["coches"] if abs(a - x) <= 4 and abs(b - y) <= 8]
+    lot = [(abs(a - x), n, g) for a, b, n, g in _pose(lay["world"], z)["coches"] if (-4 <= x - a <= 10 and -16 <= y - b <= 8 if g.trait == MAITRES else abs(a - x) <= 4 and abs(b - y) <= 8)]
     return min(lot, key=lambda e: e[:2])[1:] if lot else None
 
 
@@ -505,6 +512,8 @@ def _peindre(surf, mo, po, z: float, coin) -> None:
         pygame.draw.line(surf, FOND, (x + 2, y - h), (x + 2, y + h))
         pygame.draw.line(surf, FOND, (x - 1, y - h), (x - 1, y + h))
         pygame.draw.line(surf, col, (x, y - h), (x, y + h), 2)
+        if _g.trait == MAITRES:
+            _fanion(surf, x, y - h, col)
     for nd in ordre:
         x, y, r = pos[nd.n]
         if -12 < x < sw + 12 and -12 < y < sh + 12:
@@ -609,15 +618,19 @@ def compte(vue) -> str:
     return s
 
 
-LEGENDES = (("filiere", "vive", "une façon de faire"), ("moyen", "vive", "un nouveau moyen"), ("coche", "vive", "refaite, meilleure"), ("filiere", "abandonnee", "abandonnée"), ("croise", "", "une idée prise à un autre métier"))
+MAITRES = "maitres"  # Refait.trait : une specialite (inventer.Specialite)
+LEGENDES = (("filiere", "vive", "une façon de faire"), ("moyen", "vive", "un nouveau moyen"), ("coche", "vive", "refaite, meilleure"), ("fanion", "vive", "un métier naît"), ("filiere", "abandonnee", "abandonnée"), ("croise", "", "une idée prise à un autre métier"))
 
 
-def _legende(surf, lay, ox: int, oy: int) -> None:
+def _legende(surf, lay, vue, ox: int, oy: int) -> None:
     x, y, w, h = lay["legende"]
     x, y = x - ox + 6, y - oy + 4
     f = theme.font_file("sans", 14)
     cy, bord = y + h // 2 - 3, x + w - 12
+    fanions = any(g.trait == MAITRES for nd in vue.noeuds.values() for g in nd.refaits)
     for genre, etat, mot in LEGENDES:
+        if genre == "fanion" and not fanions:
+            continue
         if x + 40 + f.size(mot)[0] > bord:
             break
         if genre == "croise":
@@ -625,8 +638,10 @@ def _legende(surf, lay, ox: int, oy: int) -> None:
         else:
             nd = arbre_lu.Noeud(0, genre, "", "", "", 0, etat, 1.0, 1, 0, 0, False, [])
             pygame.draw.line(surf, TRAIT[etat], (x, cy), (x + 22, cy), 3 if etat == "vive" else 1)
-            if genre == "coche":
+            if genre in ("coche", "fanion"):
                 pygame.draw.line(surf, C.os, (x + 11, cy - 5), (x + 11, cy + 5), 2)
+                if genre == "fanion":
+                    _fanion(surf, x + 11, cy - 3, C.os)
             else:
                 _noeud(surf, nd, x + 11, cy, 5, BAS_FOND)
         x += 28
@@ -798,9 +813,9 @@ def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict) -> None:
     mot = "Une nouvelle façon de faire" if nd.genre == "filiere" else "Un nouveau moyen pour ce que l'on fait déjà"
     if nd.refaits:
         g = nd.refaits[-1]
-        tw = _ecrit(surf, mini, f"Meilleure l'an {g.an} : ", C.cendre, 14, y + 2)
+        tw = _ecrit(surf, mini, f"Un métier naît l'an {g.an} : " if g.trait == MAITRES else f"Meilleure l'an {g.an} : ", C.cendre, 14, y + 2)
         gw = _ecrit(surf, gras, g.nom, C.os, 14 + tw, y + 2, a - 24 - tw)
-        bul.append(((14, y + 2, tw + gw, 18), [("Ses générations", C.os, "petit_gras")] + [(f"an {x.an} : {x.nom}", C.lin, "mini") for x in nd.refaits[-8:]]))
+        bul.append(((14, y + 2, tw + gw, 18), [("Ce qui l'a rendue meilleure", C.os, "petit_gras")] + [(f"an {x.an} : {x.nom}", C.lin, "mini") for x in nd.refaits[-8:]]))
         y += 20
     if y + 18 < h - 24:
         _ecrit(surf, theme.font("recit_petit"), mot, C.cendre, 14, h - 26, a - 24, bulles=bul)
@@ -911,7 +926,7 @@ def bulle(vue, n: int) -> list:
 
 
 def bulle_generation(vue, n: int, g) -> list:
-    """Une encoche : un geste refait meilleur."""
+    """Une encoche : un geste refait meilleur, ou des gens qui ne font plus que cela."""
     out = [(g.nom, C.os, "petit_gras"), (f"{vue.noeuds[n].nom}  ·  an {g.an}", C.cendre, "mini"), (g.dit[:1].upper() + g.dit[1:], C.lin, "mini")]
     if g.effet:
         out.append((",  ".join(_pct(*e) for e in g.effet), C.bon, "mini"))
@@ -978,7 +993,7 @@ def _page(r, state, lay, vue, pick) -> dict:
         pygame.draw.rect(surf, C.bois, (gx - bx, gy - by, gw + vw + lay["droite"][2], gh), 1)
         for x in (vx - bx - 1, vx - bx + vw):
             pygame.draw.line(surf, C.bois, (x, vy - by), (x, vy - by + vh))
-        _legende(surf, lay, bx, by)
+        _legende(surf, lay, vue, bx, by)
         px, py, pw, ph = lay["detail"]
         bas = _bas(r, state, vue, pick, (pw, ph))
         surf.blit(bas["surf"], (px - bx, py - by))
