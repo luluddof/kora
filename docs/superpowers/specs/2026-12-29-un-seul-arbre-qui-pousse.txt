@@ -338,3 +338,7 @@ LE NEUVIEME JOUEUR NEUF (la nuit du 29 au 30 ; une partie neuve de l'an 1 a l'an
   LAISSE : « Encourager la chasse » pour mener a l'ecriture (vrai, par le partage compte du gibier, mais etrange) ; « ailleurs, on fait mieux : +8, surtout X » dont la fiche dit « a peine mieux » ;
     le cuir promis a +3 % de defense, arrive a 0 ; la valeur du salage change d'une fiche a l'autre ; une annonce et sa ligne verte emploient deux noms ; « l'idee peut venir d'un voisin » ne dit
     pas comment la prendre ; des noms datent (« Pirogue de peche de l'an 2 ») ; d'un peuple a l'autre, les noms different plus que les effets.
+  L'ALLURE N'A PAS CHANGE (trois mondes neufs, vingt ans, 34f92f6) : 24, 22 et 24 savoirs au milieu des peuples (avant : 22, 22 et 22) ; 4 339, 4 476 et 4 855 personnes (avant : 4 160, 4 374
+    et 4 863). Le peuple le plus savant : 43, 39 et 49 savoirs (avant : 50, 43 et 33).
+  UNE PARTIE ROUVERTE OUBLIAIT POURQUOI UNE CHOSE AVAIT ETE LAISSEE (un essai l'a vu, pas le joueur : Facon.laisse manquait a la sauvegarde). Corrige a la cause : la liste des champs sauves se
+    deduit de l'objet (inventer._tous).

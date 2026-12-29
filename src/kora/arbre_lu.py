@@ -673,7 +673,7 @@ def recule_par(state, tribe_id: int, e) -> str:
     a, groupes = ancien(state, tribe_id, e.marque), arbre.groupes(s, e.marque)
     k = min((k for k, b in enumerate(a.besoins) if not b[1]), key=lambda k: (a.besoins[k][2], k), default=0)
     if k >= len(groupes):
-        return f"ce compte-là a baissé : {_minuscule(a.besoins[k][0])}"
+        return f"il y en a moins qu'avant : {_minuscule(a.besoins[k][0])}"
     el = arbre.elan_de(s)
     l = max(groupes[k], key=lambda x: (arbre.ou_en_est(s, e.marque, x, el), x))
     c, date = arbre.contexte(state, tribe), arbre.date_de(state)
