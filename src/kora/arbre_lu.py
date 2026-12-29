@@ -320,8 +320,12 @@ def _horizon(state, tribe, combien: int) -> list:
     return [h for _v, _l, h in out[:combien]]
 
 
+MIEUX = 0.05  # l'avance d'un voisin dans un metier (en progres), a partir de laquelle on le dit
+
+
 def ailleurs(state, tribe_id: int, combien: int = 4) -> list:
-    """CE QUE FONT LES AUTRES : [(peuple, metier, leur facon, la votre, %)] : ou un peuple connu est le plus en avance sur vous."""
+    """CE QUE FONT LES AUTRES : [(peuple, metier, leur facon, la votre, ce que ca change, chez eux, chez vous)] : ou un peuple connu
+    est le plus en avance sur vous. Les nombres sont ceux de la colonne de droite des arbres (« force au combat », « +69 % », « +22 % »)."""
     tribe = state.tribes.get(tribe_id)
     if tribe is None or tribe.savoir is None:
         return []
@@ -331,10 +335,14 @@ def ailleurs(state, tribe_id: int, combien: int = 4) -> list:
         if o is None or o.savoir is None or not o.savoir.rend:
             continue
         for u in USAGES:
-            a, b = tribe.savoir.rend.get(u, 0.0), o.savoir.rend.get(u, 0.0)
-            x, y = iv.reine(o.savoir, u), iv.reine(tribe.savoir, u)
-            if a > 0 and b > 1.15 * a and x is not None and y is not None and iv.plat(x.chaine) != iv.plat(y.chaine):
-                out.append((-(b / a), o.name, USAGES[u].nom, noms.technique(x, o.savoir), noms.technique(y, tribe.savoir), round(100 * (b / a - 1))))
+            x, y, la, ici = iv.reine(o.savoir, u), iv.reine(tribe.savoir, u), arbre.progres(o.savoir, u), arbre.progres(tribe.savoir, u)
+            # Mieux DANS LE JEU (ce que vous saviez deja d'une vieille partie compte aussi), et autrement que vous.
+            if x is None or y is None or la < ici + MIEUX or iv.plat(x.chaine) == iv.plat(y.chaine):
+                continue
+            eux, nous = noms.technique(x, o.savoir), noms.technique(y, tribe.savoir)
+            (mot, val), (_mot, val_nous) = effet_en_deux(_effet_jeu(u, la)), effet_en_deux(_effet_jeu(u, ici))
+            if eux != nous and val != val_nous:
+                out.append((ici - la, o.name, USAGES[u].nom, eux, nous, a_eux(mot), val, val_nous))
     out.sort()
     vus, lot = set(), []
     for _v, *rang in out:

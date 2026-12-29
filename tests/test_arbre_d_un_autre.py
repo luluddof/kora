@@ -56,6 +56,20 @@ def test_ce_qui_distingue_un_peuple_de_vous(monde):
     assert not arbre_lu.connu(st, 1, 1)
 
 
+def test_ailleurs_on_fait_mieux_avec_les_nombres_du_jeu(monde):
+    """« +171 % » a cote de « +21 attachement des clans » : ce qu'un voisin fait mieux se dit avec les nombres que montrent les arbres."""
+    st, _lui, _inconnu = monde
+    vues = {t.name: arbre_lu.lire(st, t.id) for t in st.tribes.values() if t.savoir is not None}
+    trouve = 0
+    for moi in [t.id for t in st.tribes.values() if t.savoir is not None and diplo.contacts_of(st, t.id)]:
+        for qui, metier, eux, nous, mot, val, val_nous in arbre_lu.ailleurs(st, moi, 14):
+            la, ici = (next(m for m in v.metiers if m.nom == metier) for v in (vues[qui], arbre_lu.lire(st, moi)))
+            assert la.effet == f"{mot.replace('chez eux', 'chez vous').replace('leurs', 'vos').replace('leur ', 'votre ')} {val}" and ici.effet.endswith(val_nous)
+            assert val != val_nous and eux and nous and la.progres > ici.progres, "mieux dans le jeu, pas seulement au travail"
+            trouve += 1
+    assert trouve
+
+
 def test_leurs_armes_se_disent_toujours_si_elles_different(monde, monkeypatch):
     st, lui, _inconnu = monde
     armes = arbre_lu.Ecart("frapper", "Les armes", "Arc", "Javelot", "a", "b", 1, "", "", "", 0.1)

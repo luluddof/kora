@@ -915,12 +915,16 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     if not autres:
         mot = "Aucun peuple que vous connaissez ne fait mieux que vous." if diplo.contacts_of(state, me) else "Vous ne connaissez encore aucun autre peuple."
         _ecrit(surf, mini, mot, C.cendre, x, 34, w - x - 14, bulles=out["bulles"])
-    for i, (qui, metier, eux, nous, pct) in enumerate(autres):
-        y = 30 + i * 44
-        pw = _ecrit(surf, gras, f"+{pct} %", C.alerte, w - 14, y, droite=True)
-        _ecrit(surf, gras, f"{metier}, chez les {qui}", C.os, x, y, w - x - 24 - pw, bulles=out["bulles"])
-        ew = _ecrit(surf, mini, eux, C.lin, x, y + 18, (w - x - 14) * 0.56, bulles=out["bulles"])
-        _ecrit(surf, mini, f"vous : {nous}", C.cendre, x + ew + 14, y + 18, w - x - 28 - ew, bulles=out["bulles"])
+    for i, (qui, metier, eux, nous, mot, val, val_nous) in enumerate(autres):
+        y, titre = 30 + i * 44, f"{metier}, chez les {qui}"
+        pw = 0
+        if gras.size(titre)[0] + gras.size(val)[0] + mini.size(mot)[0] + 40 <= w - x:
+            pw = _ecrit(surf, mini, mot, C.lin, w - 14, y, droite=True) + 6
+        pw += _ecrit(surf, gras, val, C.alerte, w - 14 - pw, y, droite=True)
+        _ecrit(surf, gras, titre, C.os, x, y, w - x - 24 - pw, bulles=out["bulles"])
+        nw = _ecrit(surf, mini, f"vous : {val_nous or 'rien'}", C.cendre, w - 14, y + 18, droite=True) + 14
+        ew = _ecrit(surf, mini, eux, C.lin, x, y + 18, (w - x - 14 - nw) * 0.56, bulles=out["bulles"])
+        _ecrit(surf, mini, f"vous : {nous}", C.cendre, x + ew + 14, y + 18, w - x - 28 - ew - nw, bulles=out["bulles"])
 
 
 def _contraste(surf, state, vue, de: int, w: int, h: int, out: dict) -> None:
@@ -1094,7 +1098,7 @@ def bulle(vue, n: int) -> list:
     etat = MOT_ETAT[nd.etat] + (f", {round(100 * nd.part)} % du métier" if nd.etat != "abandonnee" else f" l'an {int(nd.fin)}" if nd.fin else "")
     out = [(nd.nom, C.os, "petit_gras"), (f"{metier}  ·  {ne}  ·  {etat}", C.cendre, "mini"), (nd.dit[:1].upper() + nd.dit[1:], C.lin, "mini")]
     if nd.effet:
-        out.append((",  ".join(_pct(*e) for e in nd.effet), C.bon, "mini"))
+        out.append((",  ".join(_pct(*e) for e in nd.effet) + ", par rapport à avant", C.bon, "mini"))
     if nd.vient in vue.noeuds:
         s = vue.noeuds[nd.vient]
         out.append((f"Prend à un autre métier : {s.nom} ({_petit(next(m.nom for m in vue.metiers if m.id == s.metier))})", C.savoir, "mini"))
@@ -1107,7 +1111,7 @@ def bulle_generation(vue, n: int, g) -> list:
     """Une encoche : un geste refait meilleur, ou des gens qui ne font plus que cela."""
     out = [(g.nom, C.os, "petit_gras"), (f"{vue.noeuds[n].nom}  ·  an {g.an}", C.cendre, "mini"), (g.dit[:1].upper() + g.dit[1:], C.lin, "mini")]
     if g.effet:
-        out.append((",  ".join(_pct(*e) for e in g.effet), C.bon, "mini"))
+        out.append((",  ".join(_pct(*e) for e in g.effet) + ", par rapport à avant", C.bon, "mini"))
     if g.copie:
         out.append(("Apprise d'un voisin", C.froid, "mini"))
     return out
