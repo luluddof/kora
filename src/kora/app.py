@@ -32,7 +32,7 @@ import pygame
 
 from src.kora.cadence import Cadence
 
-from src.kora import cloche, decisions, music, net, partie, partie_carte, planets, reel, render_gens, render_menu, session, tech, theme
+from src.kora import arbre, cloche, decisions, music, net, partie, partie_carte, planets, reel, render_gens, render_menu, session, tech, theme
 from src.kora.globe import dist_from_zoom, look_at_hex
 from src.kora.layout import focus_zoom_for, max_zoom_for, min_zoom_for
 from src.kora.persist import (
@@ -149,6 +149,8 @@ def _continue_boot(worlds, sw: int, sh: int, path=None, say=None):
         return None
     state, view = loaded
     state.clock.paused = True
+    if not arbre.allume(state):
+        arbre.allumer(state)  # une partie d'avant : son arbre part de ce que chacun sait deja
     boot = _start_view(state, partie_carte.refresh_selection(state, view.get("selected")), sw, sh)
     return boot, view.get("map_mode") or partie.DEFAULT_MAP_MODE
 
@@ -167,6 +169,8 @@ def _new_boot(worlds, setup: dict | None, sw: int, sh: int, say=None):
     # Chaque partie tire son monde (les savoirs tires, draws.py).
     setup = dict(setup or {})
     setup.setdefault("seed", _fresh_seed())
+    # L'ESSAI (branche essai/universel) : l'arbre qui pousse a la place de la recherche.
+    setup.setdefault("vivant", True)
     # La planete choisie au menu, ou une au hasard (planets.py).
     pid = planets.choose(setup.get("planet"), random.Random(setup["seed"]))
     say("La planète se prépare...", 0.1)

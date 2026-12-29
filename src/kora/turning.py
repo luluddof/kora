@@ -161,6 +161,8 @@ def monthly_steps(state):
     """monthly en morceaux (systems.run_steps) : un peuple a la fois
     (2026-12-02, l'an 48 : 15 ms d'une traite). Les gains se comptent tous
     avant d'etre donnes, comme d'une traite."""
+    if systems.fn("arbre.allume")(state):
+        return  # un tournant vient des mains du peuple (arbre.marquer)
     alive = _living(state)
     turns = tech.turnings()
     gains: list = []

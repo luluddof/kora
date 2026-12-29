@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, NamedTuple, Optional
 
+from src.kora import inventer
+
 
 class Terrain(Enum):
     PLAINE = "plaine"
@@ -248,6 +250,13 @@ class Tribe:
     learning: Optional[str] = None
     progress: dict[str, float] = field(default_factory=dict)
     practice: dict[str, int] = field(default_factory=dict)
+    # L'ARBRE QUI POUSSE (arbre.py) : ce que ce peuple a invente (jamais modifie
+    # sur place : remplace, la copie du pas partage l'ancien) ; ce que donne sa
+    # terre {marque: la derniere semaine ou on l'a vue} ; le metier que son
+    # chef encourage ("" : aucun).
+    savoir: Any = field(default=None, metadata={"encode": inventer.en_json, "decode": inventer.de_json, "copy": lambda v: v})
+    terre: dict[str, int] = field(default_factory=dict)
+    encourage: str = ""
     # Peuple (voir peoples.py) : culture, couleur, petit peuple, peuple
     # d'origine (secession), annee de naissance du peuple.
     culture: str = ""

@@ -1,0 +1,592 @@
+"""L'ARBRE QUI POUSSE, dans la partie (2026-12-29) : il REMPLACE la recherche.
+
+inventer.py sait inventer ; ici on lui dit la situation VRAIE d'un peuple, et on rend au jeu ce que ses inventions changent :
+
+  direction_de   ce que font les gens : chasse, champs, metiers, soldats, guerres, routes, chantiers (la DIRECTION que prend un peuple)
+  pays_de        ce que donne sa terre (Tribe.terre, note chaque semaine par learning.update_practice_steps) et ce que l'echange apporte
+  semaine_steps  toutes les deux semaines, un peuple pratique, essaie, copie ses voisins, oublie
+  marquer        LES MARQUES : les anciens savoirs (tech.TECHS) ne s'etudient plus ; un peuple en porte la marque quand ses mains savent le faire
+                 (la poterie : on cuit l'argile) ET que la vie l'a permis (tech.Cond). Les batiments, les metiers, les evenements les lisent.
+  effets         ce que rend chaque metier change les nombres du jeu (tech.bonuses), sans palier
+
+Personne ne choisit une technique : on change la situation (s'installer, commercer, se battre), ou l'on encourage UN metier (Tribe.encourage).
+Allume par state.research["vivant"] (le menu ; une vieille partie au chargement) ; eteint, la recherche d'avant tourne (les essais).
+Module de simulation : jamais pygame, jamais state.viewer ; le hasard vient de la graine, du peuple et de la semaine.
+"""
+from __future__ import annotations
+
+import math
+import random
+from dataclasses import replace
+
+from src.kora import chiefs, diplo, goods, guerre, learning, tech, turning, villages
+from src.kora import inventer as iv
+from src.kora.gamestate import is_human, note
+from src.kora.gestes import GESTES, SOURCES, USAGES
+from src.kora.log import LogKind
+from src.kora.places import site_of
+
+PAS = 2  # semaines entre deux pas d'un peuple
+AN = 52 // PAS
+MEMOIRE = 52  # semaines ou l'on se sert encore de ce qu'une terre donnait
+ENCOURAGE = 1.7  # ce que vaut un metier encourage (les autres y perdent d'autant : les mains sont les memes)
+HABITUDE = 0.10  # combien vite les habitudes suivent la vie
+
+
+def allume(state) -> bool:
+    return bool((getattr(state, "research", None) or {}).get("vivant"))
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# LA TERRE
+# ----------------------------------------------------------------------------------------------------------------------
+
+DONNE = {
+    "plaine": ("herbe", "gibier", "terre", "vent", "eau"), "vallee": ("eau", "eau_vive", "rive", "terre", "herbe", "bois", "gibier"),
+    "steppe": ("herbe", "gibier", "vent", "terre"), "savane": ("herbe", "gibier", "terre", "vent"), "foret": ("bois", "gibier", "eau", "terre"),
+    "jungle": ("bois", "gibier", "eau", "terre"), "colline": ("bois", "gibier", "eau_vive", "eau", "herbe", "fer", "roche_noire"),
+    "montagne": ("eau_vive", "eau", "vent", "gibier", "fer"), "cote": ("rive", "vent", "eau", "sable", "sel"), "desert": ("sable", "vent"),
+    "toundra": ("gibier", "vent", "eau"), "marais": ("eau", "rive", "herbe", "bois", "terre", "fer"),
+}
+RESSOURCE = {k: (k,) for k in ("argile", "chevres", "aurochs", "chevaux", "rennes", "sel", "ocre", "cuivre", "etain", "silex", "obsidienne", "bois")}
+RESSOURCE.update(poisson=("rive",), cereales=("terre", "herbe"), racines=("terre",))
+
+
+def vu(tribe, terrains, ressources, tick: int) -> None:
+    """Cette semaine, ce peuple a vecu sur ces sols, pres de ces ressources."""
+    for t in terrains:
+        for m in DONNE.get(t.value, ()):
+            tribe.terre[m] = tick
+    for r in ressources:
+        for m in RESSOURCE.get(r, ()):
+            tribe.terre[m] = tick
+
+
+def pays_de(state, tribe) -> frozenset:
+    return frozenset(m for m, t in tribe.terre.items() if state.tick_count - t <= MEMOIRE)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# LA DIRECTION : ce que font les gens
+# ----------------------------------------------------------------------------------------------------------------------
+
+# Ce que tout peuple fait un peu, quoi qu'il arrive (part des mains).
+FOND = {"chasser": 0.02, "pecher": 0.0, "cultiver": 0.01, "elever": 0.01, "garder": 0.05, "vetir": 0.055, "batir": 0.035, "porter": 0.03, "frapper": 0.03,
+        "proteger": 0.02, "echanger": 0.015, "retenir": 0.03, "accorder": 0.03, "croire": 0.04}
+METIER = {"potiers": "garder", "sauniers": "garder", "tisserands": "vetir", "pelletiers": "vetir", "tailleurs": "batir", "pecheurs": "pecher", "calculateurs": "retenir",
+          "mineurs": "echanger", "bucherons": "batir", "teinturiers": "croire", "obsidiennes": "echanger", "ambriers": "croire", "fondeurs": "frapper"}
+QUETE = 0.62  # la part de la vie que prend la nourriture (le reste : FOND, et ce que la partie demande)
+
+
+def situation(state, tribe) -> list:
+    """CE QUI POUSSE CE PEUPLE : [(usage, part des mains, pourquoi)], du vecu de la partie."""
+    out = []
+    bandes = [b for b in state.bands.values() if b.tribe_id == tribe.id and b.population > 0]
+    gens = max(1, sum(b.population for b in bandes))
+    pays = pays_de(state, tribe)
+    chasse = cueille = champs = soldats = 0
+    metiers: dict = {}
+    en_marche = chantier = 0
+    for b in bandes:
+        o = villages.occupations(state, b)
+        chasse, cueille, champs, soldats = chasse + o["chasse"], cueille + o["cueillette"], champs + o["champs"], soldats + o["soldats"]
+        for cid, n in o["metiers"].items():
+            metiers[cid] = metiers.get(cid, 0) + n
+        if b.village:
+            site = site_of(state, b)
+            if site is not None and (site.data.build or site.data.queue):
+                chantier += b.population
+        elif b.kind != "armee":
+            en_marche += b.population
+    actifs = max(1, chasse + cueille + champs + soldats + sum(metiers.values()))
+    betes = sum(1 for m in ("aurochs", "chevres", "chevaux", "rennes") if m in pays)
+    eau = 0.30 if "rive" in pays and "poisson" in _pres(tribe) else 0.16 if "rive" in pays else 0.0
+    troupeau = min(0.45, 0.08 * betes + 0.10 * ("herbe" in pays and "bois" not in pays) + 0.10 * tribe.troupeau)
+    dehors = QUETE * (chasse + cueille) / actifs
+    out.append(("chasser", dehors * (1.0 - eau) * (1.0 - troupeau), "la chasse et la cueillette vous nourrissent"))
+    out.append(("pecher", dehors * eau, "vos gens vivent près de l'eau"))
+    out.append(("elever", dehors * (1.0 - eau) * troupeau, "les troupeaux paissent près de vous"))
+    if "terre" in pays:
+        out.append(("cultiver", QUETE * champs / actifs + (0.05 if "cereales" in _pres(tribe) else 0.02), "vos champs" if champs else "des graines sauvages poussent ici"))
+    for cid, n in sorted(metiers.items()):
+        out.append((METIER.get(cid, "echanger"), 0.9 * n / actifs, f"vos {goods.CRAFTS[cid].name.lower()}" if cid in goods.CRAFTS else "vos métiers"))
+    guerres = guerre.wars_of(state, tribe.id)
+    if soldats:
+        out.append(("frapper", 0.7 * soldats / actifs, "vos guerriers sont partis"))
+    if guerres:
+        out.append(("frapper", 0.12, "vous êtes en guerre"))
+        out.append(("proteger", 0.09, "vous êtes en guerre"))
+    routes = len(goods.routes_of(state, tribe.id))
+    if routes:
+        out.append(("echanger", min(0.20, 0.05 * routes), f"{routes} route{'s' if routes > 1 else ''} d'échange"))
+        out.append(("porter", min(0.14, 0.035 * routes), f"{routes} route{'s' if routes > 1 else ''} d'échange"))
+    out.append(("porter", 0.06 * en_marche / gens, "vos bandes marchent"))
+    out.append(("proteger", 0.03 * (1.0 - en_marche / gens), "un village ne fuit pas"))
+    out.append(("garder", 0.06 * (1.0 - en_marche / gens), "un village a des réserves"))
+    if chantier:
+        out.append(("batir", 0.12 * chantier / gens, "un chantier"))
+    if tribe.prestige > 0:
+        out.append(("croire", min(0.09, 0.0012 * tribe.prestige), "votre prestige et vos rites"))
+    out.append(("accorder", min(0.10, 0.02 * math.log2(1.0 + gens / 60.0)), "il faut s'entendre à si nombreux"))
+    out.append(("retenir", min(0.08, 0.012 * math.log2(1.0 + gens / 60.0)), "il y a plus à se rappeler"))
+    return [x for x in out if x[1] > 0.0005]
+
+
+def _pres(tribe) -> set:
+    return {k[4:] for k in tribe.practice if k.startswith("res:")}
+
+
+def direction_de(state, tribe) -> dict:
+    """{usage: la part des mains} ; ce que la vie demande maintenant (les habitudes suivent : HABITUDE)."""
+    d = dict(FOND)
+    if "rive" in pays_de(state, tribe):
+        d["pecher"] = 0.02
+    for u, x, _pourquoi in situation(state, tribe):
+        d[u] += x
+    if tribe.encourage in d and d[tribe.encourage] > 0:
+        d[tribe.encourage] = d[tribe.encourage] * ENCOURAGE + 0.02
+    t = sum(d.values())
+    return {u: d[u] / t for u in USAGES}
+
+
+def gens_de(state, tid: int) -> int:
+    return sum(b.population for b in state.bands.values() if b.tribe_id == tid and b.population > 0)
+
+
+def voisins_de(state, tribe) -> tuple:
+    """De qui l'on peut copier : ceux avec qui l'on commerce d'abord, puis ceux que l'on cotoie."""
+    routes = set()
+    for r in goods.routes_of(state, tribe.id):
+        routes.update((r.exporter, r.importer))
+    lot = []
+    for t in sorted(set(diplo.contacts_of(state, tribe.id)) | routes):
+        autre = state.tribes.get(t)
+        if t == tribe.id or autre is None or autre.savoir is None:
+            continue
+        pres = t in state.diplo.neighbors.get(tribe.id, ())
+        f = 0.35 if t in routes else 0.25 if pres and diplo.allied(state, tribe.id, t) else 0.15 if pres else 0.0
+        if f:
+            lot.append((f, t))
+    lot.sort(key=lambda x: (-x[0], x[1]))
+    return tuple((state.tribes[t].savoir, f) for f, t in lot[:4])
+
+
+def contexte(state, tribe, direction: dict | None = None, voisins: bool = False) -> iv.Contexte:
+    pays = pays_de(state, tribe)
+    s = tribe.savoir
+    d = direction or (s.direction if s is not None and s.direction else direction_de(state, tribe))
+    g = max(20, gens_de(state, tribe.id))
+    return iv.Contexte(g, d, pays, iv.matieres_de(pays), voisins_de(state, tribe) if voisins else (), iv.vie_de(d, g))
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# LES MARQUES : ce que les anciens savoirs veulent dire, en gestes
+# ----------------------------------------------------------------------------------------------------------------------
+
+# id -> (les gestes : « a|b+c » = (a ou b) et c ; la maitrise qu'il faut ; le metier et la chaine que l'on recoit quand un autre l'apporte).
+MARQUES = {
+    "epieu": ("lancer|emmancher", 0.7, "chasser", "*main tailler emmancher"),
+    "cueillette": ("tresser|panier", 0.7, "garder", "*main tresser panier"),
+    "fumage": ("secher", 0.7, "garder", "*feu secher"),
+    "peche": ("tailler|nouer|radeau", 0.7, "pecher", "*main tailler emmancher"),
+    "peaux": ("ecorcher|coudre", 0.8, "vetir", "*main ecorcher coudre"),
+    "huttes": ("tente|pieux|terre_crue", 0.7, "batir", "*main ecorcher tente"),
+    "rites": ("chanter|garder_feu|peindre|festoyer|dresser", 0.8, "croire", "*voix chanter"),
+    "palabres": ("jurer|festoyer|chanter|donner_betes", 0.8, "accorder", "*voix jurer"),
+    "arc": ("plier", 0.6, "chasser", "*main tailler plier"),
+    "troupeau": ("parquer|apprivoiser|suivre|affourager", 1.2, "elever", "*gibier suivre apprivoiser"),
+    "salaison": ("saler", 0.6, "garder", "*feu secher saler"),
+    "pirogue": ("coque|radeau|coracle", 0.6, "porter", "*bras radeau coque"),
+    "portage": ("trainer|bater|coudre", 0.9, "porter", "*bras trainer"),
+    "reperes": ("marquer|feux|guetter_ciel|reciter", 0.9, "retenir", "*main marquer"),
+    "conte": ("reciter|peindre", 1.0, "retenir", "*voix reciter"),
+    "mariages": ("donner_betes|jurer|festoyer", 1.1, "accorder", "*voix jurer"),
+    "guetteurs": ("feux|monter|guetter_ciel|marquer", 1.0, "retenir", "*feu feux"),
+    "semis": ("semer", 0.7, "cultiver", "*sol semer"),
+    "poterie": ("cuire", 0.6, "garder", "*main modeler cuire"),
+    "filets": ("nouer", 0.6, "pecher", "*main tresser nouer"),
+    "chiens": ("apprivoiser|suivre", 0.9, "elever", "*gibier suivre apprivoiser"),
+    "campement": ("pieux|terre_crue|tente|dresser", 1.2, "batir", "*bras pieux"),
+    "chefferie": ("ranger|part_due|tirer_sort", 0.6, "accorder", "*voix jurer ranger"),
+    "confederation": ("ranger|tirer_sort|jurer", 1.4, "accorder", "*voix jurer tirer_sort"),
+    "palissade": ("pieux", 0.6, "proteger", "*bras pieux"),
+    "champs": ("labourer|trier|fumer_terre|arroser|reposer|bruler_champ", 0.6, "cultiver", "*sol semer trier"),
+    "chevres": ("parquer|apprivoiser|affourager|choisir", 0.8, "elever", "*gibier suivre parquer"),
+    "greniers": ("engranger", 0.6, "garder", "*bras pieux engranger"),
+    "maisons": ("terre_crue|charpente|briques|ajuster", 0.8, "batir", "*main terre_crue"),
+    "ancetres": ("dresser|rassembler|chanter|garder_feu", 1.3, "croire", "*voix chanter"),
+    "echanges": ("bater|radeau|coque|trainer|jurer", 1.2, "echanger", "*voix jurer"),
+    "messagers": ("jurer|marquer|monter|cordelettes", 1.1, "accorder", "*voix jurer"),
+    "haches": ("polir|aiguiser", 0.7, "batir", "*main tailler polir"),
+    "jachere": ("reposer|fumer_terre", 0.7, "cultiver", "*sol semer reposer"),
+    "bovins": ("atteler|parquer|choisir|affourager", 0.9, "elever", "*gibier suivre parquer"),
+    "tissage": ("tisser|fouler", 0.6, "vetir", "*main tresser tisser"),
+    "freres": ("jurer|rassembler|part_due", 1.2, "accorder", "*voix jurer"),
+    "megalithes": ("dresser", 0.8, "croire", "*bras dresser"),
+    "routes": ("bater|rouler|aplanir|greer|coque", 0.7, "porter", "*gibier suivre apprivoiser bater"),
+    "comptage": ("marquer|compter|cordelettes", 0.7, "retenir", "*main marquer"),
+    "nombres": ("compter|sceller|cordelettes", 0.7, "retenir", "*main marquer compter"),
+    "valeurs": ("peser|compter|sceller", 0.9, "echanger", "*main marquer compter"),
+    "argent_pese": ("peser", 0.6, "echanger", "*main marteler peser"),
+    "peages": ("part_due|peser", 0.8, "accorder", "*voix jurer part_due"),
+    "torches": ("brandon|feux", 0.6, "frapper", "*feu brandon"),
+    "enceintes": ("fosse|ajuster|briques", 1.2, "proteger", "*bras fosse"),
+    "siege": ("contrepoids|treuil|lever", 0.7, "frapper", "*bras lever"),
+    "araire": ("labourer+atteler", 0.7, "cultiver", "*sol semer labourer"),
+    "festins": ("festoyer|cailler", 0.8, "croire", "*feu secher festoyer"),
+    "lait": ("cailler", 0.6, "garder", "*gibier suivre parquer cailler"),
+    "grand_chef": ("ranger", 1.2, "accorder", "*voix jurer ranger"),
+    "otages": ("jurer|donner_betes", 1.3, "accorder", "*voix jurer"),
+    "biens_prestige": ("marteler|teindre|peindre|polir|fondre", 0.8, "croire", "*main peindre"),
+    "clan": ("jurer|chanter|festoyer|donner_betes", 0.9, "accorder", "*voix jurer"),
+    "sedentarite": ("semer|secher|enfouir|engranger|parquer+pieux|terre_crue|tente|fosse", 0.8, "batir", "*bras pieux"),
+    "domestication": ("suivre|apprivoiser|parquer", 0.9, "elever", "*gibier suivre apprivoiser"),
+    "terre_ancetres": ("chanter|dresser|rassembler|garder_feu", 1.0, "croire", "*voix chanter"),
+    "cite": ("part_due|ranger|loi|tirer_sort+terre_crue|briques|charpente|ajuster", 1.0, "accorder", "*voix jurer part_due"),
+    "steppe": ("monter|atteler|bater|cailler|fouler", 0.8, "elever", "*gibier suivre apprivoiser monter"),
+    "fonte": ("fondre", 0.5, "frapper", "*feu charbon fondre"),
+    "roue": ("rouler", 0.6, "porter", "*bras trainer rouler"),
+    "bronze": ("allier", 0.5, "frapper", "*feu charbon fondre allier"),
+    "etain": ("allier", 1.0, "echanger", ""),
+    "canaux": ("rigole|barrer", 0.8, "cultiver", ""),
+    "briques": ("briques", 0.6, "batir", "*main terre_crue briques"),
+    "temple": ("rassembler|dresser|ajuster", 1.0, "croire", "*bras dresser rassembler"),
+    "sceaux": ("sceller|ecrire", 0.6, "retenir", "*main modeler sceller"),
+    "grenier_temple": ("engranger+part_due|festoyer|rassembler", 0.9, "garder", ""),
+    "palais": ("part_due|loi+ajuster|briques|charpente", 1.0, "accorder", ""),
+    "chariots": ("rouler+atteler", 0.6, "porter", "*bras trainer rouler"),
+    "transhumance": ("affourager|choisir|suivre", 1.6, "elever", "*gibier suivre"),
+    "feutre": ("fouler", 0.6, "vetir", "*main fouler"),
+    "char": ("rouler+atteler|monter", 1.0, "frapper", ""),
+    "arc_composite": ("lamer", 0.6, "frapper", "*main tailler plier lamer"),
+    "horde": ("monter+ranger", 1.0, "frapper", ""),
+    "don": ("jurer|donner_betes|festoyer|marquer", 1.0, "echanger", "*voix jurer"),
+    "propulseur": ("propulser", 0.6, "chasser", "*main tailler lancer propulser"),
+    "brulis": ("bruler_champ", 0.6, "cultiver", "*sol semer bruler_champ"),
+    "peintures": ("peindre", 0.6, "croire", "*main peindre"),
+    "rabattages": ("suivre|jurer|ranger", 1.3, "chasser", ""),
+    "chamanes": ("chanter|reciter|guetter_ciel", 1.1, "croire", "*voix chanter"),
+    "deesse": ("chanter|modeler|dresser|rassembler", 1.1, "croire", "*voix chanter"),
+    "irrigation": ("arroser", 0.6, "cultiver", ""),
+    "jetons": ("compter|sceller+modeler|cuire", 0.8, "retenir", ""),
+    "cheval": ("monter", 0.6, "elever", "*gibier suivre apprivoiser monter"),
+    "cuivre": ("marteler|fondre", 0.6, "frapper", "*main marteler"),
+    "fromage": ("cailler", 1.4, "garder", ""),
+    "kourganes": ("fosse|dresser", 1.2, "croire", "*bras fosse"),
+    "dolmens": ("dresser|ajuster", 1.0, "croire", "*bras dresser"),
+    "calendrier_soleil": ("guetter_ciel+dresser", 0.8, "retenir", "*ciel guetter_ciel"),
+    "calendrier_lune": ("guetter_ciel+marquer|compter|cordelettes", 0.8, "retenir", "*ciel guetter_ciel"),
+}
+assert set(MARQUES) == set(tech.TECHS) - set(tech.START_KNOWLEDGE)
+_GROUPES = {k: tuple(tuple(g.split("|")) for g in m[0].split("+")) for k, m in MARQUES.items()}
+assert all(l in GESTES for gs in _GROUPES.values() for g in gs for l in g)
+
+
+def sait_faire(s: iv.Savoir, tid: str) -> bool:
+    besoin = MARQUES[tid][1]
+    return all(any(s.maitrise.get(l, 0.0) >= besoin for l in g) for g in _GROUPES[tid])
+
+
+def _penche(s: iv.Savoir, tid: str, vie: dict) -> bool:
+    """Deux facons de croire ou d'enterrer ses morts : celle qui va a la vie que l'on mene."""
+    bouge = vie.get("mobile", 0.0) + 0.5 * vie.get("guerre", 0.0)
+    return {"chamanes": bouge > 0, "deesse": bouge <= 0, "kourganes": bouge > 0, "dolmens": bouge <= 0, "steppe": bouge > 0.1, "cite": bouge < 0.3}.get(tid, True)
+
+
+def marquer(state, tribe, s: iv.Savoir, vie: dict) -> list:
+    """Les marques gagnees aujourd'hui (rend leurs ids)."""
+    out = []
+    for tid, t in tech.TECHS.items():
+        if tid in tribe.knowledge or tid not in MARQUES or not sait_faire(s, tid) or tech.closed(tribe, t) or not _penche(s, tid, vie):
+            continue
+        if t.group and any(o.group == t.group and o.id in tribe.knowledge for o in tech.TECHS.values()):
+            continue
+        if not learning.conditions_met(state, tribe, t):
+            continue
+        s.semes.append(tid)  # elle vient de ses mains : rien a recevoir
+        tech.grant(tribe, tid)
+        tech.invalidate()
+        if t.turning:
+            turning.on_adopted(state, tribe, tid)
+        out.append(tid)
+    return out
+
+
+def semer(s: iv.Savoir, c: iv.Contexte, tid: str, date: int, maitrise: float = 1.6) -> None:
+    """Un savoir venu d'ailleurs (une vieille partie, un peuple absorbe, un cadeau) entre dans les mains de ceux dont c'est le metier."""
+    s.semes.append(tid)
+    if tid not in MARQUES or sait_faire(s, tid):
+        return
+    _g, besoin, usage, suite = MARQUES[tid]
+    ch = tuple(suite.split())
+    p = SOURCES[ch[0]].pays if ch else ""
+    if not ch or p and p not in c.pays or any(iv.sans(l, c) for l in ch[1:]):
+        return
+    for l in ch[1:]:
+        s.maitrise[l] = max(s.maitrise.get(l, 0.0), besoin + 0.2, maitrise)
+        s.appris.setdefault(l, usage)
+        q = GESTES[l].exige
+        if q and q not in s.facons.get(l, {}):
+            b = max((b for b in iv.bouts_de(s, c).get(q, {}) if l not in b), key=lambda b: (iv.niveau(s, c, b), b), default=None)
+            if b is None:
+                return
+            iv._pose(s, [(l, q, b)], usage, date)
+    lot = [t for t in s.techniques if t.usage == usage and not t.morte]
+    if iv.rend(ch) in USAGES[usage].prend and not any(t.chaine == ch for t in lot):
+        s.techniques.append(iv.Technique(iv._n(s), usage, ch, lot[0].n if lot else 0, date, "recu", ch[-1], "", 0.5 if lot else 1.0, 0.5))
+        for t in lot:
+            t.part *= 0.5
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# CE QUE CELA CHANGE DANS LE JEU
+# ----------------------------------------------------------------------------------------------------------------------
+
+# Ce que rend un metier au premier jour, puis a l'an 60 (tools/essai_universel.py etalon : la mediane) : 0 et 1 du progres. Les aides se
+# multiplient, donc le progres se lit sur l'echelle des rapports (log).
+ETALON = {"chasser": (1.41, 14.1), "pecher": (1.19, 6.1), "cultiver": (1.48, 16.9), "elever": (1.23, 14.1), "garder": (1.34, 11.7), "vetir": (1.11, 8.0), "batir": (1.51, 10.6),
+          "porter": (1.22, 12.5), "frapper": (1.44, 14.0), "proteger": (0.87, 14.2), "echanger": (1.24, 20.1), "retenir": (1.23, 11.9), "accorder": (1.24, 16.6), "croire": (1.21, 23.2)}
+LOIN = 1.6  # au-dela de 1, le progres continue de moins en moins vite, jusque-la
+
+
+def progres(s: iv.Savoir, usage: str) -> float:
+    """Ou en est un metier : 0 au premier jour, 1 ou menait tout l'ancien arbre, jusqu'a LOIN apres."""
+    if usage not in s.rend:
+        return 0.0
+    a, b = ETALON[usage]
+    x = max(0.0, math.log(max(a, s.rend[usage]) / a) / math.log(b / a))
+    x += s.acquis.get(usage, 0.0) * (1.0 - min(1.0, x))
+    return x if x <= 1.0 else 1.0 + (LOIN - 1.0) * (1.0 - math.exp(-(x - 1.0) / 0.8))
+
+
+def _deja(tribe, usage: str) -> float:
+    """Le progres que valaient les savoirs d'une partie d'avant l'arbre, sur le premier nombre de ce metier."""
+    n = NOMBRES[usage][0]
+    plein = PLEINS[n]
+    v = {} if n in ("food", "move") else 1.0 if n in tech._MULT else 0
+    for tid in tribe.knowledge:
+        x = tech.TECHS[tid].effects.get(n) if tid in tech.TECHS else None
+        if x is None:
+            continue
+        if n in ("food", "move"):
+            for sol, m in x.items():
+                v[sol] = v.get(sol, 1.0) * m if n == "food" else m
+        else:
+            v = v * x if n in tech._MULT else v + x
+    if n == "food":
+        return min(1.0, sum(math.log(v.get(sol, 1.0)) / math.log(m) for sol, m in plein.items()) / len(plein))
+    if n == "move":
+        return len(v) / len(plein)
+    return min(1.0, math.log(v) / math.log(plein) if n in tech._MULT else v / plein)
+
+
+# Le metier dont depend chaque nombre du jeu. Ce que l'ancien arbre donnait en tout (PLEINS) est donne au progres 1.
+NOMBRES = {
+    "chasser": ("food", "home_food"), "pecher": ("water_food",), "cultiver": ("field_yield", "soil_loss"), "elever": ("village_food",),
+    "garder": ("stock_weeks", "cache_cap", "cache_decay", "grain_rot", "granary"), "vetir": ("winter_famine", "winter_hills", "camp_shelter"),
+    "batir": ("village_growth", "disease", "camp_growth"), "porter": ("move",), "frapper": ("combat",), "proteger": ("home_defense", "village_defense", "vision"),
+    "echanger": ("trade_price", "gifts", "diplo", "diffusion"), "retenir": ("learn", "chief_reach"), "accorder": ("loyalty", "stability", "tax", "protect_ratio"),
+    "croire": ("winter_prestige", "prestige_gain", "growth"),
+}
+MENE = frozenset(n for ns in NOMBRES.values() for n in ns)
+_AU_PLUS = {"stability": 45, "loyalty": 28, "field_yield": 2.9, "combat": 2.4, "home_defense": 1.5, "village_defense": 1.5, "vision": 7}
+
+
+def _pleins() -> dict:
+    """Ce que l'ancien arbre donnait en tout, nombre par nombre (les voies : la plus genereuse)."""
+    out: dict = {}
+    for t in sorted(tech.TECHS.values(), key=lambda t: t.id):
+        for n, v in t.effects.items():
+            if n not in MENE:
+                continue
+            if n in ("food", "move"):
+                d = out.setdefault(n, {})
+                for sol, x in v.items():
+                    d[sol] = d.get(sol, 1.0) * x if n == "food" else min(d.get(sol, 999), x)
+            elif n in tech._MULT:
+                out[n] = out.get(n, 1.0) * v
+            else:
+                out[n] = out.get(n, 0) + v
+    for n, x in _AU_PLUS.items():
+        out[n] = min(x, out.get(n, x))
+    return out
+
+
+PLEINS = _pleins()
+
+
+def menes() -> frozenset:
+    """Les nombres du jeu que menent les metiers, et non plus les savoirs."""
+    return MENE
+
+
+def cran(tribe) -> tuple | None:
+    """Ce que tech.bonuses lit : le progres de chaque metier, au centieme (None : ce peuple n'a pas d'arbre)."""
+    s = getattr(tribe, "savoir", None)
+    return None if s is None or not s.rend else tuple(round(50 * progres(s, u)) / 50 for u in USAGES)
+
+
+def sources(tribe, nombre: str) -> list:
+    """tech.sources_of : le metier qui mene ce nombre, et ce qu'il y met."""
+    crans = cran(tribe)
+    if crans is None or nombre not in MENE or nombre in ("food", "move"):
+        return []
+    for u, x in zip(USAGES, crans):
+        if nombre in NOMBRES[u] and x > 0:
+            plein = PLEINS[nombre]
+            return [(USAGES[u].nom, plein ** x if nombre in tech._MULT else round(plein * x) if isinstance(plein, int) else plein * x)]
+    return []
+
+
+def applique(crans: tuple, acc: dict, food: dict, move: dict) -> None:
+    """Les nombres menes par les metiers (tech.bonuses_of)."""
+    for u, x in zip(USAGES, crans):
+        for n in NOMBRES[u]:
+            plein = PLEINS.get(n)
+            if plein is None or x <= 0:
+                continue
+            if n == "food":
+                for sol, m in plein.items():
+                    food[sol] = food.get(sol, 1.0) * m ** x
+            elif n == "move":
+                for sol, m in plein.items():
+                    move[sol] = min(move[sol], round(move[sol] + (m - move[sol]) * min(1.0, x)))
+            elif n in tech._MULT:
+                acc[n] *= plein ** x
+            elif isinstance(plein, int):
+                acc[n] += round(plein * x)
+            else:
+                acc[n] += plein * x
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# DEUX SEMAINES D'UN PEUPLE
+# ----------------------------------------------------------------------------------------------------------------------
+
+
+def date_de(state) -> int:
+    return state.tick_count // PAS
+
+
+def an_de(state, date: int) -> int:
+    """L'annee du jeu d'une date de l'arbre."""
+    return state.clock.year - max(0, (state.tick_count - (state.clock.week - 1) - date * PAS + 51) // 52) if date < date_de(state) else state.clock.year
+
+
+def naitre(state, tribe) -> None:
+    """Le premier arbre d'un peuple : celui de ses parents, ou ce que ses savoirs disent."""
+    parent = state.tribes.get(tribe.origin)
+    if parent is not None and parent.savoir is not None and tribe.origin != tribe.id:
+        tribe.savoir = parent.savoir
+        return
+    s = iv.Savoir()
+    d = direction_de(state, tribe)
+    c = contexte(state, tribe, d)
+    date = date_de(state)
+    iv.origine(s, c, 0)
+    for tid in sorted((k for k in tribe.knowledge if k in tech.TECHS), key=lambda k: (tech.TECHS[k].tier, k)):
+        semer(s, c, tid, date)
+    s.direction, s.avant = d, dict(d)
+    iv.pratiquer(s, c)
+    s.rend = {u: iv.force(s, c, u) for u in USAGES}
+    for u in USAGES:
+        x, deja = progres(s, u), _deja(tribe, u)
+        if deja > x:
+            s.acquis[u] = (deja - x) / (1.0 - x) if x < 1.0 else 0.0
+    tribe.savoir = s
+
+
+def avancer(state, tribe) -> list:
+    """Deux semaines d'un peuple. Rend les faits (inventer.quinzaine)."""
+    s = iv.copie(tribe.savoir)
+    date = date_de(state)
+    vise = direction_de(state, tribe)
+    s.direction = {u: (1.0 - HABITUDE) * s.direction.get(u, vise[u]) + HABITUDE * vise[u] for u in USAGES} if s.direction else vise
+    if date % AN == 0 or not s.avant:
+        s.avant = dict(s.direction)
+    c = contexte(state, tribe, s.direction, voisins=True)
+    for tid in sorted(tribe.knowledge - set(s.semes)):
+        semer(s, c, tid, date)
+    # Ce qu'un evenement ou un peuple absorbe a appris a moitie : un exemple sous les yeux.
+    for tid, points in sorted(tribe.progress.items()):
+        if tid in MARQUES and tid not in tribe.knowledge and tid not in s.semes and points >= 0.45 * tech.TECHS[tid].cost:
+            semer(s, c, tid, date, 1.0)
+    rng = random.Random(f"{state.research.get('seed', 1)}:{tribe.id}:{date}")
+    elan = tech.bonuses(tribe).learn * chiefs.learn_mult(state, tribe.id)
+    faits = iv.quinzaine(s, c, rng, date, elan)
+    s.rend = {u: iv.force(s, c, u) for u in USAGES}
+    for genre, x in faits:
+        if genre in ("nee", "facon"):
+            x.effet = iv.change(s, c, x)
+    if date % AN == 0:
+        iv.elague(s)
+    marques = marquer(state, tribe, s, c.vie)
+    tribe.savoir = s
+    tech.invalidate()
+    if is_human(state, tribe.id):
+        _dire(state, tribe, s, faits, marques)
+    return faits
+
+
+def _dire(state, tribe, s, faits, marques) -> None:
+    """Le journal : ce qui l'emporte (« reine ») et ce qui change un metier ; pas chaque essai."""
+    from src.kora import noms
+
+    c = contexte(state, tribe)
+    for genre, x in faits:
+        if genre == "reine":
+            note(state, LogKind.DECOUVERTE, f"{USAGES[x.usage].nom} : {noms.technique(x, s, c.matieres)} l'emporte. {noms.effet(x)}.", to=tribe.id)
+        elif genre == "facon":
+            note(state, LogKind.DECOUVERTE, f"Invention : {noms.facon(x, c.matieres)}. {noms.effet(x)}.", to=tribe.id)
+    for tid in marques:
+        t = tech.TECHS[tid]
+        if not t.turning:
+            note(state, LogKind.DECOUVERTE, f"Vos gens savent assez pour : {t.name}. {ouvre_mots(t)}", to=tribe.id)
+
+
+def ouvre_mots(t) -> str:
+    """Ce qu'une marque OUVRE (les nombres, eux, viennent des metiers : MENE)."""
+    reste = replace(t, effects={n: v for n, v in t.effects.items() if n not in MENE})
+    return " ; ".join(tech.effect_lines(reste)) or t.about
+
+
+def semaine_steps(state):
+    """learning.update_learning_steps, quand l'arbre est allume : la moitie des peuples cette semaine, l'autre la suivante."""
+    vivants = {b.tribe_id for b in state.bands.values() if b.population > 0}
+    for tribe in list(state.tribes.values()):
+        if tribe.id not in vivants:
+            continue
+        if tribe.savoir is None:
+            naitre(state, tribe)
+            yield
+        elif (state.tick_count + tribe.id) % PAS == 0:
+            avancer(state, tribe)
+            yield
+            if state.tribes.get(tribe.id) is not tribe:
+                continue
+
+
+def allumer(state) -> None:
+    """Une partie neuve, ou une vieille partie que l'on ouvre : l'arbre commence avec ce que chacun sait deja."""
+    state.research["vivant"] = True
+    for tribe in state.tribes.values():
+        tribe.learning = None
+        for cle in list(tribe.practice):
+            sol = cle[4:] if cle.startswith("res:") else cle
+            for m in (RESSOURCE if cle.startswith("res:") else DONNE).get(sol, ()):
+                tribe.terre.setdefault(m, state.tick_count)
+        for b in state.bands.values():
+            if b.tribe_id == tribe.id and b.population > 0:
+                vu(tribe, {state.world.terrain(b.position)}, state.world.resources_near(b.position) if getattr(state.world, "resources", None) else (), state.tick_count)
+    for tribe in state.tribes.values():
+        if tribe.savoir is None and gens_de(state, tribe.id):
+            naitre(state, tribe)
+
+
+def encourager(state, tribe_id: int, usage: str) -> bool:
+    """Le chef encourage UN metier ("" : aucun) : on y essaie plus de choses, un peu moins ailleurs."""
+    tribe = state.tribes[tribe_id]
+    if usage and (usage not in USAGES or usage == "pecher" and "rive" not in pays_de(state, tribe)):
+        return False
+    tribe.encourage = "" if tribe.encourage == usage else usage
+    return True

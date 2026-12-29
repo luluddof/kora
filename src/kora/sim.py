@@ -1537,6 +1537,9 @@ def new_game(
     memory.update(st)
     _note_spotted_enemies(st)
     learning.update_practice(st, count=False)
+    if (setup or {}).get("vivant"):
+        # L'arbre qui pousse a la place de la recherche (arbre.py).
+        systems.fn("arbre.allumer")(st)
     return st
 
 

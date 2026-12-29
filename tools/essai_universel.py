@@ -211,6 +211,32 @@ def ages(ans, n=2, regl={}):
               " ".join(f"{t[:4]}{sum(l in o for a, o, _f, _g in R if a[0] == t):2}" for t in TERRES), "|", " ".join(f"{d[:4]}{sum(l in o for a, o, _f, _g in R if a[1] == d):2}" for d in PLUS))
 
 
+def _rend(a):
+    terre, dire, g = a
+    pays = frozenset(TERRES[terre])
+    rng = random.Random(f"{terre}:{dire}:{g}")
+    s, d = iv.Savoir(), direction(dire, pays)
+    c = iv.Contexte(60, d, pays, iv.matieres_de(pays))
+    iv.origine(s, c)
+    out = {}
+    for m in range(60 * AN + 1):
+        n = 60 * 10 ** (m / (60 * AN))
+        c = c._replace(gens=n, vie=iv.vie_de(d, n))
+        iv.quinzaine(s, c, rng, m)
+        if m in (1, 5 * AN, 12 * AN, 25 * AN, 60 * AN):
+            out[m // AN] = {u: iv.force(s, c, u) for u in iv.USAGES if c.direction[u] > 0}
+    return dire, out
+
+
+def etalon(n=2):
+    """Ce que rend chaque metier, a l'an 0, 5, 12, 25, 60 (arbre.ETALON) : la mediane, et le plus haut dixieme a l'an 60."""
+    with ProcessPoolExecutor(8) as ex:
+        R = list(ex.map(_rend, [(t, d, g, ) for t in TERRES for d in PLUS for g in range(3000, 3000 + n)]))
+    for u in iv.USAGES:
+        v = {a: sorted(o[a][u] for _d, o in R if u in o[a]) for a in (0, 5, 12, 25, 60)}
+        print(f"{u:10}", " ".join(f"an {a}: {x[len(x) // 2]:.2f}" for a, x in v.items()), f"  dixieme {v[60][int(0.9 * len(v[60]))]:.2f}")
+
+
 def _loin(a):
     terre, dire, g, ans, gens = a
     s, faits, c = vie(terre, dire, g, ans, gens=gens, tout_a=80)
@@ -234,6 +260,9 @@ def loin(ans=300, haut=1_000_000):
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "etalon":
+        etalon(*map(int, sys.argv[2:]))
+        sys.exit()
     if sys.argv[1] == "rencontre":
         rencontre(*map(int, sys.argv[2:]))
         sys.exit()

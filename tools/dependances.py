@@ -30,6 +30,9 @@ PRESENTATION = {
 # etages plus bas ; un import cache (dans une fonction) ne vise que le meme
 # etage ou plus bas, jamais plus haut (tests/test_architecture.py).
 LAYERS = (
+    # 00. les inventions : les gestes, le moteur qui les assemble (aucun lien avec le reste du jeu)
+    ("gestes",),
+    ("inventer",),
     # 0. les briques : les types du jeu, le francais, le reseau, le tableau des systemes
     ("types", "francais", "net", "systems"),
     # 1. le temps, le journal, les ressources de la carte, les fiches
@@ -46,7 +49,7 @@ LAYERS = (
     (
         "learning", "bands", "chiefs", "sites", "influence", "terres", "production", "diplo", "guerre", "goods", "money", "approach",
         "numbers", "laws", "chiefdom", "confed", "memory", "draws", "turning", "villages", "batiments", "troupes", "battle", "siege", "ravage", "ost", "grain", "casus", "situations", "events", "decisions",
-        "releve", "events_data", "familles", "annees",
+        "releve", "events_data", "familles", "annees", "arbre", "arbre_lu", "noms",
     ),
     # 6. l'IA et les ordres des bandes
     ("ai_war", "orders", "wars"),

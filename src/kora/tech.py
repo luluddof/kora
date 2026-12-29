@@ -1346,11 +1346,30 @@ _CACHE: dict[frozenset, Bonuses] = {}
 NO_BONUS = Bonuses(food={})
 
 
-def bonuses_of(known) -> Bonuses:
+def bonuses_of(known, crans: tuple | None = None) -> Bonuses:
+    """crans (arbre.cran) : le progres de chaque metier ; les nombres qu'ils
+    menent (arbre.MENE) ne viennent alors plus des savoirs."""
     key = frozenset(known)
+    if crans is not None:
+        return _bonuses_vivants(key, crans)
     hit = _CACHE.get(key)
     if hit is not None:
         return hit
+    bonus = _CACHE[key] = _somme(key)
+    return bonus
+
+
+def _bonuses_vivants(key: frozenset, crans: tuple) -> Bonuses:
+    hit = _CACHE.get((key, crans))
+    if hit is None:
+        if len(_CACHE) > 4000:
+            _CACHE.clear()
+        hit = _CACHE[(key, crans)] = _somme(key, crans)
+    return hit
+
+
+def _somme(key: frozenset, crans: tuple | None = None) -> Bonuses:
+    mene = systems.fn("arbre.menes")() if crans is not None else ()
     food: dict = {}
     move = dict(BASE_MOVE_COST)
     acc = {
@@ -1363,6 +1382,8 @@ def bonuses_of(known) -> Bonuses:
         if tech is None:
             continue
         for name, value in tech.effects.items():
+            if name in mene and tid in TECHS:
+                continue
             if name == "food":
                 for terrain, mult in value.items():
                     food[terrain] = food.get(terrain, 1.0) * mult
@@ -1375,9 +1396,9 @@ def bonuses_of(known) -> Bonuses:
                 acc[name] = acc[name] or bool(value)
             elif name in acc:
                 acc[name] += value
-    bonus = Bonuses(food=food, move=move, **acc)
-    _CACHE[key] = bonus
-    return bonus
+    if crans is not None:
+        systems.fn("arbre.applique")(crans, acc, food, move)
+    return Bonuses(food=food, move=move, **acc)
 
 
 # Pendant un tick, les savoirs ne changent qu'a des moments connus : on
@@ -1431,7 +1452,8 @@ def bonuses(tribe) -> Bonuses:
         extra = systems.fn(path)(tribe)
         if extra:
             known = set(known or ()) | set(extra)
-    bonus = bonuses_of(known) if known else NO_BONUS
+    crans = systems.fn("arbre.cran")(tribe)
+    bonus = bonuses_of(known or (), crans) if known or crans else NO_BONUS
     if memo is not None:
         memo[id(tribe)] = (tribe, bonus)
     return bonus
@@ -1444,10 +1466,11 @@ def sources_of(tribe, field: str) -> list:
     known = set(getattr(tribe, "knowledge", None) or ())
     for path in systems.EFFECT_FIELDS:
         known |= set(systems.fn(path)(tribe) or ())
-    out = []
+    out = systems.fn("arbre.sources")(tribe, field)
+    vivant = getattr(tribe, "savoir", None) is not None and field in systems.fn("arbre.menes")()
     for tid in sorted(known):
         got = TECHS.get(tid) or START_BONUSES.get(tid) or spec_effect(tid)
-        if got is not None and field in got.effects:
+        if got is not None and field in got.effects and not (vivant and tid in TECHS):
             out.append((got.name, got.effects[field]))
     return out
 
@@ -1459,7 +1482,8 @@ def bonuses_without(tribe, tid: str) -> Bonuses:
     for path in systems.EFFECT_FIELDS:
         known |= set(systems.fn(path)(tribe) or ())
     known.discard(tid)
-    return bonuses_of(known) if known else NO_BONUS
+    crans = systems.fn("arbre.cran")(tribe)
+    return bonuses_of(known, crans) if known or crans else NO_BONUS
 
 
 def has_effect(tribe, tid: str) -> bool:

@@ -274,6 +274,9 @@ def status(state, tribe_id: int, tech_id: str) -> str:
         return "connu"
     if closed(tribe, tech):
         return "ferme"
+    if systems.fn("arbre.allume")(state):
+        # Rien ne s'etudie : la marque vient quand les mains savent (arbre.marquer).
+        return "attente"
     # Les PREREQUIS d'abord, toujours : des points deja la (un peuple
     # absorbe, un evenement, un arbre d'une autre version) ne les
     # remplacent pas ; ils sont gardes pour plus tard (kept_points).
@@ -729,6 +732,7 @@ def update_practice_steps(state, count: bool = True):
         if b.population > 0:
             by_tribe.setdefault(b.tribe_id, []).append(b)
     has_res = bool(getattr(world, "resources", None))
+    vivant = systems.fn("arbre.allume")(state)
     for tribe in list(state.tribes.values()):
         yield
         if state.tribes.get(tribe.id) is not tribe:
@@ -813,6 +817,8 @@ def update_practice_steps(state, count: bool = True):
             for good, found in _GOOD_RESOURCE.items():
                 if goods.get(good, 0.0) > 0:
                     near.update(found)
+        if vivant:
+            systems.fn("arbre.vu")(tribe, seen, near, state.tick_count)
         for terrain in seen:
             tribe.practice[terrain.value] = min(999, tribe.practice.get(terrain.value, 0) + 1)
         for res in near:
@@ -876,6 +882,10 @@ def update_learning_steps(state):
 
 
 def _update_learning_steps(state):
+    if systems.fn("arbre.allume")(state):
+        # L'ARBRE QUI POUSSE remplace la recherche (arbre.py).
+        yield from systems.fn("arbre.semaine_steps")(state)
+        return
     living = {b.tribe_id for b in state.bands.values() if b.population > 0}
     for tribe in list(state.tribes.values()):
         if tribe.id not in living:

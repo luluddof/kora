@@ -22,6 +22,7 @@ from src.kora import (
     diplo,
     events,
     goods,
+    arbre,
     grain,
     laws,
     learning,
@@ -43,7 +44,7 @@ from src.kora import decisions
 KINDS = (
     "goto", "march", "band", "found", "route_open", "route_close", "route_level",
     "teams", "diplo", "invite", "build", "unqueue", "demolish", "raise", "reequip", "dissolve",
-    "honor", "promote", "heir", "learn", "event", "situation",
+    "honor", "promote", "heir", "learn", "encourager", "event", "situation",
     "battle_retreat", "levy_rate", "feast", "charge", "base", "budget", "law", "grain",
     "decide",
 )
@@ -379,6 +380,11 @@ def _learn(state, tid, tech_id):
     return _out(learning.why_not(state, tid, tech_id))
 
 
+def _encourager(state, tid, usage):
+    """Le chef encourage un metier (arbre.py) ; le meme de nouveau : plus aucun."""
+    return _out() if arbre.encourager(state, tid, str(usage)) else _out("Aucun de vos gens ne fait ce métier ici")
+
+
 def _event(state, tid, uid, index, memo=None):
     inst = events.find(state, int(uid))
     if inst is None:
@@ -500,6 +506,7 @@ _HANDLERS = {
     "promote": _promote,
     "heir": _heir,
     "learn": _learn,
+    "encourager": _encourager,
     "event": _event,
     "situation": _situation,
 }

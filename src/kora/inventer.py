@@ -12,11 +12,13 @@ Module de simulation : jamais pygame, aucun hasard hors du rng donne.
 """
 from __future__ import annotations
 
+import copy as _copy
 import math
+import zlib
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-from .gestes import APRES, GESTES, MATIERES, NU, PENCHANTS, SOURCES, USAGES
+from src.kora.gestes import APRES, GESTES, MATIERES, NU, PENCHANTS, SOURCES, USAGES
 
 LONG = 9  # gestes d'une chaine, au plus
 MONTE, OUBLIE = 0.05, 0.010  # par quinzaine : la maitrise suit les mains (vite a la hausse, lentement a la baisse)
@@ -84,6 +86,7 @@ class Technique:
     gen: int = 1
     morte: int = 0
     jouet: bool = False  # gardee sans qu'elle serve encore
+    effet: tuple = ()  # ((metier, %), ...) : ce qu'elle change quand tous s'y sont mis
 
 
 @dataclass
@@ -102,6 +105,8 @@ class Facon:
     venu: str = ""
     part: float = NEUVE
     gen: int = 1
+    fin: int = 0  # quand une autre l'a remplacee (elle est alors dans Savoir.passees)
+    effet: tuple = ()
 
 
 @dataclass
@@ -112,8 +117,15 @@ class Savoir:
     mains: dict = field(default_factory=dict)  # {geste: combien de gens le font}
     apport: dict = field(default_factory=dict)  # {geste: ce qu'il ajoute a une chaine, entre ces mains}
     appris: dict = field(default_factory=dict)  # {geste: l'usage ou il a ete appris}
-    vues: dict = field(default_factory=dict)  # {idee: date} : essayee il y a peu
+    vues: dict = field(default_factory=dict)  # {idee (son nombre): date} : essayee il y a peu
     suivant: int = 1
+    passees: list = field(default_factory=list)  # les facons remplacees (l'arbre les montre encore)
+    # Ce que le jeu y range (arbre.py) : ce que font les gens, ce qu'ils faisaient il y a un an, ce que rend chaque metier.
+    direction: dict = field(default_factory=dict)
+    avant: dict = field(default_factory=dict)
+    rend: dict = field(default_factory=dict)
+    acquis: dict = field(default_factory=dict)  # {metier: ce qu'il avait deja, dans une partie d'avant l'arbre}
+    semes: list = field(default_factory=list)  # les savoirs recus d'ailleurs, deja mis dans les mains
 
 
 class Contexte(NamedTuple):
@@ -387,7 +399,8 @@ def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list
                 if f.avant and tient(s, c, gr, f.avant):
                     f.chaine, f.avant, f.part = f.avant, (), 1.0
                 else:
-                    del lot[q]
+                    f.fin = date
+                    s.passees.append(lot.pop(q))
             elif f.part < 1.0:
                 f.part += GAGNE * f.part * (1.0 - f.part) + 0.004
                 if f.part > 0.97:
@@ -569,11 +582,12 @@ def _garde(c: Contexte, rng, v: float, mieux: float, d_ou: str) -> str:
 
 
 def _vue(s: Savoir, cle: tuple, date: int) -> bool:
+    cle = zlib.crc32(repr(cle).encode())
     if date - s.vues.get(cle, -9999) < OUBLI_IDEE:
         return True
     s.vues[cle] = date
     if len(s.vues) > 500:
-        for k in sorted(s.vues, key=s.vues.get)[:250]:
+        for k in sorted(s.vues, key=lambda k: (s.vues[k], k))[:250]:
             del s.vues[k]
     return False
 
@@ -632,6 +646,9 @@ def _moyen(s, c, gr, t: Technique, hote: str, h: float, q: str, f: Facon | None,
         return None
     _pose(s, ex, t.usage, date)
     x = Facon(_n(s), hote, q, ch, f.chaine if f else (), t.usage, date, d_ou if f else "place", quoi, venu if venu != t.usage else "", gen=f.gen + 1 if f else 1)
+    if f:
+        f.fin = date
+        s.passees.append(f)
     s.facons.setdefault(hote, {})[q] = x
     _apprend(s, ch, t.usage)
     return "facon", x
@@ -671,6 +688,79 @@ def _copie(s, autre: Savoir, c, gr, rng, par, date, e: Etabli):
 
 
 # ----------------------------------------------------------------------------------------------------------------------
+# GARDER : copier, sauver, relire (Tribe.savoir ; un Savoir pose dans une partie ne se modifie plus : on en fait un autre)
+# ----------------------------------------------------------------------------------------------------------------------
+
+VIEILLES = 90  # ce que l'on garde des techniques et des facons abandonnees
+
+
+def copie(s: Savoir) -> Savoir:
+    out = _copy.copy(s)
+    out.techniques = [_copy.copy(t) for t in s.techniques]
+    out.facons = {h: {q: _copy.copy(f) for q, f in lot.items()} for h, lot in s.facons.items()}
+    for nom in ("maitrise", "mains", "apport", "appris", "vues", "direction", "avant", "rend", "acquis"):
+        setattr(out, nom, dict(getattr(s, nom)))
+    out.passees, out.semes = list(s.passees), list(s.semes)
+    return out
+
+
+def elague(s: Savoir) -> None:
+    """Les vieilles choses abandonnees s'oublient, les plus petites d'abord."""
+    mortes = [t for t in s.techniques if t.morte]
+    if len(mortes) > VIEILLES:
+        parti = {t.n for t in sorted(mortes, key=lambda t: (t.pic, t.n))[: len(mortes) - VIEILLES]}
+        s.techniques = [t for t in s.techniques if t.n not in parti]
+    s.passees = s.passees[-VIEILLES:]
+
+
+_T = ("n", "usage", "chaine", "parent", "ne", "d_ou", "quoi", "venu", "part", "pic", "gen", "morte", "jouet", "effet")
+_F = ("n", "hote", "sorte", "chaine", "avant", "usage", "ne", "d_ou", "quoi", "venu", "part", "gen", "fin", "effet")
+_D = ("maitrise", "mains", "apport", "appris", "direction", "avant", "rend", "acquis")
+
+
+def _rang(x, noms) -> list:
+    return [[list(e) for e in v] if k == "effet" else " ".join(v) if isinstance(v, tuple) else v for k, v in ((k, getattr(x, k)) for k in noms)]
+
+
+def _fiche(cls, noms, rang):
+    d = dict(zip(noms, rang))
+    for k in ("chaine", "avant"):
+        if k in d:
+            d[k] = tuple(d[k].split())
+    d["effet"] = tuple((u, v) for u, v in d.get("effet", ()))
+    return cls(**d)
+
+
+def en_json(s: Savoir | None) -> dict | None:
+    if s is None:
+        return None
+    out = {k: dict(getattr(s, k)) for k in _D}
+    out.update(suivant=s.suivant, semes=list(s.semes), vues=[[k, v] for k, v in s.vues.items()], techniques=[_rang(t, _T) for t in s.techniques],
+               facons=[_rang(f, _F) for lot in s.facons.values() for f in lot.values()], passees=[_rang(f, _F) for f in s.passees])
+    return out
+
+
+def _connue(x) -> bool:
+    return all(g in _REND for g in x.chaine + getattr(x, "avant", ()))
+
+
+def de_json(d: dict | None) -> Savoir | None:
+    if not isinstance(d, dict):
+        return None
+    s = Savoir(**{k: dict(d.get(k, {})) for k in _D})
+    s.maitrise = {l: x for l, x in s.maitrise.items() if l in GESTES}
+    s.mains = {l: x for l, x in s.mains.items() if l in GESTES}
+    s.apport = {l: x for l, x in s.apport.items() if l in GESTES}
+    s.suivant, s.semes, s.vues = int(d.get("suivant", 1)), list(d.get("semes", [])), {int(k): int(v) for k, v in d.get("vues", [])}
+    s.techniques = [t for t in (_fiche(Technique, _T, x) for x in d.get("techniques", [])) if _connue(t)]
+    s.passees = [f for f in (_fiche(Facon, _F, x) for x in d.get("passees", [])) if _connue(f)]
+    for f in (_fiche(Facon, _F, x) for x in d.get("facons", [])):
+        if _connue(f) and f.sorte in HOTES.get(f.hote, {}):
+            s.facons.setdefault(f.hote, {})[f.sorte] = f
+    return s
+
+
+# ----------------------------------------------------------------------------------------------------------------------
 # LIRE
 # ----------------------------------------------------------------------------------------------------------------------
 
@@ -683,6 +773,33 @@ def reine(s: Savoir, usage: str) -> Technique | None:
 def force(s: Savoir, c: Contexte, usage: str) -> float:
     """CE QU'UN METIER REND, en tout : ses chaines selon leur part, et ce qui l'aide."""
     return sum(t.part * USAGES[usage].prend[rend(t.chaine)] * niveau(s, c, t.chaine) for t in s.techniques if t.usage == usage and not t.morte) + aide(s, c, usage)
+
+
+def change(s: Savoir, c: Contexte, x) -> tuple:
+    """CE QUE CHANGE UNE INVENTION quand tous s'y sont mis, metier par metier : ((usage, %), ...), le plus grand d'abord (trois au plus)."""
+    def rend_tout(avec: bool) -> dict:
+        z = copie(s)
+        if isinstance(x, Technique):
+            lot = [t for t in z.techniques if t.usage == x.usage and not t.morte]
+            tot = sum(t.part for t in lot if t.n != x.n)
+            for t in lot:
+                t.part = (1.0 if avec else 0.0) if t.n == x.n else 0.0 if avec else t.part / tot if tot else 0.0
+        else:
+            f = z.facons.get(x.hote, {}).get(x.sorte)
+            if f is None or f.n != x.n:
+                return {}
+            if avec:
+                f.part = 1.0
+            elif f.avant:
+                f.chaine, f.avant, f.part = f.avant, (), 1.0
+            else:
+                del z.facons[x.hote][x.sorte]
+        for _ in range(2):
+            z.apport = {l: _seul(z, c, l) + aide(z, c, l) for l in z.maitrise}
+        return {u: force(z, c, u) for u in USAGES if c.direction.get(u, 0.0) > 0}
+    a, b = rend_tout(False), rend_tout(True)
+    lot = [(u, round(100.0 * (b[u] / a[u] - 1.0))) for u in b if a.get(u, 0.0) > 0]
+    return tuple(sorted((e for e in lot if abs(e[1]) >= 1), key=lambda e: (-abs(e[1]), e[0]))[:3])
 
 
 def dit_chaine(ch: tuple) -> str:

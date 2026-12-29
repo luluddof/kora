@@ -26,7 +26,7 @@ from __future__ import annotations
 import hashlib
 import random
 
-from src.kora import tech
+from src.kora import systems, tech
 from src.kora.gamestate import is_human, note
 from src.kora.log import LogKind
 
@@ -124,8 +124,8 @@ def why_absent(state, tribe_id: int, tid: str) -> str:
     """Pourquoi un savoir ne viendra pas a ce peuple ("" : il peut venir).
     Tout ce qui depend d'un savoir absent l'est aussi."""
     tribe = state.tribes.get(tribe_id)
-    if tribe is not None and tid in tribe.knowledge:
-        return ""
+    if tribe is not None and tid in tribe.knowledge or systems.fn("arbre.allume")(state):
+        return ""  # l'arbre qui pousse : aucun tirage, seulement la vie du peuple
     return _why(state, tribe_id, tid, set())
 
 
@@ -221,6 +221,8 @@ def lines(state, tribe_id: int, tid: str) -> list[tuple[str, str]]:
 def monthly(state) -> None:
     """Les tirages des peuples dont les prerequis viennent d'etre appris : on
     les note, et le joueur l'apprend (systems.MONTHLY)."""
+    if systems.fn("arbre.allume")(state):
+        return
     living = {b.tribe_id for b in state.bands.values() if b.population > 0}
     for tid in sorted(state.tribes):
         tribe = state.tribes[tid]

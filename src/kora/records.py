@@ -23,6 +23,7 @@ Les types connus :
 Un champ peut preciser, par field(metadata=...) :
   "round": n                   arrondi a la sauvegarde
   "decode": fonction           relecture a la main (vieilles parties)
+  "encode": fonction           ecriture a la main
   "save": False                jamais sauve (cache, valeur derivee)
   "copy": fonction             copie a la main
 N'importe pas pygame.
@@ -202,7 +203,7 @@ class _Plan:
             hint = hints[f.name]
             meta = f.metadata or {}
             required = f.default is dataclasses.MISSING and f.default_factory is dataclasses.MISSING
-            enc = _encoder(hint)
+            enc = meta.get("encode") or _encoder(hint)
             dec = meta.get("decode") or _decoder(hint)
             if "round" in meta:
                 n = meta["round"]
