@@ -766,6 +766,23 @@ La carte du depot (section 4) donne cet ordre en detail.
     dit ce qu'attend la regle (villages.year_due), jamais une bulle vide.
 
 4.4 Les savoirs
+  - L'ARBRE QUI POUSSE (2026-12-29 ; research["vivant"], allume par le menu, au
+    chargement et a plusieurs ; eteint pour un sim.new_game nu, donc dans les
+    tests). Les 93 savoirs y sont des MARQUES (arbre.MARQUES) : donnees quand les
+    mains savent faire ET que les conditions vecues sont la ; ni etude, ni tirage.
+  - UN GESTE NEUF = une ligne dans gestes.GESTES, ses penchants (PENCHANTS), une
+    ligne dans noms.MOTS (l'assert la reclame) ; au besoin APRES, JAMAIS, PAS_POUR,
+    PAS_AU_BOUT, et un mot plus juste (noms.TETES, FACONS, NOM_PLACE). Puis LIRE
+    cent lignes au hasard : un indice ne voit pas « Cavaliers pour fumer le champ ».
+  - LE JOUEUR NE CHOISIT JAMAIS UNE TECHNIQUE. Ce qu'il fait, batit et combat entre
+    par arbre.situation ; il peut encourager UN metier. Un choix nouveau du jeu
+    (un batiment, une loi, un rite) y ajoute sa ligne, sinon les peuples se
+    ressemblent tous.
+  - Savoir ne se modifie jamais en place : iv.copie, puis on remplace. L'ecran lit
+    arbre_lu, jamais les tables du moteur.
+  - Le reglage se juge sur de VRAIES parties (des peuples sur 21 ans), pas
+    seulement avec tools/essai_universel.py : le moteur separait bien des
+    directions que la partie ne donnait pas.
   - Un savoir qui ne vient que d'un evenement ne vient a personne : lui
     donner aussi un chemin par la vie du peuple (la condition "tame" : le
     drapeau de l'evenement OU des semaines pres d'une ressource) ; verifier
@@ -2277,11 +2294,11 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   render_village.py      ~1500 lignes
   battle.py              ~1500 lignes
   reel_gl.py             ~1500 lignes
+  render_arbre.py        ~1400 lignes
   partie_ecrans.py       ~1400 lignes
   goods.py               ~1400 lignes
   world.py               ~1300 lignes
   cloche.py              ~1300 lignes
-  render_arbre.py        ~1300 lignes
   influence.py           ~1300 lignes
   render_panels.py       ~1300 lignes
   inventer.py            ~1200 lignes

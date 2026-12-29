@@ -857,10 +857,11 @@ ETAGE 6  LES SYSTEMES
 
   arbre_lu.py
     L'ARBRE QUI POUSSE, LU : ce que l'ecran Savoirs montre d'un peuple (arbre.py fait, ici on ne fait que lire).
-    classes : Metier, Noeud, Refait, Vue, Fiche, Horizon, Resume, Ancien
-    fonctions : lire, detail, horizon, ailleurs, resume, derniere, ancien,
-      vient_de, exemple
-    constantes : PIC, MONTE
+    classes : Metier, Noeud, Refait, Vue, Fiche, Horizon, Resume, Ecart,
+      Ancien
+    fonctions : lire, effet_en_deux, detail, horizon, ailleurs, resume,
+      phrase, connu, ecarts, a_eux, derniere, ancien, vient_de, exemple
+    constantes : PIC, MONTE, TOUJOURS
 
 
 ETAGE 7  l'IA des bandes, les ordres
@@ -1265,12 +1266,11 @@ ETAGE -  l'interface (pygame)
   render_arbre.py
     L'ECRAN DES SAVOIRS quand l'arbre pousse tout seul (arbre.py ; 2026-12-29) : il prend la place de render_tech dans le meme onglet.
     fonctions : forget, cadre, monde, zy, bout, panneau, depart, montrer,
-      epingles, coche, sous, annees, phrase, compte, compte_tout, noeud_de,
-      bulle, bulle_generation, bulle_metier, bulle_feu, draw, barre,
-      barre_bulle
+      epingles, coche, sous, annees, compte, compte_tout, noeud_de, bulle,
+      bulle_generation, bulle_metier, bulle_feu, draw, barre, barre_bulle
     constantes : TETE, AXE, LEGENDE, BAS, RANG, DEBUT, PX_AN, ZOOM_MAX, FOND,
-      VIF, TRAIT, NOM, CROISE, MOT_ETAT, BAS_FOND, PRES, MAITRES, LEGENDES,
-      CONSEIL
+      VIF, TRAIT, NOM, CROISE, MOT_ETAT, BAS_FOND, PIED, PRES, MAITRES,
+      LEGENDES, CONSEIL
 
   render_batiments.py
     LA PAGE "LES BATIMENTS" de la fenetre du village (2026-10-18 : la
@@ -1397,7 +1397,8 @@ ETAGE -  l'interface (pygame)
     LE CONSEIL DES PEUPLES (onglet Peuples ; 2026-10-18, la maquette A
     choisie par le joueur : docs/maquettes/diplomatie/A_conseil.png).
     fonctions : has_peoples, known_peoples, in_filter, rel_color, signed,
-      ties_of, tie_rows, power_text, token, meter, verdict_line, draw_peoples
+      ties_of, tie_rows, power_text, token, meter, verdict_line, draw_peoples,
+      bulle_ecart
     constantes : APPROACH_COLORS, FAMILIES, TIES, TIE_COLORS, ROW_FILL
 
   render_situations.py
@@ -1592,6 +1593,13 @@ ETAGE -  l'interface (pygame)
                                       verifier : tests/test_terres.py,
                                       tests/test_conseils_du_pays.py
   La portee des chasseurs             learning.hunting_range, learning.RANGE_COST
+  L'arbre qui pousse (2026-12-29)     gestes.py (les gestes, ce qui les pousse),
+                                      inventer.py (le moteur, sans le jeu),
+                                      arbre.py (ce que la partie lui dit et ce
+                                      qu'il lui rend : situation, MARQUES,
+                                      NOMBRES, besoin), noms.py (le francais),
+                                      arbre_lu.py (ce que l'ecran lit),
+                                      render_arbre.py ; tools/essai_universel.py
   Savoirs : arbre, effets, rythme     tech.TECHS, tech.Bonuses, learning.py ;
                                       tournants : turning.py ; tirages : draws.py ;
                                       placer l'arbre : tree_graph.py ;
@@ -2087,6 +2095,10 @@ ETAGE -  l'interface (pygame)
   test_arbre.py               L'arbre qui pousse dans la partie
                               (src/kora/arbre.py, arbre_lu.py) : il remplace
                               la recherche.
+  test_arbre_d_un_autre.py    L'arbre d'un AUTRE peuple (2026-12-29, «
+                              l'évolution technologique du monde ») : sa fiche
+                              dit comment il vit et ce qui le distingue de
+                              vous,
   test_arbre_et_textes_coupes.pyL'arbre de loin, les textes coupes, le voile
                               du titre et les mots du jeu
   test_architecture.py        Les REGLES DU CODE de Kora, verifiees

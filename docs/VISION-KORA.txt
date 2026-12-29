@@ -1692,6 +1692,30 @@ lente, bandes dessinees petites a taille fixe.
     verifies ; puis l'assemblage des pieces qui ont tenu : "le monde repond" (la
     nature, la terre, les gens, la taille). Page : docs/maquettes/le-monde-repond/.
     Le trou qui reste : les grands pays se ressemblent trop. Pas encore son avis.
+  - 2026-12-28, au soir : "prepare un exe jouable pour que je puisse aussi tester" :
+    l'essai JOUABLE « porter » (branche essai/porter, sa spec y est),
+    un mode a part au menu. REFUSE le lendemain (ci-dessous).
+  - Pendant cet essai : "les jeu que tu lance toi mm" : les fenetres noires sur son
+    ecran venaient des essais des agents. Aucune fenetre ne s'ouvre plus chez lui.
+
+  2026-12-29 - UN SEUL ARBRE QUI POUSSE (essai jouable a lui donner ;
+  2026-12-29-un-seul-arbre-qui-pousse.txt ; branche essai/universel)
+  - Il refuse « porter » : "ca manque de generalite et c'est dans des sous menu
+    sans lien avec la recherche, ce n'est pas ce que je veut quand le parle d'un
+    systeme universelle fait mieux que ca........ VRAIMENT MIEUX.... car la tu me
+    propose des idee lacunaire qui n'ont que peu d'originalite et qui sont des
+    bouton dans des sous menu, et n'ont donc aucun interet..... je veut un vrai
+    systeme procedurale pour simuler l'evolution technologique du monde en
+    fonction des direction que prennent les civilisation".
+  - REGLES : jamais un essai limite a un domaine ; jamais une page ou une touche
+    de plus ; l'arbre pousse DANS la recherche et la remplace ; ce qui pousse
+    vient de la direction que prend le peuple.
+  - Reponse : l'ecran Savoirs EST l'arbre du peuple. Des gestes (tailler, cuire,
+    jurer, compter...) s'enchainent, se refont mieux, se soudent en metiers
+    neufs, passent d'un metier a l'autre et d'un peuple a l'autre. Ce que les
+    gens font, batissent, croient et combattent decide de ce qui prend. Les 93
+    savoirs d'avant arrivent quand les mains savent faire : rien ne s'etudie.
+    Attend SON avis ; rien n'est publie.
 
 
 4. REGLES DE TRAVAIL (POUR NE PLUS FAIRE LE MINIMUM)
@@ -2088,12 +2112,11 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
     un clic sur le village d'un tributaire ouvre la fiche de son suzerain, et la
     phrase qui le dit est cachee derriere l'ecran ; declarer la guerre annonce
     « Relation -30 » et en retire 65 (7 -> -58).
+  - UN SEUL ARBRE QUI POUSSE (2026-12-29) : l'essai qui remplace la recherche ; attend
+    SON avis. Ce qui reste imparfait est dans la spec (derniere partie).
   - LE MONDE REPOND (2026-12-28) : le modele general de la technique, assemble apres
-    six recherches et quatre essais ; attend SON avis. Premier morceau conseille :
-    porter, avec l'origine de chaque geste (partie 8 du document ; pas la
-    « bonne taille d'un village » : elle ne compte qu'apres 500 a 900 personnes).
-    NE PAS commencer par les lois et les croyances : tous les pays y prennent la
-    meme reponse (mesure, partie 7).
+    six recherches et quatre essais. Son premier morceau, « porter », est REFUSE : un
+    domaine, des boutons de sous-menu. Remplace par le precedent.
   - UNE TECHNOLOGIE UNIVERSELLE (2026-12-27) : la premiere idee sur ce sujet, remplacee
     par la precedente.
   - UN MONDE QUI INVENTE (2026-12-27) : la proposition d'ou vient l'essai des armes (la page

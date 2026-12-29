@@ -98,3 +98,19 @@ CE QUE LES VRAIES PARTIES ONT MONTRE (deux mondes, 21 ans, 18 a 46 peuples), et 
   L'HISTOIRE S'EMBALLAIT apres l'an 12 : 26 a 30 savoirs a l'an 20 (l'ancien jeu : 18). CORRIGE (besoin) : au-dela de huit savoirs, chacun demande 12 % de maitrise de plus.
   Mesures refaites apres ces corrections (50 peuples, 60 ans, graines neuves) : U1 1,74 ; direction reconnue 94 % ; rangs guerriers 1 2 | paysans 1 1 | marchands 3 1 |
     pasteurs 2 1 | pretres 1 1 ; idee d'un autre metier 65 % ; terre reconnue 68 % (il fallait 80 : TOUJOURS FAUX) ; sans metal -5 % ; inventions par cinquieme 42, 27, 28, 31, 29.
+
+APRES-MIDI DU 2026-12-29 : CE QUE J'AI VU EN LISANT CE QUE FONT LES PEUPLES, ET NON PLUS LES INDICES
+  L'INDICE DE LA TERRE (67 %) TROMPAIT. En lisant, terre par terre, la facon principale de chaque metier : la steppe a des cavaliers et des frondes, la cote des voiles, la montagne des
+    arbaletes et des corvees, le fleuve des arcs, des moulins et de l'eau aux champs. La terre compte ; c'est l'indice (une moyenne de cent gestes) qui ecrase la difference.
+  LA STEPPE N'AVAIT PAS DE FEU : la source « feu » voulait du bois. Faux partout dans le monde (la bouse seche). CORRIGE : le feu est partout, c'est le charbon qui veut du bois.
+  LES IDEES FINISSAIENT TOUTES PAREILLES : a l'an 60, 73 peuples sur 100 avaient « la loi pour tous avec impot ». Deux causes :
+    1. onze gestes pour s'entendre, plus de cent pour les choses. AJOUTE : adopter, juger, heriter, sacrer, confrerie, solder, voter (gestes.py). Certains s'excluent (on commande a
+       son tour, OU de parent a enfant ; tous decident, OU un seul parle pour le ciel) : ce n'est pas un choix du joueur, c'est la vie menee qui tranche.
+    2. un geste qui ne va pas a la vie d'un peuple gardait toute la valeur de ses aides (des guerriers gardaient le conseil des anciens pour ses beaux comptes). CORRIGE : inventer._porte.
+    Apres, an 60 : guerriers « serviteurs du chef avec impot », paysans « conseil des anciens », marchands « confreries » et « assemblee », pasteurs « loi et impot » avec des camps de feutre
+    et des champs sur brulis, pretres « loi au nom du ciel » et temples de pierre.
+  LES NOMS : une entente, une trace, une bete ne se disaient pas (« Impot pour la chasse », « Lecture du ciel au grenier »). CORRIGE : noms.NOM_PLACE, ENSEMBLE, ENTENTE, TRACE, et
+    gestes.PAS_AU_BOUT (ce qui ne remplit pas une place).
+  Mesures refaites (150 peuples, 60 ans) : U1 1,90 (avant : 1,76) ; direction reconnue 97 % (avant : 92) ; coeur du metier semblable d'une direction a l'autre 0,33 (avant : 0,41) ;
+    l'histoire ne ralentit plus (dernier cinquieme / moyenne : 0,90) ; terre reconnue 67 % ; sans metal -6 %.
+  L'ARBRE DES AUTRES : la fiche d'un peuple dit comment il vit et ce qui le distingue de nous ; « Voir leur arbre » ouvre le meme ecran, a lire.
