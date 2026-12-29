@@ -320,3 +320,21 @@ LE HUITIEME JOUEUR NEUF (22 h 30 ; une partie neuve, dix ans, la direction « le
     et 4 797). Le peuple le plus savant va plus loin dans deux mondes sur trois : 31, 45 et 39 savoirs (avant : 42, 28 et 27).
   LAISSE : « Colliers de memoire » et d'autres noms etranges ; les armes montent sans que l'on s'en occupe (+42 % pour 2 % des efforts) ; ce que promet une invention n'est atteint que lorsque tous
     ceux du metier s'y sont mis (la fiche le dit). Il n'a pas essaye : l'arbre des voisins, le village, les vitesses 4 et 5.
+
+LE NEUVIEME JOUEUR NEUF (la nuit du 29 au 30 ; une partie neuve de l'an 1 a l'an 7, une partie avancee de l'an 24 a l'an 27, six mois d'une vieille partie ; il ne connait pas le code)
+  SON VERDICT : « C'est un vrai systeme, pas une liste. Il m'a surpris et a change deux decisions (le sel, le retour a la cote). »
+    Il demandait d'abord : pour chaque perte, la vraie cause, et comment la reprendre. Les huit annonces qu'il a suivies etaient vraies.
+    Le meilleur moment : des marchands vendent du sel, il l'achete a cause de l'arbre, et le salage devient possible tout de suite.
+    La direction se voit : la peche de 16 a 32 % des efforts, ses vivres de +7 a +52 % ; les champs de 4 a 19 %, les recoltes de +14 a +40 %.
+  CE QUI A CHANGE
+    UNE BARRE QUI RECULE DIT SA CAUSE, une seule (arbre_lu.recule_par) : « vos gens s'y appliquent moins, ou ont moins de quoi le faire » n'en etait pas une.
+    CE QUE L'ON LAISSE EN CHANGEANT DE VIE DIT POURQUOI (Facon.laisse : « ils marchent moins »), et le journal en fait le bilan, une ligne deux fois par an (arbre._laisses_dits).
+    CE QUI N'ETAIT QU'UN ESSAI REPREND AUSSI QUAND LA MATIERE REVIENT (le salage ; inventer._reprend, seuil 0,02 au lieu de 0,1), et la perte se dit avant, meme pour un petit metier.
+    UNE ETAPE COMPTE CE QUE LES GENS FONT VRAIMENT DANS CE METIER (arbre.groupes), et non la seule facon principale.
+    LA TERRE D'UN VILLAGE SE VOIT DES SA FONDATION. SANS VOISIN CONNU, RIEN POUR L'ECHANGE. L'IDEE D'UNE CARTE NE CHANGE PLUS pendant qu'elle attend.
+    « C'EST OUVERT » SANS VILLAGE dit « quand vous aurez un village ». « Plus de sel » se clique et ouvre la carte des ressources.
+    UNE CHOSE SE COMPARE A SON METIER (l'hamecon ne se compare plus au javelot). LA FACON PRINCIPALE D'UN METIER A TOUJOURS SON NOM, meme nee pres du bord droit.
+    CE QUI L'EMPORTE SANS RIEN CHANGER ne s'annonce plus comme une victoire : l'arbre le montre.
+  LAISSE : « Encourager la chasse » pour mener a l'ecriture (vrai, par le partage compte du gibier, mais etrange) ; « ailleurs, on fait mieux : +8, surtout X » dont la fiche dit « a peine mieux » ;
+    le cuir promis a +3 % de defense, arrive a 0 ; la valeur du salage change d'une fiche a l'autre ; une annonce et sa ligne verte emploient deux noms ; « l'idee peut venir d'un voisin » ne dit
+    pas comment la prendre ; des noms datent (« Pirogue de peche de l'an 2 ») ; d'un peuple a l'autre, les noms different plus que les effets.

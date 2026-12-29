@@ -2271,6 +2271,11 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
     - un marais colle a la cote ne compte pas comme une cote, sans un mot (treize
       semaines perdues pour « Longer les rives ») ;
     - la force au combat monte sans que l'on s'occupe des armes.
+    Trouves dans la nuit par le NEUVIEME joueur neuf (an 1 a 7, puis an 24 a 27) :
+    - rien ne dit que la partie commence en pause ;
+    - l'onglet Savoirs, clique une seconde fois, ferme l'ecran : le clic suivant
+      part sur la carte et met une bande en route ;
+    - les vitesses 4 et 5 se valent quand le PC est charge.
   Refuse (ne pas le reproposer sans raison neuve) :
   - signer l'exe (SignPath) ; la mini-carte de l'arbre ; l'eclairage de la
     chaine d'un savoir ; "dresser une pierre" ; une FIN de partie ("je ne
