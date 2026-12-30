@@ -2281,6 +2281,13 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
       ouvert : seule une pastille rouge le dit, en haut ;
     - le clic droit sur la carte ne fait rien, sans un mot (le gauche deplace) ;
     - aucun autre peuple rencontre en huit ans, ni dans la partie de l'an 29.
+    Trouves dans la nuit par le ONZIEME joueur neuf (an 24 a 28, puis an 44 a 45) :
+    - la vitesse 5 dit « 10 semaines par seconde » et en tient 1 a 2 (deux jeux
+      ouverts, PC charge) ;
+    - un clic sur « Bientot plus de chevres » ferme Savoirs et ouvre la carte
+      des ressources, sans montrer ou sont les chevres ;
+    - « L'enclos du village : 20 sem. pres des chevres sauvages, ou en... » est
+      coupe (la bulle a la suite).
   Refuse (ne pas le reproposer sans raison neuve) :
   - signer l'exe (SignPath) ; la mini-carte de l'arbre ; l'eclairage de la
     chaine d'un savoir ; "dresser une pierre" ; une FIN de partie ("je ne

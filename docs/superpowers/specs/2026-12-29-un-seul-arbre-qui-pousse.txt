@@ -363,3 +363,23 @@ LE DIXIEME JOUEUR NEUF (le 30, minuit ; une partie neuve, huit ans, la peche ; u
     l'an 29 : la colonne « Ailleurs » reste vide. Il n'a pas essaye : la guerre, le commerce, l'exe.
   L'ALLURE N'A PAS CHANGE (trois mondes neufs, vingt ans) : 23, 22 et 24 savoirs au milieu des peuples (avant : 24, 22 et 24) ; 4 616, 4 703 et 4 652 personnes (avant : 4 339, 4 476 et 4 855).
     Le peuple le plus savant : 36, 41 et 40 savoirs (avant : 43, 39 et 49).
+
+LE ONZIEME JOUEUR NEUF (le 30, une heure du matin ; une partie avancee de l'an 24 a l'an 28, une vieille partie de l'an 44 a l'an 45 ; il ne connait pas le code)
+  SON VERDICT : « C'est un vrai systeme : la meme sauvegarde donne deux suites differentes. » Compris en deux minutes. L'arbre lui a fait quitter les champs.
+    Il demandait d'abord : des causes vraies, puis « comment retrouver ce que j'ai perdu ».
+    La direction se voit : la peche de 15 a 29 % des efforts, ses vivres de +41 a +57 %. Trois voisins ouverts, trois arbres vraiment autres.
+  LA CAUSE DE SA DEMANDE : ce qu'un peuple laissait en changeant de vie ne revenait JAMAIS. Seule une matiere revenue faisait reprendre.
+  CE QUI A CHANGE
+    LA VIE D'AVANT REVIENT, ET CE QUI ALLAIT AVEC ELLE (inventer.retrouvables, _retrouve) : une demi-annee au moins apres, huit ans au plus, si les gestes sont encore dans les mains et si la place
+      est libre. La chose garde son nom, et l'arbre montre le temps ou on l'avait laissee. La flamme dit AVANT le clic ce que l'on y reprendrait ; le journal le dit quand cela arrive.
+    CE QUE L'ON VIENT DE PERDRE RESTE DANS L'ARBRE un an, avec son nom et une croix (arbre_lu.Noeud.perdue).
+    UNE ANNONCE COMPTE TOUT CE QUI MANQUE : s'il manque deux choses, la plus longue donne le delai. « Le bateau de planches : quelques mois » ne regardait que la premiere.
+    LA BARRE EST CELLE DE CE QUI AVANCE : « 85 %, puis 85 % six mois apres » venait du meilleur geste du peuple, pas de celui que l'on poussait.
+    « ET ETRE 900 » : quand les mains ne suffisent pas, le nombre de gens qu'il faudrait (arbre.gens_qu_il_faut), et non « plus de gens ».
+    LA MEME CHOSE NE NAIT PLUS DEUX FOIS (inventer._filiere, _partage) : les memes gestes, dont deux n'en faisaient plus qu'un.
+    Les noms choisis ne sont plus coupes ni barres ; la liste tient six lignes ; « En danger » et « C'est appris » s'ouvrent au clic ; le menu des cartes ne reste plus sur l'arbre.
+  LES ANNONCES, MESUREES (tous les peuples de trois mondes de vingt ans suivent le conseil d'une ligne a barre, deux ans et demi) : 58 suivies, 53 arrivees, dont 46 dans le delai dit.
+  L'ALLURE N'A PAS CHANGE (trois mondes neufs, vingt ans) : 24, 24 et 23 savoirs au milieu des peuples (avant : 23, 22 et 24) ; 5 065, 4 627 et 4 615 personnes (avant : 4 616, 4 703 et 4 652).
+    Le peuple le plus savant : 46, 32 et 36 savoirs (avant : 36, 41 et 40).
+  LAISSE : une chose garde son nom de naissance (« plus d'obsidienne : la peche y perd », et l'on peche surtout au « Harpon d'obsidienne ») ; un rempart de briques ne d'un serment ; un peuple sous la
+    tente a le rouet et le gouvernail ; pendant une famine, la peche, les champs et les reserves disent tous « rien de neuf » ; des noms datent.

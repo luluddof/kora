@@ -133,14 +133,14 @@ ETAGE 0  les inventions
       vie_de, convient, sied, grandeurs, sans, manque, droit, peut, tient,
       monde, niveau, aide, peine, valeur, en_face, pieces, origine,
       gestes_du_metier, a_qui, pour_atteindre, mains_de, tiendra, pratiquer,
-      mue, menacees, demande, quinzaine, bouts_de, pour_lui, ou_sert,
-      ce_serait, curiosite, copie, elague, en_json, de_json, reine, force_si,
-      force, change, dit_chaine, dit, empreinte
+      mue, menacees, retrouvables, demande, quinzaine, bouts_de, pour_lui,
+      ou_sert, ce_serait, curiosite, copie, elague, en_json, de_json, reine,
+      force_si, force, change, dit_chaine, dit, empreinte
     constantes : LONG, NEUVE, MORTE, PENTE, GAGNE, PEINE, MAINS, SEUIL,
       CURIEUX, PERTE, OUBLI_IDEE, APPRIS, REPOS, AIDE, ESSAIS, PROMET, PLEIN,
       FOULE, REFAIRE, MUR, SOUDER, MORCEAUX, SIMPLE, COPIE, AN, COUTUME,
       VIRAGE, PASSE, LOURD, USURE, VIE, STYLE, TRAITS, DUR, MONDE, HOTES,
-      TENU, FAIT_LA_VIE, ORIGINE, REPRISE, VIEUX, VIEILLES
+      TENU, FAIT_LA_VIE, ORIGINE, REVIENT, REPRISE, VIEUX, VIEILLES
 
   noms.py
     LES NOMS : dire en bon francais ce que le moteur invente (inventer.py), pour que le joueur comprenne du premier coup.
@@ -855,11 +855,11 @@ ETAGE 6  LES SYSTEMES
     fonctions : allume, vu, pays_de, pertes, perdue, situation, pres_de_l_eau,
       dehors, il_manque, tenu_de, direction_de, gens_de, voisins_de,
       ennemi_de, contexte, besoin, elan_de, il_faut, groupes, ou_en_est,
-      sait_faire, etape, qui_y_mene, chemin, vit, quitter_sa_voie, marquer,
-      semer, soin, poids, progres, progres_de, acquis_pour, menes, cran,
-      sources, applique, date_de, an_de, naitre, avancer, idee, enseigner,
-      deja, nommer, fait, contre_murs, age, tient, ouvre_mots, semaine_steps,
-      allumer, encourager
+      sait_faire, etape, qui_y_mene, chemin, gens_qu_il_faut, vit,
+      quitter_sa_voie, marquer, semer, soin, poids, progres, progres_de,
+      acquis_pour, menes, cran, sources, applique, date_de, an_de, naitre,
+      avancer, idee, enseigner, deja, nommer, fait, contre_murs, age, tient,
+      ouvre_mots, semaine_steps, allumer, encourager
     constantes : PAS, AN, MEMOIRE, ALLURE, HABITUDE, DONNE, RESSOURCE,
       SEMENCES, BETES, SERRES, SECHE, FOND, METIER, BATI, APPROCHE, CHEF,
       ANNEE_AUX_CHAMPS, SOUVENIR, QUETE, MARQUES, LARGES, CHAQUE_JOUR, VITE,
@@ -874,9 +874,9 @@ ETAGE 6  LES SYSTEMES
     fonctions : lire, a_un_village, part_du_jeu, dans_le_jeu, effet_en_deux,
       nombre, x_sans, detail, depuis, menaces, tendance, horizon, a_venir,
       en_vue, recule_par, raison_abandon, plus_en_vue, epuise, par_elle,
-      prochains, chemin_fait, y_mener, ailleurs, principale, comment_copier,
-      resume, phrase, connu, ecarts, a_eux, derniere, ancien, vient_de, arme,
-      au_village, porteur, nommee, manque, exemple, idee
+      a_retrouver, prochains, chemin_fait, y_mener, ailleurs, principale,
+      comment_copier, resume, phrase, connu, ecarts, a_eux, derniere, ancien,
+      vient_de, arme, au_village, porteur, nommee, manque, exemple, idee
     constantes : RESTE, PIC, BAISSE_BIEN, SUFFIT, ABSENT, SANS_SUITE, LOIN,
       ECART, PROCHE, SANS_VILLAGE, SE_VIT, MIEUX, MONTE, TOUJOURS, BUTS,
       ENCORE, REPRENDRE, PRET, PLUS, BEAUCOUP, DABORD
