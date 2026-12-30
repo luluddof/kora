@@ -154,7 +154,7 @@ def test_de_sa_fiche_a_son_arbre_et_retour(monkeypatch, tmp_path):
 
     def ouvert(r):
         items = r.side_hits["items"]
-        assert "arbre_liste:haut" in items and not any(k.startswith("enc:") for k in items), "leur metier s'ouvre, sans rien a encourager"
+        assert "arbre_liste:haut" in items and not any(k.startswith("enc:") for k in items), "leur metier s'ouvre, sans rien à encourager"
         return note(r)
     pas = iter([
         lambda r: [], lambda r: touche(pygame.K_p), lambda r: [], lambda r: bouton(r, f"people:{lui}"), lambda r: [], lambda r: bouton(r, "arbre_leur"), lambda r: [], note,
