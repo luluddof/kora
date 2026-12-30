@@ -403,7 +403,8 @@ def loin_d_ici(l: str, c: Contexte) -> str:
     souvient un an de ce que l'on y a vu (l'eau), et la steppe apportait le vent (le douzieme joueur neuf, 2026-12-30). "" : rien ne s'y oppose."""
     x = GESTES[l]
     p = "rive" if x.rend == "nage" else x.pays
-    return "pays:" + p if c.ici and p in c.pays and p not in c.ici else ""
+    # Un bateau sans eau, jamais, meme quand la terre l'a oubliee : « Son idée fait son chemin : le balancier », apres un an de savane (le meme).
+    return "pays:" + p if c.ici and p not in c.ici and (p in c.pays or p == "rive") else ""
 
 
 def manque(l: str, c: Contexte, gr: dict, marge: float = 1.0) -> str:

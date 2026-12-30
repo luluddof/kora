@@ -458,3 +458,10 @@ def test_quand_les_gens_manquent_on_dit_le_geste_qui_en_demande_le_moins(jouee, 
     assert ans == float("inf")
     besoins = [arbre.gens_qu_il_faut(jouee, t, v, m, 3.0) for v in arbre.USAGES for m in faits if m in iv.gestes_du_metier(s, v)]
     assert arbre.gens_qu_il_faut(jouee, t, u, l, 3.0) <= 1.6 * min(b for b in besoins if b)
+
+
+def test_pas_de_bateau_sans_eau_meme_apres_un_an(jouee):
+    """« Son idée fait son chemin : le balancier (on met un flotteur à côté de la pirogue) », apres un an de savane (le douzieme joueur neuf)."""
+    c = arbre.contexte(jouee, jouee.tribes[1])._replace(pays=frozenset({"herbe", "bois", "gibier"}), ici=frozenset({"herbe", "gibier"}))
+    assert iv.loin_d_ici("balancier", c) and iv.loin_d_ici("coque", c) and iv.loin_d_ici("radeau", c)
+    assert not iv.loin_d_ici("balancier", c._replace(ici=c.ici | {"rive"})) and not iv.loin_d_ici("tailler", c)

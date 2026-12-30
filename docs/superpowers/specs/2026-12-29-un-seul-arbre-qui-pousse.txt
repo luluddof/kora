@@ -428,3 +428,7 @@ LE DOUZIEME JOUEUR NEUF (le 30, deux heures du matin ; la vieille partie de l'an
     « SORTI DE LA LISTE » ne redit plus ce qui est dans la liste, et ses raisons se lisent en survolant les noms. L'arbre se dit aussi a l'ecran, a l'ouverture d'une vieille partie.
   L'ALLURE N'A PAS CHANGE (trois mondes neufs, vingt et un ans, 37f9e76) : 23, 24 et 24 savoirs au milieu des peuples (avant : 23, 23 et 21) ; 4 599, 4 723 et 4 799 personnes (avant : 4 650, 4 426 et
     4 327). Le peuple le plus savant : 44, 43 et 41 savoirs (avant : 39, 40 et 38).
+  SA TROISIEME PASSE (courte) : le doublon, les raisons, « pres de l'eau », les messages et l'ouverture sont justes. Encore non, a cause du nombre de la charpente (430, puis 29 000). Corrige ensuite :
+    LE NOMBRE NE SE DIT QUE S'IL EST A LEUR MESURE (arbre_lu.FOIS), et la ligne, la bulle et la fiche ont le meme arrondi. La ligne le dit toujours, meme a l'etroit.
+    CE QUI S'EST DIT « BIENTOT » SE DIT LE JOUR VENU (arbre.pertes) : une rive perdue sans un mot, trois bateaux abandonnes.
+    PAS DE BATEAU SANS EAU, meme apres un an de savane (inventer.loin_d_ici) : l'evenement « Une idée neuve » y donnait le balancier d'une pirogue.

@@ -127,7 +127,8 @@ def pertes(state, tribe, ages=None) -> list:
             if y < 0.97 * x:
                 perdu.append((y / x, u))
         # Ce qui se dira perdu se dit avant : un essai de 7 % (le salage) partait sans prevenir (le neuvieme joueur neuf).
-        if not perdu and age <= MEMOIRE:
+        # Et ce qui s'est dit « bientot » se dit le jour venu (« Bientôt plus de rive : 6 sem. », puis rien, et la ligne partie : le douzieme joueur neuf).
+        if not perdu:
             vifs = [x for x in s.techniques if not x.morte and x.part >= 0.02] + [f for h in s.facons.values() for f in h.values()]
             perdu = [(1.0, x.usage) for x in vifs if iv.demande(x.chaine, avec, sans)]
         # Perdu depuis des mois, ce qui en vivait est deja laisse : ces metiers-la, dans l'annee.
@@ -987,7 +988,7 @@ def avancer(state, tribe) -> list:
             else:
                 note(state, LogKind.DECOUVERTE, f"Vos gens n'ont pas vu {noms.DE_LA_TERRE[p.mat][0]} depuis six mois. Dans six mois, y perdront : {y_perdent}. En donne : {noms.DE_LA_TERRE[p.mat][1]}.", to=tribe.id)
         if changes:
-            liste = " ; ".join(f"{a} devient {_petit_nom(b)}" for a, b in changes[:2]) + (f" ; et {len(changes) - 2} autre{'s' if len(changes) > 3 else ''}" if len(changes) > 2 else "")
+            liste = " ; ".join(f"{_petit_nom(a) if i else a} devient {_petit_nom(b)}" for i, (a, b) in enumerate(changes[:2])) + (f" ; et {len(changes) - 2} autre{'s' if len(changes) > 3 else ''}" if len(changes) > 2 else "")
             note(state, LogKind.DECOUVERTE, f"Vos gens n'ont plus {' ni '.join(noms.DE_LA_TERRE[m][0] for m in finies if m in noms.DE_LA_TERRE)}, ils font avec autre chose : {liste}.", to=tribe.id)
         if quittee:
             note(state, LogKind.DECOUVERTE, f"Vos gens ne vivent plus comme avant : ils quittent {tech.VOIES[quittee].name.lower()}. Leurs gestes, eux, restent.", to=tribe.id)
@@ -1196,8 +1197,8 @@ def _dire(state, tribe, s, faits, marques, sus=()) -> None:
                 quoi = f"plus {mat} pour {avant.nom[:1].lower() + avant.nom[1:]}, vos gens se rabattent sur : {noms.technique(x, s, c.matieres)}"
             elif not vieux and x.ne > 0 and x.effet and dict(x.effet).get(x.usage, 0) < 2:
                 continue  # « Enclos et foin pour chevaux l'emporte », et sa fiche : « à peine mieux » (le neuvieme joueur neuf) : l'arbre le montre, cela suffit
-            elif any(l in GESTES and iv.loin_d_ici(l, c) for l in iv.plat(x.chaine)):
-                continue  # « Pirogue l'emporte », trente-huit semaines apres la derniere riviere (le douzieme joueur neuf)
+            elif x.usage == "pecher" and c.ici and "rive" not in c.ici or any(l in GESTES and iv.loin_d_ici(l, c) for l in iv.plat(x.chaine)):
+                continue  # « Pirogue l'emporte », « Harpon l'emporte », trente semaines apres la derniere riviere (le douzieme joueur neuf)
             note(state, LogKind.DECOUVERTE, f"{USAGES[x.usage].nom} : {quoi}. {noms.effet(x, c.matieres)}.", to=tribe.id)
         elif genre == "facon" and not deja(s, x):  # la meme chose, dans un metier de plus : l'arbre le montre, le journal l'a deja dit
             if not _premier(s, x, sus):
