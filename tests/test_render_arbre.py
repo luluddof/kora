@@ -383,6 +383,12 @@ def test_a_la_souris_encourager_cliquer_fermer(monkeypatch, tmp_path):
     pos = {"xy": (700, 700)}
     vu: list = []
 
+    def va(r, cle):
+        x, y, w, h = r.side_hits["items"][cle]
+        return _clic(x + w / 2, y + h / 2)
+
+    neuf: list = []  # l'arbre dessine (render_ramure) : sa branche, le metier en grand, sa flamme deux fois, le retour ; puis la frise des annees
+
     def flamme(r, u):
         x, y, w, h = r.side_hits["items"][f"enc:{u}"]
         return _clic(x + w / 2, y + h / 2)
@@ -401,7 +407,12 @@ def test_a_la_souris_encourager_cliquer_fermer(monkeypatch, tmp_path):
 
     pas = iter([
         lambda r: [], lambda r: [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t, mod=0, unicode="t", scancode=0)], lambda r: [],
-        lambda r: flamme(r, "garder"), lambda r: vu.append(st.tribes[1].encourage) or [],
+        lambda r: va(r, "metier:chasser:t"), lambda r: [],
+        lambda r: neuf.append("enc:chasser" in r.side_hits["items"]) or va(r, "enc:chasser"), lambda r: [],
+        lambda r: neuf.append(st.tribes[1].encourage) or va(r, "enc:chasser"), lambda r: [],
+        lambda r: neuf.append(st.tribes[1].encourage) or va(r, "arbre_liste"), lambda r: [],
+        lambda r: neuf.append("metier:chasser:t" in r.side_hits["items"]) or va(r, "ttab:arbre"), lambda r: [],
+        lambda r: neuf.append("enc:chasser" in r.side_hits["items"] and "arbre_liste" not in r.side_hits["items"]) or flamme(r, "garder"), lambda r: vu.append(st.tribes[1].encourage) or [],
         lambda r: flamme(r, "porter"), lambda r: vu.append(st.tribes[1].encourage) or [],
         lambda r: flamme(r, "porter"), lambda r: vu.append(st.tribes[1].encourage) or [],
         lambda r: point(r), lambda r: [],
@@ -428,6 +439,7 @@ def test_a_la_souris_encourager_cliquer_fermer(monkeypatch, tmp_path):
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: pos["xy"])
     monkeypatch.setattr(partie, "default_save_path", lambda: tmp_path / "kora.json")
     app.play(renderer, _Clock(), app._start_view(st, partie_carte.first_player_band(st), *taille))
+    assert neuf == [True, "chasser", "", True, True]
     assert vu[:3] == ["garder", "porter", ""], vu
     assert ouverte, "un clic d'une main qui hésite ouvre la fiche"
     assert vu[3:] == [True, (True, False), (True, False)], vu

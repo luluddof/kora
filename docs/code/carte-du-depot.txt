@@ -1292,9 +1292,10 @@ ETAGE -  l'interface (pygame)
 
   render_arbre.py
     L'ECRAN DES SAVOIRS quand l'arbre pousse tout seul (arbre.py ; 2026-12-29) : il prend la place de render_tech dans le meme onglet.
-    fonctions : forget, cadre, monde, zy, bout, panneau, depart, montrer,
-      epingles, coche, sous, annees, compte, compte_tout, noeud_de, bulle,
-      bulle_generation, bulle_metier, bulle_feu, draw, barre, barre_bulle
+    fonctions : forget, cadre, monde, zy, bout, panneau, onglets, depart,
+      montrer, epingles, coche, sous, annees, compte, compte_tout, noeud_de,
+      bulle, bulle_generation, bulle_metier, bulle_feu, draw, barre,
+      barre_bulle
     constantes : TETE, AXE, LEGENDE, BAS, RANG, DEBUT, PX_AN, ZOOM_MAX, FOND,
       VIF, TRAIT, NOM, CROISE, MOT_ETAT, BAS_FOND, PIED, MUET, PRES, MAITRES,
       LEGENDES, PLAFOND, CONSEIL
@@ -1427,6 +1428,11 @@ ETAGE -  l'interface (pygame)
       ties_of, tie_rows, power_text, token, meter, verdict_line, draw_peoples,
       bulle_ecart
     constantes : APPROACH_COLORS, FAMILIES, TIES, TIE_COLORS, ROW_FILL
+
+  render_ramure.py
+    L'ARBRE DES SAVOIRS, DESSINE (2026-12-30, son choix sur trois croquis : « l'arbre c'est pas mal ») : ce que l'onglet Savoirs montre d'abord.
+    fonctions : forget, bourgeons, placer, metier_de, draw
+    constantes : GAUCHE, DROITE, RANG
 
   render_situations.py
     Les situations a l'ecran (situations.py), dans la charte « Feu et ocre ».
@@ -2337,6 +2343,10 @@ ETAGE -  l'interface (pygame)
                               les ages, chaque invention se clique,
   test_render_math.py         La projection a l'ecran sans fenetre : pixel et
                               case aller-retour, colonnes
+  test_render_ramure.py       L'arbre des savoirs dessine
+                              (src/kora/render_ramure.py) : ses noms ne se
+                              touchent pas, chaque clic mene ou il dit, un
+                              metier s'ouvre en grand.
   test_research.py            La recherche refaite : les grands tournants
                               (turning.py, a la maniere des
   test_resources.py           Ressources du pays : plusieurs par case, cuites

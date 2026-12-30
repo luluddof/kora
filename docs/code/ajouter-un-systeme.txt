@@ -57,9 +57,9 @@ bas au plus haut :
        reel, reel_eau, reel_gl, render, render_arbre, render_batiments,
        render_battle, render_country, render_decisions, render_fiche,
        render_gens, render_menu, render_numbers, render_objectifs,
-       render_panels, render_peuples, render_situations, render_tech,
-       render_trade, render_treasury, render_tutoriel, render_village,
-       render_wars, rive, screens, theme, tree_graph, tutoriel
+       render_panels, render_peuples, render_ramure, render_situations,
+       render_tech, render_trade, render_treasury, render_tutoriel,
+       render_village, render_wars, rive, screens, theme, tree_graph, tutoriel
 <<< fin auto >>>
 
   - Les systemes (etage 5) s'appellent entre eux : ils s'importent alors

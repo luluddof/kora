@@ -421,7 +421,8 @@ def panneau(state, width: int, height: int, rail: int, cam=None, tab: str = "arb
     centre = (droite - 96, by + 14, 96, 26)
     plus, moins = (centre[0] - 34, by + 14, 28, 26), (centre[0] - 66, by + 14, 28, 26)
     nombres = (moins[0] - 14 - 118, by + 14, 118, 26)
-    tabs = {"arbre": (nombres[0] - 6 - 92, by + 14, 92, 26), "nombres": nombres} if de is None else {}
+    annees_ = (nombres[0] - 6 - 104, by + 14, 104, 26)
+    tabs = {"ramure": (annees_[0] - 6 - 92, by + 14, 92, 26), "arbre": annees_, "nombres": nombres} if de is None else {}
     retours = {} if de is None else {"arbre_fiche": (nombres[0] - 6 - 110, by + 14, 110, 26), "arbre_moi": nombres}
     feux = {}
     gx, _gy, gw, _gh = c["gauche"]
@@ -441,7 +442,15 @@ def panneau(state, width: int, height: int, rail: int, cam=None, tab: str = "arb
             feux[m.id] = (int(gx + 4), int(cy - t / 2), 22, t)
     lay = dict(c, tab=tab, tabs=tabs, numbers=page_layout((bx + 14, by + 8 + TETE + 6, bw - 28, bh - TETE - 32)) if tab == "nombres" else None,
                cam=cam, world=mo, zoom_in=plus, zoom_out=moins, center=centre, feux=feux, rangees=rangees, arbre=True, nodes={}, visible={}, de=de, retours=retours, qui=None if de is None else (state.tribes[de].name, country_color(state, de)))
+    if tab == "ramure":  # l'arbre dessine n'a ni toile a glisser, ni rangees : ses clics viennent de son dessin (render_ramure.draw)
+        lay.update(view=(-9, -9, 1, 1), feux={}, rangees={}, zoom_in=(-9, -9, 1, 1), zoom_out=(-9, -9, 1, 1), center=(-9, -9, 1, 1))
     return lay
+
+
+def onglets(screen, lay: dict, dans) -> None:
+    """L'arbre dessine (render_ramure), la frise des annees (ici), les nombres."""
+    for key, mot, icone in (("ramure", "L'arbre", "savoir"), ("arbre", "Les années", "journal"), ("nombres", "Les nombres", "abaque")) if lay["tabs"] else ():
+        theme.button(screen, lay["tabs"][key], mot, "second", True, dans(lay["tabs"][key]), icon_key=icone, active=lay["tab"] == key)
 
 
 def _vu(vy: float, vh: float, ry: float, rh: float, cy: float, z: float) -> tuple:
@@ -988,7 +997,7 @@ def _haut(surf, lay, vue, ox: int, oy: int) -> list:
     cw = _ecrit(surf, "mini", compte(vue, "chez eux" if eux else "chez vous"), C.cendre, tx, y + 22, fin - tx)
     if tout := compte_tout(vue):
         bulles.append(((tx, y + 22, cw, 18), tout))
-    if lay["tab"] == "nombres":
+    if lay["tab"] in ("nombres", "ramure"):
         return bulles
     f, mini = theme.font("etiquette"), theme.font_file("sans", 14)
     ax, ay, _aw, _ah = lay["axe"]
@@ -1462,7 +1471,7 @@ def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict, de: int | None =
         _ecrit(surf, mini, "La font aussi : " + ", ".join(chez), C.cendre, x, y, lw, bulles=bul)
 
 
-def _retour(surf, h: int, out: dict, mot: str = "Revenir à la liste") -> int:
+def _retour(surf, h: int, out: dict, mot: str = "Fermer la fiche") -> int:
     """Fermer la fiche : « il faut trouver un endroit vide de l'arbre où cliquer » (le septieme joueur neuf). Sa largeur."""
     dw = _ecrit(surf, theme.font("mini"), mot, C.braise, 14, h - 26)
     out["liens"].append(((8, h - 30, dw + 12, 24), "arbre_liste"))
@@ -1933,8 +1942,7 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> dict:
     def dans(rect) -> bool:
         return rect[0] <= mx < rect[0] + rect[2] and rect[1] <= my < rect[1] + rect[3]
 
-    for key, mot in (("arbre", "L'arbre"), ("nombres", "Les nombres")) if lay["tabs"] else ():
-        theme.button(screen, lay["tabs"][key], mot, "second", True, dans(lay["tabs"][key]), icon_key="abaque" if key == "nombres" else "savoir", active=lay["tab"] == key)
+    onglets(screen, lay, dans)
     for key, mot, icone in (("arbre_fiche", "Leur fiche", "peuples"), ("arbre_moi", "Votre arbre", "savoir")) if lay["retours"] else ():
         theme.button(screen, lay["retours"][key], mot, "second", True, dans(lay["retours"][key]), icon_key=icone)
     if lay["tab"] == "nombres":

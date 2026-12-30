@@ -437,3 +437,10 @@ LE DOUZIEME JOUEUR NEUF (le 30, deux heures du matin ; la vieille partie de l'an
     changent de plus d'un tiers, 32 raisons changent, souvent parce que la chose avance (« un peu plus de memoire », puis « tout est prêt »).
   LAISSE : LE SIEGE DES VILLAGES, dans la vieille partie, demande 230 personnes, puis 250, puis 410 a 180 personnes, puis « encourager : les armes » sans nombre : le geste qu'il attend (le levier) est
     laisse par les paysans pendant qu'on l'attend, et le joueur ne sait pas quoi faire pour l'obtenir. « Des villages frères : 7 ans », puis 4 ans un an apres, sans rien faire.
+
+L'ARBRE DESSINE (2026-12-30). Son avis apres une partie neuve : « j'aime bien mème si l'affichage est a revoir ». Trois croquis avec les nombres de sa partie (l'arbre, le camp, un metier a la fois) ; il a
+  choisi : « l'arbre c'est pas mal ». Ce qui genait, vu sur SA partie : quatorze rangees au meme niveau, une frise vide au debut, deux tableaux, une legende, une centaine de textes.
+  render_ramure.py, premier onglet de Savoirs : un tronc (ses gens), une branche par metier, TOUJOURS A LA MEME PLACE (a gauche ce qui nourrit et abrite, a droite ce qui tient les gens ensemble),
+  grosse comme la part des efforts ; au bout la facon de faire d'aujourd'hui et son nombre ; une feuille par invention en service ; en pointille ce qui approche et ce qu'il y manque. Un clic sur une
+  branche : ce metier en grand (sa flamme, ce qu'ils font, ce qu'ils ont laisse, la suite), et la fiche de l'invention en bas. La frise des annees reste dans son onglet, et pour l'arbre d'un autre peuple.
+  Un nom qui n'a pas la place devient une feuille sans nom, a survoler : deux noms ne se touchent jamais (tests/test_render_ramure.py, quatre ages, trois tailles d'ecran).

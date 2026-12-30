@@ -581,7 +581,7 @@ class ScreenClicks(WindowDrag):
         self.ui["arbre_de"] = None
         if arbre.allume(self.state):
             self.tech_pick = self.ui["tech_cam"] = None
-            self.ui["tech_tab"] = "arbre"
+            self.ui["tech_tab"] = "ramure"
         ready = objectifs.next_techs(self.state) if objectifs.research_idle(self.state) else []
         if ready:
             self.open_tree(ready[0])
@@ -595,7 +595,7 @@ class ScreenClicks(WindowDrag):
         savoir (2026-12-03 : il etait hors de l'ecran a l'ouverture)."""
         screens.close_all(self.ui)
         self.side_panel = "savoirs"
-        self.ui["tech_tab"] = "arbre"
+        self.ui["tech_tab"] = "ramure" if arbre.allume(self.state) else "arbre"
         self.ui["arbre_de"] = None
         self.tech_pick = tid
         if arbre.allume(self.state):

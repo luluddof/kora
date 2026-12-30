@@ -66,7 +66,7 @@ from src.kora import (
     francais,
     glisse,
     points,
-    render_arbre,
+    render_arbre, render_ramure,
     render_tutoriel,
     __version__,
     battle as _battle,
@@ -3243,7 +3243,7 @@ class Renderer:
                 de = ui["arbre_de"] = None
             tree = render_arbre.panneau(state, w, h, TAB_W + 4, ui.get("tech_cam"), ui.get("tech_tab", "arbre"), aside, de)
             # Une invention demandee d'ailleurs (la barre du haut, une nouvelle, un but) : la vue l'amene.
-            if vers := ui.pop("arbre_vers", 0):
+            if (vers := ui.pop("arbre_vers", 0)) and tree["tab"] != "ramure":
                 ui["tech_cam"] = render_arbre.montrer(tree, vers)
                 tree = render_arbre.panneau(state, w, h, TAB_W + 4, ui["tech_cam"], "arbre", aside, de)
         elif panel == "savoirs" and ui.get("tech_cam") is None:
@@ -3365,7 +3365,7 @@ class Renderer:
         # Ecran des savoirs a la maniere de Victoria 3 : voir render_tech.py ;
         # l'arbre qui pousse tout seul (arbre.allume) : render_arbre.py.
         if lay.get("arbre"):
-            self.side_hits["items"].update(render_arbre.draw(self, state, lay, pick, ui))
+            self.side_hits["items"].update((render_ramure if lay["tab"] == "ramure" else render_arbre).draw(self, state, lay, pick, ui))
             return
         render_tech.draw(self, state, lay, pick, ui)
 
