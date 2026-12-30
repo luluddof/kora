@@ -1048,6 +1048,9 @@ def technique(t: Technique, s=None, matieres=None) -> str:
 # UNE LISTE : jamais deux fois le meme nom
 # ----------------------------------------------------------------------------------------------------------------------
 
+_NOUVEAU = {"m": "Nouveau", "f": "Nouvelle", "mp": "Nouveaux", "fp": "Nouvelles"}
+
+
 def _separe(t: Technique, nu: Technique, s, mat, an=None):
     """Les noms qui disent en quoi t n'est pas les autres, du meilleur au dernier recours, sans fin. nu : celle qui garde le nom tout court."""
     ch, sorte = t.chaine, rend(t.chaine)
@@ -1072,6 +1075,9 @@ def _separe(t: Technique, nu: Technique, s, mat, an=None):
         yield from (_tient(noms, _OUVRIERS[l], g, mat, ch) for l in _ordre(t) if l in _OUVRIERS)
     # Rien qui se dise en un mot : l'annee ou elle est nee, puis son rang.
     noms = [x.replace("|", "") for x in (technique(t, s, mat), *noms)]
+    # « Nouvelle lecture de l'eau », comme on dit un pont neuf : « Lecture de l'eau de l'an 25 » sonnait faux a trois joueurs neufs (2026-12-30).
+    if t.ne > 0 and g in _NOUVEAU:
+        yield from (f"{'Nouvel' if g == 'm' and x[0].casefold() in 'aeiouéèêâîô' else _NOUVEAU[g]} {x[0].lower()}{x[1:]}" for x in dict.fromkeys(noms) if " et " not in x and "," not in x)
     if an is not None and t.ne > 0:
         jour = f" de l'an {an(t.ne)}"
         yield from (x + jour for x in dict.fromkeys(noms + [_court(noms[-1], LARGE - len(jour))]))

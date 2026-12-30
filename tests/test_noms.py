@@ -221,3 +221,13 @@ def test_des_maitres_de_ce_que_l_on_fait_encore():
     """« Les maîtres du radeau et du balancier », chez des pecheurs en pirogue (le septieme joueur neuf)."""
     assert noms.specialite("radeau+coque+balancier") == "Les maîtres de la pirogue et du balancier"
     assert noms.specialite("radeau+coque") == "Les maîtres de la pirogue"
+
+
+def test_la_deuxieme_du_meme_nom_est_nouvelle_pas_datee():
+    """« Lecture de l'eau de l'an 25 », « Barrage à poissons de l'an 44 » : trois joueurs neufs l'ont dit absurde (2026-12-30)."""
+    vieux = iv.Technique(1, "elever", ("*gibier", "suivre", "parquer"), ne=1, nom="Enclos à bœufs")
+    neuf = iv.Technique(2, "elever", ("*gibier", "suivre", "apprivoiser", "parquer"), ne=400)
+    nom = noms.distingue([vieux, neuf], None, {"bete_mat": (1.0, "bœufs")}, lambda d: 16)[-1]
+    assert nom != vieux.nom and "de l'an" not in nom, nom
+    noms_ = [next(x for x in noms._separe(iv.Technique(3, u, ch, ne=9), vieux, None, {}, lambda d: 9) if x and x.startswith("Nouve")) for u, ch in (("elever", ("*gibier", "suivre", "parquer")), ("chasser", ("*main", "tailler", "plier")), ("porter", ("*bras", "radeau", "coque")))]
+    assert noms_[0].startswith("Nouvel enclos") and noms_[1].startswith("Nouvel arc") and noms_[2].startswith("Nouvelle pirogue"), noms_
