@@ -531,7 +531,8 @@ def test_une_barre_que_rien_ne_fera_monter_ne_se_montre_pas():
             assert not h.a and h.mene[0].startswith("encourager : ")
         elif h.manque.startswith(arbre_lu.PLUS):
             vus.add("mieux")
-            assert arbre_lu.PROCHE <= h.a < 1.0 and "plus de gens" not in h.mene[0], "sa barre peut finir"
+            # La barre est celle du geste que l'on pousse : PROCHE juge le meilleur de tous leurs gestes, qui peut etre un autre (0,599 pour 0,6, 2026-12-30).
+            assert 0.0 < h.a < 1.0 and h.mene[0].endswith((" ans environ)", "(un an environ)", "(quelques mois)")), "sa barre peut finir"
     assert vus
     gr = iv.grandeurs(s)
     for k in gr:
