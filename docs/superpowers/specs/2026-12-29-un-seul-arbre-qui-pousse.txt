@@ -384,3 +384,15 @@ LE ONZIEME JOUEUR NEUF (le 30, une heure du matin ; une partie avancee de l'an 2
   LAISSE : une chose garde son nom de naissance (« plus d'obsidienne : la peche y perd », et l'on peche surtout au « Harpon d'obsidienne ») ; un rempart de briques ne d'un serment ; un peuple sous la
     tente a le rouet et le gouvernail ; pendant une famine, la peche, les champs et les reserves disent tous « rien de neuf ».
   LES NOMS DATES (« Lecture de l'eau de l'an 25 », dit absurde par trois joueurs) : « Nouvelle lecture de l'eau » (noms._separe). Mesure sur 5 584 noms de trois mondes : 92 datent encore (avant : 363).
+  SA DEUXIEME PASSE, SUR LA VERSION CORRIGEE (deux parties jumelles : l'une change de metier, l'autre suit les conseils) : « l'arbre et le retour des savoirs sont nettement meilleurs, mais un joueur
+    qui suit les conseils perd un an ». Il disait non pour ce soir. Corrige ensuite, chaque fois a la cause :
+    CE QUE LE CHEF ENCOURAGE S'ESSAIE D'ABORD (inventer._essaie) : « l'arc, 100 %, les défenses, quelques mois » a attendu 58 semaines, parce que ce metier n'avait que 2 % des gens. Mesure, tous les
+      peuples de trois mondes, vingt-cinq choses pretes : 23 essayees en trente-cinq semaines au plus, la moitie en douze.
+    UN DETOUR NE COUTE PAS POUR TOUJOURS : ce qui revient se compare au jour ou on l'a laisse (Facon.allait), et non aux habitudes, qui ne bougent pas en un an ; et l'on ne laisse plus ce que le chef
+      ramene (inventer.menacees). Trois allers et retours d'un an, sur sa partie : quatre a six choses reviennent (avant : une ou aucune au retour).
+    RIEN D'ANNONCE HORS DE PORTEE (arbre_lu.BIEN_PLUS) : « et être 1700 », dit a 386 personnes. La fiche dit pourquoi le nombre compte : trop peu de mains pour mieux faire ce geste.
+    UN CONSEIL RESTE CELUI QUE L'ON SUIT, s'il y mene presque aussi vite (arbre.chemin) : la tour de guet avait change trois fois de metier en un an. « Continuer : les réserves », a qui les encourage.
+    « EN DANGER » SE LIT AUSSI SUR LA FICHE ; et un tiers de point de peche en moins ne fait plus « moins de pêche » : « moins de pêche qu'autrefois ».
+    La bulle du pays, cachee sous l'arbre, ne s'ouvre plus. « Tout est prêt : cliquez ici pour choisir la bande, puis Village [V] ».
+  LAISSE : un peuple sous la tente « tient par écrit le registre des pistes du gibier » en l'an 23 ; « la pointe d'os : encourager l'accord » ; une annonce sur dix n'arrive pas (la derniere marche demande
+    parfois plus de gens que prevu) ; des textes coupes par « ... » dans la liste (la bulle a la suite) ; la poignee de la fenetre passe sur le titre.

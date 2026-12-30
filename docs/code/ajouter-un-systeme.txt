@@ -895,6 +895,10 @@ La carte du depot (section 4) donne cet ordre en detail.
     montre ce que le joueur pousse, pas le meilleur du peuple (arbre_lu._horizon).
     Verifier en SUIVANT le conseil chez tous les peuples d'un monde, pas en
     relisant le calcul (2026-12-30).
+  - CE QUE LE JOUEUR DEMANDE PASSE AVANT LE HASARD DE LA TAILLE : ce qui est pret dans
+    le metier encourage s'essaie aussi vite que dans un grand metier
+    (inventer._essaie). Et un conseil ne se donne qu'a qui peut le suivre
+    (arbre_lu.BIEN_PLUS), et ne change pas tant qu'il mene au but (2026-12-30).
 
 4.5 Les gens, les villages, les troupes
   - LES GENS ONT UN AGE ET UN SEXE (2026-12-21, les generations) :
