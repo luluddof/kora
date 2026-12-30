@@ -834,7 +834,7 @@ def _horizon(state, tribe, combien: int, vers: str | None = None) -> list:
     gr = iv.grandeurs(s)
     bouts = iv.bouts_de(s, c)
     connus = [state.tribes[t] for t in diplo.contacts_of(state, tribe.id) if t in state.tribes and state.tribes[t].savoir is not None]
-    lot, loin = [], []
+    lot, loin, mains = [], [], {}  # mains : {geste: (ce qui y mene, la barre)}, quand il n'y manque que des mains
     for l, g in GESTES.items():
         if s.maitrise.get(l, 0.0) > 0.05 or l in s.juges or not any(q in bouts for q in g.prend):
             continue
@@ -884,6 +884,9 @@ def _horizon(state, tribe, combien: int, vers: str | None = None) -> list:
                 manque, mene = f"{PLUS}{noms.grandeur(k)}", [y_mener(u, ans, deja=u == tribe.encourage)]
                 monte = f"{monte} {noms.grandeur(k)[:1].upper() + noms.grandeur(k)[1:]} vient surtout, chez vous, de : {deja}." if deja else monte
             else:
+                if u:
+                    faut = iv.pour_atteindre(s, k, v)[fait]
+                    mains[l] = (y_mener(u, math.inf, arbre.gens_qu_il_faut(state, tribe, u, fait, faut), arbre.gens_de(state, tribe.id), u == tribe.encourage), max(0.01, min(0.99, s.maitrise.get(fait, 0.0) / faut)))
                 manque, a, mene = DABORD, 0.0, []
         lot.append((-(1.5 if pret else pres or a if a else 0.8 if manque == SUFFIT else 0.7 if manque == DABORD else 0.55 + 0.1 * bool(chez)) - 0.25 * g.gain * iv.convient(l, c.vie), l, manque, a, mene, chez, monte, dur))
     # Ceux que l'on vient d'apprendre, un an durant, en tete.
@@ -936,6 +939,9 @@ def _horizon(state, tribe, combien: int, vers: str | None = None) -> list:
             elif a:
                 # « La précision des mains : filer, tisser, polir, coudre » : aucun n'est un metier de la liste (le neuvieme joueur neuf).
                 manque, mene = f"{BEAUCOUP}{noms.grandeur(k)}", [f"de loin, par : {_minuscule(USAGES[_PORTE[k]].nom)}" if k in _PORTE else "c'est encore loin"]
+            elif l in mains:
+                # « La charpente » a 96 %, le métal a 85 %, chez 213 paysans : rien a inventer d'abord, il ne manque que des mains, et la liste n'en disait rien.
+                manque, a, mene = f"{PLUS}{noms.grandeur(k)}", mains[l][1], [mains[l][0]]
             else:
                 continue
         out.append(Horizon(noms.geste(l), USAGES[u].nom, manque, a, mene, chez, monte, pret=manque == PRET, cle=l, dit=dit, effet=effet, avant=principale(state, tribe.id, u)))
@@ -962,7 +968,7 @@ def prochains(state, tribe_id: int, combien: int = 2) -> list:
 
 
 def _prochains(state, tribe, combien: int) -> list:
-    out = []
+    out, vous = [], arbre.gens_de(state, tribe.id)
     # « Fonder un village » reste tant qu'il n'est pas fonde (le cinquieme joueur neuf : « a disparu, alors que je ne l'ai pas fonde »).
     recent = {tid: date for tid, date in tribe.savoir.ouverts if arbre.date_de(state) - date < arbre.AN or tid == "sedentarite" and not a_un_village(state, tribe.id)} if tribe.savoir is not None else {}
     for k, (tid, mot) in enumerate(arbre.OUVRIRA.items()):
@@ -982,8 +988,8 @@ def _prochains(state, tribe, combien: int) -> list:
         sien = arbre.MARQUES[tid][2] == tribe.encourage
         if mains < (0.3 if sien else PROCHE) or len(vecu) > 1:
             continue
-        if hors_de_portee(a.ans, a.gens, arbre.gens_de(state, tribe.id)):
-            continue  # « La tour de guet : encourager les réserves, et être 1700 », a 386 personnes : cela n'approche pas (le onzieme joueur neuf)
+        # « La tour de guet : encourager les réserves, et être 1700 », a 386 personnes : cela n'approche pas (le onzieme joueur neuf). En dernier, avec sa raison.
+        loin = hors_de_portee(a.ans, a.gens, vous)
         reste = [(g, b) for g, b in enumerate(a.besoins) if not b[1]]
         if not reste:  # tout y est : il vient a la prochaine quinzaine
             continue
@@ -993,10 +999,10 @@ def _prochains(state, tribe, combien: int) -> list:
             # La meme chose que sa fiche (ancien) : « Jarre cuite à vivres » ici, « Cuir tanné » la-bas, pour la meme barre (le dixieme joueur neuf).
             mot_manque = mot_manque.split(" ou ")[0] if mot_manque.startswith((ENCORE, REPRENDRE)) else f"savoir faire : {noms.geste(a.avance)}"
         # LA BARRE EST CELLE DE CE QUI MANQUE LE PLUS (« Un camp de plus » : 96 %, puis 33 % le jour ou la deuxieme condition est sortie de l'ombre).
-        out.append((0 if sien else 1, bool(vecu), -mains, k, Horizon(mot, USAGES[a.metier].nom if a.metier else "", mot_manque, min(0.99, *(b[2] for _g, b in reste)), [y_mener(a.metier, a.ans, a.gens, deja=a.metier == tribe.encourage) if g < n else f"cela se vit, puis : {_minuscule(USAGES[a.metier].nom)}" if a.metier in USAGES else SE_VIT], [], a.ouvre, tid)))
+        out.append((2 if loin else 0 if sien else 1, bool(vecu), -mains, k, Horizon(mot, USAGES[a.metier].nom if a.metier else "", mot_manque, min(0.99, *(b[2] for _g, b in reste)), [NOMBREUX if loin else y_mener(a.metier, a.ans, a.gens, deja=a.metier == tribe.encourage) if g < n else f"cela se vit, puis : {_minuscule(USAGES[a.metier].nom)}" if a.metier in USAGES else SE_VIT], [], a.ouvre, tid)))
     out.sort(key=lambda e: e[:4])
-    faits, siens, autres = ([e[-1] for e in out if e[0] == k] for k in (-1, 0, 1))
-    return (faits + siens[:1] + autres + siens[1:])[:combien]
+    faits, siens, autres, loin = ([e[-1] for e in out if e[0] == k] for k in (-1, 0, 1, 2))
+    return (faits + siens[:1] + autres + siens[1:] + loin)[:combien]
 
 
 def chemin_fait(state, tribe_id: int, tid: str) -> float:

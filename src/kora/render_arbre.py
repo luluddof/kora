@@ -1127,9 +1127,9 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     combien = max(3, (h - 34) // pas)
     # Ce que le JEU va ouvrir d'abord (le commerce, un village...) : deux lignes au plus, un clic dit tout ce qu'il y faut.
     # Deux reussites au plus (« quatre lignes vertes du passé sur cinq : je n'ai plus de choix à faire », le septieme joueur neuf).
-    faits, jeu, une = [], [], getattr(arbre_lu.lire(state, me), "une", {})
+    faits, jeu, loin, une = [], [], [], getattr(arbre_lu.lire(state, me), "une", {})
     for e in arbre_lu.prochains(state, me, 6):
-        (faits if e.ouvert else jeu).append(e)
+        (faits if e.ouvert else loin if e.mene == [arbre_lu.NOMBREUX] else jeu).append(e)
     # Pas cinq fois la meme chose : deux au plus a qui il manque la meme chose, puis le reste.
     tous, vus = arbre_lu.horizon(state, me, 14), {}
     for e in tous:
@@ -1138,6 +1138,8 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     # ESSAYE SANS SUITE : une ligne pour tous, la derniere, toujours la (le septieme joueur neuf : « Le cuir : tout est prêt », puis plus un mot).
     vains = [e for e in tous if e.essaye]
     tous = [e for e in tous if not e.ouvert and not e.essaye]
+    loin += [e for e in tous if e.mene == [arbre_lu.NOMBREUX]]
+    tous = [e for e in tous if e not in loin]
     vers = state.tribes[me].encourage
     vise = arbre_lu.par_elle(state, me, vers) if vers else []
     # Ce que l'on encourage n'attend plus de grand pas : cela se dit. « Rien de neuf », et la flamme disait « mène à : les potiers » (le dixieme joueur neuf).
@@ -1153,6 +1155,7 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     lot = sorted(faits, key=lambda e: -e.ouvert)[: min(2, max(0, combien - len(jeu) - 1 - (combien > 4)))] + jeu
     lot += [e for e in tous if e in vus[_manque(e)][:2]][: combien - len(lot)]
     lot += [e for e in tous if e not in lot][: combien - len(lot)]
+    lot += loin[: max(0, combien - len(lot))]  # ce qui demande bien plus de gens : s'il reste de la place
     partis, recule = _memoire(state, me, lot, tous, vains)
     lot = lot[: combien - (bool(partis) and not vains and 30 + (len(lot) + bool(fin or quitte) + bool(plafond) + 1) * pas > h)]
     _titre(surf, "Ce qui approche", 14, 9)
@@ -1181,7 +1184,7 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
         _ecrit(surf, gras, "En danger", C.alerte, 14, y, c1 - 24, bulles=out["bulles"])
         _ecrit(surf, mini, dit, C.lin, c1, y, c3 - c1 - 12, bulles=out["bulles"])
         phrase = _vie_change(change)
-        _ecrit(surf, mini, phrase if mini.size(phrase)[0] <= mid - c3 - 8 else change, C.lin, c3, y, mid - c3 - 8, bulles=out["bulles"])
+        _ecrit(surf, mini, next((x for x in (phrase, change) if mini.size(x)[0] <= mid - c3 - 8), phrase.split(" :")[0]), C.lin, c3, y, mid - c3 - 8, bulles=out["bulles"])
         out["bulles"].append((r, [("Vos gens risquent de laisser cela", C.alerte, "petit_gras"), *((f"{f.nom} : {_effets([(USAGES[u].nom, x) for u, x in f.effet], arbre_lu.lire(state, me))}", C.lin, "petit") for f in vont[:5]),
                                   (f"V{_vie_change(change)[1:]}. Cela va mal avec : si elle continue ainsi, ils en laisseront une partie." + (f" Pour le garder : encourager {' ou '.join(_petit(USAGES[u].nom) for u in garde)}." if garde else ""), C.savoir, "petit")]))
         if n := next((une[f.n] for f in vont if f.n in une), 0):

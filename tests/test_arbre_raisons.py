@@ -352,3 +352,14 @@ def test_on_ne_laisse_pas_ce_que_le_chef_ramene(jouee):
     assert iv.menacees(s, c, date) == []
     s.vise = ("elever", 0, ())
     assert len(iv.menacees(s, c, date)) == 1
+
+
+def test_quand_il_ne_manque_que_des_mains_cela_se_dit(jouee, monkeypatch):
+    """« La charpente » a 96 %, le métal a 85 %, chez 213 paysans d'une vieille partie, et une liste presque vide : il ne manquait que des mains (2026-12-30)."""
+    import math
+    vrai = arbre.chemin
+    monkeypatch.setattr(arbre, "chemin", lambda *a, **k: (*vrai(*a, **k)[:2], math.inf))
+    monkeypatch.setattr(iv, "peut", lambda *_a: False)
+    dits = [e for e in arbre_lu._horizon(jouee, jouee.tribes[1], 30) if e.a and not e.ouvert]
+    assert dits and all(e.manque.startswith(arbre_lu.PLUS) for e in dits)
+    assert all(e.mene == [arbre_lu.NOMBREUX] or ", et être " in e.mene[0] or "plus de mains" in e.mene[0] for e in dits), [e.mene for e in dits]

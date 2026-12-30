@@ -392,7 +392,10 @@ LE ONZIEME JOUEUR NEUF (le 30, une heure du matin ; une partie avancee de l'an 2
       ramene (inventer.menacees). Trois allers et retours d'un an, sur sa partie : quatre a six choses reviennent (avant : une ou aucune au retour).
     RIEN D'ANNONCE HORS DE PORTEE (arbre_lu.BIEN_PLUS) : « et être 1700 », dit a 386 personnes. La fiche dit pourquoi le nombre compte : trop peu de mains pour mieux faire ce geste.
     UN CONSEIL RESTE CELUI QUE L'ON SUIT, s'il y mene presque aussi vite (arbre.chemin) : la tour de guet avait change trois fois de metier en un an. « Continuer : les réserves », a qui les encourage.
+    QUAND IL NE MANQUE QUE DES MAINS, CELA SE DIT : dans la vieille partie, la charpente et le metal etaient tout pres, et la liste restait vide.
     « EN DANGER » SE LIT AUSSI SUR LA FICHE ; et un tiers de point de peche en moins ne fait plus « moins de pêche » : « moins de pêche qu'autrefois ».
     La bulle du pays, cachee sous l'arbre, ne s'ouvre plus. « Tout est prêt : cliquez ici pour choisir la bande, puis Village [V] ».
+  L'ALLURE N'A PAS CHANGE (trois mondes neufs, vingt ans, 4249f61) : 23, 23 et 21 savoirs au milieu des peuples (avant : 24, 24 et 23) ; 4 650, 4 426 et 4 327 personnes (avant : 5 065, 4 627 et
+    4 615). Le peuple le plus savant : 39, 40 et 38 savoirs (avant : 46, 32 et 36). Les annonces a barre : 58 suivies, 54 arrivees, dont 46 dans le delai dit.
   LAISSE : un peuple sous la tente « tient par écrit le registre des pistes du gibier » en l'an 23 ; « la pointe d'os : encourager l'accord » ; une annonce sur dix n'arrive pas (la derniere marche demande
     parfois plus de gens que prevu) ; des textes coupes par « ... » dans la liste (la bulle a la suite) ; la poignee de la fenetre passe sur le titre.
