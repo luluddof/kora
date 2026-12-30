@@ -68,11 +68,8 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
   village qui s'agite, un clan qui veut partir, la solde impayée, une guerre déclarée ; rouge : grave, orange : à
   surveiller), la plus grave d'abord, trois au plus puis « et 2 autres » (la souris dessus les nomme), et un clic
   mène où agir ; dessous, les cartes à décider et les semaines qu'il leur reste : une carte s'allume en arrivant,
-  puis rougit quand elle va se décider sans vous (elle vous attend un an, une demi-année si elle presse). Un clic sur une étape qui est un savoir ouvre l'arbre des savoirs dessus. Ouvert autrement (T, son onglet, *Choisir un savoir*, l'arrêt « rien à
-  l'étude »), rien n'étant à l'étude, l'arbre s'ouvre sur un savoir que vous pouvez apprendre
-  maintenant (celui du chemin s'il est possible, sinon ce qui y mène) ; quand la fiche montre un savoir pas
-  encore possible, la carte du haut de l'arbre nomme ceux qui le sont (un clic y mène, un autre à chaque clic) ;
-  elle dit si celui du chemin n'est pas encore possible, et quand aucun ne l'est.
+  puis rougit quand elle va se décider sans vous (elle vous attend un an, une demi-année si elle presse). Un clic sur une étape qui est un savoir ouvre
+  l'arbre des savoirs dessus : ce qu'il y manque, et le métier à encourager pour l'approcher.
   Une alerte de faim tient sur une ligne (« Le clan de Diar : −9 en hiver ») et son survol donne le détail ;
   les morts prévues sont celles de la saison qui vient (l'hiver, ou le printemps maigre en cours), dites avec elle
   (« −3 au printemps »), et celles de l'hiver suivant seulement quand ce manque est passé ; un manque, si petit
@@ -322,26 +319,20 @@ gardée ailleurs (voir plus bas), vous la retrouvez.
 - À la fin du néolithique, les **grandes chefferies** : enceintes, festins de prestige, biens de prestige, chef des
   chefs, otages et serments pour gagner ou tenir des tributaires ; ou l'araire, le lait et la laine pour prospérer
   sans eux.
-- Les **savoirs** : un arbre qu'on parcourt à la souris (**T**). Certains sont de **grands tournants** (le clan, la
-  sédentarité, la domestication, la terre des ancêtres, le don et l'échange) : ils **naissent** chez le premier peuple
-  qui en remplit les conditions, se **répandent** chez ses voisins (plus vite entre alliés, partenaires, pays), et
-  ne s'**adoptent** que quand ils sont arrivés chez vous ; adoptés (la recherche terminée), ils ouvrent tout un pan de
-  l'arbre. Le **premier peuple** du monde à en terminer la recherche en est le **berceau** : du prestige et un bonus
-  pour toujours. La sédentarité
-  permet de fonder un village. La **carte des tournants** (**I**) montre où ils sont nés et où ils arrivent.
-  Un savoir ne s'étudie **jamais sans tous ses prérequis**, même si des points y sont déjà acquis (un peuple absorbé,
-  un événement) : ces points sont gardés pour plus tard.
-- **L'âge du bronze** : après le néolithique, l'arbre se **sépare**. Deux grands tournants s'excluent : **la cité**
-  (un village de 400 habitants, l'araire : canaux, briques, temple, grenier du temple, sceaux, palais) ou **la
-  steppe** (le lait, les bœufs, les chevaux sauvages : chariots, transhumance, feutre, char léger, arc composite,
-  horde). Adopter l'un **ferme l'autre** et ses savoirs pour tout l'âge ; l'arbre montre les deux, l'autre éteinte.
-  La fonte du cuivre, la roue, le bronze et les routes de l'étain restent communs à tous. Votre **âge** s'affiche à
-  côté de la saison : au survol, où en est le monde (combien de peuples dans chaque âge, dans chaque voie).
-- D'autres savoirs sont **tirés au sort**, une fois par partie : certains ne viennent pas à tous les peuples (le
-  vôtre compris), d'autres ne naissent pas dans tous les mondes, et dans certains groupes un seul naît (les croyances,
-  les tombes des morts, le calendrier) : les autres disparaissent alors de l'arbre. L'arbre dit leur chance et ce
-  que le sort a décidé. Une condition « près du silex » (ou du sel, de l'argile, des bêtes) se remplit aussi en
-  recevant ce bien par l'échange.
+- Les **savoirs** (0.40, touche **T**) : **un arbre qui pousse tout seul**. On n'étudie plus une liste : vos gens
+  inventent selon ce qu'ils font, ce qu'ils ont autour d'eux et ce qui leur manque. Le tronc, c'est votre peuple ; une
+  branche par métier (quatorze : la chasse, la pêche, les champs, les réserves, les armes, l'échange, les croyances...),
+  plus grosse quand ils s'y appliquent plus ; au bout, leur façon de faire d'aujourd'hui et ce qu'elle change ; une
+  feuille par invention ; en pointillé, ce qui approche et ce qu'il y manque.
+  - Une invention se refait mieux, passe d'un métier à l'autre et d'un peuple à l'autre, et se laisse quand une autre
+    fait mieux. Aucune partie ne donne le même arbre, et deux voisins n'ont pas le même : leur fiche ouvre **leur arbre**.
+  - Vous ne choisissez jamais « l'un ou l'autre ». Vous changez la situation (la terre, le village, la guerre, les
+    échanges), et vous pouvez **encourager un métier** : un clic sur sa branche, puis *Encourager*.
+  - Les grands savoirs (fonder un village, la palissade, les accords commerciaux, le bronze...) **arrivent quand les
+    mains savent faire** ; l'arbre et le Journal disent « c'est ouvert ». La **carte des tournants** (**I**) montre où
+    les plus grands sont nés et où ils arrivent. À l'âge du bronze, un peuple prend la voie de **la cité** ou de **la
+    steppe** selon la vie qu'il mène.
+  - Votre **âge** s'affiche à côté de la saison : au survol, où en est le monde.
 - Les **nombres** : le comptage par bâtons (l'addition), puis les nombres additifs, où vous **choisissez la base**
   de vos nombres (10 : on apprend mieux ; 12 : on vend mieux ; 20 : on compte les gens ; 60 : on mesure le grain),
   presque pour toujours (c'est une **loi** du pays : écran *Pays*, onglet *Lois*, touche **N**). Des
@@ -413,7 +404,7 @@ village peut aussi y entrer quand vous le voulez (**F**, Réunir).
 |---|---|
 | **Espace** / **Pause** | Pause / reprendre (une partie chargée démarre en pause) |
 | **1** à **5** | Vitesse du temps (en pause : relance le temps à cette vitesse) |
-| **T** | Savoirs (l'arbre : glisser pour se déplacer, molette pour zoomer) |
+| **T** | Savoirs (l'arbre ; un clic sur une branche l'ouvre en grand, *Échap* en revient) |
 | **B** | Votre tribu (ou vos villages) |
 | **P** | Les autres peuples, la diplomatie |
 | **J** | Le journal |

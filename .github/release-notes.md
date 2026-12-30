@@ -1,6 +1,23 @@
 Des retours, un bug, une idée ? **Le Discord du jeu** : https://discord.gg/94E9w2aest
 
-## Nouveau dans la 0.39 : un monde plus vrai, des pays qui coulent
+## Nouveau dans la 0.40 : un arbre des savoirs qui pousse tout seul
+
+- **Vos gens inventent.** Il n'y a plus de liste à étudier. Ce qu'ils font, la terre où ils vivent, la faim, la guerre
+  et les voisins décident de ce qu'ils trouvent. Une technique se refait mieux, se mêle à une autre, ou se laisse.
+- **Chaque partie a son histoire.** Un peuple de pêcheurs, un peuple de champs et un peuple de guerre n'ont pas le même
+  arbre, ni les mêmes armes.
+- **Un vrai arbre, dessiné** (touche *T*). Une branche par métier, plus grosse quand vos gens s'y appliquent plus. Au
+  bout : ce qu'ils font aujourd'hui et ce que ça change. En pointillé : ce qui approche, et ce qu'il y manque.
+- **Encouragez un métier** : cliquez sur sa branche, puis *Encourager*. Plus de gens s'y mettent, et les idées y viennent
+  plus vite. Vous n'avez jamais à choisir entre deux techniques.
+- **Les grands savoirs arrivent quand les mains savent faire** : le village, la palissade, les échanges, le bronze.
+  L'arbre et le Journal disent « c'est ouvert ».
+- **Regardez l'arbre des autres peuples** depuis leur fiche, et ce qu'ils font mieux que vous. Une idée voyage avec les
+  échanges, les alliances et les guerres.
+- Vos anciennes parties s'ouvrent : leur passé est rejoué pour faire pousser leur arbre. **Une partie neuve** le montre
+  bien mieux.
+
+## Dans la 0.39 : un monde plus vrai, des pays qui coulent
 
 - **Une carte réaliste.** Chaque planète a son vrai relief : montagnes, vallées creusées par l'eau, plages, fonds marins.
   L'herbe jaunit, la forêt change de couleur, la neige tombe et fond. L'inconnu est caché sous des nuages.
