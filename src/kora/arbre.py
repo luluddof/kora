@@ -605,6 +605,14 @@ def chemin(state, tribe, s: iv.Savoir, buts: dict, attendu: str = "") -> tuple:
     return u, l, ans
 
 
+def gens_qu_il_faut(state, tribe, u: str, l: str, faut: float) -> int:
+    """COMBIEN DE GENS IL FAUDRAIT pour faire ce geste a ce point, ce metier encourage pour de bon : les mains suivent le nombre. « Et plus de gens », a qui
+    lisait a cote « un peuple de 180 : atteint » (le onzieme joueur neuf, 2026-12-30) : combien ?"""
+    s, c = tribe.savoir, contexte(state, tribe)
+    mains = iv.mains_de(s, c._replace(direction=direction_de(state, tribe, u, max(0.1, TENU_ANS - tenu_de(tribe, u))))).get(l, 0.0)
+    return math.ceil(c.gens * 3.0 * iv.monde(s, l) * (2.0**faut - 1.0) / mains) if mains > 0.0 else 0
+
+
 USAGES_RANG = {u: i for i, u in enumerate(USAGES)}
 
 
@@ -1147,6 +1155,8 @@ def _dire(state, tribe, s, faits, marques, sus=()) -> None:
         note(state, LogKind.DECOUVERTE, f"Vos gens ont changé de vie{dit.removeprefix('Vos gens ont changé de vie')}", to=tribe.id)
     if repris := list(dict.fromkeys(x.nom for genre, x in faits if genre == "reprise" and x.nom)):
         note(state, LogKind.DECOUVERTE, f"Vos gens reprennent : {', '.join(n[:1].lower() + n[1:] for n in repris[:3])}{f' et {len(repris) - 3} autres' if len(repris) > 4 else ''}. Leur terre donne de nouveau ce qu'il y faut.", to=tribe.id)
+    if repris := [x.nom for genre, x in faits if genre == "retrouvee" and x.nom]:
+        note(state, LogKind.DECOUVERTE, f"Vos gens reprennent : {', '.join(n[:1].lower() + n[1:] for n in repris)}. Cela va de nouveau avec leur vie.", to=tribe.id)
     for tid in marques:
         t = tech.TECHS[tid]
         ouvre = ouvre_mots(t, tribe)

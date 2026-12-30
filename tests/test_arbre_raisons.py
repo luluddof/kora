@@ -219,3 +219,87 @@ def test_les_parts_d_un_nombre_font_le_nombre(jouee):
                 vus += 1
                 assert abs(somme - total) < 0.15 or not m.reste and abs(somme) > abs(total), (t.id, m.id, m.effet, m.apports, m.deja, m.reste)
     assert vus
+
+
+def _laissee_puis(jouee, mobile: float, coutume: float, depuis: int = iv.AN):
+    """Un peuple a cheval qui avait laisse sa cavalerie en se fixant : sa vie d'aujourd'hui, et celle de ces dernieres annees."""
+    t = jouee.tribes[1]
+    s, date = iv.copie(t.savoir), arbre.date_de(jouee)
+    c = arbre.contexte(jouee, t)
+    c = c._replace(vie={**c.vie, "mobile": mobile})
+    s.coutume = {**c.vie, "mobile": coutume}
+    for l in ("suivre", "apprivoiser", "monter"):
+        s.maitrise[l] = 1.0
+    f = iv.Facon(8001, "frapper", "bete", ("*gibier", "suivre", "apprivoiser", "monter"), usage="frapper", ne=1, fin=date - depuis, effet=(("frapper", 21),), nom="Cavalerie", dit="On se bat à cheval", laisse="-mobile")
+    s.passees = [f]
+    s.facons = {**s.facons, "frapper": {q: x for q, x in s.facons.get("frapper", {}).items() if q != "bete"}}
+    return s, c, date, f
+
+
+def test_revenir_a_sa_vie_d_avant_rend_ce_qu_elle_avait_fait_laisser(jouee):
+    """« Après un an de troupeaux, les nombres reviennent ; la chasse à cheval et la cavalerie, non » (le onzieme joueur neuf, 2026-12-30)."""
+    s, c, date, f = _laissee_puis(jouee, 0.9, 0.1)
+    assert [x.nom for _v, x in iv.retrouvables(s, c, date)] == ["Cavalerie"]
+    # Ni quand la vie n'a pas bouge, ni le lendemain, ni huit ans apres.
+    for mobile, coutume, depuis in ((0.1, 0.1, iv.AN), (0.1, 0.9, iv.AN), (0.9, 0.1, 2), (0.9, 0.1, iv.REPRISE)):
+        autre, d, quand, _f = _laissee_puis(jouee, mobile, coutume, depuis)
+        assert iv.retrouvables(autre, d, quand) == [], (mobile, coutume, depuis)
+
+
+def test_une_chose_reprise_garde_son_nom_et_son_passe(jouee, monkeypatch):
+    s, c, date, f = _laissee_puis(jouee, 0.9, 0.1)
+    monkeypatch.setattr(iv, "tient", lambda *_a: True)
+    quand = date - date % 6
+    ((genre, x),) = iv._retrouve(s, c, iv.grandeurs(s), quand)
+    assert genre == "retrouvee" and x.nom == f.nom and x.n != f.n and x.ne == quand and not x.fin and not x.laisse
+    assert s.passees == [f] and s.facons["frapper"]["bete"] is x, "l'arbre montre le temps ou on l'avait laissee"
+    assert iv._retrouve(s, c, iv.grandeurs(s), quand) == [], "une seule fois"
+    assert iv.de_json(__import__("json").loads(__import__("json").dumps(iv.en_json(s)))) == s
+    assert nouvelles.on_screen("Vos gens reprennent : cavalerie. Cela va de nouveau avec leur vie.")
+
+
+def test_la_flamme_dit_ce_que_l_on_reprendrait(jouee, monkeypatch):
+    """« Rien de neuf en vue » : la flamme se taisait sur ce que l'on avait perdu."""
+    from src.kora import render_arbre
+    monkeypatch.setattr(arbre_lu, "a_retrouver", lambda _st, _t, u: ["Cavalerie", "Chasse à cheval"] if u == "elever" else [])
+    assert any(x[0] == "Ils y reprendraient : cavalerie ; chasse à cheval." for x in render_arbre._attendre(jouee, "elever"))
+    assert not any("reprendraient" in x[0] for x in render_arbre._attendre(jouee, "pecher"))
+
+
+def test_trop_peu_de_mains_dit_combien_de_gens(jouee):
+    """« Et plus de gens », a cote de « un peuple de 180 : atteint » : combien ?"""
+    import math
+    assert arbre_lu.y_mener("garder", math.inf, 883) == "encourager : les réserves, et être 890"
+    assert "plus de mains" in arbre_lu.y_mener("garder", math.inf)
+    t = jouee.tribes[1]
+    s = t.savoir
+    l = next(l for l in iv.gestes_du_metier(s, "chasser") if s.maitrise.get(l, 0.0) > 0.3)
+    n = [arbre.gens_qu_il_faut(jouee, t, "chasser", l, x) for x in (1.0, 2.0, 3.0)]
+    assert 0 < n[0] < n[1] < n[2]
+
+
+def test_deux_conditions_la_plus_longue_compte(jouee, monkeypatch):
+    """« Le bateau de planches : la précision des mains, quelques mois » ; sept mois apres : « il y faut la dureté des outils »."""
+    vues = []
+    vrai = arbre.chemin
+
+    def chemin(state, tribe, s, buts, attendu=""):
+        out = vrai(state, tribe, s, buts, attendu)
+        vues.append((attendu, out[2]))
+        return out
+    monkeypatch.setattr(arbre, "chemin", chemin)
+    c, s = arbre.contexte(jouee, jouee.tribes[1]), jouee.tribes[1].savoir
+    gr, bouts = iv.grandeurs(s), iv.bouts_de(s, c)
+    deux = [l for l, g in GESTES.items() if s.maitrise.get(l, 0.0) <= 0.05 and any(q in bouts for q in g.prend) and not iv.sans(l, c) and sum(gr[k] < v for k, v in g.veut.items()) == 2
+            and min(gr[k] / v for k, v in g.veut.items()) >= arbre_lu.PROCHE and iv.sied(l, c) >= 0.7]
+    arbre_lu._horizon(jouee, jouee.tribes[1], 14)
+    assert len(vues) >= 2 * len(deux)
+
+
+def test_la_meme_chose_ne_nait_pas_deux_fois(jouee):
+    """« Javelot de chasse à crochet », deux fois sur la meme rangee : les memes gestes, dont deux n'en faisaient plus qu'un."""
+    for t in jouee.tribes.values():
+        if t.savoir is None:
+            continue
+        lot = [(x.usage, iv.plat(x.chaine)) for x in t.savoir.techniques if not x.morte and x.part >= 0.02]
+        assert len(lot) == len(set(lot)), t.name

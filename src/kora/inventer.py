@@ -716,6 +716,36 @@ def menacees(s: Savoir, c: Contexte, date: int) -> list:
     return lot
 
 
+REVIENT = 0.05  # de combien une chose laissee doit aller mieux avec leur vie que ces dernieres annees, pour qu'ils y reviennent
+
+
+def retrouvables(s: Savoir, c: Contexte, date: int) -> list:
+    """CE QU'ILS REPRENDRAIENT EN VIVANT AINSI : [(combien elle leur va mieux qu'avant, la chose laissee)], la plus utile d'abord. « Après un an de
+    troupeaux, les nombres reviennent, la chasse à cheval et la cavalerie, non » (le onzieme joueur neuf, 2026-12-30) : changer de vie faisait laisser,
+    et revenir a sa vie d'avant ne rendait rien. Une demi-annee au moins apres l'avoir laissee ; huit ans apres, on ne sait plus (REPRISE)."""
+    avant, lot = {**c.vie, **s.coutume}, {}
+    for f in s.passees:
+        if f.laisse and AN // 2 <= date - f.fin < REPRISE and f.sorte not in s.facons.get(f.hote, {}) and (f.hote in USAGES or s.maitrise.get(f.hote, 0.0) > 0.1):
+            gestes = plat(f.chaine)[1:]
+            if all(s.maitrise.get(l, 0.0) > 0.1 for l in gestes):
+                lot[f.hote, f.sorte] = f, gestes  # la derniere que l'on a eue la
+    bien = {k: sum(convient(l, c.vie) for l in g) for k, (_f, g) in lot.items()}
+    mieux = {k: bien[k] - sum(convient(l, avant) for l in g) for k, (_f, g) in lot.items()}
+    return sorted(((mieux[k], f) for k, (f, _g) in lot.items() if mieux[k] > REVIENT), key=lambda e: (-(e[1].effet[0][1] if e[1].effet else 0), -e[0], e[1].n))
+
+
+def _retrouve(s: Savoir, c: Contexte, gr: dict, date: int) -> list:
+    """LA VIE D'AVANT REVIENT, et ce qui allait avec elle. Une chose par saison ; elle garde son nom, et l'arbre montre le temps ou on l'avait laissee."""
+    if date % 6:
+        return []
+    f = next((f for _x, f in retrouvables(s, c, date) if tient(s, c, gr, f.chaine)), None)
+    if f is None:
+        return []
+    x = Facon(_n(s), f.hote, f.sorte, f.chaine, (), f.usage, date, "reprise", f.quoi, "", 0.5, f.gen, 0, f.effet, f.nom, f.dit, f.ici, "", f.sur)
+    s.facons.setdefault(f.hote, {})[f.sorte] = x
+    return [("retrouvee", x)]
+
+
 def demande(ch: tuple, avec: Contexte, sans_elle: Contexte) -> bool:
     """Cette chaine demande-t-elle ce que l'un de ces deux mondes n'a plus ?"""
     p = SOURCES[ch[0]].pays
@@ -815,6 +845,7 @@ def quinzaine(s: Savoir, c: Contexte, rng, date: int, elan: float = 1.0) -> list
     m = mue(s, c)
     if m > VIRAGE:
         _quitter(s, c, rng, date, m)
+    faits += _retrouve(s, c, gr, date)
     for q, x in c.vie.items():
         s.coutume[q] = s.coutume.get(q, x) + COUTUME * (x - s.coutume.get(q, x))
     # INVENTER : plus il y a de mains a un metier, plus on y essaie.
@@ -1227,11 +1258,11 @@ def _partage(s: Savoir, vieux: tuple, neuf: tuple) -> None:
     par: dict = {}
     for t in s.techniques:
         if not t.morte:
-            par.setdefault(t.usage, set()).add(t.chaine)
+            par.setdefault(t.usage, set()).add(plat(t.chaine))
     for t in s.techniques:
         x = None if t.morte else change(t.chaine)
-        if x and x not in par[t.usage] and _va(t.usage, x):
-            par[t.usage].add(x)
+        if x and (plat(x) == plat(t.chaine) or plat(x) not in par[t.usage]) and _va(t.usage, x):
+            par[t.usage].add(plat(x))
             t.chaine = x  # elle change de pieces, elle garde son nom : c'est celui de sa naissance (le joueur neuf : « le passe se reecrit »)
     for hote, lot in s.facons.items():
         for f in lot.values():
@@ -1304,7 +1335,12 @@ def _filiere(s, c, gr, rng, t: Technique, got: tuple, lot: list, date: int, e: E
     ch = ordonne(ch)
     if not _va(t.usage, ch):
         return None
-    if any(x.chaine == ch for x, _v in lot) or any(_meme(f.chaine, ch) for f in s.facons.get(t.usage, {}).values()) or _vue(s, (t.usage, "", ch), date, attend) or not tient(s, c, gr, ch):
+    if (x := next((x for x, _v in lot if plat(x.chaine) == plat(ch)), None)) is not None:
+        # La meme chose par un autre chemin : une seule branche (« Javelot de chasse à crochet », deux fois : le onzieme joueur neuf). Ses gestes, soudes : on les prend.
+        if len(ch) < len(x.chaine) and tient(s, c, gr, ch):
+            x.chaine = ch
+        return None
+    if any(_meme(f.chaine, ch) for f in s.facons.get(t.usage, {}).values()) or _vue(s, (t.usage, "", ch), date, attend) or not tient(s, c, gr, ch):
         return None
     ex = _exige(s, c, gr, ch, e.bouts)
     if ex is None:

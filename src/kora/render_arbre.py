@@ -221,7 +221,9 @@ def _combien(z: float) -> int:
 def _cache(nd, z: float) -> bool:
     """De loin, un moyen que l'on a laisse ne se montre pas : c'est une branche morte qui dit l'impasse. Il revient de pres, ou avec l'histoire
     de ce que l'on choisit."""
-    return nd.genre != "filiere" and nd.etat == "abandonnee" and z < PRES
+    # Sauf ce que l'on vient de perdre, un an durant : « Cavalerie » s'effacait le jour ou on la laissait, et il fallait trois crans de molette pour en
+    # retrouver le losange, sans nom (le onzieme joueur neuf, 2026-12-30).
+    return nd.genre != "filiere" and nd.etat == "abandonnee" and z < PRES and not nd.perdue
 
 
 def _discret(nd, z: float) -> bool:
@@ -320,11 +322,11 @@ def _pose(mo: dict, z: float) -> dict:
         # La mere de ce que l'on fait surtout passe avant les autres branches mortes : sans elle, « Javelot à crochet » flottait sans origine (le
         # neuvieme joueur neuf).
         meres = {lot[n].parent for n in m.noeuds if lot[n].etat == "reine"}
-        rang = sorted(m.noeuds, key=lambda n: (-force[lot[n].etat] - 500 * (n in meres) - 400 * (lot[n].genre == "filiere") - min(399, _apport(vue, lot[n])) - 9000 * (n == neuve), -n))  # neuve d'abord : la facon principale, elle, trouve sa place tout le long de sa branche
+        rang = sorted(m.noeuds, key=lambda n: (-force[lot[n].etat] - 500 * (n in meres) - 400 * (lot[n].genre == "filiere") - min(399, _apport(vue, lot[n])) - 9000 * (n == neuve) - 1900 * lot[n].perdue, -n))  # neuve d'abord : la facon principale, elle, trouve sa place tout le long de sa branche
         reste = _combien(z)
         for n in rang:
             nd, (x, y, r) = lot[n], points[n]
-            if nd.genre != "filiere" and n != neuve and (nd.etat == "abandonnee" or reste <= 0 or z < PRES and nd.etat == "essai" and nd.part < 0.02):
+            if nd.genre != "filiere" and n != neuve and not nd.perdue and (nd.etat == "abandonnee" or reste <= 0 or z < PRES and nd.etat == "essai" and nd.part < 0.02):
                 continue
             f, reine = polices[nd.etat], n in grands
             w, h = f.size(nd.nom)[0], f.get_height() - 3
@@ -709,6 +711,9 @@ def _noeud(surf, nd, x: float, y: float, r: float, fond, vif: bool = False, muet
     if nd.etat != "abandonnee":
         pygame.gfxdraw.filled_polygon(surf, p, col if nd.etat == "essai" and not vif else C.os if vif else (206, 170, 112))
     pygame.gfxdraw.aapolygon(surf, p, col if nd.etat in ("essai", "abandonnee") else C.os if vif else (206, 170, 112))
+    if nd.perdue:  # la croix des branches mortes : « Cavalerie », grise, se lisait comme un essai
+        pygame.draw.line(surf, _lerp(col, C.mauvais, 0.7), (x - 2, y - 2), (x + 2, y + 2), 1)
+        pygame.draw.line(surf, _lerp(col, C.mauvais, 0.7), (x - 2, y + 2), (x + 2, y - 2), 1)
 
 
 def _teinte(part: float) -> tuple:
@@ -1118,7 +1123,7 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     me = state.viewer
     mini, gras = theme.font("mini"), theme.font("mini_gras")
     mid = int(w * 0.6)
-    pas = 25
+    pas = 22  # six lignes : a cinq, « Rien de neuf en vue » chassait « La cuisine au pot, un an au plus » (le onzieme joueur neuf)
     combien = max(3, (h - 34) // pas)
     # Ce que le JEU va ouvrir d'abord (le commerce, un village...) : deux lignes au plus, un clic dit tout ce qu'il y faut.
     # Deux reussites au plus (« quatre lignes vertes du passé sur cinq : je n'ai plus de choix à faire », le septieme joueur neuf).
@@ -1178,6 +1183,9 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
         _ecrit(surf, mini, f"votre vie change : {change}", C.lin, c3, y, mid - c3 - 8, bulles=out["bulles"])
         out["bulles"].append((r, [("Vos gens risquent de laisser cela", C.alerte, "petit_gras"), *((f"{f.nom} : {_effets([(USAGES[u].nom, x) for u, x in f.effet], arbre_lu.lire(state, me))}", C.lin, "petit") for f in vont[:5]),
                                   (f"Votre vie change ({change}), et cela va mal avec : si elle continue ainsi, ils en laisseront une partie." + (f" Pour le garder : encourager {' ou '.join(_petit(USAGES[u].nom) for u in garde)}." if garde else ""), C.savoir, "petit")]))
+        if n := next((une[f.n] for f in vont if f.n in une), 0):
+            out["bulles"][-1][1].append(("Clic : la première, dans l'arbre", C.braise, "mini"))
+            out["liens"].append((r, f"noeud:{n}"))
     for i, e in enumerate(lot):
         y = haut + i * pas
         nom = e.geste[:1].upper() + e.geste[1:]
@@ -1662,7 +1670,8 @@ def _attendre(state, metier: str) -> tuple:
     """Ce que cette flamme promet : le geste neuf en vue ici, et ce que la liste conseille par elle."""
     e = arbre_lu.en_vue(state, state.viewer, metier)
     autres = [x.geste for x in arbre_lu.par_elle(state, state.viewer, metier) if e is None or x.geste != e.geste][:2]
-    return (*((_en_vue(e),) if e is not None or not autres else ()), *((("Mène " + ("aussi " if e is not None else "") + "à : " + " ; ".join(x[:1].lower() + x[1:] for x in autres) + ".", C.savoir, "mini"),) if autres else ()))
+    pris = arbre_lu.a_retrouver(state, state.viewer, metier)
+    return (*((f"Ils y reprendraient : {' ; '.join(_petit(x) for x in pris[:3])}.", C.savoir, "mini"),) * bool(pris), *((_en_vue(e),) if e is not None or not autres else ()), *((("Mène " + ("aussi " if e is not None else "") + "à : " + " ; ".join(x[:1].lower() + x[1:] for x in autres) + ".", C.savoir, "mini"),) if autres else ()))
 
 
 def bulle_feu(m, ans: float = 0.0, laisse: str = "", manque: str = "", vue=()) -> list:
@@ -1788,7 +1797,7 @@ def _allume(screen, lay, n: int, fort: bool, ex: int = 0, ey: int = 0) -> None:
         # Elle vit encore : sa branche, jusqu'a aujourd'hui.
         if lot[n].genre == "filiere" and bout(mo, po, n) > pts[n][0]:
             traits.append(([(pts[n][0], pts[n][1]), (bout(mo, po, n), pts[n][1])], TRAIT[lot[n].etat], max(2, _epais(lot[n], z))))
-        noms = _noms_allumes(mo, po, list(dict.fromkeys([n] + [k for k, _c in lies])), lay["view"][2] + round(cx * z), [c for c, _col, _w in traits])
+        noms = _noms_allumes(mo, po, list(dict.fromkeys([n] + [k for k, _c in lies])), lay["view"][2] + round(cx * z), [c for c, _col, _w in traits], round(cx * z), epingles(lay))
 
     def efface(q) -> None:
         pygame.draw.rect(screen, _teinte(0.0), (round(q[0] + dx) - 3, round(q[1] + dy) + 1, q[2] + 6, q[3]))
@@ -1840,9 +1849,10 @@ def _coupe(rc, pts: list) -> bool:
     return len(pts) > 2 and any(r.clipline(a, b) for a, b in zip(pts, pts[1:]))
 
 
-def _noms_allumes(mo, po, qui: list, droite: int, traits: list) -> list:
+def _noms_allumes(mo, po, qui: list, droite: int, traits: list, gauche: int = 0, bord: dict | None = None) -> list:
     """Les noms de l'histoire allumee, par-dessus le voile : le sien toujours, les autres s'ils ont la place ; de preference la ou aucun trait
-    allume ne passe. Rend [(le mot, la police, la couleur, sa place, son ancienne place ou None)]."""
+    allume ne passe. Rend [(le mot, la police, la couleur, sa place, son ancienne place ou None)]. gauche : le bord de la vue. bord : les noms que
+    l'ecran y tient (epingles) : « hamp au fumier », coupe, et le trait qui barrait le nom choisi (le onzieme joueur neuf, 2026-12-30)."""
     out: list = []
     lot, pts, polices = mo["noeuds"], po["points"], _polices()
     pts = {k: (pts[k][0], pts[k][1], po["pleins"][k]) for k in qui}
@@ -1852,15 +1862,17 @@ def _noms_allumes(mo, po, qui: list, droite: int, traits: list) -> list:
         f = theme.font("mini_gras") if i == 0 else polices["vive"]
         w, h = f.size(nd.nom)[0], f.get_height() - 3
         # Le nom reste ou il etait (son ombre, sous le voile, ne se lit pas a cote) ; ailleurs, s'il n'y a pas la place.
-        la = po["noms"].get(k)
-        ici = [] if la is None else [(la[0] + (5 if la[0] > x else la[2] - w - 5 if la[0] + la[2] < x else 0), la[1])]
+        la = (bord or {}).get(k) or po["noms"].get(k)
+        ici = [] if la is None or la[0] < gauche else [(la[0] + (5 if la[0] > x else la[2] - w - 5 if la[0] + la[2] < x else 0), la[1])]
         choix = []
         places = [*ici, (x + r + 9, y - h / 2), (x + r + 4, y - r - h - 7), (x + r + 4, y + r + 7), (x - r - 9 - w, y - h / 2), (x - r - 4 - w, y - r - h - 7), (x - r - 4 - w, y + r + 7)]
-        if i == 0:  # le sien se dit toujours : serre entre les points de son histoire, un peu plus loin d'elle
+        if x + r < gauche:  # nee hors de la vue : son nom est au bord, sur sa branche, si elle vient jusque-la
+            places = [*ici, *((gauche + 7, y + p) for p in (-h / 2, -h - 5, 5) if bout(mo, po, k) > gauche + 7 + w)]
+        elif i == 0:  # le sien se dit toujours : serre entre les points de son histoire, un peu plus loin d'elle
             places += [(a, y + s * (r + 7 + p * (h + 4)) - (h if s < 0 else 0)) for p in (0, 1, 2, 3) for s in (-1, 1) for a in (x + r + 4, x - w / 2, x - r - 4 - w)]
         for rang, (a, b) in enumerate(places):
             rc = (a, b, w, h)
-            if a >= 2 and a + w <= max(droite, po["taille"][0]) - 2 and 0 <= b <= po["taille"][1] - h and not any(_touche((a, b - 2, w, h + 4), o, 3) for o in pris):
+            if a >= gauche + 2 and a + w <= max(droite, po["taille"][0]) - 2 and 0 <= b <= po["taille"][1] - h and not any(_touche((a, b - 2, w, h + 4), o, 3) for o in pris):
                 choix.append((sum(_coupe(rc, t) for t in traits), rang, rc))
         if choix:
             rc = min(choix)[2]

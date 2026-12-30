@@ -186,8 +186,8 @@ def test_un_nom_allume_n_est_jamais_coupe(monde, pose, monkeypatch):  # noqa: F8
     st, _lui, _inconnu = monde
     vrai, lots = render_arbre._noms_allumes, []
 
-    def espion(mo, po, qui, droite, traits):
-        out = vrai(mo, po, qui, droite, traits)
+    def espion(mo, po, qui, droite, traits, *bord):
+        out = vrai(mo, po, qui, droite, traits, *bord)
         lots.append((mo["noeuds"][qui[0]].nom, out, po))
         return out
     monkeypatch.setattr(render_arbre, "_noms_allumes", espion)
