@@ -45,12 +45,10 @@ def bourgeons(state, vue) -> tuple:
         if e.geste.lower() in vus:
             continue
         vus.add(e.geste.lower())
-        if e.essaye:
-            continue
-        if e.ouvert or _id(e.metier) not in ids:
-            sans.append(e)
-        else:
-            par.setdefault(_id(e.metier), []).append(e)
+        if e.ouvert and e.marque:
+            sans.append(e)  # ce que le jeu vient d'ouvrir (« Les campements ») ; un geste neuf, lui, est deja une feuille marquee « neuf »
+        elif not (e.essaye or e.ouvert) and _id(e.metier) in ids and "absent" not in e.manque:
+            par.setdefault(_id(e.metier), []).append(e)  # ce que votre terre n'a pas n'approche pas : sa page le dit (le joueur neuf : un feutre sans laine, dix ans)
     return par, sans
 
 
@@ -108,15 +106,13 @@ def placer(state, vue, w: int, h: int, de: int | None = None) -> dict:
     for s, ids in ((-1, GAUCHE), (1, DROITE)):
         lot = [metiers[u] for u in ids if u in metiers]
         vifs = {m.id: sorted((vue.noeuds[n] for n in m.ids_vivants(vue.noeuds)), key=lambda n: (n.etat != "reine", -n.part, -n.quand)) for m in lot}
-        poids = [1.0 + 0.5 * min(5, max(0, len(vifs[m.id]) - 1) + min(2, len(par.get(m.id, ())))) + 2.2 * m.part for m in lot]
-        y = 4.0
+        y, bande = 4.0, (sol - 6) / len(lot)  # A LA MEME HAUTEUR, toujours : la peche montait de 60 pixels en trois ans (le joueur neuf a clique dans le vide)
+        dessus = 1 if bande >= 78 else 0  # les rangees de noms au-dessus de son titre
         for k, m in enumerate(lot):
-            bande = (sol - 6) * poids[k] / sum(poids)
             reine = vifs[m.id][0] if vifs[m.id] else None
             epais = 4 + 34 * min(0.55, m.part)
-            rangs = max(1, int((bande - 24 - epais) // RANG))  # les rangees de noms sous la branche, et au-dessus de son titre
-            dessus = min(2, (rangs - 1) // 2)
-            by = y + 21 + dessus * RANG + epais / 2
+            by = y + 25 + dessus * RANG
+            rangs = dessus + max(1, int((y + bande - by - epais / 2 - 2) // RANG))
             ty = h * 0.34 + (sol - 14 - h * 0.34) * (k + 0.5) / len(lot)
             nom = reine.nom if reine is not None else ""
             mot, val = arbre_lu.effet_en_deux(m.effet)
@@ -135,7 +131,7 @@ def placer(state, vue, w: int, h: int, de: int | None = None) -> dict:
             ty0 = by - epais / 2 - 19
             rc = pygame.Rect(tx - 4, ty0 - 1, tw + 26, 19)
             pris.append(rc)
-            couleur = C.braise if m.encourage else C.ocre_jaune if m.part >= 0.04 else C.lin
+            couleur = C.braise if m.encourage else C.ocre_jaune
             out["mots"] += [(titre, "texte_gras", couleur, tx, ty0 - 1), (pct, "mini_gras", C.os if m.part >= 0.1 else C.lin, tx + tw - gras.size(pct)[0], ty0 + 1)]
             d = m.part - m.avant
             out["survols"].append((rc, "metier", m.id))
@@ -148,25 +144,27 @@ def placer(state, vue, w: int, h: int, de: int | None = None) -> dict:
             # Au bout : la facon de faire d'aujourd'hui, et ce qu'elle change.
             ex, ey = cx + s * bout, by - 5
             if reine is not None:
-                lx = ex + s * 18
+                lx = ex + s * 21
                 rc = pygame.Rect(int(lx if s > 0 else lx - place), int(ey - 10), place, 36 if effet else 18)
-                out["mots"].append((nom, "mini_gras", C.os if m.part >= 0.04 else C.lin, rc.x if s > 0 else rc.right - gras.size(nom)[0], ey - 9))
+                out["mots"].append((nom, "mini_gras", C.os, rc.x if s > 0 else rc.right - gras.size(nom)[0], ey - 9))
                 if effet:
                     vw = gras.size(val + " ")[0]
                     xx = rc.x if s > 0 else rc.right - vw - mini.size(mot)[0]
                     out["mots"] += [(val, "mini_gras", C.bon, xx, ey + 8), (mot, "mini", C.cendre, xx + vw, ey + 8)]
-                pris.append(rc.inflate(6, 2))
+                pris.append(rc.inflate(14, 2))
                 out["feuilles"].append((ex, ey, 0.0 if s > 0 else math.pi, 13, C.ocre_jaune, reine.n))
                 plein = rc.union(pygame.Rect(int(ex - 14), int(ey - 9), 28, 18))
                 out["clics"][f"noeud:{reine.n}"] = tuple(plein)
                 out["survols"].append((plein, "noeud", reine.n))
                 out["nommes"].add(reine.n)
             # Ce qui approche d'abord, puis ce qui sert le plus : un nom la ou il y a la place.
-            suite = [("b", e) for e in par.get(m.id, ())[:2]] + [("n", n) for n in vifs[m.id][1:]]
+            neufs = [n for n in vifs[m.id][1:] if _neuf(n, vue)]
+            essais = sorted((q for q in (vue.noeuds[n] for n in m.noeuds) if q.etat == "essai" and not q.fin and _neuf(q, vue)), key=lambda q: -q.quand)
+            suite = [("n", n) for n in neufs] + [("n", n) for n in essais[:1]] + [("b", e) for e in par.get(m.id, ())[:2]] + [("n", n) for n in vifs[m.id][1:] if n not in neufs]
             restes = []
             for genre, q in suite:
                 mot = _grand(q.geste) if genre == "b" else q.nom
-                raisons = [""] if genre == "n" else [r for r in (_raison(q),) if r] + [""]
+                raisons = [r for r in ((_raison(q, m.id),) if genre == "b" else ("à l'essai" if q.etat == "essai" else "neuf" if _neuf(q, vue) else "",)) if r] + [""]
                 mis = None
                 for raison in raisons:
                     long_ = mini.size(mot)[0] + (mini.size("  " + raison)[0] if raison else 0)
@@ -176,9 +174,9 @@ def placer(state, vue, w: int, h: int, de: int | None = None) -> dict:
                             continue
                         for dx in range(int(bout) - 40, 165, -22):
                             fx = cx + s * dx
-                            rc = pygame.Rect(int(fx + 14 if s > 0 else fx - 14 - long_), int(yy - 8), long_, 16)
+                            rc = pygame.Rect(int(fx + 16 if s > 0 else fx - 16 - long_), int(yy - 8), long_, 16)
                             tige = ((fx - s * 20, by + (3 if r > 0 else -3)), (fx, yy))
-                            if libre(rc.inflate(8, 1)) and libre(pygame.Rect(int(fx - 8), int(yy - 7), 16, 14)) and not any(p.clipline(*tige) for p in pris if not p.collidepoint(tige[0])) and not any(rc.clipline(*t) for t in traits):
+                            if libre(rc.inflate(14, 1)) and libre(pygame.Rect(int(fx - 8), int(yy - 7), 16, 14)) and not any(p.clipline(*tige) for p in pris if not p.collidepoint(tige[0])) and not any(rc.clipline(*t) for t in traits):
                                 mis = (fx, yy, rc, tige, raison)
                                 break
                         if mis:
@@ -186,7 +184,7 @@ def placer(state, vue, w: int, h: int, de: int | None = None) -> dict:
                     if mis:
                         break
                 if mis is None:
-                    if genre == "n":
+                    if genre == "n" and q.etat != "essai":
                         restes.append(q)
                     continue
                 fx, yy, rc, tige, raison = mis
@@ -196,7 +194,7 @@ def placer(state, vue, w: int, h: int, de: int | None = None) -> dict:
                 teinte = BOURGEON if genre == "b" else C.lin if q.etat == "vive" else C.cendre
                 out["mots"].append((mot, "mini", teinte, rc.x, yy - 8))  # le nom, puis ce qui manque : dans ce sens des deux cotes
                 if raison:
-                    out["mots"].append((raison, "mini", C.cendre, rc.right - mini.size(raison)[0], yy - 8))
+                    out["mots"].append((raison, "mini", C.bon if raison == "neuf" else C.cendre, rc.right - mini.size(raison)[0], yy - 8))
                 if genre == "b":
                     out.setdefault("bourgeons", []).append((tige, fx, yy))
                     out["clics"][_cle(q)] = tuple(plein)
@@ -212,8 +210,10 @@ def placer(state, vue, w: int, h: int, de: int | None = None) -> dict:
                 t = (j + 1) / (min(24, len(restes)) + 1)
                 dx = 120 + (bout - 130) * t
                 fx, sens = cx + s * dx, -1 if j % 2 and not 140 < dx < 180 + tw else 1  # jamais sur son titre
-                fy = by + sens * (epais / 2 * (1 - 0.6 * t) + 2) - 5 * t
-                out["feuilles"].append((fx, fy, sens * 0.9 if s > 0 else math.pi - sens * 0.9, 7, VIVE if q.etat == "vive" else ESSAI, q.n))
+                loin = max(0.0, (dx - 150) / max(1.0, bout - 150))
+                ep = epais + (max(2.0, epais * 0.3) - epais) * (14 + 6 * loin) / 20
+                fy = by - 5 * loin + sens * (ep / 2 - 1)  # elle tient a la branche (le joueur neuf l'a crue tombee)
+                out["feuilles"].append((fx, fy, sens * 0.9 if s > 0 else math.pi - sens * 0.9, 9, VIVE if q.etat == "vive" else ESSAI, q.n))
                 rc = pygame.Rect(int(fx - 6), int(fy - 6 + 4 * sens), 13, 12)
                 out["clics"][f"noeud:{q.n}"] = tuple(rc)
                 out["survols"].append((rc, "noeud", q.n))
@@ -221,10 +221,20 @@ def placer(state, vue, w: int, h: int, de: int | None = None) -> dict:
     return out
 
 
-def _raison(e) -> str:
-    """Ce qui manque, en quelques mots."""
+def _neuf(n, vue) -> bool:
+    """Trouve dans l'annee : l'arbre le marque (le joueur neuf : « l'arc bientôt », puis plus rien, il etait arrive)."""
+    return n.quand > max(0.01, vue.jour - 1.0) and not n.retour
+
+
+def _raison(e, u: str = "") -> str:
+    """Quand, et comment : « un an environ, en l'encourageant » (« bientôt » ne disait rien : dix fois sur douze, le joueur neuf) ; sinon ce qui manque."""
+    for tete in (arbre_lu.ENCOURAGER, arbre_lu.CONTINUER):
+        for dit in e.mene[:1]:
+            if dit.startswith(tete) and dit.endswith((" environ)", "quelques mois)")):
+                qui, _, temps = dit[len(tete):-1].rpartition(" (")
+                return f"{temps}, en {'l' + chr(39) + 'encourageant' if ra._ID.get(qui[:1].upper() + qui[1:]) == u else 'encourageant : ' + qui}"
     if e.pret or e.manque == arbre_lu.SUFFIT:
-        return "bientôt"
+        return "l'idée peut venir"
     return e.manque
 
 
@@ -257,12 +267,15 @@ def _dessiner(surf, po: dict, w: int, h: int, gens: int, eux: bool = False) -> N
     dit = f"{gens} gens"
     ra._nom(surf, theme.font("mini_gras"), dit, C.os, cx - theme.font("mini_gras").size(dit)[0] / 2, sol + 12)
     x = 12
+    if po["sans"]:
+        ra._nom(surf, f, "Vos gens savent maintenant :", C.cendre, x, h - 21)
+        x += f.size("Vos gens savent maintenant :")[0] + 10
     for e in po["sans"][:3]:
-        mot = f"{e.geste} : {'c’est ouvert' if e.ouvert else e.manque}".replace("’", "'")
+        mot = e.geste
         lw = f.size(mot)[0]
         if x + lw > cx - 60:
             break
-        ra._nom(surf, f, mot, C.bon if e.ouvert else BOURGEON, x, h - 21)
+        ra._nom(surf, f, mot, C.bon, x, h - 21)
         po["clics"][_cle(e)] = (x, h - 23, lw, 18)
         po["survols"].append((pygame.Rect(x, h - 23, lw, 18), "geste", e))
         x += lw + 22
@@ -315,7 +328,7 @@ def _un_metier(surf, state, vue, u: str, pick, w: int, h: int, de: int | None = 
     vw = ra._ecrit(surf, "titre", val or "0", C.bon if val else C.cendre, x0, 38)
     ra._ecrit(surf, "texte", mot if val else m.mot, C.os, x0 + vw + 10, 48)
     if m.sens and m.hier:
-        ra._ecrit(surf, mini, f"{'mieux' if m.sens > 0 else 'moins bien'} qu'{m.depuis[2:] if m.depuis.startswith('à ') else m.depuis} : {m.hier}", C.bon if m.sens > 0 else C.mauvais, x0 + vw + 24 + theme.font("texte").size(mot)[0], 49)
+        ra._ecrit(surf, mini, f"{'en hausse' if m.sens > 0 else 'en baisse'} · {m.depuis} : {m.hier}", C.bon if m.sens > 0 else C.mauvais, x0 + vw + 24 + theme.font("texte").size(mot)[0], 49)
     y0, cw = 84, (w - x0 - 10) // 3
     rangs = max(2, (h - y0 - 24) // 20)
     lot = [vue.noeuds[n] for n in m.noeuds]
@@ -325,12 +338,14 @@ def _un_metier(surf, state, vue, u: str, pick, w: int, h: int, de: int | None = 
     for c, (titre, noeuds) in enumerate((("Ce qu'ils font", vifs), ("Essayé ou laissé", vieux))):
         x = x0 + c * cw
         ra._titre(surf, titre, x, y0)
+        if c == 0 and noeuds:  # « 100 % et 100 % » : de quoi ? (le joueur neuf)
+            ra._ecrit(surf, mini, "qui s'en sert", C.cendre, x + cw - 34, y0, droite=True)
         for j, n in enumerate(noeuds[:rangs]):
             y = y0 + 22 + 20 * j
             if j == rangs - 1 and len(noeuds) > rangs:
                 ra._ecrit(surf, mini, f"et {len(noeuds) - j} autres, dans « Les années »", C.cendre, x, y)
                 break
-            droite = f"{round(100 * n.part)} %" if c == 0 else f"an {int(n.fin or n.quand)}" if n.quand or n.fin else ""
+            droite = f"{round(100 * n.part)} %" if c == 0 else "à l'essai" if n.etat == "essai" and not n.fin and _neuf(n, vue) else f"an {int(n.fin or n.quand)}" if n.quand or n.fin else ""
             rw = ra._ecrit(surf, mini, droite, C.lin if c == 0 else C.cendre, x + cw - 34, y, droite=True)
             col = C.braise if n.n == choisi else C.os if n.etat == "reine" else C.lin if c == 0 else C.cendre
             ra._ecrit(surf, gras if n.etat == "reine" or n.n == choisi else mini, n.nom, col, x, y, cw - 44 - rw, bulles=bulles)

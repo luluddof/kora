@@ -1267,6 +1267,7 @@ class ScreenClicks(WindowDrag):
         if choice.startswith("ttab:"):
             self.ui["tech_tab"] = choice[5:]
             self.ui["base_confirm"] = None
+            self.tech_pick = None  # « L'arbre » ramene a l'arbre, pas au metier d'avant (le joueur neuf, 2026-12-30)
             return True
         if choice == "nlaws":
             # La base des nombres est une loi : l'ecran du pays.

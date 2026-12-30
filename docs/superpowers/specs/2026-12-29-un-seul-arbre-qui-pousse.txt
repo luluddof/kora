@@ -444,3 +444,11 @@ L'ARBRE DESSINE (2026-12-30). Son avis apres une partie neuve : « j'aime bien m
   grosse comme la part des efforts ; au bout la facon de faire d'aujourd'hui et son nombre ; une feuille par invention en service ; en pointille ce qui approche et ce qu'il y manque. Un clic sur une
   branche : ce metier en grand (sa flamme, ce qu'ils font, ce qu'ils ont laisse, la suite), et la fiche de l'invention en bas. La frise des annees reste dans son onglet, et pour l'arbre d'un autre peuple.
   Un nom qui n'a pas la place devient une feuille sans nom, a survoler : deux noms ne se touchent jamais (tests/test_render_ramure.py, quatre ages, trois tailles d'ecran).
+
+UN JOUEUR NEUF SUR L'ARBRE DESSINE (2026-12-30, une partie neuve, dix ans ; il ne connait pas le code). « L'image de l'arbre est belle et se comprend vite » ; clarte 6,5 sur 10 AVANT ces corrections,
+  pas rejoue apres. L'effet de la flamme se voit (la peche de 11 a 26 % des efforts, ses vivres de +4 a +48 %).
+  CORRIGE : l'onglet « L'arbre » ramene a l'arbre ; chaque branche garde sa hauteur ; « bientôt » dit combien de temps et quoi encourager ; ce que la terre n'a pas ne se montre plus comme proche ;
+    une invention de l'annee est marquee « neuf », un essai « à l'essai » ; les feuilles sans nom tiennent a leur branche ; les pourcentages disent « qui s'en sert » ; tous les titres d'une meme couleur.
+  L'ARBRE D'UN AUTRE PEUPLE a le meme dessin, sans flamme ni ce qui approche ; un clic sur une de leurs branches montre leur metier, et le votre a cote.
+  LAISSE : « Les années » se lit mal avec une fiche ouverte ; « Les nombres » montre l'an 1 beaucoup de choses hors de portee ; l'arbre n'explique pas pourquoi un peuple diminue quand ses vivres montent ;
+    « un arc a corne : un peuple bien plus nombreux », sans dire combien.

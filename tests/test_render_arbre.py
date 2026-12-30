@@ -410,7 +410,7 @@ def test_a_la_souris_encourager_cliquer_fermer(monkeypatch, tmp_path):
         lambda r: va(r, "metier:chasser:t"), lambda r: [],
         lambda r: neuf.append("enc:chasser" in r.side_hits["items"]) or va(r, "enc:chasser"), lambda r: [],
         lambda r: neuf.append(st.tribes[1].encourage) or va(r, "enc:chasser"), lambda r: [],
-        lambda r: neuf.append(st.tribes[1].encourage) or va(r, "arbre_liste"), lambda r: [],
+        lambda r: neuf.append(st.tribes[1].encourage) or va(r, "ttab:ramure"), lambda r: [],
         lambda r: neuf.append("metier:chasser:t" in r.side_hits["items"]) or va(r, "ttab:arbre"), lambda r: [],
         lambda r: neuf.append("enc:chasser" in r.side_hits["items"] and "arbre_liste" not in r.side_hits["items"]) or flamme(r, "garder"), lambda r: vu.append(st.tribes[1].encourage) or [],
         lambda r: flamme(r, "porter"), lambda r: vu.append(st.tribes[1].encourage) or [],

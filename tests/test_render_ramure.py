@@ -62,6 +62,36 @@ def test_une_branche_plus_grosse_pour_ce_qu_ils_font_le_plus(partie):
     assert [b[1] for b in lot] == sorted(b[1] for b in lot) and lot[-1][1] > lot[0][1]
 
 
+def test_une_branche_reste_a_sa_hauteur():
+    """La peche montait de 60 pixels en trois ans : le joueur neuf (2026-12-30) a clique dans le vide."""
+    pygame.display.set_mode(TAILLES[0])
+    hauteurs = []
+    for an in (0, 5, 15):
+        st = _partie(an)
+        po = render_ramure.placer(st, arbre_lu.lire(st, st.viewer), 1420, 660)
+        hauteurs.append({b[4].id: b[0][-1][1] for b in po["branches"]})
+    assert hauteurs[0] == hauteurs[1] == hauteurs[2]
+
+
+def test_ce_qui_approche_dit_quand_ou_ce_qui_manque(partie):
+    """« Bientôt », dix fois sur douze : ni quand, ni comment (le joueur neuf). Et ce que la terre n'a pas n'approche pas."""
+    vue = arbre_lu.lire(partie, partie.viewer)
+    par, sans = render_ramure.bourgeons(partie, vue)
+    for u, lot in par.items():
+        for e in lot:
+            dit = render_ramure._raison(e, u)
+            assert dit and dit != "bientôt" and "absent" not in dit, (e.geste, dit)
+    assert all(e.ouvert and e.marque for e in sans)
+
+
+def test_ce_qui_est_neuf_se_marque():
+    st = _partie(1)
+    pygame.display.set_mode(TAILLES[0])
+    vue = arbre_lu.lire(st, st.viewer)
+    mots = [m[0] for m in render_ramure.placer(st, vue, 1420, 660)["mots"]]
+    assert any(render_ramure._neuf(n, vue) for n in vue.noeuds.values()) and {"neuf", "à l'essai"} & set(mots)
+
+
 def test_un_metier_s_ouvre_en_grand_et_l_on_revient(partie):
     vue = arbre_lu.lire(partie, partie.viewer)
     for m in vue.metiers:
