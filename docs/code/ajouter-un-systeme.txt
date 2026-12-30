@@ -899,6 +899,14 @@ La carte du depot (section 4) donne cet ordre en detail.
     le metier encourage s'essaie aussi vite que dans un grand metier
     (inventer._essaie). Et un conseil ne se donne qu'a qui peut le suivre
     (arbre_lu.BIEN_PLUS), et ne change pas tant qu'il mene au but (2026-12-30).
+  - UNE VIEILLE PARTIE NE SAIT QUE CE QUI EST AUTOUR D'ELLE : a l'ouverture, le meme regard
+    que chaque semaine (learning.autour), jamais tout son passe date d'aujourd'hui : un an
+    apres, trois matieres disparaissaient la meme semaine. Jouer une vieille partie PLUS
+    D'UN AN avant de dire qu'elle s'ouvre bien (2026-12-30).
+  - CE QUI EST PERDU SE VOIT : si le jeu annonce qu'une matiere manque, la chose qui en etait
+    faite change (arbre.renommer), le dit, et garde son ancien nom sur sa fiche.
+  - UN NOMBRE DE L'ANNEE NE SE LIT PAS DANS UNE SAISON VIDE : les champs de l'an se gardent
+    apres la moisson (site.data.champs), sinon l'ecran saute sans raison.
 
 4.5 Les gens, les villages, les troupes
   - LES GENS ONT UN AGE ET UN SEXE (2026-12-21, les generations) :

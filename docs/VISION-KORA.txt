@@ -2288,6 +2288,14 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
       des ressources, sans montrer ou sont les chevres ;
     - « L'enclos du village : 20 sem. pres des chevres sauvages, ou en... » est
       coupe (la bulle a la suite).
+    Trouves dans la nuit par le DOUZIEME joueur neuf (an 44 a 45, puis an 1 a 6) :
+    - un village qui perd une matiere ne peut rien y faire : il ne demenage
+      pas, et rien ne dit qui pourrait lui en echanger ;
+    - « Les nombres » (points, calculateurs) et « L'arbre » semblent deux
+      systemes colles ;
+    - « generation » n'est explique nulle part ;
+    - « La charpente » nomme deux objets : un enclos en bois, un rempart ;
+    - l'autel des ancetres donne des teinturiers, a qui n'a pas d'ocre.
   Refuse (ne pas le reproposer sans raison neuve) :
   - signer l'exe (SignPath) ; la mini-carte de l'arbre ; l'eclairage de la
     chaine d'un savoir ; "dresser une pierre" ; une FIN de partie ("je ne

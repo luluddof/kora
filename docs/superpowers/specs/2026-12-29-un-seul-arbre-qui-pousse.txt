@@ -399,3 +399,19 @@ LE ONZIEME JOUEUR NEUF (le 30, une heure du matin ; une partie avancee de l'an 2
     4 615). Le peuple le plus savant : 39, 40 et 38 savoirs (avant : 46, 32 et 36). Les annonces a barre : 58 suivies, 54 arrivees, dont 46 dans le delai dit.
   LAISSE : un peuple sous la tente « tient par écrit le registre des pistes du gibier » en l'an 23 ; « la pointe d'os : encourager l'accord » ; une annonce sur dix n'arrive pas (la derniere marche demande
     parfois plus de gens que prevu) ; des textes coupes par « ... » dans la liste (la bulle a la suite) ; la poignee de la fenetre passe sur le titre.
+
+LE DOUZIEME JOUEUR NEUF (le 30, deux heures du matin ; la vieille partie de l'an 44 a l'an 45, une partie neuve de l'an 1 a l'an 6 ; il ne connait pas le code)
+  SON VERDICT : « Un vrai systeme. Il m'a surpris et m'a fait deplacer ma bande. Je demanderais d'abord des annonces stables. » Et non pour ce soir, a cause d'un seul defaut : dans la vieille partie, le
+    jeu annonce la perte de l'obsidienne, et neuf mois apres 98 % des guerriers portent encore le « Javelot à pointe d'obsidienne ».
+  LA CAUSE : a l'ouverture d'une vieille partie, tout ce que quarante-quatre ans de marche avaient vu etait note « vu aujourd'hui ». Un an apres, trois matieres disparaissaient la meme semaine.
+  CE QUI A CHANGE
+    UNE VIEILLE PARTIE N'A QUE CE QUI EST AUTOUR D'ELLE (arbre.allumer) : qui vit au village regarde sa terre comme chaque semaine (learning.autour, un seul regard pour les deux). Ceux qui marchent encore
+      gardent leurs terres d'avant : ils peuvent y retourner.
+    UNE MATIERE PERDUE CHANGE LA CHOSE (arbre.renommer) : faute d'obsidienne on taille du silex ; le nom change, le journal le dit, la fiche garde l'ancien nom (Technique.jadis). Jamais en silence.
+    LES CHAMPS DE L'ANNEE se comptent toute l'annee : apres la moisson, la part des champs tombait, et « +102 % » devenait « +81 % » sans que rien n'ait change (villages, site.data.champs).
+    TOUTES LES MATIERES QUI S'EN VONT ENSEMBLE SONT DITES sur la meme ligne.
+    L'EVENEMENT « UNE IDEE NEUVE » ne dit plus « vos gens savent déjà faire tout ce qui est à leur portée », sous une liste de cinq choses a venir.
+    « Encourager : la pêche (dès 160 personnes) », et non « et être 160 ». « L'enclos, d'abord pour ceci : sacrifice de chevaux ». « Sorti de la liste, cette année ».
+    « Inventer d'abord : la roue » ne se dit plus quand la roue vient d'etre essayee et laissee.
+    La fiche de la facon principale d'un metier dit ce que donne tout le metier : elle restait sans un nombre.
+    UNE VIEILLE PARTIE DIT QU'ELLE A MAINTENANT UN ARBRE, une seule fois (arbre.presenter).
