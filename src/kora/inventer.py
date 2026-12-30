@@ -254,6 +254,7 @@ class Contexte(NamedTuple):
     nature: dict = {}  # {geste: ce que la planete en fait, autour de 1}
     contre: dict = {}  # {usage: {sorte: fois}} : ce que valent mes armes contre SES defenses, mes defenses contre SES armes (en_face)
     habitude: dict = {}  # la vie que l'on mene depuis des annees (Savoir.coutume) ; vide : la meme (sied)
+    ici: frozenset = frozenset()  # ce que donne la terre ou ils sont CE MOIS-CI (loin_d_ici) ; vide : comme pays
 
     def bras(self, usage: str) -> float:
         return 0.5 * self.gens * self.direction.get(usage, 0.0)
@@ -395,6 +396,14 @@ def sans(l: str, c: Contexte) -> str:
     return ""
 
 
+def loin_d_ici(l: str, c: Contexte) -> str:
+    """CE QUE L'ON N'A JAMAIS FAIT S'ESSAIE LA OU L'ON EST. « La voile, 100 %, tout est prêt », en pleine steppe, onze semaines apres la riviere : la terre se
+    souvient un an de ce que l'on y a vu (l'eau), et la steppe apportait le vent (le douzieme joueur neuf, 2026-12-30). "" : rien ne s'y oppose."""
+    x = GESTES[l]
+    p = "rive" if x.rend == "nage" else x.pays
+    return "pays:" + p if c.ici and p in c.pays and p not in c.ici else ""
+
+
 def manque(l: str, c: Contexte, gr: dict, marge: float = 1.0) -> str:
     """Pourquoi ce geste est impossible ici ("" : il ne l'est pas)."""
     non = sans(l, c)
@@ -423,6 +432,8 @@ def droit(ch: tuple) -> bool:
 
 def peut(s: Savoir, c: Contexte, gr: dict, l: str) -> bool:
     """Un geste que l'on fait deja n'a plus de seuil ; la terre, elle, peut toujours dire non."""
+    if l not in _MORCEAUX and s.maitrise.get(l, 0.0) <= 0.05 and loin_d_ici(l, c):
+        return False
     return not (sans(l, c) if s.maitrise.get(l, 0.0) > 0.3 else manque(l, c, gr, TENIR if s.prets.get(l, 0) > 0 else 1.0))
 
 

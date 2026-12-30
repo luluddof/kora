@@ -130,12 +130,12 @@ ETAGE 0  les inventions
     classes : Technique, Facon, Generation, Specialite, Savoir, Contexte,
       Etabli, Place
     fonctions : existe, plat, ordonne, rend, matieres_de, ce_qui_change,
-      vie_de, convient, sied, grandeurs, sans, manque, droit, peut, tient,
-      monde, niveau, aide, peine, valeur, en_face, pieces, origine,
-      gestes_du_metier, a_qui, pour_atteindre, mains_de, tiendra, pratiquer,
-      mue, menacees, retrouvables, demande, quinzaine, bouts_de, pour_lui,
-      ou_sert, ce_serait, curiosite, copie, elague, en_json, de_json, reine,
-      force_si, force, change, dit_chaine, dit, empreinte
+      vie_de, convient, sied, grandeurs, sans, loin_d_ici, manque, droit,
+      peut, tient, monde, niveau, aide, peine, valeur, en_face, pieces,
+      origine, gestes_du_metier, a_qui, pour_atteindre, mains_de, tiendra,
+      pratiquer, mue, menacees, retrouvables, demande, quinzaine, bouts_de,
+      pour_lui, ou_sert, ce_serait, curiosite, copie, elague, en_json,
+      de_json, reine, force_si, force, change, dit_chaine, dit, empreinte
     constantes : LONG, NEUVE, MORTE, PENTE, GAGNE, PEINE, MAINS, SEUIL,
       CURIEUX, PERTE, OUBLI_IDEE, APPRIS, REPOS, AIDE, ESSAIS, PROMET, PLEIN,
       FOULE, REFAIRE, MUR, SOUDER, MORCEAUX, SIMPLE, COPIE, AN, COUTUME,
@@ -852,16 +852,16 @@ ETAGE 6  LES SYSTEMES
   arbre.py
     L'ARBRE QUI POUSSE, dans la partie (2026-12-29) : il REMPLACE la recherche.
     classes : Perte, Elan
-    fonctions : allume, vu, pays_de, pertes, perdue, situation, pres_de_l_eau,
-      dehors, il_manque, tenu_de, direction_de, gens_de, voisins_de,
-      ennemi_de, contexte, besoin, elan_de, il_faut, groupes, ou_en_est,
-      sait_faire, etape, qui_y_mene, chemin, gens_qu_il_faut, vit,
+    fonctions : allume, vu, pays_de, ici_de, pertes, perdue, situation,
+      pres_de_l_eau, dehors, il_manque, tenu_de, direction_de, gens_de,
+      voisins_de, ennemi_de, contexte, besoin, elan_de, il_faut, groupes,
+      ou_en_est, sait_faire, etape, qui_y_mene, chemin, gens_qu_il_faut, vit,
       quitter_sa_voie, marquer, semer, soin, poids, progres, progres_de,
       acquis_pour, menes, cran, sources, applique, date_de, an_de, naitre,
       avancer, idee, enseigner, deja, nommer, fait, contre_murs, age, tient,
       ouvre_mots, semaine_steps, allumer, encourager
     constantes : PAS, AN, MEMOIRE, ALLURE, HABITUDE, DONNE, RESSOURCE,
-      SEMENCES, BETES, SERRES, SECHE, FOND, METIER, BATI, APPROCHE, CHEF,
+      SEMENCES, BETES, SERRES, ICI, SECHE, FOND, METIER, BATI, APPROCHE, CHEF,
       ANNEE_AUX_CHAMPS, SOUVENIR, QUETE, MARQUES, LARGES, CHAQUE_JOUR, VITE,
       LOIN_DEVANT, USAGES_RANG, CHEZ_QUI, ETALON, LOIN, ORDINAIRE, LENT,
       RETARD, NOMBRES, MENE, PLEINS, CHANGE, RARES, PESE, CONTRE_MURS, AGES,
@@ -880,8 +880,8 @@ ETAGE 6  LES SYSTEMES
       exemple, idee
     constantes : RESTE, PIC, BAISSE_BIEN, AUTREFOIS, SUFFIT, ABSENT,
       SANS_SUITE, LOIN, ECART, PROCHE, SANS_VILLAGE, SE_VIT, BIEN_PLUS,
-      NOMBREUX, MIEUX, MONTE, TOUJOURS, BUTS, ENCORE, REPRENDRE, PRET, PLUS,
-      BEAUCOUP, DABORD
+      NOMBREUX, DES_GENS, MIEUX, MONTE, TOUJOURS, BUTS, ENCORE, REPRENDRE,
+      PRET, PLUS, BEAUCOUP, DABORD
 
   arbre_passe.py
     LE PASSE D'UNE VIEILLE PARTIE : on rejoue l'histoire des techniques de ses peuples (arbre.py), en quelques secondes, au chargement.

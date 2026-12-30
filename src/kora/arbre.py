@@ -86,6 +86,13 @@ def pays_de(state, tribe) -> frozenset:
     return frozenset(out)
 
 
+ICI = 4  # semaines : ou ils vivent ce mois-ci
+
+
+def ici_de(state, tribe) -> frozenset:
+    return frozenset(m for m, t in tribe.terre.items() if state.tick_count - t <= ICI and m != "combat")
+
+
 class Perte(NamedTuple):
     """UNE MATIERE QUE LEUR TERRE NE DONNE PLUS, ou bientot plus."""
 
@@ -374,7 +381,7 @@ def contexte(state, tribe, direction: dict | None = None, voisins: bool = False)
     autre = ennemi_de(state, tribe)
     vie = iv.vie_de(d, g)
     return iv.Contexte(g, d, pays, iv.matieres_de(pays, s or iv.Savoir()), voisins_de(state, tribe) if voisins else (), vie, contre=iv.en_face(autre.savoir) if autre is not None else {},
-                       habitude={k: s.coutume.get(k, x) for k, x in vie.items()} if s is not None else {})
+                       habitude={k: s.coutume.get(k, x) for k, x in vie.items()} if s is not None else {}, ici=ici_de(state, tribe))
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -1115,7 +1122,7 @@ def _laisses_dits(s, date: int) -> str:
     for pourquoi, noms_ in sorted(par.items(), key=lambda e: (not e[0], -len(e[1]), e[0]))[:2]:
         n = len(noms_) - 3
         liste = ", ".join(noms_[:3] if n > 1 else noms_) + (f" et {n} autres" if n > 1 else "")
-        dits.append(f"{pourquoi[:1].upper() + pourquoi[1:]} : ils ont laissé {liste}" if pourquoi else f"Ils ont aussi laissé {liste}" if dits else f"Ils ont laissé {liste}")
+        dits.append(f"{pourquoi[:1].upper() + pourquoi[1:]}, et ils ont laissé : {liste}" if pourquoi else f"Ils ont aussi laissé : {liste}" if dits else f"Ils ont laissé : {liste}")
     return f"Vos gens ont changé de vie. {'. '.join(dits)}."
 
 

@@ -56,7 +56,7 @@ def test_changer_de_vie_fait_laisser_et_cela_se_dit(jouee):
     f = iv.Facon(8001, "tailler", "bete", ("*main", "lancer"), usage="frapper", ne=1, fin=arbre.date_de(jouee), effet=(("frapper", 7),), nom="Cavalerie", laisse="-mobile")
     s.passees.append(f)
     dit = arbre._laisses_dits(s, arbre.date_de(jouee))
-    assert dit == "Vos gens ont changé de vie. Moins de chasse et de troupeaux : ils ont laissé cavalerie."
+    assert dit == "Vos gens ont changé de vie. Moins de chasse et de troupeaux, et ils ont laissé : cavalerie."
     assert nouvelles.on_screen(dit)
     s.passees[-1] = f = iv.Facon(8001, "tailler", "bete", ("*main", "lancer"), usage="frapper", ne=1, fin=arbre.date_de(jouee) - arbre.AN, effet=(("frapper", 7),), nom="Cavalerie", laisse="-mobile")
     assert arbre._laisses_dits(s, arbre.date_de(jouee)) == "", "une seule fois"
@@ -360,6 +360,30 @@ def test_quand_il_ne_manque_que_des_mains_cela_se_dit(jouee, monkeypatch):
     vrai = arbre.chemin
     monkeypatch.setattr(arbre, "chemin", lambda *a, **k: (*vrai(*a, **k)[:2], math.inf))
     monkeypatch.setattr(iv, "peut", lambda *_a: False)
-    dits = [e for e in arbre_lu._horizon(jouee, jouee.tribes[1], 30) if e.a and not e.ouvert]
-    assert dits and all(e.manque.startswith(arbre_lu.PLUS) for e in dits)
+    dits = [e for e in arbre_lu._horizon(jouee, jouee.tribes[1], 30) if e.manque == arbre_lu.DES_GENS]
+    assert dits and not any(e.a for e in dits), "sans barre : aucun metier ne la ferait monter jusqu'au bout"
     assert all(e.mene == [arbre_lu.NOMBREUX] or ", et être " in e.mene[0] or "plus de mains" in e.mene[0] for e in dits), [e.mene for e in dits]
+
+
+def test_une_chose_neuve_s_essaie_la_ou_l_on_vit(jouee):
+    """« La voile · 100 % · tout est prêt », en pleine steppe, onze semaines apres avoir quitte la riviere : l'eau dans la memoire de la terre, le vent
+    dans la steppe (le douzieme joueur neuf, 2026-12-30). Ce que l'on fait deja, lui, ne change pas."""
+    t = jouee.tribes[1]
+    avant, tick = dict(t.terre), jouee.tick_count
+    s = iv.copie(t.savoir)
+    s.maitrise.pop("greer", None)
+    try:
+        t.terre.update(rive=tick, vent=tick, bois=tick)
+        c = arbre.contexte(jouee, t)
+        assert not iv.loin_d_ici("greer", c) and not iv.loin_d_ici("radeau", c)
+        t.terre.update(rive=tick - 11, bois=tick - 11, gibier=tick, herbe=tick)
+        c = arbre.contexte(jouee, t)
+        assert "rive" in c.pays and iv.loin_d_ici("greer", c) and iv.loin_d_ici("radeau", c)
+        assert not iv.sans("radeau", c), "la terre d'hier suffit a garder ce que l'on fait"
+        s.maitrise.update(greer=0.0)
+        assert not iv.peut(s, c, {k: 99.0 for k in iv.grandeurs(s)}, "greer")
+        s.maitrise.update(greer=0.5)
+        assert iv.peut(s, c, iv.grandeurs(s), "greer")
+    finally:
+        t.terre.clear()
+        t.terre.update(avant)

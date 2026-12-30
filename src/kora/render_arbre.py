@@ -1679,7 +1679,7 @@ def _en_vue(e) -> tuple:
     if e is None:
         return PLAFOND, C.cendre, "mini"
     qualite = next((e.manque[len(d):] for d in (arbre_lu.PLUS, arbre_lu.BEAUCOUP) if e.manque.startswith(d)), "")
-    suite = f" ; il y faut {'un peu' if e.manque.startswith(arbre_lu.PLUS) else 'beaucoup'} plus de : {qualite}" if qualite else f" ; {e.manque}" if e.manque.startswith((arbre_lu.DABORD, "il faut")) else ", et rien n'y manque"
+    suite = f" ; il y faut {'un peu' if e.manque.startswith(arbre_lu.PLUS) else 'beaucoup'} plus de : {qualite}" if qualite else f" ; {e.manque}" if e.manque.startswith((arbre_lu.DABORD, arbre_lu.DES_GENS, "il faut")) else ", et rien n'y manque"
     return f"En vue ici : {e.geste}{suite}.", C.savoir, "mini"
 
 
