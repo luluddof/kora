@@ -1129,7 +1129,7 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     # Deux reussites au plus (« quatre lignes vertes du passé sur cinq : je n'ai plus de choix à faire », le septieme joueur neuf).
     faits, jeu, loin, une = [], [], [], getattr(arbre_lu.lire(state, me), "une", {})
     for e in arbre_lu.prochains(state, me, 6):
-        (faits if e.ouvert else loin if e.mene == [arbre_lu.NOMBREUX] else jeu).append(e)
+        (faits if e.ouvert else loin if arbre_lu.trop_peu(e) else jeu).append(e)
     # Pas cinq fois la meme chose : deux au plus a qui il manque la meme chose, puis le reste.
     tous, vus = arbre_lu.horizon(state, me, 14), {}
     for e in tous:
@@ -1138,7 +1138,7 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     # ESSAYE SANS SUITE : une ligne pour tous, la derniere, toujours la (le septieme joueur neuf : « Le cuir : tout est prêt », puis plus un mot).
     vains = [e for e in tous if e.essaye]
     tous = [e for e in tous if not e.ouvert and not e.essaye]
-    loin += [e for e in tous if e.mene == [arbre_lu.NOMBREUX]]
+    loin += [e for e in tous if arbre_lu.trop_peu(e)]
     tous = [e for e in tous if e not in loin]
     vers = state.tribes[me].encourage
     vise = arbre_lu.par_elle(state, me, vers) if vers else []
@@ -1481,7 +1481,7 @@ def _vie_change(change: str) -> str:
 def _y_mene(e) -> str:
     """Ce qui mene a une chose qui approche : un metier a encourager, ou une matiere a trouver."""
     mot = ", ".join(e.mene)
-    return mot[:1].upper() + mot[1:] if mot.startswith((arbre_lu.ENCOURAGER, arbre_lu.CONTINUER, arbre_lu.NOMBREUX)) else f"Ce qui y mène : {mot}"
+    return mot[:1].upper() + mot[1:] if mot.startswith((arbre_lu.ENCOURAGER, arbre_lu.CONTINUER, arbre_lu.NOMBREUX, arbre_lu.FOULE)) else f"Ce qui y mène : {mot}"
 
 
 def _ancien(surf, state, vue, pick: str, savoir, w: int, h: int, out: dict) -> None:
@@ -1902,6 +1902,9 @@ def _noms_allumes(mo, po, qui: list, droite: int, traits: list, gauche: int = 0,
             rc = (a, b, w, h)
             if a >= gauche + 2 and a + w <= max(droite, po["taille"][0]) - 2 and 0 <= b <= po["taille"][1] - h and not any(_touche((a, b - 2, w, h + 4), o, 3) for o in pris):
                 choix.append((sum(_coupe(rc, t) for t in traits), rang, rc))
+        if not choix and i == 0:  # nulle part ou se mettre sans rien toucher : le sien se dit quand meme, au plus pres (une histoire serree au bord de la vue)
+            a = max(gauche + 7, min(x + r + 9, max(droite, po["taille"][0]) - 2 - w))
+            choix = [(0, 0, (a, max(0, min(y - h / 2, po["taille"][1] - h)), w, h))]
         if choix:
             rc = min(choix)[2]
             pris.append(rc)

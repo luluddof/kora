@@ -272,7 +272,7 @@ def test_trop_peu_de_mains_dit_combien_de_gens(jouee):
     assert arbre_lu.y_mener("garder", math.inf, 883) == "encourager : les réserves (dès 890 personnes)"
     assert "plus de mains" in arbre_lu.y_mener("garder", math.inf)
     # « Encourager les réserves, et être 1700 », a 386 personnes : ce n'est pas un conseil ; et « encourager » se tait quand c'est fait.
-    assert arbre_lu.y_mener("garder", math.inf, 1700, 386) == arbre_lu.NOMBREUX and arbre_lu.hors_de_portee(math.inf, 1700, 386)
+    assert arbre_lu.y_mener("garder", math.inf, 1700, 386) == "il faudrait être environ 1 700" and arbre_lu.hors_de_portee(math.inf, 1700, 386)
     assert arbre_lu.y_mener("garder", math.inf, 450, 386, deja=True) == "continuer : les réserves (dès 450 personnes)"
     assert not arbre_lu.hors_de_portee(0.5, 1700, 386) and arbre_lu.y_mener("garder", 1.0, deja=True) == "continuer : les réserves (un an environ)"
     t = jouee.tribes[1]
@@ -362,7 +362,7 @@ def test_quand_il_ne_manque_que_des_mains_cela_se_dit(jouee, monkeypatch):
     monkeypatch.setattr(iv, "peut", lambda *_a: False)
     dits = [e for e in arbre_lu._horizon(jouee, jouee.tribes[1], 30) if e.manque == arbre_lu.DES_GENS]
     assert dits and not any(e.a for e in dits), "sans barre : aucun métier ne la ferait monter jusqu'au bout"
-    assert all(e.mene == [arbre_lu.NOMBREUX] or " (dès " in e.mene[0] or "plus de mains" in e.mene[0] for e in dits), [e.mene for e in dits]
+    assert all(arbre_lu.trop_peu(e) or " (dès " in e.mene[0] for e in dits), [e.mene for e in dits]
 
 
 def test_une_chose_neuve_s_essaie_la_ou_l_on_vit(jouee):
