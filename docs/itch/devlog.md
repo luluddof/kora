@@ -11,6 +11,36 @@ ATTENTION : Chrome traduit ces pages tout seul ; écrire le texte par l'éditeur
 
 ---
 
+## 2026-12-30 : Kora 0.40: a tree of knowledge that grows by itself · Un arbre des savoirs qui pousse tout seul
+
+(PAS ENCORE PUBLIÉ : attend son accord. Major update ; deux images de l'arbre, les deux fichiers de la 0.40.)
+
+**There is no research list any more. Your people invent, and their tree grows from the way they live.**
+
+- **Your people invent.** What they do every day, the land around them, hunger, war and neighbours decide what they find.
+  A technique gets better, blends with another one, or is left behind.
+- **Every game writes its own history.** Fishers, farmers and warriors do not end up with the same tree or the same
+  weapons.
+- **A real tree, drawn on screen** (press *T*). One branch per craft, thicker when more people work at it. At its tip:
+  what they do today and what it changes. Dotted: what is coming, and what is missing.
+- **Encourage a craft** with one click on its branch. You never have to pick one technique over another.
+- **Look at the trees of other peoples**, and see what they do better than you.
+- Old saves still open, but a **new game** shows it best.
+
+**Il n'y a plus de liste de recherches. Vos gens inventent, et leur arbre pousse selon leur façon de vivre.**
+
+- **Vos gens inventent.** Ce qu'ils font chaque jour, leur terre, la faim, la guerre et les voisins décident de ce qu'ils
+  trouvent. Une technique se refait mieux, se mêle à une autre, ou se laisse.
+- **Chaque partie écrit son histoire.** Des pêcheurs, des paysans et des guerriers n'ont pas le même arbre, ni les mêmes
+  armes.
+- **Un vrai arbre, dessiné** (touche *T*). Une branche par métier, plus grosse quand plus de gens s'y appliquent. Au bout :
+  ce qu'ils font aujourd'hui et ce que ça change. En pointillé : ce qui approche, et ce qu'il y manque.
+- **Encouragez un métier** d'un clic sur sa branche. Vous n'avez jamais à choisir entre deux techniques.
+- **Regardez l'arbre des autres peuples**, et ce qu'ils font mieux que vous.
+- Vos anciennes parties s'ouvrent, mais une **partie neuve** le montre bien mieux.
+
+---
+
 ## 2026-12-25 : Kora 0.39: a truer world, countries that flow · Un monde plus vrai, des pays qui coulent
 
 (Major update ; trois images, les deux fichiers de la 0.39. Le même texte en anglais au-dessus du français.)
