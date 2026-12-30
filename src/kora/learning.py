@@ -216,7 +216,8 @@ def _cond_progress(state, tribe, cond: Cond, eased: bool = False) -> tuple[int, 
         }[kind](state, tribe.id)
         label = {
             "contacts": f"Connaître {_plural(cond.need, 'autre peuple')}",
-            "friends": f"{_plural(cond.need, 'peuple')} cordia{'ux' if cond.need > 1 else 'l'} (relation 20)",
+            # « 1 peuple cordial : 0 sur 1 », et l'ecran Peuples en compte trois : la, « cordial » commence a 15 (le onzieme joueur neuf, 2026-12-30).
+            "friends": f"{_plural(cond.need, 'peuple')} à relation 20 ou plus",
             "allies": _plural(cond.need, "allié"),
         }[kind]
         return have, cond.need, label

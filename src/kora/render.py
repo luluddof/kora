@@ -1469,6 +1469,8 @@ class Renderer:
         if state.last_error:
             extra_y += 18
         ui = ui or {}
+        if side_panel == "savoirs":  # la grande fenetre couvre le bouton : sa liste restait ouverte par-dessus l'arbre (le onzieme joueur neuf, 2026-12-30)
+            self.mode_menu_open = False
         self.draw_map_modes(state)
         self.draw_toasts(toasts or [], extra_y)
         # Ou est la fiche de la bande a cette image (elle se dessine plus bas,

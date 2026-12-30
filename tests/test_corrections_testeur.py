@@ -430,6 +430,17 @@ def test_escape_closes_the_map_list_before_anything_else():
     assert not play.renderer.mode_menu_open and not play.menu_open
 
 
+def test_the_map_list_never_stays_over_the_tree():
+    """Le onzieme joueur neuf (2026-12-30) : la liste des cartes, ouverte, restait par-dessus Savoirs et cachait des metiers."""
+    _st, play = _play()
+    play.renderer.mode_menu_open = True
+    _frames(play, 1)
+    assert play.renderer.mode_menu_open, "sur la carte, elle reste"
+    play.side_panel = "savoirs"
+    _frames(play, 1)
+    assert not play.renderer.mode_menu_open and not play.renderer.mode_hits.get("items")
+
+
 def test_a_clan_hibernates_where_he_is():
     """"Si le clan d'Urraur hiverne ou IL est" (le testeur : "ou elle est")."""
     st = new_game(make_filled_world(40, 24, Terrain.VALLEE, wrap_x=True))
