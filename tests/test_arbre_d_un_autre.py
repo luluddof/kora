@@ -121,7 +121,7 @@ def test_l_arbre_d_un_autre_se_dessine_sans_ordre(monde, pose, textes, taille): 
         textes.clear()
         pose(st, taille, pick=f"noeud:{n}", de=lui)
         assert any(arbre_lu.lire(st, lui).noeuds[n].nom[:10] in s for _f, s, _r in textes)
-        assert [s for _f, s, _r in textes if A_VOUS.search(s) and not s.startswith("La font aussi")] == []
+        assert [s for _f, s, _r in textes if A_VOUS.search(s) and not s.startswith(("La font aussi", "Chez vous"))] == []
     # Un peuple que l'on ne connait pas : le votre s'ouvre.
     textes.clear()
     pose(st, taille, de=inconnu)
@@ -146,17 +146,19 @@ def test_de_sa_fiche_a_son_arbre_et_retour(monkeypatch, tmp_path):
 
     def note(r):
         lay = r.side_hits.get("tech") or {}
-        vu.append((r.side_hits.get("panel"), lay.get("de"), any(k.startswith(("enc:", "metier:chasser:t")) for k in r.side_hits["items"])))
+        vu.append((r.side_hits.get("panel"), lay.get("de"), "ttab:ramure" in r.side_hits["items"]))
         return []
 
     def point(r):
-        lay = r.side_hits["tech"]
-        (vx, vy, _w, _h), (cx, cy, z) = lay["view"], lay["cam"]
-        x, y, _r = render_arbre._pose(lay["world"], z)["points"][max(lay["world"]["noeuds"])]
-        return _clic(vx + x - cx * z, vy + y - cy * render_arbre.zy(z))
+        return bouton(r, "metier:chasser:t")  # une branche de LEUR arbre : leur metier en grand, et leur fiche
+
+    def ouvert(r):
+        items = r.side_hits["items"]
+        assert "arbre_liste:haut" in items and not any(k.startswith("enc:") for k in items), "leur metier s'ouvre, sans rien a encourager"
+        return note(r)
     pas = iter([
         lambda r: [], lambda r: touche(pygame.K_p), lambda r: [], lambda r: bouton(r, f"people:{lui}"), lambda r: [], lambda r: bouton(r, "arbre_leur"), lambda r: [], note,
-        point, lambda r: [], note, lambda r: touche(pygame.K_ESCAPE), lambda r: [], note, lambda r: touche(pygame.K_ESCAPE), lambda r: [], note, lambda r: bouton(r, "arbre_leur"), lambda r: [], note,
+        point, lambda r: [], ouvert, lambda r: touche(pygame.K_ESCAPE), lambda r: [], note, lambda r: touche(pygame.K_ESCAPE), lambda r: [], note, lambda r: bouton(r, "arbre_leur"), lambda r: [], note,
         lambda r: bouton(r, "arbre_moi"), lambda r: [], note,
     ])
 

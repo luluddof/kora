@@ -5,7 +5,8 @@
   UN METIER   un clic sur une branche : ce metier seul, en grand, sa flamme, ce qu'ils font, ce qu'ils ont laisse, la suite ; en bas, la fiche
               (render_arbre._bas) de l'invention choisie
 
-La frise des annees (render_arbre) reste, dans son onglet, avec l'arbre d'un autre peuple. Tout vient de arbre_lu : ici, des places et des traits.
+L'arbre d'un AUTRE peuple (ui["arbre_de"]) est le meme dessin, sans flamme ni ce qui approche ; dessous, ce qui le distingue de vous.
+La frise des annees (render_arbre) reste, dans son onglet. Tout vient de arbre_lu : ici, des places et des traits.
 Tous les noms ne tiennent pas : ceux qui comptent le plus d'abord, jamais deux l'un sur l'autre ; les autres sont des feuilles, a survoler.
 """
 from __future__ import annotations
@@ -90,12 +91,13 @@ def _bourgeon(surf, x: float, y: float) -> None:
     pygame.draw.circle(surf, BOURGEON, (round(x), round(y)), 2)
 
 
-def placer(state, vue, w: int, h: int) -> dict:
+def placer(state, vue, w: int, h: int, de: int | None = None) -> dict:
     """Ou va chaque chose, sur une surface de w x h : {"branches", "feuilles", "mots" [(texte, police, couleur, x, y)], "clics" {cle: rect}, "survols"}."""
     gras, mini = theme.font("mini_gras"), theme.font("mini")
     fort = theme.font("texte_gras")
-    par, sans = bourgeons(state, vue)
+    par, sans = bourgeons(state, vue) if de is None else ({}, [])
     metiers = {m.id: m for m in vue.metiers}
+    traits: list = []  # les tiges deja posees : aucun nom dessus
     cx, sol = w / 2, h - 34
     out = {"branches": [], "feuilles": [], "mots": [], "clics": {}, "survols": [], "cx": cx, "sol": sol, "sans": sans, "nommes": set()}
     pris: list = []
@@ -176,7 +178,7 @@ def placer(state, vue, w: int, h: int) -> dict:
                             fx = cx + s * dx
                             rc = pygame.Rect(int(fx + 14 if s > 0 else fx - 14 - long_), int(yy - 8), long_, 16)
                             tige = ((fx - s * 20, by + (3 if r > 0 else -3)), (fx, yy))
-                            if libre(rc.inflate(8, 1)) and libre(pygame.Rect(int(fx - 8), int(yy - 7), 16, 14)) and not any(p.clipline(*tige) for p in pris if not p.collidepoint(tige[0])):
+                            if libre(rc.inflate(8, 1)) and libre(pygame.Rect(int(fx - 8), int(yy - 7), 16, 14)) and not any(p.clipline(*tige) for p in pris if not p.collidepoint(tige[0])) and not any(rc.clipline(*t) for t in traits):
                                 mis = (fx, yy, rc, tige, raison)
                                 break
                         if mis:
@@ -188,6 +190,7 @@ def placer(state, vue, w: int, h: int) -> dict:
                         restes.append(q)
                     continue
                 fx, yy, rc, tige, raison = mis
+                traits.append(tige)
                 pris.append(rc.union(pygame.Rect(int(fx - 8), int(yy - 7), 16, 14)).inflate(4, 1))
                 plein = rc.union(pygame.Rect(int(fx - 8), int(yy - 8), 16, 16))
                 teinte = BOURGEON if genre == "b" else C.lin if q.etat == "vive" else C.cendre
@@ -225,7 +228,7 @@ def _raison(e) -> str:
     return e.manque
 
 
-def _dessiner(surf, po: dict, w: int, h: int, gens: int) -> None:
+def _dessiner(surf, po: dict, w: int, h: int, gens: int, eux: bool = False) -> None:
     cx, sol = po["cx"], po["sol"]
     pygame.draw.ellipse(surf, (38, 30, 22), (int(cx - 210), int(sol - 6), 420, 30))
     for pts, w0, w1, col, m in sorted(po["branches"], key=lambda b: b[1]):
@@ -263,7 +266,7 @@ def _dessiner(surf, po: dict, w: int, h: int, gens: int) -> None:
         po["clics"][_cle(e)] = (x, h - 23, lw, 18)
         po["survols"].append((pygame.Rect(x, h - 23, lw, 18), "geste", e))
         x += lw + 22
-    aide = "Une feuille : une invention. En pointillé : ce qui approche. Clic sur une branche : la voir en grand, l'encourager."
+    aide = "Une feuille : une invention. Clic sur une branche : la voir en grand." if eux else "Une feuille : une invention. En pointillé : ce qui approche. Clic sur une branche : la voir en grand, l'encourager."
     if f.size(aide)[0] < cx - 60:
         ra._nom(surf, f, aide, C.cendre, w - 12 - f.size(aide)[0], h - 21)
 
@@ -282,7 +285,7 @@ def metier_de(state, vue, pick) -> str:
     return a.metier or vue.metiers[0].id if a is not None else ""
 
 
-def _un_metier(surf, state, vue, u: str, pick, w: int, h: int) -> tuple:
+def _un_metier(surf, state, vue, u: str, pick, w: int, h: int, de: int | None = None) -> tuple:
     """Un metier en grand : (clics, bulles)."""
     m = next(x for x in vue.metiers if x.id == u)
     clics, bulles = {}, []
@@ -306,7 +309,8 @@ def _un_metier(surf, state, vue, u: str, pick, w: int, h: int) -> tuple:
     tw = ra._ecrit(surf, "titre", m.nom, C.ocre_jaune, x0, 0)
     part = f"{round(100 * m.part)} % des efforts" + (f", {'monte' if m.part > m.avant else 'baisse'} ({round(100 * m.avant)} % {m.depuis})" if abs(m.part - m.avant) >= arbre_lu.MONTE else "")
     ra._ecrit(surf, mini, part, C.lin, x0 + tw + 16, 12)
-    clics[f"enc:{u}"] = (w - 210, 4, 200, 30)
+    if de is None:
+        clics[f"enc:{u}"] = (w - 210, 4, 200, 30)
     mot, val = arbre_lu.effet_en_deux(m.effet)
     vw = ra._ecrit(surf, "titre", val or "0", C.bon if val else C.cendre, x0, 38)
     ra._ecrit(surf, "texte", mot if val else m.mot, C.os, x0 + vw + 10, 48)
@@ -334,6 +338,16 @@ def _un_metier(surf, state, vue, u: str, pick, w: int, h: int) -> tuple:
         if not noeuds:
             ra._ecrit(surf, mini, "Rien encore.", C.cendre, x, y0 + 22)
     x, y = x0 + 2 * cw, y0 + 22
+    if de is not None:  # l'arbre d'un autre : a cote, le votre
+        moi = arbre_lu.lire(state, state.viewer)
+        mien = next((q for q in moi.metiers if q.id == u), None) if moi is not None else None
+        ra._titre(surf, "Chez vous", x, y0)
+        if mien is not None:
+            mot, val = arbre_lu.effet_en_deux(mien.effet)
+            ra._ecrit(surf, gras, mien.fait or "Rien encore.", C.os, x, y, cw - 14, bulles=bulles)
+            vw = ra._ecrit(surf, gras, val or "0", C.bon if val else C.cendre, x, y + 20)
+            ra._ecrit(surf, mini, f"{mot if val else mien.mot} · {round(100 * mien.part)} % des efforts", C.lin, x + vw + 6, y + 20, cw - 20 - vw, bulles=bulles)
+        return clics, bulles
     ra._titre(surf, "Ensuite", x, y0)
     par, _sans = bourgeons(state, vue)
     suite = par.get(u, [])
@@ -357,7 +371,8 @@ def _un_metier(surf, state, vue, u: str, pick, w: int, h: int) -> tuple:
 def _page(r, state, lay, vue, pick) -> dict:
     bx, by, bw, bh = lay["box"]
     aside = lay["aside"][2] + 10 if lay.get("aside") else 0
-    cle = (pick, bw, bh, aside, tuple(m.encourage for m in vue.metiers))
+    de = lay["de"]
+    cle = (pick, de, bw, bh, aside, tuple(m.encourage for m in vue.metiers))
     hit = _GARDE.get("page")
     if hit is not None and hit["vue"] is vue and hit["cle"] == cle:
         return hit
@@ -369,24 +384,25 @@ def _page(r, state, lay, vue, pick) -> dict:
     x0, y0 = 12 + aside, 10 + ra.TETE
     u = metier_de(state, vue, pick)
     out = {"vue": vue, "cle": cle, "surf": surf, "metier": u, "survols": []}
+    px, py, pw, ph = lay["detail"]
     if u:
-        px, py, pw, ph = lay["detail"]
         w, h = bw - x0 - 12, py - by - y0 - 8
         zone = surf.subsurface((x0, y0, w, h))
-        clics, dits = _un_metier(zone, state, vue, u, pick, w, h)
+        clics, dits = _un_metier(zone, state, vue, u, pick, w, h, de)
         bulles += [((x + x0, y + y0, a, b), s) for (x, y, a, b), s in dits]
         clics = {k: (x + x0, y + y0, a, b) for k, (x, y, a, b) in clics.items()}
-        bas = ra._bas(r, state, vue, pick, (pw, ph), None)
+    else:
+        clics, (w, h) = {}, (bw - x0 - 12, bh - y0 - 10 if de is None else py - by - y0 - 4)
+        zone = surf.subsurface((x0, y0, w, h))
+        po = placer(state, vue, w, h, de)
+        _dessiner(zone, po, w, h, arbre.gens_de(state, state.viewer if de is None else de), de is not None)
+        clics = {k: (x + x0, y + y0, a, b) for k, (x, y, a, b) in po["clics"].items()}
+        out["survols"] = [(pygame.Rect(rc).move(x0, y0), g, q) for rc, g, q in po["survols"]]
+    if u or de is not None:
+        bas = ra._bas(r, state, vue, pick, (pw, ph), de)
         surf.blit(bas["surf"], (px - bx, py - by))
         clics.update({k: (x + px - bx, y + py - by, a, b) for (x, y, a, b), k in bas["liens"]})
         bulles += [((x + px - bx, y + py - by, a, b), s) for (x, y, a, b), s in bas["bulles"]]
-    else:
-        w, h = bw - x0 - 12, bh - y0 - 10
-        zone = surf.subsurface((x0, y0, w, h))
-        po = placer(state, vue, w, h)
-        _dessiner(zone, po, w, h, arbre.gens_de(state, state.viewer))
-        clics = {k: (x + x0, y + y0, a, b) for k, (x, y, a, b) in po["clics"].items()}
-        out["survols"] = [(pygame.Rect(rc).move(x0, y0), g, q) for rc, g, q in po["survols"]]
     out.update(clics=clics, bulles=bulles)
     _GARDE["page"] = out
     return out
@@ -416,7 +432,7 @@ def draw(r, state, lay: dict, pick, ui: dict | None = None) -> dict:
     sw, sh = screen.get_size()
     rail = ((sw - layout.TAB_W - 8, 0, layout.TAB_W + 8, sh),)
     metiers = {m.id: m for m in vue.metiers}
-    if page["metier"]:
+    if page["metier"] and lay["de"] is None:
         m, rect = metiers[page["metier"]], clics[f"enc:{page['metier']}"]
         theme.button(screen, rect, "Ne plus encourager" if m.encourage else "Encourager", "second", True, dans(rect), icon_key="feu", active=m.encourage)
         if dans(rect):
@@ -430,7 +446,7 @@ def draw(r, state, lay: dict, pick, ui: dict | None = None) -> dict:
             if genre == "noeud":
                 lignes = ra.bulle(vue, q)
             elif genre == "metier":
-                lignes = ra.bulle_metier(metiers[q])
+                lignes = ra.bulle_metier(metiers[q], lay["de"] is not None)
             else:
                 lignes = [(_grand(q.geste), C.os, "petit"), (_grand("c'est ouvert" if q.ouvert else q.manque), C.bon if q.ouvert else C.braise, "mini")] + ([(ra._y_mene(q), C.lin, "mini")] if q.mene else [])
             theme.tooltip(screen, lignes, mx + 16, my + 18, 440, near=(mx, my), terms=False, keep=rail)

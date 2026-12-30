@@ -409,7 +409,7 @@ def _leur_vue(state, de: int):
 def panneau(state, width: int, height: int, rail: int, cam=None, tab: str = "arbre", aside: int = 0, de: int | None = None) -> dict:
     """L'ecran place, cette image (layout.side_layout le range et en fait ses clics ; fenetres.place peut le deplacer d'un bloc). de : un autre
     peuple que l'on connait, a lire."""
-    tab = tab if de is None else "arbre"
+    tab = tab if de is None else "ramure"
     c = cadre(width, height, rail, aside if tab != "nombres" else 0)
     bx, by, bw, bh = c["box"]
     vue = arbre_lu.lire(state, state.viewer) if de is None else _leur_vue(state, de)
@@ -451,6 +451,8 @@ def onglets(screen, lay: dict, dans) -> None:
     """L'arbre dessine (render_ramure), la frise des annees (ici), les nombres."""
     for key, mot, icone in (("ramure", "L'arbre", "savoir"), ("arbre", "Les années", "journal"), ("nombres", "Les nombres", "abaque")) if lay["tabs"] else ():
         theme.button(screen, lay["tabs"][key], mot, "second", True, dans(lay["tabs"][key]), icon_key=icone, active=lay["tab"] == key)
+    for key, mot, icone in (("arbre_fiche", "Leur fiche", "peuples"), ("arbre_moi", "Votre arbre", "savoir")) if lay["retours"] else ():
+        theme.button(screen, lay["retours"][key], mot, "second", True, dans(lay["retours"][key]), icon_key=icone)
 
 
 def _vu(vy: float, vh: float, ry: float, rh: float, cy: float, z: float) -> tuple:
@@ -1943,8 +1945,6 @@ def draw(r, state, lay: dict, pick: str | None, ui: dict | None = None) -> dict:
         return rect[0] <= mx < rect[0] + rect[2] and rect[1] <= my < rect[1] + rect[3]
 
     onglets(screen, lay, dans)
-    for key, mot, icone in (("arbre_fiche", "Leur fiche", "peuples"), ("arbre_moi", "Votre arbre", "savoir")) if lay["retours"] else ():
-        theme.button(screen, lay["retours"][key], mot, "second", True, dans(lay["retours"][key]), icon_key=icone)
     if lay["tab"] == "nombres":
         render_numbers.draw(r, state, lay, ui)
         return {}
