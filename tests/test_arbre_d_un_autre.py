@@ -146,7 +146,7 @@ def test_de_sa_fiche_a_son_arbre_et_retour(monkeypatch, tmp_path):
 
     def note(r):
         lay = r.side_hits.get("tech") or {}
-        vu.append((r.side_hits.get("panel"), lay.get("de"), any(k.startswith("enc:") for k in r.side_hits["items"])))
+        vu.append((r.side_hits.get("panel"), lay.get("de"), any(k.startswith(("enc:", "metier:chasser:t")) for k in r.side_hits["items"])))
         return []
 
     def point(r):
