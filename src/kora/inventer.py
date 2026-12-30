@@ -181,6 +181,7 @@ class Facon:
     dit: str = ""
     ici: str = ""  # POURQUOI CHEZ EUX, le jour de sa naissance : « chevaux +mobile » (la matiere rare, le genre de vie)
     laisse: str = ""  # POURQUOI ON L'A LAISSEE en changeant de vie : « +cultiver » (plus de champs), « -foule » (ce_qui_change, arbre.CHANGE)
+    allait: float = 0.0  # et combien elle allait a leur vie, ce jour-la (retrouvables)
     sur: int = 0  # n de la technique ou elle est nee : le passe ne change pas de branche (le septieme joueur neuf : « Prières devant le feu » en a change)
 
 
@@ -694,6 +695,7 @@ def _quitter(s: Savoir, c: Contexte, rng, date: int, m: float) -> None:
         f = s.facons[x[0]].pop(x[1])
         p = _ne_va_plus(f.chaine, c.vie, {**c.vie, **s.coutume})
         f.fin, f.laisse = date, p and ce_qui_change(p[1:], p[0] == "+", c.direction, s.avant) or p or "?"
+        f.allait = sum(convient(l, c.vie) for l in plat(f.chaine)[1:])
         s.passees.append(f)
         _repose(s, (*x, f.chaine), date)
 
@@ -705,6 +707,9 @@ def menacees(s: Savoir, c: Contexte, date: int) -> list:
     de troupeaux, l'annee meme ou ils y retournaient, et l'ecran disait les deux."""
     avant, hier = {**c.vie, **s.coutume}, s.hier.get("vie", {})
     revient = {p for p, x in c.vie.items() if (x - hier.get(p, x)) * (x - avant[p]) < 0.0 and abs(x - hier.get(p, x)) > 0.02}
+    # Et ce que le chef encourage y ramene : « plus de troupeaux : ils ont laissé la réserve en bois », quatre semaines apres le retour aux reserves (le onzieme joueur neuf).
+    if s.vise:
+        revient |= {p for p, fait in FAIT_LA_VIE.items() if fait.get(s.vise[0], 0.0) * (c.vie.get(p, 0.0) - avant.get(p, 0.0)) < 0.0}
     lot = []
     for hote, fs in s.facons.items():
         for q, f in fs.items():
@@ -716,7 +721,7 @@ def menacees(s: Savoir, c: Contexte, date: int) -> list:
     return lot
 
 
-REVIENT = 0.05  # de combien une chose laissee doit aller mieux avec leur vie que ces dernieres annees, pour qu'ils y reviennent
+REVIENT = 0.05  # de combien une chose laissee doit aller mieux avec leur vie que le jour ou ils l'ont laissee, pour qu'ils y reviennent
 
 
 def retrouvables(s: Savoir, c: Contexte, date: int) -> list:
@@ -730,7 +735,9 @@ def retrouvables(s: Savoir, c: Contexte, date: int) -> list:
             if all(s.maitrise.get(l, 0.0) > 0.1 for l in gestes):
                 lot[f.hote, f.sorte] = f, gestes  # la derniere que l'on a eue la
     bien = {k: sum(convient(l, c.vie) for l in g) for k, (_f, g) in lot.items()}
-    mieux = {k: bien[k] - sum(convient(l, avant) for l in g) for k, (_f, g) in lot.items()}
+    # MIEUX QUE LE JOUR OU ILS L'ONT LAISSEE, et non que leurs habitudes : un an de troupeaux, puis le retour aux reserves, et rien ne revenait (le onzieme
+    # joueur neuf, 2026-12-30) ; en un an, les habitudes n'avaient pas bouge, et la vie retrouvee n'allait « pas mieux » qu'elles.
+    mieux = {k: bien[k] - (f.allait or sum(convient(l, avant) for l in g)) for k, (f, g) in lot.items()}
     return sorted(((mieux[k], f) for k, (f, _g) in lot.items() if mieux[k] > REVIENT), key=lambda e: (-(e[1].effet[0][1] if e[1].effet else 0), -e[0], e[1].n))
 
 
@@ -1227,7 +1234,12 @@ def ce_serait(s: Savoir, c: Contexte, l: str, p: Place, date: int, bouts: dict, 
 def _essaie(s, c, gr, rng, l: str, e: Etabli, par: dict, date: int):
     """QUELQU'UN L'ESSAIE, la ou cela servirait le plus ; plus tot dans un grand metier. S'il n'y gagne rien, c'est juge (Savoir.juges)."""
     lot = ou_sert(s, c, l, e.bouts, gr)
-    if lot and rng.random() > c.direction.get(lot[0].usage, 0.0) / UN_METIER:
+    # CE QUE LE CHEF ENCOURAGE S'ESSAIE D'ABORD, meme si peu de gens y travaillent encore : « L'arc : tout est prêt, encourager les défenses, quelques mois »,
+    # et rien apres quarante-six semaines de flamme (le onzieme joueur neuf, 2026-12-30) : un metier de 2 % attendait quatre fois plus.
+    sien = pour_lui(lot, s.vise[0]) if s.vise else None
+    if sien:
+        lot = [sien, *(x for x in lot if x is not sien)]
+    if lot and rng.random() > c.direction.get(lot[0].usage, 0.0) / UN_METIER and not sien:
         return None  # pas encore : peu de gens y travaillent
     for x in lot[:4]:
         got = (x.chaine, "naissance", l, x.venu)

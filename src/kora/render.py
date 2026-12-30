@@ -1472,6 +1472,8 @@ class Renderer:
         if side_panel == "savoirs":  # la grande fenetre couvre le bouton : sa liste restait ouverte par-dessus l'arbre (le onzieme joueur neuf, 2026-12-30)
             self.mode_menu_open = False
         self.draw_map_modes(state)
+        if side_panel == "savoirs":
+            self.pays_rect = self.grow_hover = None  # la ligne « votre pays » est dessous : sa bulle s'ouvrait par-dessus celle de l'arbre
         self.draw_toasts(toasts or [], extra_y)
         # Ou est la fiche de la bande a cette image (elle se dessine plus bas,
         # par-dessus la colonne) : le bas de la colonne de gauche

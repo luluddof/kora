@@ -384,7 +384,8 @@ def _chemin(state, tribe) -> dict | None:
             elif not sow_ok:
                 lines.append(("Après la sédentarité : Village [V] sur la fiche de la bande", False))
             else:
-                lines.append(("Tout est prêt : Village [V] sur la fiche de la bande", True))
+                # « Tout est prêt : Village [V] » : il a appuye sur V avec une autre bande en main (le onzieme joueur neuf, 2026-12-30).
+                lines.append(("Tout est prêt : cliquez ici pour choisir la bande, puis Village [V]", True))
     elif biggest.population < villages.MIN_FOUND_POP:
         lines.append((f"Une bande de {villages.MIN_FOUND_POP} personnes au moins (la plus grande : {biggest.population})", False))
     else:

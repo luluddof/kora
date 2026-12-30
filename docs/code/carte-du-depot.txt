@@ -874,12 +874,14 @@ ETAGE 6  LES SYSTEMES
     fonctions : lire, a_un_village, part_du_jeu, dans_le_jeu, effet_en_deux,
       nombre, x_sans, detail, depuis, menaces, tendance, horizon, a_venir,
       en_vue, recule_par, raison_abandon, plus_en_vue, epuise, par_elle,
-      a_retrouver, prochains, chemin_fait, y_mener, ailleurs, principale,
-      comment_copier, resume, phrase, connu, ecarts, a_eux, derniere, ancien,
-      vient_de, arme, au_village, porteur, nommee, manque, exemple, idee
-    constantes : RESTE, PIC, BAISSE_BIEN, SUFFIT, ABSENT, SANS_SUITE, LOIN,
-      ECART, PROCHE, SANS_VILLAGE, SE_VIT, MIEUX, MONTE, TOUJOURS, BUTS,
-      ENCORE, REPRENDRE, PRET, PLUS, BEAUCOUP, DABORD
+      a_retrouver, prochains, chemin_fait, hors_de_portee, y_mener, ailleurs,
+      principale, comment_copier, resume, phrase, connu, ecarts, a_eux,
+      derniere, ancien, vient_de, arme, au_village, porteur, nommee, manque,
+      exemple, idee
+    constantes : RESTE, PIC, BAISSE_BIEN, AUTREFOIS, SUFFIT, ABSENT,
+      SANS_SUITE, LOIN, ECART, PROCHE, SANS_VILLAGE, SE_VIT, BIEN_PLUS,
+      NOMBREUX, MIEUX, MONTE, TOUJOURS, BUTS, ENCORE, REPRENDRE, PRET, PLUS,
+      BEAUCOUP, DABORD
 
   arbre_passe.py
     LE PASSE D'UNE VIEILLE PARTIE : on rejoue l'histoire des techniques de ses peuples (arbre.py), en quelques secondes, au chargement.

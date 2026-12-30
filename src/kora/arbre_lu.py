@@ -550,6 +550,9 @@ def depuis(state, s) -> str:
     return "il y a un an" if n >= 12 else f"il y a {n} mois"
 
 
+AUTREFOIS = "qu'autrefois"
+
+
 def menaces(state, tribe_id: int) -> tuple | None:
     """CE QU'ILS RISQUENT DE LAISSER SI LEUR VIE CONTINUE AINSI (« un avertissement avant l'abandon » : la premiere demande du dixieme joueur neuf) :
     (ce qui change « plus de champs », [les choses, la plus menacee d'abord], [les metiers qui les garderaient]) ; None : rien qui compte."""
@@ -576,6 +579,10 @@ def _menaces(state, tribe) -> tuple | None:
     signe = iv.ce_qui_change(p[1:], p[0] == "+", c.direction, s.avant) or p
     fait = iv.FAIT_LA_VIE.get(p[1:], {})  # ce qui ramenerait cette vie : les metiers qui vont dans l'autre sens
     garde = sorted((u for u, x in fait.items() if (x > 0.0) == (p[0] == "-")), key=lambda u: (-abs(fait[u]), -c.direction.get(u, 0.0), u))
+    # « Votre vie change : moins de pêche », de 14,1 a 13,8 % : trois choses en danger pour un tiers de point (le onzieme joueur neuf). Ce n'est pas cette
+    # annee qui les menace, c'est l'ecart avec leurs habitudes, vieux de plusieurs annees : on le dit.
+    if abs(c.direction.get(signe[1:], 0.0) - s.avant.get(signe[1:], 0.0)) < 0.01:
+        return f"{arbre.CHANGE[p]} {AUTREFOIS}", lot, garde[:2]
     return arbre.CHANGE[signe], lot, garde[:2]
 
 
@@ -786,8 +793,8 @@ def par_elle(state, tribe_id: int, metier: str) -> list:
     d'autre chose : le huitieme joueur neuf)."""
     if metier not in USAGES:
         return []
-    mot = f"encourager : {_minuscule(USAGES[metier].nom)}"
-    return [e for e in [*prochains(state, tribe_id, 6), *horizon(state, tribe_id, 14)] if not e.ouvert and not e.essaye and any(m == mot or m.startswith((mot + " (", mot + ",")) for m in e.mene)]
+    mots = [f"{x}{_minuscule(USAGES[metier].nom)}" for x in (ENCOURAGER, CONTINUER)]
+    return [e for e in [*prochains(state, tribe_id, 6), *horizon(state, tribe_id, 14)] if not e.ouvert and not e.essaye and any(m == mot or m.startswith((mot + " (", mot + ",")) for m in e.mene for mot in mots)]
 
 
 def a_retrouver(state, tribe_id: int, metier: str) -> list:
@@ -800,8 +807,8 @@ def a_retrouver(state, tribe_id: int, metier: str) -> list:
     def lot():
         c, date = arbre.contexte(state, tribe), arbre.date_de(state)
         vie = iv.vie_de(arbre.direction_de(state, tribe, metier, 1.0), c.gens)
-        # Dans un an : ce que l'on vient de laisser aura eu le temps de revenir.
-        return [f.nom for _x, f in iv.retrouvables(tribe.savoir, c._replace(vie=vie), date + arbre.AN // 2) if f.nom and f.effet and f.effet[0][1] >= arbre.PESE]
+        # Dans un an : ce que l'on vient de laisser aura eu le temps de revenir. Meme les petites choses : le journal les dit, le jour ou elles reviennent.
+        return [f.nom for _x, f in iv.retrouvables(tribe.savoir, c._replace(vie=vie), date + arbre.AN // 2) if f.nom]
     return _garde(state, tribe, ("a_retrouver", metier), lot)
 
 
@@ -874,7 +881,7 @@ def _horizon(state, tribe, combien: int, vers: str | None = None) -> list:
                 # pas depassee (« La lame à dents : 85 %, puis 85 % six mois apres, avec la flamme conseillee » : le onzieme joueur neuf).
                 pres, a = a, max(0.01, min(0.99, s.maitrise.get(fait, 0.0) / iv.pour_atteindre(s, k, v)[fait]))
                 monte = " ".join(noms.IL_Y_FAUT[q] for _e, q, _y in dur)
-                manque, mene = f"{PLUS}{noms.grandeur(k)}", [y_mener(u, ans)]
+                manque, mene = f"{PLUS}{noms.grandeur(k)}", [y_mener(u, ans, deja=u == tribe.encourage)]
                 monte = f"{monte} {noms.grandeur(k)[:1].upper() + noms.grandeur(k)[1:]} vient surtout, chez vous, de : {deja}." if deja else monte
             else:
                 manque, a, mene = DABORD, 0.0, []
@@ -914,7 +921,7 @@ def _horizon(state, tribe, combien: int, vers: str | None = None) -> list:
         if len(out) >= combien:
             break
         if manque == PRET:
-            mene = ["vos gens vont l'essayer (quelques mois)" if s.direction.get(u, 0.0) >= iv.UN_METIER else y_mener(u, 0.5)]
+            mene = ["vos gens vont l'essayer (quelques mois)" if u == vers or s.direction.get(u, 0.0) >= iv.UN_METIER else y_mener(u, 0.5)]
         elif manque == SUFFIT:
             mene = ["vos gens vont l'essayer (un an au plus)" if u == vers else y_mener(u, 1.0)]
         elif manque == DABORD:
@@ -975,6 +982,8 @@ def _prochains(state, tribe, combien: int) -> list:
         sien = arbre.MARQUES[tid][2] == tribe.encourage
         if mains < (0.3 if sien else PROCHE) or len(vecu) > 1:
             continue
+        if hors_de_portee(a.ans, a.gens, arbre.gens_de(state, tribe.id)):
+            continue  # « La tour de guet : encourager les réserves, et être 1700 », a 386 personnes : cela n'approche pas (le onzieme joueur neuf)
         reste = [(g, b) for g, b in enumerate(a.besoins) if not b[1]]
         if not reste:  # tout y est : il vient a la prochaine quinzaine
             continue
@@ -984,7 +993,7 @@ def _prochains(state, tribe, combien: int) -> list:
             # La meme chose que sa fiche (ancien) : « Jarre cuite à vivres » ici, « Cuir tanné » la-bas, pour la meme barre (le dixieme joueur neuf).
             mot_manque = mot_manque.split(" ou ")[0] if mot_manque.startswith((ENCORE, REPRENDRE)) else f"savoir faire : {noms.geste(a.avance)}"
         # LA BARRE EST CELLE DE CE QUI MANQUE LE PLUS (« Un camp de plus » : 96 %, puis 33 % le jour ou la deuxieme condition est sortie de l'ombre).
-        out.append((0 if sien else 1, bool(vecu), -mains, k, Horizon(mot, USAGES[a.metier].nom if a.metier else "", mot_manque, min(0.99, *(b[2] for _g, b in reste)), [y_mener(a.metier, a.ans, a.gens) if g < n else f"cela se vit, puis : {_minuscule(USAGES[a.metier].nom)}" if a.metier in USAGES else SE_VIT], [], a.ouvre, tid)))
+        out.append((0 if sien else 1, bool(vecu), -mains, k, Horizon(mot, USAGES[a.metier].nom if a.metier else "", mot_manque, min(0.99, *(b[2] for _g, b in reste)), [y_mener(a.metier, a.ans, a.gens, deja=a.metier == tribe.encourage) if g < n else f"cela se vit, puis : {_minuscule(USAGES[a.metier].nom)}" if a.metier in USAGES else SE_VIT], [], a.ouvre, tid)))
     out.sort(key=lambda e: e[:4])
     faits, siens, autres = ([e[-1] for e in out if e[0] == k] for k in (-1, 0, 1))
     return (faits + siens[:1] + autres + siens[1:])[:combien]
@@ -998,18 +1007,31 @@ def chemin_fait(state, tribe_id: int, tid: str) -> float:
 
 SANS_VILLAGE = "quand vous aurez un village : "
 SE_VIT = "cela se vit : aucun métier à encourager"
+ENCOURAGER, CONTINUER = "encourager : ", "continuer : "
 
 
-def y_mener(metier: str, ans: float, gens: int = 0) -> str:
-    """Ce que le joueur peut faire pour ce qui manque, et dans combien de temps, si rien d'autre ne change (arbre.chemin)."""
+BIEN_PLUS = 1.5  # au-dela, « être 1700 », dit a un peuple de 386, n'est pas un conseil (le onzieme joueur neuf, 2026-12-30)
+NOMBREUX = "il y faut un peuple bien plus nombreux"
+
+
+def hors_de_portee(ans: float, gens: int, vous: int) -> bool:
+    """Leurs mains n'y suffiront pas, meme s'ils ne faisaient que cela, avant d'etre bien plus nombreux."""
+    return ans == math.inf and gens > BIEN_PLUS * vous
+
+
+def y_mener(metier: str, ans: float, gens: int = 0, vous: int = 0, deja: bool = False) -> str:
+    """Ce que le joueur peut faire pour ce qui manque, et dans combien de temps, si rien d'autre ne change (arbre.chemin). vous : combien ils sont ; deja :
+    ce metier est encourage (« encourager : les réserves », dit pendant sept ans a qui les encourage : le onzieme joueur neuf)."""
     if metier not in USAGES:
         return SE_VIT
-    nom = _minuscule(USAGES[metier].nom)
+    nom = f"{CONTINUER if deja else ENCOURAGER}{_minuscule(USAGES[metier].nom)}"
     if ans == math.inf:
+        if vous and hors_de_portee(ans, gens, vous):
+            return NOMBREUX
         # « Et plus de gens », a cote de « un peuple de 180 : atteint » : combien ? (le onzieme joueur neuf)
         n = 10 ** max(1, len(str(gens)) - 2)
-        return f"encourager : {nom}, et être {math.ceil(gens / n) * n}" if 0 < gens < 5000 else f"encourager : {nom} (il y faut plus de mains)"
-    return f"encourager : {nom} ({'quelques mois' if ans < 0.75 else 'un an environ' if ans < 1.5 else f'{round(ans)} ans environ'})"
+        return f"{nom}, et être {math.ceil(gens / n) * n}" if gens > 0 else f"{nom} (il y faut plus de mains)"
+    return f"{nom} ({'quelques mois' if ans < 0.75 else 'un an environ' if ans < 1.5 else f'{round(ans)} ans environ'})"
 
 
 MIEUX = 0.05  # l'avance d'un voisin dans un metier (en progres), a partir de laquelle on le dit

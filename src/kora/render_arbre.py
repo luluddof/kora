@@ -1180,9 +1180,10 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
         dit = next((s for k in range(len(noms_), 0, -1) if mini.size(s := ", ".join(noms_[:k]) + (f" et {len(noms_) - k} autre{'s' if len(noms_) - k > 1 else ''}" if k < len(noms_) else ""))[0] <= c3 - c1 - 12), noms_[0])
         _ecrit(surf, gras, "En danger", C.alerte, 14, y, c1 - 24, bulles=out["bulles"])
         _ecrit(surf, mini, dit, C.lin, c1, y, c3 - c1 - 12, bulles=out["bulles"])
-        _ecrit(surf, mini, f"votre vie change : {change}", C.lin, c3, y, mid - c3 - 8, bulles=out["bulles"])
+        phrase = _vie_change(change)
+        _ecrit(surf, mini, phrase if mini.size(phrase)[0] <= mid - c3 - 8 else change, C.lin, c3, y, mid - c3 - 8, bulles=out["bulles"])
         out["bulles"].append((r, [("Vos gens risquent de laisser cela", C.alerte, "petit_gras"), *((f"{f.nom} : {_effets([(USAGES[u].nom, x) for u, x in f.effet], arbre_lu.lire(state, me))}", C.lin, "petit") for f in vont[:5]),
-                                  (f"Votre vie change ({change}), et cela va mal avec : si elle continue ainsi, ils en laisseront une partie." + (f" Pour le garder : encourager {' ou '.join(_petit(USAGES[u].nom) for u in garde)}." if garde else ""), C.savoir, "petit")]))
+                                  (f"V{_vie_change(change)[1:]}. Cela va mal avec : si elle continue ainsi, ils en laisseront une partie." + (f" Pour le garder : encourager {' ou '.join(_petit(USAGES[u].nom) for u in garde)}." if garde else ""), C.savoir, "petit")]))
         if n := next((une[f.n] for f in vont if f.n in une), 0):
             out["bulles"][-1][1].append(("Clic : la première, dans l'arbre", C.braise, "mini"))
             out["liens"].append((r, f"noeud:{n}"))
@@ -1209,7 +1210,7 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
         manque = e.manque.replace("il faut : ", "")
         # « Faire encore mieux : Pêche en barque d... » (coupe) : le nom d'abord, quand la place manque.
         court = f"Faire mieux : {manque[len(arbre_lu.ENCORE):]}" if manque.startswith(arbre_lu.ENCORE) else manque
-        manque_dit = next((s for s in (manque, court) if mini.size(s)[0] <= c3 - c2 - 12), court)
+        manque_dit = next((s for s in (manque, court, court.replace("Faire mieux : ", "Mieux : ")) if mini.size(s)[0] <= c3 - c2 - 12), court)
         _ecrit(surf, mini, manque_dit[:1].upper() + manque_dit[1:], C.alerte if not e.a and not manque.startswith((arbre_lu.DABORD, arbre_lu.SUFFIT)) else C.lin, c2, y, c3 - c2 - 12, bulles=out["bulles"])
         # A l'etroit, la premiere chose a faire, sans sa parenthese : une phrase entiere (le reste est dans la bulle).
         dits = (", ".join(e.mene), e.mene[0] if e.mene else "", *((e.mene[0].split(" (")[0], e.mene[0].split(", et plus")[0]) if e.mene else ("",)))
@@ -1385,6 +1386,13 @@ def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict, de: int | None =
         _ecrit(surf, mini, "du métier s'en sert", C.lin, x + pw + 6, y, lw - pw - 80, bulles=bul)
         theme.bar(surf, (x + lw - 66, y + 6, 62, 8), nd.part, TRAIT["reine"])
         y += 20
+        # « En danger » menait ici, et la fiche n'en disait rien (le onzieme joueur neuf).
+        peril = arbre_lu.menaces(state, me) if de is None else None
+        if peril and any(vue.une.get(f.n) == n for f in peril[1]):
+            _ecrit(surf, mini, f"En danger : {_vie_change(peril[0])}", C.alerte, x, y, lw, bulles=bul)
+            bul.append(((x, y, lw, 18), [("Vos gens risquent de la laisser", C.alerte, "petit_gras"), (f"V{_vie_change(peril[0])[1:]}. Elle va mal avec.", C.lin, "petit")]
+                        + ([(f"Pour la garder : encourager {' ou '.join(_petit(USAGES[u].nom) for u in peril[2])}.", C.savoir, "petit")] if peril[2] else [])))
+            y += 18
     if nd.etat == "abandonnee":
         # « Prestige −0,4 », sur une chose que plus personne ne fait (le quatrieme joueur neuf) : elle ne change plus rien.
         plus = next((m for e in nd.effet if e[1] > 0 and (m := _jeu(*e, vue))), "")
@@ -1452,10 +1460,14 @@ def _lignes(f, s: str, w: int, most: int) -> list:
     return parts if len(parts) <= most else parts[: most - 1] + [theme.fit(f, " ".join(parts[most - 1:]), w)]
 
 
+def _vie_change(change: str) -> str:
+    return f"votre vie {'a changé' if change.endswith(arbre_lu.AUTREFOIS) else 'change'} : {change}"
+
+
 def _y_mene(e) -> str:
     """Ce qui mene a une chose qui approche : un metier a encourager, ou une matiere a trouver."""
     mot = ", ".join(e.mene)
-    return mot[:1].upper() + mot[1:] if mot.startswith("encourager") else f"Ce qui y mène : {mot}"
+    return mot[:1].upper() + mot[1:] if mot.startswith((arbre_lu.ENCOURAGER, arbre_lu.CONTINUER, arbre_lu.NOMBREUX)) else f"Ce qui y mène : {mot}"
 
 
 def _ancien(surf, state, vue, pick: str, savoir, w: int, h: int, out: dict) -> None:
@@ -1487,9 +1499,11 @@ def _ancien(surf, state, vue, pick: str, savoir, w: int, h: int, out: dict) -> N
         _ecrit(surf, mini, ligne, C.lin, 14, y)
         y += 18
     if metier is not None:
-        mot = arbre_lu.y_mener(savoir.metier, savoir.ans)
+        vous = arbre.gens_de(state, state.viewer)
+        mot = arbre_lu.y_mener(savoir.metier, savoir.ans, savoir.gens, vous, deja=savoir.metier == state.tribes[state.viewer].encourage)
         _ecrit(surf, mini, mot[:1].upper() + mot[1:], C.lin, 14, y + 4, a - 24, bulles=out["bulles"])
-        _ecrit(surf, mini, "C'est la flamme, à gauche de ce métier.", C.cendre, 14, y + 22, a - 24)
+        # « Un peuple de 160 : atteint », et « être 1700 » dans la liste (le onzieme joueur neuf) : a quoi servent ces gens ?
+        _ecrit(surf, mini, f"À {vous}, trop peu de mains pour mieux faire ce geste." if savoir.gens else "C'est la flamme, à gauche de ce métier.", C.cendre, 14, y + 22, a - 24, bulles=out["bulles"])
     pygame.draw.line(surf, C.bois, (a, 12), (a, h - 12))
     x = a + 16
     _titre(surf, "Ce qu'il faut", x, 9)
@@ -1677,7 +1691,7 @@ def _attendre(state, metier: str) -> tuple:
 def bulle_feu(m, ans: float = 0.0, laisse: str = "", manque: str = "", vue=()) -> list:
     """ans : combien d'annees ce metier a ete encourage (elles s'effacent au meme pas). laisse : celui que l'on n'encouragerait plus."""
     if m.encourage:
-        depuis = f", depuis {round(ans)} an{'s' if round(ans) > 1 else ''}" if ans >= 1.0 else ""
+        depuis = f", {round(ans)} an{'s' if round(ans) > 1 else ''} en tout" if ans >= 1.0 else ""  # « depuis 7 ans », apres un an ailleurs (le onzieme joueur neuf)
         suite = "Vos gens s'y sont mis pour de bon : ils ne s'y mettront pas plus." if ans >= arbre.TENU_ANS - 0.1 else f"Plus vous tenez cette direction, plus ils s'y mettent : au plus fort dans {max(1, round(arbre.TENU_ANS - ans))} an{'s' if round(arbre.TENU_ANS - ans) > 1 else ''}."
         return [(f"Vous encouragez : {_petit(m.nom)}{depuis}", C.braise, "petit_gras"), *([(manque, C.alerte, "mini")] if manque else []), *vue, (suite, C.lin, "mini"), ("Clic : ne plus encourager.", C.cendre, "mini")]
     return [(f"Encourager : {_petit(m.nom)}", C.os, "petit_gras"), *([(manque, C.alerte, "mini")] if manque else []), *vue, ("Vos gens s'y appliquent peu à peu davantage, un peu moins ailleurs : on y invente plus, et il rend plus.", C.lin, "mini"), (f"À la place de : {laisse}. Ce que ces années ont donné s'effacera peu à peu, au même pas." if laisse else "Un seul métier à la fois ; vos gens s'y mettent davantage d'année en année.", C.cendre, "mini")]

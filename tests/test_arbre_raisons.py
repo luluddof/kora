@@ -271,6 +271,10 @@ def test_trop_peu_de_mains_dit_combien_de_gens(jouee):
     import math
     assert arbre_lu.y_mener("garder", math.inf, 883) == "encourager : les réserves, et être 890"
     assert "plus de mains" in arbre_lu.y_mener("garder", math.inf)
+    # « Encourager les réserves, et être 1700 », a 386 personnes : ce n'est pas un conseil ; et « encourager » se tait quand c'est fait.
+    assert arbre_lu.y_mener("garder", math.inf, 1700, 386) == arbre_lu.NOMBREUX and arbre_lu.hors_de_portee(math.inf, 1700, 386)
+    assert arbre_lu.y_mener("garder", math.inf, 450, 386, deja=True) == "continuer : les réserves, et être 450"
+    assert not arbre_lu.hors_de_portee(0.5, 1700, 386) and arbre_lu.y_mener("garder", 1.0, deja=True) == "continuer : les réserves (un an environ)"
     t = jouee.tribes[1]
     s = t.savoir
     l = next(l for l in iv.gestes_du_metier(s, "chasser") if s.maitrise.get(l, 0.0) > 0.3)
@@ -303,3 +307,48 @@ def test_la_meme_chose_ne_nait_pas_deux_fois(jouee):
             continue
         lot = [(x.usage, iv.plat(x.chaine)) for x in t.savoir.techniques if not x.morte and x.part >= 0.02]
         assert len(lot) == len(set(lot)), t.name
+
+
+def test_ce_qui_n_a_pas_bouge_cette_annee_vient_d_autrefois(jouee, monkeypatch):
+    """« Votre vie change : moins de pêche », de 14,1 a 13,8 % (le onzieme joueur neuf, 2026-12-30) : le joueur lisait 14 et 14."""
+    t = jouee.tribes[1]
+    s = t.savoir
+    hote, q, f = next((h, q, f) for h, fs in s.facons.items() for q, f in fs.items() if f.nom)
+    monkeypatch.setattr(iv, "mue", lambda _s, _c: 0.5)
+    monkeypatch.setattr(iv, "menacees", lambda _s, _c, _d: [(1.0, (hote, q))])
+    monkeypatch.setattr(iv, "_ne_va_plus", lambda _ch, _v, _a: "-eau")
+    monkeypatch.setattr(f, "effet", [("pecher", 20)])
+    c = arbre.contexte(jouee, t)
+    p = c.direction.get("pecher", 0.0)
+    monkeypatch.setattr(s, "avant", {**c.direction, "pecher": p + 0.003})
+    assert arbre_lu._menaces(jouee, t)[0] == "moins de pêche qu'autrefois"
+    monkeypatch.setattr(s, "avant", {**c.direction, "pecher": p + 0.05})
+    assert arbre_lu._menaces(jouee, t)[0] == "moins de pêche"
+
+
+def test_un_detour_d_un_an_ne_coute_pas_pour_toujours(jouee):
+    """Un an de troupeaux, puis le retour aux reserves : trois choses laissees, et rien ne revenait (le onzieme joueur neuf, 2026-12-30). En un an, leurs
+    habitudes n'avaient pas bouge : c'est au jour ou ils l'ont laissee que la vie d'aujourd'hui se compare."""
+    s, c, date, f = _laissee_puis(jouee, 0.5, 0.5)
+    assert iv.retrouvables(s, c, date) == [], "une vieille partie ne sait pas comment elle allait ce jour-la : la regle d'avant"
+    f.allait = sum(iv.convient(l, {**c.vie, "mobile": 0.0}) for l in iv.plat(f.chaine)[1:])
+    assert [x.nom for _v, x in iv.retrouvables(s, c, date)] == ["Cavalerie"]
+    f.allait = sum(iv.convient(l, c.vie) for l in iv.plat(f.chaine)[1:])
+    assert iv.retrouvables(s, c, date) == [], "leur vie est celle du jour ou ils l'ont laissee"
+    assert iv.de_json(__import__("json").loads(__import__("json").dumps(iv.en_json(s)))).passees == [f], "la partie s'en souvient"
+
+
+def test_on_ne_laisse_pas_ce_que_le_chef_ramene(jouee):
+    """« Plus de troupeaux : ils ont laissé la réserve en bois », quatre semaines apres le retour aux reserves : le conseil de l'ecran etait suivi."""
+    t = jouee.tribes[1]
+    s, date = iv.copie(t.savoir), 10 * iv.AN
+    c = arbre.contexte(jouee, t)
+    s.hier, s.vise = {}, ()
+    s.coutume = {**c.vie, "mobile": -0.9}
+    c = c._replace(vie={**c.vie, "mobile": 0.9})
+    s.facons = {"garder": {"lieu": iv.Facon(8002, "garder", "lieu", ("*sol", "modeler", "cuire", "engranger"), usage="garder", ne=1, nom="Jarres au grenier")}}
+    assert len(iv.menacees(s, c, date)) == 1
+    s.vise = ("garder", 0, ())  # les reserves : une vie plus sur place
+    assert iv.menacees(s, c, date) == []
+    s.vise = ("elever", 0, ())
+    assert len(iv.menacees(s, c, date)) == 1

@@ -601,7 +601,9 @@ def chemin(state, tribe, s: iv.Savoir, buts: dict, attendu: str = "") -> tuple:
         return "", "", math.inf
     # Le plus court chemin ; mais le metier ou l'on s'attend a voir ce geste, s'il y mene presque aussi vite (« la tente : encourager les croyances »).
     tot = min(lot)[0]
-    ans, _x, _r, u, l = min([v for v in lot if v[3] in (attendu, CHEZ_QUI.get(v[4])) and (v[0] <= 1.5 * tot + 0.5 < math.inf or tot == math.inf)] or lot)
+    # Et d'abord CELUI QUE L'ON ENCOURAGE DEJA : « la tour de guet : les réserves, puis les croyances, puis l'accord », en un an (le onzieme joueur neuf).
+    presque = [v for v in lot if v[0] <= 1.5 * tot + 0.5 < math.inf or tot == math.inf]
+    ans, _x, _r, u, l = min([v for v in presque if v[3] == tribe.encourage and tot < math.inf] or [v for v in presque if v[3] in (attendu, CHEZ_QUI.get(v[4]))] or lot)
     return u, l, ans
 
 
