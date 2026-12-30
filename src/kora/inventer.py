@@ -157,6 +157,7 @@ class Technique:
     nom: str = ""  # SON NOM DE NAISSANCE, et sa phrase (arbre.nommer) : le passe ne change pas quand les betes ou les gens changent
     dit: str = ""
     ici: str = ""  # POURQUOI CHEZ EUX, le jour de sa naissance : « chevaux +mobile » (la matiere rare, le genre de vie)
+    jadis: str = ""  # son nom de naissance, si sa matiere a manque depuis (arbre.renommer)
 
 
 @dataclass
@@ -181,6 +182,7 @@ class Facon:
     dit: str = ""
     ici: str = ""  # POURQUOI CHEZ EUX, le jour de sa naissance : « chevaux +mobile » (la matiere rare, le genre de vie)
     laisse: str = ""  # POURQUOI ON L'A LAISSEE en changeant de vie : « +cultiver » (plus de champs), « -foule » (ce_qui_change, arbre.CHANGE)
+    jadis: str = ""  # son nom de naissance, si sa matiere a manque depuis (arbre.renommer)
     allait: float = 0.0  # et combien elle allait a leur vie, ce jour-la (retrouvables)
     sur: int = 0  # n de la technique ou elle est nee : le passe ne change pas de branche (le septieme joueur neuf : « Prières devant le feu » en a change)
 

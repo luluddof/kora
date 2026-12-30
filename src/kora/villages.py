@@ -1214,6 +1214,7 @@ def harvest(state, site, band) -> float:
     left = crop - keep
     held = band.stock
     band.stock = min(cap, held + left)
+    site.data.champs = max(site.data.champs, len(site.data.fields))  # une partie d'avant l'arbre ne les avait pas comptes aux semailles
     site.data.fields = []
     if _low(state, site, band)[1] >= chiefdom.RELIEF_WEEKS:
         left = chiefdom.take_from_harvest(state, band, left)

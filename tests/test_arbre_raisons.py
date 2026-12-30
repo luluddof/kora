@@ -269,11 +269,11 @@ def test_la_flamme_dit_ce_que_l_on_reprendrait(jouee, monkeypatch):
 def test_trop_peu_de_mains_dit_combien_de_gens(jouee):
     """« Et plus de gens », a cote de « un peuple de 180 : atteint » : combien ?"""
     import math
-    assert arbre_lu.y_mener("garder", math.inf, 883) == "encourager : les réserves, et être 890"
+    assert arbre_lu.y_mener("garder", math.inf, 883) == "encourager : les réserves (dès 890 personnes)"
     assert "plus de mains" in arbre_lu.y_mener("garder", math.inf)
     # « Encourager les réserves, et être 1700 », a 386 personnes : ce n'est pas un conseil ; et « encourager » se tait quand c'est fait.
     assert arbre_lu.y_mener("garder", math.inf, 1700, 386) == arbre_lu.NOMBREUX and arbre_lu.hors_de_portee(math.inf, 1700, 386)
-    assert arbre_lu.y_mener("garder", math.inf, 450, 386, deja=True) == "continuer : les réserves, et être 450"
+    assert arbre_lu.y_mener("garder", math.inf, 450, 386, deja=True) == "continuer : les réserves (dès 450 personnes)"
     assert not arbre_lu.hors_de_portee(0.5, 1700, 386) and arbre_lu.y_mener("garder", 1.0, deja=True) == "continuer : les réserves (un an environ)"
     t = jouee.tribes[1]
     s = t.savoir
@@ -361,8 +361,8 @@ def test_quand_il_ne_manque_que_des_mains_cela_se_dit(jouee, monkeypatch):
     monkeypatch.setattr(arbre, "chemin", lambda *a, **k: (*vrai(*a, **k)[:2], math.inf))
     monkeypatch.setattr(iv, "peut", lambda *_a: False)
     dits = [e for e in arbre_lu._horizon(jouee, jouee.tribes[1], 30) if e.manque == arbre_lu.DES_GENS]
-    assert dits and not any(e.a for e in dits), "sans barre : aucun metier ne la ferait monter jusqu'au bout"
-    assert all(e.mene == [arbre_lu.NOMBREUX] or ", et être " in e.mene[0] or "plus de mains" in e.mene[0] for e in dits), [e.mene for e in dits]
+    assert dits and not any(e.a for e in dits), "sans barre : aucun métier ne la ferait monter jusqu'au bout"
+    assert all(e.mene == [arbre_lu.NOMBREUX] or " (dès " in e.mene[0] or "plus de mains" in e.mene[0] for e in dits), [e.mene for e in dits]
 
 
 def test_une_chose_neuve_s_essaie_la_ou_l_on_vit(jouee):
@@ -379,7 +379,7 @@ def test_une_chose_neuve_s_essaie_la_ou_l_on_vit(jouee):
         t.terre.update(rive=tick - 11, bois=tick - 11, gibier=tick, herbe=tick)
         c = arbre.contexte(jouee, t)
         assert "rive" in c.pays and iv.loin_d_ici("greer", c) and iv.loin_d_ici("radeau", c)
-        assert not iv.sans("radeau", c), "la terre d'hier suffit a garder ce que l'on fait"
+        assert not iv.sans("radeau", c), "la terre d'hier suffit à garder ce que l'on fait"
         s.maitrise.update(greer=0.0)
         assert not iv.peut(s, c, {k: 99.0 for k in iv.grandeurs(s)}, "greer")
         s.maitrise.update(greer=0.5)
@@ -387,3 +387,48 @@ def test_une_chose_neuve_s_essaie_la_ou_l_on_vit(jouee):
     finally:
         t.terre.clear()
         t.terre.update(avant)
+
+
+def test_faute_d_obsidienne_la_chose_change_de_nom_et_cela_se_dit(jouee):
+    """« Vos gens n'ont plus d'obsidienne », et neuf mois apres 98 % des guerriers portaient le « Javelot à pointe d'obsidienne » (le douzieme joueur neuf)."""
+    t = jouee.tribes[1]
+    s = iv.copie(t.savoir)
+    pays = (arbre.contexte(jouee, t).pays | {"obsidienne", "silex", "bois", "gibier"}) - {"cuivre", "fer"}
+    avec = arbre.contexte(jouee, t)._replace(pays=pays, matieres=iv.matieres_de(pays, s))
+    x = next(y for y in s.techniques if y.usage == "frapper" and not y.morte)
+    for y in s.techniques:
+        y.nom = y.nom or "Autre"
+    x.chaine, x.nom = ("*main", "tailler", "lancer"), ""
+    arbre.nommer(s, avec)
+    vieux = x.nom
+    assert "obsidienne" in vieux
+    sans = avec._replace(pays=pays - {"obsidienne"}, matieres=iv.matieres_de(pays - {"obsidienne"}, s))
+    dits = dict(arbre.renommer(s, sans, ["obsidienne"]))
+    assert "obsidienne" not in x.nom and x.jadis == vieux and dits[vieux] == x.nom
+    assert not arbre.renommer(s, sans, ["obsidienne"]), "une seule fois"
+    metier = next(m for m in arbre_lu.lire(jouee, 1).metiers if m.id == "frapper")
+    assert any(vieux in p for p in arbre_lu._pourquoi(metier, x, False))
+
+
+def test_un_enclos_n_est_pas_un_sacrifice():
+    """« Vos gens savent faire : l'enclos (sacrifice de chevaux) », « le mur de pierre (pierres sacrées) » (le douzieme joueur neuf)."""
+    f = iv.Facon(1, "chanter", "bete", ("*gibier", "suivre", "parquer"), usage="croire", nom="Sacrifice de chevaux")
+    assert arbre._su("parquer", f) == f"{noms.geste('parquer')}, d'abord pour ceci : sacrifice de chevaux"
+    f.nom = "Fronde de chasse"
+    assert arbre._su("fronder", f) == f"{noms.geste('fronder')} (fronde de chasse)"
+
+
+def test_un_village_d_une_vieille_partie_n_a_que_sa_terre():
+    """Un an apres l'ouverture d'une vieille partie : « plus d'ocre, plus d'obsidienne, plus de chèvres », la meme semaine (le douzieme joueur neuf)."""
+    st, bande = _state()
+    t = st.tribes[1]
+    assert sites.make_camp(st, 1) is not None and villages.found(st, 1) is not None
+    t.practice = {**t.practice, "res:obsidienne": 40, "res:etain": 40, "jungle": 40}
+    for b in [b for b in st.bands.values() if b.tribe_id == 1 and not b.village]:
+        del st.bands[b.id]
+    arbre.allumer(st)
+    site = arbre.site_of(st, bande)
+    _sols, pres = learning.autour(st, bande)
+    assert site is not None
+    assert "etain" in t.terre if "etain" in pres else "etain" not in t.terre
+    assert ("obsidienne" in t.terre) == ("obsidienne" in pres)

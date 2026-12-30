@@ -1213,7 +1213,7 @@ def _void_far(state, inst, tribe, band, *args) -> str:
 
 def _void_idee(state, tribe) -> str:
     if systems.fn("arbre.allume")(state):
-        return "" if systems.fn("arbre_lu.idee")(state, tribe.id) else "vos gens savent déjà faire tout ce qui est à leur portée"
+        return "" if systems.fn("arbre_lu.idee")(state, tribe.id) else "aucune idée n'est mûre aujourd'hui"
     return "" if tribe.learning in tech.TECHS else "aucun savoir en cours"
 
 

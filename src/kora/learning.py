@@ -813,34 +813,15 @@ def update_practice_steps(state, count: bool = True):
         for band in bands:
             if band.village:
                 yield
-                # Un village vit de ses terres : chasse, peche, cueillette et
-                # glaise de tout son pays, ses champs (villages.FIELD_RADIUS)
-                # et toute sa zone (range_profile : la ou vont ses chasseurs).
-                terrains, found = land_profile(world, band.position)
-                seen |= terrains
-                if has_res:
-                    near |= found
-                site = site_of(state, band)
-                if site is not None:
-                    terrains, found = range_profile(world, site)
-                    seen |= terrains
-                    if has_res:
-                        near |= found
-            else:
-                seen.add(world.terrain(band.position))
-                if has_res:
-                    near |= world.resources_near(band.position)
+            terrains, found = autour(state, band)
+            seen |= terrains
+            near |= found
             if world.hex_season(band.position) is Season.HIVER:
                 winter = True
         if len(bands) > tribe.practice.get("bandes", 0):
             tribe.practice["bandes"] = len(bands)
-        goods = getattr(tribe, "goods", None)
-        if goods and has_res:
-            # Le sel, les pots, les haches qui arrivent par l'echange : on
-            # apprend a connaitre ce qu'on n'a pas chez soi.
-            for good, found in _GOOD_RESOURCE.items():
-                if goods.get(good, 0.0) > 0:
-                    near.update(found)
+        if has_res:
+            near |= par_echange(tribe)
         if vivant:
             systems.fn("arbre.vu")(tribe, seen, near, state.tick_count)
         for terrain in seen:
@@ -855,6 +836,27 @@ def update_practice_steps(state, count: bool = True):
             tribe.coast_weeks += 1
         if (Terrain.STEPPE in seen or Terrain.SAVANE in seen) and tribe.steppe_weeks < TROUPEAU_STEPPE_WEEKS:
             tribe.steppe_weeks += 1
+
+
+def autour(state, band) -> tuple:
+    """(les sols, les ressources) pres de cette bande, cette semaine."""
+    world = state.world
+    if not band.village:
+        return {world.terrain(band.position)}, world.resources_near(band.position) if getattr(world, "resources", None) else frozenset()
+    # Un village vit de ses terres : chasse, peche, cueillette et glaise de tout son pays, ses champs (villages.FIELD_RADIUS) et toute sa zone
+    # (range_profile : la ou vont ses chasseurs).
+    terrains, found = land_profile(world, band.position)
+    site = site_of(state, band)
+    if site is not None:
+        sols, pres = range_profile(world, site)
+        terrains, found = terrains | sols, found | pres
+    return terrains, found if getattr(world, "resources", None) else frozenset()
+
+
+def par_echange(tribe) -> set:
+    """Le sel, les pots, les haches qui arrivent par l'echange : on apprend a connaitre ce qu'on n'a pas chez soi."""
+    goods = getattr(tribe, "goods", None) or {}
+    return {r for good, found in _GOOD_RESOURCE.items() if goods.get(good, 0.0) > 0 for r in found}
 
 
 # Les biens qui font connaitre une ressource qu'on n'a pas chez soi : tant

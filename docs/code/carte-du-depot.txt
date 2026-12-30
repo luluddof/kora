@@ -384,8 +384,9 @@ ETAGE 6  LES SYSTEMES
       diffusion_bonus, learn_rate, weeks_left, food_advice, choose, shown,
       il_faut, nom_exige, why_not, auto_choose, town_pop, preferred_voie,
       hunting_range, range_profile, update_practice, update_practice_steps,
-      trade_goods_for, count_winter, update_learning, update_learning_steps,
-      voie_lines, world_ages, age_lines, research_lines, detail_lines
+      autour, par_echange, trade_goods_for, count_winter, update_learning,
+      update_learning_steps, voie_lines, world_ages, age_lines,
+      research_lines, detail_lines
     constantes : PLACE_KINDS, SCAN_MEMO_MAX, VILLAGE_RADIUS, DIAGONAL,
       RANGE_COST, SIGHT_BLOCK
 
@@ -858,8 +859,8 @@ ETAGE 6  LES SYSTEMES
       ou_en_est, sait_faire, etape, qui_y_mene, chemin, gens_qu_il_faut, vit,
       quitter_sa_voie, marquer, semer, soin, poids, progres, progres_de,
       acquis_pour, menes, cran, sources, applique, date_de, an_de, naitre,
-      avancer, idee, enseigner, deja, nommer, fait, contre_murs, age, tient,
-      ouvre_mots, semaine_steps, allumer, encourager
+      avancer, idee, enseigner, deja, renommer, nommer, fait, contre_murs,
+      age, tient, ouvre_mots, semaine_steps, allumer, presenter, encourager
     constantes : PAS, AN, MEMOIRE, ALLURE, HABITUDE, DONNE, RESSOURCE,
       SEMENCES, BETES, SERRES, ICI, SECHE, FOND, METIER, BATI, APPROCHE, CHEF,
       ANNEE_AUX_CHAMPS, SOUVENIR, QUETE, MARQUES, LARGES, CHAQUE_JOUR, VITE,

@@ -523,7 +523,9 @@ def _pourquoi(metier: Metier, x, jeune: bool) -> list:
     mat, _, vie = x.ici.partition("|")
     if vie and (vie[0] == "+" or vie[1:] in _SANS):
         out.append(f"cela va avec {_AVEC.get(vie[1:]) or VIES[vie[1:]] if vie[0] == '+' else _SANS[vie[1:]]}")
-    if mat in _DE_CHEZ_VOUS:
+    if x.jadis:
+        out.append(f"c'était « {x.jadis} », quand votre terre en donnait")
+    elif mat in _DE_CHEZ_VOUS:
         out.append(f"vous avez {_DE_CHEZ_VOUS[mat]}" if jeune else f"vous aviez {_DE_CHEZ_VOUS[mat]}")
     return out
 
@@ -930,7 +932,7 @@ def _horizon(state, tribe, combien: int, vers: str | None = None) -> list:
         elif manque == DABORD:
             _e, k, x = dur[0]
             # De loin (a > 0), un pas dans ce sens suffit : ce qui donne plus que ce que l'on a.
-            pas = [m for m, y in sorted(GESTES.items(), key=lambda e: -e[1].donne.get(k, 0.0)) if y.donne.get(k, 0.0) >= (min(x, 1.1 * gr[k]) if a else x) and iv.peut(s, c, gr, m) and s.maitrise.get(m, 0.0) <= 0.05]
+            pas = [m for m, y in sorted(GESTES.items(), key=lambda e: -e[1].donne.get(k, 0.0)) if y.donne.get(k, 0.0) >= (min(x, 1.1 * gr[k]) if a else x) and iv.peut(s, c, gr, m) and s.maitrise.get(m, 0.0) <= 0.05 and m not in s.juges]
             m, ou = next(((m, ou) for m in pas[:4] if (ou := iv.ou_sert(s, c, m, bouts, gr))), ("", None))
             if m:
                 # Chez lui d'abord (« la couture : encourager les défenses », le huitieme joueur neuf : absurde).
@@ -1041,7 +1043,7 @@ def y_mener(metier: str, ans: float, gens: int = 0, vous: int = 0, deja: bool = 
             return NOMBREUX
         # « Et plus de gens », a cote de « un peuple de 180 : atteint » : combien ? (le onzieme joueur neuf)
         n = 10 ** max(1, len(str(gens)) - 2)
-        return f"{nom}, et être {math.ceil(gens / n) * n}" if gens > 0 else f"{nom} (il y faut plus de mains)"
+        return f"{nom} (dès {math.ceil(gens / n) * n} personnes)" if gens > 0 else f"{nom} (il y faut plus de mains)"
     return f"{nom} ({'quelques mois' if ans < 0.75 else 'un an environ' if ans < 1.5 else f'{round(ans)} ans environ'})"
 
 

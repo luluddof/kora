@@ -964,6 +964,8 @@ def avancer(state, tribe) -> list:
             x.effet = iv.change(s, c, x)
     if date % AN == 0:
         iv.elague(s)
+    finies = [m for m, t in sorted(tribe.terre.items()) if m != "combat" and MEMOIRE + 1 <= state.tick_count - t <= MEMOIRE + PAS]
+    changes = renommer(s, c, finies, lambda d: an_de(state, d)) if finies else []
     nommer(s, c, lambda d: an_de(state, d))
     avant = tech.age_of(tribe)
     quittee = quitter_sa_voie(state, tribe, s) if an_neuf else ""
@@ -979,6 +981,9 @@ def avancer(state, tribe) -> list:
                 note(state, LogKind.DECOUVERTE, f"Vos gens n'ont plus {noms.DE_LA_TERRE[p.mat][0]} : un an sans en voir. Y perdent : {y_perdent}.", to=tribe.id)
             else:
                 note(state, LogKind.DECOUVERTE, f"Vos gens n'ont pas vu {noms.DE_LA_TERRE[p.mat][0]} depuis six mois. Dans six mois, y perdront : {y_perdent}. En donne : {noms.DE_LA_TERRE[p.mat][1]}.", to=tribe.id)
+        if changes:
+            liste = " ; ".join(f"{a} devient {_petit_nom(b)}" for a, b in changes[:2]) + (f" ; et {len(changes) - 2} autre{'s' if len(changes) > 3 else ''}" if len(changes) > 2 else "")
+            note(state, LogKind.DECOUVERTE, f"Vos gens n'ont plus {' ni '.join(noms.DE_LA_TERRE[m][0] for m in finies if m in noms.DE_LA_TERRE)}, ils font avec autre chose : {liste}.", to=tribe.id)
         if quittee:
             note(state, LogKind.DECOUVERTE, f"Vos gens ne vivent plus comme avant : ils quittent {tech.VOIES[quittee].name.lower()}. Leurs gestes, eux, restent.", to=tribe.id)
         if tech.age_of(tribe) > avant:
@@ -1049,6 +1054,34 @@ def deja(s: iv.Savoir, x) -> bool:
     """Ce peuple faisait-il deja cette chose-la, pour un autre metier ?"""
     ch = iv.plat(x.chaine)
     return any(y.n != x.n and y.ne <= x.ne and iv.plat(y.chaine)[: len(ch)] == ch for y in s.techniques + s.passees + [f for lot in s.facons.values() for f in lot.values()])
+
+
+def renommer(s: iv.Savoir, c: iv.Contexte, perdues, an=None) -> list:
+    """FAUTE D'OBSIDIENNE, ON TAILLE DU SILEX : ce qui se fait encore change de nom, garde l'ancien (jadis) et le journal le dit : [(avant, maintenant)].
+    « Vos gens n'ont plus d'obsidienne », et neuf mois apres 98 % des guerriers portaient le « Javelot à pointe d'obsidienne » (le douzieme joueur neuf,
+    2026-12-30). Ce qui est laisse garde le nom de son temps."""
+    avec = iv.matieres_de(c.pays | set(perdues), s)
+    mots = {n for p, (_v, n) in avec.items() if c.matieres.get(p, (0.0, ""))[1] != n and n not in {x for _v, x in c.matieres.values()}}
+    if not mots:
+        return []
+    out = []
+    vifs = [t for t in s.techniques if not t.morte] + [f for lot in s.facons.values() for f in lot.values()]
+    for x in vifs:
+        if not x.nom or not any(m in x.nom for m in mots):
+            continue
+        vieux, dit = x.nom, x.dit
+        x.nom = x.dit = ""
+        if isinstance(x, iv.Technique):
+            neuf = noms.distingue([y for y in s.techniques if y.usage == x.usage and y.nom] + [x], s, c.matieres, an)[-1]
+        else:
+            neuf = noms.facon(x, c.matieres)
+        if any(m in neuf for m in mots):
+            x.nom, x.dit = vieux, dit
+            continue
+        x.jadis = x.jadis or vieux
+        x.nom, x.dit = neuf, noms.effet(x, c.matieres)
+        out.append((vieux, neuf))
+    return out
 
 
 def nommer(s: iv.Savoir, c: iv.Contexte, an=None) -> None:
@@ -1126,12 +1159,27 @@ def _laisses_dits(s, date: int) -> str:
     return f"Vos gens ont changé de vie. {'. '.join(dits)}."
 
 
+def _petit_nom(x: str) -> str:
+    return x[:1].lower() + x[1:]
+
+
+def _su(l: str, ou) -> str:
+    """« L'enclos (sacrifice de chevaux) », « le mur de pierre (pierres sacrées) » : un enclos n'est pas un sacrifice (le douzieme joueur neuf). Le geste, puis ce
+    a quoi il sert d'abord ; « la fronde (fronde de chasse) » se lit bien ainsi."""
+    if ou is None or not ou.nom:
+        return noms.geste(l)
+    if _petit_nom(ou.nom) == noms.geste(l).split(" ", 1)[-1]:  # « le barrage à poissons (barrage à poissons) »
+        return noms.geste(l)
+    mot = noms.geste(l).split(" ", 1)[-1].split("'")[-1].split(" ")[0]
+    return f"{noms.geste(l)} ({_petit_nom(ou.nom)})" if mot[:5].lower() in ou.nom.lower() else f"{noms.geste(l)}, d'abord pour ceci : {_petit_nom(ou.nom)}"
+
+
 def _dire(state, tribe, s, faits, marques, sus=()) -> None:
     """Le journal : ce qui l'emporte (« reine ») et ce qui change un metier ; pas chaque essai."""
     c = contexte(state, tribe)
     for l in sus:
         ou = next((x for _g, x in faits if l in iv.plat(getattr(x, "chaine", ()))), None)
-        note(state, LogKind.DECOUVERTE, f"Vos gens savent faire : {noms.geste(l)}{f' ({ou.nom[:1].lower() + ou.nom[1:]})' if ou is not None and ou.nom else ''}. {noms.effet(ou, c.matieres) if ou is not None and hasattr(ou, 'chaine') else noms.fait(l)}.", to=tribe.id)
+        note(state, LogKind.DECOUVERTE, f"Vos gens savent faire : {_su(l, ou)}. {noms.effet(ou, c.matieres) if ou is not None and hasattr(ou, 'chaine') else noms.fait(l)}.", to=tribe.id)
     for genre, x in faits:
         if genre == "reine":
             # « Harpon lancé l'emporte », puis « Harpon de pierre l'emporte », le meme automne (le huitieme joueur neuf) : on y revient, et cela se dit.
@@ -1259,17 +1307,31 @@ def allumer(state, say=None) -> None:
     state.research["vivant"] = True
     for tribe in state.tribes.values():
         tribe.learning = None
-        for cle in list(tribe.practice):
+        siennes = [b for b in state.bands.values() if b.tribe_id == tribe.id and b.population > 0]
+        # QUI VIT AU VILLAGE N'A QUE SA TERRE. Tout ce que 44 ans de marche avaient vu etait « la, aujourd'hui » : un an apres l'ouverture d'une vieille partie,
+        # « plus d'ocre, plus d'obsidienne, plus de chèvres » la meme semaine (le douzieme joueur neuf, 2026-12-30). Ceux qui marchent, eux, y retournent.
+        fixe = bool(siennes) and all(b.village for b in siennes)
+        for cle in [] if fixe else list(tribe.practice):
             sol = cle[4:] if cle.startswith("res:") else cle
             for m in (RESSOURCE if cle.startswith("res:") else DONNE).get(sol, ()):
                 tribe.terre.setdefault(m, state.tick_count)
-        for b in state.bands.values():
-            if b.tribe_id == tribe.id and b.population > 0:
-                vu(tribe, {state.world.terrain(b.position)}, state.world.resources_near(b.position) if getattr(state.world, "resources", None) else (), state.tick_count)
+        for b in siennes:
+            site = site_of(state, b) if b.village else None
+            if site is not None and not site.data.champs and site.data.last_harvest:  # une partie sauvee l'hiver : ses champs sont sus (situation)
+                site.data.champs = len(site.data.fields) or len(villages.choose_fields(state, site, b))
+            vu(tribe, *learning.autour(state, b), state.tick_count)  # le meme regard que chaque semaine
+        vu(tribe, (), learning.par_echange(tribe), state.tick_count)
     for tribe in state.tribes.values():
         if tribe.savoir is None and gens_de(state, tribe.id):
             naitre(state, tribe)
     systems.fn("arbre_passe.raconter")(state, say)
+
+
+def presenter(state) -> None:
+    """Une partie d'avant l'arbre s'ouvre avec lui : rien ne le disait (le douzieme joueur neuf, 2026-12-30)."""
+    for t in state.tribes.values():
+        if is_human(state, t.id) and t.savoir is not None:
+            note(state, LogKind.DECOUVERTE, "Vos savoirs poussent maintenant tout seuls, selon ce que font vos gens : ouvrez Savoirs [T], et encouragez un métier.", to=t.id)
 
 
 def encourager(state, tribe_id: int, usage: str) -> bool:
