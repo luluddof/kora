@@ -891,7 +891,7 @@ def _horizon(state, tribe, combien: int, vers: str | None = None) -> list:
                     faut = iv.pour_atteindre(s, k, v)[fait]
                     il_faut, ils_sont = arbre.gens_qu_il_faut(state, tribe, u, fait, faut), arbre.gens_de(state, tribe.id)
                     mains[l] = (y_mener(u, math.inf, il_faut, ils_sont, u == tribe.encourage) if il_faut else NOMBREUX,
-                                f"Il y faudrait environ {math.ceil(il_faut / 10) * 10} personnes ; vous êtes {ils_sont}." if il_faut else "")
+                                f"Il y faudrait environ {math.ceil(il_faut / 10) * 10} personnes ; vous êtes {ils_sont}." if 0 < il_faut <= FOIS * ils_sont else "")
                 manque, a, mene = DABORD, 0.0, []
         lot.append((-(1.5 if pret else pres or a if a else 0.8 if manque == SUFFIT else 0.7 if manque == DABORD else 0.55 + 0.1 * bool(chez)) - 0.25 * g.gain * iv.convient(l, c.vie), l, manque, a, mene, chez, monte, dur))
     # Ceux que l'on vient d'apprendre, un an durant, en tete.
@@ -1008,7 +1008,7 @@ def _prochains(state, tribe, combien: int) -> list:
             # La meme chose que sa fiche (ancien) : « Jarre cuite à vivres » ici, « Cuir tanné » la-bas, pour la meme barre (le dixieme joueur neuf).
             mot_manque = mot_manque.split(" ou ")[0] if mot_manque.startswith((ENCORE, REPRENDRE)) else f"savoir faire : {noms.geste(a.avance)}"
         # LA BARRE EST CELLE DE CE QUI MANQUE LE PLUS (« Un camp de plus » : 96 %, puis 33 % le jour ou la deuxieme condition est sortie de l'ombre).
-        out.append((2 if loin else 0 if sien else 1, bool(vecu), -mains, k, Horizon(mot, USAGES[a.metier].nom if a.metier else "", mot_manque, a_barre, [foule(a.gens) if loin else y_mener(a.metier, a.ans, a.gens, deja=a.metier == tribe.encourage) if g < n else f"cela se vit, puis : {_minuscule(USAGES[a.metier].nom)}" if a.metier in USAGES else SE_VIT], [], a.ouvre, tid)))
+        out.append((2 if loin else 0 if sien else 1, bool(vecu), -mains, k, Horizon(mot, USAGES[a.metier].nom if a.metier else "", mot_manque, a_barre, [foule(a.gens, vous) if loin else y_mener(a.metier, a.ans, a.gens, deja=a.metier == tribe.encourage) if g < n else f"cela se vit, puis : {_minuscule(USAGES[a.metier].nom)}" if a.metier in USAGES else SE_VIT], [], a.ouvre, tid)))
     out.sort(key=lambda e: e[:4])
     faits, siens, autres, loin = ([e[-1] for e in out if e[0] == k] for k in (-1, 0, 1, 2))
     return (faits + siens[:1] + autres + siens[1:] + loin)[:combien]
@@ -1028,11 +1028,15 @@ ENCOURAGER, CONTINUER = "encourager : ", "continuer : "
 BIEN_PLUS = 1.5  # au-dela, « être 1700 », dit a un peuple de 386, n'est pas un conseil (le onzieme joueur neuf, 2026-12-30)
 NOMBREUX = "il y faut un peuple bien plus nombreux"
 FOULE = "il faudrait être environ "
-DES_GENS = "il y faut plus de gens"  # et dans « ce qui y mene », combien : « encourager : la pêche (dès 220 personnes) »
+FOIS = 2.5  # au-dela, le nombre s'enfuit d'un mois a l'autre
+DES_GENS = "il y faut plus de gens"  # et dans « ce qui y mene », combien : « encourager : la pêche (dès 220 gens) »
 
 
-def foule(gens: int) -> str:
-    """« Il y faut un peuple bien plus nombreux » : de combien ? (le douzieme joueur neuf, 2026-12-30)."""
+def foule(gens: int, vous: int = 0) -> str:
+    """« Il y faut un peuple bien plus nombreux » : de combien ? (le douzieme joueur neuf, 2026-12-30). Pas au-dela de FOIS fois ce qu'ils sont : « environ 430 »,
+    puis 480, 620, 990 et 1 500 en quinze semaines, a population egale ; ils faisaient de moins en moins ce geste (le meme)."""
+    if vous and gens > FOIS * vous:
+        return NOMBREUX
     n = 10 ** max(1, len(str(gens)) - 2)
     return f"{FOULE}{math.ceil(gens / n) * n:,}".replace(",", " ") if gens > 0 else NOMBREUX
 
@@ -1055,10 +1059,10 @@ def y_mener(metier: str, ans: float, gens: int = 0, vous: int = 0, deja: bool = 
     nom = f"{CONTINUER if deja else ENCOURAGER}{_minuscule(USAGES[metier].nom)}"
     if ans == math.inf:
         if vous and hors_de_portee(ans, gens, vous):
-            return foule(gens)
+            return foule(gens, vous)
         # « Et plus de gens », a cote de « un peuple de 180 : atteint » : combien ? (le onzieme joueur neuf)
         n = 10 ** max(1, len(str(gens)) - 2)
-        return f"{nom} (dès {math.ceil(gens / n) * n} personnes)" if gens > 0 else f"{nom} (il y faut plus de mains)"
+        return f"{nom} (dès {math.ceil(gens / n) * n} gens)" if gens > 0 else f"{nom} (il y faut plus de mains)"
     return f"{nom} ({'quelques mois' if ans < 0.75 else 'un an environ' if ans < 1.5 else f'{round(ans)} ans environ'})"
 
 

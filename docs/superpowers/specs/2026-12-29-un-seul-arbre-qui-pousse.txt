@@ -415,3 +415,16 @@ LE DOUZIEME JOUEUR NEUF (le 30, deux heures du matin ; la vieille partie de l'an
     « Inventer d'abord : la roue » ne se dit plus quand la roue vient d'etre essayee et laissee.
     La fiche de la facon principale d'un metier dit ce que donne tout le metier : elle restait sans un nombre.
     UNE VIEILLE PARTIE DIT QU'ELLE A MAINTENANT UN ARBRE, une seule fois (arbre.presenter).
+  SA DEUXIEME PASSE, SUR LA VERSION CORRIGEE (la vieille partie jusqu'a l'an 47, une partie neuve de trois ans) : l'obsidienne, les pertes et les champs sont justes (de 22 a 36 % des efforts, de +77 a
+    +128 % de recoltes, sans saut). Encore non pour cette nuit, pour une raison fausse dans la liste : « il ne manque que des gens ». Corrige ensuite, a la cause :
+    QUAND LES MAINS MANQUENT, LE GESTE QUI EN DEMANDE LE MOINS (arbre.chemin) : la liste prenait la couture, qui aurait demande 3 240 personnes, au lieu de la peche, qui en demandait 219 a 204 personnes.
+      « La charpente » passait donc en sept semaines de « quelques mois » a « un peuple bien plus nombreux ».
+    COMBIEN DE GENS SE DIT TOUJOURS : « encourager : la pêche (dès 220 gens) », « il faudrait être environ 310 » (arbre_lu.foule) ; au-dela de deux fois et demie ce qu'ils sont, « un peuple bien
+      plus nombreux » (a sa troisieme passe, le nombre s'enfuyait de 430 a 1 500 en quinze semaines). Suivi toutes les six semaines pendant un an et demi, deux
+      directions : le nombre monte ou descend peu a peu, la raison ne saute plus.
+    PRES DE L'EAU VEUT DIRE CE MOIS-CI (arbre.situation) : la peche gardait 16 % des efforts et « vos gens vivent près de l'eau », en pleine savane, parce que la terre se rappelle un an.
+    CHAQUE MATIERE QUI S'EN VA A SON DELAI. Une chose de l'eau ne « l'emporte » plus dans le journal loin de l'eau.
+    CE QUI EST APPRIS GARDE SON INVENTION : « L'attelage, avec : Chevaux attelés à la charrue », et non, un an apres, « avec : Nouveau refuge sur pilotis ».
+    « SORTI DE LA LISTE » ne redit plus ce qui est dans la liste, et ses raisons se lisent en survolant les noms. L'arbre se dit aussi a l'ecran, a l'ouverture d'une vieille partie.
+  L'ALLURE N'A PAS CHANGE (trois mondes neufs, vingt et un ans, 37f9e76) : 23, 24 et 24 savoirs au milieu des peuples (avant : 23, 23 et 21) ; 4 599, 4 723 et 4 799 personnes (avant : 4 650, 4 426 et
+    4 327). Le peuple le plus savant : 44, 43 et 41 savoirs (avant : 39, 40 et 38).

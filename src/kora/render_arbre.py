@@ -1220,7 +1220,7 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
         manque_dit = next((s for s in (manque, court, court.replace("Faire mieux : ", "Mieux : ")) if mini.size(s)[0] <= c3 - c2 - 12), court)
         _ecrit(surf, mini, manque_dit[:1].upper() + manque_dit[1:], C.alerte if not e.a and not manque.startswith((arbre_lu.DABORD, arbre_lu.SUFFIT)) else C.lin, c2, y, c3 - c2 - 12, bulles=out["bulles"])
         # A l'etroit, la premiere chose a faire, sans sa parenthese : une phrase entiere (le reste est dans la bulle).
-        dits = (", ".join(e.mene), e.mene[0] if e.mene else "", *((e.mene[0].split(" (")[0], e.mene[0].split(", et plus")[0]) if e.mene else ("",)))
+        dits = (", ".join(e.mene), e.mene[0] if e.mene else "", *([e.mene[0].split(" : ", 1)[-1]] if e.mene and " (dès " in e.mene[0] else []), *((e.mene[0].split(" (")[0], e.mene[0].split(", et plus")[0]) if e.mene else ("",)))
         _ecrit(surf, mini, next((s for s in dits if mini.size(s)[0] <= mid - c3 - 8), dits[-1]), C.lin, c3, y, mid - c3 - 8, bulles=out["bulles"])
         if e.marque:
             out["liens"].append(((10, y - 3, mid - 14, pas), f"tech:{e.marque}"))

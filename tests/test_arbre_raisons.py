@@ -269,11 +269,11 @@ def test_la_flamme_dit_ce_que_l_on_reprendrait(jouee, monkeypatch):
 def test_trop_peu_de_mains_dit_combien_de_gens(jouee):
     """« Et plus de gens », a cote de « un peuple de 180 : atteint » : combien ?"""
     import math
-    assert arbre_lu.y_mener("garder", math.inf, 883) == "encourager : les réserves (dès 890 personnes)"
+    assert arbre_lu.y_mener("garder", math.inf, 883) == "encourager : les réserves (dès 890 gens)"
     assert "plus de mains" in arbre_lu.y_mener("garder", math.inf)
     # « Encourager les réserves, et être 1700 », a 386 personnes : ce n'est pas un conseil ; et « encourager » se tait quand c'est fait.
-    assert arbre_lu.y_mener("garder", math.inf, 1700, 386) == "il faudrait être environ 1 700" and arbre_lu.hors_de_portee(math.inf, 1700, 386)
-    assert arbre_lu.y_mener("garder", math.inf, 450, 386, deja=True) == "continuer : les réserves (dès 450 personnes)"
+    assert arbre_lu.y_mener("garder", math.inf, 1700, 386) == arbre_lu.NOMBREUX and arbre_lu.y_mener("garder", math.inf, 700, 386) == "il faudrait être environ 700" and arbre_lu.hors_de_portee(math.inf, 1700, 386)
+    assert arbre_lu.y_mener("garder", math.inf, 450, 386, deja=True) == "continuer : les réserves (dès 450 gens)"
     assert not arbre_lu.hors_de_portee(0.5, 1700, 386) and arbre_lu.y_mener("garder", 1.0, deja=True) == "continuer : les réserves (un an environ)"
     t = jouee.tribes[1]
     s = t.savoir
