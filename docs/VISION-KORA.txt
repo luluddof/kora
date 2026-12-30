@@ -2295,7 +2295,12 @@ LES PISTES OUVERTES (une seule liste ; chaque piste garde son identifiant)
       systemes colles ;
     - « generation » n'est explique nulle part ;
     - « La charpente » nomme deux objets : un enclos en bois, un rempart ;
-    - l'autel des ancetres donne des teinturiers, a qui n'a pas d'ocre.
+    - l'autel des ancetres donne des teinturiers, a qui n'a pas d'ocre ;
+    - le siege des villages (vieille partie) : le nombre de gens demande monte
+      (230, 250, 410), puis l'annonce change de metier ; on ne sait pas quoi
+      faire pour l'obtenir ;
+    - un delai de plusieurs annees fond sans que l'on fasse rien (« Des
+      villages freres » : 7 ans, puis 4 ans un an apres).
   Refuse (ne pas le reproposer sans raison neuve) :
   - signer l'exe (SignPath) ; la mini-carte de l'arbre ; l'eclairage de la
     chaine d'un savoir ; "dresser une pierre" ; une FIN de partie ("je ne
