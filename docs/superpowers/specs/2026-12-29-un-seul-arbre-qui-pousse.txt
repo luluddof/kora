@@ -454,6 +454,6 @@ UN JOUEUR NEUF SUR L'ARBRE DESSINE (2026-12-30, une partie neuve, dix ans ; il n
     « un arc a corne : un peuple bien plus nombreux », sans dire combien.
 
 PUBLIE : 0.40.0 (2026-12-30), GitHub et itch.io, son accord (« Oui, publie ensuite »). Verifie : 2 464 essais ; l'exe telecharge, lance hors de l'ecran avec une copie de sa partie ; le jeu a deux, un an, parties
-  identiques. PAS JOUE a la vraie souris, ni rejoue par un joueur neuf apres les corrections. L'article du devlog est ecrit (docs/itch/devlog.md), a poster avec son accord.
+  identiques. PAS JOUE a la vraie souris, ni rejoue par un joueur neuf apres les corrections. L'article du devlog est poste (« Oui, poste-le »).
   Le premier passage sur GitHub a echoue : test_moteur.py::test_no_piece_of_a_month_is_big, 4,1 ms pour 4,0 sur leur machine (2,33 ms en 0.39 et 2,34 ms en 0.40 ici : pas un ralentissement). Relance, reussi.
     A FAIRE un jour : ce petit monde ne tient que par la limite fixe de 4 ms (le morceau fait 28 % de la semaine) ; la mesurer autrement pour les machines lentes.

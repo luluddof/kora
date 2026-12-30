@@ -8,12 +8,14 @@ Publier : https://itch.io/dashboard/game/5128254/new-devlog, dans SON Chrome (il
 Type « Major update » pour un grand pas ; joindre les deux fichiers de la version et deux ou trois images de la page.
 ATTENTION : Chrome traduit ces pages tout seul ; écrire le texte par l'éditeur (code.set) et relire le champ
 `post[body]`, pas ce qui s'affiche.
+Les images : « Télécharger une image » crée un champ de fichier hors de la page (sur `html`) ; le ramener dans `body` pour
+le remplir. Les deux fichiers de la version sont joints d'office. Vérifier « Publié » avant d'enregistrer.
 
 ---
 
 ## 2026-12-30 : Kora 0.40: a tree of knowledge that grows by itself · Un arbre des savoirs qui pousse tout seul
 
-(PAS ENCORE PUBLIÉ : attend son accord. Major update ; deux images de l'arbre, les deux fichiers de la 0.40.)
+(Publié le 2026-12-30, avec son accord. Major update ; deux images de l'arbre, les deux fichiers de la 0.40.)
 
 **There is no research list any more. Your people invent, and their tree grows from the way they live.**
 
