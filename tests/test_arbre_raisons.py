@@ -413,7 +413,7 @@ def test_faute_d_obsidienne_la_chose_change_de_nom_et_cela_se_dit(jouee):
 def test_un_enclos_n_est_pas_un_sacrifice():
     """« Vos gens savent faire : l'enclos (sacrifice de chevaux) », « le mur de pierre (pierres sacrées) » (le douzieme joueur neuf)."""
     f = iv.Facon(1, "chanter", "bete", ("*gibier", "suivre", "parquer"), usage="croire", nom="Sacrifice de chevaux")
-    assert arbre._su("parquer", f) == f"{noms.geste('parquer')}, d'abord pour ceci : sacrifice de chevaux"
+    assert arbre._su("parquer", f) == f"{noms.geste('parquer')} (pour : sacrifice de chevaux)"
     f.nom = "Fronde de chasse"
     assert arbre._su("fronder", f) == f"{noms.geste('fronder')} (fronde de chasse)"
 
@@ -432,3 +432,29 @@ def test_un_village_d_une_vieille_partie_n_a_que_sa_terre():
     assert site is not None
     assert "etain" in t.terre if "etain" in pres else "etain" not in t.terre
     assert ("obsidienne" in t.terre) == ("obsidienne" in pres)
+
+
+def test_loin_de_l_eau_on_ne_vit_pas_pres_de_l_eau(jouee):
+    """« Vos gens vivent près de l'eau », pêche 16 %, en pleine savane, sous « Bientôt plus de rive » (le douzieme joueur neuf)."""
+    t = jouee.tribes[1]
+    avant = dict(t.terre)
+    try:
+        t.terre = {**avant, "rive": jouee.tick_count}
+        assert any(u == "pecher" and x > 0.02 for u, x, _p in arbre.situation(jouee, t))
+        t.terre = {**avant, "rive": jouee.tick_count - 20}
+        assert not any(u == "pecher" for u, _x, _p in arbre.situation(jouee, t))
+        assert arbre.il_manque(jouee, t, "pecher") == "Vos gens vivent loin de l'eau."
+        assert arbre.direction_de(jouee, t)["pecher"] > 0.0, "la terre s'en souvient un an : on ne desapprend pas en trois semaines"
+    finally:
+        t.terre = avant
+
+
+def test_quand_les_gens_manquent_on_dit_le_geste_qui_en_demande_le_moins(jouee, monkeypatch):
+    """« Il y faut un peuple bien plus nombreux » : la couture demandait 3 240 personnes, la peche 219, et ils etaient 204 (le douzieme joueur neuf)."""
+    t = jouee.tribes[1]
+    s = iv.copie(t.savoir)
+    faits = [l for l in s.maitrise if s.maitrise[l] > 0.3][:12]
+    u, l, ans = arbre.chemin(jouee, t, s, {m: (9.0, 9.0) for m in faits}, "vetir")
+    assert ans == float("inf")
+    besoins = [arbre.gens_qu_il_faut(jouee, t, v, m, 3.0) for v in arbre.USAGES for m in faits if m in iv.gestes_du_metier(s, v)]
+    assert arbre.gens_qu_il_faut(jouee, t, u, l, 3.0) <= 1.6 * min(b for b in besoins if b)

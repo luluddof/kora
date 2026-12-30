@@ -214,7 +214,10 @@ def situation(state, tribe) -> list:
             en_marche += b.population
     actifs = max(1, chasse + cueille + champs + soldats + sum(metiers.values()))
     betes = sum(1 for m in BETES if m in pays)
-    eau = 0.30 if "rive" in pays and "poisson" in _pres(tribe) else 0.16 if "rive" in pays else 0.0
+    # OU ILS VIVENT CE MOIS-CI : la terre se rappelle l'eau un an, et « La pêche 16 % : vos gens vivent près de l'eau », en pleine savane, a cote de « Bientôt plus
+    # de rive » (le douzieme joueur neuf, 2026-12-30).
+    au_bord = "rive" in ici_de(state, tribe)
+    eau = 0.30 if au_bord and "poisson" in _pres(tribe) else 0.16 if au_bord else 0.0
     troupeau = min(0.45, 0.08 * betes + 0.10 * ("herbe" in pays and "bois" not in pays) + 0.10 * tribe.troupeau)
     dehors = QUETE * (chasse + cueille) / actifs
     out.append(("chasser", dehors * (1.0 - eau) * (1.0 - troupeau), "la chasse et la cueillette vous nourrissent"))
@@ -297,7 +300,7 @@ def il_manque(state, tribe, usage: str) -> str:
         return "Ni céréales ni racines sauvages près de vos gens : ils sèment peu, et sans elles pas de village de paysans."
     if usage == "elever" and not any(m in pays for m in BETES):
         return "Aucune bête à garder près de vos gens : ni chèvres, ni aurochs, ni chevaux, ni rennes."
-    if usage == "pecher" and "rive" not in pays:
+    if usage == "pecher" and "rive" not in ici_de(state, tribe):
         return "Vos gens vivent loin de l'eau."
     if usage == "echanger" and "voisins" not in pays:
         return "Vous ne connaissez encore aucun peuple avec qui échanger."
@@ -609,7 +612,9 @@ def chemin(state, tribe, s: iv.Savoir, buts: dict, attendu: str = "") -> tuple:
     # Le plus court chemin ; mais le metier ou l'on s'attend a voir ce geste, s'il y mene presque aussi vite (« la tente : encourager les croyances »).
     tot = min(lot)[0]
     # Et d'abord CELUI QUE L'ON ENCOURAGE DEJA : « la tour de guet : les réserves, puis les croyances, puis l'accord », en un an (le onzieme joueur neuf).
-    presque = [v for v in lot if v[0] <= 1.5 * tot + 0.5 < math.inf or tot == math.inf]
+    # Aucun chemin : celui qui demande a peu pres le moins de gens. « La charpente : il y faut un peuple bien plus nombreux » : la couture en demandait 3 240, la
+    # peche 219, et ils etaient 204 (le douzieme joueur neuf, 2026-12-30).
+    presque = [v for v in lot if (v[0] <= 1.5 * tot + 0.5 if tot < math.inf else v[1] <= 0.95 * min(lot)[1])]
     ans, _x, _r, u, l = min([v for v in presque if v[3] == tribe.encourage and tot < math.inf] or [v for v in presque if v[3] in (attendu, CHEZ_QUI.get(v[4]))] or lot)
     return u, l, ans
 
@@ -1171,7 +1176,7 @@ def _su(l: str, ou) -> str:
     if _petit_nom(ou.nom) == noms.geste(l).split(" ", 1)[-1]:  # « le barrage à poissons (barrage à poissons) »
         return noms.geste(l)
     mot = noms.geste(l).split(" ", 1)[-1].split("'")[-1].split(" ")[0]
-    return f"{noms.geste(l)} ({_petit_nom(ou.nom)})" if mot[:5].lower() in ou.nom.lower() else f"{noms.geste(l)}, d'abord pour ceci : {_petit_nom(ou.nom)}"
+    return f"{noms.geste(l)} ({_petit_nom(ou.nom)})" if mot[:5].lower() in ou.nom.lower() else f"{noms.geste(l)} (pour : {_petit_nom(ou.nom)})"
 
 
 def _dire(state, tribe, s, faits, marques, sus=()) -> None:
@@ -1191,6 +1196,8 @@ def _dire(state, tribe, s, faits, marques, sus=()) -> None:
                 quoi = f"plus {mat} pour {avant.nom[:1].lower() + avant.nom[1:]}, vos gens se rabattent sur : {noms.technique(x, s, c.matieres)}"
             elif not vieux and x.ne > 0 and x.effet and dict(x.effet).get(x.usage, 0) < 2:
                 continue  # « Enclos et foin pour chevaux l'emporte », et sa fiche : « à peine mieux » (le neuvieme joueur neuf) : l'arbre le montre, cela suffit
+            elif any(l in GESTES and iv.loin_d_ici(l, c) for l in iv.plat(x.chaine)):
+                continue  # « Pirogue l'emporte », trente-huit semaines apres la derniere riviere (le douzieme joueur neuf)
             note(state, LogKind.DECOUVERTE, f"{USAGES[x.usage].nom} : {quoi}. {noms.effet(x, c.matieres)}.", to=tribe.id)
         elif genre == "facon" and not deja(s, x):  # la meme chose, dans un metier de plus : l'arbre le montre, le journal l'a deja dit
             if not _premier(s, x, sus):

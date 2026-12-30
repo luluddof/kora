@@ -650,7 +650,9 @@ class Play(partie_carte.MapInput, partie_ecrans.ScreenClicks):
         self.pinned_hex = None
         self.open_fight = None
         self.toasts: list[dict] = []
-        self.last_log_seq = log_of(self.state, self.state.viewer).seq
+        ouvre = log_of(self.state, self.state.viewer)
+        # Une vieille partie s'ouvre avec l'arbre : cela se lit a l'ecran, pas seulement au journal (le douzieme joueur neuf, 2026-12-30).
+        self.last_log_seq = ouvre.seq - bool(ouvre.entries and ouvre.entries[-1].text.startswith(nouvelles.OUVERTURE))
         # Le savoir a l'etude a l'image d'avant (_research_news).
         self.learning_seen = self._learning_now()
         # Un savoir vient de finir, rien a l'etude : l'arret de la recherche

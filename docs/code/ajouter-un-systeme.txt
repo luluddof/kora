@@ -2380,9 +2380,9 @@ seulement si le decoupage rend le systeme plus simple a changer) :
   noms.py                ~1400 lignes
   arbre_lu.py            ~1400 lignes
   goods.py               ~1400 lignes
+  arbre.py               ~1400 lignes
   world.py               ~1300 lignes
   cloche.py              ~1300 lignes
-  arbre.py               ~1300 lignes
   influence.py           ~1300 lignes
   render_panels.py       ~1300 lignes
   ai.py                  ~1200 lignes

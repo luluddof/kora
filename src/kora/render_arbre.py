@@ -1088,7 +1088,7 @@ def _memoire(state, me: int, lot: list, tous: list, vains: list) -> tuple:
     m["marques"].update((e.marque, e.geste) for e in lot if e.marque and not e.ouvert)
     m["partis_m"] = {k: x for k, x in m["partis_m"].items() if k not in la and k not in connus and date - x[0] < arbre.AN}
     # Ce que leur terre n'a plus passe apres le reste, hors de l'ecran : il est parti, et cela se dit.
-    ici = {e.cle for e in (*tous, *vains) if arbre_lu.ABSENT not in e.manque or e in lot}
+    ici = {e.cle for e in (*lot, *tous, *vains) if arbre_lu.ABSENT not in e.manque or e in lot}
     for l in sorted(m["vus"] - ici):
         if raison := arbre_lu.plus_en_vue(state, me, l):
             m["partis"][l] = (date, raison)
@@ -1146,7 +1146,8 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
     plafond = vers and arbre_lu.en_vue(state, me, vers) is None and not vise
     fin = arbre_lu.epuise(state, me)  # ce que leur terre ne donne plus : avant tout le reste, c'est la seule ligne qui presse
     # Trois matieres perdues la meme semaine, et la ligne n'en annoncait qu'une (le douzieme joueur neuf).
-    fin, fin_aussi = fin[:1], [noms.DE_LA_TERRE[p.mat][0] for p in fin[1:] if (p.age > arbre.MEMOIRE) == (fin[0].age > arbre.MEMOIRE)]
+    # Chacune a son delai : « rive, 20 sem., ni de racines à manger », et les racines n'en avaient plus que cinq (le meme).
+    fin, fin_aussi = fin[:1], [noms.DE_LA_TERRE[p.mat][0] + (f" ({arbre.MEMOIRE + 1 - p.age} sem.)" if p.age <= arbre.MEMOIRE else "") for p in fin[1:] if (p.age > arbre.MEMOIRE) == (fin[0].age > arbre.MEMOIRE)]
     quitte = None if fin else arbre_lu.menaces(state, me)  # ce qu'ils vont laisser, si leur vie continue ainsi : on le dit AVANT
     combien -= bool(vains or _VUS.get((state.research.get("seed"), me), {}).get("partis")) + bool(fin or quitte)
     plafond = plafond and combien >= 4
@@ -1247,7 +1248,7 @@ def _approche(surf, state, w: int, h: int, out: dict) -> None:
         # UNE LIGNE POUR TOUT CE QUI N'A PAS SERVI, et pourquoi dans la bulle.
         y = haut + (len(lot) + bool(plafond)) * pas
         _ecrit(surf, mini, "Sorti de la liste", C.cendre, 14, y)  # « laissé de côté depuis un an », pour ce qui y etait une minute avant (le douzieme)
-        _ecrit(surf, mini, ", ".join(g for g, _r in cote), C.cendre, c2, y, mid - c2 - 8, bulles=out["bulles"])
+        _ecrit(surf, mini, ", ".join(g for g, _r in cote), C.cendre, c2, y, mid - c2 - 8)  # sa bulle a les raisons : celle du texte coupe les cachait
         out["bulles"].append(((10, y - 3, mid - 14, pas), [("Sorti de la liste, cette année", C.os, "petit_gras"), *((f"{g[:1].upper() + g[1:]} : {r}", C.lin, "petit") for g, r in cote[:6]), ("Vos gens y reviendront si cela sert un jour.", C.cendre, "petit")]))
     pygame.draw.line(surf, C.bois, (mid, 12), (mid, h - 12))
     x = mid + 18

@@ -817,7 +817,8 @@ def a_retrouver(state, tribe_id: int, metier: str) -> list:
 def _nee_de(s, l: str):
     """L'invention qui a mis ce geste dans leurs mains (None : elle n'est plus la)."""
     vives = [*(t for t in s.techniques if not t.morte), *(f for h in s.facons.values() for f in h.values())]
-    return next((x for x in vives if x.quoi == l), None) or next((x for x in vives if l in iv.plat(x.chaine)), None) or next((x for x in [*s.techniques, *s.passees] if x.quoi == l), None)
+    # LA PREMIERE NEE, et toujours elle : « L'attelage, avec : Chevaux attelés à la charrue », puis « avec : Nouveau refuge sur pilotis » (le douzieme joueur neuf).
+    return min((x for x in vives if x.quoi == l), key=lambda x: (x.ne, x.n), default=None) or next((x for x in vives if l in iv.plat(x.chaine)), None) or next((x for x in [*s.techniques, *s.passees] if x.quoi == l), None)
 
 
 def _dit_appris(s, l: str, c) -> str:
@@ -836,7 +837,7 @@ def _horizon(state, tribe, combien: int, vers: str | None = None) -> list:
     gr = iv.grandeurs(s)
     bouts = iv.bouts_de(s, c)
     connus = [state.tribes[t] for t in diplo.contacts_of(state, tribe.id) if t in state.tribes and state.tribes[t].savoir is not None]
-    lot, loin, mains = [], [], {}  # mains : {geste: ce qui y mene}, quand il n'y manque que des gens
+    lot, loin, mains = [], [], {}  # mains : {geste: (ce qui y mene, combien de gens)}, quand il n'y manque que des gens
     for l, g in GESTES.items():
         if s.maitrise.get(l, 0.0) > 0.05 or l in s.juges or not any(q in bouts for q in g.prend):
             continue
@@ -888,7 +889,9 @@ def _horizon(state, tribe, combien: int, vers: str | None = None) -> list:
             else:
                 if u:
                     faut = iv.pour_atteindre(s, k, v)[fait]
-                    mains[l] = y_mener(u, math.inf, arbre.gens_qu_il_faut(state, tribe, u, fait, faut), arbre.gens_de(state, tribe.id), u == tribe.encourage)
+                    il_faut, ils_sont = arbre.gens_qu_il_faut(state, tribe, u, fait, faut), arbre.gens_de(state, tribe.id)
+                    mains[l] = (y_mener(u, math.inf, il_faut, ils_sont, u == tribe.encourage),
+                                f"Il y faudrait environ {math.ceil(il_faut / 10) * 10} personnes ; vous êtes {ils_sont}." if il_faut else "")
                 manque, a, mene = DABORD, 0.0, []
         lot.append((-(1.5 if pret else pres or a if a else 0.8 if manque == SUFFIT else 0.7 if manque == DABORD else 0.55 + 0.1 * bool(chez)) - 0.25 * g.gain * iv.convient(l, c.vie), l, manque, a, mene, chez, monte, dur))
     # Ceux que l'on vient d'apprendre, un an durant, en tete.
@@ -944,7 +947,7 @@ def _horizon(state, tribe, combien: int, vers: str | None = None) -> list:
             elif l in mains:
                 # « La charpente » a 96 %, le métal a 85 %, chez 213 paysans : rien a inventer d'abord, il ne manque que des gens, et la liste n'en
                 # disait rien. Sans barre : aucun metier ne la ferait monter jusqu'au bout.
-                manque, mene = DES_GENS, [mains[l]]
+                manque, mene, monte = DES_GENS, [mains[l][0]], mains[l][1]
             else:
                 continue
         out.append(Horizon(noms.geste(l), USAGES[u].nom, manque, a, mene, chez, monte, pret=manque == PRET, cle=l, dit=dit, effet=effet, avant=principale(state, tribe.id, u)))
@@ -1024,7 +1027,7 @@ ENCOURAGER, CONTINUER = "encourager : ", "continuer : "
 
 BIEN_PLUS = 1.5  # au-dela, « être 1700 », dit a un peuple de 386, n'est pas un conseil (le onzieme joueur neuf, 2026-12-30)
 NOMBREUX = "il y faut un peuple bien plus nombreux"
-DES_GENS = "il ne manque que des gens"
+DES_GENS = "il y faut plus de gens"  # et dans « ce qui y mene », combien : « encourager : la pêche (dès 220 personnes) »
 
 
 def hors_de_portee(ans: float, gens: int, vous: int) -> bool:

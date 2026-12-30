@@ -168,6 +168,7 @@ LEARNED = "Nouveau savoir : "
 LEARNED_HEAD = "Savoir appris : "
 # Ce qui a ete fait d'office, et tout de suite apres, ce qui en est sorti : la
 # meme nouvelle (partie.Play : le resultat va dans sa bulle).
+OUVERTURE = "Vos savoirs poussent maintenant tout seuls"  # une partie d'avant l'arbre (arbre.presenter)
 OFFICE = "Décidé d'office "
 
 _STOP = re.compile(r"(?<=[.!?])\s+(?=[A-ZÀÉÈÊÎÔÛÇ0-9+\-–−])")
@@ -212,7 +213,7 @@ def office_forms(result: str) -> list[str]:
 def action(text: str) -> str | None:
     """Ce qu'un clic sur cette nouvelle ouvre (partie_ecrans : les actions des
     alertes), None : il montre le lieu, s'il y en a un."""
-    if text.startswith((LEARNED, "Vos gens le font assez bien, maintenant : ", "Vos gens savent faire : ", "Vos savoirs poussent maintenant", "Des maîtres apparaissent : ", "Vos gens ne vivent plus comme avant : ", "Vos gens vivent depuis des années ainsi : ", "Votre peuple entre dans un autre âge : ")) or "grand tournant" in text or " l'emporte. " in text:
+    if text.startswith((LEARNED, "Vos gens le font assez bien, maintenant : ", "Vos gens savent faire : ", OUVERTURE, "Des maîtres apparaissent : ", "Vos gens ne vivent plus comme avant : ", "Vos gens vivent depuis des années ainsi : ", "Votre peuple entre dans un autre âge : ")) or "grand tournant" in text or " l'emporte. " in text:
         return "tab_savoirs"
     return None
 

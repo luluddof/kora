@@ -1190,7 +1190,8 @@ ETAGE -  l'interface (pygame)
     LES NOUVELLES : ce qui vient a l'ecran, ce qui reste au Journal (2026-12-20).
     fonctions : rule_of, verdict, on_screen, grave, forms, office_forms,
       action, table
-    constantes : JOURNAL, ECRAN, GRAVE, RULES, LEARNED, LEARNED_HEAD, OFFICE
+    constantes : JOURNAL, ECRAN, GRAVE, RULES, LEARNED, LEARNED_HEAD,
+      OUVERTURE, OFFICE
 
   objectifs.py
     CE QUI ATTEND LE JOUEUR (2026-11-19, la critique des interfaces : "le
