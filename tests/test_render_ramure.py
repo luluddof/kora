@@ -66,5 +66,9 @@ def test_un_metier_s_ouvre_en_grand_et_l_on_revient(partie):
     vue = arbre_lu.lire(partie, partie.viewer)
     for m in vue.metiers:
         if n := arbre_lu.principale(partie, partie.viewer, m.id):
-            items = _ouvre(partie, TAILLES[1], f"noeud:{n}").side_hits["items"]
+            r = _ouvre(partie, TAILLES[1], f"noeud:{n}")
+            items = r.side_hits["items"]
+            for cle in ("arbre_liste:haut", "arbre_liste", f"enc:{m.id}"):  # chacun a sa place, et y repond
+                x, y, w, h = items[cle]
+                assert layout.side_hit(r.side_hits, int(x + w / 2), int(y + h / 2)) == cle
             assert f"enc:{m.id}" in items and "arbre_liste" in items and _metiers(vue, items) == {x.id for x in vue.metiers}

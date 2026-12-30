@@ -290,7 +290,7 @@ def _un_metier(surf, state, vue, u: str, pick, w: int, h: int) -> tuple:
     # A gauche, tous les metiers : on passe de l'un a l'autre.
     lw, pas = 236, min(30, (h - 40) // len(vue.metiers))
     ra._ecrit(surf, gras, "‹ Revenir à l'arbre", C.braise, 10, 8)
-    clics["arbre_liste"] = (0, 0, lw, 30)
+    clics["arbre_liste:haut"] = (0, 0, lw, 30)  # la fiche du bas a le sien (« arbre_liste ») : le meme nom, et celui-ci ne repondait plus
     for k, x in enumerate(vue.metiers):
         y = 36 + k * pas
         if x.id == u:

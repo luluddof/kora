@@ -1248,7 +1248,7 @@ class ScreenClicks(WindowDrag):
             # Une ligne de « Ailleurs, on fait mieux » : l'arbre de ce peuple.
             self.open_arbre_de(int(choice.split(":")[1]), choice.split(":")[3])
             return True
-        if choice == "arbre_liste":
+        if choice in ("arbre_liste", "arbre_liste:haut"):
             self.tech_pick = None
             return True
         if choice == "arbre_moi":

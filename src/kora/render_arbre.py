@@ -1357,7 +1357,7 @@ def _fiche(surf, state, vue, n: int, w: int, h: int, out: dict, de: int | None =
         gw = _ecrit(surf, gras, g.nom, C.os, 14 + tw, y + 2, a - 24 - tw)
         bul.append(((14, y + 2, tw + gw, 18), [("Ce qui l'a rendue meilleure", C.os, "petit_gras")] + [(f"an {x.an} : {x.nom}", C.lin, "mini") for x in nd.refaits[-8:]]))
         y += 20
-    dw = _retour(surf, h, out, "Revenir à la liste" if de is None else "Revenir")
+    dw = _retour(surf, h, out, "Fermer la fiche" if de is None else "Revenir")
     if mot and y + 18 < h - 24:
         _ecrit(surf, theme.font("recit_petit"), mot, C.cendre, 34 + dw, h - 26, a - 44 - dw, bulles=bul)
     # 2. D'OU ELLE VIENT.
